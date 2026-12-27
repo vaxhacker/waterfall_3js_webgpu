@@ -15,8 +15,12 @@ export function poolSite(s: Settings) {
     return { pool, width, start, end }
   }
   if (!pool) return null
-  const rear = s.riverEnabled || s.region === 'Power station' || pool.channel ? 0.05
-    : pool.indoor || s.resortWeir <= pool.edge ? 1.16 : 2.49
+  const rear =
+    s.riverEnabled || s.region === 'Power station' || pool.channel
+      ? 0.05
+      : pool.indoor || s.resortWeir <= pool.edge
+        ? 1.16
+        : 2.49
   return { pool, width: pool.half + pool.deck, start: poolHead - rear, end: pool.end + pool.apron }
 }
 export type PoolSite = NonNullable<ReturnType<typeof poolSite>>
@@ -24,8 +28,14 @@ export type PoolSite = NonNullable<ReturnType<typeof poolSite>>
 // Test an upper bound on radial noise, tilt, shear and bank widening
 // before tessellating a whole rock under the floor.
 export function buriedBank(
-  site: PoolSite, x: number, z: number, rx: number, ry: number, rz: number,
-  tilt: number, scale: (z: number) => number,
+  site: PoolSite,
+  x: number,
+  z: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  tilt: number,
+  scale: (z: number) => number,
 ) {
   const depth = 1.24 * (rz + rx * 0.09)
   if (z - depth < site.start || z + depth > site.end) return false
@@ -38,7 +48,10 @@ export function buriedBank(
 // points more than two metres away untouched. Cull mostly buried stones
 // with very little exposed flank.
 export function fitBank(site: PoolSite, points: Point[], count: number, scale: (z: number) => number) {
-  let left = Infinity, right = -Infinity, rear = Infinity, front = -Infinity
+  let left = Infinity,
+    right = -Infinity,
+    rear = Infinity,
+    front = -Infinity
   for (let i = 0; i < count; i++) {
     const p = points[i]
     if (!p) return false
@@ -56,7 +69,7 @@ export function fitBank(site: PoolSite, points: Point[], count: number, scale: (
   const lateral = reach === side
   const size = lateral ? right - left : front - rear
   if (reach < Math.min(1.65, Math.max(0.18, size * 0.44))) return false
-  const sign = lateral ? right > -left ? 1 : -1 : reach === back ? -1 : 1
+  const sign = lateral ? (right > -left ? 1 : -1) : reach === back ? -1 : 1
   const limit = lateral ? poolAxis + sign * site.width : sign < 0 ? site.start : site.end
   const band = Math.min(reach, 2)
   const ratio = band / (band + size - reach)
@@ -97,7 +110,11 @@ export function poolGround(s: Settings, tri: Triangle) {
   slab(poolAxis, (back - reach) / 2, reach * 2, reach + back)
   slab(poolAxis, (front + reach) / 2, reach * 2, reach - front)
   for (const side of [-1, 1]) {
-    slab(poolAxis + side * (reach + width + inset) / 2, (front + back) / 2,
-      reach - width - inset, front - back + 0.04)
+    slab(
+      poolAxis + (side * (reach + width + inset)) / 2,
+      (front + back) / 2,
+      reach - width - inset,
+      front - back + 0.04,
+    )
   }
 }

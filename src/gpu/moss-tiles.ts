@@ -2,31 +2,65 @@ import tileShader from './moss-tiles.wgsl'
 
 /** Layers of the sheet, in the order of moss-tiles.wgsl. */
 export const mossTileCount = 9
-const format = 'rgba8unorm', rough = 'rg16float'
+const format = 'rgba8unorm',
+  rough = 'rg16float'
 
-interface Pass { pipeline: GPURenderPipeline; group: GPUBindGroupLayout }
-interface Passes { draw: GPURenderPipeline; slope: Pass; halve: Pass; sampler: GPUSampler }
+interface Pass {
+  pipeline: GPURenderPipeline
+  group: GPUBindGroupLayout
+}
+interface Passes {
+  draw: GPURenderPipeline
+  slope: Pass
+  halve: Pass
+  sampler: GPUSampler
+}
 const known = new WeakMap<GPUDevice, Passes>()
 const compiling = new WeakMap<GPUDevice, Promise<void>>()
 
 function describe(device: GPUDevice) {
   const module = device.createShaderModule({ label: 'Moss tiles', code: tileShader })
   const visibility = GPUShaderStage.FRAGMENT
-  const input = device.createBindGroupLayout({ entries: [
-    { binding: 0, visibility, texture: {} }, { binding: 1, visibility, sampler: {} },
-  ] })
-  const spec = (entryPoint: string, target: GPUTextureFormat, inputs: GPUBindGroupLayout[]): GPURenderPipelineDescriptor => ({
+  const input = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility, texture: {} },
+      { binding: 1, visibility, sampler: {} },
+    ],
+  })
+  const spec = (
+    entryPoint: string,
+    target: GPUTextureFormat,
+    inputs: GPUBindGroupLayout[],
+  ): GPURenderPipelineDescriptor => ({
     label: 'Moss ' + entryPoint,
     layout: device.createPipelineLayout({ bindGroupLayouts: inputs }),
     vertex: { module, entryPoint: 'tileVS' },
     fragment: { module, entryPoint, targets: [{ format: target }] },
   })
-  return { input, specs: [spec('tileFS', rough, []), spec('slopeFS', format, [input]), spec('halveFS', format, [input])] as const }
+  return {
+    input,
+    specs: [
+      spec('tileFS', rough, []),
+      spec('slopeFS', format, [input]),
+      spec('halveFS', format, [input]),
+    ] as const,
+  }
 }
-function remember(device: GPUDevice, group: GPUBindGroupLayout, [draw, slope, halve]: readonly GPURenderPipeline[]) {
+function remember(
+  device: GPUDevice,
+  group: GPUBindGroupLayout,
+  [draw, slope, halve]: readonly GPURenderPipeline[],
+) {
   const passes: Passes = {
-    draw: draw!, slope: { pipeline: slope!, group }, halve: { pipeline: halve!, group },
-    sampler: device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat' }),
+    draw: draw!,
+    slope: { pipeline: slope!, group },
+    halve: { pipeline: halve!, group },
+    sampler: device.createSampler({
+      magFilter: 'linear',
+      minFilter: 'linear',
+      addressModeU: 'repeat',
+      addressModeV: 'repeat',
+    }),
   }
   if (!known.has(device)) known.set(device, passes)
   return known.get(device)!
@@ -38,8 +72,13 @@ export function warmMossTiles(device: GPUDevice, inTurn: <T>(start: () => Promis
   const pending = compiling.get(device)
   if (pending) return pending
   const { input, specs } = describe(device)
-  const job = Promise.all(specs.map((spec) => inTurn(() => device.createRenderPipelineAsync(spec))))
-    .then((made) => { remember(device, input, made) }, () => {})
+  const job = Promise.all(specs.map(spec => inTurn(() => device.createRenderPipelineAsync(spec))))
+    .then(
+      made => {
+        remember(device, input, made)
+      },
+      () => {},
+    )
     .finally(() => compiling.delete(device))
   compiling.set(device, job)
   return job
@@ -48,7 +87,11 @@ function passesFor(device: GPUDevice) {
   const ready = known.get(device)
   if (ready) return ready
   const { input, specs } = describe(device)
-  return remember(device, input, specs.map((spec) => device.createRenderPipeline(spec)))
+  return remember(
+    device,
+    input,
+    specs.map(spec => device.createRenderPipeline(spec)),
+  )
 }
 
 /** The sheet of close detail. A layer is drawn when a kind first asks for it. */
@@ -58,21 +101,27 @@ export class MossTiles {
   private readonly drawn = new Set<number>()
   private scratch: GPUTexture | undefined
   readonly view: GPUTextureView
-  constructor(private readonly device: GPUDevice, readonly side: number) {
+  constructor(
+    private readonly device: GPUDevice,
+    readonly side: number,
+  ) {
     // Below eight texels only the mean is left.
     this.levels = Math.log2(side) - 2
     this.texture = device.createTexture({
-      label: 'Moss tiles', size: [side, side, mossTileCount], format, mipLevelCount: this.levels,
+      label: 'Moss tiles',
+      size: [side, side, mossTileCount],
+      format,
+      mipLevelCount: this.levels,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     })
     this.view = this.texture.createView({ dimension: '2d-array' })
   }
   has(layers: readonly number[]) {
-    return layers.every((layer) => this.drawn.has(layer))
+    return layers.every(layer => this.drawn.has(layer))
   }
   /** Draw what is missing, one layer a frame unless this is a first frame. */
   encode(cmd: GPUCommandEncoder, layers: readonly number[], all: boolean) {
-    const missing = layers.filter((layer) => !this.drawn.has(layer))
+    const missing = layers.filter(layer => !this.drawn.has(layer))
     if (!missing.length) {
       this.scratch?.destroy()
       this.scratch = undefined
@@ -80,21 +129,44 @@ export class MossTiles {
     }
     const { device, side } = this
     const passes = passesFor(device)
-    this.scratch ??= device.createTexture({ label: 'Moss heights', size: [side, side], format: rough,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING })
+    this.scratch ??= device.createTexture({
+      label: 'Moss heights',
+      size: [side, side],
+      format: rough,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    })
     const { scratch } = this
-    const paint = (view: GPUTextureView, pipeline: GPURenderPipeline, layer: number, group?: GPUBindGroup) => {
-      const pass = cmd.beginRenderPass({ label: 'Moss tiles', colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }] })
+    const paint = (
+      view: GPUTextureView,
+      pipeline: GPURenderPipeline,
+      layer: number,
+      group?: GPUBindGroup,
+    ) => {
+      const pass = cmd.beginRenderPass({
+        label: 'Moss tiles',
+        colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }],
+      })
       pass.setPipeline(pipeline)
       if (group) pass.setBindGroup(0, group)
       pass.draw(3, 1, 0, layer)
       pass.end()
     }
-    const from = (pass: Pass, resource: GPUTextureView) => device.createBindGroup({ layout: pass.group, entries: [
-      { binding: 0, resource }, { binding: 1, resource: passes.sampler },
-    ] })
-    const level = (layer: number, baseMipLevel: number) => this.texture.createView({
-      dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1, baseMipLevel, mipLevelCount: 1 })
+    const from = (pass: Pass, resource: GPUTextureView) =>
+      device.createBindGroup({
+        layout: pass.group,
+        entries: [
+          { binding: 0, resource },
+          { binding: 1, resource: passes.sampler },
+        ],
+      })
+    const level = (layer: number, baseMipLevel: number) =>
+      this.texture.createView({
+        dimension: '2d',
+        baseArrayLayer: layer,
+        arrayLayerCount: 1,
+        baseMipLevel,
+        mipLevelCount: 1,
+      })
     for (const layer of all ? missing : missing.slice(0, 1)) {
       const heights = scratch.createView()
       paint(heights, passes.draw, layer)

@@ -3,7 +3,16 @@ import type { CascadeTransit } from '../sim/cascade'
 import { stationWidth } from '../sim/channel'
 import { dyeColor } from '../sim/dye'
 import { dyeTravel } from '../sim/dye-current'
-import { dyeContact, dyeEddies, dyeEddyLimit, dyeEddyList, dyeEddyStride, dyeGrid, dyeGridDepth, dyeGridSide } from '../sim/dye-eddies'
+import {
+  dyeContact,
+  dyeEddies,
+  dyeEddyLimit,
+  dyeEddyList,
+  dyeEddyStride,
+  dyeGrid,
+  dyeGridDepth,
+  dyeGridSide,
+} from '../sim/dye-eddies'
 import { dyeLimit, type DyeFlow, type DyePoint, type DyeRow } from '../sim/dye-flow'
 import { LIP } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
@@ -27,17 +36,24 @@ function strokeSpec(device: GPUDevice): GPURenderPipelineDescriptor {
     label: 'Dye deposition',
     layout: 'auto',
     vertex: {
-      module, entryPoint: 'dyeVS',
-      buffers: [{
-        arrayStride: 4 * stride, stepMode: 'instance',
-        attributes: [0, 1, 2, 3].map(shaderLocation => ({
-          shaderLocation, offset: 16 * shaderLocation, format: 'float32x4' as const,
-        })),
-      }],
+      module,
+      entryPoint: 'dyeVS',
+      buffers: [
+        {
+          arrayStride: 4 * stride,
+          stepMode: 'instance',
+          attributes: [0, 1, 2, 3].map(shaderLocation => ({
+            shaderLocation,
+            offset: 16 * shaderLocation,
+            format: 'float32x4' as const,
+          })),
+        },
+      ],
     },
     primitive: { topology: 'triangle-strip' },
     fragment: {
-      module, entryPoint: 'dyeFS',
+      module,
+      entryPoint: 'dyeFS',
       targets: [{ format, blend: { color: add, alpha: add } }],
     },
   }
@@ -57,9 +73,14 @@ export function warmDye(device: GPUDevice, inTurn = <T>(start: () => Promise<T>)
   if (kernels.has(device) || !device.createRenderPipelineAsync) return
   const begun = preparing.get(device)
   if (begun) return begun
-  const job = inTurn(() => device.createRenderPipelineAsync(strokeSpec(device))).then((result) => {
-    if (!kernels.has(device)) kernels.set(device, result)
-  }, () => {}).finally(() => preparing.delete(device))
+  const job = inTurn(() => device.createRenderPipelineAsync(strokeSpec(device)))
+    .then(
+      result => {
+        if (!kernels.has(device)) kernels.set(device, result)
+      },
+      () => {},
+    )
+    .finally(() => preparing.delete(device))
   preparing.set(device, job)
   return job
 }
@@ -73,11 +94,11 @@ export class DyeGeometry {
     let i = 0
     const lip = stationWidth(s, 0)
     const landing = s.dyeCurls && flow.landing ? dyeTravel(flow.landing) : undefined
-    const stream = (p: DyePoint) => p.z < 0 ? p.z : LIP * p.z
+    const stream = (p: DyePoint) => (p.z < 0 ? p.z : LIP * p.z)
     const stroke = (a: DyePoint, b: DyePoint, from: DyeRow, to: DyeRow, lane: number) => {
       const pool = a.stage === 1
       // Keep physical radii in metres through a taper or shaped crest.
-      const w = pool ? s.basin : a.z >= 0 && b.z >= 0 ? lip : stationWidth(s, Math.max(0, -.5 * (a.z + b.z)))
+      const w = pool ? s.basin : a.z >= 0 && b.z >= 0 ? lip : stationWidth(s, Math.max(0, -0.5 * (a.z + b.z)))
       const data = this.data
       data[i++] = pool ? a.x : a.x * w
       data[i++] = pool ? a.z : stream(a)
@@ -99,10 +120,12 @@ export class DyeGeometry {
     for (const lane of lanes) {
       let prior: DyePoint | undefined
       let last: DyeRow | undefined
-      let connected = false, extended = false
+      let connected = false,
+        extended = false
       for (const row of flow.rows) {
         const p = row.points[lane]
-        let join = false, extend = false
+        let join = false,
+          extend = false
         if (prior && last) {
           if (row.joined && p.stage !== 2) {
             if (p.stage !== prior.stage) {
@@ -113,8 +136,8 @@ export class DyeGeometry {
               // two wet ones. Its short stroke to the water is already its
               // full contribution. A second stroke or an isolated dot here
               // would flash at full strength just before it disappears.
-              if (jet.z > .7) {
-                if (!extended && LIP * (1 - jet.z) > .00001)
+              if (jet.z > 0.7) {
+                if (!extended && LIP * (1 - jet.z) > 0.00001)
                   stroke(jet, { x: jet.x, z: 1, stage: 0 }, end, end, lane)
                 if (p.stage === 0) extend = true
                 else connected = true
@@ -122,15 +145,17 @@ export class DyeGeometry {
               // A swinging cord moves between releases. Finish the pool
               // stroke under its current tip, using only the stored print.
               // Reject cuts, distant banks and jumps across a curved lip.
-              if (landing && connected && prior.stage === 1 && p.stage === 0 && p.z > .9) {
+              if (landing && connected && prior.stage === 1 && p.stage === 0 && p.z > 0.9) {
                 const tip = landing.contact(p.x)
                 const gap = Math.hypot(tip.x - prior.x, tip.z - prior.z)
-                if (gap < Math.min(.65, row.radius + .12)) {
+                if (gap < Math.min(0.65, row.radius + 0.12)) {
                   // The rendered sheet meets the back of the pressure
                   // band. Extend the taper under it by at most 12 cm.
-                  const back = Math.min(.12, .4 * row.radius)
-                  const x = tip.x - back * landing.ahead.x, z = tip.z - back * landing.ahead.z
-                  if (Math.hypot(x - prior.x, z - prior.z) > .001) stroke(prior, { x, z, stage: 1 }, last, row, lane)
+                  const back = Math.min(0.12, 0.4 * row.radius)
+                  const x = tip.x - back * landing.ahead.x,
+                    z = tip.z - back * landing.ahead.z
+                  if (Math.hypot(x - prior.x, z - prior.z) > 0.001)
+                    stroke(prior, { x, z, stage: 1 }, last, row, lane)
                 }
               }
             } else {
@@ -168,12 +193,24 @@ const dry = new Float32Array(24)
 export function dyeUniforms(s: Settings, flow: DyeFlow, active: boolean) {
   if (!active) return dry
   return [
-    s.dyeOpacity / 100, s.dyeVeins / 100, s.dyeMask / 100, s.dyePaper / 100,
-    ...dyeColor(s, 'A').toArray(), s.basin,
-    ...dyeColor(s, 'B').toArray(), LIP,
-    ...dyeColor(s, 'C').toArray(), 1,
-    flow.travel, flow.flight, flow.pool, s.dyeStir / 100,
-    s.riverLength * s.dyeStation / 100, stationWidth(s, 0), s.dyeWidth, s.dyeMix / 100,
+    s.dyeOpacity / 100,
+    s.dyeVeins / 100,
+    s.dyeMask / 100,
+    s.dyePaper / 100,
+    ...dyeColor(s, 'A').toArray(),
+    s.basin,
+    ...dyeColor(s, 'B').toArray(),
+    LIP,
+    ...dyeColor(s, 'C').toArray(),
+    1,
+    flow.travel,
+    flow.flight,
+    flow.pool,
+    s.dyeStir / 100,
+    (s.riverLength * s.dyeStation) / 100,
+    stationWidth(s, 0),
+    s.dyeWidth,
+    s.dyeMix / 100,
   ]
 }
 
@@ -198,19 +235,25 @@ export class DyeAtlas {
   private basin = 0
   private landing: DyeFlow['landing']
 
-  constructor(private device: GPUDevice, readonly size: number) {
+  constructor(
+    private device: GPUDevice,
+    readonly size: number,
+  ) {
     this.image = device.createTexture({
       label: 'Dye concentration',
-      size: [size * 1.5, size + 2 * listRows], format,
+      size: [size * 1.5, size + 2 * listRows],
+      format,
       usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     })
     this.view = this.image.createView()
     this.buffer = device.createBuffer({
-      label: 'Dye sections', size: this.field.data.byteLength,
+      label: 'Dye sections',
+      size: this.field.data.byteLength,
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.VERTEX,
     })
     this.rolls = device.createBuffer({
-      label: 'Dye eddies', size: this.halves.byteLength,
+      label: 'Dye eddies',
+      size: this.halves.byteLength,
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     })
     this.draw = pipeline(device)
@@ -219,9 +262,18 @@ export class DyeAtlas {
   update(cmd: GPUCommandEncoder, flow: DyeFlow, s: Settings) {
     const width = stationWidth(s, 0)
     const landing = s.dyeCurls ? flow.landing : undefined
-    if (this.landing === landing && this.source === flow && this.revision === flow.revision && this.width === width &&
-        this.bank === s.riverWidth && this.shape === s.waterfallShape && this.strength === s.fallStrength &&
-        this.length === s.riverLength && this.basin === s.basin) return
+    if (
+      this.landing === landing &&
+      this.source === flow &&
+      this.revision === flow.revision &&
+      this.width === width &&
+      this.bank === s.riverWidth &&
+      this.shape === s.waterfallShape &&
+      this.strength === s.fallStrength &&
+      this.length === s.riverLength &&
+      this.basin === s.basin
+    )
+      return
     const count = this.field.fill(flow, s, this.size)
     if (count) this.device.queue.writeBuffer(this.buffer, 0, this.field.data, 0, count * stride)
     const pass = cmd.beginRenderPass({
@@ -252,12 +304,14 @@ export class DyeAtlas {
     const on = s.dyeCurls + s.dyeCrisp > 0
     if (!on && !this.rolling) return
     this.rolling = on
-    const e = dyeEddies(s, flow, transit, time, true, this.eddies), half = this.halves
+    const e = dyeEddies(s, flow, transit, time, true, this.eddies),
+      half = this.halves
     const set = (i: number, x: number) => (half[i] = DataUtils.toHalfFloat(x))
     const line = s.dyeCurls && dyeContact(flow) ? flow.landing : undefined
     // Two lists, each with its map: the eddies in the pool, then the splash.
     for (let list = 0; list < 2; list++) {
-      const from = list * dyeEddyList, to = listRows * lower * list
+      const from = list * dyeEddyList,
+        to = listRows * lower * list
       for (let k = 0; k < 4; k++) set(to + k, e[from + k]!)
       set(to + lower, s.dyeCrisp / 100)
       // The same row supplies the contact blend and sub-pixel filtering.
@@ -269,7 +323,9 @@ export class DyeAtlas {
       // Each list stores one secondary jet, just beyond the contact line.
       for (let k = 0; k < 4; k++) set(to + 4 * (dyeEddyLimit + 4) + k, e[from + 4 + k] ?? 0)
       for (let n = 1; n <= dyeEddyLimit; n++) {
-        const i = from + dyeEddyStride * n, j = to + 4 * n, stretch = e[i + 4]!
+        const i = from + dyeEddyStride * n,
+          j = to + 4 * n,
+          stretch = e[i + 4]!
         set(j, e[i]!)
         set(j + 1, e[i + 1]!)
         set(j + 2, e[i + 2]! * stretch)
@@ -282,11 +338,16 @@ export class DyeAtlas {
       }
       const box = [0, 1, 2, 3].map(k => DataUtils.fromHalfFloat(half[to + k]!))
       const near = dyeGrid(e, from, box, this.near)
-      for (let c = 0; c < cells; c++) for (let k = 0; k < dyeGridDepth; k++)
-        set(to + (2 + (k >> 2)) * lower + 4 * c + (k & 3), near[dyeGridDepth * c + k]!)
+      for (let c = 0; c < cells; c++)
+        for (let k = 0; k < dyeGridDepth; k++)
+          set(to + (2 + (k >> 2)) * lower + 4 * c + (k & 3), near[dyeGridDepth * c + k]!)
     }
     this.device.queue.writeBuffer(this.rolls, 0, half)
-    cmd.copyBufferToTexture({ buffer: this.rolls, bytesPerRow: 2 * lower }, { texture: this.image, origin: [0, this.size] }, [cells, 2 * listRows])
+    cmd.copyBufferToTexture(
+      { buffer: this.rolls, bytesPerRow: 2 * lower },
+      { texture: this.image, origin: [0, this.size] },
+      [cells, 2 * listRows],
+    )
   }
 
   destroy() {

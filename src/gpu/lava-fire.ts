@@ -5,23 +5,39 @@ import { FLOAT } from './vertex-layouts'
 
 /** Vents on the pool, the river and the falls, then embers and spatter.
  * lava-fire.wgsl splits the instance numbers at the same places. */
-export const ventRanges = { glow: 0, pool: 4096, river: 8192, falls: 12288, ember: 16384, spatter: 20480 } as const
+export const ventRanges = {
+  glow: 0,
+  pool: 4096,
+  river: 8192,
+  falls: 12288,
+  ember: 16384,
+  spatter: 20480,
+} as const
 const vents = { pool: 3072, river: 768, falls: 1400, ember: 420, spatter: 200 }
 
 /** Ice puts the fire out as it closes over the lava. */
 const strength = (s: Settings) =>
-  s.magmaFire > 0 ? s.magmaFire / 100 * shareOf(s, 'Magma') * (1 - Math.min(1, s.freeze / 100)) : 0
+  s.magmaFire > 0 ? (s.magmaFire / 100) * shareOf(s, 'Magma') * (1 - Math.min(1, s.freeze / 100)) : 0
 
 export const lavaBurning = (s: Settings) => strength(s) > 0
 
-export const lavaFireUniforms = (s: Settings) =>
-  [strength(s), s.magmaFlame, s.magmaSparks / 100, iceShelter(s)]
+export const lavaFireUniforms = (s: Settings) => [
+  strength(s),
+  s.magmaFlame,
+  s.magmaSparks / 100,
+  iceShelter(s),
+]
 
 /** Instance count and first instance of each draw, far to near. Low keeps
  * every flame and drops half of the sparks. The flames of the falls stand on
  * water that falls freely, so a slide goes without them. */
-export function lavaFireDraws(s: Settings, flowing: boolean, quality: number, slide = false): (readonly [number, number])[] {
-  const sparks = s.magmaSparks / 100 * (quality ? 1 : .5)
+export function lavaFireDraws(
+  s: Settings,
+  flowing: boolean,
+  quality: number,
+  slide = false,
+): (readonly [number, number])[] {
+  const sparks = (s.magmaSparks / 100) * (quality ? 1 : 0.5)
   const draws: [number, number][] = [[vents.pool, ventRanges.glow]]
   if (flowing && !slide) draws.push([vents.falls, ventRanges.falls])
   if (s.riverEnabled) draws.push([vents.river, ventRanges.river])
@@ -35,7 +51,13 @@ export function lavaFireDraws(s: Settings, flowing: boolean, quality: number, sl
 
 const mapSize = 768
 /** The boxes of fire over the pool and the layers on the falls. */
-export const nearFire = { boxes: 400, boxVertices: 36, strandVertices: 6 * 14 * 60, streams: 5, layers: 4 } as const
+export const nearFire = {
+  boxes: 400,
+  boxVertices: 36,
+  strandVertices: 6 * 14 * 60,
+  streams: 5,
+  layers: 4,
+} as const
 
 interface FirePipelines {
   readonly fireMapInput: GPUBindGroupLayout
@@ -51,17 +73,25 @@ export class FireMap {
   private readonly seams: GPUBindGroup
   private readonly textures: GPUTexture[]
   private readonly views: GPUTextureView[]
-  constructor(private readonly device: GPUDevice, private readonly p: FirePipelines) {
-    const make = (label: string, size: number) => device.createTexture({
-      label,
-      size: [size, size],
-      format: FLOAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-    const map = make('Burning seams', mapSize), boxes = make('Boxes of fire', Math.sqrt(nearFire.boxes))
+  constructor(
+    private readonly device: GPUDevice,
+    private readonly p: FirePipelines,
+  ) {
+    const make = (label: string, size: number) =>
+      device.createTexture({
+        label,
+        size: [size, size],
+        format: FLOAT,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      })
+    const map = make('Burning seams', mapSize),
+      boxes = make('Boxes of fire', Math.sqrt(nearFire.boxes))
     this.textures = [map, boxes]
     this.views = this.textures.map(texture => texture.createView())
-    this.seams = device.createBindGroup({ layout: p.fireMapInput, entries: [{ binding: 0, resource: this.views[0]! }] })
+    this.seams = device.createBindGroup({
+      layout: p.fireMapInput,
+      entries: [{ binding: 0, resource: this.views[0]! }],
+    })
   }
   /** Resizing replaces the depth of the scene, so follow it. */
   inputs(depth: GPUTextureView) {

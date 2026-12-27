@@ -1,9 +1,23 @@
 import type { Finish } from './architecture'
 
 type Point = [number, number, number]
-interface Column { u: number; w: number; top: number; tu: number; tw: number; tone: number }
+interface Column {
+  u: number
+  w: number
+  top: number
+  tu: number
+  tw: number
+  tone: number
+}
 
-const around = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]] as const
+const around = [
+  [1, 0],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [0, -1],
+  [1, -1],
+] as const
 const bevel = 0.035
 
 // One needle is a bundle of close-packed basalt columns. It fills the footprint
@@ -12,8 +26,17 @@ const bevel = 0.035
 // and only the exposed part of a side is drawn. The banks widen later: dividing
 // by that scale here gives a wide needle more columns instead of flat ones.
 export function needle(
-  x: number, y: number, z: number, rx: number, ry: number, rz: number, tilt: number,
-  seed: number, shade: number, scale: (z: number) => number, preview: boolean,
+  x: number,
+  y: number,
+  z: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  tilt: number,
+  seed: number,
+  shade: number,
+  scale: (z: number) => number,
+  preview: boolean,
 ) {
   const { floor, hypot, max, min, sin, cos } = Math
   const points: Point[] = []
@@ -28,10 +51,12 @@ export function needle(
   const spread = scale(z)
   const half = rx * spread
   const lean = Math.tan(tilt) * spread
-  const ca = 1 / hypot(1, lean), sa = lean * ca
+  const ca = 1 / hypot(1, lean),
+    sa = lean * ca
   const pitch = 0.4 + 0.12 * hash(0, 0, 1)
   const turn = Math.PI * hash(0, 0, 2)
-  const crestU = half * (hash(0, 0, 3) - 0.5), crestW = rz * (hash(0, 0, 4) - 0.5)
+  const crestU = half * (hash(0, 0, 3) - 0.5),
+    crestW = rz * (hash(0, 0, 4) - 0.5)
   const fall = 0.15 + 0.6 * hash(0, 0, 5)
 
   function at(u: number, w: number, h: number): Point {
@@ -51,26 +76,32 @@ export function needle(
 
   const columns = new Map<string, Column>()
   const reach = Math.ceil((1.6 * (half + rz)) / pitch)
-  for (let q = -reach; q <= reach; q++) for (let r = -reach; r <= reach; r++) {
-    const [u, w] = center(q, r)
-    const edge = max(Math.abs(u) / half, Math.abs(w) / rz)
-    if (edge > 1) continue
-    let top = peak - fall * hypot(u - crestU, w - crestW) - 0.7 * hash(q, r, 8) ** 2
-    // Some outer columns have broken off lower down.
-    if (edge > 0.6 && hash(q, r, 9) < 0.3) top -= peak * (0.05 + 0.4 * hash(q, r, 10) ** 2)
-    const slope = hash(q, r, 11) < 0.2 ? 1.2 : 0.25
-    columns.set(`${q},${r}`, {
-      u, w, top, tu: slope * (hash(q, r, 12) - 0.5), tw: slope * (hash(q, r, 13) - 0.5),
-      tone: shade * (0.86 + 0.28 * hash(q, r, 14)),
-    })
-  }
+  for (let q = -reach; q <= reach; q++)
+    for (let r = -reach; r <= reach; r++) {
+      const [u, w] = center(q, r)
+      const edge = max(Math.abs(u) / half, Math.abs(w) / rz)
+      if (edge > 1) continue
+      let top = peak - fall * hypot(u - crestU, w - crestW) - 0.7 * hash(q, r, 8) ** 2
+      // Some outer columns have broken off lower down.
+      if (edge > 0.6 && hash(q, r, 9) < 0.3) top -= peak * (0.05 + 0.4 * hash(q, r, 10) ** 2)
+      const slope = hash(q, r, 11) < 0.2 ? 1.2 : 0.25
+      columns.set(`${q},${r}`, {
+        u,
+        w,
+        top,
+        tu: slope * (hash(q, r, 12) - 0.5),
+        tw: slope * (hash(q, r, 13) - 0.5),
+        tone: shade * (0.86 + 0.28 * hash(q, r, 14)),
+      })
+    }
   for (const [key, column] of columns) {
     const [q = 0, r = 0] = key.split(',').map(Number)
     const { u, w, top, tone } = column
     const next = around.map(([i, j]) => columns.get(`${q + i},${r + j}`))
     const corners = around.map(([i, j], k) => {
       const [l, m] = around[(k + 1) % 6]!
-      const a = center(q + i, r + j), b = center(q + l, r + m)
+      const a = center(q + i, r + j),
+        b = center(q + l, r + m)
       return [(u + a[0] + b[0]) / 3, (w + a[1] + b[1]) / 3] as const
     })
     const rim = (c: Column | undefined, k: number) => {
@@ -78,15 +109,15 @@ export function needle(
       return c ? c.top + c.tu * (a - c.u) + c.tw * (b - c.w) : foot
     }
     // Two tops at nearly the same height both turn down into the crack.
-    const open = next.map((other, k) =>
-      [k, (k + 5) % 6].some((c) => rim(column, c) > rim(other, c) - bevel))
+    const open = next.map((other, k) => [k, (k + 5) % 6].some(c => rim(column, c) > rim(other, c) - bevel))
     const ring = (k: number, h: number, inset: number) => {
       const [a, b] = corners[k]!
       return at(a + (u - a) * inset, b + (w - b) * inset, h)
     }
     const worn = preview ? 0 : bevel
     const caps = corners.map((_, k) =>
-      ring(k, rim(column, k), open[k] && open[(k + 1) % 6] ? (2.4 * worn) / pitch : 0))
+      ring(k, rim(column, k), open[k] && open[(k + 1) % 6] ? (2.4 * worn) / pitch : 0),
+    )
     const crown = at(u, w, top)
 
     // Cross joints: a shallow, dark notch around the column. The long lower
@@ -114,15 +145,20 @@ export function needle(
         }
         return [
           line(low(c), 0, 1),
-          ...joints.filter((h) => h > base + 0.08)
-            .flatMap((h) => [line(h - 0.07, 0, 1), line(h, 0.07, 0.45), line(h + 0.03, 0, 1)]),
+          ...joints
+            .filter(h => h > base + 0.08)
+            .flatMap(h => [line(h - 0.07, 0, 1), line(h, 0.07, 0.45), line(h + 0.03, 0, 1)]),
           line(rim(column, c) - worn, 0, 1),
           ...(preview ? [] : [{ p: caps[c]!, tone: tone * 1.2 }]),
         ]
       }
-      const left = edge(l, l), right = edge(k, (k + 1) % 6)
+      const left = edge(l, l),
+        right = edge(k, (k + 1) % 6)
       for (let i = 1; i < left.length; i++) {
-        const a = left[i - 1]!, b = left[i]!, c = right[i]!, d = right[i - 1]!
+        const a = left[i - 1]!,
+          b = left[i]!,
+          c = right[i]!,
+          d = right[i - 1]!
         faces.push([a.p, b.p, c.p, [a.tone, b.tone, c.tone]], [a.p, c.p, d.p, [a.tone, c.tone, d.tone]])
       }
     }

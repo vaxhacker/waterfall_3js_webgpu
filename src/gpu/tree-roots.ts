@@ -33,8 +33,10 @@ const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 /** The collision raster, sampled between its cells. */
 function bedAt(terrain: Terrain, x: number, z: number) {
   const d = terrain.spacing
-  const i = Math.floor(x / d), j = Math.floor(z / d)
-  const u = x / d - i, v = z / d - j
+  const i = Math.floor(x / d),
+    j = Math.floor(z / d)
+  const u = x / d - i,
+    v = z / d - j
   const at = (a: number, b: number) => terrain.at((i + a) * d, (j + b) * d)
   return mix(mix(at(0, 0), at(1, 0), u), mix(at(0, 1), at(1, 1), u), v)
 }
@@ -64,8 +66,11 @@ class Mesh {
     const scale = 1 / (Math.abs(n.x) + Math.abs(n.y) + Math.abs(n.z) || 1)
     const u = n.z >= 0 ? n.x * scale : (1 - Math.abs(n.y) * scale) * (n.x < 0 ? -1 : 1)
     const v = n.z >= 0 ? n.y * scale : (1 - Math.abs(n.x) * scale) * (n.y < 0 ? -1 : 1)
-    const code = Math.round(clamp(flex) * 63) | (aux << 6) |
-      (Math.round((1 + u) * 31.5) << 12) | (Math.round((1 + v) * 31.5) << 18)
+    const code =
+      Math.round(clamp(flex) * 63) |
+      (aux << 6) |
+      (Math.round((1 + u) * 31.5) << 12) |
+      (Math.round((1 + v) * 31.5) << 18)
     const { vertices: d } = this
     let c = this.cursor
     d[c++] = p.x
@@ -94,7 +99,10 @@ class Mesh {
   }
 }
 
-const Wood = 0, Leaf = 1, PalmRoot = 2, PalmTrunk = 3
+const Wood = 0,
+  Leaf = 1,
+  PalmRoot = 2,
+  PalmTrunk = 3
 interface Joint {
   p: Vector3
   r: number
@@ -110,7 +118,7 @@ type Host = (p: Vector3) => { out: Vector3; gap: number }
 
 const alongAxis = (axis: (p: Vector3) => { p: Vector3; r: number }): Host => {
   const out = new Vector3()
-  return (p) => {
+  return p => {
     const at = axis(p)
     const d = out.subVectors(p, at.p).length()
     out.divideScalar(d || 1)
@@ -119,11 +127,14 @@ const alongAxis = (axis: (p: Vector3) => { p: Vector3; r: number }): Host => {
 }
 /** The nearest point on the center line of a tube. */
 function hostTube(joints: Joint[]) {
-  const best = { p: new Vector3(), r: 0 }, leg = new Vector3(), q = new Vector3()
-  return alongAxis((p) => {
+  const best = { p: new Vector3(), r: 0 },
+    leg = new Vector3(),
+    q = new Vector3()
+  return alongAxis(p => {
     let near = Infinity
     for (let i = 1; i < joints.length; i++) {
-      const a = joints[i - 1]!, b = joints[i]!
+      const a = joints[i - 1]!,
+        b = joints[i]!
       leg.subVectors(b.p, a.p)
       const t = clamp(q.subVectors(p, a.p).dot(leg) / (leg.lengthSq() || 1))
       q.copy(a.p).addScaledVector(leg, t)
@@ -140,12 +151,18 @@ function hostTube(joints: Joint[]) {
 /** Sweep a round, slightly fluted section along the joints. Near its host the
  * bark turns to follow the host, so the light runs over the joint unbroken. */
 function tube(mesh: Mesh, joints: Joint[], sides: number, kind = Wood, flute = 0.07, phase = 0, host?: Host) {
-  const axis = new Vector3(), side = new Vector3(), across = new Vector3()
-  const p = new Vector3(), n = new Vector3(), ring = new Vector3()
-  let last = -1, length = 0
+  const axis = new Vector3(),
+    side = new Vector3(),
+    across = new Vector3()
+  const p = new Vector3(),
+    n = new Vector3(),
+    ring = new Vector3()
+  let last = -1,
+    length = 0
   for (let i = 0; i < joints.length; i++) {
     const joint = joints[i]!
-    const before = joints[Math.max(0, i - 1)]!, after = joints[Math.min(i + 1, joints.length - 1)]!
+    const before = joints[Math.max(0, i - 1)]!,
+      after = joints[Math.min(i + 1, joints.length - 1)]!
     axis.subVectors(after.p, before.p)
     // A swelling tilts the bark back along the tube.
     const slope = clamp((after.r - before.r) / (axis.length() || 1), -0.8, 0.8)
@@ -160,14 +177,17 @@ function tube(mesh: Mesh, joints: Joint[], sides: number, kind = Wood, flute = 0
     for (let k = 0; k <= sides; k++) {
       const a = (TAU * (k % sides)) / sides
       ring.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(across, Math.sin(a))
-      const r = joint.r * (1 + flute * Math.sin(3 * a + phase + 0.4 * i) + 0.5 * flute * Math.cos(5 * a - phase))
+      const r =
+        joint.r * (1 + flute * Math.sin(3 * a + phase + 0.4 * i) + 0.5 * flute * Math.cos(5 * a - phase))
       p.copy(joint.p).addScaledVector(ring, r)
       n.copy(ring).addScaledVector(axis, -slope).normalize()
       if (host && length < 0.4) {
         const { out, gap } = host(p)
         if (gap < reach) {
           const t = clamp(gap / reach)
-          n.multiplyScalar(t * t * (3 - 2 * t)).addScaledVector(out, 1 - t * t * (3 - 2 * t) + 1e-4).normalize()
+          n.multiplyScalar(t * t * (3 - 2 * t))
+            .addScaledVector(out, 1 - t * t * (3 - 2 * t) + 1e-4)
+            .normalize()
         }
       }
       const uv = (Math.min(1023, Math.round(length * 250)) * 64 + Math.round((63 * k) / sides)) / 65536
@@ -206,10 +226,14 @@ export function mangroveSites(s: Settings, terrain: Terrain) {
       const jitter = rand()
       const y = bedAt(terrain, x, z)
       if (y > 0.02 || y < deepest || Math.abs(x - poolAxis) < 1.75) continue
-      if (bounds && z > bounds.start - 1 && z < bounds.end + 1 && Math.abs(x - poolAxis) < bounds.width + 0.6) continue
+      if (bounds && z > bounds.start - 1 && z < bounds.end + 1 && Math.abs(x - poolAxis) < bounds.width + 0.6)
+        continue
       if (s.fire && Math.hypot(x - PIT.x, z - PIT.z) < 1.9) continue
       if (s.altar && Math.abs(x + 0.52) < 2.4 && Math.abs(z - 3.14) < 2) continue
-      let firm = 0, open = 0, wide = 0, shore = 3
+      let firm = 0,
+        open = 0,
+        wide = 0,
+        shore = 3
       for (let k = 0; k < 16; k++) {
         const a = (TAU * k) / 16
         const h = bedAt(terrain, x + Math.cos(a) * 0.6, z + Math.sin(a) * 0.6)
@@ -222,8 +246,13 @@ export function mangroveSites(s: Settings, terrain: Terrain) {
       }
       if (firm < 6 || open < 8 || wide < 6 || shore > 2.4) continue
       const want = 0.35 + 0.55 * s.rootReach
-      const score = 0.09 * firm + 0.05 * open - 0.8 * Math.abs(shore - want) - 0.55 * Math.abs(y + 0.5) -
-        0.07 * Math.abs(z - 3.6) + 0.35 * jitter
+      const score =
+        0.09 * firm +
+        0.05 * open -
+        0.8 * Math.abs(shore - want) -
+        0.55 * Math.abs(y + 0.5) -
+        0.07 * Math.abs(z - 3.6) +
+        0.35 * jitter
       spots.push({ x, y, z, score })
     }
   }
@@ -232,7 +261,7 @@ export function mangroveSites(s: Settings, terrain: Terrain) {
   for (const spot of spots) {
     // Alternate the banks while both have room, so the pool stays framed.
     if (chosen.length === maxMangroves) break
-    if (chosen.every((c) => Math.hypot(c.x - spot.x, c.z - spot.z) > 1.75)) chosen.push(spot)
+    if (chosen.every(c => Math.hypot(c.x - spot.x, c.z - spot.z) > 1.75)) chosen.push(spot)
   }
   return chosen
 }
@@ -241,9 +270,20 @@ type Paths = TreeMesh['roots']
 
 /** One arch: out from the trunk, over, straight down through the surface
  * and on into the bed. */
-function arch(terrain: Terrain, from: Vector3, angle: number, reach: number, r0: number, r1: number,
-  rand: () => number, steps: number, limit: number, parent?: Vector3) {
-  const dx = Math.cos(angle), dz = Math.sin(angle)
+function arch(
+  terrain: Terrain,
+  from: Vector3,
+  angle: number,
+  reach: number,
+  r0: number,
+  r1: number,
+  rand: () => number,
+  steps: number,
+  limit: number,
+  parent?: Vector3,
+) {
+  const dx = Math.cos(angle),
+    dz = Math.sin(angle)
   let R = reach
   let bed = 0
   for (; R > 0.05; R *= 0.84) {
@@ -260,7 +300,8 @@ function arch(terrain: Terrain, from: Vector3, angle: number, reach: number, r0:
   const elbow = Math.max(bed, water - 0.12 - 0.2 * rand())
   const rise = from.y - elbow
   const joints: Joint[] = []
-  const wander = 0.2 * reach * (rand() - 0.5), phase = rand() * TAU
+  const wander = 0.2 * reach * (rand() - 0.5),
+    phase = rand() * TAU
   const lift = Math.min(0.13, 0.12 * R) * (0.4 + 0.8 * rand())
   const bend = Math.max(3, Math.round(steps * 0.72))
   for (let i = 0; i <= bend; i++) {
@@ -270,9 +311,14 @@ function arch(terrain: Terrain, from: Vector3, angle: number, reach: number, r0:
     const sway = wander * Math.sin(phase + 5 * t) * t
     const h = R * Math.sin(a) * (0.9 + 0.1 * t)
     joints.push({
-      p: new Vector3(from.x + dx * h - dz * sway, from.y - rise * (1 - Math.cos(a)) + lift * Math.sin(Math.PI * t) ** 2 * (1 - t),
-        from.z + dz * h + dx * sway),
-      r: mix(r0, r1, t ** 0.7) * (1 + 0.05 * Math.sin(phase + 9 * t)), flex: 0, age: 0.12 + 0.3 * t,
+      p: new Vector3(
+        from.x + dx * h - dz * sway,
+        from.y - rise * (1 - Math.cos(a)) + lift * Math.sin(Math.PI * t) ** 2 * (1 - t),
+        from.z + dz * h + dx * sway,
+      ),
+      r: mix(r0, r1, t ** 0.7) * (1 + 0.05 * Math.sin(phase + 9 * t)),
+      flex: 0,
+      age: 0.12 + 0.3 * t,
     })
   }
   const knee = joints[joints.length - 1]!
@@ -282,9 +328,14 @@ function arch(terrain: Terrain, from: Vector3, angle: number, reach: number, r0:
   for (let i = 1; i <= tail; i++) {
     const t = i / tail
     joints.push({
-      p: new Vector3(knee.p.x + dx * 0.03 * t + 0.02 * Math.sin(phase + 4 * t) * t, mix(knee.p.y, end, t),
-        knee.p.z + dz * 0.03 * t + 0.02 * Math.cos(phase + 3 * t) * t),
-      r: r1 * mix(1, 0.72, t), flex: 0, age: 0.42 + 0.4 * t,
+      p: new Vector3(
+        knee.p.x + dx * 0.03 * t + 0.02 * Math.sin(phase + 4 * t) * t,
+        mix(knee.p.y, end, t),
+        knee.p.z + dz * 0.03 * t + 0.02 * Math.cos(phase + 3 * t) * t,
+      ),
+      r: r1 * mix(1, 0.72, t),
+      flex: 0,
+      age: 0.42 + 0.4 * t,
     })
   }
   if (parent) {
@@ -293,23 +344,40 @@ function arch(terrain: Terrain, from: Vector3, angle: number, reach: number, r0:
     const straight = joints.map((joint, i) => (d += i ? joint.p.distanceTo(joints[i - 1]!.p) : 0))
     const part = Math.min(0.26, 0.5 * straight[bend]!)
     for (let i = 1; i <= bend; i++) {
-      const t = clamp(straight[i]! / part), w = t * t * (3 - 2 * t)
-      joints[i]!.p.multiplyScalar(w).addScaledVector(from.clone().addScaledVector(parent, straight[i]!), 1 - w)
+      const t = clamp(straight[i]! / part),
+        w = t * t * (3 - 2 * t)
+      joints[i]!.p.multiplyScalar(w).addScaledVector(
+        from.clone().addScaledVector(parent, straight[i]!),
+        1 - w,
+      )
     }
     // Relax the bend so that no single ring takes the whole turn.
     for (let pass = 0; pass < 4; pass++)
       for (let i = 1; i < bend; i++)
-        joints[i]!.p.multiplyScalar(0.5).addScaledVector(joints[i - 1]!.p, 0.25).addScaledVector(joints[i + 1]!.p, 0.25)
+        joints[i]!.p.multiplyScalar(0.5)
+          .addScaledVector(joints[i - 1]!.p, 0.25)
+          .addScaledVector(joints[i + 1]!.p, 0.25)
   }
   return { joints, bed: foot }
 }
 
-function stilts(mesh: Mesh, s: Settings, terrain: Terrain, base: Vector3, trunk: (y: number) => Joint,
-  top: number, sides: number, steps: number, seed: number, roots: Paths) {
+function stilts(
+  mesh: Mesh,
+  s: Settings,
+  terrain: Terrain,
+  base: Vector3,
+  trunk: (y: number) => Joint,
+  top: number,
+  sides: number,
+  steps: number,
+  seed: number,
+  roots: Paths,
+) {
   const rand = stream(seed)
   const count = Math.round(17 * s.rootDensity)
   // Find open water. Roots on that side stand farther out.
-  let wx = 0, wz = 0
+  let wx = 0,
+    wz = 0
   for (let k = 0; k < 16; k++) {
     const a = (TAU * k) / 16
     const h = clamp(-bedAt(terrain, base.x + 1.3 * Math.cos(a), base.z + 1.3 * Math.sin(a)), -1, 1.6)
@@ -317,7 +385,15 @@ function stilts(mesh: Mesh, s: Settings, terrain: Terrain, base: Vector3, trunk:
     wz += h * Math.sin(a)
   }
   const seaward = Math.atan2(wz, wx)
-  const plant = (from: Vector3, angle: number, reach: number, r0: number, r1: number, host: Host, parent?: Vector3) => {
+  const plant = (
+    from: Vector3,
+    angle: number,
+    reach: number,
+    r0: number,
+    r1: number,
+    host: Host,
+    parent?: Vector3,
+  ) => {
     const root = arch(terrain, from, angle, reach, r0, r1, rand, steps, deepest - 0.35, parent)
     if (!root) return
     const { joints } = root
@@ -326,23 +402,30 @@ function stilts(mesh: Mesh, s: Settings, terrain: Terrain, base: Vector3, trunk:
     roots.push({ tree: mesh.tree, from, to: joints[joints.length - 1]!.p, bed: root.bed, palm: false })
     return joints
   }
-  const stem = alongAxis((p) => trunk(p.y))
+  const stem = alongAxis(p => trunk(p.y))
   for (let i = 0; i < count; i++) {
     // Draw every random number before any test, so a change of spread
     // or height bends the same roots instead of dealing new ones.
     const [a, b, c, d, e, f] = [rand(), rand(), rand(), rand(), rand(), rand()] as const
-    const level = ((i * 0.618034 + 0.3 * a) % 1)
+    const level = (i * 0.618034 + 0.3 * a) % 1
     const angle = i * 2.39996 + 0.7 * (b - 0.5)
     // A few thin, late roots leave the trunk well above the main tier.
     const late = i % 6 === 5
-    const y = late ? top + (0.14 + 0.34 * c) * Math.min(1, s.rootHeight + 0.2) : mix(water + 0.12 + 0.2 * s.rootHeight, top, level ** 0.8)
+    const y = late
+      ? top + (0.14 + 0.34 * c) * Math.min(1, s.rootHeight + 0.2)
+      : mix(water + 0.12 + 0.2 * s.rootHeight, top, level ** 0.8)
     const joint = trunk(y)
     const toward = 0.5 + 0.5 * Math.cos(angle - seaward)
-    const reach = s.rootSpread * (0.3 + 0.62 * level + 0.3 * c) * (0.62 + 0.42 * s.rootHeight) *
+    const reach =
+      s.rootSpread *
+      (0.3 + 0.62 * level + 0.3 * c) *
+      (0.62 + 0.42 * s.rootHeight) *
       (1 + 0.22 * toward * s.rootReach)
     const r0 = late ? 0.015 + 0.006 * d : 0.019 + 0.024 * d * d
     // Start on the axis of the trunk. The knuckle hides inside the wood.
-    const start = joint.p.clone().add(new Vector3(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(joint.r * 0.2))
+    const start = joint.p
+      .clone()
+      .add(new Vector3(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(joint.r * 0.2))
     const joints = plant(start, angle, reach, r0 * 1.25, r0 * 0.78, stem)
     if (!joints || e < 0.22) continue
     // An older arch forks before the water and sends a second leg outward.
@@ -350,26 +433,62 @@ function stilts(mesh: Mesh, s: Settings, terrain: Terrain, base: Vector3, trunk:
     const at = joints[fork]!
     if (at.p.y > water + 0.18) {
       const side = f < 0.5 ? 1 : -1
-      const wood = hostTube(joints), ahead = joints[fork + 1]!.p.clone().sub(joints[fork - 1]!.p).normalize()
-      plant(at.p.clone(), angle + side * (0.35 + 0.5 * c), reach * (0.42 + 0.3 * d), at.r * 0.9, r0 * 0.6, wood, ahead)
-      if (e > 0.72) plant(at.p.clone(), angle - side * (0.5 + 0.5 * d), reach * (0.26 + 0.22 * c), at.r * 0.8, r0 * 0.52, wood, ahead)
+      const wood = hostTube(joints),
+        ahead = joints[fork + 1]!.p.clone()
+          .sub(joints[fork - 1]!.p)
+          .normalize()
+      plant(
+        at.p.clone(),
+        angle + side * (0.35 + 0.5 * c),
+        reach * (0.42 + 0.3 * d),
+        at.r * 0.9,
+        r0 * 0.6,
+        wood,
+        ahead,
+      )
+      if (e > 0.72)
+        plant(
+          at.p.clone(),
+          angle - side * (0.5 + 0.5 * d),
+          reach * (0.26 + 0.22 * c),
+          at.r * 0.8,
+          r0 * 0.52,
+          wood,
+          ahead,
+        )
     }
   }
 }
 
 const up = new Vector3(0, 1, 0)
 
-function rosette(mesh: Mesh, at: Vector3, dir: Vector3, flex: number, rand: () => number, blades: number, detail: boolean) {
-  const x = new Vector3(), y = new Vector3(), out = new Vector3(), across = new Vector3()
-  const n = new Vector3(), p = new Vector3()
+function rosette(
+  mesh: Mesh,
+  at: Vector3,
+  dir: Vector3,
+  flex: number,
+  rand: () => number,
+  blades: number,
+  detail: boolean,
+) {
+  const x = new Vector3(),
+    y = new Vector3(),
+    out = new Vector3(),
+    across = new Vector3()
+  const n = new Vector3(),
+    p = new Vector3()
   x.crossVectors(Math.abs(dir.y) > 0.95 ? new Vector3(1, 0, 0) : up, dir).normalize()
   y.crossVectors(dir, x)
   const turn = rand() * TAU
   for (let i = 0; i < blades; i++) {
     const a = turn + i * 2.39996
     const open = 0.35 + 0.62 * (i / blades) + 0.2 * rand()
-    out.copy(dir).multiplyScalar(Math.cos(open * 1.45))
-      .addScaledVector(x, Math.cos(a) * Math.sin(open * 1.45)).addScaledVector(y, Math.sin(a) * Math.sin(open * 1.45)).normalize()
+    out
+      .copy(dir)
+      .multiplyScalar(Math.cos(open * 1.45))
+      .addScaledVector(x, Math.cos(a) * Math.sin(open * 1.45))
+      .addScaledVector(y, Math.sin(a) * Math.sin(open * 1.45))
+      .normalize()
     // Outer leaves relax toward the light rather than hanging edge-on.
     out.y += 0.06
     out.normalize()
@@ -378,7 +497,8 @@ function rosette(mesh: Mesh, at: Vector3, dir: Vector3, flex: number, rand: () =
     across.normalize()
     n.crossVectors(across, out).normalize()
     if (n.y < 0) n.negate()
-    const length = 0.125 + 0.06 * rand(), width = length * (0.2 + 0.05 * rand())
+    const length = 0.125 + 0.06 * rand(),
+      width = length * (0.2 + 0.05 * rand())
     const base = at.clone().addScaledVector(out, 0.012)
     // The last of eight tints is a leaf about to drop.
     const tint = rand()
@@ -389,7 +509,9 @@ function rosette(mesh: Mesh, at: Vector3, dir: Vector3, flex: number, rand: () =
     for (const t of stations) {
       const w = width * (t === 0 ? 0.12 : t === 1 ? 0 : t < 0.5 ? 0.98 : 0.86)
       const f = flex + 0.12 * t
-      p.copy(base).addScaledVector(out, t * length).addScaledVector(n, -bow * length * t * t)
+      p.copy(base)
+        .addScaledVector(out, t * length)
+        .addScaledVector(n, -bow * length * t * t)
       const aux = Math.round(t * 15)
       const tilt = n.clone().addScaledVector(out, 1.4 * bow * t)
       if (t === 1) {
@@ -398,9 +520,21 @@ function rosette(mesh: Mesh, at: Vector3, dir: Vector3, flex: number, rand: () =
         mesh.tri(row![1]!, row![2]!, tip)
         break
       }
-      const next = [-1, 0, 1].map((side) => {
-        const q = p.clone().addScaledVector(across, side * w).addScaledVector(n, Math.abs(side) * w * 0.3)
-        return mesh.vertex(q, tilt.clone().addScaledVector(across, -side * 0.42).normalize(), kind, f, aux | ((side + 1) << 4))
+      const next = [-1, 0, 1].map(side => {
+        const q = p
+          .clone()
+          .addScaledVector(across, side * w)
+          .addScaledVector(n, Math.abs(side) * w * 0.3)
+        return mesh.vertex(
+          q,
+          tilt
+            .clone()
+            .addScaledVector(across, -side * 0.42)
+            .normalize(),
+          kind,
+          f,
+          aux | ((side + 1) << 4),
+        )
       })
       if (row) {
         for (let k = 0; k < 2; k++) {
@@ -413,8 +547,15 @@ function rosette(mesh: Mesh, at: Vector3, dir: Vector3, flex: number, rand: () =
   }
 }
 
-function* mangrove(mesh: Mesh, s: Settings, terrain: Terrain, site: { x: number; y: number; z: number },
-  index: number, level: number, roots: Paths): Generator<void, void, void> {
+function* mangrove(
+  mesh: Mesh,
+  s: Settings,
+  terrain: Terrain,
+  site: { x: number; y: number; z: number },
+  index: number,
+  level: number,
+  roots: Paths,
+): Generator<void, void, void> {
   const seed = 40503 + 7919 * index + Math.imul(Math.round(s.terrainSeed), 0x9e3779b1)
   const rand = stream(seed)
   const base = new Vector3(site.x, site.y, site.z)
@@ -454,12 +595,18 @@ function* mangrove(mesh: Mesh, s: Settings, terrain: Terrain, site: { x: number;
   // A low, spreading crown. Each limb forks and turns up toward the light.
   const limb = (from: Vector3, dir: Vector3, length: number, r: number, depth: number, host: Host) => {
     const joints: Joint[] = []
-    const p = from.clone(), heading = dir.clone()
+    const p = from.clone(),
+      heading = dir.clone()
     const parts = depth > 2 ? 5 : depth ? 4 : 3
     const curl = new Vector3(rand() - 0.5, 0, rand() - 0.5).multiplyScalar(0.34)
     for (let i = 0; i <= parts; i++) {
       const t = i / parts
-      joints.push({ p: p.clone(), r: r * mix(1, 0.62, t), flex: flexAt(p.y) + (3 - depth) * 0.02, age: 0.14 + 0.19 * (3 - depth) })
+      joints.push({
+        p: p.clone(),
+        r: r * mix(1, 0.62, t),
+        flex: flexAt(p.y) + (3 - depth) * 0.02,
+        age: 0.14 + 0.19 * (3 - depth),
+      })
       heading.addScaledVector(curl, 1 / parts)
       heading.y += (heading.y < 0.5 ? 0.13 : -0.04) * (1.2 - 0.2 * depth)
       heading.normalize()
@@ -471,17 +618,30 @@ function* mangrove(mesh: Mesh, s: Settings, terrain: Terrain, site: { x: number;
     if (!depth) {
       rosette(mesh, tip.p, heading, tip.flex, rand, level ? 15 : 10, level > 0)
       const half = joints[parts - 1]!
-      rosette(mesh, half.p, heading.clone().addScaledVector(curl, 2).normalize(), half.flex, rand, level ? 11 : 7, level > 0)
+      rosette(
+        mesh,
+        half.p,
+        heading.clone().addScaledVector(curl, 2).normalize(),
+        half.flex,
+        rand,
+        level ? 11 : 7,
+        level > 0,
+      )
       return
     }
     const forks = depth > 1 ? 3 : rand() < 0.62 ? 3 : 2
     const spin = rand() * TAU
-    const side = new Vector3().crossVectors(Math.abs(heading.y) > 0.95 ? new Vector3(1, 0, 0) : up, heading).normalize()
+    const side = new Vector3()
+      .crossVectors(Math.abs(heading.y) > 0.95 ? new Vector3(1, 0, 0) : up, heading)
+      .normalize()
     const over = heading.clone().cross(side)
     for (let i = 0; i < forks; i++) {
       const a = spin + (TAU * i) / forks + 0.5 * rand()
       const spread = 0.42 + 0.34 * rand()
-      const next = heading.clone().addScaledVector(side, Math.cos(a) * spread * 1.35).addScaledVector(over, Math.sin(a) * spread)
+      const next = heading
+        .clone()
+        .addScaledVector(side, Math.cos(a) * spread * 1.35)
+        .addScaledVector(over, Math.sin(a) * spread)
       next.normalize()
       limb(tip.p, next, length * (0.66 + 0.2 * rand()), tip.r * 0.9, depth - 1, wood)
     }
@@ -493,9 +653,18 @@ function* mangrove(mesh: Mesh, s: Settings, terrain: Terrain, site: { x: number;
     const a = start + (TAU * i) / limbs + 0.5 * (rand() - 0.5)
     const y = i === limbs - 1 ? height : mix(height - 0.42, height - 0.04, rand())
     const at = trunk(y)
-    const dir = i === limbs - 1 ? new Vector3(0.2 * Math.cos(a), 1, 0.2 * Math.sin(a))
-      : new Vector3(Math.cos(a), 0.42 + 0.4 * rand(), Math.sin(a))
-    limb(at.p, dir.normalize(), 0.5 + 0.16 * rand(), crown.r * (0.66 + 0.16 * rand()), 3, alongAxis((p) => trunk(Math.min(p.y, height))))
+    const dir =
+      i === limbs - 1
+        ? new Vector3(0.2 * Math.cos(a), 1, 0.2 * Math.sin(a))
+        : new Vector3(Math.cos(a), 0.42 + 0.4 * rand(), Math.sin(a))
+    limb(
+      at.p,
+      dir.normalize(),
+      0.5 + 0.16 * rand(),
+      crown.r * (0.66 + 0.16 * rand()),
+      3,
+      alongAxis(p => trunk(Math.min(p.y, height))),
+    )
   }
 }
 
@@ -504,8 +673,11 @@ function* mangrove(mesh: Mesh, s: Settings, terrain: Terrain, site: { x: number;
 export function hash(value: number) {
   const f = Math.fround
   const fract = (v: number) => f(v - Math.floor(v))
-  const x = f(value), k = f(33.33)
-  const a = fract(f(x * f(0.1031))), b = fract(f(x * f(0.103))), c = fract(f(x * f(0.0973)))
+  const x = f(value),
+    k = f(33.33)
+  const a = fract(f(x * f(0.1031))),
+    b = fract(f(x * f(0.103))),
+    c = fract(f(x * f(0.0973)))
   const d = f(f(f(a * f(b + k)) + f(b * f(c + k))) + f(c * f(a + k)))
   return fract(f(f(f(a + d) + f(b + d)) * f(c + d)))
 }
@@ -513,10 +685,19 @@ export function hash(value: number) {
 /** A rounder trunk drawn over the plain one while its roots are on. The
  * vertex holds an angle, a place along the trunk and the swelling there.
  * treeVS bends it with the palm. */
-function palmTrunk(mesh: Mesh, girth: number, tall: number, foot: number, trunk: (height: number) => { r: number },
-  flare: (height: number, a: number) => number, level: number) {
-  const sides = level ? 42 : 16, rings = level ? 34 : 14
-  const p = new Vector3(), n = new Vector3()
+function palmTrunk(
+  mesh: Mesh,
+  girth: number,
+  tall: number,
+  foot: number,
+  trunk: (height: number) => { r: number },
+  flare: (height: number, a: number) => number,
+  level: number,
+) {
+  const sides = level ? 42 : 16,
+    rings = level ? 34 : 14
+  const p = new Vector3(),
+    n = new Vector3()
   let last = -1
   for (let i = 0; i <= rings; i++) {
     // Half of the rings shape the foot.
@@ -525,8 +706,10 @@ function palmTrunk(mesh: Mesh, girth: number, tall: number, foot: number, trunk:
     const v = (height - foot) / tall
     const first = mesh.next
     for (let k = 0; k <= sides; k++) {
-      const a = (TAU * (k % sides)) / sides, ds = 0.02
-      const { r } = trunk(height), swelling = flare(height, a)
+      const a = (TAU * (k % sides)) / sides,
+        ds = 0.02
+      const { r } = trunk(height),
+        swelling = flare(height, a)
       const lift = (trunk(height + ds).r + flare(height + ds, a) - r - swelling) / ds
       const turn = (flare(height, a + 0.05) - flare(height, a - 0.05)) / (0.1 * (r + swelling))
       n.set(Math.cos(a) + turn * Math.sin(a), -lift, Math.sin(a) - turn * Math.cos(a)).normalize()
@@ -546,15 +729,26 @@ function palmTrunk(mesh: Mesh, girth: number, tall: number, foot: number, trunk:
 
 /** Fibrous roots pour out of the swollen foot of a palm, follow the ground
  * and drop over the bank. */
-function palmFoot(mesh: Mesh, s: Settings, terrain: Terrain, x: number, y: number, z: number, side: number, index: number,
-  level: number, roots: Paths) {
+function palmFoot(
+  mesh: Mesh,
+  s: Settings,
+  terrain: Terrain,
+  x: number,
+  y: number,
+  z: number,
+  side: number,
+  index: number,
+  level: number,
+  roots: Paths,
+) {
   mesh.pivot = new Vector3(x, y, z)
   const rand = stream(77531 + 6151 * index + Math.imul(Math.round(s.terrainSeed), 0x9e3779b1))
   const ground = y + 0.18
   const girth = s.palmGirth
   const amount = s.palmRoots
   // Look for the nearest open water. A palm far from the bank spreads evenly.
-  let wet = -1, shore = 5
+  let wet = -1,
+    shore = 5
   for (let k = 0; k < 32; k++) {
     const a = (TAU * k) / 32
     for (let r = 0.3; r < shore; r += 0.15)
@@ -586,13 +780,16 @@ function palmFoot(mesh: Mesh, s: Settings, terrain: Terrain, x: number, y: numbe
   }
   palmTrunk(mesh, girth, tall, y, trunk, flare, level)
   const count = Math.round((level ? 72 : 36) * s.rootDensity * Math.min(1.5, 0.45 + 0.55 * amount))
-  const p = new Vector3(), dir = new Vector3()
+  const p = new Vector3(),
+    dir = new Vector3()
   for (let i = 0; i < count; i++) {
     const [a, b, c, d, e] = [rand(), rand(), rand(), rand(), rand()] as const
     const seek = near && i % 5 < 3
     // Strands run in loose bundles, with bare ground between them.
     const bundle = Math.sin((i % 7) * 12.99 + index * 4.1) * 43758.5
-    const angle = seek ? wet + 2.1 * (bundle - Math.floor(bundle) - 0.5) + 0.34 * (a - 0.5) : i * 2.39996 + 0.6 * a
+    const angle = seek
+      ? wet + 2.1 * (bundle - Math.floor(bundle) - 0.5) + 0.34 * (a - 0.5)
+      : i * 2.39996 + 0.6 * a
     const h = ground + 0.36 * swell * (0.05 + 0.42 * b)
     const core = trunk(h)
     const r0 = core.r + flare(h, angle)
@@ -600,11 +797,17 @@ function palmFoot(mesh: Mesh, s: Settings, terrain: Terrain, x: number, y: numbe
     p.set(core.x, h, core.z).addScaledVector(dir, r0 * 0.86)
     const thick = (0.0062 + 0.0105 * c ** 3) * (0.8 + 0.25 * amount)
     // Most strands stay close to the trunk. Those that sense water run on.
-    const length = amount ** 0.5 * s.rootSpread * (seek ? shore + 0.15 + s.rootReach * (0.35 + 0.65 * d) : 0.32 + 0.75 * d * d)
+    const length =
+      amount ** 0.5 *
+      s.rootSpread *
+      (seek ? shore + 0.15 + s.rootReach * (0.35 + 0.65 * d) : 0.32 + 0.75 * d * d)
     const step = 0.075
     const joints: Joint[] = [{ p: p.clone(), r: thick * 1.25, flex: 0, age: 0.2 }]
     const from = p.clone()
-    let heading = angle, bed = ground, buried = 0, face = 0
+    let heading = angle,
+      bed = ground,
+      buried = 0,
+      face = 0
     let vy = -0.6
     // A hanging strand keeps growing until it finds ground or water.
     const planned = Math.max(5, Math.min(46, Math.round(length / step)))
@@ -615,15 +818,18 @@ function palmFoot(mesh: Mesh, s: Settings, terrain: Terrain, x: number, y: numbe
       const d2 = terrain.spacing
       const gx = (bedAt(terrain, p.x + d2, p.z) - bedAt(terrain, p.x - d2, p.z)) / (2 * d2)
       const gz = (bedAt(terrain, p.x, p.z + d2) - bedAt(terrain, p.x, p.z - d2)) / (2 * d2)
-      const slope = Math.hypot(gx, gz), steep = clamp((slope - 0.5) / 0.9)
+      const slope = Math.hypot(gx, gz),
+        steep = clamp((slope - 0.5) / 0.9)
       heading += (0.3 * Math.sin(k * 0.71 + 20 * e) + 0.5 * (rand() - 0.5)) * 0.42 * (1 - 0.8 * steep)
-      if (seek && k % 3 === 0) heading += 0.2 * (1 - steep) * Math.atan2(Math.sin(wet - heading), Math.cos(wet - heading))
+      if (seek && k % 3 === 0)
+        heading += 0.2 * (1 - steep) * Math.atan2(Math.sin(wet - heading), Math.cos(wet - heading))
       const down = Math.atan2(-gz, -gx)
       heading += 0.55 * steep * Math.atan2(Math.sin(down - heading), Math.cos(down - heading))
       // Most strands let go before they cover a whole rock face.
       if (steep > 0.6 && p.y > water && ++face > 4 + 9 * b && e > 0.25) break
       const stride = step / Math.sqrt(1 + slope * slope)
-      const nx = p.x + Math.cos(heading) * stride, nz = p.z + Math.sin(heading) * stride
+      const nx = p.x + Math.cos(heading) * stride,
+        nz = p.z + Math.sin(heading) * stride
       bed = bedAt(terrain, nx, nz)
       // The drawn rock is rougher than the height map where it is steep.
       const rest = bed + thick * (0.35 + 0.8 * Math.sin(k * 0.9 + 9 * d) ** 2) + Math.min(0.045, 0.03 * slope)
@@ -647,7 +853,12 @@ function palmFoot(mesh: Mesh, s: Settings, terrain: Terrain, x: number, y: numbe
         vy = -0.35
         p.set(nx, rest, nz)
       }
-      joints.push({ p: p.clone(), r: thick * mix(1, 0.3, t) * (0.88 + 0.24 * rand()), flex: p.y < water ? 0.05 * t : 0, age: 0.25 + 0.65 * t })
+      joints.push({
+        p: p.clone(),
+        r: thick * mix(1, 0.3, t) * (0.88 + 0.24 * rand()),
+        flex: p.y < water ? 0.05 * t : 0,
+        age: 0.25 + 0.65 * t,
+      })
     }
     // Tuck the end into the ground. Free ends under water keep their taper.
     const tail = joints[joints.length - 1]!
@@ -662,8 +873,12 @@ function palmFoot(mesh: Mesh, s: Settings, terrain: Terrain, x: number, y: numbe
 /** Trees and roots for one scene, or nothing when they are off. The palms
  * come from the same planted sites as their trunks. Each step
  * grows one palm, or the roots or the crown of one mangrove. */
-export function* growTrees(s: Settings, terrain: Terrain, palms: Float32Array, level: number):
-  Generator<void, TreeMesh | undefined, void> {
+export function* growTrees(
+  s: Settings,
+  terrain: Terrain,
+  palms: Float32Array,
+  level: number,
+): Generator<void, TreeMesh | undefined, void> {
   const mesh = new Mesh()
   const roots: Paths = []
   if (hasMangroves(s)) {

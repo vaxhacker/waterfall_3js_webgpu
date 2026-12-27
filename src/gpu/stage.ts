@@ -26,7 +26,8 @@ const stationary = new Set<string>()
 const uploads = 3
 
 /** The second scene stays inside or over the first at the far end of the fader. */
-const layered = ({ coverage, switcher }: SlideFrame) => coverage !== undefined || (!!switcher && isLayer(switcher.name))
+const layered = ({ coverage, switcher }: SlideFrame) =>
+  coverage !== undefined || (!!switcher && isLayer(switcher.name))
 
 // Keep the arriving camera, physics, and GPU wave grid when the transition
 // ends. Each stage has private clocks and writable buffers. Immutable data
@@ -94,7 +95,10 @@ export class Stage {
     return !this.blending && !this.effect
   }
   get blending() {
-    return this.blend !== null && (!this.scrubbing || (this.blend.progress > 0 && (layered(this.blend) || this.blend.progress < 1)))
+    return (
+      this.blend !== null &&
+      (!this.scrubbing || (this.blend.progress > 0 && (layered(this.blend) || this.blend.progress < 1)))
+    )
   }
   attach(renderer: Renderer) {
     this.renderer = renderer
@@ -128,11 +132,19 @@ export class Stage {
    * water, which neither end draws. Choices change over halfway. */
   compileBetween(source: Settings, target: Settings) {
     if (!stainActive(source) && !stainActive(target)) return
-    for (const at of [.25, .75]) void this.renderer?.compileScene(this.budget.render(morph(source, target, at, false)), true)
+    for (const at of [0.25, 0.75])
+      void this.renderer?.compileScene(this.budget.render(morph(source, target, at, false)), true)
   }
   // Prepare the next cue in advance without starting its physics or camera.
-  prepare(target: Settings, blending: boolean, remaining: number, dt: number, source?: Settings, waterReveal = 0,
-    blends = blending && source && this.planned !== target ? this.along(source, target) : []) {
+  prepare(
+    target: Settings,
+    blending: boolean,
+    remaining: number,
+    dt: number,
+    source?: Settings,
+    waterReveal = 0,
+    blends = blending && source && this.planned !== target ? this.along(source, target) : [],
+  ) {
     if (!this.renderer || this.blend) return
     if (this.planned !== target) {
       this.cancel()
@@ -140,7 +152,11 @@ export class Stage {
       this.meets = blending
       // The next stop of a tour is chosen, not guessed. Phones build it too.
       landscapes.prefetch(target, true)
-      this.renderer.prefetch(this.budget.render(target), true, (landscapes.compact ? [] : blends).map((s) => this.budget.render(s)))
+      this.renderer.prefetch(
+        this.budget.render(target),
+        true,
+        (landscapes.compact ? [] : blends).map(s => this.budget.render(s)),
+      )
       if (blending && source) this.compileBetween(source, target)
       if (blending && source && waterReveal) this.renderer.prepareWaterReveal(this.budget.render(source))
     }
@@ -166,10 +182,12 @@ export class Stage {
   /** The pictures of a blend on the way to a scene. Its own settings stay there,
    * and only those of the scene that leaves change. */
   private along(source: Settings, target: Settings, cascade = false) {
-    return [target, ...halfway.map((at) => morph(source, target, at, cascade))]
+    return [target, ...halfway.map(at => morph(source, target, at, cascade))]
   }
   /** What the scene that someone waits for still lacks. */
-  private asked: { target: Settings; missing: (() => boolean) | undefined; steps: number; failed: boolean } | undefined
+  private asked:
+    | { target: Settings; missing: (() => boolean) | undefined; steps: number; failed: boolean }
+    | undefined
   /** Someone waited in this frame, so it says little about the speed of the scene. */
   awaited = false
   /** An effect of the scene that was waited for does not compile, tried twice. */
@@ -180,13 +198,26 @@ export class Stage {
    * one. Its land, its effects and what a blend draws on the way are asked for
    * once. Then its mesh goes up, a little in each frame. */
   awaits(target: Settings, mode: Transition, source: Settings, waterReveal = 0) {
-    const { renderer } = this, blending = isBlend(mode)
+    const { renderer } = this,
+      blending = isBlend(mode)
     if (!renderer) return false
     const known = this.asked?.target === target
     if (!known) this.asked = undefined
-    const blends = known || !blending ? [] : mode === 'Match' || mode === 'Video transition' ? [target] : this.along(source, target, mode === 'Cascade morph')
-    this.prepare(target, blending, 0.31 + (this.asked?.steps ?? uploads) / 45, 1 / 60,
-      mode === 'Video transition' ? undefined : source, waterReveal, blends)
+    const blends =
+      known || !blending
+        ? []
+        : mode === 'Match' || mode === 'Video transition'
+          ? [target]
+          : this.along(source, target, mode === 'Cascade morph')
+    this.prepare(
+      target,
+      blending,
+      0.31 + (this.asked?.steps ?? uploads) / 45,
+      1 / 60,
+      mode === 'Video transition' ? undefined : source,
+      waterReveal,
+      blends,
+    )
     this.asked ??= this.ask(target, blends, renderer)
     const { asked } = this
     if (this.incoming && asked.steps > 1) asked.steps--
@@ -194,16 +225,30 @@ export class Stage {
     return this.awaited
   }
   private ask(target: Settings, blends: readonly Settings[], renderer: Renderer) {
-    const asked: NonNullable<typeof this.asked> = { target, missing: undefined, steps: uploads, failed: false }
+    const asked: NonNullable<typeof this.asked> = {
+      target,
+      missing: undefined,
+      steps: uploads,
+      failed: false,
+    }
     // A next scene that stands already is not asked for again. A phone has room
     // for one land at a time, and that place belongs to the way there.
-    const between = landscapes.compact ? [] : blends.filter((s) => !renderer.matches(s) && fieldKey(s) !== fieldKey(target))
+    const between = landscapes.compact
+      ? []
+      : blends.filter(s => !renderer.matches(s) && fieldKey(s) !== fieldKey(target))
     asked.missing = landscapes.requestScene(target, {
       blends,
-      effects: () => renderer.prefetch(this.budget.render(target), true, blends.map((s) => this.budget.render(s))),
+      effects: () =>
+        renderer.prefetch(
+          this.budget.render(target),
+          true,
+          blends.map(s => this.budget.render(s)),
+        ),
       lands: this.incoming?.renderer?.matches(target) ? between : [target, ...between],
-      stands: (s) => !!this.incoming?.renderer?.matches(s),
-      failed: () => { asked.failed = true },
+      stands: s => !!this.incoming?.renderer?.matches(s),
+      failed: () => {
+        asked.failed = true
+      },
     })
     return asked
   }
@@ -226,8 +271,11 @@ export class Stage {
     // another one takes its place.
     if (!this.incoming && landscapes.has(to)) this.prepare(to, true, 0, 1, shown)
     const midway = morph(from, to, 0.5, false)
-    const needed = [!renderer.matches(shown) && shown, !this.incoming?.renderer?.matches(to) && to, !renderer.matches(midway) && midway]
-      .find((settings) => settings && !landscapes.has(settings))
+    const needed = [
+      !renderer.matches(shown) && shown,
+      !this.incoming?.renderer?.matches(to) && to,
+      !renderer.matches(midway) && midway,
+    ].find(settings => settings && !landscapes.has(settings))
     const key = needed ? fieldKey(needed) : ''
     const again = key === this.sought
     this.sought = again ? '' : key
@@ -285,8 +333,7 @@ export class Stage {
       if (this.sim.waterInput) {
         this.sim.waterInput.resetWater?.()
         other.sim.waterInput = this.sim.waterInput
-      }
-      else delete other.sim.waterInput
+      } else delete other.sim.waterInput
       delete this.sim.waterInput
       const { camera, sim, renderer } = this
       this.camera = other.camera
@@ -365,8 +412,8 @@ export class Stage {
     const frame = this.blend
     if (!frame || !this.incoming || this.scrubbing) return
     const amount = frame.mode === 'Match' ? this.matchLevel : frame.progress
-    if (amount < .5) return
-    this.transition({ ...frame, settings:frame.target, complete:true, progress:1, swap:true })
+    if (amount < 0.5) return
+    this.transition({ ...frame, settings: frame.target, complete: true, progress: 1, swap: true })
     return frame.target
   }
   private shutter?: Simulation
@@ -376,7 +423,7 @@ export class Stage {
   private expose(s: Settings, motion: NonNullable<Exposure['offset']['motion']>) {
     if (motion.first || !this.shutter) this.shutter = this.sim.forkForPhoto()
     const steps = this.shutter.advance(motion.elapsed, s, 1)
-    return { sim:this.shutter, steps }
+    return { sim: this.shutter, steps }
   }
   releasePhoto() {
     delete this.shutter
@@ -391,7 +438,7 @@ export class Stage {
     const active = this.budget.render(s)
     if (!film) return active
     return Object.assign(draftFrame(active), {
-      quality: film.detail === 'Ultra' ? 'Ultra' as const : active.quality,
+      quality: film.detail === 'Ultra' ? ('Ultra' as const) : active.quality,
       trace: !!film.plan.pathTracing || active.trace,
       // Multiple rays per pixel supply their own anti-aliasing.
       aa: film.plan.samples === 1 && active.aa,
@@ -425,8 +472,14 @@ export class Stage {
     return growing
   }
   private drawPicture(
-    destination: GPUTexture, settings: Settings, steps: number, dt: number, offset: number,
-    budgetScale: number, display?: DisplayPass, film?: Exposure,
+    destination: GPUTexture,
+    settings: Settings,
+    steps: number,
+    dt: number,
+    offset: number,
+    budgetScale: number,
+    display?: DisplayPass,
+    film?: Exposure,
   ): boolean {
     const output = display?.image ?? destination
     const renderer = this.renderer!
@@ -438,7 +491,7 @@ export class Stage {
     const camera = film ? this.camera.exposure(film.plan, film.offset) : this.camera
     settings = this.exposureSettings(settings, film)
     const motion = film?.offset.motion
-    const current = motion && this.expose(settings,motion)
+    const current = motion && this.expose(settings, motion)
     const sim = current?.sim ?? this.sim
     steps = current?.steps ?? steps
     const frame = this.blend
@@ -452,7 +505,7 @@ export class Stage {
       if (!film && (!this.image || this.scrubbing || budgetScale === 1)) this.blendBudget = budgetScale
       const scale = film ? 1 : this.blendBudget
       const [width, height] = film
-        ? [output.width, output.height] as const
+        ? ([output.width, output.height] as const)
         : incomingDimensions(output.width, output.height, scale)
       if (this.image && (this.image.width !== width || this.image.height !== height)) {
         this.image.destroy()
@@ -466,7 +519,7 @@ export class Stage {
       if (!film && this.scrubbing) next.sim.paused = this.sim.paused
       const sample = film ? liveSettings : renderSettings
       const state = this.exposureSettings(sample(frame.target, next.sim, this.detector), film)
-      const other = motion && next.expose(state,motion)
+      const other = motion && next.expose(state, motion)
       const partner = other?.sim ?? next.sim
       if (other) budget = other.steps
       next.renderer!.syncTerrain(state, partner)
@@ -474,17 +527,46 @@ export class Stage {
         const elapsed = this.sim.paused ? 0 : Math.min(0.1, dt)
         budget = advanceLive(next.sim, elapsed, frame.target, state, this.detector)
         if (!this.incomingPose) next.camera.advance(elapsed, state, stationary)
-        next.camera.update(destination.width / destination.height, state.fov, offset, state, partner.terrain, partner, this.incomingPose, elapsed)
+        next.camera.update(
+          destination.width / destination.height,
+          state.fov,
+          offset,
+          state,
+          partner.terrain,
+          partner,
+          this.incomingPose,
+          elapsed,
+        )
       }
-      const secondCamera = film ? next.camera.exposure(film.plan,film.offset) : next.camera
+      const secondCamera = film ? next.camera.exposure(film.plan, film.offset) : next.camera
       if (frame.coverage) {
         if (this.near) this.releaseSwitcher()
         const image = visibleReveal(settings, frame.coverage)
-          ? next.renderer!.render(output, secondCamera, partner, state, budget, undefined, format,
-              undefined, undefined, { source: true, width, height })
+          ? next.renderer!.render(
+              output,
+              secondCamera,
+              partner,
+              state,
+              budget,
+              undefined,
+              format,
+              undefined,
+              undefined,
+              { source: true, width, height },
+            )
           : undefined
-        renderer.render(output, camera, sim, settings, steps, undefined, format, undefined, display,
-          image ? { source: false, coverage: frame.coverage, progress: frame.progress, image } : undefined)
+        renderer.render(
+          output,
+          camera,
+          sim,
+          settings,
+          steps,
+          undefined,
+          format,
+          undefined,
+          display,
+          image ? { source: false, coverage: frame.coverage, progress: frame.progress, image } : undefined,
+        )
         return renderer.growing || (!!image && next.renderer!.growing)
       }
       this.image ??= renderer.compositeTarget(output.width, output.height, scale, !!film)
@@ -510,7 +592,10 @@ export class Stage {
         const active = { rig: camera, settings, terrain: sim.terrain }
         const other = { rig: secondCamera, settings: state, terrain: partner.terrain }
         this.matchLevel = alignShots(
-          this.reversed ? other : active, this.reversed ? active : other, frame.shape, frame.progress,
+          this.reversed ? other : active,
+          this.reversed ? active : other,
+          frame.shape,
+          frame.progress,
         )
       }
       // The first world joins the pictures and sends both through the mixer once.
@@ -518,7 +603,8 @@ export class Stage {
       if (videoEffectsActive(first) || videoEffectsActive(second)) {
         const [joins, other] = this.reversed ? [next.renderer!, renderer] : [renderer, next.renderer!]
         joins.takeVideoEffects(other)
-        if (matching) first = Object.assign(draftFrame(first), videoEffectsBetween(first, second, this.matchLevel))
+        if (matching)
+          first = Object.assign(draftFrame(first), videoEffectsBetween(first, second, this.matchLevel))
         second = Object.assign(draftFrame(second), videoEffectDials.defaults)
       }
       const mix = {
@@ -529,35 +615,16 @@ export class Stage {
       // A floating point intermediate must still use the final display range.
       if (this.reversed) {
         renderer.render(this.image, camera, sim, second, steps, undefined, format)
-        next.renderer!.render(
-          output,
-          secondCamera,
-          partner,
-          first,
-          budget,
-          mix,
-          format,
-          undefined,
-          display,
-        )
+        next.renderer!.render(output, secondCamera, partner, first, budget, mix, format, undefined, display)
       } else {
         next.renderer!.render(this.image, secondCamera, partner, second, budget, undefined, format)
-        renderer.render(
-          output,
-          camera,
-          sim,
-          first,
-          steps,
-          mix,
-          format,
-          undefined,
-          display,
-        )
+        renderer.render(output, camera, sim, first, steps, mix, format, undefined, display)
       }
       return renderer.growing || next.renderer!.growing
     }
     // A blend that has arrived leaves its copies with the world that drew it.
-    if (next?.renderer && !frame?.switcher && videoEffectsActive(settings)) renderer.takeVideoEffects(next.renderer)
+    if (next?.renderer && !frame?.switcher && videoEffectsActive(settings))
+      renderer.takeVideoEffects(next.renderer)
     renderer.render(output, camera, sim, settings, steps, undefined, format, this.effect, display)
     return renderer.growing
   }

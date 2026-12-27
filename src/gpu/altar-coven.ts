@@ -16,7 +16,16 @@ export function coven({ quad, lathe }: Sculpture) {
       bottom + (top - bottom) * u,
       depth * z - 0.086,
     ]
-    return [at(0, 0.83), at(0.091, 1), at(0.9, 1), at(1, 0.77), at(1, -0.77), at(0.9, -1), at(0.091, -1), at(0, -0.83)]
+    return [
+      at(0, 0.83),
+      at(0.091, 1),
+      at(0.9, 1),
+      at(1, 0.77),
+      at(1, -0.77),
+      at(0.9, -1),
+      at(0.091, -1),
+      at(0, -0.83),
+    ]
   }
   const material = [0.93, 0.77, 0.88, 0.57, 0.79, 0.68, 0.79, 0.71]
   let prev = profile(-1)
@@ -34,7 +43,8 @@ export function coven({ quad, lathe }: Sculpture) {
   for (const sign of [-1, 1]) {
     const [a, b, c, d, e, f, g, h] = profile(sign)
     if (a && b && c && d && e && f && g && h) {
-      const end = (u: Point, v: Point, w: Point, x: Point) => (sign > 0 ? quad(u, v, w, x, 0.8) : quad(x, w, v, u, 0.8))
+      const end = (u: Point, v: Point, w: Point, x: Point) =>
+        sign > 0 ? quad(u, v, w, x, 0.8) : quad(x, w, v, u, 0.8)
       end(a, b, g, h)
       end(b, c, f, g)
       end(c, d, e, f)

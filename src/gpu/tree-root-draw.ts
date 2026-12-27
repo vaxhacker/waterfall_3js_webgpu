@@ -13,8 +13,12 @@ export const treeRootProp: SceneProp = {
   module: 'landscape',
   vertex: 'treeVS',
   fragment: 'treeFS',
-  instances: (s) => +hasTreeRoots(s),
-  geometry: { generate: () => { throw Error('Tree roots need a landscape.') } },
+  instances: s => +hasTreeRoots(s),
+  geometry: {
+    generate: () => {
+      throw Error('Tree roots need a landscape.')
+    },
+  },
 }
 
 export class TreeRootDraw {
@@ -33,8 +37,18 @@ export class TreeRootDraw {
     const on = hasTreeRoots(s)
     const place = on ? area + '/' + level : ''
     const key = on
-      ? [place, slideShape(s), hasMangroves(s), rootedPalms(s), s.palmGirth, s.palmTaper, s.palmLean, s.palmCurve, s.palmHeight,
-          ...Object.keys(treeRoots.defaults).map((k) => s[k as keyof typeof treeRoots.defaults])].join('/')
+      ? [
+          place,
+          slideShape(s),
+          hasMangroves(s),
+          rootedPalms(s),
+          s.palmGirth,
+          s.palmTaper,
+          s.palmLean,
+          s.palmCurve,
+          s.palmHeight,
+          ...Object.keys(treeRoots.defaults).map(k => s[k as keyof typeof treeRoots.defaults]),
+        ].join('/')
       : ''
     const live = !finish && !!this.buffers && place === this.place
     // Finish the trees under way before starting on a newer setting, so a
@@ -69,7 +83,9 @@ export class TreeRootDraw {
     this.stale = false
     if (!mesh) return
     this.buffers = {
-      vertices: this.upload(mesh.vertices), indices: this.upload(mesh.indices), count: mesh.indices.length,
+      vertices: this.upload(mesh.vertices),
+      indices: this.upload(mesh.indices),
+      count: mesh.indices.length,
     }
   }
   /** The mesh, for what grows on it. */

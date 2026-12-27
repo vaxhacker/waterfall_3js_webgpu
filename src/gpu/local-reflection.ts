@@ -93,10 +93,15 @@ export class LocalReflection {
     if (pipelineCache.has(device) || !device.createRenderPipelineAsync) return
     const begun = preparing.get(device)
     if (begun) return begun
-    const passes = filters(device, (spec) => inTurn(() => device.createRenderPipelineAsync(spec)))
-    const job = Promise.all([passes.record, passes.filter]).then(([record, filter]) => {
-      if (!pipelineCache.has(device)) pipelineCache.set(device, { record, filter })
-    }, () => {}).finally(() => preparing.delete(device))
+    const passes = filters(device, spec => inTurn(() => device.createRenderPipelineAsync(spec)))
+    const job = Promise.all([passes.record, passes.filter])
+      .then(
+        ([record, filter]) => {
+          if (!pipelineCache.has(device)) pipelineCache.set(device, { record, filter })
+        },
+        () => {},
+      )
+      .finally(() => preparing.delete(device))
     preparing.set(device, job)
     return job
   }
@@ -126,7 +131,7 @@ export class LocalReflection {
   ) {
     let passes = pipelineCache.get(device)
     if (!passes) {
-      passes = filters(device, (spec) => device.createRenderPipeline(spec))
+      passes = filters(device, spec => device.createRenderPipeline(spec))
       pipelineCache.set(device, passes)
     }
     this.filters = passes

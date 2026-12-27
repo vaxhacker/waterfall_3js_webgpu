@@ -6,9 +6,13 @@ import { prepare, type LandscapeData } from './preparation'
 import { fieldKey } from './field'
 
 export const landscapeBytes = (value: LandscapeData) =>
-  value.vertices.buffer.byteLength + value.terrain.heights.byteLength + value.field.values.byteLength +
-  value.architecture.bounds.byteLength + (value.terrain.face?.byteLength ?? 0) +
-  (value.terrain.footing?.byteLength ?? 0) + (value.terrain.vines?.data.byteLength ?? 0)
+  value.vertices.buffer.byteLength +
+  value.terrain.heights.byteLength +
+  value.field.values.byteLength +
+  value.architecture.bounds.byteLength +
+  (value.terrain.face?.byteLength ?? 0) +
+  (value.terrain.footing?.byteLength ?? 0) +
+  (value.terrain.vines?.data.byteLength ?? 0)
 
 /** Where a blend is looked at for what it draws on the way. */
 export const halfway = [0.25, 0.5, 0.75]
@@ -28,7 +32,10 @@ export class LandscapeCache {
   /** Compiles what only this land is drawn with, and gives nothing once it is
    * there. Whoever waits for a land waits for that too. Set with the device. */
   shaders: (s: Settings) => Promise<unknown> | undefined = () => undefined
-  constructor(private readonly limit = 160 * 1024 * 1024, readonly compact = false) {}
+  constructor(
+    private readonly limit = 160 * 1024 * 1024,
+    readonly compact = false,
+  ) {}
   /** The land can be shown. */
   has(s: Settings) {
     return this.cache.has(fieldKey(s)) && !this.shaders(s)
@@ -67,7 +74,8 @@ export class LandscapeCache {
   // Keep a cut on the existing worker, including a matching preview or
   // adjacent-scene prefetch. Retain one active job and the latest request.
   request(settings: Settings) {
-    const key = fieldKey(settings), kept = this.cache.get(key)
+    const key = fieldKey(settings),
+      kept = this.cache.get(key)
     // It is wanted now, so the next land to arrive takes the place of another.
     if (kept) {
       this.cache.delete(key)
@@ -83,7 +91,8 @@ export class LandscapeCache {
    * each land also takes the flood, the stain and the zones of the other. */
   requestBeside(settings: Settings, other: Settings) {
     const between = pairedMorph(other, settings).at(0.5, false, 0)
-    let land = this.request(settings), again = true
+    let land = this.request(settings),
+      again = true
     const waiting = () => {
       // The land of the other deck took its place in the line. Ask once more.
       if (land && !land() && !this.cache.has(fieldKey(settings))) {
@@ -91,7 +100,7 @@ export class LandscapeCache {
         if (again) land = this.request(settings)
         again = false
       }
-      return between.map((s) => !!this.shaders(s)).includes(true) || !!land?.()
+      return between.map(s => !!this.shaders(s)).includes(true) || !!land?.()
     }
     return waiting() ? waiting : undefined
   }
@@ -102,26 +111,42 @@ export class LandscapeCache {
    * if some of it failed. That gets a second try, and then `failed` hears of it.
    * A phone compiles one effect after another and would first finish those of
    * every scene passed by, so there nothing waits for them. */
-  requestScene(settings: Settings, { effects, failed, blends = [], lands = [settings], stands = () => false }: {
-    effects?: () => Promise<unknown> | undefined
-    failed?: () => void
-    blends?: readonly Settings[]
-    lands?: readonly Settings[]
-    /** The world that comes stands on it already. A large land is handed over to it and not kept on a phone. */
-    stands?: (s: Settings) => boolean
-  } = {}) {
+  requestScene(
+    settings: Settings,
+    {
+      effects,
+      failed,
+      blends = [],
+      lands = [settings],
+      stands = () => false,
+    }: {
+      effects?: () => Promise<unknown> | undefined
+      failed?: () => void
+      blends?: readonly Settings[]
+      lands?: readonly Settings[]
+      /** The world that comes stands on it already. A large land is handed over to it and not kept on a phone. */
+      stands?: (s: Settings) => boolean
+    } = {},
+  ) {
     let compiling = false
     const compile = (tries: number) => {
       const job = this.compact ? undefined : effects?.()
       compiling = !!job
-      void job?.then((broken) => {
-        if (broken === true && tries > 1) return compile(tries - 1)
-        compiling = false
-        if (broken === true) failed?.()
-      }, () => { compiling = false })
+      void job?.then(
+        broken => {
+          if (broken === true && tries > 1) return compile(tries - 1)
+          compiling = false
+          if (broken === true) failed?.()
+        },
+        () => {
+          compiling = false
+        },
+      )
     }
     compile(2)
-    let at = 0, again = true, land = lands[0] && this.request(lands[0])
+    let at = 0,
+      again = true,
+      land = lands[0] && this.request(lands[0])
     /** The worker builds one land at a time, so each is asked for once the one before is there. */
     const building = () => {
       for (let one = lands[at]; one; one = lands[at]) {
@@ -144,7 +169,8 @@ export class LandscapeCache {
       }
       return false
     }
-    const waiting = () => [settings, ...blends].map((s) => !!this.shaders(s)).includes(true) || building() || compiling
+    const waiting = () =>
+      [settings, ...blends].map(s => !!this.shaders(s)).includes(true) || building() || compiling
     return waiting() ? waiting : undefined
   }
   prefetch(settings: Settings, selected = false) {
@@ -161,13 +187,14 @@ export class LandscapeCache {
   // The first frame can use the same worker once its scans have decoded.
   // Keep the existing readiness mark reserved for the next scene.
   opening(settings: Settings) {
-    if (this.disabled || this.current || typeof Worker === 'undefined' || this.cache.has(fieldKey(settings))) return
+    if (this.disabled || this.current || typeof Worker === 'undefined' || this.cache.has(fieldKey(settings)))
+      return
     return this.start({ key: fieldKey(settings), settings, selected: true }, 'landscape-opening')
   }
   private start(request: Request, mark: string) {
     this.current = request
     const { key, settings } = request
-    return this.worker.build(settings, false, this.compact).then((data) => {
+    return this.worker.build(settings, false, this.compact).then(data => {
       if (this.disabled) return
       this.barren = !data
       if (data) {

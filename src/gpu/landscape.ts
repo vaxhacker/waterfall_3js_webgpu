@@ -59,12 +59,24 @@ function outletCrown(x: number, y: number, z: number) {
     // The upper left jet meets the lower spring at the 2.64 m shelf.
     return y > 2.2 && z > -2.7 && z < -1 && Math.abs(x + 3.86 - 0.19 * (1 - y / 6.39)) < 0.78 / 2 + 0.08
   }
-  return y > 0.78 && y < 1.79 && z > -2.6 && z < -0.5 && Math.abs(x - 1.63 - 0.19 * (1 - y / 6.32)) < 0.69 / 2 + 0.08
+  return (
+    y > 0.78 &&
+    y < 1.79 &&
+    z > -2.6 &&
+    z < -0.5 &&
+    Math.abs(x - 1.63 - 0.19 * (1 - y / 6.32)) < 0.69 / 2 + 0.08
+  )
 }
 
 /** Roots every plant of a land in its ground. Hemp and bamboo choose their
  * spot on `places`, which on a light land has the stones of a computer. */
-export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain, s?: Settings, places = terrain) {
+export function groundPlants(
+  data: Float32Array,
+  roots: Root[],
+  terrain: Terrain,
+  s?: Settings,
+  places = terrain,
+) {
   const stalks: Root[] = []
   const siteBounds = s && poolSite(s)
   const free = s && !s.riverEnabled && s.region !== 'Power station'
@@ -74,9 +86,10 @@ export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain
   for (const root of roots) {
     const kind = Math.floor(data[root.start + 6]!)
     const species = kind === 10 ? 'hemp' : kind === 11 ? 'bamboo' : 'grass'
-    const site = species === 'grass'
-      ? plantSite(terrain, root.x, root.z, species, s, 1, undefined, siteBounds)
-      : stalkSite(terrain, places, root.x, root.z, species, s, stalks, siteBounds)
+    const site =
+      species === 'grass'
+        ? plantSite(terrain, root.x, root.z, species, s, 1, undefined, siteBounds)
+        : stalkSite(terrain, places, root.x, root.z, species, s, stalks, siteBounds)
     // Compact rejected blades out of the upload, including the shadow
     // pass. Preserve geometry between clumps and leave solid offsets intact.
     if (removed) data.copyWithin(cursor - removed, cursor, site ? root.end : root.start)
@@ -162,8 +175,10 @@ function rockTemplate(detail: number) {
   // Cache the coefficients of 1, cos(s), sin(s), cos(2s), sin(2s) so
   // only the phase terms need evaluating for a new stone.
   const waves = points.map(([x, y, z]) => {
-    const a = 5 * x + 3 * y, b = 4 * z
-    const c = 9 * y + 8 * z + 5 * x, d = 20 * x - 12 * y
+    const a = 5 * x + 3 * y,
+      b = 4 * z
+    const c = 9 * y + 8 * z + 5 * x,
+      d = 20 * x - 12 * y
     return [
       0.04 * Math.sin(a - b),
       0.05 * Math.sin(c) + 0.025 * Math.cos(d),
@@ -214,7 +229,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   // Reduce ground tessellation independently of scene content. Main views
   // still build the full collision ledges, architecture, roots and vegetation.
   const lightGround = preview || compact
-  const capacity = replace || (channel && !s.foliage) ? 1 : lightGround ? (s.foliage ? 6 : 4) : s.foliage ? 19 : 14
+  const capacity =
+    replace || (channel && !s.foliage) ? 1 : lightGround ? (s.foliage ? 6 : 4) : s.foliage ? 19 : 14
   let data = scratch ?? new Float32Array(capacity * 1024 * 1024)
   let cursor = 0
   let onRiver = false
@@ -261,9 +277,15 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   }
   // Calculate a face normal once, and keep each corner's own finish.
   function flat(v: Vertex, w: Vertex, u: Vertex, mat: number, a: number, b: number, c: number) {
-    const x = w[0] - v[0], y = w[1] - v[1], z = w[2] - v[2]
-    const dx = u[0] - v[0], dy = u[1] - v[1], dz = u[2] - v[2]
-    const nx = y * dz - z * dy, ny = z * dx - x * dz, nz = x * dy - y * dx
+    const x = w[0] - v[0],
+      y = w[1] - v[1],
+      z = w[2] - v[2]
+    const dx = u[0] - v[0],
+      dy = u[1] - v[1],
+      dz = u[2] - v[2]
+    const nx = y * dz - z * dy,
+      ny = z * dx - x * dz,
+      nz = x * dy - y * dx
     const scale = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1)
     emit(v, nx * scale, ny * scale, nz * scale, mat, a)
     emit(w, nx * scale, ny * scale, nz * scale, mat, b)
@@ -306,8 +328,12 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     waterway(s, tri)
     const solidCount = cursor / 8
     return {
-      vertices: data.subarray(0, cursor), solidCount, roots,
-      stones: undefined, branches: undefined, vines: undefined,
+      vertices: data.subarray(0, cursor),
+      solidCount,
+      roots,
+      stones: undefined,
+      branches: undefined,
+      vines: undefined,
       architecture: { start: 0, end: solidCount },
       buildings: { parts: [[0, solidCount]], city: false, close: false } satisfies BuildingParts,
     }
@@ -325,11 +351,17 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     support?: 'foundation' | 'sill' | 'abutment',
     footing?: number,
   ): void {
-    const start = cursor, drawn = seed
+    const start = cursor,
+      drawn = seed
     /** The same call with the same random numbers makes this stone again. */
     const remember = () => {
       if (stones && !onRiver && mat === 0)
-        stones.push({ start, end: cursor, seed: drawn, args: [x, y, z, rx, ry, rz, k, mat, tilt, support, footing] })
+        stones.push({
+          start,
+          end: cursor,
+          seed: drawn,
+          args: [x, y, z, rx, ry, rz, k, mat, tilt, support, footing],
+        })
     }
     if (dryFlat && y > 1.4 && z < 0) return
     if (banks && !onRiver) return
@@ -380,10 +412,13 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     // Keep the whole rock intact where deer or trees can stand. A cut high
     // on a sloping wall can also move a triangle at the foot. Allow for the
     // three waves (at most .155), the shear and a step behind the bank map.
-    const jointed = k === .42 && ry > 3 && Math.abs(x) > 4 && mat === 0 && !onRiver
-      && z + 1.16 * (rz + .09 * rx) < -6
+    const jointed =
+      k === 0.42 && ry > 3 && Math.abs(x) > 4 && mat === 0 && !onRiver && z + 1.16 * (rz + 0.09 * rx) < -6
     const tone = Math.round(shade * 2048)
-    const cs = Math.cos(s), ss = Math.sin(s), cs2 = Math.cos(2 * s), ss2 = Math.sin(2 * s)
+    const cs = Math.cos(s),
+      ss = Math.sin(s),
+      cs2 = Math.cos(2 * s),
+      ss2 = Math.sin(2 * s)
     for (let i = 0; i < points.length; i++) {
       const [dx, dy, dz] = points[i]!
       const w = waves[i]!
@@ -398,20 +433,20 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       p[1] = y + ca * Y - sa * X
       p[2] = z + Z + X * 0.09
       if (jointed && p[1] > 1) {
-        const height = p[1] - .19 * p[0] + .12 * p[2]
-        const bed = Math.sin(height * 2.13 + .48 * Math.sin(height * .83))
-        const split = Math.max(0, .8 - Math.abs(bed + noise)) ** 2
-        const wear = Math.min(1, p[1] - 1) * (.22 * split + .09 * (1 + Math.sin(1.64 * height + s)))
+        const height = p[1] - 0.19 * p[0] + 0.12 * p[2]
+        const bed = Math.sin(height * 2.13 + 0.48 * Math.sin(height * 0.83))
+        const split = Math.max(0, 0.8 - Math.abs(bed + noise)) ** 2
+        const wear = Math.min(1, p[1] - 1) * (0.22 * split + 0.09 * (1 + Math.sin(1.64 * height + s)))
         p[0] -= ca * X * wear
         p[2] -= Z * wear
       }
-      if (footing !== undefined && p[1] < -.1) {
+      if (footing !== undefined && p[1] < -0.1) {
         // A buttress reaches the bed. Flare its lower course slightly
         // so there are no daylight cracks between neighbouring feet.
-        const t = Math.min(1, (-.1 - p[1]) * 1.95)
+        const t = Math.min(1, (-0.1 - p[1]) * 1.95)
         p[1] += t * Math.min(0, footing - p[1])
-        p[0] += .27 * t * X
-        p[2] += .15 * t * Z
+        p[0] += 0.27 * t * X
+        p[2] += 0.15 * t * Z
       }
       if (smooth) {
         // Gradient of the unbroken superellipsoid, inverse-transposed
@@ -434,8 +469,11 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
         // The short feed in falls.wgsl starts inside this low ridge.
         // Round the approach and stagger the spring line across the bed.
         const retreat =
-          -edge - 3.91 + 0.287 * Math.sin(2.86 * p[0]) +
-          0.172 * Math.cos(4.8 * p[0] + s) + 0.173 * Math.min(1, Math.abs(p[0] + 0.72))
+          -edge -
+          3.91 +
+          0.287 * Math.sin(2.86 * p[0]) +
+          0.172 * Math.cos(4.8 * p[0] + s) +
+          0.173 * Math.min(1, Math.abs(p[0] + 0.72))
         const bank = Math.max(0, Math.min(1, retreat / 0.97))
         const rise = 0.283 + 0.09 * Math.sin(3 * x + p[2]) + 0.164 * Math.cos(1.97 * p[0] + s) + 0.63 * noise
         const ridge = bank * bank * (3 - 2 * bank) * Math.max(0.103, rise)
@@ -453,9 +491,18 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     const material = onRiver && mat === 0 ? 0.01 : mat
     const tint = onRiver ? -shade : shade
     for (let i = 0; i < indices.length; i += 3) {
-      const a = indices[i]!, b = indices[i + 1]!, c = indices[i + 2]!
-      flat(deformed[a]!, deformed[b]!, deformed[c]!, material,
-        smooth ? finish[a]! : tint, smooth ? finish[b]! : tint, smooth ? finish[c]! : tint)
+      const a = indices[i]!,
+        b = indices[i + 1]!,
+        c = indices[i + 2]!
+      flat(
+        deformed[a]!,
+        deformed[b]!,
+        deformed[c]!,
+        material,
+        smooth ? finish[a]! : tint,
+        smooth ? finish[b]! : tint,
+        smooth ? finish[c]! : tint,
+      )
     }
     remember()
   }
@@ -501,7 +548,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       0,
       0.04,
       support ? 'abutment' : undefined,
-      -s.depth - .18,
+      -s.depth - 0.18,
     )
     rock(
       x,
@@ -561,8 +608,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     // Use the same four random draws at both details. Each cobble has
     // a weathered base buried below the bed, even at its smallest size.
     const x = rand() * 13 - 7
-    const y = -s.depth + r * (.07 + rand() * .32)
-    rock(x, y, rand() * 15 - 3, r, r * .85, r, .78)
+    const y = -s.depth + r * (0.07 + rand() * 0.32)
+    rock(x, y, rand() * 15 - 3, r, r * 0.85, r, 0.78)
   }
   // A lower buttress splits the curtain on the left.
   rock(-4.05, 1.05, -2.37, 1.38, 1.86, 1.1, 0.53)
@@ -640,7 +687,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     cavern(s, tri, preview)
   }
   const spanStart = cursor
-  let archStart = 0, archEnd = 0
+  let archStart = 0,
+    archEnd = 0
   if (area === 3) {
     // The span takes its outline from these boulders. A pool or forge cut
     // clears them one at a time, so there they are still drawn themselves.
@@ -650,8 +698,11 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       const u = (i / 94) * Math.PI
       const h = 8
       const z = rand() * 2 - 2
-      const x = -0.78 + Math.cos(u) * 6.8, y = Math.sin(u) * h + 1.35
-      const rx = 0.8 + rand() * 1.8, ry = 0.68 + rand() * 1.35, rz = 1 + rand()
+      const x = -0.78 + Math.cos(u) * 6.8,
+        y = Math.sin(u) * h + 1.35
+      const rx = 0.8 + rand() * 1.8,
+        ry = 0.68 + rand() * 1.35,
+        rz = 1 + rand()
       const tilt = (rand() - 0.5) * 0.6
       if (loose) rock(x, y, z, rx, ry, rz, 0.48, 6, tilt)
       else {
@@ -780,24 +831,25 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       }
       prev = next
     }
-    if (!lake) for (const side of [-1, 1]) {
-      // Split up the near face into irregular, interlocking shoulders.
-      for (let i = 0; i < 11; i++) {
-        const x = riverX + side * (3.83 + 0.81 * i)
-        const h = 2.1 + 1.34 * rand()
-        rock(x, brink - h - rand() * 1.5, riverZ, 0.72 + rand(), h, 0.69 + rand(), 0.42)
+    if (!lake)
+      for (const side of [-1, 1]) {
+        // Split up the near face into irregular, interlocking shoulders.
+        for (let i = 0; i < 11; i++) {
+          const x = riverX + side * (3.83 + 0.81 * i)
+          const h = 2.1 + 1.34 * rand()
+          rock(x, brink - h - rand() * 1.5, riverZ, 0.72 + rand(), h, 0.69 + rand(), 0.42)
+        }
+        for (let i = 0; i < (preview ? 54 : 146); i++) {
+          const r = 0.09 + rand() ** 2 * 0.72
+          const x = riverX + side * (2.86 + rand() ** 2 * 2.36)
+          rock(x, brink - r * 0.39, riverZ - rand() * 23, r, r * 0.85, r * 1.22, 0.57)
+        }
+        for (let i = 0; i < 16; i++) {
+          const r = 0.65 + rand() * 1.1
+          const x = riverX + side * (4.4 + rand() * 3.14)
+          rock(x, brink - r * 0.92, riverZ - rand() * 24, r, r * 1.43, r * 1.24, 0.46)
+        }
       }
-      for (let i = 0; i < (preview ? 54 : 146); i++) {
-        const r = 0.09 + rand() ** 2 * 0.72
-        const x = riverX + side * (2.86 + rand() ** 2 * 2.36)
-        rock(x, brink - r * 0.39, riverZ - rand() * 23, r, r * 0.85, r * 1.22, 0.57)
-      }
-      for (let i = 0; i < 16; i++) {
-        const r = 0.65 + rand() * 1.1
-        const x = riverX + side * (4.4 + rand() * 3.14)
-        rock(x, brink - r * 0.92, riverZ - rand() * 24, r, r * 1.43, r * 1.24, 0.46)
-      }
-    }
     onRiver = false
   }
   const machineryStart = cursor
@@ -840,17 +892,22 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     // The same bounds as in buriedBank(). Whatever a pool or a hall cut away
     // lies past the rigid part, and is gone. No stalk stands under water.
     const near = stones.filter(({ start, args: [x, y, z, rx, ry, rz, , , tilt = 0] }) => {
-      const wide = 1.12 * (rx + Math.abs(tilt) * ry) + 0.25, deep = 1.24 * (rz + 0.09 * rx) + 0.25
+      const wide = 1.12 * (rx + Math.abs(tilt) * ry) + 0.25,
+        deep = 1.24 * (rz + 0.09 * rx) + 0.25
       const scales = start < rigidStart ? [scaleAt(z - deep), scaleAt(z + deep)] : [1]
-      const left = Math.min(...scales.map((scale) => scale * (x - wide))) - reach
-      const right = Math.max(...scales.map((scale) => scale * (x + wide))) + reach
-      return start < rigidEnd && y + 1.12 * (ry + Math.abs(tilt) * rx) > 0 &&
-        stalks.some((stalk) => stalk.x > left && stalk.x < right && Math.abs(stalk.z - z) < deep + reach)
+      const left = Math.min(...scales.map(scale => scale * (x - wide))) - reach
+      const right = Math.max(...scales.map(scale => scale * (x + wide))) + reach
+      return (
+        start < rigidEnd &&
+        y + 1.12 * (ry + Math.abs(tilt) * rx) > 0 &&
+        stalks.some(stalk => stalk.x > left && stalk.x < right && Math.abs(stalk.z - z) < deep + reach)
+      )
     })
     return {
       light: near,
       addFull(places: Terrain) {
-        let coords = new Float32Array(4096), rigid = false
+        let coords = new Float32Array(4096),
+          rigid = false
         details = full
         shapeOnly = (points, count, indices) => {
           if (coords.length < 3 * count) coords = new Float32Array(3 * count)
@@ -881,9 +938,18 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     architecture: { start: machineryStart / 8, end: terraceStart / 8 },
     buildings: {
       // A cut bank has written over the arch of the sea and what stood on the rocks.
-      parts: [[stationStart, bankStart], ...cutBank ? [] : [[spanStart, spanEnd], [rigidStart, rigidEnd]], [machineryStart, 8 * solidCount]]
-        .map(([from = 0, to = 0]) => [from / 8, to / 8] as const),
-      city: cityEnd > machineryStart, close: cityEnd > machineryStart || area === 3,
+      parts: [
+        [stationStart, bankStart],
+        ...(cutBank
+          ? []
+          : [
+              [spanStart, spanEnd],
+              [rigidStart, rigidEnd],
+            ]),
+        [machineryStart, 8 * solidCount],
+      ].map(([from = 0, to = 0]) => [from / 8, to / 8] as const),
+      city: cityEnd > machineryStart,
+      close: cityEnd > machineryStart || area === 3,
     } satisfies BuildingParts,
   })
   // Every remaining vertex is gated by Foliage in all three passes. Keep
@@ -902,7 +968,15 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   // One blade stands and a longer one arches over beside it. Low bends them
   // in fewer places.
   const joints = lightGround ? 2 : 3
-  const tuft = (root: Vertex, u: number, length: number, h: number, width: number, mat: number, shade: number) => {
+  const tuft = (
+    root: Vertex,
+    u: number,
+    length: number,
+    h: number,
+    width: number,
+    mat: number,
+    shade: number,
+  ) => {
     blade(root, u, length, h, width, mat, shade, 0.3 * h, joints)
     blade(root, u + 2.1, 0.12 + 0.32 * h + length, 0.48 * h, width, mat, shade * 0.92, 1.6 * h, joints + 1)
   }
@@ -946,7 +1020,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
         u = rand() * TAU
       const start = cursor
       const root: Vertex = [x + rand() * 0.4, y, z + rand() * 0.4]
-      const length = 0.095 + rand() * 0.23, width = 0.0045 + rand() * 0.0045
+      const length = 0.095 + rand() * 0.23,
+        width = 0.0045 + rand() * 0.0045
       const at = bankPosition(s, root[0], root[2])
       if (site && Math.abs(at - poolAxis) < site.width && root[2] > site.start && root[2] < site.end) {
         // The head draws seven groups of three random values. Advance
@@ -957,7 +1032,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       tuft(root, u, length, h, width, 8 + chance, shade)
       if (j % 8 === 0) {
         // A plume of fine strands opens around the top of one bowed stalk.
-        const reach = 0.27, top = h + 0.24, flowers = j % 16 === 0
+        const reach = 0.27,
+          top = h + 0.24,
+          flowers = j % 16 === 0
         if (flowers) blade(root, u, reach, top, 0.0028, 8 + chance, shade, 0, 3)
         for (let n = 0; n < 7; n++) {
           const off = rand() - 0.5
@@ -968,7 +1045,17 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
           const anchor: Vertex = [root[0] + run * Math.cos(u), y + top * t, root[2] + run * Math.sin(u)]
           if (!flowers) continue
           for (const side of [0, 1])
-            blade(anchor, u + n * 2.4 + side * 2.8 + off, len * 0.38, rise * 0.46, 0.003, 9 + chance, shade, 0.06, joints)
+            blade(
+              anchor,
+              u + n * 2.4 + side * 2.8 + off,
+              len * 0.38,
+              rise * 0.46,
+              0.003,
+              9 + chance,
+              shade,
+              0.06,
+              joints,
+            )
         }
       }
       roots.push({ x: at, y, z: root[2], start, end: cursor })
@@ -1012,8 +1099,13 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       // A stalk may move up to three rings to find a supporting face.
       // Each colony has its own seed, so buried stalks can stop here.
       const reach = Math.max(0.16, s.basin / 256) * 4.23
-      if (site && Math.abs(x - poolAxis) < site.width - reach &&
-          z > site.start + reach && z < site.end - reach) continue
+      if (
+        site &&
+        Math.abs(x - poolAxis) < site.width - reach &&
+        z > site.start + reach &&
+        z < site.end - reach
+      )
+        continue
       const y = i < 4 ? 0.43 : 0.04 + rand() * 0.51
       const mat = 10 + (i < 4 ? i * 0.11 + 0.02 : patchDensity(rand(), x, z, s.plantLayout))
       const h = i < 4 ? 1.55 + rand() * 0.35 : 0.92 + rand() * 0.89
@@ -1056,8 +1148,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   }
   // Use final bank coordinates and keep moving brass instruments clear.
   if (hasVines(s) || hasBranches(s)) {
-    const parts = new VineParts(), strands: Strand[] = []
-    if (hasBranches(s)) branches = branchMesh(branchField(data.subarray(0, solidCount * 8), s, preview), preview, parts)
+    const parts = new VineParts(),
+      strands: Strand[] = []
+    if (hasBranches(s))
+      branches = branchMesh(branchField(data.subarray(0, solidCount * 8), s, preview), preview, parts)
     if (hasVines(s)) {
       let ground = data.subarray(0, machineryStart)
       if (archStart < archEnd) {
@@ -1067,9 +1161,11 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
         ground.set(data.subarray(archEnd, machineryStart), archStart)
       }
       strands.push(...creepers(ground, s, preview, parts))
-      if (archStart < archEnd) strands.push(...creepers(data.subarray(archStart, archEnd), s, preview, parts, true))
+      if (archStart < archEnd)
+        strands.push(...creepers(data.subarray(archStart, archEnd), s, preview, parts, true))
       const terraceEnd = (solidCount - bareVertices) * 8
-      if (terraceStart < terraceEnd) strands.push(...creepers(data.subarray(terraceStart, terraceEnd), s, preview, parts))
+      if (terraceStart < terraceEnd)
+        strands.push(...creepers(data.subarray(terraceStart, terraceEnd), s, preview, parts))
     }
     vines = parts.finish(strands)
   }

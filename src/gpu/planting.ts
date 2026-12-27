@@ -43,7 +43,7 @@ const slope: Record<Species, number> = {
 const shore = 0.054
 type Site = { x: number; y: number; z: number; dx: number; dz: number }
 const directions = [0, 1, 2, 3, 4, 5, 6, 7].map(
-  (i) => [Math.cos(i * 0.25 * Math.PI), Math.sin(i * 0.25 * Math.PI)] as const,
+  i => [Math.cos(i * 0.25 * Math.PI), Math.sin(i * 0.25 * Math.PI)] as const,
 )
 
 export function bankScale(opening: number, start: number, z: number) {
@@ -70,8 +70,16 @@ export function plantSite(
   const footprint = Math.max(terrain.spacing, radius[species])
   const minimum = species === 'fungus' && s ? mushroomLine(s) : shore
   const wet = species === 'fern' || species === 'fungus' || species === 'grass'
-  const clearance = species === 'palm' ? 0.73 : species === 'bamboo' ? 0.16 : species === 'hemp' ? 0.08 :
-    species === 'poppy' ? 0.055 : 0.31
+  const clearance =
+    species === 'palm'
+      ? 0.73
+      : species === 'bamboo'
+        ? 0.16
+        : species === 'hemp'
+          ? 0.08
+          : species === 'poppy'
+            ? 0.055
+            : 0.31
   let best: Site | undefined
   let score = -Infinity
   for (let i = 0; i < attempts; i++) {
@@ -83,23 +91,35 @@ export function plantSite(
     if (y < minimum || y > highest) continue
     if (species === 'fungus' && terrain.solid?.[terrain.cell(px, pz)]) continue
     const foot = terrain.samplePosition(px, pz)
-    if (bounds && foot.z > bounds.start - footprint && foot.z < bounds.end + footprint &&
-        Math.abs(foot.x - poolAxis) < bounds.width + footprint) {
+    if (
+      bounds &&
+      foot.z > bounds.start - footprint &&
+      foot.z < bounds.end + footprint &&
+      Math.abs(foot.x - poolAxis) < bounds.width + footprint
+    ) {
       // Landscape palms can stand along the outdoor terrace's outer
       // strip. Never seed a trunk through a chair, rail or gallery floor.
       const p = bounds.pool
-      if (species !== 'palm' || !p || p.indoor || p.deck < 2.8 || s?.resortRail ||
-          foot.z < poolHead + p.service + 0.5 || foot.z > p.end - 0.5 ||
-          Math.abs(foot.x - poolAxis) < p.half + p.deck * 0.7) continue
+      if (
+        species !== 'palm' ||
+        !p ||
+        p.indoor ||
+        p.deck < 2.8 ||
+        s?.resortRail ||
+        foot.z < poolHead + p.service + 0.5 ||
+        foot.z > p.end - 0.5 ||
+        Math.abs(foot.x - poolAxis) < p.half + p.deck * 0.7
+      )
+        continue
       const seats = foot.x > poolAxis ? Math.floor(p.seats / 2) : Math.ceil(p.seats / 2)
       if (seats) {
         const spacing = (p.length - p.service) / seats
-        if (Math.abs(((foot.z - poolHead - p.service) / spacing) % 1 - 0.5) * spacing < 1.56) continue
+        if (Math.abs((((foot.z - poolHead - p.service) / spacing) % 1) - 0.5) * spacing < 1.56) continue
       }
     }
     if (s?.fire && Math.hypot(foot.x - PIT.x, foot.z - PIT.z) < (species === 'palm' ? 2.9 : 1.84)) continue
     if (s?.altar && Math.abs(foot.x + 0.52) < 2.19 && Math.abs(foot.z - 3.14) < 1.66) continue
-    if (avoid?.some((p) => (p.x - foot.x) ** 2 + (p.z - foot.z) ** 2 < clearance ** 2)) continue
+    if (avoid?.some(p => (p.x - foot.x) ** 2 + (p.z - foot.z) ** 2 < clearance ** 2)) continue
     let support = 0,
       variation = 0,
       dx = 0,
@@ -134,8 +154,14 @@ export function plantSite(
 /** The spot for a stalk of hemp or bamboo, chosen on `places` and with the
  * height of `terrain`, the land that is drawn. Both are one on a computer. */
 export function stalkSite(
-  terrain: Terrain, places: Terrain, x: number, z: number, species: 'hemp' | 'bamboo', s: Settings | undefined,
-  taken: Pick<Site, 'x' | 'z'>[], bounds: ReturnType<typeof poolSite> | undefined,
+  terrain: Terrain,
+  places: Terrain,
+  x: number,
+  z: number,
+  species: 'hemp' | 'bamboo',
+  s: Settings | undefined,
+  taken: Pick<Site, 'x' | 'z'>[],
+  bounds: ReturnType<typeof poolSite> | undefined,
 ) {
   const site = plantSite(places, x, z, species, s, 25, taken, bounds)
   if (!site || places === terrain) return site
@@ -150,7 +176,9 @@ export function stalkSite(
  * with the stones around them as a computer has them. It becomes the twin of
  * `terrain`, which comes empty and takes in the whole land on the way. */
 export function stalkGround(
-  terrain: Terrain, vertices: Float32Array, solidCount: number,
+  terrain: Terrain,
+  vertices: Float32Array,
+  solidCount: number,
   stones: { light: { start: number; end: number }[]; addFull: (places: Terrain) => void },
 ) {
   const add = (start: number, end: number) => terrain.add(vertices.subarray(start, end), (end - start) / 8)
@@ -180,7 +208,8 @@ export function patchDensity(chance: number, x: number, z: number, layout: Setti
 }
 
 /** Clear the high-water mark for a whole flood and tide, even at low water. */
-export const mushroomLine = (s: Settings) => 0.054 + floodLimit(s) + (s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0)
+export const mushroomLine = (s: Settings) =>
+  0.054 + floodLimit(s) + (s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0)
 
 /** Up to five mushrooms share one foot. Their stems start 68 mm below
  * the surface. Bound the spread in floraVS by the nearest edge of a cell
@@ -189,14 +218,18 @@ function mushroomRoom(terrain: Terrain, site: Pick<Site, 'x' | 'y' | 'z'>, minim
   const step = terrain.spacing
   let reach = 0.256
   const cells = Math.ceil(reach / step)
-  for (let i = -cells; i <= cells; i++) for (let j = -cells; j <= cells; j++) {
-    if (!i && !j) continue
-    const x = site.x + i * step, z = site.z + j * step
-    const y = terrain.at(x, z)
-    if (y >= minimum && y >= site.y - 0.06 && y <= site.y + 0.10 && !terrain.solid?.[terrain.cell(x, z)]) continue
-    const dx = Math.max(0, Math.abs(i) - 0.5), dz = Math.max(0, Math.abs(j) - 0.5)
-    reach = Math.min(reach, Math.hypot(dx, dz) * step - 0.001)
-  }
+  for (let i = -cells; i <= cells; i++)
+    for (let j = -cells; j <= cells; j++) {
+      if (!i && !j) continue
+      const x = site.x + i * step,
+        z = site.z + j * step
+      const y = terrain.at(x, z)
+      if (y >= minimum && y >= site.y - 0.06 && y <= site.y + 0.1 && !terrain.solid?.[terrain.cell(x, z)])
+        continue
+      const dx = Math.max(0, Math.abs(i) - 0.5),
+        dz = Math.max(0, Math.abs(j) - 0.5)
+      reach = Math.min(reach, Math.hypot(dx, dz) * step - 0.001)
+    }
   return Math.max(0, reach)
 }
 
@@ -205,11 +238,11 @@ function mushroomRoom(terrain: Terrain, site: Pick<Site, 'x' | 'y' | 'z'>, minim
 function cliffRoom(ground: ReturnType<typeof cliffGround>, site: Pick<Site, 'x' | 'y' | 'z'>, depth: number) {
   let reach = 0
   for (let ring = 1; ring <= 4; ring++) {
-    const r = .064 * ring
-    if (r > depth * .8) break
+    const r = 0.064 * ring
+    if (r > depth * 0.8) break
     for (const [dx, dz] of directions) {
       const foot = ground(site.x + dx * r, site.z + dz * r)
-      if (!foot || Math.abs(foot.y - site.y) > .05) return reach
+      if (!foot || Math.abs(foot.y - site.y) > 0.05) return reach
     }
     reach = r
   }
@@ -217,7 +250,9 @@ function cliffRoom(ground: ReturnType<typeof cliffGround>, site: Pick<Site, 'x' 
 }
 
 function planted(data: Float32Array, i: number) {
-  const x = data[4 * i], y = data[4 * i + 1], z = data[4 * i + 2]
+  const x = data[4 * i],
+    y = data[4 * i + 1],
+    z = data[4 * i + 2]
   if (x !== undefined && y !== undefined && y > -50 && z !== undefined) return { x, z }
 }
 
@@ -238,7 +273,9 @@ export function automaticRoots(s: Settings, terrain: Terrain, data: Float32Array
       continue
     }
     if (top) {
-      const along = palm ? 4.4 + 1.7 * Math.floor(i / 2) + 0.7 * Math.sin(4 * i) : 2.7 + 0.8 * Math.floor(i / 2 - 8) + 0.3 * Math.sin(4 * i)
+      const along = palm
+        ? 4.4 + 1.7 * Math.floor(i / 2) + 0.7 * Math.sin(4 * i)
+        : 2.7 + 0.8 * Math.floor(i / 2 - 8) + 0.3 * Math.sin(4 * i)
       const depth = palm ? 1.5 + 2.6 * ((0.618 * i) % 1) : 0.1 + 0.4 * ((0.618 * i) % 1)
       let site = top(sign * along, depth)
       let room = 1
@@ -247,7 +284,7 @@ export function automaticRoots(s: Settings, terrain: Terrain, data: Float32Array
         // Move clear of a sudden cut in the river bank instead of piling
         // the outer mushrooms on the center stem.
         for (let step = 1; !room && step <= 6; step++) {
-          site = top(sign * (along + .35 * step), depth)
+          site = top(sign * (along + 0.35 * step), depth)
           room = cliffRoom(ground, site, depth)
         }
       }
@@ -283,7 +320,10 @@ export function automaticRoots(s: Settings, terrain: Terrain, data: Float32Array
     }
     if (site) used.push(site)
     const room = site && !palm ? mushroomRoom(terrain, site, minimum) : 1
-    data.set(site ? [site.x, site.y - (palm ? 0.18 : 0.068), site.z, sign * room] : [x, -100, dz, sign], 4 * i)
+    data.set(
+      site ? [site.x, site.y - (palm ? 0.18 : 0.068), site.z, sign * room] : [x, -100, dz, sign],
+      4 * i,
+    )
   }
   return minimum
 }
@@ -291,14 +331,15 @@ export function automaticRoots(s: Settings, terrain: Terrain, data: Float32Array
 /** Validate the saved centimetres on the same terrain as the renderer.
  * A lake overhang uses its own ground function. */
 export function patchResolver(s: Settings, terrain: Terrain) {
-  const cliff = lakeLand(s) ? cliffGround(s) : undefined, bounds = poolSite(s)
+  const cliff = lakeLand(s) ? cliffGround(s) : undefined,
+    bounds = poolSite(s)
   const minimum = mushroomLine(s)
   return (patch: Patch) => {
     const { x, z } = patch
     const site = cliff ? cliff(x, z) : plantSite(terrain, x, z, 'fungus', s, 1, undefined, bounds)
     if (!site) return
     const room = cliff ? cliffRoom(cliff, site, 1) : mushroomRoom(terrain, site, minimum)
-    return { x: site.x, y: site.y - .068, z: site.z, bits: patchBits(patch, room) }
+    return { x: site.x, y: site.y - 0.068, z: site.z, bits: patchBits(patch, room) }
   }
 }
 

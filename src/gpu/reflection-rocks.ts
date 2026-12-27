@@ -59,7 +59,9 @@ export function reflectionRocks(scans: Scans, boxes: Map<number, Box3>) {
     }
     const first = used
     for (let i = start; i < start + length; i += 3) {
-      const a = redirect[indices[i]!]!, b = redirect[indices[i + 1]!]!, c = redirect[indices[i + 2]!]!
+      const a = redirect[indices[i]!]!,
+        b = redirect[indices[i + 1]!]!,
+        c = redirect[indices[i + 2]!]!
       if (a === b || b === c || c === a) continue
       output[used++] = a
       output[used++] = b
@@ -68,5 +70,5 @@ export function reflectionRocks(scans: Scans, boxes: Map<number, Box3>) {
     ranges.set(start, { start: first, length: used - first })
   }
   // writeBuffer requires a multiple of four bytes, including the last mesh.
-  return { ranges, data: output.subarray(0, used + used % 2) }
+  return { ranges, data: output.subarray(0, used + (used % 2)) }
 }

@@ -19,14 +19,24 @@ function describe(device: GPUDevice) {
   })
   const layout = device.createPipelineLayout({ bindGroupLayouts: [group] })
   const module = device.createShaderModule({ label: 'Wet patterns', code: foamState + reaction })
-  const step = (entryPoint: string): GPUComputePipelineDescriptor => ({ layout, compute: { module, entryPoint } })
+  const step = (entryPoint: string): GPUComputePipelineDescriptor => ({
+    layout,
+    compute: { module, entryPoint },
+  })
   return { group, plant: step('plant'), grow: step('grow') }
 }
 const survey = (device: GPUDevice): GPUComputePipelineDescriptor => ({
   layout: 'auto',
-  compute: { module: device.createShaderModule({ code: meter, label: 'Wet pattern pickup' }), entryPoint: 'survey' },
+  compute: {
+    module: device.createShaderModule({ code: meter, label: 'Wet pattern pickup' }),
+    entryPoint: 'survey',
+  },
 })
-interface Film { group: GPUBindGroupLayout; plant: GPUComputePipeline; grow: GPUComputePipeline }
+interface Film {
+  group: GPUBindGroupLayout
+  plant: GPUComputePipeline
+  grow: GPUComputePipeline
+}
 const kernels = new WeakMap<GPUDevice, Film>()
 const surveys = new WeakMap<GPUDevice, GPUComputePipeline>()
 
@@ -44,10 +54,13 @@ export function warmPatterns(device: GPUDevice, inTurn: <T>(start: () => Promise
   if ((kernels.has(device) && surveys.has(device)) || !device.createComputePipelineAsync) return
   const { group, ...steps } = describe(device)
   const make = (spec: GPUComputePipelineDescriptor) => inTurn(() => device.createComputePipelineAsync(spec))
-  return Promise.all([make(steps.plant), make(steps.grow), make(survey(device))]).then(([plant, grow, meter]) => {
-    if (!kernels.has(device)) kernels.set(device, { group, plant, grow })
-    if (!surveys.has(device)) surveys.set(device, meter)
-  }, () => {})
+  return Promise.all([make(steps.plant), make(steps.grow), make(survey(device))]).then(
+    ([plant, grow, meter]) => {
+      if (!kernels.has(device)) kernels.set(device, { group, plant, grow })
+      if (!surveys.has(device)) surveys.set(device, meter)
+    },
+    () => {},
+  )
 }
 
 // Read a single summary, never the field. Allow one in flight. A late map,
@@ -70,7 +83,10 @@ class PatternMeter {
     this.staging = device.createBuffer({ size: 12, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ })
     this.group = device.createBindGroup({
       layout: this.pipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: view }, { binding: 1, resource: { buffer: this.storage } }],
+      entries: [
+        { binding: 0, resource: view },
+        { binding: 1, resource: { buffer: this.storage } },
+      ],
     })
   }
 
@@ -145,14 +161,19 @@ export class WetFilm {
   private meter?: PatternMeter
   private changed = true
 
-  constructor(private readonly device: GPUDevice, readonly side: number) {
+  constructor(
+    private readonly device: GPUDevice,
+    readonly side: number,
+  ) {
     this.pipeline = preparePatterns(device)
-    this.textures = [0, 1].map(() => device.createTexture({
-      label: 'Wet stone film',
-      size: [side, side],
-      format: 'rgba16float',
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    }))
+    this.textures = [0, 1].map(() =>
+      device.createTexture({
+        label: 'Wet stone film',
+        size: [side, side],
+        format: 'rgba16float',
+        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+      }),
+    )
     this.views = this.textures.map(t => t.createView())
     this.params = device.createBuffer({
       size: this.values.byteLength,
@@ -167,20 +188,29 @@ export class WetFilm {
   private bindings(buffer: GPUBuffer) {
     let groups = this.groups.get(buffer)
     if (groups) return groups
-    groups = this.views.map((view, i) => this.device.createBindGroup({
-      layout: this.pipeline.group,
-      entries: [
-        { binding: 0, resource: { buffer: this.params } },
-        { binding: 1, resource: view },
-        { binding: 2, resource: this.views[1 - i]! },
-        { binding: 3, resource: { buffer } },
-      ],
-    }))
+    groups = this.views.map((view, i) =>
+      this.device.createBindGroup({
+        layout: this.pipeline.group,
+        entries: [
+          { binding: 0, resource: { buffer: this.params } },
+          { binding: 1, resource: view },
+          { binding: 2, resource: this.views[1 - i]! },
+          { binding: 3, resource: { buffer } },
+        ],
+      }),
+    )
     this.groups.set(buffer, groups)
     return groups
   }
 
-  advance(cmd: GPUCommandEncoder, grid: WaveGrid, s: Settings, sim: Simulation, steps: number, reset: boolean) {
+  advance(
+    cmd: GPUCommandEncoder,
+    grid: WaveGrid,
+    s: Settings,
+    sim: Simulation,
+    steps: number,
+    reset: boolean,
+  ) {
     const seed = Math.round(s.patternSeed)
     const plant = reset || this.seed !== seed || this.revision !== sim.patterns.revision
     if (plant) {
@@ -191,7 +221,7 @@ export class WetFilm {
     }
     // Two updates per pair, one pair per 1/60 s at normal growth. Bound
     // catch-up after a slow frame and drop the debt, retaining phase.
-    this.fraction += steps * s.patternRate / 2
+    this.fraction += (steps * s.patternRate) / 2
     const whole = Math.floor(this.fraction + 1e-8)
     this.fraction -= whole
     const pairs = Math.min(whole, this.side === 64 ? 2 : this.side === 96 ? 4 : 8) + (reset ? opened : 0)
@@ -208,7 +238,7 @@ export class WetFilm {
       v[8] = seed
       v[9] = s.patternPulse / 100
       v[10] = s.patternWet / 100
-      v[11] = this.side * s.patternScale / 100
+      v[11] = (this.side * s.patternScale) / 100
       this.device.queue.writeBuffer(this.params, 0, v)
       const groups = this.bindings(grid.current)
       const pass = cmd.beginComputePass()

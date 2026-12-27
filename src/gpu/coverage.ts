@@ -30,7 +30,7 @@ export class CoverageMaps {
   }
 }
 export type Variant = (pipeline: GPURenderPipeline) => GPURenderPipeline
-export const ordinary: Variant = (pipeline) => pipeline
+export const ordinary: Variant = pipeline => pipeline
 
 /** A fast path can bind just location zero. Cache the optional variant
  * per pipeline, including asynchronously prepared prop and lens materials.
@@ -39,7 +39,10 @@ export class CoveragePipelines {
   private readonly descriptors = new WeakMap<GPURenderPipeline, GPURenderPipelineDescriptor>()
   private readonly variants = new WeakMap<GPURenderPipeline, GPURenderPipeline>()
   private readonly mattes = new WeakMap<GPURenderPipeline, GPURenderPipeline>()
-  private readonly pending = [new WeakMap<GPURenderPipeline, Promise<void>>(), new WeakMap<GPURenderPipeline, Promise<void>>()]
+  private readonly pending = [
+    new WeakMap<GPURenderPipeline, Promise<void>>(),
+    new WeakMap<GPURenderPipeline, Promise<void>>(),
+  ]
   private readonly queued = new Set<Promise<unknown>>()
   private needed: Set<Promise<unknown>> | undefined
   private turn: Promise<unknown> | undefined
@@ -55,7 +58,9 @@ export class CoveragePipelines {
   takeTurns() {
     this.turn ??= Promise.resolve()
   }
-  get oneByOne() { return !!this.turn }
+  get oneByOne() {
+    return !!this.turn
+  }
   /** Start at once, or on a phone when the compilation before has finished. */
   inTurn<T>(start: () => Promise<T>) {
     if (!this.turn) return start()
@@ -112,8 +117,11 @@ export class CoveragePipelines {
    * time and would first finish every scene passed by, so nothing waits for them. */
   gather(hints: () => void, paced = false) {
     if (this.turn) return void hints()
-    const outer = this.needed, before = this.pacing, others = this.named
-    const needed = new Set<Promise<unknown>>(), named = new Set<string>()
+    const outer = this.needed,
+      before = this.pacing,
+      others = this.named
+    const needed = new Set<Promise<unknown>>(),
+      named = new Set<string>()
     this.needed = needed
     this.named = named
     this.pacing ||= paced
@@ -126,7 +134,9 @@ export class CoveragePipelines {
     }
     if (outer) for (const job of needed) outer.add(job)
     if (others) for (const key of named) others.add(key)
-    return needed.size ? Promise.allSettled(needed).then(() => [...named].some((key) => this.broken.has(key))) : undefined
+    return needed.size
+      ? Promise.allSettled(needed).then(() => [...named].some(key => this.broken.has(key)))
+      : undefined
   }
   /** Give the hints of a look that a live scene waits for, and wait for just
    * those. What is being prepared for another scene has no part in it. */
@@ -147,9 +157,13 @@ export class CoveragePipelines {
     }
   }
   /** Something compiles beside the pictures. */
-  get busy() { return this.queued.size > 0 }
+  get busy() {
+    return this.queued.size > 0
+  }
   /** Whether hints are for a scene that nobody has asked for yet. */
-  get ahead() { return this.spare !== undefined }
+  get ahead() {
+    return this.spare !== undefined
+  }
   /** Start a missing effect. Looking ahead starts each only once, and one at a time. */
   begin<T>(key: string, start: () => Promise<T> | undefined) {
     if (this.spare !== undefined && (!this.spare || this.begun.has(key))) return
@@ -176,8 +190,8 @@ export class CoveragePipelines {
   create(d: GPURenderPipelineDescriptor) {
     return this.remember(this.device.createRenderPipeline(d), d)
   }
-  readonly masked: Variant = (original) => this.target(original, false)
-  readonly shaped: Variant = (original) => this.target(original, true)
+  readonly masked: Variant = original => this.target(original, false)
+  readonly shaped: Variant = original => this.target(original, true)
   warm(original: GPURenderPipeline, shaped: boolean) {
     const cache = shaped ? this.mattes : this.variants
     const pending = this.pending[+shaped]!
@@ -186,11 +200,13 @@ export class CoveragePipelines {
     let job = pending.get(original)
     if (!job) {
       job = this.paced(() => this.compile(this.descriptor(original, shaped))).then(
-        (pipeline) => {
+        pipeline => {
           pending.delete(original)
           if (!cache.has(original)) cache.set(original, pipeline)
         },
-        () => { pending.delete(original) },
+        () => {
+          pending.delete(original)
+        },
       )
       pending.set(original, job)
     }

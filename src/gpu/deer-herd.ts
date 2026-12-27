@@ -14,30 +14,57 @@ import { herdOf, siteKey, type Deer } from './deer-sites'
 import { DeerSkins, type Drawn } from './deer-skins'
 
 /** Numbers of the shader's DeerLook and of its DeerPose. */
-const lookFloats = 32, headFloats = 56, groundFloats = 32
-const looksAt = deerLimit * poseFloats, headsAt = looksAt + deerLimit * lookFloats, groundsAt = headsAt + deerLimit * headFloats
+const lookFloats = 32,
+  headFloats = 56,
+  groundFloats = 32
+const looksAt = deerLimit * poseFloats,
+  headsAt = looksAt + deerLimit * lookFloats,
+  groundsAt = headsAt + deerLimit * headFloats
 const floats = groundsAt + deerLimit * groundFloats
 
 /** Five spots of shade: under each hoof, darker the nearer it is to the
  * ground, and under the body. Then the slope of the ground at each. */
 function shadeUnder({ ground, size, animal, stance }: Deer, { feet, x, z }: DeerPose) {
-  const spots = [...feet, { x, z, y: undefined }], tall = size * rigOf(animal).at.bladeL[1], e = .08
+  const spots = [...feet, { x, z, y: undefined }],
+    tall = size * rigOf(animal).at.bladeL[1],
+    e = 0.08
   return [
     ...spots.flatMap(({ x, y, z }) => {
       const floor = ground(x, z)
-      return [x, floor, z, y === undefined ? stance === 'Lying down' ? .85 : .5 : .8 * Math.max(0, 1 - Math.max(0, y - floor) / (.09 * tall))]
+      return [
+        x,
+        floor,
+        z,
+        y === undefined
+          ? stance === 'Lying down'
+            ? 0.85
+            : 0.5
+          : 0.8 * Math.max(0, 1 - Math.max(0, y - floor) / (0.09 * tall)),
+      ]
     }),
-    ...spots.flatMap(({ x, z }) => [(ground(x + e, z) - ground(x - e, z)) / (2 * e), (ground(x, z + e) - ground(x, z - e)) / (2 * e)]),
+    ...spots.flatMap(({ x, z }) => [
+      (ground(x + e, z) - ground(x - e, z)) / (2 * e),
+      (ground(x, z + e) - ground(x, z - e)) / (2 * e),
+    ]),
   ]
 }
 
 /** The passes that draw a herd. A shadow map needs neither hairs nor the
  * shade on the ground. */
-export interface DeerPipes { body: GPURenderPipeline; head: GPURenderPipeline; hair?: GPURenderPipeline; fur?: GPURenderPipeline; ground?: GPURenderPipeline }
+export interface DeerPipes {
+  body: GPURenderPipeline
+  head: GPURenderPipeline
+  hair?: GPURenderPipeline
+  fur?: GPURenderPipeline
+  ground?: GPURenderPipeline
+}
 /** The skins without which a deer is never shown. Every view can make do with this level until its own is built. */
-const pieces = (deer: readonly Deer[], age: number) => deer.flatMap(({ animal, seed }): SkinJob[] => [
-  { part: 'body', animal, level: 2 }, { part: 'head', animal, level: 2 }, ...animal.role === 'male' && age > 0 ? [{ part: 'antlers', animal, level: 2, age, seed } as const] : [],
-])
+const pieces = (deer: readonly Deer[], age: number) =>
+  deer.flatMap(({ animal, seed }): SkinJob[] => [
+    { part: 'body', animal, level: 2 },
+    { part: 'head', animal, level: 2 },
+    ...(animal.role === 'male' && age > 0 ? [{ part: 'antlers', animal, level: 2, age, seed } as const] : []),
+  ])
 /** Antlers are built for each twentieth of their growth. */
 const ageOf = (s: Settings) => Math.round(20 * s.deerAntlers) / 20
 const nameOf = ({ animal, seed }: Pick<Deer, 'animal' | 'seed'>) => `${animal.kind} ${seed}`
@@ -70,16 +97,27 @@ export class DeerHerd {
   /** Changes whenever their shadows would, other than by the time going on. */
   revision = 0
 
-  constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout) {
+  constructor(
+    private readonly device: GPUDevice,
+    layout: GPUBindGroupLayout,
+  ) {
     this.skins = DeerSkins.of(device)
-    this.buffer = device.createBuffer({ label: 'Deer', size: 4 * floats, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
-    this.group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: this.buffer } }] })
+    this.buffer = device.createBuffer({
+      label: 'Deer',
+      size: 4 * floats,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    })
+    this.group = device.createBindGroup({
+      layout,
+      entries: [{ binding: 0, resource: { buffer: this.buffer } }],
+    })
   }
 
   /** Bring the deer of a scene. `place` names its ground. The old ones stay
    * until the new have their skins, unless a photo waits for them. */
   gather(s: Settings, terrain: Terrain, place: string, wait: boolean) {
-    const size = authoredSettings(s).deerSize, key = [place, s.deer, s.deerKind, size, s.opening, redwoodGround(s), siteKey(s, terrain)].join()
+    const size = authoredSettings(s).deerSize,
+      key = [place, s.deer, s.deerKind, size, s.opening, redwoodGround(s), siteKey(s, terrain)].join()
     if (this.key !== key || this.terrain !== terrain) {
       this.coming = { deer: herdOf(s, terrain), size, age: ageOf(s) }
       // Nobody waits on ground that is gone.
@@ -91,7 +129,10 @@ export class DeerHerd {
     const { coming } = this
     if (!coming || (!wait && this.skins.ready(pieces(coming.deer, coming.age)))) return
     for (const { animal, seed } of coming.deer) {
-      const horns = animal.role === 'male' && coming.age > 0 && this.skins.get({ part: 'antlers', animal, level: 2, age: coming.age, seed }, wait)
+      const horns =
+        animal.role === 'male' &&
+        coming.age > 0 &&
+        this.skins.get({ part: 'antlers', animal, level: 2, age: coming.age, seed }, wait)
       if (horns) this.worn.set(nameOf({ animal, seed }), horns)
     }
     this.coming = undefined
@@ -113,39 +154,84 @@ export class DeerHerd {
    * when all of them are just as they were. */
   move(now: Settings, time: number, poses?: readonly DeerPose[]) {
     // Whoever is about to leave does not put on the coat of the next.
-    const s = this.coming && this.last || now, grown = this.size ? s.deerSize / this.size : 1
+    const s = (this.coming && this.last) || now,
+      grown = this.size ? s.deerSize / this.size : 1
     this.last = s
     this.antlers = ageOf(s)
     for (const [i, placed] of this.deer.entries()) {
       const deer = grown === 1 ? placed : { ...placed, size: grown * placed.size, placed: placed.size }
-      const pose = poses?.[i] ?? deerMotion(deer, s, time, this.deer), { animal, seed, size } = deer, rig = rigOf(animal)
+      const pose = poses?.[i] ?? deerMotion(deer, s, time, this.deer),
+        { animal, seed, size } = deer,
+        rig = rigOf(animal)
       solvePose(rig, pose, this.data, i * poseFloats, size)
-      const { at: { head: atlas }, ring: { middle, axis }, skull } = rig
-      this.data.set([
-        deerKinds.indexOf(animal.kind), deerRoles.indexOf(animal.role), seed, size,
-        s.deerWinter, s.deerColor, s.deerSpots, s.deerFur,
-        s.deerWet, s.deerVelvet, this.antlers, pose.blink,
-        pose.breath, pose.x, pose.y, pose.z,
-        ...atlas, skull / .3,
-        ...axis, middle[0] * axis[0] + middle[1] * axis[1] + middle[2] * axis[2],
-        rig.at.bladeL[1], skull, Math.sin(pose.heading), Math.cos(pose.heading),
-      ], looksAt + lookFloats * i)
+      const {
+        at: { head: atlas },
+        ring: { middle, axis },
+        skull,
+      } = rig
+      this.data.set(
+        [
+          deerKinds.indexOf(animal.kind),
+          deerRoles.indexOf(animal.role),
+          seed,
+          size,
+          s.deerWinter,
+          s.deerColor,
+          s.deerSpots,
+          s.deerFur,
+          s.deerWet,
+          s.deerVelvet,
+          this.antlers,
+          pose.blink,
+          pose.breath,
+          pose.x,
+          pose.y,
+          pose.z,
+          ...atlas,
+          skull / 0.3,
+          ...axis,
+          middle[0] * axis[0] + middle[1] * axis[1] + middle[2] * axis[2],
+          rig.at.bladeL[1],
+          skull,
+          Math.sin(pose.heading),
+          Math.cos(pose.heading),
+        ],
+        looksAt + lookFloats * i,
+      )
       // The head is modelled about its atlas, so its frame is the joint and the way there.
       const m = this.data.subarray(i * poseFloats + 12 * jointIndex.head)
-      const frame = new Matrix4().set(m[0]!, m[1]!, m[2]!, m[3]!, m[4]!, m[5]!, m[6]!, m[7]!, m[8]!, m[9]!, m[10]!, m[11]!, 0, 0, 0, 1)
+      const frame = new Matrix4()
+        .set(m[0]!, m[1]!, m[2]!, m[3]!, m[4]!, m[5]!, m[6]!, m[7]!, m[8]!, m[9]!, m[10]!, m[11]!, 0, 0, 0, 1)
         .multiply(new Matrix4().makeTranslation(...atlas))
-      const [up, left] = pose.gaze, [l, r] = pose.ears
-      this.data.set(headUniforms(headForm(animal), frame.elements, {
-        gaze: [-left, up, left, up], ears: [...l, ...r], lids: [pose.blink, pose.blink], jaw: pose.jaw, grind: pose.grind ?? 0, breath: pose.breath,
-        winter: s.deerWinter, chance: seed, pupils: pose.head[0], shine: 0,
-      }), headsAt + headFloats * i)
+      const [up, left] = pose.gaze,
+        [l, r] = pose.ears
+      this.data.set(
+        headUniforms(headForm(animal), frame.elements, {
+          gaze: [-left, up, left, up],
+          ears: [...l, ...r],
+          lids: [pose.blink, pose.blink],
+          jaw: pose.jaw,
+          grind: pose.grind ?? 0,
+          breath: pose.breath,
+          winter: s.deerWinter,
+          chance: seed,
+          pupils: pose.head[0],
+          shine: 0,
+        }),
+        headsAt + headFloats * i,
+      )
       this.data.set(shadeUnder(deer, pose), groundsAt + groundFloats * i)
     }
     // The deer of a scene cast a shadow, which has to follow a setting in a paused scene too, and once more when a new pair of antlers is built.
-    const males = this.size && this.antlers > 0 ? this.deer.filter(({ animal }) => animal.role === 'male') : []
-    const horns = males.map(({ animal, seed }) => this.skins.get({ part: 'antlers', animal, level: 2, age: this.antlers, seed }, false))
-    const posed = time === this.time && this.data.subarray(0, looksAt).some((value, i) => value !== this.sent[i])
-    if (posed || horns.length !== this.horns.length || horns.some((pair, i) => pair !== this.horns[i])) this.revision++
+    const males =
+      this.size && this.antlers > 0 ? this.deer.filter(({ animal }) => animal.role === 'male') : []
+    const horns = males.map(({ animal, seed }) =>
+      this.skins.get({ part: 'antlers', animal, level: 2, age: this.antlers, seed }, false),
+    )
+    const posed =
+      time === this.time && this.data.subarray(0, looksAt).some((value, i) => value !== this.sent[i])
+    if (posed || horns.length !== this.horns.length || horns.some((pair, i) => pair !== this.horns[i]))
+      this.revision++
     this.time = time
     this.horns = horns
     if (this.data.every((value, i) => value === this.sent[i])) return false
@@ -159,9 +245,18 @@ export class DeerHerd {
     const legs = new Float32Array(4 * deerLimit)
     let count = 0
     for (const [i, { stance, size, animal, ground }] of this.deer.entries()) {
-      const look = this.data.subarray(looksAt + lookFloats * i), x = look[13]!, z = look[15]!
-      if (stance === 'Lying down' || ground(x, z) > level || look[14]! + size * rigOf(animal).at.bladeL[1] < level) continue
-      const reach = .365 * size * rigOf(animal).at.bladeL[1], ahead = reach * look[26]!, along = reach * look[27]!
+      const look = this.data.subarray(looksAt + lookFloats * i),
+        x = look[13]!,
+        z = look[15]!
+      if (
+        stance === 'Lying down' ||
+        ground(x, z) > level ||
+        look[14]! + size * rigOf(animal).at.bladeL[1] < level
+      )
+        continue
+      const reach = 0.365 * size * rigOf(animal).at.bladeL[1],
+        ahead = reach * look[26]!,
+        along = reach * look[27]!
       legs.set([x + ahead, z + along, x - ahead, z - along], 4 * count++)
     }
     return legs
@@ -187,7 +282,12 @@ export class DeerHerd {
     if (!this.deer.length) return
     pass.setBindGroup(1, this.group)
     const { skins, antlers: age } = this
-    const herd = this.deer.map(({ animal, seed }, id) => ({ id, animal, seed, level: Math.min(deerLevels - 1, Math.max(0, level(this.deer[id]!))) }))
+    const herd = this.deer.map(({ animal, seed }, id) => ({
+      id,
+      animal,
+      seed,
+      level: Math.min(deerLevels - 1, Math.max(0, level(this.deer[id]!))),
+    }))
     const skin = (part: Drawn | undefined, id: number) => {
       if (!part) return
       pass.setVertexBuffer(0, part.vertices)
@@ -210,7 +310,8 @@ export class DeerHerd {
       skin(bodies[id], id)
       if (animal.role !== 'male' || age <= 0) continue
       // While they grow under a slider, the last pair stays until the next is built.
-      const who = nameOf({ animal, seed }), horns = skins.get({ part: 'antlers', animal, level, age, seed }, wait) ?? this.worn.get(who)
+      const who = nameOf({ animal, seed }),
+        horns = skins.get({ part: 'antlers', animal, level, age, seed }, wait) ?? this.worn.get(who)
       if (horns) this.worn.set(who, horns)
       skin(horns, id)
     }

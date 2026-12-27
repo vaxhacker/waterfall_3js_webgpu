@@ -65,8 +65,7 @@ export function stationConductors() {
         const y = high + (low - high) * t - sag * t * (1 - t)
         const dy = low - high - sag * (1 - 2 * t)
         const first = vertices.length / 8
-        for (const edge of [-1, 1])
-          vertices.push(post + (x - post) * t, y, z, x - post, dy, 0, 0.022, edge)
+        for (const edge of [-1, 1]) vertices.push(post + (x - post) * t, y, z, x - post, dy, 0, 0.022, edge)
         if (k) indices.push(first - 2, first, first - 1, first - 1, first, first + 1)
       }
     }
@@ -149,7 +148,16 @@ export function station(s: Settings, tri: Triangle) {
 
   // Span the two ends with parallel circular sections. Used for the
   // battered penstocks and their projecting coupling flanges.
-  function pipe(x: number, y: number, top: number, z: number, end: number, r: number, finish: number, steps = 12) {
+  function pipe(
+    x: number,
+    y: number,
+    top: number,
+    z: number,
+    end: number,
+    r: number,
+    finish: number,
+    steps = 12,
+  ) {
     const ring = (i: number, v: number, d: number): Point => [
       x + r * Math.cos((2 * i * Math.PI) / steps),
       v,
@@ -172,25 +180,65 @@ export function station(s: Settings, tri: Triangle) {
       for (const d of [-1, 1]) block(x + d * 0.335, 0.065, z - 0.02, z + 0.02, base + 0.1, base + 0.4, iron)
     }
     for (const d of [-1, 1]) block(x + d * 0.2, 0.025, -11.34, -11.26, base + 0.46, base + 0.7, iron)
-    lathe(x, base + 0.78, -11.3, [
-      [-0.36, 0, iron],
-      [-0.36, 0.13, iron],
-      [0.36, 0.13, iron],
-      [0.36, 0, iron],
-    ], 10, 'x')
+    lathe(
+      x,
+      base + 0.78,
+      -11.3,
+      [
+        [-0.36, 0, iron],
+        [-0.36, 0.13, iron],
+        [0.36, 0.13, iron],
+        [0.36, 0, iron],
+      ],
+      10,
+      'x',
+    )
     const shed: [number, number, number][] = []
     for (let j = 0; j < 7; j++) shed.push([j * 0.075, 0.115, concrete], [j * 0.075 + 0.045, 0.058, concrete])
     for (let i = 0; i < 3; i++) {
       const { z, high, low } = switchTerminals(side, i)
       block(post, 0.29, z - 0.087, z + 0.087, high - 0.13, high + 0.05, iron)
-      lathe(x, base + 0.46, z, [[0, 0.1, iron], [0.05, 0.1, iron], [0.05, 0, iron]], 8)
+      lathe(
+        x,
+        base + 0.46,
+        z,
+        [
+          [0, 0.1, iron],
+          [0.05, 0.1, iron],
+          [0.05, 0, iron],
+        ],
+        8,
+      )
       lathe(x, base + 0.52, z, [...shed, [0.53, 0.05, concrete]], 8)
-      lathe(x, base + 1.05, z, [[0, 0.05, brass], [0.09, 0.05, brass], [0.12, 0.075, brass], [0.16, 0.075, brass], [0.16, 0, brass]], 8)
+      lathe(
+        x,
+        base + 1.05,
+        z,
+        [
+          [0, 0.05, brass],
+          [0.09, 0.05, brass],
+          [0.12, 0.075, brass],
+          [0.16, 0.075, brass],
+          [0.16, 0, brass],
+        ],
+        8,
+      )
       // A short string of discs takes up the lead at the wall bracket.
       for (let k = 0; k < 4; k++) {
         const t = 0.05 + k * 0.032
         const y = high + (low - high) * t - 4 * (0.33 + 0.09 * i) * t * (1 - t)
-        lathe(post + (x - post) * t, y - 0.012, z, [[0, 0, concrete], [0, 0.062, concrete], [0.024, 0.062, concrete], [0.024, 0, concrete]], 7)
+        lathe(
+          post + (x - post) * t,
+          y - 0.012,
+          z,
+          [
+            [0, 0, concrete],
+            [0, 0.062, concrete],
+            [0.024, 0.062, concrete],
+            [0.024, 0, concrete],
+          ],
+          7,
+        )
       }
     }
   }
@@ -216,7 +264,18 @@ export function station(s: Settings, tri: Triangle) {
       const slope = (y: number) => -3.72 + (0.82 * (6.92 - y)) / (6.92 - bed)
       pipe(x, bed, 6.9, slope(bed), slope(6.9), 0.36, penstock, 16)
       for (let y = 0.6; y < 6.9; y += 1.05)
-        lathe(x, y, slope(y), [[-0.07, 0.35, iron], [-0.07, 0.43, iron], [0.07, 0.43, iron], [0.07, 0.35, iron]], 16)
+        lathe(
+          x,
+          y,
+          slope(y),
+          [
+            [-0.07, 0.35, iron],
+            [-0.07, 0.43, iron],
+            [0.07, 0.43, iron],
+            [0.07, 0.35, iron],
+          ],
+          16,
+        )
     }
 
     // Each lamp is a mounting arm, porcelain bell and a separate lens.
@@ -262,20 +321,27 @@ export function station(s: Settings, tri: Triangle) {
       block(x + d, 0.079, -4.396, -4.1, bridge + 0.343, bridge + 0.703, iron, -3.999)
       block(x + d, 0.088, -4.41, -4.091, bridge + 0.703, bridge + 0.735, brass)
     }
-    lathe(x, bridge + 0.583, -4.25, [
-      [-0.534, 0, brass],
-      [-0.534, 0.072, iron],
-      [-0.301, 0.072, iron],
-      [-0.301, 0.223, brass],
-      [-0.254, 0.223, iron],
-      [-0.254, 0.145, winding],
-      [0.254, 0.145, iron],
-      [0.254, 0.223, brass],
-      [0.301, 0.223, iron],
-      [0.301, 0.072, iron],
-      [0.534, 0.072, brass],
-      [0.534, 0, brass],
-    ], 12, 'x')
+    lathe(
+      x,
+      bridge + 0.583,
+      -4.25,
+      [
+        [-0.534, 0, brass],
+        [-0.534, 0.072, iron],
+        [-0.301, 0.072, iron],
+        [-0.301, 0.223, brass],
+        [-0.254, 0.223, iron],
+        [-0.254, 0.145, winding],
+        [0.254, 0.145, iron],
+        [0.254, 0.223, brass],
+        [0.301, 0.223, iron],
+        [0.301, 0.072, iron],
+        [0.534, 0.072, brass],
+        [0.534, 0, brass],
+      ],
+      12,
+      'x',
+    )
   }
   for (const side of [-1, 1]) block(cx + side * 1.2, 0.11, -8.8, -3.89, crest, bridge, concrete)
   block(cx, 4.59, -9, -3.55, bridge, bridge + 0.25, concrete)
@@ -344,13 +410,36 @@ export function station(s: Settings, tri: Triangle) {
         const x1 = r * a,
           x2 = r * b
         const band = (lo: number, hi: number, d: number, finish: number) =>
-          face(at(x1, arch(a, lo), d), at(x2, arch(b, lo), d), at(x2, arch(b, hi), d), at(x1, arch(a, hi), d), finish)
+          face(
+            at(x1, arch(a, lo), d),
+            at(x2, arch(b, lo), d),
+            at(x2, arch(b, hi), d),
+            at(x1, arch(a, hi), d),
+            finish,
+          )
         tri(origin, at(x2, arch(b), pane), at(x1, arch(a), pane), 6, glass)
         band(0, stone, ring, concrete)
-        face(at(x1, arch(a), pane), at(x2, arch(b), pane), at(x2, arch(b), ring), at(x1, arch(a), ring), concrete)
-        face(at(x1, arch(a, stone), ring), at(x2, arch(b, stone), ring),
-          at(x2, arch(b, stone), wall), at(x1, arch(a, stone), wall), concrete)
-        face(at(x1, arch(a, stone), wall), at(x2, arch(b, stone), wall), at(x2, top, wall), at(x1, top, wall), brick)
+        face(
+          at(x1, arch(a), pane),
+          at(x2, arch(b), pane),
+          at(x2, arch(b), ring),
+          at(x1, arch(a), ring),
+          concrete,
+        )
+        face(
+          at(x1, arch(a, stone), ring),
+          at(x2, arch(b, stone), ring),
+          at(x2, arch(b, stone), wall),
+          at(x1, arch(a, stone), wall),
+          concrete,
+        )
+        face(
+          at(x1, arch(a, stone), wall),
+          at(x2, arch(b, stone), wall),
+          at(x2, top, wall),
+          at(x1, top, wall),
+          brick,
+        )
       }
       slab(mid, pitch * 0.045, pane, 0.15, head - 0.05, Math.min(top, head + 0.24), concrete)
       slab(mid, r + 0.06, pane, 0.16, sill - 0.12, sill, concrete)
@@ -422,7 +511,13 @@ export function station(s: Settings, tri: Triangle) {
     function slots(px: number, pz: number, nx: number, nz: number, base: number) {
       const { at, slab } = facing(px, pz, nx, nz)
       const half = 1.08
-      face(at(-half, base, -0.27), at(half, base, -0.27), at(half, 11.2, -0.27), at(-half, 11.2, -0.27), strip)
+      face(
+        at(-half, base, -0.27),
+        at(half, base, -0.27),
+        at(half, 11.2, -0.27),
+        at(-half, 11.2, -0.27),
+        strip,
+      )
       const step = half / 2
       for (let i = 1; i < 4; i++) slab(i * step - half, 0.11, -0.28, -0.05, base, 11.2, brick)
       slab(0, half, -0.28, -0.02, base - 0.02, base + 0.16, concrete)
@@ -452,7 +547,9 @@ export function station(s: Settings, tri: Triangle) {
     block(cx, 4.337, -19.119, -18.55, gallery.bottom - 0.22, gallery.bottom, concrete)
   }
   // Concrete cheeks close the ends of the intake behind the deck.
-  if (!s.riverEnabled) for (const side of [-1, 1]) block(cx + side * 5.32, 0.71, -7.5, -6.03, 6.9, gallery.bottom + 0.03, concrete)
+  if (!s.riverEnabled)
+    for (const side of [-1, 1])
+      block(cx + side * 5.32, 0.71, -7.5, -6.03, 6.9, gallery.bottom + 0.03, concrete)
   hall(cx, gallery)
   hall(cx, monitor)
   const roof = monitor.top + 0.22
@@ -465,7 +562,8 @@ export function station(s: Settings, tri: Triangle) {
     block(cx, w, -10.5, -9.62 + 0.03 * i, i ? y : monitor.bottom, y + 0.36, brick)
     block(cx, w + 0.06, -10.56, -9.56 + 0.03 * i, y + 0.36, y + 0.45, concrete)
   }
-  for (let i = -2; i <= 2; i++) block(cx + i * 0.42, 0.1, -9.6, -9.48, monitor.bottom + 0.3, roof + 0.9, strip)
+  for (let i = -2; i <= 2; i++)
+    block(cx + i * 0.42, 0.1, -9.6, -9.48, monitor.bottom + 0.3, roof + 0.9, strip)
 
   for (const side of [-1, 1]) {
     const wing = cx + side * wingOffset
@@ -481,13 +579,19 @@ export function station(s: Settings, tri: Triangle) {
       tower(x, z, side, rear)
       const h = stackRise(s)
       const cap = stackBase + h
-      lathe(x, stackBase, z, [
-        [0, 1.14, concrete],
-        [0.16, 1.14, crown],
-        [0.22, 1.05, crown],
-        [0.4, 1.05, flue],
-        [0.4, 0.8, flue],
-      ], 32)
+      lathe(
+        x,
+        stackBase,
+        z,
+        [
+          [0, 1.14, concrete],
+          [0.16, 1.14, crown],
+          [0.22, 1.05, crown],
+          [0.4, 1.05, flue],
+          [0.4, 0.8, flue],
+        ],
+        32,
+      )
       // Sixteen deep flutes, cut into the shaft so they show at its edge.
       const foot = stackBase + 0.4
       const run = h - 1.5
@@ -499,43 +603,59 @@ export function station(s: Settings, tri: Triangle) {
       for (let i = 0; i < 64; i++) face(ring(i, 0), ring(i, 1), ring(i + 1, 1), ring(i + 1, 0), flue)
       // A heavy banded crown: a neck ring, the railed gallery, a tall drum
       // and the projecting lip.
-      lathe(x, cap, z, [
-        [-1.16, 0.5, crown],
-        [-1.12, 0.63, crown],
-        [-1.02, 0.63, crown],
-        [-0.92, 0.77, crown],
-        [-0.8, 0.77, crown],
-        [-0.8, 0.62, crown],
-        [-0.34, 0.6, crown],
-        [-0.26, 0.7, crown],
-        [-0.05, 0.7, crown],
-        [0, 0.66, soot],
-        [0, 0.5, soot],
-        [-1, 0.5, soot],
-        [-1, 0, soot],
-      ], 32)
+      lathe(
+        x,
+        cap,
+        z,
+        [
+          [-1.16, 0.5, crown],
+          [-1.12, 0.63, crown],
+          [-1.02, 0.63, crown],
+          [-0.92, 0.77, crown],
+          [-0.8, 0.77, crown],
+          [-0.8, 0.62, crown],
+          [-0.34, 0.6, crown],
+          [-0.26, 0.7, crown],
+          [-0.05, 0.7, crown],
+          [0, 0.66, soot],
+          [0, 0.5, soot],
+          [-1, 0.5, soot],
+          [-1, 0, soot],
+        ],
+        32,
+      )
       // Two stringers on paired wall brackets, clear of the beacons.
       // Keep the pitch and section in sync with stationLadder in station.wgsl.
       const rungs = Math.round(run / 0.31)
       const lean = (t: number) => z + 0.98 + 0.085 - 0.4 * t
-      for (const d of [-1, 1])
-        pipe(x + d * 0.16, foot, foot + run, lean(0), lean(1), 0.021, ladder)
+      for (const d of [-1, 1]) pipe(x + d * 0.16, foot, foot + run, lean(0), lean(1), 0.021, ladder)
       for (let i = 0; i < rungs; i++) {
         const t = (i + 0.5) / rungs
         const y = foot + run * t
         const rail = lean(t)
         block(x, 0.16, rail - 0.015, rail + 0.015, y - 0.014, y + 0.014, ladder)
         if (i % 4 === 0 || i === rungs - 1) {
-          for (const d of [-1, 1])
-            block(x + d * 0.16, 0.023, rail - 0.16, rail, y - 0.031, y + 0.031, ladder)
+          for (const d of [-1, 1]) block(x + d * 0.16, 0.023, rail - 0.16, rail, y - 0.031, y + 0.031, ladder)
         }
       }
       // The aviation lamps stand on the railed gallery below the lip.
       for (const rail of [0.16, 0.34])
-        lathe(x, cap - 0.8 + rail, z, [[0, 0.72, iron], [0, 0.76, iron], [0.04, 0.76, iron], [0.04, 0.72, iron]], 24)
+        lathe(
+          x,
+          cap - 0.8 + rail,
+          z,
+          [
+            [0, 0.72, iron],
+            [0, 0.76, iron],
+            [0.04, 0.76, iron],
+            [0.04, 0.72, iron],
+          ],
+          24,
+        )
       for (let i = 0; i < 12; i++) {
         const a = (i * Math.PI) / 6 + 0.2
-        const u = x + 0.74 * Math.cos(a), v = z + 0.74 * Math.sin(a)
+        const u = x + 0.74 * Math.cos(a),
+          v = z + 0.74 * Math.sin(a)
         block(u, 0.02, v - 0.02, v + 0.02, cap - 0.8, cap - 0.42, iron)
       }
       for (const d of [-1, 1]) {

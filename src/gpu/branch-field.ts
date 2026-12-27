@@ -40,7 +40,12 @@ const height = 12
 const far = 12
 const bankEdge = 1.35
 const frontEdge = 2.2
-export const square = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
+export const square = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+] as const
 
 // Three orthographic surveys from the water. Store the foremost support
 // triangle, including a negative mask for glass and fittings. The survey
@@ -52,7 +57,11 @@ class Wall {
   private readonly near: number
   readonly faces: Int32Array
 
-  constructor(private readonly vertices: Float32Array, readonly side: number, readonly scale: number) {
+  constructor(
+    private readonly vertices: Float32Array,
+    readonly side: number,
+    readonly scale: number,
+  ) {
     this.width = 2 * halfWidth * scale
     this.near = side ? -bankEdge : frontEdge
     this.depth = new Float32Array(this.width * height * scale).fill(-far)
@@ -133,8 +142,11 @@ class Wall {
     if (face < 0) return
     const p = this.side ? new Vector3(-this.side * best, y, h) : new Vector3(h, y, best)
     const a = new Vector3().fromArray(data, face)
-    const n = new Vector3().fromArray(data, face + 8).sub(a)
-      .cross(new Vector3().fromArray(data, face + 16).sub(a)).normalize()
+    const n = new Vector3()
+      .fromArray(data, face + 8)
+      .sub(a)
+      .cross(new Vector3().fromArray(data, face + 16).sub(a))
+      .normalize()
     const facing = this.side ? -this.side * n.x : n.z
     if (Math.abs(facing) < 0.26) return
     if (facing < 0) n.negate()
@@ -217,7 +229,10 @@ function colonize(wall: Wall, start: Contact, root: boolean, preview: boolean, r
       const id = target.nearest
       if (id < 0 || joints[id]!.children.length === 2) continue
       votes[id] ??= new Vector3()
-      votes[id]!.addScaledVector(delta.subVectors(target.p, joints[id]!.p), target.weight / Math.sqrt(target.d2))
+      votes[id]!.addScaledVector(
+        delta.subVectors(target.p, joints[id]!.p),
+        target.weight / Math.sqrt(target.d2),
+      )
     }
     for (let i = 0; i < stop && joints.length < max; i++) {
       const vote = votes[i]
@@ -233,7 +248,7 @@ function colonize(wall: Wall, start: Contact, root: boolean, preview: boolean, r
       vote.projectOnPlane(from.n).normalize()
       const next = wall.step(from, vote, step)
       vote.set(0, 0, 0)
-      if (!next || joints.some((j) => next.p.distanceToSquared(j.p) < (0.71 * step) ** 2)) continue
+      if (!next || joints.some(j => next.p.distanceToSquared(j.p) < (0.71 * step) ** 2)) continue
       const { x, y, z } = next.p
       const gate = lateral ? 1 + Math.floor(61 * rand() ** (0.81 + 0.47 * waterAffinity(x, y, z))) : 0
       from.lift = Math.max(from.lift, next.lift)
@@ -258,29 +273,48 @@ function colonize(wall: Wall, start: Contact, root: boolean, preview: boolean, r
     joint.gate = Math.max(Math.min(joint.gate, 62 - span[i]!), parent.gate ? parent.gate + 1 : 0)
     // Fine gripping roots bind the older wood to a second point of the
     // support. Keep the same gap and slope tests as the parent branch.
-    if (!root || preview || joint.mass < 3 || (i % 2 && joint.depth > 2 && joint.children.length === 1)) continue
+    if (!root || preview || joint.mass < 3 || (i % 2 && joint.depth > 2 && joint.children.length === 1))
+      continue
     const along = delta.subVectors(joint.p, parent.p).normalize()
-    const side = new Vector3().crossVectors(joint.n, along).multiplyScalar((i & 2) ? 1 : -1)
+    const side = new Vector3().crossVectors(joint.n, along).multiplyScalar(i & 2 ? 1 : -1)
     side.addScaledVector(along, 0.84 + 0.57 * Math.cos(i * 13.41)).normalize()
     const hold = wall.step(joint, side, Math.min(0.2, step * (1.19 + 0.32 * Math.sin(i * 5.13))))
-    if (hold && !joints.some((j) => j.p.distanceToSquared(hold.p) < (0.42 * step) ** 2)) joint.hold = hold
+    if (hold && !joints.some(j => j.p.distanceToSquared(hold.p) < (0.42 * step) ** 2)) joint.hold = hold
   }
   return joints
 }
 
-const cellOf = ({ x, y, z }: Vector3) => Math.round(8 * x) + 1000 * Math.round(8 * y) + 1e6 * Math.round(8 * z)
+const cellOf = ({ x, y, z }: Vector3) =>
+  Math.round(8 * x) + 1000 * Math.round(8 * y) + 1e6 * Math.round(8 * z)
 
 /** Follow the support away from a finished plant: down from a climber to where
  * it comes from, up from roots to the plant they feed. It stops at an edge or
  * where it meets another plant. No sound or growth depends on it. */
-function trace(wall: Wall, { joints, root, phase }: Colony, taken: ReadonlyMap<number, Joint[]>, preview: boolean) {
-  const start = joints[0]!, stem: Contact[] = [], heading = new Vector3(), turned = new Vector3()
-  const down = root ? 1 : -1, wander = 6.28 * phase, long = (preview ? 4 : root ? 5 : 7) + Math.floor(phase * (preview ? 3 : 10))
+function trace(
+  wall: Wall,
+  { joints, root, phase }: Colony,
+  taken: ReadonlyMap<number, Joint[]>,
+  preview: boolean,
+) {
+  const start = joints[0]!,
+    stem: Contact[] = [],
+    heading = new Vector3(),
+    turned = new Vector3()
+  const down = root ? 1 : -1,
+    wander = 6.28 * phase,
+    long = (preview ? 4 : root ? 5 : 7) + Math.floor(phase * (preview ? 3 : 10))
   heading.subVectors(start.p, joints[start.children[0]!]!.p).setY(0).multiplyScalar(0.6)
   let from: Contact = start
   for (let i = 0; i < long; i++) {
-    heading.setY(0).multiplyScalar(0.7).addScaledVector(up, down * 0.17)
-    const side = heading.clone().cross(from.n).normalize().multiplyScalar(0.1 * Math.sin(0.95 * i + wander))
+    heading
+      .setY(0)
+      .multiplyScalar(0.7)
+      .addScaledVector(up, down * 0.17)
+    const side = heading
+      .clone()
+      .cross(from.n)
+      .normalize()
+      .multiplyScalar(0.1 * Math.sin(0.95 * i + wander))
     heading.add(side).projectOnPlane(from.n).normalize()
     let next: Contact | undefined
     for (const turn of [0, 0.5, -0.5, 1, -1]) {
@@ -289,7 +323,7 @@ function trace(wall: Wall, { joints, root, phase }: Colony, taken: ReadonlyMap<n
     }
     if (!next || next.p.y < 0.12) break
     const { p } = next
-    if (joints.some((j) => j !== start && j.p.distanceToSquared(p) < 0.08 ** 2)) break
+    if (joints.some(j => j !== start && j.p.distanceToSquared(p) < 0.08 ** 2)) break
     stem.push(next)
     heading.subVectors(p, from.p)
     from = next
@@ -304,7 +338,11 @@ const masonry = [10, 14, 17, 21, 32, 100, 101, 155, 220]
 
 /** A support can host growth. A mask protects the wall behind it. Ignore
  * pieces authored in a moving coordinate system, including the river bank. */
-export type BranchSupport = (material: number, shade: number, station: boolean) => 'support' | 'mask' | undefined
+export type BranchSupport = (
+  material: number,
+  shade: number,
+  station: boolean,
+) => 'support' | 'mask' | undefined
 
 export const branchSupport: BranchSupport = (material, shade, station) => {
   if (shade < 0 || material === reliefMaterial || material === reliefSetting) return
@@ -330,13 +368,14 @@ function prioritize(plants: Colony[]) {
   const group = (plant: Colony) => bins[2 * Number(plant.prop) + Number(plant.root)]!
   for (const plant of plants.slice(spread)) {
     const { p, n } = plant.joints[0]!
-    const distance = 0.05 * (p.z + 1) ** 2 + 0.04 * (p.y - 3.72) ** 2 + 0.09 * (Math.abs(p.x + 0.72) - 3.6) ** 2
+    const distance =
+      0.05 * (p.z + 1) ** 2 + 0.04 * (p.y - 3.72) ** 2 + 0.09 * (Math.abs(p.x + 0.72) - 3.6) ** 2
     const facing = 0.6 + 0.4 * Math.max(0, n.z)
-    const score = (0.36 + 0.014 * plant.joints.length) * facing / (1 + distance)
+    const score = ((0.36 + 0.014 * plant.joints.length) * facing) / (1 + distance)
     group(plant).push({ plant, score })
   }
   for (const values of bins) values.sort((a, b) => a.score - b.score)
-  return plants.map((p, i) => i < spread ? p : group(p).pop()!.plant)
+  return plants.map((p, i) => (i < spread ? p : group(p).pop()!.plant))
 }
 
 /** Survey the final widened mesh once, independently of the terrain random
@@ -353,7 +392,9 @@ export function branchField(vertices: Float32Array, s: Settings, preview: boolea
     if (!host) continue
     // The survey is local to the banks. Cull the basin floor, distant
     // scenery and the opposite bank before rasterizing large landscapes.
-    const ay = vertices[i + 1]!, by = vertices[i + 9]!, cy = vertices[i + 17]!
+    const ay = vertices[i + 1]!,
+      by = vertices[i + 9]!,
+      cy = vertices[i + 17]!
     if (Math.max(ay, by, cy) <= 0 || Math.min(ay, by, cy) >= height) continue
     const x0 = Math.min(vertices[i]!, vertices[i + 8]!, vertices[i + 16]!)
     const x1 = Math.max(vertices[i]!, vertices[i + 8]!, vertices[i + 16]!)
@@ -391,7 +432,8 @@ export function branchField(vertices: Float32Array, s: Settings, preview: boolea
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     return state / 4294967296
   }
-  const result: Colony[] = [], grown: Wall[] = []
+  const result: Colony[] = [],
+    grown: Wall[] = []
   const limit = preview ? 32 : branchLimit
   const counts = [0, 0]
   for (let attempt = 0; attempt < limit * 8 && result.length < limit; attempt++) {
@@ -420,10 +462,11 @@ export function branchField(vertices: Float32Array, s: Settings, preview: boolea
   for (const [i, plant] of result.entries()) {
     const wall = grown[i]!
     plant.stem = trace(wall, plant, taken, preview)
-    if (!preview) for (const joint of plant.joints) {
-      const lee = wall.around(joint, plant.root ? 0.12 : 0.2)
-      if (lee) joint.lee = lee
-    }
+    if (!preview)
+      for (const joint of plant.joints) {
+        const lee = wall.around(joint, plant.root ? 0.12 : 0.2)
+        if (lee) joint.lee = lee
+      }
   }
   return prioritize(result)
 }

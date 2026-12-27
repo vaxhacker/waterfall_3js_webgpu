@@ -1,5 +1,5 @@
 const slots = ['Reflection', 'Pool', 'Mist', 'Wave normals', 'Caustics'] as const
-type Pass = typeof slots[number]
+type Pass = (typeof slots)[number]
 const count = 2 + 2 * slots.length
 
 // Sample graphics passes asynchronously. Reuse the same readback on
@@ -16,16 +16,23 @@ export class RenderTimer {
       size: count * 8,
       usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
     })
-    this.read = device.createBuffer({ size: count * 8, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ })
+    this.read = device.createBuffer({
+      size: count * 8,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    })
   }
   passes: Partial<Record<Pass, number>> = {}
   private active = new Map<Pass, [number, number]>()
-  begin() { this.active.clear() }
+  begin() {
+    this.active.clear()
+  }
   pass(name: Pass, first = false) {
     const end = 3 + slots.indexOf(name) * 2
     const start = first ? 0 : end - 1
     this.active.set(name, [start, end])
-    return { timestampWrites: { querySet: this.query, beginningOfPassWriteIndex: start, endOfPassWriteIndex: end } }
+    return {
+      timestampWrites: { querySet: this.query, beginningOfPassWriteIndex: start, endOfPassWriteIndex: end },
+    }
   }
   start() {
     return { timestampWrites: { querySet: this.query, beginningOfPassWriteIndex: 0 } }

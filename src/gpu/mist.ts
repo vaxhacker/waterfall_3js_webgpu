@@ -3,7 +3,11 @@ import type { ShaderSource } from './shader-source'
 
 /** Columns, rows and slices of the mist in one view, for Low, High and Ultra.
  * Columns and rows fill whole 8 by 8 workgroups. */
-const grids = [[96, 56, 24], [192, 112, 40], [208, 120, 48]] as const
+const grids = [
+  [96, 56, 24],
+  [192, 112, 40],
+  [208, 120, 48],
+] as const
 const block = 64
 /** Cells of the shared block that holds shade and bursts, in whole groups of 4. */
 const calm = [48, 28, 24] as const
@@ -84,17 +88,28 @@ export function mistPlan(device: GPUDevice, source: ShaderSource) {
   const built: Partial<Record<Step, GPUComputePipeline>> = {}
   let preparing: Promise<unknown> | undefined
   return {
-    frame, work, view, spray, calm: settle,
+    frame,
+    work,
+    view,
+    spray,
+    calm: settle,
     step: (step: Step) => (built[step] ??= device.createComputePipeline(spec(step))),
     /** Compile ahead of the first frame with mist. That frame builds whatever is still missing. */
     warm(inTurn: <T>(start: () => Promise<T>) => Promise<T>) {
-      const missing = (Object.keys(steps) as Step[]).filter((step) => !built[step])
+      const missing = (Object.keys(steps) as Step[]).filter(step => !built[step])
       if (!missing.length || !device.createComputePipelineAsync) return
-      preparing ??= Promise.all(missing.map((step) =>
-        inTurn(() => device.createComputePipelineAsync(spec(step))).then(
-          (pipeline) => { built[step] ??= pipeline },
-          () => {},
-        ))).finally(() => { preparing = undefined })
+      preparing ??= Promise.all(
+        missing.map(step =>
+          inTurn(() => device.createComputePipelineAsync(spec(step))).then(
+            pipeline => {
+              built[step] ??= pipeline
+            },
+            () => {},
+          ),
+        ),
+      ).finally(() => {
+        preparing = undefined
+      })
       return preparing
     },
   }
@@ -134,8 +149,11 @@ export class Billows {
     })
     this.repeat = device.createSampler({
       label: 'Mist billows',
-      magFilter: 'linear', minFilter: 'linear',
-      addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat',
+      magFilter: 'linear',
+      minFilter: 'linear',
+      addressModeU: 'repeat',
+      addressModeV: 'repeat',
+      addressModeW: 'repeat',
     })
   }
   /** Draw it once, with the pipeline of mistBake. */
@@ -143,10 +161,13 @@ export class Billows {
     if (this.baked) return
     const draw = pipeline()
     pass.setPipeline(draw)
-    pass.setBindGroup(0, this.device.createBindGroup({
-      layout: draw.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: this.texture.createView() }],
-    }))
+    pass.setBindGroup(
+      0,
+      this.device.createBindGroup({
+        layout: draw.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: this.texture.createView() }],
+      }),
+    )
     pass.dispatchWorkgroups(block / 4, block / 4, block / 4)
     this.baked = true
   }
@@ -169,7 +190,9 @@ export class MistVolume {
   constructor(private readonly device: GPUDevice) {
     this.field = device.createBuffer({ label: 'Mist shape', size: fieldBytes, usage: GPUBufferUsage.STORAGE })
     this.sunlight = device.createBuffer({
-      label: 'Sun through spray', size: 4 * (8 + calm[0] * calm[1] * calm[2]), usage: GPUBufferUsage.STORAGE,
+      label: 'Sun through spray',
+      size: 4 * (8 + calm[0] * calm[1] * calm[2]),
+      usage: GPUBufferUsage.STORAGE,
     })
     this.billows = new Billows(device)
     this.calm = device.createTexture({
@@ -207,9 +230,19 @@ export class MistVolume {
     })
     return { frame, volume, work, looks: new WeakMap(), spray: new WeakMap() }
   }
-  encode(cmd: GPUCommandEncoder, plan: MistPlan, scene: MistScene, quality: number, mirror: boolean, timing?: GPUComputePassDescriptor) {
+  encode(
+    cmd: GPUCommandEncoder,
+    plan: MistPlan,
+    scene: MistScene,
+    quality: number,
+    mirror: boolean,
+    timing?: GPUComputePassDescriptor,
+  ) {
     if (this.quality !== quality) {
-      for (const grid of this.grids) { grid.volume.destroy(); grid.frame.destroy() }
+      for (const grid of this.grids) {
+        grid.volume.destroy()
+        grid.frame.destroy()
+      }
       this.grids = []
       this.quality = quality
     }
@@ -219,14 +252,15 @@ export class MistVolume {
       this.scenes.length = 0
       this.sceneKey = key
     }
-    const bind = (i: number) => (this.scenes[i] ??= this.device.createBindGroup({
-      layout: plan.frame,
-      entries: [
-        { binding: 0, resource: { buffer: scene.uniforms[i]! } },
-        ...scene.shared.slice(0, 4).map((resource, k) => ({ binding: k + 1, resource })),
-        { binding: 13, resource: { buffer: scene.floor } },
-      ],
-    }))
+    const bind = (i: number) =>
+      (this.scenes[i] ??= this.device.createBindGroup({
+        layout: plan.frame,
+        entries: [
+          { binding: 0, resource: { buffer: scene.uniforms[i]! } },
+          ...scene.shared.slice(0, 4).map((resource, k) => ({ binding: k + 1, resource })),
+          { binding: 13, resource: { buffer: scene.floor } },
+        ],
+      }))
     const pass = cmd.beginComputePass({ label: 'Mist', ...timing })
     this.billows.bake(pass, () => plan.step('bake'))
     pass.setBindGroup(0, bind(0))
@@ -258,7 +292,13 @@ export class MistVolume {
     pass.end()
   }
   /** Lay the mist over a finished picture. The pass must not hold its depth. */
-  draw(pass: GPURenderPassEncoder, plan: MistPlan, pipeline: GPURenderPipeline, depth: GPUTextureView, i = 0) {
+  draw(
+    pass: GPURenderPassEncoder,
+    plan: MistPlan,
+    pipeline: GPURenderPipeline,
+    depth: GPUTextureView,
+    i = 0,
+  ) {
     const grid = this.grids[i]!
     let look = grid.looks.get(depth)
     if (!look) {
@@ -286,14 +326,21 @@ export class MistVolume {
     if (!spray) {
       spray = this.device.createBindGroup({
         layout: plan.spray,
-        entries: [{ binding: 0, resource: { buffer: grid.frame } }, { binding: 1, resource: grid.volume.createView() }, { binding: 2, resource: depth }],
+        entries: [
+          { binding: 0, resource: { buffer: grid.frame } },
+          { binding: 1, resource: grid.volume.createView() },
+          { binding: 2, resource: depth },
+        ],
       })
       grid.spray.set(depth, spray)
     }
     pass.setBindGroup(1, spray)
   }
   destroy() {
-    for (const grid of this.grids) { grid.volume.destroy(); grid.frame.destroy() }
+    for (const grid of this.grids) {
+      grid.volume.destroy()
+      grid.frame.destroy()
+    }
     this.grids = []
     this.sunlight.destroy()
     this.field.destroy()

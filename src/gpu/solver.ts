@@ -118,7 +118,15 @@ export class WaveGrid {
     this.active = 0
     cmd.copyBufferToBuffer(from.current, 0, this.current, 0, this.n * this.n * 16)
   }
-  advance(cmd: GPUCommandEncoder, sim: Simulation, s: Settings, steps: number, land?: Float32Array, strikes?: Float32Array, { behind, held } = freeMetal) {
+  advance(
+    cmd: GPUCommandEncoder,
+    sim: Simulation,
+    s: Settings,
+    steps: number,
+    land?: Float32Array,
+    strikes?: Float32Array,
+    { behind, held } = freeMetal,
+  ) {
     if (!steps) return
     const sub = solverSteps(s, this.n)
     const dt = STEP / sub
@@ -233,12 +241,15 @@ export class WaveGrid {
         flow = (sim.transit.discharge(steps - 1 - tick) ?? fallback) / 10.5
       } else this.values[offset + 8] = 0
       this.values[offset + 4] = time
-      this.values[offset + 7] = sim.works?.active && !s.hardFloor
-        ? poolTide(s, time) + sim.works.stage(steps - 1 - Math.floor(i / sub), (i % sub + 1) / sub)
-        : poolStage(s, time)
+      this.values[offset + 7] =
+        sim.works?.active && !s.hardFloor
+          ? poolTide(s, time) + sim.works.stage(steps - 1 - Math.floor(i / sub), ((i % sub) + 1) / sub)
+          : poolStage(s, time)
       // Partial freezing and slow motion weaken the impulse. Keep the
       // projected width and throw on the falling sheet's arrival profile.
-      const arrival = flow * envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight * sim.transit.stretch, s)
+      const arrival =
+        flow *
+        envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight * sim.transit.stretch, s)
       this.values[offset + 5] = arrival * landed * motion
       this.values[offset + 10] = Math.sqrt(arrival)
       pass.setBindGroup(0, this.groups[this.active]!, [i * STRIDE])
@@ -252,8 +263,13 @@ export class WaveGrid {
     const topology = spaces.indexOf(s.space)
     const struck = !!strikes?.some((share, i) => i % 4 === 2 && share > 0)
     const [drying, rain] = rockFilmRates(s)
-    if (this.topology[0] !== topology || struck || this.topology[1] ||
-        this.topology[2] !== drying || this.topology[3] !== rain) {
+    if (
+      this.topology[0] !== topology ||
+      struck ||
+      this.topology[1] ||
+      this.topology[2] !== drying ||
+      this.topology[3] !== rain
+    ) {
       this.topology[2] = drying
       this.topology[3] = rain
       this.topology[0] = topology
@@ -277,7 +293,8 @@ export class WaveGrid {
 // Per-second rates. Round once before comparing to the GPU upload cache.
 export function rockFilmRates(s: Settings) {
   const rain = ['Rain', 'Sideways rain', 'Drizzle', 'Hail'].includes(s.weather) ? s.rain / 100 : 0
-  const solar = Math.max(0, Math.sin(s.elevation * Math.PI / 180)) * s.sunlight
-  const drying = (.075 + .26 * solar + .012 * Math.abs(s.wind)) * (1 - .75 * rain) * (1 - .95 * s.freeze / 100)
-  return [Math.fround(drying), Math.fround(rain * .46)] as const
+  const solar = Math.max(0, Math.sin((s.elevation * Math.PI) / 180)) * s.sunlight
+  const drying =
+    (0.075 + 0.26 * solar + 0.012 * Math.abs(s.wind)) * (1 - 0.75 * rain) * (1 - (0.95 * s.freeze) / 100)
+  return [Math.fround(drying), Math.fround(rain * 0.46)] as const
 }

@@ -1,5 +1,23 @@
 import { hasIceCone, iceNow } from '../sim/ice-cone'
-import { columnIcicles, columnShell, dripPace, drips, dripThaw, frozenGround, holeIcicles, openShare, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type FrozenGround, type Icicle, type RockEdge, type WaterPath } from '../sim/ice-shape'
+import {
+  columnIcicles,
+  columnShell,
+  dripPace,
+  drips,
+  dripThaw,
+  frozenGround,
+  holeIcicles,
+  openShare,
+  pathRows,
+  pathTable,
+  pillarCount,
+  seepIcicles,
+  waterPath,
+  type FrozenGround,
+  type Icicle,
+  type RockEdge,
+  type WaterPath,
+} from '../sim/ice-shape'
 import { cliffEdges, slideEdges } from '../sim/ice-ledges'
 import { lakeCliffTerrain } from '../sim/lake-cliff'
 import { slideFront, slideShape } from '../sim/rock-slide'
@@ -15,7 +33,8 @@ import { thinPond } from './pond'
 /** One closed icicle for every size: a point at either end and rings between.
  * The shader gives each point its place, so growing never touches the mesh. */
 export function icicleIndices(sides: number, rings: number) {
-  const list: number[] = [], at = (ring: number, side: number) => 2 + ring * sides + side % sides
+  const list: number[] = [],
+    at = (ring: number, side: number) => 2 + ring * sides + (side % sides)
   for (let i = 0; i < sides; i++) {
     list.push(0, at(0, i), at(0, i + 1), 1, at(rings - 1, i + 1), at(rings - 1, i))
     for (let j = 0; j < rings - 1; j++)
@@ -26,7 +45,8 @@ export function icicleIndices(sides: number, rings: number) {
 /** The shell of the column: down its outside, back up its inside, all the way
  * around. Both ends meet, so it is closed like a tire. */
 export function shellIndices(around: number, down: number) {
-  const list = new Uint32Array(around * down * 6), at = (i: number, j: number) => i % around + around * (j % down)
+  const list = new Uint32Array(around * down * 6),
+    at = (i: number, j: number) => (i % around) + around * (j % down)
   for (let j = 0, k = 0; j < down; j++)
     for (let i = 0; i < around; i++, k += 6)
       list.set([at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i, j), at(i + 1, j + 1), at(i + 1, j)], k)
@@ -36,7 +56,8 @@ function groundIndices(n: number) {
   const list = new Uint32Array(n * n * 6)
   for (let j = 0, k = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
-      const a = i + j * (n + 1), b = a + n + 1
+      const a = i + j * (n + 1),
+        b = a + n + 1
       list.set([a, b, b + 1, a, b + 1, a + 1], k)
       k += 6
     }
@@ -46,20 +67,39 @@ function groundIndices(n: number) {
 const floats = 16
 export function packIcicles(icicles: readonly Icicle[]) {
   const data = new Float32Array(icicles.length * floats)
-  for (const [k, i] of icicles.entries()) data.set([
-    i.x, i.y, i.z, i.length, i.drift[0], i.drift[1], i.bend, i.radius, i.flat, i.turn, i.seed, i.thin, i.growth, i.drop ?? 0, i.start ?? 0, i.apart ?? 0,
-  ], k * floats)
+  for (const [k, i] of icicles.entries())
+    data.set(
+      [
+        i.x,
+        i.y,
+        i.z,
+        i.length,
+        i.drift[0],
+        i.drift[1],
+        i.bend,
+        i.radius,
+        i.flat,
+        i.turn,
+        i.seed,
+        i.thin,
+        i.growth,
+        i.drop ?? 0,
+        i.start ?? 0,
+        i.apart ?? 0,
+      ],
+      k * floats,
+    )
   return data
 }
 
 /** What the stream leaves in its ice. Every spring carries a little iron and
  * peat. Stained water carries more. */
-const carried = (s: Settings) => .16 + .7 * ('stainTannin' in s ? Number(s.stainTannin) : 0)
+const carried = (s: Settings) => 0.16 + 0.7 * ('stainTannin' in s ? Number(s.stainTannin) : 0)
 
 const frameFloats = 32 + 8 * pathRows + 4 * pillarCount
 
 const levels = [
-  { sides: 7, rings: 14, cells: 96, detail: .45, around: 104, down: 56 },
+  { sides: 7, rings: 14, cells: 96, detail: 0.45, around: 104, down: 56 },
   { sides: 11, rings: 28, cells: 176, detail: 1, around: 224, down: 120 },
   { sides: 14, rings: 40, cells: 232, detail: 1, around: 300, down: 160 },
 ] as const
@@ -68,7 +108,17 @@ const levels = [
 export class IceConeDraw {
   readonly group: GPUBindGroup
   private readonly frame: GPUBuffer
-  private meshes: { level: number; icicle: GPUBuffer; count: number; ground: GPUBuffer; cells: number; shell: GPUBuffer; faces: number } | undefined
+  private meshes:
+    | {
+        level: number
+        icicle: GPUBuffer
+        count: number
+        ground: GPUBuffer
+        cells: number
+        shell: GPUBuffer
+        faces: number
+      }
+    | undefined
   private instances: GPUBuffer | undefined
   private room = 0
   private count = 0
@@ -91,20 +141,36 @@ export class IceConeDraw {
   private shore = ''
   /** Changes with the ice, so the sun redraws its shadow. */
   revision = 0
-  constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout) {
-    this.frame = device.createBuffer({ label: 'Ice', size: 4 * frameFloats, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
-    this.group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: this.frame } }] })
+  constructor(
+    private readonly device: GPUDevice,
+    layout: GPUBindGroupLayout,
+  ) {
+    this.frame = device.createBuffer({
+      label: 'Ice',
+      size: 4 * frameFloats,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    })
+    this.group = device.createBindGroup({
+      layout,
+      entries: [{ binding: 0, resource: { buffer: this.frame } }],
+    })
   }
   /** Told by its seed, a drop goes on from where it is when its pace moves, like the
    * patterns in pace-clocks.ts. The time is that of what falls, weightTime in
    * common.wgsl. Returns whether one is somewhere else than it was packed. */
   private drip(s: Settings, time: number) {
-    const last = this.dripped, near = Math.abs(time - last.time) <= 1, by = new Map<number, { pace: number; apart: number }>()
+    const last = this.dripped,
+      near = Math.abs(time - last.time) <= 1,
+      by = new Map<number, { pace: number; apart: number }>()
     let moved = false
     for (const drop of this.drops) {
-      const pace = dripPace(drop, s, this.left), before = last.by.get(drop.seed)
+      const pace = dripPace(drop, s, this.left),
+        before = last.by.get(drop.seed)
       // The shader starts each at its seed, so that no two fall together.
-      const apart = before && (near || before.pace === pace) ? before.apart - (pace - before.pace) * (last.time + drop.seed) : 0
+      const apart =
+        before && (near || before.pace === pace)
+          ? before.apart - (pace - before.pace) * (last.time + drop.seed)
+          : 0
       const share = apart - Math.floor(apart)
       moved ||= drop.apart !== share
       drop.apart = share
@@ -130,39 +196,82 @@ export class IceConeDraw {
     }
     // The ice keeps to the scene's own water, so it stands still while an LFO
     // moves the falls.
-    const own = authoredSettings(s), chill = Math.round(50 * full * (1 - ice.iceColumn)) / 50
-    const place = [chill, own.lip, own.fallSpread, own.fallFlare, jetReach(own), riverFlow(own), own.riverEnabled, own.region,
-      sheetWind(own), slideShape(own), ...designerUniforms(own), Math.round(level * 50) / 50].join()
+    const own = authoredSettings(s),
+      chill = Math.round(50 * full * (1 - ice.iceColumn)) / 50
+    const place = [
+      chill,
+      own.lip,
+      own.fallSpread,
+      own.fallFlare,
+      jetReach(own),
+      riverFlow(own),
+      own.riverEnabled,
+      own.region,
+      sheetWind(own),
+      slideShape(own),
+      ...designerUniforms(own),
+      Math.round(level * 50) / 50,
+    ].join()
     if (place !== this.place || !this.path) {
       this.place = place
       this.path = waterPath(own, level, 100 * chill)
       this.table = pathTable(this.path)
     }
-    const size = levels[quality] ?? levels[1], age = full * left, path = this.path
+    const size = levels[quality] ?? levels[1],
+      age = full * left,
+      path = this.path
     if (this.meshes?.level !== quality) this.build(quality)
     const ground = frozenGround(ice, path, age)
     this.ground = ground
-    this.spread = ground.height > .001 || ground.cover > .001
+    this.spread = ground.height > 0.001 || ground.cover > 0.001
     const { around, pillars, brow } = columnShell(ice, path, age)
     this.column = brow > 0
     const frame = new Float32Array(frameFloats)
     frame.set([
-      ground.x, ground.z, ground.height, ground.radius,
-      ground.along[0], ground.along[1], ground.half, ground.crater,
-      ground.cover, ground.lead, level, age,
-      ground.hole.x, ground.hole.z, ground.hole.radius, s.frost / 100,
-      dripThaw(s), carried(s), 0, s.iceDrip,
-      size.sides, size.rings, size.cells, 0,
-      around, pillars.length, size.around, size.down,
-      left, brow, 0, 0,
-      ...this.table, ...pillars.flatMap((p) => [p.at, p.reach, p.half, p.out]),
+      ground.x,
+      ground.z,
+      ground.height,
+      ground.radius,
+      ground.along[0],
+      ground.along[1],
+      ground.half,
+      ground.crater,
+      ground.cover,
+      ground.lead,
+      level,
+      age,
+      ground.hole.x,
+      ground.hole.z,
+      ground.hole.radius,
+      s.frost / 100,
+      dripThaw(s),
+      carried(s),
+      0,
+      s.iceDrip,
+      size.sides,
+      size.rings,
+      size.cells,
+      0,
+      around,
+      pillars.length,
+      size.around,
+      size.down,
+      left,
+      brow,
+      0,
+      0,
+      ...this.table,
+      ...pillars.flatMap(p => [p.at, p.reach, p.half, p.out]),
     ])
     this.device.queue.writeBuffer(this.frame, 0, frame)
     // A slide stands in front of the cliff, so both decide where icicles hang.
     // Beside a river and at the power station no icicles hang, and a lake cliff goes by its settings.
     const bare = s.riverEnabled || s.region === 'Power station'
-    const face = bare ? undefined : terrain.face ?? terrain.behind, slide = slideShape(ice)
-    const shore = lakeLand(ice) ? [...cliffKey(ice), ...lakeCliffTerrain.map((key) => ice[key]), ice.terrainSeed].join() : ''
+    const face = bare ? undefined : (terrain.face ?? terrain.behind),
+      slide = slideShape(ice)
+    const shore = lakeLand(ice)
+      ? [...cliffKey(ice), ...lakeCliffTerrain.map(key => ice[key]), ice.terrainSeed].join()
+      : ''
     if (face !== this.face || slide !== this.slide || shore !== this.shore) {
       this.face = face
       this.slide = slide
@@ -174,10 +283,27 @@ export class IceConeDraw {
     const melt = Math.round(24 * left)
     if (melt !== this.melt) this.revision++
     this.melt = melt
-    const grown = [place, quality, Math.round(full * 2000), ice.iceColumn, ice.iceCone, ice.iceConeWidth, ice.iceSeeps, ice.iceRidge, ice.icicles,
-      ice.iceGlaze, ice.frost, !s.iceDrip].join()
+    const grown = [
+      place,
+      quality,
+      Math.round(full * 2000),
+      ice.iceColumn,
+      ice.iceCone,
+      ice.iceConeWidth,
+      ice.iceSeeps,
+      ice.iceRidge,
+      ice.icicles,
+      ice.iceGlaze,
+      ice.frost,
+      !s.iceDrip,
+    ].join()
     if (grown === this.grown) {
-      if (this.drip(s, time)) this.device.queue.writeBuffer(this.instances!, 4 * floats * (this.count - this.drops.length), packIcicles(this.drops))
+      if (this.drip(s, time))
+        this.device.queue.writeBuffer(
+          this.instances!,
+          4 * floats * (this.count - this.drops.length),
+          packIcicles(this.drops),
+        )
       return
     }
     this.grown = grown
@@ -198,7 +324,9 @@ export class IceConeDraw {
       this.instances?.destroy()
       this.room = Math.ceil(this.count * 1.25)
       this.instances = this.device.createBuffer({
-        label: 'Icicles', size: 4 * floats * this.room, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        label: 'Icicles',
+        size: 4 * floats * this.room,
+        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
       })
     }
     this.device.queue.writeBuffer(this.instances!, 0, packIcicles(icicles))
@@ -207,13 +335,25 @@ export class IceConeDraw {
     const { sides, rings, cells, around, down } = levels[level] ?? levels[1]
     this.release()
     const upload = (label: string, data: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>) => {
-      const buffer = this.device.createBuffer({ label, size: Math.ceil(data.byteLength / 4) * 4, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST })
+      const buffer = this.device.createBuffer({
+        label,
+        size: Math.ceil(data.byteLength / 4) * 4,
+        usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
+      })
       this.device.queue.writeBuffer(buffer, 0, data)
       return buffer
     }
-    const icicle = icicleIndices(sides, rings), shell = shellIndices(around, down)
-    this.meshes = { level, icicle: upload('Icicle faces', icicle), count: icicle.length, ground: upload('Frozen ground', groundIndices(cells)), cells,
-      shell: upload('Ice column faces', shell), faces: shell.length }
+    const icicle = icicleIndices(sides, rings),
+      shell = shellIndices(around, down)
+    this.meshes = {
+      level,
+      icicle: upload('Icicle faces', icicle),
+      count: icicle.length,
+      ground: upload('Frozen ground', groundIndices(cells)),
+      cells,
+      shell: upload('Ice column faces', shell),
+      faces: shell.length,
+    }
   }
   /** Plants of the pond that the ice covers would stick out of its snow. */
   thin(pond: Float32Array<ArrayBuffer>) {
@@ -223,7 +363,12 @@ export class IceConeDraw {
   get active() {
     return this.left > 0 && (this.count > 0 || this.spread || this.column)
   }
-  draw(pass: GPURenderPassEncoder, icicles: () => GPURenderPipeline, ground: () => GPURenderPipeline, column: () => GPURenderPipeline) {
+  draw(
+    pass: GPURenderPassEncoder,
+    icicles: () => GPURenderPipeline,
+    ground: () => GPURenderPipeline,
+    column: () => GPURenderPipeline,
+  ) {
     if (!this.active || !this.meshes) return
     if (this.column) {
       pass.setPipeline(column())

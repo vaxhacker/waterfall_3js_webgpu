@@ -3,7 +3,14 @@ import { LocalReflection } from './local-reflection'
 import type { Body } from '../sim/dynamics'
 import type { OrbResponse } from '../sim/sphere-contacts'
 import type { Settings } from '../sim/settings'
-import { SuspendedField, sphereFloats, headerLength, neckStart, neckStride, sphereStride } from '../sim/suspended'
+import {
+  SuspendedField,
+  sphereFloats,
+  headerLength,
+  neckStart,
+  neckStride,
+  sphereStride,
+} from '../sim/suspended'
 
 /** One small instance buffer per active world. The lens image points to the
  * existing bed texture, which is refreshed after the pool pass. */
@@ -55,7 +62,8 @@ export class SpherePass {
       field.data.set([origin.x, origin.y, origin.z, s.orbLocal], 36)
     }
     device.queue.writeBuffer(this.buffer, 0, field.data, 0, headerLength + field.count * sphereStride)
-    if (field.hung) device.queue.writeBuffer(this.buffer, neckStart * 4, field.data, neckStart, field.hung * neckStride)
+    if (field.hung)
+      device.queue.writeBuffer(this.buffer, neckStart * 4, field.data, neckStart, field.hung * neckStride)
     this.group = this.bindings.get(background)
     if (!this.group) {
       this.group = device.createBindGroup({

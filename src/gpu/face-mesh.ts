@@ -7,7 +7,7 @@ import { carving } from './mask-loft'
 
 /** The settings that change the shape of the face by itself. Its size and its
  * place in the scene leave the shape alone. */
-export const faceShape = maskTerrain.filter((key) => !['maskScale', 'maskX', 'maskY', 'maskZ'].includes(key))
+export const faceShape = maskTerrain.filter(key => !['maskScale', 'maskX', 'maskY', 'maskZ'].includes(key))
 
 /** The same face at one size and around the origin, whatever the scene does
  * with it. A scene without one gets the face its settings would carve. */
@@ -26,13 +26,13 @@ export interface FaceMesh {
 let room = new Float32Array(20_000 * 3 * faceStride)
 const flat: Point = [0, 1, 0]
 
-let last: { shape: string, made: FaceMesh } | undefined
+let last: { shape: string; made: FaceMesh } | undefined
 
 /** The triangles of the scene's own carving, for a window. They stay valid
  * until the next call. */
 export function faceMesh(s: Settings): FaceMesh {
   // The lamp and the film ask for the same face one after the other.
-  const shape = faceShape.map((key) => s[key]).join()
+  const shape = faceShape.map(key => s[key]).join()
   if (last?.shape === shape) return last.made
   const own = faceAlone(s)
   let used = 0
