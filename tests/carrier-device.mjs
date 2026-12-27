@@ -154,6 +154,26 @@ export async function checkCarrier(page) {
     await page.keyboard.press('Escape')
     await page.mouse.up()
     assert.deepEqual(await host.evaluate(el => el.settings),original)
+    await page.mouse.move(start.x, start.y)
+    await page.mouse.down()
+    await page.mouse.move(start.x + 35, start.y)
+    await host.evaluate(el => { el.settings = { ...el.settings, audioCarrierBlend: 31 } })
+    await page.mouse.move(start.x + 53, start.y)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('audioCarrierBlend'), 31, 'pitch drag leaves an independent timbre edit alone')
+    assert.equal(await read('audioCarrierHz'), original.audioCarrierHz)
+    const pair = await host.evaluate(async el => {
+      const saved = el.settings
+      el.settings = { ...saved, audioCarrier: 24, audioCarrierHz: 220, audioRoot: 110,
+        audioMood: 1, audioWf2080: 0, audioSynth: 0 }
+      await el.updateComplete
+      const hz = el.shadowRoot.querySelector('carrier-scope').pair.audioCarrierHz
+      const written = el.shadowRoot.querySelector('flow-slider').value
+      el.settings = { ...saved, audioCarrierBlend: 0 }
+      return [hz.toFixed(1), written]
+    })
+    assert.deepEqual(pair, ['246.9', 220], 'Bright remaps the target, keeping the pitch dial editable')
     await flower.press('ArrowUp')
     assert.equal(await read('audioCarrierBlend'),5)
     await flower.press('ArrowDown')
@@ -235,6 +255,30 @@ export async function checkCarrier(page) {
     await page.mouse.up()
     assert.equal(await read('audioCarrierHz'), 3599.9)
     assert.equal(await read('audioCarrierOffset'), .1)
+    const saved = await host.evaluate(el => el.settings)
+    const ribbonState = el => [el.settings.audioCarrierHz, el.settings.audioCarrierOffset, el.writes.length]
+    for (const reload of [false, true]) {
+      if (reload) await host.evaluate(el => {
+        el.settings = { ...el.settings, ...el.shadowRoot.querySelector('preset-picker').recipes[0].patch }
+      })
+      const initial = await host.evaluate(ribbonState)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      let incoming
+      try {
+        await page.mouse.move(x + box.width * .5, y - 50)
+        assert.ok(await count() > initial[2])
+        await host.evaluate((el, restore) => {
+          el.scene = {}
+          el.settings = { ...el.settings, ...restore }
+        }, reload ? { audioCarrierHz: initial[0], audioCarrierOffset: initial[1] } : {})
+        incoming = await host.evaluate(ribbonState)
+        await page.keyboard.press('Escape')
+        await page.mouse.move(x + 40, y + 32)
+      } finally { await page.mouse.up() }
+      assert.deepEqual(await host.evaluate(ribbonState), incoming)
+      await host.evaluate((el, saved) => { el.settings = saved }, saved)
+    }
     if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
       await page.touchscreen.tap(x, y)
       assert.ok(await read('audioCarrierHz') < 200)

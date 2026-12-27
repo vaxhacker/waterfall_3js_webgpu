@@ -32,9 +32,9 @@ const shine = svg`<path d="M29 96V23Q29 16 33 15L32 79Z" fill="#fff" opacity=".3
  * long range more of the height, as a square law does. */
 export class GlassTube extends SettingHandle {
   static override properties = {
-    param: {}, value: { type: Number }, live: { type: Number }, label: {}, note: {}, hue: {}, curve: { type: Number }, open: { type: Boolean },
+    live: { type: Number }, label: {}, note: {}, hue: {}, curve: { type: Number }, open: { type: Boolean },
   }
-  static override styles = [focus, styles]
+  static override styles = [focus, styles, ...super.styles]
   /** What is there now, on the scale of the setting. */
   declare live: number
   declare label: string
@@ -62,15 +62,10 @@ export class GlassTube extends SettingHandle {
     const [, min, max] = controls[this.param], { value } = this
     // One height of the bore covers the range at any size on screen.
     const full = (this.renderRoot.querySelector('svg')?.getBoundingClientRect().height || 118) * bore / 118
-    this.drag.start(event, {
-      axis: 'y',
-      press: this.press,
-      move: (_, down) => {
-        const to = Math.min(1, Math.max(0, this.height(value) - down / full)) ** this.curve
-        this.set(travel(this.param, value, min + to * (max - min) - value))
-      },
-      undo: () => this.set(value),
-    })
+    this.pull(event, (_, down) => {
+      const to = Math.min(1, Math.max(0, this.height(value) - down / full)) ** this.curve
+      return travel(this.param, value, min + to * (max - min) - value)
+    }, 'y')
   }
   private gas() {
     const { hue } = this, full = this.height(this.live), top = foot - bore * full, seed = this.param.length * 7 + this.param.charCodeAt(0)

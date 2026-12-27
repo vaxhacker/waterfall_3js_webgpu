@@ -10,7 +10,7 @@ import { wf33, wf33BarsOf, wf33PathAt, wf33SoundAt, wf33Sounds, type Wf33Key, ty
 import { wf33Frame, type Wf33Frame } from './wf33-kernel'
 import { wf33Way } from './wf33-path'
 import { wf33Processor, wf33Source, type Wf33Beat, type Wf33Message } from './wf33-processor'
-import { wf33Notes, wf33Pitches, wf33UnderWay } from './wf33-score'
+import { wf33Notes, wf33Pitches, wf33Span, wf33UnderWay } from './wf33-score'
 import { tableNames, wf33Table } from './wf33-tables'
 
 export interface Wf33Reading extends VoiceReading {
@@ -46,7 +46,7 @@ export function createWf33({ ctx, gain, set }: VoiceNodes, destination: AudioNod
   /** Set by a pause. The chord under way has to begin again after it. */
   let resting = true
   let closed = false
-  /** The last step a restart has dealt with. The clock may ask for it again. */
+  /** The last step sent, including any queued by a restart. The clock may ask for it again. */
   let given = -1
   let playing: Wf33Frame | undefined
 
@@ -151,7 +151,16 @@ export function createWf33({ ctx, gain, set }: VoiceNodes, destination: AudioNod
       // Swing moves a note, but not the path.
       const point = clock?.points.at(-1)
       const late = point?.step === step ? (when - point.time) / duration : 0
-      send(beat(when, step + late, duration, wf33Notes(partOf(s), step)))
+      // A refill can skip the only attack in two bars. Rejoin that chord
+      // once, with its remaining length. Never catch up percussive notes.
+      const part = partOf(s)
+      const offset = step % wf33Span
+      const missed = offset && step - offset > given && part === 'Chords'
+      const notes = missed ? wf33UnderWay(part, step) : wf33Notes(part, step)
+      const next = beat(when, step + late, duration, notes)
+      if (missed) next.entry = 0.35
+      given = step
+      send(next)
     },
     read() {
       reading.time = ctx.currentTime

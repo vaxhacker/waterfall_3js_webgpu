@@ -187,6 +187,79 @@ export async function checkFire(page) {
       assert.ok(Math.abs(await read('audioFlame') - 50) <= 1)
     }
     await flame.press('Home')
+    // Focusing Timber must leave Flame's cancellation with its pointer.
+    const overlap = await host.evaluate(async el => {
+      const flame = el.shadowRoot.getElementById('audioFlame'), timber = el.shadowRoot.getElementById('audioTimber')
+      const point = (target, type, pointerId) => target.dispatchEvent(new PointerEvent(type,
+        { composed: true, bubbles: true, isPrimary: pointerId === 41, pointerId }))
+      const move = (target, value) => {
+        target.valueAsNumber = value
+        target.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      flame.focus()
+      point(flame, 'pointerdown', 41)
+      move(flame, 72)
+      await el.updateComplete
+      point(timber, 'pointerdown', 42)
+      timber.focus()
+      move(timber, 33)
+      await el.updateComplete
+      point(flame, 'pointercancel', 41)
+      const result = [el.settings.audioFlame, el.settings.audioTimber, timber.hasAttribute('data-manual-hold')]
+      point(timber, 'pointercancel', 42)
+      return [...result, el.settings.audioTimber]
+    })
+    assert.deepEqual(overlap, [0, 33, true, 0])
+    // Overlap two primary devices. A second thumb on Timber must not
+    // revive a late native Flame input from the abandoned scene.
+    const delayed = await host.evaluate(async el => {
+      const flame = el.shadowRoot.getElementById('audioFlame')
+      const timber = el.shadowRoot.getElementById('audioTimber')
+      const point = (target, type, pointerId) => target.dispatchEvent(new PointerEvent(type,
+        { composed: true, bubbles: true, isPrimary: true, pointerId, pointerType: pointerId === 12 ? 'pen' : 'mouse' }))
+      point(flame, 'pointerdown', 12)
+      el.scene = {}
+      await el.updateComplete
+      point(timber, 'pointerdown', 13)
+      const count = el.writes.length
+      flame.value = '77'
+      flame.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+      point(flame, 'pointerup', 12)
+      // Some native ranges also deliver a final input after the release.
+      for (const type of ['input', 'change']) {
+        flame.value = '78'
+        flame.dispatchEvent(new Event(type, { bubbles: true, composed: true }))
+      }
+      const held = timber.hasAttribute('data-manual-hold')
+      timber.value = '54'
+      timber.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+      point(timber, 'pointerup', 13)
+      return [el.writes.slice(count), flame.valueAsNumber, el.settings.audioFlame, el.settings.audioTimber,
+        held, timber.hasAttribute('data-manual-hold')]
+    })
+    assert.deepEqual(delayed, [[{ audioTimber: 54 }], 0, 0, 54, true, false])
+    await dial('Timber pops').press('Home')
+    const authored = await host.evaluate(async el => {
+      const original = el.settings
+      el.base = { ...original, audioFlame: 33, routes: { audioFlame: 3 } }
+      el.settings = { ...el.base, audioFlame: 79 }
+      await el.updateComplete
+      const range = el.shadowRoot.getElementById('audioFlame')
+      const exact = range.closest('.layer').querySelector('precise-value')
+      const before = el.writes.length
+      await exact.edit()
+      const draft = exact.shadowRoot.querySelector('input')
+      const values = [range.valueAsNumber, draft.value, exact.live]
+      draft.value = '82'
+      el.scene = {}
+      await el.updateComplete
+      await exact.updateComplete
+      draft.dispatchEvent(new FocusEvent('blur'))
+      el.base = undefined
+      el.settings = original
+      return [...values, el.writes.length - before]
+    })
+    assert.deepEqual(authored, [33, '33', '79%', 0])
     await host.evaluate(el => { el.running = true })
     assert.match(await status.innerText(), /raise a layer/i)
     await preset.selectOption({ label: 'Pine logs' })
@@ -239,7 +312,7 @@ async function checkMonitor(host, status) {
     [{ audioTapeBSolo: 1 }, /return solo/i],
     [{ audioLevel: 0 }, /master/i],
     [{ audioMixFireDry: -60 }, /dry and sends off/i],
-    [{ audioMixFireDry: -60, audioMixFireTapeB: -10 }, /check sends/i],
+    [{ audioMixFireDry: -60, audioMixFireTapeB: -10 }, /Dry off · via B/i],
   ]
   await host.evaluate(el => { el.base = el.settings })
   for (const [settings, text] of readings) {

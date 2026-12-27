@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict'
 import { launcher } from './app-launcher.mjs'
 
+// While the pilot has the pad, the drawing and meter follow the trigger.
+// The scene's zoom binding stays idle until the pilot releases control.
+export async function checkFlightMirror(app, pad) {
+  await launcher(app).choose('bindings')
+  const shell = app.locator('studio-window#bindings')
+  const ui = shell.locator('bindings-studio')
+  await ui.locator('nav .status').filter({ hasText: /PATHFINDER.*Test pad/ }).waitFor()
+  await pad(7, .72)
+  await ui.locator('[data-input="pad:b7"][data-live][aria-pressed="true"]').waitFor()
+  assert.match(await ui.locator('nav .status').innerText(), /PATHFINDER · Climb/)
+  assert.match(await ui.locator('.rack-head strong').innerText(), /scene outputs?/)
+  assert.equal(await ui.locator('.signal meter').evaluate(el => el.value), .72)
+  assert.equal(await ui.locator('.output[data-live]').count(), 0)
+  assert.equal(await app.evaluate(el => el.devices.level('pad:b7')), 0)
+  await pad(7, 0)
+  await ui.locator('[data-input="pad:b7"][data-live]').waitFor({ state:'detached' })
+  await shell.getByRole('button', { name:/^Close / }).first().click()
+  await shell.waitFor({ state:'detached' })
+  assert.equal(await app.evaluate(el => el.devices.state().routing?.app), 'PATHFINDER')
+}
+
 export async function checkBindings(app, page) {
   await app.evaluate(el => {
     el.canvas = el.shadowRoot.querySelector('canvas')

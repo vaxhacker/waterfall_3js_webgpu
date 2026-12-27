@@ -3,6 +3,7 @@ import { bindWorks, type Headworks } from './headworks'
 import { worksRunning } from './headworks-design'
 import { flowFor, riverSupply } from './inflow'
 import { isMacro } from './macro-dials'
+import { hasMacroRoute } from './macros'
 import { copySettings } from './frames'
 import { controls, type Parameter, type Settings } from './settings'
 
@@ -37,7 +38,9 @@ export function unlinkRiver(s: Settings, patch: Partial<Settings>, works?: Headw
   }
   // The working gate knows its actual release. Automation of the water could
   // leave a passing LFO value in it, so use the authored gate then.
-  const steady = works && worksRunning(s) && !(Object.keys(s.routes) as Parameter[]).some(key => steers(s, key)) ? bindWorks(copySettings(s), works) : s
+  const steady = works && worksRunning(s) &&
+    !(Object.keys(s.routes) as Parameter[]).some(key => steers(s, key)) &&
+    !hasMacroRoute(s, key => steers(s, key)) ? bindWorks(copySettings(s), works) : s
   return {
     // The gate stays downstream and meters this same supply.
     flow: within('flow', riverSupply(s)),

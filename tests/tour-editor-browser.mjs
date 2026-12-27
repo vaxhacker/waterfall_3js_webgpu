@@ -106,26 +106,6 @@ export async function checkEditorPlayback(page) {
   assert.ok(await monitor.isHidden())
   assert.deepEqual(await read(),here)
   assert.ok(await editor.evaluate(el=>el.player === el.savedPlayer))
-  // Audition a different exit over the paused shot. The picker monitor
-  // should show both worlds without committing the wipe or moving the player.
-  const before = await editor.evaluate(el => el.draft)
-  await editor.getByLabel('Transition 1', {exact:true}).selectOption('Video transition')
-  await transport('Wipes').click()
-  await transport('Star').click()
-  await transport('Preview transition').click()
-  await page.waitForFunction(() => {
-    const scrub = document.querySelector('cascade-lab').lab.scrub
-    return scrub?.showing?.video?.name === 'Star' && scrub.stage.blending &&
-      scrub.screen?.matches('canvas[aria-label="Tour preview"]:not([hidden])') &&
-      scrub.screen.getRootNode().host.closest('dialog')?.matches(':modal')
-  })
-  await page.keyboard.press('Escape')
-  await editor.locator('video-transition').waitFor({state:'detached'})
-  assert.ok(await monitor.isHidden())
-  assert.ok(await host.evaluate(({lab}) => !lab.scrub))
-  assert.deepEqual(await editor.evaluate(el => el.draft), before)
-  assert.deepEqual(await read(), here)
-  assert.ok(await editor.evaluate(el => el.player === el.savedPlayer))
   await transport('Resume tour').click()
   await transport('Pause tour').waitFor()
   assert.ok(await editor.evaluate(el=>el.player === el.savedPlayer))
@@ -158,6 +138,33 @@ export async function checkEditorPlayback(page) {
   assert.deepEqual(await read(), paused)
   await transport('Resume tour').click()
   await transport('Pause tour').waitFor()
+  // A video edit uses the very same playhead and monitor as a morph.
+  await transport('Pause tour').click()
+  await transport('Resume tour').waitFor()
+  await editor.locator('tour-sequence .clip').first().click()
+  const held = await read()
+  await editor.evaluate(el=>{ el.savedPlayer = el.player })
+  const before = await editor.evaluate(el => el.draft)
+  await editor.getByLabel('Transition 1', {exact:true}).selectOption('Video transition')
+  await transport('Star').click()
+  assert.equal(await editor.locator('dialog, video-transition canvas').count(), 0)
+  await page.mouse.move(...await point(6))
+  await page.mouse.down()
+  await page.mouse.move(...await point(7.2))
+  await page.waitForFunction(() => {
+    const scrub = document.querySelector('cascade-lab').lab.scrub
+    return scrub?.showing?.video?.name === 'Star' && scrub.stage.blending &&
+      scrub.screen?.matches('canvas.monitor:not([hidden])')
+  })
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.ok(await monitor.isHidden())
+  assert.ok(await host.evaluate(({lab}) => !lab.scrub))
+  await transport('Undo tour edit').click()
+  await transport('Undo tour edit').click()
+  assert.deepEqual(await editor.evaluate(el => el.draft), before)
+  assert.deepEqual(await read(), held)
+  assert.ok(await editor.evaluate(el => el.player === el.savedPlayer))
   await button('Close Tour Editor').click()
   await button('Stop tour').click()
   await button('Choose a tour').waitFor()

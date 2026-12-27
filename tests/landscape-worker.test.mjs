@@ -8,6 +8,9 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { LandscapeWorker } from './src/gpu/landscape-worker'
+      export { fieldKey } from './src/gpu/field'
+      export { validateSettings } from './src/sim/config'
+      export { modulate } from './src/sim/modulation'
       export { preset } from './src/sim/settings'
     `,
   },
@@ -73,6 +76,36 @@ test('a landscape asked for before the scans arrive waits for them, and the work
   assert.equal(workers.length, 1)
   assert.ok(messages[0].scans.vertices.length, 'the scans come first')
   assert.deepEqual(messages.slice(1).map(({ id }) => id), [1, 2])
+  worker.release()
+})
+
+test('a restored automatic macro keeps zero-valued Octopus growth in the cache and worker', async (t) => {
+  const { messages } = browser(t, async () => landed())
+  const { LandscapeWorker, fieldKey, modulate, preset, validateSettings } = await page()
+  const worker = new LandscapeWorker()
+  const off = {
+    ...preset(0), foliage: true, branchCover: 0, vineDrop: 0, vineDensity: 0, flow: 12,
+    macro1: 50, macroMap: [], routes: {}, chainLanes: {}, routeAmounts: {}, routeRanges: {},
+  }
+  for (const key of ['branchCover', 'vineDrop', 'vineDensity']) {
+    const arm = { key, low: 0, high: 1, at: 50, home: 0, curve: 1 }
+    const scene = validateSettings({
+      ...off, routes: { macro1: 16 }, octopus: { source: 'flow', targets: [arm] },
+    })
+    const ready = fieldKey({ ...off, [key]: 1 })
+    assert.notEqual(ready, fieldKey(off))
+    assert.equal(fieldKey(scene), ready)
+    assert.equal(fieldKey({ ...scene, octopus: { source: 'octopusInput', targets: [arm] } }), fieldKey(off))
+    const live = modulate(scene, 0, 1)
+    assert.ok(live[key] > 0, key)
+    assert.equal(fieldKey(live), ready)
+    assert.ok(await worker.build(scene, false))
+    const payload = structuredClone(messages.at(-1).settings)
+    assert.ok(payload.macroMap[0].targets.some(target => target.key === 'flow'))
+    assert.equal(fieldKey(payload), ready)
+    assert.deepEqual(scene.macroMap, [])
+    assert.deepEqual(live.macroMap, [])
+  }
   worker.release()
 })
 

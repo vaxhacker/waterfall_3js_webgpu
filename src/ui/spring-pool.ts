@@ -15,6 +15,7 @@ export class SpringPool extends LitElement {
   declare sample: () => StripReading | undefined
   /** Gets the level and what is held back, in dB, with every picture. */
   declare tell: (level: number, squeeze: number) => void
+  private source: Float32Array | undefined
   private level = -60
   private squeeze = 0
   private heat = 0
@@ -29,15 +30,23 @@ export class SpringPool extends LitElement {
     this.resize.disconnect()
     super.disconnectedCallback()
   }
-  private rest() {
+  private reset(source?: Float32Array) {
+    this.source = source
     this.level = -60
     this.squeeze = this.heat = 0
+  }
+  private rest() {
+    this.reset()
     this.paint()
   }
   private readonly paint = () => {
     const canvas = this.renderRoot.querySelector('canvas'), w = this.clientWidth, h = this.clientHeight
     if (!canvas || !w || !h) return
-    const values = this.active && this.meter.shown ? this.sample()?.values : undefined
+    const reading = this.active && this.meter.shown ? this.sample() : undefined
+    // Each worklet fills its own stable buffer. All zeros precede its first
+    // reply. Never blend a previous deck into a new or unavailable meter.
+    const values = reading?.state === 'active' && reading.values.some(Boolean) ? reading.values : undefined
+    if (values !== this.source) this.reset(values)
     // The needles have their weight in the sound itself. This only bridges two readings.
     if (values) {
       this.level += (values[0]! - this.level) * .5

@@ -21,15 +21,16 @@ async function bundle() {
       resolveDir: process.cwd(),
       contents: `
         import './src/ui/tour-intro'
+        import { tourTitle } from './src/sim/tour-intro'
         import './src/ui/title-overlay'
         import { TourTitles } from './src/ui/titles/tour-titles'
         import { titleStyles } from './src/ui/titles/styles'
         const app = { ready: true, start: undefined, intro: undefined, moving: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }
         // A test can stop the clock to look at one moment.
         const titles = new TourTitles({ addController() {} }, () => app, () => window.stopped ?? performance.now())
-        const fields = Object.assign(document.createElement('tour-intro'), { tour: { name: 'Night bus', loop: true, cues: [] } })
+        const fields = Object.assign(document.createElement('tour-intro'), { intro: tourTitle('Red Maple') })
         const seen = []
-        fields.addEventListener('intro-change', ({ detail }) => { seen.push(detail); fields.tour = { ...fields.tour, intro: detail ?? undefined } })
+        fields.addEventListener('intro-change', ({ detail }) => { seen.push(detail); fields.intro = detail })
         fields.addEventListener('show-intro', ({ detail }) => titles.show(detail))
         const overlay = Object.assign(document.createElement('title-overlay'), { titles })
         const box = document.createElement('div')
@@ -56,7 +57,7 @@ async function bundle() {
           }
           return found
         }
-        Object.assign(window, { app, titles, titleStyles, fields, seen, overlay, canvas, ink, counted: () => frames })
+        Object.assign(window, { app, titles, tourTitle, titleStyles, fields, seen, overlay, canvas, ink, counted: () => frames })
       `,
     },
     loader: { '.webp': 'dataurl' },
@@ -76,24 +77,22 @@ export async function checkTitles(browser) {
       body: '<!doctype html><body style="margin:0;background:#123;--aqua:#62eed8;--tint:186 37%"><style>#box{position:relative;width:730px;z-index:2}</style><script>' + script.replaceAll('</script', '<\\/script') + '</script>',
     }))
     await page.goto(origin)
-    await page.locator('tour-intro input').waitFor()
+    await page.locator('tour-intro summary').waitFor()
     return page
   }
-  const page = await open(), fields = page.locator('tour-intro'), text = fields.getByLabel('Intro text')
+  const page = await open(), fields = page.locator('tour-intro')
   const show = fields.getByRole('button', { name: 'Show now' }), last = () => page.evaluate(() => seen.at(-1))
 
-  // Without a text there is one empty field, no pixels and no frames.
-  assert.equal(await text.inputValue(), '')
+  const rename = name => fields.evaluate((el, name) => { el.intro = window.tourTitle(name, el.intro) }, name)
+  // No text box or animated samples while folded.
+  assert.equal(await fields.locator('input').count(), 0)
   assert.equal(await show.count(), 0)
-  assert.equal(await fields.locator('details').count(), 0)
   await page.waitForTimeout(300)
   const idle = await page.evaluate(() => counted())
   await page.waitForTimeout(500)
   assert.deepEqual(await page.evaluate(() => [canvas().width, canvas().height, counted()]), [0, 0, idle], 'it costs nothing without a title')
 
   // The looks stay folded, and are not drawn, until someone opens them.
-  await text.pressSequentially('Red Maple')
-  assert.deepEqual(await last(), { text: 'Red Maple', style: 'kingdom', size: 'Medium', hold: 8 })
   assert.equal(await fields.locator('title-sample').count(), 0)
   await fields.getByText('Lost Kingdom').click()
   await fields.locator('title-sample canvas').nth(7).waitFor()
@@ -103,13 +102,13 @@ export async function checkTitles(browser) {
   const pictures = () => fields.locator('title-sample').evaluateAll(all => all.map(one => one.shadowRoot.querySelector('canvas').toDataURL()))
   const before = await pictures()
   assert.equal(new Set(before).size, 8)
-  await text.pressSequentially(' Pass')
+  await rename('Red Maple Pass')
   await page.waitForTimeout(100)
   for (const [i, picture] of (await pictures()).entries()) assert.notEqual(picture, before[i], `sample ${i} follows the text`)
 
   // A long word gets smaller, down to the size of a sample. No letter is cut at the sides.
   for (const words of ['Seljalandsfoss', 'Hidden Sanctuary', 'Green Screen at the End of the World']) {
-    await text.fill(words)
+    await rename(words)
     await page.waitForTimeout(100)
     const cut = await fields.locator('title-sample').evaluateAll(all => all.filter(one => {
       const from = one.shadowRoot.querySelector('canvas'), paper = from.getContext('2d')
@@ -134,7 +133,7 @@ export async function checkTitles(browser) {
   assert.equal(await fields.getByRole('button', { name: 'Evening Bulletin' }).getAttribute('aria-pressed'), 'true')
   await fields.getByLabel('Position').selectOption('Top left')
   await fields.getByLabel('Time').selectOption('4 seconds')
-  await text.fill('Red Maple')
+  await rename('Red Maple')
   await show.click()
   await settled(page)
   const corner = await page.evaluate(() => ink())
@@ -150,16 +149,8 @@ export async function checkTitles(browser) {
   assert.equal(await page.evaluate(() => seen.at(-1).place), undefined, 'back where the style belongs')
   await page.waitForFunction(() => canvas().width === 0)
 
-  // Cleared, it is gone. Written again, it looks as it did.
-  await text.fill('')
-  assert.equal(await last(), null)
-  assert.equal(await show.count(), 0)
-  await text.fill('  ')
-  assert.equal(await last(), null, 'a space is no text')
-  await text.fill('First Snow')
-  assert.deepEqual(await last(), { text: 'First Snow', style: 'bulletin', place: undefined, size: 'Large', hold: 4 })
-
-  assert.ok(await fields.locator('title-sample').first().isVisible(), 'and its looks are still unfolded')
+  await rename('First Snow')
+  assert.ok(await fields.locator('title-sample').first().isVisible(), 'renaming keeps the style controls open')
   for (const [width, columns] of [[1190, 8], [730, 4], [480, 2], [304, 2]]) {
     await page.locator('#box').evaluate((el, w) => { el.style.width = `${w}px` }, width)
     await painted(page)
@@ -184,7 +175,7 @@ export async function checkTitles(browser) {
   assert.deepEqual(errors, [])
   await calm.close()
   await page.close()
-  console.log('Tour titles · fields, samples, titles over the scene and reduced motion passed')
+  console.log('Tour titles · style samples, titles over the scene and reduced motion passed')
 }
 
 /** Titles keep clear of the bars and buttons of the real page, wherever they
@@ -286,9 +277,9 @@ export async function checkShowNow(browser, script) {
       el.canvas.addEventListener('pointerdown', () => el.touched.push('scene'))
       el.openApp({ detail: 'timeline' })
     }, phone)
-    // No tour of the app has a title until someone writes one.
-    await editor.getByLabel('Intro text').fill('Night bus')
-    await editor.getByLabel('Intro text').blur()
+    await editor.getByLabel('Tour name').fill('Night bus')
+    await editor.getByRole('button', { name: 'Lead-in' }).click()
+    await editor.locator('tour-intro summary').click()
     await show.waitFor()
     await editor.evaluate(el => {
       el.addEventListener('click', () => el.getRootNode().host.touched.push('editor'))
@@ -315,10 +306,9 @@ export async function checkShowNow(browser, script) {
     if (phone) {
       const [summary] = await editor.locator('tour-intro').evaluate(el => [el.renderRoot.querySelector('summary').ariaLabel])
       assert.equal(summary, 'Title style: Lost Kingdom')
-      await editor.locator('tour-intro summary').tap()
       const sizes = await editor.locator('tour-intro').evaluate(el => ({
         low: [...el.renderRoot.querySelectorAll('input, select, button, summary')].filter(one => one.getBoundingClientRect().height < 40).map(one => one.localName),
-        letters: getComputedStyle(el.renderRoot.querySelector('input')).fontSize,
+        letters: getComputedStyle(el.getRootNode().querySelector('.name')).fontSize,
       }))
       assert.deepEqual(sizes, { low: [], letters: '16px' })
       await app.evaluate(el => { el.shadowRoot.querySelector('#timeline').shadowRoot.querySelector('#content').scrollTop = 60 })

@@ -1,4 +1,5 @@
-import { html, LitElement, svg } from 'lit'
+import { ScenePart } from './scene-part'
+import { html, svg } from 'lit'
 import { tekher } from '../sim/tekher-design'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
@@ -11,7 +12,7 @@ const hint = 'Drag right for more FM and up for longer decay. Arrow keys adjust 
 
 /** A schematic of a phase-modulated transient as its envelope closes.
  * Only the four tone values redraw it. No rendering loop or audio tap. */
-export class TekherPad extends LitElement {
+export class TekherPad extends ScenePart {
   static override properties = {
     own: { attribute: false }, fm: { type: Number }, decay: { type: Number }, bend: { type: Number }, snap: { type: Number },
   }
@@ -23,21 +24,32 @@ export class TekherPad extends LitElement {
   declare bend: number
   declare snap: number
 
-  private setPoint(fm: number, decay: number) {
+  private pointer: number | undefined
+  private setPoint(event: PointerEvent | KeyboardEvent, fm: number, decay: number) {
     const audioTekherFM = Math.round(Math.max(fmMin, Math.min(fmMax, fm)))
     const audioTekherDecay = Math.round(Math.max(decayMin, Math.min(decayMax, decay)))
     const patch = {
       ...(audioTekherFM === this.own.audioTekherFM ? {} : { audioTekherFM }),
       ...(audioTekherDecay === this.own.audioTekherDecay ? {} : { audioTekherDecay }),
     }
+    for (const key of ['audioTekherFM', 'audioTekherDecay'] as const) {
+      const value = patch[key]
+      if (value === undefined) continue
+      if (!this.hands.begin(event, key, this.own[key])) return
+      this.hands.move(key, value)
+    }
     if (Object.keys(patch).length) emit(this, 'tune', patch)
   }
   private point(e: PointerEvent) {
     const el = e.currentTarget as HTMLElement
-    if (!el.hasPointerCapture(e.pointerId)) return
+    if (this.pointer !== e.pointerId || !el.hasPointerCapture(e.pointerId)) return
     const box = el.getBoundingClientRect()
-    this.setPoint(fmMin + (fmMax - fmMin) * (e.clientX - box.left) / box.width,
+    if (!box.width || !box.height) return
+    this.setPoint(e, fmMin + (fmMax - fmMin) * (e.clientX - box.left) / box.width,
       decayMin + (decayMax - decayMin) * (box.bottom - e.clientY) / box.height)
+  }
+  private release(e: PointerEvent) {
+    if (this.pointer === e.pointerId) this.pointer = undefined
   }
   private keys(e: KeyboardEvent) {
     const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
@@ -46,7 +58,7 @@ export class TekherPad extends LitElement {
     e.preventDefault()
     e.stopPropagation()
     const step = e.shiftKey ? 10 : 1
-    this.setPoint(this.own.audioTekherFM + step * dx, this.own.audioTekherDecay + step * dy)
+    this.setPoint(e, this.own.audioTekherFM + step * dx, this.own.audioTekherDecay + step * dy)
   }
 
   private ribbon(row: number, x: number, y: number) {
@@ -71,11 +83,12 @@ export class TekherPad extends LitElement {
       data-tip=${hint} aria-description=${`${this.fm}% FM, ${this.decay} ms decay. ${hint}`}
       style=${`--x:${x * 100}%; --y:${(1 - y) * 100}%`}
       @pointerdown=${(e: PointerEvent) => {
-        if (!e.isPrimary || e.button !== 0) return
-        const target = e.currentTarget as HTMLElement
-        target.setPointerCapture(e.pointerId)
+        if (!e.isPrimary || e.button !== 0 || this.pointer !== undefined) return
+        this.pointer = e.pointerId
+        this.gestures.capture(e, () => { this.pointer = undefined })
         this.point(e)
-      }} @pointermove=${this.point} @keydown=${this.keys}>
+      }} @pointermove=${this.point} @pointerup=${this.release} @pointercancel=${this.release}
+      @lostpointercapture=${this.release} @keydown=${this.keys}>
       <svg viewBox="0 0 234 169" preserveAspectRatio="none" aria-hidden="true">
         ${Array.from({ length: 18 }, (_, i) => this.ribbon(i, x, y))}
       </svg>

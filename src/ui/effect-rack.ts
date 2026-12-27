@@ -11,15 +11,18 @@ import { warmFields } from '../sim/audiowarmer-design'
 import { colorFields } from '../sim/color-design'
 import './color-device'
 import { gateFields } from '../sim/gate-design'
-import { busAudible, mixKey, type MeterReader } from '../sim/mixer'
+import type { MeterReader } from '../sim/mixer'
+import { insertBlock } from './channel-status'
 import { sourceIcon } from './app-activity'
 import './mix-strip'
 import { returnStatus } from './return-status'
 import { editRack, rackOrder, type InsertEdit } from '../sim/rack-edit'
+import { linkDependencies } from '../sim/edit-links'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import type { SettingsPanel } from './fields'
 import { effectNames } from './rack-add'
+import { equalizerAddress } from './eq-address'
 import './rack-device'
 import './equalizer'
 import './master-compressor'
@@ -39,6 +42,8 @@ const fields = {
 
 interface RackHost extends SettingsPanel {
   base?: Settings
+  scene?: object
+  owner?: object
 }
 
 /** Shared, keyed device templates preserve live scopes, focus and folding
@@ -48,6 +53,15 @@ export class EffectRack {
   private pending: RackEffect | undefined
   private readonly collapsedStrips = new Set<TrackId>()
   constructor(private readonly host: RackHost) {}
+
+  // Other editors can retune a child or pivot without moving a single
+  // EQ dial. Keep Undo availability current for those links only.
+  private readonly readAuthored = (visit: object | undefined) =>
+    visit === this.visit ? this.host.base ?? this.host.settings : undefined
+
+  // An independently selected mixer bank can differ from the scene
+  // supplying a standalone app, even when their EQ numbers match.
+  private get visit() { return this.host.scene ?? this.host.editVisit ?? this.host.owner }
 
   private order(track: TrackId) {
     return rackOrder(this.host.base ?? this.host.settings, track)
@@ -137,16 +151,14 @@ export class EffectRack {
     const tells = isSpace(device) || device === 'BLKH0LE' || device === 'FUMAR0LE' || device === 'AUDIOWARMER' || device === 'Gate'
     const path = device === 'Tape' || device === 'Reverb' || tells
     return guard([
-      track, device, enabled, rate, paused, pins, folded,
+      track, device, enabled, rate, paused, pins, folded, this.visit,
       source.routes, source.routeAmounts, source.routeRanges, source.chainLanes,
       source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
+      ...(device === 'EQ' ? linkDependencies(base, equalizerAddress('audio', track).members) : []),
       device === 'Glue' && s.senseFalls,
       (device === 'Reverb' || device === 'SPACEDUB') && s.audioTempo,
-      (tells || device === 'Reverb') && !!s.audioLevel,
-      path && track !== 'Master' && (isReturn(track) ? returnStatus(s, track) : busAudible(s, track)),
-      tells && track !== 'Master' && !isReturn(track) && s[mixKey(track, 'Mute')] >= .5,
-      tells && track !== 'Master' && !isReturn(track) &&
-        Math.max(s[mixKey(track, 'Dry')], s[mixKey(track, 'TapeA')], s[mixKey(track, 'TapeB')]) <= -60,
+      path && !!s.audioLevel,
+      path && (isReturn(track) ? returnStatus(s, track) : insertBlock(s, track)),
       ...dials.map(key => s[key]), ...dials.map(key => base[key]),
     ], render)
   }
@@ -156,30 +168,30 @@ export class EffectRack {
     const { settings: s, base } = this.host
     switch (device) {
       case 'EQ':
-        return html`<eq-studio bus="audio" floating .settings=${s} .track=${track}
-        .pins=${pins} .sampleRate=${sampleRate} .running=${running}></eq-studio>`
+        return html`<eq-studio bus="audio" floating .settings=${s} .authored=${base} .scene=${this.visit} .track=${track}
+        .readAuthored=${this.readAuthored} .pins=${pins} .sampleRate=${sampleRate} .running=${running}></eq-studio>`
       case 'Glue':
-        return html`<master-compressor .track=${track} .settings=${s} .running=${running} .pins=${pins}></master-compressor>`
+        return html`<master-compressor .track=${track} .base=${base} .settings=${s} .running=${running} .pins=${pins}></master-compressor>`
       case 'Tape':
-        return html`<tape-studio .settings=${s} .track=${track} .pins=${pins} .running=${running}></tape-studio>`
+        return html`<tape-studio .base=${base} .settings=${s} .track=${track} .pins=${pins} .running=${running}></tape-studio>`
       case 'BLKH0LE':
-        return html`<blkhole-device .track=${track} .settings=${s} .base=${base}
+        return html`<blkhole-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></blkhole-device>`
       case 'Comb':
       case 'SPACEDUB':
-        return html`<space-device .effect=${device} .track=${track} .settings=${s} .base=${base}
+        return html`<space-device .editVisit=${this.visit} .effect=${device} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></space-device>`
       case 'FUMAR0LE':
-        return html`<fumarole-device .track=${track} .settings=${s} .base=${base}
+        return html`<fumarole-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></fumarole-device>`
       case 'AUDIOWARMER':
-        return html`<audiowarmer-device .track=${track} .settings=${s} .base=${base}
+        return html`<audiowarmer-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></audiowarmer-device>`
       case 'Gate':
-        return html`<gate-device .track=${track} .settings=${s} .base=${base}
+        return html`<gate-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></gate-device>`
       case 'Reverb':
-        return html`<reverb-device .track=${track} .settings=${s} .authored=${base}
+        return html`<reverb-device .editVisit=${this.visit} .track=${track} .settings=${s} .authored=${base}
           .enabled=${enabled} .paused=${paused} .pins=${pins}></reverb-device>`
       case 'TURBULENCE':
       case 'Spectrum':
@@ -187,7 +199,7 @@ export class EffectRack {
       case 'Peak':
       case 'Dotted':
       case 'Drive':
-        return html`<color-device .track=${track} .effect=${device} .settings=${s} .base=${base}
+        return html`<color-device .editVisit=${this.visit} .track=${track} .effect=${device} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></color-device>`
       case 'Converter':
         return html`<converter-device .track=${track} .settings=${base ?? s} .live=${s} .running=${running} .pins=${pins}></converter-device>`

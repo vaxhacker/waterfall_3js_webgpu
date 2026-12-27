@@ -1,12 +1,14 @@
 /**
  * A square with a stick in it and something in each of its four corners. Drag
- * the stick to blend them. Knows nothing about sound: it takes names, pictures
- * and places, and reports where the stick was put.
+ * the stick to blend them. Give it two signed percentage dials, names and
+ * pictures for the corners and a path for the stick.
  */
-import { html, LitElement, nothing, svg } from 'lit'
+import { html, nothing, svg } from 'lit'
+import type { Parameter, Settings } from '../sim/settings'
 import { wf33Blend } from '../sim/wf33-path'
-import { emit } from './events'
-import { PressDrag, snap } from './press-drag'
+import { PadControl } from './pad-control'
+import { travel } from './setting-step'
+import focus from './styles/focus.css'
 import styles from './styles/vector-field.css'
 
 /** Right and up, each from -1 to 1. */
@@ -19,65 +21,79 @@ export interface FieldCorner {
 
 const corners = ['a', 'b', 'c', 'd'] as const
 const gains = new Float64Array(4)
-const share = (value: number) => snap(value, -1, 1, 0.01)
 
-/** It takes the pointer only. Give each direction its own slider beside it, for
- * the keyboard and for screen readers.
- *
- * @fires place the stick's own place, as FieldPlace
+/** A tap places the stick. A drag moves it from its own position.
+ * @fires tune the changed axes, in the scene's units
  * @cssprop --a, --b, --c, --d colors of the corners, in reading order */
-export class VectorField extends LitElement {
-  static override styles = styles
+export class VectorField extends PadControl {
+  static override styles = [focus, styles]
   static override properties = {
-    corners: { attribute: false }, own: { attribute: false }, now: { attribute: false },
+    corners: { attribute: false }, base: { attribute: false }, axes: { attribute: false }, now: { attribute: false },
     way: { attribute: false }, on: { type: Boolean, reflect: true }, hint: {},
   }
   /** In reading order. */
   declare corners: readonly FieldCorner[]
   /** Where the stick was put, and where its path has it now. */
-  declare own: FieldPlace
+  declare base: Settings
+  declare axes: readonly [Parameter, Parameter]
   declare now: FieldPlace
   /** The path around its own place. Empty when it stays there. */
   declare way: readonly FieldPlace[]
   /** Something sounds. */
   declare on: boolean
   declare hint: string
-  private readonly pull = new PressDrag()
 
   constructor() {
     super()
     this.corners = []
     this.way = []
-    this.own = this.now = [0, 0]
+    this.now = [0, 0]
     this.on = false
     this.hint = ''
   }
 
-  private put(right: number, up: number) {
-    const place = [share(right), share(up)] as const
-    if (place[0] !== this.own[0] || place[1] !== this.own[1]) emit<FieldPlace>(this, 'place', place)
+  protected get padSettings() { return this.base }
+  protected override get padMode() { return this.axes }
+  protected override get fineStep() { return 10 }
+  protected nudge(dx: number, dy: number) {
+    const [x, y] = this.axes
+    return dx ? { [x]: travel(x, this.base[x], dx) } : { [y]: travel(y, this.base[y], dy) }
   }
-  private readonly grab = (event: PointerEvent) => {
-    // The grip takes its own pointer capture so the browser delivers
-    // double-clicks to it. Ignore its bubbling press at the well.
-    if (this.pull.active) return
-    const before = this.own
+  protected project(event: PointerEvent) {
+    const [x, y] = this.axes
+    const before = this.base
+    // Capture on the grip itself so a double-click reaches it. Its
+    // throw is half the width available for fine drags on the well.
     const target = event.currentTarget as HTMLElement
-    const box = target.closest('.well')?.getBoundingClientRect()
-    if (!box) return
-    // The grip travels inside the socket. Dragging it directly follows the
-    // hand. The full pad still accepts fine drags and taps at the corners.
     const grip = target.classList.contains('cap')
-    const travel = grip ? .25 : .5
-    this.pull.start(event, {
-      press: () => !grip && this.put(((event.clientX - box.x) / box.width) * 2 - 1, 1 - ((event.clientY - box.y) / box.height) * 2),
-      move: (across, down) => this.put(before[0] + across / (travel * box.width), before[1] - down / (travel * box.height)),
-      undo: () => emit<FieldPlace>(this, 'place', before),
-    })
+    const well = target.closest<HTMLElement>('.well')
+    if (grip) well?.focus({ preventScroll: true })
+    const box = well?.getBoundingClientRect()
+    if (!box?.width || !box.height) return () => undefined
+    const scale = grip ? 400 : 200
+    return {
+      press: () => {
+        if (grip) return
+        // A tap resolves on release. Another editor may already have
+        // taken one axis in the meantime.
+        const right = travel(x, 0, 200 * (event.clientX - box.left) / box.width - 100)
+        const up = travel(y, 0, 100 - 200 * (event.clientY - box.top) / box.height)
+        const patch: Partial<Record<Parameter, number>> = {}
+        if (right !== before[x] && this.base[x] === before[x]) patch[x] = right
+        if (up !== before[y] && this.base[y] === before[y]) patch[y] = up
+        if (Object.keys(patch).length) this.tune(patch)
+      },
+      move: (across: number, down: number) => ({
+        [x]: travel(x, before[x], scale * across / box.width),
+        [y]: travel(y, before[y], -scale * down / box.height),
+      }),
+    }
   }
 
   protected override render() {
-    const { now, own, way, pull } = this
+    const { now, base, axes, way } = this
+    if (!base || !axes) return nothing
+    const own: FieldPlace = [base[axes[0]] / 100, base[axes[1]] / 100]
     wf33Blend(now[0], now[1], gains)
     const lights = corners.map((id, i) => `--${id}-on:${(gains[i]! ** 2).toFixed(3)}`).join(';')
     const across = ([right]: FieldPlace) => (50 + 25 * right).toFixed(2)
@@ -85,8 +101,9 @@ export class VectorField extends LitElement {
     const track = way.map((place, i) => `${i ? 'L' : 'M'}${across(place)} ${down(place)}`).join('')
     const x = 25 * now[0], y = -15 - 25 * now[1]
     const shaft = `height:${Math.hypot(x, y)}%;transform:rotate(${Math.atan2(x, -y)}rad)`
-    return html`<div class="well" style=${lights} aria-hidden="true" data-tip=${this.hint || nothing}
-        @pointerdown=${this.grab} @pointermove=${pull.move} @pointerup=${pull.end} @pointercancel=${pull.cancel}>
+    return html`<div class="well" style=${lights} role="group" tabindex="0" aria-label="Vector control" data-tip=${this.hint || nothing}
+        aria-description=${`Left–right ${base[axes[0]]}, down–up ${base[axes[1]]}. Use arrow keys to move the stick. Shift moves ten steps.`}
+        @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop} @pointercancel=${this.stop} @keydown=${this.key}>
       ${corners.map((id) => html`<i class="light ${id}"></i>`)}
       ${this.corners.map(({ name, wave }, i) => html`<figure class=${corners[i] ?? ''}>
         <svg viewBox="0 0 100 40" preserveAspectRatio="none">${svg`<path d=${wave}/>`}</svg>
@@ -96,10 +113,12 @@ export class VectorField extends LitElement {
         <i class="own" style=${`left:${across(own)}%;top:${down(own)}%`}></i>` : nothing}
       <i class="shaft" style=${shaft}></i>
       <div class="stick" style=${`left:${across(now)}%;top:${down(now)}%`}>
-        <i class="shade"></i><i class="cap" @pointerdown=${this.grab}
+        <i class="shade"></i><i class="cap" @pointerdown=${this.start}
           @dblclick=${(event: MouseEvent) => {
             event.stopPropagation()
-            this.put(0, 0)
+            const [horizontal, vertical] = this.axes
+            if (this.base[horizontal] || this.base[vertical])
+              this.tune({ [horizontal]: 0, [vertical]: 0 })
           }}></i></div>
     </div>`
   }

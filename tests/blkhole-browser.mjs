@@ -66,6 +66,15 @@ export async function checkHole(page) {
     assert.ok(await read('audioFxFallsHoleGravity') > 0)
     await infinite.click()
     assert.equal(await read('audioFxMasterHoleInfinite'), 0)
+    await face.evaluate(el => {
+      el.settings = { ...el.base, audioFxMasterHoleHold: 1, audioFxMasterHoleInfinite: 1 }
+    })
+    assert.equal(await button.getAttribute('aria-pressed'), 'false')
+    assert.equal(await infinite.getAttribute('aria-pressed'), 'false')
+    assert.match(await face.locator('.wait').innerText(), /Freeze · input closed/)
+    await button.click()
+    assert.equal(await read('audioFxMasterHoleHold'), 1, 'freeze toggles the saved state')
+    await button.click()
     for (const [name, field] of [['Gravity', 'Gravity'], ['Size', 'Size'], ['Mod depth', 'Depth'],
       ['Mod rate', 'Rate'], ['Low cut', 'Cut']]) {
       const key = 'audioFxMasterHole' + field

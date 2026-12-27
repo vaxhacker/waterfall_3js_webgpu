@@ -21,3 +21,10 @@ test('a scene route keeps the redraw path, including when a drum or grain lane c
   assert.equal(m.isolatedAudioEdit(s, { audioTempo: 144 }), false)
   assert.equal(m.isolatedAudioEdit(s, { audioGrains: 14, audioMixFallsDry: -4 }), false)
 })
+
+test('an idle Octopus leaves unrelated audio edits local to the paused mixer', () => {
+  const octopus = { source: 'audioRoar', targets: [{ key: 'mist' }] }
+  const s = { ...m.defaults, octopus }
+  assert.equal(m.isolatedAudioEdit(s, { audioRoar: 72 }), false)
+  assert.equal(m.isolatedAudioEdit(s, { audioGrains: 14 }), true)
+})

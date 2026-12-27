@@ -2,7 +2,7 @@ import { LitElement, html, nothing } from 'lit'
 import type { Settings,Parameter } from '../sim/settings'
 import type { Recipes } from './preset-picker'
 import { foundation } from './foundation'
-import './device-power'
+import { effectPower } from './device-power'
 import './preset-picker'
 import styles from './styles/device-strip.css'
 
@@ -10,21 +10,21 @@ import styles from './styles/device-strip.css'
  * The end slot is for its local controls or a routing summary. */
 export class DeviceStrip extends LitElement {
   static override properties = {
-    field:{}, label: {}, hint: {}, subject: {}, enabled: {type:Boolean},
+    field:{}, label: {}, hint: {}, subject: {}, mix: {},
     recipes:{attribute:false}, settings:{attribute:false},
   }
   static override styles=[...foundation,styles]
-  declare field?:Parameter
+  declare field:Parameter
+  declare mix?:Parameter
   declare label:string
   declare hint?:string
   declare subject?:string
-  declare enabled:boolean
   declare recipes?:Recipes<Settings>
   declare settings:Settings
   protected override render(){
     return html`<div class="header">
       <div class="power">
-        <device-power .field=${this.field} .label=${this.label} .hint=${this.hint} .enabled=${this.enabled}></device-power>
+        ${effectPower(this)}
         <slot name="modulation"></slot>
       </div>
       ${this.recipes? html`<preset-picker instant compact .subject=${this.subject || this.label}

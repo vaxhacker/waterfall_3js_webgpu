@@ -111,6 +111,8 @@ export async function soakPlayback(seconds, { audio, play, patch, next, hide, wa
         sampleRate: ctx.sampleRate,
       }
       readings.push(steady ? detail : { ...detail, ...(await window.samplePlayback(detail)) })
+      // Report the same completed sample without blocking the playback loop.
+      if (steady) void window.reportPlayback(detail)
     }
   } finally {
     output.disconnect(monitor)
@@ -134,4 +136,35 @@ export async function trackGraph(page) {
     console.log('Playback sample', { ...detail, ...sample })
     return sample
   })
+}
+
+// Only steady playback uses this page. The page and its binding are discarded
+// with the browser. Do not extend the deadline on a repeated audio timestamp.
+export async function followSteadyPlayback(page, duration, run, { timeoutMs = 90000, log = console.log } = {}) {
+  let timer
+  let last = 0
+  const report = ({ seconds, scheduled, skipped, underruns, lossMs }) => {
+    if (!timer || !Number.isFinite(seconds) || seconds <= last) return
+    last = seconds
+    timer.refresh()
+    const delivery = !Number.isFinite(underruns) || !Number.isFinite(lossMs)
+      ? 'device counters unavailable'
+      : `${underruns} underruns, ${lossMs.toFixed(1)} ms lost`
+    log(`Playback progress ${last.toFixed(1)} / ${duration} s · ${scheduled} scheduled, ${skipped} skipped · ${delivery}`)
+  }
+  const measure = async () => {
+    await page.exposeFunction('reportPlayback', report)
+    if (timer) return run()
+  }
+  const stalled = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(
+      `No new playback samples in ${timeoutMs / 1000} s. Last audio position ${last.toFixed(1)} / ${duration} s`,
+    )), timeoutMs)
+  })
+  try {
+    return await Promise.race([measure(), stalled])
+  } finally {
+    clearTimeout(timer)
+    timer = undefined
+  }
 }

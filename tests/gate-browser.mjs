@@ -39,7 +39,13 @@ export async function checkGate(page) {
     assert.equal(await read('Threshold'), 0)
     await line.press('ArrowDown')
     assert.equal(await read('Threshold'), -1)
-    await line.press('PageDown')
+    await page.keyboard.down('PageDown')
+    try {
+      assert.ok(await line.evaluate(el => el.hasAttribute('data-manual-hold')))
+    } finally {
+      await page.keyboard.up('PageDown')
+    }
+    assert.equal(await line.evaluate(el => el.hasAttribute('data-manual-hold')), false)
     assert.equal(await read('Threshold'), -7)
     await line.press('Home')
     assert.equal(await read('Threshold'), -80)
@@ -47,6 +53,16 @@ export async function checkGate(page) {
     assert.deepEqual([await read('Threshold'), await read('Floor'), await read('Release')], [-32, -12, 600])
     await face.getByRole('slider', { name: 'Floor', exact: true }).press('End')
     assert.match(await face.locator('em[role=status]').innerText(), /nothing closes/)
+    const stale = await face.locator('gate-lane').evaluate(async el => {
+      el.levels.fill(-12)
+      el.opens.fill(1)
+      el.scene = {}
+      await el.updateComplete
+      return el.levels.some(v => v === -12) || el.opens.some(Boolean)
+    })
+    assert.equal(stale, false, 'a newly selected deck cannot inherit a previous open gate')
+    await face.evaluate(el => { el.settings = { ...el.base, audioFxBellsGateBypass: 1 } })
+    assert.equal(await face.getByRole('switch', { name: 'Gate' }).getAttribute('aria-checked'), 'true')
     await face.getByRole('switch', { name: 'Gate' }).click()
     assert.equal(await read('Bypass'), 1)
     assert.match(await face.locator('em[role=status]').innerText(), /Bypassed/)
@@ -63,6 +79,28 @@ export async function checkGate(page) {
       }, width)
       assert.ok(report.overflow <= 1 && !report.clipped.length, JSON.stringify(report))
     }
+    const trace = await face.evaluate(async el => {
+      let values = Float32Array.of(-8, 0, 1)
+      el.audio = { gate: () => values && { read: () => ({ state: 'active', values }) } }
+      el.running = true
+      el.settings = el.base = { ...el.base, audioLevel: 50, audioFxBellsGateBypass: 0, audioFxBellsGateFloor: -80 }
+      await el.updateComplete
+      const lane = el.shadowRoot.querySelector('gate-lane')
+      await lane.updateComplete
+      const ctx = lane.shadowRoot.querySelector('canvas').getContext('2d')
+      const draw = dirty => lane.draw(ctx, 620, 158, dirty)
+      draw(false)
+      values[0] = -5
+      draw(false)
+      const kept = lane.levels.includes(-8) && lane.levels.includes(-5)
+      values = Float32Array.of(-70, -60, -1)
+      draw(true)
+      const replaced = lane.levels.includes(-70) && !lane.opens.some(Boolean) && !lane.levels.some(db => db > -70)
+      values = undefined
+      draw(false)
+      return { kept, replaced, cleared: lane.levels.every(db => db === -80) && lane.lift === 1 && el.open === undefined }
+    })
+    assert.deepEqual(trace, { kept: true, replaced: true, cleared: true }, 'Gate history belongs to one running processor')
   } finally {
     await bench.evaluate(el => el.remove())
     await page.setViewportSize(size)

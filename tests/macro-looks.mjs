@@ -280,8 +280,11 @@ async function everyControl(page, rack) {
     assert.equal(await value(), 37.5)
     assert.equal(await slider.getAttribute('aria-valuetext'), '37.5%')
     // The mapping popup is the ordinary one on every panel.
+    const map = host.locator('.row > .map')
+    if (await map.getAttribute('aria-expanded') !== 'true') await map.click()
+    await host.locator('[data-bit="1"]').press('ArrowDown')
+    await host.locator('.amount').waitFor()
     popups.add(await host.evaluate(async (node) => {
-      await node.openAmount(1)
       await node.updateComplete
       const box = node.shadowRoot.querySelector('.amount')
       const look = [box, box.querySelector('.row strong'), box.querySelector('.link-toggle'), box.querySelector('route-amount')].map((part) => {
@@ -291,6 +294,7 @@ async function everyControl(page, rack) {
       node.closeAmount()
       return look
     }))
+    await map.click()
     // The editor opens under the row, on a surface of its own.
     await rack.getByRole('button', { name: /Edit macro 2 ·/ }).click()
     await rack.getByRole('button', { name: 'Done' }).press('Enter')

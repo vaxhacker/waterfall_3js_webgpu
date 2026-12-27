@@ -9,11 +9,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      import { guardKnee } from './src/sim/limiter'
       import { SoundMixer } from './src/sim/sound-morph'
       import { defaults, controls } from './src/sim/settings'
       import { panFordPresets } from './src/sim/pan-ford-design'
       import { fordPhrase } from './src/sim/pan-ford-score'
-      window.ford = { SoundMixer, defaults, controls, panFordPresets, fordPhrase }
+      window.ford = { guardKnee, SoundMixer, defaults, controls, panFordPresets, fordPhrase }
     `,
   },
   loader: { '.bin': 'binary', '.webp': 'dataurl' },
@@ -368,8 +369,8 @@ async function checkHeadroom(page) {
     const { scenes: { preset }, play, level, ford } = window
     const water = { audioRoar: ford.defaults.audioRoar, audioSpray: ford.defaults.audioSpray }
     const run = async (audioLevel, patch) => (await play(12, preset('Slow ford', { audioPanFord: 80, audioLevel, ...patch }))).ears
-    // The guard passes 0.68 unchanged and bends what is louder.
-    const clipped = ears => 100 * ears.reduce((sum, ear) => sum + ear.filter(x => Math.abs(x) > 0.681).length, 0) / ears[0].length / 2
+    // Count the samples reaching the nonlinear part of the output guard.
+    const clipped = ears => 100 * ears.reduce((sum, ear) => sum + ear.filter(x => Math.abs(x) > ford.guardKnee).length, 0) / ears[0].length / 2
     const loud = { audioPanFord: 100 }
     return {
       alone: clipped(await run(100)), over: clipped(await run(100, { ...water, audioResponse: 100 })), flood: clipped(await run(100, water)),

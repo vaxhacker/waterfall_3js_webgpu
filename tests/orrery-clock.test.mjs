@@ -120,6 +120,55 @@ test('The words for what moves a body name every mover that reaches it', () => {
   assert.deepEqual(m.motionOf({ ...m.defaults, macroMap, routes }, 'sun', 'azimuth', 5).release.macroMap[0].targets, [target('flow')])
 })
 
+test('Orrery detaches only the automated Octopus arm that moves this reading', () => {
+  const target = (key, home, low, high) => ({ key, home, low, high, at: 50, curve: 1 })
+  const source = 'octopusInput', sun = target('sun', 0, -90, 90)
+  const other = [target('elevation', 30, 4, 60), target('mist', 30, 0, 90)]
+  const octopus = { source, targets: [sun, ...other] }, detached = { source, targets: other }
+  const s = { ...m.defaults, orreryEnabled: false, sun: 0, elevation: 30, mist: 30, octopus,
+    shapeA: 'Square', depthA: 25, phaseA: 0, macroMap: [], routes: {} }
+  const motion = scene => m.motionOf(scene, 'sun', 'azimuth', 0)
+  assert.equal(motion(s), undefined, 'manual input')
+  const active = { ...s, routes: { octopusInput: 1 } }, { by, sources, release } = motion(active)
+  assert.deepEqual([by, sources, release], ['Octopus', 1, { octopus: detached }])
+  const stopped = m.applyPatch(active, release)
+  assert.equal(motion(stopped), undefined)
+  const before = m.modulate(active, 0), after = m.modulate(stopped, 0)
+  assert.notEqual(before.sun, s.sun)
+  assert.equal(after.sun, s.sun)
+  for (const key of [source, 'elevation', 'mist']) {
+    assert.notEqual(before[key], s[key], key)
+    assert.equal(after[key], before[key], key)
+  }
+
+  // A master can feed the input while also turning the Sun directly.
+  const feed = target(source, 50, 0, 100), macro = { label: 'Dawn', targets: [feed] }
+  const via = { ...s, macroMap: [macro], routes: { macro1: 2 } }
+  assert.deepEqual(motion(via).release, { octopus: detached })
+  assert.equal(motion(via).sources, 2)
+  const routes = { macro1: 2, octopusInput: 16 }
+  const together = { ...s, routes: { ...routes, sun: 4 }, chainLanes: { octopusInput: 33 },
+    macroMap: [{ ...macro, targets: [feed, sun] }] }
+  const all = motion(together)
+  assert.equal(all.by, 'LFO C + Dawn + Octopus')
+  assert.equal(all.sources, 22)
+  assert.deepEqual(all.release, { routes, macroMap: [macro], octopus: detached })
+  assert.equal(motion(m.applyPatch(together, all.release)), undefined)
+  // A picture connection cannot reach a master or tempo, even if supplied directly.
+  assert.equal(motion({ ...via, routes: { macro1: 16 }, chainLanes: { macro1: 33 } }), undefined)
+  assert.equal(motion({ ...via, routes: { macro1: 18 }, chainLanes: { macro1: 33 } }).sources, 2)
+  assert.equal(motion({ ...s, octopus: { ...octopus, source: 'audioTempo' },
+    routes: { audioTempo: 16 }, chainLanes: { audioTempo: 33 } }), undefined)
+
+  const sky = program('Spring tide')
+  const latitude = target('orreryLatitude', sky.orreryLatitude, -40, 40)
+  const north = target('orreryBearing', sky.orreryBearing, -90, 180)
+  const orbit = { ...sky, routes: active.routes, octopus: { source, targets: [latitude, north, other[1]] } }
+  const turn = m.motionOf(orbit, 'sun', 'azimuth', 5)
+  assert.equal(turn.by, 'Octopus on Latitude + North')
+  assert.deepEqual(turn.release, { octopus: { source, targets: [other[1]] } })
+})
+
 test('A line and its notice name every setting that is let go, when it moves more than the reading above', () => {
   const sky = { ...crowded, ...program('Spring tide') }
   const words = (routes, id = 'sun', of = 'azimuth', s = sky) => {

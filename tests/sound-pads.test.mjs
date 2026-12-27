@@ -21,11 +21,15 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'binary', '.webp': 'empty', '.svg': 'text' },
 })
-const listening = { addEventListener() {}, removeEventListener() {} }
+const surface = new EventTarget()
+const listening = {
+  addEventListener: surface.addEventListener.bind(surface),
+  removeEventListener: surface.removeEventListener.bind(surface),
+}
 class Observer { observe() {} unobserve() {} disconnect() {} }
 const page = {
-  window: listening, matchMedia: () => ({ matches: false, ...listening }),
-  PointerEvent: class {}, ResizeObserver: Observer, IntersectionObserver: Observer,
+  window: surface, ...listening, matchMedia: () => ({ matches: false, ...listening }),
+  PointerEvent: class {}, KeyboardEvent: class {}, HTMLInputElement: class extends EventTarget {}, ResizeObserver: Observer, IntersectionObserver: Observer,
 }
 const before = Object.keys(page).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)])
 for (const [name, value] of Object.entries(page)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
@@ -53,16 +57,18 @@ function pad(Pad, base, live) {
   }
   return { el, edits }
 }
-const target = {
+const target = Object.assign(new EventTarget(), {
   clientWidth: 440, clientHeight: 194, dataset: {},
-  classList: { add() {}, remove() {} }, setPointerCapture() {}, hasPointerCapture: () => false, focus() {},
+  classList: { add() {}, remove() {} }, focus() {},
+  setPointerCapture(id) { this.pointer = id }, hasPointerCapture(id) { return this.pointer === id },
+  releasePointerCapture() { delete this.pointer },
   querySelector: () => null, removeAttribute() {},
   getBoundingClientRect: () => ({ left: 0, top: 0, width: 440, height: 165, right: 440, bottom: 165 }),
-}
-const pointer = (type, clientX, clientY) => ({
+})
+const pointer = (type, clientX, clientY) => Object.assign(new PointerEvent(), {
   type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0, currentTarget: target, preventDefault() {}, stopPropagation() {},
 })
-const press = (key) => ({ key, currentTarget: target, preventDefault() {}, stopPropagation() {} })
+const press = (key) => Object.assign(new KeyboardEvent(), { type: 'keydown', key, currentTarget: target, preventDefault() {}, stopPropagation() {} })
 
 test('2815 keeps the distance an LFO moves while the traffic is dragged', () => {
   const { el, edits } = pad(CityStudio, { audioCityTraffic: 10, audioCityDistance: 20 }, { audioCityDistance: 55 })
@@ -106,7 +112,7 @@ test('the arrow keys of the Didgeridoo and BAD MATH move one setting', () => {
   const tekher = new TekherPad(), sent = []
   tekher.own = { audioTekherFM: 40, audioTekherDecay: 200 }
   Object.assign(tekher, { fm: 77, decay: 200 })
-  tekher.dispatchEvent = ({ detail }) => sent.push(detail)
+  tekher.addEventListener('tune', ({ detail }) => sent.push(detail))
   tekher.keys(press('ArrowUp'))
   tekher.keys(press('ArrowRight'))
   assert.deepEqual(sent, [{ audioTekherDecay: 201 }, { audioTekherFM: 41 }])

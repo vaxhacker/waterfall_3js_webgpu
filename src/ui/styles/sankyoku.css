@@ -131,7 +131,7 @@ canvas {
 }
 .status { color: var(--gold); font-weight: 600; }
 .guide { min-height: 17px; }
-.status[data-on] { color: var(--shell); }
+.status[data-ready] { color: var(--shell); }
 .hint { justify-content: center; }
 .performance { display: contents; }
 @container (width >= 842px) {

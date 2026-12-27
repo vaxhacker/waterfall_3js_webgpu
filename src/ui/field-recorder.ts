@@ -1,8 +1,10 @@
+import { channelIndicator } from './channel-indicator'
+import { channelStatus } from './channel-status'
 import { html, type PropertyDeclarations } from 'lit'
 import './field-mic-desk'
 import { fieldRecordings, fieldRegion } from '../sim/field-design'
 import type { FieldReader } from '../sim/field-monitor'
-import { busAudible, type MeterReader } from '../sim/mixer'
+import type { MeterReader } from '../sim/mixer'
 import { InstrumentPanel } from './instrument-panel'
 import { advice } from './advice'
 import { recordingTrace } from './recording-trace'
@@ -20,12 +22,11 @@ const water = 'Tidal swell and Wave period on the Falls strip also shape the lev
 /** Playback of the scene's water recording. No input devices or transport. */
 export class FieldRecorder extends InstrumentPanel {
   static override properties: PropertyDeclarations = {
-    scene: { attribute: false }, readField: { attribute: false },
+    readField: { attribute: false },
     meterLevels: { attribute: false },
     desk: { state: true },
   }
   static override styles = [...super.styles, styles]
-  declare scene?: object
   declare readField?: FieldReader
   declare meterLevels?: MeterReader
   private declare desk?: boolean
@@ -48,34 +49,25 @@ export class FieldRecorder extends InstrumentPanel {
 
   private status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!this.outputs.destination) return this.outputs.muteReason()
-    if (s.audioMixFieldMute >= 0.5) return 'Recording strip muted'
-    if (!busAudible(s, 'Field')) return 'Another strip soloed'
-    if (!s.audioField) return 'Raise Field level'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'
-    if (s.audioMixFieldDry <= -60) {
-      return Math.max(s.audioMixFieldTapeA, s.audioMixFieldTapeB) <= -60
-        ? 'Dry and sends off' : 'Dry off · check sends'
-    }
-    return ''
+    return channelStatus(s, this.running, 'Field', s.audioField ? '' : 'Raise Field level', 'Recording strip', this.outputs)
   }
 
   private limit(event: CustomEvent) {
     const { audioFieldIn: start, audioFieldOut: end } = event.detail
-    if (start >= this.settings.audioFieldOut) {
+    if (start >= this.own.audioFieldOut) {
       event.stopPropagation()
-      this.tune({ audioFieldIn: this.settings.audioFieldOut - 1 })
-    } else if (end <= this.settings.audioFieldIn) {
+      this.tune({ audioFieldIn: this.own.audioFieldOut - 1 })
+    } else if (end <= this.own.audioFieldIn) {
       event.stopPropagation()
-      this.tune({ audioFieldOut: this.settings.audioFieldIn + 1 })
+      this.tune({ audioFieldOut: this.own.audioFieldIn + 1 })
     }
   }
 
   protected override render() {
     const s = this.settings
     const block = this.status()
-    const cut = fieldRegion(s)
+    const cut = fieldRegion(this.own)
+    const take = Math.round(this.own.audioFieldTake)
     return html`<div class="case">
       <header>
         <h2>
@@ -90,20 +82,20 @@ export class FieldRecorder extends InstrumentPanel {
           Field recorder
         </h2>
         <small>FR-08</small>
-        <span class="status" role="status" ?data-ready=${!block}>${block || 'Audio running'}</span>
+        ${channelIndicator(s, 'Field', block)}
       </header>
       <nav aria-label="Field recorder panels">
         <button type="button" aria-pressed=${!this.desk} @click=${() => { this.desk = false }}>Tape</button>
         <button type="button" aria-pressed=${this.desk} @click=${() => { this.desk = true }}>Microphones</button>
       </nav>
-      <field-screen ?hidden=${this.desk} .readField=${this.running && !this.desk ? this.readField : undefined}
-        .take=${Math.round(s.audioFieldTake)} .region=${cut} .meterLevels=${this.running ? this.meterLevels : undefined}>
+      <field-screen .scene=${this.scene} .sounding=${fieldRegion(s)} ?hidden=${this.desk} .readField=${this.running && !this.desk ? this.readField : undefined}
+        .take=${take} .liveTake=${Math.round(s.audioFieldTake)} .region=${cut} .meterLevels=${this.running ? this.meterLevels : undefined}>
         <div class="gain" slot="gain">${this.dial('audioField', 'Field level')}</div>
         <div class="pick device-choice" slot="pick">
           <div class="take">
             <span data-tip=${advice.audioFieldTake}>Recording</span>
             <face-picker waveforms label="Recording" setting="audioFieldTake"
-              .hint=${advice.audioFieldTake} .options=${recordings} .value=${String(Math.round(s.audioFieldTake))}
+              .hint=${advice.audioFieldTake} .options=${recordings} .value=${String(take)}
               @choose=${(e: CustomEvent<string>) => this.tune({ audioFieldTake: Number(e.detail) })}>
             </face-picker>
           </div>

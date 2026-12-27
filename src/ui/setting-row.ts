@@ -79,7 +79,8 @@ export class SettingRow extends SettingsPanel {
   // Live values arrive on every frame. Only this setting matters here.
   protected override shouldUpdate(changed: PropertyValues<this>) {
     const before = changed.get('settings')
-    if (this.hasUpdated && changed.size === 1 && before && !moved(before, this.settings, this.field)) return false
+    if (this.hasUpdated && changed.size === 1 && before && !moved(before, this.settings, this.field)
+      && this.writtenFor(before)[this.field] === this.writtenDials[this.field]) return false
     return super.shouldUpdate(changed)
   }
   // The row draws its own marks, so it does not ask for the view's.

@@ -1,5 +1,4 @@
 import { html } from 'lit'
-import { limit } from '../sim/tour-timing'
 
 interface Duration {
   label: string
@@ -16,7 +15,7 @@ export function durationInput({ label, seconds, min = 0, max = 10, empty = secon
   return html`<input type="number" aria-label=${label} min=${min} max=${max} step=".01"
     ?disabled=${disabled} .value=${String(seconds)} @change=${(event: Event) => {
       const input = event.currentTarget as HTMLInputElement
-      const value = Number.isFinite(input.valueAsNumber) ? limit(input.valueAsNumber, min, max) : empty
+      const value = Number.isFinite(input.valueAsNumber) ? Math.max(min, Math.min(max, input.valueAsNumber)) : empty
       input.value = String(value)
       if (!disabled && value !== seconds) change(value)
     }}>`

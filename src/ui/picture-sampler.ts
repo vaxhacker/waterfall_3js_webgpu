@@ -1,10 +1,10 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import { mosaicHeight as rows, mosaicWidth as cols, pickedHue, pictureBounds, type PictureSignals } from '../sim/picture-signals'
 import type { Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { emit } from './events'
 import { foundation } from './foundation'
-import { HeldSettings } from './held-value'
+import { PadControl } from './pad-control'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/picture-sampler.css'
 
@@ -13,26 +13,35 @@ const percent = (n: number) => Math.round(n * 1000) / 10
 
 /** Show the detector's own mosaic. Picking holds just this display so the
  * color under a finger can't change while the simulation keeps running. */
-class PictureSampler extends LitElement {
+class PictureSampler extends PadControl {
   static override properties = {
-    settings: { attribute: false }, chain: { attribute: false }, paused: { type: Boolean },
+    settings: { attribute: false }, base: { attribute: false }, chain: { attribute: false }, paused: { type: Boolean },
   }
   static override styles = [...foundation, styles]
   declare settings: Settings
+  declare base?: Settings
   declare chain?: Sidechain
   declare paused: boolean
-  private readonly held = new HeldSettings(this)
   private readonly frame = new ImageData(cols, rows)
   private source: PictureSignals | undefined
   private revision = 0
   private aspect = cols / rows
-  private pointer: number | undefined
   private pick: { x: number; y: number } | undefined
   private gray = false
 
   constructor() {
     super()
     new VisibleMeter(this, 80, () => !!this.chain && !this.paused, () => this.draw())
+  }
+  protected get padSettings() { return this.base ?? this.settings }
+  protected override get padMode() { return !!this.pick }
+  protected override get fineStep() { return 5 }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('scene')) {
+      this.pick = undefined
+      this.gray = false
+    }
+    super.willUpdate(changed)
   }
   private draw() {
     if (this.pick) return
@@ -56,22 +65,27 @@ class PictureSampler extends LitElement {
     this.revision = picture.revision
   }
   private get area() {
-    const { settings: s, held } = this
+    const { settings: s, hands } = this
     return {
-      pictureX: held.value('pictureX', s.pictureX), pictureY: held.value('pictureY', s.pictureY),
-      pictureSize: held.value('pictureSize', s.pictureSize),
+      pictureX: hands.value('pictureX', s.pictureX), pictureY: hands.value('pictureY', s.pictureY),
+      pictureSize: hands.value('pictureSize', s.pictureSize),
     }
   }
-  private position(pictureX: number, pictureY: number) {
-    // A full-frame selection has nowhere to move. A tap starts a spot.
-    const pictureSize = this.area.pictureSize === 100 ? 25 : this.area.pictureSize
-    this.held.move('pictureX', pictureX)
-    this.held.move('pictureY', pictureY)
-    this.held.move('pictureSize', pictureSize)
-    emit(this, 'tune', { pictureX, pictureY, pictureSize })
-    this.requestUpdate()
+  // Only a saved full frame needs a smaller spot. Leave any other size
+  // alone, even when the live detector is looking at the entire frame.
+  private get spot() {
+    return this.padSettings.pictureSize === 100 ? { pictureSize: 25 } : {}
   }
-  private coordinate(event: PointerEvent) {
+  protected nudge(dx: number, dy: number) {
+    const { pictureX, pictureY } = this.padSettings
+    return dx ? { ...this.spot, pictureX: percent(clamp(pictureX / 100 + dx / cols, 1)) }
+      : { ...this.spot, pictureY: percent(clamp(pictureY / 100 - dy / rows, 1)) }
+  }
+  protected project() {
+    const spot = this.spot
+    return (event: PointerEvent) => this.coordinate(event, spot)
+  }
+  private coordinate(event: PointerEvent, spot: { pictureSize?: number } = {}) {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
     const x = clamp((event.clientX - rect.left) / rect.width, 1)
     const y = clamp((event.clientY - rect.top) / rect.height, 1)
@@ -79,17 +93,14 @@ class PictureSampler extends LitElement {
       this.pick = { x: Math.min(cols - 1, Math.floor(x * cols)), y: Math.min(rows - 1, Math.floor(y * rows)) }
       this.gray = false
       this.requestUpdate()
-    } else this.position(percent(x), percent(y))
-  }
-  private press(event: PointerEvent) {
-    if (event.button || event.ctrlKey || !event.isPrimary || this.pointer !== undefined) return
-    const button = event.currentTarget as HTMLButtonElement
-    button.setPointerCapture(event.pointerId)
-    this.pointer = event.pointerId
-    if (!this.pick) {
-      for (const key of ['pictureX', 'pictureY', 'pictureSize'] as const) this.held.press(event, key, this.settings[key])
+      return
     }
-    this.coordinate(event)
+    return { ...spot, pictureX: percent(x), pictureY: percent(y) }
+  }
+  private release(event: PointerEvent) {
+    if (!this.dragging) return
+    this.stop(event)
+    if (this.pick && !this.dragging) this.collect()
   }
   private togglePicker() {
     const { left, top, w, h } = pictureBounds(this.area)
@@ -111,21 +122,17 @@ class PictureSampler extends LitElement {
     this.togglePicker()
     emit(this, 'sample-hue', color)
   }
-  private key(event: KeyboardEvent) {
+  private pressKey(event: KeyboardEvent) {
+    if (!this.pick) return this.key(event)
     const { key, shiftKey } = event
-    if (key === 'Escape' && this.pick) this.togglePicker()
+    if (key === 'Escape') this.togglePicker()
     else if (key.startsWith('Arrow')) {
       const step = shiftKey ? 5 : 1
       const dx = key === 'ArrowLeft' ? -step : key === 'ArrowRight' ? step : 0
       const dy = key === 'ArrowUp' ? -step : key === 'ArrowDown' ? step : 0
-      if (this.pick) {
-        this.pick = { x: clamp(this.pick.x + dx, cols - 1), y: clamp(this.pick.y + dy, rows - 1) }
-        this.gray = false
-        this.requestUpdate()
-      } else {
-        const { pictureX, pictureY } = this.area
-        this.position(percent(clamp(pictureX / 100 + dx / cols, 1)), percent(clamp(pictureY / 100 + dy / rows, 1)))
-      }
+      this.pick = { x: clamp(this.pick.x + dx, cols - 1), y: clamp(this.pick.y + dy, rows - 1) }
+      this.gray = false
+      this.requestUpdate()
     } else return
     event.preventDefault()
     event.stopPropagation()
@@ -143,24 +150,23 @@ class PictureSampler extends LitElement {
         </button>
         <button type="button" @click=${() => {
           if (this.pick) this.togglePicker()
-          emit(this, 'tune', { pictureX: 50, pictureY: 50, pictureSize: 100 })
+          this.stop()
+          this.tune({ pictureX: 50, pictureY: 50, pictureSize: 100 })
         }}>Full frame</button>
       </div>
       <div class="monitor">
         <button type="button" class="image" style=${'--ratio:' + this.aspect} aria-label="Sample area"
           aria-description=${hint + ' Use arrows to move. Press Enter to select.'}
-          @keydown=${this.key} @pointerdown=${this.press}
+          @keydown=${this.pressKey} @pointerdown=${this.start}
           @pointermove=${(e: PointerEvent) => {
-            if (this.pointer === e.pointerId || (this.pick && e.pointerType === 'mouse')) this.coordinate(e)
+            if (this.pick && !this.dragging && e.pointerType === 'mouse' && !e.buttons) this.coordinate(e)
+            else this.move(e)
           }}
-          @lostpointercapture=${() => { this.pointer = undefined }}
-          @pointerup=${(e: PointerEvent) => {
-            if (this.pointer === e.pointerId && this.pick) this.collect()
-          }}
+          @pointerup=${this.release} @pointercancel=${this.stop}
           @click=${(e: MouseEvent) => {
             if (!e.detail) {
               if (this.pick) this.collect()
-              else this.position(this.area.pictureX, this.area.pictureY)
+              else if (this.padSettings.pictureSize === 100) this.tune(this.spot)
             }
           }}>
           <canvas width=${cols} height=${rows} ?hidden=${!this.source}></canvas>
