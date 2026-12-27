@@ -94,7 +94,6 @@ export class HallScreen extends ScenePart {
       this.visible = visible
       this.refresh()
     })
-    window.addEventListener('blur', this.cancel)
     document.addEventListener('visibilitychange', this.refresh)
     this.reduced.addEventListener('change', this.refresh)
   }
@@ -102,7 +101,6 @@ export class HallScreen extends ScenePart {
     super.disconnectedCallback()
     this.stopWatching?.()
     delete this.stopWatching
-    window.removeEventListener('blur', this.cancel)
     document.removeEventListener('visibilitychange', this.refresh)
     this.reduced.removeEventListener('change', this.refresh)
     this.visible = false
@@ -208,10 +206,6 @@ export class HallScreen extends ScenePart {
     this.fallback = true
   }
 
-  private readonly cancel = () => {
-    this.endLook(true)
-    this.finish(true)
-  }
   private turn(e: PointerEvent) {
     if (!this.look || this.look.id !== e.pointerId) return
     const width = (e.target as HTMLInputElement).clientWidth
@@ -248,16 +242,20 @@ export class HallScreen extends ScenePart {
           else this.angle = input.valueAsNumber
         }}
         @pointerdown=${(e: PointerEvent) => {
-          if (!e.isPrimary || e.button !== 0) return
           e.preventDefault()
+          if (this.look || !e.isPrimary || e.button !== 0 || e.ctrlKey) return
           const input = e.target as HTMLInputElement
           input.focus({ preventScroll: true })
-          input.setPointerCapture(e.pointerId)
+          this.gestures.capture(e, () => this.endLook(), () => this.endLook(true))
           this.look = { id: e.pointerId, start: this.angle, x: e.clientX }
         }}
-        @pointermove=${this.turn} @pointerup=${() => this.endLook()}
-        @pointercancel=${() => this.endLook(true)}
-        @lostpointercapture=${() => this.endLook(true)}
+        @pointermove=${this.turn} @pointerup=${(e: PointerEvent) => {
+          if (this.look?.id !== e.pointerId) return
+          this.turn(e)
+          this.endLook()
+        }}
+        @pointercancel=${(e: PointerEvent) => { if (this.look?.id === e.pointerId) this.endLook(true) }}
+        @lostpointercapture=${(e: PointerEvent) => { if (this.look?.id === e.pointerId) this.endLook(true) }}
         @blur=${() => this.endLook(true)}
         @dblclick=${() => {
           this.angle = 0
@@ -272,7 +270,7 @@ export class HallScreen extends ScenePart {
     const start = this.settings[key]
     if (!this.hands.begin(e, key, start)) return e.preventDefault()
     this.drag.start(e, start)
-    this.gestures.watch(e, () => this.finish())
+    this.gestures.watch(e, () => this.finish(), () => this.finish(true))
     this.gesture = { id: e.pointerId, input, key, axis: new GestureAxis(start) }
   }
   private finish(cancel = false, event?: PointerEvent) {

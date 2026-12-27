@@ -83,12 +83,11 @@ export class AviaryPair extends ScenePart {
     if (!rail?.clientWidth) return
     e.preventDefault()
     target.focus({ preventScroll: true })
-    this.gestures.capture(e, () => this.finish())
+    this.gestures.capture(e, () => this.finish(), this.cancel)
     this.drag = {
       id: e.pointerId, x: e.clientX, y: e.clientY, pan: new GestureAxis(this.writtenPan), spread: new GestureAxis(this.writtenSpread),
       rail: rail.getBoundingClientRect(), moved: false,
     }
-    window.addEventListener('blur', this.cancel)
   }
   private move(e: PointerEvent) {
     const d = this.drag
@@ -116,7 +115,6 @@ export class AviaryPair extends ScenePart {
       this.hands.end('audioSongWidth')
     }
     delete this.drag
-    window.removeEventListener('blur', this.cancel)
   }
   private readonly cancel = (event?: Event) => {
     if (event instanceof PointerEvent && event.pointerId !== this.drag?.id) return

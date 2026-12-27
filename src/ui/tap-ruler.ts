@@ -134,10 +134,9 @@ export class TapRuler extends ScenePart {
     this.drag = drag
     // A window blur cancels this stroke. A cut or a folded rack only
     // retires it and cannot write the old taps into the next visit.
-    window.addEventListener('blur', this.cancel)
     this.gestures.capture(e, () => {
       if (this.drag === drag) this.finish('retire')
-    })
+    }, this.cancel)
   }
   private draw(e: PointerEvent) {
     const d = this.drag
@@ -184,7 +183,6 @@ export class TapRuler extends ScenePart {
     // the last tune back into settings.
     const last = action === 'commit' && e && (e.clientX !== d.lastX || e.clientY !== d.lastY) ? this.draw(e) : undefined
     this.drag = undefined
-    window.removeEventListener('blur', this.cancel)
     if (d.target.hasPointerCapture(d.id)) d.target.releasePointerCapture(d.id)
     this.hands.endAll()
     if (action === 'retire' || !this.isConnected || d.scene !== this.scene || d.lane !== this.lane) return

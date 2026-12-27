@@ -171,7 +171,7 @@ export async function checkBells(page) {
     assert.equal(await current('audioHammer'), 63)
 
     // Cancellation belongs to this stroke, never to a later mixer edit or visit.
-    for (const end of ['cancel', 'mixer', 'reload']) {
+    for (const end of ['cancel', 'blur', 'mixer', 'reload']) {
       await glass.evaluate(el => el.addEventListener('pointerdown', e => { el.finger = e.pointerId }, { once: true }))
       await page.mouse.move(x, box.y + box.height - 22)
       await page.mouse.down()
@@ -181,9 +181,10 @@ export async function checkBells(page) {
       assert.equal(await glass.evaluate(el => el.hasAttribute('data-manual-hold')), true)
       if (end === 'mixer') await patch({ audioBells: 52 })
       if (end === 'reload') await host.evaluate(el => { el.scene = {} })
-      await glass.evaluate(el => el.dispatchEvent(new PointerEvent('pointercancel', { pointerId: el.finger, bubbles: true })))
+      if (end === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+      else await glass.evaluate(el => el.dispatchEvent(new PointerEvent('pointercancel', { pointerId: el.finger, bubbles: true })))
       await page.mouse.up()
-      assert.equal(await current('audioBells'), end === 'cancel' ? 37 : end === 'mixer' ? 52 : raised)
+      assert.equal(await current('audioBells'), end === 'reload' ? raised : end === 'mixer' ? 52 : 37)
       assert.equal(await glass.evaluate(el => el.hasAttribute('data-manual-hold')), false)
       await patch({ audioBells: 37 })
     }
