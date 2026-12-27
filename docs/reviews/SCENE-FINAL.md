@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 484** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 498** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -670,17 +670,17 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ### Twelve Reels Home
 
-- [ ] 410 · [Everyone You Know, in Frame](https://thewaterfall.co/#p=6z81p0) · 1 tour — Pending
+- [ ] 410 · [Everyone You Know, in Frame](https://thewaterfall.co/#p=6z81p0) · 2 tours — Pending
 - [ ] 411 · [Too Close to Call It a Moon](https://thewaterfall.co/#p=1xom4el) · 1 tour — Pending
-- [ ] 412 · [Somebody Down There Has a Light](https://thewaterfall.co/#p=1k7p2ve) · 1 tour — Pending
-- [ ] 413 · [Check the Loop for Leaks](https://thewaterfall.co/#p=198ldf1) · 1 tour — Pending
-- [ ] 414 · [Five by Five](https://thewaterfall.co/#p=1cncbfy) · 1 tour — Pending
+- [ ] 412 · [Somebody Down There Has a Light](https://thewaterfall.co/#p=1k7p2ve) · 2 tours — Pending
+- [ ] 413 · [Check the Loop for Leaks](https://thewaterfall.co/#p=198ldf1) · 2 tours — Pending
+- [ ] 414 · [Five by Five](https://thewaterfall.co/#p=1cncbfy) · 2 tours — Pending
 - [ ] 415 · [Altitude, Then Altitude Rate](https://thewaterfall.co/#p=bf7f08) · 1 tour — Pending
 - [ ] 416 · [Water Supply, Oxygen, One Gold Visor](https://thewaterfall.co/#p=v2qmwy) · 1 tour — Pending
 - [ ] 417 · [Turn It Before It Burns](https://thewaterfall.co/#p=1bb1505) · 1 tour — Pending
-- [ ] 418 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) · 1 tour — Pending
-- [ ] 419 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) · 1 tour — Pending
-- [ ] 420 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) · 2 tours — Pending
+- [ ] 418 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) · 2 tours — Pending
+- [ ] 419 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) · 2 tours — Pending
+- [ ] 420 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) · 3 tours — Pending
 
 ### The Water Does Impressions
 
@@ -775,3 +775,23 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 482 · [The Canal Goes Indoors](https://thewaterfall.co/#p=9mhyt7) · 1 tour — Pending
 - [ ] 483 · [Fluorescent Headwaters](https://thewaterfall.co/#p=1amgq2x) · 1 tour — Pending
 - [ ] 484 · [First Shift at the Baths](https://thewaterfall.co/#p=13y8dyj) · 1 tour — Pending
+
+### The River Is the Pickup
+
+- [ ] 485 · [The Windows Hum in Fifths](https://thewaterfall.co/#p=1h0ssag) · 1 tour — Pending
+- [ ] 486 · [The Pond Is a Ceiling](https://thewaterfall.co/#p=h8iqmh) · 1 tour — Pending
+- [ ] 487 · [Hail on Carbon Paper](https://thewaterfall.co/#p=1mllncj) · 1 tour — Pending
+- [ ] 488 · [Ash That Remembers Green](https://thewaterfall.co/#p=gh67xn) · 1 tour — Pending
+- [ ] 489 · [Air Held in Amber](https://thewaterfall.co/#p=32yqae) · 1 tour — Pending
+- [ ] 490 · [Indigo Takes the Stairs](https://thewaterfall.co/#p=shm8vq) · 1 tour — Pending
+- [ ] 491 · [A Fault in the Baths](https://thewaterfall.co/#p=17ka9wy) · 1 tour — Pending
+- [ ] 492 · [A Tide of Solder](https://thewaterfall.co/#p=12xdj6m) · 1 tour — Pending
+- [ ] 493 · [Snow Erases the Path](https://thewaterfall.co/#p=v0mcfp) · 1 tour — Pending
+- [ ] 494 · [Lens Colony](https://thewaterfall.co/#p=7z5pg9) · 1 tour — Pending
+- [ ] 495 · [The Red Side of White](https://thewaterfall.co/#p=3rfqau) · 1 tour — Pending
+- [ ] 496 · [The Pressure Door](https://thewaterfall.co/#p=c78grt) · 1 tour — Pending
+- [ ] 497 · [Two Aisles of Water](https://thewaterfall.co/#p=18blfco) · 1 tour — Pending
+
+### APOLLO · Open Channel
+
+- [ ] 498 · [Hatch Open to the Sea](https://thewaterfall.co/#p=qdaiy4) · 1 tour — Pending

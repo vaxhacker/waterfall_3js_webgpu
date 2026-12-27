@@ -13,6 +13,14 @@ The Downstream Side and First Light in Amber stay in the gallery, with their own
 - **One Wing, Folded and Something Is Standing in the Cave.** Keep the rows of ink and the slow move from the pool to the lip. Watch for that move in Nine Minutes of Sun. In a negative image, a moving white edge can open a sound while the dark space behind it closes another.
 - **Quadratic Bloom and The Third Red Edge.** Keep the suspended lenses and the extra arc as ways to break light into small moving areas. Follow the motion or the color with a meter.
 - **The Moon Has a Leak.** Keep the oversize disc. A moon over a small body of water gives a distant radio voice somewhere to land.
+- **Fish in the Monitor and Please Move the Mouse.** In **The Pond Is a Ceiling**, three striped shoals now swim under the lily pads. The Aquarium fader spreads the fish and opens up the reverb. Leave the box over the gap between the pads to hear each shoal change the color reading.
+
+## Details worth keeping
+
+- **A Lantern in the Rain** and **Boat Hire Closes at Six** contributed the lantern, skiff and boat gesture in **Snow Erases the Path**. Their new setting makes it easy to see motion against still trees.
+- **None of Them Look Up** contributed its bright birds to **Hail on Carbon Paper**. The red flight draws your eye across a blue hillside while precipitation sets the sound.
+- **The Last Two Points** contributed a ringed planet to the two suns of **A Tide of Solder**. The warm reflection matters more to the mix than the position of either star.
+- **Something Is Standing in the Cave** contributed a way to lift a lamp out of the pool. In **A Fault in the Baths** the light passes through the pickup.
 
 ## Old bookmarks
 
@@ -70,3 +78,39 @@ Each unedited bookmark opens the closest surviving view or sound. An edited save
 | The Tree Was Left On | [Firefly Garden](https://thewaterfall.co/#p=1fecy9r) | Keep the small lights near the roots. Moving points give the eye more to follow than a lit trunk. |
 | Room With an Aqueduct | [Check In at the Weir](https://thewaterfall.co/#p=1jab1dz) | The arch and umbrellas both compete with the lip. Let the two lines of umbrellas lead straight to it. |
 | Night Gate Seven | [First Shift at the Baths](https://thewaterfall.co/#p=13y8dyj) | Keep the floodgates and their scale. Save the blue interior for a close study of impact. |
+
+## Play one patch two ways
+
+### When you are just looking around
+
+Turn on sound and open [The Pond Is a Ceiling](https://thewaterfall.co/#p=h8iqmh). Watch a fish cross a gap in the lily pads. In **Apps → Sens0R → Synesthesia**, drag the white box onto that gap. The **Chroma** meter follows the color inside the box. As it rises, the reflections spread wider and the spray gets quieter.
+
+Park the box over a deep shadow. Move it back when the next fish arrives. Sometimes a leaf matters more than the fish. That surprise tells you what the box actually hears.
+
+### When you want to play a set
+
+Leave the box in place and move the camera. The frame now decides which subjects touch the sound. Make the box smaller for brief accents. Lengthen **Release** until two crossings overlap. Save that version before changing the camera again.
+
+Switch to [A Fault in the Baths](https://thewaterfall.co/#p=17ka9wy). Set the box across the edge of the blue water. Press **K** and move **Lift the lamp** slowly. A little more light brings up the spray and leaves space in the low roar. Move the box to the unlit wall and repeat the gesture. This is a useful way to check which changes you are conducting.
+
+On the next pass, try [Snow Erases the Path](https://thewaterfall.co/#p=v0mcfp). **Rock the boat** controls the swell and a low PAN•FORD pulse. Leave it alone for a moment. The snowfall has a separate, much slower effect on the spray and bells.
+
+### What makes the connection hard to hear
+
+- A box covering the whole view can average away a good crossing. Find one edge and leave some still water beside it.
+- A meter stuck at the top has no room to follow the next flash. Lower **Scene trim** or move a little way into the shade.
+- A tour can leave just as you find an interesting spot. Open the scene by itself to stay there.
+- A camera cut can light up **Change** across the entire frame. Let it settle before listening for small movements.
+
+The most useful shortcut would open the active box and its two moving controls straight from a scene description. That would give a first-time visitor one audible move and let a performer see the current routing without leaving the view.
+
+## Try the listening studies
+
+Turn sound on. Start [The River Is the Pickup](https://thewaterfall.co/#t=rk7zln) and pause the tour on a scene that catches your ear. Open Sens0R and watch the meter as you make one change.
+
+- In **Indigo Takes the Stairs**, follow a stripe of dye down to the pool. Adjust Flow and listen for the time between the stripe leaving the source and the bells coming forward.
+- In **A Fault in the Baths**, shrink the picture sample over one fluorescent light. Move it onto the unlit wall. The roar recovers and the spray pulls back.
+- In **The Pressure Door**, throw a stone. A quick splash and a sustained surge both reach the same pressure meter. Lengthen Release to hear the difference.
+- In **Two Aisles of Water**, let SCRIPTURE play through a pause, then try 400 and 800 milliseconds on the echoes. Listen for the answers that arrive together.
+
+[APOLLO · Open Channel](https://thewaterfall.co/#t=1vd8g52) follows eight exchanges. The crew checks the signal, aims the camera, opens the hatch and settles down to sleep. The length of each transmission sets the time you spend there. Open **Hatch Open to the Sea** on its own to stay with the receiver after the first call.

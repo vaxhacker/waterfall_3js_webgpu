@@ -1,3 +1,4 @@
+import { listening, openChannel, receiver } from './listening'
 import { scenes as waterwayScenes } from './waterway-tour'
 import { betweenTwoSeconds, heldWater } from './zero-tour'
 import { everythingUnder, underCues } from './abyss-tour'
@@ -151,4 +152,6 @@ export const reels: Reel[] = [
   { name: 'Count Until It Lands', scenes: countScenes, cues: countCues },
   { name: 'Synesthesia', scenes: synesthesiaScenes },
   { name: 'Follow the Water', scenes: waterwayScenes },
+  { name: 'The River Is the Pickup', scenes: listening },
+  { name: 'APOLLO · Open Channel', scenes: receiver, cues: openChannel },
 ]

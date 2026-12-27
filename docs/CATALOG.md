@@ -95,6 +95,8 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Count Until It Lands](https://thewaterfall.co/#t=12r32f3) | 2 min 22 s | 7 | Nobody Planted the Poppies | The Swifts Sleep Behind It |
 | [Synesthesia](https://thewaterfall.co/#t=nzujdf) | 1 min 45 s | 5 | The Beacon Holds Its Breath | The Red Comes Back |
 | [Follow the Water](https://thewaterfall.co/#t=14rfqxo) | 1 min 17 s | 4 | Check In at the Weir | First Shift at the Baths |
+| [The River Is the Pickup](https://thewaterfall.co/#t=rk7zln) | 9 min | 13 | The Windows Hum in Fifths | Two Aisles of Water |
+| [APOLLO · Open Channel](https://thewaterfall.co/#t=1vd8g52) | 4 min 33 s | 8 | Five by Five | Blue Sky, Moon Still Up |
 | [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
 | [Bring a Coat](https://thewaterfall.co/#t=bn54dj) | 2 min 13 s | 8 | The Mountain Clears Its Throat | Make a Wish |
 | [Eight Ways to Say No](https://thewaterfall.co/#t=u2al79) | 1 min 36 s | 8 | The Stone Says No | The Stone Says No |
@@ -105,7 +107,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 
 ## Scenes
 
-Use Find in your browser to search 484 scenes across 89 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 498 scenes across 91 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -1035,3 +1037,27 @@ Use Find in your browser to search 484 scenes across 89 collections. Numbers mat
 | 482 | [The Canal Goes Indoors](https://thewaterfall.co/#p=9mhyt7) | Water | Ultra photorealistic | Follow the canal under a stone arch into a long, echoing hall. |
 | 483 | [Fluorescent Headwaters](https://thewaterfall.co/#p=1amgq2x) | Water | Ultra photorealistic | Look upstream through the arch. The last bend disappears under a row of fluorescent tubes. |
 | 484 | [First Shift at the Baths](https://thewaterfall.co/#p=13y8dyj) | Water | Ultra photorealistic | The roof lifts away. Morning finds a steel gate and passage feeding a rust-streaked tank. |
+
+### The River Is the Pickup
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 485 | [The Windows Hum in Fifths](https://thewaterfall.co/#p=1h0ssag) | Water | Ultra photorealistic | Watch the rain slant past the lit windows. Wind opens the high spray and takes the bass out of the river. Stop the wind to hear the building settle. |
+| 486 | [The Pond Is a Ceiling](https://thewaterfall.co/#p=h8iqmh) | Water | Ultra photorealistic | Look up from the bottom. Move the picture sensor off the school and onto the dark gap between the pads. Saturated color widens the reflections and clears the spray. |
+| 487 | [Hail on Carbon Paper](https://thewaterfall.co/#p=1mllncj) | Water | Comic ink | A red flock crosses the blue steps as the hail thickens. The Rain meter trades the low wash for bubbles. Change the weather to snow and listen to the same patch. |
+| 488 | [Ash That Remembers Green](https://thewaterfall.co/#p=gh67xn) | Water | Comic ink | The fire holds the bright grain layer above a dark pad. Cool it with water. Listen for the pad to come forward as the last orange flecks go out. |
+| 489 | [Air Held in Amber](https://thewaterfall.co/#p=32yqae) | Maple syrup | Ultra photorealistic | Watch the pour bend around one blue pearl. A bright patch lets the room stretch and the wash recede. Slide the pickup onto the bank to hear the difference. |
+| 490 | [Indigo Takes the Stairs](https://thewaterfall.co/#p=shm8vq) | Water | Ultra photorealistic | The color leaves the lip before the pool can hear it. Pigment opens the bells and thins the drone only as the dye arrives. Change the flow to move that delay. |
+| 491 | [A Fault in the Baths](https://thewaterfall.co/#p=17ka9wy) | Water | Ultra photorealistic | Two banks of tubes share the red floor. The darker the room gets, the louder the low water becomes. Move the pickup onto one lamp to isolate its failing ballast. |
+| 492 | [A Tide of Solder](https://thewaterfall.co/#p=12xdj6m) | Liquid metal | Ultra photorealistic | The copper sun crosses the silver one in the reflection. Warm pixels spread the room and take away the hiss. Aim at cold metal to draw it back in. |
+| 493 | [Snow Erases the Path](https://thewaterfall.co/#p=v0mcfp) | Water | Wet-on-wet oils | Keep the lantern in sight as snow closes over the pines. Rain measures the fine white wash. Its slow release leaves the high layer hanging over each gap. |
+| 494 | [Lens Colony](https://thewaterfall.co/#p=7z5pg9) | Water | Ultra photorealistic | The pickup watches the edge of a glass sphere. Movement pulls a fizz of spray out of the low river. Drag the camera gently to play the same detector by hand. |
+| 495 | [The Red Side of White](https://thewaterfall.co/#p=3rfqau) | Water | Ultra photorealistic | Change the spray at the foot of the fall. The airborne water brightens a bed of grains while the bells withdraw. Hold the mist steady and listen for the slower swell. |
+| 496 | [The Pressure Door](https://thewaterfall.co/#p=c78grt) | Water | Ultra photorealistic | A low drone gives way to a rougher layer as the plunge loads up. Drop a stone into the pool. Compare the short pressure change with a slow push on Flow. |
+| 497 | [Two Aisles of Water](https://thewaterfall.co/#p=18blfco) | Water | Ultra photorealistic | Deep calls to deep. The two walls answer at different distances. The crest changes the width and weight of the river underneath the reading. Try doubling the right delay. |
+
+### APOLLO · Open Channel
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 498 | [Hatch Open to the Sea](https://thewaterfall.co/#p=qdaiy4) | Water | Ultra photorealistic | The crew opens the hatch. A thin carrier hangs over the water between exchanges. Lift the view above the horizon to hear the moon open the room. |

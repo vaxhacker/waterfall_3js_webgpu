@@ -14,6 +14,11 @@ const { outputFiles } = await build({
       export { videoTransitions } from './src/sim/switcher'
       export { tourURL, readTour } from './src/sim/share'
       export { reels } from './src/sim/reels'
+      export { apolloReels } from './src/sim/apollo-design'
+      export { Simulation } from './src/sim/dynamics'
+      export { Sidechain } from './src/sim/sidechain'
+      export { modulate } from './src/sim/modulation'
+      export { sceneSensors, pictureSensors } from './src/sim/scene-detectors'
       export * from './src/sim/shot'
       export { inOneBreath } from './src/sim/in-one-breath'
       export { CameraRig } from './src/sim/camera'
@@ -37,6 +42,8 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
+  Simulation, Sidechain, modulate,
+  apolloReels, sceneSensors, pictureSensors,
   shots, ShotPath, waterMark, CameraRig, inOneBreath,
   positionShot, TourCursor, reels, videoTransitions, tourURL, readTour,
   sessionPresets,
@@ -933,4 +940,68 @@ test('short shows reach full brightness once, waits can see the picture and loop
   followed.tick(2)
   followed.advance()
   assert.equal(followed.blackout, 0)
+})
+
+test('listening studies route one continuous measurement to opposing audio controls', () => {
+  const studies = reels.filter(r => ['The River Is the Pickup', 'APOLLO · Open Channel'].includes(r.name))
+    .flatMap(r => r.scenes.map(({ name }) => preset(sceneIndex(name))))
+  assert.equal(studies.length, 14)
+  assert.equal(studies.filter(s => s.audioScripture >= 80).length, 1)
+  assert.equal(studies.filter(s => s.audioApollo >= 80).length, 1)
+  const levels = new Set(sceneSensors.map(sensor => sensor.level))
+  for (const s of studies) {
+    const keys = Object.keys(s.routes).filter(key => key.startsWith('audio') && (s.routes[key] & 16))
+    assert.equal(keys.length, 2)
+    const [a, b] = keys
+    assert.ok(levels.has(s.chainLanes[a]))
+    assert.equal(s.chainLanes[a], s.chainLanes[b])
+    assert.ok(s.routeAmounts[a][16] * s.routeAmounts[b][16] < 0)
+  }
+})
+
+test('the river studies actually move both sound controls when the world runs', () => {
+  const frames = new Set(pictureSensors.map(sensor => sensor.level))
+  const tour = reels.find(r => r.name === 'The River Is the Pickup')
+  const heard = new Set()
+  for (const { name } of tour.scenes) {
+    const s = preset(sceneIndex(name))
+    const keys = Object.keys(s.chainLanes)
+    const id = s.chainLanes[keys[0]]
+    if (frames.has(id)) continue
+    const sim = new Simulation()
+    const chain = new Sidechain(() => assert.fail('No microphone needed'), () => s)
+    chain.syncWater(sim, s)
+    try {
+      // Allow time for a dose released upstream to reach the lower pool.
+      for (let n = 0; n < 840; n++) {
+        sim.tick(s)
+        if (!(chain.scene.read(id) > .06)) continue
+        const audible = modulate(s, sim.signalTime, chain)
+        if (keys.every(key => (audible[key] - s[key]) * s.routeAmounts[key][16] > 0)) {
+          heard.add(name)
+          break
+        }
+      }
+      assert.ok(heard.has(name), name)
+    } finally {
+      chain.disconnect()
+    }
+  }
+  assert.ok(heard.has('Indigo Takes the Stairs'))
+})
+
+test('Open Channel features a different complete APOLLO call at every stop', () => {
+  const tour = tours.find(t => t.name === 'APOLLO · Open Channel')
+  assert.equal(tour.cues.length, 8)
+  const calls = new Set()
+  for (const stop of tour.cues) {
+    const s = cueSettings(stop, preset(0))
+    assert.ok(preset(sceneIndex(stop.scene)).audioApollo >= 70, stop.scene)
+    assert.ok(s.audioApollo >= 85 && s.audioApolloScan && !s.audioApolloGenesis, stop.scene)
+    const { start, stop: end } = apolloReels[s.audioApolloReel].calls[s.audioApolloCall]
+    const rest = stop.hold - (end - start)
+    assert.ok(rest >= 4 && rest < s.audioApolloGap, stop.scene)
+    calls.add(`${s.audioApolloReel}/${s.audioApolloCall}`)
+  }
+  assert.equal(calls.size, tour.cues.length)
 })
