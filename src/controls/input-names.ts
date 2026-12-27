@@ -13,3 +13,19 @@ export function sourceLabel(id: string) {
   const name = standard && axes[axis]
   return name ? name.slice(0, -2) + name.at(code.endsWith('-') ? -2 : -1) : `Axis ${axis} ${code.at(-1)}`
 }
+
+export const keyRows = [
+  [...'1234567890-='],
+  [...'qwertyuiop[]'],
+  [..."asdfghjkl;'"],
+  ['shift', ...'zxcvbnm,./', 'arrowup'],
+  ['shift+r', 'shift+p', 'shift+c', ' ', 'arrowleft', 'arrowdown', 'arrowright'],
+]
+
+export function padChannels(standard = true, buttonCount = buttons.length, axisCount = axes.length) {
+  const prefix = standard ? 'pad:' : 'raw:'
+  return [
+    ...Array.from({ length: buttonCount }, (_, i) => `${prefix}b${i}`),
+    ...Array.from({ length: axisCount }, (_, i) => [`${prefix}a${i}-`, `${prefix}a${i}+`]).flat(),
+  ]
+}

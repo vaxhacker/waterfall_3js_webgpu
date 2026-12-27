@@ -106,6 +106,10 @@ Choose **Keyboard** to edit a key just like a gamepad button. Use **+ Learn** fo
 
 Bindings work with the app closed. The layout and dead zone stay in this browser, separately from scenes and recordings. Earlier single-output layouts load automatically. Existing slider bindings retain full-speed Adjust. No controller name is saved. If storage is unavailable, the editor reports session-only changes. If gamepad access is unavailable, try opening the simulator directly over HTTPS or localhost. Keyboard controls keep working.
 
+## Scripting a controller
+
+Try `(help "controllers")` in [WaterfallLISP](LISP.md#keyboard-and-gamepads) or `get_bindings` in [WebMCP](WEBMCP.md#keyboard-and-gamepads). Both use the same local profile as this window. For a hands-free preview of R3, run `(show-binding "pad:b11" 68)` and then `(show-binding "pad:b11" nil)` to end Test.
+
 ## Reusing the controls
 
 The window [owns selection and Test](../src/ui/bindings-studio.ts). The drawing, rows and editor are independent Lit elements. None polls a device or writes to storage.

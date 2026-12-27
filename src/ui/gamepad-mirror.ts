@@ -1,5 +1,5 @@
 import { html, nothing, svg } from 'lit'
-import { sourceLabel } from '../controls/input-names'
+import { keyRows, sourceLabel } from '../controls/input-names'
 import { shell } from './gamepad-shell'
 
 export interface Mirror {
@@ -31,18 +31,11 @@ function keycap(m: Mirror, id: string, style = '', text = '') {
     @click=${(e: MouseEvent) => { if (!e.detail) m.pick(id) }}>${text}</button>`
 }
 
-const rows = [
-  [...'1234567890-='],
-  [...'qwertyuiop[]'],
-  [..."asdfghjkl;'"],
-  ['shift', ...'zxcvbnm,./', 'arrowup'],
-  ['shift+r', 'shift+p', 'shift+c', ' ', 'arrowleft', 'arrowdown', 'arrowright'],
-]
 const legends: Record<string, string> = {arrowleft:'←', arrowright:'→', arrowup:'↑', arrowdown:'↓',
   'shift+r':'⇧ R','shift+p':'⇧ P','shift+c':'⇧ C',' ':'SPACE','shift':'⇧'}
 export function keyboard(m: Mirror) {
   return html`<div class="keyboard" role="group" aria-label="Keyboard mirror">
-    ${rows.map(row => html`<div>${row.map(key => keycap(m, `key:${key}`, '', legends[key] ?? key.toUpperCase()))}</div>`)}
+    ${keyRows.map(row => html`<div>${row.map(key => keycap(m, `key:${key}`, '', legends[key] ?? key.toUpperCase()))}</div>`)}
   </div>`
 }
 

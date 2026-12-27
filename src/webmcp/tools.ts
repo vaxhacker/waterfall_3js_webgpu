@@ -9,6 +9,7 @@ import { searchSettings } from '../ui/catalog'
 import type { Glide } from '../ui/setting-glides'
 import { hears } from './automation'
 import { automationTools } from './automation-tools'
+import { bindingTools } from './binding-tools'
 import { bookTools } from './book-tools'
 import { sceneActions, tourActions, type AgentHost, type AgentTool, type Args, type View } from './host'
 import { describe, editable, pagination, named, number, object, oneOf, page, query, reads, readsShared, readPatch, searchScenes, text } from './input'
@@ -274,6 +275,7 @@ export const agentTools: readonly AgentTool[] = [
       return host.view
     },
   },
+  ...bindingTools,
   ...automationTools,
   ...tourTools,
   ...mixTools,
