@@ -161,7 +161,19 @@ const sample = [
  * ring belongs around. `mix` opens an A/B mix with that blend. An `idle`
  * control cannot take the keyboard. */
 export const cases = [
+  { key: 'moteWind', size: [390, 844], found: 'moteWind' },
+  { key: 'realSurges', found: 'realSurges' },
+  { key: 'surgeRate', size: [390, 844], found: 'surgeRate' },
+  { key: 'surgeRound', found: 'surgePattern', hint: /to use Repeat/ },
+  { key: 'surgeRound', scene: { realSurges: .5, realHeight: 50 }, found: 'surgeRound' },
+  { key: 'surgePattern', size: [390, 844], found: 'surgePattern', hint: /to use Repeat/ },
+  { key: 'audioWf2080Layer1', found: 'audioWf2080Layer1' },
+  { key: 'audioWf2080Layer4', size: [390, 844], found: 'audioWf2080Layer4' },
+  { key: 'audioFieldMic2Mute', scene: { audioFieldMic2Model: 0 }, found: 'audioFieldMic2Model', hint: /Choose mic 2/ },
+  { key: 'audioFieldMic2Mute', scene: { audioFieldMic2Model: 1 }, found: 'audioFieldMic2Mute' },
   { key: 'audioMixFallsMute', size: [700, 900], found: 'audioMixFallsMute' },
+  // An empty slot leads to the named Add effect picker. It has no setting of its own.
+  { key: 'audioFxWf2080ConverterQuantizer', size: [390, 844], found: '', option: 'Add effect to WF-2080', hint: /Add Bitcrusher to WF-2080/ },
   // The Add effect list a jump opens must not stay over the next one.
   { key: 'audioBreakRate', after: 'audioGlueMix', found: 'audioBreakRate' },
   { key: 'orreryYear', found: 'orreryEnabled', option: 'In orbit', hint: /Switch on In orbit/ },
