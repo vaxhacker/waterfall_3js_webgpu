@@ -51,6 +51,11 @@ export function setBassWave(carrier: OscillatorNode, value: number, soft = false
   let table = bank[index]
   if (!table) {
     // Match the energy of the stock saw before filtering. No DC or recorded phase.
+    // Different integer harmonics are orthogonal over one period. Each sine
+    // contributes half its squared amplitude to mean square, so RMS =
+    // ‖coefficients‖₂/√2 ≈ .552 with all partials present. At 150 Hz in 48 kHz
+    // Chrome the four tables gave that RMS but peaks from 1.23 to 2.32 before
+    // filtering. When high notes lose upper partials their RMS levels diverge.
     const scale = -0.78 / Math.hypot(...wave.harmonics)
     const sine = new Float32Array(wave.harmonics.length + 1)
     wave.harmonics.forEach((strength, i) => { sine[i + 1] = strength * scale })

@@ -33,6 +33,9 @@ const polyphony = { Koto: 13, Shamisen: 4, Flute: 1, Drum: 4 }
 const balance = { Koto: 0.164, Shamisen: 0.205, Flute: 0.23, Drum: 0.245 }
 
 function registerPitch(hz: number, steps: number) {
+  // Quantize only the stored sound. Three cells per octave put the first boundary
+  // above 220 Hz at 220 × 2^(1/6) ≈ 246.94 Hz. A 250 Hz note then borrows the 277
+  // Hz buffer and runs it at 250/277 speed. Six cells put the same note on 247 Hz.
   const octave = Math.round(steps * Math.log2(hz / 220)) / steps
   return Math.round(220 * 2 ** octave)
 }
@@ -83,6 +86,8 @@ export const createSankyoku: VoiceBuilder = ({ ctx, lead, set, gain, pan, filter
     // A pluck still to come never sounds.
     const waits = hit.at >= now, start = waits ? now : fadeFrom(now)
     if (hit.end <= start) return
+    // For a sounding string, 21 ms at τ = 2.6 ms leaves exp(−21/2.6) of the gain,
+    // about −70 dB. A strike still in the queue has no audible tail to fade.
     if (!waits) hit.choke.gain.setTargetAtTime(0, start, 0.0026)
     hit.end = start
     for (const source of hit.sources) source.stop(waits ? start : start + 0.021)
@@ -157,6 +162,8 @@ export const createSankyoku: VoiceBuilder = ({ ctx, lead, set, gain, pan, filter
       const impact = layer === 'Tsume' || layer === 'Bachi' || layer === 'Rim'
       // The shamisen's narrow skin resonances need finer sampling. All
       // pitches on a head, a rim or a plectrum share a single excitation.
+      // String pitch changes the speed of the resonant body. A pick or rim impact
+      // gets just the small speed variations from touch and velocity.
       const base = impact || drum ? 480 : registerPitch(frequency, id === 'Shamisen' ? 6 : 3)
       const source = ctx.createBufferSource()
       source.buffer = buffer(layer, base)
@@ -181,6 +188,9 @@ export const createSankyoku: VoiceBuilder = ({ ctx, lead, set, gain, pan, filter
       }
       const pitch = source.detune
       if (koto && !impact) {
+        // Detune is in cents. Doubling velocity multiplies the bend by eight. At
+        // press 100, half velocity lifts 25 cents and full velocity lifts 200, a
+        // whole tone.
         const lift = 2 * s.audioSankyokuPress * velocity ** 3
         const span = Math.min(0.55, life * 0.64, gap ? gap * 0.79 : 0.5) * (1 + 0.14 * touch + 0.13 * Math.sin(2 * string))
         pitch.setValueAtTime(0, at + span * 0.11)
