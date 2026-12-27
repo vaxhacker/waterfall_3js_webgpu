@@ -74,7 +74,8 @@ export class ParameterPicker extends LitElement {
     // An occupied exact match can leave one longer key (audioMacaw →
     // audioMacawChance). Require an explicit choice of that alternative.
     const typed = query.toLowerCase()
-    const blocked = !!typed && eligible.length === 1 &&
+    const single = eligible.length === 1 ? eligible[0] : undefined
+    const blocked = !!typed && !!single &&
       candidates.some(key => (key.toLowerCase() === typed || settingLabel(key).toLowerCase() === typed) && !this.allow(key))
     const pages = Math.ceil(eligible.length / pageSize)
     const page = Math.min(this.page ?? 0, Math.max(0, pages - 1))
@@ -86,10 +87,10 @@ export class ParameterPicker extends LitElement {
         // Enter on the neighbouring Clear button must still click it.
         const [input] = e.composedPath()
         if (e.key === 'Enter' && !e.defaultPrevented && !e.isComposing && input instanceof HTMLInputElement &&
-            query && input.value.trim() === query && eligible.length === 1) {
+            query && input.value.trim() === query && single) {
           e.preventDefault()
           e.stopPropagation()
-          if (!blocked) this.choose(choices[0]!)
+          if (!blocked) this.choose(single)
         }
       }}></search-field>
       ${query && !choices.length ? html`<small role="status">No available matches</small>` : nothing}

@@ -20,7 +20,7 @@ const family = (key: Parameter) => key === 'audioTempo' ? grain | drums
   : grainControls.has(key) ? grain : scoreInputs.has(key) ? drums : 0
 export function listensTo(base: Settings, key: Parameter) {
   const lane = base.chainLanes[key]
-  if (!lane || !(base.routes[key]! & 16) || base.routeAmounts[key]?.[16] === 0 || !scoreSource(lane)) return 0
+  if (!lane || !((base.routes[key] ?? 0) & 16) || base.routeAmounts[key]?.[16] === 0 || !scoreSource(lane)) return 0
   return grainSource(lane) ? grain : drums
 }
 const crossing = (from: number, into: number) => into && !(from & into) ? from : 0
@@ -73,7 +73,8 @@ function sequenceScores(base: Settings, upstream: number, early: MasterGroup,
   const written: Parameter[] = [], played: Parameter[] = [], armReads: Parameter[] = []
   const take = (keys: Parameter[], reads: Parameter[], deferChildren = true) => {
     for (let i = keys.length - 1; i >= 0; i--) {
-      const key = keys[i]!
+      const key = keys[i]
+      if (key === undefined) continue
       if (crossing(listensTo(base, key), family(key)) === upstream) reads.push(key)
       else if (deferChildren && pending.has(key)) written.push(key)
       else continue
@@ -142,7 +143,7 @@ export function routesFor(base: Settings, keys: readonly Parameter[]) {
       feedback.push(key)
     } else if (scoreInputs.has(key)) {
       if (lane) upstream |= crossing(lane, family(key))
-      const group = arms && arms.figure.some(t => t.key === key) ? arms.score : score
+      const group = arms?.figure.some(t => t.key === key) ? arms.score : score
       group.push(key)
     } else if (arms && key === source) arms.input.push(key)
     else direct.push(key)

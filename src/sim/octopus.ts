@@ -57,9 +57,8 @@ export function editArm(s: Settings, key: Parameter, next: MacroTarget | null): 
   const { source, targets } = s.octopus
   if (!targets.some(t => t.key === key) || (next && next.key !== key)) return {}
   const octopus = readOctopus({ source, targets: targets.flatMap(t => t.key !== key ? [t] : next ? [next] : []) })
-  if (!next) return { octopus }
-  const target = octopus.targets.find(t => t.key === key)!
-  return { octopus, [key]: targetValue(target, position(s, source), false) }
+  const target = octopus.targets.find(t => t.key === key)
+  return target ? { octopus, [key]: targetValue(target, position(s, source), false) } : { octopus }
 }
 
 /** One edit, one history entry. An explicit child edit always wins, even
