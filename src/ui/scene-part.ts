@@ -1,5 +1,6 @@
 import { LitElement, type PropertyDeclarations, type ReactiveController } from 'lit'
 import type { Parameter } from '../sim/settings'
+import { ControlScene } from './control-scene'
 import { HeldSettings } from './held-value'
 import { SceneGesture } from './scene-gesture'
 
@@ -48,4 +49,9 @@ export abstract class ScenePart extends LitElement {
   declare scene?: object | undefined
   protected readonly gestures = new SceneGesture(this)
   protected readonly hands = new SceneHands(this)
+
+  constructor() {
+    super()
+    ControlScene.connect(this)
+  }
 }

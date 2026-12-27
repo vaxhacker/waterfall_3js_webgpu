@@ -235,3 +235,26 @@ test('the shell pairs only its own live samples and hands unchanged controls to 
   frames.load(first)
   assert.equal(row.scene, undefined)
 })
+
+test('a cached control reconnects to its current editor and leaves an explicit deck alone', () => {
+  const host = new EventTarget(), frames = new ControlScene(host)
+  let controller
+  host.addController = next => { controller = next }
+  const first = {}, second = {}, local = {}
+  frames.load(first)
+  ControlScene.connect(host)
+  controller.hostConnected()
+  assert.equal(host.scene, first)
+  controller.hostDisconnected()
+  frames.load(second)
+  assert.equal(host.scene, undefined)
+  controller.hostConnected()
+  assert.equal(host.scene, second)
+  host.scene = local
+  frames.load(first)
+  frames.load(local)
+  controller.hostDisconnected()
+  controller.hostConnected()
+  frames.load(second)
+  assert.equal(host.scene, local)
+})

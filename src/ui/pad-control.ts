@@ -1,7 +1,6 @@
 import { css, type CSSResultArray, type PropertyValues } from 'lit'
 import { assignable } from '../sim/destinations'
 import type { Parameter, Settings } from '../sim/settings'
-import { ControlScene } from './control-scene'
 import { emit } from './events'
 import { GestureAxis } from './gesture-axis'
 import { ScenePart } from './scene-part'
@@ -35,7 +34,6 @@ export abstract class PadControl extends ScenePart {
   protected get dragging() { return !!this.activeDrag }
   private activeDrag?: Grip
   private binding: unknown
-  private leaveScene: (() => void) | undefined
   private readonly presses = new Set<string>()
 
   constructor() {
@@ -44,14 +42,8 @@ export abstract class PadControl extends ScenePart {
     this.addEventListener('focusout', () => this.presses.clear())
   }
 
-  override connectedCallback() {
-    super.connectedCallback()
-    if (!this.scene) this.leaveScene = ControlScene.find(this)?.follow(this)
-  }
   override disconnectedCallback() {
     this.presses.clear()
-    this.leaveScene?.()
-    this.leaveScene = undefined
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {

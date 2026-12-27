@@ -39,7 +39,6 @@ export class ParameterRoutes extends LitElement {
   }
   declare mask: number
   declare scene?: object | undefined
-  private leaveScene: (() => void) | undefined
   declare param: Parameter
   declare value: number
   declare label: string | undefined
@@ -102,13 +101,11 @@ export class ParameterRoutes extends LitElement {
     if (!this.editing || this.docked) this.stopPositioning?.()
     this.listenOutside(!!this.editing)
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    if (!this.scene) this.leaveScene = ControlScene.find(this)?.follow(this)
+  constructor() {
+    super()
+    ControlScene.connect(this)
   }
   override disconnectedCallback() {
-    this.leaveScene?.()
-    this.leaveScene = undefined
     this.retireSocket()
     this.listenOutside(false)
     this.stopPositioning?.()
