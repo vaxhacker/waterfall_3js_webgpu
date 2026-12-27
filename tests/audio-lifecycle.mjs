@@ -61,12 +61,14 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         // Never retain every note or a retired scene during a long run.
         const tracker = () => ({ steps: new WeakMap(), count: 0, missed: 0 })
         let attacks = tracker()
+        let onStartupPulse
         PulseClock.prototype.schedule = function (time, horizon, tick, swing, play) {
           step.call(this, time, horizon, tick, swing, pulse => {
             const previous = attacks.steps.get(this)
             if (previous !== undefined && pulse.step > previous + 1) attacks.missed += pulse.step - previous - 1
             attacks.steps.set(this, pulse.step)
             attacks.count++
+            onStartupPulse?.()
             play(pulse)
           })
         }
@@ -119,14 +121,35 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
           const s = liveSettings(base, { signalTime, time }, clock)
           audio.update(riverFlow(s) * (1 - s.freeze / 100), s.frameRadius, false, s, time)
         }
+        // A low count with no skipped steps can also mean the device clock
+        // barely advanced. Record both clocks and the gaps at either end.
+        const began = performance.now(), audioBegan = ctx.currentTime
+        const startup = {}
+        let lastPulse = began, longestGap = 0
+        const mark = () => ({
+          wallMs: Math.round(performance.now() - began), audioMs: Math.round((ctx.currentTime - audioBegan) * 1000),
+          pulses: attacks.count,
+        })
+        onStartupPulse = () => {
+          const now = performance.now()
+          startup.first ??= mark()
+          longestGap = Math.max(longestGap, now - lastPulse)
+          lastPulse = now
+        }
         play()
         await wait(350)
         const initial = peak()
+        startup.hide = mark()
         hide(true)
         await wait(2300)
         const background = peak()
+        startup.wake = mark()
         wake()
         await wait(150)
+        onStartupPulse = undefined
+        startup.end = mark()
+        startup.tailMs = Math.round(performance.now() - lastPulse)
+        startup.maxGapMs = Math.max(Math.round(longestGap), startup.tailMs)
         const { missed, count } = attacks
         const interruptions = []
         for (let i = 0; i < 4; i++) {
@@ -184,7 +207,7 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         await wait(100)
         const untouched = input.state
         await input.close()
-        return { soak, initial, background, count, missed, interruptions, stable, quiet,
+        return { soak, initial, background, count, missed, startup, interruptions, stable, quiet,
           dormant, contexts, permissions, untouched, state: audio.state, tempo: patch.audioTempo }
       }, { seconds: duration, steady })
       const { soak, ...summary } = result
@@ -215,7 +238,7 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
       assert.equal(result.tempo, 128)
       assert.ok(result.initial > 0.001 && result.background > 0.001)
       assert.equal(result.missed, 0)
-      assert.ok(result.count >= 18)
+      assert.ok(result.count >= 18, `Expected at least 18 startup pulses, got ${result.count}. ${JSON.stringify(result.startup)}`)
       for (const { state, seconds, peak } of result.interruptions) {
         assert.equal(state, 'running')
         assert.ok(seconds > 0.05 && peak > 0.001)
