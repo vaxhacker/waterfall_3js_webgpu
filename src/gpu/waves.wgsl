@@ -47,6 +47,9 @@ fn address(p:vec2i)->vec2i {
 fn neighbors(p:vec2i,d:vec2i,center:f32,hasBed:bool)->vec2f {
   let a=address(p+d);
   if(hasBed && ground(a)>u.forcing.w){return vec2f(center);}
+  // A one-cell wall blocks the far sample too. At C = 0.5 and 500 mN/m, a bump two
+  // cells away moved this cell by -1% of the bump in a free step and by zero with
+  // that wall.
   let b=address(p+2*d);
   let n=i32(u.mesh.x);
   let near=src[a.y*n+a.x].x;
@@ -72,6 +75,10 @@ fn drift(p:vec2i,center:vec2f,coord:vec2f,q:vec2f,radius:f32,t:f32,flow:f32)->ve
                          u.hydraulics.z,u.extent.z,u.vortex,u.surface.z,u.surface.w);
   let cells=travel*(u.hydraulics.y*u.mesh.y*u.mesh.x/u.extent.x);
   // Give the center at least 5% of the weight even on the finest grid.
+  // The three weights are 1−wx−wy, wx and wy. Limiting |x|+|y| to .95 leaves at
+  // least 5% in the centre even on a diagonal. At .7 cells per step, clear water
+  // downstream received 70% of a raft's foam before decay and kept its 75% liquid
+  // fraction.
   let w=abs(cells)/max(1.,dot(abs(cells),vec2f(1./.95)));
   let dir=vec2i(sign(cells));
   let west=upstream(p-vec2i(dir.x,0),center);
@@ -120,6 +127,8 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
     if(abs(q.x)<1.14 && abs(q.y)*u.axis.z<2.6){
       let flights=frame.transfer.z+(t-frame.beads.y)*frame.transfer.w;
       let phase=clockPaced(Fallen(1.-flights,1.,-frame.beads.x),1.18);
+      // WaveGrid stores σ/12500. The factor here recovers σ/485 before taking the
+      // square root, so 485 mN/m already gives the maximum neck weight.
       let tension=sqrt(clamp(u.forcing.z*(12500./485.),0.,1.));
       let pack=vec4f(frame.section.xy,frame.section.z*tension,frame.section.w);
       let offset=landing(coord+vec2f(0.,.12),u.input.y,u.input.z,u.input.w,u.span,u.axis);
@@ -139,6 +148,10 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
     if(flow>0.){impact=max(impact,sidePressure(q,radius,u.axis,u.jets,t,u.rockLand).x);}
     runoff=rockPressure(coord,u.axis,u.jets,t,u.rockLand).x;
   }
+  // Along one axis 4*lap - far has weights [-1, 4, -6, 4, -1]. Even a parabola
+  // cancels. Two patterns with the same lap can give different kicks. Alternating
+  // columns give -16h, while cos(π(x+y)/2) gives -8h at a crest. With C = 0.5 and
+  // 500 mN/m, a free step from rest left -0.16h and -0.08h respectively.
   var v=prev.y+(lap+u.forcing.z*(4.*lap-far))*u.mesh.z/dt;
   v+=flow*u.extent.w*impact*pulse.y*dt*18.;
   v+=runoff*u.extent.w*pulse.y*dt*18.;
@@ -157,6 +170,8 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   // films rupture at a crest. Below the breaking threshold a transported
   // raft retains the authored exponential lifetime exactly.
   let exposed=1.-clamp(carried.y/max(1.e-6,carried.x),0.,1.);
+  // Since .00576 = 72/12500, fragile = 72/(72+σ) with σ in mN/m. At 72 the exposed
+  // film gets half the zero-tension rupture rate.
   let fragile=.00576/(.00576+u.forcing.z);
   let rupture=1.78*fragile*exposed*rising*curvature*u.surface.w;
   let remainder=carried.x*exp(-dt*(1./u.hydraulics.x+rupture));
@@ -179,12 +194,20 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
             +transfer(p-d.yx,hit,ds,width2,center,hasBed)+transfer(p+d.yx,hit,ds,width2,center,hasBed);
     // Match the center speed of a resolved strike. Spread sub-cell
     // impulses across a cell without magnifying tiny rain impacts.
+    // For a hit on a grid point the four differences sum to -4(1 -
+    // exp(-ds²/width²)). That cancels the denominator. A radius of ds/2 gives
+    // -0.45 times the hit strength before damping. Half a cell off in both axes
+    // gives about -0.187 at each nearest point.
     let response=min(1.,1.8*r2/width2)/max(1.e-6,4.*(1.-exp(-ds*ds/width2)));
     v+=hit.z*lift*response;
     foam+=exp(-distance2/r2)*abs(hit.z)*.53*u.bubble.x*u.surface.x;
   }
   // Exact solution of a wetting/drying film over this substep.
   let rate=frame.world.z+frame.world.w;
+  // For wetness w, dw/dt = rain(1−w) − drying·w. The distance from rain/rate
+  // decays as exp(−rate·dt). Rounding to 16 bits can stop a slow change. With no
+  // rain or foam, drying=.075/s and dt=1/120 s, code 801 drops to 800, but 800
+  // loses less than half a code and rounds back to itself.
   let saturationFilm=frame.world.w/max(.000001,rate);
   let remaining=mix(saturationFilm,rockWetness(prev.w),exp(-dt*rate));
   let wet=max(remaining,min(1.,foam*2.));
@@ -196,6 +219,11 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
     return;
   }
   let edge=select(smoothstep(.39,.5,max(abs(coord.x),abs(coord.y-u.extent.y))/u.extent.x),0.,frame.world.x==2. || frame.world.x==4.);
+  // The damping coefficient is per second. Exponentials over successive substeps
+  // multiply to the same decay over a whole tick. The extra edge loss absorbs waves
+  // approaching the walls.
   v*=exp(-dt*(u.mesh.w+edge*7.));
+  // Only the height is clipped. A checkerboard pushed past the stability limit can
+  // keep gaining speed even while every visible crest stops at 0.65 m.
   dst[idx]=vec4f(clamp(prev.x+dt*v,-0.65,0.65),v,min(1.,foam),foamState(wet,liquid));
 }
