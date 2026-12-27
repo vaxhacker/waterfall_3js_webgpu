@@ -21,7 +21,8 @@ async function checkEffectPreviews(page, picker, trigger) {
       await page.setViewportSize({ width, height })
       await trigger.click()
       const sample = picker.locator('app-preview')
-      const menu = picker.locator('#picker')
+      // The preview can contain its own closed model pickers.
+      const menu = picker.locator('#picker:popover-open')
       const panel = await menu.boundingBox()
       const anchor = await trigger.boundingBox()
       assert.ok(
