@@ -432,6 +432,28 @@ test('Waterway matches both ends independently and leaves the river on the share
   }
 })
 
+test('a curved steel gate carries its plate behind each vertical bar', () => {
+  const s = { ...defaults, riverEnabled: true, waterwayEntry: 'Steel floodgate', waterfallShape: 'Horseshoe', fallStrength: 100 }
+  const plate = [], bars = new Map()
+  m.waterway(s, (a, b, c, _, finish) => {
+    const corners = [a, b, c]
+    if (finish === 103 && corners.every(([, y]) => y > .5)) plate.push(...corners)
+    if (finish !== 102 || !corners.every(([, y]) => y > .5 && y < 1.9)) return
+    const xs = corners.map(([x]) => x), centre = (Math.min(...xs) + Math.max(...xs)) / 2
+    if (Math.max(...xs) === Math.min(...xs)) return
+    const depths = bars.get(centre) ?? []
+    depths.push(...corners.map(([, , z]) => z))
+    bars.set(centre, depths)
+  })
+  assert.equal(bars.size, 9)
+  // All these corners use the same live channel transform. The plate must
+  // run through each bar, even before a change of lip width or curvature.
+  for (const [centre, depths] of bars) {
+    assert.ok(plate.some(([x, , z]) => Math.abs(x - centre) < .0001 &&
+      z > Math.min(...depths) && z < Math.max(...depths)), `bar at ${centre}`)
+  }
+})
+
 test('all 392 Waterway combinations survive editing and produce finite geometry with distinct terrain keys', () => {
   const keys = new Set()
   for (const destination of m.destinations) for (const source of [...m.rivers, 'Hidden']) for (const entry of m.entrances) {
