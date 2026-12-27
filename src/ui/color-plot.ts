@@ -29,6 +29,9 @@ function contours(s: GradeSettings, shape: number[]) {
     const center = s[`eq${id}Center`]
     const radius = s[`eq${id}Width`] / 2
     const soft = radius * Math.max(0.00001, s[`eq${id}Feather`] / 100)
+    // At 359.5° with width 2°, full feather and Q = 1, the nearest whole degrees
+    // on both sides have weight 0.5. Sampling the center explicitly keeps the peak
+    // at 1.
     points.add(center)
     for (let i = 0; i <= 6; i++) {
       const span = radius - (soft * i) / 6
@@ -187,6 +190,9 @@ export class ColorPlot extends LitElement {
     const cached = this.geometry
     if (!cached || shape.some((value, i) => value !== cached.shape[i])) this.geometry = contours(s, shape)
     const { x, traces } = this.geometry!
+    // Two 50% mixes leave a quarter of the plotted excursion. A full +3 EV peak
+    // then sits at y = 50 − 35/4 = 41.25. The chart shows dial response. The
+    // shader applies EQ in stops and blends the result in light.
     const mix = s.gradeBypass ? 0 : (s.eqMix * s.gradeMix) / 10000
     const sum = new Float32Array(x.length)
     const shapes = traces.map(({ id, weights, path }) => {

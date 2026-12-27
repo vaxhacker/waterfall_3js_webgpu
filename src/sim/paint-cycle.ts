@@ -151,6 +151,9 @@ function wrap(n: number) {
  * a rate or tempo changes. Snapshot tuples are immutable across Photo forks. */
 export function advanceInks(s: InkSettings & { tempo: number }, dt: number, turns: InkTurns): InkTurns {
   if (dt === 0 || s.paletteIndexed <= 0) return turns
+  // At −1/4 turn per beat, half a second at 120 BPM moves back 1/4 turn. The next
+  // half second at 60 BPM moves back just 1/8. From zero, subtracting floor in
+  // wrap leaves the phase at 5/8.
   const span = dt * (s.paletteSync ? s.tempo / 60 : 1)
   return [
     wrap(turns[0] + s.paletteSpeedA * span),
@@ -168,9 +171,14 @@ export function inkRanges(s: InkSettings, turns: InkTurns) {
     const b = Math.round((s[`paletteEnd${lane}`] * last) / 100)
     const phase = wrap(turns[i]! + s[`palettePhase${lane}`] / 100)
     const length = Math.abs(a - b)
+    // Five inks have four gaps between the endpoints. A pendulum traverses four
+    // gaps each way. A loop has a fifth gap from last to first. Swapping Start and
+    // End preserves the motion because only their distance enters here.
     const shift = s[`paletteFold${lane}`] ? (1 - Math.abs(phase * 2 - 1)) * length : phase * (length + 1)
     const step = Math.floor(shift)
     const fade = s.paletteSlew / 100
+    // Fade occupies the end of each step. With 50% slew, phase 0.75 within a step
+    // is halfway through the fade, so neighboring inks contribute equally.
     const blend = fade <= 0 ? 0 : Math.max(0, 1 - (1 - (shift - step)) / fade)
     return [Math.min(a, b), Math.max(a, b), step, blend] as const
   })
@@ -198,6 +206,9 @@ export function inkPair(
   ranges: ReturnType<typeof inkRanges>,
   index: number,
 ): readonly [number, number, number] {
+  // Each range alone permutes its inks. Overlap can duplicate an ink. If A
+  // advances 0…4 by one and B holds 1…3 still, the visible indices are [1, 1, 2,
+  // 3, 0].
   for (let i = ranges.length - 1; i >= 0; i--) {
     const [first, last, offset, blend] = ranges[i]!
     if (first === last || index < first || index > last) continue

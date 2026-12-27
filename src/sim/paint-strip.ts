@@ -25,6 +25,9 @@ export function inkStrip(s: GradeSettings, turns: InkTurns) {
   const rgb = new Color()
   return swatches.map((c, i) => {
     const [a, b, t] = inkPair(channels, i)
+    // At a loop seam halfway from white to black, the linear channels are 0.5.
+    // Encoding for display gives #bcbcbc. A 50% indexed mix over a black base
+    // halves the light again to 0.25, or #898989.
     rgb.lerpColors(swatches[a]!, swatches[b]!, t)
     return rgb.lerp(c, 1 - s.paletteIndexed / 100).getHex()
   })
