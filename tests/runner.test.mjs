@@ -9,7 +9,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
-import { cpuLanes, requireTestSlot } from './cores.mjs'
+import { cpuLanes } from './cores.mjs'
 import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
@@ -158,8 +158,7 @@ test('the CPU suite budget respects the assigned cores and its own override', ()
   assert.ok(redwoodLanes <= cpuLanes() && redwoodLanes <= 4)
 })
 
-// These tiny subprocesses exercise the CLI with temporary tests. Give
-// them a private workstation config, never the parent's queue ticket.
+// Keep the CLI fixtures separate from the parent test process.
 function fixtureEnv(cwd) {
   const env = { ...process.env, XDG_CONFIG_HOME: resolve(cwd, 'config'), CASCADE_TEST_WORKERS: '1' }
   for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN', 'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
@@ -241,18 +240,20 @@ test('long gallery workers fit in the same budget as the other tests', async () 
   }
 })
 
-test('a shared workstation stops unqueued broad runs before workers start', async t => {
-  await mkdir('.cache', { recursive: true })
-  const config = await mkdtemp('.cache/slot-')
-  t.after(() => rm(config, { recursive: true, force: true }))
-  const env = { XDG_CONFIG_HOME: config }
-  assert.doesNotThrow(() => requireTestSlot(env))
-  assert.throws(() => requireTestSlot({ ...env, WATERFALL_REQUIRE_QUEUE: '1' }), /waterfall-check release/)
-  await mkdir(config + '/waterfallsim')
-  await writeFile(config + '/waterfallsim/require-test-queue', '')
-  assert.throws(() => requireTestSlot(env), /waterfall-check release/)
-  assert.throws(() => requireTestSlot({ ...env, WATERFALL_CHECK_RUNNING: ' ' }), /waterfall-check release/)
-  assert.doesNotThrow(() => requireTestSlot({ ...env, WATERFALL_CHECK_RUNNING: 'queued' }))
+test('old workstation settings cannot prevent a direct test run', async t => {
+  const cwd = await temporaryRunner(t)
+  const file = 'tests/direct.test.mjs'
+  await writeFile(resolve(cwd, file), "import { test } from 'node:test'; test('direct run', () => {})")
+  const env = fixtureEnv(cwd)
+  await mkdir(resolve(env.XDG_CONFIG_HOME, 'waterfallsim'), { recursive: true })
+  await writeFile(resolve(env.XDG_CONFIG_HOME, 'waterfallsim/require-test-queue'), '')
+  for (const vars of [env, { ...env, WATERFALL_REQUIRE_QUEUE: '1' }]) {
+    const run = spawnSync(process.execPath, [runner, '--cpu', file], {
+      cwd, env: vars, encoding: 'utf8', timeout: 20000,
+    })
+    assert.equal(run.status, 0, run.stderr + run.stdout)
+    assert.equal(run.stdout.match(/^ok 1 - direct run$/gm)?.length, 1)
+  }
 })
 
 test('a single CPU pool retains all file groups, name filters and isolated timing tests', async () => {
@@ -486,7 +487,7 @@ test('a Node 20 stack supplies a missing failure location only once', async () =
   assert.deepEqual(preview, [[1, 'not ok 1 - old'], [1, 'location: ' + path], [2, 'not ok 2 - new'], [2, 'location: fn.mjs:1:2']])
 })
 
-test('the workstation guard runs before Chrome, Dawn or another survey worker starts', async t => {
+test('Chrome, Dawn and the survey start directly with legacy workstation settings', async t => {
   await mkdir('.cache', { recursive: true })
   const dir = await mkdtemp('.cache/guard-')
   t.after(() => rm(dir, { recursive: true, force: true }))
@@ -500,15 +501,12 @@ test('the workstation guard runs before Chrome, Dawn or another survey worker st
     "import { launchChrome } from './tests/launch-chrome.mjs'",
     "import { nativeGpu } from './tests/native-gpu.mjs'",
     "import { redwoodSurvey } from './tests/redwood-survey.mjs'",
-    "import { redwoodLanes } from './tests/test-plan.mjs'",
     'const options = { channel: "stub" }',
     'let launches = 0',
     'chromium.launch = input => { launches++; return input }',
-    'assert.throws(() => launchChrome(options), /waterfall-check release/)',
     'assert.equal(launches, 0)',
-    'assert.throws(() => nativeGpu(), /waterfall-check release/)',
-    'if (redwoodLanes > 1) await assert.rejects(redwoodSurvey("no-module"), /waterfall-check release/)',
-    'process.env.WATERFALL_CHECK_RUNNING = "child"',
+    'const empty = "data:text/javascript," + encodeURIComponent("export const presets = [], treeLooks = {}")',
+    'assert.deepEqual(await redwoodSurvey(empty), [])',
     'assert.equal(launchChrome(options), options)',
     'assert.equal(launches, 1)',
     'assert.deepEqual(nativeGpu(["stub"]), { gpu: { options: ["stub"] }, globals: { marker: true } })',
@@ -520,24 +518,23 @@ test('the workstation guard runs before Chrome, Dawn or another survey worker st
   assert.equal(result.status, 0, result.stderr + result.stdout)
 })
 
-test('the relocated surface study loads both gallery imports before the queue check', async t => {
+test('the relocated surface study resolves gallery imports before checking the image size', async t => {
   await mkdir('.cache', { recursive: true })
   const cwd = await mkdtemp('.cache/pan-probe-')
   t.after(() => rm(cwd, { recursive: true, force: true }))
   await mkdir(resolve(cwd, '.cache'))
-  const env = { ...process.env, WATERFALL_REQUIRE_QUEUE: '1' }
-  delete env.WATERFALL_CHECK_RUNNING
-  delete env.NODE_TEST_CONTEXT
+  const env = fixtureEnv(cwd)
   const study = resolve('reports/evidence/surface-pan.mjs')
-  const probe = spawnSync(process.execPath, [study], { cwd, env, encoding: 'utf8', timeout: 20000 })
+  // Use an invalid width to stop after import resolution and before drawing.
+  const probe = spawnSync(process.execPath, [study, '--width=129'], { cwd, env, encoding: 'utf8', timeout: 20000 })
   assert.equal(probe.status, 1, probe.stderr + probe.stdout)
-  assert.match(probe.stderr, /waterfall-check release/)
+  assert.match(probe.stderr, /Use a width divisible by 64/)
   const files = await readdir(resolve(cwd, '.cache'), { recursive: true })
   assert.ok(files.some(name => name.startsWith('surface-pan-')))
   assert.equal(files.some(name => name.endsWith('driver.mjs')), false)
 })
 
-test('test and review scripts share the guarded Chrome and Dawn launchers', async () => {
+test('test and review scripts share the Chrome and Dawn launchers', async () => {
   for (const directory of ['build', 'tests', 'docs', 'reports']) {
     for (const name of await readdir(directory, { recursive: true })) {
       if (!name.endsWith('.mjs')) continue

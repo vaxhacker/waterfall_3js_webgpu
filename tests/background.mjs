@@ -1,7 +1,5 @@
 import { availableParallelism, constants, getPriority, setPriority } from 'node:os'
-import { limitTestCores, requireTestSlot } from './cores.mjs'
-
-requireTestSlot()
+import { limitTestCores } from './cores.mjs'
 
 // All test browsers share a CPU budget. Only --background also changes
 // scheduling priority. Development and production builds skip this module.
