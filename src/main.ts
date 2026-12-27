@@ -603,6 +603,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private colorOpen = false
   private timelineOpen = false
   private colorPicking: ColorPick | 'dye' | { pigment: Pigment } | {lens: 'focus'|'macro'} | undefined
+  // Every K0LORS panel has its own selected band, tint, stop and material.
+  private pickSource: { editor: ColorConsole; owner: SceneOwner } | undefined
   private pickDestination = ''
   private lastRamp: readonly string[] | undefined
   private lastColor: string | undefined
@@ -653,7 +655,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private lastMark: Reading['world']
   private toggleProbe = () => {
     this.looked?.()
-    const returnToColor = typeof this.colorPicking === 'string' && this.colorPicking !== 'dye'
+    const desk = typeof this.colorPicking === 'string' && this.colorPicking !== 'dye'
+      ? this.pickSource?.editor : undefined
+    this.pickSource = undefined
     const previous = this.probeReturn
     this.probeReturn = undefined
     this.pinned = this.pinning = false
@@ -678,9 +682,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.popup = null
     this.updateLayout()
     void this.updateComplete.then(() => {
-      const desk = this.renderRoot.querySelector<ColorConsole>('color-console')
       if (this.probing || this.popup || this.hiddenUI || this.presenting) return
-      if (returnToColor && desk) desk.focusPick()
+      if (desk?.isConnected) desk.focusPick()
       else (previous?.isConnected && previous.getClientRects().length ? previous : this.canvas).focus({ preventScroll: true })
     })
   }
@@ -761,18 +764,23 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (this.probing) this.unpin()
     else this.toggleProbe()
     this.colorPicking = event.detail
-    const editor=event.currentTarget as ColorConsole
+    const editor = event.currentTarget as ColorConsole
+    this.pickSource = { editor, owner: this.sceneOwner }
     this.pickDestination = editor.pickHint
     this.requestUpdate()
   }
   private async sendColorSample(transfer: ProbeTransfer) {
+    const source = this.pickSource
+    if (this.probing) this.toggleProbe()
+    // A scene change or a scrolled-away embed may have retired the picker.
+    if (!source?.editor.isConnected || source.owner !== this.sceneOwner) return
     this.lastColor = transfer.hex
     this.lastRamp = transfer.ramp
-    if (this.probing) this.toggleProbe()
-    const editor = await this.showColor()
-    await editor?.receiveProbe(transfer)
-    await editor?.updateComplete
-    editor?.focusPick()
+    const { editor } = source
+    const zone = transfer.target === 'zone' && editor.sampleZone
+    await editor.receiveProbe(zone ? { ...transfer, zone } : transfer)
+    await editor.updateComplete
+    if (editor.isConnected) editor.focusPick()
   }
   private pointProbe = (e: PointerEvent) => {
     if (this.probing && !this.hiddenUI && !this.pinning) this.probe?.pointer(e)
@@ -2093,9 +2101,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
             this.hint(ramp ? 'Dye pigments sampled' : `Pigment ${pigment} · ${hex}`)
             return
           }
-          const sample=box.transfer(r,this.colorPicking)
-          const zone=sample.target==='zone'?this.renderRoot.querySelector<ColorConsole>('color-console')?.sampleZone:undefined
-          void this.sendColorSample(zone?{...sample,zone}:sample)
+          void this.sendColorSample(box.transfer(r, this.colorPicking))
           return
         }
         this.lastMark = r.world
@@ -2614,10 +2620,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (this.lab.sim.paused !== (detail === 'pause')) this.pause()
     this.lab.invalidate()
     this.requestUpdate()
-  }
-  private async showColor() {
-    const panel = await this.showStudio('color')
-    return panel?.querySelector<ColorConsole>('color-console')
   }
   private jumpInto(id: StudioId, field: Field | null, reveal: (panel: StudioWindow | null, field: Field) => Promise<Landing> | undefined) {
     return this.runJump(id, async (current) => {
