@@ -572,10 +572,10 @@ export async function checkLiveProbe(page) {
   })
   await pick()
   await page.mouse.move(landmarks.Plants.u, landmarks.Plants.v)
-  await page.waitForFunction(({ u, v }) => {
-    const r = document.querySelector('cascade-lab').reading
+  await page.waitForFunction(({ box, u, v }) => {
+    const r = box.reading
     return r?.materials && Math.abs(r.x * innerWidth - u) < 1 && Math.abs(r.y * innerHeight - v) < 1
-  }, landmarks.Plants)
+  }, { box: await probe.elementHandle(), ...landmarks.Plants })
   const measured = await probe.evaluate((el) => el.reading.materials)
   console.log('Live vegetation coverage', measured)
   assert.ok(measured.some(({ zone, amount }) => zone === 'Plants' && amount > 0))

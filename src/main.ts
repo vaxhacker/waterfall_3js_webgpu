@@ -6,6 +6,7 @@ import './ui/event-capture'
 import { Devices, keySource, sourceLabel } from './controls/devices'
 import type { BindingHost } from './controls/profiles'
 import { defaults as factoryRoutes, label as targetName, type Command } from './controls/bindings'
+import { ProbeSession } from './ui/probe-session'
 import { toolPointer } from './ui/tool-pointer'
 import { waitPointer } from './ui/wait-pointer'
 import { ClickMapping } from './ui/click-mapping'
@@ -452,25 +453,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (x !== undefined && y !== undefined) shell.renderRoot.querySelector<SceneLoupe>('scene-loupe')?.aimAt(x, y)
     },
     look(x, y, signal) {
-      if (signal?.aborted) return Promise.resolve(undefined)
-      if (shell.probing) return Promise.reject(Error('The person is using Probe. Try again when it is closed.'))
-      shell.looked?.()
-      return new Promise((resolve) => {
-        const cancel = () => finish()
-        const late = setTimeout(cancel, 8000)
-        const finish = (reading?: Reading) => {
-          if (shell.looked !== finish) return
-          clearTimeout(late)
-          signal?.removeEventListener('abort', cancel)
-          shell.looked = undefined
-          shell.lab.probe = undefined
-          resolve(reading)
-        }
-        shell.looked = finish
-        signal?.addEventListener('abort', cancel, { once: true })
-        shell.lab.probe = { x, y, commit: true }
-        shell.lab.invalidate()
-      })
+      return shell.probeSession.look(x, y, shell.probing, signal)
     },
     get clock() {
       const { sim, audio, camera } = shell.lab
@@ -536,8 +519,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     },
   }))(this)
   private agentTools: AbortController | undefined
-  /** Answers an agent that asked what is at a point of the picture. */
-  private looked: ((reading?: Reading) => void) | undefined
   private get view(): View {
     const { target } = this.lab.camera, { yaw, pitch, radius } = this.lab.camera.whereabouts(this.lab.live)
     const degrees = (angle: number) => Number((angle * 180 / Math.PI).toFixed(2))
@@ -772,9 +753,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (paused && !this.tour.held) this.holdTour()
     } else if (this.tour && this.tour.held !== (action === 'pause')) this.holdTour()
   }
-  private pinned = false
-  private pinnedScene = -1
-  private pinning = false
+  private readonly probeSession = new ProbeSession(this.lab, () => this.requestUpdate())
   private previousTool?: Lab['tool']
   private probeReturn: HTMLElement | undefined
   private get probe() {
@@ -782,24 +761,19 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private aimFocus = () => this.canvas.focus({ preventScroll: true })
   private unpin = () => {
-    this.pinned = false
-    this.pinning = false
-    this.reading = undefined
+    this.probeSession.clear()
     this.lab.probe = this.probe?.reset()
     this.aimFocus()
     this.requestUpdate()
   }
   private probing = false
-  private reading: Reading | undefined
-  private lastMark: Reading['world']
   private toggleProbe = () => {
-    this.looked?.()
     const desk = typeof this.colorPicking === 'string' && this.colorPicking !== 'dye'
       ? this.pickSource?.editor : undefined
     this.pickSource = undefined
     const previous = this.probeReturn
     this.probeReturn = undefined
-    this.pinned = this.pinning = false
+    this.probeSession.clear()
     this.colorPicking = undefined
     this.probing = !this.probing
     if (this.probing) {
@@ -817,7 +791,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.lab.tool=this.previousTool
     }
     this.lab.probe = this.probing ? { x: 0.5, y: 0.5 } : undefined
-    this.reading = undefined
     this.popup = null
     this.updateLayout()
     void this.updateComplete.then(() => {
@@ -922,15 +895,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (editor.isConnected) editor.focusPick()
   }
   private pointProbe = (e: PointerEvent) => {
-    if (this.probing && !this.hiddenUI && !this.pinning) this.probe?.pointer(e)
+    if (this.probing && !this.hiddenUI && !this.probeSession.pinning) this.probe?.pointer(e)
   }
   private inspectPoint = (e: CustomEvent<ProbeRequest | undefined>) => {
-    if (this.pinned) {
-      this.pinned = false
-      this.requestUpdate()
-    }
-    this.lab.probe = e.detail ?? undefined
-    this.pinning = !!e.detail?.commit
+    this.probeSession.inspect(e.detail)
   }
   /** The button last pressed with a pointer. Any key turns :focus-visible on
    * in Chrome, so that cannot tell a clicked button from one reached by Tab. */
@@ -2320,7 +2288,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.addEventListener('scene-picture', this.requestPicture)
     this.addEventListener('read-mark', (e) => {
       const read = (e as CustomEvent<(point: Reading['world']) => void>).detail
-      read(this.lastMark)
+      read(this.probeSession.lastMark)
     })
     this.addEventListener('prepare-zones', (e) => this.lab.prepareZones((e as CustomEvent<string>).detail))
     this.addEventListener('prepare-rocks', () => this.lab.prepareRocks())
@@ -2369,21 +2337,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.readControls = this.readControls
     this.lab.holdsCamera = this.holdsCamera
     this.lab.awaitsChoice = this.awaitsChoice
-    this.lab.onProbeReset = (reason) => {
-      this.looked?.()
-      if (!this.probing) return
-      const point = this.probe?.reset()
-      if (reason === 'scene' && this.pinned) this.lab.probe = point
-      this.pinned = this.pinning = false
-      this.reading = undefined
-      this.requestUpdate()
-    }
+    this.lab.onProbeReset = (reason) => this.probeSession.reset(reason, this.probing, () => this.probe?.reset())
     this.lab.onReading = (r) => {
-      if (this.looked) return this.looked(r)
-      if (this.pinned) return
       const box = this.probe
-      if (this.pinning) {
-        if (!r.commit) return
+      const action = this.probeSession.accept(r, this.colorPicking === 'dye' || !!(this.colorPicking && box))
+      if (action === 'sample') {
         if (this.colorPicking === 'dye') return this.placeDye(r.dye)
         if (this.colorPicking && box) {
           if (typeof this.colorPicking === 'object') {
@@ -2399,15 +2357,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
           void this.sendColorSample(box.transfer(r, this.colorPicking))
           return
         }
-        this.lastMark = r.world
-        this.pinned = true
-        this.pinnedScene = this.lab.index
-        this.pinning = false
-        this.lab.probe = undefined
-        this.requestUpdate()
       }
-      this.reading = r
-      if (box) box.reading = r
+      if (action === 'display' && box) box.reading = r
     }
     this.lab.chain.addEventListener('status', () => {
       this.tour?.disarm()
@@ -2435,7 +2386,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         if (this.broadcast.failed) this.hint(this.broadcast.message, 'Warning')
         warmFonts()
       }
-      if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
+      if (this.probeSession.pinned && !this.probeSession.pinnedHere) this.unpin()
       this.achievements.follow(this.lab.glance)
       this.achievements.warm(this.lab.sim.hearth)
       this.requestUpdate()
@@ -3653,7 +3604,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.probe && e.composedPath().includes(this.probe)) {
       if (!target.matches(':open')) {
         e.preventDefault()
-        if(this.pinned)this.unpin()
+        if(this.probeSession.pinned)this.unpin()
         else this.toggleProbe()
       }
       return
@@ -3672,7 +3623,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.readHelp('Controls')
         return
       }
-      if (this.pinned) this.unpin()
+      if (this.probeSession.pinned) this.unpin()
       else if (this.probing) this.toggleProbe()
       else if (!this.popup && !this.hiddenUI && !this.presenting && this.apps.has('loupe') && this.foreground === 'loupe') this.toggleStudio('loupe')
       else if (this.magnifying && !this.popup) this.toggleLoupe()
@@ -4137,8 +4088,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
           this.lastRamp = e.detail.ramp
           this.requestUpdate()
         }}
-        .pinned=${this.pinned && this.pinnedScene === lab.index}
-        .reading=${this.reading} .base=${this.editable} .endpoint=${lab.crossfader?.side}
+        .pinned=${this.probeSession.pinnedHere}
+        .reading=${this.probeSession.reading} .base=${this.editable} .endpoint=${lab.crossfader?.side}
         .settings=${lab.crossfader ? editFrame() : now.live}
         .playing=${lab.audio.state === 'running'} .paused=${sim.paused} .listen=${lab.audio.monitor}
         @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
