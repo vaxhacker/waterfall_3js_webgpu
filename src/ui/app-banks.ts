@@ -39,7 +39,7 @@ import { beatPresets } from '../sim/rhythm'
 import { sankyokuPresets } from '../sim/sankyoku-design'
 import { saverPrograms } from '../sim/saver-programs'
 import { scripturePresets } from '../sim/scripture-design'
-import { synthPatterns, synthPresets } from '../sim/sequencer'
+import { synthPatterns, synthPresets, tinyAcidVoice } from '../sim/sequencer'
 import type { Settings } from '../sim/settings'
 import { skipRecipes } from '../sim/skipping'
 import { icePrograms, skyboxPrograms, airPrograms, sunlightPrograms } from '../sim/skybox-programs'
@@ -154,9 +154,9 @@ export const appBanks = {
   tekher: { recipes: tekherPresets, level: 'audioTekher' },
   synth: {
     recipes: Object.entries(synthPresets).map(([name, patch]) => ({
-      name, patch, group: synthPatterns[patch.audioSynthPattern]?.acid ? 'Acid generator' : 'Bass and keys',
+      name, patch: { ...patch, ...tinyAcidVoice }, group: synthPatterns[patch.audioSynthPattern]?.acid ? 'Acid' : 'Classic',
     })).sort((a, b) => a.group.localeCompare(b.group)),
-    level: 'audioSynth', preserve: ['audioSynth', 'audioSynthWave'],
+    level: 'audioSynth', preserve: ['audioSynth', 'audioSynthWave', 'audioSynthWidth'],
   },
   steel: { recipes: steelPresets, level: 'audioSteel' },
   didgeridoo: { recipes: dronePresets, level: 'audioDidgeridoo' },

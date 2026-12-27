@@ -1,27 +1,23 @@
 import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { synthAdvice, synthControls, synthPatterns, synthReader, synthTrigger } from '../sim/sequencer'
-import { arrive, silent } from '../sim/arrival'
+import { synthAdvice, synthPatterns, synthReader, synthTrigger, tinyAcidVoice } from '../sim/sequencer'
 import { bassWaveIndex, bassWaves } from '../sim/bass-waves'
 import { HeldSettings } from './held-value'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { InstrumentPanel } from './instrument-panel'
-import { matchesRecipe, prepareRecipe } from './recipes'
 import { RotaryDrag } from './rotary'
-import { counted } from './sharing-text'
 import { VisibleMeter } from './visible-meter'
 import { phraseGraphic, stepLights } from './synth-phrase'
 import styles from './styles/synth-studio.css'
 
-const presetTip = 'Pick a sound and its groove together. Keep your bass wave, level and mixer settings.'
-const surpriseTip = 'Try new notes and keep the dials where they are. Tap Back for the previous groove.'
-// Keep the sound recognizable after a remix, but let the picker recall
-// the unedited version. Only an exact preset match selects its menu item.
-const sounds = appBanks.synth.recipes.map(item => prepareRecipe(item, undefined,
-  [...appBanks.synth.preserve, 'audioSynthPattern', 'audioSynthSeed', 'audioSynthRests', 'audioSynthSlides', 'audioSynthAccents']))
-type Groove = { audioSynthPattern: number; audioSynthSeed: number }
+const presetTip = 'Choose a sound with its own pattern. Keep your wave, level and mixer settings.'
+const names = synthPatterns.map(({ name }) => name.replace('Acid · ', ''))
+// Search can still reach individual saved automation targets without putting
+// a second set of controls on the instrument.
+const sceneFields = ['audioSynthSeed', 'audioSynthRests', 'audioSynthSlides', 'audioSynthAccents',
+  'audioSynthKeys', 'audioSynthWidth', 'audioSynthWow'] as const
 // The mascot watches the sounding step. Its eyes stay still when paused
 // and for users who prefer reduced motion.
 const mascot = html`<svg viewBox="0 0 88 68" aria-hidden="true" class="frog">
@@ -48,34 +44,6 @@ export class SynthStudio extends InstrumentPanel {
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly meter: VisibleMeter
   private last = -1
-  private previous: { scene: object | undefined; before: Groove; after: Groove } | undefined
-
-  private surprise() {
-    const s = this.own
-    const { audioSynthPattern, audioSynthSeed } = s
-    const before = { audioSynthPattern, audioSynthSeed }
-    const index = Math.round(audioSynthPattern)
-    const pattern = synthPatterns[index] ?? synthPatterns[0]
-    // A fresh bass line for the four generators. Otherwise try another
-    // score with the same oscillator and envelope, skipping the current one.
-    let change: Partial<Groove>
-    if (pattern.acid) {
-      const max = synthControls.audioSynthSeed[2]
-      change = { audioSynthSeed: 1 + (Math.round(audioSynthSeed) + Math.floor(Math.random() * (max - 1))) % max }
-    } else {
-      const choices = synthPatterns.flatMap((p, i) =>
-        i !== index && !p.acid && !!p.soft === !!pattern.soft ? [i] : [])
-      const next = choices[Math.floor(Math.random() * choices.length)]
-      if (next === undefined) return
-      change = { audioSynthPattern: next }
-    }
-    this.previous = { scene: this.scene, before, after: { ...before, ...change } }
-    this.tune(silent(s, 'audioSynth') ? arrive(s, 'audioSynth', '', change, true, this.scene) : change)
-  }
-
-  private back() {
-    if (this.previous) this.editOwn(this.previous.before)
-  }
 
   constructor() {
     super()
@@ -119,6 +87,13 @@ export class SynthStudio extends InstrumentPanel {
     eyes.style.transform = `translateX(${step < 0 ? 0 : (step - 15.5) * 0.15}px)`
   }
 
+  openSetting(field: string) {
+    for (const item of this.renderRoot.querySelectorAll<HTMLElement>('[popover]')) {
+      if (item.dataset.field === field) item.showPopover()
+      else if (item.matches(':popover-open')) item.hidePopover()
+    }
+  }
+
   private readonly waveDrag = new RotaryDrag()
   private readonly held = new HeldSettings(this)
 
@@ -132,15 +107,15 @@ export class SynthStudio extends InstrumentPanel {
     const angle = (i: number) => `--turn:${i * 50 - 125}deg`
     const set = (i: number) => {
       this.held.move(key, i)
-      this.tune({ [key]: i })
+      this.tune({ ...tinyAcidVoice, [key]: i })
     }
-    return html`<section class="wave" aria-label="Bass oscillator">
+    return html`<section class="wave" aria-label="Oscillator">
       <div class="wave-dial">
         ${bassWaves.map((stop, i) => html`<button type="button" style=${angle(i)}
           aria-pressed=${index === i} data-tip=${soft && !i ? 'Triangle' : stop.source}
           @click=${() => set(i)}><span>${label(i)}</span></button>`)}
         <div class="wave-knob" style=${angle(index)}>
-          <input type="range" aria-label="Bass wave" min="0" max=${bassWaves.length - 1} step="1"
+          <input type="range" aria-label="Wave" min="0" max=${bassWaves.length - 1} step="1"
             data-setting=${key} aria-valuetext=${description}
             data-tip=${synthAdvice.audioSynthWave} aria-description=${synthAdvice.audioSynthWave}
             .value=${String(index)} @input=${(e: Event) => set((e.target as HTMLInputElement).valueAsNumber)}
@@ -154,30 +129,29 @@ export class SynthStudio extends InstrumentPanel {
             @lostpointercapture=${() => this.waveDrag.end()}
             @wheel=${(e: WheelEvent) => this.waveDrag.wheel(e)}>
         </div>
-        <strong>Bass wave</strong>
+        <strong>Wave</strong>
       </div>
-      ${this.routing(key, 'Bass wave')}
+      ${this.routing(key, 'Wave')}
     </section>`
+  }
+
+  // Opening a scene does not edit its soundtrack. Taking a dial or the
+  // preset picker into use hands the strip to the solo voice in one edit.
+  private playSolo(event: CustomEvent<Partial<typeof tinyAcidVoice>>) {
+    Object.assign(event.detail, tinyAcidVoice)
   }
 
   protected override render() {
     const s = this.settings, phrase = this.phrase(s)
-    const sound = sounds.find(item => matchesRecipe(this.own, item.patch))
-    const last = this.previous
-    if (last && (last.scene !== this.scene || last.after.audioSynthPattern !== this.own.audioSynthPattern ||
-      last.after.audioSynthSeed !== this.own.audioSynthSeed)) this.previous = undefined
     const triggered = !!synthTrigger(s)
     const blocked = this.blocked
-    const keys = triggered ? 'Keys paused' : s.audioSynthKeys ? 'Upper keys' : 'Keys at zero'
     return html`
-      <article class="shell" ?data-acid=${!!phrase.acid}>
+      <article class="shell" @tune=${this.playSolo} ?data-acid=${!!phrase.acid}>
         <header>
           <div class="mark">${mascot}<strong><em>Tiny</em> Acid</strong></div>
-          ${channelIndicator(s, 'Synth', blocked, triggered ? 'Next impact advances bass' : 'Two-bar loop')}
+          ${channelIndicator(s, 'Synth', blocked, triggered ? 'Next impact advances one step' : 'Two-bar loop')}
           <div class="program">
-            <preset-picker .scene=${this.scene} instant compact subject="Synth" .settings=${this.own} .bank=${appBanks.synth}
-              @recipe-applied=${() => { this.previous = undefined }}
-              .customLabel=${sound && `${sound.name} · remix`} .hint=${presetTip}></preset-picker>
+            <preset-picker .scene=${this.scene} instant compact subject="Synth" .settings=${this.own} .bank=${appBanks.synth} .hint=${presetTip}></preset-picker>
           </div>
         </header>
         <div class="rack">
@@ -193,67 +167,36 @@ export class SynthStudio extends InstrumentPanel {
             <h3>Articulation</h3>
             <div class="bank">
               ${this.dial('audioSynthLength', 'Note length')}
-              ${this.dial('audioSynthGlide', 'Bass glide')}
+              ${this.dial('audioSynthGlide', 'Glide')}
               ${this.dial('audioSynthFM', 'FM attack')}
+              ${this.dial('audioSynthTune', 'Pitch')}
             </div>
-          </section>
-          <section class="tuning">
-            <h3>Pitch &amp; stereo</h3>
-            ${this.slider('audioSynthTune', 'Register')}
-            ${this.slider('audioSynthWow', 'Tape wow')}
-            ${this.slider('audioSynthWidth', 'Key spread')}
           </section>
         </div>
         <section class="voice" aria-label="Synth performance">
           <div class="level">${this.dial('audioSynth', 'Synth level')}</div>
           <div class="scope" data-tip="Pitch rises from bottom to top. Each beat contains four steps. Red lenses mark bass notes. The bright red light follows the playback cursor.">
             <div class="legend">
-              <span class="bass">Bass</span><span class="keys">${keys}</span>
+              <select class="pattern" data-setting="audioSynthPattern" aria-label="Pattern"
+                aria-description=${synthAdvice.audioSynthPattern} data-tip=${synthAdvice.audioSynthPattern}
+                @change=${(event: Event) => this.tune({ ...tinyAcidVoice, audioSynthPattern: (event.target as HTMLSelectElement).selectedIndex })}>
+                ${names.map((name, i) => html`<option .selected=${i === Math.round(this.own.audioSynthPattern)}>${name}</option>`)}
+              </select>
+              ${this.routing('audioSynthPattern', 'Pattern')}
               <span class="root">${Math.round(s.audioRoot)} Hz root</span>
               <span>${triggered ? 'Scene trigger' : `${Math.round(s.audioTempo)} BPM`}</span>
             </div>
             <div class="plot">
-              ${guard([phrase, s.audioSynthLength, s.audioSynthKeys, triggered],
-                () => phraseGraphic(phrase, s.audioSynthLength, s.audioSynthKeys, triggered))}
+              ${guard([phrase, s.audioSynthLength, triggered],
+                () => phraseGraphic(phrase, s.audioSynthLength, triggered))}
               <i hidden class="cursor"></i>
             </div>
             ${guard([phrase], () => stepLights(phrase))}
           </div>
-          <div class="keys">${this.dial('audioSynthKeys', 'Upper keys')}</div>
-        </section>
-        <section class="variation" aria-label="Bass and groove">
-          ${this.waveDial(!!phrase.soft && !triggered)}
-          <div class="explore">
-            <button type="button" class="surprise" data-setting="audioSynthPattern"
-              data-tip=${surpriseTip} aria-description=${surpriseTip} @click=${this.surprise}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
-                <rect x="2" y="2" width="20" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2"/>
-                <circle cx="7" cy="7" r="1.7"/><circle cx="17" cy="7" r="1.7"/><circle cx="12" cy="12" r="1.7"/>
-                <circle cx="7" cy="17" r="1.7"/><circle cx="17" cy="17" r="1.7"/>
-              </svg>Surprise me
-            </button>
-            <button type="button" class="back" ?disabled=${!this.previous} @click=${this.back}
-              data-tip="Bring back the previous groove.">Back</button>
-            ${this.routing('audioSynthPattern', 'Groove')}
-          </div>
-          <details class="generator">
-            <summary aria-label="Fine tune" data-tip=${phrase.acid
-              ? 'Change the bass line. Slides join notes and triangles mark accents.'
-              : 'Choose a preset from Acid generator to hear these bass controls.'}>
-              Fine tune
-              <span class="instruction">${!phrase.acid ? 'For Acid presets'
-                : triggered ? 'Impacts play one pitch at a time'
-                : `${phrase.bass.length} notes · ${counted(phrase.acid.slides.size, 'slide')} · ${counted(Math.round(s.audioSynthAccents), 'accent')}`}</span>
-            </summary>
-            <div class="faders" ?data-idle=${!phrase.acid}>
-              ${this.slider('audioSynthSeed', 'Seed')}
-              ${this.slider('audioSynthRests', 'Rests')}
-              ${this.slider('audioSynthSlides', 'Slides')}
-              ${this.slider('audioSynthAccents', 'Accents')}
-            </div>
-          </details>
+          ${this.waveDial(!!phrase.soft && (!triggered || !s.audioSynthKeys))}
         </section>
       </article>
+      ${sceneFields.map(key => html`<div popover="auto" data-field=${key}>${this.slider(key)}</div>`)}
     `
   }
 }

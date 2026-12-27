@@ -34,7 +34,7 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
   const { ctx, gain, filter, set } = nodes
   const active = new Set<{ shape: BiquadFilterNode; gate: GainNode; end: number }>()
   let drive: WaveShaperNode | undefined
-  let tied = -1, tailEnd = -1
+  let tied = -1, tailEnd = -1, previous = 0
 
   // A single soft knee for the resonant peaks. Leave the entire graph
   // unallocated on decks that only play the original Synth patterns.
@@ -49,7 +49,10 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
   }
 
   function update(s: SynthTone) {
-    if (!s.audioSynth) tied = -1
+    if (!s.audioSynth) {
+      tied = -1
+      previous = 0
+    }
     if (drive && ctx.currentTime > tailEnd + 0.5) {
       drive.disconnect()
       drive = undefined
@@ -66,10 +69,14 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
 
   // A slide is one attack with two pitches. The gate never falls between
   // them, and the second pitch inherits the ongoing filter decay and FM.
-  function strike(s: SynthTone, hit: Hit, time: number, tick: number, target?: Hit, swing = 0) {
+  function strike(s: SynthTone, pattern: Sequence, hit: Hit, time: number, tick: number, target?: Hit, swing = 0) {
     const first = tick * (1 + swing)
     const tail = target ? tick * (1 - swing) * acidGate(target[2], s.audioSynthLength) : 0
-    const duration = target ? first + tail : first * acidGate(hit[2], s.audioSynthLength)
+    // Older scores include long notes. The next strike closes the gate
+    // even when a long note or a scene impact would overlap it.
+    const duration = target ? first + tail : !pattern.acid
+      ? Math.min(8, tick * hit[2] * s.audioSynthLength)
+      : first * acidGate(hit[2], s.audioSynthLength)
     const end = time + duration
     const attack = Math.min(0.004, duration * 0.15)
     const amplitude = hit[3]
@@ -108,13 +115,16 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
     const pitch = (h: Hit) => moodPitch(s, s.audioRoot * 2 ** ((h[1] + s.audioSynthTune) / 12))
     const hz = pitch(hit)
     const carrier = ctx.createOscillator(), body = ctx.createOscillator()
-    setBassWave(carrier, s.audioSynthWave)
+    setBassWave(carrier, s.audioSynthWave, pattern.soft)
     carrier.connect(shape)
     // Keep a little of the fundamental when the filter closes.
     body.connect(gain(0.21)).connect(gate)
-    const wow = wowCurve(s, time, duration)
+    // Classic phrases glide into the current step. Acid ties glide into
+    // their destination without starting another envelope.
+    const bend = previous && !pattern.acid ? Math.min(duration * 0.62, s.audioSynthGlide * 0.001) : 0
     for (const o of [carrier, body]) {
-      o.frequency.setValueAtTime(hz, time)
+      o.frequency.setValueAtTime(bend ? previous : hz, time)
+      if (bend) o.frequency.exponentialRampToValueAtTime(hz, time + bend)
       if (target) {
         const glide = Math.min(tail * 0.78, s.audioSynthGlide * 0.001)
         const boundary = time + first
@@ -123,10 +133,10 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
           o.frequency.exponentialRampToValueAtTime(pitch(target), boundary + glide)
         } else o.frequency.setValueAtTime(pitch(target), boundary)
       }
-      o.detune.setValueCurveAtTime(wow, time, duration)
       o.start(time)
       o.stop(end)
     }
+    previous = pattern.acid ? 0 : hz
     attackFM(nodes, carrier, s, hz, time, duration, false)
   }
 
@@ -138,7 +148,7 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
     if (!hit) return
     const target = pattern.acid?.slides.has(at) ? pattern.bass[index + 1] : undefined
     tied = target ? step + 1 : -1
-    strike(s, hit, time, tick, target, (step % 2 ? -1 : 1) * s.audioSwing / 100)
+    strike(s, pattern, hit, time, tick, target, (step % 2 ? -1 : 1) * s.audioSwing / 100)
   }
   return { pulse, strike, update }
 }
