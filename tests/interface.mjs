@@ -850,6 +850,16 @@ const settings = bench(async (page) => {
       // The controls between the folders come first.
       const titles = window.model.folderPieces.get(place).filter((piece) => piece.place === place && piece.folder)
       for (const id of [place, ...titles.map(({ folder }) => `${place} › ${folder}`)]) {
+        // Discover the cooling controls in panel order before trying a
+        // pressure that hides them and leaves the boiling controls visible.
+        if (id === 'Fluid › Pressure & flight') {
+          const prior = explorer.settings
+          show({ ...prior, ...choices[id] })
+          await read(id)
+          show(prior)
+          await read(id)
+          continue
+        }
         await read(id)
         if (!choices[id]) continue
         const prior = explorer.settings
@@ -998,6 +1008,17 @@ const settings = bench(async (page) => {
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
+      if (app === 'stacks') {
+        // The Round slider belongs to Repeat. A scene with the water
+        // stopped only shows the button that would start it.
+        view.settings = window.model.preset(window.model.presets.findIndex(p => p.name === 'Skógafoss'))
+        await view.updateComplete
+        const stacks = view.shadowRoot.querySelector('stacks-studio')
+        stacks.openSetting('surgeRound')
+        await stacks.updateComplete
+        await collect(view.shadowRoot)
+        if (!locations.surgeRound?.includes('Apps › Stacks')) issues.push('Stacks jump to Round')
+      }
       if (app === 'field') {
         const tape = view.shadowRoot.querySelector('field-recorder')
         tape.pins = []
