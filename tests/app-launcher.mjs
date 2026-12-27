@@ -956,6 +956,8 @@ export async function checkCustomFolders(root, page) {
   await trigger.click()
   await tree.getByRole('button', { name: 'Edit Late night' }).click()
   await editor.getByLabel('Folder name').fill('Morning')
+  await tree.evaluate(el => { el.requestUpdate(); return el.updateComplete })
+  assert.equal(await editor.getByLabel('Folder name').inputValue(), 'Morning')
   await editor.getByRole('button', { name: 'Save · 2' }).click()
   await tree.getByRole('button', { name: 'Edit Morning' }).click()
   await editor.getByRole('button', { name: 'Delete folder' }).click()
