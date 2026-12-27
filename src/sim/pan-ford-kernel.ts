@@ -28,6 +28,8 @@ export function tailKernel(rate: number, initial: TailShape, longest: number) {
   let idle = true, quiet = 0
   // Dampers start open and closed ears at zero, so the first block is silent.
   const lossFor = (hz: number) => -Math.expm1(-2 * Math.PI * Math.min(hz, rate * 0.4) / rate)
+  // Decay is the time for a 60 dB amplitude loss. A loop lasting half that time should
+  // lose 30 dB on each trip. Cap the multiplier below unity for very short loops.
   const passFor = (seconds: number, decay: number) => Math.min(0.995, 10 ** (-3 * seconds / decay))
   let loss = lossFor(initial.damp), decay = initial.decay, time = initial.time
 
@@ -93,8 +95,15 @@ export function tailKernel(rate: number, initial: TailShape, longest: number) {
         for (let ear = 0; ear < 2; ear++) {
           const coil = coils[ear]!
           // The chain itself holds the hit back by some 20 ms.
+          // For a 100 ms spring at 48 kHz the first left sample can get through
+          // after (100−20) × 48 = 3840 frames. With only the left input struck,
+          // the first right return needed another floor(4800 × 1.0093 − 960)
+          // frames, arriving at 7724.
           let x = read(coil.buffer, Math.max(2, now * coil.ratio - 0.02 * rate), write)
           for (const stage of coil.stages) {
+            // H(z) = (a + b z⁻¹ + z⁻²)/(1 + b z⁻¹ + a z⁻²). Reversing real
+            // coefficients preserves magnitude on the unit circle. Each stage
+            // spreads a different part of the impulse in time.
             const y = stage.a * (x - stage.y2) + stage.b * (stage.x1 - stage.y1) + stage.x2
             stage.x2 = stage.x1
             stage.x1 = x
@@ -107,6 +116,9 @@ export function tailKernel(rate: number, initial: TailShape, longest: number) {
           coil.rumble += (coil.lower - coil.rumble) * rumbleLoss
           coil.out = coil.lower - coil.rumble
         }
+        // The opposite signs make this a stereo rotation. It redistributes the spring
+        // return between ears while preserving the sum of their squared amplitudes
+        // before loss and saturation.
         const [a, b] = coils as [typeof coils[0], typeof coils[0]]
         const dryL = left?.[i] ?? 0, dryR = right?.[i] ?? dryL
         a.buffer[write % a.buffer.length] = hold(dryL + pass * (direct * a.out - across * b.out))
@@ -139,6 +151,10 @@ export function tailKernel(rate: number, initial: TailShape, longest: number) {
           if (j % 2) r += heard
           else l += heard
         }
+        // Subtract twice the mean from every permuted output. This reverses the
+        // common component and leaves differences intact. An isolated 1 in the
+        // first line puts .75 in the next and −.25 in the other seven, with .75² +
+        // 7 × .25² = 1.
         shared *= -0.25
         for (let j = 0; j < 8; j++) {
           const line = lines[j]!

@@ -18,8 +18,14 @@ export function grainShape(
   const start = region * center
   // Mirror the window as well as the source. A stationary playhead must
   // address the same part of the recording in both directions.
+  // In 2 s of audio a .5 s span starting at 1.125 s ends .375 s before the end.
+  // Reversing the recording makes .375 s the offset to that same span.
   const offset = reverse ? region - start : start
   const density = interval === undefined ? s.audioDensity : s.audioTempo * s.audioGrainRoll / (15 * s.audioGrainStride)
+  // The slopes have gain sin²θ, so their mean power is the average of sin⁴θ = (3 −
+  // 4 cos 2θ + cos 4θ)/8, namely 3/8. A flat fraction h raises it to (1−h)·3/8 + h
+  // regardless of how the slopes divide the time. At 12 half-second grains per
+  // second with no hold the gain is 1/√(6 × 3/8) = 2/3.
   const power = 0.375 + 0.625 * s.audioGrainHold / 100
   const level = 1 / Math.sqrt(Math.max(1, density * length * power))
   return { length, rate, offset, center, pan: (2 * pan - 1) * spread, level }

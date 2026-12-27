@@ -57,6 +57,9 @@ export function grainKernel(rate: number) {
   function strike(note: LiveGrain, delay: number, head: number, history: number) {
     const available = Math.min(head, history)
     const speed = Math.abs(note.speed)
+    // An N-frame grain makes N−1 moves. At 48 kHz the 5 ms minimum means 240
+    // samples. At speed ±4 it needs 1 + 239 × 4 = 957 captured frames. With 956
+    // the grain stays silent.
     const length = Math.min(note.length, 1 + Math.floor((available - 1) / speed))
     // Wait for a usable slice on startup. Never read a future sample,
     // even at the latest playhead position or four times normal speed.
@@ -68,6 +71,9 @@ export function grainKernel(rate: number) {
     // The division above can round to an integer whose product is just
     // past the last sample. Keep the first read inside the captured range.
     const span = Math.min(available - 1, speed * (length - 1))
+    // Position selects the unused space around the grain. Reading backward starts
+    // at the far end of the same span, so reversing twice keeps the selection even
+    // at fractional speed.
     const start = head - available + (available - 1 - span) * note.position
     v.pos = (start + (note.speed < 0 ? span : 0)) % capacity
     v.speed = note.speed
@@ -76,6 +82,9 @@ export function grainKernel(rate: number) {
     v.fade = 2048
     v.age = 0
     v.delay = delay
+    // Hold reserves the flat portion of the grain. Rise divides the remaining intervals
+    // between attack and release. Both slopes advance through the same 0–2048
+    // sine-squared lookup, one from each end.
     const sloped = (length - 1) * (1 - note.hold)
     v.attack = 2048 / (sloped * note.rise)
     v.release = 2048 / (sloped * (1 - note.rise))
@@ -114,6 +123,8 @@ export function grainKernel(rate: number) {
     if (!freeze) freezeAt = Infinity
     // A saved freeze contains no PCM. Prime once before holding. An
     // in-session edit with water already available holds immediately.
+    // The 20 ms test is strict. At 48 kHz with a 100 ms history, freezing after
+    // 959 frames let the buffer fill to 4800. After 960 it kept just those 960.
     else if (freezeAt === Infinity) freezeAt = written < 0.02 * rate ? history : written
     else if (written < freezeAt) freezeAt = Math.max(written, history)
     const begin = written
@@ -163,6 +174,9 @@ export function grainKernel(rate: number) {
           v.l2 = v.a2 * l - a
           v.r2 = v.a2 * r - b
         }
+        // With rise .5 and no hold, 2049 samples span 2048 intervals. Shift
+        // another identical window by 1024 frames and the gains sum to 1
+        // throughout the overlap because sin²θ + cos²θ = 1.
         const amp = slope[Math.round(Math.min(v.age * v.attack, (v.length - 1 - v.age) * v.release, v.fade))]!
         v.fade -= cut
         outL[i] = outL[i]! + amp * (v.l * l + v.rl * r)
