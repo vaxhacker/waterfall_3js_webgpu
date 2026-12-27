@@ -70,7 +70,7 @@ export class ChamberAir {
     const end = surface.station(1)
     this.apart = now.clocks?.apart(s, now.seconds) ?? evenMotes
     this.motes.update(s, now.quench, now.seconds, (lane, across, age, seed) => {
-      const p = surface.filament(across, lane)(end, seed)
+      const p = surface.filament(across, lane, seed)(end)
       return { x: p.x + lipX, z: p.z + lipZ, cover: p.cover, flow: Math.sqrt(surface.feed(1, age) / 10.5) }
     }, this.apart)
     const points: LandingPoint[] = []

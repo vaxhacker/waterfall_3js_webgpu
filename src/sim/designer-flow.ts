@@ -127,7 +127,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
 
   // The divider pattern uses the same two triangular waves as ribbonBreak.
   // Compute the time-invariant part once per filament, including the rim.
-  function filament(x: number, slot = 0) {
+  function filament(x: number, slot = 0, seed?: readonly [number, number, number, number]) {
     const [offset, slotWidth, origin, swing] = slots[slot] ?? slots[0]
     const lane = (x + 0.5) * bands
     const index = Math.floor(lane + 0.5)
@@ -147,7 +147,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
       Math.abs(x - 0.337) * 49,
     )
     const grain = x * 37 + slot * 5
-    return (row: ReturnType<typeof station>, seed?: readonly [number, number, number, number]) => {
+    return (row: ReturnType<typeof station>) => {
       const { t, h, spread, dx, cuts, speed } = row
       if (rock) {
         // Measured from the middle of the lip, as everything here.
@@ -170,8 +170,8 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
         const half = Math.min(0.36, 0.39 * cuts * (1 + irregular * (0.65 * b - 0.08)) - 0.025)
         const center = inner ? irregular * a * Math.min(0.153, 0.415 - half) : 0
         if (seed && (irregular || fray || trickle)) {
-          // Mist samples a single point in ribbonCoverage, not the moving
-          // edge used for the whole sheet in the designer. Reuse its seed.
+          // Each mist particle uses the same sample of ribbonCoverage
+          // as the shader. The designer previews a moving sheet.
           const [u, v, w] = seed
           const tear = fray * Math.min(1, cuts * 3.4) * smooth(.14, .78, t)
           const streak = (u - .5) * .42 + (v - .5) * .24 + (w - .5) * .095
