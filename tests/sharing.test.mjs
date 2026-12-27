@@ -542,6 +542,17 @@ test('compact stops leave unused instrument strips on the preset and keep explic
   assert.throws(() => readTourPatch({ $mix: 1, audioWf33X: -101 }, name), /invalid number/)
 })
 
+test('Sun columns follows all 1.16 settings without renumbering the light or mixer controls', () => {
+  assert.equal(Object.keys(controls)[229], 'sunRelief')
+  assert.equal(Object.keys(defaults)[246], 'contactShade')
+  for (const [table, count] of [[controls, 11976], [defaults, 12138]]) {
+    const keys = Object.keys(table)
+    assert.match(keys[count - 1], /LeakyPipe/)
+    assert.equal(keys[count], 'sunColumns')
+    for (const key of keys.slice(count)) assert.deepEqual(laterDefaults[key], defaults[key], key)
+  }
+})
+
 test('a connection survives every way of saving, also where its number is the default of its setting', async () => {
   const keys = Object.keys(controls).filter(assignable)
   // LFO A to D and the sidechain are the bits of one number. A lane is a

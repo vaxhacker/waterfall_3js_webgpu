@@ -179,6 +179,10 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object>(part
     ? { ...group[part], ...extra } : group === slabGroup ? { ...group[part], ...pipe } : group[part])
   return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T & typeof pipe
 }
+// The Sun columns dial belongs with the light controls in the UI. Its saved
+// position follows all 1.16 settings, including every Leaky Pipe insert.
+const { sunColumns, ...landscapeDefaults } = sceneryDefaults
+const { sunColumns: columnsControl, ...landscapeControls } = sceneryControls
 export const motionDefaults = {
   ...moteDefaults,
   ...night.defaults,
@@ -196,7 +200,7 @@ export const motionDefaults = {
   ...cycleDefaults,
   ...diveDefaults,
   ...frameDefaults,
-  ...sceneryDefaults,
+  ...landscapeDefaults,
   ...whirlDefaults,
   ...terraces.defaults,
   ...relics.defaults,
@@ -653,7 +657,7 @@ export const controls = {
   ...schedule.controls,
   ...diveDials.controls,
   ...frameControls,
-  ...sceneryControls,
+  ...landscapeControls,
   ...whirlControls,
   ...terraces.controls,
   ...relics.controls,
@@ -1090,6 +1094,7 @@ export const controls = {
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
   ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }, pipeControls),
+  sunColumns: columnsControl,
   audioNightBank: bankControl,
   audioBreakKit: kitControl,
   audioSynthWave: waveControl,
@@ -1326,6 +1331,7 @@ export const defaults: Settings = {
   ...surgeShape.defaults,
   ...repeatDefaults,
   ...orderedGroups('defaults', { resortReplace, audioNightGlass }, pipeDefaults),
+  sunColumns,
   audioNightBank,
   audioBreakKit,
   audioSynthWave,
