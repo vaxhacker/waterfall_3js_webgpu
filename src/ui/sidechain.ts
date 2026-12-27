@@ -1,15 +1,12 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { repeat } from 'lit/directives/repeat.js'
-import { sidechainConnection } from '../sim/routing'
-import { routeReading } from './route-fields'
 import type { Sidechain } from '../sim/sidechain'
 import type { Parameter } from '../sim/settings'
 import { emit } from './events'
 import type { Field } from './fields'
 import { RouteEditor } from './route-editor'
 import { PinController } from './pins'
-import { consumers, percent, signalName, targetLabel } from './input-routing'
+import { consumers, signalName, targetLabel } from './input-routing'
 import type { InputProcessing, ProcessView } from './input-processing'
 import { SourceSelection, type InputSourcePicker } from './input-source'
 import type { Equalizer } from './equalizer'
@@ -145,7 +142,7 @@ export class SideChain extends RouteEditor {
   private header(c: Sidechain) {
     const test = c.testing
     const title = c.mode === 'Water' ? (this.base.senseFalls ? 'Waterfall' : 'Water impacts') : c.label
-    const testing = test === 'Example' ? 'Example signal' : `Testing · ${c.testLabel}`
+    const testing = test === 'Example' ? 'Example signal' : 'Testing · ' + c.testLabel
     const status = c.pending ? c.pending === 'Tab' ? 'Choose a playing tab and Share tab audio.' : c.pending === 'Mic'
       ? 'Waiting for microphone permission.' : 'Opening input…'
       : test && c.mode ? testing : ''
@@ -198,14 +195,8 @@ export class SideChain extends RouteEditor {
       ${!water && targets.length && !s.chainDepth ? html`<div class="line"><span>Depth zero · ${targets.length} input targets</span>
         <button class="link" @click=${() => this.reveal('chainDepth')}>Adjust shared depth ↗</button></div>` : nothing}
       <button class="primary" @click=${() => emit(this,'open-input',{ matrix:true })}>Sens0R matrix ↗</button>
-      ${repeat(targets, key => key, key => {
-        const { lane, amount } = sidechainConnection(this.base, key)
-        return html`<button class="link target" aria-labelledby=${`target-${key}`} aria-describedby=${`values-${key}`}
-          @click=${() => emit(this,'open-input',{ target:key })}>
-          <span id=${`target-${key}`}>${targetLabel(this.base,key)} · ${signalName(lane,c.mode)} ↗</span>
-          <small id=${`values-${key}`}>${percent(amount)} · ${routeReading(key, this.base, s, true)}</small>
-        </button>`
-      })}
+      ${targets.map(key => html`<button class="link" @click=${() => emit(this,'open-input',{ target:key })}>
+        ${targetLabel(this.base,key)} · ${signalName(this.base.chainLanes[key] ?? 0,c.mode)} ↗</button>`)}
       ${water ? nothing : glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>${g.name} · ${c.mode ? 'Input key' : 'Waiting for input'} ↗</button>`)}
     </section>
     <section class="foot">

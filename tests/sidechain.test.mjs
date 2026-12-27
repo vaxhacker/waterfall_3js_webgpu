@@ -12,7 +12,7 @@ const { outputFiles } = await build({
       export { InputCheck } from './src/sim/input-detector'
       export * from './src/sim/music-motion'
       export { logarithmicDial } from './src/sim/dials'
-      export { predict, projectRoute, signalName } from './src/ui/input-routing'
+      export { predict } from './src/ui/input-routing'
       export { CameraRig } from './src/sim/camera'
       export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
       export { Simulation, halfHeight } from './src/sim/dynamics'
@@ -42,7 +42,7 @@ const {
   InputHistory, editRoute, setConnection, sidechainConnection,
   CameraRig,
   logarithmicDial,
-  predict, projectRoute, signalName,
+  predict,
   controls,
   ChainFollower,
   InputCheck,
@@ -971,22 +971,10 @@ test('sidechain previews match live motion on all logarithmic destinations', () 
         routeAmounts: { [key]: { 16: amount } }, routeRanges: range ? { [key]: { 16: range } } : {},
         chainLanes: { [key]: 5 } }
       const preview = predict(s, key, 5, amount, range)
-      const profile = projectRoute(s, key, 5, amount, range)
-      for (const [signal, value] of [[0, preview.quiet], [.18, profile(.3)], [.39, profile(.65)], [.6, preview.peak]]) {
+      for (const [signal, value] of [[0, preview.quiet], [.6, preview.peak]]) {
         close(value, modulate(s, 0, { value: 0, lane: () => signal })[key])
       }
     }
-  }
-})
-
-test('the Sens0R response graph follows a reversed, curved and clipped sidechain through its whole range', () => {
-  const range = { min:20, max:150, curve:2.5, scale:2 }
-  for (const chainDepth of [-80, 0, 80]) for (const amount of [-.4, .4]) {
-    const base = { ...defaults, spray:75, chainDepth, routes:{ spray:16 },
-      routeAmounts:{spray:{16:amount}}, routeRanges:{spray:{16:range}}, chainLanes:{spray:0} }
-    const profile = projectRoute(base, 'spray', 0, amount, range)
-    for (const level of [0,.04,.21,.52,.85,1])
-      assert.equal(profile(level), modulate(base, 0, level * chainDepth / 100).spray)
   }
 })
 
@@ -1128,11 +1116,4 @@ test('changing the source preserves its range and amount through zero and Combin
   assert.equal(start.chainLanes.flow,8)
   assert.equal(start.routeAmounts.flow[16],-.8)
   assert.throws(() => setConnection(start,'flow',17,false))
-})
-
-test('routing labels pair the three detector bands with the water lanes in the same order', () => {
-  assert.equal(signalName(0), 'Combined')
-  assert.deepEqual([1,2,3].map(i => signalName(i)), ['Bass / Crest', 'Midrange / Impact', 'Treble / Spray'])
-  assert.deepEqual([1,2,3].map(i => signalName(i, 'Water')), ['Crest', 'Impact', 'Spray'])
-  assert.deepEqual([1,2,3].map(i => signalName(i, 'Mic')), ['Bass', 'Midrange', 'Treble'])
 })

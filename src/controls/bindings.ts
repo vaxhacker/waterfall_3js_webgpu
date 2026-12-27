@@ -120,6 +120,8 @@ export class Router {
   constructor(private readonly fire: (action: Command) => void) {}
 
   get busy() { return this.active.size > 0 }
+  /** Includes the tail of a released envelope until it reaches zero. */
+  activeInputs() { return this.active.values() }
   level(source: string) {
     return Math.max(this.levels.get(source) ?? 0, this.audition?.id === source ? this.audition.value : 0)
   }
