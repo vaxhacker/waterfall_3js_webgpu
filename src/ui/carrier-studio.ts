@@ -1,4 +1,4 @@
-import { SoundAxis } from './sound-axis'
+import { GestureAxis } from './gesture-axis'
 import { playingScore } from './playing-score'
 import { monitorStatus } from './monitor-status'
 import { html, nothing } from 'lit'
@@ -27,7 +27,7 @@ function overtones(hz: number, blend: number) {
 }
 
 type Pitch = Pick<Carrier, 'audioCarrierHz' | 'audioCarrierOffset'>
-type Drag = { id: number, target: HTMLElement, hz: SoundAxis, beat: SoundAxis, x: number, y: number, grabbed: boolean }
+type Drag = { id: number, target: HTMLElement, hz: GestureAxis, beat: GestureAxis, x: number, y: number, grabbed: boolean }
 
 export class CarrierStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -78,7 +78,7 @@ export class CarrierStudio extends InstrumentPanel {
       const { audioCarrierHz, audioCarrierOffset } = this.own
       const { left, width } = target.getBoundingClientRect()
       const grabbed = Math.abs(e.clientX - left - width * position(this.settings.audioCarrierHz)) <= 6
-      this.drag = { id: e.pointerId, target, hz: new SoundAxis(audioCarrierHz), beat: new SoundAxis(audioCarrierOffset), x: e.clientX, y: e.clientY, grabbed }
+      this.drag = { id: e.pointerId, target, hz: new GestureAxis(audioCarrierHz), beat: new GestureAxis(audioCarrierOffset), x: e.clientX, y: e.clientY, grabbed }
       window.addEventListener('blur', this.finish)
     }
     const drag = this.drag

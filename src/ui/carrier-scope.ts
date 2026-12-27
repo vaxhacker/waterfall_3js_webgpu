@@ -3,7 +3,7 @@ import { carrierDepth, type Carrier } from '../sim/carrier'
 import type { MeterReader } from '../sim/mixer'
 import { optics, sector } from './carrier-optics'
 import { emit } from './events'
-import { SoundAxis } from './sound-axis'
+import { GestureAxis } from './gesture-axis'
 import { ScenePart } from './scene-part'
 import { harmonicDrag } from './harmonic-drag'
 import { position, noteName } from './carrier-tuning'
@@ -62,8 +62,8 @@ class CarrierScope extends ScenePart {
     span: number
     fine: number
     pitch: (step:number)=>number
-    hz: SoundAxis
-    blend: SoundAxis
+    hz: GestureAxis
+    blend: GestureAxis
   } | undefined
 
   private change(pitch:number, blend:number, event?:PointerEvent|KeyboardEvent) {
@@ -88,7 +88,7 @@ class CarrierScope extends ScenePart {
     const { audioCarrierHz, audioCarrierBlend } = this.written
     this.gesture = {
       target, span, id:event.pointerId, x:event.clientX, y:event.clientY, fine:event.shiftKey ? .12 : 1,
-      hz: new SoundAxis(audioCarrierHz), blend: new SoundAxis(audioCarrierBlend), pitch:harmonicDrag(audioCarrierHz,this.root ?? 110),
+      hz: new GestureAxis(audioCarrierHz), blend: new GestureAxis(audioCarrierBlend), pitch:harmonicDrag(audioCarrierHz,this.root ?? 110),
     }
     target.focus({preventScroll:true})
     this.gestures.capture(event, () => this.finish())

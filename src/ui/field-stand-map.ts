@@ -2,7 +2,7 @@ import { html, nothing, svg, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { capsules, centre, micKey, moveMic, nudgeMic, placement, stands, tracks, wrapAim, type FieldMix, type Stand } from '../sim/field-mic-design'
 import { ScenePart } from './scene-part'
-import { SoundAxis } from './sound-axis'
+import { GestureAxis } from './gesture-axis'
 import { emit } from './events'
 import { micDrawing, micInks } from './field-mic-drawings'
 import backdrop from './field-stage.webp'
@@ -59,7 +59,7 @@ class FieldStandMap extends ScenePart {
     const angle = this.written[key]
     const wasOn = this.written.audioFieldRigEnable
     const fields = rotation ? [key] : [micKey(n, 'Rail'), micKey(n, 'Across'), micKey(n, 'Depth')]
-    const axes = fields.map(field => ({ field, axis: new SoundAxis(this.written[field]) }))
+    const axes = fields.map(field => ({ field, axis: new GestureAxis(this.written[field]) }))
     const apply = (positions: Partial<FieldMix>) => {
       const patch: Partial<FieldMix> = {}
       for (const { field, axis } of axes) {

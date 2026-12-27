@@ -1,6 +1,6 @@
 import { html, svg } from 'lit'
 import type { Settings } from '../sim/settings'
-import { SoundAxis } from './sound-axis'
+import { GestureAxis } from './gesture-axis'
 import { ScenePart } from './scene-part'
 import { songPerches } from '../sim/aviary'
 import { emit } from './events'
@@ -38,7 +38,7 @@ function songbird(left: boolean) {
 }
 const pair = [songbird(true), songbird(false)]
 
-type Drag = { id: number; x: number; y: number; pan: SoundAxis; spread: SoundAxis; rail: DOMRect; moved: boolean }
+type Drag = { id: number; x: number; y: number; pan: GestureAxis; spread: GestureAxis; rail: DOMRect; moved: boolean }
 const clamp = (value: number, min = 0) => Math.max(min, Math.min(100, Math.round(value)))
 
 export class AviaryPair extends ScenePart {
@@ -85,7 +85,7 @@ export class AviaryPair extends ScenePart {
     target.focus({ preventScroll: true })
     this.gestures.capture(e, () => this.finish())
     this.drag = {
-      id: e.pointerId, x: e.clientX, y: e.clientY, pan: new SoundAxis(this.writtenPan), spread: new SoundAxis(this.writtenSpread),
+      id: e.pointerId, x: e.clientX, y: e.clientY, pan: new GestureAxis(this.writtenPan), spread: new GestureAxis(this.writtenSpread),
       rail: rail.getBoundingClientRect(), moved: false,
     }
     window.addEventListener('blur', this.cancel)

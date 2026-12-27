@@ -136,6 +136,32 @@ export async function checkSkyboxDevice(page) {
     await undo.click()
     assert.equal(await read('skyYaw'), 138)
     assert.equal(await read('skyRise'), 0)
+    // A different control can send a tune while the panorama has capture.
+    // Only moves from the same control belong to a single drag in Undo.
+    const drift = await read('skyDrift')
+    const other = drift === .25 ? .5 : .25
+    await page.mouse.move(x + width * 0.25, y + height * 0.5)
+    await page.mouse.down()
+    await page.mouse.move(x + width * 0.3, y + height * 0.5)
+    await host.evaluate((el, skyDrift) => {
+      el.shadowRoot.querySelector('flow-slider').dispatchEvent(new CustomEvent('tune', {
+        bubbles: true, composed: true, detail: { skyDrift },
+      }))
+    }, other)
+    await page.mouse.move(x + width * 0.4, y + height * 0.5)
+    await page.mouse.up()
+    await undo.click()
+    assert.equal(await read('skyYaw'), 138)
+    assert.equal(await read('skyDrift'), other, 'Undo leaves a second control alone')
+    await host.evaluate((el, skyDrift) => { el.settings = { ...el.settings, skyDrift } }, drift)
+    await page.mouse.move(x + width * 0.25, y + height * 0.5)
+    await page.mouse.down()
+    await page.mouse.move(x + width * 0.35, y + height * 0.5)
+    await host.evaluate(el => { el.settings = { ...el.settings, skyYaw: 27 } })
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('skyYaw'), 27, 'Escape leaves a newer yaw edit alone')
+    await host.evaluate(el => { el.settings = { ...el.settings, skyYaw: 138 } })
     await page.mouse.move(x + width * 0.25, y + height * 0.5)
     await page.mouse.down()
     await page.keyboard.down('Shift')
