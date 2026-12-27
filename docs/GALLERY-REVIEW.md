@@ -59,6 +59,28 @@ The limits in `tests/crest-motion.mjs` come from matched native NVIDIA captures 
 
 The check verifies simulation time, camera position, direction, roll and projection. If the camera, content or GPU changes, compare both areas on the same device and inspect the first, middle and last stills before recalibrating. Use `--fall-motion` for other sizes, crops or scene edits. A portrait render cannot verify device performance or flicker safety.
 
+### Scan the whole gallery for curtains
+
+Use the opening camera and actual preset grain. Start with a small group or scan every scene at both aspect ratios. A native Dawn device is required for capture. Add `--list` to inspect the selection without rendering.
+
+```sh
+node tests/gallery-native.mjs --scan-curtains --indices=0,9,31,333 --tag=sample
+node tests/gallery-native.mjs --scan-curtains --indices=all --width=512 --height=288 --tag=wide
+node tests/gallery-native.mjs --scan-curtains --indices=all --width=320 --height=692 --tag=phone
+```
+
+Open `.cache/review-wide/curtains.html` and `.cache/review-phone/curtains.html` locally. Filter by name, number, severity, crest or visible gap. Switch between the first, middle and last frames, toggle the marks and open an original PNG to check the pixels. Keep each report with its PNGs and `curtains.json`. Use distinct tags for comparisons. Starting a capture replaces the aggregate for that tag.
+
+The default scan covers all scenes at 512×288 on High. It settles for five frames and measures 36 more at 30 fps with camera movement disabled. Use `--scene="Hidden Sanctuary"` for a single name, or choose `--indices`. You can also set `--quality=Low`, `--quality=High`, `--quality=Ultra` and `--frames` (at least nine). Compare runs with matching options. A short scan samples only the opening view.
+
+The detector projects the main and side streams using the camera and simulation at the middle frame. It looks for light ridges and dark grooves that keep their contrast against **both** shoulders through three time windows while nearby water moves. It checks several widths and slopes and follows bent streams. Solid lines mark candidates. A separate pass marks likely openings between jets with dashed lines. These marks are excluded from the score. The JSON includes the projected bounds, measured lines, contrast, coverage, local motion and sequence hashes.
+
+- **Review** starts at 18 and **possible** starts at 9. Inspect the marked region in motion. Ice, foreground rock, deliberate streams and strong filters can all look like hanging sheets.
+- **Quiet** means the measured area had no signal above those thresholds. Thin seams, brief crests and water outside the projected area can escape detection.
+- **Unresolved**, **out of view** and **no flow** do not count as passing views. Check the framing, movement and scene settings before diagnosing a defect.
+
+This survey ranks images for human review. It exits unsuccessfully on capture or measurement errors. Keep the calibrated `--check-crest` checks above for pass or fail decisions on the two known regressions.
+
 ## A complete pass
 
 The native test uses the project’s existing esbuild installation. List mode needs no graphics device. This example checks that the eight variation pads can be applied to all starting settings.

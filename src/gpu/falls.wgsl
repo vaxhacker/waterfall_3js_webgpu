@@ -1572,7 +1572,18 @@ fn sheetUnbroken(
   let phases = stirred(vec2f(track, 6.48 - p.y));
   let waterPart = phaseShare(0., phases.weights);
   let photoWater = waterPart > 0. && photoSheet();
-  let lipDepth = flowNoise(vec2f(track * 3.1 + t * .23 + .46 * front, 8.5));
+  // A fixed noise row casts dark lanes from the lip to the pool.
+  // Follow the advancing front on joined, illustrated water only.
+  let joined = g.fallShape.x == 0. || (g.fallRibbons.y == 0. && g.fallSite.y == 0.);
+  let plain = g.scene.w == 0. && g.blend.x == 0. && !dosed() && g.ice.x == 0. && !stained() && g.dyeC.w == 0.;
+  let free = g.clearJet.x == 0. && g.jetFlight.w == 0. && g.neon.z == 0. && g.reveal.x != 1.;
+  let drawn = plain && joined && free && !photoWater && r.source.x < .5;
+  let carry = select(0., smoothstep(.045, .33, t), drawn);
+  let sideways = carry * (1.5 * (front - .5) + .84 * (swirl - .5));
+  let rolling = carry * (1.3 * (swirl - .5) - 1.6 * (front - .5) + 4.1 * t);
+  // The wider sampling area has a brighter mean than the lip row.
+  let lipDepth =
+    flowNoise(vec2f(track * 3.1 + t * .23 + .46 * front + sideways, 8.5 + rolling)) - .09 * carry;
   let streak = sheetStreak(lipDepth, front, swirl, t, select(0., waterPart * (1. - g.ice.x), photoWater));
   let liquidAlpha =
     sat((clump * 0.48 + strands * 0.52 - 0.29 - r.layer * 0.097) * 4.9) * edge * (0.33 + streak * 0.67);
@@ -1642,7 +1653,10 @@ fn sheetUnbroken(
     let prior = alpha;
     let striation =
       flowNoise(
-        carried(vec2f(r.coords.x * 23. + .43 * swirl + .32 * front, uv.y * .8 + r.layer + 4. * t), STRIAE),
+        carried(
+          vec2f(r.coords.x * 23. + .43 * swirl + .32 * front + .82 * sideways, uv.y * .8 + r.layer + 4. * t),
+          STRIAE,
+        ),
       );
     let pores = smoothstep(.28, .52, striation + .21 * (strands - .47) + .085 * (1. - t));
     alpha *= .12 + .88 * pores;
