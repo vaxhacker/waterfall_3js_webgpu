@@ -96,16 +96,20 @@ export function drawIntervals({ pressed, released, times, first }) {
   }
 }
 
-// Per-drag timings, in whole milliseconds. Use the nearest rank for the
-// 95th percentile. Avoid merging the first visit with later, cached ones.
+// Keep the two builds in frame order. The median averages the middle
+// samples for an even count. Use the nearest rank for the 95th percentile.
+export function sampleTimes(samples) {
+  if (!samples.length) return
+  assert.ok(samples.every(Number.isFinite), 'Missing timing sample')
+  const ordered = samples.toSorted((a, b) => a - b)
+  const n = ordered.length
+  const median = (ordered[Math.floor((n - 1) / 2)] + ordered[Math.floor(n / 2)]) / 2
+  return { median, p95: ordered[Math.ceil(n * 0.95) - 1], worst: ordered[n - 1] }
+}
+
 export function timings(drags) {
   if (!drags.length) return
-  function series(key) {
-    const ordered = drags.map(drag => drag[key]).sort((a, b) => a - b)
-    const n = ordered.length
-    const median = (ordered[Math.floor((n - 1) / 2)] + ordered[Math.floor(n / 2)]) / 2
-    return { median, p95: ordered[Math.ceil(n * 0.95) - 1], worst: ordered[n - 1] }
-  }
+  const series = key => sampleTimes(drags.map(drag => drag[key]))
   const slowest = drags.reduce((a, b) => (b.maxGapMs > a.maxGapMs ? b : a))
   return {
     count: drags.length,
@@ -123,12 +127,12 @@ export function timings(drags) {
 // A logarithmic control has different units for these two sequences.
 export function checkReplay(before, after) {
   for (const key of ['scene', 'adapter', 'architecture', 'fallback'])
-    assert.equal(after.start[key], before.start[key], 'Different ' + key + ' across the two runs')
+    assert.equal(after.start[key], before.start[key], `Different ${key} across the two runs`)
   assert.equal(after.results.length, before.results.length, 'Different number of gestures')
   for (const [index, expected] of before.results.entries()) {
     const actual = after.results[index]
-    const where = ' on ' + expected.key + ', round ' + expected.round
+    const where = ` on ${expected.key}, round ${expected.round}`
     for (const key of ['key', 'round', 'inputs', 'tunes', 'value'])
-      assert.deepEqual(actual[key], expected[key], 'Different ' + key + where)
+      assert.deepEqual(actual[key], expected[key], `Different ${key}${where}`)
   }
 }

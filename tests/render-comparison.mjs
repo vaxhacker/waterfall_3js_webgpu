@@ -133,7 +133,7 @@ export async function comparison(
     const width = Math.max(1, texture.width >> mipLevel)
     const height = Math.max(1, texture.height >> mipLevel)
     const bytes = { rgba16float: 8, r8unorm: 1, rgba8unorm: 4, depth32float: 4, r32float: 4 }[format]
-    assert.ok(bytes, 'Unhandled texture format ' + format)
+    assert.ok(bytes, `Unhandled texture format ${format}`)
     const layers = texture.depthOrArrayLayers
     const row = width * bytes,
       bytesPerRow = Math.ceil(row / 256) * 256
@@ -209,7 +209,7 @@ export async function comparison(
         copy(source.size, (cmd, target) => cmd.copyBufferToBuffer(source, 0, target, 0, source.size))
       const l = await readStorage(buffer),
         r = await readStorage(b[key])
-      if (!l.equals(r)) assert.fail(key + ' differs at byte ' + l.findIndex((v, i) => v !== r[i]))
+      if (!l.equals(r)) assert.fail(`${key} differs at byte ${l.findIndex((v, i) => v !== r[i])}`)
       count++
     }
     return count

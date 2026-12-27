@@ -2,7 +2,16 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { m, setup } from './gpu-commands.mjs'
 import { waitForLooks } from './render-comparison.mjs'
-import { checkReplay, dragPath, drawIntervals, edits, slideEdits, sliders, timings } from './slider-path.mjs'
+import {
+  checkReplay,
+  dragPath,
+  drawIntervals,
+  edits,
+  sampleTimes,
+  slideEdits,
+  sliders,
+  timings,
+} from './slider-path.mjs'
 
 test('slider stress visits the full range and releases inside it in both directions', () => {
   for (const round of [0, 1]) {
@@ -47,6 +56,15 @@ test('a paced rebuild waits for the final shape while the renderer keeps drawing
     waitingDraws: 0,
     maxGapMs: 51,
   })
+})
+
+test('timings preserve frame order and distinguish a missing GPU timer from a zero interval', () => {
+  const frames = [4.75, 0, 2.25, 1]
+  assert.deepEqual(sampleTimes(frames), { median: 1.625, p95: 4.75, worst: 4.75 })
+  assert.deepEqual(frames, [4.75, 0, 2.25, 1])
+  assert.deepEqual(sampleTimes([0]), { median: 0, p95: 0, worst: 0 })
+  assert.equal(sampleTimes([]), undefined)
+  assert.throws(() => sampleTimes([0, undefined]), /Missing timing/)
 })
 
 test('slider timings keep the slowest gesture and nearest-rank tail without reordering edits', () => {
@@ -116,7 +134,7 @@ test('a replay catches a missing event even when the released setting matches', 
   for (const field of ['inputs', 'tunes']) {
     const candidate = structuredClone(reference)
     candidate.results[0][field].splice(1, 1)
-    assert.throws(() => checkReplay(reference, candidate), new RegExp(field + ' on flow, round 2'))
+    assert.throws(() => checkReplay(reference, candidate), new RegExp(`${field} on flow, round 2`))
   }
   assert.throws(() => checkReplay(reference, { ...reference, start: { scene: 1 } }), /Different scene/)
 })

@@ -2,7 +2,7 @@
 // Isolate CPU work while the rock changes. No GPU or built site needed.
 import assert from 'node:assert/strict'
 import { comparisonBuilds } from './comparison-builds.mjs'
-import { slideEdits } from './slider-path.mjs'
+import { sampleTimes, slideEdits } from './slider-path.mjs'
 
 const [base] = process.argv.slice(2)
 if (!base) throw Error('Pass a baseline checkout or . for a self-comparison')
@@ -51,9 +51,8 @@ function player(m) {
   function summary() {
     const ms = {}
     for (const key of Object.keys(times[0])) {
-      const rows = times.map(result => result[key]).sort((a, b) => a - b)
-      const at = q => +rows[Math.ceil(q * rows.length) - 1].toFixed(3)
-      ms[key] = { median: at(0.5), p95: at(0.95) }
+      const { median, p95, worst } = sampleTimes(times.map(result => result[key]))
+      ms[key] = { median: +median.toFixed(3), p95: +p95.toFixed(3), worst: +worst.toFixed(3) }
     }
     return ms
   }

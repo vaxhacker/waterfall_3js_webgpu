@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { comparison, waitForLooks } from './render-comparison.mjs'
 import { frameStudy } from './render-pass-study.mjs'
 import { observeDevice } from './render-resources.mjs'
-import { edits, slideEdits } from './slider-path.mjs'
+import { edits, sampleTimes, slideEdits } from './slider-path.mjs'
 
 const [base, ...scenes] = process.argv.slice(2)
 if (!base || !process.env.CASCADE_DAWN) throw Error('Set CASCADE_DAWN and pass the baseline directory')
@@ -140,9 +140,15 @@ function checkCameras() {
 }
 
 function stats({ peak, created, live, gpuMs }) {
-  const samples = gpuMs.toSorted((a, b) => a - b)
-  const quantile = q => samples[Math.floor(q * samples.length)]
-  return { created, peak, remaining: live.size, medianMs: quantile(0.5), p95Ms: quantile(0.95) }
+  const times = sampleTimes(gpuMs)
+  return { created, peak, remaining: live.size, medianMs: times?.median, p95Ms: times?.p95 }
+}
+
+function visitTimes({ gpuMs }, frames) {
+  const samples = gpuMs.slice(-frames)
+  assert.equal(samples.length, frames)
+  const times = sampleTimes(samples)
+  return { ...times, slowestFrame: samples.indexOf(times.worst) }
 }
 
 let step = 0,
@@ -215,8 +221,21 @@ async function visit(index, round, run) {
     frame++
   }
   if (round === 'history') assert.ok(rolled, 'The history never wrapped from 255 to 1')
+  const gpuMs = timed
+    ? { before: visitTimes(players[0], frame), after: visitTimes(players[1], frame) }
+    : undefined
   console.log(
-    JSON.stringify({ index, name, round, frames: step, edits: editsSent, readbacks, buffers, uploads }),
+    JSON.stringify({
+      index,
+      name,
+      round,
+      frames: step,
+      edits: editsSent,
+      readbacks,
+      buffers,
+      uploads,
+      gpuMs,
+    }),
   )
 }
 

@@ -38,7 +38,7 @@ function observe(app) {
   const state = { frame: 0, errors: [] }
   window.dragStudy = state
   device.addEventListener('uncapturederror', event => state.errors.push(event.error.message))
-  device.lost.then(info => state.errors.push('Device lost ' + info.message))
+  device.lost.then(info => state.errors.push(`Device lost ${info.message}`))
   app.addEventListener(
     'tune',
     event => {
@@ -126,12 +126,12 @@ function observe(app) {
 }
 
 async function track(explorer, key) {
-  if (!(await explorer.reveal(key))) throw Error('Explorer could not reveal ' + key)
+  if (!(await explorer.reveal(key))) throw Error(`Explorer could not reveal ${key}`)
   await new Promise(requestAnimationFrame)
   let input = document.activeElement
   while (input?.shadowRoot?.activeElement) input = input.shadowRoot.activeElement
   if (!input?.matches('input[type=range]:enabled') || input.getRootNode().host.param !== key)
-    throw Error('Expected the active range for ' + key + ', got ' + input?.outerHTML.slice(0, 120))
+    throw Error(`Expected the active range for ${key}, got ${input?.outerHTML.slice(0, 120)}`)
   input.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
   await new Promise(requestAnimationFrame)
   const gesture = {
