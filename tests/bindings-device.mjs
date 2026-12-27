@@ -115,6 +115,16 @@ export async function checkBindings(app, page) {
   await shell.getByRole('button', {name:/^Expand /}).click()
   await click('Test')
   await sample()
+  await app.evaluate(async el => {
+    await el.setTour('playing')
+    el.canvas.tabIndex = 0
+    el.canvas.focus()
+  })
+  const playing = await app.evaluate(el => el.tour.held)
+  await page.keyboard.down('t')
+  assert.deepEqual(await app.evaluate(el => [el.devices.level('key:t'), el.tour.held]), [1, playing])
+  await page.keyboard.up('t')
+  await app.evaluate(el => el.setTour('idle'))
   const stick = ui.locator('[data-stick="right"]')
   const rest = await stick.getAttribute('transform')
   assert.deepEqual(await sample({0:1, 7:.8}, [.91,0,.6,-.8]), initial)
@@ -162,6 +172,37 @@ export async function checkBindings(app, page) {
   assert.ok(held.live > initial.live)
   assert.ok((await sample()).offsets.spray > 0)
   assert.deepEqual(await sample({},[],31), initial)
+
+  // Opening Photo clears inputs, but every exposure must keep the live frame.
+  await sample({11:1},[],8)
+  assert.deepEqual(await app.evaluate(el => {
+    const { lab } = el
+    lab.canvas = el.canvas
+    lab.device = {}
+    try {
+      const error = lab.beginPhoto()
+      el.clearKeys()
+      const frozen = [lab.live.spray, lab.glance.spray, lab.settings.spray]
+      lab.endPhoto()
+      return [error, ...frozen, lab.live.spray]
+    } finally {
+      delete lab.device
+    }
+  }), [undefined, held.live, held.live, initial.spray, initial.live])
+  await sample()
+
+  for (const kind of ['recorder', 'replay']) {
+    await app.evaluate(async (el, kind) => {
+      if (kind === 'recorder') el.record()
+      else el.showReplay()
+      await el.updateComplete
+    }, kind)
+    assert.ok(await app.evaluate((el, kind) => el[kind].dialog.open, kind))
+    await sample()
+    assert.deepEqual(await sample({0:1,11:1},[0,-.9]), initial)
+    await app.evaluate((el, kind) => el[kind].dialog.close(), kind)
+    await sample()
+  }
 
   // Give A an extra slider without disturbing pause. A light press should
   // move the slider alone, and a hard press should do both at once.

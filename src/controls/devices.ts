@@ -16,7 +16,7 @@ export function padLevels(pad: Gamepad, deadZone: number) {
   const values = new Map<string, number>()
   pad.buttons.forEach(({ value, pressed }, i) => {
     const amount = value || Number(pressed)
-    if (amount > .02) values.set(`${prefix}b${i}`, amount)
+    if (amount > 0) values.set(`${prefix}b${i}`, amount)
   })
   // A standard stick is a single vector. Keep its angle across the dead
   // zone and cap diagonal travel at the same speed as straight travel.
@@ -28,6 +28,15 @@ export function padLevels(pad: Gamepad, deadZone: number) {
     values.set(`${prefix}a${i}${value < 0 ? '-' : '+'}`, amount)
   })
   return values
+}
+
+// A stick can roll from X to Y without passing through neutral. Arm the
+// whole stick together, and both signs of each unpaired axis together.
+function controlFor(id: string) {
+  if (id[4] !== 'a') return id
+  const axis = Number(id.slice(5, -1))
+  if (id.startsWith('pad:') && axis < 4) return axis < 2 ? 'left' : 'right'
+  return id.slice(0, -1)
 }
 
 function readRoute(data: unknown): Route | undefined {
@@ -201,15 +210,18 @@ export class Devices extends Router {
       const values = padLevels(pad, this.deadZone)
       let connection = this.seen.get(pad.index)
       if (!connection) {
-        connection = { name: pad.id, blocked: new Set(values.keys()), held: values }
+        connection = { name: pad.id, blocked: new Set([...values.keys()].map(controlFor)), held: values }
         this.seen.set(pad.index, connection)
       }
       connection.held = values
       const { blocked } = connection
-      for (const id of blocked) if (!values.has(id)) blocked.delete(id)
+      if (blocked.size) {
+        const held = new Set([...values.keys()].map(controlFor))
+        for (const control of blocked) if (!held.has(control)) blocked.delete(control)
+      }
       for (const [id, level] of values) {
         this.physical.set(id, Math.max(this.physical.get(id) ?? 0, level))
-        if (!blocked.has(id)) next.set(id, Math.max(next.get(id) ?? 0, level))
+        if (!blocked.size || !blocked.has(controlFor(id))) next.set(id, Math.max(next.get(id) ?? 0, level))
       }
     }
     this.status = names.join(' · ') || 'Press a button to connect a gamepad'

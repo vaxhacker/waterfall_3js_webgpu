@@ -227,12 +227,12 @@ export class Lab {
   }
   readonly controlFrame = new ControlFrame()
   get live() {
-    return materializeFrame(liveSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain))
+    return this.photoFrame ?? materializeFrame(liveSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain))
   }
   /** The same values for reading only: a view, whose own keys are just its
    * changes. To spread, list, keep or send them, ask for `live`. */
   get glance() {
-    return renderSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain)
+    return this.photoFrame ?? renderSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain)
   }
   index = 0
   crossfader: Crossfader | undefined
@@ -337,6 +337,7 @@ export class Lab {
   onPicture: (live: Settings) => void = () => {}
   private exporting = false
   private photoOpen = false
+  private photoFrame: Settings | undefined
   private exposure: AbortController | undefined
   hdrActive = false
   private format: GPUTextureFormat = 'bgra8unorm'
@@ -1306,6 +1307,9 @@ export class Lab {
     if (!this.ready || !this.canvas || !this.device || this.disposed || this.waitingForScene || this.following || this.stage.waitingForPartner)
       return 'Wait for the scene to finish loading.'
     if (this.exporting || this.recordSize || this.photoOpen || this.exposure) return 'A capture is already in progress.'
+    // The dialog releases held controls. Keep the picture as it was when
+    // the shutter opened, across every tile and retry, without editing JSON.
+    this.photoFrame = copySettings(this.live)
     this.photoOpen = true
     this.keys.clear()
     this.fit?.suspend()
@@ -1315,6 +1319,7 @@ export class Lab {
   endPhoto() {
     this.cancelPhoto()
     this.photoOpen = false
+    this.photoFrame = undefined
     this.before = this.report = performance.now()
     this.frames = 0
     this.invalidate()

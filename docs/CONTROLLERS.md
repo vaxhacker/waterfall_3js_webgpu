@@ -8,6 +8,8 @@ Connect the controller to **the computer running Chrome** by USB or Bluetooth. O
 
 If a gamepad is missing, check **Enable gamepads** and try the simulator directly in a secure tab. A frame can have gamepad access disabled. When the display says **Release to arm**, let go of the indicated control. A button already down at connection or refocus cannot trigger a command until released and pressed again.
 
+After connecting or returning to the tab, center each held stick before steering. Rolling it into a different direction keeps the whole stick disarmed until it returns to the dead zone. Other controls stay available.
+
 ## Try the mirror
 
 The green LCD strip shows the selected input’s name, percentage and travel. The rows beside it belong to that input. Selecting **A** shows the pause threshold. Selecting **R3** brings back three independent slider routes. Selecting a different input leaves the routes you just viewed intact.
