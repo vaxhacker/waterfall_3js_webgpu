@@ -406,7 +406,8 @@ test('A/B hands follow the loaded deck through a morph, a swap and a replacement
   const app = start()
   const scene = () => ({ ...m.preset(0), ...bare, mist: 65, routes: { mist: 1 },
     shapeA: 'Square', phaseA: 0, rateA: 1, depthA: 20, syncA: false, envelopeA: false })
-  const mix = app.lab.crossfader = new m.Crossfader({ index: 0, settings: scene() }, 0)
+  const mix = new m.Crossfader({ index: 0, settings: scene() }, 0)
+  app.lab.crossfader = mix
   const a = mix.slot('A'), b = mix.slot('B')
   b.settings = scene()
   mix.seek(.25)
