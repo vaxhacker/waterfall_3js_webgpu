@@ -11,6 +11,8 @@ import './river-block'
 import { previewPicture } from './preview-picture'
 import cutaway from './samples/river.inline.webp'
 import './river-seal'
+import { waterStyle } from './water-style'
+import stylePicker from './styles/water-style.css'
 import styles from './styles/upstream-river.css'
 
 /** Everything with a value of its own on the plate, under the name printed there. */
@@ -34,7 +36,7 @@ const text = (s: Settings, key: Parameter) => {
 export class UpstreamRiver extends SettingsPanel {
   declare preview?: boolean
   static override properties = { preview: { type: Boolean }, live: { attribute: false } }
-  static override styles = [...super.styles, styles]
+  static override styles = [...super.styles, stylePicker, styles]
   declare live?: Settings
   protected override get directEdits() { return true }
 
@@ -139,6 +141,7 @@ export class UpstreamRiver extends SettingsPanel {
       </figure>
       ${this.formula(s, on)}
       ${this.modes(on)}
+      ${waterStyle('waterwaySource', this.settings, patch => this.tune(patch), s)}
       <div class="rulers">${shape.slice(5).map(([key, label]) => this.ruler(key, label))}</div>
       <footer class=${this.settings.riverLinked ? 'shared' : 'own'}>${this.settings.riverLinked
         ? html`<span>Feed ${this.exact('riverSpeed', 'Feed', s)}</span><em>Shared</em>${abroad.map(([key, label]) => this.away(key, label, text(s, key)))}`

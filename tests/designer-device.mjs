@@ -600,6 +600,14 @@ export async function checkDesigner(page) {
       assert.ok(fits, `lip plan fits at ${width}`)
       await control('button', 'Done').click()
     }
+    const entrance = control('combobox', 'Waterfall entrance')
+    const entranceStart = await writes()
+    await entrance.selectOption('Roman arch')
+    await entrance.selectOption('Roman arch')
+    await entrance.selectOption('Match')
+    assert.deepEqual(await host.evaluate((el, n) => el.changes.slice(n), entranceStart), [
+      { waterwayEntry: 'Roman arch' }, { waterwayEntry: 'Match' },
+    ])
   } finally {
     await host.evaluate((el) => el.remove())
     if (viewport) await page.setViewportSize(viewport)

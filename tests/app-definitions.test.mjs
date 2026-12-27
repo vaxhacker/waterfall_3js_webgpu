@@ -217,3 +217,11 @@ test('instrument ownership does not construct the Explorer search index or impor
   for (const name of ['catalog', 'paths', 'mixer-address', 'instrument-entry'])
     assert.ok(!metafile.inputs['src/ui/' + name + '.ts'], name)
 })
+
+test('the channel and entrance can be found from their own editors even with the river off', () => {
+  assert.equal(m.isInstrument('waterway'), false)
+  for (const [key, app] of [['waterwaySource', 'river'], ['waterwayEntry', 'designer']]) {
+    assert.equal(m.instrumentFor(key, { ...m.defaults, riverEnabled: false }), app)
+    assert.ok(m.findApps('waterway').ids.includes(app))
+  }
+})

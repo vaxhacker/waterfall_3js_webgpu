@@ -24,7 +24,7 @@ export interface Peek {
 
 // Split long folders while keeping new apps visible without another registration.
 const sections: Partial<Record<AppId, string>> = {
-  designer: 'Falls & rivers', waterway: 'Falls & rivers', headworks: 'Falls & rivers', flood: 'Falls & rivers',
+  designer: 'Falls & rivers', headworks: 'Falls & rivers', flood: 'Falls & rivers',
   river: 'Falls & rivers', whitewater: 'Falls & rivers', stacks: 'Falls & rivers',
   foam: 'Pool & currents', ripplez: 'Pool & currents', fathomz: 'Pool & currents', hydro: 'Pool & currents',
   chroma: 'Pool & currents', resort: 'Pool & currents',

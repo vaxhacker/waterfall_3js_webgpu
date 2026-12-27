@@ -50,7 +50,7 @@ export function scriptureDelayIdle(s: Settings) {
 /** Search may arrive before an effect is enabled. Lead to the one control
  * that exposes its settings without silently changing the user's scene. */
 export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
-  if (instrumentFor(key) === 'river' && key !== 'riverEnabled') {
+  if (instrumentFor(key) === 'river' && key !== 'riverEnabled' && key !== 'waterwaySource') {
     if (!s.riverEnabled) return { focus: 'riverEnabled', hint: `Turn on Upstream river to set ${settingLabel(key)}.` }
     if (key === 'riverSpeed' && !s.riverLinked)
       return { focus: 'riverLinked', hint: 'Turn on Link to waterfall to set Feed velocity.' }
