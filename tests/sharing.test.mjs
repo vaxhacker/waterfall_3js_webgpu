@@ -1145,6 +1145,31 @@ test('a known release recovers omitted values in scenes, both A/B slots and tour
   }
 })
 
+test('early links recover the original Macros panel along with lighting and keep explicit panel choices', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const link = (preset, patch) => wire('scene', [preset, { $mix: 1, bloom: 41, ...patch }, camera, 7, 6, 12, true])
+  const open = async hash => JSON.parse(await readShare(hash)).settings
+  const glass = link('River Glass')
+  const crimson = { wallpaper: 'Crimson', control: 'Gloss knob', label: 'Print' }
+  for (const v of ['1.7.0', '1.8.0', '1.8.1', '1.9.0']) {
+    const s = await open(glass + '&from=' + v)
+    assert.deepEqual(s.macroLook, crimson)
+    assert.equal(s.bloom, 41)
+    if (v !== '1.7.0') assert.equal(s.sunRelief, 70)
+  }
+  const recent = await open(glass + '&from=1.10.0')
+  assert.equal(recent.sunRelief, 70)
+  assert.equal(recent.macroLook.wallpaper, 'Ruins')
+  assert.deepEqual((await open(glass)).macroLook, recent.macroLook)
+  const own = { wallpaper: 'Ice', control: 'Slider', label: 'Masking tape' }
+  const custom = await open(link('Single Thread', { macroLook: own }) + '&from=1.8.1')
+  assert.deepEqual(custom.macroLook, own)
+  const tour = wire('tour', { name: 'Original panels', loop: false, cues: [
+    { scene: 'Lantern Hollow', hold: 8, mode: 'Cut', in: 1, out: 1, patch: { $mix: 1, bloom: 41 } },
+  ] })
+  assert.equal((await readTour(tour + '&from=1.9.0')).cues[0].settings.macroLook.wallpaper, 'Lava')
+})
+
 test('release hints use one exact version and still validate the original edits', async () => {
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
   const link = patch => wire('scene', ['Inside the Plume', patch, camera, 7, 6, 12, true])

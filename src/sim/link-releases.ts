@@ -1,4 +1,5 @@
 import { earlierScenes } from './earlier-scenes'
+import type { MacroLook } from './macro-look'
 import type { Settings } from './settings'
 
 // Two releases can write the exact same compressed link for different
@@ -7,6 +8,18 @@ import type { Settings } from './settings'
 // here so that a future factory preset cannot change a recovered link.
 export type LinkScenes = ReadonlyMap<string, Partial<Settings>>
 type Scenes = Record<string, Partial<Settings>>
+// These scenes changed their automatic panel design in 1.10. An edited
+// link omitted the design unless its author chose a different one.
+const earlyPanels: Record<string, MacroLook> = {
+  'Lantern Hollow': { wallpaper: 'Lava', control: 'Light ring', label: 'Print' },
+  'Saddle of Stars': { wallpaper: 'Graphite', control: 'Light ring', label: 'Print' },
+  'Lissajous Falls': { wallpaper: 'Champagne', control: 'Machined knob', label: 'Engraved' },
+  'π = 4': { wallpaper: 'Crimson', control: 'Gloss knob', label: 'Print' },
+  'Negative Time': { wallpaper: 'Crimson', control: 'Gloss knob', label: 'Print' },
+  'River Glass': { wallpaper: 'Crimson', control: 'Gloss knob', label: 'Print' },
+  'Terminal Velocity': { wallpaper: 'Graphite', control: 'Light ring', label: 'Print' },
+  'Single Thread': { wallpaper: 'Champagne', control: 'Machined knob', label: 'Engraved' },
+}
 const through19: Scenes = {
   Periapsis: { orbitSpeed: .32, moonPhase: 42 },
   'Steam in the Cedars': { framePitch: 7.3, crane: 13, ao: true },
@@ -38,8 +51,11 @@ const porcelain: Scenes = {
 }
 const ribbon = 'Ribbon Candy, Still Warm'
 const releases = new Map<string, LinkScenes>()
-function add(versions: string[], scenes: Scenes) {
+function add(versions: string[], scenes: Scenes, panels?: Record<string, MacroLook>) {
   const table = new Map(Object.entries(scenes))
+  // River Glass also has version-specific lighting. Keep both omissions.
+  for (const [scene, macroLook] of Object.entries(panels ?? {}))
+    table.set(scene, { ...table.get(scene), macroLook })
   for (const version of versions) releases.set(version, table)
 }
 
@@ -53,9 +69,9 @@ add(['1.7.0'], {
   'Magnetic Coast': { neonTrace: .72, neonAltitude: 23 },
   'Nine Tons on the One': { frameRadius: 8, frameX: .3, forgeRace: 1.14 },
   'A Quorum of Frogs': { fallDirection: 1, aperture: 17, ao: true },
-})
-add(['1.8.0', '1.8.1'], { ...through18, ...depth })
-add(['1.9.0'], { ...through19, ...depth })
+}, earlyPanels)
+add(['1.8.0', '1.8.1'], { ...through18, ...depth }, earlyPanels)
+add(['1.9.0'], { ...through19, ...depth }, earlyPanels)
 add(['1.10.0', '1.10.1', '1.10.2'], depth)
 // Crisp borders itself could be edited to the other release's value.
 add(['1.11.0', '1.11.1'], { ...porcelain, [ribbon]: { ...earlierScenes[ribbon] } })
