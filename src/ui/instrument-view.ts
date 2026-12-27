@@ -390,7 +390,7 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`
     if (this.app === 'suno') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}></${tag}>`
-    if (this.app === 'panford') return html`<pan-ford-studio .settings=${this.settings} .base=${this.base ?? this.settings}
+    if (this.app === 'panford') return html`<pan-ford-studio .scene=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings}
       .pins=${this.pins} .running=${this.playing && this.audible}
       .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.audio?.meterLevels}
       .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}

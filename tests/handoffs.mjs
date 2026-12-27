@@ -340,6 +340,52 @@ async function checkWorksSettings(app) {
   assert.equal(typeof on.bays, 'number')
 }
 
+/** Silencing an automated instrument parks its level and owns the mute
+ * only on this visit. Another deck may have the very same preset. */
+async function checkSwitchMemory(app) {
+  for (const [id, tag, bus] of [
+    ['wf33', 'wf33-studio', 'Wf33'], ['wf2080', 'wf2080-studio', 'Wf2080'], ['panford', 'pan-ford-studio', 'PanFord'],
+  ]) {
+    await app.evaluate((el, id) => el.openInstrument(id), id)
+    try {
+      const panel = app.locator(`studio-window#${id} ${tag}`)
+      const result = await panel.evaluate(async (el, bus) => {
+        const key = 'audio' + bus, mute = 'audioMix' + bus + 'Mute'
+        const first = el.scene
+        const settings = { ...el.base, [key]: 73, [mute]: 0, routes: { [key]: 1 } }
+        const set = async (owner, values) => {
+          el.scene = owner
+          el.base = el.settings = values
+          await el.updateComplete
+        }
+        await set(first, settings)
+        const off = el.switchOff(key, mute)
+        const quiet = { ...settings, ...off, routes: {} }
+        await set(first, quiet)
+        const read = () => {
+          const level = el.bringBack(key, mute, 24)[key]
+          let unmuted = false
+          const listen = event => {
+            event.stopImmediatePropagation()
+            if (event.detail[mute] === 0) unmuted = true
+          }
+          el.addEventListener('tune', listen, true)
+          el.switchOn({ [key]: 25 }, key, mute)
+          el.removeEventListener('tune', listen, true)
+          return [level, unmuted]
+        }
+        await set({}, { ...quiet })
+        const other = read()
+        await set(first, quiet)
+        return { token: !!first, other, original: read() }
+      }, bus)
+      assert.deepEqual(result, { token: true, other: [24, false], original: [73, true] }, id)
+    } finally {
+      await app.evaluate((el, id) => el.toggleStudio(id), id)
+    }
+  }
+}
+
 export async function checkHandoffs(app, page) {
   await checkCoveredWindows(app)
   await checkCoveredLaunch(app)
@@ -358,6 +404,7 @@ export async function checkHandoffs(app, page) {
     await checkFaderCut(app, page)
     await checkNoteCut(app, page)
     await checkPadCut(app, page)
+    await checkSwitchMemory(app)
   } finally {
     await app.evaluate(el => window.removeEventListener('keydown', el.key))
   }

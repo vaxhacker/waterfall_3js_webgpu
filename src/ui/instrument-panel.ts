@@ -9,10 +9,10 @@ import { SettingsPanel, emit } from './fields'
 import { displayValue } from './parameter-help'
 import './preset-picker'
 
-/** An instrument's own switch keeps the volume it turns off, for as long as it stays off. */
-const left: Partial<Record<Parameter, number>> = {}
-/** The instruments whose switch had to mute their strip as well. */
-const silenced = new Set<Parameter>()
+/** A visit can change owners (including a swap of A and B) and reopen
+ * its editor. Its level and any mute the switch applied travel together. */
+type Parked = { level: number; muted: boolean }
+const switches = new WeakMap<object, Map<Parameter, Parked>>()
 
 /** An LFO or another signal moves this setting, by itself or through a macro. */
 const mapped = (s: Settings, key: Parameter) => !!s.routes[key] ||
@@ -35,23 +35,21 @@ export abstract class InstrumentPanel extends SettingsPanel {
   declare running:boolean
   declare readVoice?:()=>VoiceReading|undefined
   declare beatClock?:()=>number
-  private volume = 0
-  /** Forget the kept volume once anything has turned the instrument on. */
+  // A preview without a loaded scene has only its own local memory.
+  private get switchOwner(): object { return this.scene ?? this }
+
   protected followVolume(key: Parameter, volume: number) {
-    if (volume && !this.volume) {
-      delete left[key]
-      silenced.delete(key)
-    }
-    this.volume = volume
+    if (volume) switches.get(this.switchOwner)?.delete(key)
   }
   /** What an instrument's own switch sets to turn it off. A volume that an LFO
    * moves does not stay at zero, so then the strip is muted as well. */
   protected switchOff(key: Parameter, mute: Parameter): Partial<Settings> {
     const { own } = this
-    left[key] = own[key]
-    if (!mapped(own, key)) return { [key]: 0 }
-    silenced.add(key)
-    return { [key]: 0, [mute]: 1 }
+    const muted = mapped(own, key)
+    const memory = switches.get(this.switchOwner) ?? new Map<Parameter, Parked>()
+    memory.set(key, { level: own[key], muted })
+    switches.set(this.switchOwner, memory)
+    return muted ? { [key]: 0, [mute]: 1 } : { [key]: 0 }
   }
   /** What brings a volume of zero back: the one its switch turned off, or one
    * for this sound that fits what plays if a drag did. An instrument that has
@@ -63,16 +61,16 @@ export abstract class InstrumentPanel extends SettingsPanel {
       typeof sound === 'string' ? arrive(own, key, sound, {}, wake) : wake ? { [key]: sound } : {}
     if (own[key]) return fitting(false)
     if (mapped(own, key) && !s[mute] && s[key]) return {}
-    if (mapped(own, key) && s[mute] && left[key] === 0) return { [mute]: 0 }
-    const kept = left[key]
+    const kept = switches.get(this.switchOwner)?.get(key)?.level
+    if (mapped(own, key) && s[mute] && kept === 0) return { [mute]: 0 }
     if (!kept) return fitting(true)
     return typeof sound === 'string' ? arrive({ ...own, [key]: kept }, key, sound, { [key]: kept }, false) : { [key]: kept }
   }
   /** Raising the volume here turns it on again, whichever control does it.
-   * The scene itself tells after Redo or a reload, `silenced` once the LFO is gone. */
+   * The scene tells after Redo or reload. The switch remembers if the LFO is gone. */
   protected switchOn(patch: Partial<Settings>, key: Parameter, mute: Parameter) {
     const { own } = this
-    if (patch[key] && patch[mute] === undefined && !own[key] && own[mute] && (silenced.has(key) || mapped(own, key))) this.tune({ [mute]: 0 })
+    if (patch[key] && patch[mute] === undefined && !own[key] && own[mute] && (switches.get(this.switchOwner)?.get(key)?.muted || mapped(own, key))) this.tune({ [mute]: 0 })
   }
   /** One slider, with the value it has right now beside the one it was given,
    * or `inPlace` of it where a row has no room for both. `idle` says why the
