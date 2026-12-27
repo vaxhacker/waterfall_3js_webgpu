@@ -185,10 +185,87 @@ async function checkPaint(host) {
   await page.mouse.up()
   assert.deepEqual(await all(), afterCut, 'neither stroke nor cancellation edits a new scene')
   assert.ok(await undo.isDisabled())
-  await host.evaluate((el, values) => {
-    const patch = Object.fromEntries(values.map((value, i) => ['audioBreakVelocity' + (i + 1), value]))
+  const restore = () => host.evaluate((el, values) => {
+    const patch = Object.fromEntries(values.map((v, i) => ['audioBreakVelocity' + (i + 1), v]))
     el.settings = { ...el.settings, ...patch }
   }, initial)
+  await restore()
+  // A second editor replaces one painted beat and one untouched beat.
+  // A return pass through that column must leave the replacement alone.
+  for (const cancel of [true, false]) {
+    await page.mouse.move(x(2), y(10))
+    await page.mouse.down()
+    await page.mouse.move(x(5), y(35))
+    const painted = await all()
+    await velocity(2).evaluate(input => {
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+        input.dispatchEvent(new PointerEvent(type, { pointerId: 1234, bubbles: true, composed: true }))
+    })
+    await host.evaluate(el => {
+      el.settings = { ...el.settings, audioBreakVelocity3: 119, audioBreakVelocity8: 13 }
+    })
+    await page.mouse.move(x(2), y(70))
+    const continued = await all()
+    assert.notEqual(continued[1], painted[1])
+    assert.equal(continued[2], 119)
+    if (cancel) await page.keyboard.press('Escape')
+    await page.mouse.up()
+    if (!cancel) await undo.click()
+    const expected = [...initial]
+    expected[2] = 119
+    expected[7] = 13
+    assert.deepEqual(await all(), expected)
+    const rolled = await host.evaluate(el => Object.keys(el.writes.at(-1)))
+    assert.ok(rolled.includes('audioBreakVelocity2') && !rolled.includes('audioBreakVelocity3') &&
+      !rolled.includes('audioBreakVelocity8'))
+    assert.equal(await host.locator('break-velocity [data-manual-hold]').count(), 0)
+    await restore()
+  }
+
+  // A pattern swap within the visit changes ownership even if the new
+  // pattern happens to have exactly the last values written by the hand.
+  const oldPattern = await host.evaluate(el => el.settings.audioBreakPattern)
+  await page.mouse.move(x(2), y(10))
+  await page.mouse.down()
+  await page.mouse.move(x(5), y(35))
+  const painted = await all()
+  await host.evaluate(el => { el.settings = { ...el.settings, audioBreakPattern: 0 } })
+  await page.mouse.move(x(8), y(110))
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.deepEqual(await all(), painted)
+  assert.ok(await undo.isDisabled())
+  await host.evaluate((el, audioBreakPattern) => { el.settings = { ...el.settings, audioBreakPattern } }, oldPattern)
+  await restore()
+
+  await velocity(4).focus()
+  await page.keyboard.down('ArrowUp')
+  await host.evaluate(el => { el.scene = {} })
+  const stale = await velocity(4).evaluate(input => {
+    const repeat = new KeyboardEvent('keydown', { key: 'ArrowUp', repeat: true, cancelable: true, bubbles: true })
+    input.dispatchEvent(repeat)
+    return [repeat.defaultPrevented, input.hasAttribute('data-manual-hold')]
+  })
+  await page.keyboard.up('ArrowUp')
+  assert.deepEqual(stale, [true, false])
+  await velocity(4).evaluate(input => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', repeat: true, cancelable: true }))
+  })
+  assert.ok(await velocity(4).evaluate(input => input.matches(':focus')))
+  await restore()
+  const rejected = await velocity(4).evaluate(input => {
+    const bank = input.closest('.bank')
+    const press = ctrlKey => {
+      const event = new PointerEvent('pointerdown', { isPrimary: true, pointerId: 987, cancelable: true, ctrlKey })
+      input.dispatchEvent(event)
+      return event.defaultPrevented && !input.hasAttribute('data-manual-hold')
+    }
+    const menu = press(true)
+    bank.getBoundingClientRect = () => new DOMRect(0, 0, 100, 16)
+    try { return [menu, press(false)] } finally { delete bank.getBoundingClientRect }
+  })
+  assert.deepEqual(rejected, [true, true])
+  assert.deepEqual(await all(), initial)
   const count = await host.evaluate(el => el.writes.length)
   await velocity(4).press('ArrowRight')
   assert.ok(await velocity(5).evaluate(el => el.matches(':focus')))
