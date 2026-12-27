@@ -9,8 +9,9 @@ export abstract class InsertPad extends MotionPad {
   }
   declare track: TrackId
   declare active: boolean
-  declare sample: () => { values: Float32Array } | undefined
+  declare sample: () => { values: Float32Array, state?: string } | undefined
 
+  protected override get padMode() { return this.track }
   protected get keys() { return deviceKeys(this.track) }
   protected get shown() { return this.live ?? this.settings }
   protected override watch() { return this.active }

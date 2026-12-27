@@ -175,20 +175,20 @@ export class EffectRack {
       case 'Tape':
         return html`<tape-studio .base=${base} .settings=${s} .track=${track} .pins=${pins} .running=${running}></tape-studio>`
       case 'BLKH0LE':
-        return html`<blkhole-device .track=${track} .settings=${s} .base=${base}
+        return html`<blkhole-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></blkhole-device>`
       case 'Comb':
       case 'SPACEDUB':
-        return html`<space-device .effect=${device} .track=${track} .settings=${s} .base=${base}
+        return html`<space-device .editVisit=${this.visit} .effect=${device} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></space-device>`
       case 'FUMAR0LE':
-        return html`<fumarole-device .track=${track} .settings=${s} .base=${base}
+        return html`<fumarole-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></fumarole-device>`
       case 'AUDIOWARMER':
-        return html`<audiowarmer-device .track=${track} .settings=${s} .base=${base}
+        return html`<audiowarmer-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></audiowarmer-device>`
       case 'Gate':
-        return html`<gate-device .track=${track} .settings=${s} .base=${base}
+        return html`<gate-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></gate-device>`
       case 'Reverb':
         return html`<reverb-device .editVisit=${this.visit} .track=${track} .settings=${s} .authored=${base}
@@ -199,7 +199,7 @@ export class EffectRack {
       case 'Peak':
       case 'Dotted':
       case 'Drive':
-        return html`<color-device .track=${track} .effect=${device} .settings=${s} .base=${base}
+        return html`<color-device .editVisit=${this.visit} .track=${track} .effect=${device} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></color-device>`
       case 'Converter':
         return html`<converter-device .track=${track} .settings=${base ?? s} .live=${s} .running=${running} .pins=${pins}></converter-device>`
