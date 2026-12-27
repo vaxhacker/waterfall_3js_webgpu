@@ -133,7 +133,10 @@ export function sourcePower(base: Settings, strip: Strip, enabled: boolean, owne
     const parked = new Map(bank)
     parked.set(strip, Object.fromEntries(sources.map(key => [key, base[key]])))
     history.memory = { ...history.memory, parked }
-    if (!history.managed) (history.previews ??= new WeakMap()).set(base, parked)
+    if (!history.managed) {
+      history.previews ??= new WeakMap()
+      history.previews.set(base, parked)
+    }
   }
   const patch = enabled ? { ...saved } : Object.fromEntries(sources.map(key => [key, 0]))
   // Power restores a balance. It does not turn a fitted level into a manual one.
@@ -144,7 +147,10 @@ export function sourcePower(base: Settings, strip: Strip, enabled: boolean, owne
 function stillParked(bank: Parked, frame: Settings) {
   let quiet: Map<Strip, Partial<Settings>> | undefined
   for (const strip of bank.keys()) {
-    if (strip.sources.some(key => frame[key] > 0)) (quiet ??= new Map(bank)).delete(strip)
+    if (strip.sources.some(key => frame[key] > 0)) {
+      quiet ??= new Map(bank)
+      quiet.delete(strip)
+    }
   }
   return quiet ?? bank
 }
@@ -169,8 +175,8 @@ export function followParkedLevels(owner: object, frame: Settings) {
   const { memory } = history
   if (!memory.parked.size && !memory.switches.size) return
   // Repeated renders of the same written settings need no strip scan.
-  const followed = history.followed ??= new WeakMap()
-  if (followed.get(frame) === memory) return
+  history.followed ??= new WeakMap()
+  if (history.followed.get(frame) === memory) return
   for (const key of memory.switches.keys()) {
     if (frame[key]) setSavedSwitch(owner, key, undefined)
   }
@@ -178,7 +184,7 @@ export function followParkedLevels(owner: object, frame: Settings) {
     const parked = stillParked(memory.parked, frame)
     if (parked !== memory.parked) history.memory = { ...history.memory, parked }
   }
-  followed.set(frame, history.memory)
+  history.followed.set(frame, history.memory)
 }
 
 /** Undo can rebuild the same loaded scene under a new token. */
@@ -210,7 +216,10 @@ export function levelsTaken(patch: Partial<Settings>, owner: object = preview) {
   for (const [key, level] of automatic) {
     const value = patch[key]
     if (value === undefined || (value === 0 && switches.has(key))) continue
-    if (key !== history.coming || level !== value) (kept ??= new Map(automatic)).delete(key)
+    if (key !== history.coming || level !== value) {
+      kept ??= new Map(automatic)
+      kept.delete(key)
+    }
   }
   if (kept) history.memory = { ...history.memory, automatic: kept }
   if (history.coming && patch[history.coming] !== undefined) history.coming = undefined
