@@ -321,7 +321,35 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (end !== 'to') voices[active]?.clearTail()
     if (end !== 'from') voices[other]?.clearTail()
   }
-  readonly holdGrain = (pitch: number) => this.quiet ? undefined : this.lead?.holdGrain(pitch)
+  private pad: { pitch: number; deck: Deck; release: () => void } | undefined
+  private releasePad() {
+    this.pad?.release()
+    this.pad = undefined
+  }
+  readonly holdGrain = (pitch: number) => {
+    const deck = this.lead
+    if (this.quiet || !deck || !Number.isFinite(pitch)) return
+    this.releasePad()
+    const release = deck.holdGrain(pitch)
+    if (!release) return
+    const pad = { pitch, deck, release }
+    this.pad = pad
+    return () => { if (this.pad === pad) this.releasePad() }
+  }
+  private followPad() {
+    const pad = this.pad, deck = this.lead
+    if (!pad || !deck || deck === pad.deck) return
+    // The UI owns one gesture. Its original release must reach the new
+    // leader even if the fader crosses the midpoint several times.
+    pad.release()
+    const release = deck.holdGrain(pad.pitch)
+    if (!release) {
+      this.pad = undefined
+      return
+    }
+    pad.deck = deck
+    pad.release = release
+  }
   readonly grainMeter = () => this.quiet ? undefined : this.lead?.grainMeter()
   readonly readField = () => this.quiet ? undefined : this.lead?.readField()
   readonly tapeMeter = (id: TapeId) => {
@@ -399,6 +427,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // The same sound on both sides keeps its deck. A mix asks on every frame.
     const same = samePatch(from, to)
     if (!same) this.endMonitor()
+    if (!same && kind !== 'ab') this.releasePad()
     this.cancelTransition()
     if (!same)
       this.passage = { from, to, kind, progress, complete, opened: false, entered: false, brief: false, late: false }
@@ -531,6 +560,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       if (live) this.render(active, p.from, first, distance, time, timing)
       this.render(incoming, p.to, second, distance, time, timing, entering ? active : undefined)
     }
+    if (p.kind === 'ab') this.followPad()
     if (p.complete) this.settle(true, p.kind === 'cut' ? 0.22 : 0.055)
     else this.fade.move(this.active ? 1 - p.progress : p.progress, 0.045)
     this.begins(mix)
@@ -593,6 +623,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.view.refresh()
   }
   silence() {
+    this.releasePad()
     this.eqSolo = undefined
     this.endMonitor()
     if (this.quiet) return
@@ -613,6 +644,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
   }
   retire() {
+    this.releasePad()
     this.quiet = true
     this.meters.clear()
     this.view.refresh()

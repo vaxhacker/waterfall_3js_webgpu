@@ -1,9 +1,10 @@
-import { chordPitch, moodPitch } from './mood-design'
+import { chordPitch, moodPitch, writtenRoot } from './mood-design'
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import { grainTrim } from './audio-water'
 import { grainNotes, grainRate, grainRoll, grainWindow } from './grain-score'
+import type { LiveGrain } from './grain-kernel'
 import { liveGrains } from './live-grains'
 
 export function grainShape(
@@ -25,10 +26,10 @@ export function grainShape(
 }
 
 const harmonics = [3, 4, 6, 8, 9, 12, 15] as const
-export function grainPitch(root: number, rate: number, position: number) {
+export function grainPitch(root: number, rate: number, position: number, written = root) {
   // Move the bank up in octaves with the recording. A high transposition
   // leaves very little energy in the lowest harmonics of the water.
-  const octave = Math.max(0, Math.ceil(Math.log2((120 * rate) / root)))
+  const octave = Math.max(0, Math.ceil(Math.log2((120 * rate) / written)))
   const harmonic = harmonics[Math.floor(position * harmonics.length)] ?? 15
   return root * 2 ** octave * harmonic
 }
@@ -52,24 +53,76 @@ export function createGrains(
   let curve = hann
   type Pad = { pitch: number; id: number; gate: GainNode; repeatAt: number }
   let held: Pad | undefined
-  let serial = 0
+  let serial = 0, live = 0
+
+  // A beat can be queued before a pad press or a source change. Keep only
+  // unstarted attacks, with the original random choices shared by both paths.
+  type Attack = {
+    time: number
+    note: LiveGrain
+    sample: AudioBuffer
+    shape: ReturnType<typeof grainShape>
+    amplitude: number
+    envelope: typeof hann
+    pad: Pad | undefined
+    source: AudioBufferSourceNode | undefined
+    generation: number
+  }
+  const pending = new Set<Attack>()
+  const beats = new Set<{ time: number; tick: number }>()
+
+  function prune() {
+    const now = ctx.currentTime
+    const frame = Math.round(now * ctx.sampleRate)
+    for (const beat of beats) if (beat.time <= now) beats.delete(beat)
+    for (const attack of pending) {
+      if (attack.note.frame < frame) pending.delete(attack)
+      else if (attack.pad && attack.pad !== held) {
+        // The gate fades an existing tail. A future repeat must never start.
+        attack.source?.stop()
+        pending.delete(attack)
+      }
+    }
+  }
+
+  function route(attack: Attack) {
+    // Re-entering a still-warm capture must not double its queued notes.
+    if (live && river && attack.generation !== river.generation) {
+      river.schedule(attack.note)
+      attack.generation = river.generation
+    }
+    if (held && attack.note.figure) {
+      attack.source?.stop()
+      attack.source = undefined
+    } else if (live < 100 && !attack.source) attack.source = record(attack)
+  }
+
+  function refresh() {
+    prune()
+    for (const attack of pending) route(attack)
+  }
 
   function update(s: AudioDesign) {
     set(level.gain, s.audioGrains * 0.013)
     set(field.gain, Math.cos(s.audioGrainLive * Math.PI / 200), 0.016)
     if (s.audioGrainLive) river ??= liveGrains(nodes, falls, level)
-    if (!s.audioGrains) release()
+    const released = held && !s.audioGrains
+    if (released) stopPad()
     river?.key(held?.id ?? 0)
     river?.update(s)
+    const previous = live
+    live = s.audioGrainLive
+    if ((!previous && live) || (previous === 100 && live < 100) || released) refresh()
   }
 
   function play(s: AudioDesign, time: number, weight: number, interval?: number, pad?: Pad) {
     const sample = read()
     const reverse = s.audioReverse > 0 && Math.random() * 100 < s.audioReverse
-    const g = grainShape(s, sample.duration, Math.random(), Math.random(), reverse, interval)
+    // Pick the forward slice once. record() mirrors the sampled endpoints.
+    const g = grainShape(s, sample.duration, Math.random(), Math.random(), false, interval)
     let hz = 0
     if (pad || (s.audioResonance > 0 && Math.random() * 100 < s.audioResonance)) {
-      const written = interval === undefined ? grainPitch(s.audioRoot, g.rate, Math.random()) : 4 * s.audioRoot * g.rate
+      const written = interval === undefined ? grainPitch(s.audioRoot, g.rate, Math.random(), writtenRoot(s)) : 4 * s.audioRoot * g.rate
       // Only the resonator has a note. Never retime the underlying water.
       hz = interval === undefined ? chordPitch(s, written) : moodPitch(s, written)
     }
@@ -78,7 +131,7 @@ export function createGrains(
     const trim = hz ? grainTrim(hz) * Math.sqrt(s.audioGrainQ / 18) : 1
     const amplitude = weight * g.level * trim
     hz = Math.min(ctx.sampleRate * 0.44, hz)
-    if (s.audioGrainLive) river?.schedule({
+    const note: LiveGrain = {
       frame: Math.round(time * ctx.sampleRate),
       length: Math.round(g.length * ctx.sampleRate),
       position: g.center,
@@ -90,33 +143,52 @@ export function createGrains(
       rise: s.audioGrainRise / 100,
       hold: s.audioGrainHold / 100,
       hz,
-    })
-    if (s.audioGrainLive === 100) return
-    time = playableAt(ctx, time)
+      figure: interval !== undefined && !pad,
+    }
     if (rise !== s.audioGrainRise || hold !== s.audioGrainHold) {
       rise = s.audioGrainRise
       hold = s.audioGrainHold
       curve = rise === 50 && !hold ? hann : Float32Array.from({ length: 257 }, (_, i) => grainWindow(s, i / 256))
     }
+    const attack: Attack = {
+      time, note, sample, shape: g, amplitude, envelope: curve, pad, source: undefined, generation: 0,
+    }
+    route(attack)
+    if (note.frame >= Math.round(ctx.currentTime * ctx.sampleRate)) pending.add(attack)
+  }
+
+  function record(attack: Attack) {
+    const { sample, shape: g, amplitude, envelope, note, pad } = attack
+    const time = playableAt(ctx, attack.time)
+    const reverse = note.speed < 0
     const src = ctx.createBufferSource()
     src.buffer = reverse ? library.backwards(sample) : sample
     src.playbackRate.value = g.rate
     let resonator: BiquadFilterNode | undefined
-    if (hz) {
-      resonator = filter('bandpass', hz)
-      resonator.Q.value = s.audioGrainQ
+    if (note.hz) {
+      resonator = filter('bandpass', note.hz)
+      resonator.Q.value = note.q
     }
     const trimLevel = amplitude * (sample === library.noise ? 0.2 : 1)
-    grain(src, pad?.gate ?? field, time + g.length, g.pan, trimLevel, resonator).setValueCurveAtTime(curve, time, g.length)
-    src.start(time, g.offset)
+    grain(src, pad?.gate ?? field, time + g.length, g.pan, trimLevel, resonator).setValueCurveAtTime(envelope, time, g.length)
+    // Mirror the actual first and last samples. At slow rates the last
+    // valid start can be slightly earlier than the continuous window.
+    const span = (note.length - 1) * g.rate / ctx.sampleRate
+    const latest = Math.max(0, sample.duration - 1 / sample.sampleRate - span)
+    const start = Math.min(latest, g.offset)
+    src.start(time, reverse ? latest - start : start)
     src.stop(time + g.length)
+    return src
   }
 
-  function roll(s: AudioDesign, time: number, tick: number, pad: Pad) {
-    grainRoll(s, (fraction, velocity) => play(s, time + fraction * tick, 0.86 * velocity, pad.pitch, pad))
+  function roll(s: AudioDesign, time: number, tick: number, pad: Pad, clock = 0) {
+    grainRoll(s, (fraction, velocity) => {
+      const at = time + fraction * tick
+      if (at >= clock) play(s, at, 0.86 * velocity, pad.pitch, pad)
+    })
   }
 
-  function release() {
+  function stopPad() {
     if (!held) return
     set(held.gate.gain, 0, 0.004)
     river?.key(0)
@@ -127,7 +199,7 @@ export function createGrains(
     update,
     hold(s: AudioDesign, interval: number) {
       if (!s.audioGrains || !Number.isFinite(interval)) return
-      release()
+      stopPad()
       const time = ctx.currentTime + 0.008
       const tick = 15 / s.audioTempo
       const gate = gain(1)
@@ -136,24 +208,29 @@ export function createGrains(
       const pad = { pitch: interval, id: serial, gate, repeatAt: time + tick * 0.9 }
       held = pad
       river?.key(pad.id)
+      refresh()
       roll(s, time, tick, pad)
+      for (const beat of beats) if (beat.time >= pad.repeatAt) roll(s, beat.time, beat.tick, pad)
       return () => {
-        if (held === pad) release()
+        if (held !== pad) return
+        stopPad()
+        refresh()
       }
     },
-    pulse(s: AudioDesign, step: number, time: number, tick: number) {
-      if (!s.audioGrains) return
-      if (held) {
-        if (time >= held.repeatAt && step % Math.round(s.audioGrainStride) === 0) roll(s, time, tick, held)
-        return
-      }
+    pulse(s: AudioDesign, step: number, time: number, tick: number, clock = 0) {
+      if (!s.audioGrains || step % Math.round(s.audioGrainStride)) return
+      if (time > ctx.currentTime) beats.add({ time, tick })
+      if (held && time >= held.repeatAt) roll(s, time, tick, held, clock)
+      // Keep even a covered figure available for a release before onset.
       if (!s.audioGrainBurst) return
       const amount = Math.sin(s.audioGrainBurst * Math.PI / 200)
       grainNotes(s, step, (fraction, pitch, velocity) => {
-        play(s, time + fraction * tick, amount * velocity, pitch)
+        const at = time + fraction * tick
+        if (at >= clock) play(s, at, amount * velocity, pitch)
       })
     },
     schedule(s: AudioDesign, now: number, horizon: number) {
+      prune()
       nextGrain = Math.max(nextGrain, now)
       while (s.audioGrains && s.audioGrainBurst < 100 && nextGrain < horizon) {
         play(s, nextGrain, Math.cos(s.audioGrainBurst * Math.PI / 200))
@@ -163,9 +240,16 @@ export function createGrains(
     get ready() { return river?.ready },
     meter: () => river?.read(),
     pause() {
-      release()
+      if (held) {
+        stopPad()
+        refresh()
+      }
       river?.pause()
     },
-    close: () => river?.close(),
+    close() {
+      pending.clear()
+      beats.clear()
+      river?.close()
+    },
   }
 }

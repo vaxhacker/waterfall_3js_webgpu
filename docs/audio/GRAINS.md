@@ -11,7 +11,7 @@ Press **L** to open the Mixer. Turn on **Audio** in Master. Select the **Grains*
 5. Return **Freeze capture** to 0. As the silent water rolls in, the chimes die away. Raise **Fine spray** for bright notes, then add **Low roar** to hear the lower notes grow.
 6. Clear the solo. Bring the **Falls** fader up until the continuous sound sits just below the chimes. Add a little room on the **Grains** strip.
 
-A pad plays a tuned roll immediately, then repeats on the burst grid. The numbers are semitones above **Transpose**. The independent cloud can continue under your hands. Pads need running audio and **Grain level** above zero. Choosing a study with sound off changes the settings and leaves sound off.
+A pad plays a tuned roll immediately, then repeats on the burst grid. The numbers are semitones above **Transpose**. Pressing or releasing a pad takes effect even for beats already queued. The independent cloud can continue under your hands. Pads need running audio and **Grain level** above zero. Choosing a study with sound off changes the settings and leaves sound off.
 
 ## Four starting points
 
@@ -44,13 +44,13 @@ Open **Window & bursts**. **Grain plateau** holds the middle at full strength. *
 
 Use the pink control on any assignable slider and choose a source under **Granular synth**. **Grain burst** follows the strongest overlapping envelope of the programmed figure, including the smaller attacks in each roll. **Grain pitch** maps its intervals from −12 to +12 semitones onto the slider range. Rests return pitch to zero. A previous window may still be fading.
 
-Both sources follow the written figure, independent of cloud jitter, pad improvisations, volume and burst mix. They use the sounding clock when available and simulation time in silence. In **Live math → Modulation**, inspect playback speed, live window, burst interval and both signals. Try routing **Grain burst** to mist, then change **Grain attack** and watch each puff change shape. Each grain dial also accepts the usual LFO, macro and sidechain assignments.
+Both sources follow the programmed figure as it changes under automation. This includes links through a macro. A link that feeds back into the figure uses the original score to avoid a loop. Cloud jitter, pad improvisations, volume and burst mix leave both signals unchanged. They use the sounding clock when available and simulation time in silence. In **Live math → Modulation**, inspect playback speed, live window, burst interval and both signals. Try routing **Grain burst** to mist, then change **Grain attack** and watch each puff change shape. Each grain dial also accepts the usual LFO, macro and sidechain assignments.
 
 ## What survives a scene change
 
 - A running cue captures while **Live waterfall** is above zero, even with **Grain level** at zero. That lets you prepare a slice silently. Return **Live waterfall** to zero to fade back to the recording and release the buffer.
 - **Freeze capture** holds the write position. It leaves the rest of the scene moving. With a fresh buffer, **Filling** becomes **Frozen** once the requested history is ready. During playback, switching to hold keeps the water currently available.
-- Each side of an active A/B blend keeps its own history. The meter and pads follow the leading side. A pause preserves the held water. Retiring a cue or shutting down sound releases it.
+- Each side of an active A/B blend keeps its own history. The meter and pads follow the leading side. A pause preserves the captured water, including a history that is still filling. Retiring a cue or shutting down sound releases it.
 - Scenes and share links retain settings and routes. Live samples and pad gestures are temporary. Opening a saved freeze fills a new history from that scene.
 - Live capture requires AudioWorklet. If the panel says **Live unavailable**, set **Live waterfall** to zero to play the recording. A fully live setting has no recorded component.
 

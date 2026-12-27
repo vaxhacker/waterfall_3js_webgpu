@@ -1,5 +1,5 @@
 import { audioModule } from './audio-module'
-import type { audioNodes } from './audio-nodes'
+import { atAudioTime, type audioNodes } from './audio-nodes'
 import { grainKernel, type GrainMeter, type LiveGrain } from './grain-kernel'
 import type { GrainScore } from './grain-score'
 
@@ -38,7 +38,9 @@ function register(make: typeof grainKernel, name: string) {
     }
     process(input: Float32Array[][], output: Float32Array[][], p: Record<string, Float32Array>) {
       if (this.closed) return false
-      if (p.paused![0]) {
+      // First stop capture, then retire voices once their output has faded.
+      const pause = p.paused![0]!
+      if (pause >= 2) {
         if (!this.asleep) this.dsp.pause()
         this.asleep = true
         return true
@@ -46,7 +48,7 @@ function register(make: typeof grainKernel, name: string) {
       this.asleep = false
       this.dsp.process(
         currentFrame, input[0]?.[0], input[0]?.[1], output[0]![0]!, output[0]![1]!,
-        p.freeze![0]! >= 0.5, p.history![0]!, p.key![0]!,
+        p.freeze![0]! >= 0.5, p.history![0]!, p.key![0]!, pause === 0,
       )
       return true
     }
@@ -67,7 +69,11 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
   let node: AudioWorkletNode | undefined
   let loading: Promise<void> | undefined
   let closed = false, paused = false, reading = false, readAfter = 0
-  let key = 0, amount = 0, freeze = 0, history = 4000, release = 0
+  let key = 0, amount = 0, freeze = 0, history = 4000
+  let release = Infinity
+  let cancelRelease: (() => void) | undefined
+  let pausedWhileLoading = false
+  let generation = 0
   let info: GrainMeter = { state: 'loading', seconds: 0, peaks: new Float32Array(0) }
   const waiting: LiveGrain[] = []
   const awaiting: (() => void)[] = []
@@ -84,7 +90,14 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
     })
   }
 
+  function keep() {
+    cancelRelease?.()
+    cancelRelease = undefined
+    release = Infinity
+  }
+
   function retire() {
+    keep()
     waiting.length = 0
     while (awaiting.length) awaiting.shift()!()
     if (!node) return
@@ -103,18 +116,23 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
   }
 
   async function start() {
+    generation++
     info = { state: 'loading', seconds: 0, peaks: new Float32Array(0) }
     try {
       await install(ctx)
       if (!amount || closed || ctx.state === 'closed') return
+      // The score retains future beats across a quick pause, including
+      // beats queued before the processor existed.
+      const frame = Math.round(ctx.currentTime * ctx.sampleRate)
+      const notes = pausedWhileLoading ? waiting.filter(note => note.frame >= frame) : waiting
       node = new AudioWorkletNode(ctx, processor, {
         numberOfInputs: 1,
         numberOfOutputs: 1,
         outputChannelCount: [2],
         channelCountMode: 'explicit',
         channelCount: 2,
-        processorOptions: { notes: waiting },
-        parameterData: { key, freeze, history, paused: Number(paused) },
+        processorOptions: { notes },
+        parameterData: { key, freeze, history, paused: paused ? 2 : 0 },
       })
       node.onprocessorerror = unavailable
       node.port.onmessage = (event: MessageEvent<GrainMeter | 'ready'>) => {
@@ -128,6 +146,7 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
       unavailable()
     } finally {
       waiting.length = 0
+      pausedWhileLoading = false
       loading = undefined
     }
   }
@@ -139,10 +158,14 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
       return
     }
     const now = ctx.currentTime
-    if (amount && !s.audioGrainLive) release = now + lead + 0.16
+    // An update after a long gap can beat the marker's onended event.
+    if (now >= release) retire()
+    if (node && amount && !s.audioGrainLive) {
+      release = now + lead + 0.16
+      cancelRelease = atAudioTime(ctx, release, retire)
+    } else if (s.audioGrainLive && cancelRelease) keep()
     amount = s.audioGrainLive
     set(wet.gain, Math.sin(amount * Math.PI / 200), 0.016)
-    if (node && now >= release && !amount) return retire()
     if (node) {
       if (paused) node.parameters.get('paused')!.cancelScheduledValues(now).setValueAtTime(0, now)
       if (paused || freeze !== s.audioGrainFreeze) node.parameters.get('freeze')!.setValueAtTime(s.audioGrainFreeze, now)
@@ -156,6 +179,7 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
 
   return {
     update,
+    get generation() { return generation },
     key(id: number) {
       if (key === id) return
       key = id
@@ -180,13 +204,15 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
     pause() {
       if (paused) return
       paused = true
-      waiting.length = 0
+      if (loading) pausedWhileLoading = true
       // Hold the capture head immediately. Give overlapping notes a
       // short fade before retiring them, also on fast pause/resume.
       set(wet.gain, 0, 0.006)
       if (node) {
-        node.parameters.get('freeze')!.setValueAtTime(1, ctx.currentTime)
-        node.parameters.get('paused')!.setValueAtTime(1, ctx.currentTime + lead + 0.075)
+        const now = ctx.currentTime
+        const pause = node.parameters.get('paused')!
+        pause.setValueAtTime(1, now)
+        pause.setValueAtTime(2, now + lead + 0.075)
       }
     },
     close() {
