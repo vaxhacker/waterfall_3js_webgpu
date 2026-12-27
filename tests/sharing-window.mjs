@@ -894,10 +894,22 @@ const steps = (names) => {
         return [tour.name, position, Math.round(elapsedHold * 100) / 100, follow?.tour.name]
       }, seconds)
       await edit({ flow: 3.21 })
-      await open(JSON.stringify(tour('Opened', 3, 6)))
-      await app.evaluate((el, next) => el.playNext(next), { ...tour('Next', 8, 12), loop: false, after: {} })
-      const first = await run(6.5)
-      assert.ok(first[3], 'a random tour waits')
+      // Keep the three-second morph. A storm can shorten this to a fade,
+      // and the position of a storm in the catalog changes between releases.
+      const ice = names.indexOf('Ice Cathedral'), meadow = names.indexOf('Silver Meadow')
+      assert.ok(ice >= 0 && meadow >= 0)
+      await open(JSON.stringify(tour('Opened', 3, ice)))
+      await app.evaluate((el, next) => el.playNext(next), { ...tour('Next', meadow, 12), loop: false, after: {} })
+      const entering = await run(3.5)
+      assert.equal(entering[0], 'Next')
+      assert.ok(entering[3], 'a random tour waits during the morph')
+      const lowered = await app.evaluate(el => {
+        el.change({ detail: { audioLevel: 0 } })
+        return [el.lab.settings.audioLevel, el.track.active, el.tour?.follow?.tour.name]
+      })
+      assert.deepEqual(lowered, [0, true, entering[3]])
+      const first = await run(3)
+      assert.equal(first[3], entering[3], 'the same tour still waits after the morph')
       assert.deepEqual(first.slice(0, 3), ['Next', 1, 0.5])
       await open(shared(7, { flow: 6 }))
       assert.deepEqual(await flow(), [7, 6])
