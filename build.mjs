@@ -232,6 +232,7 @@ if (balanceTest) {
     await import('./tests/environmental.test.mjs')
   } else if (test && process.argv.includes('--artwork')) await import('./build/artwork.mjs')
   else if (test && process.argv.includes('--window-performance')) await import('./tests/studio-window-performance.mjs')
+  else if (test && process.argv.includes('--px24')) await import('./tests/px24-browser.mjs')
   else if (test && process.argv.includes('--pathfinder')) await import('./tests/pathfinder-browser.mjs')
   else if (test && process.argv.includes('--loupe')) await import('./tests/loupe-browser.mjs')
   else if (test && process.argv.includes('--analytics')) await import('./tests/analytics-browser.mjs')

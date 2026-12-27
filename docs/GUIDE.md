@@ -1136,6 +1136,8 @@ For a slider, add its default and range to [settings](../src/sim/settings.ts), g
 
 [Run an offscreen review](GALLERY-REVIEW.md) · [Check studio controls](UI-QA-13.md) · [Measure a musical tour](LIVING-SCORE.md#how-to-check-it)
 
+Run `npm run play -- --test --px24` for the PX24 pattern editor in Chrome. It checks the controls, live modulation and a narrow screen.
+
 Run `node tests/check-link-release.mjs ../previous-checkout` with a trusted earlier checkout to compare every preset after a Bloom edit. The check uses that release’s writer and reader, applies any known release corrections, and reports settings that still differ.
 
 Run `node tests/shader-modules.mjs` and open `.cache/shaders.html` in Firefox to check the generated shaders with its WebGPU compiler. The file is self-contained. A failed shader lists its name, line and column when available. After a water shader change, also open Jade Monsoon and Miners Falls and check that the water moves.
