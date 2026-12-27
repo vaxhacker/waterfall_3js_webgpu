@@ -256,17 +256,30 @@ fn slitCoverage(d:f32,w:f32,s:f32,p:f32)->f32{
   return mix(point,1.-clamp(shut,0.,1.),min(1.,2.*p/size-1.));
 }
 
-// Normalized distance across a strand, round face and travelling neck.
-// The same cross section controls silhouettes, depth and the optical path.
-fn syrupCord(x:f32,t:f32)->vec3f{
+struct SyrupCord { side:f32, depth:f32, bead:f32, face:f32 }
+fn syrupSection(lane:f32,radius:f32,bead:f32,t:f32)->SyrupCord{
+  // The lane wraps from +.5 to -.5. While the film is joined, give
+  // each fold a rounded trough with zero slope on both sides of that
+  // boundary. A circular normal there would flip the reflection.
+  let u=2.*lane;
+  let shoulder=1.-u*u;
+  let depth=.5+.5*shoulder*shoulder;
+  let face=1.5*u*shoulder;
+  // Keep the true radius for coverage. Once the lip lets go, draw
+  // the film out into the same round cords as the gaps open.
+  let side=lane/radius;
+  let free=smoothstep(.33,.54,t);
+  return SyrupCord(side,mix(depth,sqrt(max(0.,1.-side*side)),free),
+                   bead,mix(face,clamp(side,-1.,1.),free));
+}
+fn syrupCord(x:f32,t:f32)->SyrupCord{
   let travel=fallFlight(t);
   let pitch=x*g.syrup.z;
   let lane=syrupLane(pitch,travel);
   let bead=g.coiling.z*(.215*sin(clockAngle(travel,13.7,-2.4*pitch))+.118*sin(clockAngle(travel,23.4,1.67*pitch)));
   let spread=1.+.41*smoothstep(.953,1.,t)*g.coiling.x;
   let radius=mix(.51,.293,smoothstep(.06,.75,t))*(1.+bead)*spread;
-  let side=lane/radius;
-  return vec3f(side,sqrt(max(0.,1.-side*side)),bead);
+  return syrupSection(lane,radius,bead,t);
 }
 // Approximate the second refraction at the far side of a rounded bead.
 // Keep the environment fallback for reflected views and off-screen rays.
@@ -530,8 +543,8 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   if(g.sugar.w>0.&&t>0.){
     let cord=syrupCord(x,fall);
     let bend=syrupBend(fall,s.x+.63*x*g.syrup.z);
-    let radius=min(.38,.29*width/g.syrup.z)*(1.+cord.z);
-    let relief=smoothstep(0.,.36,t)*g.syrup.y*radius*cord.y;
+    let radius=min(.38,.29*width/g.syrup.z)*(1.+cord.bead);
+    let relief=smoothstep(0.,.36,t)*g.syrup.y*radius*cord.depth;
     let fold=g.sugar.w*smoothstep(.86,1.,t)*sat(g.coiling.x)*(1.-g.syrup.x);
     p.x+=bend.x;
     p.y*=1.-.45*fold;
@@ -1096,14 +1109,14 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     alpha=mix(alpha,edge*open*mix(strand,1.,seal)*pulse*(.79+.21*strands),resin);
   }
   let treacle=syrupWeight(phases.weights);
-  var cord=vec3f(0.);
+  var cord:SyrupCord;
   if(treacle>0.){
     cord=syrupCord(r.coords.x,t);
-    let face=1.-smoothstep(.97-cordPixel,1.+cordPixel,abs(cord.x));
+    let face=1.-smoothstep(.97-cordPixel,1.+cordPixel,abs(cord.side));
     let rope=mix(1.,face,smoothstep(.05,.54,t)*sat(1.19*g.syrup.y));
     let taper=1.-smoothstep(.463,.5,abs(r.coords.x));
     // A thin film at the lip draws out into separate cords.
-    alpha=mix(alpha,taper*open*rope*pulse*(.94+.06*cord.y),treacle);
+    alpha=mix(alpha,taper*open*rope*pulse*(.94+.06*cord.depth),treacle);
   }
   let photoWater=waterPart>0.&&photoSheet();
   let airy=select(0.,whiteLight(),photoWater);
@@ -1456,15 +1469,15 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     if(otherLiquids()){
       if(syrupPhase(materialID)>0.){
         let pigmentSyrup=syrupPigment(materialID,pigment);
-        let face=clamp(cord.x,-1.,1.);
+        let face=cord.face;
         let lip=1.-smoothstep(.0,.36,t);
         let arc=g.syrup.y*(1.-.72*lip);
-        let ripple=.3*(clump-.5)+.17*(swirl-.5)+.32*cord.z;
+        let ripple=.3*(clump-.5)+.17*(swirl-.5)+.32*cord.bead;
         let turn=smoothstep(.91,1.,t)*sat(g.coiling.x)*(1.-g.syrup.x);
-        let candy=normalize(vec3f(arc*face+ripple,1.21*lip+.39*cord.z+.28*(front-.5)+.67*turn,
-                                .94-.76*lip+arc*(cord.y-.86)));
+        let candy=normalize(vec3f(arc*face+ripple,1.21*lip+.39*cord.bead+.28*(front-.5)+.67*turn,
+                                .94-.76*lip+arc*(cord.depth-.86)));
         let mu=sat(abs(dot(v,candy)));
-        let optical=g.breakup.x*(.07+mix(.94,cord.y,arc))*(1.+cord.z)*(1.18-.39*t);
+        let optical=g.breakup.x*(.07+mix(.94,cord.depth,arc))*(1.+cord.bead)*(1.18-.39*t);
         let hue=syrupTransmission(materialID,optical*43.);
         let body=pigmentSyrup*(.038+.097*s+.053*front);
         let back=syrupBackdrop(p,v,candy,optical*2.4,body,speed);
