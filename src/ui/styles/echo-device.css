@@ -139,7 +139,8 @@ device-strip > .device-choice { width: clamp(188px, 23cqi, 235px); color: #edfaf
 }
 .transport .device-choice { align-self: start; }
 .transport .device-choice label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-weight: 600; }
-.transport flow-slider:last-child { --ring: var(--sun); }
+.transport .device-choice:last-child { grid-column: 1 / -1; }
+.transport flow-slider:last-of-type { --ring: var(--sun); }
 .multi .bank {
   position: relative;
   border-top: 1px solid var(--edge);
@@ -160,6 +161,9 @@ device-strip > .device-choice { width: clamp(188px, 23cqi, 235px); color: #edfaf
   text-transform: uppercase;
   letter-spacing: .1em;
 }
+/* A search jump centers the dial. Leave room above it for the matching
+   stem so that a first stroke can start near the top of the ruler. */
+.multi .bank flow-slider { scroll-margin-block-start: min(14cqi, 128px); }
 .multi .bank flow-slider:nth-child(-n + 2) { --ring: var(--aqua); }
 .multi .bank flow-slider:nth-child(3),
 .multi .bank flow-slider:nth-child(4) { --ring: var(--sun); }

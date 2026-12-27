@@ -3,10 +3,15 @@
 import { build } from 'esbuild'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { litStyles } from '../build/styles.mjs'
-const media = await Promise.all(['waterfall','cistern','spillway'].map(async name=>
-  (await readFile('public/audio/field/'+name+'.mp3')).toString('base64')))
-const {outputFiles} = await build({
-  stdin:{resolveDir:process.cwd(),contents:`
+const media = await Promise.all(
+  ['waterfall', 'cistern', 'spillway'].map(async (name) =>
+    (await readFile('public/audio/field/' + name + '.mp3')).toString('base64'),
+  ),
+)
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
     import './src/ui/strip-tone'
     import './src/ui/tap-ruler'
     import { analogStage } from './src/sim/analog'
@@ -26,6 +31,7 @@ const {outputFiles} = await build({
         low:stock.audioToneFieldLow,mid:stock.audioToneFieldMid,hz:stock.audioToneFieldHz,high:stock.audioToneFieldHigh,
         sampleRate:48000,vintage:rack})
       Object.assign(roll,{settings:taps,live:taps})
+      el('loss').value=taps.audioReturnEchoLoopTone
       el('new').textContent=rack?.Field?.on?unit().name:'EQ+ off'
       for(const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed',String(b.id===mode))
       el('play').textContent=playing?'Stop':'Play'
@@ -99,6 +105,7 @@ const {outputFiles} = await build({
     function request() {
       paint()
       serial++
+      if(playing)el('stats').textContent='Rendering…'
       clearTimeout(debounce)
       debounce=setTimeout(()=>render().catch(e=>{el('stats').textContent=e.message;console.error(e)}),70)
     }
@@ -113,6 +120,7 @@ const {outputFiles} = await build({
     for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.id;request()}
     for(const id of ['match','delay','clip'])el(id).onchange=request
     el('pick').onchange=e=>{rack={Field:example(vintageUnits.find(m=>m.id===e.target.value))};mode='new';request()}
+    el('loss').onchange=e=>{taps={...taps,audioReturnEchoLoopTone:+e.target.value};el('delay').checked=true;request()}
     el('recipe').onchange=e=>{taps={...tapPresets[+e.target.value].patch,audioTempo:taps.audioTempo};el('delay').checked=true;request()}
     panel.addEventListener('tune',e=>{
       if('vintageEQ' in e.detail){rack=e.detail.vintageEQ;mode='new'}
@@ -123,10 +131,18 @@ const {outputFiles} = await build({
     roll.addEventListener('lane-select',e=>roll.lane=e.detail)
     roll.addEventListener('tune',e=>{taps={...taps,...e.detail};el('delay').checked=true;request()})
     paint()
-  `},plugins:[litStyles],bundle:true,minify:true,write:false,target:'es2022',
+  `,
+  },
+  plugins: [litStyles],
+  bundle: true,
+  minify: true,
+  write: false,
+  target: 'es2022',
 })
-await mkdir('.cache',{recursive:true})
-await writeFile('.cache/Vintage.html',`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+await mkdir('.cache', { recursive: true })
+await writeFile(
+  '.cache/Vintage.html',
+  `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WaterfallSim · The listening room</title>
 <style>
 body{color-scheme:dark;font:15px/1.4 system-ui;background:#10181b;color:#f7efd9;margin:4vh auto;padding:0 12px;max-width:820px;--sun:#ffce80;--aqua:#91dfd7}
@@ -145,7 +161,9 @@ output{color:var(--aqua);font:13px monospace} p{margin:8px 0 14px}
 <h2>Compare strip equalizers</h2>
 <p>Play a loop and choose an example. Open EQ+ to change the circuit. Edit a Tone knob to hear the original strip alone. Press Escape to return here.</p>
 <strip-tone id="tone"></strip-tone>
-<section><div><label><input type="checkbox" id="delay">Return A · multitap</label><select aria-label="Tap pattern" id="recipe"></select></div><tap-ruler id="ruler"></tap-ruler></section>
+<section><div><label><input type="checkbox" id="delay">Return A · multitap</label><select aria-label="Tap pattern" id="recipe"></select>
+<label>Tap tone <select id="loss" aria-label="Tap tone"><option value="0">Output only</option><option value="1">Each pass</option></select></label></div><tap-ruler id="ruler"></tap-ruler></section>
 <small>The same playback position follows each edit. The audition renders a fresh loop per change. Return A adds repeats to all comparisons. River falls by Tom Kaszuba, Glass cistern by Cinetony and Legowelt, Midnight spillway by Tom Kaszuba and Legowelt. Local WaterfallSim recordings.</small>
-<script>${outputFiles[0].text.replaceAll('</script','<\\/script')}</script>`)
+<script>${outputFiles[0].text.replaceAll('</script', '<\\/script')}</script>`,
+)
 console.log('Built .cache/Vintage.html')

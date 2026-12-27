@@ -6,136 +6,294 @@ import { emit } from './events'
 import { RotaryDrag } from './rotary'
 import styles from './styles/vintage-panel.css'
 
-const format = (d: Dial,x: number) => d.titles?.[d.stops!.indexOf(x)] ??
-  (d.unit === 'Hz' && x === 0 ? 'Off' : x+(d.unit ? ' '+d.unit : ''))
-const freqLabel = (x: number) => x<1000 ? String(x) : (x/1000)+'k'
-const unitFor = (v?: Vintage) => vintageUnits.find(u=>u.id===v?.id) ?? vintageUnits[0]!
-const initial = (u: Unit): Vintage => ({id:u.id,on:false,values:starting(u)})
+const format = (d: Dial, x: number) =>
+  d.titles?.[d.stops!.indexOf(x)] ?? (d.unit === 'Hz' && x === 0 ? 'Off' : x + (d.unit ? ' ' + d.unit : ''))
+const freqLabel = (x: number) => (x < 1000 ? String(x) : x / 1000 + 'k')
+const unitFor = (v?: Vintage) => vintageUnits.find((u) => u.id === v?.id) ?? vintageUnits[0]!
+const initial = (u: Unit): Vintage => ({ id: u.id, on: false, values: starting(u) })
+
+// A handle edits the labeled control pair. Its height follows the total
+// response, so a passive lift can move differently under another load.
+type Handle = { x: Dial; y?: Dial; multiple: number; sign: number; name: string }
+function handles(u: Unit, v: Vintage) {
+  const list: Handle[] = []
+  const p = v.values
+  function add(x: string, y?: string, multiple = 1, sign = 1) {
+    const group = u.groups.find(([, ...d]) => d.some((a) => a.key === x))
+    const freq = u.dials.find((d) => d.key === x)
+    if (!group || !freq || !p[x]) return
+    const amount = u.dials.find((d) => d.key === y)
+    list.push({
+      x: freq,
+      ...(amount ? { y: amount } : {}),
+      multiple,
+      sign,
+      name: group[0] + ' · ' + freq.label + (amount ? ' / ' + amount.label : ''),
+    })
+  }
+  if (u.id === 'program') {
+    add('bass', 'lift')
+    add('air', 'peak')
+    add('roll', 'shelf')
+  } else if (u.id === 'mid') {
+    add('body', 'chest')
+    add('hollow', 'scoop', 1, -1)
+    add('edge', 'bite')
+  } else if (u.id === 'line') {
+    add('rumble')
+    add('hiss')
+  } else if (u.id === 'tilt') {
+    add('pivot', 'tilt')
+    add('focus', 'contour', 1, -1)
+  } else {
+    for (const k of ['a', 'b', 'c', 'd', 'e']) {
+      if (p[k + 'In'] !== 0) add(k + 'Hz', k, k === 'c' && p.ten ? 10 : 1)
+    }
+  }
+  if (p.hp) add('hpHz')
+  if (p.lp) add('lpHz')
+  return list
+}
+
+const snap = (d: Dial, n: number) => {
+  const x = Math.max(d.min, Math.min(d.max, n))
+  if (d.stops)
+    return d.stops
+      .filter((v) => v > 0)
+      .reduce((a, b) => (Math.abs(Math.log(x / a)) < Math.abs(Math.log(x / b)) ? a : b))
+  return Number((d.min + d.step * Math.round((x - d.min) / d.step)).toFixed(4))
+}
 
 export class VintagePanel extends LitElement {
   static override properties = {
-    track:{}, rack:{attribute:false}, rate:{type:Number}, opened:{state:true}, memory:{state:true},
+    scene: { attribute: false },
+    track: {},
+    rack: { attribute: false },
+    rate: { type: Number },
+    opened: { state: true },
+    memory: { state: true },
   }
   static override styles = styles
+  declare scene?: object | undefined
+  private adjust: ((event: PointerEvent) => void) | undefined
   declare track: TrackId
   declare rack: VintageRack
   declare rate?: number
   declare private opened: boolean
   declare private memory: Vintage | undefined
   private readonly drag = new RotaryDrag()
-  private readonly slots = new Map<string,Vintage>()
-  private get dialog() { return this.renderRoot.querySelector('dialog')! }
-  private get current() { return this.rack?.[this.track] ?? initial(vintageUnits[0]!) }
+  private readonly slots = new Map<string, Vintage>()
+  private get dialog() {
+    return this.renderRoot.querySelector('dialog')!
+  }
+  private get current() {
+    return this.rack?.[this.track] ?? initial(vintageUnits[0]!)
+  }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('track')) {
+    if (changed.has('track') || changed.has('scene')) {
+      this.adjust = undefined
+      this.drag.end()
       this.memory = undefined
       this.slots.clear()
       if (this.opened) this.dialog.close()
     }
   }
   private write(v?: Vintage) {
-    const rack = {...this.rack}
-    if (v) rack[this.track]=v
+    const rack = { ...this.rack }
+    if (v) rack[this.track] = v
     else delete rack[this.track]
-    emit(this,'tune',{ vintageEQ:Object.keys(rack).length ? rack : null })
+    emit(this, 'tune', { vintageEQ: Object.keys(rack).length ? rack : null })
   }
   private select(id: string) {
-    const prev=this.current
-    this.slots.set(prev.id,prev)
-    const next=this.slots.get(id) ?? initial(vintageUnits.find(u=>u.id===id)!)
-    this.write({...next,on:prev.on})
+    const prev = this.current
+    this.slots.set(prev.id, prev)
+    const next = this.slots.get(id) ?? initial(vintageUnits.find((u) => u.id === id)!)
+    this.write({ ...next, on: prev.on })
   }
+  private startHandle(e: PointerEvent, h: Handle, v: Vintage) {
+    if (e.button || !e.isPrimary) return
+    const target = e.currentTarget as SVGCircleElement
+    const box = target.ownerSVGElement!.getBoundingClientRect()
+    const span = Math.log(Math.min((this.rate ?? 48000) * 0.48, 20000) / 20)
+    const multiplier = e.shiftKey ? 0.2 : 1
+    const scene = this.scene
+    e.preventDefault()
+    target.setPointerCapture(e.pointerId)
+    this.adjust = (move: PointerEvent) => {
+      const latest = this.current
+      if (move.pointerId !== e.pointerId || v.id !== latest.id || this.scene !== scene) return
+      const values = { ...latest.values }
+      const { x, y } = h
+      const dx = ((move.clientX - e.clientX) * 780) / (720 * box.width)
+      const dy = (e.clientY - move.clientY) / Math.max(120, box.height * 1.3)
+      if (!move.altKey) values[x.key] = snap(x, v.values[x.key]! * Math.exp(dx * span * multiplier))
+      if (y && !move.ctrlKey) values[y.key] = snap(y, v.values[y.key]! + dy * (y.max - y.min) * h.sign * multiplier)
+      if (values[x.key] !== latest.values[x.key] || (y && values[y.key] !== latest.values[y.key])) {
+        this.write({ ...latest, values })
+      }
+    }
+  }
+
   private plot(v: Vintage) {
-    const rate=this.rate ?? 48000, max=Math.min(rate*.48,20000), span=Math.log(max/20)
-    const hz=(t:number)=>20*Math.exp(span*t)
-    const data=vintageResponse(v,rate,Array.from({length:361},(_,i)=>hz(i/360)))
-    const range=Math.max(6,Math.ceil(Math.min(36,Math.max(...data.map(x=>Math.abs(x.db))))/6)*6)
-    const path=data.map(({db},i)=>(40+i*2)+','+(68-56*Math.max(-1,Math.min(1,db/range))).toFixed(2)).join(' ')
-    const inspect=(e:PointerEvent)=>{
-      const box=(e.currentTarget as SVGElement).getBoundingClientRect()
-      const i=Math.min(360,Math.max(0,Math.round(360*((e.clientX-box.left)/box.width*780-40)/720)))
-      const point=data[i]!
-      const text=this.renderRoot.querySelector('output')!
-      text.textContent=Math.round(hz(i/360))+' Hz  ·  '+point.db.toFixed(2)+' dB  ·  '+Math.round(Math.atan2(point.im,point.re)*180/Math.PI)+'°'
+    const rate = this.rate ?? 48000,
+      max = Math.min(rate * 0.48, 20000),
+      span = Math.log(max / 20)
+    const hz = (t: number) => 20 * Math.exp(span * t)
+    const data = vintageResponse(
+      v,
+      rate,
+      Array.from({ length: 361 }, (_, i) => hz(i / 360)),
+    )
+    const range = Math.max(6, Math.ceil(Math.min(36, Math.max(...data.map((x) => Math.abs(x.db)))) / 6) * 6)
+    const path = data
+      .map(({ db }, i) => 40 + i * 2 + ',' + (68 - 56 * Math.max(-1, Math.min(1, db / range))).toFixed(2))
+      .join(' ')
+    const inspect = (e: PointerEvent) => {
+      this.adjust?.(e)
+      const box = (e.currentTarget as SVGElement).getBoundingClientRect()
+      const i = Math.min(
+        360,
+        Math.max(0, Math.round((360 * (((e.clientX - box.left) / box.width) * 780 - 40)) / 720)),
+      )
+      const point = data[i]!
+      const text = this.renderRoot.querySelector('output')!
+      text.textContent =
+        Math.round(hz(i / 360)) +
+        ' Hz  ·  ' +
+        point.db.toFixed(2) +
+        ' dB  ·  ' +
+        Math.round((Math.atan2(point.im, point.re) * 180) / Math.PI) +
+        '°'
     }
     return html`<div class="scope"><div><span>Linear EQ · color excluded</span>
-      <output>${v.on ? 'EQ in' : 'Bypass'} · ${rate/1000} kHz</output></div>
-      <svg viewBox="0 0 780 158" role="img" aria-label="Filter magnitude in decibels" @pointermove=${inspect}>
-        ${[-1,-.5,0,.5,1].map(n=>svg`<path d=${'M40 '+(68-56*n)+'h720'} class=${n?'':'zero'}/>
-          <text x="32" text-anchor="end" y=${73-56*n}>${n*range}</text>`)}
-        ${[20,50,100,200,500,1000,2000,5000,10000,20000].filter(f=>f<=max).map(f=>{
-          const x=40+720*Math.log(f/20)/span
-          return svg`<path d=${'M'+x+' 12v112'}/><text x=${x} y="147" text-anchor="middle">${freqLabel(f)}</text>`
-        })}
+      <span class="status">${v.on ? 'EQ in' : 'Bypass'} · ${rate / 1000} kHz</span><output></output></div>
+      <svg viewBox="0 0 780 158" role="group" aria-label="Filter magnitude in decibels. Drag points to tune bands."
+        @pointermove=${inspect} @pointerup=${(e: PointerEvent) => this.adjust?.(e)}
+        @lostpointercapture=${() => {
+          this.adjust = undefined
+        }}
+        @pointerleave=${() => {
+          this.renderRoot.querySelector('output')!.textContent = ''
+        }}>
+        ${[-1, -0.5, 0, 0.5, 1].map(
+          (n) => svg`<path d=${'M40 ' + (68 - 56 * n) + 'h720'} class=${n ? '' : 'zero'}/>
+          <text x="32" text-anchor="end" y=${73 - 56 * n}>${n * range}</text>`,
+        )}
+        ${[20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
+          .filter((f) => f <= max)
+          .map((f) => {
+            const x = 40 + (720 * Math.log(f / 20)) / span
+            return svg`<path d=${'M' + x + ' 12v112'}/><text x=${x} y="147" text-anchor="middle">${freqLabel(f)}</text>`
+          })}
         <polyline points=${path} />
+        ${handles(unitFor(v), v).map((h) => {
+          const f = v.values[h.x.key]! * h.multiple
+          const t = Math.max(0, Math.min(1, Math.log(f / 20) / span))
+          const y = 68 - 56 * Math.max(-1, Math.min(1, data[Math.round(t * 360)]!.db / range))
+          return svg`<circle data-band=${h.x.key} cx=${40 + 720 * t} cy=${y} r="5"
+            @pointerdown=${(e: PointerEvent) => this.startHandle(e, h, v)}>
+            <title>${h.name} · ${f} Hz</title></circle>`
+        })}
       </svg></div>`
   }
-  private dial(v:Vintage,group:string,d:Dial) {
-    const x=v.values[d.key]!, name=group+' · '+d.label
-    const set=(n:number)=>{
-      const latest=this.current
-      if (latest.id===v.id) this.write({...latest,values:{...latest.values,[d.key]:n}})
+  private dial(v: Vintage, group: string, d: Dial) {
+    const x = v.values[d.key]!,
+      name = group + ' · ' + d.label
+    const factor = d.key === 'cHz' && v.values.ten ? 10 : v.values[d.key + 'Range'] ? 2 : 1
+    const readout = Number((x * factor).toFixed(4))
+    const set = (n: number) => {
+      const latest = this.current
+      if (latest.id === v.id) this.write({ ...latest, values: { ...latest.values, [d.key]: n } })
     }
-    const stop=d.stops?.indexOf(x), max=d.log ? 2000 : d.max, min=d.log ? 0 : d.min
-    const value=d.log ? Math.round(2000*Math.log(x/d.min)/Math.log(d.max/d.min)) : x
-    const pos=stop===undefined ? (value-min)/(max-min) : stop/(d.stops!.length-1)
-    const change=(e: Event)=>{
-      const raw=Number((e.currentTarget as HTMLInputElement).value)
-      set(d.log ? Math.round(d.min*(d.max/d.min)**(raw/2000)) : raw)
+    const stop = d.stops?.indexOf(x),
+      max = d.log ? 2000 : d.max,
+      min = d.log ? 0 : d.min
+    const value = d.log ? Math.round((2000 * Math.log(x / d.min)) / Math.log(d.max / d.min)) : x
+    const pos = stop === undefined ? (value - min) / (max - min) : stop / (d.stops!.length - 1)
+    const change = (e: Event) => {
+      const raw = Number((e.currentTarget as HTMLInputElement).value)
+      set(d.log ? Math.round(d.min * (d.max / d.min) ** (raw / 2000)) : raw)
     }
     return html`<div class="control" data-key=${d.key}>
       <span>${d.label}</span>
-      ${d.stops ? html`<label class="switch"><i class=${d.titles?'toggle':'detent'} style=${'--turn:'+(pos*270-135)+'deg;--slot:'+pos*100+'%'}>
+      ${
+        d.stops
+          ? html`<label class="switch"><i @click=${(e: MouseEvent) => {
+              e.preventDefault()
+              set(d.stops![(stop! + (e.shiftKey ? -1 : 1) + d.stops!.length) % d.stops!.length]!)
+            }} title="Click to step forward · Shift-click to step back" class=${d.titles ? 'toggle' : 'detent'} style=${'--turn:' + (pos * 270 - 135) + 'deg;--slot:' + pos * 100 + '%'}>
         </i><select aria-label=${name} @change=${change}>
-        ${d.stops.map(n=>html`<option .selected=${n===x} value=${n}>${format(d,n)}</option>`)}</select></label>` :
-        html`<label class="pot"><i style=${'--turn:'+(pos*270-135)+'deg'}></i>
+        ${d.stops.map((n) => html`<option .selected=${n === x} value=${n}>${format(d, n)}</option>`)}</select></label>`
+          : html`<label class="pot"><i style=${'--turn:' + (pos * 270 - 135) + 'deg'}></i>
         <input type="range" min=${min} max=${max} step=${d.step} .value=${String(value)} aria-label=${name}
-          aria-valuetext=${format(d,x)} @input=${change}
-          @pointerdown=${(e:PointerEvent)=>this.drag.start(e,value)}
-          @pointermove=${(e:PointerEvent)=>this.drag.move(e)}
-          @wheel=${(e:WheelEvent)=>this.drag.wheel(e)}
-          @lostpointercapture=${()=>this.drag.end()} @dblclick=${()=>set(d.start)} /></label>
-        <span class="read"><input type="number" min=${d.min} max=${d.max} step=${d.step} .value=${String(x)}
-          aria-label=${name+' exact'} @change=${(e:Event)=>{
-            const a=e.currentTarget as HTMLInputElement
-            if (Number.isFinite(a.valueAsNumber)&&a.validity.valid) set(a.valueAsNumber)
-            else a.value=String(x)
-          }} />${d.unit}</span>`}
+          aria-valuetext=${format(d, readout)} @input=${change}
+          @pointerdown=${(e: PointerEvent) => this.drag.start(e, value)}
+          @pointermove=${(e: PointerEvent) => this.drag.move(e)}
+          @wheel=${(e: WheelEvent) => this.drag.wheel(e)}
+          @lostpointercapture=${() => this.drag.end()} @dblclick=${() => set(d.start)} /></label>
+        <span class="read"><input type="number" min=${d.min * factor} max=${d.max * factor} step=${d.step * factor} .value=${String(readout)}
+          aria-label=${name + ' exact'} @change=${(e: Event) => {
+            const a = e.currentTarget as HTMLInputElement
+            if (Number.isFinite(a.valueAsNumber) && a.validity.valid) set(a.valueAsNumber / factor)
+            else a.value = String(readout)
+          }} />${d.unit}</span>`
+      }
     </div>`
   }
-  private panel(v:Vintage) {
-    const u=unitFor(v)
-    return html`<article class=${u.id} style=${'--paint:'+u.paint+';--cap:'+u.cap}>
+  private panel(v: Vintage) {
+    const u = unitFor(v)
+    return html`<article class=${u.id} style=${'--paint:' + u.paint + ';--cap:' + u.cap}>
       <header><div><small>WATERFALL   /   ${trackName(this.track)}</small>
         <h2>${u.name}</h2></div>
-        <select class="model" aria-label="Vintage equalizer" @change=${(e:Event)=>this.select((e.target as HTMLSelectElement).value)}>
-          ${[...new Set(vintageUnits.map(m=>m.family))].map(f=>html`<optgroup label=${f}>
-          ${vintageUnits.filter(m=>m.family===f).map(m=>html`<option value=${m.id} .selected=${m===u}>${m.name}</option>`)}</optgroup>`)}
+        <select class="model" aria-label="Vintage equalizer" @change=${(e: Event) => this.select((e.target as HTMLSelectElement).value)}>
+          ${[...new Set(vintageUnits.map((m) => m.family))].map(
+            (f) => html`<optgroup label=${f}>
+          ${vintageUnits.filter((m) => m.family === f).map((m) => html`<option value=${m.id} .selected=${m === u}>${m.name}</option>`)}</optgroup>`,
+          )}
         </select>
-        <button class="power" aria-pressed=${v.on} @click=${()=>this.write({...v,on:!v.on})}>${v.on?'EQ in':'Bypass'}</button>
-        <button aria-label="Close vintage equalizer" @click=${()=>this.dialog.close()}>✕</button>
+        <button class="power" aria-pressed=${v.on} @click=${() => this.write({ ...v, on: !v.on })}>${v.on ? 'EQ in' : 'Bypass'}</button>
+        <button aria-label="Close vintage equalizer" @click=${() => this.dialog.close()}>✕</button>
       </header>
       ${this.plot(v)}
-      <section>${u.groups.map(([group,...dials])=>html`<fieldset><legend>${group}</legend>
-        ${dials.map(d=>this.dial(v,group,d))}</fieldset>`)}</section>
+      <section>${u.groups.map(
+        ([group, ...dials]) => html`<fieldset><legend>${group}</legend>
+        ${dials.map((d) => this.dial(v, group, d))}</fieldset>`,
+      )}</section>
       <footer><p>${u.guide}</p>
-        <div><button @click=${()=>this.write({...v,on:true,values:{...starting(u),...u.example}})}>Try sound</button>
-        <button @click=${()=>this.write({...v,values:starting(u)})}>Reset</button>
-        <button @click=${()=>{this.memory=v}}>Store A</button>
-        <button ?disabled=${!this.memory} @click=${()=>{const a=this.memory; this.memory=v; this.write(a)}}>Swap A/B</button>
-        <button @click=${()=>{this.write();this.dialog.close()}}>Remove</button></div>
-        <small>After Tone · before the rack · Shift for fine moves · double-click a knob to reset</small>
+        <div><button @click=${() => this.write({ ...v, on: true, values: { ...starting(u), ...u.example } })}>Try sound</button>
+        <button @click=${() => this.write({ ...v, values: starting(u) })}>Reset</button>
+        <button @click=${() => {
+          this.memory = v
+        }}>Store A</button>
+        <button ?disabled=${!this.memory} @click=${() => {
+          const a = this.memory
+          this.memory = v
+          this.write(a)
+        }}>Swap A/B</button>
+        <button @click=${() => {
+          this.write()
+          this.dialog.close()
+        }}>Remove</button></div>
+        <small>After Tone · before the rack · Drag dots to tune · Shift for fine moves · double-click a knob to reset</small>
       </footer>
     </article>`
   }
   protected override render() {
-    const v=this.current
+    const v = this.current
     return html`<button class="open" aria-haspopup="dialog" title="Vintage equalizers" aria-label="Open vintage equalizers"
-      data-active=${String(v.on)} @click=${async()=>{this.opened=true;await this.updateComplete;this.dialog.showModal()}}>EQ+</button>
-      <dialog aria-label="Vintage equalizers" @close=${()=>{this.opened=false;this.drag.end()}}
-        @keydown=${(e:KeyboardEvent)=>e.stopPropagation()}>
+      data-active=${String(v.on)} @click=${async () => {
+        this.opened = true
+        await this.updateComplete
+        this.dialog.showModal()
+      }}>EQ+</button>
+      <dialog aria-label="Vintage equalizers" @close=${() => {
+        this.opened = false
+        this.drag.end()
+        this.adjust = undefined
+      }}
+        @keydown=${(e: KeyboardEvent) => e.stopPropagation()}>
         ${this.opened ? this.panel(v) : nothing}
       </dialog>`
   }
 }
-customElements.define('vintage-panel',VintagePanel)
+customElements.define('vintage-panel', VintagePanel)

@@ -1,6 +1,6 @@
 import { css, html, nothing, svg, type PropertyValues } from 'lit'
 import {
-  echoRoll, tappedTempo, gridSeconds, multitap, tapFields, tapKey, tapNumbers, tapTiming,
+  echoRoll, tappedSpacing, tappedTempo, gridSeconds, multitap, tapFields, tapKey, tapNumbers, tapTiming,
   type TapField, type TapFrame, type TapKey, type TapNumber,
 } from '../sim/multitap-design'
 import { levelUndo } from '../sim/arrival'
@@ -63,8 +63,9 @@ export class TapRuler extends ScenePart {
   declare lane: TapField
   declare private zoom?: number
   declare private expanded?: boolean
-  declare private pulse?: string
+  declare private pulse: string | undefined
   private readonly taps: number[] = []
+  private firstStrike: number | undefined
   private drag: Drag | undefined
   private bars: HTMLElement[] = []
   private warning: HTMLElement | null = null
@@ -75,6 +76,13 @@ export class TapRuler extends ScenePart {
   }
 
   protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('selected') || changes.has('scene')) {
+      this.firstStrike = undefined
+      this.pulse = undefined
+    }
+    if (changes.has('scene')) {
+      this.taps.length = 0
+    }
     if (changes.has('lane')) {
       this.gestures.retire()
       this.hands.endAll()
@@ -299,16 +307,33 @@ export class TapRuler extends ScenePart {
 
   private schedule() {
     const beats = this.zoom ?? 8
-    const rows = echoRoll(this.live,beats)
+    const rows = this.expanded ? echoRoll(this.live,beats) : []
     return html`<div class="roll">
       <div class="actions"><button aria-expanded=${!!this.expanded} @click=${()=>{this.expanded=!this.expanded}}>
         ${this.expanded?'Hide repeats':'All repeats'}</button>
         <button aria-label="Tap scene tempo" title="Tap at least three quarter notes to set the whole scene tempo"
           @click=${(e:MouseEvent)=>{
+            this.firstStrike=undefined
             const tempo=tappedTempo(this.taps,e.timeStamp)
             this.pulse=tempo ? tempo+' BPM' : this.taps.length<3 ? this.taps.length+' / 3' : '40–200 BPM'
             if (tempo && tempo!==this.settings.audioTempo) emit(this,'tune',{audioTempo:tempo})
           }}>Tap scene BPM</button>
+        <button title="Tap twice to set this tap’s repeat interval in grid steps. Keeps the first hit and scene tempo."
+          @click=${(e:MouseEvent)=>{
+            this.taps.length=0
+            const at=e.timeStamp
+            const prior=this.firstStrike
+            if (prior===undefined || at-prior>8500*gridSeconds(this.settings)) {
+              this.firstStrike=at
+              this.pulse='Tap again'
+              return
+            }
+            this.firstStrike=undefined
+            const steps=tappedSpacing(this.settings,at-prior)
+            this.pulse=steps ? steps+' × grid' : 'Too fast'
+            const key=tapKey(this.selected,'Spacing')
+            if (steps && steps!==this.settings[key]) emit(this,'tune',{[key]:steps})
+          }}>Tap ${this.selected} spacing</button>
         <span role="status">${this.pulse??''}</span>
         <button title="Set Return A multitap feedback to zero" ?disabled=${!this.settings.audioReturnEchoRegen}
           @click=${()=>emit(this,'tune',{audioReturnEchoRegen:0})}>Stop feedback</button></div>

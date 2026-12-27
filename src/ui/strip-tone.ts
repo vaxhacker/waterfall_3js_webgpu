@@ -100,7 +100,7 @@ export class StripTone extends LitElement {
           aria-description=${bypass?'Enable strip tone.':'Bypass strip tone and keep the insert rack.'}
           @focus=${()=>emit(this,'focus-mix',Bypass)}
           @click=${()=>emit(this,'tune',{[Bypass]:bypass?0:1})}>Tone</button>
-        <vintage-panel .rack=${this.vintage} .track=${this.track} .rate=${this.sampleRate}></vintage-panel></div>
+        <vintage-panel .scene=${this.scene} .rack=${this.vintage} .track=${this.track} .rate=${this.sampleRate}></vintage-panel></div>
         <face-picker .label=${analog.controls[Model][0]} .setting=${Model} .hint=${analog.advice[Model]}
           .value=${model} .options=${analogChoices} .preview=${this.preview}
           @focusin=${()=>emit(this,'focus-mix',Model)} @choose=${this.choose}></face-picker>

@@ -15,7 +15,13 @@ Use ← and → to select a tap, ↑ and ↓ to change its value, or click a dia
 - **Timing** shifts the first arrival by up to 20% of one grid step. **Swing** delays odd taps by up to half a step. The first tap is one step after the source on a straight grid.
 - **Spacing** sets the repeat period from one to eight grid steps. **Feedback** multiplies **Tap feedback**. With both at 50%, each repeat has 25% of the previous amplitude. The readout shows the effective gain and flags a cap when a long period would sustain the loop too long.
 - **Pan** leaves stereo intact at center and folds it to one side at either extreme. **Ping-pong** swaps the ears on each repeat. Pan a tap off center to hear the swap on mono input.
-- **Tone** filters a tap’s output once. At 18 kHz the filter is open. A zero level silences the tap. With every level at zero the whole bank retires.
+- **Tap tone** sets the filter position for the bank. **Output only** keeps the original sound. **Each pass** feeds the filtered sound back so later repeats get darker. Choose **Bank to bank** and try both positions on a short sound. Each tap keeps its own **Tone** cutoff. At 18 kHz the filter is open. A zero level silences the tap. With every level at zero the whole bank retires.
+
+## Play the timing
+
+Open **All repeats** and choose 2, 4, 8 or 16 quarter notes. Select a row to edit that tap. Each amber mark is a first hit. Later marks fall above center on the left and below center on the right. They predict timing and nominal level before the low pass and peak guard. Hover to see beats and milliseconds.
+
+Use **Tap scene BPM** for at least three steady quarter notes to set the whole scene tempo. To change just one tap’s repeat period, select it and tap its **spacing** button twice. The interval snaps to the current grid. **Stop feedback** takes the shared feedback setting to zero and leaves the first hits and tap settings intact. The heads already in flight can still sound. See the [listening guide and measurements](VINTAGE-EQ.md).
 
 ## Timing and resources
 

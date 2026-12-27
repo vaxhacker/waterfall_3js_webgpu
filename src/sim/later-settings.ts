@@ -77,5 +77,6 @@ export const laterDefaults = {
   ...videoDefaults,
   px24: null,
   ...beatDevil.defaults,
+  audioReturnEchoLoopTone: 0,
   vintageEQ: null,
 }

@@ -6,7 +6,7 @@ button:disabled { opacity:.5; cursor:default }
 button:hover:not(:disabled), select:hover { border-color:#ffd99b }
 button:focus-visible, select:focus-visible, label:has(input:focus-visible) { outline:2px solid #ffdc9a; outline-offset:2px }
 button[aria-pressed=true],button[data-active=true] { color:#16262b; background:#ffd18b }
-button.open { min-height:24px; padding:0 4px; font:bold 10px Arial; color:#ffdc9b; border-color:#12181a }
+button.open { min-height:24px; padding:0 4px; font:bold 10px Arial,sans-serif; color:#ffdc9b; border-color:#12181a }
 button.open[data-active=true] { color:#181f21 }
 dialog { padding:0; max-height:92dvh; margin:auto; border:1px solid #070d10; border-radius:8px; width:min(940px,96vw); max-width:96vw; background:#1c2324; color:#fff9e8; box-shadow:0 12px 46px #0009 }
 dialog::backdrop { background:#050d13aa }
@@ -78,3 +78,9 @@ header { position:sticky; top:-1px; z-index:3; margin:-9px -9px 0; padding:8px 9
   .read { font-size:11px }
   .scope svg { min-height:58px }
 }
+svg circle { cursor:move; fill:#142d34; stroke:#b0ffdf; stroke-width:2.5px; touch-action:none }
+svg circle:hover,svg circle:active { fill:#ffce86; stroke:white }
+.scope:has(output:not(:empty)) .status { display:none }
+output:empty { display:none }
+.switch i { cursor:pointer }
+@media(max-width:620px) { svg circle { r:10px } }

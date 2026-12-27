@@ -8,7 +8,7 @@ export type AnalogModel = (typeof analogModels)[number]
 export const analogModel = (index: number) => analogModels[Math.round(index)] ?? 'Clean'
 const fields = defineDials({
   Model: [0, 'Analog model', 0, analogModels.length - 1, 1, '',
-    'Clean, Passive, Class A and Discrete retain the original curves. Program, Broadcast, Cinema and Air Coil model passive inductor networks with loss compensation.'],
+    'The original curves include Passive’s coupled shelves. Program, Broadcast, Cinema and Air Coil combine individual RLC bell responses with shelves. Open EQ+ for interacting circuits.'],
   Bypass: [0, 'Tone bypass', 0, 1, 1, '',
     'Set to 1 for the original signal. This skips the strip tone only and keeps the rack, level and sends.'],
   Low: [0, 'Low gain', -9, 9, 0.1, 'dB',

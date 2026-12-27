@@ -16,6 +16,8 @@ const clock = {
     'Delay odd taps by this share of a step. Even taps, repeat spacing and the scene swing stay put.'],
   audioReturnEchoRegen: [50, 'Return A · Multitap feedback', 0, 85, 0.1, '%',
     'Scale each tap’s feedback. Long loops are capped for a 60 dB drop within 12 seconds of repeats.'],
+  audioReturnEchoLoopTone: [0, 'Return A · Multitap tone position', 0, 1, 1, '',
+    'Output only filters each tap once. Each pass recirculates that tap’s filtered sound so later repeats lose more treble. Set Tone below 18 kHz to hear it.'],
   audioReturnEchoPingPong: [0, 'Return A · Multitap ping-pong', 0, 1, 1, '',
     'Swap ears on successive repeats. Pan a repeating tap off center to hear the bounce with a mono source.'],
 } as const
@@ -34,7 +36,7 @@ const line = {
   Pan: [0, -100, 100, 1, '%', 'Place the first arrival from left to right. Center preserves stereo.'],
   Spacing: [4, 1, 8, 1, '×', 'Count grid steps between repeats. The first arrival stays put.'],
   Feedback: [0, 0, 100, 0.1, '%', 'Multiply by the shared feedback to set the repeat level. Zero plays once.'],
-  Tone: [18000, 400, 18000, 10, 'Hz', 'Soften the output of this tap with a low pass. 18 kHz opens the filter fully.'],
+  Tone: [18000, 400, 18000, 10, 'Hz', 'Soften this tap with a low pass. Use Each pass to darken successive echoes. 18 kHz opens the filter fully.'],
   Timing: [0, -20, 20, 0.1, '%', 'Shift the first arrival earlier or later by this share of one step.'],
 } as const
 
@@ -135,6 +137,13 @@ export function echoRoll(s: TapFrame, beats: number) {
     }
     return [{n,marks}]
   })
+}
+
+/** Two strikes set one repeat interval. The delay memory covers eight
+ * grid steps. Reject out-of-range gestures instead of changing tempo. */
+export function tappedSpacing(s: TapFrame, elapsedMs: number) {
+  const steps = Math.round(elapsedMs / (1000 * gridSeconds(s)))
+  return steps >= 1 && steps <= 8 ? steps : undefined
 }
 
 /** Tap quarter notes. A long pause begins a new phrase. Median gaps

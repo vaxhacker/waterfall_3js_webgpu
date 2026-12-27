@@ -20,7 +20,7 @@ import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testP
 const studies = [
   'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loupe-gpu',
   'orrery-performance', 'performance-study', 'render-pairs', 'routing-matrix', 'scene-clipping', 'scene-performance', 'sphere-motion',
-  'strip-isolation', 'studio-levels', 'studio-score', 'webgpu-study',
+  'strip-isolation', 'studio-levels', 'studio-score', 'vintage-browser', 'webgpu-study',
 ].map(name => `tests/${name}.mjs`)
 
 test('an oversized diagnostic keeps every worker result and the original bytes', async t => {

@@ -110,7 +110,7 @@ export class MixStrip extends SettingsPanel {
       if (strip && changed.has('base')) {
         if (!old || strip.sources.some(key => old[key] > 0) !== strip.sources.some(key => base[key] > 0)) return true
       }
-      if (before.vintageEQ !== after.vintageEQ || old?.vintageEQ !== base.vintageEQ && changed.has('base')) return true
+      if (before.vintageEQ !== after.vintageEQ || (changed.has('base') && old?.vintageEQ !== base.vintageEQ)) return true
       if (Object.values(analogKeys(id)).some(altered)) return true
     }
     if (id === 'Master') return before.audioLevel !== after.audioLevel

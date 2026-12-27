@@ -11,6 +11,7 @@ export function tapVoices(s: TapFrame, rate: number) {
       interval: Math.round(period * rate),
       level: s[tapKey(n, 'Level')] / 100,
       pan: s[tapKey(n, 'Pan')] / 100,
+      damp: s.audioReturnEchoLoopTone >= .5 ? 1 : 0,
       filter: tone >= 18000 ? 1 : -Math.expm1(-2 * Math.PI * tone / rate),
       same: s.audioReturnEchoPingPong < 0.5 ? feedback : 0,
       cross: s.audioReturnEchoPingPong < 0.5 ? 0 : feedback,
@@ -22,7 +23,8 @@ type Voices = ReturnType<typeof tapVoices>
 /** Fully wet. Share the input history across all lines, but give each its
  * own stereo feedback ring. Up to eight sixteenths at 40 BPM per loop.
  * Pan the incoming strike before recirculation so ping-pong can move it,
- * then tone and level the output once, outside the feedback loop. */
+ * then optionally return the filtered signal to the ring. Output level
+ * stays outside the loop so a muted voice can keep circulating. */
 export function tapKernel(rate: number, initial: Voices) {
   const stride = Math.ceil(rate * 0.01)
   const history = Math.ceil(rate * 0.375 * 16.2) + stride + 1
@@ -90,6 +92,7 @@ export function tapKernel(rate: number, initial: Voices) {
           v.interval = t.interval
           v.same = t.same
           v.cross = t.cross
+          v.damp = t.damp
           v.filter = t.filter
           v.pan = t.pan
         }
@@ -103,7 +106,7 @@ export function tapKernel(rate: number, initial: Voices) {
           v.remaining = fade
         }
         const l = v.left, r = v.right
-        let level = v.level, pan = v.pan, same = v.same, cross = v.cross, filter = v.filter
+        let level = v.level, pan = v.pan, same = v.same, cross = v.cross, filter = v.filter, damp = v.damp
         let lowL = v.lowL, lowR = v.lowR, peak = peaks[lane] ?? 0
         let head = source, pos = write
         for (let i = start; i < end; i++) {
@@ -112,6 +115,7 @@ export function tapKernel(rate: number, initial: Voices) {
           same += (t.same - same) * slew
           cross += (t.cross - cross) * slew
           filter += (t.filter - filter) * slew
+          damp += (t.damp - damp) * slew
           const a = head >= v.delay ? head - v.delay : head - v.delay + history
           const b = pos >= v.interval ? pos - v.interval : pos - v.interval + loop
           let x = inputL[a] ?? 0, y = inputR[a] ?? 0
@@ -132,10 +136,12 @@ export function tapKernel(rate: number, initial: Voices) {
           y += (pan > 0 ? mid - y : -y) * Math.abs(pan)
           const u = x + same * echoL + cross * echoR
           const w = y + same * echoR + cross * echoL
-          l[pos] = u
-          r[pos] = w
           lowL += (u - lowL) * filter
           lowR += (w - lowR) * filter
+          // A convex mix with a unity-DC one-pole cannot increase the
+          // peak bound. Keep the original unfiltered write at zero.
+          l[pos] = u + (lowL - u) * damp
+          r[pos] = w + (lowR - w) * damp
           const wetL = level * lowL, wetR = level * lowR
           outL[i] = (outL[i] ?? 0) + wetL
           outR[i] = (outR[i] ?? 0) + wetR
@@ -148,6 +154,7 @@ export function tapKernel(rate: number, initial: Voices) {
         v.pan = pan
         v.same = same
         v.cross = cross
+        v.damp = damp
         v.filter = filter
         v.lowL = lowL
         v.lowR = lowR

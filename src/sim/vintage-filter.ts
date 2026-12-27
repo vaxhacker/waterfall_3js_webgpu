@@ -16,97 +16,124 @@ const amp = (dB: number) => 10 ** (dB / 20)
 export function vintagePlan({ id, values: p }: Vintage, rate: number): Plan {
   const sections: Section[] = []
   const plan: Plan = { sections, makeup: 1, color: p.color!, pre: !!p.pre, drive: amp(p.drive!), trim: amp(p.trim!) }
-  if (vintageUnits.find(u => u.id === id)?.family === 'Passive network') {
-    const circuit = network(id,p,rate)
-    plan.matrix = solveLadder(circuit,rate)
+  if (vintageUnits.find((u) => u.id === id)?.family === 'Passive network') {
+    const circuit = network(id, p, rate)
+    plan.matrix = solveLadder(circuit, rate)
     plan.makeup = circuit.makeup
     return plan
   }
-  const norm = (b0: number,b1: number,b2: number,a0: number,a1: number,a2: number) =>
-    sections.push([b0/a0,b1/a0,b2/a0,a1/a0,a2/a0])
-  const k = (hz: number) => Math.tan(Math.PI * Math.min(.475,hz/rate))
+  const norm = (b0: number, b1: number, b2: number, a0: number, a1: number, a2: number) =>
+    sections.push([b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0])
+  const k = (hz: number) => Math.tan(Math.PI * Math.min(0.475, hz / rate))
   function pass(hz: number, high: boolean, slope: number) {
-    const x = k(hz), s = high ? -1 : 1
+    const x = k(hz),
+      s = high ? -1 : 1
     if (slope === 6) {
       const b = high ? 1 : x
-      norm(b,s*b,0,1+x,x-1,0)
+      norm(b, s * b, 0, 1 + x, x - 1, 0)
     } else {
-      const n = slope / 6, b = high ? 1 : x*x
+      const n = slope / 6,
+        b = high ? 1 : x * x
       for (let i = 0; i < n / 2; i++) {
-        const width = 2 * x * Math.cos((2*i+1)*Math.PI/(2*n))
-        norm(b,2*s*b,b,1+width+x*x,2*(x*x-1),1-width+x*x)
+        const width = 2 * x * Math.cos(((2 * i + 1) * Math.PI) / (2 * n))
+        norm(b, 2 * s * b, b, 1 + width + x * x, 2 * (x * x - 1), 1 - width + x * x)
       }
     }
   }
   function bell(hz: number, gain: number, q: number) {
     if (!gain) return
-    const x = k(hz), a = amp(gain/2), y = x/q
-    norm(1+y*a+x*x,2*(x*x-1),1-y*a+x*x,1+y/a+x*x,2*(x*x-1),1-y/a+x*x)
+    const x = k(hz),
+      a = amp(gain / 2),
+      y = x / q
+    norm(1 + y * a + x * x, 2 * (x * x - 1), 1 - y * a + x * x, 1 + y / a + x * x, 2 * (x * x - 1), 1 - y / a + x * x)
   }
-  function shelf(hz: number,gain: number,top: boolean,q = Math.SQRT1_2) {
+  function shelf(hz: number, gain: number, top: boolean, q = Math.SQRT1_2) {
     if (!gain) return
-    const x = k(hz), a = amp(gain/2)
+    const x = k(hz),
+      a = amp(gain / 2)
     if (!q) {
-      const b = top ? a : 1, d = top ? 1 : a
-      norm(a*(b+d*x),a*(d*x-b),0,d+b*x,b*x-d,0)
+      const b = top ? a : 1,
+        d = top ? 1 : a
+      norm(a * (b + d * x), a * (d * x - b), 0, d + b * x, b * x - d, 0)
     } else {
-      const y = Math.sqrt(a)*x/q, b = top ? a : 1, d = top ? 1 : a
-      norm(a*(b+y+d*x*x),2*a*(d*x*x-b),a*(b-y+d*x*x),d+y+b*x*x,2*(b*x*x-d),d-y+b*x*x)
+      const y = (Math.sqrt(a) * x) / q,
+        b = top ? a : 1,
+        d = top ? 1 : a
+      norm(
+        a * (b + y + d * x * x),
+        2 * a * (d * x * x - b),
+        a * (b - y + d * x * x),
+        d + y + b * x * x,
+        2 * (b * x * x - d),
+        d - y + b * x * x,
+      )
     }
   }
-  if (p.hp) pass(p.hpHz!,true,p.slope ?? 12)
-  if (p.lp) pass(p.lpHz!,false,p.slope ?? 12)
-  const a = p.a!, b = p.b!, c = p.c!, d = p.d!
+  if (p.hp) pass(p.hpHz!, true, p.slope ?? 12)
+  if (p.lp) pass(p.lpHz!, false, p.slope ?? 12)
+  const a = p.a!,
+    b = p.b!,
+    c = p.c!,
+    d = p.d!
   const proportional = (g: number) => 1 + Math.abs(g) / 10
   if (id === 'classic') {
-    shelf(p.aHz!,a,false,p.aMode ? 1.2 : .64)
-    bell(p.bHz!,b,(p.bQ ? 3 : 1)*proportional(b))
-    bell(p.cHz!*(p.ten ? 10 : 1),c,p.q!*(p.auto ? proportional(c) : 1))
-    shelf(p.dHz!,d,true,p.dMode ? 1.1 : .64)
+    shelf(p.aHz!, a, false, p.aMode ? 1.2 : 0.64)
+    bell(p.bHz!, b, (p.bQ ? 3 : 1) * proportional(b))
+    bell(p.cHz! * (p.ten ? 10 : 1), c, p.q! * (p.auto ? proportional(c) : 1))
+    shelf(p.dHz!, d, true, p.dMode ? 1.1 : 0.64)
   } else if (id === 'tracking') {
     if (p.aIn) {
-      if (a < 0 && p.aHz! <= 120) shelf(p.aHz!,a,false)
-      else bell(p.aHz!,a+.45,a<0 ? 1.45 : .72)
+      if (a < 0 && p.aHz! <= 120) shelf(p.aHz!, a, false)
+      else bell(p.aHz!, a + 0.45, a < 0 ? 1.45 : 0.72)
     }
-    if (p.bIn) bell(p.bHz!,b,b<0 ? 1.7+Math.abs(b)*.25 : .83)
+    if (p.bIn) bell(p.bHz!, b, b < 0 ? 1.7 + Math.abs(b) * 0.25 : 0.83)
     if (p.dIn) {
-      if (d<0) shelf(p.dHz!,d,true,.8)
-      else bell(p.dHz!,d,.68)
-      if (p.sharp) bell(p.dHz!*.86,2+d*.08,2.2)
+      if (d < 0) shelf(p.dHz!, d, true, 0.8)
+      else bell(p.dHz!, d, 0.68)
+      if (p.sharp) bell(p.dHz! * 0.86, 2 + d * 0.08, 2.2)
     }
   } else if (id === 'soft') {
-    shelf(p.aHz!,a,false,0)
-    bell(p.bHz!,b,.42)
-    shelf(p.dHz!,d,true,0)
+    shelf(p.aHz!, a, false, 0)
+    bell(p.bHz!, b, 0.42)
+    shelf(p.dHz!, d, true, 0)
   } else if (id === 'tilt') {
-    shelf(p.pivot!,-p.tilt!,false,0)
-    shelf(p.pivot!,p.tilt!,true,0)
-    shelf(p.focus!/2,p.contour!*.6,false)
-    bell(p.focus!,-p.contour!*.4,.8)
-    shelf(p.focus!*2,p.contour!*.6,true)
+    shelf(p.pivot!, -p.tilt!, false, 0)
+    shelf(p.pivot!, p.tilt!, true, 0)
+    shelf(p.focus! / 2, p.contour! * 0.6, false)
+    bell(p.focus!, -p.contour! * 0.4, 0.8)
+    shelf(p.focus! * 2, p.contour! * 0.6, true)
   } else if (id === 'module') {
-    if (p.aMode) shelf(p.aHz!,a,false,.84)
-    else bell(p.aHz!,a,.86)
-    bell(p.bHz!,b,1.06)
-    if (p.dMode) shelf(p.dHz!,d,true,.84)
-    else bell(p.dHz!,d,.86)
+    if (p.aMode) shelf(p.aHz!, a, false, 0.84)
+    else bell(p.aHz!, a, 0.86)
+    bell(p.bHz!, b, 1.06)
+    if (p.dMode) shelf(p.dHz!, d, true, 0.84)
+    else bell(p.dHz!, d, 0.86)
   } else if (id === 'master') {
-    for (const key of ['a','b','c','d','e']) {
-      const hz = p[key+'Hz']!, g = p[key]!*p.scale!/100, q = p[key+'Q']!
-      if (p[key+'Mode'] === 0) shelf(hz,g,key==='e',Math.min(2.5,q))
-      else bell(hz,g,q)
+    for (const key of ['a', 'b', 'c', 'd', 'e']) {
+      const hz = p[key + 'Hz']!,
+        g = (p[key]! * p.scale!) / 100,
+        q = p[key + 'Q']!
+      if (p[key + 'Mode'] === 0) shelf(hz, g, key === 'e', Math.min(2.5, q))
+      else bell(hz, g, q)
     }
   } else {
-    for (const key of ['a','b','c','d']) {
-      const hz = p[key+'Hz']!, g = p[key]! * (p[key+'Range'] ? 2 : 1)
-      const shape = p[key+'Mode']
-      if (shape === 0 || shape === 1) shelf(hz,g,key==='d',shape ? 1.26 : .69)
-      else if (shape === 2) bell(hz,g,.77 * proportional(g))
+    for (const key of ['a', 'b', 'c', 'd']) {
+      const hz = p[key + 'Hz']!,
+        g = p[key]! * (p[key + 'Range'] ? 2 : 1)
+      const shape = p[key + 'Mode']
+      if (shape === 0 || shape === 1) shelf(hz, g, key === 'd', shape ? 1.26 : 0.69)
+      else if (shape === 2) bell(hz, g, 0.77 * proportional(g))
       else {
-        const width = [.55,1,2][p[key+'Q']!]!
-        const focus = id === 'bells' ? (g<0 ? 1.7+Math.abs(g)/4 : .58+g/15)
-          : id === 'american' ? .85+g*g/130 : proportional(g)
-        bell(hz,g,width*focus)
+        const width = [0.55, 1, 2][p[key + 'Q']!]!
+        const focus =
+          id === 'bells'
+            ? g < 0
+              ? 1.7 + Math.abs(g) / 4
+              : 0.58 + g / 15
+            : id === 'american'
+              ? 0.85 + (g * g) / 130
+              : proportional(g)
+        bell(hz, g, width * focus)
       }
     }
   }
@@ -116,45 +143,56 @@ export function vintagePlan({ id, values: p }: Vintage, rate: number): Plan {
 // Independent steady-state solution for the display. Evaluate each arm at
 // s = j 2 fs tan(pi f/fs) and accumulate voltage and current from the load.
 export function vintageResponse(v: Vintage, rate: number, frequencies: number[]) {
-  const plan = vintagePlan(v,rate)
-  const ladder = plan.matrix && network(v.id,v.values,rate).steps.reverse()
-  return frequencies.map(f => {
-    const w = Math.PI*2*Math.min(.49, f/rate)
-    let re = plan.trim*plan.makeup, im = 0
-    function divide(a: number,b: number) {
-      const z = a*a+b*b, x = (re*a+im*b)/z
-      im = (im*a-re*b)/z
+  const plan = vintagePlan(v, rate)
+  const ladder = plan.matrix && network(v.id, v.values, rate).steps.reverse()
+  return frequencies.map((f) => {
+    const w = Math.PI * 2 * Math.min(0.49, f / rate)
+    let re = plan.trim * plan.makeup,
+      im = 0
+    function divide(a: number, b: number) {
+      const z = a * a + b * b,
+        x = (re * a + im * b) / z
+      im = (im * a - re * b) / z
       re = x
     }
     if (ladder) {
-      const s = 2*rate*Math.tan(w/2)
-      let vr=1, vi=0, ir=0, ii=0
-      for (const { feed,ground } of ladder) {
+      const s = 2 * rate * Math.tan(w / 2)
+      let vr = 1,
+        vi = 0,
+        ir = 0,
+        ii = 0
+      for (const { feed, ground } of ladder) {
         function admittance(arms: typeof feed) {
-          let g=0, h=0
-          for (const {r,l,c} of arms) {
-            const x = (l ? s*l : 0) - (c ? 1/(s*c) : 0)
-            g+=r/(r*r+x*x)
-            h-=x/(r*r+x*x)
+          let g = 0,
+            h = 0
+          for (const { r, l, c } of arms) {
+            const x = (l ? s * l : 0) - (c ? 1 / (s * c) : 0)
+            g += r / (r * r + x * x)
+            h -= x / (r * r + x * x)
           }
-          return [g,h] as const
+          return [g, h] as const
         }
-        const [a,b] = admittance(ground), [c,d] = admittance(feed)
-        ir += vr*a-vi*b
-        ii += vr*b+vi*a
-        vr += (ir*c+ii*d)/(c*c+d*d)
-        vi += (ii*c-ir*d)/(c*c+d*d)
+        const [a, b] = admittance(ground),
+          [c, d] = admittance(feed)
+        ir += vr * a - vi * b
+        ii += vr * b + vi * a
+        vr += (ir * c + ii * d) / (c * c + d * d)
+        vi += (ii * c - ir * d) / (c * c + d * d)
       }
-      divide(vr,vi)
+      divide(vr, vi)
     }
-    const co=Math.cos(w), si=-Math.sin(w), c2=Math.cos(2*w), s2=-Math.sin(2*w)
-    for (const [b0,b1,b2,a1,a2] of plan.sections) {
-      const a = b0+b1*co+b2*c2,b = b1*si+b2*s2
-      const x = re*a-im*b
-      im = re*b+im*a
+    const co = Math.cos(w),
+      si = -Math.sin(w),
+      c2 = Math.cos(2 * w),
+      s2 = -Math.sin(2 * w)
+    for (const [b0, b1, b2, a1, a2] of plan.sections) {
+      const a = b0 + b1 * co + b2 * c2,
+        b = b1 * si + b2 * s2
+      const x = re * a - im * b
+      im = re * b + im * a
       re = x
-      divide(1+a1*co+a2*c2,a1*si+a2*s2)
+      divide(1 + a1 * co + a2 * c2, a1 * si + a2 * s2)
     }
-    return { re,im,db: 20*Math.log10(Math.max(1e-9,Math.hypot(re,im))) }
+    return { re, im, db: 20 * Math.log10(Math.max(1e-9, Math.hypot(re, im))) }
   })
 }
