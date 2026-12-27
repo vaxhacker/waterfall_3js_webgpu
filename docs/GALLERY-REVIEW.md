@@ -78,6 +78,14 @@ After a change to the views, regenerate the picker from the full-light run. Keep
 cd .cache/review-cameras-100
 convert water-level.png in-the-spray.png copper-dusk.png split-rock.png fern-canopy.png falling-silk.png -resize 320x180 -append -quality 86 ../../src/ui/samples/cinematic.webp
 cd ../..
+
+### Compare stone and coastal surfaces
+
+Use the same camera and simulation time for each surface. The native gallery loads the selected surface maps before taking the picture. Use a hyphen for each space in a surface or preset name.
+
+```sh
+node tests/gallery-native.mjs --indices=0 --width=1536 --quality=Ultra --tag=stones --variations=base,bed:Travertine,bed:Rose-granite,bed:Malachite,bed:Blue-agate,bed:Rippled-sand
+node tests/gallery-native.mjs --indices=0 --tag=textures --variations=texture:Dry-canvas,texture:Lavender-mist,texture:Gilt-ruins,texture:Ash-valley,texture:Mosaic,texture:Megalith,texture:Arcade-dusk,texture:High-resolution
 ```
 
 ### Compare ice and frost

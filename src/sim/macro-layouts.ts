@@ -2515,4 +2515,46 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['poolLamps', 'river', 'flow', 'wind', 'longlight', 'sunhour', 'mist', 'glow'],
     'duet', { flow: 'surge', poolLamps: 'balance', mist: 'distance' },
   ),
+  // The River Collects Rocks
+  'Milk Teeth': cast(
+    ['stone', 'threads', 'flow', 'white', 'see', 'wind', 'sunhour', 'glow'],
+    'breath', { flow: 'surge', white: 'bubbles', see: 'distance' },
+  ),
+  'Pinholes in the Cream': cast(
+    ['stone', 'crest', 'spill', 'shade', 'sunhour', 'shred', 'grade', 'glow'],
+    'duet', { crest: 'balance', spill: 'surge', shade: 'hall' },
+  ),
+  'Pepper in the Pink': cast(
+    ['polish', 'chute', 'crest', 'shade', 'sun', 'lowsun', 'grade', 'glow'],
+    'syncopation', { polish: 'bubbles', chute: 'surge', crest: 'balance' },
+  ),
+  'The Rose Quarry': cast(
+    ['polish', 'head', 'fan', 'mist', 'see', 'wind', 'sunhour', 'grade'],
+    'surge', { head: 'surge', mist: 'distance', see: 'bubbles' },
+  ),
+  'The Green Vault': cast(
+    ['stone', 'wirefall', 'mist', 'pool', 'shade', 'haze', 'sunhour', 'glow'],
+    'nocturne', { wirefall: 'ebb', mist: 'distance', pool: 'bubbles' },
+  ),
+  'The Pool Signs Its Name': cast(
+    ['polish', 'shore', 'pool', 'ripples', 'shade', 'sunhour', 'grade', 'glow'],
+    'orbit', { shore: 'bubbles', pool: 'ebb', ripples: 'balance', shade: 'distance' },
+  ),
+  'A Wave Set in Stone': cast(
+    ['stone', 'shore', 'backwash', 'ripples', 'shade', 'sunhour', 'grade', 'glow'],
+    'breath', { shore: 'bubbles', backwash: 'surge', shade: 'hall' },
+  ),
+  'The Blue Keyhole': cast(
+    ['polish', 'flow', 'threads', 'longlight', 'white', 'shade', 'sunhour', 'glow'],
+    'duet', { flow: 'surge', longlight: 'hall', white: 'bubbles' },
+  ),
+  // Where the Tide Turns
+  'Before the Footprints': cast(
+    ['stone', 'fan', 'flow', 'white', 'shade', 'sunhour', 'ripples', 'glow'],
+    'breath', { flow: 'surge', white: 'bubbles', shade: 'hall' },
+  ),
+  'Each Grain Casts a Shadow': cast(
+    ['stone', 'crest', 'fan', 'shade', 'lowsun', 'grade', 'flow', 'glow'],
+    'duet', { flow: 'surge', crest: 'balance', shade: 'hall' },
+  ),
 }

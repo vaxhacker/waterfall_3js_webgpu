@@ -104,6 +104,7 @@ import foamState from './foam-state.wgsl'
 import plungeShader from './plunge.wgsl'
 import channel from './channel.wgsl'
 import millShader from './mill.wgsl'
+import mineralShader from './minerals.wgsl'
 import pyramidShader from './pyramids.wgsl'
 import scene from './scene.wgsl'
 import bankLightShader from './bank-lightmap.wgsl'
@@ -280,6 +281,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     texture(13),
     { ...atlas, binding: 14 },
     { ...atlas, binding: 15 },
+    { ...atlas, binding: 16 },
   ])
   const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5), texture(6, true),
     { ...storage(7), visibility: F },
@@ -329,7 +331,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   const landscape = [
       bankLightShader, pyramidShader,
       bambooShader,
-      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, snowLight, scene, treeRootShader, shiftShader,
+      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, mineralShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, snowLight, scene, treeRootShader, shiftShader,
       birdShader,
     ],
     env = shader('Landscape', ...landscape),

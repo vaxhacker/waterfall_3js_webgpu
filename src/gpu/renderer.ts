@@ -378,6 +378,7 @@ class RenderAssets {
   private geologyMap?: GPUTextureView
   private bankMaps?: GPUTextureView
   private fanMaps?: GPUTextureView
+  private mineralMaps?: GPUTextureView
   private readonly blackCube:GPUTexture
   readonly fallbackCube:GPUTextureView
   private readonly noDepth: GPUTexture
@@ -406,9 +407,10 @@ class RenderAssets {
     this.props = new PropPass(this.pipelines.prop, (data) =>
       this.upload(data, data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX))
   }
-  bindBanks(maps: GPUTextureView, surface: GPUTextureView, fans = maps) {
-    if (this.bankMaps === maps && this.fanMaps === fans && this.geologyMap === surface) return
+  bindBanks(maps: GPUTextureView, surface: GPUTextureView, fans = maps, minerals = maps) {
+    if (this.bankMaps === maps && this.fanMaps === fans && this.geologyMap === surface && this.mineralMaps === minerals) return
     this.geologyMap = surface
+    this.mineralMaps = minerals
     this.fanMaps = fans
     this.bankMaps = maps
     for (const [i, buffer] of this.bankFlags.entries())
@@ -419,6 +421,7 @@ class RenderAssets {
           { binding: 13, resource: surface },
           { binding: 14, resource: maps },
           { binding: 15, resource: fans },
+          { binding: 16, resource: minerals },
         ],
       })
   }
@@ -2130,7 +2133,11 @@ export class Renderer {
       s.backdrop, !!stream.galaxyView, !sim.paused && !film && !this.miniature, performance.now(),
     ) : 0
     const fans = s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans' ? stream?.hempView : undefined
-    this.assets.bindBanks(stream?.reliefView ?? atlas, surface ?? this.view(this.noise), stream?.hempView)
+    const mineral = stream?.mineralView(s.bed)
+    this.assets.bindBanks(stream?.reliefView ?? atlas, surface ?? this.view(this.noise), stream?.hempView, mineral ?? atlas)
+    // Invalidate paused reflection probes when the stone maps arrive.
+    // Keep this extra bit out of the 24-bit floating-point atlas uniform.
+    const probeMaps = mineral ? (stream?.mask ?? 0) | (1 << 24) : stream?.mask
     const reliefLayers = reliefMask(s) & (stream?.reliefReady ?? 0)
     const airy = s.freeze < 100 && (flowing || sim.transit.lingering)
     // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
@@ -2315,7 +2322,7 @@ export class Renderer {
       if (temporal) this.waterHistory = new WaterHistory(device, w, h)
     }
     const probeBatch = film?.plan.pathTracing ? film.offset.batch : batch
-    const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, probeBatch) ?? noSphereCasts
+    const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, probeMaps, probeBatch) ?? noSphereCasts
     const mirrorSheet = localSheet(s, this.miniature, flowing)
     // The liquid forms already have a filtered, depth-aware view of the
     // surroundings. Reuse it instead of rendering a second cube every frame.
@@ -2325,7 +2332,7 @@ export class Renderer {
       this.curtainProbe = probeSide ? new LocalReflection(device, probeSide) : undefined
     }
     const local = spheres?.capture ?? this.curtainProbe?.prepare(s, sim.riverTravel, sim.time,
-      stream?.mask ?? 0, probeBatch, true)
+      probeMaps ?? 0, probeBatch, true)
     const origin = mirrorSheet || survey ? local?.position : undefined
     const cube = local && origin ? local.view : this.assets.fallbackCube
     const traced = rays > 0 && traceCurtain(s, this.miniature)

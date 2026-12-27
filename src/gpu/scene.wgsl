@@ -637,6 +637,7 @@ fn modelSurface(p:vec3f,n:vec3f,view:vec3f,base:vec3f,lit:vec3f,tri:vec3f)->vec3
  let wire=.72+.71*cos(g.wire.z+vec3f(0.,-2.0944,2.0944));
  return mix(result,wire,g.wire.x*line*(1.-mist));
 }
+fn millBed()->bool{return g.scene.x>=14.&&g.scene.x<22.;}
 fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f,footprint:f32)->vec4f {
  let uv=vec2f(p.x+.63*p.z,p.y-.27*p.x)*g.style.z;
  let node=fbm(uv*2.3);
@@ -1312,9 +1313,12 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     color=guildPaint(color,p,plant);
   }
   rough=clamp(rough+g.finish.w,.06,1.);
-  if(!plant&&!fixture&&g.scene.x>=14.&&kind!=6){
+  if(!plant&&!fixture&&millBed()&&kind!=6){
     let skin=millSurface(p,normalize(v.normal),n,wet,footprint);
     color=skin.color;rough=skin.rough;n=skin.n;metallic=skin.metal;
+  }else if(!plant&&!fixture&&g.scene.x>=22.&&kind!=6){
+    let skin=mineralSkin(p,normalize(v.normal),n,view,color,wet,footprint);
+    color=skin.color;rough=skin.rough;n=skin.normal;metallic=.035;
   }else if(!plant&&!fixture&&g.scene.x>=6.&&kind!=6){
     let finish=stoneFinish(p,color,view,n,footprint);
     color=finish.rgb;rough=clamp(finish.a+g.finish.w,.06,1.);
@@ -1935,9 +1939,12 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   }
   rough=clamp(rough+g.finish.w,.06,1.);
   var millMetal=0.;
-  if(!plant&&g.scene.x>=14.){
+  if(!plant&&millBed()){
     let skin=millSurface(p,normalize(v.n),n,wet,footprint);
     albedo=skin.color;rough=skin.rough;n=skin.n;millMetal=skin.metal;
+  }else if(!plant&&g.scene.x>=22.){
+    let skin=mineralSkin(p,normalize(v.n),n,view,albedo,wet,footprint);
+    albedo=skin.color*mix(1.,relief,.25);rough=skin.rough;n=skin.normal;
   }else if(!plant&&g.scene.x>=6.){
     let finish=stoneFinish(p,albedo,view,n,footprint);
     albedo=finish.rgb*relief;rough=clamp(finish.a+g.finish.w,.06,1.);

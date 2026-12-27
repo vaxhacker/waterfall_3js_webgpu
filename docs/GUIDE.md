@@ -698,13 +698,22 @@ Up to 32 primary lenses and 64 satellites follow reproducible paths in simulatio
 
 ## Compose the image
 
-In **Render → Texture mode**, try **PlayStation** for pixelated textures, vertex snapping and dithered 15-bit color. Set the virtual raster height independently of the output resolution. **Elden Ring** brings weathered gold, low fog and a cool shadow grade to the existing landscape. Both are original style studies. Each has four scenes in **Game worlds**. Under **Interface glass → Text mode**, headings can match the texture, use standard lettering, or take either style independently.
+In **Apps → Textures → Texture mode**, try **PlayStation** for pixelated textures, vertex snapping and dithered 15-bit color. Set the virtual raster height independently of the output resolution. **Elden Ring** brings weathered gold, low fog and a cool shadow grade to the existing landscape. Both are original style studies. Each has four scenes in **Game worlds**. Under **Interface glass → Text mode**, headings can match the texture, use standard lettering, or take either style independently.
 
 The rows below compare the same view under **Retro, Medieval, Film**, then **Photorealistic, Ultra photorealistic, PlayStation**, then **Elden Ring, Voxel, Comic ink**, and finally **N64, Guild classic, Pulse**. Geometry, camera and plant roots remain fixed.
 
 ![Twelve material treatments of Palm Spring at the same instant](../renders/Textures.webp)
 
 **Comic ink** has 19 controls and four quick treatments. Try Risograph, move the color plates apart and rotate the screen. For a cleaner line, use Ligne claire and lower Interior lines. **N64** controls three-point texture reconstruction, line count, color depth, fog, dither, horizontal filtering and scan wobble. **Guild classic** has faceted light, mineral seams, moss and painted water. **Pulse** maps moving color bands to world positions. Change their speed, wavelength, fold and spiral arms. All modes share Material finish.
+
+Choose **Apps → Textures → Texture preset** to switch modes and set that mode’s dials in one step. Your surface, material finish and settings for other modes stay in place. To revisit a mode with your own edits, choose it under **Texture mode**.
+
+| Mode | Try these presets |
+| --- | --- |
+| PlayStation | **Arcade dusk** gives a coarse 180-line picture with strong dither. **High resolution** steadies the edges at 480 lines. |
+| Elden Ring | **Gilt ruins** brings out gold edges. **Ash valley** lets low fog cover the banks. |
+| Voxel | **Mosaic** uses 24 cm blocks. **Megalith** widens them to a metre. |
+| Wet-on-wet oils | **Dry canvas** leaves broken highlights on a visible weave. **Lavender mist** blends the cliffs into violet haze. |
 
 ### Ink, light and low polygons
 
@@ -724,7 +733,21 @@ Open **Apps → WRLDS.WRL → Materials**. Pick one of the five models on the sh
 
 ![Ice Cathedral, Obsidian Forge, First Snow and an earlier view of the keep](../renders/Ice-and-fire.webp)
 
-**World → Surface** changes the bounce and slide of an object hitting a ledge. The 22 beds include these eight mineral and earth finishes.
+**World → Surface** changes the bounce and slide of an object hitting a ledge. There are 27 surfaces. To compare the five photographic surfaces, pause **Hidden Sanctuary** and switch between them. Adjust **Apps → Textures → Texture scale** to change the size of the markings.
+
+| Surface | What to look for |
+| --- | --- |
+| Travertine | Pores break up cream and honey ledges near the water. |
+| Rose granite | Dark mica flecks cross pink and pale crystals. |
+| Malachite | Concentric green rings give way to clusters of rough malachite. |
+| Blue agate | Milky seams cross pale blue bands and patches of grey rock. |
+| Rippled sand | Fine grains break up the long ridges of sand. The original **Sand** remains available. |
+
+In **Tours**, choose **The River Collects Rocks** for an 80-second loop. Compare the two close-ups near the spring, then the two at the foot of the arch. Each pair keeps the light, lens and camera position fixed. **Where the Tide Turns** moves from a wide view of rippled sand to a close-up in a 20-second loop. Pause the close-up and change **Wetness** to see which details survive the shine.
+
+Rippled sand uses matching color, normal, occlusion, roughness and height maps from Poly Haven. A photograph from the Bruneau dunes adds fine grain between the ridges.
+
+Each stone blends two [specimen photographs](../public/THIRD-PARTY-NOTICES.txt) with a [Poly Haven](https://polyhaven.com/license) rock surface. Travertine uses Rock 06, rose granite uses Tiger Rock, and both banded stones use Marble Rock 01. These maps supply relief, shadows in pits and variations in gloss. Height shifts surface detail with the camera and leaves the collision shape unchanged. While the images load, the bank keeps its base color and existing relief. The photographs show small specimens, so the banded stones exaggerate the size of the mineral deposits to make them visible from the pool.
 
 ![Opal, copper, marble, jade, ametrine, lava rock, clay and slate under identical lighting](../renders/Surfaces.webp)
 

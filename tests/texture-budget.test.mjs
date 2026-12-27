@@ -224,7 +224,8 @@ function pictures(t, size, load = async () => {}) {
       await load(src, options)
       return { blob: async () => new Blob([src]) }
     },
-    createImageBitmap: async (source, options) => {
+    createImageBitmap: async (source, ...args) => {
+      const options = args.at(-1)
       sources.push(source)
       const image = { width: options.resizeWidth ?? size[0], height: options.resizeHeight ?? size[1], close: () => open.delete(image) }
       open.add(image)
@@ -460,4 +461,127 @@ test('rock scan, reflection, sun columns and video controls reach separate GPU f
     output.destroy()
     assert.equal(device.log.live, 0)
   }
+})
+
+test('only selected minerals load, and each one keeps both photos through a dissolve', async t => {
+  const files = []
+  const { open } = pictures(t, [1024, 1024], async src => files.push(src))
+  const gpu = deviceForAudit()
+  gpu.pushErrorScope = () => {}
+  gpu.popErrorScope = async () => null
+  gpu.queue.onSubmittedWorkDone = async () => {}
+  const copies = []
+  gpu.queue.copyExternalImageToTexture = (src, dest, size) =>
+    copies.push([src.source.height, dest.origin[2], ...size])
+  const atlas = m.atlas(gpu, 512)
+  const stream = new m.MaterialStream(gpu, atlas, () => {})
+  const load = async (...beds) => {
+    for (const bed of beds)
+      stream.request({ ...m.defaults, bed, backdrop: m.horizons[0], planet: 0, moon: 0, hemp: 0, orreryEnabled: false })
+    await stream.settle(new AbortController().signal)
+  }
+  try {
+    await load('Cast iron', 'Slate')
+    assert.equal(files.length, 0)
+    await load('Malachite')
+    const green = stream.mineralView('Malachite')
+    assert.deepEqual(green.texture.size, [512, 512, 5])
+    assert.deepEqual(copies, [0, 1, 2, 3, 4].map(z => [512, z, 512, 512]))
+    assert.deepEqual(files.slice(0, 2), ['minerals/star-of-the-congo.jpg', 'minerals/raw-malachite.jpg'])
+    await load('Travertine', 'Rose granite', 'Blue agate', 'Malachite')
+    assert.equal(new Set(['Malachite', 'Travertine', 'Rose granite', 'Blue agate'].map(bed => stream.mineralView(bed))).size, 4)
+    assert.equal(stream.mineralView('Malachite'), green)
+    assert.equal(copies.length, 20)
+    assert.equal(new Set(files).size, 17)
+    await load('Rippled sand', 'Sand', 'Malachite')
+    assert.equal(stream.mineralView('Sand'), undefined)
+    assert.equal(stream.mineralView('Malachite'), green)
+    assert.deepEqual(stream.mineralView('Rippled sand').texture.size, [512, 512, 5])
+    assert.equal(copies.length, 25)
+    assert.equal(new Set(files).size, 22)
+    assert.ok(files.includes('minerals/bruneau-sand.jpg'))
+    assert.equal(stream.mask, 0)
+    assert.equal(open.size, 0)
+  } finally {
+    stream.stop()
+    atlas.destroy()
+  }
+  assert.equal(gpu.log.live, 0)
+})
+
+test('mineral layers have safe photo crops, credited sources and bounded downloads', async () => {
+  const root = new URL('../public/', import.meta.url)
+  const credits = await readFile(new URL('THIRD-PARTY-NOTICES.txt', root), 'utf8')
+  for (const layers of m.mineralFiles) {
+    assert.equal(layers.length, 5)
+    let bytes = 0
+    for (const [i, { file, patch }] of layers.entries()) {
+      const data = await readFile(new URL(file, root))
+      bytes += data.length
+      assert.equal(data.readUInt16BE(0), 0xffd8)
+      let pos = 2
+      while (![0xc0, 0xc1, 0xc2].includes(data[pos + 1])) {
+        assert.equal(data[pos], 0xff, file)
+        pos += 2 + data.readUInt16BE(pos + 2)
+      }
+      const height = data.readUInt16BE(pos + 5), width = data.readUInt16BE(pos + 7)
+      if (i < 2) {
+        assert.ok(patch.x >= 0 && patch.x + patch.side <= width, file)
+        assert.ok(patch.y >= 0 && patch.y + patch.side <= height, file)
+        assert.ok(credits.includes(file.split('/')[1]), file)
+      } else assert.deepEqual([width, height], [1024, 1024], file)
+    }
+    assert.ok(bytes < 3 * 1024 * 1024)
+  }
+})
+
+test('a partial stone upload is discarded before retry, then the complete view becomes visible', async t => {
+  let attempts = 0
+  const { open } = pictures(t, [1024, 1024], async src => {
+    if (src.endsWith('_arm_1k.jpg') && !attempts++) throw Error('Interrupted transfer')
+  })
+  t.mock.method(console, 'warn', () => {})
+  const gpu = deviceForAudit()
+  gpu.pushErrorScope = () => {}
+  gpu.popErrorScope = async () => null
+  gpu.queue.onSubmittedWorkDone = async () => {}
+  const atlas = m.atlas(gpu, 2048)
+  const stream = new m.MaterialStream(gpu, atlas, () => {})
+  gpu.queue.copyExternalImageToTexture = () => assert.equal(stream.mineralView('Travertine'), undefined)
+  try {
+    stream.request({ ...m.defaults, bed: 'Travertine', backdrop: m.horizons[0], planet: 0, moon: 0, hemp: 0, orreryEnabled: false })
+    await stream.settle(new AbortController().signal)
+    assert.equal(attempts, 2)
+    assert.deepEqual(stream.mineralView('Travertine').texture.size, [1024, 1024, 5])
+    assert.equal(stream.missing.size, 0)
+    assert.equal(open.size, 0)
+  } finally {
+    stream.stop()
+    atlas.destroy()
+  }
+  assert.equal(gpu.log.live, 0)
+})
+
+test('when a mineral allocation fails, both attempts release their texture before decoding', async t => {
+  const { open, sources } = pictures(t, [1024, 1024])
+  const warnings = t.mock.method(console, 'warn', () => {})
+  const gpu = deviceForAudit()
+  gpu.pushErrorScope = () => {}
+  gpu.popErrorScope = async () => ({ message: 'No room for mineral maps' })
+  const atlas = m.atlas(gpu, 1024)
+  const stream = new m.MaterialStream(gpu, atlas, () => {})
+  try {
+    stream.request({ ...m.defaults, bed: 'Travertine', backdrop: m.horizons[0], planet: 0, moon: 0, hemp: 0, orreryEnabled: false })
+    await stream.settle(new AbortController().signal)
+    assert.equal(warnings.mock.callCount(), 2)
+    assert.equal(warnings.mock.calls[1].arguments[2].message, 'No room for mineral maps')
+    assert.equal(stream.missing.size, 1)
+    assert.equal(sources.length, 0)
+    assert.equal(stream.mineralView('Travertine'), undefined)
+    assert.equal(open.size, 0)
+  } finally {
+    stream.stop()
+    atlas.destroy()
+  }
+  assert.equal(gpu.log.live, 0)
 })

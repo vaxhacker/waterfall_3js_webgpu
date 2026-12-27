@@ -1040,3 +1040,28 @@ test('short shows reach full brightness once, waits can see the picture and loop
   followed.advance()
   assert.equal(followed.blackout, 0)
 })
+
+test('surface tours pair each wide view with a sharp material study', () => {
+  function studies(name, beds) {
+    const reel = tours.find(t => t.name === name)
+    assert.equal(reel.loop, true)
+    assert.equal(tourTiming(reel).total, beds.length * 20)
+    const frames = reel.cues.map(c => preset(sceneIndex(c.scene)))
+    assert.deepEqual(frames.map(s => s.bed), beds.flatMap(bed => [bed, bed]))
+    return beds.map((bed, i) => {
+      const pair = frames.slice(2 * i, 2 * i + 2)
+      const close = pair.find(s => s.path === 'Manual')
+      const wide = pair.find(s => s.path !== 'Manual')
+      assert.ok(close.frameRadius < wide.frameRadius && close.fov < wide.fov, bed)
+      assert.equal(close.aperture, 0)
+      assert.equal(close.terrainSeed, wide.terrainSeed)
+      return close
+    })
+  }
+  const stones = studies('The River Collects Rocks', ['Travertine', 'Rose granite', 'Malachite', 'Blue agate'])
+  for (const i of [0, 2]) {
+    for (const key of ['frameX', 'frameY', 'frameZ', 'frameYaw', 'framePitch', 'frameRadius', 'fov', 'terrainSeed', 'sun', 'elevation'])
+      assert.equal(stones[i][key], stones[i + 1][key], key)
+  }
+  studies('Where the Tide Turns', ['Rippled sand'])
+})

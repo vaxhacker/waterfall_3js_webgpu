@@ -95,6 +95,17 @@ export function textureDials(s: Settings) {
   return { finish: finishDials.filter(active), mode: modeDials[s.look].filter(active) }
 }
 
+// These three modes have short banks. Each preset specifies every dial in
+// its bank so switching between them produces the same result in any order.
+type ShortBank =
+  | { look: 'PlayStation' } & Pick<Settings, 'rasterLines' | 'vertexSnap' | 'dither'>
+  | { look: 'Elden Ring' } & Pick<Settings, 'gilding' | 'veil'>
+  | { look: 'Voxel' } & Pick<Settings, 'blockSize'>
+
+function treatment(name: string, description: string, patch: ShortBank) {
+  return { name, description, group: patch.look, patch }
+}
+
 // A mode change only writes look. A named preset also recalls its own
 // settings. Keep edits to every other mode, lighting, camera and routing.
 export const texturePrograms = [
@@ -116,5 +127,23 @@ export const texturePrograms = [
       patch: { ...base, ...patch },
       description: `Choose ${look} and recall its ${name} settings.`,
     }
+  }),
+  treatment('Arcade dusk', 'Coarse pixels, strong vertex snap and a visible dither pattern.', {
+    look: 'PlayStation', rasterLines: 180, vertexSnap: .92, dither: 1.64,
+  }),
+  treatment('High resolution', 'A fine raster with steady edges and faint dithering.', {
+    look: 'PlayStation', rasterLines: 480, vertexSnap: .08, dither: .28,
+  }),
+  treatment('Gilt ruins', 'Bright gold on exposed edges above a thin ground mist.', {
+    look: 'Elden Ring', gilding: 1.82, veil: .28,
+  }),
+  treatment('Ash valley', 'Deep low fog with only a trace of gold on the stone.', {
+    look: 'Elden Ring', gilding: .14, veil: 1.72,
+  }),
+  treatment('Mosaic', 'Small blocks trace the ledges and the edge of the pool.', {
+    look: 'Voxel', blockSize: .24,
+  }),
+  treatment('Megalith', 'Broad metre-wide blocks cut the banks into steps.', {
+    look: 'Voxel', blockSize: 1,
   }),
 ]

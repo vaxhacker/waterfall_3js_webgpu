@@ -8,6 +8,7 @@ import slabs from '../materials/geology/rock_face_04.webp'
 import outcrop from '../materials/geology/aerial_rocks_01.webp'
 import starter from '../materials/start.webp'
 import fan from '../materials/hemp/fan.webp'
+import minerals from './minerals.json'
 
 const surfaces: Record<Geology, string> = {
   Original: '', 'Red cliff': redCliff, 'Fractured slabs': slabs, 'Mossy outcrop': outcrop,
@@ -34,6 +35,19 @@ export { fan as hempMap }
 const hempWidth = 1024, hempHeight = 256
 const hempIndex = layers.length + reliefFiles.length
 
+// Two photographic patches, OpenGL normal, ARM, displacement. The latter
+// three describe the host rock. Both banded stones reuse the same URLs.
+type Patch = { x: number, y: number, side: number }
+type MineralLayer = { file: string, patch?: Patch }
+export const mineralFiles = minerals.map(({ rock, patches }): MineralLayer[] => [
+  ...patches.map(patch => ({ file: `minerals/${patch.name}.jpg`, patch })),
+  ...['nor_gl', 'arm', 'disp'].map(map => ({ file: `minerals/${rock}_${map}_1k.jpg` })),
+])
+const firstMineral = hempIndex + 1
+export function mineralIndex(bed: Settings['bed']) {
+  return minerals.findIndex(entry => entry.bed === bed)
+}
+
 function reliefURL(index: number) {
   const file = reliefFiles[index]
   if (!file) throw Error('Invalid museum layer')
@@ -51,14 +65,17 @@ export function streamedMaps(maps: GPUTexture) {
   return streams.get(maps)
 }
 
-async function decode(src: string, side = 0) {
+async function decode(src: string, side = 0, patch?: Patch) {
   // Browsers decode a file off the page thread. createImageBitmap(<img>)
   // decodes a second time on that thread, which stops the page.
   const file = await (await fetch(src, { priority: 'low', signal: AbortSignal.timeout(15_000) })).blob()
-  const image = await createImageBitmap(file, { premultiplyAlpha: 'none' })
+  const bitmapOf = (options: ImageBitmapOptions) => patch
+    ? createImageBitmap(file, patch.x, patch.y, patch.side, patch.side, options)
+    : createImageBitmap(file, options)
+  const image = await bitmapOf({ premultiplyAlpha: 'none' })
   if (!side || (image.width === side && image.height === side)) return image
   try {
-    const bitmap = await createImageBitmap(file, {
+    const bitmap = await bitmapOf({
       premultiplyAlpha: 'none', resizeHeight: side, resizeWidth: side, resizeQuality: 'high',
     })
     if (bitmap.width === side && bitmap.height === side) return bitmap
@@ -372,7 +389,72 @@ export class MaterialStream {
       source.close()
     }
   }
+  private readonly minerals = new Map<number, { texture: GPUTexture, view: GPUTextureView }>()
+  mineralView(bed: Settings['bed']) {
+    return this.minerals.get(mineralIndex(bed))?.view
+  }
+  // Separate arrays let two stages show different stones during a dissolve.
+  // Keep the lower atlas budget on small devices. Expose a view only
+  // after all layers have uploaded so a partial download never appears.
+  async installMineral(index: number, fill: (target: GPUTexture) => Promise<void>) {
+    const side = Math.min(1024, this.texture.width)
+    const count = mineralFiles[index]!.length
+    this.device.pushErrorScope('out-of-memory')
+    let texture: GPUTexture
+    let failure: GPUError | null
+    try {
+      texture = this.device.createTexture({
+        label: 'Mineral · two photos, normal, ARM, height',
+        size: [side, side, count],
+        format: 'rgba8unorm',
+        mipLevelCount: Math.log2(side) + 1,
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING |
+          GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      })
+    } finally {
+      failure = await this.device.popErrorScope()
+    }
+    if (this.stopped || failure) {
+      texture.destroy()
+      if (failure) throw Error(failure.message)
+      return
+    }
+    try {
+      await fill(texture)
+      if (this.stopped) {
+        texture.destroy()
+        return
+      }
+      this.mipmaps(0, count, 0, texture)
+      const view = texture.createView()
+      this.minerals.get(index)?.texture.destroy()
+      this.minerals.set(index, { texture, view })
+    } catch (error) {
+      texture.destroy()
+      throw error
+    }
+  }
+  private async loadMineral(index: number) {
+    await this.installMineral(index, async texture => {
+      // Decode one layer at a time within the usual streaming budget.
+      for (const [z, { file, patch }] of mineralFiles[index]!.entries()) {
+        if (this.stopped) return
+        const url = globalThis.document?.getElementById(file)?.textContent || file
+        const source = await decode(url, texture.width, patch)
+        try {
+          if (this.stopped) return
+          this.device.queue.copyExternalImageToTexture(
+            { source }, { texture, origin: [0, 0, z] }, [texture.width, texture.height],
+          )
+        } finally {
+          source.close()
+        }
+      }
+    })
+  }
   request(s: Settings) {
+    const mineral = mineralIndex(s.bed)
+    if (mineral >= 0) this.want(firstMineral + mineral)
     // Share the pending queue, decode budget, retry and still-export barrier.
     if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') this.want(hempIndex)
     const requested = reliefMask(s)
@@ -445,7 +527,8 @@ export class MaterialStream {
   }
   private async step(index: number) {
     try {
-      if (index === hempIndex) await this.loadHemp()
+      if (index >= firstMineral) await this.loadMineral(index - firstMineral)
+      else if (index === hempIndex) await this.loadHemp()
       else await this.loadLayer(index)
       // The smallest atlas decodes serially. Its twelve 512² base layers
       // together occupy 12 MiB, less than one desktop upload. Fence them
@@ -457,7 +540,8 @@ export class MaterialStream {
       if (this.stopped) return
     } catch (error) {
       if (!this.stopped) {
-        const fallback = index === hempIndex ? 'Keeping procedural hemp' :
+        const fallback = index >= firstMineral ? 'Keeping procedural stone' :
+          index === hempIndex ? 'Keeping procedural hemp' :
           index >= layers.length ? 'Keeping plain masonry' : 'Keeping preview texture'
         console.warn(fallback, index, error)
         if (!this.failed.has(index)) {
@@ -484,6 +568,8 @@ export class MaterialStream {
     this.panorama?.destroy()
     this.reliefMaps?.destroy()
     this.hempMaps?.destroy()
+    for (const { texture } of this.minerals.values()) texture.destroy()
+    this.minerals.clear()
   }
 }
 

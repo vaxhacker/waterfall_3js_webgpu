@@ -22,6 +22,12 @@ export const beds = [
   'Clay',
   'Slate',
   ...industrialBeds,
+  // Keep the mill finishes at 14–21. These use mineralSkin in minerals.wgsl.
+  'Travertine',
+  'Rose granite',
+  'Malachite',
+  'Blue agate',
+  'Rippled sand',
 ] as const
 export const spaces = ['Gorge', 'Orbit', 'Klein bottle', 'Vortex', 'Möbius strip', 'Saddle'] as const
 export const tools = ['Orbit', 'Pour', 'Splash', 'Skip', 'Drop'] as const
