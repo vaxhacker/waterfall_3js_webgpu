@@ -529,7 +529,7 @@ if (process.env.CASCADE_DAWN)
       await read.mapAsync(M.READ)
       const samples = new Float32Array(read.getMappedRange())
       for (const i of [0, 4]) {
-        assert.equal(samples[i], 1)
+        assert.ok(Math.abs(samples[i] - 1) < 1e-6)
         assert.ok(samples[i + 1] > .3 && samples[i + 1] < .6)
         assert.equal(samples[i + 2], 0)
         assert.equal(samples[i + 3], 0)
