@@ -30,8 +30,7 @@ export class RouteRangeEditor extends LitElement {
   private fit() {
     return fittingScale(this.depth)
   }
-  private field(key: keyof RouteRange, label: string, min: number, max: number, tip: string) {
-    const range = this.range!
+  private field(range: RouteRange, key: keyof RouteRange, label: string, min: number, max: number, tip: string) {
     const integer = (key === 'min' || key === 'max') && controls[this.param][3] === 1
     // A fitted reciprocal often repeats. Keep its exact value when editing
     // the endpoints and show the full input for a manually chosen scale.
@@ -48,13 +47,12 @@ export class RouteRangeEditor extends LitElement {
       integer,
     )
   }
-  private endpoint(key: 'min' | 'max', label: string) {
-    const range = this.range!
+  private endpoint(range: RouteRange, key: 'min' | 'max', label: string) {
     const [, low, high, step, unit] = controls[this.param]
     const log = logarithmicDial(this.param)
     const fraction = log ? Math.log(range[key] / low) / Math.log(high / low) : (range[key] - low) / (high - low)
     return html`<label class="endpoint lcd">${label}<input type="range" min="0" max="1000"
-      style=${'--lo:0%;--hi:' + fraction * 100 + '%'} aria-label=${label + ' endpoint'} aria-valuetext=${range[key] + ' ' + unit}
+      style=${`--lo:0%;--hi:${fraction * 100}%`} aria-label=${`${label} endpoint`} aria-valuetext=${`${range[key]} ${unit}`}
       .value=${String(Math.round(1000 * fraction))}
       @input=${(event: Event) => {
         const position = (event.currentTarget as HTMLInputElement).valueAsNumber / 1000
@@ -84,13 +82,14 @@ export class RouteRangeEditor extends LitElement {
       </div>
       ${
         range
-          ? html`${this.endpoint('min', 'Min')}${this.endpoint('max', 'Max')}
-              <details><summary>Exact values, scale and curve</summary><div class="fields">
-                ${this.field('min', 'Min', min, range.max, 'Lower destination value, in the slider’s own units.')}
-                ${this.field('max', 'Max', range.min, max, 'Upper destination value. Negative amount reverses the direction.')}
-                ${this.field('scale', 'Scale ×', 0, 100, 'Multiply source depth before clipping to the range. Fit depth calculates the scale and shows a rounded value.')}
-                ${this.field('curve', 'Curve', 0.1, 5, 'Use 1 for a straight response, below 1 to open early, or above 1 to wait for peaks.')}
-              </div></details>
+          ? html`${this.endpoint(range, 'min', 'Min')}${this.endpoint(range, 'max', 'Max')}
+              <details><summary>Exact values, scale and curve</summary>
+              <div class="exact"><div class="fields">
+                ${this.field(range, 'min', 'Min', min, range.max, 'Lower destination value, in the slider’s own units.')}
+                ${this.field(range, 'max', 'Max', range.min, max, 'Upper destination value. Negative amount reverses the direction.')}
+                ${this.field(range, 'scale', 'Scale ×', 0, 100, 'Multiply source depth before clipping to the range. Fit depth calculates the scale and shows a rounded value.')}
+                ${this.field(range, 'curve', 'Curve', 0.1, 5, 'Use 1 for a straight response, below 1 to open early, or above 1 to wait for peaks.')}
+              </div><slot></slot></div></details>
               <small
                 >${this.mic ? 'Silence to peak' : 'Trough to crest'} ·
                 ${logarithmicDial(this.param) ? 'logarithmic' : 'negative amount reverses'}</small

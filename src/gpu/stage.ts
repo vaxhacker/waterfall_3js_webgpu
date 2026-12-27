@@ -3,7 +3,7 @@ import type { Exposure } from '../sim/photo'
 import type { DisplayPass } from './reconstruction'
 import { DeviceBudget } from '../sim/device-budget'
 import { incomingDimensions } from '../sim/performance'
-import { projectFrame, type Frame as CameraFrame } from '../sim/pathfinder'
+import type { Frame as CameraFrame } from '../sim/pathfinder'
 import { CameraRig } from '../sim/camera'
 import { Simulation } from '../sim/dynamics'
 import { advanceLive, liveSettings, renderSettings, type ChainDetector } from '../sim/modulation'
@@ -467,10 +467,9 @@ export class Stage {
       if (!film) {
         const elapsed = this.sim.paused ? 0 : Math.min(0.1, dt)
         budget = advanceLive(next.sim, elapsed, frame.target, state, this.detector)
-        next.camera.advance(elapsed, state, stationary)
-        next.camera.update(destination.width / destination.height, state.fov, offset, state, partner.terrain, partner)
+        if (!this.incomingPose) next.camera.advance(elapsed, state, stationary)
+        next.camera.update(destination.width / destination.height, state.fov, offset, state, partner.terrain, partner, this.incomingPose, elapsed)
       }
-      if (this.incomingPose) projectFrame(next.camera, this.incomingPose)
       const secondCamera = film ? next.camera.exposure(film.plan,film.offset) : next.camera
       if (frame.coverage) {
         if (this.near) this.releaseSwitcher()

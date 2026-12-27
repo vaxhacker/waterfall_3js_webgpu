@@ -176,7 +176,27 @@ export class DiveTrack {
     this.origin = start - datum
     this.height = eye.y - datum
     this.minimum = low - datum
-    this.depth = this.surface - eye.y
+    this.crossing(eye.y, s)
+  }
+
+  /** A recorded or hand-flown eye already has its position. Only sample
+   * the surface and drying history, without moving it onto the dive rail. */
+  observe(eye: Vector3, s: Settings, dt: number, terrain?: Terrain, sim?: Surface) {
+    const { x, y, z } = eye
+    const time = sim?.time ?? 0, tide = poolStage(s, time)
+    this.active = true
+    this.surface = sim?.poolLevel(s, x, z) ?? poolDisplacement(s, time, x, z, empty, tide)
+    const datum = s.hardFloor ? this.surface : tide
+    const floor = s.hardFloor ? sim?.floor?.sample(x, z, 0) ?? this.surface : -s.depth
+    this.minimum = Math.max(floor, terrain?.bedHeight(x, z) ?? floor) + clearance - datum
+    this.limited = false
+    this.origin = this.height = y - datum
+    if (this.touched && this.depth <= 0) this.age += dt
+    this.crossing(y, s)
+  }
+
+  private crossing(y: number, s: Settings) {
+    this.depth = this.surface - y
     this.immersion = diveCurve((this.depth + .045) / .09)
     if (this.depth > 0) {
       this.touched = true

@@ -1,0 +1,61 @@
+:host {
+  --ink:#10191f;
+  --slate:#1a2a32;
+  --rim:#354950;
+  --mint:#78f1d0;
+  --amber:#ffdb7d;
+  --paper:#f6f0db;
+  --muted:#aec0c5;
+  color:var(--paper);
+  color-scheme:dark;
+  font:14px/1.35 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+* { box-sizing:border-box; }
+button, input, select { font:inherit; color:inherit; cursor:pointer; accent-color:var(--mint); margin:0; }
+button, select, input[type=search] {
+  border:1px solid var(--rim);
+  border-radius:6px;
+  background:#1d3039;
+  min-height:34px;
+  padding:5px 12px;
+}
+select, input[type=search] { width:100%; min-width:0; background:#0f1b21; }
+input[type=search] { cursor:text; }
+input[type=range] { display:block; min-width:0; width:100%; height:22px; }
+button:hover { background:#2c454e; border-color:#60838c; }
+button[aria-pressed=true] { background:#25423f; border-color:#4a8779; color:var(--mint); }
+button:disabled { opacity:.54; cursor:default; }
+button.go { background:var(--mint); color:#102521; font-weight:740; border-color:transparent; }
+button.go:hover { background:#b0ffe8; }
+button.remove { color:#ffb8a6; margin-right:auto; }
+button:focus-visible, input:focus-visible, select:focus-visible { background:#b9eaff; color:#0e1b20; }
+@media (forced-colors: active) {
+  :focus-visible { outline:2px solid Highlight; outline-offset:-2px; }
+}
+small, .reading { font-size:12px; color:var(--muted); }
+.actions { display:flex; align-items:center; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.amount b, .shape-label small, .graph span { font-family:ui-monospace,monospace; }
+.curve { display:block; width:100%; max-width:60px; overflow:visible; }
+.curve path { fill:none; }
+.curve .grid { stroke:#789194; stroke-width:1; opacity:.5; }
+.curve .line { stroke:currentColor; stroke-width:3; stroke-linejoin:round; }
+.curve circle { fill:var(--amber); stroke:var(--ink); stroke-width:1.5; }
+meter {
+  display:block;
+  width:100%;
+  height:5px;
+  border:0;
+  appearance:none;
+  background:var(--meter-track,#34474e);
+}
+meter::-webkit-meter-bar { height:100%; border:none; background:transparent; border-radius:0; }
+meter::-webkit-meter-optimum-value { background:var(--meter-fill,var(--mint)); }
+meter::-moz-meter-bar { background:var(--meter-fill,var(--mint)); }
+@container (width < 545px) {
+  .actions button { padding-inline:9px; }
+}
+@container (width < 340px) {
+  .actions button { padding-inline:7px; }
+  .reading { font-size:11px; }
+}

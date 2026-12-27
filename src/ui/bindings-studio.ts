@@ -1,20 +1,28 @@
 import { html, LitElement, nothing } from 'lit'
-import { adjustable, isCommand, label, route, slider, type Route, type Target } from '../controls/bindings'
+import { repeat } from 'lit/directives/repeat.js'
+import { isCommand, type Route } from '../controls/bindings'
 import { Devices, keySource, sourceLabel } from '../controls/devices'
-import type { Parameter, Settings } from '../sim/settings'
-import { curve, editOutput, reading, transfer } from './binding-output'
-import { searchSettings } from './catalog'
+import type { Settings } from '../sim/settings'
+import { outputName } from './binding-output'
 import { emit } from './events'
-import { gamepad, keyboard, type Mirror } from './gamepad-mirror'
+import type { MirrorInput } from './input-mirror'
+import { rangeInput } from './range-field'
+import { routeDigits } from './route-digits'
+import { signalMeter, signalPercent } from './signal-meter'
 import { VisibleMeter } from './visible-meter'
+import './binding-editor'
+import './binding-outputs'
+import './input-mirror'
+import shared from './styles/binding-controls.css'
+import lcd from './styles/route-display.css'
 import styles from './styles/bindings.css'
 
-const percent = (value: number) => `${Math.round(value * 100)}%`
+const empty: readonly Route[] = []
 const count = (n: number) => n === 1 ? '1 output' : `${n} outputs`
 const layoutName = (source: string) => source.startsWith('raw:') ? `Raw · ${sourceLabel(source)}` : sourceLabel(source)
 
 export class BindingsStudio extends LitElement {
-  static override styles = styles
+  static override styles = [shared, lcd, styles]
   static override properties = { preview: { type: Boolean }, settings: { attribute: false }, live: { attribute: false } }
   declare preview: boolean
   declare settings: Settings
@@ -24,19 +32,14 @@ export class BindingsStudio extends LitElement {
   private sequence = 0
   private follow = true
   private all = false
-  private held = ''
   // The standalone window and WaterfallLISP can show the same router.
   // Hiding a second view must leave the first one's Test session alone.
   private static readonly testers = new WeakMap<Devices, BindingsStudio>()
   private get monitoring() { return this.devices.testing && !this.preview }
   private resetting = false
-  private moving = ''
-  private search = ''
-  private searchMatches: Parameter[] = []
+  private moving?: { source: string; routes: readonly Route[]; destination?: readonly Route[] }
   private filter = ''
-  private draft?: Route
-  private editing: readonly Route[] | undefined
-  private index = -1
+  private editing?: { index: number; routes: readonly Route[] }
   private listening?: AbortController
 
   constructor() {
@@ -44,9 +47,7 @@ export class BindingsStudio extends LitElement {
     let previous = ''
     new VisibleMeter(this, 30, () => !this.preview, () => {
       const d = this.devices
-      // Another open editor may have replaced this input's entire group.
-      if (this.draft && this.editing !== d.routes[this.selected]) this.cancel()
-      if (this.sequence !== d.sequence && this.follow && !this.listening && !this.resetting && !this.draft &&
+      if (this.sequence !== d.sequence && this.follow && !this.listening && !this.resetting && !this.editing &&
           !this.moving && !this.all && this.keyboard === d.last.startsWith('key:')) this.selected = d.last
       this.sequence = d.sequence
       const next = JSON.stringify([d.revision, d.testing, d.status, d.last, ...d.levels, ...d.physical, ...this.routes.map(link => isCommand(link.target) ? d.signal(link) : d.envelope(link))])
@@ -67,15 +68,13 @@ export class BindingsStudio extends LitElement {
     this.stop()
   }
   private get keyboard() { return this.selected.startsWith('key:') }
-  private get routes() { return this.devices.routes[this.selected] ?? [] }
+  private get routes() { return this.devices.routes[this.selected] ?? empty }
   private stop() {
     if (this.listening) this.cancel()
     if (BindingsStudio.testers.get(this.devices) === this) this.monitor()
-    this.held = ''
   }
   private monitor() {
     if (this.listening) this.cancel()
-    this.held = ''
     const d = this.devices
     if (d.testing) BindingsStudio.testers.delete(d)
     else BindingsStudio.testers.set(d, this)
@@ -89,8 +88,8 @@ export class BindingsStudio extends LitElement {
       this.devices.learn = undefined
       this.devices.clear()
     }
-    delete this.draft
-    this.moving = this.search = ''
+    delete this.editing
+    delete this.moving
     this.resetting = false
     this.requestUpdate()
   }
@@ -98,22 +97,21 @@ export class BindingsStudio extends LitElement {
     this.cancel()
     this.devices.tryInput('', 0)
     this.sequence = this.devices.sequence
-    this.held = ''
     this.selected = id
     this.follow = follow
     this.all = false
     this.filter = ''
   }
   private capture = (source: string) => {
-    const from = this.moving
+    const move = this.moving
     this.pick(source)
-    if (source === from) return
-    if (from) this.moving = from
+    if (source === move?.source) return
+    if (move) this.moving = { ...move, destination: this.routes }
     else if (!this.routes.length) this.edit(-1)
   }
   private learn = (from = '') => {
     this.cancel()
-    this.moving = from
+    if (from) this.moving = { source: from, routes: this.routes }
     this.all = false
     this.devices.clear()
     this.devices.learn = this.capture
@@ -141,19 +139,21 @@ export class BindingsStudio extends LitElement {
   }
   private edit(index: number) {
     this.follow = false
-    this.index = index
-    this.editing = this.devices.routes[this.selected]
-    const suggestions: Target[] = ['+spray', '+mist', '+bloom', '+flow', '+wind', '+ripple']
-    this.draft = this.routes[index] ?? route(suggestions.find(t => !this.routes.some(r => r.target === t)) ?? 'pause')
+    this.editing = { index, routes: this.routes }
     this.requestUpdate()
   }
   private changed() {
     this.cancel()
     emit(this, 'bindings-change', null)
   }
+  private get stale() {
+    if (this.moving) return this.moving.routes !== this.devices.routes[this.moving.source] || this.moving.destination !== this.routes
+    return !!this.editing && this.editing.routes !== this.routes
+  }
   private apply(links: readonly Route[]) {
-    if (this.draft && this.editing !== this.devices.routes[this.selected]) return this.cancel()
-    this.devices.bind(this.selected, links, this.moving)
+    // Another editor may have replaced either group before the next meter tick.
+    if (this.stale) return this.requestUpdate()
+    this.devices.bind(this.selected, links, this.moving?.source)
     this.changed()
   }
   private instructions(title: string, detail: string, confirm = '', action?: () => void) {
@@ -170,63 +170,40 @@ export class BindingsStudio extends LitElement {
     const live = this.live ?? this.settings
     const links = this.routes
     const level = d.level(id)
-    if (this.listening) return this.instructions(this.moving ? `Move ${layoutName(this.moving)}` : 'Listening for input…',
+    if (this.listening) return this.instructions(this.moving ? `Move ${layoutName(this.moving.source)}` : 'Listening for input…',
       d.enabled ? 'Press a key or button, move a stick, or choose a control on the mirror.' : 'Press a key or choose a control on the mirror.')
     if (this.resetting) return this.instructions('Restore both layouts?', 'This replaces custom routes and restores the gamepad dead zone.',
       'Restore defaults', () => { d.reset(); this.pick('pad:b11', true); this.changed() })
-    const from = d.routes[this.moving]
-    if (from) {
-      const names = (set: readonly Route[]) => set.map(link => label(link.target)).join(' · ')
-      return this.instructions(`Move ${layoutName(this.moving)} to ${layoutName(id)}?`,
+    if (this.moving) {
+      if (this.stale) return this.instructions('An input changed in another view.', 'Cancel and start the move again to review its current outputs.')
+      const { source, routes: from } = this.moving
+      const names = (set: readonly Route[]) => set.map(link => outputName(link.target, this.settings)).join(' · ')
+      return this.instructions(`Move ${layoutName(source)} to ${layoutName(id)}?`,
         `Move ${names(from)}.${links.length ? ` This replaces ${names(links)}.` : ''}`,
         links.length ? 'Replace' : 'Move', () => this.apply(from))
     }
-    const draft = this.draft
-    if (draft) return html`<div class="rack-head"><strong>${this.index < 0 ? 'New output' : 'Edit output'}</strong>
-      <small>${layoutName(id)}</small></div>
-      ${editOutput({
-        link:draft, index:this.index, routes:links, base:this.settings, live, input:level, search:this.search, matches:this.searchMatches,
-        update:(change, search) => {
-          this.draft = {...draft, ...change}
-          // Search the catalog only when the query changes, never on each meter tick.
-          if (search !== undefined) {
-            this.search = search
-            this.searchMatches = searchSettings(search, this.settings).filter(adjustable).slice(0, 24)
-          }
-          this.requestUpdate()
-        },
-        remove:() => this.apply(links.filter((_, i) => i !== this.index)),
-        cancel:this.cancel,
-        save:() => this.apply(this.index < 0 ? [...links,draft] : links.map((link,i) => i === this.index ? draft : link)),
-      })}`
+    if (this.editing) {
+      const { index, routes } = this.editing
+      return html`<div class="rack-head"><strong>${index < 0 ? 'New output' : 'Edit output'}</strong>
+        <small>${layoutName(id)}</small></div>
+        <binding-editor .routes=${routes} .index=${index} .stale=${this.stale}
+          .base=${this.settings} .live=${live} .input=${level}
+          @cancel-binding=${this.cancel}
+          @remove-binding=${() => this.apply(routes.filter((_, i) => i !== index))}
+          @save-binding=${({ detail }: CustomEvent<Route>) =>
+            this.apply(index < 0 ? [...routes, detail] : routes.map((link, i) => i === index ? detail : link))}>
+        </binding-editor>`
+    }
     if (this.all) return this.matrix()
     return html`<div class="rack-head">
       <strong>${count(links.length)}</strong>
       <button @click=${() => { this.all = true; this.requestUpdate() }}>All routes</button>
     </div>
-    <div class="outputs">
-      ${links.map((link,i) => {
-        const {target, amount, shape, mode, attack, release} = link
-        const field = slider(target)
-        const command = isCommand(target)
-        const signal = d.signal(link)
-        const type = field ? mode : command ? 'Press' : 'Motion'
-        return html`<button class="output" aria-label=${`Edit ${label(target)}`} ?data-live=${!!signal}
-          @click=${() => this.edit(i)}>
-          <span class="cable"></span>
-          <span class="graph">${curve(shape,command ? level : d.envelope(link))}<span>${shape}</span></span>
-          <span class="details"><b>${label(target)}</b>
-            <span>${type}${command ? ' · fires once' : ` · ${attack} / ${release} ms`}</span>
-            ${field && this.settings ? reading(field,this.settings,live) : nothing}
-          </span>
-          <span class="amount"><b>${command ? '≥' : target.startsWith('-') ? '−' : ''}${amount}%</b>
-            <small>${signal ? `${percent(signal)} out` : 'Edit'}</small></span>
-          <span class="meter"><i style=${`width:${signal*100}%`}></i></span>
-        </button>`
-      })}
-      ${links.length === 1 && links[0] ? transfer(links[0],level,d.signal(links[0])) : nothing}
-      ${!links.length ? html`<p>This input is free. Connect it to a slider, camera movement or command.</p>` : nothing}
-    </div>
+    ${id === 'key:arrowleft' || id === 'key:arrowright' ? html`<small>In tours this key changes stops.
+      With no outputs it also browses scenes on the canvas.</small>` : nothing}
+    <binding-outputs .rows=${links.map(link => ({ link, signal: d.signal(link), envelope: d.envelope(link) }))}
+      .input=${level} .base=${this.settings} .live=${live}
+      @edit-output=${(e: CustomEvent<number>) => this.edit(e.detail)}></binding-outputs>
     <div class="actions">
       ${links.length ? html`<button @click=${() => this.learn(id)}>Change input</button>` : nothing}
       <button class="go" @click=${() => this.edit(-1)}>+ Add output</button>
@@ -236,67 +213,62 @@ export class BindingsStudio extends LitElement {
     const filter = this.filter.toLowerCase().trim()
     const rows = Object.entries(this.devices.routes).filter(([id,links]) =>
       this.keyboard === id.startsWith('key:') && (!filter ||
-      [layoutName(id),...links.map(link => label(link.target))].some(name => name.toLowerCase().includes(filter))))
+      [layoutName(id),...links.map(link => outputName(link.target, this.settings))].some(name => name.toLowerCase().includes(filter))))
     return html`<div class="rack-head"><strong>All routes</strong>
         <button @click=${() => this.pick(this.selected, this.follow)}>Back to outputs</button></div>
       <input type="search" aria-label="Filter bindings" placeholder="Filter by input or destination" .value=${this.filter}
         @input=${(e: InputEvent) => { this.filter = (e.target as HTMLInputElement).value; this.requestUpdate() }}>
       <div class="matrix">
-        ${rows.map(([source, links]) => html`<button class="route" ?data-live=${!!this.devices.level(source)}
+        ${repeat(rows, ([source]) => source, ([source, links]) => html`<button class="route" ?data-live=${!!this.devices.level(source)}
           @click=${() => this.pick(source)}>
           <b>${layoutName(source)}</b><span>→</span>
-          <span>${links.map(link => label(link.target)).join(' · ')}</span>
+          <span>${links.map(link => outputName(link.target, this.settings)).join(' · ')}</span>
         </button>`)}
         ${!rows.length ? html`<p>${filter ? 'No matching bindings.' : 'Use Learn to add a binding.'}</p>` : nothing}
       </div>`
   }
 
+  private onMirror = ({ detail: { source, phase } }: CustomEvent<MirrorInput>) => {
+    if (phase === 'release') this.devices.tryInput('', 0)
+    else if (this.listening) return this.capture(source)
+    else {
+      if (phase === 'select' || source !== this.selected || !this.editing) this.pick(source)
+      if (phase === 'press') this.devices.tryInput(source, 1)
+    }
+    this.requestUpdate()
+  }
   private mirror() {
     const d = this.devices
     const selected = this.selected
     const level = d.level(selected)
-    const mirror: Mirror = {
-      selected,
-      level:id => Math.max(d.physical.get(id) ?? 0, d.level(id), this.held === id ? 1 : 0),
-      down:id => {
-        if (this.listening) return this.capture(id)
-        if (id !== selected || !this.draft) this.pick(id)
-        this.held = id
-        d.tryInput(id,1)
-        this.requestUpdate()
-      },
-      up:id => {
-        if (this.held !== id) return
-        this.held = ''
-        d.tryInput('',0)
-        this.requestUpdate()
-      },
-      pick:id => this.listening ? this.capture(id) : this.pick(id),
-    }
+    const levels = d.snapshot()
+    for (const [id, value] of d.physical) levels.set(id, Math.max(levels.get(id) ?? 0, value))
     const blocked = d.physical.has(selected) && !level
     return html`<div class="monitor">
-      <div class="face">${this.keyboard ? keyboard(mirror) : gamepad(mirror)}</div>
+      <input-mirror .layout=${this.keyboard ? 'keyboard' : 'gamepad'}
+        .selected=${selected} .levels=${levels} @mirror-input=${this.onMirror}></input-mirror>
       <div class="signal" ?data-live=${!!level}>
-        <div class="source">
+        <div class="lcd display"><div class="source">
           <small>${blocked ? 'Release to arm' : this.monitoring ? 'Test input' : 'Input'}</small>
           <strong>${layoutName(selected)}</strong>
           <button aria-pressed=${this.follow} title="Select the last control used on this layout"
-            ?disabled=${!!this.draft || !!this.listening || !!this.moving || this.resetting}
+            ?disabled=${!!this.editing || !!this.listening || !!this.moving || this.resetting}
             @click=${() => {
               this.follow = !this.follow
               if (this.follow && d.last && this.keyboard === d.last.startsWith('key:')) this.pick(d.last,true)
               this.requestUpdate()
             }}>Follow</button>
-          <b>${percent(level)}</b>
+          <b class="digits">${routeDigits(signalPercent(level))}<span>${signalPercent(level)}</span></b>
         </div>
-        <div class="meter"><i style=${`width:${level*100}%`}></i></div>
+        ${signalMeter(`${layoutName(selected)} input`, level)}</div>
         ${this.monitoring ? html`<div class="trial">Test level
-          <input type="range" aria-label="Test level" min="0" max="100" .value=${String(Math.round(level*100))}
-            @input=${(e: Event) => {
+          ${rangeInput({ label: 'Test level', value: Math.round(level * 100), min: 0, max: 100, step: 1, unit: '%',
+            tip: 'Try this input without changing the scene.', change: value => {
               this.follow = false
-              d.tryInput(selected,(e.target as HTMLInputElement).valueAsNumber/100)
+              d.tryInput(selected, value / 100)
               this.requestUpdate()
-            }}><button @click=${() => { d.tryInput('',0); this.requestUpdate() }}>Release</button></div>` :
+            } })}
+          <button @click=${() => { d.tryInput('',0); this.requestUpdate() }}>Release</button></div>` :
           html`<small>${this.keyboard ? 'Choose a key or use Learn for other keys.' :
             'Select a control to see its outputs. Use Test to try it.'}</small>`}
       </div>
@@ -304,9 +276,11 @@ export class BindingsStudio extends LitElement {
         <label><input type="checkbox" .checked=${d.enabled} @change=${() => {
           d.enabled = !d.enabled; d.save(); this.changed()
         }}> Enable gamepads</label>
-        <label>Dead zone <input type="range" aria-label="Dead zone" min="5" max="50" .value=${String(Math.round(d.deadZone * 100))}
-          @input=${(e: Event) => { d.deadZone = (e.target as HTMLInputElement).valueAsNumber / 100; this.requestUpdate() }}
-          @change=${() => { d.save(); this.requestUpdate() }}> <b>${percent(d.deadZone)}</b></label>
+        <label @change=${() => { d.save(); this.requestUpdate() }}>Dead zone
+          ${rangeInput({ label: 'Dead zone', value: Math.round(d.deadZone * 100), min: 5, max: 50, step: 1, unit: '%',
+            tip: 'Ignore this much stick travel around the center.',
+            change: value => { d.deadZone = value / 100; this.requestUpdate() } })}
+          <b>${signalPercent(d.deadZone)}</b></label>
       </aside>`}
     </div>`
   }

@@ -32,6 +32,7 @@ export async function recordedScenes() {
 }
 async function access(scene: string, save?: Track) {
   if (save) {
+    if (!validTrack(save)) throw Error('Invalid recording')
     await transaction('readwrite', paths => paths.put(save, scene))
     return save
   }

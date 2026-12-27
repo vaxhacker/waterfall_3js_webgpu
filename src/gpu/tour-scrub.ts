@@ -1,5 +1,5 @@
 import { savedPath, pathPending } from '../path-store'
-import { pose, projectFrame } from '../sim/pathfinder'
+import { pose } from '../sim/pathfinder'
 import type { DeviceBudget } from '../sim/device-budget'
 import { renderSettings } from '../sim/modulation'
 import type { Settings } from '../sim/settings'
@@ -146,11 +146,10 @@ export class TourScrub {
     positionShot(stage, this.path, cue, base, offset, frame)
     const live = renderSettings(settings, stage.sim)
     renderer.syncTerrain(live, stage.sim, fieldKey(live) === fieldKey(settings) ? primary : undefined)
-    stage.camera.update(output.width / output.height, live.fov, 0, live, stage.sim.terrain, stage.sim)
     const path = savedPath(cue.scene)
     const start = frame && savedPath(sample.next?.scene)?.[0]
     const eye = frame?.swap ? start : path && pose(path, Math.min(cue.hold, offset))
-    if (eye) projectFrame(stage.camera, eye)
+    stage.camera.update(output.width / output.height, live.fov, 0, live, stage.sim.terrain, stage.sim, eye)
     stage.incomingPose = start
     stage.liveBlackout = liveBlackout
     stage.blackout = sample.blackout
