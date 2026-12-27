@@ -9,13 +9,36 @@ const { outputFiles } = await build({
     contents: `
       export { HeldValue } from './src/ui/held-value'
       export { SceneGesture } from './src/ui/scene-gesture'
+      export { ControlScene } from './src/ui/control-scene'
+      export { RotaryDrag } from './src/ui/rotary'
+      export const range = () => new HTMLInputElement()
       export const surface = window
     `,
   },
-  banner: { js: 'const window = new EventTarget(), addEventListener = window.addEventListener.bind(window)' },
+  banner: { js: `
+    const window = new EventTarget(), addEventListener = window.addEventListener.bind(window)
+    class Element extends EventTarget {
+      attributes = new Set()
+      toggleAttribute(name) { this.attributes.add(name) }
+      removeAttribute(name) { this.attributes.delete(name) }
+      hasAttribute(name) { return this.attributes.has(name) }
+    }
+    class HTMLInputElement extends Element {
+      captures = new Set()
+      setPointerCapture(id) { this.captures.add(id) }
+      hasPointerCapture(id) { return this.captures.has(id) }
+      releasePointerCapture(id) { this.captures.delete(id) }
+      focus() {}
+      value = '20'
+      min = '0'
+      max = '100'
+      step = '1'
+      valueAsNumber = 20
+    }
+  ` },
   write: false, bundle: true, platform: 'node', format: 'esm',
 })
-const { HeldValue, SceneGesture, surface } =
+const { HeldValue, SceneGesture, ControlScene, RotaryDrag, range, surface } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const host = () => ({ addController() {}, requestUpdate() {}, scene: {} })
 const fire = (type, detail) => surface.dispatchEvent(Object.assign(new Event(type), detail))
@@ -57,4 +80,132 @@ test('two independently held axes retire on their own pointer or blur', () => {
   assert.equal(second.value, 20)
   fire('blur', {})
   assert.equal(second.value, undefined)
+})
+
+test('overlapping keys hold until both rise and an old repeat cannot join a new edit', () => {
+  const hand = new HeldValue(host()), target = range()
+  const step = (key, repeat = false) => hand.key({ key, repeat, currentTarget: target, preventDefault() {} }, 20)
+  step('ArrowUp')
+  hand.move(21)
+  step('ArrowRight')
+  const signal = hand.signal
+  fire('keyup', { key: 'ArrowUp' })
+  assert.equal(hand.value, 21)
+  assert.equal(signal.aborted, false)
+  fire('keyup', { key: 'ArrowRight' })
+  assert.equal(signal.aborted, true)
+  step('Home')
+  target.dispatchEvent(new Event('blur'))
+  assert.equal(hand.value, undefined)
+  step('End')
+  assert.equal(step('Home', true), false)
+  assert.equal(step('End', true), true)
+  fire('keyup', { key: 'End' })
+  assert.equal(hand.value, undefined)
+  assert.equal(target.hasAttribute('data-manual-hold'), false)
+})
+
+test('focus can move to a second finger and a shared handle stays lit for its last axis', () => {
+  const a = new HeldValue(host()), b = new HeldValue(host()), input = range()
+  const press = pointerId => ({ button: 0, pointerId, currentTarget: input, preventDefault() {} })
+  a.press(press(7), 10)
+  input.dispatchEvent(new Event('blur'))
+  assert.equal(a.press(press(8), 29), false)
+  assert.equal(a.value, 10)
+  b.press(press(8), 30)
+  fire('lostpointercapture', { pointerId: 8 })
+  assert.equal(b.value, undefined)
+  assert.equal(a.value, 10)
+  assert.equal(input.hasAttribute('data-manual-hold'), true)
+  fire('pointerup', { pointerId: 7 })
+  assert.equal(input.hasAttribute('data-manual-hold'), false)
+})
+
+test('a native drag retires on a cut or a new parameter, including a late mouseup input', () => {
+  for (const cut of ['visit', 'parameter', 'during release']) {
+    const panel = host(), gestures = new SceneGesture(panel), target = range()
+    const point = { currentTarget: target, pointerId: 3, type: 'pointerdown' }
+    const log = []
+    gestures.capture(point, () => log.push('capture'))
+    gestures.watch(point, () => log.push('x'))
+    gestures.watch({ ...point, type: 'pointermove' }, () => log.push('y'))
+    gestures.hostUpdate()
+    assert.deepEqual(log, [])
+    if (cut === 'during release') {
+      fire('pointerup', { pointerId: 3 })
+      target.releasePointerCapture(3)
+    }
+    if (cut === 'parameter') gestures.retire()
+    else {
+      panel.scene = {}
+      gestures.hostUpdate()
+    }
+    target.value = '36'
+    gestures.hostUpdated()
+    assert.deepEqual(log, cut === 'during release' ? [] : ['capture', 'x', 'y'])
+    assert.equal(target.hasPointerCapture(3), false)
+    fire('pointerup', { pointerId: 7 })
+    if (cut !== 'during release') fire('pointerup', { pointerId: 3 })
+    for (const type of ['input', 'change']) {
+      target.value = '93'
+      target.dispatchEvent(new Event(type))
+      assert.equal(target.value, '36', cut)
+    }
+    // The first genuine key may arrive before deferred cleanup runs.
+    target.dispatchEvent(Object.assign(new Event('keydown'), { key: 'End' }))
+    target.value = '100'
+    target.dispatchEvent(new Event('input'))
+    assert.equal(target.value, '100')
+    gestures.hostDisconnected()
+  }
+})
+
+test('a disconnected editor releases capture and leaves no stale input filter on return', () => {
+  const panel = host(), gestures = new SceneGesture(panel), input = range()
+  let retired = 0
+  gestures.capture({ currentTarget: input, pointerId: 4 }, () => { retired++ })
+  gestures.hostDisconnected()
+  assert.equal(input.hasPointerCapture(4), false)
+  panel.scene = {}
+  gestures.hostUpdate()
+  fire('blur', {})
+  assert.equal(retired, 1)
+  input.value = '78'
+  input.dispatchEvent(new Event('input'))
+  assert.equal(input.value, '78')
+})
+
+test('a rotary drag accepts a second touch on its own knob and ignores unrelated releases', () => {
+  const drag = new RotaryDrag(), input = range()
+  const point = { currentTarget: input, pointerId: 9, isPrimary: false, button: 0, clientX: 0, clientY: 0, preventDefault() {} }
+  drag.start(point, 20)
+  drag.end({ pointerId: 8 })
+  drag.move({ ...point, pointerId: 8, clientX: 13 })
+  assert.equal(input.valueAsNumber, 20)
+  drag.move({ ...point, clientX: 13 })
+  assert.equal(input.valueAsNumber, 30)
+  drag.end(point)
+  drag.move({ ...point, clientX: 26 })
+  assert.equal(input.valueAsNumber, 30)
+})
+
+test('the shell pairs only its own live samples and hands unchanged controls to the next visit', () => {
+  const shell = new EventTarget(), frames = new ControlScene(shell)
+  const first = {}, second = {}, row = {}
+  frames.load(first)
+  const leave = ControlScene.find(shell).follow(row)
+  const saved = { mist: 20 }, live = { mist: 50 }, audition = { mist: 50 }
+  assert.equal(frames.sample(live, saved), live)
+  assert.equal(frames.base(live), saved)
+  assert.equal(frames.base(audition), audition)
+  assert.equal(row.scene, first)
+  const local = {}, explicit = {}
+  frames.follow(local)
+  local.scene = explicit
+  frames.load(second)
+  assert.equal(local.scene, explicit)
+  assert.equal(row.scene, second)
+  leave()
+  frames.load(first)
+  assert.equal(row.scene, undefined)
 })

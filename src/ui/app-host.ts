@@ -10,7 +10,7 @@ import { definitions } from './apps'
 import type { ColorPick } from './color-console'
 import type { InstrumentView } from './instrument-view'
 import type { StudioHost } from './lisp-studio'
-import { sceneToken, type SceneOwner } from './loaded-scenes'
+import type { SceneOwner } from './loaded-scenes'
 import type { PlayTourAt } from './tours'
 
 export type EditorId = Exclude<AppId, 'widget'>
@@ -22,6 +22,7 @@ export interface WindowView {
   frame: () => Settings
   scene: string | number
   owner: SceneOwner
+  visit: object
   sceneName: string | undefined
 }
 
@@ -92,7 +93,7 @@ export class AppHost {
     const settings = () => seen ? lab.crossfader ? seen.frame() : seen.live : lab.live
     switch (id) {
       case 'mixer': return html`<sound-mixer ?preview=${!frame}
-        .base=${base} .scene=${seen && sceneToken(seen.owner)} .settings=${settings()}
+        .base=${base} .scene=${seen?.visit} .settings=${settings()}
         .audioState=${lab.audio.state} .paused=${sim.paused}
         .watchVideo=${frame && !error ? lab.watchVideo : undefined} .rig=${frame ? lab.camera : undefined}
         .reader=${lab.audio.enabled && !frame?.away ? lab.audio.meterLevels : undefined}
@@ -133,7 +134,7 @@ export class AppHost {
     const live = frame?.live
     return html`<instrument-view ?standalone=${!!frame} .lispHost=${listener} .app=${id}
       .doused=${needs.includes('doused') && sim.quench.out}
-      .owner=${seen && (id === 'sensor' ? seen.owner : sceneToken(seen.owner))}
+      .owner=${id === 'sensor' ? seen?.owner : seen?.visit} .editVisit=${seen?.visit}
       .origin=${origin ? frame?.loaded : undefined}
       .sceneName=${seen ? seen.sceneName : presets[lab.crossfader?.active.index ?? index]?.name}
       .audio=${lab.audio} .playing=${!sim.paused} .audible=${lab.audio.state === 'running'}

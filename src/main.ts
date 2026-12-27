@@ -4,7 +4,7 @@ import './ui/event-capture'
 import { toolPointer } from './ui/tool-pointer'
 import { waitPointer } from './ui/wait-pointer'
 import { focusWindow } from './ui/events'
-import { studiosReady } from './ui/studio-loader'
+import { revealInstrument } from './ui/instrument-jump'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { carryArrivals, levelsTaken } from './sim/arrival'
 import { applyPatch, finitePatch, isolatedAudioEdit, selectors } from './sim/recipe'
@@ -48,6 +48,7 @@ import './ui/scene-macros'
 import './ui/mixer'
 import './ui/volume-panel'
 import './ui/manual-indicator'
+import { ControlScene } from './ui/control-scene'
 import type { ManualIndicator } from './ui/manual-indicator'
 import './ui/color-console'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
@@ -146,7 +147,7 @@ import './ui/instrument-menu'
 import {appDirectory, type AppId} from './ui/app-directory'
 import { AppHost, type EditorId, type WindowView } from './ui/app-host'
 import type { SceneVisit } from './ui/encascada/scene-visit'
-import { instrumentEntry, instrumentFor, isInstrument, isOpaque, type InstrumentId } from './ui/instrument-catalog'
+import { instrumentFor, isInstrument, isOpaque, type InstrumentId } from './ui/instrument-catalog'
 import { replants } from './ui/growroom-settings'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
@@ -184,6 +185,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   static override styles = shellStyles
   private readonly lab = new Lab()
   private readonly appHost = new AppHost(this.lab)
+  private readonly controlScene = new ControlScene(this)
  private readonly pictures = new ScenePictures(
    new PictureCache(document.querySelector<HTMLMetaElement>('meta[name=cascade-version]')?.content ?? '', shippedPicture),
  )
@@ -2025,7 +2027,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const { lab, editable } = this
       const detail = (e as CustomEvent<SettingHold>).detail
       this.drivers.take('hand', detail, editable, modulate(editable, lab.sim.signalTime, lab.chain))
-      this.renderRoot?.querySelector<ManualIndicator>('manual-indicator')?.track(detail)
+      this.renderRoot?.querySelector<ManualIndicator>('manual-indicator')?.track?.(detail)
       lab.invalidate()
     })
     // A route editor in any window should name the connected input's lanes.
@@ -2398,41 +2400,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.clearExplorer(panel)
     const view = panel?.querySelector<LitElement>('instrument-view')
     if (view && field) {
-      await view.updateComplete
-      if (!current()) return
-      const sensor = view.shadowRoot?.querySelector<SensorStudio>('sensor-studio')
-      const sensed = await sensor?.reveal(field)
-      if (sensed) return this.landed(field, sensed)
-      const motor = view.shadowRoot?.querySelector<import('./ui/orrery').OrreryStudio>('orrery-studio')
-      const turned = await motor?.reveal(field)
-      if (turned) return this.landed(field, turned)
-      const designer = view.shadowRoot?.querySelector<import('./ui/designer').WaterfallDesigner>('waterfall-designer')
-      if (designer && await designer.reveal(field)) return
-      const device = view.shadowRoot?.querySelector<import('./ui/dye').ChromaFlow | import('./ui/grip-hand').GripHand | import('./ui/spheres-studio').SpheresStudio>('chroma-flow, grip-hand, spheres-studio')
-      const falls = view.shadowRoot?.querySelector<import('./ui/whitewater-studio').WhitewaterStudio>('whitewater-studio')
-      if (falls && await falls.reveal(field)) return
-      if (device && await device.reveal(field)) return
-      const worlds = view.shadowRoot?.querySelector<import('./ui/wrlds-studio').WrldsStudio>('wrlds-studio')
-      const placed = await worlds?.reveal(field)
-      if (placed) return this.landed(field, placed)
-      const beam = view.shadowRoot?.querySelector<import('./ui/beamz').Beamz>('beamz-studio')
-      if (beam && await beam.reveal(field)) return
-      const drift = view.shadowRoot?.querySelector<import('./ui/dryft').DryftStudio>('dryft-studio')
-      const drifted = await drift?.reveal(field)
-      if (drifted) return this.landed(field, drifted)
-      // The windows edit the active A/B side, so its own switches decide
-      // which control stands in for a setting that is out of play.
-      const { focus, hint } = (takenOver(field, this.editable) ? settingEntry : instrumentEntry)(field, this.editable)
-      const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
-      const pages = rack ?? view.shadowRoot?.querySelector<import('./ui/moonbeamz').MoonbeamzStudio>('moonbeamz-studio')
-      // The radio that enables the river is intentionally unchecked on Direct feed.
-      const option = focus === 'riverEnabled' ? 'River channel' : undefined
-      const found = pages ? await pages.reveal(focus) : await revealSetting(view, focus, option)
-      // The window was closed, or its editor could not load and says so.
-      if (!view.isConnected || !studiosReady() || !current()) return
-      if (!found) this.missed(field)
-      else if (hint) this.guide(hint)
-      else this.landed(field, found)
+      const found = await revealInstrument(view, id, field, () => this.editable, current)
+      if (found !== undefined) this.landed(field, found)
     }
   }
   /** Use the same scene load as the library. Include any selected sun height
@@ -3496,22 +3465,26 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const away = cover || this.hiddenUI || this.presenting
     // A/B panels edit the selected side. Share its sampled settings only
     // within this render. Liquid editors need the pre-mixture values too.
+    const { controlScene, editable, sceneOwner } = this
+    const visit = sceneToken(sceneOwner)
+    controlScene.load(visit)
     let sampled: Settings | undefined
     const editFrame = () => {
       if (sampled) return sampled
-      const state = modulate(this.editable, sim.signalTime, lab.chain)
+      const state = modulate(editable, sim.signalTime, lab.chain)
       // Windows spread these settings, so hand them every key.
-      sampled = state.worksEnabled ? bindWorks(state === this.editable ? copySettings(state) : state, sim.works) : state
-      return sampled
+      sampled = state.worksEnabled ? bindWorks(state === editable ? copySettings(state) : state, sim.works) : state
+      return controlScene.sample(sampled, editable)
     }
     const separate = lab.crossfader || hasMixture(lab.settings) || hasMixture(live)
-    const now: WindowView = { get live() { whole ??= lab.live; return whole }, base: this.editable, frame: editFrame,
+    const now: WindowView = { get live() { whole ??= controlScene.sample(lab.live, editable); return whole }, base: editable, frame: editFrame,
       scene: lab.crossfader ? lab.crossfader.side + ':' + lab.crossfader.active.index : this.index,
-      owner: this.sceneOwner, sceneName: presets[lab.crossfader?.active.index ?? this.index]?.name }
+      owner: sceneOwner, visit, sceneName: presets[lab.crossfader?.active.index ?? this.index]?.name }
     // A window that nobody can see keeps what it had. A morph brings new
     // settings with every picture, and each would draw every hidden window.
-    if (away) this.held ??= now
-    else this.held = undefined
+    if (away) {
+      if (this.held?.visit !== visit) this.held = now
+    } else this.held = undefined
     const seen = this.held ?? now
     const inputs = this.appInputs
     const shell = this

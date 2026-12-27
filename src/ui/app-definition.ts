@@ -48,6 +48,8 @@ export interface AppDefinition extends InstrumentSpec {
   id: string
   /** The name of its element. */
   element: `${string}-${string}`
+  /** A paged editor may need the control that unlocks a setting first. */
+  revealFocus?: boolean
   /** The heading in the Apps menu that it stands under. */
   heading: string
   /** Everyday words that should find it. */
