@@ -95,6 +95,12 @@ export async function checkOctopus(studio, page) {
     for (const width of [880, 320]) {
       await panel.evaluate((element, size) => { element.style.width = size + 'px' }, width)
       assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Octopus at ' + width)
+      const labelLines = await rows.nth(1).locator('.scale label').first().evaluate(el => {
+        const range = document.createRange()
+        range.selectNodeContents(el.firstChild)
+        return range.getClientRects().length
+      })
+      assert.equal(labelLines, 1, 'Scale fits on one line at ' + width)
       await panel.screenshot({ path: '.cache/octopus-' + width + '.png' })
     }
     await rows.nth(1).getByLabel('Scale', { exact: true }).selectOption('Stairs')

@@ -38,6 +38,7 @@ small {
   display: flex;
   align-items: center;
   gap: 7px;
+  white-space: nowrap;
 }
 input,select {
   box-sizing: border-box;
@@ -50,6 +51,7 @@ input,select {
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
+.scale select { width: auto; }
 .scale input { width: 5em; }
 footer {
   display: flex;
