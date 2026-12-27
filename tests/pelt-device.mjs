@@ -87,6 +87,35 @@ export async function checkPelt(page) {
     await slider('Lichen cover').press('ArrowRight')
     assert.deepEqual(await asked(), [{ lichen: .51 }])
 
+    // The two amounts can also be edited independently from the sliders.
+    const diamond = panel.locator('balance-pad .pad')
+    const dragCover = async () => {
+      await diamond.evaluate(el => el.addEventListener('pointerdown', e => { el.pointer = e.pointerId }, { once: true }))
+      await page.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(pad.x + pad.width * .65, pad.y + pad.height / 2)
+      assert.ok((await asked()).at(-1)?.mossCover < 1)
+    }
+    const cancel = async () => {
+      await diamond.evaluate(el => el.dispatchEvent(new PointerEvent('pointercancel', {
+        bubbles: true, composed: true, pointerId: el.pointer,
+      })))
+      await page.mouse.up()
+      return asked()
+    }
+    await dragCover()
+    await host.evaluate(el => { el.base = el.settings = { ...el.base, lichen: .73 } })
+    await wait()
+    assert.deepEqual(await cancel(), [{ mossCover: 1 }], 'cancel leaves a newer lichen edit alone')
+    await dragCover()
+    await host.evaluate(el => {
+      el.owner = {}
+      el.base = el.settings = { ...el.base, mossCover: .25, lichen: .4 }
+    })
+    await wait()
+    await page.mouse.move(pad.x + pad.width * .7, pad.y + pad.height / 2)
+    assert.deepEqual(await cancel(), [], 'a retired drag cannot move or restore the new scene')
+
     // The stone turns under the hand and asks nothing of the scene.
     const glass = panel.locator('moss-glass'), box = await glass.boundingBox(), view = slider('Turn the stone')
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
