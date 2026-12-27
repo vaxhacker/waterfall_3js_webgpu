@@ -357,7 +357,8 @@ flow-slider::part(knob)::after {
   cursor: ns-resize;
   touch-action: none;
 }
-.wave-knob:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; }
+.wave-knob:has(:focus-visible)::before { background: #075466; }
+.wave-dial button:focus-visible span { background: #075466; color: #fff; }
 .wave-source {
   display: flex;
   align-items: center;
@@ -550,5 +551,8 @@ flow-slider[mapping] {
 }
 
 @media (forced-colors: active) {
+  .wave-knob:has(:focus-visible) { outline: 2px solid Highlight; outline-offset: 3px; }
+  .wave-knob input { opacity: 1; appearance: auto; }
+  .wave-knob::before, .wave-knob::after { display: none; }
   flow-slider::part(knob)::before, flow-slider::part(knob)::after { display: none; }
 }
