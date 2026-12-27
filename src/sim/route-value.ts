@@ -2,10 +2,19 @@ import { logarithmicDial } from './dials'
 import { controls, type Parameter, type RouteRange } from './settings'
 
 const unit = (v: number) => Math.min(1, Math.max(0, v))
+// The detector already includes depth. Match the envelope shown in SC,
+// then restore depth so that it still controls travel on every assignment.
+function detectorLevel(range: RouteRange, signal: number, depth: number) {
+  if (range.sourceMin === undefined) return Math.abs(signal)
+  if (!depth) return 0
+  const level = Math.abs(signal / depth) * 100
+  return unit((level - range.sourceMin) / (range.sourceMax! - range.sourceMin)) * Math.abs(depth)
+}
+
 /** Depth is already applied to both source signals. Oscillators are bipolar,
  * the detector opens from silence. Reverse a route before shaping its curve. */
-export function rangePosition(range: RouteRange, signal: number, mic: boolean, reverse: boolean) {
-  let u = mic ? unit(Math.abs(signal) * range.scale) : unit(0.5 + 0.5 * signal * range.scale)
+export function rangePosition(range: RouteRange, signal: number, mic: boolean, reverse: boolean, depth = 1) {
+  let u = mic ? unit(detectorLevel(range, signal, depth) * range.scale) : unit(0.5 + 0.5 * signal * range.scale)
   if (reverse) u = 1 - u
   return u ** range.curve
 }
@@ -21,8 +30,8 @@ export function combineRoutes(key: Parameter, source: number, mapped: number, we
   return Math.max(min, Math.min(max, step === 1 && x !== source ? Math.round(x) : x))
 }
 
-export function rangeValue(key: Parameter, range: RouteRange, signal: number, mic: boolean, reverse: boolean) {
-  const u = rangePosition(range, signal, mic, reverse)
+export function rangeValue(key: Parameter, range: RouteRange, signal: number, mic: boolean, reverse: boolean, depth = 1) {
+  const u = rangePosition(range, signal, mic, reverse, depth)
   return logarithmicDial(key)
     ? range.min * (range.max / range.min) ** u
     : range.min + (range.max - range.min) * u
@@ -30,9 +39,9 @@ export function rangeValue(key: Parameter, range: RouteRange, signal: number, mi
 
 /** Predict an isolated detector route with the playback scale, polarity,
  * fractional rests and rounding, without advancing any clocks. */
-export function detectorValue(key: Parameter, value: number, signal: number, amount: number, reverse: boolean, range?: RouteRange) {
+export function detectorValue(key: Parameter, value: number, signal: number, amount: number, depth: number, range?: RouteRange) {
   if (!range) return combineRoutes(key, value, 0, 0, signal * amount, false)
-  const target = rangeValue(key, range, signal, true, reverse !== (amount < 0))
+  const target = rangeValue(key, range, signal, true, (depth < 0) !== (amount < 0), depth)
   const weight = Math.abs(amount)
   return combineRoutes(key, value, target * weight, weight, 0, weight > 0 && target !== value)
 }

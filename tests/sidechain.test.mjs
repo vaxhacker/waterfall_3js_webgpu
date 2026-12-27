@@ -991,6 +991,55 @@ test('the Sens0R response graph follows a reversed, curved and clipped sidechain
   }
 })
 
+test('a narrow SC envelope fills one destination without changing the source or its other routes', () => {
+  const rig = new CameraRig(), sim = new Simulation()
+  const range = { min: 2, max: 22, scale: 2, curve: 1, sourceMin: 40, sourceMax: 42 }
+  const base = { ...defaults, sceneDepth: 50, routes: { flow: 16, mist: 16 }, chainLanes: { flow: 8, mist: 8 },
+    routeAmounts: {}, routeRanges: { flow: { 16: range }, mist: { 16: { min: 0, max: 100, scale: 2, curve: 1 } } } }
+  const { settings } = restoreScene(sceneJSON(base, rig, sim, 0), rig, sim)
+  assert.deepEqual(settings.routeRanges, base.routeRanges)
+  const preview = projectRoute(settings, 'flow', 8, 1, range)
+  for (const [level, expected] of [[0, 2], [.4, 2], [.41, 12], [.42, 22], [.95, 22]]) {
+    const live = modulate(settings, 0, { value: 0, lane: () => level * .5 })
+    close(live.flow, expected)
+    close(preview(level), expected)
+    close(live.mist, level * 100)
+  }
+})
+
+test('sub-percent input changes respect depth, reversal, curve, amount and zero depth', () => {
+  const range = { min: 0, max: 20, scale: 4, curve: 2, sourceMin: .03, sourceMax: .05 }
+  for (const chainDepth of [-25, 0, 25]) for (const amount of [-.5, .5]) {
+    const base = { ...defaults, flow: 10, chainDepth, routes: { flow: 16 }, chainLanes: {},
+      routeAmounts: { flow: { 16: amount } }, routeRanges: { flow: { 16: range } } }
+    const preview = projectRoute(base, 'flow', 0, amount, range)
+    for (const [level, position] of [[0, 0], [.00035, .25], [.0004, .5], [.0006, 1]]) {
+      const u = chainDepth ? position : 0
+      const expected = 5 + 10 * ((amount < 0) !== (chainDepth < 0) ? 1 - u : u) ** 2
+      close(modulate(base, 0, level * chainDepth / 100).flow, expected)
+      close(preview(level), expected)
+    }
+  }
+})
+
+test('only SC accepts a complete, increasing source range in edits and saved scenes', () => {
+  const range = { min: 1, max: 10, scale: 1, curve: 1, sourceMin: 20, sourceMax: 22 }
+  for (const [bit, bad] of [[1, range], ...[
+    { sourceMin: -1 }, { sourceMax: 101 }, { sourceMax: 20 }, { sourceMin: 23 }, { sourceMin: '20' },
+    { sourceMax: NaN }, { extra: 0 },
+  ].map(delta => [16, { ...range, ...delta }]), [16, { min: 1, max: 10, scale: 1, curve: 1, sourceMin: 0 }]]) {
+    assert.throws(() => editRoute(defaults, { key: 'flow', bit, range: bad, amount: 1 }), /range/)
+    assert.throws(() => validateSettings({ ...defaults, routeRanges: { flow: { [bit]: bad } } }), /range/)
+  }
+  const history = new InputHistory()
+  const add = editRoute(defaults, { key: 'flow', bit: 16, range, amount: 1 })
+  history.remember('Range', defaults, add)
+  const current = { ...defaults, ...add }
+  const newer = { ...current, ...editRoute(current, { key: 'flow', bit: 16, amount: 1, range: { ...range, sourceMin: 21 } }) }
+  assert.deepEqual(history.restore(newer, false), {})
+  assert.match(history.notice, /Kept 1 later edit/)
+})
+
 test('an obsolete redo leaves the neighboring Input edits in order', () => {
   const history = new InputHistory()
   const start = { ...defaults, flow: 12, mist: 44 }

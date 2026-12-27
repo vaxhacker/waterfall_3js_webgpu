@@ -3,7 +3,7 @@ import { channelIds, deviceKeys, trackName } from '../sim/insert-design'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { detectorValue } from '../sim/route-value'
-import { detectorLanes, firstSceneLane, scoreSource, sensorLabel } from '../sim/scene-signals'
+import { depthFor, detectorLanes, firstSceneLane, scoreSource, sensorLabel } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import type { Request } from '../sim/input-source'
 import { sliderLabel } from './catalog'
@@ -54,15 +54,13 @@ export function consumers(s: Settings, scene = false) {
   return { targets, glue, names: [...targets.map(k => targetLabel(s, k)), ...glue.map(g => g.name)] }
 }
 
-export function depthFor(s: Settings, lane: number) {
-  return scoreSource(lane) ? 100 : lane >= firstSceneLane ? s.sceneDepth : s.chainDepth
-}
+export { depthFor }
 
 /** Isolate this one mapping for a silence/peak prediction. The live readout
  * uses the actual post-macro, weighted result from the simulation instead. */
 export function projectRoute(base: Settings, key: Parameter, lane: number, amount: number, range?: RouteRange) {
   const depth = depthFor(base, lane) / 100
-  return (peak: number) => detectorValue(key, base[key], peak * depth, amount, depth < 0, range)
+  return (peak: number) => detectorValue(key, base[key], peak * depth, amount, depth, range)
 }
 
 export function predict(base: Settings, key: Parameter, lane: number, amount: number, range?: RouteRange) {

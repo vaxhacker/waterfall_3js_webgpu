@@ -23,10 +23,14 @@ export function checkLane(key: string, lane: number) {
     throw Error('Invalid sidechain lane. Choose a visual control, water sound or effect for a color source.')
 }
 
-export function checkRange(key: Parameter, range: Record<string, unknown>) {
+export function checkRange(key: Parameter, bit: number, range: Record<string, unknown>) {
   const [, low, high] = controls[key]
-  const { min, max, scale, curve } = range
-  if (Object.keys(range).length !== 4 ||
+  const { min, max, scale, curve, sourceMin, sourceMax } = range
+  const custom = Object.hasOwn(range, 'sourceMin') || Object.hasOwn(range, 'sourceMax')
+  if (custom && (bit !== 16 || typeof sourceMin !== 'number' || typeof sourceMax !== 'number' ||
+      !(0 <= sourceMin && sourceMin < sourceMax && sourceMax <= 100)))
+    throw Error('Invalid sidechain source range')
+  if (Object.keys(range).length !== (custom ? 6 : 4) ||
       typeof min !== 'number' || typeof max !== 'number' || typeof scale !== 'number' || typeof curve !== 'number' ||
       ![min, max, scale, curve].every(Number.isFinite) || min < low || max > high || min > max ||
       scale < 0 || scale > 100 || curve < .1 || curve > 5)
@@ -49,6 +53,6 @@ export function editRoute(base: Wiring, edit: MappingEdit) {
   checkRoute(key, bit)
   if (!Number.isFinite(amount) || Math.abs(amount) > 1) throw Error('Invalid route amount')
   if (bit === 16) checkLane(key, lane ?? base.chainLanes[key] ?? 0)
-  if (range !== undefined && range !== null) checkRange(key, range)
+  if (range !== undefined && range !== null) checkRange(key, bit, range)
   return editMapping(base, range ? { ...edit, range: { ...range } } : edit)
 }

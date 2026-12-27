@@ -143,6 +143,45 @@ export async function checkInputWindow(app, page, curveOnly = false) {
     await curve.fill('2.5')
     await curve.press('Enter')
     assert.notEqual(await trace.getAttribute('d'),straight)
+    // Drive the open SC socket with two nearby levels. The toolbar fixture
+    // has no frame loop, so only the editor's own meter sees the changes.
+    const windLevel = async level => {
+      await app.evaluate((el, next) => {
+        const { chain, sim } = el.lab
+        chain.syncWater(sim, el.editable)
+        sim.advance(.08, el.editable)
+        chain.sensorReading(4).level = next
+      }, level)
+      await local.locator('.source-range .level').filter({ hasText: String(level * 100) + '%' }).waitFor()
+    }
+    const range = () => app.evaluate(el => el.lab.settings.routeRanges.spray[16])
+    const before = await range()
+    await windLevel(.4)
+    await button(local, 'Learn range').click()
+    const use = button(local, 'Use range')
+    assert.ok(await use.isDisabled())
+    await windLevel(.42)
+    assert.deepEqual(await range(), before)
+    await use.click()
+    assert.deepEqual(await range(), { ...before, sourceMin: 40, sourceMax: 42 })
+    assert.equal((await state()).amounts.spray[16], .4)
+    const liveSpray = () => app.evaluate(el => el.lab.glance.spray)
+    assert.equal(await liveSpray(), Math.round(original.spray * .6 + before.max * .4))
+    await windLevel(.4)
+    assert.equal(await liveSpray(), Math.round(original.spray * .6 + before.min * .4))
+    await button(local, 'Learn range').click()
+    await windLevel(.5)
+    await button(local, 'Cancel').click()
+    const high = local.getByRole('spinbutton', { name:'Source high %' })
+    assert.equal(await high.inputValue(), '42')
+    await high.fill('40')
+    await high.press('Enter')
+    assert.equal(await high.inputValue(), '42')
+    await high.fill('40.0125')
+    await high.press('Enter')
+    assert.deepEqual(await range(), { ...before, sourceMin: 40, sourceMax: 40.0125 })
+    await button(local, 'Reset source').click()
+    assert.deepEqual(await range(), before)
     assert.equal((await state()).spray,original.spray)
     await mapped.uncheck()
     return

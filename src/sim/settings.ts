@@ -1122,7 +1122,11 @@ export const controls = {
   } as const),
 } as const
 export type Parameter = keyof typeof controls
-export type RouteRange = { min: number; max: number; scale: number; curve: number }
+export type RouteRange = {
+  min: number; max: number; scale: number; curve: number
+  /** Optional SC envelope endpoints in percent, before shared depth. */
+  sourceMin?: number; sourceMax?: number
+}
 // A missing entry keeps the original combined detector. Lane assignments
 // survive a source change without binding the file to a particular device.
 export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane

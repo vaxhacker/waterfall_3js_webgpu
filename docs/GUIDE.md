@@ -456,6 +456,8 @@ Try **Length** 7 on low roar and 12 on mist. Shortening a loop keeps the steps b
 
 Both editors show the signed amount on a green LCD. The center mark is zero. Drag left for a negative amount or right for a positive one, up to ±100%. Click the digits to type. Negative amounts reverse motion. **Map range** sets endpoints in the destination’s units. Expand **Exact values, scale and curve** to fine-tune them. Smaller amounts blend with the original setting. Saving keeps the underlying settings and routes.
 
+**Make small sidechain changes move a slider farther.** Open **SC** on that slider and turn on **Map range**. While the source plays, press **Learn range**, wait for a typical low and high, then press **Use range**. Or type the two source percentages. For example, set **Source low** to 40 and **Source high** to 42. With **Fit depth**, 100% amount and Curve 1, 40% reaches Min, 41% reaches halfway and 42% reaches Max. Levels outside that band stay at the ends. **Reset source** restores 0–100% for this slider. The other connections keep their response.
+
 Try A on Flow rate. Set A to Sine. Connect B beside A’s Rate and use a low amount to hear or see the pace change. Try **Hold** for random jumps or **Smooth random** for a wandering path.
 
 - Choose a waveform, phase, depth and rate, or sync to the shared tempo. Map all four channels to the same control or one channel to dozens of targets. Modulation of viscosity is logarithmic.
