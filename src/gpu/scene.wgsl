@@ -1177,6 +1177,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       if(photoLook()&&moss>0.){
         let mat=carpetPile(p,w,footprint,patches,fine);
         color=mix(color,mat.rgb*arm.r*(1.-.42*wet),moss);
+        // Fade height with coverage before taking derivatives in wetNormal.
+        // Bare rock retains the fracture relief computed above.
         rockRelief+=moss*mat.a;
         n=normalize(mix(n,normalize(v.normal),.48*moss));
         rough=mix(rough,.84-.24*wet,moss);
@@ -1871,6 +1873,8 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
         let mat=carpetPile(p,rockWeights(v.n),footprint,patches,fine);
         carpet=smoothstep(.02,.76,carpet);
         moss=mat.rgb*(.53+.7*value);
+        // The boulder scan already has a bump normal. Ease it toward the
+        // mesh under the mat so the new leaf relief can catch the light.
         pileHeight=carpet*mat.a;
         n=normalize(mix(n,normalize(v.n),carpet*.56));
         rough=mix(rough,.84-.24*wet,carpet);
@@ -1990,6 +1994,8 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   }
   if(!glacier){snow=unmelted(p)*g.ice.z*smoothstep(.31,.93,n.y+fine*.42);}
   if(g.wetPattern.x>0.){livingGlow+=wetGlow*(1.-snow);}
+  // Evaluate the combined height across the whole pixel quad, including
+  // uncovered neighbours. A branch on pileHeight would split edge quads.
   if(g.wetPigments.w>0.||photoLook()){n=wetNormal(p,n,(wetHeight+pileHeight)*(1.-snow));}
   let shade=shadow(p+normalize(v.n)*mix(.012,.004,g.stability.w))*sprayTransmission(p);
   let nl=sat(dot(n,g.sun.xyz));

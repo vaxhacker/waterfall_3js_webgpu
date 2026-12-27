@@ -54,6 +54,8 @@ fn cushionTile(uv:vec2f)->vec2f{
       let t=fract(a/TAU*f32(6+layer));
       let reach=(.51+.22*r.w)*(.8+.36*own.x);
       let u=far/reach;
+      // Width is measured as a fraction of the angle between needles.
+      // Tapering it to zero leaves a visible slot between adjacent tips.
       let width=.54*(1.-u*u);
       let edge=abs(t-.5);
       if(edge>=width){continue;}
@@ -140,6 +142,8 @@ fn peatTile(uv:vec2f)->vec2f{
         let half=(.073+.052*u*(1.-u)*4.)*(1.-.8*u*u*u);
         let side=abs(off)/half;
         if(side>1.){continue;}
+        // Repeat along the branch, delaying each edge relative to the
+        // centre. This bends the rows of scales around the branch.
         let scale=fract(u*8.+own.w-side*.56);
         let leaf=rounded(abs(scale*2.-1.));
         let arch=1.-pow(abs(u-.35)/.72,2.);
@@ -206,6 +210,8 @@ fn starTile(uv:vec2f)->vec2f{
       let points=8.+floor(3.*r.w);
       let a=atan2(d.y,d.x)/TAU+r.x;
       for(var turn=0;turn<2;turn++){
+        // Offset the longer, lower whorl by half a blade. Its tips appear
+        // through the gaps in the younger leaves above it.
         let wave=a*points+.5*f32(turn);
         // Wrap the leaf number around the stem so atan2 has no seam.
         let blade=again(i32(floor(wave)),i32(points));
@@ -336,6 +342,8 @@ fn draw(layer:u32,uv:vec2f)->vec2f{
   let right=textureLoad(finer,vec2i((at.x+1)%side,at.y),0).r-textureLoad(finer,vec2i((at.x+side-1)%side,at.y),0).r;
   let down=textureLoad(finer,vec2i(at.x,(at.y+1)%side),0).r-textureLoad(finer,vec2i(at.x,(at.y+side-1)%side),0).r;
   // Slopes in height per 32nd of the tile, gently squashed into a byte.
+  // Keep this packing paired with shootSlope in moss.wgsl. A flat texel
+  // has both slope channels at the midpoint, even beside a tile seam.
   let slope=vec2f(right,down)*.5*f32(side)/32.;
   return vec4f(here,.5+.5*slope/(1.+length(slope)));
 }

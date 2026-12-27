@@ -858,6 +858,8 @@ test('Carpet reads colour and relief from the full moss scan only when ready', {
       maps.destroy()
       return rgba
     }
+    // The streaming flag and the atlas size can change on separate frames.
+    // Changing blue should be invisible until both describe a full scan.
     const waiting = await sample(70, false)
     assert.deepEqual(waiting, await sample(190, false))
     assert.deepEqual(waiting, await sample(190, true, 1, 256), 'the starter sheet has no moss scan')
@@ -878,16 +880,21 @@ test('shoots turn smoothly around a bend and drying peat keeps its red heads', {
       @compute @workgroup_size(64) fn probeHeads(@builtin(global_invocation_id) id:vec3u){
         let t=f32(id.x)/511.;
         let n=vec3f(sin(1.57*t),0.,cos(1.57*t));
+        // Turn from Z toward X, then repeat halfway between X and Y.
+        // Only the diagonal sweep passes through a three-plane blend.
+        let diagonal=vec3f(n.xx*sqrt(.5),n.z);
         samples[id.x]=vec4f(shootWeights(n,n),0.);
+        samples[512u+id.x]=vec4f(shootWeights(diagonal,diagonal),0.);
         if(id.x<4u){
           let red=f32(id.x/2u);
           let dry=f32(id.x%2u);
-          samples[512u+id.x]=vec4f(peatHead(.8,.8,.8,.4,.4,red,dry),0.);
+          samples[1024u+id.x]=vec4f(peatHead(.8,.8,.8,.4,.4,red,dry),0.);
         }
       }
     `).module('probeHeads')
     const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'probeHeads' } })
-    const size = 516 * 16
+    // Two arcs of 512 normals followed by the four red and dry endpoints.
+    const size = (2 * 512 + 4) * 16
     const result = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
     const read = device.createBuffer({ size, usage: B.COPY_DST | B.MAP_READ })
     const cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
@@ -899,15 +906,26 @@ test('shoots turn smoothly around a bend and drying peat keeps its red heads', {
     device.queue.submit([cmd.finish()])
     await read.mapAsync(GPUMapMode.READ)
     const data = new Float32Array(read.getMappedRange())
-    for (let i = 0; i < 512; i++) {
-      const [x, y, z] = data.subarray(i * 4)
-      near(x + y + z, 1)
-      near(y, 0)
-      if (i) assert.ok(Math.abs(x - data[4 * (i - 1)]) < .05, 'a small turn should never replace a whole leaf')
+    for (const start of [0, 512]) {
+      let overlap = false
+      for (let i = 0; i < 512; i++) {
+        const at = (start + i) * 4
+        const [x, y, z] = data.subarray(at, at + 3)
+        near(x + y + z, 1)
+        near(y, start ? x : 0)
+        assert.ok(Math.min(x, y, z) >= 0)
+        if (Math.min(x, y, z) > .2) overlap = true
+        // A hard plane switch keeps the sum at one but replaces the whole
+        // leaf in a single step. Check continuity as well as normalization.
+        if (i) assert.ok(Math.abs(x - data[at - 4]) < .05, 'a small turn should never replace a whole leaf')
+      }
+      assert.equal(overlap, start === 512)
+      near(data[start * 4 + 2], 1)
+      near(data[(start + 511) * 4], start ? .5 : 1)
     }
-    near(data[0], 0)
-    near(data[511 * 4], 1)
-    const [green, pale, red, russet] = [512, 513, 514, 515].map((i) => data.subarray(i * 4, i * 4 + 3))
+    // Compare like-for-like tips under the same light. Green heads should
+    // pale more strongly, and a dry red head must still be identifiable.
+    const [green, pale, red, russet] = [1024, 1025, 1026, 1027].map((i) => data.subarray(i * 4, i * 4 + 3))
     assert.ok(green[1] > green[0] && pale[1] > green[1])
     assert.ok(red[0] > red[1] && russet[0] > russet[1])
     assert.ok(russet[1] - red[1] < pale[1] - green[1])

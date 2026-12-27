@@ -80,6 +80,9 @@ fn bankPigment(uv:vec3f,kind:i32,px:vec2f,fine:f32,blotch:f32)->vec3f {
   let fibers=resolved*(.74*rib+.25*side+.17*margin);
   return base*(.81+.26*warmth+detail)+fibers*(base*.58+vec3f(.085,.078,.015));
 }
+// Each axis votes for the plane perpendicular to it. Squaring twice
+// keeps the strongest plane sharp on a tilted face. Dividing by the
+// sum also removes the length of an interpolated normal.
 fn rockWeights(n:vec3f)->vec3f{
   let a=n*n;
   return a*a/max(.0001,dot(a,a));
@@ -92,7 +95,11 @@ fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
 // The otherwise unused metal channel of basalt stores Moss 001. Its
 // natural scale stays fixed across the slide, loose rocks and PELT preview.
 fn mossGrain(p:vec3f,w:vec3f,pixel:f32)->f32{
+  // Until both checks pass, zero is neutral grain. The small startup
+  // map has ordinary rock data in the channel we need.
   if((u32(g.materials.x)&4u)==0u||textureDimensions(rockMaps).x<=256u){return 0.;}
+  // At 2048 texels per repeat, 1.18 repeats per metre give 2417 texels
+  // per metre. Subtract the scan mean so a distant mip adds little tint.
   let uv=p*vec3f(1.18,-1.18,1.18);
   let lod=log2(max(1.,2417.*pixel));
   return triplanar(uv,w,2,lod).b-.51;
@@ -104,12 +111,16 @@ fn carpetTint()->vec3f{return leafPigment(g.carpet.z)*vec3f(.34,.17,.17)+vec3f(.
 // Alpha is relief in metres for wetNormal, including the roll down to stone.
 fn carpetPile(p:vec3f,w:vec3f,px:f32,broad:f32,fine:f32)->vec4f{
   let leaf=mossGrain(p,w,px);
+  // Scale the pixel footprint along with the coordinates. Otherwise the
+  // coarse layer blurs out just as it should take over from the leaf layer.
   let tuft=mossGrain(p*.31+.37,w,px*.31);
   let crown=smoothstep(-.22,.24,tuft+.39*(fine-.5)+.43*leaf);
   let tip=sat(.48*crown+.4*broad+1.98*leaf);
   let color=carpetTint()*mix(vec3f(.81,.63,1.24),vec3f(1.31,1.,1.6),tip);
   return vec4f(color*(.42+tip*1.25),(.004+.013*crown+.01*leaf)*g.carpet.w);
 }
+// This is the first sheet of growth. Cover beyond one feeds the
+// extra cushions in colonize, so it must not amplify this layer too.
 fn carpetSite(p:vec3f,n:vec3f)->f32{return peltSite(p,n)*plantProgress(p,7.38)*sat(g.carpet.x);}
 struct Colonies {
   base:vec3f,
