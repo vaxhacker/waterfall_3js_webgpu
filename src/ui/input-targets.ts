@@ -8,6 +8,7 @@ import { scoreSource, sensorIndex, isTrigger } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { emit, SettingsPanel } from './fields'
+import { VisibleMeter } from './visible-meter'
 import { quietReason } from './sensor-layout'
 import './control-path'
 import { measured, reading, type SidechainValue } from './sidechain-fields'
@@ -35,6 +36,19 @@ export class InputTargets extends SettingsPanel {
   declare playing: boolean
   declare private selected?: ChainLane | 0
   declare private expanded: Parameter | undefined
+
+  private shownLevel = 0
+
+  // A quiet scene can have no mapped controls yet. Its first reading
+  // still changes even though the base settings keep the same identity.
+  constructor() {
+    super()
+    new VisibleMeter(this, 100, () => !!this.chain && !this.paused && !this.savedOnly &&
+      (!this.inputOnly || !!this.chain.mode), () => {
+      const { level } = reading(this.chain, this.lane, this.base)
+      if (Math.round((level ?? -1) * 100) !== this.shownLevel) this.requestUpdate()
+    })
+  }
 
   private connection(key: Parameter) { return sidechainConnection(this.base, key) }
   private connected(key: Parameter) { return !!((this.base.routes[key] ?? 0) & 16) }
@@ -125,12 +139,13 @@ export class InputTargets extends SettingsPanel {
     const { input, level } = reading(this.chain,lane,this.base)
     const trigger = isTrigger(lane)
     const showOwner = owner && !label.startsWith(owner)
-    const read = scoreSource(lane) ? 'Pattern' : measured(input) + ' → ' + (trigger ? 'Pulse' : 'Envelope')
+    const read = scoreSource(lane) ? level === undefined ? 'Follows pattern' : 'Pattern ' + measured(level)
+      : measured(input) + ' → ' + (trigger ? 'Pulse ' : 'Envelope ') + measured(level)
     const base = display(key,this.base[key]), live = display(key,this.settings[key])
     return html`<div class="connection" ?data-trigger=${trigger} ?data-open=${open}>
       <div class="source">
         <b>${signalName(lane,this.chain?.mode)}</b>
-        <small>${lane < 4 && !this.chain?.mode ? 'Saved mapping' : read + ' ' + measured(level)}</small>
+        <small>${lane < 4 && !this.chain?.mode ? 'Saved mapping' : read}</small>
         ${level === undefined ? nothing : html`<meter min="0" max="1" .value=${level} aria-label="Envelope level"></meter>`}
       </div>
       <route-amount compact .label=${'Sidechain amount · ' + label} .amount=${amount}
@@ -142,7 +157,7 @@ export class InputTargets extends SettingsPanel {
           <b>${label}</b>
           ${showOwner ? html`<small class="owner">${ownerIcon(key)}${owner}</small>` : nothing}
         </span>
-        <span class="values"><span><span class="compact-label">Base </span>${base}</span> →
+        <span class="values"><span><span class="compact-label">Base </span>${base}</span><span class="to">→</span>
           <strong><span class="compact-label">Live </span>${live}</strong></span>
         <span class="arrow" aria-hidden="true">${open ? '▴' : '▾'}</span>
         ${range || status ? html`<small class="status">${range ? 'Range ' + range.min + '–' + range.max : ''}
@@ -160,6 +175,7 @@ export class InputTargets extends SettingsPanel {
     const keys = routeKeys(this.base)
     const name = signalName(this.lane,this.chain?.mode)
     const { level } = reading(this.chain,this.lane,this.base)
+    this.shownLevel = Math.round((level ?? -1) * 100)
     const canMap = !this.savedOnly && (!this.inputOnly || !!this.chain?.mode)
     const canChoose = this.origin === undefined && !this.inputOnly
     const choosing = canChoose && (this.choosing ?? !keys.length)
