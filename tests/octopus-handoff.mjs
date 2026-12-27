@@ -73,3 +73,70 @@ export async function checkOctopusHandoff(app, page) {
     await restore.dispose()
   }
 }
+
+// Fixed LFO ranges make each playback sample independent of wall time.
+export async function checkOctopusRestore(app, page) {
+  const clean = await app.evaluate(el => {
+    el.canvas = el.shadowRoot.querySelector('canvas')
+    el.explorerOpen = false
+    el.lab.sim.paused = true
+    return el.lab.json()
+  })
+  const octopus = { source: 'octopusInput', targets: [
+    { key: 'skyPower', low: .25, high: 3, at: 50, home: 1, curve: 2, scale: 'Linear' },
+    { key: 'wind', low: 2, high: -2, at: 50, home: 0, curve: 1, scale: 'Linear' },
+  ] }
+  const drive = value => ({ routeRanges: { octopusInput: { 1: { min: value, max: value, curve: 1, scale: 1 } } } })
+  const edit = patch => app.evaluate((el, detail) => el.change({ detail }), patch)
+  const open = id => app.evaluate((el, id) => el.openInstrument(id), id)
+  const load = scene => app.evaluate((el, json) => el.applyShared(json), scene)
+  const studio = app.locator('#octopus octopus-studio')
+  const ports = () => studio.evaluate(async el => {
+    await el.updateComplete
+    return el.shadowRoot.querySelectorAll('.port[data-connected]').length
+  })
+  const sample = () => app.evaluate(async el => {
+    await el.updateComplete
+    const { lab } = el, s = lab.settings
+    const values = x => [x.octopusInput, x.skyPower, x.wind]
+    return { saved: values(s), live: values(lab.live), held: [...(lab.chain.held(s)?.keys() ?? [])] }
+  })
+  try {
+    await edit({ octopus, octopusInput: 50, skyPower: 1, wind: 0, routes: { octopusInput: 1 }, depthA: 100, ...drive(75) })
+    const wired = await app.evaluate(el => el.lab.json())
+    await open('octopus')
+    assert.equal(await ports(), 2)
+    await load(clean)
+    assert.equal(await ports(), 0, 'a different scene clears both ports in the open editor')
+    await app.evaluate(el => el.toggleStudio('octopus'))
+    await studio.waitFor({ state: 'detached' })
+    await load(wired)
+    await open('octopus')
+    assert.equal(await ports(), 2)
+    assert.deepEqual(await app.evaluate(el => el.lab.settings.octopus), octopus)
+    assert.deepEqual(await sample(), { saved: [50, 1, 0], live: [75, 1.5, -1], held: [] })
+
+    await app.evaluate(el => el.toggleStudio('octopus'))
+    await open('skybox')
+    const brightness = app.locator('#skybox skybox-studio').getByRole('slider', { name: 'Brightness', exact: true })
+    await brightness.scrollIntoViewIfNeeded()
+    await brightness.focus()
+    await page.keyboard.down('ArrowRight')
+    let manual
+    try {
+      const pressed = await sample()
+      manual = pressed.saved[1]
+      assert.ok(manual > 1 && manual < 3)
+      assert.deepEqual(pressed.live, [75, manual, -1])
+      await edit(drive(100))
+      assert.deepEqual(await sample(), { saved: [50, manual, 0], live: [100, manual, -2], held: ['skyPower'] })
+    } finally { await page.keyboard.up('ArrowRight') }
+    assert.deepEqual(await sample(), { saved: [50, manual, 0], live: [100, 3, -2], held: [] })
+    assert.equal(await app.evaluate(el => el.lab.settings.octopus.targets[0].home), manual)
+  } finally {
+    await app.evaluate((el, json) => {
+      for (const id of ['skybox', 'octopus']) if (el.apps.has(id)) el.toggleStudio(id)
+      el.applyText(json, false)
+    }, clean)
+  }
+}
