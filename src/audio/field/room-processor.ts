@@ -12,9 +12,15 @@ const soft = x => Math.abs(x) <= .88 ? x : Math.sign(x) * (.88 + .12 * Math.tanh
 const smooth = (s, x, n) => {
   for (let i = 0; i < s.length; i++) s[i] += (x[i] - s[i]) * n
 }
+// A short acoustic path around the head. The shadowed ear receives a
+// delayed, darker copy. Transfer only the difference so a centre image
+// stays put and the dry mono sum and mono early reflections are unchanged.
+const earLag = Math.max(1, Math.round(sampleRate*.00018)), shadow = ease(850)
+const crossSlew = 1-Math.exp(-1/(sampleRate*.012))
 function slot() {
   return {
     current: new Float64Array(18), target: new Float64Array(18),
+    side: new Float32Array(earLag), pos: 0, low: 0, cross: 0, blend: 0,
     memory: new Float64Array(8), active: false,
   }
 }
@@ -34,7 +40,9 @@ function plan(slot, mic, headroom, first) {
   t[15] = ease(m.top * (1 - .43 * distance))
   t[16] = ease(m.cut)
   t[17] = 1 - .46 * distance
+  slot.cross = (m.crossfeed || 0) * unit(mic.width) * (1 - Math.abs(mic.pan))
   if (first || !slot.active) {
+    slot.blend = slot.cross
     slot.current.set(t)
     if (!first) slot.current.fill(0,0,12)
   }
@@ -204,13 +212,29 @@ class FieldRoom extends AudioWorkletProcessor {
             if(peak<1e-6) {
               voice.active=false
               voice.memory.fill(0)
+              voice.side.fill(0)
+              voice.low=0
               continue
             }
           }
         }
         const x=p[0]*fl+p[1]*fr+p[2]*rl+p[3]*rr+p[8]*al+p[9]*ar
         const y=p[4]*fl+p[5]*fr+p[6]*rl+p[7]*rr+p[10]*al+p[11]*ar
-        const m=colour(x,p,voice.memory,0),n=colour(y,p,voice.memory,4)
+        let m=colour(x,p,voice.memory,0),n=colour(y,p,voice.memory,4)
+        if(voice.cross || voice.blend) {
+          voice.blend+=crossSlew*(voice.cross-voice.blend)
+          const cross=voice.blend*voice.side[voice.pos]
+          voice.low+=shadow*((m-n)-voice.low)
+          voice.side[voice.pos]=voice.low
+          if(++voice.pos===earLag) voice.pos=0
+          m-=cross
+          n+=cross
+          // After a capsule swap, never replay samples from the old pair.
+          if(!voice.cross && voice.blend<1e-7) {
+            voice.blend=voice.low=0
+            voice.side.fill(0)
+          }
+        }
         if(measuring) this.peaks[j]=Math.max(this.peaks[j],Math.abs(m),Math.abs(n))
         left+=m*p[17]
         right+=n*p[17]
