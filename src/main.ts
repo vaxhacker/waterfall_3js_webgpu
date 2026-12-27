@@ -1563,6 +1563,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const patch = difference(base, next).after as Partial<Settings>
       // A tour does not note how its scenes were before anyone changed them.
       if (start && !this.loadedScenes.known(this.sceneOwner)) this.loadedScenes.set(this.sceneOwner, start)
+      // History projects the listener's audible level across these steps.
+      this.editVolume(base, next, true)
       this.applyEdit(base, next, patch, undefined, otherLevel)
       // Taking a camera move back in a pause does not start the one before.
       if (!this.tour && cameraMoves.some((key) => key in patch)) this.sceneOwner.steered = false
@@ -2712,9 +2714,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (on) this.achievements.did('route')
     this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime, this.lab.chain))
   }
+  /** Only a listener adjustment or its history can move the shared limit.
+   * Older macro banks can still set an authored master. Show it while muted
+   * and cap it during playback, including when recalling the whole bank. */
+  private editVolume(before: Settings, after: Settings, listener: boolean) {
+    const { audio } = this.lab
+    if (audio.ceiling === undefined || before.audioLevel === after.audioLevel) return
+    if (listener) audio.ceiling = after.audioLevel
+    else if (audio.enabled) after.audioLevel = Math.min(audio.ceiling, after.audioLevel)
+  }
   private noteEdit(before: Settings, after: Settings) {
-    const { lab: { audio }, sceneOwner: scene } = this
-    if (audio.ceiling !== undefined && before.audioLevel !== after.audioLevel) audio.ceiling = after.audioLevel
+    const scene = this.sceneOwner
     // The listener's own volume is no work on a scene, and every edit brings a new clock.
     if (!scene.edited)
       scene.edited = (Object.keys(after) as (keyof Settings)[]).some((key) => key !== 'audioLevel' && key !== 'lfoClock' && after[key] !== before[key])
@@ -2825,6 +2835,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // The tour plays these faders with LFOs. They stop for one that is taken.
     const performed = this.macrosPlay ? performMacros(base, patch, this.lab.sim.signalTime, this.lab.chain) : undefined
     const next = performed ?? applyPatch(base, patch)
+    this.editVolume(base, next, patch.audioLevel !== undefined && personalEdit(patch))
     this.spareHeld(held, base, next, patch)
     if (performed) return this.setEdited(next, set)
     this.applyEdit(base, next, patch, set)

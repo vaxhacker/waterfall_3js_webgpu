@@ -2936,6 +2936,45 @@ function listening({ muted = false, scene = true } = {}) {
 }
 const limited = [10, 10], free = [undefined, 10]
 
+test('an older macro bank can edit a shared scene without taking the listener’s volume', async () => {
+  const target = { key: 'audioLevel', low: 0, high: 100, home: 90, at: 50, curve: 1 }
+  const macroMap = m.macroKeys.map((label, i) => ({ label, targets: i ? [] : [target] }))
+  const scene = { ...m.preset(8), audioLevel: 90, macro1: 50, macroMap }
+  const text = m.sceneJSON(scene, new m.CameraRig(), new m.Simulation(), 8)
+  const bank = m.unpackMacros(m.packMacros(scene))
+  for (const muted of [false, true]) {
+    const made = recorded(listening({ muted, scene: false }))
+    const { audio, shell, press, tune, undo } = made
+    const volume = () => [audio.ceiling, shell.editable.audioLevel]
+    const redo = () => press(shell => shell.edits.redo())
+    press(shell => shell.applyShared(text))
+    assert.deepEqual(volume(), [10, muted ? 90 : 10])
+    tune({ macro1: 100 })
+    assert.equal(shell.editable.macro1, 100)
+    assert.deepEqual(volume(), [10, muted ? 100 : 10])
+    tune(bank)
+    assert.equal(shell.editable.macro1, 50)
+    assert.deepEqual(volume(), [10, muted ? 90 : 10])
+    assert.deepEqual(await made.heard(), limited)
+    undo()
+    assert.equal(shell.editable.macro1, 100)
+    assert.deepEqual(volume(), limited)
+    redo()
+    assert.deepEqual(volume(), limited)
+    // The listener can still set a new limit, including silence, and undo it.
+    tune({ audioLevel: 17 })
+    assert.deepEqual(volume(), [17, 17])
+    undo()
+    assert.deepEqual(volume(), limited)
+    redo()
+    assert.deepEqual(volume(), [17, 17])
+    tune({ audioLevel: 0 })
+    tune({ macro1: 100 })
+    tune(bank)
+    assert.deepEqual(volume(), [0, 0])
+  }
+})
+
 test('someone else’s scene keeps its volume limit until a tour of one’s own is there', async () => {
   const mine = loud('Mine', 0)
   for (const muted of [false, true]) {
