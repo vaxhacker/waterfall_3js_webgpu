@@ -13,7 +13,8 @@ export async function checkArrivals() {
       import { applyPatch } from './src/sim/recipe'
       import { defaults } from './src/sim/settings'
       import { SoundMixer } from './src/sim/sound-morph'
-      Object.assign(window, { alone, applyPatch, arrival, bank, defaults, levels, readySounds, SoundMixer })`)
+      import { guardKnee } from './src/sim/limiter'
+      Object.assign(window, { alone, applyPatch, arrival, bank, defaults, levels, readySounds, SoundMixer, guardKnee })`)
     const pages = await Promise.all(Array.from({ length: 4 }, open))
     const water = await pages[0].evaluate(async () =>
       window.loudness(await window.renderSound(window.applyPatch(window.defaults, { audioResponse: 0 }), 20)))
@@ -41,14 +42,14 @@ export async function checkArrivals() {
     assert.ok(found.every(({ against }) => against < 0), 'nothing covers the water')
 
     // Every instrument, one after the other, each at the level it gets. The
-    // output is straight to 0.68 and flat above it.
+    // final guard must leave the combined attacks alone.
     const all = await pages[0].evaluate(async () => {
       let s = window.applyPatch(window.defaults, { audioResponse: 0 })
       for (const key of Object.keys(window.readySounds)) if (key !== 'audioField') s = window.applyPatch(s, { [key]: window.arrival(s, key) })
-      return window.loudness(await window.renderSound(s, 20))
+      return { ...window.loudness(await window.renderSound(s, 20)), guardKnee: window.guardKnee }
     })
     console.log('Water', water, 'with every instrument', all)
-    assert.ok(all.peak < 20 * Math.log10(.68), `peak ${all.peak} dB`)
+    assert.ok(all.peak < 20 * Math.log10(all.guardKnee), `peak ${all.peak} dB`)
     assert.ok(all.whole - water.whole < 9, 'the sum does not run away')
   } finally {
     await browser.close()

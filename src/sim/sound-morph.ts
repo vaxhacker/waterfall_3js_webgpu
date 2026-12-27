@@ -18,7 +18,7 @@ import type { TapeId } from './tape-design'
 import type { EchoTest } from './echo'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
-import { masterLimiter } from './limiter'
+import { masterLimiter, outputGuardCurve } from './limiter'
 import type { KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
 import type { Crossfader, SceneSlot, Side } from './crossfader'
@@ -154,10 +154,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   const position = ctx.createConstantSource()
   position.offset.value = 0
   const limit = ctx.createWaveShaper()
-  limit.curve = Float32Array.from({ length: 4097 }, (_, i) => {
-    const x = i / 2048 - 1
-    return Math.abs(x) <= 0.68 ? x : Math.sign(x) * (0.68 + 0.02 * Math.tanh(50 * (Math.abs(x) - 0.68)))
-  })
+  limit.curve = outputGuardCurve()
   const output = ctx.createGain()
   // A shared Mix key must see the music before its own gain reduction.
   const monitor = ctx.createGain()
