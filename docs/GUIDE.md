@@ -1138,6 +1138,8 @@ For sound that breaks up after a while, play one scene for several minutes and c
 npm run play -- --test --background --audio-soak --seconds=320 --steady='Into K-Space'
 ```
 
+During `--steady`, each completed sample reports audio time, scheduled and missed pulses, and device losses when Chrome provides them. Expect a line about every 30 seconds. If audio time stops advancing for 90 seconds, the test fails and prints the last position. A passing test still plays the entire requested interval and records the full set of readings.
+
 `--two-cores` limits the processors. `--reported-cpus=2` changes only the number the player is told.
 
 ## License
