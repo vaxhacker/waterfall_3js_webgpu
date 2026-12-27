@@ -32,6 +32,17 @@ option { color: var(--desk-field-ink, #f3fbfc); background: var(--desk-field-bg,
   .segments { flex: 1 0 100%; }
   .segments button { padding-inline: 4px; white-space: normal; }
 }
+/* A folded control shares the editor status line. Morph settings need the full width. */
+@container editor (width > 0px) {
+  details[open] { width: 100cqi; max-width: 100%; }
+  @media (pointer: fine) {
+    .segments button { min-height: 27px; }
+  }
+}
+@container editor (width < 535px) {
+  .segments { flex: 1 1 auto; }
+  .segments button { padding-inline: 4px; }
+}
 @media (forced-colors: active) {
   label:focus-within { outline: 2px solid; }
 }
