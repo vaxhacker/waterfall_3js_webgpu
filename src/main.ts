@@ -3868,7 +3868,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                 ${this.mixerOpen ? this.appWindow('mixer', editor('mixer'), away) : nothing}
                 ${
                   this.macrosOpen ? this.appWindow('macros', html`
-                    <scene-macros floating .compactSliders=${true} .scene=${seen.sceneName} .editVisit=${seen.visit} .wearing=${this.track.wearing}
+                    <scene-macros floating .compactSliders=${true} .scene=${seen.sceneName} .editVisit=${visit} .wearing=${this.track.wearing}
                       .tourName=${this.tour?.tour.openMacros ? this.tour.tour.name : undefined}
                       .base=${seen.base}
                       .settings=${separate ? seen.frame() : seen.live}

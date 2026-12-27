@@ -1,9 +1,8 @@
-import { logarithmicDial } from '../sim/dials'
 import { effectOrder } from '../sim/effect-chains'
 import { channelIds, deviceKeys, trackName } from '../sim/insert-design'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
-import { rangePosition } from '../sim/modulation'
+import { detectorValue } from '../sim/route-value'
 import { detectorLanes, firstSceneLane, scoreSource, sensorLabel } from '../sim/scene-signals'
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import type { Request } from '../sim/input-source'
@@ -55,17 +54,7 @@ export function depthFor(s: Settings, lane: number) {
 /** Isolate this one mapping for a silence/peak prediction. The live readout
  * uses the actual post-macro, weighted result from the simulation instead. */
 export function predict(base: Settings, key: Parameter, lane: number, amount: number, range?: RouteRange) {
-  const [, min, max, step] = controls[key]
   const depth = depthFor(base, lane) / 100
-  const value = base[key]
-  const project = (peak: number) => {
-    const signal = peak * depth
-    const u = range ? rangePosition(range, signal, true, (depth < 0) !== (amount < 0)) : 0
-    const position = (low: number, high: number, fraction: number) =>
-      logarithmicDial(key) ? low * (high / low) ** fraction : low + (high - low) * fraction
-    const result = range ? value + Math.abs(amount) * (position(range.min, range.max, u) - value)
-      : logarithmicDial(key) ? value * (max / min) ** (signal * amount) : value + (max - min) * signal * amount
-    return Math.max(min, Math.min(max, step === 1 ? Math.round(result) : result))
-  }
+  const project = (peak: number) => detectorValue(key, base[key], peak * depth, amount, depth < 0, range)
   return { quiet: project(0), peak: project(1) }
 }

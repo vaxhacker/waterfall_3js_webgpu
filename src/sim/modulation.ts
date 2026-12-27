@@ -7,7 +7,8 @@ import { bindWorks } from './headworks'
 import { worksRunning } from './headworks-design'
 import { slideHolds } from './rock-slide'
 import { weatherActive } from './forecast-cycle'
-import { logarithmicDial } from './dials'
+import { combineRoutes, rangeValue } from './route-value'
+export { rangePosition } from './route-value'
 import { routedMacros, writeMaster } from './macros'
 import type { Simulation } from './dynamics'
 import { holdInput, type Held } from './drivers'
@@ -145,26 +146,6 @@ export function editMapping(base: Wiring, { key, bit, amount, range, lane }: Map
   return { routes, routeAmounts, routeRanges, ...source }
 }
 
-const unit = (v: number) => Math.min(1, Math.max(0, v))
-/** Depth is already applied to both source signals. Oscillators are bipolar,
- * the detector opens from silence. Reverse a route before shaping its curve. */
-export function rangePosition(range: RouteRange, signal: number, mic: boolean, reverse: boolean) {
-  let u = mic ? unit(Math.abs(signal) * range.scale) : unit(0.5 + 0.5 * signal * range.scale)
-  if (reverse) u = 1 - u
-  return u ** range.curve
-}
-
-// Absolute mappings share the destination proportionally. Keep the
-// original value for any unused weight, then add relative modulation.
-function combined(key: Parameter, source: number, mapped: number, weight: number, delta: number, rangeMoves: boolean) {
-  const [, min, max, step] = controls[key]
-  // A morph can be between slider steps. Rounding a neutral route would
-  // move an arm even at zero depth or before a blocked picture detector.
-  const origin = !rangeMoves ? source : weight > 1 ? mapped / weight : source * (1 - weight) + mapped
-  const x = logarithmicDial(key) ? origin * (max / min) ** delta : origin + (max - min) * delta
-  return Math.max(min, Math.min(max, step === 1 && x !== source ? Math.round(x) : x))
-}
-
 function apply(
   base: Settings,
   out: Settings,
@@ -195,7 +176,7 @@ function apply(
         if (!pictureTarget(key)) continue
         // The detector is the last bit. Keep the unhindered LFO and macro
         // result for arms that cannot listen to a picture, even at a clip.
-        if (key === base.octopus.source) beforePicture = combined(key, source, mapped, weight, delta, rangeMoves)
+        if (key === base.octopus.source) beforePicture = combineRoutes(key, source, mapped, weight, delta, rangeMoves)
       }
       const signal = mic ? signalFor(base, key, input, t, score, tick) : signals[i]!
       const range = ranges?.[bit]
@@ -205,16 +186,13 @@ function apply(
       }
       const scene = (base.chainLanes[key] ?? 0) >= firstSceneLane
       const flip = mic && (signal < 0 || (!scene && signal === 0 && base.chainDepth < 0))
-      const u = rangePosition(range, signal, mic, flip !== amount < 0)
-      const target = logarithmicDial(key)
-        ? range.min * (range.max / range.min) ** u
-        : range.min + (range.max - range.min) * u
+      const target = rangeValue(key, range, signal, mic, flip !== (amount < 0))
       // Even several ranges parked on the input must preserve it exactly.
       rangeMoves ||= amount !== 0 && target !== source
       mapped += target * Math.abs(amount)
       weight += Math.abs(amount)
     }
-    out[key] = combined(key, source, mapped, weight, delta, rangeMoves)
+    out[key] = combineRoutes(key, source, mapped, weight, delta, rangeMoves)
   }
   return beforePicture
 }
