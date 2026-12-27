@@ -5,6 +5,9 @@
 fn foamState(wet: f32, liquid: f32) -> f32 {
   let film = u32(round(65535. * clamp(wet, 0., 1.)));
   let fraction = u32(round(16383. * clamp(liquid, 0., 1.)));
+  // The float exponent occupies bits 23–30. It sees (8192 + fraction) >> 7, which
+  // ranges from 64 to 191. Without the bias the lowest 128 liquid codes would put
+  // wetness in a zero or subnormal float. Even a dry cell packs to a nonzero word.
   return bitcast<f32>(film | ((8192u + fraction) << 16u));
 }
 
@@ -30,6 +33,9 @@ fn shoulderCore(span: vec2f, side: f32, t: f32) -> vec3f {
 fn shoulderRoll(offset: vec2f, span: vec2f, side: f32, t: f32) -> vec2f {
   let core = shoulderCore(span, side, t);
   let r = (offset - core.xy) * span / core.z;
+  // Rotating r a quarter turn keeps the flow tangent. Its speed at radius s is s
+  // exp((1−s²)/2). The derivative changes sign at s=1, so speed peaks at 1 on the
+  // core rim and falls to .446 at twice that radius.
   return side * vec2f(r.y, -r.x) * exp(.5 * (1. - dot(r, r)));
 }
 

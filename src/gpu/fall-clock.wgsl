@@ -16,6 +16,11 @@ struct Fallen {
 // Where a clock stands in a pattern that comes round after a period. Whole
 // rounds in the blocks drop out, so that fine marks are still exact in a week.
 fn clockWithin(f: Fallen, period: f32) -> f32 {
+  // At 604800 seconds f32 spacing is 2^(19−23) s = 62.5 ms. Of the next 60 steps
+  // at 60 Hz, clockWhole repeats 44 times. With period 1 all 60 advance here.
+  // Each whole cycle per block contributes an integer number of cycles in total.
+  // Removing it before multiplying by blocks keeps the small remainder. Adding
+  // over last preserves the phase but can leave the result outside [0, period).
   return f.over + period * fract(f.blocks * fract(f.marks * (512. / period)));
 }
 

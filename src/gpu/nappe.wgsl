@@ -132,10 +132,15 @@ fn waterRidge(x: f32, lane: f32) -> vec3f {
 // displacement by integrating dv/dt = −g − βv, with the ballistic limit
 // handled explicitly to avoid cancellation at very small β.
 fn flightIntegral(beta: f32, time: f32) -> vec2f {
+  // Height is v₀ A − g B, where A=(1−exp(−βt))/β and B=(t−A)/β. As drag vanishes
+  // the velocity integral A tends to t and the gravity integral B to t²/2.
   let x = beta * time;
   if (x < .25) {
     // In f32 (time-travel)/beta loses precision twice for small x.
     // Evaluate the gravity term first, then derive travel from it.
+    // Expanding exp(−x) cancels the first two terms on paper. That leaves B/t² =
+    // (x−1+exp(−x))/x² = 1/2 − x/6 + x²/24 − … . At x=.0001 the series gives
+    // .499983, while direct f32 subtraction can even reverse the sign.
     let loss = .5 - x * (1. / 6. - x * (1. / 24. - x * (1. / 120. - x / 720.)));
     return vec2f(time * (1. - x * loss), time * time * loss);
   }
@@ -151,11 +156,17 @@ fn sprayDuration(speed: f32, beta: f32) -> f32 {
   if (x < .045) {
     return free * (1. - x / 6. + x * x / 18.);
   }
+  // For a 5 m/s launch at g=10 m/s², the drag-free flight takes 1 s. At β=1, 2 and
+  // 4 per second, two steps give .8742, .7968 and .7054 s, respectively, agreeing
+  // with bisection of the descending arc.
   var t = free * (.5 + .5 / (1. + .28 * x));
   for (var i = 0; i < 2; i++) {
     let motion = flightIntegral(beta, t);
     let y = speed * motion.x - g.physics.x * motion.y;
     let v = speed * exp(-beta * t) - g.physics.x * motion.x;
+    // Newton's step is t - y/v. On the way down v is negative, so a drop still above
+    // the surface needs more time. The lower bound keeps the iteration away from the
+    // other root at launch.
     t = clamp(t + y / max(.00001, -v), .5 * free, free);
   }
   return t;

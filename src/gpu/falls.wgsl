@@ -2522,6 +2522,9 @@ fn waterSpray(id: u32, i: u32) -> SprayParticle {
   let nozzle = i >= 65544u;
   let second = select(i >= 32768u, i >= 98312u, nozzle);
   let n = select(i, i - 65544u, nozzle) % 32768u;
+  // Integer division groups four particles into one splash. The family seed chooses a
+  // common lane and starting phase. The per-particle hash r spreads the drops slightly
+  // in space and time.
   let family = f32(n / 4u) * 3.713;
   let k = f32(n) * 1.73;
   let r = vec4f(hash(k + 4.6), hash(k + 18.), hash(k + 32.8), hash(k + 73.));
@@ -2743,6 +2746,8 @@ fn waterSpray(id: u32, i: u32) -> SprayParticle {
       let incoming = 2. * s.z / max(.16, g.physics.z) * rebound;
       let launch =
         incoming * restitution * g.rebound.x * sqrt(flow) * (.59 + .71 * tongue.x + .18 * (r.y - .5));
+      // From v² = 2gh, 6.8 limits the no-drag rise to 3.4 metres at any gravity. Air
+      // drag can shorten the arc further.
       let up = min(sqrt(6.8 * g.physics.x), launch);
       let beta = beadDrag(radius);
       let duration = sprayDuration(up, beta);
@@ -2755,6 +2760,9 @@ fn waterSpray(id: u32, i: u32) -> SprayParticle {
       }
       let sideways = fanDir * g.rebound.y * up * (.25 + .39 * r.w);
       let wind = vec2f(g.physics.y, 0.);
+      // In the air's frame, launch speed is sideways - wind and decays with drag. Add
+      // wind * elapsed to return to world space. With zero drag motion.x equals
+      // elapsed, so the wind term cancels.
       let horizontal = sideways * motion.x + wind * (elapsed - motion.x);
       let attenuation = exp(-beta * elapsed);
       let speed = wind + (sideways - wind) * attenuation;
