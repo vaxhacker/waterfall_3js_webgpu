@@ -88,6 +88,7 @@ async function offlineRain(page) {
 }
 
 export async function checkRainmaker(page) {
+  await checkMixerTilt(page)
   await offlineRain(page)
   await page.evaluate(() => {
     const { defaults, updateWindowStyle, palette } = window.model
@@ -147,6 +148,15 @@ export async function checkRainmaker(page) {
     await page.mouse.up()
     assert.ok(await writes() >= n + 3)
     assert.ok(await get('audioRainmakerTilt') < 0)
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(x + 90, y)
+      assert.notEqual(await get('audioRainmakerTilt'), 7)
+      await host.evaluate(el => { el.settings = { ...el.settings, audioRainmakerTilt: 7 } })
+      await page.keyboard.press('Escape')
+    } finally { await page.mouse.up() }
+    assert.equal(await get('audioRainmakerTilt'), 7, 'another editor superseded the tilt')
     await tilt.dblclick()
     assert.equal(await get('audioRainmakerTilt'), 0)
     if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
@@ -205,4 +215,40 @@ export async function checkRainmaker(page) {
     await host.evaluate(el => el.remove())
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
   }
+}
+
+// The window handoff lives in handoffs.mjs. Change the Mixer's selected
+// visit without destroying its source editor or changing tracks.
+async function checkMixerTilt(page) {
+  await page.evaluate(() => {
+    const el = document.createElement('sound-studio')
+    el.id = 'rain-strip'
+    el.style.cssText = 'display:block;position:fixed;inset:0 auto auto 0;width:900px;z-index:500'
+    el.track = 'Rainmaker'
+    el.scene = {}
+    el.pins = []
+    el.base = el.settings = { ...window.model.defaults, audioRainmakerTilt: -3 }
+    el.addEventListener('tune', ({ detail }) => { el.base = el.settings = { ...el.base, ...detail } })
+    document.body.append(el)
+  })
+  const face = page.locator('#rain-strip')
+  try {
+    const tilt = face.getByRole('slider', { name: 'Tilt', exact: true })
+    await tilt.scrollIntoViewIfNeeded()
+    const { x, y, width, height } = await tilt.boundingBox()
+    await page.mouse.move(x + width * .2, y + height / 2)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(x + width * .44, y + height / 2)
+      assert.notEqual(await face.evaluate(el => el.base.audioRainmakerTilt), -3)
+      await face.evaluate(el => {
+        el.scene = {}
+        el.base = el.settings = { ...el.base, audioRainmakerTilt: 7 }
+      })
+      await page.mouse.move(x + width * .8, y + height / 2)
+    } finally { await page.mouse.up() }
+    assert.equal(await face.evaluate(el => el.base.audioRainmakerTilt), 7)
+    await tilt.press('Home')
+    assert.equal(await face.evaluate(el => el.base.audioRainmakerTilt), -12)
+  } finally { await face.evaluate(el => el.remove()) }
 }

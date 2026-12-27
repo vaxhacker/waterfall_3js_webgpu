@@ -3,6 +3,7 @@ import { RainBed, type Bead } from '../sim/rainmaker-bed'
 import { rainmaker, rainmakerPresets } from '../sim/rainmaker-design'
 import type { VoiceReading } from '../sim/voice'
 import { monitorStatus } from './monitor-status'
+import { GestureAxis } from './gesture-axis'
 import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import { RainGlass } from './rainmaker-glass'
@@ -12,7 +13,7 @@ import styles from './styles/rainmaker.css'
 const [, min, max, step] = rainmaker.controls.audioRainmakerTilt
 const tip = 'Drag either end up or down, tap a side or use ← and →. Double-click or press Enter to center.'
 type RainReading = VoiceReading & Partial<Pick<RainBed, 'moving' | 'lights'>>
-type Grip = { id: number; own: number; x: number; y: number; side: number; axis?: 'x' | 'y' }
+type Grip = { id: number; tilt: GestureAxis; x: number; y: number; side: number; axis?: 'x' | 'y' }
 
 export class RainmakerStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -121,7 +122,7 @@ export class RainmakerStudio extends InstrumentPanel {
     this.gestures.capture(event, () => { this.grip = undefined })
     const box = el.getBoundingClientRect()
     this.grip = {
-      id: event.pointerId, own: this.own.audioRainmakerTilt, x: event.clientX, y: event.clientY,
+      id: event.pointerId, tilt: new GestureAxis(this.own.audioRainmakerTilt), x: event.clientX, y: event.clientY,
       side: event.clientX < box.left + box.width / 2 ? -1 : 1,
     }
   }
@@ -136,13 +137,14 @@ export class RainmakerStudio extends InstrumentPanel {
     const range = max - min
     if (grip.axis) {
       const distance = grip.axis === 'y' ? grip.side * dy / (0.64 * box.height) : dx / (box.width * 0.7)
-      this.tilt(grip.own + range * distance * (event.shiftKey ? 0.2 : 1))
+      this.tilt(grip.tilt.start + range * distance * (event.shiftKey ? 0.2 : 1), grip.tilt)
     } else if (event.type === 'pointerup') {
       this.tilt(range * ((event.clientX - box.left) / box.width - 0.5))
     }
   }
-  private tilt(value: number) {
-    const angle = Math.min(max, Math.max(min, Math.round(value / step) * step))
+  private tilt(value: number, axis?: GestureAxis) {
+    const bounded = Math.min(max, Math.max(min, Math.round(value / step) * step))
+    const angle = axis ? axis.move(bounded, this.own.audioRainmakerTilt) : bounded
     this.held.move('audioRainmakerTilt', angle)
     if (angle !== this.own.audioRainmakerTilt) this.tune({ audioRainmakerTilt: angle })
   }
@@ -153,8 +155,7 @@ export class RainmakerStudio extends InstrumentPanel {
       this.tilt(0)
     } else if (event.key === 'Escape' && this.grip) {
       event.stopPropagation()
-      // Not the value an LFO had it at.
-      const { own } = this.grip
+      const own = this.grip.tilt.cancel(this.own.audioRainmakerTilt)
       this.grip = undefined
       if (own !== this.own.audioRainmakerTilt) this.tune({ audioRainmakerTilt: own })
       this.held.end('audioRainmakerTilt')
