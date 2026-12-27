@@ -1223,8 +1223,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private readBeat = () => {
-    const { audio, sim, live } = this.lab
-    return { tick: audio.readTick() ?? (sim.signalTime * live.audioTempo) / 15, tempo: live.audioTempo }
+    // A layer can keep the camera on A while B plays the louder beat.
+    const beat = this.lab.audio.readBeat()
+    if (beat) return beat
+    const { sim, live } = this.lab
+    return { tick: (sim.signalTime * live.audioTempo) / 15, tempo: live.audioTempo }
   }
   private finishMix(action: MixAction) {
     const { lab, originalScene, originalGiven } = this

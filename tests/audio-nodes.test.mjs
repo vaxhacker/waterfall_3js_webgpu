@@ -349,6 +349,38 @@ test('a louder independent stream never lifts the listener ceiling on a shared s
   assert.deepEqual(gains(), [.05, .05])
 })
 
+test('TOASTER waits for the audible beat even when the base scene keeps the camera', t => {
+  const { mixer, run } = desk(t)
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  const a = { ...m.defaults, ...silent, audioTempo: 60 }
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = { ...a, audioTempo: 120 }
+  mix.switchTo({ name: 'Inset', beats: 1 })
+  mix.holdBaseAudio = false
+  mix.seek(1)
+  mix.readBeat = audio.readBeat
+  run(.28, a, mix)
+  assert.equal(mix.frame().settings.audioTempo, 60)
+  const { tick, tempo } = audio.readBeat()
+  assert.equal(tick, audio.readTick())
+  assert.equal(tempo, 120)
+  assert.ok(tick > 1 && tick < 3)
+  mix.play()
+  assert.equal(mix.passTime, .5)
+  const delay = (4 - tick) * 15 / 120
+  assert.equal(mix.advance(delay / 2), false)
+  mix.advance(delay / 2 + .25)
+  assert.ok(Math.abs(mix.position - .5) < 1e-8)
+  mix.stop()
+  mix.holdBaseAudio = true
+  run(.1, a, mix)
+  assert.equal(audio.readBeat().tempo, 60)
+  mixer.silence()
+  assert.equal(audio.readBeat(), undefined)
+})
+
 test('real mixer routes the stream separately from a recording during a change of scene', t => {
   const { ctx, mixer, run } = desk(t)
   const audio = new m.FallsAudio()

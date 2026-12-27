@@ -279,6 +279,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const p = this.passage
     return this.voices[p?.opened && p.progress > 0.5 ? this.other : this.active]
   }
+  readonly readBeat = () => this.lead?.readBeat()
   readonly readTick = () => this.lead?.readTick()
   readonly readStep = () => this.lead?.readStep() ?? -1
   readonly readVoice = (id: MonitoredVoice) => !this.quiet ? this.lead?.readVoice(id) : undefined
