@@ -1,0 +1,24 @@
+/* One scalable fluted cap, shared by ranges and step arrays. */
+.dial-face {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from -6deg, #17181a, #737579 5deg, #434548 11deg, #232427 15deg);
+  box-shadow: 0 0 0 1px #29292a, 1px 2px 2px #18141180, 2px 4px 4px #352e253d;
+  pointer-events: none;
+}
+.dial-face::before, .dial-face::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+.dial-face::before {
+  inset: 4% 8% 12%;
+  background: linear-gradient(145deg, #dedfe3, #aaaeb6 52%, #81858c);
+  box-shadow: inset 1px 1px 1px #ffffffba, inset -1px -1px 1px #55565c, 0 1px 2px #0006;
+}
+.dial-face::after {
+  inset: 4% 8% 12%;
+  background: linear-gradient(#161519 0 0) center top / max(2px, 12%) 46% no-repeat;
+  transform: rotate(var(--angle));
+}

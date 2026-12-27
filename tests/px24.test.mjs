@@ -59,6 +59,21 @@ test('swing preserves pairs, glide crosses the seam and tempo edits keep phase',
   assert.equal(m.position(faster.px24, 160, t + 3 / 16), m.position(p, 120, t) + 2)
 })
 
+test('visual glide bridges large jumps and loop returns without changing saved cuts', () => {
+  const p = m.initialPattern()
+  assert.deepEqual(p.lanes.map(lane => lane.glide), [12, 0, 100, 100])
+  const lane = p.lanes[2]
+  Object.assign(lane, { key: 'vtChroma', low: 0, high: 200, length: 2 })
+  lane.values[0] = 0
+  lane.values[1] = 100
+  const sample = t => m.valueAt(lane, m.position(p, 120, t))
+  assert.deepEqual([0, 1, 2, 3, 4].map(i => sample(i / 16)), [200, 100, 0, 100, 200])
+  assert.equal(sample(.25 - 1e-6), sample(.25))
+  lane.glide = 0
+  assert.equal(m.readPattern(p).lanes[2].glide, 0)
+  assert.equal(sample(.25), 0)
+})
+
 test('physics samples a pattern without LFO routes and stops while paused', () => {
   const values = []
   const sim = { time: 0, signalTime: .1, paused: false,
