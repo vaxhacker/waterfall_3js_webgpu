@@ -178,6 +178,8 @@ if (balanceTest) {
   }))
   const branding = ['icon.svg', 'icon-180.png', 'social.jpg']
   const identity = await Promise.all(branding.map((file) => readFile('public/' + file)))
+  const intro = await readFile('public/intro.webm')
+  const preview = await readFile('public/preview.webp')
   // Hash the same serialized recordings and images we embed in offline.html.
   const audioJSON = JSON.stringify(audio)
   const archiveHTML = [...archive, ...minerals].map(item => item.tag).join('')
@@ -192,8 +194,8 @@ if (balanceTest) {
     .update(museumJSON)
     .update(await readFile('LICENSE'))
     .update(await readFile('public/THIRD-PARTY-NOTICES.txt'))
-    .update(await readFile('public/intro.webm'))
-    .update(await readFile('public/preview.webp'))
+    .update(intro)
+    .update(preview)
     .digest('hex')
     .slice(0, 16)
   await writeFile('dist/version.json', JSON.stringify(release))
@@ -202,12 +204,21 @@ if (balanceTest) {
     `<head><meta name="terrain-worker" content="${workerName}"><meta name="cascade-version" content="${release}">`,
   )
   await writeFile('dist/index.html', siteHTML.replace(marker, () => startup))
+  // The cover and two Lit stylesheets use the same poster. Give the
+  // standalone page one copy that also reaches the shadow roots.
+  const poster = (text) => text.replaceAll('url(preview.webp)', 'var(--offline-preview)')
+  const standalone = poster(html)
+    .replace('<style>', `<style>:root{--offline-preview:url(data:image/webp;base64,${preview.toString('base64')})}`)
+    .replace('href="icon.svg"', `href="data:image/svg+xml;base64,${identity[0].toString('base64')}"`)
+    .replace('href="icon-180.png"', `href="data:image/png;base64,${identity[1].toString('base64')}"`)
+  const app = poster(offline.outputFiles[0].text)
+    .replace('src="intro.webm"', `src="data:video/webm;base64,${intro.toString('base64')}"`)
   await writeFile(
     'dist/offline.html',
-    html.replace(
+    standalone.replace(
       marker,
       () =>
-        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}<script type="application/json" id="cascade-audio">${audioJSON}</script><script type="application/json" id="cascade-museum">${museumJSON}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
+        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}<script type="application/json" id="cascade-audio">${audioJSON}</script><script type="application/json" id="cascade-museum">${museumJSON}</script><script>${app.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
   await writeFile(
