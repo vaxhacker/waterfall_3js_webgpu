@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkPost(page) {
@@ -73,11 +73,10 @@ export async function checkPost(page) {
     await button((state ? 'Unpin ' : 'Pin ') + title).click()
     await button((state ? 'Pin ' : 'Unpin ') + title).click()
     await button(orbit ? 'LFO C · Real' : 'LFO A · Phase speed').click()
-    await toggleSidechain(button(orbit ? 'Sidechain · Orbit light' : 'Sidechain · Radial folds'))
-    const maps = await host.evaluate(el => el.maps.slice(-2))
-    assert.deepEqual(maps, orbit
-      ? [{ key: 'juliaX', bit: 4 }, { key: 'orbitLight', bit: 16 }]
-      : [{ key: 'demoRate', bit: 1 }, { key: 'demoFolds', bit: 16 }])
+    await checkSidechain(button(orbit ? 'Sidechain · Orbit light' : 'Sidechain · Radial folds'), orbit ? 'orbitLight' : 'demoFolds')
+    assert.deepEqual(await host.evaluate(el => el.maps.at(-1)), orbit
+      ? { key: 'juliaX', bit: 4 }
+      : { key: 'demoRate', bit: 1 })
     assert.equal(await writes(), count)
     const mix = await get(strength)
     const titleBefore = await picker.textContent()

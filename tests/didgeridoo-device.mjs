@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Exercise the real browser graph. Only offline nodes connect to this
@@ -232,11 +232,10 @@ export async function checkDidgeridoo(page) {
     assert.ok(hits[0][1].velocity < 0.35 && hits[1][1].velocity > 0.95)
     await button('Pin Vowel').click()
     await button('LFO D · Lips').click()
-    await toggleSidechain(button('Sidechain · Breath'))
+    await checkSidechain(button('Sidechain · Breath'), 'audioDidgeridooBreath')
     assert.deepEqual(await host.evaluate(el => el.events.slice(3)), [
       ['pin-setting', 'audioDidgeridooVowel'],
       ['map-lfo', { key: 'audioDidgeridooLips', bit: 8 }],
-      ['map-lfo', { key: 'audioDidgeridooBreath', bit: 16 }],
     ])
     assert.ok(await host.evaluate(el => el.writes.every(p => Object.keys(p).every(k => k.startsWith('audioDidgeridoo')))))
     assert.deepEqual(await host.evaluate(el => [el.settings.audioLevel, el.settings.audioTempo, el.settings.routes]), [26, 83, { audioDidgeridooLips: 2 }])

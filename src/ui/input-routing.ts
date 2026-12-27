@@ -5,7 +5,7 @@ import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { rangePosition } from '../sim/modulation'
 import { detectorLanes, firstSceneLane, scoreSource, sensorLabel } from '../sim/scene-signals'
-import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
+import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import type { Request } from '../sim/input-source'
 import { sliderLabel } from './catalog'
 
@@ -63,4 +63,14 @@ export function predict(base: Settings, key: Parameter, lane: number, amount: nu
     return Math.max(min, Math.min(max, step === 1 ? Math.round(result) : result))
   }
   return { quiet: project(0), peak: project(1) }
+}
+
+/** Preserve the last response on reconnect. Give new routes headroom. */
+export function newConnection(base: Settings, key: Parameter, lane: ChainLane | 0) {
+  const [, low, high] = controls[key]
+  const upper = base[key] > low + .77 * (high - low)
+  const saved = !!((base.routes[key] ?? 0) & 16) || base.routeAmounts[key]?.[16] !== undefined ||
+    base.routeRanges[key]?.[16] || base.chainLanes[key]
+  const amount = saved ? base.routeAmounts[key]?.[16] ?? 1 : upper !== (depthFor(base, lane) < 0) ? -.4 : .4
+  return { key, lane, amount, range: base.routeRanges[key]?.[16] }
 }

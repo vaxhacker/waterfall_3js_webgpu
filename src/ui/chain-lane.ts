@@ -1,9 +1,7 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { bassEdge, trebleEdge } from '../sim/music-bands'
-import { drumLanes } from '../sim/break-score'
-import { grainLanes } from '../sim/grain-score'
-import { firstSceneLane, isTrigger, isPictureLane, pictureSensors, pictureTarget, sceneSensors, scoreSource, sensorIndex, sensorLabel } from '../sim/scene-signals'
+import { firstSceneLane, isTrigger, isPictureLane, pictureSensors, sceneSensors, sensorIndex, sensorLabel } from '../sim/scene-signals'
 import type { ChainLane, Parameter } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { VisibleMeter } from './visible-meter'
@@ -23,26 +21,13 @@ const water = [
 ] as const
 const combined = ['Combined', 'Use the full detector. Water includes all enabled sources.'] as const
 
-/** Shared by the SC editor and the route list. When the source is
- * disconnected the paired names explain what reconnecting will do. */
+/** Mixer Glue listens to a detector directly, outside parameter mapping. */
 class LaneSelector extends LitElement {
   static override properties = {
-    field:{}, destination: {},
-    lane: { type: Number },
-    label: {},
-    compact: { type: Boolean },
-    detector: { type: Boolean },
-    picturesOnly: { type: Boolean },
-    choosing: { type: Boolean },
+    field: {}, lane: { type: Number },
   }
   declare field?: Parameter
-  declare destination?: Parameter
   declare lane?: ChainLane | -1
-  declare label: string
-  declare compact: boolean
-  declare detector: boolean
-  declare picturesOnly?: boolean
-  declare choosing?: boolean
   private chain?: Sidechain
   private refresh = () => this.requestUpdate()
 
@@ -87,18 +72,15 @@ class LaneSelector extends LitElement {
     const choices = [combined, ...(mode === 'Water' ? water : music)]
     const lane = this.lane ?? 0
     const [title, help] = choices[lane] ?? combined
-    const part = scoreSource(lane)
     const paired = !mode && water[lane - 1]
-    const hint = part ? `${part.name} · ${part.tip}` : lane === -1 ? 'Self · Listen to the stereo mix before gain reduction.'
+    const hint = lane === -1 ? 'Self · Listen to the stereo mix before gain reduction.'
       : lane >= firstSceneLane ? sensorLabel(lane) + ' · ' + sceneSensors[sensorIndex(lane)]!.tip +
         (isTrigger(lane) ? ' Trigger a fresh pulse with retrigger delay.' : ' Follow the continuous level.')
       : paired ? `${title} / ${paired[0]} · ${help} ${paired[1]}` : `${title} · ${help}`
     const option = (id: number, name: string) => html`<option value=${id}
-      ?disabled=${!this.detector && !this.choosing && isPictureLane(id) && (!this.destination || !pictureTarget(this.destination))}
       .selected=${live(lane === id)}>${name}</option>`
-    return html`<label class=${this.detector ? nothing : 'route-picker'}>
-      ${this.compact ? nothing : this.detector ? 'Key' : 'Source'}
-      <select data-setting=${this.field??nothing} class=${this.lane ? 'split' : ''} aria-label=${this.choosing ? 'Matrix source' : this.detector ? 'Bus glue key' : 'Sidechain source · ' + this.label}
+    return html`<label>Key
+      <select data-setting=${this.field??nothing} class=${this.lane ? 'split' : ''} aria-label="Bus glue key"
         aria-description=${hint} data-tip=${hint}
         @keydown=${(e: KeyboardEvent) => { if (e.key !== 'Escape') e.stopPropagation() }}
         @change=${(e: Event) => {
@@ -107,8 +89,8 @@ class LaneSelector extends LitElement {
           }))
         }}
       >
-        ${this.detector ? option(-1, 'Self') : nothing}
-        ${this.picturesOnly ? nothing : html`<optgroup label=${mode ? mode + ' input' : 'Selected input'}>
+        ${option(-1, 'Self')}
+        <optgroup label=${mode ? mode + ' input' : 'Selected input'}>
           ${choices.map(([name], i) => option(i, i && !mode ? name + ' / ' + water[i - 1]![0] : name))}
         </optgroup>
         <optgroup label="Scene · follow">
@@ -116,19 +98,13 @@ class LaneSelector extends LitElement {
         </optgroup>
         <optgroup label="Scene · trigger">
           ${physicalSensors.map(({ trigger }) => option(trigger, sensorLabel(trigger)))}
-        </optgroup>`}
+        </optgroup>
         <optgroup label="Synesthesia · follow">
           ${pictureSensors.map(({ level }) => option(level, sensorLabel(level)))}
         </optgroup>
         <optgroup label="Synesthesia · trigger">
           ${pictureSensors.map(({ trigger }) => option(trigger, sensorLabel(trigger)))}
         </optgroup>
-        ${!this.detector && !this.picturesOnly ? html`<optgroup label="Granular synth">
-          ${grainLanes.map(({ id, name }) => option(id, name))}
-        </optgroup>
-        <optgroup label="Drum pattern">
-          ${drumLanes.map(({ id, name }) => option(id, name))}
-        </optgroup>` : nothing}
       </select>
     </label>`
   }

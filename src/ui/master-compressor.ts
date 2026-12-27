@@ -126,7 +126,7 @@ export class MasterCompressor extends SettingsPanel {
         @power-change=${(e:CustomEvent<boolean>)=>this.power(e.detail)}>
         <div slot="modulation">${this.routing(k.audioGlueBypass,'Glue bypass')}</div>
         <div class="sidechain">
-          <chain-lane .field=${k.audioGlueSource} detector .lane=${source}
+          <chain-lane .field=${k.audioGlueSource} .lane=${source}
             @lane-change=${(e:CustomEvent<number>)=>{
               const step=detectorLanes.indexOf(e.detail)
               if(step>=0)this.tune({[k.audioGlueSource]:step})

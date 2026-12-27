@@ -107,3 +107,5 @@
 .amount .route-title .map.route-key { order: 1; padding: 0; min-height: 25px; }
 .amount route-range { margin-top: 5px; }
 .amount .links small { font-size: 11px; }
+:host([data-sc-target]) { outline:2px solid #80edd7; outline-offset:2px; cursor:crosshair; }
+:host([data-sc-target]) * { cursor:crosshair; }

@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** Every setting of the window, group by group, by the name on the page. */
@@ -223,13 +223,14 @@ export async function checkPanFord(page) {
     assert.deepEqual(await heard('route-amount'), [{ key: 'audioPanFordDepth', bit: 1, amount: -1 }])
     await page.keyboard.press('Escape')
     assert.equal(await line.locator('#amt').count(), 0)
-    await line.locator('[data-bit="16"]').click({ button: 'right' })
-    assert.deepEqual(await heard('map-lfo'), [{ key: 'audioPanFordDepth', bit: 16 }])
+    const routingEvents = () => host.evaluate(el => el.heard.splice(0).filter(([type]) => type === 'map-lfo' || type === 'route-amount'))
+    await checkSidechain(line.locator('[data-bit="16"]'), 'audioPanFordDepth', 'right')
+    assert.deepEqual(await routingEvents(), [])
     await host.getByRole('button', { name: 'Pin Depth' }).click()
     assert.deepEqual(await host.evaluate(el => el.pins), ['audioPanFordDepth'])
     await button('Kick, splash or LFO plays a note').click()
-    await toggleSidechain(line.locator('[data-bit="16"]'))
-    assert.deepEqual(await heard('map-lfo'), [{ key: 'audioPanFordStrike', bit: 16 }])
+    await checkSidechain(line.locator('[data-bit="16"]'), 'audioPanFordStrike')
+    assert.deepEqual(await routingEvents(), [])
 
     // The handles on the glass move the first note, its depth and the echo.
     await put({ audioPanFordEntry: 10, audioPanFordDepth: 50, audioPanFordTailDecay: 6, audioPanFordBars: 12, audioTempo: 96, audioPanFordNotes: 8, audioPanFordRest: 0 })

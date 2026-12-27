@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 const bodies = ['sun', 'moon', 'planet', 'B', 'C', 'lunar']
@@ -788,13 +788,13 @@ async function checkRouting(page) {
   const row = o.host.locator('parameter-routes')
   await row.getByRole('button', { name: /^Pin / }).click()
   await row.locator('button[data-bit="1"]').click()
-  await toggleSidechain(row.locator('button[data-bit="16"]'))
+  await checkSidechain(row.locator('button[data-bit="16"]'), 'orreryMoonMean')
   await exact('orreryRate', -.0017)
   await use('orreryTide')
   await row.locator('button[data-bit="4"]').click()
   assert.deepEqual(await o.signals(), [
     ['pin-setting', 'orreryMoonMean'], ['map-lfo', { key: 'orreryMoonMean', bit: 1 }],
-    ['map-lfo', { key: 'orreryMoonMean', bit: 16 }], ['map-lfo', { key: 'orreryTide', bit: 4 }],
+    ['map-lfo', { key: 'orreryTide', bit: 4 }],
   ])
   await o.host.evaluate(el => {
     el.settings = { ...el.settings, routes: { orreryMoonMean: 1, orreryTide: 4 } }

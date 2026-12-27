@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -169,11 +169,11 @@ export async function checkFalls(page) {
     assert.match(await host.locator('.period').textContent(), /Raise swell/)
     assert.match(await trace(), /^M0 0\.00(L\d+ 0\.00)+$/)
     for (const name of ['Pin Low roar', 'LFO A · Fine spray']) await button(name).click()
-    await toggleSidechain(button('Sidechain · Bubble density'))
+    await checkSidechain(button('Sidechain · Bubble density'), 'audioDrops')
     await button('Pin Wave period').click()
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioRoar'], ['map-lfo', { key: 'audioSpray', bit: 1 }],
-      ['map-lfo', { key: 'audioDrops', bit: 16 }], ['pin-setting', 'audioCycle'],
+      ['pin-setting', 'audioCycle'],
     ])
     assert.deepEqual(await host.evaluate(el => el.polls), [])
 

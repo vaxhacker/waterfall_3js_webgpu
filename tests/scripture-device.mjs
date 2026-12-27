@@ -53,6 +53,9 @@ export async function checkScripture(page) {
       ui.base = ui.settings = applyPatch(ui.settings,e.detail)
       ui.voice?.update(ui.settings,ui.ctx.currentTime)
     })
+    ui.addEventListener('route-amount', ({ detail }) => {
+      ui.base = ui.settings = { ...ui.settings, ...window.model.editMapping(ui.settings, detail) }
+    })
     ui.addEventListener('map-lfo', e => {
       const {key,bit} = e.detail
       const routes = {...ui.settings.routes}
@@ -180,9 +183,9 @@ export async function checkScripture(page) {
     await cue.press('ArrowRight')
     assert.equal(await host.evaluate(el=>el.settings.audioScriptureCue),1)
     const mapCue = panel.getByRole('button',{name:'Sidechain · Cue ↑ 50%'})
-    await toggleSidechain(mapCue)
+    await toggleSidechain(mapCue, 'audioScriptureCue')
     assert.equal(await mapCue.getAttribute('aria-pressed'),'true')
-    await toggleSidechain(mapCue)
+    await toggleSidechain(mapCue, 'audioScriptureCue')
     await collection.selectOption('3')
     assert.ok(await panel.locator('.cut').count()>=2)
     await panel.getByRole('radio',{name:/All the rivers/}).check()
@@ -232,9 +235,9 @@ export async function checkScripture(page) {
     await panel.getByLabel('Echo width · left').press('End')
     assert.equal(await panel.getByLabel('Echo width · right').inputValue(),'160')
     const route = panel.getByRole('button',{name:'Sidechain · Starting phrase'})
-    await toggleSidechain(route)
+    await toggleSidechain(route, 'audioScriptureCut')
     assert.equal(await route.getAttribute('aria-pressed'),'true')
-    await toggleSidechain(route)
+    await toggleSidechain(route, 'audioScriptureCut')
     assert.equal(await route.getAttribute('aria-pressed'),'false')
     const pin = panel.getByRole('button',{name:/pin Starting phrase/i})
     const initial = await pin.getAttribute('aria-pressed')

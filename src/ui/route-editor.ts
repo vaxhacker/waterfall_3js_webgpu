@@ -23,12 +23,11 @@ const editors = new WeakMap<object, Map<string, ReturnType<typeof editorState>>>
 export abstract class RouteEditor extends SettingsPanel {
   static override properties: PropertyDeclarations = {
     paused: { type: Boolean }, playing: { type: Boolean }, owner: { attribute: false },
-    detail: { state: true }, version: { state: true },
+    version: { state: true },
   }
   declare paused: boolean
   declare playing: boolean
   declare owner?: object
-  declare protected detail: boolean
   declare protected version: number
   protected chain?: Sidechain
   protected editor = editorState()
@@ -89,7 +88,6 @@ export abstract class RouteEditor extends SettingsPanel {
       this.editor = tools.get(this.localName) ?? editorState()
       tools.set(this.localName, this.editor)
       editors.set(owner, tools)
-      this.detail = false
     }
   }
   protected escape() { return false }

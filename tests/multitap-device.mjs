@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // A deterministic meter drives the visual test. The separate offline
@@ -175,10 +175,10 @@ export async function checkMultitapDevice(page, bundle) {
     assert.equal(await read('audioReturnEchoTap6Spacing'), 3)
     for (const source of ['LFO A', 'LFO B', 'LFO C', 'LFO D'])
       await button(`${source} · Timing`).click()
-    await toggleSidechain(button('Sidechain · Timing'))
+    await checkSidechain(button('Sidechain · Timing'), 'audioReturnEchoTap6Timing')
     await button('Pin Timing').click()
     assert.deepEqual(await panel.evaluate(el => el.commands), [
-      ...[1, 2, 4, 8, 16].map(bit => ['map-lfo', { key: 'audioReturnEchoTap6Timing', bit }]),
+      ...[1, 2, 4, 8].map(bit => ['map-lfo', { key: 'audioReturnEchoTap6Timing', bit }]),
       ['pin-setting', 'audioReturnEchoTap6Timing'],
     ])
     await field('Draw lane').selectOption({ label: 'Level' })

@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import { addEffect } from './rack-ui.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -193,8 +193,8 @@ export async function checkEqPanel(page) {
   await press('Undo EQ edit')
   assert.equal(await read('audioEqSideDHz'), 3101)
   assert.equal(await read('audioEqSideDGain'), 2.5)
-  await toggleSidechain(eq.getByRole('button', { name: 'Sidechain · Q', exact: true }))
-  assert.deepEqual(await page.evaluate(() => window.eqCheck.route), { key: 'audioEqSideDQ', bit: 16 })
+  await checkSidechain(eq.getByRole('button', { name: 'Sidechain · Q', exact: true }), 'audioEqSideDQ')
+  assert.equal(await page.evaluate(() => window.eqCheck.route), undefined)
   await eq.getByLabel('Band 4 filter').selectOption({ label: 'Notch' })
   assert.equal(await read('audioEqSideDType'), 3)
   assert.equal(await slider('Gain').count(), 0)
@@ -259,8 +259,8 @@ export async function checkEqPanel(page) {
   assert.equal(await read('audioEqSideAQ'), .75)
   assert.equal(await slider('Q').count(), 1)
   assert.equal(await slider('Gain').count(), 0)
-  await toggleSidechain(eq.getByRole('button', { name: 'Sidechain · Q', exact: true }))
-  assert.deepEqual(await page.evaluate(() => window.eqCheck.route), { key: 'audioEqSideAQ', bit: 16 })
+  await checkSidechain(eq.getByRole('button', { name: 'Sidechain · Q', exact: true }), 'audioEqSideAQ')
+  assert.equal(await page.evaluate(() => window.eqCheck.route), undefined)
   await press('Undo EQ edit')
   await controls.nth(3).press('Shift+ArrowUp')
   assert.equal(await read('audioEqSideDGain'), 1.6)

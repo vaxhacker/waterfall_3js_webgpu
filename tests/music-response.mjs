@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { changeSource } from './sidechain-browser.mjs'
 
 export async function checkMusicResponse(page) {
   const bank = page.locator('music-response')
@@ -81,17 +82,20 @@ export async function checkMusicResponse(page) {
   assert.deepEqual(await read(), before)
   assert.equal(await page.locator('chain-meters meter').count(), 3)
   await side.getByRole('button',{name:'Sens0R matrix ↗'}).click()
-  const matrix = page.locator('sensor-studio')
-  await matrix.getByRole('button',{name:'Edit Spray connection'}).click()
-  const lane = page.getByRole('combobox', { name: 'Sidechain source · Spray', exact: true })
-  await lane.selectOption({ label: 'Treble' })
+  const sensor = page.locator('sensor-studio')
+  const matrix = sensor.locator('input-targets[matrix]')
+  const edit = matrix.getByRole('button', { name: 'Edit Spray connection' })
+  await edit.click()
+  await changeSource(matrix, 3, 'Input')
   assert.equal((await read()).lanes.spray, 3)
   assert.deepEqual((await read()).amounts, before.amounts)
-  await lane.selectOption({ label: 'Combined' })
+  await changeSource(matrix, 0, 'Input')
   assert.deepEqual(await read(), before)
   assert.ok(await page.locator('side-chain').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
-  await matrix.getByRole('button',{name:/Back to targets/}).click()
-  await matrix.evaluate(el => el.remove())
+  await matrix.getByLabel('Sidechain amount · Spray', { exact: true }).press('Escape')
+  assert.equal(await matrix.locator('sidechain-fields').count(), 0)
+  assert.ok(await edit.evaluate(el => el.matches(':focus')))
+  await sensor.evaluate(el => el.remove())
   await tab('Response')
   await bank.evaluate((el) => el.addEventListener('play-tour', ({ detail }) => {
     window.played = [detail.name, detail.cues.length, detail.openMacros]

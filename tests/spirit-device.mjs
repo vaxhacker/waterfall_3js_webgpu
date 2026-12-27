@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function renderRadio(page) {
@@ -208,7 +208,7 @@ export async function checkSpirit(page) {
     assert.equal(await read('audioSpiritTune'), 6050)
     await button('Pin Tune').click()
     await button('LFO B · Hold tuning').click()
-    await toggleSidechain(button('Sidechain · Drift'))
+    await checkSidechain(button('Sidechain · Drift'), 'audioSpiritDrift')
     await slider('Level').press('ArrowRight')
     assert.equal(await read('audioSpirit'), 1)
     assert.match(await status(), /Audio stopped/)
@@ -252,7 +252,6 @@ export async function checkSpirit(page) {
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioSpiritTune'],
       ['map-lfo', { key: 'audioSpiritHold', bit: 2 }],
-      ['map-lfo', { key: 'audioSpiritDrift', bit: 16 }],
     ])
     console.log('SP1R1TB0X presets, tuning, hold, brackets, live meter, routes and narrow layouts passed')
   } finally {

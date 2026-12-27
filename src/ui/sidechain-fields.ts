@@ -1,60 +1,153 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
-import { isTrigger, isPictureLane, pictureTarget, scoreSource, sensorIndex, sceneSensors } from '../sim/scene-signals'
-import { depthFor, display, predict } from './input-routing'
+import { logarithmicDial } from '../sim/dials'
+import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
+import { isTrigger, scoreSource, sensorIndex } from '../sim/scene-signals'
+import type { Sidechain } from '../sim/sidechain'
+import { children, depthFor, display, newConnection, predict, signalName, targetLabel } from './input-routing'
 import { foundation } from './foundation'
+import { emit } from './events'
+import { VisibleMeter } from './visible-meter'
+import panel from './styles/route-panel.css'
 import './route-amount'
-import './chain-lane'
+import './route-sources'
 import './route-range'
 
 export type SidechainValue = { lane: ChainLane | 0; amount: number; range: RouteRange | undefined }
 
-/** One controlled editor for every surface. The owner decides whether
- * this is a preview or a live edit and owns the scene's undo history. */
+export function reading(chain: Sidechain | undefined, lane: number, base: Settings) {
+  const score = scoreSource(lane)
+  if (score) {
+    const tick = chain?.readTick()
+    return { input: undefined, level: tick === undefined ? undefined : score.signal(base, tick, score.id) }
+  }
+  const index = sensorIndex(lane)
+  if (index >= 0) {
+    const sensor = chain?.sensorReading(index)
+    return { input: sensor?.input, level: isTrigger(lane) ? sensor?.trigger : sensor?.level }
+  }
+  const source = chain?.mode ? lane ? chain.lanes?.[lane - 1] : chain : undefined
+  return { input: source?.input, level: source?.level }
+}
+
+export const measured = (v?: number) => v === undefined ? '—' : Math.round(v * 100) + '%'
+
+/** The socket and expanded matrix row edit the same saved assignment. */
 export class SidechainFields extends LitElement {
   static override properties = {
-    param: {}, label: {}, base: { attribute: false }, value: { attribute: false }, picturesOnly: { type: Boolean },
+    param: {}, label: {}, base: { attribute: false }, value: { attribute: false }, inline: { type: Boolean },
+    active: { type: Boolean }, changing: { state: true },
   }
   declare param: Parameter
   declare label: string
   declare base: Settings
   declare value: SidechainValue
-  declare picturesOnly?: boolean
-  static override styles = [...foundation, css`
-    :host { display: grid; gap: 6px; min-width: 0; color: inherit; font: inherit; }
-    output { white-space: normal; font: 600 11px/1.4 ui-monospace, monospace; color: #d4e4ee; }
-    small { font: inherit; opacity: .85; }
+  declare active: boolean
+  declare inline: boolean
+  declare private changing: boolean
+  private chain?: Sidechain
+  private readLive?: (key: Parameter) => number
+  static override styles = [...foundation, panel, css`
+    :host { display:grid; gap:7px; min-width:0; color:inherit; font:inherit; }
+    .source-info { display:flex; gap:6px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+    b { color:#80edd7; overflow-wrap:anywhere; }
+    small { color:#c2d4df; line-height:1.35; }
+    output { font:600 11px/1.4 ui-monospace,monospace; color:#ffe0a3; }
+    summary { cursor:pointer; padding:6px 0; color:#91ece0; font-weight:600; }
+    .envelope { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(114px,100%),1fr)); gap:6px 12px; }
+    label { display:grid; gap:3px; }
+    input { width:100%; min-width:0; accent-color:#80edd7; margin:0; }
+    .travel { height:7px; position:relative; margin:6px 3px 2px; background:#273b41; border-radius:2px; }
+    .travel span { position:absolute; height:100%; background:#32736d; }
+    .travel i { position:absolute; width:2px; background:#dae3ef; height:11px; top:-2px; }
+    .travel i:last-child { width:5px; background:#ffc367; border-radius:2px; margin-left:-2px; }
+    .readout { background:#0b1115; padding:6px; border-radius:4px; font-variant-numeric:tabular-nums; }
   `]
-
+  constructor() {
+    super()
+    new VisibleMeter(this, 100, () => this.active && !this.inline && !!this.chain)
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    emit(this, 'get-chain', (chain: Sidechain) => { this.chain = chain })
+    if (!this.inline) emit(this, 'read-destination', (read: (key: Parameter) => number) => { this.readLive = read })
+  }
   async focusAmount() {
     await this.updateComplete
-    this.renderRoot.querySelector<HTMLElement>('route-amount')?.focus()
+    const target = this.renderRoot.querySelector<HTMLElement>('route-amount') ??
+      this.renderRoot.querySelector<HTMLElement>('button,route-sources')
+    if (target instanceof LitElement) await target.updateComplete
+    if (!target?.isConnected) return
+    if (target.localName === 'route-sources') target.shadowRoot?.querySelector<HTMLButtonElement>('button[aria-pressed=true]')?.focus({ preventScroll: true })
+    else target.focus({ preventScroll: true })
   }
   private change(delta: Partial<SidechainValue>) {
-    const next = { ...this.value, ...delta }
-    if (isPictureLane(next.lane) && !pictureTarget(this.param)) return
-    this.dispatchEvent(new CustomEvent('sc-edit', { detail: next }))
+    this.dispatchEvent(new CustomEvent('sc-edit', { detail: { ...this.value, ...delta } }))
+  }
+  private travel(quiet: number, peak: number, live: number) {
+    const [, min, max] = controls[this.param]
+    const position = (value: number) => 100 * (logarithmicDial(this.param)
+      ? Math.log(value/min) / Math.log(max/min) : (value-min)/(max-min))
+    const a = position(quiet), b = position(peak)
+    return html`<div class="travel" aria-hidden="true" data-tip="White mark is the base. Gold follows the live value. The band shows this route alone.">
+      <span style=${'left:' + Math.min(a,b) + '%;width:' + Math.abs(a-b) + '%'}></span>
+      <i style=${'left:' + position(this.base[this.param]) + '%'}></i>
+      <i style=${'left:' + position(live) + '%'}></i>
+    </div>`
+  }
+  private envelope(lane: number) {
+    if (scoreSource(lane)) return html`<small>Timing follows the pattern.</small>`
+    const scene = sensorIndex(lane) >= 0
+    const keys: Parameter[] = scene ? isTrigger(lane)
+      ? ['sceneThreshold','sceneCooldown','sceneDecay'] : ['sceneAttack','sceneRelease']
+      : ['chainAttack','chainHold','chainRelease','chainAdsr',...(this.base.chainAdsr
+        ? ['chainThreshold','chainDecay','chainSustain'] as const : [])]
+    return html`<details><summary>Envelope · shared by ${scene ? 'scene and color' : 'input'} routes</summary>
+      <div class="envelope">${keys.map(key => {
+        const [name,min,max,step] = controls[key]
+        return html`<label>${name} · ${display(key,this.base[key])}
+          <input type="range" aria-label=${name} min=${min} max=${max} step=${step} .value=${String(this.base[key])}
+            @input=${(e: Event) => emit(this,'tune',{ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+        </label>`
+      })}</div></details>`
   }
   protected override render() {
-    const { param: key, label, base } = this
+    const { param: key, label, base, chain } = this
     const { lane, amount, range } = this.value
-    const blocked = isPictureLane(lane) && !pictureTarget(key)
-    const depth = depthFor(base, lane)
-    const { quiet, peak } = predict(base, key, lane, amount, range)
-    const sensor = sceneSensors[sensorIndex(lane)]
-    const clock = isTrigger(lane) && !isPictureLane(lane) && key === 'audioSynth' && amount > 0
-    const tip = clock ? 'This trigger also advances the Synth score.' : scoreSource(lane)?.tip ?? sensor?.tip
-    return html`<chain-lane .label=${label} .destination=${key} .lane=${lane} .picturesOnly=${this.picturesOnly}
-        @lane-change=${(e: CustomEvent<ChainLane | 0>) => this.change({ lane: e.detail })}></chain-lane>
-      ${blocked ? html`<small role="status">Choose a visual control, water sound or effect for this color.</small>`
-        : html`${tip ? html`<small>${tip}</small>` : nothing}
-          <route-amount .label=${'Sidechain amount · ' + label} .amount=${amount}
-            @edit-amount=${(e: CustomEvent<number>) => this.change({ amount: e.detail })}></route-amount>
-          <output>Quiet ${display(key, quiet)} → peak ${display(key, peak)} · depth ${depth}%</output>
-          ${quiet === peak ? html`<small>${!depth ? 'Shared depth is zero.' : !amount ? 'Amount is zero.' : 'No travel. Try another direction or a wider range.'}</small>` : nothing}
-          ${range ? html`<small>A silent source can hold an endpoint while this connection is active.</small>` : nothing}
-          <route-range mic .param=${key} .range=${range} .depth=${depth}
-            @edit-range=${(e: CustomEvent<RouteRange | null>) => this.change({ range: e.detail ?? undefined })}></route-range>`}`
+    const source = signalName(lane,chain?.mode)
+    const depth = depthFor(base,lane)
+    const { quiet, peak } = predict(base,key,lane,amount,range)
+    const { input, level } = reading(chain,lane,base)
+    const live = this.readLive?.(key)
+    const moved = children(base,key)
+    const saved = base.chainLanes[key] || range || base.routeAmounts[key]?.[16] !== undefined
+    return html`${this.active ? html`<div class="source-info"><b>${source}</b>
+      <button class="route-key" aria-expanded=${!!this.changing} @click=${() => { this.changing = !this.changing }}>Change source</button></div>`
+      : html`<b>No sidechain attached</b>
+        ${saved ? html`<button class="route-key" @click=${() => this.change({})}>Reconnect ${source} · ${Math.round(amount*100)}%</button>` : nothing}
+        <small>Click a source to connect it to ${label}.</small>`}
+      ${!this.active || this.changing ? html`<route-sources .mode=${chain?.mode} .destination=${key}
+        .lane=${this.active ? lane : undefined} @lane-change=${(e: CustomEvent<ChainLane | 0>) => {
+          this.changing = false
+          this.change(newConnection(base,key,e.detail))
+          void this.updateComplete.then(() => this.focusAmount())
+        }}></route-sources>` : nothing}
+      ${this.active ? html`
+        ${this.inline ? nothing : html`<div class="readout">
+          ${scoreSource(lane) ? 'Pattern' : 'Reading ' + measured(input) + ' → ' + (isTrigger(lane) ? 'Trigger' : 'Envelope')} ${measured(level)}
+          <br>Base ${display(key,base[key])}${live === undefined ? '' : ' → Live ' + display(key,live)}
+          ${live === undefined ? nothing : this.travel(quiet,peak,live)}
+        </div>
+        <route-amount .label=${'Sidechain amount · ' + label} .amount=${amount}
+          @edit-amount=${(e: CustomEvent<number>) => this.change({ amount: e.detail })}></route-amount>`}
+        <output>Quiet ${display(key,quiet)} → peak ${display(key,peak)} · depth ${depth}%</output>
+        ${!scoreSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Waiting for input.</small>` : nothing}
+        ${quiet === peak ? html`<small>${!depth ? 'Shared depth is zero.' : !amount ? 'Amount is zero.' : 'No travel. Reverse the amount or widen the range.'}</small>` : nothing}
+        ${moved.length ? html`<small>Macro moves ${moved.map(k => targetLabel(base,k)).join(', ')}.</small>` : nothing}
+        ${this.envelope(lane)}
+        <route-range mic .param=${key} .range=${range} .depth=${depth}
+          @edit-range=${(e: CustomEvent<RouteRange | null>) => this.change({ range: e.detail ?? undefined })}></route-range>
+        ${range ? html`<small>Silence can hold an endpoint.</small>` : nothing}
+      ` : nothing}`
   }
 }
 customElements.define('sidechain-fields', SidechainFields)

@@ -282,6 +282,11 @@ export async function checkTabInput() {
     assert.equal(state.mode, 'Water')
     assert.equal(await page.evaluate(() => [...window.panel.renderRoot.querySelector('#targets').childNodes]
       .filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.data.trim()).join('')), '')
+    const matrix = side.locator('input-targets[matrix]')
+    assert.equal(await matrix.count(), 1)
+    await matrix.locator('#add').waitFor()
+    assert.equal(await matrix.locator('select, input[type=search]').count(), 0)
+    assert.equal(await matrix.locator('[data-edit="spray"]').count(), 1)
     assert.equal(state.live, 0)
     assert.equal((await report()).mic.length, 0)
     await button('Disconnect input').click()

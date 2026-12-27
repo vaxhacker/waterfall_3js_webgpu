@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // Exercise the optical instrument itself, including a pixel check at the
@@ -176,7 +176,7 @@ export async function checkGallium(page) {
     assert.equal(await read('metalNeck'), .55)
     await button('Pin Beading').click()
     await button('LFO A · Beading').click()
-    await toggleSidechain(button('Sidechain · Length'))
+    await checkSidechain(button('Sidechain · Length'), 'dropAspect')
     const frame = () => device.evaluate(el => {
       const r = el.shadowRoot
       return [el.offsetHeight, r.querySelector('gallium-drop').offsetHeight,
@@ -190,7 +190,7 @@ export async function checkGallium(page) {
     assert.deepEqual(await frame(), closed)
     assert.deepEqual(await device.evaluate(el => el.links), [
       ['pin-setting', 'metalNeck'], ['map-lfo', {key: 'metalNeck', bit: 1}],
-      ['map-lfo', {key: 'dropAspect', bit: 16}], ['map-lfo', {key: 'metalSpread', bit: 4}],
+      ['map-lfo', {key: 'metalSpread', bit: 4}],
     ])
     await set({routes: {metalNeck: 1}}, {metalNeck: 1.5})
     assert.equal(await read('metalNeck'), .55)

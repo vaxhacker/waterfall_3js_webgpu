@@ -3,6 +3,7 @@ import { atTime, liveOffset, tourTiming } from './sim/tour-timing'
 import './ui/event-capture'
 import { toolPointer } from './ui/tool-pointer'
 import { waitPointer } from './ui/wait-pointer'
+import { ClickMapping } from './ui/click-mapping'
 import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
@@ -2043,6 +2044,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.clicked = e.composedPath().find(node => node instanceof HTMLButtonElement)
     }, { capture: true })
     this.addEventListener('tour-saved', (e) => this.tourSaved((e as CustomEvent<Tour>).detail))
+    this.addEventListener('read-destination', e => {
+      const receive = (e as CustomEvent<(read: (key: Parameter) => number) => void>).detail
+      receive(key => this.lab.crossfader ? modulate(this.editable,this.lab.sim.signalTime,this.lab.chain)[key] : this.lab.glance[key])
+    })
     this.addEventListener('get-chain', (e) => {
       const receive = (e as CustomEvent<(chain: Lab['chain']) => void>).detail
       receive(this.lab.chain)
@@ -2777,6 +2782,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.sim.sendSurge(detail.across, detail.size, this.editable)
     this.lab.invalidate()
   }
+  private readonly clickMapping = new ClickMapping(this, () => this.sceneOwner, () => this.editable,
+    patch => this.change(new CustomEvent('tune',{detail:patch})))
   private routeAmount = (event: CustomEvent<MappingEdit>, bank?: SceneSlot) => {
     const detail = editRoute(bank?.settings ?? this.editable, event.detail)
     if (bank) return this.tuneMixer(bank, detail)
@@ -3742,6 +3749,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
         @unpin=${this.unpin}></scene-probe>` : nothing}
       ${lab.chain.mode ? html`<button class="glass disconnect" aria-label="Disconnect sidechain" @click=${() => lab.chain.disconnect()}>● ${lab.chain.mode} · Disconnect</button>` : nothing}
+      ${this.clickMapping.render()}
       <release-notice
         .broadcast=${this.broadcast}
         .snapshot=${this.session}

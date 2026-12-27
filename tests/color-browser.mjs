@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { openSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function checkMaterialPreparation(page) {
@@ -715,17 +715,22 @@ export async function checkColorWindow(page) {
   await button('Disconnect').click()
   assert.equal((await values('routes'))[0].eq6Shift, undefined)
   const matrix = app.locator('studio-window#sensor')
-  const target = matrix.locator('input-targets[matrix]')
-  await toggleSidechain(button('Sidechain · Hue shift'))
-  await target.getByRole('button', { name: /^Add .* connection$/ }).waitFor()
-  assert.equal((await values('routes'))[0].eq6Shift, undefined, 'opening the matrix previews the connection')
-  await target.getByRole('button', { name: /^Add .* connection$/ }).click()
-  assert.equal((await values('routes'))[0].eq6Shift & 16, 16)
-  await matrix.getByRole('button', { name: 'Close Sens0R' }).click()
-  await toggleSidechain(button('Sidechain · Hue shift'))
-  await target.getByRole('button', { name: /^Remove .* connection$/ }).click()
+  const socket = button('Sidechain · Hue shift')
+  const sc = await openSidechain(socket, 'eq6Shift')
+  assert.equal(await matrix.isVisible(), false)
   assert.equal((await values('routes'))[0].eq6Shift, undefined)
-  await matrix.getByRole('button', { name: 'Close Sens0R' }).click()
+  await sc.getByRole('button', { name: 'Input', exact: true }).click()
+  assert.equal((await values('routes'))[0].eq6Shift, undefined)
+  await sc.locator('button[data-lane="0"]').click()
+  await sc.locator('route-amount').waitFor()
+  assert.equal((await values('routes'))[0].eq6Shift & 16, 16)
+  await sc.locator('route-amount').getByRole('slider').press('Escape')
+  await sc.waitFor({ state: 'hidden' })
+  const activeSC = await openSidechain(socket, 'eq6Shift')
+  assert.equal((await values('routes'))[0].eq6Shift & 16, 16)
+  await activeSC.getByRole('button', { name: 'Disconnect', exact: true }).click()
+  assert.equal((await values('routes'))[0].eq6Shift, undefined)
+  assert.equal(await matrix.isVisible(), false)
   console.log('Color search and signal routing passed')
   await search.fill('')
   await explorer.click()

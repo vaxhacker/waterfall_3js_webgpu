@@ -72,9 +72,17 @@ export class MusicResponse extends SettingsPanel {
     const base = this.base
     const current = detectors.find(r => matchesRecipe(base, r.detector!.patch))
     const selected = this.state.selected
-    const shown = groups.filter(name => (name === 'Water and scene') === !!this.sensor)
-    return html`${!this.sensor ? html`<div class="line"><strong>Response</strong><small>Detector · ${current?.name ?? (matchesRecipe(base, detectorDefaults) ? 'Default' : 'Custom')}</small></div>` : nothing}
-      <label class="route-picker">${this.sensor ? 'Route preset' : 'Response preset'}
+    if (this.sensor) return html`<details>
+      <summary>Route presets</summary>
+      <div class="suggestions">${responses.filter(r => r.group === 'Water and scene').map(r =>
+        html`<button class="route-key" aria-pressed=${selected === r}
+          @click=${() => this.show(selected === r ? '' : r.name)}>${r.name}</button>`)}
+      </div>
+      ${selected ? this.plan(selected) : nothing}
+    </details>`
+    const shown = groups.filter(name => name !== 'Water and scene')
+    return html`<div class="line"><strong>Response</strong><small>Detector · ${current?.name ?? (matchesRecipe(base, detectorDefaults) ? 'Default' : 'Custom')}</small></div>
+      <label class="route-picker">Response preset
         <select aria-label="Response preset" aria-description="Review suggested changes before adding or replacing routes."
           @change=${(e: Event) => this.show((e.currentTarget as HTMLSelectElement).value)}>
           <option value="" .selected=${!selected}>Choose a response…</option>
@@ -83,11 +91,11 @@ export class MusicResponse extends SettingsPanel {
         </select>
       </label>
       ${selected ? this.plan(selected) : nothing}
-      ${!this.sensor ? html`<section>
+      <section>
         <strong>Music tour</strong>
         <small>Loads seven scenes. Macro 1 adjusts intensity. The current input stays connected.</small>
         <button @click=${() => emit(this, 'play-tour', musicTour)}>Play ${musicTour.name}</button>
-      </section>` : nothing}`
+      </section>`
   }
 }
 customElements.define('music-response', MusicResponse)
