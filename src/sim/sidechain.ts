@@ -299,6 +299,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     readonly base?: () => Settings,
     private readonly arriving?: () => Settings | undefined,
     readonly readTick: () => number | undefined = () => undefined,
+    readonly readSignalTime?: () => number,
   ) {
     super()
   }

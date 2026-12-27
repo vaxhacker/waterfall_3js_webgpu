@@ -4,7 +4,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { toneAmount } from '../sim/water-response'
 import { sensors } from '../sim/environmental-water'
 import { impactPresets } from '../sim/sidechain-design'
-import { isPictureLane, isTrigger, pictureSensors, sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
+import { envelopeOutputs, isPictureLane, isTrigger, pictureSensors, sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
 import type { Parameter, Settings } from '../sim/settings'
 import { advice } from './advice'
 import { emit } from './events'
@@ -166,6 +166,15 @@ export class SensorStudio extends RouteEditor {
     </header>
     ${pickup && (busy || connected) ? html`<div class="warning">${tip}</div>` : nothing}`
   }
+  private outputs() {
+    return html`<h3>ADSR <span>Use an envelope in Matrix</span></h3>
+      <div class="outputs">${envelopeOutputs.map(({id,channel}) => html`
+        <button class="link" aria-label=${'Use ADSR ' + channel + ' in Matrix'} @click=${async () => {
+          this.selectView('Matrix')
+          await this.updateComplete
+          await this.targets?.prepareEnvelope(id)
+        }}>${channel} ↗</button>`)}</div>`
+  }
   private signals() {
     return html`<h3>Level <span>Shared by scene and picture readings</span></h3>
     <div class="follow">
@@ -299,7 +308,8 @@ export class SensorStudio extends RouteEditor {
           ${keyed(this.editor, this.links())}
           ${this.setup ? nothing : html`<div class="deck timing">
             <details><summary>Level and trigger settings</summary>
-              <div class="timing-controls">${keyed(this.editor, this.signals())}</div>
+              <div class="timing-controls">${keyed(this.editor, this.signals())}
+                ${this.view === 'Signals' ? this.outputs() : nothing}</div>
             </details>
           </div>`}
         </div>`}

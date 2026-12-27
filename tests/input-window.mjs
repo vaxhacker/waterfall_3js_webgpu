@@ -490,3 +490,54 @@ export async function checkQuickSource(app, page) {
   assert.deepEqual(await state(),kick)
   console.log('Quick Source, fixed base, immediate reassignment, Matrix handoff and Undo passed')
 }
+
+export async function checkEnvelopeOutput(app,page) {
+  const sensor = app.locator('studio-window#sensor')
+  const grid = sensor.locator('input-targets')
+  const read = () => app.evaluate(el => {
+    const s = el.editable
+    return { lane:s.chainLanes.audioSynthTone, mask:s.routes.audioSynthTone ?? 0,
+      attack:s.attackA, loop:s.loopA, clock:s.lfoClock.triggers[0], oscillator:s.envelopeA, amount:s.routeAmounts.audioSynthTone?.[16] }
+  })
+  await launcher(app).choose('sensor')
+  const start = await read()
+  const outputs = sensor.getByRole('button',{name:'Use ADSR A in Matrix',exact:true})
+  assert.equal(await outputs.isVisible(),false)
+  await sensor.locator('summary').filter({hasText:'Level and trigger settings'}).click()
+  await outputs.click()
+  const map = grid.getByRole('button',{name:'Map ADSR A',exact:true})
+  await map.waitFor()
+  assert.deepEqual(await read(),start)
+  await map.click()
+  await app.locator('.sc-mapping').getByText('Mapping ADSR A',{exact:true}).waitFor()
+  await page.keyboard.press('Escape')
+  await grid.locator('#browse').click()
+  const search = grid.getByRole('combobox',{name:'Search settings or apps'})
+  await search.fill('Filter peak')
+  await search.press('Enter')
+  const editor = grid.locator('sidechain-fields')
+  await editor.getByRole('img',{name:'ADSR A output'}).waitFor()
+  const attached = await read()
+  assert.equal(attached.lane,44)
+  assert.equal(attached.oscillator,start.oscillator)
+  assert.equal(await grid.getByText(/Input disconnected/).count(),0)
+  await editor.getByRole('button',{name:'Use ADSR B',exact:true}).click()
+  assert.deepEqual(await read(),{...attached,lane:45})
+  await sensor.getByRole('button',{name:'Undo Edit Filter peak'}).click()
+  assert.deepEqual(await read(),attached)
+  await editor.getByRole('slider',{name:'Attack',exact:true}).press('ArrowRight')
+  assert.ok((await read()).attack > start.attack)
+  await editor.getByRole('button',{name:'Loop',exact:true}).click()
+  assert.equal((await read()).loop,!start.loop)
+  const time = await app.evaluate(el => {
+    el.lab.sim.advance(.2,el.editable)
+    return el.lab.sim.signalTime
+  })
+  assert.ok(time > 0)
+  await editor.getByRole('button',{name:'Retrigger',exact:true}).click()
+  assert.equal((await read()).clock,time)
+  assert.equal((await read()).oscillator,start.oscillator)
+  await sensor.getByRole('button',{ name:/^Undo / }).click()
+  assert.equal((await read()).loop,start.loop)
+  console.log('Hidden ADSR output, map, search, undo, stage editing, loop and retrigger passed')
+}

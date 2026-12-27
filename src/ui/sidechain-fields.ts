@@ -3,7 +3,9 @@ import lcd from './styles/route-display.css'
 import { css, html, LitElement, nothing } from 'lit'
 import { logarithmicDial } from '../sim/dials'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
-import { isTrigger, scoreSource, sensorIndex } from '../sim/scene-signals'
+import { envelopeLevel } from '../sim/modulation'
+import { envelopeScreen } from './lfo-scope'
+import { envelopeOutputs, envelopeSource, isTrigger, scoreSource, sensorIndex } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'
 import { children, depthFor, display, newConnection, projectRoute, signalName, targetLabel } from './input-routing'
 import { foundation } from './foundation'
@@ -19,6 +21,8 @@ import './signal-plot'
 export type SidechainValue = { lane: ChainLane | 0; amount: number; range: RouteRange | undefined }
 
 export function reading(chain: Sidechain | undefined, lane: number, base: Settings) {
+  const envelope = envelopeSource(lane)
+  if (envelope) return { input:undefined, level:envelopeLevel(base,envelope,chain?.readSignalTime?.() ?? base.lfoClock.time) }
   const score = scoreSource(lane)
   if (score) {
     const tick = chain?.readTick()
@@ -71,6 +75,23 @@ export class SidechainFields extends LitElement {
     .envelope label { padding:5px 8px; border:1px solid #10181c; border-radius:4px; background:#17282d; }
     .envelope label strong { font:600 12px ui-monospace,monospace; }
     .envelope input { min-height:22px; cursor:ew-resize; }
+    .outputs, .gates { margin-top:7px; display:flex; align-items:center; gap:5px; }
+    .outputs button.route-key, .gates button.route-key { flex:1; padding-inline:3px; min-width:0; }
+    .outputs button.route-key[aria-pressed=true], .gates button.route-key[aria-pressed=true] { background:#82e2d5; color:#102427; }
+    .source-info .outputs { margin-top:0; flex:1 0 145px; }
+    .direct { display:grid; gap:5px; }
+    .direct .envelope-screen, .direct .envelope, .direct .gates { margin:0; }
+    .direct .envelope label { padding-block:3px; }
+    .outputs b { font:700 11px ui-monospace,monospace; letter-spacing:.06em; }
+    .envelope-screen {
+      background:#0a1a22; border-radius:4px; padding:6px; display:flex; align-items:center;
+      color:#87e7d9; gap:8px; margin:8px 0; font:600 11px/1.5 ui-monospace,monospace;
+    }
+    .envelope-screen svg { min-width:0; height:48px; flex:1; }
+    .envelope-screen div { flex:none; text-align:right; }
+    .trace { fill:none; stroke:currentColor; stroke-width:1.5; vector-effect:non-scaling-stroke; }
+    .ticks { stroke:#ffd087; stroke-dasharray:2 2; }
+    .envelope-screen circle { fill:#ffd087; }
     .travel { height:7px; position:relative; margin:6px 3px 2px; background:#273b41; border-radius:2px; }
     .travel span { position:absolute; height:100%; background:#32736d; }
     .travel i { position:absolute; width:2px; background:#dae3ef; height:11px; top:-2px; }
@@ -121,8 +142,37 @@ export class SidechainFields extends LitElement {
       <i style=${'left:' + position(live) + '%'}></i>
     </div>`
   }
+  private outputs(lane: number) {
+    if (!this.inline || this.inputOnly) return nothing
+    return html`<div class="outputs"><b>ADSR</b>${envelopeOutputs.map(({id,channel}) => html`
+      <button class="route-key" aria-label=${'Use ADSR ' + channel} aria-pressed=${lane === id}
+        @click=${() => {
+          if (lane !== id) this.change(newConnection(this.base,this.param,id))
+        }}>${channel}</button>`)}</div>`
+  }
   private envelope(lane: number) {
-    if (scoreSource(lane)) return html`<small>Timing follows the pattern.</small>`
+    const id = envelopeSource(lane)
+    if (id) {
+      const s = this.base
+      const now = () => this.chain?.readSignalTime?.() ?? s.lfoClock.time
+      const loop = `loop${id}` as const
+      const editor = html`<div class="direct">
+        <small>Timing and retrigger shared with LFO ${id}</small>
+        ${envelopeScreen(s,id,now(),matchMedia('(prefers-reduced-motion: reduce)').matches,true)}
+        ${this.stages([`attack${id}`,`decay${id}`,`sustain${id}`,`hold${id}`,`release${id}`])}
+        <div class="gates">
+          <button class="route-key" aria-pressed=${s[loop]} @click=${() => emit(this,'tune',{ [loop]:!s[loop] })}>Loop</button>
+          <button class="route-key" @click=${() => {
+            const triggers = s.lfoClock.triggers.slice()
+            triggers[envelopeOutputs.findIndex(o => o.channel === id)] = now()
+            emit(this,'tune',{ lfoClock:{ ...s.lfoClock,triggers } })
+          }}>Retrigger</button>
+        </div></div>`
+      return this.inline ? editor : html`<details><summary>Envelope · ADSR ${id}</summary>${editor}</details>`
+    }
+    if (scoreSource(lane)) return this.inline
+      ? html`<details><summary>Envelope · pattern timing</summary>${this.outputs(lane)}</details>`
+      : html`<small>Timing follows the pattern.</small>`
     const scene = sensorIndex(lane) >= 0
     const keys: Parameter[] = scene ? isTrigger(lane)
       ? ['sceneThreshold','sceneCooldown','sceneDecay'] : ['sceneAttack','sceneRelease']
@@ -130,13 +180,17 @@ export class SidechainFields extends LitElement {
         ? ['chainThreshold','chainDecay','chainSustain'] as const : [])]
     return html`<details><summary>Envelope · ${scene ? 'scene and picture' : 'input'} timing</summary>
       <small>Changes affect all ${scene ? isTrigger(lane) ? 'scene and picture triggers' : 'scene and picture levels' : 'input readings'}.</small>
-      <div class="envelope">${keys.map(key => {
+      ${this.stages(keys)}
+      ${this.outputs(lane)}</details>`
+  }
+  private stages(keys: Parameter[]) {
+    return html`<div class="envelope">${keys.map(key => {
         const [name,min,max,step] = controls[key]
         return html`<label><span>${name.replace(/^Follower /, '').replace(/^./, s => s.toUpperCase())} <strong>${display(key,this.base[key])}</strong></span>
           <input type="range" aria-label=${name} min=${min} max=${max} step=${step} .value=${String(this.base[key])}
             @input=${(e: Event) => emit(this,'tune',{ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
         </label>`
-      })}</div></details>`
+      })}</div>`
   }
   protected override render() {
     const { param: key, label, base, chain } = this
@@ -150,7 +204,8 @@ export class SidechainFields extends LitElement {
     const moved = children(base,key)
     const canChange = !this.inputOnly || !!chain?.mode
     const saved = base.chainLanes[key] || range || base.routeAmounts[key]?.[16] !== undefined
-    return html`${this.active ? html`<div class="source-info">${this.shortcut ? quickSource(key,label,base) : html`<b>${source}</b>`}
+    return html`${this.active ? html`<div class="source-info">${this.inline && envelopeSource(lane)
+      ? this.outputs(lane) : this.shortcut ? quickSource(key,label,base) : html`<b>${source}</b>`}
       ${canChange ? html`<button class="route-key" aria-expanded=${!!this.changing} @click=${() => { this.changing = !this.changing }}>Change source</button>` : nothing}</div>`
       : html`<div class="source-info"><b>No sidechain attached</b>${this.shortcut ? quickSource(key,label,base) : nothing}</div>
         ${saved && (lane >= 4 || chain?.mode) ? html`<button class="route-key" @click=${() => this.change({})}>Reconnect ${source} · ${Math.round(amount*100)}%</button>` : nothing}
@@ -163,7 +218,7 @@ export class SidechainFields extends LitElement {
         }}></route-sources>` : nothing}
       ${this.active ? html`
         ${this.inline ? nothing : html`<div class="readout">
-          ${scoreSource(lane) ? 'Pattern' : 'Reading ' + measured(input) + ' → ' + (isTrigger(lane) ? 'Trigger' : 'Envelope')} ${measured(level)}
+          ${envelopeSource(lane) ? 'Envelope' : scoreSource(lane) ? 'Pattern' : 'Reading ' + measured(input) + ' → ' + (isTrigger(lane) ? 'Trigger' : 'Envelope')} ${measured(level)}
           <br>Base ${display(key,base[key])}${live === undefined ? '' : ' → Live ' + display(key,live)}
           ${live === undefined ? nothing : this.travel(quiet,peak,live)}
         </div>
@@ -171,7 +226,7 @@ export class SidechainFields extends LitElement {
           @edit-amount=${(e: CustomEvent<number>) => this.change({ amount: e.detail })}></route-amount>`}
         <output>Quiet ${display(key,quiet)} → peak ${display(key,peak)}</output>
         ${depth === 100 || !depth ? nothing : html`<small>Shared depth ${depth}%</small>`}
-        ${!scoreSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Input disconnected. Connect a source to resume this mapping.</small>` : nothing}
+        ${!envelopeSource(lane) && !scoreSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Input disconnected. Connect a source to resume this mapping.</small>` : nothing}
         ${quiet === peak ? html`<small>${!depth ? 'Shared depth is zero.' : !amount ? 'Amount is zero.' : 'No travel. Reverse the amount or widen the range.'}</small>` : nothing}
         ${moved.length ? html`<small>Macro moves ${moved.map(k => targetLabel(base,k)).join(', ')}.</small>` : nothing}
         ${this.envelope(lane)}

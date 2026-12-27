@@ -167,3 +167,5 @@
   .connection { padding-inline:5px; gap:4px; }
   .owner svg { display:none; }
 }
+
+.connections:has([data-envelope][data-open]) { max-height:min(60dvh,510px); }

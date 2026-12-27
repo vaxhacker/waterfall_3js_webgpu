@@ -1,5 +1,5 @@
 import { html, svg, nothing } from 'lit'
-import { envelopeTimes, frequency, lfoEnvelope, oscillator, type Channel } from '../sim/modulation'
+import { envelopeLevel, envelopeTimes, frequency, oscillator, type Channel } from '../sim/modulation'
 import type { Settings } from '../sim/settings'
 
 const ranges = [.1, .25, .5, 1, 2, 5, 10, 20, 50, 100]
@@ -34,15 +34,15 @@ export function scope(s: Settings, id: Channel, time: number, still: boolean) {
   </div>`
 }
 
-export function envelopeScreen(s: Settings, id: Channel, t: number, still: boolean) {
+export function envelopeScreen(s: Settings, id: Channel, t: number, still: boolean, direct = false) {
   const { attack, decay, sustain, release, duration, position } = envelopeTimes(s, id, t)
   const x = (seconds: number) => 4 + 160 * seconds / duration
   const y = (value: number) => 32 - 28 * value
-  const level = lfoEnvelope(s, id, t)
-  const active = s[`envelope${id}`]
+  const level = envelopeLevel(s, id, t)
+  const active = direct || s[`envelope${id}`]
   const text = active ? Math.round(level * 100) + '%' : 'Bypass'
   const points = `4,32 ${x(attack)},4 ${x(attack + decay)},${y(sustain)} ${x(duration - release)},${y(sustain)} 164,32`
-  return html`<div class="envelope-screen" role="img" aria-label=${'LFO ' + id + ' amplitude envelope'}
+  return html`<div class="envelope-screen" role="img" aria-label=${direct ? 'ADSR ' + id + ' output' : 'LFO ' + id + ' amplitude envelope'}
       aria-description=${duration.toFixed(2) + ' seconds · ' + text}>
     ${svg`<svg viewBox="0 0 168 36" preserveAspectRatio="none" aria-hidden="true">
       <polygon points=${points} fill="currentColor" opacity=".15"/>
