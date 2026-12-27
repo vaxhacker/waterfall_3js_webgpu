@@ -258,6 +258,7 @@ export const sceneApps = [
     group: 'Sky',
     heading: 'Scene',
     element: 'moonbeamz-studio',
+    revealFocus: true,
     keys: moonbeamKeys,
     needs: ['live', 'windowRig', 'running', 'readTime', 'watchVideo'],
     active: (s) =>

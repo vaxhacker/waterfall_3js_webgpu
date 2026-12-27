@@ -4,7 +4,7 @@ import './ui/event-capture'
 import { toolPointer } from './ui/tool-pointer'
 import { waitPointer } from './ui/wait-pointer'
 import { focusWindow } from './ui/events'
-import { studiosReady } from './ui/studio-loader'
+import { revealInstrument } from './ui/instrument-jump'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { carryArrivals, levelsTaken } from './sim/arrival'
 import { applyPatch, finitePatch, isolatedAudioEdit, selectors } from './sim/recipe'
@@ -146,7 +146,7 @@ import './ui/instrument-menu'
 import {appDirectory, type AppId} from './ui/app-directory'
 import { AppHost, type EditorId, type WindowView } from './ui/app-host'
 import type { SceneVisit } from './ui/encascada/scene-visit'
-import { instrumentEntry, instrumentFor, isInstrument, isOpaque, type InstrumentId } from './ui/instrument-catalog'
+import { instrumentFor, isInstrument, isOpaque, type InstrumentId } from './ui/instrument-catalog'
 import { replants } from './ui/growroom-settings'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
@@ -2398,41 +2398,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.clearExplorer(panel)
     const view = panel?.querySelector<LitElement>('instrument-view')
     if (view && field) {
-      await view.updateComplete
-      if (!current()) return
-      const sensor = view.shadowRoot?.querySelector<SensorStudio>('sensor-studio')
-      const sensed = await sensor?.reveal(field)
-      if (sensed) return this.landed(field, sensed)
-      const motor = view.shadowRoot?.querySelector<import('./ui/orrery').OrreryStudio>('orrery-studio')
-      const turned = await motor?.reveal(field)
-      if (turned) return this.landed(field, turned)
-      const designer = view.shadowRoot?.querySelector<import('./ui/designer').WaterfallDesigner>('waterfall-designer')
-      if (designer && await designer.reveal(field)) return
-      const device = view.shadowRoot?.querySelector<import('./ui/dye').ChromaFlow | import('./ui/grip-hand').GripHand | import('./ui/spheres-studio').SpheresStudio>('chroma-flow, grip-hand, spheres-studio')
-      const falls = view.shadowRoot?.querySelector<import('./ui/whitewater-studio').WhitewaterStudio>('whitewater-studio')
-      if (falls && await falls.reveal(field)) return
-      if (device && await device.reveal(field)) return
-      const worlds = view.shadowRoot?.querySelector<import('./ui/wrlds-studio').WrldsStudio>('wrlds-studio')
-      const placed = await worlds?.reveal(field)
-      if (placed) return this.landed(field, placed)
-      const beam = view.shadowRoot?.querySelector<import('./ui/beamz').Beamz>('beamz-studio')
-      if (beam && await beam.reveal(field)) return
-      const drift = view.shadowRoot?.querySelector<import('./ui/dryft').DryftStudio>('dryft-studio')
-      const drifted = await drift?.reveal(field)
-      if (drifted) return this.landed(field, drifted)
-      // The windows edit the active A/B side, so its own switches decide
-      // which control stands in for a setting that is out of play.
-      const { focus, hint } = (takenOver(field, this.editable) ? settingEntry : instrumentEntry)(field, this.editable)
-      const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
-      const pages = rack ?? view.shadowRoot?.querySelector<import('./ui/moonbeamz').MoonbeamzStudio>('moonbeamz-studio')
-      // The radio that enables the river is intentionally unchecked on Direct feed.
-      const option = focus === 'riverEnabled' ? 'River channel' : undefined
-      const found = pages ? await pages.reveal(focus) : await revealSetting(view, focus, option)
-      // The window was closed, or its editor could not load and says so.
-      if (!view.isConnected || !studiosReady() || !current()) return
-      if (!found) this.missed(field)
-      else if (hint) this.guide(hint)
-      else this.landed(field, found)
+      const found = await revealInstrument(view, id, field, () => this.editable, current)
+      if (found !== undefined) this.landed(field, found)
     }
   }
   /** Use the same scene load as the library. Include any selected sun height
