@@ -10,7 +10,6 @@ import { videoEffectsApp } from './video-effects-app'
 export const videoApps = [
   defineApp({
     id: 'bash',
-    title: 'Glitch & Bash',
     group: 'Video',
     heading: 'Video',
     element: 'bash-studio',
@@ -25,7 +24,6 @@ export const videoApps = [
   }),
   defineApp({
     id: 'demo',
-    title: 'SCENE.EXE',
     group: 'Video',
     heading: 'Video',
     element: 'scene-exe',
@@ -42,7 +40,6 @@ export const videoApps = [
   }),
   defineApp({
     id: 'julia',
-    title: 'JUL1A FRACTER',
     group: 'Video',
     heading: 'Video',
     element: 'julia-fracter',
@@ -58,7 +55,6 @@ export const videoApps = [
   }),
   defineApp({
     id: 'saver',
-    title: 'Screensavers',
     group: 'Video',
     heading: 'Video',
     element: 'saver-studio',

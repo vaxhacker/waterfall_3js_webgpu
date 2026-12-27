@@ -4,7 +4,6 @@ import { defineApp } from './app-definition'
 
 export const wf33App = defineApp({
   id: 'wf33',
-  title: 'WF-33',
   group: 'Sound',
   heading: 'Voices & drones',
   element: 'wf33-studio',

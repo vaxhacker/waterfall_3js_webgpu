@@ -8,7 +8,6 @@ import { puremoodsApp } from './puremoods-app'
 export const soundApps = [
   defineApp({
     id: 'spectra',
-    title: 'SPECTRASCOPE',
     group: 'Sound',
     heading: 'Sound design',
     element: 'spectra-scope',
@@ -23,7 +22,6 @@ export const soundApps = [
   }),
   defineApp({
     id: 'grains',
-    title: 'Grains',
     group: 'Sound',
     heading: 'Sound design',
     element: 'grain-studio',
@@ -38,7 +36,6 @@ export const soundApps = [
   }),
   defineApp({
     id: 'metal',
-    title: 'Metal',
     group: 'Sound',
     heading: 'Sound design',
     element: 'metal-studio',
@@ -53,7 +50,6 @@ export const soundApps = [
   }),
   defineApp({
     id: 'spirit',
-    title: 'SP1R1TB0X',
     group: 'Sound',
     heading: 'Sound design',
     element: 'spirit-studio',

@@ -3,7 +3,6 @@ import { defineApp } from './app-definition'
 
 export const underwaterApp = defineApp({
   id: 'underwater',
-  title: 'UNDERWATER',
   group: 'Water',
   heading: 'Water',
   element: 'underwater-studio',

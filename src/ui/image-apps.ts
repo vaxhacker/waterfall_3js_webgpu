@@ -12,7 +12,6 @@ import { defineApp } from './app-definition'
 export const imageApps = [
   defineApp({
     id: 'lens',
-    title: 'LENS',
     group: 'Video',
     heading: 'Image',
     element: 'lens-controls',
@@ -35,7 +34,6 @@ export const imageApps = [
   }),
   defineApp({
     id: 'grip',
-    title: 'GR1PH4ND',
     group: 'Video',
     heading: 'Image',
     element: 'grip-hand',
@@ -51,7 +49,6 @@ export const imageApps = [
   }),
   defineApp({
     id: 'textures',
-    title: 'Textures',
     group: 'Video',
     heading: 'Image',
     element: 'texture-studio',
@@ -67,7 +64,6 @@ export const imageApps = [
   }),
   defineApp({
     id: 'darkroom',
-    title: 'Darkroom',
     group: 'Video',
     heading: 'Image',
     element: 'darkroom-studio',
@@ -86,7 +82,6 @@ export const imageApps = [
   }),
   defineApp({
     id: 'philter',
-    title: 'PHiLTER',
     group: 'Video',
     heading: 'Image',
     element: 'philter-studio',

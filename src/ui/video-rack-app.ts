@@ -3,7 +3,6 @@ import { defineApp } from './app-definition'
 
 export const videoRackApp = defineApp({
   id: 'videorack',
-  title: 'VideoRack',
   group: 'Video',
   heading: 'Video',
   element: 'video-rack',

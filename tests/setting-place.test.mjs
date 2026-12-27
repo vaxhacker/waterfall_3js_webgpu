@@ -10,7 +10,8 @@ const { outputFiles } = await build({
       export { appFor, settingPlace } from './src/ui/setting-place'
       export { settingEntry } from './src/ui/setting-entry'
       export { JumpLine } from './src/ui/jump-line'
-      export { pathFor } from './src/ui/paths'
+      export { appTitles } from './src/app-titles'
+      export { appPath, inspectorPath, pathFor } from './src/ui/paths'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
       export { instruments } from './src/ui/instrument-catalog'
       export { mixerAddress } from './src/ui/mixer-address'
@@ -57,27 +58,58 @@ test('every setting has a control in the window a jump opens', () => {
   assert.ok(keys.length > 8000, `${keys.length} settings`)
 })
 
+test('a title change updates generated paths without rerunning the browser survey', async () => {
+  const renamed = { ...m.appTitles, agate: 'New drums', icicle: 'Winter', hydro: 'New currents' }
+  const result = await build({
+    entryPoints: ['src/ui/setting-locations.ts'],
+    bundle: true, write: false, format: 'esm',
+    plugins: [{
+      name: 'renamed apps',
+      setup(builder) {
+        builder.onLoad({ filter: /app-titles\.ts$/ }, () => ({ contents: 'export const appTitles = ' + JSON.stringify(renamed) }))
+      },
+    }],
+  })
+  const paths = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString('base64')}`)
+  assert.equal(paths.settingLocations['Apps › New drums'], m.settingLocations['Apps › ' + m.appTitles.agate])
+  assert.ok(paths.settingLocations['Apps › New drums'].includes('audioRing1Voice'))
+  assert.deepEqual(paths.otherLocations.airTemp, ['Apps › Winter', 'Apps › ' + m.appTitles.forecast])
+  assert.equal(paths.fallbackApps.get('airTemp'), 'icicle')
+  assert.deepEqual(paths.otherLocations.turbulence, ['Fluid › Hydrodynamics', 'Apps › New currents'])
+  assert.equal(paths.fallbackApps.get('turbulence'), 'hydro')
+})
+
+test('window names and river hints use the public app titles', () => {
+  for (const [app, key] of [['color', 'eq1Brightness'], ['mixer', 'audioLevel'], ['input', 'chainGain']])
+    assert.deepEqual(m.settingPlace(key), { app, window: app, name: m.appTitles[app] })
+  assert.equal(m.appPath('Mixer › Master'), `${m.appTitles.mixer} › Master`)
+  assert.equal(m.appPath('Input › Routes'), `${m.appTitles.input} › Routes`)
+  assert.equal(m.appPath('Color › Tone'), `Apps › ${m.appTitles.color} › Tone`)
+  assert.equal(m.inspectorPath('riverVelocity', true), `Apps › ${m.appTitles.river} › Turn off Link to waterfall`)
+  assert.equal(m.inspectorPath('riverSpeed', false), `Apps › ${m.appTitles.river} › Turn on Link to waterfall`)
+})
+
 test('the optics dials open UNDERWATER and shared camera controls still have their original window', () => {
   for (const key of m.instruments.underwater.keys) {
     assert.equal(m.appFor(key), 'underwater', key)
-    assert.ok(drawn.get(key).includes('Apps › UNDERWATER'), key)
+    assert.ok(drawn.get(key).includes('Apps › ' + m.appTitles.underwater), key)
   }
   for (const key of ['diveHeight', 'diveBubbles']) {
     assert.equal(m.appFor(key), 'grip', key)
-    assert.ok(drawn.get(key).includes('Apps › UNDERWATER'), key)
-    assert.ok(drawn.get(key).includes('Apps › GR1PH4ND'), key)
+    assert.ok(drawn.get(key).includes('Apps › ' + m.appTitles.underwater), key)
+    assert.ok(drawn.get(key).includes('Apps › ' + m.appTitles.grip), key)
   }
 })
 
 test('the material, timing and outlet controls all reach DEBRIS', () => {
   for (const key of [...m.instruments.debris.keys, 'debrisRate']) {
     assert.equal(m.appFor(key), 'debris', key)
-    assert.ok(drawn.get(key).includes('Apps › DEBRIS'), key)
+    assert.ok(drawn.get(key).includes('Apps › ' + m.appTitles.debris), key)
   }
 })
 
 test('an app that only borrows a control still opens for it, after the owner', () => {
-  assert.deepEqual(m.settingPlace('pourX'), { window: 'apps', name: 'Pour', app: 'pour' })
+  assert.deepEqual(m.settingPlace('pourX'), { window: 'apps', name: m.appTitles.pour, app: 'pour' })
   assert.equal(m.appFor('flow'), 'designer')
   assert.equal(m.settingPlace('bankStart').window, 'explorer')
   assert.equal(m.settingPlace('whirlSpeed').app, 'hydro')
@@ -126,9 +158,9 @@ test('a window that is closed while it loads opens again at once', async () => {
 
 test('the button names the app that opens in this scene', () => {
   const crt = { ...m.defaults, filter: 'CRT', look: 'Ultra photorealistic' }
-  assert.equal(m.pathFor('rasterLines'), 'Apps › Textures')
-  assert.equal(m.pathFor('rasterLines', crt), 'Apps › PHiLTER')
-  assert.equal(m.settingPlace('rasterLines', crt).name, 'PHiLTER')
+  assert.equal(m.pathFor('rasterLines'), 'Apps › ' + m.appTitles.textures)
+  assert.equal(m.pathFor('rasterLines', crt), 'Apps › ' + m.appTitles.philter)
+  assert.equal(m.settingPlace('rasterLines', crt).name, m.appTitles.philter)
 })
 
 test('a setting that an app takes over leads to the switch in that app', () => {

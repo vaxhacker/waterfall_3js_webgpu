@@ -1,3 +1,4 @@
+import { appTitles, sortTitles } from '../app-titles'
 import { savedChoices } from '../sim/library-choices'
 import { mostStars } from '../sim/star-ratings'
 import { searchEntry, searchQuery } from '../sim/library-search'
@@ -7,11 +8,11 @@ import { instruments } from './instrument-catalog'
 
 export const appDirectory = {
   ...instruments,
-  color: { title: 'K0LORS', group: 'Image' },
-  widget: { title: 'Widget', group: 'System' },
-  timeline: { title: 'Tour Editor', group: 'Editors' },
-  mixer: { title: 'Mixer', group: 'Sound' },
-  input: { title: 'Input', group: 'Sound' },
+  color: { title: appTitles.color, group: 'Image' },
+  widget: { title: appTitles.widget, group: 'System' },
+  timeline: { title: appTitles.timeline, group: 'Editors' },
+  mixer: { title: appTitles.mixer, group: 'Sound' },
+  input: { title: appTitles.input, group: 'Sound' },
 } as const
 export type AppId = keyof typeof appDirectory
 // Tour Editor owns this tab's recovery draft. ON AIR owns one preview canvas.
@@ -101,7 +102,7 @@ export type AppOrder = (typeof appOrders)[number]
 
 const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
 // Орбита is filed under the letter it sounds like.
-const filedAs = (id: AppId) => (id === 'orbita' ? 'Orbita' : appDirectory[id].title)
+const filedAs = (id: AppId) => sortTitles[id] ?? appDirectory[id].title
 const byName = [...appIds].sort((a, b) => collator.compare(filedAs(a), filedAs(b)))
 
 /** One run of names, down each of the four columns in turn. */

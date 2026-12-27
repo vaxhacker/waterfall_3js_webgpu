@@ -6,7 +6,6 @@ import { opiumKeys } from './opium-settings'
 
 export const opiumApp = defineApp({
   id: 'opium',
-  title: 'OPIUM',
   group: 'World',
   heading: 'Scene',
   element: 'opium-studio',
