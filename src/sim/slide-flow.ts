@@ -123,6 +123,8 @@ interface Stretch { stone: number; next: number; down: number; out: number; leng
 
 /** Pull of the stone on a skin of water that has only just left it, outward
  * speed first. Slow water follows an edge that fast water leaves. */
+// Each extra 5 cm of separation divides the pull by e. The .6 m/s floor on outward
+// speed keeps the force finite even as the lane turns back.
 const cling = (out: number, off: number) => 14 * Math.exp(-Math.max(0, off) / .05) / Math.max(.6, out)
 
 /** Through the air. Returns the speed into the stone when it is caught. */
@@ -133,6 +135,9 @@ function fly(l: Lane, on: Stretch, dt: number) {
   l.foam = Math.min(1, l.foam + 1.1 * dt)
   if (l.z > on.next) return 0
   const along = Math.max(0, (l.vy * on.down + l.vz * on.out) / on.length)
+  // Along and normal speeds form a right triangle for a forward landing. A
+  // backward component gets no credit along the surface, so then the whole speed
+  // counts towards the impact.
   const into = Math.sqrt(Math.max(0, l.vy ** 2 + l.vz ** 2 - along ** 2))
   l.air = false
   l.v = Math.max(.55, .72 * along + .1 * into)
@@ -141,6 +146,9 @@ function fly(l: Lane, on: Stretch, dt: number) {
 }
 /** Over the stone: down its slope, against the friction of a thin film. */
 function run(l: Lane, on: Stretch, dt: number, rough: number) {
+  // For discharge per metre q = depth × v, v³/q is v²/depth, an acceleration. On
+  // level rock with x = drag × length / v², the next v² is the old v² times (1 −
+  // x)/(1 + x) before the .2 floor.
   const drag = friction * l.v ** 3 / l.q
   l.v = Math.sqrt(Math.max(.2, l.v * l.v + 2 * on.length * (G * on.steep - drag / (1 + drag * on.length / (l.v * l.v)))))
   // Air gets in where fast water crosses beds, and leaves on a ledge.
@@ -231,6 +239,8 @@ function march(bed: Bed, flow: number, out: Float32Array, depth: Float32Array) {
   // How far a parcel would clear the stone one row on.
   const clears = (l: Lane, r: number, on: Stretch) => {
     const here = at(y, r + 1, l.x), drop = Math.max(0, here - at(y, r + 2, l.x)), fall = l.v * on.steep
+    // With down positive, drop = fall × t + G t²/2. The positive root gives the
+    // time to the next row. The pull stays at its takeoff value for that hop.
     const t = (Math.sqrt(fall * fall + 2 * G * drop) - fall) / G, throw_ = l.v * on.out / on.length
     return on.next + (throw_ - .5 * cling(throw_, 0) * t) * t - at(z, r + 2, l.x)
   }
