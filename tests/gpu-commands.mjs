@@ -93,6 +93,7 @@ const { outputFiles } = await build({
       'gpu/pipelines',
       'gpu/shader-source',
       'gpu/probe',
+      'gpu/pixel-probe',
       'sim/settings',
       'sim/collections',
       'sim/dynamics',
