@@ -1,5 +1,5 @@
 import { defineDials } from './dials'
-import { sceneBase } from './scene-base'
+import { galleryOn, sceneBase } from './scene-base'
 import { skyService } from './foundry'
 import type { Settings } from './settings'
 
@@ -82,7 +82,7 @@ export const resortTerrain = [
 /** The simulator is a finite square with its upstream edge fixed at -12.
  * Keep the end wall inside it and never widen an existing paved channel. */
 export function resortPlan(s: Settings) {
-  const indoor = !s.hallBypass && s.hallBays > 0
+  const indoor = galleryOn(s)
   const fitted = sceneBase(s, true) === 'landscape'
   const basin = fitted && s.cityBasin > 0
   const gateway = fitted ? s.stoneGateway : 0

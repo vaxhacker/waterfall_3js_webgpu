@@ -2,13 +2,21 @@ import { anySolo, busAudible, mixerBuses, mixKey } from '../sim/mixer'
 import type { Settings } from '../sim/settings'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
 
+export const returnsOnly = (s: Settings) => Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5
+
 // A route can be open while a source is quiet. Only the audio meters
 // describe actual signal, and the dry level never blocks a send.
-export function returnStatus(s: Settings, id: TapeReturn) {
+export function returnGate(s: Settings, id: TapeReturn) {
   if (s[auxKey(id, 'Mute')] >= 0.5) return 'Muted'
   if (s[auxKey(id, 'Level')] <= -60) return 'Level off'
-  if (s[auxKey(id, 'Solo')] < 0.5 && Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5)
+  if (s[auxKey(id, 'Solo')] < 0.5 && returnsOnly(s))
     return 'Other return soloed'
+  return ''
+}
+
+export function returnStatus(s: Settings, id: TapeReturn) {
+  const block = returnGate(s, id)
+  if (block) return block
   const solo = anySolo(s)
   let sent = false
   for (const bus of mixerBuses) {

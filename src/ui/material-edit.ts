@@ -2,7 +2,7 @@ import { html, nothing } from 'lit'
 import { crayonEdit, crayonHex, firstStroke, localColorKeys } from '../sim/material-edits'
 import { gradeDefaults, zoneLabels, type Zone } from '../sim/zones'
 import type { Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
+import { ColorPanel } from './color-panel'
 import type { ColorPoint } from './color-plane'
 import { icon } from './icons'
 import './color-plane'
@@ -12,15 +12,14 @@ import styles from './styles/material-edit.css'
 
 /** Probe restores its pinned reading. The studio resets this material to
  * neutral. Neither path owns scene-wide grading or another material. */
-export class MaterialEdit extends SettingsPanel {
+export class MaterialEdit extends ColorPanel {
   static override properties = {
-    zone: {}, base: { attribute: false }, original: { attribute: false }, endpoint: {},
+    zone: {}, original: { attribute: false }, endpoint: {},
     coverage: { type: Number }, full: { type: Boolean },
   }
   static override styles = [...super.styles, styles]
   declare zone: Zone
   declare original?: Settings
-  declare base?: Settings
   declare endpoint?: string
   declare coverage?: number
   declare full?: boolean
@@ -69,7 +68,8 @@ export class MaterialEdit extends SettingsPanel {
         ${this.slider(saturation, 'Saturation')}
         ${this.slider(shift, 'Hue shift')}
       </div>
-      ${this.full ? html`<color-plane .subject=${name} .hue=${s[h]} .saturation=${s[sat]} .lightness=${s[l]}
+      ${this.full ? html`<color-plane .scene=${this.editVisit} .base=${authored} .channels=${[h, sat, l]}
+        .subject=${name} .hue=${s[h]} .saturation=${s[sat]} .lightness=${s[l]}
         @edit-color=${(e: CustomEvent<ColorPoint>) => this.paint(e.detail)}></color-plane>` : nothing}
     </div>
     ${this.full ? html`<settings-details heading="Color channels">

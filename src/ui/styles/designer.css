@@ -518,3 +518,33 @@ parameter-routes {
   .layouts { grid-column: 1 / -1; }
   .layouts button { height: 50px; }
 }
+
+/* Keep the entrance beside the preset bank, outside preset recall. */
+header .water-style {
+  --course-bg: linear-gradient(172deg,#071118,#112129);
+  --course-water: #72c7f0;
+  --ui-muted: #a9bfd0;
+  --ui-stroke: 1px solid #050c15;
+  grid-template-columns: 32px minmax(0,1fr) 13px;
+  gap: 0 5px;
+  padding: 3px 6px;
+}
+@container (width >= 770px) {
+  header { grid-template-columns: clamp(48px,7cqi,74px) minmax(0,1.2fr) repeat(3,minmax(0,1fr)) minmax(0,1.34fr); }
+}
+@container (610px <= width < 770px) {
+  header { grid-template-columns: minmax(0,1.2fr) repeat(3,minmax(0,1fr)) minmax(0,1.3fr); }
+}
+@container (810px <= width < 900px) {
+  header .water-style { grid-template-columns: 26px minmax(0,1fr) 12px; font-size: 12px; }
+  header .water-style span { letter-spacing: 0; }
+}
+@container (610px <= width < 810px) {
+  header .water-style { grid-template-columns: minmax(0,1fr) 14px; }
+  header .water-style > svg:first-child { display: none; }
+  header .water-style > svg:last-child { grid-column: 2; }
+  header .water-style :is(span,b) { grid-column: 1; }
+}
+@container (width < 610px) {
+  header .water-style { grid-column: 1 / -1; }
+}

@@ -24,6 +24,11 @@ export interface Intro {
 export const plainLook: Omit<Intro, 'text'> = { style: 'kingdom', size: 'Medium', hold: 8 }
 export const maxIntro = 80
 
+/** The editor uses the name as the title. Keep the existing file format for older players. */
+export function tourTitle(name: string, look = plainLook): Intro {
+  return { ...look, text: plainText(name, maxIntro) }
+}
+
 const known = <T>(list: readonly T[], value: unknown) => list.find(item => item === value)
 
 /** Any stored or received title. Another version or a stranger may have

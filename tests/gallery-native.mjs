@@ -1,7 +1,6 @@
 // Optional offscreen review with the shipped render code and all materials.
 // See docs/GALLERY-REVIEW.md. A fresh local binding must be selected explicitly.
 import assert from 'node:assert/strict'
-import { requireTestSlot } from './cores.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -9,13 +8,15 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises'
 import { deflateSync } from 'node:zlib'
 import { build } from 'esbuild'
+import { crestIndices, crestStudy, crestView } from './crest-motion.mjs'
 import { fallBox, fallProfile, fallScene } from './fall-profile.mjs'
 
 const opt = (key, fallback) =>
   process.argv.find((x) => x.startsWith('--' + key + '='))?.slice(key.length + 3) ?? fallback
-const width = Number(opt('width', '640'))
+const checkCrest = process.argv.includes('--check-crest')
+const width = Number(opt('width', checkCrest ? '960' : '640'))
 assert.ok(width % 64 === 0 && width >= 128 && width <= 4096, 'Use a width divisible by 64 in [128,4096]')
-const watchFall = process.argv.includes('--fall-motion')
+const watchFall = checkCrest || process.argv.includes('--fall-motion')
 const sceneName = opt('scene')
 if (sceneName !== undefined) {
   assert.ok(watchFall && !process.argv.includes('--showcase') && opt('indices') === undefined,
@@ -32,11 +33,17 @@ const cinematic = showcase || process.argv.includes('--cinematic')
 const light = Number(opt('light', '100'))
 assert.ok(!cinematic || (Number.isFinite(light) && light >= 0 && light <= 100))
 const quality = opt('quality', showcase ? 'Ultra' : 'High')
-const tag = opt('tag', showcase ? 'showcase' : 'opening')
+const tag = opt('tag', checkCrest ? 'crest-' + crestView(width, height) : showcase ? 'showcase' : 'opening')
 const cameraMargin = Number(opt('panel', '0'))
 const lowStudy = process.argv.includes('--low-study')
 const frames = Number(opt('frames', watchFall ? '36' : lowStudy ? '15' : '1'))
 assert.ok(Number.isSafeInteger(frames) && frames > 0 && frames <= 1800)
+if (checkCrest) {
+  for (const arg of process.argv.slice(2)) {
+    assert.ok(arg === '--check-crest' || arg === '--list' || /^--(width|height|tag)=/.test(arg),
+      'Use --check-crest with only --width, --height, --tag or --list. Unexpected ' + arg)
+  }
+}
 if (watchFall) {
   assert.ok(frames >= 3, 'Use at least three frames for a motion study')
   assert.ok(!process.argv.some((v) => v === '--low-study' || v.startsWith('--compare-') || /^--[a-z]+-samples$/.test(v)),
@@ -47,7 +54,6 @@ assert.ok(['Low', 'High', 'Ultra'].includes(quality))
 assert.ok(cameraMargin >= 0 && cameraMargin <= 0.24)
 assert.match(tag, /^[a-z0-9_-]+$/i)
 const listOnly = process.argv.includes('--list')
-if (!listOnly) requireTestSlot()
 const dir = join('.cache', 'review-' + tag)
 await mkdir(dir, { recursive: true })
 
@@ -360,6 +366,7 @@ async function expose(m, device, renderer, output, readback, base, label, compar
       let still
       await readFrame(device, output, readback, (data) => {
         motion?.sample(data)
+        comparison.crest?.sample(data)
         if (last) {
           picture = measure(data, comparison.reference)
           comparison.reference ??= data.slice()
@@ -375,11 +382,16 @@ async function expose(m, device, renderer, output, readback, base, label, compar
     detector.disconnect()
   }
   if (motion) picture.bands = motion.report()
+  if (comparison.crest) picture.crest = comparison.crest.report()
   return {
     picture,
     time: sim.time,
     eye: camera.camera.position.toArray(),
     look: camera.camera.getWorldDirection(camera.camera.position.clone()).toArray(),
+    ...(comparison.crest && {
+      up: camera.camera.matrixWorld.elements.slice(4, 7),
+      projection: [0, 5, 8, 9].map(i => camera.camera.projectionMatrix.elements[i]),
+    }),
   }
 }
 
@@ -536,10 +548,12 @@ async function review(m, device, indices, variations) {
       await writeFile(join(dir, 'ice.json'), JSON.stringify({ width, height, quality, frames, results }, null, 2))
       return
     }
+    const failures = []
     for (const index of indices) {
       const comparison = {}
       for (const variant of variations) {
         const title = selected?.title ?? m.presets[index].name
+        if (checkCrest) comparison.crest = crestStudy(title, width, height)
         const label =
           String(index).padStart(3, '0') + (variant === 'base' ? '' : '-' + variant.replace(':', '_'))
         const s = { ...bank(m, selected?.settings ?? m.preset(index), variant), quality }
@@ -551,8 +565,11 @@ async function review(m, device, indices, variations) {
           join(dir, label + '.json'),
           JSON.stringify({ index, title, variant, width, height, frames, quality, cameraMargin, ...shot }),
         )
+        if (comparison.crest) failures.push(...comparison.crest.check(shot))
       }
     }
+    // Save the measurements and all stills for both scenes even on a regression.
+    assert.ok(!failures.length, failures.join('\n'))
   } finally {
     readback.destroy()
     output.destroy()
@@ -566,7 +583,7 @@ async function review(m, device, indices, variations) {
 
 const m = await bundle()
 const selected = sceneName === undefined ? undefined : fallScene(m, sceneName)
-const indices = selected ? [selected.index] : range(opt('indices', lowStudy ? '0,73,28,235,297,362,33,80' : '0'), m.presets.length)
+const indices = checkCrest ? crestIndices(m.presets) : selected ? [selected.index] : range(opt('indices', lowStudy ? '0,73,28,235,297,362,33,80' : '0'), m.presets.length)
 const variations = opt('variations', 'base').split(',')
 if (listOnly) {
   if (showcase) {

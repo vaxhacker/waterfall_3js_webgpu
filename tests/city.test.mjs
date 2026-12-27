@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'sim/city-design', 'sim/city-traffic', 'sim/config', 'sim/modulation', 'sim/settings', 'sim/mixer',
+      'sim/city-design', 'sim/city-traffic', 'sim/mood-design', 'sim/mood-score', 'sim/config', 'sim/modulation', 'sim/settings', 'sim/mixer',
       'ui/instrument-catalog', 'ui/app-directory', 'ui/mixer-address',
     ].map(file => `export * from './src/${file}'`).join('\n'),
   },
@@ -97,4 +97,34 @@ test('traffic modulation across zero and wake from a suspended tab never cause a
   schedule(9180, 30)
   assert.equal(cars.length, before + 1)
   assert.equal(cars.at(-1).start, 9180)
+})
+
+test('2815 separates collisions within a chord without retuning the bass or notes that fit', () => {
+  const written = Object.freeze([0, 5, 12, 15, 19])
+  const s = { audioMood: 1, moodChord: (1 << 2) | (1 << 4) | (1 << 9) }
+  assert.deepEqual(written.map(n => m.chordStep(s, n)), [2, 4, 14, 14, 21])
+  assert.deepEqual(m.citySteps(s, written), [2, 4, 14, 16, 21])
+  assert.deepEqual(m.citySteps({ ...s, audioMood: 0 }, written), written)
+  assert.deepEqual(m.citySteps(s, [0, 5, 12, 12, 19]), [2, 4, 14, 14, 21])
+  // Sparse chords may leave no nearby alternative.
+  assert.deepEqual(m.citySteps({ ...s, moodChord: 1 }, written), [0, 0, 12, 12, 24])
+
+  const score = m.moodScore()
+  const shapes = new Set(Array.from({ length: 256 }, (_, i) => m.voicing(i).join()))
+  assert.equal(shapes.size, 12)
+  for (const audioMood of m.moods.keys()) {
+    const mix = score({ ...m.defaults, audioMood: audioMood + 1, audioSynth: 0, audioWf2080: 0 }, 0)
+    for (const shape of shapes) {
+      const notes = shape.split(',').map(Number)
+      const targets = m.citySteps(mix, notes)
+      assert.equal(new Set(targets).size, 5)
+      for (const [i, n] of targets.entries()) {
+        const original = m.chordStep(mix, notes[i])
+        assert.equal(m.chordStep(mix, n), n)
+        if (!i || original === notes[i]) assert.equal(n, original)
+        if (n !== original) assert.ok(Math.abs(n - notes[i]) <= 3)
+        if (i) assert.ok(n > targets[i - 1])
+      }
+    }
+  }
 })

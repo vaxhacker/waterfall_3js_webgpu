@@ -46,11 +46,14 @@ class DyePrint extends MotionPad {
     const b = direct ? mid : y - s.dyeAcross * span / 100
     return (px: number, py: number) => {
       const patch = source(100 * (a - px) / reach, 100 * (py - b) / span)
+      if (!direct && px === x) patch.dyeStation = s.dyeStation
+      if (!direct && py === y) patch.dyeAcross = s.dyeAcross
       if (patch.dyeStation !== this.settings.dyeStation || patch.dyeAcross !== this.settings.dyeAcross) return patch
     }
   }
   protected nudge(dx: number, dy: number) {
-    return source(this.settings.dyeStation - dx, this.settings.dyeAcross - dy)
+    const { dyeStation, dyeAcross } = source(this.settings.dyeStation - dx, this.settings.dyeAcross - dy)
+    return dx ? { dyeStation } : { dyeAcross }
   }
 
   protected draw(c: CanvasRenderingContext2D, w: number, h: number, dirty: boolean) {

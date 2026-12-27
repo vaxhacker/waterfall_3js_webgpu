@@ -58,5 +58,6 @@ canvas { position:absolute; inset:0; width:100%; height:100%; }
 .status { margin:auto; color:#b7cfcd; font-size:12px; line-height:1.3; }
 .bounds, .pip { position:absolute; pointer-events:none; }
 .bounds { box-shadow:inset 0 0 0 1.5px #fff, inset 0 0 0 2.5px #000a, 0 0 0 400px #00101988; }
+.image[data-manual-hold] .bounds { outline:2px solid var(--hold-color, #f5b64b); outline-offset:-2px; }
 .pip { width:13px; height:13px; border:2px solid #fff; border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000; }
 small { color:#c4d7dc; font:12px/1.3 system-ui,sans-serif; }

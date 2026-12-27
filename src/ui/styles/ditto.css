@@ -123,3 +123,8 @@ footer span {
 @media(forced-colors:active) {
   textarea:focus-visible {outline-color:Highlight}
 }
+
+.conflict { padding: 6px; background: #fff5c7; color: #302300 }
+.conflict summary { cursor: pointer; margin: 5px 0 }
+.conflict pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10em; overflow: auto }
+.conflict button { margin-block: 3px; color: #132433; background: #f7fafb; cursor: pointer }

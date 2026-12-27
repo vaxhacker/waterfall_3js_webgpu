@@ -16,7 +16,8 @@ export class ColorZones extends SettingsPanel {
     this.zone = 'Sheet'
   }
   protected override render() {
-    return html`<material-edit full .zone=${this.zone} .settings=${this.settings} .base=${this.base} .pins=${this.pins}>
+    return html`<material-edit full .zone=${this.zone} .settings=${this.settings} .base=${this.base}
+      .editVisit=${this.editVisit} .pins=${this.pins}>
       <label class="pick">Material
         <select aria-label="Material" aria-description="Choose one surface to color. Selecting a material leaves the scene unchanged."
           @change=${(e: Event) => emit(this, 'select-zone', (e.currentTarget as HTMLSelectElement).value)}>

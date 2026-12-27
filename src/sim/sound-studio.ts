@@ -27,6 +27,7 @@ import { createCarrier } from './carrier'
 import { createTail } from './pan-ford-tail'
 import { bassHeadroom } from './bass-headroom'
 import { createSequencer } from './sequencer'
+import { beatMix } from './beat-devil'
 import { moodScore } from './mood-score'
 import { chordPitch, overlay } from './mood-design'
 import { echoPlayer } from './echo'
@@ -210,7 +211,11 @@ export function createStudio(
   panFord.output.disconnect()
   panFord.output.connect(bass)
   const headroom = bassHeadroom(nodes, bass, output, destination)
-  const timeline = new PulseClock()
+  const timeline = new PulseClock(({ step, swung, seconds, swing }, clock) => {
+    const s = pulseDesign(step, swing)
+    instruments.recover(s, step, swung, seconds, clock)
+    drumPulse(s, step, swung, seconds, clock)
+  })
   const parts = voiceGuard()
   const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
   dryBus.output.connect(sum)
@@ -381,6 +386,7 @@ export function createStudio(
     if (snare) strike(drums, time, 232*pitch, 164*pitch, .105*design.audioBreakDecay, .29*level/.85)
   }
   const harmony = moodScore()
+  let room: AreaResponse | undefined
   let written: SoundScene = audioDefaults
   let currentBar = 0
   let design = audioDefaults
@@ -394,6 +400,18 @@ export function createStudio(
     const score = bar === currentBar ? design : harmony(written, bar)
     return swing === score.audioSwing ? score : overlay(score, { audioSwing: swing })
   }
+  function drumPulse(s: AudioDesign, step: number, time: number, tick: number, clock = time) {
+    if (s.audioBeat) parts.run('Drums', () => {
+      playBreak(s, step, (voice, fraction, level) => {
+        const due = time + fraction * tick
+        if (due < clock) return
+        const dry = level * glass.drum(voice, drums, due, s.audioBreakRate, s.audioBreakDecay, level, step % 4 ? .35 : -.35)
+        if (!dry) return
+        if (voice === 0) strike(drums, due, 157 * s.audioBreakRate, 44 * s.audioBreakRate, .25 * s.audioBreakDecay, .83 * dry)
+        else hit(due, voice === 1, (voice === 1 ? .85 : .416) * dry)
+      })
+    })
+  }
   function pulse(step: number, time: number, tick: number, swing: number) {
     const s = pulseDesign(step, swing)
     const j = step % 16
@@ -405,15 +423,7 @@ export function createStudio(
     if (s.audioEuclid) parts.run('Rings', () => percussion.pulse(s, step, time))
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
     if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(s, step, time))
-    if (s.audioBeat) parts.run('Drums', () => {
-      playBreak(s, step, (voice, fraction, level) => {
-        const due = time + fraction * tick
-        const dry = level * glass.drum(voice, drums, due, s.audioBreakRate, s.audioBreakDecay, level, step % 4 ? .35 : -.35)
-        if (!dry) return
-        if (voice === 0) strike(drums, due, 157 * s.audioBreakRate, 44 * s.audioBreakRate, .25 * s.audioBreakDecay, .83 * dry)
-        else hit(due, voice === 1, (voice === 1 ? .85 : .416) * dry)
-      })
-    })
+    drumPulse(s, step, time, tick)
     if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) parts.run('Bells', () => {
       const ratio = [2, 3, 4.5, 5, 4, 6, 3][Math.floor(step / 13) % 7]!
       const f = chordPitch(s, s.audioRoot * ratio)
@@ -483,6 +493,7 @@ export function createStudio(
     parts.end('PanFord', tail.clear)
     parts.end('Drone', () => padEntry.pause(ctx.currentTime))
     instruments.silence()
+    room = undefined
     parts.end('Echo', ping.stop)
     master.scope.monitor()
     if (!playing) return
@@ -511,7 +522,8 @@ export function createStudio(
     glass.select(s.audioNightBank, s.audioBeat ? s.audioBreakKit : 0)
     glass.update(s.audioNightGlass)
     if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
-    mixer.update(s, timing, area)
+    room = area
+    mixer.update(s.audioBeatDevil ? beatMix(s, timeline.at(ctx.currentTime)) : s, timing, area)
     dryBus.update(s)
     tone.update(s)
     const standalone = s.effectChains?.Master
@@ -623,6 +635,7 @@ export function createStudio(
   return {
     get ready() { return Promise.all([ready, wildlife?.ready, glass.ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
     get timing(){return mixer.timing},
+    get area() { return room },
     align: mixer.align,
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
       if (id === 'Strata') {
@@ -661,6 +674,13 @@ export function createStudio(
     readStep: () => stopRefill === undefined ? -1 : timeline.stepAt(ctx.currentTime),
     readBeat: () => stopRefill === undefined ? undefined : timeline.beatAt(ctx.currentTime),
     readTick: () => stopRefill === undefined ? undefined : timeline.at(ctx.currentTime),
+    // A control frame can catch up several ticks. Measure all their ages
+    // from one instant, even as the audio context advances during the loop.
+    readPulse() {
+      if (stopRefill === undefined) return undefined
+      const anchor = ctx.currentTime
+      return (secondsAgo: number) => timeline.at(anchor - secondsAgo)
+    },
     meterLevels,
     eqScope: master.scope,
     spectrum: mixer.spectrum,

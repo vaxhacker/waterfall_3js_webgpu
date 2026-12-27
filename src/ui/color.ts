@@ -1,6 +1,7 @@
 import { html } from 'lit'
 import { colorTargets, colorHex, colorDefaults, colorPatch, tintEdit, type ColorTarget, type ColorSettings } from '../sim/color'
-import { emit, SettingsPanel } from './fields'
+import { emit } from './fields'
+import { ColorPanel } from './color-panel'
 import { icon } from './icons'
 import type { ColorPoint } from './color-plane'
 import './color-plane'
@@ -9,7 +10,7 @@ import './settings-details'
 import shared from './styles/color-controls.css'
 import styles from './styles/color.css'
 
-export class ColorStudio extends SettingsPanel {
+export class ColorStudio extends ColorPanel {
   static override properties = { target: {} }
   static override styles = [...super.styles, shared, styles]
   declare target: ColorTarget
@@ -20,7 +21,7 @@ export class ColorStudio extends SettingsPanel {
     this.compactSliders = true
   }
   private edit(patch: Partial<ColorSettings>) {
-    this.tune(tintEdit(this.settings, this.target, patch))
+    this.tune(tintEdit(this.writtenDials, this.target, patch))
   }
   setColor(hex: string) {
     this.edit(colorPatch(this.target, hex))
@@ -57,7 +58,8 @@ export class ColorStudio extends SettingsPanel {
       <color-swatches .subject=${id + ' tint'} .color=${s[strength] ? colorHex(s, id) : ''}
         @choose-color=${(e: CustomEvent<string>) => this.setColor(e.detail)}></color-swatches>
       ${this.slider(strength)}
-      <color-plane .subject=${id} .hue=${s[hue]} .saturation=${s[sat]} .lightness=${s[light]}
+      <color-plane .scene=${this.editVisit} .base=${this.writtenDials} .channels=${[hue, sat, light]}
+        .subject=${id} .hue=${s[hue]} .saturation=${s[sat]} .lightness=${s[light]}
         @edit-color=${(e: CustomEvent<ColorPoint>) => this.edit({
           [hue]: e.detail.hue, [sat]: e.detail.saturation, [light]: e.detail.lightness,
         })}>

@@ -172,7 +172,9 @@ export class LiveMath extends LitElement {
     return html`<details>
       <summary>${name}</summary>
       ${about.map((line) => html`<p>${line}</p>`)}
-      ${keys.map((key) => html`<flow-slider .amounts=${s.routeAmounts[key]} .ranges=${s.routeRanges[key]} .sources=${s} .mask=${s.routes[key] ?? 0} .param=${key} .value=${s[key]}></flow-slider>`)}
+      ${keys.map((key) => html`<flow-slider .amounts=${s.routeAmounts[key]} .ranges=${s.routeRanges[key]} .sources=${s}
+        .mask=${s.routes[key] ?? 0} .param=${key} .value=${this.base?.[key] ?? s[key]}
+        .live=${this.base && this.base[key] !== s[key] ? s[key] : undefined}></flow-slider>`)}
       ${this.topic === 'Waves' ? html`<button @click=${() => emit(this, 'tune', { pi: Math.PI })}>Restore π</button>` : nothing}
     </details>`
   }

@@ -1,3 +1,4 @@
+import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { html, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -5,6 +6,7 @@ import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, type Settings } from '../sim/settings'
 import { appBanks } from './app-banks'
 import { paintFjord } from './drone-fjord'
+import { GestureAxis } from './gesture-axis'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
 import styles from './styles/drone-studio.css'
@@ -14,8 +16,7 @@ interface Drag {
   id: number
   target: HTMLElement
   ruler: keyof Pair | undefined
-  start: Pair
-  last: Pair
+  axes: Record<keyof Pair, GestureAxis>
   offsetX: number
   offsetY: number
 }
@@ -89,7 +90,6 @@ export class DroneStudio extends InstrumentPanel {
     this.glow = this.renderRoot.querySelector('.glow')
   }
   protected override updated(changes: PropertyValues<this>) {
-    if (this.drag && !same(this.drag.last, this.written)) this.release()
     if (this.glow && (changes.has('meterLevels') || !this.running || !this.settings.audioPad))
       this.glow.style.opacity = '0'
   }
@@ -118,18 +118,26 @@ export class DroneStudio extends InstrumentPanel {
     return s.audioPadEnter >= .5 && this.waiting ? 'Waiting for bar' : ''
   }
 
-  private edit(cents: number, seconds: number) {
+  private edit(cents: number, seconds: number, event?: PointerEvent | KeyboardEvent) {
     const s = this.written
     const next = pair(Math.min(maxSpread, Math.max(minSpread, cents)), Math.min(maxDrift, Math.max(minDrift, seconds)))
-    if (this.drag) this.drag.last = next
+    // A ruler never owns its neighbour. A stationary sun axis can also
+    // receive a fresh edit while the other one continues to move.
+    const drag = this.drag
+    if (drag) for (const key of ['audioDetune', 'audioDrift'] as const) {
+      next[key] = drag.ruler && drag.ruler !== key ? s[key] : drag.axes[key].move(next[key], s[key])
+    }
     if (same(s, next)) return
-    if (s.audioDetune === next.audioDetune) this.tune({ audioDrift: next.audioDrift })
-    else if (s.audioDrift === next.audioDrift) this.tune({ audioDetune: next.audioDetune })
-    else this.tune(next)
+    if (event) for (const key of ['audioDetune', 'audioDrift'] as const) {
+      if (next[key] === s[key]) continue
+      if (!this.manual.begin(event, key, s[key])) return
+      this.manual.move(key, next[key])
+    }
+    this.editOwn(next)
   }
 
   private start(event: PointerEvent) {
-    if (this.drag || event.button !== 0 || !event.isPrimary) return
+    if (this.drag || event.button !== 0 || event.ctrlKey || !event.isPrimary) return
     const target = event.currentTarget as HTMLElement
     const area = target.querySelector('.plot')?.getBoundingClientRect()
     if (!area?.width || !area.height) return
@@ -147,12 +155,12 @@ export class DroneStudio extends InstrumentPanel {
     // Grabbing a moving sun should never copy its modulation into the scene.
     const grab = !ruler && (near(start) || near(this.settings))
     this.drag = {
-      id: event.pointerId, target, ruler, start, last: start,
+      id: event.pointerId, target, ruler,
+      axes: { audioDetune: new GestureAxis(start.audioDetune), audioDrift: new GestureAxis(start.audioDrift) },
       offsetX: grab ? x(start) : 0, offsetY: grab ? y(start) : 0,
     }
     target.focus({ preventScroll: true })
-    this.gestures.capture(event, () => this.release())
-    window.addEventListener('blur', this.cancel)
+    this.gestures.capture(event, () => this.release(), this.cancel)
     if (!grab) this.move(event)
   }
   private move(event: PointerEvent) {
@@ -164,20 +172,23 @@ export class DroneStudio extends InstrumentPanel {
     const y = (area.bottom - event.clientY + drag.offsetY) / area.height
     const cents = minSpread + Math.round(x * (maxSpread - minSpread) / spreadStep) * spreadStep
     const seconds = minDrift + Math.round(y * (maxDrift - minDrift) / driftStep) * driftStep
-    this.edit(drag.ruler === 'audioDrift' ? drag.start.audioDetune : cents,
-      drag.ruler === 'audioDetune' ? drag.start.audioDrift : seconds)
+    this.edit(cents, seconds, event)
   }
   private release() {
     const drag = this.drag
+    if (drag) {
+      this.manual.end('audioDrift')
+      this.manual.end('audioDetune')
+    }
     delete this.drag
-    window.removeEventListener('blur', this.cancel)
     if (drag?.target.hasPointerCapture(drag.id)) drag.target.releasePointerCapture(drag.id)
   }
   private readonly cancel = () => {
     const drag = this.drag
     if (!drag) return
     this.release()
-    this.edit(drag.start.audioDetune, drag.start.audioDrift)
+    const s = this.written
+    this.edit(drag.axes.audioDetune.cancel(s.audioDetune), drag.axes.audioDrift.cancel(s.audioDrift))
   }
   private end(event: PointerEvent) {
     if (this.drag?.id !== event.pointerId) return
@@ -203,7 +214,7 @@ export class DroneStudio extends InstrumentPanel {
     }
     event.preventDefault()
     event.stopPropagation()
-    if (!this.drag && event.key !== 'Escape') this.edit(audioDetune, audioDrift)
+    if (!this.drag && event.key !== 'Escape') this.edit(audioDetune, audioDrift, event)
   }
 
   private sky() {
@@ -244,7 +255,7 @@ export class DroneStudio extends InstrumentPanel {
       <section class="output" aria-label="Drone output">
         ${this.dial('audioPad', 'Drone level')}
         <div class="monitor">
-          <span class="status" role="status" ?data-ready=${!status}>${status || 'Audio running'}</span>
+          ${channelIndicator(s, 'Drone', status)}
           <div class="meter" data-tip=${meterTip}>
             Dry peaks · dBFS
             <stereo-meter bus="Drone" label="Drone dry" .reader=${this.running && s.audioPad && this.meterLevels ? this.dry : undefined}></stereo-meter>

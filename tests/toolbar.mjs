@@ -236,6 +236,22 @@ const handoffs = bench(async (fixture, page) => {
   await (await import('./handoffs.mjs')).checkHandoffs(fixture, page)
 })
 
+const designHistory = bench(async (fixture, page) => {
+  await (await import('./design-history.mjs')).checkDesignHistory(fixture, page)
+})
+
+const sourceHistory = bench(async (fixture, page) => {
+  await (await import('./source-history.mjs')).checkSourceHistory(fixture, page)
+})
+
+const octopusDecks = bench(async (fixture, page) => {
+  await (await import('./octopus-handoff.mjs')).checkOctopusDecks(fixture, page)
+})
+
+const octopusRestore = bench(async (fixture, page) => {
+  await (await import('./octopus-handoff.mjs')).checkOctopusRestore(fixture, page)
+})
+
 const previews = bench(async (fixture, page) => {
   const { auditPreviews } = await import('./preview-layout.mjs')
   const ids = ['orbit', 'pour', 'splash', 'skip', 'drop', 'loupe', 'speed', 'history', 'panford', 'whitewater', 'spheres', 'ripplez']
@@ -305,7 +321,7 @@ if (process.argv.includes('--window-titles')) {
     // Listen to each live audio graph in isolation.
     alone: { ...sharing.sound, ...playback },
     sideBySide: {
-      ...(!toolsOnly && { ...appWindows, bindings, desktop, clickMapping, destinationPicker, quickSource, envelopeOutput, mixerMapping, handoffs, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+      ...(!toolsOnly && { ...appWindows, bindings, desktop, clickMapping, destinationPicker, quickSource, envelopeOutput, mixerMapping, handoffs, designHistory, sourceHistory, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
       launch, ...sharing.others, header, windowTitles, pullouts, toolFit, previews,
     },
   })

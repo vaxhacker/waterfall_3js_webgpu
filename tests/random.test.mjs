@@ -167,6 +167,14 @@ test('The Camera lock includes the waterline and Wild never activates a new dive
   }
 })
 
+test('Modulation lock keeps Octopus wiring and its dial on a new scene', () => {
+  const octopus = { source: 'octopusInput', targets: [{ key: 'mist', home: 12, low: 0, high: 80 }] }
+  const source = { ...preset(7), octopus, octopusInput: 62 }
+  const { settings } = randomScene(source, { ...shuffleDefaults, seed: 'arm', locks: ['Modulation'] })
+  assert.deepEqual(settings.octopus, octopus)
+  assert.equal(settings.octopusInput, 62)
+})
+
 test('locks preserve values and keep the same roll for every unlocked setting', () => {
   const source = { ...preset(7), flow: 2, roll: 62, tintWaterAmount: 95 }
   const options = { ...shuffleDefaults, wild: true, seed: 'keep', motion: 'Pulse' }

@@ -5,10 +5,20 @@ import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
   plugins: [litStyles],
+  banner: { js: `
+    const window = new EventTarget(), addEventListener = window.addEventListener.bind(window)
+    class HTMLInputElement extends EventTarget {}
+    class KeyboardEvent extends Event {}
+  ` },
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export { presets, presetView } from './src/sim/settings'\nexport { MoodDial } from './src/ui/mood-dial'\n" + ['mood-design', 'audio-design', 'mood-score', 'percussion', 'steel-pan', 'grain-player',
-      'wf33-design', 'wf33-score', 'wf33-kernel', 'brin-score', 'didgeridoo-design', 'pan-ford-score', 'pan-ford-notes', 'wf2080-score', 'wf2080-design']
+    contents: `
+      export { presets, presetView } from './src/sim/settings'
+      export { MoodDial } from './src/ui/mood-dial'
+      export const input = () => new HTMLInputElement()
+      export const key = repeat => Object.assign(new KeyboardEvent('keydown', { cancelable: true }), { key: 'ArrowRight', repeat })
+    ` + ['mood-design', 'audio-design', 'mood-score', 'percussion', 'steel-pan', 'grain-player',
+      'wf33-design', 'wf33-score', 'wf33-kernel', 'brin-score', 'didgeridoo-design', 'pan-ford-score', 'pan-ford', 'wf2080-score', 'wf2080-design']
       .map((name) => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.wgsl': 'text' },
@@ -17,31 +27,59 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]
 const scene = (patch = {}) => ({ ...m.audioDefaults, ...patch })
 const pitchClass = (hz, root) => ((Math.round(12 * Math.log2(hz / root)) % 12) + 12) % 12
 
-test('an interrupted turn restores the written stop even before Lit echoes a change', () => {
-  const input = {
+test('a turn restores only its own stop, even before Lit echoes a change', () => {
+  const input = Object.assign(m.input(), {
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
-    focus() {}, setPointerCapture() {}, hasPointerCapture: () => false,
-  }
+    focus() {}, setPointerCapture(id) { this.id = id }, hasPointerCapture(id) { return id === this.id },
+    releasePointerCapture() { delete this.id },
+  })
   const at = (degrees, radius = 50) => ({
     currentTarget: input, pointerId: 7, isPrimary: true, button: 0,
     clientX: 100 - radius * Math.sin(degrees * Math.PI / 180),
     clientY: 100 + radius * Math.cos(degrees * Math.PI / 180),
     preventDefault() {}, stopPropagation() {},
   })
-  for (const end of ['pointerup', 'lostpointercapture', 'pointercancel', 'Escape']) {
+  for (const end of ['pointerup', 'lostpointercapture', 'pointercancel', 'Escape', 'new edit', 'new visit']) {
     const dial = new m.MoodDial()
     dial.stops = ['Off', ...m.moods.map(a => a.name)]
+    dial.setting = 'audioMood'
     dial.value = 8
-    const edits = []
+    const edits = [], holds = []
+    dial.addEventListener('hold-setting', ({ detail }) => holds.push([detail.key, detail.hold.value]))
     dial.addEventListener('choose', e => edits.push(e.detail))
     dial.press(at(350))
     dial.turn(at(30))
     dial.turn(at(32))
-    if (end === 'Escape') dial.escape({ ...at(32), key: end })
-    else dial.letGo({ ...at(32), type: end })
+    dial.letGo({ ...at(32), pointerId: 9, type: 'pointerup' })
+    assert.deepEqual(holds, [['audioMood', 8]])
+    if (end === 'new edit') dial.value = 4
+    if (end === 'new visit') {
+      dial.scene = {}
+      dial.gestures.hostUpdate()
+      dial.hands.hostUpdate()
+      assert.equal(input.hasPointerCapture(7), false)
+      dial.turn(at(170))
+    }
+    if (end === 'Escape') dial.key({ ...at(32), key: end })
+    else dial.letGo({ ...at(32), type: end.startsWith('new') ? 'pointercancel' : end })
     dial.letGo({ ...at(32), type: 'lostpointercapture' })
-    assert.deepEqual(edits, end === 'pointerup' ? [0] : [0, 8], end)
+    assert.deepEqual(edits, end === 'pointerup' || end.startsWith('new') ? [0] : [0, 8], end)
+    assert.deepEqual(holds, [['audioMood', 8], ['audioMood', undefined]], end)
+    dial.gestures.hostDisconnected()
   }
+})
+
+test('a repeating key on the mood dial cannot edit the next visit', () => {
+  const dial = Object.assign(new m.MoodDial(), { setting: 'audioMood', value: 3 })
+  const holds = []
+  dial.addEventListener('hold-setting', ({ detail }) => holds.push(detail.hold.value))
+  dial.key(m.key(false))
+  dial.scene = {}
+  dial.hands.hostUpdate()
+  const repeat = m.key(true)
+  dial.key(repeat)
+  assert.equal(repeat.defaultPrevented, true)
+  assert.deepEqual(holds, [3, undefined])
 })
 
 test('a scene without a mood is heard exactly as written', () => {
@@ -219,7 +257,11 @@ function players() {
     }),
     createBuffer: (_, length) => ({ getChannelData: () => new Float32Array(length) }),
     createBufferSource: () => ({
-      ...node(), playbackRate: {}, start() { rates.push(this.playbackRate.value) }, stop() {},
+      ...node(), playbackRate: {}, stop() {},
+      start(_time, offset = 0) {
+        assert.ok(Number.isFinite(offset), 'The source offset must be in seconds')
+        rates.push(this.playbackRate.value)
+      },
     }),
   }
   const nodes = { ctx, gain: node, pan: node, set() {}, filter(_, hz) { bands.push(hz); return node() } }
@@ -233,7 +275,7 @@ test('free grains retain their octave when the mood crosses a recording bank bou
       const s = m.inMood(scene({ audioMood, audioRoot, audioPitch, audioGrains: 65, audioGrainBurst: 0,
         audioGrainLive: 0, audioResonance: 100, audioReverse: 0 }))
       const { nodes, node, bands, rates } = players()
-      const grains = m.createGrains(nodes, node(), node(), () => ({ duration: 4 }), {})
+      const grains = m.createGrains(nodes, node(), node(), () => ({ duration: 4, sampleRate: 44100 }), {})
       grains.schedule(s, 0, 0.001)
       assert.deepEqual(rates, [2 ** (audioPitch / 12)])
       assert.deepEqual(bands, [s.audioRoot * (audioRoot === 120 ? 3 : 6)])
@@ -242,35 +284,48 @@ test('free grains retain their octave when the mood crosses a recording bank bou
 })
 
 test('ringing and queued PAN•FORD notes track the mood and phrase root without a new attack', () => {
-  const tones = []
-  const param = () => ({ setValueAtTime() {}, setTargetAtTime() {} })
+  const tones = [], starts = []
+  const param = () => ({ setValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} })
   const node = () => ({
     connect: target => target, gain: param(), frequency: param(), detune: {}, Q: {},
-    start() {}, stop() {}, setPeriodicWave() {}, addEventListener() {},
+    start(at) { starts.push(at) }, stop() {}, setPeriodicWave() {}, addEventListener() {},
   })
   const ctx = {
-    currentTime: 1, createPeriodicWave() {},
+    currentTime: 0.5, sampleRate: 48000, createPeriodicWave() {},
+    createConstantSource() {
+      const offset = param()
+      return { offset, start() {}, connect(target) { target.line = offset } }
+    },
     createOscillator() {
       const source = node()
       tones.push(source)
       return source
     },
   }
-  const nodes = { ctx, gain: node, filter: node, track: x => x, slowly: x => x, set(p, v) { p.value = v } }
-  const notes = m.createNotes(nodes, 110, node(), node())
-  const base = scene({ audioRoot: 110, audioPanFordRoot: 0 })
-  notes.strike(base, 0.6, 5, 1, 1)
-  notes.strike(base, 1.1, -3, 1, 1)
+  const set = (p, v) => { p.value = v }
+  const nodes = { ctx, lead: 0.01, gain: node, filter: node, oscillator: node, layer: () => () => {},
+    track: x => x, slowly: x => x, initialize: set, set }
+  const ford = m.createPanFord(nodes, node())
+  // Start in a mood that moves the first note. Off must recover the written
+  // interval, even if the player already fitted it at the original attack.
+  const base = scene({ audioPanFord: 45, audioRoot: 110, audioPanFordRoot: 0, audioMood: 3 })
+  ford.update(m.inMood(base))
+  ford.play(5, 1)
+  ctx.currentTime = 1
+  ford.play(-3, 1)
+  const attacks = starts.slice()
+  assert.ok(attacks[0] < ctx.currentTime && attacks[5] > ctx.currentTime)
   for (const [audioMood, audioPanFordRoot] of [[3, 0], [3, 1], [7, -3], [0, 0]]) {
     const s = m.inMood({ ...base, audioMood, audioPanFordRoot })
-    notes.update(s)
+    ford.update(s)
     assert.equal(tones.length, 10)
+    assert.deepEqual(starts, attacks)
     for (const [i, step] of [5, -3].entries()) {
-      const expected = m.fordPitch(s, step) / m.fordPitch(s)
+      const expected = m.fordPitch(s, step)
       for (const [j, tone] of tones.slice(i * 5 + 1, i * 5 + 5).entries()) {
         const cents = j < 2 ? -2.5 : 2.5
-        const ratio = tone.frequency.value / 110 * 2 ** ((tone.detune.value - cents) / 1200)
-        assert.ok(Math.abs(ratio - expected) < 1e-10)
+        const hz = tone.frequency.value * 2 ** ((tone.detune.line.value + tone.detune.value - cents) / 1200)
+        assert.ok(Math.abs(hz - expected) < 1e-10)
       }
     }
   }
@@ -282,7 +337,7 @@ test('Glass and Sonar fit after the lane shift, leaving the glass transient and 
     const { nodes, node, starts } = players()
     const s = score(scene({ audioRoot: 98, audioMood: mood, audioRing1Voice: voice, audioRing1Pitch: pitch,
       audioRing2Level: 0, audioRing3Level: 0 }), 0)
-    m.createPercussion(nodes, {}, node()).pulse(s, 0, 0)
+    m.createPercussion(nodes, { duration: 4 }, node()).pulse(s, 0, 0)
     return { s, starts }
   }
   for (const shift of [-12, -5, 0, 7, 12]) {
@@ -307,7 +362,7 @@ test('hand strikes and pitched grain pads follow the dial without retiming the w
     pan.play(1, 1)
     nodes.ctx.currentTime = 0.01
     assert.equal(pan.read().note, mood ? 0 : 1)
-    const grains = m.createGrains(nodes, node(), node(), () => ({ duration: 4 }), {})
+    const grains = m.createGrains(nodes, node(), node(), () => ({ duration: 4, sampleRate: 44100 }), {})
     grains.hold(s, 1)
     assert.equal(rates.at(-1), 2 ** (1 / 12))
     assert.equal(bands[0], 4 * s.audioRoot * (mood ? 1 : 2 ** (1 / 12)))
@@ -331,6 +386,35 @@ test('WF-33 retains its octave, chord sizes, attack times, accents and tails whe
           assert.equal(velocity, written[n][1])
           assert.equal(duration, written[n][2])
         }
+      }
+    }
+  }
+})
+
+test('the carrier takes the closest playable chord tone when the dial runs out of range', () => {
+  const score = m.moodScore()
+  for (const audioRoot of [55, 110, 123, 225, 330]) {
+    for (const audioCarrierHz of [45, 45.1, 46, 50, 60, 3200, 3599.9, 3600]) {
+      for (let audioMood = 1; audioMood <= m.moods.length; audioMood++) {
+        const base = scene({ audioRoot, audioCarrierHz, audioMood, audioCarrier: 55,
+          audioWf2080: 0, audioSynth: 0, audioCarrierOffset: 3 })
+        const heard = score(base, 0)
+        const target = 12 * Math.log2(audioCarrierHz / heard.audioRoot)
+        const rounded = Math.round(target)
+        const mask = m.chordOf(heard)
+        let best = Infinity, chosen = 0
+        for (let step = -48; step <= 84; step++) {
+          const hz = heard.audioRoot * 2 ** (step / 12)
+          if (hz < 45 || hz > 3600 || !(mask & (1 << ((step % 12 + 12) % 12)))) continue
+          const distance = Math.abs(step - rounded)
+          if (distance < best) {
+            best = distance
+            chosen = hz
+          }
+        }
+        assert.equal(heard.audioCarrierHz, chosen)
+        assert.equal(heard.audioCarrierOffset, 3)
+        assert.equal(base.audioCarrierHz, audioCarrierHz)
       }
     }
   }

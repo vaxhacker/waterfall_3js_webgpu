@@ -222,6 +222,7 @@ export class Lab {
     () => this.crossfader?.shown(this.crossfader.side).settings ?? this.settings,
     () => this.stage.arrivingSettings,
     this.audio.readTick,
+    this.audio.readPulse,
     () => this.sim.signalTime,
   )
   settings: Settings = preset(0)

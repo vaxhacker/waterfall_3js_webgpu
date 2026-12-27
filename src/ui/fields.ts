@@ -1,10 +1,12 @@
+import { guard } from 'lit/directives/guard.js'
+import { dialNumber } from './setting-step'
 import { selectField } from './select-field'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
+import { ControlScene } from './control-scene'
 import { concealed, onceShown } from './concealed'
 import { emit } from './events'
 export { emit } from './events'
-import type { SettingHold } from '../sim/drivers'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
@@ -14,8 +16,8 @@ import { ParameterRoutes } from './parameter-routes'
 export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
-import { RotaryDrag } from './rotary'
-import { HeldValue } from './held-value'
+import { DialGesture } from './dial-gesture'
+import { SceneGesture } from './scene-gesture'
 import dressedStyles from './styles/dressed-slider.css'
 import type { ControlStyle, LabelStyle, Wallpaper } from '../sim/macro-look'
 import { isKnob } from './control-face'
@@ -56,6 +58,7 @@ export class FlowSlider extends ParameterRoutes {
     rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
     text: {}, live: {type:Number}, count: {type:Number}, hint: {},
   }
+  private readonly gestures = new SceneGesture(this)
   declare rotary: boolean
   declare dress?: SliderDress | undefined
   /** Shorter text for a narrow face. The full label stays the name. */
@@ -73,8 +76,7 @@ export class FlowSlider extends ParameterRoutes {
   /** The same value in a second, point-of-use editor. Show existing routes,
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
-  private drag?: RotaryDrag
-  private readonly hand = new HeldValue(this, () => emit<SettingHold>(this, 'hold-setting', { key: this.param, hold: this.hand }))
+  private readonly hand = new DialGesture(this, this.gestures, () => this.param)
   /** The way an arrow key that is down moves the value. */
   private arrow = 0
 
@@ -83,7 +85,6 @@ export class FlowSlider extends ParameterRoutes {
    * heard outside. */
   private readonly focused = ({ type, target }: FocusEvent) => {
     this.toggleAttribute('data-focus', type === 'focus' && (target as Element).matches(':focus-visible'))
-    if (type === 'blur') this.hand.end()
   }
 
   private sliderHint() {
@@ -102,13 +103,16 @@ export class FlowSlider extends ParameterRoutes {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    // A hold belongs to one setting of one scene. Each scene has its own routes.
-    // A tour that moves on leaves a held setting where it is, so the hold goes on.
-    // Rock, framing, seeds and counts cannot go along. They let go and show the
-    // next scene's own, also when it is only one step away.
+    // A loaded visit survives changes to the settings and routes. Only a
+    // slider outside an editor needs the older route and value heuristic.
     const away = changed.has('value') && Math.abs(this.value - (this.hand.value ?? this.value)) > controls[this.param][3] / 2
     const other = changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes
-    if (changed.has('param') || (away && (other || onlyMovesWithScene(this.param)))) this.hand.end()
+    if (!changed.has('param') && changed.has('scene') && this.scene && this.hand.follows(this.scene)) return
+    if (changed.has('scene') || changed.has('param') || (!this.scene && away && (other || onlyMovesWithScene(this.param)))) {
+      this.gestures.retire()
+      this.hand.reset()
+      this.arrow = 0
+    }
   }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
@@ -125,11 +129,11 @@ export class FlowSlider extends ParameterRoutes {
     const label = this.label ?? name
     const value = this.hand.value ?? this.value
     const log = logarithmicDial(this.param)
-    const position = (v: number) => log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
-    const pct = position(value)
+    const fraction = (v: number) => log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
+    const pct = fraction(value)
     const digits = String(fine).split('.')[1]?.length ?? 0
     const words = (amount: number) => amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
-      ? 'Linked' : amount.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
+      ? 'Linked' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
     const display = this.text ?? words(value)
     const live = this.live === undefined || this.hand.value !== undefined ? undefined : words(this.live)
     const set = (event: Event) => {
@@ -157,15 +161,10 @@ export class FlowSlider extends ParameterRoutes {
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
       : resets ? `${description} Double-click to center.` : description
     const start = (e: PointerEvent) => {
-      this.hand.press(e, value)
-      if (!turning) return
-      this.drag ??= new RotaryDrag()
-      this.drag.start(e, (e.currentTarget as HTMLInputElement).valueAsNumber)
+      const position = log ? (v: number) => Math.round(fraction(v) * 1000) : (e.currentTarget as HTMLInputElement).valueAsNumber
+      this.hand.press(e, value, turning ? position : undefined)
     }
-    const wheel = (e: WheelEvent) => {
-      this.drag ??= new RotaryDrag()
-      this.drag.wheel(e)
-    }
+    const wheel = (e: WheelEvent) => this.hand.wheel(e)
     const input = html`<input
         part="track"
         id="v"
@@ -175,30 +174,30 @@ export class FlowSlider extends ParameterRoutes {
         step=${log ? 1 : step}
         .value=${String(log ? Math.round(pct * 1000) : value)}
         aria-label=${this.caption ? label : nothing}
-        aria-valuetext=${display}
+        aria-valuetext=${this.hand.value === undefined ? display : display + ' · Manual hold'}
         ?disabled=${!!this.idleHint}
         data-tip=${this.idleHint ?? hint}
-        aria-description=${this.idleHint ?? hint}
+        aria-description=${this.idleHint ?? (live === undefined ? hint : `Saved ${display}. Live ${live}. ${hint}`)}
         style="--fill:${pct * 100}%;${this.live !== undefined && !turning && (this.mask & 16)
-          ? '--sc-live:' + Math.max(0,Math.min(100,100 * position(this.live))) + '%' : ''}"
+          ? '--sc-live:' + Math.max(0,Math.min(100,100 * fraction(this.live))) + '%' : ''}"
         @input=${set}
         @pointerdown=${start}
         @keydown=${(e: KeyboardEvent) => {
-          this.hand.key(e, value)
+          if (!this.hand.key(e, value)) return
           if (log) this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0
         }}
-        @keyup=${log ? () => { this.arrow = 0 } : nothing}
+        @keyup=${log ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing}
         @focus=${this.focused}
         @blur=${this.focused}
-        @pointermove=${turning ? (e: PointerEvent) => this.drag?.move(e) : nothing}
-        @lostpointercapture=${turning ? () => this.drag?.end() : nothing}
+        @pointermove=${turning ? (e: PointerEvent) => this.hand.turn(e) : nothing}
+        @lostpointercapture=${turning ? this.hand.end : nothing}
         @wheel=${drawn ? wheel : nothing}
         @dblclick=${resets ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
     return html`<div class="row" part="row">
         <label part="label" data-tip=${description} for="v"><span>${this.caption ?? label}</span>${
           dress?.label === 'Masking tape' ? html`<tape-label .text=${label} .seed=${dress.seed}></tape-label>` : nothing}</label>
-        <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .live=${live} .count=${count} .label=${label}></precise-value>
+        <precise-value .scene=${this.scene} part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .live=${live} .count=${count} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
             ? nothing
@@ -293,10 +292,12 @@ customElements.define('flow-select', FlowSelect)
 export abstract class SettingsPanel extends LitElement {
   static override properties: PropertyDeclarations = {
     settings: { attribute: false },
+    editVisit: { attribute: false },
     pins: { attribute: false },
     compactSliders: { type: Boolean },
   }
   declare settings: Settings
+  declare editVisit?: object | undefined
   declare pins: readonly Field[] | undefined
   declare compactSliders?: boolean
 
@@ -320,9 +321,11 @@ export abstract class SettingsPanel extends LitElement {
     return true
   }
   private wake: MutationObserver | undefined
+  private controlScene: ControlScene | undefined
   protected marks: ControlMarks | undefined
   override connectedCallback() {
     super.connectedCallback()
+    this.controlScene = ControlScene.find(this)
     this.marks = this.findMarks()
     this.marks?.join(this)
   }
@@ -331,6 +334,7 @@ export abstract class SettingsPanel extends LitElement {
     return findMarks(this)
   }
   override disconnectedCallback() {
+    this.controlScene = undefined
     this.marks?.leave(this)
     this.marks = undefined
     this.wake?.disconnect()
@@ -372,12 +376,25 @@ export abstract class SettingsPanel extends LitElement {
 
   /** Off-state devices may audition defaults before the first committed edit. */
   protected get dialValues(): Settings { return this.settings }
-  protected get pinnedBase(): Settings | undefined { return undefined }
+  protected get sliderVisit() { return this.editVisit }
+  /** Sound editors present a live scene and keep an authored snapshot.
+   * Only the latter is a safe starting point for a relative movement. */
+  protected writtenFor(settings: Settings) { return this.controlScene?.base(settings) ?? settings }
+  protected get writtenDials(): Settings { return this.writtenFor(this.settings) }
+
+  /** Cache a bank of controls between live frames. A new visit must reach
+   * the controls even if it reused the same settings and pins. */
+  protected guardControls(inputs: readonly unknown[], draw: () => unknown) {
+    return guard([this.sliderVisit, this.settings, this.writtenDials, this.pins, this.compactSliders, ...inputs], draw)
+  }
 
   protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false, idleHint?: string,
     dress?: SliderDress, live?: number) {
-    const saved = (this.settings.routes[key] ?? 0) & 16 ? this.pinnedBase : undefined
+    const dials = this.dialValues
+    const now = dials[key]
+    const saved = dials === this.settings ? this.writtenDials[key] : now
     return html`<flow-slider
+      .scene=${this.sliderVisit}
       .param=${key}
       .label=${label}
       .dress=${dress}
@@ -389,21 +406,21 @@ export abstract class SettingsPanel extends LitElement {
       .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}
       .sources=${this.settings}
-      .value=${(saved ?? this.dialValues)[key]}
-      .live=${saved ? this.settings[key] : live}
+      .value=${saved}
+      .live=${live ?? (now !== saved ? now : undefined)}
       >${action}${this.pin(key, label)}</flow-slider
     >`
   }
 
   protected routing(key: Parameter, label = controls[key][0]) {
-    return html`<parameter-routes .param=${key} .label=${label} .sources=${this.settings}
+    return html`<parameter-routes .scene=${this.sliderVisit} .param=${key} .label=${label} .sources=${this.settings}
       .mask=${this.settings.routes[key] ?? 0} .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}>${this.pin(key,label)}</parameter-routes>`
   }
   /** A stepped numeric setting, with the same mapping and pin controls as
    * its continuous counterpart. Selection applies the setting immediately. */
   protected indexed(key: Parameter, label: string, options: readonly string[], idle?: string) {
-    const selected = Math.round(this.settings[key])
+    const selected = Math.round(this.writtenDials[key])
     return html`<div class="device-choice">
       <label data-tip=${idle ?? advice[key]}>${label}
         <select aria-label=${label} aria-description=${idle ?? advice[key]} data-setting=${key}

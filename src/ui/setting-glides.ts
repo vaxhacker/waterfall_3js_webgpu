@@ -77,6 +77,11 @@ export class SettingGlides implements ReactiveController {
     cancelAnimationFrame(this.frame)
     this.frame = this.heldAt = undefined
   }
+  /** End the previous scene's moves now, even if Undo returns to that
+   * scene before the next frame. A master fade follows the listener. */
+  leaveScene() {
+    if (this.moves.size && !masterFade(this.moves)) this.stop()
+  }
   /** Whether they still belong to what is on screen. */
   get lasting() {
     return this.moves.size > 0 && !this.moved()
@@ -86,8 +91,13 @@ export class SettingGlides implements ReactiveController {
     this.owners = this.place.owners()
   }
   private holding(key: Parameter, move: Move): Hold {
-    const lasts = () => this.moves.get(key) === move && !this.moved()
-    return { moved: true, get value() { return lasts() ? move.left : undefined } }
+    const pending = () => this.moves.get(key) === move
+    const away = () => this.moved()
+    return {
+      moved: true,
+      get pending() { return pending() },
+      get value() { return pending() && !away() ? move.left : undefined },
+    }
   }
   private moved() {
     // A master fade belongs to the listener across deck, scene and tour

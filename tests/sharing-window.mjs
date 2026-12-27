@@ -505,8 +505,11 @@ async function checkWayBack(browser, script) {
   await button('Back to mine').click()
   assert.equal((await read()).scene, 4)
 
+  // Set the listener's own level through the volume command. Restoring
+  // a scene with this number alone would leave the old ceiling in force.
+  await app.evaluate(el => el.change({ detail: { audioLevel: 10 } }))
+  assert.equal(await app.evaluate(el => el.lab.ownLevel), 10)
   // With sound on the listener's volume stays, on both sides of a mix.
-  await change({ audioLevel: 10 })
   const slot = index => ({ preset: names[index], patch: { audioLevel: 100 } })
   const mix = { a: slot(7), b: slot(8), position: 0.5, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
   const loud = [shared(7, { audioLevel: 100 }), shared(7, { audioLevel: 100 }, { crossfader: mix })]

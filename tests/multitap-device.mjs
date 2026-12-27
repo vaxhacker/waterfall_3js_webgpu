@@ -23,6 +23,13 @@ export async function checkMultitapDevice(page, bundle) {
     host.writes = []
     host.commands = []
     host.restore = []
+    host.hands = new Map()
+    host.addEventListener('hold-setting', event => {
+      if (event.composedPath()[0].localName !== 'tap-ruler') return
+      const { key, hold } = event.detail
+      if (hold.value === undefined) host.hands.delete(key)
+      else host.hands.set(key, hold)
+    })
     host.reads = 0
     host.state = 'active'
     host.peak = 0.57
@@ -35,9 +42,10 @@ export async function checkMultitapDevice(page, bundle) {
     }))
     host.addEventListener('tune', ({ detail }) => {
       host.writes.push(detail)
-      host.settings = host.firstElementChild.settings = applyPatch(host.settings, detail)
+      host.settings = host.firstElementChild.settings = applyPatch(host.settings, detail, host.held)
+      if (host.firstElementChild.base) host.firstElementChild.base = host.settings
     })
-    host.addEventListener('echo-stroke', ({ detail }) => host.restore.push(detail))
+    host.addEventListener('echo-stroke', ({ detail }) => host.restore.push(detail.before))
     for (const event of ['toggle-audio', 'map-lfo', 'pin-setting'])
       host.addEventListener(event, ({ detail }) => host.commands.push([event, detail]))
     host.mount = async tag => {
@@ -182,6 +190,7 @@ export async function checkMultitapDevice(page, bundle) {
       ['pin-setting', 'audioReturnEchoTap6Timing'],
     ])
     await field('Draw lane').selectOption({ label: 'Level' })
+    await checkTapHands(page, panel, tap)
     await draw(1, 8, true)
     assert.equal(await read('audioReturnEchoTap1Level'), 0)
     assert.equal(await read('audioReturnEchoTap6Level'), 50.1)
@@ -225,6 +234,18 @@ export async function checkMultitapDevice(page, bundle) {
     assert.equal(await read('audioReturnEchoMode'), 0)
     await field('Echo mode').selectOption({ label: 'Multitap' })
     await field('Draw lane').selectOption({ label: 'Level' })
+    // The embedded device receives its visit through the mixer.
+    await tap(3).focus()
+    await page.keyboard.down('ArrowUp')
+    try {
+      assert.deepEqual(await panel.evaluate(el => [...el.hands.keys()]), ['audioReturnEchoTap3Level'])
+      await panel.evaluate(async el => {
+        const mixer = el.firstElementChild
+        mixer.scene = {}
+        await mixer.updateComplete
+      })
+      assert.equal(await panel.evaluate(el => el.hands.size), 0)
+    } finally { await page.keyboard.up('ArrowUp') }
     await draw(1, 6)
     assert.ok(await read('audioReturnEchoTap1Level') > 70)
     assert.ok(await reveal('audioLimiterGain'))
@@ -232,6 +253,33 @@ export async function checkMultitapDevice(page, bundle) {
     assert.equal(await read('audioReturnEchoTap1Level'), 0)
     assert.equal(await read('audioReturnEchoTap2Level'), 56)
     assert.equal(await read('audioReturnEchoBypass'), 1)
+    await reveal('audioReturnEchoTap1Level')
+    await panel.evaluate(el => {
+      const target = { key: 'mist', low: 60, home: 60, high: 100, at: 0, curve: 1 }
+      el.settings = el.firstElementChild.settings = {
+        ...el.settings, mist: 60,
+        octopus: { source: 'audioReturnEchoTap1Level', targets: [target] },
+      }
+      el.held = new Map([['mist', { valueIn: () => 15 }]])
+    })
+    await draw(1, 6, true)
+    assert.equal((await read('octopus')).targets[0].at, 0)
+    assert.equal(await read('mist'), 60)
+    await draw(1, 6)
+    assert.ok((await read('octopus')).targets[0].at > 70)
+    await panel.evaluate(el => { el.held = undefined })
+    await button('Undo change').click()
+    assert.equal((await read('octopus')).targets[0].at, 0)
+    assert.equal(await read('mist'), 60)
+    assert.equal(await read('audioReturnEchoTap1Level'), 0)
+    assert.equal(Object.hasOwn((await panel.evaluate(el => el.writes.at(-1))), 'mist'), false)
+    await draw(1, 6)
+    assert.ok(await read('mist') > 60)
+    await panel.evaluate(el => {
+      el.settings = el.firstElementChild.settings = window.model.applyPatch(el.settings, { mist: 29 })
+    })
+    assert.equal(await button('Undo change').count(), 0, 'a newer arm edit retires the desk action')
+    assert.equal(await read('mist'), 29)
     assert.ok(await panel.evaluate(el => !el.commands.some(([k]) => k === 'toggle-audio')))
     console.log('Multitap drawing, cancellation, precision, A–D, SC, search, undo, power and compact widths passed')
   } finally {
@@ -239,6 +287,98 @@ export async function checkMultitapDevice(page, bundle) {
     await page.setViewportSize(previous)
   }
   await touch(page.context().browser(), bundle)
+}
+
+async function checkTapHands(page, panel, tap) {
+  const key = n => `audioReturnEchoTap${n}Level`
+  const keys = [1, 2, 3, 4, 5].map(key)
+  const held = () => panel.evaluate(el => [...el.hands.keys()])
+  const levels = () => panel.evaluate((el, keys) => keys.map(k => el.settings[k]), keys)
+  const count = () => panel.evaluate(el => el.writes.length)
+  const cut = () => panel.evaluate(async el => {
+    const echo = el.firstElementChild
+    const ruler = echo.shadowRoot.querySelector('tap-ruler')
+    echo.editVisit = {}
+    await echo.updateComplete
+    await ruler.updateComplete
+    return echo.editVisit === ruler.scene
+  })
+  const reset = () => panel.evaluate(el => {
+    const echo = el.firstElementChild
+    echo.base = undefined
+    echo.settings = el.settings = el.saved
+  })
+  await panel.evaluate(el => {
+    const echo = el.firstElementChild
+    echo.editVisit = {}
+    echo.base = el.saved = el.settings
+    echo.settings = { ...el.saved, audioReturnEchoTap1Level: 40, audioReturnEchoTap3Level: 18 }
+  })
+  const before = await count()
+  await tap(1).focus()
+  await page.keyboard.down('ArrowDown')
+  assert.deepEqual(await held(), [], 'a step at the saved floor takes no hold')
+  await page.keyboard.up('ArrowDown')
+  assert.equal(await count(), before)
+  await tap(3).focus()
+  await page.keyboard.down('Shift')
+  await page.keyboard.down('ArrowUp')
+  try {
+    assert.equal((await levels())[2], 70.9)
+    assert.deepEqual(await held(), [key(3)])
+    assert.equal(await tap(3).getAttribute('data-manual-hold'), '')
+    assert.ok(await cut())
+    assert.deepEqual(await held(), [])
+    await page.keyboard.down('ArrowUp')
+    assert.equal(await count(), before + 1, 'a held key cannot cross a visit')
+  } finally {
+    await page.keyboard.up('ArrowUp')
+    await page.keyboard.up('Shift')
+  }
+  await reset()
+  const initial = await levels()
+  const from = await tap(1).locator('.track').boundingBox()
+  const to = await tap(5).locator('.track').boundingBox()
+  const stroke = async () => {
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height * .15)
+    await page.mouse.down()
+    assert.deepEqual(await held(), [])
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height * .55)
+    assert.deepEqual(await held(), keys, 'one fast movement takes every interpolated tap')
+    assert.equal(await panel.locator('.track[data-manual-hold]').count(), 5)
+  }
+  await stroke()
+  await tap(1).dispatchEvent('lostpointercapture', { pointerId: 999 })
+  assert.deepEqual(await held(), keys)
+  await panel.evaluate(el => {
+    el.firstElementChild.settings = el.settings = { ...el.settings, audioReturnEchoTap3Level: 13.25 }
+  })
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.deepEqual(await held(), [])
+  assert.deepEqual(await levels(), initial.with(2, 13.25), 'Escape spares a newer tap edit')
+  await reset()
+  await stroke()
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await page.mouse.up()
+  assert.deepEqual(await held(), [])
+  assert.deepEqual(await levels(), initial)
+  const lane = panel.getByRole('combobox', { name: 'Draw lane' })
+  for (const reason of ['fold', 'lane', 'cut']) {
+    await stroke()
+    const end = await count()
+    if (reason === 'cut') assert.ok(await cut())
+    else if (reason === 'lane') await lane.selectOption('Pan')
+    else await panel.evaluate(el => el.setAttribute('folded', ''))
+    assert.deepEqual(await held(), [])
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.up()
+    assert.equal(await count(), end, reason)
+    assert.deepEqual(await panel.evaluate(el => el.restore), [])
+    await panel.evaluate(el => el.removeAttribute('folded'))
+    if (reason === 'lane') await lane.selectOption('Level')
+    await reset()
+  }
 }
 
 async function touch(browser, bundle) {

@@ -1,4 +1,5 @@
 import { checkSidechain } from './sidechain-controls.mjs'
+import { withSoundRoute } from './sound-route.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkSankyoku(page) {
@@ -57,6 +58,15 @@ export async function checkSankyoku(page) {
     assert.equal(await picker.inputValue(), '', 'no sound is chosen while silent')
     assert.match(await key(0).getAttribute('aria-label'), /D4/)
     assert.match(await key(1).getAttribute('aria-label'), /G3.*196.0 Hz/)
+    const bright = await host.evaluate(async el => {
+      const saved = el.settings
+      el.settings = { ...saved, audioRoot: 110, audioMood: 1 }
+      await el.updateComplete
+      const label = el.shadowRoot.querySelector('[data-string="1"]').getAttribute('aria-label')
+      el.settings = saved
+      return label
+    })
+    assert.match(bright, /246\.9 Hz/)
     assert.match(await status(), /off or paused/)
     await key(1).click()
     await host.evaluate(el => { el.running = true })
@@ -100,10 +110,31 @@ export async function checkSankyoku(page) {
     assert.equal((await played()).length, prior)
     await host.evaluate(el => { el.settings = { ...el.settings, audioLevel: 34 } })
     const { x: left, y: top, width, height } = await host.locator('.shift').boundingBox()
-    await page.mouse.move(left + 180, top + height * 0.12)
-    await page.mouse.down()
-    await page.mouse.move(left + 180 + (width - 101) / 7, top + height * 0.12, { steps: 4 })
-    await page.mouse.up()
+    const drag = async (pulses, cut = false) => {
+      const x = left + 180, y = top + height * .12, span = (width - 101) / 7
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      try {
+        await page.mouse.move(x + span * pulses, y, { steps: 4 })
+        if (cut) {
+          assert.ok(Math.abs(await read('audioSankyokuKotoOffset') - pulses) < .025)
+          await host.evaluate(el => { el.scene = {}; el.settings = { ...el.settings } })
+          await page.mouse.move(x + span * 2, y)
+        }
+      } finally { await page.mouse.up() }
+    }
+    await withSoundRoute(host, 'audioSankyokuKotoOffset', .125, {}, async ({ read, unlink }) => {
+      assert.deepEqual(await read(), [0, 3])
+      await drag(.5)
+      await unlink()
+      for (const value of await read()) assert.ok(Math.abs(value - .5) < .025, String(value))
+    })
+    await host.evaluate(el => { el.settings = { ...el.settings, audioSankyokuKotoPulses: 0 } })
+    const stationary = await changes()
+    await drag(1)
+    assert.equal(await changes(), stationary)
+    await host.evaluate(el => { el.settings = { ...el.settings, audioSankyokuKotoPulses: 7 } })
+    await drag(1, true)
     assert.ok(Math.abs(await read('audioSankyokuKotoOffset') - 1) < 0.025)
     assert.equal(await read('audioSankyokuShamisenOffset'), 0)
     assert.equal(await picker.inputValue(), '')

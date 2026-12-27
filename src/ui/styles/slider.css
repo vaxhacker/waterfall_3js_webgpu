@@ -284,3 +284,11 @@ input[style*="--sc-live:"] {
   background:linear-gradient(90deg,transparent calc(50% - 1.5px),#ff99bc calc(50% - 1.5px) calc(50% + 1.5px),transparent calc(50% + 1.5px))
     var(--sc-live) center / var(--desk-thumb,12px) 14px no-repeat;
 }
+
+/* Also works on themes that replace the native range thumb. */
+input[data-manual-hold],
+.rotor:has(> input[data-manual-hold]),
+control-face:has(> input[data-manual-hold]) {
+  outline: 2px solid var(--hold-color, #f5b64b);
+  outline-offset: 2px;
+}

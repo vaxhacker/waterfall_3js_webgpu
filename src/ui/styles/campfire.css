@@ -136,6 +136,9 @@ device-power {
     0 4px 3px #ffdc891c;
 }
 .print:active { cursor: grabbing; }
+.print [role="img"] { position: absolute; inset: 0; }
+.print:focus-visible .gesture { color: var(--night); background: var(--cream); }
+.print[data-manual-hold] .gesture { box-shadow: 0 0 0 2px var(--hold-color, #f5b64b); }
 .print svg {
   display: block;
   width: 100%;

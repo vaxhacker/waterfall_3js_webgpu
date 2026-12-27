@@ -5,7 +5,7 @@ import { logarithmicDial } from '../sim/dials'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import { envelopeLevel } from '../sim/modulation'
 import { envelopeScreen } from './lfo-scope'
-import { envelopeOutputs, envelopeSource, isTrigger, scoreSource, sensorIndex } from '../sim/scene-signals'
+import { envelopeOutputs, envelopeSource, isPictureLane, isTrigger, pictureTarget, scoreSource, sensorIndex } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'
 import { children, depthFor, display, newConnection, projectRoute, signalName, targetLabel } from './input-routing'
 import { foundation } from './foundation'
@@ -201,7 +201,8 @@ export class SidechainFields extends LitElement {
     const quiet = project(0), peak = project(1)
     const { input, level } = reading(chain,lane,base)
     const live = this.readLive?.(key)
-    const moved = children(base,key)
+    const linked = children(base,key)
+    const moved = isPictureLane(lane) ? linked.filter(pictureTarget) : linked
     const canChange = !this.inputOnly || !!chain?.mode
     const saved = base.chainLanes[key] || range || base.routeAmounts[key]?.[16] !== undefined
     return html`${this.active ? html`<div class="source-info">${this.inline && envelopeSource(lane)
@@ -228,7 +229,7 @@ export class SidechainFields extends LitElement {
         ${depth === 100 || !depth ? nothing : html`<small>Shared depth ${depth}%</small>`}
         ${!envelopeSource(lane) && !scoreSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Input disconnected. Connect a source to resume this mapping.</small>` : nothing}
         ${quiet === peak ? html`<small>${!depth ? 'Shared depth is zero.' : !amount ? 'Amount is zero.' : 'No travel. Reverse the amount or widen the range.'}</small>` : nothing}
-        ${moved.length ? html`<small>Macro moves ${moved.map(k => targetLabel(base,k)).join(', ')}.</small>` : nothing}
+        ${moved.length ? html`<small>${key === base.octopus.source ? 'Octopus' : 'Macro'} moves ${moved.map(k => targetLabel(base,k)).join(', ')}.</small>` : nothing}
         ${this.envelope(lane)}
         <route-range mic .param=${key} .range=${range} .depth=${depth}
           @edit-range=${(e: CustomEvent<RouteRange | null>) => this.change({ range: e.detail ?? undefined })}>

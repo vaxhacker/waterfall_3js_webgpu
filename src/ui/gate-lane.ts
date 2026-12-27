@@ -1,8 +1,7 @@
 /** The sound of the last seconds as running water, with the line of Gate laid
  * across it. Drag the line up or down. At the right stands the gate itself. */
-import { html } from 'lit'
+import { html, type PropertyValues } from 'lit'
 import { gate } from '../sim/gate-design'
-import { emit } from './events'
 import { InsertPad } from './insert-pad'
 import { clamp, tenth } from './motion-pad'
 import style from './styles/gate-lane.css'
@@ -27,11 +26,30 @@ export class GateLane extends InsertPad {
   /** How far the board is up, 0 to 1. */
   private lift = 1
 
+  private source: Float32Array | undefined
   private get field() { return this.keys.audioGateThreshold }
+
+  private resetTrace(source?: Float32Array) {
+    this.source = source
+    this.levels.fill(lowest)
+    this.opens.fill(0)
+    this.next = 0
+    this.lift = 1
+  }
+  override disconnectedCallback() {
+    this.resetTrace()
+    super.disconnectedCallback()
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    if (changed.has('scene') || changed.has('track') || (!this.active && this.source)) this.resetTrace()
+  }
 
   protected override draw(c: CanvasRenderingContext2D, w: number, h: number, dirty: boolean) {
     const values = this.values
-    if (values && !dirty) {
+    const changed = values !== this.source
+    if (changed) this.resetTrace(values)
+    if (values && (changed || !dirty)) {
       this.levels[this.next] = values[0]!
       this.opens[this.next] = values[2]! > 0 ? 1 : 0
       this.next = (this.next + 1) % count
@@ -112,10 +130,7 @@ export class GateLane extends InsertPad {
   protected override key(event: KeyboardEvent) {
     const from = this.settings[this.field]
     const to = { Home: lowest, End: highest, PageUp: from + 6, PageDown: from - 6 }[event.key]
-    if (to === undefined || event.ctrlKey || event.metaKey || event.altKey) return super.key(event)
-    event.stopPropagation()
-    event.preventDefault()
-    emit(this, 'tune', { [this.field]: tenth(clamp(to, lowest, highest)) })
+    super.key(event, to === undefined ? undefined : { [this.field]: tenth(clamp(to, lowest, highest)) })
   }
   protected override nudge(dx: number, dy: number) {
     return { [this.field]: tenth(clamp(this.settings[this.field] + dx + dy, lowest, highest)) }
