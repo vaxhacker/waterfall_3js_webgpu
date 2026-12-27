@@ -124,8 +124,12 @@ export class AppPresetLibrary {
 
   private check({ name, data }: Saved): Saved {
     if (typeof name !== 'string' || !name.trim() || name.length > this.nameLimit) throw Error('Choose a short preset name.')
-    if (this.kind === 'settings' && 'patch' in data)
-      return { name, data: { patch: readAppPatch(data.patch, this.keys) } }
+    if (this.kind === 'settings' && 'patch' in data) {
+      const patch = readAppPatch(data.patch, this.keys)
+      // A saved Tiny Acid sound from before SPICE has its original groove.
+      if (this.app === 'synth') patch.audioSynthSpice ??= defaults.audioSynthSpice
+      return { name, data: { patch } }
+    }
     if (this.kind === 'window' && 'position' in data) return { name, data: { position: readPosition(data.position) } }
     if (this.kind === 'loupe' && 'loupe' in data) return { name, data: { loupe: readLoupe(data.loupe) } }
     throw Error('Wrong preset type.')

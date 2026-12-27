@@ -23,7 +23,7 @@ Start each from a fresh **Hidden Sanctuary**, High quality, 1× time, no input c
 **Listen for a brighter first impact and gaps between the later bounces.** Solo **Synth**.
 
 1. Under **Water pickup**, set Plunge line and Reflected energy to 0%, Contact blend to 100%, Pickup radius to 0 m. Leave Skip sensitivity at 1×. Set Drop, Splash, Object and Rain sensitivities to 0×. This isolates skips on the Impact lane, including final water entry. Waterfall pickup can stay at zero.
-2. Set Retrigger delay to **160 ms**, Trigger decay to **260 ms**. Under **Mixer → Synth** use the **Orchard dub** pattern, Synth level 0%, Bass glide 0 ms and Filter peak 1,000 Hz. Keep Root pitch 110 Hz and Audio tempo 96 BPM. Choose the pattern in the notes selector. Applying a whole sound preset would also change the tone and level.
+2. Set Retrigger delay to **160 ms**, Trigger decay to **260 ms**. Under **Mixer → Synth** use the **Orchard dub** pattern, Synth level 0%, Bass glide 0 ms and Filter peak 1,000 Hz. Keep Root pitch 110 Hz and Audio tempo 96 BPM. Choose the pattern under **Fine tune → Synth pattern**. Applying a whole sound preset would also change the tone and level.
 3. Map **Impact trigger → Synth level +42%** and **Impact level → Filter peak 1,000–3,600 Hz**. Press **4** for Skip and throw along open water. Try 320 ms to hear fewer contacts. Disconnect the filter mapping to compare a fixed brightness.
 4. For a rhythmic variation, set the authored Synth level to 38% and change its trigger amount to **−22%**. The two-bar bass and upper parts now keep time. Impacts leave small holes in the phrase. A positive trigger at nonzero scene depth takes over the clock and plays bass only. Changing the sign changes the performance.
 
@@ -41,7 +41,7 @@ Start each from a fresh **Hidden Sanctuary**, High quality, 1× time, no input c
 **New shoots play notes. Open branches color the following notes.** Solo **Synth**.
 
 1. Under **World → Growth & vines → Branching vines & roots**, apply **Rain bells**. Keep Growth duration 12 s, Growth head start 0%, Regrowth loop 1, Rain & splash response 1 and Flower glow 0.53×. For the measured patch below, make the routes manually. [Link growth accents](../../src/sim/branch-music.ts) is a nearby shortcut with its own tone, timing and amounts.
-2. Set Retrigger delay **355 ms**, Trigger decay **390 ms**. Choose **Firefly keys** in the Synth pattern selector. Set Synth level 0%, Synth register +12 st, Root pitch 196 Hz, Audio tempo 72 BPM, Note length 0.50×, Bass glide 0 ms and Filter peak 920 Hz.
+2. Set Retrigger delay **355 ms**, Trigger decay **390 ms**. Choose **Firefly keys** under **Fine tune → Synth pattern**. Set Synth level 0%, Synth register +12 st, Root pitch 196 Hz, Audio tempo 72 BPM, Note length 0.50×, Bass glide 0 ms and Filter peak 920 Hz.
 3. Map **Branching trigger → Synth level +42%**, **Branching level → Filter peak +25%** and **Branching trigger → Flower glow +16%**. Choose **Restart scene & growth**. This patch leaves a few seconds of quiet before the first opening.
 4. Compare Clear and Rain at 50% intensity, restarting each pass. Then set Rain & splash response to zero. The measured difference was in coverage, with the same note count. To thin the phrase while preserving the color change, use 710 ms. For a finished arrangement, load [The Bell in the Leaf](../LIVING-SCORE.md#follow-an-instrument).
 

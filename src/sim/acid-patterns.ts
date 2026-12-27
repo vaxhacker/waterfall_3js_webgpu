@@ -10,6 +10,8 @@ export const acid = defineDials({
     'Connect this many pairs of Acid bass notes. Glide sets the bend time. A scene trigger plays each pitch separately.'],
   audioSynthAccents: [4, 'Acid accents', 0, 8, 1, '',
     'Give this many Acid bass attacks a louder, brighter sweep. Pitches, rests and upper keys stay put.'],
+  audioSynthSpice: [50, 'Synth spice', 0, 100, 1, '%',
+    'Turn left for a softer, sparser groove or right for more bounce. At 50% you hear the original bass line.'],
 })
 type Variation = typeof acid.defaults
 
@@ -60,9 +62,14 @@ function generate(family: Family, s: Variation, upper: readonly Hit[]): Sequence
     const ranked = [...pool].sort((a, b) => draw(seed, a, lane) - draw(seed, b, lane))
     return new Set(ranked.slice(0, Math.round(count)))
   }
-  const rests = choose(loose, s.audioSynthRests, 1)
-  const slides = choose(pairs, s.audioSynthSlides, 2)
-  const accents = choose(pairs, s.audioSynthAccents, 3)
+  // Move around the player's own settings. The ranked steps and the
+  // pitches don't depend on SPICE, so backing off undoes each change.
+  const heat = (s.audioSynthSpice - 50) / 50
+  const blend = (value: number, low: number, high: number) =>
+    value + Math.abs(heat) * ((heat < 0 ? low : high) - value)
+  const rests = choose(loose, blend(s.audioSynthRests, 16, 0), 1)
+  const slides = choose(pairs, blend(s.audioSynthSlides, 0, 8), 2)
+  const accents = choose(pairs, blend(s.audioSynthAccents, 0, 8), 3)
   const bass: Hit[] = []
   for (const [beat, start] of pairs.entries()) {
     for (let at = beat * 4; at < (beat + 1) * 4; at++) {
@@ -92,20 +99,45 @@ export const acidPatterns = [
   family({ name: 'Acid · Starfruit', scale: [0, 2, 5, 7, 10], leap: 3, offset: 1 }),
 ] as const
 
+// Keep the classic part's harmony and its first bass note in each bar.
+// Below centre the lighter notes drop away first. Above it, tuck a
+// quieter repeat into the longer gaps, shortening the original to fit.
+function spiceClassic(pattern: Sequence, spice: number): Sequence {
+  if (spice === 50) return pattern
+  const heat = (spice - 50) / 50
+  const bass: Hit[] = []
+  for (const [i, [at, pitch, length, strength]] of pattern.bass.entries()) {
+    const previous = pattern.bass[i - 1]
+    if (heat < 0) {
+      if (previous && (previous[0] < 16) === (at < 16) && strength < -heat * .9) continue
+      bass.push([at, pitch, length, strength * (1 + heat * .25)])
+      continue
+    }
+    const gap = (pattern.bass[i + 1]?.[0] ?? 32) - at
+    const repeat = gap >= 2 && gap * heat >= 1.5
+    const offset = Math.ceil(gap / 2)
+    bass.push([at, pitch, repeat ? Math.min(length, offset * .85) : length, strength])
+    if (repeat) bass.push([at + offset, pitch, Math.min(1.5, gap - offset - .2), strength * (.45 + .3 * heat)])
+  }
+  return { ...pattern, bass }
+}
+
 /** One cache per audio deck or editor. Level, tempo and tone can change
  * on every frame without rebuilding either part. */
 export function acidReader() {
-  let phrase: Sequence | undefined
-  let seed = 0, rests = 0, slides = 0, accents = 0
+  let source: Sequence | undefined, phrase: Sequence | undefined
+  let seed = 0, rests = 0, slides = 0, accents = 0, spice = 50
   return (pattern: Sequence, s: Variation) => {
-    if (!pattern.acid) return pattern
-    if (phrase?.acid?.family === pattern.acid.family && seed === s.audioSynthSeed &&
-      rests === s.audioSynthRests && slides === s.audioSynthSlides && accents === s.audioSynthAccents) return phrase
+    if (phrase && source === pattern && spice === s.audioSynthSpice &&
+      (!pattern.acid || (seed === s.audioSynthSeed && rests === s.audioSynthRests &&
+        slides === s.audioSynthSlides && accents === s.audioSynthAccents))) return phrase
+    source = pattern
+    spice = s.audioSynthSpice
     seed = s.audioSynthSeed
     rests = s.audioSynthRests
     slides = s.audioSynthSlides
     accents = s.audioSynthAccents
-    phrase = generate(pattern.acid.family, s, pattern.upper)
+    phrase = pattern.acid ? generate(pattern.acid.family, s, pattern.upper) : spiceClassic(pattern, spice)
     return phrase
   }
 }

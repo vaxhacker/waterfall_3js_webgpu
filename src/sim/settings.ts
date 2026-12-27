@@ -156,8 +156,8 @@ const lfoControls = Object.fromEntries(
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
 // Keep the original field recorder and pool controls at their saved indices.
-const { audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, audioBeatDevil, ...audio } = audioDefaults
-const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, audioSynthWave: waveControl, audioBeatDevil: beatControl, ...dials } = audioControls
+const { audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, audioBeatDevil, audioSynthSpice, ...audio } = audioDefaults
+const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, audioSynthWave: waveControl, audioBeatDevil: beatControl, audioSynthSpice: spiceControl, ...dials } = audioControls
 // Preserve the released 1.16 strip immediately after Monolith. Later
 // processors extend every strip, including this one, at the end of the file.
 function splitAudio<T extends object>(table: T) {
@@ -176,20 +176,23 @@ const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // Extensions of older instruments follow the last group in their release.
 // Keep their saved positions when a later version adds another group.
-function orderedGroups<P extends 'controls' | 'defaults', T extends object, U extends object>(
+function orderedGroups<P extends 'controls' | 'defaults', T extends object, U extends object, V extends object>(
   part: P,
   extra: T,
   pipe: P extends 'controls' ? typeof pipeControls : typeof pipeDefaults,
   studio: U,
+  afterOctopus: V,
 ) {
   const groups = settingGroups.map(group => {
     if (group === placementSettings) return { ...group[part], ...extra }
     if (group === slabGroup) return { ...group[part], ...pipe }
     if (group === debrisSettings) return { ...group[part], ...studio }
-    if (part === 'defaults' && group === octopusSettings) return { ...group.defaults, octopus: emptyOctopus }
+    if (group === octopusSettings) return part === 'defaults'
+      ? { ...group.defaults, octopus: emptyOctopus, ...afterOctopus }
+      : { ...group.controls, ...afterOctopus }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus }) & T & typeof pipe & U
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus }) & T & typeof pipe & U & V
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -1119,7 +1122,7 @@ export const controls = {
     bashHold: ['Packet hold', 0, 1, .01, ''],
     bashMosh: ['Vector smear', 0, 1, .01, ''],
     audioBeatDevil: beatControl,
-  } as const),
+  } as const, { audioSynthSpice: spiceControl }),
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1354,7 +1357,7 @@ export const defaults: Settings = {
     ...videoDefaults,
     px24: null,
     audioBeatDevil,
-  }),
+  }, { audioSynthSpice }),
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
