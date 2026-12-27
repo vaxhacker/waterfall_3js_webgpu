@@ -271,6 +271,15 @@ test('cost balancing spreads long files without changing group membership or imp
   assert.deepEqual(distribute(files.slice(0, 2), 8), files.slice(0, 2).map(file => ({ files: [file] })))
 })
 
+test('the slowest World modules do not land together at release capacity', async () => {
+  const slow = ['looks', 'deer', 'lake-cliff', 'scene-effects'].map(name => 'tests/' + name + '.test.mjs')
+  const plan = await cpuPlan(['tests/world-suites.mjs'], 4)
+  const jobs = slow.map(file => plan.together.find(job => job.files.includes(file)))
+  assert.ok(jobs.every(Boolean))
+  assert.ok(new Set(jobs).size >= 3)
+  assert.notEqual(jobs[0], jobs[1])
+})
+
 test('a worker reports failures early without dropping bytes or counting filtered tests', async () => {
   const preview = []
   const large = Buffer.from('    details: ' + 'x'.repeat(2 ** 20) + '\n')

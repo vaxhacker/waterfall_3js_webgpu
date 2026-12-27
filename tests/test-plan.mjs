@@ -119,12 +119,14 @@ export async function testPlan(entry, processes) {
 // Rough relative costs from the Studio and World TAP reports. A new file
 // weighs one. A stale estimate can change order but never coverage.
 const weights = new Map([
-  [16, ['good-places', 'looks', 'release-audit']],
-  [10, ['mixer-stone', 'real-falls', 'deer', 'redwood-view', 'palm-view']],
-  [8, ['sound-output', 'drivers-attack', 'stacks', 'lake-cliff', 'macros', 'simulation']],
-  [6, ['hush', 'lisp-honest', 'sharing', 'tinsel', 'rock-pile', 'bedrock']],
-  [4, ['runner', 'setting-explorer', 'sidechain', 'drivers-sweep', 'random', 'multiband', 'documentation',
-    'scene-switch', 'rock-spray', 'palm-grove', 'layer-clocks', 'palm-room', 'tour-scrub', 'scene-effects', 'cataract']],
+  [24, ['looks']],
+  [18, ['good-places', 'release-audit', 'drivers-attack', 'deer']],
+  [14, ['audio', 'mixer-stone', 'real-falls', 'lisp-honest', 'redwood-view', 'palm-view', 'lake-cliff']],
+  [10, ['drivers-sweep', 'setting-explorer', 'sidechain', 'tinsel', 'sharing', 'hush', 'marais', 'rock-spray', 'palm-grove', 'palm-room']],
+  [8, ['sound-output', 'stacks', 'cataract', 'macros', 'simulation', 'crossfader', 'multiband', 'lisp-things', 'photo', 'bedrock']],
+  [6, ['pelt', 'runner', 'ice-cone', 'rock-pile', 'layer-clocks', 'tours', 'random', 'deer-monitor', 'drivers', 'lisp-hints', 'lisp-scope']],
+  [4, ['documentation', 'scene-switch', 'scene-effects', 'living-score', 'water-light', 'device-budget', 'hemp',
+    'orrery-clock', 'manchester', 'lfo-phase', 'redwoods', 'spheres', 'scene-search', 'lisp', 'tree-roots']],
 ].flatMap(([weight, names]) => names.map(name => [name + '.test.mjs', weight])))
 const cost = file => weights.get(file.split('/').at(-1)) ?? 1
 const weight = job => job.files.reduce((total, file) => total + cost(file), 0)
