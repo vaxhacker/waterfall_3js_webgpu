@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
-import { deviceForAudit, m } from './gpu-commands.mjs'
+import { deviceForAudit, globalsLength, m, readGlobal } from './gpu-commands.mjs'
 
 test('an actual touch screen gets a smaller atlas without penalizing a narrow desktop window', () => {
   for (const [w, h, coarse, hover, expected] of [
@@ -400,4 +400,52 @@ test('Cinematic scans are native 4K and only the current choice owns a texture',
   compact.destroy()
   full.destroy()
   assert.equal(device.log.live, 0)
+})
+
+test('rock scan strength and the reflection budget reach separate GPU fields', async t => {
+  pictures(t, [1536, 1536])
+  const device = deviceForAudit()
+  device.queue.onSubmittedWorkDone = async () => {}
+  device.queue.copyExternalImageToTexture = () => {}
+  device.pushErrorScope = () => {}
+  device.popErrorScope = async () => null
+  const maps = await m.loadRock(device, () => {})
+  const stream = m.streamedMaps(maps)
+  const output = device.createTexture({ size: [1280, 720], format: 'bgra8unorm' })
+  const s = m.validateSettings({ ...m.preset(0), trace: true, quality: 'High', reflection: 100 })
+  const rig = new m.CameraRig(), sim = new m.Simulation()
+  rig.frame(s)
+  rig.update(output.width / output.height, s.fov, 0, s)
+  const renderer = new m.Renderer(device, output.format, maps, s)
+  sim.terrain = renderer.terrain
+  const draw = (strength, focus, scale, expected) => {
+    device.log.uniforms.length = 0
+    renderer.focusRays = focus
+    renderer.rayScale = scale
+    renderer.render(output, rig, sim, { ...s, rockScan: strength }, 0)
+    const main = device.log.uniforms.find(u => u.length === globalsLength && !readGlobal(u, 'detail')[2])
+    assert.deepEqual(readGlobal(main, 'transport').slice(2), [Number(focus), Math.fround(scale)])
+    assert.equal(readGlobal(main, 'cinemaSurface')[0], Math.fround(expected / 100))
+    assert.equal(readGlobal(main, 'geometry')[3] > 0, expected > 0)
+  }
+  try {
+    draw(100, true, .75, 0)
+    const cinematic = { ...m.cinematicDefaults, surface: 'Red cliff', resolution: 2048 }
+    stream.surface(cinematic)
+    await stream.settle(new AbortController().signal)
+    assert.ok(stream.surfaceView)
+    renderer.geometryScale = { projected: 0, micro: 0, cinematic }
+    for (const strength of [0, 42, 100]) {
+      draw(strength, false, 1, strength)
+      draw(strength, true, .6, strength)
+    }
+    renderer.geometryScale = m.originalScale
+    draw(100, true, .75, 0)
+  } finally {
+    stream.stop()
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+    assert.equal(device.log.live, 0)
+  }
 })
