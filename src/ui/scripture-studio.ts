@@ -7,7 +7,7 @@ import { composeLine } from '../sim/scripture-cadence'
 import { inTime, scripture, scriptureCadences, scriptureCollections, scriptureLandings, scriptureModes, scriptureNoteNames,
   scripturePool, scripturePresets, scriptureTimings, timedEchoes } from '../sim/scripture-design'
 import type { Parameter, Settings } from '../sim/settings'
-import { scriptureDelayIdle, scriptureRhythmIdle, scriptureTimingIdle } from './instrument-catalog'
+import { scriptureDelayIdle, scriptureRhythmIdle, scriptureTimingIdle } from './instrument-entry'
 import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import { requiredElements } from './required-element'

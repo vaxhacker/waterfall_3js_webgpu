@@ -100,7 +100,7 @@ const { outputFiles } = await build({
    import {orreryPrograms} from './src/sim/orrery-programs'
    import {SettingGlides} from './src/ui/setting-glides'
    Object.assign(window.model, {SettingGlides,orreryPrograms,CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
-   import {instrumentEntry} from './src/ui/instrument-catalog'
+   import {instrumentEntry} from './src/ui/instrument-entry'
    import {arrival} from './src/sim/arrival'
    window.model.arrival = arrival
    import {oscillator,frequency,retune} from './src/sim/modulation'

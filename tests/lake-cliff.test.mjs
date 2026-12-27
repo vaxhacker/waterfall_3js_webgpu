@@ -16,7 +16,7 @@ const { outputFiles } = await build({
       export { growPalms, standPalms, underPalms } from './src/gpu/palm-sites'
       export { palmPlaces } from './src/sim/palms'
       export { settingEntry } from './src/ui/setting-entry'
-      export { instrumentEntry } from './src/ui/instrument-catalog'
+      export { instrumentEntry } from './src/ui/instrument-entry'
       export { pairedMorph } from './src/sim/slides'
       export { liveSettings } from './src/sim/modulation'
       export { cliffForm, cliffVeer, lakeCliff, lakeCliffProfile, lakeCliffUniforms } from './src/sim/lake-cliff'
