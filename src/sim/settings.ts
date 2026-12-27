@@ -2,6 +2,7 @@
  * Every setting of a scene: where it starts, its range, and the scenes that
  * come with the app. Whoever imports a value from here gets all of them along.
  */
+import { emptyFolders, type Folders } from './control-folders'
 import { rackControls, videoDefaults } from './video-rack'
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
@@ -1129,6 +1130,7 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
     px24: Pattern | null
     effectChains: EffectChains
     macroMap: readonly SceneMacro[]
+    explorerFolders: Folders
     macroLibrary: MacroLibrary
     macroLook: MacroLook | undefined
     lfoClock: LfoClock
@@ -1350,6 +1352,7 @@ export const defaults: Settings = {
     ...videoDefaults,
     px24: null,
   }),
+  explorerFolders: emptyFolders,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

@@ -21,6 +21,7 @@ export function folderIcon(folder: Folder) {
 }
 export function nodeIcon({ id, field, folder, whole }: ExplorerNode) {
   if (field) return ''
+  if (id.startsWith('~mine') || id.startsWith('~shared')) return icon(id === '~shared' ? 'scene' : 'folder', size)
   if (whole) return icon('sliders', size)
   if (folder) return folderIcon(folder)
   return icon(places[id] ?? 'tag', size)

@@ -12,6 +12,8 @@ import { findsAudioInput, settingLabel } from './catalog'
 import { ControlMarks } from './control-marks'
 import type { Crumb } from './crumb-trail'
 import { controlField } from './events'
+import { ExplorerFolders } from './explorer-folders'
+import { folderId, owner } from './folder-library'
 import { nodeIcon } from './explorer-icon'
 import { branches, ExplorerTree, fieldsIn, foldersIn, isBranch, pruned, tagId, trailTo, wholeId, type ExplorerNode, type TagBranch } from './explorer-nodes'
 import { readPlace, writePlace } from './explorer-place'
@@ -172,6 +174,18 @@ export class SettingsExplorer extends SettingsPanel {
   private structure: readonly string[] = []
   /** How many of the changes are in each folder. */
   private inside: ReadonlyMap<string, number> = new Map()
+  private readonly folders = new ExplorerFolders(this, () => this.current, (id, expand) => {
+    this.search('')
+    this.go(id)
+    const trail = id.split(' › ')
+    const opened = new Set(this.open)
+    while (trail.length) {
+      if (expand || trail.join(' › ') !== id) opened.add(trail.join(' › '))
+      trail.pop()
+    }
+    this.open = opened
+    this.remember()
+  })
   private readonly model = new ExplorerTree()
   private readonly feed = new SettingFeed()
   /** Everything, and what the tree shows of it. */
@@ -373,8 +387,16 @@ export class SettingsExplorer extends SettingsPanel {
     }
     const tags = this.ownTags()
     this.arranged = base
+    const first = this.folders.start()
+    if (first && !this.searching && !editing) {
+      this.current = first
+      const steps = first.split(' › ')
+      const open = new Set(this.open)
+      while (steps.length) { open.add(steps.join(' › ')); steps.pop() }
+      this.open = open
+    }
     this.all = this.model.nodes({ base, ...this.held, restored: new Set(this.held.changed.filter((key) => !this.changes.has(key))),
-      recent: this.recent.keys, favorites: this.favorites, tags, whole: this.shape === 'one' })
+      custom: this.folders.nodes(), recent: this.recent.keys, favorites: this.favorites, tags, whole: this.shape === 'one' })
     const matches = this.results()
     this.nodes = matches ? pruned(this.all, new Set(matches), base, this.asksForMix ? mixFolder : undefined) : this.all
     const trail = trailTo(this.all, this.current)
@@ -516,6 +538,7 @@ export class SettingsExplorer extends SettingsPanel {
       return matches.filter((key) => inside.has(key) || (place.unused && inactiveSetting(this.base, key)))
     }
     if (!place || place.id === branches.scene || !isBranch(place.id)) return
+    if (owner(place.id)) return (place.children ?? []).flatMap(row => row.field ? [row.field] : [])
     return fieldsIn(place)
   }
 
@@ -729,6 +752,8 @@ export class SettingsExplorer extends SettingsPanel {
     const at = this.trail.at(-1)?.id
     if (this.picked.size || at === branches.tags)
       return html`${this.shelf()}${this.picked.size ? say(`${counted(list.length)} with the chosen tags`) : nothing}`
+    if (at && owner(at)) return html`${this.folders.header(at)}
+      ${!list.length && this.shape !== 'one' ? say(folderId(at) ? 'Add settings or drag them here.' : 'Create a folder or choose one in the tree.') : nothing}`
     if (at === branches.recent) return html`<div class="changed">
       ${say(list.length ? 'Edited on this device' : 'Adjust a control to see it here.')}
       <select aria-label="Recent settings limit" @change=${(e: Event) => recentSettings.trim(Number((e.target as HTMLSelectElement).value))}>
@@ -750,6 +775,7 @@ export class SettingsExplorer extends SettingsPanel {
     const changed = !searching && current.startsWith(branches.changed)
     // A key gives each list its own rows and its own length.
     return html`${this.heading(list)}${keyed(query.trim() ? 'search' : [searching || this.trail.at(-1)?.id, this.loads, ...this.picked].join(), html`<setting-list
+      .links=${!searching && owner(current) ? this.folders.aliases(current) : undefined}
       .recent=${!searching && current.startsWith(branches.recent)} .fields=${list} .base=${this.base} .settings=${changed ? this.base : this.settings} .pins=${this.pins} .hold=${changed}
       .tags=${tagged.tags.entries} .changes=${this.changes} .selected=${this.chosen}></setting-list>`)}`
   }
@@ -800,11 +826,12 @@ export class SettingsExplorer extends SettingsPanel {
           ?disabled=${!place?.children?.length} @click=${() => this.spread(true)}>Expand all below</button>
         <button data-tip="Close every folder in the tree." ?disabled=${!this.open.size} @click=${() => this.spread(false)}>Collapse all</button>
       </div>
-      ${one && place && isBranch(place.id) && !place.count ? html`<div class="note">${this.heading(empty)}</div>`
+      ${one && place && owner(place.id) ? this.folders.header(place.id)
+        : one && place && isBranch(place.id) && !place.count ? html`<div class="note">${this.heading(empty)}</div>`
         : one && (place?.id === branches.changed || place?.id === branches.recent || place?.id === branches.tags) ? html`<div class="note">${this.heading(fieldsIn(place))}</div>` : nothing}
       <div class="scroll" @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}>
         ${nodes.length ? html`<tree-view label="Settings" ?picks=${!one} .nodes=${nodes} .expanded=${this.open} .selected=${this.searching && !this.scoped ? '' : this.current}
-          .symbol=${nodeIcon} .detail=${this.detail} .action=${this.jump} @act-node=${this.jumpRow} @toggle-node=${this.openRow} @choose-node=${this.chooseRow}>
+          .decorate=${this.folders.decorate} .symbol=${nodeIcon} .detail=${this.detail} .action=${this.jump} @act-node=${this.jumpRow} @toggle-node=${this.openRow} @choose-node=${this.chooseRow}>
           ${repeat(this.bodies, ({ id }) => id, (node) => this.body(node))}
         </tree-view>` : html`<small>Nothing to show in the folders.</small>`}
       </div>
@@ -861,6 +888,7 @@ export class SettingsExplorer extends SettingsPanel {
         @choose-setting=${(e: CustomEvent<Field>) => void this.choose(e.detail)}
         @pick-tag=${this.showTag}>
         ${this.width ? this.panes() : nothing}</div>
+      ${this.folders.overlays()}
       ${tagging ? keyed(tagging, html`<tag-editor .subject=${this.opener?.label || settingLabel(tagging)} .tags=${tags.of(tagging)} .limit=${tagLength}
         .known=${tags.all().map(({ name }) => name)}
         @add-tag=${(e: CustomEvent<string>) => tags.add(tagging, e.detail)}

@@ -7,6 +7,12 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
+      export { readFolders } from './src/sim/control-folders'
+      export { collect, paste, without } from './src/ui/folder-library'
+      export { sceneJSON, restoreScene } from './src/sim/config'
+      export { CameraRig } from './src/sim/camera'
+      export { Simulation } from './src/sim/dynamics'
+      export { readShare, shareURL } from './src/sim/share'
       export { guidance } from './src/ui/setting-guidance'
       export { readRecent } from './src/ui/recent-settings'
       export { legacyColorKey } from './src/sim/material-edits'
@@ -561,4 +567,39 @@ test('guidance follows the real prerequisite and respects a mapped control', () 
   assert.equal(m.guidance('foamLife', { ...defaults, foam: 0 }).focus, 'foam')
   assert.equal(m.guidance('palmHeight', { ...defaults, palms: 0 }).focus, 'palms')
   assert.equal(m.guidance('palmHeight', { ...defaults, palms: 0, routes: { palms: 1 } }), undefined)
+})
+
+const sampleFolders = [
+  { id: 'a', parent: '', name: 'Storm', note: 'Start at the lip', links: [{key:'flow',alias:'Water'}], start:true },
+  { id: 'b', parent: 'a', name:'Wind', note:'', links:[{key:'wind'}] },
+]
+test('a folder survives JSON and a full link, including a shortcut at the factory value', async () => {
+  const camera = new m.CameraRig(), sim = new m.Simulation(), source = preset(0)
+  const json = m.sceneJSON({ ...source, explorerFolders: sampleFolders }, camera, sim, 0)
+  const link = await m.shareURL(json, 'https://example.org/')
+  for (const text of [json, await m.readShare(new URL(link).hash)]) {
+    const s = m.restoreScene(text, camera, sim).settings
+    assert.deepEqual(s.explorerFolders, sampleFolders)
+    assert.equal(s.flow, source.flow)
+    assert.ok(m.structureChanges(source, s).includes('Explorer folders'))
+    assert.deepEqual(m.resetScene(source, s).explorerFolders, [])
+  }
+  const old = JSON.parse(json)
+  delete old.settings.explorerFolders
+  assert.deepEqual(m.restoreScene(JSON.stringify(old), camera, sim).settings.explorerFolders, [])
+})
+test('copy between owners is independent, moves reject cycles and duplicate references', () => {
+  const list = m.readFolders(sampleFolders)
+  const cut = m.collect('shared', list, ['~shared › a'], true)
+  assert.throws(() => m.paste('shared', list, 'b', cut))
+  const copy = m.paste('mine', [], '', cut)
+  assert.notEqual(copy[0].id,'a')
+  assert.equal(copy[1].parent,copy[0].id)
+  assert.equal(copy[0].start,undefined)
+  assert.deepEqual(list,sampleFolders)
+  assert.deepEqual(m.without(list,cut),[])
+  assert.throws(() => m.readFolders([{...list[0],parent:'a'}]))
+  assert.throws(() => m.readFolders([{...list[0],links:[{key:'wind'},{key:'wind'}]}]))
+  assert.throws(() => m.readFolders([{...list[0],links:[{key:'__proto__'}]}]))
+  assert.throws(() => m.readFolders(Array(101).fill(list[0])))
 })

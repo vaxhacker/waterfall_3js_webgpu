@@ -565,3 +565,25 @@ test('test and live slider achievements count distinct outputs on a single input
   controllerFrame(progress, d, new Map())
   assert.deepEqual(read, [['padTest', 2], ['padTest', 1]])
 })
+
+test('Explorer bindings use the device save and reset path without stealing canvas commands', () => {
+  let stored
+  const previous = globalThis.localStorage
+  try {
+    globalThis.localStorage = { getItem: () => stored, setItem: (_, s) => { stored = s } }
+    const d = new Devices(() => assert.fail())
+    assert.equal(d.explorer.lookup('Ctrl+Shift+N'), 'create')
+    assert.match(d.explorer.assign('rename', 'Ctrl+C'), /Already used/)
+    assert.equal(d.explorer.assign('rename', 'F4'), '')
+    assert.equal(d.explorer.assign('remove', ''), '')
+    d.save()
+    const fresh = new Devices(() => assert.fail())
+    fresh.restore()
+    assert.equal(fresh.explorer.lookup('F4'), 'rename')
+    assert.equal(fresh.explorer.lookup('F2'), undefined)
+    assert.equal(fresh.explorer.lookup('Delete'), undefined)
+    fresh.reset()
+    assert.equal(fresh.explorer.lookup('F2'), 'rename')
+    assert.equal(fresh.explorer.lookup('Delete'), 'remove')
+  } finally { globalThis.localStorage = previous }
+})

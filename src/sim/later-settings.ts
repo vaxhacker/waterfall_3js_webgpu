@@ -2,6 +2,7 @@
  * Settings that came after scenes were being shared, with the values that
  * older links and files get for them.
  */
+import { emptyFolders } from './control-folders'
 import { colorNames } from './color-design'
 import { videoDefaults } from './video-rack'
 import { analog } from './analog-design'
@@ -44,6 +45,7 @@ const effects = Object.fromEntries(Object.entries(insertDefaults)
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
 export const laterDefaults = {
+  explorerFolders: emptyFolders,
   bankLightmap: 0,
   ...groupDefaults,
   ...wf2080.defaults,

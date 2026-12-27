@@ -16,6 +16,8 @@ const bundle = async () => (await build({
       import './src/ui/tip'
       import './src/ui/settings-explorer'
       import './src/ui/tag-filters'
+      import './src/ui/bindings-studio'
+      import {Devices} from './src/controls/devices'
       import {openBodies} from './src/ui/tree-view'
       import {SettingTree} from './src/ui/setting-tree'
       import {folderPieces} from './src/ui/scene-folders'
@@ -34,7 +36,7 @@ const bundle = async () => (await build({
       import {editRack} from './src/sim/rack-edit'
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
-      window.model={recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
+      window.model={Devices,recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
       Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry})
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
@@ -1240,6 +1242,99 @@ const counting = () => {
   return n
 }
 
+async function folderControls(page) {
+  const x = page.locator('settings-explorer')
+  const row = name => x.locator('tree-view .row').filter({ has: page.getByText(name, { exact: true }) }).first()
+  const name = x.getByLabel('Name', { exact: true })
+  await page.evaluate(() => {
+    localStorage.clear()
+    window.x = explore(model.preset(0), model.preset(0), 'Hidden Sanctuary', 900)
+  })
+  await page.evaluate(() => {
+    const devices = new model.Devices(() => {})
+    const app = document.createElement('bindings-studio')
+    app.settings = explorer().base
+    window.shareDevice = e => e.detail(devices)
+    document.body.addEventListener('get-bindings', window.shareDevice)
+    document.body.append(app)
+    explorer().remove()
+    document.querySelector('main').append(window.x)
+    window.x.style.display = 'none'
+  })
+  const keys = page.locator('bindings-studio')
+  await keys.getByRole('button', { name: 'Keyboard', exact:true }).click()
+  await keys.getByText('Explorer shortcuts',{exact:true}).click()
+  const bind = keys.getByRole('button',{name:'Rebind Rename'})
+  await bind.click()
+  await bind.press('F4')
+  await page.evaluate(() => { document.querySelector('bindings-studio').remove(); window.x.style.display = '' })
+  await row('My folders').click()
+  await x.getByRole('button', {name:'New folder', exact:true}).click()
+  await name.fill('Water study')
+  await name.press('Enter')
+  await row('Water study').waitFor()
+  await x.getByRole('button',{name:'Add settings'}).click()
+  const search = x.getByLabel('Find settings to add')
+  for (const term of ['Flow rate','Lip width','Impact impulse']) {
+    await search.fill(term)
+    await x.locator('.folder-picker button').filter({hasText:term}).first().click()
+  }
+  await x.getByRole('button',{name:'Done',exact:true}).click()
+  const state = () => x.evaluate(el => [JSON.parse(localStorage.getItem('cascade.myFolders.v1')), el.base.explorerFolders, el.base.flow])
+  const [mine,shared,flow] = await state()
+  assert.deepEqual(shared, [])
+  assert.deepEqual(mine[0].links.map(l=>l.key), ['flow','lip','plunge'])
+  await row('Water study').click({button:'right'})
+  await page.getByRole('button',{name:'Copy to scene'}).click()
+  const copied = (await state())[1]
+  assert.deepEqual(copied[0].links, mine[0].links)
+  assert.notEqual(copied[0].id,mine[0].id)
+  const target = x.locator('[data-id^="~shared › "][aria-level="2"]').first()
+  await target.press('F2')
+  assert.equal(await name.count(),0)
+  await target.press('F4')
+  await name.fill('Try these')
+  await name.press('Enter')
+  assert.equal((await state())[1][0].name,'Try these')
+  assert.equal((await state())[0][0].name,'Water study')
+  await target.press('Control+Shift+n')
+  await name.fill('Subfolder')
+  await name.press('Enter')
+  const sub = x.locator('[data-id^="~shared › "][aria-level="3"]').filter({hasText:'Subfolder'}).first()
+  await sub.press('Delete')
+  assert.equal((await state())[1].length,1)
+  await target.press('Control+z')
+  assert.equal((await state())[1].length,2)
+  await target.press('F4')
+  await name.fill('Discard')
+  await name.press('Escape')
+  assert.equal((await state())[1][0].name,'Try these')
+  assert.equal((await state())[2],flow)
+  const link = key => x.locator('[aria-level="3"][data-id$="#' + key + '"][data-id^="~shared › "] > .row').first()
+  await link('flow').click()
+  await link('lip').click({modifiers:['Control']})
+  await x.getByRole('button',{name:'Copy',exact:true}).click()
+  await sub.press('Control+v')
+  assert.deepEqual((await state())[1][1].links.map(l => l.key), ['flow','lip'])
+  await link('plunge').dragTo(link('flow'))
+  assert.deepEqual((await state())[1][0].links.map(l=>l.key), ['plunge','flow','lip'])
+  await target.press('Control+c')
+  await x.locator('[data-id="~mine"]').press('Control+v')
+  assert.equal((await state())[0].length,3)
+  await x.evaluate(el => { el.style.width = '380px' })
+  await x.locator('[data-shape="one"]').waitFor()
+  await row('My folders').click()
+  await x.getByRole('button',{ name:'New folder',exact:true }).click()
+  await name.fill('Narrow')
+  await name.press('Enter')
+  assert.equal((await state())[0].at(-1).name,'Narrow')
+  await page.evaluate(() => {
+    document.body.removeEventListener('get-bindings',window.shareDevice)
+    localStorage.clear()
+    explorer().remove()
+  })
+}
+
 async function recentControls(page) {
   await page.evaluate(async () => {
     localStorage.clear()
@@ -1269,7 +1364,7 @@ async function browsing(page) {
   const x = page.locator('settings-explorer')
   const { item, click, twist } = treeOf(x)
   const ids = () => x.locator('[role=treeitem]').evaluateAll((all) => all.map((el) => el.dataset.id))
-  assert.deepEqual(await ids(), ['~scene', '~changed', '~favorites', '~tags', '~recent',
+  assert.deepEqual(await ids(), ['~scene', '~changed', '~favorites', '~tags', '~recent', '~mine', '~shared',
     'Fluid', 'World', 'Motion', 'Render', 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
   // A click on the name shows the folder, one on the arrow only opens it.
   await twist('Fluid')
@@ -1415,7 +1510,7 @@ async function oneTree(page) {
   const built = await x.locator('[role=treeitem]').count()
   assert.ok(built < 300, `${built} rows are built for a screen`)
   await x.getByRole('button', { name: 'Collapse all' }).click()
-  assert.equal(await x.locator('[role=treeitem]').count(), 15)
+  assert.equal(await x.locator('[role=treeitem]').count(), 17)
 
   // Search counts matches per folder, and a folder narrows the results.
   await x.getByLabel('Search settings').fill('drop size')
@@ -1921,6 +2016,7 @@ export async function checkExplorer(browser) {
   const code = await bundle()
   const errors = []
   const page = await open(browser, code, errors)
+  await folderControls(page)
   await recentControls(page)
   await treeAlone(page)
   await navigationAlone(page)
@@ -1952,7 +2048,13 @@ export async function checkExplorer(browser) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
-    if (process.argv.includes('--details')) {
+    if (process.argv.includes('--folders')) {
+      const errors = []
+      const page = await open(browser, await bundle(), errors, { viewport: { width: 1000, height: 780 } })
+      page.on('pageerror', e => console.error(e.message))
+      await folderControls(page)
+      assert.deepEqual(errors, [])
+    } else if (process.argv.includes('--details')) {
       const errors = []
       await details(browser, await bundle(), errors)
       assert.deepEqual(errors, [])
