@@ -11,33 +11,37 @@ const sidechain = 1 << channels.length
 const macroTargets = (s: Settings, key: Parameter) =>
   macroKeys.flatMap((macro, i) => (s.routes[macro] ? (macros(s)[i]?.targets.filter(target => target.key === key) ?? []) : []))
 
-type Depths = Partial<Record<`depth${(typeof channels)[number]}`, number>>
+type Differs = (key: Parameter, value: number) => boolean
+const against = (partner: Settings): Differs => (key, value) => partner[key] !== value
 
 /** Whether the scene can show lightning while nobody touches a control.
  * Counts what its mappings allow, not what they do at this moment. A morph
  * keeps the mappings and moves the dials toward those of its partner. */
-function canFlash(s: Settings, partner: Depths = {}) {
+function canFlash(s: Settings, differs: Differs = () => false) {
   if (s.lightning > 0) return true
   if (macroTargets(s, 'lightning').some(({ low, home, high }) => Math.max(low, home, high) > 0)) return true
   const { source, targets } = s.octopus
   if (targets.some(({ key, low, home, high }) => key === 'lightning' && Math.max(low, home, high) > 0)
-    && (macroTargets(s, source).length || activeRoute(s, source, partner))) return true
-  return activeRoute(s, 'lightning', partner)
+    && (macroTargets(s, source).length || activeRoute(s, source, differs))) return true
+  return activeRoute(s, 'lightning', differs)
 }
 
 // An absolute mapping to zero can still move a nonzero input through a
 // reversed arm. Compare to the saved setting, including for signed inputs.
-function activeRoute(s: Settings, key: Parameter, partner: Depths) {
+function activeRoute(s: Settings, key: Parameter, differs: Differs) {
   const mask = s.routes[key] ?? 0
   return [...channels, undefined].some((channel, i) => {
     const bit = 1 << i
     if (!(mask & bit) || s.routeAmounts[key]?.[bit] === 0) return false
     const range = s.routeRanges[key]?.[bit]
-    if (range) return range.min !== s[key] || range.max !== s[key]
+    // A constant range can sit exactly on the saved input. As the input
+    // blends toward a different value, the arm pivots there and the same
+    // absolute range pulls it away from that new pivot.
+    if (range) return range.min !== s[key] || range.max !== s[key] || (key !== 'lightning' && differs(key, s[key]))
     if (bit === sidechain || !channel) return true
     // An oscillator at zero depth is silent unless something raises that too.
     const depth = `depth${channel}` as const
-    return s[depth] !== 0 || !!partner[depth] || !!s.routes[depth] || macroTargets(s, depth).length > 0
+    return s[depth] !== 0 || differs(depth, 0) || !!s.routes[depth] || macroTargets(s, depth).length > 0
   })
 }
 
@@ -45,7 +49,7 @@ const morphs = (mode: Transition) => mode.endsWith('morph')
 
 /** Whether a morph from one scene to another shows lightning: that of either,
  * or what the second adds to the first on the way. */
-export const morphFlashes = (from: Settings, to: Settings) => canFlash(to) || canFlash(from, to)
+export const morphFlashes = (from: Settings, to: Settings) => canFlash(to) || canFlash(from, against(to))
 
 /** Lightning in the scene, or on either side of its A/B mix. */
 export function sceneFlashes(settings: Settings, mix?: Crossfader) {
@@ -54,7 +58,7 @@ export function sceneFlashes(settings: Settings, mix?: Crossfader) {
 
 /** One side of an A/B mix, with what the other can add to it. */
 export function sideFlashes(mix: Crossfader, side: Side) {
-  return canFlash(mix.slot(side).settings, morphs(mix.mode) ? mix.slot(opposite(side)).settings : undefined)
+  return canFlash(mix.slot(side).settings, morphs(mix.mode) ? against(mix.slot(opposite(side)).settings) : undefined)
 }
 
 /** A transition that washes the screen in light and lets go again at once. */
@@ -68,15 +72,27 @@ export const washes = ({ mode, cutFlash = 0, fadeLight = 0, out, in: enter }: Sl
 export function tourFlashes({ cues, loop }: Pick<Tour, 'cues' | 'loop'>): boolean {
   if (cues.some((cue, i) => (loop || i < cues.length - 1) && washes(cue))) return true
   const views = cues.map(cue => cueView(cue) ?? presetView(sceneIndex(cue.scene)))
-  const ahead: Depths = {}
+  // Reachable destinations only accumulate as we walk backwards. Check
+  // each requested dial once per destination, even on a long run of the
+  // same mapping. All previously checked values match the first one or
+  // the tour would already have returned true.
+  const ahead: Settings[] = []
+  const checked = new Map<Parameter, number>()
+  const differs: Differs = (key, value) => {
+    if (!ahead.length) return false
+    if (ahead[0]![key] !== value) return true
+    for (let i = checked.get(key) ?? 1; i < ahead.length; i++)
+      if (ahead[i]![key] !== value) return true
+    checked.set(key, ahead.length)
+    return false
+  }
   const reach = (i: number) => {
-    if (!morphs(cues.at(i - 1)!.mode)) return
-    for (const channel of channels) ahead[`depth${channel}`] ||= views[i]![`depth${channel}`]
+    if (morphs(cues.at(i - 1)!.mode)) ahead.push(views[i]!)
   }
   if (loop) for (const i of views.keys()) reach(i)
   for (let i = views.length - 1; i >= 0; i--) {
-    if (canFlash(views[i]!, ahead)) return true
-    if (i) reach(i)
+    if (canFlash(views[i]!, differs)) return true
+    if (!loop && i) reach(i)
   }
   return false
 }

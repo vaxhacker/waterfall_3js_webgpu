@@ -9,6 +9,9 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/sim/shared-document'
       export * from './src/sim/flashes'
+      export { morph } from './src/sim/slides'
+      export { modulate } from './src/sim/modulation'
+      export { Crossfader } from './src/sim/crossfader'
       export * from './src/sim/gist'
       export { plainText } from './src/sim/plain-text'
       export * from './src/sim/incoming'
@@ -316,6 +319,60 @@ test('the flash warning covers what a morph adds between two quiet scenes', () =
   for (const pair of [[still, moving], [moving, still]]) {
     assert.equal(mix(...pair, 'Soft morph'), true)
     assert.equal(mix(...pair, 'Match'), false)
+  }
+})
+
+test('a constant Octopus range can light an arm only between quiet stops', () => {
+  const index = m.presets.findIndex((_, i) => !m.sceneFlashes(m.preset(i)))
+  const plain = { ...m.preset(index), lightning: 0, octopusInput: 50, routes: {}, routeAmounts: {}, routeRanges: {} }
+  const targets = [{ key: 'lightning', low: 100, high: 100, home: 0, at: 50, curve: 1 }]
+  const fixed = (source, value) => ({
+    ...plain, [source]: value, octopus: { source, targets }, routes: { [source]: 1 },
+    routeRanges: { [source]: { 1: { min: value, max: value, scale: 1, curve: 1 } } },
+  })
+  const from = fixed('octopusInput', 50), to = { ...plain, octopusInput: 100 }
+  const stop = (settings, mode = 'Cut') => ({ scene: m.presets[index].name, hold: 6, mode, out: 1, in: 1, settings })
+  const tour = (loop, ...cues) => m.tourFlashes({ loop, cues })
+  for (const s of [from, to]) assert.equal(m.sceneFlashes(s), false)
+  assert.equal(m.morphFlashes(from, plain), false)
+  assert.equal(m.morphFlashes(from, to), true)
+  assert.equal(m.morphFlashes({ ...from, routeAmounts: { octopusInput: { 1: 0 } } }, to), false)
+  for (const mode of ['Soft morph', 'Cascade morph']) {
+    const frame = m.morph(from, to, .5, mode === 'Cascade morph')
+    assert.ok(m.modulate(frame, 0).lightning > 0)
+    assert.equal(tour(false, stop(from, mode), stop(to)), true)
+    assert.equal(tour(false, stop(to), stop(from, mode)), false)
+    assert.equal(tour(true, stop(to), stop(from, mode)), true)
+    assert.equal(tour(false, stop(from), stop(plain, mode), stop(to)), true, 'Next can skip the middle stop')
+    assert.equal(tour(false, stop(from, mode), stop(to), stop(from, mode), stop(plain)), true, 'a nearer partner differs')
+    const mix = new m.Crossfader({ index, settings: from }, index)
+    mix.mode = mode
+    mix.seek(1)
+    mix.edit(to)
+    assert.equal(m.sideFlashes(mix, 'A'), true)
+    assert.equal(m.sideFlashes(mix, 'B'), false)
+    assert.equal(m.sceneFlashes(plain, mix), true)
+    mix.swap()
+    assert.equal(m.sideFlashes(mix, 'B'), true)
+    mix.mode = 'Match'
+    assert.equal(m.sceneFlashes(plain, mix), false)
+  }
+  for (const mode of ['Cut', 'Fade', 'Match'])
+    assert.equal(tour(false, stop(from, mode), stop(to)), false, mode)
+  // A normal scene dial can drive Octopus too. Compare each input with
+  // its own reachable values, even when the destination uses another source.
+  const wind = fixed('wind', 0)
+  assert.equal(tour(false, stop(wind, 'Soft morph'), stop({ ...to, wind: 0 })), false)
+  assert.equal(tour(false, stop(wind, 'Soft morph'), stop({ ...plain, wind: -1 })), true)
+
+  // A quiet run must not revisit every pair of stops looking for a different input.
+  let reads = 0
+  const still = Object.create(from, { octopusInput: { get() { reads++; return 50 } } })
+  const cues = Array.from({ length: 512 }, () => stop(still, 'Soft morph'))
+  for (const loop of [false, true]) {
+    reads = 0
+    assert.equal(m.tourFlashes({ loop, cues }), false)
+    assert.ok(reads < 10 * cues.length, `Scanned the same input ${reads} times`)
   }
 })
 
