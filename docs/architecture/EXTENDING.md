@@ -122,7 +122,12 @@ Every one needs its own **material number**, which the shader writes for the Pro
 2. Add the value at the same place in the array in `Renderer.render`. Three pieces follow the array: phase, real falls and surges.
 3. Look for fixed positions. [poppy-monitor.ts](../../src/gpu/poppy-monitor.ts) and [local-reflection.ts](../../src/gpu/local-reflection.ts) read some fields by number, and a field inserted before them moves those **quietly**.
 
-Tests check the total length only. Two swapped fields of the same size pass.
+A length check misses two swapped values of the same size. Before reorganizing the writer, run
+`node build/compare-shader-numbers.mjs ../reference` from the project root. Use a trusted checkout
+of the same release with dependencies installed on both sides. The command checks the names,
+types and byte offsets in Globals, then compares each upload for a live frame, a reflection
+with four orbs and a photo of each preset. To split the work four ways, append `0/4`, `1/4`,
+`2/4` or `3/4` and run all four. The audit records commands. Use the native suite for pixels.
 
 If the number can move a shadow, change the sky or switch on a pipeline, it also belongs in `shadowKey`, in `staticSkyKey` in [static-sky.ts](../../src/gpu/static-sky.ts), or in `hint`. Without it the picture is stale, or freezes once. Both are **quiet**.
 
