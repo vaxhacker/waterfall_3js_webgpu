@@ -5,7 +5,15 @@ import type { HoleFrame } from './blkhole-design'
  * losses or a changing loop gain. A normalized Hadamard matrix then
  * redistributes the returns across all paths. */
 export function createTail(rate: number, initial: HoleFrame, limit: (x: number) => number) {
-  const frames = [1093, 1357, 1571, 1889, 2179, 2503, 2917, 3389]
+  // Original, close dark rack, staggered stereo rack and dense pedal.
+  // All lengths fit the original 6200-frame allocation at maximum Size.
+  const networks = [
+    [1093, 1357, 1571, 1889, 2179, 2503, 2917, 3389],
+    [1289, 1447, 1613, 1831, 2063, 2221, 2357, 2551],
+    [757, 1699, 1021, 2671, 1217, 3253, 1997, 3499],
+    [499, 769, 977, 1123, 1381, 1607, 2131, 2719],
+  ]
+  const frames = networks[0]!
   const scaled = (n: number) => Math.round(n * rate / 48000) | 1
   const capacity = 2 ** Math.ceil(Math.log2(scaled(6200) + 1))
   const mask = capacity - 1
@@ -21,7 +29,7 @@ export function createTail(rate: number, initial: HoleFrame, limit: (x: number) 
   const phases = new Float64Array([.3, 4.2, 2.65, 1.1, 5.9, 2.0, 4.8, 3.45])
   const ratios = [.73, 1.213, .957, 1.469, .539, 1.051, 1.322, .861]
   const coeff = new Float64Array(8), slope = new Float64Array(8)
-  let size = -1, cursor = 0, morph = 1, resize = false
+  let model = 0, size = -1, cursor = 0, morph = 1, resize = false
   let feed = 0, drive = 0, speed = 0, depth = 0, locked = false
   let infinite = false, closed = false, power = 0
 
@@ -31,17 +39,21 @@ export function createTail(rate: number, initial: HoleFrame, limit: (x: number) 
     locked = infinite || closed
     // A crossfade between different delay lengths sheds stored energy.
     // Queue Size while sustaining so even a fast LFO cannot drain a chord.
-    if (size < 0 || (!locked && size !== s.audioHoleSize)) {
+    const next = Math.round(s.audioHoleModel)
+    if (size < 0 || (!locked && (size !== s.audioHoleSize || next !== model))) {
+      model = next
+      const lengths = networks[model] ?? frames
       size = s.audioHoleSize
       const scale = .28 + 1.48 * (size / 100) ** 1.5
-      for (let j = 0; j < 8; j++) requested[j] = scaled(frames[j]! * scale)
+      for (let j = 0; j < 8; j++) requested[j] = scaled(lengths[j]! * scale)
       resize = true
     }
     // Account for the time spent on both sides of each scatterer.
     // A bright, stationary tail therefore follows the chosen T60 even
     // when the short all-pass sections change phase or the room resizes.
     const k = locked ? 0 : -Math.log(1000) / (rate * Math.max(1, s.audioHoleDecay))
-    const brightness = 2 ** (7 * (1 - s.audioHoleLight / 100))
+    const brightness = 2 ** (7 * (1 - s.audioHoleLight / 100)) *
+      (model === 1 ? 3.2 : model === 3 ? 1.6 : 1)
     let energy = 0
     for (let j = 0; j < 8; j++) {
       const length = requested[j]!
@@ -54,7 +66,7 @@ export function createTail(rate: number, initial: HoleFrame, limit: (x: number) 
     }
     feed = closed ? 0 : Math.sqrt(energy / 8) * .54
     speed = 2 * Math.PI * s.audioHoleRate / rate
-    depth = s.audioHoleDepth * .0048
+    depth = s.audioHoleDepth * (model === 1 ? .0021 : model === 3 ? .0036 : .0048)
   }
   const modulation = (j: number) => (j & 1 ? -.31 : .31) + depth * Math.sin(phases[j]!)
   update(initial)
