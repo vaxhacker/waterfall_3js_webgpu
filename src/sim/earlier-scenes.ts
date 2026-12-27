@@ -45,7 +45,7 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   },
   'Maple After Rain': { skyYaw: 0 },
   'Tithe of Gold': { frameYaw: 30, frameX: -0.93, sun: -42 },
-  // Porcelain Eddy changed in 1.11 and Ribbon Candy in 1.11.1. The eddy
+  // Porcelain Eddy changed in 1.11 and Ribbon Candy in 1.12. The eddy
   // controls (including dyeCrisp) already travel separately in laterDefaults.
   'Porcelain Eddy': { frameRadius: 3.08, focus: 3.08, timeScale: 1, foamDrift: 1.53, dyeLead: 7.2, dyeVeins: 92 },
   'Ribbon Candy, Still Warm': {

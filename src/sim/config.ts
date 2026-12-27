@@ -37,6 +37,7 @@ import { waterfallShapes } from './designer'
 import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
+import type { LinkScenes } from './link-releases'
 import { earlierScenes } from './earlier-scenes'
 import formerSettings from './removed-scenes.json'
 import { fittedLandscape, laterDefaults } from './later-settings'
@@ -264,7 +265,7 @@ export function formerScene(title: string | undefined): Readonly<Partial<Setting
 
 // Files, share links and both sides of A/B use the same migration and
 // validation. This path must reject unknown keys before merging a patch.
-export function restorePatch(index: number, patch: unknown, invalid: () => Error, title?: string) {
+export function restorePatch(index: number, patch: unknown, invalid: () => Error, title?: string, scenes?: LinkScenes) {
   if (!presets[index] || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
   const base = preset(index)
   const values = activeFields(migrateRoom(record(patch)))
@@ -276,7 +277,9 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
-  const settings = { ...base, hardFloor: false, ...(formerScene(title) ?? patchDefaults(index, values)), ...returnPower(values), ...values }
+  const legacy = formerScene(title) ?? patchDefaults(index, values)
+  const released = title === undefined ? undefined : scenes?.get(title)
+  const settings = { ...base, hardFloor: false, ...legacy, ...released, ...returnPower(values), ...values }
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)

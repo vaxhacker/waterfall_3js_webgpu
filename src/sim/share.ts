@@ -1,3 +1,4 @@
+import { linkScenes } from './link-releases'
 import { brand } from '../brand'
 import { compactTour, parseTour, sameTour, tours, sceneIndex, type Tour } from './tours'
 import { Crossfader } from './crossfader'
@@ -70,12 +71,14 @@ async function encode(raw: unknown) {
     .replaceAll('/', '_')
     .replace(/=+$/, '')
 }
-async function decode(hash: string, head: string): Promise<unknown> {
+async function decode(hash: string, head: string) {
   if (!hash.startsWith(head) || hash.length > maxHash) throw invalid()
-  const text = hash.slice(head.length)
-  if (!/^[\w-]+$/.test(text)) throw invalid()
+  const [text, version, extra] = hash.slice(head.length).split('&from=', 3)
+  const scenes = version === undefined ? undefined : linkScenes(version)
+  if (!text || !/^[\w-]+$/.test(text) || extra !== undefined || (version !== undefined && !scenes)) throw invalid()
   const bytes = Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await transform(bytes, false)))
+  const data: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await transform(bytes, false)))
+  return { data, scenes }
 }
 
 export async function tourURL(tour: Tour, base = playSite) {
@@ -103,7 +106,7 @@ export async function readTourLink(hash: string): Promise<{ tour: Tour; title?: 
     if (!tour) throw invalid()
     return { tour }
   }
-  const data = await decode(hash, tourPrefix)
+  const { data, scenes } = await decode(hash, tourPrefix)
   if (
     !data ||
     typeof data !== 'object' ||
@@ -125,16 +128,13 @@ export async function readTourLink(hash: string): Promise<{ tour: Tour; title?: 
     const i = sceneIndex(cue.scene)
     if (i < 0) throw invalid()
     const { patch, ...stop } = cue
-    return { ...stop, settings: patched(i, patch, cue.scene) }
+    return { ...stop, settings: restorePatch(i, patch, invalid, cue.scene, scenes) }
   })
   return {
     tour: parseTour(JSON.stringify({ ...data, cues })),
     ...('title' in data ? { title: data.title } : {}),
     ...('by' in data ? { by: data.by } : {}),
   }
-}
-function patched(index: number, patch: unknown, title: string) {
-  return restorePatch(index, patch, invalid, title)
 }
 
 // Use the named scene as a dictionary. Keep exact numeric overrides, including
@@ -171,7 +171,7 @@ export async function readShare(hash: string) {
     camera.frame(settings)
     return sceneJSON(settings, camera, new Simulation(), index)
   }
-  const raw = await decode(hash, prefix)
+  const { data: raw, scenes } = await decode(hash, prefix)
   if (!Array.isArray(raw) || raw.length < 7 || raw.length > 21) throw invalid()
   const [
     name,
@@ -206,7 +206,7 @@ export async function readShare(hash: string) {
     sim = new Simulation()
   // Build a default physics shell without checkpointing the decoded
   // settings against the new simulation's zero clock.
-  const settings = patched(index, patch, name)
+  const settings = restorePatch(index, patch, invalid, name, scenes)
   const scene = JSON.parse(sceneJSON(preset(index), rig, sim, index))
   const [title, by] = Array.isArray(credit) ? credit : []
   const snapshot = {
@@ -214,7 +214,7 @@ export async function readShare(hash: string) {
     by: by || undefined,
     ...scene,
     settings,
-    crossfader: raw.length === 8 || mix != null ? Crossfader.restore(mix).serialize() : undefined,
+    crossfader: raw.length === 8 || mix != null ? Crossfader.restore(mix, scenes).serialize() : undefined,
     camera,
     physics: {
       ...scene.physics,
