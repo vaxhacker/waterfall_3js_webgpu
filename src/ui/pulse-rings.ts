@@ -1,6 +1,7 @@
-import { html, LitElement, svg } from 'lit'
+import { ScenePart } from './scene-part'
+import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { euclideanHit, type Lane, type Pattern } from '../sim/rhythm'
+import { euclideanHit, laneKey, type Lane, type Pattern } from '../sim/rhythm'
 import { emit } from './events'
 import { VisibleMeter } from './visible-meter'
 import wheel from './agate-wheel.webp'
@@ -60,13 +61,15 @@ function stepsOf(part: Pattern, radius: number, scale: number) {
 
 // Standalone position controls. The optional read-only clock returns the
 // last sounding sixteenth, or -1 when stopped. No transport of its own.
-export class PulseRings extends LitElement {
+export class PulseRings extends ScenePart {
   static override properties = {
+    written: { attribute: false },
     patterns: { attribute: false },
     selected: { type: Number },
     clock: { attribute: false },
   }
   static override styles = styles
+  declare written?: readonly number[]
   declare patterns: readonly Pattern[]
   declare selected: Lane
   declare clock?: () => number
@@ -96,6 +99,7 @@ export class PulseRings extends LitElement {
 
   private turn(part: Pattern, position: number) {
     const rotation = (position + part.steps) % part.steps
+    this.hands.move(laneKey(part.id, 'Rotation'), rotation)
     emit<Turn>(this, 'turn-ring', { id: part.id, rotation })
   }
   private drag(event: PointerEvent, part: Pattern) {
@@ -103,7 +107,9 @@ export class PulseRings extends LitElement {
     if (event.type === 'pointerdown') {
       if (!event.isPrimary || event.button !== 0) return
       group.focus({ preventScroll: true })
-      group.setPointerCapture(event.pointerId)
+      const key = laneKey(part.id, 'Rotation')
+      this.hands.begin(event, key, part.rotation)
+      this.gestures.capture(event, () => this.hands.end(key))
     }
     if (!group.hasPointerCapture(event.pointerId)) return
     const matrix = group.getScreenCTM()
@@ -114,12 +120,14 @@ export class PulseRings extends LitElement {
   }
   private key(event: KeyboardEvent, part: Pattern) {
     const { key } = event
-    let rotation = part.rotation
+    const start = this.written?.[part.id - 1] ?? part.rotation
+    let rotation = Math.round(start) % part.steps
     if (key === 'ArrowRight' || key === 'ArrowUp') rotation++
     else if (key === 'ArrowLeft' || key === 'ArrowDown') rotation--
     else if (key === 'Home') rotation = 0
     else if (key === 'End') rotation = part.steps - 1
     else return
+    if (!this.hands.begin(event, laneKey(part.id, 'Rotation'), start)) return
     event.preventDefault()
     event.stopPropagation()
     this.turn(part, rotation)

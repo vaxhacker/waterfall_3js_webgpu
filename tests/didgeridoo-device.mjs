@@ -196,6 +196,15 @@ export async function checkDidgeridoo(page) {
     assert.equal(await count(), 0)
     assert.ok(await accent.isDisabled())
     assert.match(await status.innerText(), /off or paused/)
+    const bright = await host.evaluate(async el => {
+      const saved = el.settings
+      el.settings = { ...saved, audioRoot: 110, audioMood: 1, audioDidgeridooTune: 0, audioSynth: 0, audioWf2080: 0 }
+      await el.updateComplete
+      const displayed = el.shadowRoot.querySelector('.frequency span').textContent
+      el.settings = saved
+      return displayed
+    })
+    assert.equal(bright, '61.7 Hz')
     assert.equal(await host.getByRole('slider').count(), 10)
     assert.equal(await preset.inputValue(), '', 'no sound is chosen while silent')
     await preset.focus()

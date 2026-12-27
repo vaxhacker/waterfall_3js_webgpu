@@ -1,7 +1,7 @@
+import { channelStatus } from './channel-status'
 import { html } from 'lit'
 import { grainFigures } from '../sim/grain-score'
 import { grainStudies } from '../sim/grain-studies'
-import { busAudible } from '../sim/mixer'
 import { addChainRoutes, suggestedRoutes } from '../sim/sidechain-presets'
 import type { FallsAudio } from '../sim/sound'
 import { emit } from './events'
@@ -110,13 +110,7 @@ export class GrainStudio extends InstrumentPanel {
 
   private get status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioGrains) return 'Raise Grain level'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (!busAudible(s, 'Grains')) return s.audioMixGrainsMute >= 0.5 ? 'Grains muted' : 'Another strip soloed'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'
-    if (s.audioMixGrainsDry <= -60) return 'Dry off · check sends'
-    return ''
+    return channelStatus(s, this.running, 'Grains', s.audioGrains ? '' : 'Raise Grain level')
   }
 
   private freeze() {

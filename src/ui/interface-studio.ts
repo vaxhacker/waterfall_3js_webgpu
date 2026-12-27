@@ -15,6 +15,8 @@ export class InterfaceStudio extends SettingsPanel {
   static override properties = { base: { attribute: false } }
   declare base?: Settings
 
+  protected override get writtenDials() { return this.base ?? this.settings }
+
   constructor() {
     super()
     this.compactSliders = true
@@ -56,7 +58,7 @@ export class InterfaceStudio extends SettingsPanel {
       <section class="display" aria-labelledby="display">
         <div class="heading">
           <h3 id="display">${desktop?.group === 'Windows' ? 'Display properties' : 'Display'}</h3>
-          <span>${custom ? 'Custom' : desktop?.group ?? 'Glass'}</span>
+          <span>${custom ? 'Custom' : desktop?.group ?? 'Glass'}${(Object.keys(original) as (keyof typeof original)[]).some(key => s[key] !== base[key]) ? ' · Live' : ''}</span>
         </div>
         ${this.monitor()}
         ${this.control('theme')}${this.control('lettering')}

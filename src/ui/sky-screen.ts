@@ -1,5 +1,6 @@
+import { ScenePart } from './scene-part'
 import { watchMeter } from './window-stack'
-import { html, LitElement, nothing } from 'lit'
+import { html, nothing } from 'lit'
 import { skySpan, SkyMonitor, type SkyFeed, type SkyFrame } from '../gpu/sky-monitor'
 import { wrapDegrees } from '../sim/orrery'
 import { hasPanorama } from '../sim/skybox-programs'
@@ -16,6 +17,7 @@ type Grab = {
   width: number
   height: number
   original: Settings
+  start: Partial<Settings>
   angle: number
   heightValue: number
 }
@@ -29,7 +31,7 @@ const tape = html`<div class="tape" aria-hidden="true">
 
 /** The render loop pushes only to a visible, connected screen. Keep its
  * changing camera and drift readouts separate from the editable knobs. */
-class SkyScreen extends LitElement {
+class SkyScreen extends ScenePart {
   static override properties = {
     settings: { attribute: false },
     live: { attribute: false },
@@ -130,7 +132,7 @@ class SkyScreen extends LitElement {
     const { width, height } = picture
     e.preventDefault()
     input.focus({ preventScroll: true })
-    input.setPointerCapture(e.pointerId)
+    this.gestures.capture(e, this.release)
     const s = this.settings
     this.grab = {
       input,
@@ -140,6 +142,7 @@ class SkyScreen extends LitElement {
       width,
       height,
       original: s,
+      start: {},
       angle: s.skyYaw,
       heightValue: s.skyRise,
     }
@@ -154,28 +157,42 @@ class SkyScreen extends LitElement {
     g.y = e.clientY
     // The texture samples world bearing + yaw, so the photograph follows
     // the hand when moving right subtracts from the texture offset.
-    if (dx) g.angle = wrapDegrees(g.angle - dx)
-    const [, low, high] = controls.skyRise
-    g.heightValue = clamp(g.heightValue + dy / 180, low, high)
     const change: Partial<Settings> = {}
-    if (dx) change.skyYaw = Number(g.angle.toFixed(1))
-    if (dy) change.skyRise = Number(g.heightValue.toFixed(2))
+    if (dx) {
+      if (g.start.skyYaw === undefined) g.angle = g.start.skyYaw = this.settings.skyYaw
+      this.hands.begin(e, 'skyYaw', this.settings.skyYaw)
+      g.angle = wrapDegrees(g.angle - dx)
+      change.skyYaw = Number(g.angle.toFixed(1))
+    }
+    if (dy) {
+      if (g.start.skyRise === undefined) g.heightValue = g.start.skyRise = this.settings.skyRise
+      this.hands.begin(e, 'skyRise', this.settings.skyRise)
+      const [, low, high] = controls.skyRise
+      g.heightValue = clamp(g.heightValue + dy / 180, low, high)
+      change.skyRise = Number(g.heightValue.toFixed(2))
+    }
     this.edit(change)
   }
   private edit(change: Partial<Settings>) {
+    if (change.skyYaw !== undefined) this.hands.move('skyYaw', change.skyYaw)
+    if (change.skyRise !== undefined) this.hands.move('skyRise', change.skyRise)
     const keys = Object.keys(change) as (keyof Settings)[]
     if (keys.some((key) => this.settings[key] !== change[key])) emit(this, 'tune', change)
   }
-  private readonly release = () => {
+  private readonly release = (event?: Event) => {
+    if (event instanceof PointerEvent && event.pointerId !== this.grab?.id) return
     const g = this.grab
+    this.hands.end('skyYaw')
+    this.hands.end('skyRise')
     delete this.grab
     if (g?.input.hasPointerCapture(g.id)) g.input.releasePointerCapture(g.id)
   }
-  private cancel() {
+  private cancel(event?: PointerEvent) {
+    if (event && event.pointerId !== this.grab?.id) return
     const g = this.grab
     this.release()
     if (!g || !this.valid(g)) return
-    this.edit({ skyYaw: g.original.skyYaw, skyRise: g.original.skyRise })
+    this.edit(g.start)
   }
   private keydown(e: KeyboardEvent) {
     if (e.key === 'Escape' && this.grab) {
@@ -191,6 +208,7 @@ class SkyScreen extends LitElement {
     e.stopPropagation()
     const [, low, high, step] = controls.skyRise
     const s = this.settings
+    if (!this.hands.begin(e, dx ? 'skyYaw' : 'skyRise', dx ? s.skyYaw : s.skyRise)) return
     const turn = dx * (e.shiftKey ? controls.skyYaw[3] : 1)
     this.edit(dx
       ? { skyYaw: Number(wrapDegrees(s.skyYaw - turn).toFixed(1)) }

@@ -55,8 +55,10 @@ export class LfoRack extends SettingsPanel {
   protected override shouldUpdate(changed: PropertyValues<this>) {
     // With mappings, Lab is already providing a live frame. A folded window
     // has no display work, even when the rest of the scene is moving.
-    if (changed.size === 1 && changed.has('live') && this.running) {
-      if (!this.meter.shown || (this.motion.matches && performance.now() - this.lastFrame < 500)) return false
+    if (this.hasUpdated && changed.has('live') && this.running) {
+      if (!this.meter.shown && [...changed.keys()].every(k => k === 'live' || k === 'settings'))
+        return this.meter.deferUntilShown()
+      if (changed.size === 1 && this.motion.matches && performance.now() - this.lastFrame < 500) return false
     }
     this.lastFrame = performance.now()
     return true

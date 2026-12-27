@@ -1,4 +1,6 @@
-import { html, nothing } from 'lit'
+import { SceneHands } from './scene-part'
+import { SceneGesture } from './scene-gesture'
+import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { drumDials, drumVelocityKeys, type DrumVelocity } from '../sim/break-score'
 import type { Settings } from '../sim/settings'
@@ -24,7 +26,12 @@ const bounded = (value: number) => Math.max(min, Math.min(max, Math.round(value)
 /** The same eight native ranges take pointer strokes, keyboard edits
  * and search jumps. Selecting an amount or routing it leaves the kit alone. */
 class BreakVelocity extends SettingsPanel {
-  static override properties = { base: { attribute: false }, selected: { state: true } }
+  private readonly gestures = new SceneGesture(this)
+  private readonly hands = new SceneHands(this)
+  declare scene?: object | undefined
+  static override properties = {
+    scene: { attribute: false }, base: { attribute: false }, selected: { state: true },
+  }
   static override styles = [...super.styles, styles]
   declare base?: Settings
   declare private selected: number
@@ -39,12 +46,22 @@ class BreakVelocity extends SettingsPanel {
   private get authored() { return this.base ?? this.settings }
   private readonly cancel = () => this.finish(true)
 
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('scene')) delete this.undo
+  }
+  private readonly discard = () => {
+    window.removeEventListener('blur', this.cancel)
+    delete this.stroke
+  }
+
   private commit(patch: Levels) {
     const before: Levels = {}, after: Levels = {}
     for (const key of keys) {
-      if (patch[key] === undefined || patch[key] === this.authored[key]) continue
+      const value = patch[key]
+      if (value === undefined || value === this.authored[key]) continue
+      this.hands.move(key, value)
       before[key] = this.authored[key]
-      after[key] = patch[key]
+      after[key] = value
     }
     if (!Object.keys(after).length) return
     this.undo = { before, after }
@@ -68,6 +85,7 @@ class BreakVelocity extends SettingsPanel {
     const offset = grab ? event.clientY - cap : 0
     this.stroke = { id: event.pointerId, input, bank, index, value, offset, before: {}, after: {} }
     window.addEventListener('blur', this.cancel)
+    this.gestures.watch(event, this.discard)
     if (!grab) this.move(event)
   }
 
@@ -86,7 +104,9 @@ class BreakVelocity extends SettingsPanel {
       if (!key) continue
       const next = bounded(value + (level - value) * i / count)
       if (next === (after[key] ?? this.authored[key])) continue
-      before[key] ??= this.authored[key]
+      const start = before[key] ??= this.authored[key]
+      this.hands.begin(event, key, start)
+      this.hands.move(key, next)
       after[key] = delta[key] = next
     }
     stroke.value = level
@@ -100,6 +120,7 @@ class BreakVelocity extends SettingsPanel {
     const { id, input, index, before, after } = this.stroke
     delete this.stroke
     window.removeEventListener('blur', this.cancel)
+    for (const key of keys) if (before[key] !== undefined) this.hands.end(key)
     if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
     if (Object.keys(after).length) {
       if (cancel) this.tune(before)
@@ -123,13 +144,14 @@ class BreakVelocity extends SettingsPanel {
       event.stopPropagation()
       this.focusBeat((index + (event.key === 'ArrowLeft' ? -1 : 1) + keys.length) % keys.length)
     } else if (['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) {
+      const key = keys[index]!
+      this.hands.begin(event, key, this.authored[key])
       event.stopPropagation()
     }
   }
 
   override disconnectedCallback() {
-    window.removeEventListener('blur', this.cancel)
-    delete this.stroke
+    this.discard()
     delete this.undo
     super.disconnectedCallback()
   }
@@ -182,7 +204,7 @@ class BreakVelocity extends SettingsPanel {
       <div class="detail">
         <div class="amount">
           <span>Beat ${this.selected + 1}</span>
-          ${keyed(key, html`<precise-value .param=${key} .label=${label} .value=${s[key]} .text=${`${s[key]}%`}
+          ${keyed(key, html`<precise-value .scene=${this.scene} .param=${key} .label=${label} .value=${s[key]} .text=${`${s[key]}%`}
             @tune=${(event: CustomEvent<Levels>) => {
               event.stopPropagation()
               this.commit(event.detail)

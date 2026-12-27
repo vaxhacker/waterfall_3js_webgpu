@@ -1,7 +1,9 @@
+import { channelIndicator } from './channel-indicator'
+import { channelStatus } from './channel-status'
 import { watchMeter } from './window-stack'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { metalCenter, metalDials, metalTones } from '../sim/metal-design'
-import { busAudible, type MeterReader } from '../sim/mixer'
+import { type MeterReader } from '../sim/mixer'
 import { controls, type Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
 import { drawRibbon } from './metal-ribbon'
@@ -80,17 +82,8 @@ export class MetalStudio extends InstrumentPanel {
 
   private get status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (s.audioMixMetalMute >= .5) return 'Metal strip muted'
-    if (!busAudible(s, 'Metal')) return 'Another strip soloed'
-    if (!s.audioNoise) return 'Raise Metal level'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
-    if (s.audioMixMetalDry <= -60) {
-      return Math.max(s.audioMixMetalTapeA, s.audioMixMetalTapeB) <= -60
-        ? 'Dry and sends off' : 'Dry off · check sends'
-    }
-    return this.meterLevels ? '' : 'Meter unavailable'
+    return channelStatus(s, this.running, 'Metal', s.audioNoise ? '' : 'Raise Metal level', 'Metal strip')
+      || (this.meterLevels ? '' : 'Meter unavailable')
   }
 
   private get authored() { return this.base ?? this.settings }
@@ -165,7 +158,7 @@ export class MetalStudio extends InstrumentPanel {
       </div>
       <div class="depth">
         <label for="depth" data-tip=${depthTip}>${depthLabel}</label>
-        <precise-value param="audioMetalDepth" .value=${base} .text=${label}
+        <precise-value .scene=${this.scene} param="audioMetalDepth" .value=${base} .text=${label}
           .label=${depthLabel}></precise-value>
         <span class="motion">${moved ? `Live ${depth} Hz` : '↕ Drag the metal'}</span>
         ${this.routing('audioMetalDepth', depthLabel)}
@@ -211,7 +204,7 @@ export class MetalStudio extends InstrumentPanel {
         </div>
       </div>
       <footer>
-        <span role="status" ?data-ready=${!status}>${status || 'Audio running'}</span>
+        ${channelIndicator(s, 'Metal', status)}
         <div class="meter" data-tip=${dryTip}>
           <strong>Dry</strong>
           <span aria-hidden="true">L<br/>R</span>

@@ -30,7 +30,7 @@ export const waterApps = [
     heading: 'Water',
     element: 'waterfall-designer',
     keys: designerKeys,
-    needs: ['live', 'running', 'readTime', 'readTransit'],
+    needs: ['scene', 'live', 'running', 'readTime', 'readTransit'],
     active: (s) => (s.flow ? 'Water flow' : ''),
     words:
       'waterfall designer shape ribbons flow laminar spray lip designer edit lip rocks rapids whitewater shelf chute lip foam direction nozzle burst sputter pulse trigger width height size wider taller',
@@ -275,7 +275,7 @@ export const waterApps = [
     heading: 'Water',
     element: 'droplet-studio',
     keys: dropletKeys,
-    needs: ['live', 'running', 'readTime'],
+    needs: ['scene', 'live', 'running', 'readTime'],
     active: (s) => (s.flow && s.spray ? 'Spray' : ''),
     words: 'spray drops water shape',
     glyph: 'M13 2C10 7 5 12 5 15a7 7 0 0 0 14 0c0-4-4-7-6-13ZM8 15q0 3 3 4',

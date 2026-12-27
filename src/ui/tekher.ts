@@ -46,7 +46,7 @@ export class TekherStudio extends InstrumentPanel {
     return html`<div class=${`counter ${id === 'A' ? 'bass' : 'metal'}`}>
       <div class="address">
         <label data-tip=${hint} for=${key}><b>${id}</b> ${id === 'A' ? 'Bass' : 'Metal'}</label>
-        <precise-value .param=${key} .label=${label} .value=${value} .text=${value === 1 ? '1 step' : `${value} steps`}></precise-value>
+        <precise-value .scene=${this.scene} .param=${key} .label=${label} .value=${value} .text=${value === 1 ? '1 step' : `${value} steps`}></precise-value>
         ${this.routing(key)}
       </div>
       <div class="roll">

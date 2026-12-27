@@ -100,7 +100,7 @@ export class WrldsStudio extends SettingsPanel {
   }
 
   private value(key: WorldKey, name = sliderLabel(key)) {
-    return html`<precise-value class="value" .param=${key} .label=${name} .value=${this.settings[key]} .text=${amount(key, this.settings)}></precise-value>`
+    return html`<precise-value .scene=${this.sliderVisit} class="value" .param=${key} .label=${name} .value=${this.settings[key]} .text=${amount(key, this.settings)}></precise-value>`
   }
   private wheel(place: 'left' | 'across' | 'heading' | 'right') {
     const key = wheelKeys[this.picked][{ left: 0, across: 1, heading: 2, right: 3 }[place]] as WorldKey | undefined

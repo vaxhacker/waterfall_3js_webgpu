@@ -1,3 +1,4 @@
+import { keyed } from 'lit/directives/keyed.js'
 import { channelStatus } from './channel-status'
 import { html, nothing } from 'lit'
 import { drumDials, drumLooks, drumScores, drumVelocityKeys } from '../sim/break-score'
@@ -47,7 +48,8 @@ export class BreakEditor extends InstrumentPanel {
       </header>
       <break-roll .settings=${s} .clock=${this.running ? this.beatClock : undefined}
         .readTick=${this.readTick}></break-roll>
-      <break-velocity .settings=${s} .base=${this.base} .pins=${this.pins}></break-velocity>
+      ${keyed(this.own.audioBreakPattern, html`<break-velocity .scene=${this.scene} .settings=${s}
+        .base=${this.base} .pins=${this.pins}></break-velocity>`)}
       <section aria-label="Drum kit">
         <div class="bank kit">
           ${this.dial('audioBeat', 'Drum level')}

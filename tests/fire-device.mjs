@@ -187,6 +187,25 @@ export async function checkFire(page) {
       assert.ok(Math.abs(await read('audioFlame') - 50) <= 1)
     }
     await flame.press('Home')
+    // Overlap two primary devices. A second thumb on Timber must not
+    // revive a late native Flame input from the abandoned scene.
+    const delayed = await host.evaluate(async el => {
+      const flame = el.shadowRoot.getElementById('audioFlame')
+      const timber = el.shadowRoot.getElementById('audioTimber')
+      const point = (target, type, pointerId) => target.dispatchEvent(new PointerEvent(type,
+        { composed: true, bubbles: true, isPrimary: true, pointerId }))
+      point(flame, 'pointerdown', 12)
+      el.scene = {}
+      await el.updateComplete
+      point(timber, 'pointerdown', 13)
+      const count = el.writes.length
+      flame.value = '77'
+      flame.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+      point(flame, 'pointerup', 12)
+      point(timber, 'pointerup', 13)
+      return [el.writes.length - count, flame.valueAsNumber, el.settings.audioFlame]
+    })
+    assert.deepEqual(delayed, [0, 0, 0])
     await host.evaluate(el => { el.running = true })
     assert.match(await status.innerText(), /raise a layer/i)
     await preset.selectOption({ label: 'Pine logs' })
@@ -240,7 +259,7 @@ async function checkMonitor(host, status) {
     [{ audioTapeBSolo: 1 }, /return solo/i],
     [{ audioLevel: 0 }, /master/i],
     [{ audioMixFireDry: -60 }, /dry and sends off/i],
-    [{ audioMixFireDry: -60, audioMixFireTapeB: -10 }, /check sends/i],
+    [{ audioMixFireDry: -60, audioMixFireTapeB: -10 }, /Dry off · via B/i],
   ]
   await host.evaluate(el => { el.base = el.settings })
   for (const [settings, text] of readings) {

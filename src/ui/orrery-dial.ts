@@ -177,7 +177,8 @@ export class OrreryDial extends LitElement {
     if (g?.moved) this.requestUpdate()
     return g
   }
-  private readonly cancel = () => {
+  private readonly cancel = (event?: Event) => {
+    if (event instanceof PointerEvent && this.grab?.id !== event.pointerId) return
     if (this.release()?.moved) emit(this, 'drag-cancel', undefined)
   }
   private readonly escape = (e: KeyboardEvent) => {

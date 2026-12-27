@@ -1,8 +1,9 @@
+import { channelIndicator } from './channel-indicator'
+import { channelStatus } from './channel-status'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { aviaryPresets } from '../sim/aviary'
 import { songNames, songPhrase, wildlife } from '../sim/wildlife'
-import { busAudible } from '../sim/mixer'
 import { InstrumentPanel } from './instrument-panel'
 import './aviary-pair'
 import styles from './styles/aviary.css'
@@ -12,7 +13,7 @@ const plumage = html`<svg viewBox="0 0 56 46" width="49" height="40" fill="curre
   <path d="M2 2Q19 1 29 22Q35 11 44 18L56 19L44 21Q37 29 25 32L9 44L19 32L6 36Q15 30 19 30L29 26Q22 9 2 2" />
   <circle cx="40" cy="18" r="1.1" fill="#123b32"/>
 </svg>`
-const addHint = 'Add three macaws to the scene. Set Macaws to 44% and Chance to 65%.'
+const addHint = 'Add three macaws. Keep existing levels and mappings. Start silent, unmapped controls at 44% volume and 65% chance.'
 const shared = 'Distance and Seed affect songbirds and crickets on separate strips. Distant calls and macaw flybys keep their own timing and sound.'
 
 export class AviaryStudio extends InstrumentPanel {
@@ -20,14 +21,7 @@ export class AviaryStudio extends InstrumentPanel {
 
   private status(layers: number) {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (s.audioMixBirdsMute >= 0.5) return 'Birds strip muted'
-    if (!busAudible(s, 'Birds')) return 'Another strip soloed'
-    if (!layers) return 'Raise Song or Calls'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'
-    if (s.audioMixBirdsDry <= -60) return 'Dry off · check sends'
-    return ''
+    return channelStatus(s, this.running, 'Birds', layers ? '' : 'Raise Song or Calls', 'Birds strip')
   }
 
   // Illustrate the seeded first phrase. This is a preview of its shape,
@@ -67,9 +61,13 @@ export class AviaryStudio extends InstrumentPanel {
   private flybys() {
     const s = this.settings
     const count = Math.round(s.birds)
-    if (!count) return html`<span>No flock</span><button type="button" class="add" data-tip=${addHint}
+    if (!count) return html`<span>${s.flight ? 'No flock' : 'Flight stopped'}</span><button type="button" class="add" data-tip=${addHint}
       aria-label="Add three calling macaws to scene" aria-description=${addHint}
-      @click=${() => this.tune({ birds: 3, audioMacaw: 44, audioMacawChance: 65 })}>
+      @click=${() => this.editOwn({
+        birds: 3,
+        ...(!this.own.audioMacaw && !this.own.routes.audioMacaw ? { audioMacaw: 44 } : {}),
+        ...(!this.own.audioMacawChance && !this.own.routes.audioMacawChance ? { audioMacawChance: 65 } : {}),
+      })}>
       Add 3 to scene</button>`
     const state = !s.audioMacaw ? 'Raise Macaws' : !s.audioMacawChance ? 'Raise Chance'
       : !s.flight ? 'Flight stopped' : 'At crossings'
@@ -84,11 +82,11 @@ export class AviaryStudio extends InstrumentPanel {
     return html`<div class="case">
       <header>
         <h2>${plumage}<strong>Aviary</strong></h2>
-        <span class="status" role="status" ?data-ready=${!block}>${block || `${layers} ${layers === 1 ? 'layer' : 'layers'} enabled`}</span>
+        ${channelIndicator(s, 'Birds', block, `${layers} ${layers === 1 ? 'layer' : 'layers'} enabled`)}
         <preset-picker .scene=${this.scene} instant compact subject="Birds" .level=${layers > Number(s.audioBirdsong > 0) ? undefined : 'audioBirdsong'} .settings=${s} .recipes=${aviaryPresets}
           hint="Keep levels you set, Distance, Seed and scene birds."></preset-picker>
       </header>
-      <aviary-pair .pan=${s.audioSongPan} .spread=${s.audioSongWidth}></aviary-pair>
+      <aviary-pair .scene=${this.scene} .base=${this.own} .pan=${s.audioSongPan} .spread=${s.audioSongWidth}></aviary-pair>
       <section class="song" aria-label="Songbirds">
         <h3>Songbirds
           <span>${!s.audioBirdsong ? 'Raise Song to hear phrases'

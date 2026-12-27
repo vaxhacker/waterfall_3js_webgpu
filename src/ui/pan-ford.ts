@@ -139,7 +139,7 @@ export class PanFordStudio extends InstrumentPanel {
       return html`<div class=${cell.big ? 'cell big' : 'cell'} data-cell=${key} ?data-off=${off} ?inert=${off}>
         <setting-face round .param=${key} .label=${label} .value=${s[key]} .base=${stored[key]} .text=${text} .paint=${paint} .hint=${cell.hint} ?picked=${picked === key}></setting-face>
         <div class="read" ?data-picked=${picked === key}><span>${label}</span>
-          <precise-value .param=${key} .label=${label} .value=${stored[key]} .text=${text}></precise-value></div>
+          <precise-value .scene=${this.scene} .param=${key} .label=${label} .value=${stored[key]} .text=${text}></precise-value></div>
       </div>`
     }
     if (cell.kind === 'strike') return html`<div class="cell" data-cell=${key}><button type="button" class="key strike" data-setting=${key}

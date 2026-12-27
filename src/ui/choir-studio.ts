@@ -1,3 +1,4 @@
+import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { html, svg, type PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -168,7 +169,7 @@ export class ChoirStudio extends InstrumentPanel {
       </div>
       <div class="control">
         <label for="vowel" data-tip=${gesture}>${vowelLabel}</label>
-        <precise-value param="audioVowel" .value=${value} .text=${Math.round(value) + unit} .label=${vowelLabel}></precise-value>
+        <precise-value .scene=${this.scene} param="audioVowel" .value=${value} .text=${Math.round(value) + unit} .label=${vowelLabel}></precise-value>
         <span class="hint" data-tip=${gesture}>${moved ? `Live ${Math.round(live)}${unit} · ${vowelName(live)}` : '↔ Drag across the singers'}</span>
         ${this.routing('audioVowel')}
       </div>
@@ -183,7 +184,7 @@ export class ChoirStudio extends InstrumentPanel {
         <h2>${emblem}Choir</h2>
         <preset-picker .scene=${this.scene} instant compact subject="Choir vowel" level="audioChoir" .recipes=${choirVowels} .settings=${base}
           hint="Sets Vowel color. Keeps a level you set, tuning and routing."></preset-picker>
-        <span class="status" role="status" ?data-ready=${!block}>${block || 'Audio running'}</span>
+        ${channelIndicator(s, 'Choir', block)}
       </header>
       ${this.triptych()}
       <aside>

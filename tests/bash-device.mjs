@@ -197,7 +197,7 @@ export async function checkBashDevice(page) {
 
     await power.click()
     assert.equal(await read('bashBypass'), true)
-    assert.equal(await status.textContent(), 'Bypassed · power off')
+    assert.equal(await status.textContent(), 'Bypassed · VHS seed ' + await read('glitchSeed'))
     assert.deepEqual(await host.evaluate(el => el.writes.at(-1)), { bashBypass: true })
     const count = await writes()
     await picker.selectOption('Frozen mosaic')

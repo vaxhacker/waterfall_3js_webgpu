@@ -145,6 +145,17 @@ export async function checkSteelPan(page) {
     assert.equal(await writes(), 0)
     assert.equal(await host.locator('[data-note][tabindex="0"]').count(), 1)
     assert.equal(await host.locator('[data-scale]').count(), 8)
+    const mapped = await host.evaluate(async el => {
+      const saved = el.settings
+      el.settings = { ...saved, audioSteelReach: 5 }
+      await el.updateComplete
+      el.settings = { ...el.settings, audioMood: 7 }
+      await el.updateComplete
+      const notes = Array.from(el.shadowRoot.querySelectorAll('[data-scale]'), n => Number(n.dataset.note))
+      el.settings = saved
+      return notes
+    })
+    assert.deepEqual(mapped.sort((a, b) => a - b), [0, 1, 3, 7, 8, 12])
     assert.equal(await host.locator('[data-note]').count(), 25)
     assert.equal(await host.getByRole('slider').count(), 6)
     assert.equal(await host.locator('.pattern i[data-hit]').count(), 5)

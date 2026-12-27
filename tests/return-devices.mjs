@@ -183,6 +183,13 @@ export async function checkReturnDevices(page) {
     await panel.getByLabel('Exact value · Root pitch').press('Enter')
     assert.deepEqual(await last(), { audioRoot: 220 })
     await readout('Root pitch 220 Hz · A3')
+    const heard = panel.locator('clock-studio output[aria-label="Effective root"]')
+    assert.equal(await heard.count(), 0)
+    await panel.evaluate(el => { el.firstElementChild.settings = { ...el.settings, audioMood: 1 } })
+    await readout('Root pitch 220 Hz · A3')
+    assert.match(await heard.innerText(), /Bright root · B3 · 246\.94 Hz/)
+    assert.deepEqual(await last(), { audioRoot: 220 })
+    await panel.evaluate(el => { el.firstElementChild.settings = el.settings })
     await toggleSidechain(role('button', 'Sidechain · Swing'))
     await role('button', 'Pin Audio tempo').click()
     assert.deepEqual(await panel.evaluate(el => el.commands.slice(-2)), [

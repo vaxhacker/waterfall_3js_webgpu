@@ -16,7 +16,9 @@ const emblem = html`<svg width="42" height="48" viewBox="-22 -26 44 52" fill="no
 </svg>`
 
 export class DropletStudio extends SettingsPanel {
+  declare scene?: object | undefined
   static override properties = {
+    scene: { attribute: false },
     live: { attribute: false },
     readTime: { attribute: false },
     running: { type: Boolean },
@@ -64,11 +66,11 @@ export class DropletStudio extends SettingsPanel {
             <b>${material}</b> <span>n ${index}</span>
           </div>
           <div class="program">
-            <preset-picker instant compact subject="Droplet" .recipes=${dropPrograms} .settings=${s}></preset-picker>
+            <preset-picker .scene=${this.scene} instant compact subject="Droplet" .recipes=${dropPrograms} .settings=${s}></preset-picker>
           </div>
         </header>
         <div class="bench">
-          <drop-loupe .settings=${s} .live=${this.live} .activeDial=${this.activeDial} .readTime=${this.readTime} .running=${this.running}
+          <drop-loupe .scene=${this.scene} .settings=${s} .live=${this.live} .activeDial=${this.activeDial} .readTime=${this.readTime} .running=${this.running}
             @profile-focus=${(e: CustomEvent<keyof DropProfile | null>) => { this.activeGrip = e.detail }}
             @profile-edit=${(e: CustomEvent<Partial<DropProfile>>) => this.tune(e.detail)}></drop-loupe>
           <section class="shape" aria-label="Profile">

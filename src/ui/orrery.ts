@@ -1,3 +1,4 @@
+import { keyed } from 'lit/directives/keyed.js'
 import { observeSize } from './observe-size'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -121,7 +122,9 @@ const miniature = (hand: number | undefined | 'orbit' | 'own') => html`<svg clas
     : svg`<path d=${arc(13, -172, hand)} fill="none" stroke="#92dcef" stroke-width="1.8"/><path d="M0-15L2 3 0 6-2 3Z" fill="url(#metal)" transform=${rotate(hand)}/>${jewel(2.8)}`}</svg>`
 
 export class OrreryStudio extends SettingsPanel {
+  declare scene?: object | undefined
   static override properties = {
+    scene: { attribute: false },
     ...super.properties, live: { attribute: false }, running: { type: Boolean }, readTime: { attribute: false },
     rig: { attribute: false }, watchVideo: { attribute: false }, compact: { type: Boolean, reflect: true },
     view: { state: true }, body: { state: true }, page: { state: true }, used: { state: true }, bank: { state: true }, chosen: { state: true },
@@ -158,7 +161,7 @@ export class OrreryStudio extends SettingsPanel {
   private dropped = 0
   /** Puts a held body back under the hand while time carries it on. */
   private hold: (() => void) | undefined
-  private readonly sizes: Partial<Record<Parameter, number>> = {}
+  private sizes: Partial<Record<Parameter, number>> = {}
   private readonly found = new Map<SkyEventKind, Found>()
   private basis: readonly unknown[] = []
   private readonly sought: { at: number, settings?: Settings } = { at: 0 }
@@ -194,6 +197,7 @@ export class OrreryStudio extends SettingsPanel {
     this.addEventListener('keydown', this.escape)
   }
   override disconnectedCallback() {
+    this.end()
     this.removeEventListener('keydown', this.escape)
     super.disconnectedCallback()
   }
@@ -210,6 +214,14 @@ export class OrreryStudio extends SettingsPanel {
   }
 
   protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('scene')) {
+      this.end()
+      this.used = undefined
+      this.notice = undefined
+      this.said = ''
+      this.pace = cruise
+      this.sizes = {}
+    }
     if (!this.hasUpdated) this.body = leadBody(this.settings)
     if (!changed.has('settings')) return
     const s = this.settings, before = changed.get('settings')
@@ -700,7 +712,7 @@ export class OrreryStudio extends SettingsPanel {
     return html`<div class="face" ?data-no-tips=${this.compact} data-page=${page} data-view=${view} ?data-used=${!!used}
       @click=${(e: MouseEvent) => { if ((e.target as Element).closest('.veil, .face') === e.target || (e.target as Element).localName === 'scene-glass') this.home() }}>
       <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} rate="20"></scene-glass>${this.compact ? smallGlass : wideGlass}
-      <orrery-dial .settings=${this.shown} .base=${this.settings} style=${`--azimuth-mover:${lamp(this.motion('azimuth'))};--altitude-mover:${lamp(this.motion('altitude'))}`} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
+      ${keyed(this.scene, html`<orrery-dial .settings=${this.shown} .base=${this.settings} style=${`--azimuth-mover:${lamp(this.motion('azimuth'))};--altitude-mover:${lamp(this.motion('altitude'))}`} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
         .camera=${this.rig?.camera} .running=${this.running} .readTime=${this.readTime}
         @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}
         @pick-body=${(e: CustomEvent<{ id: Body, dragging?: boolean }>) => this.pick(e.detail)}
@@ -710,7 +722,7 @@ export class OrreryStudio extends SettingsPanel {
         @lift-body=${(e: CustomEvent<{ id: Body, altitude: number }>) => this.lift(e.detail.id, e.detail.altitude)}
         @place-body=${(e: CustomEvent<{ id: Body, azimuth: number, altitude: number }>) => this.place(e.detail.id, e.detail.azimuth, e.detail.altitude)}
         @wind-clock=${(e: CustomEvent<number>) => this.clock(e.detail)}></orrery-dial>
-      <div class="left">${this.left()}</div><div class="right" role="region" aria-label=${view === 'clock' ? 'Celestial clock' : 'Celestial body'}>${this.right()}</div>
+      <div class="left">${this.left()}</div><div class="right" role="region" aria-label=${view === 'clock' ? 'Celestial clock' : 'Celestial body'}>${this.right()}</div>`)}
       <output class="said" aria-live="polite">${this.said}</output>
     </div>`
   }

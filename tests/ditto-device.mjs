@@ -54,7 +54,14 @@ export async function checkDitto(page) {
       const quota = reopened.shadowRoot.querySelector('.disk').textContent === 'Session only'
       Storage.prototype.setItem = store
       await write(reopened, '')
-      return { synced, fits, stored, cleared, restored, persisted, blank, quota }
+      localStorage.setItem(key, 'second tab')
+      await write(reopened, 'first tab')
+      const conflict = localStorage.getItem(key) === 'second tab' && input(reopened).value === 'first tab'
+        && reopened.shadowRoot.querySelector('.conflict pre')?.textContent === 'second tab'
+      reopened.shadowRoot.querySelector('.conflict button')?.click()
+      await reopened.updateComplete
+      const resolved = localStorage.getItem(key) === 'first tab' && !reopened.shadowRoot.querySelector('.conflict')
+      return { synced, fits, stored, cleared, restored, persisted, blank, quota, conflict, resolved }
     } finally {
       Storage.prototype.setItem = store
       host.remove()

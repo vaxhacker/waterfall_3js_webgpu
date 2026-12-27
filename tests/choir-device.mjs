@@ -198,7 +198,7 @@ export async function checkChoir(page) {
     await patch({ audioMixDroneSolo: 0, audioMixChoirDry: -60, audioMixChoirTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
     await patch({ audioMixChoirTapeB: -6 })
-    assert.match(await status(), /check sends/)
+    assert.match(await status(), /Dry off · via B/)
     await patch({ audioLevel: 0 })
     assert.match(await status(), /Master/)
     await host.evaluate(el => { el.style.display = 'none' })

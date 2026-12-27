@@ -15,6 +15,7 @@ import { advice } from './advice'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
 import { distanceText } from './lens-optics'
+import { SceneHands } from './scene-part'
 import { LensRing, type Ring } from './lens-ring'
 import { displayValue } from './parameter-help'
 import { VisibleMeter } from './visible-meter'
@@ -53,7 +54,8 @@ export class LensControls extends InstrumentPanel {
   declare watchVideo?: VideoFeed
   declare readTime?: () => number
   declare readTargetDistance?: () => number
-  private readonly ring = new LensRing()
+  private readonly hands = new SceneHands(this)
+  private readonly ring = new LensRing(this.gestures, this.hands)
   private get actual() { return this.live ?? this.settings }
 
   constructor() {
@@ -132,7 +134,7 @@ export class LensControls extends InstrumentPanel {
 
   private exact(key: Dial, base = this.settings[key]) {
     const label = controls[key][0]
-    return html`<precise-value .param=${key} .value=${base}
+    return html`<precise-value .scene=${this.scene} .param=${key} .value=${base}
       .text=${valueText(key, base)} .label=${label}></precise-value>`
   }
 
@@ -174,7 +176,17 @@ export class LensControls extends InstrumentPanel {
         <input type="range" data-setting=${key} aria-label=${label} id=${key}
           aria-valuetext=${readout} aria-description=${hint} data-tip=${hint}
           min=${min} max=${max} step=${step} .value=${String(value)}
-          @input=${(e: Event) => emit(e.currentTarget as Element, 'tune', { [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+          @pointerdown=${(e: PointerEvent) => {
+            if (e.button || !e.isPrimary) return
+            this.hands.begin(e, key, value)
+            this.gestures.watch(e, () => this.hands.end(key))
+          }}
+          @keydown=${(e: KeyboardEvent) => this.hands.begin(e, key, value)}
+          @input=${(e: Event) => {
+            const next = (e.currentTarget as HTMLInputElement).valueAsNumber
+            this.hands.move(key, next)
+            emit(e.currentTarget as Element, 'tune', { [key]: next })
+          }}>
         ${changed ? html`<i aria-hidden="true"></i>` : nothing}
       </div>
       ${this.routing(key, label)}
@@ -267,9 +279,9 @@ export class LensControls extends InstrumentPanel {
             aria-description="Restore this scene’s camera and lens. Shift-click for a wide shot of the waterfall. Other edits stay in place."
             @click=${(e:MouseEvent) => emit(this,'reset-view',e.shiftKey)}>Reset view <kbd>R</kbd></button>
         </div>
-        <preset-picker instant compact .recipes=${lenses} .settings=${fitted ? { lensMm: focalLength(this.settings) } : this.settings} subject="Focal length"></preset-picker>
-        <preset-picker instant compact .recipes=${irisKit} .settings=${this.settings} subject="Aperture"></preset-picker>
-        <preset-picker instant compact .recipes=${macroKit} .settings=${this.settings} subject="Macro lens"></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact .recipes=${lenses} .settings=${fitted ? { lensMm: focalLength(this.settings) } : this.settings} subject="Focal length"></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact .recipes=${irisKit} .settings=${this.settings} subject="Aperture"></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact .recipes=${macroKit} .settings=${this.settings} subject="Macro lens"></preset-picker>
       </header>
       ${this.accessories(s)}
       <div class="bench">

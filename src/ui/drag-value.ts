@@ -161,7 +161,7 @@ export class DragValue extends LitElement {
     if (next !== this.value) emit(this, 'value-input', next)
   }
   private up(e: PointerEvent) {
-    if (this.grab?.id === e.pointerId) this.stop()
+    if (this.grab?.id === e.pointerId) this.stop(e.type === 'pointercancel')
   }
   private stop(cancel = false) {
     const g = this.grab
@@ -201,8 +201,8 @@ export class DragValue extends LitElement {
   protected override render() {
     if (!this.editing) return html`<button type="button" data-entry ?disabled=${this.disabled} aria-label=${'Edit value · ' + this.label}
       aria-description=${`${this.text}. ${this.help ?? 'Drag it, use the arrow keys, or click to type a value.'}`} data-tip=${this.help ?? nothing}
-      @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${() => this.stop(true)}
-      @lostpointercapture=${() => this.stop()} @keydown=${this.key} @click=${(e: MouseEvent) => {
+      @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up}
+      @lostpointercapture=${this.up} @keydown=${this.key} @click=${(e: MouseEvent) => {
         // A finger's own mouse events come after it lifts and would close
         // text opened any earlier than its click.
         if (!e.detail || !this.spent) void this.edit()

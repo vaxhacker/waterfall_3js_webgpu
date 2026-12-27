@@ -390,7 +390,7 @@ export class ScorePanel extends LitElement {
             >GPU · ${gpuMs ? milliseconds(gpuMs.mean) : !stats.gpuAvailable ? 'Unavailable' : sim.paused ? '—' : 'Sampling'}</span
           >
         </div>
-        <small>${adapterLabel} · ${hdrActive ? 'HDR' : 'SDR'} · ${Math.round(live.tempo)} BPM</small>
+        <small>${adapterLabel} · ${hdrActive ? 'HDR' : 'SDR'} · LFO ${Math.round(live.tempo)} BPM</small>
       </div>`
   }
   private graphics() {
@@ -465,7 +465,7 @@ export class ScorePanel extends LitElement {
           <div class="legend"><span>0</span><span>36</span><span>72</span><span>108</span><span>144+</span></div>`}
       <dl>
         <div><dt>Frame</dt><dd>${ms}</dd></div>
-        <div><dt>Tempo</dt><dd>${Math.round(live.tempo)} BPM</dd></div>
+        <div><dt>LFO tempo</dt><dd>${Math.round(live.tempo)} BPM</dd></div>
         <div><dt>Audio output</dt><dd>${timing ? milliseconds(timing.output) : 'Off'}</dd></div>
       </dl>
       <footer>${lab.adapterLabel}</footer>

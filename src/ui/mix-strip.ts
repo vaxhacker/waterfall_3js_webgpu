@@ -105,6 +105,7 @@ export class MixStrip extends SettingsPanel {
     const field=id==='Master'?'audioLevel':isReturn(id)?
       auxKey(id,mode==='Pan'?mode:'Level'):mixKey(id,mode)
     return html`<audio-fader .horizontal=${!!this.horizontal} mode=${mode} .master=${id==='Master'}
+      .scene=${id !== 'Master' && this.scene && typeof this.scene === 'object' ? this.scene : undefined}
       .strip=${this.strip} .returnId=${isReturn(id)?id:undefined} .value=${this.settings[field]}
       @focusin=${(e:FocusEvent)=>this.route((e.currentTarget as AudioFader).key)}></audio-fader>`
   }

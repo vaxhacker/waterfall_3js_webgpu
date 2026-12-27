@@ -1,6 +1,7 @@
+import { ScenePart } from './scene-part'
 import { observeSize } from './observe-size'
 import { watchMeter } from './window-stack'
-import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { entryBays } from '../sim/hall-programs'
 import { liminal } from '../sim/liminal'
@@ -28,7 +29,7 @@ const handles = {
 } as const
 type Handle = keyof typeof handles
 
-export class HallScreen extends LitElement {
+export class HallScreen extends ScenePart {
   static override properties = {
     settings: { attribute: false },
     live: { attribute: false },
@@ -71,7 +72,7 @@ export class HallScreen extends LitElement {
   private stopWatching?: () => void
   private look: { id: number; start: number; x: number } | undefined
   private readonly drag = new RotaryDrag()
-  private gesture: { input: HTMLInputElement; key: Handle; start: number; last: number } | undefined
+  private gesture: { id: number; input: HTMLInputElement; key: Handle; start: number; last: number } | undefined
 
   private get result() {
     return this.live ?? this.settings
@@ -265,16 +266,20 @@ export class HallScreen extends LitElement {
   }
 
   private begin(e: PointerEvent, key: Handle) {
-    if (!e.isPrimary || e.button !== 0) return
+    if (this.gesture || !e.isPrimary || e.button !== 0) return
     const input = e.currentTarget as HTMLInputElement
     const start = this.settings[key]
     this.drag.start(e, start)
-    this.gesture = { input, key, start, last: start }
+    this.hands.begin(e, key, start)
+    this.gestures.watch(e, () => this.finish())
+    this.gesture = { id: e.pointerId, input, key, start, last: start }
   }
-  private finish(cancel = false) {
+  private finish(cancel = false, event?: PointerEvent) {
+    if (event && event.pointerId !== this.gesture?.id) return
     const grab = this.gesture
     if (!grab) return
     this.gesture = undefined
+    this.hands.end(grab.key)
     this.drag.end()
     if (cancel && grab.last !== grab.start) {
       grab.input.valueAsNumber = grab.start
@@ -296,16 +301,18 @@ export class HallScreen extends LitElement {
         aria-label=${`Preview · ${name}`} aria-valuetext=${formatted} aria-description=${tip}
         @input=${(e: Event) => {
           const next = (e.target as HTMLInputElement).valueAsNumber
+          this.hands.move(key, next)
           if (this.gesture?.key === key) this.gesture.last = next
           emit(this, 'tune', { [key]: next })
         }}
         @pointerdown=${(e: PointerEvent) => this.begin(e, key)}
         @pointermove=${(e: PointerEvent) => this.drag.move(e)}
-        @pointerup=${() => this.finish()}
-        @pointercancel=${() => this.finish(true)}
-        @lostpointercapture=${() => this.finish(true)}
+        @pointerup=${(e: PointerEvent) => this.finish(false, e)}
+        @pointercancel=${(e: PointerEvent) => this.finish(true, e)}
+        @lostpointercapture=${(e: PointerEvent) => this.finish(true, e)}
         @blur=${() => this.finish(true)}
         @keydown=${(e: KeyboardEvent) => {
+          this.hands.begin(e, key, value)
           if (e.key === 'Escape' && this.gesture) {
             e.stopPropagation()
             this.finish(true)

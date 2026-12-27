@@ -9,6 +9,7 @@ type Edit = { before: Partial<Settings>; after: Partial<Settings> }
  * drag and several visits may have identical values for every edited field. */
 export class SceneUndo implements ReactiveController {
   private owner: object | undefined
+  private settings: Settings | undefined
   private edit: Edit | undefined
   private gesture?: { pointer: number; previous: Edit | undefined; layout: Settings; edit?: Edit }
 
@@ -19,7 +20,9 @@ export class SceneUndo implements ReactiveController {
   get layout() { return this.gesture?.layout ?? this.host.settings }
 
   hostUpdate() {
-    if (this.owner !== this.host.scene || (this.edit && !matchesRecipe(this.host.settings, this.edit.after))) {
+    const replaced = this.settings !== this.host.settings
+    this.settings = this.host.settings
+    if (this.owner !== this.host.scene || (replaced && this.edit && !matchesRecipe(this.settings, this.edit.after))) {
       this.owner = this.host.scene
       this.edit = undefined
       delete this.gesture

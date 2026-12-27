@@ -1,5 +1,7 @@
+import { channelIndicator } from './channel-indicator'
+import { channelStatus } from './channel-status'
 import { html, nothing, type PropertyValues } from 'lit'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
+import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { forge, glass, hallmark, paints, rose } from './belfry'
@@ -61,16 +63,8 @@ export class BellsStudio extends InstrumentPanel {
   private get authored() { return this.base ?? this.settings }
   private get block() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (s.audioMixBellsMute >= .5) return 'Bells strip muted'
-    if (!busAudible(s, 'Bells')) return 'Another strip soloed'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
-    if (s.audioMixBellsDry <= -60)
-      return Math.max(s.audioMixBellsTapeA, s.audioMixBellsTapeB) <= -60
-        ? 'Dry and sends off' : 'Dry off · check sends'
-    if (!s.audioBells) return s.audioHammer ? forgeNeeds(s) : 'Raise Glass bells'
-    return ''
+    const source = s.audioBells ? '' : s.audioHammer ? forgeNeeds(s) : 'Raise Glass bells'
+    return channelStatus(s, this.running, 'Bells', source, 'Bells strip')
   }
 
   override disconnectedCallback() {
@@ -202,7 +196,7 @@ export class BellsStudio extends InstrumentPanel {
       <div class="legend">
         <div class="value">
           <label for=${key} data-tip=${advice[key]}>${label}</label>
-          <precise-value .label=${label} .param=${key} .value=${base} .text=${text}></precise-value>
+          <precise-value .scene=${this.scene} .label=${label} .param=${key} .value=${base} .text=${text}></precise-value>
         </div>
         <span class="caption" ?data-warning=${blocked && live > 0} data-tip=${tip}>${caption}</span>
         ${this.routing(key, label)}
@@ -217,7 +211,7 @@ export class BellsStudio extends InstrumentPanel {
       ${paints}
       <header>
         <h2>${hallmark}Belfry</h2>
-        <span class="status" role="status" ?data-ready=${!block}>${block || 'Audio running'}</span>
+        ${channelIndicator(s, 'Bells', block)}
         <preset-picker instant compact subject="Bells mix" .recipes=${mixes} .settings=${this.authored}
           hint="Changes Glass bells, Forge hammer and Bell spread. Keeps the forge, clock and mixer settings."></preset-picker>
       </header>

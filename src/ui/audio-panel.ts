@@ -49,9 +49,18 @@ function affected(before: Settings, after: Settings) {
       tracks.add('Master')
       continue
     }
+    // Return controls gate every wet-only source. Only crossing the
+    // threshold changes the path, but the return itself still needs updates.
+    if ((key === 'audioTapeALevel' || key === 'audioTapeBLevel') && (before[key] > -60) !== (after[key] > -60)) return undefined
+    if ((key === 'audioTapeAMute' || key === 'audioTapeBMute') && (before[key] >= .5) !== (after[key] >= .5)) return undefined
     const owner = local.get(key) ?? insertOwners.get(key)?.id ?? mixerOwners.get(key)
     if (!owner || key.endsWith('Solo')) return undefined
     tracks.add(owner)
+    // PUREMOODS reads these two strips to choose the accompaniment chord.
+    if (after.audioMood && (owner === 'Synth' || owner === 'Wf2080')) {
+      tracks.add('Didgeridoo')
+      tracks.add('Carrier')
+    }
   }
   return tracks
 }

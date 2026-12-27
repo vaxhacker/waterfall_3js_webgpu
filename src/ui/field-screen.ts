@@ -1,6 +1,7 @@
-import { LitElement, html } from 'lit'
+import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { fieldRecordings, type FieldRegion } from '../sim/field-design'
+import { ScenePart } from './scene-part'
 import { emit } from './events'
 import { recordingTrace, waveform } from './recording-trace'
 import type { FieldReader, FieldReading } from '../sim/field-monitor'
@@ -18,10 +19,12 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 /** The source clock is local to the display. Animated meters never
  * invalidate the editor, move the knob or change an in-progress edit. */
-class FieldScreen extends LitElement {
+class FieldScreen extends ScenePart {
   static override properties = {
+    sounding: { attribute: false },
     take: { type: Number }, region: { attribute: false }, readField: { attribute: false }, meterLevels: { attribute: false } }
   static override styles = styles
+  declare sounding?: FieldRegion
   declare take: number
   declare region: FieldRegion
   declare readField?: FieldReader
@@ -40,9 +43,16 @@ class FieldScreen extends LitElement {
     shift: number
   }
 
+  private hold(event: PointerEvent | KeyboardEvent, key: Handle | 'cut') {
+    return key === 'cut'
+      ? this.hands.begin(event, fields.start, this.region.start) && this.hands.begin(event, fields.end, this.region.end)
+      : this.hands.begin(event, fields[key], this.region[key])
+  }
   private slide(region: FieldRegion, delta: number) {
     const offset = clamp(delta, -region.start, 100 - region.end)
     const start = region.start + offset, end = region.end + offset
+    this.hands.move(fields.start, start)
+    this.hands.move(fields.end, end)
     if (start !== this.region.start || end !== this.region.end)
       emit(this, 'tune', { audioFieldIn: start, audioFieldOut: end })
   }
@@ -54,6 +64,7 @@ class FieldScreen extends LitElement {
   private adjust(key: Handle, amount: number) {
     const [lo, hi] = this.bounds(key)
     const value = clamp(amount, lo, hi)
+    this.hands.move(fields[key], value)
     if (value !== this.region[key]) emit(this, 'tune', { [fields[key]]: value })
   }
   private cancel() {
@@ -61,15 +72,23 @@ class FieldScreen extends LitElement {
     delete this.drag
     if (!gesture) return
     const { key, saved } = gesture
-    if (key === 'cut') this.slide(saved, 0)
-    else this.adjust(key, saved[key])
+    if (key === 'cut') {
+      this.slide(saved, 0)
+      this.hands.end(fields.start)
+      this.hands.end(fields.end)
+    } else {
+      this.adjust(key, saved[key])
+      this.hands.end(fields[key])
+    }
   }
   private key(event: KeyboardEvent, key: Handle) {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     const step = Number(['ArrowRight', 'ArrowUp'].includes(event.key)) -
       Number(['ArrowLeft', 'ArrowDown'].includes(event.key))
+    const cut = step && event.shiftKey
+    if ((step || event.key === 'Home' || event.key === 'End') && !this.hold(event, cut ? 'cut' : key)) return
     if (event.key === 'Escape' && this.drag) this.cancel()
-    else if (step && event.shiftKey) this.slide(this.region, step)
+    else if (cut) this.slide(this.region, step)
     else if (step) this.adjust(key, this.region[key] + step)
     else if (event.key === 'Home') this.adjust(key, 0)
     else if (event.key === 'End') this.adjust(key, 100)
@@ -96,8 +115,9 @@ class FieldScreen extends LitElement {
       e.preventDefault()
       const handle = key === 'cut' ? 'start' : key
       target.querySelector<HTMLElement>(`.${handle}`)?.focus({ preventScroll: true })
+      this.hold(e, key)
       this.drag = { id: e.pointerId, key, saved: this.region, box, shift }
-      target.setPointerCapture(e.pointerId)
+      this.gestures.capture(e, () => { delete this.drag })
     }
     if (e.pointerId !== this.drag?.id) return
     if (e.type === 'pointercancel') return this.cancel()
@@ -149,9 +169,11 @@ class FieldScreen extends LitElement {
     const credit = quad || ('mix' in take && take.mix) ? take.credit : `${take.credit} · ${index ? 'CC0' : 'Public domain'}`
     const sourceTip = `${take.note} ${credit}. The trace shows the source before the fader, swell and mixer.`
     const { start, end, attack, release } = this.region
-    const position = loop ? start + (end - start) * loop.position / loop.duration : 0
+    // Handles edit the written cut. The playhead follows the modulated loop.
+    const live = this.sounding ?? this.region
+    const position = loop ? live.start + (live.end - live.start) * loop.position / loop.duration : 0
     return html`<div class="deck">
-      ${guard([loop, start, end], () => html`<field-transport .loop=${loop} .region=${this.region}></field-transport>`)}
+      ${guard([loop, live.start, live.end], () => html`<field-transport .loop=${loop} .region=${live}></field-transport>`)}
       <aside>
         <field-peaks .reader=${this.meterLevels}></field-peaks>
         <slot name="gain"></slot>

@@ -226,7 +226,7 @@ export const sceneApps = [
     heading: 'Scene',
     element: 'orrery-studio',
     keys: orreryKeys,
-    needs: ['live', 'running', 'readTime', 'windowRig', 'watchVideo'],
+    needs: ['scene', 'live', 'running', 'readTime', 'windowRig', 'watchVideo'],
     active: (s) => (s.orreryEnabled ? 'Orbital motion' : ''),
     words:
       'planet solar sun moon tide sky orbit position elevation bearing size radius eclipse moonlight antikythera space astronomy stars time of day night dawn dusk',
@@ -292,7 +292,7 @@ export const sceneApps = [
     heading: 'Scene',
     element: 'skybox-studio',
     keys: skyboxKeys,
-    needs: ['live', 'running', 'watchSky'],
+    needs: ['scene', 'live', 'running', 'watchSky'],
     active: (s) => (s.backdrop === 'Landscape' ? '' : s.backdrop),
     words:
       'sky landscape sunset galaxy panorama background horizon cloud haze backdrop digital stars milky way clouds sunrise dawn dusk night',
@@ -308,7 +308,7 @@ export const sceneApps = [
     heading: 'Scene',
     element: 'hall-studio',
     keys: hallKeys,
-    needs: ['live', 'running', 'readTime', 'watchVideo'],
+    needs: ['scene', 'live', 'running', 'readTime', 'watchVideo'],
     active: (s) => (!s.hallBypass && s.hallBays > 0 ? 'Gallery' : ''),
     words: 'architecture rooms liminal hallway backrooms buildings indoors',
     glyph: 'M3 21V3h18v18M3 3l6 5h6l6-5M3 21l6-5h6l6 5M9 8v8m6-8v8',

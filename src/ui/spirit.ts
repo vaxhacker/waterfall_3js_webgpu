@@ -1,9 +1,10 @@
+import { channelStatus } from './channel-status'
 import { html } from 'lit'
 import { bandSpan, bandStart, beacons, reception, spirit, spiritPresets } from '../sim/spirit-design'
 import type { SpiritReading } from '../sim/spirit'
 import { crest, seal, segments, stations, tuningPlate } from './spirit-face'
-import { busAudible } from '../sim/mixer'
 import { VisibleMeter } from './visible-meter'
+import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import { bandPosition, carrierMap, swellPlot } from './spirit-scale'
 import styles from './styles/spirit.css'
@@ -17,6 +18,7 @@ const help = {
 
 class SpiritStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
+  private readonly held = new HeldSettings(this, this.gestures)
   private previous: number | undefined
   private lastPaint = 0
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -47,9 +49,8 @@ class SpiritStudio extends InstrumentPanel {
     const s = this.settings
     if (s.audioSpirit <= 0) return 'Raise Level'
     if (!this.running) return 'Audio stopped'
-    if (!s.audioLevel) return 'Master at 0'
-    if (s.audioMixSpiritMute >= 0.5) return 'Strip muted'
-    if (!busAudible(s, 'Spirit')) return 'Solo elsewhere'
+    const block = channelStatus(s, this.running, 'Spirit', '', 'Strip')
+    if (block) return block
     if (!s.audioSpiritStatic && !s.audioSpiritWash && !s.audioSpiritInterference && !s.audioSpiritWhistle)
       return 'Sources down'
     return s.audioSpiritHold >= 0.5 || !s.audioSpiritDrift ? 'Manual' : 'Scanning'
@@ -112,18 +113,20 @@ class SpiritStudio extends InstrumentPanel {
   private change(field: Gesture, value: number) {
     const [, min, max] = spirit.controls[field]
     const next = Math.max(min, Math.min(max, Math.round(value)))
-    if (this.settings[field] !== next) this.tune({ [field]: next })
+    this.held.move(field, next)
+    if (this.own[field] !== next) this.tune({ [field]: next })
   }
   private key(event: KeyboardEvent, field: Gesture) {
     if (event.metaKey || event.ctrlKey || event.altKey) return
     if (event.key === 'Escape' && this.dragState?.field === field) {
       event.stopPropagation()
       this.change(field, this.dragState.value)
+      this.held.end(field)
       this.dragState = undefined
       return
     }
     const [, min, max] = spirit.controls[field]
-    const current = this.settings[field]
+    const current = this.own[field]
     const amount = event.shiftKey ? 10 : 1
     const commands: Record<string, number> = {
       Home: min, End: max, ArrowUp: current + amount, ArrowRight: current + amount,
@@ -131,6 +134,8 @@ class SpiritStudio extends InstrumentPanel {
     }
     const value = commands[event.key]
     if (typeof value !== 'number') return
+    this.held.key(event, field, current)
+    if (event.defaultPrevented) return
     event.stopPropagation()
     event.preventDefault()
     this.change(field, value)
@@ -139,8 +144,9 @@ class SpiritStudio extends InstrumentPanel {
     if (!event.isPrimary || event.button !== 0 || this.dragState) return
     event.preventDefault()
     const target = event.currentTarget as HTMLElement
-    this.dragState = { id: event.pointerId, field, value: this.settings[field], start: event.clientX, side }
+    this.dragState = { id: event.pointerId, field, value: this.own[field], start: event.clientX, side }
     target.focus({ preventScroll: true })
+    this.held.press(event, field, this.own[field])
     this.gestures.capture(event, () => { this.dragState = undefined })
     this.move(event)
   }

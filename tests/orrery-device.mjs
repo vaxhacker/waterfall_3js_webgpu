@@ -762,6 +762,14 @@ async function checkYearEnd(page) {
     await page.mouse.up()
     assert.ok(Math.abs(await o.day()) < .2, `day ${await o.day()}`)
     for (const [i, angle] of (await sky(o)).entries()) assert.ok(Math.abs(wrap(angle - wanted[i])) < 2, `${what}: ${angle} is not ${wanted[i]}`)
+    await o.view('clock')
+    await o.writes()
+    await pull()
+    assert.ok((await o.writes()).length)
+    await o.host.evaluate(el => { el.scene = {} })
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.deepEqual(await o.writes(), [], what + ' releases the previous scene without rolling back')
   }
 }
 

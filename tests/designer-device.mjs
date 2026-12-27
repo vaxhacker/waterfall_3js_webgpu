@@ -442,6 +442,13 @@ export async function checkDesigner(page) {
     await page.keyboard.press('Escape')
     await page.mouse.up()
     assert.equal(await read('lipPlan'), moved, 'cancel just the drag')
+    await page.mouse.move(rx, ry)
+    await page.mouse.down()
+    await host.evaluate(el => { el.scene = {} })
+    const afterCut = await writes()
+    await page.mouse.move(rx + 58, ry - 16)
+    await page.mouse.up()
+    assert.equal(await writes(), afterCut, 'a pin cannot write to an identical plan in a new visit')
     for (const key of ['Width', 'Height', 'Turn']) {
       const before = await read('lipPlan')
       await control('slider', key).press('ArrowLeft')

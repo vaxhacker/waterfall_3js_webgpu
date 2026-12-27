@@ -228,7 +228,11 @@ export async function checkSynth(page) {
     assert.deepEqual(await panel.evaluate(el => [el.settings.audioTempo, el.settings.audioRoot, el.settings.audioLevel, el.settings.routes]),
       [91, 82, 39, { audioSynthWidth: 4 }])
     assert.ok(await panel.evaluate(el => el.writes.every(patch => Object.keys(patch).every(key => key.startsWith('audioSynth')))))
-    await write({ audioMixSynthMute: 1 })
+    await write({ audioTapeASolo: 1, audioMixSynthTapeA: -60, audioMixSynthTapeB: -60 })
+    assert.match(await status.innerText(), /Return soloed · A send off/)
+    await write({ audioMixSynthTapeA: -9 })
+    assert.doesNotMatch(await status.innerText(), /send off/)
+    await write({ audioTapeASolo: 0, audioMixSynthMute: 1 })
     assert.match(await status.innerText(), /muted/)
     await cursor.waitFor({ state: 'hidden' })
     await write({ audioMixSynthMute: 0, audioMixFallsSolo: 1 })

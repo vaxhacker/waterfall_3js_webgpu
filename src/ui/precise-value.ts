@@ -9,6 +9,7 @@ import styles from './styles/precise-value.css'
 /** Keep the input isolated from live slider text while a value is typed. */
 export class PreciseValue extends LitElement {
   static override properties = {
+    scene: { attribute: false },
     param: {},
     label: {},
     value: { type: Number },
@@ -19,6 +20,7 @@ export class PreciseValue extends LitElement {
     editing: { type: Boolean, reflect: true },
   }
   static override styles = [focus, styles]
+  declare scene?: object | undefined
   declare param: Parameter
   declare label: string
   declare value: number
@@ -33,8 +35,21 @@ export class PreciseValue extends LitElement {
   declare span?: TimeSpan | undefined
   declare editing: boolean
   private draft = ''
+  private visit: object | undefined
+  private field: Parameter | undefined
+  private get current() { return this.scene === this.visit && this.param === this.field }
+
+  protected override willUpdate() {
+    if (this.editing && !this.current) this.editing = false
+  }
+  override disconnectedCallback() {
+    this.editing = false
+    super.disconnectedCallback()
+  }
   /** Turn the figure into a text field. */
   async edit() {
+    this.visit = this.scene
+    this.field = this.param
     const { count, span, value } = this
     this.draft = span ? timeAt(span, value).toFixed(1) : String(count ? Math.round(value * count) : value)
     this.editing = true
@@ -46,7 +61,7 @@ export class PreciseValue extends LitElement {
   private async finish(commit: boolean, focus = false) {
     if (!this.editing) return
     const input = this.renderRoot.querySelector('input')
-    if (commit && input) {
+    if (commit && input && this.current && this.isConnected) {
       const typed = this.count && input.value.trim() ? String(Number(input.value) / this.count) : input.value
       const value = this.span ? shareOf(this.span, input.value) : exactValue(this.param, typed)
       if (value === undefined) {

@@ -1,10 +1,11 @@
+import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { noSignal, type MeterReader } from '../sim/mixer'
 import { fireSound, fireTakes } from '../sim/fire-sound'
 import { FireHistory } from './fire-history'
 import { badge, panes } from './fire-glass'
-import { HeldSettings } from './held-value'
+import { LayerFaders } from './layer-faders'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
 import styles from './styles/fire-studio.css'
@@ -37,8 +38,7 @@ export class FireStudio extends InstrumentPanel {
   static override properties: PropertyDeclarations = { meterLevels: { attribute: false } }
   declare meterLevels?: MeterReader
 
-  private grip?: { id: number, input: HTMLInputElement, key: keyof typeof panes, value: number, cancelled: boolean, released?: boolean }
-  private readonly held = new HeldSettings(this)
+  private readonly faders = new LayerFaders(this, this.gestures)
   private readonly history = new FireHistory()
   private readonly peaks: MeterReader = id => {
     const reading = this.meterLevels?.(id) ?? noSignal
@@ -47,18 +47,8 @@ export class FireStudio extends InstrumentPanel {
   }
 
   override disconnectedCallback() {
-    delete this.grip
     this.history.clear()
     super.disconnectedCallback()
-  }
-
-  protected override willUpdate(changed: PropertyValues<this>) {
-    // The old thumb can keep sending input until release. Neither it nor
-    // Escape should write the previous scene's level into this one.
-    if (changed.has('scene') && this.grip) {
-      this.grip.cancelled = true
-      this.held.end(this.grip.key)
-    }
   }
 
   protected override updated(changed: PropertyValues<this>) {
@@ -72,56 +62,9 @@ export class FireStudio extends InstrumentPanel {
     return this.meterLevels ? '' : 'Meter unavailable'
   }
 
-  private begin(event: PointerEvent, key: keyof typeof panes) {
-    if (!event.isPrimary || event.button !== 0) return
-    const input = event.currentTarget as HTMLInputElement
-    // Not the value an LFO has it at.
-    this.grip = { id: event.pointerId, input, key, value: this.own[key], cancelled: false }
-  }
-
-  private end(event: Event) {
-    const grip = this.grip
-    if (!grip || grip.input !== event.currentTarget) return
-    if (event instanceof PointerEvent && grip.id !== event.pointerId) return
-    if (grip.released) {
-      // A new key can arrive before the timer for the old thumb.
-      if (event instanceof KeyboardEvent) delete this.grip
-      return
-    }
-    if (event instanceof KeyboardEvent) {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
-    } else if (grip.cancelled) {
-      // Firefox can send one final input after pointerup. Keep ignoring this
-      // thumb through the release, without clearing a newer drag.
-      grip.released = true
-      setTimeout(() => { if (this.grip === grip) delete this.grip }, 0)
-      return
-    } else {
-      delete this.grip
-      if (event.type !== 'pointercancel') return
-    }
-    if (grip.cancelled) return
-    if (this.own[grip.key] !== grip.value) this.tune({ [grip.key]: grip.value })
-    this.held.end(grip.key)
-    // The browser's native thumb can keep capturing input after Escape.
-    // Ignore that pointer until release, even if it leaves the glass.
-    grip.cancelled = true
-  }
-
-  private setLevel(key: keyof typeof panes, event: Event, shown: number) {
-    const input = event.currentTarget as HTMLInputElement
-    if (this.grip?.cancelled && this.grip.input === input) input.valueAsNumber = shown
-    else {
-      this.held.move(key, input.valueAsNumber)
-      this.tune({ [key]: input.valueAsNumber })
-    }
-  }
-
   private layer(key: keyof typeof panes) {
-    const [label, min, max, step, unit] = fireSound.controls[key]
-    const value = this.held.value(key, this.settings[key])
+    const [label, min, max, , unit] = fireSound.controls[key]
+    const value = this.faders.value(key)
     const text = Math.round(value) + unit
     const heat = (value - min) / (max - min)
     const tip = `${fireSound.advice[key]} Drag up on the glass to raise the level. Home silences this layer. Escape cancels a drag.`
@@ -130,14 +73,9 @@ export class FireStudio extends InstrumentPanel {
       <div class="glass-pane" style=${`--heat:${heat}`}>
         <svg viewBox="0 0 132 160" aria-hidden="true">${panes[key]}</svg>
         <div class="scale" aria-hidden="true">${ticks}<span class="index"></span></div>
-        <input type="range" id=${key} data-setting=${key} min=${min} max=${max} step=${step}
-          aria-label=${label} aria-description=${tip} aria-valuetext=${text} aria-orientation="vertical"
-          .value=${String(value)}
-          @pointerdown=${(e: PointerEvent) => { this.held.press(e, key, value); this.begin(e, key) }} @pointerup=${this.end} @pointercancel=${this.end}
-          @lostpointercapture=${this.end} @blur=${this.end} @keydown=${(e: KeyboardEvent) => { this.held.key(e, key, value); this.end(e) }}
-          @input=${(e: Event) => this.setLevel(key, e, value)} />
+        ${this.faders.draw(key, tip)}
       </div>
-      <precise-value .param=${key} .label=${label} .value=${value} .text=${text}></precise-value>
+      <precise-value .scene=${this.scene} .param=${key} .label=${label} .value=${value} .text=${text}></precise-value>
       ${this.routing(key)}
     </div>`
   }
@@ -175,7 +113,7 @@ export class FireStudio extends InstrumentPanel {
       <footer>
         <div class="guide">
           <span class="gesture">↕ Drag the glass to mix</span>
-          <span class="status" role="status" ?data-ready=${!status}>${status || 'Audio running'}</span>
+          ${channelIndicator(s, 'Fire', status)}
         </div>
         <div class="peaks" role="group" aria-label="FireSound dry peaks" aria-description=${meterTip} data-tip=${meterTip}>
           <b>Dry</b>

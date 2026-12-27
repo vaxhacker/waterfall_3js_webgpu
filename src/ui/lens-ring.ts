@@ -1,4 +1,6 @@
 import { html } from 'lit'
+import type { SceneHands } from './scene-part'
+import type { SceneGesture } from './scene-gesture'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { emit } from './events'
@@ -21,13 +23,18 @@ const valueAt = (key: Ring, x: number) =>
 /** A drag turns the engraved scale by the distance travelled. The native
  * range still supports arrow keys and exact entry in the parameter's units. */
 export class LensRing {
+  constructor(private readonly gestures: SceneGesture, private readonly hands: SceneHands) {}
   private drag?: { id: number; key: Ring; x: number; y: number; position: number; restore: Partial<Settings> }
   private start(event: PointerEvent, key: Ring, value: number, restore: Partial<Settings>) {
-    if (event.button !== 0 || !event.isPrimary) return
+    if (this.drag || event.button !== 0 || !event.isPrimary) return
     event.preventDefault()
     const input = event.currentTarget as HTMLInputElement
     input.focus({ preventScroll: true })
-    input.setPointerCapture(event.pointerId)
+    this.hands.begin(event, key, value)
+    this.gestures.capture(event, () => {
+      this.hands.end(key)
+      delete this.drag
+    })
     this.drag = { id: event.pointerId, key, restore, position: position(key, value), x: event.clientX, y: event.clientY }
   }
   private readonly move = (event: PointerEvent) => {
@@ -47,12 +54,14 @@ export class LensRing {
     if (input.valueAsNumber !== before) input.dispatchEvent(new Event('input'))
   }
   private readonly finish = (event: Event) => {
-    if (!this.drag) return
+    if (!this.drag || (event instanceof PointerEvent && this.drag.id !== event.pointerId)) return
+    if ((event.currentTarget as HTMLInputElement).dataset.setting !== this.drag.key) return
     if (event instanceof KeyboardEvent) {
       if (event.key !== 'Escape') return
       event.preventDefault()
       event.stopPropagation()
     }
+    this.hands.end(this.drag.key)
     const { restore } = this.drag
     delete this.drag
     if (event.type === 'pointercancel' || event.type === 'keydown')
@@ -75,12 +84,18 @@ export class LensRing {
         aria-description=${help} data-tip=${help} min=${min} max=${max} step=${step} .value=${String(manual)}
         @pointerdown=${(e: PointerEvent) => this.start(e, key, manual, restore)}
         @pointermove=${this.move} @pointerup=${this.finish} @pointercancel=${this.finish}
-        @lostpointercapture=${this.finish} @keydown=${this.finish} @blur=${this.finish}
+        @lostpointercapture=${this.finish} @keydown=${(e: KeyboardEvent) => {
+          this.hands.begin(e, key, manual)
+          this.finish(e)
+        }} @blur=${this.finish}
         @input=${(e: Event) => {
           const input = e.currentTarget as HTMLInputElement
           // Chrome also moves a native range to wherever a finger lands.
           if (e.isTrusted && this.drag?.key === key) input.valueAsNumber = manual
-          else emit(input, 'tune', { [key]: input.valueAsNumber })
+          else {
+            this.hands.move(key, input.valueAsNumber)
+            emit(input, 'tune', { [key]: input.valueAsNumber })
+          }
         }}
         @dblclick=${(e: Event) => emit(e.currentTarget as Element, 'tune', { [key]: defaults[key] })}>
     </div>`

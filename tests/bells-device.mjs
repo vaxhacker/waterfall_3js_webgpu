@@ -223,7 +223,7 @@ export async function checkBells(page) {
     await host.locator('.right .glow[opacity="0.00"]').waitFor({ state: 'attached' })
     for (const [data, reason] of [
       [{ audioMixBellsMute: 1 }, /muted/], [{ audioMixBellsMute: 0, audioMixFallsSolo: 1 }, /soloed/],
-      [{ audioMixFallsSolo: 0, audioMixBellsDry: -60 }, /check sends/],
+      [{ audioMixFallsSolo: 0, audioMixBellsDry: -60 }, /Dry off · via B/],
       [{ audioMixBellsTapeB: -60 }, /Dry and sends off/],
       [{ audioMixBellsDry: -8, audioBells: 0 }, /Raise Glass bells/],
       [{ audioHammer: 52 }, /Water forge/], [{ oreForge: 1 }, /Tide wheel/],

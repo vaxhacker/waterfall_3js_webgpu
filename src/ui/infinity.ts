@@ -1,4 +1,4 @@
-import { html, nothing, svg } from 'lit'
+import { html, nothing, svg, type PropertyValues } from 'lit'
 import { arrive, silent } from '../sim/arrival'
 import { loopWave } from '../sim/infinity-cut'
 import { infinity, loopIndex, loopRate, loopStart, loopPosition, loops } from '../sim/infinity-design'
@@ -29,13 +29,20 @@ class InfinityLooper extends InstrumentPanel {
   static override properties = { readTick: { attribute: false } }
   declare readTick?: () => number | undefined
   private readonly drag = new RotaryDrag()
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, this.gestures)
   private cursor: HTMLElement | undefined
   /** How far beside the flag's own place a drag took it. */
   private grip: number | undefined
 
   private readonly meter = new VisibleMeter(this, 33, () => !!this.running && !!this.settings?.audioInfinity,
     () => this.move(), () => this.move(false))
+
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('scene')) {
+      this.grip = undefined
+      this.drag.end()
+    }
+  }
 
   protected override firstUpdated() {
     this.cursor = this.renderRoot.querySelector<HTMLElement>('.cursor') ?? undefined
@@ -61,7 +68,7 @@ class InfinityLooper extends InstrumentPanel {
   private scrub(event: PointerEvent) {
     const input = event.currentTarget as HTMLInputElement
     const pressed = event.type === 'pointerdown'
-    if (!event.isPrimary || (pressed ? event.button !== 0 : !input.hasPointerCapture(event.pointerId))) return
+    if (!event.isPrimary || (pressed ? event.button !== 0 : this.grip === undefined || !input.hasPointerCapture(event.pointerId))) return
     const bounds = input.getBoundingClientRect()
     const x = event.clientX - bounds.left
     if (pressed) {
@@ -90,7 +97,7 @@ class InfinityLooper extends InstrumentPanel {
         <i></i><input type="range" min="0" max="100" step="1" aria-label=${name}
           data-setting=${key} aria-description=${help} data-tip=${help}
           .value=${String(value)} aria-valuetext=${text}
-          @pointerdown=${(e:PointerEvent)=>{ this.held.press(e,key,value); this.drag.start(e,value) }}
+          @pointerdown=${(e:PointerEvent)=>{ this.held.press(e,key,value); this.drag.start(e,this.own[key]) }}
           @keydown=${(e:KeyboardEvent)=>this.held.key(e,key,value)}
           @pointermove=${(e:PointerEvent)=>this.drag.move(e)}
           @lostpointercapture=${()=>this.drag.end()}
@@ -101,7 +108,7 @@ class InfinityLooper extends InstrumentPanel {
             this.tune({[key]:next})
           }}>
       </div>
-      <precise-value param=${key} label=${name} .value=${value} .text=${text}></precise-value>
+      <precise-value .scene=${this.scene} param=${key} label=${name} .value=${value} .text=${text}></precise-value>
     </div>`
   }
 

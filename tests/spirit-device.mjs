@@ -197,7 +197,15 @@ export async function checkSpirit(page) {
     await page.mouse.move(x - 35, gy, { steps: 3 })
     await page.mouse.up()
     assert.ok(await read('audioSpiritWidth') > 50)
-    await slider('Swell contour').press('End')
+    await host.evaluate(el => {
+      el.base = { ...el.settings, audioSpiritShape: 20 }
+      el.settings = { ...el.settings, audioSpiritShape: 50 }
+    })
+    const shape = slider('Swell contour')
+    await shape.press('ArrowRight')
+    assert.equal(await read('audioSpiritShape'), 21)
+    await host.evaluate(el => { el.base = undefined })
+    await shape.press('End')
     assert.equal(await read('audioSpiritShape'), 100)
     await slider('Shape').dblclick()
     assert.equal(await read('audioSpiritShape'), 34)

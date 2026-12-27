@@ -162,6 +162,9 @@ export class SaverStudio extends InstrumentPanel {
     }
     e.preventDefault()
     e.stopPropagation()
+    // A filter can hide the selected program. Activating an unannounced
+    // first row would replace every layer and turn the effect on.
+    if ((e.key === 'Enter' || e.key === ' ') && index < 0) return
     const item = this.items[Math.max(0, Math.min(this.items.length - 1, next))]
     if (item) this.activate(item)
   }

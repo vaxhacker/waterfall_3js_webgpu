@@ -209,7 +209,7 @@ export class FlowSlider extends ParameterRoutes {
     return html`<div class="row" part="row">
         <label part="label" data-tip=${description} for="v"><span>${this.caption ?? label}</span>${
           dress?.label === 'Masking tape' ? html`<tape-label .text=${label} .seed=${dress.seed}></tape-label>` : nothing}</label>
-        <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .live=${live} .count=${count} .label=${label}></precise-value>
+        <precise-value .scene=${this.scene} part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .live=${live} .count=${count} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
             ? nothing

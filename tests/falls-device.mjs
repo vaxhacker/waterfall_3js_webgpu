@@ -199,7 +199,7 @@ export async function checkFalls(page) {
     await patch({ audioMixFieldSolo: 0, audioMixFallsDry: -60, audioMixFallsTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
     await patch({ audioMixFallsTapeB: -4 })
-    assert.match(await status(), /check sends/)
+    assert.match(await status(), /Dry off · via B/)
     await patch({ audioRoar: 0, audioSpray: 0, audioDrops: 0 })
     assert.match(await status(), /Raise a Falls fader/)
     await patch({ audioLevel: 0 })

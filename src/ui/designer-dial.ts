@@ -1,4 +1,5 @@
-import { html, LitElement } from 'lit'
+import { ScenePart } from './scene-part'
+import { html } from 'lit'
 import { controls, defaults } from '../sim/settings'
 import { advice } from './advice'
 import type { DesignerDial as Dial } from './designer-programs'
@@ -41,7 +42,7 @@ const shortcuts: Partial<Record<Dial, string>> = {
 
 /** Native range, keyboard and precision semantics. The needle is the
  * authored value and the illuminated arc follows the effective setting. */
-export class DesignerDial extends LitElement {
+export class DesignerDial extends ScenePart {
   static override styles = styles
   static override properties = {
     param: {},
@@ -60,20 +61,22 @@ export class DesignerDial extends LitElement {
   declare selected: boolean
   declare mapped: boolean
   private readonly drag = new RotaryDrag()
-  private start?: number
+  private start?: { id: number; value: number }
 
   private set(value: number) {
+    this.hands.move(this.param, value)
     if (value !== this.value) emit(this, 'tune', { [this.param]: value })
   }
   private finish(event?: Event) {
-    if (this.start === undefined) return
+    if (!this.start || (event instanceof PointerEvent && this.start.id !== event.pointerId)) return
     if (event instanceof KeyboardEvent) {
       if (event.key !== 'Escape') return
       event.preventDefault()
       event.stopPropagation()
     }
-    if (event?.type === 'pointercancel' || event?.type === 'keydown') this.set(this.start)
+    if (event?.type === 'pointercancel' || event?.type === 'keydown') this.set(this.start.value)
     this.drag.end()
+    this.hands.end(this.param)
     delete this.start
   }
   override disconnectedCallback() {
@@ -106,16 +109,21 @@ export class DesignerDial extends LitElement {
           min=${min} max=${max} step=${step} .value=${String(base)}
           @input=${(e: Event) => this.set((e.currentTarget as HTMLInputElement).valueAsNumber)}
           @pointerdown=${(e: PointerEvent) => {
-            if (e.button !== 0 || !e.isPrimary) return
-            this.start = base
+            if (this.start || e.button !== 0 || !e.isPrimary) return
+            this.hands.begin(e, key, base)
+            this.gestures.watch(e, () => this.finish())
+            this.start = { id: e.pointerId, value: base }
             this.drag.start(e, base)
           }}
           @pointermove=${(e: PointerEvent) => this.drag.move(e)}
           @pointerup=${this.finish} @pointercancel=${this.finish} @lostpointercapture=${this.finish}
-          @keydown=${this.finish} @blur=${this.finish}
+          @keydown=${(e: KeyboardEvent) => {
+            this.hands.begin(e, key, base)
+            this.finish(e)
+          }} @blur=${this.finish}
           @dblclick=${() => this.set(defaults[key])}>
       </div>
-      <precise-value .param=${key} .label=${label} .text=${text} .value=${base}></precise-value>`
+      <precise-value .scene=${this.scene} .param=${key} .label=${label} .text=${text} .value=${base}></precise-value>`
   }
 }
 customElements.define('designer-dial', DesignerDial)

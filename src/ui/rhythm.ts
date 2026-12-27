@@ -1,6 +1,7 @@
+import { channelIndicator } from './channel-indicator'
+import { channelStatus } from './channel-status'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
 import { beatPresets, lanes, laneKey, laneSettings, percussion, type Lane, type Pattern } from '../sim/rhythm'
 import { InstrumentPanel } from './instrument-panel'
 import { ringColors, type Turn } from './pulse-rings'
@@ -26,17 +27,14 @@ export class RhythmStudio extends InstrumentPanel {
   private turn({ detail: { id, rotation } }: CustomEvent<Turn>) {
     this.selected = id
     const key = laneKey(id, 'Rotation')
-    if (this.settings[key] !== rotation) this.tune({ [key]: rotation })
+    if (this.own[key] !== rotation) this.tune({ [key]: rotation })
   }
 
   private status(patterns: Pattern[], clock?: () => number) {
     const s = this.settings
     if (!s.audioEuclid) return 'Mix level at zero'
-    if (!clock) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master volume at zero'
-    if (!busAudible(s, 'Rings')) return s.audioMixRingsMute >= .5 ? 'Rings muted' : 'Another strip soloed'
-    if (!patterns.some(p => p.level && p.pulses)) return 'No active hits'
-    return 'Running'
+    const source = patterns.some(p => p.level && p.pulses) ? '' : 'No active hits'
+    return channelStatus(s, !!clock, 'Rings', source)
   }
 
   private track({ id, instrument, steps, pulses, rotation, level }: Pattern) {
@@ -80,6 +78,7 @@ export class RhythmStudio extends InstrumentPanel {
     const patterns = lanes.map(id => laneSettings(s, id))
     const clock = this.running === false || !s.audioEuclid ? undefined : this.clock ?? this.beatClock
     const status = this.status(patterns, clock)
+    const written = lanes.map(id => this.own[laneKey(id, 'Rotation')])
     return html`<section aria-label="Agate · Euclidean beats" style=${face}>
       <header>
         <h3>Agate</h3>
@@ -89,10 +88,11 @@ export class RhythmStudio extends InstrumentPanel {
         <preset-picker instant compact subject="Beat presets" .recipes=${beatPresets} .settings=${s}
           hint="Load three rings, tempo, swing and the drum pattern and level. Keep other instruments and effects."
         ></preset-picker>
-        <span class="status" ?data-on=${status === 'Running'}>${status}</span>
+        ${channelIndicator(s, 'Rings', status, 'Running')}
       </div>
       <div class="stage">
-        <pulse-rings .patterns=${guard(patterns.flatMap(p => Object.values(p)), () => patterns)}
+        <pulse-rings .scene=${this.scene} .written=${guard(written, () => written)}
+          .patterns=${guard(patterns.flatMap(p => Object.values(p)), () => patterns)}
           .selected=${this.selected} .clock=${clock}
           @focus-ring=${(e: CustomEvent<Lane>) => (this.selected = e.detail)}
           @turn-ring=${this.turn}

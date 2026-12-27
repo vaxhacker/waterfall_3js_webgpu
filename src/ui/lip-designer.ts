@@ -1,4 +1,5 @@
-import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
+import { ScenePart } from './scene-part'
+import { html, nothing, svg, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { lipCut } from '../sim/lip-cut'
 import { smartLipPlan } from '../sim/lip-placement'
@@ -14,7 +15,7 @@ import styles from './styles/lip-designer.css'
 const x = (rock: LipRock) => 500 + .9 * rock.across
 const y = (rock: LipRock) => 210 - rock.back
 const help = 'Drag or use arrow keys. Hold Shift for a larger step. Escape cancels a drag.'
-type Drag = { id: number; x: number; y: number; sx: number; sy: number; rock: LipRock; start: string }
+type Drag = { id: number; x: number; y: number; sx: number; sy: number; rock: LipRock; start: string; last: string }
 
 const raised = 92
 const smart = 'Smart placement'
@@ -71,7 +72,7 @@ export function layoutButtons(s: Settings, tune: (patch: Partial<Settings>) => v
   </div>`
 }
 
-class LipDesigner extends LitElement {
+class LipDesigner extends ScenePart {
   static override properties = {
     settings: { attribute: false },
     running: { type: Boolean },
@@ -90,7 +91,12 @@ class LipDesigner extends LitElement {
     this.selected = 0
   }
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('settings') && changes.get('settings')?.lipPlan !== this.settings.lipPlan) this.limited = false
+    if (changes.has('scene')) this.limited = false
+    if (changes.has('settings') && changes.get('settings')?.lipPlan !== this.settings.lipPlan) {
+      this.limited = false
+      // Editing another pin or loading a plan supersedes the whole snapshot.
+      if (this.drag && this.drag.last !== this.settings.lipPlan) this.drag = undefined
+    }
   }
   private tune(patch: Partial<Settings>) {
     this.limited = false
@@ -101,7 +107,10 @@ class LipDesigner extends LitElement {
     this.limited = lipPlan === undefined
     // A rejected drag must also restore the native thumb after repeated input.
     if (lipPlan === undefined) this.requestUpdate()
-    else if (lipPlan !== this.settings.lipPlan) this.tune({ lipPlan })
+    else if (lipPlan !== this.settings.lipPlan) {
+      if (this.drag) this.drag.last = lipPlan
+      this.tune({ lipPlan })
+    }
   }
   private begin(e: PointerEvent, index: number, rock: LipRock) {
     if (this.drag || e.button !== 0 || !e.isPrimary) return
@@ -109,10 +118,10 @@ class LipDesigner extends LitElement {
     const box = pin.parentElement!.getBoundingClientRect()
     e.preventDefault()
     pin.focus({ preventScroll: true })
-    pin.setPointerCapture(e.pointerId)
+    this.gestures.capture(e, () => { this.drag = undefined })
     this.selected = index
     this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: 1000 / (.9 * box.width),
-      sy: 250 / box.height, rock, start: this.settings.lipPlan }
+      sy: 250 / box.height, rock, start: this.settings.lipPlan, last: this.settings.lipPlan }
   }
   private move(e: PointerEvent) {
     const d = this.drag
@@ -124,7 +133,14 @@ class LipDesigner extends LitElement {
     if (e.type === 'pointercancel') this.tune({ lipPlan: this.drag.start })
     this.drag = undefined
   }
+  private keyScene?: object | undefined
   private keys(e: KeyboardEvent) {
+    if (!e.repeat) this.keyScene = this.scene
+    else if (this.keyScene !== this.scene) {
+      e.stopPropagation()
+      e.preventDefault()
+      return
+    }
     if (e.key === 'Escape') {
       if (this.drag) { this.tune({ lipPlan: this.drag.start }); this.drag = undefined }
       else emit(this, 'lip-done', null)
@@ -197,6 +213,7 @@ class LipDesigner extends LitElement {
         <input type="range" min=${low / scale} max=${high / scale} step=${1 / scale}
           style=${`--value:${100 * (rock[key] - low) / (high - low)}%`}
           aria-label=${label} aria-description=${tip} aria-valuetext=${readout}
+          @pointerdown=${(e: PointerEvent) => this.gestures.watch(e, () => { this.limited = false })}
           .value=${live(String(value))} @input=${(e: Event) => this.edit({ [key]: (e.target as HTMLInputElement).valueAsNumber * scale })}>
       </label>`
     }

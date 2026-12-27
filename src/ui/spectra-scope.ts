@@ -208,6 +208,10 @@ export class SpectraScope extends LitElement {
   private inspect(e: PointerEvent) {
     if (!this.cartesian || !this.frame) return
     const box = this.trace!.getBoundingClientRect()
+    if (box.width <= 59 || box.height <= 41) {
+      this.leave(e)
+      return
+    }
     const unit = (n: number) => Math.min(1, Math.max(0, n))
     this.probe = {
       x: unit((e.clientX - box.left - 40) / (box.width - 59)),

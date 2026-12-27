@@ -1,4 +1,4 @@
-import { html, LitElement, type PropertyValues } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { brand } from '../brand'
@@ -12,6 +12,10 @@ class DittoEditor extends LitElement {
   static override styles = styles
   declare scene: string
   declare preview?: boolean
+  // Keep the old draft through scene changes and cached window detaches.
+  // Never upload it or put it into scene history.
+  private readonly conflicts = new Map<string, string>()
+  private writing = false
   private subscription: (() => void) | undefined
   private entry = { text: '', status: '' }
   private line = 1
@@ -32,7 +36,7 @@ class DittoEditor extends LitElement {
   protected override willUpdate(changes: PropertyValues<this>) {
     if (changes.has('scene')) {
       this.line = this.column = 1
-      this.entry = this.scene ? presetNote(this.scene) : { text: '', status: '' }
+      this.entry = this.read()
       this.observe()
     }
   }
@@ -41,8 +45,17 @@ class DittoEditor extends LitElement {
     this.subscription?.()
     if (this.scene && this.isConnected) this.subscription = watchPresetNote(this.scene, this.refresh)
   }
+  private read() {
+    const draft = this.conflicts.get(this.scene)
+    if (draft !== undefined) return { text: draft, status: 'Unsaved draft' }
+    return this.scene ? presetNote(this.scene) : { text: '', status: '' }
+  }
   private readonly refresh = () => {
-    this.entry = presetNote(this.scene)
+    const field = this.shadowRoot?.querySelector('textarea')
+    if (!this.writing && !this.preview && field && this.shadowRoot?.activeElement === field &&
+        field.dataset.scene === this.scene && field.value !== presetNote(this.scene).text)
+      this.conflicts.set(this.scene, field.value)
+    this.entry = this.read()
     this.requestUpdate()
   }
   private caret(event: Event) {
@@ -58,11 +71,33 @@ class DittoEditor extends LitElement {
   private write(event: Event) {
     const field = event.currentTarget as HTMLTextAreaElement
     const scene = field.dataset.scene
-    if (!this.preview && scene) savePresetNote(scene, field.value)
+    if (!this.preview && scene && scene === this.scene) {
+      // Storage events are asynchronous. Re-read before the next keystroke.
+      if (this.conflicts.has(scene) || presetNote(scene).text !== this.entry.text) {
+        this.conflicts.set(scene, field.value)
+        this.entry = this.read()
+      } else this.commit(field.value)
+    }
     this.caret(event)
   }
 
+  private commit(text: string) {
+    this.writing = true
+    try { savePresetNote(this.scene, text) }
+    finally { this.writing = false }
+  }
+
+  private resolve(scene: string, mine: boolean) {
+    const draft = this.conflicts.get(scene)
+    if (this.preview || this.scene !== scene || draft === undefined) return
+    this.conflicts.delete(scene)
+    if (mine) this.commit(draft)
+    this.entry = this.read()
+    this.requestUpdate()
+  }
+
   protected override render() {
+    const scene = this.scene
     return html`<article>
       <header>
         <div class="wordmark" aria-label=${brand.name}>${logo}<span>${brand.wordmark}</span></div>
@@ -75,6 +110,12 @@ class DittoEditor extends LitElement {
         <b title=${this.scene || brand.name}>${this.scene || brand.name}.txt</b>
         <span>UTF-8</span>
       </div>
+      ${this.conflicts.has(scene) && !this.preview ? html`<div class="conflict" role="status">
+        This note changed in another editor. Your draft is still here.
+        <details><summary>Show saved text</summary><pre>${presetNote(scene).text}</pre></details>
+        <button type="button" @click=${() => this.resolve(scene, true)}>Save my draft</button>
+        <button type="button" @click=${() => this.resolve(scene, false)}>Use saved text</button>
+      </div>` : nothing}
       <div class="page">
         <div class="ruler" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => html`<span>${i + 1}</span>`)}</div>
         ${keyed(

@@ -57,6 +57,15 @@ export async function checkSankyoku(page) {
     assert.equal(await picker.inputValue(), '', 'no sound is chosen while silent')
     assert.match(await key(0).getAttribute('aria-label'), /D4/)
     assert.match(await key(1).getAttribute('aria-label'), /G3.*196.0 Hz/)
+    const bright = await host.evaluate(async el => {
+      const saved = el.settings
+      el.settings = { ...saved, audioRoot: 110, audioMood: 1 }
+      await el.updateComplete
+      const label = el.shadowRoot.querySelector('[data-string="1"]').getAttribute('aria-label')
+      el.settings = saved
+      return label
+    })
+    assert.match(bright, /246\.9 Hz/)
     assert.match(await status(), /off or paused/)
     await key(1).click()
     await host.evaluate(el => { el.running = true })

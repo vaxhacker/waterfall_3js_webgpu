@@ -1,6 +1,7 @@
+import { ScenePart } from './scene-part'
 import { observeSize } from './observe-size'
 import { requiredElements } from './required-element'
-import { html, svg, LitElement, type PropertyValues } from 'lit'
+import { html, svg, type PropertyValues } from 'lit'
 import { beadShape, dropSample, shapeAt } from '../sim/drop-profile'
 import { dropletKeys } from '../sim/drop-programs'
 import { liquidState } from '../sim/liquid-mix'
@@ -54,7 +55,7 @@ function bounds(s: Settings) {
 
 /** One magnified reference bead and a contact strip on a common scale.
  * Pick a different member without writing a setting or reseeding playback. */
-class DropLoupe extends LitElement {
+class DropLoupe extends ScenePart {
   static override properties = {
     live: { attribute: false },
     settings: { attribute: false },
@@ -206,6 +207,7 @@ class DropLoupe extends LitElement {
   }
 
   private edit(key: Handle, value: number) {
+    this.hands.move(key, value)
     if (value !== this.settings[key])
       this.dispatchEvent(new CustomEvent('profile-edit', { detail: { [key]: value } }))
   }
@@ -248,6 +250,7 @@ class DropLoupe extends LitElement {
     const owner = marker ?? this.glass
     marker?.focus({ preventScroll: true })
     owner.setPointerCapture(event.pointerId)
+    this.gestures.watch(event, this.release)
     const value = key ? this.settings[key] : 0
     const tap = key && marker ? this.stepAt(event, key, marker) : 0
     this.grab = { id: event.pointerId, owner, tap, x: event.clientX, y: event.clientY, start: value, value }
@@ -282,6 +285,7 @@ class DropLoupe extends LitElement {
     const distance = axis === 'x' ? dx : dy
     if (!distance) return
     const delta = direction * distance * (max - min) / (event.shiftKey ? 960 : 160)
+    this.hands.begin(event, grab.key, this.settings[grab.key])
     grab.value = Math.max(min, Math.min(max, grab.value + delta))
     this.set(grab.key, grab.value)
   }
@@ -297,6 +301,7 @@ class DropLoupe extends LitElement {
     if (!grab || (event instanceof PointerEvent && event.pointerId !== grab.id)) return
     if (event?.type === 'pointerup' && grab.tap && grab.key)
       this.set(grab.key, grab.start + grab.tap * beadShape.controls[grab.key][3])
+    if (grab.key) this.hands.end(grab.key)
     delete this.grab
     if (grab.owner.hasPointerCapture(grab.id)) grab.owner.releasePointerCapture(grab.id)
     delete this.glass.dataset.dragging
@@ -317,6 +322,7 @@ class DropLoupe extends LitElement {
     event.preventDefault()
     event.stopPropagation()
     this.hint = key
+    if (!this.hands.begin(event, key, this.settings[key])) return
     const multiple = event.shiftKey && Math.abs(direction) === 1 ? 10 : 1
     this.set(key, direction ? this.settings[key] + direction * step * multiple
       : event.key === 'Home' ? min : max)

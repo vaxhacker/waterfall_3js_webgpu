@@ -1,5 +1,8 @@
+import { channelIndicator } from './channel-indicator'
+import { inMood, moodPitch } from '../sim/mood-design'
+import type { Settings } from '../sim/settings'
+import { monitorStatus } from './monitor-status'
 import { html } from 'lit'
-import { busAudible } from '../sim/mixer'
 import { partKey, players, playerName, sankyoku, sankyokuPresets, tunings, type Player, type Sankyoku } from '../sim/sankyoku-design'
 import { kotoPitch, kotoSemitones, pitchName, sankyokuPattern, sounds } from '../sim/sankyoku-rhythm'
 import type { SankyokuFrame } from '../sim/sankyoku'
@@ -51,12 +54,8 @@ export class SankyokuStudio extends StrikePanel {
   }
   private get blocked() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master at zero'
-    if (s.audioMixSankyokuMute >= 0.5) return 'Strip muted'
-    if (!busAudible(s, 'Sankyoku')) return 'Other strip soloed'
-    if (!s.audioSankyoku && !s.routes.audioSankyoku) return 'Raise Level to play'
-    return ''
+    return monitorStatus(s, this.running, 'Sankyoku', 'Strip')
+      || (s.audioSankyoku || s.routes.audioSankyoku ? '' : 'Raise Level to play')
   }
   private readonly motionChanged = () => this.requestUpdate()
   override connectedCallback() {
@@ -108,7 +107,8 @@ export class SankyokuStudio extends StrikePanel {
     if (!id) return
     const pulses = Math.round(this.settings[partKey(id, 'Pulses')])
     if (!pulses) return
-    const value = this.settings[partKey(id, 'Offset')]
+    const value = this.own[partKey(id, 'Offset')]
+    this.held.press(event, partKey(id, 'Offset'), value)
     this.shift = { pointer: event.pointerId, id, start: event.clientX, value, scale: pulses / pathWidth(rect.width) }
     this.gestures.capture(event, () => { this.shift = undefined })
   }
@@ -119,7 +119,8 @@ export class SankyokuStudio extends StrikePanel {
     const [, lo, hi] = sankyoku.controls[key]
     const value = Math.round(100 * (grip.value + (event.clientX - grip.start) * grip.scale)) / 100
     const next = Math.max(lo, Math.min(hi, value))
-    if (this.settings[key] !== next) this.tune({ [key]: next })
+    this.held.move(key, next)
+    if (this.own[key] !== next) this.tune({ [key]: next })
   }
   private endShift(event: PointerEvent) {
     if (this.shift?.pointer === event.pointerId) this.shift = undefined
@@ -184,9 +185,9 @@ export class SankyokuStudio extends StrikePanel {
     event.stopPropagation()
   }
 
-  private key(index: number) {
+  private key(index: number, heard: Settings) {
     const s = this.settings
-    const hz = kotoPitch(s.audioRoot, s.audioSankyokuTuning, index)
+    const hz = moodPitch(heard, kotoPitch(heard.audioRoot, s.audioSankyokuTuning, index))
     const pitch = pitchName(hz)
     const label = `Koto string ${index + 1} · ${pitch} · ${hz.toFixed(1)} Hz`
     const status = this.blocked || (!s.audioSankyokuKotoMix ? 'Koto mix at zero' : '')
@@ -213,7 +214,7 @@ export class SankyokuStudio extends StrikePanel {
     const help = `${sankyoku.advice[key]} Double-click to reset.`
     return html`<div class="fader" ?data-mapped=${!!this.settings.routes[key]}>
       <div><label for=${key} data-tip=${help}>${title}</label>
-        <precise-value .param=${key} .label=${label} .value=${value} .text=${text}></precise-value>
+        <precise-value .scene=${this.scene} .param=${key} .label=${label} .value=${value} .text=${text}></precise-value>
       </div>
       <input id=${key} data-setting=${key} type="range" min=${lo} max=${hi} step=${step}
         aria-label=${label} aria-valuetext=${text} aria-description=${help} data-tip=${help}
@@ -246,11 +247,12 @@ export class SankyokuStudio extends StrikePanel {
     const counts = players.map(id => Math.round(s[partKey(id, 'Pulses')]))
     const pattern = counts.filter(n => n > 0).join(' ∶ ')
     const active = players.some(id => s[partKey(id, 'Mix')] && sankyokuPattern(s, id, this.playingCycle).some(sounds))
-    const status = this.blocked || (active ? 'Playing'
+    const status = active ? 'Playing'
       : s.audioSankyokuKotoMix && s.routes.audioSankyokuStrike ? 'Strike mapped'
-      : !pattern && s.audioSankyokuKotoMix ? 'By hand' : 'All parts resting')
+      : !pattern && s.audioSankyokuKotoMix ? 'By hand' : 'All parts resting'
     const string = Math.round(s.audioSankyokuString)
-    const koto = pitchName(kotoPitch(s.audioRoot, s.audioSankyokuTuning, string - 1))
+    const heard = inMood(s)
+    const koto = pitchName(moodPitch(heard, kotoPitch(heard.audioRoot, s.audioSankyokuTuning, string - 1)))
     return html`<article>
       <header>
         <div class="signature">
@@ -260,7 +262,7 @@ export class SankyokuStudio extends StrikePanel {
             <path stroke="#fff1cf" stroke-width="1.7" fill="none"
               d="M7 10L24 9M9 15L22 14M6 21L25 20M7 30H24V45H7ZM13 26V45M19 26V45M7 37H24"/>
           </svg>
-          <div><strong>Sankyoku</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(s.audioRoot)} Hz</span></div>
+          <div><strong>Sankyoku</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(heard.audioRoot)} Hz</span></div>
         </div>
         <div class="ratio"><span>Polyrhythm</span><output aria-live="off">${pattern || 'By hand'}</output></div>
         <preset-picker .scene=${this.scene} instant compact subject="Sankyoku" level="audioSankyoku" .recipes=${sankyokuPresets} .settings=${s}></preset-picker>
@@ -275,10 +277,10 @@ export class SankyokuStudio extends StrikePanel {
         </div>
         <div class="strings" role="group" aria-label="Play the koto">
           <canvas aria-hidden="true" class="wood"></canvas>
-          ${strings.map(i => this.key(i))}
+          ${strings.map(i => this.key(i, heard))}
         </div>
         <div class="performance">
-          <div class="guide"><span class="status" ?data-on=${!this.blocked}>${status}</span>
+          <div class="guide">${channelIndicator(s, 'Sankyoku', this.blocked, status)}
             <span class="move">${s.audioSankyokuKotoMix ? 'Drag paths to offset' : 'Koto mix at zero'}</span>
             <span class="legend">✦ Accent   ● Note   ○ Rest</span></div>
           <div class="hint">${this.strike('audioSankyokuStrike', ['audioSankyokuString', `${string} · ${koto}`])}</div>

@@ -199,7 +199,9 @@ export async function checkMushikago(page) {
       [{ audioLevel: 25, audioMixCricketsMute: 1 }, /muted/],
       [{ audioMixCricketsMute: 0, audioMixBirdsSolo: 1 }, /Another strip/],
       [{ audioMixBirdsSolo: 0, audioTapeASolo: 1 }, /Return/],
-      [{ audioTapeASolo: 0, audioMixCricketsDry: -60 }, /Dry off/],
+      [{ audioTapeASolo: 0, audioMixCricketsDry: -60 }, /Dry off · via B/],
+      [{ audioTapeBMute: 1 }, /Return B off/],
+      [{ audioTapeBMute: 0, audioMixCricketsTapeB: -60 }, /Dry and sends off/],
       [{ audioMixCricketsDry: 0 }, /upcoming chirps/],
     ]) {
       await patch(state)

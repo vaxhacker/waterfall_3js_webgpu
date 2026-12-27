@@ -1,4 +1,5 @@
-import { html, LitElement, type PropertyValues } from 'lit'
+import { ScenePart } from './scene-part'
+import { html, type PropertyValues } from 'lit'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { finishDials, hasFineDetail } from '../sim/texture-programs'
 import { emit } from './events'
@@ -122,7 +123,7 @@ function moveBy(key: Axis, start: number, delta: number, pixels?: number) {
 
 /** The mesh follows the live signal while the crosshair edits the authored
  * point. A relative drag keeps an off-center press from snapping either dial. */
-class TextureSample extends LitElement {
+class TextureSample extends ScenePart {
   static override properties = {
     settings: { attribute: false }, shaded: { type: Boolean, reflect: true },
     scale: { type: Number }, relief: { type: Number },
@@ -132,7 +133,7 @@ class TextureSample extends LitElement {
   declare shaded: boolean
   declare scale: number
   declare relief: number
-  private grab?: { id: number; x: number; y: number; width: number; height: number; scale: number; relief: number }
+  private grab?: { id: number; x: number; y: number; width: number; height: number; scale: number; relief: number; lastX: number; lastY: number }
 
   override disconnectedCallback() {
     delete this.grab
@@ -140,7 +141,13 @@ class TextureSample extends LitElement {
   }
 
   private change(textureScale: number, relief: number) {
-    if (textureScale !== this.scale || relief !== this.relief) emit(this, 'tune', { textureScale, relief })
+    if (textureScale === this.scale && relief === this.relief) return
+    if (textureScale !== this.scale) this.hands.move('textureScale', textureScale)
+    if (relief !== this.relief) this.hands.move('relief', relief)
+    emit(this, 'tune', {
+      ...(textureScale !== this.scale && { textureScale }),
+      ...(relief !== this.relief && { relief }),
+    })
   }
 
   private reset() {
@@ -148,23 +155,37 @@ class TextureSample extends LitElement {
   }
 
   private down(e: PointerEvent) {
-    if (e.button !== 0 || !e.isPrimary) return
+    if (this.grab || e.button !== 0 || !e.isPrimary) return
     const target = e.currentTarget as HTMLElement
     target.focus({ preventScroll: true })
-    target.setPointerCapture(e.pointerId)
+    this.gestures.capture(e, () => { delete this.grab })
     const { width, height } = target.getBoundingClientRect()
     this.grab = {
       id: e.pointerId, x: e.clientX, y: e.clientY, width, height,
-      scale: this.scale, relief: this.relief,
+      scale: this.scale, relief: this.relief, lastX: e.clientX, lastY: e.clientY,
     }
   }
 
   private move(e: PointerEvent) {
     const g = this.grab
     if (g?.id !== e.pointerId) return
+    // Keep accumulated travel for fine movements, but rebase each axis
+    // independently if another view edited it between pointer events.
+    if (moveBy('textureScale', g.scale, g.lastX - g.x, g.width) !== this.scale) {
+      g.x = g.lastX
+      g.scale = this.scale
+    }
+    if (moveBy('relief', g.relief, g.y - g.lastY, g.height) !== this.relief) {
+      g.y = g.lastY
+      g.relief = this.relief
+    }
+    if (g.lastX !== e.clientX) this.hands.begin(e, 'textureScale', this.scale)
+    if (g.lastY !== e.clientY) this.hands.begin(e, 'relief', this.relief)
+    g.lastX = e.clientX
+    g.lastY = e.clientY
     this.change(
-      moveBy('textureScale', g.scale, e.clientX - g.x, g.width),
-      moveBy('relief', g.relief, g.y - e.clientY, g.height),
+      moveBy('textureScale', g.scale, g.lastX - g.x, g.width),
+      moveBy('relief', g.relief, g.y - g.lastY, g.height),
     )
   }
 
@@ -178,14 +199,17 @@ class TextureSample extends LitElement {
     if (!dx && !dy && e.key !== 'Home') return
     e.preventDefault()
     e.stopPropagation()
-    if (e.key === 'Home') this.reset()
-    else this.change(moveBy('textureScale', this.scale, dx), moveBy('relief', this.relief, dy))
+    if (dx && !this.hands.begin(e, 'textureScale', this.scale)) return
+    if (dy && !this.hands.begin(e, 'relief', this.relief)) return
+    if (e.key === 'Home') {
+      if (!e.repeat) this.reset()
+    } else this.change(moveBy('textureScale', this.scale, dx), moveBy('relief', this.relief, dy))
   }
 
   protected override shouldUpdate(changed: PropertyValues<this>) {
     const old = changed.get('settings')
     return !old || old.look !== this.settings.look || old.bed !== this.settings.bed ||
-      changed.has('scale') || changed.has('relief') || changed.has('shaded') ||
+      changed.has('scene') || changed.has('scale') || changed.has('relief') || changed.has('shaded') ||
       finishDials.some(key => old[key] !== this.settings[key])
   }
 
@@ -201,7 +225,7 @@ class TextureSample extends LitElement {
     return html`<div class="profile" role="group" tabindex="0" aria-label="Surface profile"
       aria-description=${`Scale ${this.scale}×, relief ${this.relief}×. ${hint}`}
       data-tip=${hint} aria-keyshortcuts="ArrowLeft ArrowRight ArrowDown ArrowUp Home"
-      @pointerdown=${this.down} @pointermove=${this.move} @lostpointercapture=${this.end}
+      @pointerdown=${this.down} @pointermove=${this.move} @lostpointercapture=${this.end} @pointerup=${this.end}
       @pointercancel=${this.end} @keydown=${this.keys} @dblclick=${this.reset}>
       <canvas width="640" height="360" aria-hidden="true"></canvas>
       <i aria-hidden="true" style=${`left:${x}%;top:${y}%`}></i>

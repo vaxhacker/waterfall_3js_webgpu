@@ -301,6 +301,22 @@ export async function checkFieldRecorder(page) {
     assert.deepEqual(await params(), [11,90,25,16])
     await host.evaluate(el => { el.reading = { ...el.shore, duration: el.shore.duration * .79 } })
     await host.locator('.position').getByText(/18\.7 s/).waitFor()
+    const authored = await host.evaluate(async el => {
+      const saved = el.settings
+      el.base = { ...saved, audioFieldOut: 85 }
+      el.settings = { ...saved, audioFieldOut: 40 }
+      await el.updateComplete
+      const trim = el.shadowRoot.querySelector('.trim')
+      const set = audioFieldIn => {
+        trim.dispatchEvent(new CustomEvent('tune', { detail: { audioFieldIn }, bubbles: true, composed: true }))
+        return el.writes.at(-1).audioFieldIn
+      }
+      const starts = [set(60), set(90)]
+      el.base = undefined
+      el.settings = saved
+      return starts
+    })
+    assert.deepEqual(authored, [60, 84])
     await host.screenshot({ path: '.cache/field-open.png' })
     await host.evaluate(el => { el.style.width = '360px' })
     await host.screenshot({ path: '.cache/field-360.png' })
@@ -353,7 +369,7 @@ export async function checkFieldRecorder(page) {
     await patch({ audioMixFallsSolo: 0, audioMixFieldDry: -60, audioMixFieldTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
     await patch({ audioMixFieldTapeB: -5 })
-    assert.match(await status(), /check sends/)
+    assert.match(await status(), /Dry off · via B/)
     await host.evaluate(el => { el.reading = { state: 'fallback' } })
     await host.getByText('Recording unavailable').waitFor()
     assert.equal(await host.locator('.trace').count(), 0)

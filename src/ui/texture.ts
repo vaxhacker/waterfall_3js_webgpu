@@ -28,6 +28,9 @@ export class TextureStudio extends InstrumentPanel {
     super()
     videoPreview(this)
   }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('scene')) delete this.drag
+  }
   override disconnectedCallback() {
     delete this.drag
     super.disconnectedCallback()
@@ -109,13 +112,13 @@ export class TextureStudio extends InstrumentPanel {
                 if (e.detail !== s.look) this.tune({ look: e.detail })
               }}></face-picker>
           </div>
-          <preset-picker instant compact subject="Texture" .settings=${s} .recipes=${texturePrograms}></preset-picker>
+          <preset-picker .scene=${this.scene} instant compact subject="Texture" .settings=${s} .recipes=${texturePrograms}></preset-picker>
           ${materialStrip(live)}
         </header>
         <figure class="surface">
           <figcaption>Surface <span>↔ Scale ${live.textureScale.toFixed(2)}× &nbsp; ↕ Relief ${live.relief.toFixed(2)}×</span></figcaption>
           <div class="glass-tube">
-            <texture-sample .settings=${live} .scale=${s.textureScale} .relief=${s.relief}></texture-sample>
+            <texture-sample .scene=${this.scene} .settings=${live} .scale=${s.textureScale} .relief=${s.relief}></texture-sample>
           </div>
         </figure>
         <figure class="result" data-tip=${stage

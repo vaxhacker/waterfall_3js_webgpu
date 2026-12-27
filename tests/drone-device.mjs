@@ -238,7 +238,7 @@ export async function checkDrone(page) {
     await patch({ audioMixFallsSolo: 0, audioTapeASolo: 1 })
     assert.match(await status(), /Return soloed/)
     await patch({ audioTapeASolo: 0, audioMixDroneDry: -60 })
-    assert.match(await status(), /check sends/)
+    assert.match(await status(), /Dry off · via B/)
     await patch({ audioMixDroneTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
     await patch({ audioMixDroneDry: 0 })

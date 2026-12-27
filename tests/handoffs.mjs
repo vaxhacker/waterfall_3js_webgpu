@@ -439,8 +439,89 @@ async function checkParkedLevels(app) {
   assert.deepEqual(result, [29, 0, true], 'parked secondary sources belong to one loaded scene')
 }
 
+/** Only a new loaded visit invalidates an otherwise matching local Undo. */
+async function checkVisualUndo(app) {
+  for (const [id, tag, control, label] of [
+    ['skybox', 'skybox-studio', 'skyYaw', 'Undo sky edit'],
+    ['hall', 'hall-studio', 'hallBays', 'Undo gallery edit'],
+  ]) {
+    const result = await app.evaluate(async (el, { id, tag, control, label }) => {
+      const original = el.lab.settings, owner = el.inputScene
+      await el.openInstrument(id)
+      try {
+        const load = async (value, fresh = false) => {
+          if (fresh) el.inputScene = {}
+          el.lab.settings = { ...original, [control]: value }
+          el.requestUpdate()
+          await el.updateComplete
+          const view = el.shadowRoot.querySelector('#' + id + ' instrument-view')
+          await view.updateComplete
+          const panel = view.shadowRoot.querySelector(tag)
+          await panel.updateComplete
+          if (!panel.scene || panel.scene !== el.inputScene.token) throw Error(id + ' missed the loaded visit')
+          return panel
+        }
+        const panel = await load(3, true)
+        const button = panel.shadowRoot.querySelector('button[aria-label="' + label + '"]')
+        const send = panel.shadowRoot.querySelector('preset-picker')
+        panel.addEventListener('tune', e => e.stopPropagation(), { once: true })
+        send.dispatchEvent(new CustomEvent('tune', { detail: { [control]: 6 }, bubbles: true, composed: true }))
+        await load(6)
+        const enabled = !button.disabled
+        const next = await load(6, true)
+        return [enabled, next === panel, button.disabled]
+      } finally {
+        el.lab.settings = original
+        el.inputScene = owner
+        el.toggleStudio(id)
+        el.requestUpdate()
+        await el.updateComplete
+      }
+    }, { id, tag, control, label })
+    assert.deepEqual(result, [true, true, true], id + ' scopes Undo by visit even at identical values')
+  }
+}
+
+async function checkManualIndicator(page) {
+  const result = await page.evaluate(async () => {
+    const lamp = document.createElement('manual-indicator')
+    const slider = Object.assign(document.createElement('flow-slider'), { param: 'mist', mask: 0, value: 20, scene: {} })
+    const changes = []
+    slider.addEventListener('hold-setting', e => lamp.track(e.detail))
+    slider.addEventListener('tune', e => changes.push(e.detail))
+    document.body.append(slider, lamp)
+    try {
+      await slider.updateComplete
+      const input = slider.shadowRoot.querySelector('input[type=range]')
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+      window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }))
+      await lamp.updateComplete
+      const lit = lamp.shadowRoot.textContent.includes('Manual hold') && input.hasAttribute('data-manual-hold')
+      slider.scene = {}
+      await slider.updateComplete
+      await lamp.updateComplete
+      const retired = !lamp.shadowRoot.textContent.includes('Manual hold') && !input.hasAttribute('data-manual-hold')
+      const exact = slider.shadowRoot.querySelector('precise-value')
+      await exact.edit()
+      const draft = exact.shadowRoot.querySelector('input')
+      draft.value = '82'
+      slider.scene = {}
+      await slider.updateComplete
+      await exact.updateComplete
+      draft.dispatchEvent(new FocusEvent('blur'))
+      return { lit, retired, editing: exact.editing, changes }
+    } finally {
+      slider.remove()
+      lamp.remove()
+    }
+  })
+  assert.deepEqual(result, { lit: true, retired: true, editing: false, changes: [] })
+}
+
 export async function checkHandoffs(app, page) {
+  await checkManualIndicator(page)
   await checkParkedLevels(app)
+  await checkVisualUndo(app)
   await checkCoveredWindows(app)
   await checkCoveredLaunch(app)
   await checkWorksSettings(app)

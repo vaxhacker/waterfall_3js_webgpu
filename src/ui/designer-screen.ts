@@ -1,4 +1,5 @@
-import { html, LitElement, type PropertyValues } from 'lit'
+import { ScenePart } from './scene-part'
+import { html, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { controls, defaults, type Settings } from '../sim/settings'
 import type { DesignPreview } from './designer-diagram'
@@ -86,7 +87,7 @@ function extent(key: DesignerDial) {
 
 /** Only this child repaints on transport ticks. Grip coordinates are
  * authored values, so an oscillator never pulls them under a finger. */
-export class DesignerScreen extends LitElement {
+export class DesignerScreen extends ScenePart {
   static override properties = {
     settings: { attribute: false },
     live: { attribute: false },
@@ -230,9 +231,7 @@ export class DesignerScreen extends LitElement {
     const [key, , yKey] = grip
     const target = e.currentTarget as HTMLElement
     target.focus({ preventScroll: true })
-    target.setPointerCapture(e.pointerId)
-    const start: Partial<Settings> = { [key]: this.settings[key] }
-    if (yKey) start[yKey] = this.settings[yKey]
+    this.gestures.capture(e, this.finish)
     this.drag = {
       target,
       id: e.pointerId,
@@ -240,7 +239,7 @@ export class DesignerScreen extends LitElement {
       x: e.clientX,
       y: e.clientY,
       reverse,
-      start,
+      start: {},
       across: this.settings[key],
       up: yKey ? this.settings[yKey] : 0,
       width: Math.max(1, this.width * 0.14),
@@ -259,11 +258,15 @@ export class DesignerScreen extends LitElement {
     const factor = e.shiftKey ? 0.12 : 1
     const patch: Partial<Settings> = {}
     if (dx || (!yKey && dy)) {
+      if (d.start[key] === undefined) d.across = d.start[key] = this.settings[key]
       d.across = clamp(key, d.across + ((dx + (yKey ? 0 : dy)) / d.width) * extent(key) * factor)
+      this.hands.begin(e, key, this.settings[key])
       patch[key] = snap(key, d.across)
     }
     if (yKey && dy) {
+      if (d.start[yKey] === undefined) d.up = d.start[yKey] = this.settings[yKey]
       d.up = clamp(yKey, d.up + (dy / d.height) * (yKey === 'fallFocus' ? 100 : extent(yKey)) * factor)
+      this.hands.begin(e, yKey, this.settings[yKey])
       patch[yKey] = snap(yKey, d.up)
     }
     this.edit(patch)
@@ -271,13 +274,17 @@ export class DesignerScreen extends LitElement {
   private readonly finish = (e?: Event) => {
     const d = this.drag
     if (!d || (e instanceof PointerEvent && d.id !== e.pointerId)) return
+    this.hands.end(d.grip[0])
+    if (d.grip[2]) this.hands.end(d.grip[2])
     delete this.drag
     window.removeEventListener('blur', this.finish)
     if (d.target.hasPointerCapture(d.id)) d.target.releasePointerCapture(d.id)
     if (e?.type === 'pointercancel' || e?.type === 'keydown') this.edit(d.start)
   }
   private edit(patch: Partial<Settings>) {
-    if ((Object.keys(patch) as DesignerDial[]).some((key) => patch[key] !== this.settings[key]))
+    const keys = Object.keys(patch) as DesignerDial[]
+    for (const key of keys) this.hands.move(key, patch[key]!)
+    if (keys.some((key) => patch[key] !== this.settings[key]))
       emit(this, 'tune', patch)
   }
   private keyboard(e: KeyboardEvent, grip: Grip) {
@@ -286,6 +293,7 @@ export class DesignerScreen extends LitElement {
       const [key, , yKey] = grip
       const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
       const target = vertical && yKey ? yKey : key
+      if (!this.hands.begin(e, target, this.settings[target])) return
       const sign = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1
       if (e.key === 'Home' || e.key === 'End') this.edit({ [key]: controls[key][e.key === 'Home' ? 1 : 2] })
       else if (vertical || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {

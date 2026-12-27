@@ -232,6 +232,18 @@ export async function checkAgate(page, pictures = false) {
     await host.evaluate(el => { el.running = true })
     await host.locator('.head[data-hit]').first().waitFor()
     assert.equal(await status(), 'Running')
+    await host.evaluate(el => { el.open = el.settings })
+    const dryOff = { audioMixRingsDry: -60, audioMixRingsTapeA: -60, audioMixRingsTapeB: -60 }
+    for (const [patch, reason] of [
+      [dryOff, 'Dry and sends off'],
+      [{ ...dryOff, audioTapeASolo: 1 }, 'Return soloed · A send off'],
+      [{ ...dryOff, audioMixRingsTapeB: -6, audioTapeBLevel: -3 }, 'Dry off · via B'],
+      [{ ...dryOff, audioMixRingsTapeB: -6, audioTapeBMute: 1 }, 'Return B off'],
+    ]) {
+      await host.evaluate((el, patch) => { el.settings = { ...el.open, ...patch } }, patch)
+      assert.equal(await status(), reason)
+    }
+    await host.evaluate(el => { el.settings = el.open })
     if (pictures) {
       await host.screenshot({ path: '.cache/agate/running.png' })
       await page.emulateMedia({ forcedColors: 'active' })

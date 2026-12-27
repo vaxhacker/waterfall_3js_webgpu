@@ -249,7 +249,7 @@ export async function checkMetal(page) {
     await patch({ audioMixMetalMute: 0, audioMixFallsSolo: 1 })
     assert.match(await status(), /soloed/)
     await patch({ audioMixFallsSolo: 0, audioMixMetalDry: -60 })
-    assert.match(await status(), /check sends/)
+    assert.match(await status(), /Dry off · via B/)
     await patch({ audioMixMetalTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
     await patch({ audioLevel: 0 })

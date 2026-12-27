@@ -1,6 +1,7 @@
+import { channelIndicator } from './channel-indicator'
+import { channelStatus } from './channel-status'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
 import { synthPatterns, synthPresets, synthReader, synthTrigger } from '../sim/sequencer'
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'
@@ -58,13 +59,8 @@ export class SynthStudio extends InstrumentPanel {
 
   private get blocked() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (!busAudible(s, 'Synth')) return s.audioMixSynthMute >= 0.5 ? 'Synth muted' : 'Another strip soloed'
-    if (!s.audioSynth && !synthTrigger(s)) return 'Raise Synth level'
-    if (Math.max(s.audioMixSynthDry, s.audioMixSynthTapeA, s.audioMixSynthTapeB) <= -60)
-      return 'Dry and sends off'
-    return ''
+    const source = s.audioSynth || synthTrigger(s) ? '' : 'Raise Synth level'
+    return channelStatus(s, this.running, 'Synth', source)
   }
   private get live() {
     return !this.reduced.matches && !this.blocked &&
@@ -97,7 +93,7 @@ export class SynthStudio extends InstrumentPanel {
       <article class="shell" ?data-acid=${!!phrase.acid}>
         <header>
           <div class="mark">${mascot}<strong><em>Tiny</em> Acid</strong></div>
-          <span class="status" ?data-ready=${!blocked}>${blocked || (triggered ? 'Next impact advances bass' : 'Two-bar loop')}</span>
+          ${channelIndicator(s, 'Synth', blocked, triggered ? 'Next impact advances bass' : 'Two-bar loop')}
           <div class="program">
             <preset-picker .scene=${this.scene} instant compact subject="Synth" level="audioSynth" .settings=${s} .recipes=${programs}
               .preserve=${preserve} .hint=${presetTip}></preset-picker>

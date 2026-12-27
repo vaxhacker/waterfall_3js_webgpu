@@ -1,3 +1,4 @@
+import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { html, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -244,7 +245,7 @@ export class DroneStudio extends InstrumentPanel {
       <section class="output" aria-label="Drone output">
         ${this.dial('audioPad', 'Drone level')}
         <div class="monitor">
-          <span class="status" role="status" ?data-ready=${!status}>${status || 'Audio running'}</span>
+          ${channelIndicator(s, 'Drone', status)}
           <div class="meter" data-tip=${meterTip}>
             Dry peaks · dBFS
             <stereo-meter bus="Drone" label="Drone dry" .reader=${this.running && s.audioPad && this.meterLevels ? this.dry : undefined}></stereo-meter>
