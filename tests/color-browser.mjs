@@ -678,6 +678,78 @@ async function checkLiveMaterial(page, app, desk, settle) {
   assert.deepEqual(await scene(), before)
 }
 
+/** Two editors on one scene, with the toolbar's real probe dispatch and
+ * deterministic samples. Only the requester should receive a local Undo. */
+export async function checkColorRequesters(app, page) {
+  await app.evaluate(async shell => {
+    if (shell.probing) throw Error('Probe already active')
+    const pair = document.createElement('div')
+    pair.id = 'color-requesters'
+    pair.style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:fixed;inset:0;overflow:auto;z-index:99999'
+    pair.previous = [shell.lastColor, shell.lastRamp]
+    pair.scene = { ...shell.lab.settings, routes: {}, zoneSheetCrayon: 21, zonePlantsCrayon: 31 }
+    pair.edits = []
+    for (const id of ['left', 'right']) {
+      const editor = document.createElement('color-console')
+      Object.assign(editor, { id, base: pair.scene, settings: pair.scene, editVisit: shell.sceneOwner, pins: [] })
+      editor.addEventListener('pick-color', shell.beginColorPick)
+      editor.addEventListener('tune', ({ detail }) => {
+        pair.edits.push([id, Object.keys(detail).sort()])
+        pair.scene = { ...pair.scene, ...detail }
+        for (const face of pair.children) face.settings = face.base = pair.scene
+      })
+      pair.append(editor)
+    }
+    document.body.append(pair)
+    await Promise.all([...pair.children].map(el => el.updateComplete))
+  })
+  const pair = page.locator('#color-requesters')
+  const left = pair.locator('#left'), right = pair.locator('#right')
+  const undo = desk => desk.getByRole('button', { name: 'Undo', exact: true })
+  const snapshot = () => pair.evaluate(el => Object.fromEntries(Object.entries(el.scene)
+    .filter(([key]) => /^zone(Sheet|Plants)Crayon/.test(key))))
+  const edits = () => pair.evaluate(el => el.edits.splice(0))
+  const deliver = hex => app.evaluate((el, hex) => el.sendColorSample({ hex, target: 'zone' }), hex)
+  const request = async (desk, zone) => {
+    await desk.getByRole('combobox', { name: 'Material', exact: true }).selectOption(zone)
+    const name = 'Sample scene for ' + (zone === 'Sheet' ? 'Waterfall' : 'Vegetation')
+    await desk.getByRole('button', { name, exact: true }).click()
+    assert.equal(await app.evaluate(el => el.pickSource?.editor.id), await desk.getAttribute('id'))
+  }
+  try {
+    for (const desk of [left, right]) await desk.getByRole('tab', { name: 'Materials', exact: true }).click()
+    const original = await snapshot()
+    for (const [desk, other, zone, hex] of [[left, right, 'Plants', '#c718ce'], [right, left, 'Sheet', '#1af388']]) {
+      await request(desk, zone)
+      await deliver(hex)
+      const keys = ['Hue', 'Lightness', 'Saturation'].map(k => 'zone' + zone + 'Crayon' + k)
+      assert.deepEqual(await edits(), [[await desk.getAttribute('id'), keys]])
+      assert.notDeepEqual(await snapshot(), original)
+      assert.ok(await undo(desk).isEnabled())
+      assert.ok(await undo(other).isDisabled())
+      await undo(desk).click()
+      assert.deepEqual(await snapshot(), original)
+      assert.equal((await edits()).length, 1)
+    }
+    await request(left, 'Sheet')
+    await left.evaluate(el => el.remove())
+    await deliver('#eb640a')
+    assert.deepEqual(await edits(), [])
+    assert.deepEqual(await snapshot(), original)
+    assert.ok(await undo(right).isDisabled())
+    assert.equal(await app.evaluate(el => !!el.probing || !!el.pickSource), false)
+  } finally {
+    await app.evaluate(shell => {
+      if (shell.probing) shell.toggleProbe()
+      const pair = document.getElementById('color-requesters')
+      shell.lastColor = pair.previous[0]
+      shell.lastRamp = pair.previous[1]
+      pair.remove()
+      shell.requestUpdate()
+    })
+  }
+}
+
 /** Real scene, real generated search paths and live pre-film WebGPU meter. */
 export async function checkColorWindow(page) {
   const app = page.locator('cascade-lab')
