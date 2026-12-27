@@ -1,4 +1,5 @@
 import { html, LitElement, svg } from 'lit'
+import type { TrackId } from '../sim/insert-design'
 import type { FallsAudio } from '../sim/sound'
 import { foundation } from './foundation'
 import { VisibleMeter } from './visible-meter'
@@ -35,12 +36,16 @@ function line(bins: Float32Array) {
 
 class ConverterScope extends LitElement {
   static override properties = {
-    readAudio: { attribute: false }, enabled: { type: Boolean }, dry: { type: Boolean },
+    track: {}, readAudio: { attribute: false }, enabled: { type: Boolean }, dry: { type: Boolean },
     rate: { type: Number }, bits: { type: Number }, quantizer: { type: Number },
   }
   static override styles = [...foundation, styles]
-  declare readAudio?: () => Pick<FallsAudio, 'converter'> | undefined
-  private get readingSource() { return this.readAudio?.()?.converter }
+  declare track?: TrackId
+  private get readingSource() {
+    const audio = this.readAudio?.()
+    return !this.track || this.track === 'Master' ? audio?.converter : audio?.insert(this.track)?.converter
+  }
+  declare readAudio?: () => Pick<FallsAudio, 'converter' | 'insert'> | undefined
   declare enabled: boolean
   declare dry: boolean
   declare rate: number
@@ -60,7 +65,7 @@ class ConverterScope extends LitElement {
   private reading(label: string, value = 0) {
     const db = Math.max(-72, Math.min(18, 20 * Math.log10(value)))
     const text = db <= -72 ? '−∞' : db.toFixed(1)
-    return html`<div class="level" role="meter" aria-label=${'Converter ' + label}
+    return html`<div class="level" role="meter" aria-label=${'Bitcrusher ' + label}
       aria-valuemin="-72" aria-valuemax="18" aria-valuenow=${db.toFixed(1)}
       aria-valuetext=${text + ' dBFS'}>
       <span>${label}</span><i style=${'--peak:' + (db + 72) * 100 / 90 + '%'}></i>

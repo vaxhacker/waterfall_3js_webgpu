@@ -41,6 +41,8 @@ redwood-glass { background: none; }
   height: 100%;
 }
 canvas.tree { transform: scaleY(var(--stretch, 1)); transform-origin: 0 100%; }
+/* showPicture sets width only when it transfers the complete drawing. */
+canvas[width] + img, canvas[hidden] + img { display: none; }
 /* The miniature was painted at 96 m. The slider and crown share the live height. */
 img.tree { transform: scaleY(calc(var(--top) / 96)); transform-origin: 0 100%; }
 :is(canvas, img).falls {

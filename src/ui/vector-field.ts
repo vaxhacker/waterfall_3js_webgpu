@@ -62,10 +62,18 @@ export class VectorField extends PadControl {
   protected project(event: PointerEvent) {
     const [x, y] = this.axes
     const before = this.base
-    const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
-    if (!box.width || !box.height) return () => undefined
+    // Capture on the grip itself so a double-click reaches it. Its
+    // throw is half the width available for fine drags on the well.
+    const target = event.currentTarget as HTMLElement
+    const grip = target.classList.contains('cap')
+    const well = target.closest<HTMLElement>('.well')
+    if (grip) well?.focus({ preventScroll: true })
+    const box = well?.getBoundingClientRect()
+    if (!box?.width || !box.height) return () => undefined
+    const scale = grip ? 400 : 200
     return {
       press: () => {
+        if (grip) return
         // A tap resolves on release. Another editor may already have
         // taken one axis in the meantime.
         const right = travel(x, 0, 200 * (event.clientX - box.left) / box.width - 100)
@@ -76,8 +84,8 @@ export class VectorField extends PadControl {
         if (Object.keys(patch).length) this.tune(patch)
       },
       move: (across: number, down: number) => ({
-        [x]: travel(x, before[x], 200 * across / box.width),
-        [y]: travel(y, before[y], -200 * down / box.height),
+        [x]: travel(x, before[x], scale * across / box.width),
+        [y]: travel(y, before[y], -scale * down / box.height),
       }),
     }
   }
@@ -88,9 +96,11 @@ export class VectorField extends PadControl {
     const own: FieldPlace = [base[axes[0]] / 100, base[axes[1]] / 100]
     wf33Blend(now[0], now[1], gains)
     const lights = corners.map((id, i) => `--${id}-on:${(gains[i]! ** 2).toFixed(3)}`).join(';')
-    const across = ([right]: FieldPlace) => (50 + 50 * right).toFixed(2)
-    const down = ([, up]: FieldPlace) => (50 - 50 * up).toFixed(2)
+    const across = ([right]: FieldPlace) => (50 + 25 * right).toFixed(2)
+    const down = ([, up]: FieldPlace) => (41 - 25 * up).toFixed(2)
     const track = way.map((place, i) => `${i ? 'L' : 'M'}${across(place)} ${down(place)}`).join('')
+    const x = 25 * now[0], y = -15 - 25 * now[1]
+    const shaft = `height:${Math.hypot(x, y)}%;transform:rotate(${Math.atan2(x, -y)}rad)`
     return html`<div class="well" style=${lights} role="group" tabindex="0" aria-label="Vector control" data-tip=${this.hint || nothing}
         aria-description=${`Left–right ${base[axes[0]]}, down–up ${base[axes[1]]}. Use arrow keys to move the stick. Shift moves ten steps.`}
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop} @pointercancel=${this.stop} @keydown=${this.key}>
@@ -98,10 +108,18 @@ export class VectorField extends PadControl {
       ${this.corners.map(({ name, wave }, i) => html`<figure class=${corners[i] ?? ''}>
         <svg viewBox="0 0 100 40" preserveAspectRatio="none">${svg`<path d=${wave}/>`}</svg>
         <figcaption>${name}</figcaption></figure>`)}
+      <i class="socket"></i>
       ${track ? html`<svg class="way" viewBox="0 0 100 100">${svg`<path d=${`${track}Z`}/>`}</svg>
         <i class="own" style=${`left:${across(own)}%;top:${down(own)}%`}></i>` : nothing}
-      <div class="stick" style=${`left:${across(now)}%;top:${down(now)}%;--lean-x:${now[0].toFixed(3)};--lean-y:${(-now[1]).toFixed(3)}`}>
-        <i class="shade"></i><i class="neck"></i><i class="cap"></i></div>
+      <i class="shaft" style=${shaft}></i>
+      <div class="stick" style=${`left:${across(now)}%;top:${down(now)}%`}>
+        <i class="shade"></i><i class="cap" @pointerdown=${this.start}
+          @dblclick=${(event: MouseEvent) => {
+            event.stopPropagation()
+            const [horizontal, vertical] = this.axes
+            if (this.base[horizontal] || this.base[vertical])
+              this.tune({ [horizontal]: 0, [vertical]: 0 })
+          }}></i></div>
     </div>`
   }
 }

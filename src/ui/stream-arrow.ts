@@ -14,12 +14,11 @@ export const arrowValue = (length: number, most: number, room: number) => Math.s
  * @fires stream with the new speed */
 export class StreamArrow extends LitElement {
   static override styles = styles
-  static override properties = { value: { type: Number }, most: { type: Number }, room: { type: Number }, text: {} }
+  static override properties = { value: { type: Number }, most: { type: Number }, room: { type: Number } }
   declare value: number
   declare most: number
   /** Pixels from still water to the fastest. */
   declare room: number
-  declare text: string
   private start = 0
 
   constructor() {
@@ -27,7 +26,6 @@ export class StreamArrow extends LitElement {
     this.value = 0
     this.most = 1
     this.room = 100
-    this.text = ''
   }
   private readonly take = () => {
     this.start = arrowLength(this.value, this.most, this.room)
@@ -42,7 +40,6 @@ export class StreamArrow extends LitElement {
     return html`<svg aria-hidden="true">
         <path d="M0 0V${tip.toFixed(1)}"/><path class="feathers" d=${feathers.slice(0, 5).join('')}/>
         <path class="head" d="M-8 0L0 ${15 * way}L8 0Z" transform="translate(0 ${tip.toFixed(1)})"/>
-        <text x="15" y=${(tip + way * 7 + 4).toFixed(1)}>${this.text}</text>
       </svg>
       <drag-target quiet style="top:${(tip + way * 7).toFixed(1)}px" @pull-start=${this.take} @pull=${this.move}
         @pull-end=${() => emit(this, 'stream-held', false)}></drag-target>`

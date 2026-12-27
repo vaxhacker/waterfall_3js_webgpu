@@ -15,6 +15,8 @@ const { outputFiles } = await build({
       export { createSteelPan } from './src/sim/steel-pan'
       export { createTekher } from './src/sim/tekher'
       export { liveGrains } from './src/sim/live-grains'
+      export { createInsert } from './src/sim/insert'
+      export { analogKeys } from './src/sim/analog-design'
       export { FallsAudio } from './src/sim/sound'
       export { areaResponse } from './src/sim/environmental-acoustics'
       export { SoundMixer } from './src/sim/sound-morph'
@@ -190,6 +192,27 @@ test('instruments stop after their fade, also where the fade has to wait', async
   }
 })
 
+test('observing a unity channel leaves the rack asleep until a real tone edit', () => {
+  const { ctx, node } = stage()
+  let built = 0
+  ctx.createGain = () => { built++; return Object.assign(node(), { context: ctx }) }
+  const source = Object.assign(node(), { context: ctx })
+  const insert = m.createInsert('Field', source, node())
+  insert.update({})
+  assert.equal(built, 1, 'one stereo wire')
+  for (let frame = 0; frame < 30; frame++) {
+    for (const stage of ['Source', 'Channel']) {
+      const tap = insert.tap(stage, () => {})
+      assert.equal(built, 1, 'a read should never create effects')
+      assert.ok(tap === source)
+    }
+  }
+  insert.update({ [m.analogKeys('Field').Mid]: 4 })
+  assert.ok(built > 1)
+  assert.ok(insert.tap('Channel', () => {}) !== source)
+  insert.close()
+})
+
 test('a fast run lets the oldest steel note go each time, also where a fade has to wait', t => {
   for (const names of [['cancelAndHoldAtTime'], []]) {
     browser(t, names)
@@ -293,6 +316,41 @@ function desk(t, sample, ceiling) {
   return { ctx, mixer, run }
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
+
+test('two live decks share one refill timer and release it across interruptions and teardown', t => {
+  const { ctx, mixer, run } = desk(t)
+  const a = { ...m.defaults, ...silent, audioTempo: 120 }
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = { ...a, audioTempo: 60 }
+  mix.seek(.3)
+  run(2, a, mix)
+  assert.equal(m.timers.size, 1)
+  assert.ok(mixer.readStep() >= 14)
+  mix.seek(.7)
+  run(.04, a, mix)
+  assert.ok(mixer.readStep() >= 7 && mixer.readStep() <= 9)
+  const change = state => {
+    ctx.state = state
+    ctx.dispatchEvent(new Event('statechange'))
+  }
+  for (let i = 0; i < 10; i++) {
+    change('interrupted')
+    assert.equal(m.timers.size, 0)
+    change('running')
+    change('running')
+    assert.equal(m.timers.size, 1)
+  }
+  run(1, a, mix)
+  assert.ok(mixer.readStep() >= 11)
+  mixer.silence()
+  change('running')
+  assert.equal(m.timers.size, 0)
+  run(.1, a, mix)
+  assert.equal(m.timers.size, 1)
+  mixer.close()
+  change('running')
+  assert.equal(m.timers.size, 0)
+})
 
 test('stream meters stay connected between one-second reports, sleep with the mix and detach once', t => {
   const { ctx, mixer, run } = desk(t)
@@ -546,6 +604,29 @@ test('PAN•FORD Begin waits for the chosen scene instead of restarting its plac
   assert.ok(played[0] === chosen)
 })
 
+test('bank meters follow the owning slot before a split and reject a waiting replacement', t => {
+  const { mixer, run } = desk(t)
+  const sound = { ...m.defaults, ...silent }
+  const mix = new m.Crossfader({ index: 0, settings: sound }, 1)
+  mix.slot('B').settings = sound
+  mix.seek(.75)
+  run(.08, sound, mix)
+  const peaks = [.7, .4]
+  mixer.instrument(mix.slot('B')).meterLevels = () => peaks
+  const read = (side, contribution = false) => mixer.deckLevels(mix, side, contribution, 'Grains')
+  assert.deepEqual(read('B'), peaks)
+  assert.deepEqual(read('B', true), peaks)
+  assert.deepEqual(read('A'), [0, 0])
+  mix.swap()
+  assert.deepEqual(read('A'), peaks)
+  assert.deepEqual(read('B', true), [0, 0])
+  const other = new m.Crossfader({ index: 0, settings: sound }, 1)
+  assert.deepEqual(mixer.deckLevels(other, 'A', false, 'Grains'), [0, 0])
+  mix.choose('A', 2, true)
+  assert.deepEqual(read('A'), [0, 0])
+  assert.deepEqual(read('A', true), [0, 0])
+})
+
 test('the first A/B split keeps a grain hold on its original deck', t => {
   const { mixer, run } = desk(t)
   const sound = { ...m.defaults, ...silent, audioTempo: 80 }
@@ -592,19 +673,35 @@ test('a source window owns notes, tail and grain holds on either side of the aud
       return () => calls.push([name, 'stop'])
     }
     deck.grainMeter = () => name
-    deck.insert = id => ({ scope: name + id, hole: name + '-hole' })
+    deck.readField = () => name + '-field'
+    deck.insert = id => ({
+      scope: name + id, hole: name + '-hole', gate: name + id + '-gate', vent: name + id + '-vent',
+      warmth: name + id + '-warmth', converter: name + id + '-converter',
+    })
     deck.tapMeter = () => name
     deck.tapeMeter = id => name + id
     deck.ping = () => name === 'A'
     deck.meterLevels = () => name === 'A' ? [.8, .7] : [.2, .3]
   }
+  const meters = (rack, deck) => {
+    assert.equal(rack.readField(), deck && deck + '-field')
+    for (const id of ['gate', 'vent', 'warmth'])
+      assert.equal(rack[id]('Field'), deck && deck + 'Field-' + id, id)
+    assert.equal(rack.insert('Field')?.converter, deck && deck + 'Field-converter')
+  }
+  meters(onA, 'A')
+  meters(onB, 'B')
   onB.playVoice('PanFord', 52, .8)
   onB.clearTail()
   const upA = onA.holdGrain(0), upB = onB.holdGrain(7)
   mix.seek(.8)
   tick()
+  meters(onA, 'A')
+  meters(onB, 'B')
   mix.swap()
   tick()
+  meters(audio.forSlot(mix.slot('A')), 'B')
+  meters(audio.forSlot(mix.slot('B')), 'A')
   onA.playVoice('PanFord', 53, .8)
   assert.equal(onB.grainMeter(), 'B')
   assert.equal(onA.insert('Grains').scope, 'AGrains')
@@ -617,6 +714,9 @@ test('a source window owns notes, tail and grain holds on either side of the aud
   assert.deepEqual(onB.meterLevels('Grains'), [.2, .3])
   upA()
   mix.choose('A', 2, true) // physical B, old scene visible until arrival
+  assert.deepEqual(audio.deckLevels(mix, 'A', false, 'Grains'), [0, 0])
+  assert.deepEqual(audio.deckLevels(mix, 'A', true, 'Grains'), [0, 0])
+  assert.deepEqual(audio.deckLevels(mix, 'B', false, 'Grains'), [.8, .7])
   const next = audio.forSlot(mix.slot('A'))
   next.playVoice('PanFord', 54, .8)
   next.clearTail()
@@ -624,6 +724,9 @@ test('a source window owns notes, tail and grain holds on either side of the aud
   assert.equal(next.holdGrain(12), undefined)
   assert.equal(next.insert('Grains'), undefined, 'no audition on the waiting scene')
   assert.equal(onB.insert('Grains'), undefined, 'the old rack has lost access too')
+  meters(next)
+  meters(onB)
+  meters(onA, 'A')
   tick()
   upA()
   upB()
@@ -774,4 +877,61 @@ test('a scene reads its levels with the analysers of one that has gone', () => {
   assert.equal(new Set([...first.meters, ...third.meters, ...fourth.meters]).size, 6)
   assert.ok(third.meters.every(meter => meter.fftSize === 2048 && meter.smoothingTimeConstant === 0.8))
   assert.equal(made.length, 6)
+})
+
+test('displays share one stereo scan per audio block and bad readings cannot poison the next block', () => {
+  let reads = 0, right = -.75
+  const tap = { connect() {}, disconnect() {} }
+  const ctx = {
+    sampleRate: 48000, currentTime: 0,
+    createChannelSplitter: () => tap,
+    createAnalyser: () => ({
+      getFloatTimeDomainData(data) { data.fill(++reads % 2 ? .25 : right) },
+    }),
+  }
+  const reader = m.peakReader(ctx, tap)
+  for (let i = 0; i < 100; i++) assert.deepEqual(reader.peaks(), [.25, .75])
+  assert.equal(reads, 2)
+  ctx.currentTime += 128 / ctx.sampleRate
+  right = NaN
+  assert.deepEqual(reader.peaks(), [.25, 0])
+  ctx.currentTime += 128 / ctx.sampleRate
+  right = -.5
+  assert.deepEqual(reader.peaks(), [.25, .5])
+  assert.equal(reads, 6)
+  reader.disconnect()
+})
+
+test('EQ frequency boundaries match the stereo reference across rates and display sizes', () => {
+  for (const sampleRate of [16000, 32000, 44100, 48000, 96000]) {
+    let ear = 0
+    const tap = { connect() {}, disconnect() {} }
+    const sample = (i, side) => -95 + (i * 13 + side * 37) % 100
+    const ctx = {
+      sampleRate, createChannelSplitter: () => tap,
+      createAnalyser() {
+        const side = ear++
+        return {
+          get frequencyBinCount() { return this.fftSize / 2 },
+          getFloatFrequencyData(data) {
+            for (let i = 0; i < this.frequencyBinCount; i++) data[i] = sample(i, side)
+          },
+        }
+      },
+    }
+    const reader = m.peakReader(ctx, tap)
+    const size = 2 ** Math.ceil(Math.log2(Math.round(sampleRate * 2048 / 48000)))
+    for (const length of [80, 512, 512, 0, 80]) {
+      const bins = new Float32Array(length).fill(1)
+      reader.spectrum(bins)
+      const edge = i => Math.round(size / sampleRate * 20 * 1000 ** (i / length))
+      for (let i = 0; i < length; i++) {
+        const first = Math.max(1, edge(i)), end = Math.min(size / 2, Math.max(first + 1, edge(i + 1)))
+        let peak = -84
+        for (let j = first; j < end; j++) peak = Math.max(peak, sample(j, 0), sample(j, 1))
+        assert.equal(bins[i], Math.fround(Math.min(1, (peak + 84) / 84)))
+      }
+    }
+    reader.disconnect()
+  }
 })

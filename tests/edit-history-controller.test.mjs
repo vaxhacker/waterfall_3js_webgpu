@@ -62,6 +62,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { EditHistoryController } from './src/ui/edit-history-controller'
+      export { Crossfader } from './src/sim/crossfader'
       export { applyPatch } from './src/sim/recipe'
       export { validateSettings } from './src/sim/config'
       export { AchievementWatch } from './src/achievements/watch'
@@ -171,6 +172,114 @@ const reload = async (show = (shell, kept) => {
   await shell.edits.recover((kept) => show(shell, kept))
   return shell
 }
+
+/** Keep the mix open so both lines can be edited between history moves. */
+async function mixerHistory() {
+  const shell = await start(), { edits } = shell
+  shell.tune({ audioLevel: 23, audioMixFallsPan: 0 })
+  const mix = new m.Crossfader({ index: 0, settings: shell.scene.settings }, 1)
+  const a = mix.slot('A'), b = mix.slot('B')
+  b.settings = { ...b.settings, audioLevel: 47, audioMixFallsPan: 0 }
+  mix.seek(0.37)
+  mix.play()
+  const arrivals = []
+  const show = () => shell.put({ mix, owner: mix.active, index: mix.active.index, settings: mix.active.settings })
+  shell.arrive = ({ index, settings, loaded, otherLevel }, bank) => {
+    const slot = bank ?? mix.active
+    arrivals.push({ bank, loaded: !!loaded, otherLevel })
+    slot.index = index
+    slot.settings = { ...settings }
+    if (otherLevel !== undefined) {
+      const other = slot === mix.slot('A') ? mix.slot('B') : mix.slot('A')
+      other.settings = { ...other.settings, audioLevel: otherLevel }
+    }
+    show()
+  }
+  const look = () => { show(); edits.look() }
+  const pan = (slot, value) => {
+    edits.gesture.serial++
+    slot.settings = applyPatch(slot.settings, { audioMixFallsPan: value })
+    look()
+  }
+  look()
+  return { shell, edits, mix, a, b, look, pan, arrivals }
+}
+
+test('Mixer undo follows the bank through a swap and leaves toolbar history on the picture', async () => {
+  const { edits, mix, a, b, pan, look, arrivals } = await mixerHistory()
+  pan(a, -12)
+  pan(b, 31)
+  const { history, next } = edits
+  const { line, size } = history, { at } = line
+  edits.undo(false, b)
+  assert.equal(arrivals[0].bank, b)
+  assert.equal(arrivals[0].loaded, false)
+  assert.deepEqual([a.settings.audioMixFallsPan, b.settings.audioMixFallsPan], [-12, 0])
+  assert.deepEqual([a.settings.audioLevel, b.settings.audioLevel], [23, 47])
+  assert.equal(history.line, line)
+  assert.deepEqual(edits.next, next)
+  edits.undo(false, b)
+  assert.equal(arrivals.length, 1, 'undo stops where the second deck began')
+  mix.swap()
+  edits.redo(false, b)
+  look()
+  assert.equal(arrivals[1].bank, b)
+  assert.equal(b.settings.audioMixFallsPan, 31)
+  assert.equal(history.line, line)
+  assert.equal(line.at, at)
+  assert.equal(history.size, size, 'landing on the other deck made no edit')
+  assert.equal(mix.position, 0.63)
+  assert.equal(mix.running, true)
+  edits.undo()
+  assert.equal(arrivals[2].bank, undefined)
+  assert.deepEqual([a.settings.audioMixFallsPan, b.settings.audioMixFallsPan], [0, 31])
+  edits.redo(false, a)
+  assert.equal(arrivals[3].bank, a, 'the active deck can also be requested explicitly')
+  assert.equal(a.settings.audioMixFallsPan, -12)
+})
+
+test('undo on the other bank follows a paired Master change only while both lines agree', async () => {
+  const { edits, mix, a, b, look, pan, arrivals } = await mixerHistory()
+  edits.gesture.serial++
+  mix.display(a.settings, 60)
+  look()
+  edits.undo(false, b)
+  assert.equal(arrivals[0].otherLevel, 23)
+  assert.deepEqual([a.settings.audioLevel, b.settings.audioLevel], [23, 47])
+  edits.redo(false, b)
+  assert.deepEqual([a.settings.audioLevel, b.settings.audioLevel], [60, 60])
+  pan(a, 12)
+  const { at } = edits.history.line
+  edits.undo(false, b)
+  look()
+  assert.deepEqual([a.settings.audioLevel, b.settings.audioLevel, a.settings.audioMixFallsPan], [60, 47, 12])
+  assert.equal(edits.history.line.at, at)
+})
+
+test('Mixer history ignores a stale bank and held keys stop before opening scenes', async () => {
+  const { shell, edits, mix, a, b, pan, arrivals } = await mixerHistory()
+  pan(a, -12)
+  pan(b, 31)
+  mix.choose('B', 2)
+  const replacement = mix.slot('B')
+  edits.undo(false, b)
+  edits.redo(false, b)
+  edits.undo(true, replacement)
+  assert.equal(arrivals.length, 0)
+  assert.equal(edits.undo(false, replacement), `Back to ${presets[1].name}`)
+  assert.equal(arrivals[0].bank, replacement)
+  assert.equal(arrivals[0].loaded, true)
+  assert.deepEqual([replacement.index, replacement.settings.audioMixFallsPan], [1, 31])
+  edits.redo(true, replacement)
+  assert.equal(arrivals.length, 1)
+  edits.redo(false, replacement)
+  assert.equal(replacement.index, 2)
+  assert.equal(a.settings.audioMixFallsPan, -12)
+  shell.put({ mix: undefined, moving: 'tour' })
+  shell.halt = () => assert.fail('a Mixer shortcut must not stop a later tour')
+  edits.undo(false, replacement)
+  assert.equal(arrivals.length, 2)
+})
 
 test('undo in a scene that was opened muted is never louder than the listener had it', async () => {
   const shell = await start()

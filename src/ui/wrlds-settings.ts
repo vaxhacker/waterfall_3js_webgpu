@@ -45,7 +45,7 @@ const extras: Record<string, { letter: string; models: readonly ModelId[]; amoun
   'Canvas & masonry': { letter: 'C', models: ['mill'], amounts: [] },
   'Tower row': { letter: 'r', models: ['towers'], amounts: ['vrTowers'] },
   'Flight & primitives': { letter: 'l', models: ['ships', 'study'], amounts: ['vrShips', 'vrShapes'] },
-  Finish: { letter: 'F', models: modelIds, amounts: [] },
+  Materials: { letter: 'M', models: modelIds, amounts: [] },
 }
 /** The groups of the VRML worlds folder. Each also holds its models' amounts. */
 export const worldTabs: readonly WorldTab[] = (webBank.groups ?? []).map(({ title, fields }) => {

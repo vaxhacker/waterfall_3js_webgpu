@@ -8,7 +8,7 @@
 section {
   display: grid;
   grid-template-columns: 20% minmax(0, 1fr) 20%;
-  grid-template-areas: "a rail b" "a actions b";
+  grid-template-areas: "a rail b" "actions actions actions";
   gap: 6px 10px;
   align-items: center;
 }
@@ -24,7 +24,6 @@ footer {
 @container (max-width: 704px) {
   section {
     grid-template-columns: 21% minmax(0, 1fr) 21%;
-    grid-template-areas: "a rail b" "actions actions actions";
     gap: 6px;
   }
 }
@@ -44,3 +43,7 @@ footer {
   }
 }
 footer { flex-wrap: wrap; }
+mix-tools { display: block; min-width: 0; flex: 1 0 min(182px, 100%); }
+@container (width < 530px) {
+  mix-tools { flex-basis: 100%; order: -1; }
+}

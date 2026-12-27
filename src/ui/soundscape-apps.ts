@@ -6,6 +6,7 @@ import { fireSound } from '../sim/fire-sound'
 import { mushikagoKeys } from '../sim/mushikago'
 import { scripture } from '../sim/scripture-design'
 import { defineApp } from './app-definition'
+import { leakyPipeApp } from './leaky-pipe-app'
 
 export const soundscapeApps = [
   defineApp({
@@ -78,7 +79,7 @@ export const soundscapeApps = [
     opaque: true,
     keys: ['audioField', ...Object.keys(fieldDials.controls), ...micKeys],
     needs: ['readField'],
-    words: 'field recorder recording sample ambience',
+    words: 'field recorder recording sample ambience nature quad quadraphonic quadphonic birdsong streams thunder insects ambisonic',
     glyph: 'M6 9h12v12H6zM8 9 4 5l2-2 5 6m2 0 5-6 2 2-4 4M9 13h6m-5 4h.1m4 0h.1',
     tags: ['audio', 'microphones', 'nature'],
     use: 'Pick a recording, move the microphones and listen from the pool or crest.',
@@ -119,4 +120,5 @@ export const soundscapeApps = [
     use: 'Space spoken passages through the mix, or read them on its beat.',
     lore: 'Someone slipped a punched card between the pages of Amos.',
   }),
+  leakyPipeApp,
 ] as const

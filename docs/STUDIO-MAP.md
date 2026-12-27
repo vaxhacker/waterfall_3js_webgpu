@@ -41,6 +41,8 @@ Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or searc
 
 **Make a parallel compressor.** Keep the source fader up. Send it to A and switch off Echo and Tape on Return A. Turn on Glue there, lower its threshold, use a high ratio, then mix that denser copy underneath the original with the Return A fader. A fully bypassed return contributes silence. Listen for level changes on the return meter. Solo the return to check the wet signal alone.
 
+**Reach the channel on a phone.** Tap **Channel & FX** above the instrument. WF-33, WF-2080 and PAN•FORD have their own consoles. Tap **Open Mixer** to go to their strip.
+
 **Follow the signal.** In a standalone instrument, the linked strip follows the sound source. Tone shapes a broad range. **Add effect** inserts an independent device directly after the strip. The mixer uses the same values and effect order.
 
 **Compare a lens.** Open **Apps → LENS** and choose a [lens profile](studio/glass-picker.webp). Lens character changes distortion and falloff. The optical filter has its own strength. Return to Original and None for a direct comparison.
@@ -91,7 +93,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → SHROOMZ | Grow mushrooms by the water. Shape the caps, mix colors and save your favorite looks. |
 | Apps → FATHOMZ | Let reef fish, manta rays and moon jellies swim in the pool. Set their number, depth, speed, size, color and glow. |
 | Apps → Mr. BOILS | Bring the pool to a boil with one button, which also clears the ice. Place and spread the vents, and shape bubbles, vapor and mud. |
-| Apps → PELT | Grow moss and lichen on the stone. Choose from seven of each, set how much and how far, and see them close by. |
+| Apps → MOSS | Grow moss and lichen on the stone. Choose from seven of each, set how much and how far, and see them close by. |
 | Apps → TOXIC | Pour sewage or toxic waste into the water. Set its scum and sludge, and how it glows and pulses. |
 | Apps → HUSH | Place up to nine deer on the map or choose a group below it. Set poses individually and adjust appearance and movement for the herd. |
 | Apps → OLD GROWTH | Grow giant redwoods around the falls. Drag the top of the tree for its height, shape bark, foot and crown, or choose one of eight looks. |
@@ -109,10 +111,13 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [APOLLO](audio/APOLLO.md) | Start from a reel or an exchange. Apollo 8 · Genesis has six cues. |
 | Apps → [SCRIPTURE](audio/SCRIPTURE.md) | Scatter readings in the stereo field, or choose In time to set their words over the scene’s bars. |
 | Apps → [2815](audio/2815.md) | Move cars closer, push sirens into the distance or stretch chords across a wet street. Solo 2815 to hear just the street. |
-| Apps → [WF-33](audio/WATERFALL-33.md) | Press Vapor, Chimes or Engine, then drag the stick between four elements, or give it a path in time with the bars. |
+| Apps → [WF-33](audio/WATERFALL-33.md) | Press Vapor, Chimes, Engine or Brine, then drag the stick between four elements, or give it a path in time with the bars. |
 | Apps → [WF-2080](audio/WF-2080.md) | Press Drone, Strings or Both on the synthesizer rack, then shape the sound with ten faders. |
 | Apps → PUREMOODS | Turn one dial to put the scene’s instruments in the same scale. Off restores the original music. |
 | Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
+| Mixer → Add effect → [FUMAR0LE](audio/FUMAR0LE.md) | Drag two vents along the curve. Hits and a sweep in time with the music move them. |
+| Mixer → Add effect → [AUDIOWARMER](audio/AUDIOWARMER.md) | Turn up Heat for a thick, warm sound at about the same loudness. |
+| Mixer → Add effect → [Gate](audio/GATE.md) | Drag the line until only the loud parts come through. |
 | Explorer → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
 | Explorer → Motion → Heat shimmer | Change the strength, direction, scale and height of the moving air. |
 | Apps → [Encascada](ENCASCADA.md) | Search Contents, choose a topic or region, or open a model in Diagrams. Select a title to read the article. Reading leaves the scene alone. |
@@ -144,7 +149,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | SCRIPTURE | Choose a reading, then Timing, and set its entry and echoes. |
 | Brïn Éo | Adjust the level and duration of the three phrases. |
 | 2815 | Mix wet traffic, sirens and slow chords. |
-| WF-33 | Press one of three sounds and drag the stick. |
+| WF-33 | Press one of four sounds and drag the stick. |
 | WF-2080 | Press one of three lit buttons: Drone, Strings or Both. |
 | ∞ | Drag the starting slice on the waveform. Soften rounds off sharp attacks. |
 | Birds | Apps → Birds · Aviary. Set birdsong, calls, reply and macaw flybys. |
@@ -165,6 +170,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | SP1R1TB0X | Radio sweep, interference and noise |
 | BAD MATH | Interacting clocks, transients and feedback |
 | Rainmaker | Tilt, bead flow, shell resonance and automatic motion |
+| LEAKYPIPE | Press the red wheel to open the valve, drag it to change the rate, or tap the drop to play by hand. |
 | Sankyoku | Balance the Japanese ensemble and change the interlocking rhythms. |
 | PAN•FORD | [Slow bass phrases](audio/PAN-FORD.md) and their long echo |
 

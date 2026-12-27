@@ -11,7 +11,7 @@ export const fieldRecordings = [
 
 export const fieldDials = defineDials({
   audioFieldTake: [0, 'Water recording', 0, fieldRecordings.length - 1, 1, '',
-    'Choose a stereo take or Glass rain in four channels. Grains keeps its original sample.'],
+    'Choose a stereo or quad recording. Mics can pick out each of the four quad directions. Grains keeps its original sample.'],
   audioNightGlass: [0, 'Night glass', 0, 100, 1, '%',
     'Blend in water and synth textures on Grains, Belfry, Hammer, Tiny Acid, Rivet Beat, Agate, Strata and Choir. The recording stays independent.'],
   audioFieldIn: [0, 'Water loop in', 0, 99, 1, '%',

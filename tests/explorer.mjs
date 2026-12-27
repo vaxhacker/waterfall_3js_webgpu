@@ -2,6 +2,7 @@
 // mounted alone with data that has nothing to do with settings.
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
+import './background.mjs'
 import { chromium } from 'playwright-core'
 import { litStyles } from '../build/styles.mjs'
 

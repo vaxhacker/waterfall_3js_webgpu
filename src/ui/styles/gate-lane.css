@@ -1,0 +1,10 @@
+/* Running water behind the line of Gate. */
+:host {
+  height: 168px;
+  border-radius: 6px;
+  background: linear-gradient(#142626, #0d1b1c);
+}
+canvas { cursor: ns-resize; }
+canvas:active { cursor: ns-resize; }
+@media (forced-colors: active) { :host { border: 1px solid CanvasText; } }
+canvas[data-manual-hold] { outline: 2px solid var(--hold-color, #f5b64b); outline-offset: -3px; }

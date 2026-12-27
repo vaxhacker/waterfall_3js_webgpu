@@ -152,6 +152,22 @@ test('lip plans stay inside the banks, leave a chute and turn the same cuts as t
     m.writeLipPlan([{ ...plan[0], height: 121 }, ...plan.slice(1)])]) assert.throws(() => m.readLipPlan(bad))
 })
 
+test('placement shading matches the editor at the banks and either side of the brink depth', () => {
+  const wall = m.readLipPlan('').map((r, i) => ({ ...r, back: i === 2 ? 90 : 15, width: 88, across: 160 * i - 400 }))
+  const lowered = wall.map((r, i) => i === 2 ? { ...r, height: 0 } : r)
+  assert.ok(m.lipPlacement(wall, 2).blocked)
+  for (const plan of [...Object.values(m.lipLayouts), wall, lowered]) {
+    for (const i of plan.keys()) {
+      const { limit, blocked } = m.lipPlacement(plan, i)
+      for (const back of [60, 61]) for (let across = -limit - 1; across <= limit + 1; across++) {
+        const text = m.adjustLip(plan, i, { across, back })
+        const allowed = Math.abs(across) <= limit && !(back <= m.brinkDepth && blocked && across >= blocked.first && across <= blocked.last)
+        assert.equal(allowed, text !== undefined && m.readLipPlan(text)[i].across === across)
+      }
+    }
+  }
+})
+
 test('Smart placement fits the inlet once and leaves an editable passage at the brink', () => {
   const state = { ...defaults, ...waterfallPrograms['Rocky rapids'], riverEnabled: true, riverLinked: true, riverLength: 6 }
   const chosen = m.smartLipPlan(state)

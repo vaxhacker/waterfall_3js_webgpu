@@ -1,0 +1,134 @@
+import type { ColorEffect, ColorKey } from './color-design'
+
+export type ColorFrame = Partial<Record<ColorKey, number>> & { audioTempo: number; phase?: number }
+
+/** Self-contained worklet factory. Only delay effects allocate circular buffers.
+ * The spectral bank uses complementary differences of seven low passes.
+ * Their sum, including the residual high band, is the unfiltered sample. */
+export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect) {
+  const spectrum = effect === 'Spectrum', flight = effect === 'TURBULENCE'
+  const trails = effect === 'Trails', dotted = effect === 'Dotted'
+  const peak = effect === 'Peak', drive = effect === 'Drive'
+  const channels = spectrum ? 16 : peak || drive ? 0 : 2
+  const length = Math.ceil(rate * 2) + 1
+  const ring = new Float32Array(channels * length)
+  const filters = new Float64Array(16), band = new Float64Array(2)
+  const coefficients = [95, 220, 480, 1050, 2300, 4800, 9500].map(f => 1 - Math.exp(-2 * Math.PI * f / rate))
+  const offsets = new Float64Array(8), taps = new Float64Array(8)
+  const mix = new Float64Array(2)
+  const meter = new Float32Array(1)
+  const ease = 1 - Math.exp(-1 / (.004 * rate))
+  const roll = 1 - Math.exp(-2 * Math.PI * 3400 / rate)
+  let head = 0, level = 1, gate = 1, blend = 0, wet = 0
+  let firstStep = true
+  let steps = 0, phase = 0, speed = 0, depth = 0, echoes = 0, feedback = 0, width = 0
+  let gain = 1, corner = 0, damping = 1, release = 0, ceiling = 1
+  function update(s: ColorFrame) {
+    const beat = 60 / Math.max(24, s.audioTempo)
+    wet = (s.audioFlightMix ?? s.audioPrismMix ?? s.audioTrailMix ?? s.audioDottedMix ?? s.audioBurnMix ?? 100) / 100
+    feedback = (s.audioFlightFeedback ?? s.audioPrismFeedback ?? s.audioTrailFeedback ?? s.audioDottedFeedback ?? 0) / 100
+    width = (s.audioTrailWidth ?? s.audioPrismSpread ?? 0) / 100
+    if (spectrum) {
+      for (let i=0; i<8; i++) taps[i] = (s[(`audioPrismBand${i+1}`) as ColorKey] ?? 0) * rate / 1000
+    } else if (trails) {
+      taps[0] = s.audioTrailTime! * rate / 1000
+      taps[1] = taps[0]! * 1.37
+    } else if (flight || dotted) {
+      taps[0] = taps[1] = .75 * beat * rate
+    }
+    if (flight || drive) {
+      gain = 10 ** ((s.audioFlightDrive ?? s.audioBurnDrive ?? 0) / 20)
+      corner = Math.tan(Math.PI * Math.min(.44, (s.audioFlightCutoff ?? s.audioBurnCutoff!) / rate))
+      damping = 1.42 - (s.audioFlightResonance ?? 0) * .013
+      speed = 4 / beat
+      phase = s.phase ?? 0
+      depth = (s.audioFlightDepth ?? 0) / 100
+      steps = Math.round(s.audioFlightPattern ?? 0)
+      echoes = (s.audioFlightEcho ?? 0) / 100
+    }
+    if (peak) {
+      ceiling = 10 ** (s.audioPeakCeiling! / 20)
+      release = 1 - Math.exp(-1000 / (rate * s.audioPeakRelease!))
+    }
+  }
+  update(first)
+  offsets.set(taps)
+  blend = wet
+  function read(track: number, delay: number) {
+    const point = head - Math.max(1, delay)
+    const pos = point < 0 ? point + length : point
+    const a = Math.floor(pos), b = a + 1 === length ? 0 : a + 1
+    const start = track * length
+    return ring[start + a]! + (pos - a) * (ring[start + b]! - ring[start + a]!)
+  }
+  function process(time: number, left: Float32Array | undefined, right: Float32Array | undefined,
+    outL: Float32Array, outR: Float32Array) {
+    const g = corner, h = 1 / (1 + g * (g + damping))
+    for (let i=0; i<outL.length; i++) {
+      const l = left?.[i] || 0, r = right ? (right[i] || 0) : l
+      blend += (wet - blend) * ease
+      if (peak) {
+        const target = Math.min(1, ceiling / Math.max(1e-10, Math.abs(l), Math.abs(r)))
+        level = target < level ? target : level + (target - level) * release
+        outL[i] = l * level
+        outR[i] = r * level
+        continue
+      }
+      if (flight) {
+        const step = Math.floor(phase + (time + i / rate) * speed) & 15
+        // A transport can start on any step. Start at that gain so a closed
+        // step never admits the first transient, then smooth later edges.
+        const target = steps & (1 << step) ? 1 : 1 - depth
+        gate = firstStep ? target : gate + (target - gate) * ease
+        firstStep = false
+        meter[0] = step
+      }
+      if (spectrum) {
+        for (let j=0; j<8; j++) offsets[j] = offsets[j]! + (taps[j]! - offsets[j]!) * ease
+        for (let ear=0; ear<2; ear++) {
+          const x = ear ? r : l
+          let previous = 0, sum = 0
+          for (let j=0; j<8; j++) {
+            const n = ear * 8 + j
+            const low = j === 7 ? x : filters[n]! + coefficients[j]! * (x - filters[n]!)
+            filters[n] = low
+            const part = low - previous
+            previous = low
+            const delayed = offsets[j]! < 1 ? part : read(n, offsets[j]!)
+            ring[n * length + head] = part + delayed * feedback
+            sum += delayed * ((j & 1) === ear ? 1 : 1 - width)
+          }
+          mix[ear] = sum
+        }
+      } else {
+        for (let ear=0; ear<2; ear++) {
+          let signal = ear ? r : l
+          if (flight || drive) {
+            const x = Math.tanh(signal * gain) / Math.sqrt(gain)
+            const v = (band[ear]! + g * (x - filters[ear]!)) * h
+            const low = filters[ear]! + g * v
+            band[ear] = 2 * v - band[ear]!
+            filters[ear] = 2 * low - filters[ear]!
+            signal = low * gate
+          }
+          if (drive) { mix[ear] = signal; continue }
+          offsets[ear] = offsets[ear]! + (taps[ear]! - offsets[ear]!) * ease
+          const tap = read(ear, offsets[ear]!)
+          const repeat = filters[2 + ear]! + roll * (tap - filters[2 + ear]!)
+          filters[2 + ear] = repeat
+          ring[(dotted ? ear : 1 - ear) * length + head] = signal + feedback * repeat
+          mix[ear] = flight ? signal + repeat * echoes : repeat
+        }
+        if (trails) {
+          const mid = (mix[0]! + mix[1]!) / 2, side = (mix[0]! - mix[1]!) * width / 2
+          mix[0] = mid + side
+          mix[1] = mid - side
+        }
+      }
+      outL[i] = l + blend * (mix[0]! - l)
+      outR[i] = r + blend * (mix[1]! - r)
+      if (++head === length) head = 0
+    }
+  }
+  return { process, update, meter }
+}

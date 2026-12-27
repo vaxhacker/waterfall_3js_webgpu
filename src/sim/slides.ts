@@ -72,6 +72,8 @@ const rates = new Set<Parameter>([
   // Machines, and what floats, hangs or drips
   'machinePulse', 'machineCycle', 'tideDrive', 'fanHz', 'orbOrbit', 'orbRate', 'orbTempo', 'orbBandTurn', 'orbBandRoll',
   'orbShimmerHz', 'shardSpeed', 'dropHertz', 'sputterHz', 'floodPeriod', 'skipCycle', 'slickRate', 'flocTravel', 'wasteRate',
+  // Monolith scan and pulse phase both use time since the scene began.
+  'slabSpeed', 'slabRate',
   // The way that marbled liquids have come is measured in ribbons of this size
   'mixScale', 'mixStretch',
   // Plants that grow up, or grow and shrink in turn

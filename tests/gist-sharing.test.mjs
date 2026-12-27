@@ -632,8 +632,16 @@ test('a saved tour and its compact Gist both fit the reader, including UTF-8 byt
   await fails(() => m.sceneText(JSON.stringify({ notes: padding })), /8 MB/)
   await fails(() => m.tourText({ ...tour, name: padding }, 'file'), /8 MB/)
   const edited = tour.cues[1]
-  const count = Math.ceil(m.maxDocument / JSON.stringify(edited, null, 2).length)
-  const long = { ...tour, cues: Array(count).fill(edited) }
+  // Measure the written cue. Files omit unused settings, and indentation
+  // and UTF-8 both affect how many copies still fit in the full format.
+  const repeat = count => ({ ...tour, cues: Array(count).fill(edited) })
+  const size = count => Buffer.byteLength(m.tourText(repeat(count), 'file'))
+  const one = size(1), step = size(2) - one
+  const count = 2 + Math.floor((m.maxDocument - one) / step)
+  const full = m.tourText(repeat(count - 1), 'file')
+  assert.equal(JSON.parse(full).cues.length, count - 1)
+  assert.ok(Buffer.byteLength(full) <= m.maxDocument && Buffer.byteLength(full) + step > m.maxDocument)
+  const long = repeat(count)
   const compact = m.tourText(long, 'file')
   assert.equal(JSON.parse(compact).shots.length, count)
   assert.ok(m.sameTour(m.readDocument(compact).tours[0], long))

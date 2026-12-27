@@ -7,6 +7,7 @@ import styles from './styles/record-list.css'
 export interface ListRecord {
   readonly id: string
   readonly name: string
+  readonly badge?: TemplateResult
   /** A small picture before the name. */
   readonly mark: TemplateResult
   /** What the picture and the dimming mean, in a word. */
@@ -55,10 +56,10 @@ export class RecordList extends LitElement {
     const { records, selected } = this
     const active = records.findIndex(({ id }) => id === selected)
     return html`<ul role="listbox" tabindex="0" aria-label=${this.label} aria-activedescendant=${active < 0 ? '' : `record-${active}`}
-      @keydown=${this.keys}>${repeat(records, ({ id }) => id, ({ id, name, mark, state, facts, dim }, i) => html`
+      @keydown=${this.keys}>${repeat(records, ({ id }) => id, ({ id, name, badge, mark, state, facts, dim }, i) => html`
       <li role="option" id=${`record-${i}`} data-id=${id} aria-selected=${id === selected} ?data-dim=${dim}
         aria-label=${[name, state, ...facts.filter(Boolean)].join(', ')} @click=${() => emit(this, 'select-record', id)}>
-        <i>${mark}</i><span>${name}</span>${facts.map((fact) => html`<small>${fact}</small>`)}</li>`)}</ul>`
+        <i>${mark}</i><span>${badge}${name}</span>${facts.map((fact) => html`<small>${fact}</small>`)}</li>`)}</ul>`
   }
 }
 customElements.define('record-list', RecordList)

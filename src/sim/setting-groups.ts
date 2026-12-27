@@ -4,6 +4,7 @@
  * every link.
  */
 import { octopusSettings } from './octopus-design'
+import { slabGroup } from './monolith'
 import { waterwaySettings } from './waterway'
 import { boilSettings } from './boil-away'
 import { iceSettings } from './ice-cone'
@@ -60,6 +61,7 @@ export const settingGroups = [
   placementSettings,
   patchSettings,
   waterwaySettings,
+  slabGroup,
   octopusSettings,
 ] as const
 

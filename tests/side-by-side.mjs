@@ -1,10 +1,6 @@
-import { availableParallelism } from 'node:os'
+import './background.mjs'
 import { chromium } from 'playwright-core'
-import { limitCores } from './cores.mjs'
-
-// A check keeps about one core busy. More browsers than cores would only
-// slow each other down until the checks run into their time limits.
-const most = 8
+import { cpuLanes } from './cores.mjs'
 
 /** Splits a list of checks into groups that can be parts of their own. */
 export const inGroups = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) =>
@@ -16,7 +12,8 @@ export const inGroups = (list, size) => Array.from({ length: Math.ceil(list.leng
  * the gaps at the end. A part ends at its first failure, but the others still
  * run. After the last one, the names of all that failed are thrown. */
 export async function runParts({ alone = {}, sideBySide = {}, vulkan = [] }) {
-  limitCores(() => most)
+  // More browsers than available cores can push each other past their time limits.
+  const lanes = cpuLanes()
   const failed = []
   const fail = (name, error) => {
     console.error(`Failed in “${name}”:`, error)
@@ -60,7 +57,6 @@ export async function runParts({ alone = {}, sideBySide = {}, vulkan = [] }) {
   }
   for (const part of Object.entries(alone)) await run(part)
   const queue = Object.entries(sideBySide)
-  const lanes = Math.min(most, availableParallelism())
   await Promise.all(Array.from({ length: lanes }, async () => {
     while (queue.length) await run(queue.shift())
   }))

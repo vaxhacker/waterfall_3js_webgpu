@@ -113,6 +113,9 @@ const { outputFiles } = await build({
       export { soundPrograms } from './src/ui/mix-programs'
       export { renderSettings } from './src/sim/modulation'
       export { AudioFader } from './src/ui/audio-fader'
+      export { SoundMixer } from './src/ui/mixer'
+      export { InstrumentView } from './src/ui/instrument-view'
+      export { sceneToken } from './src/ui/loaded-scenes'
       export { StripTone } from './src/ui/strip-tone'
       export { PanFordStudio } from './src/ui/pan-ford'
       export { PhraseGlass } from './src/ui/phrase-glass'
@@ -150,7 +153,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone, HistoryStore, difference, SideChain } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, difference, SideChain } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -2521,6 +2524,113 @@ function elements(t) {
   t.after(() => { for (const name of names) delete globalThis[name] })
 }
 const undoKey = (target, more = {}) => ({ key: 'z', ctrlKey: true, composedPath: () => [target], preventDefault() {}, stopPropagation() {}, ...more })
+test('a benchmark gives the Mixer back its selected bank even if the picture showed the other side', () => {
+  const { shell, lab, press } = recorded()
+  press(el => el.openMix(31))
+  const prior = lab.crossfader
+  shell.editMixerSide({ detail: 'B' })
+  const loaded = shell.loadedScenes.of(prior.slot('B'), prior.slot('B').settings)
+  shell.scoredMix = prior
+  const restored = lab.crossfader = new m.Crossfader({ index: prior.slot('A').index, settings: prior.active.settings }, 31)
+  shell.restoreScoredMix()
+  assert.equal(shell.mixerSide, 'B')
+  assert.equal(shell.loadedScenes.known(restored.slot('B')), loaded)
+  restored.swap()
+  assert.equal(shell.mixerSide, 'A')
+  assert.equal(shell.scoredMix, undefined)
+})
+
+function mixerDesk(mix, side) {
+  const deck = mix.slot(side)
+  return Object.create(SoundMixer.prototype, {
+    side: { value: side }, mix: { value: mix }, deck: { value: deck }, scene: { value: sceneToken(deck) },
+  })
+}
+
+test('a late Mixer event follows Swap but cannot edit a replacement deck, visit or picture', t => {
+  elements(t)
+  const { shell, lab, press } = recorded()
+  press(el => el.openMix(31))
+  const mix = lab.crossfader, a = mix.slot('A'), b = mix.slot('B')
+  const desk = mixerDesk(mix, 'B'), pane = shell.appWindow('mixer', null, false)
+  const send = (name, detail) => bound(pane, name)({ detail, composedPath: () => [desk] })
+  const key = 'audioMixFallsPan', before = a.settings[key]
+  b.settings = { ...b.settings, routes: {} }
+  mix.swap()
+  send('@tune', { [key]: 17 })
+  assert.equal(b.settings[key], 17)
+  assert.equal(a.settings[key], before)
+  const hold = { value: 17, moved: false }
+  const touch = () => shell.holdSetting({ detail: { key, hold }, composedPath: () => [desk] })
+  touch()
+  assert.equal(lab.chain.held(b.settings).get(key).valueIn(b.settings), 17)
+  assert.equal(lab.chain.held(a.settings), undefined)
+  mix.choose('A', b.index)
+  const replacement = mix.slot('A'), loaded = replacement.settings
+  touch()
+  assert.equal(lab.chain.held(loaded), undefined)
+  send('@tune', { [key]: 41 })
+  send('@map-lfo', { key, bit: 1 })
+  send('@route-amount', { key, bit: 1, amount: .25 })
+  shell.edits.undo = () => assert.fail('stale Undo')
+  shell.historyKey(undoKey(desk), desk)
+  assert.equal(replacement.settings, loaded)
+  const returned = mixerDesk(mix, 'A')
+  replacement.token = undefined
+  bound(pane, '@tune')({ detail: { [key]: 55 }, composedPath: () => [returned] })
+  assert.equal(replacement.settings, loaded)
+  shell.finishMix('apply')
+  const picture = lab.settings
+  assert.equal(lab.chain.held(picture), undefined, 'the other bank is still pressed when the mix closes')
+  hold.value = undefined
+  touch()
+  assert.equal(shell.drivers.above('move'), undefined)
+  send('@tune', { [key]: -37 })
+  assert.equal(lab.settings, picture)
+})
+
+test('Mixer shortcuts follow the selected bank and keep Master, the picture and Auto in sync', (t) => {
+  elements(t)
+  for (const shared of [false, true]) {
+    const made = recorded(listening({ scene: false }))
+    const { shell, lab, audio, press } = made
+    if (shared) press(el => el.applyShared(linkedMix(.37)))
+    else {
+      press(el => el.openMix(31))
+      made.fade(.37)
+    }
+    const mix = lab.crossfader
+    const a = mix.slot('A'), b = mix.slot('B')
+    const levels = () => [audio.ceiling, a.settings.audioLevel, b.settings.audioLevel]
+    const old = levels()
+    const desk = mixerDesk(mix, 'B')
+    const tune = bound(shell.appWindow('mixer', null, false), '@tune')
+    const edit = detail => press(() => tune({ detail, composedPath: () => [desk] }))
+    const back = (shiftKey = false) => press(el => el.historyKey(undoKey(desk, { shiftKey }), desk))
+    made.tune({ mist: 77 })
+    mix.play()
+    const position = mix.position
+    const key = 'audioMixFallsMute', before = b.settings[key]
+    edit({ [key]: 1 - before })
+    assert.equal(b.settings[key], 1 - before)
+    back()
+    assert.equal(b.settings[key], before)
+    assert.equal(a.settings.mist, 77)
+    back(true)
+    assert.equal(b.settings[key], 1 - before)
+    edit({ audioLevel: 0 })
+    assert.deepEqual(levels(), [shared ? 0 : undefined, 0, 0])
+    back()
+    assert.deepEqual(levels(), old)
+    back(true)
+    assert.deepEqual(levels(), [shared ? 0 : undefined, 0, 0])
+    assert.equal(mix.position, position)
+    assert.equal(mix.running, true)
+    assert.equal(mix.active, a)
+    assert.equal(shell.edits.history.line.visit.index, a.index)
+  }
+})
+
 test('Ctrl+Z works on a color swatch, and is left to a field that takes text', (t) => {
   elements(t)
   const made = recorded()
@@ -4634,8 +4744,7 @@ test('a volume of zero that an LFO lifts stays zero in PAN•FORD and WF-2080', 
   }
 })
 
-test('WaterfallLISP and native windows share the editor and scene, with one edit handler per window', () => {
-  const { shell } = controller()
+function editorTemplates(shell) {
   shell.apps = new Set(['lisp', 'events'])
   shell.mixerOpen = true
   // Replay mounts after the shell first renders.
@@ -4648,6 +4757,12 @@ test('WaterfallLISP and native windows share the editor and scene, with one edit
   const listener = windowFor('lisp')
   const host = bound(content(listener), '.lispHost')
   const mixer = template.values.find(part => part?.strings?.[0].includes('<studio-window') && bound(part, 'id') === 'mixer')
+  return { windowFor, listener, host, mixer, content }
+}
+
+test('WaterfallLISP and native windows share the editor and scene, with one edit handler per window', () => {
+  const { shell } = controller()
+  const { windowFor, listener, host, mixer, content } = editorTemplates(shell)
   for (const [id, pane] of [['mixer', mixer], ['events', windowFor('events')]]) {
     const editor = content(pane)
     const inline = host.render(id)
@@ -4719,6 +4834,51 @@ test('the glass of PAN•FORD marks long Spring repeats where they are heard', (
   PhraseGlass.prototype.tailLine.call({ settings: s }, pen, 0, 60, (share) => 60 * share, 100)
   // A repeat never takes longer than eight seconds.
   assert.deepEqual(marks, [8, 16, 24])
+})
+
+test('Mixer and sound apps take the audible phase of the active bank while picture apps keep the morph phase', () => {
+  const { shell, lab } = listening({ scene: false }), { sim } = lab
+  shell.openMix(31)
+  const mix = lab.crossfader, a = mix.slot('A'), b = mix.slot('B')
+  const key = 'audioMixFallsPan'
+  const side = rateA => ({ ...m.preset(0), [key]: 0, routes: { [key]: 1 }, routeAmounts: {}, routeRanges: {},
+    syncA: false, envelopeA: false, rateA, shapeA: 'Saw', depthA: 50, phaseA: 0 })
+  a.settings = side(1)
+  b.settings = side(3)
+  mix.mode = 'Soft morph'
+  mix.seek(.35)
+  const picture = lab.settings = mix.frame().settings
+  sim.signalTime = 0
+  renderSettings(picture, sim, lab.chain)
+  lab.audio.sample(a.settings, false, true)
+  sim.signalTime = .25
+  const seen = renderSettings(picture, sim, lab.chain)[key]
+  const heard = lab.audio.sample(a.settings, false, true).settings[key]
+  assert.notEqual(heard, seen)
+  const { mixer, content, host } = editorTemplates(shell)
+  const view = app => {
+    const template = host.render(app)
+    return Object.create(InstrumentView.prototype, {
+      app: { value: app }, standalone: { value: true }, deck: { value: bound(template, '.deck') },
+      editVisit: { value: bound(template, '.editVisit') }, settings: { value: bound(template, '.settings') },
+    })
+  }
+  const sound = view('falls'), pictureApp = view('lfo')
+  assert.equal(bound(content(mixer), '.settings'), sound.settings)
+  assert.equal(sound.settings[key], heard)
+  assert.equal(pictureApp.settings[key], seen)
+  for (const [editor, value] of [[mixerDesk(mix, 'A'), heard], [sound, heard], [pictureApp, seen]]) {
+    const hold = { value, moved: false }
+    const touch = () => shell.holdSetting({ detail: { key, hold }, composedPath: () => [editor] })
+    touch()
+    assert.equal(lab.chain.held(a.settings).get(key).valueIn(a.settings), value)
+    assert.equal(lab.chain.held(b.settings), undefined)
+    hold.value = undefined
+    touch()
+  }
+  mix.seek(.8)
+  shell.holdSetting({ detail: { key, hold: { value: heard, moved: false } }, composedPath: () => [sound] })
+  assert.equal(lab.chain.held(b.settings), undefined, 'old standalone sound window cannot take the next scene')
 })
 
 test('the sound of a side of a parked A/B mix moves at the speed of its own LFO', () => {

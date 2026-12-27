@@ -135,6 +135,7 @@ export async function checkMixerRefresh(app) {
   await checkSourceBindings(app)
   await checkIndependentSources(app)
   await checkStereoClock(app)
+  await checkBankSelection(app)
 }
 
 async function checkEQControls(app) {
@@ -555,4 +556,48 @@ async function checkStereoClock(app) {
   assert.deepEqual(result.layers, ['transform', 'auto', 'auto'])
   assert.deepEqual(result.transport, [[1, '-6.0 dBFS'], [0, 'Silent'], [1, '-6.0 dBFS']])
   assert.ok(result.retired)
+}
+
+async function checkBankSelection(app) {
+  const result = await app.evaluate(async el => {
+    const mixer = document.createElement('sound-mixer')
+    mixer.style.display = 'none'
+    mixer.preview = true
+    mixer.base = mixer.settings = el.lab.settings
+    mixer.side = 'A'
+    const banks = { A: { index: 0 }, B: { index: 1 } }
+    mixer.mix = { slot: side => banks[side] }
+    const selected = []
+    mixer.addEventListener('edit-mix-side', event => selected.push(event.detail))
+    const media = window.matchMedia
+    document.body.append(mixer)
+    try {
+      await mixer.updateComplete
+      const [a, b] = mixer.shadowRoot.querySelectorAll('.banks button')
+      const turns = []
+      // Deliver even a cancelled animation's already queued finish event.
+      mixer.shadowRoot.querySelector('.console').animate = () => {
+        const turn = { cancel() { this.cancelled = true } }
+        turns.push(turn)
+        return turn
+      }
+      window.matchMedia = query => query === '(prefers-reduced-motion: reduce)' ? { matches: false } : media.call(window, query)
+      a.click() // Explicitly pin the bank that is already following the picture.
+      b.click()
+      const first = turns.at(-1)
+      a.click()
+      first.onfinish()
+      b.click()
+      const replaced = turns.at(-1)
+      banks.B = { index: 2 }
+      replaced.onfinish()
+      b.click()
+      turns.at(-1).onfinish()
+      return { selected, cancelled: first.cancelled, count: turns.length }
+    } finally {
+      window.matchMedia = media
+      mixer.remove()
+    }
+  })
+  assert.deepEqual(result, { selected: ['A', 'A', 'B'], cancelled: true, count: 4 })
 }
