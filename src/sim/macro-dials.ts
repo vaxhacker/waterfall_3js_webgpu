@@ -59,18 +59,24 @@ export function useMacroBanks(resolve: typeof bankFor) {
   bankFor = resolve
 }
 
-export function bankMoves(s: Settings, matches: (key: Parameter) => boolean, mask = 31, bank = bankFor(s)) {
-  const { source, targets: arms } = s.octopus
-  const downstream = arms.some(({ key }) => matches(key))
-  const feed = (s.routes[source] ?? 0) & mask
-  if (downstream && feed && (feed !== 16 || !isPictureLane(s.chainLanes[source] ?? 0) ||
-    arms.some(({ key }) => pictureTarget(key) && matches(key)))) return true
-  return bank.some(({ targets }, i) => {
-    const route = s.routes[macroKeys[i]!]
-    return route && (route & mask) !== 0 && targets.some(({ key }) => matches(key) || (downstream && key === source))
-  })
+export function bankMoves(s: Settings, matches: (key: Parameter) => boolean, mask = 31, resolve = bankFor) {
+  // Audio-only patches can omit the scene routing tables. A direct arm
+  // still works without a macro bank, and never needs a recipe lookup.
+  const { routes, octopus } = s
+  if (!routes) return false
+  const downstream = octopus?.targets.some(({ key }) => matches(key))
+  if (downstream) {
+    const { source, targets } = octopus
+    const feed = (routes[source] ?? 0) & mask
+    if (feed && (feed !== 16 || !isPictureLane(s.chainLanes?.[source] ?? 0) ||
+      targets.some(({ key }) => pictureTarget(key) && matches(key)))) return true
+  }
+  return resolve(s)?.some(({ targets }, i) => {
+    const route = routes[macroKeys[i]!]
+    return route && (route & mask) !== 0 && targets.some(({ key }) => matches(key) || (downstream && key === octopus.source))
+  }) ?? false
 }
 
 /** Whether a setting moves by itself, directly or through a macro or arm. */
-export const routedDial = (s: Settings, wanted: Parameter, bank = bankFor(s)) =>
-  !!s.routes[wanted] || bankMoves(s, key => key === wanted, 31, bank)
+export const routedDial = (s: Settings, wanted: Parameter, resolve = bankFor) =>
+  !!s.routes?.[wanted] || bankMoves(s, key => key === wanted, 31, resolve)

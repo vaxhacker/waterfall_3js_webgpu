@@ -66,6 +66,33 @@ const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} vs ${b}`)
 
 octopusChecks(m)
 
+test('audio-only patches can omit Octopus, its lanes and the scene bank independently', () => {
+  const carrier = key => key === 'audioCarrier'
+  const deck = { audioArea: 0, macroMap: [], routes: {} }
+  assert.equal(m.hasMacroRoute(deck, carrier), false)
+  assert.equal(m.hasMacroRoute({ routes: { macro1: 1 } }, carrier), false)
+  assert.equal(m.routedDial({}, 'audioCarrier'), false)
+  assert.equal(m.automated({ routes: { audioCarrier: 1 } }, 'audioCarrier'), true)
+  const targets = [{ key: 'audioCarrier' }]
+  const macro = { macroMap: [{ targets }], routes: { macro1: 1 } }
+  assert.equal(m.hasMacroRoute(macro, carrier), true)
+  const arm = { octopus: { source: 'flow', targets }, routes: { flow: 16 } }
+  assert.equal(m.hasMacroRoute(arm, carrier), true)
+  assert.equal(m.routedDial(arm, 'audioCarrier'), true)
+  assert.equal(m.hasMacroRoute({ ...arm, chainLanes: { flow: 33 } }, carrier), false)
+})
+
+test('direct routes and arms skip factory lookup for both page and terrain queries', () => {
+  const s = {
+    routes: { flow: 1, macro1: 1 },
+    octopus: { source: 'flow', targets: [{ key: 'mossSpread' }] },
+    get macroMap() { throw Error('already driven directly') },
+  }
+  assert.equal(m.automated(s, 'flow'), true)
+  assert.equal(m.hasMacroRoute(s, key => key === 'mossSpread'), true)
+  assert.equal(m.routedDial(s, 'mossSpread'), true)
+})
+
 test('a routed automatic bank reports indirect destinations without changing the saved scene', () => {
   const s = { ...preset(0), macroMap: [], routes: { macro1: 1 } }
   const source = macros(s)[0].targets[0].key
