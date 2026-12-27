@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { readTap, tapResults } from './tap-output.mjs'
+import { followTap, readTap, tapResults } from './tap-output.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
-import { cpuLanes } from './cores.mjs'
-import { gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
+import { cpuLanes, requireTestSlot } from './cores.mjs'
+import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
@@ -45,11 +46,10 @@ test('an oversized diagnostic keeps every worker result and the original bytes',
 
 test('every Node suite runs from one npm test entry and browser helpers have a test entry point', async t => {
   const { scripts } = JSON.parse(await readFile('package.json', 'utf8'))
-  const entries = scripts.test.split(' && ').map((command) => {
-    const entry = command.match(/^node (tests\/[-\w./]+\.mjs)$/)?.[1]
-    assert.ok(entry, 'Identify the npm test entry point for ' + command)
-    return entry
-  })
+  const [node, runner, mode, ...entries] = scripts.test.split(' ')
+  assert.deepEqual([node, runner, mode], ['node', 'tests/parallel.mjs', '--cpu'])
+  assert.ok(entries.length)
+  for (const entry of entries) assert.match(entry, /^tests\/[-\w./]+\.mjs$/)
   assert.equal(new Set(entries).size, entries.length, 'A test group is listed twice')
   const browser = scripts['test:browser'].match(/^node (\S+\.mjs) .*--test\b/)?.[1]
   assert.ok(browser, 'Identify the browser test entry point')
@@ -215,4 +215,103 @@ test('long gallery workers fit in the same budget as the other tests', async () 
     assert.equal(busy, 0)
     assert.deepEqual(started, files)
   }
+})
+
+test('a shared workstation stops unqueued broad runs before workers start', async t => {
+  await mkdir('.cache', { recursive: true })
+  const config = await mkdtemp('.cache/slot-')
+  t.after(() => rm(config, { recursive: true, force: true }))
+  const env = { XDG_CONFIG_HOME: config }
+  assert.doesNotThrow(() => requireTestSlot(env))
+  assert.throws(() => requireTestSlot({ ...env, WATERFALL_REQUIRE_QUEUE: '1' }), /waterfall-check release/)
+  await mkdir(config + '/waterfallsim')
+  await writeFile(config + '/waterfallsim/require-test-queue', '')
+  assert.throws(() => requireTestSlot(env), /waterfall-check release/)
+  assert.throws(() => requireTestSlot({ ...env, WATERFALL_CHECK_RUNNING: ' ' }), /waterfall-check release/)
+  assert.doesNotThrow(() => requireTestSlot({ ...env, WATERFALL_CHECK_RUNNING: 'queued' }))
+})
+
+test('a single CPU pool retains all file groups, name filters and isolated timing tests', async () => {
+  const entries = ['tests/studio-suites.mjs', 'tests/world-suites.mjs', 'tests/simulation.test.mjs']
+  for (const count of [1, 2, 4, 8]) {
+    const old = await Promise.all(entries.map(entry => testPlan(entry, count)))
+    const plan = await cpuPlan(entries, count)
+    const signature = jobs => jobs.map(job => JSON.stringify(job)).sort()
+    assert.deepEqual(signature(plan.together), signature(old.flatMap(part => part.together)))
+    assert.deepEqual(plan.alone, old.flatMap(part => part.alone))
+    assert.equal(plan.together[0].files[0], 'tests/redwood-view.test.mjs')
+    assert.deepEqual(plan.alone, [{ files: ['tests/gist-sharing.test.mjs'] }])
+    const sound = plan.together.find(job => job.files.includes('tests/sound-output.test.mjs'))
+    assert.deepEqual(sound.files, ['tests/sound-output.test.mjs'])
+  }
+  await assert.rejects(cpuPlan([], 2), /each CPU test entry/)
+  await assert.rejects(cpuPlan([...entries, entries[0]], 2), /each CPU test entry/)
+  await assert.rejects(cpuPlan(['--gpu'], 2), /each CPU test entry/)
+})
+
+test('cost balancing spreads long files without changing group membership or import order', () => {
+  const files = ['good-places', 'a', 'b', 'c', 'release-audit', 'd', 'e', 'f', 'looks', 'g', 'h', 'i', 'deer', 'j', 'k', 'l']
+    .map(name => 'tests/' + name + '.test.mjs')
+  const heavy = files.filter((_, i) => i % 4 === 0)
+  const ordered = [...files]
+  const hands = distribute(files, 2)
+  assert.equal(hands.length, 4)
+  assert.deepEqual(hands.flatMap(hand => hand.files).sort(), [...ordered].sort())
+  for (const hand of hands) {
+    assert.equal(hand.files.filter(file => heavy.includes(file)).length, 1)
+    assert.deepEqual(hand.files, ordered.filter(file => hand.files.includes(file)))
+  }
+  assert.deepEqual(files, ordered)
+  assert.deepEqual(distribute([], 2), [])
+  assert.deepEqual(distribute(files.slice(0, 2), 8), files.slice(0, 2).map(file => ({ files: [file] })))
+})
+
+test('a worker reports failures early without dropping bytes or counting filtered tests', async () => {
+  const preview = []
+  const large = Buffer.from('    details: ' + 'x'.repeat(2 ** 20) + '\n')
+  const batch = Buffer.from('ok 1 - choice # SKIP test name does not match pattern\n' +
+    Array.from({ length: 49 }, (_, i) => `ok ${i + 2} - case\n`).join('') + 'ok 51 - flower ✓\n')
+  const bytes = Buffer.from('not ok 52 - stopped ✓\n')
+  async function* output() {
+    yield large
+    yield batch.subarray(0, batch.length - 2)
+    yield batch.subarray(-2)
+    yield bytes.subarray(0, 5)
+    yield bytes.subarray(5)
+    assert.deepEqual(preview, [[50, 'ok 51 - flower ✓'], [51, 'not ok 52 - stopped ✓']])
+    yield Buffer.from('not ok 53 - no newline')
+  }
+  const full = await readTap(followTap(output(), (...args) => preview.push(args)))
+  assert.equal(full, large.toString() + batch + bytes + 'not ok 53 - no newline')
+  assert.deepEqual(preview.at(-1), [52, 'not ok 53 - no newline'])
+})
+
+test('a failed CPU group still reports the other groups and leaves timing checks until last', async t => {
+  await mkdir('.cache', { recursive: true })
+  const cwd = await mkdtemp('.cache/cpu-plan-')
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  await mkdir(cwd + '/tests')
+  const files = ['first', 'second', 'gist-sharing'].map(name => 'tests/' + name + '.test.mjs')
+  const imports = "import { test } from 'node:test'\nimport { writeFileSync, readFileSync } from 'node:fs'\n"
+  await writeFile(cwd + '/' + files[0], imports +
+    "test('first assertion', () => { writeFileSync('first', 'ran'); throw Error('expected failure') })")
+  await writeFile(cwd + '/' + files[1], imports +
+    "test('second assertion', () => writeFileSync('second', 'ran'))")
+  await writeFile(cwd + '/' + files[2], imports +
+    "test('isolated assertion', () => { for (const f of ['first', 'second']) readFileSync(f) })")
+  const env = { ...process.env, CASCADE_TEST_WORKERS: '2' }
+  // The fixture is a standalone test runner, including under node --test.
+  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN']) delete env[key]
+  const run = spawnSync(process.execPath, [fileURLToPath(new URL('./parallel.mjs', import.meta.url)), '--cpu', ...files], {
+    cwd, env, encoding: 'utf8', timeout: 30000,
+  })
+  assert.equal(run.status, 1, run.stderr)
+  assert.match(run.stdout, /^# Worker \d+ .*not ok 1 - first assertion/m)
+  assert.match(run.stdout, /^not ok \d+ - first assertion/m)
+  assert.match(run.stdout, /^ok \d+ - second assertion/m)
+  assert.match(run.stdout, /^ok 3 - isolated assertion/m)
+  assert.match(run.stdout, /^# tests 3$/m)
+  assert.match(run.stdout, /^# pass 2$/m)
+  assert.match(run.stdout, /^# fail 1$/m)
+  assert.match(run.stdout, /^# skipped 0$/m)
 })

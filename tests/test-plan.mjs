@@ -40,7 +40,7 @@ const timed = ['gist-sharing.test.mjs']
 const apart = [
   'event-log.test.mjs', 'drivers-attack.test.mjs', 'drivers-sweep.test.mjs', 'drivers-random.test.mjs',
   'achievements.test.mjs', 'old-growth.test.mjs',
-  'app-pace.test.mjs', 'loupe.test.mjs', 'setting-explorer.test.mjs',
+  'sound-output.test.mjs', 'app-pace.test.mjs', 'loupe.test.mjs', 'setting-explorer.test.mjs',
   'playback-continuity.test.mjs', 'ground-edits.test.mjs', 'scene-waits.test.mjs',
   'landscape-worker.test.mjs', 'render-13.test.mjs', 'reliefs.test.mjs',
 ]
@@ -110,9 +110,46 @@ export async function testPlan(entry, processes) {
   const separate = named(apart)
   const rest = files.filter((file) => ![first, alone, separate].some((list) => list.includes(file)))
   const divided = first.flatMap(jobsFor)
-  // Deal the short files like cards. Files in one process share the bundles
-  // and catalogs that they load, so do not start a process for each.
-  const hands = Array.from({ length: Math.min(rest.length, 2 * processes) }, () => ({ files: [] }))
-  for (const [i, file] of rest.entries()) hands[i % hands.length].files.push(file)
+  const hands = distribute(rest, processes)
   return { together: [...divided, ...separate.map((file) => ({ files: [file] })), ...hands], alone: alone.map((file) => ({ files: [file] })) }
+}
+
+// Rough relative costs from the Studio and World TAP reports. A new file
+// weighs one. A stale estimate can change order but never coverage.
+const weights = new Map([
+  [16, ['good-places', 'looks', 'release-audit']],
+  [10, ['mixer-stone', 'real-falls', 'deer', 'redwood-view', 'palm-view']],
+  [8, ['sound-output', 'drivers-attack', 'stacks', 'lake-cliff', 'macros', 'simulation']],
+  [6, ['hush', 'lisp-honest', 'sharing', 'tinsel', 'rock-pile', 'bedrock']],
+  [4, ['runner', 'setting-explorer', 'sidechain', 'drivers-sweep', 'random', 'multiband', 'documentation',
+    'scene-switch', 'rock-spray', 'palm-grove', 'layer-clocks', 'palm-room', 'tour-scrub', 'scene-effects', 'cataract']],
+].flatMap(([weight, names]) => names.map(name => [name + '.test.mjs', weight])))
+const cost = file => weights.get(file.split('/').at(-1)) ?? 1
+const weight = job => job.files.reduce((total, file) => total + cost(file), 0)
+
+// Keep the original import order within each process. Files in a process
+// share their imported bundles and catalogs. Pair large suites with small ones.
+export function distribute(files, processes) {
+  const hands = Array.from({ length: Math.min(files.length, 2 * processes) }, () => ({ files: [], load: 0 }))
+  const order = new Map(files.map((file, i) => [file, i]))
+  for (const file of [...files].sort((a, b) => cost(b) - cost(a))) {
+    const hand = hands.reduce((a, b) => a.load <= b.load ? a : b)
+    hand.files.push(file)
+    hand.load += cost(file)
+  }
+  return hands.map(({ files }) => ({ files: files.sort((a, b) => order.get(a) - order.get(b)) }))
+}
+
+/** Share one worker budget across npm test. Each process still belongs to
+ * one group. Only the timed checks have to wait for every other worker. */
+export async function cpuPlan(entries, processes) {
+  if (!entries.length || entries.some(entry => !/^tests\/[-\w./]+\.mjs$/.test(entry)) || new Set(entries).size !== entries.length)
+    throw Error('Specify each CPU test entry once')
+  const plans = await Promise.all(entries.map(entry => testPlan(entry, processes)))
+  const together = plans.flatMap(plan => plan.together)
+  // Redwood uses several workers internally. Start it first so other
+  // workers never sit idle waiting for the whole group to become free.
+  const gallery = job => job.files[0].endsWith('/redwood-view.test.mjs')
+  together.sort((a, b) => Number(gallery(b)) - Number(gallery(a)) || weight(b) - weight(a))
+  return { together, alone: plans.flatMap(plan => plan.alone) }
 }

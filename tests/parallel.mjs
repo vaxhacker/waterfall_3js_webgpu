@@ -6,10 +6,12 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { relative } from 'node:path'
-import { readTap, tapResults } from './tap-output.mjs'
+import { followTap, readTap, tapResults } from './tap-output.mjs'
 import { fileURLToPath } from 'node:url'
-import { limitTestCores } from './cores.mjs'
-import { gpuLanes, nativePlan, runJobs, testPlan } from './test-plan.mjs'
+import { limitTestCores, requireTestSlot } from './cores.mjs'
+import { cpuPlan, gpuLanes, nativePlan, runJobs, testPlan } from './test-plan.mjs'
+
+requireTestSlot()
 
 const totals = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
 const running = new Set()
@@ -59,8 +61,16 @@ async function runJob(job) {
     '--input-type=module', '--eval', job.files.map((file) => `import ${JSON.stringify(`./${file}`)}`).join('\n'),
   ], { stdio: ['ignore', 'pipe', 'inherit'] })
   running.add(child)
-  const [output, [code, signal]] = await Promise.all([readTap(child.stdout), once(child, 'close')])
+  const start = performance.now()
+  const label = job.files.length > 1 ? job.files[0] + ' and ' + (job.files.length - 1) + ' more' : job.files[0]
+  console.log(`# Worker ${child.pid} started ${label}`)
+  const progress = followTap(child.stdout, (count, line) => {
+    const seconds = Math.round((performance.now() - start) / 1000)
+    console.log(`# Worker ${child.pid} · ${count} results in ${seconds}s · ${line}`)
+  })
+  const [output, [code, signal]] = await Promise.all([readTap(progress), once(child, 'close')])
   running.delete(child)
+  console.log(`# Worker ${child.pid} finished in ${Math.round(performance.now() - start)} ms`)
   report(job, output, code, signal)
 }
 
@@ -75,7 +85,9 @@ async function runEntry(entry) {
   const native = entry === '--gpu'
   const budget = limitTestCores()
   const processes = native ? gpuLanes() : budget
-  const { together, alone } = native ? nativePlan(process.argv.slice(3)) : await testPlan(entry, processes)
+  const rest = process.argv.slice(3)
+  const { together, alone } = native ? nativePlan(rest)
+    : entry === '--cpu' ? await cpuPlan(rest, processes) : await testPlan(entry, processes)
   console.log('TAP version 13')
   await runJobs(together, processes, runJob)
   await runJobs(alone, 1, runJob)
@@ -90,7 +102,16 @@ const [, program, entry] = process.argv
 const { NODE_TEST_CONTEXT, CASCADE_DAWN, CASCADE_AUDIO_BROWSER } = process.env
 const inTurn = NODE_TEST_CONTEXT || CASCADE_DAWN || CASCADE_AUDIO_BROWSER || process.execArgv.some((flag) => flag.startsWith('--test'))
 if (program === self) {
-  if (entry) runEntry(entry)
+  if (entry === '--cpu' && inTurn) {
+    // Native and browser environments own their devices. Preserve the
+    // separate serial processes even when a preceding group has failed.
+    const entries = process.argv.slice(3)
+    if (!entries.length) throw Error('No CPU suites specified')
+    for (const group of entries) {
+      const { status } = spawnSync(process.execPath, [...process.execArgv, group], { stdio: 'inherit' })
+      if (status !== 0) process.exitCode = status ?? 1
+    }
+  } else if (entry) runEntry(entry)
 } else if (program && !inTurn) {
   // An await here would let the entry's other imports start. Block instead,
   // and leave before they run every test again.

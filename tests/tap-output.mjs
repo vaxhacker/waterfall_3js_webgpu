@@ -59,3 +59,30 @@ export function* tapResults({ path }) {
     closeSync(fd)
   }
 }
+
+// Keep the original stream intact. One failed worker used to stay silent
+// while the other 30+ files in its process ran. Bound the preview even if
+// the next chunk is part of a many-megabyte diagnostic with no newline.
+export async function* followTap(stream, report) {
+  const line = Buffer.alloc(512)
+  let length = 0, count = 0
+  function finish() {
+    const text = line.toString('utf8', 0, length)
+    length = 0
+    if (!/^(?:not )?ok \d+\b/.test(text) || text.endsWith(' # SKIP test name does not match pattern')) return
+    count++
+    if (text.startsWith('not ok ') || count % 50 === 0) report(count, text)
+  }
+  for await (const chunk of stream) {
+    for (let start = 0; start < chunk.length;) {
+      const end = chunk.indexOf(10, start)
+      const stop = end < 0 ? chunk.length : end
+      if (length < line.length) length += chunk.copy(line, length, start, Math.min(stop, start + line.length - length))
+      if (end < 0) break
+      finish()
+      start = end + 1
+    }
+    yield chunk
+  }
+  if (length) finish()
+}
