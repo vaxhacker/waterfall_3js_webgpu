@@ -2565,12 +2565,4 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['polish', 'shore', 'ripples', 'white', 'shade', 'lowsun', 'grade', 'glow'],
     'breath', { white: 'balance', shore: 'bubbles', shade: 'hall' },
   ),
-  'A Window in the Wash': cast(
-    ['shoal', 'reef', 'see', 'fan', 'flow', 'shade', 'sunhour', 'glow'],
-    'orbit', { flow: 'surge', see: 'bubbles', shade: 'distance' },
-  ),
-  'The Maze Below': cast(
-    ['stone', 'see', 'ripples', 'crest', 'shade', 'sunhour', 'grade', 'glow'],
-    'duet', { crest: 'balance', see: 'bubbles', shade: 'hall' },
-  ),
 }

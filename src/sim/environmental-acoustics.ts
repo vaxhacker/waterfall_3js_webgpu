@@ -112,7 +112,6 @@ function materialLoss(s: Settings) {
     case 'Mossy basalt':
     case 'Sandstone':
     case 'Travertine':
-    case 'Coral reef':
       return 0.21
     default:
       return 0.08

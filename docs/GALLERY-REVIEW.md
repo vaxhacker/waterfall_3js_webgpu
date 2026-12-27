@@ -41,7 +41,7 @@ A run loads the full texture array and the 8K sky before the first image. It fol
 Use the same camera and simulation time for each surface. The native gallery loads the selected surface maps before taking the picture. Use a hyphen for each space in a surface or preset name.
 
 ```sh
-node tests/gallery-native.mjs --indices=0 --width=1536 --quality=Ultra --tag=stones --variations=base,bed:Travertine,bed:Rose-granite,bed:Malachite,bed:Blue-agate,bed:Rippled-sand,bed:Shell-beach,bed:Coral-reef
+node tests/gallery-native.mjs --indices=0 --width=1536 --quality=Ultra --tag=stones --variations=base,bed:Travertine,bed:Rose-granite,bed:Malachite,bed:Blue-agate,bed:Rippled-sand,bed:Shell-beach
 node tests/gallery-native.mjs --indices=0 --tag=textures --variations=texture:Dry-canvas,texture:Lavender-mist,texture:Gilt-ruins,texture:Ash-valley,texture:Mosaic,texture:Megalith,texture:Arcade-dusk,texture:High-resolution
 ```
 

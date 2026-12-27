@@ -38,14 +38,7 @@
     "bed": "Shell beach", "rock": "shell_floor_01",
     "patches": [
       { "name": "shell_floor_01_diff_1k", "x": 0, "y": 0, "side": 1024 },
-      { "name": "strandline", "x": 155, "y": 257, "side": 264 }
-    ]
-  },
-  {
-    "bed": "Coral reef", "rock": "coral_ground_02",
-    "patches": [
-      { "name": "coral_ground_02_diff_1k", "x": 0, "y": 0, "side": 1024 },
-      { "name": "molasses-reef", "x": 319, "y": 285, "side": 297 }
+      { "name": "noosa-shells", "x": 120, "y": 0, "side": 720 }
     ]
   }
 ]

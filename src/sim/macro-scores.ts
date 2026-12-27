@@ -678,6 +678,4 @@ export const scores: Readonly<Record<string, Score>> = {
   'Each Grain Casts a Shadow': ['Edge of the shadow', 1, 5, -3, 7, 4, 2, -6, 8],
   'The Last High Tide': ['Last reach of foam', 2, 1, -4, 3, 7, 6, -5, 8],
   'Pink Half Moons': ['Wet shell glint', 1, 3, -6, 2, 7, 4, -5, 8],
-  'A Window in the Wash': ['The school turns', 1, 3, -4, 2, 6, 5, -7, 8],
-  'The Maze Below': ['Read the reef', 2, 5, -6, 3, 1, 7, -4, 8],
 }

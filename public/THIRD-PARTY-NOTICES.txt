@@ -164,18 +164,12 @@ https://creativecommons.org/licenses/by/2.0
 Shell Floor 01 by Rob Tuytel, CC0
 https://polyhaven.com/a/shell_floor_01
 shell_floor_01_diff_1k.jpg
-strandline.jpg — PikiWiki Israel 36482 Architechture and Texture.jpg
-faigi glikman, CC BY 2.5
-https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_36482_Architechture_and_Texture.jpg
-https://creativecommons.org/licenses/by/2.5
-
-Coral Ground 02 by Rob Tuytel, CC0
-https://polyhaven.com/a/coral_ground_02
-coral_ground_02_diff_1k.jpg
-molasses-reef.jpg — Brain coral 1 Molasses Reef 20080309.jpg
-Jstuby, CC0
-https://commons.wikimedia.org/wiki/File:Brain_coral_1_Molasses_Reef_20080309.jpg
-https://creativecommons.org/publicdomain/zero/1.0/deed.en
+noosa-shells.jpg — Shells on Noosa North Shore beach, Queensland, 2026, 01.jpg
+Chris Olszewski, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Shells_on_Noosa_North_Shore_beach,_Queensland,_2026,_01.jpg
+https://creativecommons.org/licenses/by-sa/4.0
+The photograph is included unchanged. Its square crop, color adjustments
+and blend with the CC0 shell floor are also available under CC BY-SA 4.0.
 
 Rock Face 03 by Dario Barresi and Rico Cilliers, Poly Haven. CC0.
 https://polyhaven.com/a/rock_face_03

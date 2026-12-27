@@ -955,8 +955,7 @@ test('surface tours pair each wide view with a sharp material study', () => {
     for (const key of ['frameX', 'frameY', 'frameZ', 'frameYaw', 'framePitch', 'frameRadius', 'fov', 'terrainSeed', 'sun', 'elevation'])
       assert.equal(stones[i][key], stones[i + 1][key], key)
   }
-  const [sand, beach, reef] = studies('Where the Tide Turns', ['Rippled sand', 'Shell beach', 'Coral reef'])
-  assert.ok(sand.wetness < beach.wetness && beach.wetness < reef.wetness)
-  assert.equal(reef.fish, 0)
-  assert.ok(reef.framePitch > 70)
+  const [sand, beach] = studies('Where the Tide Turns', ['Rippled sand', 'Shell beach'])
+  assert.ok(sand.wetness < beach.wetness)
+  assert.ok(beach.framePitch > sand.framePitch)
 })

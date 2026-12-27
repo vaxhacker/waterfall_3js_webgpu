@@ -375,13 +375,14 @@ test('only selected minerals load, and each one keeps both photos through a diss
     assert.equal(stream.mineralView('Malachite'), green)
     assert.equal(copies.length, 20)
     assert.equal(new Set(files).size, 17)
-    const coast = ['Rippled sand', 'Shell beach', 'Coral reef']
+    const coast = ['Rippled sand', 'Shell beach']
     await load(...coast, 'Sand', 'Malachite')
     assert.equal(stream.mineralView('Sand'), undefined)
     assert.equal(stream.mineralView('Malachite'), green)
     for (const bed of coast) assert.deepEqual(stream.mineralView(bed).texture.size, [512, 512, 5])
-    assert.equal(copies.length, 35)
-    assert.equal(new Set(files).size, 32)
+    assert.equal(copies.length, 30)
+    assert.equal(new Set(files).size, 27)
+    assert.ok(files.includes('minerals/noosa-shells.jpg'))
     assert.equal(stream.mask, 0)
     assert.equal(open.size, 0)
   } finally {
