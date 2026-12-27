@@ -2652,7 +2652,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.guidance = ''
     const fromExplorer = this.explorerOpen && this.foreground === 'explorer'
     this.fromExplorer = fromExplorer
+    const unchanged = this.windows.watchFocus()
     return this.jumps.run(place, async (current) => {
+      if (!unchanged()) return ringJump(false)
       ringJump(fromExplorer)
       try {
         await go(current)

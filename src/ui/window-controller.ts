@@ -52,6 +52,13 @@ export class WindowController {
     return this.isOpen(foreground) ? foreground : this.next
   }
 
+  /** A queued command may wait for an earlier visit before it can even
+   * start. Keep the user's choice if they took the keyboard meanwhile. */
+  watchFocus() {
+    const turn = this.turn
+    return () => this.turn === turn
+  }
+
   /** A pointer can choose a control inside the window that is still
    * unfolding. Its own programmatic focus on the title is not a new choice. */
   raise(id: string, source: 'pointer' | 'focus' = 'focus') {

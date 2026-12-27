@@ -163,6 +163,20 @@ test('raising another window wins over a slow expansion even after returning to 
   assert.deepEqual(events, ['open explorer', 'open designer'], 'changing focus leaves both windows open')
 })
 
+test('a queued command loses its turn to a pointer, but not to the title taking focus', async () => {
+  const { windows, panel } = desk()
+  panel('mixer')
+  await windows.show('mixer')
+  const unchanged = windows.watchFocus()
+  windows.raise('mixer', 'focus')
+  assert.ok(unchanged())
+  windows.raise('mixer', 'pointer')
+  assert.equal(unchanged(), false)
+  const again = windows.watchFocus()
+  windows.toggle('mixer', false)
+  assert.equal(again(), false)
+})
+
 test('tour and session changes keep Escape aligned without launching or taking focus', async () => {
   const { windows, events, host } = desk()
   windows.setVisible('input', true)

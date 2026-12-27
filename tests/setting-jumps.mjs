@@ -276,7 +276,11 @@ export async function checkWindowActivation(browser) {
         const prototype = customElements.get('studio-window').prototype
         const expand = prototype.expand
         const wrong = []
-        for (const [id, stay] of [['designer', false], ['mixer', false], ['mixer', true]]) {
+        const visits = [
+          ['designer', false], ['mixer', false], ['mixer', true],
+          ['mixer', false, true], ['mixer', true, true],
+        ]
+        for (const [id, stay, queued] of visits) {
           let release, paused = false, opened = false
           const held = new Promise(resolve => { release = resolve })
           prototype.expand = async function (...args) {
@@ -291,6 +295,8 @@ export async function checkWindowActivation(browser) {
             await app.updateComplete
             await new Promise(requestAnimationFrame)
             if (!paused) wrong.push(`${id} never began unfolding`)
+            // The same click must retire a second command still in the queue.
+            const next = queued ? app.openStudio(id, () => { opened = true }) : undefined
             // Also exercise a click in the loading window itself. That
             // choice of control takes precedence over its title bar.
             const target = stay ? app.shadowRoot.querySelector(`#${id}`) : explorer
@@ -299,7 +305,7 @@ export async function checkWindowActivation(browser) {
             control.focus()
             if (app.foreground !== target.id) wrong.push(`could not raise ${target.id}`)
             release()
-            await request
+            await Promise.all([request, next])
             if (app.foreground !== target.id || target.shadowRoot.activeElement !== control)
               wrong.push(`${id} reclaimed the keyboard from ${target.id}`)
             if (opened) wrong.push(`${id} ran the old editor command`)
