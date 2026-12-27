@@ -253,8 +253,9 @@ export class AppFolders extends LitElement {
   }
 
   protected override render() {
-    // Only seed a new editor. Preview and bank updates must not replace its edits.
-    if (this.draft) return html`<app-folder-editor .draft=${guard([this.draft], () => this.draft)} .editing=${!!this.original}
+    // The editor owns unsaved changes. Pass the starting folder only when it changes.
+    const draft = this.draft
+    if (draft) return html`<app-folder-editor .draft=${guard([draft], () => draft)} .editing=${!!this.original}
       .message=${this.message} .banks=${this.banks} @cancel-folder=${() => { this.draft = undefined; this.message = undefined }}
       @save-folder=${(e: CustomEvent<Collection | null>) => this.save(this.original, e.detail)}></app-folder-editor>`
     return html`<nav data-no-tips aria-label="App folders" @keydown=${this.navigate}>
