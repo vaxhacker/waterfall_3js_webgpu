@@ -24,8 +24,15 @@ studio-glass[active] ~ studio-window:not([folded]) {
   --window-filter: none;
 }
 /* A single scene blur cannot obscure the text on the window below. */
-studio-glass[active][layered] ~ studio-window:not([folded]) {
+studio-glass[active]:where([layered]) ~ studio-window:not([folded]) {
   --stack-bar: hsl(var(--tint) 10% / var(--opacity));
+}
+/* On a phone the window can overlap the toolbar even when it is the
+   only window. The shared scene sample does not include toolbar text. */
+@media (max-width: 810px), (max-height: 550px) {
+  studio-glass[active] ~ studio-window:not([folded]) {
+    --stack-bar: hsl(var(--tint) 10%);
+  }
 }
 studio-glass[active] ~ studio-window[covered]:not([front]) {
   visibility: hidden;

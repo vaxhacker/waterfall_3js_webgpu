@@ -116,6 +116,14 @@ const windowTitles = bench(async (fixture, page) => {
   const glass = fixture.locator('studio-glass')
   assert.ok(await bar.isVisible())
   assert.match(await color(), /^rgb\(/, 'the toolbar must not show through a single phone title')
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+  })
+  assert.ok(await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches))
+  assert.match(await color(), /^rgb\(/)
+  await session.send('Emulation.setEmulatedMedia', { features: [] })
+  await session.detach()
   await glass.evaluate(el => el.setAttribute('layered', ''))
   assert.match(await color(), /^rgb\(/, 'the title stays solid with another window underneath')
   await mixer.evaluate(el => el.style.setProperty('--desk-bar', '#234567'))
