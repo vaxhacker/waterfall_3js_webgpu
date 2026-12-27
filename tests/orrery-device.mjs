@@ -355,6 +355,49 @@ async function checkOwnership(page) {
   assert.deepEqual(await o.held(), ['sun'])
   await page.keyboard.up('ArrowRight')
   assert.deepEqual(await o.held(), [])
+
+  // The ring keeps the keyboard across a cut. Only a new press can turn it.
+  const ring = await o.dial.locator('.ring').elementHandle()
+  await ring.focus()
+  await page.keyboard.down('ArrowRight')
+  try {
+    assert.deepEqual(await o.held(), ['sun'])
+    await o.writes()
+    await o.host.evaluate(el => { el.scene = {} })
+    assert.ok(await ring.evaluate(input => input.isConnected && input.matches(':focus')))
+    assert.deepEqual(await o.held(), [])
+    await page.keyboard.down('ArrowRight')
+    assert.deepEqual(await o.writes(), [])
+  } finally { await page.keyboard.up('ArrowRight') }
+  const sun = await o.read('sun')
+  await page.keyboard.press('ArrowRight')
+  assert.deepEqual(await o.writes(), [{ sun: Number((sun + .1).toFixed(1)) }])
+
+  // A late native input on the same range cannot carry a drag into a new sky.
+  const hub = await center(ring), r = hub.width * .44
+  await ring.evaluate(input => input.addEventListener('pointerdown', e => { input.pointer = e.pointerId }, { once: true }))
+  await page.mouse.move(hub.x, hub.y - r)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(hub.x + r, hub.y)
+    assert.ok(await ring.evaluate(input => input.hasPointerCapture(input.pointer)))
+    assert.deepEqual(await o.held(), ['sun'])
+    await o.writes()
+    await o.host.evaluate(el => {
+      el.scene = {}
+      el.settings = { ...el.settings, sun: 60 }
+    })
+    assert.deepEqual(await o.held(), [])
+    assert.deepEqual(await ring.evaluate(input => {
+      input.valueAsNumber = -90
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      return [input.isConnected, input.hasPointerCapture(input.pointer), Number(input.valueAsNumber.toFixed(3))]
+    }), [true, false, 60])
+    await page.mouse.move(hub.x, hub.y + r)
+  } finally { await page.mouse.up() }
+  assert.deepEqual(await o.writes(), [])
+  await ring.dispose()
+
   await button.focus()
   await page.keyboard.down('ArrowRight')
   assert.deepEqual(await o.held(), ['sun'])

@@ -207,6 +207,10 @@ export class OrreryDial extends ConsoleControl {
   }
   protected override willUpdate(changed: PropertyValues) {
     super.willUpdate(changed)
+    if (this.hasUpdated && changed.has('scene')) {
+      this.settle.stop()
+      this.removeAttribute('near')
+    }
     // Picking a body is itself the first step of a drag. An unrelated
     // selection, for example a jump from Search, must release the old one.
     if (changed.has('selected') && this.grab && this.selected !== this.grab.body) this.retire()
