@@ -360,12 +360,7 @@ export class SettingsExplorer extends SettingsPanel {
       const next = this.tree
       const scrolled = next?.closest('.scroll')
       if (this.current !== place.current) await next?.showNode(this.current)
-      else if (scrolled && place.anchor) {
-        // The one-column “All controls together” row becomes its parent
-        // folder when the controls move to a separate pane.
-        const { id, top } = place.anchor
-        await next?.restore(scrolled, { id: shape !== 'one' && id.endsWith('#') ? id.slice(0, -1) : id, top })
-      }
+      else if (scrolled && place.anchor) await next?.restore(scrolled, place.anchor)
     })
   }
   /** Work out the branches, where we are in them, and what to list. */
