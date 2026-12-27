@@ -19,6 +19,7 @@ export class SettingBrief extends FeedReader {
   /** Leave the value out, for example beside a control that has it. */
   declare valueless: boolean
   declare private shown: string
+  private lastField?: Field
   private value: unknown
   private text = ''
   private changed = false
@@ -32,9 +33,10 @@ export class SettingBrief extends FeedReader {
   }
   protected read() {
     const { feed, field } = this
-    if (!feed.settings || !feed.base) return
+    if (!field || !feed.settings || !feed.base) return
     const value = feed.settings[field]
-    if (value !== this.value || !this.text) {
+    if (field !== this.lastField || value !== this.value) {
+      this.lastField = field
       this.value = value
       this.text = valueText(field, value)
     }
@@ -43,11 +45,6 @@ export class SettingBrief extends FeedReader {
     this.mask = feed.base.routes[field as Parameter] ?? 0
     // Most frames move a value by less than the text can show.
     this.shown = `${this.text}|${this.changed}|${this.pinned}|${this.mask}`
-  }
-  protected override willUpdate() {
-    // The same row can be given another setting.
-    this.text = ''
-    this.read()
   }
   protected override render() {
     const { changed, pinned, mask, text } = this
@@ -73,9 +70,6 @@ export class FolderBrief extends FeedReader {
 
   protected read() {
     this.total = this.feed.inside.get(this.folder) ?? 0
-  }
-  protected override willUpdate() {
-    this.read()
   }
   protected override render() {
     const { total } = this

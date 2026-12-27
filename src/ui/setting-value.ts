@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { live } from 'lit/directives/live.js'
 import { isMacro } from '../sim/macro-dials'
 import { macroLabel } from '../sim/macros'
@@ -32,7 +33,7 @@ export class SettingValue extends FeedReader {
 
   protected read() {
     const { base, settings } = this.feed
-    if (!base || !settings) return
+    if (!this.field || !base || !settings) return
     const value = settings[this.field]
     if (this.base === base && this.value === value) return
     this.base = base
@@ -56,11 +57,12 @@ export class SettingValue extends FeedReader {
   }
 
   protected override render() {
-    const { field, feed: { base, settings } } = this
-    if (!base || !settings) return nothing
+    const { field, feed } = this
+    if (!field || !feed?.base || !feed.settings) return nothing
+    const { base, settings } = feed
     const name = isMacro(field) ? macroLabel(base, field) : settingLabel(field)
     const label = this.alias || name
-    return html`${this.bare ? nothing : html`<span title=${name}>${label}</span>`}${this.editor(field, label, base, settings)}`
+    return html`${this.bare ? nothing : html`<span title=${name}>${label}</span>`}${keyed(feed, this.editor(field, label, base, settings))}`
   }
 }
 customElements.define('setting-value', SettingValue)

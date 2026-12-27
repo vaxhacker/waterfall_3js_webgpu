@@ -57,6 +57,7 @@ const bundle = async () => (await build({
       import {Devices} from './src/controls/devices'
       import {openBodies} from './src/ui/tree-view'
       import {SettingTree} from './src/ui/setting-tree'
+      import {SettingFeed} from './src/ui/setting-feed'
       import {folderPieces} from './src/ui/scene-folders'
       import {LoadedScenes} from './src/ui/loaded-scenes'
       import {settingLocations} from './src/ui/setting-locations'
@@ -74,7 +75,7 @@ const bundle = async () => (await build({
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
       window.model={CameraRig,sceneJSON,restoreScene,readShare,Devices,recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
-      Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry})
+      Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry,SettingFeed})
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
@@ -1286,6 +1287,47 @@ const counting = () => {
   return n
 }
 
+// A shared field can move to a new feed without carrying an edit or
+// subscribing twice. It also works outside either Explorer window.
+async function standaloneValue(page) {
+  await page.evaluate(async () => {
+    const feed = flow => {
+      const data = new model.SettingFeed()
+      const base = { ...model.defaults, flow }
+      data.publish({ base, settings: base })
+      return data
+    }
+    const keys = new model.Devices(() => {}).explorer
+    const field = mount('setting-value', { field: 'flow', editKey: keys.actionFor }, ['tune'])
+    await settle(field)
+    field.feed = feed(3)
+    field.nextFeed = feed(7)
+    await settle(field)
+  })
+  const row = page.locator('setting-value')
+  const input = row.getByRole('textbox',{name:'Flow rate'})
+  await input.fill('2.75')
+  await row.evaluate(async field => {
+    field.feed = field.nextFeed
+    await settle(field)
+  })
+  assert.equal(await input.inputValue(), '7 m³/s')
+  assert.deepEqual(await row.evaluate(field => field.heard), [])
+  await row.evaluate(async field => {
+    const feed = field.feed
+    field.remove()
+    const base = { ...feed.base, flow: 11 }
+    feed.publish({ base, settings: base })
+    document.querySelector('main').append(field)
+    await settle(field)
+  })
+  assert.equal(await input.inputValue(), '11 m³/s')
+  await input.fill('2.75')
+  await input.press('Enter')
+  assert.deepEqual(await row.evaluate(field => field.heard), [['tune',{flow:2.75}]])
+  await row.evaluate(el => el.remove())
+}
+
 async function panelControls(page) {
   const x = page.locator('settings-explorer')
   await page.evaluate(async () => {
@@ -1314,7 +1356,7 @@ async function panelControls(page) {
     else if (path === '~favorites') await entry.press('F6')
     else {
       await entry.locator('> .row').click({button:'right'})
-      await x.locator('.folder-menu').getByRole('button',{name:/Open as compact panel/}).click()
+      await x.locator('.folder-menu').getByRole('menuitem',{name:/Open as compact panel/}).click()
     }
     await x.waitFor({state:'hidden'})
     await panel.getByRole('textbox',{name:'Flow rate', exact:true}).waitFor()
@@ -1352,7 +1394,9 @@ async function panelControls(page) {
   assert.equal(await input(list).evaluate(el => el.matches(':focus')), false)
   assert.equal(await input(list).inputValue(), '12.75 m³/s')
   await x.evaluate(el => { el.style.width = '380px' })
-  const narrow = x.locator('[data-id="~shared › water#flow"]')
+  // Both layouts use the same row id. Wait for the resize observer to
+  // replace the desktop tree before starting an edit in its mobile peer.
+  const narrow = x.locator('[data-shape="one"] [data-id="~shared › water#flow"]')
   await input(narrow).fill('9.5')
   await input(narrow).press('Tab')
   assert.equal(await value(), 9.5, 'a field in the tree commits on Tab')
@@ -1385,8 +1429,19 @@ async function panelControls(page) {
   await panel.waitFor()
   await panel.locator('.handle').press('F8')
   await panel.waitFor({state:'detached'})
+  const water = x.locator('[role=treeitem][data-id="~shared › water"]')
+  const menu = x.getByRole('menu', { name: 'Folder actions' })
+  await water.press('Shift+F10')
+  await menu.waitFor()
+  await page.keyboard.press('End')
+  assert.ok(await menu.getByRole('menuitem',{name:'Close'}).evaluate(el => el.matches(':focus')))
+  await page.keyboard.press('Escape')
+  assert.ok(await menu.isVisible(), 'a context menu obeys the remapped cancel shortcut')
+  await page.keyboard.press('F8')
+  await menu.waitFor({state:'detached'})
+  assert.ok(await water.evaluate(el => el.matches(':focus')))
   await x.getByRole('button',{name:'Folder actions'}).click()
-  await x.getByRole('button',{name:/Open in new window/}).click()
+  await x.getByRole('menuitem',{name:/Open in new window/}).click()
   await panel.waitFor()
   await x.evaluate(el => place(el,'~shared › light',['~shared']))
   await panelButton.click()
@@ -1458,7 +1513,7 @@ async function folderControls(page) {
   assert.deepEqual(shared, [])
   assert.deepEqual(mine[0].links.map(l=>l.key), ['flow','lip','plunge'])
   await row('Water study').click({button:'right'})
-  await page.getByRole('button',{name:'Copy to scene'}).click()
+  await page.getByRole('menuitem',{name:'Copy to scene'}).click()
   const copied = (await state())[1]
   assert.deepEqual(copied[0].links, mine[0].links)
   assert.notEqual(copied[0].id,mine[0].id)
@@ -1492,6 +1547,11 @@ async function folderControls(page) {
   await x.getByRole('button',{name:'Copy',exact:true}).click()
   await sub.press('Control+v')
   assert.deepEqual((await state())[1][1].links.map(l => l.key), ['flow','lip'])
+  await target.locator('> .row').click()
+  await link('plunge').locator('.label').click({button:'right'})
+  await x.getByRole('menuitem',{name:'Add to folder…'}).click()
+  await x.getByRole('menu', {name:'Add to folder'}).getByRole('menuitem',{name:'Scene › Subfolder'}).click()
+  assert.deepEqual((await state())[1][1].links.map(l => l.key), ['flow','lip','plunge'])
   await target.locator('> .row').click()
   await link('plunge').dragTo(link('flow'))
   assert.deepEqual((await state())[1][0].links.map(l=>l.key), ['plunge','flow','lip'])
@@ -1550,7 +1610,7 @@ async function recentControls(page) {
   assert.equal(await recent.locator('button, setting-jump, control-path').count(), 0)
   assert.equal(await extra.count(), 0)
   await recent.getByText('Intensity', { exact: true }).click({ button: 'right' })
-  await x.getByRole('button', { name: /Remove from Recent/ }).click()
+  await x.getByRole('menuitem', { name: /Remove from Recent/ }).click()
   assert.deepEqual(await page.evaluate(() => model.recentSettings.read().keys), [])
   await page.evaluate(() => { localStorage.clear(); explorer().remove() })
 }
@@ -2212,6 +2272,7 @@ export async function checkExplorer(browser) {
   const code = await bundle()
   const errors = []
   const page = await open(browser, code, errors)
+  await standaloneValue(page)
   await folderControls(page)
   await panelControls(page)
   await recentControls(page)
@@ -2249,6 +2310,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const errors = []
       const page = await open(browser, await bundle(), errors, { viewport: { width: 1000, height: 780 } })
       page.on('pageerror', e => console.error(e.message))
+      await standaloneValue(page)
       await recentControls(page)
       await folderControls(page)
       await panelControls(page)

@@ -166,40 +166,17 @@ tag-editor {
   align-items: center;
   gap: 5px;
 }
-.folder-bar button, .folder-menu button {
+.folder-bar button {
   border: var(--ui-stroke);
   padding: 4px 8px;
   min-height: 30px;
   font-size: var(--ui-detail);
 }
 @media (pointer: coarse) {
-  .folder-bar button, .folder-menu button { min-height: 40px; }
+  .folder-bar button { min-height: 40px; }
 }
 .folder-bar button:first-child, .folder-bar[role=status] button { color: var(--aqua); }
-.folder-menu {
-  position: fixed;
-  display: none;
-  inset: auto;
-  margin: 0;
-  padding: 5px;
-  border: var(--ui-stroke);
-  border-radius: 9px;
-  width: min(224px, 94vw);
-  max-height: 78dvh;
-  overflow: auto;
-  background: var(--window-bg, #192e32);
-  color: #effffc;
-  box-shadow: 0 6px 26px #0007;
-}
-.folder-menu:popover-open { display: grid; }
-.folder-menu button {
-  justify-content: space-between;
-  overflow-wrap: anywhere;
-  text-align: start;
-  gap: 6px;
-  border-color: transparent;
-}
-.folder-menu button:is(:hover,:focus) { background: #ffffff1f; }
+.folder-menu { display: contents; }
 .folder-picker { overflow: auto; max-height: 30dvh; overscroll-behavior: contain; }
 .instructions { overflow-wrap: anywhere; margin: 0; max-height: 14vh; overflow: auto; }
 .ownership, .instructions { font-size: var(--ui-detail); color: var(--ui-muted); }

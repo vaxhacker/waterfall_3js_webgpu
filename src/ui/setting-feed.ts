@@ -31,17 +31,29 @@ export class SettingFeed {
 export abstract class FeedReader extends LitElement {
   static override properties: PropertyDeclarations = { feed: { attribute: false } }
   declare feed: SettingFeed
-  private stop?: (() => void) | undefined
+  private source: SettingFeed | undefined
+  private stop: (() => void) | undefined
 
   /** Look at the feed, and ask for an update only if something shows. */
   protected abstract read(): void
   override connectedCallback() {
     super.connectedCallback()
-    this.stop = this.feed.read(() => this.read())
-    this.read()
+    if (this.hasUpdated) this.requestUpdate()
+  }
+  protected override willUpdate() {
+    if (!this.isConnected) return
+    // A list may reuse its DOM when its owner supplies another feed.
+    if (this.source !== this.feed) {
+      this.stop?.()
+      this.source = this.feed
+      this.stop = this.feed?.read(() => this.read())
+    }
+    if (this.feed) this.read()
   }
   override disconnectedCallback() {
     this.stop?.()
+    this.source = undefined
+    this.stop = undefined
     super.disconnectedCallback()
   }
 }

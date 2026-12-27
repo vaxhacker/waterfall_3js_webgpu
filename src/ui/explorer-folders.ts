@@ -1,9 +1,11 @@
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from 'lit'
-import { ref } from 'lit/directives/ref.js'
+import { createRef, ref } from 'lit/directives/ref.js'
 import type { Devices } from '../controls/devices'
 import { explorerCommands, ExplorerKeys, type ExplorerAction } from '../controls/explorer-keys'
 import { folderText, readFolders, type ControlFolder, type Folders } from '../sim/control-folders'
 import type { Settings } from '../sim/settings'
+import type { Action } from './action-menu'
+import './action-menu'
 import { settingLabel } from './catalog'
 import type { Field } from './fields'
 import './parameter-picker'
@@ -43,6 +45,7 @@ export class ExplorerFolders implements ReactiveController {
   private dragging: Clip | undefined
   private over: HTMLElement | undefined
   private menu: Menu | undefined
+  private readonly file = createRef<HTMLInputElement>()
   private edit: Edit | undefined
   private marked: string[] = []
   private message = ''
@@ -89,13 +92,11 @@ export class ExplorerFolders implements ReactiveController {
   hostConnected() {
     emit(this.host, 'get-bindings', (device: Devices) => { this.devices = device; this.keys = device.explorer })
     window.addEventListener('storage', this.load)
-    window.addEventListener('pointerdown', this.outside, true)
     if (!this.memory) this.mine = personalFolders()
   }
   hostDisconnected() {
     clearTimeout(this.timer)
     window.removeEventListener('storage', this.load)
-    window.removeEventListener('pointerdown', this.outside, true)
     this.edit = this.menu = undefined
     this.message = ''
     this.endDrag()
@@ -104,12 +105,6 @@ export class ExplorerFolders implements ReactiveController {
     if ((e.key === storage || !e.key) && !this.memory) {
       this.mine = personalFolders()
       this.edit = undefined
-      this.host.requestUpdate()
-    }
-  }
-  private readonly outside = (e: Event) => {
-    if (this.menu && !e.composedPath().some(el => el instanceof HTMLElement && el.matches('.folder-menu'))) {
-      this.menu = undefined
       this.host.requestUpdate()
     }
   }
@@ -353,7 +348,6 @@ export class ExplorerFolders implements ReactiveController {
       if (action === 'create') return this.begin(at, true)
       if (action === 'rename') return this.begin(at)
       if (action === 'panel' || action === 'window') return this.openPanel(at, action === 'window')
-      if (action === 'menu') return this.open(at)
       if (action === 'select') {
         this.refreshRows()
         this.marked = this.group(at)
@@ -413,7 +407,14 @@ export class ExplorerFolders implements ReactiveController {
     }
     e.stopPropagation()
     e.preventDefault()
-    if (!e.repeat) this.command(action, this.menu?.at || this.target(e) || this.current())
+    if (e.repeat) return
+    const at = this.menu?.at || this.target(e) || this.current()
+    if (action === 'menu') {
+      const box = el.getBoundingClientRect()
+      return this.open(at, box.left + 12, box.bottom)
+    }
+    if (action === 'cancel' && this.menu) return this.dismissMenu(at)
+    this.command(action, at)
   }
   private readonly startDrag = (event: DragEvent) => {
     const target = event.composedPath()[0]
@@ -458,72 +459,71 @@ export class ExplorerFolders implements ReactiveController {
     event.stopPropagation()
     this.open(at, event.clientX, event.clientY)
   }
-  private open(at: string, x?: number, y?: number) {
-    const b = this.host.getBoundingClientRect()
+  private open(at: string, x: number, y: number) {
     if (!this.marked.includes(at)) { this.marked = []; this.refreshRows() }
-    this.menu = { at, x: x ?? b.left + 12, y: y ?? b.top + 42 }
+    this.menu = { at, x, y }
     this.host.requestUpdate()
   }
-  private readonly position = (element?: Element) => {
-    const menu = this.menu
-    if (!menu || !(element instanceof HTMLElement)) return
-    void this.host.updateComplete.then(() => {
-      if (!element.isConnected || !this.menu) return
-      element.showPopover()
-      element.style.left = Math.max(6, Math.min(menu.x, innerWidth - element.offsetWidth - 8)) + 'px'
-      element.style.top = Math.max(6, Math.min(menu.y, innerHeight - element.offsetHeight - 8)) + 'px'
-      element.querySelector('button')?.focus({ preventScroll: true })
-    })
+  private dismissMenu(focus?: string) {
+    this.menu = undefined
+    this.host.requestUpdate()
+    if (focus) void this.treeFor(focus)?.focusNode(focus)
   }
   private popup(menu: Menu) {
     const { at } = menu
     const scope = owner(at)
     const folder = this.folder(at)
     const field = shortcut(at)
-    const button = (action: ExplorerAction, label: string = explorerCommands[action][0]) => html`<button @click=${() => this.command(action, at)}>
-      ${label} <small>${this.keys.layout[action]}</small></button>`
-    const other = scope === 'mine' ? 'shared' : 'mine'
-    const destinations = (to: Scope) => this.list(to).map(f => {
-      const path = folderPath(to, this.list(to), f.id)
-      return html`<button @click=${() => this.run(() => {
-        this.menu = undefined
-        this.pasteAt(path, this.take(at))
-      })}>${to === 'mine' ? 'My folders' : 'Scene'} › ${f.name}</button>`
-    })
-    return html`<div class="folder-menu" popover="manual" ${ref(this.position)}>
-      ${menu.picker ? html`<small>Add to folder</small>${destinations('mine')}${destinations('shared')}` : html`
-        ${scope && !field ? button('create') : nothing}
-        ${at === '~mine' ? html`<button @click=${() => {
-          saveJSON(JSON.stringify({ folders: this.mine }, null, 2), 'Explorer folders')
-          this.cancel()
-        }}>Export folders</button>
-          <button @click=${(e: Event) => ((e.currentTarget as HTMLElement).nextElementSibling as HTMLInputElement)?.click()}>Import folders</button>
-          <input type="file" accept=".json" hidden @change=${(e: Event) => { void this.importFolders(e.target as HTMLInputElement); this.cancel() }}>` : nothing}
-        ${!field && (folder || (collection(at) && this.lookup(at)?.count)) ? html`${button('window')}${button('panel')}` : nothing}
-        ${folder ? button('rename') : nothing}
-        ${folder && !field ? html`<button @click=${() => { this.menu = undefined; this.begin(at, false, true) }}>Edit description</button>
-          ${scope === 'shared' ? html`<button @click=${() => this.run(() => {
-            this.menu = undefined
-            this.save('shared', this.list('shared').map(({ start, ...row }) =>
-              !folder.start && row.id === folder.id ? { ...row, start: true } : row), at)
-          })}>${folder.start ? 'Clear starting folder' : 'Open first in this scene'}</button>` : nothing}
-          <button @click=${() => this.run(() => {
-            this.menu = undefined
-            this.pasteAt('~' + other, this.take(at))
-          })}>${scope === 'mine' ? 'Copy to scene' : 'Keep in My folders'}</button>
-          <button @click=${() => this.run(() => {
-            this.menu = undefined
-            this.pasteAt(parentOf(at), this.take(at))
-          })}>Duplicate</button>` : nothing}
-        ${field && (this.mine.length || this.host.base.explorerFolders.length) ? html`<button @click=${() => { menu.picker = true; this.host.requestUpdate() }}>Add to folder…</button>` : nothing}
-        ${folder || field ? button('copy') : nothing}
-        ${folder ? button('cut') : nothing}
-        ${scope && this.clip ? button('paste') : nothing}
-        ${folder ? button('remove') : field && parentOf(at) === branches.recent ? button('remove', 'Remove from Recent') : nothing}
-        ${this.recent.length ? button('undo') : nothing}
-      `}
-      <button @click=${() => this.cancel()}>Close</button>
-    </div>`
+    const actions: (Action & { run: () => void })[] = []
+    const item = (label: string, run: () => void, detail = '') => {
+      actions.push({ id: String(actions.length), label, run, detail })
+    }
+    const command = (action: ExplorerAction, label: string = explorerCommands[action][0]) =>
+      item(label, () => this.command(action, at), this.keys.layout[action])
+    if (menu.picker) {
+      for (const to of ['mine', 'shared'] as const) {
+        for (const f of this.list(to)) {
+          const path = folderPath(to, this.list(to), f.id)
+          item((to === 'mine' ? 'My folders' : 'Scene') + ' › ' + f.name, () => this.pasteAt(path, this.take(at)))
+        }
+      }
+    } else {
+      if (scope && !field) command('create')
+      if (at === '~mine') {
+        item('Export folders', () => saveJSON(JSON.stringify({ folders: this.mine }, null, 2), 'Explorer folders'))
+        item('Import folders', () => this.file.value?.click())
+      }
+      if (!field && (folder || (collection(at) && this.lookup(at)?.count))) {
+        command('window')
+        command('panel')
+      }
+      if (folder) command('rename')
+      if (folder && !field) {
+        item('Edit description', () => this.begin(at, false, true))
+        if (scope === 'shared') item(folder.start ? 'Clear starting folder' : 'Open first in this scene', () => {
+          this.save('shared', this.list('shared').map(({ start, ...row }) =>
+            !folder.start && row.id === folder.id ? { ...row, start: true } : row), at)
+        })
+        item(scope === 'mine' ? 'Copy to scene' : 'Keep in My folders', () =>
+          this.pasteAt(scope === 'mine' ? '~shared' : '~mine', this.take(at)))
+        item('Duplicate', () => this.pasteAt(parentOf(at), this.take(at)))
+      }
+      if (field && (this.mine.length || this.host.base.explorerFolders.length)) item('Add to folder…', () => {
+        this.menu = { ...menu, picker: true }
+        this.host.requestUpdate()
+      })
+      if (folder || field) command('copy')
+      if (folder) command('cut')
+      if (scope && this.clip) command('paste')
+      if (folder) command('remove')
+      else if (field && parentOf(at) === branches.recent) command('remove', 'Remove from Recent')
+      if (this.recent.length) command('undo')
+    }
+    item('Close', () => this.dismissMenu(at))
+    return html`<action-menu class="folder-menu" .point=${menu} .actions=${actions}
+      label=${menu.picker ? 'Add to folder' : 'Folder actions'}
+      @act=${(e: CustomEvent<string>) => this.run(actions[Number(e.detail)]!.run)}
+      @dismiss=${() => this.dismissMenu()}></action-menu>`
   }
   private chooser(at: string, folder: ControlFolder) {
     const linked = new Set(folder.links.map(link => link.key))
@@ -556,7 +556,9 @@ export class ExplorerFolders implements ReactiveController {
     ${f && this.adding === at ? this.chooser(at, f) : nothing}`
   }
   overlays() {
-    return html`${this.menu ? this.popup(this.menu) : nothing}
+    return html`<input type="file" accept=".json" hidden ${ref(this.file)}
+        @change=${(e: Event) => this.importFolders(e.currentTarget as HTMLInputElement)}>
+      ${this.menu ? this.popup(this.menu) : nothing}
       ${this.message || this.marked.length ? html`<div class="folder-bar" role="status">
         <small>${this.message || this.marked.length + ' selected'}</small>
         ${this.marked.length ? html`<button @click=${() => this.command('copy', this.marked[0]!)}>Copy</button>` : nothing}
