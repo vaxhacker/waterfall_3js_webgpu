@@ -17,11 +17,11 @@ export const voiceApps = [
     bus: 'Chant',
     monitor: 'Chant',
     keys: Object.keys(chantControls),
-    needs: [],
+    needs: ['rig', 'watchVideo'],
     words: 'chant vowel voice throat vocals singing monks meditation music',
     glyph: 'M8 10V7a4 4 0 0 1 8 0v3a4 4 0 0 1-8 0ZM5 10a7 7 0 0 0 14 0m-7 7v4m-4 0h8',
     tags: ['audio', 'voice', 'drone'],
-    use: 'Change the vowel and resonance of a sustained chant.',
+    use: 'Drag across the waterfall or lips to change the vowel. Drag up or down to transpose.',
     lore: 'The water tower learned one word and held it all winter.',
   }),
   defineApp({

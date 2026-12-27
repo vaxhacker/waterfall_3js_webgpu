@@ -5,9 +5,11 @@ import { micKeys } from '../sim/field-mic-design'
 import { fireSound } from '../sim/fire-sound'
 import { mushikagoKeys } from '../sim/mushikago'
 import { scripture } from '../sim/scripture-design'
+import { leakyPipeApp } from './leaky-pipe-app'
 import { defineApp } from './app-definition'
 
 export const soundscapeApps = [
+  leakyPipeApp,
   defineApp({
     id: 'falls',
     title: 'Falls',
@@ -78,7 +80,7 @@ export const soundscapeApps = [
     opaque: true,
     keys: ['audioField', ...Object.keys(fieldDials.controls), ...micKeys],
     needs: [],
-    words: 'field recorder recording sample ambience',
+    words: 'field recorder recording sample ambience nature quad quadraphonic quadphonic birdsong streams thunder insects ambisonic',
     glyph: 'M6 9h12v12H6zM8 9 4 5l2-2 5 6m2 0 5-6 2 2-4 4M9 13h6m-5 4h.1m4 0h.1',
     tags: ['audio', 'microphones', 'nature'],
     use: 'Pick a recording, move the microphones and listen from the pool or crest.',

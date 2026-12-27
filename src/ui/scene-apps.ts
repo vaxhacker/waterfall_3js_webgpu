@@ -1,3 +1,4 @@
+import { slabKeys } from '../sim/monolith'
 import { altarKeys } from '../sim/altar'
 import { hallKeys } from '../sim/hall-programs'
 import { moonbeamKeys } from '../sim/moonlight'
@@ -78,7 +79,7 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'pelt',
-    title: 'PELT',
+    title: 'MOSS',
     group: 'World',
     heading: 'Scene',
     element: 'pelt-studio',
@@ -87,7 +88,7 @@ export const sceneApps = [
     needs: ['scene', 'origin', 'live', 'running', 'watchVideo'],
     active: (s) => [mossGrows(s) && 'Moss', lichenGrows(s) && 'Lichen'].filter(Boolean).join(' + '),
     words:
-      'moss mosses lichen lichens cushion fern sphagnum peat beard crust colony spores overgrowth green stone bark bryophyte placement tideline spray zone ledges walls',
+      'pelt moss mosses lichen lichens cushion fern sphagnum peat beard crust colony spores overgrowth green stone bark bryophyte placement tideline spray zone ledges walls',
     glyph:
       'M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 21.5V9M12 13q-4-.5-4.5-4.5 4 .3 4.5 4.5q.3-4.3 4.5-4.5-.4 4-4.5 4.5M12 17.5q-3-.3-3.5-3.3 3 .2 3.5 3.3 .3-3 3.5-3.3-.4 3-3.5 3.3',
     tags: ['nature', 'moss', 'growth'],
@@ -170,13 +171,13 @@ export const sceneApps = [
     group: 'World',
     heading: 'Scene',
     element: 'altar-studio',
-    keys: altarKeys,
+    keys: [...altarKeys, ...slabKeys],
     needs: ['live', 'running', 'readTime'],
     active: (s) => (!s.altar ? '' : s.sigil ? s.altarMark : s.altarForm),
-    words: 'altar shrine ritual sigil seal star sculpture temple carving glyph standing stone gold pentagram statue',
+    words: 'altar shrine ritual sigil seal star sculpture temple carving glyph standing stone gold pentagram statue satanic sabbath pagan wiccan santería santeria yemayá yemaya chacmool chac mool monolith slab 2001 candles offerings',
     glyph: 'M2 20h20M4 17h16M5 17V9h14v8M3 9V5h18v4M7 5V3h10v2m-8 8 3-3 3 3-3 3Z',
     tags: ['architecture', 'stone', 'light'],
-    use: 'Carve the altar, choose its finish and change the engraved symbol.',
+    use: 'Turn a sculpture, carve a glowing seal or shape a Monolith and light its edges.',
     lore: 'The first rubbing came back blank. The second was still warm.',
   }),
   defineApp({
@@ -213,10 +214,10 @@ export const sceneApps = [
         .map((model) => destination(modelKeys[model]))
         .join(' + '),
     words:
-      'wrlds vrml wrl sgi irix cosmo virtual worlds models temple pavilion orb windmill mill sails jetty towers saucer spacecraft ufo sphere box 3d buildings houses',
+      'wrlds vrml wrl sgi irix cosmo siggraph materials finishes original marble jade cobalt obsidian copper chrome arcade arch doorway stairs delta aircraft loggia beacon virtual worlds models temple pavilion orb windmill mill sails jetty towers saucer spacecraft ufo sphere box 3d buildings houses',
     glyph: 'M12 2l8 4.5v11L12 22l-8-4.5v-11zM4 6.5l8 4.5 8-4.5M12 11v11',
     tags: ['vrml', 'models', '3d'],
-    use: 'Place a windmill, pavilion, towers and saucers around the falls and turn them by hand.',
+    use: 'Pick a model, preview its finishes and place it beside the falls.',
     lore: 'Found on a tape marked “valley, do not touch”. Somebody had touched it.',
   }),
   defineApp({
