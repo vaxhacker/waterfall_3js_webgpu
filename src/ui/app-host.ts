@@ -107,7 +107,7 @@ export class AppHost {
         .sampleRate=${lab.audio.sampleRate}
         @toggle-audio=${frame?.sound}></sound-mixer>`
       }
-      case 'color': return html`<color-console .base=${base} .editVisit=${seen?.visit} .sceneKey=${seen?.scene ?? index}
+      case 'color': return html`<color-console .base=${base} .editVisit=${frame?.visit} .sceneKey=${seen?.scene ?? index}
         .settings=${settings()} .reader=${frame || lab.ready ? lab.readColorScope : undefined}
         .inkReader=${frame ? lab.readInk : undefined} .inspectGrade=${frame ? lab.previewGrade : undefined}
         .concealed=${frame?.concealed} .sample=${frame?.sample} .ramp=${frame?.ramp}
