@@ -65,13 +65,18 @@ export function* tapResults({ path }) {
 // the next chunk is part of a many-megabyte diagnostic with no newline.
 export async function* followTap(stream, report) {
   const line = Buffer.alloc(512)
-  let length = 0, count = 0
+  let length = 0, count = 0, failed = false
   function finish() {
     const text = line.toString('utf8', 0, length)
     length = 0
+    // Include the source location immediately. The rest of a long worker
+    // can take minutes, and many suites have similarly named assertions.
+    if (failed && /^  (?:location|failureType|code): /.test(text)) report(count, text.trim())
+    if (text === '  ...') failed = false
     if (!/^(?:not )?ok \d+\b/.test(text) || text.endsWith(' # SKIP test name does not match pattern')) return
     count++
-    if (text.startsWith('not ok ') || count % 50 === 0) report(count, text)
+    failed = text.startsWith('not ok ')
+    if (failed || count % 50 === 0) report(count, text)
   }
   for await (const chunk of stream) {
     for (let start = 0; start < chunk.length;) {

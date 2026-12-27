@@ -247,6 +247,9 @@ test('a single CPU pool retains all file groups, name filters and isolated timin
   await assert.rejects(cpuPlan([], 2), /each CPU test entry/)
   await assert.rejects(cpuPlan([...entries, entries[0]], 2), /each CPU test entry/)
   await assert.rejects(cpuPlan(['--gpu'], 2), /each CPU test entry/)
+  await assert.rejects(cpuPlan(['tests/cores.mjs'], 2), /nonempty list/)
+  await assert.rejects(cpuPlan([...entries, 'tests/runner.test.mjs'], 2), /More than one CPU group/)
+  await assert.rejects(cpuPlan([...entries, 'tests/gist-sharing.test.mjs'], 2), /More than one CPU group/)
 })
 
 test('cost balancing spreads long files without changing group membership or import order', () => {
@@ -307,6 +310,8 @@ test('a failed CPU group still reports the other groups and leaves timing checks
   })
   assert.equal(run.status, 1, run.stderr)
   assert.match(run.stdout, /^# Worker \d+ .*not ok 1 - first assertion/m)
+  assert.match(run.stdout, /^# Worker \d+ .*location: .*first\.test\.mjs:\d+/m)
+  assert.match(run.stdout, /^# Worker \d+ .*failureType: .*testCodeFailure/m)
   assert.match(run.stdout, /^not ok \d+ - first assertion/m)
   assert.match(run.stdout, /^ok \d+ - second assertion/m)
   assert.match(run.stdout, /^ok 3 - isolated assertion/m)

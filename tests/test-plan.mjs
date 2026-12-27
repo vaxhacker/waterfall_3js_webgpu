@@ -104,6 +104,8 @@ export async function runJobs(jobs, processes, run) {
  * a pattern when it runs only some of their tests. */
 export async function testPlan(entry, processes) {
   const files = await filesOf(entry)
+  if (!files.length || new Set(files).size !== files.length)
+    throw Error(`Expected a nonempty list of unique test files in ${entry}`)
   const named = (names) => names.flatMap((name) => files.filter((file) => file.endsWith('/' + name)))
   const first = named(Object.keys(long))
   const alone = named(timed)
@@ -146,6 +148,15 @@ export async function cpuPlan(entries, processes) {
   if (!entries.length || entries.some(entry => !/^tests\/[-\w./]+\.mjs$/.test(entry)) || new Set(entries).size !== entries.length)
     throw Error('Specify each CPU test entry once')
   const plans = await Promise.all(entries.map(entry => testPlan(entry, processes)))
+  const owners = new Set()
+  for (const { together, alone } of plans) {
+    // A name filter can split one file across several jobs within its group.
+    const files = new Set([...together, ...alone].flatMap(job => job.files))
+    for (const file of files) {
+      if (owners.has(file)) throw Error(`More than one CPU group runs ${file}`)
+      owners.add(file)
+    }
+  }
   const together = plans.flatMap(plan => plan.together)
   // Redwood uses several workers internally. Start it first so other
   // workers never sit idle waiting for the whole group to become free.

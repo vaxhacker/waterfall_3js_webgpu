@@ -107,6 +107,7 @@ if (program === self) {
     // separate serial processes even when a preceding group has failed.
     const entries = process.argv.slice(3)
     if (!entries.length) throw Error('No CPU suites specified')
+    limitTestCores()
     for (const group of entries) {
       const { status } = spawnSync(process.execPath, [...process.execArgv, group], { stdio: 'inherit' })
       if (status !== 0) process.exitCode = status ?? 1
