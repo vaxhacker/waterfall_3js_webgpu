@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { DesignTransit } from '../sim/designer-flow'
@@ -223,7 +224,7 @@ export class DryftStudio extends SettingsPanel {
     this.drawn = air.revision
     const total = readings.reduce((sum, item) => sum + item.live, 0), set = readings.reduce((sum, item) => sum + item.configured, 0)
     const hue = view.at === 'layer' ? deskLayer(view.layer).hue : '#d4adff'
-    return html`<article aria-label="DRYFT" @tune=${this.light} ?inert=${this.preview} ?data-phone=${phone} ?data-full=${this.full} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
+    return html`<article aria-label=${appTitles.dryft} @tune=${this.light} ?inert=${this.preview} ?data-phone=${phone} ?data-full=${this.full} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
       @open-view=${(e: CustomEvent<DeskView>) => void this.open(e.detail)} @close-desk=${() => void this.close()}
       @pick-setting=${(e: CustomEvent<Parameter | undefined>) => { this.active = e.detail }} @open-cause=${(e: CustomEvent<Field>) => this.openCause(e.detail)}>
       <div class="rim"><dryft-picture .scene=${this.editVisit} .settings=${s} .live=${live} .air=${air} .readings=${readings} .view=${view} .active=${this.active} .phone=${phone}

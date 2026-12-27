@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, type PropertyValues } from 'lit'
 import { juliaPrograms, orbitEffects, ridgeDials } from '../sim/post-programs'
 import { zones } from '../sim/zones'
@@ -77,10 +78,10 @@ export class JuliaFracter extends PostPanel {
     const off = live.juliaBypass ? 'Bypassed' : !live.julia ? 'Preview'
       : !zones.some(z => live[sendKey('julia', z)]) ? 'All sends dry' : ''
     const state = (off || 'Mix ' + Math.round(live.julia * 100) + '%') + ' · ' + orbitZoom(live).toFixed(2) + '× · ' + budget(live) + ' iter'
-    return html`<article class="julia" aria-label="JUL1A FRACTER">
+    return html`<article class="julia" aria-label=${appTitles.julia}>
       <header>
-        <h2 aria-label="JUL1A FRACTER">${logo}<em>FRACTER</em></h2>
-        ${this.program('JUL1A FRACTER', juliaPrograms, programs)}${this.power()}
+        <h2 aria-label=${appTitles.julia}>${appTitles.julia.startsWith('JUL1A ') ? html`${logo}<em>${appTitles.julia.slice(6)}</em>` : appTitles.julia}</h2>
+        ${this.program(appTitles.julia, juliaPrograms, programs)}${this.power()}
       </header>
       <div class="matrix">
         <orbit-display .scene=${this.sliderVisit} .base=${this.settings} .source=${live} .running=${this.running} .readTime=${this.readTime}>

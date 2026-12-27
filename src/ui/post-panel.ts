@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { controls, type Settings, type Parameter } from '../sim/settings'
@@ -58,7 +59,7 @@ export abstract class PostPanel extends InstrumentPanel {
   protected power() {
     const s = this.settings
     const field = this.orbit ? 'juliaBypass' : 'demoBypass'
-    const name = this.orbit ? 'JUL1A FRACTER' : 'SCENE.EXE'
+    const name = this.orbit ? appTitles.julia : appTitles.demo
     const enabled = this.orbit
       ? !s.juliaBypass && !!(s.julia || s.routes.julia)
       : !s.demoBypass && s.demo !== 'Off' && !!(s.demoMix || s.routes.demoMix)

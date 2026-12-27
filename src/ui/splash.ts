@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { splashDefaults } from '../sim/splash'
@@ -7,7 +8,7 @@ import { ToolControls } from './tool-face'
 
 class SplashControls extends ToolControls {
   protected override render() {
-    return html`<tool-face instrument="Splash" heading="Splash" .inline=${this.inline}>
+    return html`<tool-face instrument="Splash" heading=${appTitles.splash} .inline=${this.inline}>
       ${this.trace('splash')}
       <preset-picker slot=${this.inline ? nothing : 'primary'} ?instant=${!this.inline}
         subject="Splash patterns"

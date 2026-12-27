@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
@@ -81,7 +82,7 @@ export class FloodStudio extends SettingsPanel {
     const works = worksRunning(live), name = sliderLabel(chosen as Parameter)
     const idle = live.hardFloor ? 'Hard floor uses its own water volume.' : undefined
     const held = idle ?? (works ? 'HEADWORKS sets the waterline.' : undefined), hint = held ?? advice.floodEnabled
-    return html`<article aria-label="Flood Memory" ?inert=${preview} @focusin=${this.take} @pointerdown=${this.take} @choose-level=${(event: CustomEvent<FloodKey>) => { this.chosen = event.detail }} @tune=${this.engage}>
+    return html`<article aria-label=${appTitles.flood} ?inert=${preview} @focusin=${this.take} @pointerdown=${this.take} @choose-level=${(event: CustomEvent<FloodKey>) => { this.chosen = event.detail }} @tune=${this.engage}>
       <flood-picture .settings=${s} .live=${live} .running=${running} .rig=${this.rig} .terrain=${this.terrain} .readTime=${this.readTime}
         .watchVideo=${preview ? undefined : this.watchVideo}></flood-picture>
       <div class="panel">

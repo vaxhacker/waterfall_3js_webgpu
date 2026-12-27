@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { svg } from 'lit'
 import { crust } from './crust'
 
@@ -12,7 +13,7 @@ const letters = [
 const plates = crust(122, 40, { size: 6, seed: 'pelt' }).map(({ path }) => path).join('')
 
 /** The name of the app as a crust of lichen: letters split into plates. */
-export const peltWord = svg`<svg viewBox="0 0 121.5 40" role="img" aria-label="MOSS">
+export const peltWord = svg`<svg viewBox="0 0 121.5 40" role="img" aria-label=${appTitles.pelt}>
   <defs>
     <clipPath id="letters">${letters.map(([x, d]) => svg`<path transform=${`translate(${x} 0)`} clip-rule="evenodd" d=${d}/>`)}</clipPath>
     <linearGradient id="growth" gradientUnits="userSpaceOnUse" x2="121">

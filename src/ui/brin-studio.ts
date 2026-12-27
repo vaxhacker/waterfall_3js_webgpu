@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { brin, brinParts, brinScales, type BrinPart } from '../sim/brin-design'
@@ -216,16 +217,16 @@ export class BrinStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings
-    return html`<article aria-label="Brïn Éo">
+    return html`<article aria-label=${appTitles.brin}>
       <header>
         <div class="liner">
           <div class="title">
-            <h3>Brïn Éo</h3>
+            <h3>${appTitles.brin}</h3>
             <span data-tip="Root pitch comes from Орбита. The three phrases run in seconds at any tempo.">
               <b>${pitchName(s.audioRoot)}</b>${s.audioRoot.toFixed(0)} Hz
             </span>
           </div>
-          <preset-picker .scene=${this.scene} instant compact subject="Brïn Éo" .bank=${appBanks.brin} .settings=${this.own}></preset-picker>
+          <preset-picker .scene=${this.scene} instant compact subject=${appTitles.brin} .bank=${appBanks.brin} .settings=${this.own}></preset-picker>
           ${this.indexed('audioBrinScale', 'Scale', scales)}
           ${this.indexed('audioBrinEnter', 'Enter', ['Now', 'Next bar'])}
           <div class="status" role="status">${this.status || (this.waiting ? 'Waiting for bar' : 'Playing on Brïn Éo')}</div>

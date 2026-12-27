@@ -1,6 +1,7 @@
 import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
+import { appTitles } from '../app-titles'
 import { toneAmount } from '../sim/water-response'
 import { sensors } from '../sim/environmental-water'
 import { impactPresets } from '../sim/sidechain-design'
@@ -66,7 +67,7 @@ export class SensorStudio extends RouteEditor {
   }
   protected override get base() { return this.authored ?? super.base }
   protected override get editName() {
-    return this.view === 'Contacts' ? 'Impact preset' : this.view === 'Water pickup' ? 'Water pickup preset' : 'Sens0R'
+    return this.view === 'Contacts' ? 'Impact preset' : this.view === 'Water pickup' ? 'Water pickup preset' : appTitles.sensor
   }
   protected override get previewOnly() { return this.preview }
   protected override willUpdate(changes: PropertyValues<this>) {
@@ -286,7 +287,7 @@ export class SensorStudio extends RouteEditor {
   protected override render() {
     return html`<article>
       ${this.connectionBar()}
-      <studio-tabs label="Sens0R controls" .tabs=${tabs} .selected=${this.view}
+      <studio-tabs label="${appTitles.sensor} controls" .tabs=${tabs} .selected=${this.view}
         @change-view=${(e: CustomEvent<View>) => this.selectView(e.detail)}>
         ${this.view === 'Matrix' ? keyed(this.editor, this.matrix()) : html`
         ${this.setup ? nothing : html`<sensor-screen .editor=${this.editor} .base=${this.base} .chain=${this.chain} .settings=${this.settings}
@@ -304,7 +305,7 @@ export class SensorStudio extends RouteEditor {
           </div>`}
         </div>`}
       </studio-tabs>
-      ${this.history('Sens0R')}
+      ${this.history(appTitles.sensor)}
     </article>`
   }
 }

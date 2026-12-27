@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { appBanks } from './app-banks'
@@ -187,7 +188,7 @@ export class ChoirStudio extends InstrumentPanel {
     const meter = this.running && this.meterLevels ? this.dry : undefined
     return html`<div class="cabinet" ?data-lit=${!!meter && !block}>
       <header>
-        <h2>${emblem}Choir</h2>
+        <h2>${emblem}${appTitles.choir}</h2>
         <preset-picker .scene=${this.scene} instant compact subject="Choir vowel" .bank=${appBanks.choir} .settings=${base}
           hint="Sets Vowel color. Keeps a level you set, tuning and routing."></preset-picker>
         ${channelIndicator(s, 'Choir', block)}

@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -338,12 +339,12 @@ export class ScriptureStudio extends InstrumentPanel {
     const echo = (key: 'Left'|'Right'|'Feedback'|'Duck'|'Attack'|'Release'|'Width', label: string) =>
       this.slider(`audioScripture${key}`,label,undefined,true,this.idle ?? this.still(`audioScripture${key}`))
     const echoes = timedEchoes(s), bars = this.still('audioScriptureGap')
-    return html`<article aria-label="SCRIPTURE" ?data-dry=${!!this.idle} ?data-single=${!!repeat} ?data-cued=${!!lead}
+    return html`<article aria-label=${appTitles.scripture} ?data-dry=${!!this.idle} ?data-single=${!!repeat} ?data-cued=${!!lead}
       ?data-free=${!!this.untimed} ?data-barred=${!!bars} ?data-left=${!!this.still('audioScriptureLeft')} ?data-right=${!!this.still('audioScriptureRight')}>
       <header>
-        <h3 aria-label="SCRIPTURE">${initial}CRIPTURE</h3>
+        <h3 aria-label=${appTitles.scripture}>${appTitles.scripture.startsWith('S') ? html`${initial}${appTitles.scripture.slice(1)}` : appTitles.scripture}</h3>
         <div class="gilt">${seal}</div>
-        <preset-picker .scene=${this.scene} instant compact subject="SCRIPTURE" .settings=${this.base ?? s} .bank=${appBanks.scripture}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject=${appTitles.scripture} .settings=${this.base ?? s} .bank=${appBanks.scripture}></preset-picker>
       </header>
       <div class="folio">${this.library()}${this.player()}</div>
       <div class="bank voice">

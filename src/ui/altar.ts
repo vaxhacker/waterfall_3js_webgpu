@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import {
@@ -304,9 +305,9 @@ export class AltarStudio extends InstrumentPanel {
     const slab = this.inspector ? this.inspector === 'slab' : monolith
     const dim = darkInscription(s,'altarHue')
     const current = gallery.find(({id}) => matchesRecipe(s,designs[id]))?.id
-    return html`<article aria-label="ALT4R" style=${`--seal:${live.sigil ? `hsl(${live.altarHue} 100% 79%)` : '#cfaf88'}`}>
+    return html`<article aria-label=${appTitles.altar} style=${`--seal:${live.sigil ? `hsl(${live.altarHue} 100% 79%)` : '#cfaf88'}`}>
       <header>
-        ${guard([live.altarMark], () => crest(live.altarMark))}<h2>ALT4R</h2>
+        ${guard([live.altarMark], () => crest(live.altarMark))}<h2>${appTitles.altar}</h2>
         <div class="power">
           <device-power label="Stone altar" field="altar" .enabled=${s.altar}
             hint="Place the shrine in the shallows. Switch off to keep editing the preview alone."

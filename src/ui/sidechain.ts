@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import type { Sidechain } from '../sim/sidechain'
@@ -225,7 +226,7 @@ export class SideChain extends RouteEditor {
       @change-view=${(e: CustomEvent<View>) => this.navigate(e.detail)}>
       <div class="stack">${keyed(this.editor, this.content(c))}</div>
     </studio-tabs>
-    ${this.history('Input')}`
+    ${this.history(appTitles.input)}`
   }
 }
 customElements.define('side-chain', SideChain)

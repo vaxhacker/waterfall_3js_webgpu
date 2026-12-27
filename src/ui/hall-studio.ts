@@ -1,3 +1,5 @@
+import { accentTitle } from './accent-title'
+import { appTitles } from '../app-titles'
 import { appBanks, extraBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
@@ -13,6 +15,8 @@ import { displayValue } from './parameter-help'
 import './device-power'
 import './hall-screen'
 import styles from './styles/hall-studio.css'
+
+const panelTitle = accentTitle(appTitles.hall, /(\S+)$/, part => html`<b>${part}</b>`)
 
 type Dial = Exclude<(typeof hallKeys)[number], 'hallBypass'> | 'tubeFlicker' | 'tubeRate'
 
@@ -161,14 +165,14 @@ export class HallStudio extends InstrumentPanel {
     return html`<div class="housing" @tune=${this.undo.remember} @pointerdown=${this.undo.begin}
       @pointerup=${this.undo.finish} @pointercancel=${this.undo.finish} @lostpointercapture=${this.undo.finish}>
       <header>
-        <h2>${emblem}<span>Liminal <b>Spaces</b></span></h2>
+        <h2>${emblem}<span>${panelTitle}</span></h2>
         <div class="program">
           <preset-picker .scene=${this.scene} instant compact subject="Gallery" .settings=${s}
             .bank=${appBanks.hall} .hint=${roomTip}></preset-picker>
           <small>${s.resortEnabled ? powered ? 'Riveria pool inside' : 'Riveria pool outdoors' : 'Choosing a room turns it on'}</small>
         </div>
         <div class="power">
-          <device-power field="hallBypass" label="Power" accessible="Liminal Spaces power"
+          <device-power field="hallBypass" label="Power" accessible="${appTitles.hall} power"
             .enabled=${powered} .hint=${hint} @power-change=${this.power}></device-power>
           ${this.pin('hallBypass', 'Bypass Liminal Spaces')}
         </div>

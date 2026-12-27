@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
@@ -181,7 +182,7 @@ export class OctopusStudio extends SettingsPanel {
     // so a late change from a numeric editor cannot rewire another scene.
     return html`<article>
       <header>
-        <h2>Octopus</h2>
+        <h2>${appTitles.octopus}</h2>
         <span>${targets.length} / ${octopusLimit} arms</span>
       </header>
       <div class="console">

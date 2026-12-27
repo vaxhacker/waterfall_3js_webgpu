@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { html, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
@@ -247,9 +248,9 @@ export class DroneStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings
     const status = this.status()
-    return html`<section class="chassis" aria-label="Strata · Drone">
+    return html`<section class="chassis" aria-label="${appTitles.drone} · Drone">
       <header>
-        <h2>${logo}Strata</h2>
+        <h2>${logo}${appTitles.drone}</h2>
         <div>Six-voice drone<span data-tip="The shared root pitch is set on Master.">Root ${Math.round(s.audioRoot)} Hz</span></div>
       </header>
       <section class="output" aria-label="Drone output">

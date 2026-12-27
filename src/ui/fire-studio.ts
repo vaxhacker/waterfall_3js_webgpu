@@ -1,3 +1,5 @@
+import { accentTitle } from './accent-title'
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
@@ -10,6 +12,8 @@ import { LayerFaders } from './layer-faders'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
 import styles from './styles/fire-studio.css'
+
+const panelTitle = accentTitle(appTitles.fire, /([A-Z][a-z]+)$/, part => html`<em>${part}</em>`)
 
 const meterTip = 'Dry FireSound peaks after effects, pan and dry gain. Sends and Master are separate.'
 const trailTip = 'Three seconds of dry peaks. Left is above the line and right is below. Gaps can be silence or missed readings.'
@@ -70,7 +74,7 @@ export class FireStudio extends InstrumentPanel {
     const status = this.status()
     return html`<section class="case" aria-label="Fire sounds">
       <header>
-        <h2>${badge}Fire<em>Sound</em></h2>
+        <h2>${badge}${panelTitle}</h2>
         <preset-picker .scene=${this.scene} instant compact subject="Fire sounds" .bank=${appBanks.fire} .settings=${this.own}></preset-picker>
       </header>
       <div class="body">
@@ -100,7 +104,7 @@ export class FireStudio extends InstrumentPanel {
           <span class="gesture">↕ Drag the glass to mix</span>
           ${channelIndicator(s, 'Fire', status)}
         </div>
-        <div class="peaks" role="group" aria-label="FireSound dry peaks" aria-description=${meterTip} data-tip=${meterTip}>
+        <div class="peaks" role="group" aria-label="${appTitles.fire} dry peaks" aria-description=${meterTip} data-tip=${meterTip}>
           <b>Dry</b>
           <div class="trail" data-tip=${trailTip}>${this.history.view}</div>
           <span class="ears" aria-hidden="true">L<br/>R</span>

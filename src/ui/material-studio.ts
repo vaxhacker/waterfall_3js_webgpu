@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, LitElement } from 'lit'
 import {
   activeMaterial, calderaFireKeys, calderaKeys, calderaPrograms, galliumKeys, galliumPrograms,
@@ -10,7 +11,6 @@ import './preset-picker'
 import styles from './styles/material-channel.css'
 
 const program = { gallium: galliumPrograms, caldera: calderaPrograms }
-const names = { gallium: 'Gallium', caldera: 'Caldera' }
 const keys = { gallium: new Set<string>([...galliumKeys, 'metalTension']), caldera: new Set<string>([...calderaKeys, ...calderaFireKeys, 'magmaViscosity']) }
 const observed = [
   'ior', 'dropMin', 'metalTension', 'magmaViscosity',
@@ -38,7 +38,7 @@ class MaterialChannel extends LitElement {
     const label = active ? 'Replace ' + liquid.toLowerCase() + ' with water in the mix.' :
       'Use ' + liquid.toLowerCase() + ' as the base liquid. Keep the other doses.'
     return html`<div>
-      <preset-picker instant compact .subject=${names[kind]} .recipes=${program[kind]}
+      <preset-picker instant compact .subject=${appTitles[kind]} .recipes=${program[kind]}
         .settings=${active ? materialDials(kind, settings, settings) : undefined}></preset-picker>
       <button type="button" role="switch" aria-checked=${active} aria-label=${liquid}
         aria-description=${label} data-tip=${label}

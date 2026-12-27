@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
 import { inMood, moodPitch } from '../sim/mood-design'
@@ -264,10 +265,10 @@ export class SankyokuStudio extends StrikePanel {
             <path stroke="#fff1cf" stroke-width="1.7" fill="none"
               d="M7 10L24 9M9 15L22 14M6 21L25 20M7 30H24V45H7ZM13 26V45M19 26V45M7 37H24"/>
           </svg>
-          <div><strong>Sankyoku</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(heard.audioRoot)} Hz</span></div>
+          <div><strong>${appTitles.sankyoku}</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(heard.audioRoot)} Hz</span></div>
         </div>
         <div class="ratio"><span>Polyrhythm</span><output aria-live="off">${pattern || 'By hand'}</output></div>
-        <preset-picker .scene=${this.scene} instant compact subject="Sankyoku" .bank=${appBanks.sankyoku} .settings=${this.own}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject=${appTitles.sankyoku} .bank=${appBanks.sankyoku} .settings=${this.own}></preset-picker>
         ${this.indexed('audioSankyokuTuning', 'Tuning', tunings)}
       </header>
       <div class="inlay">

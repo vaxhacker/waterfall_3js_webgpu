@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelStatus } from './channel-status'
 import { html } from 'lit'
@@ -256,11 +257,11 @@ class SpiritStudio extends InstrumentPanel {
   }
 
   protected override render() {
-    return html`<section class="receiver" aria-label="SP1R1TB0X simulated radio">
+    return html`<section class="receiver" aria-label="${appTitles.spirit} simulated radio">
       <header>
         <div class="signature">
           ${crest}
-          <div><strong>SP1R1TB0X</strong>Simulated shortwave</div>
+          <div><strong>${appTitles.spirit}</strong>Simulated shortwave</div>
         </div>
         <div class="grille"></div>
         <preset-picker .scene=${this.scene} instant compact subject="Radio" .settings=${this.own} .bank=${appBanks.spirit}></preset-picker>

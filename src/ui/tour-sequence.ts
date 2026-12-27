@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { sceneIndex, type TourPlayer } from '../sim/tours'
 import { atTime, hundredths, limit, liveOffset, trimHold, type Interval, type TourTiming } from '../sim/tour-timing'
@@ -335,7 +336,7 @@ export class TourSequence extends LitElement {
         ${fades ? html`<span class="edges" aria-hidden="true"
           style=${`background:linear-gradient(to right,black,transparent ${percent(fades.start / cue.hold)},transparent ${percent(1 - fades.end / cue.hold)},black)`}></span>` : nothing}
         ${label}${grip('move')}${grip('trim')}
-        <span class="camera">${this.recorded?.has(cue.scene) ? html`<span class="recorded">PATHFINDER</span>` : shot ? html`<span style=${`left:${shot.start}%;right:${100-shot.finish}%`}>
+        <span class="camera">${this.recorded?.has(cue.scene) ? html`<span class="recorded">${appTitles.pathfinder}</span>` : shot ? html`<span style=${`left:${shot.start}%;right:${100-shot.finish}%`}>
           ${shot.target}</span>` : nothing}</span>
       </button>
       ${next === undefined || !duration

@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { emit } from './events'
 import { videoPreview } from './video-preview'
 import { appBanks } from './app-banks'
@@ -106,7 +107,7 @@ export class TextureStudio extends InstrumentPanel {
     return html`<article>
       <div class="displays">
         <header>
-          <h2>${mark}Textures</h2>
+          <h2>${mark}${appTitles.textures}</h2>
           <div class="mode-picker">
             <span>Texture mode</span>${this.pin('look', 'Texture mode')}
             <face-picker frames label="Texture mode" setting="look"

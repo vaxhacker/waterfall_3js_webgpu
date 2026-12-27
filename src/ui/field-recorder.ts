@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { html, type PropertyDeclarations } from 'lit'
@@ -79,12 +80,12 @@ export class FieldRecorder extends InstrumentPanel {
             <path d="M12 11H33" stroke="#2c231d" stroke-width="4.5"/>
             <circle cx="12" cy="11" r="5.6" fill="#f6eedc"/><circle cx="33" cy="11" r="5.6" fill="#f6eedc"/>
           </svg>
-          Field recorder
+          ${appTitles.field}
         </h2>
         <small>FR-08</small>
         ${channelIndicator(s, 'Field', block)}
       </header>
-      <nav aria-label="Field recorder panels">
+      <nav aria-label="${appTitles.field} panels">
         <button type="button" aria-pressed=${!this.desk} @click=${() => { this.desk = false }}>Tape</button>
         <button type="button" aria-pressed=${this.desk} @click=${() => { this.desk = true }}>Microphones</button>
       </nav>

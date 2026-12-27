@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelStatus } from './channel-status'
 import { html } from 'lit'
@@ -249,7 +250,7 @@ export class SteelPan extends StrikePanel {
     return html`<section>
       <div class="stage">
         <div class="pan">
-          <svg viewBox="-240 -240 480 480" role="group" aria-label="Steel pan notes"
+          <svg viewBox="-240 -240 480 480" role="group" aria-label="${appTitles.steel} notes"
             aria-description=${playingTip}
             @pointerdown=${this.touch} @pointermove=${this.touch} @pointerup=${this.release}
             @pointercancel=${this.release} @lostpointercapture=${this.release}
@@ -279,7 +280,7 @@ export class SteelPan extends StrikePanel {
           </svg>
           <strong>Tenor</strong><i></i><span>${low} – ${high}</span>
         </div>
-        <preset-picker .scene=${this.scene} instant compact .bank=${appBanks.steel} .settings=${this.own} subject="Steel pan"></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact .bank=${appBanks.steel} .settings=${this.own} subject=${appTitles.steel}></preset-picker>
         <div class="display">
           <div class="last" data-tip="Pitch and target frequency of the last strike or the selected note. Each inner ring sounds an octave higher.">
             <b class="pitch"></b><span class="hz"></span>

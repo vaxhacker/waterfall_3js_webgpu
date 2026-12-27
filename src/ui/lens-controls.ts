@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { videoPreview } from './video-preview'
 import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -287,10 +288,10 @@ export class LensControls extends InstrumentPanel {
     const locked = fitted ? 'Adjusting the field of view switches off the profile and selects Auto.'
       : this.settings.lensMm ? 'Adjusting the field of view selects Auto.' : ''
     const compensation = extensionLoss(s, mm)
-    return html`<article aria-label="LENS" @tune=${this.edit}>
+    return html`<article aria-label=${appTitles.lens} @tune=${this.edit}>
       <header>
         <div class="camera-home">
-          <h2><i></i>LENS</h2>
+          <h2><i></i>${appTitles.lens}</h2>
           <button type="button" aria-keyshortcuts="R Shift+R"
             aria-description="Restore this scene’s camera and lens. Shift-click for a wide shot of the waterfall. Other edits stay in place."
             @click=${(e:MouseEvent) => emit(this,'reset-view',e.shiftKey)}>Reset view <kbd>R</kbd></button>

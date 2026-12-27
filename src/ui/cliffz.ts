@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import { controls, type Settings } from '../sim/settings'
 import { formationKeys } from './cliffz-app'
@@ -155,7 +156,7 @@ export class CliffzStudio extends SettingsPanel {
     return html`<div class="panel">
       <div class="section">
         <canvas aria-hidden="true"></canvas>
-        <h2>CLIFFZ</h2>
+        <h2>${appTitles.cliffz}</h2>
         ${handles.map(key => key === 'mineralHeight' && !s.efflorescence
           ? nothing : this.marker(key, points[key], s[key]))}
       </div>

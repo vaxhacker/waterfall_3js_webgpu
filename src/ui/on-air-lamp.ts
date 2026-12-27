@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, LitElement } from 'lit'
 import styles from './styles/on-air-lamp.css'
 
@@ -11,7 +12,7 @@ export class OnAirLamp extends LitElement {
     this.state = 'off'
   }
   protected override render() {
-    return html`<div aria-hidden="true"><b>ON AIR</b></div>`
+    return html`<div aria-hidden="true"><b>${appTitles.onair}</b></div>`
   }
 }
 customElements.define('on-air-lamp', OnAirLamp)

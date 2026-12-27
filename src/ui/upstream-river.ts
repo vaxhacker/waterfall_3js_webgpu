@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { riverFlow, riverVelocity } from '../sim/environment'
@@ -43,7 +44,7 @@ export class UpstreamRiver extends SettingsPanel {
   private header(on: boolean) {
     return html`<header class="mast">
       <river-seal></river-seal>
-      <h1>Upstream River</h1>
+      <h1>${appTitles.river}</h1>
       <preset-picker instant subject="River" .bank=${appBanks.river} .settings=${this.settings}></preset-picker>
       <button type="button" class="view" ?disabled=${!on} aria-label="River view"
         data-tip="Move the camera upstream to see the river feeding the falls." @click=${() => emit(this, 'upstream', null)}>

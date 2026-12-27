@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelStatus } from './channel-status'
 import { html, type PropertyValues } from 'lit'
@@ -140,9 +141,9 @@ export class GrainStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings
-    return html`<section class="rack" aria-label="Grains">
+    return html`<section class="rack" aria-label=${appTitles.grains}>
       <header>
-        <h2 aria-label="Grains">${plate}</h2>
+        <h2 aria-label=${appTitles.grains}>${plate}</h2>
         <span class="scope">Sets Grains, Falls, recording level, tempo, root and effects.</span>
         <preset-picker .scene=${this.scene} instant compact subject="Live waterfall studies" .settings=${this.own} .bank=${appBanks.grains}></preset-picker>
       </header>

@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { html, svg } from 'lit'
@@ -118,7 +119,7 @@ export class AviaryStudio extends InstrumentPanel {
     const other = own.audioCalls || (Math.round(own.birds) && own.flight && own.audioMacaw && own.audioMacawChance)
     return html`<div class="case">
       <header>
-        <h2>${plumage}<strong>Aviary</strong></h2>
+        <h2>${plumage}<strong>${appTitles.birds}</strong></h2>
         ${channelIndicator(s, 'Birds', block, `${layers} ${layers === 1 ? 'layer' : 'layers'} enabled`)}
         <preset-picker .scene=${this.scene} instant compact subject="Birds" .bank=${appBanks.birds} .level=${other ? undefined : 'audioBirdsong'} .settings=${this.own}
           hint="Keep levels you set, Distance, Seed and scene birds."></preset-picker>

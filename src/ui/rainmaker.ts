@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, type PropertyValues } from 'lit'
 import { brand } from '../brand'
@@ -180,9 +181,9 @@ export class RainmakerStudio extends InstrumentPanel {
             <path d="M22 16C22 16 14 26 14 31A8 8 0 0 0 30 31C30 26 22 16 22 16Z M17 30Q17 35 22 36"/>
             <circle cx="22" cy="27" r="2" fill="currentColor" />
           </svg>
-          <div><span>${brand.wordmark}</span><strong>Rainmaker</strong></div>
+          <div><span>${brand.wordmark}</span><strong>${appTitles.rainmaker}</strong></div>
         </div>
-        <preset-picker .scene=${this.scene} instant compact subject="Rainmaker" .bank=${appBanks.rainmaker} .settings=${this.own}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject=${appTitles.rainmaker} .bank=${appBanks.rainmaker} .settings=${this.own}></preset-picker>
       </header>
       <div class="stage">
         <canvas class="plate" aria-hidden="true"></canvas>

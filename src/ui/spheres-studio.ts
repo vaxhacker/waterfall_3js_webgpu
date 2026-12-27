@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { observeSize } from './observe-size'
 import { appBanks } from './app-banks'
 import './placement/map'
@@ -396,11 +397,11 @@ export class SpheresStudio extends SettingsPanel {
   protected override render() {
     const { settings: s, layout, preview, page } = this, { title, fields } = spherePages[page]!
     const empty = this.empty(), dials = this.mode === 'Dials'
-    return html`<article aria-label="Spheres" ?inert=${preview} ?data-phone=${layout.phone} ?data-empty=${empty} ?data-dials=${dials}
+    return html`<article aria-label=${appTitles.spheres} ?inert=${preview} ?data-phone=${layout.phone} ?data-empty=${empty} ?data-dials=${dials}
       style=${`--spine:${layout.spine}px;--side:${layout.side}px;--cell:${layout.cell}px`}
       @focusin=${this.take} @pointerup=${this.take} @tune=${this.take}>
       <record-sleeve .layout=${layout} .settings=${s} .readSpheres=${this.readSpheres} .preview=${!!preview}></record-sleeve>
-      <h1>Spheres</h1>
+      <h1>${appTitles.spheres}</h1>
       ${this.spine()}
       ${empty ? html`<div class="empty"><p>No spheres in this scene</p>
         <button type="button" aria-description="Finds a clear position for one sphere." @click=${() => this.moveTo('Auto')}>Add the first sphere</button></div>` : !dials ? nothing : html`

@@ -51,11 +51,11 @@ Put it under `choices` in its group. For older settings outside a group the list
 
 Change the value for the app's ID in [`appTitles`](../../src/app-titles.ts). For the keyboard and gamepad editor, edit the value of `bindings`. Keep that key intact. Folders, favorites, controller commands, preset banks, automation and generated Lisp commands use the ID. The catalog, launcher, window and help text read the title. A few apps have separate shortcut, window or alphabetical labels at the bottom of the file. Check those too.
 
-- Use `appTitles.bindings` for a direct reference from a command, achievement or error. Use `appDirectory[id].title` when the caller already has the catalog. Keep imports in the title file free of UI, audio and simulation code.
+- Use `appTitles.bindings` for a direct reference from a heading, accessible name, command, achievement or error. Use `appDirectory[id].title` when the caller already has the catalog. Keep imports in the title file free of UI, audio and simulation code.
 - Explorer records which app owns a control by ID. A change of name alone needs no path regeneration. Regenerate the paths when controls move between apps.
 - Use `(open "bindings")` and `(embed "bindings")` for durable Lisp references. A handwritten program can still use the current title. After a rename, edit any hand-written references to a retired title to use the ID.
 - Search for the previous spelling with `git grep -inIF -- 'previous spelling' -- src tests docs public`. Inspect each match, including search keywords, prose, tests, file names and artwork. An ordinary word can refer to a different feature. Check screenshots visually. If release text changes, edit `src/releases.json` and run `npm run catalog`.
-- Run `node --test tests/app-definitions.test.mjs tests/app-orders.test.mjs tests/setting-place.test.mjs tests/lisp-studio.test.mjs`. These cover normalized name and ID collisions, help text, saved links, generated Explorer locations and Lisp. Open the app on a phone and desktop to check the caption, wordmark and keyboard controls.
+- Run `node --test tests/app-definitions.test.mjs tests/app-orders.test.mjs tests/setting-place.test.mjs tests/lisp-studio.test.mjs`. These cover normalized name and ID collisions, help text, saved links, generated Explorer locations and Lisp. Run `node tests/toolbar.mjs --app-titles` to load temporary titles in Chrome and verify launcher labels, favorites and a sample of panel headings. Open the app on a phone and desktop to check the caption, wordmark and keyboard controls. Drawn letters in an SVG or a picture still need an artwork edit. Leave independent audio channel names and serialized IDs alone unless that channel is also changing.
 
 ## An app
 

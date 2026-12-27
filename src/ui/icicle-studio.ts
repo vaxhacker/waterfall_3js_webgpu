@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
 import { iceBlocked, iceCone, iceShown } from '../sim/ice-cone'
@@ -96,10 +97,10 @@ export class IcicleStudio extends SettingsPanel {
     const { width, height, phone, margin, rail, glass, falls, badge, strip, slogan } = layout, { stem, belly } = falls
     const ticket = ticketsOf(falls, s), tag = ({ x, y }: { x: number; y: number }) => ({ 'tag-x': glass.x + x, 'tag-y': glass.y + y })
     const running = !!this.running && !preview, reason = iceReason(s, now, this.readTime?.() ?? 0, running)
-    return html`<article aria-label="Icicle" ?inert=${preview} ?data-phone=${phone}
+    return html`<article aria-label=${appTitles.icicle} ?inert=${preview} ?data-phone=${phone}
       @focusin=${this.take} @pointerup=${this.take} @tune=${this.take} @focusout=${() => { this.held = '' }}>
       <ice-face .layout=${layout} .settings=${s} .live=${now} .running=${running} .preview=${!!preview}></ice-face>
-      <h1>Icicle. Pure as the falls.</h1>
+      <h1>${appTitles.icicle}. Pure as the falls.</h1>
       <maker-mark style=${`left:${phone ? 20 : 32}px;top:${slogan.y + 3}px`}></maker-mark>
       ${this.spot('freeze', 'freeze', {
         x: (rail.from + rail.to) / 2, y: rail.y, reach: rail.to - rail.from,

@@ -1,8 +1,9 @@
+import { appTitles } from '../app-titles'
 import { html, svg } from 'lit'
 
 // Three print treatments for the case badge, monitor enamel and digital card.
 // Bent parallel tracks spell a W and spill over the edge of the escutcheon.
-export const caseBadge = html`<svg viewBox="0 0 228 54" role="img" aria-label="Waterfall Co. VideoRack">
+export const caseBadge = html`<svg viewBox="0 0 228 54" role="img" aria-label="Waterfall Co. ${appTitles.videorack}">
   <g fill="none" stroke-width="4.1" transform="translate(1 1)">
     <path stroke="#ff7642" d="M2 2h12q5 0 5 6v22q0 9-7 9t-7-9v-9"/>
     <path stroke="#ffcb56" d="M2 9h5q5 0 5 6v17M26 2v28q0 16-14 16h-9"/>
