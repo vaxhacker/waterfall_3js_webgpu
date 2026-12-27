@@ -427,6 +427,19 @@ Three figures change the scene when you drag them:
 
 The same settings have sliders under **Tune waves**, **Tune the glow** and **Tune the Julia set**. The wave figures evaluate the four directional swells. The GPU adds the simulated waves, foam and impact rings separately.
 
+### Move several controls with Octopus
+
+Open **Apps → Rhythm → Octopus**. One input can move up to eight settings. Try moving mist and wind in opposite directions.
+
+1. Under **Destinations**, choose **Mist density** and **Crosswind**. The numbered rings on the octopus show their current levels.
+2. Select ring **2** to open Crosswind. Press **Reverse** to swap the values at **0%** and **100%**. You can type either endpoint in metres per second.
+3. Turn **Octopus input**. For repeating motion, connect LFO A on the input. For motion that follows a pattern, choose **SC** and use a score source such as **Kick**.
+4. Choose **Change input → Flow rate**. Move Flow rate in another window. Even with Octopus closed, both destinations follow it. Select **Use the Octopus dial** to return to the dedicated input.
+
+Adding an arm keeps the scene where it is. If you adjust one destination by hand, that value becomes the point the curve passes through at the current input position. While you hold that destination, the other arms keep moving. Holding the input pauses the movement it sends to all arms. Each destination can still have its own LFOs.
+
+To trace a link, open the setting in Explorer and choose **Octopus** under **Moved by**. **Remove** disconnects just that arm and keeps the saved value. Save the scene to keep the links. For volume changes, choose an instrument level. Master volume stays under the listener's control.
+
 ## Score a scene
 
 Press **L** for **Mixer** and enable **Audio** on Master. Start at low volume. Open **Apps → Орбита** for the clock. Beats, Euclidean patterns and the BAD MATH patch share that clock. Water and wildlife respond to the scene in their own time.
