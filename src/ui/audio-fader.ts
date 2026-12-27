@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { emit } from './events'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { mixKey, type Strip } from '../sim/mixer'
@@ -98,7 +99,7 @@ export class AudioFader extends LitElement {
         <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>
         <input type="range" data-setting=${this.key} min=${min} max=${max} step=${step} .value=${String(value)}
           aria-label=${label} aria-valuetext=${pan ? spoken + (live ? ' · Live ' + live : '') : spokenLevel} aria-description=${tip}
-          @input=${input} @dblclick=${reset} @keydown=${key}
+          @input=${input} @dblclick=${reset} @keydown=${inputDispatcher.focused(key)}
           @pointerdown=${press}
           @pointermove=${(e: PointerEvent) => this.hand.turn(e)}
           @lostpointercapture=${this.hand.end} />
@@ -107,7 +108,7 @@ export class AudioFader extends LitElement {
     if (this.horizontal) return html`<input type="range" data-setting=${this.key}
       min=${min} max=${max} step=${step} .value=${String(value)}
       aria-label=${label} aria-valuetext=${spokenLevel} @input=${input} @dblclick=${reset}
-      @pointerdown=${press} @keydown=${key} />
+      @pointerdown=${press} @keydown=${inputDispatcher.focused(key)} />
       <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>`
     return html`
       <div class="track" style=${`--interval:${100 * (this.master ? 25 : 12) / (max - min)}%`}>
@@ -123,7 +124,7 @@ export class AudioFader extends LitElement {
           aria-description=${this.destination === 'stream' ? 'Volume for viewers. Double-click to reset.'
             : this.master ? 'Master volume for playback and recording. Double-click to reset.' : this.returnId ? 'Set the wet return level. Double-click for −9 dB. Home silences the return.'
             : 'Set the direct sound. Double-click for 0 dB. Home turns it off and leaves both sends unchanged.'}
-          @input=${input} @dblclick=${reset} @pointerdown=${press} @keydown=${key} />
+          @input=${input} @dblclick=${reset} @pointerdown=${press} @keydown=${inputDispatcher.focused(key)} />
       </div>
       <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>`
   }

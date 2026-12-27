@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appBanks } from './app-banks'
 import { html, type PropertyValues } from 'lit'
 import { brand } from '../brand'
@@ -191,7 +192,7 @@ export class RainmakerStudio extends InstrumentPanel {
           aria-valuetext=${saved === angle ? `${saved}°` : `${saved}° · Live ${angle}°`} data-setting="audioRainmakerTilt" min=${min} max=${max} step=${step} .value=${String(saved)}
           @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.move}
           @lostpointercapture=${(e: PointerEvent) => { if (this.grip?.id === e.pointerId) this.grip = undefined }}
-          @dblclick=${() => this.tilt(0)} @keydown=${this.keys}
+          @dblclick=${() => this.tilt(0)} @keydown=${inputDispatcher.focused(this.keys)}
           @input=${(e: Event) => {
             const input = e.target as HTMLInputElement
             // Chrome also moves a native range to wherever a finger lands.

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, svg } from 'lit'
 import type { Settings } from '../sim/settings'
 import { brassDefs, dot, line, times } from './brass-art'
@@ -58,7 +59,7 @@ export class BankPlan extends PadControl {
     const grid = '#fce8ca33'
     return html`<button type="button" aria-label="Ground fog plan"
       aria-describedby="how" @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop} @pointercancel=${this.stop}
-      @click=${this.keyPress} @keydown=${this.key}>
+      @click=${this.keyPress} @keydown=${inputDispatcher.focused(this.key)}>
       <svg aria-hidden="true" viewBox="0 0 250 88"><defs>${brassDefs}<clipPath id="edge"><rect x="6" y="6" width="238" height="76" rx="11"/></clipPath></defs>
         <rect x="2" y="2" width="246" height="84" rx="14" fill="url(#face)" stroke="url(#rim)" stroke-width="1.4"/>
         <g clip-path="url(#edge)">

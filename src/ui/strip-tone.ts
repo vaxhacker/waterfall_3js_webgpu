@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { analog, analogKeys, analogModel, analogModels, type AnalogField, type AnalogModel } from '../sim/analog-design'
 import type { TrackId } from '../sim/insert-design'
@@ -65,13 +66,13 @@ export class StripTone extends LitElement {
       <input type="range" data-setting=${key} aria-label=${label} aria-description=${hint}
         aria-valuetext=${display+' '+unit+(reading ? ' · Live '+reading+' '+unit : '')} min=${log?0:min} max=${log?1000:max} step=${step}
         .value=${String(log?Math.round(position*1000):hand.value ?? live)} @input=${input}
-        @keydown=${(event: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((event: KeyboardEvent) => {
           if (!hand.key(event, value)) return
           if (event.currentTarget && hand.value !== undefined && value !== live) {
             const range = event.currentTarget as HTMLInputElement
             range.valueAsNumber = log ? Math.round(tonePosition(name, value) * 1000) : value
           }
-        }}
+        })}
         @pointerdown=${(event:PointerEvent)=>hand.press(event,value,log?(v:number)=>tonePosition(name,v)*1000:value)}
         @pointermove=${(event:PointerEvent)=>hand.turn(event)}
         @lostpointercapture=${hand.end} @dblclick=${()=>set(analog.defaults[key])}/>

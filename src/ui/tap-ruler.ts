@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { css, html, nothing, svg, type PropertyValues } from 'lit'
 import {
   gridSeconds, multitap, tapFields, tapKey, tapNumbers, tapTiming,
@@ -237,7 +238,7 @@ export class TapRuler extends ScenePart {
     const details = `${this.lane} ${valueText(key, base)}. Select for exact values or drag to draw. ← → select, ↑ ↓ edit. Escape cancels a stroke.`
     return html`<button type="button" class="stem" data-tap=${n} tabindex=${selected ? 0 : -1}
       aria-label=${`Tap ${n}`} aria-pressed=${selected} aria-description=${details}
-      @keydown=${(e: KeyboardEvent) => this.keyboard(e, n)}
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.keyboard(e, n))}
       @click=${(e: MouseEvent) => { if (!e.detail) this.focusTap(n) }}
       @pointerdown=${(e: PointerEvent) => this.start(e, n)}
       @pointermove=${this.draw} @pointerup=${(e: PointerEvent) => this.finish('commit', e)}

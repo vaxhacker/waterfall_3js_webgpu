@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { altarKeys, sculptures, type AltarSettings } from '../sim/altar'
 import { height, projection, width } from './altar-projection'
@@ -190,7 +191,7 @@ export class AltarStudy extends LitElement {
       aria-valuenow=${this.sample ? nothing : this.angle}
       aria-valuetext=${this.sample ? nothing : `${this.angle} degrees`}
       @pointerdown=${this.begin} @pointermove=${this.move}
-      @pointerup=${this.end} @lostpointercapture=${this.end} @pointercancel=${this.end} @keydown=${this.key}>
+      @pointerup=${this.end} @lostpointercapture=${this.end} @pointercancel=${this.end} @keydown=${inputDispatcher.focused(this.key)}>
         <img class="falls" alt="" src=${falls} draggable="false">
         <div class="plate" ?data-detail=${this.detail === 'seal'} style=${`--floor:${1-s.altarPulse/50}; --pulse:${pulse}s; --gilt:${s.altarGilt/100};`}>
           <div class="pool"></div>

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
@@ -164,7 +165,7 @@ export class MetalStudio extends InstrumentPanel {
             @touchstart=${(e: TouchEvent) => e.preventDefault()}
             @pointerdown=${this.begin} @pointermove=${this.move} @pointerup=${this.release}
             @pointercancel=${this.release} @lostpointercapture=${this.release} @blur=${this.release}
-            @keydown=${(e: KeyboardEvent) => { this.manual.begin(e, 'audioMetalDepth', base); this.release(e) }} @dblclick=${() => this.depth(metalDials.defaults.audioMetalDepth)}
+            @keydown=${inputDispatcher.focused((e: KeyboardEvent) => { this.manual.begin(e, 'audioMetalDepth', base); this.release(e) })} @dblclick=${() => this.depth(metalDials.defaults.audioMetalDepth)}
             @input=${(e: Event) => this.depth((e.target as HTMLInputElement).valueAsNumber)}/>
         </div>
         <div class="ticks" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3 s</span></div>

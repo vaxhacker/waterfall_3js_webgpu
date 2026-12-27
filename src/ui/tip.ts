@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { controlField, receivingFocus } from './events'
 import { brand } from '../brand'
 import tipStyles from './styles/tip.css'
@@ -155,7 +156,6 @@ class ControlTip extends LitElement {
     'pointerout',
     'focusin',
     'focusout',
-    'keydown',
     'pointerdown',
     'pointerup',
     'pointercancel',
@@ -170,6 +170,7 @@ class ControlTip extends LitElement {
     this.listeners = new AbortController()
     this.roots = new WeakSet()
     this.listen(window)
+    inputDispatcher.register('observe', this.onEvent, this.listeners.signal)
     window.addEventListener(
       'blur',
       () => {

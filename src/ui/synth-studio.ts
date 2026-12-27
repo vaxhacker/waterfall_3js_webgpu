@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -109,7 +110,7 @@ export class SynthStudio extends InstrumentPanel {
             data-setting=${key} aria-valuetext=${`${label(index)} · ${description}`}
             data-tip=${synthAdvice.audioSynthWave} aria-description=${synthAdvice.audioSynthWave}
             .value=${String(index)} @input=${(e: Event) => set((e.target as HTMLInputElement).valueAsNumber)}
-            @keydown=${(e: KeyboardEvent) => this.held.key(e, key, index)}
+            @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.held.key(e, key, index))}
             @blur=${() => this.held.end(key)}
             @pointerdown=${(e: PointerEvent) => {
               this.held.press(e, key, index)

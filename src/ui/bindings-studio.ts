@@ -1,8 +1,9 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import type { BindingView } from '../controls/profiles'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { isCommand, type Route } from '../controls/bindings'
-import { Devices, keySource, sourceLabel } from '../controls/devices'
+import { Devices, sourceLabel } from '../controls/devices'
 import type { Settings } from '../sim/settings'
 import { outputName } from './binding-output'
 import { emit } from './events'
@@ -98,8 +99,6 @@ export class BindingsStudio extends LitElement {
     if (this.listening) {
       this.listening.abort()
       delete this.listening
-      this.devices.learn = undefined
-      this.devices.clear()
     }
     delete this.editing
     delete this.moving
@@ -141,29 +140,13 @@ export class BindingsStudio extends LitElement {
     this.cancel()
     if (from) this.moving = { source: from, routes: this.routes }
     this.all = false
-    this.devices.clear()
-    this.devices.learn = this.capture
     this.listening = new AbortController()
     const options = { capture: true, signal: this.listening.signal }
     window.addEventListener('blur', this.cancel, { signal: this.listening.signal })
     window.addEventListener('pointerdown', e => {
       if (!e.composedPath().includes(this)) this.cancel()
     }, options)
-    window.addEventListener('keydown', e => {
-      const [field] = e.composedPath()
-      if (e.key === 'Tab' || !this.checkVisibility() || field instanceof HTMLInputElement ||
-          field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement ||
-          (field instanceof HTMLElement && field.isContentEditable)) return this.cancel()
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      if (e.key === 'Escape') return this.cancel()
-      const id = keySource(e)
-      if (id && !e.repeat && id !== 'key:shift') this.capture(id)
-    }, options)
-    window.addEventListener('keyup', e => {
-      if (e.key === 'Shift') this.capture('key:shift')
-    }, options)
+    inputDispatcher.learn(this.devices, () => this.checkVisibility(), this.capture, this.cancel, options.signal)
   }
   private edit(index: number) {
     this.follow = false

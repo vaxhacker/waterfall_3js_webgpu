@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { changeLinks } from './app-collections'
 /** The preview uses the same mushroom geometry and materials as the scene. */
 import './placement/map'
@@ -244,7 +245,7 @@ export class ShroomzStudio extends InstrumentPanel {
     const hint = this.dark && !(this.live ?? s).bioGlow && shroomsPlanted(s) ? 'Raise Glow in Grove' : this.inspect ? 'Drag to rotate' : ''
     return html`<div class="picture">
         <shroom-glass ?inspect=${this.inspect} ?dark=${this.dark} .watchVideo=${this.watchVideo}
-          @keydown=${this.leaveInspect} label=${`Live model of ${this.specimen}`}></shroom-glass>
+          @keydown=${inputDispatcher.focused(this.leaveInspect)} label=${`Live model of ${this.specimen}`}></shroom-glass>
         <header>
           <h2 aria-label="SHROOMZ">${shroomzMark}</h2>
           ${this.lookPicker()}

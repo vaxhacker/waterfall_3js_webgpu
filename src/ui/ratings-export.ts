@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { sceneCatalog } from '../sim/scene-search'
 import { ratingsJSON } from '../sim/star-ratings'
@@ -71,7 +72,7 @@ export class RatingsExport extends LitElement {
     return html`<button type="button" part="button" @click=${this.copy}
         title="Copy all your ratings of scenes and apps as JSON, ready to paste">${icon(this.copied ? 'check' : 'copy', 14)}${this.copied ? 'Copied' : 'Export ratings'}</button>
       <output role="status">${this.copied ? 'Ratings copied' : nothing}</output>
-      <dialog aria-label="Your ratings as JSON" @close=${this.clear} @keydown=${(e: KeyboardEvent) => e.stopPropagation()}>
+      <dialog aria-label="Your ratings as JSON" @close=${this.clear} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => e.stopPropagation())}>
         <p>The browser refused to copy. Copy this text yourself.</p>
         <textarea readonly aria-label="Ratings as JSON" rows="14" .value=${this.fallback}></textarea>
         <form method="dialog"><button>Close</button></form>

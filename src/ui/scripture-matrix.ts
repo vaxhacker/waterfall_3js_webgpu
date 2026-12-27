@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { emit } from './events'
@@ -101,7 +102,7 @@ export class ScriptureMatrix extends LitElement {
       data-tip=${hint} aria-description=${hint} data-word=${word}
       aria-valuemin="1" aria-valuemax=${plate.words.length} aria-valuenow=${(current[0] ?? 0) + 1}
       aria-valuetext=${current.map(i => plate.words[i]).join(' ')}
-      @click=${this.point} @keydown=${this.key} @blur=${() => this.inspect(-1)}>
+      @click=${this.point} @keydown=${inputDispatcher.focused(this.key)} @blur=${() => this.inspect(-1)}>
       <div class="print" aria-hidden="true">${plate.words.map((token, i) =>
         html`<span data-index=${i} class=${current.includes(i) ? 'lit' : ''}>${i === 0
           ? html`<span class="capital">${filigree}${token[0]}</span>${token.slice(1)}`

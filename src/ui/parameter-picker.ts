@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { Parameter } from '../sim/settings'
@@ -83,7 +84,7 @@ export class ParameterPicker extends LitElement {
     const compact = !query && this.compact
     return html`<search-field .label=${this.label} .hint=${this.hint} .value=${this.query ?? ''}
       @search-change=${(e: CustomEvent<string>) => this.search(e.detail)}
-      @keydown=${(e: KeyboardEvent) => {
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
         // Enter on the neighbouring Clear button must still click it.
         const [input] = e.composedPath()
         if (e.key === 'Enter' && !e.defaultPrevented && !e.isComposing && input instanceof HTMLInputElement &&
@@ -92,7 +93,7 @@ export class ParameterPicker extends LitElement {
           e.stopPropagation()
           if (!blocked) this.choose(single)
         }
-      }}></search-field>
+      })}></search-field>
       ${query && !choices.length ? html`<small role="status">No available matches</small>` : nothing}
       ${blocked ? html`<small role="status">That setting is unavailable. Select a different result.</small>` : nothing}
       ${pageControls(page, pages, next => { this.page = next })}

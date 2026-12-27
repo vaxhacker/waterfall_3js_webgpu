@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appBanks } from './app-banks'
 import { html, nothing, svg } from 'lit'
 import { brand } from '../brand'
@@ -60,7 +61,7 @@ export class TekherStudio extends InstrumentPanel {
         <div class="length" style=${`--end:${(value - 0.5) * 100 / max}%`}></div>
         <input type="range" data-setting=${key} id=${key} min=${min} max=${max} step="1" .value=${String(value)}
           aria-label=${label} aria-valuetext=${`${value} sixteenths`} aria-description=${hint} data-tip=${hint}
-          @pointerdown=${(e: PointerEvent) => this.held.press(e, key, value)} @keydown=${(e: KeyboardEvent) => this.held.key(e, key, value)}
+          @pointerdown=${(e: PointerEvent) => this.held.press(e, key, value)} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.held.key(e, key, value))}
           @input=${(e: Event) => {
             const n = (e.currentTarget as HTMLInputElement).valueAsNumber
             this.held.move(key, n)

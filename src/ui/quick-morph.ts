@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import dialogStyles from './styles/dialog.css'
 import quickMorphStyles from './styles/quick-morph.css'
 import { foundation } from './foundation'
@@ -92,7 +93,7 @@ export class QuickMorph extends LitElement {
     return html`<dialog
       class="glass"
       aria-label="Quick morph"
-      @keydown=${(e: KeyboardEvent) => e.stopPropagation()}
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => e.stopPropagation())}
       @close=${this.release}
       @click=${(e: MouseEvent) => {
         if (e.target !== this.dialog) return

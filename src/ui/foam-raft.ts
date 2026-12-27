@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, svg } from 'lit'
 import { controls, type Settings } from '../sim/settings'
 import { advice } from './advice'
@@ -140,7 +141,7 @@ export class FoamRaft extends LitElement {
       <span class="tag" data-key=${key} style=${`${percent(tx, ty)};margin:${tag[1]}px 0 0 ${tag[0]}px`} aria-hidden="true">${name} <b>${displayValue(key, this.settings[key])}</b></span>
       <drag-handle .label=${`${controls[key][0]} on the picture`} .hint=${`${hint} ${advice[key] ?? ''}`} .width=${width} .height=${height}
         .value=${place} .min=${to(min)} .max=${to(max)} .step=${.1} .text=${displayValue(key, this.settings[key])} .at=${[x, y]} .along=${along}
-        @keydown=${(e: KeyboardEvent) => this.nudge(e, key, step)}
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.nudge(e, key, step))}
         @adjust=${(e: CustomEvent<number>) => {
           e.stopPropagation()
           this.set(key, e.detail)

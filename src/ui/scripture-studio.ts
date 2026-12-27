@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -229,7 +230,7 @@ export class ScriptureStudio extends InstrumentPanel {
           <input type="range" min="-100" max="100" step="1" .value=${String(at)}
             aria-label="Voice position" aria-valuetext=${positionText}
             aria-description=${scripture.advice.audioScripturePan}
-            @pointerdown=${(e:PointerEvent) => this.held.press(e,'audioScripturePan',at)} @keydown=${(e:KeyboardEvent) => this.held.key(e,'audioScripturePan',at)}
+            @pointerdown=${(e:PointerEvent) => this.held.press(e,'audioScripturePan',at)} @keydown=${inputDispatcher.focused((e:KeyboardEvent) => this.held.key(e,'audioScripturePan',at))}
             @input=${(e:Event) => this.slide('audioScripturePan',e)}>
         </div>
       </div>
@@ -240,7 +241,7 @@ export class ScriptureStudio extends InstrumentPanel {
             ?disabled=${!!this.idle} min="0" max="160" step="1" .value=${String(width)}
             aria-label=${'Echo width · ' + side} aria-valuetext=${widthText}
             aria-description=${this.idle ?? scripture.advice.audioScriptureWidth}
-            @pointerdown=${(e:PointerEvent) => this.held.press(e,'audioScriptureWidth',width)} @keydown=${(e:KeyboardEvent) => this.held.key(e,'audioScriptureWidth',width)}
+            @pointerdown=${(e:PointerEvent) => this.held.press(e,'audioScriptureWidth',width)} @keydown=${inputDispatcher.focused((e:KeyboardEvent) => this.held.key(e,'audioScriptureWidth',width))}
             @input=${(e:Event) => this.slide('audioScriptureWidth',e)}>`)}
         </div>
         <div class="scale"><span>160</span><span>Echo width · ${width}%</span><span>160</span></div>

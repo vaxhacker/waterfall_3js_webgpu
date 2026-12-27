@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit, watchScroll } from './events'
@@ -237,7 +238,7 @@ export class FacePicker<T extends string = string> extends LitElement {
         ?data-illustrated=${!!selected?.thumbnail}
         aria-activedescendant=${active >= 0 ? `choice-${active}` : nothing}
         ?disabled=${!this.options.length}
-        @keydown=${this.key} @click=${this.toggle}>
+        @keydown=${inputDispatcher.focused(this.key)} @click=${this.toggle}>
         ${selected?.thumbnail ?? nothing}<span>${selected?.label ?? this.placeholder ?? this.label}</span>
         ${this.note ? html`<small part="note">${this.note}</small>` : nothing}
         <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg>

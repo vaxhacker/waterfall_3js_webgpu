@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyDeclarations } from 'lit'
 import { MudMonitor, type MudShot } from '../gpu/mud-monitor'
 import { mudAt, mudPoint, mudView, pullVent, ventAt, ventNear } from '../sim/mud-basin'
@@ -26,6 +27,7 @@ export class MudGlass extends SceneGlass {
   /** The vent in the hand or under the pointer, or -1. */
   declare private held: number
   private readonly pull = new PressDrag()
+  private stopKeys?: () => void
 
   constructor() {
     super()
@@ -88,13 +90,13 @@ export class MudGlass extends SceneGlass {
     const place = (patch: VentPlace) => { emit(this, 'place-vents', patch) }
     this.held = vent
     this.pull.start(event, {
-      begin: () => addEventListener('keydown', this.pull.escape, true),
+      begin: () => { this.stopKeys = inputDispatcher.register('drag', this.pull.escape) },
       move: (right, down) => {
         const point = mudAt(view, across + 2 * right / this.clientWidth, up - 2 * down / this.clientHeight)
         place(pullVent(vent, start, ...point))
       },
       undo: () => place({ ventSpread, ventZ }),
-      end: () => removeEventListener('keydown', this.pull.escape, true),
+      end: () => this.stopKeys?.(),
     })
   }
   private readonly up = (event: PointerEvent) => {

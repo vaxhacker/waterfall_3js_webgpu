@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyValues, type PropertyDeclarations } from 'lit'
 import type { Sidechain } from '../sim/sidechain'
 import type { Settings } from '../sim/settings'
@@ -42,7 +43,7 @@ export abstract class RouteEditor extends SettingsPanel {
   constructor() {
     super()
     this.version = 0
-    this.addEventListener('keydown', this.keys)
+    this.addEventListener('keydown', inputDispatcher.focused(this.keys))
     this.addEventListener('pointerdown', () => this.editor.history.begin(), true)
     this.addEventListener('input-edit', event => {
       if (this.stale) return

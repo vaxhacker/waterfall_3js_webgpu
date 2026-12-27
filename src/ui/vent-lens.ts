@@ -1,5 +1,6 @@
 /** The curve of FUMAR0LE with a handle for each vent. Sideways moves the
  * frequency, up and down the peak. */
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
 import { VisibleMeter } from './visible-meter'
 import { ventCurve, ventHz, ventPlace, type CurveDials, type VentFrame } from '../sim/fumarole-design'
@@ -180,7 +181,7 @@ class VentLens extends InsertPad {
           @pointermove=${this.move} @pointerup=${this.stop}
           @pointercancel=${this.stop} @lostpointercapture=${this.stop}
           @focus=${() => { this.picked = vent }}
-          @keydown=${this.key}>${vent + 1}</button>`
+          @keydown=${inputDispatcher.focused(this.key)}>${vent + 1}</button>`
       })}
       <span id="feedback"></span>`
   }

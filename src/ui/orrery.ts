@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { keyed } from 'lit/directives/keyed.js'
 import { observeSize } from './observe-size'
 import { html, nothing, svg, type PropertyValues } from 'lit'
@@ -194,11 +195,11 @@ export class OrreryStudio extends SettingsPanel {
   }
   override connectedCallback() {
     super.connectedCallback()
-    this.addEventListener('keydown', this.escape)
+    this.addEventListener('keydown', inputDispatcher.focused(this.escape))
   }
   override disconnectedCallback() {
     this.drags.clear()
-    this.removeEventListener('keydown', this.escape)
+    this.removeEventListener('keydown', inputDispatcher.focused(this.escape))
     super.disconnectedCallback()
   }
   private get shown() { return this.live ?? this.settings }

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appBanks } from './app-banks'
 import { channelStatus } from './channel-status'
 import { html } from 'lit'
@@ -193,7 +194,7 @@ class SpiritStudio extends InstrumentPanel {
       aria-description=${help[field]} data-tip=${help[field]}
       @pointermove=${this.move} @pointerup=${this.release}
       @lostpointercapture=${this.release} @pointercancel=${this.release}
-      @keydown=${(e: KeyboardEvent) => this.key(e, field)}
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e, field))}
       @pointerdown=${(e: PointerEvent) => this.drag(e, field, side)}>
         ${field === 'audioSpiritShape' ? html`Swell${swellPlot(this.settings.audioSpiritSwell, value)}` : ''}
     </div>`

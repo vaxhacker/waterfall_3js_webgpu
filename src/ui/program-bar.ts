@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import type { Action } from './action-menu'
 import './action-menu'
@@ -95,12 +96,12 @@ export class ProgramBar extends LitElement {
         <input type="text" aria-label=${request.label} placeholder=${request.placeholder} maxlength=${request.limit}
           autocomplete="off" spellcheck="false" .value=${this.draft}
           @input=${(event: Event) => { this.draft = (event.target as HTMLInputElement).value }}
-          @keydown=${(event: KeyboardEvent) => {
+          @keydown=${inputDispatcher.focused((event: KeyboardEvent) => {
             if (event.key !== 'Escape') return
             event.preventDefault()
             event.stopPropagation()
             this.reply()
-          }}/>
+          })}/>
         <button type="submit" class="key" ?disabled=${!name || !!problem} aria-description=${problem ?? nothing}
           data-tip=${problem ?? nothing}>${action}</button>
         <button type="button" class="key" aria-label="Cancel" @click=${() => this.reply()}>${icon('close', 15)}</button>

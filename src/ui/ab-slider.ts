@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import './span-slider'
 import { emit } from './events'
@@ -69,7 +70,7 @@ export class ABSlider extends LitElement {
           aria-valuetext=${`A · ${this.a} ${100 - b}%, B · ${this.b} ${b}%`}
           aria-description="Drag to blend. Use the arrow keys to nudge, hold Shift for 10% or double-click for center."
           .value=${String(this.position * 100)}
-          @keydown=${this.key}
+          @keydown=${inputDispatcher.focused(this.key)}
           @pointerdown=${() => {
             this.dragging = true
           }}

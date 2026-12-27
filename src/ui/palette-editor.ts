@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import type { ReadInk } from '../sim/paint-cycle'
 import './palette-cycling'
 import './preset-picker'
@@ -164,7 +165,7 @@ export class PaletteEditor extends ColorPanel {
             style=${'left:' + (s.paletteReverse ? 100 - s[`palette${i}Position`] : s[`palette${i}Position`]) + '%;--ink:' + hex(i)}
             @focus=${() => this.selectStop(i)}
             @click=${() => this.selectStop(i)}
-            @keydown=${(e: KeyboardEvent) => this.nudge(e, i)}>${i}</button>`,
+            @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.nudge(e, i))}>${i}</button>`,
             )}
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { capsules, centre, micKey, micKeys, moveMic, nudgeMic, placement, stands, tracks, wrapAim, type FieldMix, type Stand } from '../sim/field-mic-design'
@@ -203,14 +204,14 @@ export class FieldStandMap extends ScenePart {
         </svg></div>` : nothing}
       <button class="body" type="button" aria-label=${`Mic ${n}, ${model.name}. Drag or use arrow keys to move.`}
         aria-pressed=${active} data-tip=${`${model.name} · ${tracks[p.rail]} · Drag to place`}
-        @keydown=${(e: KeyboardEvent) => this.key(e, n, false)}
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e, n, false))}
         @click=${(e: MouseEvent) => { if (!e.detail) emit(this, 'choose-mic', n) }}
         @lostpointercapture=${this.hand.cancel}
         @pointerdown=${(e: PointerEvent) => this.pick(e, n, false)}>
         <svg viewBox="0 0 44 84" aria-hidden="true">${micDrawing(id)}</svg><b>${n}</b>
       </button>
       ${active && (focus || rotation) ? html`<button class="aim" type="button" aria-label=${rotation ? 'Rotate listening direction' : `Aim mic ${n}`}
-        @keydown=${(e: KeyboardEvent) => this.key(e, n, true)}
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e, n, true))}
         @lostpointercapture=${this.hand.cancel}
         @pointerdown=${(e: PointerEvent) => this.pick(e, n, true)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 20 12 16 4 20Z"/></svg>
@@ -235,8 +236,8 @@ export class FieldStandMap extends ScenePart {
     return html`<div class="stage" ?data-ir=${this.impulse} ?data-moving=${this.moving} @click=${this.drop}
       @pointerdown=${(e: PointerEvent) => { this.floor = e.isPrimary && e.target === e.currentTarget && !this.hand.active }}
       @pointermove=${this.hand.move} @pointerup=${this.hand.end} @pointercancel=${this.hand.cancel}
-      @keyup=${(e: KeyboardEvent) => this.arrows.delete(e.key)} @focusout=${this.releaseKeys}
-      @keydown=${(e: KeyboardEvent) => this.hand.escape(e)}>
+      @keyup=${inputDispatcher.focused((e: KeyboardEvent) => this.arrows.delete(e.key))} @focusout=${this.releaseKeys}
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.hand.escape(e))}>
       <svg class="drawing" viewBox="0 0 340 220" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="194" cy="46" r="21" fill="#edb67d"/>
         <path fill="#244440" d="M0 73l38-17 21 4 25-22 21 4 25 21h82l36-32 23 15 13-2 56 39v56H0Z"/>

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { emit } from '../events'
 import focus from '../styles/focus.css'
@@ -289,7 +290,7 @@ export class WorldMap extends LitElement {
       data-tip=${this.fixed ? '' : 'Drag to move the map. Use the wheel, or plus and minus, to come closer. Click a pin to choose it'}
       @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up} @pointerleave=${this.leave}
       @dblclick=${(e: MouseEvent) => !this.fixed && this.near(e) && emit(this, 'open', this.near(e))}
-      @wheel=${{ handleEvent: this.wheel, passive: false }} @keydown=${this.key}
+      @wheel=${{ handleEvent: this.wheel, passive: false }} @keydown=${inputDispatcher.focused(this.key)}
     ></canvas>`
   }
 }

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { LitElement, html } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import type { SettingHold } from '../sim/drivers'
@@ -168,14 +169,14 @@ export class PreciseValue extends LitElement {
       @compositionend=${() => { draft.composing = false }}
       @input=${(e: Event) => (e.currentTarget as HTMLInputElement).setCustomValidity('')}
       @blur=${(e: FocusEvent) => afterInputBlur(e, input => this.finish(draft, input, true))}
-      @keydown=${(event: KeyboardEvent) => {
+      @keydown=${inputDispatcher.focused((event: KeyboardEvent) => {
         event.stopPropagation()
         if (event.isComposing || draft.composing || event.keyCode === 229) return
         if (event.key === 'Escape' || event.key === 'Enter') {
           event.preventDefault()
           this.finish(draft, event.currentTarget as HTMLInputElement, event.key === 'Enter', true)
         }
-      }}
+      })}
     />`)
   }
 }

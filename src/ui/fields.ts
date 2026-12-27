@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { guard } from 'lit/directives/guard.js'
 import { dialNumber } from './setting-step'
 import { selectField } from './select-field'
@@ -181,11 +182,11 @@ export class FlowSlider extends ParameterRoutes {
         style="--fill:${pct * 100}%"
         @input=${set}
         @pointerdown=${start}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (!this.hand.key(e, value)) return
           if (log) this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0
-        }}
-        @keyup=${log ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing}
+        })}
+        @keyup=${inputDispatcher.focused(log ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing)}
         @focus=${this.focused}
         @blur=${this.focused}
         @pointermove=${turning ? (e: PointerEvent) => this.hand.turn(e) : nothing}

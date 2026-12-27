@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, svg, type PropertyValues } from 'lit'
 import { apollo, apolloReels, apolloTapes, genesisReel } from '../sim/apollo-design'
 import { emit } from './events'
@@ -108,7 +109,7 @@ class ApolloFlight extends LitElement {
       aria-valuetext=${`${this.genesis ? 'Call' : 'Reel'} ${index + 1}, ${name}, day ${day}`}
       data-tip=${guide} aria-description=${guide}
       @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop}
-      @pointercancel=${this.stop} @lostpointercapture=${this.stop} @blur=${this.cancel} @keydown=${this.key}>
+      @pointercancel=${this.stop} @lostpointercapture=${this.stop} @blur=${this.cancel} @keydown=${inputDispatcher.focused(this.key)}>
       <canvas width="900" height="600" aria-hidden="true"></canvas>
       <svg viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">
         <path d="M25.4 139.3A130 92 0 1 1 274.6 139.3" fill="none" stroke="#ffce83" stroke-width=".8"/>

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from './events'
@@ -278,7 +279,7 @@ export class TreeView extends LitElement {
   protected override render() {
     if (!this.nodes.length) return nothing
     const built = new Set(this.growing.visible(this.rows()).map(({ node }) => node))
-    return html`<ul role="tree" aria-label=${this.label} @keydown=${this.keys}>
+    return html`<ul role="tree" aria-label=${this.label} @keydown=${inputDispatcher.focused(this.keys)}>
       ${this.branch(this.nodes, 1, 'n', built)}
     </ul>${this.growing.tail()}`
   }

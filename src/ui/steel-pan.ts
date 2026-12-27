@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appBanks } from './app-banks'
 import { channelStatus } from './channel-status'
 import { html } from 'lit'
@@ -253,7 +254,7 @@ export class SteelPan extends StrikePanel {
             aria-description=${playingTip}
             @pointerdown=${this.touch} @pointermove=${this.touch} @pointerup=${this.release}
             @pointercancel=${this.release} @lostpointercapture=${this.release}
-            @keydown=${this.key} @keyup=${this.releaseKey}
+            @keydown=${inputDispatcher.focused(this.key)} @keyup=${inputDispatcher.focused(this.releaseKey)}
             @focusin=${() => this.pitch(this.cursor)} @focusout=${this.releaseKey}
             @click=${(event: MouseEvent) => {
               if (event.detail) return

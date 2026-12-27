@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -276,7 +277,7 @@ export class MoonbeamzStudio extends LivePanel {
   protected override render() {
     const { page, state } = this, open = !!page, mapped = !!this.settings.routes[this.param] || !!this.pins?.includes(this.param)
     const summary = `An example waterfall under the moon. ${this.moon}, altitude ${degree(state.altitude)}, ${Math.round(state.phase * 100)}% lit.`
-    return html`<article data-no-tips data-page=${page || 'rest'} ?data-open=${open} @keydown=${this.escape}>
+    return html`<article data-no-tips data-page=${page || 'rest'} ?data-open=${open} @keydown=${inputDispatcher.focused(this.escape)}>
       <div class="collar"></div>
       <moon-glass .settings=${this.settings} .live=${this.shown} .state=${state} .view=${this.view} .watchVideo=${this.watchVideo}
         .wide=${this.wide} .active=${this.optic} .param=${this.param} .open=${this.tuning} .quiet=${open && !this.tuning} .summary=${summary}

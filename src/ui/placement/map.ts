@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { Session, type Profile } from '../../placement/session'
@@ -164,7 +165,7 @@ export class PlacementMap extends LitElement {
     return html`<canvas aria-hidden="true"></canvas><canvas class="mask" aria-hidden="true"></canvas>
       <div class="surface" tabindex="0" role="group" aria-label="Placement map"
         @pointerdown=${this.grab} @pointermove=${this.motion} @pointerup=${this.drag.end}
-        @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel} @keydown=${this.keys}>
+        @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel} @keydown=${inputDispatcher.focused(this.keys)}>
         ${b.sites.map(site => html`<i style=${at(site)}></i>`)}
         ${b.overlay ?? nothing}
         ${repeat(b.pieces, v => v.id, p => html`<button type="button" data-id=${p.id} aria-label=${p.label}

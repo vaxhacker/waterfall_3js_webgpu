@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { demoDials } from '../sim/post-programs'
@@ -156,7 +157,7 @@ export class PostDisplay extends PadControl {
     const example = this.source.demo === 'Off' ? 'Tunnel' : this.source.demo
     return html`<figure>
       <div class="glass" tabindex="0" role="group" aria-label=${name} aria-description=${help}
-        data-tip=${help} @pointerdown=${this.start} @pointermove=${this.move} @keydown=${this.key}
+        data-tip=${help} @pointerdown=${this.start} @pointermove=${this.move} @keydown=${inputDispatcher.focused(this.key)}
         @pointerup=${this.stop} @pointercancel=${this.stop} @lostpointercapture=${this.stop}>
         <canvas class="stage" role="img" aria-label="Stage video output" width="640" height="360" ?hidden=${!stage}></canvas>
         <canvas class="sample" role="img" aria-label=${example + ' preview on Hidden Sanctuary'}

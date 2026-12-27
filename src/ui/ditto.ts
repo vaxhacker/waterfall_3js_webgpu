@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { keyed } from 'lit/directives/keyed.js'
@@ -134,7 +135,7 @@ class DittoEditor extends LitElement {
           this.scene,
           html`<textarea spellcheck="true" dir="auto" aria-label=${`Notes for ${this.scene}`}
           ?readonly=${this.preview || !this.scene} data-scene=${this.scene} .value=${live(this.entry.text)}
-          @input=${this.write} @keyup=${this.caret} @pointerup=${this.caret} @select=${this.caret}
+          @input=${this.write} @keyup=${inputDispatcher.focused(this.caret)} @pointerup=${this.caret} @select=${this.caret}
           placeholder="Write a note…"></textarea>`,
         )}
       </div>

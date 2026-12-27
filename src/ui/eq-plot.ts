@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
 import type { MeterId, SpectrumReader } from '../sim/mixer'
@@ -298,8 +299,8 @@ class EqPlot extends LitElement {
           class=${active === false ? 'off' : ''}
           @focus=${() => emit(this, 'select-point', index)}
           @click=${() => emit(this, 'select-point', index)}
-          @keydown=${(event: KeyboardEvent) => this.nudge(event, index)}
-          @keyup=${(event: KeyboardEvent) => this.nudging.delete(event.key)}
+          @keydown=${inputDispatcher.focused((event: KeyboardEvent) => this.nudge(event, index))}
+          @keyup=${inputDispatcher.focused((event: KeyboardEvent) => this.nudging.delete(event.key))}
           @blur=${() => this.nudging.clear()}
           >${this.studio ? String(index + 1) : nothing}</button>`
       })}

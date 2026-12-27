@@ -2,6 +2,7 @@
  * The window of the WF-33: four sounds, the field with its stick, the
  * path the stick can take, and eight faders.
  */
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
 import type { Wf33Reading } from '../sim/wf33'
 import {
@@ -194,7 +195,7 @@ export class Wf33Studio extends InstrumentPanel {
           .value=${String(amount)} aria-label=${label} aria-valuetext=${text} ?disabled=${!!idle}
           aria-orientation=${axis ? 'horizontal' : 'vertical'} aria-description=${hint} data-tip=${hint}
           @pointerdown=${(e: PointerEvent) => this.held.press(e, key, amount)}
-          @keydown=${(e: KeyboardEvent) => this.held.key(e, key, amount)}
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.held.key(e, key, amount))}
           @blur=${() => this.held.end(key)}
           @input=${(e: Event) => {
             const value = (e.currentTarget as HTMLInputElement).valueAsNumber

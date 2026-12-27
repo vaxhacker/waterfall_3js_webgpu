@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import type { ScopeFeed } from './color-scope'
@@ -224,7 +225,7 @@ export class ColorPlot extends LitElement {
       aria-label=${`Band ${id} · ${tenth(hue)}° · ${this.axis} ${+gain.toFixed(2)}${unit(this.axis)}`}
       aria-description="Drag or use arrows to adjust hue and the selected parameter. Shift adjusts finely. Page Up and Page Down adjust width. Home resets the vertical value."
       @click=${() => emit(this, 'select-band', id)} @focus=${() => emit(this, 'select-band', id)}
-      @keydown=${(e: KeyboardEvent) => this.nudge(e, id)}>${id}</button>
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.nudge(e, id))}>${id}</button>
       ${
         selected
           ? [-1, 1].map((sign) => {
@@ -234,7 +235,7 @@ export class ColorPlot extends LitElement {
           aria-label=${`Band ${id} ${sign < 0 ? 'left' : 'right'} edge · width ${tenth(s[`eq${id}Width`])}°`}
           aria-description="Drag the edge or use arrows to change width. Shift adjusts finely. Home resets width."
           style=${`--hue:${color};left:${left}%`}
-          @keydown=${(e: KeyboardEvent) => this.nudge(e, id, true)}></button>`
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.nudge(e, id, true))}></button>`
             })
           : nothing
       }`

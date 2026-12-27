@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { riverFlow, riverVelocity } from '../sim/environment'
@@ -99,13 +100,13 @@ export class UpstreamRiver extends SettingsPanel {
   }
   private index() {
     const linked = this.settings.riverLinked
-    return html`<details class="index" @toggle=${this.leaf} @keydown=${(e: KeyboardEvent) => {
+    return html`<details class="index" @toggle=${this.leaf} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
       const leaf = e.currentTarget as HTMLDetailsElement
       if (e.key !== 'Escape' || !leaf.open || e.defaultPrevented) return
       e.stopPropagation()
       leaf.open = false
       leaf.querySelector('summary')?.focus()
-    }}>
+    })}>
       <summary aria-label="Index of signals and pins" data-tip="LFOs, sidechain, pins and the river's own water">Index</summary>
       <div class="leaf">
         <h2>Index</h2>

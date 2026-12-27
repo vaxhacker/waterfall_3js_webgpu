@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { css, type PropertyDeclarations, type PropertyValues } from 'lit'
 import type { SettingHold } from '../sim/drivers'
 import { controls, type Parameter, type Settings } from '../sim/settings'
@@ -43,7 +44,7 @@ export abstract class ConsoleControl extends ScenePart {
       if (!this.held.size) this.keys.clear()
       this.toggleAttribute('data-manual-hold', !!this.held.size)
     })
-    this.addEventListener('keyup', e => this.keys.delete(e.key))
+    this.addEventListener('keyup', inputDispatcher.focused(e => this.keys.delete(e.key)))
     this.addEventListener('focusout', () => { if (!this.pointer) this.endHands() })
   }
   protected describe(hint: string) { return this.held.size ? 'Manual hold. ' + hint : hint }
@@ -106,12 +107,12 @@ export abstract class ConsoleControl extends ScenePart {
       window.addEventListener('blur', () => this.stop(true), { signal })
     }
     this.pointer = { event, target, watch }
-    window.addEventListener('keydown', e => {
+    inputDispatcher.register('drag', e => {
       if (e.key !== 'Escape') return
       e.preventDefault()
       e.stopImmediatePropagation()
       this.stop(true)
-    }, { signal, capture: true })
+    }, signal)
     target.addEventListener('pointercancel', cancel, { signal })
     return signal
   }

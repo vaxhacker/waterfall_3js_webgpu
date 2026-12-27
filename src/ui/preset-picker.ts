@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import type { AppPresetLibrary } from './app-presets'
 import { silent, type Source } from '../sim/arrival'
@@ -159,12 +160,12 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
       <select part="select" id="choice" ?data-swatches=${!!this.swatches} style=${chosen && this.swatches?.[chosen.name] || nothing}
         aria-label=${label} aria-description=${explain}
         data-tip=${help}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (e.key === 'Escape' && this.pending) {
             e.stopPropagation()
             this.preview()
           }
-        }}
+        })}
         @change=${(e: Event) => {
           const name = (e.currentTarget as HTMLSelectElement).value
           if (!this.instant) return this.preview(name || undefined)

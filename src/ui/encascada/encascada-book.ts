@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { entryOf, titleOf } from '../../encyclopedia/index'
 import type { Preview } from '../browser'
@@ -51,7 +52,7 @@ export class EncascadaBook extends LitElement {
     this.preferences = preferences
     // Maps and charts handle unmodified arrows. Book history gets first
     // refusal on Alt+Left/Right even when a chart has the keyboard.
-    this.addEventListener('keydown', this.historyKey, { capture: true })
+    this.addEventListener('keydown', inputDispatcher.focused(this.historyKey), { capture: true })
   }
   private readonly remember = (event: CustomEvent<number>) => {
     event.stopPropagation()
@@ -167,7 +168,7 @@ export class EncascadaBook extends LitElement {
     return html`<div
       class="book" tabindex="-1" style=${`--reading:${sizes[size].scale}`}
       @reading-position=${this.remember}
-      @visit=${this.visit} @go=${(e: CustomEvent<Stop>) => this.go(e.detail)} @amend=${this.amend} @travel=${this.travel} @keydown=${this.key}
+      @visit=${this.visit} @go=${(e: CustomEvent<Stop>) => this.go(e.detail)} @amend=${this.amend} @travel=${this.travel} @keydown=${inputDispatcher.focused(this.key)}
     >
       <nav class="bar" aria-label="Encyclopedia">
         <encascada-mark aria-hidden="true" ?data-away=${stop.screen === 'contents'}></encascada-mark>

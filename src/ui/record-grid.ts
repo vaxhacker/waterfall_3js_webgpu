@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, type TemplateResult } from 'lit'
 
 interface Column {
@@ -27,6 +28,6 @@ export function recordGrid<C extends Column>(grid: Grid<C>, body: TemplateResult
       aria-sort=${column.id === grid.sorted ? (grid.down ? 'descending' : 'ascending') : nothing}>
       <button type="button" @click=${() => grid.sort(column)}>${column.name}</button></th>`)}</tr></thead>
     <tbody tabindex="0" aria-label=${grid.bodyLabel ?? grid.label}
-      aria-activedescendant=${grid.active ?? nothing} @keydown=${grid.keys}>${body}</tbody>
+      aria-activedescendant=${grid.active ?? nothing} @keydown=${inputDispatcher.focused(grid.keys)}>${body}</tbody>
   </table>`
 }

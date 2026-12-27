@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, svg, type SVGTemplateResult } from 'lit'
 import { valueScale, type ValueScale } from '../sim/value-scale'
 import { ConsoleControl } from './console-control'
@@ -124,7 +125,7 @@ export class RoundMeter extends ConsoleControl {
       <input type="range" min="0" max="1" step="any" .value=${String(at)} aria-label=${this.label} aria-valuetext=${this.text}
         aria-description=${this.describe(this.help ?? 'Drag around the dial or press the scale. Arrow keys step it and Shift takes ten steps.')} data-tip=${this.help ?? nothing}
         @input=${(e: Event) => !this.grab && this.set(this.scale.round(this.scale.from((e.currentTarget as HTMLInputElement).valueAsNumber)))}
-        @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @keydown=${this.key}>`
+        @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @keydown=${inputDispatcher.focused(this.key)}>`
   }
 }
 customElements.define('round-meter', RoundMeter)

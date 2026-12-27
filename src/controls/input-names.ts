@@ -29,3 +29,10 @@ export function padChannels(standard = true, buttonCount = buttons.length, axisC
     ...Array.from({ length: axisCount }, (_, i) => [`${prefix}a${i}-`, `${prefix}a${i}+`]).flat(),
   ]
 }
+
+export function keySource(e: KeyboardEvent) {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+  const key = e.key.toLowerCase()
+  const id = `key:${e.shiftKey && /^[rpc]$/.test(key) ? 'shift+' : ''}${key}`
+  return validSource(id) ? id : undefined
+}

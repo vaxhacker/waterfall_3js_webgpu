@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { ScenePart } from './scene-part'
 import { observeSize } from './observe-size'
 import { requiredElements } from './required-element'
@@ -76,6 +77,7 @@ class DropLoupe extends ScenePart {
   declare private hint: Handle | undefined
   declare activeDial: typeof dropletKeys[number] | undefined
   private grab?: Grab
+  private stopKeys?: () => void
   private model!: Settings
   private envelope!: ReturnType<typeof bounds>
   private snapshot = ''
@@ -260,7 +262,7 @@ class DropLoupe extends ScenePart {
     if (key) this.grab.key = key
     this.hint = key
     this.glass.dataset.dragging = key ?? 'body'
-    window.addEventListener('keydown', this.escape, true)
+    this.stopKeys = inputDispatcher.register('drag', this.escape)
   }
   private move(event: PointerEvent) {
     const grab = this.grab
@@ -321,7 +323,7 @@ class DropLoupe extends ScenePart {
     }
     if (grab.owner.hasPointerCapture(grab.id)) grab.owner.releasePointerCapture(grab.id)
     delete this.glass.dataset.dragging
-    window.removeEventListener('keydown', this.escape, true)
+    this.stopKeys?.()
     this.hint = event instanceof PointerEvent && event.type === 'pointerup' && event.pointerType === 'mouse'
       ? this.shadowRoot?.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.handle')?.dataset.key as Handle | undefined
       : undefined
@@ -363,7 +365,7 @@ class DropLoupe extends ScenePart {
         event.stopPropagation()
         if (!this.grab && this.stepAt(event, key, event.currentTarget as HTMLElement) === 0) this.edit(key, beadShape.defaults[key])
       }}
-      @keydown=${(event: KeyboardEvent) => this.nudge(event, key)}>
+      @keydown=${inputDispatcher.focused((event: KeyboardEvent) => this.nudge(event, key))}>
       <span aria-hidden="true">${labels[key]}<i></i></span>
     </button>`
   }
