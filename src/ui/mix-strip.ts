@@ -110,6 +110,7 @@ export class MixStrip extends SettingsPanel {
       if (strip && changed.has('base')) {
         if (!old || strip.sources.some(key => old[key] > 0) !== strip.sources.some(key => base[key] > 0)) return true
       }
+      if (before.vintageEQ !== after.vintageEQ || old?.vintageEQ !== base.vintageEQ && changed.has('base')) return true
       if (Object.values(analogKeys(id)).some(altered)) return true
     }
     if (id === 'Master') return before.audioLevel !== after.audioLevel
@@ -163,7 +164,7 @@ export class MixStrip extends SettingsPanel {
         @power-change=${(e:CustomEvent<boolean>)=>this.sourcePower(strip,e.detail)}></device-power>`:
         html`<span class="return">${id==='Master'?'Main':id==='TapeA'?'Echo':'Reverb'}</span>`}
       </div>` : id === 'Master' ? html`<div class="head"><slot name="transport"></slot></div>` : nothing}
-      ${tone ? keyed(id, html`<strip-tone .track=${id} .scene=${this.visit}
+      ${tone ? keyed(id, html`<strip-tone .vintage=${base.vintageEQ} .track=${id} .scene=${this.visit}
         .saved=${guard([base[tone.Model], base[tone.Bypass], base[tone.Low], base[tone.Mid], base[tone.Hz], base[tone.High]], () =>
           ({ Model: base[tone.Model], Bypass: base[tone.Bypass], Low: base[tone.Low], Mid: base[tone.Mid], Hz: base[tone.Hz], High: base[tone.High] }))}
         .model=${s[tone.Model]} .bypass=${s[tone.Bypass]>=.5}

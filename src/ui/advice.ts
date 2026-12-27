@@ -105,6 +105,7 @@ const lamps = Object.fromEntries(
   fixtures.flatMap((id) => lampParts.map((part) => [id + part, lampHelp[part]])),
 ) as Record<LampKey, string>
 export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
+  vintageEQ: 'Open EQ+ beside Tone to shape this channel with a vintage equalizer before the rack.',
   effectChains: 'Choose the effects in each signal chain and drag their headers to change the processing order.',
   macroLibrary: 'Save named macro positions for this scene. Picking a preset moves the faders while keeping their assignments.',
   octopus: 'Connect one input to up to eight settings. Reverse an arm or give it a separate range.',

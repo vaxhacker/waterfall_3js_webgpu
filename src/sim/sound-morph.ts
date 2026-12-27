@@ -91,6 +91,7 @@ function samePatch(a: Settings, b: Settings) {
       !bankMoves(b, audioDial) &&
       (a.effectChains === b.effectChains ||
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
+      (a.vintageEQ === b.vintageEQ || JSON.stringify(a.vintageEQ) === JSON.stringify(b.vintageEQ)) &&
       a.scriptureWords === b.scriptureWords &&
       deckInserts.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&
       dials.every((k) => a[k] === b[k] && !a.routes[k] && !b.routes[k]))

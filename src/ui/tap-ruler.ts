@@ -1,6 +1,6 @@
 import { css, html, nothing, svg, type PropertyValues } from 'lit'
 import {
-  gridSeconds, multitap, tapFields, tapKey, tapNumbers, tapTiming,
+  echoRoll, tappedTempo, gridSeconds, multitap, tapFields, tapKey, tapNumbers, tapTiming,
   type TapField, type TapFrame, type TapKey, type TapNumber,
 } from '../sim/multitap-design'
 import { levelUndo } from '../sim/arrival'
@@ -48,7 +48,7 @@ function valueText(key: TapKey, value: number) {
 export class TapRuler extends ScenePart {
   static override properties = {
     settings: { attribute: false }, live: { attribute: false }, read: { attribute: false },
-    selected: { type: Number }, lane: {},
+    selected: { type: Number }, lane: {}, zoom:{state:true}, expanded:{state:true}, pulse:{state:true},
   }
   static override styles = [focus, styles, css`
     .track[data-manual-hold] {
@@ -61,6 +61,10 @@ export class TapRuler extends ScenePart {
   declare read?: FallsAudio['tapMeter']
   declare selected: TapNumber
   declare lane: TapField
+  declare private zoom?: number
+  declare private expanded?: boolean
+  declare private pulse?: string
+  private readonly taps: number[] = []
   private drag: Drag | undefined
   private bars: HTMLElement[] = []
   private warning: HTMLElement | null = null
@@ -293,6 +297,36 @@ export class TapRuler extends ScenePart {
     </div>`
   }
 
+  private schedule() {
+    const beats = this.zoom ?? 8
+    const rows = echoRoll(this.live,beats)
+    return html`<div class="roll">
+      <div class="actions"><button aria-expanded=${!!this.expanded} @click=${()=>{this.expanded=!this.expanded}}>
+        ${this.expanded?'Hide repeats':'All repeats'}</button>
+        <button aria-label="Tap scene tempo" title="Tap at least three quarter notes to set the whole scene tempo"
+          @click=${(e:MouseEvent)=>{
+            const tempo=tappedTempo(this.taps,e.timeStamp)
+            this.pulse=tempo ? tempo+' BPM' : this.taps.length<3 ? this.taps.length+' / 3' : '40–200 BPM'
+            if (tempo && tempo!==this.settings.audioTempo) emit(this,'tune',{audioTempo:tempo})
+          }}>Tap scene BPM</button>
+        <span role="status">${this.pulse??''}</span>
+        <button title="Set Return A multitap feedback to zero" ?disabled=${!this.settings.audioReturnEchoRegen}
+          @click=${()=>emit(this,'tune',{audioReturnEchoRegen:0})}>Stop feedback</button></div>
+      ${this.expanded ? html`<div class="actions"><span>Quarter notes</span>
+        ${[2,4,8,16].map(z=>html`<button aria-pressed=${z===beats} @click=${()=>{this.zoom=z}}>${z}</button>`)}
+        <span>${ms(beats*60/this.live.audioTempo)}</span></div>
+        <div class="rows" style=${'--beats:'+beats}>
+        ${rows.length?rows.map(({n,marks})=>html`<button class="row" aria-pressed=${this.selected===n}
+          @click=${()=>emit(this,'tap-select',n)}
+          aria-label=${'Select tap '+n+', '+marks.length+' arrivals in '+beats+' beats'}>
+          <b>${n}</b><span>${marks.map(({at,level,pan},i)=>html`<i class=${i?'back':'first'}
+            style=${'left:'+100*at/beats+'%;height:'+(4+16*Math.sqrt(level))+'px;top:'+(50+pan*26)+'%'}
+            title=${at.toFixed(2)+' beats · '+ms(at*60/this.live.audioTempo)}></i>`)}
+          ${marks.length?nothing:html`<small>Later →</small>`}</span></button>`):'Draw levels to add taps'}
+        </div><span>Beats → · first hit in amber · L above, R below · before tone</span>` : nothing}
+    </div>`
+  }
+
   protected override render() {
     const s = this.live, n = this.selected
     const key = tapKey(n, this.lane)
@@ -311,6 +345,7 @@ export class TapRuler extends ScenePart {
       </div>
       <div role="group" aria-label="Draw echo taps" class="cells">${tapNumbers.map(n => this.stem(n))}</div>
       ${this.pattern()}
+      ${this.schedule()}
       <div class="readout">
         <strong>Tap ${String(n).padStart(2, '0')}</strong>
         <span><small>First </small>${ms(first)}</span>

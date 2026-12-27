@@ -115,3 +115,39 @@ export const tapPresets = [
     }]))),
   pattern('Single tap', 'Start with one unfiltered echo, then draw a rhythm.', {}, { 1: { Level: 70 } }),
 ]
+
+/** One centered impulse, before tap tone and output protection. Keep all
+ * rows so overlapping echoes are still selectable. Beats are quarters. */
+export function echoRoll(s: TapFrame, beats: number) {
+  const beat = 60/s.audioTempo
+  return tapNumbers.flatMap(n => {
+    const { first, period, feedback } = tapTiming(s,n)
+    let level = s[tapKey(n,'Level')]/100
+    if (!level) return []
+    let pan = s[tapKey(n,'Pan')]/100
+    const marks = []
+    for (let i=0; i<128 && level>=.001; i++) {
+      const at = (first+i*period)/beat
+      if (at>beats+1e-8) break
+      marks.push({ at, level, pan })
+      level *= feedback
+      if (s.audioReturnEchoPingPong>=.5) pan = -pan
+    }
+    return [{n,marks}]
+  })
+}
+
+/** Tap quarter notes. A long pause begins a new phrase. Median gaps
+ * reject an accidental early hit without moving the rest of the scene. */
+export function tappedTempo(times: number[], now: number) {
+  const gap = now - (times.at(-1) ?? -Infinity)
+  if (gap > 1550) times.length = 0
+  if (gap < 250) return
+  times.push(now)
+  if (times.length > 7) times.shift()
+  if (times.length < 3) return
+  const gaps = times.slice(1).map((t,i)=>t-times[i]!).sort((a,b)=>a-b)
+  const mid = gaps.length/2
+  const bpm = Math.round(120000/(gaps[Math.floor(mid)]!+gaps[Math.ceil(mid)-1]!))
+  if (bpm>=40 && bpm<=200) return bpm
+}

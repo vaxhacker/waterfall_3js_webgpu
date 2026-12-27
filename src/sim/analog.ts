@@ -1,3 +1,6 @@
+import type { Vintage, VintageRack } from './vintage-design'
+import { vintagePlan } from './vintage-filter'
+import { vintageInsert } from './vintage-kernel'
 import { analogBands, analogKeys, analogModel, type AnalogState } from './analog-design'
 import type { audioNodes } from './audio-nodes'
 import { afterFade } from './audio-timing'
@@ -9,7 +12,10 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
   const { ctx, gain, filter, initialize, set } = nodes
   const keys = analogKeys(id)
   const output = gain(1)
-  source.connect(output)
+  let sink: AudioNode = output
+  let vintage: ReturnType<typeof vintageInsert> | undefined
+  let last: Vintage | undefined
+  source.connect(sink)
   let bank: BiquadFilterNode[] | undefined
   let cancel: (() => void) | undefined
   let active = false
@@ -19,12 +25,26 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
   function release() {
     cancel = undefined
     if (!bank) return
-    source.connect(output)
+    source.connect(sink)
     source.disconnect(bank[0]!)
     for (const node of bank) node.disconnect()
     bank = undefined
   }
-  function update(s: Partial<AnalogState>) {
+  function update(s: Partial<AnalogState> & { vintageEQ?: VintageRack }) {
+    const eq = s.vintageEQ?.[id]
+    if (last !== eq) {
+      if (eq?.on) {
+        if (!vintage) {
+          vintage = vintageInsert(output)
+          const end = bank?.at(-1) ?? source
+          end.disconnect(output)
+          sink = vintage.input
+          end.connect(sink)
+        }
+        vintage.update({ plan: vintagePlan(eq,ctx.sampleRate), loudness: 1 }, true)
+      } else vintage?.silence()
+      last = eq
+    }
     const next = Math.round(s[keys.Model] ?? 0)
     const bass = s[keys.Low] ?? 0
     const body = s[keys.Mid] ?? 0
@@ -60,8 +80,8 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
         end = end.connect(node)
         return node
       })
-      source.disconnect(output)
-      end.connect(output)
+      source.disconnect(sink)
+      end.connect(sink)
     }
     for (const [i, band] of bands.entries()) {
       const node = bank[i]!
@@ -78,12 +98,14 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
   }
   return {
     output, update,
-    get processing() { return active },
+    get ready() { return vintage?.ready },
+    get processing() { return active || !!vintage?.processing },
     close() {
       if (closed) return
       closed = true
       cancel?.()
-      source.disconnect(bank?.[0] ?? output)
+      source.disconnect(bank?.[0] ?? sink)
+      vintage?.close()
       if (bank) for (const node of bank) node.disconnect()
       output.disconnect()
     },

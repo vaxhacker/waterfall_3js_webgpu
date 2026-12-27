@@ -1,3 +1,4 @@
+import type { VintageRack } from './vintage-design'
 import { analogStage } from './analog'
 import type { AnalogState } from './analog-design'
 import { audioNodes } from './audio-nodes'
@@ -35,7 +36,7 @@ export type InsertStage = 'Source' | 'Channel' | RackEffect
 
 type Port = Binding | HoleKey | SpaceKey | VentKey | WarmKey | GateKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
   'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
-export type InsertFrame = Partial<Record<Port, number> & AnalogState> & { effectChains?: EffectChains }
+export type InsertFrame = Partial<Record<Port, number> & AnalogState> & { effectChains?: EffectChains; vintageEQ?: VintageRack }
 
 // Bind parameter addresses once. Project into a small reusable object, never
 // copy the simulation frame. Old strips can supply just their original dials.
@@ -364,7 +365,10 @@ export function insertPath(
       })
     }
     alignment?.move(ctx.audioWorklet ? wait ?? 0 : 0)
+    const vintageReady = tone?.ready
     tone?.update(s)
+    const loaded = tone?.ready
+    if (direct && loaded && loaded !== vintageReady) void loaded.then(route)
     if (eq && readEQ && needsEQ) {
       bypassed = (s[keys.audioEqBypass] ?? 0) >= .5
       deferred = first || eq.processing || eq.observed || needsEQ(s) ? undefined : s
@@ -486,7 +490,7 @@ export function insertPath(
   return {
     get order() { return order },
     get eq() { return eq },
-    moveEQ, tap, update, align, close, processing, echoWarmup, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
+    moveEQ, tap, update, align, close, processing, tone, echoWarmup, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
     level: output.gain,
   }
 }

@@ -58,6 +58,7 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
+import type { VintageRack } from './vintage-design'
 import type { Pattern } from './px24'
 import { placementSettings } from './moss'
 import { debrisSettings } from './debris-design'
@@ -1129,6 +1130,7 @@ export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
 export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
+    vintageEQ: VintageRack
     px24: Pattern | null
     effectChains: EffectChains
     octopus: Octopus
@@ -1355,6 +1357,7 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
+  vintageEQ: null,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
