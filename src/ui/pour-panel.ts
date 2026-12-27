@@ -40,7 +40,7 @@ export abstract class PourPanel extends SettingsPanel {
   }
 
   protected scope(walker: boolean) {
-    return html`<pour-scope .source=${this.live ?? this.settings} .authored=${this.settings} .walker=${walker}
+    return html`<pour-scope .scene=${this.editVisit} .source=${this.live ?? this.settings} .authored=${this.settings} .walker=${walker}
       .running=${this.running} .readTime=${this.readTime}></pour-scope>`
   }
   protected reading(key: Parameter) {
@@ -52,7 +52,7 @@ export abstract class PourPanel extends SettingsPanel {
   protected bank(title: string, fields: readonly Parameter[], rotary = true) {
     // The live scope samples the current scene. The authoring controls
     // follow the selected side and keep their focus as the signal changes.
-    return guard([this.settings, this.pins, title, rotary, ...fields.map(key => this.live?.[key])], () => html`<section aria-label=${title} class="bank">
+    return guard([this.editVisit, this.settings, this.pins, title, rotary, ...fields.map(key => this.live?.[key])], () => html`<section aria-label=${title} class="bank">
       <h3>${title}</h3>
       <div class="knobs" style=${'--count:' + fields.length}>
         ${fields.map(key => {
