@@ -279,10 +279,10 @@ test('Scene IR places the early image at the sounding stands and before the diff
 })
 
 for (const rate of [32000, 44100, 48000, 96000]) {
-  test(`${rate} Hz · a moving Scene IR tap keeps a continuous tone between control updates`, () => {
+  for (const gain of [.8, .001]) test(`${rate} Hz · moving Scene IR tap at gain ${gain} stays continuous`, () => {
     const s = { ...clean, audioFieldRigSpace: api.sceneIR, audioFieldRigWet: 100 }
     const area = { decay: .75, cutoff: 8200, scatter: .7, predelay: .14,
-      atMic: () => [{ delay: .006, gain: .8, pan: -1 }] }
+      atMic: () => [{ delay: .006, gain, pan: -1 }] }
     const { work } = processor(rate, s)
     work.apply(fieldFrame(s, area), true)
     // Move the reflection 3 ms farther away. Only the early return is
@@ -294,7 +294,7 @@ for (const rate of [32000, 44100, 48000, 96000]) {
     let level = 0, jump = 0, last = 0
     for (let block = 0; block < 2 * start; block++) {
       if (block === start) {
-        area.atMic = () => [{ delay: .009, gain: .8, pan: -1 }]
+        area.atMic = () => [{ delay: .009, gain, pan: -1 }]
         work.port.onmessage({ data: fieldFrame(s, area) })
       }
       for (let i = 0; i < input.length; i++) input[i] = .25 * Math.sin(angle * (block * 128 + i))
@@ -309,7 +309,7 @@ for (const rate of [32000, 44100, 48000, 96000]) {
     }
     // Increasing delay slows this tone. A skipped chunk would briefly
     // exceed the source's steepest slope.
-    assert.ok(level > .001)
+    assert.ok(level > .001 * gain / .8)
     assert.ok(jump < 1.1 * angle * level, `jump ${jump} at level ${level}`)
   })
 }

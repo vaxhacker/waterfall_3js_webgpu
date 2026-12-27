@@ -1,3 +1,4 @@
+import { withSoundRoute } from './sound-route.mjs'
 import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -67,21 +68,26 @@ async function checkScrub(host) {
   // While modulation is active the pointer begins at a different value
   // from the one that Escape must put back into the scene.
   await host.evaluate(el => {
-    el.base = { ...el.settings, audioPlayhead: 20.25 }
-    el.settings = { ...el.settings, audioPlayhead: 50 }
     el.holds = []
     el.addEventListener('hold-setting', ({ detail }) => {
       if (detail.key === 'audioPlayhead') el.holds.push(detail.hold.value !== undefined)
     })
   })
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.keyboard.press('Escape')
-  await page.mouse.up()
-  assert.equal(await position(), 20.25)
-  assert.deepEqual(await host.evaluate(el => el.holds), [true, false])
-  await sample.press('ArrowRight')
-  assert.equal(await position(), 21, 'arrows step from the saved position')
+  await withSoundRoute(host, 'audioPlayhead', .3, { audioPlayhead: 20.25 }, async ({ read, unlink }) => {
+    assert.deepEqual(await read(), [20.25, 50])
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    try {
+      assert.ok(Math.abs((await read())[0] - 50) < 2)
+      await page.keyboard.press('Escape')
+    } finally { await page.mouse.up() }
+    assert.deepEqual(await read(), [20.25, 50])
+    assert.deepEqual(await host.evaluate(el => el.holds), [true, false])
+    await unlink()
+    assert.equal(await position(), 20.25)
+    await sample.press('ArrowRight')
+    assert.equal(await position(), 21, 'arrows step from the saved position')
+  })
   await page.mouse.move(x, y)
   await page.mouse.down()
   await host.evaluate(async el => {

@@ -1,3 +1,4 @@
+import { withSoundRoute } from './sound-route.mjs'
 import { toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -374,22 +375,27 @@ export async function checkFieldRecorder(page) {
     assert.deepEqual(await params(), [11,90,25,16])
     await host.evaluate(el => { el.reading = { ...el.shore, duration: el.shore.duration * .79 } })
     await host.locator('.position').getByText(/18\.7 s/).waitFor()
-    const authored = await host.evaluate(async el => {
-      const saved = el.settings
-      el.base = { ...saved, audioFieldOut: 85 }
-      el.settings = { ...saved, audioFieldOut: 40 }
-      await el.updateComplete
-      const trim = el.shadowRoot.querySelector('.trim')
-      const set = audioFieldIn => {
-        trim.dispatchEvent(new CustomEvent('tune', { detail: { audioFieldIn }, bubbles: true, composed: true }))
-        return el.writes.at(-1).audioFieldIn
+    await withSoundRoute(host, 'audioFieldOut', -45 / 99, { audioFieldOut: 85 }, async ({ read, sample, unlink }) => {
+      assert.deepEqual(await read(), [85, 40])
+      const setIn = async value => {
+        await host.getByRole('button', { name: 'Edit value · Loop in', exact: true }).click()
+        const input = host.getByLabel('Exact value · Loop in', { exact: true })
+        await input.fill(String(value))
+        await input.press('Enter')
       }
-      const starts = [set(60), set(90)]
-      el.base = undefined
-      el.settings = saved
-      return starts
+      await setIn(60)
+      for (const depth of [1, .8, .6, .4, .2, 0, 1]) {
+        await sample(depth)
+        const ends = await host.locator('field-screen').evaluate(el => [
+          el.region.start, el.region.end, el.sounding.start, el.sounding.end,
+        ])
+        assert.deepEqual(ends, [60, 85, 60, Math.max(61, 85 - Math.round(45 * depth))])
+      }
+      await unlink()
+      assert.deepEqual((await params()).slice(0, 2), [60, 85])
+      await setIn(90)
+      assert.deepEqual((await params()).slice(0, 2), [84, 85])
     })
-    assert.deepEqual(authored, [60, 84])
     await host.screenshot({ path: '.cache/field-open.png' })
     await host.evaluate(el => { el.style.width = '360px' })
     await host.screenshot({ path: '.cache/field-360.png' })
