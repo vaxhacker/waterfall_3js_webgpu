@@ -1,7 +1,6 @@
 // Optional offscreen review with the shipped render code and all materials.
 // See docs/GALLERY-REVIEW.md. A fresh local binding must be selected explicitly.
 import assert from 'node:assert/strict'
-import { requireTestSlot } from './cores.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -47,7 +46,6 @@ assert.ok(['Low', 'High', 'Ultra'].includes(quality))
 assert.ok(cameraMargin >= 0 && cameraMargin <= 0.24)
 assert.match(tag, /^[a-z0-9_-]+$/i)
 const listOnly = process.argv.includes('--list')
-if (!listOnly) requireTestSlot()
 const dir = join('.cache', 'review-' + tag)
 await mkdir(dir, { recursive: true })
 
