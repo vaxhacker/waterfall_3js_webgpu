@@ -227,12 +227,12 @@ export class Lab {
   }
   readonly controlFrame = new ControlFrame()
   get live() {
-    return materializeFrame(liveSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain))
+    return this.photoFrame ?? materializeFrame(liveSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain))
   }
   /** The same values for reading only: a view, whose own keys are just its
    * changes. To spread, list, keep or send them, ask for `live`. */
   get glance() {
-    return renderSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain)
+    return this.photoFrame ?? renderSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain)
   }
   index = 0
   crossfader: Crossfader | undefined
@@ -337,6 +337,8 @@ export class Lab {
   onPicture: (live: Settings) => void = () => {}
   private exporting = false
   private photoOpen = false
+  private photoFrame: Settings | undefined
+  photoControls: ControlFrame | undefined
   private exposure: AbortController | undefined
   hdrActive = false
   private format: GPUTextureFormat = 'bgra8unorm'
@@ -1306,6 +1308,10 @@ export class Lab {
     if (!this.ready || !this.canvas || !this.device || this.disposed || this.waitingForScene || this.following || this.stage.waitingForPartner)
       return 'Wait for the scene to finish loading.'
     if (this.exporting || this.recordSize || this.photoOpen || this.exposure) return 'A capture is already in progress.'
+    // The dialog releases held controls. Keep the picture as it was when
+    // the shutter opened, across every tile and retry, without editing JSON.
+    this.photoFrame = copySettings(this.live)
+    this.photoControls = this.controlFrame.active ? this.controlFrame.snapshot() : undefined
     this.photoOpen = true
     this.keys.clear()
     this.fit?.suspend()
@@ -1315,6 +1321,8 @@ export class Lab {
   endPhoto() {
     this.cancelPhoto()
     this.photoOpen = false
+    this.photoFrame = undefined
+    this.photoControls = undefined
     this.before = this.report = performance.now()
     this.frames = 0
     this.invalidate()
@@ -1354,10 +1362,10 @@ export class Lab {
       this.invalidate()
     }
   }
-  async snapshot(clipboard = false) {
+  async snapshot(clipboard = false, controls?: ControlFrame) {
     if (this.exporting || this.disposed || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     this.exporting = true
-    const request = new FrameCapture(clipboard)
+    const request = new FrameCapture(clipboard, controls)
     this.stopPicture()
     this.capture = request
     this.invalidate()
@@ -1749,7 +1757,7 @@ export class Lab {
       if (this.sim !== previous) delete previous.waterInput
       const canvas = this.canvas!,
         device = this.device!,
-        scene = this.controlFrame.sample(this.settingsToDraw()),
+        scene = (this.capture?.controls ?? this.controlFrame).sample(this.settingsToDraw()),
         settings = renderSettings(scene, this.sim, this.chain)
       let audible = settings
       this.chain.syncWater(this.sim, settings)
@@ -1898,7 +1906,7 @@ export class Lab {
           capture.encode(canvas, () => this.json())
           // A paused scene may never request another frame. Restore the
           // temporary Color inspection once the capture owns its pixels.
-          if (this.gradePreview) this.invalidate()
+          if (this.gradePreview || capture.controls) this.invalidate()
         }
       } else {
         // The sky map survives presentation. Catch up without redrawing

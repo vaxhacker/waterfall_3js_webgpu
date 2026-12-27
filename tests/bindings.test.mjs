@@ -42,6 +42,31 @@ test('dead zone, hotplug, hysteresis and a second controller in sparse slots', (
   assert.equal(actions.length, 2)
 })
 
+test('a held stick must center before any of its directions arm on connection or refocus', () => {
+  const actions = [], d = new Devices(action => actions.push(action))
+  const poll = (axes, mapping = 'standard') => d.poll([{ ...pad(0, 0, 0, mapping), axes }])
+  d.routes['pad:a1+'] = [route('pause'), route('+mist', { mode:'Adjust' })]
+  for (let i = 0; i < 2; i++) {
+    poll([1, 0, 0, 0])
+    poll([.6, .8, 0, 1])
+    assert.equal(d.physical.get('pad:a1+'), .8)
+    assert.deepEqual([...d.levels.keys()], ['pad:a3+'])
+    poll([-.8, 0, 0, 0])
+    assert.equal(d.levels.size, 0)
+    assert.equal(actions.length, i)
+    poll([.1, .1])
+    poll([0, 1])
+    assert.equal(actions.length, i + 1)
+    d.clear()
+  }
+  poll([1, 0], '')
+  poll([-1, .7], '')
+  assert.deepEqual([...d.levels.keys()], ['raw:a1+'])
+  poll([0, 0], '')
+  poll([-1, 0], '')
+  assert.deepEqual([...d.levels.keys()], ['raw:a0-'])
+})
+
 test('nonstandard controls start unbound, learn without firing, and work after release', () => {
   const actions = [], d = new Devices(action => actions.push(action))
   const poll = v => d.poll([pad(0, 0, v, '')])
@@ -444,6 +469,15 @@ test('a trigger fires exactly on every selectable integer percentage', () => {
     d.sample('trigger', amount/100)
     assert.equal(actions.length, amount)
     d.sample('trigger', 0)
+  }
+})
+
+test('physical triggers can fire and rearm at the lowest selectable thresholds', () => {
+  for (const amount of [1, 2]) {
+    const actions = [], d = new Devices(action => actions.push(action))
+    d.routes['pad:b0'] = [route('pause', { amount })]
+    for (const value of [0, .9, 1, .6, 1, .5, 1]) d.poll([pad(0, 0, value * amount / 100)])
+    assert.deepEqual(actions, ['pause', 'pause'])
   }
 })
 

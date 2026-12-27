@@ -215,6 +215,8 @@ export class BindingsStudio extends LitElement {
       <strong>${count(links.length)}</strong>
       <button @click=${() => { this.all = true; this.requestUpdate() }}>All routes</button>
     </div>
+    ${id === 'key:arrowleft' || id === 'key:arrowright' ? html`<small>In tours this key changes stops.
+      With no outputs it also browses scenes on the canvas.</small>` : nothing}
     <binding-outputs .rows=${links.map(link => ({ link, signal: d.signal(link), envelope: d.envelope(link) }))}
       .input=${level} .base=${this.settings} .live=${live}
       @edit-output=${(e: CustomEvent<number>) => this.edit(e.detail)}></binding-outputs>
