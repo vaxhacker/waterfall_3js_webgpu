@@ -63,6 +63,7 @@ class Levels {
   readonly given = new Map<Source, Set<number>>()
   readonly taken = new Map<Source, number>()
   readonly parked = new WeakMap<Settings, Map<Strip, Partial<Settings>>>()
+  parkedAt: Settings | undefined
   coming: Source | undefined
 }
 const visits = new WeakMap<object, Levels>()
@@ -81,13 +82,15 @@ function historyFor(owner: object) {
  * changes for this visit only. Two visits can reuse the exact same frame.
  * A normal level edit that happens to reach zero never parks a source. */
 export function sourcePower(base: Settings, strip: Strip, enabled: boolean, owner: object = preview): Partial<Settings> {
-  const { parked } = historyFor(owner)
+  const history = historyFor(owner)
+  const { parked } = history
   const { sources } = strip
   if (enabled) return parked.get(base)?.get(strip) ?? arrive(base, sources[0], '', {}, true, owner)
   if (sources.some(key => base[key] > 0)) {
     const bank = parked.get(base) ?? new Map<Strip, Partial<Settings>>()
     bank.set(strip, Object.fromEntries(sources.map(key => [key, base[key]])))
     parked.set(base, bank)
+    if (owner !== preview) history.parkedAt = base
   }
   return Object.fromEntries(sources.map(key => [key, 0]))
 }
@@ -104,6 +107,16 @@ export function copyParkedLevels(before: Settings | undefined, after: Settings, 
     if (!strip.sources.some(key => after[key] > 0)) quiet.set(strip, levels)
   }
   if (quiet.size) parked.set(after, quiet)
+}
+
+// A strip or its entire rack can be unmounted for many edits. Keep the
+// quiet frame with its visit until the last parked strip is sounding again.
+// Standalone previews lack a visit and use their own explicit frame pair.
+export function followParkedLevels(owner: object, frame: Settings) {
+  const history = visits.get(owner)
+  if (!history?.parkedAt || history.parkedAt === frame) return
+  copyParkedLevels(history.parkedAt, frame, owner)
+  history.parkedAt = history.parked.has(frame) ? frame : undefined
 }
 
 /** Undo can rebuild the same loaded scene under a new token. */

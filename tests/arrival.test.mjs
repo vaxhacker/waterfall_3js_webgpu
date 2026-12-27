@@ -13,7 +13,7 @@ const { outputFiles } = await bundle(`
   export { defaults, preset, presets } from './src/sim/settings'
   export { bank, readySounds } from './build/ready-sounds.mjs'
 `)
-const { applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, sourcePower, defaults, forgetArrivals, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
+const { applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, sourcePower, defaults, forgetArrivals, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
   readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const measured = JSON.parse(await readFile('src/sim/arrival-levels.json', 'utf8'))
 const loudness = (key, name, level) => measured[key][name] + 20 * Math.log10(level / 100)
@@ -38,6 +38,27 @@ test('multi-source power follows one visit through unrelated edits and never lea
   const zero = { ...manual, audioDrops: 0 }
   copyParkedLevels(manual, zero, resumed)
   assert.equal(sourcePower(zero, falls, true, resumed).audioDrops, undefined)
+})
+
+test('closed strips keep their own levels until a later edit brings each one back', () => {
+  const owner = {}, other = {}
+  const falls = mixerBuses.find(strip => strip.id === 'Falls')
+  const pan = mixerBuses.find(strip => strip.sources.includes('audioSteel'))
+  let written = { ...defaults, audioRoar: 51, audioSpray: 24, audioDrops: 38, audioSteel: 35 }
+  const apply = patch => {
+    written = { ...written, ...patch }
+    followParkedLevels(owner, written)
+  }
+  for (const strip of [falls, pan]) apply(sourcePower(written, strip, false, owner))
+  apply({ mist: 17 })
+  apply({ audioLevel: 48 })
+  followParkedLevels(other, written)
+  assert.equal(sourcePower(written, falls, true, other).audioSpray, undefined)
+  assert.deepEqual(sourcePower(written, falls, true, owner), { audioRoar: 51, audioSpray: 24, audioDrops: 38 })
+  apply({ audioDrops: 2 })
+  apply({ audioDrops: 0 })
+  assert.equal(sourcePower(written, falls, true, owner).audioDrops, undefined)
+  assert.equal(sourcePower(written, pan, true, owner).audioSteel, 35)
 })
 
 test('every source and every ready-made sound has been measured', () => {

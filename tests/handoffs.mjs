@@ -426,8 +426,18 @@ async function checkParkedLevels(app) {
       }
       const loud = { ...original, audioRoar: 53, audioSpray: 29, audioDrops: 31 }
       const quiet = { ...loud, ...power(await set(loud, true), false) }
-      const same = power(await set(quiet), true)
-      const other = power(await set(quiet, true), true)
+      await set(quiet)
+      el.toggleMixer()
+      await el.updateComplete
+      if (el.shadowRoot.querySelector('studio-window#mixer')) throw Error('Mixer did not close')
+      // No connected strip or source editor can carry these values.
+      const moved = { ...quiet, mist: quiet.mist === 29 ? 31 : 29 }
+      el.lab.settings = moved
+      el.requestUpdate()
+      await el.updateComplete
+      el.toggleMixer()
+      const same = power(await set(moved), true)
+      const other = power(await set(moved, true), true)
       // The source inside the rack must share its token with the standalone editor.
       const mixer = el.shadowRoot.querySelector('studio-window#mixer sound-mixer')
       await mixer.show('Metal', 'Source')
@@ -443,7 +453,7 @@ async function checkParkedLevels(app) {
     } finally {
       el.lab.settings = original
       el.inputScene = owner
-      el.toggleMixer()
+      if (el.mixerOpen) el.toggleMixer()
       el.requestUpdate()
       await el.updateComplete
     }
