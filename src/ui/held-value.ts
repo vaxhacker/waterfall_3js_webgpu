@@ -42,7 +42,7 @@ export class HeldValue implements ReactiveController {
     host.addController(this)
   }
 
-  press(event: PointerEvent, value: number) {
+  press(event: PointerEvent, value: number, release?: (up: PointerEvent) => void) {
     if (event.type === 'pointerup' || event.type === 'pointercancel') return false
     // On a Mac, Control and a click open a menu that swallows the release.
     if ((event.button && event.type !== 'pointermove') || event.ctrlKey) return false
@@ -55,8 +55,15 @@ export class HeldValue implements ReactiveController {
     if (signal.aborted) return false
     this.pointer = event.pointerId
     // Another finger may let go of something else.
-    const over = ({ pointerId }: PointerEvent) => {
-      if (pointerId === event.pointerId) this.end()
+    const over = (up: PointerEvent) => {
+      if (up.pointerId !== event.pointerId) return
+      try {
+        // A relative control needs the release coordinate before its
+        // hold ends. Cancel and capture loss carry no such edit.
+        if (up.type === 'pointerup') release?.(up)
+      } finally {
+        if (this.signal === signal) this.end()
+      }
     }
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
       addEventListener(name, over, { capture: true, signal })
