@@ -3525,7 +3525,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && (field.type === 'text' || field.type === 'search'))) {
       // Enter finishes a name. In a note it just starts another line.
       this.typing = field instanceof HTMLInputElement && e.key === 'Enter' ? undefined : { field, at: e.timeStamp }
-    } else if (this.typing && !this.typing.field.isConnected && e.timeStamp - this.typing.at < 1000 && e.key.length === 1) {
+    } else if (this.typing?.field.isConnected) {
+      // Focus left a live field. A shortcut like H can now hide that field
+      // without making the next key look like an interrupted word.
+      this.typing = undefined
+    } else if (this.typing && e.timeStamp - this.typing.at < 1000 && e.key.length === 1) {
       // A tour that moved on took the field away in the middle of a word.
       // The rest of the word is not a row of shortcuts.
       this.typing.at = e.timeStamp
