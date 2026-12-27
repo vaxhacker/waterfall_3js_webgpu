@@ -116,3 +116,33 @@ test('a peak in one ear attenuates both channels by the same amount', () => {
   assert.ok(Math.abs(l[0] - 10 ** (-6 / 20)) < 1e-6)
   for (let i = 0; i < 4; i++) assert.equal(l[i], -4 * r[i])
 })
+
+test('a live low pass sweep keeps a held tone continuous across worklet blocks', () => {
+  const factory = Function('return (' + m.colorKernel.toString() + ')')()
+  for (const rate of [32000, 44100, 48000, 96000]) for (const name of ['TURBULENCE', 'Drive']) {
+    const frame = hz => name === 'TURBULENCE'
+      ? { audioTempo: 120, audioFlightCutoff: hz, audioFlightResonance: 24, audioFlightDepth: 0, audioFlightMix: 100 }
+      : { audioTempo: 120, audioBurnCutoff: hz, audioBurnMix: 100 }
+    const low = name === 'TURBULENCE' ? 100 : 150
+    const dsp = factory(rate, frame(low), name)
+    const high = factory(rate, frame(9600), name)
+    const left = new Float32Array(128), right = new Float32Array(128)
+    const a = new Float32Array(128), b = new Float32Array(128)
+    let previous = 0, jump = 0
+    for (let block = 0; block < 100; block++) {
+      if (block === 31 || block === 60) dsp.update(frame(9600))
+      if (block === 33) dsp.update(frame(low))
+      const at = block * 128
+      const x = Float32Array.from(left, (_, i) => .21 * Math.sin(2 * Math.PI * 113 * (at + i) / rate))
+      dsp.process(at / rate, x, x, left, right)
+      high.process(at / rate, x, x, a, b)
+      for (const v of left) {
+        if (block >= 31) jump = Math.max(jump, Math.abs(v - previous))
+        previous = v
+      }
+    }
+    assert.ok(jump < .025 * 48000 / rate, name + ' at ' + rate + ' Hz jumped ' + jump)
+    assert.deepEqual(left, right)
+    assert.deepEqual(left, a)
+  }
+})

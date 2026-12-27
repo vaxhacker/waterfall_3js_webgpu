@@ -23,6 +23,8 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
   let firstStep = true
   let steps = 0, phase = 0, speed = 0, depth = 0, echoes = 0, feedback = 0, width = 0
   let gain = 1, corner = 0, damping = 1, release = 0, ceiling = 1
+  const glide = Math.round(rate * .012)
+  let targetCorner = 0, ratio = 1, remaining = 0
   function update(s: ColorFrame) {
     const beat = 60 / Math.max(24, s.audioTempo)
     wet = (s.audioFlightMix ?? s.audioPrismMix ?? s.audioTrailMix ?? s.audioDottedMix ?? s.audioBurnMix ?? 100) / 100
@@ -38,7 +40,15 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
     }
     if (flight || drive) {
       gain = 10 ** ((s.audioFlightDrive ?? s.audioBurnDrive ?? 0) / 20)
-      corner = Math.tan(Math.PI * Math.min(.44, (s.audioFlightCutoff ?? s.audioBurnCutoff!) / rate))
+      const next = Math.tan(Math.PI * Math.min(.44, (s.audioFlightCutoff ?? s.audioBurnCutoff!) / rate))
+      // Start at the saved cutoff. Glide live changes in octaves from the
+      // current position, even if the next edit arrives before we settle.
+      if (!corner) corner = targetCorner = next
+      else if (next !== targetCorner) {
+        targetCorner = next
+        ratio = (next / corner) ** (1 / glide)
+        remaining = glide
+      }
       damping = 1.42 - (s.audioFlightResonance ?? 0) * .013
       speed = 4 / beat
       phase = s.phase ?? 0
@@ -63,7 +73,7 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
   }
   function process(time: number, left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {
-    const g = corner, h = 1 / (1 + g * (g + damping))
+    let h = 1 / (1 + corner * (corner + damping))
     for (let i=0; i<outL.length; i++) {
       const l = left?.[i] || 0, r = right ? (right[i] || 0) : l
       blend += (wet - blend) * ease
@@ -73,6 +83,10 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
         outL[i] = l * level
         outR[i] = r * level
         continue
+      }
+      if (remaining) {
+        corner = --remaining ? corner * ratio : targetCorner
+        h = 1 / (1 + corner * (corner + damping))
       }
       if (flight) {
         const step = Math.floor(phase + (time + i / rate) * speed) & 15
@@ -104,6 +118,7 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
         for (let ear=0; ear<2; ear++) {
           let signal = ear ? r : l
           if (flight || drive) {
+            const g = corner
             const x = Math.tanh(signal * gain) / Math.sqrt(gain)
             const v = (band[ear]! + g * (x - filters[ear]!)) * h
             const low = filters[ear]! + g * v
