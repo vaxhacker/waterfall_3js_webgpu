@@ -615,6 +615,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.devices.release(event)
   }
   private clearKeys = () => {
+    // A hidden tab can stop producing frames before the next readControls.
     this.pilotControls?.suspend()
     this.devices.clear()
     this.lab.keys.clear()
@@ -664,6 +665,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     return pilot
   }
+  private get editingBindings() {
+    return this.devices.testing || !!this.devices.learn
+  }
   private get controlsBlocked() {
     // A recording or armed replay needs steering. Only the setup and
     // review dialogs own the controls.
@@ -679,7 +683,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const pilot = this.currentPilot
     if (pilot) {
       if (this.controlsBlocked) return this.clearKeys()
-      if (!devices.testing && !devices.learn) {
+      // In Test and Learn, the bindings editor gets the input and the pilot stays neutral.
+      if (!this.editingBindings) {
         pilot.update(dt, devices.enabled, devices.deadZone)
         return
       }
@@ -3286,7 +3291,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const path = e.composedPath()
     const [field] = path
     const pilot = this.currentPilot
-    if (pilot && !this.controlsBlocked && !this.devices.testing && !this.devices.learn && !e.ctrlKey && !e.metaKey &&
+    if (pilot && !this.editingBindings && !this.controlsBlocked && !e.ctrlKey && !e.metaKey &&
         !(e.key === ' ' && field instanceof HTMLButtonElement && field !== this.clicked) &&
         !(field instanceof HTMLInputElement || field instanceof HTMLSelectElement ||
           field instanceof HTMLTextAreaElement || (field instanceof HTMLElement && field.isContentEditable))) {
