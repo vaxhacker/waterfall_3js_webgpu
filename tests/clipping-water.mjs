@@ -2,15 +2,24 @@
 // their 3D positions and coverage. A camera depth test would hide the very
 // part of a stream we want to find. Never read back a frame during play.
 import assert from 'node:assert/strict'
+import { compactShader } from '../build/shader-text.mjs'
+import { shaderFunction } from './wgsl-parts.mjs'
 import { globalsLength, m, readGlobal } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 function edit(code, expression, replacement) {
-  assert.match(code, expression, 'The water shader changed. Check the clipping pass.')
+  if (!expression.test(code)) throw Error('Missing clipping probe input ' + expression)
   return code.replace(expression, replacement)
 }
 
-function probe(code, slide) {
+export function clippingShader(source, slide) {
+  // The driver accepts optional trailing commas and arbitrary line wrapping.
+  // Limit each substitution to the production function we are measuring.
+  let code = compactShader(source).replaceAll(',)', ')')
+  function instrument(name, change) {
+    const original = shaderFunction(code, name)
+    code = code.replace(original, () => change(original))
+  }
   // Keep the rendered position, including the whole-world warp. Exclude
   // embedded feeders. Stop after the opacity calculation, before lighting.
   // Compare to the displaced resting surface under each vertex. World
@@ -22,25 +31,33 @@ function probe(code, slide) {
   if (slide) {
     // Keep the local position for coverage, and interpolate the warped
     // vertices separately. Warping cell centres would miss sharp creases.
-    code = edit(code, /struct SlideWater \{/, 'struct SlideWater { @location(5) placed:vec4f,')
-    code = edit(code, /return SlideWater\(clip/, 'return SlideWater(vec4f(warp(p),localPool(p)),clip')
-    code = edit(code, /@vertex fn slideVS\([^{}]+\)->SlideWater/, 'fn water(id:u32)->SlideWater')
-    code = edit(code, /fn slideLook\([^{}]+\)->ZonePixel/, '@fragment fn auditFS(v:SlideWater)->Audit')
-    code = edit(code, /(let cover=smoothstep\(\.08,\.42,amount\);)[\s\S]*?@fragment fn slideFS[^}]*}/,
-      '$1 return Audit(vec4f(v.placed.xyz,cover),v.placed.w);}')
+    code = edit(code, /struct SlideWater\{/, 'struct SlideWater { @location(5) placed:vec4f,')
+    instrument('slideVS', fn => {
+      const vertex = edit(fn, /@vertex fn slideVS\([^{}]+\)->SlideWater/, 'fn water(id:u32)->SlideWater')
+      return edit(vertex, /return SlideWater\(clip/, 'return SlideWater(vec4f(warp(p),localPool(p)),clip')
+    })
+    instrument('slideFS', () => '')
+    instrument('slideLook', fn => {
+      const fragment = edit(fn, /fn slideLook\([^{}]+\)->ZonePixel/, '@fragment fn auditFS(v:SlideWater)->Audit')
+      return edit(fragment, /(let cover=smoothstep\(\.08,\.42,amount\);)[\s\S]*$/,
+        '$1 return Audit(vec4f(v.placed.xyz,cover),v.placed.w);}')
+    })
   } else {
-    code = edit(code, /struct Ribbon \{/, 'struct Ribbon { @location(8) poolY:f32,')
-    code = edit(code, /return Ribbon\(vec4f/, 'return Ribbon(0.,vec4f')
-    code = edit(code, /return Ribbon\(clip\(water\)/, 'return Ribbon(localPool(surface),clip(water)')
-    code = edit(code, /return Ribbon\(clip\(p\)/, 'return Ribbon(localPool(sheet.p),clip(p)')
-    code = edit(code, /@vertex fn fallsVS\([^{}]+\)->Ribbon/, 'fn water(id:u32,sourceIndex:u32)->Ribbon')
-    code = edit(code, /@fragment fn fallsFS\(r:Ribbon\)->ZonePixel/, '@fragment fn auditFS(r:Ribbon)->Audit')
-    code = edit(code, /var body:FallsBody;[\s\S]*?body=fallingSheet/, 'if(feeder||r.coords.z<.24){discard;} let body=fallingSheet')
-    code = edit(code, /\s*}\s*var color=body.color;[\s\S]*?return zonePixel\(vec4f\(stained,body.alpha\),zone\);/,
-      'return Audit(vec4f(r.world,body.alpha),r.poolY);')
-    code = edit(code, /visibility=shadow\(p\);/, 'visibility=1.;')
-    code = edit(code, /(if\(alpha<\.024\)\{discard;\})[\s\S]*?return FallsBody\(color,[^;]*;/,
-      '$1 return FallsBody(vec3f(0.),alpha,0.,false,0.,1.,0.,0.);')
+    code = edit(code, /struct Ribbon\{/, 'struct Ribbon { @location(8) poolY:f32,')
+    instrument('fallsVS', fn => {
+      let vertex = edit(fn, /@vertex fn fallsVS\([^{}]+\)->Ribbon/, 'fn water(id:u32,sourceIndex:u32)->Ribbon')
+      vertex = edit(vertex, /return Ribbon\(vec4f/, 'return Ribbon(0.,vec4f')
+      vertex = edit(vertex, /return Ribbon\(clip\(water\)/, 'return Ribbon(localPool(surface),clip(water)')
+      return edit(vertex, /return Ribbon\(clip\(p\)/, 'return Ribbon(localPool(sheet.p),clip(p)')
+    })
+    instrument('fallsFS', fn => {
+      let fragment = edit(fn, /@fragment fn fallsFS\(r:Ribbon\)->ZonePixel/, '@fragment fn auditFS(r:Ribbon)->Audit')
+      fragment = edit(fragment, /var body:FallsBody;[\s\S]*?body=fallingSheet/,
+        'if(feeder||r.coords.z<.24){discard;} let body=fallingSheet')
+      return edit(fragment, /}\s*var color=body.color;[\s\S]*$/, 'return Audit(vec4f(r.world,body.alpha),r.poolY);}')
+    })
+    instrument('sheetUnbroken', fn => edit(fn, /(if\(alpha<\.024\)\{\s*discard;\s*\})[\s\S]*$/,
+      '$1 return FallsBody(vec3f(0.),alpha,0.,false,0.,1.,0.,0.);}'))
   }
   return code + `
     @vertex fn auditVS(@builtin(vertex_index) id:u32,@builtin(instance_index) instance:u32)->${slide ? 'SlideWater' : 'Ribbon'}{
@@ -96,7 +113,7 @@ export async function waterProbe() {
   async function compile({ vertex, fragment }, slide) {
     const key = vertex.module.code + JSON.stringify([vertex.constants, fragment.constants])
     if (pipelines.has(key)) return pipelines.get(key)
-    const module = device.createShaderModule({ code: probe(vertex.module.code, slide) })
+    const module = device.createShaderModule({ code: clippingShader(vertex.module.code, slide) })
     const info = await module.getCompilationInfo()
     assert.deepEqual(info.messages.filter(e => e.type === 'error').map(e => e.lineNum + ' ' + e.message), [])
     const pipeline = await device.createRenderPipelineAsync({

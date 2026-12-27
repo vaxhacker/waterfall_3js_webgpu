@@ -74,22 +74,20 @@ export function hadDropouts(now = Date.now()): boolean {
  * within a minute marks this computer, by the date alone. What a hidden tab or
  * a sleeping computer lost does not count. */
 export function watchDropouts(ctx: Parameters<typeof playbackStats>[0]) {
-  let start = 0, since = 0, seen = 0, last = -Infinity
+  // Keep one minute of two-second readings. A fixed reset every minute
+  // can split a short burst of losses across two otherwise quiet windows.
+  const readings: { at: number, lost: number }[] = []
   return (now = Date.now()) => {
     const lost = playbackStats(ctx)?.underrunDuration
     if (lost === undefined) return
-    if (!(now >= last && now - last < 5000)) {
-      start = lost
-      since = now
-    } else if (now - since > 60_000) {
-      start = seen
-      since = last
-    }
-    seen = lost
-    last = now
-    if (lost - start < 0.1) return
-    start = lost
-    since = now
+    const last = readings.at(-1)
+    if (last && (now < last.at || now - last.at >= 5000 || lost < last.lost)) readings.length = 0
+    while (readings[0] && now - readings[0].at > 60_000) readings.shift()
+    const start = readings[0]?.lost ?? lost
+    const warn = lost >= start + 0.1
+    if (warn) readings.length = 0
+    readings.push({ at: now, lost })
+    if (!warn) return
     log.warn('The computer was too busy and lost some sound. The next visit starts with a longer sound buffer')
     try {
       localStorage.setItem(hintKey, String(now))

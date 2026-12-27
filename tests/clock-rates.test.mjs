@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFile, readdir } from 'node:fs/promises'
 import { test } from 'node:test'
-import { clocksHanded, packed, settingsInClocks } from './shader-clocks.mjs'
+import { compactShader } from '../build/shader-text.mjs'
+import { clocksHanded, settingsInClocks } from './shader-clocks.mjs'
+import { topLevelShaders } from './wgsl-parts.mjs'
 
-const folder = 'src/gpu/'
-const shaders = Object.fromEntries(await Promise.all((await readdir(folder)).filter((name) => name.endsWith('.wgsl'))
-  .map(async (name) => [name, packed(await readFile(folder + name, 'utf8'))])))
+const shaders = topLevelShaders()
 const handed = clocksHanded(Object.values(shaders))
 const found = (clock) => Object.fromEntries(Object.entries(shaders).flatMap(([file, text]) => {
   const settings = [...new Set(settingsInClocks(text, handed).filter((place) => place.clock === clock).map(({ setting }) => setting))].sort()
@@ -25,12 +24,13 @@ const scene = {
   'aquarium.wgsl': 'enamel.w physics.x school.w tank.y thermal.w thermal.z',
   'botany.wgsl': 'nocturne.x',
   'breakfast.wgsl': 'flight.y flight.z',
-  'common.wgsl': 'beat.x checkGrid.w checkGrid.x checkGrid.z fluorescence.w fractal.z',
+  'common.wgsl': 'beat.x checkGrid.w checkGrid.x checkGrid.z fractal.z',
   'desktop.wgsl': 'enamel.w',
   'digital.wgsl': 'code.y code.z horizon.x scanline.x scanline.y terminal.z',
   'dive-bubbles.wgsl': 'bubbleCell.x bubbleCell.y fluid.y physics.x pool.z',
   'drawing.wgsl': 'celFilm.x',
   'drop-profile.wgsl': 'dropWave.y',
+  'effluent.wgsl': 'fluorescence.w',
   'elements.wgsl': 'leaves.z',
   'falls.wgsl': 'cascadePhase.z physics.x rings spray.z',
   'forge.wgsl': 'forgeGear.w',
@@ -80,7 +80,7 @@ test('no further setting is multiplied into the time of the scene', () => {
 })
 
 test('those checks see a setting through names, brackets and vectors', () => {
-  const settings = (line) => settingsInClocks(packed(`fn a(){${line}}`)).map(({ clock, setting }) => `${clock} ${setting}`)
+  const settings = (line) => settingsInClocks(compactShader(`fn a(){${line}}`)).map(({ clock, setting }) => `${clock} ${setting}`)
   for (const [line, ...wanted] of [
     ['let a=g.eye.w*g.waves.y;', 'scene waves.y'],
     ['let a=sin(.3*g.waves.y*g.eye.w+2.);', 'scene waves.y'],

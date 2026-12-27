@@ -6,7 +6,6 @@ import { boilHeat, muddKeys } from './mudd-settings'
 
 export const muddApp = defineApp({
   id: 'mudd',
-  title: 'Mr. BOILS',
   group: 'Water',
   heading: 'Water',
   element: 'mudd-studio',

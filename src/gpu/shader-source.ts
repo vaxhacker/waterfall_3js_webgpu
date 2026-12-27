@@ -1,3 +1,4 @@
+import { compactShader } from './shader-text'
 import type { LandPart } from '../sim/land-parts'
 
 interface Declaration {
@@ -8,7 +9,6 @@ interface Declaration {
   calls: ReadonlySet<string>
 }
 
-const comments = /\/\/[^\n]*|\/\*[\s\S]*?\*\//g
 const heading = /^\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:(fn)|struct|const|override|alias|var(?:<[^>]*>)?)\s+(\w+)/
 const parsed = new Map<string, readonly Declaration[]>()
 
@@ -17,7 +17,9 @@ function declaration(text: string): Declaration {
   // WGSL functions can only be called. A local named "finish" in bloom,
   // for example, must not bring in the whole final color pass.
   return {
-    text, name: head?.[2], fn: !!head?.[1],
+    text,
+    name: head?.[2],
+    fn: !!head?.[1],
     uses: new Set(text.match(/(?<![\w.])[A-Za-z_]\w*/g)),
     calls: new Set(text.match(/\b[A-Za-z_]\w*(?=\s*\()/g)),
   }
@@ -27,9 +29,7 @@ function declaration(text: string): Declaration {
 function declarations(file: string) {
   const known = parsed.get(file)
   if (known) return known
-  // Compact once per file. A comma already separates tokens. Keep the
-  // line breaks inside functions so a diagnostic can still identify a line.
-  const code = file.replace(comments, ' ').replace(/^[ \t]+|[ \t]+$/gm, '').replace(/,[ \t]+/g, ',')
+  const code = compactShader(file)
   const result: Declaration[] = []
   let depth = 0
   let start = 0
@@ -48,8 +48,18 @@ function declarations(file: string) {
 }
 
 /** Features omitted from a shader when the pass cannot use them. */
-export type Part = 'stain' | 'slide' | LandPart | 'flooding' | 'drawing' | 'realSheet' | 'surges'
-  | 'sky' | 'lighting' | 'water' | 'spray'
+export type Part =
+  | 'stain'
+  | 'slide'
+  | LandPart
+  | 'flooding'
+  | 'drawing'
+  | 'realSheet'
+  | 'surges'
+  | 'sky'
+  | 'lighting'
+  | 'water'
+  | 'spray'
 
 /** Keep the definition in the original position, including when another
  * declaration still calls it from outside the guarded blocks. */
@@ -63,31 +73,34 @@ function replacements(...bodies: string[]) {
   return values
 }
 
-/** Where a shader asks for each part, always as `if(…){…}`, and what the
- * question becomes without it. Fixed there, so that no pipeline has to set a
- * switch that its shader may not reach any more. */
-const parts: Record<Part, { asks: RegExp; replace?: ReadonlyMap<string, Declaration> }> = {
-  stain: { asks: /\bif\((?=stained\w*\(\)\)\{)/, replace: replacements('const stainedWater=false;') },
-  lake: { asks: /\bif\((?=atLake\(\)(?:&&|\)\{))/, replace: replacements('fn atLake()->bool{return false;}') },
-  objects: { asks: /\bif\((?=hasObjects\(\)(?:&&|\)\{))/, replace: replacements('fn hasObjects()->bool{return false;}') },
-  slide: { asks: /\bif\((?=bySlide\(\)\)\{)/, replace: replacements('fn bySlide()->bool{return false;}') },
-  // Fixed by the pipeline descriptor. Keep overrides that expressions
-  // outside the guarded blocks still use.
-  flooding: { asks: /\bif\((?=flooding&&)/ },
-  drawing: { asks: /\bif\((?=drawing(?:&&|\)\{))/ },
-  realSheet: { asks: /\bif\((?=realFalls&&)/ },
-  surges: { asks: /\bif\((?=surges&&)/ },
+// Each gate is the first term of an if condition. A later declaration can
+// still refer to a disabled feature outside its gate, so provide a fallback.
+interface Feature {
+  gates: readonly string[]
+  replace?: ReadonlyMap<string, Declaration>
+}
+
+const parts: Record<Part, Feature> = {
+  stain: { gates: ['stained()', 'stainedPool()'], replace: replacements('const stainedWater=false;') },
+  lake: { gates: ['atLake()'], replace: replacements('fn atLake()->bool{return false;}') },
+  objects: { gates: ['hasObjects()'], replace: replacements('fn hasObjects()->bool{return false;}') },
+  slide: { gates: ['bySlide()'], replace: replacements('fn bySlide()->bool{return false;}') },
+  // Pipeline constants can have uses outside the conditional.
+  flooding: { gates: ['flooding'] },
+  drawing: { gates: ['drawing'] },
+  realSheet: { gates: ['realFalls'] },
+  surges: { gates: ['surges'] },
   // See openingDetails in renderer.ts for the matching scene conditions.
-  sky: { asks: /\bif\((?=otherSkies\(\)\)\{)/ },
-  spray: { asks: /\bif\((?=otherSpray\(\)(?:&&|\)\{))/ },
+  sky: { gates: ['otherSkies()'] },
+  spray: { gates: ['otherSpray()'] },
   lighting: {
-    asks: /\bif\((?=otherLights\(\)\)\{|g\.style\.x==N64&&id<10\)\{)/,
+    gates: ['otherLights()', 'threePointFilter()'],
     replace: replacements('fn warp(source:vec3f)->vec3f{return source;}'),
   },
   // The unblended first inlet is water. There is exactly one optical
   // layer with its original tint. The solver still supplies every wet pixel.
   water: {
-    asks: /\bif\((?=(?:otherLiquids|poolExtras)\(\)(?:&&|\)\{))/,
+    gates: ['otherLiquids()', 'poolExtras()'],
     replace: replacements(
       'fn dyeCoat(base:vec3f,world:vec2f,track:vec2f,span:f32,pool:bool,froth:f32)->vec4f{return vec4f(base,1.);}',
       'fn dosed()->bool{return false;}',
@@ -112,26 +125,49 @@ function closing(text: string, at: number) {
   throw Error('Unclosed shader block')
 }
 
-/** The text without a part. Code that a constant turns off can still change
- * how a driver rounds the rest, and it takes as long to compile. */
+// Remove a branch only when disabling a feature makes the whole condition
+// false. An alternative outside parentheses may still be true.
+function guardedBy(condition: string, gates: readonly string[]): boolean {
+  while (condition.startsWith('(') && closing(condition, 1) === condition.length) {
+    condition = condition.slice(1, -1)
+  }
+  if (gates.includes(condition)) return true
+  if (!condition.includes('&&')) return false
+
+  let first = -1
+  for (let i = 0; i < condition.length; i++) {
+    if (condition[i] === '(' || condition[i] === '[') i = closing(condition, i + 1) - 1
+    else if (condition.startsWith('||', i)) return false
+    else if (first < 0 && condition.startsWith('&&', i)) first = i
+  }
+  return first > 0 && guardedBy(condition.slice(0, first), gates)
+}
+
+/** A constant branch can still affect driver rounding and compilation time.
+ * Remove it before resolving the functions called by this declaration. */
 function without(part: Part, item: Declaration) {
-  const { asks, replace } = parts[part]
+  const { gates, replace } = parts[part]
   const substitute = item.name && replace?.get(item.name)
   if (substitute) return substitute
-  if (!asks.test(item.text)) return item
+  if (!item.fn || !gates.some(gate => item.text.includes(gate))) return item
   const known = lighter.get(item) ?? {}
   if (known[part]) return known[part]
   let { text } = item
-  for (let found = asks.exec(text); found; found = asks.exec(text)) {
-    let body = closing(text, found.index + found[0].length)
-    while (/\s/.test(text.charAt(body))) body++
-    if (text[body] !== '{') throw Error(`Expected a block for ${part} in ${item.name}`)
-    const end = closing(text, body + 1)
-    const before = text.slice(0, found.index), after = text.slice(end), other = /^\s*else\b/.exec(after)
-    // What an else held on either side stays, without its else.
-    text = other ? before + after.slice(other[0].length) : before.replace(/\belse\s*$/, '') + after
+  const branch = /\bif\b([^;{}]+)\{/g
+  for (let found = branch.exec(text); found; found = branch.exec(text)) {
+    const condition = found[1]?.trim()
+    if (!condition || !guardedBy(condition, gates)) continue
+    const end = closing(text, branch.lastIndex)
+    const before = text.slice(0, found.index)
+    const after = text.slice(end)
+    const other = /^\s*else\b/.exec(after)
+    // Keep the fallback of a chain. If this was the last else-if, also
+    // remove the else that introduced it.
+    const kept = other ? before : before.replace(/\belse\s*$/, '')
+    text = kept + after.slice(other?.[0].length ?? 0)
+    branch.lastIndex = kept.length
   }
-  const plain = declaration(text)
+  const plain = text === item.text ? item : declaration(text)
   known[part] = plain
   lighter.set(item, known)
   return plain
@@ -166,7 +202,13 @@ export class ShaderSource {
       const text = this.reach(entries, left)
       module = this.device.createShaderModule({ label: this.label, code: text })
       this.modules.set(key, module)
-      if (left.length) twins.set(module, (...parts) => this.without(left.filter((other) => !parts.includes(other)), ...entries))
+      if (left.length)
+        twins.set(module, (...parts) =>
+          this.without(
+            left.filter(other => !parts.includes(other)),
+            ...entries,
+          ),
+        )
     }
     return module
   }
@@ -175,7 +217,7 @@ export class ShaderSource {
     // definitions. Strip disabled parts only as we reach each declaration.
     if (!this.index) {
       const all = this.files.flatMap(declarations)
-      this.index = { all, named: new Map(all.map((item) => [item.name, item])) }
+      this.index = { all, named: new Map(all.map(item => [item.name, item])) }
     }
     const { all, named } = this.index
     const kept = new Map<Declaration, string>()
@@ -194,6 +236,6 @@ export class ShaderSource {
     }
     // Directives and assertions have no name and always apply.
     for (const item of all) if (!item.name) keep(item)
-    return all.map((item) => kept.get(item)).join('')
+    return all.map(item => kept.get(item)).join('')
   }
 }

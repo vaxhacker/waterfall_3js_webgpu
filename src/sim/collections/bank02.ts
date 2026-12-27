@@ -2,6 +2,7 @@ import type { Settings } from '../settings'
 
 export const bank02 = {
   'The Sunken Forum': {
+    fallGap: -39,
     sun: -125,
     propGrowth: 0.2,
     museumRelief: 90,
@@ -28,6 +29,7 @@ export const bank02 = {
     audioSwell: 29,
   },
   'Temple of Tides': {
+    fallGap: -27,
     stars: 0.19,
     bloom: 17,
     shafts: 31,

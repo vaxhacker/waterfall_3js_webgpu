@@ -2,6 +2,7 @@
  * Every setting of a scene: where it starts, its range, and the scenes that
  * come with the app. Whoever imports a value from here gets all of them along.
  */
+import { emptyFolders, type Folders } from './control-folders'
 import { rackControls, videoDefaults } from './video-rack'
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
@@ -186,10 +187,12 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
     if (group === placementSettings) return { ...group[part], ...extra }
     if (group === slabGroup) return { ...group[part], ...pipe }
     if (group === debrisSettings) return { ...group[part], ...studio }
-    if (part === 'defaults' && group === octopusSettings) return { ...group.defaults, octopus: emptyOctopus }
+    // Folder metadata follows the last 1.18 setting. Future groups still append after it.
+    if (part === 'defaults' && group === octopusSettings)
+      return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus }) & T & typeof pipe & U
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -1133,6 +1136,7 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
     effectChains: EffectChains
     octopus: Octopus
     macroMap: readonly SceneMacro[]
+    explorerFolders: Folders
     macroLibrary: MacroLibrary
     macroLook: MacroLook | undefined
     lfoClock: LfoClock

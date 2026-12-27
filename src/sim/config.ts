@@ -19,6 +19,7 @@ import { palace } from './palace'
 import { activeFields } from './legacy'
 import { readLibrary } from './macro-library'
 import { readMacroLook } from './macro-look'
+import { readFolders } from './control-folders'
 import { readOctopus } from './octopus'
 import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
@@ -441,6 +442,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       result[key] = value
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'px24') result[key] = readPattern(value)
+    else if (key === 'explorerFolders') result[key] = readFolders(value)
     else if (key === 'octopus') result[key] = readOctopus(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
     else if(key==='macroLibrary')result[key]=readLibrary(value)

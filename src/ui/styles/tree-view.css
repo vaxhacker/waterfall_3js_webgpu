@@ -148,3 +148,9 @@ li[aria-selected='true'] > .row > .action {
     outline: 1px solid Highlight;
   }
 }
+.row[data-marked], .row[data-drop] {
+  background: color-mix(in srgb, var(--aqua) 19%, transparent);
+  color: var(--aqua);
+}
+.row[data-drop] { outline: 1px solid var(--aqua); }
+.row input { flex: 1; width: 0; min-width: 36px; padding: 4px; color: inherit; background: var(--ui-hover); border: 1px solid var(--aqua); }

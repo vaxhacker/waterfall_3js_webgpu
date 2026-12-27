@@ -14,6 +14,16 @@ Explorer opens where you left it, with the same folder, open branches and column
 
 **Search** covers every setting. The tree shows how many matches each folder has. Choose a folder to see only its matches, and **All results** to see the rest again.
 
+**My folders** stays on this device. **Scene folders** travels with the scene in a scene file, its original PNG or a full scene link. Use the Share checkbox to omit the folders from the scene you send. Personal folders, keyboard assignments, window positions and Recent stay private.
+
+Choose either branch and **New folder**, type a name and press Enter. Escape cancels. Use **Add settings** or drag settings from the tree. Each shortcut edits the same live setting wherever you open it. Deleting a shortcut leaves the value in place. Right-click for more actions or press the three dots in the folder. You can rename shortcuts, edit a description, choose the first folder to open in a scene, keep a copy on this device or copy a personal folder into a scene. **My folders** also imports and exports a JSON file.
+
+Use Ctrl-click or Shift-click to select siblings. Drag onto a folder to move within the same branch, or across branches to copy. Drop on a shortcut to insert before it. The top edge of a sibling folder reorders it. Copy, Cut and Paste use Explorer’s own clipboard. Undo reverses a folder edit. On a Mac use Command for Ctrl. Under **KEYBINDINGZ → Keyboard → Explorer shortcuts**, press an assignment and type its new key. Browser shortcuts can take priority. All folder actions are also available without the keyboard.
+
+**Recent** remembers the last 20 distinct controls you adjusted on this device across scenes. Choose 10, 20, 50 or 100, remove one row or clear the list. Its order holds while you edit there. A tour or automation playing does not fill the list.
+
+An **Inactive** note under a control points to the setting it needs. For example, search for **rain intensity** on a clear day and choose **Show Weather**. You can prepare the intensity before choosing Rain. Following the hint leaves the scene alone.
+
 **Favorites** holds the settings you pin in any window. Select a setting to add tags with the button beside it. Everything else about tags is in the **Tags** folder: filter by any combination of them, or choose **Rename or delete**. A tag under a setting leads to its folder. The browser stores tags by setting key, so they follow a setting when it moves. Removing the last use of a tag also clears that filter. Arrow keys stay inside Explorer while its controls have focus.
 
 **Macros** lists only the sliders connected to settings in this scene. Press **K** to edit the connections in Scene macros. An empty slot keeps its name and shows **Assign slider…**. Choose a setting to restore the fader and its saved pins and tags.

@@ -10,7 +10,6 @@ import { wf33App } from './wf33-app'
 export const voiceApps = [
   defineApp({
     id: 'chant',
-    title: 'Chant',
     group: 'Sound',
     heading: 'Voices & drones',
     element: 'chant-studio',
@@ -26,7 +25,6 @@ export const voiceApps = [
   }),
   defineApp({
     id: 'choir',
-    title: 'Choir',
     group: 'Sound',
     heading: 'Voices & drones',
     element: 'choir-studio',
@@ -41,7 +39,6 @@ export const voiceApps = [
   }),
   defineApp({
     id: 'drone',
-    title: 'Strata',
     group: 'Sound',
     heading: 'Voices & drones',
     element: 'drone-studio',
@@ -57,7 +54,6 @@ export const voiceApps = [
   }),
   defineApp({
     id: 'brin',
-    title: 'Brïn Éo',
     group: 'Sound',
     heading: 'Voices & drones',
     element: 'brin-studio',
@@ -74,7 +70,6 @@ export const voiceApps = [
   }),
   defineApp({
     id: 'city',
-    title: '2815',
     group: 'Sound',
     heading: 'Voices & drones',
     element: 'city-studio',
@@ -91,7 +86,6 @@ export const voiceApps = [
   }),
   defineApp({
     id: 'carrier',
-    title: 'Divine Moment of Truth',
     group: 'Sound',
     heading: 'Voices & drones',
     element: 'carrier-studio',
@@ -106,7 +100,6 @@ export const voiceApps = [
   }),
   defineApp({
     id: 'wf2080',
-    title: 'WF-2080',
     group: 'Sound',
     heading: 'Voices & drones',
     element: 'wf2080-studio',
@@ -125,7 +118,6 @@ export const voiceApps = [
   }),
   defineApp({
     id: 'panford',
-    title: 'PAN•FORD',
     group: 'Sound',
     heading: 'Voices & drones',
     element: 'pan-ford-studio',

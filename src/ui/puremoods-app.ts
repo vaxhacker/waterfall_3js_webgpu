@@ -7,7 +7,6 @@ import { defineApp } from './app-definition'
 
 export const puremoodsApp = defineApp({
   id: 'puremoods',
-  title: 'PUREMOODS',
   group: 'Sound',
   heading: 'Sound design',
   element: 'puremoods-studio',

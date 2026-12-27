@@ -3,7 +3,6 @@ import { defineApp } from './app-definition'
 
 export const beatDevilApp = defineApp({
   id: 'beatdevil',
-  title: 'BEAT DEVIL',
   group: 'Sound',
   heading: 'Sound design',
   element: 'beat-devil-studio',

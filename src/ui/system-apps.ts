@@ -4,7 +4,6 @@ import { defineApp } from './app-definition'
 export const systemApps = [
   defineApp({
     id: 'orbita',
-    title: 'Орбита',
     group: 'Timekeeping',
     heading: 'Timekeeping',
     element: 'clock-studio',
@@ -18,7 +17,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'encascada',
-    title: 'Encascada',
     group: 'Educational',
     heading: 'Educational',
     element: 'encascada-book',
@@ -32,8 +30,20 @@ export const systemApps = [
     lore: 'Volume W is the only one in the company library with water damage.',
   }),
   defineApp({
+    id: 'calculator',
+    group: 'Educational',
+    heading: 'Educational',
+    element: 'waterfall-calculator',
+    keys: [],
+    needs: [],
+    words: 'calculator waterfall hydraulics discharge launch flow physics math science speed drop education river power trajectory plunge pool spray',
+    glyph: 'M3 3h10v4H3zM3 12h3m-3 4h3m-3 4h3m3-8h3m-3 4h3m-3 4h3M13 5q8 0 8 14m-6 1h7',
+    tags: ['educational', 'hydraulics', 'calculator'],
+    use: 'Calculate the flight, thickness, impact speed and power of a falling sheet of water.',
+    lore: 'Three wet pages of the surveyor’s notebook still carry a slide rule impression.',
+  }),
+  defineApp({
     id: 'history',
-    title: 'History',
     group: 'Interface',
     heading: 'System',
     element: 'history-browser',
@@ -47,7 +57,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'onair',
-    title: 'ON AIR',
     group: 'Interface',
     heading: 'System',
     element: 'on-air',
@@ -62,7 +71,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'events',
-    title: 'Event Viewer',
     group: 'Interface',
     heading: 'System',
     element: 'event-viewer',
@@ -76,7 +84,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'achievements',
-    title: 'ACHIEV~1.EXE',
     group: 'Interface',
     heading: 'System',
     element: 'achievements-browser',
@@ -90,7 +97,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'ditto',
-    title: 'DITT0',
     group: 'Interface',
     heading: 'System',
     element: 'ditto-editor',
@@ -104,7 +110,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'lisp',
-    title: 'WaterfallLISP',
     group: 'Interface',
     heading: 'System',
     element: 'lisp-listener',
@@ -119,7 +124,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'interface',
-    title: 'UI Settings',
     group: 'Interface',
     heading: 'System',
     element: 'interface-studio',

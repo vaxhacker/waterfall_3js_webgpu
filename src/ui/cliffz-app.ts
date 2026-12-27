@@ -7,7 +7,6 @@ export const formationKeys = ['terrainSeed', 'rockHeight', 'rockWidth', 'rockTil
 
 export const cliffzApp = defineApp({
   id: 'cliffz',
-  title: 'CLIFFZ',
   group: 'World',
   heading: 'Scene',
   element: 'cliffz-studio',

@@ -1,4 +1,6 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
+import { guidanceLink } from './setting-guidance'
+import { recentSettings } from './recent-settings'
 import { isMacro } from '../sim/macro-dials'
 import type { Parameter, Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
@@ -36,7 +38,8 @@ export function moved(a: Settings, b: Settings, field: Field) {
  */
 export class SettingRow extends SettingsPanel {
   static override properties: PropertyDeclarations = {
-    field: {},
+    alias: {}, saved: { type: Boolean }, field: {},
+    base: { attribute: false }, recent: { type: Boolean },
     path: {},
     located: { type: Boolean },
     unnamed: { type: Boolean, reflect: true },
@@ -47,7 +50,11 @@ export class SettingRow extends SettingsPanel {
     selected: { type: Boolean },
   }
   static override styles = [...super.styles, controlStack, styles]
+  declare alias?: string
+  declare saved: boolean
   declare field: Field
+  declare base?: Settings
+  declare recent: boolean
   /** Where the setting lives. */
   declare path: string
   /** The row is already in that place. Leave out the line that names it. */
@@ -67,6 +74,7 @@ export class SettingRow extends SettingsPanel {
   constructor() {
     super()
     this.path = ''
+    this.saved = this.recent = false
     this.located = this.unnamed = this.inline = this.selected = false
     this.tags = []
   }
@@ -105,13 +113,16 @@ export class SettingRow extends SettingsPanel {
   private savedControl() {
     const { field, change, tags, inactive } = this
     if (!inactive) return this.control(field)
-    if (!change && !tags.length && !this.pins?.includes(field)) return nothing
+    if (!this.saved && !this.recent && !change && !tags.length && !this.pins?.includes(field)) return nothing
     const label = settingLabel(field)
     return html`<div class="change"><small>${label}${inactive === 'macro' ? ' · unassigned' : ''}</small>${this.pin(field, label)}</div>`
   }
   protected override render() {
     const { field, change, tags, inactive } = this
-    const body = html`${this.savedControl()}${change ? this.changed(change) : nothing}
+    const body = html`${this.alias ? html`<b>${this.alias}</b>` : nothing}${this.savedControl()}
+      ${!inactive && this.base ? guidanceLink(this, field, this.base) : nothing}
+      ${this.recent ? html`<div class="change"><button aria-label=${'Remove ' + settingLabel(field) + ' from Recent'} @click=${() => recentSettings.remove(field)}>Remove from Recent</button></div>` : nothing}
+      ${change ? this.changed(change) : nothing}
       ${tags.length ? html`<tag-chips verb="Show settings tagged" .tags=${tags}></tag-chips>` : nothing}`
     return this.located || this.inline ? body : html`<control-path .scene=${this.settings} .field=${field} .path=${this.path} .preview=${inactive === 'insert'}>${body}</control-path>`
   }

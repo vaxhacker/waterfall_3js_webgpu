@@ -18,7 +18,7 @@
 | Let an AI agent in the browser work the simulator | [WebMCP](WEBMCP.md) |
 | Undo, or go back to an earlier version | [History](HISTORY.md) |
 | See what you have unlocked | [Achievements](ACHIEVEMENTS.md) |
-| Read about waterfalls | [Encascada](ENCASCADA.md) · [World falls](GUIDE.md#world-falls) |
+| Read about waterfalls | [Encascada](ENCASCADA.md) · [Waterfall Calculator](WATERFALL-CALCULATOR.md) · [World falls](GUIDE.md#world-falls) |
 | See what went wrong | [Event Viewer](EVENTS.md) |
 | Share a result | [URLs, images and video](GUIDE.md#save-and-remix) · [All controls](GUIDE.md#controls) |
 

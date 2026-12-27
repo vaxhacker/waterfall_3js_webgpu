@@ -12,7 +12,6 @@ export const rhythmApps = [
   px24App,
   defineApp({
     id: 'lfo',
-    title: 'LFO Studio',
     group: 'Modulation',
     heading: 'Rhythm',
     element: 'lfo-rack',
@@ -34,7 +33,6 @@ export const rhythmApps = [
   }),
   defineApp({
     id: 'octopus',
-    title: 'Octopus',
     group: 'Modulation',
     heading: 'Rhythm',
     element: 'octopus-studio',
@@ -53,7 +51,6 @@ export const rhythmApps = [
   }),
   defineApp({
     id: 'sensor',
-    title: 'Sens0R',
     group: 'Modulation',
     heading: 'Rhythm',
     element: 'sensor-studio',
@@ -69,7 +66,6 @@ export const rhythmApps = [
   }),
   defineApp({
     id: 'drums',
-    title: 'Rivet',
     group: 'Sound',
     heading: 'Rhythm',
     element: 'break-editor',
@@ -84,7 +80,6 @@ export const rhythmApps = [
   }),
   defineApp({
     id: 'infinity',
-    title: '∞',
     group: 'Sound',
     heading: 'Rhythm',
     element: 'infinity-looper',
@@ -99,7 +94,6 @@ export const rhythmApps = [
   }),
   defineApp({
     id: 'agate',
-    title: 'Agate',
     group: 'Sound',
     heading: 'Rhythm',
     element: 'rhythm-studio',
@@ -114,7 +108,6 @@ export const rhythmApps = [
   }),
   defineApp({
     id: 'tekher',
-    title: 'BAD MATH',
     group: 'Sound',
     heading: 'Rhythm',
     element: 'tekher-studio',

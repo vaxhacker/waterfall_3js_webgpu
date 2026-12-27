@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { readdir, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { topLevelShaders } from './wgsl-parts.mjs'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
@@ -164,10 +165,9 @@ test('a cove keeps the stain of its stream and an open lake does not', () => {
 })
 
 test('every shader asks for the stain before it uses one', async () => {
-  const names = (await readdir('src/gpu')).filter((file) => file.endsWith('.wgsl') && file !== 'stain.wgsl')
   let uses = 0
-  for (const file of names) {
-    const code = (await readFile('src/gpu/' + file, 'utf8')).replace(/\/\/[^\n]*/g, '')
+  for (const [file, code] of Object.entries(topLevelShaders())) {
+    if (file === 'stain.wgsl') continue
     // Cut out what stands behind the question, braces and all.
     let rest = code
     // stainedPool() is the same question for a pool, and no on an open lake.

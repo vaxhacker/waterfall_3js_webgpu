@@ -8,7 +8,6 @@ import { defineApp } from './app-definition'
 export const instrumentApps = [
   defineApp({
     id: 'synth',
-    title: 'Tiny Acid',
     group: 'Sound',
     heading: 'Instruments',
     element: 'synth-studio',
@@ -24,7 +23,6 @@ export const instrumentApps = [
   }),
   defineApp({
     id: 'steel',
-    title: 'Steel pan',
     group: 'Sound',
     heading: 'Instruments',
     element: 'steel-pan',
@@ -40,7 +38,6 @@ export const instrumentApps = [
   }),
   defineApp({
     id: 'didgeridoo',
-    title: 'Didgeridoo',
     group: 'Sound',
     heading: 'Instruments',
     element: 'wind-drone',
@@ -56,7 +53,6 @@ export const instrumentApps = [
   }),
   defineApp({
     id: 'bells',
-    title: 'Belfry',
     group: 'Sound',
     heading: 'Instruments',
     element: 'bells-studio',
@@ -71,7 +67,6 @@ export const instrumentApps = [
   }),
   defineApp({
     id: 'rainmaker',
-    title: 'Rainmaker',
     group: 'Sound',
     heading: 'Instruments',
     element: 'rainmaker-studio',
@@ -87,7 +82,6 @@ export const instrumentApps = [
   }),
   defineApp({
     id: 'sankyoku',
-    title: 'Sankyoku',
     group: 'Sound',
     heading: 'Instruments',
     element: 'sankyoku-studio',

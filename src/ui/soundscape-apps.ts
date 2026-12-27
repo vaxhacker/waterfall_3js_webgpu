@@ -12,7 +12,6 @@ export const soundscapeApps = [
   leakyPipeApp,
   defineApp({
     id: 'falls',
-    title: 'Falls',
     group: 'Sound',
     heading: 'Soundscape',
     element: 'falls-studio',
@@ -27,7 +26,6 @@ export const soundscapeApps = [
   }),
   defineApp({
     id: 'fire',
-    title: 'FireSound',
     group: 'Sound',
     heading: 'Soundscape',
     element: 'fire-studio',
@@ -42,7 +40,6 @@ export const soundscapeApps = [
   }),
   defineApp({
     id: 'birds',
-    title: 'Aviary',
     group: 'Sound',
     heading: 'Soundscape',
     element: 'aviary-studio',
@@ -57,7 +54,6 @@ export const soundscapeApps = [
   }),
   defineApp({
     id: 'crickets',
-    title: 'Mushikago',
     group: 'Sound',
     heading: 'Soundscape',
     element: 'mushikago-studio',
@@ -72,7 +68,6 @@ export const soundscapeApps = [
   }),
   defineApp({
     id: 'field',
-    title: 'Field recorder',
     group: 'Sound',
     heading: 'Soundscape',
     element: 'field-recorder',
@@ -88,7 +83,6 @@ export const soundscapeApps = [
   }),
   defineApp({
     id: 'apollo',
-    title: 'APOLLO',
     group: 'Sound',
     heading: 'Soundscape',
     element: 'apollo-studio',
@@ -106,7 +100,6 @@ export const soundscapeApps = [
   }),
   defineApp({
     id: 'scripture',
-    title: 'SCRIPTURE',
     group: 'Sound',
     heading: 'Soundscape',
     element: 'scripture-studio',

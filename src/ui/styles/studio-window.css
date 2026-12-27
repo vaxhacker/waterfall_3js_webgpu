@@ -743,7 +743,8 @@ small {
   --window-width: min(1200px, 100vw - 16px);
   left: clamp(8px, 1vw, 18px);
 }
-:host(#encascada) {
+:host(#calculator) #content:not([hidden]) { padding: 0; }
+:host(#calculator), :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
 }
@@ -883,8 +884,4 @@ small {
 /* A size that someone chose goes before the usual one of any window. */
 :host([sized]) section:has(#content:not([hidden])) {
   height: min(var(--own-height), var(--window-height)) !important;
-}
-header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; min-height: 29px; }
-@media (max-width: 700px) {
-  header .presets span { display: none; }
 }

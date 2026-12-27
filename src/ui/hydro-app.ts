@@ -7,7 +7,6 @@ import { hydroKeys, stillPool } from './hydro-settings'
 
 export const hydroApp = defineApp({
   id: 'hydro',
-  title: 'Hydrodynamics',
   group: 'Water',
   heading: 'Water',
   element: 'hydro-studio',

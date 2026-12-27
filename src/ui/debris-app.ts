@@ -3,7 +3,6 @@ import { defineApp } from './app-definition'
 
 export const debrisApp = defineApp({
   id: 'debris',
-  title: 'DEBRIS',
   group: 'Water',
   heading: 'Water',
   element: 'debris-studio',

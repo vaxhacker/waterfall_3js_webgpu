@@ -4,7 +4,6 @@ import { defineApp } from './app-definition'
 export const toolApps = [
   defineApp({
     id: 'orbit',
-    title: 'Orbit',
     group: 'Tools',
     heading: 'Tools',
     element: 'orbit-controls',
@@ -18,7 +17,6 @@ export const toolApps = [
   }),
   defineApp({
     id: 'pour',
-    title: 'Pour',
     group: 'Tools',
     heading: 'Tools',
     element: 'pour-controls',
@@ -32,7 +30,6 @@ export const toolApps = [
   }),
   defineApp({
     id: 'splash',
-    title: 'Splash',
     group: 'Tools',
     heading: 'Tools',
     element: 'splash-controls',
@@ -46,7 +43,6 @@ export const toolApps = [
   }),
   defineApp({
     id: 'skip',
-    title: 'Skip',
     group: 'Tools',
     heading: 'Tools',
     element: 'skip-controls',
@@ -60,7 +56,6 @@ export const toolApps = [
   }),
   defineApp({
     id: 'drop',
-    title: 'Drop',
     group: 'Tools',
     heading: 'Tools',
     element: 'object-controls',
@@ -74,7 +69,6 @@ export const toolApps = [
   }),
   defineApp({
     id: 'loupe',
-    title: 'Loupe',
     group: 'Tools',
     heading: 'Tools',
     element: 'loupe-controls',
@@ -88,7 +82,6 @@ export const toolApps = [
   }),
   defineApp({
     id: 'speed',
-    title: 'Time scale',
     group: 'Tools',
     heading: 'Tools',
     element: 'speed-controls',

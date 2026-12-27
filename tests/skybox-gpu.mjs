@@ -7,7 +7,7 @@ import { build } from 'esbuild'
 export async function checkSkyboxGPU(page) {
   const { outputFiles } = await build({
     entryPoints: ['src/gpu/sky-monitor.ts'],
-    bundle: true,
+    loader: { '.wgsl': 'text' }, bundle: true,
     format: 'iife',
     globalName: 'skyStudy',
     target: 'es2022',
