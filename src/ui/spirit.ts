@@ -147,8 +147,9 @@ class SpiritStudio extends InstrumentPanel {
     const target = event.currentTarget as HTMLElement
     const value = this.own[field]
     if (!this.manual.begin(event, field, value)) return
-    const drag = this.dragState = { id: event.pointerId, target, field, axis: new GestureAxis(value),
+    const drag = { id: event.pointerId, target, field, axis: new GestureAxis(value),
       start: event.clientX, last: event.clientX, side }
+    this.dragState = drag
     this.gestures.capture(event, () => { if (this.dragState === drag) this.finish(false) })
     target.focus({ preventScroll: true })
     this.move(event)
