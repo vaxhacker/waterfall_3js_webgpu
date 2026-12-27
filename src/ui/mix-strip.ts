@@ -114,7 +114,10 @@ export class MixStrip extends SettingsPanel {
     if (!enabled) {
       remember(base, strip.id, Object.fromEntries(keys.map(key => [key, base[key]])))
       this.tune(Object.fromEntries(keys.map(key => [key, 0])))
-    } else this.tune(parked.get(base)?.get(strip.id) ?? arrive(base, keys[0], '', {}, true))
+    } else {
+      const owner = this.scene && typeof this.scene === 'object' ? this.scene : undefined
+      this.tune(parked.get(base)?.get(strip.id) ?? arrive(base, keys[0], '', {}, true, owner))
+    }
   }
   protected override shouldUpdate(changed:PropertyValues<this>) {
     // A meter samples the deck independently. Only rebuild this strip

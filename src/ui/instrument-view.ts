@@ -171,7 +171,7 @@ export class InstrumentView extends AudioPanel {
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
       ${this.instrument()}
       ${this.effects.channel(track, {
-        scene: this.sceneName, sampleRate: this.audio?.sampleRate, reader: this.audio?.meterLevels,
+        scene: this.owner, sampleRate: this.audio?.sampleRate, reader: this.audio?.meterLevels,
         enabled: this.audible, paused: !this.playing,
       })}
       ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.audio?.meterLevels)}
@@ -237,7 +237,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}
       .scene=${this.owner} .running=${this.playing && this.audible} .readField=${this.audio?.readField}
       .meterLevels=${this.audio?.meterLevels}></${tag}>`
-    if (this.app === 'panford') return html`<pan-ford-studio .settings=${this.settings} .base=${this.base ?? this.settings}
+    if (this.app === 'panford') return html`<pan-ford-studio .scene=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings}
       .pins=${this.pins} .running=${this.playing && this.audible}
       .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.audio?.meterLevels}
       .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}

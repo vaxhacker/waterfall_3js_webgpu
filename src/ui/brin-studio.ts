@@ -70,7 +70,7 @@ export class BrinStudio extends InstrumentPanel {
       if (e.type !== 'pointerdown' || e.button !== 0) return
       e.preventDefault()
       e.stopPropagation()
-      target.setPointerCapture(e.pointerId)
+      this.gestures.capture(e, () => { this.drag = undefined; target.classList.remove('dragging'); this.indicate(target) })
       const mix = this.own[`audioBrin${part}`]
       const cycle = this.own[`audioBrin${part}Cycle`]
       this.drag = { id: e.pointerId, part, rect, origin: { x: e.clientX, y: e.clientY, mix, cycle } }
@@ -209,7 +209,7 @@ export class BrinStudio extends InstrumentPanel {
               <b>${pitchName(s.audioRoot)}</b>${s.audioRoot.toFixed(0)} Hz
             </span>
           </div>
-          <preset-picker instant compact subject="Brïn Éo" level="audioBrin" .recipes=${brinPresets} .settings=${s}></preset-picker>
+          <preset-picker .scene=${this.scene} instant compact subject="Brïn Éo" level="audioBrin" .recipes=${brinPresets} .settings=${s}></preset-picker>
           ${this.indexed('audioBrinScale', 'Scale', scales)}
           ${this.indexed('audioBrinEnter', 'Enter', ['Now', 'Next bar'])}
           <div class="status" role="status">${this.status || (this.waiting ? 'Waiting for bar' : 'Playing on Brïn Éo')}</div>

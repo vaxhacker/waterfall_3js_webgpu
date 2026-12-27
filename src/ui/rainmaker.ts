@@ -16,8 +16,6 @@ type Grip = { id: number; start: number; own: number; x: number; y: number; side
 
 export class RainmakerStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { scene: { attribute: false } }
-  declare scene?: object
   private grip: Grip | undefined
   private readonly held = new HeldSettings(this)
   private readonly glass = new RainGlass()
@@ -188,7 +186,7 @@ export class RainmakerStudio extends InstrumentPanel {
           </svg>
           <div><span>WɐtèrfɐllSim</span><strong>Rainmaker</strong></div>
         </div>
-        <preset-picker instant compact subject="Rainmaker" level="audioRainmaker" .recipes=${rainmakerPresets} .settings=${s}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Rainmaker" level="audioRainmaker" .recipes=${rainmakerPresets} .settings=${s}></preset-picker>
       </header>
       <div class="stage">
         <canvas class="plate" aria-hidden="true"></canvas>

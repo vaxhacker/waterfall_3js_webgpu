@@ -24,7 +24,7 @@ export class SankyokuStudio extends StrikePanel {
   static override styles = [...super.styles, styles, stringsStyle]
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly grips = new Map<number, number>()
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, this.gestures)
   private shift: { pointer: number; id: Player; start: number; value: number; scale: number } | undefined
   private focusIndex = 0
   private playingCycle = 0
@@ -110,7 +110,7 @@ export class SankyokuStudio extends StrikePanel {
     if (!pulses) return
     const value = this.settings[partKey(id, 'Offset')]
     this.shift = { pointer: event.pointerId, id, start: event.clientX, value, scale: pulses / pathWidth(rect.width) }
-    target.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => { this.shift = undefined })
   }
   private moveShift(event: PointerEvent) {
     const grip = this.shift
@@ -143,7 +143,7 @@ export class SankyokuStudio extends StrikePanel {
     event.preventDefault()
     this.focusString(index)
     this.grips.set(event.pointerId, index)
-    key.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => { this.grips.delete(event.pointerId) })
     this.pluck(index, event.shiftKey, event.pointerType === 'pen' ? event.pressure : 0)
   }
   private sweep(event: PointerEvent) {
@@ -263,7 +263,7 @@ export class SankyokuStudio extends StrikePanel {
           <div><strong>Sankyoku</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(s.audioRoot)} Hz</span></div>
         </div>
         <div class="ratio"><span>Polyrhythm</span><output aria-live="off">${pattern || 'By hand'}</output></div>
-        <preset-picker instant compact subject="Sankyoku" level="audioSankyoku" .recipes=${sankyokuPresets} .settings=${s}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Sankyoku" level="audioSankyoku" .recipes=${sankyokuPresets} .settings=${s}></preset-picker>
         ${this.indexed('audioSankyokuTuning', 'Tuning', tunings)}
       </header>
       <div class="inlay">

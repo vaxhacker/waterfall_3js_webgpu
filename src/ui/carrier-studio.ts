@@ -68,7 +68,7 @@ export class CarrierStudio extends InstrumentPanel {
       if (!e.isPrimary || e.button !== 0 || this.drag) return
       const target = e.currentTarget as HTMLElement
       target.focus({ preventScroll: true })
-      target.setPointerCapture(e.pointerId)
+      this.gestures.capture(e, () => this.finish())
       const { audioCarrierHz, audioCarrierOffset } = this.own
       const { left, width } = target.getBoundingClientRect()
       const grabbed = Math.abs(e.clientX - left - width * position(this.settings.audioCarrierHz)) <= 6
@@ -142,7 +142,7 @@ export class CarrierStudio extends InstrumentPanel {
           <span>${brand.wordmark}</span>
           <h3>Divine Moment <em>of Truth</em></h3>
         </div></div>
-        <preset-picker instant compact subject="Carrier" level="audioCarrier" .recipes=${carrierRecipes} .settings=${this.settings}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Carrier" level="audioCarrier" .recipes=${carrierRecipes} .settings=${this.settings}></preset-picker>
       </header>
       <div class="console">
         <carrier-scope .root=${this.settings.audioRoot} .pair=${this.settings} .status=${this.status} .reader=${this.reader}></carrier-scope>

@@ -125,7 +125,7 @@ export class ChantStudio extends InstrumentPanel {
     if (this.drag || event.button !== 0 || !event.isPrimary) return
     const pad = event.currentTarget as HTMLElement
     pad.focus({ preventScroll: true })
-    pad.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => this.release())
     this.drag = {
       id: event.pointerId, startY: event.clientY,
       mouth: this.settings.audioChantMouth, register: this.settings.audioChantRegister,
@@ -225,7 +225,7 @@ export class ChantStudio extends InstrumentPanel {
             <strong>Chant</strong>
           </div>
           <span class="status" ?data-ready=${!blocked}>${blocked || `Tempo · ${Math.round(s.audioTempo)} BPM`}</span>
-          <preset-picker instant compact subject="Chant" level="audioChant" .recipes=${chantPresets}
+          <preset-picker .scene=${this.scene} instant compact subject="Chant" level="audioChant" .recipes=${chantPresets}
             .preserve=${preserve} .settings=${s}></preset-picker>
         </header>
         <section class="performance" aria-label="Vocal performance">

@@ -42,7 +42,7 @@ export class ScriptureStudio extends InstrumentPanel {
   /** The reading it was chosen in. */
   private wordIn = -1
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, this.gestures)
   private frame: ScriptureFrame | undefined
   private display?: {
     status: HTMLElement; peak: HTMLElement; time: HTMLElement; head: HTMLElement; speaker: HTMLElement
@@ -340,7 +340,7 @@ export class ScriptureStudio extends InstrumentPanel {
       <header>
         <h3 aria-label="SCRIPTURE">${initial}CRIPTURE</h3>
         <div class="gilt">${seal}</div>
-        <preset-picker instant compact subject="SCRIPTURE" level="audioScripture" .settings=${this.base ?? s} .recipes=${scripturePresets}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="SCRIPTURE" level="audioScripture" .settings=${this.base ?? s} .recipes=${scripturePresets}></preset-picker>
       </header>
       <div class="folio">${this.library()}${this.player()}</div>
       <div class="bank voice">

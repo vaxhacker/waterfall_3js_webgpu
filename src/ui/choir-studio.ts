@@ -102,7 +102,7 @@ export class ChoirStudio extends InstrumentPanel {
     event.preventDefault()
     const input = event.currentTarget as HTMLInputElement
     input.focus({ preventScroll: true })
-    input.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => this.release())
     this.drag = { input, id: event.pointerId, start: this.authored.audioVowel }
     window.addEventListener('blur', this.cancel)
     this.move(event)
@@ -181,7 +181,7 @@ export class ChoirStudio extends InstrumentPanel {
     return html`<div class="cabinet" ?data-lit=${!!meter && !block}>
       <header>
         <h2>${emblem}Choir</h2>
-        <preset-picker instant compact subject="Choir vowel" level="audioChoir" .recipes=${choirVowels} .settings=${base}
+        <preset-picker .scene=${this.scene} instant compact subject="Choir vowel" level="audioChoir" .recipes=${choirVowels} .settings=${base}
           hint="Sets Vowel color. Keeps a level you set, tuning and routing."></preset-picker>
         <span class="status" role="status" ?data-ready=${!block}>${block || 'Audio running'}</span>
       </header>
