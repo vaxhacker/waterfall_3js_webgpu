@@ -6,6 +6,7 @@ import { response, shapes, type Shape } from '../controls/bindings'
 import type { CameraRig } from '../sim/camera'
 import { Flight, centered, duration, neutral, type Sticks, type Track } from '../sim/pathfinder'
 import { emit } from './events'
+import type { FlightTrials } from '../achievements/flight'
 import type { Terrain } from '../sim/terrain'
 import { FlightChart } from './flight-chart'
 import { scenePath } from '../path-store'
@@ -16,11 +17,15 @@ import style from './styles/pathfinder.css'
 const timecode = (t: number) => [Math.floor(t / 60), Math.floor(t % 60), Math.floor(t * 100 % 100)]
   .map(n => String(n).padStart(2, '0')).join(':')
 export type PilotSession = {
+  scene: string
+  blocked?: string
+  suspend: () => void
   flight: Flight
   update: (dt: number, enabled: boolean, zone: number) => void
   key: (event: KeyboardEvent) => boolean
   release: (event: KeyboardEvent) => void
   panel?: StudioWindow
+  trials?: FlightTrials
   exit: () => void
   leave?: () => void
 }
@@ -28,11 +33,11 @@ export type PilotSession = {
 class PathfinderStudio extends LitElement {
   static override styles = style
   static override properties = {
-    pathClock: { attribute: false }, rig: { attribute: false }, readTerrain: { attribute: false }, sceneName: {}, preview: { type: Boolean },
+    pathClock: { attribute: false }, rig: { attribute: false }, terrain: { attribute: false }, sceneName: {}, preview: { type: Boolean },
   }
   declare pathClock?: import('../sim/path-clock').PathClock
   declare rig?: CameraRig
-  declare readTerrain?: () => Terrain
+  declare terrain?: Terrain
   private readonly chart = new FlightChart()
   declare preview?: boolean
   declare sceneName?: string
@@ -46,10 +51,15 @@ class PathfinderStudio extends LitElement {
   private axis: PilotAction = 'Look right'
   private elapsed = 0
   private pilotEnabled = true
+  private readonly pointers = new Map<number, HTMLElement>()
   private get flight() { return this.session?.flight }
   private get display() { return this.flight ?? this.pathClock?.current }
+  private displayed: Flight | undefined
   private refresh = () => {
-    if (this.checkVisibility()) this.requestUpdate()
+    // A folded display needs the one update that ends playback. Otherwise
+    // there is no subsequent clock tick to take the sticks back to neutral.
+    if (this.displayed !== this.display || this.checkVisibility()) this.requestUpdate()
+    this.displayed = this.display
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -81,14 +91,23 @@ class PathfinderStudio extends LitElement {
   private collect() {
     const f = this.flight
     if (!f || !this.session?.panel) return
+    this.session.trials?.observe(f, this.session.panel.folded)
     if (this.session.panel.hasAttribute('recording') !== !!f.take)
       this.session.panel.toggleAttribute('recording', !!f.take)
+    if (f.rejected) {
+      f.rejected = false
+      this.status = 'Recording discarded · saved path unchanged'
+      this.requestUpdate()
+    }
     if (!f.track || f.track === this.track) return
     this.track = f.track
     const revision = ++this.revision
     this.status = 'Saving…'
-    scenePath(this.scene, this.track).then(() => this.message(revision, 'Path saved · REC replaces it'))
-      .catch(() => this.message(revision, 'Storage unavailable. Keep this window open to replay.'))
+    const saved = this.session.trials?.saving(this.track)
+    scenePath(this.scene, this.track).then(() => {
+      saved?.()
+      this.message(revision, 'Path saved · REC replaces it')
+    }, () => this.message(revision, 'Storage unavailable. Keep this window open to replay.'))
   }
   private enter() {
     const rig = this.rig
@@ -98,14 +117,16 @@ class PathfinderStudio extends LitElement {
     const e = new Euler().setFromQuaternion(camera.quaternion, 'YXZ')
     const flight = new Flight({ x, y, z, yaw: e.y, pitch: e.x, roll: e.z, fov: camera.fov, t: 0 }, this.track)
     flight.sticks = centered
-    const gate: PilotSession = { flight, update: this.updatePilot, key: this.key, exit: () => this.exit(), release: e => this.pad.device.release(e) }
+    const gate: PilotSession = { scene: this.scene, flight, update: this.updatePilot, key: this.key, suspend: this.suspend,
+      exit: () => this.exit(), release: e => this.pad.device.release(e) }
     emit(this, 'pilot-enter', gate)
     if (!gate.leave) {
-      this.status = 'Finish the tour or A/B mix to fly.'
+      this.status = gate.blocked ?? 'Finish the tour or A/B mix to fly.'
       this.requestUpdate()
       return
     }
     this.session = gate
+    this.status = ''
     this.owner = rig
     this.requestUpdate()
     return flight
@@ -119,7 +140,7 @@ class PathfinderStudio extends LitElement {
     this.session.flight.stop()
     this.collect()
     this.pad.testing = false
-    this.pad.clear()
+    this.suspend()
     this.session.leave?.()
     delete this.owner
     delete this.session
@@ -130,23 +151,33 @@ class PathfinderStudio extends LitElement {
     if (this.pathClock?.watch === this.refresh) delete this.pathClock.watch
     super.disconnectedCallback()
   }
+  private releaseSticks() {
+    for (const [id, el] of this.pointers) if (el.hasPointerCapture(id)) el.releasePointerCapture(id)
+    this.pointers.clear()
+    this.pad.touch.clear()
+  }
+  private suspend = () => {
+    this.releaseSticks()
+    this.pad.clear()
+    if (this.flight) {
+      this.flight.sticks = centered
+      this.flight.input = neutral()
+    }
+  }
   private readonly updatePilot = (dt: number, enabled: boolean, zone: number) => {
     const f = this.flight!
     if (!this.isConnected || this.rig !== this.owner) return this.exit()
     this.pilotEnabled = enabled
     this.collect()
-    if (!dt) {
-      f.sticks = centered
-      f.input = neutral()
-      this.pad.clear()
-      return
-    }
+    if (!dt) return this.suspend()
+    const panel = this.session?.panel
+    if (this.pointers.size && (panel?.folded || panel?.hidden || !this.checkVisibility())) this.releaseSticks()
     const device = this.pad.device
     const input = this.pad.read(dt, enabled ? device.gamepads() ?? [] : [], zone, this.command)
     f.sticks = this.pad.sticks
     f.input = f.playing || this.pad.level('Brake') >= .55 ? neutral() : input
+    this.session?.trials?.steer(this.pad, f)
     this.elapsed += dt
-    const panel = this.session?.panel
     if (this.elapsed >= .1 && panel && !panel.folded && !panel.hidden) {
       this.elapsed = 0
       this.requestUpdate()
@@ -171,6 +202,7 @@ class PathfinderStudio extends LitElement {
         break
       case 'Brake': f.stop(); break
       case 'Fold': {
+        this.releaseSticks()
         const panel = this.session?.panel
         if (panel) panel.folded = !panel.folded
         return
@@ -191,8 +223,6 @@ class PathfinderStudio extends LitElement {
       else if (this.flight?.take || this.flight?.playing) this.command('Brake')
       else this.exit()
     } else {
-      const field = e.composedPath()[0]
-      if (e.key === ' ' && field instanceof HTMLButtonElement && field.matches(':focus-visible')) return false
       if (this.pad.testing) {
         if (e.key.toLowerCase() !== 'c') return false
         if (!e.repeat) this.command('Controls')
@@ -203,7 +233,7 @@ class PathfinderStudio extends LitElement {
   }
   private instruments() {
     const f = this.display, p = f?.eye
-    const ground = this.preview ? undefined : this.readTerrain?.()
+    const ground = this.preview ? undefined : this.terrain
     const degrees = 180 / Math.PI
     const heading = Math.round(360 - (p?.yaw ?? 0) * degrees) % 360
     const length = duration(f?.track ?? this.track)
@@ -279,13 +309,23 @@ class PathfinderStudio extends LitElement {
       const el = e.currentTarget as HTMLElement
       if (replay || !el.hasPointerCapture(e.pointerId)) return
       const rect = el.getBoundingClientRect()
+      if (!rect.width || !rect.height) return this.releaseSticks()
       const x = (e.clientX - rect.left) / rect.width * 2 - 1, y = (e.clientY - rect.top) / rect.height * 2 - 1
       const length = Math.max(1, Math.hypot(x, y))
       this.pad.touch.set(l, -x / length).set(r, x / length).set(u, -y / length).set(d, y / length)
     }
     return html`<div class="joystick ${right ? 'right' : 'left'}" title=${right ? 'Look' : 'Move'} ?data-active=${!!(x || y)}
-      @pointerdown=${(e: PointerEvent) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); move(e) }}
-      @pointermove=${move} @lostpointercapture=${() => { for (const key of [l,r,u,d]) this.pad.touch.delete(key) }}>
+      @pointerdown=${(e: PointerEvent) => {
+        if (replay) return
+        const el = e.currentTarget as HTMLElement
+        this.pointers.set(e.pointerId, el)
+        el.setPointerCapture(e.pointerId)
+        move(e)
+      }}
+      @pointermove=${move} @lostpointercapture=${(e: PointerEvent) => {
+        this.pointers.delete(e.pointerId)
+        for (const key of [l,r,u,d]) this.pad.touch.delete(key)
+      }}>
       <i style="transform:translate(${x * travel}%,${y * travel}%)"></i>
     </div>`
   }

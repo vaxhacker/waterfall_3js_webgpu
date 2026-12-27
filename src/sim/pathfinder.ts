@@ -1,4 +1,3 @@
-import type { CameraRig } from './camera'
 import type { Terrain } from './terrain'
 
 // Signed axes before response shaping and inertia, in screen coordinates.
@@ -17,15 +16,27 @@ export interface Frame {
 }
 export type Track = Frame[]
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
+// A preset can start beyond a guard rail. Let the pilot steer back into
+// range without snapping the shot to a limit on the first input.
+const steer = (from: number, to: number, low: number, high: number) =>
+  clamp(to, Math.min(from, low), Math.max(from, high))
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 export const duration = (track?: Track) => track?.at(-1)?.t ?? 0
 export function validTrack(v: unknown): v is Track {
-  return Array.isArray(v) && v.length >= 2 && v.every((p, i) =>
-    p && [p.x, p.y, p.z, p.yaw, p.pitch, p.roll, p.t, p.fov].every(Number.isFinite) &&
-    (p.sticks === undefined || (Array.isArray(p.sticks) && p.sticks.length === 5 &&
-      p.sticks.every((v: number) => Number.isFinite(v) && Math.abs(v) <= 1))) &&
-    Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) <= 1000 && p.t <= 300 &&
-    p.fov > 0 && p.fov < 180 && (i ? p.t > v[i - 1].t : p.t === 0))
+  if (!Array.isArray(v) || v.length < 2) return false
+  // IndexedDB can store sparse arrays. Check every slot, including holes.
+  let last = -1
+  for (const p of v) {
+    if (!p || ![p.x, p.y, p.z, p.yaw, p.pitch, p.roll, p.t, p.fov].every(Number.isFinite) ||
+        Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 1000 ||
+        p.fov <= 0 || p.fov >= 180 || p.t > 300 || (last < 0 ? p.t !== 0 : p.t <= last)) return false
+    if (p.sticks !== undefined) {
+      if (!Array.isArray(p.sticks) || p.sticks.length !== 5) return false
+      for (const axis of p.sticks) if (!Number.isFinite(axis) || Math.abs(axis) > 1) return false
+    }
+    last = p.t
+  }
+  return true
 }
 
 // Interpolate only between consecutive rendered samples. A stationary camera
@@ -55,11 +66,11 @@ export class Flight {
   input = neutral()
   sticks: Sticks | undefined
   take?: Track
+  rejected = false
   private dirty = true
 
   constructor(public eye: Frame, public track?: Track) {}
 
-  project(rig: CameraRig) { projectFrame(rig, this.eye) }
   play() {
     if (this.take || !this.track) return
     this.time = 0
@@ -68,6 +79,7 @@ export class Flight {
   }
   record() {
     if (this.playing || this.take) return
+    this.rejected = false
     this.time = 0
     this.take = [this.capture()]
   }
@@ -77,7 +89,10 @@ export class Flight {
   }
   stop() {
     this.playing = false
-    if (this.take && this.take.length > 1) this.track = this.take
+    if (this.take && this.take.length > 1) {
+      this.rejected = !validTrack(this.take)
+      if (!this.rejected) this.track = this.take
+    }
     delete this.take
   }
   advance(dt: number, terrain?: Pick<Terrain, 'at'>) {
@@ -95,14 +110,25 @@ export class Flight {
     const moving = !!(m.drive || m.strafe || m.lift || m.turn || m.tilt || m.bank || m.zoom)
     if (moving) {
       const gain = Math.min(dt, .1) * (m.fine ? .22 : 1), step = 4 * gain
-      p.yaw = angle(p.yaw - m.turn * gain)
-      p.pitch = clamp(p.pitch + m.tilt * gain, -1.54, 1.54)
-      p.roll = clamp(p.roll + m.bank * gain, -.8, .8)
-      p.fov = clamp(p.fov * Math.exp(-m.zoom * gain), 4, 145)
+      if (m.turn) p.yaw = angle(p.yaw - m.turn * gain)
+      if (m.tilt) p.pitch = steer(p.pitch, p.pitch + m.tilt * gain, -1.54, 1.54)
+      if (m.bank) p.roll = steer(p.roll, p.roll + m.bank * gain, -.8, .8)
+      if (m.zoom) p.fov = steer(p.fov, p.fov * Math.exp(-m.zoom * gain), 4, 145)
       const x = Math.sin(p.yaw), z = Math.cos(p.yaw)
-      p.x = clamp(p.x + (z * m.strafe - x * m.drive) * step, -25, 25)
-      p.z = clamp(p.z - (x * m.strafe + z * m.drive) * step, -25, 25)
-      p.y = Math.max((terrain?.at(p.x, p.z) ?? 0) + .35, clamp(p.y + m.lift * step, .15, 27))
+      // A dive may begin below the usual clearance. Keep that allowance
+      // only while it is needed. Never gain a new deficit flying uphill.
+      const movingAcross = m.drive || m.strafe
+      const clearance = () => (terrain?.at(p.x, p.z) ?? 0) + .35
+      const deficit = movingAcross ? Math.max(0, clearance() - p.y) : 0
+      if (movingAcross) {
+        p.x = steer(p.x, p.x + (z * m.strafe - x * m.drive) * step, -25, 25)
+        p.z = steer(p.z, p.z - (x * m.strafe + z * m.drive) * step, -25, 25)
+      }
+      if (m.lift || movingAcross) {
+        const floor = clearance()
+        p.y = steer(p.y, p.y + m.lift * step, Math.max(.15, floor), 27)
+        if (movingAcross) p.y = Math.max(p.y, floor - deficit)
+      }
     }
     if (this.take && dt > 0) {
       this.time = Math.min(300, this.time + dt)
@@ -111,14 +137,4 @@ export class Flight {
     }
     return dirty || moving
   }
-}
-
-export function projectFrame(rig: CameraRig, p: Frame) {
-  const { camera } = rig
-  camera.position.set(p.x, p.y, p.z)
-  camera.rotation.set(p.pitch, p.yaw, p.roll, 'YXZ')
-  camera.fov = p.fov
-  camera.updateMatrixWorld()
-  camera.updateProjectionMatrix()
-  rig.shiftFilm(1, 0, 0)
 }

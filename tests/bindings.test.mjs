@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/controls/devices'
+    export { controllerFrame } from './src/achievements/controller'
     export { Router, defaults as routes, validTarget, route, response } from './src/controls/bindings'
     export { ControlFrame, shifted } from './src/controls/control-frame'
     export { makeTarget } from './src/sim/macros'
@@ -15,7 +16,7 @@ const { outputFiles } = await build({
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { Devices, Router, navigate, CameraRig, defaults, controls, routes, validTarget, keySource,
+const { Devices, Router, controllerFrame, navigate, CameraRig, defaults, controls, routes, validTarget, keySource,
   ControlFrame, makeTarget, shifted, materializeFrame, route, response } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -40,6 +41,31 @@ test('dead zone, hotplug, hysteresis and a second controller in sparse slots', (
   d.clear()
   d.poll([pad(0, 0, 1)])
   assert.equal(actions.length, 2)
+})
+
+test('a held stick must center before any of its directions arm on connection or refocus', () => {
+  const actions = [], d = new Devices(action => actions.push(action))
+  const poll = (axes, mapping = 'standard') => d.poll([{ ...pad(0, 0, 0, mapping), axes }])
+  d.routes['pad:a1+'] = [route('pause'), route('+mist', { mode:'Adjust' })]
+  for (let i = 0; i < 2; i++) {
+    poll([1, 0, 0, 0])
+    poll([.6, .8, 0, 1])
+    assert.equal(d.physical.get('pad:a1+'), .8)
+    assert.deepEqual([...d.levels.keys()], ['pad:a3+'])
+    poll([-.8, 0, 0, 0])
+    assert.equal(d.levels.size, 0)
+    assert.equal(actions.length, i)
+    poll([.1, .1])
+    poll([0, 1])
+    assert.equal(actions.length, i + 1)
+    d.clear()
+  }
+  poll([1, 0], '')
+  poll([-1, .7], '')
+  assert.deepEqual([...d.levels.keys()], ['raw:a1+'])
+  poll([0, 0], '')
+  poll([-1, 0], '')
+  assert.deepEqual([...d.levels.keys()], ['raw:a0-'])
 })
 
 test('nonstandard controls start unbound, learn without firing, and work after release', () => {
@@ -447,6 +473,15 @@ test('a trigger fires exactly on every selectable integer percentage', () => {
   }
 })
 
+test('physical triggers can fire and rearm at the lowest selectable thresholds', () => {
+  for (const amount of [1, 2]) {
+    const actions = [], d = new Devices(action => actions.push(action))
+    d.routes['pad:b0'] = [route('pause', { amount })]
+    for (const value of [0, .9, 1, .6, 1, .5, 1]) d.poll([pad(0, 0, value * amount / 100)])
+    assert.deepEqual(actions, ['pause', 'pause'])
+  }
+})
+
 test('unplug cuts a long Adjust tail, retaining a second pad and a held key', () => {
   const d = new Devices(() => assert.fail()), motion = new Map()
   const options = {mode:'Adjust', release:4000, amount:100}
@@ -468,4 +503,65 @@ test('unplug cuts a long Adjust tail, retaining a second pad and a held key', ()
   d.advance(.1, defaults, motion)
   d.poll([pad(1,0,0)])
   assert.ok(d.advance(.1, defaults, motion)?.spray, 'normal release keeps the envelope')
+})
+
+test('playtests use accepted pad activity, not focus, test, learning, or unplug events', () => {
+  const d = new Devices(() => {})
+  const best = {}
+  const progress = { reach(key, n) { best[key] = Math.max(best[key] ?? 0, n) } }
+  const frame = (buttons, axes, mapping = 'standard') => {
+    const motion = new Map()
+    d.poll(buttons && axes ? [{ ...pad(0, 0, 0, mapping), axes, buttons: buttons.map(value => ({ value })) }] : [])
+    const patch = d.advance(.1, defaults, motion)
+    controllerFrame(progress, d, motion, patch)
+  }
+  const r3 = [...new Array(11).fill(0), 1]
+  frame(r3, [0, -1, 1])
+  frame([], [])
+  frame([], [.1, .1, .1])
+  d.learn = () => {}
+  frame(r3, [0, -1, 1])
+  d.learn = undefined
+  d.test(true)
+  frame([], [])
+  frame([], [0, -1, 1])
+  assert.deepEqual(best, {})
+  d.tryInput('pad:b11', 1)
+  frame([], [])
+  assert.deepEqual(best, { padTest: 3 })
+  d.test(false)
+  frame([], [])
+  d.press({ key:'w' })
+  frame([], [0, 0, 1])
+  frame(r3, [])
+  frame()
+  assert.deepEqual(best, { padTest: 3 }, 'Keyboard, test and disconnect do not count')
+  d.clear()
+  frame([], [])
+  frame([], [0, -1, 1])
+  frame(r3, [])
+  assert.equal(best.padFly, 1)
+  assert.equal(best.padReturn, undefined)
+  frame([], [])
+  assert.equal(best.padReturn, 3)
+  d.clear()
+  d.routes['raw:b0'] = [route('+spray', { mode:'Adjust', amount:100 })]
+  frame([], [], '')
+  frame([1], [], '')
+  assert.equal(best.padAdjust, 1)
+})
+
+test('test and live slider achievements count distinct outputs on a single input', () => {
+  const d = new Devices(() => {})
+  const read = []
+  const progress = { reach(key, n) { read.push([key, n]) } }
+  const link = name => route(name, { release: 1000 })
+  d.routes['pad:b1'] = [link('+spray'), link('-spray'), link('+mist')]
+  d.routes['pad:b2'] = [link('+bloom')]
+  d.test(true)
+  d.sample('pad:b1', 1)
+  d.sample('pad:b2', 1)
+  d.advance(.1, defaults, new Map())
+  controllerFrame(progress, d, new Map())
+  assert.deepEqual(read, [['padTest', 2], ['padTest', 1]])
 })

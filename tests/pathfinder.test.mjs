@@ -5,7 +5,8 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/sim/pathfinder'
-    export { pathPending, savedPath, scenePath } from './src/path-store'
+    export { FlightTrials } from './src/achievements/flight'
+    export { keepPaths, pathPending, recordedScenes, savedPath, scenePath } from './src/path-store'
     export { PathClock } from './src/sim/path-clock'
     export { PilotControls } from './src/controls/pilot'
     export { CameraRig } from './src/sim/camera'
@@ -13,7 +14,7 @@ const { outputFiles } = await build({
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { pathPending, savedPath, scenePath, PathClock, CameraRig, Flight, pose, duration, defaults, validTrack, PilotControls } =
+const { keepPaths, pathPending, recordedScenes, savedPath, scenePath, PathClock, CameraRig, Flight, FlightTrials, pose, duration, defaults, validTrack, PilotControls } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const start = { t: 0, x: 0, y: 6, z: 10, yaw: 0, pitch: 0, roll: 0, fov: 55 }
@@ -43,8 +44,7 @@ test('replay follows each frame including holds, bank and lens despite sticks an
   const rig = new CameraRig()
   rig.frame(defaults)
   const before = rig.target.clone()
-  rig.update(1, 80, 0, defaults)
-  f.project(rig)
+  rig.update(1, 80, 0, defaults, undefined, undefined, f.eye)
   assert.equal(rig.camera.fov, frames.at(-1).fov)
   assert.equal(rig.camera.position.z, frames.at(-1).z)
   assert.deepEqual(before, rig.target)
@@ -92,6 +92,71 @@ test('one completed path survives empty starts and is replaced on stop', () => {
   f.play()
   f.record()
   assert.ok(!f.take)
+})
+
+test('a bad take cannot replace the last good recording and sparse data is rejected', () => {
+  const good = [start, { ...start, t: 1 }]
+  const f = new Flight({ ...start }, good)
+  f.record()
+  f.sticks = [0, 0, NaN, 0, 0]
+  f.advance(.1)
+  f.stop()
+  assert.ok(f.rejected)
+  assert.equal(f.track, good)
+  assert.ok(!validTrack(Array(2)))
+  assert.ok(!validTrack([{ ...start, sticks: Array(5) }, good[1]]))
+})
+
+test('looking around leaves an outlying preset in place and immersion follows the flown eye', () => {
+  const initial = { ...start, roll: Math.PI, z: 33, pitch: 1.55, fov: 150, y: -1 }
+  const f = new Flight({ ...initial })
+  f.input.turn = .1
+  f.advance(.1, { at: () => 5 })
+  assert.deepEqual({ ...f.eye, yaw: 0 }, initial)
+  const rig = new CameraRig()
+  const settings = { ...defaults, diveEnabled: true }
+  const draw = () => rig.update(1, 55, 0, settings, undefined, { time: 0, poolLevel: () => 0 }, f.eye, .1)
+  draw()
+  assert.equal(rig.dive.immersion, 1)
+  f.input.lift = 1
+  for (let i = 0; i < 10; i++) f.advance(.1)
+  draw()
+  assert.equal(rig.dive.immersion, 0)
+  assert.equal(rig.dive.depth, -f.eye.y)
+  assert.equal(rig.camera.fov, 150)
+})
+
+test('precision keeps Record in the pilot and switching to controls fires once per key press', () => {
+  const pad = new PilotControls()
+  const fired = []
+  const fire = action => {
+    fired.push(action)
+    if (action === 'Controls') pad.clear()
+  }
+  pad.press({ key:'R', code:'KeyR', shiftKey:true }, fire)
+  pad.device.release({key:'r', code:'KeyR'})
+  pad.press({ key:'c', code:'KeyC' }, fire)
+  pad.read(.05, [], .1, fire)
+  assert.deepEqual(fired, ['Record', 'Controls'])
+})
+
+test('forward flight clears rising ground and a submerged opening keeps its initial depth', () => {
+  const f = new Flight({ ...start, y: 1 })
+  f.input.drive = 1
+  for (let i = 0; i < 30; i++) {
+    const bank = { at: (_, z) => Math.min(7, 10 - z) }
+    f.advance(.1, bank)
+    assert.ok(f.eye.y >= bank.at(f.eye.x, f.eye.z) + .35)
+  }
+  const dive = new Flight({ ...start, y: -2 })
+  dive.input.drive = 1
+  dive.advance(.1, { at: () => -3 })
+  assert.equal(dive.eye.y, -2)
+  const shore = { at: (_, z) => Math.min(2, 6 - z) }
+  for (let i = 0; i < 20; i++) {
+    dive.advance(.1, shore)
+    assert.ok(dive.eye.y >= shore.at(dive.eye.x, dive.eye.z) + .35)
+  }
 })
 
 test('angle seam takes the short path and recording stops after five minutes', () => {
@@ -176,6 +241,165 @@ test('a standalone path loops until manual input, then starts afresh on a new vi
   assert.equal(clock.current.time, 0)
 })
 
+test('two departures in one callback hand off A to B and then B to C, even when a tour starts', () => {
+  const path = x => [{ ...start, x }, { ...start, t:10, x:x + 2 }]
+  const clock = new PathClock(), a = path(0), b = path(3), c = path(6)
+  clock.update({}, a, 0, 2)
+  assert.equal(clock.transition(b, false).x, 3)
+  assert.equal(clock.current.eye.x, .4)
+  clock.arrive({}, b, 0)
+  assert.equal(clock.transition(c, false).x, 6)
+  assert.equal(clock.current.eye.x, 3)
+  clock.arrive({}, c, 0)
+  assert.equal(clock.transition(c, false).x, 6)
+  assert.equal(clock.current.eye.x, 6)
+})
+
+test('replacing a waiting destination keeps A until C and never borrows B’s camera', () => {
+  const clock = new PathClock()
+  const path = x => [{ ...start, x }, { ...start, t:10, x:x + 2 }]
+  const a = path(0), b = path(9), c = path(3)
+  clock.update({}, a, 0, 2)
+  assert.equal(clock.transition(b, false).x, 9)
+  clock.cancelJoin()
+  assert.equal(clock.transition(c, false).x, 3)
+  assert.equal(clock.current.eye.x, .4)
+  clock.transition(c, true)
+  assert.equal(clock.current.eye.x, 3)
+  // A storage rollback happens while fading. Keep the displayed take
+  // through landing and its hold. The following visit reads the old one.
+  const visit = {}
+  clock.arrive(visit, b, 0)
+  clock.update(visit, b, 0, 1)
+  assert.equal(clock.current.eye.x, 3.2)
+  clock.update({}, b, 0)
+  assert.equal(clock.current.eye.x, 9)
+})
+
+test('Stop during a fade keeps the incoming track unless the pilot took over that side', () => {
+  const path = [start, { ...start, t:2 }]
+  for (const steer of [false, true]) {
+    const clock = new PathClock(), visit = {}
+    clock.update(visit, path, 0, 1)
+    clock.release(visit)
+    clock.transition(path, false)
+    clock.transition(path, true)
+    if (steer) clock.release(visit, true)
+    clock.cancelJoin()
+    clock.update(visit, path, 0)
+    assert.equal(clock.current?.time, steer ? undefined : 0)
+  }
+})
+
+test('stopping a paused tour preserves its position, including a held last frame', () => {
+  const clock = new PathClock(), visit = {}, path = [start, { ...start, t:2 }]
+  for (const time of [.8, 2]) {
+    clock.update(visit, path, 0, time)
+    clock.update(visit, path, 0)
+    assert.equal(clock.current.time, time)
+    clock.update(visit, path, .25)
+    assert.equal(clock.current.time, (time + .25) % 2)
+  }
+})
+
+test('manual control during an arriving fade lasts through its hold and releases on the next visit', () => {
+  const clock = new PathClock(), a = {}, b = {}, path = [start, { ...start, t:2 }]
+  clock.update(a, path, 0, 1)
+  clock.transition(path, true)
+  clock.release(a, true)
+  assert.equal(clock.transition(path, true), undefined)
+  clock.arrive(b, path, 0)
+  clock.update(b, path, 0, 1)
+  assert.equal(clock.current, undefined)
+  clock.update({}, path, 0, 0)
+  assert.equal(clock.current.time, 0)
+})
+
+test('taking over a steep banked eye preserves its optical axis, roll and field of view', () => {
+  const rig = new CameraRig()
+  const eye = { ...start, pitch:1.1, roll:.5, fov:16, x:31, y:4, z:6 }
+  rig.update(1, 45, 0, defaults, undefined, undefined, eye)
+  const position = rig.camera.position.clone()
+  const rotation = rig.camera.quaternion.clone()
+  rig.takeOver(eye)
+  rig.update(1, 45, 0, defaults)
+  assert.ok(rig.camera.position.distanceTo(position) < 1e-9)
+  rig.zoomBy(1)
+  rig.advance(.1, defaults, new Set(), true)
+  rig.update(1, 45, 0, defaults)
+  assert.ok(rig.camera.position.distanceTo(position) < .01)
+  assert.ok(rig.camera.quaternion.angleTo(rotation) < 1e-6)
+  assert.equal(rig.camera.fov, 16)
+  const changed = { ...defaults, fov:75, roll:30, path:'Orbit', drift:1 }
+  const fork = rig.fork()
+  fork.editHandoff({ fov:75, roll:30 })
+  rig.update(1, 75, 0, changed)
+  assert.equal(rig.camera.fov, 16)
+  assert.ok(rig.camera.quaternion.angleTo(rotation) < 1e-6)
+  rig.editHandoff({ fov:75 })
+  rig.update(1, 75, 0, changed)
+  assert.equal(rig.camera.fov, 75)
+  assert.ok(rig.camera.quaternion.angleTo(rotation) < 1e-6)
+  rig.editHandoff({ roll:30 })
+  rig.update(1, 75, 0, changed)
+  assert.ok(Math.abs(rig.camera.rotation.z - Math.PI / 6) < 1e-6)
+  rig.editHandoff({ path:'Orbit' })
+  rig.update(1, 75, 0, changed)
+  const before = rig.camera.position.clone()
+  rig.advance(.1, changed, new Set())
+  rig.update(1, 75, 0, changed)
+  assert.ok(rig.camera.position.distanceTo(before) > .01)
+  rig.frame(defaults)
+  rig.update(1, 45, 0, defaults)
+  assert.equal(rig.camera.fov, 45)
+})
+
+test('editor browsing retains both live tracks and invalid takes cannot replace a good recording', async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  const path = [start, { ...start, t:2 }]
+  const saved = new Map([['A', path], ['B', path], ['broken', new Array(2)]])
+  const store = {
+    get: key => ({ result:structuredClone(saved.get(key)) }),
+    getAllKeys: () => ({ result:[...saved.keys()] }),
+    put: (value, key) => { saved.set(key, value); return { result:key } },
+  }
+  const db = {
+    close() {},
+    transaction() {
+      const tx = { objectStore: () => store }
+      queueMicrotask(() => tx.oncomplete())
+      return tx
+    },
+  }
+  const indexedDB = { open() {
+    const request = { result:db }
+    queueMicrotask(() => request.onsuccess())
+    return request
+  } }
+  Object.defineProperty(globalThis, 'indexedDB', { configurable:true, value:indexedDB })
+  try {
+    keepPaths('A', 'B')
+    const a = await scenePath('A'), b = await scenePath('B')
+    for (const scene of 'CDEFGHIJKLM') await scenePath(scene)
+    assert.equal(savedPath('A'), a)
+    assert.equal(savedPath('B'), b)
+    await assert.rejects(scenePath('A', Array(2)), /Invalid/)
+    assert.equal(saved.get('A'), path)
+    assert.equal(savedPath('A'), a)
+    const replacement = [{ ...start, x:9 }, { ...start, t:2, x:10 }]
+    const writing = scenePath('A', replacement)
+    assert.equal(savedPath('A'), replacement, 'a quick reopen uses the new take immediately')
+    await writing
+    assert.equal(saved.get('A'), replacement)
+    await assert.rejects(scenePath('broken'), /Unreadable/)
+    assert.deepEqual(await recordedScenes(), new Set(['A', 'B']))
+  } finally {
+    keepPaths()
+    if (previous) Object.defineProperty(globalThis, 'indexedDB', previous)
+    else delete globalThis.indexedDB
+  }
+})
+
 test('a stalled local read releases the tour and cannot take over when it finally completes', async () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
   const tx = { objectStore: () => ({ get: () => ({ result: [start, { ...start, t: 2 }] }) }) }
@@ -193,5 +417,112 @@ test('a stalled local read releases the tour and cannot take over when it finall
   } finally {
     if (previous) Object.defineProperty(globalThis, 'indexedDB', previous)
     else delete globalThis.indexedDB
+  }
+})
+
+function testFlight() {
+  const earned = new Set()
+  const progress = { round: 1, reach(id, value, round = this.round) {
+    if (round === this.round && value === 1) earned.add(id)
+  } }
+  const log = new FlightTrials(progress)
+  const flight = new Flight({ ...start })
+  const record = (drive, folded, seconds = 2) => {
+    flight.record()
+    log.observe(flight, folded)
+    flight.input.drive = drive
+    for (let i = 0; i < seconds * 10; i++) {
+      flight.advance(.1)
+      log.observe(flight, folded)
+    }
+    flight.stop()
+    log.observe(flight, folded)
+    return log.saving(flight.track)
+  }
+  return { log, earned, progress, flight, record }
+}
+
+test('saved flight medals require movement, a committed write and the same achievement round', () => {
+  const { record, earned, progress } = testFlight()
+  assert.equal(record(0, true), undefined)
+  assert.equal(record(1, false, .5), undefined)
+  const failed = record(1, true)
+  assert.equal(typeof failed, 'function')
+  assert.equal(earned.size, 0)
+  const late = record(1, true)
+  progress.round++
+  late()
+  assert.equal(earned.size, 0, 'A pending save cannot undo Start over')
+  record(1, false)()
+  assert.deepEqual([...earned], ['pilotRecord'])
+  const save = record(-1, true)
+  record(0, false)
+  save()
+  assert.deepEqual([...earned], ['pilotRecord','pilotFold'])
+})
+
+test('folding on a still frame and stopping a replay early do not complete the flight tests', () => {
+  const { flight, earned, log } = testFlight()
+  flight.record()
+  for (let i = 0; i < 25; i++) {
+    flight.input.turn = i < 11 ? 1 : 0
+    flight.advance(.1)
+    log.observe(flight, i >= 12)
+  }
+  flight.stop()
+  log.observe(flight, false)
+  log.saving(flight.track)()
+  assert.deepEqual([...earned], ['pilotRecord'])
+  flight.play()
+  log.observe(flight, false)
+  flight.advance(.1)
+  flight.advance(.1)
+  flight.stop()
+  log.observe(flight, false)
+  assert.equal(earned.has('pilotReplay'), false)
+  flight.play()
+  log.observe(flight, false)
+  while (flight.playing) {
+    flight.advance(.1)
+    log.observe(flight, false)
+  }
+  assert.equal(earned.has('pilotReplay'), true)
+})
+
+test('the pilot counts both gamepad axes only during manual steering', () => {
+  const { flight, log, earned } = testFlight()
+  const controls = new PilotControls()
+  const read = axes => {
+    flight.input = controls.read(.1, [{ id: 'Pad', index: 0, mapping: 'standard', connected: true, buttons: [], axes }], .16, () => {})
+    log.steer(controls, flight)
+  }
+  read([0,-1,1,0])
+  read([0,0,0,0])
+  controls.testing = true
+  read([0,-1,1,0])
+  controls.testing = false
+  flight.playing = true
+  read([0,-1,1,0])
+  flight.playing = false
+  read([0,-1,0,0])
+  assert.equal(earned.size, 0)
+  read([0,-1,1,0])
+  assert.deepEqual([...earned], ['padFly'])
+})
+
+test('a path handoff needs two distinct recordings and both cameras under tour control', () => {
+  const a = [start, { ...start, t: 1, y: 12 }], b = [start, { ...start, t: 1, x: 4 }]
+  for (const [out, incoming, join] of [[a, a, false], [a, undefined, false], [undefined, b, false], [a, b, true]]) {
+    for (const swapped of [true, false]) {
+      const clock = new PathClock(), visit = {}
+      clock.update(visit, out, 0, 0)
+      assert.equal(clock.joiningPaths, false)
+      clock.transition(incoming, swapped)
+      assert.equal(clock.joiningPaths, join)
+      clock.release(visit, swapped)
+      assert.equal(clock.joiningPaths, false)
+      clock.cancelJoin()
+      assert.equal(clock.joiningPaths, false)
+    }
   }
 })

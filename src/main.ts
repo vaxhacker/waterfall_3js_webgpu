@@ -1,9 +1,9 @@
-import { pathPending, savedPath } from './path-store'
+import { keepPaths, pathPending, savedPath } from './path-store'
 import type { PilotSession } from './ui/pathfinder'
 import type { StudioHost } from './ui/lisp-studio'
 import { atTime, liveOffset, tourTiming } from './sim/tour-timing'
 import './ui/event-capture'
-import { Devices, sourceLabel } from './controls/devices'
+import { Devices, keySource, sourceLabel } from './controls/devices'
 import { defaults as factoryRoutes, label as targetName, type Command } from './controls/bindings'
 import { toolPointer } from './ui/tool-pointer'
 import { waitPointer } from './ui/wait-pointer'
@@ -79,6 +79,9 @@ import { masterFade, SettingGlides, type GlideEdit, type Glides } from './ui/set
 import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
+import { FlightTrials } from './achievements/flight'
+import { controllerFrame } from './achievements/controller'
+import { padSource } from './controls/input-names'
 import { AchievementWatch } from './achievements/watch'
 import type { AchievementsBrowser } from './ui/achievements-browser'
 import './ui/achievement-toasts'
@@ -569,6 +572,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.devices.release(event)
   }
   private clearKeys = () => {
+    // A hidden tab can stop producing frames before the next readControls.
+    this.pilotControls?.suspend()
     this.devices.clear()
     this.lab.keys.clear()
     this.syncControls()
@@ -582,39 +587,76 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private lastInput = 0
   private pilotControls?: PilotSession
+  private pilotOwner?: SceneOwner
   private pilot = (event: CustomEvent<PilotSession>) => {
     if (!this.lab.ready || this.tour || this.track.active || this.lab.crossfader || this.pilotControls) return
+    if (this.destination !== null || !this.lab.cameraReady || event.detail.scene !== presets[this.index]?.name) {
+      event.detail.blocked = 'Wait for the new scene to appear, then try again.'
+      return
+    }
     this.clearKeys()
     this.lab.paths.release(this.inputScene)
     this.lab.pilot = event.detail.flight
     this.pilotControls = event.detail
+    this.pilotOwner = this.inputScene
     event.detail.panel = event.currentTarget as StudioWindow
+    event.detail.trials = new FlightTrials(this.achievements.progress)
     this.lab.invalidate()
     event.detail.leave = () => {
+      if (this.pilotOwner === this.inputScene && (this.tour?.entering || this.destination !== null))
+        this.lab.paths.leavePilot(this.inputScene, event.detail.flight)
       delete this.lab.pilot
       delete this.pilotControls
+      delete this.pilotOwner
       this.clearKeys()
       this.lab.invalidate()
     }
+  }
+  // Hidden app windows retain their last rendered props. The shell knows
+  // about a new visit immediately, before any more keys or frames arrive.
+  private get currentPilot() {
+    const pilot = this.pilotControls
+    if (pilot && (this.pilotOwner !== this.inputScene || pilot.scene !== presets[this.index]?.name ||
+        this.tour || this.track.active || this.lab.crossfader || !this.lab.ready)) {
+      pilot.exit()
+      return undefined
+    }
+    return pilot
+  }
+  private get editingBindings() {
+    return this.devices.testing || !!this.devices.learn
+  }
+  private get controlsBlocked() {
+    // A recording or armed replay needs steering. Only the setup and
+    // review dialogs own the controls.
+    return !this.lab.ready || document.hidden || !document.hasFocus() || this.popup ||
+      this.renderRoot.querySelector('instrument-menu[expanded]') || this.photo.busy ||
+      this.score.busy || this.dialogOpen || this.recorder.shadowRoot?.querySelector('dialog[open]') ||
+      this.replay.shadowRoot?.querySelector('dialog[open]')
   }
   private readControls = (now: number) => {
     const dt = Math.min(.1, Math.max(0, (now - this.lastInput) / 1000))
     this.lastInput = now
     const { devices, lab } = this
-    if (this.pilotControls) {
-      if (this.tour || this.track.active || lab.crossfader || !lab.ready) return this.pilotControls.exit()
-      this.pilotControls.update(document.hidden || !document.hasFocus() ? 0 : dt, devices.enabled, devices.deadZone)
-      return
+    const pilot = this.currentPilot
+    if (pilot) {
+      if (this.controlsBlocked) return this.clearKeys()
+      // In Test and Learn, the bindings editor gets the input and the pilot stays neutral.
+      if (!this.editingBindings) {
+        pilot.update(dt, devices.enabled, devices.deadZone)
+        return
+      }
+      pilot.suspend()
     }
     const pads = devices.enabled ? devices.gamepads() : undefined
     if (!devices.busy && !lab.controlFrame.active && !lab.keys.size && !devices.hasPad && !pads?.some(Boolean)) return
-    if (!lab.ready || document.hidden || !document.hasFocus() || this.popup || this.photo.busy || this.score.busy ||
-        this.dialogOpen || this.replay.reviewing) {
+    if (this.controlsBlocked) {
       this.clearKeys()
       return
     }
     if (pads) devices.poll(pads)
     const detail = devices.advance(dt, this.editable, lab.keys)
+    controllerFrame(this.achievements.progress, devices, lab.keys, detail)
     this.syncControls()
     if (detail) this.change(new CustomEvent('tune', { detail }))
   }
@@ -1081,7 +1123,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private jumpToCue = (position: number, offset?: number) => {
     const player = this.tour
     if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
-    this.pathSeek = offset !== undefined
     this.track.reset()
     this.edits.endLiveLevels()
     this.brought = {}
@@ -1106,10 +1147,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.clear()
     if (offset !== undefined) {
       const cue = player.current
-      const frame = player.next && offset >= cue.hold ? this.advanceTour(0, true) : undefined
-      positionShot(this.lab.stage, this.shotPath, cue, target, offset, frame)
-      // A cold exit has no arriving world to position yet.
-      if (!frame && this.waitingForMorph) this.pendingShot = { cue, target, offset }
+      positionShot(this.lab.stage, this.shotPath, cue, target, offset)
+      const next = player.next
+      if (next && offset >= cue.hold) {
+        // Compile the destination while both cameras load. Only the join
+        // needs to wait for them, at the exact offset the editor requested.
+        this.pendingShot = { cue, target, offset }
+        void landscapes.shaders(this.planned(next))
+      }
     }
     this.requestUpdate()
   }
@@ -1163,6 +1208,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     player.depart()
     // The world on screen keeps running while its successor is built.
+    this.lab.paths.cancelJoin()
     this.pendingShot = undefined
     this.owed = 0
     this.pressed = pressed
@@ -1492,12 +1538,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.heading = { to: settings, from: this.lab.settings }
     this.waitingForMorph = this.waitFor(settings, this.morphOptions)
     this.destination = index
+    this.pilotControls?.exit()
     this.lab.sim.paused = false
     this.menu(null)
     this.lab.invalidate()
     this.requestUpdate()
   }
   private resetTrack() {
+    this.lab.paths.cancelJoin()
     // A tour, a morph or a mix that ends here is a step before what comes next.
     const ends = !!this.edited.moving || !!this.lab.crossfader
     this.lab.audio.cancelTransition()
@@ -1683,51 +1731,59 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.updateLayout()
     this.canvas.focus({ preventScroll: true })
   }
-  private pathSeek = false
   private lastDisplay = 0
   private readonly releasePath = () => {
-    const { paths, camera } = this.lab
-    if (!paths.current) return
-    // Start manual navigation from the projected eye instead of returning
-    // to the preset orbit on the first drag or keypress.
-    const eye = paths.current.eye
-    camera.clock = 0
-    camera.arrival = this.lab.settings.settle
-    camera.yaw = eye.yaw
-    camera.pitch = -eye.pitch
-    camera.radius = 4
-    camera.camera.getWorldDirection(camera.target).multiplyScalar(4).add(camera.camera.position)
-    paths.release(this.inputScene)
+    const { paths, camera, pilot } = this.lab
+    if (pilot || this.lab.crossfader) return
+    if (paths.owns(this.inputScene) && paths.current) camera.takeOver(paths.current.eye)
+    // Steering during a pending read also claims this visit. Its late
+    // result must not win the camera back from the user.
+    paths.release(this.inputScene, this.track.arriving)
     paths.watch?.()
     this.lab.invalidate()
+  }
+  private get nextPathScene() {
+    return this.tour?.next?.scene ?? (this.destination !== null ? presets[this.destination]?.name : undefined)
+  }
+  private readonly awaitingCamera = () => {
+    const { lab } = this
+    if (lab.crossfader || lab.pilot || lab.stage.scored) return false
+    const scene = presets[this.index]?.name, next = this.nextPathScene
+    keepPaths(scene, next)
+    // Request both concurrently with terrain. Keep the last picture up
+    // for a cold first frame or seek. A normal hold can preload in flight.
+    const current = scene && pathPending(scene)
+    const incoming = next && pathPending(next)
+    return !!((current && !lab.paths.released(this.inputScene)) || (this.pendingShot && incoming))
   }
   private readonly directCamera = (dt: number) => {
     const { lab } = this
     const { paths, stage } = lab
     const previous = paths.current, touring = paths.touring, before = previous?.time
-    // Preload the next camera alongside its landscape. If Next was pressed
-    // before the read finished, do not reveal half of an unprepared join.
-    const destination = this.tour?.next?.scene ?? (this.destination !== null ? presets[this.destination]?.name : undefined)
-    const loading = destination && pathPending(destination)
+    const automatic = !lab.crossfader && !lab.pilot && !stage.scored
+    if (automatic && !paths.owns(this.inputScene)) {
+      paths.update(this.inputScene, savedPath(presets[this.index]?.name), 0, this.tour?.elapsedHold)
+      // Present the first standalone frame at its recorded origin.
+      if (!this.tour) dt = 0
+    }
+    const destination = this.nextPathScene
+    const loading = automatic && destination && pathPending(destination)
     if (!loading || this.track.active || (this.tour && !this.tour.departing && this.tour.holdRemaining > dt))
-      this.advanceTour(dt)
+      this.advanceTour(dt, !!loading)
     paths.touring = !!this.tour
     stage.incomingPose = undefined
-    if (!lab.ready || lab.crossfader || lab.pilot || stage.scored) {
+    if (!automatic) {
       if (previous) paths.release(this.inputScene)
     } else {
       const { tour, track } = this
-      if (track.active || tour?.departing) {
-        const next = savedPath(tour?.next?.scene ?? destination)
-        // An explicit seek into a join has no previous rendered frame.
-        if (this.pathSeek && tour)
-          paths.update(this.inputScene, savedPath(tour.current.scene), 0, tour.elapsedHold)
-        if (!loading || track.active) stage.incomingPose = paths.transition(next, track.arriving)
+      if (track.active || tour?.departing || this.destination !== null) {
+        // Completion can queue a different destination in this same frame.
+        const next = this.nextPathScene
+        if (!next || !pathPending(next)) stage.incomingPose = paths.transition(savedPath(next), track.arriving)
       } else {
         const path = savedPath(presets[this.index]?.name)
-        paths.update(this.inputScene, path, lab.sim.paused || this.away ? 0 : dt, tour?.elapsedHold)
+        paths.update(this.inputScene, path, lab.sim.paused || this.away || touring !== !!tour ? 0 : dt, tour?.elapsedHold)
       }
-      this.pathSeek = false
     }
     if (previous !== paths.current || before !== paths.current?.time) lab.invalidate()
     this.lastDisplay += dt
@@ -1740,11 +1796,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (shot && hold > 0 && !savedPath(scene))
       this.shotPath.advance(this.lab.camera, this.lab.settings, shot, start / hold, end / hold)
   }
-  private advanceTour = (dt: number, seeking = false) => {
+  private advanceTour = (dt: number, cameraPending = false) => {
     // Finish the seek even while paused. The waiting frame already owns
     // the exit offset, so no paused time belongs to the transition.
     const shot = this.pendingShot
-    const frame = this.stepTour(shot && this.lab.sim.paused ? 0 : dt, seeking || !!shot)
+    const frame = this.stepTour(shot ? 0 : dt, !!shot, cameraPending)
     if (frame && shot && this.pendingShot === shot) {
       this.pendingShot = undefined
       positionShot(this.lab.stage, this.shotPath, shot.cue, shot.target, shot.offset, frame)
@@ -1754,7 +1810,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.stage.blackout = this.tour?.blackout ?? 0
     return frame
   }
-  private stepTour = (dt: number, seeking = false) => {
+  private stepTour = (dt: number, seeking: boolean, cameraPending: boolean) => {
     const mix = this.lab.crossfader
     if (mix) {
       if (!this.lab.stage.waitingForPartner && mix.resumeSweep()) this.syncMix()
@@ -1801,7 +1857,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.advanceShot(this.tour.current, start, start + elapsed)
     }
     const playing = this.tour?.tour
-    const transitionTime = this.tour ? this.tour.tick(elapsed, attack) : elapsed
+    const transitionTime = this.tour ? this.tour.tick(elapsed, attack, seeking) : elapsed
     if (this.tour && playing !== this.tour.tour) {
       // The tour that waited takes over.
       if (playing && !playing.loop && !playing.shared) popularity('tour_complete', playing.name)
@@ -1850,6 +1906,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // However it was chosen, the scene on screen plays on until the next one can be drawn.
     if (arrival) {
       const { lab } = this
+      // A beat can end a hold before the normal preload window.
+      if (cameraPending) {
+        this.owed += transitionTime
+        return
+      }
       // A jump into the middle of a transition is a cut. It waits as a pick does.
       const waiting = seeking ? landscapes.shaders(arrival) && (() => !!landscapes.shaders(arrival)) : this.waitFor(arrival, options)
       if (waiting) {
@@ -1922,14 +1983,20 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.edits.arrived()
       }
       if (this.tour) {
+        if (frame.mode.endsWith('morph') && this.lab.paths.joiningPaths && this.tour.current.scene !== this.tour.next?.scene)
+          this.achievements.progress.reach('pilotMorph', 1)
         this.tour.advance()
         this.shown = undefined
         // The first fraction of this hold can fall inside the callback
         // that completed the previous transition.
         this.advanceShot(this.tour.current, 0, this.tour.elapsedHold)
+        this.lab.paths.arrive(this.inputScene, savedPath(this.tour.current.scene), this.tour.elapsedHold)
         if (this.ahead) this.leaveFor(this.tour.position + this.ahead)
         this.ahead = 0
-      } else onward = this.afterMorph
+      } else {
+        this.lab.paths.arrive(this.inputScene, savedPath(presets[this.index]?.name))
+        onward = this.afterMorph
+      }
       this.afterMorph = undefined
     }
     if (frame.swap) this.lab.invalidate()
@@ -2151,6 +2218,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.drivers.take('hand', (e as CustomEvent<SettingHold>).detail, editable, modulate(editable, lab.sim.signalTime, lab.chain))
       lab.invalidate()
     })
+    this.devices.restore()
+    this.addEventListener('get-bindings', event => {
+      const receive = (event as CustomEvent<(devices: Devices) => void>).detail
+      receive(this.devices)
+    })
     // A route editor in any window should name the connected input's lanes.
     for (const type of ['open-explorer', 'open-section']) this.addEventListener(type, e => void this.openExplorer(e as CustomEvent<Field>))
     this.addEventListener('explain-setting', e => this.guide((e as CustomEvent<string>).detail))
@@ -2163,11 +2235,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.addEventListener('read-destination', e => {
       const receive = (e as CustomEvent<(read: (key: Parameter) => number) => void>).detail
       receive(key => this.lab.crossfader ? modulate(this.editable,this.lab.sim.signalTime,this.lab.chain)[key] : this.lab.glance[key])
-    })
-    this.devices.restore()
-    this.addEventListener('get-bindings', event => {
-      const receive = (event as CustomEvent<(devices: Devices) => void>).detail
-      receive(this.devices)
     })
     this.addEventListener('get-chain', (e) => {
       const receive = (e as CustomEvent<(chain: Lab['chain']) => void>).detail
@@ -2222,6 +2289,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return cue && cueSettings(cue, this.lab.settings)
     }
     this.lab.comingScenes = this.comingStops
+    this.lab.awaitingCamera = this.awaitingCamera
     this.lab.beforeRender = this.directCamera
     this.lab.releasePath = this.releasePath
     this.lab.readControls = this.readControls
@@ -3133,6 +3201,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   /** Show an edit of the scene. The patch says what to frame, plant or play again. */
   private applyEdit(base: Settings, next: Settings, patch: Partial<Settings>, set?: Partial<Settings>) {
+    this.lab.camera.editHandoff(patch)
     // A paused shot can be very expensive to render again at export size.
     // Retain the regular edit path during a tour, A/B, or an active morph.
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
@@ -3267,6 +3336,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     )
   }
   private home(wide = false) {
+    this.releasePath()
     const index = this.lab.crossfader?.active.index ?? this.index
     const framing = wide ? defaults : preset(index)
     this.setEdited(resetCameraSettings(this.editable, framing))
@@ -3338,10 +3408,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (e.defaultPrevented || e.altKey || e.isComposing || this.imagePreview.opened || this.photo.busy || this.score.busy) return
     const path = e.composedPath()
     const [field] = path
-    if (this.pilotControls && !this.dialogOpen && !this.popup && !e.ctrlKey && !e.metaKey &&
+    const pilot = this.currentPilot
+    if (pilot && !this.editingBindings && !this.controlsBlocked && !e.ctrlKey && !e.metaKey &&
+        !(e.key === ' ' && field instanceof HTMLButtonElement && field !== this.clicked) &&
         !(field instanceof HTMLInputElement || field instanceof HTMLSelectElement ||
           field instanceof HTMLTextAreaElement || (field instanceof HTMLElement && field.isContentEditable))) {
-      if (this.pilotControls.key(e)) return
+      if (pilot.key(e)) return
     }
     if (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === 'text')) {
       // Enter finishes a name. In a note it just starts another line.
@@ -3368,6 +3440,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     if (command) return this.historyKey(e, target)
     if (target instanceof HTMLElement && target.isContentEditable) return
+    // Test owns unassigned inputs too, including T over a running tour.
+    if (this.devices.testing && !this.popup && keySource(e) && !(target instanceof HTMLInputElement) &&
+        !(target instanceof HTMLSelectElement) && !(target instanceof HTMLTextAreaElement) &&
+        !(target instanceof HTMLButtonElement && e.key === ' ')) {
+      this.devices.press(e)
+      e.preventDefault()
+      return
+    }
     if (this.probing && !this.popup && target === this.canvas) {
       this.probe?.key(e, this.canvas)
       if (e.defaultPrevented) return
@@ -3379,14 +3459,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
       }
     }
     const navigationKey = e.key.startsWith('Arrow')
-    if (this.devices.testing && !this.popup && !(target instanceof HTMLInputElement) &&
-        !(target instanceof HTMLSelectElement) && !(target instanceof HTMLTextAreaElement) &&
-        !(target instanceof HTMLButtonElement && e.key === ' ')) {
-      if (this.devices.press(e) || navigationKey) {
-        e.preventDefault()
-        return
-      }
-    }
     if (!this.popup && !(target instanceof HTMLInputElement) &&
         !(target instanceof HTMLSelectElement) && !(target instanceof HTMLTextAreaElement) &&
         !(target instanceof HTMLElement && target.isContentEditable) &&
@@ -3412,7 +3484,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         end: () => this.jumpToCue(this.tour!.tour.cues.length - 1),
         t: this.holdTour,
       }
-      const command = this.tour && Object.hasOwn(commands, key) ? commands[key] : undefined
+      const command = this.tour && !this.devices.testing && Object.hasOwn(commands, key) ? commands[key] : undefined
       if (command) {
         e.preventDefault()
         if (!e.repeat) command()
@@ -3661,7 +3733,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
       @pilot-enter=${this.pilot}
       @pilot-stop=${this.releasePath}
-      @bindings-change=${() => this.requestUpdate()}
+      @bindings-change=${({ detail }: CustomEvent<string | null>) => {
+        if (detail && padSource(detail)) this.achievements.progress.reach('padBind', 1)
+        this.requestUpdate()
+      }}
       @hearth-action=${this.hearthAction}
       @open-mixer=${this.openMixer}
       @open-color=${this.openColor}

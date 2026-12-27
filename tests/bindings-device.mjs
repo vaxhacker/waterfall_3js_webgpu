@@ -22,7 +22,9 @@ export async function checkBindings(app, page) {
       live:el.lab.live.spray, offsets:Object.fromEntries(el.devices.offsets),
     }
   }, [buttons, axes, frames])
+  const earned = (id) => app.evaluate((el, id) => !!el.achievements.progress.unlockedAt({ id }), id)
   const initial = await sample()
+  assert.equal(await earned('pad-fly'), false)
   await launcher(app).choose('bindings')
   const shell = app.locator('studio-window#bindings')
   const ui = shell.locator('bindings-studio')
@@ -115,6 +117,16 @@ export async function checkBindings(app, page) {
   await shell.getByRole('button', {name:/^Expand /}).click()
   await click('Test')
   await sample()
+  await app.evaluate(async el => {
+    await el.setTour('playing')
+    el.canvas.tabIndex = 0
+    el.canvas.focus()
+  })
+  const playing = await app.evaluate(el => el.tour.held)
+  await page.keyboard.down('t')
+  assert.deepEqual(await app.evaluate(el => [el.devices.level('key:t'), el.tour.held]), [1, playing])
+  await page.keyboard.up('t')
+  await app.evaluate(el => el.setTour('idle'))
   const stick = ui.locator('[data-stick="right"]')
   const rest = await stick.getAttribute('transform')
   assert.deepEqual(await sample({0:1, 7:.8}, [.91,0,.6,-.8]), initial)
@@ -124,11 +136,14 @@ export async function checkBindings(app, page) {
   await sample()
   await ui.locator('.pad-hit[data-live]').first().waitFor({state:'hidden'})
   assert.equal(await stick.getAttribute('transform'), rest)
+  assert.equal(await earned('pad-bind'), false, 'Unbind, cancel and restore do not count as a save')
+  assert.equal(await earned('pad-fly'), false, 'Test keeps the camera still')
   const hit = source('pad:b11')
   await hit.hover()
   await page.mouse.down()
   assert.deepEqual(await sample({},[],8), initial)
   await ui.locator('.output[data-live]').nth(2).waitFor()
+  assert.equal(await earned('pad-test'), true)
   assert.notEqual(await stick.getAttribute('transform'), rest)
   await page.mouse.move(1,1)
   assert.equal(await ui.evaluate(el => el.devices.level('pad:b11')), 1)
@@ -155,13 +170,57 @@ export async function checkBindings(app, page) {
   await sample()
   assert.deepEqual((await sample({},[.1])).motion, {})
   assert.equal((await sample({},[.58])).motion.right.toFixed(2), '0.50')
+  assert.equal(await earned('pad-fly'), false)
+  assert.equal(await earned('pad-return'), false, 'Releasing the drawing is a dry run')
+  await sample({}, [0,-.75,.5])
+  assert.equal(await earned('pad-fly'), true)
   await sample()
   const held = await sample({11:1},[],8)
   assert.deepEqual(held.offsets, {spray:.35,mist:.2,bloom:.12})
   assert.equal(held.spray, initial.spray)
   assert.ok(held.live > initial.live)
+  assert.equal(await earned('pad-return'), false)
   assert.ok((await sample()).offsets.spray > 0)
+  assert.equal(await earned('pad-return'), true)
   assert.deepEqual(await sample({},[],31), initial)
+
+  // Opening Photo clears inputs, but every exposure must keep the live frame.
+  await sample({11:1},[],8)
+  assert.deepEqual(await app.evaluate(el => {
+    const { lab } = el
+    lab.canvas = el.canvas
+    lab.device = {}
+    try {
+      const error = lab.beginPhoto()
+      el.clearKeys()
+      const quick = lab.photoControls
+      const frozen = [lab.live.spray, lab.glance.spray, lab.settings.spray]
+      lab.endPhoto()
+      return [error, ...frozen, lab.live.spray, quick.sample(lab.settings).spray]
+    } finally {
+      delete lab.device
+    }
+  }), [undefined, held.live, held.live, initial.spray, initial.live, held.live])
+  await sample()
+
+  await launcher(app).trigger.click()
+  await sample()
+  assert.deepEqual(await sample({0:1,11:1},[0,-.9]), initial)
+  await page.keyboard.press('Escape')
+  await sample()
+
+  for (const kind of ['recorder', 'replay']) {
+    await app.evaluate(async (el, kind) => {
+      if (kind === 'recorder') el.record()
+      else el.showReplay()
+      await el.updateComplete
+    }, kind)
+    assert.ok(await app.evaluate((el, kind) => el[kind].dialog.open, kind))
+    await sample()
+    assert.deepEqual(await sample({0:1,11:1},[0,-.9]), initial)
+    await app.evaluate((el, kind) => el[kind].dialog.close(), kind)
+    await sample()
+  }
 
   // Give A an extra slider without disturbing pause. A light press should
   // move the slider alone, and a hard press should do both at once.
@@ -181,7 +240,9 @@ export async function checkBindings(app, page) {
   await range('Amount', 40)
   await ui.locator('control-path setting-jump button').waitFor()
   await ui.getByText(/^Saved .* · Live /).waitFor()
+  assert.equal(await earned('pad-bind'), false, 'Learning and editing do not commit a binding')
   await click('Add output')
+  assert.equal(await earned('pad-bind'), true)
   assert.equal(await ui.locator('.output').count(), 2)
   await sample()
   const light = await sample({0:.5})
@@ -200,7 +261,9 @@ export async function checkBindings(app, page) {
   await range('Amount', 100)
   await click('Save')
   await sample()
+  assert.equal(await earned('pad-adjust'), false, 'Saving the output does not edit the scene')
   const raised = (await sample({0:.5},[],4)).spray
+  assert.equal(await earned('pad-adjust'), true)
   assert.ok(raised > initial.spray)
   assert.equal((await sample()).spray, raised)
   // In the A/B editor the saved value comes from its active deck. A

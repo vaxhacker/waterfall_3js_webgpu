@@ -15,7 +15,13 @@ The green lines show the scene’s terrain from above. North is up. The orange a
 
 Each scene has **one path** in this browser. Finishing a new recording replaces that scene’s previous path. Playback follows your timing, including pauses, turns, bank and field of view. The water, weather and sound continue live. To make a movie, start the simulator’s [video recorder](GUIDE.md#catch-the-splash) and play the path.
 
+## Playtest a flight
+
+In **Achievements**, search for **playtest pathfinder**. You can earn three medals in one take. Fly for at least one second and steer while the window is folded. Stop and wait for **Path saved** to earn **Flight Recorder** and **Clear View**. Press **Play** and let the flight run to the end for **Second Pass**.
+
 ## Pilot controls
+
+While you fly, the pilot layout takes over the controller. **Test** and **Learn** in [KEYBINDINGZZZZZ](CONTROLLERS.md) can still read your inputs without steering or starting a recording. When you leave Test or close the Apps menu, center the sticks and release held buttons before flying again.
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
@@ -40,6 +46,8 @@ Choose **Pad** to test sticks without moving the camera. Select an action, press
 ![Gamepad input and response curve in the same window](studio/pathfinder-controls.jpg)
 
 ## Scene playback and tours
+
+For **Connecting Flight**, record a path in each of two scenes. Put them next to each other in Tour Editor, choose **Soft morph** and let the transition finish with both recordings in control.
 
 Open a scene with a saved path and the camera follows it, even with PATHFINDER closed. Standalone playback loops from the last frame straight to the first. For a seamless loop, finish where you started. Drag, zoom or move with the normal camera controls to take over for this visit. The **Play** button inside PATHFINDER still previews a recording once.
 

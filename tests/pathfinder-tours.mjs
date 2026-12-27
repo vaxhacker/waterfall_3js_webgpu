@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 
 export async function checkPathTours(page, app, shell, shot, second) {
   const root = await app.elementHandle()
+  const joined = () => app.evaluate(el => !!el.achievements.progress.unlockedAt({ id: 'pilot-morph' }))
   const until = predicate => page.waitForFunction(predicate, root)
   await until(el => !!el.lab.paths.current)
   const original = await app.evaluate(el => el.lab.paths.current.time)
@@ -57,6 +58,7 @@ export async function checkPathTours(page, app, shell, shot, second) {
     el.stepCue(1)
   })
   await until(el => el.lab.stage.blending && !!el.lab.stage.incomingPose)
+  assert.equal(await joined(), false, 'Seeking and starting a morph do not finish the test')
   const join = await app.evaluate(el => ({
     start: el.lab.stage.incomingPose.t,
     end: el.lab.paths.current.time,
@@ -70,6 +72,7 @@ export async function checkPathTours(page, app, shell, shot, second) {
   await shot('tour-morph')
   await until(el => el.tour.position === 1 && !el.tour.departing && !!el.lab.paths.current)
   await until(el => el.tour.elapsedHold > .5)
+  assert.equal(await joined(), true, 'The completed path-to-path morph earns Connecting Flight')
   const after = await read()
   assert.ok(after.t < after.clock, 'A short recording holds its final frame')
   await app.evaluate((el, tour) => {
@@ -93,4 +96,56 @@ export async function checkPathTours(page, app, shell, shot, second) {
   await app.evaluate(el => el.jumpToCue(1))
   await until(el => el.tour.position === 1 && !el.lab.paths.current)
   console.log('Fade to an unrecorded scene falls back to the scene camera')
+
+  // Neither scene has been opened on this page. The very first seek must
+  // read both paths before freezing the sides of the morph.
+  const scenes = ['Multnomah Falls', 'The Melt Line']
+  await page.evaluate(scenes => new Promise((resolve, reject) => {
+    const request = indexedDB.open('waterfall:pathfinder', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const tx = db.transaction('paths', 'readwrite')
+      for (const [i, scene] of scenes.entries()) {
+        const frame = { t:0, x:i * 3, y:4, z:6, yaw:0, pitch:0, roll:0, fov:55 }
+        tx.objectStore('paths').put([frame, { ...frame, t:10, x:frame.x + 2 }], scene)
+      }
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+      db.close()
+    }
+  }), scenes)
+  await app.evaluate((el, tour) => {
+    el.openTour(tour)
+    el.lab.sim.paused = true
+    el.jumpToCue(0, 6.5)
+  }, { ...tour, cues:scenes.map(scene => ({ ...tour.cues[0], scene })) })
+  await until(el => el.track.active && el.lab.stage.blending)
+  const cameras = await app.evaluate(el =>
+    [el.lab.camera.camera.position.x, el.lab.stage.arriving.camera.camera.position.x])
+  assert.deepEqual(cameras, [1.2, 3])
+  await app.evaluate(el => el.jumpToCue(0, 2))
+  await until(el => el.lab.paths.current?.time === 2)
+  await app.evaluate(el => el.stopTour())
+  await until(el => !el.lab.paths.touring)
+  assert.equal(await app.evaluate(el => el.lab.paths.current.time), 2)
+  await page.keyboard.press('Shift')
+  assert.equal(await app.evaluate(el => el.lab.paths.current.time), 2)
+  console.log('Cold seek, paused Stop and Shift preserve the requested camera')
+
+  // Lisp restores Hold before either camera gets its first frame.
+  await app.evaluate((el, scenes) => {
+    el.openTour({
+      name: 'Held seek', loop: true,
+      cues: scenes.map(scene => ({ scene, hold: 1, mode: 'Soft morph', out: .5, in: .5 })),
+    })
+    el.lispPlayback({ action: 'pause' })
+    el.lispPlayback({ action: 'seek', seconds: 1.5 })
+  }, scenes)
+  await until(el => el.tour.position === 1 && el.lab.paths.current?.time === 0)
+  assert.deepEqual(await app.evaluate(el =>
+    [el.lispClock().time, el.tour.held, el.lab.camera.camera.position.x]), [2, true, 3])
+  await app.evaluate(el => el.lispPlayback({ action: 'resume' }))
+  await until(el => el.tour.elapsedHold > 0 && el.lab.paths.current?.time === el.tour.elapsedHold)
+  console.log('A paused Lisp seek finishes the morph and holds the incoming flight until Resume')
 }
