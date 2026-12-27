@@ -14,8 +14,12 @@ const opt = (key, fallback) =>
 const width = Number(opt('width', '640'))
 assert.ok(width % 64 === 0 && width >= 128 && width <= 4096, 'Use a width divisible by 64 in [128,4096]')
 const height = (width * 9) / 16
-const quality = opt('quality', 'High')
-const tag = opt('tag', 'opening')
+const showcase = process.argv.includes('--showcase')
+const cinematic = showcase || process.argv.includes('--cinematic')
+const light = Number(opt('light', '100'))
+assert.ok(!cinematic || (Number.isFinite(light) && light >= 0 && light <= 100))
+const quality = opt('quality', showcase ? 'Ultra' : 'High')
+const tag = opt('tag', showcase ? 'showcase' : 'opening')
 const cameraMargin = Number(opt('panel', '0'))
 const lowStudy = process.argv.includes('--low-study')
 const frames = Number(opt('frames', lowStudy ? '15' : '1'))
@@ -37,6 +41,7 @@ async function bundle() {
       contents: `
       export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap } from './src/gpu/materials'
       export { reliefZoom } from './src/sim/reliefs'
+      export { cinematicShots } from './src/sim/cinematic-shots'
       export { GeometryBudget, standardGeometry, cinematicDefaults } from './src/sim/geometry-detail'
       export { stocks, demos } from './src/sim/settings'
       export { demoPrograms, juliaPrograms } from './src/sim/post-programs'
@@ -298,14 +303,12 @@ async function review(m, device, indices, variations) {
   const { atlas, sky } = await materials(m, device)
   const renderer = new m.Renderer(device, 'rgba8unorm', atlas, m.preset(0))
   let mineral
-  if (process.argv.includes('--cinematic')) {
-    const light = Number(opt('light', '100'))
-    assert.ok(Number.isFinite(light) && light >= 0 && light <= 100)
-    const cinematic = { ...m.cinematicDefaults, light }
-    renderer.geometryScale = new m.GeometryBudget({ ...m.standardGeometry, enabled: true, cinematic }).scale(true)
+  if (cinematic) {
+    const options = { ...m.cinematicDefaults, light }
+    renderer.geometryScale = new m.GeometryBudget({ ...m.standardGeometry, enabled: true, cinematic: options }).scale(true)
     const source = m.streams.get(atlas)
-    const side = cinematic.resolution
-    assert.equal(cinematic.surface, 'Fractured slabs')
+    const side = options.resolution
+    assert.equal(options.surface, 'Fractured slabs')
     mineral = device.createTexture({
       size: [side, side], format: 'rgba8unorm', mipLevelCount: Math.log2(side) + 1,
       usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
@@ -325,6 +328,20 @@ async function review(m, device, indices, variations) {
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
   })
   try {
+    if (showcase) {
+      for (const { name, scene, patch } of m.cinematicShots) {
+        const index = m.presets.findIndex(p => p.name === scene)
+        assert.ok(index >= 0, scene)
+        const label = name.toLowerCase().replaceAll(' ', '-')
+        const s = m.applyPatch({ ...m.preset(index), quality }, patch)
+        const capture = await expose(m, device, renderer, output, readback, s, label, {})
+        console.log(label, scene, capture.time)
+        await writeFile(join(dir, `${label}.json`), JSON.stringify({
+          index, name, scene, width, height, frames, quality, cameraMargin, light, ...capture,
+        }))
+      }
+      return
+    }
     if (process.argv.includes('--liquid-samples')) {
       const pairs = await import('./liquid-frames.mjs')
       const scene = { ...m.preset(0), quality, routes: {} }
@@ -467,9 +484,13 @@ const m = await bundle()
 const indices = range(opt('indices', lowStudy ? '0,73,28,235,297,362,33,80' : '0'), m.presets.length)
 const variations = opt('variations', 'base').split(',')
 if (process.argv.includes('--list')) {
-  for (const i of indices) {
-    for (const v of variations) bank(m, m.preset(i), v)
-    console.log(i, m.presets[i].name, variations.length)
+  if (showcase) {
+    for (const { name, scene } of m.cinematicShots) console.log(name, scene)
+  } else {
+    for (const i of indices) {
+      for (const v of variations) bank(m, m.preset(i), v)
+      console.log(i, m.presets[i].name, variations.length)
+    }
   }
 } else {
   assert.ok(process.env.CASCADE_DAWN, 'Set CASCADE_DAWN to the local WebGPU binding')

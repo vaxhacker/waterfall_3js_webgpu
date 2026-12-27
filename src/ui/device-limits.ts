@@ -11,6 +11,8 @@ import {
   unrestricted,
 } from '../sim/device-budget'
 import { cinematicShots } from '../sim/cinematic-shots'
+import { sheetFrame } from './mode-samples'
+import showcase from './samples/cinematic.webp'
 import { cinematicDefaults, geology, standardGeometry, toggleCinematic, type Cinematic, type GeometryOptions } from '../sim/geometry-detail'
 import { rayModes, type RayMode } from '../sim/water-rays'
 import { frameTargets } from '../sim/performance'
@@ -294,15 +296,13 @@ export class DeviceLimitsPanel extends LitElement {
           </small>
           <div class="actions">
             <button class="command" @click=${() => emit(this, 'compare-detail', undefined)}>Compare</button>
+            ${this.lightAvailable && cinema.light > 0 ? html`
+              <button class="command" @click=${() => emit(this, 'compare-light', undefined)}>Compare light</button>
+            ` : nothing}
             ${cinema.denseWater && this.liveQuality !== 'Ultra' ? html`
               <button class="command" @click=${() => emit(this, 'use-ultra', undefined)}>Use Ultra</button>
               ${this.limits.quality !== 'Ultra' ? html`<small>Raises the device quality cap${this.automatic ? ' and ends Auto fit' : ''}.</small>` : nothing}
             ` : nothing}
-          </div>
-          <small>Load a showcase scene with close-up edits</small>
-          <div class="actions">
-            ${cinematicShots.map(shot => html`<button class="command" title=${'Load ' + shot.scene}
-              @click=${() => emit(this, 'cinematic-shot', shot)}>${shot.name}</button>`)}
           </div>
         </div>
       ` : nothing}
@@ -384,6 +384,21 @@ export class DeviceLimitsPanel extends LitElement {
         ${this.rays()}
         ${this.reflections()}
       </div>
+      ${this.geometry.enabled && this.geometry.cinematic ? html`
+        <section class="showcase" aria-labelledby="showcase">
+          <h3 id="showcase">Cinematic views</h3>
+          <small>Choose a picture to load its scene and camera.</small>
+          <div class="shots">
+            ${cinematicShots.map((shot, i) => html`
+              <button class="command" aria-description=${`Load ${shot.scene}`}
+                @click=${() => emit(this, 'cinematic-shot', shot)}>
+                <span aria-hidden="true" style=${sheetFrame(showcase, i, cinematicShots.length)}></span>
+                ${shot.name}
+              </button>
+            `)}
+          </div>
+        </section>
+      ` : nothing}
       <section aria-labelledby="effects">
         <h3 id="effects">Allowed effects</h3>
         <div class="effects">

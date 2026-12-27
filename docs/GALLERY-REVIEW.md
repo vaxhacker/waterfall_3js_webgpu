@@ -36,6 +36,24 @@ Each tag selects a separate folder under `.cache/review-`. A PNG and a small JSO
 
 A run loads the full texture array and the 8K sky before the first image. It follows the same 120 Hz physics and control clocks, feedback connections, camera, wave solver and render passes as the app. Material decoding and resampling, the display surface and timing differ from the browser. There is no external music, user input, browser compositing or HDR display in this test. A still cannot tell whether a transition stutters. [Timing and browser tests](PERFORMANCE.md) cover those separately.
 
+### Render the six Cinematic views
+
+Use `--showcase` to load the cameras in the order shown in Performance → Graphics. It selects Cinematic with Fractured slabs and defaults to Ultra. Each folder holds six PNGs with matching JSON records. Check that the two records for each view have the same eye, look direction and simulation time. [Compare the six pairs](reviews/PHOTOGRAPHIC-LIGHT.md#six-views-at-two-seconds).
+
+```sh
+node tests/gallery-native.mjs --showcase --list
+node tests/gallery-native.mjs --showcase --light=0 --width=1536 --frames=60 --tag=cameras-0
+node tests/gallery-native.mjs --showcase --light=100 --width=1536 --frames=60 --tag=cameras-100
+```
+
+After a change to the views, regenerate the picker from the full-light run. Keep the vertical order in sync with `cinematicShots`.
+
+```sh
+cd .cache/review-cameras-100
+convert water-level.png in-the-spray.png copper-dusk.png split-rock.png fern-canopy.png falling-silk.png -resize 320x180 -append -quality 86 ../../src/ui/samples/cinematic.webp
+cd ../..
+```
+
 ### Compare ice and frost
 
 [The Sundog Passage comparison](reviews/GLACIER.md) shows before and after frames and how to run the 18-shot material test. Use it after editing bank shading, material scale, ice uniforms or the camera.
