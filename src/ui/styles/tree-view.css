@@ -154,6 +154,13 @@ li[aria-selected='true'] > .row > .action {
 }
 .row[data-drop] { outline: 1px solid var(--aqua); }
 .row input { flex: 1; width: 0; min-width: 36px; padding: 4px; color: inherit; background: var(--ui-hover); border: 1px solid var(--aqua); }
+/* Keep the hierarchy without pushing a deep row's name off a narrow screen. */
+li[data-fields] > ul { padding-inline-start: clamp(3px, 100% - 265px, var(--step)); }
+:host([picks]) li[data-fields] > ul { padding-inline-start: clamp(2px, 100% - 180px, var(--step)); }
+:host(:not([picks])) li[data-fields] > .row > .detail {
+  flex: 0 0 min(55%, 13.25em);
+  --value-cell: 100%;
+}
 /* The value column reuses the tree's selection, rename, drag and keyboard handling. */
 :host([fields]) .row { padding-inline: 5px; font-weight: 400; }
 :host([fields]) .twist { display: none; }

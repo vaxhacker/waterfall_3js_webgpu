@@ -25,6 +25,7 @@ interface Host extends HTMLElement, ReactiveControllerHost {
 interface Edit { at: string; value: string; draft?: ControlFolder; note?: boolean }
 interface Menu { at: string; x: number; y: number; picker?: boolean }
 interface Undo { scope: Scope; before: Folders; after: Folders; path: string }
+export const inlineFolder = (id: string) => !!owner(id) || id.startsWith(branches.recent)
 const collection = (id: string) => id === branches.recent || id === branches.favorites || id.startsWith(branches.tags + ' › ')
 const treeElement = (el: Element) => el.matches('[role=treeitem]')
 const fieldPath = (field: string) => 'source#' + field
@@ -80,7 +81,7 @@ export class ExplorerFolders implements ReactiveController {
   }
   private treeFor(path: string) {
     const root = this.host.shadowRoot
-    if (shortcut(path) && (owner(path) || parentOf(path) === branches.recent)) {
+    if (shortcut(path) && inlineFolder(path)) {
       const fields = root?.querySelector<TreeView>('tree-view[fields]')
       if (fields) return fields
     }
@@ -252,7 +253,7 @@ export class ExplorerFolders implements ReactiveController {
       @input=${(e: Event) => { edit.value = (e.target as HTMLInputElement).value }}
       @blur=${() => { if (this.edit === edit) this.finish() }}
       @click=${(e: Event) => e.stopPropagation()}>` : undefined
-    return { marked: this.marked.includes(node.id), drag: !!node.field || (!!owner(node.id) && !!folderId(node.id)), editor }
+    return { fields: inlineFolder(node.id), marked: this.marked.includes(node.id), drag: !!node.field || (!!owner(node.id) && !!folderId(node.id)), editor }
   }
   private target(event: Event) {
     for (const el of event.composedPath()) {

@@ -26,8 +26,8 @@ precise-value::part(value), select {
 }
 precise-value:not([editing])::part(value), select { border: var(--ui-stroke); }
 select { text-overflow: ellipsis; }
+label { display: grid; place-items: center; justify-self: end; cursor: pointer; }
 input[type='checkbox'] {
-  justify-self: end;
   width: 18px;
   height: 18px;
   accent-color: var(--aqua);
@@ -36,5 +36,7 @@ input[type='checkbox'] {
 }
 @media (pointer: coarse) {
   :host { --entry-height: 40px; }
+  label { width: 44px; min-height: 40px; }
+  precise-value { --value-size: max(16px, var(--ui-label)); --value-line: 1.2; }
   input[type='checkbox'] { width: 24px; height: 24px; }
 }

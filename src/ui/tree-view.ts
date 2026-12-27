@@ -90,7 +90,8 @@ export class TreeView extends LitElement {
   /** Draws a button for the end of a row. It shows on the selected row only,
    * so keep it out of the Tab order. Shift+Enter reports `act-node` for it. */
   declare action?: (node: TreeNode) => unknown
-  declare decorate?: (node: TreeNode) => { marked: boolean; drag: boolean; editor?: unknown }
+  /** A branch of fields reserves room for both columns even when deeply nested. */
+  declare decorate?: (node: TreeNode) => { marked: boolean; drag: boolean; fields?: boolean; editor?: unknown }
   declare private active: string
   private readonly growing = new GrowingList(this, 90)
   private typed = ''
@@ -261,7 +262,7 @@ export class TreeView extends LitElement {
       const decor = this.decorate?.(node)
       const detail = decor?.editor ? undefined : this.detail?.(node, open)
       const action = this.action?.(node)
-      return html`<li role="treeitem" data-id=${id} aria-labelledby=${key} aria-describedby=${detail ? `${key}-more` : nothing}
+      return html`<li role="treeitem" ?data-fields=${decor?.fields} data-id=${id} aria-labelledby=${key} aria-describedby=${detail ? `${key}-more` : nothing}
           aria-level=${level} aria-setsize=${nodes.length} aria-posinset=${i + 1} aria-expanded=${folder ? open : nothing}
           aria-selected=${this.picks ? id === this.selected : nothing} aria-keyshortcuts=${action ? 'Shift+Enter' : nothing}
           tabindex=${id === this.active ? 0 : -1}>

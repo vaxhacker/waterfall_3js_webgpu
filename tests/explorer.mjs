@@ -2063,6 +2063,42 @@ async function onPhones(browser, code, errors) {
     assert.ok(await x.evaluate((el) => { const area = el.shadowRoot.querySelector('.settings'); return area.scrollWidth <= area.clientWidth + 1 }))
     await x.getByLabel('Search settings').press('Escape')
     await x.getByRole('tree').waitFor()
+    // Eight nested folders are valid. Indentation must leave room for
+    // the name and the input even on the narrower phone.
+    await page.evaluate(async () => {
+      const links = ['flow','lip','plunge','foam','spray','crestClarity','riverEnabled','look'].map(key => ({key}))
+      const explorerFolders = Array.from({length:8}, (_, i) => ({
+        id: 'set' + i, parent: i ? 'set' + (i - 1) : '', name: 'Folder ' + (i + 1), note: '', links: i === 7 ? links : [],
+      }))
+      const scene = { ...model.preset(0), explorerFolders }
+      const el = explore(scene,scene,'Hidden Sanctuary',innerWidth - 40)
+      mountPanels()
+      await settle(el)
+      let path = '~shared'
+      const open = [path]
+      for (const f of explorerFolders) {
+        path += ' › ' + f.id
+        open.push(path)
+      }
+      await place(el,path,open)
+    })
+    const rows = x.locator('.row:has(setting-value)')
+    const sizes = await rows.evaluateAll(nodes => nodes.map(row =>
+      [row.querySelector('.label').offsetWidth, row.querySelector('setting-value').offsetWidth, row.offsetHeight]))
+    assert.equal(sizes.length,8)
+    assert.ok(sizes.every(([name, value, h]) => name >= 60 && value >= 110 && h >= 44), JSON.stringify(sizes))
+    await x.getByRole('button',{name:'Open as compact panel'}).tap()
+    const panel = page.locator('folder-panel')
+    const [horizontal, vertical] = await panel.locator('setting-entries').evaluate(el =>
+      [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])
+    assert.ok(horizontal <= 1)
+    if (height === 844) assert.ok(vertical <= 1, 'eight fields fit above the panel footer')
+    const mode = panel.getByRole('combobox',{name:'Texture mode'})
+    await mode.scrollIntoViewIfNeeded()
+    assert.ok(await mode.evaluate(el => {
+      const bank = el.getRootNode().host.getRootNode().host
+      return el.getBoundingClientRect().bottom <= bank.getBoundingClientRect().bottom + 1
+    }))
     await page.close()
   }
 

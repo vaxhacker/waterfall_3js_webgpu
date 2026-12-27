@@ -45,9 +45,9 @@ export class SettingValue extends FeedReader {
     if (inactiveSetting(base, field)) return html`<output aria-label=${label}>—</output>`
     // A layout or sequence is edited in its own designer. Show its summary.
     if (isText(field)) return html`<output aria-label=${label}>${valueText(field, base[field])}</output>`
-    if (isSwitch(field)) return html`<input type="checkbox" aria-label=${label} data-setting=${field}
+    if (isSwitch(field)) return html`<label><input type="checkbox" aria-label=${label} data-setting=${field}
       .checked=${live(base[field])} @change=${(event: Event) =>
-        emit(this, 'tune', { [field]: (event.currentTarget as HTMLInputElement).checked })}>`
+        emit(this, 'tune', { [field]: (event.currentTarget as HTMLInputElement).checked })}></label>`
     if (isChoice(field)) return selectField({ label, setting: field },
       choices[field][1].map(name => html`<option .selected=${name === base[field]}>${name}</option>`),
       value => emit(this, 'tune', { [field]: value }))

@@ -12,7 +12,7 @@ import { findsAudioInput, settingLabel } from './catalog'
 import { ControlMarks } from './control-marks'
 import type { Crumb } from './crumb-trail'
 import { controlField } from './events'
-import { ExplorerFolders } from './explorer-folders'
+import { ExplorerFolders, inlineFolder } from './explorer-folders'
 import { folderId, owner } from './folder-library'
 import { nodeIcon } from './explorer-icon'
 import { branches, ExplorerTree, fieldsIn, foldersIn, isBranch, pruned, tagId, trailTo, wholeId, type ExplorerNode, type TagBranch } from './explorer-nodes'
@@ -75,7 +75,6 @@ const narrowest = { tree: 150, settings: 230, about: 200 } as const
 const usual = { tree: 0.32, about: 0.28 } as const
 const splitter = 9
 const empty: readonly Field[] = []
-const inlineFolder = (id: string) => !!owner(id) || id.startsWith(branches.recent)
 
 /** The setting a click or focus landed on, with the whole of its control and
  * whether it was its name. */
