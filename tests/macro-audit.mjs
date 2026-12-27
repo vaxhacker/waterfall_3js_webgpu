@@ -243,10 +243,11 @@ export function macroAudit(m) {
     const storm = { ...m.defaults, ...m.formerSettings.Thunderhead }
     assert.equal(macros(storm)[0].label, 'Sheet light')
     const saved = [
-      'blossom', 'coin', 'dimmer', 'edgespin', 'heatgold', 'heavydrops', 'iceblue',
-      'interference', 'iris', 'lancets', 'latticeink', 'lilies', 'moire', 'raft',
-      'rockBoat', 'rootStep', 'shake', 'sheet', 'silverdust', 'sink', 'stretchorb',
-      'thickGlass', 'thinice',
+      'bank', 'blossom', 'coin', 'crosslegs', 'dimmer', 'edgespin', 'feathers',
+      'heatgold', 'heavydrops', 'iceblue', 'interference', 'iris', 'knees', 'lamplift',
+      'lancets', 'latticeink', 'lilies', 'moire', 'raft', 'rockBoat', 'rootStep',
+      'shake', 'sheet', 'silverdust', 'sink', 'stance', 'stretchorb', 'thickGlass',
+      'thinice',
     ]
     const archived = Object.keys(m.formerSettings).map(name => m.layouts[name])
     assert.ok(archived.some(plan => m.arrangement(plan).parts.rockBoat === 'throb'))

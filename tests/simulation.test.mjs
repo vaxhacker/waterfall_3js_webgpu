@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     contents: `
     export {reels} from './src/sim/reels'
     export * from './src/sim/saver'
+    export { saverScenes } from './src/sim/saver-library'
     export * from './src/sim/recipe'
     export {legacyColorKey} from './src/sim/material-edits'
     export { macroKeys } from './src/sim/macro-dials'

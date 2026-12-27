@@ -154,6 +154,12 @@ export const bank03 = {
     audioGrainBurst: 51, audioGrainFigure: 4, audioGrainRise: 17, audioDrops: 39, audioOrbit: 16,
     audioCutoff: 6320, audioField: 28, audioCycle: 4.2, audioSpread: 25, audioSpray: 17,
   },
+  'First Light in Amber': {
+    audioPad: 22, audioChoir: 34, audioVowel: 67, audioGrainSize: 182, audioGrainRise: 28,
+    audioGrainStride: 3, audioGrainBurst: 41, audioGrainRoll: 2, audioResonance: 49, audioGrainQ: 34,
+    audioPitch: -5, audioEcho: 18, audioCycle: 4.9, audioField: 16, audioGrains: 31, audioSpread: 45,
+    audioDrops: 45,
+  },
   'A Pocket of Air': {
     frameX: -0.29,
     audioEuclid: 40, audioRing1Voice: 9, audioRing1Pulses: 2, audioRing1Steps: 11, audioRing1Pitch: -7,

@@ -25,7 +25,7 @@ const { outputFiles } = await build({
       export { morphTraces } from './src/ui/morph-traces'
       export { preset } from './src/sim/settings'
       export { lanes, laneSettings, euclideanHit } from './src/sim/rhythm'
-      export { saverScenes } from './src/sim/saver'
+      export { saverScenes } from './src/sim/saver-library'
     `,
     resolveDir: process.cwd(),
   },
