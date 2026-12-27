@@ -82,3 +82,30 @@ export function routePatch(s: Settings, changes: Partial<Route>): Partial<Settin
   }
   return patch
 }
+
+// The seven recipes are not an exhaustive list of the world's landscapes.
+// Never mark a different region as the already selected Gorge button.
+export function basinName(s: Settings) {
+  const basin = destination(s)
+  if (basin !== 'Gorge') return basin
+  if (s.cityBasin) return 'City basin'
+  return s.region === 'Cedar ravine' ? basin : s.region
+}
+
+// Changing just the basin keeps the two choices visible above it. Older
+// scenes can still follow a basin automatically outside this explicit edit.
+export function basinPatch(s: Settings, to: Destination): Partial<Settings> {
+  if (to === basinName(s)) return {}
+  const change = routePatch(s, { destination: to })
+  if (to === 'Gorge') change.region = 'Cedar ravine'
+  // A forest above a built room otherwise becomes a strip of artificial
+  // trees. Fit the structure to the existing landscape to keep its ground.
+  if (match(route(s)).source === 'Forest river' && sceneBase(s) === 'landscape') {
+    if (to === 'Liminal Spaces') change.hallCut = 1
+    if (change.resortEnabled) change.resortReplace = 0
+  }
+  const before = match(route(s)), after = match(route({ ...s, ...change }))
+  if (before.source !== 'Hidden' && before.source !== after.source) change.waterwaySource = before.source
+  if (s.riverEnabled && before.entry !== after.entry) change.waterwayEntry = before.entry
+  return change
+}

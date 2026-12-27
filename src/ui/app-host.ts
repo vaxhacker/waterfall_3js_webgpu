@@ -135,7 +135,7 @@ export class AppHost {
     const needs = definitionOf(id)?.needs
     const rig = needs?.includes('rig') || ['orbit', 'dryft', 'moonbeamz', 'panford', 'chant', 'stacks'].includes(id)
       || (frame && ['grip', 'beamz', 'flood', 'spheres', 'orrery'].includes(id))
-    const origin = ['pelt', 'frondz', 'openwide', 'shroomz', 'fathomz', 'mudd', 'toxic'].includes(id)
+    const origin = ['waterway', 'pelt', 'frondz', 'openwide', 'shroomz', 'fathomz', 'mudd', 'toxic'].includes(id)
     const material = id === 'liquid' || id === 'walker'
     // Sample before the material blend so previews apply it only once.
     const source = !seen
