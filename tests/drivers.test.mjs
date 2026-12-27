@@ -441,7 +441,8 @@ test('an Octopus input and arm release independently on the same A/B deck', () =
   }
   for (const first of ['mist', 'octopusInput']) {
     const app = start()
-    const mix = app.lab.crossfader = new m.Crossfader({ index: 0, settings: scene() }, 0)
+    const mix = new m.Crossfader({ index: 0, settings: scene() }, 0)
+    app.lab.crossfader = mix
     const a = mix.slot('A'), b = mix.slot('B')
     b.settings = scene()
     mix.seek(.25)

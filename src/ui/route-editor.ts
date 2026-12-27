@@ -93,7 +93,8 @@ export abstract class RouteEditor extends SettingsPanel {
   protected override willUpdate(changes: PropertyValues<this>) {
     if (changes.has('owner') || this.editing !== this.visit) {
       this.release()
-      const owner = this.editing = this.visit
+      const owner = this.visit
+      this.editing = owner
       delete this.restored
       const tools = editors.get(owner) ?? new Map()
       this.editor = tools.get(this.localName) ?? editorState()
