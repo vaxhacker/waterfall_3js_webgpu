@@ -5,7 +5,7 @@ import type { designerUniforms } from '../sim/designer'
 import { palmsMove } from '../sim/palms'
 import type { Settings } from '../sim/settings'
 import { landingShape } from '../sim/whitewater'
-import { drawBankVertices, drawGaps } from './bank-draw'
+import { drawBankVertices, drawBankRanges } from './bank-draw'
 import { fixedBanks } from './bank-visibility'
 import type { RenderAssets } from './render-assets'
 import { type BindingContext, bindGroup } from './scene-bindings'
@@ -259,7 +259,7 @@ export class ShadowPass {
     const { p } = this.context
     const spans = fixedBanks(architecture.bounds)
     const pass = this.begin(cmd, texture, stone, 'clear')
-    for (let i = 0; i < spans.length; i += 2) pass.draw(spans[i + 1]! - spans[i]!, 1, spans[i]!)
+    drawBankRanges(pass, spans, 'spans')
     pass.setBindGroup(0, scan)
     field.draw(pass, p.scanShadow, false)
     stones?.draw(pass, p.scanShadow)
@@ -275,7 +275,7 @@ export class ShadowPass {
       slide.drawStone(pass, p.shadow)
       pass.setVertexBuffer(0, stone)
     }
-    let start = drawGaps(pass, fixed?.spans)
+    let start = drawBankRanges(pass, fixed?.spans, 'gaps')
     // Keep all the rocks on the depth-only pipeline. Switch only at the
     // first fan. Any vines or shoots after the fans remain opaque.
     const firstFan = hemp[0]?.first

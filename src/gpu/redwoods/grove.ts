@@ -2,6 +2,7 @@ import { Vector3, type Matrix4 } from 'three'
 import { redwoodKey, redwoodKinds } from '../../sim/redwoods'
 import { draftFrame, type Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
+import { partPass } from '../part-passes'
 import { linearProjection, mirrorExtent } from '../scan-visibility'
 import { DEPTH } from '../vertex-layouts'
 import type { RedwoodAir } from './air'
@@ -464,7 +465,7 @@ export class RedwoodGrove {
         batch.add(row)
       })
     }
-    const last = ({ pass }: Batch) => +!!redwoodPasses.get(pass)!.cut
+    const last = ({ pass }: Batch) => +!!partPass(redwoodPasses, pass).cut
     target.batches = batches.sort((a, b) => last(a) - last(b))
     const total = batches.reduce((sum, { numbers }) => sum + numbers.length, 0)
     if (!total) return
@@ -503,7 +504,7 @@ export class RedwoodGrove {
   }
   /** Whether the camera's look has anything to blend over the finished picture. */
   get blends() {
-    return this.drawn.camera.batches.some(({ pass }) => redwoodPasses.get(pass)!.blend)
+    return this.drawn.camera.batches.some(({ pass }) => partPass(redwoodPasses, pass).blend)
   }
   /** Draw all that is solid in a view. `pipeline` gives the one for a pass, or nothing to leave it out. */
   draw(pass: GPURenderPassEncoder, view: RedwoodView, pipeline: PipelineOf) {
@@ -564,7 +565,7 @@ export class RedwoodGrove {
     if (!buffer) return
     pass.setBindGroup(1, group)
     for (const { pass: key, mesh, instances, first } of batches) {
-      const spec = redwoodPasses.get(key)!,
+      const spec = partPass(redwoodPasses, key),
         look = !!spec.blend === blend && pipeline(key, spec)
       if (!look) continue
       const { buffer: indices, count } = this.mesh(mesh)

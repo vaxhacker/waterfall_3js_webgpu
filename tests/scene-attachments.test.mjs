@@ -2,6 +2,34 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { m } from './gpu-commands.mjs'
 
+test('fixed shadows and the remaining banks partition the same vertex ranges', () => {
+  const spans = [0, 6, 12, 18, 18, 21, 30, 36]
+  const draws = []
+  const pass = { draw: (...args) => draws.push(args) }
+  assert.equal(m.drawBankRanges(pass, undefined, 'gaps'), 0)
+  assert.equal(m.drawBankRanges(pass, spans, 'gaps'), 36)
+  assert.deepEqual(draws, [
+    [6, 1, 6],
+    [9, 1, 21],
+  ])
+  draws.length = 0
+  assert.equal(m.drawBankRanges(pass, spans, 'spans'), 36)
+  assert.deepEqual(draws, [
+    [6, 1, 0],
+    [6, 1, 12],
+    [3, 1, 18],
+    [6, 1, 30],
+  ])
+  assert.throws(() => m.drawBankRanges(pass, [0], 'spans'), /endpoint/)
+})
+
+test('missing tree passes report the name requested by the renderer', () => {
+  const fir = { rows: 5 }
+  const passes = m.namedPasses({ fir: { passes: { trunk: fir } } })
+  assert.equal(m.partPass(passes, 'fir trunk'), fir)
+  assert.throws(() => m.partPass(passes, 'fir bark'), /Unknown part pass "fir bark"/)
+})
+
 // Keep the command order observable without replacing the renderer. A copy
 // inside an open render pass would be invalid on a WebGPU device.
 function record(overrides = {}) {

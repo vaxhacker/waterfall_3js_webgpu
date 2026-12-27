@@ -185,7 +185,8 @@ export class PostProcessing {
     }
     this.relief ??= new Relief(device, uniforms[0])
     // The first bit and the first eight levels belong to Bloom.
-    const zones = masks && sends[0]! & 1 ? { maps: masks, levels: sends.slice(4, 12) } : undefined
+    const bloom = (sends[0] ?? 0) & 1
+    const zones = masks && bloom ? { maps: masks, levels: sends.slice(4, 12) } : undefined
     this.relief.draw(cmd, rt.color, rt.depth, rt.opaque, relief, zones)
     cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [rt.color.width, rt.color.height])
   }
@@ -256,8 +257,9 @@ export class PostProcessing {
     }
     if (!maskPreview && (s.bloom || s.shafts || columns || moonBeam || halation || s.lampMist)) {
       if (scatter) {
+        if (!rt.horizontalGlow) throw new Error('Bloom needs a horizontal blur target')
         draw(rt.glow, p.highlights, bindings.bright)
-        draw(rt.horizontalGlow!, p.horizontalGlow, bindings.horizontalGlow)
+        draw(rt.horizontalGlow, p.horizontalGlow, bindings.horizontalGlow)
       }
       // Finish the vertical blur before adding shafts and haze.
       draw(rt.glow, p.bloom, bindings.verticalGlow)

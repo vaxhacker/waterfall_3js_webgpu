@@ -91,6 +91,8 @@ const { outputFiles } = await build({
       'gpu/render-quality',
       'gpu/render-targets',
       'gpu/scene-attachments',
+      'gpu/bank-draw',
+      'gpu/part-passes',
       'gpu/light-grid',
       'gpu/mist',
       'gpu/moss-coat',

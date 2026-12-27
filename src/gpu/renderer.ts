@@ -36,7 +36,7 @@ import { localSheet, primaryOnly, sheetGrid, traceCurtain } from '../sim/whitewa
 import { coverageForEdit, coverageUniforms, type Reveal } from '../sim/zone-effects'
 import type { GradePreview } from '../sim/zones'
 import { bambooRun, softBamboo } from './bamboo'
-import { drawBankVertices, drawGaps } from './bank-draw'
+import { drawBankVertices, drawBankRanges } from './bank-draw'
 import { BankLightmap } from './bank-lightmap'
 import { BankView } from './bank-visibility'
 import { bareBranches } from './branch-draw'
@@ -1056,7 +1056,7 @@ export class Renderer {
     const { start, end } = this.architecture
     pass.setPipeline(variant(this.p.bank(this.flooded ? 'floodRocks' : 'rocks', this.own)))
     pass.setBindGroup(1, this.assets.bankPass(depthOnly))
-    const first = drawGaps(pass, hidden)
+    const first = drawBankRanges(pass, hidden, 'gaps')
     if (start === end) drawBankVertices(pass, this.hemp, limit, density, first)
     else {
       if (first < start) pass.draw(start - first, 1, first)

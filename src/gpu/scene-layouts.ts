@@ -155,7 +155,7 @@ export function sceneLayouts(device: GPUDevice) {
     let result = family.get(extra)
     if (!result) {
       result = device.createPipelineLayout({
-        label: extra ? frame.label + ' + ' + extra.label : frame.label,
+        label: extra ? `${frame.label} + ${extra.label}` : frame.label,
         bindGroupLayouts: extra ? [frame, extra] : [frame],
       })
       family.set(extra, result)

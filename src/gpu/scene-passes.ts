@@ -5,7 +5,7 @@ import { deerLayout, furLayout, hairLayout, skinLayout } from './deer-layouts'
 import { type MistPlan, mistPlan } from './mist'
 import type { CoatPlant, CoatSupport } from './moss-coat'
 import { type StrandPlan, strandPlan } from './moss-plan'
-import { rowLayout } from './part-passes'
+import { partPass, rowLayout } from './part-passes'
 import type { SceneProp } from './props'
 import { airPlan } from './redwoods/air'
 import { redwoodBake } from './redwoods/materials'
@@ -613,7 +613,7 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
       }),
   }
   const redwood = (key: string) => {
-    const { vertex, fragment, rows, blend: transparent = false } = redwoodPasses.get(key)!
+    const { vertex, fragment, rows, blend: transparent = false } = partPass(redwoodPasses, key)
     return () =>
       descriptor(shaders.redwoods(), vertex, fragment, {
         buffers: [rowLayout(rows)],
@@ -623,7 +623,7 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
       })
   }
   const redwoodSun = (key: string) => {
-    const { sun = '', sunCut, rows } = redwoodPasses.get(key)!
+    const { sun = '', sunCut, rows } = partPass(redwoodPasses, key)
     const module = shaders.redwoods().module(...(sunCut ? [sun, sunCut] : [sun]))
     return (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
@@ -698,7 +698,7 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
     return stain ? withFeatures(spec, ['stain'], 'stained', { stainedWater: 1 }) : spec
   }
   const xmas = (key: string) => () => {
-    const { vertex, fragment, rows, blend } = xmasPasses.get(key)!
+    const { vertex, fragment, rows, blend } = partPass(xmasPasses, key)
     return descriptor(shaders.christmas(), vertex, fragment, {
       buffers: [rowLayout(rows)],
       depth: blend ? 'read' : 'write',
@@ -707,8 +707,8 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
     })
   }
   const xmasSun = (key: string) => (): GPURenderPipelineDescriptor => {
-    const { sun = '', sunCut, rows } = xmasPasses.get(key)!,
-      module = shaders.christmas().module(...(sunCut ? [sun, sunCut] : [sun]))
+    const { sun = '', sunCut, rows } = partPass(xmasPasses, key)
+    const module = shaders.christmas().module(...(sunCut ? [sun, sunCut] : [sun]))
     return {
       ...shadowDescriptor(false),
       label: `Christmas shadow, ${key}`,

@@ -8,6 +8,7 @@ import { xmas } from '../../sim/christmas'
 import { authoredSettings, type Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
 import { landKey } from '../deer-sites'
+import { partPass } from '../part-passes'
 import { linearProjection, mirrorExtent } from '../scan-visibility'
 import { baubles } from './baubles'
 import { fir } from './fir'
@@ -442,7 +443,7 @@ export class ChristmasTrees {
           batch.instances += instances
         }
       }
-    const last = ({ pass }: Batch) => +!!xmasPasses.get(pass)!.cut
+    const last = ({ pass }: Batch) => +!!partPass(xmasPasses, pass).cut
     target.batches = [...known.values()].sort((a, b) => last(a) - last(b))
     const total = target.batches.reduce(
       (sum, { rows }) => rows.reduce((all, { length }) => all + length, sum),
@@ -496,7 +497,7 @@ export class ChristmasTrees {
     if (!buffer) return
     pass.setBindGroup(1, this.group)
     for (const { pass: key, mesh, instances, first } of batches) {
-      const spec = xmasPasses.get(key)!,
+      const spec = partPass(xmasPasses, key),
         look = !!spec.blend === blended && pipeline(key, spec)
       if (!look) continue
       const { buffer: indices, count } = this.mesh(mesh)

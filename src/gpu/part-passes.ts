@@ -13,6 +13,12 @@ export const namedPasses = <Pass>(
     ),
   )
 
+export function partPass<Pass>(passes: ReadonlyMap<string, Pass>, key: string) {
+  const spec = passes.get(key)
+  if (spec === undefined) throw new Error(`Unknown part pass "${key}"`)
+  return spec
+}
+
 /** An instance of so many rows of four numbers, at @location(0) and on. */
 export const rowLayout = (rows: number): GPUVertexBufferLayout => ({
   arrayStride: 16 * rows,

@@ -3,7 +3,7 @@ import type { CameraRig } from '../sim/camera'
 import type { GeometryScale } from '../sim/geometry-detail'
 import type { LandPart } from '../sim/land-parts'
 import type { Settings } from '../sim/settings'
-import { drawGaps } from './bank-draw'
+import { drawBankRanges } from './bank-draw'
 import { BankView, bankFill } from './bank-visibility'
 import { ordinary, type Variant } from './coverage'
 import type { Field } from './field'
@@ -139,7 +139,7 @@ export function prepareTerrain(assets: RenderAssets, ground: GroundMeshes, frame
     for (const plant of moss.plants) {
       pass.setVertexBuffer(0, stone)
       pass.setPipeline(variant(p.coat(plant, slide ? 'Beside' : 'Bank')))
-      const first = drawGaps(pass, hidden)
+      const first = drawBankRanges(pass, hidden, 'gaps')
       // A second layer lines the gaps between raised faces. The mirror
       // is too soft to show them.
       const layers = plant === 'moss' && !index ? 2 : 1
