@@ -68,7 +68,7 @@ export class CarrierStudio extends InstrumentPanel {
       if (!e.isPrimary || e.button !== 0 || this.drag) return
       const target = e.currentTarget as HTMLElement
       target.focus({ preventScroll: true })
-      target.setPointerCapture(e.pointerId)
+      this.gestures.capture(e, () => this.finish())
       const { audioCarrierHz, audioCarrierOffset } = this.own
       const { left, width } = target.getBoundingClientRect()
       const grabbed = Math.abs(e.clientX - left - width * position(this.settings.audioCarrierHz)) <= 6

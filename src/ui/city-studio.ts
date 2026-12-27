@@ -72,7 +72,7 @@ export class CityStudio extends InstrumentPanel {
     const target = e.currentTarget as HTMLElement
     if (e.type === 'pointerdown' && !this.drag && e.button === 0) {
       e.preventDefault()
-      target.setPointerCapture(e.pointerId)
+      this.gestures.capture(e, () => { this.drag = undefined; target.classList.remove('dragging') })
       const s = this.own
       this.drag = {
         id: e.pointerId, x: e.clientX, y: e.clientY, traffic: s.audioCityTraffic, distance: s.audioCityDistance,

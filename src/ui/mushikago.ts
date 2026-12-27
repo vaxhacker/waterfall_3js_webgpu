@@ -28,7 +28,7 @@ type Pull = 'audioCricketCount' | 'audioCricketPulses'
 
 export class MushikagoStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, this.gestures)
 
   private blocker() {
     const s = this.settings

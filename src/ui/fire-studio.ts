@@ -33,9 +33,8 @@ const ticks = Array.from({ length: 11 }, (_, i) => html`<i style=${`bottom:${i *
  * scene fire, open an audio context or start a second event clock. */
 export class FireStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties: PropertyDeclarations = { meterLevels: { attribute: false }, scene: { attribute: false } }
+  static override properties: PropertyDeclarations = { meterLevels: { attribute: false } }
   declare meterLevels?: MeterReader
-  declare scene?: object
 
   private grip?: { id: number, input: HTMLInputElement, key: keyof typeof panes, value: number, cancelled: boolean, released?: boolean }
   private readonly held = new HeldSettings(this)

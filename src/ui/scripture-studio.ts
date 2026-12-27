@@ -42,7 +42,7 @@ export class ScriptureStudio extends InstrumentPanel {
   /** The reading it was chosen in. */
   private wordIn = -1
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, this.gestures)
   private frame: ScriptureFrame | undefined
   private display?: {
     status: HTMLElement; peak: HTMLElement; time: HTMLElement; head: HTMLElement; speaker: HTMLElement

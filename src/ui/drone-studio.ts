@@ -160,7 +160,7 @@ export class DroneStudio extends InstrumentPanel {
       offsetX: grab ? x(start) : 0, offsetY: grab ? y(start) : 0,
     }
     target.focus({ preventScroll: true })
-    target.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => this.release())
     window.addEventListener('blur', this.cancel)
     if (!grab) this.move(event)
   }

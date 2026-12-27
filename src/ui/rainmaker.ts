@@ -16,8 +16,6 @@ type Grip = { id: number; start: number; own: number; x: number; y: number; side
 
 export class RainmakerStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { scene: { attribute: false } }
-  declare scene?: object
   private grip: Grip | undefined
   private readonly held = new HeldSettings(this)
   private readonly glass = new RainGlass()

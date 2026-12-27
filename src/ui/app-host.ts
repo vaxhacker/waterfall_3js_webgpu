@@ -6,6 +6,7 @@ import { presets, type Settings } from '../sim/settings'
 import type { Intro } from '../sim/tour-intro'
 import type { Tour, TourPlayer } from '../sim/tours'
 import type { AppId } from './app-directory'
+import { instruments, isInstrument } from './instrument-catalog'
 import { definitionOf } from './apps'
 import type { ColorPick } from './color-console'
 import type { InstrumentView } from './instrument-view'
@@ -16,7 +17,7 @@ import type { PlayTourAt } from './tours'
 export type EditorId = Exclude<AppId, 'widget'>
 
 /** These editors keep state that belongs to the loaded scene, even if the next one has the same name. */
-const sceneWindows = new Set<EditorId>(['stacks', 'pelt', 'spheres', 'fire', 'falls', 'rainmaker'])
+const sceneWindows = new Set<EditorId>(['stacks', 'pelt', 'spheres'])
 
 /** What the scene hands to every open window. */
 export interface WindowView {
@@ -126,7 +127,7 @@ export class AppHost {
     const needs = definitionOf(id)?.needs
     const rig = needs?.includes('rig') || ['orbit', 'dryft', 'moonbeamz', 'panford', 'stacks'].includes(id)
       || (frame && ['grip', 'beamz', 'flood', 'spheres', 'orrery'].includes(id))
-    const scene = needs?.includes('scene') || sceneWindows.has(id)
+    const scene = needs?.includes('scene') || sceneWindows.has(id) || (isInstrument(id) && instruments[id].group === 'Sound')
     const origin = ['pelt', 'frondz', 'openwide', 'shroomz', 'fathomz', 'mudd', 'toxic'].includes(id)
     const material = id === 'liquid' || id === 'walker'
     // Sample before the material blend so previews apply it only once.

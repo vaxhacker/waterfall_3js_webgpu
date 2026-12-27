@@ -110,7 +110,7 @@ export class ChoirStudio extends InstrumentPanel {
     event.preventDefault()
     const input = event.currentTarget as HTMLInputElement
     input.focus({ preventScroll: true })
-    input.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => this.release())
     this.drag = { input, id: event.pointerId, start: this.authored.audioVowel }
     window.addEventListener('blur', this.cancel)
     this.move(event)
