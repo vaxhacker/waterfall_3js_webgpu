@@ -18,7 +18,7 @@ export const machines = defineDials({
     7,
     0.01,
     'm',
-    'Slide the first pair of feet along the pool. The lens and the weir stay at the waterfall.',
+    'Slide the first pair of feet along the pool. The weir stays at the waterfall.',
   ],
   machineCut: [
     0,

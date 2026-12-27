@@ -49,7 +49,7 @@ function landing({ block, beam, railing }: Shop, x: number, y: number, z: number
 }
 
 // Concrete plinths, flared load paths and stacked maintainable casing.
-// The broken skyline is behind the lens. The foreground stays open.
+// Keep the pylons in the background and the foreground open.
 export function pylons(kit: Shop, s: Settings) {
   const { block, panel, beam, rod, disc, tube, preview } = kit
   const height = s.machinePylons
@@ -186,7 +186,7 @@ export function pumpLab(kit: Shop, s: Settings) {
     }
     block(x - 0.49 * side, 1.74, 1.27, 1.39, 0.18, 14.45, grate)
     railing(at(-1.16, 1.82, -4.15), at(-1.16, 1.82, 8.49), 0.97, copper)
-    // A flanged return behind the resonators, with a horizontal shutoff.
+    // A flanged return pipe with a horizontal shutoff.
     const r = axis + side * 2.42
     const outlet: Point = [r, 5.27, -2.72]
     tube(
