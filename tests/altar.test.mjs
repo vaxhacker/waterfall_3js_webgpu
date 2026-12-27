@@ -252,3 +252,77 @@ test('Monolith presets survive share links and only shape edits rebuild the soli
     for (const key of m.slabKeys) assert.equal(settings[key],design[key],key)
   }
 })
+
+test('Monolith scan and pulse advance by the time since a speed edit, even in a year-old scene', () => {
+  const s = { ...m.defaults, altarForm: 'Monolith', slabSpeed: -.07, slabRate: .32 }
+  const turns = x => x - Math.floor(x)
+  for (const age of [10.25, 3600.25, 86400.25, 365 * 86400 + .25]) {
+    const clock = new m.OpticalClock()
+    clock.tick(age, s)
+    let scan = turns(age * s.slabSpeed), pulse = turns(age * s.slabRate)
+    const check = () => {
+      close(clock.slabTurns[0], scan)
+      close(clock.slabTurns[1], pulse)
+      const data = m.slabUniforms(s, clock.slabTurns)
+      assert.equal(data.length, 24)
+      close(data[18], scan)
+      close(data[22], pulse)
+    }
+    check()
+    const photo = clock.fork(), snapshot = [...photo.slabTurns]
+    let time = age
+    for (let i = 1; i <= 240; i++) {
+      const next = age + i / 60
+      const live = { ...s, slabSpeed: Math.sin(i / 20), slabRate: .02 + i / 125 }
+      clock.tick(time, live)
+      check()
+      scan = turns(scan + (next - time) * live.slabSpeed)
+      pulse = turns(pulse + (next - time) * live.slabRate)
+      clock.tick(next, live)
+      check()
+      time = next
+    }
+    assert.deepEqual(photo.slabTurns, snapshot)
+    clock.tick(.5, s)
+    scan = turns(.5 * s.slabSpeed)
+    pulse = turns(.5 * s.slabRate)
+    check()
+    clock.reset()
+    clock.tick(age, s)
+    scan = turns(age * s.slabSpeed)
+    pulse = turns(age * s.slabRate)
+    check()
+  }
+})
+
+test('the Monolith picture uploads both phases unchanged when a paused scene is edited', () => {
+  const { s, device, output, maps, renderer, rig, sim } = setup({
+    altar: true, altarForm: 'Monolith', slabSpeed: -.07, slabRate: .32, slabSweep: 1, slabBeat: 75,
+  })
+  try {
+    sim.time = 3600.25
+    sim.paused = true
+    const draw = settings => {
+      device.log.uniforms.length = 0
+      renderer.render(output, rig, sim, settings, 0)
+      const data = device.log.uniforms.find(u => u.length === globalsLength)
+      const slab = readGlobal(data, 'slab')
+      assert.equal(slab[23], 1)
+      return [slab[18], slab[22]]
+    }
+    const initial = draw(s)
+    close(initial[0], .9825)
+    close(initial[1], .08)
+    const changed = { ...s, slabSpeed: .18, slabRate: .72 }
+    assert.deepEqual(draw(changed), initial)
+    sim.time += .25
+    const after = draw(changed)
+    close(after[0], .0275)
+    close(after[1], .26)
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})

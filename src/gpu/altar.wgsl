@@ -18,7 +18,6 @@ fn monolithSurface(p:vec3f,face:vec3f,pixel:f32)->AltarSurface{
   let trim=g.slab[3];
   let scan=g.slab[4];
   let beat=g.slab[5];
-  let t=g.eye.w;
   let center=p.xz-vec2f(-.52,3.14);
   let axis=vec2f(cos(tint.x),sin(tint.x));
   let q=vec3f(dot(center,axis),p.y-size.w,dot(center,vec2f(-axis.y,axis.x)));
@@ -30,10 +29,10 @@ fn monolithSurface(p:vec3f,face:vec3f,pixel:f32)->AltarSurface{
   let slot=abs(fract(u*trim.z)-.5)*size.x*2./trim.z;
   let slit=trim.w*(1.-smoothstep(scan.x*.5-aa,scan.x*.5+aa,slot))*min(1.,scan.x/aa)
     *smoothstep(.7,.98,abs(dot(face.xz,vec2f(-axis.y,axis.x))));
-  let phase=fract(q.y/size.y*scan.w-t*scan.z)-.5;
+  let phase=fract(q.y/size.y*scan.w-scan.z)-.5;
   let band=scan.y*exp(-phase*phase/(beat.x*beat.x))*(1.-abs(face.y));
   let light=slabColor(finish.w)+.045;
-  let pulse=1.-beat.y*(.5-.5*cos(2.*PI*t*beat.z));
+  let pulse=1.-beat.y*(.5-.5*cos(2.*PI*beat.z));
   let glow=light*(rim+slit+band)*pulse;
   let grain=noise((q.xy+q.z*vec2f(.83,.45))*162.)-.5;
   let body=mix(vec3f(1.),slabColor(tint.z),tint.w)*(.001+.68*tint.y*tint.y);

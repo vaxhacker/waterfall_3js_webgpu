@@ -1,6 +1,7 @@
 import { EffluentClock } from './effluent-clock'
 import { freeMetal, type MetalTrail } from './calm-metal'
 import { LayerClocks, waterLayers, type FallClocks } from './layer-clocks'
+import { advanceSlab, stillSlab } from './monolith'
 import { advanceInks, stillInks } from './paint-cycle'
 import type { Settings } from './settings'
 
@@ -99,6 +100,7 @@ export class OpticalClock {
   // Integrate velocity so automation and tempo changes cannot teleport
   // a sail by time × delta speed. The print clock inherits this angle.
   inkTurns = stillInks
+  slabTurns = stillSlab
   sailTurns = 0
   ballastTurns = 0
   restartTurns = 0
@@ -162,6 +164,7 @@ export class OpticalClock {
       this.previous < 0 || time < this.previous ? time * s.vrSails : this.sailTurns + dt * s.vrSails
     this.sailTurns = turns - Math.floor(turns)
     const reset = this.previous < 0 || time < this.previous
+    this.slabTurns = advanceSlab(s, reset ? time : dt, reset ? stillSlab : this.slabTurns)
     this.inkTurns = advanceInks(s, reset ? time : dt, reset ? stillInks : this.inkTurns)
     const ballast = reset ? time * s.tubeRate : this.ballastTurns + dt * s.tubeRate
     const restart = reset ? time / s.tubeFaultTime : this.restartTurns + dt / s.tubeFaultTime

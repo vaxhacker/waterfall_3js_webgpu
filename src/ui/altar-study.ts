@@ -2,7 +2,7 @@ import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { altarKeys, sculptures, type AltarSettings } from '../sim/altar'
 import { height, projection, width } from './altar-projection'
 import falls from './samples/altar-falls.webp'
-import { slabKeys, type Slab } from '../sim/monolith'
+import { advanceSlab, slabKeys, stillSlab, type Slab } from '../sim/monolith'
 import { drawSlab } from './monolith-study'
 import { watchMeter } from './window-stack'
 import styles from './styles/altar-study.css'
@@ -27,6 +27,8 @@ export class AltarStudy extends LitElement {
   declare private detail: Focus
   private visible = false
   private frame = 0
+  private slabTime = -1
+  private slabTurns = stillSlab
   private previous: undefined | { state: AltarSettings & Slab; angle: number; detail: Focus; ratio: number; model: ReturnType<typeof projection> }
   private drag: { id: number; x: number; start: number } | undefined
   private release?: () => void
@@ -61,6 +63,7 @@ export class AltarStudy extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>) {
     const old = changed.get('settings')
     if (old && old.altarForm !== this.settings.altarForm) {
+      this.slabTime = -1
       this.detail = 'whole'
     }
   }
@@ -99,7 +102,11 @@ export class AltarStudy extends LitElement {
     }
     if (s.altarForm === 'Monolith') {
       const stone = layer('.stone')
-      if (stone) drawSlab(stone,s,this.angle,this.detail === 'seal',this.readTime?.() ?? performance.now()/1000)
+      const time = this.readTime?.() ?? performance.now() / 1000
+      const reset = this.slabTime < 0 || time < this.slabTime
+      this.slabTurns = advanceSlab(s, reset ? time : time - this.slabTime, reset ? stillSlab : this.slabTurns)
+      this.slabTime = time
+      if (stone) drawSlab(stone,s,this.angle,this.detail === 'seal',this.slabTurns)
       if (last) {
         for (const name of ['.gilt','.cut','.lamp']) layer(name)?.clearRect(0,0,width*ratio,height*ratio)
         this.previous = undefined

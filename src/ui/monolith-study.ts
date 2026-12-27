@@ -1,8 +1,8 @@
-import type { Slab } from '../sim/monolith'
+import type { Slab, SlabTurns } from '../sim/monolith'
 
 // Orthographic turntable. The four faces use local metres, so the bands and
 // narrow vertical lights meet at exactly the same height on either side.
-export function drawSlab(ctx: CanvasRenderingContext2D, s: Slab, angle: number, zoom: boolean, time: number) {
+export function drawSlab(ctx: CanvasRenderingContext2D, s: Slab, angle: number, zoom: boolean, [phase, beat]: SlabTurns) {
   const { width, height } = ctx.canvas
   ctx.resetTransform()
   ctx.clearRect(0,0,width,height)
@@ -10,7 +10,7 @@ export function drawSlab(ctx: CanvasRenderingContext2D, s: Slab, angle: number, 
   const w = s.slabWidth, d = s.slabDepth, h = s.slabHeight
   const scale = Math.min(width*.83 / Math.hypot(w,d), height*.83 / (h+.17*d+s.slabLift)) * (zoom ? 1.8 : 1)
   const base = zoom ? height/2 + scale*h/2 : height*.91 - scale*s.slabLift
-  const pulse = 1 - .005*s.slabBeat*(1-Math.cos(time*s.slabRate*2*Math.PI))
+  const pulse = 1 - .005*s.slabBeat*(1-Math.cos(beat*2*Math.PI))
   const light = (level: number) => `hsl(${s.slabHue} 98% 67% / ${Math.min(1,pulse*level)})`
   const tone = (value: number) => `hsl(${s.slabTint} ${s.slabChroma}% ${value}%)`
   const brightness = 1 + .78*s.slabValue
@@ -60,9 +60,8 @@ export function drawSlab(ctx: CanvasRenderingContext2D, s: Slab, angle: number, 
     ctx.fillStyle=light(s.slabSlit)
     if(front && s.slabSlit) for(let j=0;j<s.slabLines;j++)
       ctx.fillRect((j+.5)*span/s.slabLines-s.slabCut*.0005,0,s.slabCut*.001,h)
-    const phase=time*s.slabSpeed
     if(s.slabSweep) for(let j=-1;j<=s.slabBands;j++) {
-      const at=h*(1-(j+.5+phase-Math.floor(phase))/s.slabBands)
+      const at=h*(1-(j+.5+phase)/s.slabBands)
       const spread=s.slabSoft*.02*h/s.slabBands
       const band=ctx.createLinearGradient(0,at-spread,0,at+spread)
       band.addColorStop(0,light(0))

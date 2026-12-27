@@ -2812,7 +2812,7 @@ export class Renderer {
         Math.cos(s.jetCone * Math.PI / 180), s.jetAspect / 100, (s.jetRim / 100) ** 2, 0,
         s.relicBlue, s.relicAmber, s.relicPatina / 100, s.relicGilding / 100,
         s.museumRelief / 100, s.museumPatina / 100, s.museumRake / 100, reliefLayers,
-        slabUniforms(s), altarUniforms(s),
+        slabUniforms(s, clock.slabTurns), altarUniforms(s),
         glassUniforms(s, camera.camera, camera.inspectingMask),
         s.magmaFront / 100, s.magmaFracture / 100, 2 ** ((50 - s.magmaPlate) / 32), s.magmaPulse / 100,
         lavaFireUniforms(s),

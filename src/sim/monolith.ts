@@ -43,13 +43,25 @@ export const slabLooks = {
   Aurora: { slabHue: 153, slabTint: 245, slabValue: 17, slabChroma: 70, slabSweep: 1.2, slabBands: 3, slabSoft: 23, slabSpeed: -.07, slabBeat: 54 },
 } satisfies Record<string, Partial<Slab>>
 
-export function slabUniforms(s: Slab & { altarForm: string }) {
+export type SlabTurns = readonly [scan: number, pulse: number]
+export const stillSlab: SlabTurns = [0, 0]
+
+/** Advance only the elapsed interval at the current speeds. Keep both phases
+ * in a single turn before sending them to the picture as floats. */
+export function advanceSlab(s: Slab, seconds: number, before: SlabTurns): SlabTurns {
+  if (!seconds) return before
+  const scan = before[0] + seconds * s.slabSpeed
+  const pulse = before[1] + seconds * s.slabRate
+  return [scan - Math.floor(scan), pulse - Math.floor(pulse)]
+}
+
+export function slabUniforms(s: Slab & { altarForm: string }, [scan, pulse]: SlabTurns) {
   return [
     s.slabWidth / 2, s.slabHeight, s.slabDepth / 2, s.slabLift + .24,
     s.slabYaw * Math.PI / 180, s.slabValue / 100, s.slabTint / 360, s.slabChroma / 100,
     s.slabPolish / 100, s.slabMetal / 100, s.slabGrain / 100, s.slabHue / 360,
     s.slabEdge, s.slabReach / 1000, s.slabLines, s.slabSlit,
-    s.slabCut / 1000, s.slabSweep, s.slabSpeed, s.slabBands,
-    s.slabSoft / 100, s.slabBeat / 100, s.slabRate, +(s.altarForm === 'Monolith'),
+    s.slabCut / 1000, s.slabSweep, scan, s.slabBands,
+    s.slabSoft / 100, s.slabBeat / 100, pulse, +(s.altarForm === 'Monolith'),
   ]
 }
