@@ -1659,6 +1659,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           await checkConverterRender(page)
           const { checkEffectChains } = await import('./effect-chains-render.mjs')
           await checkEffectChains(page)
+          await (await import('./moving-delays.mjs')).checkMovingDelays(page)
           await (await import('./rack-levels.mjs')).checkRackLevels(page, source)
           await checkEqualizer(page, source)
           await checkChannelTone(page, source, mixerBuses)
