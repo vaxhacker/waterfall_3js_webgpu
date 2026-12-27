@@ -106,50 +106,50 @@ test('a bent space is the one the shader draws', { skip: !process.env.CASCADE_DA
     { ...origami, liquid: 'Water', liquidB: 'Magma', liquidMix: 35, freeze: 40 },
     { ...origami, liquid: 'Water', liquidC: 'Magma', mixDoseC: 85 },
   ]
-  const count = cases.length * places.length
-  const stride = globalsLength + 4
-  const input = new Float32Array(stride * count)
+  // Bind Globals as the renderer does. Copying the whole block into a
+  // private shader variable for each point stalls some drivers at compile time.
+  const module = device.createShaderModule({ code: await withParts(`
+    const PI = 3.141592653589793;
+    @group(0) @binding(0) var<uniform> g: Globals;
+    @group(0) @binding(1) var<storage, read_write> points: array<vec4f>;
+    @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) {
+      points[id.x] = vec4f(warp(points[id.x].xyz), 1.);
+    }`, 'common') })
+  const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module } })
+  const input = new Float32Array(places.flatMap(place => [...place, 1])), size = input.byteLength
+  const scene = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
+  const points = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC | B.COPY_DST })
+  const result = device.createBuffer({ size: size * cases.length, usage: B.MAP_READ | B.COPY_DST })
+  const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+    { binding: 0, resource: { buffer: scene } },
+    { binding: 1, resource: { buffer: points } },
+  ] })
   for (const [i, bend] of cases.entries()) {
     const { renderer, rig, sim, s, device: audit, maps, output } = setup(bend)
     try {
       renderer.render(output, rig, sim, s, 0)
       const frame = audit.log.uniforms.find(u => u.length === globalsLength)
       assert.ok(frame)
-      for (const [k, place] of places.entries()) {
-        const offset = stride * (i * places.length + k)
-        input.set(frame, offset)
-        input.set([...place, 1], offset + globalsLength)
-      }
+      device.queue.writeBuffer(scene, 0, frame)
+      device.queue.writeBuffer(points, 0, input)
+      const commands = device.createCommandEncoder(), pass = commands.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, group)
+      pass.dispatchWorkgroups(places.length)
+      pass.end()
+      commands.copyBufferToBuffer(points, 0, result, i * size, size)
+      device.queue.submit([commands.finish()])
     } finally {
       renderer.destroy()
       output.destroy()
       maps.destroy()
     }
   }
-  const module = device.createShaderModule({ code: await withParts(`
-    const PI = 3.141592653589793;
-    struct Item { scene: Globals, place: vec4f }
-    @group(0) @binding(0) var<storage, read_write> items: array<Item>;
-    var<private> g: Globals;
-    @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) {
-      g = items[id.x].scene;
-      items[id.x].place = vec4f(warp(items[id.x].place.xyz), 1.);
-    }`, 'common') })
-  const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module } }), size = input.byteLength
-  const items = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC | B.COPY_DST }), result = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST })
-  device.queue.writeBuffer(items, 0, input)
-  const commands = device.createCommandEncoder(), pass = commands.beginComputePass()
-  pass.setPipeline(pipeline)
-  pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: items } }] }))
-  pass.dispatchWorkgroups(count)
-  pass.end()
-  commands.copyBufferToBuffer(items, 0, result, 0, size)
-  device.queue.submit([commands.finish()])
   await result.mapAsync(GPUMapMode.READ)
   const shown = new Float32Array(result.getMappedRange())
   for (const [i, s] of cases.entries()) for (const [k, place] of places.entries()) {
-    const at = shown.subarray(stride * (i * places.length + k) + globalsLength), ours = bendSpace(s, place)
+    const at = shown.subarray(4 * (i * places.length + k)), ours = bendSpace(s, place)
     assert.ok(ours.every((value, axis) => Math.abs(value - at[axis]) < 2e-3), `${s.pattern} ${s.space} at ${place}: ${ours}, not ${at.slice(0, 3)}`)
   }
-  for (const thing of [items, result, device]) thing.destroy()
+  for (const thing of [scene, points, result, device]) thing.destroy()
 })
