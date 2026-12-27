@@ -922,6 +922,61 @@ test('search and inspect gamepad and keyboard controls without exposing pad IDs 
   assert.ok((await find('outputs', 'Pause')).includes('pause'))
 })
 
+test('the pilot supplies connected channels without routing to the scene or revealing held inputs', async () => {
+  const { d, run, use } = controller()
+  const pilot = new Devices(() => assert.fail('Pilot inputs cannot trigger scene commands'))
+  pilot.routes = {}
+  const pad = { index:0, connected:true, id:'private flight device', mapping:'', axes:[0,0], buttons:[] }
+  pilot.poll([pad])
+  pilot.poll([{ ...pad, axes:[0,-.9] }])
+  pilot.sample('key:!', 1)
+  const assignments = new Map([['pad:b7','Climb'], ['raw:a1-','Forward']])
+  d.delegate = { app:'PATHFINDER', device:pilot, assignments }
+  const state = await use('get_bindings', { source:'pad:b11' })
+  assert.equal(state.connected, 1)
+  assert.equal(state.routingApp, 'PATHFINDER')
+  assert.equal(state.results[0].routingAction, null)
+  const trigger = await use('get_bindings', { source:'pad:b7' })
+  assert.equal(trigger.results[0].routingAction, 'Climb')
+  assert.equal(trigger.results[0].outputs[0].target, 'closer')
+  const rows = run('(bindings "pad:b7")').lines
+  assert.ok(rows.some(row => row.text === 'PATHFINDER · Climb' && row.note === 'Scene outputs paused'))
+  assert.ok(rows.some(row => row.text.startsWith('pad:b7 → closer')))
+  assert.ok(run('(bindings "raw:a1-")').lines.some(row => row.text === 'PATHFINDER · Forward' && row.note === 'No scene outputs'))
+  d.state().routing.assignments.clear()
+  assert.equal(assignments.size, 2)
+  assert.equal(state.results[0].outputs.length, 3)
+  assert.ok(!JSON.stringify(state).includes(pad.id))
+  assert.ok(run('(gamepads)').lines.some(row => row.note === '1 connected · PATHFINDER'))
+  const find = async query => (await use('find_binding_controls', { kind:'inputs', query })).results.map(row => row.id)
+  assert.deepEqual(await find('key:!'), [])
+  assert.ok((await find('raw:a1-')).includes('raw:a1-'))
+  assert.ok(d.monitor.device.level('raw:a1-') > .8)
+  assert.equal(d.level('raw:a1-'), 0)
+  assert.equal(d.busy, false)
+
+  d.test(true)
+  assert.equal(d.monitor, undefined)
+  assert.equal(d.state().connected, 0)
+  d.poll([pad])
+  assert.equal(d.state().routing, undefined)
+  assert.equal((await use('get_bindings', { source:'pad:b7' })).results[0].routingAction, undefined)
+  assert.ok(run('(gamepads)').lines.some(row => row.note === '1 connected · Test'))
+  d.test(false)
+  d.learn = () => {}
+  assert.equal(d.state().routing, undefined)
+  d.learn = undefined
+  assert.equal(d.state().routing.app, 'PATHFINDER')
+  d.enabled = false
+  assert.equal(d.state().connected, 0)
+  d.enabled = true
+  pilot.poll([])
+  assert.equal(d.state().connected, 0)
+  assert.deepEqual(await find('raw:a1-'), [])
+  delete d.delegate
+  assert.equal(d.state().routing, undefined)
+})
+
 test('one profile edit commits a fan-out, an update and options without overwriting adjacent outputs', async () => {
   const { d, edit, use } = controller()
   const source = 'pad:b7', add = { action:'set', source, target:'+spray' }

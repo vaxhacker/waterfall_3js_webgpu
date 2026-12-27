@@ -1,4 +1,7 @@
-import { LitElement, html, svg } from 'lit'
+import { html, svg } from 'lit'
+import type { Settings } from '../sim/settings'
+import { GestureAxis } from './gesture-axis'
+import { ScenePart } from './scene-part'
 import { songPerches } from '../sim/aviary'
 import { emit } from './events'
 import { paintForest } from './aviary-forest'
@@ -35,14 +38,17 @@ function songbird(left: boolean) {
 }
 const pair = [songbird(true), songbird(false)]
 
-type Drag = { id: number; x: number; y: number; pan: number; spread: number; rail: DOMRect; moved: boolean }
+type Drag = { id: number; x: number; y: number; pan: GestureAxis; spread: GestureAxis; rail: DOMRect; moved: boolean }
 const clamp = (value: number, min = 0) => Math.max(min, Math.min(100, Math.round(value)))
 
-export class AviaryPair extends LitElement {
+export class AviaryPair extends ScenePart {
   static override styles = [focus, styles]
-  static override properties = { pan: { type: Number }, spread: { type: Number } }
+  static override properties = { base: { attribute: false }, pan: { type: Number }, spread: { type: Number } }
   declare pan: number
   declare spread: number
+  declare base?: Settings
+  private get writtenPan() { return this.base?.audioSongPan ?? this.pan }
+  private get writtenSpread() { return this.base?.audioSongWidth ?? this.spread }
   private drag?: Drag
   private readonly size = new ResizeObserver(() => {
     const canvas = this.renderRoot.querySelector('canvas')
@@ -57,26 +63,31 @@ export class AviaryPair extends LitElement {
     this.finish()
     super.disconnectedCallback()
   }
-  private setPair(pan: number, spread: number) {
-    if (pan === this.pan && spread === this.spread) return
+  private setPair(pan: number, spread: number, event?: PointerEvent | KeyboardEvent) {
+    if (pan === this.writtenPan && spread === this.writtenSpread) return
+    if (event && event.type !== 'pointerup') {
+      if (pan !== this.writtenPan && !this.hands.begin(event, 'audioSongPan', this.writtenPan)) return
+      if (spread !== this.writtenSpread && !this.hands.begin(event, 'audioSongWidth', this.writtenSpread)) return
+    }
+    this.hands.move('audioSongPan', pan)
+    this.hands.move('audioSongWidth', spread)
     emit(this, 'tune', {
-      ...(pan !== this.pan ? { audioSongPan: pan } : {}),
-      ...(spread !== this.spread ? { audioSongWidth: spread } : {}),
+      ...(pan !== this.writtenPan ? { audioSongPan: pan } : {}),
+      ...(spread !== this.writtenSpread ? { audioSongWidth: spread } : {}),
     })
   }
   private start(e: PointerEvent) {
     if (!e.isPrimary || e.button !== 0 || this.drag) return
     const target = e.currentTarget as HTMLElement
     const rail = target.querySelector('.rail')
-    if (!rail) return
+    if (!rail?.clientWidth) return
     e.preventDefault()
     target.focus({ preventScroll: true })
-    target.setPointerCapture(e.pointerId)
+    this.gestures.capture(e, () => this.finish(), this.cancel)
     this.drag = {
-      id: e.pointerId, x: e.clientX, y: e.clientY, pan: this.pan, spread: this.spread,
+      id: e.pointerId, x: e.clientX, y: e.clientY, pan: new GestureAxis(this.writtenPan), spread: new GestureAxis(this.writtenSpread),
       rail: rail.getBoundingClientRect(), moved: false,
     }
-    window.addEventListener('blur', this.cancel)
   }
   private move(e: PointerEvent) {
     const d = this.drag
@@ -84,33 +95,40 @@ export class AviaryPair extends LitElement {
     const dx = e.clientX - d.x, dy = d.y - e.clientY
     if (!d.moved && Math.hypot(dx, dy) < 3) return
     d.moved = true
-    this.setPair(clamp(d.pan + dx * 200 / d.rail.width, -100), clamp(d.spread + dy))
+    this.setPair(
+      d.pan.move(clamp(d.pan.start + dx * 200 / d.rail.width, -100), this.writtenPan),
+      d.spread.move(clamp(d.spread.start + dy), this.writtenSpread), e,
+    )
   }
   private end(e: PointerEvent) {
     const d = this.drag
     if (!d || d.id !== e.pointerId) return
     this.move(e)
     if (!d.moved) {
-      this.setPair(clamp((e.clientX - d.rail.left) * 200 / d.rail.width - 100, -100), this.spread)
+      this.setPair(clamp((e.clientX - d.rail.left) * 200 / d.rail.width - 100, -100), this.writtenSpread)
     }
     this.finish()
   }
   private finish() {
+    if (this.drag) {
+      this.hands.end('audioSongPan')
+      this.hands.end('audioSongWidth')
+    }
     delete this.drag
-    window.removeEventListener('blur', this.cancel)
   }
-  private readonly cancel = () => {
-    if (this.drag) this.setPair(this.drag.pan, this.drag.spread)
+  private readonly cancel = (event?: Event) => {
+    if (event instanceof PointerEvent && event.pointerId !== this.drag?.id) return
+    if (this.drag) this.setPair(this.drag.pan.cancel(this.writtenPan), this.drag.spread.cancel(this.writtenSpread))
     this.finish()
   }
   private key(e: KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const n = e.shiftKey ? 10 : 1
     switch (e.key) {
-      case 'ArrowLeft': this.setPair(clamp(this.pan - n, -100), this.spread); break
-      case 'ArrowRight': this.setPair(clamp(this.pan + n, -100), this.spread); break
-      case 'ArrowUp': this.setPair(this.pan, clamp(this.spread + n)); break
-      case 'ArrowDown': this.setPair(this.pan, clamp(this.spread - n)); break
+      case 'ArrowLeft': this.setPair(clamp(this.writtenPan - n, -100), this.writtenSpread, e); break
+      case 'ArrowRight': this.setPair(clamp(this.writtenPan + n, -100), this.writtenSpread, e); break
+      case 'ArrowUp': this.setPair(this.writtenPan, clamp(this.writtenSpread + n), e); break
+      case 'ArrowDown': this.setPair(this.writtenPan, clamp(this.writtenSpread - n), e); break
       case 'Escape':
         if (!this.drag) return
         this.cancel()

@@ -2,6 +2,7 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
 import type { MeterId, SpectrumReader } from '../sim/mixer'
 import { emit } from './events'
+import { SceneGesture } from './scene-gesture'
 import { shareSpectrum, SignalTraces } from './signal-traces'
 import { watchMeter } from './window-stack'
 import style from './styles/eq-plot.css'
@@ -22,6 +23,9 @@ type Drag = { id: number; index: number; u: number; v: number; point: TonePoint;
  * updates an independent HiDPI canvas without rerendering the sliders or the curve. */
 class EqPlot extends LitElement {
   static override properties = {
+    scene: { attribute: false },
+    lane: { attribute: false },
+    editPoints: { attribute: false },
     points: { attribute: false },
     curve: { attribute: false },
     frequencies: { attribute: false },
@@ -40,6 +44,9 @@ class EqPlot extends LitElement {
     studio: { type: Boolean, reflect: true },
   }
   static override styles = style
+  declare scene?: object | undefined
+  declare lane?: number
+  declare editPoints?: () => readonly TonePoint[]
   declare points: readonly TonePoint[]
   declare curve?: readonly number[]
   declare frequencies?: readonly number[]
@@ -56,6 +63,8 @@ class EqPlot extends LitElement {
   declare pre?: boolean
   declare frozen?: boolean
   declare studio?: boolean
+  private readonly gestures = new SceneGesture(this)
+  private readonly nudging = new Set<string>()
   private pointer: Drag | undefined
   private timer: number | undefined
   private visible = false
@@ -79,14 +88,22 @@ class EqPlot extends LitElement {
     this.unwatch = undefined
     document.removeEventListener('visibilitychange', this.follow)
     this.pointer = undefined
+    this.nudging.clear()
     this.visible = false
     this.follow()
     this.traces?.disconnect()
     this.traces=undefined
     super.disconnectedCallback()
   }
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('lane') || changes.has('scene') || changes.has('bus')) {
+      this.gestures.retire()
+      this.nudging.clear()
+      this.pointer = undefined
+    }
+  }
   protected override updated(changes: PropertyValues<this>) {
-    if (changes.has('scope') || changes.has('bus') || changes.has('pre')) this.stop()
+    if (changes.has('scope') || changes.has('bus') || changes.has('pre') || changes.has('scene')) this.stop()
     this.follow()
   }
   private clear() {
@@ -173,12 +190,13 @@ class EqPlot extends LitElement {
     const target = event.currentTarget as HTMLElement
     if (!event.isPrimary) return
     const rect = target.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
     const u = (100 * (event.clientX - rect.left)) / rect.width
     if (this.studio) this.inspect(u)
     if (event.type !== 'pointerdown' && this.pointer?.id !== event.pointerId) return
     const v = (100 * (event.clientY - rect.top)) / rect.height
     if (event.type === 'pointerdown') {
-      if (event.button !== 0) return
+      if (event.button !== 0 || event.ctrlKey || this.pointer) return
       let distance = event.pointerType === 'touch' ? 23 : 16
       let index = this.selected
       let absolute = true
@@ -190,9 +208,11 @@ class EqPlot extends LitElement {
           absolute = false
         }
       }
-      const point = this.points[index]!
+      // Hit-test the visible handle, then move from its written position.
+      // In particular, an Alt-drag of Q must not commit a routed frequency.
+      const point = (this.editPoints?.() ?? this.points)[index]!
       this.pointer = { id: event.pointerId, index, u, v, point, absolute }
-      target.setPointerCapture(event.pointerId)
+      this.gestures.capture(event, () => this.end(event))
       emit(this, 'select-point', index)
       if (!absolute) return
     }
@@ -211,14 +231,21 @@ class EqPlot extends LitElement {
     if (hasGain(point.type)) this.updatePoint(index, hz, height)
     else this.updatePoint(index, hz, point.gain, 2 ** (height / 4.5))
   }
+  private end(event: PointerEvent) {
+    if (this.pointer?.id !== event.pointerId) return
+    this.pointer = undefined
+    this.uninspect()
+  }
   private nudge(event: KeyboardEvent, index: number) {
-    const point = this.points[index]!
     const step = event.shiftKey ? 0.1 : 1
     const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
     const dy = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0
     if (!dx && !dy && event.key !== 'Home') return
     event.stopPropagation()
     event.preventDefault()
+    if (this.pointer || (event.repeat && !this.nudging.has(event.key))) return
+    this.nudging.add(event.key)
+    const point = (this.editPoints?.() ?? this.points)[index]!
     const hz = event.shiftKey ? point.hz + dx : point.hz * 2 ** (dx / 12)
     if (hasQ(point.type) && (event.altKey || !hasGain(point.type))) {
       const q = event.key === 'Home' ? 1 : point.q + dy * (event.shiftKey ? 0.05 : 0.25)
@@ -234,10 +261,7 @@ class EqPlot extends LitElement {
     return html`<div class="surface"
       @pointerdown=${this.drag} @pointermove=${this.drag}
       @pointerleave=${this.uninspect}
-      @lostpointercapture=${() => {
-        this.pointer = undefined
-        this.uninspect()
-      }}>
+      @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}>
       <canvas aria-hidden="true"></canvas>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none"
         role="img" aria-label=${this.label + ' response preview from 20 Hz to 20 kHz'}>
@@ -275,6 +299,8 @@ class EqPlot extends LitElement {
           @focus=${() => emit(this, 'select-point', index)}
           @click=${() => emit(this, 'select-point', index)}
           @keydown=${(event: KeyboardEvent) => this.nudge(event, index)}
+          @keyup=${(event: KeyboardEvent) => this.nudging.delete(event.key)}
+          @blur=${() => this.nudging.clear()}
           >${this.studio ? String(index + 1) : nothing}</button>`
       })}
     </div>

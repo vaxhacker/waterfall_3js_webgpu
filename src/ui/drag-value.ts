@@ -1,5 +1,7 @@
-import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { html, nothing } from 'lit'
 import { valueScale, type ValueScale } from '../sim/value-scale'
+import { afterInputBlur, controlAvailable } from './concealed'
+import { ConsoleControl } from './console-control'
 import { emit, focusWindow } from './events'
 import part from './styles/console-part.css'
 import styles from './styles/drag-value.css'
@@ -26,13 +28,14 @@ const number = (text: string) => {
 
 /** A large reading that is also its own control. Drag it sideways or
  * upwards, step it with the arrow keys, or click it and type in its place. */
-export class DragValue extends LitElement {
+export class DragValue extends ConsoleControl {
   static override properties = {
+    ...super.properties,
     label: {}, value: { type: Number }, text: {}, unit: {}, entry: {}, help: {},
     scale: { attribute: false }, parse: { attribute: false }, active: { type: Boolean, reflect: true },
     whole: { type: Boolean }, travel: { type: Number }, disabled: { type: Boolean }, editing: { state: true }, wrong: { state: true },
   }
-  static override styles = [part, styles]
+  static override styles = [...super.styles, ...part, ...styles]
   declare label: string
   declare value: number
   /** The formatted value with its unit. */
@@ -76,6 +79,7 @@ export class DragValue extends LitElement {
     this.editing = true
     emit(this, 'value-use', undefined)
     await this.updateComplete
+    if (!this.isConnected || !this.editing) return
     const input = this.renderRoot.querySelector('input')
     input?.focus({ preventScroll: true })
     input?.select()
@@ -83,6 +87,10 @@ export class DragValue extends LitElement {
   private async finish(commit: boolean, focus = false) {
     const input = this.renderRoot.querySelector('input')
     if (!this.editing || !input) return
+    if (this.disabled || !controlAvailable(input)) {
+      this.editing = false
+      return
+    }
     const value = this.read(input.value)
     if (commit && value === undefined && focus) {
       this.wrong = true
@@ -99,47 +107,33 @@ export class DragValue extends LitElement {
   private async rest() {
     await this.updateComplete
     const button = this.renderRoot.querySelector('button')
-    if (button) focusWindow(button)
+    if (button && this.isConnected) focusWindow(button)
   }
-  private take(e: PointerEvent) {
-    if (this.disabled || this.grab || !e.isPrimary || e.button !== 0) return false
+  private take(e: PointerEvent, target?: HTMLElement) {
+    if (this.disabled) return
+    const signal = this.press(e, target)
+    if (!signal) return
     this.grab = { id: e.pointerId, x: e.clientX, y: e.clientY, at: this.travel ? this.value : this.scale.to(this.value), moved: false }
-    window.addEventListener('keydown', this.escape, true)
-    return true
+    return signal
   }
-  private down(e: PointerEvent) {
-    if (this.take(e)) (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  }
-  /** A press on text that is open and untouched. It can be a second click,
-   * which closes the text, or the start of a drag. The button that follows a
-   * drag is not there yet, so the window does. */
+  /** The input is replaced with a button on the first move. Capture on the
+   * stable host so the second press can drag straight through that change. */
   private reopen(e: PointerEvent) {
-    if (!this.take(e)) return
-    const listening = new AbortController(), { signal } = listening
-    window.addEventListener('pointermove', event => {
-      const held = this.grab
-      if (!held) return listening.abort()
+    const signal = this.take(e, this)
+    if (!signal) return
+    this.addEventListener('pointermove', event => {
       this.move(event)
-      if (!held.moved || !this.editing) return
+      if (!this.grab?.moved || !this.editing) return
       this.editing = false
       void this.rest()
     }, { signal })
-    const done = (event: PointerEvent) => {
+    this.addEventListener('pointerup', event => {
       if (event.pointerId !== e.pointerId) return
-      listening.abort()
       const clicked = this.grab?.moved === false
-      this.stop(event.type === 'pointercancel')
+      this.stop()
       this.spent = true
       if (clicked) void this.finish(false, true)
-    }
-    window.addEventListener('pointerup', done, { signal })
-    window.addEventListener('pointercancel', done, { signal })
-  }
-  private readonly escape = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !this.grab) return
-    e.preventDefault()
-    e.stopImmediatePropagation()
-    this.stop(true)
+    }, { signal })
   }
   private move(e: PointerEvent) {
     const g = this.grab
@@ -163,49 +157,39 @@ export class DragValue extends LitElement {
   private up(e: PointerEvent) {
     if (this.grab?.id === e.pointerId) this.stop()
   }
-  private stop(cancel = false) {
+  protected override stop(cancel = false) {
     const g = this.grab
     if (!g) return
     delete this.grab
     this.spent = g.moved || cancel
-    window.removeEventListener('keydown', this.escape, true)
-    if (g.moved) emit(this, cancel ? 'drag-cancel' : 'drag-end', undefined)
+    this.release(g.moved, cancel)
   }
   private key(e: KeyboardEvent) {
     const move = +(e.key === 'ArrowRight' || e.key === 'ArrowUp') - +(e.key === 'ArrowLeft' || e.key === 'ArrowDown')
     if (!move || this.disabled || e.ctrlKey || e.altKey || e.metaKey) return
-    e.preventDefault()
-    e.stopPropagation()
-    const { step, round } = this.scale
-    emit(this, 'value-use', undefined)
-    emit(this, 'value-input', round(this.value + move * step * (e.shiftKey ? 10 : 1)))
+    this.keyStep(e, () => {
+      const { step, round } = this.scale
+      emit(this, 'value-use', undefined)
+      emit(this, 'value-input', round(this.value + move * step * (e.shiftKey ? 10 : 1)))
+    })
   }
   private type(e: KeyboardEvent) {
     e.stopPropagation()
-    if (e.key !== 'Enter' && e.key !== 'Escape') return
+    if (e.isComposing || e.keyCode === 229 || (e.key !== 'Enter' && e.key !== 'Escape')) return
     e.preventDefault()
     void this.finish(e.key === 'Enter', true)
   }
-  protected override willUpdate(changed: PropertyValues<this>) {
-    // The same place can show another value next. Never carry a draft over.
-    if (changed.get('label')) {
-      this.editing = false
-      this.stop()
-    }
-  }
-  override disconnectedCallback() {
-    this.stop()
+  protected override retire() {
     this.editing = false
-    super.disconnectedCallback()
+    super.retire()
   }
   protected override render() {
     if (!this.editing) return html`<button type="button" data-entry ?disabled=${this.disabled} aria-label=${'Edit value · ' + this.label}
-      aria-description=${`${this.text}. ${this.help ?? 'Drag it, use the arrow keys, or click to type a value.'}`} data-tip=${this.help ?? nothing}
-      @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${() => this.stop(true)}
-      @lostpointercapture=${() => this.stop()} @keydown=${this.key} @click=${(e: MouseEvent) => {
+      aria-description=${this.describe(`${this.text}. ${this.help ?? 'Drag it, use the arrow keys, or click to type a value.'}`)} data-tip=${this.help ?? nothing}
+      @pointerdown=${this.take} @pointermove=${this.move} @pointerup=${this.up} @keydown=${this.key} @click=${(e: MouseEvent) => {
         // A finger's own mouse events come after it lifts and would close
         // text opened any earlier than its click.
-        if (!e.detail || !this.spent) void this.edit()
+        if (!this.grab && (!e.detail || !this.spent)) void this.edit()
       }}
       ><output aria-live="off">${this.text}</output></button>`
     const { start, scale: { min, max } } = this
@@ -222,7 +206,9 @@ export class DragValue extends LitElement {
         input.style.width = Math.max(1, input.value.length) + .25 + 'ch'
         this.wrong = false
       }}
-      @blur=${() => this.finish(true)} @keydown=${this.type}><i>${this.unit}</i></label>
+      @blur=${(e: Event) => afterInputBlur(e, input => {
+        if (this.renderRoot.contains(input)) void this.finish(true)
+      })} @keydown=${this.type}><i>${this.unit}</i></label>
       <span id="range" hidden>${this.parse ? this.help : `From ${min} to ${max}. Enter applies and Escape cancels.`}</span>
       ${this.wrong ? html`<small role="alert">${this.parse ? this.help : `${min} to ${max}`}</small>` : nothing}`
   }

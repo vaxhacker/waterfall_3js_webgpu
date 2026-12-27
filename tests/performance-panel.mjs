@@ -222,6 +222,24 @@ export async function checkPerformancePanel(fixture, page, proof = false) {
   await button('Show monitor').click()
   const overlay = meter.locator('article.monitor')
   await overlay.waitFor()
+  const clocks = await meter.evaluate(async el => {
+    const { lab } = el, before = lab.settings
+    const readings = []
+    try {
+      for (const [tempo, audioTempo] of [[120,85], [120,150], [94,150]]) {
+        lab.settings = { ...before, tempo, audioTempo, routes: {} }
+        el.requestUpdate()
+        await el.updateComplete
+        readings.push(el.shadowRoot.querySelector('article.monitor .readings small').textContent)
+      }
+      return readings
+    } finally {
+      lab.settings = before
+      el.requestUpdate()
+      await el.updateComplete
+    }
+  })
+  assert.deepEqual(clocks.map(text => text.split(' · ').at(-1)), ['LFO 120 BPM', 'LFO 120 BPM', 'LFO 94 BPM'])
   await overlay.getByRole('button', { name: 'Benchmark' }).click()
   assert.equal(await tab('Benchmark').getAttribute('aria-selected'), 'true')
   await tab('Benchmark').press('Home')

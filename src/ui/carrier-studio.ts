@@ -1,9 +1,11 @@
 import { appBanks } from './app-banks'
+import { GestureAxis } from './gesture-axis'
+import { playingScore } from './playing-score'
+import { monitorStatus } from './monitor-status'
 import { html, nothing } from 'lit'
 import { brand } from '../brand'
 import { carrierControls, carrierDepth, carrierPartials, type Carrier } from '../sim/carrier'
-import { busAudible, type MeterReader } from '../sim/mixer'
-import { emit } from './events'
+import { RackConnection } from './rack-audio'
 import { InstrumentPanel } from './instrument-panel'
 import { marks, noteName, position, ribbonBeat, ribbonKey, ribbonPitch } from './carrier-tuning'
 import { emblem, inlay } from './carrier-optics'
@@ -25,41 +27,35 @@ function overtones(hz: number, blend: number) {
 }
 
 type Pitch = Pick<Carrier, 'audioCarrierHz' | 'audioCarrierOffset'>
-type Drag = { id: number, target: HTMLElement, start: Pitch, x: number, y: number, grabbed: boolean }
+type Drag = { id: number, target: HTMLElement, hz: GestureAxis, beat: GestureAxis, x: number, y: number, grabbed: boolean }
 
 export class CarrierStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  private reader?: MeterReader
+  private readonly heard = playingScore(this)
+  private readonly port = new RackConnection(this)
   private drag?: Drag
-
-  override connectedCallback() {
-    super.connectedCallback()
-    emit(this, 'get-audio', (audio: { meterLevels: MeterReader }) => {
-      this.reader = audio.meterLevels
-      this.requestUpdate()
-    })
-  }
 
   override disconnectedCallback() {
     this.finish()
-    delete this.reader
     super.disconnectedCallback()
   }
 
   private get status() {
     const s = this.settings
     if (!s.audioCarrier) return 'Level at zero'
-    if (!this.running) return 'Audio off or paused'
-    if (!busAudible(s, 'Carrier')) return s.audioMixCarrierMute >= .5 ? 'Carrier muted' : 'Other strip solo'
-    if (!this.outputs.destination) return this.outputs.notice
-    if (s.audioMixCarrierDry <= -60) return 'Dry off'
-    return ''
+    return monitorStatus(s, this.running, 'Carrier', 'Carrier', this.outputs)
   }
 
   private finish = (e?: Event) => {
     const drag = this.drag
     if (!drag || (e instanceof PointerEvent && drag.id !== e.pointerId)) return
+    this.manual.end('audioCarrierHz')
+    this.manual.end('audioCarrierOffset')
     delete this.drag
+    if (e?.type === 'pointercancel' || e instanceof KeyboardEvent) this.editOwn({
+      audioCarrierHz: drag.hz.cancel(this.own.audioCarrierHz),
+      audioCarrierOffset: drag.beat.cancel(this.own.audioCarrierOffset),
+    })
     if (drag.target.hasPointerCapture(drag.id)) drag.target.releasePointerCapture(drag.id)
     window.removeEventListener('blur', this.finish)
   }
@@ -73,33 +69,40 @@ export class CarrierStudio extends InstrumentPanel {
       const { audioCarrierHz, audioCarrierOffset } = this.own
       const { left, width } = target.getBoundingClientRect()
       const grabbed = Math.abs(e.clientX - left - width * position(this.settings.audioCarrierHz)) <= 6
-      const start = { audioCarrierHz, audioCarrierOffset }
-      this.drag = { id: e.pointerId, target, start, x: e.clientX, y: e.clientY, grabbed }
+      this.drag = { id: e.pointerId, target, hz: new GestureAxis(audioCarrierHz), beat: new GestureAxis(audioCarrierOffset), x: e.clientX, y: e.clientY, grabbed }
       window.addEventListener('blur', this.finish)
     }
     const drag = this.drag
     if (!drag || drag.id !== e.pointerId) return
     const rect = drag.target.getBoundingClientRect()
     if (!rect.width) return
-    const hz = drag.start.audioCarrierHz
+    const hz = drag.hz.start
     const delta = e.clientX - drag.x
     const x = drag.grabbed ? position(hz) + delta / rect.width : (e.clientX - rect.left) / rect.width
-    this.editOwn({
-      audioCarrierHz: drag.grabbed && !delta ? hz : ribbonPitch(x),
-      audioCarrierOffset: ribbonBeat(drag.start.audioCarrierOffset, drag.y - e.clientY),
+    this.editRibbon(e, {
+      audioCarrierHz: drag.hz.move(drag.grabbed && !delta ? hz : ribbonPitch(x), this.own.audioCarrierHz),
+      audioCarrierOffset: drag.beat.move(ribbonBeat(drag.beat.start, drag.y - e.clientY), this.own.audioCarrierOffset),
     })
+  }
+
+  private editRibbon(event: PointerEvent | KeyboardEvent, patch: Partial<Pitch>) {
+    for (const key of ['audioCarrierHz', 'audioCarrierOffset'] as const) {
+      const next = patch[key]
+      if (next === undefined || next === this.own[key]) continue
+      if (!this.manual.begin(event, key, this.own[key])) return
+      this.manual.move(key, next)
+    }
+    this.editOwn(patch)
   }
 
   private key(e: KeyboardEvent) {
     if (e.key === 'Escape' && this.drag) {
-      const { start } = this.drag
-      this.finish()
-      this.editOwn(start)
+      this.finish(e)
     } else {
       if (e.altKey || e.ctrlKey || e.metaKey) return
       const patch = ribbonKey(this.own, e.key, e.shiftKey)
       if (!patch) return
-      if (!this.drag) this.editOwn(patch)
+      if (!this.drag) this.editRibbon(e, patch)
     }
     e.preventDefault()
     e.stopPropagation()
@@ -143,10 +146,10 @@ export class CarrierStudio extends InstrumentPanel {
           <span>${brand.wordmark}</span>
           <h3>Divine Moment <em>of Truth</em></h3>
         </div></div>
-        <preset-picker .scene=${this.scene} instant compact subject="Carrier" .bank=${appBanks.carrier} .settings=${this.settings}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Carrier" .bank=${appBanks.carrier} .settings=${this.own}></preset-picker>
       </header>
       <div class="console">
-        <carrier-scope .root=${this.settings.audioRoot} .pair=${this.settings} .status=${this.status} .reader=${this.reader}></carrier-scope>
+        <carrier-scope .scene=${this.scene} .base=${this.own} .root=${this.own.audioRoot} .pair=${this.heard()} .status=${this.status} .reader=${this.port.current?.meterLevels}></carrier-scope>
         <div class="bank tuning">
           ${inlay}
           <h4>Tuning</h4>

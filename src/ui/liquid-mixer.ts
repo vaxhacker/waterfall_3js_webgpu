@@ -65,7 +65,7 @@ export class LiquidMixer extends PourPanel {
           : html`<b>Closed</b><b>${+viscosity.toFixed(1)} mPa·s</b>`}
       </div>
       <div class="control" ?data-resting=${!!hint} data-tip=${hint ?? nothing}>
-        ${guard([field, this.settings, this.pins], () => this.slider(field, undefined, undefined, false, hint))}
+        ${this.guardControls([field, hint], () => this.slider(field, undefined, undefined, false, hint))}
         ${this.reading(field)}
       </div>
     </div>`
@@ -94,7 +94,8 @@ export class LiquidMixer extends PourPanel {
             ${this.feed(inlet, shares[i] ?? 0, volume)}`)}
         </section>
       </div>
-      <pour-response .source=${live} .running=${this.running} .readTime=${this.readTime}></pour-response>
+      <pour-response .scene=${this.editVisit} .authored=${s} .source=${live}
+        .running=${this.running} .readTime=${this.readTime}></pour-response>
       <div class="physical">
         ${this.bank('Liquid A', ['viscosity', 'density', 'tension', 'ior', 'absorption'])}
         ${this.bank('Flow & blend', ['fluidity', 'mixDrag', 'mixSurface'])}

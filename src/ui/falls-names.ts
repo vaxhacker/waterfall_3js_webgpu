@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement } from 'lit'
 import { emit } from './events'
 import { heightAt } from './height-scale'
@@ -37,24 +38,16 @@ export class FallsNames extends LitElement {
   declare value: string
   /** How long the scale beside it is, in pixels. */
   declare private room: number
-  private readonly resize = new ResizeObserver(([entry]) => { if (entry) this.room = entry.contentRect.height })
 
   constructor() {
     super()
     this.value = ''
     this.room = 400
+    observeSize(this, ([entry]) => {
+      if (entry) this.room = entry.contentRect.height
+    }, 'div')
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    void this.updateComplete.then(() => {
-      const list = this.renderRoot.querySelector('div')
-      if (list) this.resize.observe(list)
-    })
-  }
-  override disconnectedCallback() {
-    this.resize.disconnect()
-    super.disconnectedCallback()
-  }
+
   protected override render() {
     const { falls, value, room } = this
     const tops = placeNames(falls.map(({ height }) => room * (1 - heightAt(height))), falls.findIndex(({ name }) => name === value), room)

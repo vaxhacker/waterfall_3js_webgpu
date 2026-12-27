@@ -162,6 +162,9 @@ export class SaverStudio extends InstrumentPanel {
     }
     e.preventDefault()
     e.stopPropagation()
+    // A filter can hide the selected program. Activating an unannounced
+    // first row would replace every layer and turn the effect on.
+    if ((e.key === 'Enter' || e.key === ' ') && index < 0) return
     const item = this.items[Math.max(0, Math.min(this.items.length - 1, next))]
     if (item) this.activate(item)
   }
@@ -232,7 +235,7 @@ export class SaverStudio extends InstrumentPanel {
     const [label, , , step] = controls[key]
     const digits = String(step).split('.')[1]?.length ?? 0
     return html`<div class="field" ?data-live=${!!mapped}>
-      ${guard([this.settings, this.pins], () => this.slider(key))}
+      ${this.guardControls([key], () => this.slider(key))}
       ${mapped ? html`<output aria-live="off" aria-label=${`Live ${label}`}
         data-tip="Current value after modulation. Edit the number above to set the starting value.">→ ${displayValue(key, Number(value.toFixed(digits)))}</output>` : nothing}
     </div>`

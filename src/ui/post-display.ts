@@ -1,9 +1,9 @@
-import { html, LitElement, type PropertyValues } from 'lit'
+import { html, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { demoDials } from '../sim/post-programs'
 import { draftFrame } from '../sim/frames'
 import type { Settings } from '../sim/settings'
-import { emit } from './events'
+import { PadControl } from './pad-control'
 import { dragScreen, ScreenStudy } from './post-study'
 import { watchMeter } from './window-stack'
 import reference from './samples/demo-modes.webp'
@@ -24,12 +24,12 @@ async function loadPlate() {
 
 const demoFields = ['demo', 'demoBypass', ...demoDials] as const
 
-export class PostDisplay extends LitElement {
+export class PostDisplay extends PadControl {
   static override properties = {
     source: { attribute: false }, base: { attribute: false }, running: { type: Boolean },
     readTime: { attribute: false }, watchVideo: { attribute: false },
   }
-  static override styles = [styles]
+  static override styles = [styles, ...super.styles]
   declare source: Settings
   declare base: Settings
   declare running?: boolean
@@ -44,7 +44,6 @@ export class PostDisplay extends LitElement {
   private pending = 0
   private dirty = false
   private loading = false
-  private anchor: { id: number, x: number, y: number, size: number, time: number, s: Settings } | undefined
 
   private get stage() {
     const s = this.source
@@ -64,7 +63,6 @@ export class PostDisplay extends LitElement {
     this.unwatch?.()
     document.removeEventListener('visibilitychange', this.sync)
     this.visible = false
-    this.anchor = undefined
     this.sync()
     super.disconnectedCallback()
   }
@@ -134,41 +132,32 @@ export class PostDisplay extends LitElement {
     this.study.demo(frame.data, s, time || 1.37)
     pen.putImageData(frame, 0, 0)
   }
-  private begin(e: PointerEvent) {
-    if (!e.isPrimary || e.button) return
-    const target = e.currentTarget as HTMLElement
-    target.setPointerCapture(e.pointerId)
-    this.anchor = {
-      id: e.pointerId, x: e.clientX, y: e.clientY, s: this.base,
-      time: this.readTime?.() ?? 0, size: target.getBoundingClientRect().height,
+  protected get padSettings() { return this.base }
+  protected override get padMode() { return this.base.demo }
+  protected override get fineStep() { return .2 }
+  protected project(e: PointerEvent) {
+    const s = this.base, time = this.readTime?.() ?? 0
+    const height = (e.currentTarget as HTMLElement).getBoundingClientRect().height
+    const x = e.clientX, y = e.clientY
+    return (next: PointerEvent) => {
+      if (!height) return
+      const k = (next.shiftKey ? .1 : 1) / height
+      return dragScreen(s, false, time, (next.clientX - x) * k, (next.clientY - y) * k)
     }
   }
-  private move(e: PointerEvent) {
-    const a = this.anchor
-    if (!a || e.pointerId !== a.id || !a.size) return
-    const k = (e.shiftKey ? .1 : 1) / a.size
-    const patch = dragScreen(a.s, false, a.time, (e.clientX - a.x) * k, (e.clientY - a.y) * k)
-    if (Object.keys(patch).some(key => patch[key as keyof Settings] !== this.base[key as keyof Settings])) emit(this, 'tune', patch)
-  }
-  private nudge(e: KeyboardEvent) {
-    const x = +(e.key === 'ArrowRight') - +(e.key === 'ArrowLeft')
-    const y = +(e.key === 'ArrowDown') - +(e.key === 'ArrowUp')
-    if (!(x || y)) return
-    e.preventDefault()
-    e.stopPropagation()
-    const k = e.shiftKey ? .005 : .025
-    emit(this, 'tune', dragScreen(this.base, false, this.readTime?.() ?? 0, x * k, y * k))
+  protected nudge(dx: number, dy: number) {
+    return dragScreen(this.base, false, this.readTime?.() ?? 0, dx * .025, -dy * .025)
   }
   protected override render() {
     const name = 'Scale and phase speed'
     const action = 'Move right for a larger effect or up for a faster phase.'
-    const help = action + ' Drag or use the arrow keys. Hold Shift for fine movement.'
+    const help = action + ' Drag or use the arrow keys. Hold Shift for fine movement. Escape cancels a drag.'
     const stage = this.stage
     const example = this.source.demo === 'Off' ? 'Tunnel' : this.source.demo
     return html`<figure>
       <div class="glass" tabindex="0" role="group" aria-label=${name} aria-description=${help}
-        data-tip=${help} @pointerdown=${this.begin} @pointermove=${this.move} @keydown=${this.nudge}
-        @lostpointercapture=${() => { this.anchor = undefined }}>
+        data-tip=${help} @pointerdown=${this.start} @pointermove=${this.move} @keydown=${this.key}
+        @pointerup=${this.stop} @pointercancel=${this.stop} @lostpointercapture=${this.stop}>
         <canvas class="stage" role="img" aria-label="Stage video output" width="640" height="360" ?hidden=${!stage}></canvas>
         <canvas class="sample" role="img" aria-label=${example + ' preview on Hidden Sanctuary'}
           width=${width} height=${height} ?hidden=${stage}></canvas>

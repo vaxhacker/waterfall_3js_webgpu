@@ -39,7 +39,6 @@ export function moved(a: Settings, b: Settings, field: Field) {
  */
 export class SettingRow extends SettingsPanel {
   static override properties: PropertyDeclarations = {
-    authored: { attribute:false },
     field: {},
     path: {},
     located: { type: Boolean },
@@ -51,8 +50,6 @@ export class SettingRow extends SettingsPanel {
     selected: { type: Boolean },
   }
   static override styles = [...super.styles, controlStack, styles]
-  declare authored?: Settings
-  protected override get pinnedBase() { return this.pins?.includes(this.field) ? this.authored : undefined }
   declare field: Field
   /** Where the setting lives. */
   declare path: string
@@ -79,7 +76,8 @@ export class SettingRow extends SettingsPanel {
   // Live values arrive on every frame. Only this setting matters here.
   protected override shouldUpdate(changed: PropertyValues<this>) {
     const before = changed.get('settings')
-    if (this.hasUpdated && changed.size === 1 && before && !moved(before, this.settings, this.field)) return false
+    if (this.hasUpdated && changed.size === 1 && before && !moved(before, this.settings, this.field)
+      && this.writtenFor(before)[this.field] === this.writtenDials[this.field]) return false
     return super.shouldUpdate(changed)
   }
   // The row draws its own marks, so it does not ask for the view's.

@@ -63,6 +63,11 @@ export class PanFordStudio extends InstrumentPanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
+    if (changed.has('scene') || changed.has('editVisit')) {
+      // A pitch preview queued by the previous scene must not play here.
+      clearTimeout(this.waiting)
+      this.waiting = 0
+    }
     this.followVolume('audioPanFord', this.stored.audioPanFord)
   }
   private get stored() { return this.base ?? this.settings }
@@ -132,9 +137,10 @@ export class PanFordStudio extends InstrumentPanel {
     if (cell.kind === 'knob') {
       const text = reading(key, s)
       return html`<div class=${cell.big ? 'cell big' : 'cell'} data-cell=${key} ?data-off=${off} ?inert=${off}>
-        <setting-face round .param=${key} .label=${label} .value=${s[key]} .base=${stored[key]} .text=${text} .paint=${paint} .hint=${cell.hint} ?picked=${picked === key}></setting-face>
+        <setting-face round .scene=${this.sliderVisit} ?disabled=${off} .param=${key} .label=${label} .value=${s[key]} .base=${stored[key]}
+          .text=${text} .paint=${paint} .hint=${cell.hint} ?picked=${picked === key}></setting-face>
         <div class="read" ?data-picked=${picked === key}><span>${label}</span>
-          <precise-value .param=${key} .label=${label} .value=${stored[key]} .text=${text}></precise-value></div>
+          <precise-value .scene=${this.sliderVisit} .param=${key} .label=${label} .value=${stored[key]} .text=${text}></precise-value></div>
       </div>`
     }
     if (cell.kind === 'strike') return html`<div class="cell" data-cell=${key}><button type="button" class="key strike" data-setting=${key}
@@ -170,7 +176,7 @@ export class PanFordStudio extends InstrumentPanel {
           ${streamOnly ? html`<small>Stream only</small>` : pulse}<span>Play ${note}</span></button>
         <div class="led"><span aria-hidden="true">L<br>R</span><stereo-meter compact bus="PanFord" label="PAN•FORD" .reader=${this.running ? this.meterLevels : undefined}></stereo-meter></div>
       </header>
-      <div class="rim"><phrase-glass .settings=${s} .base=${this.stored} .running=${!!this.running} .readVoice=${this.readVoice}
+      <div class="rim"><phrase-glass .scene=${this.sliderVisit} .settings=${s} .base=${this.stored} .running=${!!this.running} .readVoice=${this.readVoice}
         .watchVideo=${this.watchVideo} .camera=${this.camera} .status=${status} .picked=${this.picked}></phrase-glass></div>
       <div class="groups">${groups.map(({ name, cells }) => html`<section class=${name.toLowerCase()} aria-label=${name}><h3>${name}</h3>
         <div class="cells">${cells.map(cell => this.cell(cell))}</div></section>`)}</div>

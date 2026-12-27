@@ -179,6 +179,10 @@ export const lfoDials = {
   hold: ['Sustain time', 0, 16, 0.01, 's'],
   release: ['Release', 0.01, 8, 0.01, 's'],
 } as const
+// One definition for feedback scheduling and downstream-only destinations.
+export const modulationClocks: ReadonlySet<string> = new Set([
+  'tempo', ...channels.flatMap(id => Object.keys(lfoDials).map(key => key + id)),
+])
 export type LfoKey = `${keyof typeof lfoDials}${Channel}`
 export type LfoClock = { time: number; cycles: number[]; signals: number[]; triggers: number[] }
 export const initialClock: LfoClock = {

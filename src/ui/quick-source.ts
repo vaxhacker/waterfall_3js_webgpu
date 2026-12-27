@@ -7,6 +7,8 @@ import { editRoute, setConnection } from '../sim/routing'
 import { isPictureLane, pictureTarget, sceneSensors } from '../sim/scene-signals'
 import type { ChainLane, Parameter, Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
+import { controlAvailable } from './concealed'
+import { ControlScene } from './control-scene'
 import { emit, sidechainBankReady } from './events'
 import { newConnection, percent, signalName } from './input-routing'
 import { RoutePicker, type RouteChoice } from './route-picker'
@@ -51,7 +53,9 @@ class QuickSource extends LitElement {
     const base = chain?.base?.()
     if (!chain || !base || !assignable(key) || slideHolds(key,base) || slideIdles(key,base)) return
     const { mode, identity } = chain
-    const valid = () => this.param === key && chain.base?.() === base && sidechainBankReady(this)
+    const scene = ControlScene.find(this), visit = scene?.current
+    const valid = () => scene?.current === visit && this.param === key && chain.base?.() === base &&
+      controlAvailable(this) && sidechainBankReady(this)
     const commit = (patch: Partial<Settings>) => {
       if (valid()) emit(this,'tune',patch)
     }

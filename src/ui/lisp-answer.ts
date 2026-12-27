@@ -24,6 +24,7 @@ import styles from './styles/lisp-answer.css'
 import './thumbnail'
 
 interface Surroundings {
+  visit: object | undefined
   sceneName: string | undefined
   running: boolean
   readTime: (() => number) | undefined
@@ -34,6 +35,7 @@ interface Surroundings {
 /** The scene that all answers show, and the clock and the meters that some of
  * them read by themselves. */
 export class AnswerFeed extends SettingFeed implements Surroundings {
+  visit: object | undefined
   hostApp: StudioHost | undefined
   readonly panels = new Map<number, LispPanel>()
   sceneName: string | undefined
@@ -82,7 +84,7 @@ export class LispAnswer extends LitElement {
   private near = false
   private leave: (() => void) | undefined
   /** What the controls were drawn with last. */
-  private drawn: Pick<AnswerFeed, 'settings' | 'pins' | 'running' | 'meters'> | undefined
+  private drawn: Pick<AnswerFeed, 'settings' | 'base' | 'visit' | 'pins' | 'running' | 'meters'> | undefined
 
   constructor() {
     super()
@@ -136,8 +138,10 @@ export class LispAnswer extends LitElement {
   /** The scene moves on with every picture, and most of it is not in here. */
   private readonly follow = () => {
     const { drawn, feed } = this, before = drawn?.settings, now = feed.settings
-    if (!before || !now || drawn.pins !== feed.pins || drawn.running !== feed.running || drawn.meters !== feed.meters ||
-      this.lines.some(({ shown }) => shown && differs(shown, before, now))) this.requestUpdate()
+    const oldBase = drawn?.base, base = feed.base
+    if (!before || !now || drawn.visit !== feed.visit || drawn.pins !== feed.pins || drawn.running !== feed.running || drawn.meters !== feed.meters ||
+      this.lines.some(({ shown }) => shown && (differs(shown, before, now) ||
+        (oldBase && base && oldBase !== base && differs(shown, oldBase, base))))) this.requestUpdate()
   }
 
   /** The text is outside the controls, so that it is a part of the page around
@@ -167,7 +171,7 @@ export class LispAnswer extends LitElement {
   }
   private setting(field: Field, scene: Settings, name = lispName(field), call = () => settingCall(field, this.base[field]), color?: SceneColor) {
     return html`${this.name(name, call)}<div class="control">${color ? this.swatch(color, scene) : nothing}
-      <setting-row inline .field=${field} .settings=${scene} .pins=${this.feed.pins}></setting-row></div>`
+      <setting-row inline .field=${field} .editVisit=${this.feed.visit} .settings=${scene} .pins=${this.feed.pins}></setting-row></div>`
   }
   private swatch(color: SceneColor, scene: Settings) {
     return html`<color-plane folded .subject=${color.name} .hue=${scene[color.hue]} .saturation=${scene[color.saturation]} .lightness=${scene[color.lightness]}
@@ -185,7 +189,7 @@ export class LispAnswer extends LitElement {
   private strip(shown: Subject<'channel'>, scene: Settings) {
     const { feed } = this, own = wordingOf(shown)
     return html`${this.name(own?.name ?? shown.id, () => own?.call(this.base) ?? '')}<div class="strip">
-      <mix-strip horizontal role="group" aria-label=${own?.name ?? shown.id} .track=${shown.id} .settings=${scene} .base=${this.base} .scene=${feed.sceneName}
+      <mix-strip horizontal role="group" aria-label=${own?.name ?? shown.id} .track=${shown.id} .settings=${scene} .base=${this.base} .scene=${feed.visit ?? feed.sceneName}
         .reader=${feed.meters} .sampleRate=${feed.sampleRate} .playback=${!!feed.meters} .paused=${!feed.running}></mix-strip></div>`
   }
   private scene({ index }: Subject<'scene'>, { text, note, fill = '' }: Line) {
@@ -212,7 +216,7 @@ export class LispAnswer extends LitElement {
   }
   protected override render() {
     const { settings, pins, running, meters } = this.feed, scene = this.awake ? settings : undefined
-    this.drawn = { settings: scene, pins, running, meters }
+    this.drawn = { settings: scene, base: this.feed.base, visit: this.feed.visit, pins, running, meters }
     const colors = new Set<SceneColor>(), [first] = this.lines
     // The log around it would read every number aloud that moves.
     return html`<slot></slot>${scene ? html`<div class="answer" aria-live="off">${this.lines.map((line) => this.draw(line, scene, colors))}</div>`

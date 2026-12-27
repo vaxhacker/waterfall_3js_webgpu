@@ -52,7 +52,24 @@ export function followEQ(
 }
 
 type Path = ReturnType<typeof insertPath>
-type Fade = { path: Path; start: number; end: number; cancel(): void }
+// Sharing processors in opposite orders would create a Web Audio cycle.
+// Keep the common delays that stay in order with each other and the tanks.
+function retainedDelays(path: Path, order: Order, restartRoom: boolean, restartEcho: boolean) {
+  const kept: RackEffect[] = restartRoom ? ['BLKH0LE'] : ['Reverb', 'BLKH0LE']
+  return path.colors.filter(({ name, delay, unit }) => {
+    if (restartEcho && name === 'Dotted') return false
+    if (!delay || !order.includes(name)) return false
+    if (!(name === 'Dotted' ? unit.running : unit.processing)) return false
+    for (const other of kept) {
+      const from = path.order.indexOf(other), to = order.indexOf(other)
+      if (from >= 0 && to >= 0 && (from < path.order.indexOf(name)) !== (to < order.indexOf(name))) return false
+    }
+    kept.push(name)
+    return true
+  })
+}
+
+type Fade = { path: Path; warming: boolean; start: number; end: number; cancel(): void }
 
 // The mixer already supplies explicit stereo. Only untouched source
 // strips can start on a single unity wire. Keep the real rack once used
@@ -136,7 +153,7 @@ export function createInsert(
     fade.cancel()
     if (!keep) fade.path.close()
   }
-  function change(order: Order, stagger: boolean) {
+  function change(order: Order, stagger: boolean, s: InsertFrame) {
     // Coalesce edits to a path that has not played a single sample yet.
     // At most one pair can be audible, plus a single warming replacement.
     if (pending && ctx.currentTime < pending.start) {
@@ -145,6 +162,7 @@ export function createInsert(
       active.level.cancelScheduledValues(pending.start)
       active.reverb?.feed.cancelScheduledValues(pending.start)
       active.hole?.feed.cancelScheduledValues(pending.start)
+      for (const { delay } of active.colors) delay?.input.gain.cancelScheduledValues(pending.start)
       finish(pending, true)
       if (sameOrder(active.order, order)) {
         active.eq?.scope.monitor(solo)
@@ -152,13 +170,21 @@ export function createInsert(
         return active
       }
     }
-    // Sharing both wet processors across reversed routes would close a
-    // cycle during the crossfade. Keep the long tank, restart the short room.
-    const reversed = active?.hole && active.reverb && order.includes('BLKH0LE') && order.includes('Reverb') &&
-      (order.indexOf('BLKH0LE') < order.indexOf('Reverb')) !==
-      (active.order.indexOf('BLKH0LE') < active.order.indexOf('Reverb'))
+    // Sharing both sides of a reversal would close a Web Audio cycle.
+    const crossesRoom = (name: RackEffect) => active?.reverb && order.includes('Reverb') &&
+      order.includes(name) && active.order.includes(name) &&
+      (order.indexOf(name) < order.indexOf('Reverb')) !==
+      (active.order.indexOf(name) < active.order.indexOf('Reverb'))
+    const moveEcho = ctx.currentTime > 0 && crossesRoom('Dotted') &&
+      active?.colors.some(stage => stage.name === 'Dotted' && stage.unit.running)
+    const restartRoom = !!(crossesRoom('BLKH0LE') || moveEcho)
+    // A dry room needs no history. Once wet, the echo may already contain
+    // room output. Feeding that back into the room on each move amplifies
+    // repeats. Warm an independent pair while the old route still plays.
+    const fill = moveEcho && active ? active.echoWarmup(s) : 0
+    const keep = active && ctx.currentTime > 0 ? retainedDelays(active, order, restartRoom, fill > 0) : undefined
     const next = insertPath(id, order, source, destination, key, parallelInput, library,
-      reversed ? undefined : active?.reverb, active?.hole)
+      restartRoom ? undefined : active?.reverb, active?.hole, keep)
     next.eq?.scope.monitor(solo)
     const now = ctx.currentTime
     if (!active || now === 0) {
@@ -167,12 +193,17 @@ export function createInsert(
       if (next.reverb) next.reverb.feed.value = 1
       if (next.hole) next.hole.feed.value = 1
     } else {
-      const start = now + lead + warmup + (stagger ? transfer : 0)
+      const start = now + lead + warmup + fill + (stagger ? transfer : 0)
       const end = start + transfer
       crossfade(active.level, next.level, start, end)
-      if (active.reverb && next.reverb && !reversed) crossfade(active.reverb.feed, next.reverb.feed, start, end)
+      if (active.reverb && next.reverb && !restartRoom) crossfade(active.reverb.feed, next.reverb.feed, start, end)
       if (active.hole && next.hole) crossfade(active.hole.feed, next.hole.feed, start, end)
-      const fade: Fade = { path: active, start, end, cancel: atAudioTime(ctx, end, () => finish(fade)) }
+      for (const { unit, delay } of next.colors) {
+        if (!delay) continue
+        const prior = active.colors.find(stage => stage.unit === unit)?.delay
+        if (prior) crossfade(prior.input.gain, delay.input.gain, start, end)
+      }
+      const fade: Fade = { path: active, warming: fill > 0, start, end, cancel: atAudioTime(ctx, end, () => finish(fade)) }
       pending = fade
       fading.add(fade)
     }
@@ -197,11 +228,19 @@ export function createInsert(
       return
     }
     if (latestFlat) expand()
-    const path = active && sameOrder(active.order, order) ? active : change(order, stagger)
+    let path = active
+    if (!path) path = change(order, stagger, s)
+    else if (!sameOrder(path.order, order)) {
+      if (path.moveEQ(order, s, solo)) scope.refresh()
+      else path = change(order, stagger, s)
+    }
     if (fading.size) {
       for (const fade of fading) {
         if (ctx.currentTime >= fade.end) finish(fade)
-        else if (wait !== undefined) fade.path.align(wait)
+        else if (fade.warming && ctx.currentTime < fade.start) {
+          // Keep faders and bypass live during a beat-synced pre-delay.
+          fade.path.update(s, wait, open, parallel, area, loudness)
+        } else if (wait !== undefined) fade.path.align(wait)
       }
     }
     path.update(s, wait, open, parallel, area, loudness)

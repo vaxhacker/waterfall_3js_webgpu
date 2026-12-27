@@ -96,17 +96,31 @@ button, .actions button {
   transition: none;
 }
 button:disabled { color: #6e7882; cursor: default; }
-button[aria-expanded=true] {
+button[aria-expanded=true], .lead-in[aria-pressed=true] {
   background: var(--ink);
   color: var(--paper);
   box-shadow: inset 1px 1px #000;
 }
-header, .placement, .step, .append, .arrange, .file, .meta, .wait {
+header, .tour-title, .placement, .step, .append, .arrange, .file, .meta, .wait {
   display: flex;
   align-items: center;
   gap: 5px;
 }
 header { gap: 8px; }
+.tour-title { flex: 1; min-width: 0; }
+.lead-in { flex: none; min-height: 35px; }
+.lead-in-state {
+  min-width: 3em;
+  padding: 3px;
+  background: var(--ink);
+  color: var(--paper);
+  font: bold 11px var(--code);
+  text-transform: uppercase;
+}
+.lead-in[aria-pressed=true] .lead-in-state { background: var(--signal); color: var(--ink); }
+@media (pointer: coarse) {
+  .tour-title > * { min-height: 40px; }
+}
 .name { flex: 1; font: bold 16px var(--code); height: 35px; }
 .file { gap: 2px; }
 .file button { height: 34px; }
@@ -157,13 +171,16 @@ header { gap: 8px; }
   grid-template-columns: minmax(0,1fr) minmax(0,.94fr) minmax(0,1.16fr);
   gap: 5px;
   min-width: 0;
-  --panel: clamp(235px, 100dvh - 460px, 357px);
+  --panel: 357px;
   grid-auto-rows: var(--panel);
 }
 /* On a laptop the usual height would lay the window over the Pause button.
    This is the least that every panel fits into. */
 @media (height < 921px) {
-  .cue { --panel: clamp(235px, 100dvh - 460px, 338px); }
+  .cue { --panel: 338px; }
+}
+@media (min-width: 785px) and (max-height: 755px) {
+  .cue { --panel: clamp(274px, 100dvh - 460px, 338px); }
 }
 section {
   min-width: 0;
@@ -236,7 +253,7 @@ shot-controls, morph-controls { margin: 0; }
 /* The title and the follow action share a line while both are short. */
 .ends { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .ends > * { padding: 3px 3px 6px; }
-tour-intro { flex: 99 1 540px; }
+tour-intro { flex: 99 1 220px; }
 follow-action { flex: 1 1 auto; }
 tour-intro[open], follow-action.long { flex-basis: 100%; }
 .hold input { font: bold var(--timer-size, 16px) var(--code); width: 100%; color: var(--selection); padding-inline: var(--timer-pad, 6px); }
@@ -279,16 +296,15 @@ textarea { font: 13px/1.5 var(--code); height: clamp(150px,52dvh,495px); resize:
 }
 button:active:enabled { box-shadow: var(--sunken); }
 @container editor (width < 925px) {
-  .actions { flex-basis: 340px; }
   .placement { gap: 5px; }
   .placement button { padding-inline: 7px; }
   .level { grid-template-columns: minmax(0,1fr); }
   .timing { --timer-pad: 4px; --timer-size: 14px; }
+  header { flex-wrap: wrap; gap: 4px; }
+  .tour-title { min-width: 40%; }
+  .actions { flex-basis: 100%; }
 }
 @container editor (width < 787px) {
-  header { flex-wrap: wrap; gap: 4px; }
-  .name { min-width: 40%; }
-  .actions { flex-basis: 100%; }
   .placement { display: grid; grid-template-columns: auto minmax(0,1fr) auto; }
   .scene-name { grid-column: span 2; }
   .arrange { grid-column: span 2; }
@@ -297,7 +313,7 @@ button:active:enabled { box-shadow: var(--sunken); }
 }
 @container editor (width < 535px) {
   .desk { padding: 4px; }
-  .name { flex-basis: 100%; }
+  .tour-title { flex-basis: 100%; }
   .file { width: 100%; }
   .file button { flex: auto; }
   .file :where(button:nth-last-child(-n+2)) { flex: .7; }
@@ -306,7 +322,7 @@ button:active:enabled { box-shadow: var(--sunken); }
   .timing { grid-row: 1; }
   .cue:has(.monitor:not([hidden])) > .shot { visibility: visible; }
   .cue:has(.monitor:not([hidden])) > .timing { visibility: hidden; }
-  .shape { grid-column: auto; }
+  .shape { grid-column: auto; grid-row: 2; }
   .placement { grid-template-columns: auto minmax(0,1fr); gap: 4px; }
   .scene-name { grid-column: auto; font-size: 12px; }
   .placement button { padding-inline: 5px; }
@@ -334,21 +350,12 @@ button:active:enabled { box-shadow: var(--sunken); }
   .cue { --panel: 420px; }
   .meta { min-height: 36px; }
 }
-@container editor (width >= 787px) {
-  .cue[data-video] { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
+.shape { --morph-scope: clamp(34px, var(--panel) - 295px, 83px); }
+.shape > select {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 600;
 }
-dialog {
-  width: min(740px, 100dvw - 16px);
-  max-width: none;
-  max-height: calc(100dvh - 16px);
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: #19242f;
-  box-shadow: 0 12px 44px #0009;
-  overscroll-behavior: contain;
-}
-dialog::backdrop { background: #060d1c99; }
 
 /* The keyboard surrounds a single backlit sequence display. The alternate
    desktops supply their own keycaps and screen colors above. */
@@ -395,7 +402,7 @@ dialog::backdrop { background: #060d1c99; }
     }
     button:disabled { color: #656971; }
     button:enabled:hover { background: #f9f6e8; color: #0b3349; }
-    button:enabled:active, button[aria-expanded=true] {
+    button:enabled:active, button[aria-expanded=true], .lead-in[aria-pressed=true] {
       background: #1c3543;
       color: #d3f5ec;
       box-shadow: var(--sunken);

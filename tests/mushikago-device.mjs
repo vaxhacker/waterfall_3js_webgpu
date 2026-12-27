@@ -1,4 +1,5 @@
 import { checkSidechain } from './sidechain-controls.mjs'
+import { withSoundRoute } from './sound-route.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -153,6 +154,18 @@ export async function checkMushikago(page) {
     await count.press('ArrowUp')
     assert.equal(await value('audioCricketCount'), 2)
     assert.equal(await marks.count(), 2)
+    await withSoundRoute(host, 'audioCricketCount', 5 / 17, {}, async ({ read, unlink }) => {
+      assert.deepEqual(await read(), [2, 7])
+      for (const [control, arrow, saved] of [[count, 'Shift+ArrowUp', 3], [dial('Voices'), 'ArrowRight', 4]]) {
+        await control.press(arrow)
+        assert.deepEqual(await read(), [saved, saved + 5])
+        assert.equal(await count.inputValue(), String(saved))
+        assert.equal(await dial('Voices').inputValue(), String(saved))
+        assert.equal(await marks.count(), saved + 5)
+      }
+      await unlink()
+      assert.equal(await marks.count(), 4)
+    })
     await stroke.press('Home')
     await stroke.scrollIntoViewIfNeeded()
     const rail = await stroke.boundingBox()
@@ -198,7 +211,9 @@ export async function checkMushikago(page) {
       [{ audioLevel: 25, audioMixCricketsMute: 1 }, /muted/],
       [{ audioMixCricketsMute: 0, audioMixBirdsSolo: 1 }, /Another strip/],
       [{ audioMixBirdsSolo: 0, audioTapeASolo: 1 }, /Return/],
-      [{ audioTapeASolo: 0, audioMixCricketsDry: -60 }, /Dry off/],
+      [{ audioTapeASolo: 0, audioMixCricketsDry: -60 }, /Dry off · via B/],
+      [{ audioTapeBMute: 1 }, /Return B off/],
+      [{ audioTapeBMute: 0, audioMixCricketsTapeB: -60 }, /Dry and sends off/],
       [{ audioMixCricketsDry: 0 }, /upcoming chirps/],
     ]) {
       await patch(state)
