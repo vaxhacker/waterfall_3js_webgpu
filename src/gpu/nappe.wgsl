@@ -10,19 +10,6 @@ fn waterSection(t:f32,discharge:f32)->vec2f{
   return vec2f(core,select(0.,spread/max(.000001,core+spread),discharge>0.));
 }
 
-// A single bilinear comparison suits beads smaller than one shadow texel.
-// A billow evaluates the same test across its face, so it can pass through
-// a shaft of sunlight without its entire silhouette flashing on and off.
-fn sprayLight(p:vec3f)->f32{
-  if(g.detail.w==0.){return 1.;}
-  let q=g.light*vec4f(p,1.);
-  let uv=q.xy*vec2f(.5,-.5)+.5;
-  let edge=min(uv,1.-uv);
-  if(q.z<=0.||q.z>=1.||min(edge.x,edge.y)<=0.){return 1.;}
-  let s=textureSampleCompareLevel(shadowDepth,shadowFilter,uv,q.z-.001);
-  return mix(1.,s,(1.-g.ambient.y)*smoothstep(.001,.054,min(edge.x,edge.y)))*mix(1.,canopyLight(p),1.-g.ambient.y);
-}
-
 // Direct glints still see the sharp shadow. Bubbles intercept light
 // from a volume around the point, so use a wider receiver for diffuse
 // scattering. Four single samples keep the cost to one extra tent filter.

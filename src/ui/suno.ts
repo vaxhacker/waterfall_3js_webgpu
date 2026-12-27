@@ -43,6 +43,7 @@ class SunoStudio extends LivePanel {
             ${this.field('sunHalo', 'Sun halo', true)}
           </div>
           ${this.field('shafts', 'Sunbeams')}
+          ${this.field('sunColumns')}
           ${this.field('ambient')}
           ${this.field('starlight')}
           ${this.control('shadows')}

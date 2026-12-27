@@ -388,6 +388,7 @@ const synonyms: Partial<Record<Field, string>> = {
   penumbra: 'world celestial light',
   starlight: 'world celestial light',
   ambient: 'world celestial light',
+  sunColumns: 'volumetric sunlight pillars sun shafts god rays dust motes scattering',
   shafts: 'world celestial light sun solar god rays sunshine light shafts render light texture',
   moonShafts: 'world celestial light lunar moonlight moon beams moon shafts rays moonbeamz',
   moonGlint: 'moonbeamz lunar moonlight reflection specular silver water',

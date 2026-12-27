@@ -8,6 +8,12 @@ Open **Apps → DRYFT** to see your scene’s active particles swirl together in
 
 **Full vat** hides the controls and fills the DRYFT window with the glass. Press **Show mixer** or **Escape** to bring them back. The currents follow the scene clock and stay still when paused. Opening DRYFT and hiding the controls leave your scene unchanged.
 
+## Dust in sunlight
+
+In **Golden Hour**, open **Presets → Cathedral light**. The grains drift across the beams and brighten in direct light. Try **Pollen → Glint** for brighter sparks or lower **Pollen** to thin the dust. The same shafts catch ash, glitter and water droplets.
+
+In **Apps → SunO)))**, adjust **Sun columns** to change the strength or set it to zero to leave only the particles. **Reset** in DRYFT clears the dust and leaves the lighting alone. In **Orrery**, raise the sun toward 75° for nearly upright columns or lower it for long slanting rays. The columns need sunlight and fade as storm clouds close in.
+
 ## Placement
 
 Drag the named handles in the vat. **Fog** moves the bank across the ground. **Mist** shapes the spray where the waterfall lands. **Embers** shapes the flight of sparks and ash from the fire. Press a handle or tube to focus on one layer and see what each direction changes.

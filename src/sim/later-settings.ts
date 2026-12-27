@@ -68,4 +68,5 @@ export const laterDefaults = {
   audioBreakKit: 0,
   ...fittedLandscape,
   floorErosion, seasonStrength, seasonLength, debrisRate,
+  sunColumns: 0,
 }

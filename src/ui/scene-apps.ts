@@ -159,7 +159,7 @@ export const sceneApps = [
       return layers ? (layers === 1 ? '1 layer' : `${layers} layers`) : ''
     },
     words:
-      'drift dryft ether vat particles fog mist haze ash embers cinders pollen fireflies insects gnats glitter flakes motes dust atmosphere vapor vapour plume etherite smoke dusty foggy',
+      'drift dryft cathedral light ether vat particles fog mist haze ash embers cinders pollen fireflies insects gnats glitter flakes motes dust atmosphere vapor vapour plume etherite smoke dusty foggy',
     glyph: 'M8 2h8M9 2v3Q4 8 4 13v8h16v-8q0-5-5-8V2M7 17q2.5-2.5 5 0t5 0M8 13h.1m4-3h.1m3 3h.1',
     tags: ['nature', 'fog', 'particles'],
     use: 'Mix fog, mist, ash, embers, pollen, fireflies and glitter in the ether vat.',
@@ -246,7 +246,7 @@ export const sceneApps = [
     needs: ['live', 'running', 'readTime'],
     active: (s) => (s.sunlight ? s.sky : ''),
     words:
-      'suno sun solar sunlight lighting lightmap light map shafts beams shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion sunrise sunset morning time of day lights',
+      'suno sun solar sunlight lighting lightmap light map shafts beams god rays volumetric columns shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion sunrise sunset morning time of day lights',
     glyph:
       'M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M6 11v.3m4-.3v.3M6 14q2 2 4 0M8 2v2m0 16v2M1 5l1.5 1.5M1 19l1.5-1.5M15 7q4 5 0 10M18 4q7 8 0 16',
     tags: ['sky', 'light', 'sun'],

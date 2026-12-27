@@ -15,6 +15,8 @@ test('only bloom and halation need highlight filtering, shafts use the shared de
   }
   try {
     assert.deepEqual(draw({}), [])
+    assert.deepEqual(draw({ sunColumns: 135, sunlight: 0 }), [])
+    assert.deepEqual(draw({ sunColumns: 135, sunlight: 1 }), ['bloomFS'])
     assert.deepEqual(draw({ shafts: 40 }), ['bloomFS'])
     assert.equal(renderer.images.horizontalGlow, undefined)
     assert.deepEqual(draw({ bloom: 33 }), glow)
@@ -36,7 +38,7 @@ test('only bloom and halation need highlight filtering, shafts use the shared de
 
 // Place a single HDR glint at each of the 16 possible offsets in a 4 × 4 tile.
 // The gold satellites used to leave detached copies when they crossed the sky.
-test('tiny highlights light every position evenly and fade without secondary peaks',
+test('the glow pass spreads tiny highlights evenly and clips sun columns to visible, sunlit air',
   { skip: !process.env.CASCADE_DAWN }, async () => {
     const { gpu, globals } = nativeGpu()
     const { GPUTextureUsage: T, GPUBufferUsage: B, GPUMapMode } = globals
@@ -75,7 +77,9 @@ test('tiny highlights light every position evenly and fade without secondary pea
           layout: pipeline.getBindGroupLayout(slot),
           entries: Object.entries(resources).map(([binding, resource]) => ({ binding: Number(binding), resource })),
         })
-        const frame = group(0, { 0: { buffer: uniforms }, 2: sampler, ...(index === 2 && { 1: blank }) })
+        const frame = group(0, { 0: { buffer: uniforms }, 2: sampler, ...(index === 2 && {
+          1: blank, 3: depth, 4: device.createSampler({ compare: 'less-equal' }),
+        }) })
         const inputs = group(1, { 0: [image, a, b][index].createView(),
           ...(index === 0 && { 5: blank, 6: blank, 7: blank }), ...(index === 2 && { 1: depth }) })
         const view = [a, b, a][index].createView()
@@ -118,6 +122,26 @@ test('tiny highlights light every position evenly and fade without secondary pea
       }
       globalSpan(values, 'coverage')[0] = 1 // No material sends bloom.
       assert.ok((await measure()).every(value => value === 0))
+
+      // Aim horizontally through the openings with the sun directly overhead.
+      // The blank depth texture returns zero. Translate the corresponding
+      // plane from behind the pillars to just in front of the eye.
+      globalSpan(values, 'optics')[1] = 0
+      globalSpan(values, 'transport')[2] = 1
+      globalSpan(values, 'eye').set([0, 2.4, 10])
+      globalSpan(values, 'sun')[1] = 1
+      const inv = globalSpan(values, 'inv')
+      inv.set([8, 0, 0, 0, 0, 4, 0, 0, 0, 0, 1, 0, 0, 2.4, -4, 1])
+      const beams = await measure()
+      assert.ok(beams.every(v => v < 0x7c00), 'finite sunlight')
+      const row = Array.from({ length: n }, (_, x) => beams[4 * (n * (n / 2) + x)])
+      assert.ok(row.some(v => v > 0x3000) && row.includes(0), 'bright shafts separated by shade')
+      inv[14] = 9.5
+      assert.ok((await measure()).every(v => v === 0), 'near surface cuts off the shafts')
+      inv[14] = -4
+      globalSpan(values, 'detail')[3] = 1
+      globalSpan(values, 'light')[14] = .5
+      assert.ok((await measure()).every(v => v === 0), 'no sunlight behind an opaque caster')
     } finally {
       renderer.destroy()
       maps.destroy()
