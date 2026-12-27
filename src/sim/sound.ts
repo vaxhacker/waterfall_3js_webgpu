@@ -140,6 +140,7 @@ export class FallsAudio {
     return this.studio?.ctx.sampleRate ?? 48000
   }
   readonly readTick = (surface?: Settings) => this.state === 'running' ? this.studio?.readTick(surface) : undefined
+  readonly readPulse = (surface?: Settings) => this.state === 'running' ? this.studio?.readPulse(surface) : undefined
   readonly readStep = () => (this.state === 'running' ? (this.studio?.readStep() ?? -1) : -1)
   get output() {
     return this.studio?.output

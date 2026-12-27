@@ -298,16 +298,18 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
 
   /** Each score follower samples the same pulse clock as the notes it
    * follows. Unscoped transport displays keep following the audible lead. */
-  readonly readTick = (surface?: Settings) => {
+  private scoreVoice(surface?: Settings) {
     const p = this.passage
     if (surface && p?.opened && p.kind !== 'cut' && !p.brief) {
       if (sameControls(surface, p.from) || (this.first && sameControls(surface, this.first.settings)))
-        return this.voices[this.active]?.readTick()
+        return this.voices[this.active]
       if (sameControls(surface, p.to) || (this.second && sameControls(surface, this.second.settings)))
-        return this.voices[this.other]?.readTick()
+        return this.voices[this.other]
     }
-    return this.lead?.readTick()
+    return this.lead
   }
+  readonly readTick = (surface?: Settings) => this.scoreVoice(surface)?.readTick()
+  readonly readPulse = (surface?: Settings) => this.scoreVoice(surface)?.readPulse()
   readonly readStep = () => this.lead?.readStep() ?? -1
   readonly readVoice = (id: MonitoredVoice) => !this.quiet ? this.lead?.readVoice(id) : undefined
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {

@@ -660,6 +660,47 @@ test('each score follower reads its own played tempo across a swap and a midpoin
   assert.equal(audio.readTick(slow), audio.forSlot(mix.slot('B')).readTick())
 })
 
+test('score history keeps both played clocks across a tempo edit and anchors a catch-up frame once', t => {
+  const { ctx, mixer, run } = desk(t)
+  const first = { ...m.defaults, ...silent, audioTempo: 100 }
+  const mix = new m.Crossfader({ index: 0, settings: first }, 1)
+  const a = mix.slot('A'), b = mix.slot('B')
+  b.settings = { ...first, audioTempo: 150 }
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  mix.seek(.25)
+  run(1.08, first, mix)
+  // The faster deck has queued a pair at the old tempo. Read that pair
+  // while it plays, then look it up again once the slower tempo is audible.
+  b.settings = { ...b.settings, audioTempo: 75 }
+  run(.2, first, mix)
+  const then = ctx.currentTime
+  const beforeA = audio.forSlot(a).readTick(), beforeB = audio.forSlot(b).readTick()
+  assert.ok(beforeB > beforeA && beforeA > 0)
+  mix.seek(.75)
+  mix.swap()
+  run(.32, first, mix)
+  const ago = ctx.currentTime - then
+  const left = audio.readPulse(a.settings), right = audio.readPulse(b.settings)
+  assert.equal(left(ago), beforeA)
+  assert.equal(right(ago), beforeB)
+  assert.equal(audio.readPulse()(ago), beforeB, 'the unscoped reader follows the new lead')
+  const now = audio.readTick(b.settings)
+  assert.equal(right(0), now)
+  assert.ok(Math.abs(now - right(.04) - .04 * b.settings.audioTempo / 15) < 1e-8, 'the new tempo is playing')
+  assert.ok(now - beforeB > ago * b.settings.audioTempo / 15 + .1, 'the old beats ran faster than the final tempo')
+  assert.equal(right(3), undefined, 'outside the retained history')
+  run(.04, first, mix)
+  assert.ok(audio.readTick(b.settings) > now)
+  assert.equal(right(0), now, 'the same reader does not drift as time advances')
+  ctx.state = 'suspended'
+  assert.equal(audio.readPulse(a.settings), undefined)
+  ctx.state = 'running'
+  mixer.silence()
+  assert.equal(audio.readPulse(b.settings), undefined)
+})
+
 test('a scene is heard at its own pace beside another one, and the arriving one of a tour as it is seen', t => {
   const a = { ...m.defaults, ...silent }, b = { ...a, audioRoar: a.audioRoar + 9 }, asked = new Map()
   const { mixer, run } = desk(t, (base, _other, beside) => { asked.set(base, beside); return undefined })

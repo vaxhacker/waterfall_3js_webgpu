@@ -677,6 +677,13 @@ export function createStudio(
     breakEntry: (next: SoundScene) => timer === undefined ? undefined : infinityEntry(timeline, ctx.currentTime, design, next),
     readStep: () => timer === undefined ? -1 : timeline.stepAt(ctx.currentTime),
     readTick: () => timer === undefined ? undefined : timeline.at(ctx.currentTime),
+    // A control frame can catch up several ticks. Measure all their ages
+    // from one instant, even as the audio context advances during the loop.
+    readPulse() {
+      if (timer === undefined) return undefined
+      const anchor = ctx.currentTime
+      return (secondsAgo: number) => timeline.at(anchor - secondsAgo)
+    },
     meterLevels,
     eqScope: master.scope,
     spectrum: mixer.spectrum,
