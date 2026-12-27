@@ -9,13 +9,18 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises'
 import { deflateSync } from 'node:zlib'
 import { build } from 'esbuild'
-import { fallBox, fallProfile } from './fall-profile.mjs'
+import { fallBox, fallProfile, fallScene } from './fall-profile.mjs'
 
 const opt = (key, fallback) =>
   process.argv.find((x) => x.startsWith('--' + key + '='))?.slice(key.length + 3) ?? fallback
 const width = Number(opt('width', '640'))
 assert.ok(width % 64 === 0 && width >= 128 && width <= 4096, 'Use a width divisible by 64 in [128,4096]')
 const watchFall = process.argv.includes('--fall-motion')
+const sceneName = opt('scene')
+if (sceneName !== undefined) {
+  assert.ok(watchFall && !process.argv.includes('--showcase') && opt('indices') === undefined,
+    'Use --scene=Title with --fall-motion instead of --indices')
+}
 const landscape = (width * 9) / 16
 const height = watchFall ? Number(opt('height', landscape)) : landscape
 assert.ok(Number.isInteger(height) && height >= 72 && height <= 4096, 'Use a height in [72,4096]')
@@ -59,7 +64,7 @@ async function bundle() {
       export { beds } from './src/sim/setting-options'
       export { texturePrograms } from './src/sim/texture-programs'
       export { reliefZoom } from './src/sim/reliefs'
-      export { presetIndex, formerScene } from './src/sim/config'
+      export { presetIndex, formerScene, restorePatch } from './src/sim/config'
       export { cinematicShots } from './src/sim/cinematic-shots'
       export { GeometryBudget, standardGeometry, cinematicDefaults } from './src/sim/geometry-detail'
       export { stocks, demos } from './src/sim/settings'
@@ -534,10 +539,10 @@ async function review(m, device, indices, variations) {
     for (const index of indices) {
       const comparison = {}
       for (const variant of variations) {
-        const title = m.presets[index].name
+        const title = selected?.title ?? m.presets[index].name
         const label =
           String(index).padStart(3, '0') + (variant === 'base' ? '' : '-' + variant.replace(':', '_'))
-        const s = { ...bank(m, m.preset(index), variant), quality }
+        const s = { ...bank(m, selected?.settings ?? m.preset(index), variant), quality }
         const t = performance.now()
         const shot = await expose(m, device, renderer, output, readback, s, label, comparison)
         const elapsed = (performance.now() - t) / 1000
@@ -560,15 +565,16 @@ async function review(m, device, indices, variations) {
 }
 
 const m = await bundle()
-const indices = range(opt('indices', lowStudy ? '0,73,28,235,297,362,33,80' : '0'), m.presets.length)
+const selected = sceneName === undefined ? undefined : fallScene(m, sceneName)
+const indices = selected ? [selected.index] : range(opt('indices', lowStudy ? '0,73,28,235,297,362,33,80' : '0'), m.presets.length)
 const variations = opt('variations', 'base').split(',')
 if (listOnly) {
   if (showcase) {
     for (const { name, scene } of m.cinematicShots) console.log(name, scene)
   } else {
     for (const i of indices) {
-      for (const v of variations) bank(m, m.preset(i), v)
-      console.log(i, m.presets[i].name, variations.length)
+      for (const v of variations) bank(m, selected?.settings ?? m.preset(i), v)
+      console.log(i, selected?.title ?? m.presets[i].name, variations.length)
     }
   }
 } else {

@@ -24,7 +24,7 @@ A single frame can hide a stripe that hangs in the same place for the whole drop
 node tests/gallery-native.mjs --fall-motion --indices=0 --width=768 --tag=opening-day
 node tests/gallery-native.mjs --fall-motion --indices=0 --width=384 --height=832 --tag=opening-phone
 node tests/gallery-native.mjs --fall-motion --indices=0 --width=384 --height=832 --box=.33,.21,.47,.64 --lean=.08 --tag=slit
-node tests/gallery-native.mjs --fall-motion --indices=61 --width=768 --box=.26,.89,.57,.97 --tilt=-.17 --tag=basin
+node tests/gallery-native.mjs --fall-motion --scene="Fault Line" --width=768 --box=.26,.89,.57,.97 --tilt=-.17 --tag=basin
 ```
 
 Each run fixes the camera, disables film grain and lets five frames settle. It samples 36 frames at 30 fps unless you set `--frames`. Open the first, middle and last images together, for example `.cache/review-opening-day/000-first.png`, `000-middle.png` and `000.png`. Repeat with a new tag after the change. Match the title, settings, device, renderer, resolution, camera and frame count on both sides. Check the scene name if the catalog changed.
@@ -35,7 +35,7 @@ Read `picture.bands` in the adjacent JSON file. The numbers use brightness from 
 
 Follow a thin diagonal line with `--lean`. This shifts the bottom of the measurement box by a fraction of the frame width. The example moves it about 31 pixels to the right. Negative values move left. The report records that distance in pixels as `shiftX`. The saved pictures and full-frame comparison stay unchanged.
 
-For a sloping waterline use `--tilt` instead. The right edge moves vertically by a fraction of the image height. A negative value moves it up. The basin example shows the crop for a 768 × 432 opening view of Fault Line in 1.15.0. Find the crease in your own shot first and adjust the box and angle for that camera. The JSON records the actual offsets in pixels as `shiftX` and `shiftY`.
+For a sloping waterline use `--tilt` instead. The right edge moves vertically by a fraction of the image height. A negative value moves it up. The basin example uses the 768 × 432 crop from Fault Line in 1.15.0. Use the title to restore its saved camera and molten lake. The old bookmark opens Caldera and index 61 now selects The Great Red Spot. Find the crease in your own shot first and adjust the box and angle for that camera. The JSON records the actual offsets in pixels as `shiftX` and `shiftY`.
 
 - `columnDip` measures the darkest narrow slit relative to the lighter water on both sides. `rowDip` looks for a dark horizontal cut. The shoulders lie a tenth of the box width or height away. Check the same box and lean before and after a change.
 - `columnRms` measures persistent vertical stripes. `rowRms` measures horizontal bands. They measure local contrast after averaging the sequence, so a passing clump has less influence than a fixed line.

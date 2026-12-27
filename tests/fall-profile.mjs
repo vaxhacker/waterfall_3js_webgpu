@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 
+// Gallery positions change. For retired titles, study the saved scene
+// at the original camera, even though its bookmark now opens a successor.
+export function fallScene(m, title) {
+  const index = m.presetIndex(title)
+  assert.ok(index >= 0, 'Unknown fall scene ' + title)
+  const settings = m.formerScene(title)
+    ? m.restorePatch(index, {}, () => Error('Invalid fall scene ' + title), title)
+    : m.preset(index)
+  return { index, title, settings }
+}
+
 // Compute this on the image averaged over time. A passing clump leaves a
 // much smaller mark than a stripe that stays put through the whole drop.
 // Local contrast removes slow changes in light from one bank to the other.

@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { sanctuary115 } from './fixtures/sanctuary-115.mjs'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { build } from 'esbuild'
+import { fallScene } from './fall-profile.mjs'
 import { savedControls } from './fixtures/scene.mjs'
 
 const { outputFiles } = await build({
@@ -14,7 +15,7 @@ const { outputFiles } = await build({
       export { pasteSize } from './src/ui/snapshot'
       export { beginCopy } from './src/ui/clipboard'
       export { looks, preset, presets, controls, defaults } from './src/sim/settings'
-      export { formerScene, previousTitles, renamedScenes, readTourPatch, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
+      export { presetIndex, restorePatch, formerScene, previousTitles, renamedScenes, readTourPatch, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
       export { presetURL, readShare, readTour, shareURL, tourURL } from './src/sim/share'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { cue, saveTour, tourShelf } from './src/sim/tours'
@@ -42,7 +43,7 @@ const { outputFiles } = await build({
 const {
   adjustLip, lipLayouts, lipName, readLipPlan, pasteSize, beginCopy, looks, preset, readTourPatch, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, presetURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
-  smartLipPlan,
+  smartLipPlan, presetIndex, restorePatch,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -251,6 +252,19 @@ test('300% Electronica keeps old scene and tour bookmarks and named custom cues'
   }))
   assert.equal(saved.cues[0].scene, current)
   assert.equal(saved.name, 'Local test')
+})
+
+test('fall review finds the original Fault Line camera and lava after the gallery changes', () => {
+  const model = { presetIndex, formerScene, preset, restorePatch }
+  const fault = fallScene(model, 'Fault Line')
+  assert.equal(presets[fault.index].name, 'Caldera')
+  assert.equal(fault.title, 'Fault Line')
+  assert.equal(fault.settings.liquid, 'Magma')
+  assert.equal(fault.settings.pattern, 'Origami')
+  for (const key of ['frameX', 'frameY', 'frameZ', 'frameYaw', 'framePitch', 'frameRadius'])
+    assert.equal(fault.settings[key], formerSettings['Fault Line'][key], key)
+  assert.deepEqual(fallScene(model, 'Hidden Sanctuary').settings, preset(presetIndex('Hidden Sanctuary')))
+  assert.throws(() => fallScene(model, 'Unknown fall'), /Unknown fall scene/)
 })
 
 test('links and saved tours with a scene that was taken out open the one that took its place', async () => {
