@@ -124,21 +124,27 @@ export function workerReport(output, pattern, emit) {
   }
   const counts = {}
   let finished = false
-  for (const line of large ? tapResults(output) : shown.split('\n')) {
-    if (pattern && /^ok .* # SKIP test name does not match pattern$/.test(line)) {
-      filtered++
-      continue
-    }
-    if (/^# duration_ms [\d.]+$/.test(line)) finished = true
+  const lines = large ? undefined : shown.split('\n')
+  const summary = /^# (tests|suites|pass|fail|cancelled|skipped|todo) (\d+)$/
+  const duration = /^# duration_ms [\d.]+$/
+  const unselected = line => pattern && /^ok .* # SKIP test name does not match pattern$/.test(line)
+  for (const line of lines ?? tapResults(output)) {
+    if (unselected(line)) filtered++
+    else if (duration.test(line)) finished = true
     else {
-      const [, name, value] = line.match(/^# (tests|suites|pass|fail|cancelled|skipped|todo) (\d+)$/) ?? []
+      const [, name, value] = summary.exec(line) ?? []
       if (name) counts[name] = Number(value)
-      else if (line && !/^(TAP version 13|1\.\.\d+)$/.test(line)) emit(line)
     }
   }
-  if (!finished || !(counts.tests >= filtered && counts.skipped >= filtered)) return
   counts.tests -= filtered
   counts.skipped -= filtered
-  if (counts.pass + counts.fail + counts.skipped + counts.cancelled + counts.todo !== counts.tests) return
-  return counts
+  const complete = finished && counts.tests >= 0 && counts.skipped >= 0 &&
+    counts.pass + counts.fail + counts.skipped + counts.cancelled + counts.todo === counts.tests
+  // Print results only after the complete footer validates them. Reread a
+  // large spill file instead of keeping unbounded failure output in memory.
+  for (const line of lines ?? tapResults(output)) {
+    if (!line || unselected(line) || summary.test(line) || duration.test(line) || /^(TAP version 13|1\.\.\d+)$/.test(line)) continue
+    emit(complete ? line : '# Incomplete report · ' + line)
+  }
+  return complete ? counts : undefined
 }

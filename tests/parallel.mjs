@@ -15,7 +15,33 @@ requireTestSlot()
 
 const totals = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
 const running = new Set()
-let results = 0
+let results = 0, interrupted = false
+
+// A signal sent to the scheduler alone is not forwarded by Node. Keep
+// the reservation until every running child has closed, in either mode.
+function terminateWorkers(signal) {
+  for (const child of running) {
+    if (child.exitCode === null && child.signalCode === null) child.kill(signal)
+  }
+}
+
+function stop(code) {
+  if (interrupted) return
+  interrupted = true
+  process.exitCode = code
+  terminateWorkers('SIGTERM')
+  // A worker may be stuck in native code or handle SIGTERM itself.
+  // Bound the grace period and target only our own unclosed children.
+  setTimeout(() => terminateWorkers('SIGKILL'), 3000).unref()
+}
+
+function supervise() {
+  const parent = process.ppid
+  setInterval(() => process.ppid === parent || stop(1), 500).unref()
+  process.on('SIGTERM', () => stop(143))
+  process.on('SIGINT', () => stop(130))
+  process.on('exit', () => terminateWorkers('SIGTERM'))
+}
 
 const failures = () => totals.fail + totals.cancelled
 
@@ -43,6 +69,7 @@ function entryScript(files, shared = files.length > 1) {
 }
 
 async function runJob(job) {
+  if (interrupted) return
   const child = spawn(process.execPath, [
     ...process.execArgv, '--test-reporter=tap', ...(job.pattern ? [`--test-name-pattern=${job.pattern}`] : []),
     '--input-type=module', '--eval', entryScript(job.files),
@@ -57,18 +84,13 @@ async function runJob(job) {
   })
   const [output, [code, signal]] = await Promise.all([readTap(progress), once(child, 'close')])
   running.delete(child)
+  if (interrupted) return
   console.log(`# Worker ${child.pid} finished in ${Math.round(performance.now() - start)} ms`)
   report(job, output, code, signal)
 }
 
 async function runEntry(entry) {
   const start = performance.now()
-  const parent = process.ppid
-  // The entry waits without handling signals. Stop when it is gone.
-  setInterval(() => process.ppid === parent || process.exit(1), 500).unref()
-  process.on('exit', () => {
-    for (const child of running) child.kill()
-  })
   const native = entry === '--gpu'
   const budget = limitTestCores()
   const processes = native ? gpuLanes() : budget
@@ -77,11 +99,31 @@ async function runEntry(entry) {
     : entry === '--cpu' ? await cpuPlan(rest, processes) : await testPlan(entry, processes)
   console.log('TAP version 13')
   await runJobs(together, processes, runJob)
+  if (interrupted) return
   await runJobs(alone, 1, runJob)
+  if (interrupted) return
   console.log(`1..${results}`)
   for (const [name, count] of Object.entries(totals)) console.log(`# ${name} ${count}`)
   console.log(`# duration_ms ${performance.now() - start}`)
   process.exitCode = failures() ? 1 : 0
+}
+
+// Native and browser environments own their devices. Preserve the
+// separate serial processes even when a preceding group has failed.
+async function runSerial(entries) {
+  if (!entries.length) throw Error('No CPU suites specified')
+  limitTestCores()
+  for (const group of entries) {
+    if (interrupted) return
+    const script = entryScript([group], !group.endsWith('.test.mjs'))
+    const child = spawn(process.execPath, [
+      ...process.execArgv, '--input-type=module', '--eval', script,
+    ], { stdio: 'inherit' })
+    running.add(child)
+    const [status] = await once(child, 'close')
+    running.delete(child)
+    if (!interrupted && status !== 0) process.exitCode = status ?? 1
+  }
 }
 
 const self = fileURLToPath(import.meta.url)
@@ -89,21 +131,14 @@ const [, program, entry] = process.argv
 const { NODE_TEST_CONTEXT, CASCADE_DAWN, CASCADE_AUDIO_BROWSER } = process.env
 const inTurn = NODE_TEST_CONTEXT || CASCADE_DAWN || CASCADE_AUDIO_BROWSER || process.execArgv.some((flag) => flag.startsWith('--test'))
 if (program === self) {
-  if (entry === '--cpu' && inTurn) {
-    // Native and browser environments own their devices. Preserve the
-    // separate serial processes even when a preceding group has failed.
-    const entries = process.argv.slice(3)
-    if (!entries.length) throw Error('No CPU suites specified')
-    limitTestCores()
-    for (const group of entries) {
-      // A serial group still imports many files asynchronously.
-      const script = entryScript([group], !group.endsWith('.test.mjs'))
-      const { status } = spawnSync(process.execPath, [
-        ...process.execArgv, '--input-type=module', '--eval', script,
-      ], { stdio: 'inherit' })
-      if (status !== 0) process.exitCode = status ?? 1
-    }
-  } else if (entry) runEntry(entry)
+  if (entry) {
+    supervise()
+    const work = entry === '--cpu' && inTurn ? runSerial(process.argv.slice(3)) : runEntry(entry)
+    work.catch(error => {
+      console.error(error)
+      stop(1)
+    })
+  }
 } else if (program && !inTurn) {
   // An await here would let the entry's other imports start. Block instead,
   // and leave before they run every test again.

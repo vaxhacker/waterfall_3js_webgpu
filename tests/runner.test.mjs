@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
@@ -155,21 +158,40 @@ test('the CPU suite budget respects the assigned cores and its own override', ()
   assert.ok(redwoodLanes <= cpuLanes() && redwoodLanes <= 4)
 })
 
-test('the browser budget applies to child processes without changing the parent', () => {
+// These tiny subprocesses exercise the CLI with temporary tests. Give
+// them a private workstation config, never the parent's queue ticket.
+function fixtureEnv(cwd) {
+  const env = { ...process.env, XDG_CONFIG_HOME: resolve(cwd, 'config'), CASCADE_TEST_WORKERS: '1' }
+  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN', 'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
+    delete env[key]
+  return env
+}
+
+async function temporaryRunner(t) {
+  await mkdir('.cache', { recursive: true })
+  const cwd = await mkdtemp('.cache/runner-')
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  await mkdir(cwd + '/tests')
+  return cwd
+}
+
+const runner = fileURLToPath(new URL('./parallel.mjs', import.meta.url))
+
+test('the browser budget applies to child processes without changing the parent', async t => {
   const child = `
     const { availableParallelism } = require('node:os')
     const { execFileSync } = require('node:child_process')
     const inner = execFileSync(process.execPath, ['-p', "require('node:os').availableParallelism()"])
     console.log(JSON.stringify([availableParallelism(), Number(inner), process.env.GOMAXPROCS]))
   `
-  const { GOMAXPROCS, ...env } = process.env
+  const { GOMAXPROCS, ...env } = fixtureEnv(await temporaryRunner(t))
   const before = cpuLanes('8')
   // Import each standalone check in its own process. Importing the module
   // must constrain the browser it will launch without opening one here.
   for (const name of ['background', 'side-by-side', 'achievements-device', 'explorer', 'setting-jumps']) {
     const entry = './tests/' + name + '.mjs'
     const result = spawnSync(process.execPath, ['--import', entry, '-e', child], {
-      encoding: 'utf8', env: { ...env, CASCADE_TEST_WORKERS: '1' },
+      encoding: 'utf8', env,
     })
     assert.equal(result.status, 0, result.stderr)
     const [own, inherited, bundler] = JSON.parse(result.stdout)
@@ -301,10 +323,7 @@ test('a worker reports failures early without dropping bytes or counting filtere
 })
 
 test('a failed CPU group still reports the other groups and leaves timing checks until last', async t => {
-  await mkdir('.cache', { recursive: true })
-  const cwd = await mkdtemp('.cache/cpu-plan-')
-  t.after(() => rm(cwd, { recursive: true, force: true }))
-  await mkdir(cwd + '/tests')
+  const cwd = await temporaryRunner(t)
   const files = ['first', 'second', 'gist-sharing'].map(name => 'tests/' + name + '.test.mjs')
   const imports = "import { test } from 'node:test'\nimport { writeFileSync, readFileSync } from 'node:fs'\n"
   await writeFile(cwd + '/' + files[0], imports +
@@ -313,10 +332,8 @@ test('a failed CPU group still reports the other groups and leaves timing checks
     "test('second assertion', () => writeFileSync('second', 'ran'))")
   await writeFile(cwd + '/' + files[2], imports +
     "test('isolated assertion', () => { for (const f of ['first', 'second']) readFileSync(f) })")
-  const env = { ...process.env, CASCADE_TEST_WORKERS: '2' }
-  // The fixture is a standalone test runner, including under node --test.
-  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN']) delete env[key]
-  const run = spawnSync(process.execPath, [fileURLToPath(new URL('./parallel.mjs', import.meta.url)), '--cpu', ...files], {
+  const env = fixtureEnv(cwd)
+  const run = spawnSync(process.execPath, [runner, '--cpu', ...files], {
     cwd, env, encoding: 'utf8', timeout: 30000,
   })
   assert.equal(run.status, 1, run.stderr)
@@ -333,10 +350,7 @@ test('a failed CPU group still reports the other groups and leaves timing checks
 })
 
 test('shared workers finish asynchronous module imports before tests can install a partial document', async t => {
-  await mkdir('.cache', { recursive: true })
-  const cwd = await mkdtemp('.cache/import-order-')
-  t.after(() => rm(cwd, { recursive: true, force: true }))
-  await mkdir(cwd + '/tests')
+  const cwd = await temporaryRunner(t)
   // One lane makes two batches. A synchronous registration and a late
   // import share each batch, just as in the World test that lost 26 cases.
   const files = ['writer1', 'writer2', 'reader1', 'reader2']
@@ -355,11 +369,9 @@ test('shared workers finish asynchronous module imports before tests can install
     await writeFile(cwd + '/tests/' + name + '.test.mjs',
       "import { test } from 'node:test'\nimport assert from 'node:assert/strict'\n" + source)
   }
-  const env = { ...process.env, CASCADE_TEST_WORKERS: '1' }
-  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN']) delete env[key]
-  const cli = fileURLToPath(new URL('./parallel.mjs', import.meta.url))
+  const env = fixtureEnv(cwd)
   for (const serial of [false, true]) {
-    const args = [cli, '--cpu', 'tests/group.mjs']
+    const args = [runner, '--cpu', 'tests/group.mjs']
     if (serial) args.unshift('--test-reporter=tap')
     const run = spawnSync(process.execPath, args, { cwd, env, encoding: 'utf8', timeout: 30000 })
     assert.equal(run.status, 0, run.stderr + run.stdout)
@@ -385,9 +397,62 @@ test('a truncated worker cannot consume another worker’s real skips', async t 
     const good = workerReport(await read(lines + footer), '^ready', line => shown.push(line))
     assert.deepEqual(good, totals)
     assert.deepEqual(shown.filter(line => line.startsWith('ok ')), ['ok 2 - room # SKIP hardware', 'ok 3 - ready'])
-    assert.equal(workerReport(await read(lines), '^ready', () => {}), undefined)
+    const partial = []
+    assert.equal(workerReport(await read(lines), '^ready', line => partial.push(line)), undefined)
+    assert.ok(partial.every(line => line.startsWith('# ')))
+    assert.ok(partial.some(line => line.includes('ok 3 - ready')))
     assert.equal(workerReport(await read(lines + footer.replace('skipped 2', 'skipped 0')), '^ready', () => {}), undefined)
     assert.deepEqual(good, totals)
+  }
+})
+
+test('a worker that exits mid-report produces one failure and no phantom pass', async t => {
+  const cwd = await temporaryRunner(t)
+  const file = 'tests/truncated.test.mjs'
+  await writeFile(cwd + '/' + file, "import { writeSync } from 'node:fs'\nwriteSync(1, 'TAP version 13\\nok 1 - partial\\n')\nprocess.exit(7)")
+  const run = spawnSync(process.execPath, [runner, '--cpu', file], {
+    cwd, env: fixtureEnv(cwd), encoding: 'utf8', timeout: 30000,
+  })
+  assert.equal(run.status, 1, run.stderr)
+  assert.match(run.stdout, /^# Incomplete report .*ok 1 - partial$/m)
+  assert.deepEqual(run.stdout.match(/^(?:not )?ok .+$/gm), ['not ok 1 - tests/truncated.test.mjs stopped with exit code 7'])
+  assert.match(run.stdout, /^1\.\.1$/m)
+  assert.match(run.stdout, /^# tests 1$/m)
+  assert.match(run.stdout, /^# pass 0$/m)
+  assert.match(run.stdout, /^# fail 1$/m)
+})
+
+// Windows terminates the process directly instead of delivering a POSIX signal.
+if (process.platform !== 'win32') test('an interrupted scheduler closes active workers before returning and stops dispatch', async t => {
+  for (const serial of [false, true]) {
+    const cwd = await temporaryRunner(t)
+    const first = 'tests/interrupted.test.mjs', next = 'tests/next.test.mjs'
+    await writeFile(cwd + '/' + first, "import { writeFileSync } from 'node:fs'\n" +
+      "process.once('SIGTERM', () => setTimeout(() => { writeFileSync('closed', 'yes'); process.exit(0) }, 30))\n" +
+      "process.stderr.write('ready\\n')\nsetTimeout(() => process.exit(9), 5000)")
+    await writeFile(cwd + '/' + next, "import { writeFileSync } from 'node:fs'\nwriteFileSync('unexpected', 'started')")
+    const args = [runner, '--cpu', first, next]
+    if (serial) args.unshift('--test-reporter=tap')
+    const child = spawn(process.execPath, args, { cwd, env: fixtureEnv(cwd), timeout: 15000 })
+    const closed = once(child, 'close')
+    // The worker inherits stderr. The scheduler's streams can remain
+    // open even if the scheduler itself exited without waiting for it.
+    let closedAtExit = false
+    child.once('exit', () => { closedAtExit = existsSync(cwd + '/closed') })
+    let out = '', err = '', sent = false
+    child.stdout.on('data', chunk => { out += chunk })
+    child.stderr.on('data', chunk => {
+      err += chunk
+      if (!sent && err.includes('ready\n')) sent = child.kill(serial ? 'SIGINT' : 'SIGTERM')
+    })
+    const [code, signal] = await closed
+    assert.ok(sent, err + out)
+    assert.equal(signal, null)
+    assert.equal(code, serial ? 130 : 143, err + out)
+    assert.ok(closedAtExit, 'the scheduler exited before its worker')
+    assert.equal(await readFile(cwd + '/closed', 'utf8'), 'yes')
+    assert.ok(!(await readdir(cwd)).includes('unexpected'))
+    assert.doesNotMatch(out, /^# pass /m)
   }
 })
 
