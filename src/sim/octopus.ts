@@ -64,8 +64,9 @@ export function editArm(s: Settings, key: Parameter, next: MacroTarget | null): 
 /** One edit, one history entry. An explicit child edit always wins, even
  * in a multi-setting recipe. A scene restore supplies its own assignments. */
 export function editOctopus(base: Settings, next: Settings, patch: Partial<Settings>, held?: ReadonlyMap<Parameter, Held>) {
+  // Older share links can receive a patch before their defaults are filled in.
+  if (!base.octopus?.targets.length || patch.octopus) return next
   const { source, targets } = base.octopus
-  if (!targets.length || patch.octopus) return next
   // A macro or a selector can also move the input. Spare it before the
   // arms see that motion, leaving the live reading with the hand.
   if (held?.has(source) && patch[source] === undefined) next[source] = base[source]

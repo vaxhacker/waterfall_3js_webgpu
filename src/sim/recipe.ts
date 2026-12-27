@@ -14,7 +14,7 @@ export function isolatedAudioEdit(s: Settings, patch: Partial<Settings>) {
   if (s.px24?.on || Object.keys(s.routes).length) return false
   // A source can change a visual setting. A different strip does not need
   // to redraw a paused scene just because a connection exists elsewhere.
-  if (s.octopus.targets.length && Object.hasOwn(patch, s.octopus.source)) return false
+  if (s.octopus?.targets.length && Object.hasOwn(patch, s.octopus.source)) return false
   const keys = Object.keys(patch)
   return keys.length > 0 && keys.every((key) => Object.hasOwn(audioDefaults, key) || isInsert(key))
 }
