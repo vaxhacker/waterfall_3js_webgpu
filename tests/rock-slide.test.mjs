@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { readShader } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -301,7 +302,7 @@ test('the pool, the drawing of the falls and the mesh agree about where the wate
 })
 
 test('the shader reads the table where the processor writes it', async () => {
-  const source = await readFile('src/gpu/slide-water.wgsl', 'utf8')
+  const source = readShader('slide-water')
   assert.match(source, new RegExp(`const SLIDE_LANES=${slideLanes}u;`))
   assert.match(source, new RegExp(`const SLIDE_ROWS=${m.maxRows}u;`))
   const stone = await readFile('src/gpu/rock-slide.ts', 'utf8'), [, fine, more] = source.match(/const SLIDE_FINE=(\d+)u;[\s\S]*const SLIDE_MORE=(\d+)u;/)
@@ -310,12 +311,22 @@ test('the shader reads the table where the processor writes it', async () => {
   assert.equal(m.slideFloats, 4 * (25 + 2 * slideLanes * m.maxRows + 4 * slideLanes))
 })
 
-test('the stone under the slide still finds the lines of the bank shader it wets', async () => {
-  const scene = await readFile('src/gpu/scene.wgsl', 'utf8'), pipelines = await readFile('src/gpu/pipelines.ts', 'utf8')
-  const body = pipelines.slice(pipelines.indexOf('function slideRock'), pipelines.indexOf('return slick'))
-  const lines = [...body.matchAll(/\.replace\('([^']+)'/g)].map((found) => found[1])
-  assert.equal(lines.length, 4)
-  for (const line of lines) assert.ok(scene.includes(line), line)
+test('only the stone under the slide gets its wetness from the stream', async () => {
+  const { everyModule } = await import('./shader-modules.mjs')
+  const stone = [...everyModule().made].filter(({ fragment }) => fragment?.entryPoint === 'rockFS')
+  assert.ok(stone.some(({ vertex }) => vertex.entryPoint === 'slideStoneVS'))
+  assert.ok(stone.some(({ vertex }) => vertex.entryPoint === 'rockVS'))
+  for (const { vertex, fragment, label } of stone) {
+    const slide = vertex.entryPoint === 'slideStoneVS'
+    const code = fragment.module.code
+    assert.equal(code.match(/fn bankWater\(/g)?.length, 1, label)
+    assert.equal(code.includes('fn slideDamp('), slide, label)
+    assert.equal(code.includes('max(damp,.92*soaked)'), slide, label)
+    assert.equal(code.includes('max(damp,cap.x*.81)'), !slide, label)
+    assert.equal(code.includes('.95*soaked'), slide, label)
+    assert.match(code, /moss\*\(0.83-\.6\*soaked\)/, label)
+    assert.match(code, /schlick\(0.04\+\.07\*soaked,/, label)
+  }
 })
 
 test('only the water in the mix splashes white where it lands', () => {

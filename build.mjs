@@ -20,6 +20,8 @@ const verified = proof && await verifyPackage(proof, input)
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 // Set the Go runtime budget before the first esbuild service starts.
 if (!test && !develop) process.env.GOMAXPROCS ??= String(Math.min(16, availableParallelism()))
+// Loading the WGSL helper starts esbuild, so import it after setting the CPU budget.
+const { shaderText } = await import('./build/shader-text.mjs')
 // Inline the opening artwork once. It can move before the bundle or
 // poster arrives and stays in place when Lit takes over the status.
 const cover = await transform(await readFile('src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
@@ -33,18 +35,6 @@ if (!verified) {
   await mkdir(destination, { recursive: true })
   await cp('public', destination, { recursive: true })
   await cp('LICENSE', destination + '/LICENSE.txt')
-}
-// ShaderSource discards comments before assembling a pass. Drop them
-// before shipping the same files to the browser. Keep indentation because
-// some monitors extract functions by their top-level closing brace.
-const shaderText = {
-  name: 'shader-text',
-  setup(build) {
-    build.onLoad({ filter: /\.wgsl$/ }, async ({ path }) => ({
-      contents: (await readFile(path, 'utf8')).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' '),
-      loader: 'text',
-    }))
-  },
 }
 const options = {
   define: develop || verified ? {} : await designerWorker(),

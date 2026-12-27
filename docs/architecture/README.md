@@ -48,6 +48,8 @@ Press **4** and drag across the pool. [`Lab.up`](../../src/lab.ts) launches a st
 
 `Globals` in [common.wgsl](../../src/gpu/common.wgsl) is the one block of numbers that nearly every shader reads: more than 500 fields. `Renderer.render` packs them in the same order, and only the total length is checked. See [adding a shader number](EXTENDING.md#a-number-for-a-shader). [Render tests](../../tests/rendering.test.mjs) show how to inspect uploads and draw calls.
 
+Follow a pixel through the [WebGPU code](WEBGPU.md) for shader families, pipeline variants and compiler checks.
+
 ### Which clock
 
 | Clock | Runs on | Drives |
