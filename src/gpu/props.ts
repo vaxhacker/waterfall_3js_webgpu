@@ -33,10 +33,11 @@ export type SceneProp = {
   geometry: Geometry
 }
 
-function archive(id: string, generate: () => Float32Array, instances: SceneProp['instances']): SceneProp {
+function archive(id: string, generate: (edition: number) => Float32Array, form: keyof Settings, instances: SceneProp['instances']): SceneProp {
   return {
     id,
     module: 'archive',
+    meshLevel: s => Math.round(Number(s[form])),
     vertex: 'archiveVS',
     fragment: 'archiveFS',
     instances,
@@ -165,11 +166,11 @@ const propCatalog: readonly SceneProp[] = [
     instances: (s) => s.fish + s.rays + s.jellies,
     geometry: { vertices: seaCorners },
   },
-  archive('pavilion', pavilion, (s) => +(s.vrTemple > 0)),
-  archive('mill', mill, (s) => +(s.vrMill > 0)),
-  archive('saucer', saucer, (s) => Math.round(s.vrShips)),
-  archive('tower', tower, (s) => Math.round(s.vrTowers) * 2),
-  archive('study', study, (s) => +(s.vrShapes > 0)),
+  archive('pavilion', pavilion, 'vrTempleForm', (s) => +(s.vrTemple > 0)),
+  archive('mill', mill, 'vrMillForm', (s) => +(s.vrMill > 0)),
+  archive('saucer', saucer, 'vrShipForm', (s) => Math.round(s.vrShips)),
+  archive('tower', tower, 'vrTowerForm', (s) => Math.round(s.vrTowers) * 2),
+  archive('study', study, 'vrStudyForm', (s) => +(s.vrShapes > 0)),
   {
     id:'monitor',
     module: 'saver',

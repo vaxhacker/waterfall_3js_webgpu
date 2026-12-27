@@ -26,7 +26,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
 
 - [x] Browse [named tours](CATALOG.md#tours) and hold an opening before playing or editing it. Visits without a tour link start on a single scene.
-- [x] Adjust an instrument and its linked mixer strip in one window. Add and reorder optional EQ, Glue, Tape, digital reverb and [BLKH0LE](audio/BLKH0LE.md). [Check the signal path](STUDIO-MAP.md).
+- [x] Adjust an instrument and its linked mixer strip in one window. Add and reorder optional EQ, Glue, Tape, digital reverb, [BLKH0LE](audio/BLKH0LE.md), the moving filter [FUMAR0LE](audio/FUMAR0LE.md), the warmer [AUDIOWARMER](audio/AUDIOWARMER.md) and a [Gate](audio/GATE.md). [Check the signal path](STUDIO-MAP.md).
 - [x] Play a street at night in [2815](audio/2815.md), hear [Apollo 11 radio](audio/APOLLO.md), or loop five water recordings. Brïn Éo and Strata can enter on the next bar.
 - [x] Press **7** to inspect live and frozen pixels. [PHiLTER](PHILTER.md) previews and applies a display format independently of video distortion.
 - [x] Reflect floating forms in the pool, including their surroundings and nearby forms. Add an occasional crossing in **World → Power station → Roof crew**.
@@ -115,7 +115,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Scene tools
 
-- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 510 presets using the Ultra photorealistic material mode. See [all 584 renders](../renders/Gallery.webp).
+- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 467 presets using the Ultra photorealistic material mode. Browse [all 534 scenes](CATALOG.md#scenes).
 - [x] **World falls** adds a curved Niagara brink, the split spray of Victoria Falls, a footbridge between two Multnomah drops and the basalt columns at Latourell. [Four renders](../renders/World-Falls.webp) show the differences.
 - [x] **Waterfall designer** has 13 profiles and 16 controls for strength, footprint, waist, waist position, ribbon count, gaps, twist, pleats, side bend, forward bow, S-curve, gathering, [uneven spacing, the notch pattern, fraying and thread flow](RIBBONS.md). Profile sketches and the shader share the same parameters. [Shape comparison](../renders/Designer.webp).
 - [x] **Upstream flow** includes three recipes and linked or independent discharge and transport. Channel shape, standing waves, bank shear, silt and river travel use the same reference lip. The elevated camera follows the channel. [Before the Plunge](../renders/Headwaters.webp).
@@ -133,7 +133,7 @@ Checked features are implemented. The notes identify the model used and the rema
 ## Gallery and controls
 
 - [x] **Load and Morph to** on scene cards, search by effect or skybox, and a full set of stills rendered with the engine. Animated previews have their own camera, simulation, wave field and render targets.
-- [x] **Programmable tours** with 51 [built-in sequences](../src/sim/tours.ts). Choose preset or captured settings per cue, reorder, edit hold and transition times, loop or end on the last shot. Save by name on the device and exchange validated JSON. The [tour guide](GUIDE.md#build-a-tour) includes a working script.
+- [x] **Programmable tours** with [92 built-in sequences](CATALOG.md#tours). Choose preset or captured settings per cue, reorder, edit hold and transition times, loop or end on the last shot. Save by name on the device and exchange validated JSON. The [tour guide](GUIDE.md#build-a-tour) includes a working script.
 - [x] **Live two-scene morphs** keep both views in motion. Soft morph crossfades them. Cascade morph warps the two images and staggers the controls. The arriving wave grid, camera and simulation keep running at the handoff.
 - [x] **Parameter help** covers every setting, with hover and focus tips and accessible descriptions for the controls.
 - [x] **Time scale modulation** uses a separate LFO clock to avoid slowing the oscillator with its own output. Pause and step act on both clocks.
@@ -179,7 +179,7 @@ Checked features are implemented. The notes identify the model used and the rema
 ## Simulation and interaction
 
 - [x] **Waterfall and flow rate** — five overlapping streams, each made of three tessellated sheets with gravity-driven flight, wind and animated turbulence. Set flow to zero to stop the source.
-- [x] **Different liquids** — water, honey, liquid metal, oil, plasma, magma, Elmer’s Glue, Kool-Aid, mud, methane, blood, Faeces, sand, sewage, toxic waste, molasses and maple syrup. Try White Ribbon for a milky, slow-moving cascade with elongated drops. Switching liquids changes tint, density, viscosity, tension, optical index and absorption. Fictional liquids have artistic values.
+- [x] **Different liquids** — water, honey, liquid metal, oil, plasma, magma, Elmer’s Glue, Kool-Aid, mud, methane, blood, Faeces, sand, sewage, toxic waste, molasses and maple syrup. Try Porcelain Thread for a milky, slow-moving cascade with elongated drops. Switching liquids changes tint, density, viscosity, tension, optical index and absorption. Fictional liquids have artistic values.
 - [x] **Lip, fluidity and flow envelope** — width, projection, breakup, attack, sustain, decay and pulse depth. The smooth pulse travels down each sheet with the flow. Fluidity alters flight time, swell phase, damping and underwater drag.
 - [x] **Drop variation** — size, stretch and shape variance affect waterfall spray and interactive drops. Speed and tension alter the aspect ratio of thrown droplets.
 - [x] **Surfaces and wetness** — mossy basalt, ice, sandstone, obsidian, chrome, sand, opal, copper, marble, jade, ametrine, lava rock, clay and slate. Surface response sets rebound and tangential slip. A raster of the rock mesh supplies shoreline barriers, collision heights and slopes. Spray impacts leave wet marks that fade.
@@ -221,7 +221,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Controls and code
 
-- [x] **Preset browser** — Hidden Sanctuary is the default. Golden Hour has clear water and a copper sunset. Other highlights include Red Maple Pass, Jade Monsoon, Ice Cathedral, Hailstone, Infinite Fold and Saddle of Stars. Emerald Falls retains Retro mode. See [all profiles](../src/sim/settings.ts).
+- [x] **Preset browser** — Hidden Sanctuary is the default. Golden Hour has clear water and a copper sunset. Other highlights include Red Maple Pass, Jade Monsoon, Ice Cathedral, Hailstone, Infinite Fold and Gravity Rose. Emerald Falls retains Retro mode. See [all profiles](../src/sim/settings.ts).
 - [x] **Randomize** — seeded Coherent, Remix and All random modes, ten recipes, preview, reroll and fifteen groups of locks. Strength, tilt and shape adjust the distribution. All random offers a separate checkbox for extreme resolutions, mesh detail and debug views.
 - [x] **Scene JSON and EXIF** — view, copy, edit, save and restore JSON, or open a WaterfallSim PNG. The PNG encoder inserts a TIFF ImageDescription into an eXIf chunk with a CRC. Validation runs before replacing the scene. Original files and settings stay on the device.
 - [x] **Live parameters** — The Lit audit covers 2,014 settings and 1,879 modulation targets. Presets reset scene settings while preserving resolution and quality. Geometry seeds, numerical caps and shader coefficients remain source-level settings.
@@ -238,7 +238,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] Chrome recorded and exported a replay with seek, restart and playback-speed changes. A synthetic six-second file independently decoded to 180 VP8 frames.
 - [x] Lit component checks for 2,701 settings, 2,566 modulation targets, conditional controls and filter and theme changes
 - [x] Chrome using SwiftShader, including tour saving and playback, animated hover previews, Lit controls, pausing, stepping, desktop and mobile layouts, preset changes, randomization, stick actions and a PNG download and reimport. ExifTool independently validated the PNG metadata
-- [x] [584 scene openings](../renders/Gallery.webp) from the in-app gallery. The [original 400-scene review](reviews/JURY.md) used Dawn on software Vulkan.
+- [x] [Contact sheet](../renders/Gallery.webp) from the in-app gallery. The [original 400-scene review](reviews/JURY.md) used Dawn on software Vulkan.
 - [x] Earlier Ultra stills at 3840 × 2160, 7680 × 4320 and 15360 × 8640 using an offscreen output texture. See the [4K](../renders/Hidden-Sanctuary-4K.webp) and [16K](../renders/Hidden-Sanctuary-16K.webp) frames.
 
 ## Fidelity and validation limits

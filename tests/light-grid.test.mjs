@@ -3,6 +3,50 @@ import { test } from 'node:test'
 import { m, setup, globalsLength, globalSpan, readGlobal } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
+test('Auto, fixed captures and mirror resizing never reuse a different reflection sample pattern', async () => {
+  const { renderer, s, sim, device, output, rig, maps } = setup({
+    quality: 'Ultra', model: 'Physical', reflection: 1, trace: true,
+  })
+  const stage = new m.Stage()
+  stage.camera = rig
+  stage.sim = sim
+  stage.attach(renderer)
+  const draw = (advance = true) => {
+    device.log.uniforms.length = 0
+    if (advance) sim.tick(s)
+    stage.draw(output, s, +advance, advance ? m.STEP : 0, 0)
+    const frame = device.log.uniforms.find(u => u.length === globalsLength && !readGlobal(u, 'detail')[2])
+    return [readGlobal(frame, 'paths')[0], readGlobal(frame, 'transport')[2], renderer.images.mirror.width]
+  }
+  try {
+    sim.paused = false
+    const width = output.width
+    assert.deepEqual(draw(), [1, 1, width])
+    await renderer.looks.pending
+    assert.deepEqual(draw(), [2, 1, width])
+    // Auto starts at High with a full mirror, but takes fewer samples at the edges.
+    stage.fixedRays = true
+    assert.deepEqual(draw(), [1, 0, width])
+    assert.deepEqual(draw(), [2, 0, width])
+    stage.fixedRays = false
+    assert.deepEqual(draw(false), [1, 1, width])
+    assert.deepEqual(draw(), [2, 1, width])
+    stage.budget.rays.mode = 'High'
+    assert.deepEqual(draw(), [1, 0, width])
+    assert.deepEqual(draw(), [2, 0, width])
+    renderer.halfReflections = true
+    assert.deepEqual(draw(), [1, 0, width / 2])
+    assert.deepEqual(draw(), [2, 0, width / 2])
+    renderer.halfReflections = false
+    assert.deepEqual(draw(), [1, 0, width])
+  } finally {
+    stage.destroy()
+    output.destroy()
+    maps.destroy()
+    assert.equal(device.log.live, 0)
+  }
+})
+
 test('pool lighting follows ray quality, camera cuts and the mist shadow switch', async () => {
   const { renderer, s, sim, device, output, rig, maps } = setup({
     quality: 'High', model: 'Physical', reflection: 1, trace: true, shadows: true, realPlume: 1, rayFocus: 1,

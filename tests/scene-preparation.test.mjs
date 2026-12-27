@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -6,6 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      export { presetIndex, formerScene } from './src/sim/config'
       export { bambooRun } from './src/gpu/bamboo'
       export { LandscapeCache } from './src/gpu/cache'
       export { fieldKey, populate } from './src/gpu/field'
@@ -24,7 +26,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary' },
   write: false,
 })
-const { bambooRun, LandscapeCache, fieldKey, populate, landscape, groundPlants, prepare, preset, presets, plantSite, Terrain, altarForms } = await import(
+const { bambooRun, LandscapeCache, fieldKey, populate, landscape, groundPlants, prepare, preset, presets, presetIndex, formerScene, plantSite, Terrain, altarForms } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const rain = preset(presets.findIndex((p) => p.name === 'Rain on the Desktop'))
@@ -96,7 +98,7 @@ test('the outlet excludes entire rush groups, with roots at their usual depth', 
 
 test('grass is slim, keeps a direction for its on-screen width and never collapses', () => {
   for (const name of ['Wind Through Reeds', 'Foxglove Reach']) {
-    const { vertices: v, solidCount } = prepare({ ...preset(presets.findIndex((p) => p.name === name)), opening: 1 })
+    const { vertices: v, solidCount } = prepare({ ...regressionScene({ preset, presetIndex, formerScene }, name), opening: 1 })
     let checked = 0
     for (let i = solidCount * 8; i < v.length; i += 24) {
       const kind = Math.floor(v[i + 6])

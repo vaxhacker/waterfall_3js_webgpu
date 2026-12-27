@@ -105,17 +105,31 @@ test('preset search combines words and exact tags across case, accents, punctuat
   assert.ok(names('#ice #night cathedral').includes('Ice Cathedral'))
   assert.ok(names('85mm #fire').includes('Keeper of the Coals'))
   assert.ok(names('slow motion birds').includes('Scarlet in Profile'))
-  assert.ok(names('rain #night').includes('Lantern Hollow'))
+  assert.ok(names('rain #night').includes('The Drowned Arcade'))
   assert.ok(names('#water-wheel #jetty').includes('The Mill Without a Key'))
   assert.ok(names('#growth #vines').includes('The Sunken Forum'))
   assert.ok(names('#growth #foxfire').includes('Cubensis Cathedral'))
   assert.ok(names('#electronica #100bpm').includes('300% Electronica'))
-  assert.ok(names('#reverse #plasma').includes('Negative Time'))
+  assert.ok(names('#reverse #plasma').includes('The Floor Drops Out'))
   assert.ok(!names('#fire').includes('Firefly Garden'))
   assert.ok(names('#blue-hour').includes('Ember Grotto'))
   assert.ok(names('after dark').includes('Breakfast at 3 AM'))
   assert.ok(names('osrs').includes('The Ferryman’s Toll'))
   assert.equal(names('').length, presets.length)
+})
+
+test('WRLDS search finds the form and finish visible in the scene', () => {
+  assert.deepEqual(names('jade loggia'), ['Towers on 28.8'])
+  assert.deepEqual(names('#vrml #copper #beacon'), ['The Windmill Demo'])
+  assert.deepEqual(names('#vrml #cobalt #beacon'), ['Low Battery, High Water'])
+  assert.ok(names('#arcade #marble').includes('Nine Hours per Frame'))
+  assert.ok(names('#doorway #wrlds-wrl').includes('Annex D'))
+  assert.deepEqual(names('#delta #aircraft'), ['Space Two'])
+  assert.deepEqual(names('#saucer #chrome'), ['Somebody Left the Lights On'])
+  assert.ok(!names('#saucer').includes('Space Two'))
+  const unpainted = { ...defaults, vrTemple: 1, vrTempleFinish: 2, vrInlay: 0 }
+  assert.ok(!settingTags(unpainted).includes('Jade'))
+  assert.ok(!settingTags({ ...unpainted, vrInlay: 100, vrTemple: 0 }).includes('Jade'))
 })
 
 test('preset tag buttons intersect the typed query and remove only their own filter', () => {

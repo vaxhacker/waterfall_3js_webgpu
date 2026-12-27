@@ -1,4 +1,5 @@
 import { isList, isName, Name, show, sourceText, type Value } from '../sim/lisp'
+import { previousTitles } from '../sim/config'
 import { sceneCatalog } from '../sim/scene-search'
 import type { Tour, Cue } from '../sim/tours'
 import { appDirectory, findApps, canEmbed, type AppId, type EmbeddedApp } from './app-directory'
@@ -34,8 +35,15 @@ export function studioSyntax(name: string, args: readonly Value[], library: Map<
   const app = name === 'defapp'
   if (app && nativeApp(first.text, true)) throw Error('That name belongs to a built-in app.')
   const key = name + ' ' + first.text
-  const definition = app ? second : args.slice(1)
-  if (!app) compileTour(first.text, definition)
+  // Keep a saved tour available to (source) even when a cue no longer
+  // resolves. Playback and editing still check every cue before starting.
+  let definition: Value = app ? second : args.slice(1)
+  if (!app && !restoring) {
+    const { cues } = compileTour(first.text, definition)
+    // A short search can match a different scene in a later catalog.
+    definition = args.slice(1).map((form, i) => isList(form)
+      ? [new Name('cue'), cues[i]!.scene, ...form.slice(2)] : form)
+  }
   library.set(key, definition)
   if (app && !restoring) makePanel(definition, id => library.get('defapp ' + id))
   written.add(key)
@@ -76,6 +84,11 @@ export function makePanel(root: Value, custom: (name: string) => Value | undefin
       const own = custom(title.toLowerCase())
       if (own !== undefined) return { kind: 'layout', layout: 'column', children: [build(own, depth + 1)], title }
       const id = nativeApp(title)
+      // Keep older saved layouts usable without mounting another draft or preview.
+      if (id === 'timeline' || id === 'onair') {
+        const name = appDirectory[id].title
+        return { kind: 'button', title: 'Open ' + name, action: '(open ' + show(name) + ')' }
+      }
       if (!id || !canEmbed(id)) throw Error(`Use (open ${show(title)}) for that app.`)
       return { kind: 'native', id, title: appDirectory[id].title }
     }
@@ -105,12 +118,18 @@ export interface Clock {
   cue: number
   time: number
 }
+const earlierTitles = new Map([...previousTitles].map(([before, after]) => [before.toLowerCase(), after]))
+export function scenesCalled(wanted: string) {
+  const title = earlierTitles.get(wanted.trim().toLowerCase()) ?? wanted
+  return called(sceneCatalog(), scene => scene.name, title)
+}
+
 export function compileTour(name: string, value: Value): Tour {
   if (!isList(value) || !value.length || value.length > 100) throw Error('Give a tour 1 to 100 cues.')
   const cues = value.map((form): Cue => {
     if (!isList(form) || nameOf(form[0]) !== 'cue' || typeof form[1] !== 'string' || form.length % 2)
       throw Error('Try (cue "Lamp Street" :hold 10).')
-    const matches = called(sceneCatalog(), scene => scene.name, form[1])
+    const matches = scenesCalled(form[1])
     if (matches.length > 1) throw Error('More than one scene matches ' + form[1] + '. Try (scenes ' + show(form[1]) + ').')
     const scene = matches[0]?.name
     if (!scene) throw Error(`No scene called ${form[1]}.`)

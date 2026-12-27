@@ -393,8 +393,13 @@ export async function checkLispAnswersScene(page) {
     const { flow, routes } = el.editable
     return { flow, routed: routes.flow ?? 0, index: el.lab.index, steps: el.edits.history.size }
   })
+  for (const [title, tag] of [['Tour Editor', 'tour-editor'], ['ON AIR', 'on-air']]) {
+    await say(`(embed "${title}")`)
+    await answer.getByRole('button', { name: 'Open ' + title }).waitFor()
+    assert.equal(await lisp.locator(tag).count(), 0)
+  }
   // Inline apps use the same editors and event path as native windows.
-  for (const [title, tag] of [['Mixer', 'sound-mixer'], ['K0LORS', 'color-console'], ['Tour Editor', 'tour-editor'], ['Event Viewer', 'event-viewer']]) {
+  for (const [title, tag] of [['Mixer', 'sound-mixer'], ['K0LORS', 'color-console'], ['Event Viewer', 'event-viewer']]) {
     await say(`(embed "${title}")`)
     await answer.locator(tag).waitFor()
     assert.ok((await answer.locator(tag).boundingBox()).height > 0)

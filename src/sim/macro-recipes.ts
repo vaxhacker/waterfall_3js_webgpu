@@ -4,6 +4,7 @@ import { drumVelocityKeys } from './break-score'
 import { earlierScenes } from './earlier-scenes'
 import { effectOrder } from './effect-chains'
 import { eqPlan, outputEQDefaults } from './equalizer'
+import { gateWorks } from './gate-design'
 import { deviceKeys, eqFields } from './insert-design'
 import { hasTaps } from './multitap-design'
 import { laneKey, lanes } from './rhythm'
@@ -43,6 +44,15 @@ function composition(s: Partial<Settings>) {
   return `${scene}/${present}${(s.bowGain ?? defaults.bowGain) > 1 ? '/bow' : ''}`
 }
 
+// A revision can change the camera and sky used to recognise a composition.
+// Keep the old controls available even if the revised scene later leaves.
+function rememberEarlier(bank: Map<string, Layout>, name: string, options: Partial<Settings>) {
+  const plan = layouts[name], earlier = earlierScenes[name]
+  if (!plan || !earlier) return
+  const was = composition({ ...options, ...earlier })
+  if (!bank.has(was)) bank.set(was, plan)
+}
+
 let library: Map<string, Layout> | undefined
 
 export function factoryLayout(s: Settings): Layout | undefined {
@@ -52,17 +62,12 @@ export function factoryLayout(s: Settings): Layout | undefined {
       const plan = layouts[name]
       if (plan) library.set(composition(options), plan)
     }
-    // Edited copies from before a scene was done over keep its macros.
-    for (const { name, options } of presets) {
-      const plan = layouts[name], earlier = earlierScenes[name]
-      if (!plan || !earlier) continue
-      const was = composition({ ...options, ...earlier })
-      if (!library.has(was)) library.set(was, plan)
-    }
-    // So do those of scenes that were taken out.
+    for (const { name, options } of presets) rememberEarlier(library, name, options)
+    // A matching live composition always has priority over a saved one.
     for (const [name, options] of Object.entries(formerSettings as Record<string, Partial<Settings>>)) {
       const plan = layouts[name], is = composition(options)
       if (plan && !library.has(is)) library.set(is, plan)
+      rememberEarlier(library, name, options)
     }
   }
   return library.get(composition(s))
@@ -278,6 +283,9 @@ function returnPasses(s: Settings, id: TapeReturn) {
       case 'Tape': return s[`audio${id}HeadBypass`] < .5
       case 'Glue': return s[port.audioGlueBypass] < .5 && s[port.audioGlueMix] > 0
       case 'BLKH0LE': return s[port.audioHoleBypass] < .5 && s[port.audioHoleMix] > 0
+      case 'FUMAR0LE': return s[port.audioVentBypass] < .5 && s[port.audioVentMix] > 0
+      case 'AUDIOWARMER': return s[port.audioWarmBypass] < .5 && s[port.audioWarmMix] > 0
+      case 'Gate': return gateWorks(s[port.audioGateBypass], s[port.audioGateFloor])
       case 'Reverb': return s[port.audioReverbBypass] < .5 && s[port.audioReverbMix] > 0
       case 'EQ': {
         // Match eq-graph's flat-path test, including stereo and side bands.

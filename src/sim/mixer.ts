@@ -345,7 +345,7 @@ export function createMixer(
     // Respond even if the next graphics frame is still being rendered.
     if (latest) update(latest, timing, listener)
   }
-  function update(s: MixerFrame, plan = mixTiming(s), area?: AreaResponse) {
+  function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate), area?: AreaResponse) {
     listener = area
     timing = ctx.audioWorklet ? plan : immediate
     dryTime.move(timing.returns)

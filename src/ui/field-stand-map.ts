@@ -18,7 +18,7 @@ const rails = tracks.map((_, i) => Array.from({ length: 73 }, (_, j) => {
 
 /** One illustrated recording stage. Positions on the three bands describe
  * acoustic perspective, not a raycast onto whichever scene is playing. */
-class FieldStandMap extends ScenePart {
+export class FieldStandMap extends ScenePart {
   static override styles = styles
   static override properties = {
     take: { type: Number }, listening: { attribute: false },
@@ -61,6 +61,12 @@ class FieldStandMap extends ScenePart {
     this.hand.drop()
     this.releaseKeys()
     super.disconnectedCallback()
+  }
+
+  // Meter ticks only touch the selected stand's decoration. Keep the drag
+  // targets and the rest of the stage out of the meter update cycle.
+  showSignal(strength: number) {
+    this.renderRoot.querySelector<SVGSVGElement>('.waves')?.style.setProperty('--signal', strength.toFixed(2))
   }
 
   private put(n: Stand, across: number, reach: number, rail: number) {
@@ -185,7 +191,11 @@ class FieldStandMap extends ScenePart {
     const handles = `--x:${left(p.x) * 100}%;--y:${base(p.depth) * 100}%;--h:${stick}%;--pan:${angle}deg;--tilt:${tilt * -.35}deg;--scale:${1.05 - p.depth * .22}`
     return html`<div class="stand" style=${handles} ?data-picked=${active} ?data-muted=${s[micKey(n, 'Mute')] >= .5}>
       <i class="floor"></i><i class="pole"></i>
-      ${active ? html`<div class="direction">
+      ${active ? html`<svg class="waves" viewBox="-72 -36 144 72" aria-hidden="true">
+        <path d="M-53 -20Q-61 0 -53 20M53 -20Q61 0 53 20"/>
+        <path opacity=".58" d="M-59 -28Q-72 0 -59 28M59 -28Q72 0 59 28"/>
+      </svg>
+      <div class="direction">
         <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="41"/>
           ${focus ? svg`<path d=${arc}/>${model.pattern === 'eight' ? svg`<path d=${arc} transform="rotate(180 60 60)"/>` : nothing}`
             : svg`<circle class="halo" cx="60" cy="60" r="48"/>`}

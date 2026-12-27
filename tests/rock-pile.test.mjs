@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { presetIndex, formerScene } from './src/sim/config'
       export { boulderShapes } from './src/sim/boulder-shapes'
       export { CascadeTransit } from './src/sim/cascade'
       export { riverFlow } from './src/sim/discharge'
@@ -211,7 +213,7 @@ test('the tall one shows its top in front of the water', () => {
 test('water reaches every boulder of a pile', () => {
   let count = 0
   for (const name of ['Milkweed at Noon', 'The Gilded Shoal', 'Hot Springs', 'Storm at the Abbey', 'Firefly Garden']) {
-    const s = r.preset(r.presets.findIndex((p) => p.name === name)), { terrain } = r.landscapes.read(s), falling = new r.CascadeTransit()
+    const s = regressionScene(r, name), { terrain } = r.landscapes.read(s), falling = new r.CascadeTransit()
     falling.profile.fill(r.riverFlow(s))
     for (const set of [[0, 6], [1, 2], [2, 3], [1, 7], [0, 1, 4, 6], [0, 3, 5, 7], [1, 2, 4, 5], all]) {
       const scene = { ...s, rocks: r.writeRocks(pile(set)) }, { wet } = new r.RockViewer().read(scene, r.placeRocks(r.seatRocks(scene), terrain).terrain, falling)

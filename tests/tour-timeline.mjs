@@ -441,11 +441,18 @@ async function phone(browser, bundle) {
       if (width === 390) await page.locator('#timeline').screenshot({path:'.cache/timeline-390-2x.png'})
     }
     await page.setViewportSize({width:390,height:844})
-    await el.locator('.toaster').tap()
+    await el.getByRole('button', {name:'Wipes & moves Toaster'}).tap()
     const desk = el.locator('video-transition')
     await desk.getByRole('button', {name:'Moves',exact:true}).tap()
     await desk.getByRole('button', {name:'Page peel',exact:true}).tap()
     const preview = desk.getByLabel('Preview position')
+    await el.evaluate(e => {
+      const scrub = e.scrub
+      e.scrub = (point, screen) => {
+        if (point) e.monitorUsed = screen
+        scrub(point)
+      }
+    })
     await preview.scrollIntoViewIfNeeded()
     const bar = await preview.boundingBox()
     const fingerOnBar = fraction => [{x:bar.x+bar.width*fraction, y:bar.y+bar.height/2}]
@@ -456,9 +463,11 @@ async function phone(browser, bundle) {
     await dragBar.detach()
     assert.ok(Number(await preview.inputValue()) > 75)
     assert.equal(await el.evaluate(e=>e.auditions.at(-1)), null)
+    assert.ok(await el.evaluate(e => e.monitorUsed === e.shadowRoot.querySelector('video-transition').shadowRoot.querySelector('canvas')))
     for (const width of [390,320,280,260]) {
       await page.setViewportSize({width,height:844})
-      assert.equal(await desk.locator('article').evaluate(node => node.scrollWidth <= node.clientWidth+1), true)
+      assert.ok(await el.locator('dialog').evaluate(d => d.matches(':modal') && d.clientWidth <= innerWidth && d.clientHeight <= innerHeight))
+      assert.equal(await desk.locator('article').evaluate(node => node.scrollWidth <= node.clientWidth+1), true, 'TOASTER fits at '+width)
     }
     await desk.getByRole('button',{name:'Cancel'}).tap()
     assert.deepEqual(await el.evaluate(e => e.draft),draft)
@@ -492,8 +501,19 @@ export async function checkVideoExits(page) {
       e.live = { name: 'Zigzag', border: 12, soft: 5, borderHue: 48, borderTint: 0, beats: 8 }
       e.liveSwitch = () => e.live
     })
+    const morph = button('Morph Morpheus')
+    const video = button('Wipes & moves Toaster')
+    assert.deepEqual(await style.locator('optgroup').evaluateAll(groups => groups.map(g => g.label)),
+      ['Morpheus', 'Cuts & fades', 'Scene effects', 'Toaster'])
+    await morph.click()
+    await editor.locator('.shape morpheus-device').waitFor()
+    assert.equal(await style.inputValue(), 'Soft morph')
+    assert.equal(await morph.getAttribute('aria-current'), 'true')
+    await button('Undo tour edit').click()
+    assert.deepEqual(await read(), original)
     await style.selectOption('Video transition')
     await sheet.waitFor()
+    assert.ok(await sheet.evaluate(el => el.getRootNode().host.closest('dialog').matches(':modal')))
     await button('Moves').click()
     await button('Page peel').click()
     const preview = sheet.getByLabel('Preview position')
@@ -528,6 +548,9 @@ export async function checkVideoExits(page) {
     const applied = await read()
     assert.deepEqual(applied.cues[0], { ...first, mode: 'Video transition', video: { name: 'Page peel' } })
     assert.deepEqual(applied.cues[2], first)
+    assert.equal(await editor.locator('.shape, video-transition').count(), 0)
+    assert.equal(await video.getAttribute('aria-current'), 'true')
+    assert.equal(await style.evaluate(s => s.selectedOptions[0].text), 'Page peel')
     await button('JSON').click()
     await editor.getByText('Opening this tour requires', { exact: false }).waitFor()
     assert.deepEqual(JSON.parse(await editor.getByLabel('Tour JSON').inputValue()).cues[0].video, { name:'Page peel' })
@@ -536,16 +559,68 @@ export async function checkVideoExits(page) {
     assert.deepEqual(await read(), original)
     await button('Redo tour edit').click()
     assert.deepEqual(await read(), applied)
-    await button('TOASTER · Page peel').click()
-    await button('Wipes').click()
-    await button('Star').click()
-    await panel.screenshot({path:'.cache/toaster-tour.png'})
+    const exit = editor.getByRole('button', {name:'Edit Page peel after scene 1'})
+    await exit.click()
+    await sheet.waitFor()
+    // GPU preparation can outlast the whole cue. Stop while waiting, then
+    // let the cancelled draw finish after a second preview has already begun.
+    await editor.evaluate(e => {
+      e.auditions.length = 0
+      e.frames = []
+      const scrub = e.scrub
+      e.scrub = (point, screen, wait) => {
+        scrub(point)
+        if (point && wait) {
+          e.monitorUsed = screen
+          return new Promise(resolve => e.frames.push(resolve))
+        }
+      }
+    })
+    const play = button('Preview transition')
+    const frames = async () => editor.evaluate(async e => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      return e.auditions.splice(0)
+    })
+    const finishFrame = () => editor.evaluate(e => e.frames.shift()(true))
+    const start = [false, 0, first.hold]
+    await play.click()
+    await sheet.getByText('Loading…').waitFor()
+    assert.deepEqual(await frames(), [start])
+    assert.ok(await editor.evaluate(e => e.monitorUsed === e.shadowRoot.querySelector('video-transition').shadowRoot.querySelector('canvas')))
+    await button('Stop preview').click()
+    await play.click()
+    await finishFrame()
+    assert.deepEqual(await frames(), [null, start])
+    await sheet.getByText('Loading…').waitFor()
+    await finishFrame()
+    await sheet.getByText('100% B', {exact:true}).waitFor()
+    await page.waitForFunction(() => document.querySelector('#timeline tour-editor').frames.length === 1)
+    const previewed = await frames()
+    const end = first.hold + first.out + first.in
+    assert.equal(previewed.at(-1)[2], end)
+    assert.ok(previewed.every(([same, index, time]) => !same && index === 0 && time >= first.hold && time <= end))
+    assert.equal(await button('Stop preview').count(), 1)
+    await finishFrame()
+    await play.waitFor()
+    assert.deepEqual(await frames(), [null])
+    assert.deepEqual(await read(), applied)
+    await button('Cancel').click()
+    assert.ok(await exit.evaluate(el => el.matches(':focus')))
     const out = editor.getByLabel('Out seconds 1')
     await out.fill('1.25')
     await out.press('Enter')
+    await video.click()
+    await button('Wipes').click()
+    await button('Star').click()
     assert.equal(await button('Star').getAttribute('aria-pressed'), 'true')
+    assert.equal(await sheet.locator('.duration').innerText(), '2.75 s')
+    await page.screenshot({path:'.cache/toaster-tour.png'})
+    await button('Cancel').click()
+    assert.ok(await video.evaluate(el => el.matches(':focus')))
+    assert.equal((await read()).cues[0].video.name, 'Page peel')
     await out.fill(String(first.out))
     await out.press('Enter')
+    await video.click()
     await button('Copy from live').click()
     await button('Apply to cue 1').click()
     await editor.evaluate(e => { e.live.soft = 30 })
@@ -563,7 +638,8 @@ export async function checkVideoExits(page) {
     assert.deepEqual(await read(), original)
     await button('Next scene').click()
     await button('Next scene').click()
-    assert.equal(await editor.locator('video-transition').count(), 0)
+    assert.equal(await editor.locator('transition-tools, video-transition').count(), 0)
+    assert.equal(await editor.locator('transition-fields option[value="Video transition"]').count(), 0)
     const closing = editor.getByLabel('Fade to black seconds')
     await closing.fill('1.75')
     await closing.press('Enter')

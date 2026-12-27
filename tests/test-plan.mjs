@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { availableParallelism } from 'node:os'
+import { cpuLanes } from './cores.mjs'
 
 // Files that take longest go first, so that no process is still busy with one
 // of them after the others have finished. The tests named here also leave the
@@ -40,6 +41,8 @@ const apart = [
   'event-log.test.mjs', 'drivers-attack.test.mjs', 'drivers-sweep.test.mjs', 'drivers-random.test.mjs',
   'achievements.test.mjs', 'old-growth.test.mjs',
   'app-pace.test.mjs', 'loupe.test.mjs', 'setting-explorer.test.mjs',
+  'playback-continuity.test.mjs', 'ground-edits.test.mjs', 'scene-waits.test.mjs',
+  'landscape-worker.test.mjs', 'render-13.test.mjs', 'reliefs.test.mjs',
 ]
 
 const only = (names) => `(?:${names.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})$`
@@ -77,7 +80,7 @@ export function nativePlan(files) {
   return { together: [...longest, ...rest].flatMap(jobsFor), alone: [] }
 }
 
-export const redwoodLanes = Math.min(4, availableParallelism())
+export const redwoodLanes = Math.min(4, cpuLanes())
 
 /** The redwood gallery runs several workers inside its test so that it can
  * check all the views against a single threshold. Count them in the budget. */

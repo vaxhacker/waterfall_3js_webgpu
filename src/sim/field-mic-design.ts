@@ -99,21 +99,26 @@ export function nudgeMic(s: FieldMix, n: Stand, dx: number, dy: number) {
   return moveMic(n, p.x + dx / 100, depth, p.rail)
 }
 
+/** Geometry and capsule before mute, solo and the room mix. */
+export function standMic(s: FieldMix, n: Stand) {
+  const model = capsules[Math.round(s[micKey(n, 'Model')])]
+  if (!model || model.pattern === 'off') return null
+  return {
+    model, ...placement(s, n), level: s[micKey(n, 'Level')],
+    aim: s[micKey(n, 'Aim')], tilt: s[micKey(n, 'Tilt')],
+    width: s[micKey(n, 'Width')] / 100, pan: s[micKey(n, 'Pan')] / 100, send: s[micKey(n, 'Send')] / 100,
+  }
+}
+
 /** The four pickup directions of a quad take are horizontal. Tilt and height
  * are modelled from the illustration, never inferred from the recording. */
 export function fieldFrame(s: FieldMix, area?: FieldArea) {
   const listen = Math.round(s.audioFieldRigListen)
   const exists = stands.some(n => n === listen && Math.round(s[micKey(n, 'Model')]) !== 0)
   const mics = stands.map(n => {
-    const model = capsules[Math.round(s[micKey(n, 'Model')])]
-    if (!model || model.pattern === 'off' || (exists ? n !== listen : s[micKey(n, 'Mute')] >= .5)) return null
-    const level = s[micKey(n, 'Level')]
-    if (level <= -60) return null
-    return {
-      model, ...placement(s, n), level,
-      aim: s[micKey(n, 'Aim')], tilt: s[micKey(n, 'Tilt')],
-      width: s[micKey(n, 'Width')] / 100, pan: s[micKey(n, 'Pan')] / 100, send: s[micKey(n, 'Send')] / 100,
-    }
+    if (exists ? n !== listen : s[micKey(n, 'Mute')] >= .5) return null
+    if (s[micKey(n, 'Level')] <= -60) return null
+    return standMic(s, n)
   })
   // A single early return for the array. Only sounding stands with a room
   // send can pull its acoustic centre away from a soloed microphone.

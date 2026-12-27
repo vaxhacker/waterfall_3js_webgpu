@@ -7,17 +7,19 @@ export async function checkConverterRender(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
+        import { createInsert } from './src/sim/insert'
         import { masterConverter } from './src/sim/converter'
         import { converterDelay } from './src/sim/converter-kernel'
         import { audioDefaults as defaults } from './src/sim/audio-design'
         import { SoundMixer } from './src/sim/sound-morph'
-        window.converterFixture = { masterConverter, converterDelay, defaults, SoundMixer }
+        window.converterFixture = { createInsert, masterConverter, converterDelay, defaults, SoundMixer }
       `,
       resolveDir: process.cwd(),
     },
     target: 'es2022', minify: true, bundle: true, write: false,
   })
   await page.addScriptTag({ content: outputFiles[0].text })
+  await checkStripTiming(page)
   const reports = await page.evaluate(async () => {
     const { masterConverter, converterDelay, defaults, SoundMixer } = window.converterFixture
     const clean = { ...defaults, audioConverterBypass: 0, audioConverterMix: 100,
@@ -131,4 +133,46 @@ export async function checkConverterRender(page) {
   assert.ok(Math.abs(reports.direct - 0.16 * 10 ** (6/20)) < 1e-4, String(reports.direct))
   console.log('Converter offline host rates and delays in frames', reports.results.map(item => [item.rate, item.delay]),
     'serial Master level', reports.limited)
+}
+
+/** Start without a second settings tick. The sampler must replace the
+ * temporary latency tap before the first frame of an offline recording. */
+async function checkStripTiming(page) {
+  const offsets = await page.evaluate(async () => {
+    const { createInsert, converterDelay, defaults } = window.converterFixture
+    const results = []
+    for (const rate of [32000, 44100, 48000, 96000]) {
+      for (const id of ['Falls', 'TapeA', 'TapeB']) for (const glue of [false, true]) {
+        const ctx = new OfflineAudioContext(2, Math.ceil(rate * .1), rate)
+        const source = ctx.createBufferSource()
+        source.buffer = ctx.createBuffer(2, ctx.length, rate)
+        const at = Math.round(rate * .03)
+        for (const ear of [0, 1]) source.buffer.getChannelData(ear)[at] = .25
+        const unit = createInsert(id, source, ctx.destination)
+        const k = 'audioFx' + id + 'Converter'
+        const delay = converterDelay(rate)
+        unit.update({
+          ...defaults, effectChains: { [id]: glue ? ['Converter', 'Glue'] : ['Converter'] },
+          [k + 'Rate']: 12000, [k + 'Bypass']: 0, [k + 'Clock']: 0, [k + 'Mix']: 1,
+          [k + 'Dither']: 0, [k + 'Jitter']: 0, [k + 'Drive']: 0, [k + 'Trim']: 0, [k + 'Quantizer']: 0,
+        }, delay / rate)
+        await unit.ready
+        source.start()
+        const output = await ctx.startRendering()
+        for (const ear of [0, 1]) {
+          const audio = output.getChannelData(ear)
+          const peak = audio.reduce((j, v, i) => Math.abs(v) > Math.abs(audio[j]) ? i : j, 0)
+          results.push({ rate, id, glue, ear, state: unit.converter?.state, offset: peak - at, delay, level: audio[peak] })
+        }
+        unit.close()
+      }
+    }
+    return results
+  })
+  assert.equal(offsets.length, 48)
+  for (const row of offsets) {
+    assert.equal(row.state, 'active', JSON.stringify(row))
+    assert.equal(row.offset, row.delay, JSON.stringify(row))
+    assert.ok(Math.abs(row.level - .25) < .01, JSON.stringify(row))
+  }
 }
