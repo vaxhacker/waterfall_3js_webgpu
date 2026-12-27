@@ -545,3 +545,34 @@ test('cancelling a requested scene before it draws cannot revive a previous glid
     assert.equal(shell.glides.targets.size, 0)
   }
 })
+
+test('Undo on a replacement tour never brings a glide from the previous player back', () => {
+  const app = launch(m, { tour: trial(m) })
+  const { shell } = app
+  shell.glides.start(new Map([['bloom', { to: 143, seconds: 2 }]]))
+  app.run(.1, .05)
+  const before = app.base.bloom
+  const other = { ...trial(m, { scenes: [11, 12, 13] }), name: 'New tour' }
+  shell.playTour(other)
+  app.update()
+  assert.equal(app.tour.tour.name, other.name)
+  assert.equal(shell.drivers.above('tour')?.has('bloom') ?? false, false)
+  app.undo()
+  assert.equal(app.tour, null)
+  assert.equal(shell.drivers.above('tour')?.has('bloom') ?? false, false)
+  app.run(2.2, .1)
+  assert.equal(app.base.bloom, before)
+})
+
+test('Undo that only stops a tour keeps a glide begun in that tour', () => {
+  const app = launch(m)
+  const { shell } = app
+  shell.playTour(trial(m))
+  app.update()
+  shell.glides.start(new Map([['bloom', { to: 143, seconds: .4 }]]))
+  app.undo()
+  assert.equal(app.tour, null)
+  assert.ok(shell.drivers.above('tour')?.has('bloom'))
+  app.run(.6, .05)
+  assert.equal(app.base.bloom, 143)
+})
