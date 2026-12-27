@@ -140,3 +140,82 @@ export async function checkOctopusRestore(app, page) {
     }, clean)
   }
 }
+
+// Both copies have the same macro and Octopus keys. A physical deck keeps
+// the hand when the fader swaps the letters under an open editor.
+export async function checkOctopusDecks(app, page) {
+  const drive = value => ({ routeRanges: { macro1: { 1: { min: value, max: value, curve: 1, scale: 1 } } } })
+  const wiring = {
+    macro1: 50, octopusInput: 50, skyPower: 1, wind: 0, routes: { macro1: 1 }, routeAmounts: {}, depthA: 100,
+    macroMap: Array.from({ length: 8 }, (_, i) => ({
+      label: 'Dial ' + i, targets: i ? [] : [{ key: 'octopusInput', low: 0, home: 50, high: 100, at: 50, curve: 1 }],
+    })),
+    octopus: { source: 'octopusInput', targets: [
+      { key: 'skyPower', low: .25, high: 3, at: 50, home: 1, curve: 2, scale: 'Linear' },
+      { key: 'wind', low: 2, high: -2, at: 50, home: 0, curve: 1, scale: 'Linear' },
+    ] },
+    ...drive(75),
+  }
+  const frame = () => app.evaluate(async el => {
+    await el.updateComplete
+    const { lab } = el
+    return ['A', 'B'].map(side => {
+      const slot = lab.crossfader.slot(side)
+      const values = s => [s.macro1, s.octopusInput, s.skyPower, s.wind]
+      const live = el.mixerSample(slot)
+      return { saved: values(slot.settings), live: values(live), held: [...(lab.chain.held(slot.settings)?.keys() ?? [])] }
+    })
+  })
+  const setClock = (side, value) => app.evaluate((el, { side, patch }) =>
+    el.tuneMixer(el.lab.crossfader.slot(side), patch), { side, patch: drive(value) })
+  await app.evaluate(async (el, detail) => {
+    el.explorerOpen = false
+    el.lab.sim.paused = true
+    el.canvas = el.shadowRoot.querySelector('canvas')
+    el.lab.ready = true
+    el.choosePreset(1)
+    el.change({ detail })
+    el.openMix(el.index)
+    el.finishMix('keep')
+    el.tuneMixer(el.lab.crossfader.slot('B'), structuredClone(detail))
+    await el.openInstrument('skybox')
+  }, wiring)
+  const initial = { saved: [50, 50, 1, 0], live: [75, 75, 1.5, -1], held: [] }
+  assert.deepEqual(await frame(), [initial, initial])
+  const brightness = app.locator('#skybox skybox-studio').getByRole('slider', { name: 'Brightness', exact: true })
+  await brightness.scrollIntoViewIfNeeded()
+  await brightness.focus()
+  await page.keyboard.down('ArrowRight')
+  let manual
+  const other = { ...initial, live: [0, 0, .25, 2] }
+  try {
+    const [active, idle] = await frame()
+    assert.deepEqual(idle, initial)
+    manual = active.saved[2]
+    assert.ok(manual > 1 && manual < 3)
+    assert.deepEqual(active.held, ['skyPower'])
+    assert.deepEqual(active.live, [75, 75, manual, -1])
+    await app.evaluate(el => { el.lab.crossfader.swap(); el.requestUpdate() })
+    await setClock('A', 0)
+    await setClock('B', 100)
+    assert.deepEqual(await frame(), [other, { ...active, live: [100, 100, manual, -2] }])
+  } finally { await page.keyboard.up('ArrowRight') }
+  assert.deepEqual(await frame(), [other, { saved: [50, 50, manual, 0], live: [100, 100, 3, -2], held: [] }])
+
+  await app.evaluate(el => el.openInstrument('octopus'))
+  const dial = app.locator('#octopus .source flow-slider input#v')
+  await dial.focus()
+  await page.keyboard.down('End')
+  try {
+    await setClock('B', 25)
+    const [idle, active] = await frame()
+    assert.deepEqual(idle, other)
+    assert.deepEqual(active.held, ['octopusInput'])
+    assert.deepEqual(active.live, [25, 100, 3, -2])
+  } finally { await page.keyboard.up('End') }
+  const [idle, active] = await frame()
+  assert.deepEqual(idle, other)
+  assert.deepEqual(active.held, [])
+  assert.equal(active.live[0], 25)
+  assert.ok(active.live[1] < active.saved[1] && active.live[3] > -2, 'the macro drives both arms again')
+}

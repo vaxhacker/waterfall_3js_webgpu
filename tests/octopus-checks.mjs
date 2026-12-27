@@ -446,6 +446,17 @@ export function octopusChecks(m) {
     assert.equal(modulate(loaded.slot('A').settings, 0, 1).wind, a.octopus.targets[0].high)
   })
 
+  test('Octopus follows the published 1.16 settings and keeps its two fields together', () => {
+    // Measured against 771da54d2. Other releases can add fields before the
+    // device ships, so reserve the published prefix without fixing the tail.
+    const settings = m.settingNames, dials = Object.keys(m.controls)
+    const input = settings.indexOf('octopusInput')
+    assert.ok(input >= 12_138)
+    assert.equal(settings[input + 1], 'octopus')
+    assert.ok(dials.indexOf('octopusInput') >= 11_976)
+    assert.ok(!dials.includes('octopus'))
+  })
+
   test('scene and tour settings round-trip the input and all assignments, old scenes get an empty device', () => {
     const s = applyPatch(connect(plain(), 'mist', 'wind'), { octopusInput: 74 })
     const json = value => JSON.parse(JSON.stringify(value))
