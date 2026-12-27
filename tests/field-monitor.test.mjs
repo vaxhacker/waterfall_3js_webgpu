@@ -580,8 +580,9 @@ test('a short Marsh radio tape leaves the synth playing, then retries in a new s
 
 test('sample choices round-trip and all original recording indexes stay in place', () => {
   assert.deepEqual(m.fieldRecordings.map(r => r.file), ['water', 'waterfall', 'forest', 'shore', 'canopy', 'glass-rain',
-    'garden', 'spillway', 'cistern', 'breakwater', 'bog', 'ghost-shore', 'relay'])
-  const changed = { ...m.preset(0), audioFieldTake: 12, audioBreakKit: 2, audioNightBank: 1, audioNightGlass: 76 }
+    'garden', 'spillway', 'cistern', 'breakwater', 'seran', 'keppel', 'bako', 'odenwald', 'tay',
+    'thunder', 'bronx', 'sterling', 'bog', 'ghost-shore', 'relay'])
+  const changed = { ...m.preset(0), audioFieldTake: 20, audioBreakKit: 2, audioNightBank: 1, audioNightGlass: 76 }
   const patch = JSON.parse(JSON.stringify(m.presetPatch(0, changed)))
   const saved = m.validateSettings(m.restorePatch(0, patch, () => Error('bad')))
   for (const key of ['audioFieldTake', 'audioBreakKit', 'audioNightBank', 'audioNightGlass']) assert.equal(saved[key], changed[key])
