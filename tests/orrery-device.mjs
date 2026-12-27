@@ -383,20 +383,33 @@ async function checkOwnership(page) {
   assert.equal(await o.read('elevation'), height)
   assert.deepEqual(await o.held(), [])
 
-  // Dragging from selected text replaces the input partway through.
-  await button.click()
-  await az.locator('input').waitFor()
-  await page.mouse.move(p.x, p.y)
-  await page.mouse.down()
-  await page.mouse.move(p.x + 32, p.y)
-  assert.deepEqual(await o.held(), ['sun'])
-  await o.writes()
-  await o.host.evaluate(el => { el.scene = {} })
-  assert.deepEqual(await o.held(), [])
-  assert.ok(await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))))
-  await page.mouse.move(p.x + 80, p.y)
-  await page.mouse.up()
-  assert.deepEqual(await o.writes(), [])
+  // The stable capture host replaces selected text partway through a drag.
+  // Folding the retained window must release its tracking callback too.
+  for (const reason of ['fold', 'scene']) {
+    await button.click()
+    const input = az.locator('input')
+    await input.waitFor()
+    const q = await center(input)
+    await page.mouse.move(q.x, q.y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(q.x + 32, q.y)
+      assert.deepEqual(await o.held(), ['sun'])
+      await o.writes()
+      await o.host.evaluate(async (el, reason) => {
+        if (reason === 'scene') el.scene = {}
+        else el.setAttribute('folded', '')
+        await el.updateComplete
+        el.removeAttribute('folded')
+      }, reason)
+      assert.deepEqual(await o.held(), [])
+      assert.ok(await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))))
+      await page.mouse.move(q.x + 80, q.y)
+    } finally {
+      await page.mouse.up()
+    }
+    assert.deepEqual(await o.writes(), [], reason)
+  }
 }
 
 /** A different bank may use exactly the same label for another setting. */

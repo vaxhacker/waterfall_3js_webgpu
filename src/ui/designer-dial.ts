@@ -1,5 +1,6 @@
+import { GestureAxis } from './gesture-axis'
 import { ScenePart } from './scene-part'
-import { html } from 'lit'
+import { html, type PropertyValues } from 'lit'
 import { controls, defaults } from '../sim/settings'
 import { advice } from './advice'
 import type { DesignerDial as Dial } from './designer-programs'
@@ -61,9 +62,17 @@ export class DesignerDial extends ScenePart {
   declare selected: boolean
   declare mapped: boolean
   private readonly drag = new RotaryDrag()
-  private start?: { id: number; value: number }
+  private start?: { id: number; key: Dial; axis: GestureAxis }
 
+  protected override willUpdate(changes: PropertyValues<this>) {
+    const previous = changes.get('param')
+    if (previous && previous !== this.param) {
+      this.gestures.retire()
+      this.hands.end(previous)
+    }
+  }
   private set(value: number) {
+    if (this.start) value = this.start.axis.move(value, this.value)
     this.hands.move(this.param, value)
     if (value !== this.value) emit(this, 'tune', { [this.param]: value })
   }
@@ -74,10 +83,12 @@ export class DesignerDial extends ScenePart {
       event.preventDefault()
       event.stopPropagation()
     }
-    if (event?.type === 'pointercancel' || event?.type === 'keydown') this.set(this.start.value)
-    this.drag.end()
-    this.hands.end(this.param)
+    const { axis, key } = this.start
     delete this.start
+    this.drag.end()
+    this.hands.end(key)
+    if (key === this.param && (event?.type === 'pointercancel' || event?.type === 'keydown'))
+      this.set(axis.cancel(this.value))
   }
   override disconnectedCallback() {
     this.finish()
@@ -109,10 +120,9 @@ export class DesignerDial extends ScenePart {
           min=${min} max=${max} step=${step} .value=${String(base)}
           @input=${(e: Event) => this.set((e.currentTarget as HTMLInputElement).valueAsNumber)}
           @pointerdown=${(e: PointerEvent) => {
-            if (this.start || e.button !== 0 || !e.isPrimary) return
-            this.hands.begin(e, key, base)
+            if (this.start || !e.isPrimary || !this.hands.begin(e, key, base)) return e.preventDefault()
             this.gestures.watch(e, () => this.finish())
-            this.start = { id: e.pointerId, value: base }
+            this.start = { id: e.pointerId, key, axis: new GestureAxis(base) }
             this.drag.start(e, base)
           }}
           @pointermove=${(e: PointerEvent) => this.drag.move(e)}

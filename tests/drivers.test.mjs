@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       export { CascadeLab } from './src/main'
       export { landscapes } from './src/gpu/cache'
       export { Drivers } from './src/sim/drivers'
+      export { Crossfader } from './src/sim/crossfader'
       export { macros } from './src/sim/macros'
       export { addArm } from './src/sim/octopus'
       export { applyPatch } from './src/sim/recipe'
@@ -401,6 +402,44 @@ test('pressing the rate of an LFO, or a macro that one plays, leaves alone what 
     hand.release()
     if (held === 'rateA') assert.ok(Math.abs(app.swung[moved] - last) < 1e-6, 'and at release')
   }
+})
+
+test('A/B hands follow the loaded deck through a morph, a swap and a replacement', () => {
+  const app = start()
+  const scene = () => ({ ...m.preset(0), ...bare, mist: 65, routes: { mist: 1 },
+    shapeA: 'Square', phaseA: 0, rateA: 1, depthA: 20, syncA: false, envelopeA: false })
+  const mix = app.lab.crossfader = new m.Crossfader({ index: 0, settings: scene() }, 0)
+  const a = mix.slot('A'), b = mix.slot('B')
+  b.settings = scene()
+  mix.seek(.25)
+  app.lab.settings = mix.frame().settings
+  const sample = (s, time) => m.modulate(s, time, app.lab.chain).mist
+  const pressed = sample(a.settings, 0)
+  const hand = app.grab('mist')
+  const later = sample(b.settings, .75)
+  assert.notEqual(later, pressed)
+  assert.equal(sample(a.settings, .75), pressed)
+  const frame = mix.frame()
+  assert.equal(sample(frame.settings, .75), pressed)
+  assert.equal(sample(frame.target, .75), later)
+  mix.swap()
+  assert.equal(sample(mix.slot('B').settings, .75), pressed, 'the same deck changed sides')
+  assert.equal(sample(mix.slot('A').settings, .75), later)
+  mix.choose('B', 0, false)
+  mix.slot('B').settings = scene()
+  assert.equal(sample(mix.slot('B').settings, .75), later, 'reloading the same preset is a fresh visit')
+  hand.release()
+})
+
+test('an aborted hold cannot remain active in a detached window', () => {
+  const drivers = new m.Drivers(), stop = new AbortController()
+  const hold = { value: 12, moved: false, signal: stop.signal }
+  const scene = m.preset(0), deck = {}
+  drivers.take('hand', { key: 'mist', hold }, scene, scene, deck)
+  assert.ok(drivers.above('move', deck)?.has('mist'))
+  assert.equal(drivers.above('move', {}), undefined)
+  stop.abort()
+  assert.equal(drivers.above('tour'), undefined)
 })
 
 test('a setting in two hands is free when both let go', () => {

@@ -29,12 +29,14 @@ class FieldMicDesk extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties: PropertyDeclarations = {
     active: { type: Boolean }, readField: { attribute: false }, selected: { state: true },
-    cabinet: { state: true }, source: { attribute: false }, room: { state: true }, impulse: { state: true }, routeKey: { state: true },
+    listening: { state: true }, cabinet: { state: true }, source: { attribute: false }, room: { state: true }, impulse: { state: true }, routeKey: { state: true },
     unavailable: { state: true }, page: { state: true },
   }
   declare active: boolean
   declare readField?: FieldReader
   private readonly ranges = new HeldSettings(this, this.gestures)
+  private take?: number
+  private declare listening?: object
   private declare selected: Stand
   private declare cabinet: boolean
   private declare source: FieldSource | undefined
@@ -55,6 +57,12 @@ class FieldMicDesk extends InstrumentPanel {
   }
 
   protected override get directEdits() { return true }
+
+  protected override willUpdate() {
+    const take = Math.round(this.own.audioFieldTake)
+    if (!this.active || take !== this.take) this.gestures.retire()
+    this.take = take
+  }
 
   private resetLevels() {
     this.impulse = false
@@ -101,6 +109,8 @@ class FieldMicDesk extends InstrumentPanel {
   }
 
   private hear(i: number) {
+    // Even clicking the mode already being previewed is a choice to keep it.
+    this.listening = {}
     const empty = !stands.some(n => pick(this.own, n))
     this.editOwn({
       audioFieldRigEnable: i,
@@ -304,7 +314,7 @@ class FieldMicDesk extends InstrumentPanel {
       <svg class="inks" aria-hidden="true" width="0" height="0">${micInks}</svg>
       ${this.toolbar()}
       <div class="console">
-        ${this.cabinet ? this.locker() : html`<field-stand-map .scene=${this.scene} .take=${Math.round(this.own.audioFieldTake)}
+        ${this.cabinet ? this.locker() : html`<field-stand-map .scene=${this.scene} .listening=${this.listening} .take=${Math.round(this.own.audioFieldTake)}
           .impulse=${this.running && this.impulse && this.room === 'active' && !!mode(this.settings)} .mix=${this.settings} .saved=${this.own} .selected=${this.selected}
           @choose-mic=${(e: CustomEvent<Stand>) => this.choose(e.detail)}
           @remove-mic=${(e: CustomEvent<Stand>) => this.fit(e.detail, 0)}

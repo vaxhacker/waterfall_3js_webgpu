@@ -84,7 +84,7 @@ import { bindWorks } from './sim/headworks'
 import { keepGrown } from './sim/moss-growth'
 import { unlinkRiver } from './sim/river-link'
 import { hasMixture } from './sim/liquid-mix'
-import { assignable, carryFeedback, modulate, retune, retuneEdit, type MappingEdit } from './sim/modulation'
+import { assignable, carryFeedback, modulate, retune, retuneEdit, sameControls, type MappingEdit } from './sim/modulation'
 import { editRoute, setConnection } from './sim/routing'
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
@@ -818,12 +818,19 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.audio.retarget(from, to)
   })
   private readonly drivers = new Drivers()
-  /** What the hand holds. An A/B mix and a plain morph still go by rules of their own. */
+  /** What the hand holds on the deck being edited. */
   private get inHand() {
     return this.heldAbove('move')
   }
-  private heldAbove(driver: Driver) {
-    return this.lab.crossfader || (this.track.active && !this.tour) ? undefined : this.drivers.above(driver)
+  private heldAbove(driver: Driver, surface?: Settings) {
+    const mix = this.lab.crossfader
+    if (!mix) return this.track.active && !this.tour ? undefined : this.drivers.above(driver)
+    let slot = mix.active
+    if (surface && !sameControls(surface, slot.settings)) {
+      slot = mix.slot(opposite(mix.side))
+      if (!sameControls(surface, slot.settings)) return
+    }
+    return this.drivers.above(driver, sceneToken(slot))
   }
   private readonly glides = new SettingGlides(this, {
     settings: () => this.editable,
@@ -836,7 +843,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A tour that goes on to its next scene leaves a move alone, like the hand.
     // A morph that waits for its scene to be built has a destination already.
     owners: () => this.tour ? [this.tour] : [this.sceneOwner, this.track.active, this.destination],
-    hold: (held) => this.drivers.take('move', held, this.editable, this.lab.live),
+    hold: (held) => this.drivers.take('move', held, this.editable, this.lab.live, sceneToken(this.sceneOwner)),
     goOn: (first, keys) => this.edits.goOn(first, keys),
     held: () => this.photo.busy,
   })
@@ -2022,11 +2029,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
       // Private windows refuse.
     }
     this.lab.onNozzle = () => { this.sceneOwner.edited = true }
-    this.lab.chain.held = () => this.inHand
+    this.lab.chain.held = surface => this.heldAbove('move', surface)
     this.addEventListener('hold-setting', (e) => {
       const { lab, editable } = this
       const detail = (e as CustomEvent<SettingHold>).detail
-      this.drivers.take('hand', detail, editable, modulate(editable, lab.sim.signalTime, lab.chain))
+      const live = detail.hold.value === undefined ? editable : modulate(editable, lab.sim.signalTime, lab.chain)
+      this.drivers.take('hand', detail, editable, live, sceneToken(this.sceneOwner))
       this.renderRoot?.querySelector<ManualIndicator>('manual-indicator')?.track?.(detail)
       lab.invalidate()
     })

@@ -107,7 +107,7 @@ export const macroTour: Tour = {
 // Hand control back for this play of the cue only. Faders are edited
 // independently, so direct routes on individual children remain active.
 export function performMacros(base: Settings, patch: Partial<Settings>, time: number, input: ChainSignal,
-  held = typeof input === 'number' ? undefined : input.held?.()) {
+  held = typeof input === 'number' ? undefined : input.held?.(base)) {
   const names = Object.keys(patch)
   const keys = names.filter(isMacro)
   // The look of the panel moves nothing, so the tour goes on under it.

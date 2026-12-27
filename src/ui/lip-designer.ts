@@ -85,58 +85,71 @@ class LipDesigner extends ScenePart {
   declare private selected: number
   declare private limited: boolean
   private drag: Drag | undefined
+  private readonly keysDown = new Map<string, EventTarget | null>()
 
   constructor() {
     super()
     this.selected = 0
   }
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('scene')) this.limited = false
+    if (changes.has('scene')) {
+      this.limited = false
+      this.keysDown.clear()
+    }
     if (changes.has('settings') && changes.get('settings')?.lipPlan !== this.settings.lipPlan) {
       this.limited = false
       // Editing another pin or loading a plan supersedes the whole snapshot.
-      if (this.drag && this.drag.last !== this.settings.lipPlan) this.drag = undefined
+      if (this.drag && this.drag.last !== this.settings.lipPlan) this.gestures.retire()
     }
   }
   private tune(patch: Partial<Settings>) {
     this.limited = false
     emit(this, 'tune', patch)
   }
-  private edit(patch: Partial<LipRock>) {
+  private selectRock(index: number) {
+    if (index !== this.selected) {
+      this.gestures.retire()
+      this.keysDown.clear()
+      this.selected = index
+    }
+    this.limited = false
+  }
+  private edit(patch: Partial<LipRock>, drag?: Drag) {
     const lipPlan = adjustLip(readLipPlan(this.settings.lipPlan), this.selected, patch)
     this.limited = lipPlan === undefined
     // A rejected drag must also restore the native thumb after repeated input.
     if (lipPlan === undefined) this.requestUpdate()
     else if (lipPlan !== this.settings.lipPlan) {
-      if (this.drag) this.drag.last = lipPlan
+      if (drag) drag.last = lipPlan
+      else if (this.drag) this.gestures.retire()
       this.tune({ lipPlan })
     }
   }
   private begin(e: PointerEvent, index: number, rock: LipRock) {
-    if (this.drag || e.button !== 0 || !e.isPrimary) return
+    if (this.drag || e.ctrlKey || e.button !== 0 || !e.isPrimary) return
     const pin = e.currentTarget as HTMLButtonElement
     const box = pin.parentElement!.getBoundingClientRect()
+    if (!box.width || !box.height) return
     e.preventDefault()
+    this.selectRock(index)
     pin.focus({ preventScroll: true })
     this.gestures.capture(e, () => { this.drag = undefined })
-    this.selected = index
     this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: 1000 / (.9 * box.width),
       sy: 250 / box.height, rock, start: this.settings.lipPlan, last: this.settings.lipPlan }
   }
   private move(e: PointerEvent) {
     const d = this.drag
     if (d?.id !== e.pointerId) return
-    this.edit({ across: d.rock.across + (e.clientX - d.x) * d.sx, back: d.rock.back - (e.clientY - d.y) * d.sy })
+    this.edit({ across: d.rock.across + (e.clientX - d.x) * d.sx, back: d.rock.back - (e.clientY - d.y) * d.sy }, d)
   }
   private finish(e: PointerEvent) {
     if (this.drag?.id !== e.pointerId) return
     if (e.type === 'pointercancel') this.tune({ lipPlan: this.drag.start })
     this.drag = undefined
   }
-  private keyScene?: object | undefined
   private keys(e: KeyboardEvent) {
-    if (!e.repeat) this.keyScene = this.scene
-    else if (this.keyScene !== this.scene) {
+    if (!e.repeat) this.keysDown.set(e.key, e.target)
+    else if (this.keysDown.get(e.key) !== e.target) {
       e.stopPropagation()
       e.preventDefault()
       return
@@ -189,8 +202,8 @@ class LipDesigner extends ScenePart {
       ${slots.map(({ r, i, cx, cy }) => html`<button type="button" class="pin"
         style=${`left:${cx / 10}%;top:${cy / 2.5}%`} aria-label=${`Rock ${i + 1}`} aria-pressed=${i === this.selected}
         aria-description=${`${(r.across + 500) / 10}% from left, ${r.back} cm upstream. ${help}`}
-        @focus=${() => { this.selected = i; this.limited = false }}
-        @click=${() => { this.selected = i }}
+        @focus=${() => this.selectRock(i)}
+        @click=${() => this.selectRock(i)}
         @pointerdown=${(e: PointerEvent) => this.begin(e, i, r)} @pointermove=${this.move}
         @pointercancel=${this.finish} @pointerup=${this.finish} @lostpointercapture=${this.finish}>
         <span>${i + 1}</span></button>`)}
@@ -217,7 +230,8 @@ class LipDesigner extends ScenePart {
           .value=${live(String(value))} @input=${(e: Event) => this.edit({ [key]: (e.target as HTMLInputElement).valueAsNumber * scale })}>
       </label>`
     }
-    return html`<section aria-label="Lip Designer" @keydown=${this.keys}>
+    return html`<section aria-label="Lip Designer" @keydown=${this.keys}
+      @keyup=${(e: KeyboardEvent) => this.keysDown.delete(e.key)}>
       <header>
         <strong>Lip Designer</strong>
         <span aria-live="polite">${name}</span>
@@ -235,7 +249,7 @@ class LipDesigner extends ScenePart {
       </div>
       <footer>
         <select aria-label="Selected rock" aria-description="Pick a rock by number, even if two overlap." .value=${String(this.selected)}
-          @change=${(e: Event) => { this.selected = (e.target as HTMLSelectElement).selectedIndex; this.limited = false }}>
+          @change=${(e: Event) => this.selectRock((e.target as HTMLSelectElement).selectedIndex)}>
           ${plan.map((_, i) => html`<option value=${i}>Rock ${i + 1}</option>`)}
         </select>
         ${slider('height', 'Height', 0, 120)}

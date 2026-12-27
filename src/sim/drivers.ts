@@ -71,28 +71,32 @@ function macroPivot(base: Settings, live: Settings, key: Parameter) {
 /** The settings that are held at this moment. Two controls can hold the same
  * one. It is free when both let go. */
 export class Drivers {
-  private readonly holds = new Map<Hold, { by: Driver; key: Parameter; held: Held; from: number }>()
+  private readonly holds = new Map<Hold, { by: Driver; key: Parameter; held: Held; from: number; visit: object | undefined }>()
 
   /** `base` is the scene now, and `live` the same with its LFOs, as on screen. */
-  take(by: Driver, { key, hold }: SettingHold, base: Settings, live: Settings) {
-    if (hold.value === undefined) {
+  take(by: Driver, { key, hold }: SettingHold, base: Settings, live: Settings, visit?: object) {
+    if (hold.value === undefined || hold.signal?.aborted) {
       this.holds.delete(hold)
       return
     }
     const at = live[key]
-    const pivot = this.above('move')?.get(key)?.valueIn(base, true) ?? macroPivot(base, live, key)
+    const pivot = this.above('move', visit)?.get(key)?.valueIn(base, true) ?? macroPivot(base, live, key)
     const before = (scene: Settings, settling = false): number =>
       scene[key] !== entry.from ? scene[key] : settling ? pivot : at
     const held: Held = {
       before,
       valueIn: (scene, settling) => hold.moved ? scene[key] : before(scene, settling),
     }
-    const entry = { by, key, held, from: base[key] }
+    const entry = { by, key, held, from: base[key], visit }
     const clean = cleanInputs.get(live)
     if (clean !== undefined && key === base.octopus.source) {
       held.beforePicture = scene => !hold.moved && scene[key] === entry.from && scene.octopus.source === key ? clean : undefined
     }
     this.holds.set(hold, entry)
+    // A cached panel can disconnect before its release event reaches the shell.
+    hold.signal?.addEventListener('abort', () => {
+      if (this.holds.get(hold) === entry) this.holds.delete(hold)
+    }, { once: true })
   }
   /** Stopping the real tour writes new pivots without moving the hand.
    * Computing the same scene for undo history must leave the press alone. */
@@ -102,13 +106,14 @@ export class Drivers {
       if (!hold.moved && from === base[key] && next[key] === entry.held.before(base, true)) entry.from = next[key]
     }
   }
-  /** What someone stronger holds. */
-  above(driver: Driver): ReadonlyMap<Parameter, Held> | undefined {
+  /** A single tour can span visits. An A/B mix instead has two
+   * independent performances, even with the same preset on both decks. */
+  above(driver: Driver, visit?: object): ReadonlyMap<Parameter, Held> | undefined {
     if (!this.holds.size) return
     const above = new Map<Parameter, Held>()
-    for (const [hold, { by, key, held }] of this.holds) {
+    for (const [hold, { by, key, held, visit: owner }] of this.holds) {
       if (hold.value === undefined) this.holds.delete(hold)
-      else if (drivers.indexOf(by) < drivers.indexOf(driver)) above.set(key, held)
+      else if ((!visit || visit === owner) && drivers.indexOf(by) < drivers.indexOf(driver)) above.set(key, held)
     }
     return above.size ? above : undefined
   }

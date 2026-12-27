@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import type { Settings } from '../sim/settings'
+import { retireWhenHidden } from './scene-gesture'
 import { matchesRecipe } from './preset-picker'
 
 type Host = ReactiveControllerHost & { scene?: object | undefined; settings: Settings }
@@ -56,6 +57,10 @@ export class SceneUndo implements ReactiveController {
     const source = root instanceof ShadowRoot ? root.host : input
     const watch = new AbortController()
     this.gesture = { pointer: event.pointerId, input, source, watch, previous: this.edit, layout: this.host.settings }
+    retireWhenHidden(input, watch.signal, () => {
+      this.clear()
+      this.host.requestUpdate()
+    })
     // Keep the final tune from the target before retiring a drag released
     // outside the panel. A second editor taking focus is not a release.
     for (const name of ['pointerup', 'pointercancel', 'blur'])
@@ -73,21 +78,21 @@ export class SceneUndo implements ReactiveController {
     const { detail } = event
     const drag = this.gesture
     const field = drag?.input.dataset.undoField
-    const same = drag && event.composedPath()[0] === drag.source && (!field || Object.hasOwn(detail, field))
+    const same = drag && event.composedPath()[0] === drag.source && (!field || Object.hasOwn(detail, field)) ? drag : undefined
     // A two-axis gesture may touch a new field long after its first move.
     const prior = Object.fromEntries((Object.keys(detail) as (keyof Settings)[])
       .map(key => [key, this.host.settings[key]]))
-    const previous = same ? drag.edit : undefined
+    const previous = same?.edit
     const edit = {
       before: { ...prior, ...previous?.before },
       after: { ...previous?.after, ...detail },
     }
-    if (same) drag.edit = edit
+    if (same) same.edit = edit
     if (!matchesRecipe(edit.after, edit.before)) {
       this.edit = edit
       // Cancel must reveal the newer, separate edit in Undo.
       if (drag && !same) drag.previous = edit
-    } else if (same) this.edit = drag.previous
+    } else if (same) this.edit = same.previous
   }
 
   readonly restore = () => {

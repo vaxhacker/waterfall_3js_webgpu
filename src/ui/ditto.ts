@@ -49,7 +49,7 @@ class DittoEditor extends LitElement {
     const saved = presetNote(this.scene)
     const draft = this.preview ? null : noteConflict(this.scene)
     if (draft === null) return saved
-    if (draft === saved.text) {
+    if (draft === saved.text && saved.status !== 'Session only') {
       keepConflict(this.scene, null)
       return saved
     }
@@ -77,7 +77,7 @@ class DittoEditor extends LitElement {
   private write(event: Event) {
     const field = event.currentTarget as HTMLTextAreaElement
     const scene = field.dataset.scene
-    if (!this.preview && scene && scene === this.scene) {
+    if (!this.preview && scene && scene === this.scene && this.isConnected && field.isConnected) {
       // Storage events are asynchronous. Re-read before the next keystroke.
       if (this.conflict || presetNote(scene).text !== this.entry.text) {
         keepConflict(scene, field.value)
@@ -87,21 +87,23 @@ class DittoEditor extends LitElement {
     this.caret(event)
   }
 
-  private commit(text: string) {
+  private commit(text: string, resolving = false) {
     this.writing = true
-    try { savePresetNote(this.scene, text) }
+    try { return savePresetNote(this.scene, text, resolving) }
     finally { this.writing = false }
   }
 
-  private resolve(scene: string, mine: boolean, saved: string) {
-    if (this.preview || this.scene !== scene || !this.conflict) return
+  private resolve(scene: string, mine: boolean, shown: { saved: string; draft: string }) {
+    if (this.preview || !this.isConnected || this.scene !== scene || this.conflict !== shown) return
     // The choice applies only to the versions shown beside the buttons.
-    const { draft } = this.conflict
-    if (noteConflict(scene) === draft && presetNote(scene).text === saved) {
-      keepConflict(scene, null)
-      if (mine) this.commit(draft)
+    const { draft, saved } = shown
+    let failed = false
+    if (presetNote(scene).text === saved && noteConflict(scene) === draft) {
+      if (mine) failed = !this.commit(draft, true)
+      else keepConflict(scene, null)
     }
     this.entry = this.read()
+    if (failed) this.entry.status = 'Save failed'
     this.requestUpdate()
   }
 
@@ -120,10 +122,11 @@ class DittoEditor extends LitElement {
         <span>UTF-8</span>
       </div>
       ${conflict && !this.preview ? html`<div class="conflict" role="status">
-        This note changed in another editor. Your draft is still here.
+        ${this.entry.status === 'Save failed' ? 'Could not save locally. Both versions are still here.'
+          : 'This note changed in another editor. Your draft is still here.'}
         <details><summary>Show saved text</summary><pre>${conflict.saved}</pre></details>
-        <button type="button" @click=${() => this.resolve(scene, true, conflict.saved)}>Save my draft</button>
-        <button type="button" @click=${() => this.resolve(scene, false, conflict.saved)}>Use saved text</button>
+        <button type="button" @click=${() => this.resolve(scene, true, conflict)}>Save my draft</button>
+        <button type="button" @click=${() => this.resolve(scene, false, conflict)}>Use saved text</button>
       </div>` : nothing}
       <div class="page">
         <div class="ruler" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => html`<span>${i + 1}</span>`)}</div>
