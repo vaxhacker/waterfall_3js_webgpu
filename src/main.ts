@@ -6,7 +6,7 @@ import { waitPointer } from './ui/wait-pointer'
 import { focusWindow } from './ui/events'
 import { revealInstrument } from './ui/instrument-jump'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
-import { carryArrivals, levelsTaken } from './sim/arrival'
+import { carryArrivals, followParkedLevels, levelsTaken } from './sim/arrival'
 import { applyPatch, finitePatch, isolatedAudioEdit, selectors } from './sim/recipe'
 import { riverView } from './sim/river-view'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
@@ -2847,6 +2847,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     else if (audio.enabled) after.audioLevel = Math.min(audio.ceiling, after.audioLevel)
   }
   private noteEdit(before: Settings, after: Settings, scene: SceneOwner = this.sceneOwner) {
+    // Two edits can precede the next paint, including a manual fade to zero.
+    followParkedLevels(sceneToken(scene), after)
     // The listener's own volume is no work on a scene, and every edit brings a new clock.
     if (!scene.edited)
       scene.edited = (Object.keys(after) as (keyof Settings)[]).some((key) => key !== 'audioLevel' && key !== 'lfoClock' && after[key] !== before[key])
@@ -3640,6 +3642,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { controlScene, editable, sceneOwner } = this
     const visit = sceneToken(sceneOwner)
     controlScene.load(visit)
+    // A shared display change can replace both frames while Mixer is closed.
+    followParkedLevels(visit, editable)
+    if (lab.crossfader) {
+      const other = lab.crossfader.slot(lab.crossfader.side === 'A' ? 'B' : 'A')
+      followParkedLevels(sceneToken(other), other.settings)
+    }
     let sampled: Settings | undefined
     const editFrame = () => {
       if (sampled) return sampled
