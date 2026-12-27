@@ -193,6 +193,7 @@ test('The three deck profiles drive the same delays in the worklet and on the be
     const left = new Float32Array(128), right = new Float32Array(128)
     let peak = 0
     const energy = []
+    let area = 0
     for (let i = 0; i < 72; i++) {
       x[0] = i ? 0 : .75
       direct.process(i * 128 / 48000, x, zero, left, right)
@@ -200,12 +201,19 @@ test('The three deck profiles drive the same delays in the worklet and on the be
       assert.deepEqual(l, left)
       assert.deepEqual(r, right)
       peak = Math.max(peak, ...r)
+      // 25 ms between repeats. Integrate just the first play in both ears.
+      if (i < 14) area += l.reduce((sum, n, i) => sum + n + r[i], 0)
       energy.push(l.reduce((sum, n, i) => sum + n * n + r[i] * r[i], 0))
     }
     assert.equal(peak > 0, audioEchoModel === 2, 'only the worn mono deck folds the input')
-    // The narrow mono head spreads the first impulse over more samples.
-    // Include both ears and all audible trips through the delay.
-    assert.ok(energy.reduce((sum, e) => sum + e, 0) > .01)
+    // A narrower low pass preserves impulse area but lowers peak energy.
+    // Account for the mono fold and record saturation. Allow the small
+    // changes from head motion, interpolation and final soft clipping.
+    const deck = m.transport.decks[audioEchoModel]
+    const drive = deck.drive + .045 * frame.audioEchoDrive
+    const input = deck.mono ? .375 : .75
+    const expected = .75 / Math.hypot(1, input * drive)
+    assert.ok(Math.abs(area / expected - 1) < .06, JSON.stringify({ audioEchoModel, area, expected }))
     return energy
   })
   for (const [i, a] of prints.entries()) for (const b of prints.slice(i + 1)) assert.notDeepEqual(a, b)
