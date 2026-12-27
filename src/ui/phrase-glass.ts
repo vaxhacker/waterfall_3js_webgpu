@@ -234,6 +234,9 @@ export class PhraseGlass extends ScenePart {
         pen.globalAlpha = 1
       }
       const samples = live?.traces?.deep
+      // Taking every fourth frame leaves N/4 terms, hence √(4 sum / N). The ball
+      // can miss a periodic signal entirely. At 48 kHz a 6 kHz sine lands on zeros
+      // and a cosine on alternating ±1, though both have full-rate RMS 0.707.
       let sum = 0
       if (samples) for (let i = 0; i < samples.length; i += 4) sum += samples[i]! ** 2
       this.ball(pen, x(phase), py, 4 + 3 * (samples ? traceHeight(Math.sqrt(4 * sum / samples.length)) : 0), '#f0fff9', '#53f1ca')
@@ -297,6 +300,9 @@ export class PhraseGlass extends ScenePart {
     pen.globalAlpha = s.audioPanFordSpace > 0 ? this.held === 'tail' ? .94 : .42 : .14
     pen.fillStyle = mint
     // A tail longer than the phrase comes round again, one line lower.
+    // A half-phrase decay starting three quarters of the way through the phrase
+    // draws the last quarter of one row and the first quarter of the next. The
+    // four-row limit only affects the drawing.
     const laps = Math.min(4, Math.ceil(first + length))
     for (let i = 0; i < laps; i++) {
       const from = x(Math.max(0, first - i)), to = x(Math.min(1, first + length - i))
