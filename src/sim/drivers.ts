@@ -43,26 +43,32 @@ export interface Held {
 /** The settings that are held at this moment. Two controls can hold the same
  * one. It is free when both let go. */
 export class Drivers {
-  private readonly holds = new Map<Hold, { by: Driver; key: Parameter; held: Held }>()
+  private readonly holds = new Map<Hold, { by: Driver; key: Parameter; held: Held; visit: object | undefined }>()
 
   /** `base` is the scene now, and `live` the same with its LFOs, as on screen. */
-  take(by: Driver, { key, hold }: SettingHold, base: Settings, live: Settings) {
-    if (hold.value === undefined) {
+  take(by: Driver, { key, hold }: SettingHold, base: Settings, live: Settings, visit?: object) {
+    if (hold.value === undefined || hold.signal?.aborted) {
       this.holds.delete(hold)
       return
     }
     const from = base[key], at = live[key]
     const valueIn = (scene: Settings) => (hold.moved || scene[key] !== from ? scene[key] : at)
     const before = (scene: Settings) => (scene[key] !== from ? scene[key] : at)
-    this.holds.set(hold, { by, key, held: { valueIn, before } })
+    const entry = { by, key, held: { valueIn, before }, visit }
+    this.holds.set(hold, entry)
+    // A cached panel can disconnect before its release event reaches the shell.
+    hold.signal?.addEventListener('abort', () => {
+      if (this.holds.get(hold) === entry) this.holds.delete(hold)
+    }, { once: true })
   }
-  /** What someone stronger holds. */
-  above(driver: Driver): ReadonlyMap<Parameter, Held> | undefined {
+  /** A single tour can span visits. An A/B mix instead has two
+   * independent performances, even with the same preset on both decks. */
+  above(driver: Driver, visit?: object): ReadonlyMap<Parameter, Held> | undefined {
     if (!this.holds.size) return
     const above = new Map<Parameter, Held>()
-    for (const [hold, { by, key, held }] of this.holds) {
+    for (const [hold, { by, key, held, visit: owner }] of this.holds) {
       if (hold.value === undefined) this.holds.delete(hold)
-      else if (drivers.indexOf(by) < drivers.indexOf(driver)) above.set(key, held)
+      else if ((!visit || visit === owner) && drivers.indexOf(by) < drivers.indexOf(driver)) above.set(key, held)
     }
     return above.size ? above : undefined
   }

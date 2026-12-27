@@ -107,7 +107,7 @@ export interface ChainDetector {
   lane?(id: ChainLane): number
   readTick?(): number | undefined
   /** Settings under someone's hand. LFOs and sound wait. */
-  held?(): ReadonlyMap<Parameter, Held> | undefined
+  held?(surface?: Settings): ReadonlyMap<Parameter, Held> | undefined
 }
 export type ChainSignal = number | ChainDetector
 
@@ -249,6 +249,11 @@ const cache = new WeakMap<Settings, LfoClock>()
 // feedback network) still belong to one endpoint. Keep the two clocks separate,
 // including when both sides were loaded from the same preset.
 const owners = new WeakMap<Settings, Settings>()
+/** Editor samples, temporary rock views and blended frames keep the
+ * routing and control ownership of the endpoint that produced them. */
+export function sameControls(a: Settings, b: Settings) {
+  return a === b || (owners.get(a) ?? a) === (owners.get(b) ?? b)
+}
 export function carryFeedback(surface: Settings, frame: Settings) {
   if (Object.keys(surface.routes).length) owners.set(frame, owners.get(surface) ?? surface)
   return frame
@@ -300,7 +305,7 @@ const grainInputs = new Set<Parameter>([
 ] satisfies (keyof GrainScore)[])
 
 function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base), pace = running) {
-  const held = typeof input === 'number' ? undefined : input.held?.()
+  const held = typeof input === 'number' ? undefined : input.held?.(base)
   // What someone holds stands still before a macro passes it on or an LFO
   // runs at it. So their targets do not jump when it is taken.
   const keepHeld = () => { if (held) for (const [key, setting] of held) out[key] = setting.valueIn(base) }
