@@ -303,9 +303,9 @@ export class InstrumentView extends AudioPanel {
   }
   private instrument() {
     const definition = definitionOf(this.app)
-    // Source editors use the transport and meter bindings below. Scene-wide
-    // controls such as PUREMOODS use their declared authored/live inputs.
-    if (definition && !definition.bus) return this.defined(definition)
+    // BEAT DEVIL follows the audio clock like a source editor, even though
+    // it has no strip of its own.
+    if (definition && !definition.bus && this.app !== 'beatdevil') return this.defined(definition)
     const tag = definition ? unsafeStatic(definition.element) : elements[this.app as Exclude<InstrumentId, DefinedApp>]
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
     if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
