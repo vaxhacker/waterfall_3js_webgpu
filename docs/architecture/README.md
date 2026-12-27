@@ -154,3 +154,11 @@ The renderer and simulation share one [water boundary](../../src/sim/water-bound
 - Use `closedAt` for a point query and pass the active terrain to `poolFlow` for current. The current turns toward the open shoulder of an obstacle. The CPU and wave shader use the same eight neighbours and suppress motion into closed faces. The wave buffer holds the ground, two structure planes and a byte per moving cell. The first plane alone remains valid for a plain bed.
 
 Exercise both sides with `node --test tests/water-boundary.test.mjs`. With `CASCADE_DAWN` set the same test reads back the production wave solver.
+
+### Where a waterfall lands
+
+Use [contactsFor](../../src/sim/water-contacts.ts) with the current landscape, transit and pool stage to read the main curtain and the three upper side jets together. Each transit owns the scratch tables. Consume them immediately or take a snapshot of the outlets for a longer-lived current sampler. The panel, microphone and physics can run without drawing a frame.
+
+The main contact projects 33 mean paths against the local face and placed crowns. A wet strand follows the drape or passes from boulder to boulder. Eight equal bands collect the final landings. Side jets retain their delayed impulses. Both look for the nearest open sample across or downstream, with a bounded search. A shelf with no escape contributes no remote impulse. Rock spray controls the visible burst independently.
+
+The wave shader transfers pressure to those bands. Foam and CPU current use the same local radial response. A diverted dye strand starts in the receiving pool. The plunge pickup redistributes its energy to those outlets. This is a sampled free-surface model. It approximates a falling sheet near the foot of the cliff, with separate paths for patterned and specially shaped falls, slides and hard floors.

@@ -73,7 +73,7 @@ fn breaking(sun:f32)->vec3f {
   let top=placedRock(id_,1u);
   let size=rock.w;
   let bed=floor(v.data.y+.5);
-  let amount=min(1.,rockAmount());
+  let amount=.65+.35*min(1.,rockAmount());
   let discharge=arrivalFlow(.8)*flowPulse(-.8*g.fallPace.z);
   let power=sat(sqrt(discharge/10.5));
   let coarse=noise(p.xy*3.1+p.z*2.3)-.5;
@@ -164,7 +164,7 @@ fn breaking(sun:f32)->vec3f {
   // Spray keeps all of the stone wet and bare except far to the sides.
   let splash=smoothstep(.0,.35,max(placedWater(id_,p.x),max(placedWater(id_,p.x-.3*size),placedWater(id_,p.x+.3*size)))+.25*coarse);
   let clear=film*(.45+.55*channel);
-  let soaked=amount*sat(1.6*power*max(splash*smoothstep(-1.,-.45,face.y),film));
+  let soaked=sat(1.6*power*max(splash*smoothstep(-1.,-.45,face.y),film));
   if(max(soaked,foam)<.01){discard;}
   let view=normalize(g.eye.xyz-p);
   let value=dot(pow(tex.rgb,vec3f(2.2)),vec3f(.3,.55,.15));
@@ -443,7 +443,7 @@ struct Sheet {
 }
 @fragment fn rockSheetFS(v:Sheet)->ZonePixel {
   let power=sat(sqrt(arrivalFlow(.8)*flowPulse(-.8*g.fallPace.z)/10.5));
-  let much=v.amount*power*min(1.,rockAmount());
+  let much=v.amount*power;
   if(much<.01){discard;}
   let pixel=length(vec2f(dpdx(v.at.x),dpdy(v.at.x)))*g.sampling.x;
   let fall=v.at.y;

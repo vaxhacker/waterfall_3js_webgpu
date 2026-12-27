@@ -18,9 +18,8 @@ const ROCK_STANDS=false;
 // One of the 44 vectors of a placed rock, laid out in rock-contact.ts.
 fn placedRock(rock:u32,i:u32)->vec4f {return floorField[1u+2u*ROCK_LANES+ROCK_GRID*ROCK_GRID/4u+44u*rock+i];}
 fn rockAmount()->f32 {return floorField[0].x;}
-// The banks' own rock stops all of its water. A placed one takes a share that
-// grows with Rock spray.
-fn rockHold(hit:RockHit)->f32 {return hit.cover*mix(1.,min(1.,rockAmount()),hit.own);}
+// Aerosol intensity is independent of interception and runoff.
+fn rockHold(hit:RockHit)->f32 {return hit.cover;}
 
 // Neighboring lanes blend only when both hit the same surface. Otherwise the
 // nearer lane decides.
@@ -43,11 +42,9 @@ fn rockHit(x:f32)->RockHit {
   var own=0.;
   if(ROCK_STANDS){own=mix(c.w,d.w,f);}
   let n=normalize(vec3f(v.z,sqrt(max(.01,1.-v.z*v.z-v.w*v.w)),v.w));
-  // The foam at the foot of the falls hides what lands low. Rock spray brings it out.
-  let shown=mix(smoothstep(.42,.5,6.48*(1.-v.x*v.x)),1.,max(own,min(1.,rockAmount())));
   // The water beside a rock stays behind while the water on it runs ahead.
   let stretch=abs(c.x-d.x)*(1.-min(1.,2.*min(a.y,b.y)));
-  return RockHit(v.x,(lo+hi)*shown,n,after.x*shown,after.y*shown,after.z,own,stretch*shown);
+  return RockHit(v.x,lo+hi,n,after.x,after.y,after.z,own,stretch);
 }
 fn rockCell(i:u32,j:u32)->f32 {
   let k=ROCK_GRID*j+i;
@@ -146,7 +143,7 @@ fn rockTear(r:Ribbon,strands:f32,front:f32,clump:f32)->vec3f {
 fn rockTakes(x:f32,family:f32,haze:bool)->bool {
   let hit=rockHit(x);
   // With Rock spray off most drops still pass on to the pool.
-  let share=mix(mix(.4,1.,min(1.,rockAmount())),1.,hit.own);
+  let share=min(1.,rockAmount());
   return hash(family+79.)<rockHold(hit)*share*select(1.,.6,haze);
 }
 // Falling drops end where the sheet lands.

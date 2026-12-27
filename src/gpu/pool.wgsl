@@ -404,7 +404,8 @@ fn waveVertex(id:u32)->Pool {
     let flow=feed/10.5*(1.-g.ice.x)*min(1.5,abs(g.cascadePhase.z));
     let carried=foamCurrent(coord,delta,t,flow,g.impactAxis.xy,vec2f(radius,g.impactAxis.z),
                             g.raft.y,g.river.x,g.whirl,g.funnel.y,g.bubbleSkin.x);
-    foamVelocity=(carried-bank*dot(bank,carried))*g.raft.x*(1.-g.ice.x)*g.syrup.x;
+    let drift=carried+runoffCurrent(coord,sqrt(flow),g.entrain.w,g.strikes,g.rockLand);
+    foamVelocity=(drift-bank*dot(bank,drift))*g.raft.x*(1.-g.ice.x)*g.syrup.x;
   }
   var film=-1.;
   if(g.checkTone.y>0.){

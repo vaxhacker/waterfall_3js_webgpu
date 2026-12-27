@@ -48,37 +48,23 @@ export function rockProblem(s: Settings) {
   return ''
 }
 
-/** What the renderer's own contact finder says. It looks even while Rock
- * spray is at zero, to tell what the water would meet. */
+/** Read the same flow that the renderer uses, even with the spray muted. */
 export class RockViewer {
   private readonly contact = new RockContact()
-  private readonly probe = { settings: undefined as Settings | undefined, scene: undefined as Settings | undefined }
-  private last: { contact: RockContact; revision: number; strength: number; view: RockView } | undefined
+  private last: { contact: RockContact; revision: number; view: RockView } | undefined
 
   read(s: Settings, terrain: Terrain, transit: CascadeTransit): RockView {
-    const { probe } = this, { rocks } = terrain
+    const { rocks } = terrain
     if (!rocks?.length || rockProblem(s) || riverFlow(s) <= 0) return dry
     const frame = frames.get(terrain)
-    // A replacement or a turn can keep the count unchanged.
     if (frame && (frame.text !== s.rocks || frame.revision !== frame.contact.revision)) return dry
     const level = frame?.level ?? Math.round(poolStage(s, 0) * 100) / 100
-    const strength = Math.min(1, s.rockSpray)
-    const contact = frame && strength ? frame.contact : this.contact
-    if (contact === this.contact) {
-      if (probe.settings !== s) {
-        probe.settings = s
-        // Live settings read through a prototype, which a spread would lose.
-        probe.scene = Object.assign(Object.create(s) as Settings, { rockSpray: 1 })
-      }
-      contact.update(probe.scene!, terrain, transit, level)
-    }
-    if (this.last?.contact === contact && this.last.revision === contact.revision && this.last.strength === strength) return this.last.view
-    const { placed, strikes } = contact
-    let taken = 0
-    for (let i = 2; i < strikes.length; i += 4) taken += strikes[i]! / (strikes.length / 4)
-    const water = rocks.map((rock, i) => ({ ...contact.waterAt(i, strength), level: level / rock.top }))
-    const view = { water, wet: rocks.map((_, i) => placed[i * rockStride + 12]!), taken }
-    this.last = { contact, revision: contact.revision, strength, view }
+    const contact = frame?.contact ?? this.contact
+    if (!frame) contact.update(s, terrain, transit, level)
+    if (this.last?.contact === contact && this.last.revision === contact.revision) return this.last.view
+    const water = rocks.map((rock, i) => ({ ...contact.waterAt(i, 1), level: level / rock.top }))
+    const view = { water, wet: rocks.map((_, i) => contact.placed[i * rockStride + 12]!), taken: contact.placedShare }
+    this.last = { contact, revision: contact.revision, view }
     return view
   }
 }
