@@ -66,6 +66,7 @@ export abstract class PadControl extends ScenePart {
     const patch: Values = {}
     for (const key of Object.keys(values) as Parameter[]) {
       const next = values[key]!
+      if (!Number.isFinite(next)) continue
       const now = this.padSettings[key]
       // Keep the complete explicit camera shot together. Its six fields
       // participate in cancellation, without taking a modulation hold.
@@ -130,16 +131,18 @@ export abstract class PadControl extends ScenePart {
     if (drag.target.hasPointerCapture(drag.id)) drag.target.releasePointerCapture(drag.id)
     this.requestUpdate()
   }
-  protected key(event: KeyboardEvent) {
+  /** Controls with Home, End or page steps can supply a value in the
+   * same units as a drag and use the same repeat and ownership rules. */
+  protected key(event: KeyboardEvent, stepValues?: Values) {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft')
     const dy = Number(event.key === 'ArrowUp') - Number(event.key === 'ArrowDown')
     if (this.activeDrag && event.key === 'Escape') this.stop(event)
-    else if (!this.activeDrag && (dx || dy)) {
+    else if (!this.activeDrag && (stepValues || dx || dy)) {
       if (!event.repeat) this.presses.add(event.key)
       if (this.presses.has(event.key)) {
         const step = event.shiftKey ? this.fineStep : 1
-        this.apply(event, this.nudge(dx * step, dy * step))
+        this.apply(event, stepValues ?? this.nudge(dx * step, dy * step))
       }
     } else return
     event.stopPropagation()
