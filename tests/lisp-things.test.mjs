@@ -262,6 +262,16 @@ test('the sidechain connects the same way, and keeps what it listens to', () => 
   // An LFO never touches it.
   assert.equal(after("(lfo 'a :moves nil) (disconnect 'a 'flow)", at).routes.flow, 16)
 })
+test('one line can edit and disconnect without writing into the original scene', () => {
+  const at = Object.freeze({ ...still, flow: 8, routes: Object.freeze({ mist: 1 }) })
+  const line = "(flow 3) (connect 'a 'wind) (disconnect 'a)"
+  const answer = run(line, at)
+  assert.deepEqual(answer.patch, { flow: 3, routes: {} })
+  assert.ok(answer.lines.some(({ text }) => text === 'LFO A no longer moves mist, wind'))
+  refuses(line + ' (flow 99)', /flow takes/, at)
+  assert.deepEqual([at.flow, at.routes], [8, { mist: 1 }])
+})
+
 test('(disconnect) takes away what is there, and says what was not', () => {
   const at = { ...still, routes: { flow: 1 | 16, mist: 1 } }
   assert.deepEqual(run("(disconnect 'a 'flow)", at).patch, { routes: { flow: 16, mist: 1 } })

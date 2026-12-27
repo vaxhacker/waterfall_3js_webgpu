@@ -289,10 +289,12 @@ function disconnect([who = null, what, ...more]: readonly Value[], bench: Bench)
   const keys = what === undefined ? all : [...new Set(several(bench, what).map((name) => target(from, name)))]
   const gone = keys.filter((key) => all.includes(key)), never = keys.filter((key) => !gone.includes(key)).map(lispName)
   const none = never.length || (what === undefined && !gone.length)
+  // The line edits its own copy in place. Remember the old connections first.
+  const were = what === undefined && !none ? moves(from.bit, scene) : ''
   if (gone.length || !none) plug(bench, from, new Map(), gone)
   // Without a change the line would show a value.
   else bench.alter({})
-  const were = moves(from.bit, scene), text = `${from.title} wasn’t connected to ${never.length ? and.format(never) : 'anything'}`
+  const text = `${from.title} wasn’t connected to ${never.length ? and.format(never) : 'anything'}`
   if (none) bench.tell(text, () => ({ text }))
   else if (what === undefined) bench.tell(from.title, () => ({ text: `${from.title} no longer moves ${were}` }))
   return null
