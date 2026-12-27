@@ -52,7 +52,7 @@ export class LocalForecast extends SettingsPanel {
     const snow = s.weather === 'Snow' || s.weather === 'Blizzard'
     return html`
       <div class="sources">
-        <preset-picker .scene=${this.scene} instant compact subject="Weather" .bank=${appBanks.forecast} .readTime=${this.readTime} .settings=${s}
+        <preset-picker .scene=${this.sliderVisit} instant compact subject="Weather" .bank=${appBanks.forecast} .readTime=${this.readTime} .settings=${s}
           hint="Choose a timed weather cycle or regional conditions."></preset-picker>
         ${this.control('weather')}
         ${this.control('weatherCycle')}
