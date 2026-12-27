@@ -15,7 +15,7 @@ export async function checkActiveStrips(page) {
       const el = document.createElement('sound-mixer')
       el.style.cssText = 'width:1088px;height:800px'
       el.settings = el.base = initial
-      el.scene = 1
+      el.scene = {}
       el.audioState = 'off'
       el.reads = new Set()
       el.edits = []

@@ -720,7 +720,7 @@ async function testMixer(page, context) {
         const studio = document.createElement('sound-mixer')
         studio.showAll = true
         studio.audioState = audio.state
-        studio.scene = 0
+        studio.scene = {}
         studio.addEventListener('rhythm-clock', e => e.detail(() => audio.readTick() ?? 0))
         studio.addEventListener('get-audio', e => e.detail(audio))
         const saved = sessionStorage.getItem('console')
@@ -1204,7 +1204,7 @@ async function testMixer(page, context) {
     await click('Undo change')
     await sameSettings({ ...custom, audioLevel: 48 })
     await apply('Sound', 'Night relay')
-    await mixer.evaluate(el => { el.scene++ })
+    await mixer.evaluate(el => { el.scene = {} })
     assert.equal(await button('Undo change').count(), 0, 'Never undo one scene into another')
   })
 
