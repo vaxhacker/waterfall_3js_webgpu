@@ -1,34 +1,10 @@
 import { Vector3 } from 'three'
+import { hairLayout, skinLayout } from './deer-layouts'
 import { curve, type Coat, type HeadForm, type Point } from './deer-head-forms'
 
 /** Which joint moves a vertex, and what it is made of. Same order in deer-head.wgsl. */
 export const part = { skull: 0, ear: 1, upperLid: 2, lowerLid: 3, jaw: 4, nostril: 5, eye: 6 } as const
 export const stuff = { fur: 0, leather: 1, rim: 2, ear: 3, eye: 4, dark: 5, mouth: 6 } as const
-
-export const skinLayout: GPUVertexBufferLayout = {
-  arrayStride: 48,
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x3' }, // metres
-    { shaderLocation: 1, offset: 12, format: 'snorm16x4' }, // normal, open sky
-    { shaderLocation: 2, offset: 20, format: 'snorm16x4' }, // direction of the fur, how much there is
-    { shaderLocation: 3, offset: 28, format: 'uint8x4' }, // part, stuff, share of the joint
-    { shaderLocation: 4, offset: 32, format: 'float32x2' }, // millimetres along and across the fur
-    { shaderLocation: 5, offset: 40, format: 'unorm8x4' }, // summer coat
-    { shaderLocation: 6, offset: 44, format: 'unorm8x4' }, // winter coat
-  ],
-}
-export const hairLayout: GPUVertexBufferLayout = {
-  arrayStride: 32,
-  stepMode: 'instance',
-  attributes: [
-    { shaderLocation: 0, offset: 0, format: 'float32x3' }, // root in metres
-    { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, // normal, curl
-    { shaderLocation: 2, offset: 16, format: 'snorm8x4' }, // direction, lift
-    { shaderLocation: 3, offset: 20, format: 'uint8x4' }, // part, share of the joint, open sky, chance
-    { shaderLocation: 4, offset: 24, format: 'unorm8x4' }, // summer coat, root of length / 100 mm
-    { shaderLocation: 5, offset: 28, format: 'unorm8x4' }, // winter coat, width / 1 mm
-  ],
-}
 
 /** The left ear as a rolled leaf. `shell` gives a point at a height from 0 to 1
  * and a bearing from -1 to 1 around it, so many millimetres inside the skin. */
@@ -726,12 +702,12 @@ function finish(form: HeadForm, sites: readonly Required<Site>[], half: readonly
     return n.lengthSq() > 1e-12 ? n.normalize() : n.set(0, 0, 1)
   })
 
-  const vertices = new ArrayBuffer(2 * count * 48), view = new DataView(vertices)
+  const vertices = new ArrayBuffer(2 * count * skinLayout.arrayStride), view = new DataView(vertices)
   const coats = [pelt(form, 0), pelt(form, 1)] as const
   const dyes = sites.map((site, i) => coats.map((coat, season) => paint(form, site, normal[i]!, coat, season as 0 | 1)))
   const s16 = (x: number) => Math.round(clamp(x, -1, 1) * 32767), u8 = (x: number) => Math.round(clamp(x) * 255)
   for (const side of [1, -1]) sites.forEach(({ p, flow, part: joint, stuff: kind, share, sky, cover, uv }, i) => {
-    let at = (side > 0 ? i : count + i) * 48
+    let at = (side > 0 ? i : count + i) * skinLayout.arrayStride
     const n = normal[i]!
     for (const x of [side * p.x, p.y, p.z]) { view.setFloat32(at, x / 1000, true); at += 4 }
     for (const x of [side * n.x, n.y, n.z, sky, side * flow.x, flow.y, flow.z, cover]) { view.setInt16(at, s16(x), true); at += 2 }
@@ -800,10 +776,10 @@ interface Strand {
 
 /** Writes strands into a buffer in the order of `hairLayout`. */
 function weaver(count: number) {
-  const buffer = new ArrayBuffer(count * 32), view = new DataView(buffer)
+  const buffer = new ArrayBuffer(count * hairLayout.arrayStride), view = new DataView(buffer)
   const s8 = (x: number) => Math.round(clamp(x, -1, 1) * 127), u8 = (x: number) => Math.round(clamp(x) * 255)
   function put(place: number, { p, n, flow, curl, lift, joint, share, sky, chance, length, width, dyes: [summer, winter] }: Strand, side: number) {
-    let at = place * 32
+    let at = place * hairLayout.arrayStride
     for (const x of [side * p.x, p.y, p.z]) { view.setFloat32(at, x / 1000, true); at += 4 }
     for (const x of [side * n.x, n.y, n.z, curl, side * flow.x, flow.y, flow.z, lift]) view.setInt8(at++, s8(x))
     for (const x of [joint, u8(share), u8(sky), u8(chance)]) view.setUint8(at++, x)

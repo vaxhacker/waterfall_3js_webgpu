@@ -55,10 +55,6 @@ const levels: readonly Level[] = [
   },
 ]
 
-export const vertexLayout: GPUVertexBufferLayout = {
-  arrayStride: 4,
-  attributes: [{ shaderLocation: 0, format: 'uint32', offset: 0 }],
-}
 const pack = (kind: number, element: number, u: number, v: number) =>
   ((kind << 29) | (element << 21) | (Math.round(u * 2047) << 10) | Math.round(v * 1023)) >>> 0
 

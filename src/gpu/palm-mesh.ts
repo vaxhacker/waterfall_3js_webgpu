@@ -58,8 +58,3 @@ export function buildPalms(pairs: number) {
       ({ first: fronds[+fine]!.first, count: ribCount + 2 * Math.min(pairs, count) * (fine ? 18 : 12) }),
   }
 }
-
-/** One number for each thing drawn: part, detail and which palm it belongs to. */
-export const groveLayout: GPUVertexBufferLayout = {
-  arrayStride: 4, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'uint32' }],
-}

@@ -23,3 +23,14 @@ export const instanceLayout: GPUVertexBufferLayout = {
     offset: 16 * i,
   })),
 }
+
+/** Part, element and grid position, packed by poppy-mesh.ts. */
+export const poppyLayout: GPUVertexBufferLayout = {
+  arrayStride: 4,
+  attributes: [{ shaderLocation: 0, format: 'uint32', offset: 0 }],
+}
+
+/** One number for each thing drawn: part, detail and which palm it belongs to. */
+export const groveLayout: GPUVertexBufferLayout = {
+  arrayStride: 4, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'uint32' }],
+}
