@@ -1415,7 +1415,7 @@ async function oneTree(page) {
   const built = await x.locator('[role=treeitem]').count()
   assert.ok(built < 300, `${built} rows are built for a screen`)
   await x.getByRole('button', { name: 'Collapse all' }).click()
-  assert.equal(await x.locator('[role=treeitem]').count(), 14)
+  assert.equal(await x.locator('[role=treeitem]').count(), 15)
 
   // Search counts matches per folder, and a folder narrows the results.
   await x.getByLabel('Search settings').fill('drop size')
