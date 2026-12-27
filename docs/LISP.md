@@ -83,6 +83,40 @@ Run one playback command per line. The native player handles timing and transiti
 
 A Lisp tour has 1–100 cues. A cue holds for 1–180 seconds and owns its outgoing transition, either `:morph`, `:fade` or `:cut`. Scene names can be abbreviated if they have a single match. The editor opens a copy. Save edits there under a new title or change the Lisp definition with `(source 'weather)`. Use `(forget-tour 'weather)` to remove the Lisp definition.
 
+## Keyboard and gamepads
+
+Start with `(help "controllers")`. The listener edits the same local profile as [KEYBINDINGZZZZZ](CONTROLLERS.md). A successful submission saves all its changes together. If any form fails, the current assignments stay intact. The listener’s regular scene undo history is separate.
+
+```lisp
+(binding-inputs "R3")
+(binding-targets "Spray")
+(bindings "pad:b11")
+(gamepads)
+```
+
+Try keeping RT’s factory zoom and adding a pair of independent slider outputs. Submit both forms together to change them in one step.
+
+```lisp
+(bind-input "pad:b7" "+spray" :amount 55 :shape "Early" :attack 140 :release 720)
+(bind-input "pad:b7" "-mist" :amount 40 :shape "S-curve" :attack 230 :release 1270)
+```
+
+Calling `bind-input` again on the same source and target keeps the other options. A signed slider accepts `:mode "Hold"` (temporary) or `:mode "Adjust"` (edits the scene). A command such as `"pause"` uses `:amount` as the threshold after the curve and fires once per press. Motion and slider attack and release use milliseconds. Tab completes channel IDs, destinations, keywords, shapes and modes.
+
+```lisp
+(binding-preview "pad:b7" 68)
+(binding-preview "pad:b7" 68 :hold-ms 500 :release-ms 120)
+(show-binding "pad:b7" 68)
+(show-binding "pad:b7" nil)
+```
+
+The preview returns rows of target, held percent and optional percent after release without touching the live scene. The first `show-binding` opens the drawing in **Test**, which suspends live controls. The second ends Test. Omit the second argument to select an input. Use `(embed "KEYBINDINGZZZZZ")` for the full editor inside the listener.
+
+`(bindings)` returns all assignments as rows of source, target, amount, shape, attack, release and mode. `(gamepads :enabled t :dead-zone 16)` turns on gamepads with a 16% stick dead zone. The space bar’s ID is `"key: "`, including its final space. Raw channels such as `"raw:a5+"` stay independent of the standard layout.
+
+Use `(unbind-input "pad:b7" "-mist")` to remove one output or omit the target to clear that input. `(move-bindings "pad:b7" "key:-")` moves all its outputs to a free input. `(reset-bindings "defaults")` replaces both layouts and the gamepad options in this browser.
+
+
 ## Answers with controls
 
 The listener can show the same controls as the app’s own windows.

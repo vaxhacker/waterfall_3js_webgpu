@@ -1,5 +1,6 @@
-import { defaults, isCommand, route, Router, shapes, validTarget, type Route, type Routes, type Target } from './bindings'
-import { sourceLabel, validSource } from './input-names'
+import { Router, type Route, type Target } from './bindings'
+import { padChannels, sourceLabel, validSource } from './input-names'
+import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from './profiles'
 export { sourceLabel } from './input-names'
 
 const storageKey = 'waterfallsim.bindings.v2'
@@ -30,48 +31,15 @@ export function padLevels(pad: Gamepad, deadZone: number) {
   return values
 }
 
-function readRoute(data: unknown): Route | undefined {
-  if (!data || typeof data !== 'object') return
-  const { target, amount, shape, attack, release, mode } = data as Route
-  if (typeof target !== 'string' || !validTarget(target) || !shapes.includes(shape) ||
-      !Number.isInteger(amount) || amount < (isCommand(target) ? 1 : 0) || amount > 100 ||
-      ![attack, release].every(ms => Number.isInteger(ms) && ms >= 0 && ms <= 4000) ||
-      (mode !== 'Hold' && mode !== 'Adjust')) return
-  return { target, amount, shape, attack, release, mode }
-}
-
-function readRoutes(data: unknown, legacy: boolean): Routes | undefined {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return
-  const valid: Routes = {}
-  for (const [id, set] of Object.entries(data)) {
-    if (!validSource(id)) return
-    if (legacy) {
-      if (typeof set !== 'string' || !validTarget(set)) return
-      // v1 only offered permanent slider edits at full rate.
-      valid[id] = [route(set, /^[+-]/.test(set) ? { mode: 'Adjust', amount: 100 } : {})]
-      continue
-    }
-    if (!Array.isArray(set) || !set.length) return
-    const links: Route[] = []
-    for (const item of set) {
-      const link = readRoute(item)
-      if (!link || links.some(current => current.target === link.target)) return
-      links.push(link)
-    }
-    valid[id] = links
-  }
-  return valid
-}
-
 export class Devices extends Router {
-  deadZone = .16
+  deadZone = defaultDeadZone
   enabled = true
   status = 'Press a button to connect a gamepad'
   saved = true
   revision = 0
   learn: ((source: string) => void) | undefined
   private readonly down = new Map<string, string>()
-  private readonly seen = new Map<number, { name: string; blocked: Set<string>; held: Map<string,number> }>()
+  private readonly seen = new Map<number, { name: string; channels: string[]; blocked: Set<string>; held: Map<string,number> }>()
   private padSources = new Set<string>()
   // Show the actual position even while a held control waits for neutral.
   readonly physical = new Map<string, number>()
@@ -127,11 +95,19 @@ export class Devices extends Router {
     else delete this.routes[id]
     this.save()
   }
-  reset() {
-    this.routes = { ...defaults }
-    this.deadZone = .16
-    this.enabled = true
+  state(): BindingState {
+    const { routes, deadZone, enabled, revision, saved, testing, unavailable } = this
+    return { routes, deadZone, enabled, revision, saved, testing, unavailable,
+      learning: !!this.learn, connected: this.seen.size, channels: [...this.seen.values()].flatMap(pad => pad.channels) }
+  }
+  install({ routes, deadZone, enabled }: Profile) {
+    this.routes = routes
+    this.deadZone = deadZone
+    this.enabled = enabled
     this.save()
+  }
+  reset() {
+    this.install(defaultProfile())
   }
   override clear() {
     super.clear()
@@ -201,7 +177,8 @@ export class Devices extends Router {
       const values = padLevels(pad, this.deadZone)
       let connection = this.seen.get(pad.index)
       if (!connection) {
-        connection = { name: pad.id, blocked: new Set(values.keys()), held: values }
+        connection = { name: pad.id,
+          channels: padChannels(pad.mapping === 'standard', pad.buttons.length, pad.axes.length), blocked: new Set(values.keys()), held: values }
         this.seen.set(pad.index, connection)
       }
       connection.held = values

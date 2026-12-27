@@ -132,6 +132,7 @@ try {
     })
   }
 
+  if (!card) await (await import('./binding-tools-browser.mjs')).checkBindingTools(page, use, ask)
   const before = await use('get_status')
   const { results: [found] } = await use('find_scenes', { query: 'Emerald Falls' })
   await use('load_scene', { name: found.name })

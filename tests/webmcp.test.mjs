@@ -7,6 +7,8 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
+      export { Devices } from './src/controls/devices'
+      export { SceneLisp } from './src/ui/scene-lisp'
       export { agentTools, runTool } from './src/webmcp/tools'
       export { offerTools } from './src/webmcp/register'
       export { controls, defaults } from './src/sim/settings'
@@ -22,7 +24,6 @@ const { outputFiles } = await build({
       export { preset, presets } from './src/sim/settings'
       export { applyPatch } from './src/sim/recipe'
       export { macros } from './src/sim/macros'
-      export { macroPresets } from './src/sim/macro-presets'
       export { readRocks } from './src/sim/placed-rocks'
       export { effectOrder } from './src/sim/effect-chains'
       export { responses } from './src/ui/music-choices'
@@ -37,7 +38,7 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const { agentTools, runTool, offerTools, controls, availableTarget, targetValue, validateSettings, defaults, tours, EditHistory, SettingGlides, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch, macros, macroPresets, readRocks, effectOrder, responses, randomScene } =
+const { SceneLisp, Devices, agentTools, runTool, offerTools, controls, availableTarget, targetValue, validateSettings, defaults, tours, EditHistory, SettingGlides, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch, macros, readRocks, effectOrder, responses, randomScene } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 function shell(more = {}) {
@@ -887,4 +888,203 @@ test('a mix waiting for B reports loading and cannot silently edit or apply A', 
   host.waitingForMix = false
   assert.equal((await use('get_status')).loading, false)
   assert.equal((await use('change_settings', { settings: { rain: 88 } })).values.rain, 88)
+})
+
+function controller() {
+  const d = new Devices(() => assert.fail('A script must never fire a physical command'))
+  const shown = []
+  const bindings = { read: () => d.state(), save: profile => d.install(profile), async show(view) { shown.push(view) } }
+  const lisp = new SceneLisp()
+  const app = { bindings: bindings.read }
+  const run = code => lisp.run(code, defaults, app)
+  const complete = code => lisp.complete(code, code.length, defaults, app).options
+  const session = shell({ bindings })
+  const edit = (...edits) => session.use('edit_bindings', { edits })
+  return { d, run, edit, shown, complete, ...session }
+}
+
+test('search and inspect gamepad and keyboard controls without exposing pad IDs or live key presses', async () => {
+  const { d, use } = controller()
+  d.poll([{ index: 0, connected: true, id: 'private device model', mapping: '', axes: [0,0], buttons: [] }])
+  d.sample('key:!', 1)
+  const state = await use('get_bindings', { source: 'pad:b11' })
+  assert.equal(state.connected, 1)
+  assert.equal(state.deadZone, 16)
+  assert.equal(state.results[0].outputs.length, 3)
+  assert.ok(!JSON.stringify(state).includes('private device model'))
+  assert.deepEqual((await use('find_binding_controls', { kind:'inputs', query:'key:!' })).results, [])
+  const find = async (kind, query) => (await use('find_binding_controls', { kind, query })).results.map(row => row.id)
+  assert.deepEqual(await find('inputs','R3'), ['pad:b11'])
+  assert.ok((await find('inputs', 'raw:a1-')).includes('raw:a1-'))
+  assert.deepEqual(await find('inputs', 'Space'), ['key: '])
+  assert.ok((await find('outputs', 'spray')).includes('-spray'))
+  assert.ok((await find('outputs', 'Zoom')).includes('closer'))
+  assert.ok((await find('outputs', 'Pause')).includes('pause'))
+})
+
+test('one profile edit commits a fan-out, an update and options without overwriting adjacent outputs', async () => {
+  const { d, edit, use } = controller()
+  const source = 'pad:b7', add = { action:'set', source, target:'+spray' }
+  const original = d.routes['pad:b11']
+  const result = await edit({ ...add, amount:55, shape:'Early', attack:140, release:720 },
+    { ...add, target:'-mist', shape:'S-curve', amount:40, mode:'Adjust' },
+    { action:'gamepads', deadZone:22, enabled:false })
+  assert.equal(result.applied, 3)
+  assert.equal(result.revision, 1)
+  assert.equal(result.deadZone, 22)
+  assert.equal(result.enabled, false)
+  assert.deepEqual(d.routes[source].map(row => row.target), ['closer', '+spray', '-mist'])
+  await edit({ ...add, amount:24 })
+  assert.equal(d.routes['pad:b11'], original)
+  assert.deepEqual(d.routes[source][1], { target:'+spray', amount:24, shape:'Early', attack:140, release:720, mode:'Hold' })
+  assert.match((await use('edit_bindings', { revision:1, edits:[{action:'reset'}] })).error, /changed/)
+  assert.match((await edit({ action:'move', source, to:'key:j' })).error, /already/)
+  assert.equal(d.revision, 2)
+  await edit({ ...add, action:'remove' }, { action:'move', source, to:'key:-' })
+  assert.equal(d.routes[source], undefined)
+  assert.deepEqual(d.routes['key:-'].map(row => row.target), ['closer', '-mist'])
+  await edit({ action:'clear', source:'key:-' })
+  assert.equal(d.routes['key:-'], undefined)
+  await edit({ action:'reset' })
+  assert.equal(d.enabled, true)
+  assert.equal(d.deadZone, .16)
+  assert.equal(d.routes[source][0].target, 'closer')
+})
+
+test('invalid, blocked and stale writes leave routes, live holds and keyboard shortcuts untouched', async () => {
+  const { d, edit, host, use } = controller()
+  const change = { action:'set', source:'pad:b7', target:'+spray' }
+  const before = structuredClone(d.routes)
+  d.sample('pad:b7', .55)
+  for (const bad of [
+    null, [], {}, {action:'reset', force:true}, {action:'gamepads', enabled:0}, {action:'gamepads', deadZone:4},
+    {action:'move', source:'pad:b7', to:'__proto__'}, {action:'gamepads'}, {action:'clear', source:'key:-'},
+    ...[{ source:'pad:b07' }, { source:'key:?' }, { source:'key:A' }, { source:'__proto__' }, { target:'toString' },
+      { target:'spray' }, { target:'pause', amount:0 }, { target:'pause', attack:10 }, { target:'closer', mode:'Adjust' },
+      { shape:'Steeper' }, { amount:101 }, { attack:.4 }, { release:4001 }, { mode:'Toggle' }, { value:10 }]
+      .map(fields => ({...change,...fields})),
+  ]) assert.match((await edit(change,bad)).error, /Edit 2:/, JSON.stringify(bad))
+  assert.ok((await edit(...Array(65).fill(change))).error)
+  d.learn = () => {}
+  assert.match((await edit(change)).error, /Learn/)
+  d.learn = undefined
+  host.blocked = 'Blocked'
+  assert.equal((await edit(change)).error, host.blocked)
+  assert.equal((await use('show_binding',{source:change.source})).error, host.blocked)
+  assert.equal((await use('get_bindings')).revision, 0)
+  assert.deepEqual(d.routes, before)
+  assert.equal(d.level('pad:b7'), .55)
+  assert.equal(d.shortcut('json'), 'J')
+})
+
+test('preview uses the real threshold, curve, attack and release without touching the active Test session', async () => {
+  const { d, edit, use, shown } = controller()
+  const source = 'key:-'
+  await edit({ action:'set', source, target:'pause', amount:72, shape:'Late' },
+    { action:'set', source, target:'+spray', amount:40, attack:200, release:400, shape:'Early' })
+  d.test(true)
+  d.tryInput('pad:b7', .36)
+  const preview = level => use('get_binding_preview', { source, level, holdMs:100, releaseMs:100 })
+  assert.deepEqual((await preview(88)).outputs, [
+    { target:'pause', held:100, released:0 }, { target:'+spray', held:30, released:17.5 },
+  ])
+  assert.equal((await preview(80)).outputs[0].held, 0)
+  assert.ok((await preview(-1)).error)
+  assert.equal(d.level('pad:b7'), .36)
+  assert.equal(d.level(source), 0)
+  assert.equal(d.testing, true)
+  assert.equal(shown.length, 0)
+  await use('show_binding',{ source, level:68 })
+  await use('show_binding',{ source, endTest:true })
+  assert.ok((await use('show_binding',{source, level:68, endTest:true})).error)
+  assert.deepEqual(shown, [{ source, test:68 },{ source, test:null }])
+})
+
+test('Lisp and WebMCP see each other’s outputs, with one commit per successful Lisp submission', async () => {
+  const { d, run, edit, use, complete } = controller()
+  const source = 'pad:b7'
+  await edit({ action:'set', source, target:'+spray', amount:55, shape:'Early', attack:140 })
+  const answer = run(`(bind-input "pad:b7" "+spray" :release 720)
+    (bind-input "pad:b7" "-mist" :amount 40 :shape "S-curve" :mode "Adjust")
+    (gamepads :enabled nil :dead-zone 24)
+    (binding-preview "pad:b7" 68 :hold-ms 500 :release-ms 120)
+    (show-binding "pad:b7" 68)`)
+  assert.equal(d.revision, 1)
+  assert.equal(d.routes[source].length, 2)
+  assert.ok(answer.lines.some(row => row.text.includes('49.368%')), JSON.stringify(answer.lines))
+  assert.deepEqual(answer.showBinding, {source, test:68})
+  d.install(answer.bindings)
+  const read = await use('get_bindings', {source})
+  assert.equal(read.deadZone, 24)
+  assert.equal(read.enabled, false)
+  assert.equal(read.revision, 2)
+  assert.equal(read.results[0].outputs[1].attack, 140)
+  assert.equal(read.results[0].outputs[2].mode, 'Adjust')
+  assert.match(run('(bindings "pad:b7")').lines[2].text, /-mist/)
+  assert.ok(run('(binding-targets "zoom")').lines.some(row => row.text.includes('closer')))
+  assert.ok(run('(binding-inputs "R3")').lines.some(row => row.text.includes('pad:b11')))
+  assert.ok(complete('(bind-input "pad:b1').some(row => row.text === 'pad:b11'))
+  assert.ok(complete('(bind-input "pad:b7" "').length <= 64)
+  assert.deepEqual(complete('(unbind-input "pad:b7" "').map(row => row.text), ['closer', '+spray', '-mist'])
+  assert.ok(complete('(bind-input "pad:b7" "+spr').some(row => row.text === '+spray'))
+  assert.ok(complete('(bind-input "pad:b7" "+spray" :sh').some(row => row.text === ':shape'))
+  assert.ok(complete('(bind-input "pad:b7" "+spray" :shape "Ea').some(row => row.text === 'Early'))
+  assert.equal(run('(show-binding "pad:b7" nil)').showBinding.test, null)
+  const move = run('(unbind-input "pad:b7" "+spray") (move-bindings "pad:b7" "key:-")')
+  assert.deepEqual(move.bindings.routes['key:-'].map(row => row.target), ['closer','-mist'])
+  assert.equal(run('(reset-bindings "defaults")').bindings.routes[source].length, 1)
+})
+
+test('a later error rolls back staged mappings, settings, window requests and previews together', () => {
+  const { run, d } = controller()
+  const good = '(flow 10) (bind-input "key:-" "pause") (show-binding "key:-" 100) '
+  for (const bad of ['(gamepads :dead-zone 80)', '(gamepads :enabled 1)', '(reset-bindings)', '(no-such-function)',
+    '(bind-input "key:" "pause")', '(bind-input "key:j" "pause" :amount 10 :amount 40)',
+    '(bind-input "key:j" "pause" :attack 100)', '(move-bindings "key:-" "pad:b0")', '(binding-preview "key:j" -1)']) {
+    const answer = run(good + bad)
+    assert.equal(answer.lines[0].wrong, true, bad)
+    assert.deepEqual(answer.patch, {})
+    assert.equal(answer.bindings, undefined)
+    assert.equal(answer.showBinding, undefined)
+  }
+  assert.equal(run('(bindings "key:-")').bindings, undefined)
+  assert.equal(d.revision, 0)
+})
+
+test('a batch saves once, survives reload and reports when a new edit is session-only', async t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  let stored, writes = 0, denied = false
+  Object.defineProperty(globalThis, 'localStorage', { configurable:true, value: {
+    getItem: () => stored,
+    setItem: (_, value) => {
+      writes++
+      if (denied) throw Error('No storage')
+      stored = value
+    },
+  } })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  const { d, edit, use } = controller()
+  const source = 'key: '
+  const change = { action:'set', source, target:'+spray', amount:32, shape:'Early' }
+  const options = { action:'gamepads', enabled:false, deadZone:26 }
+  const initial = await edit(options, change)
+  assert.equal(initial.saved,true)
+  assert.equal(writes,1)
+  assert.ok((await edit(options, { ...change, amount:101 })).error)
+  assert.equal(writes,1)
+  const restored = new Devices(() => assert.fail())
+  restored.restore()
+  assert.deepEqual(restored.routes, d.routes)
+  assert.equal(restored.routes[source].length,2)
+  assert.equal(restored.deadZone,.26)
+  assert.equal(restored.enabled,false)
+  denied = true
+  assert.equal((await edit({ ...change, amount:64 })).saved,false)
+  assert.equal((await use('get_bindings',{source})).results[0].outputs[1].amount,64)
+  assert.equal(writes,2)
+  restored.restore()
+  assert.equal(restored.routes[source][1].amount,32)
 })

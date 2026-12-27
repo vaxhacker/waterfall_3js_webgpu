@@ -1,3 +1,4 @@
+import { bindingCommands } from './lisp-bindings'
 import { show, words } from '../sim/lisp'
 import type { Line } from './command-log'
 import { things } from './lisp-things'
@@ -19,6 +20,7 @@ const chapters: Record<string, readonly Entry[]> = {
     ['redo', '(redo)', 'Restore the next scene edit.'],
     ['bye', '(bye)', 'Close the listener. The page keeps your conversation.'],
   ],
+  controllers: bindingCommands,
   apps: [
     ['apps', '(apps "audio")', 'Search the app directory or use (apps) for all. Click a result to prepare an embed.'],
     ['describe-app', '(describe-app "Mixer")', 'Show the app’s description and launch options.'],

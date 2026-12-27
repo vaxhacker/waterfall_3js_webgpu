@@ -1,3 +1,4 @@
+import type { BindingView } from '../controls/profiles'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { isCommand, type Route } from '../controls/bindings'
@@ -101,6 +102,21 @@ export class BindingsStudio extends LitElement {
     this.follow = follow
     this.all = false
     this.filter = ''
+  }
+  /** Select on the full window. Leave pending edits and another view’s
+   * Test session alone, including when the request arrived via Lisp. */
+  reveal({ source, test }: BindingView) {
+    const d = this.devices
+    if (this.preview || this.editing || d.learn || this.resetting || this.moving)
+      return 'Finish the current edit in KEYBINDINGZZZZZ first.'
+    if (d.testing && BindingsStudio.testers.get(d) !== this)
+      return 'End Test in the other KEYBINDINGZZZZZ panel first.'
+    this.pick(source)
+    if (test !== undefined) {
+      if (d.testing !== (test !== null)) this.monitor()
+      if (test !== null) d.tryInput(source, test / 100)
+    }
+    return undefined
   }
   private capture = (source: string) => {
     const move = this.moving

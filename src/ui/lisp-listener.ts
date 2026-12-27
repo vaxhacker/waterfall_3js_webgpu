@@ -151,7 +151,7 @@ class LispListener extends LitElement {
   private get app(): AppView {
     const { noHdr, history, moving } = this
     const instances = new Map([...this.feed.panels].map(([id, p]) => [id, p.view.panel.title]))
-    return { instances, clock: this.hostApp?.clock(), tours: this.hostApp?.tours, noHdr, history, moving, openApps: this.readOpenApps?.() ?? new Set(), events: eventLog.events }
+    return { instances, bindings: this.hostApp?.bindings?.read, clock: this.hostApp?.clock(), tours: this.hostApp?.tours, noHdr, history, moving, openApps: this.readOpenApps?.() ?? new Set(), events: eventLog.events }
   }
   private get prompt() {
     return this.renderRoot.querySelector<CommandPrompt>('command-prompt')
@@ -218,7 +218,8 @@ class LispListener extends LitElement {
       this.feed.panels.get(answer.focusPanel)?.scrollIntoView({ block: 'center' })
     else if (!instance) this.sight.follow()
   }
-  private carryOut({ visit, patch, glides, windows, travel, bye, playback }: Answer) {
+  private carryOut({ visit, patch, glides, windows, travel, bye, playback, bindings, showBinding }: Answer) {
+    if (bindings) this.hostApp?.bindings.save(bindings)
     if (playback) this.hostApp?.playback(playback)
     if (visit !== undefined) {
       emit<SceneVisit>(this, 'visit-scene', { index: visit })
@@ -234,6 +235,7 @@ class LispListener extends LitElement {
     }
     if (travel) emit(this, travel.event, travel.detail)
     for (const [id, open] of windows) emit<AppId>(this, open ? 'open-app' : 'close-app', id)
+    if (showBinding) void this.hostApp?.bindings.show(showBinding)
     if (bye) emit(this, 'dismiss', null)
   }
   private readonly complete = (line: string, caret: number) => language().complete(line, caret, this.settings, this.app)

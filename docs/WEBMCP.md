@@ -37,6 +37,9 @@ You also need an agent that uses WebMCP. To try the tools without one, use Chrom
 | `use_dye` `use_stick` | Release, fill, clear or restore dye. Throw the stick or pick it up. |
 | `restart_motion` | Start the LFOs or the moving patterns from the beginning |
 | `find_apps` `set_app` | Open and close app windows |
+| `find_binding_controls` `get_bindings` | Find input and output IDs and read the current keyboard and gamepad profile |
+| `get_binding_preview` `show_binding` | Measure a simulated press or show it on the controller |
+| `edit_bindings` | Update assignments, gamepad polling and stick dead zone in the browser |
 | `do_action` | Splash, skip a stone, drop an object, pause, step, sound, fire, frozen orbit, reset the view, undo and redo |
 | `move_camera` | Point the camera |
 | `read_picture_at` `use_loupe` | See what is at a point, as Probe does, and magnify it |
@@ -55,6 +58,42 @@ Searches, `read_events` and the list in `read_history` return ten results by def
 A saved macro preset belongs to the scene on screen, not to your browser. A new tour plays at once and isn't saved. Open **Tour Editor** to change or save it.
 
 Every tool uses the same code as the matching button. An agent's changes are steps in [History](HISTORY.md), so you can undo them. A slow change is one step. A wrong name or value changes nothing, and the answer says what is accepted.
+
+## Keyboard and gamepads
+
+All five tools share the [KEYBINDINGZZZZZ profile](CONTROLLERS.md) with the app and [WaterfallLISP](LISP.md#keyboard-and-gamepads). A profile belongs to this browser and applies across scenes. Connection counts and channel IDs are available. Device names, typed keys and the incoming input stream stay private.
+
+For example, keep RT’s original zoom and add two outputs.
+
+1. Use `find_binding_controls` with `{"kind":"inputs","query":"RT"}` for the input ID and `{"kind":"outputs","query":"spray"}` for signed slider IDs. Use `limit` and `offset` to page through results.
+2. Call `get_bindings` with `{"source":"pad:b7"}`. Omit the source to list assigned inputs. Keep the returned revision if you want to detect conflicting edits.
+3. Pass this object to `edit_bindings`. Optionally include the revision at the top level.
+
+```json
+{
+  "edits": [
+    { "action": "set", "source": "pad:b7", "target": "+spray", "amount": 55, "shape": "Early", "attack": 140, "release": 720 },
+    { "action": "set", "source": "pad:b7", "target": "-mist", "amount": 40, "shape": "S-curve", "attack": 230, "release": 1270 }
+  ]
+}
+```
+
+4. Use `get_binding_preview` with `{"source":"pad:b7","level":68}`. The factory zoom receives 68%, Spray 49.368% and Mist about 30% in the decreasing direction. For a shorter press, add `"holdMs":100`. Include `"releaseMs":300` to measure the decay too. This isolated calculation never runs commands.
+5. Use `show_binding` with `{"source":"pad:b7","level":68}` to see those meters in the window. This starts **Test**, suspending live controls. Call it again with `{"source":"pad:b7","endTest":true}` or close the window to resume. Pass just the source to select it. **Learn** stays under the person’s control.
+
+| Edit action | Fields and effect |
+| --- | --- |
+| `set` | `source` and `target` identify a single output. Existing options survive if omitted. Each new target adds a row. |
+| `remove` | Delete only the given `source` and `target` pair. |
+| `clear` | Remove every output on one `source`. |
+| `move` | Transfer a `source` group to a free input named by `to`. |
+| `gamepads` | Set `enabled` (boolean), `deadZone` (5–50 percent) or both. |
+| `reset` | Restore factory assignments for both layouts and the default gamepad options. |
+
+Use whole percentages for `amount` (0–100). A command uses it as the threshold after shaping (1–100). The shapes are `Linear`, `Early`, `Late`, `S-curve` and `Gate`. Motion and sliders accept integer `attack` and `release` times from 0 to 4000 ms. Only sliders have a `mode`. `Hold` is temporary and `Adjust` edits the saved value while the input is active.
+
+A batch of 1–64 edits saves once after validation. A stale revision, unknown ID, invalid field or occupied move destination rejects the batch. If the browser blocks local storage, the reply reports `saved: false` and the changes last until the page closes. Changing a mapping never pushes a physical button for you.
+
 
 ## Light shows
 
@@ -77,7 +116,7 @@ Keep light changes slower than one a second. Fast flashing can set off a seizure
 
 - Read your files, saved scenes or stream key. No tool touches them.
 - Listen to you. It can let the scene follow a microphone or tab that you connected, but while it does, the tools leave out the moving values, which would tell how loud it is. Live math and Probe are closed to them then.
-- Record, stream, save or share anything. A scene, tour or mix it makes stays in the page until you save it.
+- Record, stream, save or share a scene, tour or mix. Controller preferences are saved locally. A remapped command still needs a person to press the control.
 - Start the sound before you have clicked the page once. Chrome doesn't allow it.
 - Change anything while Photo or a benchmark is open.
 

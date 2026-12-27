@@ -1,3 +1,4 @@
+import type { BindingHost } from '../controls/profiles'
 import { isList, isName, Name, show, sourceText, type Value } from '../sim/lisp'
 import { sceneCatalog } from '../sim/scene-search'
 import type { Tour, Cue } from '../sim/tours'
@@ -129,6 +130,7 @@ export function compileTour(name: string, value: Value): Tour {
 }
 
 export interface StudioHost {
+  bindings: BindingHost
   render: (id: EmbeddedApp) => unknown
   clock: () => Clock
   tours: () => Tour[]

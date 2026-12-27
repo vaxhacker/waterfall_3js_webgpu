@@ -1,3 +1,4 @@
+import type { BindingHost } from './controls/profiles'
 import type { StudioHost } from './ui/lisp-studio'
 import { atTime, liveOffset, tourTiming } from './sim/tour-timing'
 import './ui/event-capture'
@@ -394,6 +395,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     get settings() { return shell.editable },
     get live() { return shell.lab.live },
     get apps() { return shell.readOpenApps() },
+    get bindings() { return shell.bindingHost },
     get orbiting() { return shell.lab.camera.auto },
     get gliding() { return shell.glides.targets },
     get input() { return shell.lab.chain.mode },
@@ -608,6 +610,32 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private readonly devices = new Devices(action => this.perform(action))
+  private readonly bindingHost: BindingHost = {
+    read: () => this.devices.state(),
+    save: profile => {
+      this.devices.install(profile)
+      this.bindingsChanged()
+      if (!this.devices.saved) this.hint('Bindings changed for this session only. Browser storage is unavailable.')
+    },
+    show: async view => {
+      let error: string | undefined = 'Could not open KEYBINDINGZZZZZ.'
+      await this.runJump('bindings', async current => {
+        await this.showInstrumentAt('bindings', undefined, current)
+        const panel = this.renderRoot.querySelector<LitElement>('#bindings instrument-view')
+        await panel?.updateComplete
+        const app = panel?.shadowRoot?.querySelector<import('./ui/bindings-studio').BindingsStudio>('bindings-studio')
+        if (current() && app?.isConnected && !document.hidden) error = app.reveal(view)
+      })
+      if (error) this.hint(error)
+      else if (view.test !== undefined) this.bindingsChanged()
+      return error
+    },
+  }
+  private bindingsChanged = () => {
+    this.lab.keys.clear()
+    this.syncControls()
+    this.requestUpdate()
+  }
   private release = (event: KeyboardEvent) => this.devices.release(event)
   private clearKeys = () => {
     this.devices.clear()
@@ -3664,7 +3692,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       .heading=${id === 'mixer' ? 'Channel mixer' : appDirectory[id].title} .subtitle=${subtitle}
       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
-      @bindings-change=${() => this.requestUpdate()}
+      @bindings-change=${this.bindingsChanged}
       @hearth-action=${this.hearthAction}
       @open-mixer=${this.openMixer}
       @open-color=${this.openColor}
@@ -3759,6 +3787,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return shell.appHost.render(id, inputs, frame, id === 'lisp' ? host : undefined)
     }
     const host: StudioHost = {
+      bindings: this.bindingHost,
       render: editor,
       tours: () => [...tours.map(t => withKeptFollow(t)), ...savedTours()],
       clock: this.lispClock,

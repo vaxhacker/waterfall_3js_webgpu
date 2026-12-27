@@ -1,13 +1,6 @@
 import { nothing, svg } from 'lit'
-import { label, response, slider, type Shape, type Target } from '../controls/bindings'
-import type { Settings } from '../sim/settings'
-import { targetLabel } from './input-routing'
-
-/** Use the same disambiguated slider names and custom macro titles as Sens0R. */
-export function outputName(target: Target, base?: Settings) {
-  const key = slider(target)
-  return key && base ? (target[0] === '+' ? 'Increase ' : 'Decrease ') + targetLabel(base, key) : label(target)
-}
+import { response, type Shape } from '../controls/bindings'
+export { outputName } from './binding-catalog'
 
 const curves = {
   Linear: 'M2 34 L62 2',
