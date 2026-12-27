@@ -13,6 +13,11 @@ export class PathClock {
   private manualArrival = false
   current: Flight | undefined
 
+  /** The actual pinned cameras matter. A scene can have a recording on
+   * disk even after the pilot has taken over one side of a transition. */
+  get joiningPaths() {
+    return !!this.frozen?.track && !!this.incoming?.track && this.frozen.track !== this.incoming.track
+  }
   owns(visit: object) { return this.visit === visit }
   released(visit: object) { return this.owns(visit) && this.stopped }
 

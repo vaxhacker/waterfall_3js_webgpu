@@ -47,6 +47,8 @@ Choose **Pad** to test sticks without moving the camera. Select an action, press
 
 ## Scene playback and tours
 
+For **Connecting Flight**, record a path in each of two scenes. Put them next to each other in Tour Editor, choose **Soft morph** and let the transition finish with both recordings in control.
+
 Open a scene with a saved path and the camera follows it, even with PATHFINDER closed. Standalone playback loops from the last frame straight to the first. For a seamless loop, finish where you started. Drag, zoom or move with the normal camera controls to take over for this visit. The **Play** button inside PATHFINDER still previews a recording once.
 
 The **Tour Editor** marks recorded scenes on the Camera row. Select one to see the recorded length and how it fits the hold. A saved path takes priority over that stop’s camera move. A scene without a local recording uses its original move. Sharing the tour keeps the original camera settings in the file. Recordings stay in the browser that made them.

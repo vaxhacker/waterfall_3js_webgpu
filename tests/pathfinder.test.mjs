@@ -509,3 +509,20 @@ test('the pilot counts both gamepad axes only during manual steering', () => {
   read([0,-1,1,0])
   assert.deepEqual([...earned], ['padFly'])
 })
+
+test('a path handoff needs two distinct recordings and both cameras under tour control', () => {
+  const a = [start, { ...start, t: 1, y: 12 }], b = [start, { ...start, t: 1, x: 4 }]
+  for (const [out, incoming, join] of [[a, a, false], [a, undefined, false], [undefined, b, false], [a, b, true]]) {
+    for (const swapped of [true, false]) {
+      const clock = new PathClock(), visit = {}
+      clock.update(visit, out, 0, 0)
+      assert.equal(clock.joiningPaths, false)
+      clock.transition(incoming, swapped)
+      assert.equal(clock.joiningPaths, join)
+      clock.release(visit, swapped)
+      assert.equal(clock.joiningPaths, false)
+      clock.cancelJoin()
+      assert.equal(clock.joiningPaths, false)
+    }
+  }
+})

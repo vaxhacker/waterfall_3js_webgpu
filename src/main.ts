@@ -2003,6 +2003,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.edits.arrived()
       }
       if (this.tour) {
+        if (frame.mode.endsWith('morph') && this.lab.paths.joiningPaths && this.tour.current.scene !== this.tour.next?.scene)
+          this.achievements.progress.reach('pilotMorph', 1)
         this.tour.advance()
         this.shown = undefined
         // The first fraction of this hold can fall inside the callback

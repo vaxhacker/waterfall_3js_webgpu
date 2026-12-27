@@ -18,7 +18,7 @@ export type Shelf = (typeof shelves)[number]
 /** The best single attempt. */
 export const feats = [
   'padTest', 'padBind', 'padFly', 'padReturn', 'padAdjust',
-  'pilotRecord', 'pilotFold', 'pilotReplay',
+  'pilotRecord', 'pilotFold', 'pilotReplay', 'pilotMorph',
   'skips', 'moonSkips', 'heavySkips', 'gateSeconds', 'splitSeconds', 'cues', 'moves', 'transitions', 'tourMinutes', 'minuteLoop', 'photoWidth', 'clipSeconds',
   ...craftNames,
 ] as const
@@ -110,6 +110,10 @@ export const achievements: readonly Achievement[] = [
   { id: 'pilot-replay', title: 'Second Pass', category: 'Directing', level: 'Medium', tags: ['playtest', 'pathfinder', 'camera'], art: 'pathfinder',
     goal: { best: 'pilotReplay', goal: 1 }, task: 'Press Play in PATHFINDER. Finish a moving flight of at least one second.',
     lore: 'The flight was identical. The water had moved on.' },
+
+  { id: 'pilot-morph', title: 'Connecting Flight', category: 'Directing', level: 'Hard', tags: ['playtest', 'pathfinder', 'tour', 'camera'], art: 'pathfinder',
+    goal: { best: 'pilotMorph', goal: 1 }, task: 'Run a tour morph between two scenes with saved PATHFINDER flights.',
+    lore: 'The pilot crossed two valleys without a landing.' },
 
   // Finding your way
   { id: 'skips-10', title: 'Ten Rings on the Water', category: 'Stones', level: 'Medium', tags: ['skill'], art: 'skip',

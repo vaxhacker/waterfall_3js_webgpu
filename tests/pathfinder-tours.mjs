@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 
 export async function checkPathTours(page, app, shell, shot, second) {
   const root = await app.elementHandle()
+  const joined = () => app.evaluate(el => !!el.achievements.progress.unlockedAt({ id: 'pilot-morph' }))
   const until = predicate => page.waitForFunction(predicate, root)
   await until(el => !!el.lab.paths.current)
   const original = await app.evaluate(el => el.lab.paths.current.time)
@@ -57,6 +58,7 @@ export async function checkPathTours(page, app, shell, shot, second) {
     el.stepCue(1)
   })
   await until(el => el.lab.stage.blending && !!el.lab.stage.incomingPose)
+  assert.equal(await joined(), false, 'Seeking and starting a morph do not finish the test')
   const join = await app.evaluate(el => ({
     start: el.lab.stage.incomingPose.t,
     end: el.lab.paths.current.time,
@@ -70,6 +72,7 @@ export async function checkPathTours(page, app, shell, shot, second) {
   await shot('tour-morph')
   await until(el => el.tour.position === 1 && !el.tour.departing && !!el.lab.paths.current)
   await until(el => el.tour.elapsedHold > .5)
+  assert.equal(await joined(), true, 'The completed path-to-path morph earns Connecting Flight')
   const after = await read()
   assert.ok(after.t < after.clock, 'A short recording holds its final frame')
   await app.evaluate((el, tour) => {
