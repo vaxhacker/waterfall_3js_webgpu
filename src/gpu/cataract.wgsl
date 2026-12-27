@@ -82,6 +82,13 @@ fn corePath(down:f32,chord:f32,voids:f32,air:f32,entrained:f32,lane:f32)->vec2f{
  return vec2f(distance,exp(-gas)*(1.-smoothstep(.73,.93,down)));
 }
 
+// Air rolls through a continuous sheet once it leaves the sill. Let
+// deliberate gaps and the landing keep their own lighting.
+fn crestRoll(age:f32,gap:f32,spread:f32)->f32{
+ let run=smoothstep(.008,.147,age)*(1.-smoothstep(.59,.87,age));
+ return run*(1.-smoothstep(.1,.2,gap))*smoothstep(0.,.016,spread);
+}
+
 struct Cataract {color:vec3f,coverage:f32,white:f32}
 fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
             scattered:f32,clump:f32,air:f32,entrained:f32,section:vec2f,
@@ -262,15 +269,34 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
    color*=1.+wet*(.56*filmGrain.y+.32*filmGrain.x-.49);
    color+=wet*rimlet*(.71+.62*silver)*(.64*skyTint()+scattered*.09*lightColor())*g.whitewater.x;
  }
+ // The resolved body already excludes side streams, clear jets, films
+ // and the reveal lens. Keep stained water and open columns separate.
+ let rollLight=crestRoll(down,g.fallRibbons.y*g.fallShape.x,g.jetSection.z);
+ let foamLight=sat(g.whitewater.z*g.fx.y*g.jetAir.x)*(1.-g.realClump.x)*(1.-whiteIce());
+ let rolling=select(0.,rollLight*resolved*foamLight,!stained()&&g.fallSite.y==0.);
  var white=0.;
  let airy=whiteLight();
  if(airy>0.){
    let behind=transmittedSheet(v.world,view,n,d,base,pigment)*(1.-fres);
    let far=1.-mip;
    let fine=dot(vec3f(pocket,clump,eddy)-.5,vec3f(.9,1.3,1.5))+far*dot(vec3f(filament,cells,granules)-.5,vec3f(3.7,3.8,2.4))+4.*detail*(beads.x+beads.y-1.);
-   let body=whiteWater(v,behind,fres*reflected+min(glint,vec3f(2.)),phase,ridge.x,fine,log2(max(.01,realNow.z)),1.-.94*clearJetAt(down),smoothstep(.25,.85,scattered),d);
+   let incident=mix(smoothstep(.25,.85,scattered),scattered,.81*rolling);
+   let body=whiteWater(v,behind,fres*reflected+min(glint,vec3f(2.)),phase,ridge.x,fine,log2(max(.01,realNow.z)),1.-.94*clearJetAt(down),incident,d,rolling);
    color=mix(color,body.color,airy);
    white=body.cover;
+ }
+ // Let passing air pockets spread diffuse light across the grooves.
+ // Use the existing surface clocks and the same grain limits as the jet.
+ if(rolling>0.){
+   let churn=.46*pocket+.2*eddy+.34*clump+.4*ridge.y;
+   let lobe=smoothstep(.16,.84,churn+.19*(silver-.5));
+   let speckle=.26*(billow-.5)+.14*(silver-.5)+.08*(granules-.5);
+   let kept=sat(.31*g.breakup.y+.25*g.breakup.w+.27*g.breakupFlow.y);
+   let scatter=max(.09,.56+kept*(.78*(lobe-.5)+speckle));
+   let caught=smoothstep(.01,.59,air+entrained+.43*section.y);
+   let litFoam=skyTint()*vec3f(.68,.74,.77)+lightColor()*.066*scattered;
+   let bounced=mix(diffuse,litFoam,.64);
+   color=mix(color,bounced*scatter,.75*rolling*caught);
  }
  let tear=g.jetEdge.z*(.15+.85*escape)*(.36+.64*falling)*(1.-.56*mip);
  let holes=smoothstep(.17,.6,.48*pocket+.34*filament+.18*cells+.02);

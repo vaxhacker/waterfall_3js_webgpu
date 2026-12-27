@@ -1407,6 +1407,51 @@ test('white water loses the lip shadow downstream without flattening moving fold
   assert.ok(column({}, 0, .4, .85, 1) - column({}, 0, -.4, .85, 1) > 1)
 })
 
+test('air breaks up long folds just below the crest in joined water', async () => {
+  const crest = shaderFunction(await wgsl('cataract'), 'crestRoll')
+  const column = shaderFunction(await wgsl('white-water'), 'foamColumn')
+  const mass = shaderLine(await wgsl('white-water'), 'whiteMass', 'mass')
+  for (const gap of [.07, .08]) {
+    const roll = age => crest({}, age, gap, .022)
+    for (const age of [-.1, 0, .008, .87, 1]) assert.equal(roll(age), 0)
+    assert.ok(roll(.055) > 0 && roll(.055) < roll(.12))
+    assert.ok(roll(.72) > 0 && roll(.72) < roll(.59))
+    for (const age of [.15, .23, .48, .59]) {
+      const at = (across, eddy, weight) => mass({}, {
+        wall: column({}, across, eddy, age, 1), column: across, drift: { w: eddy }, roll: weight,
+      })
+      const shadow = weight => at(.4, 0, weight) - at(-.4, 0, weight)
+      assert.ok(shadow(roll(age)) < .2 * shadow(0))
+      assert.ok(at(0, .4, roll(age)) - at(0, -.4, roll(age)) > 1.8)
+      near(shadow(.5), (shadow(1) + shadow(0)) / 2)
+    }
+  }
+  for (const age of [.1, .24, .55, .73]) {
+    assert.equal(crest({}, age, .08, 0), 0, 'no air')
+    assert.equal(crest({}, age, .32, .03), 0, 'separate jets')
+    near(crest({}, age, .15, .03), .5 * crest({}, age, .08, .03))
+    near(crest({}, age, .08, .008), .5 * crest({}, age, .08, .03))
+  }
+})
+
+test('the rolling face respects clear water, stain, ice and the user’s foam settings', async () => {
+  const source = await wgsl('cataract')
+  const foam = shaderLine(source, 'cataract', 'foamLight')
+  const roll = shaderLine(source, 'cataract', 'rolling')
+  const strength = ({ gaps = 0, ice = 0, stain = false, site = 0, amount = 1, scatter = 1, foamLevel = 1, resolved = 1 } = {}) => {
+    const g = { whitewater: { z: amount }, fx: { y: foamLevel }, jetAir: { x: scatter }, realClump: { x: gaps }, fallSite: { y: site } }
+    const foamLight = foam(g, { whiteIce: () => ice })
+    return roll(g, { rollLight: 1, resolved, foamLight, stained: () => stain })
+  }
+  assert.equal(strength(), 1)
+  for (const key of ['amount', 'scatter', 'foamLevel', 'resolved']) {
+    assert.equal(strength({ [key]: 0 }), 0, key)
+    near(strength({ [key]: .4 }), .4)
+  }
+  for (const key of ['ice', 'gaps', 'site', 'stain']) assert.equal(strength({ [key]: 1 }), 0, key)
+  near(strength({ ice: .4, gaps: .25 }), .45)
+})
+
 test('spray crosses a narrow slit in passing and leaves the brink and separate jets alone', async () => {
   const spray = shaderFunction(await wgsl('falls'), 'ribbonSpray')
   for (const gap of [.07, .12]) {
