@@ -384,6 +384,62 @@ test('stream meters stay connected between one-second reports, sleep with the mi
   assert.equal(analysers.length, 2)
 })
 
+test('the master drives the final outputs without another picture or a deck restart', t => {
+  const { mixer, run } = desk(t)
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  const { speakers, stream } = mixer.levels
+  for (const output of [speakers, stream]) {
+    output.gain.setTargetAtTime = value => { output.gain.value = value }
+    output.gain.setValueAtTime = value => { output.gain.value = value }
+  }
+  const gains = () => [speakers.gain.value, stream.gain.value]
+  const scene = { ...m.defaults, ...silent, audioLevel: 60, audioBeat: 80 }
+  run(1, scene)
+  const clock = mixer.readStep()
+  audio.setMaster(30)
+  assert.deepEqual(gains(), [.5, .5])
+  audio.setMaster(0)
+  assert.deepEqual(gains(), [0, 0])
+  audio.setMaster(15)
+  assert.deepEqual(gains(), [.25, .25])
+  assert.equal(mixer.readStep(), clock)
+  run(.2, { ...scene, audioLevel: 15 })
+  assert.deepEqual(gains(), [.25, .25])
+  audio.routeStream(45, false)
+  audio.setMaster(0)
+  assert.deepEqual(gains(), [0, .45])
+  audio.setMaster(20)
+  assert.deepEqual(gains(), [.2, .45])
+  audio.routeStream(undefined, false)
+  assert.deepEqual(gains(), [.2, .2])
+})
+
+test('restoring a mix releases the listener gain even if A matches the slider', t => {
+  const { mixer, run } = desk(t)
+  const a = { ...m.defaults, ...silent, audioLevel: 12 }
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = { ...a, audioLevel: 40 }
+  run(.1, { ...a, audioLevel: 60 })
+  mixer.levels.adjust(12)
+  assert.equal(mixer.levels.master, 60)
+  run(.1, a, mix)
+  assert.equal(mixer.levels.master, undefined, 'the old fader would flatten both decks to 12%')
+})
+
+test('turning speakers down to zero leaves triggered notes in a separate stream', t => {
+  const { mixer, run } = desk(t)
+  const s = { ...m.defaults, ...silent, audioSteel: 40, audioSteelNote: 18, audioSteelHits: 0, audioSteelStrike: 0 }
+  run(.1, s)
+  mixer.levels.route(45, false)
+  mixer.levels.adjust(0)
+  run(.1, { ...s, audioLevel: 0 })
+  assert.equal(mixer.readVoice('Steel')?.note, undefined)
+  run(.1, { ...s, audioLevel: 0, audioSteelStrike: 90 })
+  assert.equal(mixer.readVoice('Steel')?.note, 18)
+})
+
 test('a louder independent stream never lifts the listener ceiling on a shared scene', t => {
   let ceiling = 15
   const { mixer, run } = desk(t, undefined, () => ceiling)

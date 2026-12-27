@@ -1,4 +1,4 @@
-import { OutputLevels } from './output-levels'
+import { atDrive, OutputLevels } from './output-levels'
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { nextScene } from './audio-module'
 import { afterFade, glideLead, peakReader } from './audio-nodes'
@@ -496,8 +496,12 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     listener?: DiveAudio,
     waiting?: boolean,
   ) {
-    this.levels.listen(Math.min(design.audioLevel, this.ceiling?.() ?? 100))
     const { passage: next } = this
+    // An imported mix can have two authored levels even if the visible
+    // deck happens to match the listener's last slider position.
+    const uneven = mix ? mix.shown('A').settings.audioLevel !== mix.shown('B').settings.audioLevel :
+      next?.kind === 'tour' && next.from.audioLevel !== next.to.audioLevel
+    this.levels.listen(Math.min(design.audioLevel, this.ceiling?.() ?? 100), uneven)
     if (waiting && next?.kind === 'cut') {
       // The old scene plays on until the next one is ready. The cut is for that
       // one, and any mix ended with it.
@@ -529,9 +533,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       toShared = previous.deck.some(name => this.route.shared.includes(name))
       for (const voice of this.voices) voice?.setMasterOrder(this.route.deck, toDeck)
     }
-    // Beside a volume of 55, for what listens to levels behind the volume.
-    const loudness = deckLoudness(design, flow, distance, this.ceiling?.()) / 0.77
-    this.fade.master.updateMaster(design, this.route.shared, toShared, area, loudness)
+    // The inserts hear the common mix before speaker and stream attenuation.
+    const drive = this.levels.master
+    const driven = atDrive(design, drive)
+    const loudness = deckLoudness(driven, flow, distance, drive ?? this.ceiling?.()) / 0.77
+    this.fade.master.updateMaster(driven, this.route.shared, toShared, area, loudness)
     this.fade.limiter.update(design)
     if (mix) this.scrub(mix)
     else if (this.passage?.kind === 'ab') this.cancelTransition()

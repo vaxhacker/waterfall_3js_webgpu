@@ -4,8 +4,8 @@ import type { WfReading } from '../sim/wf2080'
 import { barsOf, soundOf, wf2080, wfLayerKeys, wfSounds, type Wf2080Key } from '../sim/wf2080-design'
 import { inMood } from '../sim/mood-design'
 import { logarithmicDial } from '../sim/dials'
-import { busAudible } from '../sim/mixer'
-import { controls, defaults, type Settings } from '../sim/settings'
+import { openStrip } from './open-strip'
+import { controls, type Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import './company-seal'
 import { emit } from './events'
@@ -131,7 +131,7 @@ export class Wf2080Studio extends InstrumentPanel {
     const spot = event.composedPath().find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.key)
     if (spot) this.choose(spot.dataset.key as Wf2080Key)
   }
-  /** Play this sound now, whatever kept it from being heard, over the sounds
+  /** Enable this sound at the current master level over the sounds
    * already there. Press the lit one again to switch it off. */
   private press(index: number, clicks: number) {
     // The browser can recognize a double click even if a long paint delayed its delivery.
@@ -149,12 +149,7 @@ export class Wf2080Studio extends InstrumentPanel {
     this.tune({
       audioWf2080Sound: index,
       ...this.bringBack('audioWf2080', 'audioMixWf2080Mute', wfSounds[index]!.name),
-      ...(s.audioMixWf2080Mute ? { audioMixWf2080Mute: 0 } : {}),
-      // With another strip on Solo, join it.
-      ...(busAudible({ ...s, audioMixWf2080Mute: 0 }, 'Wf2080') ? {} : { audioMixWf2080Solo: 1 }),
-      ...(s.audioMixWf2080Dry > -60 ? {} : { audioMixWf2080Dry: 0 }),
-      ...(s.audioLevel ? {} : { audioLevel: defaults.audioLevel }),
-      ...(Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5 ? { audioTapeASolo: 0, audioTapeBSolo: 0 } : {}),
+      ...openStrip(s, 'Wf2080'),
     })
     if (this.running || this.waking) return
     this.waking = true

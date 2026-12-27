@@ -240,6 +240,15 @@ export class FallsAudio {
       this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
   }
 
+  /** Independent of the render clock and of which deck is on screen.
+   * Restore the original gain balance for a mix with unequal levels. */
+  setMaster(level: number, other = level) {
+    if (!this.enabled || !this.studio) return
+    const { levels } = this.studio
+    if (level !== other) levels.followScene()
+    else levels.adjust(Math.min(level, this.ceiling ?? 100))
+  }
+
   routeStream(level: number | undefined, muted: boolean) {
     this.studio?.levels.route(level, muted, !this.enabled)
   }

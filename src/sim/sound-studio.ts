@@ -1,4 +1,5 @@
 import { dryDSP } from './dry-dsp'
+import { atDrive } from './output-levels'
 import { glassTape, nightGlass } from './night-glass'
 import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
@@ -505,7 +506,8 @@ export function createStudio(
   ) {
     written = scene
     currentBar = Math.max(0, Math.floor(timeline.stepAt(ctx.currentTime) / 16))
-    const s = harmony(scene, currentBar)
+    const mix = sharedLevel?.()
+    const s = atDrive(harmony(scene, currentBar), mix)
     design = s
     glass.select(s.audioNightBank, s.audioBeat ? s.audioBreakKit : 0)
     glass.update(s.audioNightGlass)
@@ -548,7 +550,6 @@ export function createStudio(
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
     // It drops to that at once: a scene left at full level must not carry over.
-    const mix = sharedLevel?.()
     const most = mix ?? ceiling?.() ?? Infinity
     const level = mix ?? Math.min(s.audioLevel, most)
     const loudness = 0.014 * level * response

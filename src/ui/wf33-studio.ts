@@ -113,7 +113,7 @@ export class Wf33Studio extends InstrumentPanel {
 
   /** What keeps it from being heard, or nothing. */
   private get blocked() { return monitorStatus(this.settings, this.running || this.waking, 'Wf33', 'Strip') }
-  /** Play this sound now, whatever kept it quiet. Press the lit one to stop. */
+  /** Enable this sound at the current master level. Press the lit one to stop. */
   private press(index: number, clicks: number) {
     // The browser can recognize a double click even if a long paint delayed its delivery.
     if (clicks > 1) return
