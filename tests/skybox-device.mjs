@@ -1,4 +1,4 @@
-import { checkSidechain } from './sidechain-controls.mjs'
+import { checkSidechain, toggleSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { explorerRows } from './explorer-rows.mjs'
 
@@ -164,6 +164,11 @@ export async function checkSkyboxDevice(page) {
       ['pin-setting', 'skyDrift'],
       ['map-lfo', { key: 'skyDrift', bit: 1 }],
     ])
+    // Opening the socket only inspects it. Selecting a source makes the fifth connection.
+    assert.equal((await read('routes')).skyDrift, 1)
+    await toggleSidechain(button('Sidechain · Drift'), 'skyDrift')
+    assert.equal((await read('routes')).skyDrift, 17)
+    assert.equal((await read('chainLanes')).skyDrift, 8)
     for (const letter of 'BCD') await button(`LFO ${letter} · Drift`).click()
     assert.equal((await read('routes')).skyDrift, 31)
     await button('LFO D · Drift').press('ArrowDown')
