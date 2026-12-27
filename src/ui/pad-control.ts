@@ -3,10 +3,17 @@ import { assignable } from '../sim/destinations'
 import type { Parameter, Settings } from '../sim/settings'
 import { emit } from './events'
 import { GestureAxis } from './gesture-axis'
+import { PressDrag } from './press-drag'
 import { ScenePart } from './scene-part'
 
 type Values = Partial<Record<Parameter, number>>
-type Project = (event: PointerEvent) => Values | undefined
+/** A handle that opens on a tap starts moving only after the slack.
+ * PressDrag supplies the accumulated distance, including fine movement. */
+interface Pull {
+  press(): void
+  move(across: number, down: number): Values | undefined
+}
+type Project = ((event: PointerEvent) => Values | undefined) | Pull
 type Grip = {
   id: number
   target: HTMLElement
@@ -14,6 +21,7 @@ type Grip = {
   lastY: number
   from: Settings
   project: Project
+  pull?: PressDrag
   axes: Map<Parameter, GestureAxis>
 }
 
@@ -28,10 +36,10 @@ export abstract class PadControl extends ScenePart {
   protected abstract get padSettings(): Settings
   protected abstract project(event: PointerEvent): Project
   /** Right and up are positive. */
-  protected abstract nudge(dx: number, dy: number): Values
+  protected abstract nudge(dx: number, dy: number, event: KeyboardEvent): Values
   protected get fineStep() { return .1 }
   protected get padMode(): unknown { return undefined }
-  protected get dragging() { return !!this.activeDrag }
+  protected get dragging() { return this.activeDrag?.pull?.dragging ?? !!this.activeDrag }
   private activeDrag?: Grip
   private binding: unknown
   private readonly presses = new Set<string>()
@@ -54,6 +62,7 @@ export abstract class PadControl extends ScenePart {
       this.hands.endAll()
     }
   }
+  protected tune(patch: Values) { emit(this, 'tune', patch) }
   private apply(event: PointerEvent | KeyboardEvent, values: Values, drag?: Grip) {
     const patch: Values = {}
     for (const key of Object.keys(values) as Parameter[]) {
@@ -77,7 +86,7 @@ export abstract class PadControl extends ScenePart {
       this.hands.move(key, next)
       patch[key] = next
     }
-    if (Object.keys(patch).length) emit(this, 'tune', patch)
+    if (Object.keys(patch).length) this.tune(patch)
   }
   protected start(event: PointerEvent) {
     if (event.button || event.ctrlKey || !event.isPrimary || this.activeDrag) return
@@ -89,9 +98,23 @@ export abstract class PadControl extends ScenePart {
       from: this.padSettings, project: this.project(event), axes: new Map(),
     }
     this.activeDrag = drag
-    this.gestures.capture(event, () => {
+    const retire = () => {
       if (this.activeDrag === drag) this.stop()
-    })
+    }
+    const { project } = drag
+    if (typeof project !== 'function') {
+      drag.pull = new PressDrag()
+      drag.pull.start(event, {
+        press: project.press,
+        move: (dx, dy, pointer) => {
+          const values = project.move(dx, dy)
+          if (values) this.apply(pointer, values, drag)
+        },
+      })
+      this.gestures.watch(event, retire)
+      return
+    }
+    this.gestures.capture(event, retire)
     this.move(event)
   }
   protected move(event: PointerEvent) {
@@ -99,6 +122,7 @@ export abstract class PadControl extends ScenePart {
     if (!drag || drag.id !== event.pointerId) return
     drag.lastX = event.clientX
     drag.lastY = event.clientY
+    if (typeof drag.project !== 'function') return drag.pull?.move(event)
     const values = drag.project(event)
     if (values) this.apply(event, values, drag)
   }
@@ -110,6 +134,8 @@ export abstract class PadControl extends ScenePart {
       if (event.type === 'pointerup' && (drag.lastX !== event.clientX || drag.lastY !== event.clientY)) this.move(event)
     }
     delete this.activeDrag
+    if (event?.type === 'pointerup' && 'pointerId' in event) drag.pull?.end(event)
+    else drag.pull?.drop()
     if (event?.type === 'pointercancel' || event?.type === 'keydown') {
       const patch: Values = {}
       for (const [key, axis] of drag.axes) {
@@ -117,7 +143,7 @@ export abstract class PadControl extends ScenePart {
         const before = axis.cancel(current)
         if (before !== current) patch[key] = before
       }
-      if (Object.keys(patch).length) emit(this, 'tune', patch)
+      if (Object.keys(patch).length) this.tune(patch)
     }
     for (const key of drag.axes.keys()) this.hands.end(key)
     if (drag.target.hasPointerCapture(drag.id)) drag.target.releasePointerCapture(drag.id)
@@ -134,7 +160,7 @@ export abstract class PadControl extends ScenePart {
       if (!event.repeat) this.presses.add(event.key)
       if (this.presses.has(event.key)) {
         const step = event.shiftKey ? this.fineStep : 1
-        this.apply(event, stepValues ?? this.nudge(dx * step, dy * step))
+        this.apply(event, stepValues ?? this.nudge(dx * step, dy * step, event))
       }
     } else return
     event.stopPropagation()

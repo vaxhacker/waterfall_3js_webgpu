@@ -1,9 +1,9 @@
-import { html, LitElement, svg } from 'lit'
+import { html, svg } from 'lit'
 import type { Settings } from '../sim/settings'
 import { brassDefs, dot, line, times } from './brass-art'
 import type { LandingPoint } from './dryft-air'
 import { emit } from './events'
-import { PressDrag } from './press-drag'
+import { PadControl } from './pad-control'
 import { travel } from './setting-step'
 import focus from './styles/focus.css'
 import styles from './styles/bank-plan.css'
@@ -20,50 +20,45 @@ function frame({ fogX, fogZ, fogRadius }: Bank, lip: number) {
 
 /** The ground fog from above, with the points where the water lands. Drag
  * the bank, or its right edge for the radius. */
-export class BankPlan extends LitElement {
+export class BankPlan extends PadControl {
   static override properties = { settings: { attribute: false }, landings: { attribute: false } }
   static override styles = [focus, styles]
   declare settings: Settings
   declare landings: readonly LandingPoint[]
-  private readonly drag = new PressDrag()
+  protected get padSettings() { return this.settings }
+  protected override get fineStep() { return 10 }
   private readonly press = () => { emit(this, 'pick-setting', 'fogX') }
-  private readonly start = (event: PointerEvent) => {
+  protected project(event: PointerEvent) {
     const { fogX, fogZ, fogRadius } = this.settings, plan = frame(this.settings, this.lip)
     const box = (event.currentTarget as Element).querySelector('svg')!.getBoundingClientRect(), fit = Math.min(box.width / wide, box.height / high)
     const x = (event.clientX - box.left - box.width / 2) / fit + wide / 2, y = (event.clientY - box.top - box.height / 2) / fit + high / 2
     const rim = Math.hypot(x - plan.x(fogX + fogRadius), y - plan.y(fogZ)) < (event.pointerType === 'touch' ? 22 : 15) && x > plan.x(fogX) + 9
     const scale = plan.m * fit
-    this.drag.start(event, {
+    return {
       press: this.press,
-      move: (across, down) => {
-        if (rim) this.set({ fogRadius: travel('fogRadius', fogRadius, across / scale) }, 'fogRadius')
-        else this.set({ fogX: travel('fogX', fogX, across / scale), fogZ: travel('fogZ', fogZ, down / scale) }, Math.abs(across) > Math.abs(down) ? 'fogX' : 'fogZ')
-      },
-      undo: () => this.set({ fogX, fogZ, fogRadius }, 'fogX'),
-    })
+      move: (across: number, down: number): Partial<Bank> => rim
+        ? { fogRadius: travel('fogRadius', fogRadius, across / scale) }
+        : { fogX: travel('fogX', fogX, across / scale), fogZ: travel('fogZ', fogZ, down / scale) },
+    }
   }
   private readonly keyPress = (event: MouseEvent) => { if (!event.detail) this.press() }
   private get lip() { return this.landings[0]?.z ?? -3.26 }
-  private set(patch: Partial<Bank>, picked: keyof Bank) {
-    emit(this, 'pick-setting', picked)
-    const { settings } = this
-    if ((Object.keys(patch) as (keyof Bank)[]).some(key => patch[key] !== settings[key])) emit(this, 'tune', patch)
+  protected override tune(patch: Partial<Bank>) {
+    const { fogX, fogZ } = this.settings
+    const across = Math.abs((patch.fogX ?? fogX) - fogX), down = Math.abs((patch.fogZ ?? fogZ) - fogZ)
+    emit(this, 'pick-setting', patch.fogRadius !== undefined ? 'fogRadius' : across > down ? 'fogX' : 'fogZ')
+    super.tune(patch)
   }
-  private readonly keys = (event: KeyboardEvent) => {
-    if (this.drag.escape(event)) return
-    const x = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft'), z = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp')
-    if (!x && !z) return
-    event.preventDefault()
-    const step = event.shiftKey ? 1 : 0.1, { fogX, fogZ } = this.settings
-    if (x) this.set({ fogX: travel('fogX', fogX, x * step) }, 'fogX')
-    else this.set({ fogZ: travel('fogZ', fogZ, z * step) }, 'fogZ')
+  protected nudge(x: number, y: number): Partial<Bank> {
+    const { fogX, fogZ } = this.settings
+    return x ? { fogX: travel('fogX', fogX, x * .1) } : { fogZ: travel('fogZ', fogZ, -y * .1) }
   }
   protected override render() {
-    const { settings: s, drag } = this, { m, x, y } = frame(s, this.lip), cx = x(s.fogX), cy = y(s.fogZ), r = s.fogRadius * m
+    const { settings: s } = this, { m, x, y } = frame(s, this.lip), cx = x(s.fogX), cy = y(s.fogZ), r = s.fogRadius * m
     const grid = '#fce8ca33'
     return html`<button type="button" aria-label="Ground fog plan"
-      aria-describedby="how" @pointerdown=${this.start} @pointermove=${drag.move} @pointerup=${drag.end} @pointercancel=${drag.cancel}
-      @click=${this.keyPress} @keydown=${this.keys}>
+      aria-describedby="how" @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop} @pointercancel=${this.stop}
+      @click=${this.keyPress} @keydown=${this.key}>
       <svg aria-hidden="true" viewBox="0 0 250 88"><defs>${brassDefs}<clipPath id="edge"><rect x="6" y="6" width="238" height="76" rx="11"/></clipPath></defs>
         <rect x="2" y="2" width="246" height="84" rx="14" fill="url(#face)" stroke="url(#rim)" stroke-width="1.4"/>
         <g clip-path="url(#edge)">

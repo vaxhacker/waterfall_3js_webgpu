@@ -104,7 +104,7 @@ export class DryftStation extends SettingsPanel {
   }
   private controls({ keys, shared }: DeskPage, hue: string) {
     const plan = keys[0] === 'fogX'
-    return html`<div class="tray">${plan ? html`<div class="chart"><bank-plan .settings=${this.settings} .landings=${this.air.landings.slice(0, 25)}></bank-plan>
+    return html`<div class="tray">${plan ? html`<div class="chart"><bank-plan .scene=${this.editVisit} .settings=${this.settings} .landings=${this.air.landings.slice(0, 25)}></bank-plan>
           <div>${this.regulator('fogX', hue, true)}${this.regulator('fogZ', hue, true)}</div></div>` : nothing}
         ${keys.slice(plan ? 2 : 0).map(item => this.regulator(item, hue))}</div>${this.foot(shared)}`
   }
