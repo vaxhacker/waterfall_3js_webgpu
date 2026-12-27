@@ -258,7 +258,7 @@ export class SensorStudio extends RouteEditor {
 
   private matrix() {
     return html`<section class="matrix">
-      <input-targets matrix .initial=${this.lane} .version=${this.version}
+      <input-targets matrix .owner=${this.owner} .initial=${this.lane} .version=${this.version}
         @select-signal=${(e:CustomEvent<number>) => {
           if (sensorIndex(e.detail) >= 0) this.lane = e.detail as SceneLane
         }}
@@ -275,7 +275,7 @@ export class SensorStudio extends RouteEditor {
       ${water ? html`<pickup-meter .chain=${this.chain} .adsr=${!!this.settings.chainAdsr} .paused=${this.paused}></pickup-meter>
         <button class="link" @click=${() => emit(this,'open-input','chainDepth')}>Input depth · ${this.settings.chainDepth}% ↗</button>` : nothing}
       ${scene.targets.length && !this.settings.sceneDepth ? html`<small>Scene depth zero · ${scene.targets.length} targets</small>` : nothing}
-      <input-targets matrix .origin=${this.setup ? undefined : this.lane} .version=${this.version}
+      <input-targets matrix .owner=${this.owner} .origin=${this.setup ? undefined : this.lane} .version=${this.version}
         .inputOnly=${this.setup} .savedOnly=${this.setup && !water}
         .base=${this.base} .settings=${this.settings} .chain=${this.chain} .paused=${this.paused} .playing=${this.playing}></input-targets>
       ${glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>
