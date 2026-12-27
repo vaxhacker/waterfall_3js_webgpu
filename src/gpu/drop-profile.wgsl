@@ -24,6 +24,9 @@ fn dropUV(uv:vec2f)->vec2f {
 fn dropNormal(uv:vec2f)->vec2f {
   if(all(g.dropShape.yzw==vec3f(0.))) { return uv; }
   let profile=shapeAt(uv.y);
+  // Here uv.x is already u = (x−offset)/width from dropUV. For the contour F =
+  // (u²+y²)/2, Fₓ = u/width and Fᵧ = y − Fₓ(offset′ + u width′). The samples
+  // straddle y by 0.001 on each side, hence 1/0.002 = 500.
   let derivative=(shapeAt(uv.y+.001)-shapeAt(uv.y-.001))*500.;
   let dx=uv.x/profile.y;
   return vec2f(dx,uv.y-dx*(derivative.x+uv.x*derivative.y));

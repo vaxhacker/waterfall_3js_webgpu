@@ -125,6 +125,9 @@ export function designerUniforms(s: typeof designerDefaults) {
   const pleat = (profile.pleat ?? 0) + s.fallPleat
   const arch = (profile.bow ?? 0) + s.fallArch
   const wave = (profile.curve ?? 0) + s.fallWave
+  // A setting of 50% gathers half of what the profile left free. Curtain starts at
+  // 90%, so the combined value is 95%. Multiplying the two free fractions keeps
+  // the result within 1.
   const gather = 1 - (1 - (profile.gather ?? 0)) * (1 - s.fallGather / 100)
   const shaped = width !== 1 || waist !== 1 || gap || turns || pleat || s.fallBend || arch || wave || gather
   return [

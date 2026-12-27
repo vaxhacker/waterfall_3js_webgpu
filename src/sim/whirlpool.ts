@@ -45,6 +45,10 @@ export function whirlField(s: Settings) {
   const mobility = ((1 - s.freeze / 100) * s.fluidity) / (1 + 0.32 * Math.log10(1 + s.viscosity))
   const speed = s.whirlSpeed * mobility
   const draw = s.whirlDraw * Math.min(1, Math.abs(speed))
+  // Substitution r = Rq cancels R in dr/r. At fixed speed, doubling R spreads the
+  // dip over twice the distance without deepening it. Reversing the swirl leaves
+  // the dip unchanged because speed enters squared. The 0.88 cap reserves 12% of
+  // the water depth.
   const depth = Math.min(0.88 * s.depth, (s.whirlDepth * Math.E * speed ** 2) / (2 * s.gravity))
   return { speed, draw, depth }
 }
@@ -55,6 +59,9 @@ export function whirlAt(s: Settings, field: WhirlField, x: number, z: number) {
   const dz = (z - s.whirlZ) / s.whirlRadius
   const q2 = dx * dx + dz * dz
   if (!field.speed || q2 > 16) return
+  // The tangent and inward vectors both have length q. Differentiating q
+  // exp((1−q²)/2) gives a factor 1−q², so both speeds peak at one radius. At the
+  // four-radius cutoff only 0.22% of peak speed remains.
   const decay = Math.exp(0.5 * (1 - q2))
   return {
     height: -field.depth * Math.exp(-q2),

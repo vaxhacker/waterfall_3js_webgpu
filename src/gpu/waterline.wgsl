@@ -21,6 +21,9 @@ fn frogLanding(d:vec2f,body:f32,pulse:f32,pad:bool)->vec3f{
   // Differentiate -0.5 * |d|^2 * bell^4 radially and divide by
   // |d|. The annulus displaces zero net volume on an open surface.
   // A rounded 36 mm core keeps its normal finite at the impact site.
+  // Write s = |d|. The area element 2πs ds cancels the division by s in the
+  // height. Only boundary values of the primitive remain. It vanishes at the
+  // centre and outside the ring.
   let strength=select(.101,.079,pad)*body*smoothstep(0.,.061,age)*pulse*pulse/(1.+4.*radius/width);
   let v=dot(d,d)/(r*width);
   let height=bell*(4.*v*u-bell);
@@ -43,7 +46,12 @@ fn impactWakes(coord:vec2f,t:f32)->vec3f{
       let echo=.46*g.wakeWave.w;
       let magnitude=.068*g.wakeSize.x*sqrt(hit.w)*exp(-path*path*3.4*g.wakeWave.x-tail*1.8)*(1.-smoothstep(2.25,2.6,tail))*(1.-g.ice.x);
       let height=sin(phase)+echo*sin(phase*.53-2.*age);
+      // Differentiate height × exp(−3.4 sharp path²). The carrier supplies k and
+      // the envelope supplies −6.8 sharp path. When twist bends a ring the height
+      // follows the bend, but the slope still treats path as radial.
       let slopeAt=k*(cos(phase)+.53*echo*cos(phase*.53-2.*age))-6.8*g.wakeWave.x*path*height;
+      // The first division by skew changed the distance. The second comes from the
+      // chain rule when converting the x slope back to world coordinates.
       wake+=vec3f(height,slopeAt*d*vec2f(1./g.wakeWave.z,1.)/radius)*magnitude;
     }
   }

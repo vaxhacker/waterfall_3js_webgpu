@@ -54,15 +54,22 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   let fold=g.realBody.z*mix(.6,1.,t)*mix(.4,1.,realRoom());
   let mass=whiteMass(v.source.y,run,bulge,rolling);
   let key=normalize(vec3f(clamp(1.7*sun.x,-1.,1.),.62,.55));
+  // The tangent in (y,z) is (−velocity.y, velocity.x). Project the 17 cm light
+  // offset onto it, then divide by speed to convert metres along the sheet to a
+  // fraction of a flight.
   let along=.17*(key.z*velocity.x-key.y*velocity.y)/dot(velocity,velocity);
   let ahead=v.source.y+.17*key.x;
   let tilt=.6*fold*(whiteMass(ahead,run+along,waterRidge(ahead,phase+along).x,rolling)-mass);
   // Thin and thick water both level off, so tones do not pile up at the ends.
   let broad=fold*mass+1.6*tall;
+  // The magnitude approaches √10 doublings. Since level becomes an exponent, the
+  // multiplier stays below 2^√10 ≈ 8.95 even where columns overlap.
   let level=broad/sqrt(1.+.1*broad*broad);
 
   // Air crossed by a ray, in metres, grows as the square of flight time.
   let raw=46.5*2.*g.jetSection.z*g.jetSection.y*(t*t+.04)*mix(.3,1.,sectionChord(v.coords.x))*gas*g.realBody.y;
+  // For positive thickness, 1/mean = 1/raw + 1/limit. When raw reaches the limit
+  // of 1.7 × the Trapped air setting the returned thickness is half of it.
   let mean=raw/(1.+raw/(1.7*g.realBody.y));
   let veil=v.layer>.5;
   // A ray through thick water crosses many strands and sees their average, so
@@ -70,6 +77,8 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   // Strands are finer against the depth of a tall fall, so more of them blend.
   let cliff=realTallness(g.realLand.y);
   let even=mean*exp2(level);
+  // Blend thicknesses before taking the log. Two doublings give 4 times the mean,
+  // and halfway back to the mean gives (4+1)/2 = 2.5.
   var fine=log2(mix(exp2(strands),1.,mix(.02,.12,cliff)+mix(.15,.48,cliff)*even/(1.+even)));
   let roll=1.-smoothstep(.02,.3,t);
   var body=even; // the broad thickness that a stain takes its color from

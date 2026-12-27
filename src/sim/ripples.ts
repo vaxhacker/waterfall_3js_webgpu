@@ -83,6 +83,9 @@ export function displacementLimit(s: Settings, t: number, rings: Float32Array) {
     const age = Math.max(0, t - rings[j + 2]!) / s.rippleDecay
     if (size && age < 2.6) wakes += Math.sqrt(size) * Math.exp(-age * 1.8)
   }
+  // A sine has magnitude at most 1. Adding the three fixed weights gives 0.043 +
+  // 0.022 + 0.012 = 0.077. Counting a full crest and echo in every live ring makes
+  // this bound independent of their phases.
   const swell = (s.swell * (0.077 + 0.018 * s.harmonic)) / (1 + 0.61 * Math.log10(1 + s.viscosity))
   return tide + (s.ripple / 100) * (swell + 0.068 * wakes * s.rippleSize * (1 + 0.46 * s.rippleEcho))
 }
@@ -106,6 +109,8 @@ export class SwellClock {
   apart(s: Settings, time: number) {
     const { before } = this
     if (!before || Math.abs(time - before.time) > .1) return evenSwell
+    // Equate ωt + b on either side of the change at the previous time t.
+    // Subtracting Δω t from b applies the new speed only to the time since t.
     return swellPace(s).map((pace, i) => before.apart[i]! - (pace - before.pace[i]!) * before.time)
   }
   follow(s: Settings, time: number) {
@@ -160,7 +165,13 @@ export function poolSurface(s: Settings, t: number, rings: Float32Array, tide: n
       if (rippleTwist)
         path +=
           rippleTwist * 0.24 * Math.sin(3 * Math.atan2(dz, dx + 0.00001) - age * 4) * Math.min(1, radius)
+      // One cycle spans 2π × rippleBands/19 metres in this radial coordinate,
+      // about 33 cm at unity. With echo and twist off, path zero is a zero
+      // crossing at the centre of the moving envelope.
       const phase = (19 * path) / rippleBands
+      // The envelope halves at |path| = √(ln 2/(3.4 × rippleSharp)) or age =
+      // rippleDecay × ln 2/1.8 along the moving front. With both dials at 1 these
+      // are 45 cm and 0.385 s.
       const magnitude =
         0.068 *
         rippleSize *

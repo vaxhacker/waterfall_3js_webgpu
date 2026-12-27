@@ -34,11 +34,16 @@ fn solverSurface(coord:vec2f)->vec4f {
   let base=floor(at+.5);
   let f=at-base;
   let w=array<vec2f,3>(.5*(.5-f)*(.5-f),.75-f*f,.5*(.5+f)*(.5+f));
+  // These derivatives sum to zero, so a flat wet patch gives zero slope. Dividing
+  // by cell size converts a change per grid step to a change per metre.
   let dw=array<vec2f,3>(f-.5,-2.*f,f+.5);
   var sum=vec4f(0.);
   for(var j=0;j<3;j++){
     for(var i=0;i<3;i++){
       let c=waterCell(vec2i(base)+vec2i(i,j)-1);
+      // Dry samples contribute zero to all four sums. Right on a dry centre with
+      // eight wet neighbours at height 1, the missing weight is (¾)². Both height
+      // and wet coverage read 7/16.
       if(c.z>=0.){sum+=vec4f(c.x*w[i].x*w[j].y,c.x*dw[i].x*w[j].y/size,c.x*w[i].x*dw[j].y/size,w[i].x*w[j].y);}
     }
   }
@@ -71,6 +76,9 @@ fn band(x:f32)->f32 {return exp(-x*x);}
   let sum=strength*(poolSwell(coord)+rings+solved.xyz);
   // Settle steep churn at the falls. Ordinary rings stay below the limit.
   let raw=length(sum.yz);
+  // The fourth root preserves direction and approaches a length limit of 1.25. An
+  // input of exactly 1.25 maps to 1.25/2^0.25 ≈ 1.051, so bending already eases
+  // before the limit.
   let slope=sum.yz/sqrt(sqrt(1.+pow(raw/1.25,4.)));
   let X=slope.x;
   let Y=slope.y;

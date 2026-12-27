@@ -60,6 +60,9 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, {
       return Float32Array.of(a.x, a.z, b.x, b.z, swing.pitch, swing.wave, swing.sway, swing.coil, swing.radius)
     },
     land(u: number) {
+      // Dividing by angular frequency keeps the strength of the bunching
+      // independent of band count. The derivative with respect to u is
+      // 2(span−0.11)(1 + mix × gap × cos(phase)).
       const phase = tau * (u + .5) * shape[4]
       const across = (span - .11) * (2 * u + 2 * shape[0] * shape[5] * Math.sin(phase) / (tau * shape[4]))
       const offset = bend(across / span) + ax * shape[0] * shape[7] * Math.cos(phase)
@@ -77,6 +80,9 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, {
       if (Math.abs(a) < 3 && Math.abs(b) < 5) {
         for (const core of shoulders) {
           const rx = (a - core.a) * span / core.radius, rz = (b - core.b) * depth / core.radius
+          // Rotating (rx,rz) to (rz,−rx) gives tangential flow. Its magnitude
+          // includes the radius r, so r exp((1−r²)/2) is zero in the centre and
+          // peaks on the unit circle. The sign swaps at the opposite shoulder.
           const spin = roll * foamCurl * 1.16 * core.side * Math.exp(.5 * (1 - rx * rx - rz * rz))
           along += spin * rz
           forward -= spin * rx
@@ -125,8 +131,13 @@ export function dyeTravel(landing: DyeLanding) {
       const far = from(x, z)
       if (!(sway || radius) || far > 0.6) return far
       let foot = syrupFoot(swing, along(x, z) - 0.5)
+      // The offset depends on the launch point. Subtract the estimate and project
+      // back onto the chord to refine the next one.
       for (let n = 0; n < 3; n++) foot = syrupFoot(swing, along(x - foot.x, z - foot.z) - 0.5)
       const near = from(x - foot.x, z - foot.z)
+      // At 30 cm, the chord distance already gets (0.3/0.6)² = ¼ of the weight.
+      // Even a point exactly on a cord swinging 30 cm straight out can therefore
+      // read 7.5 cm.
       return near + (far - near) * (far / 0.6) ** 2
     },
   }
