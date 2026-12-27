@@ -51,17 +51,17 @@ export function scriptureDelayIdle(s: Settings) {
 /** Search may arrive before an effect is enabled. Lead to the one control
  * that exposes its settings without silently changing the user's scene. */
 export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
-  if (key.startsWith('audioFieldMic') && key.endsWith('Mute')) {
-    const stand = stands.find(n => micKey(n, 'Mute') === key)
-    if (stand && !Math.round(s[micKey(stand, 'Model')]))
-      return { focus: micKey(stand, 'Model'), hint: `Choose mic ${stand} to use Mute.` }
-  }
   if (instrumentFor(key) === 'river' && key !== 'riverEnabled') {
     if (!s.riverEnabled) return { focus: 'riverEnabled', hint: `Turn on Upstream river to set ${settingLabel(key)}.` }
     if (key === 'riverSpeed' && !s.riverLinked)
       return { focus: 'riverLinked', hint: 'Turn on Link to waterfall to set Feed velocity.' }
     if (s.riverLinked && ['riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam'].includes(key))
       return { focus: 'riverLinked', hint: `Turn off Link to waterfall to set ${settingLabel(key)}.` }
+  }
+  if (key.startsWith('audioFieldMic') && key.endsWith('Mute')) {
+    const stand = stands.find(n => micKey(n, 'Mute') === key)
+    if (stand && !Math.round(s[micKey(stand, 'Model')]))
+      return { focus: micKey(stand, 'Model'), hint: `Choose mic ${stand} to use Mute.` }
   }
   if (key === 'metalTension' && !materialInDose('gallium', s))
     return { focus: 'tension', hint: 'Gallium uses the base liquid’s tension. Use Liquid metal in a secondary inlet to edit its tension separately.' }
