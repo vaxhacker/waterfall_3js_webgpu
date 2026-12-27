@@ -572,7 +572,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     save: profile => {
       this.devices.install(profile)
       this.bindingsChanged()
-      if (!this.devices.saved) this.hint('Bindings changed for this session only. Browser storage is unavailable.')
+      if (!this.devices.saved) this.hint('Bindings changed for this session only.')
     },
     show: async view => {
       let error: string | undefined = `Could not open ${appTitles.bindings}.`

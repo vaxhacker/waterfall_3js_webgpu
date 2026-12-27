@@ -257,6 +257,9 @@ test('a stored layout validates every route before replacing the defaults', t =>
     else Reflect.deleteProperty(globalThis, 'localStorage')
   })
   const d = new Devices(() => assert.fail())
+  d.restore()
+  assert.equal(d.saveState, 'defaults')
+  assert.equal(d.saved, false)
   d.poll([pad(5, 0, 0)])
   d.deadZone = .31
   d.enabled = false
@@ -264,6 +267,7 @@ test('a stored layout validates every route before replacing the defaults', t =>
   assert.doesNotMatch(stored, /Pad 5/)
   const restored = new Devices(() => assert.fail())
   restored.restore()
+  assert.equal(restored.saved, true)
   assert.deepEqual(restored.routes, d.routes)
   assert.equal(restored.deadZone, .31)
   assert.equal(restored.enabled, false)
@@ -287,6 +291,20 @@ test('a stored layout validates every route before replacing the defaults', t =>
     const other = new Devices(() => assert.fail())
     other.restore()
     assert.deepEqual(other.routes, routes)
+    assert.equal(other.saved, false)
+    assert.equal(other.saveState, 'unreadable')
+  }
+  for (const broken of ['{', '', '{"routes":false}']) {
+    stored = broken
+    const device = new Devices(() => assert.fail())
+    device.restore()
+    device.bind('key:j', [route('hide')])
+    assert.equal(device.routes['key:j'][0].target, 'hide')
+    assert.equal(device.saved, false)
+    assert.equal(stored, broken)
+    device.reset()
+    assert.deepEqual(JSON.parse(stored).routes, routes)
+    assert.equal(device.saved, true)
   }
 })
 

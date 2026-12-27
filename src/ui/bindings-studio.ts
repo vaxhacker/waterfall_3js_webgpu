@@ -19,6 +19,12 @@ import shared from './styles/binding-controls.css'
 import lcd from './styles/route-display.css'
 import styles from './styles/bindings.css'
 
+const saveLabels: Record<Devices['saveState'], string> = {
+  defaults: 'Default controls',
+  saved: 'Saved in this browser',
+  unavailable: 'Storage unavailable · session only',
+  unreadable: 'Unreadable layout · session only',
+}
 const empty: readonly Route[] = []
 const count = (n: number, scene: boolean) => `${n} ${scene ? 'scene ' : ''}${n === 1 ? 'output' : 'outputs'}`
 const layoutName = (source: string) => source.startsWith('raw:') ? `Raw · ${sourceLabel(source)}` : sourceLabel(source)
@@ -335,7 +341,7 @@ export class BindingsStudio extends LitElement {
       </nav>
       <main>${this.mirror()}<div class="rack">${this.rack()}</div></main>
       <footer>
-        <span>${d.saved ? 'Saved in this browser' : 'Storage unavailable · session only'}</span>
+        <span>${saveLabels[d.saveState]}</span>
         <button @click=${() => { this.cancel(); this.resetting = true }}>Reset</button>
       </footer>
     </article>`
