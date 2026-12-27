@@ -64,7 +64,8 @@ test('its settings touch no other landscape', () => {
 test('every edge of the cliff meets another, down to the bed of the lake', () => {
   for (const [name, s] of [...cliffs, ...crests]) {
     const { vertices, solidCount } = m.prepare(s), edges = new Map()
-    const point = (i) => [0, 1, 2].map((k) => Math.round(vertices[i + k] * 2048)).join()
+    const coord = (i) => Math.round(vertices[i] * 2048)
+    const point = (i) => coord(i) + ',' + coord(i + 1) + ',' + coord(i + 2)
     let count = 0
     for (let i = 0; i < solidCount * 8; i += 24) {
       if (!m.overhangs(vertices[i + 6])) continue
@@ -81,7 +82,10 @@ test('every edge of the cliff meets another, down to the bed of the lake', () =>
     }
     assert.ok(count > 40000, name)
     const low = (-s.depth - 0.25) * 2048
-    const loose = [...edges].filter(([key, sum]) => sum && key.split('/').some((p) => Number(p.split(',')[1]) > low))
+    const loose = []
+    for (const [key, sum] of edges) {
+      if (sum && key.split('/').some((p) => Number(p.split(',')[1]) > low)) loose.push([key, sum])
+    }
     assert.equal(loose.length, 0, `${name}: ${loose.slice(0, 3)}`)
   }
 })
