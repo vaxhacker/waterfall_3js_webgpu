@@ -28,7 +28,7 @@ export class ActionMenu extends LitElement {
   declare label: string
   declare actions: readonly Action[]
   /** Mounted at a pointer or keyboard position by a context-menu owner.
-   * The owner handles its own cancel shortcut and unmounts on dismiss. */
+   * The owner handles its own cancel shortcut and unmounts on `menu-closed`. */
   declare point?: { x: number; y: number }
   declare private open?: boolean
   private watching: AbortController | undefined
@@ -141,7 +141,9 @@ export class ActionMenu extends LitElement {
       <div id="menu" popover=${this.point ? 'manual' : 'auto'} role="menu" aria-label=${label} @keydown=${this.walk}
         @beforetoggle=${(event: ToggleEvent) => {
           if (event.newState !== 'closed') return
-          if (this.point) emit(this, 'dismiss', null)
+          // Dismissal belongs to the menu. A studio window also listens
+          // for its own close command on the containing element.
+          if (this.point) this.dispatchEvent(new Event('menu-closed'))
           else if (this.menu.contains(this.shadowRoot!.activeElement)) focusWindow(this.key)
           this.closed()
         }}>

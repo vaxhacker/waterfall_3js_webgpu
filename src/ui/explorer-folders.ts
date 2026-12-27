@@ -523,7 +523,7 @@ export class ExplorerFolders implements ReactiveController {
     return html`<action-menu class="folder-menu" .point=${menu} .actions=${actions}
       label=${menu.picker ? 'Add to folder' : 'Folder actions'}
       @act=${(e: CustomEvent<string>) => this.run(actions[Number(e.detail)]!.run)}
-      @dismiss=${() => this.dismissMenu()}></action-menu>`
+      @menu-closed=${() => this.dismissMenu()}></action-menu>`
   }
   private chooser(at: string, folder: ControlFolder) {
     const linked = new Set(folder.links.map(link => link.key))
