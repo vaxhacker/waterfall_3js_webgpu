@@ -157,7 +157,7 @@ function measureCpu() {
   const first = preset(0)
   const second = preset(1)
   const controls = {}
-  for (const name of ['Lunar Dub', 'Bees in the Amp', 'Morph']) {
+  for (const name of ['Lunar Dub', 'The Spores Have Clocks', 'Morph']) {
     const base = name === 'Morph' ? undefined : scene(name)
     const times = []
     const clock = { time: 0, signalTime: 0 }

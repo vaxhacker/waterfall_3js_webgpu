@@ -11,13 +11,6 @@ export const bank10 = {
     audioDetune: 14, audioDamping: 2910, audioBreakKick: 76, audioBreakDecay: 0.71,
   },
   // The ring modulator is two octaves above the drone. Its filter sweeps once a bar.
-  'The All-Night Substation': {
-    frameRadius: 14.7, frameY: 6.8, focus: 15.2, windowHaze: 0.32, windowSpill: 1.05,
-    fallIrregularity: 22, fallGap: -31, fallPleat: 0.12, fallFray: 19, slant: -2.3, rain: 55,
-    audioMetalRatio: 4, audioMetalRate: 0.31, audioMetalDepth: 683, audioMetalFocus: 3.6,
-    audioBreakGhost: 27, audioBreakHats: 62, audioBreakRate: 0.89, audioRoar: 22,
-    audioSpray: 14, audioSwell: 38, audioCycle: 3.2, audioMixMetalPan: -21, audioMixFallsPan: 9,
-  },
   // Two turns of the thirteen-step bell clock per swell.
   'The Lake Keeps Minutes': {
     skyPower: 0.31, skyBlur: 3.5, stars: 0.32, iceVeins: 0.48, iceGlaze: 0.75,
@@ -32,24 +25,11 @@ export const bank10 = {
     audioDrops: 47, audioCutoff: 2450, audioRoar: 10, audioSwell: 34, audioMixFallsMidHz: 1290,
     audioMixFallsMid: 2.3, audioBreakDecay: 0.82, audioBreakHats: 41, audioBreakGhost: 54, audioEcho: 23,
   },
-  'The Vacant Chair': {
-    skyPower: 1.34, skySaturation: 0.73, stars: 0.34, ashSize: 11, ash: 261,
-    rimPower: 23, rimColor: 0.94, shadowFloor: 0.06, fallFray: 17, reflection: 143,
-    audioPad: 53, audioDetune: 23, audioRoar: 19, audioSpray: 3, audioMetalRatio: 3,
-    audioMetalFocus: 4.1, audioMetalRate: 0.08, audioCycle: 12.8, audioSwell: 71, audioPredelay: 103,
-  },
   'Seven Names Under Water': {
     frameYaw: -9, frameX: -0.32, framePitch: 37, frameY: 0.27, schoolSpread: 1.9,
     swimDepth: 0.74, animalSize: 1.24, seaGlow: 1.81, caustics: 0.78, swimSpeed: 0.52, ripple: 22, grain: 15,
     audioBellWidth: 82, audioBells: 54, audioPad: 45, audioEcho: 35, audioWidth: 113,
     audioBreakSnare: 49, audioBreakDecay: 1.36, audioSwell: 42, audioCycle: 5.2, audioDamping: 1730,
-  },
-  'A Vote by Firelight': {
-    skyPower: 0.62, stars: 0.31, galaxyGain: 1.68, frameRadius: 17.8,
-    frameY: 2.93, frameZ: -1.72, frameX: -0.62, framePitch: -1, focus: 17.8,
-    ashSize: 15, ashLight: 0.93, emberSize: 11.5, emberTrail: 2.1, fogOpacity: 0.24,
-    audioMixFirePan: -26, audioMixFallsPan: 17, audioEmbers: 61, audioFireWidth: 28,
-    audioFireRate: 0.85, audioBreakGhost: 44, audioBreakDecay: 0.68, audioBells: 25, audioEcho: 23,
   },
   // Back to the survey pitch. Long reverse swells answer the opening glass notes.
   'The Field Without Us': {
@@ -186,15 +166,6 @@ export const bank10 = {
     audioSteel: 38, audioSteelHits: 2, audioSteelReach: 1, audioSteelRing: 1.02,
     audioSteelMallet: 31, audioSteelBloom: 37, audioMixSteelPan: 27, audioCycle: 6.5,
   },
-  'Bees in the Amp': {
-    frameY: 4.09, sun: -1, elevation: 15, sunHalo: 0.63, skyPower: 0.39, glitterSize: 13,
-    tintWaterHue: 28, tintWaterAmount: 65, tintWaterSaturation: 92,
-    glitterSpread: 0.26, glitterGain: 1.46, syrupLight: 1.39, syrupBubble: 6.2, syrupGloss: 1.14,
-    audioSynth: 74, audioSynthKeys: 71, audioSynthPeak: 7.9, audioSynthGlide: 103,
-    audioRing1Level: 62, audioRing3Level: 73, audioGrainRise: 18, audioGrainBurst: 61,
-    audioGrainFigure: 3, audioGrainStride: 3, audioGrainQ: 30, audioSpread: 86, audioEcho: 33,
-    audioMetalFocus: 4.3, audioMetalRatio: 6, audioMixMetalPan: 19,
-  },
   'Through the Other Side': {
     keyPower: 18, fillPower: 15, lampMist: 0.24, skyPower: 0.66, mist: 25,
     fallGap: 16, fallWaist: 0.91, fallFray: 12, metalRough: 0.18, shadowFloor: 0.06,
@@ -214,14 +185,6 @@ export const bank10 = {
     audioGrainBurst: 66, audioGrainFigure: 4, audioGrainStride: 3, audioRing2Level: 86,
     audioRing3Level: 47, audioBreakGhost: 63, audioBreakDecay: 0.72, audioCycle: 6.8,
   },
-  'Shallow End, 3:17 AM': {
-    skyPower: 0.88, skySaturation: 1.14, stars: 0.32, sunHalo: 0.27, filterMix: 0.42,
-    palmFronds: 11, palmRibs: 26, palmSplits: 0.65, palmLight: 0.85, palmTempo: 0.72,
-    fillHue: 309, fillPower: 18, rimPower: 21, rimHue: 188, rimColor: 0.73,
-    audioSynth: 51, audioSynthLength: 1.15, audioSynthWow: 19, audioGrainRise: 78, audioGrains: 20,
-    audioReverse: 67, audioDrops: 17, audioField: 34, audioPad: 22, audioDetune: 9,
-    audioSwell: 61, audioCycle: 16.6, audioTail: 4.8,
-  },
   'Garden on the Switchboard': {
     frameRadius: 23.5, frameY: 7.33, frameX: 0.32, frameYaw: 10, skyPower: 0.36, sunHalo: 0.42,
     windowVariation: 0.77, windowKelvin: 2710, windowHaze: 0.23, vineGlow: 0.53,
@@ -229,12 +192,6 @@ export const bank10 = {
     audioSynth: 36, audioSynthLength: 0.95, audioSynthWidth: 79, audioWidth: 119,
     audioChant: 29, audioChantBreath: 36, audioMixChantPan: -16, audioMixSynthPan: 12,
     audioGrainRise: 79, audioDensity: 9, audioGrainSize: 415, audioPulse: 22, audioCycle: 14,
-  },
-  'Canticle for an Empty Roof': {
-    frameY: 3.86, frameRadius: 18.1, skyPower: 0.68, sunHalo: 0.53, shafts: 62,
-    leafFall: 19, leafSize: 1.18, sideJets: 0, fallGather: 94, wind: 0.3, mist: 29, impactMist: 34,
-    audioChantPace: 0.9, audioChantBreath: 44, audioChantMotion: 69, audioChantTurn: 16,
-    audioField: 23, audioDrops: 7, audioSwell: 42, audioCycle: 15.5, audioPredelay: 74, audioEarly: 24,
   },
   'The Choir below the Dam': {
     frameRadius: 19.35, stars: 0.26, sunHalo: 0.18, shadowFloor: 0.05,
@@ -249,15 +206,6 @@ export const bank10 = {
     audioPulse: 41, audioField: 26, audioBells: 19, audioGrains: 14, audioDensity: 7,
     audioChantWidth: 56, audioChantPace: 0.95, audioChantTurn: 72, audioDamping: 4330,
     audioMixDrumsPan: -13, audioMixBellsPan: 21, audioSwell: 55, audioCycle: 6.7,
-  },
-  'The Birds Answer First': {
-    realHeight: 45, realPace: 1, realSurges: 1, surgeSize: 0.9,
-    skyPower: 0.51, sunHalo: 0.38, shafts: 32, mist: 46, mistOpacity: 0.36, impactMist: 33,
-    palmRibs: 26, palmSplits: 0.68, altitude: 4.9, spacing: 1.15, flight: 0.92, birdGlow: 1.23,
-    fallLace: 0.93, fallIrregularity: 29, fallFray: 27,
-    audioSongGap: 4.3, audioSongPan: -17, audioNatureDistance: 23, audioBirdsong: 39,
-    audioMacawChance: 38, audioCrickets: 17, audioChant: 51, audioChantWidth: 33,
-    audioSwell: 68, audioCycle: 17.1, audioField: 23, audioGrains: 19, audioDensity: 5,
   },
 
   // Divine Moment of Truth. Each carrier keeps its original pitch, glide, sweep and level.
@@ -282,14 +230,6 @@ export const bank10 = {
     audioSynthPeak: 7.4, audioSynthLength: 0.8, audioPanMotion: 69, audioRing1Level: 73,
     audioRing3Level: 64, audioChoir: 30, audioGrainSize: 142, audioSpread: 91,
     audioGrainRise: 38, audioOrbit: 32, audioEcho: 33, audioCycle: 6.8,
-  },
-  'Clear Return': {
-    frameRadius: 15.2, frameX: 0.15, frameY: 2.94, skyPower: 0.24, shafts: 32, sunHalo: 0.43,
-    wetness: 59, reflection: 96, impactMist: 41, fallIrregularity: 24, fallFray: 18,
-    spacing: 0.95, flockWidth: 0.79, altitude: 3.6, leafTransmission: 1.14, glitter: 86,
-    audioField: 24, audioGrains: 17, audioDensity: 5, audioGrainRise: 72, audioDetune: 5,
-    audioChantBreath: 38, audioChantVibrato: 11, audioCalls: 26, audioMacawChance: 39,
-    audioMixBirdsPan: -15, audioWidth: 79, audioDamping: 3890,
   },
 
   // Into K-Space. Preserve every 16-bar cue, including the transitions.
@@ -328,14 +268,5 @@ export const bank10 = {
     audioSynth: 57, audioSynthKeys: 76, audioSynthSweep: 56, audioSynthTone: 1340,
     audioSynthPeak: 5.3, audioSynthFM: 17, audioSynthLength: 1.15, audioCutoff: 3390,
     audioOrbit: 34, audioCycle: 7.5, audioDamping: 3630, audioEcho: 37,
-  },
-  'Pale Blue Exit Sign': {
-    frameRadius: 15.15, frameY: 2.51, skyPower: 0.91, palmFronds: 11, palmRibs: 25,
-    palmSplits: 0.6, palmReach: 0.88, fillRadius: 1.45, fillPower: 19, lampMist: 0.31,
-    fallGather: 43, sideJets: 0, fallPleat: 0.12, fallFray: 22, fallIrregularity: 36, normal: 37, skipBands: 1.6,
-    audioRing1Level: 68, audioRing2Level: 57, audioRing3Level: 75, audioPad: 28, audioBells: 31,
-    audioSynth: 39, audioSynthPeak: 4.2, audioSynthSweep: 49, audioSynthFM: 6, audioSynthTone: 980,
-    audioDrive: 5, audioCutoff: 3110, audioEcho: 39, audioBellWidth: 68,
-    audioRoar: 16, audioSpray: 2, audioField: 14, audioSwell: 48, audioCycle: 7.5, audioWidth: 83,
   },
 } satisfies Record<string, Partial<Settings>>

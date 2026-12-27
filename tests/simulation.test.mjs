@@ -10,6 +10,7 @@ const { outputFiles } = await build({
     contents: `
     export {reels} from './src/sim/reels'
     export * from './src/sim/saver'
+    export { saverScenes } from './src/sim/saver-library'
     export * from './src/sim/recipe'
     export {legacyColorKey} from './src/sim/material-edits'
     export { macroKeys } from './src/sim/macro-dials'
@@ -1179,8 +1180,8 @@ test('Nightfall controls and every scene setting have a tooltip and round-trip',
   assert.deepEqual(validateSettings(blackMass), blackMass)
   for (const field of Object.keys(s)) if (field !== 'routes') assert.ok(advice[field]?.length > 7, field)
   const reelNames = reels.flatMap((reel) => reel.scenes.map((scene) => scene.name))
-  assert.equal(presets.length, 151 + reelNames.length)
-  assert.deepEqual(presets.slice(151).map((scene) => scene.name), reelNames)
+  assert.equal(presets.length, 148 + reelNames.length)
+  assert.deepEqual(presets.slice(148).map((scene) => scene.name), reelNames)
   assert.equal(new Set(presets.map((p) => p.name)).size, presets.length)
 })
 

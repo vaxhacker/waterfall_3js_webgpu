@@ -16,11 +16,9 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Nickel Orchard': 'Champagne',
   'Motor Oil Mirage': 'Champagne',
   'Mirror Test': 'Champagne',
-  'Bees in the Amp': 'Champagne',
   'The Diner at Light Speed': 'Champagne',
   'Radio at the Narrows': 'Champagne',
   'Coast Road FM': 'Champagne',
-  'Mint Condition': 'Graphite',
 
   // Woods, weather and people who measure them
   'Steam in the Cedars': 'Champagne',
@@ -30,13 +28,11 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Last Ferryman': 'Champagne',
   'Sawgrass Wiretap': 'Graphite',
   'Inside the Plume': 'Graphite',
-  'The Chanterelle Post': 'Graphite',
   'Niagara · Horseshoe Falls': 'Graphite',
   'Three Measures of Chalk': 'Graphite',
 
   // Rooms with controls of their own
   'Flood Control Room': 'Graphite',
-  'The All-Night Substation': 'Graphite',
   'Turbine House': 'Graphite',
   'Copper Mine': 'Graphite',
   'The Drowned Forge': 'Graphite',
@@ -47,7 +43,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Drowned Choir': 'Champagne',
   'Storm Organ': 'Champagne',
   'A Choir of Bells': 'Champagne',
-  'Canticle for an Empty Roof': 'Champagne',
   'The Choir below the Dam': 'Champagne',
 
   // The sky, from the ground and from a window
@@ -65,8 +60,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Wireframe Island': 'Crimson',
   'Four Stacks': 'Crimson',
   'The Lacquer Garden': 'Graphite',
-  'A Lantern in the Rain': 'Graphite',
-  'The Carp That Swallowed Summer': 'Graphite',
 
   // Water with a lifeguard
   'Swimming Lessons for Stones': 'Crimson',
@@ -91,7 +84,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Wish You Were Here': 'Tropical',
   'Florida Electric': 'Tropical',
   'Iguazú Falls': 'Tropical',
-  'The Birds Answer First': 'Tropical',
   'The Manta Garden': 'Tropical',
   'The Gilded Shoal': 'Tropical',
   'Symbiotic Sea': 'Tropical',
@@ -99,9 +91,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'A School of Lanterns': 'Tropical',
   'The Offshore Hours': 'Tropical',
   'The Oldest Jellyfish': 'Tropical',
-  'Fish in the Monitor': 'Tropical',
   'Executive Aquarium': 'Tropical',
-  'Shallow End, 3:17 AM': 'Tropical',
   'No Lifeguard on Duty': 'Tropical',
 
   // Other worlds, whatever they are filed under
@@ -118,8 +108,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Bell of Rime': 'Ice',
   'Altar of Ice': 'Ice',
   'The Frost Seal': 'Ice',
-  'The Hailstone Stair': 'Ice',
-  'Snow Above Stillwater': 'Ice',
   'Everest · The White Stair': 'Ice',
   'The Melt Line': 'Ice',
   'Ice in the Blue Hour': 'Ice',
@@ -147,7 +135,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   // Filed under a place they do not look like
   'Silver Before Breakfast': 'Graphite',
   'Mycelium Engine': 'Crimson',
-  'The Wrong Floor': 'Crimson',
   'Ninety-Nine Open Windows': 'Crimson',
   'Tunnel Vision': 'Graphite',
   'A Measure of Rain': 'Champagne',
@@ -167,15 +154,8 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
 
   // Lost Property
   'Open All Winter': 'Ice',
-  'Boat Hire Closes at Six': 'Lava',
-  'None of Them Look Up': 'Tropical',
-  'Do Not Shake the Lighthouse': 'Ice',
-  'The Other Side of the Lilies': 'Tropical',
-  'Down in Front': 'Crimson',
   'Nobody Told the Poppies': 'Ice',
   'The Ceiling Needs Watering': 'Neon',
-  'On the Rocks': 'Lava',
-  'The Tree Was Left On': 'Champagne',
   'The Five-Second Rule': 'Crimson',
   'Someone Is Keeping Count': 'Champagne',
 
@@ -217,7 +197,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Hotline 2400': 'Lava',
   'Glass Harmonica': 'Champagne',
   'Paper Canyon': 'Ruins',
-  'Near and Far': 'Ruins',
   'Missing Macaws': 'Tropical',
   'A Quorum of Frogs': 'Tropical',
 
@@ -242,9 +221,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Red Comes Back': 'Crimson',
   // Follow the Water
   'Check In at the Weir': 'Tropical',
-  'Room With an Aqueduct': 'Champagne',
   'The Canal Goes Indoors': 'Ice',
   'Fluorescent Headwaters': 'Ruins',
-  'Night Gate Seven': 'Space',
   'First Shift at the Baths': 'Crimson',
 }

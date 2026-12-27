@@ -1,3 +1,4 @@
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -17,6 +18,7 @@ const { outputFiles } = await build({
       export * from './src/sim/resort-programs'
       export { Simulation } from './src/sim/dynamics'
       export { controls, defaults, preset, presets } from './src/sim/settings'
+      export { presetIndex, formerScene } from './src/sim/config'
       export { validateSettings, presetPatch, readTourPatch, restorePatch, sparsePatch, skipUnused } from './src/sim/config'
       export { assignable } from './src/sim/modulation'
       export { applyPatch } from './src/sim/recipe'
@@ -120,7 +122,7 @@ test('construction, gallery, industrial and shallow-end contacts use the shared 
     ['The Other End', 'Endless jade'], ['After Closing', 'Municipal baths'],
     ['Flood Control Room', 'Iron sluice'], ['The Cobalt Works', 'Cold filtration'],
   ]) {
-    const scene = m.preset(m.presets.findIndex(x => x.name === title))
+    const scene = regressionScene(m, title)
     const s = { ...scene, ...resortPrograms[design] }
     const p = resortPlan(s)
     const { vertices, solidCount } = m.landscape(s, true)

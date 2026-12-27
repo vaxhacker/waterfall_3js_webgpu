@@ -56,7 +56,7 @@ Check the proportions of the ballcourt, the foundation of the reclining figure a
 
 ![The White Causeway, 1.1.2 on the left and 1.2 on the right](comparisons/287.webp)
 
-**288 · [The Twin Stairways](https://thewaterfall.co/#p=1oyl4tb)**
+**288 · [The Twin Stairways](https://thewaterfall.co/#p=1hr77o9)**
 
 ![The Twin Stairways, 1.1.2 on the left and 1.2 on the right](comparisons/288.webp)
 
@@ -125,7 +125,7 @@ Check the level of the water against the ladders and tile courses. The Other End
 
 ![A Room for Noon, 1.1.2 on the left and 1.2 on the right](comparisons/312.webp)
 
-**313 · [The Wrong Floor](https://thewaterfall.co/#p=1gywm67)**
+**313 · [The Wrong Floor](https://thewaterfall.co/#p=1iaixuw)**
 
 ![The Wrong Floor, 1.1.2 on the left and 1.2 on the right](comparisons/313.webp)
 
@@ -183,11 +183,11 @@ Watch how the water passes the teeth, check the pools under the masks and compar
 
 ![The Bronze Giant, 1.1.2 on the left and 1.2 on the right](comparisons/345.webp)
 
-**340 · [Snow Above Stillwater](https://thewaterfall.co/#p=v49wek)**
+**340 · [Snow Above Stillwater](https://thewaterfall.co/#p=3sn3fk)**
 
 ![Snow Above Stillwater, 1.1.2 on the left and 1.2 on the right](comparisons/340.webp)
 
-**341 · [Two Little Pines](https://thewaterfall.co/#p=10sukeg)**
+**341 · [Two Little Pines](https://thewaterfall.co/#p=j1u5jh)**
 
 ![Two Little Pines, 1.1.2 on the left and 1.2 on the right](comparisons/341.webp)
 
@@ -195,7 +195,7 @@ Watch how the water passes the teeth, check the pools under the masks and compar
 
 ![A Place for the Mist, 1.1.2 on the left and 1.2 on the right](comparisons/343.webp)
 
-**347 · [A Lantern in the Rain](https://thewaterfall.co/#p=fs3da6)**
+**347 · [A Lantern in the Rain](https://thewaterfall.co/#p=fomxv0)**
 
 ![A Lantern in the Rain, 1.1.2 on the left and 1.2 on the right](comparisons/347.webp)
 
@@ -214,7 +214,7 @@ The pavilion, mill, tower and spacecraft share the geometry controls. The globe 
 
 ![Temple of the Glowing Orb, 1.1.2 on the left and 1.2 on the right](comparisons/373.webp)
 
-**374 · [The Windmill Demo](https://thewaterfall.co/#p=12g0vln)**
+**374 · [The Windmill Demo](https://thewaterfall.co/#p=153v32c)**
 
 ![The Windmill Demo, 1.1.2 on the left and 1.2 on the right](comparisons/374.webp)
 
@@ -269,7 +269,7 @@ The globe, cloud layer and ring plane follow their orbital settings. The two sun
 
 ![Double Exposure, 1.1.2 on the left and 1.2 on the right](comparisons/325.webp)
 
-**326 · [Evensong on Salt](https://thewaterfall.co/#p=3dnorf)**
+**326 · [Evensong on Salt](https://thewaterfall.co/#p=12q66fh)**
 
 ![Evensong on Salt, 1.1.2 on the left and 1.2 on the right](comparisons/326.webp)
 
@@ -332,7 +332,7 @@ Look for a connected crest, a clear plunge and a readable pool. The last shots p
 
 ![Giza · Nile Above the Stars, 1.1.2 on the left and 1.2 on the right](comparisons/199.webp)
 
-**206 · [The All-Night Substation](https://thewaterfall.co/#p=rnb4me)**
+**206 · [The All-Night Substation](https://thewaterfall.co/#p=g0eqkn)**
 
 ![The All-Night Substation, 1.1.2 on the left and 1.2 on the right](comparisons/206.webp)
 

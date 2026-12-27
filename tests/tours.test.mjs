@@ -25,7 +25,7 @@ const { outputFiles } = await build({
       export { morphTraces } from './src/ui/morph-traces'
       export { preset } from './src/sim/settings'
       export { lanes, laneSettings, euclideanHit } from './src/sim/rhythm'
-      export { saverScenes } from './src/sim/saver'
+      export { saverScenes } from './src/sim/saver-library'
     `,
     resolveDir: process.cwd(),
   },
@@ -342,7 +342,7 @@ test('named tours include directed cameras, and Midnight desktop visits every sa
   }
   const desktop = tours.find((t) => t.name === 'Midnight desktop')
   assert.equal(desktop.loop, true)
-  assert.equal(desktop.cues.length, 6)
+  assert.equal(desktop.cues.length, 5)
   assert.deepEqual(
     desktop.cues.map((c) => c.scene),
     saverScenes.map((s) => s.name),

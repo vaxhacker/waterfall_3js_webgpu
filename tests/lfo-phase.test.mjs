@@ -108,9 +108,10 @@ test('moving the speed of an LFO by hand in an old scene does not throw it ahead
 
 test('the rainbow no longer spins between Prism Motor and Moon Crossing the Spray', () => {
   const tour = tours.find(({ name }) => name === 'After Rain'), base = preset(0)
-  const [from, to] = [4, 5].map((i) => cueSettings(tour.cues[i], base))
+  const motor = tour.cues.findIndex(c => c.scene === 'Prism Motor')
+  const [from, to] = [motor, motor + 1].map((i) => cueSettings(tour.cues[i], base))
   assert.ok(from.routes.bowTurn && Math.abs(to.rateB - from.rateB) > .05)
-  even(change(from, to, tour.cues[4].hold))
+  even(change(from, to, tour.cues[motor].hold))
 })
 
 /** Pictures as the page draws them: the clock of the screen, cut to a tenth of a

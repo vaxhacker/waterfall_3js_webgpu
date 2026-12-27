@@ -80,7 +80,7 @@ for (const [kind, name] of [
   ['simulation', 'Niagara · Horseshoe Falls'],
   ['simulation', 'Lunar Dub'],
   ['control', 'Lunar Dub'],
-  ['control', 'Bees in the Amp'],
+  ['control', 'The Spores Have Clocks'],
   ['morph', 'Hidden Sanctuary'],
 ]) {
   for (const release of releases) {

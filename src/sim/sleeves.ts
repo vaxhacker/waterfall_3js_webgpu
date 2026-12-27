@@ -1,5 +1,3 @@
-import { audioPresets } from './audio-design'
-import { juliaStudy } from './orbit-study'
 import type { ReelScene } from './reels'
 import { dissolve, shoot } from './shoot'
 import { mercuryLoop, sanctuary } from './studio-materials'
@@ -215,47 +213,5 @@ export const sleeves: ReelScene[] = [
     },
     dissolve(15, 3.6),
     ['geometry', 'monochrome', 'mercury', 'dub techno'],
-  ),
-  cover(
-    'Quadratic Bloom',
-    'A turquoise spiral seen through soap film',
-    'Scroll toward the sheet. The largest bubble becomes a second lens inside the fractal.',
-    'Night relay',
-    {
-      ...juliaStudy[0]!.options,
-      ...audioPresets['Night relay'],
-      tempo: audioPresets['Night relay'].audioTempo,
-      ...sphereRecipes.Soap,
-      orbRadius: 1.4,
-      orbY: 3.45,
-      orbZ: 3.4,
-      orbX: 2.73,
-      orbShift: 90,
-      orbSatellites: 18,
-      orbTint: 0.22,
-      orbPulse: 0.06,
-      orbMirror: 0.22,
-      orbLight: 1.5,
-      julia: 0.31,
-      orbitLens: 0.61,
-      orbitWidth: 0.035,
-      orbitLight: 0.75,
-      orbitHue: -22,
-      tintWaterAmount: 42,
-      frameYaw: 7,
-      theme: 'Orchid',
-      audioRoot: 55,
-      audioOrbit: 46,
-      audioPitch: -3,
-      audioBreakPattern: 3,
-      audioBreakHats: 37,
-      audioPulse: 23,
-      orbWidth: 3,
-      orbIOR: 1.28,
-      orbHue: 218,
-      orbGlow: 0.11,
-    },
-    dissolve(16, 3.6),
-    ['soap', 'fractal', 'transparent', 'Julia set'],
   ),
 ]

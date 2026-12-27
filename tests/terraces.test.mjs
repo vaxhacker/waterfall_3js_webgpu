@@ -68,7 +68,7 @@ test('Cloud Terraces is optional, with live paint and forge controls', () => {
 })
 
 test('all six landscapes have editable settings and a unique gallery entry', () => {
-  assert.equal(terracedFalls.length, 6)
+  assert.equal(terracedFalls.length, 5)
   for (const { name, options } of terracedFalls) {
     const index = presets.findIndex((scene) => scene.name === name)
     assert.ok(index >= 0, name)

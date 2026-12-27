@@ -11,7 +11,7 @@ import { dubTour } from './dub-tour'
 import { reels, type ReelCue } from './reels'
 import { tidyRoutes } from './shoot'
 import { questScenes } from './quest'
-import { saverScenes } from './saver'
+import { saverScenes } from './saver-library'
 import { chasingDaylight } from './chasing-daylight'
 import { bringACoat } from './coat-tour'
 import { eightWaysToSayNo } from './stone-tour'
@@ -797,7 +797,7 @@ const loans: Record<string, Record<string, Partial<Settings>>> = {
   },
   'Hotline Broward County': {
     'Sawgrass Wiretap': { pulseRate: 0.25 },
-    'The Levee Burns': { pulseRate: 0.25 },
+    'Dial Tone at Sunrise': { pulseRate: 0.25 },
   },
   Minimalist: {
     'Three Measures of Chalk': { moonType: 'Mars' },

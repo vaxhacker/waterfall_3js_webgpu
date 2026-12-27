@@ -236,26 +236,6 @@ export const bank05 = {
 
   // Dual LFO
   // The field and bird level routes keep their opposite focus sweeps.
-  'Near and Far': {
-    skyPower: 0.25,
-    sunHalo: 0.67,
-    birdGlow: 1.22,
-    macawSize: 1.14,
-    zonePlantsSaturation: -11,
-    zonePoolSaturation: 12,
-    audioRoar: 52,
-    audioSpray: 20,
-    audioBirdsong: 29,
-    audioSongPitch: -2.5,
-    audioSongPace: 0.78,
-    audioMacaw: 69,
-    audioMacawChance: 72,
-    audioMixBirdsDry: 3.6,
-    audioMixBirdsTapeB: -9,
-    audioMixFieldPan: 8,
-    audioMixCricketsPan: -17,
-    audioNatureDistance: 17,
-  },
   // One slow sweep spans the 20 second difference cycle, with two quieter beats inside it.
   'Beat Frequency': {
     stars: 0.41,

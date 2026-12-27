@@ -214,18 +214,6 @@ export const bank03 = {
     audioRing3Level: 0, audioRhythmDecay: 2, audioPanMotion: 76, audioSwell: 47, audioCallGap: 9.4,
     audioSpray: 22, audioGrains: 20,
   },
-  'The Third Red Edge': {
-    audioGrainBurst: 51, audioGrainFigure: 2, audioGrainStride: 3, audioGrainRoll: 3, audioGrainRise: 18,
-    audioGrainSize: 123, audioGrainQ: 51, audioPitch: 5, audioGrains: 55, audioSpread: 46,
-    audioResonance: 83, audioPulse: 24, audioBellWidth: 59, audioSpray: 22, audioRoar: 34,
-  },
-  'Rain Returning to the Sea': {
-    rain: 53, slant: 3.6, bowEcho: 0.54, bowGain: 1.91, bowChroma: 1.22, ambient: 1.39, shadowFloor: 0.23,
-    framePitch: 11,
-    audioRainmaker: 61, audioRainmakerCycle: 10, audioRainmakerRock: 91, audioRainmakerFlow: 74,
-    audioRainmakerBeads: 103, audioRainmakerWidth: 92, audioRainmakerBody: 29, audioRainmakerRattle: 39,
-    audioField: 21, audioSpray: 18, audioSwell: 49, audioCycle: 9.4, audioCallGap: 12,
-  },
   'The White Bow': {
     framePitch: 13, frameY: 3.85, bowWidth: 0.71, bowGain: 1.27, ambient: 1.12, groundFog: 46,
     shadowFloor: 0.19, horizonHeight: 0.72, horizonRoughness: 0.49, skyPower: 0.51,

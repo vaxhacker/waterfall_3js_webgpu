@@ -81,7 +81,8 @@ test('Worlds on a Wire uses live model controls and reproducible scene recipes',
     const models = webBank.fields.filter((key) => s[key] > 0)
     assert.equal(models.length, name === 'Clear' ? 0 : 1, name)
   }
-  assert.equal(webTour.length, 5)
+  assert.deepEqual(webTour.map(({ name }) => name), ['Annex D', 'Temple of the Glowing Orb', 'Towers on 28.8', 'Space Two'])
+  assert.ok(settings('Low Battery, High Water').vrMill > 0, 'the moving mill still runs on the pocket console')
   for (const { name } of webTour) {
     const s = settings(name)
     assert.equal(s.look, 'SGI VRML', name)
