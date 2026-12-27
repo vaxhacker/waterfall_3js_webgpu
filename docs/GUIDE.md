@@ -406,7 +406,7 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 
 Press **N** or **Y** to open or close [Explorer](PARAMETERS.md#explorer). **This scene** lists the settings that make this scene different, including mapped controls. **Changed** compares the current values with the scene you loaded. Search by setting name or option across every folder. Pin the controls you use to keep them in **Favorites** across scenes, or add your own tags. Choose a folder to see its controls beside the tree. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
 
-Click a numeric readout to hold the saved value while you type. Press Enter or move to another control to apply a valid entry. Escape cancels. Switching scenes or folding the editor discards an unfinished entry. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Master → Clock & tuning** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
+Click a numeric readout to hold the saved value while you type. Press Enter or move to another control to apply a valid entry. Escape cancels. Drag the matching dial to adjust the number you just typed. Switching scenes or folding the editor discards an unfinished entry. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Master → Clock & tuning** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
 
 ## Move a slider automatically
 
