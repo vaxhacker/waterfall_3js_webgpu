@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curtain survey · WaterfallSim</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b171c;color:#f5f3eb;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1420px;margin:auto;padding:24px}header,nav,.facts,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between}header strong{letter-spacing:.12em;text-transform:uppercase;font-size:12px;color:#86dfd5}
+h1,h2,p{margin:0}h1{font-size:clamp(26px,3vw,42px);letter-spacing:-.04em;font-weight:620}h2{font-size:21px}
+p,small,summary,label{color:#aec5c9}a{color:#93e5dc}button,select,input{font:inherit;border:1px solid #395660;background:#12262e;border-radius:7px;color:inherit;padding:7px 11px}
+input{min-width:0;width:min(250px,100%)}button,select,summary{cursor:pointer}button:hover,button[aria-current],button[aria-pressed=true]{background:#24535b;border-color:#73cfc6}
+:focus-visible{outline:3px solid #94eee4;outline-offset:2px}nav{border-block:1px solid #30454e;margin:19px 0;padding:13px 0}
+.facts{margin:10px 0}.facts span{border-radius:5px;padding:3px 9px;background:#1b333c;font-size:14px;font-variant-numeric:tabular-nums}
+.layout{display:grid;grid-template-columns:272px minmax(0,1fr);gap:24px;align-items:start}
+aside{display:grid;gap:5px;max-height:74vh;padding-right:6px;overflow:auto}aside button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;text-align:left;align-items:center;font-size:14px}
+b,code{font-variant-numeric:tabular-nums;color:#b8d9dc}small{font-size:13px}article{min-width:0}
+.tools{margin:14px 0 10px}.tools label{display:flex;gap:7px;align-items:center}.tools input{width:auto;accent-color:#7dd2c8}
+.review,.band{color:#ffbc89}.possible,.opening{color:#edd582}.quiet{color:#8ce6c8}.muted{color:#aec5c9}
+#views{display:flex;flex-wrap:wrap;align-items:flex-start;gap:15px}
+figure{margin:0;flex:1 1 40%;min-width:0}figure.portrait{flex:.45 1 20%;max-width:345px}
+.image{display:block;position:relative;background:#111a22}.image img,.image svg{display:block;width:100%;height:auto}
+.image svg{position:absolute;inset:0;pointer-events:none}figcaption{margin:7px 0;font-size:14px;overflow-wrap:anywhere}
+#legend{margin:5px 0 12px;font-size:13px}details{border-top:1px solid #30454e;padding:13px 0;margin-top:14px}
+details p{margin:6px 0;max-width:920px}button:disabled{opacity:.45}#position{margin-left:auto}
+@media(max-width:900px){.layout{grid-template-columns:1fr;gap:14px}aside{display:flex;overflow:auto;max-height:none}aside button{flex:0 0 235px}main{padding:15px}}
+@media(max-width:600px){nav{display:grid;grid-template-columns:1fr auto auto}#query,#filter{grid-column:1/-1;width:100%}figure,figure.portrait{flex:1 1 100%;margin:auto}nav{margin:12px 0}#position{margin-left:0}h2{font-size:18px}select{max-width:100%}input{flex:auto}}
+</style>
+<main>
+  <header><strong>WaterfallSim · Render review</strong><a href="curtains.json">All measurements</a></header>
+  <h1>Curtain survey</h1>
+  <p id="run"></p>
+  <div class="facts" id="facts"></div>
+  <nav aria-label="Find scenes">
+    <input id="query" type="search" placeholder="Scene name or number" aria-label="Scene name or number">
+    <select id="filter" aria-label="Filter results">
+      <option value="">All views</option>
+      <option value="review">Strong signals</option>
+      <option value="repeated">Strong in every view</option>
+      <option value="possible">Possible</option>
+      <option value="opening">Visible gaps between jets</option>
+      <option value="crest">Marks near the lip</option>
+      <option value="quiet">Quiet</option>
+      <option value="unresolved">Unresolved</option>
+      <option value="out-of-view">Fall outside the frame</option>
+      <option value="no-flow">No flow</option>
+    </select>
+    <span id="position" aria-live="polite"></span>
+    <button id="prev" aria-label="Previous scene">←</button>
+    <button id="next" aria-label="Next scene">→</button>
+  </nav>
+  <div class="layout">
+    <aside id="scenes" aria-label="Ranked scenes"></aside>
+    <article>
+      <h2 id="name"></h2><p id="context"></p>
+      <div class="tools">
+        <button data-frame="-first">First</button>
+        <button data-frame="-middle">Middle</button>
+        <button data-frame="">Last</button>
+        <label><input type="checkbox" id="marks" checked> Show marks</label>
+      </div>
+      <p id="legend"><span class="band">Solid lines</span> follow ridges and grooves. <span class="opening">Dashed lines</span> follow gaps between jets. Open any image to inspect the original.</p>
+      <div id="views"></div>
+      <details><summary>How to read this survey</summary>
+        <p>The score ranks fixed contrast within the projected falling water. It uses both sides of a line in three time windows. A larger score means that a light or dark mark stayed visible through more of the moving water. It is a review aid. It cannot decide whether the result is intentional.</p>
+        <p>Strong signals start at 18, possible signals at 9. The list ranks scenes by the highest score in any view. Each view has its own label. The score excludes independently marked gaps. A quiet result can miss thin seams or a briefly visible crest.</p>
+        <p>Inspect ice, special materials, authored ribbons, a moving camera, foreground objects and strong filters by eye. An unresolved view lacks a reliable continuous motion sample. An offscreen or dry scene has no visible sheet to test. Neither counts as a clean result.</p>
+      </details>
+    </article>
+  </div>
+</main>
+<script type="module">
+const { scans, caption } = /* survey data */
+const get = id => document.getElementById(id)
+const byScene = new Map()
+for (const row of scans) {
+  if (!byScene.has(row.index)) byScene.set(row.index, [])
+  byScene.get(row.index).push(row)
+}
+const all = [...byScene.values()].map(rows => rows.sort((a, b) => b.width / b.height - a.width / a.height))
+const score = rows => Math.max(...rows.map(r => r.score))
+const highest = rows => rows.find(r => r.score === score(rows))
+const lines = row => row.streams.flatMap(s => s.lines)
+const openings = row => row.streams.flatMap(s => s.openings || []).filter(l => l.score >= 9)
+const repeat = rows => rows.length > 1 && rows.every(r => r.status === 'review')
+const label = status => ({ review:'Review', possible:'Possible', quiet:'Quiet', unresolved:'Unresolved',
+  'out-of-view':'Out of view', 'no-flow':'No flow' })[status]
+const number = n => String(n).padStart(3, '0')
+const make = (tag, text, className = '') => {
+  const el = document.createElement(tag)
+  el.className = className
+  el.textContent = text
+  return el
+}
+all.sort((a, b) => score(b) - score(a) || a[0].index - b[0].index)
+get('run').textContent = [caption, all.length + ' scenes', scans.length + ' views',
+  scans.reduce((n, r) => n + r.frames, 0).toLocaleString('en-US') + ' frames'].filter(Boolean).join('  ·  ')
+for (const [name, fn] of [
+  ['Strong in any view', rows => rows.some(r => r.status === 'review')],
+  ['Strong in every view', repeat],
+  ['Gaps to inspect', rows => rows.some(r => openings(r).length)],
+]) {
+  if (fn === repeat && all.length === scans.length) continue
+  get('facts').append(make('span', name + '  ' + all.filter(fn).length))
+}
+let shown = [], frame = '-middle', selected = Number(location.hash.slice(1) || -1)
+function matches(rows) {
+  const q = get('query').value.toLowerCase().trim()
+  const f = get('filter').value
+  if (q && !rows[0].title.toLowerCase().includes(q) && !number(rows[0].index).includes(q)) return false
+  if (f === 'repeated') return repeat(rows)
+  if (f === 'opening') return rows.some(r => openings(r).length)
+  if (f === 'crest') return rows.some(r => lines(r).some(l => l.zone === 'crest' && l.score >= 9))
+  return !f || rows.some(r => r.status === f)
+}
+function drawView(r) {
+  const figure = document.createElement('figure')
+  if (r.height > r.width) figure.className = 'portrait'
+  const link = make('a', '', 'image')
+  link.href = (r.folder || '') + number(r.index) + frame + '.png'
+  const image = new Image()
+  image.src = link.href
+  image.alt = r.title + ' ' + r.width + ' × ' + r.height
+  link.append(image)
+  const svg = tag => document.createElementNS('http://www.w3.org/2000/svg', tag)
+  const overlay = svg('svg')
+  overlay.setAttribute('viewBox', '0 0 ' + r.width + ' ' + r.height)
+  overlay.setAttribute('aria-hidden', 'true')
+  if (get('marks').checked) {
+    for (const mark of [...lines(r).filter(l => l.score >= 9), ...openings(r)]) {
+      const line = svg('polyline')
+      line.setAttribute('points', [mark.from, ...(mark.via || []), mark.to].map(p => p.join(',')).join(' '))
+      line.setAttribute('fill', 'none')
+      line.setAttribute('stroke', mark.gapShare ? '#ffdb56' : '#ff653d')
+      if (mark.gapShare) line.setAttribute('stroke-dasharray', '4 3')
+      line.setAttribute('stroke-width', '2')
+      line.setAttribute('vector-effect', 'non-scaling-stroke')
+      overlay.append(line)
+    }
+  }
+  link.append(overlay)
+  const note = make('figcaption', '')
+  const dimensions = r.width + ' × ' + r.height
+  const description = (r.view ? r.view + ' · ' : '') + dimensions + ' · ' + label(r.status)
+  note.append(make('b', description + ' ' + r.score.toFixed(1), r.status))
+  const strongest = lines(r).sort((a, b) => b.score - a.score)[0]
+  const info = []
+  if (strongest) info.push(strongest.zone + ' ' + strongest.kind + ' · ' + Math.round(strongest.coverage * 100) + '% of rows')
+  if (openings(r).length) info.push(openings(r).length + ' gap marks')
+  if (r.camShift > .001) info.push('camera moved')
+  if (r.streams.length && !r.streams.some(s => s.lipVisible)) info.push('lip outside view')
+  note.append(make('p', info.join(' · ')))
+  figure.append(link, note)
+  return figure
+}
+function select(index, scroll = false) {
+  const at = shown.findIndex(rows => rows[0].index === index)
+  const pos = Math.max(0, at)
+  get('position').textContent = (shown.length ? pos + 1 : 0) + ' / ' + shown.length
+  get('next').disabled = get('prev').disabled = shown.length < 2
+  get('views').replaceChildren()
+  get('name').textContent = 'No matching scenes'
+  get('context').textContent = ''
+  if (!shown.length) return
+  const rows = shown[pos]
+  const r = rows[0]
+  selected = r.index
+  const current = get('scenes').querySelector('[aria-current]')
+  current?.removeAttribute('aria-current')
+  const button = get('scenes').children[pos]
+  button.setAttribute('aria-current', 'true')
+  if (scroll) {
+    const list = get('scenes')
+    if (list.scrollHeight > list.clientHeight) list.scrollTop += button.getBoundingClientRect().top - list.getBoundingClientRect().top
+    else list.scrollLeft += button.getBoundingClientRect().left - list.getBoundingClientRect().left
+  }
+  get('name').textContent = number(r.index) + ' · ' + r.title
+  const s = r.settings
+  const context = [s.liquid, s.look, s.waterfallShape, r.quality + ' quality']
+  if (s.gap > 0) context.push(s.bands + ' ribbons', 'gap setting ' + (s.gap * 100).toFixed(1) + '%')
+  if (s.freeze > 0) context.push(Math.round(s.freeze) + '% frozen')
+  get('context').textContent = context.join(' · ')
+  get('views').replaceChildren(...rows.map(drawView))
+  for (const el of document.querySelectorAll('[data-frame]')) el.setAttribute('aria-pressed', String(el.dataset.frame === frame))
+}
+function list() {
+  shown = all.filter(matches)
+  get('scenes').replaceChildren(...shown.map(rows => {
+    const r = highest(rows)
+    const b = make('button', '')
+    b.append(make('small', number(r.index)), make('span', r.title), make('b', r.score.toFixed(1), r.status))
+    b.onclick = () => select(r.index)
+    return b
+  }))
+  select(selected, true)
+}
+function step(delta) {
+  if (!shown.length) return
+  const here = shown.findIndex(rows => rows[0].index === selected)
+  select(shown[(here + delta + shown.length) % shown.length][0].index, true)
+}
+get('prev').onclick = () => step(-1)
+get('next').onclick = () => step(1)
+get('query').oninput = list
+get('filter').onchange = list
+get('marks').onchange = () => select(selected)
+for (const el of document.querySelectorAll('[data-frame]')) el.onclick = () => { frame = el.dataset.frame; select(selected) }
+document.onkeydown = e => {
+  if (e.target.matches('input, select') || e.altKey || e.metaKey || e.ctrlKey) return
+  if (e.key === 'ArrowLeft') step(-1)
+  if (e.key === 'ArrowRight') step(1)
+}
+list()
+</script>
+</html>
