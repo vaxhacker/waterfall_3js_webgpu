@@ -2646,7 +2646,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     else this.toggleStudio(id, false)
   }
   /** Jumps in the order they were asked for. */
-  private readonly jumps = new JumpLine()
+  private readonly jumps = new JumpLine(() => ringJump(false))
   private guidance = ''
   private guide(message: string) {
     this.guidance = message
@@ -2662,11 +2662,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.fromExplorer = fromExplorer
     return this.jumps.run(place, async (current) => {
       ringJump(fromExplorer)
-      try {
-        await go(current)
-      } finally {
-        if (current()) ringJump(false)
-      }
+      await go(current)
       // The editor may have arrived since and made the window taller.
       if (current()) this.clearExplorer(this.renderRoot.querySelector<StudioWindow>('studio-window#' + place))
     })

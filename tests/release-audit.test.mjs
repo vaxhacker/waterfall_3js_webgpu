@@ -4531,6 +4531,22 @@ test('Escape brings hidden controls back and leaves the Loupe window open', (t) 
   assert.deepEqual(press(), [false, false, false], 'in sight it still closes')
 })
 
+test('closing an app discards a second request queued behind its editor', async () => {
+  const { shell } = controller()
+  Object.defineProperty(shell, 'updateComplete', { value: Promise.resolve(true) })
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  const editor = { expand: () => held, querySelector: () => null }
+  shell.renderRoot.querySelector = name => name === '#orrery' ? editor : null
+  const first = shell.openInstrument('orrery')
+  await new Promise(setImmediate)
+  const second = shell.openInstrument('orrery')
+  shell.toggleStudio('orrery', false)
+  release()
+  await Promise.all([first, second])
+  assert.equal(shell.apps.has('orrery'), false)
+})
+
 test('an app closed while its editor loads opens again before that is over', async () => {
   const { shell } = controller()
   Object.defineProperty(shell, 'updateComplete', { value: Promise.resolve(true) })
