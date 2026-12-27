@@ -9,7 +9,9 @@ export function observeDevice(device) {
     device[method] = spec => {
       const copy =
         method === 'createBuffer' &&
-        (spec.label === 'Water light geometry' || spec.label === 'Reprojected pool reflections')
+        (spec.label === 'Water light geometry' ||
+          spec.label === 'Reprojected pool reflections' ||
+          spec.label === 'Water on the rock')
       const resource = make(copy ? { ...spec, usage: spec.usage | GPUBufferUsage.COPY_SRC } : spec)
       if (owner) {
         const { live } = owner

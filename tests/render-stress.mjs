@@ -5,13 +5,14 @@ import assert from 'node:assert/strict'
 import { comparison, waitForLooks } from './render-comparison.mjs'
 import { frameStudy } from './render-pass-study.mjs'
 import { observeDevice } from './render-resources.mjs'
-import { edits } from './slider-path.mjs'
+import { edits, slideEdits } from './slider-path.mjs'
 
 const [base, ...scenes] = process.argv.slice(2)
 if (!base || !process.env.CASCADE_DAWN) throw Error('Set CASCADE_DAWN and pass the baseline directory')
 if (!scenes.length) scenes.push('0', '134', '0')
 const { ROUNDS = '1', TRACE = '1', WIDTH = '384', TIMESTAMPS = '0' } = process.env
 const timed = TIMESTAMPS === '1'
+const slide = process.env.SLIDE === '1'
 const wrap = process.env.WRAP === '1'
 if (wrap) assert.equal(TRACE, '1', 'Reflection rollover requires tracing')
 const width = Number(WIDTH),
@@ -39,6 +40,8 @@ console.log(
     rounds,
     scenes,
     timed,
+    slide,
+    wrap,
     trace: TRACE === '1',
     fullAtlas: !!process.env.CASCADE_MAPS,
   }),
@@ -147,14 +150,33 @@ let step = 0,
   buffers = 0,
   uploads = 0,
   editsSent = 0
-async function visit(index, round) {
+// A pixel match could mean neither renderer rebuilt the mesh. Check
+// the revision on each change and the binding across removal and return.
+function trackSlide() {
+  let table, key, revision
+  return ({ s, renderer }) => {
+    const active = s.slideRun > 0
+    assert.equal(Boolean(renderer.slideKey), active, 'Use a gorge with a free fall for SLIDE=1')
+    if (active) {
+      const { slide } = renderer
+      table ??= slide.table
+      assert.equal(slide.table, table, 'Replaced the water table while reshaping the rock')
+      if (key !== renderer.slideKey && revision !== undefined)
+        assert.ok(slide.revision > revision, 'Rock was not rebuilt')
+      revision = slide.revision
+    }
+    key = renderer.slideKey
+  }
+}
+
+async function visit(index, round, run) {
   const name = builds[0].presets[index].name
   assert.equal(builds[1].presets[index].name, name)
   for (const player of players) observer.run(player, () => cut(player, index))
   let frame = 0,
     stamp = 0,
     rolled = false
-  const run = round === 'history' ? rollover() : sequence(round)
+  const trackers = round === 'slide' ? players.map(trackSlide) : undefined
   for (const event of run) {
     const { phase, patch } = event
     if (frame && frame % 72 === 0) console.log(JSON.stringify({ index, round, frame, phase }))
@@ -168,6 +190,11 @@ async function visit(index, round) {
       }
       assert.deepEqual(pair.errors, [])
       uploads += checkCameras()
+      if (trackers) {
+        for (const [i, track] of trackers.entries()) track(players[i])
+        assert.equal(players[0].renderer.slideKey, players[1].renderer.slideKey)
+        assert.deepEqual(players[0].sim.terrain.heights, players[1].sim.terrain.heights, 'Collision bed')
+      }
       if (round === 'history') {
         const history = players[1].renderer.waterHistory
         const next = history?.sample?.frame ?? history?.frame
@@ -195,9 +222,10 @@ async function visit(index, round) {
 
 try {
   for (let round = 0; round < rounds; round++) {
-    for (const id of scenes) await visit(Number(id), round)
+    for (const id of scenes) await visit(Number(id), round, sequence(round))
   }
-  if (wrap) await visit(Number(scenes[0]), 'history')
+  if (slide) await visit(Number(scenes[0]), 'slide', slideEdits(builds[0].controls))
+  if (wrap) await visit(Number(scenes[0]), 'history', rollover())
 } finally {
   for (const player of players) {
     player.renderer?.destroy()

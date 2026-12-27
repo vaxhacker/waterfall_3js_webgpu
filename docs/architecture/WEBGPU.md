@@ -56,7 +56,7 @@ Use two trusted checkouts on the same release with dependencies installed. Build
 npm run test:sliders -- --only flow,reflection,exposure
 npm run test:sliders -- --hardware --rounds 3 --both-orders --against ../before/dist/offline.html
 TRACE=0 TIMESTAMPS=1 npm run test:render-stress -- ../before 0 134 0
-TIMESTAMPS=1 WRAP=1 ROUNDS=2 npm run test:render-stress -- . 0 134 0
+TIMESTAMPS=1 WRAP=1 SLIDE=1 ROUNDS=2 npm run test:render-stress -- . 0 134 0
 REPORT_PIXELS=1 WIDTH=768 FRAMES=24 WARMUP=0 node tests/render-pairs.mjs . 0 134 333
 ```
 
@@ -64,7 +64,7 @@ The Chrome test uses fresh profiles and real Explorer range inputs. Each drag ov
 
 The last JSON line gives the median, 95th percentile and worst time in milliseconds for all drags, the first round and any repeats. `maxGapMs` is the longest gap between draws in a gesture. `releaseMs` ends at the first matching draw after release, `gpuDoneMs` when its queued GPU work finishes. Neither measures display latency. `--both-orders` runs the reference, candidate, candidate and reference with fresh profiles. It reports results by order and overall. Use `--after-first` for just the reversed pair. Fresh Chrome profiles can still share a warm driver cache.
 
-For the native runs set `CASCADE_DAWN` to the Dawn binding. `CASCADE_MAPS` selects the full atlas of decoded RGBA layers if available. Otherwise both builds use the same test pattern. The same pair of renderers survives cuts, resolution changes and simultaneous edits. Both comparisons check the cold draw before waiting for newly requested effects to finish compiling on both sides. One sequence toggles a height mask while bloom and contact shading read the scene. A failure reports the scene, round, frame and patch. The final resource counts track explicit WebGPU destruction. GPU pass timings exclude the comparisons. `WRAP=1` repeats the first scene for a full reflection history cycle and redraws the same instant on both sides of the rollover.
+For the native runs set `CASCADE_DAWN` to the Dawn binding. `CASCADE_MAPS` selects the full atlas of decoded RGBA layers if available. Otherwise both builds use the same test pattern. The same pair of renderers survives cuts, resolution changes and simultaneous edits. Both comparisons check the cold draw before waiting for newly requested effects to finish compiling on both sides. One sequence toggles a height mask while bloom and contact shading read the scene. A failure reports the scene, round, frame and patch. The final resource counts track explicit WebGPU destruction. GPU pass timings exclude the comparisons. `SLIDE=1` sweeps all eight rock dimensions in both directions, checks the collision bed and the water table, and returns to free fall. Start with a compatible gorge such as scene 0. `WRAP=1` repeats the first scene for a full reflection history cycle and redraws the same instant on both sides of the rollover.
 
 Use `TRACE=0` to isolate changes from temporal reflections when comparing to a version with the old history race. Leave tracing on to test two independent copies of the current renderer or compare versions with the same history policy. The [paired runner](../../tests/render-pairs.mjs) also covers frozen photos and custom patches. `REPORT_PIXELS=1` checks the final RGBA bytes and reports the number of differing pixels on each frame. It fails after the sequence if any differ. The default checks intermediate textures too and stops at the first difference. Compare a failing build with itself before assigning the difference to a change.
 

@@ -220,6 +220,7 @@ export async function comparison(
     const [a, b] = players.map(({ renderer }) => ({
       waves: renderer.grid.current,
       light: renderer.lightGrid?.cells,
+      slide: renderer.slideKey ? renderer.slide.table : undefined,
       reflections: renderer.waterHistory?.buffer,
     }))
     for (const [key, buffer] of Object.entries(a)) {

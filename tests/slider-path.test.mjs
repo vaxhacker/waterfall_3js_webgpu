@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { m, setup } from './gpu-commands.mjs'
 import { waitForLooks } from './render-comparison.mjs'
-import { checkReplay, dragPath, edits, sliders, timings } from './slider-path.mjs'
+import { checkReplay, dragPath, edits, slideEdits, sliders, timings } from './slider-path.mjs'
 
 test('slider stress visits the full range and releases inside it in both directions', () => {
   for (const round of [0, 1]) {
@@ -24,6 +24,19 @@ test('slider stress visits the full range and releases inside it in both directi
     }
   }
   assert.notEqual(dragPath(0).at(-1), dragPath(1).at(-1))
+})
+
+test('slide stress rebuilds every dimension and returns to free fall', () => {
+  const frames = [...slideEdits(m.controls)]
+  assert.equal(frames[0].patch.slideRun, 0)
+  assert.equal(frames.at(-1).patch.slideRun, 0)
+  assert.equal(frames.filter(frame => frame.phase === 'redraw').length, 2)
+  for (const key of m.slideKeys) {
+    const [, low, high] = m.controls[key]
+    const values = frames.map(({ patch }) => patch[key]).filter(value => value !== undefined)
+    assert.equal(Math.min(...values), low, key)
+    assert.equal(Math.max(...values), high, key)
+  }
 })
 
 test('slider timings keep the slowest gesture and nearest-rank tail without reordering edits', () => {
