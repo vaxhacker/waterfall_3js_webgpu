@@ -57,6 +57,7 @@ const pathIcons = ways.map((way) => way.length
   ? `${way.map(([right, up], i) => `${i ? 'L' : 'M'}${(12 + 8.5 * right).toFixed(1)} ${(12 - 8.5 * up).toFixed(1)}`).join('')}Z`
   : 'M12 12h.1')
 const clamp = (value: number) => Math.max(-1, Math.min(1, value))
+const stickAxes = ['audioWf33X', 'audioWf33Y'] as const
 
 export class Wf33Studio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -131,19 +132,15 @@ export class Wf33Studio extends InstrumentPanel {
 
   // ── Stick and path ────────────────────────────────────────────────────
 
-  private readonly place = ({ detail: [right, up] }: CustomEvent<FieldPlace>) => {
-    this.editOwn({ audioWf33X: Math.round(100 * right), audioWf33Y: Math.round(100 * up) })
-  }
   private field() {
     const s = this.settings
     // A drag starts from the scene's own place. The path runs round the live one.
-    const own: FieldPlace = [this.own.audioWf33X / 100, this.own.audioWf33Y / 100]
     const live: FieldPlace = [s.audioWf33X / 100, s.audioWf33Y / 100]
     const size = s.audioWf33Size / 100
     const way = (ways[wf33PathAt(s)] ?? []).map(([right, up]): FieldPlace =>
       [clamp(live[0] + size * right), clamp(live[1] + size * up)])
-    return html`<vector-field .corners=${cornersOf[wf33SoundAt(s)]?.() ?? []} .own=${own} .now=${this.stick ?? live}
-      .way=${size ? way : []} ?on=${s.audioWf33 > 0 && !this.blocked} @place=${this.place}
+    return html`<vector-field .corners=${cornersOf[wf33SoundAt(s)]?.() ?? []} .base=${this.own} .axes=${stickAxes}
+      .scene=${this.sliderVisit} .now=${this.stick ?? live} .way=${size ? way : []} ?on=${s.audioWf33 > 0 && !this.blocked}
       hint="Drag the stick. Each corner holds one element of the sound."></vector-field>`
   }
   private paths() {
