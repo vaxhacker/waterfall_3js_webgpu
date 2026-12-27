@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { checkSourceBindings } from './source-bindings.mjs'
 import { checkLinkedPresetUndo } from './octopus-mixer.mjs'
+import { checkEQLinks } from './eq-links.mjs'
 
 // Count real Lit commits on the same mounted faces. A routed value can
 // stay fixed while the author changes the underlying knob.
@@ -115,6 +116,7 @@ export async function checkMixerRefresh(app) {
   assert.deepEqual(changes.levels, [0, 43, changes.fresh])
   assert.ok(changes.mounted)
   await checkLinkedPresetUndo(app)
+  await checkEQLinks(app)
   await checkRackOwnership(app)
   await checkScopeHandoff(app)
   await checkEQControls(app)

@@ -11,10 +11,12 @@ import { sourceIcon } from './app-activity'
 import './mix-strip'
 import { returnStatus } from './return-status'
 import { editRack, rackOrder, type InsertEdit } from '../sim/rack-edit'
+import { linkDependencies } from '../sim/edit-links'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import type { SettingsPanel } from './fields'
 import { effectNames } from './rack-add'
+import { equalizerAddress } from './eq-address'
 import './rack-device'
 import './equalizer'
 import './master-compressor'
@@ -38,6 +40,11 @@ export class EffectRack {
   private pending: RackEffect | undefined
   private readonly collapsedStrips = new Set<TrackId>()
   constructor(private readonly host: RackHost) {}
+
+  // Other editors can retune a child or pivot without moving a single
+  // EQ dial. Keep Undo availability current for those links only.
+  private readonly readAuthored = (visit: object | undefined) =>
+    visit === this.visit ? this.host.base ?? this.host.settings : undefined
 
   // An independently selected mixer bank can differ from the scene
   // supplying a standalone app, even when their EQ numbers match.
@@ -132,6 +139,7 @@ export class EffectRack {
       track, device, enabled, rate, paused, pins, folded, this.visit,
       source.routes, source.routeAmounts, source.routeRanges, source.chainLanes,
       source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
+      ...(device === 'EQ' ? linkDependencies(base, equalizerAddress('audio', track).members) : []),
       device === 'Glue' && s.senseFalls,
       device === 'Reverb' && s.audioTempo,
       path && !!s.audioLevel,
@@ -146,7 +154,7 @@ export class EffectRack {
     switch (device) {
       case 'EQ':
         return html`<eq-studio bus="audio" floating .settings=${s} .authored=${base} .scene=${this.visit} .track=${track}
-        .pins=${pins} .sampleRate=${sampleRate} .running=${running}></eq-studio>`
+        .readAuthored=${this.readAuthored} .pins=${pins} .sampleRate=${sampleRate} .running=${running}></eq-studio>`
       case 'Glue':
         return html`<master-compressor .track=${track} .base=${base} .settings=${s} .running=${running} .pins=${pins}></master-compressor>`
       case 'Tape':

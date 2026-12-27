@@ -4,6 +4,24 @@ type Patch = Partial<Settings>
 type Key = keyof Settings
 type Side = 'before' | 'after'
 
+/** The values outside a cached editor that can retire its local history.
+ * A linked control can be re-anchored without changing any visible dial. */
+export function linkDependencies(base: Settings, members: ReadonlySet<string>) {
+  const { octopus, macroMap } = base
+  if (!octopus?.targets.length && !macroMap?.length) return []
+  const drives = !!octopus?.targets.length && members.has(octopus.source)
+  const linked = drives || octopus?.targets.some(t => members.has(t.key))
+  const bank = macroMap?.some(slot => slot.targets.some(t =>
+    members.has(t.key) || (drives && octopus.targets.some(arm => arm.key === t.key))))
+  if (!linked && !bank) return []
+  return [
+    bank && macroMap,
+    linked && octopus,
+    linked && base[octopus.source],
+    ...(drives ? octopus.targets.map(t => base[t.key]) : []),
+  ]
+}
+
 /** Local histories own their direct edit. Record its consequences only once
  * the scene returns the accepted settings. Replaying the input backwards
  * would move arms that were held still and lose hand-adjusted pivots. */

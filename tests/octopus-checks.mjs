@@ -81,6 +81,19 @@ export function octopusChecks(m) {
     assert.equal(links.matches({ ...driven, macroMap: [] }), false)
   })
 
+  test('cached editors track their linked values without repainting for unrelated settings', () => {
+    const base = connect(plain(), 'mist', 'wind')
+    const driven = new Set(['octopusInput']), child = new Set(['mist'])
+    const deps = m.linkDependencies
+    assert.deepEqual(deps(base, new Set(['gravity'])), [])
+    assert.deepEqual(deps(base, driven), deps({ ...base, gravity: 21 }, driven))
+    assert.notDeepEqual(deps(base, driven), deps({ ...base, mist: 17 }, driven))
+    assert.notDeepEqual(deps(base, child), deps({ ...base, octopusInput: 12 }, child))
+    assert.deepEqual(deps(base, child), deps({ ...base, wind: .32 }, child))
+    const withBank = { ...base, macroMap: bank([{ ...dial, key: 'mist' }]) }
+    for (const editor of [child, driven]) assert.notDeepEqual(deps(base, editor), deps(withBank, editor))
+  })
+
   test('an unlinked edit cannot become a fresh input or destination on Undo', () => {
     const base = plain(), edit = { mist: 21 }, links = new m.EditLinks()
     links.record(base, edit)

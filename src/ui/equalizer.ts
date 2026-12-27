@@ -19,6 +19,7 @@ import {
   type EQScope,
   type EQSolo,
 } from '../sim/equalizer'
+import { EditLinks } from '../sim/edit-links'
 import type { Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { RackConnection } from './rack-audio'
@@ -81,7 +82,7 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
 }
 
 type Patch = Partial<Settings>
-type History = { before: Patch; after: Patch }
+type History = { before: Patch; after: Patch; links: EditLinks }
 const modeNames = [['Stereo'], ['Mid', 'Side'], ['Left', 'Right']] as const
 const auditions = new WeakMap<EQScope, Equalizer>()
 
@@ -104,6 +105,7 @@ export class Equalizer extends SettingsPanel {
     expanded: { type: Boolean, reflect: true },
   }
   declare authored?: Settings
+  declare readAuthored?: (visit: object | undefined) => Settings | undefined
   declare scene?: object
   declare linked?: boolean
   declare bus: EQBus
@@ -256,12 +258,7 @@ export class Equalizer extends SettingsPanel {
       this.cursor=0
       this.plot=undefined
     }
-    const expected = this.cursor ? this.history[this.cursor - 1]?.after : this.history[0]?.before
-    if ((changes.has('settings') || changes.has('authored')) && expected && !matchesRecipe(this.base, expected)) {
-      this.history.length = 0
-      this.cursor = 0
-      this.release()
-    }
+    if (this.history.length && (changes.has('settings') || changes.has('authored'))) this.reconcile(true)
     const view = this.currentScope()
     const modeChanged = this.lastMode !== this.mode
     if (modeChanged) {
@@ -281,21 +278,51 @@ export class Equalizer extends SettingsPanel {
     }
   }
 
+  // A rack can already be on the next visit before Lit commits this face.
+  private get historyBase() {
+    return this.readAuthored ? this.readAuthored(this.scene) : this.base
+  }
+
+  // An edit outside this EQ may have touched an older arm. Check both
+  // edges of the cursor as they surface, keeping the other direction usable.
+  private reconcile(accept = false) {
+    const base = this.historyBase
+    if (!base) {
+      this.history.length = this.cursor = 0
+      this.release()
+      return
+    }
+    const undo = this.history[this.cursor - 1]
+    const redo = this.history[this.cursor]
+    const matches = (entry: History, side: 'before' | 'after') =>
+      entry.links.matches(base, side) && matchesRecipe(base, entry.links.include(entry[side], side))
+    if (undo && !(accept ? undo.links.current(base, undo.after) : matches(undo, 'after'))) {
+      this.history.splice(0, this.cursor)
+      this.cursor = 0
+      this.gesture = undefined
+    }
+    if (redo && !matches(redo, 'before')) this.history.length = this.cursor
+  }
+
   // Record only changed base values. A moving LFO must never become a saved
   // gain after Undo. Keep one history entry for the whole pointer gesture.
   private remember = (event: Event) => {
     if (this.changing || this.linked) return
-    const base = this.base
+    const base = this.historyBase
+    if (!base) return
     const patch = (event as CustomEvent<Patch>).detail
-    const entry = this.gesture ?? { before: {}, after: {} }
-    let edited = false
+    const entry = this.gesture ?? { before: {}, after: {}, links: new EditLinks() }
+    const changed: Patch = {}
     for (const field of Object.keys(patch) as (keyof Settings)[]) {
       if (!this.book.members.has(field) || patch[field] === base[field]) continue
       if (!(field in entry.before)) Object.assign(entry.before, { [field]: base[field] })
-      Object.assign(entry.after, { [field]: patch[field] })
-      edited = true
+      Object.assign(changed, { [field]: patch[field] })
     }
-    if (!edited || this.gesture) return
+    if (!Object.keys(changed).length) return
+    Object.assign(entry.after, changed)
+    entry.links.record(base, changed)
+    if (this.gesture) return
+    if (this.cursor) this.reconcile(true)
     this.history.splice(this.cursor)
     this.history.push(entry)
     if (this.history.length > 32) this.history.shift()
@@ -304,14 +331,20 @@ export class Equalizer extends SettingsPanel {
     this.requestUpdate()
   }
   private restore(redo: boolean) {
+    if (!this.isConnected || this.linked) return
+    this.reconcile()
     const entry = this.history[this.cursor - (redo ? 0 : 1)]
-    if (!entry) return
+    if (!entry) return this.requestUpdate()
     this.stop()
     this.cursor += redo ? 1 : -1
     this.changing = true
-    this.tune({ ...(redo ? entry.after : entry.before) })
-    this.changing = false
-    this.requestUpdate()
+    try {
+      const side = redo ? 'after' : 'before'
+      this.tune({ ...entry.links.include(entry[side], side) })
+    } finally {
+      this.changing = false
+      this.requestUpdate()
+    }
   }
   private keys = (event: KeyboardEvent) => {
     if (event.key === 'Escape' && this.monitor) this.stop()
