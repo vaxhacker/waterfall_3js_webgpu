@@ -301,9 +301,13 @@ test('heavy white water never falls so fast that it flickers', () => {
   // No slider makes it jump.
   for (const [key, from, to] of [['realHeight', 6.4, 80], ['realPace', 0, 1], ['realLight', 0, 1], ['realClumps', 0, 1], ['realSurges', 0, 1], ['lip', .2, 1.7]])
     for (const s of [bare, tongues, { ...bare, realClumps: 0, realHeight: 7 }]) {
+      // Only one input changes across these 401 evaluations of airTime.
+      const sweep = { ...s, realPace: .2 }
       let before
       for (let i = 0; i <= 400; i++) {
-        const now = airTime({ ...s, realPace: .2, [key]: from + (to - from) * i / 400 })
+        sweep[key] = from + (to - from) * i / 400
+        const now = airTime(sweep)
+        if (i % 200 === 0) assert.equal(now, airTime({ ...s, realPace: .2, [key]: sweep[key] }))
         if (before !== undefined) assert.ok(Math.abs(now - before) < .04, `${key} step ${i}: ${before} to ${now}`)
         before = now
       }
