@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
+import { startupRequests } from './startup-requests.mjs'
 import { build } from 'esbuild'
 import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
@@ -123,6 +124,31 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   }
   assert.deepEqual(files.filter(file => !helpers.has(file)), [], 'Unreachable test modules')
   t.diagnostic(`${suites.length} Node test files, ${files.length} modules including browser checks and ${studies.length} standalone studies. Native WebGPU ${process.env.CASCADE_DAWN ? 'enabled' : 'off (set CASCADE_DAWN)'}. Browser audio ${process.env.CASCADE_AUDIO_BROWSER ? 'enabled' : 'off (run npm run test:browser -- --audio)'}.`)
+})
+
+test('failed startup identifies the visit and its local requests before the GPU exists', async () => {
+  const { EventEmitter } = await import('node:events')
+  const page = new EventEmitter()
+  const url = 'http://127.0.0.1:1234/'
+  const issues = startupRequests(page, url)
+  const request = path => {
+    const item = { url: () => path, failure: () => ({ errorText: 'net::ERR_FAILED' }) }
+    page.emit('request', item)
+    return item
+  }
+  const mesh = request(url + 'assets/mesh.bin?token=hidden')
+  page.emit('requestfailed', mesh)
+  page.emit('requestfailed', request('https://other.invalid/unrelated'))
+  const terrain = request(url + 'terrain.js')
+  page.emit('response', { status: () => 503, request: () => terrain })
+  page.emit('requestfailed', terrain)
+  issues.check('cold', '')
+  assert.throws(() => issues.check('cold', 'Failed to fetch'), {
+    message: 'cold startup failed — Failed to fetch\n/assets/mesh.bin net::ERR_FAILED\n/terrain.js HTTP 503',
+  })
+  issues.reset()
+  page.emit('requestfailed', mesh)
+  assert.throws(() => issues.check('repeat', 'Device lost'), { message: 'repeat startup failed — Device lost' })
 })
 
 test('browser selectors keep intentional combinations and reject shadowed or mistyped suites', () => {
