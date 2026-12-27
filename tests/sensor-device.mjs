@@ -366,6 +366,32 @@ export async function checkSensor(page, browser, source) {
     await threshold.press('ArrowUp')
     assert.equal(await page.evaluate(() => window.survey.settings.sceneThreshold), -9.9)
     await page.evaluate(() => { window.survey.beforeScore = window.survey.settings })
+    // A graph gesture moves an Octopus arm and re-anchors a macro. Keep the
+    // authored mist separate from the oscillator reading displayed here.
+    await panel.evaluate(el => {
+      const state = window.survey
+      const trim = { key: 'sceneThreshold', at: 50, home: -36, low: -72, high: 0, curve: 1 }
+      el.owner = { token: {} }
+      el.base = state.settings = { ...state.settings, sceneThreshold: -36, mist: 40, macro1: 50,
+        routes: { mist: 1 }, shapeA: 'Square', depthA: 10,
+        macroMap: [{ label: 'Trigger', targets: [trim] }],
+        octopus: { source: 'sceneThreshold', targets: [{ key: 'mist', at: 50, home: 40, low: 0, high: 120, curve: 1 }] } }
+      el.settings = window.model.modulate(state.settings, state.sim.signalTime, state.chain)
+    })
+    await button(page, 'Undo').waitFor()
+    const trigger = () => page.evaluate(() => {
+      const s = window.survey.settings
+      return [s.sceneThreshold, s.mist, s.macroMap[0].targets[0].home]
+    })
+    await threshold.press('End')
+    assert.deepEqual(await trigger(), [0, 120, 0])
+    await ui.getByRole('button', { name: /^Undo / }).click()
+    assert.deepEqual(await trigger(), [-36, 40, -36])
+    await ui.getByRole('button', { name: /^Redo / }).click()
+    assert.deepEqual(await trigger(), [0, 120, 0])
+    // The same slot can be re-used for a fresh visit.
+    await ui.evaluate(el => { el.owner.token = {}; el.requestUpdate() })
+    assert.ok(await button(page, 'Undo').isDisabled())
     for (const [name, prefix, key, source, owner, amount] of [
       ['Green Counterpoint', 'green', 'audioSynth', 'Pattern trigger', 'Tiny Acid', '+24%'],
       ['The Blue Tributary', 'blue', 'audioSpread', 'Pigment trigger', 'Grains', '+22%'],

@@ -27,12 +27,13 @@ export abstract class RouteEditor extends SettingsPanel {
   }
   declare paused: boolean
   declare playing: boolean
-  declare owner?: object
+  declare owner?: object & { token?: object | undefined; settings?: Settings }
   declare protected detail: boolean
   declare protected version: number
   protected chain?: Sidechain
   protected editor = editorState()
   private applying = false
+  private editing?: object
   /** What the last undo or redo here left on screen. */
   private restored?: Settings
   protected get targets() { return this.renderRoot.querySelector<InputTargets>('input-targets') }
@@ -44,20 +45,28 @@ export abstract class RouteEditor extends SettingsPanel {
     this.addEventListener('keydown', this.keys)
     this.addEventListener('pointerdown', () => this.editor.history.begin(), true)
     this.addEventListener('input-edit', event => {
+      if (this.stale) return
       const { name, patch } = (event as CustomEvent<Edit>).detail
-      this.editor.history.remember(name, this.base, patch)
+      this.editor.history.remember(name, this.historyBase, patch)
       this.write(patch)
+      this.editor.history.accept(this.historyBase)
     })
     this.addEventListener('tune', event => {
       if (this.applying || !this.chain) return
+      if (this.stale) return event.stopPropagation()
       const patch = (event as CustomEvent<Partial<Settings>>).detail
       const keys = Object.keys(patch)
       const label = keys.length === 1 ? settingLabel(keys[0] as Field) : this.editName
-      this.editor.history.remember(label, this.base, patch)
+      this.editor.history.remember(label, this.historyBase, patch)
       this.requestUpdate()
     })
   }
   protected get base() { return this.chain?.base?.() ?? this.settings }
+  // A deck can keep showing its old scene while the chosen one loads.
+  // Sens0R's displayed frame can also lag a synchronous edit by one render.
+  private get historyBase() { return this.owner?.settings ?? this.chain?.base?.() ?? this.base }
+  private get visit() { return this.owner?.token ?? this.owner ?? this }
+  private get stale() { return this.editing && this.editing !== this.visit }
   private release = () => this.editor.history.end()
   protected connection = () => this.refresh()
   protected refresh = () => { this.version++ }
@@ -82,15 +91,17 @@ export abstract class RouteEditor extends SettingsPanel {
     super.disconnectedCallback()
   }
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('owner')) {
+    if (changes.has('owner') || this.editing !== this.visit) {
       this.release()
-      const owner = this.owner ?? this
+      const owner = this.editing = this.visit
+      delete this.restored
       const tools = editors.get(owner) ?? new Map()
       this.editor = tools.get(this.localName) ?? editorState()
       tools.set(this.localName, this.editor)
       editors.set(owner, tools)
       this.detail = false
     }
+    this.editor.history.accept(this.historyBase)
   }
   protected escape() { return false }
   private write(patch: Partial<Settings>) {
@@ -101,14 +112,15 @@ export abstract class RouteEditor extends SettingsPanel {
   }
   /** A conflicting local undo still consumes its shortcut. Do not undo a global edit too. */
   private restore(redo: boolean) {
-    const { base } = this
+    if (this.stale) return true
+    const base = this.historyBase
     const patch = this.editor.history.restore(base, redo)
     this.requestUpdate()
     if (!patch) return false
     const changes = (Object.keys(patch) as (keyof Settings)[]).some((key) => patch[key] !== base[key])
     if (changes) {
       this.write(patch)
-      this.restored = this.base
+      this.restored = this.historyBase
     }
     return true
   }
@@ -125,7 +137,7 @@ export abstract class RouteEditor extends SettingsPanel {
       const redo = e.shiftKey || e.key.toLowerCase() === 'y'
       // With nothing to restore here the key is for the whole app. Right after
       // the last restore it is not, as that would turn the change round again.
-      if (!this.restore(redo) && this.base !== this.restored) {
+      if (!this.restore(redo) && this.historyBase !== this.restored) {
         // The app says what it undoes.
         this.editor.history.notice = ''
         return
