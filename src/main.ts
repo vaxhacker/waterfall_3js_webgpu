@@ -1458,7 +1458,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const moves = !!this.tour && this.glides.lasting
     if (this.tour) {
       if (this.macrosPlay) {
-        this.lab.settings = this.settled(this.lab.settings)
+        const base = this.lab.settings
+        this.lab.settings = this.settled(base)
+        this.drivers.stopped(base, this.lab.settings)
         this.lab.invalidate()
       }
       this.tour = null
@@ -1509,15 +1511,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!this.macrosPlay) return settings
     let held = this.drivers.above('tour')
     if (first && held) held = new Map([...held].map(([key, { before }]) => [key, { valueIn: before, before }]))
-    const next = settleTourMacros(settings, this.lab.sim.signalTime, this.lab.chain, held)
-    this.spareHeld(held, settings, next)
-    return next
+    return settleTourMacros(settings, this.lab.sim.signalTime, this.lab.chain, held)
   }
-  /** Macros leave alone what someone stronger holds: the hand, and for those of
-   * the tour a glide as well. */
-  private spareHeld(stronger: ReadonlyMap<Parameter, Held> | undefined, base: Settings, next: Settings, patch: Partial<Settings> = {}) {
-    for (const [key, held] of stronger ?? [])
-      if (patch[key] === undefined && next[key] !== base[key]) next[key] = held.valueIn(base)
+  /** An indirect edit leaves a held control's saved value alone. Only a
+   * tour settling a fader commits its contribution at the press. */
+  private spareHeld(stronger: ReadonlyMap<Parameter, Held> | undefined, base: Settings, next: Settings, patch: Partial<Settings>) {
+    for (const key of stronger?.keys() ?? [])
+      if (patch[key] === undefined && next[key] !== base[key]) next[key] = base[key]
   }
   /** What the history compares after every update. */
   get edited(): EditedScene {
@@ -2816,10 +2816,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     levelsTaken(patch, sceneToken(this.sceneOwner))
     const base = this.editable
     // The tour plays these faders with LFOs. They stop for one that is taken.
-    const performed = this.macrosPlay ? performMacros(base, patch, this.lab.sim.signalTime, this.lab.chain) : undefined
-    const next = performed ?? applyPatch(base, patch, held)
+    const performed = this.macrosPlay ? performMacros(base, patch, this.lab.sim.signalTime, this.lab.chain, held) : undefined
+    if (performed) {
+      this.setEdited(performed, set)
+      this.drivers.stopped(base, performed)
+      return
+    }
+    const next = applyPatch(base, patch, held)
     this.spareHeld(held, base, next, patch)
-    if (performed) return this.setEdited(next, set)
     this.applyEdit(base, next, patch, set)
     const { active } = this.track
     const loaded = active ? base : this.loadedScenes.known(this.sceneOwner)

@@ -106,12 +106,13 @@ export const macroTour: Tour = {
 
 // Hand control back for this play of the cue only. Faders are edited
 // independently, so direct routes on individual children remain active.
-export function performMacros(base: Settings, patch: Partial<Settings>, time: number, input: ChainSignal) {
+export function performMacros(base: Settings, patch: Partial<Settings>, time: number, input: ChainSignal,
+  held = typeof input === 'number' ? undefined : input.held?.()) {
   const names = Object.keys(patch)
   const keys = names.filter(isMacro)
   // The look of the panel moves nothing, so the tour goes on under it.
   if (!names.length || names.some(key => !isMacro(key) && key !== 'macroLook')) return
-  return takeMacros(base, keys, patch, time, input, typeof input === 'number' ? undefined : input.held?.())
+  return takeMacros(base, keys, patch, time, input, held)
 }
 
 function takeMacros(base: Settings, keys: MacroKey[], patch: Partial<Settings>, time: number,
@@ -126,7 +127,25 @@ function takeMacros(base: Settings, keys: MacroKey[], patch: Partial<Settings>, 
     delete routeRanges[key]
     delete chainLanes[key]
   }
-  const next = applyPatch(base, patch, held)
+  // Commit the press before any routes that will keep playing. Name the
+  // affected controls in the same edit so their pivots settle there too.
+  const positions = held?.size ? { ...patch } : patch
+  if (held?.size) {
+    const bank = macros(base)
+    const take = (key: Parameter, stopping: boolean) => {
+      const hand = held.get(key)
+      if (hand) positions[key] = stopping ? hand.valueIn(base, true) : base[key]
+    }
+    for (const key of keys) {
+      const stopping = !!base.routes[key]
+      const slot = bank[macroKeys.indexOf(key)]
+      for (const target of slot?.targets ?? []) {
+        take(target.key, stopping)
+        if (target.key === base.octopus.source) for (const arm of base.octopus.targets) take(arm.key, stopping)
+      }
+    }
+  }
+  const next = applyPatch(base, positions, held)
   return retune(base, { ...next, routes, routeAmounts, routeRanges, chainLanes }, time, input)
 }
 
@@ -139,21 +158,5 @@ export function settleTourMacros(base: Settings, time: number, input: ChainSigna
   const live = modulate(base, time, input)
   const positions: Partial<Settings> = {}
   for (const key of keys) positions[key] = held?.get(key)?.valueIn(base) ?? live[key]
-  // Only a stop commits a held reading. Name the affected controls in
-  // the same edit so their macro and arm pivots settle at that position.
-  if (held?.size) {
-    const bank = macros(base)
-    const take = (key: Parameter) => {
-      const hand = held.get(key)
-      if (hand) positions[key] = hand.valueIn(base)
-    }
-    for (const key of keys) {
-      const slot = bank[macroKeys.indexOf(key)]
-      for (const target of slot?.targets ?? []) {
-        take(target.key)
-        if (target.key === base.octopus.source) for (const arm of base.octopus.targets) take(arm.key)
-      }
-    }
-  }
   return takeMacros(base, keys, positions, time, input, held)
 }

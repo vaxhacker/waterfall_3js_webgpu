@@ -1,6 +1,6 @@
 import { playOctopus } from './octopus'
 import { modulationClocks as internal } from './setting-options'
-import type { GrainScore } from './grain-score'
+import { grainSource, type GrainScore } from './grain-score'
 import { drumVelocityKeys } from './break-score'
 import { bindWorks } from './headworks'
 import { worksRunning } from './headworks-design'
@@ -223,6 +223,20 @@ const scoreInputs = new Set<Parameter>([
   'audioBreakKick', 'audioBreakSnare', 'audioBreakHats', 'audioBreakFall', ...drumVelocityKeys,
 ])
 
+// The scores share the audio clock. Neither can supply a new tempo to
+// itself in the same sample. A one-way connection between their other
+// controls can follow the played score, including an upstream arm.
+const grain = 1, drums = 2
+const grainControls = new Set<Parameter>(grainInputs)
+const family = (key: Parameter) => key === 'audioTempo' ? grain | drums
+  : grainControls.has(key) ? grain : scoreInputs.has(key) ? drums : 0
+function listensTo(base: Settings, key: Parameter) {
+  const lane = base.chainLanes[key]
+  if (!lane || !(base.routes[key]! & 16) || !scoreSource(lane)) return 0
+  return grainSource(lane) ? grain : drums
+}
+const crossing = (from: number, into: number) => into && !(from & into) ? from : 0
+
 interface MasterRoute {
   key: MacroKey
   targets: MacroTarget[]
@@ -237,15 +251,62 @@ function masters() {
 const noMasters = masters()
 const noLinks = new Set<Parameter>()
 
+interface Arms {
+  input: Parameter[]
+  score: Parameter[]
+  figure: MacroTarget[]
+  controls: MacroTarget[]
+}
+
+// A cycle in either score reads the written controls as before. With
+// exactly one upstream score, defer its followers until that score has
+// settled. Keep the order master → arm → direct route on a shared target.
+function sequenceScores(base: Settings, upstream: number, early: ReturnType<typeof masters>,
+  score: Parameter[], arms: Arms | undefined, clocks: ReturnType<typeof masters>) {
+  const afterArms = !!arms?.figure.some(t => family(t.key) & upstream)
+  const late = masters()
+  const pending = new Set<Parameter>()
+  for (const route of early.routes) {
+    const { key, targets } = route
+    if (listensTo(base, key) !== upstream || clocks.keys.includes(key) ||
+      targets.some(t => family(t.key) & upstream || (afterArms && t.key === base.octopus.source))) continue
+    late.keys.push(key)
+    late.routes.push(route)
+    for (const t of targets) pending.add(t.key)
+  }
+  if (late.keys.length) {
+    early.keys = early.keys.filter(key => !late.keys.includes(key))
+    early.routes = early.routes.filter(route => !late.keys.includes(route.key))
+  }
+  const written: Parameter[] = [], played: Parameter[] = [], armReads: Parameter[] = []
+  const take = (keys: Parameter[], reads: Parameter[], deferChildren = true) => {
+    for (let i = keys.length - 1; i >= 0; i--) {
+      const key = keys[i]!
+      if (crossing(listensTo(base, key), family(key)) === upstream) reads.push(key)
+      else if (deferChildren && pending.has(key)) written.push(key)
+      else continue
+      keys.splice(i, 1)
+    }
+  }
+  take(score, played)
+  let figure: MacroTarget[] = []
+  if (arms) {
+    // Only an arm downstream of a deferred fader needs to wait for it.
+    if (afterArms && pending.size) {
+      figure = arms.figure.filter(t => pending.has(t.key))
+      arms.figure = arms.figure.filter(t => !pending.has(t.key))
+    }
+    take(arms.score, afterArms ? played : armReads, afterArms)
+  }
+  return { afterArms, late, written, played, figure, armReads }
+}
+
 function routesFor(base: Settings, keys: Parameter[]) {
   const { source, targets } = base.octopus
   const routed = keys.some(isMacro) ? routedMacros(base) : undefined
   const linked = routed || targets.length ? new Set<Parameter>() : noLinks
   const feedback: Parameter[] = [], score: Parameter[] = [], direct: Parameter[] = []
-  const arms = targets.length ? {
-    input: [] as Parameter[], score: [] as Parameter[],
-    figure: [] as MacroTarget[], controls: [] as MacroTarget[],
-  } : undefined
+  const arms: Arms | undefined = targets.length ? { input: [], score: [], figure: [], controls: [] } : undefined
   if (arms) for (const target of targets) {
     linked.add(target.key)
     if (scoreInputs.has(target.key)) arms.figure.push(target)
@@ -253,9 +314,11 @@ function routesFor(base: Settings, keys: Parameter[]) {
   }
   const clocks = routed ? masters() : noMasters, early = routed ? masters() : noMasters
   const driver = routed && arms ? masters() : noMasters, followers = routed ? masters() : noMasters
-  let timed = false, timedClock = false
+  let timed = false, timedClock = false, upstream = 0, feedsInput = 0
   for (const key of keys) {
-    const follows = !!((base.routes[key]! & 16) && scoreSource(base.chainLanes[key] ?? 0))
+    const lane = listensTo(base, key)
+    const follows = !!lane
+    if (lane && arms && key === source) feedsInput |= lane
     timed ||= follows
     if (routed && isMacro(key)) {
       // A saved route can outlive an optional fader on another A/B deck.
@@ -267,6 +330,10 @@ function routesFor(base: Settings, keys: Parameter[]) {
         clocks.keys.push(key)
         clocks.routes.push({ key, targets: clock })
       }
+      if (lane && !clock.length) for (const target of fields) {
+        upstream |= crossing(lane, family(target.key))
+        if (arms && target.key === source) feedsInput |= lane
+      }
       const group = !follows || clock.length || fields.some(t => scoreInputs.has(t.key)) ? early
         : arms && fields.some(t => t.key === source) ? driver : followers
       group.keys.push(key)
@@ -274,11 +341,20 @@ function routesFor(base: Settings, keys: Parameter[]) {
     } else if (internal.has(key)) {
       timedClock ||= follows
       feedback.push(key)
-    } else if (scoreInputs.has(key)) (arms && arms.figure.some(t => t.key === key) ? arms.score : score).push(key)
-    else if (arms && key === source) arms.input.push(key)
+    } else if (scoreInputs.has(key)) {
+      if (lane) upstream |= crossing(lane, family(key))
+      const group = arms && arms.figure.some(t => t.key === key) ? arms.score : score
+      group.push(key)
+    } else if (arms && key === source) arms.input.push(key)
     else direct.push(key)
   }
-  return { timed, timedClock, feedback, clocks, early, driver, followers, score, direct, linked, arms }
+  if (upstream && arms) {
+    // The return path can be indirect, through the input and an arm.
+    const reverse = (feedsInput | family(source)) & ~upstream
+    if (reverse && arms.figure.some(t => family(t.key) & upstream)) upstream |= reverse
+  }
+  const cross = upstream && upstream !== (grain | drums) ? sequenceScores(base, upstream, early, score, arms, clocks) : undefined
+  return { timed, timedClock, feedback, clocks, early, driver, followers, score, direct, linked, arms, cross }
 }
 
 function feedsBack(base: Settings, key: string) {
@@ -341,13 +417,13 @@ export function ownPace(base: Settings, clock: LfoClock, t: number): LfoClock {
 
 function sample(
   base: Settings, t: number, plan: ReturnType<typeof routesFor>, input: ChainSignal = 0,
-  out = copySettings(base), pace = running, clockOnly = false, transportTime = t,
+  out = copySettings(base), pace = running, clockOnly = false, transportOffset?: number | null,
 ) {
   const held = typeof input === 'number' ? undefined : input.held?.()
   // What someone holds stands still before a macro passes it on or an LFO
   // runs at it. So their targets do not jump when it is taken.
   const keepHeld = () => { if (held) for (const [key, setting] of held) out[key] = setting.valueIn(base) }
-  const { feedback, clocks, early, driver, followers, score, direct, linked, arms } = plan
+  const { feedback, clocks, early, driver, followers, score, direct, linked, arms, cross } = plan
   const { source, targets } = base.octopus
   if (arms) {
     // Clear a released hand and last tick's output on a reused frame.
@@ -356,8 +432,9 @@ function sample(
   }
   // Every follower in one sample hears the same transport position.
   const timed = clockOnly ? plan.timedClock : plan.timed
-  const current = timed && typeof input !== 'number' ? input.readTick?.() : undefined
-  const step = Number.isFinite(current) ? current : undefined
+  const current = timed && transportOffset === undefined && typeof input !== 'number' ? input.readTick?.() : undefined
+  const step = typeof transportOffset === 'number' ? transportOffset + t * base.audioTempo / 15
+    : Number.isFinite(current) ? current : undefined
   const run = (group: ReturnType<typeof masters>, signals: number[], time: number, tick: number | undefined, scene = base) => {
     if (!group.keys.length) return
     apply(base, out, group.keys, signals, input, time, tick, undefined, scene)
@@ -368,7 +445,7 @@ function sample(
   // Walk the score at the start of each interval, including during catch-up.
   // During a multi-tick advance the live audio clock is already at the
   // end of the frame. Keep that anchor fixed while walking earlier ticks.
-  const offset = step === undefined ? undefined : step - transportTime * base.audioTempo / 15
+  const offset = transportOffset ?? (step === undefined ? undefined : step - t * base.audioTempo / 15)
   const feedbackAt = (clock: LfoClock) => {
     const tick = offset === undefined ? undefined : offset + clock.time * base.audioTempo / 15
     run(clocks, clock.signals, clock.time, tick)
@@ -423,6 +500,14 @@ function sample(
   if (score.length) apply(base, out, score, signals, input, t, step, linked)
   keepHeld()
   let beforePicture: number | undefined
+  const followScore = cross && (() => {
+    run(cross.late, signals, t, step, out)
+    if (cross.figure.length) playOctopus(base, out, linked, cross.figure, beforePicture)
+    if (cross.written.length) apply(base, out, cross.written, signals, input, t, step, linked)
+    if (cross.played.length) apply(base, out, cross.played, signals, input, t, step, linked, out)
+    keepHeld()
+  })
+  if (followScore && !cross?.afterArms) followScore()
   if (arms) {
     // A score feeding the input observes the pattern before the arms
     // change it. A follower downstream of an arm hears the new pattern.
@@ -432,7 +517,9 @@ function sample(
     beforePicture = holdInput(out, base, held?.get(source), beforePicture)
     playOctopus(base, out, linked, arms.figure, beforePicture)
     if (arms.score.length) apply(base, out, arms.score, signals, input, t, step, linked)
+    if (cross?.armReads.length) apply(base, out, cross.armReads, signals, input, t, step, linked, out)
     keepHeld()
+    if (cross?.afterArms) followScore?.()
   }
   run(followers, signals, t, step, out)
   if (arms) playOctopus(base, out, linked, arms.controls, beforePicture)
@@ -526,9 +613,8 @@ export function advanceLive(
   detector?: ChainDetector,
 ) {
   if (sim.paused || seconds <= 0) return 0
-  first ??= renderSettings(base, sim, detector)
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length) return sim.advance(seconds, first)
+  if (!keys.length) return sim.advance(seconds, first ?? renderSettings(base, sim, detector))
   const origin = base.lfoClock.time <= sim.signalTime + 1e-10 ? base.lfoClock.time : 0
   const end = sim.signalTime + Math.min(seconds, 0.1)
   let tick = Math.floor((sim.signalTime - origin) * samples + 1e-8)
@@ -539,21 +625,26 @@ export function advanceLive(
   // Share only within this advance. The next edit or deck can replace
   // any route, score lane, automatic macro bank or arm.
   let plan: ReturnType<typeof routesFor> | undefined
+  // The rendered preview samples the live audio clock at the end of the
+  // frame. Reconstruct the earlier score positions, including interval
+  // zero. Read once even when the sound clock is currently unavailable.
+  const now = detector?.readTick && keys.some(key => listensTo(base, key)) ? detector.readTick() : undefined
+  const offset = now !== undefined && Number.isFinite(now) ? now - end * base.audioTempo / 15 : null
   const start = sim.signalTime
   while (end - sim.signalTime > 1e-12) {
     const t = origin + tick / samples
     tick++
     const dt = Math.min(end, origin + tick / samples) - sim.signalTime
-    if (Math.abs(t - start) < 1e-10) steps += sim.advance(dt, first)
+    if (first && offset === null && Math.abs(t - start) < 1e-10) steps += sim.advance(dt, first)
     else {
       plan ??= routesFor(base, keys)
-      frame = sample(base, t, plan, detector, frame ?? draftFrame(base), running, false, end)
+      frame = sample(base, t, plan, detector, frame ?? draftFrame(base), running, false, offset)
       steps += sim.advance(dt, frameAir(frame, sim))
     }
   }
   // Complete the last control interval with the detector that actually
   // sounded during it. A save or device disconnect can follow immediately.
-  if (detector && keys.some((key) => feedsBack(base, key)))
-    sample(base, sim.signalTime, plan ?? routesFor(base, keys), detector, frame ?? draftFrame(base), running, true)
+  if (detector && (plan ? plan.feedback.length || plan.clocks.keys.length : keys.some(key => feedsBack(base, key))))
+    sample(base, sim.signalTime, plan ?? routesFor(base, keys), detector, frame ?? draftFrame(base), running, true, offset)
   return steps
 }

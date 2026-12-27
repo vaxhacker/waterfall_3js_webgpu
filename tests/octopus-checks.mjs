@@ -272,6 +272,88 @@ export function octopusChecks(m) {
     }
   })
 
+  const scores = () => ({
+    ...plain(), audioTempo: 120, audioGrainFigure: 0, audioGrainStride: 1, mist: 0, macro1: 0,
+    audioBreakPattern: 0, audioBreakKick: 100, audioBreakShift: 0, audioBreakVelocity1: 100, audioBreakFall: 100,
+    shapeA: 'Square', phaseA: 0, depthA: 100, envelopeA: false, lfoClock: m.initialClock,
+  })
+
+  test('a kick closed by an arm leaves the grain figure alone, through a route or a master', () => {
+    const start = connect(scores(), 'audioBreakKick')
+    const closed = applyPatch(start, editArm(start, 'audioBreakKick', { ...start.octopus.targets[0], high: 0 }))
+    for (const key of ['audioGrainFigure', 'macro1']) {
+      const s = {
+        ...closed, macroMap: bank([{ ...dial, key: 'audioGrainFigure', at: 0, home: 0, high: 1 }]),
+        chainLanes: { [key]: 30, mist: 23 }, routeAmounts: { mist: { 16: .5 }, audioGrainFigure: { 16: .2 } },
+      }
+      for (const routes of [{ [key]: 16, mist: 16, octopusInput: 1 }, { octopusInput: 1, mist: 16, [key]: 16 }]) {
+        const frame = modulate({ ...s, routes }, 0)
+        assert.deepEqual([frame.audioBreakKick, frame.audioGrainFigure, frame.mist], [0, 0, 50])
+        const held = modulate({ ...s, routes }, 0, { held: () => new Map([['audioBreakKick', { valueIn: () => 100 }]]) })
+        assert.deepEqual([held.audioBreakKick, held.audioGrainFigure, held.mist], [100, 1, 79])
+      }
+    }
+  })
+
+  test('a deferred master still precedes an overlapping arm and the figure’s own LFO', () => {
+    let start = connect(scores(), 'audioBreakKick', 'audioGrainFigure')
+    for (const [i, high] of [0, 2].entries()) {
+      const target = start.octopus.targets[i]
+      start = applyPatch(start, editArm(start, target.key, { ...target, high }))
+    }
+    const s = {
+      ...start, macroMap: bank([{ ...dial, key: 'audioGrainFigure', at: 0, home: 0, high: 1 }]),
+      routes: { audioGrainFigure: 1, macro1: 16, octopusInput: 1, mist: 16 },
+      chainLanes: { macro1: 30, mist: 23 }, routeAmounts: { audioGrainFigure: { 1: .2 }, mist: { 16: .5 } },
+    }
+    const live = modulate(s, 0)
+    // The closed kick puts the macro at zero. The arm selects figure
+    // two, then the direct route adds one. Figure three opens at −12.
+    assert.deepEqual([live.macro1, live.audioGrainFigure, live.mist], [0, 3, 0])
+  })
+
+  test('grain pitch can drive the kit, but a reciprocal pair reads the two written scores', () => {
+    const base = scores()
+    const open = modulate({
+      ...base, audioBreakKick: 0, routes: { mist: 16, audioBreakKick: 16, audioGrainFigure: 1 },
+      chainLanes: { audioBreakKick: 23, mist: 30 }, routeAmounts: { audioGrainFigure: { 1: .2 }, mist: { 16: .5 } },
+    }, 0)
+    // Figure one starts seven semitones up. Its pitch lane is 19/24.
+    assert.deepEqual([open.audioGrainFigure, open.audioBreakKick, open.mist], [1, 95, 95])
+    for (const routes of [{ audioGrainFigure: 16, audioBreakKick: 16 }, { audioBreakKick: 16, audioGrainFigure: 16 }]) {
+      const live = modulate({
+        ...base, routes, chainLanes: { audioGrainFigure: 30, audioBreakKick: 23 },
+        routeAmounts: { audioGrainFigure: { 16: .12 }, audioBreakKick: { 16: -.5 } },
+      }, 0)
+      assert.deepEqual([live.audioGrainFigure, live.audioBreakKick], [1, 70])
+    }
+  })
+
+  test('a delayed frame walks direct and macro score followers from the first interval', () => {
+    const s = {
+      ...scores(), spray: 0, macroMap: bank([{ ...dial, key: 'mist', at: 0, home: 0 }]),
+      routes: { spray: 16, macro1: 16 }, chainLanes: { spray: 30, macro1: 30 }, routeAmounts: { spray: { 16: .5 } },
+    }
+    const trace = (first, input) => {
+      const values = []
+      const sim = { time: 0, signalTime: 0, advance(dt, frame) {
+        values.push([frame.spray, frame.mist])
+        this.time += dt
+        this.signalTime += dt
+        return 1
+      } }
+      m.advanceLive(sim, .1, s, first, input)
+      return values
+    }
+    let reads = 0
+    const end = modulate(s, .1)
+    const heard = trace(end, { readTick: () => { reads++; return .8 } })
+    assert.equal(reads, 1)
+    assert.deepEqual(heard[0], [100, 100])
+    assert.ok(heard.at(-1)[0] < 5)
+    assert.deepEqual(heard, trace())
+  })
+
   test('a drum or grain lane clocking an LFO integrates every interval, including a single late frame', () => {
     for (const lane of [23, 30]) {
       const patch = {

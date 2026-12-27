@@ -520,22 +520,30 @@ test('holding a picture input keeps the other oscillators at their pressed posit
   assert.ok(m.modulate(later, 0, input).audioTempo < s.audioTempo)
 })
 
-test('stopping a macro tour settles a held Octopus arm without a jump on release', () => {
+function playingInput() {
   const dial = { key: 'octopusInput', low: 0, high: 100, at: 50, home: 50, curve: 1 }
-  const source = {
+  return {
     ...m.preset(0), ...bare, mist: 60, macro1: 50, octopusInput: 50,
     macroMap: m.macroKeys.map((label, i) => ({ label, targets: i ? [] : [dial] })),
     routes: { macro1: 1 }, shapeA: 'Square', depthA: 100, phaseA: 0, syncA: false, envelopeA: false, rateA: 1,
   }
+}
+
+function playOnce(settings) {
+  const cue = { ...stops('Cut').cues[0], settings }
+  return start({ ...m.macroTour, loop: false, cues: [cue] })
+}
+
+test('stopping a macro tour settles a held Octopus arm without a jump on release', () => {
+  const source = playingInput()
   const settings = m.applyPatch(source, m.addArm(source, 'mist'))
   for (const finish of [false, true]) {
-    const cue = { ...stops('Cut').cues[0], settings }
-    const app = start({ ...m.macroTour, loop: false, cues: [cue] })
+    const app = playOnce(settings)
     app.run(.2)
     const hand = app.grab('mist')
     const held = app.swung.mist
     assert.ok(held > settings.mist)
-    if (finish) app.run(cue.hold)
+    if (finish) app.run(4)
     else {
       app.run(.5)
       app.shell.stopTour()
@@ -548,6 +556,72 @@ test('stopping a macro tour settles a held Octopus arm without a jump on release
     const other = m.applyPatch(app.base, { octopusInput: 50 })
     assert.equal(m.applyPatch(other, { octopusInput: app.base.octopusInput }).mist, held)
   }
+})
+
+test('a surviving LFO is heard once across Stop, completion and a manual fader takeover', () => {
+  for (const how of ['stop', 'finish', 'take']) for (const arm of [false, true]) for (const amount of [.1, .5]) {
+    const source = {
+      ...playingInput(), routes: { macro1: 1, mist: 2 }, routeAmounts: { mist: { 2: amount } },
+      shapeB: 'Square', depthB: 100, phaseB: 0, syncB: false, envelopeB: false, rateB: .05,
+    }
+    if (!arm) source.macroMap[0].targets = [{ key: 'mist', low: 0, high: 124, at: 50, home: 60, curve: 1 }]
+    const settings = arm ? m.applyPatch(source, m.addArm(source, 'mist')) : source
+    const app = playOnce(settings)
+    app.run(.2)
+    const hand = app.grab('mist')
+    const pressed = Math.min(200, 124 + 200 * amount)
+    assert.equal(app.swung.mist, pressed)
+    app.run(.5) // A has reversed. B still points up.
+    if (how === 'take') app.tune({ macro1: 75 })
+    else if (how === 'finish') app.run(4)
+    else app.shell.stopTour()
+    assert.equal(app.base.routes.macro1, undefined)
+    assert.equal(app.base.routes.mist, 2)
+    assert.equal(app.base.mist, 124, 'only the fader contribution was committed, even when the sum clipped')
+    assert.equal(app.swung.mist, pressed, 'the hand keeps the final reading')
+    hand.release()
+    assert.equal(app.swung.mist, pressed, 'the route resumes once')
+    assert.equal(m.modulate({ ...app.base, phaseB: 180 }, app.lab.sim.signalTime).mist, 124 - 200 * amount)
+    assert.equal(settings.mist, 60)
+  }
+})
+
+test('a held input settles before its picture route, keeping restricted arms clean', () => {
+  for (const amount of [.25, -.25]) {
+    const source = {
+      ...playingInput(), audioTempo: 100, depthA: 25, routes: { macro1: 1, octopusInput: 16 },
+      chainLanes: { octopusInput: 33 }, routeAmounts: { octopusInput: { 16: amount } },
+    }
+    const settings = m.applyPatch(source, m.addArm(source, 'audioTempo'))
+    const app = playOnce(settings)
+    app.lab.chain.lane = id => id === 33 ? 1 : 0
+    app.run(.2)
+    const hand = app.grab('octopusInput')
+    const tempo = m.applyPatch(settings, { octopusInput: 75 }).audioTempo
+    const pressed = 75 + 100 * amount
+    assert.ok(tempo > 100)
+    assert.deepEqual([app.swung.octopusInput, app.swung.audioTempo], [pressed, tempo])
+    app.run(.5)
+    app.shell.stopTour()
+    assert.deepEqual([app.base.octopusInput, app.base.audioTempo], [75, tempo])
+    assert.deepEqual([app.swung.octopusInput, app.swung.audioTempo], [pressed, tempo])
+    hand.release()
+    assert.deepEqual([app.swung.octopusInput, app.swung.audioTempo], [pressed, tempo])
+    app.lab.chain.lane = () => 0
+    assert.deepEqual([app.swung.octopusInput, app.swung.audioTempo], [75, tempo])
+  }
+})
+
+test('an indirect edit preserves the saved value of a held, independently routed child', () => {
+  const source = playingInput()
+  source.macroMap[0].targets = [{ key: 'mist', low: 0, high: 124, at: 50, home: 60, curve: 1 }]
+  const app = start(stops('Cut', { ...source, routes: { mist: 1 }, routeAmounts: { mist: { 1: .1 } } }))
+  app.run(.2)
+  const hand = app.grab('mist')
+  app.tune({ macro1: 100 })
+  assert.deepEqual([app.base.mist, app.swung.mist], [60, 80])
+  hand.release()
+  assert.equal(app.swung.mist, 80)
 })
 
 test('a macro tour that ends or is stopped leaves a held slider where it is', () => {

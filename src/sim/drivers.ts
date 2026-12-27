@@ -1,3 +1,5 @@
+import { isMacro, macroKeys } from './macro-dials'
+import { patchView } from './recipe'
 import type { Parameter, Settings } from './settings'
 
 /** Who moves a setting. Only one of these does at a time, the strongest first.
@@ -34,10 +36,11 @@ export interface SettingHold {
 /** A setting that someone holds. */
 export interface Held {
   /** Its value in this scene. Once it is moved, that is what the scene says and
-   * nothing else. Before that it stands where an LFO had it at the press. */
-  valueIn(scene: Settings): number
+   * nothing else. Before that it stands where an LFO had it at the press.
+   * Settling a fader excludes routes that will keep playing afterward. */
+  valueIn(scene: Settings, settling?: boolean): number
   /** Its value before the first move. */
-  before(scene: Settings): number
+  before(scene: Settings, settling?: boolean): number
   /** The same press before the picture detector, for restricted arms. */
   beforePicture?(scene: Settings): number | undefined
 }
@@ -53,10 +56,22 @@ export function holdInput(frame: Settings, base: Settings, held: Held | undefine
   return clean
 }
 
+// A macro tour removes the fader routes when it stops. A direct route on
+// its child (or on the input of a held arm) keeps playing. Remember the
+// contribution of the faders alone, even when the final reading clips.
+// Replay the edit once on press, without another poll of the input.
+function macroPivot(base: Settings, live: Settings, key: Parameter) {
+  if (isMacro(key) || !(base.routes?.[key] ||
+    (base.octopus?.targets.some(t => t.key === key) && base.routes[base.octopus.source]))) return live[key]
+  const positions: Partial<Settings> = {}
+  for (const fader of macroKeys) if (base.routes[fader]) positions[fader] = live[fader]
+  return Object.keys(positions).length ? patchView(base, positions)[key] : base[key]
+}
+
 /** The settings that are held at this moment. Two controls can hold the same
  * one. It is free when both let go. */
 export class Drivers {
-  private readonly holds = new Map<Hold, { by: Driver; key: Parameter; held: Held }>()
+  private readonly holds = new Map<Hold, { by: Driver; key: Parameter; held: Held; from: number }>()
 
   /** `base` is the scene now, and `live` the same with its LFOs, as on screen. */
   take(by: Driver, { key, hold }: SettingHold, base: Settings, live: Settings) {
@@ -64,15 +79,28 @@ export class Drivers {
       this.holds.delete(hold)
       return
     }
-    const from = base[key], at = live[key]
-    const valueIn = (scene: Settings) => (hold.moved || scene[key] !== from ? scene[key] : at)
-    const before = (scene: Settings) => (scene[key] !== from ? scene[key] : at)
-    const clean = cleanInputs.get(live)
-    const held: Held = { valueIn, before }
-    if (clean !== undefined && key === base.octopus.source) {
-      held.beforePicture = scene => !hold.moved && scene[key] === from && scene.octopus.source === key ? clean : undefined
+    const at = live[key]
+    const pivot = this.above('move')?.get(key)?.valueIn(base, true) ?? macroPivot(base, live, key)
+    const before = (scene: Settings, settling = false): number =>
+      scene[key] !== entry.from ? scene[key] : settling ? pivot : at
+    const held: Held = {
+      before,
+      valueIn: (scene, settling) => hold.moved ? scene[key] : before(scene, settling),
     }
-    this.holds.set(hold, { by, key, held })
+    const entry = { by, key, held, from: base[key] }
+    const clean = cleanInputs.get(live)
+    if (clean !== undefined && key === base.octopus.source) {
+      held.beforePicture = scene => !hold.moved && scene[key] === entry.from && scene.octopus.source === key ? clean : undefined
+    }
+    this.holds.set(hold, entry)
+  }
+  /** Stopping the real tour writes new pivots without moving the hand.
+   * Computing the same scene for undo history must leave the press alone. */
+  stopped(base: Settings, next: Settings) {
+    for (const [hold, entry] of this.holds) {
+      const { key, from } = entry
+      if (!hold.moved && from === base[key] && next[key] === entry.held.before(base, true)) entry.from = next[key]
+    }
   }
   /** What someone stronger holds. */
   above(driver: Driver): ReadonlyMap<Parameter, Held> | undefined {
