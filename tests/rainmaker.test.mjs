@@ -141,3 +141,42 @@ test('fast rocking with a full tube and maximum resonance stays bounded across s
     assert.ok(power(l) > 0.0001 && power(r) > 0.0001, rate)
   }
 })
+
+test('rattle keeps its low and upper noise bands when the output rate changes', () => {
+  function spectrum(rate) {
+    // One quiet pin contact every two packets. Keep the shell off and
+    // measure either side of the pitched tick (2.19–4.60 kHz).
+    const synth = m.rainmakerKernel(rate)
+    const s = { ...base, audioRainmakerBody: 0, audioRainmakerRattle: 30 }
+    const l = new Float32Array(2 * synth.frames), r = new Float32Array(l.length)
+    let hit = true
+    synth.bed.step = (_s, _tempo, _dt, contact) => {
+      if (hit) contact(0, 0.5, 0.01, false)
+      hit = !hit
+    }
+    const bands = [600, 8000].map(hz => [-250, 0, 250].map(offset => 2 * Math.cos(2 * Math.PI * (hz + offset) / rate)))
+    const power = [0, 0]
+    for (let i = 0; i < 512; i++) {
+      synth.render(s, l, r, 0)
+      synth.render(s, l, r, synth.frames)
+      for (const [j, coefficients] of bands.entries()) {
+        for (const c of coefficients) {
+          let a = 0, b = 0
+          for (let k = 0; k < l.length; k++) {
+            const next = l[k] + c * a - b
+            b = a
+            a = next
+          }
+          power[j] += (a * a + b * b - c * a * b) / l.length ** 2
+        }
+      }
+    }
+    return power.map(x => 10 * Math.log10(x))
+  }
+  const reference = spectrum(48000)
+  for (const rate of [32000, 44100, 96000]) {
+    const measured = spectrum(rate)
+    for (const [i, db] of measured.entries())
+      assert.ok(Math.abs(db - reference[i]) < 1.5, `${rate} Hz band ${i}: ${db - reference[i]} dB`)
+  }
+})
