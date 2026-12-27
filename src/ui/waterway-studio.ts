@@ -2,7 +2,7 @@ import { html, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { sceneBase } from '../sim/scene-base'
 import type { Settings } from '../sim/settings'
-import { destinations, entrances, match, rivers, route, routePatch, basinPatch, basinName, type Route } from '../sim/waterway'
+import { destinations, entrances, match, rivers, route, routePatch, basinPatch, basinName, waterwaySettings, type Route } from '../sim/waterway'
 import { emit, SettingsPanel } from './fields'
 import { waterwayMap } from './waterway-map'
 import './scene-glass'
@@ -102,13 +102,15 @@ class WaterwayStudio extends SettingsPanel {
       </header>
       ${waterwayMap(shown)}
       <div class="parts">${parts.map((part, i) => {
+        const field = fields[part]
         const value = part === 'destination' ? basin : part === 'entry' && direct ? 'Scene intake' : current[part]
         const list: readonly string[] = part === 'entry' && r.source === 'Hidden' ? ['Scene intake', ...entrances] : options[part]
         return html`<section role="group" aria-label=${labels[part]}>
           <h2>${labels[part]}</h2>
           <strong>${summary[i]}</strong>
           ${list.map(name => html`<button class="choice" aria-label=${title(name)} aria-pressed=${name === value}
-            data-setting=${name === list[0] ? fields[part] ?? nothing : nothing}
+            data-setting=${name === list[0] ? field ?? nothing : nothing}
+            aria-description=${field ? waterwaySettings.advice[field] : nothing}
             ?data-preview=${plan && summary[i] === title(name) && value !== name}
             @click=${() => {
               if (name === value) this.preview = undefined
