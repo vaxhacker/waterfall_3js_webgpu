@@ -23,15 +23,16 @@ export class GrainStudio extends InstrumentPanel {
   static override properties = { pressed: { state: true } }
   static override styles = [...super.styles, styles]
   declare private pressed: number | undefined
-  private audio?: FallsAudio
+  private fallback?: FallsAudio
+  private get audio() { return this.instrumentAudio ?? this.fallback }
   private release: (() => void) | undefined
   private tap = 0
   private owner: string | number | undefined
 
   override connectedCallback() {
     super.connectedCallback()
-    emit(this, 'get-audio', (audio: FallsAudio) => {
-      this.audio = audio
+    if (!this.instrumentAudio) emit(this, 'get-audio', (audio: FallsAudio) => {
+      this.fallback = audio
       this.requestUpdate()
     })
     window.addEventListener('blur', this.stop)
@@ -39,7 +40,7 @@ export class GrainStudio extends InstrumentPanel {
   }
   override disconnectedCallback() {
     this.stop()
-    delete this.audio
+    delete this.fallback
     window.removeEventListener('blur', this.stop)
     document.removeEventListener('visibilitychange', this.stop)
     super.disconnectedCallback()
@@ -48,7 +49,7 @@ export class GrainStudio extends InstrumentPanel {
     return this.running && this.settings.audioGrains > 0 && !!this.audio?.holdGrain
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('scene') || !this.playable) this.stop()
+    if (changed.has('scene') || changed.has('instrumentAudio') || !this.playable) this.stop()
   }
   private stop = () => {
     clearTimeout(this.tap)

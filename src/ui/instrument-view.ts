@@ -12,6 +12,7 @@ import type { EditedScene, Sessions } from './edit-history-controller'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import type { PoolFeed } from '../gpu/pool-monitor'
+import type { SceneSlot } from '../sim/crossfader'
 import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
@@ -37,6 +38,7 @@ import type { SphereFeed } from './spheres-layout'
  * audio deck and keep running when a window closes or a view is folded. */
 export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
+    deck: { attribute: false },
     lispHost: { attribute: false },
     loupe: { attribute: false },
     history: { attribute: false }, sessions: { attribute: false }, moving: {},
@@ -72,6 +74,7 @@ export class InstrumentView extends AudioPanel {
     broadcast: { attribute: false },
     missing: { state: true },
   }
+  declare deck?: SceneSlot
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
   declare lispHost?: import('./lisp-studio').StudioHost
@@ -150,14 +153,17 @@ export class InstrumentView extends AudioPanel {
   private get spec(): InstrumentSpec {
     return instruments[this.app]
   }
+  private get sourceAudio() {
+    return this.deck ? this.audio?.forSlot?.(this.deck) ?? this.audio : this.audio
+  }
   private readonly readVoice = () => {
     const voice = this.spec.monitor ?? this.spec.voice
-    return voice && this.audio?.readVoice(voice)
+    return voice && this.sourceAudio?.readVoice(voice)
   }
   private play(event: CustomEvent<{ note: number; velocity: number }>) {
     const voice = this.spec.voice
     if (this.playing && this.audible && voice)
-      this.audio?.playVoice(voice, event.detail.note, event.detail.velocity)
+      this.sourceAudio?.playVoice(voice, event.detail.note, event.detail.velocity)
   }
   protected override get audioView() {
     return this.spec.bus
@@ -172,10 +178,10 @@ export class InstrumentView extends AudioPanel {
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
       ${this.instrument()}
       ${this.effects.channel(track, {
-        scene: this.owner, sampleRate: this.audio?.sampleRate, reader: this.audio?.meterLevels,
+        scene: this.owner, sampleRate: this.audio?.sampleRate, reader: this.sourceAudio?.meterLevels,
         enabled: this.audible, paused: !this.playing,
       })}
-      ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.audio?.meterLevels)}
+      ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.sourceAudio?.meterLevels)}
     </section>`
   }
   /** Resolve only the inputs the editor declares. A preview can request a
@@ -232,29 +238,29 @@ export class InstrumentView extends AudioPanel {
       .sceneName=${this.sceneName} .running=${this.playing} .readTime=${this.readTime}
       .meters=${this.audible ? this.audio?.meterLevels : undefined} .sampleRate=${this.audio?.sampleRate} .readOpened=${this.readOpened} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
-    if (this.app === 'orbita') return html`<clock-studio .editVisit=${this.owner} .base=${this.base} .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
+    if (this.app === 'orbita') return html`<clock-studio .editVisit=${this.owner} .base=${this.base} .settings=${this.settings} .pins=${this.pins} .audio=${this.sourceAudio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}
-      .scene=${this.owner} .running=${this.playing && this.audible} .readField=${this.audio?.readField}
-      .meterLevels=${this.audio?.meterLevels}></${tag}>`
+      .scene=${this.owner} .running=${this.playing && this.audible} .readField=${this.sourceAudio?.readField}
+      .meterLevels=${this.sourceAudio?.meterLevels}></${tag}>`
     if (this.app === 'chant') return html`<chant-studio .scene=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings}
       .pins=${this.pins} .running=${this.playing && this.audible} .readVoice=${this.readVoice}
       .watchVideo=${this.watchVideo} .camera=${this.rig?.camera}></chant-studio>`
     if (this.app === 'panford') return html`<pan-ford-studio .scene=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings}
       .pins=${this.pins} .running=${this.playing && this.audible}
-      .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.audio?.meterLevels}
-      .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}
-      @begin-voice=${() => { if (this.playing && this.audible) this.audio?.beginVoice('PanFord') }}></pan-ford-studio>`
+      .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.sourceAudio?.meterLevels}
+      .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.sourceAudio?.clearTail()}
+      @begin-voice=${() => { if (this.playing && this.audible) this.sourceAudio?.beginVoice('PanFord') }}></pan-ford-studio>`
     if (this.app === 'interface') return html`<${tag} .editVisit=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}></${tag}>`
     // Scene-wide sound controls (PUREMOODS) request live readings in
     // the registry. Only a channel source uses the strip's live settings.
     if (definition.group !== 'Sound' || !definition.bus) return this.editor(tag, definition.needs)
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && this.audible}
-      .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}
-      .meterLevels=${this.audio?.meterLevels} .base=${this.base ?? this.settings} .scene=${this.owner}
+      .instrumentAudio=${this.sourceAudio} .readTime=${this.readTime} .beatClock=${this.sourceAudio?.readStep} .readTick=${this.sourceAudio?.readTick}
+      .meterLevels=${this.sourceAudio?.meterLevels} .base=${this.base ?? this.settings} .scene=${this.owner}
       .readVoice=${this.readVoice} @instrument-note=${this.play}></${tag}>`
   }
 }

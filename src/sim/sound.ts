@@ -21,6 +21,12 @@ import type { SlideFrame } from './slides'
 import type { Crossfader, SceneSlot } from './crossfader'
 export { createStudio, grainPitch, grainShape, joinLoop } from './sound-studio'
 
+// A source window can inspect and play its own instrument. Output,
+// capture, device startup and master routing stay with the application.
+export type InstrumentAudio = Pick<FallsAudio,
+  'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
+  'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail'>
+
 export class FallsAudio {
   private studio: SoundMixer<AudioContext> | undefined
   constructor(
@@ -44,6 +50,29 @@ export class FallsAudio {
   /** Sound is on, but its output has failed. It is asked for again until it returns. */
   get lost() {
     return this.enabled && !!this.studio && outputFailed(this.studio.ctx)
+  }
+  private readonly instruments = new WeakMap<SceneSlot, InstrumentAudio>()
+  /** The same stable callbacks serve the window and the strip. Resolve the
+   * voice on use so a swap, pause or audio restart never retains a deck. */
+  forSlot(slot?: SceneSlot): InstrumentAudio {
+    if (!slot) return this
+    const saved = this.instruments.get(slot)
+    if (saved) return saved
+    const deck = () => this.state === 'running' ? this.studio?.instrument(slot) : undefined
+    const audio: InstrumentAudio = {
+      readTick: () => deck()?.readTick(),
+      readStep: () => deck()?.readStep() ?? -1,
+      readVoice: id => deck()?.readVoice(id),
+      playVoice: (id, note, velocity) => deck()?.playVoice(id, note, velocity),
+      beginVoice: id => this.beginVoice(id, slot),
+      holdGrain: pitch => this.state === 'running' ? this.studio?.holdGrain(pitch, slot) : undefined,
+      grainMeter: () => deck()?.grainMeter(),
+      readField: () => deck()?.readField(),
+      meterLevels: (id, stage) => id === 'Master' ? this.meterLevels(id, stage) : deck()?.meterLevels(id, stage) ?? noSignal,
+      clearTail: () => this.studio?.instrument(slot)?.clearTail(),
+    }
+    this.instruments.set(slot, audio)
+    return audio
   }
   readonly readVoice = (id: MonitoredVoice) => this.state === 'running' ? this.studio?.readVoice(id) : undefined
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
@@ -97,7 +126,7 @@ export class FallsAudio {
   get sampleRate() {
     return this.studio?.ctx.sampleRate ?? 48000
   }
-  readonly readTick = () => this.state === 'running' ? this.studio?.readTick() : undefined
+  readonly readTick = (surface?: Settings) => this.state === 'running' ? this.studio?.readTick(surface) : undefined
   readonly readStep = () => (this.state === 'running' ? (this.studio?.readStep() ?? -1) : -1)
   get output() {
     return this.studio?.output

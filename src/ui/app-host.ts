@@ -92,7 +92,7 @@ export class AppHost {
     const base = seen?.base ?? inputs.base
     const settings = () => seen ? lab.crossfader ? seen.frame() : seen.live : lab.live
     switch (id) {
-      case 'mixer': return html`<sound-mixer ?preview=${!frame}
+      case 'mixer': return html`<sound-mixer .deck=${lab.crossfader?.active} ?preview=${!frame}
         .base=${base} .scene=${seen?.visit} .settings=${settings()}
         .audioState=${lab.audio.state} .paused=${sim.paused}
         .watchVideo=${frame && !error ? lab.watchVideo : undefined} .rig=${frame ? lab.camera : undefined}
@@ -132,7 +132,7 @@ export class AppHost {
       : frame?.separate || material ? seen.frame() : seen.live
     const dye = frame && needs.includes('dye') ? sim.dye : undefined
     const live = frame?.live
-    return html`<instrument-view ?standalone=${!!frame} .lispHost=${listener} .app=${id}
+    return html`<instrument-view .deck=${lab.crossfader?.active} ?standalone=${!!frame} .lispHost=${listener} .app=${id}
       .doused=${needs.includes('doused') && sim.quench.out}
       .owner=${id === 'sensor' ? seen?.owner : seen?.visit} .editVisit=${seen?.visit}
       .origin=${origin ? frame?.loaded : undefined}

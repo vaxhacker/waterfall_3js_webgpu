@@ -10,6 +10,7 @@ import { resetTape, tapeReturns } from '../sim/tape-design'
 import { insertDefaults, insertOwners, isReturn, trackName, type TrackId } from '../sim/insert-design'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { CameraRig } from '../sim/camera'
+import type { SceneSlot } from '../sim/crossfader'
 import type { FallsAudio } from '../sim/sound'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { emit } from './events'
@@ -57,6 +58,7 @@ const sourceHint = 'Active shows sources above zero and keeps any you select, ed
  * change signal routing, source power or any device setting. */
 export class SoundMixer extends AudioPanel {
   static override properties = {
+    deck: { attribute: false },
     reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
     sampleRate: { type: Number }, watchVideo: { attribute: false }, rig: { attribute: false },
     scene: {attribute:false}, base:{attribute:false},
@@ -64,6 +66,7 @@ export class SoundMixer extends AudioPanel {
     preview: { type: Boolean },
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
+  declare deck?: SceneSlot
   static override styles = [...super.styles, mixerSkin, rackStyles]
   declare reader?: MeterReader
   declare audioState?: FallsAudio['state']
@@ -372,7 +375,7 @@ export class SoundMixer extends AudioPanel {
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
       case 'ReturnReverb':return html`<reverb-device .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
       case 'Source':
-      case 'Sound':return html`<sound-studio .scene=${this.scene} .watchVideo=${this.watchVideo} .rig=${this.rig} .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
+      case 'Sound':return html`<sound-studio .deck=${this.deck} .scene=${this.scene} .watchVideo=${this.watchVideo} .rig=${this.rig} .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
         .enabled=${enabled} .paused=${this.paused} .audio=${this.audio}></sound-studio>`
     }
   }

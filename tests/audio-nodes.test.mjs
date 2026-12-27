@@ -18,7 +18,7 @@ const { outputFiles } = await build({
       export { FallsAudio } from './src/sim/sound'
       export { SoundMixer } from './src/sim/sound-morph'
       export { Crossfader } from './src/sim/crossfader'
-      export { renderSettings } from './src/sim/modulation'
+      export { renderSettings, carryFeedback, modulate } from './src/sim/modulation'
       export { defaults } from './src/sim/settings'
       export const timers = standInTimers`,
     resolveDir: process.cwd(),
@@ -543,6 +543,86 @@ test('PAN•FORD Begin waits for the chosen scene instead of restarting its plac
   const played = restarted()
   assert.equal(played.length, 1)
   assert.ok(played[0] === chosen)
+})
+
+test('a source window owns notes, tail and grain holds on either side of the audio midpoint', t => {
+  const { mixer, run } = desk(t)
+  const sound = { ...m.defaults, ...silent, audioTempo: 80 }
+  const mix = new m.Crossfader({ index: 0, settings: sound }, 1)
+  const a = mix.slot('A'), b = mix.slot('B')
+  b.settings = { ...sound, audioTempo: 146 }
+  mix.seek(.2)
+  const tick = () => run(.08, sound, mix)
+  tick()
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  const onA = audio.forSlot(a), onB = audio.forSlot(b)
+  assert.equal(onB, audio.forSlot(b), 'callbacks survive a settings refresh')
+  const calls = []
+  for (const [name, deck] of [['A', mixer.instrument(a)], ['B', mixer.instrument(b)]]) {
+    deck.playVoice = (_id, note) => calls.push([name, note])
+    deck.clearTail = () => calls.push([name, 'clear'])
+    deck.holdGrain = pitch => {
+      calls.push([name, pitch])
+      return () => calls.push([name, 'stop'])
+    }
+    deck.grainMeter = () => name
+    deck.meterLevels = () => name === 'A' ? [.8, .7] : [.2, .3]
+  }
+  onB.playVoice('PanFord', 52, .8)
+  onB.clearTail()
+  const upA = onA.holdGrain(0), upB = onB.holdGrain(7)
+  mix.seek(.8)
+  tick()
+  mix.swap()
+  tick()
+  onA.playVoice('PanFord', 53, .8)
+  assert.equal(onB.grainMeter(), 'B')
+  assert.deepEqual(onA.meterLevels('Grains'), [.8, .7])
+  assert.deepEqual(onB.meterLevels('Grains'), [.2, .3])
+  upA()
+  mix.choose('A', 2, true) // physical B, old scene visible until arrival
+  const next = audio.forSlot(mix.slot('A'))
+  next.playVoice('PanFord', 54, .8)
+  next.clearTail()
+  onB.playVoice('PanFord', 55, .8)
+  assert.equal(next.holdGrain(12), undefined)
+  tick()
+  upA()
+  upB()
+  assert.deepEqual(calls, [['B', 52], ['B', 'clear'], ['A', 0], ['B', 7],
+    ['A', 53], ['A', 'stop'], ['B', 'stop']])
+})
+
+test('each score follower reads its own played tempo across a swap and a midpoint crossing', t => {
+  const { mixer, run } = desk(t)
+  const slow = { ...m.defaults, ...silent, audioTempo: 72, mist: 0, routes: { mist: 16 },
+    chainLanes: { mist: 22 }, routeAmounts: { mist: { 16: .5 } } }
+  const fast = { ...slow, audioTempo: 144 }
+  const mix = new m.Crossfader({ index: 0, settings: slow }, 1)
+  const a = mix.slot('A'), b = mix.slot('B')
+  b.settings = fast
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  for (const position of [.25, .75, .5]) {
+    mix.seek(position)
+    run(2, slow, mix)
+    const left = audio.forSlot(a).readTick(), right = audio.forSlot(b).readTick()
+    assert.ok(left > 0 && right > left * 1.7, 'the studio clocks run at different tempos')
+    for (const [scene, expected] of [[slow, left], [fast, right]]) {
+      const frame = m.carryFeedback(scene, { ...scene })
+      let read
+      m.modulate(frame, 2, { value: 0, readTick(surface) { return read = audio.readTick(surface) } })
+      assert.equal(read, expected)
+    }
+    assert.equal(audio.readTick(), position > .5 ? right : left)
+  }
+  mix.swap()
+  run(.08, slow, mix)
+  assert.equal(audio.readTick(fast), audio.forSlot(mix.slot('A')).readTick())
+  assert.equal(audio.readTick(slow), audio.forSlot(mix.slot('B')).readTick())
 })
 
 test('a scene is heard at its own pace beside another one, and the arriving one of a tour as it is seen', t => {

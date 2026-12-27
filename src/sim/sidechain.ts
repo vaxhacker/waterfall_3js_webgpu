@@ -284,7 +284,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     private readonly mix: () => AudioNode | undefined,
     readonly base?: () => Settings,
     private readonly arriving?: () => Settings | undefined,
-    readonly readTick: () => number | undefined = () => undefined,
+    readonly readTick: (surface?: Settings) => number | undefined = () => undefined,
   ) {
     super()
   }
