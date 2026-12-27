@@ -29,24 +29,27 @@ export class LensRing {
     private readonly hands: SceneHands,
     private readonly read: () => Settings,
   ) {}
-  private drag?: {
-    id: number; key: Ring; input: HTMLInputElement; x: number; y: number
+  // Each engraved ring can be held independently, including pen and touch.
+  private readonly drags = new Map<Ring, {
+    id: number; input: HTMLInputElement; x: number; y: number
     position: number; restore: Partial<Settings>; last?: number
-  }
+  }>()
   private start(event: PointerEvent, key: Ring, value: number, restore: Partial<Settings>) {
     if (event.button !== 0 || event.ctrlKey) return
     event.preventDefault()
-    if (this.drag || !event.isPrimary) return
+    if (this.drags.has(key) || (!event.isPrimary && event.pointerType !== 'touch')) return
+    for (const drag of this.drags.values()) if (drag.id === event.pointerId) return
     const input = event.currentTarget as HTMLInputElement
     if (!input.clientWidth || !input.clientHeight) return
     input.focus({ preventScroll: true })
-    const drag = this.drag = { id: event.pointerId, key, input, restore, position: position(key, value), x: event.clientX, y: event.clientY }
-    this.gesturesFor(key).capture(event, () => { if (this.drag === drag) this.release(false) })
+    const drag = { id: event.pointerId, input, restore, position: position(key, value), x: event.clientX, y: event.clientY }
+    this.drags.set(key, drag)
+    this.gesturesFor(key).capture(event, () => { if (this.drags.get(key) === drag) this.release(key, false) })
   }
-  private move(event: PointerEvent, manual: number, restore: Partial<Settings>) {
-    const drag = this.drag
+  private move(event: PointerEvent, key: Ring, manual: number, restore: Partial<Settings>) {
+    const drag = this.drags.get(key)
     if (!drag || drag.id !== event.pointerId || drag.input !== event.currentTarget) return
-    const { key, input } = drag
+    const { input } = drag
     if (input.dataset.setting !== key) return
     const [, min, max, step] = controls[key]
     const delta = (event.clientX - drag.x - event.clientY + drag.y) / (event.shiftKey ? 8 : 1)
@@ -71,11 +74,11 @@ export class LensRing {
     this.hands.move(key, drag.last)
     emit(input, 'tune', { [key]: drag.last })
   }
-  private release(cancel: boolean) {
-    const drag = this.drag
+  private release(key: Ring, cancel: boolean) {
+    const drag = this.drags.get(key)
     if (!drag) return
-    delete this.drag
-    const { input, key, id, last, restore } = drag
+    this.drags.delete(key)
+    const { input, id, last, restore } = drag
     if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
     if (last === undefined) return
     this.hands.end(key)
@@ -85,8 +88,9 @@ export class LensRing {
     if (key === 'lensMm' && activeProfile(s) !== 'Original') return
     emit(input, 'tune', restore)
   }
-  private readonly finish = (event: PointerEvent) => {
-    if (this.drag?.id === event.pointerId && event.currentTarget === this.drag.input) this.release(event.type !== 'pointerup')
+  private finish(event: PointerEvent, key: Ring) {
+    const drag = this.drags.get(key)
+    if (drag?.id === event.pointerId && event.currentTarget === drag.input) this.release(key, event.type !== 'pointerup')
   }
   render(key: Ring, value: number, live: number, text: string, note: string, follows: boolean, undo?: Partial<Settings>) {
     const [label, min, max, step] = controls[key]
@@ -104,19 +108,24 @@ export class LensRing {
       <input type="range" data-setting=${key} aria-label=${label} id=${key} aria-valuetext=${text}
         aria-description=${help} data-tip=${help} min=${min} max=${max} step=${step} .value=${String(manual)}
         @pointerdown=${(e: PointerEvent) => this.start(e, key, manual, restore)}
-        @pointermove=${(e: PointerEvent) => this.move(e, manual, restore)} @pointerup=${this.finish} @pointercancel=${this.finish}
-        @lostpointercapture=${this.finish} @keydown=${(e: KeyboardEvent) => {
-          if (this.drag?.input !== e.currentTarget) this.hands.begin(e, key, manual)
+        @pointermove=${(e: PointerEvent) => this.move(e, key, manual, restore)}
+        @pointerup=${(e: PointerEvent) => {
+          this.move(e, key, manual, restore)
+          this.finish(e, key)
+        }}
+        @pointercancel=${(e: PointerEvent) => this.finish(e, key)}
+        @lostpointercapture=${(e: PointerEvent) => this.finish(e, key)} @keydown=${(e: KeyboardEvent) => {
+          if (this.drags.get(key)?.input !== e.currentTarget) this.hands.begin(e, key, manual)
           else if (e.key === 'Escape') {
             e.preventDefault()
             e.stopPropagation()
-            this.release(true)
+            this.release(key, true)
           } else if (/^(Arrow|Page|Home$|End$)/.test(e.key)) e.preventDefault()
         }}
         @input=${(e: Event) => {
           const input = e.currentTarget as HTMLInputElement
           // Chrome also moves a native range to wherever a finger lands.
-          if (e.isTrusted && this.drag?.key === key) input.valueAsNumber = manual
+          if (e.isTrusted && this.drags.has(key)) input.valueAsNumber = manual
           else {
             this.hands.move(key, input.valueAsNumber)
             emit(input, 'tune', { [key]: input.valueAsNumber })
