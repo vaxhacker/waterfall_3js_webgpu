@@ -688,7 +688,7 @@ h3 .stars {
 .browser[data-folder][data-view=list] [role=option] { min-height: 48px; }
 .browser[data-folder][data-view=list] .about { white-space: normal; }
 .browser[data-folder][data-view=list] .entry { border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
-@media (hover: hover) and (min-height: 850px) and (max-height: 970px) {
+@media (hover: hover) and (min-height: 700px) and (max-height: 970px) {
   @container (min-width: 1300px) {
     .start { margin-block-start: 5px; padding-block-end: 5px; }
     .browser:not([data-folders])[data-view=grid] [role=option] { min-height: 19px; }
