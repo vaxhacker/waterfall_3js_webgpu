@@ -344,7 +344,7 @@ for (const [app, name, id, dx] of [[tinsel, 'Hailstone', 'One tall tree', -1], [
 
 test('nudging a tree towards the pool preserves the six centimetres over high water', () => {
   const map = mapOf(tinsel, 'Hidden Sanctuary', offer => offer.groups.find(g => g.id === 'One tall tree').text,
-    { floodEnabled: true, floodBase: .3, floodPulse: 0 })
+    { frameX: -.21, frameY: 2.05, floodEnabled: true, floodBase: .3, floodPulse: 0 })
   for (let i = 0; i < 8; i++) {
     key(map, 'ArrowLeft')
     assert.ok(map.placing.at(0).y >= map.placing.water + .06)

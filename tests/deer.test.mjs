@@ -489,7 +489,8 @@ test('an edit of the falls, the pool or the trees moves the deer as opening the 
   // A palm that lost its old place to the falls looks for another by the starting view.
   const all = [{ ...doe }, { ...doe, stance: 'Drinking', x: -3.5, z: 2 }, { ...doe, stance: 'Grazing', x: 4.4, z: 3.8 }, { ...doe, stance: 'Lying down', x: -4.6, z: 3.4 },
     { ...doe, role: 'male', stance: 'Walking', x: 4.2, z: .4 }, { ...doe, x: 2, z: -1 }, { ...doe, stance: 'Walking', x: -4, z: 0 }, { ...doe, stance: 'Grazing', x: -5, z: 5 }]
-  const near = { ...m.preset(at), foliage: true, palms: 9, deer: r.writeDeer(all) }, far = { ...near, frameRadius: 17 }, { terrain: grown } = m.landscapes.read(near)
+  // Use the original sightline that sends a palm across a grazing spot.
+  const near = { ...m.preset(at), frameX: -.21, frameY: 2.05, foliage: true, palms: 9, deer: r.writeDeer(all) }, far = { ...near, frameRadius: 17 }, { terrain: grown } = m.landscapes.read(near)
   assert.notDeepEqual(r.treeTrunks(far, grown), r.treeTrunks(near, grown))
   assert.notDeepEqual(spots(r.herdOf(far, grown)), spots(r.herdOf(near, grown)))
   for (const scene of [near, far]) {

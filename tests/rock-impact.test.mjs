@@ -57,11 +57,14 @@ test('free outlets share one delayed rock landing with the waves, both cameras a
       }
       // A change in throw must reuse both the bank and its projection.
       const terrain = renderer.terrain
-      // The outermost lane still strikes the shoulder at 1.4. At
-      // 1.78 the whole jet clears the same rock, on every basin grid.
-      const graze = draw(ctx, { ...s, basin, flow: 24, reach: 1.4 })
-      assert.ok(graze.land[2] > 0 && graze.land[2] <= .125 && graze.trace[7] > 0)
-      assert.ok(draw(ctx, { ...s, basin, flow: 24, reach: 1.78 }).land.every(v => !v))
+      // The two curtains have different pitch. At each grazing reach only
+      // the outermost lane strikes the shoulder. Both clear it at 1.78.
+      for (const [fallGap, fallPleat, reach] of [[-35, .1, 1.4], [-34, .04, 1.42]]) {
+        const jet = { ...s, basin, flow: 24, fallGap, fallPleat }
+        const graze = draw(ctx, { ...jet, reach })
+        assert.ok(graze.land[2] > 0 && graze.land[2] <= .125 && graze.trace[7] > 0)
+        assert.ok(draw(ctx, { ...jet, reach: 1.78 }).land.every(v => !v))
+      }
       assert.strictEqual(renderer.terrain, terrain)
     }
     assert.ok(m.landscapes.read(s, true).terrain.face, 'a stream follows the rock in a small picture too')

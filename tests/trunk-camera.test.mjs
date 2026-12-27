@@ -62,8 +62,11 @@ test('where the way around a trunk changes sides, the eye glides over, and a cut
 })
 
 test('an orbit in a grove never enters a trunk, and nothing moves where none stands', () => {
-  for (const [index, redwoodKind] of [[0, 'Coast redwood'], [45, 'Giant sequoia']]) {
+  for (const [name, redwoodKind] of [['Hidden Sanctuary', 'Coast redwood'], ['Hotline 2400', 'Giant sequoia']]) {
+    const index = m.presetIndex(name)
+    assert.ok(index >= 0, name)
     const { s, rig, sim, renderer, maps, output } = setup({ ...m.preset(index), redwoodKind })
+    assert.equal(s.space, 'Gorge', 'redwoods grow in the gorge')
     const grove = { ...s, redwoods: 24 }, wood = redwoodStand(grove, sim.terrain).filter((tree) => tree.wood === 'tree')
     let met = 0
     for (let step = 0; step < 1440; step++) {

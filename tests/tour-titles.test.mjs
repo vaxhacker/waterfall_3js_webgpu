@@ -531,7 +531,11 @@ test('a live blackout takes stream titles down and keeps the last paused frame i
       picture.draw({}, { width: 1280, height: 720 })
     }
     draw(0)
+    const frame = Math.ceil(1000 / picture.fps)
     now++
+    draw(.9)
+    assert.equal(titles, 1, 'intermediate fade frames still obey the stream rate')
+    now += frame
     draw(.9)
     assert.equal(titles, 2)
     now++
@@ -543,7 +547,7 @@ test('a live blackout takes stream titles down and keeps the last paused frame i
     picture.hold()
     assert.equal(titles, 2, 'a new title cannot relight the held stream')
     draw(.3)
-    now++
+    now += frame
     draw(.1)
     const before = picture.made
     now++
