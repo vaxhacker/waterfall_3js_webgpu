@@ -115,8 +115,12 @@ output { pointer-events:none; position:absolute; right:0; transform:translateY(-
   border:1px solid #95ccc934;
   --ink:var(--scope);
 }
+.mode button { flex-wrap:wrap; padding:4px 2px; row-gap:2px; }
+.mode small { flex-basis:100%; font:11px/1.3 system-ui,sans-serif; }
 .mode button:nth-child(2) { --ink:var(--pulse-ink); }
 .mode i { width:12px; height:2px; background:var(--ink); }
+.mode [aria-pressed=true] i { height:auto; background:none; }
+.mode [aria-pressed=true] i::before { content:'✓'; font-style:normal; }
 .mode strong { min-width:4ch; text-align:right; }
 .mode button:hover { border-color:var(--ink); }
 .mode [aria-pressed=true] {
@@ -129,6 +133,7 @@ output { pointer-events:none; position:absolute; right:0; transform:translateY(-
 .channel[data-hit] em { background:#ffcb7d; box-shadow:0 0 6px #ffa345; }
 .channel[data-linked]::before { background:#fff; }
 .channel[aria-pressed=true] { border-color:var(--scope); box-shadow:inset 2px 0 var(--scope); }
+.channel[aria-pressed=true] span::before { content:'✓ '; }
 .events {
   display:flex;
   align-items:center;

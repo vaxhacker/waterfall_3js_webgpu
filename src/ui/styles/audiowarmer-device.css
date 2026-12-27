@@ -89,7 +89,7 @@ em { display: var(--rack-context, inline); font-style: normal; font-weight: 700;
 face-picker { --desk-face: var(--desk-field-ink); --ui-hover: #fff2cf; }
 face-picker::part(trigger) { min-height: 40px; font: 700 16px/1.2 var(--desk-font); }
 .stones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; --knob: 58px; }
-.bands { display: grid; gap: 5px; border-block: 1px solid var(--edge); padding-block: 9px; }
+.pictures { display: grid; gap: 5px; border-block: 1px solid var(--edge); padding-block: 9px; }
 picture-choice {
   --columns: 2;
   --picture-height: 18px;

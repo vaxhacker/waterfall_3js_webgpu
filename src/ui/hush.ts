@@ -1,3 +1,4 @@
+import { placementCounter } from './placement-counter'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { DeerKind } from '../sim/deer'
@@ -181,11 +182,11 @@ export class HushStudio extends InstrumentPanel {
         <picture-choice class="poses" label="Pose" .value=${stance} .options=${deerStances.map(id => ({ id, label: id, picture: deerPose(role, id) }))}
           @choose=${(e: CustomEvent<DeerStance>) => this.become({ stance: e.detail })}></picture-choice>
       </section>
-      <div class="count">
-        <button type="button" class="plain" data-setting="deer" aria-label="Add a deer" aria-description=${advice.deer} data-tip=${advice.deer} ?disabled=${!herding || !offer || (!offer.done && !offer.sites.length) || herding.full} @click=${() => this.add()}>Add a deer</button>
-        <output class=${refused ? 'refused' : nothing} aria-live="polite">${refused ?? (count && offer?.aside ? 'Turn the phone to see them.' : `${count} of ${deerLimit}`)}</output>
-        <button type="button" class="plain" ?disabled=${!count} @click=${() => this.write('')}>Clear</button>
-      </div>
+      ${placementCounter({
+        setting: 'deer', label: 'Add a deer', help: advice.deer, count, limit: deerLimit,
+        message: refused, aside: offer?.aside, disabled: !herding || !offer || (!offer.done && !offer.sites.length) || herding.full,
+        add: () => this.add(), clear: () => this.write(''),
+      })}
       <section class="all" aria-label="All deer">
         <h3>All deer ${this.pin('deerKind', 'Kind of deer')}</h3>
         <picture-choice class="heads" label="Kind of deer" setting="deerKind" .hint=${advice.deerKind} .value=${s.deerKind} .options=${deerKinds.map(id => ({ id, label: kindNames[id], picture: deerHead(id, 'male') }))}

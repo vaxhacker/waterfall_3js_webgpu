@@ -1,27 +1,14 @@
+import { appBanks } from './app-banks'
+import { channelStatus } from './channel-status'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
-import { fireSound, fireTakes } from '../sim/fire-sound'
+import { noSignal, type MeterReader } from '../sim/mixer'
+import { fireSound } from '../sim/fire-sound'
 import { FireHistory } from './fire-history'
 import { badge, panes } from './fire-glass'
 import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
 import styles from './styles/fire-studio.css'
-
-const programs = {
-  ...fireTakes,
-  'Gas lantern': { audioFlame: 33, audioTimber: 0, audioEmbers: 0, audioFireRate: .55, audioFireWidth: 0 },
-  'Split oak': { audioFlame: 8, audioTimber: 78, audioEmbers: 12, audioFireRate: 1.3, audioFireWidth: 16 },
-  'Spark shower': { audioFlame: 5, audioTimber: 0, audioEmbers: 75, audioFireRate: 2.35, audioFireWidth: 96 },
-} satisfies Record<string, typeof fireSound.defaults>
-
-const fields = Object.keys(fireSound.controls) as (keyof typeof fireSound.controls)[]
-const recipes = Object.entries(programs).map(([name, patch]) => ({
-  name, patch, description: fields.map(key => {
-    const [label, , , , unit] = fireSound.controls[key]
-    return `${label} ${patch[key]}${unit}`
-  }).join(' · '),
-}))
 
 const meterTip = 'Dry FireSound peaks after effects, pan and dry gain. Sends and Master are separate.'
 const trailTip = 'Three seconds of dry peaks. Left is above the line and right is below. Gaps can be silence or missed readings.'
@@ -33,9 +20,8 @@ const ticks = Array.from({ length: 11 }, (_, i) => html`<i style=${`bottom:${i *
  * scene fire, open an audio context or start a second event clock. */
 export class FireStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties: PropertyDeclarations = { meterLevels: { attribute: false }, scene: { attribute: false } }
+  static override properties: PropertyDeclarations = { meterLevels: { attribute: false } }
   declare meterLevels?: MeterReader
-  declare scene?: object
 
   private grip?: { id: number, input: HTMLInputElement, key: keyof typeof panes, value: number, cancelled: boolean, released?: boolean }
   private readonly held = new HeldSettings(this)
@@ -67,16 +53,8 @@ export class FireStudio extends InstrumentPanel {
 
   private status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (s.audioMixFireMute >= .5) return 'FireSound strip muted'
-    if (!busAudible(s, 'Fire')) return 'Another strip soloed'
-    if (!levels.some(key => s[key])) return 'Raise a layer'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
-    if (s.audioMixFireDry <= -60) {
-      return Math.max(s.audioMixFireTapeA, s.audioMixFireTapeB) <= -60
-        ? 'Dry and sends off' : 'Dry off · check sends'
-    }
+    const status = channelStatus(s, this.running, 'Fire', levels.some(key => s[key]) ? '' : 'Raise a layer', 'FireSound strip', this.outputs)
+    if (status) return status
     return this.meterLevels ? '' : 'Meter unavailable'
   }
 
@@ -156,7 +134,7 @@ export class FireStudio extends InstrumentPanel {
     return html`<section class="case" aria-label="Fire sounds">
       <header>
         <h2>${badge}Fire<em>Sound</em></h2>
-        <preset-picker instant compact subject="Fire sounds" .recipes=${recipes} .settings=${s}></preset-picker>
+        <preset-picker instant compact subject="Fire sounds" .bank=${appBanks.fire} .settings=${s}></preset-picker>
       </header>
       <div class="body">
         <div class="layers" role="group" aria-label="Fire layers">

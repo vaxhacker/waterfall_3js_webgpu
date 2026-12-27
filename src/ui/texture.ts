@@ -1,8 +1,11 @@
+import { emit } from './events'
+import { videoPreview } from './video-preview'
+import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { controls, type Parameter, type Settings } from '../sim/settings'
-import { textureDials, texturePrograms } from '../sim/texture-programs'
+import { textureDials } from '../sim/texture-programs'
 import { InstrumentPanel } from './instrument-panel'
 import { displayValue } from './parameter-help'
 import { surfaces } from './mode-samples'
@@ -20,20 +23,15 @@ export class TextureStudio extends InstrumentPanel {
   static override properties = { watchVideo: { attribute: false }, live: { attribute: false } }
   declare watchVideo?: VideoFeed
   declare live?: Settings
-  private feed: VideoFeed | undefined
-  private release: (() => void) | undefined
   private displayed: Parameter[] = []
   private drag?: { id: number; look: Settings['look']; layout: ReturnType<typeof textureDials> }
 
-  override connectedCallback() {
-    super.connectedCallback()
-    this.requestUpdate()
+  constructor() {
+    super()
+    videoPreview(this)
   }
-
   override disconnectedCallback() {
     delete this.drag
-    this.release?.()
-    this.release = this.feed = undefined
     super.disconnectedCallback()
   }
 
@@ -44,14 +42,6 @@ export class TextureStudio extends InstrumentPanel {
     const live = this.live
     return changed.size !== 1 || !old || !live || old.look !== live.look || old.bed !== live.bed ||
       this.displayed.some(key => old[key] !== live[key])
-  }
-
-  protected override updated() {
-    if (!this.isConnected || this.feed === this.watchVideo) return
-    this.release?.()
-    this.feed = this.watchVideo
-    const canvas = this.renderRoot.querySelector('canvas')
-    this.release = canvas && this.feed ? this.feed(canvas) : undefined
   }
 
   // Zero can hide several children. Defer their removal until the captured
@@ -121,8 +111,10 @@ export class TextureStudio extends InstrumentPanel {
                 if (e.detail !== s.look) this.tune({ look: e.detail })
               }}></face-picker>
           </div>
-          <preset-picker instant compact subject="Texture" .settings=${s} .recipes=${texturePrograms}></preset-picker>
+          <preset-picker instant compact subject="Texture" .settings=${s} .bank=${appBanks.textures}></preset-picker>
           ${materialStrip(live)}
+          <button class="cinematic" type="button" title="Open Cinematic in Performance"
+            @click=${() => emit(this, 'open-cinematic', undefined)}>Cinematic ↗</button>
         </header>
         <figure class="surface">
           <figcaption>Surface <span>↔ Scale ${live.textureScale.toFixed(2)}× &nbsp; ↕ Relief ${live.relief.toFixed(2)}×</span></figcaption>
@@ -142,7 +134,7 @@ export class TextureStudio extends InstrumentPanel {
           </div>
         </figure>
       </div>
-      <div class="panel" ?data-short=${mode.length > 0 && mode.length <= 3}
+      <div class="panel" ?data-short=${mode.length > 0 && mode.length <= 3 && finish.length + mode.length <= 9}
         @focusin=${this.revealFocus} @pointerdown=${this.holdLayout}
         @lostpointercapture=${this.releaseLayout} @pointercancel=${this.releaseLayout} @pointerup=${this.releaseLayout}>
         ${this.bank('Material finish', finish, 'material')}

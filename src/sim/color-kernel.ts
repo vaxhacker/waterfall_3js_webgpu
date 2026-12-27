@@ -19,10 +19,14 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
   const meter = new Float32Array(1)
   const ease = 1 - Math.exp(-1 / (.004 * rate))
   const roll = 1 - Math.exp(-2 * Math.PI * 3400 / rate)
+  const gainFrames = Math.round(.008 * rate)
+  let currentGain = 0, nextGain = 0, gainLeft = 0
   let head = 0, level = 1, gate = 1, blend = 0, wet = 0
   let firstStep = true
   let steps = 0, phase = 0, speed = 0, depth = 0, echoes = 0, feedback = 0, width = 0
   let gain = 1, corner = 0, damping = 1, release = 0, ceiling = 1
+  const glide = Math.round(rate * .012)
+  let targetCorner = 0, ratio = 1, remaining = 0
   function update(s: ColorFrame) {
     const beat = 60 / Math.max(24, s.audioTempo)
     wet = (s.audioFlightMix ?? s.audioPrismMix ?? s.audioTrailMix ?? s.audioDottedMix ?? s.audioBurnMix ?? 100) / 100
@@ -38,13 +42,28 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
     }
     if (flight || drive) {
       gain = 10 ** ((s.audioFlightDrive ?? s.audioBurnDrive ?? 0) / 20)
-      corner = Math.tan(Math.PI * Math.min(.44, (s.audioFlightCutoff ?? s.audioBurnCutoff!) / rate))
+      const next = Math.tan(Math.PI * Math.min(.44, (s.audioFlightCutoff ?? s.audioBurnCutoff!) / rate))
+      // Start at the saved cutoff. Glide live changes in octaves from the
+      // current position, even if the next edit arrives before we settle.
+      if (!corner) corner = targetCorner = next
+      else if (next !== targetCorner) {
+        targetCorner = next
+        ratio = (next / corner) ** (1 / glide)
+        remaining = glide
+      }
       damping = 1.42 - (s.audioFlightResonance ?? 0) * .013
       speed = 4 / beat
       phase = s.phase ?? 0
       depth = (s.audioFlightDepth ?? 0) / 100
       steps = Math.round(s.audioFlightPattern ?? 0)
       echoes = (s.audioFlightEcho ?? 0) / 100
+      if (!currentGain) currentGain = gain
+      // Reverse a move back to its start without changing the mix.
+      if (gainLeft && gain === currentGain) {
+        currentGain = nextGain
+        nextGain = gain
+        gainLeft = gainFrames - gainLeft
+      }
     }
     if (peak) {
       ceiling = 10 ** (s.audioPeakCeiling! / 20)
@@ -56,14 +75,20 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
   blend = wet
   function read(track: number, delay: number) {
     const point = head - Math.max(1, delay)
-    const pos = point < 0 ? point + length : point
-    const a = Math.floor(pos), b = a + 1 === length ? 0 : a + 1
+    // A tiny negative fraction plus length can round up to length.
+    // Wrap the integer index and retain the fraction at its original scale.
+    const base = Math.floor(point)
+    const a = base < 0 ? base + length : base
+    const b = a + 1 === length ? 0 : a + 1
     const start = track * length
-    return ring[start + a]! + (pos - a) * (ring[start + b]! - ring[start + a]!)
+    return ring[start + a]! + (point - base) * (ring[start + b]! - ring[start + a]!)
+  }
+  function saturate(signal: number, amount: number) {
+    return Math.tanh(signal * amount) / Math.sqrt(amount)
   }
   function process(time: number, left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {
-    const g = corner, h = 1 / (1 + g * (g + damping))
+    let h = 1 / (1 + corner * (corner + damping))
     for (let i=0; i<outL.length; i++) {
       const l = left?.[i] || 0, r = right ? (right[i] || 0) : l
       blend += (wet - blend) * ease
@@ -73,6 +98,10 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
         outL[i] = l * level
         outR[i] = r * level
         continue
+      }
+      if (remaining) {
+        corner = --remaining ? corner * ratio : targetCorner
+        h = 1 / (1 + corner * (corner + damping))
       }
       if (flight) {
         const step = Math.floor(phase + (time + i / rate) * speed) & 15
@@ -101,10 +130,19 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
           mix[ear] = sum
         }
       } else {
+        // A gain between two settings can be louder than either end of
+        // this saturation curve. Crossfade their outputs before filtering.
+        // Finish each short fade before taking the latest new target.
+        if ((flight || drive) && !gainLeft && gain !== currentGain) {
+          nextGain = gain
+          gainLeft = gainFrames
+        }
         for (let ear=0; ear<2; ear++) {
           let signal = ear ? r : l
           if (flight || drive) {
-            const x = Math.tanh(signal * gain) / Math.sqrt(gain)
+            const g = corner
+            const start = saturate(signal, currentGain)
+            const x = gainLeft ? start + (saturate(signal, nextGain) - start) * (1 - gainLeft / gainFrames) : start
             const v = (band[ear]! + g * (x - filters[ear]!)) * h
             const low = filters[ear]! + g * v
             band[ear] = 2 * v - band[ear]!
@@ -119,6 +157,7 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
           ring[(dotted ? ear : 1 - ear) * length + head] = signal + feedback * repeat
           mix[ear] = flight ? signal + repeat * echoes : repeat
         }
+        if (gainLeft && !--gainLeft) currentGain = nextGain
         if (trails) {
           const mid = (mix[0]! + mix[1]!) / 2, side = (mix[0]! - mix[1]!) * width / 2
           mix[0] = mid + side

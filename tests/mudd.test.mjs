@@ -128,9 +128,10 @@ test('the bubbles go on from where they are when their pace changes', () => {
   assert.equal(boil.heat, 1, 'the first picture does not wait')
   boil.advance(hot, .04)
   const before = [...boil.vents]
-  boil.advance({ ...hot, boilRate: 4 }, 0)
+  const fast = { ...hot, boilRate: 4 }
+  boil.advance(fast, 0)
   assert.deepEqual([...boil.vents], before, 'another frequency alone moves nothing')
-  boil.advance({ ...hot, boilRate: 4 }, .04)
+  boil.advance(fast, .04)
   for (let vent = 0; vent < boil.count; vent++) {
     const by = boil.vents[4 * vent + 3] - before[4 * vent + 3]
     assert.ok(by > 0 && by < .4, `vent ${vent} moved by ${by}`)
@@ -138,9 +139,10 @@ test('the bubbles go on from where they are when their pace changes', () => {
   // Large and fast bubbles keep a calm pace, and thrown mud flies in the time that the picture shows.
   const wild = new m.MudBoil(), turns = () => [...wild.vents].filter((_, i) => i % 4 === 3 && i < 4 * wild.count)
   const spans = [1, 2, 4].map(boilRate => {
-    wild.advance({ ...hot, bubble: .45, boilRate }, 0)
+    const large = { ...hot, bubble: .45, boilRate }
+    wild.advance(large, 0)
     const start = turns()
-    for (let i = 0; i < 20; i++) wild.advance({ ...hot, bubble: .45, boilRate }, .05)
+    for (let i = 0; i < 20; i++) wild.advance(large, .05)
     for (const [vent, age] of turns().entries()) {
       const bubbles = age - start[vent]
       assert.ok(bubbles < 2.5, `${bubbles} bubbles a second`)
@@ -150,7 +152,7 @@ test('the bubbles go on from where they are when their pace changes', () => {
   })
   assert.ok(spans[0] > 1.2 * spans[1] && spans[1] > 1.1 * spans[2], `the slider counts all the way up: ${spans}`)
   // A window can stay open for days.
-  for (let i = 0; i < 4000; i++) boil.advance({ ...hot, boilRate: 4 }, 10)
+  for (let i = 0; i < 4000; i++) boil.advance(fast, 10)
   assert.ok(boil.vents.filter((_, i) => i % 4 === 3 && i < 4 * boil.count).every(age => age >= 8 && age < 1033))
   // Heat and ice follow a moment later, and all the way.
   const cold = { ...hot, temperature: 20, freeze: 50 }

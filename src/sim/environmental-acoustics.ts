@@ -104,11 +104,13 @@ function materialLoss(s: Settings) {
   if (sceneBase(s) === 'pool' || (!s.hallBypass && s.hallBays) || s.cityWorks) return 0.074
   switch (s.bed) {
     case 'Sand':
+    case 'Rippled sand':
     case 'Clay':
       return 0.38
     case 'Lava rock':
     case 'Mossy basalt':
     case 'Sandstone':
+    case 'Travertine':
       return 0.21
     default:
       return 0.08

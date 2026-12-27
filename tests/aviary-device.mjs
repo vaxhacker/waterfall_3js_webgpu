@@ -1,5 +1,6 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 
 // Use the scene's actual generators, routed only to a local offline buffer.
@@ -13,7 +14,9 @@ async function renderBirds(page) {
     },
     bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
   })
-  const levels = await page.evaluate(async source => {
+  // Exercise the single-file player's actual MP3 decoding and stereo outputs.
+  const embedded = (await readFile('public/audio/aviary/keel.mp3')).toString('base64')
+  const levels = await page.evaluate(async ([source, recording]) => {
     const { wildlifeVoices, createSoundscape } = await import(source)
     const { audioNodes, defaults } = window.model
     async function render(patch) {
@@ -24,6 +27,7 @@ async function renderBirds(page) {
       const song = wildlifeVoices(nodes, input)
       const calls = createSoundscape(nodes, input, nodes.gain(0))
       song.update(state)
+      await song.ready
       calls.update(state, 0)
       for (let t = 0.008; t < 4; t += 0.04) {
         song.schedule(state, t, t + 0.14)
@@ -41,6 +45,17 @@ async function renderBirds(page) {
       }
       return { left, right, side, peak, tail }
     }
+    const tag = document.createElement('script')
+    tag.type = 'text/plain'
+    tag.id = 'aviary-keel'
+    tag.textContent = recording
+    document.body.append(tag)
+    let recorded
+    try {
+      recorded = await render({ audioSongType: 6, audioBirdsong: 100, audioSongReply: 100, audioSongWidth: 100, audioSongPitch: 12 })
+    } finally {
+      tag.remove()
+    }
     const pair = { audioBirdsong: 100, audioSongWidth: 100, audioSongReply: 100 }
     const flock = { audioMacaw: 100, audioMacawChance: 100, birds: 3 }
     const variations = {}
@@ -49,7 +64,7 @@ async function renderBirds(page) {
       audioSongGap: 0.6, audioSongReply: 0, audioNatureSeed: 314,
     })) variations[key] = await render({ ...pair, [key]: value })
     return {
-      ...variations,
+      ...variations, recorded,
       stereo: await render(pair),
       repeat: await render(pair),
       mono: await render({ ...pair, audioSongWidth: 0 }),
@@ -62,8 +77,9 @@ async function renderBirds(page) {
       blocked: await render({ ...flock, audioMacawChance: 0 }),
       all: await render({ ...pair, ...flock, audioSongGap: 0.6, audioCallGap: 2, audioCalls: 100 }),
     }
-  }, `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+  }, [`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`, embedded])
   for (const [take, { peak }] of Object.entries(levels)) assert.ok(peak >= 0 && peak < 1, take)
+  assert.ok(Math.min(levels.recorded.left, levels.recorded.right) > 0.1)
   assert.deepEqual(levels.stereo, levels.repeat)
   for (const [key, result] of Object.entries(levels)) {
     if (key.startsWith('audio')) assert.notDeepEqual(result, levels.stereo, key)
@@ -127,13 +143,19 @@ export async function checkAviary(page) {
       await phrase.selectOption(i)
       assert.equal(await value('audioSongType'), Number(i))
     }
+    await phrase.selectOption('6')
+    assert.ok(await value('audioBirdsong') > 0)
+    assert.match(await host.locator('svg.contour').getAttribute('aria-label'), /Keel-billed Toucan/)
+    await phrase.selectOption('19')
+    assert.match(await host.locator('svg.contour').getAttribute('aria-label'), /Legowelt synth mix/)
+    await phrase.selectOption('5')
     await button('Pin Song').click()
     await button('LFO A · Bird phrase').click()
     await button('LFO A · Bird phrase').press('ArrowDown')
     const amount = slider('LFO A amount · Bird phrase')
     await amount.press('ArrowLeft')
     await amount.press('Escape')
-    await toggleSidechain(button('Sidechain · Distance'))
+    await checkSidechain(button('Sidechain · Distance'), 'audioNatureDistance')
     const pitch = slider('Pitch')
     await pitch.scrollIntoViewIfNeeded()
     const dial = await pitch.boundingBox()
@@ -204,7 +226,6 @@ export async function checkAviary(page) {
       ['pin-setting', 'audioBirdsong'],
       ['map-lfo', { key: 'audioSongType', bit: 1 }],
       ['route-amount', { key: 'audioSongType', bit: 1, amount: 0.99 }],
-      ['map-lfo', { key: 'audioNatureDistance', bit: 16 }],
     ])
     const overflow = await host.evaluate(async el => {
       const bad = []

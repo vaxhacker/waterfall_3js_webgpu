@@ -1,6 +1,6 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
 import type { CityFrame } from '../sim/city'
-import { cityPresets } from '../sim/city-design'
 import { monitorStatus } from './monitor-status'
 import { pitchName } from '../sim/note'
 import { InstrumentPanel } from './instrument-panel'
@@ -59,7 +59,7 @@ export class CityStudio extends InstrumentPanel {
 
   private get status() {
     const s = this.settings
-    const blocked = monitorStatus(s, this.running, 'City', '2815')
+    const blocked = monitorStatus(s, this.running, 'City', '2815', this.outputs)
     if (blocked) return blocked
     if (!s.audioCity) return s.routes.audioCity ? 'Level at zero' : 'Raise Level to play'
     if (!s.audioCitySirens && !s.audioCitySkyline && !s.audioCityChords && (!s.audioCityTraffic || !(s.audioCitySpray || s.audioCityEngines)))
@@ -72,7 +72,7 @@ export class CityStudio extends InstrumentPanel {
     const target = e.currentTarget as HTMLElement
     if (e.type === 'pointerdown' && !this.drag && e.button === 0) {
       e.preventDefault()
-      target.setPointerCapture(e.pointerId)
+      this.gestures.capture(e, () => { this.drag = undefined; target.classList.remove('dragging') })
       const s = this.own
       this.drag = {
         id: e.pointerId, x: e.clientX, y: e.clientY, traffic: s.audioCityTraffic, distance: s.audioCityDistance,
@@ -115,7 +115,7 @@ export class CityStudio extends InstrumentPanel {
             </svg>
           </h3>
           <div class="subtitle">Midnight traffic</div>
-          <preset-picker compact instant subject="2815" level="audioCity" .settings=${s} .recipes=${cityPresets}></preset-picker>
+          <preset-picker .scene=${this.scene} compact instant subject="2815" .settings=${s} .bank=${appBanks.city}></preset-picker>
           <div class="status" ?data-live=${!status}>${status || (sirensOnly ? 'Distant sirens only' : 'Playing on 2815')}</div>
         </div>
         <div class="street" role="img" aria-label="Traffic on wet asphalt" aria-description=${gesture} data-tip=${gesture}

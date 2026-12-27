@@ -1008,11 +1008,12 @@ test('both live morphs keep the full image visible until the arriving stage take
 })
 
 test('each shipped tour resolves every scene and respects its loop setting', () => {
-  assert.equal(tours.length, 29 + reels.length)
+  assert.equal(tours.length, 29 + reels.filter(reel => !reel.tourRedirect).length)
   assert.ok(tours.every((tour) => tour.name !== 'Showcase'))
   for (const tour of tours) {
     const player = new TourPlayer(parseTour(JSON.stringify(tour)))
     for (const cue of tour.cues) {
+      assert.equal(presets[sceneIndex(cue.scene)].name, cue.scene, tour.name)
       assert.deepEqual(player.current, cue)
       assert.deepEqual(cueSettings(player.current, s), cue.settings ?? preset(sceneIndex(cue.scene)))
       player.advance()
@@ -1179,8 +1180,8 @@ test('Nightfall controls and every scene setting have a tooltip and round-trip',
   assert.deepEqual(validateSettings(blackMass), blackMass)
   for (const field of Object.keys(s)) if (field !== 'routes') assert.ok(advice[field]?.length > 7, field)
   const reelNames = reels.flatMap((reel) => reel.scenes.map((scene) => scene.name))
-  assert.equal(presets.length, 151 + reelNames.length)
-  assert.deepEqual(presets.slice(151).map((scene) => scene.name), reelNames)
+  assert.equal(presets.length, 150 + reelNames.length)
+  assert.deepEqual(presets.slice(150).map((scene) => scene.name), reelNames)
   assert.equal(new Set(presets.map((p) => p.name)).size, presets.length)
 })
 

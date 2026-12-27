@@ -293,7 +293,7 @@ fn waveVertex(id:u32)->Pool {
   var roller=vec2f(0.);
   let power=plungePower(stream);
   let strike=openWater()*power*sqrt(g.hydraulic.y)*min(1.35,scale);
-  let strength=min(1.73,strike)*(1.-.71*sat(length(bank)))*select(0.,1.,data.z>=0.)*(1.-.85*strikeShare(delta.x,g.strikes));
+  let strength=min(1.73,strike)*(1.-.71*sat(length(bank)))*select(0.,1.,data.z>=0.)*(1.-divertedShare(delta.x,g.strikes));
   let radius=landingRadius(projection,g.ice.x,g.impactSpan);
   if(strength>0.&&abs(delta.x)*radius<1.09*radius+.14&&abs(delta.y)*g.impactAxis.z<5.){
     let step=1./cells;
@@ -449,6 +449,19 @@ fn within(uv:vec2f,shift:vec2f)->vec2f {
   let rim=.5/vec2f(textureDimensions(opaque));
   return clamp(uv+shift*(1.-exp(-.6*room)),rim,1.-rim);
 }
+// The mirror covers the whole picture, including when Photo tiles the view.
+fn mirrorUV(uv:vec2f)->vec2f{
+  if(g.sampling.w>0.){return (uv-g.photoUV.zw)/g.photoUV.xy;}
+  return uv;
+}
+// A short trace can miss distant falls, mist and sky still visible in
+// the mirror. Fade to the world survey only beyond the mirror's edge.
+fn beyondMirror(end:vec4f)->f32{
+  if(end.w<=.001){return 1.;}
+  let uv=mirrorUV(end.xy/end.w*vec2f(.5,-.5)+.5);
+  let d=abs(uv-.5);
+  return smoothstep(.5,.54,max(d.x,d.y));
+}
 // Intersect the mirrored camera ray with the depth of this frame. Retain
 // the displaced UV from the water normal, including camera roll. The
 // radiance map covers the sky and geometry outside the visible buffer.
@@ -498,7 +511,7 @@ fn compactReflection(coords:vec2f, surface:vec3f)->vec4f {
 // origin and direction have already been flipped across the pool. Its
 // depth sees banks and falls outside the main camera. Never wrap a miss
 // to the other side of the image or accept a foreground depth jump.
-fn waterHit(start:vec3f,direction:vec3f,mirrored:bool,steps:i32,reach:f32)->vec3f {
+fn waterHit(start:vec3f,direction:vec3f,mirrored:bool,steps:i32,reach:f32)->vec4f {
   let base=g.vp*vec4f(start,1.);
   let delta=g.vp*vec4f(direction,0.);
   var lo=0.;
@@ -514,7 +527,7 @@ fn waterHit(start:vec3f,direction:vec3f,mirrored:bool,steps:i32,reach:f32)->vec3
     let q=base+d*delta;
     if(q.w<=.001){break;}
     var uv=q.xy/q.w*vec2f(.5,-.5)+.5;
-    if(mirrored&&g.sampling.w>0.){uv=(uv-g.photoUV.zw)/g.photoUV.xy;}
+    if(mirrored){uv=mirrorUV(uv);}
     if(any(abs(uv-.5)>=vec2f(.499))){break;}
     var z=1.;
     if(mirrored){
@@ -534,7 +547,9 @@ fn waterHit(start:vec3f,direction:vec3f,mirrored:bool,steps:i32,reach:f32)->vec3
   }
   let edge=.5-max(abs(site.x-.5),abs(site.y-.5));
   let trust=smoothstep(.002,.04,edge)*(1.-smoothstep(.004,.025,error));
-  return vec3f(site,trust*smoothstep(.04,.15,hi));
+  var outside=0.;
+  if(mirrored&&g.paths.z>0.){outside=beyondMirror(base+reach*delta);}
+  return vec4f(site,trust*smoothstep(.04,.15,hi),outside);
 }
 
 // A cosine-weighted diffuse bounce after refraction. Reconstruct a normal
@@ -688,6 +703,11 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
 
 // A pool without a film, an icy crust, a dive or submerged plants.
 fn poolExtras()->bool{return true;}
+// Only a falling sheet writes fractional coverage. Preserve the existing
+// water and syrup seam and let a molten stream weld to the pool as well.
+fn sheetContact(film:f32,wet:f32,molten:f32)->f32{
+  return select(0.,select(molten,1.,wet>0.),film>0.&&film<.999);
+}
 @fragment fn poolFS(v:Pool)->ZonePixel {
   let p=v.world;
   let view=normalize(g.eye.xyz-p);
@@ -713,6 +733,7 @@ fn poolExtras()->bool{return true;}
   // Falling sheets write fractional coverage, unlike stones and props.
   // At their contact with the moving grid, let foam ride a short distance
   // up the sheet instead of cutting a sharp depth-test edge at every fold.
+  let molten=ingredientShare(5.)*(1.-g.ice.x);
   var join=0.;
   let overlap=ground.y-p.y;
   let filmAlpha=textureLoad(opaque,vec2i(v.pos.xy),0).a;
@@ -721,8 +742,8 @@ fn poolExtras()->bool{return true;}
     // have a second sheet behind it. Projecting the whole pool onto
     // that strand made a bright, straight strip up the face of the fall.
     if(v.foam.x<0.||overlap>.27||overlap<0.||distance(ground,p)>1.28){discard;}
-    if(filmAlpha<=0.||filmAlpha>=.999||openWater()+g.sugar.w<=0.){discard;}
-    join=1.;
+    join=sheetContact(filmAlpha,openWater()+g.sugar.w,molten);
+    if(join<=0.){discard;}
   }
   let thickness=length(ground-p);
   let water=openWater();
@@ -841,6 +862,11 @@ fn poolExtras()->bool{return true;}
   }
   let detailSlope=slope+ring.xy+pads.xy+silver+open.xy-capillarySlope;
   let n=normalize(v.normal+vec3f(detailSlope.x,0.,detailSlope.y));
+  // Integrate the sun over the unresolved spread of water normals before
+  // the underwater branch. Photo subframes cover a smaller footprint.
+  let nx=dpdx(n)*g.sampling.x;
+  let ny=dpdy(n)*g.sampling.x;
+  let slopeVariance=(dot(nx,nx)+dot(ny,ny))*.08333333;
   // The procedural grid uses fwidth. Filter it before the per-pixel
   // upper/lower interface split, while this branch is still uniform.
   var board=vec3f(0.);
@@ -951,6 +977,10 @@ fn poolExtras()->bool{return true;}
     let fadeDepth=exp(-dist*.19)*smoothstep(.0,.16,dist);
     color+=(bed+.061)*trans*min(flux,vec3f(4.))*fadeDepth*l*g.focusRays.x*(1.-g.ice.x)*max(.0,g.sun.y);
   }
+  if(g.cinemaSurface.y>0.&&water>0.&&dist>.02&&end.y<p.y&&dir.y<0.){
+    let litWater=submergedColumns(p,dir,dist);
+    color+=litWater*(1.-trans)*(1.-sat(v.foam.x))*(1.-contact);
+  }
   let reflectedDir=reflect(-view,n);
   let mu=abs(dot(view,n));
   let f0=pow((g.fluid.w-1.)/(g.fluid.w+1.),2.);
@@ -966,8 +996,7 @@ fn poolExtras()->bool{return true;}
     let edge=min(uv,1.-uv);
     offset=clamp(deltaUV,vec2f(-.065),vec2f(.065))*mix(.4,.8,chop)*smoothstep(0.,.052,min(edge.x,edge.y));
   }
-  var sampleUV=uv+offset*(1.-contact);
-  if(g.sampling.w>0.){sampleUV=(sampleUV-g.photoUV.zw)/g.photoUV.xy;}
+  var sampleUV=mirrorUV(uv+offset*(1.-contact));
   sampleUV=clamp(sampleUV,vec2f(0.002),vec2f(0.998));
   var reflected:vec3f;
   if(g.sampling.w<0.){
@@ -1001,10 +1030,11 @@ fn poolExtras()->bool{return true;}
       if(!reuse){
         let hit=waterHit(start,travel*vec3f(1.,-1.,1.),true,i32(round(select(9.,18.,g.fx.w>=3.)*budget)),14.);
         var fallback=reflected;
-        if(g.paths.z>0.&&hit.z<1.){
+        if(hit.w>0.&&hit.z<1.){
           let object=findStone(p,travel);
           if(object.material>0.){fallback=worldLight(object);}
           else{fallback=textureSampleLevel(surroundings,linear,travel,0.).rgb;}
+          fallback=mix(reflected,fallback,hit.w);
         }
         reflected=mix(reflected,mix(fallback,mirrorAt(hit.xy),hit.z),water*(1.-contact));
       }
@@ -1024,13 +1054,25 @@ fn poolExtras()->bool{return true;}
   // rather than letting a single facet become a flickering pin of light.
   let footprint=smoothstep(.003,.048,pixel)*water*sat(scale*1.6);
   let rough=sqrt(.015876+.029*contact+.045*footprint+2.*open.z);
-  let spec=ggx(n,view,rough,f0)*l;
+  // GGX uses perceptual roughness to the fourth power. Fold slope
+  // variance into that distribution, leaving a still pool perfectly sharp.
+  let spread=min(.004,slopeVariance*.54)*g.cinemaSurface.w*water;
+  let lobe=sqrt(sqrt(rough*rough*rough*rough+spread));
+  var spec=ggx(n,view,select(rough,lobe,spread>0.),f0)*l;
+  if(g.cinemaSurface.y>0.&&water>0.){
+    // A sunlit facet flashes only when its slope points at the eye.
+    // Gradually spread unresolved capillary waves over the pixel.
+    let clear=water*(1.-contact)*(1.-sat(v.foam.x));
+    let glint=ggx(n,view,mix(.081,.24,footprint),f0)*l;
+    spec+=glint*openingAt(p)*clear*.64;
+  }
   let analyzer=poolAnalyzer(view,n,mu,water,footprint);
   // The pool reflects a little more sky than water does. Over dark water that
   // would lie as flat gray patches.
   var lift=.075;
   if(stainedPool()){lift*=1.-stainPool();}
-  color=mix(color,reflected*analyzer,sat((fresnel+lift)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w*analyzer;
+  let reflectedShare=sat((fresnel+lift)*g.waves.w*g.surface.w);
+  color=mix(color,reflected*analyzer,reflectedShare)+lightColor()*spec*g.surface.w*analyzer;
   // Clean water hides that this light is far brighter than the sky in a real
   // pool. On dark water it would lie as gray sheets.
   var skyShare=1.;
@@ -1467,17 +1509,19 @@ fn poolExtras()->bool{return true;}
   var paintedPool=waterPaint(color);
   if(g.neon.w>0.){paintedPool=neonPool(paintedPool,p,pixel);}
   var result=dyeLayer(paintedPool,Z_POOL,p,1.,surfaceSpeed,v.pos.xy,p.xz,pixel,true,foam*water);
-  // The post stage sees the depth of the submerged curtain. Carry foam
-  // opacity in the fractional part of water tag 1 so it cannot cast
-  // vertical occlusion streaks on the roller. The probe rounds to 1.
-  let waterTag=1.+.25*max(sat(2.32*v.roller.x)*foam,select(0.,water,falling||atLake()));
+  // Post sees the depth of the bed and submerged curtain. Carry the
+  // coverage of reflections, crust and foam in the fraction of water tag 1 so
+  // those depths cannot cast streaks across the surface. Probes round to 1.
+  let shield=max(molten,select(smoothstep(.5,1.,reflectedShare),1.,falling||atLake())*water);
+  let cover=max(sat(2.32*v.roller.x)*foam,shield);
+  let waterTag=1.+.25*cover;
   if(join>0.){
     let curtain=textureLoad(opaque,vec2i(v.pos.xy),0);
     let rise=v.roller.x*(.04+.21*turbulence)*foam;
     let thin=water*(1.-smoothstep(.06,.82,filmAlpha))*(1.-smoothstep(.075,.48,length(v.bank)));
     let height=min(.27,.061+.098*foam+.019*micro.x+rise+.066*thin);
     let fade=smoothstep(.0,height,overlap);
-    let weight=max(fade,smoothstep(.61,1.28,thickness));
+    let weight=max(1.-join,max(fade,smoothstep(.61,1.28,thickness)));
     result=mix(result,curtain.rgb,weight);
     var gate=1.;
     if(g.coverage.y!=0.){
@@ -1508,6 +1552,7 @@ struct Beam{
  @location(0) source:vec2f,
  @location(1) strength:f32,
  @location(2) @interpolate(flat) spectrum:vec3f,
+ @location(3) entry:vec3f,
 }
 fn receiver(p:vec2f)->f32{
  if(g.checkTone.y>0.){return floorSample(p).x;}
@@ -1550,13 +1595,20 @@ fn prepareRays(@builtin(global_invocation_id) gid:vec3u){
  let offset=vec2f(0.,g.pool.y);
  let uv=(landing-offset)/g.pool.x;
  let incident=(p.xz-offset)/g.pool.x;
- return Beam(vec4f(uv*vec2f(2.,-2.),0.,1.),incident,sat(1.-.84*v.z),spectrum);
+ return Beam(vec4f(uv*vec2f(2.,-2.),0.,1.),incident,sat(1.-.84*v.z),spectrum,p);
 }
 @fragment fn rayFS(v:Beam)->@location(0) vec4f{
  let x=dpdx(v.source)*g.lensTrim.z;
  let y=dpdy(v.source)*g.lensTrim.z;
  let flux=abs(x.x*y.y-x.y*y.x);
- return vec4f(min(6.,pow(min(8.,flux),g.expose.x))*v.spectrum*v.strength,1.);
+ // Filter the incident energy before the ray footprint lands. The
+ // receiver already applies its local shadow, so blend the two estimates.
+ var aperture=1.;
+ if(g.cinemaSurface.y>0.){
+   let sunlit=openingAt(v.entry)*sprayLight(v.entry);
+   aperture=mix(1.,.55+.9*sunlit,sat(g.cinemaSurface.y)*openWater());
+ }
+ return vec4f(min(6.,pow(min(8.,flux),g.expose.x)*aperture)*v.spectrum*v.strength,1.);
 }
 fn sampleBeam(p:vec2f,unit:f32)->vec3f{
  let r=unit*g.focusRays.z*vec2f(1.,0.);

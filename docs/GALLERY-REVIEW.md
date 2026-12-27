@@ -16,6 +16,32 @@ npm run play -- --test --background --quality --small --scenes=0,363,369
 
 The test arguments use **zero-based** indices. Subtract one from the number in [the catalog](CATALOG.md). Scripts also write the scene title. Use that title to identify scenes across releases.
 
+## Check for stationary bands
+
+A single frame can hide a stripe that hangs in the same place for the whole drop. After changing falling water or lake contact, use a short sequence. These examples need the native binding described below.
+
+```sh
+node tests/gallery-native.mjs --fall-motion --indices=0 --width=768 --tag=opening-day
+node tests/gallery-native.mjs --fall-motion --indices=0 --width=384 --height=832 --tag=opening-phone
+node tests/gallery-native.mjs --fall-motion --indices=0 --width=384 --height=832 --box=.33,.21,.47,.64 --lean=.08 --tag=slit
+node tests/gallery-native.mjs --fall-motion --scene="Fault Line" --width=768 --box=.26,.89,.57,.97 --tilt=-.17 --tag=basin
+```
+
+Each run fixes the camera, disables film grain and lets five frames settle. It samples 36 frames at 30 fps unless you set `--frames`. Open the first, middle and last images together, for example `.cache/review-opening-day/000-first.png`, `000-middle.png` and `000.png`. Repeat with a new tag after the change. Match the title, settings, device, renderer, resolution, camera and frame count on both sides. Check the scene name if the catalog changed.
+
+The default box covers the middle of Hidden Sanctuary. Choose a different area with `--box=left,top,right,bottom` in fractions of the image. For a lake seam put the box across the point of contact. Keep banks and the sky out of the box.
+
+Read `picture.bands` in the adjacent JSON file. The numbers use brightness from 0 to 255.
+
+Follow a thin diagonal line with `--lean`. This shifts the bottom of the measurement box by a fraction of the frame width. The example moves it about 31 pixels to the right. Negative values move left. The report records that distance in pixels as `shiftX`. The saved pictures and full-frame comparison stay unchanged.
+
+For a sloping waterline use `--tilt` instead. The right edge moves vertically by a fraction of the image height. A negative value moves it up. The basin example uses the 768 × 432 crop from Fault Line in 1.15.0. Use the title to restore its saved camera and molten lake. The old bookmark opens Caldera and index 61 now selects The Great Red Spot. Find the crease in your own shot first and adjust the box and angle for that camera. The JSON records the actual offsets in pixels as `shiftX` and `shiftY`.
+
+- `columnDip` measures the darkest narrow slit relative to the lighter water on both sides. `rowDip` looks for a dark horizontal cut. The shoulders lie a tenth of the box width or height away. Check the same box and lean before and after a change.
+- `columnRms` measures persistent vertical stripes. `rowRms` measures horizontal bands. They measure local contrast after averaging the sequence, so a passing clump has less influence than a fixed line.
+- Check `motion` (mean absolute brightness change per frame) and `mean` alongside the pictures. Hiding the stream or blurring the whole image also lowers the contrast scores.
+- `sequence` covers every RGBA byte, including outside the box. An identical digest means the full sequences matched. Use it as a control on the same device. A difference alone does not establish a regression.
+
 ## A complete pass
 
 The native test uses the project’s existing esbuild installation. List mode needs no graphics device. This example checks that the eight variation pads can be applied to all starting settings.
@@ -35,6 +61,32 @@ node tests/gallery-native.mjs --indices=0-4 --width=384 --variations=base,macro1
 Each tag selects a separate folder under `.cache/review-`. A PNG and a small JSON record identify the camera, elapsed water time, variation, brightness and the difference from the first selected variation. The first frame advances one 30 Hz display interval. Use `--frames=30` for one second of playback, `--panel=0.2` to shift the composition for an open panel, or `--width=1280` to examine materials. Use a width divisible by 64 so each row satisfies the WebGPU copy alignment.
 
 A run loads the full texture array and the 8K sky before the first image. It follows the same 120 Hz physics and control clocks, feedback connections, camera, wave solver and render passes as the app. Material decoding and resampling, the display surface and timing differ from the browser. There is no external music, user input, browser compositing or HDR display in this test. A still cannot tell whether a transition stutters. [Timing and browser tests](PERFORMANCE.md) cover those separately.
+
+### Render the six Cinematic views
+
+Use `--showcase` to load the cameras in the order shown in Performance → Graphics. It selects Cinematic with Fractured slabs and defaults to Ultra. Each folder holds six PNGs with matching JSON records. Check that the two records for each view have the same eye, look direction and simulation time. [Compare the six pairs](reviews/PHOTOGRAPHIC-LIGHT.md#six-views-at-two-seconds).
+
+```sh
+node tests/gallery-native.mjs --showcase --list
+node tests/gallery-native.mjs --showcase --light=0 --width=1536 --frames=60 --tag=cameras-0
+node tests/gallery-native.mjs --showcase --light=100 --width=1536 --frames=60 --tag=cameras-100
+```
+
+After a change to the views, regenerate the picker from the full-light run. Keep the vertical order in sync with `cinematicShots`.
+
+```sh
+cd .cache/review-cameras-100
+convert water-level.png in-the-spray.png copper-dusk.png split-rock.png fern-canopy.png falling-silk.png -resize 320x180 -append -quality 86 ../../src/ui/samples/cinematic.webp
+cd ../..
+
+### Compare stone and coastal surfaces
+
+Use the same camera and simulation time for each surface. The native gallery loads the selected surface maps before taking the picture. Use a hyphen for each space in a surface or preset name.
+
+```sh
+node tests/gallery-native.mjs --indices=0 --width=1536 --quality=Ultra --tag=stones --variations=base,bed:Travertine,bed:Rose-granite,bed:Malachite,bed:Blue-agate,bed:Rippled-sand
+node tests/gallery-native.mjs --indices=0 --tag=textures --variations=texture:Dry-canvas,texture:Lavender-mist,texture:Gilt-ruins,texture:Ash-valley,texture:Mosaic,texture:Megalith,texture:Arcade-dusk,texture:High-resolution
+```
 
 ### Compare ice and frost
 

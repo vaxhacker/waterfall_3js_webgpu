@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { litStyles, stylesForEditions } from '../build/styles.mjs'
+
+async function scratch(t) {
+  await mkdir('.cache', { recursive: true })
+  const cwd = await mkdtemp('.cache/check-build-')
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  return cwd
+}
+
+test('a repeat type check finds errors when an imported type changes or disappears', async t => {
+  const cwd = await scratch(t)
+  const { scripts } = JSON.parse(await readFile('package.json', 'utf8'))
+  const tsc = join(dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin/tsc')
+  const check = (name, invalid = false) => {
+    const [program, ...args] = scripts[name].split(' ')
+    assert.equal(program, 'tsc')
+    const result = spawnSync(process.execPath, [tsc, ...args], { cwd, encoding: 'utf8', timeout: 30000 })
+    const log = result.stdout + result.stderr
+    // TypeScript reports 1 or 2 on diagnostics depending on whether
+    // the compilation also produced build information.
+    if (invalid) assert.ok(result.status === 1 || result.status === 2, log)
+    else assert.equal(result.status, 0, log)
+    return log
+  }
+  const compilerOptions = { strict: true, types: [], lib: ['ES2020'], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler' }
+  await writeFile(cwd + '/tsconfig.json', JSON.stringify({ compilerOptions, include: ['*.ts'] }))
+  const dependency = cwd + '/source.ts'
+  await writeFile(dependency, 'export const level = 5\n')
+  await writeFile(cwd + '/listener.ts', "import { level } from './source'\nexport const fader: number = level\n")
+  check('check')
+  assert.ok((await readFile(cwd + '/.cache/typecheck.tsbuildinfo')).length)
+  check('check')
+  await writeFile(dependency, 'export const level = "loud"\n')
+  const broken = check('check', true)
+  assert.match(broken, /listener\.ts.*TS2322/)
+  assert.equal(check('check:clean', true), broken)
+  assert.equal(check('check', true), broken)
+  await writeFile(dependency, 'export const level = 7\n')
+  check('check')
+  await rm(dependency)
+  const missing = check('check', true)
+  assert.match(missing, /listener\.ts.*TS2307/)
+  assert.equal(check('check:clean', true), missing)
+})
+
+test('the two production bundles reuse CSS and a new build observes edits', async t => {
+  const cwd = await scratch(t)
+  const file = cwd + '/sample.css'
+  const css = color => 'a { color: ' + color + '; cursor: pointer; }'
+  const bundle = async plugin => {
+    const result = await build({
+      entryPoints: [file], bundle: true, minify: true, write: false, format: 'esm',
+      external: ['lit'], plugins: [plugin], logLevel: 'silent',
+    })
+    return result.outputFiles[0].text
+  }
+  await writeFile(file, css('red'))
+  const original = await bundle(litStyles)
+  const pair = stylesForEditions()
+  const [web, offline] = await Promise.all([bundle(pair), bundle(pair)])
+  assert.equal(web, original)
+  assert.equal(offline, original)
+  await writeFile(file, css('blue'))
+  const changed = await bundle(litStyles)
+  assert.notEqual(changed, original)
+  assert.equal(await bundle(stylesForEditions()), changed)
+})

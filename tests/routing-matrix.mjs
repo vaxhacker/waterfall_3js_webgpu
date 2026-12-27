@@ -4,7 +4,7 @@
 import './background.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 
 const bundle = await build({
   stdin: { resolveDir: process.cwd(), contents: `
@@ -173,7 +173,7 @@ async function matrix(rate) {
   return { rate, strips: count, scenes, checks, maxError }
 }
 
-const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
+const browser = await launchChrome({ channel: 'chrome', args: ['--mute-audio'] })
 try {
   const page = await browser.newPage()
   const errors = []

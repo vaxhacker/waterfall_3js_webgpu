@@ -13,7 +13,7 @@
     "Long tube": -20.1,
     "Cheek swell": -18.7,
     "Undertone": -19.2,
-    "High tongue": -18.5,
+    "High tongue": -19.1,
     "Split current": -19.2
   },
   "audioSpirit": {
@@ -151,7 +151,10 @@
     "Tay at dawn": -20.9,
     "Deer Grove": -22.5,
     "Bronx falls": -21.8,
-    "Sterling dusk": -20.9
+    "Sterling dusk": -20.9,
+    "Electric marsh": -21.3,
+    "Ghost shore": -21.8,
+    "Satellite rain": -22.6
   },
   "audioChant": {
     "": -21.8,

@@ -1,4 +1,5 @@
 import { html, type TemplateResult } from 'lit'
+import type { DebrisMark } from '../sim/debris'
 import type { Lab } from '../lab'
 import { opposite, type SceneSlot, type Side } from '../sim/crossfader'
 import { airState } from '../sim/environment'
@@ -7,7 +8,7 @@ import { presets, type Settings } from '../sim/settings'
 import type { Intro } from '../sim/tour-intro'
 import type { Tour, TourPlayer } from '../sim/tours'
 import type { AppId } from './app-directory'
-import { definitionOf } from './apps'
+import { definitions } from './apps'
 import type { ColorPick } from './color-console'
 import { instrumentOwner } from './instrument-owner'
 import type { InstrumentView } from './instrument-view'
@@ -28,6 +29,8 @@ export interface WindowView {
 }
 
 interface Inputs {
+  /** A temporary launcher preview, never written to the scene. */
+  sample?: Settings
   base: Settings
   index: number
   error: boolean
@@ -82,6 +85,17 @@ export class AppHost {
   private readonly readMotes = () => this.lab.sim.motes
   private readonly readPaces = () => this.lab.sim.paces
   private readonly readSpheres = () => this.lab.sim
+  private readonly readDebris = () => {
+    const marks: DebrisMark[] = []
+    for (const b of this.lab.sim.bodies) if (b.debris) marks.push({ x: b.p.x, z: b.p.z, form: b.debris })
+    return marks
+  }
+  private readonly handleDebris = (event: CustomEvent<'release' | 'clear'>) => {
+    const { lab } = this
+    if (event.detail === 'clear') lab.sim.clearDebris()
+    else if (event.detail === 'release') lab.sim.dropDebris(lab.live)
+    lab.invalidate()
+  }
   private readonly liveSwitch = () => this.lab.crossfader?.switcher
   private readonly rhythmClock = (e: CustomEvent<(read: () => number) => void>) => {
     const { lab } = this
@@ -92,8 +106,8 @@ export class AppHost {
     const { lab } = this, { sim } = lab
     const { index, error } = inputs
     const seen = frame?.seen
-    const base = seen?.base ?? inputs.base
-    const settings = () => seen ? lab.crossfader ? seen.frame() : seen.live : lab.live
+    const base = seen?.base ?? inputs.sample ?? inputs.base
+    const settings = () => seen ? lab.crossfader ? seen.frame() : seen.live : inputs.sample ?? lab.live
     switch (id) {
       case 'mixer': {
         const side = frame?.mixerSide
@@ -132,43 +146,46 @@ export class AppHost {
       }
     }
 
-    const needs = definitionOf(id)?.needs
-    const rig = needs?.includes('rig') || ['orbit', 'dryft', 'moonbeamz', 'panford', 'chant', 'stacks'].includes(id)
-      || (frame && ['grip', 'beamz', 'flood', 'spheres', 'orrery'].includes(id))
-    const origin = ['pelt', 'frondz', 'openwide', 'shroomz', 'fathomz', 'mudd', 'toxic'].includes(id)
+    const { needs } = definitions[id]
+    const rig = needs.includes('rig') || (frame && needs.includes('windowRig'))
+    const origin = needs.includes('origin')
     const material = id === 'liquid' || id === 'walker'
     // Sample before the material blend so previews apply it only once.
     const source = !seen
-      ? material || id === 'droplets' || id === 'tension' ? modulate(base, sim.signalTime, lab.chain) : lab.live
+      ? inputs.sample ?? (material || id === 'droplets' || id === 'tension' ? modulate(base, sim.signalTime, lab.chain) : lab.live)
+      : id === 'bindings' ? seen.live
       : frame?.separate && id === 'icicle' && !frame.away ? airState(seen.frame(), sim.time, sim.airMotion)
       : frame?.separate || material ? seen.frame() : seen.live
-    const dye = frame && id === 'chroma' ? sim.dye : undefined
+    const dye = frame && needs.includes('dye') ? sim.dye : undefined
     const live = frame?.live
     return html`<instrument-view ?standalone=${!!frame} .lispHost=${listener} .app=${id}
-      .doused=${id === 'campfire' && sim.quench.out}
+      .doused=${needs.includes('doused') && sim.quench.out}
       .owner=${seen && instrumentOwner(id, seen.owner)}
       .origin=${origin ? frame?.loaded : undefined}
       .sceneName=${seen ? seen.sceneName : presets[lab.crossfader?.active.index ?? index]?.name}
       .audio=${lab.audio} .playing=${!sim.paused} .audible=${lab.audio.state === 'running'}
       .watchVideo=${error ? undefined : lab.watchVideo} .watchSky=${error ? undefined : lab.watchSky}
-      .watchPool=${frame && id === 'ripplez' && !error ? lab.watchPool : undefined}
-      .readTime=${id === 'lfo' || (frame && id === 'lisp') ? this.readSignalTime : this.readSimTime}
+      .watchPool=${frame && needs.includes('watchPool') && !error ? lab.watchPool : undefined}
+      .readTime=${id === 'lfo' || id === 'px24' || (frame && id === 'lisp') ? this.readSignalTime : this.readSimTime}
       .readTransit=${this.readTransit} .readWasteTurn=${lab.readWasteTurn}
+      .pathClock=${id === 'pathfinder' && frame ? lab.paths : undefined}
       .readTerrain=${this.readTerrain} .readLand=${this.readLand}
       .readQuench=${this.readQuench} .readMotes=${this.readMotes} .readPaces=${this.readPaces}
       .readTurn=${frame && this.readTurn} .readTargetDistance=${this.readTargetDistance}
-      .readBeamClock=${frame && id === 'beamz' ? lab.readBeamClock : undefined}
-      .readSails=${frame && id === 'wrlds' ? lab.readSails : undefined}
+      .readBeamClock=${frame && needs.includes('readClock') ? lab.readBeamClock : undefined}
+      .readSails=${frame && needs.includes('readSails') ? lab.readSails : undefined}
       .renderer=${frame && id === 'encascada' && lab.ready && !frame.away && !frame.reviewing ? lab.preview : undefined}
       .noHdr=${listener && !lab.hdrAvailable ? lab.hdrMessage : undefined}
-      .rig=${rig ? lab.camera : undefined} .terrain=${frame && id === 'flood' ? sim.terrain : undefined}
-      .black=${frame && id === 'videofx' && lab.programFade.black}
+      .rig=${rig ? lab.camera : undefined} .terrain=${frame && needs.includes('terrain') ? sim.terrain : undefined}
+      .black=${frame && needs.includes('black') && lab.programFade.black}
       .broadcast=${id === 'onair' ? frame?.broadcast : undefined}
       .loupe=${id === 'loupe' ? inputs.loupe : undefined}
       .history=${id === 'history' || listener ? inputs.history : undefined}
       .sessions=${id === 'history' ? frame?.sessions : undefined} .moving=${listener && frame?.moving}
       .readOpenApps=${frame?.readOpenApps} .readOpened=${frame?.readOpened}
-      .readSpheres=${frame && id === 'spheres' ? this.readSpheres : undefined}
+      .readSpheres=${frame && needs.includes('readSpheres') ? this.readSpheres : undefined}
+      .readDebris=${needs.includes('readDebris') ? this.readDebris : undefined}
+      @debris-action=${id === 'debris' ? this.handleDebris : undefined}
       .dye=${dye} .traceRevision=${!dye || !live ? undefined :
         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
           ? dye.revision : Number(dye.canUndoWash)}

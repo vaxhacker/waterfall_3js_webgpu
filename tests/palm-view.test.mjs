@@ -16,7 +16,7 @@ const { outputFiles } = await build({
       export { distortions, spaces } from './src/sim/setting-options'
       export { openFalls } from './src/sim/rock-seat'
       export { inPicture } from './src/sim/scene-crop'
-      export { defaults, preset, presets } from './src/sim/settings'
+      export { defaults, draftFrame, preset, presets } from './src/sim/settings'
       export { palmLooks } from './src/ui/frondz-settings'
     `,
     resolveDir: process.cwd(),
@@ -25,15 +25,18 @@ const { outputFiles } = await build({
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const { findGround, growPalms, standPalms, palmForms, prepare, rootedPatches, bendSpace, CameraRig, distortions, spaces, openFalls, inPicture,
-  defaults, preset, presets, palmLooks } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+  defaults, draftFrame, preset, presets, palmLooks } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 /** The share of the falls behind the crowns when a scene opens, along the path
  * of the water that the boulders use, and with the lens of the scene. */
 function hidden(s, palms, falls) {
+  // Both cameras read the same motionless frame. Setting up this view
+  // should not need two more full copies of the scene for every look.
+  const still = Object.assign(draftFrame(s), { intro: 0, breath: 0 })
   return [16 / 9, 9 / 19.5].map((aspect) => {
     const rig = new CameraRig(), { camera } = rig
     rig.frame(s)
-    rig.update(aspect, s.fov, 0, { ...s, intro: 0, breath: 0 })
+    rig.update(aspect, s.fov, 0, still)
     camera.updateMatrixWorld()
     const seen = (place) => {
       const at = inPicture(camera, ...place)
@@ -54,12 +57,17 @@ for (let part = 0; part < parts; part++) test(`no look hides the falls of a scen
   let found = 0, kept = 0, pairs = 0, over = 0
   for (let i = part; i < presets.length; i += parts) {
     // From under the water the falls are only a glow, and no palm could hide them.
-    if (preset(i).diveEnabled && preset(i).diveHeight < 0) continue
-    const scene = { ...preset(i), foliage: false }, { terrain } = prepare(scene, false, scratch), roots = new Float32Array(32 * 4), path = openFalls(scene)
+    const scene = preset(i)
+    if (scene.diveEnabled && scene.diveHeight < 0) continue
+    scene.foliage = false
+    const { terrain } = prepare(scene, false, scratch), roots = new Float32Array(32 * 4), path = openFalls(scene)
     const falls = Array.from({ length: 11 }, (_, k) => .045 + .6435 * k).flatMap((y) => path(y).map(({ x, z }) => bendSpace(scene, [x, y, z])))
     rootedPatches(scene, terrain, roots)
     for (const [look, patch] of looks) {
-      const s = { ...scene, ...patch }, ground = findGround(s, terrain, roots), stands = standPalms(s, terrain, roots), told = `${presets[i].name} · ${look}`
+      // Keep a fresh authored scene for each look. A frame here would
+      // make fallsSight use the original palm species and mix instead.
+      const s = Object.assign(preset(i), { foliage: false }, patch)
+      const ground = findGround(s, terrain, roots), stands = standPalms(s, terrain, roots), told = `${presets[i].name} · ${look}`
       const [wide, upright] = hidden(s, growPalms(s, stands), falls)
       assert.ok(Math.max(wide, upright) < .27, `${told}: ${wide} wide, ${upright} upright`)
       pairs++
@@ -86,22 +94,50 @@ test('a bent space keeps the shape it has on a real device', () => {
   for (const s of bends) assert.deepEqual(bendSpace(s, place).map((value) => Math.round(1000 * value) / 1000), shown[s.pattern] ?? shown[s.space] ?? place)
 })
 test('a bent space is the one the shader draws', { skip: !process.env.CASCADE_DAWN, timeout: 60000 }, async () => {
+  const { globalsLength, setup } = await import('./gpu-commands.mjs')
   const { gpu, globals } = nativeGpu(), { GPUBufferUsage: B, GPUMapMode } = globals, device = await (await gpu.requestAdapter()).requestDevice()
-  const count = bends.length * places.length
+  // A fold at the waterline depends on the tide, ice and all four liquids.
+  // Use the renderer's own uniform block so these inputs travel together.
+  const origami = bends.find(s => s.pattern === 'Origami')
+  assert.ok(origami)
+  const cases = [
+    ...bends,
+    { ...origami, liquid: 'Magma' },
+    { ...origami, liquid: 'Water', liquidB: 'Magma', liquidMix: 35, freeze: 40 },
+    { ...origami, liquid: 'Water', liquidC: 'Magma', mixDoseC: 85 },
+  ]
+  const count = cases.length * places.length
+  const stride = globalsLength + 4
+  const input = new Float32Array(stride * count)
+  for (const [i, bend] of cases.entries()) {
+    const { renderer, rig, sim, s, device: audit, maps, output } = setup(bend)
+    try {
+      renderer.render(output, rig, sim, s, 0)
+      const frame = audit.log.uniforms.find(u => u.length === globalsLength)
+      assert.ok(frame)
+      for (const [k, place] of places.entries()) {
+        const offset = stride * (i * places.length + k)
+        input.set(frame, offset)
+        input.set([...place, 1], offset + globalsLength)
+      }
+    } finally {
+      renderer.destroy()
+      output.destroy()
+      maps.destroy()
+    }
+  }
   const module = device.createShaderModule({ code: await withParts(`
     const PI = 3.141592653589793;
-    struct Scene { cycle: vec4f, pattern: vec4f, physics: vec4f, scene: vec4f, eye: vec4f, paceShifts: array<vec4f, 3> }
-    struct Item { scene: Scene, place: vec4f }
+    struct Item { scene: Globals, place: vec4f }
     @group(0) @binding(0) var<storage, read_write> items: array<Item>;
-    var<private> g: Scene;
+    var<private> g: Globals;
     @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) {
       g = items[id.x].scene;
       items[id.x].place = vec4f(warp(items[id.x].place.xyz), 1.);
     }`, 'common') })
-  const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module } }), size = 144 * count
+  const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module } }), size = input.byteLength
   const items = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC | B.COPY_DST }), result = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST })
-  device.queue.writeBuffer(items, 0, new Float32Array(bends.flatMap((s) => places.flatMap((place) => [
-    s.pi / Math.PI, s.folds, s.rate, s.amplitude, distortions.indexOf(s.pattern), s.frequency, 0, 0, 0, 0, 0, s.warp, 0, 0, spaces.indexOf(s.space), 0, 0, 0, 0, 0, ...Array(12).fill(0), ...place, 1]))))
+  device.queue.writeBuffer(items, 0, input)
   const commands = device.createCommandEncoder(), pass = commands.beginComputePass()
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: items } }] }))
@@ -111,8 +147,8 @@ test('a bent space is the one the shader draws', { skip: !process.env.CASCADE_DA
   device.queue.submit([commands.finish()])
   await result.mapAsync(GPUMapMode.READ)
   const shown = new Float32Array(result.getMappedRange())
-  for (const [i, s] of bends.entries()) for (const [k, place] of places.entries()) {
-    const at = shown.subarray(36 * (i * places.length + k) + 32), ours = bendSpace(s, place)
+  for (const [i, s] of cases.entries()) for (const [k, place] of places.entries()) {
+    const at = shown.subarray(stride * (i * places.length + k) + globalsLength), ours = bendSpace(s, place)
     assert.ok(ours.every((value, axis) => Math.abs(value - at[axis]) < 2e-3), `${s.pattern} ${s.space} at ${place}: ${ours}, not ${at.slice(0, 3)}`)
   }
   for (const thing of [items, result, device]) thing.destroy()

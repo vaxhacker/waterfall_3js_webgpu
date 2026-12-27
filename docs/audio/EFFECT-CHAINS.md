@@ -20,6 +20,7 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 | Equalizer, Tape, Glue compressor | Move EQ ahead of Tape to drive its input. Move Glue after Tape to control the result. |
 | Bitcrusher | Start with Eight-bit tails, then Broken pocket. Rate and Bits work independently. |
 | Reverb, BLKH0LE | Add a local space while keeping both returns free. |
+| [SPACEDUB and Comb filter](SPACEDUB.md) | Feed a drifting chamber, play an input-driven drone or throw tape echoes. Tune the separate resonator before or after the room. |
 | FUMAR0LE | Sweep two resonant filters in series or parallel. |
 | Gate | Close below the threshold. Use Hold and Release to let the end of the sound through. |
 | [AUDIOWARMER](AUDIOWARMER.md) | Choose a vintage model above Low, High and Speed. Compare tape, valve, transformer and diode saturation with the same Heat and bands. |
@@ -40,6 +41,12 @@ With Echo or Reverb bypassed, a return can still supply parallel tape, EQ or com
 - The incoming path fills for 38 ms, then complementary linear gains transfer the signal over 16 ms. A device moving across the crossfader finishes fading out on one side before fading in on the other. An edit during warmup replaces the pending path. Parameter edits in an unchanged order reuse the existing processors.
 - A removed Glue contributes no delay or detector request. An empty strip still waits for the longest chain of Glue lookahead and Bitcrusher sampler delay in its parallel stage. The dry mix waits for both returns. The two cues keep a common delay through a handoff. Master adds its own Glue and Bitcrusher delays once.
 - The EQ plots follow the actual EQ input and output. Closing a plot releases its analysers. Audio-clock events release superseded paths and bypassed worklets even if the graphics loop stops sending updates.
+
+## Reusing insert controls
+
+[InsertDevice](../../src/ui/insert-device.ts) extends OutputDevice. Give it the effect’s dial catalog and bypass key. Use `strip` with a stable preset collection to bind power, recall and modulation to this track. The collection supplies the fields to recall. Leave Mix, bypass and performance switches out to preserve them when changing programs. `knobs`, `choice`, `pictures` and `latch` use the catalog labels and the same setting addresses as Explorer.
+
+For a running strip worklet, [MeteredInsert](../../src/ui/insert-status.ts) reads the existing unit without starting playback. [InsertPad](../../src/ui/insert-pad.ts) gives its interactive display the track’s keys, live values and visible meter. Draw from `shown` and edit `settings` so automation stays separate from the stored values. [Gate](../../src/ui/gate-device.ts) demonstrates a single bank. [SPACEDUB and Comb filter](../../src/ui/space-device.ts) demonstrate two independent banks on a shared panel.
 
 ## Render checks
 

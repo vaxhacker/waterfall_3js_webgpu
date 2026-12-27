@@ -1,3 +1,4 @@
+import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
@@ -13,16 +14,6 @@ const plates = {
   audioHammer: { art: forge, name: 'forge' },
 } as const
 type Key = keyof typeof plates
-const mix = (audioBells: number, audioHammer: number, audioBellWidth: number) =>
-  ({ audioBells, audioHammer, audioBellWidth })
-const mixes = {
-  Rest: mix(defaults.audioBells, defaults.audioHammer, defaults.audioBellWidth),
-  'Distant glass': mix(19, 0, 13),
-  'Wide peal': mix(44, 0, 94),
-  'Glass & iron': mix(36, 45, 68),
-  'Foundry duet': mix(16, 74, 24),
-}
-
 const dryTip = 'Bells left and right peaks after inserts, pan and Dry gain. Excludes sends and Master processing.'
 const clockTip = 'Glass rings every 13 sixteenth notes, with occasional extra strikes. These diamonds follow the clock, including rests.'
 const hammerTip = 'The hammer needs Water forge, Tide wheel and nonzero Wheel speed in this scene. Its level changes the next blow.'
@@ -62,7 +53,7 @@ export class BellsStudio extends InstrumentPanel {
   private get block() {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (s.audioMixBellsMute >= .5) return 'Bells strip muted'
     if (!busAudible(s, 'Bells')) return 'Another strip soloed'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
@@ -124,7 +115,7 @@ export class BellsStudio extends InstrumentPanel {
       : Math.abs(event.clientX - rail.left - rail.width / 2) <= rail.width / 2
     const offset = overRail && Math.abs(delta) <= (width ? 9 : 11) ? delta : 0
     input.focus({ preventScroll: true })
-    input.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => this.finish(false))
     this.drag = { id: event.pointerId, key, input, rail, initial, offset }
     window.addEventListener('blur', this.cancel)
     this.move(event)
@@ -218,7 +209,7 @@ export class BellsStudio extends InstrumentPanel {
       <header>
         <h2>${hallmark}Belfry</h2>
         <span class="status" role="status" ?data-ready=${!block}>${block || 'Audio running'}</span>
-        <preset-picker instant compact subject="Bells mix" .recipes=${mixes} .settings=${this.authored}
+        <preset-picker instant compact subject="Bells mix" .bank=${appBanks.bells} .settings=${this.authored}
           hint="Changes Glass bells, Forge hammer and Bell spread. Keeps the forge, clock and mixer settings."></preset-picker>
       </header>
       <div class="bank">

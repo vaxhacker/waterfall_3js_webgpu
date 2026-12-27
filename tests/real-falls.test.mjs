@@ -10,6 +10,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { fallsLook, realFalls, realFallsUniforms } from './src/sim/real-falls'
+      export { bendSpace } from './src/sim/bent-space'
       export { Surges } from './src/sim/surges'
       export { calmPattern, calmRepeat, pushesApart, readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
       export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeSeconds, surgeShape } from './src/sim/surge-kinds'
@@ -22,7 +23,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { calmPace, calmPattern, calmRepeat, calmSurges, pushesApart, fallsLook, fallTime, airTime, askedTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeSeconds, surgeShape, Surges, writePattern } = await import(
+const { bendSpace, calmPace, calmPattern, calmRepeat, calmSurges, pushesApart, fallsLook, fallTime, airTime, askedTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeSeconds, surgeShape, Surges, writePattern } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const defaults = { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults, ...repeatDefaults }
 const controls = { ...realFalls.controls, ...surgeShape.controls, ...surgeRepeat.controls }
@@ -46,15 +47,14 @@ const surging = [
   'At Grass Height', 'October Narrows', 'The Birds Answer First',
   'The Downstream Side', 'Before the Plunge', 'Upland Switchback', 'Green Counterpoint',
   // Canyon and desert
-  'Grand Canyon · The Lost Spillway', 'Weathering Yard', 'Off Air at Dawn', 'Rain at the Narrows',
+  'Grand Canyon · The Lost Spillway', 'Weathering Yard', 'Off Air at Dawn',
   'The Glass Is Falling',
   // Flood, storm and night
   'Hailstone', 'Flood Stage', 'The Levee Burns', 'The Drowned Moor',
-  'Ultraviolet Orchard',
   // Dams and gates
   'After Midnight', 'Four Stacks', 'Flood Control Room',
   // Soft water and close views
-  'A Bow by Moonlight', 'Moon Crossing the Spray', 'Inside the Plume',
+  'Moon Crossing the Spray', 'Inside the Plume',
 ]
 // New scenes with some of this water outside the two banks for it.
 const later = [
@@ -238,6 +238,59 @@ const near = (a, b, within = 2e-4) => assert.ok(Math.abs(a - b) <= within, `${a}
 const globalsText = (await wgsl('common')).split('struct Globals {')[1].split('}')[0]
 const slowly = { realHeight: 4 * LIP, realPace: 1 }
 
+test('Fault Line keeps the lava connected over the folded lake and respects opaque rock', async () => {
+  const toe = shaderFunction(await wgsl('falls'), 'lavaToe')
+  const contact = shaderFunction(await wgsl('pool'), 'sheetContact')
+  // The original scene can still be opened from a saved edit. Probe the
+  // crease at the landing, including the last 3 cm above the actual lake.
+  const fold = { ...m.preset(0), liquid: 'Magma', pattern: 'Origami', frequency: .59, amplitude: .54, pi: Math.PI, warp: 0 }
+  const y = h => bendSpace(fold, [-.53, h, -1.07])[1]
+  assert.ok(y(0) > -.06 && y(0) < -.05 && y(.03) < 0)
+  near(y(.03) - y(0), .03)
+  for (const height of [y(.03), y(0), -.04, .12]) {
+    for (const flight of [.97, 1, 1.02]) assert.equal(toe({}, height, 0, flight, 1), 1)
+    near(toe({}, height, 0, 1.045, 1), .5)
+    assert.equal(toe({}, height, 0, 1.07, 1), 0)
+  }
+  for (const cut of [0, -.22, -.44]) {
+    assert.equal(toe({}, cut - .01, cut, 1, 0), 0)
+    assert.equal(toe({}, cut, cut, 1, 0), 1)
+  }
+  near(toe({}, -.04, 0, 1, .25), .25)
+  for (const solid of [0, .999, 1, 48, 91, 113]) assert.equal(contact({}, solid, 0, 1), 0)
+  for (const film of [.02, .73, .96]) {
+    assert.equal(contact({}, film, 0, 1), 1)
+    assert.equal(contact({}, film, 0, .25), .25)
+    assert.equal(contact({}, film, 0, 0), 0)
+    assert.equal(contact({}, film, .4, 0), 1)
+  }
+})
+
+test('the Origami basin follows molten volume while the basalt above keeps the full fold', async () => {
+  const fold = shaderFunction(await wgsl('common'), 'basinFold')
+  const scene = { ...m.preset(0), pattern: 'Origami', frequency: .59, amplitude: .54, pi: Math.PI, warp: 0 }
+  const point = (settings, y) => bendSpace({ ...scene, ...settings }, [-.53, y, -1.07])[1]
+  for (const [settings, fraction] of [
+    [{ liquid: 'Water' }, 0], [{ liquid: 'Magma' }, 1], [{ liquid: 'Magma', freeze: 100 }, 0],
+    [{ liquid: 'Magma', freeze: 50 }, .5], [{ liquid: 'Water', liquidB: 'Magma', liquidMix: 25 }, .25],
+    [{ liquid: 'Water', liquidC: 'Magma', mixDoseC: 100 }, .5],
+  ]) {
+    for (const y of [-.5, 0, .08, .3, 1.4, 2.6, 6.4]) {
+      const original = point({ liquid: 'Water' }, y) - y
+      near(point(settings, y) - y, original * fold({}, y, fraction))
+      if (y >= 2.6 || fraction === 0) near(point(settings, y) - y, original)
+    }
+  }
+  for (const sign of [-1, 1]) {
+    let last = -10
+    for (let y = -3; y <= 3; y += .02) {
+      const height = y + sign * .96 * fold({}, y, 1)
+      assert.ok(height > last, 'a full-strength fold cannot turn the surface inside out')
+      last = height
+    }
+  }
+})
+
 test('tall falls take their time only when asked to', () => {
   const s = { ...m.preset(0), realHeight: LIP }
   const short = airTime(s)
@@ -301,9 +354,13 @@ test('heavy white water never falls so fast that it flickers', () => {
   // No slider makes it jump.
   for (const [key, from, to] of [['realHeight', 6.4, 80], ['realPace', 0, 1], ['realLight', 0, 1], ['realClumps', 0, 1], ['realSurges', 0, 1], ['lip', .2, 1.7]])
     for (const s of [bare, tongues, { ...bare, realClumps: 0, realHeight: 7 }]) {
+      // Only one input changes across these 401 evaluations of airTime.
+      const sweep = { ...s, realPace: .2 }
       let before
       for (let i = 0; i <= 400; i++) {
-        const now = airTime({ ...s, realPace: .2, [key]: from + (to - from) * i / 400 })
+        sweep[key] = from + (to - from) * i / 400
+        const now = airTime(sweep)
+        if (i % 200 === 0) assert.equal(now, airTime({ ...s, realPace: .2, [key]: sweep[key] }))
         if (before !== undefined) assert.ok(Math.abs(now - before) < .04, `${key} step ${i}: ${before} to ${now}`)
         before = now
       }
@@ -1368,3 +1425,109 @@ if (process.env.CASCADE_DAWN)
       }
     }
   })
+
+test('falling water sheds fixed bands below the lip while retaining moving detail', async () => {
+  const streak = shaderFunction(await wgsl('falls'), 'sheetStreak')
+  const old = lip => builtin.smoothstep(.25, .61, lip)
+  for (const lip of [.05, .3, .43, .55, .9]) {
+    for (const age of [0, .05, .35, .6, .8, 1]) {
+      assert.equal(streak({}, lip, .1, .9, age, 0), old(lip), 'nonwater')
+      if (age <= .05) assert.equal(streak({}, lip, .9, .2, age, 1), old(lip), 'lip')
+    }
+  }
+  const contrast = t => streak({}, .72, .43, .51, t, 1) - streak({}, .18, .43, .51, t, 1)
+  const bands = [0, .23, .52, .65, .8, 1].map(contrast)
+  assert.ok(bands[0] > .95 && bands[2] < bands[1] && bands[3] < bands[2])
+  assert.ok(bands.at(-1) < .01)
+  // Dark and bright patches must still pass the same place downstream.
+  assert.ok(streak({}, .1, .7, .45, .8, 1) - streak({}, .1, .22, .45, .8, 1) > .75)
+  assert.ok(streak({}, .8, .39, .78, .8, 1) - streak({}, .8, .39, .25, .8, 1) > .6)
+})
+
+test('white water loses the lip shadow downstream without flattening moving folds', async () => {
+  const column = shaderFunction(await wgsl('white-water'), 'foamColumn')
+  for (const across of [-.5, -.19, 0, .23, .5]) {
+    for (const eddy of [-.5, .5]) {
+      for (const age of [-.07, 0, .12, .48, .82, 1]) {
+        const standing = 7 * across
+        assert.equal(column({}, across, eddy, age, 0), standing)
+        const foam = column({}, across, eddy, age, 1)
+        if (age <= .12) assert.equal(foam, standing)
+        near(column({}, across, eddy, age, .5), (standing + foam) / 2)
+        near(column({}, -across, -eddy, age, 1), -foam)
+      }
+    }
+  }
+  const shadow = t => column({}, .4, 0, t, 1) - column({}, -.4, 0, t, 1)
+  assert.ok(shadow(.12) > shadow(.5) && shadow(.5) > shadow(.85))
+  assert.ok(shadow(1) < .4 * shadow(0))
+  assert.ok(column({}, 0, .4, .85, 1) - column({}, 0, -.4, .85, 1) > 1)
+})
+
+test('air breaks up long folds just below the crest in joined water', async () => {
+  const crest = shaderFunction(await wgsl('cataract'), 'crestRoll')
+  const column = shaderFunction(await wgsl('white-water'), 'foamColumn')
+  const mass = shaderLine(await wgsl('white-water'), 'whiteMass', 'mass')
+  for (const gap of [.07, .08]) {
+    const roll = age => crest({}, age, gap, .022)
+    for (const age of [-.1, 0, .008, .87, 1]) assert.equal(roll(age), 0)
+    assert.ok(roll(.055) > 0 && roll(.055) < roll(.12))
+    assert.ok(roll(.72) > 0 && roll(.72) < roll(.59))
+    for (const age of [.15, .23, .48, .59]) {
+      const at = (across, eddy, weight) => mass({}, {
+        wall: column({}, across, eddy, age, 1), column: across, drift: { w: eddy }, roll: weight,
+      })
+      const shadow = weight => at(.4, 0, weight) - at(-.4, 0, weight)
+      assert.ok(shadow(roll(age)) < .2 * shadow(0))
+      assert.ok(at(0, .4, roll(age)) - at(0, -.4, roll(age)) > 1.8)
+      near(shadow(.5), (shadow(1) + shadow(0)) / 2)
+    }
+  }
+  for (const age of [.1, .24, .55, .73]) {
+    assert.equal(crest({}, age, .08, 0), 0, 'no air')
+    assert.equal(crest({}, age, .32, .03), 0, 'separate jets')
+    near(crest({}, age, .15, .03), .5 * crest({}, age, .08, .03))
+    near(crest({}, age, .08, .008), .5 * crest({}, age, .08, .03))
+  }
+})
+
+test('the rolling face respects clear water, stain, ice and the user’s foam settings', async () => {
+  const source = await wgsl('cataract')
+  const foam = shaderLine(source, 'cataract', 'foamLight')
+  const roll = shaderLine(source, 'cataract', 'rolling')
+  const strength = ({ gaps = 0, ice = 0, stain = false, site = 0, amount = 1, scatter = 1, foamLevel = 1, resolved = 1 } = {}) => {
+    const g = { whitewater: { z: amount }, fx: { y: foamLevel }, jetAir: { x: scatter }, realClump: { x: gaps }, fallSite: { y: site } }
+    const foamLight = foam(g, { whiteIce: () => ice })
+    return roll(g, { rollLight: 1, resolved, foamLight, stained: () => stain })
+  }
+  assert.equal(strength(), 1)
+  for (const key of ['amount', 'scatter', 'foamLevel', 'resolved']) {
+    assert.equal(strength({ [key]: 0 }), 0, key)
+    near(strength({ [key]: .4 }), .4)
+  }
+  for (const key of ['ice', 'gaps', 'site', 'stain']) assert.equal(strength({ [key]: 1 }), 0, key)
+  near(strength({ ice: .4, gaps: .25 }), .45)
+})
+
+test('spray crosses a narrow slit in passing and leaves the brink and separate jets alone', async () => {
+  const spray = shaderFunction(await wgsl('falls'), 'ribbonSpray')
+  for (const gap of [.07, .12]) {
+    for (const cover of [0, .12, .54, 1]) {
+      for (const parcel of [.12, .35, .62, .9]) {
+        assert.equal(spray({}, cover, gap, 1, parcel, 0), cover, 'no liquid water')
+        assert.equal(spray({}, cover, gap, .09, parcel, 1), cover, 'solid brink')
+        assert.equal(spray({}, cover, .18, .8, parcel, 1), cover, 'separate jets')
+        const full = spray({}, cover, gap, .8, parcel, 1)
+        assert.ok(full >= cover && full <= 1)
+        const partial = spray({}, cover, gap, .8, parcel, .5)
+        assert.ok(Math.abs(partial - (cover + full) / 2) < 1e-6)
+      }
+    }
+    const passing = [.1, .32, .51, .72].map(parcel => spray({}, 0, gap, .6, parcel, 1))
+    assert.equal(passing[0], 0)
+    assert.ok(passing[1] > 0 && passing[1] < .5 && passing[2] > .9)
+    assert.ok(passing[3] > passing[2] && passing[3] < 1)
+  }
+  const split = [.12, .135, .15, .165, .18].map(gap => spray({}, .2, gap, .8, .6, 1))
+  assert.ok(split.every((value, i) => i === 0 || value < split[i - 1]))
+})

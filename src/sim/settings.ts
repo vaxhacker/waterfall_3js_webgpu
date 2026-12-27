@@ -2,6 +2,7 @@
  * Every setting of a scene: where it starts, its range, and the scenes that
  * come with the app. Whoever imports a value from here gets all of them along.
  */
+import { rackControls, videoDefaults } from './video-rack'
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
 import { once } from './once'
@@ -56,7 +57,9 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
+import type { Pattern } from './px24'
 import { placementSettings } from './moss'
+import { debrisSettings } from './debris-design'
 import { slabGroup } from './monolith'
 import { type groupControls, type groupDefaults, settingGroups } from './setting-groups'
 import { surgeChoices, surgeShape } from './surge-kinds'
@@ -95,7 +98,7 @@ import { chainDefaults, chainControls } from './sidechain-design'
 import type { DrumLane } from './break-score'
 import type { GrainLane } from './grain-score'
 import type { SceneLane } from './scene-signals'
-import { insertDefaults, insertControls } from './insert-design'
+import { insertDefaults, insertControls, isSpaceInsert, type SpaceInsertKey } from './insert-design'
 import { audioDefaults, audioControls } from './audio-design'
 import { effectDefaults, effectControls } from './zone-effects'
 import { gradeDefaults, gradeControls, type GradeSettings } from './zones'
@@ -152,28 +155,44 @@ const lfoControls = Object.fromEntries(
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
 // Keep the original field recorder and pool controls at their saved indices.
-const { audioNightGlass, ...audio } = audioDefaults
-const { audioNightGlass: glassControl, ...dials } = audioControls
-// A new strip extends several generated tables. Keep the released positions
-// of every other dial and append the entire strip after the Monolith controls.
-function splitPipe<T extends object>(table: T) {
-  type Key = Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>
-  const original = {}, pipe = {}
-  for (const [key, value] of Object.entries(table))
-    Reflect.set(/^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original, key, value)
-  return [original as Omit<T, Key>, pipe as Pick<T, Key>] as const
+const { audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, ...audio } = audioDefaults
+const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, audioSynthWave: waveControl, ...dials } = audioControls
+// Preserve the released 1.16 strip immediately after Monolith. Later
+// processors extend every strip, including this one, at the end of the file.
+function splitAudio<T extends object>(table: T) {
+  type Space = Extract<keyof T, SpaceInsertKey>
+  type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space>
+  const original = {}, pipe = {}, space = {}
+  for (const [key, value] of Object.entries(table)) {
+    const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
+    Reflect.set(group, key, value)
+  }
+  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>] as const
 }
-const [originalAudio, pipeDefaults] = splitPipe({ ...audio, ...insertDefaults })
-const [originalAudioControls, pipeControls] = splitPipe({ ...dials, ...insertControls })
+const [originalAudio, pipeDefaults, spaceDefaults] = splitAudio({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls, spaceControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
-// These dials extend older instruments. Append them after the last group
-// in 1.12.1 so future groups keep all three sets of positions intact.
-function orderedGroups<P extends 'controls' | 'defaults', T extends object>(part: P, extra: T, pipe: P extends 'controls' ? typeof pipeControls : typeof pipeDefaults) {
-  const groups = settingGroups.map(group => group === placementSettings
-    ? { ...group[part], ...extra } : group === slabGroup ? { ...group[part], ...pipe } : group[part])
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T & typeof pipe
+// Extensions of older instruments follow the last group in their release.
+// Keep their saved positions when a later version adds another group.
+function orderedGroups<P extends 'controls' | 'defaults', T extends object, U extends object>(
+  part: P,
+  extra: T,
+  pipe: P extends 'controls' ? typeof pipeControls : typeof pipeDefaults,
+  studio: U,
+) {
+  const groups = settingGroups.map(group => {
+    if (group === placementSettings) return { ...group[part], ...extra }
+    if (group === slabGroup) return { ...group[part], ...pipe }
+    if (group === debrisSettings) return { ...group[part], ...studio }
+    return group[part]
+  })
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T & typeof pipe & U
 }
+// The Sun columns dial belongs with the light controls in the UI. Its saved
+// position follows all 1.16 settings, including every Leaky Pipe insert.
+const { sunColumns, ...landscapeDefaults } = sceneryDefaults
+const { sunColumns: columnsControl, ...landscapeControls } = sceneryControls
 export const motionDefaults = {
   ...moteDefaults,
   ...night.defaults,
@@ -191,7 +210,7 @@ export const motionDefaults = {
   ...cycleDefaults,
   ...diveDefaults,
   ...frameDefaults,
-  ...sceneryDefaults,
+  ...landscapeDefaults,
   ...whirlDefaults,
   ...terraces.defaults,
   ...relics.defaults,
@@ -648,7 +667,7 @@ export const controls = {
   ...schedule.controls,
   ...diveDials.controls,
   ...frameControls,
-  ...sceneryControls,
+  ...landscapeControls,
   ...whirlControls,
   ...terraces.controls,
   ...relics.controls,
@@ -1084,7 +1103,20 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
-  ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }, pipeControls),
+  ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }, pipeControls, {
+    sunColumns: columnsControl,
+    audioNightBank: bankControl,
+    audioBreakKit: kitControl,
+    audioSynthWave: waveControl,
+    ...spaceControls,
+    ...rackControls,
+    bashSort: ['Pixel sort', 0, 1, .01, ''],
+    bashBus: ['Address slip', 0, 1, .01, ''],
+    bashPlane: ['Bit rotation', 0, 7, 1, 'bit'],
+    bashDither: ['Dither crush', 0, 1, .01, ''],
+    bashHold: ['Packet hold', 0, 1, .01, ''],
+    bashMosh: ['Vector smear', 0, 1, .01, ''],
+  } as const),
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1094,6 +1126,7 @@ export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
 export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
+    px24: Pattern | null
     effectChains: EffectChains
     macroMap: readonly SceneMacro[]
     macroLibrary: MacroLibrary
@@ -1112,6 +1145,15 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
     demoBypass: boolean
     juliaBypass: boolean
     bashBypass: boolean
+    rackBypass: boolean
+    rackSyncOff: boolean
+    rackAirOff: boolean
+    rackColorOff: boolean
+    rackFoldOff: boolean
+    rackPatternOff: boolean
+    rackLoopOff: boolean
+    rackFreeze: boolean
+    rackRiftOff: boolean
     saverBypass: boolean
     hallBypass: boolean
     resortEnabled: boolean
@@ -1299,7 +1341,15 @@ export const defaults: Settings = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
-  ...orderedGroups('defaults', { resortReplace, audioNightGlass }, pipeDefaults),
+  ...orderedGroups('defaults', { resortReplace, audioNightGlass }, pipeDefaults, {
+    sunColumns,
+    audioNightBank,
+    audioBreakKit,
+    audioSynthWave,
+    ...spaceDefaults,
+    ...videoDefaults,
+    px24: null,
+  }),
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
@@ -1322,6 +1372,13 @@ const sources: Preset[] = [
     // flicker over the flash limit.
     options: {
       ...sanctuaryOpening, fallDirection: 0.65, spray: 75,
+      // Keep the roll over the sill, then let the seven ribbons open at uneven intervals.
+      jetBulk: 1.04, crestClarity: .74, jetRibs: .88, jetFold: .82, crestRoll: .71,
+      fallGap: -34, fallPleat: .04, fallIrregularity: 64, fallNotch: 113, fallFray: 100, fallTrickle: 22,
+      // Low sun catches the left bank without drawing a bright band across the crest.
+      sun: 36, elevation: 22, shadowFloor: .19, penumbra: 1.88, skyPower: .34, shafts: 57,
+      vibrance: 125, leafTransmission: 1.92, reflection: 125, zonePoolSaturation: 12,
+      frameX: -.52, frameY: 1.9,
       realLight: .6, realAir: .65, realShade: 1.25, realFootLine: .4, realGlow: .5,
     },
   },
@@ -1493,6 +1550,9 @@ const sources: Preset[] = [
       clearWater: 1.48,
       fallGather: 97,
       lip: 1.21,
+      // Carry the frozen curtain past the shoulders of the basalt shelf.
+      reach: 1.9,
+      fallSpread: -0.1,
       flow: 16.4,
       vibrance: 83,
       waterfallShape: 'Curtain',
@@ -2751,49 +2811,6 @@ const sources: Preset[] = [
       swell: 0.15,
       glass: 0.73,
       wind: -0.45,
-    },
-  },
-  {
-    name: 'Florida Electric',
-    description: 'Lightning · Tropical downpour',
-    options: {
-      ...soundBeds.storm,
-      audioRoot: 65,
-      audioPad: 14,
-      audioEarly: 13,
-      audioGrainSize: 368,
-      audioDensity: 11,
-      audioSwell: 49,
-      audioCycle: 4.8,
-      audioDetune: 19,
-      terrainSeed: 269,
-      frameRadius: 15.6,
-      frameYaw: 4,
-      framePitch: -2,
-      frameX: -0.41,
-      frameY: 3.9,
-      frameZ: -1.6,
-      focus: 15.6,
-      fov: 51,
-      opening: 2.59,
-      palms: 4,
-      palmHeight: 0.95,
-      palmLean: 0.32,
-      palmSway: 1.4,
-      rockHeight: 0.61,
-      boltX: 2.8,
-      groundFog: 42,
-      exposure: -0.41,
-      weather: 'Sideways rain',
-      sky: 'Moonlight',
-      boltType: 'Florida',
-      boltRate: 3.1,
-      lightning: 74,
-      branches: 9,
-      rain: 85,
-      wind: 1.4,
-      slant: 4.3,
-      region: 'Open highlands',
     },
   },
   ...collection,

@@ -1,0 +1,284 @@
+import { html, LitElement } from 'lit'
+import { controls, type Parameter, type Settings } from '../sim/settings'
+import { divisions, initialPattern, position, steps, target, valueAt, type Lane, type Pattern } from '../sim/px24'
+import { loadProgram, matchesProgram, px24Presets, type Program } from '../sim/px24-presets'
+import { bank, printPattern } from './px24-bank'
+import './preset-strip'
+import { searchSettings, sliderLabel } from './catalog'
+import { emit } from './events'
+import { dialField } from './panel-dial'
+import { rangeField } from './range-field'
+import './search-field'
+import './choice-keys'
+import './step-values'
+import type { StepEdit, StepValues } from './step-values'
+import { VisibleMeter } from './visible-meter'
+import styles from './styles/px24.css'
+
+const labels = ['A', 'B']
+const rates = ['1/4', '1/8', '1/8 T', '1/16', '1/16 T', '1/32']
+const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioCutoff', 'audioEcho', 'audioRoom', 'audioWidth',
+  'mist', 'bloom', 'flow', 'spray', 'tintWaterHue', 'exposure',
+  'vtHue', 'vtChroma', 'vtMosaic', 'vtFeedback', 'vtPaint', 'vtVideo']
+const pad = (n: number) => String(n).padStart(2, '0')
+const glideHelp = '0% jumps immediately. 100% moves for the whole step, including the loop back to step one.'
+const transitions = [{ id: 'Smooth' }, { id: 'Cut' }]
+const views = [{ id: 'Dials' }, { id: 'Bars' }]
+const kinds = [{ id: 'All' }, { id: 'Audio', tint: '#ffb643' }, { id: 'Visual', tint: '#6edacf' }]
+const audio = (key: Parameter) => key.startsWith('audio')
+const starter = initialPattern()
+
+class PX24Studio extends LitElement {
+  static override styles = styles
+  static override properties = {
+    settings: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean }, readTick: { attribute: false },
+    view: { state: true }, kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
+  }
+  declare settings: Settings
+  declare readTime?: () => number
+  declare readTick?: () => number | undefined
+  declare running?: boolean
+  declare private selected: number
+  declare private step: number
+  declare private query: string | undefined
+  declare private view: string
+  declare private kind: string
+  private original: Program | undefined
+  private clipboard?: readonly number[]
+
+  constructor() {
+    super()
+    this.view = 'Dials'
+    this.kind = 'All'
+    this.selected = 0
+    this.step = 0
+    new VisibleMeter(this, 32, () => !!this.running && this.pattern.on, () => this.meters())
+  }
+
+  private get pattern() { return this.settings.px24 ?? starter }
+  private get time() { return this.readTime?.() ?? this.settings.lfoClock.time }
+  private patch(changes: Partial<Pattern>) {
+    emit(this, 'tune', { px24: { ...this.pattern, ...changes } })
+  }
+  private laneEdit(i: number, patch: Partial<Lane>) {
+    const lanes: [Lane, Lane] = [...this.pattern.lanes]
+    const lane = lanes[i]
+    if (!lane) return
+    lanes[i] = { ...lane, ...patch }
+    this.patch({ lanes })
+  }
+
+  // The moving readouts never replace a step under the pointer or a focused field.
+  protected override updated() { this.meters() }
+  private meters() {
+    const p = this.pattern
+    const phase = position(p, this.settings.audioTempo, this.time, p.sync ? this.readTick?.() : undefined)
+    this.renderRoot.querySelectorAll<HTMLElement>('.lane').forEach((row, i) => {
+      const lane = p.lanes[i]
+      const bars = row.querySelector<StepValues>('step-values')
+      const meter = row.querySelector('.routing output')
+      if (!lane || !bars || !meter) return
+      const playing = p.on && !lane.muted
+      bars.playhead = playing ? Math.floor(phase) % lane.length : -1
+      const [, , , increment, unit] = controls[lane.key]
+      const digits = String(increment).split('.')[1]?.length ?? 0
+      const value = playing ? valueAt(lane, phase) : this.settings[lane.key]
+      const text = value.toFixed(digits) + unit
+      if (meter.textContent !== text) meter.textContent = text
+    })
+  }
+
+  private presets() {
+    const p = this.pattern
+    const current = px24Presets.find(program => matchesProgram(p, program))
+    return html`<section class="bank" aria-label="Pattern presets">
+      <div><strong>Presets</strong>
+        <span>${current?.description ?? 'Custom pattern · Save the scene to keep your edits.'}</span>
+        <button ?disabled=${!this.original} title="Bring back the pattern from before you started trying presets."
+          @click=${() => {
+            if (!this.original) return
+            this.patch(loadProgram(p, this.original))
+            this.original = undefined
+          }}>Restore pattern</button>
+      </div>
+      <preset-strip rail label="PX-24 presets" .presets=${bank} .settings=${this.settings} .paint=${printPattern}
+        @tune=${(e: CustomEvent<Partial<Settings>>) => {
+          e.stopPropagation()
+          const program = e.detail.px24
+          if (!program || matchesProgram(p, program)) return
+          if (!this.original || !current) this.original = p
+          this.query = undefined
+          this.step = 0
+          this.patch(loadProgram(p, program))
+        }}></preset-strip>
+    </section>`
+  }
+
+  private selectLane(i: number) {
+    this.selected = i
+    this.query = undefined
+  }
+  private async map(i: number) {
+    this.selected = i
+    this.kind = 'All'
+    this.query = ''
+    await this.updateComplete
+    this.renderRoot.querySelector<HTMLElement>('search-field')?.focus()
+  }
+  private picker() {
+    const query = this.query ?? ''
+    const options = query.trim() ? searchSettings(query) : quick
+    const matches = options.filter(target)
+      .filter(key => this.kind === 'All' || this.kind === (audio(key) ? 'Audio' : 'Visual')).slice(0, 36)
+    return html`<section class="picker">
+      <div><strong>Map ${labels[this.selected]}</strong>
+        <search-field label="Search controls" .value=${query}
+          @search-change=${(e: CustomEvent<string>) => { this.query = e.detail }}
+          @keydown=${(e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation()
+              if (!e.defaultPrevented) this.query = undefined
+            }
+          }}></search-field>
+        <choice-keys name="Destination type" .keys=${kinds} .chosen=${this.kind}
+          @choice=${(e: CustomEvent<string>) => { this.kind = e.detail }}></choice-keys>
+        <button @click=${() => { this.query = undefined }}>Cancel</button>
+      </div>
+      <div class="matches">${matches.length ? matches.map(key => {
+        const used = this.pattern.lanes.findIndex(l => l.key === key)
+        return html`<button ?disabled=${used >= 0 && used !== this.selected} @click=${() => {
+          const [, low, high] = controls[key]
+          if (used < 0) {
+            const glide = audio(key) ? this.pattern.lanes[this.selected]!.glide : 100
+            this.laneEdit(this.selected, { key, low, high, glide })
+          }
+          this.query = undefined
+        }}><b>${audio(key) ? 'AUD' : 'VIS'}</b> ${sliderLabel(key)} ${used >= 0 ? '· ' + labels[used] : ''}
+        <small>${key}</small></button>`
+      }) : 'No assignable controls found.'}</div>
+    </section>`
+  }
+
+  private changeStep(i: number, step: number, amount: number) {
+    const lane = this.pattern.lanes[i]
+    if (!lane) return
+    const values = [...lane.values]
+    values[step] = amount
+    this.laneEdit(i, { values })
+  }
+  private row(lane: Lane, i: number) {
+    const id = labels[i], selected = this.selected === i, label = sliderLabel(lane.key)
+    return html`<section class="lane" aria-label=${'Lane ' + id} ?data-selected=${selected}
+        ?data-audio=${audio(lane.key)} ?data-muted=${lane.muted}>
+      <div class="routing">
+        <button class="id" aria-pressed=${selected} aria-label=${'Edit lane ' + id}
+          @click=${() => this.selectLane(i)}>${id}</button>
+        <button class="map" aria-label=${'Map lane ' + id + ' · ' + label}
+          title=${'Choose destination · ' + lane.key} @click=${() => this.map(i)}><i class="jack"></i><span>${label}</span></button>
+        <button class="mute" aria-label=${'Mute lane ' + id} aria-pressed=${lane.muted}
+          @click=${() => this.laneEdit(i, { muted: !lane.muted })} title="Mute lane"><i class="lever"></i>M</button>
+        <small>${audio(lane.key) ? 'AUD' : 'VIS'} · ${pad(lane.length)}</small><output aria-live="off"></output>
+      </div>
+      <step-values ?dials=${this.view === 'Dials'} .label=${id} .values=${lane.values} .length=${lane.length} .selected=${selected ? this.step : -1}
+        @step-select=${(e: CustomEvent<number>) => { this.selectLane(i); this.step = e.detail }}
+        @step-edit=${({ detail }: CustomEvent<StepEdit>) => {
+          this.selectLane(i)
+          this.step = detail.index
+          this.laneEdit(i, { values: detail.values })
+        }}></step-values>
+      <div class="glide">
+        ${rangeField({
+          label: 'Glide', name: 'Lane ' + id + ' Glide', value: lane.glide, min: 0, max: 100, step: 1,
+          unit: '%', tip: glideHelp, change: glide => {
+            this.selectLane(i)
+            this.laneEdit(i, { glide })
+          },
+        })}
+        <span>${this.glideTime(lane)}</span>
+      </div>
+    </section>`
+  }
+
+  private glideTime(lane: Lane) {
+    if (!lane.glide) return 'Instant'
+    const { division, swing } = this.pattern
+    const ms = 60_000 / this.settings.audioTempo / division * lane.glide / 100
+    const short = Math.round(ms * (1 - swing / 100)), long = Math.round(ms * (1 + swing / 100))
+    return (short === long ? String(long) : `${short}–${long}`) + ' ms'
+  }
+
+  private motion(lane: Lane, i: number) {
+    const choice = lane.glide === 100 ? 'Smooth' : lane.glide === 0 ? 'Cut' : ''
+    return html`<div class="motion">
+      <strong>Visual motion</strong>
+      <choice-keys name="Visual motion" .keys=${transitions} .chosen=${choice}
+        @choice=${(e: CustomEvent<string>) => this.laneEdit(i, { glide: e.detail === 'Smooth' ? 100 : 0 })}></choice-keys>
+      <span>${lane.glide ? `Glide for ${this.glideTime(lane)}${lane.glide === 100 ? ' · full step' : ', then hold'}` : 'Jump on each step'}</span>
+    </div>`
+  }
+
+  private tools() {
+    const i = this.selected, lane = this.pattern.lanes[i]
+    if (!lane) return
+    const clipboard = this.clipboard
+    const [, min, max, increment, unit] = controls[lane.key]
+    const transform = (fn: (v: number, j: number) => number) =>
+      this.laneEdit(i, { values: lane.values.map((v, j) => j < lane.length ? fn(v, j) : v) })
+    const rotate = (by: number) => transform((_, j) => lane.values[(j + by + lane.length) % lane.length]!)
+    return html`<section class="tools">
+      <div class="fields">
+        <strong>Lane ${labels[i]}<small>${sliderLabel(lane.key)}</small></strong>
+        ${dialField('Length', lane.length, 1, steps, 'Loop this many steps. Shortening keeps the remaining values.', length => this.laneEdit(i, { length }))}
+        ${dialField('From ' + unit, lane.low, min, max, 'Destination at zero percent.', low => this.laneEdit(i, { low }), increment)}
+        ${dialField('To ' + unit, lane.high, min, max, 'Destination at full scale. Set below From to reverse the range.', high => this.laneEdit(i, { high }), increment)}
+        ${dialField('Glide %', lane.glide, 0, 100, glideHelp, glide => this.laneEdit(i, { glide }))}
+        ${dialField('Step', this.step + 1, 1, steps, 'Select a step to edit.', n => { this.step = n - 1 })}
+        ${dialField('Value %', lane.values[this.step]!, 0, 100, 'Height of the selected step.', n => this.changeStep(i, this.step, n))}
+      </div>
+      ${audio(lane.key) ? '' : this.motion(lane, i)}
+      <div class="commands">
+        <button aria-label="Rotate left" @click=${() => rotate(1)}>◀</button>
+        <button aria-label="Rotate right" @click=${() => rotate(-1)}>▶</button>
+        <button @click=${() => transform(v => 100 - v)}>Invert</button>
+        <button @click=${() => transform(() => Math.round(100 * Math.random()))}>Random</button>
+        <button @click=${() => transform(() => 0)}>Clear</button>
+        <button @click=${() => { this.clipboard = lane.values; this.requestUpdate() }}>Copy</button>
+        <button ?disabled=${!clipboard} @click=${() => clipboard && this.laneEdit(i, { values: clipboard })}>Paste</button>
+      </div>
+    </section>`
+  }
+
+  protected override render() {
+    const p = this.pattern
+    return html`<article>
+      <header>
+        <div class="model"><h2>PX-24</h2><span>Parameter Sequencer</span></div>
+        <div class="clock">
+          <button class="run" aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
+            ${p.on ? 'Stop' : 'Run'}</button>
+          <button aria-label="Restart at step one" ?disabled=${!p.on || p.sync}
+            @click=${() => this.patch({ start: this.time, offset: 0 })}>Reset</button>
+          <button aria-pressed=${p.sync} title="Follow the audio transport. With sound off, follow scene time."
+            @click=${() => this.patch({ sync: !p.sync, start: this.time, offset: 0 })}>Sync</button>
+        </div>
+        ${dialField('Audio BPM', this.settings.audioTempo, 40, 200, 'Tempo shared with the audio transport.', audioTempo => emit(this, 'tune', { audioTempo }))}
+        <label class="rate">Rate<select @change=${(e: Event) => this.patch({ division: Number((e.target as HTMLSelectElement).value) })}>
+          ${divisions.map((n, i) => html`<option value=${n} .selected=${p.division === n}>${rates[i]}</option>`)}
+        </select></label>
+        ${dialField('Swing %', p.swing, 0, 75, 'Delay alternate steps without changing the pair length.', swing => this.patch({ swing }))}
+        <choice-keys name="Step display" .keys=${views} .chosen=${this.view}
+          @choice=${(e: CustomEvent<string>) => { this.view = e.detail }}></choice-keys>
+      </header>
+      ${this.presets()}
+      <div class="matrix">
+        <div class="ruler"><strong ?data-on=${p.on && this.running}>${p.on ? this.running ? 'Running' : 'Paused' : 'Stopped'}</strong>
+          <div>${Array.from({ length: steps }, (_, i) => html`<span>${pad(i + 1)}</span>`)}</div>
+        </div>
+        ${p.lanes.map((lane, i) => this.row(lane, i))}
+      </div>
+      ${this.query === undefined ? this.tools() : this.picker()}
+      <footer><b>WATERFALL</b><span>Select a jack to map. M mutes. Glide from instant cuts (0%) to smooth motion (100%).</span></footer>
+    </article>`
+  }
+}
+customElements.define('px24-studio', PX24Studio)

@@ -63,6 +63,7 @@ async function checkLauncherFinishes(host) {
 export async function checkLauncher(root, page, apps) {
   const { host, trigger, search, dialog } = launcher(root)
   await checkLauncherFinishes(host)
+  const folders = dialog.locator('.folders-key')
   const options = dialog.getByRole('option')
   const state = () =>
     root.evaluate((el) =>
@@ -73,6 +74,10 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await trigger.getAttribute('aria-haspopup'), 'dialog')
   await trigger.click()
   assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
+  // Check the full-width, four-column directory with the tree folded away.
+  assert.equal(await folders.getAttribute('aria-pressed'), 'true')
+  await folders.click()
+  await search.focus()
   assert.equal(await search.evaluate((el) => el.matches(':focus')), true)
   assert.deepEqual(
     (await options.evaluateAll((els) => els.map((el) => el.dataset.app))).sort(),
@@ -160,6 +165,8 @@ export async function checkLauncher(root, page, apps) {
     ['mudd', 'mudd'],
     ['euclidean', 'agate'],
     ['eurorack', 'lfo'],
+    ['eurorack oscillator', 'lfo'],
+    ['video eurorack', 'videorack'],
     ['grain film', 'darkroom'],
     ['autofocus', 'lens'],
     ['shrine', 'altar'],
@@ -336,7 +343,7 @@ async function checkPreviewPane(root, page) {
   })
   assert.deepEqual(await marked(), ['agate'])
   const caption = await box(dialog.locator('app-caption'))
-  const hit = await box(preview.locator('.hit'))
+  const hit = await box(preview.locator('.screen + .hit'))
   const face = await box(preview.locator('.device'))
   assert.ok(hit.top >= caption.bottom && hit.top - caption.bottom < 16, JSON.stringify({ caption, hit }))
   for (const side of ['left', 'top', 'width', 'height'])
@@ -347,7 +354,7 @@ async function checkPreviewPane(root, page) {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   assert.ok(await dialog.locator('.directory').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
-  const [picture, stars] = [await box(preview.locator('.hit')), await box(dialog.locator('rating-rows'))]
+  const [picture, stars] = [await box(preview.locator('.screen + .hit')), await box(dialog.locator('rating-rows'))]
   assert.ok(stars.height > 0 && stars.top >= picture.bottom, JSON.stringify({ picture, stars }))
   // Left and right go to the same height in the next column, and stop at the edges.
   const active = () => search.getAttribute('aria-activedescendant')
@@ -395,7 +402,7 @@ async function checkPreviewPane(root, page) {
     }, { capture: true, once: true })
   })
   await opened()
-  const small = await box(preview.locator('.hit'))
+  const small = await box(preview.locator('.screen + .hit'))
   await page.mouse.click(small.left + small.width / 2, small.bottom + 40)
   assert.equal(await dialog.isVisible(), true)
   await page.mouse.click(small.left + small.width / 2, small.top + small.height / 2)
@@ -516,7 +523,7 @@ async function checkAppList(root, page) {
 }
 
 /** A category lights its apps and dims the others in place. The orders, the
- * latest apps and the favorites beside the list belong to this browser. */
+ * latest apps and the shortcuts belong to this browser. */
 async function checkAppOrders(root, page) {
   const { host, dialog, search, trigger } = launcher(root)
   const rows = dialog.getByRole('option')
@@ -572,7 +579,9 @@ async function checkAppOrders(root, page) {
   assert.deepEqual(await order(), ids)
 
   const shortcuts = dialog.locator('app-shortcuts')
-  await shortcuts.getByText('Click the star beside an app to keep it here.').waitFor()
+  await shortcuts.getByRole('group', { name: 'Start here' }).waitFor()
+  assert.equal(await shortcuts.locator('button[title]').count(), 8)
+  assert.equal(await dialog.getByText('Your favorites').count(), 0)
   const star = dialog.getByRole('button', { name: 'Favorite Agate', exact: true })
   await star.click()
   const shortcut = shortcuts.getByRole('button', { name: 'Open Agate', exact: true })
@@ -622,8 +631,8 @@ async function checkAppOrders(root, page) {
   assert.equal((await order())[0], 'agate', 'An app brought forward counts as recent')
   await key('Groups').click()
   await star.click()
-  assert.equal(await shortcuts.getByRole('button').count(), 0)
-  console.log('Apps categories, orders, latest apps and favorites beside the list passed')
+  assert.equal(await shortcuts.locator('button[title]').count(), 8)
+  console.log('Apps categories, orders, latest apps and independent shortcuts passed')
 }
 
 export async function checkTouchLauncher(browser, script) {
@@ -651,6 +660,26 @@ export async function checkTouchLauncher(browser, script) {
     await trigger.tap()
     await dialog.waitFor()
     await keyboardClosed()
+    await dialog.locator('.folders-key').tap()
+    const tree = dialog.locator('app-folders')
+    await tree.locator('[data-folder="Music"]').tap()
+    await tree.locator('[data-folder="Rhythm"]').tap()
+    await tree.locator('[data-bank="agate"]').tap()
+    await tree.locator('[data-preset="Four floor"]').waitFor()
+    const firstSlot = dialog.locator('app-shortcuts .slot').first()
+    const box = await firstSlot.boundingBox()
+    const client = await page.context().newCDPSession(page)
+    try {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 24, y: box.y + 18 }] })
+      await firstSlot.locator('.remove').waitFor({ timeout: 3000 })
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    } finally { await client.detach() }
+    await firstSlot.locator('.app[aria-pressed=true]').waitFor()
+    await tree.locator('[data-leaf=agate]').tap()
+    assert.equal(await dialog.locator('app-shortcuts .app').first().getAttribute('title'), 'Agate')
+    await keyboardClosed()
+    await tree.getByRole('button', { name: 'All apps' }).tap()
+    await tree.waitFor({ state: 'hidden' })
     const gaps = await dialog.locator('.directory h3').evaluateAll((els) => els.slice(1).map((el) => {
       const rows = [...el.getRootNode().querySelectorAll('.entry')]
       const above = rows.filter((row) => row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)
@@ -668,8 +697,14 @@ export async function checkTouchLauncher(browser, script) {
     await dialog.locator('choice-keys').getByRole('button', { name: 'Music', exact: true }).tap()
     await keyboardClosed()
     const inSight = async () => {
-      const [list, first] = await Promise.all([dialog.locator('.directory').boundingBox(), dialog.locator('[data-app="lfo"]').boundingBox()])
+      const [list, first, next] = await Promise.all([
+        dialog.locator('.directory').boundingBox(),
+        dialog.locator('[data-app="px24"]:not([data-dim])').boundingBox(),
+        dialog.locator('[data-app="lfo"]:not([data-dim])').boundingBox(),
+      ])
       assert.ok(first.y >= list.y && first.y < list.y + 60, JSON.stringify({ list, first }))
+      assert.ok(next.y >= first.y + first.height && next.y + next.height <= list.y + list.height,
+        JSON.stringify({ list, first, next }))
     }
     await inSight()
     await saved.tap()
@@ -717,4 +752,213 @@ export async function checkTouchLauncher(browser, script) {
   } finally {
     await page.close()
   }
+}
+
+/** Browsing is passive, even for a preset that will change the running scene. */
+export async function checkAppFolders(root) {
+  const { host, trigger, dialog } = launcher(root)
+  const tree = dialog.locator('app-folders')
+  const state = () => root.evaluate(el => JSON.stringify(el.lab.settings))
+  const before = await state()
+  await trigger.click()
+  const quick = dialog.locator('app-shortcuts')
+  assert.equal(await quick.locator('.edit').count(), 0)
+  const slots = quick.locator('.slot')
+  const first = slots.first()
+  const remove = first.locator('.remove')
+  assert.equal(await remove.isVisible(), false)
+  await first.hover()
+  await remove.click()
+  await first.locator('.empty').waitFor()
+  await trigger.click()
+  await trigger.click()
+  await first.locator('.empty').waitFor()
+  assert.equal(await state(), before)
+  await slots.nth(1).locator('.app').dragTo(first)
+  await slots.nth(1).locator('.empty').waitFor()
+  await first.locator('.app').dragTo(slots.nth(1))
+  await first.locator('.empty').waitFor()
+  assert.equal(await dialog.locator('.preset-key, app-shortcuts select').count(), 0)
+  await dialog.locator('[data-app="designer"]').dragTo(first)
+  await dialog.locator('[data-app="agate"]').dragTo(first)
+  assert.equal(await quick.locator('.app').nth(5).getAttribute('title'), 'Waterfall Designer')
+  await quick.locator('.app').nth(1).press('F2')
+  await dialog.locator('[data-app="wf33"]').click()
+  assert.equal(await quick.locator('.app').nth(1).getAttribute('title'), 'WF-33')
+  assert.equal(await quick.locator('button[title]').first().getAttribute('title'), 'Agate')
+  const tip = await dialog.locator('.tip').textContent()
+  assert.match(tip, /^Psst! ./)
+  const music = tree.locator('[data-folder="Music"]')
+  await music.hover()
+  await dialog.locator('.summary strong').getByText(/Music/).waitFor()
+  assert.equal(await music.getAttribute('aria-expanded'), 'false')
+  await music.click()
+  await dialog.getByRole('button', { name: 'Show presets for Agate', exact: true }).click()
+  await tree.locator('[data-preset="Four floor"]').waitFor()
+  await tree.locator('[data-bank="agate"]').click()
+  const agate = tree.locator('[data-leaf="agate"]')
+  await agate.hover()
+  await dialog.locator('app-caption').getByText('Agate', { exact: true }).waitFor()
+  await tree.locator('[data-bank="agate"]').waitFor()
+  await agate.press('ArrowRight')
+  const preset = tree.locator('[data-preset="Four floor"]')
+  await preset.hover()
+  await dialog.locator('.summary strong').getByText(/Four floor/).waitFor()
+  const preview = dialog.locator('app-preview instrument-view')
+  const tempo = await preview.evaluate(el => el.base.audioTempo)
+  assert.equal(tempo, 118)
+  assert.equal(await state(), before)
+  assert.equal(await dialog.locator('.tip').textContent(), tip)
+  await agate.click()
+  await dialog.waitFor({ state: 'hidden' })
+  await root.locator('studio-window#agate rhythm-studio').waitFor()
+  assert.equal(await state(), before)
+  await trigger.click()
+  assert.notEqual(await dialog.locator('.tip').textContent(), tip)
+  assert.equal(await quick.locator('button[title]').first().getAttribute('title'), 'Agate')
+  await music.click()
+  await tree.locator('[data-folder="Rhythm"]').click()
+  await tree.locator('[data-bank="agate"]').click()
+  await preset.click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.equal(await root.evaluate(el => el.lab.settings.audioTempo), tempo)
+  assert.equal(await host.evaluate(el => el.expanded), false)
+  console.log('App folders, shortcuts, passive previews and preset recall passed')
+}
+
+export async function checkPresetManager(root, page) {
+  const { trigger, dialog } = launcher(root)
+  const manager = root.locator('app-preset-manager')
+  const click = name => manager.getByRole('button', { name, exact: true }).click()
+  const open = async () => {
+    await root.locator('studio-window#agate').getByRole('button', { name: 'Presets for Agate' }).click()
+    await manager.getByRole('dialog').waitFor()
+  }
+  const tempo = () => root.evaluate(el => el.lab.settings.audioTempo)
+  await trigger.click()
+  await dialog.locator('app-shortcuts [title="Agate"]').click()
+  await open()
+  assert.equal(await manager.getByLabel('Preset app').inputValue(), 'agate')
+  const original = await tempo()
+  await manager.getByLabel('Preset name', { exact: true }).fill('My rings')
+  await click('Save')
+  const saved = root.locator('studio-window#agate preset-picker optgroup[label="My presets"] option')
+  await saved.waitFor({ state: 'attached' })
+  assert.equal(await saved.textContent(), 'My rings')
+  await click('Rename My rings')
+  await manager.getByLabel('New preset name').fill('Rain')
+  await click('Rename')
+  assert.equal(await saved.textContent(), 'Rain')
+  await manager.getByLabel('Filter presets').fill('four')
+  await click('Four floor')
+  await manager.waitFor({ state: 'detached' })
+  assert.equal(await tempo(), 118)
+  await open()
+  await click('Update Rain')
+  await click('Update')
+  await page.screenshot({ path: '.cache/preset-manager.png' })
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const bounds = await manager.locator('dialog').boundingBox()
+  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 390 && bounds.y >= 0 && bounds.y + bounds.height <= 844)
+  await page.screenshot({ path: '.cache/preset-manager-phone.png' })
+  await page.setViewportSize(size)
+  await click('Dust trail')
+  await manager.waitFor({ state: 'detached' })
+  const rings = () => root.evaluate(el => el.lab.settings.audioEuclid)
+  assert.equal(await rings(), 63)
+  assert.equal(await tempo(), 82)
+  await trigger.click()
+  const tree = dialog.locator('app-folders')
+  await tree.locator('[data-folder="Music"]').click()
+  await tree.locator('[data-folder="Rhythm"]').click()
+  await tree.locator('[data-bank=agate]').click()
+  await tree.locator('[data-preset="Rain"][data-saved]').click()
+  assert.equal(await rings(), 68)
+  assert.equal(await tempo(), 82)
+  const choice = root.locator('studio-window#agate preset-picker select')
+  assert.equal(await choice.inputValue(), 'Rain')
+  await choice.selectOption('Dust trail')
+  assert.equal(await rings(), 63)
+  await choice.selectOption('Rain')
+  assert.equal(await rings(), 68)
+  await trigger.click()
+  if (!await tree.locator('.manage').isVisible()) {
+    if (!await tree.locator('[data-bank=agate]').isVisible()) {
+      if (!await tree.locator('[data-folder="Rhythm"]').isVisible()) await tree.locator('[data-folder="Music"]').click()
+      await tree.locator('[data-folder="Rhythm"]').click()
+    }
+    await tree.locator('[data-bank=agate]').click()
+  }
+  await tree.locator('.manage').click()
+  await click('Delete Rain')
+  await click('Cancel')
+  await click('Delete Rain')
+  await click('Delete')
+  assert.equal(await manager.getByRole('button', { name: 'Rain', exact: true }).count(), 0)
+  assert.equal(await saved.count(), 0)
+  assert.notEqual(original, await tempo())
+  await manager.getByLabel('Preset app').selectOption('history')
+  await click('Left window')
+  const panel = root.locator('studio-window#history')
+  await panel.waitFor()
+  await page.waitForFunction(() => document.querySelector('toolbar-fixture').shadowRoot.querySelector('#history')?.hasAttribute('floating'))
+  assert.equal(await tempo(), 82)
+  console.log('Preset manager save, rename, recall, update, tree, delete and window layouts passed')
+}
+
+
+export async function checkCustomFolders(root, page) {
+  const { trigger, dialog } = launcher(root)
+  const tree = dialog.locator('app-folders')
+  const named = name => tree.locator(`[data-folder="${name}"]`)
+  const editor = tree.locator('app-folder-editor')
+  const agate = root.locator('studio-window#agate rhythm-studio')
+  const state = () => root.evaluate(el => JSON.stringify(el.lab.settings))
+  const before = await state()
+  await trigger.click()
+  assert.deepEqual(await tree.locator('.personal > .folder span').allTextContents(), ['Newbies', 'Chinstroking Electronigenssia', 'Glitchnerds', 'Waterfallheadz'])
+  for (const [folder, preset] of [['Glitchnerds', 'Packet rain'], ['Waterfallheadz', 'Niagara']]) {
+    await named(folder).click()
+    await tree.locator(`.pin[data-preset="${preset}"]`).waitFor()
+    await dialog.locator(`.pins [data-preset="${preset}"]`).waitFor()
+    await named(folder).click()
+  }
+  await named('Newbies').click()
+  await tree.locator('[data-leaf=drop]').dragTo(dialog.locator('app-shortcuts .app').first())
+  assert.equal(await dialog.locator('app-shortcuts .app').first().getAttribute('title'), await tree.locator('[data-leaf=drop]').getAttribute('title'))
+  await tree.locator('.new').click()
+  await editor.getByLabel('Folder name').fill('Late night')
+  await editor.getByLabel('Find apps and presets').fill('Agate')
+  await editor.getByRole('button', { name: 'Agate', exact: true }).click()
+  await editor.getByRole('button', { name: 'Agate presets' }).click()
+  await editor.getByRole('button', { name: 'Four floor' }).click()
+  await editor.getByRole('button', { name: 'Save · 2' }).click()
+  await named('Late night').waitFor()
+  await dialog.locator('[data-app=agate]').dragTo(named('Newbies'))
+  await tree.locator('[data-folder=Newbies] ~ ul [data-leaf=agate]').waitFor()
+  await trigger.click()
+  await trigger.click()
+  await named('Late night').click()
+  const pin = tree.locator('.pin[data-preset="Four floor"]')
+  await pin.hover()
+  await dialog.locator('.summary strong').getByText(/Four floor/).waitFor()
+  await page.screenshot({ path: '.cache/custom-folder.png' })
+  assert.equal(await state(), before)
+  assert.equal(await agate.count(), 0)
+  await pin.dragTo(named('Newbies'))
+  await tree.locator('[data-folder=Newbies] ~ ul .pin[data-preset="Four floor"]').click()
+  await agate.waitFor()
+  assert.equal(await root.evaluate(el => el.lab.settings.audioTempo), 118)
+  assert.equal(await agate.locator('preset-picker select').inputValue(), 'Four floor')
+  await trigger.click()
+  await tree.getByRole('button', { name: 'Edit Late night' }).click()
+  await editor.getByLabel('Folder name').fill('Morning')
+  await editor.getByRole('button', { name: 'Save · 2' }).click()
+  await tree.getByRole('button', { name: 'Edit Morning' }).click()
+  await editor.getByRole('button', { name: 'Delete folder' }).click()
+  await editor.getByRole('button', { name: 'Confirm delete folder' }).click()
+  assert.equal(await named('Morning').count(), 0)
+  assert.equal(await agate.locator('preset-picker select').inputValue(), 'Four floor')
+  console.log('Custom folders, drag and drop, storage and direct launch into a preset passed')
 }

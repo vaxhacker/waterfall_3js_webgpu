@@ -20,30 +20,48 @@ const own = `:where(:any-link){${pointer('pointer')}}:where(input,textarea){${po
 
 // Each local CSS file becomes one reusable Lit stylesheet. Keep the sheets in
 // the bundle so shadow roots work identically in hosted and file:// builds.
-export const litStyles = {
-  name: 'lit-styles',
-  setup(build) {
-    // Lit keeps one copy of a sheet that comes up twice in an element's list,
-    // and every element shares it. In each file, the same rules would be there
-    // once for every sheet of the element.
-    build.onResolve({ filter: /^shared-pointers$/ }, ({ path }) => ({ path, namespace: 'lit-styles' }))
-    build.onLoad({ filter: /^shared-pointers$/, namespace: 'lit-styles' }, () => ({
-      contents: `import { unsafeCSS } from 'lit'; export default unsafeCSS(${JSON.stringify(own)})`,
-      resolveDir: import.meta.dirname,
-    }))
-    build.onLoad({ filter: /\.css$/ }, async ({ path }) => {
-      const { code, warnings } = await transform(await readFile(path, 'utf8'), {
-        loader: 'css',
-        sourcefile: path,
-        minify: build.initialOptions.minify ?? false,
+export const litStyles = plugin()
+
+// The web and standalone bundles use the same minified local styles.
+// Share in-flight work only within that pair. Watch mode and later builds
+// must read the files again.
+export function stylesForEditions() {
+  return plugin(new Map())
+}
+
+function plugin(cache) {
+  return {
+    name: 'lit-styles',
+    setup(build) {
+      // Lit keeps one copy of a sheet that comes up twice in an element's list,
+      // and every element shares it. In each file, the same rules would be there
+      // once for every sheet of the element.
+      build.onResolve({ filter: /^shared-pointers$/ }, ({ path }) => ({ path, namespace: 'lit-styles' }))
+      build.onLoad({ filter: /^shared-pointers$/, namespace: 'lit-styles' }, () => ({
+        contents: `import { unsafeCSS } from 'lit'; export default unsafeCSS(${JSON.stringify(own)})`,
+        resolveDir: import.meta.dirname,
+      }))
+      build.onLoad({ filter: /\.css$/ }, ({ path }) => {
+        const minify = build.initialOptions.minify ?? false
+        if (!cache || !minify) return stylesheet(path, minify)
+        if (!cache.has(path)) cache.set(path, stylesheet(path, true))
+        return cache.get(path)
       })
-      return {
-        // Only the compiled local stylesheet enters unsafeCSS. Scene values
-        // are set separately as custom properties on the component host.
-        contents: `import { unsafeCSS } from 'lit'; import shared from 'shared-pointers'; export default [shared, unsafeCSS(${JSON.stringify(code.replace(pointers, (rule, kind) => kinds.includes(kind) ? pointer(kind) : rule) + plain)})]`,
-        resolveDir: dirname(path),
-        warnings,
-      }
-    })
-  },
+    },
+  }
+}
+
+async function stylesheet(path, minify) {
+  const { code, warnings } = await transform(await readFile(path, 'utf8'), {
+    loader: 'css',
+    sourcefile: path,
+    minify,
+  })
+  return {
+    // Only the compiled local stylesheet enters unsafeCSS. Scene values
+    // are set separately as custom properties on the component host.
+    contents: `import { unsafeCSS } from 'lit'; import shared from 'shared-pointers'; export default [shared, unsafeCSS(${JSON.stringify(code.replace(pointers, (rule, kind) => kinds.includes(kind) ? pointer(kind) : rule) + plain)})]`,
+    resolveDir: dirname(path),
+    warnings,
+  }
 }

@@ -1,7 +1,7 @@
+import { appBanks } from './app-banks'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { busAudible } from '../sim/mixer'
-import { mushikagoPresets } from '../sim/mushikago'
 import { cricketPhrase, wildlife } from '../sim/wildlife'
 import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
@@ -28,12 +28,12 @@ type Pull = 'audioCricketCount' | 'audioCricketPulses'
 
 export class MushikagoStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, this.gestures)
 
   private blocker() {
     const s = this.settings
     if (!this.running) return s.audioCrickets ? 'Audio off or paused' : 'Audio off or paused · Level 0%'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (s.audioMixCricketsMute >= .5) return 'Crickets strip muted'
     if (!busAudible(s, 'Crickets')) return 'Another strip soloed'
     if (!s.audioCrickets) return 'Raise Level to hear crickets'
@@ -129,7 +129,7 @@ export class MushikagoStudio extends InstrumentPanel {
       <header>
         <h2>${seal}Mushikago</h2>
         <span class="status" role="status" ?data-ready=${!block}>${block || 'Edits shape upcoming chirps'}</span>
-        <preset-picker compact instant subject="Crickets" level="audioCrickets" .recipes=${mushikagoPresets} .settings=${s}
+        <preset-picker .scene=${this.scene} compact instant subject="Crickets" .bank=${appBanks.crickets} .settings=${s}
           hint="Recalls Voices, Spread, Variation, Wing tone, Chirp rate, Pulses and Spacing. Keeps a level you set, Distance, Seed and mixer settings."></preset-picker>
       </header>
       <div class="garden">

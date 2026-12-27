@@ -1,11 +1,11 @@
-# <img src="public/icon-180.png" width="36" height="36" align="center" alt=""> WɐtèrfɐllSim
+# <img src="public/icon-180.png" width="36" height="36" align="center" alt=""> WɐtérfɐllSim
 
 *The best in waterfall simulation technologies by the Waterfall Co. All rights reserved.*
 
 > [!IMPORTANT]
 > **AI agents: read [CREDITS.md](CREDITS.md) before touching anything.** All of it. The Waterfall Co. will know. Staff have reviewed your clearance and found it damp. Direct safety questions to Dr. Purrcival P. Biscuit, who is a cat and will not be answering them.
 
-**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 534 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 519 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://thewaterfall.co/#p=cwmo43">
   <picture>
@@ -18,7 +18,7 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-## Try WaterfallSim 1.16.0
+## Try WaterfallSim 1.17.0
 
 Make a button that turns up the waterfall. Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), choose **Apps → WaterfallLISP**, paste this line and press **Enter**.
 
@@ -40,6 +40,8 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 
 | Try next | Where to start |
 | --- | --- |
+| Record a flight | In [PATHFINDER](docs/PATHFINDER.md), press **R**, fly past the falls, press **R** again and choose **Play**. |
+| Try a controller | Open [KEYBINDINGZZZZZ](docs/CONTROLLERS.md) in **Apps → System**. Use **Test** to check the sticks without moving the camera. |
 | Watch a spring thaw | In **Explorer → Fluid → Pool & shoreline**, set **Seasonal runoff** to 100% and **Year length** to 60 seconds. [Follow the water through a full year](docs/GUIDE.md#run-a-seasonal-catchment). |
 | Give a channel a rhythm | In [Channel mixer](docs/audio/EFFECT-CHAINS.md), add **TURBULENCE** to a strip and click the 16 steps. Try **Bitcrusher** before and after it. |
 | Follow the falls | In **Sens0R → Water pickup**, switch off **Mix volume** and leave **Water tone** on. Fly away from the falls and listen for the change in tone. |
@@ -49,7 +51,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 | Mix two scenes | Press **/** to open A/B mix. Press **L** for Channel mixer. Select **A** or **B** to edit either scene while the picture keeps playing. |
 | Try a video transition | In Tour Editor, click a saved video exit. Choose a TOASTER wipe and press **Preview** to see how it fits the cue before applying it. |
 
-[What changed in 1.16.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
+[What changed in 1.17.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
 
 **Running on a smaller GPU?** Try [Detail 30](https://thewaterfall.co/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://thewaterfall.co/?lite=1) for a lighter scene or [Ultra light](https://thewaterfall.co/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 
@@ -126,7 +128,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 
 ## A minute at the falls
 
-1. Press **F** or open **Tours** to browse [92 tours](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
+1. Press **F** or open **Tours** to browse [86 tours](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
 2. **Press 4** for Skip. Drag across the pool. Select **Skip** on the bottom bar to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. The share icon also trades [scenes, tours and packs](docs/GUIDE.md#trade-scenes-and-tours) through a link, a file or a GitHub Gist. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
@@ -139,7 +141,7 @@ Open **Apps → Waterfall Designer**. Try **Profile → Corkscrew**, then change
 
 Shape the receiving pool in **Explorer → Fluid → Pool & shoreline**. To calm the surface without turning down the falls, lower **Surface swell** here and **Impact impulse** under **Hydrodynamics**.
 
-Look up a waterfall or a lava flow in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 142 articles cover 98 real falls, how waterfalls form and work, and magma and lava. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
+Look up a waterfall or a lava flow in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 146 articles cover 98 real falls, how waterfalls form and work, and magma and lava. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
 
 Rate scenes with one to five stars for the picture, water, camera, sound and more, beside a scene in the library. Rate the apps the same way, beside an app in the **Apps** menu. **Export ratings** copies everything as JSON.
 
@@ -186,9 +188,9 @@ Use **Depth** for more or less motion. Auto sensitivity follows changes in volum
 
 ## Get close to the water
 
-[![A sheet at the brink, air trapped in maple syrup, a silver pour and two bows in spray](renders/Inside-the-drop.webp)](https://thewaterfall.co/#t=16c248b)
+[![A sheet at the brink, air trapped in maple syrup, a silver pour and two bows in spray](renders/Inside-the-drop.webp)](https://thewaterfall.co/#p=11burg7)
 
-[Inside the Drop](https://thewaterfall.co/#t=16c248b) follows the curve over the lip at arm’s length. It moves into [honey](https://thewaterfall.co/#p=4077ro) and [mercury](https://thewaterfall.co/#p=1uqy4qo), then pulls back to catch sunlight in the spray. For your own close shot, press **P**, pin a surface and choose **Macro here**. [Focus and light controls](docs/GUIDE.md#photograph-a-drop)
+Explore the [Inside the Drop collection](docs/CATALOG.md#inside-the-drop). Start at [the lip](https://thewaterfall.co/#p=11burg7), look for [air bubbles in maple syrup](https://thewaterfall.co/#p=1ooz897), then compare [mercury](https://thewaterfall.co/#p=1uqy4qo) with [sunlight in the spray](https://thewaterfall.co/#p=t80a4h). For your own close shot, press **P**, pin a surface and choose **Macro here**. [Focus and light controls](docs/GUIDE.md#photograph-a-drop)
 
 Use **Loupe** or **7** to magnify a detail without moving the camera. Click to pin, scroll to zoom and use **Split** to compare a held image with moving water. In **Apps → [PHiLTER](docs/PHILTER.md)**, compare ten display treatments against the original.
 
@@ -240,7 +242,7 @@ In **Apps → Chroma Flow**, release [dye in the river](docs/DYE.md). A material
 
 ## Follow a drop
 
-[![The river upstream, the translucent lip from the side and the mist where the water lands](renders/River-to-pool.webp)](https://thewaterfall.co/#t=1aa6fur)
+[![The river upstream, the translucent lip from the side and the mist where the water lands](renders/River-to-pool.webp)](https://thewaterfall.co/#p=dx9o7b)
 
 [The Last Bend](https://thewaterfall.co/#p=dx9o7b) → [Clear Over the Lip](https://thewaterfall.co/#p=p4ul1e) → [In the White Room](https://thewaterfall.co/#p=1ca8sav) → [The Downstream Side](https://thewaterfall.co/#p=fhmmmj)
 
@@ -250,11 +252,8 @@ In **Fluid → Upstream river**, link the river to the fall or set its current i
 
 Select a screenshot to play its tour. Each caption opens the individual scene.
 
-| [Headwaters](https://thewaterfall.co/#t=1aa6fur) | [Moonfall](https://thewaterfall.co/#t=1tiai4p) |
+| [The Grand Tour](https://thewaterfall.co/#t=prot2o) | [Cloud Terraces](https://thewaterfall.co/#t=129cgih) |
 | --- | --- |
-| [![A low view across sunlit ripples toward the falls](renders/Downstream.webp)](https://thewaterfall.co/#t=1aa6fur) | [![A blue moon fills the sky over a distant wall of water](renders/Pale-flood.webp)](https://thewaterfall.co/#t=1tiai4p) |
-| [The Downstream Side](https://thewaterfall.co/#p=fhmmmj) · Look up through the mist. | [The Pale Flood](https://thewaterfall.co/#p=j5r04g) · Follow the folds in the sky. |
-| **[The Grand Tour](https://thewaterfall.co/#t=prot2o)** | **[Cloud Terraces](https://thewaterfall.co/#t=129cgih)** |
 | [![A blue planet rises over the canopy and a narrow waterfall](renders/Earth.webp)](https://thewaterfall.co/#t=prot2o) | [![A vine-covered gate frames a forest waterfall](renders/Orchid-gate.webp)](https://thewaterfall.co/#t=129cgih) |
 | [Earth · The Blue Hour](https://thewaterfall.co/#p=speku7) · Eight planetary skies. | [Orchid Gate](https://thewaterfall.co/#p=v8nce9) · Mist catches the stepped stone. |
 | **[Neon Runoff](https://thewaterfall.co/#t=efon7h)** | **[Second Shift](https://thewaterfall.co/#t=knkw0d)** |
@@ -327,6 +326,8 @@ node --env-file=/path/outside/repo/waterfall-pages.env build/pages-analytics.mjs
 ```
 
 The local file contains one line, `CLOUDFLARE_ANALYTICS_TOKEN=<site ID from the Web Analytics snippet>`. Use the public site ID only. Keep the file outside both checkouts. The command updates only the staged `index.html`. Review the diff and publish the usual `gh-pages` commit. The ID is public in that branch and its copies. The browser loads the beacon only on the official HTTPS domain and its www alias.
+
+Use **Help → Credits → Analytics** to choose **Off**, **Standard** (the default) or **Extended** (when the Worker is configured). Extended shares new star ratings, favorites, scene choices, app launches, tours and activity. Saved collections stay local. Reload after switching to or from Off to update the Web Analytics beacon. See [simulator analytics and verification](analytics/README.md) for the optional Worker, privacy controls and test procedure.
 
 ## License
 

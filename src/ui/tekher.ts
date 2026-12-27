@@ -1,5 +1,7 @@
+import { appBanks } from './app-banks'
 import { html, nothing, svg } from 'lit'
-import { accentTargets, returnLimit, tekher, tekherPresets } from '../sim/tekher-design'
+import { brand } from '../brand'
+import { accentTargets, returnLimit, tekher } from '../sim/tekher-design'
 import { tekherAccent } from '../sim/tekher-pattern'
 import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
@@ -18,7 +20,7 @@ const patchCord = html`<svg class="cord" viewBox="0 0 26 200" preserveAspectRati
 
 export class TekherStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, this.gestures)
 
   constructor() {
     super()
@@ -100,13 +102,13 @@ export class TekherStudio extends InstrumentPanel {
     return html`<div class="unit">
       <div class="top">
         <div class="signature">${emblem}
-          <div><h2>BAD <span>MATH</span></h2><div class="maker">WɐtèrfɐllSim</div></div>
+          <div><h2>BAD <span>MATH</span></h2><div class="maker">${brand.wordmark}</div></div>
         </div>
         <div class="timing" data-tip="The clock follows simulation playback with audio enabled. Raising Level leaves the mixer and global audio settings alone.">
           <span role="status" class=${this.running ? 'running' : ''}>${this.status()}</span>
           <span data-tip="Shared audio tempo and root pitch. Adjust these in the mixer.">${s.audioTempo} BPM · ${s.audioRoot} Hz</span>
         </div>
-        <preset-picker instant compact subject="BAD MATH" level="audioTekher" .settings=${s} .recipes=${tekherPresets}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="BAD MATH" .settings=${s} .bank=${appBanks.tekher}></preset-picker>
       </div>
       <div class="patch">
         <section class="timers part">

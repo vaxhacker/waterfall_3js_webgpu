@@ -49,6 +49,67 @@ fn sampleZ(uv:vec2f)->f32 {
   return textureLoad(sceneDepth,passPixel(uv),0);
 }
 fn luma(c:vec3f)->f32 {return dot(c,vec3f(0.2126,0.7152,0.0722));}
+// Work on the actual pass lattice, including interleaved Photo exposures.
+// Reconstruct at texel centers so a tilted plane cannot shadow itself.
+fn contactPosition(pixel:vec2i,size:vec2f,z:f32)->vec3f{
+  let uv=(vec2f(pixel)+.5)/size;
+  let p=g.inv*vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),z,1.);
+  return p.xyz/max(.000001,p.w);
+}
+fn contactStep(center:vec3f,at:vec2i,step:vec2i,size:vec2i)->vec3f{
+  let a=clamp(at-step,vec2i(0),size-1);
+  let b=clamp(at+step,vec2i(0),size-1);
+  let left=center-contactPosition(a,vec2f(size),textureLoad(sceneDepth,a,0));
+  let right=contactPosition(b,vec2f(size),textureLoad(sceneDepth,b,0))-center;
+  return select(right,left,any(a!=at)&&(all(at==b)||dot(left,left)<dot(right,right)));
+}
+// The highest nearby obstruction along each spoke blocks ambient light.
+// Return some of its visible colour to the receiver, bounded so a bright
+// reflection or a backlit gap cannot illuminate an entire bank.
+fn contactLight(at:vec2i,z:f32,base:vec3f)->vec3f{
+  let size=vec2i(textureDimensions(sceneDepth));
+  let p=contactPosition(at,vec2f(size),z);
+  // The depth attachment under the pool belongs to the bed or a submerged
+  // curtain. Their silhouettes must not shade the reflection above them.
+  let waterline=poolStage();
+  let exposed=smoothstep(-.02,.16,p.y-waterline);
+  if(exposed<=0.){return base;}
+  let dx=contactStep(p,at,vec2i(1,0),size);
+  let dy=contactStep(p,at,vec2i(0,1),size);
+  let face=cross(dy,dx);
+  let n=face*inverseSqrt(max(1e-24,dot(face,face)));
+  let pitch=max(.0001,min(length(dx),length(dy)));
+  let range=min(56.,.34/pitch);
+  var occlusion=0.;
+  var bounce=vec3f(0.);
+  for(var i=0;i<8;i++){
+    let angle=f32(i)*2.399963;
+    let axis=vec2f(cos(angle),sin(angle));
+    var horizon=0.;
+    var reflected=vec3f(0.);
+    for(var j=0;j<3;j++){
+      let k=(f32(j)+1.)/3.;
+      let radius=1.+max(0.,range-1.)*k*k*k;
+      let q=at+vec2i(round(axis*radius));
+      if(any(q<vec2i(0))||any(q>=size)){continue;}
+      let depth=textureLoad(sceneDepth,q,0);
+      if(depth>=1.){continue;}
+      let delta=contactPosition(q,vec2f(size),depth)-p;
+      let d2=dot(delta,delta);
+      let elevation=dot(n,delta)*inverseSqrt(max(1e-10,d2));
+      let weight=sat((elevation-.09)*1.1)*(1.-smoothstep(.008,.18,d2));
+      if(weight>horizon){
+        horizon=weight;
+        reflected=clamp(textureLoad(hdr,q,0).rgb,vec3f(0.),vec3f(.55));
+      }
+    }
+    occlusion+=horizon;
+    bounce+=horizon*reflected;
+  }
+  let shaded=base*(1.-.091*occlusion);
+  let returnLight=bounce*.058*sqrt(clamp(base,vec3f(0.),vec3f(.45)));
+  return mix(base,shaded+returnLight,exposed);
+}
 fn antialias(uv:vec2f,c:vec3f)->vec3f {
   let px=1./g.screen.xy;
   let a=luma(sampleHDR(uv+vec2f(-px.x,-px.y)));
@@ -158,6 +219,99 @@ fn diffuseGlow(uv:vec2f,axis:vec2f)->vec3f{
 @fragment fn horizontalGlowFS(q:Quad)->@location(0) vec4f{
   return vec4f(diffuseGlow(q.uv,vec2f(1.,0.)),0.);
 }
+// Clip each sunlit cylinder to the visible interval. Three Gauss samples
+// integrate its quartic cross section exactly, including partial chords.
+// Compare the shadow map at all three positions so a branch can split
+// the shaft. Sample the more gradual change in drifting haze at the centre.
+fn sunColumns(uv:vec2f)->vec3f{
+  let film=passUV(uv);
+  let at=g.inv*vec4f(film*vec2f(2.,-2.)+vec2f(-1.,1.),sampleZ(uv),1.);
+  let segment=at.xyz/at.w-g.eye.xyz;
+  let dir=normalize(segment);
+  var stop=min(length(segment),48.);
+  let level=poolStage();
+  if(g.eye.y<=level){return vec3f(0.);}
+  if(dir.y<0.){stop=min(stop,(g.eye.y-level)/(-dir.y));}
+  return columnIntegral(g.eye.xyz,dir,.12,stop);
+}
+
+// Both cameras see the same air. Distances start where the ray enters
+// the atmosphere, so the virtual camera never lights the water from below.
+fn columnIntegral(origin:vec3f,dir:vec3f,first:f32,stop:f32)->vec3f{
+  let level=poolStage();
+  let across=acrossSun(dir);
+  let speed2=max(1e-10,dot(across,across));
+  var density=0.;
+  for(var i=0u;i<GAP_COUNT;i++){
+    let gap=SUN_GAPS[i];
+    let start=gapOffset(origin,gap);
+    let t=-dot(start,across)/speed2;
+    let nearest=start+t*across;
+    let span2=gap.z*gap.z-dot(nearest,nearest);
+    if(span2<=0.){continue;}
+    let span=sqrt(span2/speed2);
+    let lo=max(first,t-span);
+    let hi=min(stop,t+span);
+    if(lo>=hi){continue;}
+    let mid=.5*(lo+hi);
+    let point=origin+dir*mid;
+    let offset=start+mid*across;
+    let stepSize=.38729833*(hi-lo);
+    let delta=stepSize*across;
+    let near=gapWeight(offset-delta,gap)*sprayLight(point-stepSize*dir);
+    let center=gapWeight(offset,gap)*sprayLight(point);
+    let far=gapWeight(offset+delta,gap)*sprayLight(point+stepSize*dir);
+    let mean=(8.*center+5.*(near+far))/18.;
+    let drift=point.xy+point.z*vec2f(.37,-.22)-vec2f(g.stormTravel.z*.27,g.eye.w*.062);
+    let air=.68+.46*noise(drift*.76)+.20*noise(drift*2.1);
+    let mist=1.+.47*exp(-.64*(point.y-level));
+    density+=mean*(hi-lo)*air*mist*exp(-mid*.032);
+  }
+  let forward=sat(dot(dir,g.sun.xyz));
+  let phase=.078+.088*forward*forward;
+  let scatter=phase*g.cinemaSurface.y*density;
+  return solarColor()*scatter/(1.+1.45*scatter);
+}
+// The mirror renders Y-reflected geometry. Unproject its depth, undo
+// that reflection once, then clip off the virtual eye to surface segment.
+@fragment fn reflectedColumnsFS(q:Quad)->@location(0) vec4f{
+  let pixel=vec2i(q.uv*vec2f(textureDimensions(sceneDepth)));
+  let z=textureLoad(sceneDepth,pixel,0);
+  let at=g.inv*vec4f(q.uv*vec2f(2.,-2.)+vec2f(-1.,1.),z,1.);
+  let segment=(at.xyz/max(at.w,1e-7)-g.eye.xyz)*vec3f(1.,-1.,1.);
+  let reach=length(segment);
+  let dir=segment/max(reach,1e-6);
+  let height=g.eye.y-poolStage();
+  let entry=height/max(dir.y,1e-5);
+  if(height<=0.||dir.y<=1e-5||reach<=entry){return vec4f(0.);}
+  let origin=mirrorEye()+entry*dir;
+  let stop=min(48.,reach-entry);
+  return vec4f(columnIntegral(origin,dir,0.,stop),stop);
+}
+
+// Reconstruct only from samples that see approximately the same stretch
+// of air. A dark bank must not borrow a bright shaft from the sky.
+@fragment fn addColumnsFS(q:Quad)->@location(0) vec4f{
+  let z=textureLoad(sceneDepth,vec2i(q.pos.xy),0);
+  let at=g.inv*vec4f(q.uv*vec2f(2.,-2.)+vec2f(-1.,1.),z,1.);
+  let segment=at.xyz/max(at.w,1e-7)-g.eye.xyz;
+  let height=g.eye.y-poolStage();
+  if(height<=0.||-segment.y<=height){return vec4f(0.);}
+  let stop=min(48.,length(segment)*(1.+height/segment.y));
+  let dims=vec2i(textureDimensions(hdr));
+  let st=q.uv*vec2f(dims)-.5;
+  let f=fract(st);
+  var sum=vec4f(0.);
+  for(var j=0;j<2;j++){
+    for(var i=0;i<2;i++){
+      let sample=textureLoad(hdr,clamp(vec2i(floor(st))+vec2i(i,j),vec2i(0),dims-1),0);
+      let w=select(1.-f.x,f.x,i==1)*select(1.-f.y,f.y,j==1);
+      let delta=(sample.a-stop)/(.2+.12*stop);
+      sum+=vec4f(sample.rgb,1.)*(w/(1.+delta*delta));
+    }
+  }
+  return vec4f(sum.rgb/max(.08,sum.a),0.);
+}
 @fragment fn bloomFS(q:Quad)->@location(0) vec4f {
   let uv=filmUV(q.uv);
   var light=vec3f(0.);
@@ -166,6 +320,7 @@ fn diffuseGlow(uv:vec2f,axis:vec2f)->vec3f{
   var jitter=0.;
   if(g.optics.z+g.beams.x+g.bounce.z>0.){jitter=noise(uv*g.screen.xy*.25);}
   if(g.optics.z>0.){rays=shaftField(uv,g.screen.zw-uv,jitter);}
+  if(g.cinemaSurface.y>0.){light+=sunColumns(uv);}
   if(g.beams.x>0.){light+=lampHaze(uv,jitter);}
   // One shared glow pass. Project the same infinite direction used to
   // draw the lunar disc, including the offset for each Photo subframe.
@@ -337,6 +492,7 @@ fn composite(unprinted:vec3f,blend:Composite)->vec4f{
 @fragment fn display(pixel:Quad)->@location(0) vec4f{
   let q=filmPixel(pixel);
   let c=sampleHDR(q.uv);
+  if(g.filterFx.x<=0. || g.filterFx.y<=0.){return composite(c,transitionUV(q.uv,true));}
   let formatted=displayFormat(min(c,vec3f(1.)),q.pos.xy)+max(vec3f(0.),c-1.)*(1.-g.filterFx.y);
   return composite(formatted,transitionUV(q.uv,true));
 }
@@ -546,13 +702,14 @@ fn sampleObjective(film:vec2f)->vec3f{
   }
   var block=0.; var tear=0.; var loss=0.;
   if(damageLevel>0.){
-    let clock=floor(g.eye.w*g.signal.x)+g.signal.y;
+    let transport=select(g.eye.w*g.signal.x,g.packet.w,g.videoPass.x>0.);
+    let clock=floor(transport)+g.signal.y;
     let band=hash(floor(q.pos.y/g.bash.x)+clock*3.1);
     block=noise(floor(q.pos.xy/(g.filterFx.z*5.*g.bash.y))+clock*173.);
     if(g.syncFault.x>0.){
       // Continuous loss of horizontal sync, underneath hard digital cuts.
       let y=q.uv.y;
-      let drift=g.eye.w*g.signal.x+.017*g.signal.y;
+      let drift=transport+.017*g.signal.y;
       let roll=sin(17.*y-1.32*drift)+.36*sin(51.*y+.47*drift);
       let hashNoise=hash(floor(q.pos.y)*11.+clock)-.5;
       uv.x+=damageLevel*g.syncFault.x*(.058*roll+.007*hashNoise);
@@ -631,13 +788,13 @@ fn sampleObjective(film:vec2f)->vec3f{
     let z=sampleZ(uv);
     // The sky keeps the farthest depth and takes no shadow. From forty meters on
     // its depth is so close to a tree's that it was darkened all around the tree.
-    for(var i=0;i<8&&z<1.;i++){
+    for(var i=0;i<8&&z<1.&&g.cinemaSurface.w<1.;i++){
       let a=f32(i)*2.4;
       let dz=z-sampleZ(uv+vec2f(cos(a),sin(a))*0.002*(f32(i)+1.));
       ao+=smoothstep(0.000007,0.0002,dz)*(1.-smoothstep(0.0003,0.0014,dz));
     }
-    // Ignore occlusion behind opaque plunge foam. Depth here belongs to
-    // the sheet or the bed, while poolFS lights the roller's own surface.
+    // The sheet and bed depth can shade the transmitted light.
+    // poolFS already lights the reflection and opaque plunge foam.
     let tag=textureLoad(hdr,passPixel(uv),0).a;
     // Among redwoods (121) none is drawn: soft leaf edges keep the depth of what
     // lies behind them, and would turn into dark dots. The sky and far land between
@@ -646,10 +803,15 @@ fn sampleObjective(film:vec2f)->vec3f{
     let grove=select(smoothstep(.9969,.9989,z),1.,tag==121.);
     let foam=select(0.,4.*(tag-1.),tag>1.&&tag<=1.25);
     let cover=max(foam,select(0.,grove,g.redwoods.x>0.));
-    c*=1.-ao*.055*(1.-cover);
+    var shaded=c*(1.-ao*.055);
+    if(g.cinemaSurface.w>0.&&z<1.&&cover<1.){
+      shaded=mix(shaded,contactLight(passPixel(uv),z,c),g.cinemaSurface.w);
+    }
+    if(g.cinemaSurface.w>0.){c=mix(shaded,c,cover);}
+    else{c*=1.-ao*.055*(1.-cover);}
   }
   if(g.prismSource.w>0.){c=mistPrism(c,uv);}
-  if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.optics.z>0.){
+  if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.optics.z+g.cinemaSurface.y>0.){
     // Light shafts and haze still need their own reconstruction filter.
     var b=vec4f(0.);
     if(g.beams.x+g.bounce.z+g.optics.z>0.){
@@ -662,7 +824,7 @@ fn sampleObjective(film:vec2f)->vec3f{
       let edge=.5/vec2f(textureDimensions(glow));
       b=textureSampleLevel(glow,linear,clamp(passUV(uv),edge,1.-edge),0.);
     }
-    if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z>0.){c+=b.rgb;}
+    if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.cinemaSurface.y>0.){c+=b.rgb;}
     c+=lightColor()*b.a*g.optics.z*.35;
   }
   if(g.flare.x+g.lensLight.x>0.){c+=cameraFlare(uv);}
@@ -697,6 +859,19 @@ fn sampleObjective(film:vec2f)->vec3f{
   c*=g.filterGlass.rgb;
   c*=g.film.y/100.*exp2(g.sun.w);
   c=max(vec3f(0.),mix(vec3f(luma(c)),c,g.optics.x));
+  // Recover dark texture lost to the fixed black subtraction, then
+  // reserve highlight headroom. Leave authored curves and HDR peaks alone.
+  let finish=g.cinemaSurface.w*(1.-g.printCurve.x);
+  if(finish>0.){
+    let peak=max(c.r,max(c.g,c.b));
+    let toe=1.-smoothstep(.0,.105,peak);
+    c+=min(c*.66,vec3f(.009))*toe*finish;
+    if(g.flags.z==0.&&peak>.56){
+      let over=peak-.56;
+      let shoulder=.56+over/(1.+.19*over);
+      c*=mix(1.,shoulder/peak,finish);
+    }
+  }
   c=max(vec3f(0.),c-.012*(1.-g.printCurve.x));
   if(g.darkGrade.w+g.midGrade.w+g.brightGrade.w>0.){
     let y=luma(c);
@@ -837,7 +1012,7 @@ fn sampleObjective(film:vec2f)->vec3f{
   if(g.transition.x==2. && g.flags.z>0.){
     result=clamp(result,vec3f(0.),outputSRGB(vec3f(g.flags.w)));
   }
-  if(g.filterFx.x>0. && g.filterFx.y>0.){return vec4f(result,blend.weight);}
+  if(g.videoPass.x+g.videoPass.y>0. || (g.filterFx.x>0. && g.filterFx.y>0.)){return vec4f(result,blend.weight);}
   return composite(result,blend);
 }
 

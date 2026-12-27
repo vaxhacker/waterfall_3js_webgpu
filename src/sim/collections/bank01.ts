@@ -169,15 +169,6 @@ export const bank01 = {
     audioRainmakerBody: 28, audioRainmakerCycle: 4, audioRainmakerWidth: 62,
     audioMixRainmakerAir: -2.6,
   },
-  'Florida Electric': {
-    stars: 0.09, skyPower: 0.71, bloom: 25, palmLight: 0.67, palmSway: 1.82, palmWidth: 0.72,
-    palmSplits: 1.54, gust: 1.03, gustPeriod: 4.8, frameX: -0.94, frameY: 3.56, fov: 48,
-    audioPad: 27, audioDrift: 19, audioDetune: 12, audioGrainRise: 11, audioGrainHold: 13,
-    audioGrainSize: 272, audioPitch: -17, audioDensity: 8, audioDrops: 29, audioRoar: 76,
-    audioSpray: 31, audioSwell: 53, audioMixFallsBass: -1.9, audioMixFallsBassHz: 122,
-    audioMixDroneTapeB: -3, audioGrains: 32, audioField: 49, audioMixDroneMid: 2.5,
-    audioMixDroneMidHz: 245,
-  },
   'Three Winters': {
     audioRoot: 98, audioTempo: 64, audioEuclid: 76, audioPanMotion: 92, audioRhythmDecay: 2,
     audioRing1Voice: 7, audioRing1Steps: 24, audioRing1Pulses: 1, audioRing1Rotation: 2,

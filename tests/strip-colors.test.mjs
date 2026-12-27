@@ -68,6 +68,37 @@ test('every new kernel runs from its minified worklet source and produces finite
     assert.ok(output.some((v,i) => Math.abs(v - input[i]) > 1e-4), name)
   }
 })
+test('Trails reads the first fractional repeat across the buffer boundary without poisoning feedback', () => {
+  for (const rate of [32000, 48000, 96000]) {
+    // At 48 kHz the longer tap is 24660.000000000004 samples.
+    const time = 375
+    const x = new Float32Array(rate * 3)
+    x[0] = .5
+    const [l, r] = render('Trails', { audioTrailMix: 100, audioTrailTime: time,
+      audioTrailWidth: 100, audioTrailFeedback: 65 }, x, rate)
+    assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
+    const left = rate * time / 1000
+    const right = Math.round(left * 1.37)
+    assert.equal(l.findIndex(v => Math.abs(v) > 1e-5), left)
+    assert.equal(r.findIndex(v => Math.abs(v) > 1e-5), right)
+    assert.ok(r[right] > .08 && l[left + right] > .01)
+  }
+})
+
+test('Spectrum keeps the last band finite after gliding down to a short delay', () => {
+  const frame = { audioTempo: 120, audioPrismMix: 100, audioPrismFeedback: 85,
+    audioPrismSpread: 55, audioPrismBand8: 952 }
+  const kernel = m.colorKernel(48000, frame, 'Spectrum')
+  kernel.update({ ...frame, audioPrismBand8: 8 })
+  // After one ring, the smoothed delay is still just above 384 samples.
+  const x = new Float32Array(97000)
+  x[96001] = .5
+  const l = new Float32Array(x.length), r = new Float32Array(x.length)
+  kernel.process(0, x, x, l, r)
+  assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
+  assert.ok(Math.abs(r[96001 + 384]) > .05)
+})
+
 test('complementary delay bands reconstruct exactly and dotted repeats land at 375 ms', () => {
   const impulse = new Float32Array(48000)
   impulse[0] = .7
@@ -79,6 +110,40 @@ test('complementary delay bands reconstruct exactly and dotted repeats land at 3
   const [dotted] = render('Dotted', { audioDottedMix:100 }, impulse)
   assert.equal(dotted.findIndex(x=>Math.abs(x)>1e-6),18000)
 })
+test('Drive gain moves smoothly on a held signal and lands on the saved sound', () => {
+  const factory = Function('return (' + m.colorKernel.toString() + ')')()
+  for (const rate of [32000, 44100, 48000, 96000, 192000]) for (const name of ['Drive', 'TURBULENCE']) {
+    const max = name === 'Drive' ? 30 : 24
+    const frame = db => name === 'Drive'
+      ? { audioTempo: 120, audioBurnMix: 100, audioBurnCutoff: 8200, audioBurnDrive: db }
+      : { audioTempo: 120, audioFlightMix: 100, audioFlightCutoff: 4600, audioFlightDrive: db, audioFlightDepth: 0 }
+    const moving = factory(rate, frame(0), name), saved = factory(rate, frame(max), name)
+    const x = new Float32Array(128).fill(.4), y = new Float32Array(128).fill(-.23)
+    const l = new Float32Array(128), r = new Float32Array(128)
+    const a = new Float32Array(128), b = new Float32Array(128)
+    let previous = 0, jump = 0, initialLevel = 0
+    for (let block = 0; block < 84; block++) {
+      if (block === 20 || block === 23) moving.update(frame(max))
+      if (block === 21) moving.update(frame(0))
+      if (block > 23) moving.update(frame(max))
+      moving.process(block * 128 / rate, x, y, l, r)
+      saved.process(block * 128 / rate, x, y, a, b)
+      if (block === 19) {
+        initialLevel = l[127]
+        assert.ok(initialLevel - a[127] > .1)
+      }
+      if (block >= 20) assert.ok(Math.max(...l) <= initialLevel + 1e-4, 'gain change swelled above both endpoints')
+      for (const v of l) {
+        if (block >= 20) jump = Math.max(jump, Math.abs(v - previous))
+        previous = v
+      }
+    }
+    assert.ok(jump < .006 * 48000 / rate, name + ' at ' + rate + ' Hz jumped ' + jump)
+    assert.deepEqual(l, a)
+    assert.deepEqual(r, b)
+  }
+})
+
 test('gate steps mute and reopen the signal, and peak limit stays linked', () => {
   const x = new Float32Array(24000).fill(.7)
   const [y] = render('TURBULENCE',{audioFlightMix:100,audioFlightEcho:0,audioFlightDepth:100,audioFlightPattern:5},x)
@@ -115,4 +180,34 @@ test('a peak in one ear attenuates both channels by the same amount', () => {
   dsp.process(0, input, other, l, r)
   assert.ok(Math.abs(l[0] - 10 ** (-6 / 20)) < 1e-6)
   for (let i = 0; i < 4; i++) assert.equal(l[i], -4 * r[i])
+})
+
+test('a live low pass sweep keeps a held tone continuous across worklet blocks', () => {
+  const factory = Function('return (' + m.colorKernel.toString() + ')')()
+  for (const rate of [32000, 44100, 48000, 96000]) for (const name of ['TURBULENCE', 'Drive']) {
+    const frame = hz => name === 'TURBULENCE'
+      ? { audioTempo: 120, audioFlightCutoff: hz, audioFlightResonance: 24, audioFlightDepth: 0, audioFlightMix: 100 }
+      : { audioTempo: 120, audioBurnCutoff: hz, audioBurnMix: 100 }
+    const low = name === 'TURBULENCE' ? 100 : 150
+    const dsp = factory(rate, frame(low), name)
+    const high = factory(rate, frame(9600), name)
+    const left = new Float32Array(128), right = new Float32Array(128)
+    const a = new Float32Array(128), b = new Float32Array(128)
+    let previous = 0, jump = 0
+    for (let block = 0; block < 100; block++) {
+      if (block === 31 || block === 60) dsp.update(frame(9600))
+      if (block === 33) dsp.update(frame(low))
+      const at = block * 128
+      const x = Float32Array.from(left, (_, i) => .21 * Math.sin(2 * Math.PI * 113 * (at + i) / rate))
+      dsp.process(at / rate, x, x, left, right)
+      high.process(at / rate, x, x, a, b)
+      for (const v of left) {
+        if (block >= 31) jump = Math.max(jump, Math.abs(v - previous))
+        previous = v
+      }
+    }
+    assert.ok(jump < .025 * 48000 / rate, name + ' at ' + rate + ' Hz jumped ' + jump)
+    assert.deepEqual(left, right)
+    assert.deepEqual(left, a)
+  }
 })

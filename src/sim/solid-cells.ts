@@ -1,4 +1,4 @@
-import { POOL, type Terrain } from './terrain'
+import { fixedObstacle, POOL, type Terrain } from './terrain'
 
 /** Metres over the ground: past a low step, and up to the antlers of a large stag. */
 const low = .1, high = 2.4
@@ -18,9 +18,8 @@ export function solidCells(terrain: Terrain, vertices: Float32Array, count: numb
     if (up > low && up < high) { cells[cell] = 1; any = true }
   }
   for (let i = 0; i < 8 * count; i += 24) {
-    // These two are the ground itself.
     const material = vertices[i + 6]!
-    if (material === 0 || material === 4) continue
+    if (!fixedObstacle(material)) continue
     const ax = vertices[i]!, ay = vertices[i + 1]!, az = vertices[i + 2]!
     const ux = vertices[i + 8]! - ax, uy = vertices[i + 9]! - ay, uz = vertices[i + 10]! - az
     const vx = vertices[i + 16]! - ax, vy = vertices[i + 17]! - ay, vz = vertices[i + 18]! - az

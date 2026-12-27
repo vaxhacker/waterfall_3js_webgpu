@@ -1,0 +1,34 @@
+:host {
+  display: grid;
+  position: relative;
+  width: var(--dial-size, 75px);
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+}
+svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  font: 8px Arial, sans-serif;
+  fill: currentColor;
+}
+.dial-face { width: 65%; }
+input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ns-resize;
+  touch-action: var(--dial-touch, pan-y);
+}
+:host(:focus-within) { background: #004c86; color: white; }
+@media (forced-colors: active) {
+  input { opacity: 1; }
+  input:focus-visible { outline: 2px solid Highlight; }
+  .dial-face, svg { visibility: hidden; }
+}

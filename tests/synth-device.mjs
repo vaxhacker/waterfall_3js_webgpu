@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function checkAudio(page) {
@@ -70,6 +70,16 @@ async function checkAudio(page) {
     }, { steps: 16 })
     require(!peak(await render({ audioSynth: 0 }, { steps: 4 })), 'nonzero signal with Synth at zero')
     const bass = { audioSynthKeys: 0, audioSynthSlides: 8, audioSynthAccents: 8, audioSwing: 50 }
+    // The dial selects the bass oscillator on both the generated and classic paths.
+    for (const audioSynthPattern of [frog.audioSynthPattern, 0]) {
+      const signals = []
+      for (let audioSynthWave = 0; audioSynthWave < 6; audioSynthWave++) {
+        const signal = await render({ ...bass, audioSynthPattern, audioSynthWave }, { steps: 12 })
+        require(rms(signal) > 0.01, `silent wave ${audioSynthWave}`)
+        for (const old of signals) require(difference(old, signal) > 0.005, `duplicate wave ${audioSynthWave}`)
+        signals.push(signal)
+      }
+    }
     const full = await render(bass)
     for (const [key, value] of Object.entries({
       audioSynthSeed: 829, audioSynthSlides: 0, audioSynthAccents: 0, audioSynthRests: 0,
@@ -91,14 +101,20 @@ async function checkAudio(page) {
 
     const long = { ...bass, audioTempo: 40, audioSynthSweep: 24, audioSynthLength: 2 }
     const initial = await render(long, { steps: 2 })
+    const changed = await render(long, { steps: 2, change: [0.14, { audioSynthWave: 4 }] })
+    require(difference(initial, changed) < 1e-6, 'wave change interrupted a slide')
     const live = await render(long, { steps: 2, change: [0.14, { audioSynthTone: 510, audioSynthPeak: 6 }] })
     require(difference(part(live, 0, 0.13), part(initial, 0, 0.13)) < 1e-6, 'filter change moved the attack')
     const movement = difference(part(live, 0.21, 0.37), part(initial, 0.21, 0.37))
     require(movement > 0.01, 'filter edit did not reach the held bass')
     const off = await render(long, { steps: 2, change: [0.14, { audioSynth: 0 }] })
     require(peak(part(off, 0.47, 0.74)) < 0.0001, 'level zero did not fade a held bass')
-    const hit = await render({ routes: { audioSynth: 16 }, chainLanes: { audioSynth: 12 } },
-      { steps: 12, change: [0.27, {}], trigger: true })
+    const impact = audioSynthWave => render({ routes: { audioSynth: 16 }, chainLanes: { audioSynth: 12 } },
+      { steps: 12, change: [0.27, { audioSynthWave }], trigger: true })
+    const hit = await impact(0)
+    const card = await impact(2)
+    require(difference(part(hit, 0, 0.26), part(card, 0, 0.26)) < 1e-6, 'wave changed an earlier impact')
+    require(difference(part(hit, 0.28, 0.32), part(card, 0.28, 0.32)) > 0.005, 'wave missed the next impact')
     require(rms(part(hit, 0.28, 0.32)) > 0.01 && !peak(part(hit, 0.6, 1.3)), 'timed notes leaked into trigger mode')
     return { seconds: Math.round(rendered), ms: Math.round(performance.now() - start), highest, movement }
   })
@@ -152,7 +168,7 @@ export async function checkSynth(page) {
     await input.press(key)
   }
   try {
-    assert.equal(await panel.getByRole('slider').count(), 15)
+    assert.equal(await panel.getByRole('slider').count(), 16)
     assert.equal(await panel.getByRole('combobox').count(), 2)
     assert.equal(await panel.evaluate(el => el.writes.length), 0)
     assert.match(await status.innerText(), /off or paused/)
@@ -184,6 +200,29 @@ export async function checkSynth(page) {
     await checkLamps()
     const keys = () => panel.locator('.roll .high').innerHTML()
     const upper = await keys()
+    const wave = dial('Bass wave')
+    const card = panel.locator('.wave-source')
+    for (const [i, name] of ['SAW', 'SQR', 'X9', 'BORG', 'YOLO', 'M-mm'].entries()) {
+      await button(name).click()
+      assert.equal(await read('Wave'), i)
+      assert.equal(await card.evaluate(el => el.hasAttribute('data-card')), i >= 2)
+      assert.match(await card.innerText(), i >= 2 ? /Legowelt/ : /Internal/)
+      assert.equal(await keys(), upper)
+      assert.equal(await read('Pattern'), 21)
+    }
+    await wave.press('ArrowLeft')
+    assert.deepEqual(await panel.evaluate(el => el.writes.at(-1)), { audioSynthWave: 4 })
+    await pattern.selectOption({ index: 4 })
+    assert.equal(await read('Wave'), 4)
+    await button('TRI').click()
+    assert.equal(await read('Wave'), 0)
+    await pattern.selectOption({ index: 21 })
+    const knob = await wave.boundingBox()
+    await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2 - 52, { steps: 4 })
+    await page.mouse.up()
+    assert.equal(await read('Wave'), 2)
     await edit('Synth level', 31)
     await cursor.waitFor({ state: 'visible' })
     assert.equal(await cursor.evaluate(el => el.style.left), '40.625%')
@@ -215,16 +254,16 @@ export async function checkSynth(page) {
     await button('Map LFO · Seed').click()
     await button('LFO D · Seed').click()
     await button('Map LFO · Seed').click()
-    await toggleSidechain(button('Sidechain · Resonance'))
+    await checkSidechain(button('Sidechain · Resonance'), 'audioSynthPeak')
     await button('LFO A · Synth pattern').click()
     assert.deepEqual(await panel.evaluate(el => el.actions), [
       ['pin-setting', 'audioSynthSeed'],
       ['map-lfo', { key: 'audioSynthSeed', bit: 8 }],
-      ['map-lfo', { key: 'audioSynthPeak', bit: 16 }],
       ['map-lfo', { key: 'audioSynthPattern', bit: 1 }],
     ])
     await preset.selectOption('Acid · Frog hop')
     assert.equal(await read(''), 31)
+    assert.equal(await read('Wave'), 2)
     assert.deepEqual(await panel.evaluate(el => [el.settings.audioTempo, el.settings.audioRoot, el.settings.audioLevel, el.settings.routes]),
       [91, 82, 39, { audioSynthWidth: 4 }])
     assert.ok(await panel.evaluate(el => el.writes.every(patch => Object.keys(patch).every(key => key.startsWith('audioSynth')))))
@@ -258,7 +297,7 @@ export async function checkSynth(page) {
     const issues = await panel.evaluate(async el => {
       const list = []
       const reads = el.reads
-      const nodes = el.shadowRoot.querySelectorAll('header,.shell,.scope,.lamps,.rack,.bank,flow-slider,preset-picker,.device-choice')
+      const nodes = el.shadowRoot.querySelectorAll('header,.shell,.scope,.lamps,.rack,.bank,.wave,.wave-source,flow-slider,preset-picker,.device-choice')
       for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
         el.theme(theme)
         for (const width of [940, 900, 850, 820, 750, 650, 615, 530, 430, 390, 330, 270, 245]) {

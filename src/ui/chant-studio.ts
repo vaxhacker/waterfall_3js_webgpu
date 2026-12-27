@@ -1,5 +1,7 @@
+import { observeSize } from './observe-size'
+import { appBanks } from './app-banks'
 import { html, type PropertyValues } from 'lit'
-import { chantPresets, chantStyle, chantStyles } from '../sim/chant-score'
+import { chantStyle, chantStyles } from '../sim/chant-score'
 import type { ChantReading } from '../sim/chant'
 import { monitorStatus } from './monitor-status'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -14,7 +16,6 @@ import styles from './styles/chant-studio.css'
 
 const moonrise = 'data:image/svg+xml,' + encodeURIComponent(still)
 const melodies = chantStyles.map(style => style.name)
-const preserve = ['audioChant'] as const
 const vowels = ['oo', 'oh', 'ah', 'eh', 'ee']
 const help = 'Slide across to change the vowel. Drag up or down on the waterfall or lips to transpose. The lower rail changes only the vowel. Use arrows for small steps or Escape to cancel a drag.'
 const pitchNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
@@ -40,7 +41,6 @@ export class ChantStudio extends InstrumentPanel {
   private readonly cut = (shape: number) => this.camera ? fallsCrop(this.camera, shape, 1.3) : wholeScene
   static override styles = [...super.styles, styles]
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly resize = new ResizeObserver(() => this.paint())
   private readonly meter: VisibleMeter
   private pair = 0
   private score!: ReturnType<typeof chantPreview>
@@ -49,17 +49,16 @@ export class ChantStudio extends InstrumentPanel {
 
   constructor() {
     super()
+    observeSize(this, () => this.paint())
     this.meter = new VisibleMeter(this, 42, () => this.live, () => this.paint())
   }
 
   override connectedCallback() {
     super.connectedCallback()
     this.reduced.addEventListener('change', this.motion)
-    this.resize.observe(this)
   }
   override disconnectedCallback() {
     this.reduced.removeEventListener('change', this.motion)
-    this.resize.disconnect()
     this.release()
     super.disconnectedCallback()
   }
@@ -67,7 +66,7 @@ export class ChantStudio extends InstrumentPanel {
 
   private get blocked() {
     const s = this.settings
-    return monitorStatus(s, this.running, 'Chant', 'Chant') || (s.audioChant ? '' : 'Raise Level to sing')
+    return monitorStatus(s, this.running, 'Chant', 'Chant', this.outputs) || (s.audioChant ? '' : 'Raise Level to sing')
   }
   private get live() {
     return !!this.readVoice && !this.reduced.matches && !this.blocked
@@ -130,7 +129,7 @@ export class ChantStudio extends InstrumentPanel {
     if (this.drag || event.button !== 0 || !event.isPrimary) return
     const pad = event.currentTarget as HTMLElement
     pad.focus({ preventScroll: true })
-    pad.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => this.release())
     this.drag = {
       id: event.pointerId, startY: event.clientY,
       mouth: this.own.audioChantMouth, register: this.own.audioChantRegister,
@@ -236,8 +235,7 @@ export class ChantStudio extends InstrumentPanel {
             <strong>Chant</strong>
           </div>
           <span class="status" ?data-ready=${!blocked}>${blocked || `Tempo · ${Math.round(s.audioTempo)} BPM`}</span>
-          <preset-picker instant compact subject="Chant" level="audioChant" .recipes=${chantPresets}
-            .preserve=${preserve} .settings=${this.own}></preset-picker>
+          <preset-picker .scene=${this.scene} instant compact subject="Chant" .bank=${appBanks.chant} .settings=${this.own}></preset-picker>
         </header>
         <section class="performance" aria-label="Vocal performance">
           <div class="source">

@@ -66,3 +66,37 @@ if (process.env.CASCADE_DAWN)
     assert.ok(worst < 1e-5, String(worst))
     console.log('GPU air samples', count * cases.length, 'max area error', worst)
   })
+
+if (process.env.CASCADE_DAWN)
+  test('Maple After Rain joins adjacent folds at the lip and keeps round strands below', async () => {
+    // Sample either side of the lane wrap as a moving bead narrows and widens.
+    const code = await withParts(`
+      @group(0) @binding(0) var<storage,read_write> out:array<vec4f>;
+      @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u) {
+        let lane=array<f32,5>(.49999,-.49999,0.,.25,-.25);
+        let flight=array<f32,4>(.06,.18,.33,.6);
+        if(id.x>=5u){return;}
+        let radius=.3+.1*f32(id.y/4u);
+        let cord=syrupSection(lane[id.x],radius,0.,flight[id.y%4u]);
+        out[id.y*5u+id.x]=vec4f(cord.face,cord.depth,cord.side,radius);
+      }`, 'falls')
+    const samples = await shaderProof(process.env.CASCADE_DAWN, code, 5, 16)
+    for (let row = 0; row < 16; row++) {
+      const sample = (i) => samples.subarray((row * 5 + i) * 4, (row * 5 + i + 1) * 4)
+      const [left, depth, side, radius] = sample(0)
+      const [right, otherDepth] = sample(1)
+      const [center, peak] = sample(2)
+      const [flank, height] = sample(3)
+      const [opposite] = sample(4)
+      assert.ok(Math.abs(side * radius - 0.49999) < 1e-6, 'coverage follows the moving radius')
+      assert.ok(Math.abs(center) < 1e-6 && Math.abs(peak - 1) < 1e-6)
+      assert.ok(flank > 0 && Math.abs(flank + opposite) < 1e-6, 'the folds still catch light')
+      if (row % 4 === 3) {
+        assert.ok(Math.abs(flank * radius - 0.25) < 1e-6)
+        assert.ok(Math.abs(flank ** 2 + height ** 2 - 1) < 1e-6)
+      } else {
+        assert.ok(Math.abs(left - right) < 0.001, 'reflection flipped at the lane boundary')
+        assert.ok(depth > 0 && depth < height && Math.abs(depth - otherDepth) < 1e-6)
+      }
+    }
+  })

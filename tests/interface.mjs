@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import { designerWorker } from '../build/designer-worker.mjs'
 // Component tests run separately from shader compilation so every setting
 // branch can be exercised quickly, including devices with no WebGPU support.
@@ -292,8 +292,8 @@ const panel = bench(async (page, browser) => {
   await explorer.evaluate((panel) =>
     panel.addEventListener('map-lfo', ({ detail }) => (window.route = detail)),
   )
-  await toggleSidechain(button('Sidechain · Flow rate'))
-  assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 16 })
+  await checkSidechain(button('Sidechain · Flow rate'), 'flow')
+  assert.equal(await page.evaluate(() => window.route), undefined)
   await explorer.evaluate((panel) =>
     panel.addEventListener('route-amount', ({ detail }) => {
       window.amount = detail
@@ -307,7 +307,7 @@ const panel = bench(async (page, browser) => {
   await amount.waitFor()
   await page.mouse.up()
   assert.equal(await amount.inputValue(), '100')
-  assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 16 })
+  assert.equal(await page.evaluate(() => window.route), undefined)
   await amount.press('Home')
   assert.deepEqual(await page.evaluate(() => window.amount), { key: 'flow', bit: 1, amount: -1 })
   await amount.press('Escape')
@@ -431,6 +431,7 @@ const glass = bench(async (page, browser) => {
   await (await import('./fumarole-browser.mjs')).checkVents(page)
   await (await import('./audiowarmer-browser.mjs')).checkWarmth(page)
   await (await import('./gate-browser.mjs')).checkGate(page)
+  await (await import('./spacedub-browser.mjs')).checkSpaceAudio(page)
   await (await import('./face-picker.mjs')).checkFacePicker(page)
   await (await import('./rack-ui.mjs')).checkRack(page)
 })
@@ -482,6 +483,7 @@ const plants = bench(async page => {
   await (await import('./opium-device.mjs')).checkOpium(page)
   await (await import('./frondz-device.mjs')).checkFrondz(page)
   await (await import('./hydro-device.mjs')).checkHydro(page)
+  await (await import('./debris-device.mjs')).checkDebris(page)
   await (await import('./open-wide-device.mjs')).checkOpenWide(page)
   await (await import('./shroomz-device.mjs')).checkShroomz(page)
 })
@@ -489,6 +491,7 @@ const plants = bench(async page => {
 const water = bench(async page => {
   await (await import('./whitewater-device.mjs')).checkWhitewater(page)
   await (await import('./fathomz-device.mjs')).checkFathomz(page)
+  await (await import('./underwater-device.mjs')).checkUnderwater(page)
   await (await import('./mudd-device.mjs')).checkMudd(page)
   await (await import('./pelt-device.mjs')).checkPelt(page)
   await (await import('./toxic-device.mjs')).checkToxic(page)
@@ -604,6 +607,7 @@ const dryft = bench(async (page, browser) => {
 const darkroom = bench(async (page) => {
   await (await import('./darkroom-device.mjs')).checkDarkroom(page)
   await (await import('./lens-device.mjs')).checkLens(page)
+  await (await import('./video-rack-device.mjs')).checkVideoRack(page)
   await (await import('./bash-device.mjs')).checkBashDevice(page)
   await (await import('./philter-device.mjs')).checkPhilter(page)
   await (await import('./texture-device.mjs')).checkTextureDevice(page)
@@ -919,6 +923,13 @@ const settings = bench(async (page) => {
         const row = consoleRoot.querySelector('rack-device[data-device="' + device + '"]')
         if (!row || mixer.track !== track) issues.push('Wrong device ' + track + ' ' + device)
         else await collect(row)
+        if (device === 'SPACEDUB' && row) {
+          const space = row.querySelector('space-device')
+          space.openSetting(window.model.deviceKeys(track).audioEchoTime)
+          await space.updateComplete
+          await collect(space.shadowRoot)
+          space.openSetting(window.model.deviceKeys(track).audioDubModel)
+        }
         if (device === 'Echo' && row) {
           // The second bank shares one set of dials between 16 taps.
           const echo = row.querySelector('echo-device')
@@ -1018,6 +1029,12 @@ const settings = bench(async (page) => {
         await stacks.updateComplete
         await collect(view.shadowRoot)
         if (!locations.surgeRound?.includes('Apps › Stacks')) issues.push('Stacks jump to Round')
+      }
+      if (app === 'bash') {
+        const deck = view.shadowRoot.querySelector('bash-studio')
+        deck.openSetting('bashSort')
+        await deck.updateComplete
+        await collect(deck.shadowRoot)
       }
       if (app === 'field') {
         const tape = view.shadowRoot.querySelector('field-recorder')
@@ -1802,7 +1819,7 @@ const equations = bench(async (page) => {
         'Tithe of Gold',
         'The Mercurial Well',
         'The Blue Inheritance',
-        'The Pale Flood',
+        'A Crown for the Deep',
       ],
     ],
   ]) {
@@ -2101,7 +2118,11 @@ const equations = bench(async (page) => {
 })
 
 const measuring = process.argv.some((flag) => ['--color-performance', '--ui-performance'].includes(flag))
-if (process.argv.includes('--tension')) {
+if (process.argv.includes('--sidechain')) {
+  await runParts({alone:{sensor:bench(async (page,browser) =>
+    (await import('./sensor-device.mjs')).checkSensor(page,browser,outputFiles[0].text))}})
+  result = { sidechain:true }
+} else if (process.argv.includes('--tension')) {
   async function navigation(browser) {
     const keys = ['tension', 'contactAngle', 'capillaryWaves']
     await jumps.checkSettingJumps(browser, keys)

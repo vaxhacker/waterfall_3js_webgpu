@@ -78,28 +78,48 @@ fn wetEdge(uv:vec2f)->vec3f{
 // Test the closest approach of each mote to the viewing ray. The depth
 // limit keeps them in the water between the lens and the first surface.
 fn suspendedLight(dir:vec3f,path:f32)->f32{
-  if(g.diveGlass.z<=0.||path<.08){return 0.;}
-  // Use the pool's integrated wrinkle displacement. A current change
-  // affects future motion only. The 51,200-cell clock wraps after
-  // exactly 100 periods of this slower, 64-cell lattice.
-  let flow=g.poolPlaces[0].xy/8.;
-  let shift=vec3f(flow.x,-.028*g.eye.w,flow.y);
-  let eye=g.eye.xyz*4.+64.*fract(shift/64.);
-  var light=0.;
+  let linked=g.subDust.x<0.;
+  let amount=select(g.subDust.x,g.diveGlass.z,linked);
+  if(amount<=0.||path<.08){return 0.;}
+  // The pool's integrated displacement wraps after 100 lattice periods.
+  let eye=g.eye.xyz*4.+64.*fract(g.subTravel.xyz/64.);
+  // Walk the cells actually crossed by the ray. Midpoint samples can
+  // skip a neighbouring cell halfway through a particle's projected disc.
+  var cell=floor(eye);
+  let stepDir=select(vec3f(-1.),vec3f(1.),dir>=vec3f(0.));
+  let interval=1./max(abs(dir),vec3f(.000001));
+  var boundary=(.5+stepDir*(cell+.5-eye))*interval;
   let reach=min(2.5,path)*4.;
+  var light=0.;
   for(var i=0;i<10;i++){
-    if(f32(i)>reach){break;}
-    let cell=floor(eye+dir*(f32(i)+.5));
+    if(f32(i)>=g.subDust.w){break;}
     let seed=dot(64.*fract(cell/64.),vec3f(11.7,37.8,73.5));
-    let offset=cell+vec3f(hash(seed),hash(seed+18.),hash(seed+55.))-eye;
-    let z=dot(offset,dir);
-    // Half-open depth bins avoid counting the same mote twice.
-    if(z<.3||z>reach||i32(z)!=i){continue;}
-    let radial=length(offset-z*dir);
-    let spread=.012+.002*z;
-    light+=exp(-radial*radial/(spread*spread))*(1.-smoothstep(3.,10.,z));
+    if(linked||hash(seed+92.)<amount){
+      // Keep the entire soft footprint inside its own cell, including at 4x.
+      let offset=cell+.22+.56*vec3f(hash(seed),hash(seed+18.),hash(seed+55.))-eye;
+      let z=dot(offset,dir);
+      if(z>.3&&z<reach){
+        let radial=length(offset-z*dir);
+        let spread=(.012+.002*z)*g.subDust.y;
+        let fade=smoothstep(.3,1.,z)*(1.-smoothstep(3.,10.,z))*smoothstep(0.,.18,reach-z);
+        light+=exp(-radial*radial/(spread*spread))*(1.-smoothstep(.16,.22,radial))*fade;
+      }
+    }
+    let next=min(boundary.x,min(boundary.y,boundary.z));
+    if(next>=reach){break;}
+    let crossed=boundary<=vec3f(next);
+    cell+=select(vec3f(0.),stepDir,crossed);
+    boundary+=select(vec3f(0.),interval,crossed);
   }
-  return light*g.diveGlass.z;
+  return light*select(1.,amount,linked);
+}
+
+// The weakest channel is the remaining natural tint. Recolour the rest
+// from the brightest channel so warm sediment can replace a turquoise hue.
+fn tintScatter(scatter:vec3f,tone:vec3f)->vec3f{
+  let keep=min(tone.r,min(tone.g,tone.b));
+  let peak=max(scatter.r,max(scatter.g,scatter.b));
+  return scatter*keep+peak*(tone-keep);
 }
 
 fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
@@ -118,10 +138,10 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
   let density=g.tint.w/max(.05,g.surface.y);
   let absorption=vec3f(1.17,.495,.458)-min(pigment,vec3f(.72))*.52;
   let rayLight=vec3f(.045,.063,.065);
-  var trans=exp(-path*(absorption*density+rayLight));
+  var trans=exp(-path*(absorption*density*g.subWater.x+rayLight*g.subWater.y+g.subWater.z));
   let head=sat(dot(direction,g.sun.xyz));
   let level=g.dive.y;
-  let floor=exp(-.22*max(0.,level-g.eye.y));
+  let floor=exp(-.22*g.subWater.w*max(0.,level-g.eye.y));
   var scatter=vec3f(.009,.044,.058)+(.17*g.droplet.w+.094)*pigment;
   if(stainedPool()){
     // Light also crosses the water on its way down to the eye.
@@ -136,14 +156,17 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
   }
   let light=(.54+.46*floor)*(.53+.64*sat(direction.y+.42))*(.38+g.droplet.w);
   var shafts=vec3f(0.);
-  if(g.sun.y>.025&&path>.02&&g.river.y>0.){
-    // Three world-space quadrature positions sample the same shaft field
-    // as the camera moves. The dark bands follow the pool's swell clock.
+  if(g.sun.y>.025&&path>.02&&g.subBeam.x>0.){
+    // Keep the full path at each live budget, sampling the midpoint at
+    // the lowest tier. Fixed captures retain the original three points.
+    let taps=select(select(1,2,g.subDust.w>=6.),3,g.subDust.w>=10.);
+    let edge=.4-.115*log2(g.subBeam.y);
     let sunray=refract(-normalize(g.sun.xyz),vec3f(0.,1.,0.),1./g.fluid.w);
     let axis=sunray.xz/min(-.16,sunray.y);
     var weight=0.;
-    for(var i=0;i<3;i++){
-      let p=g.eye.xyz+direction*min(11.,path)*(.156+.344*f32(i));
+    for(var i=0;i<taps;i++){
+      let at=select((f32(i)+.5)/f32(taps),.156+.344*f32(i),taps==3);
+      let p=g.eye.xyz+direction*min(11.,path)*at;
       let crossing=p.xz+(level-p.y)*axis;
       let offset=poolSwell(crossing).yz;
       let light=fbm(crossing*1.65+offset*1.12+.044*g.eye.w);
@@ -151,13 +174,20 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
       // Occlude shafts where the refracted beam enters the pool.
       let atSurface=vec3f(crossing.x,level,crossing.y);
       let visibility=shadow(atSurface)*(1.-g.ice.x*(1.-sat(g.ice.w)));
-      weight+=visibility*smoothstep(.4,.72,light)*exp(-.45*distanceBelow);
+      weight+=visibility*smoothstep(edge,edge+.32,light)*exp(-.45*distanceBelow/g.subBeam.z);
     }
-    shafts=weight*(.002+.016*pow(head,10.))*g.river.y*sat(4.*g.sun.y)*
+    shafts=weight*(3./f32(taps))*(.002+.016*pow(head,10.))*g.subBeam.x*sat(4.*g.sun.y)*
       lightColor()*vec3f(.19,.77,.99)*floor;
     if(stainedPool()){shafts=mix(shafts,stainDeep()*shafts.g*stainClear(.5*max(0.,level-g.eye.y)),stainPool());}
   }
-  let grains=suspendedLight(direction,path)*(.045*skyTint()+.12*head*lightColor())*floor;
-  let color=c*trans+(1.-trans)*(scatter*light+shafts)+grains;
+  if(g.cinemaSurface.y>0.&&path>.02){
+    shafts+=submergedColumns(g.eye.xyz,direction,path);
+  }
+  // The same visibility loss dims light reaching the grains from above.
+  let haze=exp(-g.subWater.z*max(0.,level-g.eye.y));
+  let grains=suspendedLight(direction,path)*(.045*skyTint()+.12*head*lightColor())*floor*haze;
+  let tone=g.subTone.rgb;
+  let scattered=tintScatter(scatter,tone)*light*g.subTone.w*g.subWater.y;
+  let color=c*trans+(1.-trans)*(scattered+shafts*tone)+grains*tone;
   return mix(c,color,submerged)*(1.-.42*meniscus)+meniscus*vec3f(.027,.1,.105);
 }

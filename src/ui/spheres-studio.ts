@@ -1,3 +1,5 @@
+import { observeSize } from './observe-size'
+import { appBanks } from './app-banks'
 import './placement/map'
 import { VisibleMeter } from './visible-meter'
 import { sphereBoard, type Lift } from './placement/spheres'
@@ -115,14 +117,14 @@ export class SpheresStudio extends SettingsPanel {
   private declare chosen: SphereKey
   private declare size: string
   private layout: Sleeve = sleeve(640, 756)
-  private readonly fit = new ResizeObserver(([entry]) => {
-    if (!entry) return
-    const { width, height } = entry.contentRect
-    if (width && height) this.size = `${Math.round(width)} ${Math.round(height)}`
-  })
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => {
+      if (!entry) return
+      const { width, height } = entry.contentRect
+      if (width && height) this.size = `${Math.round(width)} ${Math.round(height)}`
+    }, 'article')
     this.mode = 'Place'
     this.mapping = false
     this.lift = 'Follow'
@@ -131,19 +133,6 @@ export class SpheresStudio extends SettingsPanel {
     this.chosen = 'orbCount'
     this.size = '640 756'
     new KeepFocus(this, () => this.renderRoot.querySelector<HTMLElement>('.spine [aria-pressed=true]')?.focus({ preventScroll: true }))
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    if (this.hasUpdated) this.watchSize()
-  }
-  override disconnectedCallback() {
-    this.fit.disconnect()
-    super.disconnectedCallback()
-  }
-  protected override firstUpdated() { this.watchSize() }
-  private watchSize() {
-    const face = this.renderRoot.querySelector('article')
-    if (face) this.fit.observe(face)
   }
   protected override shouldUpdate(changed: PropertyValues<this>) {
     // The picture reads the moving values itself. Only the strip prints one,
@@ -436,7 +425,7 @@ export class SpheresStudio extends SettingsPanel {
     </article>`
   }
   private presets() {
-    return html`<div class="presets"><span>Preset</span><preset-picker instant .recipes=${sphereBank.recipes!} .base=${sphereBank.base} .settings=${this.settings} subject=${sphereBank.title}></preset-picker></div>`
+    return html`<div class="presets"><span>Preset</span><preset-picker instant .bank=${appBanks.spheres} .settings=${this.settings} subject=${sphereBank.title}></preset-picker></div>`
   }
 }
 customElements.define('spheres-studio', SpheresStudio)

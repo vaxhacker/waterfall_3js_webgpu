@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { deviceForAudit, m, setup } from './gpu-commands.mjs'
@@ -25,7 +26,7 @@ const on = { mangroves: 8, palmRoots: 1, palms: 6 }
 const scenes = ['Hidden Sanctuary', 'Palm Spring', 'Florida Electric', 'Under the Mango Trees']
 
 function grow(name, patch = on, level = 1) {
-  const s = { ...m.preset(m.presets.findIndex((p) => p.name === name)), ...patch }
+  const s = { ...regressionScene(m, name), ...patch }
   const { terrain } = m.landscapes.read(s)
   const palms = new Float32Array(32 * 4)
   rootedPatches(s, terrain, palms)

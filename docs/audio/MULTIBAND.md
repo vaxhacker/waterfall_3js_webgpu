@@ -4,16 +4,16 @@
 
 1. Open **Apps → Input**. Choose **Tab audio**, pick a playing tab and enable audio sharing. **Audio file** reads a local track silently. **Mix** follows the generated sound.
 2. Choose **Kick test**. Watch the Bass, Midrange and Treble meters. Adjust **Depth** to scale the movement. If only one band moves, check Low cut, High cut and the Input EQ.
-3. Open **Apps → Sens0R** and choose **Water keys**. Turn on sound, then try **Splash**. Impacts now play bass notes, the crest opens the synth filter and airborne spray changes reverb. The track keeps driving the picture.
+3. Open **Apps → Sens0R** and open **Signals → Route presets**, choose **Water keys** and press **Apply response**. Turn on sound, then try **Splash**. Impacts now play bass notes, the crest opens the synth filter and airborne spray changes reverb. The track keeps driving the picture.
 4. In **Mixer**, open **Bus glue**. Start with **Light touch**. Adjust the threshold for 1–2 dB of reduction on peaks. Give Match level a few seconds to settle, then toggle Bypass at the same listening volume.
 
-The selected input and the seven scene sensors run independently. Scene sensors work in silence. Connecting a microphone mutes generated playback. Choosing Mic, Tab or a file never routes its audio to the speakers or the recording bus.
+The selected input, ten scene readings and five picture readings run independently. Scene sensors work in silence. Connecting a microphone mutes generated playback. Choosing Mic, Tab or a file never routes its audio to the speakers or the recording bus.
 
 ## Edit a connection
 
-Open the waveform beside any assignable slider. Open **SC** to edit **Source**, amount, range, scale and curve. Select **Connect** to apply a new mapping. Closing its preview discards those choices. Existing mappings update as you edit. A negative amount reverses one destination. Other mappings, including LFOs, stay connected. Choose **Disconnect** in SC to remove that connection.
+Select a reading in **Sens0R**, press **Map** and click an assignable dial or slider. **SC** beside it opens the connection in place. Edit its amount, range, scale or curve. On an empty SC, choose the source group and click a reading under **Connect** to attach it. A negative amount reverses one destination. Other mappings, including LFOs, stay connected. Choose **Disconnect** in SC to remove that connection.
 
-| Selected input | Combined | First lane | Second lane | Third lane |
+| Selected input | Whole source | First lane | Second lane | Third lane |
 | --- | --- | --- | --- | --- |
 | Tab, file, microphone or Mix | Full detector | Bass below 190 Hz | Midrange, 190–2,400 Hz | Treble above 2,400 Hz |
 | Waterfall | River, lip, sheet, plunge, pool, submerged energy and enabled contacts | Crest at the lip | Impact at the plunge and contact points | Spray from strands and returning droplets |
@@ -38,7 +38,7 @@ The looks use ordinary picture controls. Choosing a different look replaces the 
 
 ## Scene levels and triggers
 
-Pick **Scene · follow** to ride the continuous level, or **Scene · trigger** for a fresh pulse. The panel shows each armed source, its running level, one-shot envelope and input in dB. A quiet scene can leave a route at zero. Try a storm scene with **Storm echoes** or a lit pit with **Fire choir**.
+In **Sens0R → Signals**, choose a reading and select **Level** to follow its strength or **Trigger** for a pulse. The panel shows each armed source, its running level, one-shot envelope and input in dB. A quiet scene can leave a route at zero. Try a storm scene with **Storm echoes** or a lit pit with **Fire choir**.
 
 | Sensor | What it measures | A useful assignment |
 | --- | --- | --- |
@@ -49,6 +49,9 @@ Pick **Scene · follow** to ride the continuous level, or **Scene · trigger** f
 | Wind | Absolute crosswind shaped by the gust at the scene origin | Negative Tone cutoff |
 | Lightning | The same flash and afterglow as the picture | Echo trigger |
 | Fire | Pit intensity, hot stick and barrel heat, including water quenching | Breath choir and vowel colour |
+| Pattern | Wet rock coverage and fresh growth | Filter peak |
+| Branching | Open forks and new side shoots | Synth level |
+| Pigment | Dye concentration reaching the pool and rising arrivals | Grain position |
 
 **Scene trim** sets sensitivity. **Follower attack** and **Follower release** smooth continuous levels. Crossing **Scene threshold** fires a full pulse. The detector re-arms about 5 dB below threshold. New direct contacts can retrigger above a steady bed. Rain strikes and lightning bolts use discrete events. **Retrigger delay** applies independently per sensor, so simultaneous events can play together. **Trigger decay** sets the time to reach 5% of the peak.
 
@@ -74,7 +77,7 @@ The default **Bus glue mix** is zero. At zero, the dry path stays connected thro
 | Keep the snap | 4 to 1 with a 30 ms attack to pass the leading edge |
 | Parallel lift | Blend 34% of a dense, lifted signal with the dry sound |
 | Bass duck | Up to 8 dB of ducking from Bass or the selected Water crest |
-| Duck test | Up to 30 dB from the combined input. Try Water impacts and Splash |
+| Duck test | Up to 30 dB from the whole input. Try Water impacts and Splash |
 
 **Self** follows the louder instantaneous stereo peak at audio rate. **Detector low cut** reduces bass influence without filtering the output. **Input** and the three input bands take the positive sidechain envelope before Depth. The **Key** menu also offers scene levels and triggers before Scene depth. Shape an external key with the visualizer’s own filters or scene controls.
 
@@ -84,7 +87,7 @@ Mix reads the stereo bus before glue. Speakers, capture and the master meter use
 
 ## Persistence and timing
 
-* The existing pink route bit is 16. A missing entry in `chainLanes` uses Combined. IDs 1–3 follow the selected input. IDs 4–10 are the seven scene levels in table order, and 11–17 are their trigger counterparts. Amounts and ranges remain in the original per-route maps. Old files and links default to Combined and bypassed glue.
+* The existing pink route bit is 16. A missing entry in `chainLanes` follows the whole connected input. IDs 1–3 select its bands or water readings. IDs 4–10 hold the first seven scene levels and 11–17 their triggers. Later readings use the preserved [detector IDs](../../src/sim/scene-detectors.ts). Amounts and ranges stay in their per-route maps. Old files and links default to the whole input and bypassed glue.
 * Only active routes, a visible input meter or a selected key require split analysis. The input shares two stereo analyser histories. Sixth-order Butterworth sections act on each ear separately. Power and peaks accumulate in roughly 6 ms slices over the selected 6–96 ms window. A relative guard suppresses filter leakage before automatic sensitivity can turn it into a false hit.
 * `lab.chain.accent` is an unsigned rolling counter of fresh audible onsets in the selected audio input. Compare it with a previous sample. A 140 ms refractory period bounds the rate. Water, scene triggers and disconnects do not increment it.
 * Scene sensors advance on simulation ticks. Pause holds them. Replay and scene handoff reset the pickup and return histories. Both visible worlds read the same detector during a transition. Only the active world feeds it. Device handles, track data, live meters, delay histories and trigger cursors stay out of shared links.

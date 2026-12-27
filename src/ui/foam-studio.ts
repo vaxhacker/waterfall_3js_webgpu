@@ -1,6 +1,6 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
 import type { Parameter } from '../sim/settings'
-import { foamRecipes } from '../sim/whitewater'
 import './foam-letters'
 import './foam-raft'
 import { foamGroups, foamIdle } from './foam-settings'
@@ -27,7 +27,7 @@ export class FoamStudio extends LivePanel {
         <maker-mark></maker-mark>
       </header>
       ${preview ? '' : html`<div class="page">
-        <preset-picker instant compact subject="Foam" .recipes=${foamRecipes} .settings=${settings}
+        <preset-picker instant compact subject="Foam" .bank=${appBanks.foam} .settings=${settings}
           hint="Sets the bubbles on the pool. The amount of foam and the falls stay as they are."></preset-picker>
         ${foamGroups.map(({ title, keys }) => html`<section aria-label=${title}><h3>${title}</h3>
           <div class="fields">${keys.map(key => this.field(key))}</div></section>`)}

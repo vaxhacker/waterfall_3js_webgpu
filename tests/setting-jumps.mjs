@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import './background.mjs'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { noShaderPictures } from './shader-pictures.mjs'
 
@@ -363,7 +363,7 @@ export async function checkSettingJumps(browser, only = sample, report, scene, s
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const value = (name) => { const at = process.argv.indexOf(name); return at < 0 ? undefined : process.argv[at + 1] }
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
     if (process.argv.length < 3 || process.argv.includes('--cases')) {
       const only = value('--only')?.split(',')

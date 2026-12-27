@@ -4,7 +4,7 @@ import './background.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 
 const result = await build({
@@ -55,7 +55,7 @@ const result = await build({
   loader: { '.webp': 'dataurl', '.wgsl': 'text', '.bin': 'empty' },
   bundle: true, write: false, minify: true, target: 'es2022',
 })
-const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
+const browser = await launchChrome({ channel: 'chrome', args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
 try {
   const page = await browser.newPage()
   const files = new Set(JSON.parse(await readFile('dist/site.json', 'utf8')))
@@ -103,6 +103,32 @@ try {
     assert.ok(changes >= 3, `Frozen level on take ${take}`)
     console.log({ take, channels, distinctReadings: changes })
   }
+  await read(5, 4)
+  // An unrelated settings render must not restart a hidden meter.
+  const reflection = desk.locator('field-stand-map [data-ir]')
+  await reflection.waitFor({ state: 'attached' })
+  await desk.evaluate(el => { el.style.display = 'none' })
+  await reflection.waitFor({ state: 'detached' })
+  const hidden = await desk.evaluate(async el => {
+    const source = el.inspect().source
+    const original = Object.getOwnPropertyDescriptor(source, 'levels')
+    let reads = 0
+    Object.defineProperty(source, 'levels', { ...original, get() {
+      reads++
+      return original.get.call(this)
+    } })
+    try {
+      for (let i = 0; i < 4; i++) {
+        el.requestUpdate()
+        await el.updateComplete
+      }
+      return { reads, level: el.shadowRoot.querySelector('field-pickup').level }
+    } finally {
+      Object.defineProperty(source, 'levels', original)
+      el.style.display = ''
+    }
+  })
+  assert.deepEqual(hidden, { reads: 0, level: 0 })
   await read(5, 4)
   const across = () => desk.evaluate(el => el.settings.audioFieldMic1Across)
   const before = await across()

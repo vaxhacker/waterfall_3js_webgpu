@@ -2,6 +2,7 @@ import { dryDSP } from './dry-dsp'
 import { glassTape, nightGlass } from './night-glass'
 import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
+import { atDrive, levelDrop } from './output-levels'
 import { analogStage } from './analog'
 import { sceneFailure } from './audio-module'
 import type { MixTiming } from './audio-timing'
@@ -39,7 +40,7 @@ import { flowIntensity, mixResponse } from './deck-level'
 import { waterTone } from './water-response'
 import { PulseClock } from './pulse-clock'
 import { createPercussion } from './percussion'
-import { wildlifeVoices } from './wildlife'
+import { birdShelf, wildlifeVoices } from './wildlife'
 import { createFire } from './fire-sound'
 import { metalCenter, metalDials } from './metal-design'
 import { createSoundscape, type SoundScene } from './soundscape'
@@ -111,6 +112,7 @@ export function soundLibrary(ctx: BaseAudioContext) {
       })
     return water
   }
+  const birds = birdShelf()
   const fields = fieldLibrary(ctx, recording, joinLoop)
   const reversed = new WeakMap<AudioBuffer, AudioBuffer>()
   function backwards(source: AudioBuffer) {
@@ -122,8 +124,8 @@ export function soundLibrary(ctx: BaseAudioContext) {
     return result
   }
   const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, onRefill: refillClock(ctx), glass: glassTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
-    close() { fields.close(); pending.abort() } }
+  return { read, birds, onRefill: refillClock(ctx), glass: glassTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
+    close() { birds.clear(); fields.close(); pending.abort() } }
 }
 
 type Sources = ReturnType<typeof audioNodes>
@@ -404,13 +406,12 @@ export function createStudio(
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
     if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(s, step, time))
     if (s.audioBeat) parts.run('Drums', () => {
-      playBreak(s,step,(voice,fraction,level)=>{
-        const due=time+fraction*tick
-        if(voice===0)strike(drums,due,157*s.audioBreakRate,44*s.audioBreakRate,.25*s.audioBreakDecay,.83*level)
-        else {
-          hit(due,voice===1,(voice===1?.85:.416)*level)
-          if (voice !== 1) glass.play('shaker', drums, due, s.audioBreakRate, level * .47, step % 4 ? .35 : -.35)
-        }
+      playBreak(s, step, (voice, fraction, level) => {
+        const due = time + fraction * tick
+        const dry = level * glass.drum(voice, drums, due, s.audioBreakRate, s.audioBreakDecay, level, step % 4 ? .35 : -.35)
+        if (!dry) return
+        if (voice === 0) strike(drums, due, 157 * s.audioBreakRate, 44 * s.audioBreakRate, .25 * s.audioBreakDecay, .83 * dry)
+        else hit(due, voice === 1, (voice === 1 ? .85 : .416) * dry)
       })
     })
     if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) parts.run('Bells', () => {
@@ -447,11 +448,10 @@ export function createStudio(
         instruments.pulse(pulseDesign(p.step, p.swing), p.step, p.swung, p.seconds)
       }
     }
-    timeline.schedule(clock, horizon, tick, s.audioSwing, ({ step, time, seconds, swing, swung }) => {
-      // The straight pulse can be past while a swung attack is still due.
-      if (time >= clock) parts.run('Grains', () => grains.pulse(s, step, time, seconds))
-      pulse(step, swung, seconds, swing)
-    })
+    timeline.schedule(clock, horizon, tick, s.audioSwing,
+      ({ step, seconds, swing, swung }) => pulse(step, swung, seconds, swing),
+      ({ step, time, seconds }) => parts.run('Grains', () => grains.pulse(s, step, time, seconds, clock)),
+    )
     parts.run('Infinity', infinity.schedule)
     nextDrop = Math.max(nextDrop, now)
     if (s.audioDrops) parts.run('Drops', () => {
@@ -505,8 +505,10 @@ export function createStudio(
   ) {
     written = scene
     currentBar = Math.max(0, Math.floor(timeline.stepAt(ctx.currentTime) / 16))
-    const s = harmony(scene, currentBar)
+    const mix = sharedLevel?.()
+    const s = atDrive(harmony(scene, currentBar), mix)
     design = s
+    glass.select(s.audioNightBank, s.audioBeat ? s.audioBreakKit : 0)
     glass.update(s.audioNightGlass)
     if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)
@@ -537,7 +539,7 @@ export function createStudio(
     if (s.audioChoir || s.audioCalls || s.audioPulse || s.audioMacaw)
       soundscape ??= parts.build('Choir and birds', () => createSoundscape(nodes, inputs, wind, glass))
     parts.run('Choir and birds', () => soundscape?.update(s, sceneTime))
-    if (s.audioCrickets || s.audioBirdsong) wildlife ??= parts.build('Wildlife', () => wildlifeVoices(nodes, inputs))
+    if (s.audioCrickets || s.audioBirdsong) wildlife ??= parts.build('Wildlife', () => wildlifeVoices(nodes, inputs, library.birds))
     parts.run('Wildlife', () => wildlife?.update(s))
     if (s.audioFlame || s.audioTimber || s.audioEmbers)
       fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
@@ -547,11 +549,10 @@ export function createStudio(
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
     // It drops to that at once: a scene left at full level must not carry over.
-    const mix = sharedLevel?.()
     const most = mix ?? ceiling?.() ?? Infinity
     const level = mix ?? Math.min(s.audioLevel, most)
     const loudness = 0.014 * level * response
-    const drop = (param: AudioParam) => param.value > 0.014 * most * response ? 0.004 : undefined
+    const drop = (param: AudioParam) => param.value > 0.014 * most * response ? levelDrop : undefined
     set(output.gain, loudness, drop(output.gain))
     // The voice closes itself when sound stops, so this stays at its level.
     if (bassFirst) nodes.initialize(bass.gain, loudness)
@@ -597,6 +598,7 @@ export function createStudio(
     pending.abort()
     parts.end('Chant', () => chant?.stop())
     parts.end('Carrier', () => carrierPair?.stop())
+    parts.end('Wildlife', () => wildlife?.close())
     parts.end('Field', waterPlayer.close)
     instruments.close()
     parts.end('Drone', padBank.close)
@@ -619,7 +621,7 @@ export function createStudio(
     return mixer.readTap(stage === 'Source' ? sum : master.tap(stage, mixer.releaseTap))
   }
   return {
-    get ready() { return Promise.all([ready, glass.ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
+    get ready() { return Promise.all([ready, wildlife?.ready, glass.ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
     get timing(){return mixer.timing},
     align: mixer.align,
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
@@ -657,6 +659,7 @@ export function createStudio(
     breakEntry: (next: SoundScene) => stopRefill === undefined ? undefined : infinityEntry(timeline, ctx.currentTime, design, next),
     get beat() { return stopRefill === undefined ? undefined : timeline.beat(ctx.currentTime) },
     readStep: () => stopRefill === undefined ? -1 : timeline.stepAt(ctx.currentTime),
+    readBeat: () => stopRefill === undefined ? undefined : timeline.beatAt(ctx.currentTime),
     readTick: () => stopRefill === undefined ? undefined : timeline.at(ctx.currentTime),
     meterLevels,
     eqScope: master.scope,

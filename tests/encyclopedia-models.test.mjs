@@ -8,6 +8,7 @@ const { outputFiles } = await build({
       export * as falling from './src/encyclopedia/models/falling'
       export * as channel from './src/encyclopedia/models/channel'
       export * as pools from './src/encyclopedia/models/pool'
+      export * as sunlight from './src/encyclopedia/models/sunlight'
       export * as bow from './src/encyclopedia/models/bow'
       export * as columns from './src/encyclopedia/models/columns'
       export * as power from './src/encyclopedia/models/power'
@@ -26,13 +27,45 @@ const { outputFiles } = await build({
   format: 'esm',
   write: false,
 })
-const { falling, channel, pools, bow, columns, power, retreat, year, entryOf, falls, preset, presets, defaults, iceThickness, sprayAngle, sprayDispersion } =
+const { sunlight, falling, channel, pools, bow, columns, power, retreat, year, entryOf, falls, preset, presets, defaults, iceThickness, sprayAngle, sprayDispersion } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 /** Within a share of the expected value, 1% unless a source is rougher. */
 const near = (value, expected, share = 0.01, what = '') =>
   assert.ok(Math.abs(value - expected) <= Math.abs(expected) * share, `${what} ${value} is not near ${expected}`)
 const deep = (id) => entryOf(id).technical.flatMap(({ text }) => text).join(' ')
+
+test('the pool reflection obeys equal angles and unpolarized Fresnel reflectance', () => {
+  const { across, grainHeight, mirrorPath, fresnel } = sunlight
+  near(fresnel(0), .02037)
+  near(fresnel(Math.PI / 3), .0597)
+  near(fresnel(4 * Math.PI / 9), .348)
+  near(fresnel(Math.PI / 2), 1)
+  for (const height of [.3, 1.55, 1.65, 2.5]) {
+    const { hit, direct, reflected } = mirrorPath(height)
+    near(hit / height, (across - hit) / grainHeight, 1e-9)
+    near(reflected, Math.hypot(height, hit) + Math.hypot(grainHeight, across - hit), 1e-9)
+    assert.ok(direct < reflected)
+  }
+  assert.ok(mirrorPath(.3).fraction > mirrorPath(2.5).fraction)
+})
+
+test('haze transmits in series and forward scattering depends on viewing direction', () => {
+  const { haze } = sunlight
+  for (const g of [0, .55, .85]) {
+    for (const angle of [0, 25, 90, 180]) {
+      const clear = haze(10, 0, g, angle)
+      assert.equal(clear.light, 0)
+      assert.equal(clear.through, 1)
+      if (!g) assert.equal(clear.phase, 1)
+      const half = haze(5, .1, g, angle)
+      const full = haze(10, .1, g, angle)
+      near(full.through, half.through ** 2, 1e-9)
+      near(full.light, half.light * (1 + half.through), 1e-9)
+    }
+  }
+  assert.ok(haze(10, .1, .55, 0).light > haze(10, .1, .55, 180).light)
+})
 
 test('drops fall as fast as drops were measured to fall', () => {
   // Gunn and Kinzer (1949), diameter in millimeters and speed in m/s.

@@ -1,6 +1,6 @@
 import { designerWorker } from './build/designer-worker.mjs'
 import { brand, brandPage } from './build/identity.mjs'
-import { litStyles } from './build/styles.mjs'
+import { litStyles, stylesForEditions } from './build/styles.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
 import { build, context, transform } from 'esbuild'
 import { createHash } from 'node:crypto'
@@ -25,9 +25,21 @@ const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'd
 await mkdir(destination, { recursive: true })
 await cp('public', destination, { recursive: true })
 await cp('LICENSE', destination + '/LICENSE.txt')
+// ShaderSource discards comments before assembling a pass. Drop them
+// before shipping the same files to the browser. Keep indentation because
+// some monitors extract functions by their top-level closing brace.
+const shaderText = {
+  name: 'shader-text',
+  setup(build) {
+    build.onLoad({ filter: /\.wgsl$/ }, async ({ path }) => ({
+      contents: (await readFile(path, 'utf8')).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' '),
+      loader: 'text',
+    }))
+  },
+}
 const options = {
   define: develop ? {} : await designerWorker(),
-  plugins: [litStyles],
+  plugins: develop ? [litStyles] : [stylesForEditions(), shaderText],
   entryPoints: ['src/main.ts'],
   bundle: true,
   minify: !develop,
@@ -97,18 +109,32 @@ if (balanceTest) {
   await writeFile(destination + '/' + workerName, workerCode)
   const outputs = Object.keys(site.metafile.outputs).map((file) => file.slice(destination.length + 1))
   const script = outputs.find((file) => file.startsWith('app-') && file.endsWith('.js'))
-  const starter = outputs.find((file) => file.startsWith('assets/start-'))
-  const geometry = outputs.find((file) => file.startsWith('assets/field-'))
+  // Match the source, since field-stage.webp also produces an assets/field- URL.
+  const asset = (source) => outputs.find((file) =>
+    file.startsWith('assets/') && Object.hasOwn(site.metafile.outputs[`${destination}/${file}`].inputs, source))
+  const starter = asset('src/materials/start.webp')
+  const geometry = asset('src/materials/field.bin')
   const pipelines = outputs.find((file) => file.startsWith('first-pipelines-'))
   if (!script || !pipelines || !starter || !geometry) throw Error('Missing startup assets')
-  // The main script and its static dependencies start together. An app
-  // reached only through import() stays out of the initial download.
-  // Shaders come first, because compiling them takes longest.
-  const imports = [pipelines, script].flatMap((file) =>
-    site.metafile.outputs[`${destination}/${file}`].imports
-      .filter(({ kind }) => kind === 'import-statement')
-      .map(({ path }) => path.slice(destination.length + 1)))
-  const preloads = [...new Set(imports)].map((file) => `<link rel="modulepreload" href="${file}">`).join('')
+  // Give the shader modules first use of the connection. Keep app-only
+  // dependencies in parallel and leave dynamic imports for their callers.
+  const imports = (file) => site.metafile.outputs[`${destination}/${file}`].imports
+    .filter(({ kind }) => kind === 'import-statement')
+    .map(({ path }) => path.slice(destination.length + 1))
+  const shaders = new Set(imports(pipelines))
+  const preloads = [...new Set([...shaders, ...imports(script)])].map((file) =>
+    `<link rel="modulepreload"${shaders.has(file) ? ' fetchpriority="high"' : ''} href="${file}">`).join('')
+  // The app can prepare its own pipelines if the early script is late.
+  const startup = [
+    `<script>if(location.protocol==='file:')location.replace('offline.html')</script>`,
+    `<script>${opening}</script>`,
+    preloads,
+    `<script type="module" async fetchpriority="high" src="${pipelines}"></script>`,
+    // Let the material loader fetch the atlas itself. Chrome can lose the
+    // body of a preloaded atlas on an immediate retry after a network error.
+    `<link rel="preload" as="fetch" crossorigin fetchpriority="low" href="${geometry}">`,
+    `<script type="module" src="${script}"></script>`,
+  ].join('')
   const marker = '<script defer src="app.js"></script>'
   const audio = Object.fromEntries(
     await Promise.all(
@@ -118,7 +144,8 @@ if (balanceTest) {
       }),
     ),
   )
-  audio['audio/night-glass.mp3'] = 'data:audio/mpeg;base64,' + (await readFile('public/audio/night-glass.mp3')).toString('base64')
+  for (const file of ['audio/night-glass.mp3', 'audio/marsh-radio.mp3'])
+    audio[file] = 'data:audio/mpeg;base64,' + (await readFile('public/' + file)).toString('base64')
   // Store each recording separately. The hosted page has no recording
   // preloads, and offline playback unwraps only a requested recording.
   async function recordings(folder, catalog) {
@@ -130,6 +157,7 @@ if (balanceTest) {
     }))
   }
   const archive = (await Promise.all([
+    recordings('aviary', 'aviary-recordings.json'),
     recordings('apollo', 'apollo-tapes.json'),
     recordings('field', 'field-recordings.json'),
     recordings('scripture', 'scripture-cuts.json'),
@@ -141,17 +169,27 @@ if (balanceTest) {
       return [file, `data:image/jpeg;base64,${jpeg.toString('base64')}`]
     })),
   )
+  // Keep the stone files separate so an offline load unwraps only the
+  // selected layers. Hosted scenes fetch these paths on demand.
+  const minerals = await Promise.all((await readdir('public/minerals')).sort().map(async name => {
+    const path = 'minerals/' + name
+    const data = await readFile('public/' + path)
+    return { path, tag: `<script type="text/plain" id="${path}">data:image/jpeg;base64,${data.toString('base64')}</script>` }
+  }))
   const branding = ['icon.svg', 'icon-180.png', 'social.jpg']
   const identity = await Promise.all(branding.map((file) => readFile('public/' + file)))
+  // Hash the same serialized recordings and images we embed in offline.html.
+  const audioJSON = JSON.stringify(audio)
+  const archiveHTML = [...archive, ...minerals].map(item => item.tag).join('')
+  const museumJSON = JSON.stringify(museum)
   const release = createHash('sha256')
     .update(Buffer.concat(identity))
     .update(html)
     .update(workerName)
-    .update(opening)
-    .update(script)
-    .update(JSON.stringify(audio))
-    .update(archive.map(item => item.tag).join(''))
-    .update(JSON.stringify(museum))
+    .update(startup)
+    .update(audioJSON)
+    .update(archiveHTML)
+    .update(museumJSON)
     .update(await readFile('LICENSE'))
     .update(await readFile('public/THIRD-PARTY-NOTICES.txt'))
     .update(await readFile('public/intro.webm'))
@@ -163,19 +201,13 @@ if (balanceTest) {
     '<head>',
     `<head><meta name="terrain-worker" content="${workerName}"><meta name="cascade-version" content="${release}">`,
   )
-  await writeFile(
-    'dist/index.html',
-    siteHTML.replace(
-      marker,
-      `<script>if(location.protocol==='file:')location.replace('offline.html')</script><link rel="preload" as="fetch" crossorigin href="${geometry}"><link rel="preload" as="fetch" crossorigin fetchpriority="low" href="${starter}">${preloads}<script type="module" async fetchpriority="high" src="${pipelines}"></script><script type="module" src="${script}"></script><script>${opening}</script>`,
-    ),
-  )
+  await writeFile('dist/index.html', siteHTML.replace(marker, () => startup))
   await writeFile(
     'dist/offline.html',
     html.replace(
       marker,
       () =>
-        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archive.map(item => item.tag).join('')}<script type="application/json" id="cascade-audio">${JSON.stringify(audio)}</script><script type="application/json" id="cascade-museum">${JSON.stringify(museum)}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
+        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}<script type="application/json" id="cascade-audio">${audioJSON}</script><script type="application/json" id="cascade-museum">${museumJSON}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
   await writeFile(
@@ -192,6 +224,7 @@ if (balanceTest) {
       ...Object.keys(audio),
       ...archive.map(item => item.path),
       ...Object.keys(museum),
+      ...minerals.map(item => item.path),
       ...(await readdir('public/gallery')).sort().map((file) => 'gallery/' + file),
       ...outputs,
     ]),
@@ -208,7 +241,10 @@ if (balanceTest) {
     await import('./tests/environmental.test.mjs')
   } else if (test && process.argv.includes('--artwork')) await import('./build/artwork.mjs')
   else if (test && process.argv.includes('--window-performance')) await import('./tests/studio-window-performance.mjs')
+  else if (test && process.argv.includes('--px24')) await import('./tests/px24-browser.mjs')
+  else if (test && process.argv.includes('--pathfinder')) await import('./tests/pathfinder-browser.mjs')
   else if (test && process.argv.includes('--loupe')) await import('./tests/loupe-browser.mjs')
+  else if (test && process.argv.includes('--analytics')) await import('./tests/analytics-browser.mjs')
   else if (test && process.argv.includes('--on-air')) await import('./tests/on-air-browser.mjs')
   else if (test && process.argv.includes('--webmcp')) await import('./tests/webmcp-browser.mjs')
   else if (test && (process.argv.includes('--toolbar') || process.argv.includes('--tools')))

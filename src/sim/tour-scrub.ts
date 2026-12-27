@@ -76,6 +76,6 @@ export class TourCursor {
     const frame = next && offset >= cue.hold
       ? this.track.advance(offset, sceneIndex(cue.scene), base, cue, sceneIndex(next.scene), this.settings(next))
       : undefined
-    return { cue, base, offset, frame, blackout: tourBlackout(tour, index, offset) }
+    return { cue, next, base, offset, frame, blackout: tourBlackout(tour, index, offset) }
   }
 }

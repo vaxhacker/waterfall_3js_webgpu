@@ -1,0 +1,24 @@
+:host { display:block; min-width:0; }
+.modes, .shape-label { display:flex; align-items:center; gap:8px; }
+.shape-label, .editor label span { justify-content:space-between; }
+.editor { display:grid; gap:7px; font-size:13px; }
+/* Leave room for Cancel when another editor changes this group. */
+.editor:has([role=alert]) { gap:4px; }
+.editor label span { display:flex; align-items:center; }
+.editor label b { color:var(--amber); }
+.editor strong { color:#ffb8a6; font-size:12px; }
+.destination { display:grid; gap:2px; min-width:0; }
+.envelope { display:grid; grid-template-columns:1fr 1fr; gap:15px; }
+.envelope label { min-width:0; }
+.shapes { display:grid; gap:5px; grid-template-columns:repeat(5,1fr); }
+.shapes button { padding:7px; min-width:0; font-size:11px; color:var(--muted); }
+.editor .modes button { min-height:30px; padding:3px 9px; }
+.shapes .curve { margin:0 auto 4px; }
+.shapes [aria-pressed=true] { color:var(--mint); }
+.shapes button:focus-visible { background:#405f70; color:white; }
+@container (width < 545px) {
+  .shapes button { font-size:10px; padding:5px 2px; }
+}
+@container (width < 340px) {
+  .editor .modes button { padding-inline:6px; }
+}

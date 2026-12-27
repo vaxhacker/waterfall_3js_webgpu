@@ -1,0 +1,48 @@
+:host { display: block; min-width: 0; container: bay / inline-size; }
+patch-cords {
+  display: grid;
+  grid-template-columns: repeat(18,minmax(0,1fr));
+  height: 101px;
+  align-items: start;
+  user-select: none;
+}
+div, button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  color: var(--letter, #ede9d8);
+  letter-spacing: .075em;
+  font: 700 10px/12px Arial,sans-serif;
+  text-transform: uppercase;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+  min-width: 0;
+}
+button {
+  cursor: pointer;
+  color: var(--tap, #ffd789);
+}
+button[data-grip] { touch-action: none; cursor: grab; }
+button[data-grip]:active { cursor: grabbing; }
+button:is(:hover,:focus-visible) patch-jack, [data-drag] button patch-jack {
+  filter: brightness(1.25) drop-shadow(0 0 4px var(--rubber));
+}
+button:focus-visible { text-decoration: underline; filter: brightness(1.4); }
+button[aria-pressed=true] { text-decoration: underline; text-underline-offset: 2px; }
+@container bay (width > 740px) {
+  :is(button,div):is(:nth-child(-n+3),:nth-child(n+7):nth-child(-n+9),:nth-child(n+13):nth-child(-n+15)) {
+    --letter:#242224;
+    --tap:#78340d;
+  }
+}
+@container bay (width < 600px) {
+  patch-cords { grid-template-columns: repeat(9,minmax(0,1fr)); height: 212px; }
+  :is(button,div):nth-child(n+10) { flex-direction: column-reverse; align-self: end; }
+}
+@container bay (width < 300px) {
+  patch-cords { --jack-size:21px; }
+  button,div { font-size: 8px; letter-spacing: 0; }
+}

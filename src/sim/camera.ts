@@ -4,6 +4,7 @@ import { airSource } from './optics'
 import { railDistance } from './close-focus'
 import { redwoodsGrow } from './redwoods'
 import type { Terrain } from './terrain'
+import type { Frame as CameraFrame } from './pathfinder'
 import { BesideTrunks } from './trunks'
 import type { Simulation } from './dynamics'
 import { DiveTrack } from './dive'
@@ -89,6 +90,20 @@ export const cameraMoves = [
   'diveEnabled', 'diveLoop', ...(Object.keys(diveDials.controls) as (keyof typeof diveDials.controls)[]),
 ] as const satisfies readonly (keyof Settings)[]
 
+// Flight uses local camera axes. Older callers can still supply pressed keys.
+interface Flight {
+  x: number
+  y: number
+  z: number
+  boost: number
+}
+function flightVector(input: ReadonlySet<string> | Flight) {
+  if (!('size' in input)) return input
+  if (!input.size) return
+  const axis = (a: string, b: string) => Number(input.has(a)) - Number(input.has(b))
+  return { x: axis('d', 'a'), y: axis('e', 'q'), z: axis('s', 'w'), boost: Number(input.has('shift')) }
+}
+
 export class CameraRig {
   readonly dive = new DiveTrack()
   readonly camera = new PerspectiveCamera(48, 1, 0.07, 160)
@@ -112,6 +127,7 @@ export class CameraRig {
   reducedMotion = false
   private readonly pending = new Vector3()
   private readonly panMotion = new Vector2()
+  private manualLens: Partial<Pick<CameraFrame, 'fov' | 'roll'>> | undefined
   /** In a grove, the way around its trunks. */
   private beside: BesideTrunks | undefined
 
@@ -124,6 +140,7 @@ export class CameraRig {
     next.framedDistance = this.framedDistance
     next.viewDistance = this.viewDistance
     next.beside = this.beside
+    if (this.manualLens) next.manualLens = { ...this.manualLens }
     if (this.dive.active) Object.assign(next.dive, this.dive)
     for (const key of ['camera', 'target', 'vp', 'inverse', 'reflected', 'pending', 'panMotion'] as const)
       (next[key] as { copy(from: unknown): void }).copy(this[key])
@@ -237,9 +254,10 @@ export class CameraRig {
     this.panMotion.y += y
   }
 
-  advance(dt: number, s: Settings, keys: Set<string>, holdShot = false) {
+  advance(dt: number, s: Settings, input: ReadonlySet<string> | Flight, holdShot = false) {
     // Pausing the director holds authored drift and dive. Hand movement
     // and an explicitly requested orbit still use the display clock.
+    const flight = flightVector(input)
     const held = holdShot && !this.auto
     const passing = !!this.beside?.advance(dt)
     if (!held) this.arrival += dt
@@ -249,7 +267,7 @@ export class CameraRig {
     const k = s.smoothing > 0 ? 1 - Math.exp(-dt / s.smoothing) : 1
     const moving = this.pending.lengthSq() + this.panMotion.lengthSq() > 0.001
     // A hand or key hurries the opening glide to its end, without a jump.
-    if (moving || keys.size) this.arrival = Math.max(this.arrival, Math.min(s.settle, this.arrival + 5 * dt))
+    if (moving || flight) this.arrival = Math.max(this.arrival, Math.min(s.settle, this.arrival + 5 * dt))
     if (moving) {
       const sign = s.inverted ? -1 : 1
       this.rotate(sign * this.pending.x * k, sign * this.pending.y * k)
@@ -258,22 +276,16 @@ export class CameraRig {
       this.pending.multiplyScalar(1 - k)
       this.panMotion.multiplyScalar(1 - k)
     }
-    if (keys.size) {
-      const speed =
-        dt * (keys.has('shift') ? 9 : 3) * (s.macroRatio ? Math.min(1, this.viewDistance / 12) : 1)
-      const input = (a: string, b: string) => speed * (Number(keys.has(a)) - Number(keys.has(b)))
-      this.target
-        .add(
-          new Vector3(input('d', 'a'), input('e', 'q'), input('s', 'w')).applyQuaternion(
-            this.camera.quaternion,
-          ),
-        )
-        .clampScalar(-20, 20)
+    if (flight) {
+      const { x, y, z, boost } = flight
+      const speed = dt * (3 + 6 * boost) * (s.macroRatio ? Math.min(1, this.viewDistance / 12) : 1)
+      const limit = this.manualLens ? 1010 : 20
+      this.target.add(new Vector3(x, y, z).multiplyScalar(speed).applyQuaternion(this.camera.quaternion)).clampScalar(-limit, limit)
     }
-    if (held) return moving || passing || keys.size > 0
+    if (held || this.manualLens) return moving || passing || !!flight || this.auto
     const sway = !this.reducedMotion && (s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
     const diving = s.diveEnabled && this.dive.advance(dt, s, this.reducedMotion)
-    return diving || sway || moving || passing || keys.size > 0 || this.auto || s.path !== 'Manual'
+    return diving || sway || moving || passing || !!flight || this.auto || s.path !== 'Manual'
   }
 
   constructor() {
@@ -282,6 +294,7 @@ export class CameraRig {
   }
 
   reset() {
+    this.manualLens = undefined
     this.dive.reset()
     this.beside = undefined
     this.clock = 0
@@ -295,9 +308,39 @@ export class CameraRig {
     this.auto = false
   }
 
+  /** Hand the projected shot to the orbit controls. Its center of rotation
+   * is four metres down the optical axis, even for a steep or banked shot. */
+  takeOver(eye: CameraFrame) {
+    this.beside = undefined
+    this.clock = 0
+    this.pending.setScalar(0)
+    this.panMotion.setScalar(0)
+    this.manualLens = { roll: eye.roll, fov: eye.fov }
+    this.radius = this.viewDistance = 4
+    this.yaw = eye.yaw
+    this.pitch = -eye.pitch
+    this.target.setFromSphericalCoords(-this.radius, Math.PI / 2 - this.pitch, this.yaw)
+      .add(new Vector3(eye.x, eye.y, eye.z))
+  }
+
+  /** The handoff is a starting point. A subsequent lens edit owns just
+   * that control, and choosing an authored camera move resumes its rig. */
+  editHandoff(patch: Partial<Settings>) {
+    const manual = this.manualLens
+    if (!manual) return
+    if (cameraMoves.some(key => key in patch) || 'macroRatio' in patch || 'zoomRise' in patch) {
+      this.manualLens = undefined
+      return
+    }
+    if ('fov' in patch || 'lensMm' in patch || 'lensZoom' in patch || 'lensProfile' in patch ||
+        'opticsBypass' in patch || 'profileBypass' in patch) delete manual.fov
+    if ('roll' in patch || 'inverted' in patch) delete manual.roll
+  }
+
   rotate(dx: number, dy: number) {
     this.yaw -= dx * 0.005
-    this.pitch = clamp(this.pitch + dy * 0.005, -0.55, 1.54)
+    this.pitch = this.manualLens ? clamp(this.pitch + dy * .005, -Math.PI / 2, Math.PI / 2)
+      : clamp(this.pitch + dy * .005, -.55, 1.54)
   }
 
   zoom(dy: number) {
@@ -306,6 +349,12 @@ export class CameraRig {
 
   pan(dx: number, dy: number) {
     const k = this.viewDistance * 0.0012
+    if (this.manualLens) {
+      this.target.x -= Math.cos(this.yaw) * dx * k
+      this.target.y += dy * k
+      this.target.z += Math.sin(this.yaw) * dx * k
+      return
+    }
     this.target.x = clamp(this.target.x - Math.cos(this.yaw) * dx * k, -10, 10)
     this.target.y = clamp(this.target.y + dy * k, 0, 12)
     this.target.z = clamp(this.target.z + Math.sin(this.yaw) * dx * k, -10, 10)
@@ -336,12 +385,28 @@ export class CameraRig {
     }
   }
 
-  update(aspect: number, fov: number, offset: number, s?: Settings, terrain?: Terrain, sim?: Simulation) {
+  update(aspect: number, fov: number, offset: number, s?: Settings, terrain?: Terrain, sim?: Simulation,
+    eye?: CameraFrame, elapsed = 0) {
     const { camera, target, radius: r, yaw, pitch } = this
     this.basin = s?.basin ?? 24
     this.picture = s
     this.inspectingMask = false
     camera.aspect = aspect
+    const lens = eye ?? this.manualLens
+    if (lens) {
+      if (eye) camera.position.set(eye.x, eye.y, eye.z)
+      else {
+        this.viewDistance = r
+        camera.position.setFromSphericalCoords(r, Math.PI / 2 - pitch, yaw).add(target)
+      }
+      const roll = lens.roll ?? ((s?.roll ?? 0) + (s?.inverted ? 180 : 0)) * Math.PI / 180
+      camera.rotation.set(eye?.pitch ?? -pitch, eye?.yaw ?? yaw, roll, 'YXZ')
+      camera.fov = lens.fov ?? (s ? angleOfView(s) : fov)
+      if (s?.diveEnabled) this.dive.observe(camera.position, s, elapsed, terrain, sim)
+      else if (this.dive.active) this.dive.reset()
+      this.project(offset)
+      return
+    }
     camera.fov = s && (s.lensMm || s.macroRatio || activeProfile(s) !== 'Original') ? angleOfView(s) : fov
     this.viewDistance = s?.macroRatio ? railDistance(s, focalLength(s), r, r / this.framedDistance) : r
     const { turn, push, rise } = this.along(s)
@@ -387,6 +452,11 @@ export class CameraRig {
         Math.PI) /
         180,
     )
+    this.project(offset)
+  }
+
+  private project(offset: number) {
+    const { camera } = this
     camera.updateMatrixWorld()
     camera.updateProjectionMatrix()
     camera.projectionMatrix.elements[8] = offset

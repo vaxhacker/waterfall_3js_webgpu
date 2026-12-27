@@ -167,6 +167,22 @@ small {
   }
 }
 
+:host(#pathfinder) { --window-width: 436px; left: clamp(8px, 100vw - 452px, var(--edge, 26px)); }
+:host(#pathfinder[recording]) h2::before {
+  display: block;
+  margin-right: 6px;
+  content: "● REC";
+  color: #ff9883;
+  font: bold 12px monospace;
+  white-space: nowrap;
+}
+:host(#bindings) { --window-width: 1000px; }
+@media (width < 805px) {
+  :host(#bindings) { top: 8px; --window-height: calc(100dvh - 16px); }
+}
+@media (width < 360px) {
+  :host(#bindings) header small { display: none; }
+}
 :host(.instrument) {
   --window-width: 918px;
   top: clamp(8px, 100dvh - 670px, 88px);
@@ -253,6 +269,16 @@ small {
 :host(#frondz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
 :host(#frondz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* The chart of the pool runs from edge to edge, at one height for all of it. */
+/* Keep the submerged view in reach only when the scroll area can fit
+   a preview and a row of controls below it, including a resized window. */
+:host(#underwater) section:has(#content:not([hidden])) { height: min(864px, var(--window-height)); }
+:host(#underwater) #content:not([hidden]) {
+  flex: 1;
+  padding: 0;
+  overflow-x: hidden;
+  container: water-preview / size;
+  background: #08202d;
+}
 :host(#hydro) {
   --window-width: 904px;
   --window-height: calc(100dvh - 16px);
@@ -855,4 +881,8 @@ small {
 /* A size that someone chose goes before the usual one of any window. */
 :host([sized]) section:has(#content:not([hidden])) {
   height: min(var(--own-height), var(--window-height)) !important;
+}
+header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; min-height: 29px; }
+@media (max-width: 700px) {
+  header .presets span { display: none; }
 }

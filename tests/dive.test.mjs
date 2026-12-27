@@ -20,9 +20,11 @@ function pose(s = dive) {
   return { rig, sim, render }
 }
 
-test('Waterline is opt-in for every preset and older scenes. All nine dials take direct and macro routes', () => {
+test('Waterline is opt-in. The camera and underwater dials support direct and macro routes', () => {
   const keys = Object.keys(m.defaults).filter(k => k.startsWith('dive'))
-  assert.equal(keys.length,11)
+  const underwater = new Set(Object.keys(m.underwaterDials.controls))
+  assert.equal(keys.filter(key => !underwater.has(key)).length, 11)
+  assert.equal(keys.filter(key => underwater.has(key)).length, 15)
   // Only scenes that were made under water start there.
   const under = new Set(['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})))
   for (let i = 0; i < m.presets.length; i++)
@@ -32,7 +34,7 @@ test('Waterline is opt-in for every preset and older scenes. All nine dials take
   assert.equal(Object.hasOwn(legacy.camera,'dive'),false)
   for (const key of keys) {
     delete legacy.settings[key]
-    assert.equal(m.instrumentFor(key),'grip')
+    assert.equal(m.instrumentFor(key), underwater.has(key) ? 'underwater' : 'grip', key)
     if (typeof dive[key] !== 'number') continue
     assert.ok(m.assignable(key) && m.availableTarget(key),key)
   }

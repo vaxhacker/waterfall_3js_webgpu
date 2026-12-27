@@ -1,3 +1,4 @@
+import { checkSidechain } from './sidechain-controls.mjs'
 import { levelKeys, sourceLevels } from './source-levels.mjs'
 import './grains.test.mjs'
 import './audio-lifecycle.test.mjs'
@@ -719,7 +720,7 @@ async function testMixer(page, context) {
         const studio = document.createElement('sound-mixer')
         studio.showAll = true
         studio.audioState = audio.state
-        studio.scene = 0
+        studio.scene = {}
         studio.addEventListener('rhythm-clock', e => e.detail(() => audio.readTick() ?? 0))
         studio.addEventListener('get-audio', e => e.detail(audio))
         const saved = sessionStorage.getItem('console')
@@ -738,7 +739,6 @@ async function testMixer(page, context) {
         frame.addEventListener('tune', ({detail}) => tune(detail))
         studio.addEventListener('route-amount', ({detail}) => tune(editMapping(studio.base, detail)))
         studio.addEventListener('map-lfo', ({detail:{key, bit}}) => {
-          if (bit === 16) { studio.sensorTarget = key; return }
           const routes = { ...studio.base.routes }
           const mask = (routes[key] ?? 0) ^ bit
           if (mask) routes[key] = mask
@@ -852,7 +852,9 @@ async function testMixer(page, context) {
     try {
       await run()
     } catch (error) {
-      await screenshot('failure-' + name.split(' ')[0])
+      // A busy page can also time out while capturing the failure.
+      // Keep the original interaction or audio assertion in the report.
+      await screenshot(`failure-${name.split(' ')[0]}`).catch(failure => context.diagnostic(String(failure)))
       throw error
     } finally {
       await page.evaluate(() => sessionStorage.removeItem('console'))
@@ -1202,7 +1204,7 @@ async function testMixer(page, context) {
     await click('Undo change')
     await sameSettings({ ...custom, audioLevel: 48 })
     await apply('Sound', 'Night relay')
-    await mixer.evaluate(el => { el.scene++ })
+    await mixer.evaluate(el => { el.scene = {} })
     assert.equal(await button('Undo change').count(), 0, 'Never undo one scene into another')
   })
 
@@ -1347,9 +1349,9 @@ async function testMixer(page, context) {
     assert.equal((await read('routeAmounts'))[key][1], -1)
     assert.ok(await route.evaluate(el => el.matches(':focus')))
     for (const source of ['B', 'C', 'D']) await click('LFO ' + source + ' · Gain')
-    await button('Sidechain · Gain').press('ArrowDown')
-    assert.equal(await mixer.locator('sidechain-fields').count(), 0)
-    assert.equal(await mixer.evaluate(el => el.sensorTarget), key)
+    const beforeSC = await writes()
+    await checkSidechain(button('Sidechain · Gain'), key, 'ArrowDown')
+    assert.equal(await writes(), beforeSC)
     assert.equal((await read('routes'))[key], 15)
     assert.equal((await read('routes')).audioMixChantMid, undefined)
     await route.click()
@@ -1584,8 +1586,8 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
     await import('./pan-ford-render.mjs')
   })
   test('Chrome edits the channel mixer, shared devices and pinned Master', async (context) => {
-    const { chromium } = await import('playwright-core')
-    const browser = await chromium.launch({ channel: 'chrome', headless: true })
+    const { launchChrome } = await import('./launch-chrome.mjs')
+    const browser = await launchChrome({ channel: 'chrome', headless: true })
     try {
       const page = await browser.newPage({ hasTouch: true })
       const errors = []
@@ -1615,8 +1617,8 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
     await checkGlue()
   })
   test('Chrome renders the studio online and offline', async () => {
-    const { chromium } = await import('playwright-core')
-    const browser = await chromium.launch({ channel: 'chrome', headless: true })
+    const { launchChrome } = await import('./launch-chrome.mjs')
+    const browser = await launchChrome({ channel: 'chrome', headless: true })
     const data = Object.fromEntries(
       await Promise.all(files.map(async (file) => [file, await readFile('public/' + file)])),
     )
@@ -1647,6 +1649,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const blends = await import('./brief-blend-render.mjs')
           await blends.checkBriefBlend(page, source)
           await blends.checkHiddenBlend(page, source)
+          await blends.checkRestoredLevels(page, source)
           await (await import('./sankyoku-damp-render.mjs')).checkSankyokuDamping(page, source)
           await (await import('./tone-pools-render.mjs')).checkTonePools(page)
           await (await import('./bar-entry-render.mjs')).checkBarEntry(page, source)
@@ -1708,14 +1711,25 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const analyser = ctx.createAnalyser()
           audio.output.connect(analyser)
           const samples = new Float32Array(analyser.fftSize)
-          const levels = {}, silenceClocks = {}
+          const levels = {}, wallLevels = {}, silenceClocks = {}
           const measure = async (key, duration) => {
             const wall = performance.now(), clock = ctx.currentTime
             const lost = ctx.playbackStats?.underrunDuration
             await new Promise((resolve) => setTimeout(resolve, duration))
             analyser.getFloatTimeDomainData(samples)
+            const wallPeak = Math.max(...samples.map(Math.abs))
+            // A device resume can leave the audio clock behind the page.
+            // Measure the full fade, but fail if playback never catches up.
+            const until = clock + duration / 1000
+            const deadline = wall + 5000
+            while (ctx.currentTime < until) {
+              if (performance.now() >= deadline) throw Error(`Audio clock stopped during ${key}`)
+              await new Promise(resolve => setTimeout(resolve, Math.max(5, (until - ctx.currentTime) * 1000)))
+            }
+            analyser.getFloatTimeDomainData(samples)
+            wallLevels[key] = wallPeak
             levels[key] = Math.max(...samples.map(Math.abs))
-            // Keep wall-clock assertions strict. Record how much of the
+            // Record the wall time and how much of the
             // fade the device could actually render during the wait.
             if (['muted solo', 'paused', 'muted'].includes(key)) {
               silenceClocks[key] = {
@@ -2094,7 +2108,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           }
           const decay = [...(await tailAt(44100)), ...(await tailAt(48000))]
           return {
-            silenceClocks,
+            silenceClocks, wallLevels,
             levels,
             tones,
             decay,
@@ -2150,7 +2164,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
         assert.ok(report.eqError < 0.03, 'EQ preview must agree with the rendered impulse')
         const [first, second, third, leak] = report.trails
         assert.ok(first > second && second > third && third > 1e-5 && leak < 1e-6)
-        for (const [key, peak] of Object.entries(report.levels)) {
+        for (const [key, peak] of [...Object.entries(report.wallLevels), ...Object.entries(report.levels)]) {
           if (['muted', 'muted solo', 'paused', 'ring · rest', 'cold'].includes(key)) assert.ok(peak < 1e-5, key)
           else assert.ok(peak > 0.001 && peak < 0.8, key)
         }

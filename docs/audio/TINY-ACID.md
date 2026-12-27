@@ -2,7 +2,22 @@
 
 With audio and the simulation running, choose **Acid · Frog hop** in **Synth preset**. A silent synth comes in at a level that [fits what already plays](MIXES.md#new-sounds-find-their-level). The amber bass notes hop between octaves. Turn **Upper keys** down to hear the bass alone. Restore the keys for the mint-green replies.
 
-**Synth preset** recalls the sound and its matching phrase immediately. **Synth pattern** changes the two-bar part while keeping the dials where you left them. Both keep a Synth level you set, mute, solo, sends, modulation and shared timing intact. A muted strip stays silent until you clear the condition shown beside the frog.
+**Synth preset** recalls the sound and its matching phrase immediately. **Synth pattern** changes the two-bar part while keeping the dials where you left them. Both keep your bass wave, level, mute, solo, sends, modulation and shared timing. A muted strip stays silent until you clear the condition shown beside the frog.
+
+## Change the bass wave
+
+Turn **Bass wave** or tap a name around the dial. Try **X9** with the filter open, then click **SAW** to compare. The next bass attack uses your selection. A slide already in progress finishes on its original wave. The upper keys, notes and clock stay put.
+
+The first stop restores the original oscillator, **SAW** for acid bass or **TRI** on patterns that start with a triangle. **SQR** selects a square wave. The green **Sample card** light comes on for the four waves below. Save the scene to keep your choice in a file or link.
+
+| Stop | Legowelt instrument | Source tone |
+| --- | --- | --- |
+| X9 | Kawai K4 | `Bass-Digi3032.wav` |
+| BORG | Korg Mono/Poly | `BASS-1VCOacidic2.wav` |
+| YOLO | Roland Alpha Juno | `Synth Aciddump10noRezzz.wav` |
+| M-mm | E-mu Vintage Pro | `BASS-303-esque.wav` |
+
+The built-in card uses [48 harmonic levels per wave](../../src/sim/bass-waves.ts), measured from [Legowelt’s instrument packs](https://www.legowelt.org/samples/). Each profile averages five windows of eight cycles each. Tiny Acid supplies the phase, pitch, envelope and filter. No WAV files are needed.
 
 ## Make a variation
 

@@ -74,7 +74,8 @@ function wire() {
   return {
     events, value: 0,
     get rests() { return events.at(-1)?.value },
-    cancelScheduledValues(from) { events.splice(0, Infinity, ...events.filter(e => e.at < from)) },
+    cancelScheduledValues(from) { events.splice(0, Infinity, ...events.filter(e => e.at < from)); return this },
+    setValueAtTime(value, at) { this.setTargetAtTime(value, at) },
     setTargetAtTime(value, at) {
       const after = events.findIndex(e => e.at > at)
       events.splice(after < 0 ? events.length : after, 0, { value, at })
@@ -302,6 +303,10 @@ function desk(t, sample, ceiling) {
   for (const kind of ['Gain', 'BiquadFilter', 'Oscillator', 'BufferSource', 'ConstantSource', 'StereoPanner', 'Panner', 'WaveShaper', 'Delay', 'Convolver', 'Analyser', 'DynamicsCompressor', 'ChannelSplitter', 'ChannelMerger', 'IIRFilter'])
     ctx[`create${kind}`] = node
   const mixer = new m.SoundMixer(ctx, sample, undefined, undefined, ceiling)
+  for (const { gain } of mixer.levels.trims) {
+    gain.value = 1
+    gain.setValueAtTime = gain.setTargetAtTime = value => { gain.value = value }
+  }
   const run = (seconds, scene, mix) => {
     const before = begun
     for (let i = 0; i < seconds * 50; i++) {
@@ -384,6 +389,141 @@ test('stream meters stay connected between one-second reports, sleep with the mi
   assert.equal(analysers.length, 2)
 })
 
+test('the master drives the final outputs without another picture or a deck restart', t => {
+  const { mixer, run } = desk(t)
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  const { speakers, stream } = mixer.levels
+  for (const output of [speakers, stream]) {
+    output.gain.setTargetAtTime = value => { output.gain.value = value }
+    output.gain.setValueAtTime = value => { output.gain.value = value }
+  }
+  const gains = () => [speakers.gain.value, stream.gain.value]
+  const scene = { ...m.defaults, ...silent, audioLevel: 60, audioBeat: 80 }
+  run(1, scene)
+  const clock = mixer.readStep()
+  audio.setMaster(30)
+  assert.deepEqual(gains(), [.5, .5])
+  audio.setMaster(0)
+  assert.deepEqual(gains(), [0, 0])
+  audio.setMaster(0, 40)
+  assert.deepEqual(gains(), [0, 0], 'restoring B must not unmute A before the mixer updates')
+  audio.setMaster(15)
+  assert.deepEqual(gains(), [.25, .25])
+  assert.equal(mixer.readStep(), clock)
+  run(.2, { ...scene, audioLevel: 15 })
+  assert.deepEqual(gains(), [.25, .25])
+  audio.routeStream(45, false)
+  audio.setMaster(0)
+  assert.deepEqual(gains(), [0, .45])
+  audio.setMaster(20)
+  assert.deepEqual(gains(), [.2, .45])
+  audio.routeStream(undefined, false)
+  assert.deepEqual(gains(), [.2, .2])
+})
+
+test('restoring an unequal mix keeps both authored levels without opening the linked outputs over a tail', t => {
+  for (const level of [0, 1, 12]) {
+    const { mixer, run } = desk(t)
+    const a = { ...m.defaults, ...silent, audioLevel: level }
+    const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+    mix.slot('B').settings = { ...a, audioLevel: 40 }
+    const ports = [mixer.output, mixer.levels.stream].map(node => {
+      const gain = wire()
+      node.gain = gain
+      return gain
+    })
+    run(.1, { ...a, audioLevel: 60 })
+    mixer.levels.adjust(level)
+    if (level !== 1) run(.1, a) // Also try without an intervening picture.
+    run(.1, a, mix)
+    for (const port of ports) {
+      assert.equal(port.rests * mixer.levels.trims[mixer.active].gain.value, level / 60)
+    }
+    mixer.levels.adjust(0)
+    mixer.levels.adjust(1)
+    for (const port of ports) assert.equal(port.rests, 1 / 60)
+    mix.seek(1)
+    run(.1, mix.frame().settings, mix)
+    for (const port of ports) assert.equal(port.rests * mixer.levels.drive(mixer.other) * mixer.levels.trims[mixer.other].gain.value, 40, 'B still has its own level')
+  }
+})
+
+test('a muted port stays closed until its next voice takes the new gain', t => {
+  const { mixer, run } = desk(t)
+  const a = { ...m.defaults, ...silent, audioLevel: 0 }
+  const b = { ...a, audioLevel: 40 }
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = b
+  run(.1, { ...a, audioLevel: 60 })
+  const old = mixer.active
+  mixer.levels.adjust(0)
+  mix.seek(.7)
+  run(.1, mix.frame().settings, mix)
+  run(.2, b)
+  assert.equal(mixer.other, old)
+  assert.equal(mixer.voices[old], undefined)
+  assert.equal(mixer.levels.trims[old].gain.value, 0, 'a disconnect can reach the render thread after a gain change')
+  const next = { ...b, audioRoar: b.audioRoar + 1 }
+  mixer.jump(b, next)
+  run(.1, next)
+  assert.equal(mixer.active, old)
+  assert.equal(mixer.levels.trims[old].gain.value, 1, 'the next scene can play')
+})
+
+test('a skipped picture cannot forget the old drive while both studio ports are busy', t => {
+  const { mixer, run } = desk(t)
+  const loud = { ...m.defaults, ...silent, audioLevel: 60 }
+  const next = { ...loud, audioRoar: 29 }
+  const a = { ...next, audioLevel: 0 }
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = { ...a, audioLevel: 40 }
+  mix.seek(.25)
+  const gain = wire()
+  mixer.output.gain = gain
+  run(.1, loud)
+  mixer.jump(loud, next)
+  run(.02, next)
+  mixer.levels.adjust(0)
+  run(.02, a, mix)
+  assert.equal(gain.rests, 0)
+  mixer.levels.adjust(1)
+  assert.ok(gain.rests <= 1 / 60, 'both ports still have the old level')
+})
+
+test('restoring a silent background follows the audible deck of a video layer', t => {
+  const { mixer, run } = desk(t)
+  const a = { ...m.defaults, ...silent, audioLevel: 0 }
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = { ...a, audioLevel: 40 }
+  mix.switchTo({ name: 'Inset' })
+  mix.seek(1)
+  const gain = wire()
+  mixer.output.gain = gain
+  run(.1, { ...a, audioLevel: 60 })
+  mixer.levels.adjust(0)
+  run(.1, a)
+  run(.1, mix.frame().settings, mix)
+  assert.equal(gain.rests * mixer.levels.trims[mixer.active].gain.value, 0, 'the video layer keeps the silent base audio')
+  mix.holdBaseAudio = false
+  assert.equal(mix.frame().settings.audioLevel, 0, 'A is still the picture being edited')
+  run(.1, mix.frame().settings, mix)
+  assert.equal(gain.rests * mixer.levels.drive(mixer.other) * mixer.levels.trims[mixer.other].gain.value, 40, 'the audible deck is now B')
+})
+
+test('turning speakers down to zero leaves triggered notes in a separate stream', t => {
+  const { mixer, run } = desk(t)
+  const s = { ...m.defaults, ...silent, audioSteel: 40, audioSteelNote: 18, audioSteelHits: 0, audioSteelStrike: 0 }
+  run(.1, s)
+  mixer.levels.route(45, false)
+  mixer.levels.adjust(0)
+  run(.1, { ...s, audioLevel: 0 })
+  assert.equal(mixer.readVoice('Steel')?.note, undefined)
+  run(.1, { ...s, audioLevel: 0, audioSteelStrike: 90 })
+  assert.equal(mixer.readVoice('Steel')?.note, 18)
+})
+
 test('a louder independent stream never lifts the listener ceiling on a shared scene', t => {
   let ceiling = 15
   const { mixer, run } = desk(t, undefined, () => ceiling)
@@ -405,6 +545,38 @@ test('a louder independent stream never lifts the listener ceiling on a shared s
   ceiling = 15
   run(.1, { ...scene, audioLevel: 5 })
   assert.deepEqual(gains(), [.05, .05])
+})
+
+test('TOASTER waits for the audible beat even when the base scene keeps the camera', t => {
+  const { mixer, run } = desk(t)
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  const a = { ...m.defaults, ...silent, audioTempo: 60 }
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = { ...a, audioTempo: 120 }
+  mix.switchTo({ name: 'Inset', beats: 1 })
+  mix.holdBaseAudio = false
+  mix.seek(1)
+  mix.readBeat = audio.readBeat
+  run(.28, a, mix)
+  assert.equal(mix.frame().settings.audioTempo, 60)
+  const { tick, tempo } = audio.readBeat()
+  assert.equal(tick, audio.readTick())
+  assert.equal(tempo, 120)
+  assert.ok(tick > 1 && tick < 3)
+  mix.play()
+  assert.equal(mix.passTime, .5)
+  const delay = (4 - tick) * 15 / 120
+  assert.equal(mix.advance(delay / 2), false)
+  mix.advance(delay / 2 + .25)
+  assert.ok(Math.abs(mix.position - .5) < 1e-8)
+  mix.stop()
+  mix.holdBaseAudio = true
+  run(.1, a, mix)
+  assert.equal(audio.readBeat().tempo, 60)
+  mixer.silence()
+  assert.equal(audio.readBeat(), undefined)
 })
 
 test('real mixer routes the stream separately from a recording during a change of scene', t => {
@@ -617,6 +789,67 @@ test('a scene is heard at its own pace beside another one, and the arriving one 
   mixer.transition(a, { settings: a, target: b, mode: 'Soft morph', progress: .4, incoming: false, complete: false, swap: false })
   run(.1, a)
   assert.deepEqual([asked.get(a), asked.get(b)], [true, false])
+})
+
+for (const skipped of [false, true]) {
+  test(`a Fade keeps the last mapped level after the picture leaves, skipped first half: ${skipped}`, t => {
+    const from = { ...m.defaults, ...silent, audioLevel: 60 }
+    const to = { ...from, audioRoar: from.audioRoar + 5 }
+    const { mixer, run } = desk(t, base => ({
+      settings: { ...base, audioLevel: 0 }, distance: 8, time: 0,
+    }))
+    const gain = wire()
+    mixer.output.gain = gain
+    run(.1, from)
+    mixer.levels.adjust(12)
+    const frame = { target: to, mode: 'Fade', complete: false }
+    run(.1, { ...from, audioLevel: 0 })
+    if (!skipped) {
+      mixer.transition(from, { ...frame, progress: .4, incoming: false })
+      run(.1, { ...from, audioLevel: 0 })
+    }
+    assert.equal(gain.rests, 0)
+    mixer.transition(from, { ...frame, progress: .6, incoming: true })
+    run(.1, { ...to, audioLevel: 0 })
+    assert.equal(gain.rests, 0, 'the outgoing stage is gone but its old slider is still at 60%')
+  })
+}
+
+test('a brief Match plays the selected scene at its own mapped level while the picture still shows A', t => {
+  const a = { ...m.defaults, ...silent, audioLevel: 60 }
+  const b = { ...a, audioRoar: a.audioRoar + 5 }
+  const { mixer, run } = desk(t, base => ({
+    settings: { ...base, audioLevel: base === a ? 0 : 40 }, distance: 8, time: 0,
+  }))
+  const gain = wire()
+  mixer.output.gain = gain
+  run(.1, a)
+  mixer.levels.adjust(0)
+  mixer.strained = () => true
+  mixer.transition(a, { target: b, mode: 'Match', progress: .7, incoming: true, complete: false })
+  run(.3, { ...a, audioLevel: 0 })
+  assert.equal(gain.rests * mixer.levels.master, 40)
+})
+
+test('hiding a blend cannot unmute its silent deck or undo a more recent mute', t => {
+  for (const muted of [false, true]) {
+    const a = { ...m.defaults, ...silent, audioLevel: 60 }
+    const b = { ...a, audioRoar: a.audioRoar + 5 }
+    const { ctx, mixer, run } = desk(t, base => ({
+      settings: { ...base, audioLevel: base === a || muted ? 40 : 0 }, distance: 8, time: 0,
+    }))
+    const gain = wire()
+    mixer.output.gain = gain
+    run(.1, a)
+    mixer.levels.adjust(12)
+    mixer.transition(a, { target: b, mode: 'Soft morph', progress: .7, incoming: true, complete: false })
+    run(.1, a)
+    assert.ok(gain.rests > 0)
+    if (muted) mixer.levels.adjust(0)
+    ctx.currentTime += .6
+    mixer.settleBlend()
+    assert.equal(gain.rests * mixer.levels.trims[mixer.active].gain.value, 0)
+  }
 })
 
 test('Strata comes back on the bar even when its fall still waits', () => {

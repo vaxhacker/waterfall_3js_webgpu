@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { readTap, tapResults } from './tap-output.mjs'
+import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
-import { cpuLanes } from './cores.mjs'
-import { gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
+import { cpuLanes, requireTestSlot } from './cores.mjs'
+import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
-  'audio-layout', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loupe-gpu',
+  'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loupe-gpu',
   'orrery-performance', 'performance-study', 'render-pairs', 'routing-matrix', 'scene-clipping', 'scene-performance', 'sphere-motion',
   'strip-isolation', 'studio-levels', 'studio-score', 'webgpu-study',
 ].map(name => `tests/${name}.mjs`)
@@ -45,16 +49,17 @@ test('an oversized diagnostic keeps every worker result and the original bytes',
 
 test('every Node suite runs from one npm test entry and browser helpers have a test entry point', async t => {
   const { scripts } = JSON.parse(await readFile('package.json', 'utf8'))
-  const entries = scripts.test.split(' && ').map((command) => {
-    const entry = command.match(/^node (tests\/[-\w./]+\.mjs)$/)?.[1]
-    assert.ok(entry, 'Identify the npm test entry point for ' + command)
-    return entry
-  })
+  const [node, runner, mode, ...entries] = scripts.test.split(' ')
+  assert.deepEqual([node, runner, mode], ['node', 'tests/parallel.mjs', '--cpu'])
+  assert.ok(entries.length)
+  for (const entry of entries) assert.match(entry, /^tests\/[-\w./]+\.mjs$/)
   assert.equal(new Set(entries).size, entries.length, 'A test group is listed twice')
   const browser = scripts['test:browser'].match(/^node (\S+\.mjs) .*--test\b/)?.[1]
   assert.ok(browser, 'Identify the browser test entry point')
+  // The launcher imports this hook from the worker's generated entry.
+  const hook = 'tests/worker-ready.mjs'
   const { metafile } = await build({
-    entryPoints: [...entries, browser, ...studies], bundle: true, platform: 'node', format: 'esm',
+    entryPoints: [...entries, browser, hook, ...studies], bundle: true, platform: 'node', format: 'esm',
     packages: 'external', write: false, metafile: true, outdir: 'out',
   })
   function reachable(roots, dynamic) {
@@ -78,6 +83,14 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   }
   // An entry hands its files to several processes. Together they must run
   // every suite it registers, and every test of a divided file, only once.
+  // A common helper can be reachable from hundreds of suites. Read and
+  // scan its source once per audit. Still check every owner and every title.
+  const titles = new Map()
+  function titlesOf(file) {
+    if (!titles.has(file)) titles.set(file, readFile(file, 'utf8').then(source =>
+      Array.from(source.matchAll(/^ *test\((['"`])(.+?)\1, /gm), ([, , title]) => title)))
+    return titles.get(file)
+  }
   for (const [i, entry] of entries.entries()) {
     const { together, alone } = await testPlan(entry, 8)
     const jobs = [...together, ...alone]
@@ -93,17 +106,16 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
       if (modules.has('tests/driven-app.mjs')) {
         for (const job of parts) assert.deepEqual(job.files, [file], `${file} must load the app in its own process`)
       }
-      const sources = await Promise.all([...modules].map((module) => readFile(module, 'utf8')))
-      const titles = sources.flatMap((source) => Array.from(source.matchAll(/^ *test\((['"`])(.+?)\1, /gm), ([, , title]) => title))
-      for (const title of titles) {
-        const runs = parts.filter(({ pattern = '' }) => new RegExp(pattern).test(title))
+      const patterns = parts.map(({ pattern = '' }) => new RegExp(pattern))
+      for (const title of (await Promise.all([...modules].map(titlesOf))).flat()) {
+        const runs = patterns.filter(pattern => pattern.test(title))
         assert.equal(runs.length, 1, `${file} runs “${title}” ${runs.length} times`)
       }
     }
   }
   // Browser and review scripts load helpers on demand. Include the ES
   // modules in browser fixture strings which are bundled a second time.
-  const helpers = reachable([...entries, browser, ...studies], true)
+  const helpers = reachable([...entries, browser, hook, ...studies], true)
   for (const file of [...helpers]) {
     const source = await readFile(file, 'utf8')
     for (const [, fixture] of source.matchAll(/^\s*import [^\n]+ from ['"]\.\/(tests\/[^'"]+\.mjs)['"]/gm))
@@ -116,20 +128,22 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
 test('browser selectors keep intentional combinations and reject shadowed or mistyped suites', () => {
   for (const options of [
     '--background --window-performance --source-windows', '--background --two-cores --window-performance --tool-windows',
-    '', '--tools', '--background --tools', '--background --loupe', '--smoke-only --first-visit', '--smoke-only --toaster', '--tour-performance --prewarm', '--background --window-performance', '--interface --write-paths', '--smoke-only --source-windows', '--smoke-only --color', '--smoke-only --history', '--smoke-only --photo --sessions',
+    '', '--analytics', '--px24', '--tools', '--background --tools', '--background --loupe', '--smoke-only --first-visit', '--smoke-only --toaster', '--tour-performance --prewarm', '--background --window-performance', '--interface --write-paths', '--smoke-only --source-windows', '--smoke-only --color', '--smoke-only --history', '--smoke-only --photo --sessions',
     '--background --audio --environmental', '--audio-soak', '--audio-soak --steady=Hydrogen', '--audio-soak --reported-cpus=8 --seconds=25', '--audio-soak --reported-cpus=2', '--background --audio-soak --seconds=15', '--background --two-cores --switch --opening',
-    '--artwork', '--balance --sound-patches --voices', '--balance --sound-tours --tour=A --tour=B',
+    '--startup --network --card', '--artwork', '--balance --sound-patches --voices', '--balance --sound-tours --tour=A --tour=B',
     '--quality --gallery --scenes=0,97', '--balance --library --listen --scenes=351',
     '--balance --sound-tours --full --sensors --tour=Afterglow', '--smoke-only --pictures --preview-study', '--interface --tension',
   ]) checkTestSelection(['--serve', '--test', ...options.split(' ').filter(Boolean)])
 
   for (const options of [
-    '--window-performance --source-windows --actions', '--window-performance --source-windows --tool-windows', '--toolbar --tool-windows', '--window-performance --windows', '--tools --toolbar', '--interface --source-windows',
+    '--window-performance --source-windows --actions', '--window-performance --source-windows --tool-windows', '--toolbar --tool-windows', '--window-performance --windows', '--analytics --toolbar', '--analytics --worker', '--tools --toolbar', '--interface --source-windows',
+    '--px24 --pathfinder', '--px24 --interface', '--px24 --analytics',
     '--audio-soak --reported-cpus=0', '--audio-soak --reported-cpus=2 --reported-cpus=8', '--audio --reported-cpus=2',
     '--audio-soak --steady=', '--audio-soak --steady=a --steady=b', '--audio --steady=a',
     '--audio-soak --seconds=7201', '--audio-soak --seconds=11', '--audio-soak --seconds=120 --seconds=150',
     '--audio-soak --audio', '--audio-soak --seconds=no', '--audio --seconds=120', '--interface --smoke-only', '--smoke-only --toaster --crossfader', '--audio --toolbar', '--balance --audio', '--interface --capture',
     '--smoke-only --write-paths', '--smoke-only --links --capture', '--quality --probe',
+    '--startup --card', '--startup --first-frame --card',
     '--tension', '--smoke-only --tension', '--interface --tension --write-paths',
     '--quality --scenes=0 --scenes=1', '--balance --library --scenes=3 --scenes=7', '--artwork --cover=custom.webp',
     '--balance --sound-tours --library', '--quality --scenes=', '--audoi',
@@ -146,21 +160,40 @@ test('the CPU suite budget respects the assigned cores and its own override', ()
   assert.ok(redwoodLanes <= cpuLanes() && redwoodLanes <= 4)
 })
 
-test('the browser budget applies to child processes without changing the parent', () => {
+// These tiny subprocesses exercise the CLI with temporary tests. Give
+// them a private workstation config, never the parent's queue ticket.
+function fixtureEnv(cwd) {
+  const env = { ...process.env, XDG_CONFIG_HOME: resolve(cwd, 'config'), CASCADE_TEST_WORKERS: '1' }
+  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN', 'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
+    delete env[key]
+  return env
+}
+
+async function temporaryRunner(t) {
+  await mkdir('.cache', { recursive: true })
+  const cwd = await mkdtemp('.cache/runner-')
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  await mkdir(cwd + '/tests')
+  return cwd
+}
+
+const runner = fileURLToPath(new URL('./parallel.mjs', import.meta.url))
+
+test('the browser budget applies to child processes without changing the parent', async t => {
   const child = `
     const { availableParallelism } = require('node:os')
     const { execFileSync } = require('node:child_process')
     const inner = execFileSync(process.execPath, ['-p', "require('node:os').availableParallelism()"])
     console.log(JSON.stringify([availableParallelism(), Number(inner), process.env.GOMAXPROCS]))
   `
-  const { GOMAXPROCS, ...env } = process.env
+  const { GOMAXPROCS, ...env } = fixtureEnv(await temporaryRunner(t))
   const before = cpuLanes('8')
   // Import each standalone check in its own process. Importing the module
   // must constrain the browser it will launch without opening one here.
   for (const name of ['background', 'side-by-side', 'achievements-device', 'explorer', 'setting-jumps']) {
     const entry = './tests/' + name + '.mjs'
     const result = spawnSync(process.execPath, ['--import', entry, '-e', child], {
-      encoding: 'utf8', env: { ...env, CASCADE_TEST_WORKERS: '1' },
+      encoding: 'utf8', env,
     })
     assert.equal(result.status, 0, result.stderr)
     const [own, inherited, bundler] = JSON.parse(result.stdout)
@@ -207,5 +240,315 @@ test('long gallery workers fit in the same budget as the other tests', async () 
     })
     assert.equal(busy, 0)
     assert.deepEqual(started, files)
+  }
+})
+
+test('a shared workstation stops unqueued broad runs before workers start', async t => {
+  await mkdir('.cache', { recursive: true })
+  const config = await mkdtemp('.cache/slot-')
+  t.after(() => rm(config, { recursive: true, force: true }))
+  const env = { XDG_CONFIG_HOME: config }
+  assert.doesNotThrow(() => requireTestSlot(env))
+  assert.throws(() => requireTestSlot({ ...env, WATERFALL_REQUIRE_QUEUE: '1' }), /waterfall-check release/)
+  await mkdir(config + '/waterfallsim')
+  await writeFile(config + '/waterfallsim/require-test-queue', '')
+  assert.throws(() => requireTestSlot(env), /waterfall-check release/)
+  assert.throws(() => requireTestSlot({ ...env, WATERFALL_CHECK_RUNNING: ' ' }), /waterfall-check release/)
+  assert.doesNotThrow(() => requireTestSlot({ ...env, WATERFALL_CHECK_RUNNING: 'queued' }))
+})
+
+test('a single CPU pool retains all file groups, name filters and isolated timing tests', async () => {
+  const entries = ['tests/studio-suites.mjs', 'tests/world-suites.mjs', 'tests/simulation.test.mjs']
+  for (const count of [1, 2, 4, 8]) {
+    const old = await Promise.all(entries.map(entry => testPlan(entry, count)))
+    const plan = await cpuPlan(entries, count)
+    assert.deepEqual(plan.groups, old)
+    assert.deepEqual(new Set(plan.groups.flatMap(group => [...group.together, ...group.alone])), new Set([...plan.together, ...plan.alone]))
+    const signature = jobs => jobs.map(job => JSON.stringify(job)).sort()
+    assert.deepEqual(signature(plan.together), signature(old.flatMap(part => part.together)))
+    assert.deepEqual(plan.alone, old.flatMap(part => part.alone))
+    assert.equal(plan.together[0].files[0], 'tests/redwood-view.test.mjs')
+    assert.deepEqual(plan.alone, [{ files: ['tests/gist-sharing.test.mjs'] }])
+    const sound = plan.together.find(job => job.files.includes('tests/sound-output.test.mjs'))
+    assert.deepEqual(sound.files, ['tests/sound-output.test.mjs'])
+  }
+  await assert.rejects(cpuPlan([], 2), /each CPU test entry/)
+  await assert.rejects(cpuPlan([...entries, entries[0]], 2), /each CPU test entry/)
+  await assert.rejects(cpuPlan(['--gpu'], 2), /each CPU test entry/)
+  await assert.rejects(cpuPlan(['tests/cores.mjs'], 2), /nonempty list/)
+  await assert.rejects(cpuPlan([...entries, 'tests/runner.test.mjs'], 2), /More than one CPU group/)
+  await assert.rejects(cpuPlan([...entries, 'tests/gist-sharing.test.mjs'], 2), /More than one CPU group/)
+})
+
+test('cost balancing spreads long files without changing group membership or import order', () => {
+  const files = ['good-places', 'a', 'b', 'c', 'release-audit', 'd', 'e', 'f', 'looks', 'g', 'h', 'i', 'deer', 'j', 'k', 'l']
+    .map(name => 'tests/' + name + '.test.mjs')
+  const heavy = files.filter((_, i) => i % 4 === 0)
+  const ordered = [...files]
+  const hands = distribute(files, 2)
+  assert.equal(hands.length, 4)
+  assert.deepEqual(hands.flatMap(hand => hand.files).sort(), [...ordered].sort())
+  for (const hand of hands) {
+    assert.equal(hand.files.filter(file => heavy.includes(file)).length, 1)
+    assert.deepEqual(hand.files, ordered.filter(file => hand.files.includes(file)))
+  }
+  assert.deepEqual(files, ordered)
+  assert.deepEqual(distribute([], 2), [])
+  assert.deepEqual(distribute(files.slice(0, 2), 8), files.slice(0, 2).map(file => ({ files: [file] })))
+})
+
+test('the slowest World modules do not land together at release capacity', async () => {
+  const slow = ['looks', 'deer', 'lake-cliff', 'scene-effects'].map(name => 'tests/' + name + '.test.mjs')
+  const plan = await cpuPlan(['tests/world-suites.mjs'], 4)
+  const jobs = slow.map(file => plan.together.find(job => job.files.includes(file)))
+  assert.ok(jobs.every(Boolean))
+  assert.ok(new Set(jobs).size >= 3)
+  assert.notEqual(jobs[0], jobs[1])
+})
+
+test('a worker reports failures early without dropping bytes or counting filtered tests', async () => {
+  const preview = []
+  const large = Buffer.from('    details: ' + 'x'.repeat(2 ** 20) + '\n')
+  const batch = Buffer.from('ok 1 - choice # SKIP test name does not match pattern\n' +
+    Array.from({ length: 49 }, (_, i) => `ok ${i + 2} - case\n`).join('') + 'ok 51 - flower ✓\n')
+  const bytes = Buffer.from('not ok 52 - stopped ✓\n')
+  async function* output() {
+    yield large
+    yield batch.subarray(0, batch.length - 2)
+    yield batch.subarray(-2)
+    yield bytes.subarray(0, 5)
+    yield bytes.subarray(5)
+    assert.deepEqual(preview, [[50, 'ok 51 - flower ✓'], [51, 'not ok 52 - stopped ✓']])
+    yield Buffer.from('not ok 53 - no newline')
+  }
+  const full = await readTap(followTap(output(), (...args) => preview.push(args)))
+  assert.equal(full, large.toString() + batch + bytes + 'not ok 53 - no newline')
+  assert.deepEqual(preview.at(-1), [52, 'not ok 53 - no newline'])
+})
+
+test('a failed CPU group still reports the other groups and leaves timing checks until last', async t => {
+  const cwd = await temporaryRunner(t)
+  const files = ['first', 'second', 'gist-sharing'].map(name => 'tests/' + name + '.test.mjs')
+  const imports = "import { test } from 'node:test'\nimport { writeFileSync, readFileSync } from 'node:fs'\n"
+  await writeFile(cwd + '/' + files[0], imports +
+    "test('first assertion', () => { writeFileSync('first', 'ran'); throw Error('expected failure') })")
+  await writeFile(cwd + '/' + files[1], imports +
+    "test('second assertion', () => writeFileSync('second', 'ran'))")
+  await writeFile(cwd + '/' + files[2], imports +
+    "test('isolated assertion', () => { for (const f of ['first', 'second']) readFileSync(f) })")
+  const env = fixtureEnv(cwd)
+  const run = spawnSync(process.execPath, [runner, '--cpu', ...files], {
+    cwd, env, encoding: 'utf8', timeout: 30000,
+  })
+  assert.equal(run.status, 1, run.stderr)
+  assert.match(run.stdout, /^# Worker \d+ .*not ok 1 - first assertion/m)
+  assert.match(run.stdout, /^# Worker \d+ .*location: .*first\.test\.mjs:\d+/m)
+  assert.match(run.stdout, /^# Worker \d+ .*failureType: .*testCodeFailure/m)
+  const groups = run.stdout.split('TAP version 13').slice(1)
+  assert.equal(groups.length, 3, run.stdout)
+  assert.match(groups[0], /^not ok 1 - first assertion$/m)
+  assert.match(groups[1], /^ok 1 - second assertion$/m)
+  assert.match(groups[2], /^ok 1 - isolated assertion$/m)
+  for (const [i, group] of groups.entries()) {
+    assert.match(group, /^1\.\.1$/m)
+    assert.match(group, /^# tests 1$/m)
+    assert.match(group, i ? /^# pass 1$/m : /^# pass 0$/m)
+    assert.match(group, i ? /^# fail 0$/m : /^# fail 1$/m)
+    assert.match(group, /^# skipped 0$/m)
+    assert.match(group, /^# duration_ms [\d.]+$/m)
+  }
+  assert.match(run.stdout, /^# CPU wall_ms [\d.]+$/m)
+})
+
+test('shared workers finish asynchronous module imports before tests can install a partial document', async t => {
+  const cwd = await temporaryRunner(t)
+  // One lane makes two batches. A synchronous registration and a late
+  // import share each batch, just as in the World test that lost 26 cases.
+  const files = ['writer1', 'writer2', 'reader1', 'reader2']
+  await writeFile(cwd + '/tests/group.mjs', files.map(name => `import './${name}.test.mjs'`).join('\n'))
+  for (const name of files) {
+    const source = name.startsWith('writer')
+      ? `test('${name}', t => {
+          globalThis.document = {}
+          t.after(() => { delete globalThis.document })
+          assert.equal(globalThis.ready, true)
+        })`
+      : `await new Promise(resolve => setTimeout(resolve, 25))
+        assert.equal(globalThis.document, undefined)
+        globalThis.ready = true
+        test('${name}', () => assert.equal(globalThis.document, undefined))`
+    await writeFile(cwd + '/tests/' + name + '.test.mjs',
+      "import { test } from 'node:test'\nimport assert from 'node:assert/strict'\n" + source)
+  }
+  const env = fixtureEnv(cwd)
+  for (const serial of [false, true]) {
+    const args = [runner, '--cpu', 'tests/group.mjs']
+    if (serial) args.unshift('--test-reporter=tap')
+    const run = spawnSync(process.execPath, args, { cwd, env, encoding: 'utf8', timeout: 30000 })
+    assert.equal(run.status, 0, run.stderr + run.stdout)
+    assert.match(run.stdout, /^# pass 4$/m)
+    assert.match(run.stdout, /^# skipped 0$/m)
+    for (const name of files) assert.match(run.stdout, new RegExp('^ok [0-9]+ - ' + name + '$', 'm'))
+  }
+})
+
+test('a truncated worker cannot consume another worker’s real skips', async t => {
+  await mkdir('.cache', { recursive: true })
+  const folder = await mkdtemp('.cache/tap-totals-')
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  const lines = [
+    'TAP version 13', '# Subtest: sibling', 'ok 1 - sibling # SKIP test name does not match pattern',
+    '  ---', '  duration_ms: 0.35', '  ...', 'ok 2 - room # SKIP hardware', 'ok 3 - ready',
+  ].join('\n') + '\n'
+  const footer = '1..3\n# tests 3\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 2\n# todo 0\n# duration_ms 4\n'
+  const totals = { tests: 2, suites: 0, pass: 1, fail: 0, cancelled: 0, skipped: 1, todo: 0 }
+  for (const limit of [10, 10000]) {
+    const read = input => readTap([Buffer.from(input)], folder, limit)
+    const shown = []
+    const good = workerReport(await read(lines + footer), '^ready', line => shown.push(line))
+    assert.deepEqual(good, totals)
+    assert.deepEqual(shown.filter(line => line.startsWith('ok ')), ['ok 2 - room # SKIP hardware', 'ok 3 - ready'])
+    const partial = []
+    assert.equal(workerReport(await read(lines), '^ready', line => partial.push(line)), undefined)
+    assert.ok(partial.every(line => line.startsWith('# ')))
+    assert.ok(partial.some(line => line.includes('ok 3 - ready')))
+    assert.equal(workerReport(await read(lines + footer.replace('skipped 2', 'skipped 0')), '^ready', () => {}), undefined)
+    assert.deepEqual(good, totals)
+  }
+})
+
+test('a worker that exits mid-report produces one failure and no phantom pass', async t => {
+  const cwd = await temporaryRunner(t)
+  const file = 'tests/truncated.test.mjs'
+  await writeFile(cwd + '/' + file, "import { writeSync } from 'node:fs'\nwriteSync(1, 'TAP version 13\\nok 1 - partial\\n')\nprocess.exit(7)")
+  const run = spawnSync(process.execPath, [runner, '--cpu', file], {
+    cwd, env: fixtureEnv(cwd), encoding: 'utf8', timeout: 30000,
+  })
+  assert.equal(run.status, 1, run.stderr)
+  assert.match(run.stdout, /^# Incomplete report .*ok 1 - partial$/m)
+  assert.deepEqual(run.stdout.match(/^(?:not )?ok .+$/gm), ['not ok 1 - tests/truncated.test.mjs stopped with exit code 7'])
+  assert.match(run.stdout, /^1\.\.1$/m)
+  assert.match(run.stdout, /^# tests 1$/m)
+  assert.match(run.stdout, /^# pass 0$/m)
+  assert.match(run.stdout, /^# fail 1$/m)
+})
+
+// Windows terminates the process directly instead of delivering a POSIX signal.
+if (process.platform !== 'win32') test('an interrupted scheduler closes active workers before returning and stops dispatch', async t => {
+  for (const serial of [false, true]) {
+    const cwd = await temporaryRunner(t)
+    const first = 'tests/interrupted.test.mjs', next = 'tests/next.test.mjs'
+    await writeFile(cwd + '/' + first, "import { writeFileSync } from 'node:fs'\n" +
+      "process.once('SIGTERM', () => setTimeout(() => { writeFileSync('closed', 'yes'); process.exit(0) }, 30))\n" +
+      "process.stderr.write('ready\\n')\nsetTimeout(() => process.exit(9), 5000)")
+    await writeFile(cwd + '/' + next, "import { writeFileSync } from 'node:fs'\nwriteFileSync('unexpected', 'started')")
+    const args = [runner, '--cpu', first, next]
+    if (serial) args.unshift('--test-reporter=tap')
+    const child = spawn(process.execPath, args, { cwd, env: fixtureEnv(cwd), timeout: 15000 })
+    const closed = once(child, 'close')
+    // The worker inherits stderr. The scheduler's streams can remain
+    // open even if the scheduler itself exited without waiting for it.
+    let closedAtExit = false
+    child.once('exit', () => { closedAtExit = existsSync(cwd + '/closed') })
+    let out = '', err = '', sent = false
+    child.stdout.on('data', chunk => { out += chunk })
+    child.stderr.on('data', chunk => {
+      err += chunk
+      if (!sent && err.includes('ready\n')) sent = child.kill(serial ? 'SIGINT' : 'SIGTERM')
+    })
+    const [code, signal] = await closed
+    assert.ok(sent, err + out)
+    assert.equal(signal, null)
+    assert.equal(code, serial ? 130 : 143, err + out)
+    assert.ok(closedAtExit, 'the scheduler exited before its worker')
+    assert.equal(await readFile(cwd + '/closed', 'utf8'), 'yes')
+    assert.ok(!(await readdir(cwd)).includes('unexpected'))
+    assert.doesNotMatch(out, /^# pass /m)
+  }
+})
+
+test('nested failures appear with their locations before the parent finishes', async () => {
+  const preview = []
+  const lines = '    not ok 1 - child\n      ---\n      location: nested.mjs:4\n      ...\nnot ok 1 - parent\n'
+  async function* output() {
+    yield Buffer.from(lines.slice(0, -18))
+    assert.deepEqual(preview, [[0, 'not ok 1 - child'], [0, 'location: nested.mjs:4']])
+    yield Buffer.from(lines.slice(-18))
+  }
+  assert.equal(await readTap(followTap(output(), (...args) => preview.push(args))), lines)
+  assert.deepEqual(preview.at(-1), [1, 'not ok 1 - parent'])
+})
+
+test('a Node 20 stack supplies a missing failure location only once', async () => {
+  const preview = []
+  const path = 'file:///work/some%20dir/first.test.mjs:4:32'
+  const trace = '  stack: |-\n    process.nextTick (node:internal:1:2)\n    at check (' + path + ')\n    file:///work/more.mjs:1:2\n  ...\n'
+  const body = Buffer.from('not ok 1 - old\n' + trace + 'not ok 2 - new\n  location: fn.mjs:1:2\n' + trace)
+  assert.equal(await readTap(followTap([body], (n, line) => preview.push([n, line]))), body.toString())
+  assert.deepEqual(preview, [[1, 'not ok 1 - old'], [1, 'location: ' + path], [2, 'not ok 2 - new'], [2, 'location: fn.mjs:1:2']])
+})
+
+test('the workstation guard runs before Chrome, Dawn or another survey worker starts', async t => {
+  await mkdir('.cache', { recursive: true })
+  const dir = await mkdtemp('.cache/guard-')
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const binding = dir + '/binding.cjs'
+  await writeFile(binding, 'module.exports = { create: options => ({ options }), globals: { marker: true } }')
+  // A child process owns its environment and the Playwright stub. Never
+  // touch a real GPU, launch a browser or mutate the parent test worker.
+  const probe = [
+    "import assert from 'node:assert/strict'",
+    "import { chromium } from 'playwright-core'",
+    "import { launchChrome } from './tests/launch-chrome.mjs'",
+    "import { nativeGpu } from './tests/native-gpu.mjs'",
+    "import { redwoodSurvey } from './tests/redwood-survey.mjs'",
+    "import { redwoodLanes } from './tests/test-plan.mjs'",
+    'const options = { channel: "stub" }',
+    'let launches = 0',
+    'chromium.launch = input => { launches++; return input }',
+    'assert.throws(() => launchChrome(options), /waterfall-check release/)',
+    'assert.equal(launches, 0)',
+    'assert.throws(() => nativeGpu(), /waterfall-check release/)',
+    'if (redwoodLanes > 1) await assert.rejects(redwoodSurvey("no-module"), /waterfall-check release/)',
+    'process.env.WATERFALL_CHECK_RUNNING = "child"',
+    'assert.equal(launchChrome(options), options)',
+    'assert.equal(launches, 1)',
+    'assert.deepEqual(nativeGpu(["stub"]), { gpu: { options: ["stub"] }, globals: { marker: true } })',
+  ].join('\n')
+  const env = { ...process.env, CASCADE_TEST_WORKERS: '2', CASCADE_DAWN: binding, WATERFALL_REQUIRE_QUEUE: '1' }
+  delete env.NODE_TEST_CONTEXT
+  delete env.WATERFALL_CHECK_RUNNING
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', probe], { env, encoding: 'utf8', timeout: 20000 })
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+})
+
+test('the relocated surface study loads both gallery imports before the queue check', async t => {
+  await mkdir('.cache', { recursive: true })
+  const cwd = await mkdtemp('.cache/pan-probe-')
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  await mkdir(resolve(cwd, '.cache'))
+  const env = { ...process.env, WATERFALL_REQUIRE_QUEUE: '1' }
+  delete env.WATERFALL_CHECK_RUNNING
+  delete env.NODE_TEST_CONTEXT
+  const study = resolve('reports/evidence/surface-pan.mjs')
+  const probe = spawnSync(process.execPath, [study], { cwd, env, encoding: 'utf8', timeout: 20000 })
+  assert.equal(probe.status, 1, probe.stderr + probe.stdout)
+  assert.match(probe.stderr, /waterfall-check release/)
+  const files = await readdir(resolve(cwd, '.cache'), { recursive: true })
+  assert.ok(files.some(name => name.startsWith('surface-pan-')))
+  assert.equal(files.some(name => name.endsWith('driver.mjs')), false)
+})
+
+test('test and review scripts share the guarded Chrome and Dawn launchers', async () => {
+  for (const directory of ['build', 'tests', 'docs', 'reports']) {
+    for (const name of await readdir(directory, { recursive: true })) {
+      if (!name.endsWith('.mjs')) continue
+      const file = directory + '/' + name.replaceAll('\\', '/')
+      const source = await readFile(file, 'utf8')
+      if (file !== 'tests/launch-chrome.mjs')
+        assert.doesNotMatch(source, /^(?:\s*import .* from ['"]playwright-core['"]|.*\bimport\(['"]playwright-core['"]\))/m, file)
+      if (file !== 'tests/native-gpu.mjs' && /CASCADE_DAWN|dawn\.node/.test(source))
+        assert.doesNotMatch(source, /\bcreateRequire\s*\(/, file)
+    }
   }
 })

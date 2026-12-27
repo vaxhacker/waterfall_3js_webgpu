@@ -1,15 +1,16 @@
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { panFordPresets } from '../sim/pan-ford-design'
 import type { PanFordReading } from '../sim/pan-ford'
-import { busAudible, type MeterReader } from '../sim/mixer'
+import type { MeterReader } from '../sim/mixer'
+import { openStrip } from './open-strip'
 import type { PictureCamera } from '../sim/scene-crop'
-import { defaults, type Parameter, type Settings } from '../sim/settings'
+import type { Parameter, Settings } from '../sim/settings'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { advice } from './advice'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
 import { latheKnob } from './lathe-knob'
-import { monitorStatus } from './monitor-status'
+import { stripStatus } from './monitor-status'
 import { applies, groups, nameOf, type Cell } from './pan-ford-console'
 import { matchesRecipe } from './preset-picker'
 import { reading } from './setting-text'
@@ -67,7 +68,7 @@ export class PanFordStudio extends InstrumentPanel {
   private get stored() { return this.base ?? this.settings }
   private get status() {
     const s = this.settings
-    return monitorStatus(s, this.running, 'PanFord', 'PAN•FORD') || (s.audioPanFord > 0 ? '' : 'Volume at zero')
+    return stripStatus(s, this.running, 'PanFord', 'PAN•FORD') || (s.audioPanFord > 0 ? '' : 'Volume at zero')
   }
   /** Called by a search that wants the control of a setting on show. */
   openSetting(field: string) {
@@ -87,8 +88,7 @@ export class PanFordStudio extends InstrumentPanel {
     // Hear it from its first note.
     emit(this, 'begin-voice', undefined)
   }
-  /** The one switch. It clears whatever keeps the bass from being heard and
-   * plays the first note over the sounds that are already there. */
+  /** Open the bass channel and start its first note at the listener's level. */
   private readonly power = () => {
     const { stored: s } = this
     if (!this.status) {
@@ -98,12 +98,7 @@ export class PanFordStudio extends InstrumentPanel {
     }
     this.tune({
       ...this.bringBack('audioPanFord', 'audioMixPanFordMute', recipes.find(({ patch }) => matchesRecipe(s, patch))?.name ?? ''),
-      audioMixPanFordMute: 0,
-      // With another strip on Solo, join it.
-      ...(busAudible({ ...s, audioMixPanFordMute: 0 }, 'PanFord') ? {} : { audioMixPanFordSolo: 1 }),
-      ...(s.audioMixPanFordDry > -60 ? {} : { audioMixPanFordDry: 0 }),
-      ...(s.audioLevel ? {} : { audioLevel: defaults.audioLevel }),
-      ...(Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5 ? { audioTapeASolo: 0, audioTapeBSolo: 0 } : {}),
+      ...openStrip(s, 'PanFord'),
     })
     emit(this, 'wake-voice', 'PanFord')
   }
@@ -118,7 +113,7 @@ export class PanFordStudio extends InstrumentPanel {
     // The new pitch reaches the voice with the next picture.
     this.waiting = window.setTimeout(() => {
       this.waiting = 0
-      if (this.isConnected && !this.status && !(this.readVoice?.() as PanFordReading | undefined)?.sounding) this.playNote(0, .9)
+      if (this.isConnected && this.outputs.destination && !this.status && !(this.readVoice?.() as PanFordReading | undefined)?.sounding) this.playNote(0, .9)
     }, 40)
   }
   private choose(key: Parameter, value: number) {
@@ -161,13 +156,18 @@ export class PanFordStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings, { status } = this, note = reading('audioPanFordRoot', s).replace(/\d+$/, '')
+    const canPlay = !status && !!this.outputs.destination
+    const streamOnly = canPlay && this.outputs.destination === 'stream'
     return html`<article aria-label="PAN•FORD bass and drone generator">
       <header>
         <div class="name"><h2>${wordmark}</h2><p>Bass &amp; drone<span> generator</span></p></div>
         <maker-plate></maker-plate>
         <key-rack class="presets" label="Preset" .keys=${presetKeys} .chosen=${recipes.find(({ matches }) => matches(s))?.name ?? ''} @pick=${this.load}></key-rack>
-        <button type="button" class="trigger" ?disabled=${!!status} data-tip="Play one note now. The loop carries on."
-          @click=${() => this.playNote(0, 1)}>${pulse}<span>Play ${note}</span></button>
+        <button type="button" class="trigger" ?disabled=${!canPlay}
+          aria-label=${streamOnly ? `Play ${note} on the stream only` : `Play ${note}`}
+          data-tip=${status || this.outputs.notice || 'Play one note now. The loop carries on.'}
+          @click=${() => !this.status && this.outputs.destination && this.playNote(0, 1)}>
+          ${streamOnly ? html`<small>Stream only</small>` : pulse}<span>Play ${note}</span></button>
         <div class="led"><span aria-hidden="true">L<br>R</span><stereo-meter compact bus="PanFord" label="PAN•FORD" .reader=${this.running ? this.meterLevels : undefined}></stereo-meter></div>
       </header>
       <div class="rim"><phrase-glass .settings=${s} .base=${this.stored} .running=${!!this.running} .readVoice=${this.readVoice}

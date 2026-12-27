@@ -1,4 +1,5 @@
 import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from './equalizer'
+import { isSpace, spaceLabels, spaceFields, spaceNames, spaceDefaults, spaceAdvice, spaceControls, type SpaceKey, type SpaceEffect } from './space-design'
 import { blkhole, holeFields, type HoleKey } from './blkhole-design'
 import { defineDials } from './dials'
 import { fumarole, ventFields, type VentKey } from './fumarole-design'
@@ -14,7 +15,7 @@ import type { ToneField } from './strip-eq'
 
 export type ChannelId = Bus | TapeReturn
 export type TrackId = ChannelId | 'Master'
-export type Processor = ColorEffect | 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE' | 'FUMAR0LE' | 'AUDIOWARMER' | 'Gate' | 'Converter'
+export type Processor = ColorEffect | 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE' | SpaceEffect | 'FUMAR0LE' | 'AUDIOWARMER' | 'Gate' | 'Converter'
 export type OutputKey = keyof Tuning<'audio'>
 type DeckKey = keyof Pick<TapeDesign, 'audioTapeMix' | 'audioTapeBypass' | `audioTape${keyof TapeHead}`>
 type MasterKey = keyof ConverterDesign | OutputKey | keyof GlueDesign | DeckKey
@@ -32,7 +33,7 @@ const roomControls = { ...reverbControls, ...blend.controls }
 const roomAdvice = { ...reverbAdvice, ...blend.advice }
 export type ReverbKey = keyof typeof insertReverbDefaults
 /** Effects with settings of their own on every track, Master and both returns. */
-type LocalKey = ColorKey | ReverbKey | HoleKey | VentKey | WarmKey | GateKey
+type LocalKey = ColorKey | ReverbKey | HoleKey | SpaceKey | VentKey | WarmKey | GateKey
 export type DeviceKey = MasterKey | LocalKey
 
 // An old three-filter strip is the first shelf, third bell and sixth shelf
@@ -53,6 +54,13 @@ export const insertDefaults = {} as InsertState
 export const insertAdvice = {} as Record<InsertKey, string>
 export const insertControls = {} as Record<InsertKey, Range>
 export const insertOwners = new Map<string, { id: TrackId; device: Processor; key: DeviceKey }>()
+// These controls arrived together after the original LEAKYPIPE strip.
+// The same set must be appended to control indices and omitted at default.
+export type SpaceInsertKey = `audioFx${TrackId}${LocalName<SpaceKey | 'audioHoleModel'>}`
+export function isSpaceInsert(key: string): key is SpaceInsertKey {
+  const owner = insertOwners.get(key)
+  return !!owner && (isSpace(owner.device) || owner.key === 'audioHoleModel')
+}
 export const isReturn = (id: TrackId): id is TapeReturn => id === 'TapeA' || id === 'TapeB'
 export function trackName(id: TrackId) {
   if (id === 'Master') return 'Master'
@@ -87,7 +95,7 @@ const create = (id: TrackId) => {
     const local = (`audioFx${id}${key.slice(5)}`) as InsertKey
     const [name, min, max, step, unit] = range
     const title = name.replace(/^(Output EQ|Master tape) · /,'').replace(/^Bus glue /,'')
-    const display = device === 'Converter' ? 'Bitcrusher' : isColor(device) ? colorLabels[device] : device
+    const display = device === 'Converter' ? 'Bitcrusher' : isColor(device) ? colorLabels[device] : isSpace(device) ? spaceLabels[device] : device
     insertDefaults[local] = value
     insertControls[local] = [label+' · '+display+' · '+title,min,max,step,unit]
     insertAdvice[local] = label+' · '+display+'. '+help.replace(' Affects playback and recording.','').replace('full mix','channel').replace('stereo bus','channel')
@@ -99,6 +107,9 @@ const create = (id: TrackId) => {
   for (const key of deckFields) bind(key,'Tape',tape.defaults[key],tape.controls[key],tape.advice[key])
   for (const key of reverbFields) bind(key, 'Reverb', insertReverbDefaults[key], roomControls[key], roomAdvice[key])
   for (const key of holeFields) bind(key, 'BLKH0LE', blkhole.defaults[key], blkhole.controls[key], blkhole.advice[key])
+  for (const name of spaceNames) {
+    for (const key of spaceFields[name]) bind(key, name, spaceDefaults[key], spaceControls[key], spaceAdvice[key])
+  }
   for (const key of ventFields) bind(key, 'FUMAR0LE', fumarole.defaults[key], fumarole.controls[key], fumarole.advice[key])
   for (const key of warmFields) bind(key, 'AUDIOWARMER', audiowarmer.defaults[key], audiowarmer.controls[key], audiowarmer.advice[key])
   for (const key of converterKeys) {

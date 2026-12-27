@@ -3,6 +3,7 @@ import type { Sidechain } from '../sim/sidechain'
 import type { Settings } from '../sim/settings'
 import { foundation } from './foundation'
 import { VisibleMeter } from './visible-meter'
+import { signalMeter, signalPercent } from './signal-meter'
 import styles from './styles/input-meter.css'
 import './chain-lane'
 
@@ -131,8 +132,8 @@ export class InputMeter extends LitElement {
           </span><span>${reading(processed)} dB</span>
         </div>
         <div class="row">
-          <span>Envelope</span><meter aria-label="Sidechain level" id="signal" min="0" max="1" .value=${source.level}></meter>
-          <span>${Math.round(100 * source.level)}%</span>
+          <span>Envelope</span>${signalMeter('Sidechain level', source.level, 'signal')}
+          <span>${signalPercent(source.level)}</span>
         </div>
         ${this.compression ? html`<div class="row reduction">
           <span>Reduction</span><meter aria-label="Input gain reduction" min="0" max="30" .value=${source.reduction}></meter>

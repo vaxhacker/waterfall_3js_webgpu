@@ -706,7 +706,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       }),
     ],
   },
-  ...reels.map(({ name, scenes, cues }) => ({
+  ...reels.filter(reel => !reel.tourRedirect).map(({ name, scenes, cues }) => ({
     name,
     loop: true,
     cues: cues ?? scenes.map(({ name, exit }) => ({
@@ -798,10 +798,6 @@ const loans: Record<string, Record<string, Partial<Settings>>> = {
   'Hotline Broward County': {
     'Sawgrass Wiretap': { pulseRate: 0.25 },
     'The Levee Burns': { pulseRate: 0.25 },
-  },
-  Minimalist: {
-    'Three Measures of Chalk': { moonType: 'Mars' },
-    'The Sand Clock': { moonType: 'Mars' },
   },
   'Divine Moment of Truth': {
     'Prism Tide': { demoRate: 0.24 },
@@ -937,7 +933,7 @@ function validateTour(data: unknown, compact = false): Tour {
       ...(c.keepVolume !== undefined ? { keepVolume: c.keepVolume } : {}),
       ...readShape(c),
       ...(c.mode === 'Video transition' && { video: readVideoTransition(c.video) }),
-      ...(c.settings !== undefined ? { settings: validateSettings(c.settings) } : {}),
+      ...(c.settings !== undefined ? { settings: validateSettings(c.settings, c.scene) } : {}),
     }
     return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch, c.scene), false) : stop
   })
@@ -1093,6 +1089,7 @@ export function cueSettings(c: Cue, display: Settings): Settings {
   return {
     ...base,
     lfoClock: initialClock,
+    px24: base.px24 ? { ...base.px24, start: 0, offset: 0 } : null,
     audioLevel: c.keepVolume ? display.audioLevel : base.audioLevel,
     hdr: display.hdr,
     quality: display.quality,
@@ -1298,8 +1295,10 @@ export class TourPlayer {
   }
   // Own the dwell clock here. Only the time beyond the hold goes to SlideTrack.
   // A hold requested during a transition takes effect on the arriving scene.
-  tick(dt: number, attack?: number): number | undefined {
-    if (!this.leaving && this.held) return
+  tick(dt: number, attack?: number, seekingExit = false): number | undefined {
+    // A seek into the exit can wait for both cameras. A hold restored during
+    // that wait belongs to the arriving scene, just as it does mid-transition.
+    if (!this.leaving && this.held && !seekingExit) return
     // The detector publishes a serial, never a latched level. Only accept
     // a change observed inside this cue. An attack advances the edit,
     // silence cannot add even one frame to the scheduled cut.

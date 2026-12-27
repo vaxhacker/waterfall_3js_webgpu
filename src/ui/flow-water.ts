@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { CascadeTransit } from '../sim/cascade'
 import { riverFlow } from '../sim/discharge'
@@ -46,28 +47,23 @@ export class FlowWater extends LitElement {
   private places = [0, 0, 0, 0, 0]
   private still?: { settings: Settings, transit: CascadeTransit }
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly resize = new ResizeObserver(([entry]) => {
-    const { width, height } = entry!.contentRect
-    if (width < 1 || height < 1) return
-    this.box = { width, height }
-    this.stale = true
-    this.requestUpdate()
-  })
   private get moving() { return this.running && !this.calm.matches }
   /** Something changed since the last picture. */
   private stale = true
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => {
+      const { width, height } = entry!.contentRect
+      if (width < 1 || height < 1) return
+      this.box = { width, height }
+      this.stale = true
+      this.requestUpdate()
+    })
     this.failed = this.running = false
     new VisibleMeter(this, 33, () => !this.failed && (this.moving || this.stale), () => this.tick(), () => { this.last = this.beat = 0 }, eachFrame)
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
   override disconnectedCallback() {
-    this.resize.disconnect()
     this.renew()
     // Opening the window again is a new try.
     this.failed = false

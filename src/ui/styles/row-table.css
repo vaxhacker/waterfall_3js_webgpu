@@ -34,15 +34,6 @@ th button {
   font-size: var(--ui-detail);
   font-weight: 600;
 }
-[aria-sort] button {
-  color: var(--aqua);
-}
-[aria-sort] button::after {
-  content: '↑';
-}
-[aria-sort='descending'] button::after {
-  content: '↓';
-}
 td {
   padding: 5px 8px;
   border-bottom: var(--row-rule, 1px solid color-mix(in srgb, currentColor 13%, transparent));

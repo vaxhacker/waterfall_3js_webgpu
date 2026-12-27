@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { readFile, unlink } from 'node:fs/promises'
 import { test } from 'node:test'
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import { concerns, geometry, lens, Stone, traceWater, waterfrontPoints } from './clipping-geometry.mjs'
+import { concerns, geometry, lens, Stone, traceWater, placeSolids } from './clipping-geometry.mjs'
 
 // Three adjacent wet lanes pass a slab bounded by z = 0 and z = -0.6.
 // Leave padding at the end of each row, as in a GPU readback.
-function section(path, kind = 'bank', level = 0) {
+function section(path, kind = 'bank', level = 0, levels) {
   const cols = 3, stride = 5, rows = path.length
   const data = new Float32Array(rows * stride * 4)
   for (const [row, z] of path.entries()) {
@@ -21,7 +23,7 @@ function section(path, kind = 'bank', level = 0) {
       rock.add(...tri.flat(), kind)
     }
   }
-  return traceWater(rock, { data, cols, rows, stride, streams: 1 }, level, false)[0]
+  return traceWater(rock, { data, levels, cols, rows, stride, streams: 1 }, level, false)[0]
 }
 
 test('shallow rock contact, a spring starting inside the bank and a hidden stream stay clear', () => {
@@ -42,6 +44,9 @@ test('sustained crossings count each lane once and distinguish a return from a l
   assert.equal(crossing.depth, 0.5)
   assert.deepEqual(crossing.where, [0, 5, -0.5])
   assert.deepEqual(concerns(crossing), ['reappears'])
+  // A single deep rope can occupy less than 2% of a wide curtain.
+  assert.deepEqual(concerns({ ...crossing, samples: 1000 }), ['reappears'])
+  assert.deepEqual(concerns({ ...crossing, samples: 1000, depth: .2 }), [])
   const landing = [0.4, 0.4, -0.3, -0.3, -0.3]
   assert.deepEqual(concerns(section(landing)), ['buried'])
   assert.deepEqual(concerns(section(landing, 'boulder')), [])
@@ -53,6 +58,41 @@ test('one displaced row, a dry interval and the pool surface cannot complete a c
   assert.equal(section([0.5, 0.5, null, -0.4, -0.4, 0.2, 0.3]).buried, 0)
   assert.equal(section([0.5, 0.5, -0.4, -0.4, null, 0.2, 0.3]).reappear, 0)
   assert.equal(section([0.5, 0.5, -0.4, -0.4, 0.2, 0.3], 'bank', 3.5).reappear, 0)
+})
+
+test('the wet rows above a folded pool use their local waterline', () => {
+  const path = [0.5, 0.5, -0.4, -0.4, 0.2, 0.3]
+  const levels = new Float32Array(path.length * 5).fill(3)
+  assert.equal(section(path, 'bank', 3.5, levels).reappear, 3)
+  levels.fill(3.5, 5 * 5)
+  assert.equal(section(path, 'bank', 3, levels).reappear, 0)
+})
+
+test('a sustained sideways turn near the landing can clear the rock entirely', () => {
+  function curtain(path, { slide = false, height = 2, drop = .04, cols = 3 } = {}) {
+    const rows = path.length, stride = 5, streams = 2
+    const data = new Float32Array(4 * rows * stride * streams)
+    for (let y = 0; y < rows * streams; y++) {
+      const row = y % rows, offset = path[row]
+      if (offset === null) continue
+      for (let x = 0; x < cols; x++)
+        data.set([x + offset, height - row * drop, 0, 1], 4 * (y * stride + x))
+    }
+    return traceWater(new Stone(data), { data, cols, rows, stride, streams }, 0, slide)
+  }
+  const hook = [0, 0, 0, .4, .8, .8]
+  const [main, jet] = curtain(hook)
+  assert.equal(main.buried, 0)
+  assert.equal(main.bentLanes, 3)
+  assert.equal(main.sideways, .8)
+  assert.deepEqual(concerns(main), ['runs sideways'])
+  assert.deepEqual(concerns(jet), [])
+  assert.deepEqual(concerns({ ...main, bentLanes: 2, cols: 44 }), ['runs sideways'])
+  assert.deepEqual(concerns({ ...main, bentLanes: 2, cols: 88 }), [])
+  for (const options of [{ slide: true }, { height: 6 }, { height: .35 }, { drop: .3 }, { cols: 1 }])
+    assert.deepEqual(concerns(curtain(hook, options)[0]), [])
+  for (const path of [[0, 0, 0, null, .8, .8], [0, 0, 0, .8, 0, 0, 0, 0]])
+    assert.equal(curtain(path)[0].bentLanes, 0)
 })
 
 function camera() {
@@ -91,24 +131,53 @@ function triangle(part, z) {
   return [[0, 0], [0.1, 0], [0, 0.1]].flatMap(([x, y]) => [x, y, z, 0, 1, 0, part, 0])
 }
 
-test('the lens checks placed waterfront triangles without moving the banks or altering the cache', () => {
+test('the lens checks displaced triangles without altering the cache', async () => {
   const vertices = new Float32Array([
     ...triangle(5.9375, -0.25), ...triangle(4, -2), ...triangle(5.25, -3),
   ])
   const land = { vertices, solidCount: 9, field: { draws: [] } }
-  const placed = waterfrontPoints(land)
+  const placed = await placeSolids({}, land, {}, v => v)
   const near = () => geometry({}, land, {}, camera(), undefined, placed).near
-  assert.equal(placed.length, 24)
-  assert.equal(placed[3], 5.9375)
-  assert.equal(placed[15], 5.25)
+  assert.equal(placed.vertices.length, 72)
+  assert.equal(placed.vertices[6], 5.9375)
+  assert.equal(placed.vertices[54], 5.25)
   assert.deepEqual(near(), ['structure'])
-  for (const i of [2, 6, 10]) placed[i] = -2
+  for (const i of [2, 10, 18]) placed.vertices[i] = -2
   assert.deepEqual(near(), [])
-  for (const i of [14, 18, 22]) placed[i] = -0.25
+  for (const i of [50, 58, 66]) placed.vertices[i] = -0.25
   assert.deepEqual(near(), ['structure'])
   assert.equal(vertices[2], -0.25)
   assert.equal(vertices[50], -3)
-  assert.throws(() => geometry({}, land, {}, camera(), undefined, placed.slice(0, 12)), /waterfront vertices/)
+  await assert.rejects(placeSolids({}, land, {}, v => v.slice(0, 12)), /placed vertices/)
+})
+
+test('the Cinematic curtain clears the ledge in First Snow and the stones around the copper well', {
+  skip: !process.env.CASCADE_DAWN,
+}, async () => {
+  const { m } = await import('./gpu-commands.mjs')
+  const scenes = ['First Snow', 'Where the Pennies Went']
+  const indices = scenes.map(name => m.presets.findIndex(p => p.name === name))
+  const tag = 'landings-' + process.pid
+  const file = `.cache/clipping-${tag}.json`
+  const run = spawnSync(process.execPath, [
+    'tests/scene-clipping.mjs', '--indices=' + indices.join(','), '--frames=1,46,121',
+    '--quality=Ultra', '--cinematic', '--strict', '--tag=' + tag,
+  ], { encoding: 'utf8' })
+  assert.equal(run.status, 0, run.error?.message ?? run.stdout + run.stderr)
+  const report = JSON.parse(await readFile(file, 'utf8'))
+  assert.deepEqual(report.scenes.map(s => s.name), scenes)
+  for (const { name, index, checks } of report.scenes) {
+    const grid = m.sheetGrid({ ...m.preset(index), quality: 'Ultra' }, false, true)
+    assert.equal(checks.length, 3)
+    for (const { frame, water } of checks) {
+      const curtain = water.find(w => w.source === 'curtain')
+      assert.ok(curtain?.samples, name)
+      assert.equal(curtain.cols, grid, name)
+      assert.equal(curtain.buried, 0, name + ' frame ' + frame)
+      assert.equal(curtain.bentLanes, 0, name + ' frame ' + frame)
+    }
+  }
+  await unlink(file)
 })
 
 test('the moving hull and wheel use their rendered position and scale', {
@@ -139,23 +208,71 @@ test('the moving hull and wheel use their rendered position and scale', {
     const land = {
       vertices: new Float32Array([...triangle(5.9375, 0), ...triangle(5.25, 0)]), solidCount: 6,
     }
-    const points = await probe.waterfront(land, frame, source)
+    const points = await probe.place(land.vertices.slice(), frame, source)
     assert.ok(x > 4 && z > 6)
     assert.equal(points[0], x)
     assert.equal(points[2], z)
-    const edge = Math.hypot(points[4] - x, points[5] - points[1], points[6] - z)
+    const edge = Math.hypot(points[8] - x, points[9] - points[1], points[10] - z)
     assert.ok(Math.abs(edge - 0.1 * scale) < 1e-5)
     const hub = readGlobal(frame, 'wheelHub')
-    assert.deepEqual([...points.slice(12, 15)], [...hub.slice(0, 3)])
-    const spoke = Math.hypot(points[16] - hub[0], points[17] - hub[1], points[18] - hub[2])
+    assert.deepEqual([...points.slice(24, 27)], [...hub.slice(0, 3)])
+    const spoke = Math.hypot(points[32] - hub[0], points[33] - hub[1], points[34] - hub[2])
     assert.ok(Math.abs(spoke - 0.1 * hub[3]) < 1e-5)
     device.log.uniforms.length = 0
     stage.draw(output, { ...s, tideX: 1.7 }, 0, 0, 0)
     const next = device.log.uniforms.find(u => u.length === globalsLength)
-    const moved = await probe.waterfront(land, next, source)
-    assert.equal(moved[12], Math.fround(1.7))
+    const moved = await probe.place(land.vertices.slice(), next, source)
+    assert.equal(moved[24], Math.fround(1.7))
     assert.equal(moved[0], x)
-    assert.notEqual(moved[12], points[12])
+    assert.notEqual(moved[24], points[24])
+    // A stationary vertex at x+z=0 rises by .48 times the fold amplitude.
+    // The hub follows that same warp after its local motion is applied.
+    device.log.uniforms.length = 0
+    stage.draw(output, { ...s, pattern: 'Origami', amplitude: .5, tideX: -s.tideZ, rate: 0 }, 0, 0, 0)
+    const folded = device.log.uniforms.find(u => u.length === globalsLength)
+    const centre = readGlobal(folded, 'wheelHub')
+    const warped = await probe.place(land.vertices.slice(), folded, source)
+    assert.ok(warped[25] > centre[1] + .2, 'the wheel hub follows the fold')
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+    await probe.close()
+  }
+})
+
+test('a warped water curtain reaches into the trough without poking through a raised fold', {
+  skip: !process.env.CASCADE_DAWN,
+}, async () => {
+  const { deviceForAudit, globalsLength, m } = await import('./gpu-commands.mjs')
+  const { contactField, waterProbe } = await import('./clipping-water.mjs')
+  const probe = await waterProbe()
+  let sheet
+  const device = deviceForAudit((spec, indexCount) => {
+    if (spec.fragment?.entryPoint === 'fallsFS' && spec.depthStencil.depthWriteEnabled) sheet = { spec, indexCount }
+  })
+  const contact = contactField(device)
+  const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+  const output = device.createTexture({ size: [1024, 576], format: 'rgba8unorm' })
+  const s = { ...m.preset(0), quality: 'High', space: 'Gorge', pattern: 'Origami', amplitude: 1.1, frequency: .59, rate: 0 }
+  const renderer = new m.Renderer(device, output.format, maps, s)
+  try {
+    const stage = new m.Stage()
+    stage.attach(renderer)
+    stage.camera.frame(s)
+    stage.camera.update(16/9, s.fov, 0, s, stage.sim.terrain, stage.sim)
+    stage.draw(output, s, 0, 0, 0)
+    const frame = device.log.uniforms.find(u => u.length === globalsLength)
+    const { data, levels, rows, stride } = await probe.read(sheet, frame, contact(renderer))
+    let connected = 0, buried = 0
+    for (let i = 0; i < rows * stride; i++) {
+      if (data[4*i+3] < .08) continue
+      const y = data[4*i+1]
+      if (y < -.22 && y > levels[i]) connected++
+      if (y < levels[i] - .23) buried++
+    }
+    assert.ok(connected > 0, 'water is visible below the old cutoff and above its local pool')
+    assert.equal(buried, 0, 'the toe stops within 22 cm of the folded surface')
   } finally {
     renderer.destroy()
     maps.destroy()

@@ -1,6 +1,7 @@
+import { channelStatus } from './channel-status'
+import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
-import { drumDials, drumLooks, drumScores, drumVelocityKeys } from '../sim/break-score'
-import { busAudible } from '../sim/mixer'
+import { drumScores, drumVelocityKeys } from '../sim/break-score'
 import type { Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
 import './break-roll'
@@ -20,14 +21,8 @@ export class BreakEditor extends InstrumentPanel {
 
   private status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (s.audioMixDrumsMute >= 0.5) return 'Drums muted'
-    if (!busAudible(s, 'Drums')) return 'Another strip soloed'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'
-    if (s.audioMixDrumsDry <= -60)
-      return Math.max(s.audioMixDrumsTapeA, s.audioMixDrumsTapeB) <= -60
-        ? 'Dry and sends off' : 'Dry off · check sends'
+    const status = channelStatus(s, this.running, 'Drums', '', 'Drums', this.outputs)
+    if (status) return status
     if (!s.audioBeat) return s.audioPulse ? 'Wood only · kit off' : 'Raise Drum level'
     if (!s.audioBreakHats && !s.audioBreakKick && !s.audioBreakSnare) return 'Kit trims at zero'
     if (drumVelocityKeys.every(k => !s[k])) return 'Kit velocities at zero'
@@ -47,9 +42,13 @@ export class BreakEditor extends InstrumentPanel {
           <strong>${s.audioTempo} BPM · ${s.audioSwing}% swing</strong>
           <span class="status" role="status" ?data-ready=${!block}>${block || 'Clock running'}</span>
         </div>
-        <preset-picker instant compact subject="Drum kit" level="audioBeat" .settings=${this.base ?? s}
-          .recipes=${drumLooks} .base=${drumDials.defaults}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Drum kit" .settings=${this.base ?? s}
+          .bank=${appBanks.drums}></preset-picker>
         ${this.indexed('audioBreakPattern', 'Pattern', patterns)}
+        <div class="sounds">
+          ${this.indexed('audioBreakKit', 'Drum sound', ['Synth', 'Legowelt · Punch', 'Legowelt · Mutant'])}
+          <span>${['Follows Night glass in Field recorder', 'Punchtron kick · sampled snare · tight hats', 'Laser kick · alien snare · scratched hats'][Math.round(s.audioBreakKit)]}</span>
+        </div>
       </header>
       <break-roll .settings=${s} .clock=${this.running ? this.beatClock : undefined}
         .readTick=${this.readTick}></break-roll>

@@ -65,7 +65,13 @@ export function rainmakerKernel(rate: number) {
   const bed = new RainBed()
   const left = chamber(rate, frames)
   const right = chamber(rate, frames)
-  let seed = 3253, hardness = 0, width = 0, tail = 0
+  // The original taps were voiced at 48 kHz. White noise at twice the
+  // sample rate has half the power per Hz at the same sample amplitude.
+  const reference = 48000
+  const density = Math.sqrt(rate / reference)
+  const anchor = Math.min(8000, rate / 4)
+  const ratio = Math.sin(Math.PI * anchor / reference) / Math.sin(Math.PI * anchor / rate)
+  let seed = 3253, hardness = 0, width = 0, tail = 0, smoothing = 0
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
@@ -87,7 +93,7 @@ export function rainmakerKernel(rate: number) {
     const step = 2 * Math.cos(w)
     let a = Math.sin(w), b = 0, envelope = 1, noise = 0
     for (let i = index; i < index + length; i++) {
-      noise += (0.22 + 0.67 * hardness) * (2 * random() - 1 - noise)
+      noise += smoothing * (density * (2 * random() - 1) - noise)
       const tick = envelope * (noise + 0.63 * a)
       left.taps[i] = (left.taps[i] ?? 0) + l * tick
       right.taps[i] = (right.taps[i] ?? 0) + r * tick
@@ -109,6 +115,10 @@ export function rainmakerKernel(rate: number) {
 
   function render(s: AudioDesign, l: Float32Array, r: Float32Array, start: number) {
     hardness = s.audioRainmakerRattle / 100
+    // Match the brightness of the rattle at 8 kHz. For a one-pole
+    // smoother, 1 / |H|² = 1 + 4(1-a) sin²(π f / rate) / a².
+    const a = 0.22 + 0.67 * hardness
+    smoothing = rate === reference ? a : 2 / (1 + Math.sqrt(1 + 4 * (1 - a) * ratio ** 2 / (a * a)))
     width = s.audioRainmakerWidth / 100
     bed.step(s, s.audioTempo, frames / rate, strike)
     if (tail <= 0) return 0

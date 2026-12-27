@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import takesOnTape from '../src/sim/field-recordings.json' with { type: 'json' }
@@ -139,7 +139,7 @@ async function checkOpening(page) {
   const opened = await page.evaluate(async () => {
     const { defaults } = window.model
     const cases = []
-    for (const [rig, take, key] of [[0, 0], [1, 0], [0, 5], [1, 0, 'audioFieldIn'], [0, 0, 'audioFieldMic3Aim']]) {
+    for (const [rig, take, key] of [[0, 0], [1, 0], [0, 5], [1, 0, 'audioFieldIn'], [1, 0, 'audioNightBank'], [0, 0, 'audioFieldMic3Aim']]) {
       const el = document.createElement('field-recorder')
       el.pins = []
       el.settings = { ...defaults, audioFieldRigEnable: rig, audioFieldTake: take }
@@ -151,6 +151,7 @@ async function checkOpening(page) {
       try {
         await el.updateComplete
         const tab = () => el.shadowRoot.querySelector('nav [aria-pressed=true]').textContent
+        if (key === 'audioNightBank' && !el.shadowRoot.querySelector('details').open) throw Error('Hidden bank selector')
         const first = tab()
         el.shadowRoot.querySelector('nav [aria-pressed=false]').click()
         el.settings = { ...el.settings, audioFieldRigEnable: 1 - rig }
@@ -161,7 +162,7 @@ async function checkOpening(page) {
     return cases
   })
   const tape = ['Tape', 'Microphones', []], mics = ['Microphones', 'Tape', []]
-  assert.deepEqual(opened, [tape, mics, mics, tape, mics])
+  assert.deepEqual(opened, [tape, mics, mics, tape, tape, mics])
 }
 
 export async function checkFieldRecorder(page) {
@@ -235,9 +236,9 @@ export async function checkFieldRecorder(page) {
     assert.equal(await value(), await page.evaluate(() => window.model.defaults.audioField))
     for (const name of ['Pin Field level', 'LFO A · Field level'])
       await host.getByRole('button', { name, exact: true }).click()
-    await toggleSidechain(host.getByRole('button', { name: 'Sidechain · Field level', exact: true }))
+    await checkSidechain(host.getByRole('button', { name: 'Sidechain · Field level', exact: true }), 'audioField')
     assert.deepEqual(await host.evaluate(el => el.signals), [
-      ['pin-setting', 'audioField'], ['map-lfo', { key: 'audioField', bit: 1 }], ['map-lfo', { key: 'audioField', bit: 16 }],
+      ['pin-setting', 'audioField'], ['map-lfo', { key: 'audioField', bit: 1 }],
     ])
     const take = host.getByRole('combobox', { name: 'Recording', exact: true })
     assert.match(await take.innerText(), /Flowing water/)
@@ -295,6 +296,8 @@ export async function checkFieldRecorder(page) {
     assert.deepEqual(await params(), [10,90,25,15])
     const open = host.locator('details > summary')
     await open.click()
+    await host.getByRole('combobox', { name: 'Night glass bank' }).selectOption('1')
+    assert.equal(await host.evaluate(el => el.settings.audioNightBank), 1)
     await host.getByRole('slider', {name:'Night glass',exact:true}).press('ArrowUp')
     assert.equal(await host.evaluate(el => el.settings.audioNightGlass), 1)
     await host.getByRole('slider', {name:'Loop in',exact:true}).press('ArrowRight')
@@ -344,7 +347,7 @@ export async function checkFieldRecorder(page) {
     await host.locator('.source').getByText('Canopy rain').waitFor()
     assert.equal(await host.locator('.wave .preview path').getAttribute('d'), waves[4][0])
     assert.match(await status(), /off or paused/)
-    assert.equal(await host.evaluate(el => el.signals.length), 3, 'no transport or capture command')
+    assert.equal(await host.evaluate(el => el.signals.length), 2, 'no transport or capture command')
     await host.evaluate(el => { el.running = true })
     await knob.press('Home')
     assert.match(await status(), /Raise Field level/)

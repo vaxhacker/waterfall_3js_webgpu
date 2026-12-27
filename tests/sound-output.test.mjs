@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { test } from 'node:test'
+import { after, test as register } from 'node:test'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 
 // Whole scenes as they leave the app, without a sound device. The other Node
 // tests see single parts and stayed green with a silent, broken or 3 dB
@@ -14,13 +14,15 @@ const pairs = [
 ]
 const rate = 48000, half = 2.5
 
-/** A page with the sound of the app, or nothing: the unit tests stay usable without Chrome. */
-async function soundPage(t) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] }).catch((error) => {
-    if (!/is not found|Executable doesn't exist/.test(error.message)) throw error
-  })
-  if (!browser) return void t.skip('Chrome is not installed')
-  t.after(() => browser.close())
+// Load the same app bundle and browser once for this file. Give each test
+// a fresh context so routes, audio worklets and patched globals stay local.
+let browser, source
+const finished = []
+function test(name, check) {
+  finished.push(register(name, check))
+}
+
+async function soundSource() {
   const { outputFiles } = await build({
     stdin: {
       contents: `
@@ -39,14 +41,25 @@ async function soundPage(t) {
     },
     bundle: true, target: 'es2022', write: false, format: 'esm',
   })
-  const page = await browser.newPage()
+  return outputFiles[0].text
+}
+
+async function soundPage(t) {
+  browser ??= await launchChrome({ channel: 'chrome', headless: true, args: ['--mute-audio'] }).catch((error) => {
+    if (!/is not found|Executable doesn't exist/.test(error.message)) throw error
+  })
+  if (!browser) return void t.skip('Chrome is not installed')
+  source ??= await soundSource()
+  const context = await browser.newContext()
+  t.after(() => context.close())
+  const page = await context.newPage()
   await page.route('https://cascade.test/**', async (route) => {
     const file = new URL(route.request().url()).pathname
     if (file === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Sound</title>' })
     return route.fulfill({ contentType: 'audio/wav', body: await readFile(`public${file}`) })
   })
   await page.goto('https://cascade.test/')
-  return { page, source: outputFiles[0].text }
+  return { page, source }
 }
 
 test('saved Dry bypass passes both channels unchanged from the first sample', async (t) => {
@@ -82,6 +95,54 @@ test('saved Dry bypass passes both channels unchanged from the first sample', as
     return rows
   }, source)
   for (const row of measurements) assert.ok(row.error < 1e-6, JSON.stringify(row))
+})
+
+test('Dry uses the saved tone on attack and keeps bypassed notes out of Dotted echo', async (t) => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const rows = await page.evaluate(async (source) => {
+    const { audioNodes, defaults, dryDSP } =
+      await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+    const rows = []
+    for (const rate of [32000, 44100, 48000, 96000]) {
+      const ctx = new OfflineAudioContext(2, rate, rate)
+      const nodes = audioNodes(ctx)
+      const bus = dryDSP(nodes)
+      const signal = ctx.createBuffer(2, rate, rate)
+      const player = ctx.createBufferSource()
+      player.buffer = signal
+      player.connect(bus.input)
+      bus.output.connect(ctx.destination)
+      const settings = { ...defaults, audioDriveOff: 1, audioCutoff: 500, audioCutoffOff: 0,
+        audioOrbitOff: 1, audioEchoOff: 1, audioEcho: 100, audioTempo: 120 }
+      bus.update(settings)
+      // The two pulses are one dotted eighth (375 ms) away from
+      // each corresponding repeat. The right ear checks the low pass.
+      const left = signal.getChannelData(0), right = signal.getChannelData(1)
+      for (const at of [.06, .30]) {
+        for (let i = 0; i < .04 * rate; i++)
+          left[Math.round(at * rate) + i] = .2 * Math.sin(2 * Math.PI * 200 * i / rate)
+      }
+      for (let i = 0; i < .04 * rate; i++)
+        right[i] = .2 * Math.sin(2 * Math.PI * 5000 * i / rate)
+      player.start()
+      const change = ctx.suspend(.2).then(() => {
+        bus.update({ ...settings, audioEchoOff: 0 })
+        return ctx.resume()
+      })
+      const [out] = await Promise.all([ctx.startRendering(), change])
+      const peak = (ear, a, b) => out.getChannelData(ear).subarray(Math.round(rate * a), Math.round(rate * b))
+        .reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)
+      rows.push({ rate, high: peak(1, .008, .03), direct: peak(0, .06, .10),
+        ghost: peak(0, .43, .49), repeat: peak(0, .67, .73) })
+    }
+    return rows
+  }, source)
+  for (const row of rows) {
+    assert.ok(row.high < .005, JSON.stringify(row))
+    assert.ok(row.direct > .15 && row.repeat > .1, JSON.stringify(row))
+    assert.ok(row.ghost < 1e-6, JSON.stringify(row))
+  }
 })
 
 test('whole scenes play without a hole or a bad sample, at their level, and stop with their scene', async (t) => {
@@ -356,3 +417,9 @@ test('a video transition keeps both listeners on their own stages until B takes 
   assert.deepEqual(trace.visits, [...pair, ...pair, ...pair, ...pair, [165, false]])
   assert.ok(trace.peaks.every(peak => peak > .001), JSON.stringify(trace.peaks))
 })
+
+// In an --eval worker the root after hook can wait for beforeExit. Close
+// Chrome as soon as these tests settle, including filtered and failed cases.
+// Do not block module evaluation while the other suites are registering.
+const closed = Promise.all(finished).then(() => browser?.close())
+after(() => closed)

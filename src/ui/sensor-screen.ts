@@ -1,35 +1,19 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { sceneSensors, sensorIndex, isPictureLane, isTrigger, type SceneLane } from '../sim/scene-detectors'
 import { quietReason } from './sensor-layout'
+import { sensorMarks } from './sensor-marks'
 import type { Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { emit } from './events'
 import { HeldSettings } from './held-value'
 import { VisibleMeter } from './visible-meter'
+import { signalPercent as percent } from './signal-meter'
 import { foundation } from './foundation'
 import styles from './styles/sensor-screen.css'
 
-const marks = [
-  'M2 9h9q9 0 9 10M2 13h8q5 0 5 6M2 17h5M6 5h8m-2-2 2 2-2 2',
-  'M12 2v10m-4-4 4 4 4-4M4 6l2 3m14-3-2 3M2 16q3-3 6 0t6 0 6 0M3 21q4-2 7 0t7 0',
-  'M2 20q7-13 19-9M3 16q2-7 8-9M6 20q6-6 13-4M5 6h.5M14 4h.5M20 6h.5M12 20h.5M22 14h.5',
-  'M4 12a4 4 0 0 1 1-8 6 6 0 0 1 11 2 4 4 0 1 1 3 7H6M8 16l-2 4m7-4-2 4m7-4-2 4',
-  'M3 9h10a3 3 0 1 0-3-3M2 13h17a2 2 0 1 0-2-2M5 17h8a2 2 0 1 1-2 2',
-  'M12 2h6l-5 8h5L8 22l3-9H6z',
-  'M9 8c4-3 4-6 4-6s8 8 6 14a7 7 0 0 1-14-1q0-4 2-7l1 4zM9 20q-1-3 3-7 4 4 3 7',
-  'M3 5h7v7H3zm10 7h7v7h-7zM6 16h3v3H6zm9-12h4v4h-4z',
-  'M12 22V6m0 11-8-6V7m0 4H2m10 1 7-5V3m0 4h3M12 8 7 3m5 13 5-3',
-  'M12 2C8 8 5 10 5 14a7 7 0 1 0 14 0c0-4-3-6-7-12zM9 15q0 3 3 3',
-  'M12 7a5 5 0 1 0 .1 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2',
-  'M12 3a5 5 0 1 0 .1 0M7 11a5 5 0 1 0 .1 0M17 11a5 5 0 1 0 .1 0',
-  'M4 21q-3-5 1-9t1-9m6 18q-3-5 1-9t1-9m6 18q-3-5 1-9t1-9',
-  'M2 13h5l3-9 4 16 3-7h5',
-  'M12 3a9 9 0 1 0 .1 0M12 3v9l7-5M12 12l-7 5',
-]
 
 const db = (v: number) => v > 0 ? Math.max(-72, 20 * Math.log10(v)) : -72
 const reading = (v: number) => v > 0 ? (db(v) === -72 ? '≤−72' : db(v).toFixed(1)) : '−∞'
-const percent = (v: number) => Math.round(v * 100) + '%'
 const points = 72
 const y = (v: number) => Math.round(-db(v) * 10) / 10
 type Readout = { input: number; trigger: number; level: number; count: number; age: number }
@@ -99,7 +83,7 @@ class SensorScreen extends LitElement {
     return html`<button type="button" class="channel" ?data-hit=${recent} ?data-linked=${active} ?data-quiet=${!!blocked}
       aria-label=${d.name} aria-description=${`${tip} Level ${percent(level)}. Trigger ${percent(pulse)}.`} data-tip=${tip} aria-pressed=${sensorIndex(this.lane) === index}
       @click=${() => this.select(isTrigger(this.lane) ? d.trigger : d.level)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${marks[index]}></path></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${sensorMarks[index]}></path></svg>
       <span>${d.name}</span>
       <svg class="trail" viewBox="0 0 72 72" preserveAspectRatio="none" aria-hidden="true">
         <path d=${history}></path>
@@ -186,7 +170,8 @@ class SensorScreen extends LitElement {
       const hint = (trigger ? 'Pulse on a fresh event.' : 'Follow continuous strength.') + ' Sets the source for new mappings.'
       return html`<button type="button" aria-label=${label} aria-pressed=${lane === this.lane}
         aria-description=${percent((trigger ? last?.trigger : last?.level) ?? 0) + '. ' + hint} data-tip=${hint} @click=${() => this.select(lane)}>
-        <i></i>${label} <strong>${percent((trigger ? last?.trigger : last?.level) ?? 0)}</strong></button>`
+        <i></i>${label} <strong>${percent((trigger ? last?.trigger : last?.level) ?? 0)}</strong>
+        <small>${trigger ? 'Pulse per event' : 'Follow strength'}</small></button>`
     }
     return html`<div class="matrix" role="group" aria-label="Scene sensors">
         ${sceneSensors.map((sensor, k) => isPictureLane(this.lane) === isPictureLane(sensor.level) ? this.strip(sensor, k) : nothing)}

@@ -1,6 +1,7 @@
+import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { defaults } from '../sim/settings'
-import { skipDefaults, skipPatterns, skipRecipes } from '../sim/skipping'
+import { skipDefaults, skipPatterns } from '../sim/skipping'
 import { emit } from './events'
 import { icon } from './icons'
 import { matchesRecipe } from './preset-picker'
@@ -11,7 +12,7 @@ import { ToolControls } from './tool-face'
 import controlStack from './styles/control-stack.css'
 import skipStyles from './styles/skipping.css'
 
-const patterns = skipRecipes.map(({ name, description, options }) => ({ name, description, patch: options }))
+const patterns = appBanks.skip.recipes
 const directions = [
   ['Left', -75],
   ['Straight', 0],
@@ -104,7 +105,7 @@ export class SkipControls extends ToolControls {
       <div class="group">
         ${this.toggle('Auto-skip stones', 'autoSkip', { icon: 'Skip', text: true })}
         <small>Choose a recipe to start throwing. Pause freezes the timer and the stones.</small>
-        <preset-picker ?instant=${!this.inline} subject="Rock skipping" .recipes=${patterns} .settings=${s}>
+        <preset-picker ?instant=${!this.inline} subject="Rock skipping" .bank=${appBanks.skip} .settings=${s}>
           <button
             type="button"
             aria-label="Reset rock skipping"

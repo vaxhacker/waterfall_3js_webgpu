@@ -1,3 +1,4 @@
+import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { live } from 'lit/directives/live.js'
@@ -5,7 +6,7 @@ import { monitorStatus } from './monitor-status'
 import { phraseBars, phraseGap, phrasePan, startingPhrase, type ScriptureFrame } from '../sim/scripture'
 import { composeLine } from '../sim/scripture-cadence'
 import { inTime, scripture, scriptureCadences, scriptureCollections, scriptureLandings, scriptureModes, scriptureNoteNames,
-  scripturePool, scripturePresets, scriptureTimings, timedEchoes } from '../sim/scripture-design'
+  scripturePool, scriptureTimings, timedEchoes } from '../sim/scripture-design'
 import type { Parameter, Settings } from '../sim/settings'
 import { scriptureDelayIdle, scriptureRhythmIdle, scriptureTimingIdle } from './instrument-catalog'
 import { HeldSettings } from './held-value'
@@ -42,7 +43,7 @@ export class ScriptureStudio extends InstrumentPanel {
   /** The reading it was chosen in. */
   private wordIn = -1
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, this.gestures)
   private frame: ScriptureFrame | undefined
   private display?: {
     status: HTMLElement; peak: HTMLElement; time: HTMLElement; head: HTMLElement; speaker: HTMLElement
@@ -68,7 +69,7 @@ export class ScriptureStudio extends InstrumentPanel {
   private get lock() {
     const s = this.settings
     if (!s.audioScripture) return 'Raise Level to hear'
-    return monitorStatus(s, this.running, 'Scripture', 'SCRIPTURE')
+    return monitorStatus(s, this.running, 'Scripture', 'SCRIPTURE', this.outputs)
   }
   private get idle() {
     return scriptureDelayIdle(this.settings)
@@ -199,7 +200,7 @@ export class ScriptureStudio extends InstrumentPanel {
           <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path fill="currentColor" d="M0 0L10 6L0 12Z"/></svg>
           Play selected
         </button>
-        <span>${rows.length} readings</span>
+        <span>${!this.lock && this.outputs.destination === 'stream' ? 'Stream only' : `${rows.length} readings`}</span>
       </div>
     </section>`
   }
@@ -340,7 +341,7 @@ export class ScriptureStudio extends InstrumentPanel {
       <header>
         <h3 aria-label="SCRIPTURE">${initial}CRIPTURE</h3>
         <div class="gilt">${seal}</div>
-        <preset-picker instant compact subject="SCRIPTURE" level="audioScripture" .settings=${this.base ?? s} .recipes=${scripturePresets}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="SCRIPTURE" .settings=${this.base ?? s} .bank=${appBanks.scripture}></preset-picker>
       </header>
       <div class="folio">${this.library()}${this.player()}</div>
       <div class="bank voice">

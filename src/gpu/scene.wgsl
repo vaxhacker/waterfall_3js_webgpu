@@ -226,6 +226,51 @@ struct Varyings {
   @location(5) motion:f32,
 }
 
+// One optional diffuse scan. Project it in metres so different meshes meet
+// at the same grain. Keep the scene's lighting, moss, normals and wet film.
+@group(1) @binding(13) var geologyMap:texture_2d<f32>;
+fn mineral(p:vec3f,normal:vec3f,footprint:f32,base:vec3f)->vec3f{
+  let scale=.38*g.style.z;
+  let q=p*vec3f(scale,-scale,scale);
+  let a=normal*normal;
+  let w=a*a/max(.0001,dot(a,a));
+  let lod=max(0.,log2(max(.0001,footprint*scale*f32(textureDimensions(geologyMap).x))));
+  let rgb=textureSampleLevel(geologyMap,linear,q.zy,lod).rgb*w.x+
+    textureSampleLevel(geologyMap,linear,q.xz,lod).rgb*w.y+
+    textureSampleLevel(geologyMap,linear,q.xy,lod).rgb*w.z;
+  let scan=pow(rgb,vec3f(2.2));
+  let replacement=min(scan/g.geometry.w,vec3f(3.))*(.75*base+.025);
+  return mix(base,replacement,.64*g.cinemaSurface.x*(1.-smoothstep(.025,.12,footprint)));
+}
+
+// The optional scan carries colour only. Estimate small-scale relief from
+// neighbouring grain, using the same planar projections and mip as its dye.
+// A bounded slope prevents a dark stripe becoming a deep crack.
+fn mineralGradient(uv:vec2f,lod:f32,d:f32)->vec2f{
+  let x=vec2f(d,0.);
+  let y=vec2f(0.,d);
+  let dx=textureSampleLevel(geologyMap,linear,uv+x,lod).rgb-textureSampleLevel(geologyMap,linear,uv-x,lod).rgb;
+  let dy=textureSampleLevel(geologyMap,linear,uv+y,lod).rgb-textureSampleLevel(geologyMap,linear,uv-y,lod).rgb;
+  let value=vec3f(.24,.67,.09);
+  return clamp(vec2f(dot(dx,value),dot(dy,value)),vec2f(-.24),vec2f(.24));
+}
+fn mineralNormal(p:vec3f,face:vec3f,n:vec3f,footprint:f32,wet:f32)->vec3f{
+  let gain=g.cinemaSurface.w*g.cinemaSurface.x*g.finishDetail.x*(1.-smoothstep(.006,.042,footprint));
+  if(gain<=0.){return n;}
+  let scale=.38*g.style.z;
+  let q=p*vec3f(scale,-scale,scale);
+  let a=face*face;
+  let w=a*a/max(.0001,dot(a,a));
+  let side=f32(textureDimensions(geologyMap).x);
+  let d=max(1./side,footprint*scale);
+  let lod=log2(d*side);
+  let x=mineralGradient(q.zy,lod,d)*w.x;
+  let y=mineralGradient(q.xz,lod,d)*w.y;
+  let z=mineralGradient(q.xy,lod,d)*w.z;
+  let slope=vec3f(y.x+z.x,-x.y-z.y,x.x+y.y);
+  let tangent=slope-n*dot(n,slope);
+  return normalize(n-tangent*(1.52-.76*sat(wet))*gain);
+}
 fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
   return material(p.zy,layer,lod).rgb*w.x+
     material(p.xz,layer,lod).rgb*w.y+
@@ -315,10 +360,20 @@ fn waterwayPoint(p:vec3f,bank:bool)->vec3f {
   if(!bank&&g.hall.x>0.){y=min(y,y*clamp((g.hall.w-6.51)/2.65,.08,1.));}
   return vec3f(x,bed.z+y,channelZ(x,d)+max(0.,p.z));
 }
+// A continuous world-space offset keeps coincident UV seams together.
+// Each axis stays within the scan culler's 2 cm allowance. Taper at the
+// nominal waterline (y=0). Floods and tides move independently of the rock.
+fn weathered(p:vec3f)->vec3f{
+  if(g.geometry.z==0.){return p;}
+  let beds=dot(p,vec3f(2.7,18.3,-3.8))+sin(p.x*5.1+p.z*4.3);
+  let split=abs(sin(beds))-.5;
+  let chips=sin(p.zxy*vec3f(19.,13.,23.)+p.yzx*9.7);
+  return p+(.017*split+.009*chips)*g.geometry.z*smoothstep(.02,.19,abs(p.y));
+}
 fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   // Most bank vertices are fixed stone. Its position is already final
   // in unwarped space, unless a negative shade marks a river bank.
-  if(v.kind.x==0. && v.kind.y>=0. && g.pattern.x==0. && g.scene.z<2.){return v.p;}
+  if(v.kind.x==0. && v.kind.y>=0. && g.pattern.x==0. && g.scene.z<2.){return weathered(v.p);}
   var p=v.p;
   if((v.kind.x==RELIEF && (u32(g.museum.w)&(1u<<(u32(v.kind.y)>>21u)))==0u) ||
      (v.kind.x==RELIEF_SETTING && (u32(g.museum.w)&8u)==0u)){
@@ -333,6 +388,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   }
   if(v.kind.x==5.15625||v.kind.x==5.1875){return warp(waterwayPoint(p,v.kind.x==5.15625));}
   if(v.kind.y<0.){p=riverBank(p);}
+  if(v.kind.x==0.){p=weathered(p);}
   let kind=floor(v.kind.x);
   if(hasObjects()&&kind==11.){return bambooPoint(v,speed);}
   if(kind>=7.){
@@ -581,6 +637,7 @@ fn modelSurface(p:vec3f,n:vec3f,view:vec3f,base:vec3f,lit:vec3f,tri:vec3f)->vec3
  let wire=.72+.71*cos(g.wire.z+vec3f(0.,-2.0944,2.0944));
  return mix(result,wire,g.wire.x*line*(1.-mist));
 }
+fn millBed()->bool{return g.scene.x>=14.&&g.scene.x<22.;}
 fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f,footprint:f32)->vec4f {
  let uv=vec2f(p.x+.63*p.z,p.y-.27*p.x)*g.style.z;
  let node=fbm(uv*2.3);
@@ -896,21 +953,6 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let strength=sat(wet)*g.stability.z*unresolved*(.22+.78*grazing);
   return min(1.,sqrt(rough*rough+strength*min(.088,.018+.093*variance)));
 }
-// The terrain grid samples vertices at integer coordinates. Keep the
-// repeating material sampler inside the first and last texel centers.
-@group(0) @binding(14) var bankMap:texture_2d<f32>;
-fn bankSkyFill(p:vec3f)->f32 {
-  if(g.bankLight.x<=0.){return g.ambient.x;}
-  let uv=(p.xz-vec2f(0.,g.pool.y))/g.pool.x+.5+g.bankLight.z;
-  let edge=.5-max(abs(uv.x-.5),abs(uv.y-.5));
-  if(edge<=g.bankLight.z){return g.ambient.x;}
-  let sample=textureSampleLevel(bankMap,linear,uv,0.).rg;
-  let height=sample.y*32.-8.;
-  let near=1.-smoothstep(.2+g.bankLight.y,1.6,abs(p.y-height));
-  let amount=sample.x*near*smoothstep(g.bankLight.z,g.bankLight.w,edge);
-  return g.ambient.x*(1.-g.bankLight.x*amount);
-}
-
 // Reuse each bank pipeline for the depth fill and final color. Keep the
 // reflected waterline discard identical before either branch.
 @group(1) @binding(0) var<uniform> bankDepthOnly:u32;
@@ -1060,11 +1102,23 @@ fn bankSkyFill(p:vec3f)->f32 {
       }
     }
     if(hasObjects()&&culm){
-      color=bambooWood(v.local,max(abs(ds.x),abs(dt.x))*g.sampling.x,fine,wet);
-      // A twig shows its whole round section in one pixel.
-      rough=select(.42,.85,v.kind.x>11.005)-.24*wet;
+      color=bambooWood(v.local,max(abs(ds),abs(dt))*g.sampling.x,&n,wet,&rough);
     }else if(hasObjects()&&kind==11&&ribbon){
-      color*=vec3f(1.25,.95,.8);
+      let span=max(abs(ds),abs(dt))*g.sampling.x;
+      let blade=sat((v.local.z-.66)*2.5);
+      let bladeNormal=normalize(v.normal);
+      let face=dot(bladeNormal,view);
+      // Keep the arch in the lighting even when a soft edge faces the camera.
+      n=normalize(mix(n,select(-bladeNormal,bladeNormal,face>0.),.41));
+      let dew=bambooDew(v.local,span,across*sign(ds.x*dt.y-ds.y*dt.x),wet,&n);
+      let underside=1.-smoothstep(-.2,.2,face);
+      color*=mix(vec3f(1.12,.92,.73),vec3f(1.49,1.12,.79),blade);
+      color=mix(color,vec3f(.18,.31,.113),.26*underside);
+      let dry=smoothstep(.91,.995,v.local.x+.049*(blotch-.5))*(1.-smoothstep(.13,.42,blade));
+      color=mix(color,vec3f(.44,.325,.107),dry);
+      color*=1.-.18*wet-.24*dew;
+      rough=.46+.13*underside-.15*wet-.16*dew;
+      translucence=1.27+.31*blade-.41*dew;
     }
     if(hemp&&!flower){color*=g.hempTone.rgb;}
     if(g.scene.x==1.){color=mix(color,bedColor(),0.75);}
@@ -1090,7 +1144,8 @@ fn bankSkyFill(p:vec3f)->f32 {
       let lod=max(0.,log2(max(.0001,1910.*scale*footprint)));
       var w=pow(abs(normalize(v.normal)),vec3f(4.));
       w/=max(0.001,w.x+w.y+w.z);
-      let base=pow(triplanar(q,w,0,lod),vec3f(2.2));
+      var base=pow(triplanar(q,w,0,lod),vec3f(2.2));
+      if(g.geometry.w>0.&&kind==0){base=mineral(p,v.normal,footprint,base);}
       let arm=triplanar(q,w,2,lod);
       var tangent=stoneSlope(q,w,lod);
       let photo=(g.style.x==3.||g.style.x==4.)&&kind==0&&!atLake();
@@ -1117,6 +1172,7 @@ fn bankSkyFill(p:vec3f)->f32 {
       }
       tangent-=n*dot(n,tangent);
       n=normalize(n+tangent*.84*g.finishDetail.x*(1.-.52*smoothstep(3.,6.,lod)));
+      if(kind==0&&g.geometry.w>0.){n=mineralNormal(p,v.normal,n,footprint,wet);}
       let reflectance=base*(bedColor()*5.6+0.21)*mix(vec3f(1.),color/max(.025,dot(color,vec3f(.333))),.11);
       let growth=mossTint*vec3f(.71,.88,.62)*smoothstep(0.18,0.65,base.g+0.21);
       color=mix(color,mix(reflectance,growth,moss*0.83)*arm.r*(1.-wet*0.48),0.8);
@@ -1150,9 +1206,7 @@ fn bankSkyFill(p:vec3f)->f32 {
     }
     if(g.style.w==10.){color=mix(color,vec3f(.61,.5,.37),g.celestial.w*smoothstep(.26,.75,blotch));}
     if(p.y<poolStage() && kind>=0){
-      let flow=p.xz*3.+g.eye.w*0.39;
-      let caustic=abs(fbm(flow)+fbm(flow.yx*1.2-g.eye.w*0.6)-1.);
-      color*=1.+g.river.y*2.6*exp(-caustic*30.);
+      color*=stoneCaustic(p.xz);
     }
   }
   if(!plant&&g.style.w<7.&&g.grove.w>.5&&g.scene.x==0.){
@@ -1171,9 +1225,7 @@ fn bankSkyFill(p:vec3f)->f32 {
     rough=frost.rough;
     snow=frost.snow;
     if(p.y<poolStage()){
-      let flow=p.xz*3.+g.eye.w*.39;
-      let caustic=abs(fbm(flow)+fbm(flow.yx*1.2-g.eye.w*.6)-1.);
-      color*=1.+g.river.y*2.6*exp(-caustic*30.);
+      color*=stoneCaustic(p.xz);
     }
   }else{
     snow=unmelted(p)*smoothstep(.59,.91,n.y*.47+blotch*.65+g.ice.z*.54-.18)*g.ice.z*smoothstep(-.01,.34,p.y);
@@ -1261,9 +1313,12 @@ fn bankSkyFill(p:vec3f)->f32 {
     color=guildPaint(color,p,plant);
   }
   rough=clamp(rough+g.finish.w,.06,1.);
-  if(!plant&&!fixture&&g.scene.x>=14.&&kind!=6){
+  if(!plant&&!fixture&&millBed()&&kind!=6){
     let skin=millSurface(p,normalize(v.normal),n,wet,footprint);
     color=skin.color;rough=skin.rough;n=skin.n;metallic=skin.metal;
+  }else if(!plant&&!fixture&&g.scene.x>=22.&&kind!=6){
+    let skin=mineralSkin(p,normalize(v.normal),n,view,color,wet,footprint);
+    color=skin.color;rough=skin.rough;n=skin.normal;metallic=.035;
   }else if(!plant&&!fixture&&g.scene.x>=6.&&kind!=6){
     let finish=stoneFinish(p,color,view,n,footprint);
     color=finish.rgb;rough=clamp(finish.a+g.finish.w,.06,1.);
@@ -1384,7 +1439,8 @@ fn bankSkyFill(p:vec3f)->f32 {
   let l=shadow(p+select(normalize(v.normal),n,ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned*sprayTransmission(p);
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant&&!culm);
   var skyFill=g.ambient.x;
-  if(kind==0||plant){skyFill=bankSkyFill(p);}
+  // Two-sided leaves keep the same sky direction from either camera.
+  if(kind==0||plant){skyFill=bankSkyFill(p,select(n,normalize(v.normal),plant));}
   let ambient=skyFill*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
   // Integrate normal variance over the screen footprint. Bound the added
   // roughness so glints on wet rock soften without erasing the material.
@@ -1434,6 +1490,10 @@ fn bankSkyFill(p:vec3f)->f32 {
     let fill=reflectedLight*warmth*mix(1.,.45+.55*l,g.bounce.w);
     lit=color*lightColor()*fill*0.38+rim*skyTint()*0.026+color*(ambient*(1.-.1*g.bounce.w)+lightColor()*(light*l*0.34*(1.+.85*g.bounce.w)))+lightColor()*l*spec*0.74*(1.+.4*g.bounce.w);
     lit+=washLight;
+    if(g.cinemaSurface.y>0.&&kind==0&&wet>0.){
+      let opening=sat(columnWeight(p))*sat(wet)*(1.-snow);
+      lit+=solarColor()*opening*l*(.085*light*color+.26*spec);
+    }
     if(!plant&&!fixture){lit+=color*lightColor()*l*bankCaustic(p,n);}
     if(atLake()&&cliff){lit+=color*lakeSun(light,l,fill,n.y);}
     if(!plant&&(!atStation||finish!=4)){
@@ -1644,7 +1704,7 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
     let moved=rimRoot(base);
     p=mix(base,p,sat(1.+moved.y))+moved;
     *speed=sample.w*abs(amount);
-  }
+  }else{p=weathered(p);}
   return warp(p);
 }
 fn scanVertex(v:Geometry,i:Instance)->Scan{
@@ -1710,7 +1770,7 @@ fn leafEdge(v:Scan)->ZonePixel {
   if(a<=low || a>=coreOpacity()){discard;}
   let view=normalize(g.eye.xyz-v.p);
   let n=normalize(v.n)*select(-1.,1.,dot(v.n,view)>0.);
-  let sky=bankSkyFill(v.p)*skyTint()*(.25+.42*(.48+.38*n.y))*(.42+.58*g.droplet.w);
+  let sky=bankSkyFill(v.p,normalize(v.n))*skyTint()*(.25+.42*(.48+.38*n.y))*(.42+.58*g.droplet.w);
   let direct=lightColor()*(sat(dot(n,g.sun.xyz))*.32+leafGlint(n,view))*shadow(v.p+n*.006);
   let pigment=mix(vec3f(.815,.99,.57),vec3f(2.7,.42,.22),smoothstep(.44,.94,g.grove.z));
   let c=pow(tex.rgb,vec3f(2.2))*v.data.z*pigment*(sky+direct);
@@ -1788,10 +1848,12 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     rough=frost.rough;
     snow=frost.snow;
   }else{
+    if(g.geometry.w>0.){albedo=mineral(p,v.n,footprint,albedo);}
     let tangent=material(v.uv,min(id+1,6),lod).rgb*2.-1.;
     let microRelief=1.+.55*g.geometry.y*(1.-smoothstep(.001,.014,footprint));
     let bump=vec3f(tangent.xy*g.finishDetail.x*microRelief*(1.-.58*smoothstep(3.,6.,lod)),tangent.z);
     n=surfaceNormal(dx,dy,ds,dt,normalize(v.n),bump);
+    if(g.geometry.w>0.){n=mineralNormal(p,v.n,n,footprint,wet);}
     if(sillRock){lipWet=sillFilm(p,broad,fine,footprint).x;}
     wet=max(wet,max(lipWet,shelfFilm(p,fine,footprint)));
     rough=mix(.76,.23,wet);
@@ -1877,9 +1939,12 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   }
   rough=clamp(rough+g.finish.w,.06,1.);
   var millMetal=0.;
-  if(!plant&&g.scene.x>=14.){
+  if(!plant&&millBed()){
     let skin=millSurface(p,normalize(v.n),n,wet,footprint);
     albedo=skin.color;rough=skin.rough;n=skin.n;millMetal=skin.metal;
+  }else if(!plant&&g.scene.x>=22.){
+    let skin=mineralSkin(p,normalize(v.n),n,view,albedo,wet,footprint);
+    albedo=skin.color*mix(1.,relief,.25);rough=skin.rough;n=skin.normal;
   }else if(!plant&&g.scene.x>=6.){
     let finish=stoneFinish(p,albedo,view,n,footprint);
     albedo=finish.rgb*relief;rough=clamp(finish.a+g.finish.w,.06,1.);
@@ -1939,7 +2004,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   let shade=shadow(p+normalize(v.n)*mix(.012,.004,g.stability.w))*sprayTransmission(p);
   let nl=sat(dot(n,g.sun.xyz));
   let hemi=.48+.38*n.y;
-  let skyLight=bankSkyFill(p)*skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
+  let skyLight=bankSkyFill(p,select(n,normalize(v.n),plant))*skyTint()*(.25+.42*hemi)*(.42+.58*g.droplet.w);
   let leafLight=select(vec3f(0.),leafGlint(n,view),plant);
   if(!glacier){albedo=mix(albedo,vec3f(.76,.85,.92),snow);}
   let variance=(dot(dpdx(n),dpdx(n))+dot(dpdy(n),dpdy(n)))*g.sampling.x*g.sampling.x;
@@ -1959,6 +2024,16 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
       let dir=reflect(-view,n);
       let fresnel=schlick(.04,sat(dot(n,view)));
       c+=environment(dir,rough)*fresnel*(.035+.63*wet+.33*film)*sat(dir.y+.25);
+      // The dark side of a wet boulder faces the pool. Its broad lower
+      // reflection falls away with height and breaks over bare grains.
+      if(g.cinemaSurface.w>0.&&g.scene.x==0.&&p.y>poolStage()){
+        let height=p.y-poolStage();
+        let coat=sat(max(wet,film))*(1.-snow)*exp(-1.4*height);
+        let facing=smoothstep(-.04,.72,-dir.y);
+        let water=poolTint(poolPigment(finishTint()));
+        let radiance=water*(skyLight+.09*shade*lightColor());
+        c+=g.cinemaSurface.w*coat*facing*min(.47,fresnel)*radiance*(.42+.87*fine);
+      }
       // Below the horizon the wet flanks reflect the moving whitewater.
       // Use the same source as the sheet, and leave dry faces alone.
       if(lipWet>0.){

@@ -1,8 +1,9 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { inMood, moodOf, moodStep } from '../sim/mood-design'
 import { busAudible } from '../sim/mixer'
-import { steelDegree, steelName, steelPitch, steelPresets, steelStroke } from '../sim/steel-pan-design'
+import { steelDegree, steelName, steelPitch, steelStroke } from '../sim/steel-pan-design'
 import { StrikePanel } from './strike-panel'
 import { bowl, fieldAt, noteField, notes, playingTip } from './steel-bowl'
 import { VisibleMeter } from './visible-meter'
@@ -229,8 +230,9 @@ export class SteelPan extends StrikePanel {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
     if (!s.audioSteel) return 'Raise Level to play'
-    if (!s.audioLevel) return 'Master volume at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason('Master volume at zero')
     if (!busAudible(s, 'Steel')) return s.audioMixSteelMute >= 0.5 ? 'Steel pan muted' : 'Another strip soloed'
+    if (this.outputs.notice) return this.outputs.notice
     return Math.round(s.audioSteelHits) ? 'Rhythm on' : s.routes.audioSteelStrike ? 'Strike mapped' : 'Play by hand'
   }
 
@@ -277,7 +279,7 @@ export class SteelPan extends StrikePanel {
           </svg>
           <strong>Tenor</strong><i></i><span>${low} – ${high}</span>
         </div>
-        <preset-picker instant compact .recipes=${steelPresets} .settings=${s} subject="Steel pan" level="audioSteel"></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact .bank=${appBanks.steel} .settings=${s} subject="Steel pan"></preset-picker>
         <div class="display">
           <div class="last" data-tip="Pitch and target frequency of the last strike or the selected note. Each inner ring sounds an octave higher.">
             <b class="pitch"></b><span class="hz"></span>

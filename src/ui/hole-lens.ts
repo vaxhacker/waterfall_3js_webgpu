@@ -1,20 +1,14 @@
-import { deviceKeys, type TrackId } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
 import { drawHole } from './hole-sky'
-import { clamp, MotionPad, tenth } from './motion-pad'
+import { InsertPad } from './insert-pad'
+import { clamp, tenth } from './motion-pad'
 
 const span = Math.log(240)
 const xTravel = .48, yTravel = .36
 
 /** Position encodes the live values. Start a grab relative to the saved
  * values so merely touching the display cannot overwrite automation. */
-class HoleLens extends MotionPad {
-  static override properties = {
-    track: {}, active: { type: Boolean }, sample: { attribute: false },
-  }
-  declare track: TrackId
-  declare active: boolean
-  declare sample: () => Float32Array | undefined
+class HoleLens extends InsertPad {
   protected readonly label = 'BLKH0LE singularity'
   protected readonly help = 'Drag right for longer decay, up for more wet sound. Arrow keys adjust the same controls. Hold Shift for fine steps.'
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -30,12 +24,11 @@ class HoleLens extends MotionPad {
     super.disconnectedCallback()
   }
 
-  protected override watch() { return this.active }
   protected override draw(c: CanvasRenderingContext2D, w: number, h: number, dirty: boolean) {
-    const values = this.active ? this.sample() : undefined
+    const values = this.values
     if (!dirty && this.reduced.matches) return
-    const s = this.live ?? this.settings
-    const k = deviceKeys(this.track)
+    const s = this.shown
+    const k = this.keys
     const decay = s[k.audioHoleDecay], mix = s[k.audioHoleMix]
     const dx = Math.log(decay) / span - .5
     const dy = .5 - mix / 100
@@ -50,7 +43,7 @@ class HoleLens extends MotionPad {
 
   protected override drag(x: number, y: number, w: number, h: number) {
     const id = this.track
-    const { audioHoleDecay: decay, audioHoleMix: mix } = deviceKeys(id)
+    const { audioHoleDecay: decay, audioHoleMix: mix } = this.keys
     const startDecay = this.settings[decay], startMix = this.settings[mix]
     return (px: number, py: number) => {
       if (id !== this.track) return
@@ -64,7 +57,7 @@ class HoleLens extends MotionPad {
   }
 
   protected override nudge(dx: number, dy: number) {
-    const { audioHoleDecay: decay, audioHoleMix: mix } = deviceKeys(this.track)
+    const { audioHoleDecay: decay, audioHoleMix: mix } = this.keys
     return dx ? { [decay]: tenth(clamp(this.settings[decay] + dx, 1, 240)) }
       : { [mix]: clamp(this.settings[mix] + (Math.abs(dy) < 1 ? Math.sign(dy) : dy * 5), 0, 100) }
   }

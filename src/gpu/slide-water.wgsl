@@ -235,8 +235,8 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
 @fragment fn slideFS(v:SlideWater)->ZonePixel {return slideLook(v,vec2f(-.10,.0));}
 // The pool paints over water that hangs in front of it, because a clear sheet
 // leaves no depth. This lays that water on again, only where the pool did so:
-// over solid things under water, and where its tag has a part for foam, see
-// waterTag in pool.wgsl. Dry stone has the tag 1. Foam at the foot stays in front.
+// over submerged solids and wherever the tag carries foam or reflection
+// coverage. See waterTag in pool.wgsl. Dry stone has the tag 1. Foam at the foot stays in front.
 @group(1) @binding(0) var poolPicture:texture_2d<f32>;
 @group(1) @binding(1) var solidDepth:texture_depth_2d;
 @fragment fn slideOverFS(v:SlideWater)->ZonePixel {

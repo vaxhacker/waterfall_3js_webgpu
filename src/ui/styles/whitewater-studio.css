@@ -175,3 +175,14 @@ maker-mark {
 @media (forced-colors: active) {
   .face { forced-color-adjust: none; }
 }
+.cinematic {
+  background: #111921;
+  border: 1px solid #43505a;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font: 600 12px/1.25 system-ui, sans-serif;
+  color: var(--aqua);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cinematic:hover { border-color: currentColor; }

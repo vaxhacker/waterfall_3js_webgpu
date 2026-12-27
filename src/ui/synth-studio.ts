@@ -1,19 +1,18 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { busAudible } from '../sim/mixer'
-import { synthPatterns, synthPresets, synthReader, synthTrigger } from '../sim/sequencer'
+import { synthAdvice, synthPatterns, synthReader, synthTrigger } from '../sim/sequencer'
+import { bassWaveIndex, bassWaves } from '../sim/bass-waves'
+import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
+import { RotaryDrag } from './rotary'
 import { VisibleMeter } from './visible-meter'
 import { phraseGraphic, stepLights } from './synth-phrase'
 import styles from './styles/synth-studio.css'
 
-const preserve = ['audioSynth'] as const
-const presetTip = 'Recall the Synth sound and matching notes together. Keep a level you set and the mixer settings. Use Synth pattern for notes alone.'
+const presetTip = 'Recall the Synth sound and matching notes together. Keep the bass wave, a level you set and the mixer settings. Use Synth pattern for notes alone.'
 const names = synthPatterns.map(({ name }, i) => `${i} · ${name}`)
-const programs = Object.entries(synthPresets).map(([name, patch]) => ({
-  name, patch, group: synthPatterns[patch.audioSynthPattern]?.acid ? 'Acid generator' : 'Bass and keys',
-})).sort((a, b) => a.group.localeCompare(b.group))
-
 // The mascot watches the sounding step. Its eyes stay still when paused
 // and for users who prefer reduced motion.
 const mascot = html`<svg viewBox="0 0 88 68" aria-hidden="true" class="frog">
@@ -59,7 +58,7 @@ export class SynthStudio extends InstrumentPanel {
   private get blocked() {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (!busAudible(s, 'Synth')) return s.audioMixSynthMute >= 0.5 ? 'Synth muted' : 'Another strip soloed'
     if (!s.audioSynth && !synthTrigger(s)) return 'Raise Synth level'
     if (Math.max(s.audioMixSynthDry, s.audioMixSynthTapeA, s.audioMixSynthTapeB) <= -60)
@@ -88,6 +87,52 @@ export class SynthStudio extends InstrumentPanel {
     eyes.style.transform = `translateX(${step < 0 ? 0 : (step - 15.5) * 0.15}px)`
   }
 
+  private readonly waveDrag = new RotaryDrag()
+  private readonly held = new HeldSettings(this)
+
+  private waveDial(soft: boolean) {
+    const key = 'audioSynthWave'
+    const index = bassWaveIndex(this.held.value(key, this.settings[key]))
+    const wave = bassWaves[index] ?? bassWaves[0]
+    const label = (i: number) => soft && i === 0 ? 'TRI' : bassWaves[i]?.label
+    const source = soft && index === 0 ? 'Triangle' : wave.source
+    const card = 'harmonics' in wave
+    const description = `${card ? 'Legowelt sample card' : 'Internal'} · ${source}`
+    const angle = (i: number) => `--turn:${i * 50 - 125}deg`
+    const set = (i: number) => {
+      this.held.move(key, i)
+      this.tune({ [key]: i })
+    }
+    return html`<section class="wave" aria-label="Bass oscillator">
+      <div class="wave-dial">
+        ${bassWaves.map((stop, i) => html`<button type="button" style=${angle(i)}
+          aria-pressed=${index === i} data-tip=${soft && !i ? 'Triangle' : stop.source}
+          @click=${() => set(i)}><span>${label(i)}</span></button>`)}
+        <div class="wave-knob" style=${angle(index)}>
+          <input type="range" aria-label="Bass wave" min="0" max=${bassWaves.length - 1} step="1"
+            data-setting=${key} aria-valuetext=${`${label(index)} · ${description}`}
+            data-tip=${synthAdvice.audioSynthWave} aria-description=${synthAdvice.audioSynthWave}
+            .value=${String(index)} @input=${(e: Event) => set((e.target as HTMLInputElement).valueAsNumber)}
+            @keydown=${(e: KeyboardEvent) => this.held.key(e, key, index)}
+            @blur=${() => this.held.end(key)}
+            @pointerdown=${(e: PointerEvent) => {
+              this.held.press(e, key, index)
+              this.waveDrag.start(e, index)
+            }}
+            @pointermove=${(e: PointerEvent) => this.waveDrag.move(e)}
+            @lostpointercapture=${() => this.waveDrag.end()}
+            @wheel=${(e: WheelEvent) => this.waveDrag.wheel(e)}>
+        </div>
+        <strong>Bass wave</strong>
+      </div>
+      <div class="wave-source" ?data-card=${card} data-tip=${description}>
+        <span>${card ? 'Sample card' : 'Internal'}</span>
+        <b>${card ? 'Legowelt' : source}</b>
+      </div>
+      ${this.routing(key, 'Bass wave')}
+    </section>`
+  }
+
   protected override render() {
     const s = this.settings, phrase = this.phrase(s)
     const triggered = !!synthTrigger(s)
@@ -99,9 +144,8 @@ export class SynthStudio extends InstrumentPanel {
           <div class="mark">${mascot}<strong><em>Tiny</em> Acid</strong></div>
           <span class="status" ?data-ready=${!blocked}>${blocked || (triggered ? 'Next impact advances bass' : 'Two-bar loop')}</span>
           <div class="program">
-            <preset-picker instant compact subject="Synth" level="audioSynth" .settings=${s} .recipes=${programs}
-              .preserve=${preserve} .hint=${presetTip}></preset-picker>
-            <span class="purpose" data-tip=${presetTip}>Sound and notes · keeps your level</span>
+            <preset-picker .scene=${this.scene} instant compact subject="Synth" .settings=${s} .bank=${appBanks.synth} .hint=${presetTip}></preset-picker>
+            <span class="purpose" data-tip=${presetTip}>Sound and notes · keeps wave and level</span>
           </div>
         </header>
         <div class="rack">
@@ -146,6 +190,7 @@ export class SynthStudio extends InstrumentPanel {
           <div class="keys">${this.dial('audioSynthKeys', 'Upper keys')}</div>
         </section>
         <section class="variation" aria-label="Pattern and bass generator">
+          ${this.waveDial(!!phrase.soft && !triggered)}
           <div class="phrase">
             ${this.indexed('audioSynthPattern', 'Synth pattern', names)}
             <span class="purpose">Notes only · next ${triggered ? 'impact' : 'attack'}</span>

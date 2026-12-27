@@ -1,5 +1,7 @@
+import { appBanks } from './app-banks'
+import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
-import { worldEditions, worldFinishes, webRecipes, webWorld } from '../sim/vr-world'
+import { worldEditions, worldFinishes } from '../sim/vr-world'
 import type { Settings } from '../sim/settings'
 import { advice } from './advice'
 import { sliderLabel } from './catalog'
@@ -43,23 +45,15 @@ export class WrldsStudio extends SettingsPanel {
   /** The setting last used or focused. Its mapping sits in the status line. */
   private declare touched: WorldKey | undefined
   private declare narrow: boolean
-  private readonly fit = new ResizeObserver(([entry]) => {
-    if (entry?.contentRect.width) this.narrow = entry.contentRect.width < 585
-  })
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => {
+      if (entry?.contentRect.width) this.narrow = entry.contentRect.width < 585
+    })
     this.picked = 'mill'
     this.tab = 'Materials'
     this.narrow = false
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.fit.observe(this)
-  }
-  override disconnectedCallback() {
-    this.fit.disconnect()
-    super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
@@ -161,7 +155,7 @@ export class WrldsStudio extends SettingsPanel {
       </div>` : nothing}
       ${keys.map(key => html`<flow-slider class=${hues.has(key) ? 'hue' : ''} .param=${key} .label=${sliderLabel(key)}
         .compact=${true} .direct=${true} .mask=${0} .value=${this.settings[key]}></flow-slider>`)}
-      <preset-picker instant .recipes=${webRecipes} .base=${webWorld.defaults} .settings=${this.settings} subject="VRML worlds"></preset-picker>
+      <preset-picker instant .bank=${appBanks.wrlds} .settings=${this.settings} subject="VRML worlds"></preset-picker>
     </div>`
   }
   private status() {

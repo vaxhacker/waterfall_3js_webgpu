@@ -1,8 +1,8 @@
+import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { riverFlow, riverVelocity } from '../sim/environment'
 import { emit, SettingsPanel } from './fields'
 import './preset-picker'
-import { riverRecipes } from './river-settings'
 import controlStack from './styles/control-stack.css'
 import riverStyles from './styles/river.css'
 
@@ -20,7 +20,7 @@ export class RiverControls extends SettingsPanel {
       <small>Applying a profile enables the river and links its flow to the waterfall. River view moves the camera.</small>
       <preset-picker
         subject="River"
-        .recipes=${riverRecipes}
+        .bank=${appBanks.river}
         .settings=${s}
       ></preset-picker>
       <small class="reading"

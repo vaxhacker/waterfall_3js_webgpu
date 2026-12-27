@@ -112,7 +112,7 @@ class InfinityLooper extends InstrumentPanel {
     const rate = loopRate(s.audioInfinitySpeed)
     const speed = Math.round(s.audioInfinitySpeed)
     const start = loopStart(this.held.value('audioInfinityStart', s.audioInfinityStart))
-    const status = monitorStatus(s, this.running, 'Infinity', '∞') || (s.audioInfinity ? 'Sync' : 'Level 0')
+    const status = monitorStatus(s, this.running, 'Infinity', '∞', this.outputs) || (s.audioInfinity ? 'Sync' : 'Level 0')
     return html`<article aria-label="Infinity break looper">
       <header>
         ${infinitySticker}<h2>Break Looper</h2>
@@ -153,7 +153,7 @@ class InfinityLooper extends InstrumentPanel {
       <div class="pads" role="group" aria-label="Infinity loop" data-setting="audioInfinityLoop">
         ${loops.map((name,i)=>html`<button type="button" aria-label=${name} aria-pressed=${selected===i}
           aria-description=${infinity.advice.audioInfinityLoop} data-tip=${infinity.advice.audioInfinityLoop}
-          @click=${()=>{if(selected!==i||silent(this.own,'audioInfinity'))this.editOwn(arrive(this.own, 'audioInfinity', name, { audioInfinityLoop: i }))}}>
+          @click=${()=>{if(selected!==i||silent(this.own,'audioInfinity'))this.editOwn(arrive(this.own, 'audioInfinity', name, { audioInfinityLoop: i }, undefined, this.scene))}}>
           <strong>${ordinal(i)}</strong><span>${name}</span></button>`)}
       </div>
       <div class="speed" role="group" aria-label="Infinity speed" data-setting="audioInfinitySpeed">

@@ -1,3 +1,5 @@
+import { strandlineScenes } from './strandline-tour'
+import { scenes as rockhoundScenes } from './rockhound-tour'
 import { scenes as waterwayScenes } from './waterway-tour'
 import { betweenTwoSeconds, heldWater } from './zero-tour'
 import { everythingUnder, underCues } from './abyss-tour'
@@ -83,6 +85,9 @@ export interface ReelCue extends SlideOptions {
 export interface Reel {
   name: string
   scenes: ReelScene[]
+  /** Keep these scenes in the gallery after retiring their tour.
+   * Old tour bookmarks open the named tour instead. */
+  tourRedirect?: string
   cues?: ReelCue[]
 }
 
@@ -91,13 +96,13 @@ export const reels: Reel[] = [
   { name: 'Committees of Manitoba', scenes: manitoba },
   { name: 'The Orchard Above the Storm', scenes: orchard },
   { name: 'Hotline Broward County', scenes: broward },
-  { name: 'Minimalist', scenes: miniatures },
-  { name: 'In the Light', scenes: lightStudy },
-  { name: 'After Hours', scenes: afterHours },
+  { name: 'Minimalist', scenes: miniatures, tourRedirect: 'The Quiet Brush' },
+  { name: 'In the Light', scenes: lightStudy, tourRedirect: 'After Rain' },
+  { name: 'After Hours', scenes: afterHours, tourRedirect: 'Midnight desktop' },
   { name: 'Other Frequencies', scenes: frequencies },
   { name: 'Divine Moment of Truth', scenes: truth },
   { name: 'Into K-Space', scenes: kSpace },
-  { name: 'Moonfall', scenes: moonfall },
+  { name: 'Moonfall', scenes: moonfall, tourRedirect: 'After dark' },
   { name: 'Cloud Terraces', scenes: terracedFalls },
   { name: 'The Grand Tour', scenes: orbitTour },
   { name: 'Neon Runoff', scenes: foundryTour },
@@ -109,7 +114,7 @@ export const reels: Reel[] = [
   { name: 'The Quiet Brush', scenes: quietBrush },
   { name: 'Light in Transit', scenes: lightTour },
   { name: 'Disk Two', scenes: retroTour },
-  { name: 'Headwaters', scenes: headwaters },
+  { name: 'Headwaters', scenes: headwaters, tourRedirect: 'Water study' },
   { name: 'Sugar House', scenes: sugarHouse },
   { name: 'The Last Starwood', scenes: starwood },
   { name: 'Worlds on a Wire', scenes: webTour },
@@ -117,7 +122,7 @@ export const reels: Reel[] = [
   { name: 'Julia After Rain', scenes: juliaStudy },
   { name: 'Second Shift', scenes: secondShift },
   { name: 'Sound into Light', scenes: soundIntoLight },
-  { name: 'Inside the Drop', scenes: insideTheDrop },
+  { name: 'Inside the Drop', scenes: insideTheDrop, tourRedirect: 'Sugar House' },
   { name: 'Weightless Records', scenes: sleeves },
   { name: 'After Rain', scenes: afterRain },
   { name: 'The Rain Camera', scenes: rainCamera },
@@ -151,4 +156,6 @@ export const reels: Reel[] = [
   { name: 'Count Until It Lands', scenes: countScenes, cues: countCues },
   { name: 'Synesthesia', scenes: synesthesiaScenes },
   { name: 'Follow the Water', scenes: waterwayScenes },
+  { name: 'The River Collects Rocks', scenes: rockhoundScenes },
+  { name: 'Where the Tide Turns', scenes: strandlineScenes },
 ]

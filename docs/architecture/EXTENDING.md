@@ -49,16 +49,13 @@ Put it under `choices` in its group. For older settings outside a group the list
 
 ## An app
 
-An app is one Lit element that gets settings and sends `tune` with a partial patch. Describe it with [`defineApp`](../../src/ui/app-definition.ts), as [opium-app.ts](../../src/ui/opium-app.ts) does: title, place in the menu, settings, search words, drawing, note, light, and in `needs` what its window has to be given.
+Describe an instrument with [`defineApp`](../../src/ui/app-definition.ts). Start with [OPIUM](../../src/ui/opium-app.ts). The definition supplies the catalog, menu, search terms, icon, setting ownership, notes, activity light and editor tag.
 
-| File | What | If forgotten |
-| --- | --- | --- |
-| [apps.ts](../../src/ui/apps.ts) | Add the definition | The app does not exist |
-| [instrument-studios.ts](../../src/ui/instrument-studios.ts) | Import the element | A test fails |
-| [app-windows.mjs](../../tests/app-windows.mjs) | The browser test that opens every app | A test fails |
-| [main.ts](../../src/main.ts) and [instrument-view.ts](../../src/ui/instrument-view.ts) | Only for something that `needs` does not offer yet | Does not compile |
+1. Add the definition to its group, such as [water-apps.ts](../../src/ui/water-apps.ts). [apps.ts](../../src/ui/apps.ts) collects the groups. Position within a heading sets the launcher order.
+2. Import the Lit element in [instrument-studios.ts](../../src/ui/instrument-studios.ts). Keep element imports out of the definitions so the launcher can load before the editors.
+3. Include the window in [app-windows.mjs](../../tests/app-windows.mjs). Run `node tests/app-definitions.test.mjs` and `npm run test:browser -- --toolbar`. Check both the preview and the open window.
 
-Older apps are still spread over instrument-catalog, app-directory, app-notes, app-activity and instrument-view. Each can move to a definition by itself.
+Declare the inputs the editor reads in `needs`. For example, `['live', 'running', 'watchVideo']` supplies moving values, playback state and a preview feed. Use `windowRig`, `windowLive` or `windowRunning` when a preview should leave the camera alone or hold still. [AppHost](../../src/ui/app-host.ts) supplies the scene and services. [InstrumentView](../../src/ui/instrument-view.ts) binds the declared inputs. Sound instruments share a transport and meters. Editors with their own services, such as the Lisp host or the lazy encyclopedia, have dedicated bindings there.
 
 Things to know:
 
@@ -67,7 +64,13 @@ Things to know:
 - H and a presented tour hide a window without disconnecting it. Stop work and close readers when the window is out of sight, not only in `disconnectedCallback`.
 - Draw meters through [`VisibleMeter`](../../src/ui/visible-meter.ts). It stops while the window is folded, covered or hidden.
 - Import `emit` from [events.ts](../../src/ui/events.ts), not from `fields`, which brings the whole settings catalog.
-- The catalog must not import an element, or every app loads with the first screen.
+
+### Reusing controls
+
+- Use a Lit template for controls that share their owner's labels, focus order, styles and event handlers. [Select fields](../../src/ui/select-field.ts), [toggle buttons](../../src/ui/toggle-button.ts), [sequence controls](../../src/ui/sequence-controls.ts) and the [sortable grid](../../src/ui/record-grid.ts) keep native elements in that shadow root. Pass current values and callbacks. The editor decides what an edit changes.
+- Use a controller when the same behavior needs to follow different elements. Install [observeSize](../../src/ui/observe-size.ts) or [videoPreview](../../src/ui/video-preview.ts) once in the constructor. Both follow a replaced target and reconnect when Lit restores a cached window.
+- Use a Lit element when a control owns state, interaction or a drawing of its own. For a drawn slider, extend [SettingHandle](../../src/ui/setting-handle.ts) and supply the artwork and gesture mapping. The base handles keyboard steps, accessible values and pointer events.
+- Test shared behavior in [shared-controls.test.mjs](../../tests/shared-controls.test.mjs) and the actual interaction in a browser. Include a narrow window and a return to a cached editor.
 
 ## An instrument
 
@@ -91,6 +94,17 @@ An effect that goes on every strip is the most expensive thing to add: about 40 
 The sound part has a short way. Write a kernel with `process`, `update` and `meter`, and give it to [strip-worklet.ts](../../src/sim/strip-worklet.ts), as [fumarole.ts](../../src/sim/fumarole.ts) does. It loads the worklet when the effect is first heard, lets the dry sound pass until then and closes it again. Add the name to `laterEffects` in [later-settings.ts](../../src/sim/later-settings.ts), or every saved scene grows. For an effect that keeps time, [score-beat.ts](../../src/sim/score-beat.ts) knows where the bar is.
 
 Master's effects come after the volume. An effect whose sound depends on the level has to read `loudness`, which [insert-path.ts](../../src/sim/insert-path.ts) gives to its update: divide by it before the work and multiply after it, or the volume knob changes the sound too. On every other strip it is 1.
+
+The SPACEDUB and Comb processors use `volumeStripProcessor` in [strip-worklet.ts](../../src/sim/strip-worklet.ts) to follow that gain. Give it a frame with `loudness`. The wrapper keeps the delay memory at a reference level and applies the fader on the way out. Use it only for a processor that needs this compensation and does not already handle it.
+
+### Reuse the mixer controls
+
+Start with [Gate](../../src/ui/gate-device.ts) for a metered panel or [the color effects](../../src/ui/color-device.ts) for a simple one.
+
+- Extend [InsertDevice](../../src/ui/insert-device.ts) with the effect's key type. Supply the dial design and the power key. `strip` uses the existing power, preset and modulation elements. Keep presets in a stable object so each track can reuse its own bank.
+- `knobs`, `choice`, `latch` and `pictures` resolve local keys on the selected track. `model` adds the illustrated [face picker](../../src/ui/face-picker.ts). See [the tape menus](../../src/ui/space-menu.ts) for an example that draws from the same data as the worklet. Browsing is silent, and the picker writes only on selection.
+- For worklet meters, extend [MeteredInsert](../../src/ui/insert-status.ts) and supply `unit`. Pass `sample` to an [InsertPad](../../src/ui/insert-pad.ts). Draw from `shown` for live modulation and drag from `settings` to edit the saved values.
+- Check the panel on two tracks. Recall a sound with bypass on, then move the strip and check its settings and mapping destinations. [The rack checks](../../tests/rack-ui.mjs) exercise the shared SPACEDUB and Comb panel.
 
 ## A thing in the scene
 

@@ -1,3 +1,4 @@
+import { rackActive, rackVoices } from './video-rack'
 import { searchEntry, searchQuery } from './library-search'
 export { searchEntry, searchQuery, searchTags, tagKey, toggleTag } from './library-search'
 import { blendNames, hasMixture } from './liquid-mix'
@@ -275,6 +276,7 @@ export function settingTags(s: Settings) {
     if (s.orbitFold > 0.95 && s.orbitPlane > 0.95) add('burning ship')
     if (s.orbitCubic > 0) add('cubic')
   }
+  if (rackActive(s)) add('VideoRack', 'analog', 'Eurorack', rackVoices[Math.round(s.rackVoice)]![0])
   if (s.glitch && !s.bashBypass) add('glitch', 'video damage', 'bash')
   if (s.neonRidge || s.neonStone || s.neonFall || s.neonPool || s.neonSun || (s.palms && s.neonPalm))
     add('neon contours', 'synthwave')
@@ -332,7 +334,7 @@ export function settingTags(s: Settings) {
     s.sky === 'Nebula'
   if (surreal) add('surreal', 'mind bending', 'abstract')
   else if (s.look === 'Ultra photorealistic' || s.look === 'Photorealistic') {
-    if (s.liquid === 'Water' && !hasMixture(s) && !s.planet && (!s.glitch || s.bashBypass) && !displayActive(s))
+    if (s.liquid === 'Water' && !hasMixture(s) && !s.planet && (!s.glitch || s.bashBypass) && !rackActive(s) && !displayActive(s))
       add('realism', 'realistic', 'hyperrealistic', 'hyper realistic')
   }
   return tags

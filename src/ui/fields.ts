@@ -1,3 +1,4 @@
+import { selectField } from './select-field'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
 import { concealed, onceShown } from './concealed'
@@ -126,7 +127,8 @@ export class FlowSlider extends ParameterRoutes {
     const log = logarithmicDial(this.param)
     const pct = log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
     const digits = String(fine).split('.')[1]?.length ?? 0
-    const words = (amount: number) => amount.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
+    const words = (amount: number) => amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
+      ? 'Linked' : amount.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
     const display = this.text ?? words(value)
     const live = this.live === undefined || this.hand.value !== undefined ? undefined : words(this.live)
     const set = (event: Event) => {
@@ -206,7 +208,7 @@ export class FlowSlider extends ParameterRoutes {
                   aria-expanded=${!!this.mapping}
                   aria-description=${
                     (mapped ? 'Mapped to ' + mapped + '. ' : '') +
-                    'Choose A–D for an oscillator. Drag a connected letter for amount or click to edit. SC opens the Sens0R matrix.'
+                    'Choose A–D for an oscillator. Drag a connected letter for amount or click to edit. SC shows the source, amount and range here.'
                   }
                   @click=${() => {
                     this.mapping = !this.mapping
@@ -276,14 +278,9 @@ export class FlowSelect extends LitElement {
       </div>
       <div class="input" part="input" data-tip=${advice[this.field]}>
         ${this.swatches ? html`<span aria-hidden="true" class="liquid-drop" style=${this.swatches[this.value]}></span>` : nothing}
-        <select ?data-swatches=${!!this.swatches} ?data-themes=${this.field === 'theme'}
-          id="v"
-          aria-label=${this.label}
-          aria-description=${advice[this.field]}
-          @change=${(e: Event) => emit(this, 'tune', { [this.field]: (e.target as HTMLSelectElement).value })}
-        >
-          ${this.choices()}</select
-        >${icon('down', 16)}
+        ${selectField({
+          id: 'v', label: this.label, hint: advice[this.field], swatches: !!this.swatches, themes: this.field === 'theme',
+        }, this.choices(), value => emit(this, 'tune', { [this.field]: value }))}${icon('down', 16)}
       </div>`
   }
 }

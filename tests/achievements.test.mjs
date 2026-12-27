@@ -72,6 +72,8 @@ function open(storage = memory(), now = () => 1000) {
 const item = (id) => m.achievementById.get(id)
 
 test('every achievement is complete, distinct and possible', () => {
+  assert.equal(new Set(achievements.map(({ psst }) => psst)).size, achievements.length)
+  for (const { psst } of achievements) assert.ok(psst.trim() && psst.length <= 32, psst)
   assert.equal(new Set(achievements.map(({ id }) => id)).size, achievements.length)
   assert.equal(new Set(achievements.map(({ title }) => title)).size, achievements.length)
   assert.equal(new Set(achievements.map(({ lore }) => lore)).size, achievements.length)
@@ -121,21 +123,40 @@ test('a goal unlocks once, on the step that reaches it, and stays after a reload
 
 test('one unlock notice per local action, even when it earns two achievements', () => {
   const { progress, storage, earned } = open()
-  let notices = 0
-  progress.addEventListener('unlock', () => { notices++ })
+  const notices = []
+  progress.addEventListener('unlock', ({ detail }) => notices.push(detail.map(({ id }) => id)))
   progress.reach('skips', 9)
-  assert.equal(notices, 0)
+  assert.deepEqual(notices, [])
   progress.reach('skips', 16)
   assert.deepEqual(earned, ['skips-10', 'skips-16'])
-  assert.equal(notices, 1)
+  assert.deepEqual(notices, [['skips-10', 'skips-16']])
   const other = open(storage)
   other.progress.did('splash')
   progress.receive(progressKey)
   progress.did('splash')
   progress.startOver()
-  assert.equal(notices, 1)
+  assert.deepEqual(notices, [['skips-10', 'skips-16']])
   progress.did('splash')
-  assert.equal(notices, 2)
+  assert.deepEqual(notices, [['skips-10', 'skips-16'], ['first-splash']])
+})
+
+test('toasts are opt-in, persist separately from progress and follow other tabs', () => {
+  const storage = memory()
+  storage.setItem(progressKey, JSON.stringify({ counts: { splash: 1 }, quiet: false, toasts: 'true' }))
+  const { progress, earned } = open(storage)
+  assert.equal(progress.toasts, false)
+  progress.toasts = true
+  assert.deepEqual(earned, [], 'a preference edit does not evaluate old goals')
+  const other = open(storage).progress
+  assert.equal(other.toasts, true)
+  other.did('skip')
+  progress.toasts = false
+  assert.ok(progress.unlockedAt(item('first-skip')), 'a preference edit keeps newer progress')
+  other.receive(progressKey)
+  assert.equal(other.toasts, false)
+  other.toasts = true
+  progress.startOver()
+  assert.equal(open(storage).progress.toasts, true)
 })
 
 test('collections count each name once, and named ones need every name', () => {
@@ -821,8 +842,12 @@ const craft = (name, s) => m.crafts[name](s, m.defaults, loud)
 test('playtest search and three named apps remain available after the ordinary app shelf fills', () => {
   const { progress, storage } = open()
   const checklist = search(progress, 'playtest')
-  assert.equal(checklist.length, 35)
-  assert.equal(search(progress, 'playtest sidechain').length, 22)
+  assert.ok(checklist.length >= 35)
+  assert.deepEqual(new Set(checklist.map(item => item.id)), new Set(m.playtests.map(item => item.id)))
+  const signals = search(progress, 'playtest sidechain')
+  assert.ok(signals.length >= 22)
+  assert.deepEqual(new Set(signals.map(item => item.id)),
+    new Set(m.playtests.filter(item => item.tags.includes('sidechain')).map(item => item.id)))
   assert.ok(checklist.every(item => !item.secret))
   progress.collect('app', ...Object.keys(m.appDirectory).filter(id => !['input', 'sensor', 'events'].includes(id)))
   assert.equal(progress.steps(item('desk')).done, 0)

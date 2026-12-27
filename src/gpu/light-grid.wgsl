@@ -34,7 +34,9 @@ fn fillLightGrid(@builtin(global_invocation_id) id:vec3u){
   var material=.5;
   if(mesh.bank>0.){
     let kind=vertices[i*8u+6u];
-    if(kind==5.||vertices[i*8u+7u]<0.){return;}
+    // Waterway banks and portals are in channel coordinates, just like
+    // the moving river bed. Their raw vertices would put walls in the pool.
+    if(kind==5.||kind==5.15625||kind==5.1875||vertices[i*8u+7u]<0.){return;}
     material=select(.5,.8,kind>=5.);
     if(kind>=1.&&kind<4.){material=.25;}
   }

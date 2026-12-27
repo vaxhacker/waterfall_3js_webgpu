@@ -404,7 +404,7 @@ export const moteDefaults = column('value')
 export const moteControls = column('control')
 export const moteAdvice = column('hint')
 
-function recipe(name: string, description: string, patch: Partial<typeof moteDefaults> & { fire?: boolean }) {
+function recipe(name: string, description: string, patch: Partial<typeof moteDefaults> & { fire?: boolean, sunColumns?: number }) {
   return { name, description, patch }
 }
 export const moteRecipes = [
@@ -438,6 +438,14 @@ export const moteRecipes = [
     ashFall: 0.78,
     ashLight: 0.65,
     ashFlutter: 1.55,
+  }),
+  recipe('Cathedral light', 'Drifting dust lights up in sun columns. Adjust Sun columns in SunO))) to change the intensity.', {
+    sunColumns: 145,
+    pollen: 3700,
+    pollenSize: 10,
+    pollenHue: 42,
+    pollenLight: 1.6,
+    pollenFall: 0.07,
   }),
   recipe('Golden pollen', 'Warm grains drift slowly in the air.', {
     pollen: 2480,

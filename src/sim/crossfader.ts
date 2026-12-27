@@ -1,7 +1,9 @@
+import type { ListenerPatch } from './listener-controls'
 import { fullSweep, mirrorSweep, validSweep, SweepClock, type Sweep } from './sweep'
 import type { Coverage } from './zone-effects'
 import { carryFeedback, snapshotLfo } from './modulation'
 import { presetIndex, presetPatch, restorePatch, validateSettings } from './config'
+import type { LinkScenes } from './link-releases'
 import { keepBlend } from './frames'
 import { initialClock, preset, presets, type Settings } from './settings'
 import { isLayer, readSwitcher, saveSwitcher, switcherDefaults, switchSeconds, type Switcher } from './switcher'
@@ -44,9 +46,9 @@ function saveSlot({ index, settings }: SceneSlot): SavedSlot {
   return { preset: scene.name, patch: structuredClone(presetPatch(index, settings)) }
 }
 
-function readSlot(slot: SavedSlot): SceneSlot {
+function readSlot(slot: SavedSlot, scenes?: LinkScenes): SceneSlot {
   const index = presetIndex(slot?.preset)
-  return { index, settings: validateSettings(restorePatch(index, slot?.patch, invalid, slot?.preset)) }
+  return { index, settings: validateSettings(restorePatch(index, slot?.patch, invalid, slot?.preset, scenes)) }
 }
 
 // The two slots have fixed identities in the renderer. Swap only mirrors the
@@ -63,11 +65,16 @@ export class Crossfader {
   private destination: number | undefined
   /** Where the fader was put while the other deck could not be shown yet. */
   private later: number | undefined
+  /** Duration of the single pass requested after this particular move. */
+  private queuedSweep: number | undefined
   private rate = 0
   coverage?: Coverage
   /** The TOASTER takes over from the morph while this is set. */
   switcher?: Switcher
   holdBaseAudio = false
+  /** Only a move of the shared fader survives Cancel with sound off.
+   * A deck's own saved level can change just by moving across it. */
+  listenerLevel: number | undefined
   readBeat?: () => { tick: number; tempo: number }
   // The mix clock owns the armed move, even with both views closed.
   private waitSeconds = 0
@@ -209,6 +216,7 @@ export class Crossfader {
   }
 
   swap() {
+    this.queuedSweep = undefined
     if (this.waiting) this.stop()
     this.swapped = !this.swapped
   }
@@ -238,14 +246,19 @@ export class Crossfader {
     return arrived
   }
 
-  // The quality and output format are properties of one shared display.
-  // Only an explicit master adjustment sets both levels. A restored mix
-  // can have its own balance, including while the next scene is loading.
-  display({ quality, size, hdr }: Settings, master?: number, other = master) {
+  // A saved mix can have different levels. Synchronizing the display
+  // must not promote a deck's volume to the listener's master fader.
+  display({ quality, size, hdr }: Settings) {
+    this.listen({ quality, size, hdr })
+  }
+  listen(patch: ListenerPatch, otherLevel = patch.audioLevel) {
+    if (patch.audioLevel !== undefined || otherLevel !== undefined)
+      this.listenerLevel = patch.audioLevel === otherLevel ? patch.audioLevel : undefined
     for (const deck of [this.left, this.right]) {
-      const audioLevel = (deck === this.active ? master : other) ?? deck.settings.audioLevel
+      const { quality = deck.settings.quality, size = deck.settings.size, hdr = deck.settings.hdr } = patch
+      const level = deck === this.active ? patch.audioLevel : otherLevel
       for (const scene of deck.before ? [deck, deck.before] : [deck]) {
-        const old = scene.settings
+        const old = scene.settings, audioLevel = level ?? old.audioLevel
         if (old.quality !== quality || old.size !== size || old.hdr !== hdr || old.audioLevel !== audioLevel)
           scene.settings = carryFeedback(old, { ...old, quality, size, hdr, audioLevel })
       }
@@ -313,6 +326,7 @@ export class Crossfader {
 
   follow(position: number) {
     if (!Number.isFinite(position)) return
+    this.queuedSweep = undefined
     const p = Math.min(1, Math.max(0, position))
     this.velocity = this.waitSeconds = 0
     this.later = undefined
@@ -321,6 +335,7 @@ export class Crossfader {
   }
 
   stop() {
+    this.queuedSweep = undefined
     this.waitSeconds = this.velocity = this.rate = 0
     delete this.clock
     this.destination = undefined
@@ -344,6 +359,27 @@ export class Crossfader {
     }
     this.phase = target
     this.stop()
+  }
+
+  /** Playing now would forget a destination that the other deck is still
+   * preparing. A replacement move cancels the pass even at the same dial. */
+  sweepOnce(seconds: number, waitingForPartner = false) {
+    if (waitingForPartner && this.moving) {
+      this.queuedSweep = seconds
+      return false
+    }
+    this.loop = false
+    this.seconds = seconds
+    this.play()
+    return true
+  }
+
+  /** The partner is ready. Start at the requested position exactly once. */
+  resumeSweep() {
+    const seconds = this.queuedSweep
+    if (seconds === undefined) return false
+    this.seek(this.dial)
+    return this.sweepOnce(seconds)
   }
 
   /** The tempo is sampled once for an automatic pass. The manual seconds
@@ -478,7 +514,7 @@ export class Crossfader {
     }
   }
 
-  static restore(value: unknown) {
+  static restore(value: unknown, scenes?: LinkScenes) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid()
     const { a, b, position, mode, coverage, switcher, holdBaseAudio, swapped, seconds, glideMs, loop, sweep, shape } =
       value as CrossfaderState
@@ -502,8 +538,8 @@ export class Crossfader {
       Object.keys(shape).some((key) => !Object.hasOwn(transitionDefaults, key))
     )
       throw invalid()
-    const left = readSlot(swapped ? b : a)
-    const right = readSlot(swapped ? a : b)
+    const left = readSlot(swapped ? b : a, scenes)
+    const right = readSlot(swapped ? a : b, scenes)
     const mix = new Crossfader(left, right.index)
     mix.right = right
     mix.mode = mode

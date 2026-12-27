@@ -24,7 +24,8 @@ const recipes = (Object.keys(shots) as (keyof typeof shots)[]).map((name) => ({
 }))
 const keys = Object.keys(shotFields) as ShotKey[]
 export class ShotControls extends LitElement {
-  static override properties = { move: { attribute: false }, hold: { type: Number }, cue: { type: Number } }
+  static override properties = { pathSeconds: { type: Number }, move: { attribute: false }, hold: { type: Number }, cue: { type: Number } }
+  declare pathSeconds?: number
   declare cue: number
   declare move: ShotMove | undefined
   declare hold: number
@@ -49,6 +50,17 @@ export class ShotControls extends LitElement {
     })
   }
   protected override render() {
+    const seconds = this.pathSeconds
+    if (seconds) {
+      const length = Math.round(seconds * 100)
+      const rest = Math.round(this.hold * 100) - length
+      const timing = rest === 0 ? 'Full path' : rest > 0 ? 'Hold last frame for ' + (rest / 100).toFixed(2) + ' s'
+        : 'Exit at ' + this.hold.toFixed(2) + ' s'
+      return html`<div class="path" title="Local recording overrides the scene camera here. The next scene starts at its first frame.">
+        <strong>PATHFINDER</strong> · ${(length / 100).toFixed(2)} s
+        <div>${timing}</div>
+      </div><slot></slot>`
+    }
     const shot = this.move
     return html`<details ?data-move=${!!shot}>
       <summary>Camera move<span>${shot ? shot.target : 'Off'}</span></summary>

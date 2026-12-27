@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { build } from 'esbuild'
 import { Ray, Vector3 } from 'three'
 
@@ -17,7 +18,7 @@ const { outputFiles } = await build({
       export * from './src/sim/resort-programs'
       export { Simulation } from './src/sim/dynamics'
       export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { validateSettings, presetPatch, readTourPatch, restorePatch, sparsePatch, skipUnused } from './src/sim/config'
+      export { presetIndex, formerScene, validateSettings, presetPatch, readTourPatch, restorePatch, sparsePatch, skipUnused } from './src/sim/config'
       export { assignable } from './src/sim/modulation'
       export { applyPatch } from './src/sim/recipe'
       export { hallPrograms } from './src/sim/hall-programs'
@@ -120,7 +121,7 @@ test('construction, gallery, industrial and shallow-end contacts use the shared 
     ['The Other End', 'Endless jade'], ['After Closing', 'Municipal baths'],
     ['Flood Control Room', 'Iron sluice'], ['The Cobalt Works', 'Cold filtration'],
   ]) {
-    const scene = m.preset(m.presets.findIndex(x => x.name === title))
+    const scene = regressionScene(m, title)
     const s = { ...scene, ...resortPrograms[design] }
     const p = resortPlan(s)
     const { vertices, solidCount } = m.landscape(s, true)
@@ -432,6 +433,29 @@ test('Waterway matches both ends independently and leaves the river on the share
   }
 })
 
+test('a curved steel gate carries its plate behind each vertical bar', () => {
+  const s = { ...defaults, riverEnabled: true, waterwayEntry: 'Steel floodgate', waterfallShape: 'Horseshoe', fallStrength: 100 }
+  const plate = [], bars = new Map()
+  m.waterway(s, (a, b, c, _, finish) => {
+    const corners = [a, b, c]
+    if (finish === 103 && corners.every(([, y]) => y > .5)) plate.push(...corners)
+    // Only the vertical bars cross this height. The crossbeam is overhead.
+    if (finish !== 102 || !corners.some(([, y]) => y < 1) || !corners.some(([, y]) => y > 1)) return
+    const xs = corners.map(([x]) => x), centre = (Math.min(...xs) + Math.max(...xs)) / 2
+    if (Math.max(...xs) === Math.min(...xs)) return
+    const depths = bars.get(centre) ?? []
+    depths.push(...corners.map(([, , z]) => z))
+    bars.set(centre, depths)
+  })
+  assert.equal(bars.size, 9)
+  // All these corners use the same live channel transform. The plate must
+  // run through each bar, even before a change of lip width or curvature.
+  for (const [centre, depths] of bars) {
+    assert.ok(plate.some(([x, , z]) => Math.abs(x - centre) < .0001 &&
+      z > Math.min(...depths) && z < Math.max(...depths)), `bar at ${centre}`)
+  }
+})
+
 test('all 392 Waterway combinations survive editing and produce finite geometry with distinct terrain keys', () => {
   const keys = new Set()
   for (const destination of m.destinations) for (const source of [...m.rivers, 'Hidden']) for (const entry of m.entrances) {
@@ -481,4 +505,39 @@ test('a fitted room or pool keeps the river banks when matching and recalling a 
   assert.equal(m.sceneBase(standalone), 'gallery')
   assert.equal(m.match(m.route(standalone)).source, 'Liminal corridor')
   assert.ok(built(standalone) > 0)
+})
+
+test('Waterway shows the actual landscape and a basin edit leaves both ends independent', () => {
+  for (const region of ['Sea arch', 'Bamboo grove', 'Open highlands', 'Redwall canyon']) {
+    assert.equal(m.basinName({ ...defaults, region }), region)
+  }
+  for (const riverEnabled of [false, true]) for (const from of m.destinations) {
+    const s = { ...defaults, riverEnabled, ...m.routePatch(defaults, { destination: from }) }
+    const before = m.match(m.route(s))
+    assert.deepEqual(m.basinPatch(s, from), {})
+    for (const to of m.destinations) {
+      const next = m.applyPatch(s, m.basinPatch(s, to))
+      const after = m.match(m.route(next))
+      assert.equal(m.basinName(next), to)
+      assert.equal(next.riverEnabled, riverEnabled)
+      assert.equal(after.source, before.source)
+      if (riverEnabled) assert.equal(after.entry, before.entry)
+      else assert.equal(next.waterwayEntry, 'Match')
+    }
+  }
+  const fitted = scene('Ribbon Candy, Still Warm')
+  assert.deepEqual(m.basinPatch(fitted, 'Liminal Spaces'), {})
+})
+
+test('pools and galleries fit an existing forest river without substituting built banks', () => {
+  const forest = { ...defaults, riverEnabled: true, region: 'Bamboo grove' }
+  for (const to of ['Riveria', 'Liminal Spaces', 'Industrial basin']) {
+    const s = m.applyPatch(forest, m.basinPatch(forest, to))
+    assert.equal(m.sceneBase(s), 'landscape')
+    assert.equal(s.region, forest.region)
+    assert.equal(m.basinName(s), to)
+    let triangles = 0
+    m.waterway(m.sceneFrame(s), () => triangles++)
+    assert.equal(triangles, 0)
+  }
 })

@@ -1,6 +1,7 @@
 import { brand, exportName } from '../brand'
 import { beginCopy } from './clipboard'
 import { tagPNG } from '../sim/png'
+import type { ControlFrame } from '../controls/control-frame'
 
 import { pasteSize } from '../sim/image-size'
 export { pasteSize } from '../sim/image-size'
@@ -44,7 +45,7 @@ export class FrameCapture {
   delivered = false
   /** Why there is no picture. */
   problem: unknown
-  constructor(readonly clipboard = false) {
+  constructor(readonly clipboard = false, readonly controls?: ControlFrame) {
     if (clipboard) this.copy = copyImage(this.data)
   }
   cancel(message = 'The frame could not be captured.', cause?: unknown) {

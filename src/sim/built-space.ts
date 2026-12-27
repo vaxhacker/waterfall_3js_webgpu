@@ -1,4 +1,4 @@
-import type { Terrain } from './terrain'
+import { fixedObstacle, type Terrain } from './terrain'
 
 /** Where the vertices of buildings start and end, eight numbers each and three to a triangle. */
 export interface BuildingParts {
@@ -59,9 +59,7 @@ export function builtSpace(terrain: Terrain, vertices: Float32Array, { parts }: 
     }
   }
   for (const [start, end] of parts) for (let i = 8 * start; i < 8 * end; i += 24) {
-    // These two are the ground itself.
-    const material = vertices[i + 6]!
-    if (material === 0 || material === 4) continue
+    if (!fixedObstacle(vertices[i + 6]!)) continue
     mark(vertices[i]!, vertices[i + 1]!, vertices[i + 2]!, vertices[i + 8]!, vertices[i + 9]!, vertices[i + 10]!, vertices[i + 16]!, vertices[i + 17]!, vertices[i + 18]!)
   }
   return any ? built : undefined

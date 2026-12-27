@@ -1,3 +1,4 @@
+import { tabIndexFor } from './tab-keys'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from './events'
@@ -40,19 +41,8 @@ export class TagFilters extends LitElement {
     this.renderRoot.querySelector('.options')?.scrollTo(0, 0)
   }
   private keys(e: KeyboardEvent) {
-    const count = this.sections.length
-    if (!count) return
-    const next =
-      e.key === 'ArrowRight'
-        ? (this.section + 1) % count
-        : e.key === 'ArrowLeft'
-          ? (this.section + count - 1) % count
-          : e.key === 'Home'
-            ? 0
-            : e.key === 'End'
-              ? count - 1
-              : -1
-    if (next < 0) return
+    const next = tabIndexFor(e, this.section, this.sections.length)
+    if (next === undefined) return
     e.preventDefault()
     e.stopPropagation()
     this.switch(next)

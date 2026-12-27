@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 /** Drags the ice in the app window against the running simulation, through
@@ -118,8 +118,8 @@ export async function checkIcicle(page) {
     await role('slider', 'Frozen fraction').focus()
     assert.equal(await strip(), 'Frozen fraction')
     await role('button', 'LFO A · Frozen fraction').click()
-    await toggleSidechain(role('button', 'Sidechain · Frozen fraction'))
-    assert.deepEqual(await view.evaluate(el => el.maps.map(map => [map.key, map.bit])), [['freeze', 1], ['freeze', 16]])
+    await checkSidechain(role('button', 'Sidechain · Frozen fraction'), 'freeze')
+    assert.deepEqual(await view.evaluate(el => el.maps.map(map => [map.key, map.bit])), [['freeze', 1]])
     await role('button', 'Pin Frozen fraction').click()
     await role('button', 'Unpin Frozen fraction').click()
     await role('button', 'Pin Frozen fraction').waitFor()

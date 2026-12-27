@@ -1,4 +1,4 @@
-import { moodStep } from './mood-design'
+import { moodOf, moodStep } from './mood-design'
 import type { audioNodes } from './audio-nodes'
 import { chantLine, chantVowel, type ChantSettings } from './chant-score'
 import type { VoiceReading } from './voice'
@@ -35,6 +35,9 @@ interface Utterance {
   glide: number
   shape: number
   vowel: number
+  steps: number
+  harmony: number
+  turn: number
 }
 
 /** A note's phase runs from 0 to 1. During the subsequent breath the
@@ -161,6 +164,28 @@ export function createChant(
       set(formants[2].level, 0.21 + 2.39 * bright)
       set(formants[3].level, 0.13 + 1.56 * bright)
     }
+    function cancelPitch(now: number) {
+      pitch.gain.cancelScheduledValues(now)
+      companion.gain.cancelScheduledValues(now)
+    }
+    // Keep the turn and cadence on their original clock. During a live edit
+    // resume just the current bend, then schedule the rest of the syllable.
+    function tune(s: ChantSettings, item: Utterance, now: number) {
+      const { steps, harmony, at, end, glide, turn, pause } = item
+      const register = s.audioChantRegister
+      const sung = moodStep(s, steps + register)
+      const ratio = transpose(sung - register)
+      const interval = moodStep(s, sung + harmony) - sung
+      companion.gain.setTargetAtTime(transpose(interval), Math.max(at, now), 0.018)
+      const duration = end - at
+      const centre = at + duration * 0.14
+      const lift = at + duration * 0.64
+      const settle = at + duration * 0.81
+      if (now < centre) pitch.gain.setTargetAtTime(ratio * cents(-92 * turn), Math.max(now, at), glide)
+      if (now < lift) pitch.gain.setTargetAtTime(ratio, Math.max(now, centre), glide * 0.62)
+      if (now < settle) pitch.gain.setTargetAtTime(ratio * cents((reply ? -54 : 68) * turn), Math.max(now, lift), glide)
+      pitch.gain.setTargetAtTime(ratio * cents(pause ? -27 : 0), Math.max(now, settle), glide)
+    }
     function sing(
       s: ChantSettings,
       at: number,
@@ -175,9 +200,6 @@ export function createChant(
       const link = s.audioChantLegato / 100
       const turn = s.audioChantTurn / 100
       const glide = Math.min(0.009 + 0.058 * link, duration * 0.11)
-      // Fit the notes as they sound, above the scene's root and not the chant's own.
-      const register = s.audioChantRegister, sung = moodStep(s, steps + register)
-      const ratio = transpose(sung - register)
       const end = at + duration
       const articulation = first ? 0.045 : 0.015
       const accent = first ? 0.97 : pause ? 0.72 : 0.83
@@ -185,13 +207,8 @@ export function createChant(
       gate.gain.setTargetAtTime(accent, at, Math.min(articulation, duration * 0.13))
       gate.gain.setTargetAtTime(pause ? 0 : 0.66 * link, end - fall, fall * 0.26)
 
-      // Approach the centre from below, turn around it, relax at a cadence.
-      companion.gain.setTargetAtTime(transpose(moodStep(s, sung + harmony) - sung), at, 0.018)
-      pitch.gain.setTargetAtTime(ratio * cents(-92 * turn), at, glide)
-      pitch.gain.setTargetAtTime(ratio, at + duration * 0.14, glide * 0.62)
-      pitch.gain.setTargetAtTime(ratio * cents((reply ? -54 : 68) * turn), at + duration * 0.64, glide)
-      pitch.gain.setTargetAtTime(ratio * cents(pause ? -27 : 0), at + duration * 0.81, glide)
-      const utterance = { line, note, at, end, pause, glide, shape, vowel }
+      const utterance = { line, note, at, end, pause, glide, shape, vowel, steps, harmony, turn }
+      tune(s, utterance, at)
       articulate(utterance, at)
       if (pause) {
         // An audible intake of breath fits completely inside the rest.
@@ -214,7 +231,7 @@ export function createChant(
       gate.gain.setTargetAtTime(0, t, 0.016)
       inhale.gain.setTargetAtTime(0, t, 0.016)
     }
-    return { update, sing, reset, articulate, cancelVowels, aperture: gate.gain }
+    return { update, sing, reset, tune, cancelPitch, articulate, cancelVowels, aperture: gate.gain }
   }
 
   const lead = group(false),
@@ -234,11 +251,26 @@ export function createChant(
     answer.reset()
     line = note = next = 0
   }
+  let scale: ReturnType<typeof moodOf>
+  let register = 0
   function update(s: ChantSettings) {
     const current = Math.round(s.audioChantStyle)
     if (style !== current) {
       reset()
       style = current
+    }
+    const mood = moodOf(s)
+    if (scale !== mood || (mood && register !== s.audioChantRegister)) {
+      scale = mood
+      register = s.audioChantRegister
+      const now = ctx.currentTime
+      lead.cancelPitch(now)
+      answer.cancelPitch(now)
+      for (const item of queue) {
+        if (item.end <= now) continue
+        const bank = item.line % 2 ? answer : lead
+        bank.tune(s, item, now)
+      }
     }
     if (mouth !== s.audioChantMouth || motion !== s.audioChantMotion) {
       mouth = s.audioChantMouth

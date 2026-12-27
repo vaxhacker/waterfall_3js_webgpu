@@ -1,27 +1,36 @@
 # Achievements
 
-A few achievements come easily: splash, skip a stone, turn the sound on. The rest are difficult, and between them they cover the whole simulator: water, stones, light, color, sound, motion, building, directing, pictures and exploring. Nothing pops up when one unlocks. Look in the window to find out.
+A few achievements come easily: splash, skip a stone, turn the sound on. The rest are difficult, and between them they cover the whole simulator: water, stones, light, color, sound, motion, building, directing, pictures and exploring. The Apps icon pulses when you unlock one, unless you prefer reduced motion.
 
 Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one category, or search by name or task. Select one to read it, or move with the arrow keys. Sort by **Closest to done** to see what is nearly yours.
 
+- Check **Show toasts** at the bottom of the window to see each new unlock in this tab. Click a toast to open its page, or dismiss it with **×**. Hover or focus to give yourself more time. Toasts start off. **Start over** keeps your choice.
 - The yellow note says what to do. Once an achievement is unlocked, its lore is there too.
 - When there is something to count, a beaker fills up and the foreman points at the water. Otherwise he stands beside a check box, which gets its green mark when you are done. He has something short to say about it. Click him for another line: he says it, looks at what he means and taps it.
 - A locked secret shows only how hard it is and an empty box. Search and the tabs do not give it away.
 - Each one is Easy, Medium, Hard or Expert.
-- Only what you do yourself counts. Tours, modulation and a scene that throws its own stones do not. Goals about one scene count what you add to it. What the scene came with, and any preset or recipe of more than four settings, is not yours. Neither are settings that a macro moves.
+- For manual goals, only what you do yourself counts. Automatic scene movement cannot stand in for flying or recording. A challenge that asks for a tour transition counts that transition. Goals about one scene count what you add to it. What the scene came with, and any preset or recipe of more than four settings, is not yours. Neither are settings that a macro moves.
 - Progress stays in this browser. It is not in scenes, links or exports. Start over at the bottom of the window.
 
 ## Playtest with friends
 
-Open **Apps → ACHIEV~1.EXE** and select the gold **Playtest** tab. Its counter tracks 35 challenges. A turning gold star marks an open test. A green check marks a completed one. Reduced motion keeps the stars still.
+Open **Apps → ACHIEV~1.EXE** and select the gold **Playtest** tab. Its counter shows how many challenges you have finished. A turning gold star marks an open test. A green check marks a completed one. Reduced motion keeps the stars still.
 
-Use **All playtests** above the list to pick a group. **Sidechain & Sens0R** has 22 signal tests. **Scenes & apps** has the other 13. **Field tests** combines the second round of challenges from both groups. Choose **To do** to find unfinished tests or **Completed** to revisit one. Search works within the selected group. You can still search **sidechain** or **#field** across the whole checklist.
+Use **All playtests** above the list to pick a group. **Sidechain & Sens0R** covers signals. **Controllers** and **PATHFINDER** appear when the build includes their tests. **Scenes & apps** covers the other challenges. **Field tests** combines the second round of challenges across groups. Choose **To do** to find unfinished tests or **Completed** to revisit one. Search works within the selected group. You can still search **sidechain** or **#field** across the whole checklist.
+
+When these challenges appear, try them in sequence.
+
+| Group | What to try |
+| --- | --- |
+| Controllers | In Test, hold R3 on the drawing for **Bench Press**. Save an output for **Custom Fit**. End Test, center both sticks, then fly and turn for **Coordinated Turn**. Release a three-slider Hold for **Spring Return**. Move an Adjust output for **Trim Tab**. The last three need a gamepad. |
+| PATHFINDER | Record a flight, fold the panel and steer for at least a second. Save for **Flight Recorder** and **Clear View**. Play it to the end for **Second Pass**. Make another path in a different scene and finish a soft morph between them in Tours for **Connecting Flight**. |
+| Sidechain & Sens0R | For **Point to Point**, pick a reading in Sens0R, press **Map** and click a dial in another app. Check the signed amount at the dial and watch its live value. |
 
 Start in a running Hidden Sanctuary scene. Make connections by hand and give each change a second to register. Each person can use their own browser. The checklist stays on that device.
 
 | Try these first | What to check |
 | --- | --- |
-| River Radio, Three Stops Downriver | In **Sens0R**, choose **Connect Water**. Turn on **Water pickup → Continuous** and make sure the meter moves. In **Matrix**, add a Combined target, then give the three Water bands separate targets. |
+| River Radio, Three Stops Downriver | In **Sens0R**, choose **Connect Water**. Turn on **Water pickup → Continuous** and make sure the meter moves. Map the full Water mix to one dial, then give the three Water bands separate targets. |
 | Return Channel, Three Way Crossover, Guest Conductor | Turn on sound and switch Input to Mix. Try Bass, Midrange and Treble. For Guest Conductor use your own local audio file, a mic or a tab with sound. Check that disconnecting stops the meter. |
 | Push and Pull, Around the Bend | Use opposite signed amounts on two targets. Open **Map range**, change both endpoints and adjust Curve. Watch the live values. |
 | Pulse and Tide, Follow the Water, Storm Chaser | Use scene sensors. Try a level and a trigger from Impact, then drop a stone. Add the other water sensors and weather sensors. Compare the live readings as you change the weather. |
@@ -84,6 +93,7 @@ Add an entry to [the catalog](../src/achievements/catalog.ts): an id, a title, t
 | [Search](../src/achievements/search.ts) | Search and order |
 | [Foreman's lines](../src/achievements/foreman.ts) | What he says, by how far along you are |
 | [Browser](../src/ui/achievements-browser.ts), [card](../src/ui/achievement-card.ts), [pixel icon](../src/ui/pixel-icon.ts) | The window |
+| [Unlock toasts](../src/ui/achievement-toasts.ts), [toast stack](../src/ui/toast-stack.ts) | Turn local unlocks into optional notices |
 | [Notebook](../src/ui/divider-notebook.ts), [record list](../src/ui/record-list.ts), [bent title](../src/ui/warp-title.ts), [small waterfall](../src/ui/falls-banner.ts), [beaker](../src/ui/water-beaker.ts), [check box](../src/ui/clip-art-checkbox.ts), [foreman](../src/ui/clip-art-foreman.ts), [brush lettering](../src/ui/brush-lettering.ts), [yellow note](../src/ui/desk-note.ts), [pointer light](../src/ui/pointer-light.ts), [Warp colors](../src/ui/styles/warp.css) | Its parts. None of them know about achievements |
 
 ## The foreman

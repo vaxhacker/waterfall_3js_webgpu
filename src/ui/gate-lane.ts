@@ -2,10 +2,9 @@
  * across it. Drag the line up or down. At the right stands the gate itself. */
 import { html } from 'lit'
 import { gate } from '../sim/gate-design'
-import { deviceKeys, type TrackId } from '../sim/insert-design'
-import type { StripReading } from '../sim/strip-worklet'
 import { emit } from './events'
-import { clamp, MotionPad, tenth } from './motion-pad'
+import { InsertPad } from './insert-pad'
+import { clamp, tenth } from './motion-pad'
 import style from './styles/gate-lane.css'
 
 const [, lowest, highest] = gate.controls.audioGateThreshold
@@ -13,13 +12,9 @@ const count = 320, column = 3, boardWidth = 58, edge = 12
 /** Height of a level in dB, from the top. */
 const heightOf = (db: number, h: number) => edge + (highest - db) / (highest - lowest) * (h - 2 * edge)
 
-export class GateLane extends MotionPad {
+export class GateLane extends InsertPad {
   static override styles = [...super.styles, style]
-  static override properties = { ...super.properties, track: {}, active: { type: Boolean }, sample: { attribute: false }, tell: { attribute: false } }
-  declare track: TrackId
-  declare active: boolean
-  /** The latest readings of the running gate. */
-  declare sample: () => StripReading | undefined
+  static override properties = { ...super.properties, tell: { attribute: false } }
   /** Gets with every picture whether the gate is open, or nothing while it rests. */
   declare tell: (open: boolean | undefined) => void
   protected readonly label = 'Threshold line'
@@ -32,11 +27,10 @@ export class GateLane extends MotionPad {
   /** How far the board is up, 0 to 1. */
   private lift = 1
 
-  private get field() { return deviceKeys(this.track).audioGateThreshold }
-  protected override watch() { return this.active }
+  private get field() { return this.keys.audioGateThreshold }
 
   protected override draw(c: CanvasRenderingContext2D, w: number, h: number, dirty: boolean) {
-    const values = this.active ? this.sample()?.values : undefined
+    const values = this.values
     if (values && !dirty) {
       this.levels[this.next] = values[0]!
       this.opens[this.next] = values[2]! > 0 ? 1 : 0
@@ -44,7 +38,7 @@ export class GateLane extends MotionPad {
     }
     if (values) this.lift += (10 ** (values[1]! / 40) - this.lift) * .6
     else this.lift = 1
-    this.tell(values && this.active ? values[2]! > 0 : undefined)
+    this.tell(values ? values[2]! > 0 : undefined)
 
     const lane = w - boardWidth, bed = h - 2
     c.clearRect(0, 0, w, h)
@@ -65,7 +59,7 @@ export class GateLane extends MotionPad {
     }
     this.board(c, lane, w, h)
 
-    const s = this.live ?? this.settings, y = heightOf(s[this.field], h)
+    const s = this.shown, y = heightOf(s[this.field], h)
     c.fillStyle = '#0c1a1a'
     c.fillRect(0, y - 3, lane, 6)
     c.fillStyle = '#ffd27a'

@@ -1,3 +1,4 @@
+import { openSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 // A mapping should sound exactly like a single hand attack at the same
@@ -89,12 +90,16 @@ export async function checkStrikeInputs(page) {
       assert.ok(await host.evaluate((el, key) => window.model.revealSetting(el, key), key))
       const socket = host.locator(`[data-setting="${key}"] button[data-bit="16"]`)
       assert.ok(await socket.evaluate(el => el.matches(':focus')))
-      await socket.press('Enter')
+      const panel = await openSidechain(socket, key, 'Enter')
+      assert.equal(await socket.getAttribute('aria-pressed'), 'false')
+      await panel.getByRole('button', { name: 'Trigger', exact: true }).click()
+      await panel.locator('button[data-lane="12"]').click()
+      const amount = panel.locator('route-amount').getByRole('slider')
+      await amount.press('End')
       assert.equal(await socket.getAttribute('aria-pressed'), 'true')
-      assert.match(await socket.getAttribute('aria-description'), /Sens0R matrix/)
-      await host.evaluate((el, key) => {
-        el.settings = { ...el.settings, ...window.model.editMapping(el.settings, { key, bit:16, lane:12, amount:1 }) }
-      }, key)
+      assert.equal(await host.evaluate((el, key) => el.settings.routeAmounts[key][16], key), 1)
+      await amount.press('Escape')
+      await panel.waitFor({ state: 'hidden' })
       assert.equal(await host.evaluate((el, key) => el.settings.chainLanes[key], key), 12)
       if (pitch) {
         await host.locator(target).press('Enter')

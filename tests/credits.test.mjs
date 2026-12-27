@@ -13,3 +13,12 @@ test('CREDITS.md lists the same staff, in the same order, as Help → Credits', 
   assert.deepEqual(written, app)
   assert.ok(page.includes(brand.slogan) && page.includes(brand.byline))
 })
+
+test('Help and the project credits identify the sample makers separately from the fictional staff', async () => {
+  for (const path of ['src/ui/identity.ts', 'CREDITS.md', 'public/THIRD-PARTY-NOTICES.txt']) {
+    const credits = await read(path)
+    assert.match(credits, /samples by .*Legowelt/i)
+    assert.match(credits, /JV-2080 .*Legowelt and Elektrovolt/)
+    assert.match(credits, /www\.legowelt\.org\/samples\//)
+  }
+})

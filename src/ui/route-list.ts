@@ -56,7 +56,7 @@ export class RouteList extends LitElement {
             aria-label=${action}
             aria-description=${'Amount ' + amount + '. ' + (this.sidechain ? 'Edit in the Sens0R matrix.'
               : 'Activate to disconnect. Drag ' + name + ' beside the slider to adjust its amount.')}
-            @click=${() => emit(this, 'map-lfo', { key, bit })}
+            @click=${() => this.sidechain ? emit(this,'open-input',{target:key}) : emit(this, 'map-lfo', { key, bit })}
           >
             ${this.sidechain ? label : name + ' → ' + label}
             ${

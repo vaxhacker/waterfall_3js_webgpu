@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from '../tests/launch-chrome.mjs'
 
 const cache = '.cache/sound-levels.json'
 const table = 'src/sim/arrival-levels.json'
@@ -28,7 +28,7 @@ export async function soundPage(browser, contents) {
     contentType: 'text/html',
     body: '<!doctype html><script type="application/json" id="cascade-audio"></script>',
   }))
-  await page.route(/^https:\/\/cascade\.test\/audio\/(?:apollo|scripture|field)\/[a-z0-9-]+\.(?:mp3|ogg)$/, (route) =>
+  await page.route(/^https:\/\/cascade\.test\/audio\/(?:apollo|aviary|scripture|field)\/[a-z0-9-]+\.(?:mp3|ogg)$/, (route) =>
     route.fulfill({ path: `public${new URL(route.request().url()).pathname}`, contentType: route.request().url().endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' }))
   await page.goto('https://cascade.test/')
   const files = {}
@@ -140,7 +140,7 @@ async function measure() {
   const started = Date.now(), minutes = Number(option('minutes') ?? Infinity), only = option('only')?.split(',')
   const known = process.argv.includes('--fresh') ? {} : JSON.parse(await readFile(cache, 'utf8').catch(() => '{}'))
   await mkdir('.cache', { recursive: true })
-  const browser = await chromium.launch(quiet)
+  const browser = await launchChrome(quiet)
   let bank
   try {
     const open = () => soundPage(browser, `

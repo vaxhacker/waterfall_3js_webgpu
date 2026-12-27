@@ -1,8 +1,9 @@
+import { channelStatus } from './channel-status'
+import { appBanks } from './app-banks'
 import { html, svg, type PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
+import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
-import { choirVowels } from '../sim/slow-tones'
 import { formants } from '../sim/soundscape'
 import { InstrumentPanel } from './instrument-panel'
 import { paintGlass } from './choir-glass'
@@ -68,16 +69,7 @@ export class ChoirStudio extends InstrumentPanel {
   }
   private status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (s.audioMixChoirMute >= .5) return 'Choir muted'
-    if (!busAudible(s, 'Choir')) return 'Another strip soloed'
-    if (!s.audioChoir) return 'Raise Breath choir'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
-    if (s.audioMixChoirDry <= -60)
-      return Math.max(s.audioMixChoirTapeA, s.audioMixChoirTapeB) <= -60
-        ? 'Dry and sends off' : 'Dry off · check sends'
-    return ''
+    return channelStatus(s, this.running, 'Choir', s.audioChoir ? '' : 'Raise Breath choir', 'Choir', this.outputs)
   }
 
   // Reuse the meter's visibility-gated read. The side panes respond to
@@ -110,7 +102,7 @@ export class ChoirStudio extends InstrumentPanel {
     event.preventDefault()
     const input = event.currentTarget as HTMLInputElement
     input.focus({ preventScroll: true })
-    input.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => this.release())
     this.drag = { input, id: event.pointerId, start: this.authored.audioVowel }
     window.addEventListener('blur', this.cancel)
     this.move(event)
@@ -189,7 +181,7 @@ export class ChoirStudio extends InstrumentPanel {
     return html`<div class="cabinet" ?data-lit=${!!meter && !block}>
       <header>
         <h2>${emblem}Choir</h2>
-        <preset-picker instant compact subject="Choir vowel" level="audioChoir" .recipes=${choirVowels} .settings=${base}
+        <preset-picker .scene=${this.scene} instant compact subject="Choir vowel" .bank=${appBanks.choir} .settings=${base}
           hint="Sets Vowel color. Keeps a level you set, tuning and routing."></preset-picker>
         <span class="status" role="status" ?data-ready=${!block}>${block || 'Audio running'}</span>
       </header>

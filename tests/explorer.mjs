@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import './background.mjs'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 
 const bundle = async () => (await build({
@@ -1924,7 +1924,7 @@ export async function checkExplorer(browser) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
     if (process.argv.includes('--details')) {
       const errors = []

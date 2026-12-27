@@ -5,9 +5,24 @@ import type { Settings } from './settings'
  * one here, so those made before the change open as they were sent. The camera
  * in them stands where it stood, and the new focus and plants do not fit it. */
 export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
-  // Old Sanctuary edits omitted spray at 129. The Real falls dials already
-  // have their original values in laterDefaults.
-  'Hidden Sanctuary': { spray: 129 },
+  // Through 1.15, Sanctuary edits omitted the original crest, light and camera.
+  // Pre-1.11 edits also omitted spray. Real falls values come from laterDefaults.
+  'Hidden Sanctuary': {
+    spray: 129, jetBulk: 1.31, crestClarity: .89, jetRibs: .96, jetFold: .93, crestRoll: .86,
+    fallGap: -35, fallPleat: .1, fallIrregularity: 0, fallNotch: 0, fallFray: 0, fallTrickle: 0,
+    sun: 25, elevation: 31, shadowFloor: .12, penumbra: 1.22, skyPower: .5, shafts: 76,
+    vibrance: 114, leafTransmission: 1.76, reflection: 116, zonePoolSaturation: 0,
+    frameX: -.21, frameY: 2.05,
+  },
+  // Edits made before the gentler ring pulse used the falling saw on D.
+  'The Low Ceiling of Morning': {
+    rings: 0.85, ringShade: 0, shapeD: 'Saw', phaseD: 0,
+    routeRanges: {
+      audioSynthTone: { 1: { min: 1900, max: 4600, curve: 1, scale: 1 } },
+      audioChoir: { 1: { min: 14, max: 34, curve: 1, scale: 1 } },
+      rings: { 8: { min: 0.72, max: 1, curve: 2, scale: 1 } },
+    },
+  },
   // Before 1.11, edited links, A/B slots and tour stops omitted these values.
   'Bonus Lagoon': { sun: 8 },
   'Executive Aquarium': { impactMist: 22, fillY: 2 },
@@ -53,6 +68,9 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     bankStart: 1.8, frameX: 0, frameRadius: 17, panArc: 9, tiltArc: 2.4,
     vrTemple: 1.2, vrShrineX: -4.6, vrShrineZ: 3, vrOrb: 0.43, vrOrbLight: 3, vrMachYaw: 0, vrMachGloss: 0.55,
   },
+  // Saved edits omitted the original landing geometry.
+  'First Snow': { reach: 1, fallSpread: 0.12 },
+  'Where the Pennies Went': { reach: 1, fallFlare: 1 },
   // Preserve the original paths of the side streams in saved edits.
   'Radio at the Narrows': { sideJets: 0.12 },
   'Two Signals West': { sideJets: 0.12 },
@@ -77,6 +95,13 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   },
   'Maple After Rain': { skyYaw: 0 },
   'Tithe of Gold': { frameYaw: 30, frameX: -0.93, sun: -42 },
+  // Porcelain Eddy changed in 1.11 and Ribbon Candy in 1.12. The eddy
+  // controls (including dyeCrisp) already travel separately in laterDefaults.
+  'Porcelain Eddy': { frameRadius: 3.08, focus: 3.08, timeScale: 1, foamDrift: 1.53, dyeLead: 7.2, dyeVeins: 92 },
+  'Ribbon Candy, Still Warm': {
+    lip: 0.62, fallSpread: 0.12, dyeStation: 26, dyeWidth: 1.45, dyeSplit: 92, dyeVeins: 40, dyeSweep: 22,
+    routeAmounts: { dyeSweep: { 1: 0.5 }, audioSteelBloom: { 4: 0.7 } },
+  },
   'Porcelain Thread': { laminar: 0, laminarReach: 76, ao: true },
   'Black Mass': { frameYaw: 7.4, framePitch: -5.2 },
   'Moth Light': { frameRadius: 7.3, frameYaw: 23, frameX: -1.87, skyContrast: 1, sunHalo: 1, skyPower: 0.49 },

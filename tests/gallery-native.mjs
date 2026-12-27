@@ -1,28 +1,53 @@
 // Optional offscreen review with the shipped render code and all materials.
 // See docs/GALLERY-REVIEW.md. A fresh local binding must be selected explicitly.
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
+import { requireTestSlot } from './cores.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises'
 import { deflateSync } from 'node:zlib'
 import { build } from 'esbuild'
+import { fallBox, fallProfile, fallScene } from './fall-profile.mjs'
 
 const opt = (key, fallback) =>
   process.argv.find((x) => x.startsWith('--' + key + '='))?.slice(key.length + 3) ?? fallback
 const width = Number(opt('width', '640'))
 assert.ok(width % 64 === 0 && width >= 128 && width <= 4096, 'Use a width divisible by 64 in [128,4096]')
-const height = (width * 9) / 16
-const quality = opt('quality', 'High')
-const tag = opt('tag', 'opening')
+const watchFall = process.argv.includes('--fall-motion')
+const sceneName = opt('scene')
+if (sceneName !== undefined) {
+  assert.ok(watchFall && !process.argv.includes('--showcase') && opt('indices') === undefined,
+    'Use --scene=Title with --fall-motion instead of --indices')
+}
+const landscape = (width * 9) / 16
+const height = watchFall ? Number(opt('height', landscape)) : landscape
+assert.ok(Number.isInteger(height) && height >= 72 && height <= 4096, 'Use a height in [72,4096]')
+const lean = Number(opt('lean', '0').trim() || NaN)
+const tilt = Number(opt('tilt', '0').trim() || NaN)
+const box = opt('box', '.38,.32,.59,.63').split(',').map((v) => v.trim() ? Number(v) : NaN)
+const showcase = process.argv.includes('--showcase')
+const cinematic = showcase || process.argv.includes('--cinematic')
+const light = Number(opt('light', '100'))
+assert.ok(!cinematic || (Number.isFinite(light) && light >= 0 && light <= 100))
+const quality = opt('quality', showcase ? 'Ultra' : 'High')
+const tag = opt('tag', showcase ? 'showcase' : 'opening')
 const cameraMargin = Number(opt('panel', '0'))
 const lowStudy = process.argv.includes('--low-study')
-const frames = Number(opt('frames', lowStudy ? '15' : '1'))
+const frames = Number(opt('frames', watchFall ? '36' : lowStudy ? '15' : '1'))
 assert.ok(Number.isSafeInteger(frames) && frames > 0 && frames <= 1800)
+if (watchFall) {
+  assert.ok(frames >= 3, 'Use at least three frames for a motion study')
+  assert.ok(!process.argv.some((v) => v === '--low-study' || v.startsWith('--compare-') || /^--[a-z]+-samples$/.test(v)),
+    'Run --fall-motion on its own with --indices and --variations')
+  fallBox(width, height, box, lean, tilt) // Reject a bad crop before starting the GPU.
+}
 assert.ok(['Low', 'High', 'Ultra'].includes(quality))
 assert.ok(cameraMargin >= 0 && cameraMargin <= 0.24)
 assert.match(tag, /^[a-z0-9_-]+$/i)
+const listOnly = process.argv.includes('--list')
+if (!listOnly) requireTestSlot()
 const dir = join('.cache', 'review-' + tag)
 await mkdir(dir, { recursive: true })
 
@@ -35,10 +60,16 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap } from './src/gpu/materials'
+      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap, mineralIndex, mineralFiles } from './src/gpu/materials'
+      export { beds } from './src/sim/setting-options'
+      export { texturePrograms } from './src/sim/texture-programs'
       export { reliefZoom } from './src/sim/reliefs'
-      export { presetIndex, formerScene } from './src/sim/config'
+      export { presetIndex, formerScene, restorePatch } from './src/sim/config'
+      export { cinematicShots } from './src/sim/cinematic-shots'
+      export { GeometryBudget, standardGeometry, cinematicDefaults } from './src/sim/geometry-detail'
       export { stocks, demos } from './src/sim/settings'
+      export { rackProgram } from './src/sim/video-rack'
+      export { bashPrograms } from './src/sim/bash-programs'
       export { demoPrograms, juliaPrograms } from './src/sim/post-programs'
       export { blends, syrups } from './src/ui/liquid-programs'
       export { darkroomPrograms } from './src/sim/darkroom-programs'
@@ -88,10 +119,11 @@ async function bundle() {
   }
 }
 
-async function pixels(path, w, h) {
+async function pixels(path, w, h, patch) {
   const file = join(dir, 'surface-' + process.pid + '.rgba')
   try {
-    execFileSync('convert', [path, '-resize', w + 'x' + h + '!', '-depth', '8', 'rgba:' + file], {
+    const crop = patch ? ['-crop', `${patch.side}x${patch.side}+${patch.x}+${patch.y}`, '+repage'] : []
+    execFileSync('convert', [path, ...crop, '-resize', w + 'x' + h + '!', '-depth', '8', 'rgba:' + file], {
       stdio: 'inherit',
     })
     const raw = await readFile(file)
@@ -144,6 +176,18 @@ async function materials(m, device, side = 2048) {
   source.mask = 2 ** layers.length - 1
   source.view = atlas.createView()
   source.request = () => {}
+  // Native captures decode on demand too, before the first draw of this bed.
+  source.prepareBed = async bed => {
+    const index = m.mineralIndex(bed)
+    if (index < 0 || source.mineralView(bed)) return
+    await source.installMineral(index, async texture => {
+      const n = texture.width
+      for (const [z, { file, patch }] of m.mineralFiles[index].entries()) {
+        const data = await pixels(join('public', file), n, n, patch)
+        device.queue.writeTexture({ texture, origin: [0, 0, z] }, data, { bytesPerRow: n * 4 }, [n, n])
+      }
+    })
+  }
   const sky = device.createTexture({
     size: [panorama, panorama / 2],
     format: 'rgba8unorm',
@@ -196,6 +240,22 @@ function png(m, rgba, w = width, h = height) {
 
 function bank(m, base, variation) {
   if (variation === 'base') return base
+  if (variation.startsWith('rack:')) return { ...base, ...m.rackProgram(Number(variation.slice(5))) }
+  if (variation.startsWith('bash:')) {
+    const program = m.bashPrograms[variation.slice(5).replaceAll('-', ' ')]
+    assert.ok(program, 'Unknown Glitch & Bash program')
+    return { ...base, ...program, bashBypass: false }
+  }
+  if (variation.startsWith('bed:')) {
+    const bed = m.beds.find(name => name.replaceAll(' ', '-') === variation.slice(4))
+    assert.ok(bed, 'Unknown surface ' + variation)
+    return { ...base, bed }
+  }
+  if (variation.startsWith('texture:')) {
+    const program = m.texturePrograms.find(item => item.name.replaceAll(' ', '-') === variation.slice(8))
+    assert.ok(program, 'Unknown texture preset ' + variation)
+    return m.applyPatch(base, program.patch)
+  }
   if (variation.startsWith('filter:')) {
     const name = variation.slice('filter:'.length)
     const filter = m.filters.find(format => format.replaceAll(' ', '-') === name)
@@ -249,43 +309,72 @@ function measure(pixels, reference) {
   return { black: black / count, white: white / count, mean: mean / count, delta }
 }
 
+async function readFrame(device, output, readback, visit) {
+  const cmd = device.createCommandEncoder()
+  cmd.copyTextureToBuffer({ texture: output }, { buffer: readback, bytesPerRow: width * 4 }, [width, height])
+  device.queue.submit([cmd.finish()])
+  await readback.mapAsync(GPUMapMode.READ)
+  try {
+    visit(new Uint8Array(readback.getMappedRange()))
+  } finally {
+    readback.unmap()
+  }
+}
+
 async function expose(m, device, renderer, output, readback, base, label, comparison) {
+  await m.streams.get(renderer.maps).prepareBed(base.bed)
   const stage = new m.Stage()
   stage.attach(renderer)
   const { sim, camera } = stage
   const detector = new m.Sidechain(() => undefined)
   const keys = new Set()
   const dt = 1 / 30
-  camera.frame(base)
-  if (comparison.cameraLead) camera.advance(comparison.cameraLead, base, keys)
-  renderer.clear()
-  for (let i = 0; i < frames; i++) {
-    const s = m.liveSettings(base, sim, detector)
-    detector.syncWater(sim, s)
-    renderer.syncTerrain(s, sim)
-    camera.advance(dt, s, keys)
-    detector.observeArea(s, sim, camera.camera)
-    const steps = m.advanceLive(sim, dt, base, s, detector)
-    if (i === frames - 1 && comparison.dive) camera.dive.restore(comparison.dive)
-    camera.update(width / height, s.fov, cameraMargin, s, sim.terrain, sim)
-    if (i === frames - 1) comparison.beforeDraw?.(sim, s)
-    stage.draw(output, s, steps, dt, cameraMargin)
-    if (i < frames - 1) await device.queue.onSubmittedWorkDone()
+  const motion = watchFall ? fallProfile(width, height, box, lean, tilt) : undefined
+  const scene = motion ? { ...base, grain: 0 } : base
+  camera.frame(scene)
+  if (motion) {
+    camera.reducedMotion = true
+    camera.arrival = scene.settle
   }
-  const cmd = device.createCommandEncoder()
-  cmd.copyTextureToBuffer({ texture: output }, { buffer: readback, bytesPerRow: width * 4 }, [width, height])
-  device.queue.submit([cmd.finish()])
-  await readback.mapAsync(GPUMapMode.READ)
+  if (comparison.cameraLead) camera.advance(comparison.cameraLead, scene, keys)
+  renderer.clear()
   let picture
   try {
-    const data = new Uint8Array(readback.getMappedRange())
-    picture = measure(data, comparison.reference)
-    comparison.reference ??= data.slice()
-    await writeFile(join(dir, label + '.png'), png(m, data))
+    // Let history buffers settle for five draws before measuring motion.
+    for (let i = motion ? -5 : 0; i < frames; i++) {
+      const s = m.liveSettings(scene, sim, detector)
+      detector.syncWater(sim, s)
+      renderer.syncTerrain(s, sim)
+      if (!motion) camera.advance(dt, s, keys)
+      detector.observeArea(s, sim, camera.camera)
+      const steps = m.advanceLive(sim, dt, scene, s, detector)
+      if (i === frames - 1 && comparison.dive) camera.dive.restore(comparison.dive)
+      camera.update(width / height, s.fov, cameraMargin, s, sim.terrain, sim)
+      if (i === frames - 1) comparison.beforeDraw?.(sim, s)
+      stage.draw(output, s, steps, dt, cameraMargin)
+      const last = i === frames - 1
+      if (!last && (!motion || i < 0)) {
+        await device.queue.onSubmittedWorkDone()
+        continue
+      }
+      let still
+      await readFrame(device, output, readback, (data) => {
+        motion?.sample(data)
+        if (last) {
+          picture = measure(data, comparison.reference)
+          comparison.reference ??= data.slice()
+        }
+        if (last || i === 0 || i === Math.floor(frames / 2)) still = png(m, data)
+      })
+      if (still) {
+        const suffix = last ? '' : i === 0 ? '-first' : '-middle'
+        await writeFile(join(dir, label + suffix + '.png'), still)
+      }
+    }
   } finally {
-    readback.unmap()
     detector.disconnect()
   }
+  if (motion) picture.bands = motion.report()
   return {
     picture,
     time: sim.time,
@@ -297,6 +386,22 @@ async function expose(m, device, renderer, output, readback, base, label, compar
 async function review(m, device, indices, variations) {
   const { atlas, sky } = await materials(m, device)
   const renderer = new m.Renderer(device, 'rgba8unorm', atlas, m.preset(0))
+  let mineral
+  if (cinematic) {
+    const options = { ...m.cinematicDefaults, light }
+    renderer.geometryScale = new m.GeometryBudget({ ...m.standardGeometry, enabled: true, cinematic: options }).scale(true)
+    const source = m.streams.get(atlas)
+    const side = options.resolution
+    assert.equal(options.surface, 'Fractured slabs')
+    mineral = device.createTexture({
+      size: [side, side], format: 'rgba8unorm', mipLevelCount: Math.log2(side) + 1,
+      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
+    })
+    device.queue.writeTexture({ texture: mineral }, await pixels('src/materials/geology/rock_face_04.webp', side, side),
+      { bytesPerRow: side * 4 }, [side, side])
+    source.mipmaps(0, 1, 0, mineral)
+    source.surfaceView = mineral.createView()
+  }
   const output = device.createTexture({
     size: [width, height],
     format: 'rgba8unorm',
@@ -307,6 +412,20 @@ async function review(m, device, indices, variations) {
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
   })
   try {
+    if (showcase) {
+      for (const { name, scene, patch } of m.cinematicShots) {
+        const index = m.presets.findIndex(p => p.name === scene)
+        assert.ok(index >= 0, scene)
+        const label = name.toLowerCase().replaceAll(' ', '-')
+        const s = m.applyPatch({ ...m.preset(index), quality }, patch)
+        const capture = await expose(m, device, renderer, output, readback, s, label, {})
+        console.log(label, scene, capture.time)
+        await writeFile(join(dir, `${label}.json`), JSON.stringify({
+          index, name, scene, width, height, frames, quality, cameraMargin, light, ...capture,
+        }))
+      }
+      return
+    }
     if (process.argv.includes('--liquid-samples')) {
       const pairs = await import('./liquid-frames.mjs')
       const scene = { ...m.preset(0), quality, routes: {} }
@@ -420,10 +539,10 @@ async function review(m, device, indices, variations) {
     for (const index of indices) {
       const comparison = {}
       for (const variant of variations) {
-        const title = m.presets[index].name
+        const title = selected?.title ?? m.presets[index].name
         const label =
           String(index).padStart(3, '0') + (variant === 'base' ? '' : '-' + variant.replace(':', '_'))
-        const s = { ...bank(m, m.preset(index), variant), quality }
+        const s = { ...bank(m, selected?.settings ?? m.preset(index), variant), quality }
         const t = performance.now()
         const shot = await expose(m, device, renderer, output, readback, s, label, comparison)
         const elapsed = (performance.now() - t) / 1000
@@ -438,6 +557,7 @@ async function review(m, device, indices, variations) {
     readback.destroy()
     output.destroy()
     renderer.destroy()
+    mineral?.destroy()
     m.streams.get(atlas).stop()
     atlas.destroy()
     sky.destroy()
@@ -445,19 +565,22 @@ async function review(m, device, indices, variations) {
 }
 
 const m = await bundle()
-const indices = range(opt('indices', lowStudy ? '0,73,28,235,297,362,33,80' : '0'), m.presets.length)
+const selected = sceneName === undefined ? undefined : fallScene(m, sceneName)
+const indices = selected ? [selected.index] : range(opt('indices', lowStudy ? '0,73,28,235,297,362,33,80' : '0'), m.presets.length)
 const variations = opt('variations', 'base').split(',')
-if (process.argv.includes('--list')) {
-  for (const i of indices) {
-    for (const v of variations) bank(m, m.preset(i), v)
-    console.log(i, m.presets[i].name, variations.length)
+if (listOnly) {
+  if (showcase) {
+    for (const { name, scene } of m.cinematicShots) console.log(name, scene)
+  } else {
+    for (const i of indices) {
+      for (const v of variations) bank(m, selected?.settings ?? m.preset(i), v)
+      console.log(i, selected?.title ?? m.presets[i].name, variations.length)
+    }
   }
 } else {
   assert.ok(process.env.CASCADE_DAWN, 'Set CASCADE_DAWN to the local WebGPU binding')
-  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+  const { gpu, globals } = nativeGpu()
   Object.assign(globalThis, globals)
-  const gpu = create([])
-  globalThis.keptGpu = gpu // As in native-gpu.mjs. This file is also run from other folders.
   const adapter = await gpu.requestAdapter()
   assert.ok(adapter, 'No WebGPU adapter')
   const device = await adapter.requestDevice()

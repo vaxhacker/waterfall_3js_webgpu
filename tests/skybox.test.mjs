@@ -39,6 +39,18 @@ const digitalKeys = Object.keys(m.terminal.controls)
 const companionKeys = Object.keys(m.suns.controls)
 const skyKeys = [...imageKeys, ...airKeys]
 
+test('sun columns are off in older scenes and keep their strength in edited links', () => {
+  const old = { ...m.preset(0) }
+  delete old.sunColumns
+  assert.equal(m.validateSettings(old).sunColumns, 0)
+  for (const sunColumns of [0, 145, 200]) {
+    const s = m.validateSettings({ ...old, sunColumns })
+    const patch = m.presetPatch(0, s)
+    assert.equal(patch.sunColumns, sunColumns || undefined)
+    assert.deepEqual(m.restorePatch(0, patch, assert.fail), s)
+  }
+})
+
 test('Sky programs reproduce exactly, keeping worlds, audio, orbits, mappings and unrelated sky banks', () => {
   const base = {
     ...m.defaults, gravity: 1.62, planet: 0.87, skyDrift: 1.21, routes: { skyDrift: 5 }, sunBPower: 1.5,
@@ -85,7 +97,7 @@ test('Skybox search has one owner per control and preserves existing World keywo
   assert.equal(m.instruments.suno.bus, undefined)
   assert.deepEqual(m.findApps('SunO)))').ids, ['suno'])
   for (const query of ['sunlight', 'sundogs', 'ice crystals', 'lightmap']) assert.deepEqual(m.findApps(query).ids, ['suno'])
-  assert.deepEqual([...m.sunoKeys].sort(), [...lightKeys, ...iceKeys, 'shafts', 'ambient', 'bankLightmap', 'starlight', 'shadows', 'shadowFloor', 'penumbra', 'sunRelief', 'contactShade'].sort())
+  assert.deepEqual([...m.sunoKeys].sort(), [...lightKeys, ...iceKeys, 'shafts', 'ambient', 'bankLightmap', 'starlight', 'shadows', 'shadowFloor', 'penumbra', 'sunRelief', 'contactShade', 'sunColumns'].sort())
   for (const key of m.sunoKeys) {
     assert.deepEqual(Object.keys(m.instruments).filter(id=>m.instruments[id].keys.includes(key)), ['suno'], key)
     assert.deepEqual(m.searchPaths(key), ['Apps › SunO)))'], key)
@@ -108,6 +120,10 @@ test('Skybox search has one owner per control and preserves existing World keywo
 test('Search focuses live prerequisites without activating the effect or replacing the manual sky', () => {
   const initial = Object.freeze({ ...m.defaults, sky: 'Moonlight' })
   assert.equal(m.skyboxEntry('gravity', initial), undefined)
+  for (const sunCPower of [0, 1]) {
+    const lit = { ...initial, sunlight: 1, sunCPower }
+    assert.equal(m.instrumentEntry('sunColumns', lit).focus, 'sunColumns')
+  }
   for (const [key, fallback, options] of [
     ['codeArc', 'backdrop'], ['codeTrail', 'backdrop', { backdrop: 'ASCII sky' }],
     ['codeSpeed', 'codeGlow', { backdrop: 'Matrix rain', codeGlow: 0 }],
@@ -117,7 +133,7 @@ test('Search focuses live prerequisites without activating the effect or replaci
     ['hazeAltitude', 'aerialHaze'], ['hazeClouds', 'aerialHaze', { aerialHaze: 0.01 }],
     ['parhelion', 'sundogs'], ['dispersion', 'halo'], ['sunBHalo', 'sunBPower'],
     ['sunCTrack', 'sunCPower', { sunCPower: 1 }], ['sunCHue', 'sunCTint', { sunCPower: 1, sunCTint: 0 }],
-    ['sun', 'sun', { sunlight: 0 }], ['shafts', 'sunlight', { sunlight: 0 }],
+    ['sun', 'sun', { sunlight: 0 }], ['shafts', 'sunlight', { sunlight: 0 }], ['sunColumns', 'sunlight', { sunlight: 0 }],
     ['bankLightmap', 'ambient', { ambient: 0 }],
     ['shadowFloor', 'shadows', { shadows: false }], ['penumbra', 'shadows', { shadows: false }],
     ['sunHalo', 'sunlight', { sunlight: 0 }], ['sundogs', 'sunlight', { sunlight: 0 }],

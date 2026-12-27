@@ -87,6 +87,7 @@ fieldset > small { margin-top: 4px; display: block; }
   gap: 5px 10px;
 }
 .geometry { margin-top: 6px; }
+.geometry > label:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .geometry label:has(:disabled) { opacity: .6; }
 @container (max-width: 330px) {
   .geometry { grid-template-columns: minmax(0, 1fr); }
@@ -142,16 +143,19 @@ input:disabled { cursor: default; }
     display: grid;
     grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
     column-gap: 24px;
+    grid-template-rows: repeat(3, max-content) 1fr;
   }
   .detail {
     grid-column: 2;
-    grid-row: 1 / 4;
+    grid-row: 1 / 5;
     padding-left: 22px;
     border-left: var(--ui-stroke);
   }
   .detail section:first-child { border: none; margin: 0; padding: 0; }
-  fieldset > section[aria-labelledby], fieldset > small { grid-column: 1 / -1; }
+  .showcase { grid-row: 4; grid-column: 1; }
+  fieldset > section[aria-labelledby=effects], fieldset > small { grid-column: 1 / -1; }
   .limits { gap: 7px; }
+  .scaling { align-content: start; }
   .limits select { padding-inline: 6px; }
   section { margin-top: 10px; padding-top: 10px; }
   .reflections { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -185,3 +189,30 @@ input:disabled { cursor: default; }
 @media (pointer: coarse) {
   select, .effects label, .command { min-height: 42px; }
 }
+.shots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.shots button.command {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding: 3px 3px 6px;
+  font-size: var(--ui-detail);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shots button.command > span {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: max(0px, var(--ui-radius) - 3px);
+}
+@container (max-width: 330px) {
+  .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.cinema { display: grid; gap: 6px; margin-block: 6px 10px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.actions small { flex: 1 1 10em; }
+.actions button.command { font-size: var(--ui-detail); flex: auto; }

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
-import { deviceForAudit, m } from './gpu-commands.mjs'
+import { deviceForAudit, globalsLength, m, readGlobal } from './gpu-commands.mjs'
 
 test('an actual touch screen gets a smaller atlas without penalizing a narrow desktop window', () => {
   for (const [w, h, coarse, hover, expected] of [
@@ -224,7 +224,8 @@ function pictures(t, size, load = async () => {}) {
       await load(src, options)
       return { blob: async () => new Blob([src]) }
     },
-    createImageBitmap: async (source, options) => {
+    createImageBitmap: async (source, ...args) => {
+      const options = args.at(-1)
       sources.push(source)
       const image = { width: options.resizeWidth ?? size[0], height: options.resizeHeight ?? size[1], close: () => open.delete(image) }
       open.add(image)
@@ -342,4 +343,245 @@ test('a streamed panorama replaces the sky already on screen gradually, then sta
     assert.equal(live.fallback('Open fields', true, true, 7_100), 0)
     assert.equal(sample(7_200), 0, 'a sky that finished offscreen opens immediately')
   }
+})
+
+test('Cinematic scans are native 4K and only the current choice owns a texture', async t => {
+  const folder = new URL('../src/materials/geology/', import.meta.url)
+  const files = await readdir(folder)
+  assert.equal(files.length, m.geology.length - 1)
+  for (const name of files) assert.deepEqual(dimensions(await readFile(new URL(name, folder))), [4096, 4096])
+  let decodes = 0, closed = 0, fail = false
+  const original = globalThis.createImageBitmap
+  t.after(() => {
+    if (original) globalThis.createImageBitmap = original
+    else delete globalThis.createImageBitmap
+  })
+  t.mock.method(globalThis, 'fetch', async () => ({ blob: async () => ({}) }))
+  globalThis.createImageBitmap = async (_, options) => {
+    decodes++
+    const width = options.resizeWidth ?? 4096
+    return { width, height: width, close() { closed++ } }
+  }
+  const device = deviceForAudit()
+  device.queue.copyExternalImageToTexture = () => {}
+  device.pushErrorScope = () => {}
+  device.popErrorScope = async () => fail ? { message: 'out of memory' } : null
+  const compact = m.atlas(device, 512), full = m.atlas(device)
+  const light = new m.MaterialStream(device, compact, () => {})
+  const stream = new m.MaterialStream(device, full, () => {})
+  const settle = () => stream.settle(new AbortController().signal)
+  const choice = m.cinematicDefaults
+  light.surface(choice)
+  assert.equal(decodes, 0)
+  stream.surface(choice)
+  stream.surface({ ...choice, surface: 'Red cliff' })
+  await settle()
+  assert.equal(stream.surfaceView.texture.label, 'Red cliff')
+  assert.equal(stream.surfaceView.texture.width, 4096)
+  assert.match(stream.surfaceStatus, /4K loaded/)
+  const first = stream.surfaceView.texture
+  stream.surface({ ...choice, resolution: 2048 })
+  assert.ok(first.disposed)
+  await settle()
+  assert.equal(stream.surfaceView.texture.width, 2048)
+  assert.match(stream.surfaceStatus, /2K loaded/)
+  assert.equal(device.log.live, 3)
+  fail = true
+  stream.surface(choice)
+  await settle()
+  assert.equal(stream.surfaceView, undefined)
+  assert.match(stream.surfaceStatus, /unavailable/)
+  assert.equal(device.log.live, 2)
+  stream.surface({ ...choice, surface: 'Mossy outcrop' })
+  stream.stop()
+  await settle()
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.equal(decodes, closed)
+  light.stop()
+  compact.destroy()
+  full.destroy()
+  assert.equal(device.log.live, 0)
+})
+
+test('rock scan, reflection, sun columns and video controls reach separate GPU fields', async t => {
+  pictures(t, [1536, 1536])
+  const device = deviceForAudit()
+  device.queue.onSubmittedWorkDone = async () => {}
+  device.queue.copyExternalImageToTexture = () => {}
+  device.pushErrorScope = () => {}
+  device.popErrorScope = async () => null
+  const maps = await m.loadRock(device, () => {})
+  const stream = m.streamedMaps(maps)
+  const output = device.createTexture({ size: [1280, 720], format: 'bgra8unorm' })
+  const s = m.validateSettings({ ...m.preset(0), trace: true, quality: 'High', reflection: 100 })
+  const rig = new m.CameraRig(), sim = new m.Simulation()
+  rig.frame(s)
+  rig.update(output.width / output.height, s.fov, 0, s)
+  const renderer = new m.Renderer(device, output.format, maps, s)
+  sim.terrain = renderer.terrain
+  const draw = (strength, focus, scale, expected, sunColumns = 0, bashPlane = 0) => {
+    device.log.uniforms.length = 0
+    renderer.focusRays = focus
+    renderer.rayScale = scale
+    renderer.render(output, rig, sim, { ...s, rockScan: strength, sunColumns, elevation: 48, sunlight: 1, bashPlane }, 0)
+    const main = device.log.uniforms.find(u => u.length === globalsLength && !readGlobal(u, 'detail')[2])
+    assert.deepEqual(readGlobal(main, 'transport').slice(2), [Number(focus), Math.fround(scale)])
+    assert.equal(readGlobal(main, 'cinemaSurface')[0], Math.fround(expected / 100))
+    assert.equal(readGlobal(main, 'geometry')[3] > 0, expected > 0)
+    assert.equal(readGlobal(main, 'dataBus')[2], bashPlane)
+    const reflected = device.log.uniforms.find(u => u.length === globalsLength && readGlobal(u, 'detail')[2])
+    assert.ok(reflected, 'the reflected camera gets a separate uniform buffer')
+    assert.equal(readGlobal(reflected, 'cinemaSurface')[2], renderer.images.mirror.height)
+    assert.deepEqual(readGlobal(reflected, 'transport'), readGlobal(main, 'transport'))
+    assert.deepEqual(readGlobal(reflected, 'subTravel'), readGlobal(main, 'subTravel'))
+    const light = readGlobal(main, 'cinemaSurface')[1]
+    assert.equal(light > 0, sunColumns > 0)
+    return light
+  }
+  try {
+    draw(100, true, .75, 0)
+    const cinematic = { ...m.cinematicDefaults, surface: 'Red cliff', resolution: 2048 }
+    stream.surface(cinematic)
+    await stream.settle(new AbortController().signal)
+    assert.ok(stream.surfaceView)
+    renderer.geometryScale = { projected: 0, micro: 0, cinematic }
+    for (const strength of [0, 42, 100]) {
+      draw(strength, false, 1, strength)
+      draw(strength, true, .6, strength)
+    }
+    const half = draw(42, true, .6, 42, 50, 5)
+    assert.equal(draw(42, false, 1, 42, 100, 0), 2 * half)
+    draw(0, true, .6, 0, 0, 7)
+    renderer.geometryScale = m.originalScale
+    draw(100, true, .75, 0)
+  } finally {
+    stream.stop()
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+    assert.equal(device.log.live, 0)
+  }
+})
+
+test('only selected minerals load, and each one keeps both photos through a dissolve', async t => {
+  const files = []
+  const { open } = pictures(t, [1024, 1024], async src => files.push(src))
+  const gpu = deviceForAudit()
+  gpu.pushErrorScope = () => {}
+  gpu.popErrorScope = async () => null
+  gpu.queue.onSubmittedWorkDone = async () => {}
+  const copies = []
+  gpu.queue.copyExternalImageToTexture = (src, dest, size) =>
+    copies.push([src.source.height, dest.origin[2], ...size])
+  const atlas = m.atlas(gpu, 512)
+  const stream = new m.MaterialStream(gpu, atlas, () => {})
+  const load = async (...beds) => {
+    for (const bed of beds)
+      stream.request({ ...m.defaults, bed, backdrop: m.horizons[0], planet: 0, moon: 0, hemp: 0, orreryEnabled: false })
+    await stream.settle(new AbortController().signal)
+  }
+  try {
+    await load('Cast iron', 'Slate')
+    assert.equal(files.length, 0)
+    await load('Malachite')
+    const green = stream.mineralView('Malachite')
+    assert.deepEqual(green.texture.size, [512, 512, 5])
+    assert.deepEqual(copies, [0, 1, 2, 3, 4].map(z => [512, z, 512, 512]))
+    assert.deepEqual(files.slice(0, 2), ['minerals/star-of-the-congo.jpg', 'minerals/raw-malachite.jpg'])
+    await load('Travertine', 'Rose granite', 'Blue agate', 'Malachite')
+    assert.equal(new Set(['Malachite', 'Travertine', 'Rose granite', 'Blue agate'].map(bed => stream.mineralView(bed))).size, 4)
+    assert.equal(stream.mineralView('Malachite'), green)
+    assert.equal(copies.length, 20)
+    assert.equal(new Set(files).size, 17)
+    await load('Rippled sand', 'Sand', 'Malachite')
+    assert.equal(stream.mineralView('Sand'), undefined)
+    assert.equal(stream.mineralView('Malachite'), green)
+    assert.deepEqual(stream.mineralView('Rippled sand').texture.size, [512, 512, 5])
+    assert.equal(copies.length, 25)
+    assert.equal(new Set(files).size, 22)
+    assert.ok(files.includes('minerals/bruneau-sand.jpg'))
+    assert.equal(stream.mask, 0)
+    assert.equal(open.size, 0)
+  } finally {
+    stream.stop()
+    atlas.destroy()
+  }
+  assert.equal(gpu.log.live, 0)
+})
+
+test('mineral layers have safe photo crops, credited sources and bounded downloads', async () => {
+  const root = new URL('../public/', import.meta.url)
+  const credits = await readFile(new URL('THIRD-PARTY-NOTICES.txt', root), 'utf8')
+  for (const layers of m.mineralFiles) {
+    assert.equal(layers.length, 5)
+    let bytes = 0
+    for (const [i, { file, patch }] of layers.entries()) {
+      const data = await readFile(new URL(file, root))
+      bytes += data.length
+      assert.equal(data.readUInt16BE(0), 0xffd8)
+      let pos = 2
+      while (![0xc0, 0xc1, 0xc2].includes(data[pos + 1])) {
+        assert.equal(data[pos], 0xff, file)
+        pos += 2 + data.readUInt16BE(pos + 2)
+      }
+      const height = data.readUInt16BE(pos + 5), width = data.readUInt16BE(pos + 7)
+      if (i < 2) {
+        assert.ok(patch.x >= 0 && patch.x + patch.side <= width, file)
+        assert.ok(patch.y >= 0 && patch.y + patch.side <= height, file)
+        assert.ok(credits.includes(file.split('/')[1]), file)
+      } else assert.deepEqual([width, height], [1024, 1024], file)
+    }
+    assert.ok(bytes < 3 * 1024 * 1024)
+  }
+})
+
+test('a partial stone upload is discarded before retry, then the complete view becomes visible', async t => {
+  let attempts = 0
+  const { open } = pictures(t, [1024, 1024], async src => {
+    if (src.endsWith('_arm_1k.jpg') && !attempts++) throw Error('Interrupted transfer')
+  })
+  t.mock.method(console, 'warn', () => {})
+  const gpu = deviceForAudit()
+  gpu.pushErrorScope = () => {}
+  gpu.popErrorScope = async () => null
+  gpu.queue.onSubmittedWorkDone = async () => {}
+  const atlas = m.atlas(gpu, 2048)
+  const stream = new m.MaterialStream(gpu, atlas, () => {})
+  gpu.queue.copyExternalImageToTexture = () => assert.equal(stream.mineralView('Travertine'), undefined)
+  try {
+    stream.request({ ...m.defaults, bed: 'Travertine', backdrop: m.horizons[0], planet: 0, moon: 0, hemp: 0, orreryEnabled: false })
+    await stream.settle(new AbortController().signal)
+    assert.equal(attempts, 2)
+    assert.deepEqual(stream.mineralView('Travertine').texture.size, [1024, 1024, 5])
+    assert.equal(stream.missing.size, 0)
+    assert.equal(open.size, 0)
+  } finally {
+    stream.stop()
+    atlas.destroy()
+  }
+  assert.equal(gpu.log.live, 0)
+})
+
+test('when a mineral allocation fails, both attempts release their texture before decoding', async t => {
+  const { open, sources } = pictures(t, [1024, 1024])
+  const warnings = t.mock.method(console, 'warn', () => {})
+  const gpu = deviceForAudit()
+  gpu.pushErrorScope = () => {}
+  gpu.popErrorScope = async () => ({ message: 'No room for mineral maps' })
+  const atlas = m.atlas(gpu, 1024)
+  const stream = new m.MaterialStream(gpu, atlas, () => {})
+  try {
+    stream.request({ ...m.defaults, bed: 'Travertine', backdrop: m.horizons[0], planet: 0, moon: 0, hemp: 0, orreryEnabled: false })
+    await stream.settle(new AbortController().signal)
+    assert.equal(warnings.mock.callCount(), 2)
+    assert.equal(warnings.mock.calls[1].arguments[2].message, 'No room for mineral maps')
+    assert.equal(stream.missing.size, 1)
+    assert.equal(sources.length, 0)
+    assert.equal(stream.mineralView('Travertine'), undefined)
+    assert.equal(open.size, 0)
+  } finally {
+    stream.stop()
+    atlas.destroy()
+  }
+  assert.equal(gpu.log.live, 0)
 })

@@ -1,7 +1,7 @@
 import { reliefMaterial, reliefSetting } from './reliefs'
 import { Triangle, Vector3 } from 'three'
 import { square } from './branch-field'
-import { hasMacroRoute } from '../sim/macro-dials'
+import { automated } from '../sim/moss-growth'
 import { stationX } from '../sim/station'
 import type { Settings } from '../sim/settings'
 import { blossom, strandCode, type Strand, type VineParts } from './vine-parts'
@@ -10,9 +10,8 @@ export function hasVines(s: Settings) {
   return (
     s.vineDensity > 0 ||
     s.vineDrop > 0 ||
-    !!s.routes.vineDensity ||
-    !!s.routes.vineDrop ||
-    hasMacroRoute(s, (key) => key === 'vineDensity' || key === 'vineDrop')
+    automated(s, 'vineDensity') ||
+    automated(s, 'vineDrop')
   )
 }
 

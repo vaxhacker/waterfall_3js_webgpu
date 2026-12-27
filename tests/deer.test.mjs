@@ -364,9 +364,14 @@ test('while one scene changes into another, every deer stays where it is or walk
   assert.ok(start !== undefined, 'nobody is on its way')
   for (const key of Object.keys(r.deer.defaults)) for (const ends of [[1, 2], [2, 1]]) {
     const [a, b] = ends.map((end) => r.controls[key][end]), herd = r.herdOf({ ...from, [key]: a }, terrain)
+    // Playback reuses the same two settings. Check the cached dial list
+    // against fresh scenes around the midpoint and at the last frame.
+    const left = { ...from, [key]: a }, right = { ...to, [key]: b }
     let was
     for (let i = 0; i <= 90; i++) {
-      const s = r.morph({ ...from, [key]: a }, { ...to, [key]: b }, i / 91, false)
+      const s = r.morph(left, right, i / 91, false)
+      if (i === 45 || i === 46 || i === 90)
+        assert.deepEqual(s, r.morph({ ...from, [key]: a }, { ...to, [key]: b }, i / 91, false), key + ' frame ' + i)
       if (i % 30 === 1) assert.deepEqual(r.herdOf(s, terrain).map(({ x, z }) => [x, z]), herd.map(({ x, z }) => [x, z]), `${key}: the herd is placed again`)
       const now = herd.map((deer) => r.deerMotion(deer, s, start + i / 60))
       for (const [id, { x, z }] of was?.entries() ?? []) assert.ok(Math.hypot(now[id].x - x, now[id].z - z) < .03, `${key} from ${a} to ${b}: deer ${id} jumps ${Math.hypot(now[id].x - x, now[id].z - z).toFixed(2)} m`)
@@ -484,7 +489,8 @@ test('an edit of the falls, the pool or the trees moves the deer as opening the 
   // A palm that lost its old place to the falls looks for another by the starting view.
   const all = [{ ...doe }, { ...doe, stance: 'Drinking', x: -3.5, z: 2 }, { ...doe, stance: 'Grazing', x: 4.4, z: 3.8 }, { ...doe, stance: 'Lying down', x: -4.6, z: 3.4 },
     { ...doe, role: 'male', stance: 'Walking', x: 4.2, z: .4 }, { ...doe, x: 2, z: -1 }, { ...doe, stance: 'Walking', x: -4, z: 0 }, { ...doe, stance: 'Grazing', x: -5, z: 5 }]
-  const near = { ...m.preset(at), foliage: true, palms: 9, deer: r.writeDeer(all) }, far = { ...near, frameRadius: 17 }, { terrain: grown } = m.landscapes.read(near)
+  // Use the original sightline that sends a palm across a grazing spot.
+  const near = { ...m.preset(at), frameX: -.21, frameY: 2.05, foliage: true, palms: 9, deer: r.writeDeer(all) }, far = { ...near, frameRadius: 17 }, { terrain: grown } = m.landscapes.read(near)
   assert.notDeepEqual(r.treeTrunks(far, grown), r.treeTrunks(near, grown))
   assert.notDeepEqual(spots(r.herdOf(far, grown)), spots(r.herdOf(near, grown)))
   for (const scene of [near, far]) {

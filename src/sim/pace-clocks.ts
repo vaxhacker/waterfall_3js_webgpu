@@ -56,3 +56,7 @@ export type PatternShifts = Shifts<Pattern>
 export type PatternClocks = PaceClocks<Pattern>
 /** The bubbles over hot springs and lava vents, which the processor places itself. */
 export const ventPace = (s: Settings) => ({ vents: boiling(s).frequency })
+
+/** Turns of the field and cycles of the packet clock. Speeds can be
+ * modulated even when the picture is paused or a control is bypassed. */
+export const videoPace = (s: Settings) => ({ field: s.rackRoll * .0055, packets: s.scramble })

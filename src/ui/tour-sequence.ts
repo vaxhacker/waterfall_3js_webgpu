@@ -41,12 +41,13 @@ export type MoveCue = { from: number, to: number }
 export class TourSequence extends LitElement {
   static override properties = {
     previewAt: { attribute: false },
-    timing: { attribute: false }, active: { type: Number }, offset: { type: Number },
+    recorded: { attribute: false }, timing: { attribute: false }, active: { type: Number }, offset: { type: Number },
     player: { attribute: false }, playing: { type: Boolean }, preview: { type: Boolean },
     inspecting: { type: Boolean },
     width: { state: true }, zoom: { state: true }, insertion: { state: true },
   }
   static override styles = [...foundation, sequence]
+  declare recorded?: ReadonlySet<string>
   declare timing: TourTiming
   declare active: number
   declare offset: number
@@ -334,7 +335,7 @@ export class TourSequence extends LitElement {
         ${fades ? html`<span class="edges" aria-hidden="true"
           style=${`background:linear-gradient(to right,black,transparent ${percent(fades.start / cue.hold)},transparent ${percent(1 - fades.end / cue.hold)},black)`}></span>` : nothing}
         ${label}${grip('move')}${grip('trim')}
-        <span class="camera">${shot ? html`<span style=${`left:${shot.start}%;right:${100-shot.finish}%`}>
+        <span class="camera">${this.recorded?.has(cue.scene) ? html`<span class="recorded">PATHFINDER</span>` : shot ? html`<span style=${`left:${shot.start}%;right:${100-shot.finish}%`}>
           ${shot.target}</span>` : nothing}</span>
       </button>
       ${next === undefined || !duration

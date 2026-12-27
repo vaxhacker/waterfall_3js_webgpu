@@ -1,8 +1,8 @@
 // The dispatcher in build.mjs, smokeTest and checkBalance all have early
 // returns. Fail before building if an earlier return would hide a selection.
 const dedicated = [
-  '--balance', '--audio', '--audio-soak', '--environmental', '--artwork', '--window-performance', '--toolbar', '--tools', '--loupe', '--switch',
-  '--loop-transfer', '--theme-switch', '--startup', '--tab-audio', '--quality', '--tour-performance', '--webmcp', '--on-air',
+  '--balance', '--audio', '--audio-soak', '--environmental', '--artwork', '--window-performance', '--toolbar', '--tools', '--px24', '--pathfinder', '--loupe', '--switch',
+  '--loop-transfer', '--theme-switch', '--startup', '--tab-audio', '--quality', '--tour-performance', '--webmcp', '--on-air', '--analytics',
 ]
 const smoke = [
   '--first-visit', '--tour', '--paste', '--controls', '--studio', '--library', '--capture',
@@ -53,9 +53,11 @@ export function checkTestSelection(args) {
   if (suite === '--startup') {
     exclusive(['--first-frame', '--network'])
     allow('--first-frame', '--network')
+    if (has('--network')) allow('--card')
   }
   if (suite === '--switch') allow('--opening')
   if (suite === '--webmcp') allow('--card')
+  if (suite === '--pathfinder') allow('--headed', '--timing')
   if (isBalance && !journey) allow('--dry')
   if (isBalance && journey === '--library') allow('--listen', '--long-listen', '--resume', '--rate=44100')
   if (isBalance && journey === '--sound-patches') allow('--voices', '--listen', '--long-listen', '--rate=44100')

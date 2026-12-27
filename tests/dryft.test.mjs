@@ -171,6 +171,23 @@ test('fog stays inside its bank and mist starts at the landing', () => {
   assert.ok(Math.abs(width - 2 * half) < 1e-9 && height > .08)
 })
 
+test('a partial side jet sends fewer particles to the banks and preserves their opacity', () => {
+  function mist(sideJets) {
+    const b = bench(applyPatch(quiet, {
+      impactMist: 200, flow: 24, surge: 0, waterfallShape: 'Natural', fallStrength: 0, sideJets,
+    }))
+    b.advance(6)
+    b.read()
+    const opacity = Array.from({ length: 200 }, (_, i) => b.air.motes.place('mist', i).alpha)
+    return { opacity, places: b.places('mist') }
+  }
+  const off = mist(0), half = mist(.5), full = mist(1)
+  const moved = ({ places }) => places.filter(([x], i) => x !== off.places[i][0]).length
+  assert.ok(moved(half) > 0 && moved(half) < moved(full))
+  assert.deepEqual(half.opacity, off.opacity)
+  assert.deepEqual(full.opacity, off.opacity)
+})
+
 test('mist off a rock slope is as low and small in the glass as in the scene', () => {
   const mean = (list) => list.reduce((sum, n) => sum + n, 0) / list.length
   for (const slideRun of [0, 3]) {
@@ -431,7 +448,15 @@ if (process.env.CASCADE_DAWN) {
         ['still air', { wind: 0, surge: 0 }, 9],
         ['wind and eddies', { wind: 1.4, moteTurbulence: 1.8, moteSeed: 77, mistTwist: 1.5, emberBurst: 1.5, flow: 12 }, 14],
         ['split falls', { sideJets: 1, waterfallShape: 'Horseshoe', flow: 24, wind: -.8 }, 11],
+        ['half side jets', { sideJets: .5, waterfallShape: 'Natural', fallStrength: 0, flow: 24 }, 11],
+        ['gathering side jets', { sideJets: .7, waterfallShape: 'Natural', fallGather: 45, flow: 24 }, 11],
         ['just doused', { wind: .3 }, 12, 1],
+        ['frayed curtains', {
+          fallBands: 7, fallGap: -34, fallIrregularity: 64, fallNotch: 113, fallFray: 100, fallTrickle: 22, wind: .3,
+        }, 12, 1],
+        ['smooth curtains', {
+          fallBands: 7, fallGap: -35, fallIrregularity: 0, fallNotch: 0, fallFray: 0, fallTrickle: 0, wind: .3,
+        }, 12, 1],
         ['every speed moved', { wind: .8, ashFall: 1, pollenFall: .3, fogSpeed: 1.2, mistLife: 2, emberLife: 2.6, emberBurst: 1.1, ashFlutter: .8, glitterFall: .5, glitterHeight: 4.8, flySpeed: .7, flyBlink: 1 }, 14],
       ]) {
         const s = m.validateSettings({ ...base, ...patch }), sim = new Simulation()
@@ -455,8 +480,8 @@ if (process.env.CASCADE_DAWN) {
         const rows = Object.fromEntries(air.readings().map(row => [row.id, row]))
         const motes = new m.MoteAir()
         const end = air.surface.station(1)
-        motes.update(s, sim.quench, sim.time, (lane, across, age) => {
-          const p = air.surface.filament(across, lane)(end)
+        motes.update(s, sim.quench, sim.time, (lane, across, age, seed) => {
+          const p = air.surface.filament(across, lane, seed)(end)
           return { x: p.x - .72, z: p.z - 3.26, cover: p.cover, flow: Math.sqrt(air.surface.feed(1, age) / 10.5) }
         }, air.apart)
         m.families.forEach((id, k) => {

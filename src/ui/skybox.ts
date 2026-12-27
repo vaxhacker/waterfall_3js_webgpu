@@ -1,8 +1,8 @@
+import { appBanks, extraBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { controls, type Parameter, type Settings } from '../sim/settings'
-import { airPrograms, skyboxEntry, skyboxPrograms } from '../sim/skybox-programs'
-import { codeRecipes, terminal } from '../sim/night-effects'
+import { skyboxEntry } from '../sim/skybox-programs'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import { InstrumentPanel } from './instrument-panel'
 import { icon } from './icons'
@@ -143,12 +143,12 @@ export class SkyboxStudio extends InstrumentPanel {
       <header>
         <div class="badge">${wordmark}</div>
         <preset-picker instant compact subject="Sky" .settings=${this.settings} .hint=${skyHint}
-          .preserve=${s.orreryEnabled ? preserveTransit : undefined} .recipes=${skyboxPrograms}></preset-picker>
+          .bank=${extraBanks.skybox[0]} .preserve=${s.orreryEnabled ? preserveTransit : undefined}></preset-picker>
         ${this.control('backdrop')}
-        <preset-picker instant compact subject="Haze" .settings=${this.settings} .recipes=${airPrograms}
+        <preset-picker instant compact subject="Haze" .settings=${this.settings} .bank=${appBanks.skybox}
           hint="Set the amount, color, height and cloud cover of the horizon haze."></preset-picker>
-        <preset-picker instant compact subject="Digital sky" .settings=${this.settings} .recipes=${codeRecipes}
-          .base=${terminal.defaults} hint="Choose a digital backdrop and set its glyphs and motion."></preset-picker>
+        <preset-picker instant compact subject="Digital sky" .settings=${this.settings} .bank=${extraBanks.skybox[1]}
+          hint="Choose a digital backdrop and set its glyphs and motion."></preset-picker>
         <button class="undo" type="button" data-tip=${undoHint} aria-description=${undoHint}
           aria-label="Undo sky edit" ?disabled=${!this.undo} @click=${this.restore}>
           ${icon('reset', 17)} Undo

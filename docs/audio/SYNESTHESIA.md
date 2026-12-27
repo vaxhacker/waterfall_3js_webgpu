@@ -22,18 +22,20 @@ LFO A animates the picture in each scene. The sound follows the pixels inside th
 
 1. Try **Hidden Sanctuary** with the simulation running. Open **Apps → Sens0R → Synesthesia**, or search Apps for **Synesthesia** and open **Sens0R**.
 2. Choose **Light** and **Level**. Watch the graph respond to the whole picture. Tap the white water in the small preview to follow just that area.
-3. Choose **Duck low roar**. Check the proposed **−40%** amount and the quiet and peak values. Choose **Add** to apply it. **Back to targets** or **Escape** cancels a new preview.
+3. Press **Map Light level**, then click **Low roar** in the mixer. Set the amount to **−40%**. Escape cancels a pending mapping.
 4. Watch the linked row show the saved and live values. Drag the box from bright water to dark rock. The roar should recover in the shadows. Enable waterfall audio to hear it. You can also watch the values with sound off.
 
-Closing Sens0R leaves the sidechain running. Edit the linked row to change its amount or range. **Remove** disconnects that target and preserves any A–D modulation. Undo restores the edit on the same scene and A/B side.
-
-![Sens0R sampling a bright patch of water. Light at 72% ducks Low roar from 78% to 49%.](../studio/synesthesia-sidechain.webp)
+Closing Sens0R leaves the sidechain running. Edit the linked row to change its amount or range. **×** disconnects that target and preserves any A–D modulation. Undo restores the edit on the same scene and A/B side.
 
 ## Pick a color or area
 
-The outline shows the cells used by all five picture sources. When the whole picture is selected, tap the preview to start a box one quarter of the frame’s width and height. Drag to move it, use **Sample size** to resize it, or press **Full frame** to reset the area. Use **Sample X** and **Sample Y** for precise positioning.
+The sample box determines which pixels Sens0R measures. The dial you click after **Map** determines what moves. Choosing a new reading leaves existing connections alone. Here **Hue trigger** is ready to map while **Light level** continues to drive Spray.
 
-**Pick hue** holds the small preview while the scene and existing connections continue. Choose a colored point to set **Target hue** and select **Hue**. Gray has no hue, so you can try again. **Hue tolerance** widens or narrows the band around the chosen color. The eyedropper changes the color independently of the box.
+![Synesthesia with the sample area, Hue trigger and the expanded Light to Spray connection](../studio/sc-synesthesia.png)
+
+The outline shows the cells used by all five picture sources. When the whole picture is selected, tap the preview to start a box one quarter of the frame’s width and height. Drag to move it, use **Sample size** to resize it, or press **Full frame** to reset the area. Open **Position and hue** to set **Sample X** and **Sample Y** precisely.
+
+**Pick hue** holds the small preview while the scene and existing connections continue. Choose a colored point to set **Hue to follow** and select **Hue**. Gray has no hue, so you can try again. Under **Position and hue**, **Hue tolerance** widens or narrows the band around the chosen color. The eyedropper changes the color independently of the box.
 
 With the preview focused, use the arrow keys to move the box or the eyedropper. Hold Shift for larger steps. Enter picks a color and Escape cancels the eyedropper.
 
@@ -49,7 +51,7 @@ With the preview focused, use the arrow keys to move the box or the eyedropper. 
 
 **Level** follows the signal continuously. For a slower response, open **Level and trigger settings** and increase **Follower attack** or **Follower release**.
 
-**Trigger** emits one pulse on a rise through **Scene threshold**. Drag the dashed line just above the resting signal. For a burst of echo, choose **Hue → Trigger → Raise dotted echo**, then **Add**. Let the color fade before bringing it back. The signal must fall well below the line and the retrigger delay must expire before the next pulse. **Trigger decay** controls the tail.
+**Trigger** emits one pulse on a rise through **Scene threshold**. Drag the dashed line just above the resting signal. For a burst of echo, choose **Hue → Trigger**, press **Map Hue trigger** and click the echo control. Use a positive amount. Let the color fade before bringing it back. The signal must fall well below the line and the retrigger delay must expire before the next pulse. **Trigger decay** controls the tail.
 
 A steady color cannot repeatedly fire. Starting, resuming and changing the sample area establish a baseline. Picking a different hue leaves the other sources running. Trim, timing and depth are shared with the other scene sensors.
 
@@ -64,8 +66,8 @@ A steady color cannot repeatedly fire. Starting, resuming and changing the sampl
 
 ## Other ways to connect
 
-- Use **Map** for a different target. The quick suggestions only appear for free controls with room to move. A negative amount turns the destination down as the signal rises.
-- Open **SC** on a visual control, water sound or supported effect. In the Sens0R matrix choose a **Synesthesia** level or trigger, check the range and add the connection. Editing a connected route takes effect immediately.
+- Press **Map** again and click another control to give it the same source. A negative amount turns the destination down as the signal rises.
+- Open **SC** on a visual control, water sound or supported effect. Choose **Synesthesia**, select **Level** or **Trigger** and click a reading to connect it. Editing a connected route takes effect immediately.
 
 A visual target can change the next picture. Reduce the amount or move the box if the feedback gets too strong. The detector stops reading the picture when there are no active picture routes, Glue keys or visible Synesthesia preview.
 

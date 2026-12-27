@@ -66,7 +66,7 @@ export function varyShrooms(s: ShroomLook, page: ShroomPage, random = Math.rando
 }
 
 export interface SavedShrooms { name: string, look: ShroomLook }
-const storageKey = 'cascade.shroomz.looks.v1'
+export const storageKey = 'cascade.shroomz.looks.v1'
 export const nameLimit = 32
 
 /** A stored look is data, never an unrestricted patch to the scene. */

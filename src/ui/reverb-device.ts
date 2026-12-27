@@ -7,6 +7,7 @@ import { controls, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import './environmental'
 import { emit, type Field, SettingsPanel } from './fields'
+import { PanelOutput } from './panel-output'
 import type { Recipe } from './preset-picker'
 import './device-strip'
 import { returnStatus } from './return-status'
@@ -72,6 +73,7 @@ export class ReverbDevice extends SettingsPanel {
   declare track?: TrackId
   declare authored?: Settings
   declare private inspecting: Field | undefined
+  private readonly outputs = new PanelOutput(this)
   private previousArea = 100
   private chain?: Sidechain
 
@@ -193,8 +195,8 @@ export class ReverbDevice extends SettingsPanel {
             : id !== 'Master' && !busAudible(live, id)
               ? 'Muted or excluded by solo'
               : ''
-    const warning = !live.audioLevel
-      ? 'Raise Master level'
+    const warning = !this.outputs.destination
+      ? this.outputs.muteReason('Raise Master level')
       : this.paused
         ? 'Playback paused'
         : !this.enabled

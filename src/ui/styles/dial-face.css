@@ -1,0 +1,26 @@
+/* Matte grey cap, fluted skirt and a black index line. The shadow stays
+   fixed to the rack when the pointer turns. */
+.dial-face {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    linear-gradient(128deg, #fff7, transparent 42%, #25283c70 70%),
+    repeating-conic-gradient(from -6deg, #747681 0 3deg, #b2b4bc 5deg 12deg, #787982 15deg 18deg);
+  box-shadow: inset 0 0 0 1px #45485385, 1px 2px 2px #26233180, 2px 4px 4px #3e393552;
+  pointer-events: none;
+}
+.dial-face::before, .dial-face::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  inset: 3% 10% 12% 5%;
+}
+.dial-face::before {
+  background: linear-gradient(120deg, #c4c7d0, #acb0bb 58%, #9ca0a9);
+  box-shadow: inset 1px 1px 1px #ffffff70, inset -1px -1px 1px #7a7b84, 1px 1px 2px #23263f55;
+}
+.dial-face::after {
+  background: linear-gradient(#101020, #20202f) center top / max(2px, 12%) 43% no-repeat;
+  transform: rotate(var(--angle));
+}

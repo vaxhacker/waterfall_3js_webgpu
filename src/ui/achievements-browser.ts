@@ -22,6 +22,8 @@ import styles from './styles/achievements-browser.css'
 const noun = ['achievement', 'achievements'] as const
 const groups = {
   all: 'All playtests', sidechain: 'Sidechain & Sens0R', scenes: 'Scenes & apps',
+  ...(playtests.some(item => item.tags.includes('controller')) && { controller: 'Controllers' }),
+  ...(playtests.some(item => item.tags.includes('pathfinder')) && { pathfinder: 'PATHFINDER' }),
   field: 'Field tests', todo: 'To do', done: 'Completed',
 } as const
 type Group = keyof typeof groups
@@ -61,6 +63,19 @@ export class AchievementsBrowser extends LitElement {
     this.chapter = ''
     this.group = 'all'
     this.order = 'catalog'
+  }
+  /** A toast can point outside the current search or category. */
+  async reveal(id: string) {
+    if (!achievementById.has(id)) return
+    this.query = this.chapter = ''
+    this.selected = id
+    await this.updateComplete
+    const list = this.renderRoot.querySelector<RecordList>('record-list')
+    await list?.updateComplete
+    list?.focus({ preventScroll: true })
+    const reader = this.renderRoot.querySelector('.reader')
+    if (reader) reader.scrollTop = 0
+    await this.turnTo()
   }
   override focus(options?: FocusOptions) {
     this.renderRoot.querySelector<SearchField>('search-field')?.focus(options)
@@ -125,7 +140,8 @@ export class AchievementsBrowser extends LitElement {
     const { progress } = this.watched
     switch (this.group) {
       case 'all': return playtests
-      case 'scenes': return playtests.filter(item => !item.tags.includes('sidechain'))
+      case 'scenes': return playtests.filter(item =>
+        !item.tags.some(tag => tag === 'sidechain' || tag === 'controller' || tag === 'pathfinder'))
       case 'todo': return playtests.filter(item => !progress.unlockedAt(item))
       case 'done': return playtests.filter(item => progress.unlockedAt(item))
       default: return playtests.filter(item => item.tags.includes(this.group))
@@ -142,6 +158,8 @@ export class AchievementsBrowser extends LitElement {
   private options(selected: string) {
     const { progress } = this.watched
     return html`<footer>
+      <label><input type="checkbox" .checked=${progress.toasts}
+        @change=${(event: Event) => { progress.toasts = (event.currentTarget as HTMLInputElement).checked }}>Show toasts</label>
       <small role="status" class=${this.leaving ? 'leaving' : ''}>${this.leaving ? 'This locks every achievement again.' : 'Kept in this browser only.'}</small>
       <button type="button" ?disabled=${!selected} @click=${() => this.report(achievementById.get(selected))}>Report a problem</button>
       <button type="button" @blur=${() => (this.leaving = false)} @click=${() => {

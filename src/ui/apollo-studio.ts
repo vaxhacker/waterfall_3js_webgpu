@@ -1,5 +1,6 @@
+import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
-import { apollo, apolloGenesis, apolloPresets, apolloReels, apolloTapes, genesisReel, startingReel } from '../sim/apollo-design'
+import { apollo, apolloReels, apolloTapes, genesisReel, startingReel } from '../sim/apollo-design'
 import type { ApolloFrame } from '../sim/apollo'
 import { monitorStatus } from './monitor-status'
 import { InstrumentPanel } from './instrument-panel'
@@ -9,7 +10,6 @@ import { clock, readout, setClock, traces, two } from './apollo-display'
 import styles from './styles/apollo.css'
 
 const labels = ['Flight', 'Scan']
-const programs = [...apolloPresets, apolloGenesis]
 const hints = [
   'Play whole reels in order, including the original pauses. Gap sets the wait between reels.',
   'Hear six shorter exchanges per reel in order. Gap sets the wait between exchanges.',
@@ -34,11 +34,11 @@ export class ApolloStudio extends InstrumentPanel {
   private get status() {
     const s = this.settings
     if (!s.audioApollo) return 'Raise Level to tune in'
-    const blocked = monitorStatus(s, this.running, 'Apollo', 'APOLLO')
+    const blocked = monitorStatus(s, this.running, 'Apollo', 'APOLLO', this.outputs)
     if (blocked) return blocked
     if (this.frame?.status === 'retry') return 'Reel unavailable · retrying'
     if (this.frame?.status === 'gap') return 'Next in ' + Math.ceil(this.frame.wait) + ' s'
-    return this.frame?.status === 'receiving' ? 'Receiving' : 'Tuning…'
+    return this.outputs.notice || (this.frame?.status === 'receiving' ? 'Receiving' : 'Tuning…')
   }
   private get reel() { return this.frame?.reel ?? startingReel(this.settings) }
   private get call() { return this.frame?.call ?? Math.round(this.settings.audioApolloCall) }
@@ -235,7 +235,7 @@ export class ApolloStudio extends InstrumentPanel {
             <path d="M13 12l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="white"/>
           </svg>
           <h3>APOLLO</h3><b>${mission}</b><span>Air / Ground receiver</span></div>
-        <preset-picker instant compact subject="APOLLO" level="audioApollo" .settings=${this.settings} .recipes=${programs}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="APOLLO" .settings=${this.settings} .bank=${appBanks.apollo}></preset-picker>
       </header>
       <div class="glass">
         <section class="flight">

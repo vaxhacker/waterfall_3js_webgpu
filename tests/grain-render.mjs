@@ -1,4 +1,5 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkGrainChanges } from './grain-changes.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -22,6 +23,7 @@ export async function checkGrainRender(page) {
     target: 'es2022', minify: true, bundle: true, write: false,
   })
   await page.addScriptTag({ content: outputFiles[0].text })
+  await checkGrainChanges(page)
   const result = await page.evaluate(async () => {
     const { defaults, audioNodes, noteOutputs, createGrains, grainStudies, createStudio, SoundMixer } = window.grainTools
     const peak = (x) => x.reduce((a, v) => Math.max(a, Math.abs(v)), 0)
@@ -268,7 +270,9 @@ export async function checkGrainRender(page) {
         [0.36, 100, 0],
         [0.7, 100, 70, 0.86],
         [1.03, 0, 70, 1.24],
-        [1.36, 0, 70],
+        // No more display updates after the release deadline until live
+        // returns. The old freeze must still be gone.
+        [1.12, 0, 70],
         [1.57, 100, 70, 1.95],
         [2.1, 50, 70, 2.35],
       ]
@@ -492,8 +496,8 @@ export async function checkGrainPanel(page, mixer, read) {
   const map = studio.getByRole('button', { name: 'Map LFO · Grain Q', exact: true })
   if (await map.count()) await map.click()
   const pink = studio.getByRole('button', { name: 'Sidechain · Grain Q', exact: true })
-  await toggleSidechain(pink)
-  assert.equal(await studio.locator('sidechain-fields').count(), 0)
+  await checkSidechain(pink, 'audioGrainQ')
+  assert.equal(await read('audioGrainQ'), 72)
   await click('Skip spray')
   assert.equal((await read('chainLanes')).audioPlayhead, 12)
   assert.equal((await read('chainLanes')).sprayLight, 23)

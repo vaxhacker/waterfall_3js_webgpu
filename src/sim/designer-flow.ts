@@ -127,7 +127,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
 
   // The divider pattern uses the same two triangular waves as ribbonBreak.
   // Compute the time-invariant part once per filament, including the rim.
-  function filament(x: number, slot = 0) {
+  function filament(x: number, slot = 0, seed?: readonly [number, number, number, number]) {
     const [offset, slotWidth, origin, swing] = slots[slot] ?? slots[0]
     const lane = (x + 0.5) * bands
     const index = Math.floor(lane + 0.5)
@@ -165,13 +165,38 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
       if (latourell) lateral += strength * (0.14 * Math.sin(5 * t) * t + 0.09 * h * Math.sin(23 * x))
       const z =
         row.z + rimZ * (1 - 0.38 * h) + strength * (1.36 * Math.tanh(0.72 * distance * row.into) + depth * spread)
-      let cover = smooth(0.01, 0.24, speed) * (slot ? side : 1)
+      // Side jets already control how often mist lands in a side lane.
+      // Only gathering attenuates that particle, as in moteVS.
+      const sideCover = seed ? 1 - strength * gather : side
+      let cover = smooth(0.01, 0.24, speed) * (slot ? sideCover : 1)
       if (cuts > 0) {
         const half = Math.min(0.36, 0.39 * cuts * (1 + irregular * (0.65 * b - 0.08)) - 0.025)
         const center = inner ? irregular * a * Math.min(0.153, 0.415 - half) : 0
-        const edge = Math.abs(at - center - moving * fray * 0.093 * spread)
-        const strand = inner && Math.abs(at - center - half * (0.39 * a - 0.18 * b)) < 0.07 * trickle
-        cover *= Math.max(smooth(half - 0.025, half + 0.025, edge), strand ? trickle * (0.65 + 0.35 * moving) : 0)
+        if (seed && (irregular || fray || trickle)) {
+          // Each mist particle uses the same sample of ribbonCoverage
+          // as the shader. The designer previews a moving sheet.
+          const [u, v, w] = seed
+          const tear = fray * Math.min(1, cuts * 3.4) * smooth(.14, .78, t)
+          const streak = (u - .5) * .42 + (v - .5) * .24 + (w - .5) * .095
+          const pitch = at - center
+          const edge = Math.abs(pitch - tear * streak)
+          const softness = .025 + .034 * tear
+          const frayed = half + tear * .115 * (v - w)
+          let wet = Math.max(smooth(frayed - softness, frayed + softness, edge), smooth(.425, .498, Math.abs(at)))
+          if (inner && trickle > 0) {
+            const feed = trickle * smooth(.015, .102, half)
+            const pulse = smooth(.47, .84, w * .64 + u * .36 + .48 * feed)
+            const distance = Math.abs(pitch - half * (.39 * a - .18 * b) - (.028 + .46 * tear) * streak)
+            const core = Math.min(.44 * half, (.014 + .067 * feed) * (.23 + .77 * pulse))
+            const strand = 1 - smooth(core - .014, core + .014, distance)
+            wet = Math.max(wet, strand * pulse * Math.sqrt(feed))
+          }
+          cover *= wet
+        } else {
+          const edge = Math.abs(at - center - moving * fray * 0.093 * spread)
+          const strand = inner && Math.abs(at - center - half * (0.39 * a - 0.18 * b)) < 0.07 * trickle
+          cover *= Math.max(smooth(half - 0.025, half + 0.025, edge), strand ? trickle * (0.65 + 0.35 * moving) : 0)
+        }
       }
       if (victoria && bands > 1) cover *= mix(1, smooth(0.34, 1, slit), strength * smooth(0, 0.24, t))
       return { x: lateral, y: LIP * mix(origin, 1, row.drop), z, cover }

@@ -1,0 +1,58 @@
+import type { comb, combChords } from './space-design'
+
+type Frame = typeof comb.defaults
+/** Fractional-delay resonators. Neither the direct signal nor one voice's
+ * output feeds another voice. Normalise the sum when changing chords. */
+export function combKernel(rate: number, initial: Frame, chords: typeof combChords) {
+  const length = Math.ceil(rate / 27) + 2
+  const lines = Array.from({ length: 12 }, () => new Float32Array(length))
+  const goals = new Float64Array(12), periods = new Float64Array(12), lows = new Float64Array(12)
+  const meter = new Float32Array(1)
+  const ease = 1 - Math.exp(-1 / (.012 * rate))
+  let cursor = 0, bank = 0, damp = 1, s = initial
+  function update(frame: Frame) {
+    s = frame
+    const chord = chords[Math.round(s.audioCombVoice)] ?? chords[0]
+    bank = +(chord.length > 1)
+    damp = 1 - (s.audioCombDamp / 100) ** .6 * .95
+    for (let j = 0; j < lines.length; j++) {
+      const pitch = s.audioCombPitch + (chord[j >> 1] ?? 0) + (j & 1 ? 1 : -1) * s.audioCombSpread / 200
+      goals[j] = Math.max(2, rate / (440 * 2 ** ((pitch - 69) / 12)))
+    }
+  }
+  update(initial)
+  periods.set(goals)
+  let harmony = bank, ring = s.audioCombRing / 100, mix = s.audioCombMix / 100, pole = damp
+  function process(_t: number, left: Float32Array | undefined, right: Float32Array | undefined,
+    outL: Float32Array, outR: Float32Array) {
+    let peak = 0
+    for (let i = 0; i < outL.length; i++) {
+      harmony += ease * (bank - harmony)
+      ring += ease * (s.audioCombRing / 100 - ring)
+      mix += ease * (s.audioCombMix / 100 - mix)
+      pole += ease * (damp - pole)
+      const x = left?.[i] ?? 0, y = right?.[i] ?? x
+      let l = 0, r = 0
+      for (let j = 0; j < lines.length; j++) {
+        const line = lines[j]!
+        periods[j] = periods[j]! + ease * (goals[j]! - periods[j]!)
+        let at = cursor - periods[j]!
+        if (at < 0) at += length
+        const k = Math.floor(at)
+        const tap = line[k]! + (at - k) * (line[k + 1 === length ? 0 : k + 1]! - line[k]!)
+        lows[j] = lows[j]! + pole * (tap - lows[j]!)
+        const v = (j & 1 ? y : x) + ring * lows[j]!
+        line[cursor] = Math.abs(v) <= .7 ? v : Math.sign(v) * (.7 + .3 * Math.tanh((Math.abs(v) - .7) / .3))
+        if (j & 1) r += j < 2 ? tap : harmony * tap
+        else l += j < 2 ? tap : harmony * tap
+      }
+      const scale = 1 / (1 + 5 * harmony)
+      outL[i] = x + mix * (scale * l - x)
+      outR[i] = y + mix * (scale * r - y)
+      peak = Math.max(peak, Math.abs(l) * scale, Math.abs(r) * scale)
+      if (++cursor === length) cursor = 0
+    }
+    meter[0] = Math.max(peak, meter[0]! * .97)
+  }
+  return { process, update, meter }
+}

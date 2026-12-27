@@ -1,3 +1,5 @@
+import { checkField, percentInput } from './preference-fields'
+import { selectField } from './select-field'
 import { html, LitElement, nothing } from 'lit'
 import {
   type DeviceLimits,
@@ -10,7 +12,10 @@ import {
   profileNames,
   unrestricted,
 } from '../sim/device-budget'
-import { standardGeometry, type GeometryOptions } from '../sim/geometry-detail'
+import { cinematicShots } from '../sim/cinematic-shots'
+import { sheetFrame } from './mode-samples'
+import showcase from './samples/cinematic.webp'
+import { cinematicDefaults, geology, standardGeometry, toggleCinematic, type Cinematic, type GeometryOptions } from '../sim/geometry-detail'
 import { rayModes, type RayMode } from '../sim/water-rays'
 import { frameTargets } from '../sim/performance'
 import { detail } from '../sim/settings'
@@ -41,12 +46,18 @@ const hints = {
 }
 const formatRate = (n: number) => (n ? n + ' FPS' : 'Off')
 
-/** Device preferences deliberately have no access to the serialized scene. */
+/** The shell handles scene edits separately from device preferences. */
 export class DeviceLimitsPanel extends LitElement {
   static override properties = {
     limits: { attribute: false },
     geometry: { attribute: false },
     geometrySaved: { attribute: false },
+    surfaceStatus: {},
+    sheetSize: { type: Number },
+    liveQuality: {},
+    lightAvailable: { type: Boolean },
+    reduced: { type: Boolean },
+    dense: { type: Boolean },
     rayMode: { attribute: false },
     rayLevel: { attribute: false },
     rayScale: { attribute: false },
@@ -67,6 +78,12 @@ export class DeviceLimitsPanel extends LitElement {
   declare limits: DeviceLimits
   declare geometry: GeometryOptions
   declare geometrySaved: boolean
+  declare surfaceStatus?: string
+  declare sheetSize?: number
+  declare liveQuality?: string
+  declare lightAvailable: boolean
+  declare reduced: boolean
+  declare dense: boolean
   declare rayMode: RayMode
   declare rayLevel: number
   declare rayScale: number
@@ -103,12 +120,12 @@ export class DeviceLimitsPanel extends LitElement {
     format: (value: DeviceLimits[K]) => string,
   ) {
     return html`<label title=${hint}>${label}
-      <select aria-label=${label} aria-description=${hint} @change=${(e: Event) => {
-        const next = values[(e.currentTarget as HTMLSelectElement).selectedIndex]
-        if (next !== undefined) this.apply({ [key]: next })
-      }}>
-        ${values.map((n) => html`<option .value=${String(n)} .selected=${n === this.limits[key]}>${format(n)}</option>`)}
-      </select>
+      ${selectField({ label, hint },
+        values.map(n => html`<option .value=${String(n)} .selected=${n === this.limits[key]}>${format(n)}</option>`),
+        (_, index) => {
+          const next = values[index]
+          if (next !== undefined) this.apply({ [key]: next })
+        })}
     </label>`
   }
   private autoFit() {
@@ -186,9 +203,7 @@ export class DeviceLimitsPanel extends LitElement {
           : 'Sharpen reconstructed edges. Reduce this if the spray looks grainy.'
       }>
         <span>Sharpness <b>${native ? 'Off' : sharpness + '%'}</b></span>
-        <input aria-label="Reconstruction sharpness" type="range" min="0" max="100" step="1"
-          .value=${String(sharpness)} ?disabled=${native}
-          @input=${(e: Event) => this.apply({ sharpness: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+        ${percentInput('Reconstruction sharpness', sharpness, value => this.apply({ sharpness: value }), native)}
       </label>
       <div class="output">
         <span>${Math.round(renderScale ** 2 / 100)}% of output pixels</span>
@@ -197,34 +212,95 @@ export class DeviceLimitsPanel extends LitElement {
     </section>`
   }
 
+  focusCinematic() {
+    const toggle = this.renderRoot.querySelector<HTMLInputElement>('#cinematic')
+    toggle?.focus({ preventScroll: true })
+    toggle?.scrollIntoView({ block: 'center' })
+  }
+
+  private get waterfallStatus() {
+    if (!this.geometry.cinematic?.denseWater) return ''
+    if (this.liveQuality !== 'Ultra') return 'Dense waterfall needs Ultra.'
+    return this.dense ? 'Dense waterfall active.' : 'Dense waterfall paused.'
+  }
+
   // A picture choice, not a limit. Profiles and Auto fit leave it alone.
   private geometryControls() {
     const value = this.geometry
     const change = (patch: Partial<GeometryOptions>) => {
       if (!this.locked) emit(this, 'geometry-change', { ...value, ...patch })
     }
-    const slider = (key: 'detail' | 'micro', label: string, hint: string) => html`
-      <label class="sharpness" title=${hint}>
-        <span>${label}<b>${value[key]}%</b></span>
-        <input type="range" min="0" max="100" step="1" aria-label=${label} aria-description=${hint}
-          .value=${String(value[key])} ?disabled=${!value.enabled}
-          @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+    const cinema = value.cinematic
+    const tune = (patch: Partial<Cinematic>) => change({ cinematic: { ...cinematicDefaults, ...cinema, ...patch } })
+    const slider = (key: 'detail' | 'micro' | 'displacement' | 'vegetation' | 'light', label: string, hint: string) => {
+      const amount = key === 'detail' || key === 'micro' ? value[key] : cinema![key]
+      return html`
+      <label class="sharpness" title=${key === 'light' ? nothing : hint}>
+        <span>${label}<b>${amount}%</b></span>
+        ${percentInput(label, amount, next => {
+          if (key === 'detail' || key === 'micro') change({ [key]: next })
+          else tune({ [key]: next })
+        }, !value.enabled, hint)}
       </label>`
+    }
     return html`<section aria-label="Geometry">
       <div class="effects">
-        <label><input type="checkbox" .checked=${value.enabled}
-          @change=${(e: Event) => change({ enabled: (e.currentTarget as HTMLInputElement).checked })}>
-          Virtualized Geometry</label>
-        <label title="Ease detail when frames fall behind the target, then recover gradually.">
-          <input type="checkbox" .checked=${value.adaptive} ?disabled=${!value.enabled}
-            @change=${(e: Event) => change({ adaptive: (e.currentTarget as HTMLInputElement).checked })}>
-          Adaptive Performance</label>
+        ${checkField('Virtualized Geometry', value.enabled, enabled => change({
+          enabled, ...value.autoEnabled && { autoEnabled: undefined },
+        }))}
+        ${checkField('Adaptive Performance', value.adaptive, adaptive => change({ adaptive }), !value.enabled,
+          'Ease detail when frames fall behind the target, then recover gradually.')}
       </div>
       <div class="geometry">
         ${slider('detail', 'Geometry Detail', 'How far from the camera to keep finer plant and rock meshes.')}
         ${slider('micro', 'Micro Detail', 'Fine leaf surfaces, spray highlights, mushroom gills and moss strands.')}
       </div>
-      <small>Refine nearby plants and rocks as you move closer. ${this.geometrySaved ? 'Applies to all scenes on this device.' : 'This tab only.'}</small>
+      <div class="effects">
+        <label title="Add close-up meshes, rock scans and a denser Ultra waterfall. Enables Virtualized Geometry."><input id="cinematic" type="checkbox" .checked=${!!cinema && value.enabled}
+          @change=${(e: Event) => emit(this, 'geometry-change', toggleCinematic(value, (e.currentTarget as HTMLInputElement).checked))}>Cinematic</label>
+        ${cinema && value.enabled ? html`<label><input type="checkbox" aria-label="Dense waterfall" aria-description="Requires Ultra quality" .checked=${cinema.denseWater}
+          @change=${(e: Event) => tune({ denseWater: (e.currentTarget as HTMLInputElement).checked })}>
+          Dense waterfall · Ultra</label>` : nothing}
+      </div>
+      ${cinema && value.enabled ? html`
+        <div class="geometry">
+          <label>Rock surface
+            <select @change=${(e: Event) => tune({ surface: geology[(e.currentTarget as HTMLSelectElement).selectedIndex]! })}>
+              ${geology.map(name => html`<option .selected=${name === cinema.surface}>${name}</option>`)}
+            </select>
+          </label>
+          <label>Rock texture
+            <select ?disabled=${cinema.surface === 'Original'}
+              @change=${(e: Event) => tune({ resolution: (e.currentTarget as HTMLSelectElement).selectedIndex ? 4096 : 2048 })}>
+              <option .selected=${cinema.resolution === 2048}>2K · 21 MiB</option>
+              <option .selected=${cinema.resolution === 4096}>4K · 85 MiB</option>
+            </select>
+          </label>
+          ${slider('displacement', 'Displacement', 'Change the relief of bank and boulder silhouettes.')}
+          ${slider('vegetation', 'Plant mesh detail', 'Increase the triangle budget for nearby plants.')}
+          ${slider('light', 'Light detail', 'Shape contact shadows, wet stone, leaves, water, mist and highlights in both photorealistic looks.')}
+        </div>
+        <div class="cinema">
+          <small role="status">
+            ${this.surfaceStatus || (cinema.surface === 'Original' ? 'Original rock.' : '')}
+            ${this.sheetSize ? `Sheet ${this.sheetSize} × ${this.sheetSize} · ${this.liveQuality}.` : ''}
+            ${this.reduced ? 'Adaptive detail reduced.' : ''}
+            ${this.waterfallStatus}
+            ${this.lightAvailable || !cinema.light ? '' : 'Light detail needs a photorealistic look and the Physical view.'}
+          </small>
+          <div class="actions">
+            <button class="command" @click=${() => emit(this, 'compare-detail', undefined)}>Compare</button>
+            ${this.lightAvailable && cinema.light > 0 ? html`
+              <button class="command" @click=${() => emit(this, 'compare-light', undefined)}>Compare light</button>
+            ` : nothing}
+            ${cinema.denseWater && this.liveQuality !== 'Ultra' ? html`
+              <button class="command" @click=${() => emit(this, 'use-ultra', undefined)}>Use Ultra</button>
+              ${this.limits.quality !== 'Ultra' ? html`<small>Raises the device quality cap${this.automatic ? ' and ends Auto fit' : ''}.</small>` : nothing}
+            ` : nothing}
+          </div>
+        </div>
+      ` : nothing}
+      <small>${cinema && value.enabled ? '' : 'Refine nearby plants and rocks as you move closer. '}${this.geometrySaved ? 'Applies to all scenes on this device.' : 'This tab only.'}</small>
     </section>`
   }
 
@@ -302,16 +378,25 @@ export class DeviceLimitsPanel extends LitElement {
         ${this.rays()}
         ${this.reflections()}
       </div>
+      ${this.geometry.enabled && this.geometry.cinematic ? html`
+        <section class="showcase" aria-labelledby="showcase">
+          <h3 id="showcase">Cinematic views</h3>
+          <small>Choose a picture to load its scene and camera.</small>
+          <div class="shots">
+            ${cinematicShots.map((shot, i) => html`
+              <button class="command" aria-description=${`Load ${shot.scene}`}
+                @click=${() => emit(this, 'cinematic-shot', shot)}>
+                <span aria-hidden="true" style=${sheetFrame(showcase, i, cinematicShots.length)}></span>
+                ${shot.name}
+              </button>
+            `)}
+          </div>
+        </section>
+      ` : nothing}
       <section aria-labelledby="effects">
         <h3 id="effects">Allowed effects</h3>
         <div class="effects">
-          ${optionalPasses.map(
-            (key) => html`<label>
-            <input type="checkbox" .checked=${limits[key]}
-              @change=${(e: Event) => this.apply({ [key]: (e.currentTarget as HTMLInputElement).checked })}>
-            ${effects[key]}
-          </label>`,
-          )}
+          ${optionalPasses.map(key => checkField(effects[key], limits[key], checked => this.apply({ [key]: checked })))}
         </div>
       </section>
       ${this.software ? html`<small>Software rendering detected. Check browser hardware acceleration.</small>` : nothing}

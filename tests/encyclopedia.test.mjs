@@ -124,6 +124,15 @@ test('every link leads somewhere', () => {
   for (const { id } of entries) assert.ok(reached.has(id), `nothing leads to ${id}`)
 })
 
+test('sunlight lessons connect the optics experiments, scene controls and reading list', () => {
+  const lessons = ['sun-shafts', 'reflected-light', 'water-glitter', 'rendering-light'].map(entryOf)
+  assert.equal(new Set(lessons.flatMap(article => article.sources.map(source => source.url))).size, 22)
+  assert.deepEqual(lessons.slice(0, 2).map(article => article.diagram), ['haze', 'reflection'])
+  for (const query of ['caustics', 'Fresnel', 'pollen', 'god rays']) {
+    assert.ok(find(entries, query).some(article => lessons.includes(article)), query)
+  }
+})
+
 test('every article names its sources', () => {
   for (const { id, sources } of entries) {
     assert.ok(sources.length >= 2, `${id}: ${sources.length} sources`)

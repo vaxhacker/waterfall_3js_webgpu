@@ -1,4 +1,4 @@
-# WɐtèrfɐllSim Rainmaker
+# WɐtérfɐllSim Rainmaker
 
 With the simulation and global audio running, raise **Level** to bring in the rainstick. The **Fern canopy** sound rocks through an eight-beat cycle. Center **Tilt** to hear the full sweep. To play one pour, set **Rock** to zero and drag either end downward. Tip back once the beads settle. The arrow keys tilt the stick and Enter centers it. Presets preserve a Level you set, the strip and the scene. While the instrument is silent, a preset also [sets its level](MIXES.md#new-sounds-find-their-level).
 

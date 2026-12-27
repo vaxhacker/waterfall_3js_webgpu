@@ -1,3 +1,5 @@
+import { savedPath, pathPending } from '../path-store'
+import { pose } from '../sim/pathfinder'
 import type { DeviceBudget } from '../sim/device-budget'
 import { renderSettings } from '../sim/modulation'
 import type { Settings } from '../sim/settings'
@@ -122,6 +124,7 @@ export class TourScrub {
       return false
     }
     const { frame, base } = sample
+    if (pathPending(sample.cue.scene) || (frame && sample.next && pathPending(sample.next.scene))) return false
     if (landscapes.shaders(frame?.settings ?? base)) return false
     // Pick up a cached B while A builds. Once A finishes, it replaces
     // B in the worker’s only slot.
@@ -150,7 +153,11 @@ export class TourScrub {
     positionShot(stage, this.path, cue, base, offset, frame)
     const live = renderSettings(settings, stage.sim)
     renderer.syncTerrain(live, stage.sim, fieldKey(live) === fieldKey(settings) ? primary : undefined)
-    stage.camera.update(output.width / output.height, live.fov, 0, live, stage.sim.terrain, stage.sim)
+    const path = savedPath(cue.scene)
+    const start = frame && savedPath(sample.next?.scene)?.[0]
+    const eye = frame?.swap ? start : path && pose(path, Math.min(cue.hold, offset))
+    stage.camera.update(output.width / output.height, live.fov, 0, live, stage.sim.terrain, stage.sim, eye)
+    stage.incomingPose = start
     stage.liveBlackout = liveBlackout
     stage.blackout = sample.blackout
     stage.draw(output, live, 0, 0, 0, 1, display)

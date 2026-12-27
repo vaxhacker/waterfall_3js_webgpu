@@ -61,26 +61,6 @@ export const bank10 = {
   },
 
   // Minimalist. Let the pool, one moving line or a single instrument have the frame.
-  'Single Thread': {
-    frameX: 0.43, frameY: 3.11, rockHeight: 0.71, sideJets: 0, fallGather: 96,
-    fallFray: 9, fallWaist: 0.53, fallFlare: 0.41, mist: 7, reflection: 129,
-    audioPad: 44, audioDetune: 2, audioGrainSize: 364, audioGrainRise: 76,
-    audioDensity: 5, audioResonance: 58, audioGrainQ: 27, audioRoar: 10, audioCycle: 15,
-  },
-  // One glass lane. Three evenly spaced strikes turn over in twelve sixteenths.
-  'Three Measures of Chalk': {
-    frameX: -0.35, skyPower: 0.73, wetness: 43, tintStoneLightness: 66,
-    fallGather: 100, sideJets: 0, fallGap: 53, fallFlare: 0.79, mist: 8,
-    audioRing1Steps: 12, audioRing1Level: 81, audioEuclid: 64, audioRhythmDecay: 1.25,
-    audioPanMotion: 72, audioDrops: 32, audioSpray: 14, audioField: 18, audioEcho: 16,
-    audioSwell: 39, audioCycle: 4.3, audioDamping: 5270,
-  },
-  'Red at a Distance': {
-    moonX: 18.6, moonY: 20.8, moon: 3.8, sunHalo: 0.28, skyPower: 0.29,
-    iceVeins: 0.46, iceGlaze: 0.82, iceRidge: 1.21, fallWaist: 0.83, lip: 0.47,
-    audioChoir: 71, audioDetune: 3, audioVowel: 23, audioGrainRise: 86, audioDensity: 8,
-    audioGrainQ: 32, audioBellWidth: 18, audioBells: 24, audioEcho: 16, audioPredelay: 186,
-  },
   // A dry shaker takes the place of the low kick. Leave the bass to the short synth notes.
   'The Sand Clock': {
     frameX: 0.09, frameY: 2.8, skyPower: 0.64, sandGrain: 1.05, sandWet: 0.26, sandGlint: 0.8,
@@ -96,26 +76,6 @@ export const bank10 = {
     audioRoar: 25, audioField: 30, audioEuclid: 51, audioRhythmDecay: 1.55,
     audioPanMotion: 81, audioEcho: 23, audioCycle: 6.7, audioSwell: 53,
   },
-  'Unbroken Silver': {
-    frameX: -0.42, frameRadius: 11.85, stars: 0.19, skyPower: 0.48, shadowFloor: 0.04,
-    metalRough: 0.159, metalReflect: 1.31, metalWobble: 0.32, sheetBlur: 0.13,
-    audioGrains: 29, audioGrainSize: 445, audioGrainQ: 42, audioGrainRise: 64, audioDensity: 8,
-    audioChoir: 24, audioPulse: 16, audioBells: 17, audioOrbit: 57, audioEcho: 29,
-  },
-  'Blue by Degrees': {
-    skyPower: 0.43, iceVeins: 0.51, iceGlaze: 0.72, iceGrain: 0.76, icicles: 2.15,
-    fallIrregularity: 22, fallGap: 7, mistOpacity: 0.29, spray: 29, fillPower: 14.5,
-    audioGrains: 53, audioGrainSize: 491, audioGrainRise: 84, audioSpread: 48,
-    audioGrainQ: 34, audioReverse: 94, audioDamping: 5310, audioBellWidth: 53,
-    audioCycle: 16, audioSwell: 76, audioPulse: 5,
-  },
-  'A Green Interval': {
-    skyPower: 0.64, sun: -12, sunlight: 0.85, sunHalo: 0.46, shafts: 37, aperture: 7, focus: 12.4, mossHue: 101,
-    leafTransmission: 0.84, vineDrop: 0.32, shrubs: 39, grass: 34, sideJets: 0,
-    audioChant: 58, audioChantBreath: 54, audioChantHarmony: 39, audioNatureDistance: 24,
-    audioBirdsong: 35, audioSongGap: 4.8, audioSongReply: 58, audioCrickets: 15,
-    audioGrains: 19, audioCycle: 18.5,
-  },
 
   // After Hours. Preserve the night stage and each desktop program.
   'Green Screen at the End of the World': {
@@ -125,16 +85,6 @@ export const bank10 = {
     audioGrainStride: 1, audioGrainRise: 9, audioGrainRoll: 2, audioPitch: 0, audioGrainQ: 32,
     audioPad: 34, audioPulse: 52, audioBells: 16, audioDrops: 19, audioSwell: 54, audioCycle: 7.5, audioEcho: 26,
   },
-  // Three sonar calls, one per shoal, across two bars.
-  'Executive Aquarium': {
-    frameYaw: 7.4, frameX: -0.88, frameY: 1.52, framePitch: 14.5, tankSize: 1.24,
-    tankBubbles: 1.61, schoolSpread: 1.39, swimDepth: 0.54, seaGlow: 0.31, caustics: 1.03,
-    normal: 9, ripple: 25, fallGather: 85, fallFlare: 0.84, skyPower: 0.94, sun: -57, sunHalo: 0.25,
-    audioRoar: 31, audioField: 26, audioDrops: 57, audioDetune: 11, audioPad: 44, audioSwell: 23, audioCycle: 10,
-    audioEuclid: 42, audioRing1Voice: 8, audioRing1Steps: 32, audioRing1Pulses: 3, audioRing1Pitch: 12,
-    audioRing2Pulses: 0, audioRing3Pulses: 0, audioRhythmDecay: 1.15, audioPanMotion: 83,
-    audioDamping: 1790, audioEarly: 22,
-  },
   'Nothing on Channel Three': {
     sunHalo: 0.18, skyPower: 0.61, ribbonWidth: 0.76, ribbonSpread: 0.39, filterMix: 0.27,
     fallWaist: 0.71, fallFlare: 1.21, mist: 15, impactMist: 17, reflection: 148, ripple: 42,
@@ -143,36 +93,12 @@ export const bank10 = {
     audioBreakDecay: 0.76, audioBreakGhost: 46, audioGrainSize: 104, audioReverse: 72, audioSpread: 68,
     audioMetalRate: 0.33, audioWidth: 89, audioCycle: 6.1,
   },
-  // Three glass strokes over sixteen steps answer four hi-hat ticks over eleven.
-  'The Diner at Light Speed': {
-    sunHalo: 0.15, toastSpread: 0.8, toastHeat: 0.89, toastChrome: 0.79, saverStars: 0.37,
-    fallGap: -32, fallIrregularity: 11, fallWaist: 0.92, mist: 19, normal: 41,
-    audioRing3Pulses: 4, audioRing3Level: 72, audioRing1Voice: 7, audioRing1Pitch: 7,
-    audioRing1Pulses: 3, audioRing1Level: 74, audioRhythmDecay: 0.8, audioGrains: 34,
-    audioSynthKeys: 87, audioSynthTone: 2780, audioBreakHats: 63, audioBells: 17,
-    audioRoar: 11, audioField: 6, audioCycle: 3.5,
-  },
   'Escape Key Observatory': {
     sunHalo: 0.09, codeDensity: 0.69, codeTrail: 0.54, codeGlow: 1.83,
     signalHue: 42, signalPower: 1.89, sideJets: 0, fallGather: 58, fallWaist: 0.62, fallFray: 12, reflection: 149,
     audioSynth: 39, audioSynthWidth: 81, audioWidth: 122, audioOrbit: 46,
     audioGrainBurst: 67, audioGrainFigure: 5, audioGrainStride: 4, audioGrainRise: 74, audioPitch: 7,
     audioResonance: 84, audioGrainQ: 29, audioDensity: 8, audioEcho: 21, audioCycle: 11.8,
-  },
-  'Ninety-Nine Open Windows': {
-    sunHalo: 0.11, skyPower: 0.54, codeTrail: 0.41, codeGlow: 2.12, codeDensity: 0.72,
-    frameRadius: 17.8, toastSpread: 0.78, toastScale: 1.07, toastHeat: 0.79, tintStoneHue: 224, tintStoneAmount: 26,
-    fallGather: 16, sideJets: 0.62, fallGap: -14, fallWaist: 0.86,
-    audioBeat: 68, audioBreakGhost: 43, audioBreakSnare: 83, audioBreakKick: 94,
-    audioGrains: 41, audioGrainRise: 15, audioGrainBurst: 49, audioGrainFigure: 2, audioGrainRoll: 2,
-    audioBellWidth: 66, audioDrops: 28, audioEcho: 17, audioSwell: 46, audioCycle: 2.8,
-  },
-  'Last Screen before Sleep': {
-    sunHalo: 0.12, stars: 0.05, saverDim: 0.22, saverRose: 1.16, ribbons: 0.38,
-    saverSpan: 0.85, lattice: 0.41, fallGather: 89, fallGap: -24, fallWaist: 0.83, fallFlare: 1.24, fallLace: 0.94, normal: 32,
-    audioGrains: 39, audioDensity: 7, audioGrainSize: 572, audioGrainRise: 78, audioReverse: 79,
-    audioPad: 54, audioBells: 19, audioSpray: 6, audioSwell: 57, audioCycle: 13.8,
-    audioCutoff: 3750, audioEcho: 29, audioPredelay: 102,
   },
 
   // Other Frequencies. Keep the ten original synth and chant sessions.

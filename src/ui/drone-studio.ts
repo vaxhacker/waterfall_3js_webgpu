@@ -1,8 +1,9 @@
+import { channelStatus } from './channel-status'
 import { html, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
+import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, type Settings } from '../sim/settings'
-import { droneTones } from '../sim/slow-tones'
+import { appBanks } from './app-banks'
 import { paintFjord } from './drone-fjord'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
@@ -112,18 +113,8 @@ export class DroneStudio extends InstrumentPanel {
 
   private status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (s.audioMixDroneMute >= .5) return 'Drone muted'
-    if (!busAudible(s, 'Drone')) return 'Another strip soloed'
-    if (!s.audioPad) return 'Raise Drone level'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
-    if (s.audioMixDroneDry <= -60) {
-      if (Math.max(s.audioMixDroneTapeA, s.audioMixDroneTapeB) <= -60) {
-        return 'Dry and sends off'
-      }
-      return 'Dry off · check sends'
-    }
+    const status = channelStatus(s, this.running, 'Drone', s.audioPad ? '' : 'Raise Drone level', 'Drone', this.outputs)
+    if (status) return status
     return s.audioPadEnter >= .5 && this.waiting ? 'Waiting for bar' : ''
   }
 
@@ -160,7 +151,7 @@ export class DroneStudio extends InstrumentPanel {
       offsetX: grab ? x(start) : 0, offsetY: grab ? y(start) : 0,
     }
     target.focus({ preventScroll: true })
-    target.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => this.release())
     window.addEventListener('blur', this.cancel)
     if (!grab) this.move(event)
   }
@@ -263,7 +254,7 @@ export class DroneStudio extends InstrumentPanel {
       </section>
       ${this.sky()}
       <section class="shared" aria-label="Shared with Choir">
-        <preset-picker instant compact subject="Drone + Choir" .level=${this.written.audioChoir ? undefined : 'audioPad'} .settings=${this.written} .recipes=${droneTones} hint=${programTip}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Drone + Choir" .bank=${appBanks.drone} .level=${this.written.audioChoir ? undefined : 'audioPad'} .settings=${this.written} hint=${programTip}></preset-picker>
         <div class="controls">
           ${this.dial('audioDetune', 'Detune')}
           ${this.dial('audioDrift', 'Drift period')}

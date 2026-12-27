@@ -1,3 +1,4 @@
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { explorerRows } from './explorer-rows.mjs'
 
@@ -36,7 +37,7 @@ export async function checkStudioDiscovery(page) {
     const chain = new window.model.Sidechain(() => undefined, () => el.settings)
     const input = document.createElement('side-chain')
     input.addEventListener('get-chain', e => e.detail(chain))
-    input.addEventListener('open-apps', async e => {
+    el.addEventListener('open-apps', async e => {
       const sensor = document.createElement('sensor-studio')
       sensor.settings = el.settings
       sensor.paused = true
@@ -60,7 +61,9 @@ export async function checkStudioDiscovery(page) {
   const paused = input.locator('[data-input-paused][role=status]')
   assert.equal(await paused.count(), 0)
   assert.equal(await source.locator('option[value=Water]').count(), 0)
-  await input.getByRole('button',{name:'Water pickup · Sens0R ↗'}).click()
+  assert.equal(await input.getByRole('button',{name:/Sens0R/i}).count(),0)
+  await find.fill('Waterfall pickup')
+  await button('Apps › Sens0R · Waterfall pickup').press('Enter')
   const sensor = page.locator('sensor-studio')
   assert.equal(await sensor.getByRole('tab',{name:'Water pickup'}).getAttribute('aria-selected'), 'true')
   assert.equal(await paused.count(), 0)
@@ -139,10 +142,9 @@ async function checkCompactRouting(page) {
     assert.ok(await focused(edit))
     await macro.getByRole('button', { name: /Map LFO/ }).click()
     const dot = macro.getByRole('button', { name: /Sidechain/ })
-    assert.match(await dot.getAttribute('aria-description'), /Sens0R matrix/)
-    await dot.press('ArrowDown')
+    await checkSidechain(dot, 'macro1', 'ArrowDown')
     assert.equal(await dot.getAttribute('aria-pressed'), 'false')
-    assert.equal(await macro.locator('sidechain-fields').count(), 0)
+    assert.ok(await focused(dot))
     const letter = macro.getByRole('button', { name: /^LFO A ·/ })
     await letter.press('ArrowDown')
     const toggle = macro.getByRole('checkbox')

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { m, setup, globalsLength, globalSpan, readGlobal } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
+import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 test('Auto, fixed captures and mirror resizing never reuse a different reflection sample pattern', async () => {
   const { renderer, s, sim, device, output, rig, maps } = setup({
@@ -94,6 +96,19 @@ test('pool lighting follows ray quality, camera cuts and the mist shadow switch'
   assert.equal(log.live, 0)
 })
 
+test('Waterway templates leave the open pool clear for placement', () => {
+  const pool = { ...m.defaults, riverEnabled: true, resortEnabled: true, resortReplace: 1, waterwaySource: 'Liminal corridor' }
+  const gate = m.prepare({ ...pool, waterwayEntry: 'Steel floodgate' }).terrain
+  const open = m.prepare({ ...pool, waterwayEntry: 'Open air' }).terrain
+  const cell = gate.cell(0, -.48)
+  assert.ok(gate.heights[cell] < -1)
+  assert.equal(gate.solid?.[cell] ?? 0, 0)
+  assert.equal(gate.buildings.space[cell], 0)
+  assert.ok(gate.buildings.space.some(Boolean), 'fixed pool walls still occupy space')
+  assert.deepEqual(gate.solid, open.solid)
+  assert.deepEqual(gate.buildings.space, open.buildings.space)
+})
+
 test('a world ray hits a translated indexed wall with no camera depth bound', { skip: !process.env.CASCADE_DAWN }, async () => {
   const { gpu, globals } = nativeGpu()
   const device = await (await gpu.requestAdapter()).requestDevice()
@@ -115,6 +130,10 @@ test('a world ray hits a translated indexed wall with no camera depth bound', { 
       0,  0,  2, 1, 0, 0, 0, 0,
     ]), B.STORAGE)
     const indices = { buffer: buffer(new Uint16Array([0, 1, 2, 0]), B.STORAGE), format: 'uint16' }
+    // Two channel and entrance templates lie between the ray and the
+    // wall in local coordinates. Their final positions belong upstream.
+    const templates = buffer(new Float32Array([5.15625, 5.1875].flatMap((kind, i) =>
+      [[-2, -2], [2, -2], [0, 2]].flatMap(([y, z]) => [1 + i, y, z, 1, 0, 0, kind, 101]))), B.STORAGE)
     const u = new Float32Array(globalsLength)
     globalSpan(u, 'pool')[0] = 24
     globalSpan(u, 'paths')[2] = grid.side
@@ -135,7 +154,7 @@ test('a world ray hits a translated indexed wall with no camera depth bound', { 
       const cmd = device.createCommandEncoder()
       grid.build(cmd, String(x), 24, () => [{
         vertices, indices, triangles: 1, place: [1, 0, 0, x, 0, 1, 0, 0, 0, 0, 1, 0],
-      }])
+      }, { vertices: templates, triangles: 2 }])
       const pass = cmd.beginComputePass()
       pass.setPipeline(pipeline)
       pass.setBindGroup(0, device.createBindGroup({
@@ -208,24 +227,38 @@ test('sunlight attenuates through spray and a crest focuses below while a trough
     const read = device.createBuffer({ size: 16, usage: B.COPY_DST | B.MAP_READ })
     entries.push({ binding: 16, resource: { buffer: result } })
     const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries })
-    for (const height of [0, .1, -.1]) {
-      waves[4 * (4 * 8 + 4)] = height
-      device.queue.writeBuffer(entries[1].resource.buffer, 0, waves)
-      const cmd = device.createCommandEncoder()
-      const pass = cmd.beginComputePass()
-      pass.setPipeline(pipeline)
-      pass.setBindGroup(0, group)
-      pass.dispatchWorkgroups(1)
-      pass.end()
-      cmd.copyBufferToBuffer(result, 0, read, 0, 16)
-      device.queue.submit([cmd.finish()])
-      await read.mapAsync(MapMode.READ)
-      const [attenuated, clear, below, above] = new Float32Array(read.getMappedRange())
-      read.unmap()
-      assert.ok(Math.abs(attenuated - .5) < 1e-5)
-      assert.equal(clear, 1)
-      assert.equal(below > 0, height > 0)
-      assert.equal(above > 0, height < 0)
+    // Probe the same receiver through a volume of optical depth ln(2).
+    // Economy needs an active rising plume, ordinary water and shadows.
+    for (const [rays, quality, shadows, plume, ordinary, expected] of [
+      [2, 1, 1, 1, 1, .5], [1, 1, 1, 1, 1, .5], [1, 2, 1, 1, 1, .5],
+      [0, 1, 1, 1, 1, 1], [1, 0, 1, 1, 1, 1], [1, 1, 0, 1, 1, 1],
+      [1, 1, 1, 0, 1, 1], [1, 1, 1, 1, 0, 1],
+    ]) {
+      globalSpan(u, 'fx')[3] = rays
+      globalSpan(u, 'post')[3] = quality
+      globalSpan(u, 'detail')[3] = shadows
+      globalSpan(u, 'realLand')[3] = plume
+      globalSpan(u, 'transport').set([+(rays >= 2), ordinary])
+      device.queue.writeBuffer(entries[0].resource.buffer, 0, u)
+      for (const height of rays === 2 ? [0, .1, -.1] : [0]) {
+        waves[4 * (4 * 8 + 4)] = height
+        device.queue.writeBuffer(entries[1].resource.buffer, 0, waves)
+        const cmd = device.createCommandEncoder()
+        const pass = cmd.beginComputePass()
+        pass.setPipeline(pipeline)
+        pass.setBindGroup(0, group)
+        pass.dispatchWorkgroups(1)
+        pass.end()
+        cmd.copyBufferToBuffer(result, 0, read, 0, 16)
+        device.queue.submit([cmd.finish()])
+        await read.mapAsync(MapMode.READ)
+        const [attenuated, clear, below, above] = new Float32Array(read.getMappedRange())
+        read.unmap()
+        assert.ok(Math.abs(attenuated - expected) < 1e-5)
+        assert.equal(clear, 1)
+        assert.equal(below > 0, height > 0)
+        assert.equal(above > 0, height < 0)
+      }
     }
   } finally {
     audit.renderer.destroy()
@@ -296,4 +329,97 @@ test('reflection history rejects old stamps, depth jumps and tilted facets', { s
     audit.maps.destroy()
     device.destroy()
   }
+})
+
+test('a low tracking shot keeps the reflected waterfall past the Ultra ray limit', {
+  skip: !process.env.CASCADE_DAWN,
+}, async () => {
+  const { gpu, globals } = nativeGpu()
+  const original = Object.fromEntries(Object.keys(globals).map(key => [key, globalThis[key]]))
+  const { GPUTextureUsage: T, GPUBufferUsage: B, GPUMapMode } = globals
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  const width = 384, height = 240, bytesPerRow = width * 4
+  const errors = []
+  device.addEventListener('uncapturederror', e => errors.push(e.error.message))
+  const cue = m.tours.find(t => t.name === 'A House Without a Roof').cues[1]
+  const s = { ...m.cueSettings(cue, m.preset(0)), quality: 'High', trace: true }
+  const rig = new m.CameraRig(), path = new m.ShotPath(), sim = new m.Simulation()
+  const maps = device.createTexture({ size: [64, 64, 24], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST })
+  device.queue.writeTexture({ texture: maps }, new Uint8Array(64 * 64 * 24 * 4).fill(120), { bytesPerRow: 256, rowsPerImage: 64 }, [64, 64, 24])
+  const output = device.createTexture({ size: [width, height], format: 'rgba8unorm', usage: T.RENDER_ATTACHMENT | T.COPY_SRC })
+  const buffer = device.createBuffer({ size: bytesPerRow * height, usage: B.COPY_DST | B.MAP_READ })
+  let renderer
+  Object.assign(globalThis, globals)
+  try {
+    renderer = new m.Renderer(device, output.format, maps, s)
+    renderer.syncTerrain(s, sim)
+    sim.paused = true
+    const draw = async level => {
+      renderer.rayLevel = level
+      renderer.render(output, rig, sim, s, 0)
+      const cmd = device.createCommandEncoder()
+      cmd.copyTextureToBuffer({ texture: output }, { buffer, bytesPerRow }, [width, height])
+      device.queue.submit([cmd.finish()])
+      await buffer.mapAsync(GPUMapMode.READ)
+      const data = new Uint8Array(buffer.getMappedRange()).slice()
+      buffer.unmap()
+      return data
+    }
+    for (const time of [1, 3.5, 5.5, 6.5, 7, 8.5, 10, 12, 14]) {
+      rig.frame(s)
+      rig.clock = rig.arrival = sim.time = time
+      path.advance(rig, s, cue.shot, 0, time / cue.hold)
+      rig.update(width / height, s.fov, 0, s, sim.terrain, sim)
+      const high = await draw(2), ultra = await draw(3)
+      // Compare the same reflection in High and Ultra. The covered portion
+      // of the white curtain must not turn into a dark bank on a ray miss.
+      // Red separates the bright spray from the green pool underneath.
+      let pixels = 0, missing = 0
+      for (let y = 187; y < height - 1; y++) for (let x = width / 2 - 24; x < width / 2 + 24; x++) {
+        const i = y * bytesPerRow + x * 4
+        if (high[i] < 110) continue
+        pixels++
+        if (high[i] - ultra[i] > 50) missing++
+      }
+      assert.ok(pixels > 500, 'no bright reflection at ' + time)
+      assert.ok(missing < .04 * pixels, missing + ' of ' + pixels + ' lost at ' + time + ' s')
+    }
+    assert.deepEqual(errors, [])
+  } finally {
+    renderer?.destroy()
+    device.destroy()
+    Object.assign(globalThis, original)
+  }
+})
+
+test('only rays leaving the full mirror fade to the world grid, including tiled photos', {
+  skip: !process.env.CASCADE_DAWN,
+}, async () => {
+  const code = await withParts(`
+    struct Frame { sampling:vec4f, photoUV:vec4f }
+    var<private> g:Frame;
+    @group(0) @binding(0) var<storage,read_write> values:array<vec4f>;
+    @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u) {
+      if(id.x!=0u){return;}
+      let side=vec4f(2.,0.,0.,1.);
+      values[0]=vec4f(beyondMirror(vec4f(0.,0.,0.,1.)),beyondMirror(vec4f(0.,-2.08,0.,2.)),
+                      beyondMirror(side),beyondMirror(vec4f(0.,0.,0.,-1.)));
+      // The left half of a tiled exposure sees the right half in its mirror.
+      g.sampling.w=1.;
+      g.photoUV=vec4f(2.,1.,0.,0.);
+      values[1]=vec4f(beyondMirror(side),beyondMirror(2.*side),mirrorUV(vec2f(1.5,.25)));
+      // 767 × 479, stride 2, layer 2 of an interleaved photo. The biased
+      // sample lies 2% above the top of the full mirror, halfway through its fade.
+      g.photoUV=vec4f(767./768.,479./480.,.75/768.,-.25/480.);
+      let site=vec2f(192.5/768.,-9.83/480.);
+      let end=vec4f(site*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.);
+      values[2]=vec4f(beyondMirror(side),beyondMirror(end),mirrorUV(site));
+    }`, 'pool')
+  // A single invocation writes all three records.
+  const values = await shaderProof(process.env.CASCADE_DAWN, code, 3, 1)
+  assert.equal(values[0], 0)
+  assert.ok(Math.abs(values[1] - .5) < 1e-5)
+  assert.deepEqual([...values.slice(2, 8)], [1, 1, 0, 0, .75, .25])
+  for (const [i, expected] of [1, .5, .25, -.02].entries())
+    assert.ok(Math.abs(values[8 + i] - expected) < 1e-5)
 })

@@ -1,7 +1,10 @@
+import { videoPreview } from './video-preview'
+import { digitalBadge } from './video-badges'
+import { appBanks } from './app-banks'
+import { bashPrograms } from '../sim/bash-programs'
 import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
-import { bashPrograms } from '../sim/bash-programs'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { sendKey } from '../sim/zone-effects'
 import { zones } from '../sim/zones'
@@ -14,44 +17,36 @@ import './device-power'
 import './settings-details'
 import styles from './styles/bash.css'
 
-const banks = [
+type Banks = readonly (readonly [string, Parameter, Parameter])[]
+const banks: Banks = [
   ['Timing', 'scramble', 'bashJitter'],
   ['Scan lines', 'bashHeight', 'bashTrail'],
   ['Blocks', 'blockLoss', 'bashWidth'],
   ['Converter', 'bashBits', 'bashFlip'],
 ] as const
+const memoryBanks: Banks = [
+  ['Memory', 'bashBus', 'bashSort'],
+  ['Logic', 'bashPlane', 'bashDither'],
+  ['Motion', 'bashHold', 'bashMosh'],
+  ['Clock', 'scramble', 'bashWidth'],
+] as const
 const powerHint = 'Switch distortion on or off. PHiLTER stays independent. Bash seed still sets VHS jitter.'
 const hitHint = 'Choose another Bash seed and raise data corruption to at least 0.70. Power stays as set. Bash seed also sets VHS jitter.'
-const presetHint = 'Set the joystick, T-bar and nine distortion dials immediately. Keep power, filter, material levels and mappings. Bash seed also sets VHS jitter.'
+const presetHint = 'Set the joystick, T-bar and fifteen distortion dials immediately. Keep power, filter, material levels and mappings. Bash seed also sets VHS jitter.'
 
 export class BashStudio extends InstrumentPanel {
   static override properties = { watchVideo: { attribute: false }, live: { attribute: false } }
   static override styles = [...super.styles, styles]
   declare watchVideo?: VideoFeed
   declare live?: Settings
-  private feed: VideoFeed | undefined
-  private release: (() => void) | undefined
-
-  override connectedCallback() {
-    super.connectedCallback()
-    this.requestUpdate()
-  }
-  override disconnectedCallback() {
-    this.release?.()
-    this.feed = undefined
-    this.release = undefined
-    super.disconnectedCallback()
-  }
-  protected override updated() {
-    if (!this.isConnected || this.feed === this.watchVideo) return
-    this.release?.()
-    this.feed = this.watchVideo
-    const canvas = this.renderRoot.querySelector('canvas')
-    this.release = canvas && this.feed ? this.feed(canvas) : undefined
-  }
+  private memory = false
 
   // A phone keeps the picture in view. Shift+Tab can move a button inside
   // a dial's shadow root behind it, where host scroll margins have no effect.
+  constructor() {
+    super()
+    videoPreview(this)
+  }
   private revealFocus(event: FocusEvent) {
     const path = event.composedPath()
     const control = path[0]
@@ -63,6 +58,13 @@ export class BashStudio extends InstrumentPanel {
     const target = control.getBoundingClientRect()
     if (target.top < screen.bottom && target.bottom > screen.top)
       control.scrollIntoView({ block: 'center', inline: 'center' })
+  }
+
+  openSetting(key: string) {
+    const memory = memoryBanks.some(([, a, b]) => key === a || key === b)
+    if (!memory && !banks.some(([, a, b]) => key === a || key === b)) return
+    this.memory = memory
+    this.requestUpdate()
   }
 
   private bash() {
@@ -106,8 +108,14 @@ export class BashStudio extends InstrumentPanel {
     return html`<div class="deck" ?data-active=${active} @focusin=${this.revealFocus}>
       <header>
         <div class="brand">${wordmark}<span>Digital video mixer</span></div>
-        <preset-picker instant compact subject="Glitch & Bash" .recipes=${bashPrograms} .settings=${s}
-          .hint=${presetHint}></preset-picker>
+        <preset-picker instant compact subject="Glitch & Bash" .bank=${appBanks.bash} .settings=${s}
+          .hint=${presetHint}
+          @recipe-applied=${(event:CustomEvent<keyof typeof bashPrograms>)=>{
+            const patch = bashPrograms[event.detail]
+            if (!patch) return
+            this.memory = !!(patch.bashSort || patch.bashBus || patch.bashPlane || patch.bashDither || patch.bashHold || patch.bashMosh)
+            this.requestUpdate()
+          }}></preset-picker>
         <div class="power">
           <device-power field="bashBypass" label="Distortion" accessible="Glitch & Bash power · Distortion"
             .enabled=${!s.bashBypass} .hint=${powerHint}
@@ -145,8 +153,14 @@ export class BashStudio extends InstrumentPanel {
             aria-description=${hitHint}>Bash image</button>
         </section>
       </div>
+      <nav aria-label="Digital processor">
+        ${digitalBadge}
+        ${['Signal', 'Data bus'].map((label,i) => html`<button type="button" aria-pressed=${this.memory === !!i}
+          @click=${() => { this.memory = !!i; this.requestUpdate() }}>${label}</button>`)}
+        <span>${this.memory ? 'DB-08' : 'MX-12'}</span>
+      </nav>
       <div class="banks">
-        ${repeat(banks, ([name]) => name, ([name, a, b]) => html`
+        ${repeat(this.memory ? memoryBanks : banks, ([name]) => name, ([name, a, b]) => html`
           <section aria-label=${name}>
             <h3>${name}</h3>
             ${repeat([a, b], key => key, key => this.knob(key))}

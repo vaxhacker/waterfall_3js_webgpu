@@ -1,5 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
 import type { RackEffect } from '../sim/effect-chains'
+import { spaceLabels } from '../sim/space-design'
 import { colorLabels } from '../sim/color-design'
 import type { AppPreviewRenderer } from './app-preview'
 import { emit } from './events'
@@ -13,6 +14,7 @@ export const effectNames: Record<RackEffect, string> = {
   Tape: 'Tape',
   Reverb: 'Reverb',
   BLKH0LE: 'BLKH0LE',
+  ...spaceLabels,
   FUMAR0LE: 'FUMAR0LE',
   AUDIOWARMER: 'AUDIOWARMER',
   Gate: 'Gate',
@@ -36,7 +38,7 @@ class RackAdd extends LitElement {
     if (!this.effects.length) return nothing
     const options = this.effects.map(id => ({
       id, label: effectNames[id], diagram: optionDiagram(id),
-      alias: id === 'Converter' ? 'Converter' : id === 'Glue' ? 'Compressor' : id === 'Peak' ? 'Limiter' : undefined,
+      alias: id === 'Comb' ? 'Metallic' : id === 'SPACEDUB' ? 'Space Echo' : id === 'Converter' ? 'Converter' : id === 'Glue' ? 'Compressor' : id === 'Peak' ? 'Limiter' : undefined,
     }))
     return html`<face-picker .label=${`Add effect to ${this.channel}`} placeholder="＋ Add effect"
       .options=${options} .preview=${this.preview} @choose=${this.choose}></face-picker>`

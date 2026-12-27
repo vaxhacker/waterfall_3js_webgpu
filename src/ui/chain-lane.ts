@@ -1,14 +1,14 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { bassEdge, trebleEdge } from '../sim/music-bands'
-import { drumLanes } from '../sim/break-score'
-import { grainLanes } from '../sim/grain-score'
-import { firstSceneLane, isTrigger, isPictureLane, pictureSensors, pictureTarget, sceneSensors, scoreSource, sensorIndex, sensorLabel } from '../sim/scene-signals'
+import { firstSceneLane, isTrigger, isPictureLane, pictureSensors, sceneSensors, sensorIndex, sensorLabel } from '../sim/scene-signals'
 import type { ChainLane, Parameter } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { VisibleMeter } from './visible-meter'
+import { signalPercent } from './signal-meter'
 import pickers from './styles/route-picker.css'
 import { foundation } from './foundation'
+import { signalName } from './input-routing'
 
 const physicalSensors = sceneSensors.filter(row => !isPictureLane(row.level))
 const music = [
@@ -21,28 +21,14 @@ const water = [
   ['Impact', 'Plunge pressure and individual contacts. Water impacts uses contacts alone.'],
   ['Spray', 'Airborne strands and returning drops. Adjust Falling sheet and Plunge line.'],
 ] as const
-const combined = ['Combined', 'Use the full detector. Water includes all enabled sources.'] as const
 
-/** Shared by the SC editor and the route list. When the source is
- * disconnected the paired names explain what reconnecting will do. */
+/** Mixer Glue listens to a detector directly, outside parameter mapping. */
 class LaneSelector extends LitElement {
   static override properties = {
-    field:{}, destination: {},
-    lane: { type: Number },
-    label: {},
-    compact: { type: Boolean },
-    detector: { type: Boolean },
-    picturesOnly: { type: Boolean },
-    choosing: { type: Boolean },
+    field: {}, lane: { type: Number },
   }
   declare field?: Parameter
-  declare destination?: Parameter
   declare lane?: ChainLane | -1
-  declare label: string
-  declare compact: boolean
-  declare detector: boolean
-  declare picturesOnly?: boolean
-  declare choosing?: boolean
   private chain?: Sidechain
   private refresh = () => this.requestUpdate()
 
@@ -84,21 +70,19 @@ class LaneSelector extends LitElement {
 
   protected override render() {
     const mode = this.chain?.mode
+    const combined = [signalName(0, mode), mode === 'Water' ? 'Use the whole water pickup.' : 'Follow the full input across all frequencies.'] as const
     const choices = [combined, ...(mode === 'Water' ? water : music)]
     const lane = this.lane ?? 0
     const [title, help] = choices[lane] ?? combined
-    const part = scoreSource(lane)
     const paired = !mode && water[lane - 1]
-    const hint = part ? `${part.name} · ${part.tip}` : lane === -1 ? 'Self · Listen to the stereo mix before gain reduction.'
+    const hint = lane === -1 ? 'Self · Listen to the stereo mix before gain reduction.'
       : lane >= firstSceneLane ? sensorLabel(lane) + ' · ' + sceneSensors[sensorIndex(lane)]!.tip +
         (isTrigger(lane) ? ' Trigger a fresh pulse with retrigger delay.' : ' Follow the continuous level.')
       : paired ? `${title} / ${paired[0]} · ${help} ${paired[1]}` : `${title} · ${help}`
     const option = (id: number, name: string) => html`<option value=${id}
-      ?disabled=${!this.detector && !this.choosing && isPictureLane(id) && (!this.destination || !pictureTarget(this.destination))}
       .selected=${live(lane === id)}>${name}</option>`
-    return html`<label class=${this.detector ? nothing : 'route-picker'}>
-      ${this.compact ? nothing : this.detector ? 'Key' : 'Source'}
-      <select data-setting=${this.field??nothing} class=${this.lane ? 'split' : ''} aria-label=${this.choosing ? 'Matrix source' : this.detector ? 'Bus glue key' : 'Sidechain source · ' + this.label}
+    return html`<label>Key
+      <select data-setting=${this.field??nothing} class=${this.lane ? 'split' : ''} aria-label="Bus glue key"
         aria-description=${hint} data-tip=${hint}
         @keydown=${(e: KeyboardEvent) => { if (e.key !== 'Escape') e.stopPropagation() }}
         @change=${(e: Event) => {
@@ -107,8 +91,8 @@ class LaneSelector extends LitElement {
           }))
         }}
       >
-        ${this.detector ? option(-1, 'Self') : nothing}
-        ${this.picturesOnly ? nothing : html`<optgroup label=${mode ? mode + ' input' : 'Selected input'}>
+        ${option(-1, 'Self')}
+        <optgroup label=${mode ? mode + ' input' : 'Selected input'}>
           ${choices.map(([name], i) => option(i, i && !mode ? name + ' / ' + water[i - 1]![0] : name))}
         </optgroup>
         <optgroup label="Scene · follow">
@@ -116,19 +100,13 @@ class LaneSelector extends LitElement {
         </optgroup>
         <optgroup label="Scene · trigger">
           ${physicalSensors.map(({ trigger }) => option(trigger, sensorLabel(trigger)))}
-        </optgroup>`}
+        </optgroup>
         <optgroup label="Synesthesia · follow">
           ${pictureSensors.map(({ level }) => option(level, sensorLabel(level)))}
         </optgroup>
         <optgroup label="Synesthesia · trigger">
           ${pictureSensors.map(({ trigger }) => option(trigger, sensorLabel(trigger)))}
         </optgroup>
-        ${!this.detector && !this.picturesOnly ? html`<optgroup label="Granular synth">
-          ${grainLanes.map(({ id, name }) => option(id, name))}
-        </optgroup>
-        <optgroup label="Drum pattern">
-          ${drumLanes.map(({ id, name }) => option(id, name))}
-        </optgroup>` : nothing}
       </select>
     </label>`
   }
@@ -179,6 +157,7 @@ export class LaneMeters extends LitElement {
     return (c.mode === 'Water' ? water : music).map(([name, help], i) => {
       const source = c.lanes?.[i]
       const value = source?.level ?? 0
+      const percent = signalPercent(value)
       const phase = this.adsr ? source?.envelope.stage ?? 'Idle' : 'Follow'
       const room = c.pickup?.lanes?.[i]
       const reading = room
@@ -188,8 +167,8 @@ export class LaneMeters extends LitElement {
       return html`<div class="lane" data-tip=${tip}>
         <label for=${name}>${name}</label>
         <meter id=${name} min="0" max="1" .value=${value}
-          aria-description=${tip} aria-valuetext=${Math.round(value * 100) + '% · ' + reading}></meter>
-        <span>${Math.round(value * 100)}%</span>
+          aria-description=${tip} aria-valuetext="${percent} · ${reading}"></meter>
+        <span>${percent}</span>
       </div>`
     })
   }
@@ -257,9 +236,9 @@ class SceneMeters extends LitElement {
         const info = tip + ' Input ' + db(s?.input ?? 0) + ' · ' + (s?.count ?? 0) + ' hits.'
         return html`<span data-tip=${info}>${name}</span>
           <meter aria-label=${name + ' level'} .value=${level} data-tip=${info}
-            aria-valuetext=${Math.round(100 * level) + '%'}></meter>
+            aria-valuetext=${signalPercent(level)}></meter>
           <meter aria-label=${name + ' trigger'} .value=${pulse} class="trigger" data-tip=${info}
-            aria-valuetext=${(s?.count ?? 0) + ' hits · ' + Math.round(100 * pulse) + '%'}></meter>
+            aria-valuetext="${s?.count ?? 0} hits · ${signalPercent(pulse)}"></meter>
           <output data-tip=${info} aria-live="off" aria-label=${name + ' input in dB'}>
             ${s?.input && s.input > 1e-6 ? Math.round(20 * Math.log10(s.input)) : '−∞'}
           </output>`

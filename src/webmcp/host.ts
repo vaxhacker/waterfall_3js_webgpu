@@ -1,3 +1,4 @@
+import type { BindingHost } from '../controls/profiles'
 import type { Reading } from '../gpu/probe'
 import type { EditHistory } from '../sim/edit-history'
 import type { LoggedEvent } from '../sim/event-log'
@@ -32,6 +33,7 @@ export interface View {
 /** What an agent may do. The shell implements it with the same methods its
  * own buttons and keys call. */
 export interface AgentHost {
+  readonly bindings: BindingHost
   /** Why nothing can change now, if so. */
   readonly blocked: string | undefined
   readonly scene: string

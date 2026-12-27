@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 
 // Measure CPU submission separately from SwiftShader's software raster time.
 // Use the production renderer, player, scenes, clock and worker. Compress each
@@ -8,7 +8,7 @@ import { chromium } from 'playwright-core'
 export async function tourPerformanceTest() {
   const prewarm = process.argv.includes('--prewarm')
   await mkdir('.cache', { recursive: true })
-  const browser = await chromium.launch({
+  const browser = await launchChrome({
     channel: 'chrome',
     headless: true,
     args: [

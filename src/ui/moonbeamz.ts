@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { brand } from '../brand'
@@ -69,15 +70,15 @@ export class MoonbeamzStudio extends LivePanel {
   private moon = ''
   private view: MoonView | undefined
   private opener: HTMLElement | undefined
-  private readonly resize = new ResizeObserver(entries => {
-    const width = entries.at(-1)?.contentRect.width
-    if (!width) return
-    this.wide = width >= 700
-    this.style.setProperty('--u', (this.wide ? width / 1100 : 1) + 'px')
-  })
 
   constructor() {
     super()
+    observeSize(this, entries => {
+      const width = entries.at(-1)?.contentRect.width
+      if (!width) return
+      this.wide = width >= 700
+      this.style.setProperty('--u', (this.wide ? width / 1100 : 1) + 'px')
+    })
     this.page = ''
     this.optic = 'beams'
     this.param = 'moonBeamWidth'
@@ -87,14 +88,6 @@ export class MoonbeamzStudio extends LivePanel {
       const s = this.shown
       return !!this.rig || !!this.running && !!(s.orreryEnabled ? s.orreryRate : s.moonSpeed)
     })
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
-  override disconnectedCallback() {
-    this.resize.disconnect()
-    super.disconnectedCallback()
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     if (!super.shouldUpdate(changes)) return false

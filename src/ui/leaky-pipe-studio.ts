@@ -4,7 +4,7 @@ import { arrival } from '../sim/arrival'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
-import { monitorStatus } from './monitor-status'
+import { monitorStatus, stripStatus } from './monitor-status'
 import { openStrip } from './open-strip'
 import { arrowStep, oneWay, PressDrag } from './press-drag'
 import { spigot } from './spigot'
@@ -50,9 +50,12 @@ class LeakyPipeStudio extends InstrumentPanel {
   }
 
   private get blocked() {
-    return monitorStatus(this.settings, this.running, 'LeakyPipe', 'Strip')
+    return monitorStatus(this.settings, this.running, 'LeakyPipe', 'Strip', this.outputs)
   }
-  private get open() { return !!this.settings.audioLeakyPipe && !this.blocked }
+  // The valve stays open when the listener turns down the master.
+  private get open() {
+    return !!this.settings.audioLeakyPipe && !stripStatus(this.settings, this.running, 'LeakyPipe', 'Strip')
+  }
   private toggleValve(name?: string) {
     if (this.open) this.closeValve()
     else this.openValve(arrival(this.own, 'audioLeakyPipe', name))

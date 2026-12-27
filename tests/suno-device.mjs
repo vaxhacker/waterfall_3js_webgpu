@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { repainted } from './repainted.mjs'
 import { explorerRows } from './explorer-rows.mjs'
@@ -162,12 +162,12 @@ export async function checkSuno(page) {
     await pin.click()
     await pin.click()
     await button('LFO A · Sunlight').click()
-    await toggleSidechain(button('Sidechain · Sundogs'))
+    await checkSidechain(button('Sidechain · Sundogs'), 'sundogs')
     await button('Map LFO · Sunbeams').click()
     await button('LFO C · Sunbeams').click()
     assert.deepEqual(await drain(), [
       ['pin-setting', 'sunlight'], ['pin-setting', 'sunlight'], ['map-lfo', { key:'sunlight', bit:1 }],
-      ['map-lfo', { key:'sundogs', bit:16 }], ['map-lfo', { key:'shafts', bit:4 }],
+      ['map-lfo', { key:'shafts', bit:4 }],
     ])
     await button('Map LFO · Sunbeams').click()
     await view.evaluate(el => {

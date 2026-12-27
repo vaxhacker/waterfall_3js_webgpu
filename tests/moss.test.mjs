@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { Triangle, Vector3 } from 'three'
@@ -58,8 +59,8 @@ test('the new settings stay together, so links keep their places', () => {
 })
 
 test('saved scenes keep their bytes, and a scene with new moss comes back', () => {
-  const index = m.presetIndex('Florida Electric')
-  const s = m.preset(index), rig = new m.CameraRig()
+  const name = 'Florida Electric', index = m.presetIndex(name)
+  const s = regressionScene(m, name), rig = new m.CameraRig()
   rig.frame(s)
   const save = (settings) => m.sceneJSON(settings, rig, new m.Simulation(), index)
   for (const key of keys) assert.ok(!save(s).includes(`"${key}"`), key)

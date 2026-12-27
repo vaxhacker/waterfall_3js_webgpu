@@ -36,3 +36,8 @@ export function controlField(node: HTMLElement) {
 export function emit<T>(node: Element, name: string, detail: T) {
   node.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }))
 }
+
+/** A mixer embedded beside a scene dial can be editing the other bank. */
+export function sidechainBankReady(node: HTMLElement) {
+  return node.isConnected && node.dispatchEvent(new Event('check-sidechain-bank', { bubbles: true, composed: true, cancelable: true }))
+}

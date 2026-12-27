@@ -4,11 +4,12 @@ import assert from 'node:assert/strict'
 const models = {
   'retreat-model': 'retreat', 'falling-model': 'falling', 'channel-model': 'discharge', 'pool-model': 'plunge-pool',
   'bow-model': 'spray-bow', 'columns-model': 'basalt-columns', 'power-model': 'hydropower', 'year-model': 'seasons',
+  'reflection-model': 'reflected-light', 'haze-model': 'sun-shafts',
 }
 /** The inside of one drop has no water to move. */
 const still = ['Inside one drop', 'One: the main bow', 'Two: the outer bow']
 
-/** Work all eight diagrams with motion on, each in a page of its own. */
+/** Work all ten diagrams with motion on, each in a page of its own. */
 export async function checkDiagramsInMotion(browser, code) {
   await Promise.all(Object.entries(models).map(async ([tag, id]) => {
     const page = await browser.newPage({ viewport: { width: 1180, height: 1000 }, reducedMotion: 'no-preference' })
@@ -44,7 +45,9 @@ async function work(page, model, tag) {
     for (let i = 0; i < data.length; i += 4) sum = (sum * 31 + data[i] + data[i + 1] * 7) % 2147483647
     return sum
   })
-  const words = async () => (await model.locator('value-list, .formula, plate-frame [slot="caption"]').allInnerTexts()).join('\n')
+  // The host has no light DOM text. Read the visible numbers inside its
+  // shadow root, including changes that leave the caption alone.
+  const words = async () => (await model.locator('value-list dd, .formula, plate-frame [slot="caption"]').allInnerTexts()).join('\n')
   const changes = async (read, before, what) => {
     for (let i = 0; i < 200; i++) {
       if (await read() !== before) return
@@ -114,7 +117,14 @@ async function controls(page, model, tag, where, { picture, words, changes, rest
     // figures. The height of the spray is the one slider with no figure.
     await slider.press('Home')
     const [low, figures] = [await picture(), await words()]
-    await slider.press('End')
+    if (tag === 'haze-model' && name === 'Forward bias') {
+      const readings = model.locator('value-list dd')
+      assert.equal(await readings.nth(1).innerText(), '1.00×', 'Zero bias scatters equally in all directions')
+      const transmission = await readings.first().innerText()
+      await slider.press('End')
+      assert.equal(await readings.first().innerText(), transmission, 'Forward bias preserves transmission')
+      assert.ok(parseFloat(await readings.nth(1).innerText()) > 1, 'Bias favors the view toward the sun')
+    } else await slider.press('End')
     assert.notEqual(await slider.inputValue(), was === await slider.getAttribute('max') ? '' : was, `${where}: ${name} moves`)
     // Two sliders are for the figures alone. Efficiency is a loss inside the
     // machine, and blocks fall whatever the strength of the beam.

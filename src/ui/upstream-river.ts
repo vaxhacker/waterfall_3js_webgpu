@@ -1,3 +1,4 @@
+import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { riverFlow, riverVelocity } from '../sim/environment'
 import { controls, type Parameter, type Settings } from '../sim/settings'
@@ -10,7 +11,6 @@ import './river-block'
 import { previewPicture } from './preview-picture'
 import cutaway from './samples/river.inline.webp'
 import './river-seal'
-import { riverRecipes } from './river-settings'
 import styles from './styles/upstream-river.css'
 
 /** Everything with a value of its own on the plate, under the name printed there. */
@@ -42,7 +42,7 @@ export class UpstreamRiver extends SettingsPanel {
     return html`<header class="mast">
       <river-seal></river-seal>
       <h1>Upstream River</h1>
-      <preset-picker instant subject="River" .recipes=${riverRecipes} .settings=${this.settings}></preset-picker>
+      <preset-picker instant subject="River" .bank=${appBanks.river} .settings=${this.settings}></preset-picker>
       <button type="button" class="view" ?disabled=${!on} aria-label="River view"
         data-tip="Move the camera upstream to see the river feeding the falls." @click=${() => emit(this, 'upstream', null)}>
         <svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true">

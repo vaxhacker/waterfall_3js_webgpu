@@ -1,0 +1,327 @@
+import type { BindingView } from '../controls/profiles'
+import { html, LitElement, nothing } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
+import { isCommand, type Route } from '../controls/bindings'
+import { Devices, keySource, sourceLabel } from '../controls/devices'
+import type { Settings } from '../sim/settings'
+import { outputName } from './binding-output'
+import { emit } from './events'
+import type { MirrorInput } from './input-mirror'
+import { rangeInput } from './range-field'
+import { routeDigits } from './route-digits'
+import { signalMeter, signalPercent } from './signal-meter'
+import { VisibleMeter } from './visible-meter'
+import './binding-editor'
+import './binding-outputs'
+import './input-mirror'
+import shared from './styles/binding-controls.css'
+import lcd from './styles/route-display.css'
+import styles from './styles/bindings.css'
+
+const empty: readonly Route[] = []
+const count = (n: number) => n === 1 ? '1 output' : `${n} outputs`
+const layoutName = (source: string) => source.startsWith('raw:') ? `Raw · ${sourceLabel(source)}` : sourceLabel(source)
+
+export class BindingsStudio extends LitElement {
+  static override styles = [shared, lcd, styles]
+  static override properties = { preview: { type: Boolean }, settings: { attribute: false }, live: { attribute: false } }
+  declare preview: boolean
+  declare settings: Settings
+  declare live?: Settings
+  private devices = new Devices(() => {})
+  private selected = 'pad:b11'
+  private sequence = 0
+  private follow = true
+  private all = false
+  // The standalone window and WaterfallLISP can show the same router.
+  // Hiding a second view must leave the first one's Test session alone.
+  private static readonly testers = new WeakMap<Devices, BindingsStudio>()
+  private get monitoring() { return this.devices.testing && !this.preview }
+  private resetting = false
+  private moving?: { source: string; routes: readonly Route[]; destination?: readonly Route[] }
+  private filter = ''
+  private editing?: { index: number; routes: readonly Route[] }
+  private listening?: AbortController
+
+  constructor() {
+    super()
+    let previous = ''
+    new VisibleMeter(this, 30, () => !this.preview, () => {
+      const d = this.devices
+      if (this.sequence !== d.sequence && this.follow && !this.listening && !this.resetting && !this.editing &&
+          !this.moving && !this.all && this.keyboard === d.last.startsWith('key:')) this.selected = d.last
+      this.sequence = d.sequence
+      const next = JSON.stringify([d.revision, d.testing, d.status, d.last, ...d.levels, ...d.physical, ...this.routes.map(link => isCommand(link.target) ? d.signal(link) : d.envelope(link))])
+      if (next !== previous) this.requestUpdate()
+      previous = next
+    }, () => this.stop())
+  }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    emit(this, 'get-bindings', (devices: Devices) => {
+      this.devices = devices
+      this.sequence = devices.sequence
+    })
+  }
+  override disconnectedCallback() {
+    super.disconnectedCallback()
+    this.stop()
+  }
+  private get keyboard() { return this.selected.startsWith('key:') }
+  private get routes() { return this.devices.routes[this.selected] ?? empty }
+  private stop() {
+    if (this.listening) this.cancel()
+    if (BindingsStudio.testers.get(this.devices) === this) this.monitor()
+  }
+  private monitor() {
+    if (this.listening) this.cancel()
+    const d = this.devices
+    if (d.testing) BindingsStudio.testers.delete(d)
+    else BindingsStudio.testers.set(d, this)
+    d.test(!d.testing)
+    this.requestUpdate()
+  }
+  private cancel = () => {
+    if (this.listening) {
+      this.listening.abort()
+      delete this.listening
+      this.devices.learn = undefined
+      this.devices.clear()
+    }
+    delete this.editing
+    delete this.moving
+    this.resetting = false
+    this.requestUpdate()
+  }
+  private pick = (id: string, follow = false) => {
+    this.cancel()
+    this.devices.tryInput('', 0)
+    this.sequence = this.devices.sequence
+    this.selected = id
+    this.follow = follow
+    this.all = false
+    this.filter = ''
+  }
+  /** Select on the full window. Leave pending edits and another view’s
+   * Test session alone, including when the request arrived via Lisp. */
+  reveal({ source, test }: BindingView) {
+    const d = this.devices
+    if (this.preview || this.editing || d.learn || this.resetting || this.moving)
+      return 'Finish the current edit in KEYBINDINGZZZZZ first.'
+    if (d.testing && BindingsStudio.testers.get(d) !== this)
+      return 'End Test in the other KEYBINDINGZZZZZ panel first.'
+    this.pick(source)
+    if (test !== undefined) {
+      if (d.testing !== (test !== null)) this.monitor()
+      if (test !== null) d.tryInput(source, test / 100)
+    }
+    return undefined
+  }
+  private capture = (source: string) => {
+    const move = this.moving
+    this.pick(source)
+    if (source === move?.source) return
+    if (move) this.moving = { ...move, destination: this.routes }
+    else if (!this.routes.length) this.edit(-1)
+  }
+  private learn = (from = '') => {
+    this.cancel()
+    if (from) this.moving = { source: from, routes: this.routes }
+    this.all = false
+    this.devices.clear()
+    this.devices.learn = this.capture
+    this.listening = new AbortController()
+    const options = { capture: true, signal: this.listening.signal }
+    window.addEventListener('blur', this.cancel, { signal: this.listening.signal })
+    window.addEventListener('pointerdown', e => {
+      if (!e.composedPath().includes(this)) this.cancel()
+    }, options)
+    window.addEventListener('keydown', e => {
+      const [field] = e.composedPath()
+      if (e.key === 'Tab' || !this.checkVisibility() || field instanceof HTMLInputElement ||
+          field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement ||
+          (field instanceof HTMLElement && field.isContentEditable)) return this.cancel()
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (e.key === 'Escape') return this.cancel()
+      const id = keySource(e)
+      if (id && !e.repeat && id !== 'key:shift') this.capture(id)
+    }, options)
+    window.addEventListener('keyup', e => {
+      if (e.key === 'Shift') this.capture('key:shift')
+    }, options)
+  }
+  private edit(index: number) {
+    this.follow = false
+    this.editing = { index, routes: this.routes }
+    this.requestUpdate()
+  }
+  private changed(savedInput: string | null = null) {
+    this.cancel()
+    emit(this, 'bindings-change', savedInput)
+  }
+  private get stale() {
+    if (this.moving) return this.moving.routes !== this.devices.routes[this.moving.source] || this.moving.destination !== this.routes
+    return !!this.editing && this.editing.routes !== this.routes
+  }
+  private apply(links: readonly Route[]) {
+    // Another editor may have replaced either group before the next meter tick.
+    if (this.stale) return this.requestUpdate()
+    const added = links.some(link => !this.routes.some(old =>
+      old.target === link.target && old.amount === link.amount && old.shape === link.shape &&
+      old.attack === link.attack && old.release === link.release && old.mode === link.mode))
+    this.devices.bind(this.selected, links, this.moving?.source)
+    this.changed(added && this.devices.saved ? this.selected : null)
+  }
+  private instructions(title: string, detail: string, confirm = '', action?: () => void) {
+    return html`<section class="prompt" role="status">
+      <strong>${title}</strong><span>${detail}</span>
+      <div class="actions"><button @click=${this.cancel}>Cancel</button>
+      ${action ? html`<button class="go" @click=${action}>${confirm}</button>` : nothing}</div>
+    </section>`
+  }
+
+  private rack() {
+    const d = this.devices
+    const id = this.selected
+    const live = this.live ?? this.settings
+    const links = this.routes
+    const level = d.level(id)
+    if (this.listening) return this.instructions(this.moving ? `Move ${layoutName(this.moving.source)}` : 'Listening for input…',
+      d.enabled ? 'Press a key or button, move a stick, or choose a control on the mirror.' : 'Press a key or choose a control on the mirror.')
+    if (this.resetting) return this.instructions('Restore both layouts?', 'This replaces custom routes and restores the gamepad dead zone.',
+      'Restore defaults', () => { d.reset(); this.pick('pad:b11', true); this.changed() })
+    if (this.moving) {
+      if (this.stale) return this.instructions('An input changed in another view.', 'Cancel and start the move again to review its current outputs.')
+      const { source, routes: from } = this.moving
+      const names = (set: readonly Route[]) => set.map(link => outputName(link.target, this.settings)).join(' · ')
+      return this.instructions(`Move ${layoutName(source)} to ${layoutName(id)}?`,
+        `Move ${names(from)}.${links.length ? ` This replaces ${names(links)}.` : ''}`,
+        links.length ? 'Replace' : 'Move', () => this.apply(from))
+    }
+    if (this.editing) {
+      const { index, routes } = this.editing
+      return html`<div class="rack-head"><strong>${index < 0 ? 'New output' : 'Edit output'}</strong>
+        <small>${layoutName(id)}</small></div>
+        <binding-editor .routes=${routes} .index=${index} .stale=${this.stale}
+          .base=${this.settings} .live=${live} .input=${level}
+          @cancel-binding=${this.cancel}
+          @remove-binding=${() => this.apply(routes.filter((_, i) => i !== index))}
+          @save-binding=${({ detail }: CustomEvent<Route>) =>
+            this.apply(index < 0 ? [...routes, detail] : routes.map((link, i) => i === index ? detail : link))}>
+        </binding-editor>`
+    }
+    if (this.all) return this.matrix()
+    return html`<div class="rack-head">
+      <strong>${count(links.length)}</strong>
+      <button @click=${() => { this.all = true; this.requestUpdate() }}>All routes</button>
+    </div>
+    ${id === 'key:arrowleft' || id === 'key:arrowright' ? html`<small>In tours this key changes stops.
+      With no outputs it also browses scenes on the canvas.</small>` : nothing}
+    <binding-outputs .rows=${links.map(link => ({ link, signal: d.signal(link), envelope: d.envelope(link) }))}
+      .input=${level} .base=${this.settings} .live=${live}
+      @edit-output=${(e: CustomEvent<number>) => this.edit(e.detail)}></binding-outputs>
+    <div class="actions">
+      ${links.length ? html`<button @click=${() => this.learn(id)}>Change input</button>` : nothing}
+      <button class="go" @click=${() => this.edit(-1)}>+ Add output</button>
+    </div>`
+  }
+  private matrix() {
+    const filter = this.filter.toLowerCase().trim()
+    const rows = Object.entries(this.devices.routes).filter(([id,links]) =>
+      this.keyboard === id.startsWith('key:') && (!filter ||
+      [layoutName(id),...links.map(link => outputName(link.target, this.settings))].some(name => name.toLowerCase().includes(filter))))
+    return html`<div class="rack-head"><strong>All routes</strong>
+        <button @click=${() => this.pick(this.selected, this.follow)}>Back to outputs</button></div>
+      <input type="search" aria-label="Filter bindings" placeholder="Filter by input or destination" .value=${this.filter}
+        @input=${(e: InputEvent) => { this.filter = (e.target as HTMLInputElement).value; this.requestUpdate() }}>
+      <div class="matrix">
+        ${repeat(rows, ([source]) => source, ([source, links]) => html`<button class="route" ?data-live=${!!this.devices.level(source)}
+          @click=${() => this.pick(source)}>
+          <b>${layoutName(source)}</b><span>→</span>
+          <span>${links.map(link => outputName(link.target, this.settings)).join(' · ')}</span>
+        </button>`)}
+        ${!rows.length ? html`<p>${filter ? 'No matching bindings.' : 'Use Learn to add a binding.'}</p>` : nothing}
+      </div>`
+  }
+
+  private onMirror = ({ detail: { source, phase } }: CustomEvent<MirrorInput>) => {
+    if (phase === 'release') this.devices.tryInput('', 0)
+    else if (this.listening) return this.capture(source)
+    else {
+      if (phase === 'select' || source !== this.selected || !this.editing) this.pick(source)
+      if (phase === 'press') this.devices.tryInput(source, 1)
+    }
+    this.requestUpdate()
+  }
+  private mirror() {
+    const d = this.devices
+    const selected = this.selected
+    const level = d.level(selected)
+    const levels = d.snapshot()
+    for (const [id, value] of d.physical) levels.set(id, Math.max(levels.get(id) ?? 0, value))
+    const blocked = d.physical.has(selected) && !level
+    return html`<div class="monitor">
+      <input-mirror .layout=${this.keyboard ? 'keyboard' : 'gamepad'}
+        .selected=${selected} .levels=${levels} @mirror-input=${this.onMirror}></input-mirror>
+      <div class="signal" ?data-live=${!!level}>
+        <div class="lcd display"><div class="source">
+          <small>${blocked ? 'Release to arm' : this.monitoring ? 'Test input' : 'Input'}</small>
+          <strong>${layoutName(selected)}</strong>
+          <button aria-pressed=${this.follow} title="Select the last control used on this layout"
+            ?disabled=${!!this.editing || !!this.listening || !!this.moving || this.resetting}
+            @click=${() => {
+              this.follow = !this.follow
+              if (this.follow && d.last && this.keyboard === d.last.startsWith('key:')) this.pick(d.last,true)
+              this.requestUpdate()
+            }}>Follow</button>
+          <b class="digits">${routeDigits(signalPercent(level))}<span>${signalPercent(level)}</span></b>
+        </div>
+        ${signalMeter(`${layoutName(selected)} input`, level)}</div>
+        ${this.monitoring ? html`<div class="trial">Test level
+          ${rangeInput({ label: 'Test level', value: Math.round(level * 100), min: 0, max: 100, step: 1, unit: '%',
+            tip: 'Try this input without changing the scene.', change: value => {
+              this.follow = false
+              d.tryInput(selected, value / 100)
+              this.requestUpdate()
+            } })}
+          <button @click=${() => { d.tryInput('',0); this.requestUpdate() }}>Release</button></div>` :
+          html`<small>${this.keyboard ? 'Choose a key or use Learn for other keys.' :
+            'Select a control to see its outputs. Use Test to try it.'}</small>`}
+      </div>
+      ${this.keyboard ? nothing : html`<aside>
+        <label><input type="checkbox" .checked=${d.enabled} @change=${() => {
+          d.enabled = !d.enabled; d.save(); this.changed()
+        }}> Enable gamepads</label>
+        <label @change=${() => { d.save(); this.requestUpdate() }}>Dead zone
+          ${rangeInput({ label: 'Dead zone', value: Math.round(d.deadZone * 100), min: 5, max: 50, step: 1, unit: '%',
+            tip: 'Ignore this much stick travel around the center.',
+            change: value => { d.deadZone = value / 100; this.requestUpdate() } })}
+          <b>${signalPercent(d.deadZone)}</b></label>
+      </aside>`}
+    </div>`
+  }
+
+  protected override render() {
+    const d = this.devices
+    const status = this.keyboard ? 'Keyboard' : d.enabled ? d.status : 'Gamepads off'
+    return html`<article ?inert=${this.preview}>
+      <nav>
+        <button aria-pressed=${!this.keyboard} @click=${() => this.pick('pad:b11', true)}>Gamepad</button>
+        <button aria-pressed=${this.keyboard} @click=${() => this.pick('key:w', true)}>Keyboard</button>
+        <span class="status" title=${status} ?data-live=${this.keyboard || (d.enabled && d.hasPad)}>
+          ${this.monitoring ? 'Testing · Scene controls paused' : this.keyboard ? 'Keyboard active' : status}</span>
+        <button class="test" aria-pressed=${this.monitoring} @click=${this.monitor}>${this.monitoring ? 'End test' : 'Test'}</button>
+        <button class="go" ?disabled=${this.preview || !!this.listening} @click=${() => this.learn()}>+ Learn</button>
+      </nav>
+      <main>${this.mirror()}<div class="rack">${this.rack()}</div></main>
+      <footer>
+        <span>${d.saved ? 'Saved in this browser' : 'Storage unavailable · session only'}</span>
+        <button @click=${() => { this.cancel(); this.resetting = true }}>Reset</button>
+      </footer>
+    </article>`
+  }
+}
+customElements.define('bindings-studio', BindingsStudio)

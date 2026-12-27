@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 async function offlineRain(page) {
@@ -159,7 +159,7 @@ export async function checkRainmaker(page) {
     await exact.press('Enter')
     assert.equal(await get('audioRainmakerTilt'), -3.25)
     await button('Pin Tilt').click()
-    await toggleSidechain(button('Sidechain · Tilt'))
+    await checkSidechain(button('Sidechain · Tilt'), 'audioRainmakerTilt')
     await button('LFO C · Rock').click()
     await dial('Level').press('ArrowUp')
     assert.equal(await get('audioRainmaker'), 1)
@@ -184,7 +184,6 @@ export async function checkRainmaker(page) {
     assert.ok(await host.evaluate(el => el.writes.every(patch => Object.keys(patch).every(k => k.startsWith('audioRainmaker')))))
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioRainmakerTilt'],
-      ['map-lfo', { key: 'audioRainmakerTilt', bit: 16 }],
       ['map-lfo', { key: 'audioRainmakerRock', bit: 4 }],
     ])
     const overflow = await host.evaluate(el => {

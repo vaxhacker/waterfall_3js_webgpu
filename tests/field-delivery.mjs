@@ -1,11 +1,11 @@
 // Compare browser output delivery against a trivial source on the same
 // host. Run in an isolated Chrome profile. No microphone permission needed.
 import './background.mjs'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import assert from 'node:assert/strict'
 import { quiet, soundPage } from '../build/sound-levels.mjs'
 
-const browser = await chromium.launch(quiet)
+const browser = await launchChrome(quiet)
 try {
   const page = await soundPage(browser, `
     import { alone } from './build/ready-sounds.mjs'

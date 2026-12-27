@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkBashDevice(page) {
@@ -225,17 +225,15 @@ export async function checkBashDevice(page) {
     if (touch) await pin.tap()
     else await pin.click()
     await button('LFO A · Block scale').click()
-    await toggleSidechain(button('Sidechain · Block scale'))
+    await checkSidechain(button('Sidechain · Block scale'), 'bashWidth')
     await button('LFO B · Horizontal tear').click()
     await button('Pin Channel split').click()
-    await toggleSidechain(button('Sidechain · Data corruption'))
+    await checkSidechain(button('Sidechain · Data corruption'), 'glitch')
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'bashWidth'],
       ['map-lfo', { key: 'bashWidth', bit: 1 }],
-      ['map-lfo', { key: 'bashWidth', bit: 16 }],
       ['map-lfo', { key: 'tear', bit: 2 }],
       ['pin-setting', 'split'],
-      ['map-lfo', { key: 'glitch', bit: 16 }],
     ])
     assert.equal(await host.getByRole('combobox', { name: /Video filter/ }).count(), 0)
     await host.evaluate(el => { el.settings = { ...el.settings, filter:'Halftone', philterBypass: false } })
@@ -261,6 +259,17 @@ export async function checkBashDevice(page) {
     assert.equal(await tbar.inputValue(), '0.79')
     await host.getByText('→ 3.45×', { exact: true }).waitFor()
     assert.equal(await read('bashWidth'), 2.37)
+    assert.ok(await host.evaluate(el=>el.knobs.every(n=>n.isConnected)), 'Live edits replaced the signal bank')
+    await picker.selectOption('Motion leak')
+    assert.equal(await read('bashMosh'), .93)
+    await slider('Vector smear').press('ArrowLeft')
+    assert.equal(await read('bashMosh'), .92)
+    assert.equal(await host.evaluate(el=>window.model.revealSetting(el,'bashFlip').then(Boolean)),true)
+    await slider('Bit inversion').waitFor()
+    assert.equal(await host.evaluate(el=>window.model.revealSetting(el,'bashHold').then(Boolean)),true)
+    await slider('Packet hold').waitFor()
+    await button('Signal').click()
+    await host.evaluate(el=>{el.knobs=[...el.shadowRoot.querySelectorAll('.dial flow-slider')]})
     const lifecycle = await host.evaluate(async el => {
       const canvas = el.screen
       if (canvas !== el.shadowRoot.querySelector('canvas') || el.knobs.some(n => !n.isConnected)) return

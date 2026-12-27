@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 320" width="840" height="320" role="img" aria-labelledby="title desc">
+  <title id="title">How much direct sunlight reaches a rock?</title>
+  <desc id="desc">Analytical example · High scene quality, shadows on, optical depth ln(2) in wet air Cleared example holds the plume shape fixed and sets local supply to zero.</desc>
+  <rect width="840" height="320" rx="14" fill="#102530"/>
+  <g font-family="system-ui,sans-serif" fill="#f3fafb">
+    <text x="30" y="44" font-size="25" font-weight="700">How much direct sunlight reaches a rock?</text>
+    <text x="30" y="76" font-size="16" fill="#b3d1db">Analytical example · High scene quality, shadows on, optical depth ln(2) in wet air</text>
+    <text x="30" y="127" font-size="18">Economy · wet</text>
+    <rect x="238" y="109" width="435" height="22" rx="4" fill="#2b4956"/>
+    <rect x="238" y="109" width="217.50" height="22" rx="4" fill="#67dbcb"/>
+    <path d="M673.00 104v32" stroke="#ffcd84" stroke-width="4"/>
+    <text x="697" y="127" font-size="18" font-weight="600">50%</text>
+    <text x="30" y="182" font-size="18">High rays · wet</text>
+    <rect x="238" y="164" width="435" height="22" rx="4" fill="#2b4956"/>
+    <rect x="238" y="164" width="217.50" height="22" rx="4" fill="#67dbcb"/>
+    <path d="M455.50 159v32" stroke="#ffcd84" stroke-width="4"/>
+    <text x="697" y="182" font-size="18" font-weight="600">50%</text>
+    <text x="30" y="237" font-size="18">High rays · cleared</text>
+    <rect x="238" y="219" width="435" height="22" rx="4" fill="#2b4956"/>
+    <rect x="238" y="219" width="435.00" height="22" rx="4" fill="#67dbcb"/>
+    <path d="M455.50 214v32" stroke="#ffcd84" stroke-width="4"/>
+    <text x="697" y="237" font-size="18" font-weight="600">100%</text>
+    <path d="M32 274v20" stroke="#ffcd84" stroke-width="4"/>
+    <text x="46" y="290" font-size="16" fill="#ffcd84">Previous</text>
+    <text x="159" y="290" font-size="16" fill="#b3d1db">Cleared example holds the plume shape fixed and sets local supply to zero.</text>
+  </g>
+</svg>

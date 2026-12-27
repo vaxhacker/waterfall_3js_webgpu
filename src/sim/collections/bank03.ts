@@ -147,13 +147,6 @@ export const bank03 = {
     audioField: 29, audioBirdsong: 24, audioSongGap: 7.5, audioCycle: 5.5, audioSwell: 26,
     audioGrainQ: 27, audioSpray: 27,
   },
-  'Cold Flow': {
-    frameX: 0.87, frameYaw: 8, frameY: 5.72, macroFocus: -88, macroStack: 125, dropMax: 33,
-    dropBias: 1.25, spray: 155, frameZ: -1.95, dropMin: 7.5,
-    audioTempo: 57, audioRoot: 165, audioPitch: -12, audioGrains: 38, audioGrainQ: 37, audioResonance: 64,
-    audioGrainBurst: 51, audioGrainFigure: 4, audioGrainRise: 17, audioDrops: 39, audioOrbit: 16,
-    audioCutoff: 6320, audioField: 28, audioCycle: 4.2, audioSpread: 25, audioSpray: 17,
-  },
   'First Light in Amber': {
     audioPad: 22, audioChoir: 34, audioVowel: 67, audioGrainSize: 182, audioGrainRise: 28,
     audioGrainStride: 3, audioGrainBurst: 41, audioGrainRoll: 2, audioResonance: 49, audioGrainQ: 34,
@@ -168,23 +161,6 @@ export const bank03 = {
     audioDrops: 52, audioDensity: 10, audioGrains: 23, audioGrainRise: 35, audioCycle: 5.6,
     audioGrainSize: 168, audioField: 16, audioRoar: 23,
   },
-  // At 40% speed one landing turn lasts 12.15 s, close to two 24-step rings.
-  'Heather Under Glass': {
-    frameX: -0.34, frameY: 0.32, frameZ: -0.92, macroStack: 54, framePitch: 13, frameYaw: 12,
-    syrupLight: 1.53, macroRatio: 0.075, macroFocus: 20, syrupGloss: 0.98, syrupCreep: 0.39,
-    audioTempo: 59, audioRoot: 98, audioEuclid: 53, audioRing1Voice: 8, audioRing1Steps: 24,
-    audioRing1Pulses: 1, audioRing1Rotation: 6, audioRing2Voice: 7, audioRing2Steps: 24,
-    audioRing2Rotation: 2, audioRing2Pitch: -12, audioRing2Level: 52, audioRing3Level: 0,
-    audioRhythmDecay: 2, audioPanMotion: 31, audioGrains: 29, audioGrainRise: 67, audioCycle: 12.2,
-    audioSwell: 34, audioTapeBLevel: -1.4, audioGrainSize: 482, audioDrops: 38,
-  },
-  // The molasses takes 24.28 s to turn at 40% speed.
-  'The Last Molasses': {
-    frameX: -0.17, frameYaw: -26, macroFocus: 41, macroStack: 49, syrupGloss: 1.04, syrupAir: 0.25,
-    skyPower: 0.39, ambient: 0.92, macroRatio: 0.065, syrupCreep: 0.15,
-    audioGrainRise: 81, audioGrainHold: 18, audioGrainQ: 31, audioResonance: 29, audioDensity: 9,
-    audioCycle: 24.3, audioCutoff: 1080, audioDrops: 21, audioDrift: 53, audioVowel: 24, audioChoir: 19,
-  },
   'Liquid Negative': {
     frameX: -1.32, frameYaw: -24, frameY: 3.08, metalRough: 0.155, macroStack: 65, metalCords: 9,
     metalWobble: 0.53, framePitch: 9, frameZ: -1.92,
@@ -197,13 +173,6 @@ export const bank03 = {
     audioBells: 22, audioRoot: 147, audioTempo: 67, audioBellWidth: 68, audioGrainRise: 32,
     audioGrainSize: 132, audioSongReply: 72, audioField: 27, audioSpray: 28, audioCycle: 8.9,
     audioSongGap: 7.9,
-  },
-  'A Bow by Moonlight': {
-    realHeight: 30, realPace: 1, realSurges: 0.9, surgeRate: 0.7,
-    bowGain: 1.53, bowWidth: 0.43, bowMoon: 5.3, bowSaturation: 0.86, moonY: 51, stars: 0.51,
-    audioRoot: 73, audioTempo: 67, audioBells: 19, audioBellWidth: 41, audioTapeBLevel: -1.4, audioSpray: 22,
-    audioField: 31, audioCrickets: 33, audioCricketWidth: 79, audioCycle: 13.4, audioSwell: 39,
-    audioRoar: 51, audioCricketHz: 3240, audioPad: 14, audioDetune: 3, audioDrift: 34,
   },
 
   // After Rain

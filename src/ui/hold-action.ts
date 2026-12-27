@@ -1,6 +1,8 @@
 import { noChange } from 'lit'
 import { AsyncDirective, directive, type ElementPart } from 'lit/async-directive.js'
 
+type Open = (pointer?: PointerEvent) => void
+
 /**
  * Leave taps and assistive clicks to the native button. A hold owns only
  * its own pointer sequence, even when releasing over the newly opened editor.
@@ -8,16 +10,16 @@ import { AsyncDirective, directive, type ElementPart } from 'lit/async-directive
 class HoldAction extends AsyncDirective {
   private button?: HTMLButtonElement
   private listeners: AbortController | undefined
-  private open?: () => void
-  private press: undefined | { id: number; x: number; y: number }
+  private open?: Open
+  private press: undefined | { x: number; y: number; latest: PointerEvent }
   private timer?: number
   private consumed = false
 
-  render(_open: () => void) {
+  render(_open: Open) {
     return noChange
   }
 
-  override update(part: ElementPart, [open]: [() => void]) {
+  override update(part: ElementPart, [open]: [Open]) {
     if (!(part.element instanceof HTMLButtonElement)) throw new TypeError('holdAction needs a button')
     this.open = open
     this.button = part.element
@@ -44,18 +46,20 @@ class HoldAction extends AsyncDirective {
     this.consumed = false
     const button = e.currentTarget as HTMLButtonElement
     button.setPointerCapture(e.pointerId)
-    this.press = { id: e.pointerId, x: e.clientX, y: e.clientY }
+    this.press = { x: e.clientX, y: e.clientY, latest: e }
     button.setAttribute('data-holding', '')
     this.timer = window.setTimeout(this.activate, 440)
   }
 
   private move = (e: PointerEvent) => {
     const p = this.press
-    if (p?.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) this.cancel()
+    if (!p || p.latest.pointerId !== e.pointerId) return
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) this.cancel()
+    else p.latest = e
   }
 
   private end = (e: PointerEvent) => {
-    if (e.pointerId !== this.press?.id) return
+    if (e.pointerId !== this.press?.latest.pointerId) return
     if (e.type === 'pointerup') this.finish()
     else this.cancel()
   }
@@ -73,8 +77,11 @@ class HoldAction extends AsyncDirective {
   }
 
   private activate = () => {
+    // Start any slide at the end of the hold. A finger may have
+    // drifted while waiting, and there may be only one move after it.
+    const pointer = this.press?.latest
     this.cancel()
-    if (this.isConnected && !this.button?.disabled) this.open?.()
+    if (this.isConnected && !this.button?.disabled) this.open?.(pointer)
   }
 
   private key = (e: KeyboardEvent) => {

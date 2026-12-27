@@ -1,6 +1,7 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { busAudible } from '../sim/mixer'
-import { partKey, players, playerName, sankyoku, sankyokuPresets, tunings, type Player, type Sankyoku } from '../sim/sankyoku-design'
+import { partKey, players, playerName, sankyoku, tunings, type Player, type Sankyoku } from '../sim/sankyoku-design'
 import { kotoPitch, kotoSemitones, pitchName, sankyokuPattern, sounds } from '../sim/sankyoku-rhythm'
 import type { SankyokuFrame } from '../sim/sankyoku'
 import { HeldSettings } from './held-value'
@@ -24,7 +25,7 @@ export class SankyokuStudio extends StrikePanel {
   static override styles = [...super.styles, styles, stringsStyle]
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly grips = new Map<number, number>()
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, this.gestures)
   private shift: { pointer: number; id: Player; start: number; value: number; scale: number } | undefined
   private focusIndex = 0
   private playingCycle = 0
@@ -52,7 +53,7 @@ export class SankyokuStudio extends StrikePanel {
   private get blocked() {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master at zero'
+    if (!this.outputs.destination) return this.outputs.notice
     if (s.audioMixSankyokuMute >= 0.5) return 'Strip muted'
     if (!busAudible(s, 'Sankyoku')) return 'Other strip soloed'
     if (!s.audioSankyoku && !s.routes.audioSankyoku) return 'Raise Level to play'
@@ -110,7 +111,7 @@ export class SankyokuStudio extends StrikePanel {
     if (!pulses) return
     const value = this.settings[partKey(id, 'Offset')]
     this.shift = { pointer: event.pointerId, id, start: event.clientX, value, scale: pulses / pathWidth(rect.width) }
-    target.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => { this.shift = undefined })
   }
   private moveShift(event: PointerEvent) {
     const grip = this.shift
@@ -143,7 +144,7 @@ export class SankyokuStudio extends StrikePanel {
     event.preventDefault()
     this.focusString(index)
     this.grips.set(event.pointerId, index)
-    key.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => { this.grips.delete(event.pointerId) })
     this.pluck(index, event.shiftKey, event.pointerType === 'pen' ? event.pressure : 0)
   }
   private sweep(event: PointerEvent) {
@@ -189,7 +190,7 @@ export class SankyokuStudio extends StrikePanel {
     const hz = kotoPitch(s.audioRoot, s.audioSankyokuTuning, index)
     const pitch = pitchName(hz)
     const label = `Koto string ${index + 1} · ${pitch} · ${hz.toFixed(1)} Hz`
-    const status = this.blocked || (!s.audioSankyokuKotoMix ? 'Koto mix at zero' : '')
+    const status = this.blocked || (!s.audioSankyokuKotoMix ? 'Koto mix at zero' : this.outputs.notice)
     const hint = status ? `${status}. ${touchHint}` : touchHint
     const position = 0.17 + 0.49 * (1 - 2 ** (-kotoSemitones(s.audioSankyokuTuning, index) / 13))
     const selected = !!s.routes.audioSankyokuStrike && index + 1 === Math.round(s.audioSankyokuString)
@@ -246,7 +247,7 @@ export class SankyokuStudio extends StrikePanel {
     const counts = players.map(id => Math.round(s[partKey(id, 'Pulses')]))
     const pattern = counts.filter(n => n > 0).join(' ∶ ')
     const active = players.some(id => s[partKey(id, 'Mix')] && sankyokuPattern(s, id, this.playingCycle).some(sounds))
-    const status = this.blocked || (active ? 'Playing'
+    const status = this.blocked || this.outputs.notice || (active ? 'Playing'
       : s.audioSankyokuKotoMix && s.routes.audioSankyokuStrike ? 'Strike mapped'
       : !pattern && s.audioSankyokuKotoMix ? 'By hand' : 'All parts resting')
     const string = Math.round(s.audioSankyokuString)
@@ -263,7 +264,7 @@ export class SankyokuStudio extends StrikePanel {
           <div><strong>Sankyoku</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(s.audioRoot)} Hz</span></div>
         </div>
         <div class="ratio"><span>Polyrhythm</span><output aria-live="off">${pattern || 'By hand'}</output></div>
-        <preset-picker instant compact subject="Sankyoku" level="audioSankyoku" .recipes=${sankyokuPresets} .settings=${s}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Sankyoku" .bank=${appBanks.sankyoku} .settings=${s}></preset-picker>
         ${this.indexed('audioSankyokuTuning', 'Tuning', tunings)}
       </header>
       <div class="inlay">

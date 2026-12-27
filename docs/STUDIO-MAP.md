@@ -104,6 +104,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Replace the landscape with a swimming pool or fit the deck into the banks. |
 | Apps → [Liminal Spaces](VIDEO.md#liminal-spaces) | Preview a walk through the architecture, set the lighting or inspect the actual scene camera. |
 | Apps → [Screensavers](VIDEO.md#screensavers) | Switch the entire effect off, choose one program, or mix layers. The other scene settings stay put. |
+| Apps → [VideoRack](VIDEO.md#videorack) | Choose a preset, move the gold lead, hold a feedback frame or lift bright water into ridges with RIFT. Assign LFOs or SC under each dial. |
 | Apps → [Glitch & Bash](VIDEO.md#glitch--bash) | Use the joystick and T-bar to break up the picture. Turn Distortion off to bypass the damage. |
 | A/B mix or Tour Editor → [TOASTER](VIDEO.md#toaster) | Choose the effect for the live A/B fader or preview the transition to the next cue. |
 | Apps → [Video effects](VIDEO.md#video-effects) | Hold, tile, flatten or echo the finished picture. |
@@ -152,7 +153,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | WF-33 | Press one of four sounds and drag the stick. |
 | WF-2080 | Press one of three lit buttons: Drone, Strings or Both. |
 | ∞ | Drag the starting slice on the waveform. Soften rounds off sharp attacks. |
-| Birds | Apps → Birds · Aviary. Set birdsong, calls, reply and macaw flybys. |
+| Birds | Apps → Birds · [Aviary](audio/AVIARY.md). Choose field recordings or synth calls, replies and macaw flybys. |
 | Crickets | Apps → Crickets · Mushikago. Move the two cords for voices and pulses. Shape pitch, spacing and stereo width by ear. |
 | Grains | [Set the grain window](audio/GRAINS.md), freeze the source or change its size, pitch and playhead. |
 | Drone | Pad level, drift and detune |

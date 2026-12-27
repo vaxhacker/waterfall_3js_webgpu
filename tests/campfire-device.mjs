@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkCampfire(page) {
@@ -57,8 +57,8 @@ export async function checkCampfire(page) {
     for (const source of ['LFO A', 'LFO B', 'LFO C', 'LFO D']) {
       await button(`${source} · Burn radius`).click()
     }
-    await toggleSidechain(button('Sidechain · Burn radius'))
-    assert.deepEqual(await app.evaluate(el => el.maps), [1, 2, 4, 8, 16].map(bit => ({ key: 'flameRadius', bit })))
+    await checkSidechain(button('Sidechain · Burn radius'), 'flameRadius')
+    assert.deepEqual(await app.evaluate(el => el.maps), [1, 2, 4, 8].map(bit => ({ key: 'flameRadius', bit })))
     assert.deepEqual(await edits(), [])
 
     // Scene automation may change the drawing but never take the pointer

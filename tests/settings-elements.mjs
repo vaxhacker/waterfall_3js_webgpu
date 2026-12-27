@@ -7,7 +7,7 @@ export async function checkSettingsElements(page) {
     fixture.id = 'settings-fixture'
     fixture.style.cssText = 'position:absolute;left:480px;top:620px;width:232px'
     fixture.events = []
-    for (const type of ['tune', 'upstream', 'dismiss', 'map-lfo', 'test-skip', 'hearth-action', 'reset-patterns', 'open-mixer']) {
+    for (const type of ['tune', 'upstream', 'dismiss', 'map-lfo', 'test-skip', 'hearth-action', 'reset-patterns', 'open-mixer', 'open-input']) {
       fixture.addEventListener(type, ({ target, detail }) => {
         fixture.events.push({ type, detail })
         if (type === 'tune') target.settings = { ...target.settings, ...detail }
@@ -134,7 +134,7 @@ export async function checkSettingsElements(page) {
     const remove = button('Open Sens0R for Flow rate')
     assert.match(await remove.getAttribute('aria-description'), /^Amount -20%\. .*Sens0R matrix/)
     await remove.press('Enter')
-    assert.deepEqual(await event(), { type: 'map-lfo', detail: { key: 'flow', bit: 16 } })
+    assert.deepEqual(await event(), { type: 'open-input', detail: { target: 'flow' } })
     await button('Unmap B from Flow rate').press('Enter')
     assert.deepEqual(await event(), { type: 'map-lfo', detail: { key: 'flow', bit: 2 } })
     const wet = fixture.locator('wet-pattern-controls')

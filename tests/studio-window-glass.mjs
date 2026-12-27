@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 
 // Same Lit windows as the CPU test. Drive their real WebGPU displays with
 // an abrupt black/white edge so a blank or misplaced sample cannot pass.
 export async function checkStudioGlass(source) {
-  const browser = await chromium.launch({
+  const browser = await launchChrome({
     channel: 'chrome', headless: true,
     args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader', '--use-vulkan=swiftshader', '--enable-features=Vulkan'],
   })

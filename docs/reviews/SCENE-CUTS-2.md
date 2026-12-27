@@ -1,6 +1,6 @@
 # A second pass through the gallery
 
-[Current gallery](../CATALOG.md#scenes) · [First 25 comparisons](SCENE-CUTS.md) · [These 25 openings together](scene-cuts/second.webp)
+[Current gallery](../CATALOG.md#scenes) · [First 25 comparisons](SCENE-CUTS.md) · [Third 25 comparisons](SCENE-CUTS-3.md) · [These 25 openings together](scene-cuts/second.webp)
 
 The **left** frame shows the retired scene. The **right** frame shows what opens from its old preset link or a tour stop without edits. Select a title in the second column to play the replacement.
 

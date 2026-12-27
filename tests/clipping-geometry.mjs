@@ -114,24 +114,70 @@ export function lens(camera) {
   }
 }
 
-// Same material interval as displace in scene.wgsl.
-const onWaterfront = part => part >= 5.25 && part < 6
-
-// The skiff, its lantern and line, and the mill wheel have local vertices.
-// Pack position and part in the same triangle order that geometry reads.
-export function waterfrontPoints({ vertices, solidCount }) {
-  const points = []
-  for (let i = 0; i < solidCount * 8; i += 24) {
-    const part = vertices[i + 6]
-    if (onWaterfront(part)) for (let j = i; j < i + 24; j += 8)
-      points.push(vertices[j], vertices[j + 1], vertices[j + 2], part)
+// Transform indexed solids once per vertex. In the native pass their
+// zero material and shade select just warp() in the landscape shader.
+function indexedSolids(m, field, renderer) {
+  const parts = []
+  function instance(mesh, base, count, start, length, values, offset, kind) {
+    const coords = new Float32Array(count * 8)
+    const { vertices, indices } = mesh
+    for (let i = 0; i < count; i++) {
+      const k = (base + i) * 8
+      for (let j = 0; j < 3; j++) {
+        const t = offset + 4 * j
+        coords[8 * i + j] = values[t] * vertices[k] + values[t+1] * vertices[k+1] + values[t+2] * vertices[k+2] + values[t+3]
+      }
+    }
+    parts.push({ coords, indices, base, start, length, kind })
   }
-  return new Float32Array(points)
+  for (const draw of field.draws) if (!draw.plant) {
+    const { base, count, start, length, first, instances } = draw
+    for (let i = first; i < first + instances; i++)
+      instance(m.fieldScans(), base, count, start, length, field.values, i * 16, 'scan')
+  }
+  const { stones, slideKey, slide } = renderer
+  stones?.shapes.forEach((shape, i) => {
+    const rock = m.rockMesh(m.rockShapes[shape])
+    instance(rock, 0, rock.vertices.length / 8, 0, rock.indices.length, stones.places, i * 16, 'boulder')
+  })
+  if (slideKey) {
+    const { vertices, indices } = slide.mesh
+    const coords = new Float32Array(vertices.length)
+    for (let k = 0; k < vertices.length; k += 8) {
+      coords[k] = vertices[k]
+      coords[k+1] = vertices[k+1]
+      coords[k+2] = vertices[k+2]
+    }
+    parts.push({ coords, indices, base: 0, start: 0, length: indices.length, kind: 'slide' })
+  }
+  return parts
+}
+
+// Keep a single packed upload for the landscape, scans, boulders and
+// slide. Never write the result back to a cached mesh.
+export async function placeSolids(m, land, renderer, place) {
+  const parts = indexedSolids(m, land.field, renderer)
+  const size = land.solidCount * 8
+  const packed = new Float32Array(size + parts.reduce((n, part) => n + part.coords.length, 0))
+  packed.set(land.vertices.subarray(0, size))
+  let at = size
+  for (const part of parts) {
+    packed.set(part.coords, at)
+    at += part.coords.length
+  }
+  const placed = await place(packed)
+  if (placed.length !== packed.length) throw Error('Unexpected number of placed vertices')
+  at = size
+  for (const part of parts) {
+    part.coords = placed.subarray(at, at + part.coords.length)
+    at += part.coords.length
+  }
+  return { vertices: placed.subarray(0, size), parts }
 }
 
 // Visit the same meshes that are drawn, including indexed scans in their
 // instance transforms. The collision height field omits airborne boulders.
-export function geometry(m, land, renderer, camera, waterSamples, moving) {
+export function geometry(m, land, renderer, camera, waterSamples, placed) {
   const eye = lens(camera)
   const { position: p, range: r } = eye
   const stone = waterSamples && new Stone(waterSamples.data)
@@ -150,43 +196,14 @@ export function geometry(m, land, renderer, camera, waterSamples, moving) {
     if (water && front >= -7 && top >= -2.5)
       stone.add(ax, ay, az, bx, by, bz, cx, cy, cz, kind)
   }
-  const { vertices, solidCount, field } = land
-  let offset = 0
-  for (let i = 0; i < solidCount * 8; i += 24) {
+  const vertices = placed?.vertices ?? land.vertices
+  for (let i = 0; i < land.solidCount * 8; i += 24) {
     const material = vertices[i + 6]
-    if (moving && onWaterfront(material)) {
-      add(moving, offset, offset + 4, offset + 8, 'structure')
-      offset += 12
-    } else add(vertices, i, i + 8, i + 16, material === 0 || material === 4 ? 'bank' : 'structure')
+    add(vertices, i, i + 8, i + 16, material === 0 || material === 4 ? 'bank' : 'structure')
   }
-  if (moving && offset !== moving.length) throw Error('Unexpected number of waterfront vertices')
-  function instance(mesh, base, count, start, length, values, offset, kind) {
-    const coords = new Float32Array(count * 3)
-    const { vertices, indices } = mesh
-    for (let i = 0; i < count; i++) {
-      const k = (base + i) * 8
-      for (let j = 0; j < 3; j++) {
-        const t = offset + 4 * j
-        coords[3 * i + j] = values[t] * vertices[k] + values[t+1] * vertices[k+1] + values[t+2] * vertices[k+2] + values[t+3]
-      }
-    }
+  for (const { coords, indices, base, start, length, kind } of placed?.parts ?? indexedSolids(m, land.field, renderer)) {
     for (let k = start; k < start + length; k += 3)
-      add(coords, (indices[k] - base) * 3, (indices[k+1] - base) * 3, (indices[k+2] - base) * 3, kind)
-  }
-  for (const draw of field.draws) if (!draw.plant) {
-    const { base, count, start, length, first, instances } = draw
-    for (let i = first; i < first + instances; i++)
-      instance(m.fieldScans(), base, count, start, length, field.values, i * 16, 'scan')
-  }
-  const { stones, slideKey, slide } = renderer
-  stones?.shapes.forEach((shape, i) => {
-    const rock = m.rockMesh(m.rockShapes[shape])
-    instance(rock, 0, rock.vertices.length / 8, 0, rock.indices.length, stones.places, i * 16, 'boulder')
-  })
-  if (slideKey) {
-    const { vertices, indices } = slide.mesh
-    for (let i = 0; i < indices.length; i += 3)
-      add(vertices, 8 * indices[i], 8 * indices[i+1], 8 * indices[i+2], 'slide')
+      add(coords, (indices[k] - base) * 8, (indices[k+1] - base) * 8, (indices[k+2] - base) * 8, kind)
   }
   if (waterSamples) {
     // Approximate the surface between wet cell centres only. Do not
@@ -197,7 +214,7 @@ export function geometry(m, land, renderer, camera, waterSamples, moving) {
       for (let x = 0; x < cols - 1; x++) {
         const a = 4 * (j * stride + x), b = a + 4 * stride
         if (data[a+7] < wet || data[b+3] < wet) continue
-        const kind = slideKey ? 'slide water' : sources[Math.floor(j / rows)]
+        const kind = renderer.slideKey ? 'slide water' : sources[Math.floor(j / rows)]
         if (data[a+3] >= wet) eye.check(data, a, a+4, b, kind)
         if (data[b+7] >= wet) eye.check(data, a+4, b+4, b, kind)
       }
@@ -206,22 +223,42 @@ export function geometry(m, land, renderer, camera, waterSamples, moving) {
   return { stone, near: [...eye.findings] }
 }
 
+// A curtain can fold out over a shelf without entering the rock. Measure
+// horizontal travel over a small vertical span near the pool. Both pairs
+// of rows have to move across it, so one displaced sample cannot qualify.
+function horizontalRun(data, first, end, step) {
+  let bottom = data[end+1], top = bottom, longest = 0
+  for (let start = end - step; start >= first; start -= step) {
+    bottom = Math.min(bottom, data[start+1])
+    top = Math.max(top, data[start+1])
+    if (top - bottom > .22) break
+    if (end - start < 3 * step) continue
+    const a = Math.hypot(data[end-step] - data[start], data[end-step+2] - data[start+2])
+    const b = Math.hypot(data[end] - data[start+step], data[end+2] - data[start+step+2])
+    longest = Math.max(longest, Math.min(a, b))
+  }
+  return longest
+}
+
 // A source can lie in stone. Look for two wet rows of air first, then
 // two deep rows, then two more rows of air before calling it a return.
 // A stream that just lands on a shelf need never come out again.
-export function traceWater(stone, { data, cols, rows, streams, stride }, level, slide) {
+export function traceWater(stone, { data, levels, cols, rows, streams, stride }, level, slide) {
   const results = []
   for (let source = 0; source < streams; source++) {
     let samples = 0, contacts = 0, buried = 0, lanes = 0, reappear = 0, max = 0, rise = 0, where, kind, climb
+    let sideways = 0, bentLanes = 0
     for (let x = 0; x < cols; x++) {
+      let landingStart, travel = 0
       let free = false, cut = false, buriedHere = false, emerged = false, run = 0, air = 0, low = Infinity
       for (let y = 0; y < rows; y++) {
         const i = 4 * ((source * rows + y) * stride + x)
         const px = data[i], py = data[i+1], pz = data[i+2]
-        if (data[i+3] < wet || py < level + .22) {
+        if (data[i+3] < wet || py < (levels?.[i / 4] ?? level) + .22) {
           run = air = 0
           free = buriedHere = false
           low = Infinity
+          landingStart = undefined
           continue
         }
         samples++
@@ -233,6 +270,10 @@ export function traceWater(stone, { data, cols, rows, streams, stride }, level, 
           if (buriedHere) emerged = true
         }
         if (!free) continue
+        if (!slide && source === 0 && py <= level + 3.4) {
+          landingStart ??= i
+          travel = Math.max(travel, horizontalRun(data, landingStart, i, 4 * stride))
+        } else landingStart = undefined
         if (py - low > rise) {
           rise = py - low
           climb = [px, py, pz].map(round)
@@ -256,10 +297,12 @@ export function traceWater(stone, { data, cols, rows, streams, stride }, level, 
           kind = stone.slope.kind[deep / 4]
         }
       }
+      sideways = Math.max(sideways, travel)
+      if (travel > .6) bentLanes++
       if (emerged) reappear++
     }
-    if (samples) results.push({ source: slide ? 'slide' : sources[source], samples, contacts, buried, lanes, reappear,
-      depth: round(max), rise: round(rise), where, kind, climb: rise > .2 ? climb : undefined })
+    if (samples) results.push({ source: slide ? 'slide' : sources[source], cols, samples, contacts, buried, lanes, reappear,
+      sideways: round(sideways), bentLanes, depth: round(max), rise: round(rise), where, kind, climb: rise > .2 ? climb : undefined })
   }
   return results
 }
@@ -268,10 +311,13 @@ export function traceWater(stone, { data, cols, rows, streams, stride }, level, 
 // measurement so a much finer review needs no second render.
 export function concerns(w) {
   const findings = []
-  if (w.lanes >= 3 && w.buried > .02 * w.samples) {
+  // A narrow strand can run deep through the bank while accounting for
+  // very little of the sheet, particularly on a coarse grid.
+  if (w.lanes >= 3 && (w.buried > .02 * w.samples || w.depth > .3)) {
     if (w.reappear >= 3) findings.push('reappears')
     else if (w.kind !== 'boulder') findings.push('buried')
   }
   if (w.rise > .25) findings.push('climbs')
+  if (w.bentLanes >= 3 || (w.bentLanes >= 2 && w.bentLanes >= .04 * w.cols)) findings.push('runs sideways')
   return findings
 }

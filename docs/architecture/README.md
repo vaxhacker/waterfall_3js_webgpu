@@ -76,6 +76,7 @@ Expensive looks compile when first needed. [`Looks`](../../src/gpu/looks.ts) kee
 
 Move **Flow rate** in [Explorer](../../src/ui/settings-explorer.ts). [`FlowSlider`](../../src/ui/fields.ts) emits a composed `tune` event. [`CascadeLab.change`](../../src/main.ts) applies [recipe and macro edits](../../src/sim/recipe.ts), then `retuneEdit` in [modulation.ts](../../src/sim/modulation.ts) preserves oscillator phase. In A/B mode the edit goes to the [active endpoint](../../src/sim/crossfader.ts).
 
+- **Listener controls** enter through [`applyListener`](../../src/main.ts). [Master volume and display settings](../../src/sim/listener-controls.ts) can change during a wait, a tour or a manual transition. They do not take over the scene, advance a clock or stop a fader. A command that also edits an instrument follows the scene edit path.
 - **Playback** uses `liveSettings` to sample routes before applying [ice and liquid mixing](../../src/sim/environment.ts). Keep edits on the base settings so a moving slider retains its starting value.
 - **Tours** run through `advanceTour` before physics. [`TourPlayer`](../../src/sim/tours.ts) times the hold. [`SlideTrack`](../../src/sim/slides.ts) supplies the same transition frame to graphics and sound.
 - **Sharing** uses [`sceneJSON`](../../src/sim/config.ts) for settings, camera and CPU state. [Custom scene links](../../src/sim/share.ts) store changes against a preset and omit ordinary thrown bodies. Files and links both rebuild the GPU grid. [Shared documents](../../src/sim/shared-document.ts) add an optional title, maker or pack around the same scene and tour formats, and check all of it on the way in. [Gists](../../src/sim/gist.ts) are read from two GitHub hosts at addresses built from a checked ID. The [`<scene-sharing>`](../../src/ui/scene-sharing.ts) window previews them before anything changes.
@@ -88,6 +89,8 @@ Settings come in two kinds of object, and mixing them up is the easiest way to l
 | Frame | `draftFrame` in the same file | Holds only what changed, over the scene below it. Never spread it. Use `materializeFrame` first |
 
 [`EditHistory`](../../src/sim/edit-history.ts) keeps the differences between edits. It compares the scene after each update, so an edit does not have to report itself. While A/B is on, write to the active side. `Lab.settings` is only the blend and is replaced on the next frame.
+
+The master fader is shared. Record the gesture explicitly on both A/B timelines, including an endpoint already at the requested level. Undo follows the pair only while neither side has intervening work. During a morph or tour, volume gestures have a temporary Undo history so the transport can keep running. Cancelling A/B restores the original instruments and keeps listener changes. Display updates preserve the volume of a scene still playing during a load. A private checkpoint remembers a deliberate master change even with sound off. Saved scenes and links still use `audioLevel`.
 
 For incoming URLs, [`readLink`](../../src/main.ts) sends `#p=` and `#scene=` through `Lab.applyScene`. Tour links (`#t=` and `#tour=`) go to `openTour`, which starts at the first scene. `playTour` flows in from the scene on screen.
 
@@ -124,6 +127,12 @@ See the [audio code map](../../src/audio/README.md) for file ownership, layout r
 ![The stereo mix feeds speakers, optional recording and the Mix detector. External inputs feed analysis only. Water events reach the same follower directly. Its value drives modulation.](audio.svg)
 
 The [Mixer](../../src/ui/mixer.ts) and the sound apps reuse the same Lit strip and setting events. The [channel EQ](../../src/ui/channel-tone.ts) uses the same [interactive plot](../../src/ui/eq-plot.ts) as the master. The [strip catalog](../../src/sim/strip-catalog.ts) sets the order of the strips and the [mixer definitions](../../src/sim/mixer.ts) their routing and reset values.
+
+The master fader reaches [`OutputLevels`](../../src/sim/output-levels.ts) even between pictures. Turning down attenuates the linked outputs after the limiter while retaining the existing signal level inside the mixer. Turning up beyond that level needs the next audio update to raise the source gain. The output never amplifies a limited signal. Loading a second deck leaves the playing deck and its reverb alone.
+
+When the crossfader mixes decks with different levels, each studio keeps its own source gain and trim before the shared effects. If this replaces linked attenuation, clear the old shared effects and let the limiter and underwater filter drain before opening the outputs. Keep the departing deck’s trim in place until its port is reused. The instruments and their clocks keep running. A separate stream always uses the original crossfader balance.
+
+An instrument can be on while both outputs are silent. Use [strip status](../../src/ui/monitor-status.ts) for power switches and [PanelOutput](../../src/ui/panel-output.ts) to check whether a manual note can reach the speakers or an independent stream. Watching a panel never starts audio or changes the faders.
 
 Enabling sound starts [`FallsAudio`](../../src/sim/sound.ts). [`SoundMixer`](../../src/sim/sound-morph.ts) can crossfade two [studios](../../src/sim/sound-studio.ts) while recording, instant replay and streaming stay connected to one stereo output. Two scenes with the same sound share one studio, so the music does not restart.
 

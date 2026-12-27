@@ -1,8 +1,10 @@
+import { emit } from './events'
+import { observeSize } from './observe-size'
+import { appBanks } from './app-banks'
 import { html, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { DesignTransit } from '../sim/designer-flow'
 import { controls, type Parameter } from '../sim/settings'
-import { curtainRecipes } from '../sim/whitewater'
 import { sliderLabel } from './catalog'
 import { cobaltFace, limit, mix, type CobaltFace } from './cobalt-face'
 import { SettingsPanel, type Field } from './fields'
@@ -54,7 +56,6 @@ export class WhitewaterStudio extends SettingsPanel {
   /** The setting on the strip: the last one touched or focused. */
   declare private chosen: Parameter
   private face: CobaltFace | undefined
-  private readonly resize = new ResizeObserver(() => this.measure())
   private measure() {
     const room = this.clientWidth
     this.wide = room && limit(room, narrowest, 640)
@@ -63,6 +64,7 @@ export class WhitewaterStudio extends SettingsPanel {
 
   constructor() {
     super()
+    observeSize(this, () => this.measure())
     this.wide = 0
     this.zoom = 1
     this.turned = { sheet: 0, impact: 0 }
@@ -71,11 +73,6 @@ export class WhitewaterStudio extends SettingsPanel {
   override connectedCallback() {
     super.connectedCallback()
     this.measure()
-    this.resize.observe(this)
-  }
-  override disconnectedCallback() {
-    this.resize.disconnect()
-    super.disconnectedCallback()
   }
   protected override willUpdate(changes: PropertyValues) {
     if (!changes.has('wide')) return
@@ -150,14 +147,17 @@ export class WhitewaterStudio extends SettingsPanel {
         .readTime=${this.readTime} .readTransit=${this.readTransit}></curtain-section>
       <div class="flag" style=${box(flag, lerp(13, 21), W - flag - lerp(16, 23), Math.round(lerp(44, 45)))}>
         <div class="plate" aria-hidden="true"><i>PRESET</i><svg viewBox="0 0 32 22"><path d="M10 8l6 6 6-6"/></svg></div>
-        <preset-picker instant compact subject="Whitewater" .recipes=${curtainRecipes} .settings=${this.settings}
+        <preset-picker instant compact subject="Whitewater" .bank=${appBanks.whitewater} .settings=${this.settings}
           hint="Sets the falling sheet, the impact and its spray. Pool foam stays as it is."></preset-picker>
       </div>
       ${this.bank('sheet', face)}${this.bank('impact', face)}
       <maker-mark byline=${ownedByline}></maker-mark>
     </div>
     <div class="strip" role="group" aria-label=${`Mapping and pin for ${name}`}>
-      <strong>${name}</strong>${this.routing(this.chosen, name)}</div>`
+      <strong>${name}</strong>
+      <button class="cinematic" type="button" title="Open Cinematic in Performance"
+        @click=${() => emit(this, 'open-cinematic', undefined)}>Cinematic ↗</button>
+      ${this.routing(this.chosen, name)}</div>`
   }
 }
 customElements.define('whitewater-studio', WhitewaterStudio)

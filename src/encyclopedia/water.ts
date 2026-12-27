@@ -1,4 +1,5 @@
 import type { Entry } from './entry'
+import { sunlight } from './sunlight'
 
 const falling: Entry = {
   id: 'falling',
@@ -369,7 +370,7 @@ const sprayBow: Entry = {
     {
       title: 'On the set',
       text: [
-        'In [The Sun at Your Back](scene:The Sun at Your Back) the simulator puts the sun behind the camera. Change the [height of the sun](control:elevation) and watch the bow rise or sink. Under the diagram a button loads the scene with the sun at the angle you chose. [Double Rainbow All the Way](scene:Double Rainbow All the Way) has both bows, and [A Bow by Moonlight](scene:A Bow by Moonlight) the night version. For what sunset does to a fall, see [tricks of light](fire-falls).',
+        'In [The Sun at Your Back](scene:The Sun at Your Back) the simulator puts the sun behind the camera. Change the [height of the sun](control:elevation) and watch the bow rise or sink. Under the diagram a button loads the scene with the sun at the angle you chose. [Double Rainbow All the Way](scene:Double Rainbow All the Way) has both bows, and [Moon Crossing the Spray](scene:Moon Crossing the Spray) shows a moonbow. For what sunset does to a fall, see [tricks of light](fire-falls).',
       ],
     },
   ],
@@ -494,7 +495,7 @@ const spray: Entry = {
     },
   ],
   scenes: ['Inside the Plume', 'Yosemite Falls', 'Seljalandsfoss'],
-  see: ['spray-bow', 'white-water', 'krimml', 'freezing', 'victoria', 'bridalveil'],
+  see: ['sun-shafts', 'spray-bow', 'white-water', 'krimml', 'freezing', 'victoria', 'bridalveil'],
   sources: [
     { title: 'P. Lenard, Ueber die Electricität der Wasserfälle (1892)', publisher: 'Annalen der Physik, copy at Zenodo', url: 'https://zenodo.org/records/1587780' },
     { title: 'Characterization of ions at Alpine waterfalls', publisher: 'Atmospheric Chemistry and Physics', url: 'https://acp.copernicus.org/articles/12/3687/2012/acp-12-3687-2012.pdf' },
@@ -1359,4 +1360,4 @@ const lightTricks: Entry = {
   ],
 }
 
-export const water: readonly Entry[] = [falling, discharge, plungePool, sprayBow, spray, seasons, sound, whiteWater, measuring, kinds, hydropower, surges, warming, lightTricks]
+export const water: readonly Entry[] = [falling, discharge, plungePool, sprayBow, spray, seasons, sound, whiteWater, measuring, kinds, hydropower, surges, warming, lightTricks, ...sunlight]

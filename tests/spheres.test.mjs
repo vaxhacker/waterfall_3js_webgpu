@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -91,9 +92,7 @@ test('the search reroutes around walls, leaves room for a full orbit and fails s
 test('Auto keeps the center on screen in both a close-up and a shot facing away from the pool', async () => {
   const { m: scenes } = await import('./gpu-commands.mjs')
   for (const name of ['Hidden Sanctuary', 'Inside the Plume', 'Cold Flow', 'Northern Lights in Bloom', 'The Five-Second Rule']) {
-    const index = scenes.presets.findIndex(p => p.name === name)
-    assert.notEqual(index, -1, name)
-    const source = scenes.preset(index), terrain = scenes.landscapes.read(source).terrain
+    const source = regressionScene(scenes, name), terrain = scenes.landscapes.read(source).terrain
     const s = { ...source, orbCount: 1, orbLead: 1, orbRadius: .82, orbStretch: 1, orbSatellites: 0, ...m.motions.Float }
     for (const aspect of [1.6, 390 / 844]) {
       const shot = m.openingShot(source, terrain, aspect), result = m.placeSpheres(s, 'Auto', terrain, shot)

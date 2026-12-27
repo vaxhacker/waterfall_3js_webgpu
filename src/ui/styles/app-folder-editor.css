@@ -1,0 +1,17 @@
+:host { display: block; height: 100%; }
+section { display: flex; flex-direction: column; gap: 6px; height: 100%; font-size: 13px; }
+div { display: flex; gap: 4px; }
+.choices { display: block; min-height: 80px; overflow: auto; scrollbar-width: thin; }
+input, button { min-width: 0; min-height: 34px; padding: 4px 7px; color: inherit; font: inherit; border-radius: var(--ui-radius); }
+input { background: var(--desk-field-bg, #07111166); color: var(--desk-field-ink, inherit); border: var(--ui-stroke); }
+.actions button, .choice { flex: 1; }
+.delete { font-size: 12px; }
+.choice { gap: 4px; text-align: start; }
+.choice span { flex: 1; overflow-wrap: anywhere; }
+.choices button, .delete { background: transparent; }
+.choices .presets { display: grid; gap: 0; margin-inline-start: 15px; }
+.choices [aria-pressed=true] { color: var(--desk-pick-text, var(--aqua)); background: var(--desk-pick, #77f8da19); }
+.primary { background: var(--desk-pick, var(--aqua)); color: var(--desk-pick-text, #061a1a); }
+button:is(:hover,:focus-visible), input:focus-visible { background: var(--desk-list, #ffffff25); color: var(--desk-list-ink, white); }
+@media (hover: none) { button, input { min-height: 44px; } }
+@media (max-height: 500px) { .choices { overflow: visible; } }

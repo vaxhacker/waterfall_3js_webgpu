@@ -26,7 +26,6 @@ export const sceneTags: Readonly<Record<string, readonly string[]>> = {
   Periapsis: ['gas giant', 'rings', 'ice moon'],
   'Lunar Falls': ['earthrise', 'moon landing', 'low gravity'],
   'Boiling Mud Flats': ['bubbling clay', 'mud pots', 'steam'],
-  'Florida Electric': ['thunderstorm', 'tropical rain', 'forks'],
   'Saffron Moon': ['golden twilight', 'ringed planet', 'methane'],
   'Gravity Rose': ['upside down', 'fivefold', 'curvature'],
   'Mirror Test': ['skipping stones', 'sunset', 'quicksilver'],

@@ -128,7 +128,8 @@ const ceiling = house(
     zonalBands: 1,
     stormEye: 12,
     rotation: 0.6,
-    rings: 0.85,
+    rings: 0.97,
+    ringShade: 0.32,
     ringTilt: 14,
     ringPitch: 9,
     ringSpan: 1.9,
@@ -142,19 +143,24 @@ const ceiling = house(
     flow: 9,
 
     // Sixteen bars of daylight arriving: the keys open and the choir leans in.
-    // D strikes the rings on every downbeat and lets them fade.
+    // Keep the ring plane visible against the bright belts during the tilt.
+    // Ease into each downbeat so a saw reset cannot flash across the sky.
     shapeA: 'Sine',
     syncA: true,
     divisionA: 32,
     depthA: 100,
     phaseA: 330,
-    ...downbeat,
+    shapeD: 'Sine',
+    syncD: true,
+    divisionD: 2,
+    depthD: 100,
+    phaseD: 270,
     routes: { audioSynthTone: 1, audioChoir: 1, rings: 8 },
     routeAmounts: { rings: { 8: -1 } },
     routeRanges: {
       audioSynthTone: { 1: { min: 1900, max: 4600, curve: 1, scale: 1 } },
       audioChoir: { 1: { min: 14, max: 34, curve: 1, scale: 1 } },
-      rings: { 8: { min: 0.72, max: 1, curve: 2, scale: 1 } },
+      rings: { 8: { min: 0.94, max: 1, curve: 2, scale: 1 } },
     },
     groundFog: 120,
     fogHeight: 1.4,

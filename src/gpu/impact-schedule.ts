@@ -1,5 +1,6 @@
 import { jetImpacts } from '../sim/drains'
-import { MAX_IMPACTS, STEP, type Impact, type Simulation } from '../sim/dynamics'
+import type { Impact, Simulation } from '../sim/dynamics'
+import { MAX_IMPACTS, STEP } from '../sim/wave-step'
 import { foundry } from '../sim/foundry'
 import type { Settings } from '../sim/settings'
 

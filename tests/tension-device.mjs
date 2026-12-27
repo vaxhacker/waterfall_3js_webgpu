@@ -178,7 +178,10 @@ export async function checkTension(page) {
     await drop.click()
     await page.waitForFunction(() => {
       const el = document.querySelector('#tension instrument-view').shadowRoot.querySelector('tension-studio')
-      return Number.isFinite(el.shadowRoot.querySelector('tension-glass').start)
+      const sample = el.shadowRoot.querySelector('tension-glass')
+      // Release sets the clock before the next 32 ms meter update. Two display
+      // frames can finish while the canvas still shows the resting drop.
+      return Number.isFinite(sample.start) && sample.last - sample.start >= 32
     })
     assert.ok(await picture() !== water, 'a tap releases the drop')
     assert.deepEqual(await writes(), [], 'a release leaves the scene alone')

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
+import { deferred } from './deferred.mjs'
 
 // The real FallsAudio, watchPlayback and playbackContext on a model of Chrome's
 // output, whose device can be taken away. The mixer only keeps its context.
@@ -192,7 +193,7 @@ test('a delayed device reset cannot resume after pause, mute, page freeze or clo
     await w.on()
     await w.lose()
     const ctx = w.ctx(), before = ctx.counts.resume
-    const reset = Promise.withResolvers()
+    const reset = deferred()
     ctx.suspend = () => reset.promise
     await w.check()
     w.device.there = true
@@ -215,7 +216,7 @@ test('refused resets retry next check and timed-out resets cannot resume over a 
   await w.on()
   await w.lose()
   const ctx = w.ctx(), before = ctx.counts.resume
-  const old = Promise.withResolvers(), next = Promise.withResolvers()
+  const old = deferred(), next = deferred()
   let attempts = 0
   ctx.suspend = () => {
     if (++attempts === 1) return Promise.reject(Error('device busy'))
@@ -244,7 +245,7 @@ test('mute and close settle a pending start even when the browser never answers'
     await w.on()
     w.audio.mute()
     const ctx = w.ctx(), before = ctx.counts.resume
-    const reset = Promise.withResolvers()
+    const reset = deferred()
     ctx.suspend = () => reset.promise
     const start = w.audio.resume()
     assert.equal(w.audio.state, 'starting')

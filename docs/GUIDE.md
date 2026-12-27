@@ -10,13 +10,23 @@ New visits open on the waterfall with sound off. Open **Tours** or press **F**. 
 
 To make a version of your own, select the tour and open **Edit tour**. You can change [camera moves, match cuts and beat timing](MATCH-CUTS.md) at each stop.
 
-[![From upstream to the pool](../renders/River-to-pool.webp)](https://thewaterfall.co/#t=1aa6fur)
+[![From upstream to the pool](../renders/River-to-pool.webp)](https://thewaterfall.co/#p=dx9o7b)
 
 ## Open an app
 
 [![The Apps orb on the Preview 29 toolbar](reviews/studio-29/toolbar.webp)](reviews/MATERIAL-29.md)
 
 Tap the **waterfall** near the top right for Apps. The icon changes from an orb to a pixel tile on retro desktops. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Hover over an entry to see its live controls, what it does, and a fictional line from the Waterfall Co. field guide. Click a keyword under the preview to filter on it. Give the app one to five stars under its picture, overall and for its look, controls, effect, speed and fun. The same star again takes them away. Once an app has stars, **Rated** below them lists the rated apps, best first, and **Export ratings** copies the stars of all apps and scenes as JSON. There are no stars on touch screens, where the menu has no preview, and in very small windows. On touch screens, search and tap an entry to open it directly. Opening an app brings its window forward without changing your scene.
+
+**Start here** keeps eight shortcuts inside Apps. Drag an app onto a slot to replace it, or drag one shortcut onto another to swap them. Hover over a shortcut and select **×** to remove it. Hold a shortcut on a phone or focus it and press **F2** to show the same control. Select another app to replace it. Use **Add app** to refill an empty slot. **Psst!** gives a short, randomly chosen achievement hint each time you open Apps.
+
+Select **Folders** to show or hide the tree. Open **Music → Rhythm** to see the apps in that folder. Select an app name or icon to open its current setup. Select **Presets** beside Agate to see its beats. Point at **Four floor** to preview the rings on desktop. Click it to open Agate playing that pattern when sound is enabled. Use the right and left arrow keys to open and close branches.
+
+**Newbies**, **Chinstroking Electronigenssia**, **Glitchnerds** and **Waterfallheadz** are editable folders under **All apps**. Try **Packet rain** in Glitchnerds or **Niagara** in Waterfallheadz. Drag apps or presets onto any folder you own. Select **New folder** to make your own, or **…** beside a folder to change its contents, rename it or delete it. Search for an app or preset, select the entries you want, then choose **Save**. A shortcut to a preset opens it directly. Deleting a folder leaves its apps and original presets intact.
+
+To save a setup, select **Presets** on an app’s title bar or **Manage presets** under its presets in the tree. Name the setup and select **Save**. Your presets appear first in the tree and in the manager. Apps with a shared preset picker also list them under **My presets**. **Update** replaces a saved setup with the current one. You can rename or delete your own presets. Built-ins stay available.
+
+Saved app presets live in this browser. They capture the app’s controls, including any it shares with other apps. Built-in programs can also set related controls such as tempo. Shroomz shares its **My looks** list. Loupe saves its viewing options. For utilities such as History, open the window and drag it into place before saving its position. Use the scene library to keep a whole scene.
 
 Use the **star beside an app** to save it here. The star beside the search box shows just your favorites. With the search box focused, arrow to an app and press **Alt+S** to star it. Favorites on this browser stay separate from scene favorites and shared scenes. Escape clears a search, then the Rated list, then the favorites filter, then closes Apps.
 
@@ -49,7 +59,11 @@ Try the same camera with [maple syrup](https://thewaterfall.co/#p=1l4doxy). **Ap
 
 ### Go underwater
 
-Sun shafts follow the water level and the terrain shadow at the beam entry point. Dive bubbles also control fine drifting particles. In rain, look at the landing to see rings stretch in the return currents. Rock films collect water from rain and spray, then dry faster under a high sun or in a crosswind. The photographic curtain follows up to four scattering events through aerated water. In a rainbow scene, crosswind carries the droplet cloud while the sun fixes the arc.
+Sun shafts follow the water level and the terrain shadow at the beam entry point. Older scenes tie drifting particles to bubbles and sun shafts to caustics. In rain, look at the landing to see rings stretch in the return currents. Rock films collect water from rain and spray, then dry faster under a high sun or in a crosswind. The photographic curtain follows up to four scattering events through aerated water. In a rainbow scene, crosswind carries the droplet cloud while the sun fixes the arc.
+
+Open **Apps → UNDERWATER** and choose **Dive in** to sample the water through the scene camera. Its readout shows actual depth as waves pass. **Exit dive** returns to the ordinary camera. Try **Crystal Spring**, **Glacial Melt**, **Muddy Flood**, **Tropical Lagoon** or **Deep Abyss**. The presets change lighting, clarity and suspended material without moving the camera. **Original** restores the default optics.
+
+Adjust shaft intensity, width and penetration independently of the caustic pattern. Set particle density, size and drift separately from rising bubbles and their turbulence. Use **Follow caustics** or **Follow bubbles** to restore either link. Raise **Water tint** to reveal the hue. **Visibility** adds attenuation over distance, and **Depth falloff** controls dimming as the lens descends. **Sediment haze** scales the effect of actual eroded grains on clarity without changing the bed. Auto can reduce the number of underwater samples to keep the simulation moving.
 
 Open **Apps → GR1PH4ND → Shot preset → Waterline**. The camera descends over 3.2 seconds. In **Dive**, drag the orange dot up or down to set height. Drag sideways to adjust time. Turn on **Repeat dive** and set **Surface travel** high enough to break the surface. Turn off **Waterline camera** to go back to the normal path.
 
@@ -67,7 +81,11 @@ In **Fluid → Pool & shoreline**, set **Seasonal runoff** to 100% and **Year le
 
 With **Hard floor** on, the waterline follows the actual inflow and drains. Close the drains and raise **Hydraulic erosion** to scour fast channels. Slow water deposits the suspended grains and clears. Bed changes are limited to 10 cm in either direction. Set erosion to zero to hold that state or switch back to the pool to clear it.
 
-**Floating debris** releases small wooden crates per simulated minute. Turn on the river to follow them over the lip. In its absence they drop below the falls. There is room for up to 48 crates, including any placed by hand. Set the rate to zero to stop releases.
+**Apps → DEBRIS** releases crates, logs, branches, leaves, driftwood and discarded bottles. Use **Release one** for a single piece, even while paused. **Base rate** also appears as **Floating debris** in Pool & shoreline. Zero stops the feed. **Clear all debris** removes just the generated pieces. It leaves the feed and anything you dropped by hand alone.
+
+**Automatic** releases upstream on the river or below the falls. Drag A on the current map to use a pool outlet. Drag B to alternate between both. Arrow keys move a point by a centimetre, or ten with Shift. Dots show the pieces inside the map. The count includes all pieces, up to 48. Ice, reverse falls and stopped flow suspend the feed.
+
+Try **Storm surge** for a burst every 20 seconds. **Spring thaw** and **Autumn drift** follow the runoff year without changing the weather. **Log jam** increases bank retention. Raise density to waterlog the material or lower rebound so pieces settle at the edges. Size and material affect new releases. Drag, buoyancy, density, rebound, bank retention and lifetime also affect pieces already in the water. Scene files and shared links remember the pieces and the release clock.
 
 ### Raise the pool and drain it
 
@@ -182,7 +200,7 @@ Select **Filters** beside Quick Tags. Within **Material** select **Mercury** and
 
 Use the star on a card to save a favorite. The star beside Filters shows your favorites. Favorites are bookmarks. To rate a scene, point at its card and give it one to five stars in the details at the right, for the whole scene and for its picture, water, camera, sound and originality. On a card that has the keyboard, 1 to 5 rate the whole scene and 0 takes that away. Click a star again to remove it. **Rated** lists your ratings, best first, and **Export ratings** copies them all as JSON, together with the stars of your apps. Favorites and ratings survive reloads and updates in this browser profile at the same site. Clearing site data removes them. Private windows, downloaded files, other devices and shared links can have different collections. The overlapping circles find 24 related scenes from the full catalog. The captions show shared traits. **Back** returns to your original filters and scroll position. [How matching works](SCENE-DISCOVERY.md)
 
-If an old preset link opens a different scene, find the original beside its replacement in the [first gallery review](reviews/SCENE-CUTS.md) or the [second gallery review](reviews/SCENE-CUTS-2.md). Edited copies keep their settings. Favorites and ratings do not transfer to the replacement.
+If an old bookmark opens a different scene, compare the openings in the [first](reviews/SCENE-CUTS.md), [second](reviews/SCENE-CUTS-2.md) and [third gallery reviews](reviews/SCENE-CUTS-3.md). The third also lists the retired tours and where to find their remaining scenes. Edited copies keep their settings. Favorites and ratings do not transfer to the replacement.
 
 ### Drop a rubber duck
 
@@ -410,11 +428,25 @@ Click a numeric readout for exact entry. Enter commits a valid value. Escape can
 
 ## Move a slider automatically
 
+**Draw a pattern** in **Apps → Rhythm → PX-24**. Press **Run** to pulse the low roar on track A while mist rises and falls on track B. Each track has up to 24 steps. Both can control sound, both can control the picture, or you can use one of each. Visual tracks work with sound off. Choose a lane’s jack or name and filter by **Audio** or **Visual** to map a parameter. PX-24 leaves notes, pitches, strikes and scores alone.
+
+**Try a preset** above the lanes. Each miniature shows two shapes, amber for sound and teal for picture. **Long Swell** moves slowly. **Seven Falls** layers loops of different lengths. **Prism Drift** moves only the picture, and **Tape Bloom** pairs echo with video feedback. The arrows reveal more presets on narrow screens.
+
+A preset changes the destinations, step values, ranges, lengths, Glide, Rate and Swing. Playback, Sync, Audio BPM and lane mutes stay as you left them. **Restore pattern** returns to the pattern you had before auditioning presets. If you edit a preset and then pick another, Restore brings back that edit. Save the scene to keep a pattern after closing the panel.
+
+In **Dials**, drag up or down to turn one step. The red lights show each loop’s position. Narrow rows use faders so all 24 steps fit. Tap a step to select it without changing its value. For finer control, enter the **Step** number and **Value %** below the row. Switch to **Bars** to see the shape in amber for audio and teal for visuals. Both views let you drag across a row to draw. Type exact values below the knobs. Use ← and → to select a step, ↑ and ↓ to change it, or Shift with ↑ and ↓ to move by ten. The **From** and **To** values set the range in the control’s own units. Swap them to reverse the motion. **Glide** at zero jumps to each value. At 100% it takes the whole step to get there.
+
+**Smooth a jump in the picture.** Drag the lane’s **Glide** slider all the way right, or select its letter and choose **Smooth**. This sets **Glide** to 100%, including the return to step one. **Cut** switches instantly. For a quick move and a pause, try 40%. The panel shows how long the move takes. Swing alternates between the two times shown. New visual mappings start smooth. Opening a saved scene keeps its own glide values.
+
+If the movement still looks abrupt, bring **From** and **To** closer together. Changing **Rate** from 1/16 to 1/8 gives every lane twice as long per step. Mosaic and Paint can still show distinct changes as the picture breaks into tiles or bands.
+
+Try **Length** 7 on low roar and 12 on mist. Shortening a loop keeps the steps beyond its end. **Audio BPM** changes the scene’s audio tempo. **Sync** locks to the playing audio clock or follows scene time with sound off. Leave it off to start on step one when you press **Run**. Each lane takes over its control while playing. **M** releases one control, and **Stop** releases both. Saving the scene keeps your patterns. Scenes from the four-track preview import tracks A and B only.
+
 **Design an LFO** in **Apps → LFO Studio**. A, B, C and D are shared. Changing A’s shape or depth affects every destination listed for A. Select a destination to visit its control.
 
 **Assign it at the control**. Reveal the letters with the waveform button if needed. Click A to connect. Drag the lit A sideways to adjust just this connection, or click it for a slider and **Disconnect**. Holding a letter or pressing ↓ also opens the editor. Changing the amount or range on an unlit letter connects it.
 
-**Assign a sidechain in Sens0R**. Open **Matrix**, choose a source and use **Add target**. The pink **SC** shortcut beside a parameter takes you to that destination in Sens0R. It lights up when connected. One sidechain and all four LFOs can move the same control.
+**Assign a sidechain in Sens0R**. Choose a reading, press **Map**, then click a dial or slider in any app. The pink **SC** button beside a parameter shows its connection in place. It lights up when connected. One sidechain and all four LFOs can move the same control.
 
 [![Adjusting the amount and range of LFO A on the rate of LFO B](studio/lfo-route.webp)](studio/lfo-route.webp)
 
@@ -475,7 +507,7 @@ When the meter moves but the picture appears still, check for pink connections. 
 
 #### Pick a response
 
-The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six combinations. To keep your current landscape, choose **Test quiet audio** for sensitive visual routes, or choose a detector under **Sidechain presets** and then **Add visual routes**. Existing route amounts stay intact. For a single assignment, open **Sens0R → Matrix**, choose a source and select **Add target**. For picture-driven levels and pulses, see [Synesthesia in Sens0R](audio/SYNESTHESIA.md).
+The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six combinations. To keep your current landscape, choose **Test quiet audio** for sensitive visual routes, or choose a detector under **Sidechain presets** and then **Add visual routes**. Existing route amounts stay intact. For a single assignment, open **Sens0R → Matrix**, expand **Choose reading** if needed, select the source, press **Map** and click the control you want to move. For picture-driven levels and pulses, see [Synesthesia in Sens0R](audio/SYNESTHESIA.md).
 
 | Scene | Detector | Try |
 | --- | --- | --- |
@@ -491,8 +523,8 @@ The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six c
 #### Other sources
 
 1. Choose **Connect mic** and allow microphone access for the site. If previously blocked, open the browser’s site permissions for this page, allow Microphone, reload and reconnect. Playback mutes when you connect the mic. **Disconnect input** releases it.
-2. For a quiet demo, open **Apps → [Sens0R](audio/SENSOR.md)**. Choose **Impact → Trigger**, then map it to Spray. For a combined Water source use **Connect Water**. **Contacts** sets pickup sensitivity and location. **Water pickup** blends in the continuous fall and pool.
-3. Open **SC** on a slider such as Flow rate or Spray. In Sens0R, choose a source, check its amount and range, then add the connection. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
+2. For a quiet demo, open **Apps → [Sens0R](audio/SENSOR.md)**. Choose **Impact → Trigger**, then map it to Spray. To follow the whole pickup, open **Water pickup** and use **Connect Water**. **Contacts** sets pickup sensitivity and location. **Water pickup** blends in the continuous fall and pool.
+3. Open **SC** on a slider such as Flow rate or Spray. Click an input source in the local editor and adjust the amount and range. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
 4. **Audio file** reads a local track. **Mix** follows the generated mix. The mic, tab and local file pass through input EQ, the optional external compressor, detector filters and envelope. Mix and Water bypass the external compressor. Opening a scene link never grants microphone access.
 
 ### Make a dripping tap
@@ -620,7 +652,7 @@ In **ALT4R**, pick a design from the top row or open **Design** for all thirteen
 
 ## Photograph a drop
 
-[![Nine views moving from fast water through syrup, honey, molasses and mercury to bows in spray](../renders/Inside-the-drop.webp)](https://thewaterfall.co/#t=16c248b)
+[![Nine views moving from fast water through syrup, honey, molasses and mercury to bows in spray](../renders/Inside-the-drop.webp)](https://thewaterfall.co/#p=1ooz897)
 
 Start with [A Pocket of Air](https://thewaterfall.co/#p=1ooz897). Pause with **Space** to inspect the bubbles. For your own shot, press **P** and pin a solid surface or a sheet of water. Select **Macro here** to aim at that point at 1∶8. Under **Render → Lens & bokeh → Macro lens**, increase magnification gradually. At 1∶1 a 24 mm sensor sees about 24 mm vertically at focus. Orbit gently before approaching a concave face.
 
@@ -628,7 +660,7 @@ Start with [A Pocket of Air](https://thewaterfall.co/#p=1ooz897). Pause with **S
 - At magnification *m*, effective aperture is approximately *N* × (1 + *m*). **Extension compensation** can restore the resulting loss of light. The displayed working distance uses a thin lens with a near limit. Set magnification to zero to leave macro mode.
 - Try [Liquid Negative](https://thewaterfall.co/#p=1uqy4qo). **Fluid → Mercury** selects the reflective liquid. Start with **Spun silver**, then increase roughness for a satin highlight. Share links keep the original Liquid metal identifier.
 
-**Fluid → Water light & rainbows** controls the brightness of the body, foam cells, bright edges and filaments. In [The Sun at Your Back](https://thewaterfall.co/#p=t80a4h), choose **Double bow**. Turn away from the spray or change the light angle to move out of the arc. Compare [A Bow by Moonlight](https://thewaterfall.co/#p=wdon6q). The primary arc is centered opposite the light. Sunlit droplets and mist in front of the nearest solid surface carry the colors.
+**Fluid → Water light & rainbows** controls the brightness of the body, foam cells, bright edges and filaments. In [The Sun at Your Back](https://thewaterfall.co/#p=t80a4h), choose **Double bow**. Turn away from the spray or change the light angle to move out of the arc. Compare [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq). The primary arc is centered opposite the light. Sunlit droplets and mist in front of the nearest solid surface carry the colors.
 
 ### Build a rainbow
 
@@ -666,13 +698,22 @@ Up to 32 primary lenses and 64 satellites follow reproducible paths in simulatio
 
 ## Compose the image
 
-In **Render → Texture mode**, try **PlayStation** for pixelated textures, vertex snapping and dithered 15-bit color. Set the virtual raster height independently of the output resolution. **Elden Ring** brings weathered gold, low fog and a cool shadow grade to the existing landscape. Both are original style studies. Each has four scenes in **Game worlds**. Under **Interface glass → Text mode**, headings can match the texture, use standard lettering, or take either style independently.
+In **Apps → Textures → Texture mode**, try **PlayStation** for pixelated textures, vertex snapping and dithered 15-bit color. Set the virtual raster height independently of the output resolution. **Elden Ring** brings weathered gold, low fog and a cool shadow grade to the existing landscape. Both are original style studies. Each has four scenes in **Game worlds**. Under **Interface glass → Text mode**, headings can match the texture, use standard lettering, or take either style independently.
 
 The rows below compare the same view under **Retro, Medieval, Film**, then **Photorealistic, Ultra photorealistic, PlayStation**, then **Elden Ring, Voxel, Comic ink**, and finally **N64, Guild classic, Pulse**. Geometry, camera and plant roots remain fixed.
 
 ![Twelve material treatments of Palm Spring at the same instant](../renders/Textures.webp)
 
 **Comic ink** has 19 controls and four quick treatments. Try Risograph, move the color plates apart and rotate the screen. For a cleaner line, use Ligne claire and lower Interior lines. **N64** controls three-point texture reconstruction, line count, color depth, fog, dither, horizontal filtering and scan wobble. **Guild classic** has faceted light, mineral seams, moss and painted water. **Pulse** maps moving color bands to world positions. Change their speed, wavelength, fold and spiral arms. All modes share Material finish.
+
+Choose **Apps → Textures → Texture preset** to switch modes and set that mode’s dials in one step. Your surface, material finish and settings for other modes stay in place. To revisit a mode with your own edits, choose it under **Texture mode**.
+
+| Mode | Try these presets |
+| --- | --- |
+| PlayStation | **Arcade dusk** gives a coarse 180-line picture with strong dither. **High resolution** steadies the edges at 480 lines. |
+| Elden Ring | **Gilt ruins** brings out gold edges. **Ash valley** lets low fog cover the banks. |
+| Voxel | **Mosaic** uses 24 cm blocks. **Megalith** widens them to a metre. |
+| Wet-on-wet oils | **Dry canvas** leaves broken highlights on a visible weave. **Lavender mist** blends the cliffs into violet haze. |
 
 ### Ink, light and low polygons
 
@@ -692,7 +733,21 @@ Open **Apps → WRLDS.WRL → Materials**. Pick one of the five models on the sh
 
 ![Ice Cathedral, Obsidian Forge, First Snow and an earlier view of the keep](../renders/Ice-and-fire.webp)
 
-**World → Surface** changes the bounce and slide of an object hitting a ledge. The 22 beds include these eight mineral and earth finishes.
+**World → Surface** changes the bounce and slide of an object hitting a ledge. There are 27 surfaces. To compare the five photographic surfaces, pause **Hidden Sanctuary** and switch between them. Adjust **Apps → Textures → Texture scale** to change the size of the markings.
+
+| Surface | What to look for |
+| --- | --- |
+| Travertine | Pores break up cream and honey ledges near the water. |
+| Rose granite | Dark mica flecks cross pink and pale crystals. |
+| Malachite | Concentric green rings give way to clusters of rough malachite. |
+| Blue agate | Milky seams cross pale blue bands and patches of grey rock. |
+| Rippled sand | Fine grains break up the long ridges of sand. The original **Sand** remains available. |
+
+In **Tours**, choose **The River Collects Rocks** for an 80-second loop. Compare the two close-ups near the spring, then the two at the foot of the arch. Each pair keeps the light, lens and camera position fixed. **Where the Tide Turns** moves from a wide view of rippled sand to a close-up in a 20-second loop. Pause the close-up and change **Wetness** to see which details survive the shine.
+
+Rippled sand uses matching color, normal, occlusion, roughness and height maps from Poly Haven. A photograph from the Bruneau dunes adds fine grain between the ridges.
+
+Each stone blends two [specimen photographs](../public/THIRD-PARTY-NOTICES.txt) with a [Poly Haven](https://polyhaven.com/license) rock surface. Travertine uses Rock 06, rose granite uses Tiger Rock, and both banded stones use Marble Rock 01. These maps supply relief, shadows in pits and variations in gloss. Height shifts surface detail with the camera and leaves the collision shape unchanged. While the images load, the bank keeps its base color and existing relief. The photographs show small specimens, so the banded stones exaggerate the size of the mineral deposits to make them visible from the pool.
 
 ![Opal, copper, marble, jade, ametrine, lava rock, clay and slate under identical lighting](../renders/Surfaces.webp)
 
@@ -837,6 +892,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. The picture shows a few example plants up close with your settings. |
 | A/B mix or Tour Editor → [TOASTER](VIDEO.md#toaster) | Mix two scenes with the A/B fader or preview a cue’s exit. **Apps → Video effects** adjusts the picture for a single scene. |
 | Apps → FRONDZ | Press **Plant palms**, then choose a kind on the horizon or a ready-made look. Set the place under **Where they stand** and fine-tune it with **Side**, **Distance**, **Spread** and **Arrangement**. Drag across the fronds beside the palms to go from still air to a storm. |
+| Apps → DEBRIS | Feed driftwood or litter into the pool, drag the release points and adjust buoyancy, drag and bank retention. |
 | Apps → Hydrodynamics | Tap open water on the chart to start a whirlpool there. Tap again or drag its center to move it. You can also press **Start a whirlpool** or choose **Eddy**, **Drain** or **Maelstrom**. Pull the ring for its size, the arrow around it for its speed and direction, and the arrow beside it for how hard it draws water in. The arrow on the left is the current. Pull the lowest point in the cut for the depth of the funnel. |
 | Apps → OPEN WIDE | Press **Carve a face**, or choose a ready-made look. Drag the red handles on the face, and drag beside them to turn it. Turning belongs to the picture in the window and leaves the scene alone. On the chart, drag to the side for more teeth and down for longer ones. Drag the film for ribs, the lamps for the eyes and the fan for the color. |
 | Apps → [SHROOMZ](SHROOMZ.md) | Choose **Plant mushrooms** or try **Shuffle** for a new grove. **Grove** controls the patch and its glow. **Place** moves patches on the bank. Choose **Inspect** to turn one mushroom and zoom in on its gills or ridges. On **Shape**, **Color** and **Motion**, drag the pad to move two sliders together or use the arrow keys. Try **Tidal lanterns** and change **Stripe twist**. **Vary** changes just this page. **Swap** compares looks. **Save look** keeps a named favorite in **My looks** on this device. **Black light** darkens only the preview. |
@@ -851,6 +907,8 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
 | World → Space | Try **Infinite Fold**, **Gravity Rose** and **Beat Frequency**. Change curvature and use Live math to tune the spatial modulation. |
 | Apps → Textures | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
+| Apps → UNDERWATER | Preview the waterline camera and adjust absorption, scattering, shafts, particles, bubbles and moving caustics. |
+| Apps → [PATHFINDER](PATHFINDER.md) | Fly with a gamepad, keyboard or touch. Record and replay one camera path per scene. |
 | Apps → GR1PH4ND | Choose Drift, Crane, Dolly or Orbit. Tune speed, roll and cinematic bars. **Clear banks** raises the camera above foreground rock. **Bank clearance** sets the extra height and **Orbit lookahead** starts the lift before a turn. Set the path to Manual to stop it. |
 | Apps → LENS | Set the focal length, sensor size, field of view, f-stop and focus. Macro shots follow the lens rail even with **Clear banks** on. |
 | Live math → Waves → Tune waves | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |
@@ -896,6 +954,8 @@ Every seed draws from the current catalog. The same seed and options repeat a ro
 The chain icon in the scene library copies a short **preset** link. The icon next to **Present** copies a **tour** link. Built-in tours use a compact ID. Edited tours carry their cues and overrides. Neither requires a shortening service. Use JSON for a large custom show. Scene files do not include audio files, device access or microphone samples.
 
 **J → Copy URL** compresses a patch against the named preset and encodes it as Base64url in the fragment. It includes camera and scene clocks, custom colors, LFOs, envelopes and settings. Links depend on the corresponding preset remaining available. Edited scenes may have longer URLs. Use JSON or an original PNG to preserve active objects and the stick.
+
+If an edited scene or tour from 1.7.0 through 1.12.1 looks different and you know the exact release, append `&from=1.10.2` to the end of its `#scene=1.` or `#tour=1.` link, replacing the example version with the original one. Open the link and copy a fresh link to keep the recovered values. This also covers both A/B scenes. Older links can be identical across releases, so leave the suffix off if you are unsure.
 
 Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a clean PNG with that scene in the EXIF ImageDescription field. To restore a scene, press **J → Open PNG / JSON → Apply**, or paste JSON and apply. Keep the original PNG since image optimizers and sharing services can strip metadata. The file records the settings, camera, playback clock, interactive bodies and stick. The computed wave grid, pending input, particle generator state and transient wet marks restart. An imported scene can change resolution. You can edit that value before applying it.
 
@@ -948,6 +1008,8 @@ Compare the same splash 140 ms after impact. Look at the bright reflection near 
 For a short animation, check the moving preview before sharing. **Save GIF** and **Save animated PNG** keep all frames. Attach the saved file in Discord or drag it from Downloads. If your device supports file sharing, use **Share**. Some browsers only put a single still on the clipboard when they receive an animation as an ordinary PNG. Animated copy appears only for formats the browser advertises.
 
 ## Controls
+
+Open **Apps → System → [KEYBINDINGZZZZZ](CONTROLLERS.md)** to test a gamepad, remap the keyboard or send one input to several sliders. Choose **Test** and hold **R3** on the drawing to see Spray, Mist and Bloom respond at different speeds. The table below shows the factory shortcuts.
 
 Press **?** for Help. The copy button next to the version puts the release number on the clipboard for a bug report.
 
@@ -1005,6 +1067,18 @@ On a 16∶9 display, **Detail 30** can shade 1286 × 724 pixels and reconstruct 
 For a fixed output, try **Render scale** at 75% and **Sharpness** at 40%. At 67%, the scene shades about 45% of the output pixels. A display pass rebuilds edges across the complete image, including both views during a transition. Lit controls keep their normal resolution. Lower sharpness if fine spray sparkles. Choose **Native** to skip reconstruction. A benchmark score at 1080p or 4K requires native rendering.
 
 In **Performance → Graphics**, turn on **Virtualized Geometry** and move the camera toward a fern or boulder. **Geometry Detail** controls how far the finer meshes reach. **Micro Detail** adjusts small features such as leaf ridges, spray highlights, mushroom gills and moss strands. Both sliders start at 75%. The scene still controls which plants grow and where.
+
+Turn on **Cinematic** for close-ups. This also enables Virtualized Geometry. Try **Through the Ferns** and look at the boulder on the left. Switch **Rock surface** between **Original**, **Red cliff**, **Fractured slabs** and **Mossy outcrop**. The three scans add stone grain across banks and boulders while keeping the scene’s wetness and moss. Choose **Original** to release the extra texture. See the [matching views and memory costs](PERFORMANCE.md#cinematic-close-ups).
+
+**Displacement** changes the outline of the rock and its shadow. At zero the stone keeps its original surface shape. **Plant mesh detail** adds detail to nearby plants without planting more of them. **Dense waterfall** increases the number of triangles in the falling sheet when the scene and device both allow Ultra. High and Low keep their usual limits. **Use Ultra** changes the scene quality. If the device cap is lower, the button also raises that cap and ends Auto fit. Check the live sheet grid and the loaded scan resolution here. The panel tells you when Adaptive Performance reduces detail.
+
+Open **Cinematic ↗** from **Textures**, **Boulder** or **WHITEWATER**. In Textures, turn **Rock scan strength** down to blend back toward the original rock color. The amount travels with the scene. Each device chooses its own scan and resolution.
+
+The six pictures under **Cinematic views** load the scene and camera shown. For a low view across the pool, choose **Water level**. Try **In the spray** to study the impact or **Copper dusk** to follow the sunset across the ripples. All three start from Hidden Sanctuary. For the full effect use **Ultra**, 100% render scale and **Dense waterfall**.
+
+**Light detail** controls both photorealistic looks. Pause the scene and choose **Compare light**. Switch between **Light 0%** and the current value. This holds the rock scan and mesh detail steady. **Done** and Escape restore your lighting. The button appears in a photorealistic Physical scene when Light detail is above zero. Look for the grain on wet stone, the dark gaps between streams and the reflection at the foot of the falls. Turn on ambient occlusion for contact shadows and reflected colour. Light detail stays on this device. It does not travel in a scene link.
+
+Choose **Split rock**, **Fern canopy** or **Falling silk** to load a showcase scene. Each starts from an existing gallery scene and applies close-up edits. Try Falling silk on Ultra for a 456 × 456 sheet. Pause the scene for a steady view and click **Compare**. Switch between **Before** and **After** without reloading the scan. **Done** returns to Graphics. Turning Cinematic off remembers its controls and restores the previous Virtualized Geometry switch.
 
 **Adaptive Performance** eases detail when the frame rate stays below target and restores it gradually without moving the sliders. Turn it off for a fixed comparison. Photos and fixed-size recordings use your chosen detail levels. Benchmark runs use the original geometry for comparable scores. These choices stay on this device across scenes and profiles. Virtualized Geometry starts off.
 
@@ -1085,24 +1159,41 @@ For a slider, add its default and range to [settings](../src/sim/settings.ts), g
 
 [Run an offscreen review](GALLERY-REVIEW.md) · [Check studio controls](UI-QA-13.md) · [Measure a musical tour](LIVING-SCORE.md#how-to-check-it)
 
+Run `npm run play -- --test --px24` for the PX24 pattern editor in Chrome. It checks the controls, live modulation and a narrow screen.
+
+Run `node tests/check-link-release.mjs ../previous-checkout` with a trusted earlier checkout to compare every preset after a Bloom edit. The check uses that release’s writer and reader, applies any known release corrections, and reports settings that still differ.
+
 Run `node tests/shader-modules.mjs` and open `.cache/shaders.html` in Firefox to check the generated shaders with its WebGPU compiler. The file is self-contained. A failed shader lists its name, line and column when available. After a water shader change, also open Jade Monsoon and Miners Falls and check that the water moves.
 
 Run `node tests/tension.test.mjs` for the drop, wall, waves, blends and saved settings. With `CASCADE_DAWN` set, it also compares the WebGPU slopes with the sample. Run `npm run play -- --test --interface --tension` for the drop controls, phone interaction, scene splash, Liquid Love and Explorer.
 
+`npm run build` runs the type checker before bundling both editions. For type checks alone, use `npm run check`. TypeScript updates `.cache/typecheck.tsbuildinfo` in this checkout and rechecks files affected by changes. A fresh checkout starts cold. Keep this file local to the checkout. Use `npm run check:clean` for a full check independent of cached diagnostics. A failed check stops the build.
+
 ```sh
-npm run check
+npm run build
 npm run lint
 npm test
 npm run catalog -- --check
-npm run build
 npm run test:browser
 ```
 
-`npm test` runs three groups in turn with up to four Node workers by default. On Linux with `taskset`, the three groups, all `npm run test:*` commands and `npm run pictures` share the same set of up to four logical CPUs. Their child processes inherit this limit. Use `CASCADE_TEST_WORKERS=2 npm test` to leave more room for other work. The limit accepts 1 through 8 and respects a smaller CPU allocation. The GPU worker setting controls how many native processes can use those CPUs.
+`npm test` shares up to four Node workers across Studio, World and Simulation. Each worker loads files from one group. A failure leaves the other tests running and makes the final command fail. The Gist sharing timing suite runs after all other workers finish. Progress comments appear every 50 results from each worker. Failures and their source locations appear as soon as the worker reports them. The three TAP reports remain in Studio, World and Simulation order. Read the exit status for the overall result and the CPU wall time for the elapsed time. The group durations overlap. On Linux with `taskset`, the three groups, all `npm run test:*` commands and `npm run pictures` share the same set of up to four logical CPUs. Their child processes inherit this limit. Use `CASCADE_TEST_WORKERS=2 npm test` to leave more room for other work. The limit accepts 1 through 8 and respects a smaller CPU allocation. The GPU worker setting controls how many native processes can use those CPUs.
+
+On a shared workstation, the release owner can opt into a queue for broad runs by setting `WATERFALL_REQUIRE_QUEUE=1` for the session or creating the empty file `$XDG_CONFIG_HOME/waterfallsim/require-test-queue` (default root `~/.config`). Use this only where a shared launcher is installed. The launcher supplies `WATERFALL_CHECK_RUNNING` to its children. To opt out, unset the variable and remove the file. Regular builds and focused CPU unit tests remain available. The opt-in check runs before Chrome launches, Dawn loads or a redwood survey starts extra workers. A native gallery listing with --list still works. The marker is a scheduling convention. It cannot constrain an older checkout, stop a raw Node discovery run from forking or choose the right lane for a custom script. Route all full suites and browser, GPU and rendering commands through the release lane.
+
+Before reserving long checks, run `npm run catalog -- --check` and `node --test --test-concurrency=1 tests/pictures.test.mjs` on the candidate. On the shared workstation, prefix each short command with `waterfall-check focus --share`. The second check reads the gallery, recomputes drawing signatures and checks the shipped file hashes. A renderer change can invalidate every signature even when the scene settings stayed the same. If pictures need refreshing, run `npm run pictures` through the release lane, inspect the image changes and commit the result before starting full verification. The complete suite still checks the gallery.
+
+Submit the combined release through the shared launcher once, for example `waterfall-check release --share npm test`. Keep the candidate fixed, give CPU checks and the renderer separate cores, and leave timing-sensitive browser checks alone on their assigned cores. Run focused checks for feature branches. To investigate an individual group, the entry points remain `tests/studio-suites.mjs`, `tests/world-suites.mjs` and `tests/simulation.test.mjs`.
+
+Keep the original submission, start and finish times for each attempt. Queue time ends at process start. Test durations can overlap and include waits on other processes. Compare wall time on the same CPU allocation. Preserve a failed run when a retry passes and match every conditional graphics test to a passing native result on the same revision. Record the tested revision, build ID, deployed revision and public version separately.
+
+To change how tests run, start with the [runner tests](../tests/runner.test.mjs). The [test plan](../tests/test-plan.mjs) owns file groups, name filters, timings and estimated costs. The [parallel runner](../tests/parallel.mjs) starts processes, reports progress and combines the TAP summaries. The [TAP reader](../tests/tap-output.mjs) retains long failure reports in `.cache`. When changing grouping, run the complete suite with the same worker budget and compare test names including repeats, conditional cases and totals. A passing single file can hide a leaked clock or other state from an earlier file in the same process.
 
 To run one test in a single process, name it: `node --test-name-pattern='every step of a density slider' tests/studio-suites.mjs`. The processes and the order of long tests are set in [the test plan](../tests/test-plan.mjs). One test [plays four scenes in Chrome](../tests/sound-output.test.mjs) without a sound device, and is skipped where Chrome is not installed.
 
 The redwood survey shares that CPU budget. It checks every scene and tree look on a wide screen and a phone, then checks the obstruction limit once across the whole gallery. Browser device groups run in fresh Chrome contexts so a slow device check can finish alongside the others.
+
+Run `npm run test:browser -- --startup --network` to compare a cold visit and a return visit at 24 Mbit/s with 45 ms latency. It reports the first frame, the loading screen handoff and the terrain download. Add `--card` on Linux to use a Vulkan graphics card at 1280 × 720. The default uses SwiftShader at 384 × 216.
 
 On Linux with a Vulkan graphics card, try `CASCADE_INTERFACE_GPU=1 npm run play -- --test --interface`. This runs the River, Plants and Boulder groups on the card. Each reports its WebGL2 renderer and fails if hardware is unavailable. All other groups keep their usual Chrome settings. Leave the variable unset for the standard software run.
 

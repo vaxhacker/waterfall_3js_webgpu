@@ -1,0 +1,81 @@
+import { html, nothing } from 'lit'
+import { insertOwners } from '../sim/insert-design'
+import { combVoices, dubModels, echoClocks, echoHeads, echoTime,
+  spaceAdvice, spaceControls, spaceLabels, spaceMix, spacePower, spacePresets, type SpaceEffect, type SpaceKey } from '../sim/space-design'
+import type { Field } from './fields'
+import { MeteredInsert } from './insert-status'
+import { noteHz } from './space-display'
+import { chordMenu, deckMenu, dubMenu, headMenu } from './space-menu'
+import './space-pad'
+import style from './styles/space-device.css'
+
+const space = { controls: spaceControls, advice: spaceAdvice }
+
+class SpaceDevice extends MeteredInsert<SpaceKey> {
+  static override styles = [...super.styles, style]
+  static override properties = { ...super.properties, effect: {}, inspectBoth: { state: true } }
+  declare effect: SpaceEffect
+  declare private inspectBoth: boolean
+  protected readonly design = space
+  protected get powerKey() { return spacePower[this.effect] }
+  protected override get mix() { return this.settings[this.keys[spaceMix[this.effect]]] }
+  protected get unit() {
+    return this.effect === 'Comb' ? this.audio?.resonator?.(this.track) : this.audio?.dub?.(this.track)
+  }
+
+  // Explorer can reveal a hidden dial without changing the running model.
+  openSetting(field: Field) {
+    const owner = insertOwners.get(field)
+    if (owner?.device !== 'SPACEDUB' || this.effect !== 'SPACEDUB' || owner.id !== this.track) return
+    const tape = Math.round(this.settings[this.keys.audioDubModel]) === 2
+    const common = ['audioDubMix', 'audioDubModel', 'audioDubBypass', 'audioDubCut']
+    this.inspectBoth = !common.includes(owner.key) && owner.key.startsWith('audioEcho') !== tape
+  }
+  private get caption() {
+    const s = this.settings, k = this.keys
+    if (this.effect === 'Comb') {
+      const note = s[k.audioCombPitch]
+      return combVoices[Math.round(s[k.audioCombVoice])] + ' · ' + noteHz(note).toFixed(1) + ' Hz'
+    }
+    const model = Math.round(s[k.audioDubModel])
+    if (model !== 2) return dubModels[model]
+    const ms = echoTime(s[k.audioEchoTime], s[k.audioEchoClock], s.audioTempo)
+    const mode = Math.round(s[k.audioEchoMode])
+    return mode === 11 ? 'Spring only' : echoHeads(mode).map(n => Math.round(ms * n)).join(' / ') + ' ms' + (mode >= 4 ? ' + spring' : '')
+  }
+  protected override render() {
+    const s = this.settings, k = this.keys, id = this.effect
+    const label = spaceLabels[id], comb = id === 'Comb'
+    const tape = !comb && Math.round(s[k.audioDubModel]) === 2
+    const both = !comb && this.inspectBoth
+    const status = this.status
+    return html`<section class="chassis" aria-label=${label} data-effect=${id}>
+      ${this.strip(label, spacePresets[id], comb ? nothing : this.latch('audioDubCut'))}
+      <div class="plate">
+        <strong>${comb ? html`COMB<span> FILTER</span>` : html`SPACE<span>DUB</span>`}</strong>
+        <div>${this.caption}<small>${status || (!comb && s[k.audioDubCut] >= .5 ? 'Input closed · tails live' : 'Input open')}</small></div>
+      </div>
+      ${both ? html`<button class="inspect" @click=${() => { this.inspectBoth = false }}>
+        Editing both banks · Show active only</button>` : nothing}
+      <div class="selectors" ?data-tape=${tape || both}>
+        ${comb ? this.model('audioCombVoice', chordMenu) : this.model('audioDubModel', dubMenu)}
+        ${tape || both ? html`
+          ${this.model('audioEchoModel', deckMenu)}
+          ${this.model('audioEchoMode', headMenu)}
+          ${this.choice('audioEchoClock', echoClocks)}` : nothing}
+      </div>
+      <space-pad .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
+        .sample=${this.sample} .active=${this.active}></space-pad>
+      <div class="bank" data-layout=${comb ? 'comb' : tape ? 'tape' : 'space'}>
+        ${comb ? this.knobs('audioCombPitch', 'audioCombRing', 'audioCombDamp', 'audioCombSpread') : nothing}
+        ${tape || both ?
+          this.knobs('audioEchoTime', 'audioEchoFeedback', 'audioEchoDrive', 'audioEchoAge', 'audioEchoBass',
+            'audioEchoTreble', 'audioEchoCross', 'audioEchoSpring', 'audioEchoDuck') : nothing}
+        ${!comb && (!tape || both) ?
+          this.knobs('audioDubSize', 'audioDubDecay', 'audioDubCenter', 'audioDubDrift', 'audioDubRegen', 'audioDubSwing') : nothing}
+        ${this.knob(spaceMix[id])}
+      </div>
+    </section>`
+  }
+}
+customElements.define('space-device', SpaceDevice)

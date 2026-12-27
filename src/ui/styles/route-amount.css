@@ -35,7 +35,8 @@ button, input[type=number] {
 button { display: flex; align-items: center; justify-content: end; gap: 2px; }
 button:is(:hover,:focus-visible), input[type=number] { background: #f5ffe34d; }
 svg { height: 22px; max-width: calc(100% - 13px); }
-:host([compact]) .legend { display: none; }
+:host([compact]) .legend { display: var(--amount-legend,none); }
+:host([compact]) .legend span { padding-top:3px; }
 :host([compact]) .lcd { grid-template-columns: minmax(0,1fr) 71px; gap: 3px; padding: 0 4px; }
 :host([compact]) :is(button,input[type=number]) { height: 29px; margin: 0; padding-left: 3px; }
 :host([compact]) svg { height: 17px; }

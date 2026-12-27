@@ -19,7 +19,10 @@ export class PulseClock {
     return []
   }
 
-  schedule(clock: number, horizon: number, tick: number, swing: number, play: (point: Pulse) => void) {
+  schedule(
+    clock: number, horizon: number, tick: number, swing: number,
+    play: (point: Pulse) => void, straight?: (point: Pulse) => void,
+  ) {
     while (this.next < horizon) {
       // A slide, roll or ensemble note can already extend all the way
       // to the second swung attack. Finish that pair before a tempo edit.
@@ -38,6 +41,9 @@ export class PulseClock {
       // Move on first. A player that fails must not get the same step again.
       this.next += this.seconds
       this.index++
+      // A straight roll can have subdivisions left even after both
+      // onsets elapsed. Its player filters the individual attacks.
+      if (point.time + point.seconds > clock) straight?.(point)
       if (point.swung >= clock) play(point)
     }
   }
@@ -53,16 +59,28 @@ export class PulseClock {
   stepAt(time: number) {
     return this.beats.findLast(point => point.swung <= time)?.step ?? -1
   }
-  at(time: number) {
+  private pulseAt(time: number) {
     for (let i = this.beats.length - 1; i >= 0; i--) {
       const point = this.beats[i]!
-      if (point.time <= time) return point.step + Math.min(1, (time - point.time) / point.seconds)
+      if (point.time <= time) return point
     }
     return undefined
   }
   /** The step that plays now, or the first one still to come. */
   beat(time: number): Readonly<Pulse> | undefined {
     return this.beats.findLast(point => point.time <= time) ?? this.beats[0]
+  }
+  private tick(point: Pulse, time: number) {
+    return point.step + Math.min(1, (time - point.time) / point.seconds)
+  }
+  at(time: number) {
+    const point = this.pulseAt(time)
+    return point && this.tick(point, time)
+  }
+  /** The pulse being heard can still have the tempo from before an edit. */
+  beatAt(time: number) {
+    const point = this.pulseAt(time)
+    return point && { tick: this.tick(point, time), tempo: 15 / point.seconds }
   }
   clear() {
     this.beats.length = 0

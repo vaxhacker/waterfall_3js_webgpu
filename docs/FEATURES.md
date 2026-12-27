@@ -21,7 +21,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [Achievements](ACHIEVEMENTS.md). A few easy ones and a few dozen difficult ones, in 12 categories. Search them, open a category and read the lore of each one you unlock. Progress stays in this browser.
 - [x] [Event Viewer](EVENTS.md). Errors, warnings, stalls, scenes, tours and console messages in one list that survives a reload.
 
-- [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls and lava. Browse Contents by topic or region, search by local name or sort by title. Look up 98 real falls by map, size or date, and read 25 articles on how waterfalls form and work and 19 on magma and lava. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
+- [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls and lava. Browse Contents by topic or region, search by local name or sort by title. Look up 98 real falls by map, size or date, and read 29 articles on how waterfalls form and work and 19 on magma and lava. Ten diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
 
 - [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
 
@@ -52,7 +52,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] Reshape the source, crest and plunge using shared coordinates and an arrival profile. Maintain contact on steep banks and under ice. Simulate free droplets with gravity, wind and drag. Measure the launch direction at the moving edge.
 - [x] [Light in water](GUIDE.md#photograph-a-drop) adds foam cells, depth, edge transmission, spray rainbows and a dim secondary arc. The solar footprint uses separate red, green and blue rays on High and Ultra. Low uses one ray.
 - [x] Mercury uses a complex refractive index that controls reflectivity from normal to grazing incidence. The old Liquid metal name and links continue to work.
-- [x] [Inside the Drop](https://thewaterfall.co/#t=16c248b) has nine close views. Use a pinned probe to move the lens, then adjust magnification, rail, focus travel and exposure. [Weightless Records](https://thewaterfall.co/#t=1nc6c3q) uses 43 settings for its [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
+- [x] The [Inside the Drop](CATALOG.md#inside-the-drop) collection has five close views. Use a pinned probe to move the lens, then adjust magnification, rail, focus travel and exposure. [Weightless Records](https://thewaterfall.co/#t=1nc6c3q) uses 43 settings for its [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
 - [x] [Mixer](GUIDE.md#mix-the-channels) opens on L. There are 15 channel strips with separate tone, pan, room and level controls. Fire, crickets and birds have their own strips. The EQ graph, faders and routing controls use reusable Lit elements.
 - [x] [Auto fit](GUIDE.md#device-limits) uses frame timing, saved local limits and eight operating levels. Optional 50–85% rendering rebuilds the image in WebGPU after both views of a blend. All global device choices stay out of shared scenes.
 - [x] [90 paired views](reviews/SCENES.md) show composition, scale, materials and moving water across the revised collections. The [original scores](reviews/JURY.md) cover 400 scenes. Each new scene adds a public catalog link.
@@ -115,7 +115,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Scene tools
 
-- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 467 presets using the Ultra photorealistic material mode. Browse [all 534 scenes](CATALOG.md#scenes).
+- [x] **Scene library** opens at the active card. Natural wonders comes first. The gallery includes 442 presets using the Ultra photorealistic material mode. Browse [all 509 scenes](CATALOG.md#scenes).
 - [x] **World falls** adds a curved Niagara brink, the split spray of Victoria Falls, a footbridge between two Multnomah drops and the basalt columns at Latourell. [Four renders](../renders/World-Falls.webp) show the differences.
 - [x] **Waterfall designer** has 13 profiles and 16 controls for strength, footprint, waist, waist position, ribbon count, gaps, twist, pleats, side bend, forward bow, S-curve, gathering, [uneven spacing, the notch pattern, fraying and thread flow](RIBBONS.md). Profile sketches and the shader share the same parameters. [Shape comparison](../renders/Designer.webp).
 - [x] **Upstream flow** includes three recipes and linked or independent discharge and transport. Channel shape, standing waves, bank shear, silt and river travel use the same reference lip. The elevated camera follows the channel. [Before the Plunge](../renders/Headwaters.webp).
@@ -133,7 +133,7 @@ Checked features are implemented. The notes identify the model used and the rema
 ## Gallery and controls
 
 - [x] **Load and Morph to** on scene cards, search by effect or skybox, and a full set of stills rendered with the engine. Animated previews have their own camera, simulation, wave field and render targets.
-- [x] **Programmable tours** with [92 built-in sequences](CATALOG.md#tours). Choose preset or captured settings per cue, reorder, edit hold and transition times, loop or end on the last shot. Save by name on the device and exchange validated JSON. The [tour guide](GUIDE.md#build-a-tour) includes a working script.
+- [x] **Programmable tours** with [86 built-in sequences](CATALOG.md#tours). Choose preset or captured settings per cue, reorder, edit hold and transition times, loop or end on the last shot. Save by name on the device and exchange validated JSON. The [tour guide](GUIDE.md#build-a-tour) includes a working script.
 - [x] **Live two-scene morphs** keep both views in motion. Soft morph crossfades them. Cascade morph warps the two images and staggers the controls. The arriving wave grid, camera and simulation keep running at the handoff.
 - [x] **Parameter help** covers every setting, with hover and focus tips and accessible descriptions for the controls.
 - [x] **Time scale modulation** uses a separate LFO clock to avoid slowing the oscillator with its own output. Pause and step act on both clocks.

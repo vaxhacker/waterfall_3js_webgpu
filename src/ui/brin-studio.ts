@@ -1,5 +1,6 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
-import { brin, brinParts, brinPresets, brinScales, type BrinPart } from '../sim/brin-design'
+import { brin, brinParts, brinScales, type BrinPart } from '../sim/brin-design'
 import { phrases } from '../sim/brin-score'
 import { pitchName } from '../sim/note'
 import type { BrinFrame } from '../sim/brin'
@@ -70,7 +71,7 @@ export class BrinStudio extends InstrumentPanel {
       if (e.type !== 'pointerdown' || e.button !== 0) return
       e.preventDefault()
       e.stopPropagation()
-      target.setPointerCapture(e.pointerId)
+      this.gestures.capture(e, () => { this.drag = undefined; target.classList.remove('dragging'); this.indicate(target) })
       const mix = this.own[`audioBrin${part}`]
       const cycle = this.own[`audioBrin${part}Cycle`]
       this.drag = { id: e.pointerId, part, rect, origin: { x: e.clientX, y: e.clientY, mix, cycle } }
@@ -107,7 +108,7 @@ export class BrinStudio extends InstrumentPanel {
 
   private get status() {
     const s = this.settings
-    const blocked = monitorStatus(s, this.running, 'Brin', 'Brïn Éo')
+    const blocked = monitorStatus(s, this.running, 'Brin', 'Brïn Éo', this.outputs)
     if (blocked) return blocked
     if (!s.audioBrin) return s.routes.audioBrin ? 'Level at zero' : 'Raise Level to play'
     if (!brinParts.some((part) => s[`audioBrin${part}`])) return 'Raise a part level'
@@ -209,7 +210,7 @@ export class BrinStudio extends InstrumentPanel {
               <b>${pitchName(s.audioRoot)}</b>${s.audioRoot.toFixed(0)} Hz
             </span>
           </div>
-          <preset-picker instant compact subject="Brïn Éo" level="audioBrin" .recipes=${brinPresets} .settings=${s}></preset-picker>
+          <preset-picker .scene=${this.scene} instant compact subject="Brïn Éo" .bank=${appBanks.brin} .settings=${s}></preset-picker>
           ${this.indexed('audioBrinScale', 'Scale', scales)}
           ${this.indexed('audioBrinEnter', 'Enter', ['Now', 'Next bar'])}
           <div class="status" role="status">${this.status || (this.waiting ? 'Waiting for bar' : 'Playing on Brïn Éo')}</div>

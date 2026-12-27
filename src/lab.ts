@@ -1,6 +1,10 @@
+import { ControlFrame } from './controls/control-frame'
+import { PathClock } from './sim/path-clock'
+import { navigate } from './controls/navigation'
 import { GeometryBudget, loadGeometry, originalScale, saveGeometry, type GeometryOptions } from './sim/geometry-detail'
 import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
 import { watchMeter } from './ui/window-stack'
+import { PlaybackSample, report } from './analytics'
 import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
 import { GraphicsWatch } from './gpu/graphics-watch'
@@ -108,9 +112,16 @@ export class Lab {
   reflectionsSaved = true
   readonly geometry = new GeometryBudget()
   geometrySaved = true
+  detailComparison?: { before: boolean; lightOnly: boolean } | undefined
+  get comparingBefore() { return !!this.detailComparison?.before }
+  get sheetSize() { return this.renderer?.sheetSize }
+  get surfaceStatus() {
+    return this.maps && streamedMaps(this.maps)?.surfaceStatus
+  }
   setGeometry(value: GeometryOptions) {
     if (this.recordSize) return
     this.geometry.configure(value)
+    if (this.maps) streamedMaps(this.maps)?.surface(value.enabled ? value.cinematic : undefined)
     this.geometrySaved = saveGeometry(value)
     this.invalidate()
     this.onStats()
@@ -196,7 +207,7 @@ export class Lab {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
     const { sim, camera } = stage
-    const settings = renderSettings(other ? base : this.rock.view(base), sim, this.chain, beside ? ownPace : undefined)
+    const settings = renderSettings(other ? base : this.controlFrame.sample(this.rock.view(base)), sim, this.chain, beside ? ownPace : undefined)
     return {
       settings,
       time: sim.time,
@@ -223,17 +234,22 @@ export class Lab {
   private bindWaterInput = () => {
     this.chain.syncWater(this.sim, this.settings)
   }
+  readonly controlFrame = new ControlFrame()
   get live() {
-    return liveSettings(this.rock.view(this.settings), this.sim, this.chain)
+    return this.photoFrame ?? materializeFrame(liveSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain))
   }
   /** The same values for reading only: a view, whose own keys are just its
    * changes. To spread, list, keep or send them, ask for `live`. */
   get glance() {
-    return renderSettings(this.rock.view(this.settings), this.sim, this.chain)
+    return this.photoFrame ?? renderSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain)
   }
   index = 0
   crossfader: Crossfader | undefined
-  readonly keys = new Set<string>()
+  readonly keys = new Map<string, number>()
+  readonly paths = new PathClock()
+  releasePath = () => {}
+  pilot?: import('./sim/pathfinder').Flight
+  readControls?: (now: number) => void
   json() {
     const mix = this.crossfader
     const pending = mix?.pendingFrame(mix.moving && this.stage.waitingForPartner)
@@ -309,6 +325,7 @@ export class Lab {
     this.invalidate()
   }
   tool: Tool = 'Orbit'
+  private readonly playback = new PlaybackSample()
   fps = 0
   ready = false
   onStats = () => {}
@@ -318,6 +335,7 @@ export class Lab {
   onWait = (_waiting: boolean) => {}
   /** Someone chose a scene that the one on screen still plays on for. */
   awaitsChoice = () => false
+  awaitingCamera = () => false
   beforeRender = (_elapsed: number) => {}
   /** A pause keeps the camera where it is as well. Asked before every picture. */
   holdsCamera = () => false
@@ -333,6 +351,8 @@ export class Lab {
   onPicture: (live: Settings) => void = () => {}
   private exporting = false
   private photoOpen = false
+  private photoFrame: Settings | undefined
+  photoControls: ControlFrame | undefined
   private exposure: AbortController | undefined
   hdrActive = false
   private format: GPUTextureFormat = 'bgra8unorm'
@@ -757,7 +777,10 @@ export class Lab {
     this.context = context
     this.device = device
     void device.lost.then(({ message }) => {
-      if (current()) this.interrupt('Graphics device lost.' + (message ? ' ' + message : ''))
+      if (current()) {
+        report('device_lost', performance.now())
+        this.interrupt('Graphics device lost.' + (message ? ' ' + message : ''))
+      }
     })
     device.addEventListener('uncapturederror', (event) => {
       if (current()) this.interrupt(event.error.message, event.error)
@@ -799,7 +822,11 @@ export class Lab {
     const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, early, initial)
     const [maps, opening, createRenderer] = await Promise.all([
       loadRock(device, () => { if (current()) this.invalidate() }, textureSize).then((atlas) => {
-        if (current()) this.maps = atlas
+        if (current()) {
+          this.maps = atlas
+          const options = this.geometry.options
+          if (options.enabled) streamedMaps(atlas)?.surface(options.cinematic)
+        }
         else {
           streamedMaps(atlas)?.stop()
           atlas.destroy()
@@ -1067,6 +1094,7 @@ export class Lab {
   }
   private interrupt(reason: string, cause?: unknown) {
     if (this.failed || this.disposed) return
+    if (typeof GPUOutOfMemoryError !== 'undefined' && cause instanceof GPUOutOfMemoryError) report('gpu_memory', performance.now())
     const canvas = this.canvas, attempt = this.graphics.retry()
     if (!attempt || !canvas) return this.fail(reason, cause)
     // Chrome may take several seconds to restart its GPU process. A quick
@@ -1273,7 +1301,7 @@ export class Lab {
    * comes the same way as an edited one. */
   private keepLand(live: Settings) {
     const renderer = this.renderer!
-    if (this.capture || renderer.matches(live) || !Object.keys(live.routes).length || !renderer.carries(live)) return
+    if (this.capture || renderer.matches(live) || (!live.px24?.on && !this.controlFrame.active && !Object.keys(live.routes).length) || !renderer.carries(live)) return
     if (this.following || landscapes.request(live) || (landscapes.has(live) && !renderer.bring(live))) renderer.keepsLand = true
     // It may have taken the place of the next scene of a tour.
     else this.stage.replan(live)
@@ -1308,6 +1336,10 @@ export class Lab {
     if (!this.ready || !this.canvas || !this.device || this.disposed || this.waitingForScene || this.following || this.stage.waitingForPartner)
       return 'Wait for the scene to finish loading.'
     if (this.exporting || this.recordSize || this.photoOpen || this.exposure) return 'A capture is already in progress.'
+    // The dialog releases held controls. Keep the picture as it was when
+    // the shutter opened, across every tile and retry, without editing JSON.
+    this.photoFrame = copySettings(this.live)
+    this.photoControls = this.controlFrame.active ? this.controlFrame.snapshot() : undefined
     this.photoOpen = true
     this.keys.clear()
     this.fit?.suspend()
@@ -1317,6 +1349,8 @@ export class Lab {
   endPhoto() {
     this.cancelPhoto()
     this.photoOpen = false
+    this.photoFrame = undefined
+    this.photoControls = undefined
     this.before = this.report = performance.now()
     this.frames = 0
     this.invalidate()
@@ -1356,10 +1390,10 @@ export class Lab {
       this.invalidate()
     }
   }
-  async snapshot(clipboard = false) {
+  async snapshot(clipboard = false, controls?: ControlFrame) {
     if (this.exporting || this.disposed || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     this.exporting = true
-    const request = new FrameCapture(clipboard)
+    const request = new FrameCapture(clipboard, controls)
     this.stopPicture()
     this.capture = request
     this.invalidate()
@@ -1408,16 +1442,19 @@ export class Lab {
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private waitingForScene: (() => boolean) | undefined
   /** What the last picture showed, if that was a single scene. */
-  private drawn: { scene: Settings; sim: Simulation; renderer: Renderer } | undefined
+  private drawn: { scene: Settings; sim: Simulation; renderer: Renderer; recorded: boolean } | undefined
+  get cameraReady() {
+    return !!this.drawn && !this.switching && this.drawn.sim === this.sim
+  }
   /** The scene before, which plays on until the next one can be drawn. */
-  private last: { scene: Settings; sim: Simulation; camera: CameraRig; renderer: Renderer; at: number } | undefined
+  private last: { scene: Settings; sim: Simulation; camera: CameraRig; renderer: Renderer; at: number; recorded: boolean } | undefined
   /** The next scene starts in the same water and camera. So copies of both go on
    * for the scene before. In the middle of a morph or a fade the picture stays
    * as it is. */
   private copyLast(): typeof this.last {
     const { drawn, stage: { sim, camera, renderer } } = this
     if (this.last || !drawn || drawn.sim !== sim || drawn.renderer !== renderer) return
-    return { scene: drawn.scene, sim: sim.forkForPhoto(), camera: camera.fork(), renderer, at: this.before }
+    return { scene: drawn.scene, sim: sim.forkForPhoto(), camera: camera.fork(), renderer, at: this.before, recorded: drawn.recorded }
   }
   private keepLast(last: typeof this.last) {
     this.drawn = undefined
@@ -1441,10 +1478,10 @@ export class Lab {
     if (chain.mode && chain.mode !== 'Water') chain.tick(renderSettings(scene, sim, chain), dt)
     const settings = renderSettings(scene, sim, chain)
     chain.syncWater(sim, settings)
-    camera.advance(dt, settings, this.keys)
+    if (!last.recorded) navigate(camera, dt, settings, this.keys)
     chain.observeArea(settings, sim, camera.camera)
     const steps = advanceLive(sim, dt, scene, settings, chain), live = renderSettings(scene, sim, chain)
-    camera.update(canvas.width / canvas.height, live.fov, 0, live, sim.terrain, sim)
+    if (!last.recorded) camera.update(canvas.width / canvas.height, live.fov, 0, live, sim.terrain, sim)
     Object.assign(stage, { sim, camera })
     // The worker is busy with the next scene. Loose stones that an LFO moves stay as they are.
     last.renderer.keepsLand = true
@@ -1474,7 +1511,14 @@ export class Lab {
     else this.spatial?.clear()
     const display = reconstruct ? this.spatial?.prepare(output, this.budget.limits) : undefined
     // Stills, fixed-size recordings and scored tests keep the full reflection.
-    renderer.geometryScale = this.stats.onFrame ? originalScale : this.geometry.scale(!!this.capture || !!this.recordSize)
+    const fixed = !!this.capture || !!this.recordSize
+    // Compare only the live view. Each scale is a fresh frame value, so
+    // switching light off here never touches the saved controls or the scan.
+    const before = !fixed && this.comparingBefore
+    const lightOnly = before && this.detailComparison?.lightOnly
+    const scale = this.stats.onFrame ? originalScale : this.geometry.scale(fixed, before && !lightOnly)
+    if (lightOnly && scale.cinematic) scale.cinematic.light = 0
+    renderer.geometryScale = scale
     renderer.halfReflections = this.budget.halfReflections && !this.capture && !this.recordSize
     this.stage.fixedRays = !!this.capture || !!this.recordSize
     renderer.finishTrees = !!this.capture
@@ -1628,6 +1672,7 @@ export class Lab {
   private animate = (now: number) => {
     if (this.disposed || this.failed) return
     this.frame = requestAnimationFrame(this.animate)
+    this.readControls?.(now)
     this.rest.paint(now)
     this.advance(now)
   }
@@ -1664,8 +1709,10 @@ export class Lab {
   }
   private advance(now: number) {
     try {
-      if (this.graphics.stalled(now, this.pacer.pending > 0, this.pacer.software))
+      if (this.graphics.stalled(now, this.pacer.pending > 0, this.pacer.software)) {
+        report('gpu_stall', performance.now())
         return this.interrupt('The graphics device stopped finishing frames.')
+      }
       this.drawFrame(now)
     } catch (error) {
       this.interrupt(String(error), error)
@@ -1690,7 +1737,8 @@ export class Lab {
     }
     // Preserve the outgoing frame and defer both physics and the cue clock.
     // The next submission still reports the full switch gap in the trace.
-    const waiting = !!this.waitingForScene?.()
+    const cameraPending = !this.scrub && this.awaitingCamera()
+    const waiting = !!this.waitingForScene?.() || cameraPending
     this.reportWait(waiting || this.awaitsChoice() || !!this.renderer?.building, now)
     if (waiting) {
       this.fit?.suspend()
@@ -1756,11 +1804,12 @@ export class Lab {
       if (this.sim !== previous) delete previous.waterInput
       const canvas = this.canvas!,
         device = this.device!,
-        scene = this.settingsToDraw(),
+        scene = (this.capture?.controls ?? this.controlFrame).sample(this.settingsToDraw()),
         settings = renderSettings(scene, this.sim, this.chain)
       let audible = settings
       this.chain.syncWater(this.sim, settings)
-      const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
+      const elapsed = Math.max(0, (now - this.before) / 1000)
+      const dt = Math.min(0.1, elapsed)
       this.before = now
       const adaptive = settings.size === 'Auto' && (!this.capture || this.capture.clipboard) ? this.governor.scale : 1
       const requested = this.budget.render(settings)
@@ -1781,7 +1830,11 @@ export class Lab {
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       this.keepLand(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
-      const moving = this.camera.advance(dt, settings, this.keys, this.holdsCamera())
+      if (this.paths.current && (this.keys.size > Number(this.keys.has('boost')) || this.camera.auto)) this.releasePath()
+      const pilot = this.pilot
+      const playback = this.paths.current
+      const moving = pilot ? pilot.advance(elapsed, this.sim.terrain)
+        : !playback && navigate(this.camera, dt, settings, this.keys, this.holdsCamera())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.
@@ -1821,7 +1874,7 @@ export class Lab {
         const live = renderSettings(scene, this.sim, this.chain)
         // The LFO may have got there in these steps.
         this.keepLand(live)
-        this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim)
+        this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim, (pilot ?? playback)?.eye, elapsed)
         // Sensor levels and triggers now include every completed weather
         // step. Deliver the same routed sample that this frame displays.
         if (this.audio.enabled && (live.weather !== 'Clear' || weatherActive(live, this.sim.airMotion))) {
@@ -1848,7 +1901,9 @@ export class Lab {
             : measure
         }
         const growing = this.paint(output, live, steps, dt)
-        this.drawn = this.stage.single ? { scene, sim: this.sim, renderer } : undefined
+        const first = !this.drawn && this.stage.single
+        this.drawn = this.stage.single ? { scene, sim: this.sim, renderer, recorded: !!(pilot || playback) } : undefined
+        if (first && this.ready) this.onStats()
         this.readPicture(device, output, live, now)
         if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)
         if (this.videoMonitors.size && !this.obscured()) {
@@ -1893,7 +1948,7 @@ export class Lab {
         this.gpuIdle = this.pacer.idle(this.governor.target)
         this.lookCompiled ||= renderer.compiling
         this.checkPerformance(now, measuring && !resized && this.measuringFrame && this.sim === previous)
-        if ((Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
+        if ((this.controlFrame.active || settings.px24?.on || Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
           this.lastMotion = now
           this.onStats()
         }
@@ -1905,7 +1960,7 @@ export class Lab {
           capture.encode(canvas, () => this.json())
           // A paused scene may never request another frame. Restore the
           // temporary Color inspection once the capture owns its pixels.
-          if (this.gradePreview) this.invalidate()
+          if (this.gradePreview || capture.controls) this.invalidate()
         }
       } else {
         // The sky map survives presentation. Catch up without redrawing
@@ -1961,10 +2016,12 @@ export class Lab {
           }
         }
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
+        if (settled && this.drawing && !this.stats.onFrame)
+          this.playback.add(this.index, now - this.report, this.frames)
         if (settled && !this.sim.paused && !document.hidden && !this.rest.resting && !this.recordSize &&
           !this.capture && !this.stats.onFrame && !this.stage.blending && !this.lookCompiled) {
           const { target, fps } = this.budget.limits
-          this.geometry.sample(this.fps, target, fps)
+          if (!this.detailComparison) this.geometry.sample(this.fps, target, fps)
         }
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
@@ -2043,7 +2100,10 @@ export class Lab {
     this.pointers.get(e.pointerId)!.set(e.clientX, e.clientY, 0)
     if (this.pointers.size >= 2) {
       const dist = this.distance()
-      this.view.zoom((this.pinch - dist) * 3)
+      if (!this.pilot) {
+        this.releasePath()
+        this.view.zoom((this.pinch - dist) * 3)
+      }
       this.pinch = dist
     } else if (this.drag) {
       const drag = this.drag
@@ -2052,8 +2112,11 @@ export class Lab {
       if (drag.action === 'Orbit' || drag.action === 'pan') {
         const dx = e.clientX - drag.x,
           dy = e.clientY - drag.y
-        if (drag.action === 'Orbit') this.view.orbitBy(dx, dy)
-        else this.view.panBy(dx, dy)
+        if (!this.pilot) {
+          this.releasePath()
+          if (drag.action === 'Orbit') this.view.orbitBy(dx, dy)
+          else this.view.panBy(dx, dy)
+        }
         drag.x = e.clientX
         drag.y = e.clientY
       }
@@ -2137,9 +2200,11 @@ export class Lab {
   }
   wheel = (e: WheelEvent) => {
     e.preventDefault()
+    if (this.pilot) return
     // A trackpad pinch arrives as Ctrl and small wheel steps. Follow the
     // fingers, but never by more than one notch of a wheel at a time.
     const pinch = e.ctrlKey && Math.abs(e.deltaY) < 100
+    this.releasePath()
     this.view.zoomBy(pinch ? Math.max(-100, Math.min(100, e.deltaY * 7.7)) : e.deltaY)
     this.invalidate()
   }

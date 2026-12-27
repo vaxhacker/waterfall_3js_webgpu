@@ -1,5 +1,6 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
-import { basinLimit, hydraulicPrograms, works } from '../sim/headworks-design'
+import { basinLimit, works } from '../sim/headworks-design'
 import { worksFrame } from '../sim/headworks'
 import type { Settings } from '../sim/settings'
 import { advice } from './advice'
@@ -70,7 +71,7 @@ export class HeadworksStudio extends SettingsPanel {
             <path fill="#fff" d="M14 10H28V18H14ZM14 21H18V29L14 37H7L14 28ZM20 21H23V31L25 37H17L20 31ZM25 21H28V28L35 37H28L25 30Z"/>
           </svg>HEADWORKS
         </h1>
-        <preset-picker instant compact subject="Gate" .recipes=${hydraulicPrograms} .settings=${this.settings}></preset-picker>
+        <preset-picker instant compact subject="Gate" .bank=${appBanks.headworks} .settings=${this.settings}></preset-picker>
         ${this.power()}
       </header>
       <headworks-display .settings=${s} .opening=${this.settings.worksGate}

@@ -85,6 +85,8 @@ function velocity(beat: (typeof beats)[number]) {
 }
 
 export const drumDials = defineDials({
+  audioBreakKit: [0, 'Drum sound', 0, 2, 1, '',
+    'Synth follows the Night glass blend. Punch and Mutant play Legowelt drums on the same pattern, with the same velocity, trims, tuning and decay.'],
   audioBreakPattern: [
     0,
     'Drum pattern',

@@ -1,3 +1,5 @@
+import { toggleButton } from './toggle-button'
+import { indexedSelect, selectField } from './select-field'
 import { html, nothing, type PropertyDeclarations } from 'lit'
 import { fieldRecordings } from '../sim/field-design'
 import { arrange, capsules, fieldMics, fitMic, layouts, micKey, micKeys, rooms, stands, standMic,
@@ -36,6 +38,8 @@ class FieldMicDesk extends InstrumentPanel {
   private declare selected: Stand
   private declare cabinet: boolean
   private declare source: FieldSource | undefined
+  // Rendering a covered desk must not renew the worklet subscription.
+  private readonly peaks = new Float32Array(stands.length)
   private declare impulse: boolean
   private declare room: RoomState
   private declare unavailable: string
@@ -55,6 +59,7 @@ class FieldMicDesk extends InstrumentPanel {
   protected override get directEdits() { return true }
 
   private resetLevels() {
+    this.peaks.fill(0)
     this.impulse = false
     this.showLevel(0)
     for (const node of this.renderRoot.querySelectorAll<HTMLElement>('[data-meter]')) node.style.setProperty('--fill', '0%')
@@ -76,10 +81,12 @@ class FieldMicDesk extends InstrumentPanel {
     this.unavailable = reading?.state === 'fallback' ? 'Recording unavailable · playing the substitute'
       : reading?.state === 'loop' && reading.unavailable ? 'Recording unavailable · previous take playing'
         : reading?.state === 'loading' ? 'Loading recording…' : ''
-    const peaks = this.source?.levels
-    this.showLevel(this.room === 'active' && !this.unavailable ? peaks?.[this.selected - 1] ?? 0 : 0)
+    const levels = this.room === 'active' ? this.source?.levels : undefined
+    if (levels) this.peaks.set(levels)
+    else this.peaks.fill(0)
+    this.showLevel(this.unavailable ? 0 : this.peaks[this.selected - 1] ?? 0)
     this.renderRoot.querySelectorAll<HTMLElement>('[data-meter]').forEach((node, i) => {
-      const level = this.room === 'active' ? peaks?.[i] ?? 0 : 0
+      const level = this.peaks[i] ?? 0
       const value = Math.max(0, Math.min(100, 100 + 40 * Math.log10(level || .0001)))
       node.style.setProperty('--fill', Math.round(value) + '%')
     })
@@ -148,13 +155,6 @@ class FieldMicDesk extends InstrumentPanel {
     else this.editOwn(patch)
   }
 
-  private selectTake(event: Event) {
-    const select = event.currentTarget as HTMLSelectElement
-    const index = Number(select.value)
-    if (index < 0) return
-    this.tune({ audioFieldTake: index })
-  }
-
   private arrange(e: Event) {
     const picker = e.currentTarget as HTMLSelectElement
     if (picker.selectedIndex < 1) return
@@ -174,15 +174,15 @@ class FieldMicDesk extends InstrumentPanel {
     return html`<div class="sources">
       <label class="take">
         <span>${fieldRecordings[take]?.channels === 4 ? 'Quad' : 'Stereo'}</span>
-        <select aria-label="Nature recording" aria-description="Choose a stereo or quad recording. Mics can pick out each of the four quad directions." data-setting="audioFieldTake" @change=${this.selectTake}>
-          ${fieldRecordings.map((r, i) => html`<option value=${i} .selected=${take === i}>${r.name}</option>`)}
-        </select>
+        ${indexedSelect({
+          label: 'Nature recording', setting: 'audioFieldTake', hint: 'Choose a stereo or quad recording. Mics can pick out each of the four quad directions.',
+        }, fieldRecordings.map(r => r.name), take, index => this.tune({ audioFieldTake: index }))}
       </label>
       <div class="buttons" role="group" aria-label="Audition recording">
-        ${['Original', 'Mics'].map((name, i) => html`<button type="button"
-          data-setting=${i === 1 ? 'audioFieldRigEnable' : nothing}
-          aria-pressed=${current === i} aria-label=${name} aria-description=${fieldMics.advice.audioFieldRigEnable}
-          @click=${() => this.hear(i)}>${name}</button>`)}
+        ${['Original', 'Mics'].map((text, i) => toggleButton({
+          text, pressed: current === i, setting: i === 1 ? 'audioFieldRigEnable' : undefined,
+          hint: fieldMics.advice.audioFieldRigEnable,
+        }, () => this.hear(i)))}
       </div>
     </div>
     <div class="tools">
@@ -193,10 +193,10 @@ class FieldMicDesk extends InstrumentPanel {
         </select>
       </label>
       <label class="take"><span>Space</span>
-        <select aria-label="Recording space" data-setting="audioFieldRigSpace" aria-description=${fieldMics.advice.audioFieldRigSpace}
-          @change=${(e: Event) => this.edit({ audioFieldRigSpace: (e.target as HTMLSelectElement).selectedIndex })}>
-          ${rooms.map((label, i) => html`<option .selected=${Math.round(s.audioFieldRigSpace) === i}>${label}</option>`)}
-        </select>
+        ${selectField({
+          label: 'Recording space', setting: 'audioFieldRigSpace', hint: fieldMics.advice.audioFieldRigSpace,
+        }, rooms.map((label, i) => html`<option .selected=${Math.round(s.audioFieldRigSpace) === i}>${label}</option>`),
+        (_, index) => this.edit({ audioFieldRigSpace: index }))}
       </label>
       <span role="status">${this.info()}</span>
     </div>`
@@ -254,7 +254,7 @@ class FieldMicDesk extends InstrumentPanel {
       : (solo !== n && s[micKey(n, 'Mute')] >= .5) || mic.level <= -60 ? 'Muted' : ''
     const channels = fieldRecordings[Math.round(s.audioFieldTake)]?.channels === 4 ? 4 : 2
     return html`<field-pickup .stand=${n} .weights=${pickupWeights(mic, channels)}
-      .state=${state} .level=${state ? 0 : this.source?.levels[n - 1] ?? 0}></field-pickup>`
+      .state=${state} .level=${state ? 0 : this.peaks[n - 1] ?? 0}></field-pickup>`
   }
 
   protected override render() {

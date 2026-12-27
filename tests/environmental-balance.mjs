@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { readFile, mkdir, writeFile, readdir } from 'node:fs/promises'
 
 // Identical controls, score, source material and pseudo-random stream on
@@ -52,7 +52,7 @@ export async function checkBalance() {
     write: false,
     target: 'es2022',
   })
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
     const page = await browser.newPage()
     const errors = []

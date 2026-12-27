@@ -1,5 +1,7 @@
+import { observeSize } from './observe-size'
+import { appBanks } from './app-banks'
 import { html, svg, type PropertyValues } from 'lit'
-import { dronePitch, dronePresets, tongueAttack, tongueBand } from '../sim/didgeridoo-design'
+import { dronePitch, tongueAttack, tongueBand } from '../sim/didgeridoo-design'
 import { busAudible } from '../sim/mixer'
 import { StrikePanel } from './strike-panel'
 import { VisibleMeter } from './visible-meter'
@@ -15,12 +17,11 @@ class WindDrone extends StrikePanel {
   static override styles = [...super.styles, styles]
   private drag: { id: number; vowel: number; breath: number } | undefined
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly resized = new ResizeObserver(() => this.paint())
   private get blocked() {
     const s = this.settings
     if (!this.running || !s) return 'Audio off or paused'
     if (!s.audioDidgeridoo) return 'Raise Level to play'
-    if (!s.audioLevel) return 'Master at zero'
+    if (!this.outputs.destination) return this.outputs.notice
     if (s.audioMixDidgeridooMute >= 0.5) return 'Strip muted'
     if (!busAudible(s, 'Didgeridoo')) return 'Other strip soloed'
     return ''
@@ -28,17 +29,16 @@ class WindDrone extends StrikePanel {
 
   constructor() {
     super()
+    observeSize(this, () => this.paint())
     new VisibleMeter(this, 48, () => !this.blocked && !this.reduced.matches, () => this.paint())
   }
 
   override connectedCallback() {
     super.connectedCallback()
     this.reduced.addEventListener('change', this.motion)
-    this.resized.observe(this)
   }
   override disconnectedCallback() {
     this.reduced.removeEventListener('change', this.motion)
-    this.resized.disconnect()
     this.drag = undefined
     super.disconnectedCallback()
   }
@@ -129,10 +129,10 @@ class WindDrone extends StrikePanel {
           <strong>${names[midi % 12]}${Math.floor(midi / 12) - 1}</strong>
           <div class="frequency">
             <span>${hz.toFixed(1)} Hz</span>
-            <span class="status" ?data-on=${!blocked}>${blocked || 'Sustaining'}</span>
+            <span class="status" ?data-on=${!blocked}>${blocked || this.outputs.notice || 'Sustaining'}</span>
           </div>
         </div>
-        <preset-picker instant compact subject="Didgeridoo" level="audioDidgeridoo" .recipes=${dronePresets} .settings=${s}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Didgeridoo" .bank=${appBanks.didgeridoo} .settings=${s}></preset-picker>
       </header>
       <div class="body">
         <div class="source">

@@ -1,6 +1,7 @@
+import { appBanks } from './app-banks'
 import { watchMeter } from './window-stack'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { metalCenter, metalDials, metalTones } from '../sim/metal-design'
+import { metalCenter, metalDials } from '../sim/metal-design'
 import { busAudible, type MeterReader } from '../sim/mixer'
 import { controls, type Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
@@ -81,7 +82,7 @@ export class MetalStudio extends InstrumentPanel {
   private get status() {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (s.audioMixMetalMute >= .5) return 'Metal strip muted'
     if (!busAudible(s, 'Metal')) return 'Another strip soloed'
     if (!s.audioNoise) return 'Raise Metal level'
@@ -102,7 +103,7 @@ export class MetalStudio extends InstrumentPanel {
     e.preventDefault()
     const target = e.currentTarget as HTMLInputElement
     target.focus({ preventScroll: true })
-    target.setPointerCapture(e.pointerId)
+    this.gestures.capture(e, () => this.release())
     const start = this.authored.audioMetalDepth
     const { height, bottom, right } = target.getBoundingClientRect()
     this.grip = { id: e.pointerId, target, start, value: start, y: e.clientY, travel: height }
@@ -198,7 +199,7 @@ export class MetalStudio extends InstrumentPanel {
       <header>
         <h2 aria-label="Metal">${logo}</h2>
         <span>Ring-modulated noise</span>
-        <preset-picker instant compact subject="Metal tone" level="audioNoise" .recipes=${metalTones}
+        <preset-picker .scene=${this.scene} instant compact subject="Metal tone" .bank=${appBanks.metal}
           .settings=${this.authored} .hint=${presetTip}></preset-picker>
       </header>
       <div class="body">

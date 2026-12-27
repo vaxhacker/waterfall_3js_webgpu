@@ -1,8 +1,9 @@
 import { validateSettings } from '../sim/config'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import type { Crossfader, SceneSlot, Side } from '../sim/crossfader'
-import { difference, EditHistory, opens, type Line, type SavedStep, type Step, type StepKind, type Values } from '../sim/edit-history'
+import { difference, EditHistory, opens, type Line, type SavedStep, type StepKind, type Values } from '../sim/edit-history'
 import { preset, type Settings } from '../sim/settings'
+import { LiveLevels } from '../sim/listener-controls'
 import { GestureWatch } from './gesture-watch'
 import { HistoryStore, type EarlierSession, type StoredStep } from './history-store'
 import type { SceneOwner } from './loaded-scenes'
@@ -50,6 +51,7 @@ export interface HistoryShell extends ReactiveControllerHost {
   /** End a tour or morph where it is. */
   halt(): void
   arrive(arrival: Arrival): void
+  restoreLevel(level: number): void
   /** Blend into it, then call `arrived`. */
   morphInto(arrival: Opened): void
   say(message: string): void
@@ -274,7 +276,8 @@ export class EditHistoryController implements ReactiveController {
 
   /** A slow change makes one step on each line it touches. */
   private runs = new WeakMap<Line, number>()
-  private readonly masterPairs = new WeakMap<Step, Step>()
+  private liveLevels: LiveLevels | undefined
+  private masterGesture: { serial: number; at: number; glide: boolean } | undefined
   private running: ReadonlySet<string> | undefined
   private runSerial = -1
   /** What it has set while a button is down. */
@@ -284,7 +287,10 @@ export class EditHistoryController implements ReactiveController {
   goOn(first: boolean, keys: Iterable<string>) {
     const { gesture } = this
     if (!gesture.held) this.look()
-    if (first) this.runs = new WeakMap()
+    if (first) {
+      this.runs = new WeakMap()
+      this.masterGesture = undefined
+    }
     // What was done by hand before has a step now. Only a drag that begins later can get into it.
     if (first || !gesture.held) this.runSerial = gesture.serial
     const names = new Set(keys)
@@ -298,12 +304,47 @@ export class EditHistoryController implements ReactiveController {
   /** The next edit is a step of its own, however soon it comes. A drag goes on as one. */
   apart() {
     if (this.gesture.held) return
+    this.masterGesture = undefined
     this.look()
     this.last = { serial: -1, at: 0 }
   }
   private readonly withGiven = (step: SavedStep): StoredStep => {
     const given = this.given.get(step.id)
     return { ...step, given: given && (opens(step) || given !== this.given.get(step.parent)) ? given : null }
+  }
+  /** The fader owns a single gesture. Take its history before projecting
+   * the new setting onto the two decks, even during a held drag. */
+  master(level: number, apply: () => void) {
+    const { history, gesture } = this
+    const { mix, moving, settings, heldVolume } = this.shell.edited
+    if (!history || this.paused || (!mix && moving !== 'tour' && moving !== 'morph')) return apply()
+    const at = Date.now(), glide = !!this.running?.has('audioLevel')
+    const last = this.masterGesture
+    const join = !!last && (glide ? last.glide :
+      !last.glide && last.serial === gesture.serial && (gesture.held || at - last.at < pause))
+    this.masterGesture = { serial: gesture.serial, at, glide }
+    if (!mix) {
+      this.liveLevels ??= new LiveLevels()
+      this.liveLevels.record(audible(settings, heldVolume).audioLevel, level, join)
+      apply()
+      return
+    }
+    this.lookAtMix(history, mix)
+    if (!this.sides) return apply()
+    const a = this.sides.A.line, b = this.sides.B.line
+    a.seen = audible(a.seen, heldVolume)
+    b.seen = audible(b.seen, heldVolume)
+    history.master(a, b, level, gesture.origin, join)
+    apply()
+    for (const line of [a, b]) {
+      const deck = mix.slot(line === a ? 'A' : 'B')
+      this.given.set(line.at, this.shell.given(deck))
+      line.seen = deck.settings
+    }
+    this.volume = this.shell.edited.heldVolume
+  }
+  endLiveLevels() {
+    this.liveLevels = this.masterGesture = undefined
   }
   /** Record what changed since the last look. */
   look() {
@@ -319,6 +360,7 @@ export class EditHistoryController implements ReactiveController {
       if (scene.moving !== 'score') this.moved = scene.moving
       return
     }
+    if (this.liveLevels) this.endLiveLevels()
     if (scene.mix) this.lookAtMix(history, scene.mix)
     else {
       if (this.sides) this.mixApplied(history, scene.owner)
@@ -335,6 +377,7 @@ export class EditHistoryController implements ReactiveController {
    * is a step before it. What it moves during one drag is no part of the edit,
    * and makes a step when the tour ends or something else is changed. */
   duringTour(from: Settings, to: Settings, rest: (settings: Settings, first: boolean) => Settings) {
+    this.endLiveLevels()
     const { history, place } = this
     if (!history || !place) return
     const { line } = place, { index, owner, heldVolume } = this.shell.edited
@@ -429,7 +472,9 @@ export class EditHistoryController implements ReactiveController {
     if (!this.sides) {
       if (!this.place) return
       const { line, owner } = this.place
-      this.before = { owner, line: history.follow({ ...line }) }
+      // A muted scene can show its sender's full volume. Undo after
+      // Cancel can only return to the listener's original level.
+      this.before = { owner, line: history.follow({ ...line, seen: audible(line.seen, this.volume) }) }
       this.compare(history, this.place, a, a)
       this.sides = {
         A: this.place,
@@ -440,22 +485,8 @@ export class EditHistoryController implements ReactiveController {
       // Swapping turns the letters round. Each scene keeps its own line.
       const { A, B } = this.sides
       if (A.owner === b || B.owner === a) this.sides = { A: B, B: A }
-      const { A: left, B: right } = this.sides
-      const level = a.settings.audioLevel
-      const together = level === b.settings.audioLevel &&
-        level !== left.line.seen.audioLevel && level !== right.line.seen.audioLevel
-      this.compare(history, left, a, a)
-      this.compare(history, right, b, b)
-      // Only link the two halves of the same fader gesture. Other edits
-      // and replacing a deck leave the two histories independent.
-      if (together) {
-        const x = history.step(left.line.at), y = history.step(right.line.at)
-        if (x?.after.audioLevel === level && y?.after.audioLevel === level &&
-            Object.keys(x.after).length === 1 && Object.keys(y.after).length === 1) {
-          this.masterPairs.set(x, y)
-          this.masterPairs.set(y, x)
-        }
-      }
+      this.compare(history, this.sides.A, a, a)
+      this.compare(history, this.sides.B, b, b)
     }
     history.select(this.sides[mix.side].line)
     this.place = this.sides[mix.side]
@@ -495,23 +526,30 @@ export class EditHistoryController implements ReactiveController {
     history.follow(line)
     if (kept) {
       kept.owner = edited.owner
+      // Only the listener can differ from the original scene here.
+      // Keep that gesture reversible without reopening the cancelled mix.
+      if (kept === before && history.edit(line, audible(edited.settings, edited.heldVolume), { origin: this.gesture.origin }))
+        this.given.set(line.at, this.shell.given(edited.owner))
       line.seen = edited.settings
     }
     history.select(line)
   }
 
   get canUndo() {
-    return this.history?.back() !== undefined || !!this.moved
+    return this.liveLevels?.undo !== undefined || this.history?.back() !== undefined || !!this.moved
   }
   get canRedo() {
-    return this.history?.ahead() !== undefined
+    return this.liveLevels?.redo !== undefined || this.history?.ahead() !== undefined
   }
   /** What Undo and Redo would do, for their hints. */
   get next() {
     const { history } = this
     const back = history && history.back() !== undefined ? history.step(history.line.at) : undefined
     const ahead = history?.step(history.ahead() ?? -1)
-    return { undo: back && stepWords(back).name, redo: ahead && stepWords(ahead).name }
+    return {
+      undo: this.liveLevels?.undo !== undefined ? 'Master volume' : back && stepWords(back).name,
+      redo: this.liveLevels?.redo !== undefined ? 'Master volume' : ahead && stepWords(ahead).name,
+    }
   }
   /** Says what it did, and returns that. Nothing if it did nothing. */
   private report(message: string) {
@@ -519,6 +557,12 @@ export class EditHistoryController implements ReactiveController {
     return message
   }
   undo(held = false): string | undefined {
+    this.masterGesture = undefined
+    const level = !this.gesture.held ? this.liveLevels?.move(true) : undefined
+    if (level !== undefined) {
+      this.shell.restoreLevel(level)
+      return this.report(`Master volume ${level}%`)
+    }
     const at = this.history?.line.at
     // An edit made while the tour plays is a step of its own, and Undo takes that back.
     const from = this.shell.edited.moving === 'tour' && this.tourEdit !== at ? at : undefined
@@ -543,6 +587,12 @@ export class EditHistoryController implements ReactiveController {
     return this.report(opens(step) ? `Back to ${sceneName(history.line.visit)}` : `Undid ${this.words(step.id, true)}`)
   }
   redo(held = false): string | undefined {
+    this.masterGesture = undefined
+    const level = !this.gesture.held ? this.liveLevels?.move(false) : undefined
+    if (level !== undefined) {
+      this.shell.restoreLevel(level)
+      return this.report(`Master volume ${level}%`)
+    }
     if (this.shell.edited.moving || !this.settle() || !this.history) return
     const id = this.history.ahead()
     const step = this.history.step(id ?? -1)
@@ -684,15 +734,15 @@ export class EditHistoryController implements ReactiveController {
     const otherSide = mix?.side === 'A' ? 'B' : 'A'
     const other = mix && this.sides?.[otherSide].line
     let otherLevel: number | undefined, otherStep: number | undefined
-    if (same && other && settings.audioLevel !== line.seen.audioLevel) {
+    if (same && other) {
       const undo = id === history.back(line)
       const step = history.step(undo ? line.at : id)
-      const pair = step && (undo || step.parent === line.at) && this.masterPairs.get(step)
+      const pair = step && (undo || step.parent === line.at) && history.partner(step)
       // An intervening edit on the other side must never be rolled back.
-      otherLevel = other.seen.audioLevel
-      if (pair && history.step(pair.id) === pair && (undo ? other.at === pair.id : history.ahead(other) === pair.id)) {
+      if (settings.audioLevel !== line.seen.audioLevel) otherLevel = other.seen.audioLevel
+      if (pair && (undo ? other.at === pair.id : history.ahead(other) === pair.id)) {
         otherStep = undo ? pair.parent : pair.id
-        otherLevel = history.volume(other.at, otherStep, otherLevel)
+        otherLevel = history.volume(other.at, otherStep, other.seen.audioLevel)
       }
     }
     history.go(line, id, settings)

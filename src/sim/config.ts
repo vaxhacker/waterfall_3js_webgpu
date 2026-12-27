@@ -1,3 +1,4 @@
+import { rackSwitches } from './video-rack'
 /**
  * Scene files: settings, camera and the running simulation as JSON, and back.
  * A file is checked as a whole before anything changes. Links, tours and A/B
@@ -38,9 +39,11 @@ import { waterfallShapes } from './designer'
 import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
+import type { LinkScenes } from './link-releases'
 import { earlierScenes } from './earlier-scenes'
 import formerSettings from './removed-scenes.json'
-import { laterDefaults } from './later-settings'
+import { readPattern } from './px24'
+import { fittedLandscape, laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
@@ -49,6 +52,7 @@ import { assignable, liveSettings, snapshotLfo } from './modulation'
 import { checkLane, checkRange } from './routing'
 import { Vector3 } from 'three'
 import type { CameraRig } from './camera'
+import { debrisForms, debrisLimit, type DebrisForm } from './debris-design'
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
 import { draftFrame } from './frames'
 import { shapes, channels, themes, planetTypes, moonTypes, boltTypes, stocks, dropObjects, filters, distortions, motionDefaults, beds, controls, defaults, detail, liquids, shelters, horizons, looks, demos, plumageLevels, lettering, models, paths, presets, preset, presetView, regions, settingNames, sizes, skies, spaces, weatherTypes, type Parameter, type Settings } from './settings'
@@ -139,7 +143,7 @@ const successors = {
   'Low Battery, High Water': ['Four Shades of Moss'],
   'The Ibis Gate': ['A Wizard’s Palace'],
   'The Fourteenth Mark': ['The Bronze Meridian', 'The Missing Astronomer'],
-  'Ice Cathedral': ['Winter Orrery', 'The Pale Choir', 'Three Lanterns'],
+  'Ice Cathedral': ['Winter Orrery', 'The Pale Choir', 'Three Lanterns', 'Blue by Degrees'],
   'Catchment': ['The Orchard Is Weightless', 'Rain Made of Mirrors'], // Weightless Records
   'Nickel Orchard': ['Two Bodies, One Shadow', 'A Ribbon with One Side'],
   'Twelve Places at Midnight': ['Spare Parts for the Sun', 'Static in the Fruit Bowl'],
@@ -155,9 +159,9 @@ const successors = {
   'The Last Dry Dock': ['Salvage Weather'],
   'Check the Loop for Leaks': ['Mind Your Head on the Hatch'],
   'The Lacquer Garden': ['Neon Mycelium'], // The Black Index
-  'Moth Light': ['Lantern Hollow'],
+  'Moth Light': ['Lantern Hollow', 'The Mourning Mantle'],
   'Golden Hour': ['Last Light'],
-  'Heather Honey': ['Amber Thread'],
+  'Heather Honey': ['Amber Thread', 'Heather Under Glass'],
   'Lunar Falls': ['Lunar Tide'],
   'The Red Sacrament': ['Event Horizon'],
   'Firefly Garden': ['Quiet Current'],
@@ -166,13 +170,33 @@ const successors = {
   'Gravity Rose': ['Negative Time'],
   'Yellowstone · Sky Vent': ['Hot Springs'],
   'Havasu Falls': ['River Glass'],
-  'Autumn Takes the Floor': ['The Ninth Bath'],
+  'Autumn Takes the Floor': ['The Ninth Bath', 'The Threadbare Sky'],
   'The Sysop Breaks In': ['Terminal Velocity'],
   'Bass Fissure': ['Kiln Run'],
-  'The Melt Line': ['Under the Ice Shelf'],
+  'The Melt Line': ['Under the Ice Shelf', 'Ice in the Blue Hour'],
   'Palm Spring': ['Sandstone Oasis'],
   'Ember Grotto': ['Camp at Blue Hour'],
   'Before the Plunge': ['Time Is a River'],
+  'Jade Monsoon': ['Florida Electric'],
+  'Please Do Not Pull the Thread': ['Single Thread'],
+  'Mosquito Falls': ['Three Measures of Chalk'],
+  'Uranus · Sideways Light': ['Red at a Distance'],
+  'Silver Before Breakfast': ['Unbroken Silver'],
+  'The Emerald Window': ['A Green Interval'],
+  'Worth Its Weight': ['Amber in the Bell Jar'],
+  'Keeper of the Coals': ['Burning through the Glass'],
+  'Last Call at the Spillway': ['Ultraviolet Orchard'],
+  'Each Skip a Lantern': ['Runway beneath the Tide'],
+  'The Gilded Shoal': ['Executive Aquarium'],
+  'Butter Beyond Orion': ['The Diner at Light Speed'],
+  'Breakfast at 3 AM': ['Ninety-Nine Open Windows'],
+  'Rose Plotter': ['Last Screen before Sleep'],
+  'Neptune · Eye of the Wind': ['The Bell of Rime'],
+  'The Blue Inheritance': ['The Pale Flood'],
+  'Off Air at Dawn': ['Rain at the Narrows'],
+  'Clear Over the Lip': ['Cold Flow'],
+  'Blackstrap Nocturne': ['The Last Molasses'],
+  'Moon Crossing the Spray': ['A Bow by Moonlight'],
 }
 /** Their settings stay in removed-scenes.json, only for the edited copies that people made. */
 const removedScenes = new Map(Object.entries(successors).flatMap(([title, gone]) => gone.map((old) => [old, title] as const)))
@@ -263,6 +287,23 @@ const tourDefaults = eachScene((index) => {
   const left = leftOut(index)
   return Object.fromEntries(alwaysWritten(index).map(key => [key, left[key]]))
 })
+const laterTourDefaults = eachScene((index) =>
+  Object.fromEntries(Object.entries(tourDefaults(index)).filter(([key]) => Object.hasOwn(laterDefaults, key))))
+
+// Compact edits have no release number. Both dye scenes changed before
+// 1.13 began writing standalone foundations. Ribbon Candy also changed its
+// saved Crisp borders value from 80 to 65. Without either clue the earliest
+// settings win. Choose the same baseline when writing a patch back out.
+function patchDefaults(index: number, values: Record<string, unknown>, compact = false): Readonly<Partial<Settings>> {
+  const name = presets[index]?.name
+  if (name === 'Porcelain Eddy' || name === 'Ribbon Candy, Still Warm') {
+    const newer = (values.hallCut !== undefined && values.hallCut !== fittedLandscape.hallCut) ||
+      (values.resortReplace !== undefined && values.resortReplace !== fittedLandscape.resortReplace) ||
+      (name === 'Ribbon Candy, Still Warm' && values.dyeCrisp === 65)
+    if (newer) return compact ? laterTourDefaults(index) : laterDefaults
+  }
+  return compact ? tourDefaults(index) : leftOut(index)
+}
 /** Works something out once for each scene. A long tour asks for every stop. */
 function eachScene<T>(make: (index: number) => T) {
   const known = new Map<number, T>()
@@ -292,7 +333,7 @@ export function formerScene(title: string | undefined): Readonly<Partial<Setting
 
 // Files, share links and both sides of A/B use the same migration and
 // validation. This path must reject unknown keys before merging a patch.
-export function restorePatch(index: number, patch: unknown, invalid: () => Error, title?: string) {
+export function restorePatch(index: number, patch: unknown, invalid: () => Error, title?: string, scenes?: LinkScenes) {
   if (!presets[index] || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
   const base = preset(index)
   const values = activeFields(migrateRoom(record(patch)))
@@ -304,7 +345,9 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
-  const settings = { ...base, hardFloor: false, ...formerScene(title) ?? leftOut(index), ...returnPower(values), ...values }
+  const legacy = formerScene(title) ?? patchDefaults(index, values)
+  const released = title === undefined ? undefined : scenes?.get(title)
+  const settings = { ...base, hardFloor: false, ...legacy, ...released, ...returnPower(values), ...values }
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)
@@ -317,6 +360,7 @@ const introduced = once(() => Object.entries({
   philterBypass: defaults.philterBypass,
   demoBypass: defaults.demoBypass,
   juliaBypass: defaults.juliaBypass,
+  ...rackSwitches,
   bashBypass: defaults.bashBypass,
   saverBypass: defaults.saverBypass,
   hallBypass: defaults.hallBypass,
@@ -326,7 +370,7 @@ const introduced = once(() => Object.entries({
   ...analog.defaults, ...infinity.defaults, ...motionDefaults, ...stoneDefaults, ...laterDefaults,
 }))
 
-export function validateSettings(input: unknown): Settings {
+export function validateSettings(input: unknown, title?: string): Settings {
   const source = record(input)
   const values = needsRoomMigration(source) ? migrateRoom(source) : source
   // validateFields makes the final copy. Until then, a frame over the supplied
@@ -334,6 +378,10 @@ export function validateSettings(input: unknown): Settings {
   const o: Record<string, unknown> = draftFrame(values as Settings)
   for (const [key, value] of [...introduced(), ...Object.entries(returnPower(values))])
     if (!Object.hasOwn(values, key)) o[key] = value
+  // Scene files and older tour stops omit automatic Macros panels. Resolve
+  // them against the original title before switching to its replacement.
+  const panel = formerScene(title)?.macroLook
+  if (panel && !Object.hasOwn(values, 'macroLook')) o.macroLook = panel
   inheritGate(o, values)
   inheritStrips(o, values)
   // Most files are complete. Reading thousands of fields through an empty
@@ -347,7 +395,7 @@ export function readTourPatch(patch: unknown, title?: string): Partial<Settings>
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
-  const inherited = title === undefined ? leftOut() : formerScene(title) ?? tourDefaults(presetIndex(title))
+  const inherited = title === undefined ? leftOut() : formerScene(title) ?? patchDefaults(presetIndex(title), values, true)
   const clean = { ...inherited, ...activeFields(migrateRoom(values)) }
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
@@ -356,6 +404,15 @@ export function readTourPatch(patch: unknown, title?: string): Partial<Settings>
 
 const dials = once(() => new Map(Object.entries(controls).map(([key, [, min, max]]) =>
   [key, { min, max, detector: key.endsWith('GlueSource') }])))
+
+// App presets contain only fields owned by their app. No scene defaults or
+// inherited mixer fields are filled in when reading a partial snapshot.
+export function readAppPatch(input: unknown, allowed: ReadonlySet<string>) {
+  const fields = record(input)
+  const keys = Object.keys(fields)
+  if (!keys.length || keys.some(key => !allowed.has(key) || !Object.hasOwn(defaults, key))) throw Error('Invalid app preset')
+  return validateFields(fields, keys)
+}
 
 function validateFields(o: Record<string, unknown>, keys: readonly string[]): Partial<Settings> {
   if (o.altarForm === 'Horned skull') o = Object.assign(draftFrame(o as Settings), { altarForm: 'Black star' })
@@ -382,6 +439,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       readWords(value)
       result[key] = value
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
+    else if (key === 'px24') result[key] = readPattern(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
     else if(key==='macroLibrary')result[key]=readLibrary(value)
     else if (key === 'macroLook') result[key] = readMacroLook(value)
@@ -484,7 +542,7 @@ export function sparsePatch(index: number, edits: Partial<Settings>) {
 
 const same = (a: unknown, b: unknown) => a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b))
 function changes(index: number, settings: Settings, keys: (keyof Settings)[], original: Readonly<Settings>): Partial<Settings> & { $mix: 1 } {
-  const left = leftOut(index)
+  const left = patchDefaults(index, settings)
   const values = Object.fromEntries(
     keys
       .filter((k) => {
@@ -576,6 +634,7 @@ export function sceneJSON(
       airMotion: sim.airMotion.snapshot(),
       floodMemory: keepFlood(settings, sim) ? sim.floodMemory.snapshot() : undefined,
       mossGrowth: sim.mossGrowth.snapshot(settings, sim.time),
+      debrisFeed: settings.debrisRate || sim.debrisFeed.sequence || sim.debrisFeed.fraction ? sim.debrisFeed : undefined,
       forge: sim.forge.phase == null ? undefined : { phase: sim.forge.phase, age: sim.forge.age },
       paused: sim.paused,
       skips: sim.skips,
@@ -610,20 +669,20 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const c = record(data.camera),
     physics = record(data.physics),
     h = record(physics.hearth)
-  // An automatic Macros panel was omitted from the file. A retired scene
-  // may have worn a different panel from the scene its bookmark opens now.
-  const panel = typeof data.preset === 'string' ? formerScene(data.preset)?.macroLook : undefined
   const settings = validateSettings({
     timeScale: number(physics.speed, 0.05, 2),
-    ...(panel && { macroLook: panel }),
     ...record(data.settings),
-  })
+  }, typeof data.preset === 'string' ? data.preset : undefined)
   if (!Array.isArray(physics.bodies) || physics.bodies.length > MAX_BODIES) throw Error('Invalid body count')
+  let debrisCount = 0
   let hasChecker = false
   const bodies: Body[] = physics.bodies.map((item) => {
     const b = record(item)
     if (typeof b.kind !== 'string' || (b.kind !== 'drop' && !Object.hasOwn(solidDensity, b.kind)))
       throw Error('Unknown body')
+    const debris = b.debris as DebrisForm | undefined
+    if (debris !== undefined && (b.kind !== 'Crate' || !debrisForms.includes(debris) || ++debrisCount > debrisLimit))
+      throw Error('Invalid debris')
     const drive = b.kind === 'Checkerball' ? record(b.drive) : undefined
     if (drive && hasChecker) throw Error('Duplicate checkerball')
     if (drive) hasChecker = true
@@ -631,7 +690,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
       kind: b.kind as Body['kind'],
       p: vec(b.p),
       v: vec(b.v),
-      age: number(b.age, 0, drive ? 1e6 : 30),
+      ...(debris && { debris }),
+      age: number(b.age, 0, drive ? 1e6 : debris ? controls.debrisLife[2] : 30),
       radius: drive
         ? number(b.radius, Number.MIN_VALUE, controls.checkerBall[2])
         : number(b.radius, b.kind === 'drop' ? 1e-9 : 0.00001, 0.6),
@@ -735,6 +795,13 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   }
   if (floor && !Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
   const airMotion = readAirMotion(physics.airMotion)
+  const feed = physics.debrisFeed == null ? undefined : record(physics.debrisFeed)
+  // Before the feed had its own clock, time times the rate determined
+  // both the delay until the next crate and its cross-stream lane.
+  const elapsed = state.time * settings.debrisRate / 60
+  const fraction = feed ? number(feed.fraction, 0, 1) : elapsed % 1
+  const sequence = feed ? number(feed.sequence, 0, Number.MAX_SAFE_INTEGER) : Math.floor(elapsed)
+  if (fraction === 1 || !Number.isSafeInteger(sequence)) throw Error('Invalid debris feed')
   const headworks = readWorksSnapshot(physics.headworks)
   if (headworks && !profile) throw new Error('Missing hydraulic discharge profile')
   const floodMemory = readFlood(physics.floodMemory)
@@ -766,6 +833,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.transit.restore(profile)
   sim.works.restore(settings.worksEnabled ? headworks : undefined, sim.transit.profile)
   sim.airMotion.restore(airMotion)
+  Object.assign(sim.debrisFeed, { fraction, sequence })
   if (floor && settings.hardFloor) {
     floor.field.configure(settings)
     sim.restoreFloor(floor.field, floor.seed, floor.outlet, floor.rain, floor.pour)

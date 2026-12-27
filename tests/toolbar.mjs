@@ -53,8 +53,8 @@ async function launch(browser) {
 /** Gives a part of the suite its own page with the toolbar on it. Unless it is
  * `bare`, the page is as the first part leaves it, with the entire window tree
  * of the app and the instruments loaded. */
-const bench = (check, { bare = false } = {}) => async (browser) => {
-  const page = await browser.newPage({ viewport: { width: 820, height: 556 } })
+const bench = (check, { bare = false, hasTouch = false } = {}) => async (browser) => {
+  const page = await browser.newPage({ hasTouch, viewport: { width: 820, height: 556 } })
   // The background run shares a small CPU set. Capturing overlapping
   // instrument windows also composites their translucent glass and the scene.
   page.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 4000)
@@ -102,6 +102,40 @@ async function showWindows(fixture, page) {
   })
 }
 
+// The fixture has no GPU. Set the two compositor flags directly so we
+// can check the CSS for a single open window as well as an overlap.
+const windowTitles = bench(async (fixture, page) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await fixture.evaluate(async el => {
+    await el.showStudio('mixer')
+    el.shadowRoot.querySelector('studio-glass').setAttribute('active', '')
+  })
+  const mixer = fixture.locator('studio-window#mixer')
+  const bar = mixer.locator('section.glass > header').first()
+  const color = () => bar.evaluate(el => getComputedStyle(el).backgroundColor)
+  const glass = fixture.locator('studio-glass')
+  assert.ok(await bar.isVisible())
+  assert.match(await color(), /^rgb\(/, 'the toolbar must not show through a single phone title')
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+  })
+  assert.ok(await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches))
+  assert.match(await color(), /^rgb\(/)
+  await session.send('Emulation.setEmulatedMedia', { features: [] })
+  await session.detach()
+  await glass.evaluate(el => el.setAttribute('layered', ''))
+  assert.match(await color(), /^rgb\(/, 'the title stays solid with another window underneath')
+  await mixer.evaluate(el => el.style.setProperty('--desk-bar', '#234567'))
+  assert.equal(await color(), 'rgb(35, 69, 103)', 'a desktop skin still sets its own title color')
+  await mixer.evaluate(el => el.style.removeProperty('--desk-bar'))
+  await glass.evaluate(el => el.removeAttribute('layered'))
+  await page.setViewportSize({ width: 844, height: 390 })
+  assert.match(await color(), /^rgb\(/, 'the title stays solid in landscape')
+  await page.setViewportSize({ width: 1420, height: 810 })
+  assert.equal(await color(), 'rgba(0, 0, 0, 0)', 'a single wide window keeps the scene visible')
+}, { hasTouch: true })
+
 const header = bench(async (fixture, page) => {
   const failures = []
   let shortest = Infinity
@@ -136,7 +170,7 @@ const header = bench(async (fixture, page) => {
   await fixture.evaluate(el => el.setTour('idle'))
   await page.setViewportSize({width:1440,height:820})
   const source = fixture.getByRole('link', {name:'WaterfallSim source on GitHub'})
-  assert.equal(await source.innerText(), 'WɐtèrfɐllSim')
+  assert.equal(await source.innerText(), 'WɐtérfɐllSim')
   assert.equal(await source.locator('img').evaluate(img => img.complete && img.naturalWidth > 0),true)
   await page.screenshot({path:'.cache/brand-head.png',clip:{x:0,y:0,width:1440,height:85}})
   await fixture.evaluate(el=>el.help())
@@ -155,7 +189,10 @@ const header = bench(async (fixture, page) => {
     await credits.getByText('Nuknuk X. Lollersons').waitFor()
     assert.equal(await credits.locator('dt').count(),11)
     assert.deepEqual(await credits.locator('aside a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
-      ['./LICENSE.txt','./THIRD-PARTY-NOTICES.txt'])
+      ['https://www.legowelt.org/samples/', './LICENSE.txt', './THIRD-PARTY-NOTICES.txt'])
+    const samples = credits.getByRole('link', { name: 'Legowelt', exact: true })
+    assert.equal(await samples.getAttribute('target'), '_blank')
+    assert.match(await samples.getAttribute('rel'), /\bnoopener\b/)
     const seal = credits.getByRole('img',{name:'The Waterfall Co.',exact:true})
     assert.ok(await seal.isVisible())
     assert.equal(await fixture.locator('company-seal').count(),1)
@@ -183,11 +220,15 @@ const header = bench(async (fixture, page) => {
   console.log(widths.length * 4, 'toolbar layouts passed, shortest title', shortest)
 }, { bare: true })
 
+const bindings = bench(async (fixture, page) => {
+  await (await import('./bindings-device.mjs')).checkBindings(fixture, page)
+})
+
 const desktop = bench(async (fixture, page) => {
   await (await import('./desktop-ink.mjs')).inspectDesktopInk(fixture, page)
   await (await import('./display-appearance.mjs')).checkDisplay(fixture,page)
   await (await import('./performance-panel.mjs')).checkPerformancePanel(fixture,page)
-  await (await import('./input-window.mjs')).checkInputWindow(fixture,page)
+  await checkInputWindow(fixture,page)
 })
 
 // Scene changes replace the active preset. Keep them on their own page.
@@ -205,6 +246,9 @@ const previews = bench(async (fixture, page) => {
 
 const { apps, checkAppMenu, checkAppWindows } = await import('./app-windows.mjs')
 const appMenu = bench(checkAppMenu)
+const appFolders = bench(async fixture => (await import('./app-launcher.mjs')).checkAppFolders(fixture))
+const presetManager = bench(async (fixture, page) => (await import('./app-launcher.mjs')).checkPresetManager(fixture, page))
+const customFolders = bench(async (fixture, page) => (await import('./app-launcher.mjs')).checkCustomFolders(fixture, page))
 const appWindows = Object.fromEntries(inGroups(Object.entries(apps), 12).map((some) =>
   [`windows from ${some[0][0]} to ${some.at(-1)[0]}`, bench((fixture, page) => checkAppWindows(fixture, page, some))]))
 
@@ -237,17 +281,29 @@ const tinselFit = bench(async (fixture, page) => {
   await (await import('./tinsel-fit.mjs')).checkTinselFit(fixture, page)
 })
 
-const { checkVolumePlayback } = await import('./volume-panel.mjs')
-const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
-  'master volume during ' + mode, bench((fixture, page) => checkVolumePlayback(fixture, page, mode)),
-]))
-// Run just the Web Audio regressions with node tests/toolbar.mjs --volume.
-const sharing = process.argv.includes('--volume') ? undefined : await (await import('./sharing-window.mjs')).sharingChecks()
-await runParts(!sharing ? { alone: playback } : {
-  // Listen to each live audio graph in isolation.
-  alone: { ...sharing.sound, ...playback },
-  sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, handoffs, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
-    launch, ...sharing.others, header, pullouts, toolFit, previews,
-  },
-})
+const { checkClickMapping, checkInputWindow, checkMixerMapping } = await import('./input-window.mjs')
+const clickMapping = bench(checkClickMapping, { hasTouch:true })
+const mixerMapping = bench(checkMixerMapping)
+if (process.argv.includes('--window-titles')) {
+  await runParts({ alone: { windowTitles } })
+} else if (process.argv.includes('--sidechain')) {
+  await runParts({alone:{clickMapping, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
+} else {
+  const { checkInstrumentMaster, checkStreamInstruments, checkStreamMeters, checkVolumePlayback } = await import('./volume-panel.mjs')
+  const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
+    'master volume during ' + mode, bench((fixture, page) => checkVolumePlayback(fixture, page, mode)),
+  ]))
+  playback['instrument switches respect master silence'] = bench(checkInstrumentMaster)
+  playback['instrument controls follow separate stream volume'] = bench(checkStreamInstruments)
+  playback['instrument readouts follow separate stream volume'] = bench(checkStreamMeters)
+  // Run just the Web Audio regressions with node tests/toolbar.mjs --volume.
+  const sharing = process.argv.includes('--volume') ? undefined : await (await import('./sharing-window.mjs')).sharingChecks()
+  await runParts(!sharing ? { alone: playback } : {
+    // Listen to each live audio graph in isolation.
+    alone: { ...sharing.sound, ...playback },
+    sideBySide: {
+      ...(!toolsOnly && { ...appWindows, bindings, desktop, clickMapping, mixerMapping, handoffs, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+      launch, ...sharing.others, header, windowTitles, pullouts, toolFit, previews,
+    },
+  })
+}

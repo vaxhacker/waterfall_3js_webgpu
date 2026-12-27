@@ -20,6 +20,7 @@ import {
   type FrameSample,
 } from '../sim/benchmark'
 import './device-limits'
+import type { DeviceLimitsPanel } from './device-limits'
 import './audio-status'
 import type { RayMode } from '../sim/water-rays'
 import type { DeviceLimits } from '../sim/device-budget'
@@ -77,6 +78,7 @@ export class ScorePanel extends LitElement {
   private moving = false
   private lastMode: Course = '1080p Ultra'
   private priorAudio = false
+  private get comparing() { return !!this.lab?.detailComparison }
   private get dialog() {
     return this.renderRoot.querySelector('dialog')
   }
@@ -137,6 +139,20 @@ export class ScorePanel extends LitElement {
     this.changeView(view)
     this.requestUpdate()
   }
+  async openCinematic() {
+    this.open()
+    await this.updateComplete
+    this.renderRoot.querySelector<DeviceLimitsPanel>('device-limits')?.focusCinematic()
+  }
+  private compare(before?: boolean, lightOnly = this.lab.detailComparison?.lightOnly ?? false) {
+    this.lab.detailComparison = before === undefined ? undefined : { before, lightOnly }
+    this.lab.invalidate()
+    this.requestUpdate()
+    void this.updateComplete.then(() => {
+      if (this.comparing) this.renderRoot.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus()
+      else if (this.dialog?.open) this.renderRoot.querySelector<DeviceLimitsPanel>('device-limits')?.focusCinematic()
+    })
+  }
   private changeView(view: View) {
     this.view = view
     if (view === 'Benchmark' && !this.permitted(this.mode)) this.mode = 'Quick check'
@@ -151,7 +167,14 @@ export class ScorePanel extends LitElement {
     }
   }
   private closed() {
+    if (this.comparing) this.compare()
     this.syncMonitor()
+    this.requestUpdate()
+  }
+  get widgetBox() { return this.renderRoot.querySelector<HTMLElement>('.monitor') }
+  private position?: { x: number; y: number }
+  placeWidget(position: { x: number; y: number }) {
+    this.position = position
     this.requestUpdate()
   }
   showWidget() {
@@ -173,6 +196,7 @@ export class ScorePanel extends LitElement {
     }, 240)
   }
   override disconnectedCallback() {
+    if (this.comparing) this.compare()
     clearInterval(this.tick)
     document.removeEventListener('visibilitychange', this.visibility)
     if (this.running) this.stop('Run canceled')
@@ -400,9 +424,26 @@ export class ScorePanel extends LitElement {
   private graphics() {
     const { fit, budget, dimensions, sim, pacer, settings } = this.lab
     return html`<device-limits
+      ?data-cinematic=${this.lab.geometry.options.enabled && !!this.lab.geometry.options.cinematic}
       .limits=${budget.limits}
       .geometry=${this.lab.geometry.options}
       .geometrySaved=${this.lab.geometrySaved}
+      .surfaceStatus=${this.lab.surfaceStatus}
+      .sheetSize=${this.lab.sheetSize}
+      .liveQuality=${budget.render(settings).quality}
+      .lightAvailable=${settings.model === 'Physical' &&
+        (settings.look === 'Photorealistic' || settings.look === 'Ultra photorealistic')}
+      .reduced=${this.lab.geometry.reduced}
+      .dense=${this.lab.geometry.scale().cinematic?.denseWater}
+      @compare-detail=${() => this.compare(true, false)}
+      @compare-light=${() => this.compare(true, true)}
+      @cinematic-shot=${() => this.dialog?.close()}
+      @use-ultra=${() => {
+        if (this.lab.recordSize) return
+        if (budget.limits.quality !== 'Ultra') this.lab.setLimits({ ...budget.limits, quality: 'Ultra' })
+        if (settings.quality !== 'Ultra') emit(this, 'tune', { quality: 'Ultra' })
+        this.requestUpdate()
+      }}
       @geometry-change=${(e: CustomEvent<import('../sim/geometry-detail').GeometryOptions>) => {
         this.lab.setGeometry(e.detail)
         this.requestUpdate()
@@ -478,9 +519,12 @@ export class ScorePanel extends LitElement {
   }
   private overlay() {
     const governor = this.lab.governor
-    return html`<article class="monitor glass">
+    const position = this.position
+    const style = position ? `bottom:auto;left:calc(8px + ${position.x} * (100vw - 16px));top:calc(8px + ${position.y} * (100dvh - 16px));transform:translate(${-100 * position.x}%,${-100 * position.y}%)` : ''
+    return html`<article class="monitor glass" style=${style}>
       <header>
         <span>${this.current}</span>
+        ${action('layers', 'Presets for Widget', () => emit(this, 'manage-presets', 'widget'))}
         ${action('close', 'Hide performance monitor', this.watch)}
       </header>
       ${this.readings()}
@@ -572,9 +616,10 @@ export class ScorePanel extends LitElement {
   protected override render() {
     if (!this.lab) return nothing
     const open = this.dialog?.open
+    const light = this.lab.detailComparison?.lightOnly
     return html`
       ${this.monitor && !this.running && !this.concealed && !open ? this.overlay() : nothing}
-      <dialog class=${this.running ? 'glass run' : 'glass'} aria-label="Performance"
+      <dialog class=${this.running ? 'glass run' : this.comparing ? 'glass compare' : 'glass'} aria-label="Performance"
         @close=${this.closed}
         @cancel=${(e: Event) => {
           if (this.running) {
@@ -585,6 +630,14 @@ export class ScorePanel extends LitElement {
         ${
           this.running
             ? this.progressView()
+            : this.comparing ? html`
+              <button class="command" aria-pressed=${String(this.lab.comparingBefore)} @click=${() => this.compare(true)}>
+                ${light ? 'Light 0%' : 'Before'}
+              </button>
+              <button class="command" aria-pressed=${String(!this.lab.comparingBefore)} @click=${() => this.compare(false)}>
+                ${light ? `Light ${this.lab.geometry.options.cinematic?.light}%` : 'After'}
+              </button>
+              <button class="command" @click=${() => this.compare()}>Done</button>`
             : html`
           <header>
             <h2 class="handle" ${this.stripes}>Performance</h2>

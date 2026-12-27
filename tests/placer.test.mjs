@@ -278,8 +278,15 @@ test('the renderer uploads custom roots on the next draw, suppresses removed roo
   } finally { renderer.destroy(); output.destroy(); maps.destroy() }
 })
 
-for (const index of [0,1,3,7,12,19,35,78,123,205,247,330]) {
-  test(`SPHERES map agrees with committed coordinates at 81 points in ${m.presets[index].name}`, () => {
+// Keep both sets of placement cases when the gallery is reordered.
+for (const name of [
+  'Hidden Sanctuary', 'The Melt Line', 'Palm Spring', 'Golden Hour', 'Silver Meadow', 'Macaw Crossing',
+  'First Snow', 'Paper Canyon', 'A Fire in the Snow', 'Storm Organ', 'Fish in the Monitor', 'Rose Plotter',
+  'The Choir below the Dam', 'The White Causeway', 'A Room for Noon', 'Two Little Pines', 'Liquid Negative', 'Green Counterpoint',
+]) {
+  test(`SPHERES map agrees with committed coordinates at 81 points in ${name}`, () => {
+    const index = m.presetIndex(name)
+    assert.ok(index >= 0, name)
     const s = { ...m.preset(index), orbCount: 1, orbAnchor: 0, orbRadius: .42, orbLead: 1, orbY: 2 }
     const board = p.sphereBoard(s, simulation(m.landscapes.read(s).terrain), 'Follow')
     let valid = 0

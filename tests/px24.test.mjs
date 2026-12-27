@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export * from './src/sim/px24'
+    export * from './src/sim/px24-presets'
+    export { defaults, controls, preset } from './src/sim/settings'
+    export { advanceLive, modulate, renderSettings, retune } from './src/sim/modulation'
+    export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
+    export { structureChanges, resetScene } from './src/sim/scene-changes'
+    export { findApps } from './src/ui/app-directory'
+  ` },
+  platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
+  loader: { '.bin': 'binary', '.svg': 'empty', '.css': 'empty', '.webp': 'empty', '.wgsl': 'empty' },
+})
+const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+function scene() {
+  const px24 = m.initialPattern()
+  px24.on = true
+  for (const lane of px24.lanes) Object.assign(lane, { low: 0, high: 100, glide: 0 })
+  return { ...m.defaults, audioTempo: 120, px24 }
+}
+
+test('PX-24 is in Rhythm and does nothing before Run', () => {
+  assert.ok(m.findApps('px24').ids.includes('px24'))
+  const s = { ...m.defaults, px24: m.initialPattern() }
+  assert.equal(m.modulate(s, 2), s)
+  assert.equal(m.validateSettings(s).px24.on, false)
+})
+
+test('all eight programs round-trip, keep transport and mutes, and start their visual lanes smooth', () => {
+  const p = { ...m.initialPattern(), on: true, sync: true, start: 1.25, offset: 4 }
+  p.lanes[1].muted = true
+  assert.equal(m.px24Presets.length, 8)
+  assert.equal(new Set(m.px24Presets.map(item => item.name)).size, 8)
+  for (const program of m.px24Presets) {
+    const loaded = m.loadProgram(p, program)
+    assert.equal(loaded.lanes.length, 2)
+    assert.ok(loaded.lanes.every(lane => lane.values.length === 24))
+    const saved = m.readPattern(loaded)
+    assert.deepEqual(saved, loaded)
+    assert.deepEqual([saved.on, saved.sync, saved.start, saved.offset], [true, true, 1.25, 4])
+    assert.equal(saved.lanes[1].muted, true)
+    assert.deepEqual(m.px24Presets.filter(item => m.matchesProgram(saved, item)), [program])
+    for (const lane of saved.lanes) {
+      if (!lane.key.startsWith('audio')) assert.equal(lane.glide, 100)
+    }
+    loaded.lanes[0].values[0] = (loaded.lanes[0].values[0] + 1) % 101
+    assert.equal(m.matchesProgram(loaded, program), false)
+    assert.deepEqual(m.loadProgram(loaded, p), p)
+  }
+})
+
+test('audio and picture share a downbeat, wrap independently and release to the scene', () => {
+  const s = scene(), before = s.audioRoar
+  s.px24.lanes[0].length = 3
+  const live = m.modulate(s, 3 / 8)
+  assert.equal(live.audioRoar, 96)
+  assert.equal(live.mist, 60)
+  assert.equal(s.audioRoar, before)
+  assert.equal(m.renderSettings(s, { time: 9, signalTime: 3 / 8 }).mist, 60)
+  assert.equal(m.modulate(s, 24 / 8).mist, 14)
+  const hand = { value: 0, held: () => new Map([['mist', { valueIn: () => 77 }]]) }
+  assert.equal(m.modulate(s, 0, hand).mist, 77)
+  s.px24.lanes[0].muted = true
+  assert.equal(m.modulate(s, 0).audioRoar, before)
+  s.px24.on = false
+  assert.equal(m.modulate(s, 0), s)
+})
+
+test('swing preserves pairs, glide crosses the seam and tempo edits keep phase', () => {
+  const s = scene(), p = s.px24
+  p.swing = 50
+  assert.equal(m.position(p, 120, 1.5 / 8), 1)
+  assert.equal(m.position(p, 120, 2 / 8), 2)
+  const lane = { ...p.lanes[0], length: 2, glide: 100, low: 100, high: 0 }
+  assert.equal(m.valueAt(lane, 2.5), 31)
+  const t = 901.25
+  const faster = m.retune(s, { ...s, audioTempo: 160 }, t)
+  assert.equal(m.position(faster.px24, 160, t), m.position(p, 120, t))
+  assert.equal(m.position(faster.px24, 160, t + 3 / 16), m.position(p, 120, t) + 2)
+})
+
+test('visual glide bridges large jumps and loop returns without changing saved cuts', () => {
+  const p = m.initialPattern()
+  assert.deepEqual(p.lanes.map(lane => lane.glide), [12, 100])
+  const lane = p.lanes[1]
+  Object.assign(lane, { key: 'vtChroma', low: 0, high: 200, length: 2 })
+  lane.values[0] = 0
+  lane.values[1] = 100
+  const sample = t => m.valueAt(lane, m.position(p, 120, t))
+  assert.deepEqual([0, 1, 2, 3, 4].map(i => sample(i / 16)), [200, 100, 0, 100, 200])
+  assert.equal(sample(.25 - 1e-6), sample(.25))
+  lane.glide = 0
+  assert.equal(m.readPattern(p).lanes[1].glide, 0)
+  assert.equal(sample(.25), 0)
+})
+
+test('physics samples a pattern without LFO routes and stops while paused', () => {
+  const values = []
+  const sim = { time: 0, signalTime: .1, paused: false,
+    advance(dt, frame) { this.signalTime += dt; values.push(frame.mist); return 1 } }
+  m.advanceLive(sim, .07, scene())
+  assert.deepEqual([...new Set(values)], [14, 26])
+  sim.paused = true
+  assert.equal(m.advanceLive(sim, .07, scene()), 0)
+})
+
+test('old files stay off, scene patches round-trip and malformed patterns are rejected', () => {
+  const { px24, ...old } = scene()
+  assert.equal(m.validateSettings(old).px24, null)
+  const original = m.preset(0), edited = { ...original, px24 }
+  const patch = JSON.parse(JSON.stringify(m.presetPatch(0, edited)))
+  const loaded = m.validateSettings(m.restorePatch(0, patch, () => Error('invalid')))
+  assert.deepEqual(loaded.px24, px24)
+  assert.ok(m.structureChanges(original, loaded).some(x => x.includes('PX-24')))
+  assert.equal(m.resetScene(original, edited).px24, null)
+  for (const bad of [{ length: 0 }, { values: [] }, { key: 'mist' }, { key: 'terrainSeed' },
+    { key: 'rateA' }, { key: 'audioLevel' }, { key: '__proto__' }, { glide: NaN }, { low: -1 }]) {
+    const copy = structuredClone(px24)
+    Object.assign(copy.lanes[0], bad)
+    assert.throws(() => m.readPattern(copy), /PX-24/)
+  }
+})
+
+test('four-track preview saves import A and B only and leave the original untouched', () => {
+  const p = m.initialPattern()
+  const extra = m.px24Presets.find(item => item.name === 'Glass Rain').lanes
+  const legacy = { ...p, on: true, lanes: [...p.lanes, ...extra] }
+  const loaded = m.readPattern(legacy)
+  assert.deepEqual(loaded, { ...p, on: true })
+  assert.equal(legacy.lanes.length, 4)
+  const live = m.modulate({ ...m.defaults, px24: loaded }, .125)
+  for (const lane of extra) assert.equal(live[lane.key], m.defaults[lane.key])
+  for (const length of [0, 1, 3, 5]) {
+    assert.throws(() => m.readPattern({ ...legacy, lanes: Array.from({ length }, (_, i) => legacy.lanes[i]) }), /PX-24/)
+  }
+  const bad = structuredClone(legacy)
+  bad.lanes[3].key = 'audioPitch'
+  assert.throws(() => m.readPattern(bad), /PX-24/)
+})
+
+test('Sync follows the audio playhead and works with a silent scene', () => {
+  const s = scene()
+  s.px24.sync = true
+  const detector = { value: 0, readTick: () => 4 }
+  assert.equal(m.modulate(s, 0, detector).mist, 75)
+  assert.equal(m.modulate(s, .5).mist, 75)
+  s.px24.division = 2
+  assert.equal(m.modulate(s, 0, detector).mist, 44)
+})
+
+test('a lane takes over a video effect until muted, leaving other mappings intact', () => {
+  const s = scene()
+  const lane = s.px24.lanes[1]
+  Object.assign(lane, { key: 'vtMosaic', values: Array(24).fill(37) })
+  const mapped = { ...s, routes: { vtMosaic: 1 }, shapeA: 'Square', depthA: 20 }
+  assert.equal(m.modulate(mapped, 0).vtMosaic, 37)
+  lane.muted = true
+  assert.equal(m.modulate(mapped, 0).vtMosaic, 20)
+})
+
+test('mapping and scene import accept processing parameters and refuse notes and triggers', () => {
+  for (const key of ['audioCutoff', 'audioMixFallsPan', 'audioSynthTone', 'audioEcho', 'audioRoom',
+    'audioSpray', 'vtFeedback', 'vtChroma', 'mist', 'exposure']) assert.ok(m.target(key), key)
+  for (const key of ['audioRoot', 'audioPitch', 'audioDetune', 'audioSynthTune', 'audioSynthPattern',
+    'audioSynthLength', 'audioSteelNote', 'audioSankyokuString', 'audioSteelStrike', 'audioDidgeridooStrike',
+    'audioSankyokuStrike', 'audioPanFordStrike', 'audioTempo', 'audioLevel', 'macro1', 'tempo', 'depthA']) {
+    const [, low, high] = m.controls[key]
+    const p = m.initialPattern()
+    Object.assign(p.lanes[0], { key, low, high })
+    assert.equal(m.target(key), false, key)
+    assert.throws(() => m.readPattern(p), /PX-24/, key)
+  }
+})

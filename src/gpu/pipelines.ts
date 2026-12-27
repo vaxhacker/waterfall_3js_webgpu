@@ -1,3 +1,4 @@
+import videoRack from './video-rack.wgsl'
 import { altarShader } from './altar-shader'
 import localRay from './local-ray.wgsl'
 import dripsShader from './drips.wgsl'
@@ -11,6 +12,7 @@ import checkerShader from './checker.wgsl'
 import breakfast from './breakfast.wgsl'
 import motes from './motes.wgsl'
 import mistShader from './mist.wgsl'
+import sprayLightShader from './spray-light.wgsl'
 import boilFalls from './boil-falls.wgsl'
 import boilFog from './boil-fog.wgsl'
 import { mistPlan, type MistPlan } from './mist'
@@ -102,8 +104,10 @@ import foamState from './foam-state.wgsl'
 import plungeShader from './plunge.wgsl'
 import channel from './channel.wgsl'
 import millShader from './mill.wgsl'
+import mineralShader from './minerals.wgsl'
 import pyramidShader from './pyramids.wgsl'
 import scene from './scene.wgsl'
+import bankLightShader from './bank-lightmap.wgsl'
 import falls from './falls.wgsl'
 import rockSprayShader from './rock-spray.wgsl'
 import rockWaterShader from './rock-water.wgsl'
@@ -112,6 +116,7 @@ import rockProfileShader from './rock-profile.wgsl'
 import slideStoneShader from './slide-stone.wgsl'
 import slideWaterShader from './slide-water.wgsl'
 import duck from './duck.wgsl'
+import debris from './debris.wgsl'
 import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
 import botany from './botany.wgsl'
@@ -250,12 +255,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   // Grading has eight inputs in group 1. Avoid filling all sixteen
   // fragment texture slots with unrelated geometry and surface maps.
   const postFrame = layoutFor(device, [...view, ...sunlight, texture(9), texture(10)])
-  const skyFrame = layoutFor(device, [...view, atlas, texture(8), texture(9)])
+  // Only the sky samples the panorama. Share its group across the main
+  // view, the mirror and the probe faces, leaving four slots free on land.
+  const panorama = layoutFor(device, [texture(8)])
+  const skyFrame = layoutFor(device, [...view, atlas, texture(9)])
   const sceneFrame: GPUBindGroupLayoutEntry[] = [
     ...view,
     ...sunlight,
     storage(5),
-    texture(8),
     texture(9),
     texture(10),
     texture(11),
@@ -269,12 +276,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   const globals = layoutFor(device, sceneFrame)
   const poolFrame = layoutFor(device, sceneFrame.filter(poolFrameBinding))
   const probeInputs = layoutFor(device, [storage(0), texture(2, true), storage(5)])
-  // Keep the museum texture on the bank pass. The pool and grading
+  // Banks and scans share the optional geology texture. The pool and grading
   // pipelines retain four spare fragment slots on a minimum device.
   const bankPhase = layoutFor(device, [
     { binding: 0, visibility: F, buffer: {} },
+    texture(13),
     { ...atlas, binding: 14 },
     { ...atlas, binding: 15 },
+    { ...atlas, binding: 16 },
   ])
   const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4), storage(5), texture(6, true),
     { ...storage(7), visibility: F },
@@ -296,7 +305,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     {binding:2,visibility:F,texture:{viewDimension:'cube'}},
   ])
   const bright = layoutFor(device, [texture(0), texture(5), texture(6), texture(7)])
-  const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
+  const finish = layoutFor(device, [texture(0, false, F | V), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
   // One bed of poppies: its settings and the look of each kind.
   const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const mossFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }])
@@ -319,17 +328,17 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   const xmasFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
-    new ShaderSource(device, label, common, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
+    new ShaderSource(device, label, common, sprayLightShader, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
-      pyramidShader,
+      bankLightShader, pyramidShader,
       bambooShader,
-      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, snowLight, scene, treeRootShader, shiftShader,
+      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, mineralShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, snowLight, scene, treeRootShader, shiftShader,
       birdShader,
     ],
     env = shader('Landscape', ...landscape),
     cascade = [
-      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, surgeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, palmShader, firShader, marine, motes, practicals, lavaFire, lavaBlaze,
+      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, surgeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, debris, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, palmShader, firShader, marine, motes, practicals, lavaFire, lavaBlaze,
     ],
     drops = shader('Cascade', ...cascade)
   // Later functions replace earlier ones of the same name.
@@ -474,7 +483,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     return christmas
   }
   const surface = shader('Refraction', landingShader, foamState, foamDetail, foamLace, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, poolPaths, pool),
-    grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
+    grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post, videoRack)
   // The base frame and the optional second group completely describe
   // layout compatibility. Effects with the same inputs can share it.
   const layouts = new Map<GPUBindGroupLayout, Map<GPUBindGroupLayout | undefined, GPUPipelineLayout>>()
@@ -768,6 +777,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     drips: () => sphereDescriptor('dripVS', 'dripFS'),
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:probeInputs}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
+    reflectedColumns: () => descriptor(grade, 'quad', 'reflectedColumnsFS', { extra: poolCover }),
+    addColumns: () => descriptor(grade, 'quad', 'addColumnsFS', { extra: poolCover, transparent: true, glow: true }),
     highlights: () => descriptor(grade, 'quad', 'highlightsFS', { extra: bright }),
     horizontalGlow: () => descriptor(grade, 'quad', 'horizontalGlowFS', { extra: lens }),
     shutter: () => descriptor(grade, 'quad', 'shutterFS', { extra: finish }),
@@ -809,7 +820,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       descriptor(env, 'rockVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
     floodBuilt: () =>
       descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
-    floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write', flooding: true }),
+    floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write', extra: bankPhase, flooding: true }),
     ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
     curtain: () => sheet(drops, 'write'),
     glisten: () => sheet(drops, 'read'),
@@ -851,9 +862,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     struckMistSpray: () => veiledSpray('struck'),
     partedMistSpray: () => veiledSpray('parted'),
     // The placed rocks, the water over them and the water that leaves them.
-    placedStone: () => descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write' }),
+    placedStone: () => descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write', extra: bankPhase }),
     floodPlacedStone: () =>
-      descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write', flooding: true }),
+      descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write', extra: bankPhase, flooding: true }),
     rockSheet: () => descriptor(wetRock(), 'rockSheetVS', 'rockSheetFS', { depth: 'read', transparent: true }),
     rockWater: () =>
       descriptor(wetRock(), 'rockWaterVS', 'rockWaterFS', { scanned: true, transparent: true, depth: 'read' }),
@@ -871,6 +882,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
     crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
+    dataBus: () => descriptor(grade, 'quad', 'dataBusFS', { extra: finish, output: FLOAT }),
+    rescan: () => descriptor(grade, 'rescanVS', 'rescanFS', { extra: finish, strip: true, output: FLOAT }),
+    rack: () => descriptor(grade, 'quad', 'videoRackFS', { extra: finish, output: FLOAT }),
     display: () => descriptor(grade, 'quad', 'display', { extra: finish, output: format }),
     displayHDR: () => descriptor(grade, 'quad', 'display', { extra: finish, output: FLOAT }),
   }
@@ -898,11 +912,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     pool: descriptor(surface, 'poolVS', 'poolFS', { without: initial('pool', 'stain', 'lake'), extra: water }),
     rocks: descriptor(env, 'rockVS', 'rockFS', { without: initial('rocks', ...everyPart), geometry: true, depth: 'write', extra: bankPhase }),
     spray: descriptor(drops, 'sprayVS', 'particleFS', { without: initial('spray'), depth: 'read', transparent: true, extra: airDepth }),
-    sky: descriptor(env, 'quad', 'atmosphere', { without: initial('sky'), depth: 'read' }),
+    sky: descriptor(env, 'quad', 'atmosphere', { without: initial('sky'), depth: 'read', extra: panorama }),
     output: descriptor(grade, 'quad', 'finish', { extra: finish, output: format }),
-    captureSky: descriptor(env, 'quad', 'captureSky', { without: initial('captureSky') }),
-    scanned: descriptor(env, 'scanVS', 'scanFS', { without: initial('scanned'), scanned: true, depth: 'write' }),
-    filterSky: descriptor(env, 'quad', 'filterSky'),
+    captureSky: descriptor(env, 'quad', 'captureSky', { without: initial('captureSky'), extra: panorama }),
+    scanned: descriptor(env, 'scanVS', 'scanFS', { without: initial('scanned'), scanned: true, depth: 'write', extra: bankPhase }),
+    filterSky: descriptor(env, 'quad', 'filterSky', { extra: panorama }),
     bloom: descriptor(grade, 'quad', 'bloomFS', { extra: poolCover }),
   }
   /** The same pass with a part of its shaders that it is usually compiled without. */
@@ -1007,6 +1021,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     get rayLight() {
       return effect('rayLight')
     },
+    get reflectedColumns() { return effect('reflectedColumns') },
+    get addColumns() { return effect('addColumns') },
     get highlights() {
       return effect('highlights')
     },
@@ -1213,6 +1229,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     probeInputs,
     postFrame,
     skyFrame,
+    panorama,
     bankPhase,
     water,
     lens,
@@ -1420,6 +1437,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     get crown() {
       return effect('crown')
     },
+    get dataBus() { return effect('dataBus') },
+    get rack() { return effect('rack') },
+    get rescan() { return effect('rescan') },
     get display() {
       return effect('display')
     },

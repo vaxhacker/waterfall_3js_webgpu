@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { checkMusicResponse, checkMusicLevels } from './music-response.mjs'
 import { checkDetector, checkFile, checkInputWorkflow } from './sidechain-browser.mjs'
@@ -42,14 +42,6 @@ export async function checkTabInput() {
         sensor.addEventListener('get-chain', ({detail})=>detail(c))
         sensor.addEventListener('tune', ({detail})=>window.externalEdit(detail))
         sensor.settings = settings
-        panel.addEventListener('open-input', ({detail})=>{
-          document.body.append(sensor)
-          sensor.openTarget(detail.target)
-        })
-        panel.addEventListener('open-apps', ({detail})=>{
-          document.body.append(sensor)
-          sensor.reveal(detail)
-        })
         window.externalEdit = detail => { sensor.settings = panel.settings = settings = { ...settings, ...detail } }
         panel.addEventListener('tune', ({ detail }) => {
           window.changes.push(Object.keys(detail))
@@ -64,7 +56,7 @@ export async function checkTabInput() {
     write: false,
     target: 'es2022',
   })
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
     const page = await browser.newPage({ viewport: { width: 480, height: 800 } })
     const errors = []
@@ -148,6 +140,10 @@ export async function checkTabInput() {
     await page.addScriptTag({ content: outputFiles[0].text })
     const side = page.locator('side-chain')
     const sensor = page.locator('sensor-studio')
+    const openWater = () => page.evaluate(async () => {
+      document.body.append(window.sensor)
+      await window.sensor.reveal('senseFalls')
+    })
     const sensorButton = name => sensor.getByRole('button', {name,exact:true})
     const closeSensor = () => sensor.evaluate(el => el.remove())
     const button = (name) => side.getByRole('button', { name, exact: true })
@@ -263,12 +259,12 @@ export async function checkTabInput() {
       assert.equal(state.live, 0)
     }
     await request('delay')
-    await button('Water pickup · Sens0R ↗').click()
+    await openWater()
     assert.ok(await sensorButton('Connect Water').isDisabled())
     assert.equal(await page.evaluate(() => window.source.pending),'Tab')
     await closeSensor()
     await button('Cancel request').click()
-    await button('Water pickup · Sens0R ↗').click()
+    await openWater()
     await sensorButton('Connect Water').click()
     await closeSensor()
     await page.evaluate(() => {
@@ -282,6 +278,11 @@ export async function checkTabInput() {
     assert.equal(state.mode, 'Water')
     assert.equal(await page.evaluate(() => [...window.panel.renderRoot.querySelector('#targets').childNodes]
       .filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.data.trim()).join('')), '')
+    const matrix = side.locator('input-targets[matrix]')
+    assert.equal(await matrix.count(), 1)
+    await matrix.getByRole('button',{name:'Map Water mix',exact:true}).waitFor()
+    assert.equal(await matrix.locator('select, input[type=search]').count(), 0)
+    assert.equal(await matrix.locator('[data-edit="spray"]').count(), 1)
     assert.equal(state.live, 0)
     assert.equal((await report()).mic.length, 0)
     await button('Disconnect input').click()
@@ -295,6 +296,7 @@ export async function checkTabInput() {
     await button('Connect mic').press('Enter')
     await page.waitForFunction(() => window.source.mode === 'Mic' && window.source.level > 0)
     assert.equal(await button('Test input').isVisible(), true)
+    await matrix.getByRole('button',{name:'Map Mic level',exact:true}).waitFor()
     assert.equal((await report()).mic[0].audio.deviceId.exact, 'loop')
     assert.equal(await select.inputValue(), 'loop')
     await page.evaluate(() => {
@@ -319,7 +321,7 @@ export async function checkTabInput() {
     await page.waitForFunction(() => window.source.mode === 'Tab' && window.source.level > 0)
     assert.equal((await status()).live,1)
     const afterAudio = await settings()
-    await button('Water pickup · Sens0R ↗').click()
+    await openWater()
     await sensor.getByText(/disconnects Tab input/).waitFor()
     assert.equal((await status()).audio,'live')
     assert.equal(await settings(),afterAudio)
@@ -334,6 +336,7 @@ export async function checkTabInput() {
     assert.deepEqual(JSON.parse(await settings()).routes,JSON.parse(beforeContact).routes)
     await sensorButton('Undo Impact preset').press('Enter')
     assert.equal(await settings(),beforeContact)
+    await sensor.getByRole('tab',{name:'Signals'}).click()
     await sensorButton('Rain').click()
     await sensorButton('Trigger').press('Enter')
     await sensorButton('Map Rain trigger').waitFor()
@@ -342,6 +345,8 @@ export async function checkTabInput() {
     const edited = await settings()
     assert.notEqual(edited, afterAudio)
     await sensor.screenshot({path:'.cache/sensor-external.png'})
+    assert.equal(await sensorButton('Replace Tab with Water').count(),0)
+    await sensor.getByRole('tab',{name:'Water pickup'}).click()
     await sensorButton('Replace Tab with Water').press('Enter')
     await page.waitForFunction(() => window.source.mode === 'Water' && window.lastAudio.readyState === 'ended')
     assert.equal((await status()).live,0)

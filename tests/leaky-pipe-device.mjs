@@ -68,6 +68,20 @@ export async function checkLeakyPipe(page) {
       const fits = await panel.locator('article').evaluate(el => el.scrollWidth <= el.clientWidth)
       assert.ok(fits, 'Panel fits ' + width)
     }
+    // A quiet listener can play one extra drop without switching the valve to Manual.
+    await view.evaluate(el => { el.settings = { ...el.settings, audioLevel: 0 } })
+    const master = () => view.evaluate(el => el.settings.audioLevel)
+    await key('Drip once').click()
+    assert.equal(await view.evaluate(el => el.notes.length), 2)
+    assert.equal(await pace(), 85)
+    assert.equal(await master(), 0)
+    await key('Close valve').click()
+    assert.equal(await level(), 0)
+    await key('Open valve').click()
+    assert.equal(await level(), volume)
+    assert.equal(await master(), 0)
+    await key('Copper tank').click()
+    assert.equal(await master(), 0)
   } finally {
     await view.evaluate(el => el.remove())
   }

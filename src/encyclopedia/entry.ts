@@ -31,6 +31,8 @@ export const diagrams = {
   columns: 'How basalt splits into columns',
   power: 'Power from a fall',
   year: 'A year of water',
+  reflection: 'The second path to the eye',
+  haze: 'Ten meters of sunlit mist',
 } as const
 export type Diagram = keyof typeof diagrams
 

@@ -19,6 +19,18 @@ Choose **Render → Texture mode → Ultra photorealistic** and set quality to *
 
 The extra shading fades as water freezes or mixes with other liquids. Stained water keeps its own material response. Low quality and other texture modes keep their existing shading. The changes use the current frame and existing passes, so they need no extra render targets or frame history.
 
+## Bamboo at the water’s edge
+
+Open **Bamboo Downpour** with **Ultra photorealistic** selected. Move along the right bank and lower **Lens blur** to see individual leaves. The left column shows the earlier grove in 1.15.0. The right shows the revised grove at the same camera positions. Each crop comes from a 1280 × 720 High frame.
+
+![Matched views of the stalk, leaf tips and branches, before on the left and after on the right](media/bamboo-comparison.webp)
+
+Compare the [wide view from the pool](media/bamboo-grove.webp) and the [compact portrait view](media/bamboo-portrait.webp). Both show the earlier grove on the left.
+
+The [Moso close-up from Bambu Parque](https://www.bambuparquenature.com/product-page/phyllostachys-edulis) guided the raised joints, pale wax above the scar and lengthwise fibers. The [wet golden bamboo leaves from Garmundo](https://www.garmundo.de/collections/bambus-phyllostachys-aurea) guided the arch, the narrow tips and the placement of droplets. [Marek Piwnicki’s grove](https://unsplash.com/photos/a-group-of-tall-bamboo-trees-in-a-forest-1ftVbHWmht0) shows how the joints read in shade. The simulator generates the shapes and surfaces without loading any of those photographs.
+
+Watch the grain as the stalk sways. Each leaf joins its twig at a separate point, so the tips can flutter while their bases stay attached. Compact views keep the same roots and use shading for the joints. In close light the rings still look fairly uniform, and the water beads are surface shading. They do not run down the blade.
+
 ## Archived 1.3 review
 
 **Keep the revised waterfall and the revised vegetation, including the short grass sheath. Spend the next rendering pass on impact with rock.** In Hidden Sanctuary at low flow, the right jet reaches a ledge about 1.4 m above the pool and seems to end there. The left jet hits a ledge at almost 3 m where a cluster of bright grass appears suspended in water. These two contacts explain more of the illusion breaking than the resolution of the water texture.

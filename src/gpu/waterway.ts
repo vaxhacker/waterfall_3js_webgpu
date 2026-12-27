@@ -90,10 +90,30 @@ export function waterway(s: Settings, tri: Triangle) {
   const gate = entry === 'Steel floodgate'
   const finish = ledge ? stone : gate ? dark : edge ? mosaic : concrete
   if (entry === 'Open air') return
+  // A wide block with only two ends bridges a Horseshoe crest in a
+  // straight line. Its rails then stand metres away from the gate. Carry
+  // each course through the same stations as the bars, including the
+  // centre and both banks. Only the outer ends need caps.
+  function across(y: number, z: number, w: number, h: number, d: number, finish: number) {
+    const bottom = y - h / 2, top = y + h / 2, front = z + d / 2, back = z - d / 2
+    const section = (x: number): [Point, Point, Point, Point] =>
+      [[x, bottom, front], [x, top, front], [x, top, back], [x, bottom, back]]
+    let left = section(-w / 2)
+    face(...left, finish)
+    for (let i = -20; i <= 21; i++) {
+      const right = section(i === 21 ? w / 2 : i / 20)
+      for (let j = 0; j < 4; j++) {
+        const next = (j + 1) % 4
+        face(left[j]!, right[j]!, right[next]!, left[next]!, finish)
+      }
+      left = right
+    }
+    face(left[3], left[2], left[1], left[0], finish)
+  }
   // Replacements need their own support under the sheet. Keep the diving
   // face clear of the pool's contact bed and the gallery's side passages.
   if (replace) {
-    block(0, -3.91, -0.71, 3.4, 7.26, 1.33, finish)
+    across(-3.91, -0.71, 3.4, 7.26, 1.33, finish)
     if (s.resortEnabled) for (const side of sides) {
       for (let j = 0; j < 3; j++) {
         const h = 5.9 - j * 1.55
@@ -103,10 +123,10 @@ export function waterway(s: Settings, tri: Triangle) {
       }
     }
   }
-  block(0, -0.23, -0.23, 2.86, 0.31, 0.56, finish)
+  across(-0.23, -0.23, 2.86, 0.31, 0.56, finish)
   if (edge) {
-    block(0, -0.089, -0.04, 3.1, 0.067, 0.25, coping)
-    block(0, -0.158, 0.066, 3, 0.046, 0.06, lamp)
+    across(-0.089, -0.04, 3.1, 0.067, 0.25, coping)
+    across(-0.158, 0.066, 3, 0.046, 0.06, lamp)
   } else if (ledge) {
     for (let i = 0; i < 15; i++) {
       const h = 0.76 + 0.54 * Math.sin(i * 23)
@@ -118,12 +138,12 @@ export function waterway(s: Settings, tri: Triangle) {
       block(side * 1.28, 0.12, 0.08, 0.18, gate ? 3.76 : 1.63, 0.052, gate ? stripe : steel)
     }
     if (gate) {
-      block(0, 1.96, -0.38, 3.31, 0.28, 1.04, steel)
-      block(0, 1.19, -0.22, 2.12, 1.28, 0.23, dark)
+      across(1.96, -0.38, 3.31, 0.28, 1.04, steel)
+      across(1.19, -0.22, 2.12, 1.28, 0.23, dark)
       for (let j = -4; j <= 4; j++) block(j / 5, 1.22, -0.07, 0.045, 1.23, 0.17, steel)
-      block(0, 0.58, -0.04, 2.2, 0.13, 0.15, stripe)
+      across(0.58, -0.04, 2.2, 0.13, 0.15, stripe)
     } else {
-      for (let j = 0; j < 5; j++) block(0, -0.46 - j * 0.34, 0.02 + j * 0.07, 3, 0.16, 0.3, concrete)
+      for (let j = 0; j < 5; j++) across(-0.46 - j * 0.34, 0.02 + j * 0.07, 3, 0.16, 0.3, concrete)
     }
   } else {
     const pipes = entry === 'Drain pipes', arch = entry === 'Roman arch'

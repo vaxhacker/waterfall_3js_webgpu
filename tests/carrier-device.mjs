@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
@@ -193,7 +193,7 @@ export async function checkCarrier(page) {
     await button('Pin Spread').click()
     await button('LFO C · Sweep').click()
     await button('Disconnect').click()
-    await toggleSidechain(button('Sidechain · Overtone'))
+    await checkSidechain(button('Sidechain · Overtone'), 'audioCarrierBlend')
     await button('Edit value · Pitch').click()
     const exact = host.getByLabel('Exact value · Pitch')
     await exact.fill('220.125')
@@ -265,7 +265,6 @@ export async function checkCarrier(page) {
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioCarrierWidth'],
       ['map-lfo', { key: 'audioCarrierSweep', bit: 4 }],
-      ['map-lfo', { key: 'audioCarrierBlend', bit: 16 }],
     ])
     await checkSound(page, patches)
   } finally {

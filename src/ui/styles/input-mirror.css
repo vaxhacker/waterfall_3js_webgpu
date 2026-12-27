@@ -1,0 +1,85 @@
+:host {
+  --mint:#78f1d0;
+  --amber:#ffdb7d;
+  flex:auto;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  background:radial-gradient(#7b9da02b .8px,transparent 1px) 0 0 / 10px 10px;
+  padding:0 2%;
+  min-width:0;
+}
+* { box-sizing:border-box; }
+button { cursor:pointer; margin:0; border-radius:6px; }
+.pad { width:100%; aspect-ratio:900/480; position:relative; }
+.pad svg { display:block; overflow:visible; width:100%; filter:drop-shadow(0 12px 10px #010a0c9c); font-family:Arial,sans-serif; }
+@media (prefers-reduced-motion: no-preference) {
+  .pad .press { transition:transform 45ms ease-out; }
+}
+.pad .pad-hit {
+  position:absolute;
+  transform:translate(-50%,-50%);
+  min-height:0;
+  border:0;
+  padding:0;
+  background:transparent;
+  touch-action:manipulation;
+  border-radius:38%;
+}
+.pad .pad-hit:hover { background:#fffad41f; }
+.pad .pad-hit:focus-visible { background:#7debff70; }
+.keyboard {
+  width:96%;
+  min-width:0;
+  padding:clamp(4px,1cqw,12px);
+  border:4px solid #f7e7bc;
+  border-bottom:8px solid #b5a683;
+  background:#938576;
+  border-radius:12px;
+  box-shadow:0 15px 25px #030e13a8;
+}
+.keyboard div { display:flex; gap:3px; }
+.keyboard div + div { margin-top:4px; }
+.keyboard .keycap {
+  flex:1 1 0;
+  min-width:0;
+  min-height:clamp(26px,4.7cqw,42px);
+  font:bold clamp(10px,1.45cqw,15px)/1 monospace;
+  padding:0;
+  border:1px solid #362d2c;
+  border-bottom-width:5px;
+  box-shadow:inset 1px 2px #ffffff47;
+  color:#f6ecda;
+  background:linear-gradient(#4a494f,#333339);
+  touch-action:manipulation;
+}
+.keyboard :is([data-input="key:w"],[data-input="key:a"],[data-input="key:s"],[data-input="key:d"]) {
+  background:linear-gradient(#ffb076,#ff6748);
+  color:#251d23;
+}
+.keyboard [data-input="key: "] { flex-grow:5; background:#f8df99; color:#261e25; }
+.keyboard [data-input^="key:shift+"] { flex-grow:1.5; }
+.keyboard .keycap:focus-visible { background:#a6e5ff; color:#122529; }
+.keyboard .keycap:hover, .keyboard .keycap[aria-pressed=true] {
+  box-shadow:inset 0 0 0 2px var(--amber);
+}
+.keyboard .keycap[data-live] {
+  background:var(--mint);
+  color:#132824;
+  border-bottom-width:1px;
+  transform:translateY(3px);
+}
+@media (forced-colors: active) {
+  :focus-visible { outline:2px solid Highlight; outline-offset:-2px; }
+}
+@container (width < 780px) {
+  :host { padding:0 3%; }
+  .pad, .keyboard { max-width:460px; }
+  .keyboard { margin:16px auto; }
+}
+@container (width < 545px) {
+  :host { padding:0; }
+}
+@container (width < 340px) {
+  .keyboard div { gap:1px; }
+}

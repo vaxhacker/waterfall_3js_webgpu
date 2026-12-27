@@ -8,6 +8,12 @@ import type { Trunks } from './trunks'
 /** The original width of the pool in metres. Its back edge stays at -POOL / 2 when it grows. */
 export const POOL = 24
 
+// The height field already contains ground and contact caps. Waterway
+// corners use channel coordinates until scene.wgsl places them upstream.
+// Keep those templates out of world-space maps, as in light-grid.wgsl.
+export const fixedObstacle = (material: number) =>
+  material !== 0 && material !== 4 && material !== 5.15625 && material !== 5.1875
+
 const N = 256
 // Local projection towards the viewer and up the cliff at 45 degrees.
 // Both a crown and a vertical wall are single-valued in (x, z-y). Keep

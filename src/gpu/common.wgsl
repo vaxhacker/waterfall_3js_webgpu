@@ -305,7 +305,7 @@ struct Globals {
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
   treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
   bankLight:vec4f, // sky occlusion strength, grid spacing, half a texel, edge fade width
-  geometry:vec4f, // projected size multiplier (zero disables refinement), close detail, reserved
+  geometry:vec4f, // projected size multiplier (zero disables refinement), close detail, displacement, diffuse scan mean (0 when off)
   weight:vec4f, // the clock of all that falls: its pace, how far it has come, and that over whole blocks of 512 and the blocks
   // Falls that boil in mid-air, all zero where none do. See boilUniforms in cascade.ts.
   boil:vec4f, // how much boils away, the flight at which it starts, at which the last is gone, size of the bank
@@ -324,41 +324,18 @@ struct Globals {
   previousWater:mat4x4f,
   paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
   transport:vec4f, // volumetric sunlight, falling veil, focus rays, mirror scale
+  cinemaSurface:vec4f, // rock scan strength, solar columns, mirror height in pixels, photographic light detail
+  videoPass:vec4f, // digital, analogue, valid packet memory, valid return
+  dataBus:vec4f, packet:vec4f,
+  rack:vec4f, receiver:vec4f, decoder:vec4f, lattice:vec4f,
+  rescan:vec4f, // beam lift, count of sweeps, held return, points per line
+  subBeam:vec4f, // shaft power, width, penetration, caustic sharpness
+  subDust:vec4f, // suspended grains, size, bubble turbulence, sample limit
+  subWater:vec4f, // absorption, scattering, extra extinction per metre, depth loss
+  subTone:vec4f, // underwater RGB and ambient gain
+  subTravel:vec4f, // integrated grain displacement and caustic clock
 }
 @group(0) @binding(0) var<uniform> g: Globals;
-struct SprayDepth {
-  low:vec3f, width:u32,
-  high:vec3f, height:u32,
-  depth:array<f32>,
-}
-@group(0) @binding(15) var<storage,read> sprayDepth:SprayDepth;
-fn spraySlice(i:u32,w:u32,f:vec2f)->f32{
-  let a=mix(sprayDepth.depth[i],sprayDepth.depth[i+1u],f.x);
-  let b=mix(sprayDepth.depth[i+w],sprayDepth.depth[i+w+1u],f.x);
-  return mix(a,b,f.y);
-}
-// Continue a receiver's sun ray to the plume boundary when it starts
-// outside the volume. Interpolate optical depth before exponentiation.
-fn sprayTransmission(p:vec3f)->f32{
-  if(g.transport.x==0.||g.sun.y<=0.){return 1.;}
-  let lo=sprayDepth.low;
-  let hi=sprayDepth.high;
-  let inv=1./select(g.sun.xyz,vec3f(.000001),abs(g.sun.xyz)<vec3f(.000001));
-  let entry=min((lo-p)*inv,(hi-p)*inv);
-  let t=max(0.,max(entry.x,max(entry.y,entry.z)));
-  let uv=(p+t*g.sun.xyz-lo)/max(hi-lo,vec3f(.001));
-  if(any(abs(uv-.5)>vec3f(.5001))){return 1.;}
-  let w=sprayDepth.width;
-  let h=sprayDepth.height;
-  if(w<2u||h<2u){return 1.;}
-  let dims=vec3f(vec3u(w,h,arrayLength(&sprayDepth.depth)/(w*h)));
-  let q=clamp(uv*dims-.5,vec3f(0.),dims-1.);
-  let cell=vec3u(min(q,dims-2.));
-  let f=q-vec3f(cell);
-  let i=cell.x+w*(cell.y+h*cell.z);
-  let tau=mix(spraySlice(i,w,f.xy),spraySlice(i+w*h,w,f.xy),f.z);
-  return exp(-min(4.,max(0.,tau)));
-}
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
 fn atLake()->bool{return g.style.w==14.;}
 // The banks hold the power station, the pyramids, the bamboo or the altar. Any
@@ -554,6 +531,11 @@ fn noise(p:vec2f)->f32 {
 fn fbm(p:vec2f)->f32 {
   return 0.51*noise(p)+0.26*noise(p*2.07)+0.14*noise(p*4.19)+0.065*noise(p*8.32)+0.025*noise(p*16.4);
 }
+fn stoneCaustic(xz:vec2f)->f32{
+  let flow=xz*3.+g.subTravel.w*.39;
+  let band=abs(fbm(flow)+fbm(flow.yx*1.2-g.subTravel.w*.6)-1.);
+  return 1.+g.river.y*2.6*exp(-band*30.*g.subBeam.w);
+}
 // A common plant clock keeps roots, fronds and contact shadows in phase.
 // Scatter changes the start, while the last shoot still finishes at 100%.
 fn plantProgress(p:vec3f,seed:f32)->f32{
@@ -578,6 +560,62 @@ fn skyTint()->vec3f {
   // The cloud deck cuts the direct beam more than diffuse skylight.
   tint*=mix(vec3f(1.),vec3f(.69,.78,.91),g.stormSky.y);
   return canopyTint(tint);
+}
+// A single bilinear comparison suits beads smaller than one shadow texel.
+// A billow evaluates the same test across its face, so it can pass through
+// a shaft of sunlight without its entire silhouette flashing on and off.
+fn sprayLight(p:vec3f)->f32{
+  if(g.detail.w==0.){return 1.;}
+  let q=g.light*vec4f(p,1.);
+  let uv=q.xy*vec2f(.5,-.5)+.5;
+  let edge=min(uv,1.-uv);
+  if(q.z<=0.||q.z>=1.||min(edge.x,edge.y)<=0.){return 1.;}
+  let s=textureSampleCompareLevel(shadowDepth,shadowFilter,uv,q.z-.001);
+  return mix(1.,s,(1.-g.ambient.y)*smoothstep(.001,.054,min(edge.x,edge.y)))*mix(1.,canopyLight(p),1.-g.ambient.y);
+}
+
+// Openings in a broken canopy, in metres at y=2.4. Each admits a bundle
+// parallel to the sun. Wide penumbras overlap the much narrower shafts.
+const GAP_COUNT=13u;
+const SUN_GAPS=array<vec4f,GAP_COUNT>( // x, z, radius, peak density
+  vec4f(-6.1,2.3,.85,.32),
+  vec4f(-4.45,5.4,1.48,.17),
+  vec4f(-4.67,5.3,.29,1.35),
+  vec4f(-3.96,5.5,.13,1.62),
+  vec4f(-2.62,.5,.52,.78),
+  vec4f(-.84,3.6,1.67,.21),
+  vec4f(-1.12,3.5,.61,.83),
+  vec4f(-.48,3.6,.19,1.26),
+  vec4f(.06,3.9,.095,1.8),
+  vec4f(1.82,1.6,.33,.76),
+  vec4f(3.76,5.8,1.12,.26),
+  vec4f(3.54,5.9,.41,1.07),
+  vec4f(5.58,1.2,.76,.48)
+);
+fn acrossSun(v:vec3f)->vec3f{return v-g.sun.xyz*dot(v,g.sun.xyz);}
+fn gapOffset(p:vec3f,gap:vec4f)->vec3f{
+  return acrossSun(p-vec3f(gap.x,2.4,gap.y));
+}
+fn gapWeight(offset:vec3f,gap:vec4f)->f32{
+  let profile=sat(1.-dot(offset,offset)/(gap.z*gap.z));
+  return profile*profile*gap.w;
+}
+// Same cross section for particles, even when the sun is off screen.
+fn columnWeight(p:vec3f)->f32{
+  if(p.y<poolStage()){return 0.;}
+  var total=0.;
+  for(var i=0u;i<GAP_COUNT;i++){
+    let gap=SUN_GAPS[i];
+    total+=gapWeight(gapOffset(p,gap),gap);
+  }
+  return total*g.cinemaSurface.y;
+}
+// A wave crest can be just below the mean plane. Project its position
+// back onto that plane along the sun without shifting the light pattern.
+fn openingAt(p:vec3f)->f32{
+  let h=poolStage();
+  let xz=p.xz+(h-p.y)*g.sun.xz/max(.04,g.sun.y);
+  return sat(columnWeight(vec3f(xz.x,h,xz.y)));
 }
 fn solarColor()->vec3f {
   if(g.orrery.x>0.&&g.scene.y==0.){return mix(vec3f(6.,1.94,.46),vec3f(6.4,5.43,3.67),smoothstep(-.05,.28,g.sun.y));}
@@ -963,7 +1001,7 @@ fn atmospheric(p:vec3f,inputColor:vec3f)->vec3f {
   }
   return mix(c,haze,fog);
 }
-@group(0) @binding(8) var milkyWay:texture_2d<f32>;
+@group(1) @binding(8) var milkyWay:texture_2d<f32>;
 @group(0) @binding(7) var rockMaps:texture_2d_array<f32>;
 fn material(uv:vec2f,id:i32,lod:f32)->vec4f{
  let ready=(u32(g.materials.x)&(1u<<u32(id)))!=0u;
@@ -1117,7 +1155,11 @@ fn leafGlint(n:vec3f,eye:vec3f)->vec3f {
   let angle=sat(dot(-eye,g.sun.xyz));
   let lobe=mix(pow(angle,13.),pow(angle,2.),g.ridge.w);
   let transmission=.21*sat(dot(-n,g.sun.xyz))+.37*lobe;
-  return g.ridge.z*transmission*vec3f(1.,.91,.52);
+  // As a leaf turns toward the sun, shift the transmitted light toward
+  // green. Retain the scene’s transmission gain and angular spread.
+  let back=sat(dot(-n,g.sun.xyz));
+  let filtered=vec3f(.79,1.,.62)*(.32*back+.49*lobe*(.46+.54*back));
+  return g.ridge.z*mix(transmission*vec3f(1.,.91,.52),filtered,g.cinemaSurface.w);
 }
 fn sky(dir:vec3f)->vec3f {return environment(dir,0.);}
 // Shade the full sky once for a filtered, linear-light reflection
@@ -1193,6 +1235,12 @@ fn castShadow(p:vec3f) -> f32 {
   let coverage=smoothstep(.001,.054,min(border.x,border.y));
   return mix(1.,amount,(1.-g.ambient.y)*coverage);
 }
+// In Origami the cooling crust rides low while the gorge folds above it.
+// Bend the whole contact together, including falling lava, vents and rocks.
+// The transition is tall enough to preserve depth order at maximum strength.
+fn basinFold(height:f32,liquid:f32)->f32{
+  return 1.-.8*liquid*(1.-smoothstep(.2,2.6,abs(height)));
+}
 fn warp(source:vec3f)->vec3f {
   var pos=source;
   let mode=g.pattern.x;
@@ -1215,7 +1263,8 @@ fn warp(source:vec3f)->vec3f {
     }else if(mode==5.){
       pos.y+=sin(radius*2.7*f+t)*strength*.54;
     }else{
-      pos.y+=strength*(abs(fract((pos.x+pos.z)*f*.53+t*.06)-.5)-.25)*1.92;
+      let slope=basinFold(source.y-poolStage(),ingredientShare(5.)*(1.-g.ice.x));
+      pos.y+=strength*slope*(abs(fract((pos.x+pos.z)*f*.53+t*.06)-.5)-.25)*1.92;
     }
   }
   if(g.scene.z<2.){return pos;}
@@ -1254,6 +1303,36 @@ fn project(pos:vec3f)->vec2f {
   return t.xy/t.w*vec2f(0.5,-0.5)+0.5;
 }
 fn schlick(f0:f32,c:f32)->f32 {return f0+(1.-f0)*pow(1.-sat(c),5.);}
+// Trace from the camera's side of the water to the bed (or from a
+// submerged eye). Backtrack the refracted sun to its entry point. Use
+// the broad swell for parallax and the grid of focused rays for bed detail.
+fn submergedColumns(origin:vec3f,dir:vec3f,path:f32)->vec3f{
+  let normal=vec3f(0.,1.,0.);
+  let incident=-normalize(g.sun.xyz);
+  let eta=1./max(1.,g.fluid.w);
+  let down=refract(incident,normal,eta);
+  let level=poolStage();
+  var integral=0.;
+  let stepSize=min(9.,path)/3.;
+  for(var i=0;i<3;i++){
+    let t=(f32(i)+.5)*stepSize;
+    let p=origin+t*dir;
+    let depth=level-p.y;
+    if(depth<0.){continue;}
+    let flat=p.xz+depth*down.xz/min(-.16,down.y);
+    let slope=poolSwell(flat).yz;
+    let bent=refract(incident,normalize(vec3f(-slope.x,1.,-slope.y)),eta);
+    let entry=p.xz+depth*bent.xz/min(-.16,bent.y);
+    let surface=vec3f(entry.x,level,entry.y);
+    let beam=sat(columnWeight(surface));
+    if(beam>0.){
+      integral+=beam*sprayLight(surface)*exp(-.46*depth-.22*t);
+    }
+  }
+  let forward=sat(dot(dir,-down));
+  return solarColor()*vec3f(.18,.68,.8)*(.055+.19*pow(forward,6.))*
+    (stepSize*integral)*sat(4.*g.sun.y)*openWater();
+}
 fn ggx(n:vec3f,v:vec3f,rough:f32,f0:f32)->f32 {
   let h=normalize(v+g.sun.xyz);
   let nl=sat(dot(n,g.sun.xyz));

@@ -1,9 +1,12 @@
+import { linkScenes } from './link-releases'
 import { brand } from '../brand'
 import { compactTour, parseTour, sameTour, tours, sceneIndex, type Tour } from './tours'
 import { Crossfader } from './crossfader'
+import { reels } from './reels'
 import { preset, presets } from './settings'
 import { presetPatch, previousTitles, restorePatch, restoreScene, sceneJSON } from './config'
 import { Simulation } from './dynamics'
+import { debrisLimit } from './debris-design'
 import { CameraRig } from './camera'
 
 const prefix = '#scene=1.'
@@ -70,12 +73,14 @@ async function encode(raw: unknown) {
     .replaceAll('/', '_')
     .replace(/=+$/, '')
 }
-async function decode(hash: string, head: string): Promise<unknown> {
+async function decode(hash: string, head: string) {
   if (!hash.startsWith(head) || hash.length > maxHash) throw invalid()
-  const text = hash.slice(head.length)
-  if (!/^[\w-]+$/.test(text)) throw invalid()
+  const [text, version, extra] = hash.slice(head.length).split('&from=', 3)
+  const scenes = version === undefined ? undefined : linkScenes(version)
+  if (!text || !/^[\w-]+$/.test(text) || extra !== undefined || (version !== undefined && !scenes)) throw invalid()
   const bytes = Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await transform(bytes, false)))
+  const data: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await transform(bytes, false)))
+  return { data, scenes }
 }
 
 export async function tourURL(tour: Tour, base = playSite) {
@@ -90,6 +95,8 @@ const previousTourCodes = new Map([
   ['77307a', entryCode('300% Electronica')],
   ['1g421vt', entryCode('The Sunken Meridian')],
 ])
+for (const { name, tourRedirect } of reels)
+  if (tourRedirect) previousTourCodes.set(entryCode(name), entryCode(tourRedirect))
 
 export async function readTour(hash: string): Promise<Tour> {
   return (await readTourLink(hash)).tour
@@ -103,7 +110,7 @@ export async function readTourLink(hash: string): Promise<{ tour: Tour; title?: 
     if (!tour) throw invalid()
     return { tour }
   }
-  const data = await decode(hash, tourPrefix)
+  const { data, scenes } = await decode(hash, tourPrefix)
   if (
     !data ||
     typeof data !== 'object' ||
@@ -125,16 +132,13 @@ export async function readTourLink(hash: string): Promise<{ tour: Tour; title?: 
     const i = sceneIndex(cue.scene)
     if (i < 0) throw invalid()
     const { patch, ...stop } = cue
-    return { ...stop, settings: patched(i, patch, cue.scene) }
+    return { ...stop, settings: restorePatch(i, patch, invalid, cue.scene, scenes) }
   })
   return {
     tour: parseTour(JSON.stringify({ ...data, cues })),
     ...('title' in data ? { title: data.title } : {}),
     ...('by' in data ? { by: data.by } : {}),
   }
-}
-function patched(index: number, patch: unknown, title: string) {
-  return restorePatch(index, patch, invalid, title)
 }
 
 // Use the named scene as a dictionary. Keep exact numeric overrides, including
@@ -151,8 +155,10 @@ export async function shareURL(json: string, base: string) {
   const saved = mix === undefined ? undefined : Crossfader.restore(mix).serialize()
   const i = simulation.bodies.findIndex((b) => b.kind === 'Checkerball')
   const checker = i < 0 ? undefined : [physics.bodies[i], physics.wakes]
+  // Preserve floating pieces, without including unrelated spray and throws.
+  const debris = physics.bodies.filter((b: { debris?: string }) => b.debris)
   const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye, physics.floor, physics.dripPhase, physics.floodMemory, physics.headworks,
-    undefined, physics.mossGrowth]
+    undefined, physics.mossGrowth, physics.debrisFeed, debris.length ? debris : undefined]
   while (tail.length && tail.at(-1) == null) tail.pop()
   return link(
     base,
@@ -171,8 +177,8 @@ export async function readShare(hash: string) {
     camera.frame(settings)
     return sceneJSON(settings, camera, new Simulation(), index)
   }
-  const raw = await decode(hash, prefix)
-  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 21) throw invalid()
+  const { data: raw, scenes } = await decode(hash, prefix)
+  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 23) throw invalid()
   const [
     name,
     patch,
@@ -195,7 +201,11 @@ export async function readShare(hash: string) {
     headworks,
     credit,
     mossGrowth,
+    debrisFeed,
+    debris,
   ] = raw
+  if (debris != null && (!Array.isArray(debris) || debris.length > debrisLimit || debris.some(b => !b?.debris)))
+    throw invalid()
   if (
     checker != null &&
     (!Array.isArray(checker) || checker.length !== 2 || checker[0]?.kind !== 'Checkerball')
@@ -206,7 +216,7 @@ export async function readShare(hash: string) {
     sim = new Simulation()
   // Build a default physics shell without checkpointing the decoded
   // settings against the new simulation's zero clock.
-  const settings = patched(index, patch, name)
+  const settings = restorePatch(index, patch, invalid, name, scenes)
   const scene = JSON.parse(sceneJSON(preset(index), rig, sim, index))
   const [title, by] = Array.isArray(credit) ? credit : []
   const snapshot = {
@@ -214,7 +224,7 @@ export async function readShare(hash: string) {
     by: by || undefined,
     ...scene,
     settings,
-    crossfader: raw.length === 8 || mix != null ? Crossfader.restore(mix).serialize() : undefined,
+    crossfader: raw.length === 8 || mix != null ? Crossfader.restore(mix, scenes).serialize() : undefined,
     camera,
     physics: {
       ...scene.physics,
@@ -224,6 +234,7 @@ export async function readShare(hash: string) {
       floodMemory,
       headworks: headworks ?? undefined,
       mossGrowth: mossGrowth ?? undefined,
+      debrisFeed: debrisFeed ?? undefined,
       time,
       signalTime,
       riverTravel,
@@ -234,7 +245,8 @@ export async function readShare(hash: string) {
       dye,
       floor,
       remainder: remainder ?? 0,
-      ...(checker ? { bodies: [checker[0]], wakes: checker[1] } : {}),
+      bodies: [...(checker ? [checker[0]] : []), ...(debris ?? [])],
+      ...(checker && { wakes: checker[1] }),
     },
   }
   // Validation also removes retired targets from routes and macro banks.

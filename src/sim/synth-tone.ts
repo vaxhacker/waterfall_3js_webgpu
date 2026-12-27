@@ -1,4 +1,5 @@
 import { moodPitch } from './mood-design'
+import { setBassWave } from './bass-waves'
 import { acidGate } from './acid-patterns'
 import type { Hit, Sequence, SynthTone } from './sequencer'
 import type { VoiceNodes } from './voice'
@@ -106,13 +107,13 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
 
     const pitch = (h: Hit) => moodPitch(s, s.audioRoot * 2 ** ((h[1] + s.audioSynthTune) / 12))
     const hz = pitch(hit)
-    const saw = ctx.createOscillator(), body = ctx.createOscillator()
-    saw.type = 'sawtooth'
-    saw.connect(shape)
+    const carrier = ctx.createOscillator(), body = ctx.createOscillator()
+    setBassWave(carrier, s.audioSynthWave)
+    carrier.connect(shape)
     // Keep a little of the fundamental when the filter closes.
     body.connect(gain(0.21)).connect(gate)
     const wow = wowCurve(s, time, duration)
-    for (const o of [saw, body]) {
+    for (const o of [carrier, body]) {
       o.frequency.setValueAtTime(hz, time)
       if (target) {
         const glide = Math.min(tail * 0.78, s.audioSynthGlide * 0.001)
@@ -126,7 +127,7 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
       o.start(time)
       o.stop(end)
     }
-    attackFM(nodes, saw, s, hz, time, duration, false)
+    attackFM(nodes, carrier, s, hz, time, duration, false)
   }
 
   function pulse(s: SynthTone, pattern: Sequence, step: number, time: number, tick: number) {

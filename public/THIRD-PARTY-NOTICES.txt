@@ -94,6 +94,73 @@ https://polyhaven.com/a/mossy_rock
 2K diffuse, OpenGL normal XY and ARM occlusion/roughness maps converted to WebP.
 The blue channels of nor_gl and arm contain cliff and moss detail respectively.
 
+Mineral surfaces, Poly Haven, CC0.
+https://creativecommons.org/publicdomain/zero/1.0/
+Rock 06 by Rob Tuytel
+https://polyhaven.com/a/rock_06
+Tiger Rock by Dario Barresi
+https://polyhaven.com/a/tiger_rock
+Marble Rock 01 by Amal Kumar
+https://polyhaven.com/a/marble_rock_01
+1K OpenGL normal, ambient occlusion / roughness / metalness and
+displacement maps for the relief beneath the mineral photographs.
+
+Mineral photographs, Wikimedia Commons. The renderer selects square
+regions of these images, blends them and changes scale, lighting and
+color. The following credits apply to the individual photographs.
+
+rattlesnake-spring.jpg — Hot springs travertine (Holocene; Rattlesnake Mountain Uplift, west of Cody, Wyoming, USA) 3 (30942812300).jpg
+James St. John, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Hot_springs_travertine_(Holocene;_Rattlesnake_Mountain_Uplift,_west_of_Cody,_Wyoming,_USA)_3_(30942812300).jpg
+https://creativecommons.org/licenses/by/2.0
+
+calcite-shelf.jpg — Hot springs travertine (Holocene; Rattlesnake Mountain Uplift, west of Cody, Wyoming, USA) 2 (31196104961).jpg
+James St. John, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Hot_springs_travertine_(Holocene;_Rattlesnake_Mountain_Uplift,_west_of_Cody,_Wyoming,_USA)_2_(31196104961).jpg
+https://creativecommons.org/licenses/by/2.0
+
+milford.jpg — Milford Pink Granite.jpg
+Marcbela, Public domain
+https://commons.wikimedia.org/wiki/File:Milford_Pink_Granite.jpg
+
+pink-granite.jpg — Pink granite tileable 1024x1024.jpg
+Coyau, Public domain
+https://commons.wikimedia.org/wiki/File:Pink_granite_tileable_1024x1024.jpg
+
+star-of-the-congo.jpg — Malachite (Star of the Congo Mine, Lubumbashi, Zaire).jpg
+James St. John, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Malachite_(Star_of_the_Congo_Mine,_Lubumbashi,_Zaire).jpg
+https://creativecommons.org/licenses/by/2.0
+
+raw-malachite.jpg — Malachite, da rep. dem. congo.JPG
+Sailko, CC BY 3.0
+https://commons.wikimedia.org/wiki/File:Malachite,_da_rep._dem._congo.JPG
+https://creativecommons.org/licenses/by/3.0
+
+namibia.jpg — Blue Lace Agate Namibia.jpg
+GemSpecimens, CC0
+https://commons.wikimedia.org/wiki/File:Blue_Lace_Agate_Namibia.jpg
+https://creativecommons.org/publicdomain/zero/1.0/deed.en
+
+malawi.jpg — Blue Lace Agate from Malawi.jpg
+GemSpecimens, CC0
+https://commons.wikimedia.org/wiki/File:Blue_Lace_Agate_from_Malawi.jpg
+https://creativecommons.org/publicdomain/zero/1.0/deed.en
+
+Rippled sand, Poly Haven, CC0.
+https://creativecommons.org/publicdomain/zero/1.0/
+The 1K diffuse image uses matching normal, ARM and displacement maps.
+The shader blends in a region of the listed photograph, changing its
+scale, color and lighting with the ripple detail and wetness.
+
+Aerial Beach 01 by Rob Tuytel, CC0
+https://polyhaven.com/a/aerial_beach_01
+aerial_beach_01_diff_1k.jpg
+bruneau-sand.jpg — Asymmetrically-rippled sand (Bruneau Sand Dunes, Snake River Plain, Idaho, USA).jpg
+James St. John, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Asymmetrically-rippled_sand_(Bruneau_Sand_Dunes,_Snake_River_Plain,_Idaho,_USA).jpg
+https://creativecommons.org/licenses/by/2.0
+
 Rock Face 03 by Dario Barresi and Rico Cilliers, Poly Haven. CC0.
 https://polyhaven.com/a/rock_face_03
 Moss 001 by ambientCG. CC0.
@@ -101,6 +168,14 @@ https://ambientcg.com/a/Moss001
 Grayscale detail derived from 4K color scans.
 
 Additional Poly Haven assets, CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+Optional Cinematic surfaces, converted from 4K diffuse JPEGs to WebP.
+Red cliff — Rock Face by Dario Barresi and Greg Zaal
+https://polyhaven.com/a/rock_face
+Fractured slabs — Rock Face 04 by Dimitrios Savva
+https://polyhaven.com/a/rock_face_04
+Mossy outcrop — Aerial Rocks 01 by Rob Tuytel
+https://polyhaven.com/a/aerial_rocks_01
 
 Rock Face 02 by Dario Barresi
 https://polyhaven.com/a/rock_face_02
@@ -282,6 +357,28 @@ Gardenbird1 and DuckPond3, and Legowelt and Elektrovolt’s Roland JV-2080
 NoordzeeGong 3 and DiepzeePuls 2. The source WAVs are not included.
 https://www.legowelt.org/samples/
 
+Marsh radio • additional instrument and drum samples by Legowelt
+https://www.legowelt.org/samples/
+The Roland JV-2080 pack is by Legowelt and Elektrovolt.
+
+audio/marsh-radio.mp3 • Marsh radio instrument layers and Rivet drums
+Tom Kaszuba’s Shore wash and Cinetony’s Canopy rain with Drumnibus,
+Electribe ER-1, Yamaha DX200, PSS-795 and SY35, Korg Mono/Poly, Jupiter-8,
+Kawai K4, JV-2080, Quasimidi Sirius, JD-800, Minimoog and Prophet-600.
+audio/field/bog.mp3 • Electric marsh
+RabMusicLab’s Mühlgraben with Korg Mono/Poly, JD-800 and Prophet-600.
+audio/field/ghost-shore.mp3 • Ghost shore
+Tom Kaszuba’s Shore wash with Yamaha DX, JV-2080 and E-mu Vintage Pro.
+audio/field/relay.mp3 • Satellite rain
+Cinetony’s Canopy rain with JD-800, Minimoog and Drumnibus.
+
+
+Tiny Acid • Bass wave
+The X9, BORG, YOLO and M-mm oscillators use harmonic strengths measured
+from Legowelt’s Kawai K4, Korg Mono/Poly, Roland Alpha Juno and E-mu Vintage
+Pro instrument sounds. The original recordings are not included.
+https://www.legowelt.org/samples/
+
 The four room responses below come from the University of York OpenAIR library.
 Creative Commons Attribution 4.0 • https://creativecommons.org/licenses/by/4.0/
 Files from https://github.com/usein-abilev/web-audio-fx/tree/main/static/impulse-responses
@@ -429,3 +526,39 @@ Redistributions in binary form must reproduce the above copyright notice, this l
 Neither the names of the Web3D Consortium nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+AVIARY · audio/aviary/
+Field recordings from iNaturalist, CC0 1.0. Two excerpts per file,
+filtered, faded, level matched and encoded for WaterfallSim.
+https://creativecommons.org/publicdomain/zero/1.0/
+keel.mp3 · Keel-billed Toucan (Ramphastos sulfuratus) · manuelvargas
+https://www.inaturalist.org/observations/18077130 · sound 27606
+throat.mp3 · White-throated Toucan (Ramphastos tucanus) · rogerio-gribel
+https://www.inaturalist.org/observations/419847355 · sound 2258803
+kiskadee.mp3 · Great Kiskadee (Pitangus sulphuratus) · paularomano
+https://www.inaturalist.org/observations/146422053 · sound 584093
+hermit.mp3 · Long-billed Hermit (Phaethornis longirostris) · kalvinchan
+https://www.inaturalist.org/observations/201760921 · sound 922685
+oropendola.mp3 · Montezuma Oropendola (Psarocolius montezuma) · ellyne
+https://www.inaturalist.org/observations/192666629 · sound 853973
+koel.mp3 · Asian Koel (Eudynamys scolopaceus) · stephenmatthews
+https://www.inaturalist.org/observations/343458880 · sound 1810003
+robin.mp3 · Oriental Magpie-Robin (Copsychus saularis) · gavin_n
+https://www.inaturalist.org/observations/85593620 · sound 267779
+whistler.mp3 · Australian Golden Whistler (Pachycephala pectoralis) · dixiesommers
+https://www.inaturalist.org/observations/421361243 · sound 2268147
+catbird.mp3 · Green Catbird (Ailuroedus crassirostris) · kemslie
+https://www.inaturalist.org/observations/92325131 · sound 295895
+lyrebird.mp3 · Superb Lyrebird (Menura novaehollandiae) · mulgara
+https://www.inaturalist.org/observations/163192107 · sound 708695
+thrush.mp3 · Wood Thrush (Hylocichla mustelina) · w_mark_c
+https://www.inaturalist.org/observations/220492782 · sound 1077799
+cardinal.mp3 · Northern Cardinal (Cardinalis cardinalis) · l3erdnik
+https://www.inaturalist.org/observations/71577658 · sound 174312
+owl.mp3 · Barred Owl (Strix varia) · vlatassa
+https://www.inaturalist.org/observations/110923370 · sound 388977
+
+neon.mp3 · Neon Canopy
+Original sound design using Legowelt's Alpha Juno, Jupiter-8,
+Korg Mono/Poly and Electribe ER-1 effects. Only the mix is included.
+https://www.legowelt.org/samples/

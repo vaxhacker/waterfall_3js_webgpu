@@ -57,6 +57,25 @@ test('every setting has a control in the window a jump opens', () => {
   assert.ok(keys.length > 8000, `${keys.length} settings`)
 })
 
+test('the optics dials open UNDERWATER and shared camera controls still have their original window', () => {
+  for (const key of m.instruments.underwater.keys) {
+    assert.equal(m.appFor(key), 'underwater', key)
+    assert.ok(drawn.get(key).includes('Apps › UNDERWATER'), key)
+  }
+  for (const key of ['diveHeight', 'diveBubbles']) {
+    assert.equal(m.appFor(key), 'grip', key)
+    assert.ok(drawn.get(key).includes('Apps › UNDERWATER'), key)
+    assert.ok(drawn.get(key).includes('Apps › GR1PH4ND'), key)
+  }
+})
+
+test('the material, timing and outlet controls all reach DEBRIS', () => {
+  for (const key of [...m.instruments.debris.keys, 'debrisRate']) {
+    assert.equal(m.appFor(key), 'debris', key)
+    assert.ok(drawn.get(key).includes('Apps › DEBRIS'), key)
+  }
+})
+
 test('an app that only borrows a control still opens for it, after the owner', () => {
   assert.deepEqual(m.settingPlace('pourX'), { window: 'apps', name: 'Pour', app: 'pour' })
   assert.equal(m.appFor('flow'), 'designer')

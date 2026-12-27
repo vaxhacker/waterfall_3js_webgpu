@@ -1,6 +1,7 @@
 import type { LitElement, ReactiveController, ReactiveControllerHost } from 'lit'
 import type { SettingHold } from '../sim/drivers'
 import type { Parameter } from '../sim/settings'
+import type { SceneGesture } from './scene-gesture'
 import { emit } from './events'
 
 /** The value of a control while a pointer or a key holds it, so automation
@@ -72,14 +73,16 @@ export class HeldValue implements ReactiveController {
 export class HeldSettings {
   private readonly hands = new Map<Parameter, HeldValue>()
 
-  constructor(private readonly host: LitElement) {}
+  constructor(private readonly host: LitElement, private readonly gestures?: SceneGesture) {}
 
   /** What the slider shows: the value in the hand, or else the one in play. */
   value(key: Parameter, now: number) {
     return this.hands.get(key)?.value ?? now
   }
   press(event: PointerEvent, key: Parameter, now: number) {
-    this.hand(key).press(event, now)
+    const hold = this.hand(key)
+    hold.press(event, now)
+    if (!event.button && !event.ctrlKey) this.gestures?.watch(event, hold.end)
   }
   /** Give it the key presses of the slider. */
   key(event: KeyboardEvent, key: Parameter, now: number) {

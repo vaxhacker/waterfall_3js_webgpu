@@ -12,6 +12,9 @@ export async function checkHole(page) {
     const panel = document.createElement('blkhole-device')
     panel.track = 'Master'
     panel.pins = []
+    const air = Object.assign(new EventTarget(), { active: false, sound: true })
+    panel.testAir = air
+    panel.addEventListener('get-broadcast', event => event.detail(air))
     panel.style.width = '890px'
     const tune = patch => { panel.settings = panel.base = { ...panel.base, ...patch } }
     panel.addEventListener('tune', e => tune(e.detail))
@@ -24,7 +27,7 @@ export async function checkHole(page) {
     const read = key => face.evaluate((el, key) => el.settings[key], key)
     await face.locator('canvas').waitFor()
     assert.equal(await face.locator('flow-slider').count(), 15)
-    assert.equal(await face.locator('button[data-bit]').count(), 90)
+    assert.equal(await face.locator('button[data-bit]').count(), 95)
     assert.equal(await face.getByRole('button', { name: /^Excite / }).count(), 5)
     assert.ok(await face.getByRole('button', { name: /^Excite / }).first().isDisabled())
     await face.getByRole('combobox', { name: 'BLKH0LE preset' }).selectOption({ label: 'Last transmission' })
@@ -32,12 +35,25 @@ export async function checkHole(page) {
     assert.equal(await read('audioFxMasterHolePre'), 12000)
     assert.equal(await read('audioFxMasterHoleMix'), 44)
     assert.equal(await read('audioFxFallsHoleDecay'), 46)
+    const vintage = face.getByRole('combobox', { name: 'Vintage emulation', exact: true })
+    await vintage.click()
+    await vintage.press('End')
+    const preview = face.locator('face-picker app-preview .screen[inert]')
+    await preview.getByText('Space · Swell', { exact: true }).waitFor({ state: 'attached' })
+    assert.equal(await read('audioFxMasterHoleModel'), 0, 'browsing cannot change the network')
+    await vintage.press('Escape')
+    assert.equal(await vintage.getAttribute('aria-expanded'), 'false')
+    await vintage.click()
+    await face.getByRole('option', { name: 'H8000 · Wide orbit', exact: true }).click()
+    assert.equal(await read('audioFxMasterHoleModel'), 2)
+    assert.equal(await read('audioFxFallsHoleModel'), 0)
+    assert.equal(await read('audioFxMasterHolePre'), 12000)
     const button = face.getByRole('button', { name: 'Freeze', exact: true })
     await button.click()
     assert.equal(await read('audioFxMasterHoleHold'), 1)
     const infinite = face.getByRole('button', { name: 'Infinite', exact: true })
     await infinite.press('Space')
-    await face.getByRole('combobox').selectOption({ label: 'Tidal reversal' })
+    await face.getByRole('combobox', { name: 'BLKH0LE preset' }).selectOption({ label: 'Tidal reversal' })
     assert.equal(await read('audioFxMasterHoleInfinite'), 1)
     assert.equal(await read('audioFxFallsHoleInfinite'), 0)
     assert.equal(await read('audioFxMasterHoleHold'), 1)
@@ -60,7 +76,7 @@ export async function checkHole(page) {
     await face.getByRole('switch', { name: 'BLKH0LE' }).click()
     assert.equal(await read('audioFxMasterHoleBypass'), 1)
     await face.getByRole('switch', { name: 'BLKH0LE' }).click()
-    await face.getByRole('combobox').selectOption({ label: 'Photon ring' })
+    await face.getByRole('combobox', { name: 'BLKH0LE preset' }).selectOption({ label: 'Photon ring' })
     const lens = face.getByRole('group', { name: 'BLKH0LE singularity' })
     await lens.press('ArrowRight')
     await lens.press('ArrowUp')
@@ -75,7 +91,7 @@ export async function checkHole(page) {
     assert.ok(await read('audioFxMasterHoleDecay') < 40)
     assert.ok(await read('audioFxMasterHoleMix') < 40)
     assert.equal(await read('audioFxFallsHoleDecay'), 46)
-    await face.getByRole('combobox').selectOption({ label: 'Aurora' })
+    await face.getByRole('combobox', { name: 'BLKH0LE preset' }).selectOption({ label: 'Aurora' })
     await page.mouse.move(1, 1)
     const widths = []
     for (const width of [890, 650, 480, 360, 295, 245]) {
@@ -208,6 +224,35 @@ async function checkLive(face, page) {
       return { changed: first !== canvas.toDataURL(), same: canvas === el.shadowRoot.querySelector('hole-lens').shadowRoot.querySelector('canvas') }
     })
     assert.deepEqual(check, { changed: true, same: true })
+    const pedal = face.getByRole('button', { name: 'Hold', exact: true })
+    await pedal.focus()
+    await page.keyboard.down('Enter')
+    assert.equal(await pedal.getAttribute('aria-pressed'), 'true')
+    await page.keyboard.press('Escape')
+    assert.equal(await pedal.getAttribute('aria-pressed'), 'false')
+    assert.ok(await pad.isEnabled())
+    await page.keyboard.up('Enter')
+    await page.keyboard.down('Space')
+    assert.equal(await face.evaluate(el => el.liveTest.rack.hole.excite(0)), false)
+    assert.equal(await face.evaluate(el => el.settings.audioFxMasterHoleHold), 0)
+    await page.keyboard.up('Space')
+    assert.ok(await pad.isEnabled())
+    await pedal.hover()
+    await page.mouse.down()
+    assert.ok(await pad.isDisabled())
+    await page.mouse.move(0, 0)
+    await page.mouse.up()
+    assert.ok(await pad.isEnabled())
+    // Disabling a live pedal must let go before another key reaches it.
+    await pedal.focus()
+    await page.keyboard.down('Space')
+    await face.evaluate(async el => { el.running = false; await el.updateComplete })
+    assert.ok(await pedal.isDisabled())
+    assert.equal(await pedal.getAttribute('aria-pressed'), 'false')
+    await page.keyboard.up('Space')
+    await face.evaluate(el => { el.running = true })
+    await page.waitForFunction(() => document.querySelector('#hole-test blkhole-device').shadowRoot
+      .querySelector('performance-pad').shadowRoot.querySelector('button').disabled === false)
     const hold = face.getByRole('button', { name: 'Freeze', exact: true })
     await hold.click()
     assert.ok(await pad.isDisabled())
@@ -216,6 +261,33 @@ async function checkLive(face, page) {
     assert.ok(await pad.isEnabled())
     assert.equal(await infinite.getAttribute('aria-pressed'), 'true')
     await pad.press('Enter')
+
+    // The shared processor is still live when only the speaker fader
+    // reaches zero. Changes to ON AIR need no further instrument edit.
+    const route = patch => face.evaluate(async (el, patch) => {
+      Object.assign(el.testAir, patch).dispatchEvent(new Event('change'))
+      await el.updateComplete
+    }, patch)
+    await route({ active: true, streamLevel: 45, speakersMuted: true })
+    assert.equal(await face.locator('.notes span').innerText(), 'Stream only')
+    await route({ speakersMuted: false })
+    assert.equal(await face.locator('.notes span').innerText(), 'Play a note')
+    await face.evaluate(async el => {
+      el.settings = { ...el.settings, audioLevel: 0 }
+      await el.updateComplete
+    })
+    assert.ok(await pad.isEnabled())
+    assert.equal(await face.locator('.notes span').innerText(), 'Stream only')
+    assert.match(await pad.getAttribute('aria-description'), /stream only/)
+    for (const patch of [{ sound: false }, { sound: true, streamLevel: 0 }, { active: false, streamLevel: 45 }]) {
+      await route(patch)
+      assert.ok(await pad.isDisabled())
+    }
+    await route({ active: true })
+    await face.getByText('Stream only', { exact: true }).waitFor()
+    assert.ok(await pad.isEnabled())
+    await route({ streamLevel: undefined })
+    assert.ok(await pad.isDisabled())
     const released = await face.evaluate(async el => {
       const { rack } = el.liveTest
       rack.update({ ...el.settings, audioLevel: 0 })

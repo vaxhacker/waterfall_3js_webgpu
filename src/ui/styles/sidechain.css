@@ -43,3 +43,5 @@ studio-tabs { flex: 1; min-width: 0; }
 @media (height < 720px) {
   .identity small { display: none; }
 }
+.link.target { display:grid; gap:2px; }
+.target small { color:var(--ui-muted); font-variant-numeric:tabular-nums; }

@@ -74,6 +74,14 @@ export class FallsAudio {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.hole : this.studio?.insert(id)?.hole
   }
+  resonator(id: TrackId) {
+    if (this.state !== 'running') return
+    return id === 'Master' ? this.studio?.resonator : this.studio?.insert(id)?.resonator
+  }
+  dub(id: TrackId) {
+    if (this.state !== 'running') return
+    return id === 'Master' ? this.studio?.dub : this.studio?.insert(id)?.dub
+  }
   vent(id: TrackId) {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.vent : this.studio?.insert(id)?.vent
@@ -111,6 +119,7 @@ export class FallsAudio {
   get sampleRate() {
     return this.studio?.ctx.sampleRate ?? 48000
   }
+  readonly readBeat = () => this.state === 'running' ? this.studio?.readBeat() : undefined
   readonly readTick = () => this.state === 'running' ? this.studio?.readTick() : undefined
   readonly readStep = () => (this.state === 'running' ? (this.studio?.readStep() ?? -1) : -1)
   get output() {
@@ -230,6 +239,14 @@ export class FallsAudio {
     this.stopWatching ??= watchPlayback(this.studio)
     if (this.studio.ctx.state === 'running')
       this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
+  }
+
+  /** Until the next mixer update both decks are still at the old drive.
+   * On Undo use the quieter restored level until they can be rebalanced.
+   * Releasing the fader here could open a silent deck at full volume. */
+  setMaster(level: number, other = level) {
+    if (!this.enabled || !this.studio) return
+    this.studio.levels.adjust(Math.min(level, other, this.ceiling ?? 100))
   }
 
   routeStream(level: number | undefined, muted: boolean) {

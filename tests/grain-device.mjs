@@ -1,4 +1,4 @@
-import { toggleSidechain } from './sidechain-controls.mjs'
+import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 
@@ -64,6 +64,23 @@ async function checkScrub(host) {
   await page.keyboard.press('Escape')
   await page.mouse.up()
   assert.equal(await position(), 1)
+  // While modulation is active the pointer begins at a different value
+  // from the one that Escape must put back into the scene.
+  await host.evaluate(el => {
+    el.base = { ...el.settings, audioPlayhead: 20.25 }
+    el.settings = { ...el.settings, audioPlayhead: 50 }
+    el.holds = []
+    el.addEventListener('hold-setting', ({ detail }) => {
+      if (detail.key === 'audioPlayhead') el.holds.push(detail.hold.value !== undefined)
+    })
+  })
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.equal(await position(), 20.25)
+  assert.deepEqual(await host.evaluate(el => el.holds), [true, false])
+  await host.evaluate(el => { el.base = undefined })
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
     await page.touchscreen.tap(x, y)
     assert.ok(Math.abs(await position() - 50) < 2)
@@ -174,7 +191,7 @@ export async function checkGrainDevice(page, pictures = false) {
     }
     await button('Pin Burst figure').click()
     await button('LFO B · Grain attack').click()
-    await toggleSidechain(button('Sidechain · Freeze capture'))
+    await checkSidechain(button('Sidechain · Freeze capture'), 'audioGrainFreeze')
     await button('LFO B · Grain attack').press('ArrowDown')
     const amount = host.getByLabel('LFO B amount · Grain attack',{ exact: true })
     await amount.press('Home')
@@ -186,8 +203,16 @@ export async function checkGrainDevice(page, pictures = false) {
     await page.keyboard.up('Space')
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioGrainFigure'], ['map-lfo', { key: 'audioGrainRise', bit: 2 }],
-      ['map-lfo', { key: 'audioGrainFreeze', bit: 16 }], 7, 'release',
+      7, 'release',
     ])
+    await page.keyboard.down('Space')
+    await pad.click({ button: 'right' })
+    assert.equal(await pad.getAttribute('aria-pressed'), 'true')
+    await page.keyboard.down('Enter')
+    await page.keyboard.up('Space')
+    assert.equal(await pad.getAttribute('aria-pressed'), 'true')
+    await page.keyboard.up('Enter')
+    assert.equal(await pad.getAttribute('aria-pressed'), 'false')
     await host.evaluate(el => { el.capture = { state: 'unavailable', seconds: 0, peaks: new Float32Array() } })
     await host.getByText(/Set Live waterfall to 0%/).waitFor()
     await host.evaluate(el => { el.style.display = 'none' })

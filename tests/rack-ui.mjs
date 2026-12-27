@@ -21,7 +21,8 @@ async function checkEffectPreviews(page, picker, trigger) {
       await page.setViewportSize({ width, height })
       await trigger.click()
       const sample = picker.locator('app-preview')
-      const menu = picker.locator('#picker')
+      // The preview can contain its own closed model pickers.
+      const menu = picker.locator('#picker:popover-open')
       const panel = await menu.boundingBox()
       const anchor = await trigger.boundingBox()
       assert.ok(
@@ -133,6 +134,63 @@ async function checkStripUpdates(mixer) {
   assert.equal(updates.powered, false)
 }
 
+// Both inserts use the same Lit face. Their controls must keep editing their
+// own Falls addresses, even when recalling a preset with the input closed.
+export async function checkSpaceInserts(mixer) {
+  const face = id => mixer.locator(`rack-device[data-device="${id}"] space-device`)
+  const dub = face('SPACEDUB'), comb = face('Comb')
+  const bank = await dub.locator('device-strip').evaluateHandle(strip => strip.recipes)
+  const sameBank = device => device.locator('device-strip').evaluate((strip, original) => strip.recipes === original, bank)
+  const power = dub.getByRole('switch', { name: 'SPACEDUB', exact: true })
+  const cut = dub.getByRole('button', { name: 'Input cut', exact: true })
+  const settings = () => mixer.evaluate(({ settings: s }) => [
+    s.audioFxFallsDubBypass, s.audioFxFallsDubCut, s.audioFxFallsDubModel, s.audioFxFallsEchoMode,
+    s.audioFxFallsCombBypass, s.audioFxFallsCombPitch, s.audioFxMasterDubModel, s.audioFxMasterCombPitch,
+  ])
+  assert.equal(await comb.getByRole('button', { name: 'Input cut', exact: true }).count(), 0)
+  assert.equal(await power.getAttribute('data-setting'), 'audioFxFallsDubBypass')
+  assert.equal(await comb.locator('device-strip [slot=modulation] parameter-routes').evaluate(el => el.param),
+    'audioFxFallsCombBypass')
+  await cut.click()
+  await power.click()
+  await dub.getByRole('combobox', { name: 'SPACEDUB preset' }).selectOption({ label: '201 · Sound system' })
+  await comb.getByRole('combobox', { name: 'Comb filter preset' }).selectOption({ label: 'Minor rain' })
+  assert.deepEqual(await settings(), [1, 1, 2, 8, 0, 45, 0, 57])
+  await power.click()
+  await cut.click()
+  assert.deepEqual(await settings(), [0, 0, 2, 8, 0, 45, 0, 57])
+
+  // Browsing a model only draws it. Enter commits to this one control.
+  const preview = async (device, label, name, field, index) => {
+    const trigger = device.getByRole('combobox', { name: label, exact: true })
+    assert.equal(await trigger.getAttribute('data-setting'), field)
+    const read = () => device.evaluate((el, key) => el.settings[key], field)
+    const previous = await read()
+    await trigger.click()
+    await trigger.press('End')
+    const face = device.locator('face-picker app-preview .screen[inert]')
+    await face.getByText(name, { exact: true }).waitFor({ state: 'attached' })
+    assert.equal(await face.locator('canvas').count(), 1)
+    assert.equal(await read(), previous)
+    await trigger.press('Escape')
+    assert.equal(await read(), previous)
+    await trigger.press('End')
+    await trigger.press('Enter')
+    assert.equal(await read(), index)
+  }
+  await preview(dub, 'Vintage emulation', 'Worn tape · Mono', 'audioFxFallsEchoModel', 2)
+  await preview(dub, 'Playback heads', 'Spring only', 'audioFxFallsEchoMode', 11)
+  await preview(comb, 'Voicing', 'Steel cluster', 'audioFxFallsCombVoice', 3)
+  await dub.getByRole('combobox', { name: 'SPACEDUB preset' }).selectOption({ label: 'Deep space · 1968' })
+  await preview(dub, 'Emulation', 'ME-201 · Space Echo', 'audioFxFallsDubModel', 2)
+  await dub.getByRole('combobox', { name: 'SPACEDUB preset' }).selectOption({ label: '201 · Sound system' })
+  await comb.getByRole('combobox', { name: 'Comb filter preset' }).selectOption({ label: 'Minor rain' })
+  assert.deepEqual(await settings(), [0, 0, 2, 8, 0, 45, 0, 57])
+  assert.equal(await sameBank(dub), true, 'Dial and model changes reuse the existing preset bank')
+  assert.equal(await sameBank(comb), false, 'The shared panel keeps independent banks')
+  await bank.dispose()
+}
+
 export async function checkRack(page) {
   await page.evaluate(() => {
     const { defaults } = window.model
@@ -230,10 +288,10 @@ export async function checkRack(page) {
     const trigger = picker.getByRole('combobox', { name: 'Add effect to Falls' })
     await checkEffectPreviews(page, picker, trigger)
     await trigger.click()
-    const menuList = picker.locator('#list')
+    const menuList = picker.locator('#picker:popover-open > #list')
     const beforeScroll = await mixer.locator('.editor').evaluate(el => el.scrollTop)
     await menuList.evaluate(el => { el.scrollTop = 0 })
-    await picker.locator('#picker').dispatchEvent('wheel', { deltaY: 180, cancelable: true })
+    await picker.locator('#picker:popover-open').dispatchEvent('wheel', { deltaY: 180, cancelable: true })
     assert.ok(await menuList.evaluate(el => el.scrollTop > 0))
     assert.equal(await mixer.locator('.editor').evaluate(el => el.scrollTop), beforeScroll)
     await trigger.press('Escape')
@@ -243,6 +301,8 @@ export async function checkRack(page) {
       ['EQ', 'eq-studio'],
       ['Tape', 'tape-studio'],
       ['Reverb', 'reverb-device'],
+      ['SPACEDUB', 'space-device'],
+      ['Comb', 'space-device'],
       ['FUMAR0LE', 'fumarole-device'],
       ['AUDIOWARMER', 'audiowarmer-device'],
       ['Gate', 'gate-device'],
@@ -291,6 +351,12 @@ export async function checkRack(page) {
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb'])
     await add('BLKH0LE')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE'])
+    await add('SPACEDUB')
+    await add('Comb')
+    assert.deepEqual((await order()).slice(-2), ['SPACEDUB', 'Comb'])
+    await checkSpaceInserts(mixer)
+    await mixer.getByRole('button', { name: 'Remove Comb filter', exact: true }).click()
+    await mixer.getByRole('button', { name: 'Remove SPACEDUB', exact: true }).click()
     await add('FUMAR0LE')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE'])
     await add('AUDIOWARMER')

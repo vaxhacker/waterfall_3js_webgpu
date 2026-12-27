@@ -1,3 +1,5 @@
+import { applyPattern, retimePattern } from './px24'
+import { grainSource, type GrainScore } from './grain-score'
 import { bindWorks } from './headworks'
 import { worksRunning } from './headworks-design'
 import { slideHolds } from './rock-slide'
@@ -110,12 +112,13 @@ export interface ChainDetector {
 }
 export type ChainSignal = number | ChainDetector
 
-function signalFor(base: Settings, key: Parameter, input: ChainSignal, t:number) {
+function signalFor(base: Settings, key: Parameter, input: ChainSignal, t: number, grains: Settings) {
   const lane = base.chainLanes[key]
   const score = lane && scoreSource(lane)
   if (score) {
     const step = typeof input === 'number' ? undefined : input.readTick?.()
-    return score.signal(base, step ?? (t * base.audioTempo) / 15, score.id)
+    const scene = grainSource(score.id) ? grains : base
+    return score.signal(scene, step ?? (t * scene.audioTempo) / 15, score.id)
   }
   if (typeof input === 'number') return input
   return lane && input.lane ? input.lane(lane) : input.value
@@ -160,6 +163,7 @@ function apply(
   input: ChainSignal,
   t:number,
   linked?: Set<Parameter>,
+  grains = base,
 ) {
   for (const key of keys) {
     const mask = base.routes[key]!
@@ -176,7 +180,7 @@ function apply(
       const amount = amounts?.[bit] ?? 1
       const mic = bit === 16
       if (mic && isPictureLane(base.chainLanes[key] ?? 0) && !pictureTarget(key)) continue
-      const signal = mic ? signalFor(base, key, input, t) : signals[i]!
+      const signal = mic ? signalFor(base, key, input, t, grains) : signals[i]!
       const range = ranges?.[bit]
       if (!range) {
         delta += signal * amount
@@ -209,18 +213,27 @@ interface MasterRoute {
 function routesFor(base: Settings, keys: Parameter[]) {
   const masters: MasterRoute[] = []
   const linked = new Set<Parameter>()
-  const sources = keys.filter(isMacro)
-  for (const key of sources) {
+  const sources: MacroKey[] = [], grainSources: MacroKey[] = []
+  const grainMasters: MasterRoute[] = []
+  for (const key of keys.filter(isMacro)) {
     // A saved route can outlive an optional fader in another A/B scene.
     const targets = macros(base)[macroKeys.indexOf(key)]?.targets ?? []
     for (const target of targets) linked.add(target.key)
-    masters.push({
+    const master = {
       key,
       feedback: targets.filter((t) => internal.has(t.key)),
       direct: targets.filter((t) => !internal.has(t.key)),
-    })
+    }
+    const follows = ((base.routes[key] ?? 0) & 16) && grainSource(base.chainLanes[key] ?? 0)
+    if (follows && !master.feedback.length && !targets.some(t => grainInputs.has(t.key))) {
+      grainSources.push(key)
+      grainMasters.push(master)
+    } else {
+      sources.push(key)
+      masters.push(master)
+    }
   }
-  return { sources, masters, linked }
+  return { sources, masters, grainSources, grainMasters, linked }
 }
 
 function feedsBack(base: Settings, key: string) {
@@ -280,6 +293,13 @@ export function ownPace(base: Settings, clock: LfoClock, t: number): LfoClock {
   run.sound.time = t
   return shifted(clock, run.sound.ahead)
 }
+// A link back into the score itself reads the authored score, avoiding
+// recursion. Other grain links follow the resolved figure in Live math.
+const grainInputs = new Set<Parameter>([
+  'audioTempo', 'audioPitch', 'audioGrainSize', 'audioGrainHistory', 'audioGrainLive',
+  'audioGrainRise', 'audioGrainHold', 'audioGrainFigure', 'audioGrainStride', 'audioGrainRoll',
+] satisfies (keyof GrainScore)[])
+
 function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base), pace = running) {
   const held = typeof input === 'number' ? undefined : input.held?.()
   // What someone holds stands still before a macro passes it on or an LFO
@@ -287,6 +307,12 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
   const keepHeld = () => { if (held) for (const [key, setting] of held) out[key] = setting.valueIn(base) }
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
   const feedback = keys.filter((key) => internal.has(key))
+  const score: Parameter[] = [], direct: Parameter[] = []
+  for (const key of keys) {
+    if (internal.has(key) || isMacro(key)) continue
+    if (grainInputs.has(key)) score.push(key)
+    else direct.push(key)
+  }
   // Evaluate each stage from its own control sample. Master assignments
   // supply the base, followed by the destination's own mapping. Feedback
   // always uses the previous tick, including an LFO routed to its own rate.
@@ -297,8 +323,20 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
       for (const master of plan.masters)
         writeMaster(base, out, master.key, loop ? master.feedback : master.direct)
     }
-    const targets = loop ? feedback : keys.filter((key) => !internal.has(key) && !isMacro(key))
-    apply(base, out, targets, signals, input, t, plan?.linked)
+    if (!loop) {
+      // Resolve the figure before it drives a control, either directly
+      // or through a macro. Apply the destination's own mapping last.
+      if (score.length) {
+        apply(base, out, score, signals, input, t, plan?.linked)
+        keepHeld()
+      }
+      if (plan?.grainSources.length) {
+        apply(base, out, plan.grainSources, signals, input, t, undefined, out)
+        keepHeld()
+        for (const master of plan.grainMasters) writeMaster(base, out, master.key, master.direct)
+      }
+    }
+    apply(base, out, loop ? feedback : direct, signals, input, t, plan?.linked, loop ? base : out)
     keepHeld()
   }
   const origin = t + 1e-10 < base.lfoClock.time ? initialClock : base.lfoClock
@@ -343,6 +381,11 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
   const signals = channels.map((id) => (oscillator(out, id, t) * out[`depth${id}`]) / 100)
   out.lfoClock.signals = signals
   route(signals, false)
+  if (base.px24?.on) {
+    const tick = base.px24.sync && typeof input !== 'number' ? input.readTick?.() : undefined
+    applyPattern(base.px24, base.audioTempo, t, out, tick)
+    keepHeld()
+  }
   if (slideHolds('lip', base)) out.lip = base.lip
   return out
 }
@@ -384,6 +427,7 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
   )
   const freeze = !next.macroMap.length && macroKeys.some((key) => next.routes[key])
   if (freeze) next.macroMap = macros(next)
+  retimePattern(base, next, t)
   next.lfoClock = { ...clock, triggers }
   // In a mix the sound of the scene is in another phase, and stays in it.
   const { sound, ahead } = runs.get(owners.get(base) ?? base) ?? {}
@@ -393,7 +437,7 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
 }
 export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && t >= base.lfoClock.time) return base
+  if (!keys.length && !base.px24?.on && t >= base.lfoClock.time) return base
   return sample(base, t, keys, input, undefined, pace)
 }
 
@@ -410,7 +454,7 @@ export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0,
 // serialization and capture. A draw only needs a read-through view.
 export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && sim.signalTime >= base.lfoClock.time) return frameAir(base, sim)
+  if (!keys.length && !base.px24?.on && sim.signalTime >= base.lfoClock.time) return frameAir(base, sim)
   const live = applyAir(sample(base, sim.signalTime, keys, input, draftFrame(base), pace), sim.time, sim.airMotion)
   return sim.works && worksRunning(live) ? bindWorks(live, sim.works) : live
 }
@@ -434,7 +478,7 @@ export function advanceLive(
   if (sim.paused || seconds <= 0) return 0
   first ??= renderSettings(base, sim, detector)
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length) return sim.advance(seconds, first)
+  if (!keys.length && !base.px24?.on) return sim.advance(seconds, first)
   const origin = base.lfoClock.time <= sim.signalTime + 1e-10 ? base.lfoClock.time : 0
   const end = sim.signalTime + Math.min(seconds, 0.1)
   let tick = Math.floor((sim.signalTime - origin) * samples + 1e-8)

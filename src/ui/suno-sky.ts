@@ -90,6 +90,8 @@ class SunoSky extends LitElement {
       : s.sundogs ? offset === undefined ? 'No refraction' : 'Sundogs ±' + degree(offset)
       : frame?.hidden ? 'Eclipse ' + (frame.hidden * 100).toFixed(1) + '%'
       : 'Direct ' + light.toFixed(2) + '×'
+    const columns = name === 'Sun' && altitude > 0 ? sat(s.sunColumns * strength / 180) : 0
+    const tilt = -Math.atan2(Math.sin(azimuth * rad) * Math.cos(altitude * rad), Math.sin(altitude * rad)) / rad
     const summary = name + ' · ' + degree(azimuth) + ' bearing · ' + degree(altitude) + ' altitude · ' + status
     return html`<figure data-sky=${s.sky} data-tip="Enlarged disc and ice optics above the falls. Position the sun in Orrery.">
       <svg viewBox="0 0 360 350" role="img" aria-label=${summary}>
@@ -110,6 +112,11 @@ class SunoSky extends LitElement {
           </g>
         </g>
         <g opacity=${sat(.19 + .45 * ambient + .82 * strength)}>${valley}</g>
+        ${columns ? svg`<g transform="translate(180 244) skewX(${tilt})" opacity=${columns} fill="url(#flame)">
+          <ellipse cx="-57" rx="19" ry="104"/><ellipse cx="-44" rx="5" ry="96"/>
+          <ellipse cx="6" rx="30" ry="117"/><ellipse cx="15" rx="4" ry="112"/>
+          <ellipse cx="48" rx="9" ry="90"/>
+        </g>` : nothing}
         <g opacity=${s.shadows ? 1 - .45 * s.shadowFloor : .51}>${gorge}</g>
         <rect width="360" height="350" fill="url(#vignette)"/>
         <path d="M10 20V10H20M340 10H350V20M350 330V340H340M10 330V340H20" fill="none" stroke="#fff4cd" opacity=".6"/>

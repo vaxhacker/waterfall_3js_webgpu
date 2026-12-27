@@ -15,6 +15,23 @@ outline-list { padding: 16px 10px 10px 14px; border-right: 1px solid var(--book-
   padding: 0 var(--book-gutter) 24px;
 }
 title-band { display: block; margin: 0 calc(-1 * var(--book-gutter)); }
+.comparison {
+  margin: 0 auto 18px;
+  max-width: 850px;
+  font: calc(15px * var(--reading))/1.5 var(--book-sans);
+}
+.comparison div { display: grid; position: relative; }
+.comparison img { grid-area: 1 / 1; display: block; width: 100%; min-width: 0; aspect-ratio: 16/9; }
+.comparison img + img { clip-path: inset(0 0 0 var(--split, 50%)); }
+.comparison div::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--split, 50%);
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 3px #132223;
+}
+.comparison input { display: block; width: 100%; margin: 0; accent-color: var(--book-accent); }
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(245px, 35%);

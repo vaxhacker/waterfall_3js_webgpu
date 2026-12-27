@@ -1,3 +1,5 @@
+import type { BindingHost, BindingView, Profile } from '../controls/profiles'
+import { bindingCommand, bindingChoices, BindingLine } from './lisp-bindings'
 import { placeAt } from './lisp-place'
 import { documentation, examples, topics } from './lisp-help'
 import { appNotes } from './app-notes'
@@ -30,6 +32,8 @@ export { accepts, fieldNamed, lispName } from './lisp-names'
 
 /** What the listener asks of the simulator, in this order. */
 export interface Answer {
+  readonly bindings?: Profile
+  readonly showBinding?: BindingView
   readonly lines: readonly Line[]
   readonly visit: number | undefined
   readonly patch: Partial<Settings>
@@ -44,6 +48,7 @@ export interface Answer {
 }
 /** What a line can read of the app, besides the settings. */
 export interface AppView {
+  readonly bindings?: BindingHost['read'] | undefined
   readonly clock?: Clock | undefined
   readonly tours?: (() => Tour[]) | undefined
   readonly instances?: ReadonlyMap<number, string>
@@ -77,7 +82,7 @@ const help: readonly Line[] = [
   { fill: '(find "fog")', text: '(find "fog")', note: 'Look for settings' },
   { fill: '(scenes "rain")', text: '(scenes "rain")', note: 'Look for scenes' },
   { fill: '(scene "lamp street")', text: '(scene "lamp street")', note: 'Load a scene' },
-  { fill: '(help "topics")', text: '(help "topics")', note: 'Browse apps, layouts, scopes, tours, sound and language. Try (help "embed").' },
+  { fill: '(help "topics")', text: '(help "topics")', note: 'Browse apps, layouts, controllers, scopes, tours, sound and language. Try (help "embed").' },
   { fill: '(open "Event Viewer")', text: '(open "Event Viewer")', note: 'Open an app. Also (close), (events), (history), (undo) and (redo)' },
   { fill: '(defun storm () (rain 90) (wind 3))', text: '(defun storm () (rain 90) (wind 3))', note: `Your own. (storm) runs it, (describe 'storm) shows it` },
 ]
@@ -133,6 +138,7 @@ export class SceneLisp {
   private readonly library = new Map<string, Value>()
   private playback: Answer['playback']
   private focusPanel: Answer['focusPanel']
+  private bindings: BindingLine | undefined
   nextCue() { this.lisp.nextCue() }
   endTour() { this.lisp.endTour() }
   private travel: Answer['travel']
@@ -206,6 +212,7 @@ export class SceneLisp {
     this.base = this.work = settings
     this.app = app
     this.lisp.context(app.instance, !!app.clock?.tour)
+    this.bindings = app.bindings ? new BindingLine(app.bindings()) : undefined
     this.playback = this.focusPanel = undefined
     const rollbackLibrary = snapshot(this.library)
     this.startAfresh()
@@ -252,7 +259,9 @@ export class SceneLisp {
       if (!leaving && result && !this.lines.some(({ text: line }) => line === result?.text)) this.lines.push(result)
       const patch = this.patch()
       this.save()
-      return { lines: this.lines, patch, glides, visit, windows, travel, bye: leaving, playback: this.playback, focusPanel: this.focusPanel }
+      return { lines: this.lines, patch, glides, visit, windows, travel, bye: leaving, playback: this.playback, focusPanel: this.focusPanel,
+        ...(this.bindings?.profile && { bindings: this.bindings.profile }),
+        ...(this.bindings?.view && { showBinding: this.bindings.view }) }
     } catch (error) {
       for (const putBack of undo) putBack()
       rollbackLibrary()
@@ -421,6 +430,14 @@ export class SceneLisp {
   }
 
   private command(name: string, args: readonly Value[], spend: Spend): Value {
+    if (bindingCommand(name)) {
+      spend(name === 'binding-targets' ? costly * 20 : costly)
+      if (!this.bindings) throw Error('The controller profile is unavailable here.')
+      const before = this.bindings.profile
+      const result = this.bindings.run(name, args, this.work, this.listing)
+      if (before !== this.bindings.profile) this.changes++
+      return result
+    }
     const [first] = args
     const limit = ['bye', 'undo', 'redo', 'pause', 'resume', 'next', 'previous', 'stop', 'instances'].includes(name) ? 0 : 1
     if (args.length > limit) throw Error(`(${name}) takes ${limit ? 'one value' : 'no values'}. Try ${commands[name]}.`)
@@ -699,6 +716,13 @@ export class SceneLisp {
     }
     const key = own ? undefined : fieldNamed(head ?? '')
     if (!text && args.length === 1 && key && isNumber(key) && !isToggle(key) && ':over'.startsWith(typed)) return completion(place, [{ text: ':over', note: () => 'then a time in seconds' }], '', space)
+    if (!own && head && app.bindings && bindingCommand(head)) {
+      const choices = bindingChoices(head, args, app.bindings, settings, typed)
+      if (choices[0]) {
+        const bare = choices[0].text.startsWith(':') || args.at(-1) === ':enabled'
+        return completion(place, choices, text || bare ? '' : '"', bare ? space : close)
+      }
+    }
     const texts = args.length || own ? [] : this.texts(head ?? '', key, app)
     const found = completion(place, texts, text ? '' : '"', close)
     // A variable can stand anywhere, but only once someone starts to type it.
@@ -739,6 +763,7 @@ export class SceneLisp {
     if (!place || place.typed || place.text) return ''
     const [head = '', ...args] = place.quoted ? [] : place.before
     if (this.lisp.runs(head)) return ''
+    if (bindingCommand(head)) return commands[head] ?? ''
     const key = args.length ? undefined : fieldNamed(head)
     if (key) return `${valueWords(key, settings[key])} now, takes ${accepts(key)}`
     return hintThing(place, settings)

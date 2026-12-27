@@ -1,16 +1,17 @@
+import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import type { WfReading } from '../sim/wf2080'
 import { barsOf, soundOf, wf2080, wfLayerKeys, wfSounds, type Wf2080Key } from '../sim/wf2080-design'
 import { inMood } from '../sim/mood-design'
 import { logarithmicDial } from '../sim/dials'
-import { busAudible } from '../sim/mixer'
-import { controls, defaults, type Settings } from '../sim/settings'
+import { openStrip } from './open-strip'
+import { controls, type Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import './company-seal'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
 import './maker-mark'
-import { monitorStatus } from './monitor-status'
+import { stripStatus } from './monitor-status'
 import { VisibleMeter } from './visible-meter'
 import { layerRows, pageOf, paintWf2080, wfPages, wfScreen, type WfPage } from './wf2080-pages'
 import styles from './styles/wf2080.css'
@@ -68,13 +69,13 @@ export class Wf2080Studio extends InstrumentPanel {
   private declare waking: boolean
   private wakeTimer = 0
   private startedAt = -Infinity
-  private readonly fit = new ResizeObserver(([entry]) => {
-    // Below this the VALUE wheel leaves the rack and the layer keys cover the screen.
-    if (entry?.contentRect.width) this.phone = entry.contentRect.width < 618
-  })
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => {
+      // Below this the VALUE wheel leaves the rack and the layer keys cover the screen.
+      if (entry?.contentRect.width) this.phone = entry.contentRect.width < 618
+    }, 'article')
     this.chosen = this.mapped = 'audioWf2080Bright'
     this.page = 'Tone'
     this.layer = 0
@@ -84,20 +85,10 @@ export class Wf2080Studio extends InstrumentPanel {
     this.addEventListener('tune', event => this.switchOn((event as CustomEvent<Partial<Settings>>).detail, 'audioWf2080', 'audioMixWf2080Mute'))
     new VisibleMeter(this, 120, () => !!(this.running && this.settings.audioWf2080), () => { this.heard = this.report() })
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    if (this.hasUpdated) this.watchSize()
-  }
   override disconnectedCallback() {
-    this.fit.disconnect()
     clearTimeout(this.wakeTimer)
     this.waking = false
     super.disconnectedCallback()
-  }
-  protected override firstUpdated() { this.watchSize() }
-  private watchSize() {
-    const rack = this.renderRoot.querySelector('article')
-    if (rack) this.fit.observe(rack)
   }
   private get voice() { return this.readVoice?.() as WfReading | undefined }
   private report() {
@@ -105,13 +96,13 @@ export class Wf2080Studio extends InstrumentPanel {
     return voice ? `${voice.state} ${voice.sound} ${voice.bar}` : ''
   }
   /** What keeps the WF-2080 from being heard, or nothing. */
-  private get blocked() { return monitorStatus(this.settings, this.running || this.waking, 'Wf2080', 'Strip') }
+  private get blocked() { return stripStatus(this.settings, this.running || this.waking, 'Wf2080', 'Strip') }
   private get status() {
     const s = this.settings, { blocked } = this
     if (blocked) return blocked === 'Audio off or paused' ? 'Press a sound' : blocked
     if (!s.audioWf2080) return s.routes.audioWf2080 ? 'Volume at zero' : 'Press a sound'
     if (this.heard.startsWith('unavailable')) return 'No sound here'
-    return ''
+    return this.outputs.notice
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
@@ -140,7 +131,7 @@ export class Wf2080Studio extends InstrumentPanel {
     const spot = event.composedPath().find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.key)
     if (spot) this.choose(spot.dataset.key as Wf2080Key)
   }
-  /** Play this sound now, whatever kept it from being heard, over the sounds
+  /** Enable this sound at the current master level over the sounds
    * already there. Press the lit one again to switch it off. */
   private press(index: number, clicks: number) {
     // The browser can recognize a double click even if a long paint delayed its delivery.
@@ -158,12 +149,7 @@ export class Wf2080Studio extends InstrumentPanel {
     this.tune({
       audioWf2080Sound: index,
       ...this.bringBack('audioWf2080', 'audioMixWf2080Mute', wfSounds[index]!.name),
-      ...(s.audioMixWf2080Mute ? { audioMixWf2080Mute: 0 } : {}),
-      // With another strip on Solo, join it.
-      ...(busAudible({ ...s, audioMixWf2080Mute: 0 }, 'Wf2080') ? {} : { audioMixWf2080Solo: 1 }),
-      ...(s.audioMixWf2080Dry > -60 ? {} : { audioMixWf2080Dry: 0 }),
-      ...(s.audioLevel ? {} : { audioLevel: defaults.audioLevel }),
-      ...(Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5 ? { audioTapeASolo: 0, audioTapeBSolo: 0 } : {}),
+      ...openStrip(s, 'Wf2080'),
     })
     if (this.running || this.waking) return
     this.waking = true

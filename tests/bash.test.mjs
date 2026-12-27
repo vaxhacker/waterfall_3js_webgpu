@@ -22,9 +22,10 @@ const { defaults, exactValue, applyPatch, bashKeys, bashPrograms, zones, sendKey
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
-test('Glitch & Bash programs set twelve distortion parameters and preserve power, filters, material sends and automation', () => {
+test('Glitch & Bash programs set eighteen distortion parameters and preserve power, filters, material sends and automation', () => {
   const dials = [
     'glitch', 'tear', 'split', 'blockLoss', 'scramble', 'glitchSeed',
+    'bashSort', 'bashBus', 'bashPlane', 'bashDither', 'bashHold', 'bashMosh',
     'bashHeight', 'bashWidth', 'bashBits', 'bashFlip', 'bashTrail', 'bashJitter',
   ]
   const sends = zones.map(zone => sendKey('glitch', zone))

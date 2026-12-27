@@ -6,13 +6,14 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/sidechain'
+      export { sidechainBankReady } from './src/ui/events'
       export { InputHistory } from './src/ui/input-history'
       export { editRoute, setConnection, sidechainConnection } from './src/sim/routing'
       export * from './src/sim/sidechain-presets'
       export { InputCheck } from './src/sim/input-detector'
       export * from './src/sim/music-motion'
       export { logarithmicDial } from './src/sim/dials'
-      export { predict } from './src/ui/input-routing'
+      export { predict, newConnection, projectRoute, signalName } from './src/ui/input-routing'
       export { CameraRig } from './src/sim/camera'
       export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
       export { Simulation, halfHeight } from './src/sim/dynamics'
@@ -39,10 +40,10 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  InputHistory, editRoute, setConnection, sidechainConnection,
+  InputHistory, sidechainBankReady, editRoute, setConnection, sidechainConnection,
   CameraRig,
   logarithmicDial,
-  predict,
+  predict, newConnection, projectRoute, signalName,
   controls,
   ChainFollower,
   InputCheck,
@@ -971,10 +972,22 @@ test('sidechain previews match live motion on all logarithmic destinations', () 
         routeAmounts: { [key]: { 16: amount } }, routeRanges: range ? { [key]: { 16: range } } : {},
         chainLanes: { [key]: 5 } }
       const preview = predict(s, key, 5, amount, range)
-      for (const [signal, value] of [[0, preview.quiet], [.6, preview.peak]]) {
+      const profile = projectRoute(s, key, 5, amount, range)
+      for (const [signal, value] of [[0, preview.quiet], [.18, profile(.3)], [.39, profile(.65)], [.6, preview.peak]]) {
         close(value, modulate(s, 0, { value: 0, lane: () => signal })[key])
       }
     }
+  }
+})
+
+test('the Sens0R response graph follows a reversed, curved and clipped sidechain through its whole range', () => {
+  const range = { min:20, max:150, curve:2.5, scale:2 }
+  for (const chainDepth of [-80, 0, 80]) for (const amount of [-.4, .4]) {
+    const base = { ...defaults, spray:75, chainDepth, routes:{ spray:16 },
+      routeAmounts:{spray:{16:amount}}, routeRanges:{spray:{16:range}}, chainLanes:{spray:0} }
+    const profile = projectRoute(base, 'spray', 0, amount, range)
+    for (const level of [0,.04,.21,.52,.85,1])
+      assert.equal(profile(level), modulate(base, 0, level * chainDepth / 100).spray)
   }
 })
 
@@ -1116,4 +1129,44 @@ test('changing the source preserves its range and amount through zero and Combin
   assert.equal(start.chainLanes.flow,8)
   assert.equal(start.routeAmounts.flow[16],-.8)
   assert.throws(() => setConnection(start,'flow',17,false))
+})
+
+test('mapping Light to two dials leaves their bases alone and preserves each response on reconnect', () => {
+  const original = { ...defaults, spray:50, mist:50, routes:{ spray:1 }, routeAmounts:{ spray:{ 1:0 } } }
+  const attach = (base,key,lane,amount) => {
+    const route = newConnection(base,key,lane)
+    return { ...base, ...editRoute(base,{ ...route, bit:16, amount:amount ?? route.amount }) }
+  }
+  const linked = attach(attach(original,'spray',33,.2),'mist',33,-.2)
+  assert.equal(linked.routes.spray,17)
+  assert.equal(linked.spray,original.spray)
+  assert.equal(linked.mist,original.mist)
+  const live = modulate(linked,0,{value:0,lane:id => id === 33 ? .5 : 0})
+  assert.ok(live.spray > linked.spray && live.mist < linked.mist)
+  const detached = { ...linked, ...setConnection(linked,'spray',16,false) }
+  assert.equal(detached.routes.spray,1)
+  assert.deepEqual(sidechainConnection(attach(detached,'spray',33),'spray'),sidechainConnection(linked,'spray'))
+  assert.equal(attach(linked,'mist',14).routeAmounts.mist[16],-.2)
+  assert.throws(() => attach(linked,'audioSynth',33), /Invalid sidechain lane/)
+})
+
+test('routing labels pair the three detector bands with the water lanes in the same order', () => {
+  assert.equal(signalName(0), 'Full input')
+  assert.deepEqual([1,2,3].map(i => signalName(i)), ['Input · Bass or Crest', 'Input · Midrange or Impact', 'Input · Treble or Spray'])
+  assert.deepEqual([1,2,3].map(i => signalName(i, 'Water')), ['Water · Crest', 'Water · Impact', 'Water · Spray'])
+  assert.deepEqual([1,2,3].map(i => signalName(i, 'Mic')), ['Bass', 'Midrange', 'Treble'])
+})
+
+test('a mixer bank can decline a sidechain without blocking the next dial', () => {
+  const socket = new EventTarget()
+  socket.isConnected = true
+  socket.addEventListener('check-sidechain-bank', event => {
+    assert.equal(event.bubbles, true)
+    assert.equal(event.composed, true)
+    event.preventDefault()
+  }, { once:true })
+  assert.equal(sidechainBankReady(socket), false)
+  assert.equal(sidechainBankReady(socket), true)
+  socket.isConnected = false
+  assert.equal(sidechainBankReady(socket), false)
 })
