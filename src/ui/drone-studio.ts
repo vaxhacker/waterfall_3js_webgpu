@@ -254,7 +254,7 @@ export class DroneStudio extends InstrumentPanel {
       </section>
       ${this.sky()}
       <section class="shared" aria-label="Shared with Choir">
-        <preset-picker instant compact subject="Drone + Choir" .level=${this.written.audioChoir ? undefined : 'audioPad'} .settings=${this.written} .recipes=${droneTones} hint=${programTip}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Drone + Choir" .level=${this.written.audioChoir ? undefined : 'audioPad'} .settings=${this.written} .recipes=${droneTones} hint=${programTip}></preset-picker>
         <div class="controls">
           ${this.dial('audioDetune', 'Detune')}
           ${this.dial('audioDrift', 'Drift period')}

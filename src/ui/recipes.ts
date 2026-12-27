@@ -36,8 +36,8 @@ export function prepareRecipe<T extends object>(entry: Recipe<T>, base?: Partial
 }
 
 /** Resolve once, at the point of recall. Browsing only reads the prepared patch. */
-export function recallRecipe<T extends object>(item: Recipe<T>, settings?: T, preserve?: readonly (keyof T)[], level?: Source) {
+export function recallRecipe<T extends object>(item: Recipe<T>, settings?: T, preserve?: readonly (keyof T)[], level?: Source, scene?: object) {
   const changes = settings && item.resolve ? { ...item.resolve(settings) } : { ...item.patch }
   for (const key of preserve ?? []) delete changes[key]
-  return level ? arrive(settings as unknown as Settings, level, item.name, changes as Partial<Settings>) : changes
+  return level ? arrive(settings as unknown as Settings, level, item.name, changes as Partial<Settings>, undefined, scene) : changes
 }

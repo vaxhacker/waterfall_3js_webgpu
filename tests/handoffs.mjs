@@ -386,7 +386,61 @@ async function checkSwitchMemory(app) {
   }
 }
 
+/** Reopening the same preset is a different visit. A visual edit is not. */
+async function checkParkedLevels(app) {
+  const result = await app.evaluate(async el => {
+    const original = el.lab.settings, owner = el.inputScene
+    el.toggleMixer()
+    try {
+      const set = async (settings, fresh = false) => {
+        if (fresh) el.inputScene = {}
+        el.lab.settings = settings
+        el.requestUpdate()
+        await el.updateComplete
+        const mixer = el.shadowRoot.querySelector('studio-window#mixer sound-mixer')
+        await mixer.updateComplete
+        const strip = mixer.shadowRoot.querySelector('.console mix-strip[track="Falls"]')
+        await strip.updateComplete
+        if (strip.base !== settings || strip.scene !== el.inputScene.token) throw Error('The mixer missed the loaded scene')
+        return strip
+      }
+      const power = (strip, enabled) => {
+        let patch
+        strip.addEventListener('tune', e => {
+          e.stopImmediatePropagation()
+          patch = e.detail
+        }, { once: true, capture: true })
+        strip.sourcePower(strip.strip, enabled)
+        return patch
+      }
+      const loud = { ...original, audioRoar: 53, audioSpray: 29, audioDrops: 31 }
+      const quiet = { ...loud, ...power(await set(loud, true), false) }
+      const same = power(await set(quiet), true)
+      const other = power(await set({ ...quiet }, true), true)
+      // The source inside the rack must share its token with the standalone editor.
+      const mixer = el.shadowRoot.querySelector('studio-window#mixer sound-mixer')
+      await mixer.show('Metal', 'Source')
+      const source = mixer.shadowRoot.querySelector('sound-studio')
+      await source.updateComplete
+      const view = source.shadowRoot.querySelector('instrument-view')
+      await view.updateComplete
+      const metal = view.shadowRoot.querySelector('metal-studio')
+      await metal.updateComplete
+      const picker = metal.shadowRoot.querySelector('preset-picker')
+      return [same.audioSpray, other.audioSpray ?? 0, !!picker.scene && picker.scene === mixer.scene]
+    } finally {
+      el.lab.settings = original
+      el.inputScene = owner
+      el.toggleMixer()
+      el.requestUpdate()
+      await el.updateComplete
+    }
+  })
+  assert.deepEqual(result, [29, 0, true], 'parked secondary sources belong to one loaded scene')
+}
+
 export async function checkHandoffs(app, page) {
+  await checkParkedLevels(app)
   await checkCoveredWindows(app)
   await checkCoveredLaunch(app)
   await checkWorksSettings(app)

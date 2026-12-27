@@ -198,7 +198,7 @@ export class MetalStudio extends InstrumentPanel {
       <header>
         <h2 aria-label="Metal">${logo}</h2>
         <span>Ring-modulated noise</span>
-        <preset-picker instant compact subject="Metal tone" level="audioNoise" .recipes=${metalTones}
+        <preset-picker .scene=${this.scene} instant compact subject="Metal tone" level="audioNoise" .recipes=${metalTones}
           .settings=${this.authored} .hint=${presetTip}></preset-picker>
       </header>
       <div class="body">

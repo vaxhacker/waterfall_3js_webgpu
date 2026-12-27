@@ -12,7 +12,7 @@ import { focusWindow } from './ui/events'
 import { analyticsCatalog, popularity, report } from './analytics'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
-import { forgetArrivals, levelsTaken } from './sim/arrival'
+import { carryArrivals, levelsTaken } from './sim/arrival'
 import { applyPatch, finitePatch, isolatedAudioEdit, selectors } from './sim/recipe'
 import { riverView } from './sim/river-view'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
@@ -61,7 +61,7 @@ import type { VolumePanel } from './ui/volume-panel'
 import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
 import { settingLabel } from './ui/catalog'
-import { LoadedScenes, type SceneOwner } from './ui/loaded-scenes'
+import { LoadedScenes, sceneToken, type SceneOwner } from './ui/loaded-scenes'
 import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell, type Opened, type Reopening } from './ui/edit-history-controller'
 import { difference } from './sim/edit-history'
 import { eventLog, type Level } from './sim/event-log'
@@ -299,7 +299,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.applyScene(json, () => this.resetTrack(), shared ? this.lab.ownLevel : undefined)
     this.inputScene = {}
     this.opened = {}
-    forgetArrivals()
     for (const scene of this.onScreen) scene.shared = shared
   }
   private applyShared(json: string) {
@@ -991,7 +990,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private newScene() {
     this.inputScene = { shared: this.tour?.tour.shared }
     this.newRock = false
-    forgetArrivals()
     this.limitVolume()
   }
   /** Let a transition on screen land first, so that nothing snaps. */
@@ -1695,10 +1693,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.glides.stop()
     const mix = lab.crossfader
-    if (!sameVisit) forgetArrivals()
+    const previous = sameVisit && sceneToken(this.sceneOwner)
     // As with any other scene, the limit comes from what is playing now.
     if (mix) Object.assign(mix.active, { shared, edited, steered: undefined, token: undefined, before: undefined })
     else this.inputScene = { shared, edited }
+    if (previous) carryArrivals(previous, sceneToken(this.sceneOwner))
     this.limitVolume()
     if (mix) {
       mix.active.index = index
@@ -3136,7 +3135,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.hint(this.lab.hdrMessage)
       return
     }
-    levelsTaken(patch)
+    levelsTaken(patch, sceneToken(this.sceneOwner))
     const base = this.editable
     if (personal) {
       const apply = () => this.applyListener(patch)

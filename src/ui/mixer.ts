@@ -79,7 +79,7 @@ export class SoundMixer extends AudioPanel {
   declare sampleRate?: number
   declare watchVideo?: VideoFeed
   declare rig?: CameraRig
-  declare scene?: unknown
+  declare scene?: object
   declare showAll: boolean
   /** The picture in the Apps menu: the desk alone, without the signal chain. */
   declare preview?: boolean

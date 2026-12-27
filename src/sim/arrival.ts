@@ -57,32 +57,48 @@ export function arrival(s: Settings, key: Source, sound = '') {
   return Math.min(top, Math.max(1, level))
 }
 
-/** Every level that came from here in this scene, so that Undo can go back to one. */
-const given = new Map<string, Set<number>>()
-/** What a hand gave it last. */
-const taken = new Map<string, number>()
-/** The pick that is on its way into the scene. */
-let coming: string | undefined
+// A visit can outlive its window and move to either A/B side. An equal
+// number on the other deck might be an authored level, never an automatic one.
+class Levels {
+  readonly given = new Map<Source, Set<number>>()
+  readonly taken = new Map<Source, number>()
+  coming: Source | undefined
+}
+const visits = new WeakMap<object, Levels>()
+const preview = {}
+
+/** Undo can rebuild the same loaded scene under a new token. */
+export function carryArrivals(before: object, after: object) {
+  const history = visits.get(before)
+  if (history) visits.set(after, history)
+}
+
 /** Silent until somebody turns it up. An LFO or a hand on its level decides for itself. */
 export const silent = (s: Settings, key: Source) => !s[key] && !s.routes[key]
 
 /** A ready-made sound, with its level if the instrument was silent or still has
  * the one it came in with. A level that a scene or a hand has set stays. */
-export function arrive(s: Settings, key: Source, sound: string, patch: Partial<Settings>, wake = silent(s, key)): Partial<Settings> {
+export function arrive(s: Settings, key: Source, sound: string, patch: Partial<Settings>, wake = silent(s, key), owner: object = preview): Partial<Settings> {
+  const history = visits.get(owner) ?? new Levels()
+  const { given, taken } = history
   if (!wake && (s.routes[key] || !given.get(key)?.has(s[key]) || taken.get(key) === s[key])) return patch
   const level = arrival(s, key, sound)
   given.set(key, (given.get(key) ?? new Set()).add(level))
   taken.delete(key)
-  coming = key
+  history.coming = key
+  visits.set(owner, history)
   return { ...patch, [key]: level }
 }
 /** An edit that sets one of these levels to something else makes it that hand's own. */
-export function levelsTaken(patch: Partial<Settings>) {
-  for (const key of given.keys()) if (key in patch && key !== coming) taken.set(key, patch[key as Source]!)
-  coming = undefined
+export function levelsTaken(patch: Partial<Settings>, owner: object = preview) {
+  const history = visits.get(owner)
+  if (!history) return
+  for (const key of history.given.keys()) {
+    const level = patch[key]
+    if (level !== undefined && key !== history.coming) history.taken.set(key, level)
+  }
+  history.coming = undefined
 }
-/** Another scene brings its own levels. */
-export const forgetArrivals = () => {
-  given.clear()
-  taken.clear()
-}
+
+/** A standalone preview has no scene token to retire. */
+export const forgetArrivals = () => visits.delete(preview)
