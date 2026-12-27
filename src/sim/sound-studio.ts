@@ -1,3 +1,4 @@
+import { dryDSP } from './dry-dsp'
 import { glassTape, nightGlass } from './night-glass'
 import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
@@ -5,7 +6,7 @@ import { analogStage } from './analog'
 import { sceneFailure } from './audio-module'
 import type { MixTiming } from './audio-timing'
 import { BarEntry } from './bar-entry'
-import { scheduleAhead } from './audio-playback'
+import { refillClock, scheduleAhead } from './audio-playback'
 import type { MonitoredVoice, VoiceReading } from './voice'
 import { voiceGuard } from './voice-guard'
 import { createVoiceRack, voiceBuilders } from './voice-rack'
@@ -34,12 +35,14 @@ import type { TapeId } from './tape-design'
 import type {KeyReader} from './bus-glue'
 import { tapeRack } from './tape'
 import { createMixer, type MeterReader, noSignal } from './mixer'
+import { flowIntensity, mixResponse } from './deck-level'
+import { waterTone } from './water-response'
 import { PulseClock } from './pulse-clock'
 import { createPercussion } from './percussion'
 import { wildlifeVoices } from './wildlife'
 import { createFire } from './fire-sound'
 import { metalCenter, metalDials } from './metal-design'
-import { createSoundscape, createTrails, type SoundScene } from './soundscape'
+import { createSoundscape, type SoundScene } from './soundscape'
 import type { AreaResponse } from './environmental-acoustics'
 import { audioDefaults, type AudioDesign } from './audio-design'
 
@@ -119,7 +122,7 @@ export function soundLibrary(ctx: BaseAudioContext) {
     return result
   }
   const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, glass: glassTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
+  return { read, onRefill: refillClock(ctx), glass: glassTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
     close() { fields.close(); pending.abort() } }
 }
 
@@ -188,31 +191,7 @@ export function createStudio(
     return limiter
   }
 
-  // The two parallel returns meet this dry path just before Master.
-  function processBus() {
-    const input = gain(1)
-    const drive = gain(1)
-    const tone = filter('lowpass', 9800)
-    const output = gain(1)
-    input.connect(filter('highpass', 27)).connect(drive).connect(saturate()).connect(tone).connect(output)
-    const delay = ctx.createDelay(2)
-    const echo = gain(0)
-    const feedback = gain(0)
-    tone.connect(delay).connect(filter('lowpass', 3400)).connect(echo).connect(output)
-    echo.connect(feedback).connect(delay)
-    let trails: ReturnType<typeof createTrails> | undefined
-    function update(s: AudioDesign) {
-      set(drive.gain, 1 + 9 * (s.audioDrive / 100) ** 2)
-      set(tone.frequency, Math.min(s.audioCutoff, ctx.sampleRate * 0.47))
-      set(delay.delayTime, 45 / s.audioTempo)
-      set(echo.gain, s.audioEcho * 0.008)
-      set(feedback.gain, 0.77)
-      if (s.audioOrbit) trails ??= createTrails(nodes, tone, output)
-      trails?.(s)
-    }
-    return { input, output, update }
-  }
-  const dryBus = processBus()
+  const dryBus = dryDSP(nodes)
   const sum = gain(1)
   const output = gain(0)
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
@@ -246,7 +225,7 @@ export function createStudio(
   let deckOrder: readonly RackEffect[] | undefined
   function setMasterOrder(order: readonly RackEffect[], stagger = false) {
     deckOrder = order
-    if (timer !== undefined) master.updateMaster(design, order, stagger)
+    if (stopRefill !== undefined) master.updateMaster(design, order, stagger)
   }
 
   // Both water strips share one tide, including its phase and brightness.
@@ -447,7 +426,7 @@ export function createStudio(
   // Schedule on the audio clock, independently of GPU frame rate. Skip
   // missing intervals after a background tab wakes instead of playing a burst.
   let nextDrop = 0
-  let timer: number | undefined
+  let stopRefill: (() => void) | undefined
   let silentFrom = 0
   function schedule(clock = ctx.currentTime, origin?: number) {
     const now = clock + 0.008
@@ -460,7 +439,7 @@ export function createStudio(
     parts.run('Fire', () => fire?.schedule(s, now, horizon))
     parts.run('Chant', () => chant?.schedule(s, now, horizon))
     instruments.schedule(s, now, horizon)
-    if (timer === undefined) {
+    if (stopRefill === undefined) {
       // Restore only the voice rack's queued strikes and pending Strata
       // entrance. Other strips keep their scheduled nodes across a pause.
       for (const p of timeline.resume(clock, origin ?? now)) {
@@ -495,10 +474,10 @@ export function createStudio(
 
   function silence() {
     // Stop the notes and close the output before anything that can fail.
-    const playing = timer !== undefined
+    const playing = stopRefill !== undefined
     if (playing) silentFrom = ctx.currentTime + nodes.lead + 0.18
-    clearInterval(timer)
-    timer = undefined
+    stopRefill?.()
+    stopRefill = undefined
     set(output.gain, 0, 0.018)
     parts.end('Infinity', infinity.stop)
     parts.end('PanFord', tail.clear)
@@ -529,7 +508,7 @@ export function createStudio(
     const s = harmony(scene, currentBar)
     design = s
     glass.update(s.audioNightGlass)
-    if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
+    if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)
     dryBus.update(s)
     tone.update(s)
@@ -563,9 +542,8 @@ export function createStudio(
     if (s.audioFlame || s.audioTimber || s.audioEmbers)
       fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
     parts.run('Fire', () => fire?.update(s))
-    const follow = s.audioResponse / 100
-    const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
-    const response = 1 - follow + follow * intensity
+    const intensity = flowIntensity(flow, distance)
+    const response = mixResponse(s, intensity)
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
     // It drops to that at once: a scene left at full level must not carry over.
@@ -585,7 +563,8 @@ export function createStudio(
     })
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
-    const cutoff = 7200 * (1 - follow) + follow * (2100 + 7000 * intensity)
+    const color = waterTone(s)
+    const cutoff = 7200 * (1 - color) + color * (2100 + 7000 * intensity)
     for (const strip of [falls, recording]) {
       set(strip.inlet.gain, 1 - s.audioSwell * 0.005)
       set(strip.foam.frequency, cutoff)
@@ -606,9 +585,9 @@ export function createStudio(
     set(drums.gain, s.audioBeat * 0.01)
     set(bells.gain, s.audioBells * 0.011)
     parts.run('Bells', () => hammer(impact, s.audioHammer, s.audioBellWidth, s.audioRoot))
-    if (timer === undefined) {
+    if (stopRefill === undefined) {
       schedule(ctx.currentTime, origin)
-      timer = 'startRendering' in ctx ? -1 : window.setInterval(schedule, 40)
+      stopRefill = 'startRendering' in ctx ? () => {} : library.onRefill(schedule)
     }
   }
   function close() {
@@ -633,7 +612,7 @@ export function createStudio(
     if (!shared) library.close()
   }
   const meterLevels: MeterReader = (id, stage) => {
-    if (timer === undefined) return noSignal
+    if (stopRefill === undefined) return noSignal
     if (id !== 'Master' || !stage) return mixer.meterLevels(id, stage)
     if (stage === 'Limiter') return noSignal
     // Master tone is upstream of the deck's movable insert path.
@@ -646,10 +625,10 @@ export function createStudio(
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
       if (id === 'Strata') {
         const time = ctx.currentTime
-        return timer !== undefined && padEntry.waiting(time) ? { time, waiting: true } : undefined
+        return stopRefill !== undefined && padEntry.waiting(time) ? { time, waiting: true } : undefined
       }
-      if (id === 'Chant') return timer === undefined ? undefined : chant?.read()
-      if (id === 'Synth') return timer === undefined ? undefined : sequencer.read()
+      if (id === 'Chant') return stopRefill === undefined ? undefined : chant?.read()
+      if (id === 'Synth') return stopRefill === undefined ? undefined : sequencer.read()
       return instruments.read(id)
     },
     /** Every new scene asks for this, also one that plays on in this deck. */
@@ -667,17 +646,18 @@ export function createStudio(
     tapeMeter: (id: TapeId) => id === 'Tape' ? master.tape : tape.read(id),
     tapMeter: tape.a.effect.readTaps,
     grainMeter: grains.meter,
-    readField: () => timer === undefined ? undefined : waterPlayer.read(),
-    holdGrain: (pitch: number) => timer === undefined ? undefined : grains.hold(design, pitch),
+    readField: () => stopRefill === undefined ? undefined : waterPlayer.read(),
+    holdGrain: (pitch: number) => stopRefill === undefined ? undefined : grains.hold(design, pitch),
     inputs,
     schedule,
     update,
     output,
     silence,
     close,
-    breakEntry: (next: SoundScene) => timer === undefined ? undefined : infinityEntry(timeline, ctx.currentTime, design, next),
-    readStep: () => timer === undefined ? -1 : timeline.stepAt(ctx.currentTime),
-    readTick: () => timer === undefined ? undefined : timeline.at(ctx.currentTime),
+    breakEntry: (next: SoundScene) => stopRefill === undefined ? undefined : infinityEntry(timeline, ctx.currentTime, design, next),
+    get beat() { return stopRefill === undefined ? undefined : timeline.beat(ctx.currentTime) },
+    readStep: () => stopRefill === undefined ? -1 : timeline.stepAt(ctx.currentTime),
+    readTick: () => stopRefill === undefined ? undefined : timeline.at(ctx.currentTime),
     meterLevels,
     eqScope: master.scope,
     spectrum: mixer.spectrum,

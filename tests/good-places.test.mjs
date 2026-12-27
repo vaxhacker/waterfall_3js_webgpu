@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { m } from './gpu-commands.mjs'
@@ -28,7 +29,7 @@ const { outputFiles } = await build({
 })
 const h = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 const scene = (name, patch = {}) => {
-  const s = { ...m.preset(m.presets.findIndex((p) => p.name === name)), ...patch }
+  const s = { ...regressionScene(m, name), ...patch }
   return { s, terrain: m.landscapes.read(s).terrain }
 }
 const scenes = ['Hidden Sanctuary', 'Golden Hour', 'The Drowned Arcade', 'First Snow', 'Jade Monsoon', 'Caldera', 'Paper Canyon', 'Lunar Falls', 'Silver Meadow', 'Hailstone']

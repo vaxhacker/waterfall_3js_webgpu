@@ -100,19 +100,24 @@ test('scum drifts with the travel, rests with the scene, and stays under a hand'
   for (const [i, value] of spot().entries()) assert.ok(Math.abs(value - was[i]) < 1e-9)
 })
 
-test('the light follows a fast LFO slowly', (t) => {
-  // An LFO at 12 Hz on the glow hardly shows, and a slow one does.
-  const swing = (hz) => {
-    const { liquid, calls, paint } = stage(t), seen = []
-    for (let i = 0; i < 90; i++) {
-      liquid.glow = Math.sin(2 * Math.PI * hz * i / 30) > 0 ? 6 : 0
-      paint(1000 / 30 + .01)
-      if (i > 45) seen.push(calls.params[8])
-    }
-    return Math.max(...seen) - Math.min(...seen)
+test('the light follows a fast LFO slowly', async (t) => {
+  const { now } = performance, { warn } = console
+  // Each stage installs its own clock. Restore it before making the
+  // next one so later scenes can use a real frame budget.
+  for (const hz of [12, .5]) {
+    await t.test(hz + ' Hz', (step) => {
+      const { liquid, calls, paint } = stage(step), seen = []
+      for (let i = 0; i < 90; i++) {
+        liquid.glow = Math.sin(2 * Math.PI * hz * i / 30) > 0 ? 6 : 0
+        paint(1000 / 30 + .01)
+        if (i > 45) seen.push(calls.params[8])
+      }
+      const swing = Math.max(...seen) - Math.min(...seen)
+      assert.ok(hz === 12 ? swing < 1 : swing > 4, String(swing))
+    })
+    assert.equal(performance.now, now)
+    assert.equal(console.warn, warn)
   }
-  assert.ok(swing(12) < 1, String(swing(12)))
-  assert.ok(swing(.5) > 4, String(swing(.5)))
 })
 
 test('a covered window keeps its picture, and a closed one does not', (t) => {

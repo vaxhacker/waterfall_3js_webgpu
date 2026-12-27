@@ -35,7 +35,9 @@ export abstract class MotionPad extends LitElement {
     this.dirty = true
     if (this.meter.shown) this.refresh()
   })
-  private readonly meter = new VisibleMeter(this, 66, () => {
+  /** Milliseconds between two pictures while the sound runs. */
+  protected get interval() { return 66 }
+  private readonly meter = new VisibleMeter(this, this.interval, () => {
     if (this.dirty) this.refresh()
     return this.watch()
   }, () => this.refresh())

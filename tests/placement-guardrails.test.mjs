@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { m } from './gpu-commands.mjs'
@@ -42,9 +43,7 @@ const hush = { field: 'deer', Studio: h.HushStudio, Map: h.DeerMap, Set: h.Herdi
 const tinsel = { field: 'xmasTrees', Studio: h.TinselStudio, Map: h.TreeMap, Set: h.Planting, places: h.treePlaces, looks: h.tinselLooks }
 
 function scene(name, patch = {}) {
-  const index = m.presets.findIndex(p => p.name === name)
-  assert.ok(index >= 0, name)
-  const settings = m.validateSettings({ ...m.preset(index), ...patch })
+  const settings = m.validateSettings({ ...regressionScene(m, name), ...patch })
   return { settings, land: m.landscapes.read(settings).terrain }
 }
 function studio(app, name, screen = computer) {

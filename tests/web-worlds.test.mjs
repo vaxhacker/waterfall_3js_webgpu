@@ -19,7 +19,8 @@ const { outputFiles } = await build({
       export { webTour } from './src/sim/web-tour'
       export { webWorldUniforms, webWorld } from './src/sim/vr-world'
       export { webBank } from './src/ui/vr-world'
-      export { mill, pavilion, tower, study } from './src/gpu/web-worlds'
+      export { mill, pavilion, tower, study, saucer } from './src/gpu/web-worlds'
+      export { copiesOf } from './src/ui/world-gl'
     `,
   },
   bundle: true,
@@ -50,6 +51,8 @@ const {
   pavilion,
   tower,
   study,
+  saucer,
+  copiesOf,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const settings = (name) => preset(presets.findIndex((scene) => scene.name === name))
 
@@ -60,6 +63,8 @@ test('Worlds on a Wire uses live model controls and reproducible scene recipes',
   for (const key of dials) {
     assert.ok(assignable(key), key)
     const [, min, max] = controls[key]
+    // Geometry selectors change the cached mesh instead of shader uniforms.
+    if (key === 'vrMillForm') continue
     const a = webWorldUniforms({ ...defaults, [key]: min })
     const b = webWorldUniforms({ ...defaults, [key]: max })
     const changed = a.findIndex((value, i) => value !== b[i])
@@ -146,6 +151,20 @@ test('all four sails clear the quay, gallery and cap for a full revolution', () 
   }
 })
 
+test('the Beacon roof and rim clear the back of the sail stock throughout a turn', () => {
+  const mesh = mill(1)
+  // In the tilted shaft frame the sails turn around Z. Their closest Z
+  // stays constant for the entire rotation, even between frames.
+  const building = [...vertices(mesh, 10), ...vertices(mesh, 13)]
+  const depth = p => (p.z - 1.1) * Math.cos(.13) + (p.y - 3.58) * Math.sin(.13)
+  const eaves = building.filter(p => p.y >= 3)
+  const forward = Math.max(...eaves.map(depth))
+  const blades = vertices(mesh, 11).filter(p => Math.hypot(p.x, p.y) > .23)
+  const rear = Math.min(...blades.map(p => p.z))
+  assert.ok(rear > Math.max(...building.map(depth)), 'Every blade clears the tower and quay')
+  assert.ok(Number.isFinite(rear - forward) && rear - forward > .02, `Eave clearance ${rear - forward}`)
+})
+
 test('windshaft integrates rate changes without a phase jump during automation or a shutter fork', () => {
   const clock = new OpticalClock()
   const turn = (t, hz, device = clock) => {
@@ -181,14 +200,34 @@ test('counter-rotating rings clear one another and the orb clears the pedestal a
   }
 })
 
+test('the ring can turn at full size inside each of the sourcebook vaults', () => {
+  for (const form of [1, 2, 3]) {
+    const mesh = pavilion(form)
+    const ring = Math.max(...vertices(mesh, 2).map(span))
+    // Each long column triangle crosses the orb's equator. There may be
+    // no vertices at all between the base and the capital.
+    const stone = vertices(mesh, 0)
+    let nearest = Infinity
+    for (let i = 0; i < stone.length; i += 3) {
+      const triangle = stone.slice(i, i + 3)
+      if (triangle.some(p => p.y < 2) && triangle.some(p => p.y > 2)) {
+        nearest = Math.min(nearest, ...triangle.map(span))
+      }
+    }
+    assert.ok(Number.isFinite(nearest) && nearest > ring, `Vault ${form} ring clearance ${nearest - ring}`)
+  }
+})
+
 test('stacked levels meet at every tower height and the two colored solids stay separate', () => {
-  const mesh = tower()
-  let previous = vertices(mesh, 30)
-  for (let i = 1; i <= controls.vrFloors[2]; i++) {
-    const next = vertices(mesh, 30 + i)
-    assert.ok(Math.min(...next.map((p) => p.y)) <= Math.max(...previous.map((p) => p.y)))
-    assert.ok(Math.max(...next.map(span)) < Math.max(...previous.map(span)))
-    previous = next
+  for (const form of [0, 1]) {
+    const mesh = tower(form)
+    let previous = vertices(mesh, 30)
+    for (let i = 1; i <= controls.vrFloors[2]; i++) {
+      const next = vertices(mesh, 30 + i)
+      assert.ok(Math.min(...next.map((p) => p.y)) <= Math.max(...previous.map((p) => p.y)))
+      assert.ok(Math.max(...next.map(span)) < Math.max(...previous.map(span)))
+      previous = next
+    }
   }
   const solids = vertices(study(), 50)
   assert.ok(solids.some((p) => p.x < 0) && solids.some((p) => p.x > 0))
@@ -228,6 +267,7 @@ test('moving models stay to the sides or above the waterfall for each opening sh
     const rig = new CameraRig()
     rig.frame(s)
     const yaw = (s.vrMachYaw * turns) / 360
+    const studyRadius = s.vrShapes && Math.max(...vertices(study(s.vrStudyForm), 50).map(span)) * s.vrShapes
     for (let step = 0; step <= 24; step++) {
       rig.arrival = (step * exit.hold) / 24
       rig.clock = rig.arrival * s.drift
@@ -241,7 +281,7 @@ test('moving models stay to the sides or above the waterfall for each opening sh
           x = Math.cos(a),
           z = Math.sin(a)
         if (s.vrShapes) {
-          const radius = s.vrShapes * 1.81
+          const radius = studyRadius
           assert.ok(xz(-0.72 + radius * x, s.vrShapesZ + radius * z, s.vrShapesY) < left, name)
         }
         if (s.vrTemple) {
@@ -310,6 +350,32 @@ test('Jupiter stays inside a 4:3 view throughout a complete camera drift', () =>
   }
 })
 
+test('Space Two keeps the wings clear of Jupiter for a full orbit', () => {
+  const s = settings('Space Two')
+  assert.equal(s.vrShipForm, 1)
+  assert.equal(s.vrShips, 3)
+  assert.ok(s.vrSpeed > 0)
+  const rig = new CameraRig()
+  rig.frame(s)
+  // Bound the entire spacecraft, including its tail, for any roll or heading.
+  const radius = Math.max(...vertices(saucer(s.vrShipForm), 20).map(v => v.length()))
+  const deg = Math.PI / 180, el = s.latitude * deg
+  let clearance = Infinity
+  for (let step = 0; step <= 180; step++) {
+    rig.arrival = step / (180 * s.vrSpeed)
+    rig.clock = rig.arrival * s.drift
+    rig.update(4 / 3, s.fov, 0, s)
+    const az = (s.longitude + rig.arrival * s.orbitSpeed) * deg
+    const planet = new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
+    for (const { origin, scale } of copiesOf('ships', s, rig.arrival)) {
+      const ray = new Vector3(...origin).sub(rig.camera.position)
+      const edge = Math.asin(scale * radius / ray.length())
+      clearance = Math.min(clearance, ray.angleTo(planet) - edge - s.planet * deg)
+    }
+  }
+  assert.ok(clearance > deg, `Closest wing clears the planet by ${clearance / deg} degrees`)
+})
+
 test('Nine Hours per Frame keeps the chrome clear of the pavilion in both moving shots', () => {
   // Tangent of the angle to the outer edge of a sphere. The same
   // construction works horizontally and vertically in camera space.
@@ -321,7 +387,7 @@ test('Nine Hours per Frame keeps the chrome clear of the pavilion in both moving
     const s = cueSettings(cue, defaults)
     const rig = new CameraRig(), path = new ShotPath(), field = new SuspendedField()
     const origin = new Vector3(s.vrShrineX, 0, s.vrShrineZ)
-    const structure = vertices(pavilion(), 0).filter(v => v.y >= 0)
+    const structure = vertices(pavilion(s.vrTempleForm), 0).filter(v => v.y >= 0)
       .map(v => v.applyAxisAngle(up, -s.vrMachYaw * Math.PI / 180).multiplyScalar(s.vrTemple).add(origin))
     rig.frame(s)
     const point = new Vector3()

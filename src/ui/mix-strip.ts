@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { analogKeys } from '../sim/analog-design'
 import { arrive } from '../sim/arrival'
 import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '../sim/mixer'
@@ -52,6 +53,7 @@ function remember(base: Settings, id: Bus, levels: Partial<Settings>) {
 export class MixStrip extends SettingsPanel {
   static override properties = {
     horizontal: {type:Boolean,reflect:true}, track: { reflect:true }, selected: { type: Boolean, reflect: true },
+    otherReader: { attribute: false }, otherScene: {},
     reader: { attribute: false }, scene:{attribute:false}, base:{attribute:false},
     sampleRate:{type:Number}, playback:{type:Boolean}, paused:{type:Boolean},
   }
@@ -59,6 +61,8 @@ export class MixStrip extends SettingsPanel {
   declare track: TrackId
   declare sampleRate?: number
   declare selected?: boolean
+  declare otherReader?: MeterReader
+  declare otherScene?: string
   declare reader?: MeterReader
   declare playback?: boolean
   declare paused?: boolean
@@ -155,12 +159,23 @@ export class MixStrip extends SettingsPanel {
     if(Math.max(s.audioTapeASolo,s.audioTapeBSolo)>=.5)return 'Return solo'
     return s[mixKey(id,'Dry')]<=-60?'Dry off':'Dry · dB'
   }
+  private light(name: string) {
+    const id = this.track
+    return this.otherScene ? html`<button class="mix-light" type="button"
+          aria-label=${'Edit '+name+' on '+this.otherScene}
+          data-tip=${this.otherScene+' · '+name+'. The mint marks hold recent peaks. Click to edit without moving the crossfader.'}
+          @click=${()=>emit(this,'flip-channel',id)}>MIX
+          ${keyed(this.otherScene, html`<stereo-meter compact .bus=${id} .label=${this.otherScene+' '+name}
+            .reader=${this.paused ? undefined : this.otherReader}></stereo-meter>`)}
+        </button>` : nothing
+  }
   protected override render(){
     const id=this.track, name=trackName(id), strip=this.strip
     const s = this.settings
     const tone = this.horizontal ? analogKeys(id) : undefined
     const base = this.base ?? this.settings
     const on=strip?.sources.some(k=>base[k]>0)
+    const status = this.reason()
     return html`${this.horizontal ? nothing : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
         aria-pressed=${!!this.selected} aria-description="Select this channel for editing. Keeps the sound unchanged."
         @click=${()=>emit(this,'select-track',id)}>${tapeLabel(name)}</button>`}
@@ -175,7 +190,7 @@ export class MixStrip extends SettingsPanel {
         .sampleRate=${this.sampleRate}></strip-tone>` : nothing}
       ${this.horizontal ? html`<div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
         (strip?feeds:returns).map(mode=>this.fader(mode))}</div>` : nothing}
-      ${this.horizontal || id!=='Master' ? html`<span class="status">${this.reason()}</span>` : nothing}
+      ${this.horizontal || id!=='Master' ? html`<span class="status">${this.otherScene && status === 'Source off' ? 'Off here' : status}${this.light(name)}</span>` : nothing}
       <div class="level">${this.fader('Dry')}</div>
       <stereo-meter compact ?vertical=${!this.horizontal} .reader=${this.paused ? undefined : this.reader}
         .bus=${id} .label=${strip?name+' dry':name}></stereo-meter>

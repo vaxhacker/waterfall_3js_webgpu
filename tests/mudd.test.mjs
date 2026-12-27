@@ -49,7 +49,7 @@ test('a look sets the vents, the bubbles and the mud, each within its range, and
 })
 
 test('BOIL sets the bath 15 degrees over its boiling point and clears the ice, and nothing else', () => {
-  for (const scene of ['Boiling Mud Flats', 'Hot Springs']) {
+  for (const scene of ['Boiling Mud Flats', 'Yellowstone · Sky Vent']) {
     const found = m.presets.find(({ name }) => name === scene)
     assert.ok(found, scene)
     const cold = applyPatch(applyPatch(defaults, found.options), { temperature: 20, freeze: 40 })

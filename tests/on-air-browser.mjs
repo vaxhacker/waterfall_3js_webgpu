@@ -483,6 +483,33 @@ async function waterfallSound() {
     assert.equal(await stream.inputValue(), '77', 'the stream stays put while the speaker rewinds')
     await listen(true, true)
     await panel.screenshot({ path: '.cache/on-air-levels.png' })
+    // The Master meter is upstream of the tape. Probe the actual local
+    // output too. Braking it must leave both Master and the WebRTC peer on.
+    await page.evaluate(() => {
+      const node = fake.audio.jog.node
+      const ear = node.context.createAnalyser()
+      const samples = new Float32Array(ear.fftSize)
+      node.connect(ear)
+      fake.hear = () => {
+        ear.getFloatTimeDomainData(samples)
+        return Math.max(Math.max(...samples), -Math.min(...samples))
+      }
+      fake.unplug = () => node.disconnect(ear)
+    })
+    await page.waitForFunction(() => fake.hear() > .003)
+    await page.mouse.move(roller.x + roller.width * .55, roller.y + roller.height / 2)
+    await page.mouse.down()
+    try {
+      await page.waitForFunction(el => Math.abs(el.position.speed) < .0001 && fake.hear() < .001, await tape.elementHandle())
+      const levels = await listen(true, true)
+      const head = await page.evaluate(() => fake.hear())
+      assert.ok(head < .001, 'the stopped tape stays silent in the speakers')
+      console.log('Tape held', { head, master: levels.local, receiver: levels.remote })
+    } finally {
+      await page.mouse.up()
+    }
+    await page.waitForFunction(() => fake.hear() > .003)
+    await page.evaluate(() => fake.unplug())
     assert.equal(await page.evaluate(() => fake.delayed), true)
     await wheel.press('Escape')
     assert.equal(await panel.isVisible(), false)

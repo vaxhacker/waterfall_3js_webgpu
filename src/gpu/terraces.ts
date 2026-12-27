@@ -32,7 +32,7 @@ const footing = 0,
   dark = 6 + 20 / 256,
   lime = 6 + 24 / 256
 
-function site(tri: Triangle, s: Settings, cx: number, cz: number, scale: number, yaw = 0) {
+function site(tri: Triangle, s: Pick<Settings, 'depth' | 'terraceRelief'>, cx: number, cz: number, scale: number, yaw = 0) {
   const c = Math.cos(yaw),
     d = Math.sin(yaw)
   const world = ([x, y, z]: Point): Point => [
@@ -843,16 +843,8 @@ function court(site: Site, preview: boolean, sign: number, scale: number) {
   }
 }
 
-// Sections follow the spine and bent limbs, leaving open space beneath
-// the back and between the legs. The contours are broad chisel planes.
-// Normals bisect adjacent facets around each contour, but stay split at
-// the raised edges of the cuffs, belt and headdress.
-function sculpture(
-  { block, bed, turn, world, draw, plaque }: Site,
-  tri: Triangle,
-  preview: boolean,
-  water: number,
-) {
+function sculpture(location: Site, tri: Triangle, preview: boolean, water: number) {
+  const { block, bed, draw } = location
   block(0, 0, 1.77, 0.79, bed, 0.08, footing)
   block(0, 0, 1.53, 0.59, 0.08, 0.615, footing)
   block(0, 0, 1.83, 0.85, -0.22, 0.112, field, 0.68, 1.79, 0.81)
@@ -874,6 +866,20 @@ function sculpture(
   block(0, 0, 1.7, 0.72, 0.442, 0.491, lime, 0.86, 1.75, 0.772)
   block(0, 0, 1.75, 0.772, 0.491, 0.543, carved, 0.94)
   block(0, 0, 1.62, 0.643, 0.543, 0.62, carved, 0.73, 1.599, 0.622)
+  figure(location, tri, preview, water)
+}
+
+// ALT4R seats this same figure on its own tablet, in local coordinates.
+export const chacMoolFinishes = { carved, shell, rain, red, jade, ochre, dark }
+export function chacMoolFigure(tri: Triangle, water: number) {
+  figure(site(tri, { depth: 0, terraceRelief: 0 }, 0, 0, 1), tri, true, water)
+}
+
+// Sections follow the spine and bent limbs, leaving open space beneath
+// the back and between the legs. The contours are broad chisel planes.
+// Normals bisect adjacent facets around each contour, but stay split at
+// the raised edges of the cuffs, belt and headdress.
+function figure({ turn, world, draw, plaque }: Site, tri: Triangle, preview: boolean, water: number) {
   type Section = readonly [x: number, y: number, breadth: number, depth: number, material?: number]
   const rounded = (v: number) => Math.sign(v) * Math.abs(v) ** 0.72
   function carve(

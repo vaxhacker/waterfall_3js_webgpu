@@ -122,3 +122,15 @@ small.scope { min-height: 3.1em; }
   .capture, .filter, .choices, .texture { grid-template-columns: minmax(0, 1fr); }
   .knob + .knob { border: 0; }
 }
+
+.chassis {
+  --metal:#302f29; --ring:#f7963d; --lilac:#b7d8a9; --gold:#ffae5a;
+  --silver-ink:#f4e9d1; --desk-mid:#c5c4ae; --aqua:#e4f4b8;
+  background:repeating-linear-gradient(0deg,#fff1 0,transparent 1px 4px),linear-gradient(#464743,#252729);
+  border:2px solid #191919; border-radius:6px; box-shadow:inset 0 1px #fff6,0 2px 5px #0006;
+}
+.badge {display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;
+  background:#d7c8a6; color:#222727; padding:6px 12px; border-left:8px solid #e9712c; font:700 11px monospace}
+.badge b {font:italic 900 19px Arial,sans-serif;letter-spacing:.055em}
+.chassis .texture {background:#191b1c; border-block:1px solid #746b58; padding:8px 0}
+.chassis .screen {background:#101f19; border:2px solid #141715; box-shadow:inset 0 2px 4px #000a,0 1px #ffffff42}

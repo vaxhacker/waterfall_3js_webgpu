@@ -117,7 +117,7 @@ export class TapeJog extends LitElement {
     const state = this.muted ? 'SOUND OFF' : this.paused ? 'PAUSED' :
       this.jog?.state === 'unavailable' ? 'NO TAPE' : !available ? 'WAIT' : behind < .05 ? 'LIVE' : 'PLAY'
     const delay = Math.round(behind * 10) / 10
-    const text = '−' + Math.floor(delay / 60) + ':' + (delay % 60).toFixed(1).padStart(4, '0')
+    const text = `−${Math.floor(delay / 60)}:${(delay % 60).toFixed(1).padStart(4, '0')}`
     return html`<div class="top">
       ${this.onPosition
         ? html`<span class="speed">${available ? `${this.position.speed.toFixed(2)}×` : '–'}</span>`
@@ -129,9 +129,9 @@ export class TapeJog extends LitElement {
       <div class="well">
         <div class="roller" role="slider" aria-label="Tape position" title=${advice} aria-description=${advice}
           aria-valuemin=${-available} aria-valuemax="0" aria-valuenow=${-behind}
-          aria-valuetext=${state === 'PLAY' ? behind.toFixed(1) + ' seconds behind live' : state}
+          aria-valuetext=${state === 'PLAY' ? `${behind.toFixed(1)} seconds behind live` : state}
           aria-disabled=${!available} tabindex=${available ? 0 : -1}
-          style=${'--roll:' + this.track + 'px'}
+          style=${`--roll:${this.track}px`}
           @pointerdown=${this.down} @pointermove=${this.drag} @pointerup=${this.up}
           @lostpointercapture=${this.cancel} @pointercancel=${this.cancel} @keydown=${this.key}></div>
       </div>`

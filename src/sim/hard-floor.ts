@@ -14,6 +14,22 @@ import { sideSprings } from './side-springs'
 import type { Terrain } from './terrain'
 
 export const floorDials = defineDials({
+  floorErosion: [
+    0, 'Hydraulic erosion', 0, 100, 1, '%',
+    'Fast currents lift grains from the floor. Slow water drops them downstream. Stop erosion at zero to hold the bed.',
+  ],
+  seasonStrength: [
+    0, 'Seasonal runoff', 0, 100, 1, '%',
+    'Store winter runoff as snow, freeze the water, then raise the pool as the snow melts in spring.',
+  ],
+  seasonLength: [
+    120, 'Year length', 12, 600, 1, 's',
+    'Simulated seconds per year, starting in midwinter. Turn up Seasonal runoff to see the cycle.',
+  ],
+  debrisRate: [
+    0, 'Floating debris', 0, 60, 1, '/min',
+    'Release small wooden crates into the river or below the falls. Buoyancy, current and collisions carry them downstream.',
+  ],
   floorDrain: [
     100, 'Floor drains', 0, 100, 1, '%',
     'Open the drains across the hard floor. At zero the water collects until it spills over. Leave the drains open and stop the flow to dry the floor.',
@@ -34,6 +50,7 @@ const N = FLOOR_SIDE
 const length = N * N * 4
 const maxSpeed = 6
 const dry = 1e-9
+const mobileBed = Math.fround(.1)
 
 export class HardFloor {
   // floor elevation, depth, depth * velocity X, depth * velocity Z
@@ -42,6 +59,9 @@ export class HardFloor {
   private readonly wall = new Uint8Array(N * N)
   private readonly hollows = new Float32Array(N * N)
   private terrain: Terrain | undefined
+  // Signed bed displacement and suspended volume per unit area, in metres.
+  private grains?: Float32Array
+  private transport?: Float32Array
   private relief = -1
   private dx = 0
   private halfStep = false
@@ -52,7 +72,7 @@ export class HardFloor {
     if (this.terrain === terrain && this.dx === dx && this.relief === s.floorRelief) return
     if (this.dx === dx && this.terrain === terrain) {
       this.relief = s.floorRelief
-      for (let i = 0; i < N * N; i++) this.cells[4 * i] = this.relief * this.hollows[i]!
+      for (let i = 0; i < N * N; i++) this.cells[4 * i] = this.relief * this.hollows[i]! + (this.grains?.[2 * i] ?? 0)
       return
     }
     if (this.dx && this.dx !== dx) this.resize(dx)
@@ -69,7 +89,7 @@ export class HardFloor {
         const hollow = 0.5 + 0.29 * Math.sin(1.07 * x + 0.37 * z) * Math.cos(1.29 * z)
           + 0.21 * Math.cos(1.71 * x - 0.93 * z)
         this.hollows[k] = -0.01 * hollow
-        this.cells[k * 4] = this.relief * this.hollows[k]!
+        this.cells[k * 4] = this.relief * this.hollows[k]! + (this.grains?.[2 * k] ?? 0)
         this.wall[k] = Number((terrain?.at(x, z) ?? 0) > 0)
         if (this.wall[k]) this.cells.fill(0, k * 4 + 1, k * 4 + 4)
       }
@@ -82,25 +102,34 @@ export class HardFloor {
   private resize(dx: number) {
     const scale = this.dx / dx
     const src = this.cells
+    const grains = this.grains
+    const resized = grains && new Float32Array(grains.length)
     const dst = this.work
     dst.fill(0)
     for (let j = 0; j < N; j++) {
       const z = j * scale
       for (let i = 0; i < N; i++) {
         const index = 4 * (j * N + i)
-        if (!src[index + 1]) continue
+        if (!src[index + 1] && !grains?.[index / 2] && !grains?.[index / 2 + 1]) continue
         const x = (i - N / 2) * scale + N / 2
         for (let b = Math.floor(z); b < Math.min(N, z + scale); b++) {
           const height = Math.min(b + 1, z + scale) - Math.max(b, z)
           for (let a = Math.max(0, Math.floor(x)); a < Math.min(N, x + scale); a++) {
             const area = height * (Math.min(a + 1, x + scale) - Math.max(a, x))
             const k = 4 * (b * N + a)
+            if (resized && grains) {
+              for (let n = 0; n < 2; n++) {
+                const target = k / 2 + n
+                resized[target] = resized[target]! + grains[index / 2 + n]! * area
+              }
+            }
             for (let n = 1; n < 4; n++) dst[k + n] = dst[k + n]! + src[index + n]! * area
           }
         }
       }
     }
     src.set(dst)
+    if (resized) this.grains = resized
   }
 
   // Extend the free surface one cell into impermeable banks for drawing
@@ -329,6 +358,7 @@ export class HardFloor {
     const step = 2 * dt
     this.sweep(4, 2, 3, s.gravity, step)
     this.sweep(4 * N, 3, 2, s.gravity, step)
+    if (s.floorErosion) this.erode(step, s.floorErosion / 100)
     // Distributed outlets, with a viscous tail as the film thins.
     // Remove the same fraction of local momentum as of water.
     const drag = (0.24 + Math.log10(1 + s.viscosity) * 0.56) / s.fluidity
@@ -349,9 +379,58 @@ export class HardFloor {
     }
   }
 
+  // Exchange with the bed first, then move each parcel at most one
+  // cell. The Courant bound applies to both directions together.
+  private erode(dt: number, strength: number) {
+    this.grains ??= new Float32Array(2 * N * N)
+    this.transport ??= new Float32Array(N * N)
+    const grains = this.grains, moved = this.transport
+    const c = this.cells
+    moved.fill(0)
+    for (let i = 0; i < N * N; i++) {
+      if (this.wall[i]) continue
+      const h = c[4 * i + 1]!
+      const bed = grains[2 * i]!
+      const load = grains[2 * i + 1]!
+      if (h <= dry && !load) continue
+      const u = h > dry ? c[4 * i + 2]! / h : 0
+      const v = h > dry ? c[4 * i + 3]! / h : 0
+      const capacity = .018 * h * Math.max(0, Math.sqrt(u * u + v * v) - .18)
+      const exchange = (capacity - load) * Math.min(1, dt * strength * (capacity > load ? 1.2 : 3))
+      const lift = Math.min(bed + mobileBed, Math.max(bed - mobileBed, exchange, -load))
+      grains[2 * i] = bed - lift
+      c[4 * i] = this.relief * this.hollows[i]! + grains[2 * i]!
+      const suspended = load + lift
+      grains[2 * i + 1] = suspended
+      if (!suspended || (!u && !v)) continue
+      const factor = suspended * Math.min(dt / this.dx, .9 / (Math.abs(u) + Math.abs(v)))
+      const x = i + Math.sign(u), z = i + N * Math.sign(v)
+      const across = Math.floor(x / N) === Math.floor(i / N) && !this.wall[x] ? Math.abs(u) * factor : 0
+      const along = z >= 0 && z < N * N && !this.wall[z] ? Math.abs(v) * factor : 0
+      if (across) moved[x] = moved[x]! + across
+      if (along) moved[z] = moved[z]! + along
+      moved[i] = moved[i]! - across - along
+    }
+    for (let i = 0; i < N * N; i++) grains[2 * i + 1] = Math.max(0, grains[2 * i + 1]! + moved[i]!)
+  }
+
+  // Average optical path through the pool. Use the same water volume
+  // as the solver, and never divide by a dry cell or exceed the dial.
+  clarity(clearWater: number) {
+    const solids = this.sediment
+    return solids ? Math.max(.25, clearWater / (1 + 45 * solids / Math.max(.01, this.volume))) : clearWater
+  }
+
+  get sediment() {
+    let suspended = 0
+    if (this.grains) for (let i = 1; i < this.grains.length; i += 2) suspended += this.grains[i]!
+    return suspended * this.dx ** 2
+  }
+
   fork() {
     const floor = new HardFloor()
     floor.cells.set(this.cells)
+    if (this.grains) floor.grains = this.grains.slice()
     floor.wall.set(this.wall)
     floor.hollows.set(this.hollows)
     floor.dx = this.dx
@@ -361,18 +440,23 @@ export class HardFloor {
     return floor
   }
 
-  // Most of the deck is dry. Encode only wet indices and their three
-  // Float32 state variables so a share link can continue the same bounce.
+  // Bit 1 extends the legacy wet-cell format with displacement and
+  // suspended load. Deposits also survive on a drained floor.
   snapshot() {
-    const bytes = new Uint8Array(N * N * 14 + 1)
+    const stride = this.grains ? 22 : 14
+    const bytes = new Uint8Array(N * N * stride + 1)
     const view = new DataView(bytes.buffer)
-    bytes[0] = +this.halfStep
+    bytes[0] = +this.halfStep + (this.grains ? 2 : 0)
     let end = 1
     for (let i = 0; i < length; i += 4) {
-      if (!this.cells[i + 1]) continue
+      if (!this.cells[i + 1] && !this.grains?.[i / 2] && !this.grains?.[i / 2 + 1]) continue
       view.setUint16(end, i / 4)
       for (let j = 1; j < 4; j++) view.setFloat32(end + 4 * j - 2, this.cells[i + j]!)
-      end += 14
+      if (this.grains) {
+        view.setFloat32(end + 14, this.grains[i / 2]!)
+        view.setFloat32(end + 18, this.grains[i / 2 + 1]!)
+      }
+      end += stride
     }
     let data = ''
     for (let i = 0; i < end; i += 4096) data += String.fromCharCode(...bytes.subarray(i, Math.min(i + 4096, end)))
@@ -381,21 +465,28 @@ export class HardFloor {
 
   static read(data: unknown) {
     const invalid = () => Error('Invalid hard floor')
-    if (typeof data !== 'string' || !data.length || data.length > 4 * Math.ceil((N * N * 14 + 1) / 3))
+    if (typeof data !== 'string' || !data.length || data.length > 4 * Math.ceil((N * N * 22 + 1) / 3))
       throw invalid()
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
-    if (bytes[0]! > 1 || (bytes.length - 1) % 14 !== 0) throw invalid()
+    const stride = bytes[0]! & 2 ? 22 : 14
+    if (bytes[0]! > 3 || (bytes.length - 1) % stride !== 0) throw invalid()
     const floor = new HardFloor()
-    floor.halfStep = !!bytes[0]
+    floor.halfStep = !!(bytes[0]! & 1)
+    if (stride === 22) floor.grains = new Float32Array(2 * N * N)
     const view = new DataView(bytes.buffer)
     let previous = -1
-    for (let i = 1; i < bytes.length; i += 14) {
+    for (let i = 1; i < bytes.length; i += stride) {
       const k = view.getUint16(i)
       const h = view.getFloat32(i + 2)
       const qx = view.getFloat32(i + 6)
       const qz = view.getFloat32(i + 10)
-      if (k <= previous || k >= N * N || !(h > 0 && h <= FLOOR_RIM) ||
+      if (k <= previous || k >= N * N || !(h >= 0 && h <= FLOOR_RIM) ||
           !(Math.max(Math.abs(qx), Math.abs(qz)) <= h * (maxSpeed + 0.00001))) throw invalid()
+      if (floor.grains) {
+        const bed = view.getFloat32(i + 14), load = view.getFloat32(i + 18)
+        if (!(Math.abs(bed) <= mobileBed + 1e-6 && load >= 0 && load <= N * N * .101) || !(bed || load || h)) throw invalid()
+        floor.grains.set([bed, load], k * 2)
+      } else if (!h) throw invalid()
       floor.cells.set([h, qx, qz], k * 4 + 1)
       previous = k
     }

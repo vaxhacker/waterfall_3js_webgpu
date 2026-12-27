@@ -1470,7 +1470,7 @@ const willamette: Fall = {
     {
       title: 'On the set',
       text: [
-        'Start from [Quiet Current](scene:Quiet Current) and widen the [river](app:river), or open [Headworks](app:headworks) and be the mill. There is no paper mill to put beside it.',
+        'Start from [Before the Plunge](scene:Before the Plunge) and widen the [river](app:river), or open [Headworks](app:headworks) and be the mill. There is no paper mill to put beside it.',
       ],
     },
   ],
@@ -1593,7 +1593,7 @@ const greatFallsMissouri: Fall = {
     {
       title: 'On the set',
       text: [
-        '[Fault Line](scene:Fault Line) has the hard horizontal beds. In [Headworks](app:headworks) try to run five falls with water for two.',
+        'Watch the water pause on each ledge in [The Cliff Is Still Warm](scene:The Cliff Is Still Warm). In [Headworks](app:headworks) try to run five falls with water for two.',
       ],
     },
   ],
