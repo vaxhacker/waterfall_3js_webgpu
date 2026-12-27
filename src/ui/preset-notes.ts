@@ -51,16 +51,21 @@ export function presetNote(scene: string) {
   return saved
 }
 
-export function savePresetNote(scene: string, text: string) {
+/** A failed explicit resolution must leave the previously saved note
+ * readable. Substituting an in-memory value for it would hide the conflict. */
+export function savePresetNote(scene: string, text: string, resolving = false) {
   const key = storageKey(scene)
   try {
     if (text === note(scene)) localStorage.removeItem(key)
     else localStorage.setItem(key, text)
     drafts.delete(scene)
+    if (resolving) keepConflict(scene, null)
   } catch {
+    if (resolving) return false
     drafts.set(scene, { text, original: storedNote(scene).text })
   }
   notify.dispatchEvent(new Event(key))
+  return true
 }
 
 /** Notify open local editors and the preset library, including other tabs. */

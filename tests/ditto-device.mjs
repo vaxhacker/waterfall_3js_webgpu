@@ -62,7 +62,7 @@ export async function checkDitto(page) {
       const conflict = localStorage.getItem(key) === 'second tab' && input(reopened).value === 'first tab'
         && reopened.shadowRoot.querySelector('.conflict pre')?.textContent === 'second tab'
       reopened.remove()
-      const recovery = open(name)
+      let recovery = open(name)
       await recovery.updateComplete
       const recovered = input(recovery).value === 'first tab' && sessionStorage.getItem(draftKey) === 'first tab'
         && recovery.shadowRoot.querySelector('.conflict pre')?.textContent === 'second tab'
@@ -72,6 +72,22 @@ export async function checkDitto(page) {
       await recovery.updateComplete
       const checked = localStorage.getItem(key) === 'yet another change'
         && recovery.shadowRoot.querySelector('.conflict pre')?.textContent === 'yet another change'
+      Storage.prototype.setItem = function (k, value) {
+        if (this === localStorage && k === key) throw new DOMException('Conflict quota', 'QuotaExceededError')
+        return store.call(this, k, value)
+      }
+      choose()
+      await recovery.updateComplete
+      const retry = localStorage.getItem(key) === 'yet another change'
+        && sessionStorage.getItem(draftKey) === 'first tab'
+        && recovery.shadowRoot.querySelector('.disk').textContent === 'Save failed'
+      recovery.remove()
+      recovery = open(name)
+      await recovery.updateComplete
+      const afterQuota = input(recovery).value === 'first tab'
+        && recovery.shadowRoot.querySelector('.conflict pre')?.textContent === 'yet another change'
+        && localStorage.getItem(key) === 'yet another change'
+      Storage.prototype.setItem = store
       choose()
       await recovery.updateComplete
       const resolved = localStorage.getItem(key) === 'first tab' && !recovery.shadowRoot.querySelector('.conflict')
@@ -84,7 +100,7 @@ export async function checkDitto(page) {
       recovery.shadowRoot.querySelector('.conflict button:last-of-type')?.click()
       await recovery.updateComplete
       const discarded = input(recovery).value === 'remote revision' && sessionStorage.getItem(draftKey) === null
-      return { synced, fits, stored, cleared, restored, persisted, blank, quota, conflict, recovered, checked, resolved, focused, discarded }
+      return { synced, fits, stored, cleared, restored, persisted, blank, quota, conflict, recovered, checked, retry, afterQuota, resolved, focused, discarded }
     } finally {
       Storage.prototype.setItem = store
       host.remove()
