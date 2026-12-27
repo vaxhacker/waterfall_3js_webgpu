@@ -233,11 +233,11 @@ Each destination has its own response. **Auto** gives viscosity a logarithmic cu
 
 ### Mix two scenes by hand
 
-Press **/** or choose **A/B mix**. Choose a scene for each side. A drag changes compatible numeric controls continuously while each landscape keeps its own geometry and simulation. The nearer side receives tool input. Swap reverses the fader without reversing the physics clock. The checkmark shows which transition is active.
+Press **/** or choose **A/B mix**. Choose a scene for each side. A drag changes compatible numeric controls continuously while each landscape keeps its own geometry and simulation. The nearer side receives tool input. Swap reverses the fader without reversing the physics clock.
 
-Choose **Morph** to open **Morpheus**. Pick Soft or Cascade, then try a shape preset and adjust Warp. The fader controls the blend. Choose **Wipes & moves** to open **Toaster**. Picking a wipe, move or layer changes the live picture. Choose **Morph** again to return to your shape at the same fader position. The mix keeps these settings separately from tour cues.
+Open **Settings → Blend** and choose **Soft morph** or **Cascade morph**. Pick a preset in **Morpheus**, adjust Warp and move the fader. Use the same menu for Match, Through water or Material zones. Capture saves the current controls to A or B.
 
-Use **Settings → Blend** for Match, Through water and Material zones. Capture saves the current controls to A or B.
+Press **TOASTER** on the fader to switch live. Choose a wipe, move or layer to change the picture. Return to your morph in **Settings → Blend** to pick up the same shape at the current fader position.
 
 In **Settings**, **Glide** shapes how a drag responds. At 110 ms the picture covers 95% of a sudden move in just over a tenth of a second. Set zero for direct control. Use the arrow keys to step by 1%, Shift with an arrow for 10%, or Home and End for exact endpoints. **Sweep** starts a pass.
 
@@ -306,9 +306,11 @@ The links above open the first shots. Choose a tour by name in **Choose a tour**
 
 ### Build a tour
 
-For a moving blend, select the outgoing cue and choose **Morph** under **Timing**. Choose **Soft morph** or **Cascade morph** in the menu. The same menu groups cuts and fades, scene effects and video transitions. **Morpheus** recalls a shape immediately. Drag the plot to move the editor playhead, then choose **Play tour** to play from there. **Balance** sets where the two halves meet. Choosing a shape keeps the cue timing, lens delay and other cues intact.
+Select the outgoing cue. The menu above the transition controls lets you choose a morph, TOASTER, a cut, a fade or a scene effect. **Timing** sets the duration. **Balance** sets where the two halves meet.
 
-For a wipe or move, choose **Wipes & moves** under **Timing** to open **Toaster**. In the picker, try **Moves → Page peel**. Press **Preview** to watch the exit once, or drag the slider between A and B. The timer starts when both scenes are ready. Expand **Adjust** to fine-tune the effect. **Stop** restores your picture and keeps the picker open. **Apply to cue** saves this exit. **Cancel** or Escape leaves it alone. Reopen the picker with **Wipes & moves** or the named exit on the timeline.
+Choose **Soft morph** or **Cascade morph** to use **Morpheus**. Pick a shape and drag the plot to move the playhead. Choose **Play tour** to play from there.
+
+Choose **TOASTER** in the same menu to try **Moves → Page peel**. Expand **Adjust** to fine-tune the effect. Drag the tour playhead across the exit to watch the change. Each edit updates the selected cue in the draft. Use **Undo** to go back.
 
 **Out** and **In** set the two halves of the move in seconds. Sound crossfades as both scenes play. If a live A/B wipe or move is set up, **Copy from live** copies its appearance. Later live changes leave the cue alone. [Live switching](VIDEO.md#toaster) also offers layers, which can stay on screen indefinitely.
 

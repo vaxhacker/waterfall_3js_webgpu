@@ -37,14 +37,14 @@ The T-bar and the joystick map directly to three continuous controls. The letter
 
 ## TOASTER
 
-Open TOASTER where the two scenes are already chosen. In Tour Editor, **Preview** plays a cue exit once. In A/B mix, the red **Live** light means your edits change the picture on stage.
+A/B mix and Tour Editor share the TOASTER wipe and move controls. Expand **Adjust** for controls such as softness and border color.
 
-- **Tour Editor → Timing → Wipes & moves** opens a separate picker for the transition from the selected cue to the next one. Choose a wipe or move. Press **Preview** to try it at the cue’s timing, or drag the slider below the monitor to go frame by frame. **Stop** works even while the scenes load. **Apply to cue** keeps the edit. Click **Wipes & moves** or the named exit in the timeline to reopen it. **Cancel** or Escape discards it. [Build a tour](GUIDE.md#build-a-tour) covers timing and fades.
-- **A/B mix → Wipes & moves** opens the live switcher above the fader. Choose a wipe, move or layer and drag the A/B fader. Expand **Adjust** for controls such as softness and border color. The highlighted button shows the active effect. Closing the panel leaves the mix running.
-- **A/B mix → Settings → Blend → Preview wipes & moves…** lets you try a wipe or move on an illustration first. Choose **Use in A/B** to go live at the current fader position. The two scenes stay put.
+- In **Tour Editor**, select the outgoing cue and choose **TOASTER** from the menu above the transition controls. Pick a wipe or move to update the cue. Drag the tour playhead across the exit to see it in the editor monitor. **Undo** restores the previous edit. [Build a tour](GUIDE.md#build-a-tour) covers timing and fades.
+- In **A/B mix**, press **TOASTER** above the loop controls. The red **Live** light means your changes go straight to the picture. Choose a wipe, move or layer and drag the A/B fader. Closing the panel leaves the mix running.
+- **A/B mix → Settings → Blend → TOASTER** lets you try a wipe or move on an illustration first. Choose **Use in A/B** to go live at the current fader position. The two scenes stay put.
 
 <details>
-<summary>See the live fader and both previews</summary>
+<summary>See the live fader and A/B preview</summary>
 
 In **Live**, the monitor follows the A/B fader.
 
@@ -53,9 +53,6 @@ In **Live**, the monitor follows the A/B fader.
 In **Preview**, drag the slider under the monitor to try the effect. Here the preview shows 63% B while the live picture stays at 37% B.
 
 ![Zigzag preview and the unchanged A/B mix](studio/toaster-preview.webp)
-
-In **Tour Editor**, try **Star** while a cue has **Page peel** selected. The picker shows the two scenes, the effect and its duration. The timeline keeps **Page peel** until you apply the change.
-
 
 </details>
 

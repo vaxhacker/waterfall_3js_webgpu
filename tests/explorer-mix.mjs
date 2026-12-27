@@ -394,7 +394,8 @@ export async function checkExplorerMix(page) {
     assert.equal(await x.locator('mix-controls zone-sends').count(), 0)
   }
   await blend.selectOption('zones')
-  await button('Morph Morpheus').click()
+  await x.locator('mix-controls').getByRole('button', { name: 'TOASTER', exact: true }).waitFor()
+  await blend.selectOption('Soft morph')
   await x.locator('mix-controls morpheus-device').waitFor()
   await x.locator('mix-controls').getByLabel('Morph shape preset').selectOption('Glass')
   assert.equal(await panel.getByLabel('Warp', {exact:true}).inputValue(), '0')

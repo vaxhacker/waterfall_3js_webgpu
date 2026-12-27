@@ -157,13 +157,16 @@ header { gap: 8px; }
   grid-template-columns: minmax(0,1fr) minmax(0,.94fr) minmax(0,1.16fr);
   gap: 5px;
   min-width: 0;
-  --panel: clamp(235px, 100dvh - 460px, 357px);
+  --panel: 357px;
   grid-auto-rows: var(--panel);
 }
 /* On a laptop the usual height would lay the window over the Pause button.
    This is the least that every panel fits into. */
 @media (height < 921px) {
-  .cue { --panel: clamp(235px, 100dvh - 460px, 338px); }
+  .cue { --panel: 338px; }
+}
+@media (min-width: 785px) and (max-height: 755px) {
+  .cue { --panel: clamp(274px, 100dvh - 460px, 338px); }
 }
 section {
   min-width: 0;
@@ -306,7 +309,7 @@ button:active:enabled { box-shadow: var(--sunken); }
   .timing { grid-row: 1; }
   .cue:has(.monitor:not([hidden])) > .shot { visibility: visible; }
   .cue:has(.monitor:not([hidden])) > .timing { visibility: hidden; }
-  .shape { grid-column: auto; }
+  .shape { grid-column: auto; grid-row: 2; }
   .placement { grid-template-columns: auto minmax(0,1fr); gap: 4px; }
   .scene-name { grid-column: auto; font-size: 12px; }
   .placement button { padding-inline: 5px; }
@@ -334,21 +337,12 @@ button:active:enabled { box-shadow: var(--sunken); }
   .cue { --panel: 420px; }
   .meta { min-height: 36px; }
 }
-@container editor (width >= 787px) {
-  .cue[data-video] { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); }
+.shape { --morph-scope: clamp(34px, var(--panel) - 295px, 83px); }
+.shape > select {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 600;
 }
-dialog {
-  width: min(740px, 100dvw - 16px);
-  max-width: none;
-  max-height: calc(100dvh - 16px);
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: #19242f;
-  box-shadow: 0 12px 44px #0009;
-  overscroll-behavior: contain;
-}
-dialog::backdrop { background: #060d1c99; }
 
 /* The keyboard surrounds a single backlit sequence display. The alternate
    desktops supply their own keycaps and screen colors above. */
