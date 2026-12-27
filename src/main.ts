@@ -76,6 +76,8 @@ import { SettingGlides, type GlideEdit, type Glides } from './ui/setting-glides'
 import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
+import { controllerFrame } from './achievements/controller'
+import { padSource } from './controls/input-names'
 import { AchievementWatch } from './achievements/watch'
 import './ui/objects'
 import { holdAction } from './ui/hold-action'
@@ -694,6 +696,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     if (pads) devices.poll(pads)
     const detail = devices.advance(dt, this.editable, lab.keys)
+    controllerFrame(this.achievements.progress, devices, lab.keys, detail)
     this.syncControls()
     if (detail) this.change(new CustomEvent('tune', { detail }))
   }
@@ -2142,6 +2145,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.drivers.take('hand', (e as CustomEvent<SettingHold>).detail, editable, modulate(editable, lab.sim.signalTime, lab.chain))
       lab.invalidate()
     })
+    this.devices.restore()
+    this.addEventListener('get-bindings', event => {
+      const receive = (event as CustomEvent<(devices: Devices) => void>).detail
+      receive(this.devices)
+    })
     // A route editor in any window should name the connected input's lanes.
     for (const type of ['open-explorer', 'open-section']) this.addEventListener(type, e => void this.openExplorer(e as CustomEvent<Field>))
     this.addEventListener('explain-setting', e => this.guide((e as CustomEvent<string>).detail))
@@ -2151,11 +2159,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.clicked = e.composedPath().find(node => node instanceof HTMLButtonElement)
     }, { capture: true })
     this.addEventListener('tour-saved', (e) => this.tourSaved((e as CustomEvent<Tour>).detail))
-    this.devices.restore()
-    this.addEventListener('get-bindings', event => {
-      const receive = (event as CustomEvent<(devices: Devices) => void>).detail
-      receive(this.devices)
-    })
     this.addEventListener('get-chain', (e) => {
       const receive = (e as CustomEvent<(chain: Lab['chain']) => void>).detail
       receive(this.lab.chain)
@@ -3732,7 +3735,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
       @pilot-enter=${this.pilot}
-      @bindings-change=${() => this.requestUpdate()}
+      @bindings-change=${({ detail }: CustomEvent<string | null>) => {
+        if (detail && padSource(detail)) this.achievements.progress.reach('padBind', 1)
+        this.requestUpdate()
+      }}
       @hearth-action=${this.hearthAction}
       @open-mixer=${this.openMixer}
       @open-color=${this.openColor}
