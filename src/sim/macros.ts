@@ -219,7 +219,7 @@ function anchored(s: Settings, key: MacroKey, target: MacroTarget): MacroTarget 
 }
 
 export function editMasters(base: Settings, next: Settings, patch: Partial<Settings>) {
-  if (patch.macroMap !== undefined) return next
+  if (!base.macroMap || patch.macroMap !== undefined) return next
   const moving = macroKeys.some((key) => patch[key] !== undefined)
   if (!moving && !base.macroMap.length) return next
   const map = macros(base)
