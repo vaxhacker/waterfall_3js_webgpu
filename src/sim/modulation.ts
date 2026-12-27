@@ -254,6 +254,8 @@ const noMasters = masters()
 const noLinks = new Set<Parameter>()
 
 interface Arms {
+  writtenInput: boolean
+  writtenDriver: boolean
   input: Parameter[]
   score: Parameter[]
   figure: MacroTarget[]
@@ -308,7 +310,9 @@ function routesFor(base: Settings, keys: Parameter[]) {
   const routed = keys.some(isMacro) ? routedMacros(base) : undefined
   const linked = routed || targets.length ? new Set<Parameter>() : noLinks
   const feedback: Parameter[] = [], score: Parameter[] = [], direct: Parameter[] = []
-  const arms: Arms | undefined = targets.length ? { input: [], score: [], figure: [], controls: [] } : undefined
+  const arms: Arms | undefined = targets.length ? {
+    input: [], score: [], figure: [], controls: [], writtenInput: false, writtenDriver: false,
+  } : undefined
   if (arms) for (const target of targets) {
     linked.add(target.key)
     if (scoreInputs.has(target.key)) arms.figure.push(target)
@@ -351,9 +355,15 @@ function routesFor(base: Settings, keys: Parameter[]) {
     else direct.push(key)
   }
   if (upstream && arms) {
-    // The return path can be indirect, through the input and an arm.
-    const reverse = (feedsInput | family(source)) & ~upstream
-    if (reverse && arms.figure.some(t => family(t.key) & upstream)) upstream |= reverse
+    // A score can reach the other one directly and come back through
+    // an arm. Only its return path must read the written score. The
+    // input and the one macro driving it can listen to different lanes.
+    const back = arms.figure.reduce((mask, t) => mask | family(t.key), 0) & upstream
+    const reverse = (back & grain ? drums : 0) | (back & drums ? grain : 0)
+    const returns = (key: Parameter) => !!(listensTo(base, key) & reverse)
+    arms.writtenInput = arms.input.some(returns)
+    arms.writtenDriver = driver.keys.some(returns)
+    upstream |= (feedsInput | family(source)) & reverse
   }
   const cross = upstream && upstream !== (grain | drums) ? sequenceScores(base, upstream, early, score, arms, clocks) : undefined
   return { timed, timedClock, feedback, clocks, early, driver, followers, score, direct, linked, arms, cross }
@@ -505,8 +515,8 @@ function sample(
   if (arms) {
     // A score feeding the input observes the pattern before the arms
     // change it. A follower downstream of an arm hears the new pattern.
-    run(driver, signals, t, step, out)
-    if (arms.input.length) beforePicture = apply(base, out, arms.input, signals, input, t, step, linked, out)
+    run(driver, signals, t, step, arms.writtenDriver ? base : out)
+    if (arms.input.length) beforePicture = apply(base, out, arms.input, signals, input, t, step, linked, arms.writtenInput ? base : out)
     keepHeld()
     beforePicture = holdInput(out, base, held?.get(source), beforePicture)
     playOctopus(base, out, linked, arms.figure, beforePicture)

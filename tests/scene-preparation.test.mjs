@@ -292,7 +292,7 @@ test('Decorative roots respect the shared altar footing, even on perfectly plant
   }
 })
 
-test('the terrain worker loads neither the settings nor the physics', async () => {
+test('the terrain worker leaves settings, physics and factory macros on the page', async () => {
   const { metafile } = await build({
     entryPoints: ['src/gpu/prepare-worker.ts'],
     bundle: true,
@@ -301,6 +301,6 @@ test('the terrain worker loads neither the settings nor the physics', async () =
     target: 'es2022',
     loader: { '.bin': 'empty' },
   })
-  for (const file of ['src/sim/settings.ts', 'src/sim/dynamics.ts'])
+  for (const file of ['src/sim/settings.ts', 'src/sim/dynamics.ts', 'src/sim/macro-recipes.ts'])
     assert.ok(!(file in metafile.inputs), `${file} is back in the terrain worker`)
 })

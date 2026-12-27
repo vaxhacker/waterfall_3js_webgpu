@@ -52,9 +52,14 @@ export interface SceneMacro {
   readonly targets: readonly MacroTarget[]
 }
 
-// Workers receive the resolved bank with the scene. Keep the route walk
-// independent of the recipe library, the settings table and the presets.
-export function bankMoves(s: Settings, matches: (key: Parameter) => boolean, mask = 31, bank = s.macroMap) {
+// The page supplies factory assignments for terrain decisions. The
+// worker receives the resolved bank, so it needs no recipe library.
+let bankFor = (s: Settings) => s.macroMap
+export function useMacroBanks(resolve: typeof bankFor) {
+  bankFor = resolve
+}
+
+export function bankMoves(s: Settings, matches: (key: Parameter) => boolean, mask = 31, bank = bankFor(s)) {
   const { source, targets: arms } = s.octopus
   const downstream = arms.some(({ key }) => matches(key))
   const feed = (s.routes[source] ?? 0) & mask
@@ -67,5 +72,5 @@ export function bankMoves(s: Settings, matches: (key: Parameter) => boolean, mas
 }
 
 /** Whether a setting moves by itself, directly or through a macro or arm. */
-export const routedDial = (s: Settings, wanted: Parameter, bank = s.macroMap) =>
+export const routedDial = (s: Settings, wanted: Parameter, bank = bankFor(s)) =>
   !!s.routes[wanted] || bankMoves(s, key => key === wanted, 31, bank)

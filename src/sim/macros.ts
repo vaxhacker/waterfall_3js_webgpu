@@ -1,3 +1,4 @@
+import { authoredSettings } from './authored-settings'
 import { logarithmicDial } from './dials'
 import { legacyColorKey } from './material-edits'
 import { retiredSetting } from './legacy'
@@ -8,6 +9,7 @@ import {
   bankMoves,
   isMacro,
   routedDial,
+  useMacroBanks,
   macroKeys,
   primaryMacroCount,
   macroScales,
@@ -86,11 +88,20 @@ export function macros(s: Settings): readonly SceneMacro[] {
   return map
 }
 
+const routedFactory = (s: Settings) => !s.macroMap.length && macroKeys.some(key => s.routes[key])
+
 /** Resolve only banks that actually have an incoming signal. An automatic
  * bank stays implicit in the original preset and in the saved tour. */
 export function routedMacros(s: Settings) {
-  return !s.macroMap.length && macroKeys.some(key => s.routes[key]) ? macros(s) : s.macroMap
+  return routedFactory(s) ? macros(s) : s.macroMap
 }
+
+/** Meshes must use the same assignments when a live arm crosses zero
+ * and changes which subjects the factory would see in this frame. */
+export function landscapeBank(s: Settings) {
+  return routedFactory(s) ? macros(authoredSettings(s)) : s.macroMap
+}
+useMacroBanks(landscapeBank)
 
 export const hasMacroRoute = (s: Settings, matches: (key: Parameter) => boolean, mask = 31) =>
   bankMoves(s, matches, mask, routedMacros(s))

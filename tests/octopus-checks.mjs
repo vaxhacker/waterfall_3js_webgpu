@@ -355,6 +355,47 @@ export function octopusChecks(m) {
     }
   })
 
+  test('a reciprocal score link through an arm reads written notes, but followers hear the result', () => {
+    for (const [arm, high, other, lane, amount, inputLane, result] of [
+      ['audioBreakKick', 0, 'audioGrainFigure', 30, .12, 23, [75, 50, 1, 79, 50]],
+      ['audioGrainFigure', 5, 'audioBreakKick', 23, -.5, 30, [100, 70, 5, 50, 70]],
+    ]) {
+      const start = connect({ ...scores(), spray: 0, macro1: 50, macroMap: bank([dial]) }, arm)
+      const base = applyPatch(start, editArm(start, arm, { ...start.octopus.targets[0], high }))
+      // At step zero the written kick is 100% and grain pitch is 12/24.
+      // Both the dial itself and a macro feeding it must read those values.
+      for (const key of ['octopusInput', 'macro1']) for (const routes of [
+        { [key]: 16, [other]: 16, mist: 16, spray: 16 },
+        { spray: 16, mist: 16, [other]: 16, [key]: 16 },
+      ]) {
+        const scene = {
+          ...base, routes, chainLanes: { [other]: lane, [key]: inputLane, mist: 23, spray: 30 },
+          routeAmounts: { [other]: { 16: amount }, [key]: { 16: .5 }, mist: { 16: .5 }, spray: { 16: .5 } },
+        }
+        let reads = 0
+        const live = modulate(scene, 0, { readTick(surface) { assert.equal(surface, scene); reads++; return 0 } })
+        assert.equal(reads, 1)
+        assert.deepEqual([live.octopusInput, live.audioBreakKick, live.audioGrainFigure, live.mist, live.spray], result)
+      }
+    }
+  })
+
+  test('only the return path reads written notes when a macro and the input follow different scores', () => {
+    const start = connect({ ...scores(), macro1: 50, macroMap: bank([dial]) }, 'audioBreakKick')
+    const base = applyPatch(start, editArm(start, 'audioBreakKick', { ...start.octopus.targets[0], high: 0 }))
+    for (const [macro1, octopusInput] of [[23, 30], [30, 23]]) {
+      const scene = {
+        ...base, routes: { audioGrainFigure: 16, macro1: 16, octopusInput: 16 },
+        chainLanes: { audioGrainFigure: 30, macro1, octopusInput },
+        routeAmounts: { audioGrainFigure: { 16: .12 }, macro1: { 16: .25 }, octopusInput: { 16: .25 } },
+      }
+      const live = modulate(scene, 0, { held: () => new Map([['audioBreakVelocity1', { valueIn: () => 50 }]]) })
+      // The grain return hears written pitch 12/24. The kick path hears
+      // the held half-strength beat. Each adds 12.5 to the input.
+      assert.deepEqual([live.macro1, live.octopusInput, live.audioBreakKick], [62.5, 75, 50])
+    }
+  })
+
   test('a delayed frame walks direct and macro score followers from the first interval', () => {
     const s = {
       ...scores(), spray: 0, macroMap: bank([{ ...dial, key: 'mist', at: 0, home: 0 }]),
