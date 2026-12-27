@@ -1203,6 +1203,16 @@ Run `npm run play -- --test --tab-audio` to exercise the browser picker with sim
 
 For a focused Chrome test, run `npm run play -- --test --desktop`. Replace `--desktop` with `--interface` for every slider and routing target, `--compact` for a small drawing surface, `--tour` for presentation and slides, `--capture` for media export and replay, `--studio` for a simulated microphone and sidechain, `--audio` for audio, `--benchmark` for the unscored benchmark, `--startup` for cold start or `--optics` for the optical effects.
 
+For a quick check of a controller change, run one of these commands before the complete browser suites.
+
+| Command | What it exercises |
+| --- | --- |
+| `npm run test:browser -- --interface --sidechain` | SENS0R device controls |
+| `npm run test:browser -- --toolbar --sidechain` | Click, mixer and input mapping, including the route curve |
+| `npm run test:browser -- --toolbar --window-titles` | Overlap and visibility of phone window titles |
+
+Use the selectors in separate commands. An incompatible pair fails before the build starts.
+
 The browser test requires a locally installed Google Chrome. It launches an isolated headless profile with SwiftShader, tests the built application, and saves desktop and mobile screenshots in `.cache/`. Software Vulkan can take several minutes. The app itself doesn't require a running Node process after a production build.
 
 The [test audit](TEST-AUDIT.md) lists the edge cases that escaped earlier runs and the newly added checks. Use `npm run play -- --test --quality --gallery --scenes=0,97,232,328,407` for five paused WebGPU views. Indices here are zero-based. Omit `--scenes` to run the full gallery. The test checks the selected scene, detail, pixel range and errors, then writes screenshots into `.cache/gallery-review`. Inspect the screenshots for composition. On a software renderer a full run can take a long time.

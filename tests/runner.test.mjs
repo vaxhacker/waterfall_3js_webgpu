@@ -133,11 +133,15 @@ test('browser selectors keep intentional combinations and reject shadowed or mis
     '--startup --network --card', '--artwork', '--balance --sound-patches --voices', '--balance --sound-tours --tour=A --tour=B',
     '--quality --gallery --scenes=0,97', '--balance --library --listen --scenes=351',
     '--balance --sound-tours --full --sensors --tour=Afterglow', '--smoke-only --pictures --preview-study', '--interface --tension',
+    '--interface --sidechain', '--toolbar --sidechain', '--toolbar --window-titles',
   ]) checkTestSelection(['--serve', '--test', ...options.split(' ').filter(Boolean)])
 
   for (const options of [
     '--window-performance --source-windows --actions', '--window-performance --source-windows --tool-windows', '--toolbar --tool-windows', '--window-performance --windows', '--analytics --toolbar', '--analytics --worker', '--tools --toolbar', '--interface --source-windows',
     '--px24 --pathfinder', '--px24 --interface', '--px24 --analytics',
+    '--sidechain', '--window-titles', '--interface --window-titles', '--toolbar --tension',
+    '--interface --tension --sidechain', '--interface --write-paths --sidechain', '--interface --ui-performance --sidechain',
+    '--toolbar --window-titles --sidechain', '--tools --sidechain', '--smoke-only --sidechain',
     '--audio-soak --reported-cpus=0', '--audio-soak --reported-cpus=2 --reported-cpus=8', '--audio --reported-cpus=2',
     '--audio-soak --steady=', '--audio-soak --steady=a --steady=b', '--audio --steady=a',
     '--audio-soak --seconds=7201', '--audio-soak --seconds=11', '--audio-soak --seconds=120 --seconds=150',
