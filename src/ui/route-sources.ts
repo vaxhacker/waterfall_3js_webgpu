@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { grainLanes } from '../sim/grain-score'
 import { drumLanes } from '../sim/break-score'
-import { isPictureLane, isTrigger, pictureTarget, sceneSensors, scoreSource, sensorIndex } from '../sim/scene-signals'
+import { envelopeSource, isPictureLane, isTrigger, pictureTarget, sceneSensors, scoreSource, sensorIndex } from '../sim/scene-signals'
 import type { ChainLane, Parameter } from '../sim/settings'
 import type { Request } from '../sim/input-source'
 import { signalName } from './input-routing'
@@ -13,6 +13,7 @@ import styles from './styles/route-sources.css'
 const banks = ['Scene', 'Synesthesia', 'Drums & grains', 'Input'] as const
 type Bank = typeof banks[number]
 function bankFor(id: number): Bank {
+  if (envelopeSource(id)) return 'Scene'
   return scoreSource(id) ? 'Drums & grains' : isPictureLane(id) ? 'Synesthesia' : sensorIndex(id) >= 0 ? 'Scene' : 'Input'
 }
 
@@ -39,7 +40,7 @@ class RouteSources extends LitElement {
   }
   private browse(bank: Bank) {
     this.bank = bank
-    if (this.destination || bank === bankFor(this.lane ?? 4)) return
+    if (this.destination || (!envelopeSource(this.lane ?? 0) && bank === bankFor(this.lane ?? 4))) return
     if (bank === 'Input') return this.choose(0)
     if (bank === 'Drums & grains') return this.choose(drumLanes[0].id)
     const row = sceneSensors.find(s => isPictureLane(s.level) === (bank === 'Synesthesia'))

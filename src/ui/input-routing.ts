@@ -3,7 +3,7 @@ import { channelIds, deviceKeys, trackName } from '../sim/insert-design'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { detectorValue } from '../sim/route-value'
-import { detectorLanes, firstSceneLane, scoreSource, sensorLabel } from '../sim/scene-signals'
+import { envelopeSource, detectorLanes, firstSceneLane, scoreSource, sensorLabel } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import type { Request } from '../sim/input-source'
 import { sliderLabel } from './catalog'
@@ -43,7 +43,7 @@ export const routeKeys = (s: Settings) =>
   (Object.keys(s.routes) as Parameter[]).filter(key => (s.routes[key] ?? 0) & 16)
 
 export function consumers(s: Settings, scene = false) {
-  const includes = (id: number) => id >= 0 && !scoreSource(id) && (id >= firstSceneLane) === scene
+  const includes = (id: number) => id >= 0 && !envelopeSource(id) && !scoreSource(id) && (id >= firstSceneLane) === scene
   const targets = routeKeys(s).filter(key => includes(s.chainLanes[key] ?? 0))
   const glue = [...channelIds, 'Master' as const].flatMap(id => {
     const key = deviceKeys(id)
@@ -55,7 +55,7 @@ export function consumers(s: Settings, scene = false) {
 }
 
 export function depthFor(s: Settings, lane: number) {
-  return scoreSource(lane) ? 100 : lane >= firstSceneLane ? s.sceneDepth : s.chainDepth
+  return scoreSource(lane) || envelopeSource(lane) ? 100 : lane >= firstSceneLane ? s.sceneDepth : s.chainDepth
 }
 
 /** Isolate this one mapping for a silence/peak prediction. The live readout

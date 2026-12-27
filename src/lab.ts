@@ -223,6 +223,7 @@ export class Lab {
     () => this.stage.arrivingSettings,
     this.audio.readTick,
     this.audio.readPulse,
+    () => this.sim.signalTime,
   )
   settings: Settings = preset(0)
   /** Holds the rock under a slide while a hand drags its shape. */

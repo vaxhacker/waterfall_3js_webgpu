@@ -529,7 +529,43 @@ test('color triggers cannot run a score or strikes, including fixed spans and in
       assert.equal(m.modulate(s,0,1)[key],s[key])
     }
   }
-  for(const id of [18,19,20,21,36,44,1000]) assert.throws(()=>m.validateSettings({...m.defaults,chainLanes:{mist:id}}))
+  for(const id of [18,19,20,21,36,48,1000]) assert.throws(()=>m.validateSettings({...m.defaults,chainLanes:{mist:id}}))
+})
+
+test('standalone ADSR outputs follow scene time with no oscillator, input, depth or detector', async () => {
+  for (const [i,channel] of ['A','B','C','D'].entries()) {
+    const id = 44+i
+    const s = {
+      ...m.defaults, sceneDepth:0, chainDepth:0, mist:10,
+      [`depth${channel}`]:0, [`loop${channel}`]:false, [`envelope${channel}`]:false,
+      [`attack${channel}`]:1, [`decay${channel}`]:1, [`sustain${channel}`]:40,
+      [`hold${channel}`]:2, [`release${channel}`]:1,
+      routes:{mist:1<<i}, routeAmounts:{}, routeRanges:{}, chainLanes:{},
+    }
+    const mapped = {...s,...m.editMapping(s,{key:'mist',bit:16,lane:id,amount:.2})}
+    assert.equal(m.sensorLabel(id),'ADSR '+channel)
+    assert.equal(m.isTrigger(id),false)
+    assert.equal(m.sceneMask(mapped),0)
+    assert.equal(m.lfoEnvelope(mapped,channel,.5),1)
+    const span = m.controls.mist[2]-m.controls.mist[1]
+    for (const [time,level] of [[0,0],[.5,.5],[1,1],[1.5,.7],[2,.4],[3.5,.4],[4.5,.2],[5,0],[8,0]]) {
+      near(m.envelopeLevel(mapped,channel,time),level)
+      near(m.modulate(mapped,time,0).mist,10+.2*span*level)
+      near(m.modulate(mapped,time,1).mist,10+.2*span*level)
+    }
+    const looping = {...mapped,[`loop${channel}`]:true}
+    near(m.modulate(looping,5.5,0).mist,10+span*.1)
+    const triggers = [0,0,0,0]
+    triggers[i] = 9
+    const again = {...mapped,lfoClock:{...mapped.lfoClock,triggers}}
+    near(m.modulate(again,9.5,0).mist,10+.1*span)
+    const link = await m.shareURL(m.sceneJSON(mapped,new m.CameraRig(),new m.Simulation(),0),'https://example.org/')
+    const saved = await m.readShare(new URL(link).hash)
+    const restored = m.restoreScene(saved,new m.CameraRig(),new m.Simulation()).settings
+    assert.equal(restored.chainLanes.mist,id)
+    assert.equal(restored.routes.mist,16|(1<<i))
+    near(m.modulate(restored,.5,0).mist,10+.1*span)
+  }
 })
 
 test('color source mappings survive scene serialization and retain other channels', () => {

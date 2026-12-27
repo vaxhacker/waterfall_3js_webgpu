@@ -56,6 +56,9 @@ export abstract class RouteEditor extends SettingsPanel {
       if (this.stale) return event.stopPropagation()
       const patch = (event as CustomEvent<Partial<Settings>>).detail
       const keys = Object.keys(patch)
+      // Retrigger moves the running clock. It has no control label and
+      // must leave the previous undoable routing or timing edit on top.
+      if (keys.length === 1 && keys[0] === 'lfoClock') return
       const label = keys.length === 1 ? settingLabel(keys[0] as Field) : this.editName
       this.editor.history.remember(label, this.historyBase, patch)
       this.requestUpdate()

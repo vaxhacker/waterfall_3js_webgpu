@@ -16,7 +16,7 @@ import { holdInput, type Held } from './drivers'
 import { hasMixture } from './liquid-mix'
 import { applyAir, airState } from './environment'
 import { hasIceCone } from './ice-cone'
-import { firstSceneLane, isPictureLane, pictureTarget, scoreSource } from './scene-signals'
+import { envelopeSource, firstSceneLane, isPictureLane, pictureTarget, scoreSource } from './scene-signals'
 import { copySettings, draftFrame } from './frames'
 import { channels, controls, initialClock, type ChainLane, type Channel, type LfoClock, type Parameter, type RouteRange, type Settings } from './settings'
 export { channels, type Channel }
@@ -43,7 +43,11 @@ export function envelopeTimes(s: Settings, id: Channel, t: number) {
 }
 
 export function lfoEnvelope(s: Settings, id: Channel, t: number) {
-  if (!s[`envelope${id}`]) return 1
+  return s[`envelope${id}`] ? envelopeLevel(s,id,t) : 1
+}
+
+/** The shape before multiplication by an oscillator's wave and depth. */
+export function envelopeLevel(s: Settings, id: Channel, t: number) {
   const { attack, decay, sustain, release, duration, position } = envelopeTimes(s, id, t)
   if (position < attack) return position / attack
   if (position < attack + decay) return 1 - ((1 - sustain) * (position - attack)) / decay
@@ -119,6 +123,8 @@ export type ChainSignal = number | ChainDetector
 
 function signalFor(base: Settings, key: Parameter, input: ChainSignal, t: number, scene: Settings, tick?: number) {
   const lane = base.chainLanes[key]
+  const envelope = lane && envelopeSource(lane)
+  if (envelope) return envelopeLevel(base,envelope,t)
   const score = lane && scoreSource(lane)
   if (score) return score.signal(scene, tick ?? (t * scene.audioTempo) / 15, score.id)
   if (typeof input === 'number') return input

@@ -4,7 +4,7 @@ import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { editRoute, setConnection, sidechainConnection } from '../sim/routing'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
-import { firstSceneLane, scoreSource, sensorIndex, isTrigger } from '../sim/scene-signals'
+import { envelopeSource, type EnvelopeLane, firstSceneLane, scoreSource, sensorIndex, isTrigger } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type Settings } from '../sim/settings'
 import type { MappingSource } from './click-mapping'
 import type { Sidechain } from '../sim/sidechain'
@@ -76,7 +76,8 @@ export class InputTargets extends SettingsPanel {
     this.expanded = key
     await this.updateComplete
     this.focusRow(key)
-    this.renderRoot.querySelector('sidechain-fields')?.scrollIntoView({block:'nearest'})
+    if (!envelopeSource(this.connection(key).lane))
+      this.renderRoot.querySelector('sidechain-fields')?.scrollIntoView({block:'nearest'})
   }
   async back(key = this.expanded) {
     this.expanded = undefined
@@ -112,6 +113,13 @@ export class InputTargets extends SettingsPanel {
       }),
     })
   }
+  async prepareEnvelope(lane: EnvelopeLane) {
+    this.selected = lane
+    this.choosing = false
+    emit(this,'select-signal',lane)
+    await this.updateComplete
+    this.focusRow()
+  }
   private arm() {
     if (this.cancelMapping) return this.cancelMapping()
     const lane = this.lane
@@ -144,14 +152,14 @@ export class InputTargets extends SettingsPanel {
   }
   private status(key: Parameter) {
     const { lane, amount, range } = this.connection(key)
-    const score = scoreSource(lane), scene = sensorIndex(lane) >= 0
+    const internal = scoreSource(lane) || envelopeSource(lane), scene = sensorIndex(lane) >= 0
     if (this.paused) return 'Paused'
     if (slideHolds(key, this.base)) return 'Width held by the rock'
     if (slideIdles(key, this.base)) return 'The rock leads the water'
-    if (!score && !scene && !this.chain?.mode) return range ? 'Waiting for input · range can hold a limit' : 'Input disconnected'
+    if (!internal && !scene && !this.chain?.mode) return range ? 'Waiting for input · range can hold a limit' : 'Input disconnected'
     if (!amount) return 'Amount zero'
     if (!depthFor(this.settings, lane)) return 'Depth zero'
-    if (!scene && !score && this.chain?.suspended) return 'Input suspended'
+    if (!scene && !internal && this.chain?.suspended) return 'Input suspended'
     if (this.chain?.mode === 'Water' && !this.settings.senseFalls && (lane === 1 || lane === 3)) return 'Impacts only'
     if (scene) {
       const sensor = this.chain?.sensorReading(sensorIndex(lane))
@@ -177,10 +185,11 @@ export class InputTargets extends SettingsPanel {
     const { input, level } = reading(this.chain,lane,this.base)
     const trigger = isTrigger(lane)
     const showOwner = owner && !label.startsWith(owner)
-    const read = scoreSource(lane) ? level === undefined ? 'Follows pattern' : 'Pattern ' + measured(level)
+    const read = envelopeSource(lane) ? 'Envelope ' + measured(level)
+      : scoreSource(lane) ? level === undefined ? 'Follows pattern' : 'Pattern ' + measured(level)
       : measured(input) + ' → ' + (trigger ? 'Pulse ' : 'Envelope ') + measured(level)
     const base = display(key,this.base[key]), live = display(key,this.settings[key])
-    return html`<div class="connection" ?data-trigger=${trigger} ?data-open=${open}>
+    return html`<div class="connection" ?data-trigger=${trigger} ?data-open=${open} ?data-envelope=${!!envelopeSource(lane)}>
       <div class="source">
         <b>${signalName(lane,this.chain?.mode)}</b>
         <small>${lane < firstSceneLane && !this.chain?.mode ? 'Saved mapping' : read}</small>
@@ -217,6 +226,8 @@ export class InputTargets extends SettingsPanel {
     const canMap = !this.savedOnly && (!this.inputOnly || !!this.chain?.mode)
     const canChoose = this.origin === undefined && !this.inputOnly
     const choosing = canChoose && (this.choosing ?? !keys.length)
+    const preview = canChoose && canMap && !choosing && !this.cancelMapping &&
+      !(this.expanded && this.connected(this.expanded)) && envelopeSource(this.lane)
     if (!canMap && !keys.length) return nothing
     return html`<div class="route-panel matrix-case">
       ${canMap ? html`
@@ -252,6 +263,8 @@ export class InputTargets extends SettingsPanel {
           </div>
         </div>
       ` : nothing}
+      ${preview ? html`<sensor-envelope class="preview" .base=${this.base} .channel=${preview}
+          .clock=${this.chain?.readSignalTime}></sensor-envelope>` : nothing}
       ${keys.length ? html`<div class="connections" role="group" aria-label="Sidechain mappings">
         <div class="headings" aria-hidden="true">
           <span>Source → Envelope</span><span>Amount</span>

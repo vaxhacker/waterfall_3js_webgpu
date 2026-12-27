@@ -17,7 +17,19 @@ const parts = [
 const scores = new Map<number, (typeof parts)[number]>(parts.map((part) => [part.id, part]))
 export const scoreSource = (id: number) => scores.get(id)
 
+// Dedicated unipolar outputs. These saved IDs are independent of the
+// detector table, Glue keys, oscillator enable switches and score lanes.
+export const envelopeOutputs = [
+  { id:44, channel:'A' }, { id:45, channel:'B' },
+  { id:46, channel:'C' }, { id:47, channel:'D' },
+] as const
+export type EnvelopeLane = typeof envelopeOutputs[number]['id']
+const envelopes = new Map<number,typeof envelopeOutputs[number]['channel']>(envelopeOutputs.map(o => [o.id,o.channel]))
+export const envelopeSource = (id: number) => envelopes.get(id)
+
 export function sensorLabel(id: number) {
+  const envelope = envelopeSource(id)
+  if (envelope) return 'ADSR ' + envelope
   const part = scoreSource(id)
   if (part) return part.name
   const sensor = sceneSensors[sensorIndex(id)]!

@@ -216,3 +216,13 @@ studio-tabs { --tab-basis:auto; }
 .water-route input { flex:1; min-width:48px; width:75px; accent-color:var(--aqua) }
 .water-route output { font-variant-numeric:tabular-nums }
 .water-route button[aria-pressed=true] { color:var(--aqua); border-color:currentColor }
+
+.outputs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+.outputs button.link:not(.pin,.toggle) {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:5px; justify-items:center; padding:6px 9px;
+  min-height:36px; border:1px solid #4c696f; border-radius:5px;
+  color:#98f5e9; background:#14262b; font:700 12px ui-monospace,monospace;
+}
+.outputs button.link:is(:hover,:focus-visible):not(.pin,.toggle) { background:#305051; box-shadow:inset 0 0 0 1px currentColor; }
+
+.outputs svg { width:100%; max-width:108px; height:26px; pointer-events:none; }

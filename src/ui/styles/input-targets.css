@@ -167,3 +167,8 @@
   .connection { padding-inline:5px; gap:4px; }
   .owner svg { display:none; }
 }
+
+.connections:has([data-envelope][data-open]) { max-height:min(60dvh,510px); }
+
+sensor-envelope.preview { display:block; width:min(100%,620px); margin:0 auto; }
+.connection[data-envelope] .edit { width:min(100%,600px); }

@@ -1,5 +1,5 @@
 import { waterfallInput } from '../sim/environmental-design'
-import { firstSceneLane, sceneDials, sceneSensors, sensorIndex } from '../sim/scene-signals'
+import { envelopeSource, firstSceneLane, sceneDials, sceneSensors, sensorIndex } from '../sim/scene-signals'
 import { contactDefaults } from '../sim/sidechain-design'
 import { rainStrikes } from '../sim/weather-input'
 import { visiblePatterns } from '../sim/wet-patterns'
@@ -15,7 +15,7 @@ export const sensorKeys = [
 // Main input bands change meaning with the active source. Drum and grain
 // lanes share the same ID space, but never pass through the scene detector.
 export function sensorRoute(lane: number, water: boolean) {
-  return sensorIndex(lane) >= 0 || (water && lane >= 0 && lane < firstSceneLane)
+  return !!envelopeSource(lane) || sensorIndex(lane) >= 0 || (water && lane >= 0 && lane < firstSceneLane)
 }
 
 export function quietReason(lane: number, s: Settings) {

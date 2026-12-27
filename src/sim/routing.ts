@@ -1,6 +1,6 @@
 import { assignable } from './destinations'
 import { editMapping, type MappingEdit, type Wiring } from './modulation'
-import { firstSceneLane, isPictureLane, pictureTarget, scoreSource, sensorIndex } from './scene-signals'
+import { envelopeSource, firstSceneLane, isPictureLane, pictureTarget, scoreSource, sensorIndex } from './scene-signals'
 import { controls, type Parameter } from './settings'
 
 // The destination owns four independent oscillator weights and one SC lane.
@@ -18,7 +18,7 @@ function checkRoute(key: Parameter, bit: number) {
 // in an editor and is represented by an absent lane in a saved scene.
 export function checkLane(key: string, lane: number) {
   if (!Number.isInteger(lane) || lane < 0 ||
-    (lane >= firstSceneLane && sensorIndex(lane) < 0 && !scoreSource(lane))) throw Error('Invalid sidechain lane')
+    (lane >= firstSceneLane && sensorIndex(lane) < 0 && !scoreSource(lane) && !envelopeSource(lane))) throw Error('Invalid sidechain lane')
   if (isPictureLane(lane) && !pictureTarget(key))
     throw Error('Invalid sidechain lane. Choose a visual control, water sound or effect for a color source.')
 }

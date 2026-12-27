@@ -300,6 +300,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     private readonly arriving?: () => Settings | undefined,
     readonly readTick: NonNullable<ChainDetector['readTick']> = () => undefined,
     readonly readPulse: NonNullable<ChainDetector['readPulse']> = () => undefined,
+    readonly readSignalTime?: () => number,
   ) {
     super()
   }
