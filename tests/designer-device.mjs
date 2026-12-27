@@ -533,11 +533,11 @@ export async function checkDesigner(page) {
       await control('button', 'Done').click()
     }
     const entrance = control('combobox', 'Waterfall entrance')
-    const before = await writes()
+    const entranceStart = await writes()
     await entrance.selectOption('Roman arch')
     await entrance.selectOption('Roman arch')
     await entrance.selectOption('Match')
-    assert.deepEqual(await host.evaluate((el, n) => el.changes.slice(n), before), [
+    assert.deepEqual(await host.evaluate((el, n) => el.changes.slice(n), entranceStart), [
       { waterwayEntry: 'Roman arch' }, { waterwayEntry: 'Match' },
     ])
   } finally {
