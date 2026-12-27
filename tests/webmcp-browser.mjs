@@ -23,7 +23,7 @@ async function checkSoundBeforeClick(context) {
       clearInterval(timer)
       shell.lab.ready = true
       const answer = await Promise.race([
-        document.modelContext.executeTool(tool, '{"action":"sound_on"}'), new Promise((done) => setTimeout(done, 4000, 'no answer')),
+        document.modelContext.executeTool(tool, { action: 'sound_on' }), new Promise((done) => setTimeout(done, 4000, 'no answer')),
       ])
       console.log(`sound_on: ${JSON.stringify({ clicked: navigator.userActivation.hasBeenActive, enabled: shell.lab.audio.enabled, answer })}`)
     }, 100)
@@ -73,7 +73,8 @@ try {
 
   const ask = (name, input = {}) => page.evaluate(async ([name, input]) => {
     const tool = (await document.modelContext.getTools()).find((tool) => tool.name === name)
-    return JSON.parse(await document.modelContext.executeTool(tool, JSON.stringify(input)))
+    const result = await document.modelContext.executeTool(tool, input)
+    return typeof result === 'string' ? JSON.parse(result) : result
   }, [name, input])
   const use = async (name, input) => {
     if (process.env.TRACE) console.log(Math.round(performance.now() / 1000), name, JSON.stringify(input ?? {}).slice(0, 90))
