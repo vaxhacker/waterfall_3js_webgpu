@@ -2,6 +2,7 @@ import { html, LitElement, nothing } from 'lit'
 import './echo-map'
 import { areaPresets, echoKeys, waterfallPresets } from '../sim/environmental-design'
 import { sensors } from '../sim/environmental-water'
+import type { AreaResponse } from '../sim/environmental-acoustics'
 import type { TrackId } from '../sim/insert-design'
 import type { ReverbSettings } from '../sim/reverb-design'
 import type { Sidechain } from '../sim/sidechain'
@@ -40,20 +41,26 @@ const names = {
 
 // Keep the small live readout independent of slider and recipe updates.
 class EnvironmentalMeter extends LitElement {
-  static override properties = { room: { type: Boolean }, enabled: { type: Boolean }, track: {}, local: { attribute: false } }
+  static override properties = {
+    readArea: { attribute: false }, visit: { attribute: false },
+    enabled: { type: Boolean }, track: {}, local: { attribute: false },
+  }
   static override styles = [...foundation, styles]
+  // Refresh before the next meter tick even when both banks use identical controls.
+  declare visit?: object
   declare track?: TrackId
   declare local?: ReverbSettings & { audioTempo: number }
-  declare room: boolean
+  declare readArea?: (local?: ReverbSettings & { audioTempo: number }) => AreaResponse | undefined
   declare enabled: boolean
   private chain?: Sidechain
   constructor() {
     super()
-    new VisibleMeter(this, 120, () => !!this.chain)
+    new VisibleMeter(this, 120, () => !!this.chain || !!this.readArea)
   }
 
   override connectedCallback() {
     super.connectedCallback()
+    if (this.readArea) return
     emit(this, 'get-chain', (chain: Sidechain) => {
       this.chain = chain
     })
@@ -68,8 +75,8 @@ class EnvironmentalMeter extends LitElement {
       <span>${reading}</span>`
   }
   protected override render() {
-    if (!this.chain) return nothing
-    if (!this.room) {
+    if (!this.readArea) {
+      if (!this.chain) return nothing
       const p = this.chain.monitoredWater
       return html`<div role="group" aria-label="Waterfall levels before reflection blend and detector trim in dB">
         <b>Before reflection blend · dB</b>
@@ -78,7 +85,7 @@ class EnvironmentalMeter extends LitElement {
         ${this.level('Return', p?.reflected ?? 0)}
       </div>`
     }
-    const area = this.local ? this.chain.area?.forReverb(this.local) : this.chain.area
+    const area = this.readArea(this.local)
     if (!area) return nothing
     return html`<echo-map .track=${this.track} .area=${area} .enabled=${this.enabled}></echo-map>`
   }

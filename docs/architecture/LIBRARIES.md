@@ -46,7 +46,7 @@ A list of named blocks in TypeScript, from which the `Globals` text, the positio
 
 - **Scene object:** extend `SceneProp` with shadow, key, create and destroy, so the renderer loops over a list. Move tree roots first, then poppies, then placed rocks.
 - **Instrument:** 13 of 29 strips use the [voice rack](../../src/sim/voice-rack.ts). The other sources have specialized paths in [sound-studio.ts](../../src/sim/sound-studio.ts).
-- **Effect:** an unknown effect becomes a compile error, not a Converter.
+- **Effect:** the rack builder now checks every effect at compile time. Keep the effect menu, routing and defaults in sync.
 - **Simulation state:** give each part the same four methods, `clear`, `copy`, `snapshot` and `read`, and one list to loop over.
 
 ### 5. Take main.ts apart

@@ -3,7 +3,7 @@ import { deviceKeys, type TrackId, type Binding } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
 
-export function eqScope(audio: FallsAudio | undefined, track: TrackId) {
+export function eqScope(audio: Pick<FallsAudio, 'eqScope' | 'insert'> | undefined, track: TrackId) {
   return track === 'Master' ? audio?.eqScope : audio?.insert(track)?.scope
 }
 

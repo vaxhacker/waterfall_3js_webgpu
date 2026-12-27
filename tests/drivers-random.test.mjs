@@ -191,6 +191,7 @@ function play(steps) {
     if (held && slider.moved && !a.lab.crossfader && !(a.track.active && !a.tour))
       check('hand shows', near(live[held], base[held]), () => `the hand holds ${held}, saved as ${base[held]}, on screen ${live[held]}, after ${at()}`)
     if (a.tour && mirrored) {
+      check('same tour', a.tour.tour.name === b.tour?.tour.name, () => `${a.tour.tour.name} versus ${b.tour?.tour.name} after ${at()}`)
       check('tour goes on', !!b.tour && a.tour.position === b.tour.position && a.track.active === b.track.active && near(a.tour.elapsedHold, b.tour.elapsedHold),
         () => `the tour is at ${a.tour.position}/${a.tour.elapsedHold}/${a.track.active}, an untouched one at ${b.tour?.position}/${b.tour?.elapsedHold}/${b.track.active}, after ${at()}`)
       const theirs = b.base
@@ -245,10 +246,13 @@ function play(steps) {
     const { tour, lab: { audio }, base: { audioLevel } } = a, free = a.track.active || a.tour?.entering
     const own = () => tour.tour.cues.some((cue) => !cue.keepVolume)
     // The last stop can come and go within a picture, and the next tour then has it.
-    const before = !!tour && own()
+    const before = !!tour && own(), ceiling = audio.ceiling
     f()
     if (!tour || a.tour !== tour || (before || own()) && (free || !audio.enabled)) return
-    check('volume stays', a.base.audioLevel === audioLevel, () => `the volume goes from ${audioLevel} to ${a.base.audioLevel} with the sound ${audio.enabled ? 'on' : 'off'}, at stop ${tour.position}`)
+    // A muted, shared cue can show its own level until it hands off to
+    // a local cue. The listener's earlier ceiling applies at that handoff.
+    const expected = ceiling !== undefined && audio.ceiling === undefined ? Math.min(ceiling, audioLevel) : audioLevel
+    check('volume stays', a.base.audioLevel === expected, () => `expected volume ${expected} after ${audioLevel}, got ${a.base.audioLevel} with the sound ${audio.enabled ? 'on' : 'off'}, at stop ${tour.position}`)
   }
   /** `set` is what someone chose. The rest of the change came with it. */
   function took(before, after, set) {
@@ -279,7 +283,10 @@ function play(steps) {
     }
     if (!due.size) { a.tick(dt); return }
     const own = !a.lab.crossfader && !(a.track.active && !a.tour)
-    edit(() => { a.tick(dt); a.update() }, Object.fromEntries(due))
+    // A glide can round to the same step for several frames. In that case
+    // pressing the dial still leaves its modulated value on display.
+    const changes = [...due].filter(([key, next]) => next.value !== a.base[key])
+    edit(() => { a.tick(dt); a.update() }, Object.fromEntries(changes))
     lastEdit = undefined
     for (const [key, { value, done }] of due) {
       // A macro that glides leaves alone what has a glide of its own. A mix and a plain morph have other rules.
@@ -302,6 +309,21 @@ function play(steps) {
       return
     }
     const now = a.track.passage, arrived = a.shell.inputScene !== scene
+    if (tour !== a.tour) {
+      // Play can wait for an earlier transition to land. On that frame
+      // the old performance ends and a new player owns the settings.
+      check('new player', a.tour.entering || a.tour.position === 0, 'the replacement tour missed its first cue')
+      for (const key of held) if (key === hand && slider.moved && lasts(key))
+        check('hand across tours', near(a.base[key], before[key]), () => `${key} changed while held on tour replacement`)
+      taken.clear(); lastEdit = undefined
+      return
+    }
+    // Holding an oscillator dial pins it to the outgoing scene during
+    // the blend. The untouched player still interpolates that dial.
+    if (!still && now?.blend && !now.swapped) for (const key of held) if (internal(key) && key !== 'tempo') {
+      check('held oscillator', now.stays.has(key) && near(a.base[key], before[key]), () => `${key} left ${before[key]} for ${a.base[key]} during a blend`)
+      taken.set(key, { value: before[key], until: 'back' })
+    }
     // One that takes no time has come and gone within a picture.
     const blend = was?.blend ?? now?.blend ?? (arrived && !!exit && m.isBlend(exit.mode))
     // A fade that comes to its end changed scenes in its middle already.
@@ -341,10 +363,20 @@ function play(steps) {
     const other = (key) => internal(key) || isMacro(key) || ['routes', 'routeAmounts', 'routeRanges', 'macroMap', 'chainLanes'].includes(key) || /^(chain|sense)/.test(key)
     if (!a.lab.crossfader && a.tour && hand === holding() && !every.some((key) => other(key) && before[key] !== after[key])) {
       const now = modulated(a)
-      for (const key of Object.keys(after.routes)) if (!internal(key) && before[key] === after[key]) check('edit disturbs nothing', near(now[key], swing[key]), () => `${key} jumps from ${swing[key]} to ${now[key]}`)
+      for (const key of Object.keys(after.routes)) if (!internal(key) && before[key] === after[key]) {
+        // Dragging onto the saved value can still take over a moving dial.
+        const target = hand === key && key in set ? after[key] : swing[key]
+        check('edit disturbs nothing', near(now[key], target), () => `${key} expected ${target}, shows ${now[key]}`)
+      }
     }
     const keys = every.filter((key) => before[key] !== after[key] && !aside.has(key) && !alike(before[key], after[key]))
-    if (keys.length && !slider?.held) lastEdit = { keys, before, after: clone(after), owner, tour, blend: active }
+    if (keys.length) {
+      // Several drags can share one history step. Undo takes the entire
+      // gesture back, never the unrelated edit before it.
+      const at = a.shell.edits.history?.line.at
+      const prior = lastEdit && lastEdit.at === at && lastEdit.owner === owner ? lastEdit : undefined
+      lastEdit = { keys: [...new Set([...(prior?.keys ?? []), ...keys])], before: prior?.before ?? before, after: clone(after), owner, tour, blend: active, at }
+    }
     return { before, after }
   }
 
@@ -397,7 +429,13 @@ function play(steps) {
     sound() { both((app) => { app.lab.audio.enabled = !app.lab.audio.enabled; app.lab.holdVolume() }) },
     pause() { both((app) => app.shell.pause()) },
     hold() { if (a.tour) both((app) => app.shell.holdTour()) },
-    after({ follow }) { both((app) => app.tour && app.shell.followTour(app.m.withFollow(app.tour.tour, follow))) },
+    after({ follow }) {
+      // A prior edit can draw random numbers in just one app. Give both
+      // players the same draw for the next random tour.
+      const seed = Math.round(a.m.clock.now) + 1
+      m.chance(seed); shadow.chance(seed)
+      both((app) => app.tour && app.shell.followTour(app.m.withFollow(app.tour.tour, follow)))
+    },
     die() {
       both((app) => app.shell.randomScene())
       if (!a.tour) { mirrored = false; taken.clear() }
@@ -465,9 +503,16 @@ function play(steps) {
       // Only a live listener gesture can be taken back without ending
       // the tour. Keep the shadow running and check the exact level.
       const level = a.shell.edits.liveLevels?.undo
-      if (a.shell.edits.undo()) {
+      const before = a.base
+      const result = a.shell.edits.undo()
+      if (result) {
+        const keys = Object.keys(m.difference(before, a.base, 'lfoClock').after)
         if (level !== undefined) gliding.delete('audioLevel')
-        else gliding.clear()
+        else if (result === 'Stopped the tour') {
+          check('undo stops playback', tour && !a.tour, 'Undo did not stop the tour')
+        } else if (!tour && a.shell.sceneOwner === owner && keys.every(key => personal.has(key))) {
+          if (keys.includes('audioLevel')) gliding.delete('audioLevel')
+        } else gliding.clear()
       }
       a.update()
       if (held) return

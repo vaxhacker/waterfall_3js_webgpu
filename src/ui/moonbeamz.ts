@@ -266,10 +266,10 @@ export class MoonbeamzStudio extends LivePanel {
     return html`<div class="inset meter" @click=${(e: Event) => { if (e.target === e.currentTarget) this.type() }}>
         <canvas width="164" height="98" aria-hidden="true"></canvas>
         <span class="mode">${trimName[param]}</span>
-        <precise-value class="big" .param=${param} .label=${name} .value=${value} .text=${text}></precise-value>
+        <precise-value class="big" .scene=${this.editVisit} .param=${param} .label=${name} .value=${value} .text=${text}></precise-value>
         ${live !== value ? html`<output class="live" aria-live="off" aria-label=${`${name}, live`}>${trimText(param, live)}</output>` : nothing}
       </div>
-      <trim-wheel .label=${name + ' wheel'} .value=${value} .min=${min} .max=${max} .step=${step} .text=${text} .hint=${advice[param] ?? ''}
+      <trim-wheel .scene=${this.editVisit} .param=${param} .label=${name + ' wheel'} .value=${value} .min=${min} .max=${max} .step=${step} .text=${text} .hint=${advice[param] ?? ''}
         .low=${param === 'moonWarmth' ? 'Cool' : ''} .high=${param === 'moonWarmth' ? 'Warm' : ''}
         @adjust=${(e: CustomEvent<number>) => this.set(e.detail)} @press=${this.type}></trim-wheel>`
   }

@@ -8,7 +8,7 @@ import { composeLine } from '../sim/scripture-cadence'
 import { inTime, scripture, scriptureCadences, scriptureCollections, scriptureLandings, scriptureModes, scriptureNoteNames,
   scripturePool, scriptureTimings, timedEchoes } from '../sim/scripture-design'
 import type { Parameter, Settings } from '../sim/settings'
-import { scriptureDelayIdle, scriptureRhythmIdle, scriptureTimingIdle } from './instrument-catalog'
+import { scriptureDelayIdle, scriptureRhythmIdle, scriptureTimingIdle } from './instrument-entry'
 import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import { requiredElements } from './required-element'
@@ -211,8 +211,10 @@ export class ScriptureStudio extends InstrumentPanel {
   }
   private field() {
     const s = this.settings
-    const at = this.held.value('audioScripturePan', s.audioScripturePan)
-    const width = this.held.value('audioScriptureWidth', s.audioScriptureWidth)
+    const at = this.held.value('audioScripturePan', this.own.audioScripturePan)
+    const width = this.held.value('audioScriptureWidth', this.own.audioScriptureWidth)
+    const positionText = pan(at) + (at === s.audioScripturePan ? '' : ' · Live ' + pan(s.audioScripturePan))
+    const widthText = width + '%' + (width === s.audioScriptureWidth ? '' : ' · Live ' + s.audioScriptureWidth + '%')
     const range = this.mode ? 0 : 1
     const a = phrasePan(s,-range), b = phrasePan(s,range)
     const spread = 'left:' + ((a + 1) * 50) + '%;right:' + ((1 - b) * 50) + '%'
@@ -225,7 +227,7 @@ export class ScriptureStudio extends InstrumentPanel {
           <i class="span" style=${spread}></i>
           <i class="speaker" role="img" hidden></i>
           <input type="range" min="-100" max="100" step="1" .value=${String(at)}
-            aria-label="Voice position" aria-valuetext=${pan(at)}
+            aria-label="Voice position" aria-valuetext=${positionText}
             aria-description=${scripture.advice.audioScripturePan}
             @pointerdown=${(e:PointerEvent) => this.held.press(e,'audioScripturePan',at)} @keydown=${(e:KeyboardEvent) => this.held.key(e,'audioScripturePan',at)}
             @input=${(e:Event) => this.slide('audioScripturePan',e)}>
@@ -233,10 +235,10 @@ export class ScriptureStudio extends InstrumentPanel {
       </div>
       <div class="width" data-tip=${this.idle ?? scripture.advice.audioScriptureWidth}>
         <div class="rail">
-          <i class="span" style=${'width:' + (width / 1.6) + '%'}></i>
+          <i class="span" style=${'width:' + (s.audioScriptureWidth / 1.6) + '%'}></i>
           ${['left','right'].map(side => html`<input type="range" class=${side}
             ?disabled=${!!this.idle} min="0" max="160" step="1" .value=${String(width)}
-            aria-label=${'Echo width · ' + side} aria-valuetext=${width + '%'}
+            aria-label=${'Echo width · ' + side} aria-valuetext=${widthText}
             aria-description=${this.idle ?? scripture.advice.audioScriptureWidth}
             @pointerdown=${(e:PointerEvent) => this.held.press(e,'audioScriptureWidth',width)} @keydown=${(e:KeyboardEvent) => this.held.key(e,'audioScriptureWidth',width)}
             @input=${(e:Event) => this.slide('audioScriptureWidth',e)}>`)}

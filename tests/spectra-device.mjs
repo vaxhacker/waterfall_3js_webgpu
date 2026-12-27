@@ -128,6 +128,55 @@ export async function checkSpectra(page, { artwork = false } = {}) {
     await chart.press('Escape')
     await chart.blur()
     assert.equal(await image(), frozen)
+    // At one plot pixel a pointer still has a finite coordinate. Once
+    // either axis collapses, both pointer and key probes must retire.
+    const narrow = await chart.evaluate(canvas => {
+      const before = canvas.style.cssText
+      try {
+        return [[60,42], [59,42], [58,42], [60,41], [60,40], [60,42]].map(([w,h]) => {
+          canvas.style.cssText = `width:${w}px;height:${h}px;transform:scale(2);transform-origin:top left`
+          const { left, top } = canvas.getBoundingClientRect()
+          canvas.dispatchEvent(new PointerEvent('pointermove', { clientX:left + 81, clientY:top + 25 }))
+          const scope = canvas.getRootNode().host
+          const pointer = scope.probe && [scope.probe.x, scope.probe.y]
+          canvas.dispatchEvent(new KeyboardEvent('keydown', { key:'End', cancelable:true }))
+          return [pointer ?? null, scope.probe?.x ?? null, canvas.ariaValueNow]
+        })
+      } finally {
+        canvas.style.cssText = before
+        canvas.dispatchEvent(new Event('pointercancel'))
+      }
+    })
+    const pixel = [[.5,.5],1,'100'], collapsed = [null,null,'50']
+    assert.deepEqual(narrow, [pixel, collapsed, collapsed, collapsed, collapsed, pixel])
+    // No input between the size change and the read. ResizeObserver itself
+    // must discard the old probe, so an arrow starts from center on return.
+    const resized = await chart.evaluate(async canvas => {
+      const before = canvas.style.cssText, scope = canvas.getRootNode().host
+      const resize = async (w, h) => {
+        canvas.style.cssText = `width:${w}px;height:${h}px`
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+      }
+      const key = key => canvas.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }))
+      const states = []
+      try {
+        for (const [w, h] of [[59,42], [60,41], [58,40]]) {
+          await resize(60, 42)
+          key('End')
+          const edge = scope.probe?.x
+          await resize(w, h)
+          const cleared = !scope.probe && canvas.ariaValueNow === '50'
+          await resize(60, 42)
+          key('ArrowLeft')
+          states.push([edge, cleared, scope.probe?.x, canvas.ariaValueNow])
+        }
+        return states
+      } finally {
+        canvas.style.cssText = before
+        canvas.dispatchEvent(new Event('pointercancel'))
+      }
+    })
+    assert.deepEqual(resized, Array(3).fill([1, true, .49, '49']))
     const box = await hold.boundingBox()
     const all = await view.locator('option').evaluateAll(list => list.map(el => el.value))
     assert.equal(all.length, 11)

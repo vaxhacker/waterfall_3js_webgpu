@@ -1,0 +1,114 @@
+import { html, LitElement, nothing } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
+import type { Parameter } from '../sim/settings'
+import { ownerIcon } from './app-activity'
+import { searchSettings, settingLabel, sliderLabel } from './catalog'
+import { controlAvailable, keepsFocus } from './concealed'
+import { emit } from './events'
+import type { Field } from './fields'
+import { foundation } from './foundation'
+import { pageControls } from './page-controls'
+import { pathFor } from './paths'
+import './search-field'
+import styles from './styles/parameter-picker.css'
+
+const pageSize = 8
+
+/** A reusable numeric setting search. Keep the query here, so an animation
+ * frame in the parent cannot rerun the search or replace the typing field.
+ * @fires choose-parameter the selected key, never the displayed label */
+export class ParameterPicker extends LitElement {
+  static override styles = [...foundation, styles]
+  static override properties = {
+    hint: {}, from: { attribute: false },
+    label: {}, compact: { type: Boolean }, allow: { attribute: false }, suggestions: { attribute: false },
+    query: { state: true }, page: { state: true },
+  }
+  declare label: string
+  declare hint?: string
+  /** Moving an existing mapping between macros must be explicit. */
+  declare from?: (key: Parameter) => string | undefined
+  declare compact?: boolean
+  declare allow: (key: string) => key is Parameter
+  declare suggestions?: readonly Parameter[]
+  declare private query?: string
+  declare private page?: number
+  private results: readonly Field[] = []
+
+  private search(text: string) {
+    const query = text.trim()
+    if (query !== this.query?.trim()) this.results = query ? searchSettings(query) : []
+    this.query = text
+    this.page = 0
+  }
+
+  override focus(options?: FocusOptions) {
+    if (!this.isConnected) return
+    const field = this.renderRoot?.querySelector<LitElement>('search-field')
+    if (!field?.hasUpdated) void this.focusWhenReady(options)
+    else if (controlAvailable(field)) field.focus(options)
+  }
+
+  private async focusWhenReady(options?: FocusOptions) {
+    // Wait once for each Lit boundary. A removed or empty picker must
+    // not keep retrying focus on an already resolved update promise.
+    const current = keepsFocus(this)
+    await this.updateComplete
+    const field = this.renderRoot.querySelector<LitElement>('search-field')
+    if (!field) return
+    await field.updateComplete
+    if (current() && this.renderRoot.contains(field) && controlAvailable(field)) field.focus(options)
+  }
+
+  private choose(key: Parameter) {
+    if (!this.allow(key) || !controlAvailable(this)) return
+    this.search('')
+    this.focus({ preventScroll: true })
+    emit(this, 'choose-parameter', key)
+  }
+
+  protected override render() {
+    const query = this.query?.trim() ?? ''
+    const candidates: readonly Field[] = query ? this.results : this.suggestions ?? []
+    const eligible = candidates.filter(this.allow)
+    // An occupied exact match can leave one longer key (audioMacaw →
+    // audioMacawChance). Require an explicit choice of that alternative.
+    const typed = query.toLowerCase()
+    const single = eligible.length === 1 ? eligible[0] : undefined
+    const blocked = !!typed && !!single &&
+      candidates.some(key => (key.toLowerCase() === typed || settingLabel(key).toLowerCase() === typed) && !this.allow(key))
+    const pages = Math.ceil(eligible.length / pageSize)
+    const page = Math.min(this.page ?? 0, Math.max(0, pages - 1))
+    const choices = eligible.slice(page * pageSize, (page + 1) * pageSize)
+    const compact = !query && this.compact
+    return html`<search-field .label=${this.label} .hint=${this.hint} .value=${this.query ?? ''}
+      @search-change=${(e: CustomEvent<string>) => this.search(e.detail)}
+      @keydown=${(e: KeyboardEvent) => {
+        // Enter on the neighbouring Clear button must still click it.
+        const [input] = e.composedPath()
+        if (e.key === 'Enter' && !e.defaultPrevented && !e.isComposing && input instanceof HTMLInputElement &&
+            query && input.value.trim() === query && single) {
+          e.preventDefault()
+          e.stopPropagation()
+          if (!blocked) this.choose(single)
+        }
+      }}></search-field>
+      ${query && !choices.length ? html`<small role="status">No available matches</small>` : nothing}
+      ${blocked ? html`<small role="status">That setting is unavailable. Select a different result.</small>` : nothing}
+      ${pageControls(page, pages, next => { this.page = next })}
+      <div class=${compact ? 'suggestions' : 'results'}>
+        ${repeat(choices, key => key, key => {
+          const path = pathFor(key)
+          const from = this.from?.(key)
+          const detail = from ? 'Move from ' + from + ' · ' + path : path
+          return html`<button type="button" class="result" aria-label=${sliderLabel(key)} aria-description=${detail} data-tip=${detail}
+            @click=${() => this.choose(key)}>
+            <span>${ownerIcon(key, path)}${sliderLabel(key)}</span>
+            ${compact ? nothing : html`<small>${detail}</small>`}
+          </button>`
+        })}
+      </div>`
+  }
+}
+
+customElements.define('parameter-picker', ParameterPicker)

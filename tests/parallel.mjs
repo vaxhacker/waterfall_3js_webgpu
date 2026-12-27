@@ -8,16 +8,13 @@ import { once } from 'node:events'
 import { relative, sep } from 'node:path'
 import { followTap, readTap, workerReport } from './tap-output.mjs'
 import { fileURLToPath } from 'node:url'
-import { limitTestCores, requireTestSlot } from './cores.mjs'
+import { limitTestCores, workerThreads } from './cores.mjs'
 import { cpuPlan, gpuLanes, nativePlan, runJobs, testPlan } from './test-plan.mjs'
-
-requireTestSlot()
 
 const running = new Set()
 let interrupted = false
 
-// A signal sent to the scheduler alone is not forwarded by Node. Keep
-// the reservation until every running child has closed, in either mode.
+// Forward signals to our workers and wait for each running child to close.
 function terminateWorkers(signal) {
   for (const child of running) {
     if (child.exitCode === null && child.signalCode === null) child.kill(signal)
@@ -100,6 +97,7 @@ async function runEntry(entry) {
   const native = entry === '--gpu'
   const budget = limitTestCores()
   const processes = native ? gpuLanes() : budget
+  workerThreads(budget, processes)
   const rest = process.argv.slice(3)
   const plan = native ? nativePlan(rest)
     : entry === '--cpu' ? await cpuPlan(rest, processes) : await testPlan(entry, processes)

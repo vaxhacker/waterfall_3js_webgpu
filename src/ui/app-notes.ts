@@ -32,7 +32,7 @@ export const appNotes = {
     'One socket in the wall is labeled “the outside.”'),
 
   timeline: note(['video', 'tour', 'motion'],
-    'Arrange scenes, shape the transitions between them and set the title that opens the tour.',
+    'Arrange scenes, shape transitions and show the tour name as optional lead-in text.',
     'A strip of tape marks the route from the headwaters to the sea.'),
   widget: note(['system', 'performance', 'meters'],
     'Read frame timing, rendering load and audio latency while the scene runs.',

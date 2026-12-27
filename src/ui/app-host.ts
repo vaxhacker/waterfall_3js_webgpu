@@ -40,6 +40,7 @@ interface Inputs {
 
 type Handler<T> = (event: CustomEvent<T>) => void
 interface Frame {
+  visit: object
   mixerSide: Side | undefined
   mixerFrame: (slot: SceneSlot) => Settings
   seen: WindowView
@@ -97,10 +98,6 @@ export class AppHost {
     lab.invalidate()
   }
   private readonly liveSwitch = () => this.lab.crossfader?.switcher
-  private readonly rhythmClock = (e: CustomEvent<(read: () => number) => void>) => {
-    const { lab } = this
-    e.detail(() => lab.audio.readTick() ?? lab.sim.signalTime * lab.live.audioTempo / 15)
-  }
 
   render(id: EditorId, inputs: Inputs, frame?: Frame, listener?: StudioHost): TemplateResult {
     const { lab } = this, { sim } = lab
@@ -114,17 +111,17 @@ export class AppHost {
         const mix = side && lab.crossfader
         const bank = side && mix?.slot(side)
         const other = side && mix?.slot(opposite(side))
-        return html`<sound-mixer ?preview=${!frame} .mix=${mix} .side=${side}
+        return html`<sound-mixer .deck=${bank ?? lab.crossfader?.active} ?preview=${!frame} .mix=${mix} .side=${side}
         .otherSettings=${other && frame?.mixerFrame(other)}
-        .base=${bank?.settings ?? base} .scene=${bank ?? (seen && sceneToken(seen.owner))}
+        .base=${bank?.settings ?? base} .scene=${bank ? sceneToken(bank) : frame?.visit}
         .settings=${bank && frame ? frame.mixerFrame(bank) : settings()}
         .audioState=${lab.audio.state} .paused=${sim.paused}
         .watchVideo=${frame && !error ? lab.watchVideo : undefined} .rig=${frame ? lab.camera : undefined}
         .reader=${lab.audio.enabled && !frame?.away ? lab.audio.meterLevels : undefined}
         .sampleRate=${lab.audio.sampleRate}
-        @rhythm-clock=${this.rhythmClock} @toggle-audio=${frame?.sound}></sound-mixer>`
+        @toggle-audio=${frame?.sound}></sound-mixer>`
       }
-      case 'color': return html`<color-console .base=${base} .sceneKey=${seen?.scene ?? index}
+      case 'color': return html`<color-console .base=${base} .editVisit=${frame?.visit} .sceneKey=${seen?.scene ?? index}
         .settings=${settings()} .reader=${frame || lab.ready ? lab.readColorScope : undefined}
         .inkReader=${frame ? lab.readInk : undefined} .inspectGrade=${frame ? lab.previewGrade : undefined}
         .concealed=${frame?.concealed} .sample=${frame?.sample} .ramp=${frame?.ramp}
@@ -147,20 +144,21 @@ export class AppHost {
     }
 
     const { needs } = definitions[id]
-    const rig = needs.includes('rig') || (frame && needs.includes('windowRig'))
+    const rig = needs.includes('rig') || needs.includes('camera') || (frame && needs.includes('windowRig'))
     const origin = needs.includes('origin')
     const material = id === 'liquid' || id === 'walker'
     // Sample before the material blend so previews apply it only once.
     const source = !seen
       ? inputs.sample ?? (material || id === 'droplets' || id === 'tension' ? modulate(base, sim.signalTime, lab.chain) : lab.live)
       : id === 'bindings' ? seen.live
+      : frame && !frame.away && lab.crossfader && definitions[id].group === 'Sound' ? frame.mixerFrame(lab.crossfader.active)
       : frame?.separate && id === 'icicle' && !frame.away ? airState(seen.frame(), sim.time, sim.airMotion)
       : frame?.separate || material ? seen.frame() : seen.live
     const dye = frame && needs.includes('dye') ? sim.dye : undefined
     const live = frame?.live
-    return html`<instrument-view ?standalone=${!!frame} .lispHost=${listener} .app=${id}
+    return html`<instrument-view .deck=${lab.crossfader?.active} ?standalone=${!!frame} .lispHost=${listener} .app=${id}
       .doused=${needs.includes('doused') && sim.quench.out}
-      .owner=${seen && instrumentOwner(id, seen.owner)}
+      .owner=${seen && instrumentOwner(id, seen.owner)} .editVisit=${frame?.visit}
       .origin=${origin ? frame?.loaded : undefined}
       .sceneName=${seen ? seen.sceneName : presets[lab.crossfader?.active.index ?? index]?.name}
       .audio=${lab.audio} .playing=${!sim.paused} .audible=${lab.audio.state === 'running'}

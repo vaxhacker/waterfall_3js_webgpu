@@ -1,9 +1,10 @@
 import { once } from './once'
 import { isMacro, macroKeys, type MacroKey } from './macro-dials'
+import { macros } from './macros'
 import { applyPatch } from './recipe'
 import { modulate, retune, type ChainSignal } from './modulation'
 import { preset, presets, type Parameter, type Settings } from './settings'
-import type { Held } from './drivers'
+import { macroStopPositions, type Held } from './drivers'
 import type { Cue, Tour } from './tours'
 
 // Each part names two faders in the scene's normal eight-control bank.
@@ -105,11 +106,17 @@ export const macroTour: Tour = {
 
 // Hand control back for this play of the cue only. Faders are edited
 // independently, so direct routes on individual children remain active.
-export function performMacros(base: Settings, patch: Partial<Settings>, time: number, input: ChainSignal) {
+export function performMacros(base: Settings, patch: Partial<Settings>, time: number, input: ChainSignal,
+  held = typeof input === 'number' ? undefined : input.held?.(base)) {
   const names = Object.keys(patch)
   const keys = names.filter(isMacro)
   // The look of the panel moves nothing, so the tour goes on under it.
   if (!names.length || names.some(key => !isMacro(key) && key !== 'macroLook')) return
+  return takeMacros(base, keys, patch, time, input, held)
+}
+
+function takeMacros(base: Settings, keys: MacroKey[], patch: Partial<Settings>, time: number,
+  input: ChainSignal, held?: ReadonlyMap<Parameter, Held>) {
   const routes = { ...base.routes }
   const routeAmounts = { ...base.routeAmounts }
   const routeRanges = { ...base.routeRanges }
@@ -120,7 +127,25 @@ export function performMacros(base: Settings, patch: Partial<Settings>, time: nu
     delete routeRanges[key]
     delete chainLanes[key]
   }
-  const next = applyPatch(base, patch)
+  // Commit the press before any routes that will keep playing. Name the
+  // affected controls in the same edit so their pivots settle there too.
+  const positions = held?.size ? { ...patch } : patch
+  if (held?.size) {
+    const bank = macros(base)
+    const take = (key: Parameter, stopping: boolean) => {
+      const hand = held.get(key)
+      if (hand && patch[key] === undefined) positions[key] = stopping ? hand.valueIn(base, true) : base[key]
+    }
+    for (const key of keys) {
+      const stopping = !!base.routes[key]
+      const slot = bank[macroKeys.indexOf(key)]
+      for (const target of slot?.targets ?? []) {
+        take(target.key, stopping)
+        if (target.key === base.octopus.source) for (const arm of base.octopus.targets) take(arm.key, stopping)
+      }
+    }
+  }
+  const next = applyPatch(base, positions, held)
   return retune(base, { ...next, routes, routeAmounts, routeRanges, chainLanes }, time, input)
 }
 
@@ -128,8 +153,9 @@ export function performMacros(base: Settings, patch: Partial<Settings>, time: nu
 // cue ends. Keep unrelated LFOs and the editable tour unchanged. A fader that
 // someone holds stays where they have it, and so does what it moves.
 export function settleTourMacros(base: Settings, time: number, input: ChainSignal, held?: ReadonlyMap<Parameter, Held>) {
+  const keys = macroKeys.filter(key => base.routes[key])
+  if (!keys.length) return base
   const live = modulate(base, time, input)
-  const positions: Partial<Settings> = {}
-  for (const key of macroKeys) if (base.routes[key]) positions[key] = held?.get(key)?.valueIn(base) ?? live[key]
-  return performMacros(base, positions, time, input) ?? base
+  const positions = macroStopPositions(base, live, keys, held)
+  return takeMacros(base, keys, positions, time, input, held)
 }

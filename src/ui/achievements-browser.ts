@@ -3,6 +3,8 @@ import { achievementById, achievements, playtests, categoryHue, type Achievement
 import { ProgressController } from '../achievements/progress'
 import { find, orders, row, sorted, tallies, type Order } from '../achievements/search'
 import './achievement-card'
+import { StarredGoals } from '../achievements/starred-goals'
+import { icon } from './icons'
 import { appGlyph } from './app-directory'
 import './divider-notebook'
 import { foundation } from './foundation'
@@ -33,6 +35,8 @@ const count = (amount: number) => amount.toLocaleString('en')
 export class AchievementsBrowser extends LitElement {
   static override properties = {
     preview: { type: Boolean },
+    favorites: { state: true },
+    undo: { state: true },
     query: { state: true },
     chapter: { state: true },
     group: { state: true },
@@ -53,11 +57,20 @@ export class AchievementsBrowser extends LitElement {
   /** Start over waits for its second press. */
   declare private leaving: boolean
   private readonly watched = new ProgressController(this)
+  private readonly stars = new StarredGoals(this)
+  declare private favorites: boolean
+  declare private undo: readonly string[] | undefined
+
+  private toggle(id: string) {
+    this.undo = undefined
+    this.stars.toggle(id)
+    if (!this.stars.ids.length) this.favorites = false
+  }
 
   constructor() {
     super()
     new PointerLight(this, 'header')
-    this.preview = this.leaving = false
+    this.preview = this.leaving = this.favorites = false
     this.selected = achievements[0]?.id ?? ''
     this.query = ''
     this.chapter = ''
@@ -67,6 +80,7 @@ export class AchievementsBrowser extends LitElement {
   /** A toast can point outside the current search or category. */
   async reveal(id: string) {
     if (!achievementById.has(id)) return
+    this.favorites = false
     this.query = this.chapter = ''
     this.selected = id
     await this.updateComplete
@@ -75,6 +89,7 @@ export class AchievementsBrowser extends LitElement {
     list?.focus({ preventScroll: true })
     const reader = this.renderRoot.querySelector('.reader')
     if (reader) reader.scrollTop = 0
+    await new Promise<void>(done => requestAnimationFrame(() => done()))
     await this.turnTo()
   }
   override focus(options?: FocusOptions) {
@@ -95,13 +110,19 @@ export class AchievementsBrowser extends LitElement {
     return html`<header><falls-banner><warp-title text="Waterfall Co. Achievements"></warp-title></falls-banner>
       <strong>${unlocked} of ${achievements.length} unlocked</strong></header>`
   }
-  private record(item: Achievement, index: number): ListRecord {
+  private record(item: Achievement, index: number, selected: string): ListRecord {
     const { progress } = this.watched
     const unlocked = !!progress.unlockedAt(item)
     const { done, goal } = progress.steps(item)
     const hidden = !!item.secret && !unlocked
     const testing = !hidden && item.tags.includes('playtest')
+    const starred = this.stars.ids.includes(item.id)
     return {
+      ...(!this.preview && !hidden && { action: html`<button class="star" type="button" tabindex=${item.id === selected ? 0 : -1}
+        aria-label=${(starred ? 'Unstar ' : 'Star ') + item.title}
+        aria-pressed=${starred}
+        title=${starred ? 'Unstar achievement' : 'Star achievement'}
+        @click=${(event: MouseEvent) => { event.stopPropagation(); this.toggle(item.id) }}>${icon('star', 18)}</button>` }),
       id: item.id, name: hidden ? 'Secret' : item.title, dim: !unlocked,
       mark: html`<pixel-icon .art=${appGlyph(item.art)} .hue=${categoryHue(item.category)} .locked=${!unlocked} .secret=${hidden}></pixel-icon>`,
       ...(testing && { badge: html`<playtest-star ?complete=${unlocked} title=${unlocked ? 'Playtest complete' : 'Playtest'} aria-hidden="true" style=${`--star-delay: -${index * 3.5 % 9}s`}></playtest-star>` }),
@@ -158,6 +179,14 @@ export class AchievementsBrowser extends LitElement {
   private options(selected: string) {
     const { progress } = this.watched
     return html`<footer>
+      ${this.preview ? nothing : html`<label class="sticky-toggle"><input type="checkbox" .checked=${this.stars.show}
+        @change=${(event: Event) => { this.stars.show = (event.currentTarget as HTMLInputElement).checked }}/>Show Sticky Notes</label>
+        ${this.undo ? html`<button type="button" @click=${() => {
+          this.stars.restore(this.undo ?? [])
+          this.undo = undefined
+        }}>Undo Unstar All</button>` : html`<button type="button" ?disabled=${!this.stars.ids.length}
+          @click=${() => { this.undo = this.stars.clear(); this.favorites = false }}>Unstar All</button>`}`}
+
       <label><input type="checkbox" .checked=${progress.toasts}
         @change=${(event: Event) => { progress.toasts = (event.currentTarget as HTMLInputElement).checked }}>Show toasts</label>
       <small role="status" class=${this.leaving ? 'leaving' : ''}>${this.leaving ? 'This locks every achievement again.' : 'Kept in this browser only.'}</small>
@@ -181,7 +210,7 @@ export class AchievementsBrowser extends LitElement {
     const { progress } = this.watched
     const testing = this.chapter === 'Playtest'
     const found = find((testing ? this.checklist() : achievements).map(item => row(item, progress)), this.query, testing ? '' : this.chapter)
-    const items = sorted(found, this.order, progress)
+    const items = sorted(this.favorites ? found.filter(item => this.stars.ids.includes(item.id)) : found, this.order, progress)
     // Keep reading the same one while it is in the list.
     const selected = items.some(({ id }) => id === this.selected) ? this.selected : items[0]?.id ?? ''
     const unlocked = achievements.filter((item) => progress.unlockedAt(item)).length
@@ -190,10 +219,17 @@ export class AchievementsBrowser extends LitElement {
         @change-divider=${(e: CustomEvent<string>) => (this.chapter = e.detail)}>
         <div class="spread">
           <div class="index">
-            ${testing ? this.filter(found.length) : html`<h3 role="status">${found.length} ${noun[found.length === 1 ? 0 : 1]}</h3>`}
-            ${items.length ? html`<record-list label="Achievements" .records=${items.map((item, i) => this.record(item, i))} .selected=${selected}
+            <div class="list-head">
+              ${testing ? this.filter(items.length) : html`<h3 role="status">${items.length} ${noun[items.length === 1 ? 0 : 1]}</h3>`}
+              ${this.preview ? nothing : html`<button type="button" class="star-filter" aria-label="Starred achievements only"
+                aria-pressed=${this.favorites} title="Show starred achievements only"
+                @click=${() => { this.favorites = !this.favorites }}>
+                ${icon('star', 14)} Starred (${this.stars.ids.length})
+              </button>`}
+            </div>
+            ${items.length ? html`<record-list label="Achievements" .records=${items.map((item, i) => this.record(item, i, selected))} .selected=${selected}
               @select-record=${(e: CustomEvent<string>) => (this.selected = e.detail)} @click=${this.turnTo}></record-list>`
-              : html`<p class="empty">${testing ? 'No matching tests. Try All playtests or clear the search.' : 'No achievements found. Try another word, or the All tab.'}</p>`}
+              : html`<p class="empty">${this.favorites ? 'No starred achievements here. Turn off Starred to see all matches.' : testing ? 'No matching tests. Try All playtests or clear the search.' : 'No achievements found. Try another word, or the All tab.'}</p>`}
           </div>
           <div class="reader">${this.details(selected)}</div>
         </div>

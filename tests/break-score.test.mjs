@@ -35,6 +35,15 @@ test('Drum patterns are two bars long with an eight-bar fill cycle, safe at eith
   }
   assert.equal(distinct.size, m.drumScores.length)
 })
+test('each drum lane reaches its hit level on the exact swung onset, including rolls', () => {
+  for (const audioSwing of [0, 12, 20, 32, 50]) for (const audioBreakPattern of m.drumScores.keys()) {
+    const s = { ...base, audioSwing, audioBreakPattern, audioBreaks: 100 }
+    for (const [time, voice, level] of events(s, 0, 128)) {
+      assert.ok(m.drumSignal(s, time, 30 + voice) >= level, [audioSwing, audioBreakPattern, time, voice].join(' '))
+    }
+  }
+})
+
 test('Kick, snare and hat lanes match the scheduled hits with fractional swing and recover between rolls', () => {
   for (let id = 0; id < m.drumScores.length; id++) {
     const s = {

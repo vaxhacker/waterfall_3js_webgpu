@@ -1,32 +1,30 @@
-import { LitElement, html, nothing } from 'lit'
-import { emit } from './events'
-import styles from './styles/transition-tools.css'
+import { html, nothing } from 'lit'
+import { videoLayers } from '../sim/switcher'
+import type { Transition } from '../sim/slides'
 
-type TransitionTool = 'morph' | 'video'
+export const blends = { through: 'Through water', zones: 'Material zones' }
+const effects = ['Iris', 'Wipe', 'Bitshift', 'Ring mod'] satisfies Transition[]
 
-/** The applied transition and the editor on screen can differ while browsing.
- * The owner handles the choice and can return focus to the invoking button. */
-export class TransitionTools extends LitElement {
-  static override styles = styles
-  static override properties = { active: {}, open: {}, dialog: { type: Boolean } }
-  declare dialog: boolean
-  declare active?: TransitionTool
-  declare open?: TransitionTool
-
-  private button(tool: TransitionTool, label: string, name: string) {
-    const current = this.active === tool
-    return html`<button type="button" aria-current=${current} aria-expanded=${this.open === tool}
-      aria-haspopup=${tool === 'video' && this.dialog ? 'dialog' : nothing}
-      @click=${(e: Event) => emit(this, 'choose-' + tool, e.currentTarget)}>
-      <strong>${label}</strong>
-      <span>${current ? html`<b aria-hidden="true">✓</b>` : nothing}${name}</span>
-    </button>`
-  }
-  protected override render() {
-    return html`<div role="group" aria-label="Transition tools">
-      ${this.button('morph', 'Morph', 'Morpheus')}
-      ${this.button('video', 'Wipes & moves', 'Toaster')}
-    </div>`
-  }
+/** Both editors offer the same devices, followed by the modes their host supports.
+ * The fader can preview a switch without taking it live. A cue edits the tour draft. */
+export function transitionOptions(host: 'mix' | 'tour', selected: string, video?: string, exit = true) {
+  const option = (value: string, label = value) => html`<option value=${value} .selected=${value === selected}>${label}</option>`
+  const mix = host === 'mix'
+  const switcher = mix ? 'video' : 'Video transition'
+  return html`
+    <optgroup label="Morpheus">
+      ${option('Soft morph')}${option('Cascade morph')}
+    </optgroup>
+    ${exit || selected === switcher ? html`<option value=${switcher} .selected=${selected === switcher} ?disabled=${!exit}
+      >${video ? 'TOASTER · ' + video : 'TOASTER'}</option>` : nothing}
+    ${mix ? html`
+      <optgroup label="Align scenes">${option('Match')}</optgroup>
+      <optgroup label="Reveal through surfaces">
+        ${option('through', blends.through)}${option('zones', blends.zones)}
+      </optgroup>
+      <optgroup label="Video layer">${videoLayers.map(name => option(name))}</optgroup>
+    ` : html`
+      <optgroup label="Cuts & fades">${option('Cut')}${option('Match')}${option('Fade')}</optgroup>
+      <optgroup label="Scene effects">${effects.map(name => option(name))}</optgroup>
+    `}`
 }
-customElements.define('transition-tools', TransitionTools)

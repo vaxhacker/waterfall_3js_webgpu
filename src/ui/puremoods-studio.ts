@@ -28,7 +28,7 @@ export class PuremoodsStudio extends InstrumentPanel {
       <header><maker-mark></maker-mark>${this.routing('audioMood')}</header>
       <div class="cover">
         ${sleeve}
-        <mood-dial .stops=${stops} .value=${Math.round(own.audioMood)} .live=${Math.round(live.audioMood)} label="Mood" setting="audioMood"
+        <mood-dial .scene=${this.sliderVisit} .stops=${stops} .value=${Math.round(own.audioMood)} .live=${Math.round(live.audioMood)} label="Mood" setting="audioMood"
           .tip=${mood.advice.audioMood} @choose=${this.choose}></mood-dial>
       </div>
     </article>`

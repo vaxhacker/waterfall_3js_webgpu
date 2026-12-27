@@ -37,6 +37,15 @@ test('BAD MATH anchors are independent counters. Offset changes the coincidence,
   }
 })
 
+test('fractional scene counters agree with the nearest whole steps and the collision display', () => {
+  for (const [a, b, shift] of [[4.1, 7.1, 0.1], [4.5, 4.5, 0], [5.9, 7.7, 2.8]]) {
+    const s = { ...defaults, audioTekherA: a, audioTekherB: b, audioTekherShift: shift }
+    const whole = { ...s, audioTekherA: Math.round(a), audioTekherB: Math.round(b), audioTekherShift: Math.round(shift) }
+    assert.deepEqual(steps(s), steps(whole))
+    assert.equal(m.nextCollision(s, 1), steps(whole).find(e => e.step && e.bass && e.accent)?.step)
+  }
+})
+
 test('seeded fills and bursts evolve, replay at any step and survive gate changes intact', () => {
   const full = { ...defaults, audioTekherFills: 100, audioTekherGate: 100, audioTekherRoll: 100 }
   const roll = steps(full)

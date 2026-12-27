@@ -72,6 +72,7 @@ function position(value: number) {
   return amount > 0 ? `+${amount}` : String(amount)
 }
 const clamp = (value: number) => Math.max(-1, Math.min(1, value))
+const stickAxes = ['audioWf33X', 'audioWf33Y'] as const
 
 export class Wf33Studio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -81,7 +82,7 @@ export class Wf33Studio extends InstrumentPanel {
   private declare state: Wf33Reading['state'] | undefined
   /** Pressed while the app's sound was off: lit until it runs. */
   private declare waking: boolean
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, this.gestures)
   private readonly blend = new Float64Array(4)
   private wakeTimer = 0
   private startedAt = -Infinity
@@ -105,6 +106,13 @@ export class Wf33Studio extends InstrumentPanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
+    if (changed.has('scene')) {
+      clearTimeout(this.wakeTimer)
+      this.startedAt = -Infinity
+      this.waking = false
+      this.stick = undefined
+      this.state = undefined
+    }
     this.followVolume('audioWf33', this.own.audioWf33)
     if (this.running) this.waking = false
   }
@@ -149,19 +157,15 @@ export class Wf33Studio extends InstrumentPanel {
 
   // ── Stick and path ────────────────────────────────────────────────────
 
-  private readonly place = ({ detail: [right, up] }: CustomEvent<FieldPlace>) => {
-    this.editOwn({ audioWf33X: Math.round(100 * right), audioWf33Y: Math.round(100 * up) })
-  }
   private field() {
     const s = this.settings
     // A drag starts from the scene's own place. The path runs round the live one.
-    const own: FieldPlace = [this.own.audioWf33X / 100, this.own.audioWf33Y / 100]
     const live: FieldPlace = [s.audioWf33X / 100, s.audioWf33Y / 100]
     const size = s.audioWf33Size / 100
     const way = (ways[wf33PathAt(s)] ?? []).map(([right, up]): FieldPlace =>
       [clamp(live[0] + size * right), clamp(live[1] + size * up)])
-    return html`<vector-field .corners=${cornersOf[wf33SoundAt(s)]?.() ?? []} .own=${own} .now=${this.stick ?? live}
-      .way=${size ? way : []} ?on=${s.audioWf33 > 0 && !this.blocked} @place=${this.place}
+    return html`<vector-field .corners=${cornersOf[wf33SoundAt(s)]?.() ?? []} .base=${this.own} .axes=${stickAxes}
+      .scene=${this.sliderVisit} .now=${this.stick ?? live} .way=${size ? way : []} ?on=${s.audioWf33 > 0 && !this.blocked}
       hint="Drag toward a corner to bring out its voice. Double-click the grip to center the blend."></vector-field>`
   }
   private paths() {
@@ -176,9 +180,11 @@ export class Wf33Studio extends InstrumentPanel {
   // A full-width native range under each scale keeps the whole strip touchable.
   private fader(key: Wf33Key, label: string, idle?: string) {
     const [, min, max, step] = wf33.controls[key]
-    const amount = this.held.value(key, this.settings[key])
-    const rounded = Math.round(amount)
-    const text = key === 'audioWf33Bars' && rounded === 1 ? '1 bar' : displayValue(key, rounded)
+    const amount = this.held.value(key, this.own[key])
+    const describe = (value: number) => key === 'audioWf33Bars' && Math.round(value) === 1
+      ? '1 bar' : displayValue(key, Math.round(value))
+    const text = describe(amount)
+    const live = amount === this.settings[key] || this.held.holding(key) ? undefined : describe(this.settings[key])
     const axis = key === 'audioWf33X' ? 'X' : key === 'audioWf33Y' ? 'Y' : ''
     const hint = idle ?? `${wf33.advice[key]} Drag the cap or tap the scale. Double-click to reset.`
     return html`<div class="fader" ?data-idle=${!!idle} ?data-bipolar=${min < 0}>
@@ -197,7 +203,8 @@ export class Wf33Studio extends InstrumentPanel {
           }}
           @dblclick=${() => this.tune({ [key]: wf33.defaults[key] })}>
       </div>
-      <precise-value .param=${key} .label=${label} .value=${amount} .text=${text} ?inert=${!!idle}></precise-value>
+      <precise-value .scene=${this.sliderVisit} .param=${key} .label=${label}
+        .value=${amount} .text=${text} .live=${live} ?inert=${!!idle}></precise-value>
     </div>`
   }
 

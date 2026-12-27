@@ -1,3 +1,4 @@
+import { HeldSettings } from './held-value'
 import { toggleButton } from './toggle-button'
 import { indexedSelect, selectField } from './select-field'
 import { html, nothing, type PropertyDeclarations } from 'lit'
@@ -28,13 +29,15 @@ const mode = (s: FieldMix) => s.audioFieldRigEnable >= .5 && s.audioFieldRigMix 
 class FieldMicDesk extends InstrumentPanel {
   static override styles = [...super.styles, inputs, styles]
   static override properties: PropertyDeclarations = {
-    active: { type: Boolean }, scene: { attribute: false }, readField: { attribute: false }, selected: { state: true },
-    cabinet: { state: true }, source: { attribute: false }, room: { state: true }, impulse: { state: true }, routeKey: { state: true },
+    active: { type: Boolean }, readField: { attribute: false }, selected: { state: true },
+    listening: { state: true }, cabinet: { state: true }, source: { attribute: false }, room: { state: true }, impulse: { state: true }, routeKey: { state: true },
     unavailable: { state: true }, page: { state: true },
   }
   declare active: boolean
-  declare scene?: object
   declare readField?: FieldReader
+  private readonly ranges = new HeldSettings(this, this.gestures)
+  private take?: number
+  private declare listening?: object
   private declare selected: Stand
   private declare cabinet: boolean
   private declare source: FieldSource | undefined
@@ -57,6 +60,12 @@ class FieldMicDesk extends InstrumentPanel {
   }
 
   protected override get directEdits() { return true }
+
+  protected override willUpdate() {
+    const take = Math.round(this.own.audioFieldTake)
+    if (!this.active || take !== this.take) this.gestures.retire()
+    this.take = take
+  }
 
   private resetLevels() {
     this.peaks.fill(0)
@@ -116,6 +125,8 @@ class FieldMicDesk extends InstrumentPanel {
   }
 
   private hear(i: number) {
+    // Even clicking the mode already being previewed is a choice to keep it.
+    this.listening = {}
     const empty = !stands.some(n => pick(this.own, n))
     this.editOwn({
       audioFieldRigEnable: i,
@@ -170,7 +181,7 @@ class FieldMicDesk extends InstrumentPanel {
     const base = this.own
     const setup = setups.findIndex(({ mix }) => micKeys.every(key =>
       key === 'audioFieldRigEnable' || base[key] === mix[key]))
-    const take = Math.round(s.audioFieldTake)
+    const take = Math.round(base.audioFieldTake)
     return html`<div class="sources">
       <label class="take">
         <span>${fieldRecordings[take]?.channels === 4 ? 'Quad' : 'Stereo'}</span>
@@ -195,7 +206,7 @@ class FieldMicDesk extends InstrumentPanel {
       <label class="take"><span>Space</span>
         ${selectField({
           label: 'Recording space', setting: 'audioFieldRigSpace', hint: fieldMics.advice.audioFieldRigSpace,
-        }, rooms.map((label, i) => html`<option .selected=${Math.round(s.audioFieldRigSpace) === i}>${label}</option>`),
+        }, rooms.map((label, i) => html`<option .selected=${Math.round(base.audioFieldRigSpace) === i}>${label}</option>`),
         (_, index) => this.edit({ audioFieldRigSpace: index }))}
       </label>
       <span role="status">${this.info()}</span>
@@ -263,13 +274,13 @@ class FieldMicDesk extends InstrumentPanel {
       <svg class="inks" aria-hidden="true" width="0" height="0">${micInks}</svg>
       ${this.toolbar()}
       <div class="console">
-        ${this.cabinet ? this.locker() : html`<div class="listening"><field-stand-map .scene=${this.scene} .take=${Math.round(this.own.audioFieldTake)}
-          .impulse=${this.running && this.impulse && this.room === 'active' && !!mode(this.settings)} .mix=${this.settings} .selected=${this.selected}
+        ${this.cabinet ? this.locker() : html`<div class="listening"><field-stand-map .scene=${this.scene} .listening=${this.listening} .take=${Math.round(this.own.audioFieldTake)}
+          .impulse=${this.running && this.impulse && this.room === 'active' && !!mode(this.settings)} .mix=${this.settings} .saved=${this.own} .selected=${this.selected}
           @choose-mic=${(e: CustomEvent<Stand>) => this.choose(e.detail)}
           @remove-mic=${(e: CustomEvent<Stand>) => this.fit(e.detail, 0)}
           @tune=${this.apply}></field-stand-map>
           ${this.pickup()}</div>`}
-        <field-stand-controls .mix=${this.settings} .selected=${this.selected}
+        <field-stand-controls .scene=${this.scene} .take=${this.take} .mix=${this.settings} .saved=${this.own} .selected=${this.selected}
           .page=${this.page} .cabinet=${this.cabinet} .routeKey=${this.routeKey}
           @toggle-cabinet=${(e: CustomEvent<boolean>) => { this.cabinet = e.detail }}
           @stand-page=${(e: CustomEvent<'Position' | 'Channel'>) => { this.page = e.detail }}
@@ -278,8 +289,8 @@ class FieldMicDesk extends InstrumentPanel {
       </div>
       <section class="strips" aria-label="Microphone stands">${stands.map(n => this.strip(n))}</section>
       <section class="blend" aria-label="Perspective">
-        ${micRange(this.settings, 'audioFieldRigWet', 'Room', patch => this.edit(patch))}
-        ${micRange(this.settings, 'audioFieldRigMix', 'Blend', patch => this.edit(patch))}
+        ${micRange(this.settings, this.own, this.ranges, 'audioFieldRigWet', 'Room', patch => this.edit(patch))}
+        ${micRange(this.settings, this.own, this.ranges, 'audioFieldRigMix', 'Blend', patch => this.edit(patch))}
       </section>
       ${this.pins ? html`<div class="routes">
         <span>Map · ${controls[this.routeKey][0]}</span>

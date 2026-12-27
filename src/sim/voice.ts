@@ -25,6 +25,8 @@ export interface InstrumentVoice {
   update(settings: AudioDesign, sceneTime: number): void
   /** Schedule a sixteenth with the same swing and phase as the drums. */
   pulse?(settings: AudioDesign, step: number, when: number, duration: number): void
+  /** Only players with subdivisions can still have attacks due in a late step. */
+  recover?(settings: AudioDesign, step: number, when: number, duration: number, clock: number): void
   schedule?(settings: AudioDesign, now: number, horizon: number): void
   /** Optional direct performance, while playing. */
   play?(note: number, velocity: number): void

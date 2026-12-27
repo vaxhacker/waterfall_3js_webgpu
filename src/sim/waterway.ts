@@ -1,4 +1,5 @@
-import { sceneBase } from './scene-base'
+import { entryBays } from './hall-programs'
+import { galleryOn, sceneBase } from './scene-base'
 import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
 
@@ -9,8 +10,8 @@ export const waterwaySettings = settingGroup({
   lock: 'Falls & river',
   words: 'waterway headworks source entrance match river canal',
   choices: {
-    waterwaySource: ['Match', 'Upstream style', ['Match', ...rivers], 'Match the destination or choose the banks of the upstream river. Direct feed hides the river.'],
-    waterwayEntry: ['Match', 'Waterfall entrance', ['Match', ...entrances], 'Match the destination or choose the structure at the lip of the waterfall.'],
+    waterwaySource: ['Match', 'Upstream style', ['Match', ...rivers], 'Match the surroundings or keep a channel style. Direct feed stores your choice without starting a river.'],
+    waterwayEntry: ['Match', 'Waterfall entrance', ['Match', ...entrances], 'Match the intake or choose a structure at the lip. Works with or without a river.'],
   },
 })
 
@@ -36,7 +37,7 @@ const pairs: Record<Destination, [River, Entrance]> = {
 // The existing editors own the receiving basin. Read them directly so loading
 // a scene, changing region or bypassing an instrument can't leave a stale pick.
 export function destination(s: Settings): Destination {
-  if (s.hallBays && !s.hallBypass) return 'Liminal Spaces'
+  if (galleryOn(s)) return 'Liminal Spaces'
   if (s.resortEnabled) return s.resortRail > 0 && !s.resortShades ? 'Industrial basin' : 'Riveria'
   if (s.region === 'Lake cliff') return 'Lake'
   if (s.region === 'Ancient ruins') return 'Flooded ruins'
@@ -55,6 +56,8 @@ export function match(r: Route) {
   const [source, entry] = r.fit ? pairs.Gorge : pairs[r.destination]
   return { source: r.source === 'Match' ? source : r.source, entry: r.entry === 'Match' ? entry : r.entry, destination: r.destination }
 }
+// Only an explicit recall of an old, complete combination selects a
+// destination. Live controls change a single part of the existing site.
 export function routePatch(s: Settings, changes: Partial<Route>): Partial<Settings> {
   const patch: Partial<Settings> = {}
   if (changes.source) {
@@ -67,7 +70,7 @@ export function routePatch(s: Settings, changes: Partial<Route>): Partial<Settin
   patch.hallBypass = to !== 'Liminal Spaces'
   patch.resortEnabled = to === 'Riveria' || to === 'Industrial basin'
   if (to === 'Liminal Spaces') {
-    patch.hallBays = s.hallBays || 7
+    patch.hallBays = s.hallBays || entryBays
     patch.hallCut = changes.fit === 'room' ? 1 : changes.fit === 'banks' ? 0 : 2
   } else if (patch.resortEnabled) {
     patch.resortReplace = changes.fit === 'banks' ? 0 : 1
@@ -75,37 +78,8 @@ export function routePatch(s: Settings, changes: Partial<Route>): Partial<Settin
     if ((to === 'Industrial basin') !== industrial) Object.assign(patch, industrial
       ? { resortRail: 0, resortShades: 5, resortConcrete: 0, resortRust: 3 }
       : { resortRail: 1.1, resortShades: 0, resortConcrete: 96, resortRust: 46 })
-  } else {
-    patch.region = to === 'Lake' ? 'Lake cliff' : to === 'Cavern' ? 'Cavern' :
-      to === 'Flooded ruins' ? 'Ancient ruins' : ['Cedar ravine', 'Redwall canyon', 'Basalt needles', 'Bamboo grove'].includes(s.region) ? s.region : 'Cedar ravine'
-    patch.cityBasin = patch.citySluice = 0
+  } else if (to !== 'Gorge') {
+    patch.region = to === 'Lake' ? 'Lake cliff' : to === 'Cavern' ? 'Cavern' : 'Ancient ruins'
   }
   return patch
-}
-
-// The seven recipes are not an exhaustive list of the world's landscapes.
-// Never mark a different region as the already selected Gorge button.
-export function basinName(s: Settings) {
-  const basin = destination(s)
-  if (basin !== 'Gorge') return basin
-  if (s.cityBasin) return 'City basin'
-  return s.region === 'Cedar ravine' ? basin : s.region
-}
-
-// Changing just the basin keeps the two choices visible above it. Older
-// scenes can still follow a basin automatically outside this explicit edit.
-export function basinPatch(s: Settings, to: Destination): Partial<Settings> {
-  if (to === basinName(s)) return {}
-  const change = routePatch(s, { destination: to })
-  if (to === 'Gorge') change.region = 'Cedar ravine'
-  // A forest above a built room otherwise becomes a strip of artificial
-  // trees. Fit the structure to the existing landscape to keep its ground.
-  if (match(route(s)).source === 'Forest river' && sceneBase(s) === 'landscape') {
-    if (to === 'Liminal Spaces') change.hallCut = 1
-    if (change.resortEnabled) change.resortReplace = 0
-  }
-  const before = match(route(s)), after = match(route({ ...s, ...change }))
-  if (before.source !== 'Hidden' && before.source !== after.source) change.waterwaySource = before.source
-  if (s.riverEnabled && before.entry !== after.entry) change.waterwayEntry = before.entry
-  return change
 }

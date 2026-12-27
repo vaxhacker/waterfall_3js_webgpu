@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { Worker, parentPort, workerData } from 'node:worker_threads'
 import { redwoodLanes } from './test-plan.mjs'
-import { requireTestSlot } from './cores.mjs'
 
 /** How far the folds of a foot reach at most, as woodAt in foot.ts. */
 const reach = ({ radius, column }, flare) => radius * (1 + flare * (column ? .6 : .72))
@@ -90,7 +89,6 @@ if (workerData?.redwoodBundle && parentPort) {
 }
 
 export async function redwoodSurvey(source) {
-  if (redwoodLanes > 1) requireTestSlot()
   const m = await import(source)
   const stride = redwoodLanes
   const tasks = Array.from({ length: stride - 1 }, (_, i) => run(source, i + 1, stride))

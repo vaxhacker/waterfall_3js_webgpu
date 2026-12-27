@@ -15,7 +15,8 @@ const { outputFiles } = await build({
       export { searchPaths } from './src/ui/paths'
       export { validateSettings, presetPatch, restorePatch } from './src/sim/config'
       export { findApps } from './src/ui/app-directory'
-      export { instruments, instrumentEntry } from './src/ui/instrument-catalog'
+      export { instruments } from './src/ui/instrument-catalog'
+      export { instrumentEntry } from './src/ui/instrument-entry'
     `,
   },
   platform: 'node',

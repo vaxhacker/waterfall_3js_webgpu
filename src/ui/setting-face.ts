@@ -1,5 +1,5 @@
 import { observeSize } from './observe-size'
-import { html, LitElement, nothing } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import { logarithmicDial } from '../sim/dials'
 import { controls, defaults, type Parameter } from '../sim/settings'
 import { settingScale } from '../sim/value-scale'
@@ -7,6 +7,7 @@ import { advice } from './advice'
 import { emit } from './events'
 import { displayValue } from './parameter-help'
 import { PressDrag } from './press-drag'
+import { ScenePart } from './scene-part'
 import styles from './styles/setting-face.css'
 
 export interface Face {
@@ -26,13 +27,14 @@ export type PaintFace = (pen: CanvasRenderingContext2D, face: Face) => void
  * @fires tune with the new value
  * @fires pick-setting on a press
  * @fires use-setting when a drag or a key starts to change it */
-export class SettingFace extends LitElement {
+export class SettingFace extends ScenePart {
   static override styles = styles
   static override properties = {
-    param: {}, label: {}, value: { type: Number }, base: { type: Number }, text: {}, paint: { attribute: false },
+    param: {}, disabled: { type: Boolean }, label: {}, value: { type: Number }, base: { type: Number }, text: {}, paint: { attribute: false },
     axis: {}, hint: {}, picked: { type: Boolean, reflect: true }, round: { type: Boolean, reflect: true },
   }
   declare param: Parameter
+  declare disabled?: boolean
   declare label: string
   /** The value in play, with everything connected to it. */
   declare value: number
@@ -56,6 +58,13 @@ export class SettingFace extends LitElement {
     this.axis = 'y'
     this.picked = this.round = false
   }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (!this.hasUpdated || !(changed.has('param') || changed.has('scene') || changed.has('disabled'))) return
+    // A mode switch can make the cell inert without removing it.
+    this.gestures.retire()
+    this.hands.end(changed.get('param') ?? this.param)
+    this.tapped = -Infinity
+  }
   protected override updated() {
     this.draw()
   }
@@ -74,10 +83,14 @@ export class SettingFace extends LitElement {
     pen.restore()
   }
   private set(value: number) {
-    if (value !== this.base) emit(this, 'tune', { [this.param]: value })
+    if (this.disabled || value === this.base) return
+    this.hands.move(this.param, value)
+    emit(this, 'tune', { [this.param]: value })
   }
   private readonly start = (event: PointerEvent) => {
-    const [, min, , step] = controls[this.param], scale = settingScale(this.param), from = scale.to(this.base)
+    const { param, base } = this
+    if (this.disabled || this.gesture.active || !event.isPrimary || !this.hands.begin(event, param, base)) return
+    const [, min, , step] = controls[param], scale = settingScale(param), from = scale.to(base)
     const reach = event.pointerType === 'touch' ? 121 : 150
     let along: 'x' | 'y' | undefined
     this.gesture.start(event, {
@@ -101,6 +114,10 @@ export class SettingFace extends LitElement {
         this.set(scale.round(min + Math.round((value - min) / step) * step))
       },
     })
+    this.gestures.watch(event, () => {
+      this.gesture.drop()
+      this.hands.end(param)
+    })
   }
   override focus(options?: FocusOptions) {
     this.renderRoot.querySelector('input')?.focus(options)
@@ -108,13 +125,14 @@ export class SettingFace extends LitElement {
   protected override render() {
     const { param } = this, [, min, max, step] = controls[param], log = logarithmicDial(param), scale = settingScale(param)
     const help = this.hint ?? advice[param]
-    return html`<canvas aria-hidden="true"></canvas><input type="range" data-setting=${param}
+    return html`<canvas aria-hidden="true"></canvas><input type="range" data-setting=${param} ?disabled=${this.disabled}
       min=${log ? 0 : min} max=${log ? 1000 : max} step=${log ? 1 : step}
       .value=${String(log ? Math.round(scale.to(this.base) * 1000) : this.base)}
       aria-label=${this.label} aria-valuetext=${this.text || displayValue(param, this.value)}
       aria-orientation=${this.axis === 'x' ? 'horizontal' : 'vertical'}
       aria-description=${`${help} Drag, or use the arrow keys. Hold Shift for fine changes. Double-click to reset. Press to see what moves it.`}
       data-tip=${help ?? nothing}
+      @keydown=${(e: KeyboardEvent) => this.hands.begin(e, param, this.base)}
       @input=${(e: Event) => {
         const at = (e.currentTarget as HTMLInputElement).valueAsNumber
         emit(this, 'use-setting', param)
