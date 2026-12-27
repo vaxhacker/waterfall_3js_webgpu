@@ -184,6 +184,17 @@ async function checkFaderCut(app, page) {
       await page.mouse.move(x + width * .7, y + height * .5)
       await page.mouse.down()
       assert.ok(await input.evaluate(el => el.matches(':focus')), key)
+      if (id === 'falls') {
+        const bounds = await app.evaluate(async el => {
+          const lamp = el.shadowRoot.querySelector('manual-indicator')
+          await lamp.updateComplete
+          const status = lamp.shadowRoot.querySelector('output').getBoundingClientRect()
+          const chooser = el.shadowRoot.querySelector('header.top .chooser').getBoundingClientRect()
+          return { height: status.height, bottom: status.bottom, top: chooser.top }
+        })
+        assert.ok(bounds.height > 0 && bounds.bottom <= bounds.top,
+          'keep the scene chooser available during a manual hold ' + JSON.stringify(bounds))
+      }
       const before = await app.evaluate(el => el.index)
       await page.keyboard.press(']')
       await settle(app)
