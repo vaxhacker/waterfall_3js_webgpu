@@ -19,7 +19,7 @@ export const instrumentApps = [
     words: 'synthesizer bass acid step sequence keyboard sequencer techno electronic music',
     glyph: 'M2 5h20v14H2zM8 5v14m8-14v14M6 5v8h4V5m4 0v8h4V5',
     tags: ['audio', 'bass', 'synth'],
-    use: 'Pick a sound, try Surprise me and turn SPICE for more bounce.',
+    use: 'Sequence an acid bass line and shape the filter and resonance.',
     lore: 'A silver box from the lost property desk at the all-night ferry.',
   }),
   defineApp({

@@ -1,15 +1,8 @@
 # Tiny Acid on the Synth strip
 
-With audio and the simulation running, pick **Acid · Frog hop** from **Synth preset**. The amber bass notes hop between octaves. The mint-green keys answer. Try **Surprise me** a few times. If you liked the last groove better, tap **Back**.
+With audio and the simulation running, choose **Acid · Frog hop** in **Synth preset**. A silent synth comes in at a level that [fits what already plays](MIXES.md#new-sounds-find-their-level). The amber bass notes hop between octaves. Turn **Upper keys** down to hear the bass alone. Restore the keys for the mint-green replies.
 
-## Play with the groove
-
-- Turn the orange **SPICE** dial toward **Mild** for more space or **Wild** for more bounce. Double-click to return to 50%, where you hear the original groove. The upper keys stay put as you turn.
-- On the yellow panel, **Surprise me** gives you a new bass line with the same keys. SPICE fills in the gaps and adds slides and accents. On the silver panel, **Surprise me** swaps in another pattern with a similar feel. SPICE softens the bass or adds little repeats.
-- **Back** returns to the groove just before the last surprise, keeping your current SPICE. To start over, choose the original preset again. Save the scene or make a personal preset to keep a discovery.
-- **Fine tune** opens the sound controls. Use **Synth pattern** here to try a specific groove with your current sound. Turn down **Upper keys** to hear the bass alone.
-
-A silent synth comes in at a level that [fits what already plays](MIXES.md#new-sounds-find-their-level) when you choose a factory preset or tap **Surprise me**. Both keep your chosen level, bass wave, mute, solo, sends, modulation and shared timing. The light beside the frog tells you if anything is keeping the synth quiet.
+**Synth preset** recalls the sound and its matching phrase immediately. **Synth pattern** changes the two-bar part while keeping the dials where you left them. Both keep your bass wave, level, mute, solo, sends, modulation and shared timing. A muted strip stays silent until you clear the condition shown beside the frog.
 
 ## Change the bass wave
 
@@ -26,9 +19,7 @@ The first stop restores the original oscillator, **SAW** for acid bass or **TRI*
 
 The built-in card uses [48 harmonic levels per wave](../../src/sim/bass-waves.ts), measured from [Legowelt’s instrument packs](https://www.legowelt.org/samples/). Each profile averages five windows of eight cycles each. Tiny Acid supplies the phase, pitch, envelope and filter. No WAV files are needed.
 
-## Fine tune a generated bass line
-
-Choose **Acid · Frog hop**, open **Fine tune** and keep **SPICE** at 50% to hear the exact counts below.
+## Make a variation
 
 1. Keep **Seed** at 23 and drag **Rests** from 0 to 16. Each step removes one sixteenth note. The opening root and the remaining pitches stay put.
 2. Move **Slides** from 0 to 8. The sloping lines connect pairs of adjacent notes. One attack now covers both pitches. **Bass glide** sets how long the bend takes, limited by the length of the second note. At zero the pitch changes immediately and the note still stays connected.
@@ -42,7 +33,7 @@ Choose **Acid · Frog hop**, open **Fine tune** and keep **SPICE** at 50% to hea
 | Pepper pip | Tight pitch changes and sharp attacks | Turn up **FM attack** and compare with zero |
 | Starfruit | Wider intervals and stereo replies | Change **Key spread** while the bass stays centred |
 
-On the silver panel, including **Stutter acid** and **Slate dub**, the four generator sliders prepare the next Acid pattern. SPICE still changes the groove you hear.
+The other Synth patterns, including **Stutter acid** and **Slate dub**, keep their original bass and keyboard parts. The four generator sliders prepare variations for the next Acid pattern while a classic phrase plays.
 
 The silver panel turns yellow when one of the four Acid patterns is active. The 32 lenses below the display show one sixteenth note each. Red marks a bass note. During playback, a brighter light follows the cursor. A positive scene trigger on Synth level lets each fresh impact play one bass pitch. The upper keys and linked slides wait for the regular clock to return. Focus a dial or slider for arrow adjustments, click its value to type, or hold Shift for a fine knob drag.
 
@@ -50,4 +41,4 @@ The silver panel turns yellow when one of the four Acid patterns is active. The 
 
 Run `node --test tests/synth.test.mjs` for score identities, scene recall, independent edits and legal slide pairs. The [Chrome fixture](../../tests/synth-device.mjs) checks Web Audio renders, timing, controls, mapping, reduced motion and widths down to 245 px.
 
-The fixture compares Mild and Wild on every preset and checks the peak at the Synth output before the channel strip. The stress cases include high resonance over a sustained chord, maximum swing at 200 BPM and sample rates of 24, 48 and 96 kHz.
+In headless Chrome 154, the fixture rendered about 101 seconds of audio in 1.24 seconds offline. The highest absolute sample at the Synth output was 0.797 or less. The stress cases include high resonance over a sustained chord, maximum swing at 200 BPM and sample rates of 24, 48 and 96 kHz. These measurements cover the tested settings before the channel strip. They do not measure live latency.

@@ -153,10 +153,9 @@ export const appBanks = {
   agate: { recipes: beatPresets },
   tekher: { recipes: tekherPresets, level: 'audioTekher' },
   synth: {
-    recipes: Object.entries(synthPresets).map(([name, patch]) => {
-      const pattern = synthPatterns[patch.audioSynthPattern]
-      return { name, patch, group: pattern?.acid ? 'Acid' : pattern?.soft ? 'Soft keys' : 'Bass and keys' }
-    }).sort((a, b) => a.group.localeCompare(b.group)),
+    recipes: Object.entries(synthPresets).map(([name, patch]) => ({
+      name, patch, group: synthPatterns[patch.audioSynthPattern]?.acid ? 'Acid generator' : 'Bass and keys',
+    })).sort((a, b) => a.group.localeCompare(b.group)),
     level: 'audioSynth', preserve: ['audioSynth', 'audioSynthWave'],
   },
   steel: { recipes: steelPresets, level: 'audioSteel' },

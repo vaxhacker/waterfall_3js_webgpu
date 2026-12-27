@@ -21,7 +21,6 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     preserve: { attribute: false },
     settings: { attribute: false },
     subject: {},
-    customLabel: {},
     hint: {},
     level: {},
     scene: { attribute: false },
@@ -83,7 +82,6 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   declare preserve?: readonly (keyof T)[]
   declare settings?: T
   declare subject: string
-  declare customLabel?: string
   declare hint?: string
   /** The instrument whose sounds these are. A silent one comes in at a level that fits. */
   declare level?: Source
@@ -174,7 +172,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
           if (recipe && !matches(recipe)) this.apply(recipe)
         }}>
         <option value="" ?disabled=${this.instant} ?hidden=${this.instant && !!chosen}
-          .selected=${!chosen}>${current ? 'Current · ' + current.name : s && !off ? this.customLabel ?? 'Custom' : 'Choose…'}</option>
+          .selected=${!chosen}>${current ? 'Current · ' + current.name : s && !off ? 'Custom' : 'Choose…'}</option>
         ${Array.from(this.groups, ([name, items]) => (name ? html`<optgroup label=${name}>${options(items)}</optgroup>` : options(items)))}
       </select>
       ${this.instant ? nothing : html`<button type="button" ?disabled=${!ready} aria-label=${'Apply ' + label}

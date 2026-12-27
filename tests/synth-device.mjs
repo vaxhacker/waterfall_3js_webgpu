@@ -45,11 +45,6 @@ async function checkAudio(page) {
       return left
     }
 
-    for (const [name, patch] of Object.entries(synthPresets)) {
-      const mild = await render({ ...patch, audioSynthSpice: 0 }, { hz: 24000 })
-      const wild = await render({ ...patch, audioSynthSpice: 100 }, { hz: 24000 })
-      require(difference(mild, wild) > 0.005, `${name} inaudible SPICE`)
-    }
     for (const [name, patch] of programs) {
       const y = await render(patch)
       require(rms(y) > 0.025, `${name} silent`)
@@ -173,10 +168,8 @@ export async function checkSynth(page) {
     await input.press(key)
   }
   try {
-    const surprise = button('Surprise me'), back = button('Back'), spice = dial('SPICE')
-    assert.equal(await panel.getByRole('slider').count(), 2)
-    assert.equal(await panel.getByRole('combobox').count(), 1)
-    assert.ok(await back.isDisabled())
+    assert.equal(await panel.getByRole('slider').count(), 16)
+    assert.equal(await panel.getByRole('combobox').count(), 2)
     assert.equal(await panel.evaluate(el => el.writes.length), 0)
     assert.match(await status.innerText(), /off or paused/)
     assert.equal(await lamps.count(), 32)
@@ -185,48 +178,6 @@ export async function checkSynth(page) {
     await panel.evaluate(el => { el.running = true })
     assert.match(await status.innerText(), /Raise Synth level/)
     assert.equal(await panel.evaluate(el => el.reads), 0)
-    // From silence, the same button brings in a part without touching playback.
-    await surprise.click()
-    assert.ok(await read('') > 0)
-    assert.notEqual(await read('Pattern'), 0)
-    await back.click()
-    assert.equal(await read('Pattern'), 0)
-    await preset.selectOption('Tape chords')
-    const level = await read('')
-    await surprise.click()
-    assert.notEqual(await read('Pattern'), 4)
-    assert.deepEqual(Object.keys(await panel.evaluate(el => el.writes.at(-1))), ['audioSynthPattern'])
-    assert.equal(await read(''), level)
-    await spice.press('End')
-    assert.equal(await read('Spice'), 100)
-    assert.equal(await preset.locator('option:checked').innerText(), 'Tape chords · remix')
-    await back.click()
-    assert.equal(await read('Pattern'), 4)
-    assert.equal(await read('Spice'), 100)
-    assert.ok(await back.isDisabled())
-    await preset.selectOption('Acid · Frog hop')
-    assert.equal(await read('Spice'), 50)
-    const bass = () => panel.locator('.roll .low').innerHTML()
-    const original = await bass()
-    await surprise.click()
-    assert.notEqual(await read('Seed'), 23)
-    assert.deepEqual(Object.keys(await panel.evaluate(el => el.writes.at(-1))), ['audioSynthSeed'])
-    assert.notEqual(await bass(), original)
-    await back.click()
-    assert.equal(await bass(), original)
-    await spice.press('Home')
-    assert.equal(await panel.locator('.roll .low rect').count(), 16)
-    await spice.press('End')
-    assert.equal(await panel.locator('.roll .low rect').count(), 32)
-    await spice.dblclick()
-    assert.equal(await bass(), original)
-    await surprise.click()
-    await panel.evaluate(el => { el.scene = {} })
-    assert.ok(await back.isDisabled())
-    await panel.locator('summary').click()
-    assert.equal(await panel.getByRole('slider').count(), 17)
-    assert.equal(await panel.getByRole('combobox').count(), 2)
-    await preset.selectOption('Orchard dub')
     assert.match(await panel.locator('.instruction').innerText(), /Choose an Acid pattern/)
     for (const name of ['Tape chords', 'Slate dub', 'Acid · Pepper pip', 'Acid · Jellyfish', 'Acid · Starfruit', 'Acid · Frog hop']) {
       const before = await panel.evaluate(el => el.writes.length)
@@ -365,20 +316,16 @@ export async function checkSynth(page) {
     const issues = await panel.evaluate(async el => {
       const list = []
       const reads = el.reads
-      const nodes = el.shadowRoot.querySelectorAll('header,.shell,.voice,.groove,.scope,.explore,.lamps,.rack,.bank,.wave,.wave-source,flow-slider,preset-picker,.device-choice')
-      const details = el.shadowRoot.querySelector('details')
+      const nodes = el.shadowRoot.querySelectorAll('header,.shell,.scope,.lamps,.rack,.bank,.wave,.wave-source,flow-slider,preset-picker,.device-choice')
       for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
         el.theme(theme)
         for (const width of [940, 900, 850, 820, 750, 650, 615, 530, 430, 390, 330, 270, 245]) {
           el.style.width = `${width}px`
-          for (const open of [false, true]) {
-            details.open = open
-            for (const node of [el, ...nodes]) {
-              if (node.scrollWidth > node.clientWidth + 1)
-                list.push([theme, width, open, node.param ?? node.className, node.scrollWidth, node.clientWidth])
-            }
-            if (width >= 850 && el.scrollHeight > (open ? 740 : 410)) list.push([theme, width, open, el.scrollHeight])
+          for (const node of [el, ...nodes]) {
+            if (node.scrollWidth > node.clientWidth + 1)
+              list.push([theme, width, node.param ?? node.className, node.scrollWidth, node.clientWidth])
           }
+          if (width >= 850 && el.scrollHeight > 620) list.push([theme, width, el.scrollHeight])
         }
       }
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -386,7 +333,7 @@ export async function checkSynth(page) {
       return list
     })
     assert.deepEqual(issues, [])
-    console.log('Tiny Acid presets, SPICE, surprises, Back, fine tuning, mapping, clock and layouts passed')
+    console.log('Tiny Acid presets, notes-only selection, dial, bass controls, mapping, clock and layouts passed')
   } finally {
     await panel.evaluate(el => el.remove())
     await page.emulateMedia({ reducedMotion: null })

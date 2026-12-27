@@ -127,20 +127,6 @@ test('every app has a library and can round-trip a named preset without editing 
   assert.equal(data.size, all.length)
 })
 
-test('Tiny Acid restores pre-SPICE sounds at centre and keeps an explicitly saved remix', () => {
-  let raw = null
-  const library = new m.AppPresetLibrary('synth', () => ({
-    getItem: () => raw, setItem: (_, value) => { raw = value },
-  }))
-  const remix = { ...m.defaults, audioSynthSeed: 41, audioSynthPattern: 22, audioSynthSpice: 92 }
-  const old = library.capture(remix)
-  delete old.patch.audioSynthSpice
-  raw = JSON.stringify([{ name: 'Original', data: old }])
-  assert.deepEqual(library.saved()[0].recall(remix), { ...old.patch, audioSynthSpice: 50 })
-  library.save('Remix', library.capture(remix))
-  assert.equal(library.saved()[0].recall(m.defaults).audioSynthSpice, 92)
-})
-
 test('preset storage rejects unrelated fields, corrupt data and failed writes', () => {
   let raw = null
   const store = new m.AppPresetLibrary('speed', () => ({

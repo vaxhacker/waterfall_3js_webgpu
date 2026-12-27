@@ -531,9 +531,9 @@ async function checkResume(app, page) {
     await desk.show('Master')
     await el.openInstrument('synth')
   })
-  const tiny = app.locator('studio-window#synth synth-studio')
-  if (!await tiny.locator('details').evaluate(el => el.open)) await tiny.locator('summary').click()
-  const button = tiny.getByRole('button', { name: 'LFO A · Filter peak', exact: true })
+  const button = app
+    .locator('studio-window#synth synth-studio')
+    .getByRole('button', { name: 'LFO A · Filter peak', exact: true })
   await button.press('ArrowDown')
   const range = app.locator('studio-window#synth route-range')
   await range.waitFor()

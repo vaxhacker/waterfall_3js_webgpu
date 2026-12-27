@@ -1129,7 +1129,6 @@ async function testMixer(page, context) {
     await apply('Synth', 'Tape chords')
     assert.equal(await read('audioSynthPattern'), 4)
     assert.equal(await read('audioTempo'), sessionPresets['Cloister at dusk'].audioTempo)
-    await mixer.locator('synth-studio summary').click()
     await select('Synth pattern', { index: 0 })
     assert.equal(await read('audioSynthPattern'), 0)
     await apply('Sound', 'Divine Moment of Truth')

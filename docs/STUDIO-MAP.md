@@ -163,7 +163,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | Drums | Breaks and the hollow pulse |
 | Rings | Agate’s Euclidean rhythm, rotation and accents |
 | Chant | Vocal source, vowels and phrasing |
-| Synth | [Tiny Acid](audio/TINY-ACID.md) pairs each sound with a groove. Try **Surprise me**, turn **SPICE** or tap **Back**. |
+| Synth | [Tiny Acid](audio/TINY-ACID.md) generates a bass pattern. Adjust slide, accent, rests and filter tone. |
 | Carrier | Divine Moment of Truth’s two pitches and beat offset |
 | Fire | Flame, timber, embers and crackle placement |
 | Steel pan | Strike a tuned note or raise the generative part |
