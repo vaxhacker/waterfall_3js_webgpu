@@ -24,11 +24,19 @@ export function cpuLanes(value = process.env.CASCADE_TEST_WORKERS ?? '4', availa
   return Math.min(Number(value), available)
 }
 
-// Apply the same budget before starting esbuild, Chrome or Dawn. Child
-// processes inherit the mask. A smaller allocation is always respected.
-export function limitTestCores(maximum = Infinity) {
+// A single browser can render across more CPUs than the Node test pool.
+// Always validate the worker setting, even when the browser has its own cap.
+export function testCpus(browserCpus, available = availableParallelism()) {
+  const workers = cpuLanes(undefined, available)
+  if (browserCpus === undefined) return workers
+  if (!/^(?:[1-9]|1[0-6])$/.test(browserCpus)) throw new Error('CASCADE_BROWSER_CPUS must be an integer from 1 to 16')
+  return Math.min(Number(browserCpus), available)
+}
+
+// Child processes inherit the mask. Never expand the allocation we inherited.
+export function limitTestCores(maximum = Infinity, browserCpus) {
   process.env.GOMAXPROCS ??= '1'
-  const count = Math.min(cpuLanes(), maximum)
+  const count = Math.min(testCpus(browserCpus), maximum)
   if (count < availableParallelism()) {
     // Some Linux containers lack taskset or deny affinity changes.
     try {
