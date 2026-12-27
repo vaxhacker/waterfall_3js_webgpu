@@ -12,6 +12,7 @@ export abstract class OutputDevice extends SettingsPanel {
   static override styles = [...super.styles, face]
   declare running?: boolean
   declare base?: Settings
+  protected override get writtenDials() { return this.base ?? super.writtenDials }
   private readonly port = new RackConnection(this)
   // An isolated device can receive a live insert directly, including
   // after it mounts. A normal rack follows its panel's selected bank.

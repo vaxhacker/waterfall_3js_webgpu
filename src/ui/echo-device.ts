@@ -148,9 +148,8 @@ export class EchoDevice extends OutputDevice {
     const shown = this.inspecting ?? multi
     return html`
       <device-strip label="Echo" subject="Return A Echo" field="audioReturnEchoBypass"
-        .hint=${returnEcho.advice.audioReturnEchoBypass} .enabled=${s.audioReturnEchoBypass < 0.5}
+        .hint=${returnEcho.advice.audioReturnEchoBypass}
         .settings=${this.base ?? s} .recipes=${echoPresets}
-        @power-change=${(e: CustomEvent<boolean>) => this.tune({ audioReturnEchoBypass: +!e.detail })}
         @recipe-applied=${(e: CustomEvent<string>) => {
           this.inspecting = undefined
           const choice = echoPresets.find(item => item.name === e.detail)

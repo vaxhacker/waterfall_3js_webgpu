@@ -59,24 +59,17 @@ export class TapeStudio extends SettingsPanel {
   private head(field:keyof TapeHead) {
     return this.dial(this.key(field),headDials.controls[field][0])
   }
-  private power(enabled:boolean){
-    if (isReturn(this.track)) return this.tune({ [headSwitch(this.track)]: +!enabled })
-    const {audioTapeBypass:bypass,audioTapeMix:mix}=deviceKeys(this.track)
-    this.tune({[bypass]:+!enabled,...(enabled && !this.writtenDials[mix]?{[mix]:100}:{})})
-  }
   protected override render(){
     const s=this.settings, id=this.track, k=deviceKeys(id)
     const wet=isReturn(id)
     const lane=wet?id:'Tape'
     const key=this.key('Speed')
-    const ips=s[key]
+    const ips=this.writtenDials[key]
     const bypass=headSwitch(id)
-    const on=s[bypass]<.5 && (wet || s[k.audioTapeMix]>0)
     const standard=tapeSpeeds.some(speed=>speed===ips)
     return html`<device-strip .field=${bypass} label="Tape" .subject=${trackName(id)+' tape'}
         .hint=${wet?'Process this return with tape. Off keeps the head settings and all other devices.':'Process this strip with stereo tape. Turning off preserves the current mix and head settings.'}
-        .enabled=${on} .settings=${this.writtenDials} .recipes=${this.presets}
-        @power-change=${(e:CustomEvent<boolean>)=>this.power(e.detail)}>
+        .mix=${wet ? undefined : k.audioTapeMix} .settings=${this.writtenDials} .recipes=${this.presets}>
         <div slot="modulation">${this.routing(bypass,'Tape bypass')}</div>
         <label class="ips">Speed
           <select aria-label="Standard tape speed" aria-description="Set a standard speed in inches per second. Use Speed below for continuous adjustment."
@@ -88,7 +81,7 @@ export class TapeStudio extends SettingsPanel {
       </device-strip>
       <section class="deck" aria-label=${trackName(id)+' stereo tape'}>
         <tape-meters .lane=${lane} .running=${this.running} .status=${this.status()} .reader=${this.reader}
-          .speed=${ips} .pre=${s[this.key('TubePre')]} .post=${s[this.key('TubePost')]}></tape-meters>
+          .speed=${s[key]} .pre=${s[this.key('TubePre')]} .post=${s[this.key('TubePost')]}></tape-meters>
         <div class="row tone">
           ${this.head('TubePre')}${this.head('Saturation')}${this.head('Bias')}
           ${this.head('Bump')}${this.head('TubePost')}${this.head('Trim')}
