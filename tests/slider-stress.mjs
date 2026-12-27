@@ -6,7 +6,7 @@ import { realpath } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { launchChrome } from './launch-chrome.mjs'
-import { checkReplay, dragPath, sliders, timings } from './slider-path.mjs'
+import { checkReplay, dragPath, drawIntervals, sliders, slideSliders, timings } from './slider-path.mjs'
 
 const { values } = parseArgs({
   options: {
@@ -15,6 +15,7 @@ const { values } = parseArgs({
     'after-first': { type: 'boolean' },
     'both-orders': { type: 'boolean' },
     only: { type: 'string' },
+    slides: { type: 'boolean' },
     rounds: { type: 'string', default: '1' },
     hardware: { type: 'boolean' },
   },
@@ -23,8 +24,13 @@ if (values['after-first'] || values['both-orders']) assert.ok(values.against, 'A
 assert.ok(!(values['after-first'] && values['both-orders']), 'Choose one order option')
 const rounds = Number(values.rounds)
 assert.ok(Number.isSafeInteger(rounds) && rounds > 0, 'Expected a positive number of rounds')
-const keys = values.only?.split(',') ?? sliders
-for (const key of keys) assert.ok(sliders.includes(key), `Unknown slider ${key}`)
+assert.ok(
+  !(values.slides && values.only),
+  'Use --slides to extend the full run, or --only to select controls',
+)
+const all = [...sliders, ...slideSliders]
+const keys = values.only?.split(',') ?? (values.slides ? all : sliders)
+for (const key of keys) assert.ok(all.includes(key), `Unknown slider ${key}`)
 
 function observe(app) {
   const { lab } = app
@@ -60,8 +66,18 @@ function observe(app) {
   let first
   // Watch the active camera. Exclude the small renderers drawing previews.
   const prototype = Object.getPrototypeOf(lab.stage.renderer)
+  const terrain = prototype.syncTerrain
+  prototype.syncTerrain = function (...args) {
+    const gesture = state.drag
+    if (!gesture?.pressed || gesture.settled || this !== lab.stage.renderer) return terrain.apply(this, args)
+    const before = performance.now()
+    const result = terrain.apply(this, args)
+    gesture.maxTerrainMs = Math.max(gesture.maxTerrainMs, performance.now() - before)
+    return result
+  }
   const render = prototype.render
   prototype.render = function (...args) {
+    const before = performance.now()
     const result = render.apply(this, args)
     if (this === lab.stage.renderer) {
       state.frame++
@@ -69,9 +85,12 @@ function observe(app) {
       if (gesture) {
         const now = performance.now()
         gesture.seen = args[3][gesture.key]
-        if (gesture.pressed && !gesture.released) {
+        if (gesture.pressed && !gesture.settled) {
+          gesture.maxRenderMs = Math.max(gesture.maxRenderMs, now - before)
+          // SlideDrag deliberately paces rebuilds. Count the frames drawn
+          // with the old mesh while waiting for the final edit to arrive.
           gesture.times.push(now)
-          gesture.values.push(gesture.seen)
+          if (!gesture.released) gesture.values.push(gesture.seen)
         }
         if (gesture.released && gesture.seen === gesture.tunes.at(-1)) {
           gesture.settled++
@@ -122,6 +141,8 @@ async function track(explorer, key) {
     tunes: [],
     inputs: [],
     settled: 0,
+    maxRenderMs: 0,
+    maxTerrainMs: 0,
     start: window.dragStudy.frame,
     min: +input.min,
     max: +input.max,
@@ -197,8 +218,6 @@ async function drag(page, explorer, key, round) {
   assert.ok(drawn >= 2, 'Slider did not change the rendering inputs during the drag')
   assert.equal(actual, gesture.tunes.at(-1), 'The last edit did not stick')
   assert.equal(gesture.seen, actual, 'Renderer still drawing the previous value')
-  const ticks = [gesture.pressed, ...gesture.times, gesture.first]
-  const gaps = ticks.slice(1).map((time, i) => time - ticks[i])
   return {
     key,
     round,
@@ -207,9 +226,10 @@ async function drag(page, explorer, key, round) {
     inputs: gesture.inputs,
     tunes: gesture.tunes,
     value: actual,
-    draws: gesture.times.length,
+    ...drawIntervals(gesture),
     distinct: drawn,
-    maxGapMs: Math.round(Math.max(...gaps)),
+    maxRenderMs: Math.round(gesture.maxRenderMs),
+    maxTerrainMs: Math.round(gesture.maxTerrainMs),
     releaseMs: Math.round(gesture.first - gesture.released),
     gpuDoneMs: Math.round(gesture.done - gesture.released),
   }
@@ -295,6 +315,8 @@ function summary(results) {
   return {
     trustedChanges: results.reduce((sum, r) => sum + r.changes, 0),
     all: timings(results),
+    regular: timings(results.filter(drag => sliders.includes(drag.key))),
+    rock: timings(results.filter(drag => slideSliders.includes(drag.key))),
     first: timings(results.filter(drag => drag.round === 0)),
     repeat: timings(results.filter(drag => drag.round > 0)),
   }

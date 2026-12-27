@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { m, setup } from './gpu-commands.mjs'
 import { waitForLooks } from './render-comparison.mjs'
-import { checkReplay, dragPath, edits, slideEdits, sliders, timings } from './slider-path.mjs'
+import { checkReplay, dragPath, drawIntervals, edits, slideEdits, sliders, timings } from './slider-path.mjs'
 
 test('slider stress visits the full range and releases inside it in both directions', () => {
   for (const round of [0, 1]) {
@@ -39,11 +39,23 @@ test('slide stress rebuilds every dimension and returns to free fall', () => {
   }
 })
 
+test('a paced rebuild waits for the final shape while the renderer keeps drawing', () => {
+  const gesture = { pressed: 0, released: 15, first: 65, times: [8, 14, 22, 35, 45, 55, 65] }
+  assert.deepEqual(drawIntervals(gesture), { draws: 2, waitingDraws: 4, maxGapMs: 13 })
+  assert.deepEqual(drawIntervals({ ...gesture, times: [8, 14, 65] }), {
+    draws: 2,
+    waitingDraws: 0,
+    maxGapMs: 51,
+  })
+})
+
 test('slider timings keep the slowest gesture and nearest-rank tail without reordering edits', () => {
   const drags = Array.from({ length: 20 }, (_, i) => ({
     round: 2,
     key: sliders[i],
     maxGapMs: i === 4 ? 120 : i,
+    maxRenderMs: i,
+    maxTerrainMs: i === 8 ? 32 : 0,
     gpuDoneMs: 20 - i,
     releaseMs: 3,
   }))
@@ -51,6 +63,8 @@ test('slider timings keep the slowest gesture and nearest-rank tail without reor
   assert.deepEqual(timings(drags), {
     count: 20,
     maxGapMs: { median: 10.5, p95: 19, worst: 120 },
+    maxRenderMs: { median: 9.5, p95: 18, worst: 19 },
+    maxTerrainMs: { median: 0, p95: 0, worst: 32 },
     releaseMs: { median: 3, p95: 3, worst: 3 },
     gpuDoneMs: { median: 10.5, p95: 19, worst: 20 },
     slowest: { key: sliders[4], round: 2 },

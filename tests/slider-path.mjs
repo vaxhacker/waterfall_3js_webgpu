@@ -26,6 +26,19 @@ export const sliders = [
   'orbCount',
 ]
 
+// Rock slope enables the other seven sliders. Leave it at an interior
+// value before moving any of them.
+export const slideSliders = [
+  'slideRun',
+  'slideSteps',
+  'slideLedge',
+  'slideGather',
+  'slideRound',
+  'slideCut',
+  'slideBulge',
+  'slideBeds',
+]
+
 export function dragPath(round) {
   const path = [
     0, 1, 0, 1, 0.03, 0.97, 0.31, 0.64, 0.16, 0.81, 1, 0, 0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25, 0, 1, 0, 1,
@@ -62,22 +75,25 @@ export function* edits(controls, round) {
 // Sweep every dimension of the rock, taking it out of the scene and
 // bringing it back while the water is running. End with a free fall.
 export function* slideEdits(controls) {
-  const keys = [
-    'slideRun',
-    'slideSteps',
-    'slideLedge',
-    'slideGather',
-    'slideRound',
-    'slideCut',
-    'slideBulge',
-    'slideBeds',
-  ]
   yield { phase: 'cut', patch: { slideRun: 0 } }
   for (const round of [0, 1]) {
-    for (const patch of sweep(controls, keys, round)) yield { phase: 'slide', patch }
+    for (const patch of sweep(controls, slideSliders, round)) yield { phase: 'slide', patch }
     yield { phase: 'redraw', patch: {} }
   }
   yield { phase: 'slide', patch: { slideRun: 0 } }
+}
+
+// Keep motion separate from the latency of accepting a new shape.
+// The last timestamp is the first draw of the released setting.
+export function drawIntervals({ pressed, released, times, first }) {
+  assert.equal(times.at(-1), first)
+  const gap = times.map((time, i) => time - (times[i - 1] ?? pressed))
+  const draws = times.filter(time => time < released).length
+  return {
+    draws,
+    waitingDraws: times.length - draws - 1,
+    maxGapMs: Math.round(Math.max(...gap)),
+  }
 }
 
 // Per-drag timings, in whole milliseconds. Use the nearest rank for the
@@ -96,6 +112,8 @@ export function timings(drags) {
     releaseMs: series('releaseMs'),
     gpuDoneMs: series('gpuDoneMs'),
     maxGapMs: series('maxGapMs'),
+    maxRenderMs: series('maxRenderMs'),
+    maxTerrainMs: series('maxTerrainMs'),
     slowest: { key: slowest.key, round: slowest.round },
   }
 }
