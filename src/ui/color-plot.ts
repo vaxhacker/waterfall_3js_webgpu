@@ -88,7 +88,7 @@ export class ColorPlot extends LitElement {
   declare feed?: ScopeFeed
   declare sampleHue?: number
   private readonly drag = new ColorDrag<Drag>(this)
-  get pointerEdit() { return this.drag.handle }
+  get pointerEdit(): Drag | undefined { return this.drag.handle }
   private get saved() { return this.base ?? this.settings }
   private geometry?: ReturnType<typeof contours>
 

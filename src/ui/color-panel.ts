@@ -5,12 +5,12 @@ import { GestureAxis } from './gesture-axis'
 import { HeldSettings } from './held-value'
 import { SceneGesture } from './scene-gesture'
 
-export const colorHold = css`
+export const colorHold = [css`
   [data-manual-hold] {
     outline: 2px solid var(--hold-color, #f5b64b);
     outline-offset: 2px;
   }
-`
+`]
 
 /** The charts show a live grade. Relative input and Undo work in the saved grade. */
 export abstract class ColorPanel extends SettingsPanel {
