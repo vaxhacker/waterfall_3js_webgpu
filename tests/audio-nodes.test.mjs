@@ -591,6 +591,10 @@ test('a source window owns notes, tail and grain holds on either side of the aud
       return () => calls.push([name, 'stop'])
     }
     deck.grainMeter = () => name
+    deck.insert = id => ({ scope: name + id, hole: name + '-hole' })
+    deck.tapMeter = () => name
+    deck.tapeMeter = id => name + id
+    deck.ping = () => name === 'A'
     deck.meterLevels = () => name === 'A' ? [.8, .7] : [.2, .3]
   }
   onB.playVoice('PanFord', 52, .8)
@@ -602,6 +606,12 @@ test('a source window owns notes, tail and grain holds on either side of the aud
   tick()
   onA.playVoice('PanFord', 53, .8)
   assert.equal(onB.grainMeter(), 'B')
+  assert.equal(onA.insert('Grains').scope, 'AGrains')
+  assert.equal(onB.hole('Grains'), 'B-hole')
+  assert.equal(onB.tapMeter(), 'B')
+  assert.equal(onA.tapeMeter('TapeB'), 'ATapeB')
+  assert.equal(onA.ping({ track: 'Grains' }), true)
+  assert.equal(onB.ping({ track: 'Grains' }), false)
   assert.deepEqual(onA.meterLevels('Grains'), [.8, .7])
   assert.deepEqual(onB.meterLevels('Grains'), [.2, .3])
   upA()
@@ -611,6 +621,8 @@ test('a source window owns notes, tail and grain holds on either side of the aud
   next.clearTail()
   onB.playVoice('PanFord', 55, .8)
   assert.equal(next.holdGrain(12), undefined)
+  assert.equal(next.insert('Grains'), undefined, 'no audition on the waiting scene')
+  assert.equal(onB.insert('Grains'), undefined, 'the old rack has lost access too')
   tick()
   upA()
   upB()

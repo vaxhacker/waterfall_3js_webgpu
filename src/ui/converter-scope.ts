@@ -39,7 +39,7 @@ class ConverterScope extends LitElement {
     rate: { type: Number }, bits: { type: Number }, quantizer: { type: Number },
   }
   static override styles = [...foundation, styles]
-  declare audio?: FallsAudio
+  declare audio?: Pick<FallsAudio, 'converter'>
   declare enabled: boolean
   declare dry: boolean
   declare rate: number

@@ -4,8 +4,7 @@ import { monitorStatus } from './monitor-status'
 import { html, nothing } from 'lit'
 import { brand } from '../brand'
 import { carrierControls, carrierDepth, carrierPartials, type Carrier } from '../sim/carrier'
-import { type MeterReader } from '../sim/mixer'
-import { emit } from './events'
+import { RackConnection } from './rack-audio'
 import { InstrumentPanel } from './instrument-panel'
 import { carrierRecipes, marks, noteName, position, ribbonBeat, ribbonKey, ribbonPitch } from './carrier-tuning'
 import { emblem, inlay } from './carrier-optics'
@@ -32,20 +31,11 @@ type Drag = { id: number, target: HTMLElement, hz: GestureAxis, beat: GestureAxi
 export class CarrierStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   private readonly heard = playingScore(this)
-  private reader?: MeterReader
+  private readonly port = new RackConnection(this)
   private drag?: Drag
-
-  override connectedCallback() {
-    super.connectedCallback()
-    if (!this.instrumentAudio) emit(this, 'get-audio', (audio: { meterLevels: MeterReader }) => {
-      this.reader = audio.meterLevels
-      this.requestUpdate()
-    })
-  }
 
   override disconnectedCallback() {
     this.finish()
-    delete this.reader
     super.disconnectedCallback()
   }
 
@@ -158,7 +148,7 @@ export class CarrierStudio extends InstrumentPanel {
         <preset-picker .scene=${this.scene} instant compact subject="Carrier" level="audioCarrier" .recipes=${carrierRecipes} .settings=${this.own}></preset-picker>
       </header>
       <div class="console">
-        <carrier-scope .scene=${this.scene} .base=${this.own} .root=${this.own.audioRoot} .pair=${this.heard()} .status=${this.status} .reader=${this.instrumentAudio?.meterLevels ?? this.reader}></carrier-scope>
+        <carrier-scope .scene=${this.scene} .base=${this.own} .root=${this.own.audioRoot} .pair=${this.heard()} .status=${this.status} .reader=${this.port.current?.meterLevels}></carrier-scope>
         <div class="bank tuning">
           ${inlay}
           <h4>Tuning</h4>

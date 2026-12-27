@@ -23,9 +23,11 @@ export { createStudio, grainPitch, grainShape, joinLoop } from './sound-studio'
 
 // A source window can inspect and play its own instrument. Output,
 // capture, device startup and master routing stay with the application.
-export type InstrumentAudio = Pick<FallsAudio,
+export type RackAudio = Pick<FallsAudio,
   'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
-  'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail'>
+  'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail' |
+  'insert' | 'tapeMeter' | 'tapMeter' | 'ping' | 'hole' | 'glue' | 'eqScope' |
+  'sampleRate' | 'limiter' | 'converter'>
 
 export class FallsAudio {
   private studio: SoundMixer<AudioContext> | undefined
@@ -51,15 +53,26 @@ export class FallsAudio {
   get lost() {
     return this.enabled && !!this.studio && outputFailed(this.studio.ctx)
   }
-  private readonly instruments = new WeakMap<SceneSlot, InstrumentAudio>()
+  private readonly instruments = new WeakMap<SceneSlot, RackAudio>()
   /** The same stable callbacks serve the window and the strip. Resolve the
    * voice on use so a swap, pause or audio restart never retains a deck. */
-  forSlot(slot?: SceneSlot): InstrumentAudio {
+  forSlot(slot?: SceneSlot): RackAudio {
     if (!slot) return this
     const saved = this.instruments.get(slot)
     if (saved) return saved
     const deck = () => this.state === 'running' ? this.studio?.instrument(slot) : undefined
-    const audio: InstrumentAudio = {
+    const output = this
+    const audio: RackAudio = {
+      get sampleRate() { return output.sampleRate },
+      get limiter() { return output.limiter },
+      get converter() { return output.converter },
+      get glue() { return output.glue },
+      get eqScope() { return output.eqScope },
+      insert: id => deck()?.insert(id),
+      hole: id => id === 'Master' ? this.hole(id) : deck()?.insert(id)?.hole,
+      ping: test => test.track === 'Master' ? this.ping(test) : !!deck()?.ping(test),
+      tapeMeter: id => id === 'Tape' ? this.tapeMeter(id) : deck()?.tapeMeter(id),
+      tapMeter: () => deck()?.tapMeter(),
       readTick: () => deck()?.readTick(),
       readStep: () => deck()?.readStep() ?? -1,
       readVoice: id => deck()?.readVoice(id),

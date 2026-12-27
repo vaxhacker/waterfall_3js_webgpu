@@ -10,7 +10,6 @@ import { resetTape, tapeReturns } from '../sim/tape-design'
 import { insertDefaults, insertOwners, isReturn, trackName, type TrackId } from '../sim/insert-design'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { CameraRig } from '../sim/camera'
-import type { SceneSlot } from '../sim/crossfader'
 import type { FallsAudio } from '../sim/sound'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { emit } from './events'
@@ -66,7 +65,6 @@ export class SoundMixer extends AudioPanel {
     preview: { type: Boolean },
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
-  declare deck?: SceneSlot
   static override styles = [...super.styles, mixerSkin, rackStyles]
   declare reader?: MeterReader
   declare audioState?: FallsAudio['state']
@@ -83,7 +81,6 @@ export class SoundMixer extends AudioPanel {
   declare private restore: Partial<Settings> | undefined
   private readonly effects = new EffectRack(this)
   declare private short?: boolean
-  private audio?:FallsAudio
   private width = 0
   private readonly folded = new Set<string>()
   private readonly scrollByTrack = new Map<TrackId,number>()

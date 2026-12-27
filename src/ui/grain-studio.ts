@@ -3,8 +3,7 @@ import { html, type PropertyValues } from 'lit'
 import { grainFigures } from '../sim/grain-score'
 import { grainStudies } from '../sim/grain-studies'
 import { addChainRoutes, suggestedRoutes } from '../sim/sidechain-presets'
-import type { FallsAudio } from '../sim/sound'
-import { emit } from './events'
+import { RackConnection } from './rack-audio'
 import { InstrumentPanel } from './instrument-panel'
 import './grain-display'
 import styles from './styles/grain-studio.css'
@@ -23,24 +22,19 @@ export class GrainStudio extends InstrumentPanel {
   static override properties = { pressed: { state: true } }
   static override styles = [...super.styles, styles]
   declare private pressed: number | undefined
-  private fallback?: FallsAudio
-  private get audio() { return this.instrumentAudio ?? this.fallback }
+  private readonly port = new RackConnection(this)
+  private get audio() { return this.port.current }
   private release: (() => void) | undefined
   private tap = 0
   private owner: string | number | undefined
 
   override connectedCallback() {
     super.connectedCallback()
-    if (!this.instrumentAudio) emit(this, 'get-audio', (audio: FallsAudio) => {
-      this.fallback = audio
-      this.requestUpdate()
-    })
     window.addEventListener('blur', this.stop)
     document.addEventListener('visibilitychange', this.stop)
   }
   override disconnectedCallback() {
     this.stop()
-    delete this.fallback
     window.removeEventListener('blur', this.stop)
     document.removeEventListener('visibilitychange', this.stop)
     super.disconnectedCallback()
@@ -49,7 +43,7 @@ export class GrainStudio extends InstrumentPanel {
     return this.running && this.settings.audioGrains > 0 && !!this.audio?.holdGrain
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('scene') || changed.has('instrumentAudio') || !this.playable) this.stop()
+    if (changed.has('scene') || !this.playable) this.stop()
   }
   private stop = () => {
     clearTimeout(this.tap)

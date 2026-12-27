@@ -20,7 +20,7 @@ import {
 } from '../sim/equalizer'
 import type { Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
-import type { FallsAudio } from '../sim/sound'
+import { RackConnection } from './rack-audio'
 import { SettingsPanel, emit } from './fields'
 import { equalizerAddress, eqScope } from './eq-address'
 import { trackName, type TrackId } from '../sim/insert-design'
@@ -117,7 +117,7 @@ export class Equalizer extends SettingsPanel {
   declare private expanded: boolean
   static override styles = [...super.styles, faceStyle, eqStyle]
   private chain?: Sidechain
-  private audio?: FallsAudio
+  private readonly port = new RackConnection(this)
   private view: EQScope | undefined
   private monitor: EQSolo | undefined
   private lastMode = -1
@@ -151,9 +151,6 @@ export class Equalizer extends SettingsPanel {
   }
   override connectedCallback() {
     super.connectedCallback()
-    emit(this, 'get-audio', (a: FallsAudio) => {
-      this.audio = a
-    })
     emit(this, 'get-chain', (c: Sidechain) => {
       this.chain = c
     })
@@ -233,7 +230,7 @@ export class Equalizer extends SettingsPanel {
       this.release()
     }
     const view =
-      this.bus === 'chain' ? this.chain?.eqScope : this.running === false ? undefined : eqScope(this.audio, this.track)
+      this.bus === 'chain' ? this.chain?.eqScope : this.running === false ? undefined : eqScope(this.port.current, this.track)
     if (this.lastMode !== this.mode || this.view !== view || (this.monitor && this.bypass)) {
       this.stop()
       if (this.mode === 0 && this.lastMode > 0) this.lane = 0

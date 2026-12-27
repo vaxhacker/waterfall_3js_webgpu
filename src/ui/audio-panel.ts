@@ -1,4 +1,7 @@
 import type { PropertyValues } from 'lit'
+import type { FallsAudio } from '../sim/sound'
+import type { SceneSlot } from '../sim/crossfader'
+import { RackConnection } from './rack-audio'
 import { SettingsPanel } from './fields'
 import { ControlScene } from './control-scene'
 import { copyParkedLevels } from './mix-strip'
@@ -84,6 +87,16 @@ function soundChanged(before: Settings | undefined, after: Settings, view: Track
 
 export abstract class AudioPanel extends SettingsPanel {
   declare base?: Settings
+  declare audio?: FallsAudio
+  declare deck?: SceneSlot
+  constructor() {
+    super()
+    RackConnection.provide(this, () => this.sourceAudio)
+  }
+  protected get sourceAudio() {
+    return this.audio?.forSlot?.(this.deck) ?? this.audio
+  }
+
   private deferred = false
   private readonly rackScene = new ControlScene(this)
 

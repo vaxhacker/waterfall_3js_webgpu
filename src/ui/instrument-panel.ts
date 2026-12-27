@@ -3,7 +3,6 @@ import { arrive, type Source } from '../sim/arrival'
 import { macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { controls, type Parameter, type Settings } from '../sim/settings'
-import type { InstrumentAudio } from '../sim/sound'
 import type { VoiceReading } from '../sim/voice'
 import { SceneHands } from './scene-part'
 import { SceneGesture } from './scene-gesture'
@@ -28,7 +27,6 @@ export abstract class InstrumentPanel extends SettingsPanel {
     base:{attribute:false},
     running:{type:Boolean},
     readVoice:{attribute:false},
-    instrumentAudio:{attribute:false},
     beatClock:{attribute:false},
   }
   /** The scene's own values. `settings` is what they are right now, with LFOs on top. */
@@ -38,7 +36,6 @@ export abstract class InstrumentPanel extends SettingsPanel {
   protected readonly manual = new SceneHands(this)
   declare running:boolean
   declare readVoice?:()=>VoiceReading|undefined
-  declare instrumentAudio?: InstrumentAudio
   declare beatClock?:()=>number
   // A preview without a loaded scene has only its own local memory.
   private get switchOwner(): object { return this.scene ?? this }
