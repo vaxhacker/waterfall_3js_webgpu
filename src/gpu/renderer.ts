@@ -1186,8 +1186,8 @@ export class Renderer {
     const postView = (index: number) => this.device.createBindGroup({
       layout: p.postFrame,
       entries: [
-        ...camera.slice(1),
         { binding: 0, resource: { buffer: this.uniforms[index]! } },
+        ...camera.slice(1),
         { binding: 3, resource: this.shared[2]! },
         { binding: 4, resource: this.shared[3]! },
         { binding: 9, resource: this.view(rt.radiance) },
