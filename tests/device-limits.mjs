@@ -111,6 +111,20 @@ export async function checkDeviceLimits(page) {
     enabled: true, detail: 96, micro: 48, adaptive: false,
   })
   assert.equal(await profiles.inputValue(), 'Auto fit')
+  const cinema = option('Cinematic')
+  await cinema.check()
+  await option('Displacement').fill('42')
+  await option('Vegetation').fill('63')
+  await option('Dense waterfall').uncheck()
+  await limits.getByRole('combobox', { name: 'Rock surface' }).selectOption({ label: 'Red cliff' })
+  await limits.getByRole('combobox', { name: 'Rock texture' }).selectOption({ index: 0 })
+  await settle()
+  assert.deepEqual(await app.evaluate(({ lab }) => lab.geometry.options.cinematic), {
+    displacement: 42, vegetation: 63, denseWater: false, surface: 'Red cliff', resolution: 2048,
+  })
+  assert.match(await limits.getByRole('status').filter({ hasText: 'Compact textures' }).innerText(), /original rock/)
+  await cinema.uncheck()
+  await settle()
   const before = await positions()
   for(const choice of ['Ultra light', 'Detail 30', 'Balanced','Unrestricted','Auto fit','Laptop']) {
     await selectProfile(choice)

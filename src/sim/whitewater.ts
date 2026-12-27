@@ -866,11 +866,11 @@ export function sheetUniforms(s: Settings, miniature = false, kept = 1) {
 }
 
 /** Quantize even continuously modulated inputs. At most seven index
- * buffers per quality tier are cached for the active renderer. */
-export function sheetGrid(s: Settings, miniature = false) {
+ * buffers per sheet density and quality tier are cached for the active renderer. */
+export function sheetGrid(s: Settings, miniature = false, dense = false) {
   if (miniature) return 32
-  const base = s.quality === 'Low' ? 44 : s.quality === 'High' ? 88 : 152
-  const cap = s.quality === 'Low' ? 44 : s.quality === 'High' ? 152 : 304
+  const base = s.quality === 'Low' ? 44 : s.quality === 'High' ? 88 : dense ? 228 : 152
+  const cap = s.quality === 'Low' ? 44 : s.quality === 'High' ? 152 : dense ? 456 : 304
   const rate = Math.min(8, Math.max(2, Math.round(s.sheetTessellation * 4)))
   return Math.min(cap, Math.round((base * rate) / 8) * 2)
 }

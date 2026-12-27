@@ -269,10 +269,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   const globals = layoutFor(device, sceneFrame)
   const poolFrame = layoutFor(device, sceneFrame.filter(poolFrameBinding))
   const probeInputs = layoutFor(device, [storage(0), texture(2, true), storage(5)])
-  // Keep the museum texture on the bank pass. The pool and grading
+  // Banks and scans share the optional geology texture. The pool and grading
   // pipelines retain four spare fragment slots on a minimum device.
   const bankPhase = layoutFor(device, [
     { binding: 0, visibility: F, buffer: {} },
+    texture(13),
     { ...atlas, binding: 14 },
     { ...atlas, binding: 15 },
   ])
@@ -809,7 +810,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
       descriptor(env, 'rockVS', 'rockFS', { without: everyPart, geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
     floodBuilt: () =>
       descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
-    floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write', flooding: true }),
+    floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write', extra: bankPhase, flooding: true }),
     ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
     curtain: () => sheet(drops, 'write'),
     glisten: () => sheet(drops, 'read'),
@@ -851,9 +852,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     struckMistSpray: () => veiledSpray('struck'),
     partedMistSpray: () => veiledSpray('parted'),
     // The placed rocks, the water over them and the water that leaves them.
-    placedStone: () => descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write' }),
+    placedStone: () => descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write', extra: bankPhase }),
     floodPlacedStone: () =>
-      descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write', flooding: true }),
+      descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write', extra: bankPhase, flooding: true }),
     rockSheet: () => descriptor(wetRock(), 'rockSheetVS', 'rockSheetFS', { depth: 'read', transparent: true }),
     rockWater: () =>
       descriptor(wetRock(), 'rockWaterVS', 'rockWaterFS', { scanned: true, transparent: true, depth: 'read' }),
@@ -901,7 +902,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     sky: descriptor(env, 'quad', 'atmosphere', { without: initial('sky'), depth: 'read' }),
     output: descriptor(grade, 'quad', 'finish', { extra: finish, output: format }),
     captureSky: descriptor(env, 'quad', 'captureSky', { without: initial('captureSky') }),
-    scanned: descriptor(env, 'scanVS', 'scanFS', { without: initial('scanned'), scanned: true, depth: 'write' }),
+    scanned: descriptor(env, 'scanVS', 'scanFS', { without: initial('scanned'), scanned: true, depth: 'write', extra: bankPhase }),
     filterSky: descriptor(env, 'quad', 'filterSky'),
     bloom: descriptor(grade, 'quad', 'bloomFS', { extra: poolCover }),
   }

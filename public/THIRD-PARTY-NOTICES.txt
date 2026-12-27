@@ -102,6 +102,14 @@ Grayscale detail derived from 4K color scans.
 
 Additional Poly Haven assets, CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 
+Optional Cinematic surfaces, converted from 4K diffuse JPEGs to WebP.
+Red cliff — Rock Face by Dario Barresi and Greg Zaal
+https://polyhaven.com/a/rock_face
+Fractured slabs — Rock Face 04 by Dimitrios Savva
+https://polyhaven.com/a/rock_face_04
+Mossy outcrop — Aerial Rocks 01 by Rob Tuytel
+https://polyhaven.com/a/aerial_rocks_01
+
 Rock Face 02 by Dario Barresi
 https://polyhaven.com/a/rock_face_02
 Rock Moss Set 01 by Kless Gyzen

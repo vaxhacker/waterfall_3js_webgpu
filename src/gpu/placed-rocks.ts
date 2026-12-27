@@ -87,24 +87,25 @@ export class PlacedStones {
     }))
   }
   private readonly fine = new Map<number, { vertices: GPUBuffer; indices: GPUBuffer }>()
-  private refined(shape: number) {
-    let result = this.fine.get(shape)
+  private refined(shape: number, macro: boolean) {
+    const key = macro ? -1 - shape : shape
+    let result = this.fine.get(key)
     if (result) return result
     const mesh = rockMesh(rockShapes[shape]!), bounds = new Box3(), p = new Vector3()
     for (let j = 0; j < this.count; j++) bounds.expandByPoint(p.fromArray(mesh.vertices, 8 * j))
-    const data = refineSurface(mesh, { count: this.count, length: this.length, base: 0, start: 0 }, bounds)
+    const data = refineSurface(mesh, { count: this.count, length: this.length, base: 0, start: 0 }, bounds, macro)
     const upload = (values: Float32Array | Uint32Array, usage: number) => {
       const buffer = this.device.createBuffer({ size: values.byteLength, usage: usage | GPUBufferUsage.COPY_DST })
       this.device.queue.writeBuffer(buffer, 0, values)
       return buffer
     }
     result = { vertices: upload(data.vertices, GPUBufferUsage.VERTEX), indices: upload(data.indices, GPUBufferUsage.INDEX) }
-    this.fine.set(shape, result)
+    this.fine.set(key, result)
     return result
   }
   /** All three layers (stone, film, moss) follow the same face selection.
    * Contacts and the hanging moss survey keep the original surface. */
-  close(eye: Vector3, pixels: number) {
+  close(eye: Vector3, pixels: number, cinematic = false) {
     if (!pixels) return 0
     let mask = 0
     this.shapes.forEach((_, i) => {
@@ -112,6 +113,8 @@ export class PlacedStones {
       const scale = Math.hypot(m[k]!, m[k + 1]!, m[k + 2]!)
       const distance = Math.hypot(eye.x - m[k + 3]!, eye.y - m[k + 7]!, eye.z - m[k + 11]!)
       if (scale * pixels > 190 * distance) mask |= 1 << i
+      // The upper byte selects a second split for extreme close-ups.
+      if (cinematic && scale * pixels > 460 * distance) mask |= 1 << (i + 8)
     })
     return mask
   }
@@ -124,7 +127,7 @@ export class PlacedStones {
     let changed = false
     this.shapes.forEach((shape, i) => {
       if (close & (1 << i)) {
-        const mesh = this.refined(shape)
+        const mesh = this.refined(shape, !!(close & (1 << (i + 8))))
         pass.setVertexBuffer(0, mesh.vertices)
         pass.setIndexBuffer(mesh.indices, 'uint32')
         pass.drawIndexed(mesh.indices.size / 4, 1, 0, 0, i)

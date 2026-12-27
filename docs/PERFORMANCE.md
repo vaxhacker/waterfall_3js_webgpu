@@ -115,6 +115,21 @@ The browser rendered an earlier 1.3 draft of each tour in stereo through its sto
 
 The original offline test page could omit processors that need a secure context. These results use the corrected browser setup and check for the requested processors before rendering. The comparison covers signal levels. Audio devices, room acoustics and listening volume vary.
 
+## Cinematic close-ups
+
+**Performance → Graphics → Cinematic** starts off. It adds detail to the main view without changing the scene file, water simulation, plant placement or collision surfaces. The comparisons below use Ultra at 1280 × 720 with the same camera and three simulation frames in each pair. The right column uses Fractured slabs at 4K, 70% displacement, 100% vegetation and Dense waterfall. Open either image to inspect the edges at full size.
+
+| Ultra | Ultra with Cinematic |
+| --- | --- |
+| ![Hidden Sanctuary before](reviews/cinematic/sanctuary-before.webp) | ![Hidden Sanctuary with Cinematic](reviews/cinematic/sanctuary-after.webp) |
+| ![Through the Ferns before](reviews/cinematic/ferns-before.webp) | ![Through the Ferns with Cinematic](reviews/cinematic/ferns-after.webp) |
+
+The site requests only the chosen rock scan. Both resolutions use the same 4096 × 4096 source. The 2K option downsamples before upload. With mipmaps, a single RGBA texture adds about 21 MiB at 2K or 85 MiB at 4K, excluding decode buffers. Switching scans releases the previous texture. Compact atlases and failed loads keep the original stone. The offline edition embeds all three files, adding about 8.7 MiB to the HTML.
+
+The main camera can split a close scanned rock into four triangles per face, or an especially close placed boulder or plant into sixteen. The extra triangle budgets for scans are 320,000 for rocks and up to 540,000 for plants. Reflections retain the ordinary meshes. Vertex displacement moves each axis by less than 2 cm at full strength and fades near the waterline.
+
+At 1× Sheet tessellation, Dense waterfall takes Ultra from 152 to 228 cells per side. At 2× it goes from 304 to 456. Adaptive Performance can step back to the standard grid and lower the visible detail budget. Fixed captures keep the requested detail. Scored tests use the original settings.
+
 ## Motion detail and printing in 1.2.1
 
 ### Can the camera move past a leaf without a flash?

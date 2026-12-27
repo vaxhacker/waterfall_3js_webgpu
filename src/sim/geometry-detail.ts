@@ -1,9 +1,24 @@
 /** Device choices follow the viewer across scenes, blends and quality profiles. */
+export const geology = ['Original', 'Red cliff', 'Fractured slabs', 'Mossy outcrop'] as const
+export type Geology = typeof geology[number]
+
+export interface Cinematic {
+  surface: Geology
+  resolution: 2048 | 4096
+  displacement: number
+  vegetation: number
+  denseWater: boolean
+}
+export const cinematicDefaults: Cinematic = {
+  surface: 'Fractured slabs', resolution: 4096, displacement: 70, vegetation: 100, denseWater: true,
+}
+
 export interface GeometryOptions {
   enabled: boolean
   detail: number
   micro: number
   adaptive: boolean
+  cinematic?: Cinematic | undefined
 }
 
 export const standardGeometry: GeometryOptions = { enabled: false, detail: 75, micro: 75, adaptive: true }
@@ -14,11 +29,19 @@ const percent = (n: unknown, fallback: number) =>
 export function loadGeometry(): GeometryOptions {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
+    const c = saved?.cinematic
     if (saved && typeof saved === 'object') return {
       enabled: saved.enabled === true,
       detail: percent(saved.detail, standardGeometry.detail),
       micro: percent(saved.micro, standardGeometry.micro),
       adaptive: saved.adaptive !== false,
+      ...c && typeof c === 'object' && !Array.isArray(c) && { cinematic: {
+        surface: geology.includes(c.surface) ? c.surface : 'Original',
+        resolution: c.resolution === 4096 ? 4096 : 2048,
+        displacement: percent(c.displacement, cinematicDefaults.displacement),
+        vegetation: percent(c.vegetation, cinematicDefaults.vegetation),
+        denseWater: c.denseWater === true,
+      } },
     }
   } catch { /* Storage can be unavailable offline. */ }
   return { ...standardGeometry }
@@ -35,6 +58,12 @@ export interface GeometryScale {
   /** Multiplier on projected size for picking meshes. Zero selects the original renderer. */
   projected: number
   micro: number
+  cinematic?: {
+    displacement: number
+    vegetation: number
+    denseWater: boolean
+    rocks: boolean
+  }
 }
 export const originalScale: GeometryScale = { projected: 0, micro: 0 }
 
@@ -60,9 +89,16 @@ export class GeometryBudget {
     }
   }
   scale(fixed = false): GeometryScale {
-    const { enabled, adaptive, detail, micro } = this.options
+    const { enabled, adaptive, detail, micro, cinematic } = this.options
     if (!enabled) return originalScale
     const share = fixed || !adaptive ? 1 : 1 - .18 * this.pressure
-    return { projected: (.5 + 1.5 * detail / 100) * share, micro: micro / 100 * share }
+    const scale: GeometryScale = { projected: (.5 + 1.5 * detail / 100) * share, micro: micro / 100 * share }
+    if (cinematic) scale.cinematic = {
+      displacement: cinematic.displacement / 100,
+      vegetation: cinematic.vegetation / 100 * share,
+      denseWater: cinematic.denseWater && share >= .8,
+      rocks: share >= .6,
+    }
+    return scale
   }
 }

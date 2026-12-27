@@ -403,6 +403,7 @@ export class ScorePanel extends LitElement {
       .limits=${budget.limits}
       .geometry=${this.lab.geometry.options}
       .geometrySaved=${this.lab.geometrySaved}
+      .surfaceStatus=${this.lab.surfaceStatus}
       @geometry-change=${(e: CustomEvent<import('../sim/geometry-detail').GeometryOptions>) => {
         this.lab.setGeometry(e.detail)
         this.requestUpdate()
