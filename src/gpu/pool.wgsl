@@ -44,6 +44,7 @@ struct Pool {
   @location(8) riseSpeed:f32,
   @location(9) foamVelocity:vec2f,
   @location(10) film:f32,
+  @location(11) shelter:f32,
 }
 fn cell(p:vec2i)->vec4f {
   let n=i32(g.detail.x);
@@ -254,7 +255,10 @@ fn gridPosition(ij:vec2i,n:u32)->vec2f {
 }
 @vertex fn poolVS(@builtin(vertex_index) id:u32)->Pool {
   var o=waveVertex(id);
-  if(atLake()){o.film=lakeDepth(id);}
+  if(atLake()){
+    o.film=lakeDepth(id);
+    o.shelter=lakeShelter(id);
+  }
   return o;
 }
 fn waveVertex(id:u32)->Pool {
@@ -425,7 +429,7 @@ fn waveVertex(id:u32)->Pool {
   let at=lakeReach(ij,coord,n);
   let world=warp(vec3f(at.x,h,at.y));
   return Pool(clip(world),world,vec3f(-grad.x,1.,-grad.y),vec2f(foam,h),bank*calm,
-              sat(20.*scale*(wake.x+ring)),vec3f(sat(data.y*scale),rockWetness(data.w),freshness),roller,webBeacons(world),data.y*scale,foamVelocity,film);
+              sat(20.*scale*(wake.x+ring)),vec3f(sat(data.y*scale),rockWetness(data.w),freshness),roller,webBeacons(world),data.y*scale,foamVelocity,film,0.);
 }
 fn readDepth(uv:vec2f)->f32 {
   let size=vec2i(textureDimensions(depth));
@@ -855,7 +859,7 @@ fn sheetContact(film:f32,wet:f32,molten:f32)->f32{
   if(otherLiquids()&&ingredientShare(2.)>0.){silver=silverWakes(p.xz,pixel,stream,radius);}
   var open=vec3f(0.);
   if(atLake()){
-    open=lakeWaves(p.xz,pixel)*vec3f(vec2f(scale),scale*scale);
+    open=lakeWaves(p.xz,pixel,v.shelter)*vec3f(vec2f(scale),scale*scale);
     // The swell goes on where the grid no longer carries it.
     let swellSlope=poolSwell(p.xz).yz*(1.-lakeCalm(p.xz))*(1.-smoothstep(.1,.5,pixel))*g.waves.x;
     open=vec3f(-(open.xy+swellSlope)*(1.-.7*contact),open.z);

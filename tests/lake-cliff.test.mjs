@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { nativeGpu } from './native-gpu.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -489,3 +491,51 @@ test('where FOUNDRY or a machine takes the cliff away, the bank and its plants a
     for (const key of ['vineDensity', 'branchCover']) assert.notEqual(m.settingEntry(key, s).focus, 'region', `${name} ${key}`)
   }
 })
+
+if (process.env.CASCADE_DAWN)
+  test('a bank shelters the downwind side in metres and leaves the horizon open', async () => {
+    const code = await withParts(`
+      struct G { pool:vec4f, detail:vec4f }
+      var<private> g:G;
+      fn atLake()->bool{return true;}
+      // A straight, one-sided bank at x=0.
+      fn cell(p:vec2i)->vec4f{return vec4f(0.,0.,select(0.,-1.,f32(p.x)<.5*g.detail.x),0.);}
+      @group(0) @binding(0) var<storage,read_write> result:array<vec4f>;
+      @compute @workgroup_size(1) fn probe(@builtin(global_invocation_id) id:vec3u){
+        let n=160u<<id.x;
+        g.detail.x=f32(n);
+        g.pool.x=16.;
+        let middle=n/2u*(n+1u)+n/2u;
+        result[id.x]=vec4f(lakeShelter(middle+n/80u),lakeShelter(middle+n/16u),
+                           lakeShelter(middle+n/4u),lakeShelter(n/2u));
+      }`, 'lake-water', 'pool', 'common')
+    const { gpu, globals: { GPUBufferUsage: B, GPUMapMode: M } } = nativeGpu()
+    const device = await (await gpu.requestAdapter()).requestDevice()
+    try {
+      const pipe = await device.createComputePipelineAsync({
+        layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'probe' },
+      })
+      const buffer = device.createBuffer({ size: 32, usage: B.STORAGE | B.COPY_SRC })
+      const read = device.createBuffer({ size: 32, usage: B.COPY_DST | B.MAP_READ })
+      const cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
+      pass.setPipeline(pipe)
+      pass.setBindGroup(0, device.createBindGroup({
+        layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer } }],
+      }))
+      pass.dispatchWorkgroups(2)
+      pass.end()
+      cmd.copyBufferToBuffer(buffer, 0, read, 0, 32)
+      device.queue.submit([cmd.finish()])
+      await read.mapAsync(M.READ)
+      const samples = new Float32Array(read.getMappedRange())
+      for (const i of [0, 4]) {
+        assert.equal(samples[i], 1)
+        assert.ok(samples[i + 1] > .3 && samples[i + 1] < .6)
+        assert.equal(samples[i + 2], 0)
+        assert.equal(samples[i + 3], 0)
+      }
+      read.unmap()
+    } finally {
+      device.destroy()
+    }
+  })
