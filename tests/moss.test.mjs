@@ -19,6 +19,7 @@ const { outputFiles } = await build({
       export { rockOut } from './src/sim/rock-profile'
       export { lanesAt, SlideFlow, slideFloats, slideLanes } from './src/sim/slide-flow'
       export { default as strandShader } from './src/gpu/moss-strands.wgsl'
+      export { default as coatShader } from './src/gpu/moss.wgsl'
       export { default as growth } from './src/gpu/growth.wgsl'
       export { default as common } from './src/gpu/common.wgsl'
       export { default as scene } from './src/gpu/scene.wgsl'
@@ -33,7 +34,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { mossPlacements, MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, MossTiles, warmMossTiles, slideFront, rockOut, lanesAt, SlideFlow, slideFloats, slideLanes, pyramids, common, growth, scene, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
+const { mossPlacements, MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, MossTiles, warmMossTiles, slideFront, rockOut, lanesAt, SlideFlow, slideFloats, slideLanes, pyramids, common, growth, coatShader, scene, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
   assignable, shuffleDefaults, randomScene, keepGrown, positionShot } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
@@ -863,6 +864,54 @@ test('Carpet reads colour and relief from the full moss scan only when ready', {
     const dark = await sample(70, true), tip = await sample(190, true)
     for (const i of [1, 3]) assert.ok(dark[i] < waiting[i] && waiting[i] < tip[i], 'tips are brighter and higher')
     assert.deepEqual(await sample(190, true, 0), [...tip.slice(0, 3), 0], 'zero pile keeps the colour and removes relief')
+  } finally {
+    device.destroy()
+  }
+})
+
+test('shoots turn smoothly around a bend and drying peat keeps its red heads', { skip: !process.env.CASCADE_DAWN }, async () => {
+  const { gpu, globals: { GPUBufferUsage: B, GPUMapMode } } = nativeGpu([])
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  try {
+    const module = new m.ShaderSource(device, 'Wet and dry heads', common, growth, coatShader, `
+      @group(0) @binding(0) var<storage,read_write> samples:array<vec4f>;
+      @compute @workgroup_size(64) fn probeHeads(@builtin(global_invocation_id) id:vec3u){
+        let t=f32(id.x)/511.;
+        let n=vec3f(sin(1.57*t),0.,cos(1.57*t));
+        samples[id.x]=vec4f(shootWeights(n,n),0.);
+        if(id.x<4u){
+          let red=f32(id.x/2u);
+          let dry=f32(id.x%2u);
+          samples[512u+id.x]=vec4f(peatHead(.8,.8,.8,.4,.4,red,dry),0.);
+        }
+      }
+    `).module('probeHeads')
+    const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'probeHeads' } })
+    const size = 516 * 16
+    const result = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
+    const read = device.createBuffer({ size, usage: B.COPY_DST | B.MAP_READ })
+    const cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
+    pass.setPipeline(pipeline)
+    pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: result } }] }))
+    pass.dispatchWorkgroups(8)
+    pass.end()
+    cmd.copyBufferToBuffer(result, 0, read, 0, size)
+    device.queue.submit([cmd.finish()])
+    await read.mapAsync(GPUMapMode.READ)
+    const data = new Float32Array(read.getMappedRange())
+    for (let i = 0; i < 512; i++) {
+      const [x, y, z] = data.subarray(i * 4)
+      near(x + y + z, 1)
+      near(y, 0)
+      if (i) assert.ok(Math.abs(x - data[4 * (i - 1)]) < .05, 'a small turn should never replace a whole leaf')
+    }
+    near(data[0], 0)
+    near(data[511 * 4], 1)
+    const [green, pale, red, russet] = [512, 513, 514, 515].map((i) => data.subarray(i * 4, i * 4 + 3))
+    assert.ok(green[1] > green[0] && pale[1] > green[1])
+    assert.ok(red[0] > red[1] && russet[0] > russet[1])
+    assert.ok(russet[1] - red[1] < pale[1] - green[1])
+    read.unmap()
   } finally {
     device.destroy()
   }

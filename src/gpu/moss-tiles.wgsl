@@ -127,23 +127,26 @@ fn peatTile(uv:vec2f)->vec2f{
       let level=.16*f32(1-layer)+.2*r.w;
       let turn=atan2(d.y,d.x)/TAU+r.w;
       for(var ring=0;ring<3;ring++){
-        // Outer branches are fewer, longer and lower.
-        let arms=array(13.,11.,8.)[ring];
+        // Five groups of branches. The outer rings have pairs of longer
+        // branches. Wrap their seeds across the seam in atan2.
+        let arms=array(10.,10.,5.)[ring];
         let wave=(turn+.05*(r.x-.5)*e*TAU)*arms+.37*f32(ring);
-        let own=dice(vec2i(i32(floor(wave)),again(cell.x,m)*13+again(cell.y,m)*5+ring),vec2i(997),31.);
+        let branch=again(i32(floor(wave)),i32(arms));
+        let own=dice(vec2i(branch,again(cell.x,m)*13+again(cell.y,m)*5+ring),vec2i(997),31.);
         let reach=array(1.12,.86,.52)[ring]*(.82+.3*own.x);
         let u=e/reach;
         if(u>1.){continue;}
         let off=(fract(wave)-.5+.34*(own.y-.5)+.22*(own.z-.5)*u*u)*TAU/arms*e;
-        let half=(.075+.05*u*(1.-u)*4.)*(1.-.55*u*u*u);
+        let half=(.073+.052*u*(1.-u)*4.)*(1.-.8*u*u*u);
         let side=abs(off)/half;
         if(side>1.){continue;}
-        let leaf=.5+.5*sin(e*62.+own.w*TAU-side*2.4);
+        let scale=fract(u*8.+own.w-side*.56);
+        let leaf=rounded(abs(scale*2.-1.));
         let arch=1.-pow(abs(u-.35)/.72,2.);
         let h=(array(.34,.52,.66)[ring]+.22*arch-.26*f32(2-ring)*u*u)*(.74+.26*rounded(side))*(.86+.14*leaf)+level*.7;
         if(h>best.x){best=vec2f(h,sat1(.3+.26*f32(ring)-.34*u+.2*leaf+.4*(r.y-.5)+.2*(own.x-.5)));}
       }
-      let bud=.8+level*.7-1.6*e*e+.05*sin(e*70.+turn*TAU*5.);
+      let bud=.8+level*.7-2.7*e*e+.065*sin(e*70.+turn*TAU*5.);
       if(e<.3&&bud>best.x){best=vec2f(bud,sat1(.86+.3*(r.y-.5)));}
     }}
   }
