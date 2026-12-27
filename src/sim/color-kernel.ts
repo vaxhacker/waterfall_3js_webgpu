@@ -19,6 +19,8 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
   const meter = new Float32Array(1)
   const ease = 1 - Math.exp(-1 / (.004 * rate))
   const roll = 1 - Math.exp(-2 * Math.PI * 3400 / rate)
+  const gainFrames = Math.round(.008 * rate)
+  let currentGain = 0, nextGain = 0, gainLeft = 0
   let head = 0, level = 1, gate = 1, blend = 0, wet = 0
   let firstStep = true
   let steps = 0, phase = 0, speed = 0, depth = 0, echoes = 0, feedback = 0, width = 0
@@ -55,6 +57,13 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
       depth = (s.audioFlightDepth ?? 0) / 100
       steps = Math.round(s.audioFlightPattern ?? 0)
       echoes = (s.audioFlightEcho ?? 0) / 100
+      if (!currentGain) currentGain = gain
+      // Reverse a move back to its start without changing the mix.
+      if (gainLeft && gain === currentGain) {
+        currentGain = nextGain
+        nextGain = gain
+        gainLeft = gainFrames - gainLeft
+      }
     }
     if (peak) {
       ceiling = 10 ** (s.audioPeakCeiling! / 20)
@@ -70,6 +79,9 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
     const a = Math.floor(pos), b = a + 1 === length ? 0 : a + 1
     const start = track * length
     return ring[start + a]! + (pos - a) * (ring[start + b]! - ring[start + a]!)
+  }
+  function saturate(signal: number, amount: number) {
+    return Math.tanh(signal * amount) / Math.sqrt(amount)
   }
   function process(time: number, left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {
@@ -115,11 +127,19 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
           mix[ear] = sum
         }
       } else {
+        // A gain between two settings can be louder than either end of
+        // this saturation curve. Crossfade their outputs before filtering.
+        // Finish each short fade before taking the latest new target.
+        if ((flight || drive) && !gainLeft && gain !== currentGain) {
+          nextGain = gain
+          gainLeft = gainFrames
+        }
         for (let ear=0; ear<2; ear++) {
           let signal = ear ? r : l
           if (flight || drive) {
             const g = corner
-            const x = Math.tanh(signal * gain) / Math.sqrt(gain)
+            const start = saturate(signal, currentGain)
+            const x = gainLeft ? start + (saturate(signal, nextGain) - start) * (1 - gainLeft / gainFrames) : start
             const v = (band[ear]! + g * (x - filters[ear]!)) * h
             const low = filters[ear]! + g * v
             band[ear] = 2 * v - band[ear]!
@@ -134,6 +154,7 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
           ring[(dotted ? ear : 1 - ear) * length + head] = signal + feedback * repeat
           mix[ear] = flight ? signal + repeat * echoes : repeat
         }
+        if (gainLeft && !--gainLeft) currentGain = nextGain
         if (trails) {
           const mid = (mix[0]! + mix[1]!) / 2, side = (mix[0]! - mix[1]!) * width / 2
           mix[0] = mid + side
