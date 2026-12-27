@@ -101,6 +101,7 @@ input::-moz-range-thumb {
   border: none;
   background: transparent;
 }
+.travel:has([data-manual-hold]) .lever { outline: 2px solid var(--hold-color, #f5b64b); }
 .travel:has(:is(:hover,:focus-visible)) .lever { filter: brightness(1.15); }
 @media (forced-colors: active) {
   input { appearance: auto; }

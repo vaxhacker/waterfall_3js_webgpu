@@ -8,7 +8,11 @@ test('Macro Sessions schedules twelve public two-fader moves with audible and vi
   assert.equal(tour.cues.length, 12)
   const seen = new Set()
   for (const cue of tour.cues) {
+    assert.deepEqual(cue.settings.macroMap, [])
+    const expected = m.macros(cue.settings)
     const s = m.cueSettings(cue, m.defaults)
+    assert.deepEqual(s.macroMap, expected, cue.scene)
+    assert.deepEqual(cue.settings.macroMap, [])
     const scene = m.preset(m.sceneIndex(cue.scene))
     assert.deepEqual(
       Object.keys(scene.routes).filter((k) => scene.routes[k] & 12),

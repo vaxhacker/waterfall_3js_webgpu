@@ -32,7 +32,7 @@ const stockNotes: Record<Settings['stock'], string> = {
 }
 const powerHint = 'Compare without stock, contrast, halation or grain. ISO and exposure stay active. Selecting a stock or preset turns film on.'
 const presetHint = 'Turn film on and set the stock, camera gain, contrast, halation and grain. Keep material levels and mappings.'
-const stockHint = 'Each stock approximates a film response. Selecting one turns film on and restores zero strength to full. Camera gain stays as set.'
+const stockHint = 'Each stock approximates a film response. Selecting a stock turns film on. All except Neutral restore zero strength to full. Camera gain stays as set.'
 
 export class DarkroomStudio extends InstrumentPanel {
   static override properties = { watchVideo: { attribute: false }, live: { attribute: false } }

@@ -1,5 +1,9 @@
 type Pulse = { step: number; time: number; seconds: number; swing: number; swung: number }
 
+export function swungSpan(step: number, tick: number, swing: number) {
+  return tick * (1 + (step % 2 ? -1 : 1) * swing / 100)
+}
+
 /** A deck shares one straight clock with the grains and one swung start
  * for the other players. Keep just enough history to cover lookahead. */
 export class PulseClock {
@@ -8,6 +12,8 @@ export class PulseClock {
   private index = 0
   private seconds = 0
   private swing = 0
+
+  constructor(private readonly recover?: (point: Pulse, clock: number) => void) {}
 
   // An explicit pause freezes the score. A quick restart can still have
   // queued notes, so keep their timestamps until their interval expires.
@@ -45,6 +51,11 @@ export class PulseClock {
       // onsets elapsed. Its player filters the individual attacks.
       if (point.time + point.seconds > clock) straight?.(point)
       if (point.swung >= clock) play(point)
+      // Never replay a late attack. A roll can still have notes left
+      // between that attack and the next swung sixteenth.
+      else if (point.swung + swungSpan(point.step, point.seconds, point.swing) > clock) {
+        this.recover?.(point, clock)
+      }
     }
   }
 

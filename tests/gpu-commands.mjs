@@ -136,6 +136,7 @@ const { outputFiles } = await build({
       'sim/cascade',
       'gpu/static-sky',
       'ui/instrument-catalog',
+      'ui/instrument-entry',
       'sim/ballast',
       'sim/beam-meter',
       'sim/moonlight',

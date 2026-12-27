@@ -107,7 +107,7 @@ export class ForecastTimeline extends SettingsPanel {
         <strong class="phase"></strong>
         <span class="next"></span>
         <span class="offset">Offset
-          <precise-value .param=${'stormPhase'} .label=${'Cycle offset'} .value=${this.settings.stormPhase}
+          <precise-value .scene=${this.sliderVisit} .param=${'stormPhase'} .label=${'Cycle offset'} .value=${this.settings.stormPhase}
             .text=${this.settings.stormPhase.toFixed(1) + '%'}></precise-value>
           ${this.routing('stormPhase')}
         </span>

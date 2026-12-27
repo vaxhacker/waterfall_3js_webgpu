@@ -290,7 +290,7 @@ export class ShroomzStudio extends InstrumentPanel {
     return html`${this.group(a)}${this.group(b)}
       <section class="pad" aria-label=${`${page} pad`}>
         <h3>${page} pad</h3>
-        <shroom-pad .settings=${this.settings} .live=${this.live} .page=${page} ?inert=${!planted}></shroom-pad>
+        <shroom-pad .scene=${this.sliderVisit} .settings=${this.settings} .live=${this.live} .page=${page} ?inert=${!planted}></shroom-pad>
         ${planted ? nothing : html`<span>Plant or shuffle to play</span>`}
       </section>`
   }

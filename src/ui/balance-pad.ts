@@ -1,4 +1,7 @@
-import { html, LitElement, svg } from 'lit'
+import { html, svg } from 'lit'
+import type { Parameter } from '../sim/settings'
+import { GestureAxis } from './gesture-axis'
+import { ScenePart } from './scene-part'
 import { emit } from './events'
 import { PressDrag, snap } from './press-drag'
 import styles from './styles/balance-pad.css'
@@ -25,9 +28,12 @@ export const balanceAt = (x: number, y: number): Balance => ({ left: share(1.5 -
  * @cssprop --pad-left, --pad-right width of the line to either amount. Raise
  *   it while the slider of that amount has the keyboard.
  */
-export class BalancePad extends LitElement {
-  static override properties = { left: { type: Number }, right: { type: Number }, hint: {} }
+export class BalancePad extends ScenePart {
+  static override properties = { left: { type: Number }, right: { type: Number }, hint: {}, fields: { attribute: false } }
   static override styles = styles
+  /** Optional scene units for each amount. Quantize before comparing with
+   * a saved value so cancellation recognizes the exact edit the panel made. */
+  declare fields?: Record<keyof Balance, { key: Parameter; max: number; step: number }>
   declare left: number
   declare right: number
   declare hint: string
@@ -42,13 +48,33 @@ export class BalancePad extends LitElement {
     if (left !== this.left || right !== this.right) emit(this, 'balance', { left, right })
   }
   private readonly grab = (event: PointerEvent) => {
-    const { left, right } = this, before = { left, right }, [x, y] = balancePoint(before)
+    if (this.pull.active || !event.isPrimary || event.button || event.ctrlKey) return
     const box = this.getBoundingClientRect(), { clientX, clientY } = event
+    if (!box.width || !box.height) return
+    const [x, y] = balancePoint(this)
+    const axes = { left: new GestureAxis(this.left), right: new GestureAxis(this.right) }
+    const apply = (point: Balance, input?: PointerEvent) => {
+      const next = { left: this.left, right: this.right }
+      for (const side of ['left', 'right'] as const) {
+        const field = this.fields?.[side], current = this[side]
+        const amount = field ? snap(point[side] * field.max, 0, field.max, field.step) / field.max : point[side]
+        const value = input ? axes[side].move(amount, current) : amount
+        if (value === current) continue
+        if (field && input) {
+          if (!this.hands.begin(input, field.key, current * field.max)) continue
+          this.hands.move(field.key, value * field.max)
+        }
+        next[side] = value
+      }
+      this.set(next)
+    }
     this.pull.start(event, {
-      press: () => this.set(balanceAt((clientX - box.x) / box.width, (clientY - box.y) / box.height)),
-      move: (across, down) => this.set(balanceAt(x + across / box.width, y + down / box.height)),
-      undo: () => this.set(before),
+      press: () => apply(balanceAt((clientX - box.x) / box.width, (clientY - box.y) / box.height)),
+      move: (across, down, move) => apply(balanceAt(x + across / box.width, y + down / box.height), move),
+      undo: () => this.set({ left: axes.left.cancel(this.left), right: axes.right.cancel(this.right) }),
+      end: () => this.hands.endAll(),
     })
+    this.gestures.watch(event, () => this.pull.drop())
   }
   protected override render() {
     const { left, right, pull } = this, [x, y] = balancePoint(this).map(n => 100 * n) as [number, number]

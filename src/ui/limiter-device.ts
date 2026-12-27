@@ -2,7 +2,7 @@ import { html } from 'lit'
 import { brand } from '../brand'
 import { limiter, limiterPresets } from '../sim/limiter-design'
 import { OutputDevice } from './output-device'
-import './device-power'
+import { effectPower } from './device-power'
 import './preset-picker'
 import './limiter-gauge'
 import styles from './styles/limiter-device.css'
@@ -28,10 +28,9 @@ export class LimiterDevice extends OutputDevice {
           <div class="power">
             ${stamp}
             <div class="switches">
-              <device-power label="Limiter" field="audioLimiterBypass"
-                .enabled=${on} .hint=${limiter.advice.audioLimiterBypass}
-                @power-change=${(e: CustomEvent<boolean>) => this.tune({ audioLimiterBypass: +!e.detail })}>
-              </device-power>
+              ${effectPower({
+                settings: this.writtenDials, field: 'audioLimiterBypass', label: 'Limiter', hint: limiter.advice.audioLimiterBypass,
+              })}
               ${this.routing('audioLimiterBypass', 'Limiter bypass')}
               <small class="guard" data-tip="The fixed output guard protects playback and capture even when the limiter is bypassed.">
                 Output guard on

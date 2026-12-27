@@ -43,7 +43,12 @@ export class SearchField extends LitElement {
         autocomplete="off" spellcheck="false" .value=${this.value}
         @input=${(e: Event) => this.change((e.currentTarget as HTMLInputElement).value)}
         @keydown=${(e: KeyboardEvent) => {
-          if (e.key !== 'Escape' || !this.value) return
+          // The IME owns Enter and Escape, including in an empty picker.
+          if (e.isComposing || e.keyCode === 229) {
+            if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation()
+            return
+          }
+          if (e.key !== 'Escape' || e.defaultPrevented || !this.value) return
           e.preventDefault()
           this.clear()
         }}>

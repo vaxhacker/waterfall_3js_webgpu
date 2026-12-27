@@ -1,5 +1,7 @@
+import { ScenePart } from './scene-part'
+import { GestureAxis } from './gesture-axis'
 import { watchMeter } from './window-stack'
-import { html, LitElement, nothing } from 'lit'
+import { html, nothing } from 'lit'
 import { skySpan, SkyMonitor, type SkyFeed, type SkyFrame } from '../gpu/sky-monitor'
 import { wrapDegrees } from '../sim/orrery'
 import { hasPanorama } from '../sim/skybox-programs'
@@ -16,6 +18,8 @@ type Grab = {
   width: number
   height: number
   original: Settings
+  yaw: GestureAxis
+  rise: GestureAxis
   angle: number
   heightValue: number
 }
@@ -29,7 +33,7 @@ const tape = html`<div class="tape" aria-hidden="true">
 
 /** The render loop pushes only to a visible, connected screen. Keep its
  * changing camera and drift readouts separate from the editable knobs. */
-class SkyScreen extends LitElement {
+class SkyScreen extends ScenePart {
   static override properties = {
     settings: { attribute: false },
     live: { attribute: false },
@@ -123,14 +127,14 @@ class SkyScreen extends LitElement {
     return original.backdrop === this.settings.backdrop && this.movable
   }
   private start(e: PointerEvent) {
-    if (this.grab || !e.isPrimary || e.button !== 0) return
+    if (this.grab || !e.isPrimary || e.button !== 0 || e.ctrlKey) return e.preventDefault()
     const input = e.currentTarget as HTMLInputElement
     const picture = this.renderRoot.querySelector('.picture')?.getBoundingClientRect()
     if (!picture?.width || !picture.height) return
     const { width, height } = picture
     e.preventDefault()
     input.focus({ preventScroll: true })
-    input.setPointerCapture(e.pointerId)
+    this.gestures.capture(e, this.release)
     const s = this.settings
     this.grab = {
       input,
@@ -140,6 +144,8 @@ class SkyScreen extends LitElement {
       width,
       height,
       original: s,
+      yaw: new GestureAxis(s.skyYaw),
+      rise: new GestureAxis(s.skyRise),
       angle: s.skyYaw,
       heightValue: s.skyRise,
     }
@@ -154,28 +160,45 @@ class SkyScreen extends LitElement {
     g.y = e.clientY
     // The texture samples world bearing + yaw, so the photograph follows
     // the hand when moving right subtracts from the texture offset.
-    if (dx) g.angle = wrapDegrees(g.angle - dx)
-    const [, low, high] = controls.skyRise
-    g.heightValue = clamp(g.heightValue + dy / 180, low, high)
     const change: Partial<Settings> = {}
-    if (dx) change.skyYaw = Number(g.angle.toFixed(1))
-    if (dy) change.skyRise = Number(g.heightValue.toFixed(2))
+    const { skyYaw, skyRise } = this.settings
+    if (dx && this.hands.begin(e, 'skyYaw', skyYaw)) {
+      if (!g.yaw.tracks(skyYaw)) g.angle = skyYaw
+      g.angle = wrapDegrees(g.angle - dx)
+      change.skyYaw = g.yaw.move(Number(g.angle.toFixed(1)), skyYaw)
+    }
+    if (dy && this.hands.begin(e, 'skyRise', skyRise)) {
+      if (!g.rise.tracks(skyRise)) g.heightValue = skyRise
+      const [, low, high] = controls.skyRise
+      g.heightValue = clamp(g.heightValue + dy / 180, low, high)
+      change.skyRise = g.rise.move(Number(g.heightValue.toFixed(2)), skyRise)
+    }
     this.edit(change)
   }
   private edit(change: Partial<Settings>) {
-    const keys = Object.keys(change) as (keyof Settings)[]
-    if (keys.some((key) => this.settings[key] !== change[key])) emit(this, 'tune', change)
+    const patch: Partial<Settings> = {}
+    for (const key of ['skyYaw', 'skyRise'] as const) {
+      const value = change[key]
+      if (value === undefined || value === this.settings[key]) continue
+      this.hands.move(key, value)
+      patch[key] = value
+    }
+    if (patch.skyYaw !== undefined || patch.skyRise !== undefined) emit(this, 'tune', patch)
   }
-  private readonly release = () => {
+  private readonly release = (event?: Event) => {
+    if (event instanceof PointerEvent && event.pointerId !== this.grab?.id) return
     const g = this.grab
+    this.hands.end('skyYaw')
+    this.hands.end('skyRise')
     delete this.grab
     if (g?.input.hasPointerCapture(g.id)) g.input.releasePointerCapture(g.id)
   }
-  private cancel() {
+  private cancel(event?: PointerEvent) {
+    if (event && event.pointerId !== this.grab?.id) return
     const g = this.grab
     this.release()
     if (!g || !this.valid(g)) return
-    this.edit({ skyYaw: g.original.skyYaw, skyRise: g.original.skyRise })
+    this.edit({ skyYaw: g.yaw.cancel(this.settings.skyYaw), skyRise: g.rise.cancel(this.settings.skyRise) })
   }
   private keydown(e: KeyboardEvent) {
     if (e.key === 'Escape' && this.grab) {
@@ -191,6 +214,7 @@ class SkyScreen extends LitElement {
     e.stopPropagation()
     const [, low, high, step] = controls.skyRise
     const s = this.settings
+    if (!this.hands.begin(e, dx ? 'skyYaw' : 'skyRise', dx ? s.skyYaw : s.skyRise)) return
     const turn = dx * (e.shiftKey ? controls.skyYaw[3] : 1)
     this.edit(dx
       ? { skyYaw: Number(wrapDegrees(s.skyYaw - turn).toFixed(1)) }

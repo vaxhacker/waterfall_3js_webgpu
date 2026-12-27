@@ -113,6 +113,7 @@ class PaletteCycling extends SettingsPanel {
     // Moving a stop updates the swatches and may leave a recipe. Keep
     // the cycling controls in place while their own inputs are unchanged.
     const inputs = [
+      this.editVisit,
       this.pins,
       ...colorRoutes.map((key) => s[key]),
       ...inkKeys.map((key) => s[key]),
@@ -129,7 +130,8 @@ class PaletteCycling extends SettingsPanel {
             (s.paletteSync ? 'beat.' : 'second.') +
             ' Equal ends stop a range. C takes priority over B, then A.'
     }</small>
-    ${guard(inputs, () => html`<parameter-bank .settings=${s} .pins=${this.pins} .bank=${bank}></parameter-bank>`)}`
+    ${guard(inputs, () => html`<parameter-bank .settings=${s} .pins=${this.pins} .bank=${bank}
+      .editVisit=${this.editVisit}></parameter-bank>`)}`
   }
 }
 customElements.define('palette-cycling', PaletteCycling)

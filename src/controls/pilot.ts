@@ -23,6 +23,7 @@ const storage = 'waterfallsim.pathfinder.controls.1'
 export class PilotControls {
   readonly device = new Devices(() => {})
   readonly touch = new Map<PilotAction, number>()
+  readonly assignments = new Map<string, PilotAction>()
   private down = new Set<PilotAction>()
   private velocity = neutral()
   private layout = new Map<PilotAction, string>()
@@ -47,6 +48,18 @@ export class PilotControls {
         if (typeof id === 'string' && /^(pad|raw):(b\d+|a\d+[+-])$/.test(id)) this.layout.set(a, id)
       }
     } catch { this.saved = false }
+    this.indexLayout()
+  }
+  // Keep the map the mirror is observing up to date across Learn and reset.
+  private indexLayout() {
+    this.assignments.clear()
+    for (const action of actions) {
+      this.assignments.set(this.source(action), action)
+      this.assignments.set(pilotMap[action][1], action)
+    }
+    // Precision is a held modifier. These commands still work with Shift.
+    this.assignments.set('key:shift+r', 'Record')
+    this.assignments.set('key:shift+c', 'Controls')
   }
   save() {
     try {
@@ -68,9 +81,10 @@ export class PilotControls {
     this.clear()
     this.learning = a
     this.device.learn = id => {
-      const old = actions.find(key => this.source(key) === id)
+      const old = this.assignments.get(id)
       if (old) this.layout.set(old, this.source(a))
       this.layout.set(a, id)
+      this.indexLayout()
       this.clear()
       this.save()
     }
@@ -78,6 +92,7 @@ export class PilotControls {
   reset() {
     this.clear()
     this.layout.clear()
+    this.indexLayout()
     this.zone = 0
     this.lag = 120
     this.curve = 'Late'
@@ -93,9 +108,8 @@ export class PilotControls {
     this.velocity = neutral()
   }
   press(e: KeyboardEvent, fire: (action: PilotAction) => void) {
-    // Precision is a held pilot modifier. Shift+R still operates Record.
-    const key = keySource(e)?.replace('key:shift+', 'key:')
-    const action = actions.find(a => pilotMap[a][1] === key)
+    const key = keySource(e)
+    const action = key && this.assignments.get(key)
     if (!action) return false
     // A short tap may begin and end before the next animation frame.
     this.device.press(e)

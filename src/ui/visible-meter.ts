@@ -17,6 +17,12 @@ function poll(tick: () => void, delay: number) {
  * Stop polling on collapse, scroll out of view, tab hide or disconnect. */
 export class VisibleMeter implements ReactiveController {
   private unwatch: (() => void) | undefined
+  /** Paint the most recent frame when a hidden client has skipped updates. */
+  private deferred = false
+  deferUntilShown() {
+    this.deferred = true
+    return false
+  }
   private visible = false
   private timer: (() => void) | undefined
   private cadence = 0
@@ -53,6 +59,10 @@ export class VisibleMeter implements ReactiveController {
     this.sync()
   }
   private readonly sync = () => {
+    if (this.deferred && this.shown) {
+      this.deferred = false
+      this.host.requestUpdate()
+    }
     const running = this.shown && this.active()
     // Only slow a background readout whose face is mostly covered by
     // another pane. Direct input, audio and the scene use their own clocks.

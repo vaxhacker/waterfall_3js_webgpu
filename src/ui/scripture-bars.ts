@@ -41,7 +41,9 @@ export class ScriptureBars extends LitElement {
 
   constructor() {
     super()
-    observeSize(this, ([entry]) => { this.width = Math.round(entry?.contentRect.width ?? 0) - 2 * margin })
+    // The beat count already excludes the margins. Its height stays fixed
+    // when a new width changes the number of rows on the sheet.
+    observeSize(this, ([entry]) => { this.width = Math.round(entry?.contentRect.width ?? 0) }, '.count')
     this.idle = false
     this.word = -1
     this.width = 530

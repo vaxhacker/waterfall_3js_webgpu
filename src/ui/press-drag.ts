@@ -7,7 +7,7 @@ export interface Gesture {
   /** The first movement past the slack. */
   begin?: (() => void) | undefined
   /** Distance from the start in CSS pixels, right and down. */
-  move(across: number, down: number): void
+  move(across: number, down: number, event: PointerEvent): void
   end?: (() => void) | undefined
   /** Escape, or a pointer the browser took away during a drag. Put the
    * start back. `end` follows. Without it, a taken pointer keeps the value. */
@@ -58,7 +58,7 @@ export class PressDrag {
     grab.down += dy * scale
     grab.x = event.clientX
     grab.y = event.clientY
-    grab.gesture.move(grab.across, grab.down)
+    grab.gesture.move(grab.across, grab.down, event)
   }
   readonly end = (event: PointerEvent) => {
     const { grab } = this

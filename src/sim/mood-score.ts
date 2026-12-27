@@ -56,8 +56,18 @@ export function moodScore() {
     // original beat offset in Hz and the continuous sweep on either side.
     const step = chordStep(heard, Math.round(12 * Math.log2(s.audioCarrierHz / s.audioRoot)))
     let hz = s.audioRoot * 2 ** (step / 12)
-    if (hz < 45) hz *= 2
-    if (hz > 3600) hz /= 2
+    // At either end of the dial the nearest chord tone can be just
+    // out of range. Choose the next playable tone before folding a
+    // whole octave, which can make a small mood change jump an octave.
+    if (hz < 45 || hz > 3600) {
+      const direction = hz < 45 ? 1 : -1
+      for (let i = 1; i <= 12; i++) {
+        const candidate = step + i * direction
+        if (!(patch.moodChord & bit(candidate))) continue
+        hz = s.audioRoot * 2 ** (candidate / 12)
+        if (hz >= 45 && hz <= 3600) break
+      }
+    }
     heard.audioCarrierHz = hz
     return heard
   }
