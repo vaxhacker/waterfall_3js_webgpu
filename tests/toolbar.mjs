@@ -238,11 +238,12 @@ const tinselFit = bench(async (fixture, page) => {
   await (await import('./tinsel-fit.mjs')).checkTinselFit(fixture, page)
 })
 
-const { checkInstrumentMaster, checkVolumePlayback } = await import('./volume-panel.mjs')
+const { checkInstrumentMaster, checkStreamInstruments, checkVolumePlayback } = await import('./volume-panel.mjs')
 const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
   'master volume during ' + mode, bench((fixture, page) => checkVolumePlayback(fixture, page, mode)),
 ]))
 playback['instrument switches respect master silence'] = bench(checkInstrumentMaster)
+playback['instrument controls follow separate stream volume'] = bench(checkStreamInstruments)
 // Run just the Web Audio regressions with node tests/toolbar.mjs --volume.
 const sharing = process.argv.includes('--volume') ? undefined : await (await import('./sharing-window.mjs')).sharingChecks()
 await runParts(!sharing ? { alone: playback } : {

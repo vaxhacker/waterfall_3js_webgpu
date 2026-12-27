@@ -3744,7 +3744,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       @reset-shot=${this.resetShot}
       @pick-lens=${this.beginLensPick}
       @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
-      @get-audio=${(e: CustomEvent<(c: Lab['audio'], air: Broadcast) => void>) => e.detail(lab.audio, this.broadcast)}
+      @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
+      @get-broadcast=${(e: CustomEvent<(air: Broadcast) => void>) => e.detail(this.broadcast)}
       @tune=${id === 'lisp' ? this.changeByLisp : this.change}
       @map-lfo=${this.mapLFO}
       @route-amount=${this.routeAmount}>

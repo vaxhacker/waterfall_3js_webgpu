@@ -23,6 +23,8 @@ With ON AIR open or live, **hold the speaker button** or focus it and press **�
 - Linking again follows the speakers, including a local mute. The mixer’s master power controls both outputs. Recordings use the speaker mix.
 - These choices last for this visit. Reloading restores linked volume.
 
+**Stream only** means a note can reach the stream while your speakers stay silent. Agate’s clock keeps moving. To stop a part on both outputs, mute its strip. The power switches on WF-33, WF-2080 and PAN•FORD work even at zero speaker volume.
+
 ### While live
 
 The stream runs in the background. Close the ON AIR window, use another tab or minimize the browser, and it goes on. The light beside Apps pulses red while video goes out, turns amber during a restart or a connection problem, and shows a mark if the stream ends unexpectedly. Click it to open ON AIR. With the controls hidden, a small sign with **Stop stream** takes its place.

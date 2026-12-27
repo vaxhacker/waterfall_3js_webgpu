@@ -10,7 +10,7 @@ import './company-seal'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
 import './maker-mark'
-import { monitorStatus } from './monitor-status'
+import { stripStatus } from './monitor-status'
 import { VisibleMeter } from './visible-meter'
 import { layerRows, pageOf, paintWf2080, wfPages, wfScreen, type WfPage } from './wf2080-pages'
 import styles from './styles/wf2080.css'
@@ -105,13 +105,13 @@ export class Wf2080Studio extends InstrumentPanel {
     return voice ? `${voice.state} ${voice.sound} ${voice.bar}` : ''
   }
   /** What keeps the WF-2080 from being heard, or nothing. */
-  private get blocked() { return monitorStatus(this.settings, this.running || this.waking, 'Wf2080', 'Strip') }
+  private get blocked() { return stripStatus(this.settings, this.running || this.waking, 'Wf2080', 'Strip') }
   private get status() {
     const s = this.settings, { blocked } = this
     if (blocked) return blocked === 'Audio off or paused' ? 'Press a sound' : blocked
     if (!s.audioWf2080) return s.routes.audioWf2080 ? 'Volume at zero' : 'Press a sound'
     if (this.heard.startsWith('unavailable')) return 'No sound here'
-    return ''
+    return this.outputs.notice
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)

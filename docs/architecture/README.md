@@ -129,6 +129,8 @@ The master fader reaches [`OutputLevels`](../../src/sim/output-levels.ts) even b
 
 When the crossfader mixes decks with different levels, each studio keeps its own source gain and trim before the shared effects. If this replaces linked attenuation, clear the old shared effects and let the limiter and underwater filter drain before opening the outputs. Keep the departing deck’s trim in place until its port is reused. The instruments and their clocks keep running. A separate stream always uses the original crossfader balance.
 
+An instrument can be on while both outputs are silent. Use [strip status](../../src/ui/monitor-status.ts) for power switches and [PanelOutput](../../src/ui/panel-output.ts) to check whether a manual note can reach the speakers or an independent stream. Watching a panel never starts audio or changes the faders.
+
 Enabling sound starts [`FallsAudio`](../../src/sim/sound.ts). [`SoundMixer`](../../src/sim/sound-morph.ts) can crossfade two [studios](../../src/sim/sound-studio.ts) while recording, instant replay and streaming stay connected to one stereo output. Two scenes with the same sound share one studio, so the music does not restart.
 
 A strip passes its [effects](../../src/sim/insert.ts), balance and sends, then a shared bus, the Master and the crossfader. PAN•FORD is the exception. It has its own road to the crossfader, so nothing may assume that all sound passes the bus.

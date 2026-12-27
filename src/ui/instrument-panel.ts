@@ -6,6 +6,7 @@ import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { VoiceReading } from '../sim/voice'
 import { SettingsPanel, emit } from './fields'
 import { displayValue } from './parameter-help'
+import { PanelOutput } from './panel-output'
 import './preset-picker'
 
 /** An instrument's own switch keeps the volume it turns off, for as long as it stays off. */
@@ -31,6 +32,7 @@ export abstract class InstrumentPanel extends SettingsPanel {
   declare running:boolean
   declare readVoice?:()=>VoiceReading|undefined
   declare beatClock?:()=>number
+  protected readonly outputs = new PanelOutput(this)
   private volume = 0
   /** Forget the kept volume once anything has turned the instrument on. */
   protected followVolume(key: Parameter, volume: number) {

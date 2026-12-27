@@ -4,7 +4,6 @@ import { deviceKeys, isReturn, localPatch, trackName, type TrackId } from '../si
 import type { Settings } from '../sim/settings'
 import { busAudible, mixKey } from '../sim/mixer'
 import './hole-lens'
-import { BroadcastWatch } from './broadcast'
 import { OutputDevice } from './output-device'
 import { returnStatus } from './return-status'
 import style from './styles/blkhole-device.css'
@@ -31,17 +30,6 @@ export class BlkholeDevice extends OutputDevice {
   private reduction: HTMLElement | null = null
   private wet: HTMLElement | null = null
   private status = ''
-  constructor() {
-    super()
-    new BroadcastWatch(this, () => this.running ? this.broadcast : undefined)
-  }
-  // With the faders unlinked a note can go to the stream alone.
-  private get destination() {
-    const air = this.broadcast
-    const split = air?.active && air.streamLevel !== undefined
-    if (this.settings.audioLevel && !(split && air.speakersMuted)) return 'speakers'
-    return split && air.sound && air.streamLevel ? 'stream' : undefined
-  }
   private get keys() {
     return deviceKeys(this.track)
   }
@@ -73,7 +61,7 @@ export class BlkholeDevice extends OutputDevice {
     if (this.wet && this.wet.textContent !== wet) this.wet.textContent = wet
   }
   private get active() {
-    return !!this.running && !this.bypassed && !!this.settings[this.keys.audioHoleMix] && !!this.destination
+    return !!this.running && !this.bypassed && !!this.settings[this.keys.audioHoleMix] && !!this.outputs.destination
   }
   protected override updated() {
     this.reduction = this.renderRoot.querySelector('.reduction')
@@ -86,7 +74,7 @@ export class BlkholeDevice extends OutputDevice {
   private get message() {
     if (this.bypassed) return 'Bypassed'
     if (!this.settings[this.keys.audioHoleMix]) return 'Dry only'
-    if (!this.destination) return this.settings.audioLevel ? 'Outputs muted' : 'Master level 0'
+    if (!this.outputs.destination) return this.outputs.muteReason('Master level 0')
     if (!this.running) return 'Playback stopped'
     const id = this.track, s = this.settings
     if (isReturn(id)) {
@@ -116,7 +104,7 @@ export class BlkholeDevice extends OutputDevice {
   }
   protected override render() {
     const s = this.settings, k = this.keys, root = Math.round(s[k.audioHoleRoot])
-    const message = this.message, streamOnly = message === 'Play a note' && this.destination === 'stream'
+    const message = this.message, streamOnly = message === 'Play a note' && this.outputs.destination === 'stream'
     const gravity = s[k.audioHoleGravity] < 0 ? 'Inverse swell' : 'Forward'
     const sustain = this.held ? 'Freeze · input closed' : this.infinite ?
       (message === 'Play a note' ? 'Infinite · input open' : 'Infinite selected') : ''

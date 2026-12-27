@@ -13,7 +13,7 @@ import { emit } from './events'
 import type { Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
 import './maker-mark'
-import { monitorStatus } from './monitor-status'
+import { stripStatus } from './monitor-status'
 import { openStrip } from './open-strip'
 import styles from './styles/wf33.css'
 import './vector-field'
@@ -95,7 +95,7 @@ export class Wf33Studio extends InstrumentPanel {
   // ── Sounds ────────────────────────────────────────────────────────────
 
   /** What keeps it from being heard, or nothing. */
-  private get blocked() { return monitorStatus(this.settings, this.running || this.waking, 'Wf33', 'Strip') }
+  private get blocked() { return stripStatus(this.settings, this.running || this.waking, 'Wf33', 'Strip') }
   /** Enable this sound at the current master level. Press the lit one to stop. */
   private press(index: number, clicks: number) {
     // The browser can recognize a double click even if a long paint delayed its delivery.
@@ -170,11 +170,12 @@ export class Wf33Studio extends InstrumentPanel {
     const name = wf33Sounds[voice]?.name
     const path = wf33Paths[wf33PathAt(this.settings)]?.name
     const on = this.settings.audioWf33 && !this.blocked
+    const label = !on ? 'Off' : !this.outputs.destination ? 'Muted' : this.outputs.destination === 'stream' ? 'Stream' : path
     return html`<article aria-label="WF-33 vector synthesizer">
       <header>
         <div class="model"><h1>WF-33</h1><p>Dynamic vector synthesis</p></div>
         <div class="display">
-          ${trouble || html`<b>0${voice + 1}</b> ${name} <span>${on ? path : 'Off'}</span>`}
+          ${trouble || html`<b>0${voice + 1}</b> ${name} <span>${label}</span>`}
         </div>
         <maker-mark></maker-mark>
       </header>

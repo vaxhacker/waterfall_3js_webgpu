@@ -34,11 +34,11 @@ export class ApolloStudio extends InstrumentPanel {
   private get status() {
     const s = this.settings
     if (!s.audioApollo) return 'Raise Level to tune in'
-    const blocked = monitorStatus(s, this.running, 'Apollo', 'APOLLO')
+    const blocked = monitorStatus(s, this.running, 'Apollo', 'APOLLO', this.outputs)
     if (blocked) return blocked
     if (this.frame?.status === 'retry') return 'Reel unavailable · retrying'
     if (this.frame?.status === 'gap') return 'Next in ' + Math.ceil(this.frame.wait) + ' s'
-    return this.frame?.status === 'receiving' ? 'Receiving' : 'Tuning…'
+    return this.outputs.notice || (this.frame?.status === 'receiving' ? 'Receiving' : 'Tuning…')
   }
   private get reel() { return this.frame?.reel ?? startingReel(this.settings) }
   private get call() { return this.frame?.call ?? Math.round(this.settings.audioApolloCall) }

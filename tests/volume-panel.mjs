@@ -152,9 +152,16 @@ export async function checkInstrumentMaster(fixture) {
       panel.running = true
       const patch = {}
       panel.addEventListener('tune', event => Object.assign(patch, event.detail))
-      if (bus === 'PanFord') panel.power()
-      else panel.press(1, 1)
-      results.push({ tag, level: patch.audioLevel ?? settings.audioLevel, voice: patch[key], mute: patch[mute], dry: patch[dry] })
+      const press = () => {
+        panel.startedAt = -Infinity // Two separate gestures outside the double-click guard.
+        if (bus === 'PanFord') panel.power()
+        else panel.press(1, 1)
+        panel.settings = { ...panel.settings, ...patch }
+      }
+      press()
+      const state = { tag, level: panel.settings.audioLevel, voice: patch[key], mute: patch[mute], dry: patch[dry] }
+      press()
+      results.push({ ...state, off: panel.settings[key], after: panel.settings.audioLevel })
     }
     return results
   })
@@ -162,5 +169,71 @@ export async function checkInstrumentMaster(fixture) {
     const detail = JSON.stringify(results)
     assert.ok(state.voice > 0 && state.mute === 0 && state.dry === 0, detail)
     assert.equal(state.level, 0, detail)
+    assert.equal(state.off, 0, detail)
+    assert.equal(state.after, 0, detail)
+  }
+}
+
+/** An open stream and the local speaker can hear different things. Use
+ * the live controls without starting a stream or requesting any input. */
+export async function checkStreamInstruments(fixture) {
+  const reports = await fixture.evaluate(async el => {
+    const reports = []
+    const air = Object.assign(new EventTarget(), { active: false, sound: true, streamLevel: 45 })
+    for (const [tag, bus, key, button] of [
+      ['wind-drone', 'Didgeridoo', 'audioDidgeridoo', '.accent'],
+      ['sankyoku-studio', 'Sankyoku', 'audioSankyoku', '[data-string="0"]'],
+      ['scripture-studio', 'Scripture', 'audioScripture', '.play'],
+      ['pan-ford-studio', 'PanFord', 'audioPanFord', '.trigger'],
+      ['rhythm-studio', 'Rings', 'audioEuclid'],
+    ]) {
+      const panel = document.createElement(tag)
+      const mute = 'audioMix' + bus + 'Mute'
+      panel.settings = { ...el.lab.settings, [key]: 30, audioSankyokuKotoMix: 80,
+        audioLevel: 0, [mute]: 0, ['audioMix' + bus + 'Dry']: 0 }
+      panel.running = true
+      panel.beatClock = () => 5
+      panel.pins = []
+      let notes = 0
+      panel.addEventListener('get-broadcast', e => e.detail(air))
+      panel.addEventListener('instrument-note', () => notes++)
+      document.body.append(panel)
+      const play = async patch => {
+        Object.assign(air, patch).dispatchEvent(new Event('change'))
+        await panel.updateComplete
+        if (!button) return panel.shadowRoot.querySelector('.status').textContent
+        const before = notes
+        panel.shadowRoot.querySelector(button).click()
+        return notes - before
+      }
+      try {
+        const preview = await play({ active: false, streamLevel: 45, speakersMuted: false })
+        const live = await play({ active: true })
+        const label = panel.shadowRoot.textContent.includes('Stream only')
+        const silent = await play({ streamLevel: 0 })
+        panel.settings = { ...panel.settings, audioLevel: 60 }
+        const localOff = await play({ speakersMuted: true })
+        const remote = await play({ streamLevel: 45 })
+        panel.settings = { ...panel.settings, [mute]: 1 }
+        const blocked = await play({})
+        panel.settings = { ...panel.settings, [mute]: 0 }
+        panel.running = false
+        const paused = await play({})
+        reports.push({ bus, preview, live, label, silent, localOff, remote, blocked, paused })
+      } finally {
+        panel.remove()
+      }
+    }
+    return reports
+  })
+  for (const { bus, ...r } of reports) {
+    if (bus === 'Rings') {
+      assert.equal(r.live, 'Stream only')
+      assert.equal(r.remote, 'Stream only')
+      assert.equal(r.blocked, 'Rings muted')
+      assert.equal(r.paused, 'Audio off or paused')
+    } else assert.deepEqual(r, {
+      preview: 0, live: 1, label: true, silent: 0, localOff: 0, remote: 1, blocked: 0, paused: 0,
+    }, bus)
   }
 }

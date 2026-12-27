@@ -13,7 +13,8 @@ export async function checkHole(page) {
     panel.track = 'Master'
     panel.pins = []
     const air = Object.assign(new EventTarget(), { active: false, sound: true })
-    panel.addEventListener('get-audio', event => event.detail(undefined, air))
+    panel.testAir = air
+    panel.addEventListener('get-broadcast', event => event.detail(air))
     panel.style.width = '890px'
     const tune = patch => { panel.settings = panel.base = { ...panel.base, ...patch } }
     panel.addEventListener('tune', e => tune(e.detail))
@@ -222,7 +223,7 @@ async function checkLive(face, page) {
     // The shared processor is still live when only the speaker fader
     // reaches zero. Changes to ON AIR need no further instrument edit.
     const route = patch => face.evaluate(async (el, patch) => {
-      Object.assign(el.broadcast, patch).dispatchEvent(new Event('change'))
+      Object.assign(el.testAir, patch).dispatchEvent(new Event('change'))
       await el.updateComplete
     }, patch)
     await route({ active: true, streamLevel: 45, speakersMuted: true })
