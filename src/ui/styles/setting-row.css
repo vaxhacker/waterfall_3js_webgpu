@@ -62,3 +62,19 @@ b {
     padding-inline: 14px;
   }
 }
+
+.reason {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding-inline-start: 8px;
+  border-inline-start: 2px solid var(--aqua);
+}
+.reason button {
+  min-height: 28px;
+  padding-inline: 7px;
+  border: var(--ui-stroke);
+  color: var(--aqua);
+  font-size: var(--ui-detail);
+}

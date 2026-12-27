@@ -7,6 +7,8 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
+      export { guidance } from './src/ui/setting-guidance'
+      export { readRecent } from './src/ui/recent-settings'
       export { legacyColorKey } from './src/sim/material-edits'
       export { applyPatch, sceneRecipe } from './src/sim/recipe'
       export { controls, defaults, preset, presets } from './src/sim/settings'
@@ -183,7 +185,7 @@ test('one tree holds the branches and every folder, down to each setting', () =>
     scene: ['flow', 'bankStart'], changed: ['bankStart'], favorites: ['bloom', 'bankStart'],
     tags: [{ name: 'Night › shoot #1', keys: ['bankStart', 'wind'] }, { name: 'night', keys: ['flow'] }],
   }))
-  assert.deepEqual(nodes.map((node) => node.label), ['This scene', 'Changed', 'Favorites', 'Tags', ...places, 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
+  assert.deepEqual(nodes.map((node) => node.label), ['This scene', 'Changed', 'Favorites', 'Tags', 'Recent', ...places, 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
   assert.deepEqual(nodes.slice(0, 4).map((node) => node.count), [2, 1, 2, 2])
   const held = new m.ExplorerTree().nodes(explore(base, { changed: ['bankStart', 'flow'], restored: new Set(['bankStart']) }))[1]
   assert.deepEqual([held.count, m.fieldsIn(held).length], [1, 2], 'a row that waits to go is not counted')
@@ -545,4 +547,18 @@ test('reopening Explorer within a frame leaves a single focus check and closing 
     focus.hostDisconnected()
     assert.equal(frames.size, 0)
   }
+})
+
+test('recent controls are bounded, known, unique and safe to read after storage damage', () => {
+  assert.deepEqual(m.readRecent('{'), { depth: 20, keys: [] })
+  assert.deepEqual(m.readRecent(JSON.stringify({ keys: ['rain', 'rain', null, 'wind', 'gone'] })), { depth: 20, keys: ['rain', 'wind'] })
+  assert.equal(m.readRecent(JSON.stringify({ depth: 10, keys: settings })).keys.length, 10)
+})
+
+test('guidance follows the real prerequisite and respects a mapped control', () => {
+  assert.equal(m.guidance('rain', defaults).focus, 'weather')
+  assert.equal(m.guidance('rain', { ...defaults, weather: 'Rain' }), undefined)
+  assert.equal(m.guidance('foamLife', { ...defaults, foam: 0 }).focus, 'foam')
+  assert.equal(m.guidance('palmHeight', { ...defaults, palms: 0 }).focus, 'palms')
+  assert.equal(m.guidance('palmHeight', { ...defaults, palms: 0, routes: { palms: 1 } }), undefined)
 })

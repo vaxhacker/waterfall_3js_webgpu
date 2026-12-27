@@ -14,6 +14,10 @@ Explorer opens where you left it, with the same folder, open branches and column
 
 **Search** covers every setting. The tree shows how many matches each folder has. Choose a folder to see only its matches, and **All results** to see the rest again.
 
+**Recent** remembers the last 20 distinct controls you adjusted on this device across scenes. Choose 10, 20, 50 or 100, remove one row or clear the list. Its order holds while you edit there. A tour or automation playing does not fill the list.
+
+An **Inactive** note under a control points to the setting it needs. For example, search for **rain intensity** on a clear day and choose **Show Weather**. You can prepare the intensity before choosing Rain. Following the hint leaves the scene alone.
+
 **Favorites** holds the settings you pin in any window. Select a setting to add tags with the button beside it. Everything else about tags is in the **Tags** folder: filter by any combination of them, or choose **Rename or delete**. A tag under a setting leads to its folder. The browser stores tags by setting key, so they follow a setting when it moves. Removing the last use of a tag also clears that filter. Arrow keys stay inside Explorer while its controls have focus.
 
 **Macros** lists only the sliders connected to settings in this scene. Press **K** to edit the connections in Scene macros. An empty slot keeps its name and shows **Assign slider…**. Choose a setting to restore the fader and its saved pins and tags.

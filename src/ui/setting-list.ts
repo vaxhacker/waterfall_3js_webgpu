@@ -17,6 +17,7 @@ const none: readonly string[] = []
  */
 export class SettingList extends SettingsPanel {
   static override properties: PropertyDeclarations = {
+    recent: { type: Boolean },
     fields: { attribute: false },
     base: { attribute: false },
     tags: { attribute: false },
@@ -26,6 +27,7 @@ export class SettingList extends SettingsPanel {
     selected: {},
   }
   static override styles = [...super.styles, controlStack]
+  declare recent: boolean
   declare fields: readonly Field[]
   declare base?: Settings
   declare tags: ReadonlyMap<string, readonly string[]>
@@ -42,6 +44,7 @@ export class SettingList extends SettingsPanel {
 
   constructor() {
     super()
+    this.recent = false
     this.fields = []
     this.tags = new Map()
     this.changes = new Map()
@@ -70,7 +73,7 @@ export class SettingList extends SettingsPanel {
   protected override render() {
     const { settings, base, pins, changes, located } = this
     return html`${repeat(this.rows.visible(this.shown), (key) => key, (key) => html`<setting-row
-        .field=${key} .path=${located ? pathFor(key) : inspectorPath(key, settings.riverLinked, settings.riverEnabled)} .located=${located}
+        .recent=${this.recent} .base=${base} .field=${key} .path=${located ? pathFor(key) : inspectorPath(key, settings.riverLinked, settings.riverEnabled)} .located=${located}
         .inactive=${base && inactiveSetting(base, key)} .settings=${settings} .pins=${pins} .tags=${this.tags.get(key) ?? none} .change=${changes.get(key)}
         .selected=${key === this.selected}></setting-row>`)}
       ${this.rows.tail()}`

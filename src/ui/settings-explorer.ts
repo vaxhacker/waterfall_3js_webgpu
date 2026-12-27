@@ -23,6 +23,7 @@ import { KeepScroll } from './keep-scroll'
 import { namesMix } from './mix-controls'
 import { pathFor } from './paths'
 import { PinController } from './pins'
+import { depths, recentSettings } from './recent-settings'
 import { recipeKeys } from './recipe-keys'
 import { revealSetting } from './reveal'
 import type { SearchField } from './search-field'
@@ -234,12 +235,27 @@ export class SettingsExplorer extends SettingsPanel {
     return root
   }
 
+  private recent = recentSettings.read()
+  private readonly refreshRecent = () => {
+    const next = recentSettings.read()
+    if (this.current.startsWith(branches.recent)) {
+      const frozen = this.recent.keys.filter(k => next.keys.includes(k))
+      next.keys = [...frozen, ...next.keys.filter(k => !frozen.includes(k))]
+    }
+    this.recent = next
+    this.requestUpdate()
+  }
   override connectedCallback() {
+    recentSettings.addEventListener('change', this.refreshRecent)
+    window.addEventListener('storage', this.refreshRecent)
+    this.recent = recentSettings.read()
     super.connectedCallback()
     // Know the layout before drawing it for the first time.
     this.width ||= this.clientWidth
   }
   override disconnectedCallback() {
+    recentSettings.removeEventListener('change', this.refreshRecent)
+    window.removeEventListener('storage', this.refreshRecent)
     clearTimeout(this.later)
     clearTimeout(this.waiting)
     this.waiting = undefined
@@ -330,7 +346,12 @@ export class SettingsExplorer extends SettingsPanel {
       const next = this.tree
       const scrolled = next?.closest('.scroll')
       if (this.current !== place.current) await next?.showNode(this.current)
-      else if (scrolled && place.anchor) await next?.restore(scrolled, place.anchor)
+      else if (scrolled && place.anchor) {
+        // The one-column “All controls together” row becomes its parent
+        // folder when the controls move to a separate pane.
+        const { id, top } = place.anchor
+        await next?.restore(scrolled, { id: shape !== 'one' && id.endsWith('#') ? id.slice(0, -1) : id, top })
+      }
     })
   }
   /** Work out the branches, where we are in them, and what to list. */
@@ -353,7 +374,7 @@ export class SettingsExplorer extends SettingsPanel {
     const tags = this.ownTags()
     this.arranged = base
     this.all = this.model.nodes({ base, ...this.held, restored: new Set(this.held.changed.filter((key) => !this.changes.has(key))),
-      favorites: this.favorites, tags, whole: this.shape === 'one' })
+      recent: this.recent.keys, favorites: this.favorites, tags, whole: this.shape === 'one' })
     const matches = this.results()
     this.nodes = matches ? pruned(this.all, new Set(matches), base, this.asksForMix ? mixFolder : undefined) : this.all
     const trail = trailTo(this.all, this.current)
@@ -521,6 +542,7 @@ export class SettingsExplorer extends SettingsPanel {
   }
   /** Go to a row, with the way to it open. */
   private go(id: string) {
+    if (this.current.startsWith(branches.recent) && !id.startsWith(branches.recent)) this.recent = recentSettings.read()
     this.current = id
     this.open = new Set([...this.open, ...trailTo(this.all, id).slice(0, -1).map((node) => node.id)])
     this.remember()
@@ -707,6 +729,11 @@ export class SettingsExplorer extends SettingsPanel {
     const at = this.trail.at(-1)?.id
     if (this.picked.size || at === branches.tags)
       return html`${this.shelf()}${this.picked.size ? say(`${counted(list.length)} with the chosen tags`) : nothing}`
+    if (at === branches.recent) return html`<div class="changed">
+      ${say(list.length ? 'Edited on this device' : 'Adjust a control to see it here.')}
+      <select aria-label="Recent settings limit" @change=${(e: Event) => recentSettings.trim(Number((e.target as HTMLSelectElement).value))}>
+        ${depths.map(n => html`<option ?selected=${this.recent.depth === n}>${n}</option>`)}</select>
+      <button class="all" ?disabled=${!list.length} @click=${() => recentSettings.remove()}>Clear</button></div>`
     if (at === branches.favorites) return say(list.length ? 'Pinned settings' : 'Pin a setting anywhere to keep it here.')
     if (at !== branches.changed) return say(counted(list.length))
     const loaded = scene ? `${scene} loaded` : 'the scene loaded'
@@ -723,7 +750,7 @@ export class SettingsExplorer extends SettingsPanel {
     const changed = !searching && current.startsWith(branches.changed)
     // A key gives each list its own rows and its own length.
     return html`${this.heading(list)}${keyed(query.trim() ? 'search' : [searching || this.trail.at(-1)?.id, this.loads, ...this.picked].join(), html`<setting-list
-      .fields=${list} .base=${this.base} .settings=${changed ? this.base : this.settings} .pins=${this.pins} .hold=${changed}
+      .recent=${!searching && current.startsWith(branches.recent)} .fields=${list} .base=${this.base} .settings=${changed ? this.base : this.settings} .pins=${this.pins} .hold=${changed}
       .tags=${tagged.tags.entries} .changes=${this.changes} .selected=${this.chosen}></setting-list>`)}`
   }
   private content() {
@@ -743,7 +770,7 @@ export class SettingsExplorer extends SettingsPanel {
     if (!field) return nothing
     const inactive = inactiveSetting(base, field)
     return html`<div slot=${id}>
-      <setting-row unnamed .located=${inactive !== 'insert'} .field=${field} .path=${pathFor(field)} .inactive=${inactive}
+      <setting-row unnamed .recent=${id.startsWith(branches.recent)} .base=${base} .located=${inactive !== 'insert'} .field=${field} .path=${pathFor(field)} .inactive=${inactive}
         .settings=${settings} .pins=${pins} .tags=${this.tagged.tags.of(field)} .change=${changes.get(field)}
         .selected=${field === this.chosen}></setting-row>
       <button class="more" aria-label=${`Details of ${settingLabel(field)}`} @click=${() => { this.chosen = this.opened = field }}>Details</button>
@@ -774,7 +801,7 @@ export class SettingsExplorer extends SettingsPanel {
         <button data-tip="Close every folder in the tree." ?disabled=${!this.open.size} @click=${() => this.spread(false)}>Collapse all</button>
       </div>
       ${one && place && isBranch(place.id) && !place.count ? html`<div class="note">${this.heading(empty)}</div>`
-        : one && (place?.id === branches.changed || place?.id === branches.tags) ? html`<div class="note">${this.heading(fieldsIn(place))}</div>` : nothing}
+        : one && (place?.id === branches.changed || place?.id === branches.recent || place?.id === branches.tags) ? html`<div class="note">${this.heading(fieldsIn(place))}</div>` : nothing}
       <div class="scroll" @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}>
         ${nodes.length ? html`<tree-view label="Settings" ?picks=${!one} .nodes=${nodes} .expanded=${this.open} .selected=${this.searching && !this.scoped ? '' : this.current}
           .symbol=${nodeIcon} .detail=${this.detail} .action=${this.jump} @act-node=${this.jumpRow} @toggle-node=${this.openRow} @choose-node=${this.chooseRow}>

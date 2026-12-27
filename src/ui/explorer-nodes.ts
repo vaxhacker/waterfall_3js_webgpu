@@ -27,7 +27,7 @@ export interface ExplorerNode extends TreeNode {
 }
 /** What people collect, above the folders. The marks keep these ids apart
  * from the names of folders. */
-export const branches = { scene: '~scene', changed: '~changed', favorites: '~favorites', tags: '~tags' } as const
+export const branches = { scene: '~scene', changed: '~changed', favorites: '~favorites', tags: '~tags', recent: '~recent' } as const
 export interface TagBranch {
   readonly name: string
   readonly keys: readonly Field[]
@@ -150,6 +150,7 @@ export interface ExplorerInput {
   readonly changed: readonly Field[]
   /** Settings in `changed` that are back at their loaded values. */
   readonly restored?: ReadonlySet<Field>
+  readonly recent?: readonly Field[]
   readonly favorites: readonly Field[]
   readonly tags: readonly TagBranch[]
   /** Give each folder a row with all its controls, for a view that has no
@@ -186,7 +187,7 @@ export class ExplorerTree {
     this.made.set(id, { from, node })
     return node
   }
-  nodes({ base, scene, changed, restored = none, favorites, tags, whole }: ExplorerInput): readonly ExplorerNode[] {
+  nodes({ base, scene, changed, restored = none, recent = [], favorites, tags, whole }: ExplorerInput): readonly ExplorerNode[] {
     const folders = this.folders(base)
     // Folders are new objects when a macro or an effect comes or goes.
     const named = folders.find(({ id }) => id === 'Macros')
@@ -197,6 +198,7 @@ export class ExplorerTree {
       this.keep(branches.tags, [named, ...tags.flatMap(({ name, keys }) => [name, ...keys])], () => ({
         id: branches.tags, label: 'Tags', count: tags.length, children: tags.map(({ name, keys }) => listed(tagId(name), name, keys, base)),
       })),
+      this.keep(branches.recent, [named, ...recent], () => listed(branches.recent, 'Recent', recent, base)),
       ...folders.map((folder) => this.keep(folder.id, [folder, whole], () => new FolderNode(folder, base, whole))),
     ]
     if (next.length !== this.current.length || next.some((node, i) => node !== this.current[i])) this.current = next

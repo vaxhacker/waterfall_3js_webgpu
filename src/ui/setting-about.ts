@@ -2,6 +2,7 @@ import { html, nothing, type PropertyDeclarations } from 'lit'
 import { isMacro } from '../sim/macro-dials'
 import { macroLabel } from '../sim/macros'
 import { defaults, type Parameter, type Settings } from '../sim/settings'
+import { guidanceLink } from './setting-guidance'
 import { advice } from './advice'
 import { isChoice, isSwitch, isText, settingLabel } from './catalog'
 import { emit, SettingsPanel, type Field, type FlowSlider } from './fields'
@@ -93,6 +94,8 @@ export class SettingAbout extends SettingsPanel {
       <header><h3 tabindex="-1">${label}</h3>${isChoice(field) || isSwitch(field) ? nothing : this.pin(field, label)}</header>
       ${settingPlace(field, base).window === 'explorer' ? nothing : html`<setting-jump .field=${field} .scene=${base} .label=${label}></setting-jump>`}
       <p>${advice[field]}</p>
+      ${guidanceLink(this, field, base)}
+      ${movers.length ? html`<small>${movers.some(m => m.kind !== 'macro') ? 'Automated' : 'Controlled elsewhere'} · ${movers.map(m => m.name).join(', ')}</small>` : nothing}
       ${this.editor()}
       <dl><dt>This scene</dt><dd>${displayValue(field, origin[field])}</dd>
         <dt>Default</dt><dd>${displayValue(field, defaults[field])}</dd></dl>
