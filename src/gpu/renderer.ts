@@ -39,7 +39,7 @@ import type { GradePreview } from '../sim/zones'
 import { bambooRun, softBamboo } from './bamboo'
 import { drawBankVertices, drawGaps } from './bank-draw'
 import { BankLightmap } from './bank-lightmap'
-import { BankView, bankFill } from './bank-visibility'
+import { BankView } from './bank-visibility'
 import { bareBranches } from './branch-draw'
 import { landscapes } from './cache'
 import { Caustics, sunlightSide } from './caustics'
@@ -100,7 +100,6 @@ import { RenderTargets, shadowMap, shadowSide, solidDepth } from './render-targe
 import { allocateTogether, ResourceGroup } from './resources'
 import { RockSlide } from './rock-slide'
 import { RockSpray } from './rock-spray'
-import { linearProjection } from './scan-visibility'
 import {
   type BindingContext,
   bindGroup,
@@ -122,8 +121,8 @@ import { encodeSky, GalaxyArrival } from './static-sky'
 import { SpherePass } from './suspended'
 import type { TankMonitor } from './tank-monitor'
 import { TerrainBuffers } from './terrain-buffers'
+import { prepareTerrain } from './terrain-draw'
 import { RenderTimer } from './timer'
-import { treeRootProp } from './tree-root-draw'
 import { FLOAT } from './vertex-layouts'
 import { WaterLook } from './water-look'
 import { WetFilm } from './wet-patterns'
@@ -1393,7 +1392,6 @@ export class Renderer {
     // The raised short run is the bed for Lip Designer's rocks. Without
     // those rocks it protrudes above the original cliff and casts a band.
     const shortRun = lipStones?.any ? lipRun(s) : 0
-    const stone = () => (this.flooded ? p.floodPlacedStone : p.placedStone)
     const slide = shows(
       'rock slide',
       !!this.slideKey,
@@ -1404,11 +1402,6 @@ export class Renderer {
     // Its rock keeps the pass of a flood until the dry one is there.
     const dry = shows('dry slide', !slide || !this.flooded, `${this.own}`)
     slide?.update(riverFlow(s), sim.time)
-    const drawSlide = (pass: GPURenderPassEncoder, variant: Variant) => {
-      if (!slide) return
-      pass.setBindGroup(1, this.assets.bankPass())
-      slide.drawStone(pass, variant(p.bank(dry ? 'slideStone' : 'floodSlideStone', this.own)))
-    }
     // Reuse the existing fractional spray and sheet attachments. No
     // duplicate material pass, and no extra targets for ordinary morphs.
     const wetReveal = !!mix?.shape.waterReveal && Math.abs(mix.progress) > 0 && Math.abs(mix.progress) < 1
@@ -1837,6 +1830,19 @@ export class Renderer {
       miniature: this.miniature,
       wait,
     })
+    const ground = {
+      stone: this.stone,
+      architecture: this.architecture,
+      hemp: this.hemp,
+      count,
+      density,
+      field: this.field,
+      stones: this.stones,
+      slide,
+      lipStones,
+      treeRoots,
+      iceCone,
+    }
     if (bindings.scan) {
       this.shadows.encode(cmd, this.shadow, bindings.scan, {
         s,
@@ -1849,15 +1855,7 @@ export class Renderer {
         light,
         grain,
         shaded,
-        stone: this.stone,
-        architecture: this.architecture,
-        hemp: this.hemp,
-        count,
-        density,
-        field: this.field,
-        stones: this.stones,
-        slide,
-        lipStones,
+        ...ground,
         detailed: stream?.detailed,
         displacement: cinema?.displacement,
         reliefLayers,
@@ -1868,8 +1866,6 @@ export class Renderer {
         single,
         fans,
         branches: !!branches,
-        treeRoots,
-        iceCone,
         ...visibleScenery,
       })
     }
@@ -2005,6 +2001,24 @@ export class Renderer {
       drawGrid(pass)
     }
 
+    const terrain = prepareTerrain(this.assets, ground, {
+      s,
+      camera,
+      quality: q,
+      miniature: this.miniature,
+      geometry,
+      solidCount: this.counts[0],
+      banks: this.banks,
+      parts: this.own,
+      scanned,
+      flooded: this.flooded,
+      drySlide: dry,
+      parted,
+      mirrorScans,
+      drawBanks: this.drawBanks.bind(this),
+      floor: floor ? drawFloor : undefined,
+    })
+
     // Render the off-camera environment from the liquid group itself.
     // Keep the reflective forms out of their own probe.
     if (!local) {
@@ -2019,24 +2033,7 @@ export class Renderer {
         this.frameData,
         m,
         (pass, vp, face) => {
-          pass.setVertexBuffer(0, this.stone)
-          // Leave the two camera caches intact while the probe rotates.
-          const slot = 2 + face
-          this.banks[slot] ??= new BankView(true)
-          const hidden = this.banks[slot].project(this.architecture.bounds, s, vp)
-          this.drawBanks(pass, count, density, false, base, hidden)
-          const scanPass = base(scanned)
-          this.field.draw(pass, scanPass, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
-          lipStones?.draw(pass, scanPass)
-          if (this.stones?.any) this.stones.draw(pass, stone())
-          drawSlide(pass, ordinary)
-          treeRoots?.draw(pass, () => p.prop(treeRootProp))
-          iceCone?.draw(
-            pass,
-            () => p.icicles,
-            () => p.iceGround,
-            () => p.iceShell,
-          )
+          terrain.probe(pass, base, vp, face)
           iceFront?.drawSolid(
             pass,
             () => p.frontIce,
@@ -2095,48 +2092,10 @@ export class Renderer {
         pass.end()
         continue
       }
-      pass.setVertexBuffer(0, this.stone)
       const vp = i && batch && film ? film.reference.vp : camera.vp
-      // The bed and ridge go down before the foreground. Prime their
-      // occluders first, within the geometry budget (reviews/LOW-GPU.md).
-      // The reflection does the same, by its own size.
-      const bank = this.banks[i]
       const pixels = i ? rt.mirror.width * rt.mirror.height : w * h
-      const fill = this.miniature ? 'skip' : bankFill(q, pixels, this.counts[0], camera.camera.fov)
-      const hidden = bank.project(this.architecture.bounds, s, vp, fill === 'foreground')
-      if (fill !== 'skip') this.drawBanks(pass, this.counts[0], density, true, variant, bank.depthGaps)
-      this.drawBanks(pass, count, density, false, variant, hidden)
-      if (floor && !i) drawFloor(pass, variant)
-      const perMeter =
-        (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
-      const detailScale = i ? 0 : geometry.projected
-      const finePixels = linearProjection(s) ? perMeter * detailScale : 0
-      const close = this.stones?.close(camera.camera.position, finePixels, cinema?.rocks)
-      const projected = this.field.project(
-        s,
-        vp,
-        !!i,
-        undefined,
-        finePixels,
-        cinema?.vegetation,
-        cinema?.rocks,
-      )
-      const scanPass = variant(scanned)
-      this.field.draw(pass, scanPass, s.foliage, projected, i ? mirrorScans : 'all')
-      lipStones?.draw(pass, scanPass)
-      if (this.stones?.any) {
-        this.stones.draw(pass, variant(stone()), close)
-        if (parted) this.stones.draw(pass, variant(p.rockWater), close)
-      }
-      drawSlide(pass, variant)
-      treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
-      iceCone?.draw(
-        pass,
-        () => variant(p.icicles),
-        () => variant(p.iceGround),
-        () => variant(p.iceShell),
-      )
-      const plantPixels = perMeter * (detailScale || 1) * (i ? 1 : 1 + 0.5 * (cinema?.vegetation ?? 0))
+      const terrainView = terrain.draw(pass, variant, i, vp, pixels, i ? rt.mirror.height : fullHeight)
+      const { projected, finePixels, perMeter, plantPixels } = terrainView
       const view = i ? 'mirror' : 'camera'
       scenery.draw(pass, variant, view, vp, perMeter, plantPixels)
       iceFront?.drawSolid(
@@ -2156,25 +2115,7 @@ export class Renderer {
         () => variant(p.frontMist),
       )
       christmas?.draw(pass, view, key => variant(p.xmas(key)), true)
-      // Soft edges of moss blend over the stone and the sky behind it.
-      if (moss) {
-        moss.bind(pass, i)
-        for (const plant of moss.plants) {
-          pass.setVertexBuffer(0, this.stone)
-          pass.setPipeline(variant(p.coat(plant, slide ? 'Beside' : 'Bank')))
-          const first = drawGaps(pass, hidden)
-          // Moss has a second layer that lines the gaps between its raised faces.
-          // The mirror is too soft to show them.
-          const layers = plant === 'moss' && !i ? 2 : 1
-          if (first < this.counts[0]) pass.draw(this.counts[0] - first, layers, first)
-          const scan = variant(p.coat(plant, 'Scan'))
-          this.field.draw(pass, scan, false, projected, i ? mirrorScans : 'all')
-          this.stones?.draw(pass, scan, close)
-          treeRoots?.draw(pass, () => variant(p.coat(plant, 'Root')))
-          slide?.drawStone(pass, variant(p.coat(plant, 'Slide')), layers)
-        }
-        if (stands) moss.drawStrands(pass, () => variant(p.mossStrands), i)
-      }
+      if (moss) terrain.coat(pass, terrainView, moss, stands)
       this.assets.props.draw(
         pass,
         s,

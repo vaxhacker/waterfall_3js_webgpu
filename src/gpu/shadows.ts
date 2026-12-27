@@ -7,20 +7,14 @@ import type { Settings } from '../sim/settings'
 import { landingShape } from '../sim/whitewater'
 import { drawBankVertices, drawGaps } from './bank-draw'
 import { fixedBanks } from './bank-visibility'
-import type { Field } from './field'
-import type { IceConeDraw } from './ice-cone'
-import type { LipStones } from './lip-rapids'
-import type { PlacedStones } from './placed-rocks'
-import type { LandscapeData } from './preparation'
 import type { RenderAssets } from './render-assets'
-import type { RockSlide } from './rock-slide'
 import { type BindingContext, bindGroup } from './scene-bindings'
 import type { Scenery } from './scenery-draw'
-import type { TreeRootDraw } from './tree-root-draw'
+import type { GroundMeshes } from './terrain-draw'
 
 /** All cameras see the same scene from the sun. Use the casters actually
  * ready to draw this frame, including while optional pipelines warm up. */
-interface ShadowFrame extends Scenery {
+interface ShadowFrame extends Scenery, GroundMeshes {
   s: Settings
   time: number
   advancing: boolean
@@ -32,15 +26,6 @@ interface ShadowFrame extends Scenery {
   grain: number
   shaded: boolean
 
-  stone: GPUBuffer
-  architecture: LandscapeData['architecture']
-  hemp: LandscapeData['hemp']
-  count: number
-  density: number
-  field: Field
-  stones: PlacedStones | undefined
-  slide: RockSlide | undefined
-  lipStones: LipStones | undefined
   detailed: boolean | undefined
   displacement: number | undefined
   reliefLayers: number
@@ -52,8 +37,6 @@ interface ShadowFrame extends Scenery {
 
   fans: GPUTextureView | undefined
   branches: boolean
-  treeRoots: TreeRootDraw | undefined
-  iceCone: IceConeDraw | undefined
 }
 
 export const plantShadowRate = (s: Settings, miniature: boolean) =>
