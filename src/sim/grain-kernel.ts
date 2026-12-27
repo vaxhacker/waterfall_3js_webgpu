@@ -64,7 +64,9 @@ export function grainKernel(rate: number) {
     while (index < voices.length && voices[index]!.length) index++
     const v = voices[index]
     if (!v) return
-    const span = speed * (length - 1)
+    // The division above can round to an integer whose product is just
+    // past the last sample. Keep the first read inside the captured range.
+    const span = Math.min(available - 1, speed * (length - 1))
     const start = head - available + (available - 1 - span) * note.position
     v.pos = (start + (note.speed < 0 ? span : 0)) % capacity
     v.speed = note.speed
@@ -104,7 +106,7 @@ export function grainKernel(rate: number) {
     frame: number,
     captureL: Float32Array | undefined, captureR: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array,
-    freeze: boolean, historyMs: number, held = 0,
+    freeze: boolean, historyMs: number, held = 0, capturing = true,
   ) {
     const block = outL.length
     history = Math.round(historyMs * rate / 1000)
@@ -114,7 +116,9 @@ export function grainKernel(rate: number) {
     else if (freezeAt === Infinity) freezeAt = written < 0.02 * rate ? history : written
     else if (written < freezeAt) freezeAt = Math.max(written, history)
     const begin = written
-    const count = Math.min(block, freezeAt - begin)
+    // A fresh freeze normally fills the ring. A transport fade must not
+    // record even that first slice of paused input.
+    const count = capturing ? Math.min(block, freezeAt - begin) : 0
     let write = begin % capacity
     for (let i = 0; i < count; i++) {
       left[write] = captureL?.[i] ?? 0

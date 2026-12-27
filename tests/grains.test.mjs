@@ -370,6 +370,16 @@ test('asymmetric windows trim to the selected history and the tuned filter passe
   assert.ok(energy(660) > 20 * energy(330))
 })
 
+test('a forward grain trimmed to an exact fractional pitch stays inside a new freeze', () => {
+  // 2,240 steps barely exceed the 4,799 frames between the two endpoints.
+  const rate = 48000, speed = 4799 / 2240
+  const note = { frame: 8192, length: 4800, speed, position: 0.5, hz: 440 * speed }
+  const wave = i => Math.sin(2 * Math.PI * 440 * i / rate)
+  const { left, right } = render(rate, 0.3, [note], wave, () => true, 100)
+  assert.ok(left.every(Number.isFinite) && right.every(Number.isFinite))
+  assert.ok(peak(left) > 0.5 && peak(right) > 0.5)
+})
+
 test('a reversed grain that ends on the first sample of the ring never reads past its end', () => {
   const water = new Float32Array(128).fill(0.5), l = new Float32Array(128), r = new Float32Array(128)
   for (const rate of [44100, 48000, 96000]) for (const semitones of [-19, -17, -7, -5, 3, 7]) {
