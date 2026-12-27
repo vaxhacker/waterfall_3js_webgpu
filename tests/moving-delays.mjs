@@ -15,7 +15,7 @@ export async function checkMovingDelays(page) {
       const { createInsert, localPatch } = window.moveTest
       const rate = 48000
       const before = ['Drive', 'Dotted'], after = ['Dotted', 'Drive']
-      async function render(moves) {
+      async function render(moves, initial = before, roomMix = 0, predelay = 18) {
         const ctx = new OfflineAudioContext(2, 2 * rate, rate)
         const src = ctx.createBufferSource()
         src.buffer = ctx.createBuffer(2, ctx.length, rate)
@@ -26,20 +26,26 @@ export async function checkMovingDelays(page) {
             if (c === 0 || (t >= .26 && t < .35)) data[i] = .19 * Math.sin(2 * Math.PI * 113 * t)
           }
         }
-        const rack = createInsert(id, src, ctx.destination)
-        async function apply(order) {
+        // Fixed reflections keep the level checks independent of room noise.
+        const gorge = ctx.createBuffer(2, 4096, rate)
+        for (const c of [0, 1]) gorge.getChannelData(c)[480 + 96 * c] = 1
+        const rack = createInsert(id, src, ctx.destination, undefined, undefined, {
+          gorge, rooms: new Map(), read: async () => gorge,
+        })
+        async function apply(order, patch) {
           const frame = { audioTempo: 120, effectChains: { [id]: order }, ...localPatch(id, {
-            audioDottedMix: 100, audioDottedFeedback: 65, audioBurnMix: 80, audioBurnDrive: 12,
+            audioReverbMix: roomMix, audioPredelay: predelay,
+            audioDottedMix: 100, audioDottedFeedback: 65, audioBurnMix: 80, audioBurnDrive: 12, ...patch,
           }) }
           if (id === 'Master') rack.updateMaster(frame, order)
           else rack.update(frame)
           await rack.ready
         }
         try {
-          await apply(before)
+          await apply(initial)
           src.start()
-          const changes = moves.map(([at, order]) => ctx.suspend(at).then(async () => {
-            try { await apply(order) } finally { await ctx.resume() }
+          const changes = moves.map(([at, order, patch]) => ctx.suspend(at).then(async () => {
+            try { await apply(order, patch) } finally { await ctx.resume() }
           }))
           const [buf] = await Promise.all([ctx.startRendering(), ...changes])
           return [buf.getChannelData(0), buf.getChannelData(1)]
@@ -51,10 +57,28 @@ export async function checkMovingDelays(page) {
       const reverse = await render([[.8, after], [.846, before]])
       const peak = (x, a, b) => x.subarray(a * rate, b * rate).reduce((v, s) => Math.max(v, Math.abs(s)), 0)
       const error = x => Math.max(...x.map((ear, c) => peak(ear.map((v, i) => v - original[c][i]), 0, 2)))
+      const room = ['Reverb', 'Dotted'], echo = ['Dotted', 'Reverb']
+      const crossings = []
+      for (const [from, to] of [[echo, room], [room, echo]]) {
+        for (const [mix, predelay] of [[0, 18], [100, 18], [100, 260]]) {
+          const [tone, tail] = await render([[.88, to]], from, mix, predelay)
+          // Both routes must pass the held tone throughout the refill interval.
+          // With the room dry, the other channel contains only the old echo.
+          const levels = Array.from({ length: 20 }, (_, i) => peak(tone, .94 + i * .04, .98 + i * .04))
+          crossings.push({ from, mix, predelay, minimum: Math.min(...levels), tail: peak(tail, 1.01, 1.10) })
+        }
+      }
+      // Bypassing both effects must reach the audible route during warmup.
+      const bypass = { audioDottedBypass: 1, audioReverbBypass: 1 }
+      const [, muted] = await render([[.88, room], [.96, room, bypass]], echo, 100, 260)
       // Channel two stopped at 350 ms. Only a retained second repeat can arrive here.
-      return { tone: peak(moved[0], .95, 1.05), tail: peak(moved[1], 1.01, 1.10),
+      return { crossings, bypass: peak(muted, 1.27, 1.39), tone: peak(moved[0], .95, 1.05), tail: peak(moved[1], 1.01, 1.10),
         undo: error(undo), changed: error(moved), reverse: peak(reverse[0], .97, 1.09) }
     }, id)
+    assert.ok(result.bypass < .001, JSON.stringify({ id, ...result }))
+    for (const crossing of result.crossings) {
+      assert.ok(crossing.minimum > .001 && (crossing.mix || crossing.tail > .01), JSON.stringify({ id, ...crossing }))
+    }
     assert.ok(result.tone > .05 && result.tail > .01 && result.reverse > .05, JSON.stringify({ id, ...result }))
     assert.ok(result.undo < 1e-6 && result.changed > .01, JSON.stringify({ id, ...result }))
   }
