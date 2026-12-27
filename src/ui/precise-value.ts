@@ -150,7 +150,12 @@ export class PreciseValue extends LitElement {
       @compositionstart=${() => { draft.composing = true }}
       @compositionend=${() => { draft.composing = false }}
       @input=${(e: Event) => (e.currentTarget as HTMLInputElement).setCustomValidity('')}
-      @blur=${(e: FocusEvent) => this.finish(draft, e.currentTarget as HTMLInputElement, true)}
+      @blur=${(e: FocusEvent) => {
+        // Chrome can send blur during remove(), just before disconnection.
+        // Let close() retire that draft before deciding whether to commit.
+        const input = e.currentTarget as HTMLInputElement
+        queueMicrotask(() => void this.finish(draft, input, true))
+      }}
       @keydown=${(event: KeyboardEvent) => {
         event.stopPropagation()
         if (event.isComposing || draft.composing || event.keyCode === 229) return
