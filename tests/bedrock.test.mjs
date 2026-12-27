@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { presetIndex, formerScene } from './src/sim/config'
+      export { default as formerSettings } from './src/sim/removed-scenes.json'
       export { landscape } from './src/gpu/landscape'
       export { bedrock } from './src/gpu/bedrock'
       export { presets, preset } from './src/sim/settings'
@@ -17,7 +20,7 @@ const { outputFiles } = await build({
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-const scene = (name, patch) => ({ ...m.preset(m.presets.findIndex((p) => p.name === name)), ...patch })
+const scene = (name, patch) => ({ ...regressionScene(m, name), ...patch })
 
 /** The arch is the only cut stone, material 6, in these scenes. */
 function stone(s, compact = false, preview = false) {
@@ -144,7 +147,9 @@ test('the sky under the arch is as wide and high as between the boulders it repl
   // Fine enough that one row of the smallest window is under 5 % of it.
   const W = 960, H = 540, small = []
   let seen = 0
-  for (const { name, options } of m.presets) {
+  // Existing links to retired arches still open with their original framing.
+  const former = Object.entries(m.formerSettings).map(([name, options]) => ({ name, options }))
+  for (const { name, options } of [...m.presets, ...former]) {
     if (options.region !== 'Sea arch') continue
     // A forge still builds the arch from boulders. They come before its own stone.
     const s = scene(name, { foliage: 0 }), { vertices, solidCount } = m.landscape({ ...s, oreForge: 1e-9 })

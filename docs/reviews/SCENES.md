@@ -367,7 +367,7 @@ Look for a connected crest, a clear plunge and a readable pool. The last shots p
 
 Compare the silver highlights across both liquid surfaces and the way the highlights stretch along a viscous pour.
 
-**019 · [Mercury Loop](https://thewaterfall.co/#p=r7tqns)**
+**019 · Mercury Loop**
 
 ![Mercury Loop, 1.1.2 on the left and 1.2 on the right](comparisons/019.webp)
 
@@ -402,19 +402,19 @@ The frozen edges vary in taper and roughness. Nothing but Rings is a deliberate 
 
 ![Ice Cathedral, 1.1.2 on the left and 1.2 on the right](comparisons/007.webp)
 
-**011 · [Sunken Keep](https://thewaterfall.co/#p=1u6papi)**
+**011 · Sunken Keep**
 
 ![Sunken Keep, 1.1.2 on the left and 1.2 on the right](comparisons/011.webp)
 
-**016 · [Saddle of Stars](https://thewaterfall.co/#p=bk0n8i)**
+**016 · Saddle of Stars**
 
 ![Saddle of Stars, 1.1.2 on the left and 1.2 on the right](comparisons/016.webp)
 
-**055 · [Thundersnow](https://thewaterfall.co/#p=4y5cau)**
+**055 · Thundersnow**
 
 ![Thundersnow, 1.1.2 on the left and 1.2 on the right](comparisons/055.webp)
 
-**059 · [Terminal Velocity](https://thewaterfall.co/#p=1aexw38)**
+**059 · Terminal Velocity**
 
 ![Terminal Velocity, 1.1.2 on the left and 1.2 on the right](comparisons/059.webp)
 

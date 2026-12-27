@@ -1,3 +1,4 @@
+import { regressionScene } from './fixtures/scene.mjs'
 // The three uses of the Orrery as pure functions: turn a body on the
 // top-down dial, place it in the sky, run the clock and find events.
 import assert from 'node:assert/strict'
@@ -9,7 +10,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: ['orrery', 'orrery-plan', 'orrery-programs', 'sky-clock', 'sky-state', 'sky-edit', 'settings', 'recipe', 'scene-crop', 'sky-projection', 'modulation', 'macro-dials']
-      .map(name => `export * from './src/sim/${name}'`).join('\n') + `\nexport * from './src/ui/orrery-motion'`,
+      .map(name => `export * from './src/sim/${name}'`).join('\n') + `\nexport * from './src/ui/orrery-motion'
+      export { presetIndex, formerScene } from './src/sim/config'
+      export { default as formerSettings } from './src/sim/removed-scenes.json'`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.bin': 'binary' },
 })
@@ -74,8 +77,10 @@ test('Orbits set off sideways, so no body flips over the zenith or is thrown up 
 
 test('Whatever moves a body by itself is named, and letting go leaves the body where it is set', () => {
   let moved = 0
-  for (const [i, { name }] of m.presets.entries()) {
-    const s = m.preset(i), skies = [3, 4.3, 6.1, 9.7, 16].map(t => m.skyAt(m.modulate(s, t), t).bodies), set = m.skyAt(s, 3).bodies
+  // Include motion in retired skies that can still be opened from a link.
+  const names = [...m.presets.map(p => p.name), ...Object.keys(m.formerSettings)]
+  for (const name of names) {
+    const s = regressionScene(m, name), skies = [3, 4.3, 6.1, 9.7, 16].map(t => m.skyAt(m.modulate(s, t), t).bodies), set = m.skyAt(s, 3).bodies
     for (const id of m.bodyIds) if (skies[0][id].on) for (const of of ['azimuth', 'altitude']) {
       const motion = m.motionOf(s, id, of, 3), note = `${name}: ${id} ${of}`
       if (skies.some(sky => Math.abs(m.wrapDegrees(sky[id][of] - skies[0][id][of])) > .05)) {

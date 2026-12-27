@@ -52,7 +52,7 @@ export async function checkAnalogUI(page) {
     const picker = dial(strip,'Model')
     await picker.click()
     const options = strip.getByRole('option')
-    assert.equal(await options.locator('svg').count(),4)
+    assert.equal(await options.locator('svg').count(),8)
     await options.nth(1).hover()
     await strip.locator('app-preview .screen[inert] polyline').waitFor()
     await page.screenshot({path:'.cache/analog-models.png'})

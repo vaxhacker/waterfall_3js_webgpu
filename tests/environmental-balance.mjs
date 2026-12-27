@@ -7,6 +7,7 @@ import { readFile, mkdir, writeFile, readdir } from 'node:fs/promises'
 // every run. Collect stereo pairs before the channel strips. The master
 // pair also exercises both FX buses, output EQ and listening protection.
 export async function checkBalance() {
+  await mkdir('.cache', { recursive: true })
   if (process.argv.includes('--inputs')) return (await import('./environmental-input.mjs')).checkTabInput()
   if (process.argv.includes('--arrivals')) return (await import('./arrivals.mjs')).checkArrivals()
   const { outputFiles } = await build({
@@ -32,8 +33,12 @@ export async function checkBalance() {
         import { SlideTrack, isBlend } from './src/sim/slides'
         import { cueSettings, TourPlayer, tours } from './src/sim/tours'
         import { transitionDuration } from './src/sim/transition'
-        import { controls, preset, presets } from './src/sim/settings'
-        const named = name => preset(presets.findIndex(x => x.name === name))
+        import { controls, defaults, preset, presets } from './src/sim/settings'
+        import archived from './src/sim/removed-scenes.json'
+        // The Camp at Blue Hour reference mix still uses its original settings.
+        const named = name => Object.hasOwn(archived, name)
+          ? { ...defaults, ...archived[name] }
+          : preset(presets.findIndex(x => x.name === name))
         window.mixes = {
           loopCut, printRate, soundBank,
           SensorPlayback, detectorLanes, controls, presets, preset, mixerBuses, areaResponse, riverFlow, ForgeDrive, audioPresets, named,
@@ -58,11 +63,11 @@ export async function checkBalance() {
       contentType: 'text/html',
       body: '<!doctype html><script type="application/json" id="cascade-audio"></script>',
     }))
-    // Field includes a four-channel Ogg recording. Serve the requested
-    // format so the water fallback cannot stand in for a missing fixture.
-    await page.route(/^https:\/\/cascade\.test\/audio\/(?:apollo|scripture|field)\/[a-z0-9-]+\.(?:mp3|ogg)$/, route => {
-      const path = new URL(route.request().url()).pathname
-      return route.fulfill({ path: `public${path}`, contentType: path.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' })
+    // Optional voices load separately from the embedded WAV map.
+    // The normal fallback (water or radio hiss) can hide a missing fixture.
+    await page.route(/^https:\/\/cascade\.test\/audio\/(?:(?:apollo|scripture|field)\/[a-z0-9-]+\.(?:mp3|ogg)|night-glass\.mp3)$/, route => {
+      const file = new URL(route.request().url()).pathname
+      return route.fulfill({ path: `public${file}`, contentType: file.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' })
     })
     await page.goto('https://cascade.test/')
     const files = {}
@@ -284,7 +289,6 @@ export async function checkBalance() {
       )
       if (name === 'First World.wrl' || name === 'Hidden Sanctuary') console.log(JSON.stringify(report))
     }
-    await mkdir('.cache', { recursive: true })
     await writeFile('.cache/audio-balance.json', JSON.stringify(rows, null, 2))
     for (const [name, row] of Object.entries(rows)) {
       assert.ok(row.master.peak < -4 && row.master.rms > -42 && row.master.rms < -11, name + ' master')
@@ -320,3 +324,5 @@ export async function checkBalance() {
     await browser.close()
   }
 }
+
+if (import.meta.main) await checkBalance()

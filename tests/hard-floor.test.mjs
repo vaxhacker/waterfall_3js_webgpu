@@ -326,3 +326,82 @@ test('the optional opaque floor precedes refraction on paused edits and releases
   }
   assert.equal(device.log.live, 0)
 })
+
+test('scour, transport and deposition conserve solid volume across a saved floor', () => {
+  const sim = sheet(.18)
+  const s = { ...still, floorErosion: 100 }
+  const floor = sim.floor
+  const c = floor.cells
+  const centre = 40 * m.FLOOR_SIDE + 40
+  for (let j = -4; j <= 4; j++)
+    for (let i = -4; i <= 0; i++) c[4 * (centre + j * m.FLOOR_SIDE + i) + 2] = .6
+  const balance = (bed) => {
+    let height = 0
+    for (let k = 0; k < bed.cells.length; k += 4) height += bed.cells[k]
+    assert.ok(Math.abs(height * bed.spacing ** 2 + bed.sediment) < 1e-6)
+  }
+  tick(sim, s, 30)
+  assert.ok(floor.sediment > 0 && c[4 * centre] < 0)
+  balance(floor)
+  assert.ok(floor.clarity(2) < 2)
+  const before = floor.snapshot()
+  for (const [offset, value] of [[14, .5], [18, -1], [18, NaN]]) {
+    const bytes = Buffer.from(before, 'base64')
+    bytes.writeFloatBE(value, 1 + offset)
+    assert.throws(() => m.HardFloor.read(bytes.toString('base64')), /Invalid hard floor/)
+  }
+  const resized = floor.fork()
+  resized.configure({ ...s, basin: s.basin * 1.1 })
+  balance(resized)
+  assert.ok(Math.abs(floor.sediment - resized.sediment) < 1e-6)
+  const copy = sim.forkForPhoto()
+  tick(copy, s, 2)
+  assert.equal(floor.snapshot(), before)
+  assert.notEqual(copy.floor.snapshot(), before)
+  const next = new m.Simulation()
+  const camera = new m.CameraRig()
+  m.restoreScene(m.sceneJSON(s, camera, sim, 0), camera, next)
+  assert.equal(next.floor.snapshot(), before)
+  tick(sim, s, 12)
+  tick(next, s, 12)
+  assert.deepEqual(next.floor.cells, floor.cells)
+  const suspended = floor.sediment
+  for (let k = 0; k < c.length; k += 4) c.fill(0, k+1, k+4)
+  tick(sim, s, 120)
+  assert.ok(floor.sediment < .1 * suspended)
+  assert.ok(c[4 * (centre + 1)] > 0)
+  balance(floor)
+  m.restoreScene(m.sceneJSON(s, camera, sim, 0), camera, next)
+  assert.deepEqual(next.floor.cells, floor.cells)
+})
+
+test('the snow store releases a spring pulse, refreezes and never compounds on resampling', () => {
+  const s = { ...still, hardFloor: false, seasonStrength: 100, seasonLength: 60, flow: 8,
+    floodEnabled: false, freeze: 0, iceGrowth: 0, iceHours: 0 }
+  const winter = m.weatherFrame(s, 0)
+  const spring = m.weatherFrame(winter, 15)
+  const summer = m.weatherFrame(spring, 30)
+  const autumn = m.weatherFrame(summer, 45)
+  assert.ok(winter.freeze > 75 && !summer.freeze && winter.frost > summer.frost)
+  assert.ok(spring.floodBase > summer.floodBase && summer.floodBase > autumn.floodBase)
+  assert.ok(spring.flow > s.flow && Math.abs(spring.flow + autumn.flow - 2*s.flow) < 1e-8)
+  assert.equal(m.weatherFrame(autumn, 60).freeze, winter.freeze)
+  assert.equal(m.renderSettings(s, { time: 15, signalTime: 15 }).flow, spring.flow)
+  assert.equal(s.floodEnabled, false)
+  assert.equal(s.freeze, 0)
+})
+
+test('floating debris travels with the channel and stops spawning at full freeze', () => {
+  const sim = new m.Simulation()
+  const s = { ...still, hardFloor: false, riverEnabled: true, riverLinked: true,
+    riverSpeed: 1, fallDirection: 1, flow: 8, debrisRate: 60 }
+  tick(sim, s, Math.round(1.1 / m.STEP))
+  const crates = () => sim.bodies.filter(b => b.kind === 'Crate')
+  assert.equal(crates().length, 1)
+  const crate = crates()[0]
+  const z = crate.p.z
+  tick(sim, s, 20)
+  assert.ok(crate.p.z > z)
+  tick(sim, { ...s, freeze: 100 }, Math.round(1 / m.STEP))
+  assert.equal(crates().length, 1)
+})

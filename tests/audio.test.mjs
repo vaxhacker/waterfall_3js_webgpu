@@ -4,6 +4,7 @@ import './grains.test.mjs'
 import './audio-lifecycle.test.mjs'
 import './tape.test.mjs'
 import './return-chains.test.mjs'
+import './water-response.test.mjs'
 import './converter.test.mjs'
 import './reverb-tail.test.mjs'
 import { test } from 'node:test'
@@ -299,7 +300,7 @@ test('mixer defaults preserve the full stereo mix and every source belongs to a 
   assert.deepEqual(mixerBuses.map(({ id }) => id), [
     'Falls', 'Field', 'Birds', 'Crickets', 'Grains', 'Drone', 'Choir', 'Bells', 'Metal',
     'Drums', 'Rings', 'Chant', 'Synth', 'Carrier', 'Fire', 'Steel', 'Didgeridoo', 'Spirit', 'Tekher', 'Rainmaker', 'Sankyoku',
-    'Apollo', 'Scripture', 'Brin', 'City', 'Infinity', 'PanFord', 'Wf2080', 'Wf33',
+    'Apollo', 'Scripture', 'Brin', 'City', 'Infinity', 'PanFord', 'Wf2080', 'Wf33', 'LeakyPipe',
   ])
   assert.equal(mixerKeys.length, mixerBuses.length * 14)
   for (const key of mixerKeys) {
@@ -949,7 +950,7 @@ async function testMixer(page, context) {
     assert.equal(await read('audioReturnReverbBypass'),1)
     assert.equal(await read('audioTapeBHeadBypass'),1)
     await visit('Master','Limiter')
-    assert.deepEqual(await order(),['Sound','Tape','EQ','Glue','Converter','Limiter'])
+    assert.deepEqual(await order(),['Dry','Tape','EQ','Glue','Converter','Limiter'])
     await apply('Master limiter','Peak guard')
     assert.equal(await read('audioLimiterCeiling'),-6)
     assert.equal(await read('audioLimiterBypass'),0)
@@ -1360,7 +1361,7 @@ async function testMixer(page, context) {
     await click('LFO B · Chant · Return A send')
     assert.equal((await read('routes')).audioMixChantTapeA, 2)
     await apply('Chant EQ', 'Wide banks')
-    await visit('Master', 'Sound')
+    await visit('Master', 'Dry')
     await click('Undo change')
     assert.equal(await read('audioMixChantMid'), 5)
     assert.equal(await read(key), -3)
@@ -1510,7 +1511,7 @@ async function testMixer(page, context) {
     await visit('Chant', 'EQ')
     await inBank('Chant')
     await layout()
-    await visit('Master', 'Sound')
+    await visit('Master', 'Dry')
     await layout()
     await viewport(720, 450)
     await visit('Tekher', 'Tape')
@@ -1707,11 +1708,22 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const analyser = ctx.createAnalyser()
           audio.output.connect(analyser)
           const samples = new Float32Array(analyser.fftSize)
-          const levels = {}
+          const levels = {}, silenceClocks = {}
           const measure = async (key, duration) => {
+            const wall = performance.now(), clock = ctx.currentTime
+            const lost = ctx.playbackStats?.underrunDuration
             await new Promise((resolve) => setTimeout(resolve, duration))
             analyser.getFloatTimeDomainData(samples)
             levels[key] = Math.max(...samples.map(Math.abs))
+            // Keep wall-clock assertions strict. Record how much of the
+            // fade the device could actually render during the wait.
+            if (['muted solo', 'paused', 'muted'].includes(key)) {
+              silenceClocks[key] = {
+                wallMs: Math.round(performance.now() - wall),
+                audioMs: Math.round((ctx.currentTime - clock) * 1000),
+                lostMs: lost === undefined ? undefined : Math.round((ctx.playbackStats.underrunDuration - lost) * 1000),
+              }
+            }
           }
           // Check actual stereo taps and isolation before any effects ring out.
           const left = {
@@ -2082,6 +2094,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           }
           const decay = [...(await tailAt(44100)), ...(await tailAt(48000))]
           return {
+            silenceClocks,
             levels,
             tones,
             decay,

@@ -27,6 +27,7 @@ export class WorldView extends LivePicture {
     settings: { attribute: false },
     live: { attribute: false, hasChanged: worldChanged },
     picked: {},
+    materials: { type: Boolean },
     running: { type: Boolean },
     readTime: { attribute: false },
     readSails: { attribute: false },
@@ -35,6 +36,7 @@ export class WorldView extends LivePicture {
   declare settings: Settings
   declare live: Settings
   declare picked: ModelId
+  declare materials?: boolean
   declare running?: boolean
   declare readTime?: () => number
   /** How far round the scene's own sails are, in turns. */
@@ -156,6 +158,13 @@ export class WorldView extends LivePicture {
       const corner = [x - wide * .75, y - tall - 20], under = [x - wide * .8, y + 20]
       const places = i ? small ? [under, below, above, right, left] : [corner, above, right, below, left]
         : small ? [corner, above, left, right, below] : [left, right, corner, above, below]
+      // Keep the middle of the Materials preview free for comparing finishes.
+      // On narrow screens the labels need opposite edges to fit.
+      if (this.materials) {
+        const top = [7, 7], far = [width - wide - 9, small ? height - tall - 9 : 7]
+        const belowTop = [width - wide - 9, 7 + tall + 7]
+        places.unshift(i ? far : top, i ? top : far, belowTop)
+      }
       const fit = ([a = 0, b = 0]: readonly number[]) => ({ x: Math.max(7, Math.min(a, width - wide - 9)), y: Math.max(7, Math.min(b, height - tall - 9)), w: wide, h: tall })
       const clear = (box: ReturnType<typeof fit>) => taken.every(other =>
         box.x >= other.x + other.w || other.x >= box.x + box.w || box.y >= other.y + other.h + 4 || other.y >= box.y + box.h + 4)

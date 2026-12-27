@@ -37,6 +37,7 @@ async function bundle() {
       contents: `
       export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap } from './src/gpu/materials'
       export { reliefZoom } from './src/sim/reliefs'
+      export { presetIndex, formerScene } from './src/sim/config'
       export { stocks, demos } from './src/sim/settings'
       export { demoPrograms, juliaPrograms } from './src/sim/post-programs'
       export { blends, syrups } from './src/ui/liquid-programs'

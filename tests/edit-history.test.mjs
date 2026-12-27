@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
@@ -7,6 +8,7 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
+      export { presetIndex, formerScene } from './src/sim/config'
       export { EditHistory, difference, opens } from './src/sim/edit-history'
       export { applyPatch } from './src/sim/recipe'
       export { controls, defaults, preset, presets } from './src/sim/settings'
@@ -209,8 +211,25 @@ test('a history from version 1.6 keeps the falls and the view its scenes had the
   matches(bronze, { ...m.defaults, ...fitted, ...m.formerSettings['The Bronze Meridian'], flow: 9 }, 'a scene that was taken out')
   const flat = { bloomReach: 0, sunRelief: 0, contactShade: 0, localContrast: 0 }
   for (const name of ['The Sunken Forum', 'River Glass', 'The Only Warm Thing']) {
-    assert.ok(preset(named(name)).contactShade, name)
+    assert.ok(regressionScene(m, name).contactShade, name)
     assert.deepEqual(some(kept(name).state(0, preset(0)), flat), flat, name)
+  }
+})
+
+test('whole history visits keep a retired scene’s automatic panel and any custom choice', () => {
+  const display = preset(0)
+  const custom = { wallpaper: 'Graphite', control: 'Slider', label: 'Masking tape' }
+  for (const [scene, { macroLook, ...original }] of Object.entries(m.formerSettings)) {
+    // An automatic panel was never written to the visit. The saved settings
+    // otherwise describe the whole scene, including any changes on arrival.
+    for (const choice of [{}, { macroLook: custom }]) {
+      const root = { scene, loaded: { ...original, flow: 7.25, ...choice }, whole: true }
+      const history = EditHistory.restore({ root, began: 0, count: 0, at: 0, tip: 0 }, [], display)
+      const state = history.state(0, display)
+      assert.deepEqual(state.macroLook, choice.macroLook ?? macroLook, scene)
+      assert.equal(state.flow, 7.25, scene)
+      assert.deepEqual(reopen(history).state(0, display).macroLook, state.macroLook, scene)
+    }
   }
 })
 

@@ -5,7 +5,6 @@ import { noShaderPictures } from './shader-pictures.mjs'
 import { inGroups, runParts } from './side-by-side.mjs'
 import { mkdir } from 'node:fs/promises'
 
-if (process.argv.includes('--background')) await import('./background.mjs')
 // Render the production toolbar with a real player, without initializing
 // WebGPU on each change of viewport. Check both a scene and a long tour.
 const result = await build({
@@ -243,10 +242,15 @@ const clickMapping = bench(checkClickMapping, { hasTouch:true })
 if (process.argv.includes('--sidechain')) {
   await runParts({alone:{clickMapping, mapping:bench(checkInputWindow)}})
 } else {
-const sharing = await (await import('./sharing-window.mjs')).sharingChecks()
-await runParts({
-  // This one listens to sound as it plays.
-  alone: sharing.sound,
+const { checkVolumePlayback } = await import('./volume-panel.mjs')
+const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
+  'master volume during ' + mode, bench((fixture, page) => checkVolumePlayback(fixture, page, mode)),
+]))
+// Run just the Web Audio regressions with node tests/toolbar.mjs --volume.
+const sharing = process.argv.includes('--volume') ? undefined : await (await import('./sharing-window.mjs')).sharingChecks()
+await runParts(!sharing ? { alone: playback } : {
+  // Listen to each live audio graph in isolation.
+  alone: { ...sharing.sound, ...playback },
   sideBySide: {
     ...(!toolsOnly && { ...appWindows, desktop, clickMapping, handoffs, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
     launch, ...sharing.others, header, pullouts, toolFit, previews,

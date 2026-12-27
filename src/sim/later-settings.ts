@@ -2,10 +2,12 @@
  * Settings that came after scenes were being shared, with the values that
  * older links and files get for them.
  */
+import { colorNames } from './color-design'
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
 import { fieldMics } from './field-mic-design'
-import { insertDefaults } from './insert-design'
+import { floorDials } from './hard-floor'
+import { insertDefaults, insertOwners, type Processor } from './insert-design'
 import { mixerDefaults } from './mixer'
 import { sceneryDefaults } from './scenery'
 import { mood } from './mood-design'
@@ -14,6 +16,7 @@ import { scriptureWordsDefaults } from './scripture-words'
 import { groupDefaults } from './setting-groups'
 import { wf2080 } from './wf2080-design'
 import { wf33 } from './wf33-design'
+import { leakyPipe } from './leaky-pipe-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
 /** One strip's own faders, sends, saturation and effects, as they start. */
@@ -24,6 +27,7 @@ function strip<const Id extends string>(id: Id) {
   return Object.fromEntries(own) as Record<Extract<StripKey, `audio${typeof groups[number]}${Id}${string}`>, number>
 }
 
+const { floorErosion, seasonStrength, seasonLength, debrisRate } = floorDials.defaults
 const { bloomReach, sunRelief, contactShade, localContrast } = sceneryDefaults
 /** The depth and glow of 1.8.0. Three scenes that are older use them. */
 export const depthDefaults = { bloomReach, sunRelief, contactShade, localContrast }
@@ -31,6 +35,10 @@ export const depthDefaults = { bloomReach, sunRelief, contactShade, localContras
 // Before standalone foundations, pools kept the banks and galleries
 // cleared only the room. New edits save their chosen landscape.
 export const fittedLandscape = { resortReplace: 0, hallCut: 1 }
+/** Effects that came after scenes were being shared, on every strip. */
+const laterEffects: readonly Processor[] = ['FUMAR0LE', 'AUDIOWARMER', 'Gate', ...colorNames, 'Converter']
+const effects = Object.fromEntries(Object.entries(insertDefaults)
+  .filter(([key]) => laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
 
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
@@ -42,11 +50,20 @@ export const laterDefaults = {
   ...dyeEddyDefaults,
   ...strip('Wf2080'),
   ...strip('Wf33'),
+  ...effects,
+  ...leakyPipe.defaults,
+  ...strip('LeakyPipe'),
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
   ...depthDefaults,
   ...fieldMics.defaults,
   ...mood.defaults,
+  audioDriveOff: 0,
+  audioCutoffOff: 0,
+  audioEchoOff: 0,
+  audioOrbitOff: 0,
   audioNightGlass: 0,
+  audioWaterTone: -1, audioWaterMuteLevel: 0, audioWaterMuteTone: 0,
   ...fittedLandscape,
+  floorErosion, seasonStrength, seasonLength, debrisRate,
 }

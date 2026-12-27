@@ -74,6 +74,34 @@ fn wetEdge(uv:vec2f)->vec3f{
   return vec3f(distance,shift*axis*vec2f(g.screen.y/g.screen.x,1.));
 }
 
+// Follow a short segment through a drifting lattice of suspended grains.
+// Test the closest approach of each mote to the viewing ray. The depth
+// limit keeps them in the water between the lens and the first surface.
+fn suspendedLight(dir:vec3f,path:f32)->f32{
+  if(g.diveGlass.z<=0.||path<.08){return 0.;}
+  // Use the pool's integrated wrinkle displacement. A current change
+  // affects future motion only. The 51,200-cell clock wraps after
+  // exactly 100 periods of this slower, 64-cell lattice.
+  let flow=g.poolPlaces[0].xy/8.;
+  let shift=vec3f(flow.x,-.028*g.eye.w,flow.y);
+  let eye=g.eye.xyz*4.+64.*fract(shift/64.);
+  var light=0.;
+  let reach=min(2.5,path)*4.;
+  for(var i=0;i<10;i++){
+    if(f32(i)>reach){break;}
+    let cell=floor(eye+dir*(f32(i)+.5));
+    let seed=dot(64.*fract(cell/64.),vec3f(11.7,37.8,73.5));
+    let offset=cell+vec3f(hash(seed),hash(seed+18.),hash(seed+55.))-eye;
+    let z=dot(offset,dir);
+    // Half-open depth bins avoid counting the same mote twice.
+    if(z<.3||z>reach||i32(z)!=i){continue;}
+    let radial=length(offset-z*dir);
+    let spread=.012+.002*z;
+    light+=exp(-radial*radial/(spread*spread))*(1.-smoothstep(3.,10.,z));
+  }
+  return light*g.diveGlass.z;
+}
+
 fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
   let samplePoint=passUV(uv);
   let direction=ray(samplePoint);
@@ -92,7 +120,7 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
   let rayLight=vec3f(.045,.063,.065);
   var trans=exp(-path*(absorption*density+rayLight));
   let head=sat(dot(direction,g.sun.xyz));
-  let level=whirlSurface(g.eye.xz).x;
+  let level=g.dive.y;
   let floor=exp(-.22*max(0.,level-g.eye.y));
   var scatter=vec3f(.009,.044,.058)+(.17*g.droplet.w+.094)*pigment;
   if(stainedPool()){
@@ -120,12 +148,16 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
       let offset=poolSwell(crossing).yz;
       let light=fbm(crossing*1.65+offset*1.12+.044*g.eye.w);
       let distanceBelow=max(.0,level-p.y);
-      weight+=smoothstep(.4,.72,light)*exp(-.45*distanceBelow);
+      // Occlude shafts where the refracted beam enters the pool.
+      let atSurface=vec3f(crossing.x,level,crossing.y);
+      let visibility=shadow(atSurface)*(1.-g.ice.x*(1.-sat(g.ice.w)));
+      weight+=visibility*smoothstep(.4,.72,light)*exp(-.45*distanceBelow);
     }
     shafts=weight*(.002+.016*pow(head,10.))*g.river.y*sat(4.*g.sun.y)*
       lightColor()*vec3f(.19,.77,.99)*floor;
     if(stainedPool()){shafts=mix(shafts,stainDeep()*shafts.g*stainClear(.5*max(0.,level-g.eye.y)),stainPool());}
   }
-  let color=c*trans+(1.-trans)*(scatter*light+shafts);
+  let grains=suspendedLight(direction,path)*(.045*skyTint()+.12*head*lightColor())*floor;
+  let color=c*trans+(1.-trans)*(scatter*light+shafts)+grains;
   return mix(c,color,submerged)*(1.-.42*meniscus)+meniscus*vec3f(.027,.1,.105);
 }

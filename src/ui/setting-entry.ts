@@ -24,7 +24,7 @@ function gate(key: Field, s: Settings): readonly [Field, string] | undefined {
   if (key === 'sugar' && s.liquid !== 'Kool-Aid') return ['liquid', 'Choose Kool-Aid']
   if (key === 'warp' && (s.space === 'Gorge' || s.space === 'Orbit')) return ['space', 'Choose another space']
   if (key === 'highlights' && !s.hdr) return on('hdr')
-  if (either(key, 'floorDrain', 'floorRelief') && !s.hardFloor) return on('hardFloor')
+  if (either(key, 'floorDrain', 'floorRelief', 'floorErosion') && !s.hardFloor) return on('hardFloor')
   if (key === 'depth' && s.hardFloor) return off('hardFloor')
   if (key.startsWith('flood')) {
     if (s.hardFloor) return off('hardFloor')

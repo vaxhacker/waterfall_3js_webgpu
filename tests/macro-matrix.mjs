@@ -45,6 +45,12 @@ export function macroMatrix(m) {
   })
 
   test('full banks cover every slider, including reversed, curved, whole-number and log controls', async () => {
+    // Keep the expected scale independent of the implementation under test.
+    const logDials = new Set([
+      'viscosity', 'magmaViscosity', 'gasPressure', 'skinDepth', 'orreryYear', 'orreryMoonPeriod', 'orreryPlanetPeriod',
+      'frontDistance', 'audioWf2080Attack', 'audioWf2080Release', 'audioWf2080Speed',
+    ])
+    const logInsert = /^audioFx\w+(?:VentHz[AB]|Gate(?:Attack|Hold|Release))$/
     const capacity = macroKeys.length * maxMacroTargets
     for (let start = 0; start < keys.length; start += capacity) {
       const s = preset(0)
@@ -57,11 +63,9 @@ export function macroMatrix(m) {
           const [, min, max, step] = controls[key]
           const end = p < 50 ? low : high
           const amount = (Math.abs(p - 50) / 50) ** curve
-          const expected =
-            ['viscosity', 'magmaViscosity', 'gasPressure', 'skinDepth', 'orreryYear', 'orreryMoonPeriod', 'orreryPlanetPeriod', 'frontDistance',
-              'audioWf2080Attack', 'audioWf2080Release', 'audioWf2080Speed'].includes(key)
-              ? Math.exp(Math.log(home) * (1 - amount) + Math.log(end) * amount)
-              : home * (1 - amount) + end * amount
+          const expected = logDials.has(key) || logInsert.test(key)
+            ? Math.exp(Math.log(home) * (1 - amount) + Math.log(end) * amount)
+            : home * (1 - amount) + end * amount
           assert.ok(next[key] >= min && next[key] <= max, key)
           if (step === 1) assert.equal(next[key], Math.round(expected), key)
           else if (p === 0 || p === 100) assert.equal(next[key], end, key)

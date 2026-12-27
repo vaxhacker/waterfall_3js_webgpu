@@ -2,6 +2,33 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.16.0 · Follow the spring thaw and mix two scenes
+
+- In Explorer, open Fluid → Pool & shoreline. Turn Seasonal runoff up to 100% and set Year length to 60 seconds. Watch the snow retreat and the spring flow peak. A saved scene or link remembers the wet shoreline.
+- In Apps → Hydrodynamics, tap the pool to start a whirlpool. Tap again to move it, or drag the center. On tall phones the sliders scroll while the chart stays in view.
+- In Fluorescent Headwaters, open Chroma Flow and press Dye this river. The readout tells you which channel will take the pigment, even inside a Liminal corridor.
+- In A/B mix and Tour Editor, choose Morph to shape the blend or Wipes & moves to open Toaster. In Tour Editor, drag the A/B slider to preview a frame. Apply to cue saves the change. Cancel keeps the original exit.
+- Edit either side of an A/B mix while the picture keeps playing. In Channel mixer, click the amber MIX light to follow a sound to the other scene. The small stereo meter shows its contribution to the mix.
+- Adjust Master volume during a Match transition and both scenes keep playing. An automatic A/B pass keeps moving as you turn the volume up or down.
+- Add Bitcrusher or TURBULENCE to a channel, a return or Master. In TURBULENCE, click the 16 steps to draw a rhythm. Move the effect up or down the rack to change what it processes.
+- In AUDIOWARMER, keep Heat fixed and switch between Studio 15, Triode, Line Iron and Germanium to hear how each colors the same sound. Older scenes keep the Original model.
+- In LEAKYPIPE, press Drip once to play a single drop. Turn the red wheel to set the rate. Choose Copper tank for a lower, longer ring. The tap has its own mixer strip and stays closed in older scenes.
+- Try Program, Broadcast, Cinema and Air Coil in the strip’s Tone menu. Switch models to hear the same EQ settings through four different curves.
+- In Sens0R, open Water pickup to set Mix volume and Water tone independently. On Master, expand Dry DSP to bypass drive, cutoff, echo or trails before the returns join the mix.
+- In Field Recorder, choose Glass rain and open Microphones. Aim a stand and watch the four pickup bars. With Mics playing, faint waves follow the selected stand and the orange meter shows its level before Room.
+- Field Recorder adds eight outdoor takes. Five have four channels, including Tay at dawn. Aim the mic toward the river, then turn it toward the birds behind you. Hidden mic meters stop measuring when nobody is watching.
+- Choose Brine in WF-33 and drag the joystick between Bird, Gong, Pond and Pulse. Choose Eight, then set the Length fader to 8 bars. Press Center to return the stick without stopping its path.
+- In Chant, drag across the waterfall to change the vowel, or up and down to transpose. A moving control no longer shifts the starting point of your next edit.
+- The gallery now has 534 scenes. Bookmarks for the 50 retired scenes open their replacements. Edited copies keep their settings. Favorites and ratings stay with the original scene. All 92 tours keep their 667 cues.
+- In ALT4R, choose Monolith for a plain black slab. In WRLDS.WRL, open Materials to pick a shape and finish for each model.
+- Open Apps → ACHIEV~1.EXE → Playtest for 35 new challenges. Filter by To do, try one with a friend and keep a local report. PELT is now called MOSS.
+- Switch on Hard floor and raise Hydraulic erosion to see fast water pick up sediment and slow water deposit it. Turn up Floating debris to follow wooden crates through the current.
+- Dive beneath the falls to see sun shafts bend at the moving surface. Above water, rain rings drift with the pool, wet rocks dry in the wind and the mist bow moves with gusts.
+- In Performance → Graphics, set Water ray tracing to Auto. Reflections can drop in resolution as the GPU gets busy and recover when it has time to spare. On supported devices, the Performance monitor shows how long each water and lighting pass takes.
+- WaterfallLISP panels stay in the answer. Use (open "Mixer") for a separate window. Both views edit the same selected bank.
+- After you mute or pause a scene, a late audio device reset can no longer restart it. Both scenes now share a playback clock while keeping their own tempos.
+- If the browser refuses to save a session name, History frees the unused lock. Starting a new session in that state leaves the current one intact.
+
 ## 1.15.0 · Build a control panel with WaterfallLISP
 
 - Open WaterfallLISP in Apps and try (help "topics"). Type (embed "Mixer") to put a live mixer in the answer. Try the flow slider and Surge button in the welcome example. One Undo restores the previous flow.

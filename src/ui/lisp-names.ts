@@ -1,3 +1,4 @@
+import { channelIds, deviceKeys } from '../sim/insert-design'
 import { sourceText, type Value } from '../sim/lisp'
 import { controls, preset, type Parameter } from '../sim/settings'
 import { choices, isChoice, isSwitch, isText } from './catalog'
@@ -20,8 +21,13 @@ export const isNumber = (key: Field): key is Parameter => Object.hasOwn(controls
 /** These sliders choose between two things, such as Seconds and Beats. They stay
  * 0 or 1, because neither one is off. */
 const eitherOr: ReadonlySet<Field> = new Set<Parameter>([
-  'audioApolloGenesis', 'audioApolloScan', 'audioBrinEnter', 'audioConverterClock', 'audioConverterPosition', 'audioPadEnter',
+  'audioApolloGenesis', 'audioApolloScan', 'audioBrinEnter', 'audioPadEnter',
   'audioPanFordSync', 'audioPanFordTail', 'audioReturnEchoMode', 'audioScriptureTiming',
+  'vrMillForm', 'vrTowerForm', 'vrShipForm', 'vrStudyForm',
+  ...([...channelIds, 'Master'] as const).flatMap((id) => {
+    const keys = deviceKeys(id)
+    return [keys.audioVentRoute, keys.audioWarmBands, keys.audioConverterClock, keys.audioConverterPosition]
+  }),
   'resortReplace', // Fit to banks or replace the landscape. Both leave the pool on.
 ])
 /** Whether a slider knows only 0 and 1. No count or amount is that small. */

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
@@ -88,7 +89,7 @@ test('a slider that leaves 0 keeps the old picture until its passes are compiled
 
 test('mist waits for its spray where Rock spray is on but the falls touch no rock', async () => {
   for (const name of ['Lantern Hollow', 'Silver Meadow']) {
-    const scene = await running({ ...m.preset(m.presets.findIndex((preset) => preset.name === name)), rockSpray: 1, realPlume: 0 })
+    const scene = await running({ ...regressionScene(m, name), rockSpray: 1, realPlume: 0 })
     const { device } = scene
     assert.deepEqual([scene.frame().water, scene.frame().mist], ['plain clear', false], name)
     // The settings ask for the spray of struck rock, the frame for the plain one. That one comes last.

@@ -69,8 +69,8 @@ void main() {
   }
   vec2 q0 = p * 4. - orbit * (clock.x * 2. - 1.), q1 = p * 4. - orbit * (fract(clock.x + .5) * 2. - 1.);
   vec2 w = mix(wrinkles(q0), wrinkles(q1), abs(clock.x * 2. - 1.));
-  c = mix(c, shoal, .38 * smoothstep(-.1, .34, w.x + .5 * w.y));
-  c = mix(c, foamy, .7 * level(w.x + .42 * w.y, .65));
+  c = mix(c, shoal, .23 * smoothstep(-.1, .34, w.x + .5 * w.y));
+  c = mix(c, foamy, .32 * level(w.x + .42 * w.y, .65));
   // The funnel, a shade deeper at each line of its depth.
   float steps = hollow > .02 ? log2(hollow / .05) : -1.;
   c = mix(c, funnelInk, clamp(.11 * (max(0., floor(steps) + 1.)), 0., .74));
@@ -85,7 +85,7 @@ void main() {
   foam = max(foam, landing * smoothstep(.0, .22, 1.12 * exp(-away * away * 3.1) + .56 * (churn - .78)));
   c = mix(c, foamy, clamp(foam, 0., 1.) * .94);
   // The name of the window lies in the water, a little darker than it.
-  c = mix(c, calmInk, .5 * texture(letters, vec2(gl_FragCoord.x, height - gl_FragCoord.y) / vec2(textureSize(letters, 0))).a);
+  c = mix(c, calmInk, .32 * texture(letters, vec2(gl_FragCoord.x, height - gl_FragCoord.y) / vec2(textureSize(letters, 0))).a);
   color = vec4(c, 1.);
 }`
 
@@ -119,7 +119,7 @@ void main() {
   float cover = clamp(ink.y - abs(ink.x) + .5, 0., 1.) * clamp(ink.y * 1.6, 0., 1.);
   vec2 size = vec2(textureSize(letters, 0));
   if (inside > 0.) cover *= texture(letters, vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) / size).a;
-  vec4 line = ink.z > 1.5 ? vec4(foamy, .92) : vec4(mix(calmInk, fastInk, max(inside, clamp(ink.z * 1.5, 0., 1.))), .62 + .36 * ink.z);
+  vec4 line = ink.z > 1.5 ? vec4(foamy, .92) : vec4(mix(calmInk, fastInk, max(inside, clamp(ink.z * 1.5, 0., 1.))), .50 + .26 * ink.z);
   float a = cover * line.a;
   color = vec4(line.rgb * a, a);
 }`

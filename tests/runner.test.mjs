@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { readTap, tapResults } from './tap-output.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
+import { cpuLanes } from './cores.mjs'
 import { gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
-  'dive-coverage', 'fader-study', 'frame-cpu', 'gallery-native', 'loupe-gpu',
-  'orrery-performance', 'performance-study', 'render-pairs', 'scene-clipping', 'scene-performance', 'sphere-motion',
-  'studio-levels', 'studio-score', 'webgpu-study',
+  'audio-layout', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loupe-gpu',
+  'orrery-performance', 'performance-study', 'render-pairs', 'routing-matrix', 'scene-clipping', 'scene-performance', 'sphere-motion',
+  'strip-isolation', 'studio-levels', 'studio-score', 'webgpu-study',
 ].map(name => `tests/${name}.mjs`)
 
 test('an oversized diagnostic keeps every worker result and the original bytes', async t => {
@@ -86,6 +88,11 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
     }
     for (const [file, modules] of planned) {
       const parts = jobs.filter((job) => job.files.includes(file))
+      // Lit chooses its document during import. A test in the same process
+      // can have a partial global document installed while the app loads.
+      if (modules.has('tests/driven-app.mjs')) {
+        for (const job of parts) assert.deepEqual(job.files, [file], `${file} must load the app in its own process`)
+      }
       const sources = await Promise.all([...modules].map((module) => readFile(module, 'utf8')))
       const titles = sources.flatMap((source) => Array.from(source.matchAll(/^ *test\((['"`])(.+?)\1, /gm), ([, , title]) => title))
       for (const title of titles) {
@@ -127,6 +134,42 @@ test('browser selectors keep intentional combinations and reject shadowed or mis
     '--quality --scenes=0 --scenes=1', '--balance --library --scenes=3 --scenes=7', '--artwork --cover=custom.webp',
     '--balance --sound-tours --library', '--quality --scenes=', '--audoi',
   ]) assert.throws(() => checkTestSelection(options.split(' ')), /--/, options)
+})
+
+test('the CPU suite budget respects the assigned cores and its own override', () => {
+  for (const bad of ['0', '9', '', '1.5', '-1', 'all', '04']) assert.throws(() => cpuLanes(bad), /CASCADE_TEST_WORKERS/)
+  assert.equal(cpuLanes('8', 2), 2)
+  assert.equal(cpuLanes('4', 32), 4)
+  assert.equal(cpuLanes('1', 32), 1)
+  assert.equal(cpuLanes('8', 32), 8)
+  assert.equal(cpuLanes(undefined, 32), Number(process.env.CASCADE_TEST_WORKERS ?? 4))
+  assert.ok(redwoodLanes <= cpuLanes() && redwoodLanes <= 4)
+})
+
+test('the browser budget applies to child processes without changing the parent', () => {
+  const child = `
+    const { availableParallelism } = require('node:os')
+    const { execFileSync } = require('node:child_process')
+    const inner = execFileSync(process.execPath, ['-p', "require('node:os').availableParallelism()"])
+    console.log(JSON.stringify([availableParallelism(), Number(inner), process.env.GOMAXPROCS]))
+  `
+  const { GOMAXPROCS, ...env } = process.env
+  const before = cpuLanes('8')
+  // Import each standalone check in its own process. Importing the module
+  // must constrain the browser it will launch without opening one here.
+  for (const name of ['background', 'side-by-side', 'achievements-device', 'explorer', 'setting-jumps']) {
+    const entry = './tests/' + name + '.mjs'
+    const result = spawnSync(process.execPath, ['--import', entry, '-e', child], {
+      encoding: 'utf8', env: { ...env, CASCADE_TEST_WORKERS: '1' },
+    })
+    assert.equal(result.status, 0, result.stderr)
+    const [own, inherited, bundler] = JSON.parse(result.stdout)
+    if (process.platform === 'linux' && !result.stderr.includes('Could not limit CPU affinity')) assert.equal(own, 1)
+    assert.equal(own, inherited)
+    assert.equal(bundler, '1')
+  }
+  assert.equal(cpuLanes('8'), before)
+  assert.equal(process.env.GOMAXPROCS, GOMAXPROCS)
 })
 
 test('native suites keep isolated processes and run every gallery part and the remaining shader tests once', () => {
