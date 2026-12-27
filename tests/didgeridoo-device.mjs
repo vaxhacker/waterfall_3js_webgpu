@@ -74,6 +74,39 @@ async function checkDroneAudio(page) {
     check(diff(normal, await render({ audioTempo: 192 })) > 0.02, 'automatic motion follows tempo')
     check(diff(normal, await render({ audioSwing: 49 })) > 0.002, 'swing affects odd accents')
 
+    // Two half-strength gestures should share one breath. Compare the
+    // indicator during the attack while both envelopes are still rising.
+    for (const strength of [0.5, 1]) {
+      const clock = new OfflineAudioContext(2, 24000, 48000)
+      const join = clock.createChannelMerger(2)
+      join.connect(clock.destination)
+      const nodes = audioNodes(clock)
+      // Tap the actual pressure modulation in the other channel so the
+      // test catches a bounded meter over an unbounded control signal.
+      const gain = nodes.gain
+      nodes.gain = value => {
+        const g = gain(value)
+        if (value === 0.29) g.connect(join, 0, 1)
+        return g
+      }
+      const drone = createDidgeridoo(nodes, join)
+      const s = { ...base, audioDidgeridooAccents: strength * 100 }
+      drone.update(s, 0)
+      const hit = clock.suspend(0.2), sample = clock.suspend(0.21)
+      const work = clock.startRendering()
+      await hit
+      drone.pulse(s, 0, clock.currentTime, 0.17)
+      drone.play(0, strength)
+      await clock.resume()
+      await sample
+      const phase = drone.read().phase
+      await clock.resume()
+      const pressure = peak((await work).getChannelData(1)) / 0.29
+      drone.close()
+      check(Math.abs(pressure - phase) < 0.055 && pressure <= 1.0001, 'meter and attack pressure disagree')
+      check(strength === 1 ? phase > 0.98 && phase <= 1 : phase > 0.68 && phase < 0.76, 'overlapping attacks')
+    }
+
     const rate = 48000
     const ctx = new OfflineAudioContext(3, 2.3 * rate, rate)
     const nodes = audioNodes(ctx)
