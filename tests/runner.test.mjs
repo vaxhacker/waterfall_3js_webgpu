@@ -520,16 +520,33 @@ test('the workstation guard runs before Chrome, Dawn or another survey worker st
   assert.equal(result.status, 0, result.stderr + result.stdout)
 })
 
+test('the relocated surface study loads both gallery imports before the queue check', async t => {
+  await mkdir('.cache', { recursive: true })
+  const cwd = await mkdtemp('.cache/pan-probe-')
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  await mkdir(resolve(cwd, '.cache'))
+  const env = { ...process.env, WATERFALL_REQUIRE_QUEUE: '1' }
+  delete env.WATERFALL_CHECK_RUNNING
+  delete env.NODE_TEST_CONTEXT
+  const study = resolve('reports/evidence/surface-pan.mjs')
+  const probe = spawnSync(process.execPath, [study], { cwd, env, encoding: 'utf8', timeout: 20000 })
+  assert.equal(probe.status, 1, probe.stderr + probe.stdout)
+  assert.match(probe.stderr, /waterfall-check release/)
+  const files = await readdir(resolve(cwd, '.cache'), { recursive: true })
+  assert.ok(files.some(name => name.startsWith('surface-pan-')))
+  assert.equal(files.some(name => name.endsWith('driver.mjs')), false)
+})
+
 test('test and review scripts share the guarded Chrome and Dawn launchers', async () => {
-  for (const directory of ['build', 'tests']) {
+  for (const directory of ['build', 'tests', 'docs', 'reports']) {
     for (const name of await readdir(directory, { recursive: true })) {
       if (!name.endsWith('.mjs')) continue
       const file = directory + '/' + name.replaceAll('\\', '/')
       const source = await readFile(file, 'utf8')
       if (file !== 'tests/launch-chrome.mjs')
         assert.doesNotMatch(source, /^(?:\s*import .* from ['"]playwright-core['"]|.*\bimport\(['"]playwright-core['"]\))/m, file)
-      if (file !== 'tests/native-gpu.mjs')
-        assert.doesNotMatch(source, /createRequire\([^\n]*CASCADE_DAWN/, file)
+      if (file !== 'tests/native-gpu.mjs' && /CASCADE_DAWN|dawn\.node/.test(source))
+        assert.doesNotMatch(source, /\bcreateRequire\s*\(/, file)
     }
   }
 })

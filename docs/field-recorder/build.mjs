@@ -1,7 +1,7 @@
 // Run from the repository root with Node 24. The guide is a local file
 // with its own Lit host, no application bundle, network or audio device.
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from '../../tests/launch-chrome.mjs'
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 
@@ -79,7 +79,7 @@ const html = (await read('guide.html'))
 await mkdir(out, { recursive: true })
 await copyFile(dir + '/signal-path.svg', out + '/Signal-path.svg')
 await writeFile(out + '/Microphones.html', html)
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await launchChrome({ channel: 'chrome' })
 try {
   const page = await browser.newPage({ offline: true })
   const errors = []

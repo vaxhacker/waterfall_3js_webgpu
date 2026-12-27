@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from '../../tests/launch-chrome.mjs'
 
 // Exercise the published guide as a stand-alone app. No dev server or
 // external audio files. Use the production room in a separate offline graph.
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await launchChrome({ channel: 'chrome' })
 try {
   const page = await browser.newPage({ offline: true })
   const errors = []
