@@ -90,7 +90,7 @@ export const cameraMoves = [
   'diveEnabled', 'diveLoop', ...(Object.keys(diveDials.controls) as (keyof typeof diveDials.controls)[]),
 ] as const satisfies readonly (keyof Settings)[]
 
-// Flight uses local camera axes. Older callers can still supply pressed keys.
+// Older callers can still supply pressed keys in place of analog motion.
 interface Flight {
   x: number
   y: number
@@ -111,6 +111,8 @@ export class CameraRig {
   readonly vp = new Matrix4()
   readonly inverse = new Matrix4()
   readonly reflected = new Matrix4()
+  /** Metres lowered by hand from the bank-cleared orbit. */
+  descent = 0
   private basin = 24
   private picture: Settings | undefined
   inspectingMask = false
@@ -135,6 +137,7 @@ export class CameraRig {
   fork() {
     const next = new CameraRig(), { yaw, pitch, radius, auto, clock, arrival, reducedMotion, inspectingMask, pictureTime } = this
     Object.assign(next, { yaw, pitch, radius, auto, clock, arrival, reducedMotion, inspectingMask, pictureTime })
+    next.descent = this.descent
     next.basin = this.basin
     next.picture = this.picture
     next.framedDistance = this.framedDistance
@@ -280,7 +283,15 @@ export class CameraRig {
       const { x, y, z, boost } = flight
       const speed = dt * (3 + 6 * boost) * (s.macroRatio ? Math.min(1, this.viewDistance / 12) : 1)
       const limit = this.manualLens ? 1010 : 20
-      this.target.add(new Vector3(x, y, z).multiplyScalar(speed).applyQuaternion(this.camera.quaternion)).clampScalar(-limit, limit)
+      // Lower the eye after bank clearance. Lowering the orbit target instead
+      // makes the bank guard pitch the camera back up as we approach water.
+      let lift = y * speed
+      if (!s.diveEnabled) {
+        const travel = Math.min(lift, this.descent)
+        this.descent -= travel
+        lift -= travel
+      }
+      this.target.add(new Vector3(x * speed, lift, z * speed).applyQuaternion(this.camera.quaternion)).clampScalar(-limit, limit)
     }
     if (held || this.manualLens) return moving || passing || !!flight || this.auto
     const sway = !this.reducedMotion && (s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
@@ -295,6 +306,7 @@ export class CameraRig {
 
   reset() {
     this.manualLens = undefined
+    this.descent = 0
     this.dive.reset()
     this.beside = undefined
     this.clock = 0
@@ -311,6 +323,7 @@ export class CameraRig {
   /** Hand the projected shot to the orbit controls. Its center of rotation
    * is four metres down the optical axis, even for a steep or banked shot. */
   takeOver(eye: CameraFrame) {
+    this.descent = 0
     this.beside = undefined
     this.clock = 0
     this.pending.setScalar(0)
@@ -402,8 +415,9 @@ export class CameraRig {
       const roll = lens.roll ?? ((s?.roll ?? 0) + (s?.inverted ? 180 : 0)) * Math.PI / 180
       camera.rotation.set(eye?.pitch ?? -pitch, eye?.yaw ?? yaw, roll, 'YXZ')
       camera.fov = lens.fov ?? (s ? angleOfView(s) : fov)
+      if (eye || s?.diveEnabled) this.descent = 0
       if (s?.diveEnabled) this.dive.observe(camera.position, s, elapsed, terrain, sim)
-      else if (this.dive.active) this.dive.reset()
+      else this.fly(s, elapsed, terrain, sim)
       this.project(offset)
       return
     }
@@ -442,8 +456,10 @@ export class CameraRig {
     const trunks = s && redwoodsGrow(s) && terrain?.trunks?.(s, camera.position)
     if (trunks) this.beside ??= new BesideTrunks()
     this.beside?.lead(camera.position, target, trunks || [], terrain)
-    if (s?.diveEnabled) this.dive.compose(camera.position, s, this.reducedMotion, terrain, sim)
-    else if (this.dive.active) this.dive.reset()
+    if (s?.diveEnabled) {
+      this.descent = 0
+      this.dive.compose(camera.position, s, this.reducedMotion, terrain, sim)
+    } else this.fly(s, elapsed, terrain, sim)
     camera.lookAt(target)
     camera.rotateZ(
       (((s?.roll ?? 0) +
@@ -453,6 +469,12 @@ export class CameraRig {
         180,
     )
     this.project(offset)
+  }
+
+  private fly(s: Settings | undefined, elapsed: number, terrain?: Terrain, sim?: Simulation) {
+    if (s && this.descent > 0)
+      this.descent = this.dive.lower(this.camera.position, this.descent, s, elapsed, terrain, sim)
+    else if (this.dive.active) this.dive.reset()
   }
 
   private project(offset: number) {

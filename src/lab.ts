@@ -2052,7 +2052,7 @@ export class Lab {
       (ray) => {
         const hot = tool === 'Stick' ? pickHearth(ray,s,this.sim,false)
           : tool === 'Pour' || tool === 'Splash' ? this.sim.drumFires.pick(ray,s) ?? pickHearth(ray,s,this.sim,true) : null
-        const candidate = hot ?? this.sim.pickWater(ray,s)
+        const candidate = hot ?? this.sim.pickWater(ray, s, this.camera.dive.active)
         if(tool==='Orbit'||tool==='pan')return candidate
         const hit=this.sim.spheres.pick(ray,s,this.sim.time,this.sim.riverTravel)
         if(!hit || (candidate && ray.origin.distanceToSquared(hit)>=ray.origin.distanceToSquared(candidate)))return candidate

@@ -59,9 +59,11 @@ Try the same camera with [maple syrup](https://thewaterfall.co/#p=1l4doxy). **Ap
 
 ### Go underwater
 
+In **Hidden Sanctuary**, hold **Q** to descend into the pool. Release it to stop descending. Hold **E** to rise back through the surface. The view changes as waves pass the lens, and the sound from your apps stays the same. Press **R** to reset the camera.
+
 Sun shafts follow the water level and the terrain shadow at the beam entry point. Older scenes tie drifting particles to bubbles and sun shafts to caustics. In rain, look at the landing to see rings stretch in the return currents. Rock films collect water from rain and spray, then dry faster under a high sun or in a crosswind. The photographic curtain follows up to four scattering events through aerated water. In a rainbow scene, crosswind carries the droplet cloud while the sun fixes the arc.
 
-Open **Apps → UNDERWATER** and choose **Dive in** to sample the water through the scene camera. Its readout shows actual depth as waves pass. **Exit dive** returns to the ordinary camera. Try **Crystal Spring**, **Glacial Melt**, **Muddy Flood**, **Tropical Lagoon** or **Deep Abyss**. The presets change lighting, clarity and suspended material without moving the camera. **Original** restores the default optics.
+Open **Apps → UNDERWATER** to see your depth and change how the water looks. For an automatic camera move, choose **Dive in**. **Exit dive** returns to the ordinary camera. Try **Crystal Spring**, **Glacial Melt**, **Muddy Flood**, **Tropical Lagoon** or **Deep Abyss**. The presets change lighting, clarity and suspended material without moving the camera. **Original** restores the default optics.
 
 Adjust shaft intensity, width and penetration independently of the caustic pattern. Set particle density, size and drift separately from rising bubbles and their turbulence. Use **Follow caustics** or **Follow bubbles** to restore either link. Raise **Water tint** to reveal the hue. **Visibility** adds attenuation over distance, and **Depth falloff** controls dimming as the lens descends. **Sediment haze** scales the effect of actual eroded grains on clarity without changing the bed. Auto can reduce the number of underwater samples to keep the simulation moving.
 
@@ -1039,7 +1041,7 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | Alt + drag or middle drag | Orbit with any tool selected |
 | Shift + drag or right drag | Pan |
 | Wheel or pinch | Zoom |
-| WASD, Q / E, Shift | Fly, descend / ascend, boost |
+| WASD, Q / E, Shift | Fly, dive / rise, boost |
 | I | Turn the view upside down |
 | X / J | Randomizer / scene JSON |
 | Ctrl/⌘ + Z / Ctrl/⌘ + Shift + Z | [Undo / redo](HISTORY.md) |

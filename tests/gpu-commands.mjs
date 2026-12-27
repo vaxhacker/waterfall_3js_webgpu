@@ -107,6 +107,8 @@ const { outputFiles } = await build({
       'sim/underwater-looks',
       'sim/layer-clocks',
       'sim/camera',
+      'sim/dive-audio',
+      'controls/navigation',
       'sim/crossfader',
       'sim/slides',
       'sim/transition',

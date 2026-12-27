@@ -8,6 +8,10 @@ import type { Trunks } from './trunks'
 /** The original width of the pool in metres. Its back edge stays at -POOL / 2 when it grows. */
 export const POOL = 24
 
+export function outsidePool(p: Vector3, span: number) {
+  return Math.max(Math.abs(p.x), Math.abs(p.z - (span - POOL) * 0.5)) > span / 2
+}
+
 // The height field already contains ground and contact caps. Waterway
 // corners use channel coordinates until scene.wgsl places them upstream.
 // Keep those templates out of world-space maps, as in light-grid.wgsl.
