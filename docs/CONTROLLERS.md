@@ -1,6 +1,6 @@
-# KEYBINDINGZZZZZ
+# KEYBINDINGZ
 
-Open **Apps → System → KEYBINDINGZZZZZ** or press **?** and choose **Edit keyboard and gamepad bindings**. With a gamepad, press and release a button to connect, center the sticks and press **Start**.
+Open **Apps → System → KEYBINDINGZ** or press **?** and choose **Edit keyboard and gamepad bindings**. With a gamepad, press and release a button to connect, center the sticks and press **Start**.
 
 ## Connect in Chrome
 
@@ -18,7 +18,7 @@ Choose **Test**. Push a stick, squeeze a trigger or click a control on the drawi
 
 Try **R3**, the right stick click. Hold it until the three meters settle, then release. Spray rises fastest and Mist lingers longest. With no controller connected, hold the R3 cap on the drawing or move **Test level** and choose **Release**. Test shows the signal at every output while blocking camera movement, commands and slider changes. **End test** resumes control of the scene. Folding or closing the window where you began Test does the same.
 
-In WaterfallLISP, enter `(embed "KEYBINDINGZZZZZ")` to see the same signals and edit the same layout in a panel. Both views share Test mode.
+In WaterfallLISP, enter `(embed "KEYBINDINGZ")` to see the same signals and edit the same layout in a panel. Both views share Test mode.
 
 ![The standard controller with three independent outputs on R3](studio/bindings-gamepad.png)
 
@@ -88,7 +88,7 @@ Choose **All routes** to filter the current layout by input or destination. Sele
 | X / Square | Freeze and orbit |
 | Y / Triangle | Hide or show the controls |
 | D-pad left / right | Previous / next scene |
-| Start | Open KEYBINDINGZZZZZ |
+| Start | Open KEYBINDINGZ |
 
 With one output, the graph plots the response from zero to full input. The dot follows the actual output through attack and release.
 

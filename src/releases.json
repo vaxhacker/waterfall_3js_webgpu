@@ -5,7 +5,7 @@
     "changes": [
       "Open Apps → Video → PATHFINDER in Hidden Sanctuary. Press R to record, fly past the falls and press R again to stop. Play follows your turns and pauses. The browser keeps one recording per scene.",
       "Record a flight in two scenes, then put them next to each other in Tour Editor. Choose Soft morph to blend the flights. The Camera row shows how each recording fits its stop.",
-      "Use Apps → System → KEYBINDINGZZZZZ to test a controller, change a key or connect one input to several sliders. In Achievements, search for playtest pathfinder for three flying challenges. Turn on Show toasts to see each medal as you earn it.",
+      "Use Apps → System → KEYBINDINGZ to test a controller, change a key or connect one input to several sliders. In Achievements, search for playtest pathfinder for three flying challenges. Turn on Show toasts to see each medal as you earn it.",
       "In WaterfallLISP, try (help \"controllers\") and (binding-preview \"pad:b7\" 68). Preview shows how the right trigger would move your controls. WebMCP and the controller window share the same local profile.",
       "In Sens0R → Matrix, choose Scene → Wind → Level. Press Map Wind level, open Explorer and click Spray. The meter shows the breeze and the live value shows how far it moves the spray. Input handles the microphone and its audio bands.",
       "Open WATERWAY to shape the entrance, channel and basin on one drawing. In DEBRIS, choose driftwood, drag a release point into the current and press Release one. You can place a piece while paused.",

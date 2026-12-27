@@ -85,7 +85,7 @@ A Lisp tour has 1–100 cues. A cue holds for 1–180 seconds and owns its outgo
 
 ## Keyboard and gamepads
 
-Start with `(help "controllers")`. The listener edits the same local profile as [KEYBINDINGZZZZZ](CONTROLLERS.md). A successful submission saves all its changes together. If any form fails, the current assignments stay intact. The listener’s regular scene undo history is separate.
+Start with `(help "controllers")`. The listener edits the same local profile as [KEYBINDINGZ](CONTROLLERS.md). A successful submission saves all its changes together. If any form fails, the current assignments stay intact. The listener’s regular scene undo history is separate.
 
 ```lisp
 (binding-inputs "R3")
@@ -110,7 +110,7 @@ Calling `bind-input` again on the same source and target keeps the other options
 (show-binding "pad:b7" nil)
 ```
 
-The preview returns rows of target, held percent and optional percent after release without touching the live scene. The first `show-binding` opens the drawing in **Test**, which suspends live controls. The second ends Test. Omit the second argument to select an input. Use `(embed "KEYBINDINGZZZZZ")` for the full editor inside the listener.
+The preview returns rows of target, held percent and optional percent after release without touching the live scene. The first `show-binding` opens the drawing in **Test**, which suspends live controls. The second ends Test. Omit the second argument to select an input. Use `(embed "KEYBINDINGZ")` for the full editor inside the listener.
 
 `(bindings)` returns all assignments as rows of source, target, amount, shape, attack, release and mode. `(gamepads :enabled t :dead-zone 16)` turns on gamepads with a 16% stick dead zone. The space bar’s ID is `"key: "`, including its final space. Raw channels such as `"raw:a5+"` stay independent of the standard layout.
 

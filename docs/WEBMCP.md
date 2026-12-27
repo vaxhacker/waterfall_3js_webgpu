@@ -61,7 +61,7 @@ Every tool uses the same code as the matching button. An agent's changes are ste
 
 ## Keyboard and gamepads
 
-All five tools share the [KEYBINDINGZZZZZ profile](CONTROLLERS.md) with the app and [WaterfallLISP](LISP.md#keyboard-and-gamepads). A profile belongs to this browser and applies across scenes. Connection counts and channel IDs are available. Device names, typed keys and the incoming input stream stay private.
+All five tools share the [KEYBINDINGZ profile](CONTROLLERS.md) with the app and [WaterfallLISP](LISP.md#keyboard-and-gamepads). A profile belongs to this browser and applies across scenes. Connection counts and channel IDs are available. Device names, typed keys and the incoming input stream stay private.
 
 For example, keep RT’s original zoom and add two outputs.
 

@@ -108,9 +108,9 @@ export class BindingsStudio extends LitElement {
   reveal({ source, test }: BindingView) {
     const d = this.devices
     if (this.preview || this.editing || d.learn || this.resetting || this.moving)
-      return 'Finish the current edit in KEYBINDINGZZZZZ first.'
+      return 'Finish the current edit in KEYBINDINGZ first.'
     if (d.testing && BindingsStudio.testers.get(d) !== this)
-      return 'End Test in the other KEYBINDINGZZZZZ panel first.'
+      return 'End Test in the other KEYBINDINGZ panel first.'
     this.pick(source)
     if (test !== undefined) {
       if (d.testing !== (test !== null)) this.monitor()

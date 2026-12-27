@@ -21,7 +21,7 @@ In **Achievements**, search for **playtest pathfinder**. You can earn three meda
 
 ## Pilot controls
 
-While you fly, the pilot layout takes over the controller. **Test** and **Learn** in [KEYBINDINGZZZZZ](CONTROLLERS.md) can still read your inputs without steering or starting a recording. When you leave Test or close the Apps menu, center the sticks and release held buttons before flying again.
+While you fly, the pilot layout takes over the controller. **Test** and **Learn** in [KEYBINDINGZ](CONTROLLERS.md) can still read your inputs without steering or starting a recording. When you leave Test or close the Apps menu, center the sticks and release held buttons before flying again.
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
