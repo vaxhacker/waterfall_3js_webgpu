@@ -3,7 +3,10 @@ import { build } from 'esbuild'
 
 export async function checkDelayBypass(page) {
   const { outputFiles } = await build({
-    stdin: { resolveDir: process.cwd(), contents: "export { colorInsert } from './src/sim/color-insert'" },
+    stdin: { resolveDir: process.cwd(), contents: `
+      export { colorInsert } from './src/sim/color-insert'
+      export { localPatch } from './src/sim/insert-design'
+    ` },
     globalName: 'delayBypassTest', bundle: true, minify: true, write: false, target: 'es2022',
   })
   await page.addScriptTag({ content: outputFiles[0].text })
@@ -15,8 +18,10 @@ export async function checkDelayBypass(page) {
       const source = ctx.createOscillator()
       source.frequency.value = 113
       source.connect(delay.unit.input)
-      const frame = { audioTempo: 120, audioDottedMix: 100, audioDottedFeedback: 0 }
-      const off = { ...frame, [edit]: edit === 'audioDottedMix' ? 0 : 1 }
+      const patch = { audioDottedMix: 100, audioDottedFeedback: 0 }
+      const master = values => ({ audioTempo: 120, ...window.delayBypassTest.localPatch('Master', values) })
+      const frame = master(patch)
+      const off = master({ ...patch, [edit]: edit === 'audioDottedMix' ? 0 : 1 })
       const state = []
       try {
         delay.update(frame, true)
