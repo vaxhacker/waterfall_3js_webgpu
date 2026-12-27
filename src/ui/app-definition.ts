@@ -16,6 +16,7 @@ export type AppNeed =
   | 'traceRevision'
   | 'readClock'
   | 'readTime'
+  | 'readTick'
   | 'readTransit'
   | 'readTerrain'
   | 'readLand'

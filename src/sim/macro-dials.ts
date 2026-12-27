@@ -51,6 +51,11 @@ export interface SceneMacro {
   readonly targets: readonly MacroTarget[]
 }
 
+// Keep resources alive at a momentary zero of a sequenced control, too.
+export function hasPatternRoute(s: Settings, matches: (key: Parameter) => boolean) {
+  return !!s.px24?.on && s.px24.lanes.some(lane => !lane.muted && matches(lane.key))
+}
+
 // A routed master has a fixed map. Check its children when deciding which
 // resources must stay live, even at a momentary zero in the signal.
 export function hasMacroRoute(s: Settings, matches: (key: Parameter) => boolean, mask = 31) {

@@ -211,6 +211,7 @@ export class InstrumentView extends AudioPanel {
         case 'live': inputs.live = this.settings; break
         case 'running': inputs.running = this.playing; break
         case 'scene': inputs.scene = this.owner; break
+        case 'readTick': inputs.readTick = this.audio?.readTick; break
         case 'readClock': inputs.readClock = this.readBeamClock; break
         case 'doused': inputs.doused = !!this.doused; break
         case 'windowLive': inputs.live = this.standalone ? this.settings : undefined; break

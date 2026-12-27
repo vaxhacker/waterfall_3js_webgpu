@@ -1,6 +1,6 @@
 import { html, type PropertyDeclarations } from 'lit'
 import { arrive, type Source } from '../sim/arrival'
-import { macroKeys } from '../sim/macro-dials'
+import { hasPatternRoute, macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { VoiceReading } from '../sim/voice'
@@ -14,7 +14,7 @@ const left: Partial<Record<Parameter, number>> = {}
 const silenced = new Set<Parameter>()
 
 /** An LFO or another signal moves this setting, by itself or through a macro. */
-const mapped = (s: Settings, key: Parameter) => !!s.routes[key] ||
+const mapped = (s: Settings, key: Parameter) => !!s.routes[key] || hasPatternRoute(s, k => k === key) ||
   macroKeys.some((macro, i) => s.routes[macro] && macros(s)[i]?.targets.some(target => target.key === key))
 
 /** The app supplies read-only transport and meter access. An instrument

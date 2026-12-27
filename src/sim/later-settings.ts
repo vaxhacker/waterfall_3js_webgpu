@@ -71,4 +71,5 @@ export const laterDefaults = {
   floorErosion, seasonStrength, seasonLength, debrisRate,
   sunColumns: 0,
   ...videoDefaults,
+  px24: null,
 }

@@ -5,9 +5,11 @@ import { sceneMask } from '../sim/scene-signals'
 import { channels, lfoDials } from '../sim/settings'
 import { tekher } from '../sim/tekher-design'
 import { sensorKeys } from './sensor-layout'
+import { px24App } from './px24-app'
 import { defineApp } from './app-definition'
 
 export const rhythmApps = [
+  px24App,
   defineApp({
     id: 'lfo',
     title: 'LFO Studio',

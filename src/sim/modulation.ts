@@ -1,3 +1,4 @@
+import { applyPattern, retimePattern } from './px24'
 import { bindWorks } from './headworks'
 import { worksRunning } from './headworks-design'
 import { slideHolds } from './rock-slide'
@@ -343,6 +344,11 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
   const signals = channels.map((id) => (oscillator(out, id, t) * out[`depth${id}`]) / 100)
   out.lfoClock.signals = signals
   route(signals, false)
+  if (base.px24?.on) {
+    const tick = base.px24.sync && typeof input !== 'number' ? input.readTick?.() : undefined
+    applyPattern(base.px24, base.audioTempo, t, out, tick)
+    keepHeld()
+  }
   if (slideHolds('lip', base)) out.lip = base.lip
   return out
 }
@@ -384,6 +390,7 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
   )
   const freeze = !next.macroMap.length && macroKeys.some((key) => next.routes[key])
   if (freeze) next.macroMap = macros(next)
+  retimePattern(base, next, t)
   next.lfoClock = { ...clock, triggers }
   // In a mix the sound of the scene is in another phase, and stays in it.
   const { sound, ahead } = runs.get(owners.get(base) ?? base) ?? {}
@@ -393,7 +400,7 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
 }
 export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && t >= base.lfoClock.time) return base
+  if (!keys.length && !base.px24?.on && t >= base.lfoClock.time) return base
   return sample(base, t, keys, input, undefined, pace)
 }
 
@@ -410,7 +417,7 @@ export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0,
 // serialization and capture. A draw only needs a read-through view.
 export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && sim.signalTime >= base.lfoClock.time) return frameAir(base, sim)
+  if (!keys.length && !base.px24?.on && sim.signalTime >= base.lfoClock.time) return frameAir(base, sim)
   const live = applyAir(sample(base, sim.signalTime, keys, input, draftFrame(base), pace), sim.time, sim.airMotion)
   return sim.works && worksRunning(live) ? bindWorks(live, sim.works) : live
 }
@@ -434,7 +441,7 @@ export function advanceLive(
   if (sim.paused || seconds <= 0) return 0
   first ??= renderSettings(base, sim, detector)
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length) return sim.advance(seconds, first)
+  if (!keys.length && !base.px24?.on) return sim.advance(seconds, first)
   const origin = base.lfoClock.time <= sim.signalTime + 1e-10 ? base.lfoClock.time : 0
   const end = sim.signalTime + Math.min(seconds, 0.1)
   let tick = Math.floor((sim.signalTime - origin) * samples + 1e-8)

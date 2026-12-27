@@ -57,6 +57,7 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
+import type { Pattern } from './px24'
 import { placementSettings } from './moss'
 import { slabGroup } from './monolith'
 import { type groupControls, type groupDefaults, settingGroups } from './setting-groups'
@@ -1108,6 +1109,7 @@ export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
 export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
+    px24: Pattern | null
     effectChains: EffectChains
     macroMap: readonly SceneMacro[]
     macroLibrary: MacroLibrary
@@ -1327,6 +1329,7 @@ export const defaults: Settings = {
   audioBreakKit,
   ...spaceDefaults,
   ...videoDefaults,
+  px24: null,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

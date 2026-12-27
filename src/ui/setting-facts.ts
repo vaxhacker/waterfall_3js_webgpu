@@ -12,6 +12,7 @@ import { placeOf } from './setting-tree'
 export type Mover = { readonly name: string; readonly detail: string } & (
   | { readonly kind: 'lfo'; readonly bit: number; readonly channel: Channel }
   | { readonly kind: 'sidechain'; readonly bit: 16 }
+  | { readonly kind: 'px24' }
   | { readonly kind: 'macro'; readonly key: MacroKey }
 )
 
@@ -32,6 +33,11 @@ export function moversOf(s: Settings, field: Field): readonly Mover[] {
   const key = field as Parameter
   const mask = s.routes[key] ?? 0
   const found: Mover[] = []
+  if (s.px24?.on) s.px24.lanes.forEach((lane, i) => {
+    if (lane.key === key && !lane.muted)
+      found.push({ kind: 'px24', name: 'PX-24 · ' + 'ABCD'[i],
+        detail: lane.length + ' steps · ' + display(key, lane.low) + ' to ' + display(key, lane.high) })
+  })
   for (const [i, channel] of channels.entries()) {
     const bit = 1 << i
     if (!(mask & bit)) continue
