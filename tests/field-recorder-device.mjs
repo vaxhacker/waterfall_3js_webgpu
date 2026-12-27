@@ -318,6 +318,31 @@ export async function checkFieldRecorder(page) {
     await page.mouse.up()
     assert.deepEqual(await params(), [10,90,25,15])
     await repeatAcrossTake(fadeIn, 'audioFieldAttack')
+    // Hold a trim while a route changes the recording. The controls remain
+    // anchored to the saved take even when the trace follows another one.
+    await host.evaluate(el => { el.base = el.settings; el.running = false })
+    await fadeIn.focus()
+    await page.keyboard.down('ArrowRight')
+    try {
+      assert.deepEqual(await held(), ['audioFieldAttack'])
+      await patch({ audioFieldTake: 0 })
+      assert.match(await take.innerText(), /Shore wash/)
+      await host.locator('.source').getByText('Flowing water').waitFor()
+      assert.deepEqual(await held(), ['audioFieldAttack'], 'automation leaves the hand in charge')
+      await host.evaluate(el => { el.base = { ...el.base, audioFieldTake: 4 } })
+      assert.deepEqual(await held(), [], 'a masked edit still replaces the take')
+      const writes = await host.evaluate(el => el.writes.length)
+      await page.keyboard.down('ArrowRight')
+      assert.equal(await host.evaluate(el => el.writes.length), writes)
+    } finally {
+      await page.keyboard.up('ArrowRight')
+      await host.evaluate(el => {
+        el.settings = { ...el.base, audioFieldTake: 3, audioFieldAttack: 25 }
+        el.base = undefined
+        el.running = true
+      })
+    }
+    await host.locator('.position').waitFor()
     for (const action of ['release', 'cancel', 'crossing', 'take']) {
       await page.mouse.move(start, middle)
       await page.mouse.down()
