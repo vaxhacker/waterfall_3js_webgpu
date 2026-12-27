@@ -1,4 +1,14 @@
 :host { display: block; min-width: 0; }
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ui-muted);
+  margin-block-start: 7px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pager button { min-width: 40px; padding: 2px 6px; }
 .suggestions, .results {
   display: flex;
   gap: 5px;

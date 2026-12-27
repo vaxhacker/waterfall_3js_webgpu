@@ -6,9 +6,12 @@ import { searchSettings, sliderLabel } from './catalog'
 import { emit } from './events'
 import type { Field } from './fields'
 import { foundation } from './foundation'
+import { pageControls } from './page-controls'
 import { pathFor } from './paths'
 import './search-field'
 import styles from './styles/parameter-picker.css'
+
+const pageSize = 8
 
 /** A reusable numeric setting search. Keep the query here, so an animation
  * frame in the parent cannot rerun the search or replace the typing field.
@@ -18,7 +21,7 @@ export class ParameterPicker extends LitElement {
   static override properties = {
     hint: {}, from: { attribute: false },
     label: {}, compact: { type: Boolean }, allow: { attribute: false }, suggestions: { attribute: false },
-    query: { state: true },
+    query: { state: true }, page: { state: true },
   }
   declare label: string
   declare hint?: string
@@ -28,6 +31,15 @@ export class ParameterPicker extends LitElement {
   declare allow: (key: string) => key is Parameter
   declare suggestions?: readonly Parameter[]
   declare private query?: string
+  declare private page?: number
+  private results: readonly Field[] = []
+
+  private search(text: string) {
+    const query = text.trim()
+    if (query !== this.query?.trim()) this.results = query ? searchSettings(query) : []
+    this.query = text
+    this.page = 0
+  }
 
   override focus(options?: FocusOptions) {
     if (!this.isConnected) return
@@ -48,26 +60,30 @@ export class ParameterPicker extends LitElement {
 
   private choose(key: Parameter) {
     if (!this.isConnected || !this.allow(key)) return
-    this.query = ''
+    this.search('')
     this.focus({ preventScroll: true })
     emit(this, 'choose-parameter', key)
   }
 
   protected override render() {
-    const query = this.query?.trim()
-    const candidates: readonly Field[] = query ? searchSettings(query) : this.suggestions ?? []
-    const choices = candidates.filter(this.allow).slice(0, 8)
+    const query = this.query?.trim() ?? ''
+    const candidates: readonly Field[] = query ? this.results : this.suggestions ?? []
+    const eligible = candidates.filter(this.allow)
+    const pages = Math.ceil(eligible.length / pageSize)
+    const page = Math.min(this.page ?? 0, Math.max(0, pages - 1))
+    const choices = eligible.slice(page * pageSize, (page + 1) * pageSize)
     const compact = !query && this.compact
     return html`<search-field .label=${this.label} .hint=${this.hint} .value=${this.query ?? ''}
-      @search-change=${(e: CustomEvent<string>) => { this.query = e.detail }}
+      @search-change=${(e: CustomEvent<string>) => this.search(e.detail)}
       @keydown=${(e: KeyboardEvent) => {
-        if (e.key === 'Enter' && !e.isComposing && query && choices.length === 1) {
+        if (e.key === 'Enter' && !e.isComposing && query && eligible.length === 1) {
           e.preventDefault()
           e.stopPropagation()
           this.choose(choices[0]!)
         }
       }}></search-field>
       ${query && !choices.length ? html`<small role="status">No available matches</small>` : nothing}
+      ${pageControls(page, pages, next => { this.page = next })}
       <div class=${compact ? 'suggestions' : 'results'}>
         ${repeat(choices, key => key, key => {
           const path = pathFor(key)
