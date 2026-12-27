@@ -333,9 +333,18 @@ test('only rays leaving the full mirror fade to the world grid, including tiled 
       g.sampling.w=1.;
       g.photoUV=vec4f(2.,1.,0.,0.);
       values[1]=vec4f(beyondMirror(side),beyondMirror(2.*side),mirrorUV(vec2f(1.5,.25)));
+      // 767 × 479, stride 2, layer 2 of an interleaved photo. The biased
+      // sample lies 2% above the top of the full mirror, halfway through its fade.
+      g.photoUV=vec4f(767./768.,479./480.,.75/768.,-.25/480.);
+      let site=vec2f(192.5/768.,-9.83/480.);
+      let end=vec4f(site*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.);
+      values[2]=vec4f(beyondMirror(side),beyondMirror(end),mirrorUV(site));
     }`, 'pool')
-  const values = await shaderProof(process.env.CASCADE_DAWN, code, 1, 2)
+  // A single invocation writes all three records.
+  const values = await shaderProof(process.env.CASCADE_DAWN, code, 3, 1)
   assert.equal(values[0], 0)
   assert.ok(Math.abs(values[1] - .5) < 1e-5)
-  assert.deepEqual([...values.slice(2)], [1, 1, 0, 0, .75, .25])
+  assert.deepEqual([...values.slice(2, 8)], [1, 1, 0, 0, .75, .25])
+  for (const [i, expected] of [1, .5, .25, -.02].entries())
+    assert.ok(Math.abs(values[8 + i] - expected) < 1e-5)
 })
