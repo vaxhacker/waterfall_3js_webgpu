@@ -443,6 +443,18 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
     strand=textureSampleGrad(redBark,redSampler,main.uv*less+vec2f(.37,.61),2,1.3*dx[k]*less,1.3*dy[k]*less);
   }
 
+  // Between the deep cords and the loose hairs, ribbons of fibrous bark
+  // catch the light even when a pixel is too wide for a single fibre.
+  // Use the continuous first wrap so their direction survives a tile join.
+  let ribbon=mix(1.,.45,seen)*(1.-smoothstep(.022,.065,slim))*(1.-bald);
+  var ribbonGrain=vec3f(0.);
+  if(ribbon>.01){
+    let rate=vec2f(round(1.34*wraps[0].tiles)/wraps[0].tiles,1.68);
+    let uv=wraps[0].uv*rate+vec2f(.28,.72);
+    ribbonGrain=(textureSampleGrad(redBark,redSampler,uv,2,dx[0]*rate,dy[0]*rate).xyz-.5)*ribbon;
+    slope+=ribbonGrain.yz*min(1.,relief/.10)*RED_SLOPE*.72;
+  }
+
   // The cords, and the folds between them.
   let winding=redWinding(wraps[0]);
   let soft=.07+.8*slim;
@@ -500,6 +512,8 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   // It is dark between the fibres and under the torn edge of a sheet.
   paint*=chip*mix(1.,mix(mix(.42,.76,gray),mix(1.30,1.13,gray),smoothstep(.22,.74,fine.x)),seen)
     *mix(1.,mix(mix(.60,.78,gray),mix(1.24,1.12,gray),smoothstep(.26,.72,strand.x)),bold)*mix(.74,1.16,smoothstep(-.045,.030,crease*strong));
+  // Frayed fibres bleach at the tips, leaving red-brown shadows underneath.
+  paint*=clamp(1.+vec3f(1.1,1.5,1.75)*ribbonGrain.x,vec3f(.58),vec3f(1.54));
   // Old furrows hold dust and soot. Their shade is a matter of light, further down.
   paint*=mix(vec3f(.80,.62,.50),vec3f(1.),smoothstep(-.24,.02,hollow*strong));
 
@@ -593,6 +607,15 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   var dim=select(smoothstep(.018,.040,slim),1.,plain);
   if(toward.z>.02&&dim<1.&&redFarShade(q.p+q.n*.4)<=0.){dim=1.;}
   let furrow=mix(mix(1.,redFurrowSun(main,k,read[k],toward,relief,around,lod[k],slim,dim),laid),1.,.6*moss);
+  // Broken sunlight under the canopy. Project onto a plane perpendicular
+  // to the light so hollows and ridges share the same patches of shade.
+  let cover=g.redwoods.x*(1.-smoothstep(8.,34.,q.above));
+  var canopy=1.;
+  if(cover>.01&&toward.z>0.){
+    let plane=sunPlane(q.p).xy;
+    let gaps=.58*noise(plane*.72)+.28*noise(plane*2.4)+.14*noise(plane*6.2);
+    canopy-=cover*.64*(1.-smoothstep(.34,.65,gaps));
+  }
   // Even the bottom of a furrow has a little light from the walls beside it.
   let sunken=mix(.16,1.,smoothstep(-.36,.02,hollow))*mix(.58,1.,smoothstep(-.055,.012,crease));
   let bark_open=mix(1.,sunken,strong)*mix(.34,1.,smoothstep(.0,.45,fold))*mix(1.,gnarl.y,bald);
@@ -600,7 +623,7 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   let entry=mix(1.,mix(.16,1.,smoothstep(.12,.80,bark_open)),laid*(1.-.6*moss));
   // An eye this near sees into them, as the light goes back and forth between their red walls.
   let open=max(mix(.33,.16,smoothstep(.0010,.0050,slim)),mix(bark_open,mix(.30,1.,smoothstep(0.,.09,scar.x)),stripped));
-  return RedMatter(paint,n,mix(.86,.34,shore),mix(.25,1.,shore)*(1.-.7*moss),max(mix(open,.75,.42*moss),.5*hair),max(furrow*entry,.5*hair),thin);
+  return RedMatter(paint,n,mix(.86,.34,shore),mix(.25,1.,shore)*(1.-.7*moss),max(mix(open,.75,.42*moss),.5*hair),max(furrow*entry,.5*hair)*canopy,thin);
 }
 fn redTrunkPoint(v:RedWood)->RedPoint{
   let t=red.trees[v.tree.x];

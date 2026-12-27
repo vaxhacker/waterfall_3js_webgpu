@@ -14,6 +14,8 @@ import type { SkyFeed } from '../gpu/sky-monitor'
 import type { PoolFeed } from '../gpu/pool-monitor'
 import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
+import { emit } from './events'
+import { mixKey, type Bus } from '../sim/mixer'
 import { AudioPanel } from './audio-panel'
 import { trackName } from '../sim/insert-design'
 import rackStyles from './styles/app-rack.css'
@@ -162,14 +164,32 @@ export class InstrumentView extends AudioPanel {
   protected override get audioView() {
     return this.spec.bus
   }
+  private async showChannel(track: Bus) {
+    if (this.spec.console) {
+      emit(this, 'open-mixer', mixKey(track, 'Dry'))
+      return
+    }
+    this.effects.openStrip(track)
+    await this.updateComplete
+    const heading = this.renderRoot.querySelector<HTMLButtonElement>('.channel-name button')
+    heading?.focus({ preventScroll: true })
+    heading?.scrollIntoView({ block: 'start', inline: 'nearest' })
+  }
+
   protected override render() {
     this.presentControls(this.editVisit ?? this.owner)
     if (!studiosReady()) return this.missing
       ? html`<p role="alert">${this.spec.title} could not load. Check the connection, then reload the page.</p>`
       : html`<p role="status">Opening ${this.spec.title}…</p>`
     const track=this.spec.bus
-    if(!this.standalone || !track || this.spec.console) return this.instrument()
+    if (!this.standalone || !track) return this.instrument()
+    const jump = html`<button type="button" class="channel-jump" @click=${() => this.showChannel(track)}>
+      <span>${trackName(track)}</span>
+      <strong>${this.spec.console ? 'Open Mixer ↗' : 'Channel & FX ↓'}</strong>
+    </button>`
+    if (this.spec.console) return html`<div class="console-face">${jump}${this.instrument()}</div>`
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
+      ${jump}
       ${this.instrument()}
       ${this.effects.channel(track, {
         scene: this.owner, sampleRate: this.audio?.sampleRate, reader: this.audio?.meterLevels,

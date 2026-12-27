@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { Ray, Vector3 } from 'three'
@@ -6,9 +7,10 @@ import { Ray, Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { presetIndex, formerScene } from './src/sim/config'
       export { CameraRig } from './src/sim/camera'
       export { Terrain } from './src/sim/terrain'
-      export { preset, presets } from './src/sim/settings'
+      export { preset } from './src/sim/settings'
       export { landscape } from './src/gpu/landscape'
       export { populate, fieldKey } from './src/gpu/field'
       export { validateSettings } from './src/sim/config'
@@ -36,7 +38,8 @@ const {
   CameraRig,
   Terrain,
   preset,
-  presets,
+  presetIndex,
+  formerScene,
   landscape,
   populate,
   station,
@@ -56,7 +59,7 @@ const {
   modulate,
   jetSection,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
-const scene = (name) => preset(presets.findIndex((p) => p.name === name))
+const scene = (name) => regressionScene({ preset, presetIndex, formerScene }, name)
 
 test('Ancient ruins widen by moving whole bays. Fire never shears a capital or a plinth.', () => {
   const model = scene('Temple of Tides')

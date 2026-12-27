@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { globalsLength, m, setup } from './gpu-commands.mjs'
@@ -489,7 +490,7 @@ test('every kind keeps its shape over the whole range of its settings', {
 
 test('palms that are added beside the rock of a slope keep out of it too', () => {
   for (const name of ['Firefly Garden', 'Dial Tone at Sunrise']) {
-    const { s, output, rig, sim, renderer } = setup({ ...m.preset(m.presets.findIndex((p) => p.name === name)), slideRun: 3, palms: 4 })
+    const { s, output, rig, sim, renderer } = setup({ ...regressionScene(m, name), slideRun: 3, palms: 4 })
     renderer.render(output, rig, sim, s, 0)
     renderer.render(output, rig, sim, { ...s, palms: 12 }, 0)
     const { land, ground, roots } = renderer
@@ -501,7 +502,7 @@ test('palms that are added beside the rock of a slope keep out of it too', () =>
 test('no palm stands inside the rock of a slope', () => {
   let before = 0
   for (const [name, patch] of [['Sandstone Oasis', {}], ['Firefly Garden', {}], ['Palm Spring', {}], ['Sandstone Oasis', { palms: 12, palmPlace: 'Far shore', slideRun: 4 }], ['Firefly Garden', { palms: 8, palmPlace: 'Far shore' }]]) {
-    const { s, output, rig, sim, renderer } = setup({ ...m.preset(m.presets.findIndex((p) => p.name === name)), slideRun: 3, ...patch })
+    const { s, output, rig, sim, renderer } = setup({ ...regressionScene(m, name), slideRun: 3, ...patch })
     renderer.render(output, rig, sim, s, 0)
     const { land, ground } = renderer, roots = new Float32Array(32 * 4)
     rootedPatches(s, land, roots)

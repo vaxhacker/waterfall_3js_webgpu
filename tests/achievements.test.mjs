@@ -17,8 +17,9 @@ const { outputFiles } = await build({
       export { brush, shape } from './src/ui/brush'
       export { canLetter, layOut } from './src/ui/brush-letters'
       export { AchievementWatch } from './src/achievements/watch'
-      export { crafts, choices, gateHolds, splitHolds } from './src/achievements/crafts'
+      export { signalProgress, crafts, choices, gateHolds, splitHolds } from './src/achievements/crafts'
       export { tourCraft } from './src/achievements/tour-craft'
+      export { skipUnused } from './src/sim/config'
       export { Simulation } from './src/sim/dynamics'
       export { stoneShapes } from './src/sim/stone'
       export { blendFractions } from './src/sim/liquid-mix'
@@ -31,6 +32,7 @@ const { outputFiles } = await build({
       export { macroKeys } from './src/sim/macro-dials'
       export { assignable, modulate, oscillator } from './src/sim/modulation'
       export { bulge, spread } from './src/ui/lettering'
+      export { adjustLip, readLipPlan } from './src/sim/lip-plan'
       export { sceneSensors } from './src/sim/scene-detectors'
       export { Vector3 } from 'three'
       export { appDirectory } from './src/ui/app-directory'
@@ -816,6 +818,155 @@ const wire = (s, key, bit, amount = 1, extra = {}) => ({
 })
 const craft = (name, s) => m.crafts[name](s, m.defaults, loud)
 
+test('playtest search and three named apps remain available after the ordinary app shelf fills', () => {
+  const { progress, storage } = open()
+  const checklist = search(progress, 'playtest')
+  assert.equal(checklist.length, 35)
+  assert.equal(search(progress, 'playtest sidechain').length, 22)
+  assert.ok(checklist.every(item => !item.secret))
+  progress.collect('app', ...Object.keys(m.appDirectory).filter(id => !['input', 'sensor', 'events'].includes(id)))
+  assert.equal(progress.steps(item('desk')).done, 0)
+  progress.collect('app', 'input', 'sensor', 'sensor')
+  assert.equal(progress.steps(item('desk')).done, 2)
+  const next = open(storage).progress
+  next.collect('app', 'events')
+  assert.ok(open(storage).progress.unlockedAt(item('desk')))
+})
+
+test('live inputs, split bands and scene sensors earn distinct playtest cards', () => {
+  const route = (s, key, lane, amount = 1) => ({
+    ...wire(s, key, 16, amount), chainLanes: { ...s.chainLanes, [key]: lane },
+  })
+  const water = { ...loud, source: 'Water', level: .15 }
+  const score = (s, live = water, start = m.defaults) => m.signalProgress(s, start, live)
+  const combined = wire({ ...m.defaults, senseFalls: 100 }, 'flow', 16)
+  const bands = route(route(route(combined, 'spray', 1), 'mist', 2), 'rain', 3, -.4)
+  assert.equal(score(bands).waterSplit, 3)
+  assert.equal(score(bands).waterInput, 1)
+  assert.equal(score({ ...bands, senseFalls: 0 }).waterSplit, 1, 'impacts only leaves shared Crest and Spray idle')
+  assert.equal(score({ ...bands, senseFalls: 0 }).waterInput, 0)
+  assert.equal(score(bands).opposite, 1)
+  assert.equal(score(bands).river, 0)
+  assert.equal(score(bands, { ...water, level: 0 }).waterInput, 0)
+  assert.equal(score({ ...bands, chainDepth: 0 }).waterSplit, 0)
+  assert.equal(score(bands, { ...water, input: false }).waterSplit, 0)
+  assert.equal(score(bands, water, bands).waterSplit, 0)
+  assert.equal(score(route(bands, 'spray', 1, 0)).waterSplit, 2)
+  assert.equal(score(route(bands, 'spray', 18)).waterSplit, 2, 'a score lane is not a band')
+  for (const source of ['File', 'Mic', 'Tab', 'Mix']) {
+    const audio = score(bands, { ...water, source })
+    assert.equal(audio.audioSplit, 3)
+    assert.equal(audio.waterSplit, 0)
+    assert.equal(audio.externalInput, Number(source !== 'Mix'))
+    assert.equal(audio.mixInput, Number(source === 'Mix'))
+  }
+  const bent = { ...combined, routeRanges: { flow: { 16: { min: 1, max: 8, scale: 1, curve: 2 } } } }
+  assert.equal(score(bent).rangeCurve, 1)
+  const pair = route(route(combined, 'rain', 5), 'spray', 12)
+  assert.equal(score(pair).hybrid, 1)
+  assert.equal(score(pair, quiet).hybrid, 0)
+  assert.equal(score(pair, quiet).triggerPair, 1)
+  assert.equal(score(route(pair, 'spray', 11)).triggerPair, 0)
+  assert.equal(score({ ...pair, sceneDepth: 0 }).triggerPair, 0)
+  const three = (a, b, c) => route(route(route(m.defaults, 'rain', a), 'spray', b), 'mist', c)
+  assert.equal(score(three(4, 12, 6), quiet).river, 3)
+  assert.equal(score(three(7, 8, 16), quiet).weather, 3)
+  assert.equal(score(three(33, 38, 34), quiet).pictureWires, 2)
+  assert.equal(score(three(18, 19, 20)).hybrid, 0)
+})
+
+test('a fresh input target still counts when another one was present at load or Start over', () => {
+  const start = wire({ ...m.defaults, senseFalls: 100 }, 'mist', 16)
+  const second = wire(start, 'spray', 16)
+  for (const source of ['Mic', 'Tab', 'File', 'Mix', 'Water']) {
+    const live = { ...loud, source, level: .25 }
+    const goal = source === 'Water' ? 'waterInput' : source === 'Mix' ? 'mixInput' : 'externalInput'
+    const score = (s, reading = live) => m.signalProgress(s, start, reading)[goal]
+    assert.equal(score(start), 0, source)
+    assert.equal(score(wire(start, 'mist', 16, .5)), 0, 'changing the old amount is not a new target')
+    assert.equal(score(wire(start, 'spray', 16, 0)), 0, 'muted target')
+    assert.equal(score(second, { ...live, level: 0 }), 0, 'quiet input')
+    assert.equal(score(second), 1, source)
+    assert.equal(score(wire({ ...m.defaults, senseFalls: 100 }, 'rain', 16)), 1, 'moved to another dial')
+    assert.equal(score({ ...second, chainLanes: { spray: 1 } }), Number(source !== 'Water'), 'Water needs Combined')
+  }
+})
+
+test('playtest combinations require distinct, enabled routes made after loading', () => {
+  studio(({ edit, got, done, at, watch }) => {
+    assert.equal(m.signalProgress(at.now, at.loaded, at.live).bandBalance, 0, 'no source selected')
+    assert.equal(got('band-balance'), false)
+    const route = (key, lane, amount = 1) => edit({
+      routes: { ...at.now.routes, [key]: 16 },
+      chainLanes: { ...at.now.chainLanes, [key]: lane },
+      routeAmounts: { ...at.now.routeAmounts, [key]: { 16: amount } },
+    })
+    route('mist', 5)
+    route('rain', 5)
+    route('spray', 12)
+    assert.equal(done('fan-out'), 2, 'Impact trigger is separate from Impact level')
+    route('spray', 5, 0)
+    assert.equal(got('fan-out'), false)
+    route('spray', 5)
+    assert.ok(got('fan-out'))
+    route('mist', 41)
+    assert.equal(got('picture-trigger'), false)
+    route('mist', 37)
+    assert.ok(got('picture-trigger'))
+    route('rain', 24)
+    route('mist', 25)
+    assert.equal(done('growth-sensors'), 1)
+    route('mist', 27)
+    route('spray', 28)
+    assert.ok(got('growth-sensors'))
+    edit({ routes: { ...at.now.routes, rain: 17 }, depthA: 0 })
+    assert.equal(got('layered'), false)
+    edit({ depthA: 10, routeAmounts: { ...at.now.routeAmounts, rain: { 1: 0 } } })
+    assert.equal(got('layered'), false)
+    edit({ routeAmounts: { ...at.now.routeAmounts, rain: { 1: .25 } } })
+    assert.ok(got('layered'))
+    route('rain', 1)
+    route('mist', 3, -.5)
+    for (const change of [{ source: 'Water', level: .3 }, { source: 'Mix', level: .3, sound: false }, { source: 'Mic', level: 0 }]) {
+      at.live = { ...loud, ...change }
+      watch.measure()
+      assert.equal(got('band-balance'), false)
+    }
+    at.live = { ...loud, source: 'File', level: .2 }
+    route('mist', 3, .5)
+    assert.equal(got('band-balance'), false)
+    route('mist', 3, -.5)
+    assert.ok(got('band-balance'))
+    assert.equal(m.signalProgress(at.now, at.now, at.live).bandBalance, 0)
+  })
+})
+
+test('playtests count hand edits, skip a recipe and require raised rocks and living plants', () => {
+  studio(({ edit, got, at }) => {
+    at.live = { ...loud, source: 'Water', level: .2 }
+    edit({ routes: { spray: 16 }, rain: 5, mist: 2, flow: 6, foam: 2 })
+    assert.ok(!got('water-input'))
+    edit({ routes: { spray: 16, mist: 16 }, chainLanes: { mist: 4 } })
+    assert.ok(got('hybrid'))
+    edit({ redwoods: 9 })
+    assert.ok(!got('tall-grove'))
+    edit({ redwoodHeight: 104 })
+    assert.ok(got('tall-grove'))
+    edit({ mossKind: 'Cushion', mossCover: 60, lichenKind: 'Rosettes', lichen: 65 })
+    assert.ok(!got('moss-garden'))
+    edit({ mossPlacement: 'Ledges' })
+    assert.ok(got('moss-garden'))
+    edit({ lipPlan: m.adjustLip(m.readLipPlan(''), 0, { back: 44 }), lipRocks: 0 })
+    assert.ok(!got('rapids'))
+    edit({ lipRocks: 92 })
+    assert.ok(got('rapids'))
+    edit({ bankLightmap: 100, ambient: 0 })
+    assert.ok(!got('bank-light'))
+    edit({ ambient: .5 })
+    assert.ok(got('bank-light'))
+  })
+})
+
 test('a lamp on two sines in a small ratio draws a figure', () => {
   const base = { ...m.defaults, keyPower: 10, shapeA: 'Sine', shapeB: 'Sine', rateA: 0.2, rateB: 0.3, depthA: 20, depthB: 20 }
   const lamp = wire(wire(base, 'keyX', 1), 'keyY', 2)
@@ -1023,4 +1174,157 @@ test('a drawing is mirrored, then turned, then moved, and its brush keeps its wi
   assert.equal(m.shape(corner, { x: 20, y: 30, turn: 90, mirror: true }), 'M20 30L20 20L15 20L20 30Z')
   const across = m.brush('0,0,4 10,0,4 20,0,4', { x: 0, y: 0, turn: 90 }).match(/-?[\d.]+/g).map(Number).filter((_, i) => i % 2 === 0)
   assert.deepEqual([Math.min(...across), Math.max(...across)], [-2, 2])
+})
+
+test('field tests cover all six rocks, dense growth and a low, moving sun', () => {
+  studio(({ edit, done, got, at }) => {
+    edit({ lipRocks: 75 })
+    for (let i = 0; i < 6; i++) {
+      const plan = m.readLipPlan(at.now.lipPlan)
+      edit({ lipPlan: m.adjustLip(plan, i, { back: plan[i].back + 1 }) })
+      assert.equal(done('rock-garden'), i + 1)
+    }
+    assert.ok(got('rock-garden'))
+    edit({ redwoods: 17, redwoodHeight: 100 })
+    assert.ok(!got('cathedral'))
+    edit({ redwoods: 18 })
+    assert.ok(got('cathedral'))
+    edit({ mossKind: 'Wild mix', lichenKind: 'Wild mix', mossCover: 1.5, lichen: .4 })
+    assert.ok(!got('no-place'))
+    edit({ lichen: .5 })
+    assert.ok(got('no-place'))
+    edit({ bankLightmap: 100, sun: at.loaded.sun + 45, elevation: 15, ambient: 0 })
+    assert.ok(!got('golden-gorge'))
+    edit({ ambient: .5 })
+    assert.ok(got('golden-gorge'))
+  })
+})
+
+test('three distinct bands need lit, colored lamps and an audible Mix can feed the falls', () => {
+  const live = { ...loud, source: 'Mix', level: .2 }
+  const s = { ...m.defaults, routes: { keyHue: 16, fillHue: 16, rimHue: 16, spray: 16 },
+    chainLanes: { keyHue: 1, fillHue: 2, rimHue: 3 }, keyColor: 1, fillColor: 1, rimColor: 1,
+    keyPower: 10, fillPower: 10, rimPower: 10, audioRoar: 1, audioLevel: .5 }
+  const score = patch => m.signalProgress({ ...s, ...patch }, m.defaults, live)
+  assert.equal(score({}).colorOrgan, 3)
+  assert.equal(score({ rimColor: 0 }).colorOrgan, 2)
+  assert.equal(score({ keyPower: 0 }).colorOrgan, 2)
+  assert.equal(score({ chainLanes: { ...s.chainLanes, keyHue: 2 } }).colorOrgan, 2)
+  assert.equal(score({}).feedbackLoop, 1)
+  assert.equal(score({ audioMixFallsMute: 1 }).feedbackLoop, 0)
+  assert.equal(m.signalProgress(s, m.defaults, { ...live, source: 'Water' }).colorOrgan, 0)
+  assert.equal(m.signalProgress(s, m.defaults, { ...live, source: 'File' }).feedbackLoop, 0)
+})
+
+test('reconnect checks the live source and wiring, stone triggers count only enabled destinations', () => {
+  studio(({ watch, at, edit, got }) => {
+    at.live = { ...loud, source: 'Water', level: .1 }
+    edit({ routes: { flow: 16 } })
+    watch.disconnecting()
+    edit({ routeAmounts: { flow: { 16: .25 } } })
+    assert.ok(!got('unplugged'))
+    watch.disconnecting()
+    at.live = { ...at.live, source: 'Mix' }
+    watch.measure()
+    assert.ok(!got('unplugged'))
+    watch.disconnecting()
+    at.live.level = 0
+    watch.measure()
+    assert.ok(!got('unplugged'))
+    at.live.level = .2
+    watch.measure()
+    assert.ok(got('unplugged'))
+    edit({ routes: { flow: 16, mist: 16, rain: 16 } })
+    edit({ chainLanes: { flow: 12, mist: 12, rain: 5 } })
+    const thrown = { kind: 'stone', skips: 0 }
+    watch.played('skip', at.now, thrown)
+    watch.stoneTrigger(thrown)
+    assert.ok(!got('chain-reaction'))
+    edit({ chainLanes: { flow: 12, mist: 12, rain: 12 } })
+    assert.ok(!got('chain-reaction'))
+    watch.stoneTrigger({ ...thrown })
+    assert.ok(!got('chain-reaction'), 'automatic stone')
+    watch.stoneTrigger(thrown)
+    assert.ok(got('chain-reaction'))
+  })
+})
+
+test('only consecutive foreground seconds count, and reset clears pending playtests', () => {
+  studio(({ watch, at, edit, got, done, progress }) => {
+    edit({ routes: { mist: 16 } })
+    const sample = time => {
+      at.live = { ...loud, time: time * 2, level: .2, source: 'File', apps: 5 }
+      watch.session(at, time * 1000)
+    }
+    for (let time = 0; time < 40; time++) sample(time)
+    sample(100)
+    assert.equal(done('heartbeat'), 39)
+    watch.pauseChanged(true, 0)
+    watch.pauseChanged(false, 0)
+    watch.disconnecting()
+    progress.startOver()
+    watch.measure()
+    watch.switched(1)
+    assert.equal(done('second-wind'), 0)
+    assert.ok(!got('unplugged'))
+    assert.ok(got('multitasker'))
+    for (let time = 101; time <= 1900; time++) sample(time)
+    assert.ok(got('heartbeat'))
+    assert.equal(done('marathon'), 29)
+    sample(1901)
+    assert.ok(got('marathon'))
+  })
+})
+
+test('Marathon ignores stalled intervals and keeps earned time until a pause or scene switch', () => {
+  studio(({ watch, at, done }) => {
+    let wall = 0, simulated = 0
+    const sample = (gap = 1, advance = 1) => {
+      wall += gap
+      simulated += advance
+      at.live = { ...loud, time: simulated }
+      watch.session(at, wall * 1000)
+    }
+    sample()
+    for (let i = 0; i < 59; i++) sample()
+    sample(1, 0)
+    sample(300)
+    assert.equal(done('marathon'), 0, 'no credit for a stall or timer suspension')
+    sample()
+    assert.equal(done('marathon'), 1, 'a stall does not erase the running minute')
+    watch.pauseChanged(true, 0)
+    watch.pauseChanged(false, 0)
+    for (let i = 0; i < 65; i++) sample()
+    assert.equal(done('marathon'), 1)
+    at.loaded = { ...m.defaults }
+    for (let i = 0; i < 65; i++) sample()
+    assert.equal(done('marathon'), 1)
+    for (let i = 0; i < 56; i++) sample()
+    assert.equal(done('marathon'), 2)
+  })
+})
+
+test('scene round trip verifies applied settings, and scene visits require pause then resume', () => {
+  studio(({ watch, at, got, edit, done }) => {
+    edit({ flow: 22 })
+    const text = JSON.stringify({ settings: at.now }, m.skipUnused)
+    assert.ok(Object.keys(JSON.parse(text).settings).length < Object.keys(at.now).length)
+    watch.exported(text)
+    watch.restored(text, { ...at.now, flow: 17 })
+    assert.ok(!got('time-traveler'))
+    watch.restored(text, at.now)
+    assert.ok(got('time-traveler'))
+    watch.switched(1)
+    watch.pauseChanged(false, 1)
+    watch.switched(2)
+    assert.equal(done('second-wind'), 0)
+    for (let i = 2; i < 5; i++) {
+      watch.pauseChanged(true, i)
+      watch.pauseChanged(false, i)
+      watch.switched(i + 1)
+      watch.switched(i + 2)
+      assert.equal(done('second-wind'), i - 1)
+    }
+    assert.ok(got('second-wind'))
+  })
 })

@@ -1,4 +1,5 @@
 import { html } from 'lit'
+import { nextFrame } from './brushwork'
 import { LivePicture, showPicture, type Sheet } from './live-picture'
 import type { RedwoodLook } from './redwood-drawing'
 import { requiredElements } from './required-element'
@@ -29,6 +30,8 @@ export class FarTrees extends LivePicture {
   protected override *paint({ width, height, density }: Sheet) {
     const size = [width, height, density].join()
     if (size === this.drawn) return
+    // Let the two foreground pictures queue first on the shared worker.
+    if (!this.drawn) yield nextFrame
     // Kept from the graphics card, or the page would wait for the card before it could show the sheet.
     const whole = new OffscreenCanvas(Math.round(width * density), Math.round(height * density)), c = whole.getContext('2d', { willReadFrequently: true })
     for (const { at, fog, seed, ...size } of width < 450 ? pair : row) {

@@ -45,7 +45,7 @@ A list of named blocks in TypeScript, from which the `Globals` text, the positio
 ### 4. One description per scene object, instrument and effect
 
 - **Scene object:** extend `SceneProp` with shadow, key, create and destroy, so the renderer loops over a list. Move tree roots first, then poppies, then placed rocks.
-- **Instrument:** 14 shared files become about 6. 16 of the 28 strips are still wired by hand in [sound-studio.ts](../../src/sim/sound-studio.ts).
+- **Instrument:** 13 of 29 strips use the [voice rack](../../src/sim/voice-rack.ts). The other sources have specialized paths in [sound-studio.ts](../../src/sim/sound-studio.ts).
 - **Effect:** an unknown effect becomes a compile error, not a Converter.
 - **Simulation state:** give each part the same four methods, `clear`, `copy`, `snapshot` and `read`, and one list to loop over.
 
@@ -82,7 +82,7 @@ A list of named blocks in TypeScript, from which the `Globals` text, the positio
 
 ### One change away
 
-The [sound engine](../../src/sim/sound-morph.ts) brings 27,600 lines. Pass in the flow and the area, and it knows nothing about water.
+The [sound engine](../../src/sim/sound-morph.ts) computes river flow and area, and the studio uses the fraction of water that lands. See the [audio code map](../../src/audio/README.md) for the first independent processors and the remaining adapters.
 
 Both tables count every line a part brings along, Three.js and Lit not included.
 

@@ -16,7 +16,6 @@ import { litStyles } from '../build/styles.mjs'
 import { inGroups, runParts } from './side-by-side.mjs'
 import { explorerRows } from './explorer-rows.mjs'
 
-if (process.argv.includes('--background')) await import('./background.mjs')
 const { outputFiles } = await build({
   define: await designerWorker(),
   plugins: [litStyles],
@@ -31,7 +30,8 @@ const { outputFiles } = await build({
    import * as explorerFolders from './tests/explorer-folders.mjs'
    import './src/ui/sidechain'
    import './src/ui/mixer'
-   import {mixerPath,editors} from './src/ui/mixer-address'
+   import {mixerPath,mixerAddress} from './src/ui/mixer-address'
+   import {availableEffects} from './src/sim/effect-chains'
    import {createInsert} from './src/sim/insert'
    import {channelIds,deviceKeys} from './src/sim/insert-design'
    import {instrumentIds,instruments} from './src/ui/instrument-catalog'
@@ -92,7 +92,7 @@ const { outputFiles } = await build({
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
    import {moteLayers} from './src/sim/mote-layers'
-   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -429,6 +429,9 @@ const glass = bench(async (page, browser) => {
   await (await import('./infinity-look.mjs')).checkInfinityLook(page)
   await (await import('./infinity-device.mjs')).checkInfinityAudio(page)
   await (await import('./blkhole-browser.mjs')).checkHole(page)
+  await (await import('./fumarole-browser.mjs')).checkVents(page)
+  await (await import('./audiowarmer-browser.mjs')).checkWarmth(page)
+  await (await import('./gate-browser.mjs')).checkGate(page)
   await (await import('./face-picker.mjs')).checkFacePicker(page)
   await (await import('./rack-ui.mjs')).checkRack(page)
 })
@@ -466,6 +469,7 @@ const city = bench(async page => {
   await (await import('./city-device.mjs')).checkCity(page)
   await (await import('./wf2080-device.mjs')).checkWf2080(page)
   await (await import('./wf33-device.mjs')).checkWf33(page)
+  await (await import('./leaky-pipe-device.mjs')).checkLeakyPipe(page)
 })
 
 const synths = bench(async page => {
@@ -847,6 +851,16 @@ const settings = bench(async (page) => {
       // The controls between the folders come first.
       const titles = window.model.folderPieces.get(place).filter((piece) => piece.place === place && piece.folder)
       for (const id of [place, ...titles.map(({ folder }) => `${place} › ${folder}`)]) {
+        // Discover the cooling controls in panel order before trying a
+        // pressure that hides them and leaves the boiling controls visible.
+        if (id === 'Fluid › Pressure & flight') {
+          const prior = explorer.settings
+          show({ ...prior, ...choices[id] })
+          await read(id)
+          show(prior)
+          await read(id)
+          continue
+        }
         await read(id)
         if (!choices[id]) continue
         const prior = explorer.settings
@@ -881,9 +895,7 @@ const settings = bench(async (page) => {
     const allEffects = Object.fromEntries(
       ['Master', ...window.model.channelIds].map((track) => [
         track,
-        window.model
-          .editors(track)
-          .filter((d) => ['EQ', 'Tape', 'Glue', 'Converter', 'Reverb', 'BLKH0LE'].includes(d)),
+        window.model.availableEffects(track),
       ]),
     )
     for (const track of Object.keys(allEffects)) {
@@ -900,7 +912,11 @@ const settings = bench(async (page) => {
       const track = strip.track
       strip.shadowRoot.querySelector('.owner').click()
       await mixer.updateComplete
-      for (const device of window.model.editors(track)) {
+      const first = track === 'Master' ? window.model.mixerAddress('audioDrive').device
+        : track === 'TapeA' ? 'Echo' : track === 'TapeB' ? 'ReturnReverb' : 'Source'
+      const devices = [first, ...allEffects[track]]
+      if (track === 'Master') devices.push('Limiter')
+      for (const device of devices) {
         const row = consoleRoot.querySelector('rack-device[data-device="' + device + '"]')
         if (!row || mixer.track !== track) issues.push('Wrong device ' + track + ' ' + device)
         else await collect(row)
@@ -962,7 +978,7 @@ const settings = bench(async (page) => {
       'audioEqBypass',
       'audioMixFallsSolo',
       'audioMixBellsAirHz',
-      'audioResponse',
+      'audioDrive', 'audioDriveOff', 'audioCutoffOff', 'audioEchoOff', 'audioOrbitOff',
       'audioLimiterCeiling',
       'audioReturnEchoFeedback',
       'audioTapeBHeadBypass',
@@ -975,6 +991,16 @@ const settings = bench(async (page) => {
       'audioFxTapeBReverbBypass',
     ]) {
       if (!(await mixer.reveal(key))) issues.push('Jump to ' + key)
+      // Like strip power, the four dry bypass switches use the mixer header.
+      if (key.endsWith('Off')) {
+        const button = consoleRoot.querySelector('.dry-fx [data-setting="' + key + '"]')
+        button.focus()
+        await mixer.updateComplete
+        const routes = consoleRoot.querySelector('.routing parameter-routes')
+        await routes.updateComplete
+        const sockets = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
+        if (routes.param === key && new Set([...sockets].map(b => b.dataset.bit)).size === 5) mapped.add(key)
+      }
     }
     mixer.remove()
     for (const app of window.model.instrumentIds) {
@@ -983,6 +1009,17 @@ const settings = bench(async (page) => {
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
+      if (app === 'stacks') {
+        // The Round slider belongs to Repeat. A scene with the water
+        // stopped only shows the button that would start it.
+        view.settings = window.model.preset(window.model.presets.findIndex(p => p.name === 'Skógafoss'))
+        await view.updateComplete
+        const stacks = view.shadowRoot.querySelector('stacks-studio')
+        stacks.openSetting('surgeRound')
+        await stacks.updateComplete
+        await collect(view.shadowRoot)
+        if (!locations.surgeRound?.includes('Apps › Stacks')) issues.push('Stacks jump to Round')
+      }
       if (app === 'field') {
         const tape = view.shadowRoot.querySelector('field-recorder')
         tape.pins = []
@@ -1042,7 +1079,8 @@ const settings = bench(async (page) => {
       }
       if (app === 'sensor') {
         const sensor = view.shadowRoot.querySelector('sensor-studio')
-        for (const field of ['senseFalls', 'senseDrops', 'pictureHue']) {
+        for (const field of ['senseFalls', 'senseDrops', 'pictureHue',
+          'audioResponse', 'audioWaterTone', 'audioWaterMuteLevel', 'audioWaterMuteTone']) {
           if (!await sensor.reveal(field)) issues.push('Sens0R jump to ' + field)
           await collect(sensor.shadowRoot)
         }
@@ -1149,6 +1187,16 @@ const settings = bench(async (page) => {
           line.click()
           await device.updateComplete
           await collect(view.shadowRoot)
+        }
+      }
+      if (app === 'altar') {
+        // Search can inspect a slab while a different altar is in the scene.
+        const altar = view.shadowRoot.querySelector('altar-studio')
+        for (const key of window.model.instruments.altar.keys.filter(key => key.startsWith('slab'))) {
+          altar.openSetting(key)
+          await altar.updateComplete
+          if (!altar.shadowRoot.querySelector('[data-param="' + key + '"]')) issues.push('ALT4R jump to ' + key)
+          if (!locations[key]) await collect(view.shadowRoot)
         }
       }
       if (app === 'whitewater' || app === 'wrlds') {
@@ -1748,14 +1796,12 @@ const equations = bench(async (page) => {
     ['Takato Yamamoto', ['The Lacquer Garden']],
     ['H. R. Giger', ['The Singing Spine']],
     ['VRML', ['Annex D', 'Temple of the Glowing Orb']],
-    ['PlayStation', ['Bonus Lagoon', 'Kiln Run', 'Memory Card Sea', 'The Drowned Arcade']],
+    ['PlayStation', ['Memory Card Sea', 'The Drowned Arcade']],
     [
       'Elden Ring',
       [
         'Tithe of Gold',
-        'The Pale Choir',
         'The Mercurial Well',
-        'Harvest of Cinders',
         'The Blue Inheritance',
         'The Pale Flood',
       ],

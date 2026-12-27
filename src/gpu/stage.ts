@@ -33,6 +33,7 @@ const layered = ({ coverage, switcher }: SlideFrame) => coverage !== undefined |
 export class Stage {
   /** Keep scored runs comparable regardless of the last live frame. */
   scored = false
+  fixedRays = false
   constructor(private readonly budget = new DeviceBudget()) {}
   camera = new CameraRig()
   sim = new Simulation()
@@ -428,6 +429,9 @@ export class Stage {
     const output = display?.image ?? destination
     const renderer = this.renderer!
     renderer.rayLevel = this.scored ? 3 : this.budget.rays.level
+    const adaptive = !this.scored && !film && !this.fixedRays && this.budget.rays.mode === 'Auto'
+    renderer.rayScale = adaptive ? this.budget.rays.scale : 1
+    renderer.focusRays = adaptive
     const format = film ? 'rgba8unorm' : output.format
     const camera = film ? this.camera.exposure(film.plan, film.offset) : this.camera
     settings = this.exposureSettings(settings, film)
@@ -439,6 +443,8 @@ export class Stage {
     const next = this.incoming
     if (frame && next && this.blending) {
       next.renderer!.rayLevel = renderer.rayLevel
+      next.renderer!.rayScale = renderer.rayScale
+      next.renderer!.focusRays = renderer.focusRays
       // Lock the governor's budget for each automatic transition. Long
       // A/B sessions, display resizes and captures can change resolution.
       if (!film && (!this.image || this.scrubbing || budgetScale === 1)) this.blendBudget = budgetScale

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { m, readGlobal, setup } from './gpu-commands.mjs'
+import { regressionScene } from './fixtures/scene.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -91,15 +92,19 @@ test('no slider moves a redwood, and more of them only add to those that stand',
 })
 
 test('redwoods stand on dry ground, apart from each other, and leave the falls in sight', () => {
-  for (const [base, seed] of [[0, 0], [45, 1], [130, 7]]) {
-    const { s, renderer } = setup({ ...m.preset(base), redwoods: 24, redwoodSeed: seed }), { terrain } = renderer
+  // Keep the original scenes as the gallery changes. At Kaieteur Falls
+  // two trunks used to overlap by 4.2 cm after seeking dry ground.
+  const places = [['Hidden Sanctuary', 0], ['Florida Electric', 1], ['Palm Spring', 7],
+    ['Bamboo Downpour', 7], ['Hotline 2400', 1], ['Kaieteur Falls', 7]]
+  for (const [name, seed] of places) {
+    const { s, renderer } = setup({ ...regressionScene(m, name), redwoods: 24, redwoodSeed: seed }), { terrain } = renderer
     const land = landHeight(s, terrain), giants = redwoodSites(s, terrain).filter(({ wood, radius }) => wood === 'tree' && radius > 1.5)
-    assert.ok(giants.length > 8)
+    assert.ok(giants.length > 8, name)
     for (const [i, { x, y, z, radius, length }] of giants.entries()) {
       const under = Array.from({ length: 25 }, (_, k) => k ? land(x + 1.1 * radius * Math.cos(k * Math.PI / 12), z + 1.1 * radius * Math.sin(k * Math.PI / 12)) : land(x, z))
       assert.ok(under.some((h) => h > 0 && Math.abs(h - y) < 1.7), 'its foot is on the ground')
       assert.ok(length > 40)
-      for (const other of giants.slice(0, i)) assert.ok(Math.hypot(x - other.x, z - other.z) > radius + other.radius, 'no trunk grows into another')
+      for (const other of giants.slice(0, i)) assert.ok(Math.hypot(x - other.x, z - other.z) > radius + other.radius, name + ' has overlapping trunks')
       if (z > -2) assert.ok(Math.abs(x + .7) > 4.5 + radius * .5, `${x} ${z} hides the falls`)
     }
     renderer.destroy()
@@ -415,8 +420,10 @@ test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', a
   }
   assert.equal(frame({}).size, 0)
   assert.equal(renderer.redwoods, undefined)
+  assert.equal(renderer.building, false)
   const before = device.log.live
   assert.equal(frame({ redwoods: 5 }).size, 0, 'nothing is drawn while its passes compile')
+  assert.equal(renderer.building, true, 'the cursor can show the wait before the first trunk exists')
   await renderer.looks.pending
   let drawn = frame({ redwoods: 5 }), frames = 1
   assert.equal(drawn.size, 0, 'nor while the trees are placed')

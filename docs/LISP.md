@@ -40,10 +40,10 @@ Use `(help "topics")` to browse the built-in guide. Try `(help "layouts")`, `(he
 (apps "audio")
 (describe-app "Mixer")
 (embed "Mixer")
-(embed "Tour Editor")
+(open "Tour Editor")
 ```
 
-Embedded apps share the current scene with the other windows. Use `(open "Mixer")` for a separate native window. Saved layouts always appear inline. The listener itself and Widget open only in their own windows. `(instances)` lists mounted panels. Use the number in the heading with `(focus-app 1)`. Scrolling far away from a panel can unmount its editors. The panel keeps its Lisp variables while its answer is in the log.
+Embedded apps share the current scene with the other windows. Use `(open "Mixer")` for a separate native window. Saved layouts always appear inline. Tour Editor and ON AIR each have one window per tab. Embedding either shows a button to open that window, so a second copy cannot overwrite your draft or take over the stream preview. The listener itself and Widget also open only in their own windows. `(instances)` lists mounted panels. Use the number in the heading with `(focus-app 1)`. Scrolling far away from a panel can unmount its editors. The panel keeps its Lisp variables while its answer is in the log.
 
 ### Make a reusable app
 
@@ -81,7 +81,7 @@ Use `(source 'desk)` to edit the definition or copy it to another browser. Copy 
 
 Run one playback command per line. The native player handles timing and transitions. Pause holds the tour while the water keeps moving. Seek uses seconds from the start of the ruler. If you pause first, the tour stays at the new time until you resume. A seek into a fade or morph lets that transition finish, then holds the next scene. The player can also open a built-in or saved tour with `(tour "The Grand Tour")`.
 
-A Lisp tour has 1–100 cues. A cue holds for 1–180 seconds and owns its outgoing transition, either `:morph`, `:fade` or `:cut`. Scene names can be abbreviated if they have a single match. The editor opens a copy. Save edits there under a new title or change the Lisp definition with `(source 'weather)`. Use `(forget-tour 'weather)` to remove the Lisp definition.
+A Lisp tour has 1–100 cues. A cue holds for 1–180 seconds and owns its outgoing transition, either `:morph`, `:fade` or `:cut`. A unique abbreviation works. New tours store the full scene title so a later search cannot pick another scene. If a scene retires, the cue uses the same replacement as Tour Editor. If a cue cannot be resolved, use `(source 'weather)` to recover and edit the definition. The editor opens a copy. Save edits there under a new title or change the Lisp definition with `(source 'weather)`. Use `(forget-tour 'weather)` to remove the Lisp definition.
 
 ## Answers with controls
 

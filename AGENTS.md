@@ -16,6 +16,8 @@ Match the surrounding code. Use two spaces, single quotes and strict TypeScript.
 
 ## Verification
 
+On a shared workstation, coordinate with the release lead. Use the shared test queue when available, including for browser and GPU checks. Run focused tests for each change and share the full results for the combined release. Check the revision and inputs before reusing a result. Keep CPU-heavy tests, browser runs and gallery renders in sequence. See [Verification](docs/GUIDE.md#verification) for worker limits.
+
 Start with the affected test, for example `node tests/documentation.test.mjs`. Register new unit tests in the appropriate suite so `npm test` runs them.
 
 - Run `npm run check`, `npm run lint` and `npm test`. Use `npm run test:browser` with locally installed Chrome for browser coverage.

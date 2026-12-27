@@ -11,12 +11,10 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
 
   // On the road, on record and on air
   'Twelve Places at Midnight': 'Graphite',
-  'Last Flight Out': 'Graphite',
   'Hot Master': 'Graphite',
   'Black on Chrome': 'Champagne',
   'Nickel Orchard': 'Champagne',
   'Motor Oil Mirage': 'Champagne',
-  'Mercury Loop': 'Champagne',
   'Mirror Test': 'Champagne',
   'Bees in the Amp': 'Champagne',
   'The Diner at Light Speed': 'Champagne',
@@ -27,7 +25,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   // Woods, weather and people who measure them
   'Steam in the Cedars': 'Champagne',
   'Yellowstone · Sky Vent': 'Champagne',
-  'Hot Springs': 'Graphite',
   'First Draw': 'Champagne',
   'Red Maple Pass': 'Champagne',
   'The Last Ferryman': 'Champagne',
@@ -52,7 +49,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'A Choir of Bells': 'Champagne',
   'Canticle for an Empty Roof': 'Champagne',
   'The Choir below the Dam': 'Champagne',
-  'Jade Cathedral': 'Champagne',
 
   // The sky, from the ground and from a window
   'Escape Key Observatory': 'Crimson',
@@ -60,22 +56,17 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Runway beneath the Tide': 'Crimson',
 
   // Film, print and paper
-  'Neon Negative': 'Graphite',
-  'Silver Nitrate': 'Graphite',
   'Double Exposure': 'Graphite',
   'The White Cut': 'Graphite',
   'Liquid Negative': 'Graphite',
-  'Bad Registration': 'Crimson',
   'Halftone Holiday': 'Crimson',
   'Postcard, Second Printing': 'Crimson',
   'Somebody Left the Lights On': 'Crimson',
   'Wireframe Island': 'Crimson',
   'Four Stacks': 'Crimson',
   'The Lacquer Garden': 'Graphite',
-  'Three Lanterns': 'Graphite',
   'A Lantern in the Rain': 'Graphite',
   'The Carp That Swallowed Summer': 'Graphite',
-  'Rain in Stillness': 'Graphite',
 
   // Water with a lifeguard
   'Swimming Lessons for Stones': 'Crimson',
@@ -92,10 +83,8 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
 
   // Palms, reefs and pools in the sun
   'Macaw Crossing': 'Tropical',
-  'Scarlet Flyway': 'Tropical',
   'Macaws Hold Court': 'Tropical',
   'Scarlet in Profile': 'Tropical',
-  'Bonus Lagoon': 'Tropical',
   'Parrot Patrol': 'Tropical',
   'Dial-Up Paradise': 'Tropical',
   'Trouble in Paradise': 'Tropical',
@@ -127,11 +116,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Three Winters': 'Ice',
   'Exit Through Europa': 'Ice',
   'The Bell of Rime': 'Ice',
-  'Thundersnow': 'Ice',
-  'Ruby Narrows': 'Ice',
   'Altar of Ice': 'Ice',
-  'Night Watch': 'Ice',
-  'The Pale Choir': 'Ice',
   'The Frost Seal': 'Ice',
   'The Hailstone Stair': 'Ice',
   'Snow Above Stillwater': 'Ice',
@@ -145,8 +130,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Red at a Distance': 'Ice',
 
   // Molten rock and hot ground
-  'Kiln Run': 'Lava',
-  'Furnace of Stars': 'Lava',
   'Keeper of the Coals': 'Lava',
 
   // Temples and pyramids
@@ -155,7 +138,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Solar Disc': 'Ruins',
   'Dune Builder': 'Ruins',
   'Compass and Straightedge': 'Ruins',
-  'Sunken Keep': 'Ruins',
   'Tithe of Gold': 'Ruins',
   'Temple of the Glowing Orb': 'Ruins',
 
@@ -227,22 +209,15 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Swifts Sleep Behind It': 'Champagne',
 
   // Picked by the reviewer of each scene
-  'Lantern Hollow': 'Graphite',
   'Hailstone': 'Graphite',
   'Skógafoss': 'Graphite',
   'Single Thread': 'Graphite',
   'Infinite Fold': 'Space',
-  'Saddle of Stars': 'Space',
   'Cherry Rush': 'Crimson',
-  'Lissajous Falls': 'Lava',
   'Hotline 2400': 'Lava',
-  'π = 4': 'Champagne',
   'Glass Harmonica': 'Champagne',
   'Paper Canyon': 'Ruins',
-  'River Glass': 'Ruins',
   'Near and Far': 'Ruins',
-  'Negative Time': 'Neon',
-  'Terminal Velocity': 'Neon',
   'Missing Macaws': 'Tropical',
   'A Quorum of Frogs': 'Tropical',
 

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { availableParallelism } from 'node:os'
 
 /** Keeps this process, and the browsers it starts from now on, on the last
  * few of the cores it may use. Runs that choose the same cores share them. */
@@ -15,4 +16,26 @@ export function limitCores(choose) {
       return Array.from({ length: end - start + 1 }, (_, i) => start + i)
     })
   execFileSync('taskset', ['-pc', cores.slice(-choose(cores.length)).join(','), task])
+}
+
+// Keep the regular suites small even when Node sees every core of the host.
+export function cpuLanes(value = process.env.CASCADE_TEST_WORKERS ?? '4', available = availableParallelism()) {
+  if (!/^[1-8]$/.test(value)) throw new Error('CASCADE_TEST_WORKERS must be an integer from 1 to 8')
+  return Math.min(Number(value), available)
+}
+
+// Apply the same budget before starting esbuild, Chrome or Dawn. Child
+// processes inherit the mask. A smaller allocation is always respected.
+export function limitTestCores(maximum = Infinity) {
+  process.env.GOMAXPROCS ??= '1'
+  const count = Math.min(cpuLanes(), maximum)
+  if (count < availableParallelism()) {
+    // Some Linux containers lack taskset or deny affinity changes.
+    try {
+      limitCores(() => count)
+    } catch (error) {
+      console.error('# Could not limit CPU affinity. Keeping the worker limit.', error.message)
+    }
+  }
+  return count
 }

@@ -7,6 +7,7 @@ import {
   videoMoves, videoWipes, videoLayers, type Switch, type Switcher, type VideoTransition,
 } from '../sim/switcher'
 import { emit, focusWindow } from './events'
+import { transitionClock } from '../sim/transition'
 import { MixPart } from './mix-part'
 import { switchMark } from './switcher-marks'
 import { videoDiagram } from './video-diagram'
@@ -19,16 +20,25 @@ type Bank = keyof typeof banks
 const prompt: Record<Bank, string> = { Wipes: 'Choose a wipe', Moves: 'Choose a move', Layers: 'Choose a layer' }
 const bankOf = (name: Switch): Bank => isLayer(name) ? 'Layers' : videoMoves.some(n => name === n) ? 'Moves' : 'Wipes'
 
+/** Only timed playback waits for the opening and closing frames. */
+export type PreviewVideo = (
+  sample?: { video: VideoTransition, position: number, screen: HTMLCanvasElement },
+  wait?: boolean,
+) => Promise<boolean> | undefined
+
 /** A live desk takes its position and picture from the rail. A preview owns
  * a recipe and a local preview position. Nothing reaches the destination until Apply. */
 export class VideoTransitionPicker extends MixPart {
   static override styles = [...super.styles, styles]
   static override properties: PropertyDeclarations = {
+    previewTiming: { attribute: false }, audition: { state: true },
     recipe: { attribute: false }, live: { attribute: false }, label: {}, action: {},
     watchVideo: { attribute: false }, black: { type: Boolean },
     draft: { state: true }, bank: { state: true }, position: { state: true }, warning: { state: true },
   }
-  declare previewVideo?: (sample?: { video: VideoTransition, position: number, screen: HTMLCanvasElement }) => void
+  declare previewTiming?: { out: number, in: number }
+  declare private audition: { frame: number, loading: boolean } | undefined
+  declare previewVideo?: PreviewVideo
   declare recipe?: VideoTransition | undefined
   declare live?: () => Switcher | undefined
   declare label: string
@@ -57,13 +67,15 @@ export class VideoTransitionPicker extends MixPart {
   protected override firstUpdated() {
     const key = this.renderRoot.querySelector<HTMLElement>('.grid [aria-pressed=true], .grid [tabindex="0"]')
     if (key) focusWindow(key)
-    this.scrollIntoView({ block: 'nearest' })
+    if (!this.previewTiming) this.scrollIntoView({ block: 'nearest' })
   }
   override disconnectedCallback() {
+    this.stopAudition()
     this.endPreview()
     super.disconnectedCallback()
   }
   private set(patch: Partial<Switcher>) {
+    this.stopAudition()
     if (this.mix) {
       this.mix.switchTo(patch)
       this.changed()
@@ -100,12 +112,49 @@ export class VideoTransitionPicker extends MixPart {
     e.stopPropagation()
     tiles[goal]?.focus()
   }
-  private move(value: number) {
+  private stopAudition() {
+    if (!this.audition) return
+    cancelAnimationFrame(this.audition.frame)
+    this.audition = undefined
+    this.previewVideo?.()
+  }
+  private async auditionOnce() {
+    if (this.audition) return this.stopAudition()
+    if (!this.previewTiming || this.pointer !== undefined) return
+    const { out, in: arrival } = this.previewTiming
+    const run = { frame: 0, loading: true }
+    this.audition = run
+    this.warning = ''
+    // A cold pair can take longer to build than the entire exit. Start the
+    // cue clock only once the GPU has finished its first two-scene frame.
+    const ready = await this.move(0, true)
+    if (this.audition !== run) return
+    if (ready === false) {
+      this.warning = 'Preview unavailable. Try again when the stage is ready.'
+      return this.stopAudition()
+    }
+    run.loading = false
+    this.requestUpdate()
+    const start = performance.now()
+    const finish = async () => {
+      // Keep B on screen for a paint before returning to the live scene.
+      await this.move(1, true)
+      if (this.audition === run) run.frame = requestAnimationFrame(() => this.stopAudition())
+    }
+    const tick = (now: number) => {
+      const clock = transitionClock({mode: 'Video transition', out, in: arrival}, Math.max(0, now - start) / 1000)
+      if (clock.complete) return void finish()
+      this.move(clock.progress)
+      run.frame = requestAnimationFrame(tick)
+    }
+    run.frame = requestAnimationFrame(tick)
+  }
+  private move(value: number, wait = false) {
     this.position = value
-    if (this.pointer === undefined || this.mix) return
+    if ((this.pointer === undefined && !this.audition) || this.mix) return
     const video = copyVideoTransition(this.draft)
     const screen = this.renderRoot.querySelector('canvas')
-    if (video && screen) this.previewVideo?.({ video, position: value, screen })
+    if (video && screen) return this.previewVideo?.({ video, position: value, screen }, wait)
   }
   private endPreview = (event?: PointerEvent) => {
     if (this.pointer === undefined || (event && event.pointerId !== this.pointer)) return
@@ -128,6 +177,7 @@ export class VideoTransitionPicker extends MixPart {
         }}
         @pointerdown=${(e: PointerEvent) => {
           if (!e.isPrimary || e.button !== 0) return
+          this.stopAudition()
           this.pointer = e.pointerId
           this.move(this.position)
         }}
@@ -145,10 +195,16 @@ export class VideoTransitionPicker extends MixPart {
     const names = banks[this.bank]
     const controls = chosen && dialsOf(chosen).length
     const recipe = copyVideoTransition(look)
-    return html`<article aria-label="TOASTER" @keydown=${this.key}>
+    return html`<article aria-label="TOASTER" ?data-tour=${!!this.previewTiming} @keydown=${this.key}>
       <header>
         <h3><i></i>TOASTER</h3>
-        <span class="lamp" ?data-live=${!!mix}>${mix ? 'Live' : 'Preview'}</span>
+        ${!mix && this.previewTiming ? html`<button class="audition"
+          ?disabled=${!(this.previewTiming.out + this.previewTiming.in)}
+          title=${this.previewTiming.out + this.previewTiming.in ? 'Play the exit once' : 'Set Out or In above zero in Timing'}
+          @click=${this.auditionOnce} @blur=${this.stopAudition}
+          aria-label=${this.audition ? 'Stop preview' : 'Preview transition'}>
+          ${this.audition ? '■ Stop' : '▶ Preview'}</button>` :
+          html`<span class="lamp" ?data-live=${!!mix}>${mix ? 'Live' : 'Preview'}</span>` }
         <button class="close" aria-label="Close TOASTER" @click=${() => emit(this, 'close-toaster', null)}>×</button>
       </header>
       <div class="console">
@@ -160,7 +216,9 @@ export class VideoTransitionPicker extends MixPart {
           <div class="readout">
             <small title=${this.label}>${this.label}</small>
             <strong>${chosen ?? prompt[this.bank]}</strong>
-            <output>${Math.round(p * 100)}% B</output>
+            ${this.previewTiming ? html`<span class="duration">${this.previewTiming.out + this.previewTiming.in
+              ? `${Number((this.previewTiming.out + this.previewTiming.in).toFixed(2))} s` : 'Set Out or In first'}</span>` : nothing}
+            <output>${this.audition?.loading ? 'Loading…' : `${Math.round(p * 100)}% B`}</output>
           </div>
         </div>
         ${mix ? nothing : this.previewPosition()}

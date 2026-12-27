@@ -51,6 +51,7 @@ export class DeviceLimitsPanel extends LitElement {
     geometrySaved: { attribute: false },
     rayMode: { attribute: false },
     rayLevel: { attribute: false },
+    rayScale: { attribute: false },
     rayTarget: { attribute: false },
     raysSaved: { attribute: false },
     halfReflections: { attribute: false },
@@ -70,6 +71,7 @@ export class DeviceLimitsPanel extends LitElement {
   declare geometrySaved: boolean
   declare rayMode: RayMode
   declare rayLevel: number
+  declare rayScale: number
   declare rayTarget: number
   declare raysSaved: boolean
   declare halfReflections: boolean
@@ -223,7 +225,7 @@ export class DeviceLimitsPanel extends LitElement {
   private rays() {
     const status = !this.limits.trace ? 'Disabled under Allowed effects.'
       : this.rayLevel < 0 ? 'Ray-traced refraction is off in this scene.'
-      : this.rayMode === 'Auto' ? `Aiming for ${this.rayTarget} FPS · ${['Off', 'Economy', 'High', 'Ultra'][this.rayLevel]}`
+      : this.rayMode === 'Auto' ? `Aiming for ${this.rayTarget} FPS · ${['Off', 'Economy', 'High', 'Ultra'][this.rayLevel]}${this.rayScale < 1 ? ` · Mirror ${Math.round(this.rayScale * 100)}%` : ''}`
       : this.rayMode === 'Off' ? 'Use standard water shading.'
       : this.rayMode === 'Ultra' ? 'Off-camera reflections and indirect light.' : 'Stabilize reflections and trace refraction.'
     return html`<section class="reflections" aria-label="Live water optics">
