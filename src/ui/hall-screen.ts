@@ -125,7 +125,7 @@ export class HallScreen extends ScenePart {
     this.feed = this.release = undefined
   }
   protected override updated(changes: PropertyValues<this>) {
-    if (this.gesture && this.settings[this.gesture.key] !== this.gesture.last) this.finish()
+    if (this.gesture && !this.gesture.axis.tracks(this.settings[this.gesture.key])) this.finish()
     const previous = changes.get('live') ?? changes.get('settings')
     if (
       previous &&

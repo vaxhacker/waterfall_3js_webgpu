@@ -95,6 +95,32 @@ export async function checkTextureDevice(page) {
     await page.keyboard.up('ArrowRight')
     assert.equal(await state(), beforeRepeat, 'an auto-repeating key cannot edit another visit')
     await profile.press('Home')
+    // A second pointer cannot cancel a drag. Escape gives back just the
+    // axis the first pointer still owns.
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + .1 * pad.width, y - .1 * pad.height)
+    await profile.dispatchEvent('pointercancel', { pointerId: 79, pointerType: 'pen' })
+    assert.equal(await profile.getAttribute('data-manual-hold'), '')
+    await host.evaluate(el => { el.base = el.settings = { ...el.base, relief: 1.6 } })
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('textureScale'), 1)
+    assert.equal(await read('relief'), 1.6)
+    assert.equal(await profile.getAttribute('data-manual-hold'), null)
+    await profile.press('Home')
+    // A temporarily collapsed profile has no pixel scale.
+    const empty = await state()
+    await profile.evaluate(el => { el.getBoundingClientRect = () => new DOMRect() })
+    try {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 10, y - 10)
+      await page.mouse.up()
+    } finally {
+      await profile.evaluate(el => { delete el.getBoundingClientRect })
+    }
+    assert.equal(await state(), empty)
     const client = await page.context().newCDPSession(page)
     try {
       const touch = (type, touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })

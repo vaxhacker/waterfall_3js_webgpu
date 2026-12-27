@@ -187,6 +187,29 @@ export async function checkFire(page) {
       assert.ok(Math.abs(await read('audioFlame') - 50) <= 1)
     }
     await flame.press('Home')
+    // Focusing Timber must leave Flame's cancellation with its pointer.
+    const overlap = await host.evaluate(async el => {
+      const flame = el.shadowRoot.getElementById('audioFlame'), timber = el.shadowRoot.getElementById('audioTimber')
+      const point = (target, type, pointerId) => target.dispatchEvent(new PointerEvent(type,
+        { composed: true, bubbles: true, isPrimary: pointerId === 41, pointerId }))
+      const move = (target, value) => {
+        target.valueAsNumber = value
+        target.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      flame.focus()
+      point(flame, 'pointerdown', 41)
+      move(flame, 72)
+      await el.updateComplete
+      point(timber, 'pointerdown', 42)
+      timber.focus()
+      move(timber, 33)
+      await el.updateComplete
+      point(flame, 'pointercancel', 41)
+      const result = [el.settings.audioFlame, el.settings.audioTimber, timber.hasAttribute('data-manual-hold')]
+      point(timber, 'pointercancel', 42)
+      return [...result, el.settings.audioTimber]
+    })
+    assert.deepEqual(overlap, [0, 33, true, 0])
     // Overlap two primary devices. A second thumb on Timber must not
     // revive a late native Flame input from the abandoned scene.
     const delayed = await host.evaluate(async el => {

@@ -176,7 +176,7 @@ export class PanFordStudio extends InstrumentPanel {
           @click=${() => this.playNote(0, 1)}>${pulse}<span>Play ${note}</span></button>
         <div class="led"><span aria-hidden="true">L<br>R</span><stereo-meter compact bus="PanFord" label="PAN•FORD" .reader=${this.running ? this.meterLevels : undefined}></stereo-meter></div>
       </header>
-      <div class="rim"><phrase-glass .settings=${s} .base=${this.stored} .running=${!!this.running} .readVoice=${this.readVoice}
+      <div class="rim"><phrase-glass .scene=${this.sliderVisit} .settings=${s} .base=${this.stored} .running=${!!this.running} .readVoice=${this.readVoice}
         .watchVideo=${this.watchVideo} .camera=${this.camera} .status=${status} .picked=${this.picked}></phrase-glass></div>
       <div class="groups">${groups.map(({ name, cells }) => html`<section class=${name.toLowerCase()} aria-label=${name}><h3>${name}</h3>
         <div class="cells">${cells.map(cell => this.cell(cell))}</div></section>`)}</div>

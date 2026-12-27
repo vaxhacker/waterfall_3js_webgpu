@@ -1,6 +1,7 @@
 import { html } from 'lit'
 import type { SceneHands } from './scene-part'
 import type { SceneGesture } from './scene-gesture'
+import { activeProfile } from '../sim/lens'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { emit } from './events'
@@ -23,49 +24,69 @@ const valueAt = (key: Ring, x: number) =>
 /** A drag turns the engraved scale by the distance travelled. The native
  * range still supports arrow keys and exact entry in the parameter's units. */
 export class LensRing {
-  constructor(private readonly gestures: SceneGesture, private readonly hands: SceneHands) {}
-  private drag?: { id: number; key: Ring; x: number; y: number; position: number; restore: Partial<Settings> }
-  private start(event: PointerEvent, key: Ring, value: number, restore: Partial<Settings>) {
-    if (this.drag || event.button !== 0 || !event.isPrimary) return
-    event.preventDefault()
-    const input = event.currentTarget as HTMLInputElement
-    input.focus({ preventScroll: true })
-    this.hands.begin(event, key, value)
-    this.gestures.capture(event, () => {
-      this.hands.end(key)
-      delete this.drag
-    })
-    this.drag = { id: event.pointerId, key, restore, position: position(key, value), x: event.clientX, y: event.clientY }
+  constructor(
+    private readonly gesturesFor: (key: Ring) => SceneGesture,
+    private readonly hands: SceneHands,
+    private readonly read: () => Settings,
+  ) {}
+  private drag?: {
+    id: number; key: Ring; input: HTMLInputElement; x: number; y: number
+    position: number; restore: Partial<Settings>; last?: number
   }
-  private readonly move = (event: PointerEvent) => {
-    const drag = this.drag
-    if (!drag || drag.id !== event.pointerId) return
-    const { key } = drag
+  private start(event: PointerEvent, key: Ring, value: number, restore: Partial<Settings>) {
+    if (event.button !== 0 || event.ctrlKey) return
+    event.preventDefault()
+    if (this.drag || !event.isPrimary) return
     const input = event.currentTarget as HTMLInputElement
+    if (!input.clientWidth || !input.clientHeight) return
+    input.focus({ preventScroll: true })
+    const drag = this.drag = { id: event.pointerId, key, input, restore, position: position(key, value), x: event.clientX, y: event.clientY }
+    this.gesturesFor(key).capture(event, () => { if (this.drag === drag) this.release(false) })
+  }
+  private move(event: PointerEvent, manual: number, restore: Partial<Settings>) {
+    const drag = this.drag
+    if (!drag || drag.id !== event.pointerId || drag.input !== event.currentTarget) return
+    const { key, input } = drag
     if (input.dataset.setting !== key) return
     const [, min, max, step] = controls[key]
     const delta = (event.clientX - drag.x - event.clientY + drag.y) / (event.shiftKey ? 8 : 1)
     drag.x = event.clientX
     drag.y = event.clientY
-    drag.position = Math.max(position(key, min), Math.min(position(key, max), drag.position + delta))
-    const next = valueAt(key, drag.position)
-    const before = input.valueAsNumber
-    input.valueAsNumber = min + step * Math.round((next - min) / step)
-    if (input.valueAsNumber !== before) input.dispatchEvent(new Event('input'))
-  }
-  private readonly finish = (event: Event) => {
-    if (!this.drag || (event instanceof PointerEvent && this.drag.id !== event.pointerId)) return
-    if ((event.currentTarget as HTMLInputElement).dataset.setting !== this.drag.key) return
-    if (event instanceof KeyboardEvent) {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopPropagation()
+    if (!delta) return
+    // Relative travel resumes from a newer edit. The stored distance can
+    // differ from the visible one under autofocus or a fitted prime.
+    if (this.read()[key] !== (drag.last ?? drag.restore[key])) {
+      drag.position = position(key, manual)
+      drag.restore = restore
     }
-    this.hands.end(this.drag.key)
-    const { restore } = this.drag
+    drag.position = Math.max(position(key, min), Math.min(position(key, max), drag.position + delta))
+    const next = valueAt(key, drag.position), before = input.valueAsNumber
+    input.valueAsNumber = min + step * Math.round((next - min) / step)
+    if (input.valueAsNumber === before) return
+    if (!this.hands.begin(event, key, manual)) {
+      input.valueAsNumber = before
+      return
+    }
+    drag.last = input.valueAsNumber
+    this.hands.move(key, drag.last)
+    emit(input, 'tune', { [key]: drag.last })
+  }
+  private release(cancel: boolean) {
+    const drag = this.drag
+    if (!drag) return
     delete this.drag
-    if (event.type === 'pointercancel' || event.type === 'keydown')
-      emit(event.currentTarget as Element, 'tune', restore)
+    const { input, key, id, last, restore } = drag
+    if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
+    if (last === undefined) return
+    this.hands.end(key)
+    const s = this.read()
+    if (!cancel || s[key] !== last) return
+    if ((key === 'focus' || key === 'macroFocus') && s.followFocus) return
+    if (key === 'lensMm' && activeProfile(s) !== 'Original') return
+    emit(input, 'tune', restore)
+  }
+  private readonly finish = (event: PointerEvent) => {
+    if (this.drag?.id === event.pointerId && event.currentTarget === this.drag.input) this.release(event.type !== 'pointerup')
   }
   render(key: Ring, value: number, live: number, text: string, note: string, follows: boolean, undo?: Partial<Settings>) {
     const [label, min, max, step] = controls[key]
@@ -83,11 +104,15 @@ export class LensRing {
       <input type="range" data-setting=${key} aria-label=${label} id=${key} aria-valuetext=${text}
         aria-description=${help} data-tip=${help} min=${min} max=${max} step=${step} .value=${String(manual)}
         @pointerdown=${(e: PointerEvent) => this.start(e, key, manual, restore)}
-        @pointermove=${this.move} @pointerup=${this.finish} @pointercancel=${this.finish}
+        @pointermove=${(e: PointerEvent) => this.move(e, manual, restore)} @pointerup=${this.finish} @pointercancel=${this.finish}
         @lostpointercapture=${this.finish} @keydown=${(e: KeyboardEvent) => {
-          this.hands.begin(e, key, manual)
-          this.finish(e)
-        }} @blur=${this.finish}
+          if (this.drag?.input !== e.currentTarget) this.hands.begin(e, key, manual)
+          else if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            this.release(true)
+          } else if (/^(Arrow|Page|Home$|End$)/.test(e.key)) e.preventDefault()
+        }}
         @input=${(e: Event) => {
           const input = e.currentTarget as HTMLInputElement
           // Chrome also moves a native range to wherever a finger lands.

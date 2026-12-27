@@ -271,6 +271,29 @@ export async function checkPanFord(page) {
     await drag(glass.locator('#tail'), 60, 0)
     assert.ok(await read('audioPanFordTailDecay') > 6)
 
+    // A horizontal pull owns the first note only. The other axis can
+    // change elsewhere. Neither one should write through a scene switch.
+    await put({ audioPanFordEntry: 10, audioPanFordDepth: 50 })
+    await host.evaluate(el => { el.holds.length = 0 })
+    const anchor = glass.locator('#anchor'), area = await anchor.boundingBox()
+    const x = area.x + area.width / 2, y = area.y + area.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(x + 45, y, { steps: 3 })
+      assert.deepEqual(await host.evaluate(el => el.holds), [['audioPanFordEntry', 10]])
+      await put({ audioPanFordDepth: 69 })
+      await page.mouse.move(x + 70, y, { steps: 3 })
+      assert.equal(await read('audioPanFordDepth'), 69)
+      await host.evaluate(el => { el.scene = {}; el.changes.length = 0; return el.updateComplete })
+      await anchor.evaluate(el => el.updateComplete)
+      assert.deepEqual(await host.evaluate(el => el.holds.at(-1)), ['audioPanFordEntry', null])
+      await page.mouse.move(x + 110, y - 25, { steps: 3 })
+    } finally {
+      await page.mouse.up()
+    }
+    assert.deepEqual(await host.evaluate(el => el.changes), [])
+
     // A search finds the control of every setting of the window.
     for (const key of keys) {
       const found = await host.evaluate(async (el, key) => {

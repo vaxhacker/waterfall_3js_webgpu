@@ -33,6 +33,8 @@ export class DropletStudio extends SettingsPanel {
   declare private activeDial: typeof dropletKeys[number] | undefined
   declare private activeGrip: keyof DropProfile | null
 
+  protected override get sliderVisit() { return this.scene ?? this.editVisit }
+
   protected override shouldUpdate(changes: PropertyValues<this>) {
     if (!super.shouldUpdate(changes)) return false
     const previous = changes.get('live'), live = this.live

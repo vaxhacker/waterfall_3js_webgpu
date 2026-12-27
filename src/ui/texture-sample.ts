@@ -3,6 +3,7 @@ import { html, type PropertyValues } from 'lit'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { finishDials, hasFineDetail } from '../sim/texture-programs'
 import { emit } from './events'
+import { GestureAxis } from './gesture-axis'
 import styles from './styles/texture-sample.css'
 
 type RGB = readonly [number, number, number]
@@ -106,8 +107,9 @@ function drawSample(ctx: CanvasRenderingContext2D, s: Settings, shaded: boolean)
 }
 
 type Axis = 'textureScale' | 'relief'
+type Travel = { axis: GestureAxis; origin: number; last: number; pixels: number; moved: boolean }
 const travel = .88
-const hint = 'Drag right to increase texture scale and up to raise relief. Arrows move one step. Double-click or press Home to reset both.'
+const hint = 'Drag right to increase texture scale and up to raise relief. Arrows move one step. Escape cancels a drag. Double-click or press Home to reset both.'
 
 function position(key: Axis, value: number) {
   const [, min, max] = controls[key]
@@ -133,12 +135,7 @@ class TextureSample extends ScenePart {
   declare shaded: boolean
   declare scale: number
   declare relief: number
-  private grab?: { id: number; x: number; y: number; width: number; height: number; scale: number; relief: number; lastX: number; lastY: number }
-
-  override disconnectedCallback() {
-    delete this.grab
-    super.disconnectedCallback()
-  }
+  private grab?: { id: number; target: HTMLElement; x: Travel; y: Travel }
 
   private change(textureScale: number, relief: number) {
     if (textureScale === this.scale && relief === this.relief) return
@@ -151,59 +148,71 @@ class TextureSample extends ScenePart {
   }
 
   private reset() {
-    this.change(defaults.textureScale, defaults.relief)
+    if (!this.grab) this.change(defaults.textureScale, defaults.relief)
   }
 
   private down(e: PointerEvent) {
-    if (this.grab || e.button !== 0 || !e.isPrimary) return
+    if (this.grab || e.button !== 0 || !e.isPrimary || e.ctrlKey) return
     const target = e.currentTarget as HTMLElement
-    target.focus({ preventScroll: true })
-    this.gestures.capture(e, () => { delete this.grab })
     const { width, height } = target.getBoundingClientRect()
-    this.grab = {
-      id: e.pointerId, x: e.clientX, y: e.clientY, width, height,
-      scale: this.scale, relief: this.relief, lastX: e.clientX, lastY: e.clientY,
-    }
+    if (!width || !height) return
+    target.focus({ preventScroll: true })
+    const axis = (value: number, origin: number, pixels: number): Travel =>
+      ({ axis: new GestureAxis(value), origin, last: origin, pixels, moved: false })
+    const grab = this.grab = { id: e.pointerId, target, x: axis(this.scale, e.clientX, width), y: axis(this.relief, -e.clientY, height) }
+    this.gestures.capture(e, () => { if (this.grab === grab) this.finish(false) })
   }
 
   private move(e: PointerEvent) {
     const g = this.grab
     if (g?.id !== e.pointerId) return
-    // Keep accumulated travel for fine movements, but rebase each axis
-    // independently if another view edited it between pointer events.
-    if (moveBy('textureScale', g.scale, g.lastX - g.x, g.width) !== this.scale) {
-      g.x = g.lastX
-      g.scale = this.scale
+    // Preserve fractional travel, but rebase just the axis another view edited.
+    const turn = (key: Axis, t: Travel, point: number, now: number) => {
+      if (point === t.last) return now
+      if (!t.axis.tracks(now)) {
+        t.axis = new GestureAxis(now)
+        t.origin = t.last
+      }
+      t.last = point
+      const value = moveBy(key, t.axis.start, point - t.origin, t.pixels)
+      if (value === now || !this.hands.begin(e, key, now)) return now
+      t.moved = true
+      return t.axis.move(value, now)
     }
-    if (moveBy('relief', g.relief, g.y - g.lastY, g.height) !== this.relief) {
-      g.y = g.lastY
-      g.relief = this.relief
-    }
-    if (g.lastX !== e.clientX) this.hands.begin(e, 'textureScale', this.scale)
-    if (g.lastY !== e.clientY) this.hands.begin(e, 'relief', this.relief)
-    g.lastX = e.clientX
-    g.lastY = e.clientY
-    this.change(
-      moveBy('textureScale', g.scale, g.lastX - g.x, g.width),
-      moveBy('relief', g.relief, g.y - g.lastY, g.height),
-    )
+    this.change(turn('textureScale', g.x, e.clientX, this.scale), turn('relief', g.y, -e.clientY, this.relief))
   }
 
+  private finish(cancel: boolean) {
+    const g = this.grab
+    if (!g) return
+    delete this.grab
+    if (cancel) this.change(g.x.axis.cancel(this.scale), g.y.axis.cancel(this.relief))
+    if (g.x.moved) this.hands.end('textureScale')
+    if (g.y.moved) this.hands.end('relief')
+    if (g.target.hasPointerCapture(g.id)) g.target.releasePointerCapture(g.id)
+  }
   private end(e: PointerEvent) {
-    if (this.grab?.id === e.pointerId) delete this.grab
+    if (this.grab?.id === e.pointerId) this.finish(e.type !== 'pointerup')
   }
 
   private keys(e: KeyboardEvent) {
+    if (this.grab && e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      return this.finish(true)
+    }
     const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
     const dy = Number(e.key === 'ArrowUp') - Number(e.key === 'ArrowDown')
-    if (!dx && !dy && e.key !== 'Home') return
+    const home = e.key === 'Home'
+    if (!dx && !dy && !home) return
     e.preventDefault()
     e.stopPropagation()
-    if (dx && !this.hands.begin(e, 'textureScale', this.scale)) return
-    if (dy && !this.hands.begin(e, 'relief', this.relief)) return
-    if (e.key === 'Home') {
-      if (!e.repeat) this.reset()
-    } else this.change(moveBy('textureScale', this.scale, dx), moveBy('relief', this.relief, dy))
+    if (this.grab || home && e.repeat) return
+    const scale = home ? defaults.textureScale : moveBy('textureScale', this.scale, dx)
+    const relief = home ? defaults.relief : moveBy('relief', this.relief, dy)
+    if (scale !== this.scale && !this.hands.begin(e, 'textureScale', this.scale)) return
+    if (relief !== this.relief && !this.hands.begin(e, 'relief', this.relief)) return
+    this.change(scale, relief)
   }
 
   protected override shouldUpdate(changed: PropertyValues<this>) {

@@ -8,6 +8,7 @@ import { liquidState } from '../sim/liquid-mix'
 import { controls, type Settings } from '../sim/settings'
 import { DropOptics, DropSurface } from './drop-optics'
 import { foundation } from './foundation'
+import { GestureAxis } from './gesture-axis'
 import styles from './styles/drop-loupe.css'
 import { VisibleMeter } from './visible-meter'
 
@@ -27,8 +28,9 @@ type Grab = {
   tap: number
   x: number
   y: number
-  start: number
+  axis: GestureAxis
   value: number
+  moved: boolean
   key?: Handle
 }
 type Leader = {
@@ -102,12 +104,10 @@ class DropLoupe extends ScenePart {
   override connectedCallback() {
     super.connectedCallback()
     this.reduced.addEventListener('change', this.changedMotion)
-    window.addEventListener('blur', this.release)
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
     this.reduced.removeEventListener('change', this.changedMotion)
-    window.removeEventListener('blur', this.release)
     this.release()
   }
   private readonly changedMotion = () => {
@@ -207,13 +207,13 @@ class DropLoupe extends ScenePart {
   }
 
   private edit(key: Handle, value: number) {
+    if (value === this.settings[key]) return
     this.hands.move(key, value)
-    if (value !== this.settings[key])
-      this.dispatchEvent(new CustomEvent('profile-edit', { detail: { [key]: value } }))
+    this.dispatchEvent(new CustomEvent('profile-edit', { detail: { [key]: value } }))
   }
-  private set(key: Handle, raw: number) {
+  private rounded(key: Handle, raw: number) {
     const [, min, max, step] = beadShape.controls[key]
-    this.edit(key, Number(Math.max(min, Math.min(max, Math.round(raw / step) * step)).toFixed(2)))
+    return Number(Math.max(min, Math.min(max, Math.round(raw / step) * step)).toFixed(2))
   }
   private nearestTip(event: PointerEvent) {
     const box = this.glass.getBoundingClientRect()
@@ -234,6 +234,7 @@ class DropLoupe extends ScenePart {
   }
   private stepAt(event: MouseEvent, key: Handle, marker: HTMLElement) {
     const box = marker.getBoundingClientRect()
+    if (!box.width || !box.height) return
     const { axis, direction } = stations[key]
     const position = axis === 'x'
       ? (event.clientX - box.left) / box.width
@@ -241,19 +242,20 @@ class DropLoupe extends ScenePart {
     return (position < .25 ? -1 : position > .75 ? 1 : 0) * direction * (event.shiftKey ? 10 : 1)
   }
   private down(event: PointerEvent) {
-    if (!event.isPrimary || event.button || this.grab) return
+    if (!event.isPrimary || event.button || event.ctrlKey || this.grab || !this.glass.clientWidth || !this.glass.clientHeight) return
     const target = event.target as HTMLElement
     const marker = target.closest<HTMLElement>('.handle')
     const key = (marker?.dataset.key as Handle | undefined) ?? this.nearestTip(event)
     if (!key && !target.classList.contains('grab')) return
+    const tap = key && marker ? this.stepAt(event, key, marker) : 0
+    if (tap === undefined) return
     event.preventDefault()
     const owner = marker ?? this.glass
     marker?.focus({ preventScroll: true })
     owner.setPointerCapture(event.pointerId)
-    this.gestures.watch(event, this.release)
     const value = key ? this.settings[key] : 0
-    const tap = key && marker ? this.stepAt(event, key, marker) : 0
-    this.grab = { id: event.pointerId, owner, tap, x: event.clientX, y: event.clientY, start: value, value }
+    const grab = this.grab = { id: event.pointerId, owner, tap, x: event.clientX, y: event.clientY, axis: new GestureAxis(value), value, moved: false }
+    this.gestures.watch(event, () => { if (this.grab === grab) this.release() })
     if (key) this.grab.key = key
     this.hint = key
     this.glass.dataset.dragging = key ?? 'body'
@@ -274,7 +276,8 @@ class DropLoupe extends ScenePart {
       const x = Math.abs(dx), y = Math.abs(dy)
       if (Math.max(x, y) < 4 || (Math.abs(x - y) < 2 && x + y < 16)) return
       grab.key = x > y ? 'dropBend' : 'dropAspect'
-      grab.start = grab.value = this.settings[grab.key]
+      grab.value = this.settings[grab.key]
+      grab.axis = new GestureAxis(grab.value)
       this.hint = grab.key
       this.glass.dataset.dragging = grab.key
     }
@@ -285,24 +288,36 @@ class DropLoupe extends ScenePart {
     const distance = axis === 'x' ? dx : dy
     if (!distance) return
     const delta = direction * distance * (max - min) / (event.shiftKey ? 960 : 160)
-    this.hands.begin(event, grab.key, this.settings[grab.key])
+    const now = this.settings[grab.key]
+    if (!grab.axis.tracks(now)) {
+      grab.axis = new GestureAxis(now)
+      grab.value = now
+    }
     grab.value = Math.max(min, Math.min(max, grab.value + delta))
-    this.set(grab.key, grab.value)
+    const value = this.rounded(grab.key, grab.value)
+    if (value === now || !this.hands.begin(event, grab.key, now)) return
+    grab.moved = true
+    this.edit(grab.key, grab.axis.move(value, now))
   }
   private readonly escape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !this.grab) return
     event.stopPropagation()
     event.preventDefault()
-    if (this.grab.key) this.edit(this.grab.key, this.grab.start)
-    this.release()
+    this.release(event)
   }
   private readonly release = (event?: Event) => {
     const grab = this.grab
     if (!grab || (event instanceof PointerEvent && event.pointerId !== grab.id)) return
-    if (event?.type === 'pointerup' && grab.tap && grab.key)
-      this.set(grab.key, grab.start + grab.tap * beadShape.controls[grab.key][3])
-    if (grab.key) this.hands.end(grab.key)
     delete this.grab
+    if (grab.key) {
+      const key = grab.key, now = this.settings[key]
+      if (event?.type === 'pointerup' && grab.tap && grab.axis.tracks(now))
+        this.edit(key, this.rounded(key, now + grab.tap * beadShape.controls[key][3]))
+      if (grab.moved) {
+        if (event && event.type !== 'pointerup') this.edit(key, grab.axis.cancel(now))
+        this.hands.end(key)
+      }
+    }
     if (grab.owner.hasPointerCapture(grab.id)) grab.owner.releasePointerCapture(grab.id)
     delete this.glass.dataset.dragging
     window.removeEventListener('keydown', this.escape, true)
@@ -321,11 +336,13 @@ class DropLoupe extends ScenePart {
     if (!direction && event.key !== 'Home' && event.key !== 'End') return
     event.preventDefault()
     event.stopPropagation()
-    this.hint = key
-    if (!this.hands.begin(event, key, this.settings[key])) return
+    if (this.grab?.key === key) return
     const multiple = event.shiftKey && Math.abs(direction) === 1 ? 10 : 1
-    this.set(key, direction ? this.settings[key] + direction * step * multiple
+    const value = this.rounded(key, direction ? this.settings[key] + direction * step * multiple
       : event.key === 'Home' ? min : max)
+    if (value === this.settings[key] || !this.hands.begin(event, key, this.settings[key])) return
+    this.hint = key
+    this.edit(key, value)
   }
   private marker(key: Handle) {
     const { axis, direction, tip } = stations[key]
@@ -343,7 +360,7 @@ class DropLoupe extends ScenePart {
       @focus=${() => { this.hint = key }} @blur=${() => { if (!this.grab) this.hint = undefined }}
       @dblclick=${(event: MouseEvent) => {
         event.stopPropagation()
-        if (!this.stepAt(event, key, event.currentTarget as HTMLElement)) this.set(key, beadShape.defaults[key])
+        if (!this.grab && this.stepAt(event, key, event.currentTarget as HTMLElement) === 0) this.edit(key, beadShape.defaults[key])
       }}
       @keydown=${(event: KeyboardEvent) => this.nudge(event, key)}>
       <span aria-hidden="true">${labels[key]}<i></i></span>

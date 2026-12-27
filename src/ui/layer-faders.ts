@@ -5,7 +5,7 @@ import { HeldSettings } from './held-value'
 import type { InstrumentPanel } from './instrument-panel'
 import type { SceneGesture } from './scene-gesture'
 
-type Grip = { id: number; start: number; cancelled?: boolean; released?: boolean }
+type Grip = { id: number; start: number; last?: number; cancelled?: boolean; released?: boolean }
 
 /** A native vertical range with a visible scale drawn by its instrument.
  * Each input owns its own cancellation so mouse and pen can overlap. */
@@ -23,11 +23,12 @@ export class LayerFaders {
     if (event.button || event.ctrlKey) return
     const input = event.currentTarget as HTMLInputElement
     const previous = this.grips.get(input)
-    if (previous && !previous.released) return event.preventDefault()
+    // A release outside the native range may have reached only the window.
+    if (previous && !previous.released && this.held.owns(key, previous.id)) return event.preventDefault()
     const start = (this.panel.base ?? this.panel.settings)[key]
+    if (!this.held.press(event, key, value)) return
     const grip = { id: event.pointerId, start }
     this.grips.set(input, grip)
-    this.held.press(event, key, value)
     this.gestures.watch(event, () => {
       if (this.grips.get(input) === grip) this.grips.delete(input)
     })
@@ -52,7 +53,7 @@ export class LayerFaders {
     if (!grip.cancelled) {
       grip.cancelled = true
       this.held.end(key)
-      if ((this.panel.base ?? this.panel.settings)[key] !== grip.start)
+      if (grip.last !== grip.start && (this.panel.base ?? this.panel.settings)[key] === grip.last)
         emit(this.panel, 'tune', { [key]: grip.start })
     }
     if (event instanceof KeyboardEvent) return
@@ -62,8 +63,10 @@ export class LayerFaders {
   }
   private change(event: Event, key: Parameter, value: number) {
     const input = event.currentTarget as HTMLInputElement
-    if (this.grips.get(input)?.cancelled) input.valueAsNumber = value
+    const grip = this.grips.get(input)
+    if (grip?.cancelled) input.valueAsNumber = value
     else if (input.valueAsNumber !== value) {
+      if (grip) grip.last = input.valueAsNumber
       this.held.move(key, input.valueAsNumber)
       emit(this.panel, 'tune', { [key]: input.valueAsNumber })
     }
@@ -78,7 +81,7 @@ export class LayerFaders {
       aria-label=${label} aria-valuetext=${Math.round(value) + unit + (value === live ? '' : ' · Live ' + Math.round(live) + unit)} aria-orientation="vertical"
       aria-description=${hint} data-tip=${hint}
       @pointerdown=${(e: PointerEvent) => this.press(e, key, value)}
-      @pointerup=${release} @pointercancel=${release} @lostpointercapture=${release} @blur=${release}
+      @pointerup=${release} @pointercancel=${release} @lostpointercapture=${release}
       @keydown=${(e: KeyboardEvent) => { this.held.key(e, key, value); release(e) }}
       @input=${(e: Event) => this.change(e, key, value)}
       @dblclick=${reset ? () => emit(this.panel, 'tune', { [key]: defaults[key] }) : nothing}>`

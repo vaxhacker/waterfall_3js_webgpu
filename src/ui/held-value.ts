@@ -1,7 +1,7 @@
 import type { LitElement, ReactiveController, ReactiveControllerHost } from 'lit'
 import type { SettingHold } from '../sim/drivers'
 import type { Parameter } from '../sim/settings'
-import type { SceneGesture } from './scene-gesture'
+import { retireWhenHidden, type SceneGesture } from './scene-gesture'
 import { emit } from './events'
 
 // A pad can own several settings on the same element. Only the last
@@ -94,6 +94,7 @@ export class HeldValue implements ReactiveController {
     this.watching = new AbortController()
     const { signal } = this.watching
     if (target && typeof Element !== 'undefined' && target instanceof Element) light(target, signal)
+    retireWhenHidden(target ?? (this.host instanceof EventTarget ? this.host : null), signal, this.end)
     // Nothing more is heard once another window has the focus.
     addEventListener('blur', this.end, { signal })
     this.changed()

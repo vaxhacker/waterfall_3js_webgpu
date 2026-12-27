@@ -13,36 +13,32 @@ export class MixerDial {
   private readonly hand: HeldValue
 
   constructor(host: LitElement, private readonly gestures: SceneGesture, field: () => Parameter | undefined) {
+    let key: Parameter | undefined
     this.hand = new HeldValue(host, () => {
-      const key = field()
+      if (this.hand.value !== undefined) key = field()
       if (key) emit<SettingHold>(host, 'hold-setting', { key, hold: this.hand })
     })
   }
 
   get value() { return this.hand.value }
   move(value: number) { this.hand.move(value) }
-  private pointer: number | undefined
   readonly end = (event?: Event) => {
-    if (event?.type === 'lostpointercapture' && (event as PointerEvent).pointerId !== this.pointer) return
-    this.pointer = undefined
+    if (event?.type === 'lostpointercapture' && !this.hand.owns((event as PointerEvent).pointerId)) return
     this.hand.end()
     this.drag.end()
   }
   press(event: PointerEvent, value: number, rotary?: number) {
-    if (event.button || event.ctrlKey) return
-    if (this.hand.value !== undefined && this.pointer !== undefined) return event.preventDefault()
-    if (event.isPrimary === false && rotary !== undefined) return event.preventDefault()
-    this.pointer = event.pointerId
-    this.hand.press(event, value)
-    if (!event.currentTarget) return
-    this.gestures.watch(event, this.end)
-    if (rotary !== undefined) this.drag.start(event, rotary)
+    if (!this.hand.press(event, value) || !event.currentTarget) return
+    const signal = this.hand.signal
+    this.gestures.watch(event, () => { if (this.hand.signal === signal) this.end() })
+    if (rotary === undefined) return
+    this.drag.start(event, rotary)
+    signal?.addEventListener('abort', () => this.drag.end(event), { once: true })
   }
   turn(event: PointerEvent) { this.drag.move(event) }
   key(event: KeyboardEvent, value: number) {
-    if (event.repeat && this.value === undefined) return event.preventDefault()
-    if (this.hand.value === undefined) this.pointer = undefined
-    this.hand.key(event, value)
+    if (!this.hand.key(event, value)) return false
     if (this.hand.signal) this.gestures.watchKey(this.hand.signal, this.end)
+    return true
   }
 }
