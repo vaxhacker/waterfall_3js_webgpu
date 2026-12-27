@@ -671,7 +671,9 @@ export class Renderer {
 
   /** What the falls touch: a hard floor, the rock they run down, or rock in their way. */
   private get contact() {
-    return this.floor ?? (this.slideKey ? this.slide!.table : (this.rockSpray?.buffer ?? this.bed))
+    if (this.floor) return this.floor
+    if (this.slideKey && this.slide) return this.slide.table
+    return this.rockSpray?.buffer ?? this.bed
   }
 
   clear() {
@@ -1266,20 +1268,23 @@ export class Renderer {
 
   // The rock the falls run down. Its water waits for the frame, see render.
   private raiseSlide(s: Settings) {
-    const key = slideShape(s),
-      before = this.slideKey ?? ''
+    const key = slideShape(s)
+    const before = this.slideKey ?? ''
     if (key === before) return
-    this.slideKey = key
-    if (!key !== !before) delete this.bindings
     if (key) {
-      if (this.slide) this.slide.shape(s)
-      else this.slide = new RockSlide(this.device, s)
+      const placed = RockSlide.place(this.device, this.slide, s, this.land, this.bed)
+      this.slide = placed.slide
+      this.ground = placed.ground
+    } else {
+      this.device.queue.writeBuffer(this.bed, 0, this.land.heights)
+      this.ground = this.land
     }
-    this.ground = this.terrain = key ? this.slide!.ground(this.land) : this.land
+    this.terrain = this.ground
+    if (Boolean(key) !== Boolean(before)) delete this.bindings
+    this.slideKey = key
     // Palms that its rock covers step aside, and come back when it goes.
     this.objects.resetPalms()
     this.rockKey = undefined
-    this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
     this.shadows.invalidate()
   }
 
@@ -1289,13 +1294,27 @@ export class Renderer {
     const poses = seatRocks(s),
       key = seatKey(poses)
     if (key === this.rockKey) return
-    this.rockKey = key
-    if (!key && !this.stones?.any) return
+    if (!key && !this.stones?.any) {
+      this.rockKey = key
+      return
+    }
     const placed = key ? placeRocks(poses, this.ground) : undefined
-    this.terrain = placed?.terrain ?? this.ground
-    if (placed) this.stones ??= new PlacedStones(this.device)
-    this.stones?.place(placed?.shapes ?? [], placed?.instances ?? new Float32Array())
-    this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
+    const terrain = placed?.terrain ?? this.ground
+    const stones = this.stones ?? new PlacedStones(this.device)
+    let wroteBed = false
+    try {
+      this.device.queue.writeBuffer(this.bed, 0, terrain.heights)
+      wroteBed = true
+      stones.place(placed?.shapes ?? [], placed?.instances ?? new Float32Array())
+    } catch (error) {
+      if (!this.stones) stones.destroy()
+      // The old instance list is still visible. Restore its collision bed.
+      if (wroteBed) this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
+      throw error
+    }
+    this.stones = stones
+    this.terrain = terrain
+    this.rockKey = key
     this.shadows.invalidate()
   }
 

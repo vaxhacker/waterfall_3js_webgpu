@@ -12,6 +12,20 @@ export class ResourceGroup {
     return resource
   }
 
+  /** Register the buffer before the write. A synchronous upload failure
+   * must release this buffer as well as any earlier parts of the mesh. */
+  upload(device: GPUDevice, label: string, data: GPUAllowSharedBufferSource, usage: GPUBufferUsageFlags) {
+    const buffer = this.add(
+      device.createBuffer({
+        label,
+        size: data.byteLength,
+        usage: usage | GPUBufferUsage.COPY_DST,
+      }),
+    )
+    device.queue.writeBuffer(buffer, 0, data)
+    return buffer
+  }
+
   destroy() {
     for (const resource of this.resources.reverse()) resource.destroy()
     this.resources.length = 0

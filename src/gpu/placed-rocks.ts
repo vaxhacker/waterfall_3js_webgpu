@@ -3,6 +3,7 @@ import { type PlacedRock, type RockPose, rockBed, rockReach } from '../sim/place
 import { rockMesh, rockShapes } from '../sim/rock-shapes'
 import type { Terrain } from '../sim/terrain'
 import type { Support } from './mesh-survey'
+import { allocateTogether } from './resources'
 import { refineSurface } from './scan-detail'
 
 // The gorge's own rock face, which repeats without a seam.
@@ -94,28 +95,36 @@ export class PlacedStones {
     const meshes = rockShapes.map(rockMesh)
     this.length = meshes[0]!.indices.length
     this.count = meshes[0]!.vertices.length / 8
-    const make = (label: string, size: number, usage: number) =>
-      device.createBuffer({ label, size, usage: usage | GPUBufferUsage.COPY_DST })
-    this.vertices = make(
-      'Placed rock shapes',
-      meshes.length * this.count * 32,
-      GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE,
-    )
-    this.indices = make('Placed rock faces', this.length * 2, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE)
-    this.instances = make('Placed rocks', 8 * 64, GPUBufferUsage.VERTEX)
-    meshes.forEach(({ vertices }, i) => {
-      device.queue.writeBuffer(this.vertices, i * this.count * 32, vertices)
+    const buffers = allocateTogether(group => {
+      const make = (label: string, size: number, usage: number) =>
+        group.add(device.createBuffer({ label, size, usage: usage | GPUBufferUsage.COPY_DST }))
+      const vertices = make(
+        'Placed rock shapes',
+        meshes.length * this.count * 32,
+        GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE,
+      )
+      const indices = make(
+        'Placed rock faces',
+        this.length * 2,
+        GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE,
+      )
+      const instances = make('Placed rocks', 8 * 64, GPUBufferUsage.VERTEX)
+      meshes.forEach((mesh, i) => device.queue.writeBuffer(vertices, i * this.count * 32, mesh.vertices))
+      device.queue.writeBuffer(indices, 0, meshes[0]!.indices)
+      return { vertices, indices, instances }
     })
-    device.queue.writeBuffer(this.indices, 0, meshes[0]!.indices)
+    this.vertices = buffers.vertices
+    this.indices = buffers.indices
+    this.instances = buffers.instances
   }
   get any() {
     return this.shapes.length
   }
   place(shapes: readonly number[], instances: Float32Array<ArrayBuffer>) {
+    if (shapes.length) this.device.queue.writeBuffer(this.instances, 0, instances)
     this.shapes = shapes
     this.places = instances
     this.revision++
-    if (shapes.length) this.device.queue.writeBuffer(this.instances, 0, instances)
   }
   /** Every rock as it stands, for what grows on it. */
   get supports(): Support[] {
@@ -141,18 +150,10 @@ export class PlacedStones {
       bounds,
       macro,
     )
-    const upload = (values: Float32Array | Uint32Array, usage: number) => {
-      const buffer = this.device.createBuffer({
-        size: values.byteLength,
-        usage: usage | GPUBufferUsage.COPY_DST,
-      })
-      this.device.queue.writeBuffer(buffer, 0, values)
-      return buffer
-    }
-    result = {
-      vertices: upload(data.vertices, GPUBufferUsage.VERTEX),
-      indices: upload(data.indices, GPUBufferUsage.INDEX),
-    }
+    result = allocateTogether(group => ({
+      vertices: group.upload(this.device, 'Close rock vertices', data.vertices, GPUBufferUsage.VERTEX),
+      indices: group.upload(this.device, 'Close rock faces', data.indices, GPUBufferUsage.INDEX),
+    }))
     this.fine.set(key, result)
     return result
   }

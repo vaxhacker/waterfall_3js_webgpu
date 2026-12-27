@@ -5,6 +5,7 @@ import { maxRows, SlideFlow, slideFloats, slideLanes, slideRows } from '../sim/s
 import { SlideLevels } from '../sim/slide-levels'
 import type { Terrain } from '../sim/terrain'
 import type { Support } from './mesh-survey'
+import { allocateTogether, type ResourceGroup } from './resources'
 
 /** Columns of the sheet, as in slide-water.wgsl: three a lane, and more in each
  * of the two gaps, where the sheet lies over the stone that parts it. */
@@ -74,79 +75,105 @@ export function slideMesh(p: RockProfile) {
   return { vertices, indices }
 }
 
-/** The rock under the falls, the water on it, and the table both the water and
- * its spray read. A renderer makes one with its first slide. */
+function waterFaces() {
+  const indices = new Uint32Array((maxRows - 1) * (columns - 1) * 6)
+  for (let r = 0, k = 0; r < maxRows - 1; r++)
+    for (let c = 0; c < columns - 1; c++, k += 6) {
+      const a = r * columns + c,
+        b = a + columns
+      indices.set([a, b, a + 1, a + 1, b, b + 1], k)
+    }
+  return indices
+}
+
+function uploadStone(group: ResourceGroup, device: GPUDevice, profile: RockProfile) {
+  const { vertices, indices } = slideMesh(profile)
+  return {
+    vertices,
+    indices,
+    stone: group.upload(
+      device,
+      'Rock under the falls',
+      vertices,
+      GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE,
+    ),
+    faces: group.upload(
+      device,
+      'Rock under the falls, faces',
+      indices,
+      GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE,
+    ),
+  }
+}
+
+/** A shape edit replaces the two stone buffers. The water table and
+ * sheet indices keep the same bindings for the lifetime of the slide. */
 export class RockSlide {
-  /** What the shaders read of the water and the shape of the stone. */
   readonly table: GPUBuffer
   readonly flow: SlideFlow
   readonly levels: SlideLevels
-  /** Counts the shapes that the rock has had. */
-  revision = 0
-  private stone: GPUBuffer | undefined
-  private faces: GPUBuffer | undefined
+  revision = 1
   private readonly sheet: GPUBuffer
-  private mesh: ReturnType<typeof slideMesh>
+  private mesh: ReturnType<typeof uploadStone>
   private soaked = -1
+  private pendingFlow = false
+
   constructor(
     private readonly device: GPUDevice,
     s: Settings,
   ) {
-    const p = slideFront(s)
-    this.flow = new SlideFlow(p)
-    this.mesh = slideMesh(p)
-    this.levels = new SlideLevels(this.flow, this.mesh.vertices)
-    this.table = device.createBuffer({
-      label: 'Water on the rock',
-      size: slideFloats * 4,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    const profile = slideFront(s)
+    this.flow = new SlideFlow(profile)
+    const uploaded = allocateTogether(group => {
+      const table = group.add(
+        device.createBuffer({
+          label: 'Water on the rock',
+          size: slideFloats * 4,
+          usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+        }),
+      )
+      const sheet = group.upload(device, 'Water on the rock, faces', waterFaces(), GPUBufferUsage.INDEX)
+      const mesh = uploadStone(group, device, profile)
+      return { table, sheet, mesh, levels: new SlideLevels(this.flow, mesh.vertices) }
     })
-    const indices = new Uint32Array((maxRows - 1) * (columns - 1) * 6)
-    for (let r = 0, k = 0; r < maxRows - 1; r++)
-      for (let c = 0; c < columns - 1; c++, k += 6) {
-        const a = r * columns + c,
-          b = a + columns
-        indices.set([a, b, a + 1, a + 1, b, b + 1], k)
+    this.table = uploaded.table
+    this.sheet = uploaded.sheet
+    this.mesh = uploaded.mesh
+    this.levels = uploaded.levels
+  }
+
+  /** Stage the stone and the collision bed together. Until the final upload
+   * succeeds, the existing mesh, wetness and survey revision stay valid. */
+  static place(
+    device: GPUDevice,
+    current: RockSlide | undefined,
+    s: Settings,
+    land: Terrain,
+    bed: GPUBuffer,
+  ) {
+    return allocateTogether(group => {
+      const slide = current ?? group.add(new RockSlide(device, s))
+      const profile = current && slideFront(s)
+      const mesh = profile ? uploadStone(group, device, profile) : slide.mesh
+      const ground = slide.ground(land, mesh)
+      device.queue.writeBuffer(bed, 0, ground.heights)
+      if (profile) {
+        slide.flow.shape(profile)
+        slide.levels.reset(mesh.vertices)
+        slide.mesh.stone.destroy()
+        slide.mesh.faces.destroy()
+        slide.mesh = mesh
+        slide.soaked = -1
+        slide.revision++
       }
-    this.sheet = this.upload('Water on the rock, faces', indices, GPUBufferUsage.INDEX)
-    this.build()
-  }
-  private upload(label: string, data: Float32Array<ArrayBuffer> | Uint32Array<ArrayBuffer>, usage: number) {
-    const buffer = this.device.createBuffer({
-      label,
-      size: data.byteLength,
-      usage: usage | GPUBufferUsage.COPY_DST,
+      return { slide, ground }
     })
-    this.device.queue.writeBuffer(buffer, 0, data)
-    return buffer
   }
-  private build() {
-    this.stone?.destroy()
-    this.faces?.destroy()
-    this.stone = this.upload(
-      'Rock under the falls',
-      this.mesh.vertices,
-      GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE,
-    )
-    this.faces = this.upload(
-      'Rock under the falls, faces',
-      this.mesh.indices,
-      GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE,
-    )
-    this.soaked = -1
-    this.revision++
-  }
-  shape(s: Settings) {
-    const p = slideFront(s)
-    this.flow.shape(p)
-    this.mesh = slideMesh(p)
-    this.levels.reset(this.mesh.vertices)
-    this.build()
-  }
+
   /** The land with this rock in it, for the pool, its waves and whatever falls. */
-  ground(land: Terrain) {
+  ground(land: Terrain, mesh = this.mesh) {
     const terrain = land.copy(),
-      { vertices, indices } = this.mesh,
+      { vertices, indices } = mesh,
       coords = new Float32Array((vertices.length / 8) * 3)
     for (let i = 0, k = 0; i < coords.length; i += 3, k += 8) coords.set(vertices.subarray(k, k + 3), i)
     terrain.addIndexed(coords, indices, 0, 0, indices.length)
@@ -160,26 +187,31 @@ export class RockSlide {
       levels,
       mesh: { vertices },
     } = this
-    if (levels.follow(flow, seconds)) this.device.queue.writeBuffer(this.table, 0, levels.data)
+    // A second draw at the same instant may have no new simulation step.
+    if (levels.follow(flow, seconds) || this.pendingFlow) {
+      this.pendingFlow = true
+      this.device.queue.writeBuffer(this.table, 0, levels.data)
+      this.pendingFlow = false
+    }
     // Stone dries and soaks slowly.
     if (Math.abs(levels.place - this.soaked) < 0.04 && this.soaked >= 0) return
-    this.soaked = levels.place
     levels.wet(vertices)
-    this.device.queue.writeBuffer(this.stone!, 0, vertices)
+    this.device.queue.writeBuffer(this.mesh.stone, 0, vertices)
+    this.soaked = levels.place
   }
   /** The rock for moss to stand on. */
   get support(): Support {
     return {
-      vertices: this.stone!,
-      indices: { buffer: this.faces!, format: 'uint32' },
+      vertices: this.mesh.stone,
+      indices: { buffer: this.mesh.faces, format: 'uint32' },
       triangles: this.mesh.indices.length / 3,
       slide: true,
     }
   }
   drawStone(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, layers = 1) {
     pass.setPipeline(pipeline)
-    pass.setVertexBuffer(0, this.stone!)
-    pass.setIndexBuffer(this.faces!, 'uint32')
+    pass.setVertexBuffer(0, this.mesh.stone)
+    pass.setIndexBuffer(this.mesh.faces, 'uint32')
     pass.drawIndexed(this.mesh.indices.length, layers)
   }
   drawWater(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline) {
@@ -188,6 +220,9 @@ export class RockSlide {
     pass.drawIndexed((this.flow.rows - 1) * (columns - 1) * 6)
   }
   destroy() {
-    for (const buffer of [this.table, this.sheet, this.stone, this.faces]) buffer?.destroy()
+    this.table.destroy()
+    this.sheet.destroy()
+    this.mesh.stone.destroy()
+    this.mesh.faces.destroy()
   }
 }

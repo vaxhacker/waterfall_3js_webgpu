@@ -482,3 +482,138 @@ test('a failed mist binding releases the frame and volume for that view', () => 
   }
   assert.equal(device.log.live, 0)
 })
+
+test('a slide publishes its key only after the stone, faces and bed reach the device', () => {
+  const state = setup({ slideRun: 3.2, slideSteps: 3, riverEnabled: false, foliage: false })
+  const { device, renderer, sim, s } = state
+  const sync = settings => renderer.syncTerrain(settings, sim, undefined, true)
+  const live = device.log.live
+  try {
+    for (const label of ['Water on the rock, faces', 'Rock under the falls', 'Rock under the falls, faces']) {
+      interrupt(
+        device.queue,
+        'writeBuffer',
+        buffer => buffer.label === label,
+        () => sync(s),
+      )
+      assert.equal(device.log.live, live, label)
+      assert.equal(renderer.slide, undefined)
+    }
+    interrupt(
+      device.queue,
+      'writeBuffer',
+      buffer => buffer === renderer.bed,
+      () => sync(s),
+    )
+    assert.equal(device.log.live, live, 'first ground upload')
+    sync(s)
+    const { slide, terrain } = renderer
+    const { revision, table, support } = slide
+    const owned = device.log.live
+    const next = { ...s, slideRun: 4.2 }
+    for (const matches of [
+      buffer => buffer.label === 'Rock under the falls, faces',
+      buffer => buffer === renderer.bed,
+    ]) {
+      interrupt(device.queue, 'writeBuffer', matches, () => sync(next))
+      sync(s)
+      assert.equal(device.log.live, owned)
+      assert.equal(renderer.terrain, terrain)
+      assert.equal(sim.terrain, terrain)
+      assert.equal(slide.revision, revision)
+      assert.equal(slide.support.vertices, support.vertices)
+      assert.ok(!support.vertices.disposed && !support.indices.buffer.disposed)
+    }
+    sync(next)
+    assert.equal(renderer.slide.table, table, 'same water bindings')
+    assert.equal(slide.revision, revision + 1)
+    assert.ok(support.vertices.disposed && support.indices.buffer.disposed)
+    assert.notEqual(renderer.terrain, terrain)
+    assert.equal(sim.terrain, renderer.terrain)
+    assert.equal(device.log.live, owned)
+  } finally {
+    close(state)
+  }
+})
+
+test('a paused slide retries both the flow table and wet vertices after an interrupted write', () => {
+  const state = setup({ slideRun: 3.2, slideSteps: 3, riverEnabled: false, foliage: false })
+  const { device, renderer, sim, s } = state
+  try {
+    renderer.syncTerrain(s, sim)
+    const { slide } = renderer
+    const update = () => slide.update(3, 1)
+    for (const target of [slide.table, slide.support.vertices]) {
+      const blocked = () => interrupt(device.queue, 'writeBuffer', buffer => buffer === target, update)
+      blocked()
+      blocked()
+    }
+    update()
+    const write = device.queue.writeBuffer
+    device.queue.writeBuffer = () => assert.fail('No uploads after a successful paused draw')
+    try {
+      update()
+    } finally {
+      device.queue.writeBuffer = write
+    }
+  } finally {
+    close(state)
+  }
+})
+
+test('boulder placement retries interrupted shape, instance and terrain uploads', () => {
+  const preset = m.preset(m.presets.findIndex(p => p.name === 'Milkweed at Noon'))
+  const state = setup({ ...preset, rocks: '' })
+  const { device, renderer, sim, s } = state
+  const sync = settings => renderer.syncTerrain(settings, sim, undefined, true)
+  const pile = turn => ({ ...s, rocks: m.writeRocks([{ shape: 'Round', material: 'Slate', turn }]) })
+  try {
+    sync(s)
+    const empty = renderer.terrain
+    const before = device.log.live
+    const first = pile(0)
+    for (const label of ['Placed rock shapes', 'Placed rock faces', 'Placed rocks']) {
+      interrupt(
+        device.queue,
+        'writeBuffer',
+        buffer => buffer.label === label,
+        () => sync(first),
+      )
+      assert.equal(renderer.terrain, empty)
+      assert.equal(device.log.live, before)
+    }
+    sync(first)
+    const { terrain, stones } = renderer
+    const { revision } = stones
+    const next = pile(2)
+    for (const target of [stones.instances, renderer.bed]) {
+      interrupt(
+        device.queue,
+        'writeBuffer',
+        buffer => buffer === target,
+        () => sync(next),
+      )
+      assert.equal(stones.revision, revision)
+      assert.equal(renderer.terrain, terrain)
+      assert.equal(sim.terrain, terrain)
+      sync(first)
+      assert.equal(stones.revision, revision)
+    }
+    sync(next)
+    assert.equal(stones.revision, revision + 1)
+    assert.notEqual(renderer.terrain, terrain)
+    assert.equal(sim.terrain, renderer.terrain)
+    const live = device.log.live
+    interrupt(
+      device,
+      'createBuffer',
+      spec => spec.usage & GPUBufferUsage.INDEX,
+      () => stones.refined(0, false),
+    )
+    assert.equal(device.log.live, live)
+    stones.refined(0, false)
+    assert.equal(device.log.live, live + 2)
+  } finally {
+    close(state)
+  }
+})
