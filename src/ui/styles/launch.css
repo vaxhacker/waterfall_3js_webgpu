@@ -151,8 +151,16 @@ button:enabled:hover {
   padding-inline: 28px;
 }
 .unavailable button:focus-visible {
-  outline: 2px solid white;
-  outline-offset: 4px;
+  background: #ffe29a;
+  color: #182329;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (forced-colors: active) {
+  .unavailable button:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 4px;
+  }
 }
 .unavailable analytics-choice {
   display: block;

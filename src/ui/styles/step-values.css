@@ -21,14 +21,15 @@
 .bars > div[data-tail] { opacity: .28; }
 .bars > div[data-head] { background-color: #838983; }
 .bars [data-head] i { background: #fffff9; }
-.bars :is([data-edit], :hover, :focus-visible)::after {
+.bars :is([data-edit], :hover)::after {
   content: '';
   position: absolute;
   inset: 0;
   box-shadow: inset 0 0 0 1px #fffffa;
   pointer-events: none;
 }
-.bars > div:focus-visible::after { box-shadow: inset 0 0 0 2px white, inset 0 0 0 3px black; }
+.bars > div:focus-visible { background: #004c86; }
+.bars > div:focus-visible i { background: #ffdf75; }
 
 .scale { display: none; }
 :host([dials]) { container: row / inline-size; }
@@ -77,11 +78,14 @@
   background: radial-gradient(circle at 40% 37%, #fff9d4, #ff461a 44%, #ea0d00);
   box-shadow: 0 0 0 1px #9a2514, 0 0 5px 2px #ff3200c9, 0 0 10px 4px #ff370047;
 }
-:host([dials]) .bars :is([data-edit], :hover, :focus-visible)::after {
+:host([dials]) .bars :is([data-edit], :hover)::after {
   border-radius: 4px;
   box-shadow: inset 0 0 0 1px #27262a;
 }
-:host([dials]) .bars > div:focus-visible::after { box-shadow: inset 0 0 0 2px #005fba; }
+:host([dials]) .bars > div:focus-visible { background-color: #004c86; color: white; border-radius: 4px; }
+@media (forced-colors: active) {
+  .bars > div:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}
 /* Below 16px per step, move the caps up and down like faders. */
 @container row (width < 384px) {
   :host([dials]) .bars > div { position: relative; }

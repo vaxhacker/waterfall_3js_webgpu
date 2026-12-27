@@ -49,7 +49,12 @@ button:where(:active:not(:disabled), [aria-pressed=true]) {
   box-shadow: inset 0 2px 2px #111;
 }
 button:disabled { opacity: .48; }
-:is(button, input, select):focus-visible { box-shadow: inset 0 0 0 2px #157fce; }
+:is(button, input, select):focus-visible {
+  background: #004c86;
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 header, .motion, .commands, .picker > div:where(:first-child), footer {
   display: flex;
   align-items: center;
@@ -119,7 +124,8 @@ h2 { font: 500 30px/1 "URW Gothic", Arial, sans-serif; letter-spacing: -.04em; m
     radial-gradient(circle at 50% 28%, #fff, #ff5029 13%, #ef2000 19%, #9e2c2066 26%, transparent 40%),
     linear-gradient(100deg, black, #46454b 39%, #19191d 80%);
 }
-.clock button:is(:hover,:focus-visible)::before { box-shadow: 0 0 0 2px #0074b8; }
+.clock button:hover::before { box-shadow: 0 0 0 2px #0074b8; }
+.clock button:focus-visible { background: #004c86; color: white; }
 .clock button:active::before { transform: translateY(1px); }
 choice-keys { --silver-ink: var(--ink); --desk-face: #080709; background: #dad9d7; border: 1px solid #48464a; border-radius: 4px; }
 .dial-field, label { display: grid; justify-items: center; gap: 3px; }
@@ -244,7 +250,8 @@ preset-strip {
 .mute[aria-pressed=true] { color: #9a1308; }
 .mute[aria-pressed=true] .lever::after { transform: translateY(-3px) rotate(180deg); }
 .mute[aria-pressed=true] .lever { background: #cc260e; }
-.mute:is(:hover,:focus-visible) { box-shadow: inset 0 0 0 1px #157fce; }
+.mute:hover { box-shadow: inset 0 0 0 1px #157fce; }
+.mute:focus-visible { background: #004c86; color: white; }
 .routing .map {
   display: flex;
   align-items: center;
@@ -307,9 +314,10 @@ preset-strip {
   background: linear-gradient(90deg, #616064, #171519 40%, white 41% 59%, #171519 60%, #545357);
   box-shadow: 1px 2px 2px #0005;
 }
-.glide input:focus-visible { box-shadow: inset 0 0 0 2px #157fce; }
+.glide input:focus-visible { background: #004c86; }
 @media (forced-colors: active) {
   .glide input { appearance: auto; }
+  :is(button, input, select):focus-visible { outline: 2px solid Highlight; }
 }
 [data-muted] step-values { opacity: .38; }
 .tools, .picker { padding: 9px 0; }

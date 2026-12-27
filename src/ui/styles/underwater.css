@@ -53,7 +53,7 @@ button {
   font: 600 12px/1.2 var(--desk-font);
   cursor: pointer;
 }
-button:is(:focus-visible,:hover) { border-color: white; background: #1c5161; }
+button:hover { border-color: white; background: #1c5161; }
 button[aria-pressed=true], .dive { color: #032730; background: var(--aqua); border-color: var(--aqua); }
 .dive {
   position: absolute;
@@ -65,7 +65,13 @@ button[aria-pressed=true], .dive { color: #032730; background: var(--aqua); bord
   box-shadow: 0 1px 8px #021e2b88;
   font-size: 14px;
 }
-button[aria-pressed=true]:hover, .dive:is(:hover,:focus-visible) { background: #c2fff7; }
+button[aria-pressed=true]:hover, .dive:hover { background: #c2fff7; }
+button:focus-visible, button[aria-pressed=true]:focus-visible, .dive:focus-visible {
+  background: #ffe29a;
+  color: #032730;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .looks { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 9px; }
 .looks button { display: flex; align-items: center; gap: 7px; padding: 4px 9px; text-align: left; }
 i {
@@ -120,4 +126,5 @@ maker-mark { display: block; margin-top: 14px; --maker-ink: var(--ui-muted); }
 }
 @media (forced-colors: active) {
   button[aria-pressed=true] { outline: 2px solid Highlight; }
+  button:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
 }

@@ -35,7 +35,7 @@ button {
   min-height: 39px;
 }
 button:hover:not(:disabled) { background: #366a5f; }
-button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+button:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 button:disabled { opacity: .52; cursor: default; }
 footer button:first-child { background: #ffda6d; border-color: #ffda6d; color: #24342e; }
 footer button:first-child:hover:not(:disabled) { background: #ffe99a; }
@@ -57,8 +57,12 @@ footer button:first-child:hover:not(:disabled) { background: #ffe99a; }
   cursor: grab;
 }
 .handle[aria-pressed=true] { border-style: solid; background: #ffdb63; }
-.handle:is(:hover,:focus-visible):not(:disabled) { background: #fff4c5; z-index: 1; }
-.handle:focus-visible { outline-color: #122925; }
+.handle:hover:not(:disabled) { background: #fff4c5; z-index: 1; }
+button:not(:disabled):focus-visible, footer button:first-child:focus-visible {
+  background: #adf9ef;
+  color: #102f2d;
+  z-index: 1;
+}
 .handle:active { cursor: grabbing; }
 i {
   width: 7px;
@@ -84,5 +88,6 @@ i {
   footer button, .handle { min-height: 44px; }
 }
 @media (forced-colors: active) {
+  button:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
   .handle[aria-pressed=true] { outline: 2px solid Highlight; }
 }
