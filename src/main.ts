@@ -1058,8 +1058,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private jumpToCue = (position: number, offset?: number) => {
     const player = this.tour
     if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
-    this.edits.endLiveLevels()
     this.track.reset()
+    this.edits.endLiveLevels()
     this.brought = {}
     this.upcoming = undefined
     this.stopWaiting()
