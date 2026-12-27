@@ -524,3 +524,24 @@ test('a routed slider held across tour stops still owns the final scene until re
   hand.release()
   assert.ok(!app.shell.inHand?.has('mist'))
 })
+
+test('cancelling a requested scene before it draws cannot revive a previous glide', () => {
+  for (const action of ['edit', 'stop']) {
+    const app = launch(m)
+    const { shell } = app
+    const original = app.base.bloom
+    shell.glides.start(new Map([['bloom', { to: 143, seconds: .4 }]]))
+    const held = () => shell.drivers.above('tour')?.has('bloom') ?? false
+    assert.ok(held())
+    shell.morphTo(2, options)
+    app.update()
+    assert.equal(held(), false)
+    if (action === 'stop') shell.stopTour()
+    else app.tune({ mist: 12 })
+    app.update()
+    assert.equal(held(), false, action)
+    app.run(.6, .05)
+    assert.equal(app.base.bloom, original, action)
+    assert.equal(shell.glides.targets.size, 0)
+  }
+})
