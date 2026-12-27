@@ -288,15 +288,14 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  // Let passing air pockets spread diffuse light across the grooves.
  // Use the existing surface clocks and the same grain limits as the jet.
  if(rolling>0.){
-   let churn=.46*pocket+.2*eddy+.34*clump+.4*ridge.y;
-   let lobe=smoothstep(.16,.84,churn+.19*(silver-.5));
-   let speckle=.26*(billow-.5)+.14*(silver-.5)+.08*(granules-.5);
+   let churn=.62*(pocket-.5)+.58*ridge.x+.48*(eddy-.5)+.22*(granules-.5);
+   let lobe=smoothstep(.14,.85,.51+churn);
    let kept=sat(.31*g.breakup.y+.25*g.breakup.w+.27*g.breakupFlow.y);
-   let scatter=max(.09,.56+kept*(.78*(lobe-.5)+speckle));
-   let caught=smoothstep(.01,.59,air+entrained+.43*section.y);
-   let litFoam=skyTint()*vec3f(.68,.74,.77)+lightColor()*.066*scattered;
-   let bounced=mix(diffuse,litFoam,.64);
-   color=mix(color,bounced*scatter,.75*rolling*caught);
+   let scatter=max(.075,.39+kept*(.56*(lobe-.5)+.28*(silver-.5)+.13*(billow-.5)));
+   let caught=smoothstep(0.,.35,air+entrained+.43*section.y);
+   let litFoam=skyTint()*vec3f(.92,1.,1.04)+lightColor()*(.026+.033*scattered);
+   let bounced=mix(litFoam,diffuse,.18);
+   color=mix(color,bounced*scatter,.87*rolling*caught);
  }
  let tear=g.jetEdge.z*(.15+.85*escape)*(.36+.64*falling)*(1.-.56*mip);
  let holes=smoothstep(.17,.6,.48*pocket+.34*filament+.18*cells+.02);
