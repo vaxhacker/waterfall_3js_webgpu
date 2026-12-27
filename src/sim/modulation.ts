@@ -110,6 +110,8 @@ export interface ChainDetector {
   readonly value: number
   lane?(id: ChainLane): number
   readTick?(surface?: Settings): number | undefined
+  /** Recent straight beats with the audio clock frozen at this read. */
+  readPulse?(surface?: Settings): ((secondsAgo: number) => number | undefined) | undefined
   /** Settings under someone's hand. LFOs and sound wait. */
   held?(surface?: Settings): ReadonlyMap<Parameter, Held> | undefined
 }
@@ -419,9 +421,26 @@ export function ownPace(base: Settings, clock: LfoClock, t: number): LfoClock {
   return shifted(clock, run.sound.ahead)
 }
 
+// A delayed frame can straddle a tempo change. The player may even have
+// queued a full pair at the previous tempo. Use its actual timestamps,
+// estimating from the last tick only outside the available history.
+type ScoreTime = ((time: number) => number) | null
+function scoreTime(base: Settings, input: ChainSignal, end: number): ScoreTime {
+  if (typeof input === 'number') return null
+  const recent = input.readPulse?.(base)
+  const now = recent ? recent(0) : input.readTick?.(base)
+  if (now === undefined || !Number.isFinite(now)) return null
+  const offset = now - end * base.audioTempo / 15
+  return time => {
+    if (time === end) return now
+    const tick = recent?.(end - time)
+    return tick !== undefined && Number.isFinite(tick) ? tick : offset + time * base.audioTempo / 15
+  }
+}
+
 function sample(
   base: Settings, t: number, plan: ReturnType<typeof routesFor>, input: ChainSignal = 0,
-  out = copySettings(base), pace = running, clockOnly = false, transportOffset?: number | null,
+  out = copySettings(base), pace = running, clockOnly = false, transport?: ScoreTime,
 ) {
   const held = typeof input === 'number' ? undefined : input.held?.(base)
   // What someone holds stands still before a macro passes it on or an LFO
@@ -436,9 +455,8 @@ function sample(
   }
   // Every follower in one sample hears the same transport position.
   const timed = clockOnly ? plan.timedClock : plan.timed
-  const current = timed && transportOffset === undefined && typeof input !== 'number' ? input.readTick?.(base) : undefined
-  const step = typeof transportOffset === 'number' ? transportOffset + t * base.audioTempo / 15
-    : Number.isFinite(current) ? current : undefined
+  const at = transport === undefined && timed ? scoreTime(base, input, t) : transport
+  const step = at?.(t)
   const run = (group: ReturnType<typeof masters>, signals: number[], time: number, tick: number | undefined, scene = base) => {
     if (!group.keys.length) return
     apply(base, out, group.keys, signals, input, time, tick, undefined, scene)
@@ -449,9 +467,8 @@ function sample(
   // Walk the score at the start of each interval, including during catch-up.
   // During a multi-tick advance the live audio clock is already at the
   // end of the frame. Keep that anchor fixed while walking earlier ticks.
-  const offset = transportOffset ?? (step === undefined ? undefined : step - t * base.audioTempo / 15)
   const feedbackAt = (clock: LfoClock) => {
-    const tick = offset === undefined ? undefined : offset + clock.time * base.audioTempo / 15
+    const tick = at?.(clock.time)
     run(clocks, clock.signals, clock.time, tick)
     apply(base, out, feedback, clock.signals, input, clock.time, tick, linked)
     keepHeld()
@@ -632,23 +649,22 @@ export function advanceLive(
   // The rendered preview samples the live audio clock at the end of the
   // frame. Reconstruct the earlier score positions, including interval
   // zero. Read once even when the sound clock is currently unavailable.
-  const now = detector?.readTick && keys.some(key => listensTo(base, key)) ? detector.readTick(base) : undefined
-  const offset = now !== undefined && Number.isFinite(now) ? now - end * base.audioTempo / 15 : null
+  const transport = detector && keys.some(key => listensTo(base, key)) ? scoreTime(base, detector, end) : null
   const start = sim.signalTime
   while (end - sim.signalTime > 1e-12) {
     const t = origin + tick / samples
     tick++
     const dt = Math.min(end, origin + tick / samples) - sim.signalTime
-    if (first && offset === null && Math.abs(t - start) < 1e-10) steps += sim.advance(dt, first)
+    if (first && !transport && Math.abs(t - start) < 1e-10) steps += sim.advance(dt, first)
     else {
       plan ??= routesFor(base, keys)
-      frame = sample(base, t, plan, detector, frame ?? draftFrame(base), running, false, offset)
+      frame = sample(base, t, plan, detector, frame ?? draftFrame(base), running, false, transport)
       steps += sim.advance(dt, frameAir(frame, sim))
     }
   }
   // Complete the last control interval with the detector that actually
   // sounded during it. A save or device disconnect can follow immediately.
   if (detector && (plan ? plan.feedback.length || plan.clocks.keys.length : keys.some(key => feedsBack(base, key))))
-    sample(base, sim.signalTime, plan ?? routesFor(base, keys), detector, frame ?? draftFrame(base), running, true, offset)
+    sample(base, sim.signalTime, plan ?? routesFor(base, keys), detector, frame ?? draftFrame(base), running, true, transport)
   return steps
 }

@@ -419,6 +419,29 @@ export function octopusChecks(m) {
     assert.deepEqual(heard[0], [100, 100])
     assert.ok(heard.at(-1)[0] < 5)
     assert.deepEqual(heard, trace())
+
+    // Playback already queued the last pair at 60 BPM. The scene says
+    // 120 now, but a changing tap must not move the clock between arms.
+    let captures = 0
+    const scheduled = trace(end, {
+      readPulse(scene) {
+        assert.equal(scene, s)
+        captures++
+        return ago => .4 - 4 * ago
+      },
+      readTick: () => assert.fail('do not poll the transport twice'),
+    })
+    assert.equal(captures, 1)
+    assert.equal(scheduled.length, heard.length)
+    for (const [i, pair] of scheduled.entries()) {
+      const live = modulate(s, i / 120, { readTick: () => i / 30 })
+      assert.ok(Math.abs(pair[0] - live.spray) < 1e-8)
+      assert.ok(Math.abs(pair[1] - live.mist) < 1e-8)
+    }
+    assert.ok(scheduled.at(-1)[0] > heard.at(-1)[0])
+    const partial = trace(end, { readPulse: () => ago => ago > .05 ? undefined : .8 - 4 * ago })
+    assert.deepEqual(partial[0], heard[0], 'the oldest interval predates the audio history')
+    assert.notDeepEqual(partial.at(-1), heard.at(-1))
   })
 
   test('a drum or grain lane clocking an LFO integrates every interval, including a single late frame', () => {
@@ -444,6 +467,16 @@ export function octopusChecks(m) {
       }
       assert.ok(Math.abs(modulate(delayed, .25).lfoClock.cycles[0] - expected) < 1e-10, 'control grid ' + lane)
     }
+
+    const clock = () => ({
+      ...scores(), syncA: false, rateA: 1, routes: { rateA: 16 },
+      chainLanes: { rateA: 30 }, routeAmounts: { rateA: { 16: .25 } },
+    })
+    // At .1 the straight beat is .4. Extrapolating with the new 120 BPM
+    // tempo would miss the first half of the sounding kick.
+    const played = modulate(clock(), .1, { readPulse: () => ago => .4 - 4 * ago })
+    const estimated = modulate(clock(), .1, { readTick: () => .4 })
+    assert.ok(played.lfoClock.cycles[0] > estimated.lfoClock.cycles[0])
   })
 
   test('feedback catch-up never resamples a detector connected only to a direct macro', () => {

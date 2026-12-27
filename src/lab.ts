@@ -211,6 +211,7 @@ export class Lab {
     () => this.crossfader?.shown(this.crossfader.side).settings ?? this.settings,
     () => this.stage.arrivingSettings,
     this.audio.readTick,
+    this.audio.readPulse,
   )
   settings: Settings = preset(0)
   /** Holds the rock under a slide while a hand drags its shape. */
