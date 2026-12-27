@@ -969,7 +969,7 @@ export class Simulation {
     const pressureLoad = airLoad(s)
     const first = this.hearth.moving ? -1 : 0
     // Thousands of drops read these each step.
-    const { gravity, wind, space, basin, riverEnabled, barrelCount, fire, depth: poolDepth } = s
+    const { gravity, wind, space, basin, riverEnabled, barrelCount, fire, depth: poolDepth, density: fluidDensity, bounce } = s
     const lenses = this.spheres.advance(s,this.time,this.riverTravel,previousTravel,STEP,
       this.bodies.length>0||this.hearth.moving,this.shed)
     // Each stage is shared by every contact in this tick, including spray.
@@ -987,8 +987,8 @@ export class Simulation {
         incoming = v.y
       const oldHalf = halfHeight(b, s)
       const material = b.debris && debrisMaterials[b.debris]
-      const density = material ? material.density * s.debrisDensity : kind === 'drop' ? s.density : solidDensity[kind]
-      const impactBounce = material ? s.bounce * s.debrisBounce : s.bounce
+      const density = material ? material.density * s.debrisDensity : kind === 'drop' ? fluidDensity : solidDensity[kind]
+      const impactBounce = material ? bounce * s.debrisBounce : bounce
       const vortex = field && oldY <= band + oldHalf ? whirlAt(s, field, p.x, p.z) : undefined
       b.age += STEP
       if (b.drive) steerChecker(s, b, STEP)
@@ -1036,7 +1036,7 @@ export class Simulation {
           }
           trimDuck(b, s, fraction, STEP, slope)
         }
-        v.y += (s.gravity * STEP * fraction * s.buoyancy * s.density) / density * (material ? s.debrisLift : 1)
+        v.y += (gravity * STEP * fraction * s.buoyancy * fluidDensity) / density * (material ? s.debrisLift : 1)
         if (fraction > 0) {
           const resistance = fraction * STEP * (4 + drag + (kind === 'Door' ? 13 : duck ? 11 : 0)) *
             (material ? material.drag * s.debrisDrag : 1)
@@ -1219,7 +1219,7 @@ export class Simulation {
         const rock = b.stone ?? s
         if (floor && !river && kind !== 'drop' && v.y < -0.5)
           floor.push(p.x, p.z, radius, -v.y * (b.drive ? s.checkerRipple : s.wake))
-        const lift = kind === 'stone' ? skipLift(rock, horizontal, s.density) : 0
+        const lift = kind === 'stone' ? skipLift(rock, horizontal, fluidDensity) : 0
         if (kind === 'stone' && water > half && v.y < 0 && horizontal > 2 && -v.y < lift && b.skips < 16) {
           const turn = (skipTurn(rock, radius, horizontal) * Math.PI) / 180
           if (turn) {
@@ -1277,7 +1277,7 @@ export class Simulation {
       }
     }
     if (this.hearth.moving) this.bodies.push(stick)
-    collide(this.bodies, s.bounce, STEP, s)
+    collide(this.bodies, bounce, STEP, s)
     // A pair resolution can push the lower body through a shallow bed.
     if (floor) for (const b of this.bodies)
       if (b.kind !== 'drop' && b.p.y < halfHeight(b, s)) this.floorBounce(s, floor, b)
