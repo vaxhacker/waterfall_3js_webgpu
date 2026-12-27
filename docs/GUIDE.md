@@ -507,7 +507,7 @@ When the meter moves but the picture appears still, check for pink connections. 
 
 #### Pick a response
 
-The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six combinations. To keep your current landscape, choose **Test quiet audio** for sensitive visual routes, or choose a detector under **Sidechain presets** and then **Add visual routes**. Existing route amounts stay intact. For a single assignment, open **Sens0R → Matrix**, choose a source, press **Map** and click the control you want to move. For picture-driven levels and pulses, see [Synesthesia in Sens0R](audio/SYNESTHESIA.md).
+The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six combinations. To keep your current landscape, choose **Test quiet audio** for sensitive visual routes, or choose a detector under **Sidechain presets** and then **Add visual routes**. Existing route amounts stay intact. For a single assignment, open **Sens0R → Matrix**, expand **Choose reading** if needed, select the source, press **Map** and click the control you want to move. For picture-driven levels and pulses, see [Synesthesia in Sens0R](audio/SYNESTHESIA.md).
 
 | Scene | Detector | Try |
 | --- | --- | --- |
@@ -523,7 +523,7 @@ The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six c
 #### Other sources
 
 1. Choose **Connect mic** and allow microphone access for the site. If previously blocked, open the browser’s site permissions for this page, allow Microphone, reload and reconnect. Playback mutes when you connect the mic. **Disconnect input** releases it.
-2. For a quiet demo, open **Apps → [Sens0R](audio/SENSOR.md)**. Choose **Impact → Trigger**, then map it to Spray. For a combined Water source use **Connect Water**. **Contacts** sets pickup sensitivity and location. **Water pickup** blends in the continuous fall and pool.
+2. For a quiet demo, open **Apps → [Sens0R](audio/SENSOR.md)**. Choose **Impact → Trigger**, then map it to Spray. To follow the whole pickup, open **Water pickup** and use **Connect Water**. **Contacts** sets pickup sensitivity and location. **Water pickup** blends in the continuous fall and pool.
 3. Open **SC** on a slider such as Flow rate or Spray. Click an input source in the local editor and adjust the amount and range. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
 4. **Audio file** reads a local track. **Mix** follows the generated mix. The mic, tab and local file pass through input EQ, the optional external compressor, detector filters and envelope. Mix and Water bypass the external compressor. Opening a scene link never grants microphone access.
 

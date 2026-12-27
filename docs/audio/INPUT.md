@@ -17,8 +17,18 @@ Open **Apps → Input** or press **O**. Test and connect audio here. Input shows
 - **Try example signal** runs a local synthetic rhythm. Tests use a separate detector and never apply a preset. Folding or closing Input ends a temporary test or pending request. A live connection continues until disconnected or stopped by its source.
 - **Tab audio** requires a playing browser tab with audio sharing enabled. Video tracks close immediately. Sound continues in the original tab.
 - **Mic or loopback** can list available names before connection. Connecting mutes generated playback. To resume playback, release the mic and enable audio in Mixer. A failed replacement keeps the previous live source.
-- **Mixer output** follows generated sound before Master Glue. Open **Apps → [Sens0R](SENSOR.md)** to use simulation signals with or without audio. **Connect Water** replaces the current shared source. Use **Water pickup** for continuous flow and **Contacts** for impact sensitivity.
+- **Mixer output** follows generated sound before Master Glue. Open **Apps → [Sens0R](SENSOR.md)** to use simulation signals with or without audio. In **Water pickup** or **Contacts**, **Connect Water** replaces the current shared source. Use **Water pickup** for continuous flow and **Contacts** for impact sensitivity.
 - A file, device identity and permission stay local. External input audio never enters speakers or recordings through the simulator. Scenes and shared links store settings and routes.
+
+## Selected and saved readings
+
+The first reading follows the whole source. Its name changes to **File level**, **Mic level**, **Tab level**, **Mixer level** or **Water mix**.
+
+Once a file is connected, open **Sens0R → Matrix**. Press **Choose reading** if the choices are folded. Select **Input**, then **File level**. In the screenshot, check marks identify both selections. The **Map File level** button names the reading that will drive the next dial you click.
+
+![Input and File level selected in Sens0R, with Bass, Midrange and Treble available](../studio/sc-input-selected.png)
+
+Disconnect the file and **Input** disappears from the choices in Sens0R. A saved **Full input** row waits for the next connection. See the [screenshots of both states](SENSOR-UX-REVIEW.md#see-when-input-is-selected).
 
 ## Shape the response
 

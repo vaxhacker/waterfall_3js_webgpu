@@ -1,10 +1,10 @@
 # Map Sens0R readings directly to dials
 
-WaterfallSim should put **Map** beside every live reading in one Sens0R matrix, including Synesthesia. Press Map, switch to any app and click the dial that should respond. That click should create one sidechain (SC) route and reveal its details beside the dial, without a destination search or dropdown. Keep the dial’s base value editable and show how far the signal moves it. The matrix gives the full picture, while the dial answers the immediate question of what is moving it.
+Choose a reading in Sens0R and press **Map**. Click the dial or slider that should move. The control keeps its base setting. The **SC** button beside it opens the connection and shows how far the reading moves it. **Matrix** shows all the connections, including those made in Synesthesia.
 
 ## What ships in the companion change
 
-The [Sens0R guide](SENSOR.md) describes the implemented controls. Select a reading and use the single Map button next to its live value. Each matrix row represents one connection. Open SC at the dial for the same amount and range controls, a reading and envelope readout, and a bar showing the base, travel and live value. Use a zero amount to silence a route or Disconnect to remove it. Timing is shared within each detector group.
+The [Sens0R guide](SENSOR.md) describes the controls. The [usability review](SENSOR-UX-REVIEW.md) compares the two versions and explains the selection and setup changes. Select a reading and use the single Map button next to its live value. Each matrix row represents one connection. Open SC at the dial for the same amount and range controls, a reading and envelope readout, and a bar showing the base, travel and live value. Use **Disconnect** to remove a route. An absolute range can still hold an endpoint in silence. Timing is shared within each detector group.
 
 The sections below describe the design references and further ideas, including grouping the rows, adding a bypass switch and overlaying traces.
 
