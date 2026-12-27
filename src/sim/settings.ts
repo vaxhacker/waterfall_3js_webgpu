@@ -1483,6 +1483,9 @@ const sources: Preset[] = [
       clearWater: 1.48,
       fallGather: 97,
       lip: 1.21,
+      // Carry the frozen curtain past the shoulders of the basalt shelf.
+      reach: 1.9,
+      fallSpread: -0.1,
       flow: 16.4,
       vibrance: 83,
       waterfallShape: 'Curtain',

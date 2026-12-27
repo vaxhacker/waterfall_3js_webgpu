@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { readFile, unlink } from 'node:fs/promises'
 import { test } from 'node:test'
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
 import { concerns, geometry, lens, Stone, traceWater, waterfrontPoints } from './clipping-geometry.mjs'
@@ -42,6 +44,9 @@ test('sustained crossings count each lane once and distinguish a return from a l
   assert.equal(crossing.depth, 0.5)
   assert.deepEqual(crossing.where, [0, 5, -0.5])
   assert.deepEqual(concerns(crossing), ['reappears'])
+  // A single deep rope can occupy less than 2% of a wide curtain.
+  assert.deepEqual(concerns({ ...crossing, samples: 1000 }), ['reappears'])
+  assert.deepEqual(concerns({ ...crossing, samples: 1000, depth: .2 }), [])
   const landing = [0.4, 0.4, -0.3, -0.3, -0.3]
   assert.deepEqual(concerns(section(landing)), ['buried'])
   assert.deepEqual(concerns(section(landing, 'boulder')), [])
@@ -53,6 +58,33 @@ test('one displaced row, a dry interval and the pool surface cannot complete a c
   assert.equal(section([0.5, 0.5, null, -0.4, -0.4, 0.2, 0.3]).buried, 0)
   assert.equal(section([0.5, 0.5, -0.4, -0.4, null, 0.2, 0.3]).reappear, 0)
   assert.equal(section([0.5, 0.5, -0.4, -0.4, 0.2, 0.3], 'bank', 3.5).reappear, 0)
+})
+
+test('a sustained sideways turn near the landing can clear the rock entirely', () => {
+  function curtain(path, { slide = false, height = 2, drop = .04, cols = 3 } = {}) {
+    const rows = path.length, stride = 5, streams = 2
+    const data = new Float32Array(4 * rows * stride * streams)
+    for (let y = 0; y < rows * streams; y++) {
+      const row = y % rows, offset = path[row]
+      if (offset === null) continue
+      for (let x = 0; x < cols; x++)
+        data.set([x + offset, height - row * drop, 0, 1], 4 * (y * stride + x))
+    }
+    return traceWater(new Stone(data), { data, cols, rows, stride, streams }, 0, slide)
+  }
+  const hook = [0, 0, 0, .4, .8, .8]
+  const [main, jet] = curtain(hook)
+  assert.equal(main.buried, 0)
+  assert.equal(main.bentLanes, 3)
+  assert.equal(main.sideways, .8)
+  assert.deepEqual(concerns(main), ['runs sideways'])
+  assert.deepEqual(concerns(jet), [])
+  assert.deepEqual(concerns({ ...main, bentLanes: 2, cols: 44 }), ['runs sideways'])
+  assert.deepEqual(concerns({ ...main, bentLanes: 2, cols: 88 }), [])
+  for (const options of [{ slide: true }, { height: 6 }, { height: .35 }, { drop: .3 }, { cols: 1 }])
+    assert.deepEqual(concerns(curtain(hook, options)[0]), [])
+  for (const path of [[0, 0, 0, null, .8, .8], [0, 0, 0, .8, 0, 0, 0, 0]])
+    assert.equal(curtain(path)[0].bentLanes, 0)
 })
 
 function camera() {
@@ -109,6 +141,35 @@ test('the lens checks placed waterfront triangles without moving the banks or al
   assert.equal(vertices[2], -0.25)
   assert.equal(vertices[50], -3)
   assert.throws(() => geometry({}, land, {}, camera(), undefined, placed.slice(0, 12)), /waterfront vertices/)
+})
+
+test('the Cinematic curtain clears the ledge in First Snow and the stones around the copper well', {
+  skip: !process.env.CASCADE_DAWN,
+}, async () => {
+  const { m } = await import('./gpu-commands.mjs')
+  const scenes = ['First Snow', 'Where the Pennies Went']
+  const indices = scenes.map(name => m.presets.findIndex(p => p.name === name))
+  const tag = 'landings-' + process.pid
+  const file = `.cache/clipping-${tag}.json`
+  const run = spawnSync(process.execPath, [
+    'tests/scene-clipping.mjs', '--indices=' + indices.join(','), '--frames=1,46,121',
+    '--quality=Ultra', '--cinematic', '--strict', '--tag=' + tag,
+  ], { encoding: 'utf8' })
+  assert.equal(run.status, 0, run.error?.message ?? run.stdout + run.stderr)
+  const report = JSON.parse(await readFile(file, 'utf8'))
+  assert.deepEqual(report.scenes.map(s => s.name), scenes)
+  for (const { name, index, checks } of report.scenes) {
+    const grid = m.sheetGrid({ ...m.preset(index), quality: 'Ultra' }, false, true)
+    assert.equal(checks.length, 3)
+    for (const { frame, water } of checks) {
+      const curtain = water.find(w => w.source === 'curtain')
+      assert.ok(curtain?.samples, name)
+      assert.equal(curtain.cols, grid, name)
+      assert.equal(curtain.buried, 0, name + ' frame ' + frame)
+      assert.equal(curtain.bentLanes, 0, name + ' frame ' + frame)
+    }
+  }
+  await unlink(file)
 })
 
 test('the moving hull and wheel use their rendered position and scale', {

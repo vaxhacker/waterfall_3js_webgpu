@@ -13,6 +13,8 @@ const { values } = parseArgs({ options: {
   quality: { type: 'string', default: 'High' },
   tag: { type: 'string', default: 'scenes' },
   'camera-only': { type: 'boolean' },
+  strict: { type: 'boolean' },
+  cinematic: { type: 'boolean' },
 } })
 function numbers(text, first, last) {
   const values = new Set()
@@ -24,7 +26,7 @@ function numbers(text, first, last) {
   }
   return [...values].sort((a, b) => a - b)
 }
-const { quality, tag, 'camera-only': cameraOnly = false } = values
+const { quality, tag, cinematic = false, 'camera-only': cameraOnly = false } = values
 assert.ok(['Low', 'High', 'Ultra'].includes(quality))
 assert.match(tag, /^[a-z0-9_-]+$/i)
 const last = m.presets.length - 1
@@ -46,8 +48,10 @@ const contact = contactField(device)
 const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
 const output = device.createTexture({ size: [1024, 576], format: 'rgba8unorm' })
 const renderer = new m.Renderer(device, output.format, maps, m.preset(0))
+if (cinematic)
+  renderer.geometryScale = new m.GeometryBudget({ ...m.standardGeometry, enabled: true, cinematic: m.cinematicDefaults }).scale(true)
 const start = performance.now()
-const report = { quality, cameraOnly, frames, expected: indices.length, scenes: [], complete: false }
+const report = { quality, cinematic, cameraOnly, frames, expected: indices.length, scenes: [], complete: false }
 async function save() {
   await writeFile(file + '.tmp', JSON.stringify(report))
   await rename(file + '.tmp', file)
@@ -122,6 +126,11 @@ try {
   console.log(indices.length, 'scenes checked,', wet.length, 'with sampled water,', review.length, 'for visual review')
   if (review.length) console.log('--indices=' + review.join(','))
   console.log(file)
+  if (values.strict) {
+    const missing = report.scenes.filter(s => !cameraOnly && s.checks.some(c => !c.water.length))
+    if (missing.length) console.error('Missing wet samples in', missing.map(s => s.index).join(','))
+    if (review.length || missing.length) process.exitCode = 1
+  }
 } finally {
   renderer.destroy()
   maps.destroy()
