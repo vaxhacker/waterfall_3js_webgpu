@@ -342,6 +342,27 @@ test('a line that loads a scene keeps what it sets after that', () => {
   check({ 'the next scene': ({ load }) => load(away), 'two scenes': ({ load }) => { load(away); load(home) } }, 'gone', line)
   check({ 'only the scene': ({ say }) => say('(scene "lamp street")'), 'names, then the scene': ({ say }) => say('(setq calm 4) (scene "lamp street")') }, 'gone')
 })
+test('an embedded K0LORS sample goes back only to its requesting editor and scene', async () => {
+  const { shell } = launch(true)
+  const received = []
+  const desk = zone => ({
+    isConnected: true, sampleZone: zone, pickHint: zone, focusPick() {},
+    receiveProbe(sample) { received.push([zone, sample]) },
+  })
+  const standalone = desk('Sheet'), inline = desk('Plants')
+  shell.toggleProbe = () => { shell.probing = !shell.probing }
+  shell.showStudio = async () => ({ querySelector: () => standalone })
+  const pick = async (before = () => {}) => {
+    shell.beginColorPick({ detail: 'zone', currentTarget: inline })
+    before()
+    await shell.sendColorSample({ target: 'zone', hex: '#1af388' })
+  }
+  await pick()
+  await pick(() => { shell.newScene() })
+  await pick(() => { inline.isConnected = false })
+  assert.deepEqual(received, [['Plants', { target: 'zone', zone: 'Plants', hex: '#1af388' }]])
+})
+
 test('Stacks still hears of every scene', () => {
   const { shell, lab, until, fader } = launch(true)
   const look = () => [m.sceneToken(shell.sceneOwner), shell.readOpened()]
