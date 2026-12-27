@@ -12,7 +12,7 @@ const { outputFiles } = await build({
       export { CameraRig } from './src/sim/camera'
       export { openFalls } from './src/sim/rock-seat'
       export { inPicture } from './src/sim/scene-crop'
-      export { preset, presets } from './src/sim/settings'
+      export { draftFrame, preset, presets } from './src/sim/settings'
       export { planted, plantTrees, treeLooks } from './src/ui/old-growth-settings'
     `,
     resolveDir: process.cwd(),
