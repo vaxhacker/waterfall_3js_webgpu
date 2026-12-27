@@ -85,6 +85,23 @@ export async function checkDarkroom(page) {
     await load('Kodak Gold 200')
     assert.deepEqual(await last(), { stock: 'Kodak Gold 200' })
     assert.equal(await read('filmMix'), 0.99)
+    assert.match(await roll.evaluate(el => el.hint), /except Neutral/)
+    for (const [wet, mix] of [[0, 1], [100, 0], [0, 0]]) {
+      await host.evaluate(async (el, [filmWet, filmMix]) => {
+        el.settings = { ...el.settings, filmWet, filmMix, filmBypass: true }
+        await el.updateComplete
+      }, [wet, mix])
+      await load('Neutral')
+      assert.deepEqual(await last(), { stock: 'Neutral', filmBypass: false })
+      assert.equal(await read('filmWet'), wet)
+      assert.equal(await read('filmMix'), mix)
+      assert.equal(await host.locator('.stock > small').textContent(), wet ? 'Stock strength at zero' : 'Dry print')
+      await load('Fujifilm Velvia 50')
+      assert.equal(await read('filmWet'), 100)
+      assert.equal(await read('filmMix'), 1)
+    }
+    await dial('Stock strength').press('ArrowDown')
+    await load('Kodak Gold 200')
 
     await power.press('Space')
     const begin = await count()

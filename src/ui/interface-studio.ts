@@ -52,13 +52,19 @@ export class InterfaceStudio extends SettingsPanel {
     // A moving LFO changes the live color but does not edit the stored palette.
     const base = this.base ?? s
     const original = palette(base.theme)
-    const custom = (Object.keys(original) as (keyof typeof original)[])
-      .some(key => original[key] !== base[key])
+    const keys = Object.keys(original) as (keyof typeof original)[]
+    const custom = keys.some(key => original[key] !== base[key])
+    const moving = keys.some(key => s[key] !== base[key])
+    const tip = moving && !custom
+      ? 'Automation is changing the preview. The saved palette already matches ' + base.theme + '.'
+      : 'Restore the eight saved window settings for ' + base.theme + '. Keep mappings, text, effects and tooltips.'
     return html`<div class="layout">
       <section class="display" aria-labelledby="display">
         <div class="heading">
           <h3 id="display">${desktop?.group === 'Windows' ? 'Display properties' : 'Display'}</h3>
-          <span>${custom ? 'Custom' : desktop?.group ?? 'Glass'}${(Object.keys(original) as (keyof typeof original)[]).some(key => s[key] !== base[key]) ? ' · Live' : ''}</span>
+          <span data-tip=${moving ? tip : nothing}>
+            ${custom ? 'Custom' : desktop?.group ?? 'Glass'}${moving ? ' · Live' : ''}
+          </span>
         </div>
         ${this.monitor()}
         ${this.control('theme')}${this.control('lettering')}
@@ -68,7 +74,7 @@ export class InterfaceStudio extends SettingsPanel {
           <div class="heading">
             <h3 id="windows">Appearance</h3>
             <button type="button" class="command" ?disabled=${!custom}
-              aria-description=${'Restore the eight window settings for ' + base.theme + '. Keep text, effects and tooltips.'}
+              data-tip=${tip} aria-description=${tip}
               @click=${() => this.tune(original)}>${icon('reset',14)} Restore palette</button>
           </div>
           <div class="pair colors" style=${'--hue:' + s.glassTint}>

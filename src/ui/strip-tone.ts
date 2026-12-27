@@ -1,5 +1,5 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { analog, analogKeys, analogModel, analogModels, type AnalogModel } from '../sim/analog-design'
+import { analog, analogKeys, analogModel, analogModels, type AnalogField, type AnalogModel } from '../sim/analog-design'
 import type { TrackId } from '../sim/insert-design'
 import { analogChoices, analogFace, tonePosition, toneText, type ToneKnob } from './analog-face'
 import { emit } from './events'
@@ -19,7 +19,7 @@ export class StripTone extends LitElement {
     low: {type:Number}, mid: {type:Number}, hz: {type:Number}, high: {type:Number},
   }
   declare scene?: object | undefined
-  declare saved?: Record<ToneKnob, number>
+  declare saved?: Record<AnalogField, number>
   declare track: TrackId
   declare model: number
   declare bypass: boolean
@@ -82,18 +82,20 @@ export class StripTone extends LitElement {
   private choose(event: CustomEvent<AnalogModel>) {
     event.stopPropagation()
     const index = analogModels.indexOf(event.detail)
-    if (index !== -1 && index !== this.model) emit(this, 'tune', { [analogKeys(this.track).Model]: index })
+    if (index !== -1 && index !== (this.saved?.Model ?? this.model)) emit(this, 'tune', { [analogKeys(this.track).Model]: index })
   }
   protected override render() {
     const { Model, Bypass } = analogKeys(this.track)
-    const model = analogModel(this.model)
-    return html`<div class="plate" data-model=${model} ?data-bypassed=${this.bypass}>
+    const model = analogModel(this.saved?.Model ?? this.model)
+    const bypass = this.saved ? this.saved.Bypass >= .5 : this.bypass
+    // Keep the plate on the sounding circuit while the controls edit the saved one.
+    return html`<div class="plate" data-model=${analogModel(this.model)} ?data-bypassed=${this.bypass}>
       <div class="selector">
-        <button type="button" data-setting=${Bypass} aria-pressed=${!this.bypass}
+        <button type="button" data-setting=${Bypass} aria-pressed=${!bypass}
           aria-label=${analog.controls[Bypass][0].replace('bypass','on')}
-          aria-description=${this.bypass?'Enable strip tone.':'Bypass strip tone and keep the insert rack.'}
+          aria-description=${bypass?'Enable strip tone.':'Bypass strip tone and keep the insert rack.'}
           @focus=${()=>emit(this,'focus-mix',Bypass)}
-          @click=${()=>emit(this,'tune',{[Bypass]:this.bypass?0:1})}>Tone</button>
+          @click=${()=>emit(this,'tune',{[Bypass]:bypass?0:1})}>Tone</button>
         <face-picker .label=${analog.controls[Model][0]} .setting=${Model} .hint=${analog.advice[Model]}
           .value=${model} .options=${analogChoices} .preview=${this.preview}
           @focusin=${()=>emit(this,'focus-mix',Model)} @choose=${this.choose}></face-picker>

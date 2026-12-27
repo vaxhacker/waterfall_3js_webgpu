@@ -41,6 +41,7 @@ export async function checkDrawnSliders(page) {
   try {
     await checkManualStatus(page)
     await checkEditorFrames(page)
+    await checkPalettePreview(page)
     await checkRouteGestures(page)
     await checkScriptureKeys(page)
     await checkFingers(page)
@@ -82,6 +83,30 @@ async function checkManualStatus(page) {
   assert.deepEqual(states, [
     ['Mist density, Crosswind', '2'], ['Mist density, Crosswind', '2'], ['Crosswind', ''], ['', ''],
   ])
+}
+
+async function checkPalettePreview(page) {
+  const theme = 'Lagoon'
+  const saved = await page.evaluate(theme => window.model.palette(theme), theme)
+  const view = await mount(page, 'interface', { theme, ...saved, routes: { glassOpacity: 1 } })
+  const studio = view.locator('interface-studio')
+  const opacity = studio.getByRole('slider', { name: 'Window opacity', exact: true })
+  const restore = studio.getByRole('button', { name: 'Restore palette' })
+  const live = saved.glassOpacity === 25 ? 30 : 25
+  await automate(page, view, { glassOpacity: live })
+  assert.equal(await shown(opacity), saved.glassOpacity)
+  assert.ok((await opacity.getAttribute('aria-description')).startsWith(`Saved ${saved.glassOpacity}%. Live ${live}%.`))
+  assert.equal(await restore.isDisabled(), true)
+  assert.match(await restore.getAttribute('aria-description'), /saved palette already matches Lagoon/)
+  assert.match(await studio.locator('.display .heading span').textContent(), /Live/)
+  await opacity.press(saved.glassOpacity === 100 ? 'ArrowLeft' : 'ArrowRight')
+  assert.equal(await restore.isEnabled(), true)
+  await restore.click()
+  assert.equal(await restore.isDisabled(), true)
+  assert.deepEqual(await view.evaluate(el => el.base.routes), { glassOpacity: 1 })
+  await automate(page, view, {})
+  assert.equal(await shown(opacity), saved.glassOpacity)
+  assert.doesNotMatch(await studio.locator('.display .heading span').textContent(), /Live/)
 }
 
 async function checkEditorFrames(page) {

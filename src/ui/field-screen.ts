@@ -24,10 +24,12 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
  * invalidate the editor, move the knob or change an in-progress edit. */
 class FieldScreen extends ScenePart {
   static override properties = {
-    sounding: { attribute: false },
+    sounding: { attribute: false }, liveTake: { type: Number },
     take: { type: Number }, region: { attribute: false }, readField: { attribute: false }, meterLevels: { attribute: false } }
   static override styles = styles
   declare sounding?: FieldRegion
+  // A live change moves the trace. Only a different saved take ends the edit.
+  declare liveTake?: number
   declare take: number
   declare region: FieldRegion
   declare readField?: FieldReader
@@ -183,7 +185,7 @@ class FieldScreen extends ScenePart {
     const loop = reading?.state === 'loop' ? reading : undefined
     const loading = reading?.state === 'loading'
     const noise = reading?.state === 'fallback'
-    const index = loop?.take ?? this.take
+    const index = loop?.take ?? this.liveTake ?? this.take
     const take = fieldRecordings[index] ?? fieldRecordings[0]
     const quad = take.channels === 4
     const credit = quad || ('mix' in take && take.mix) ? take.credit : `${take.credit} · ${index ? 'CC0' : 'Public domain'}`

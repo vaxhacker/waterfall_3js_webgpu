@@ -255,6 +255,28 @@ export async function checkLfoStudio(page) {
     await view.evaluate(el => { el.seconds = 6 })
     await page.waitForTimeout(120)
     assert.equal(await screen(), hidden)
+    // A live frame and a new settings object can arrive together. The
+    // folded rack should skip both and pick up the latest route on reveal.
+    const updates = await rack.evaluate(async el => {
+      let count = 0
+      const hook = { hostUpdated() { count++ } }
+      el.addController(hook)
+      try {
+        for (const routes of [{ mist: 1 }, { mist: 2 }]) {
+          el.settings = { ...el.settings, routes }
+          el.live = { ...el.settings, mist: 21 }
+          await el.updateComplete
+        }
+        return count
+      } finally {
+        el.removeController(hook)
+      }
+    })
+    assert.equal(updates, 0)
+    assert.equal(await rack.locator('.route').count(), 0)
+    await shell.evaluate(el => el.expand())
+    await rack.getByRole('button', { name: /Go to Mist density · LFO B/ }).waitFor()
+    assert.equal(await rack.locator('.route').count(), 1)
     console.log('LFO Studio · four scopes, knobs, ADSR, pinning, routing, clock and narrow layouts passed')
   } finally {
     await shell.evaluate(el => el.remove())

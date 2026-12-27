@@ -60,6 +60,7 @@ export class FieldRecorder extends InstrumentPanel {
     const s = this.settings
     const block = this.status()
     const cut = fieldRegion(this.own)
+    const take = Math.round(this.own.audioFieldTake)
     return html`<div class="case">
       <header>
         <h2>
@@ -81,13 +82,13 @@ export class FieldRecorder extends InstrumentPanel {
         <button type="button" aria-pressed=${this.desk} @click=${() => { this.desk = true }}>Microphones</button>
       </nav>
       <field-screen .scene=${this.scene} .sounding=${fieldRegion(s)} ?hidden=${this.desk} .readField=${this.running && !this.desk ? this.readField : undefined}
-        .take=${Math.round(s.audioFieldTake)} .region=${cut} .meterLevels=${this.running ? this.meterLevels : undefined}>
+        .take=${take} .liveTake=${Math.round(s.audioFieldTake)} .region=${cut} .meterLevels=${this.running ? this.meterLevels : undefined}>
         <div class="gain" slot="gain">${this.dial('audioField', 'Field level')}</div>
         <div class="pick device-choice" slot="pick">
           <div class="take">
             <span data-tip=${advice.audioFieldTake}>Recording</span>
             <face-picker waveforms label="Recording" setting="audioFieldTake"
-              .hint=${advice.audioFieldTake} .options=${recordings} .value=${String(Math.round(s.audioFieldTake))}
+              .hint=${advice.audioFieldTake} .options=${recordings} .value=${String(take)}
               @choose=${(e: CustomEvent<string>) => this.tune({ audioFieldTake: Number(e.detail) })}>
             </face-picker>
           </div>

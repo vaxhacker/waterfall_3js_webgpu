@@ -94,12 +94,14 @@ export class MixStrip extends SettingsPanel {
   }
   private gate(id:Exclude<TrackId,'Master'>, field:'Mute'|'Solo'){
     const key=isReturn(id)?auxKey(id,field):mixKey(id,field)
-    const on=this.settings[key]>=.5
+    const on=(this.base ?? this.settings)[key]>=.5
+    const live=this.settings[key]>=.5
     const hint=field==='Mute'?'Silence this channel and its sends, keeping all levels. Mute overrides solo.'
       :isReturn(id)?'Hear this return. Individual dry signals stay out of the mix.'
       :'Hear the active source along with other solos. Solo never starts a source or clears a mute.'
     return html`<button type="button" class=${field.toLowerCase()} aria-pressed=${on}
-      data-setting=${key} aria-label=${field+' '+trackName(id)} aria-description=${hint}
+      data-setting=${key} aria-label=${field+' '+trackName(id)}
+      aria-description=${live===on ? hint : `${hint} Live ${field.toLowerCase()} is ${live?'on':'off'}.`}
       @focus=${()=>this.route(key)} @click=${()=>this.tune({[key]:on?0:1})}>${field}</button>`
   }
   private route(key:Parameter){emit(this,'focus-mix',key)}
@@ -184,8 +186,9 @@ export class MixStrip extends SettingsPanel {
         html`<span class="return">${id==='Master'?'Main':id==='TapeA'?'Echo':'Reverb'}</span>`}
       </div>` : id === 'Master' ? html`<div class="head"><slot name="transport"></slot></div>` : nothing}
       ${tone ? keyed(id, html`<strip-tone .track=${id} .scene=${this.visit}
-        .saved=${guard([base[tone.Low], base[tone.Mid], base[tone.Hz], base[tone.High]], () =>
-          ({ Low: base[tone.Low], Mid: base[tone.Mid], Hz: base[tone.Hz], High: base[tone.High] }))} .model=${s[tone.Model]} .bypass=${s[tone.Bypass]>=.5}
+        .saved=${guard([base[tone.Model], base[tone.Bypass], base[tone.Low], base[tone.Mid], base[tone.Hz], base[tone.High]], () =>
+          ({ Model: base[tone.Model], Bypass: base[tone.Bypass], Low: base[tone.Low], Mid: base[tone.Mid], Hz: base[tone.Hz], High: base[tone.High] }))}
+        .model=${s[tone.Model]} .bypass=${s[tone.Bypass]>=.5}
         .low=${s[tone.Low]} .mid=${s[tone.Mid]} .hz=${s[tone.Hz]} .high=${s[tone.High]}
         .sampleRate=${this.sampleRate}></strip-tone>`) : nothing}
       ${this.horizontal ? html`<div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
