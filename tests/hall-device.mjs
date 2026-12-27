@@ -186,7 +186,15 @@ export async function checkHall(page) {
     const drag = async (dx) => {
       await page.mouse.move(x, y)
       await page.mouse.down()
-      await page.mouse.move(x + dx, y, { steps: 4 })
+      const held = () => width.evaluate(async el => {
+        await el.getRootNode().host.updateComplete
+        return el.hasAttribute('data-manual-hold')
+      })
+      assert.ok(await held(), 'the press survives the first redraw')
+      await page.mouse.move(x + dx / 2, y, { steps: 2 })
+      assert.ok(await held(), 'a drag survives the echoed value')
+      await page.mouse.move(x + dx, y, { steps: 2 })
+      assert.ok(await held())
     }
     const before = await count()
     await drag(37)
@@ -198,6 +206,7 @@ export async function checkHall(page) {
     assert.equal(await get('hallWidth'), 4.32)
     await drag(28)
     await page.mouse.up()
+    assert.equal(await width.getAttribute('data-manual-hold'), null)
     assert.ok((await get('hallWidth')) > 6)
     await undo.click()
     assert.equal(await get('hallWidth'), 4.32)
