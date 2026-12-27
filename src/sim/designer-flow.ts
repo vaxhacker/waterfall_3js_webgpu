@@ -165,7 +165,10 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
       if (latourell) lateral += strength * (0.14 * Math.sin(5 * t) * t + 0.09 * h * Math.sin(23 * x))
       const z =
         row.z + rimZ * (1 - 0.38 * h) + strength * (1.36 * Math.tanh(0.72 * distance * row.into) + depth * spread)
-      let cover = smooth(0.01, 0.24, speed) * (slot ? side : 1)
+      // Side jets already control how often mist lands in a side lane.
+      // Only gathering attenuates that particle, as in moteVS.
+      const sideCover = seed ? 1 - strength * gather : side
+      let cover = smooth(0.01, 0.24, speed) * (slot ? sideCover : 1)
       if (cuts > 0) {
         const half = Math.min(0.36, 0.39 * cuts * (1 + irregular * (0.65 * b - 0.08)) - 0.025)
         const center = inner ? irregular * a * Math.min(0.153, 0.415 - half) : 0
