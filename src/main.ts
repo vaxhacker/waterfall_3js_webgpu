@@ -1175,9 +1175,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (offset !== undefined) {
       const cue = player.current
       positionShot(this.lab.stage, this.shotPath, cue, target, offset)
-      // Start a join only after both cameras resolve. The playhead retains
-      // the requested offset even if IndexedDB or landscape setup is cold.
-      if (player.next && offset >= cue.hold) this.pendingShot = { cue, target, offset }
+      const next = player.next
+      if (next && offset >= cue.hold) {
+        // Compile the destination while both cameras load. Only the join
+        // needs to wait for them, at the exact offset the editor requested.
+        this.pendingShot = { cue, target, offset }
+        void landscapes.shaders(this.planned(next))
+      }
     }
     this.requestUpdate()
   }
