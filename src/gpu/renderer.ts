@@ -1796,6 +1796,8 @@ export class Renderer {
     const visibleScenery = { grove, poppies, vines, deer, redwoods, christmas }
     const scenery = prepareScenery(p, visibleScenery, {
       s,
+      iceFront,
+      panorama: bindings.sky.panorama,
       eye: camera.camera.position,
       quality: q,
       grain,
@@ -1892,7 +1894,6 @@ export class Renderer {
       burningDrums,
       solidCount,
     })
-    const { hearth, race, tap, flames, drawHeat } = combustion
     const rocks = parted ? (this.stones?.any ?? 0) : 0
     const fallsDraw = prepareFalls(this.assets, { s, slide, rock, rocks, look, stain, boil, glints, single })
     this.latest = film || layer?.source ? undefined : { s, time: sim.time, mesh: meshSize, bind: bindShaded }
@@ -2005,16 +2006,7 @@ export class Renderer {
         m,
         (pass, vp, face) => {
           terrain.probe(pass, base, vp, face)
-          iceFront?.drawSolid(
-            pass,
-            () => p.frontIce,
-            () => p.frontBerg,
-            () => p.frontSea,
-          )
-          scenery.probe(pass)
-          pass.setPipeline(base(p.sky))
-          pass.setBindGroup(1, bindings.sky.panorama)
-          pass.draw(3)
+          scenery.probe(pass, base)
           this.assets.props.draw(pass, s, birdLevel, true, ordinary, sim, plainPalms)
           // The pool and sphere probes include the falls. Bind the fallback
           // cube while drawing the curtain so the pass cannot sample itself.
@@ -2067,23 +2059,6 @@ export class Renderer {
       const { projected, finePixels, perMeter, plantPixels } = terrainView
       const view = i ? 'mirror' : 'camera'
       scenery.draw(pass, variant, view, vp, perMeter, plantPixels)
-      iceFront?.drawSolid(
-        pass,
-        () => variant(p.frontIce),
-        () => variant(p.frontBerg),
-        i ? undefined : () => variant(p.frontSea),
-      )
-      // Opaque depth rejects hidden sky fragments before atmospheric shading.
-      // Transparent props still need the sky in their background.
-      pass.setPipeline(variant(p.sky))
-      pass.setBindGroup(1, bindings.sky.panorama)
-      pass.draw(3)
-      iceFront?.drawWater(
-        pass,
-        () => variant(p.frontFall),
-        () => variant(p.frontMist),
-      )
-      christmas?.draw(pass, view, key => variant(p.xmas(key)), true)
       if (moss) terrain.coat(pass, terrainView, moss, stands)
       this.assets.props.draw(
         pass,
@@ -2101,10 +2076,7 @@ export class Renderer {
         pass.setPipeline(variant(p.shards))
         pass.draw(72, Math.round(s.shardCount))
       }
-      if (tap || race) {
-        pass.setPipeline(variant(p.forgePour))
-        pass.draw(6 * 16 * 36, Number(tap) + Number(race), 0, tap ? 0 : 1)
-      }
+      combustion.drawPour(pass, variant)
       if (s.outfallCount > 0) {
         pass.setPipeline(variant(p.outfalls))
         pass.draw(12 * 24 * 6, Math.round(s.outfallCount))
@@ -2129,22 +2101,15 @@ export class Renderer {
         pass.setPipeline(variant(p.bolt))
         pass.draw(192 * 6, s.branches * 3 + 1)
       }
-      if (hearth) {
-        pass.setPipeline(variant(p.logs))
-        if (s.fire) pass.draw(16 * 12, 7, 0, 1)
-        if (sim.hearth.state !== 'Ready') pass.draw(16 * 12, 1)
-      }
+      combustion.drawLogs(pass, variant)
       if (solidCount) {
         pass.setPipeline(variant(p.bodies))
         drawSolids(pass, instances)
       }
       if (i && spheres) spheres.draw(pass, p, ordinary)
-      if (i && flames) drawHeat(pass, ordinary)
+      if (i && combustion.flames) combustion.drawHeat(pass, ordinary)
       if (i) particles.drawMotes(pass, variant, true)
-      if (s.barrelCount > 0) {
-        pass.setPipeline(variant(p.barrels))
-        pass.draw(6, Math.round(s.barrelCount))
-      }
+      combustion.drawBarrels(pass, variant)
       if (crown) {
         pass.setPipeline(variant(p.crown))
         pass.draw(96 * 6, 8)

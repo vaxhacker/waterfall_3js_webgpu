@@ -26,9 +26,28 @@ export function prepareHeat(p: ScenePipelines, sources: HeatSources) {
   const tap = s.oreForge > 0 && s.forgeHeat > 0 && s.forgeTap > 0
   const flames =
     burning || s.oreForge > 0 || hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
-  // Only the opaque logs belong in depth before refraction. Rendering
-  // translucent fire against the banks before the pool lets a patch of
-  // distant water replace it wherever a gap opens between the logs.
+  // The tap is instance zero and the race is instance one, even when drawn alone.
+  function drawPour(pass: GPURenderPassEncoder, variant: Variant) {
+    if (!tap && !race) return
+    pass.setPipeline(variant(p.forgePour))
+    pass.draw(6 * 16 * 36, Number(tap) + Number(race), 0, tap ? 0 : 1)
+  }
+
+  function drawLogs(pass: GPURenderPassEncoder, variant: Variant) {
+    if (!hearth) return
+    pass.setPipeline(variant(p.logs))
+    if (s.fire) pass.draw(16 * 12, 7, 0, 1)
+    if (sim.hearth.state !== 'Ready') pass.draw(16 * 12, 1)
+  }
+
+  function drawBarrels(pass: GPURenderPassEncoder, variant: Variant) {
+    if (s.barrelCount <= 0) return
+    pass.setPipeline(variant(p.barrels))
+    pass.draw(6, Math.round(s.barrelCount))
+  }
+
+  // The logs write depth in the scene pass. Keep their flames for the
+  // overlay so the pool cannot overwrite fire in the gaps between logs.
   const drawHeat = (pass: GPURenderPassEncoder, variant: Variant) => {
     if (s.oreForge) {
       pass.setPipeline(variant(p.forgeSparks))
@@ -61,5 +80,5 @@ export function prepareHeat(p: ScenePipelines, sources: HeatSources) {
       pass.draw(6, 8 * 32, 0, 384)
     }
   }
-  return { hearth, race, tap, flames, drawHeat }
+  return { drawPour, drawLogs, drawBarrels, flames, drawHeat }
 }

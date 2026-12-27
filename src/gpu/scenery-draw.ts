@@ -2,8 +2,9 @@ import type { Matrix4, Vector3 } from 'three'
 import type { Settings } from '../sim/settings'
 import type { BranchDraw } from './branch-draw'
 import type { ChristmasTrees } from './christmas/trees'
-import type { Variant } from './coverage'
+import { ordinary, type Variant } from './coverage'
 import type { DeerHerd } from './deer-herd'
+import type { IceFrontDraw } from './ice-front'
 import type { PalmGrove } from './palm-grove'
 import type { ScenePipelines } from './pipelines'
 import type { PoppyBed } from './poppy-bed'
@@ -27,6 +28,8 @@ interface View {
   grain: number
   miniature: boolean
   wait: boolean
+  iceFront: IceFrontDraw | undefined
+  panorama: GPUBindGroup
 }
 
 const treeScale = [0.6, 1, 1.3] as const
@@ -41,11 +44,29 @@ function deerLevel(height: number) {
 
 export function prepareScenery(p: ScenePipelines, scenery: Scenery, frame: View) {
   const { grove, poppies, vines, deer, redwoods, christmas } = scenery
-  const { s, eye, quality, grain, miniature, wait } = frame
+  const { s, eye, quality, grain, miniature, wait, iceFront, panorama } = frame
+
+  function ice(pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) {
+    iceFront?.drawSolid(
+      pass,
+      () => variant(p.frontIce),
+      () => variant(p.frontBerg),
+      mirror ? undefined : () => variant(p.frontSea),
+    )
+  }
+
+  // Opaque depth rejects hidden sky fragments. Transparent props still
+  // need the sky behind them, so draw it before touching the water.
+  function sky(pass: GPURenderPassEncoder, variant: Variant) {
+    pass.setPipeline(variant(p.sky))
+    pass.setBindGroup(1, panorama)
+    pass.draw(3)
+  }
 
   // The six probe faces use the same coarse meshes. Leave the two
   // camera selections intact as the probe rotates.
-  function probe(pass: GPURenderPassEncoder) {
+  function probe(pass: GPURenderPassEncoder, variant: Variant) {
+    ice(pass, ordinary, false)
     if (poppies) {
       pass.setPipeline(p.poppies)
       poppies.draw(pass, 'all', false, 0)
@@ -62,6 +83,7 @@ export function prepareScenery(p: ScenePipelines, scenery: Scenery, frame: View)
     redwoods?.draw(pass, 'around', key => p.redwood(key))
     christmas?.all('around', 0)
     christmas?.draw(pass, 'around', key => p.xmas(key))
+    sky(pass, variant)
   }
 
   function draw(
@@ -115,6 +137,14 @@ export function prepareScenery(p: ScenePipelines, scenery: Scenery, frame: View)
     }
     christmas?.aim(view, s, vp, eye, trees, grain)
     christmas?.draw(pass, view, key => variant(p.xmas(key)))
+    ice(pass, variant, mirror)
+    sky(pass, variant)
+    iceFront?.drawWater(
+      pass,
+      () => variant(p.frontFall),
+      () => variant(p.frontMist),
+    )
+    christmas?.draw(pass, view, key => variant(p.xmas(key)), true)
   }
 
   return { probe, draw }
