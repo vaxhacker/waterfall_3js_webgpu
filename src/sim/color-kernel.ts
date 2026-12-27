@@ -56,10 +56,13 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
   blend = wet
   function read(track: number, delay: number) {
     const point = head - Math.max(1, delay)
-    const pos = point < 0 ? point + length : point
-    const a = Math.floor(pos), b = a + 1 === length ? 0 : a + 1
+    // A tiny negative fraction plus length can round up to length.
+    // Wrap the integer index and retain the fraction at its original scale.
+    const base = Math.floor(point)
+    const a = base < 0 ? base + length : base
+    const b = a + 1 === length ? 0 : a + 1
     const start = track * length
-    return ring[start + a]! + (pos - a) * (ring[start + b]! - ring[start + a]!)
+    return ring[start + a]! + (point - base) * (ring[start + b]! - ring[start + a]!)
   }
   function process(time: number, left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {

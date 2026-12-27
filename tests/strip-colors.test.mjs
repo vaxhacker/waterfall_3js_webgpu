@@ -68,6 +68,23 @@ test('every new kernel runs from its minified worklet source and produces finite
     assert.ok(output.some((v,i) => Math.abs(v - input[i]) > 1e-4), name)
   }
 })
+test('Trails reads the first fractional repeat across the buffer boundary without poisoning feedback', () => {
+  for (const rate of [32000, 48000, 96000]) {
+    // At 48 kHz the longer tap is 24660.000000000004 samples.
+    const time = 375
+    const x = new Float32Array(rate * 3)
+    x[0] = .5
+    const [l, r] = render('Trails', { audioTrailMix: 100, audioTrailTime: time,
+      audioTrailWidth: 100, audioTrailFeedback: 65 }, x, rate)
+    assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
+    const left = rate * time / 1000
+    const right = Math.round(left * 1.37)
+    assert.equal(l.findIndex(v => Math.abs(v) > 1e-5), left)
+    assert.equal(r.findIndex(v => Math.abs(v) > 1e-5), right)
+    assert.ok(r[right] > .08 && l[left + right] > .01)
+  }
+})
+
 test('complementary delay bands reconstruct exactly and dotted repeats land at 375 ms', () => {
   const impulse = new Float32Array(48000)
   impulse[0] = .7
