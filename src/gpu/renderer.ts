@@ -1648,7 +1648,7 @@ export class Renderer {
   // Blend the soft edges of the bamboo over what is already in the picture.
   private drawBamboo(pass: GPURenderPassEncoder, variant: Variant) {
     const [first, count] = this.bamboo
-    // From the start of the grove every six corners are one side or one blade.
+    // From the start of the grove each culm face starts on a six-vertex boundary.
     pass.setVertexBuffer(0, this.stone, 32 * first, 32 * count)
     pass.setBindGroup(1, this.assets.bankPasses[0]!)
     for (const edges of [this.p.bambooRim, this.p.bambooWisp]) {

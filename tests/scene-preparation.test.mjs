@@ -141,13 +141,22 @@ test('bamboo leaf joints share their stalk height and buried growth origin', () 
         assert.ok(Math.hypot(p[0] - x, p[2] - z) < 4.5)
         const part = code & 3
         if (part === 1) {
-          plant.nodes.set((code >> 8) & 63, p[1])
+          if (((code >> 6) & 3) === 1) plant.nodes.set((code >> 8) & 63, p[1])
           // A corner, by its node and its direction from the axis.
           plant.sides.set(code & 0x3ffc, [p, code >> 18])
         }
         if (part < 3) plant.wood.set(p[1], [...(plant.wood.get(p[1]) ?? []), p])
-        else if (k === i) {
-          assert.equal((code >> 13) & 3, 0)
+        else if (k === i && ((code >> 13) & 3) === 0) {
+          // A blade has two triangles on the phone and adds a second
+          // pair of corners on desktop. The final triangle ends in a tip.
+          const tip = i + (preview ? 4 : 10) * 8
+          assert.equal((v[tip + 7] >> 13) & 3, 3)
+          assert.equal(v[tip + 7] & ~(3 << 13), code)
+          if (!preview) {
+            const far = i + 4 * 8
+            assert.equal(v[far + 7], code | (1 << 23) | (1 << 13))
+            assert.ok(v[far + 1] > p[1] + 0.67 * (v[tip + 1] - p[1]), 'the blade arches above its chord')
+          }
           plant.leaves.push(p)
         }
       }
@@ -162,11 +171,22 @@ test('bamboo leaf joints share their stalk height and buried growth origin', () 
       for (let i = 1; i < rings.length; i++) assert.ok(rings[i][1] > rings[i - 1][1])
       // The soft outline lies on the culm: its packed radius is the drawn one.
       for (const [corner, [p, packed]] of sides) {
-        const opposite = sides.get(corner ^ (32 << 2))[0]
+        const angle = (corner >> 2) & 15
+        const ring = corner & ~(15 << 2)
+        if (angle === 8) assert.deepEqual(p, sides.get(ring)[0], 'the grain seam closes')
+        const opposite = sides.get(ring | (((angle + 4) % 8) << 2))[0]
         const r = Math.hypot(p[0] - opposite[0], p[2] - opposite[2]) / 2
         assert.ok(preview ? packed === 0 : Math.abs((packed * 0.14) / 63 - r) < 0.0012)
       }
-      assert.ok(leaves.length > 100)
+      // The lip stands proud of both shoulders. Small views keep the
+      // ring position but shade the lip on a straight section of cane.
+      const foot = 1 << 8
+      if (!preview) {
+        const radius = (ring) => sides.get(foot | (ring << 6))[1]
+        assert.ok(radius(1) > radius(0) && radius(1) > radius(2))
+      }
+      assert.equal(new Set(leaves.map((p) => p.join())).size, leaves.length, 'one blade per attachment')
+      assert.ok(leaves.length > (preview ? 50 : 100), String(leaves.length))
       const crown = Math.max(...wood.keys())
       for (const p of leaves) {
         assert.ok(p[1] - y > 0.2 * (crown - y))

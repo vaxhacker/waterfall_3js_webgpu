@@ -1060,11 +1060,23 @@ fn bankSkyFill(p:vec3f)->f32 {
       }
     }
     if(hasObjects()&&culm){
-      color=bambooWood(v.local,max(abs(ds.x),abs(dt.x))*g.sampling.x,fine,wet);
-      // A twig shows its whole round section in one pixel.
-      rough=select(.42,.85,v.kind.x>11.005)-.24*wet;
+      color=bambooWood(v.local,max(abs(ds),abs(dt))*g.sampling.x,&n,wet,&rough);
     }else if(hasObjects()&&kind==11&&ribbon){
-      color*=vec3f(1.25,.95,.8);
+      let span=max(abs(ds),abs(dt))*g.sampling.x;
+      let blade=sat((v.local.z-.66)*2.5);
+      let bladeNormal=normalize(v.normal);
+      let face=dot(bladeNormal,view);
+      // Keep the arch in the lighting even when a soft edge faces the camera.
+      n=normalize(mix(n,select(-bladeNormal,bladeNormal,face>0.),.41));
+      let dew=bambooDew(v.local,span,across*sign(ds.x*dt.y-ds.y*dt.x),wet,&n);
+      let underside=1.-smoothstep(-.2,.2,face);
+      color*=mix(vec3f(1.12,.92,.73),vec3f(1.49,1.12,.79),blade);
+      color=mix(color,vec3f(.18,.31,.113),.26*underside);
+      let dry=smoothstep(.91,.995,v.local.x+.049*(blotch-.5))*(1.-smoothstep(.13,.42,blade));
+      color=mix(color,vec3f(.44,.325,.107),dry);
+      color*=1.-.18*wet-.24*dew;
+      rough=.46+.13*underside-.15*wet-.16*dew;
+      translucence=1.27+.31*blade-.41*dew;
     }
     if(hemp&&!flower){color*=g.hempTone.rgb;}
     if(g.scene.x==1.){color=mix(color,bedColor(),0.75);}

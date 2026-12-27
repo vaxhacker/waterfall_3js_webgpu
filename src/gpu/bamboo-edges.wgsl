@@ -8,7 +8,7 @@ fn bambooGap(v:Varyings)->bool{return false;}
   if((u32(v.kind.y)&3u)==1u){return bambooOutline(v,p,vid%6u,speed);}
   return bambooVertex(v,warp(p),vec3f(0.),speed);
 }
-// A culm has six flat sides of six corners each. The first two become strips
+// A culm has eight flat sides of six corners each. The first two become strips
 // along its left and right outline, which fade out over a pixel and a half.
 // The other sides shrink to nothing.
 fn bambooOutline(v:Geometry,at:vec3f,corner:u32,speed:f32)->Varyings{
@@ -16,14 +16,14 @@ fn bambooOutline(v:Geometry,at:vec3f,corner:u32,speed:f32)->Varyings{
   // The phone mesh has no soft outline. Its culms shrink to a point here.
   if(r==0.){return bambooCulm(v,v.n,vec3f(1.,0.,0.),vec3f(0.),speed);}
   let outer=corner==2u||corner>3u;
-  let turn=round(f32((u32(v.kind.y)>>2u)&63u)*6./64.);
+  let turn=f32((u32(v.kind.y)>>2u)&15u);
   let side=turn-select(0.,1.,outer);
-  let heart=at-r*vec3f(cos(turn*PI/3.),0.,sin(turn*PI/3.));
+  let heart=at-r*vec3f(cos(turn*PI/4.),0.,sin(turn*PI/4.));
   let middle=warp(heart);
   if(side<0.||side>1.){return bambooCulm(v,middle,vec3f(1.,0.,0.),vec3f(0.),speed);}
   let eye=scenePoint(g.eye.xyz)-middle;
   let across=normalize(vec3f(-eye.z,0.,eye.x))*(1.-2.*side);
-  let edge=round(atan2(across.z,across.x)*3./PI)*PI/3.;
+  let edge=round(atan2(across.z,across.x)*4./PI)*PI/4.;
   let out=vec3f(cos(edge),0.,sin(edge));
   let pixel=bambooPixel(middle);
   let inset=min(.75*pixel,.5*r);
@@ -33,7 +33,11 @@ fn bambooOutline(v:Geometry,at:vec3f,corner:u32,speed:f32)->Varyings{
   // Shade the strip as the middle of the round wood that it covers.
   let turned=1.-.75*pixel/max(r,pixel);
   let normal=turned*out+sqrt(1.-turned*turned)*normalize(vec3f(eye.x,0.,eye.z));
-  return bambooCulm(v,p,normal,vec3f(select(1.+lap/(1.5*pixel),0.,outer)),speed);
+  var result=bambooCulm(v,p,normal,vec3f(select(1.+lap/(1.5*pixel),0.,outer)),speed);
+  // The two strips come from the first two faces, but should show the
+  // fibers at the visible silhouette, whichever way the camera turns.
+  result.local.y=edge/(2.*PI);
+  return result;
 }
 // How much of the pixel the plant covers, and whether it hides what is behind.
 // Where the lens blurs the distance, a thin twig hides an unbroken line of
