@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert'
+import { checkOctopusHandoff } from './octopus-handoff.mjs'
 
 const settle = app => app.evaluate(el => el.updateComplete)
 
@@ -624,6 +625,7 @@ async function checkExactDraft(app) {
 export async function checkHandoffs(app, page) {
   await checkManualIndicator(page)
   await checkExactDraft(app)
+  await checkOctopusHandoff(app, page)
   await checkParkedLevels(app)
   await checkVisualUndo(app)
   await checkCoveredWindows(app)
