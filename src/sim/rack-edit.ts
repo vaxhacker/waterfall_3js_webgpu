@@ -1,5 +1,9 @@
 import { blkhole } from './blkhole-design'
 import { availableEffects, effectOrder, type RackEffect } from './effect-chains'
+import { fumarole } from './fumarole-design'
+import { audiowarmer } from './audiowarmer-design'
+import { color, colorMix, colorPower, isColor } from './color-design'
+import { gate } from './gate-design'
 import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from './insert-design'
 import { defaults, type Settings } from './settings'
 
@@ -22,7 +26,7 @@ export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
       case 'Tape':
         return s[tapePower(id)] < 0.5 || routed(tapePower(id))
       case 'Converter':
-        return s.audioConverterBypass < 0.5 || routed('audioConverterBypass')
+        return s[keys.audioConverterBypass] < 0.5 || routed(keys.audioConverterBypass)
       case 'Glue':
         return s[keys.audioGlueMix] > 0 || routed(keys.audioGlueMix)
       case 'EQ':
@@ -44,6 +48,11 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
     if (!availableEffects(id).includes(effect) || next.includes(effect)) return
     next.push(effect)
     const keys = deviceKeys(id)
+    if (isColor(effect)) {
+      patch[keys[colorPower[effect]]] = 0
+      const mix = colorMix[effect]
+      if (mix && !s[keys[mix]]) patch[keys[mix]] = color.defaults[mix]
+    }
     switch (effect) {
       case 'EQ':
         patch[keys.audioEqBypass] = 0
@@ -57,6 +66,18 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
         patch[keys.audioHoleBypass] = 0
         if (!s[keys.audioHoleMix]) patch[keys.audioHoleMix] = blkhole.defaults.audioHoleMix
         break
+      case 'FUMAR0LE':
+        patch[keys.audioVentBypass] = 0
+        if (!s[keys.audioVentMix]) patch[keys.audioVentMix] = fumarole.defaults.audioVentMix
+        break
+      case 'AUDIOWARMER':
+        patch[keys.audioWarmBypass] = 0
+        if (!s[keys.audioWarmMix]) patch[keys.audioWarmMix] = audiowarmer.defaults.audioWarmMix
+        break
+      case 'Gate':
+        patch[keys.audioGateBypass] = 0
+        if (!s[keys.audioGateFloor]) patch[keys.audioGateFloor] = gate.defaults.audioGateFloor
+        break
       case 'Reverb':
         patch[keys.audioReverbBypass] = 0
         if (!s[keys.audioReverbMix]) patch[keys.audioReverbMix] = insertReverbDefaults.audioReverbMix
@@ -66,8 +87,8 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
         if (!isReturn(id) && !s[keys.audioTapeMix]) patch[keys.audioTapeMix] = 100
         break
       case 'Converter':
-        patch.audioConverterBypass = 0
-        if (!s.audioConverterMix) patch.audioConverterMix = 100
+        patch[keys.audioConverterBypass] = 0
+        if (!s[keys.audioConverterMix]) patch[keys.audioConverterMix] = 100
         break
     }
   } else if ('remove' in edit) {

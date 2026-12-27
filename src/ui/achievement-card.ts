@@ -10,6 +10,7 @@ import './clip-art-foreman'
 import './desk-note'
 import type { Pose } from './foreman-art'
 import './pixel-icon'
+import './playtest-star'
 import './water-beaker'
 import styles from './styles/achievement-card.css'
 
@@ -81,7 +82,7 @@ export class AchievementCard extends LitElement {
       <header>
         <pixel-icon .art=${appGlyph(item.art)} .hue=${categoryHue(item.category)} .locked=${!unlocked} .secret=${hidden}></pixel-icon>
         <div><h3>${title}</h3>
-          <small>${hidden ? '' : `${item.category} · `}${item.level}</small></div>
+          <small>${hidden ? '' : `${item.category} · `}${item.level}${!hidden && item.tags.includes('playtest') ? html` · <playtest-star ?complete=${!!unlocked} aria-hidden="true"></playtest-star>Playtest` : nothing}</small></div>
       </header>
       ${keyed(item.id, html`<desk-note .heading=${unlocked ? `Unlocked ${date.format(unlocked)}` : hidden ? 'Not for circulation' : 'To do'}>
         <p>${hidden ? 'Nobody will say what this one is for.' : item.task}</p>

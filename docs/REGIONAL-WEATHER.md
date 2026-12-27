@@ -16,7 +16,7 @@ Compare **Sunshower** and **Squall line** from the same viewpoint. Watch the lig
 
 Look down at a quiet stretch of water during **Miamist · Cloudburst**. A drop makes a small ring and can throw a few beads into the air. Switch **Weather** to **Hail** for a harder impact or **Drizzle** for finer ripples. The rings fade as ice takes over the pool.
 
-![Small rings and splash beads spreading across the pool in Rain in Stillness during a cloudburst](reviews/weather/pool.webp)
+![Small rings and splash beads spreading across the pool in the former scene Rain in Stillness during a cloudburst](reviews/weather/pool.webp)
 
 Choose **Lake effect**, set **Air temp.** below freezing and raise **Settled snow** to grow a layer over the snow already in the scene. Warm the air to 2 °C to turn new flakes into water. Moisture can outlast the snow. For measurement details see [weather over the whole valley](reviews/FACEPLATES-26.md).
 

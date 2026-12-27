@@ -1,6 +1,7 @@
 import { sceneFrame } from '../sim/scene-frame'
 import { originalScale, type GeometryScale } from '../sim/geometry-detail'
 import { linearProjection } from './scan-visibility'
+import { slabUniforms } from '../sim/monolith'
 import { altarUniforms } from '../sim/altar'
 import { displayActive } from '../sim/philter'
 import { emptyCube, LocalReflection } from './local-reflection'
@@ -482,6 +483,9 @@ function pack(to: Float32Array, parts: readonly (number | ArrayLike<number>)[]) 
 
 export class Renderer {
   rayLevel = 2
+  rayScale = 1
+  focusRays = false
+  get lightTimes() { return this.timer?.passes }
   private readonly p: ReturnType<typeof makePipelines>
   private readonly lamp = new OrthographicCamera(-15, 15, 15, -15, 0.1, 90)
   private readonly light = new Matrix4()
@@ -1442,11 +1446,13 @@ export class Renderer {
     const { windowFrame: frame, p, device } = this
     if (!frame) return
     const { s } = frame, sequoia = s.redwoodKind === 'Giant sequoia', fine = this.quality > 0
+    const planting = redwoodsGrow(s) && (!this.redwoods || this.redwoods.sequoia !== sequoia || this.redwoods.growing)
+    screen.planting(planting)
     screen.deferred = !this.looks.shows(sequoia ? 'sequoia window' : 'redwood window', true, '', false,
       () => p.warmRedwoods(sequoia, false, undefined, true))
     if (screen.deferred) return
     // The bark of the other kind gets ready behind the first picture, or choosing it would show the old tree for seconds.
-    if (screen.drawn && !p.oneByOne) this.looks.shows(sequoia ? 'redwood window' : 'sequoia window', true, '', false,
+    if (screen.drawn && !planting && !p.oneByOne) this.looks.shows(sequoia ? 'redwood window' : 'sequoia window', true, '', false,
       () => p.warmRedwoods(!sequoia, false, undefined, true))
     // The foot and the whole tree take turns, so that no frame has to grow both.
     screen.deferred = !force && this.redwoodShown === this.latest
@@ -1458,9 +1464,14 @@ export class Renderer {
   get compiling() {
     return !!this.looks.pending
   }
-  /** Mangroves, palm roots, moss, deer, redwoods or a look that is being compiled still have to catch up with the settings. */
+  /** Show the hourglass while the scene builds. Compiling a spare
+   * species for a window in the background need not change the pointer. */
+  get building() {
+    return !!(this.treeRoots?.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing ||
+      this.christmas?.any && this.christmas.growing || this.looks.building)
+  }
   get growing() {
-    return !!(this.treeRoots?.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing || this.christmas?.any && this.christmas.growing || this.looks.pending)
+    return this.building || !!this.looks.pending
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
@@ -1597,14 +1608,14 @@ export class Renderer {
       this.indices = this.assets.grid(n)
     }
   }
-  private setup(w: number, h: number, q: number, reflect: boolean, photo: boolean) {
+  private setup(w: number, h: number, q: number, reflect: boolean, photo: boolean, rayScale: number) {
     // A print can use denser geometry but must keep the exact live wave buffers.
     if (!photo || !this.grid) this.waves(q)
     // Ultra reflects at full size. The viewer can choose half, except in a photo.
     const full = q === 2 && (photo || !this.assets.halfReflections)
     const div = Math.max(q === 0 ? 3 : full ? 1 : 2, Math.max(w, h) / 3840)
-    const mw = reflect ? Math.ceil(w / div) : 1
-    const mh = reflect ? Math.ceil(h / div) : 1
+    const mw = reflect ? Math.ceil(w * rayScale / div) : 1
+    const mh = reflect ? Math.ceil(h * rayScale / div) : 1
     if (!this.images || w !== this.width || h !== this.height || q !== this.quality) {
       for (const tex of Object.values(this.images ?? {})) tex.destroy()
       this.images = targets(this.device, w, h, q, mw, mh)
@@ -1874,7 +1885,7 @@ export class Renderer {
     // drawn later. Render just their undersides into the small mirror.
     const formsOnly = compactReflection && !this.miniature && s.orbCount >= .5
     const reflect = needsReflection && (!compactReflection || formsOnly)
-    this.setup(w, h, q, reflect, !!film)
+    this.setup(w, h, q, reflect, !!film, s.trace && !film ? this.rayScale : 1)
     const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
     const shaped = sends[0] ? !!sends[1] : undefined
     const wait = !!film || this.assets.finishTrees
@@ -2208,7 +2219,14 @@ export class Renderer {
     deer?.move(s, sim.time)
     // Another kind has other bark and leaves. The trees that stand stay until those can be drawn.
     const grown = redwoodsGrow(s), giant = s.redwoodKind === 'Giant sequoia', fineBark = q > 0 && !this.miniature
-    const coast = shows('redwoods', grown && !giant), sierra = shows('sequoias', grown && giant)
+    // Keep the grove and its shadows on one compilation queue. A click on
+    // Grow redwoods needn't wait for unrelated effects of the scene.
+    const trees = () => {
+      const done = p.warmRedwoods(giant, s.shadows, shaped)
+      if (s.shadows) this.looks.prepare('redwood shadows', ` ${shaped}`, done)
+      return done
+    }
+    const coast = shows('redwoods', grown && !giant, '', trees), sierra = shows('sequoias', grown && giant, '', trees)
     const wooded = coast || sierra || (grown && !!this.redwoods)
     const sequoia = sierra || (!coast && !!this.redwoods?.sequoia)
     const stood = !!this.redwoods
@@ -2452,7 +2470,7 @@ export class Renderer {
         s.depth,
         s.foreground,
         s.shoreFoam * (boil ? lapShare(s, discharge, riverVelocity(s)) : 1),
-        s.clearWater,
+        floor?.clarity(s.clearWater) ?? s.clearWater,
         s.swell,
         s.glass,
         s.current,
@@ -2794,7 +2812,7 @@ export class Renderer {
         Math.cos(s.jetCone * Math.PI / 180), s.jetAspect / 100, (s.jetRim / 100) ** 2, 0,
         s.relicBlue, s.relicAmber, s.relicPatina / 100, s.relicGilding / 100,
         s.museumRelief / 100, s.museumPatina / 100, s.museumRake / 100, reliefLayers,
-        altarUniforms(s),
+        slabUniforms(s, clock.slabTurns), altarUniforms(s),
         glassUniforms(s, camera.camera, camera.inspectingMask),
         s.magmaFront / 100, s.magmaFracture / 100, 2 ** ((50 - s.magmaPlate) / 32), s.magmaPulse / 100,
         lavaFireUniforms(s),
@@ -2842,10 +2860,14 @@ export class Renderer {
         ...lipStones?.footprints ?? noLipStones,
         ...capillaryUniforms(s, sim.rings, sim.time + exposureStep, capillarity.diffusivity),
         ...shroomUniforms(s))
+      // Auto and fixed High can share a full-size mirror but take different
+      // samples at the edges. A fixed capture needs a fresh first frame.
+      const focused = this.focusRays && !film && !!rays
       const priorReflection = this.waterHistory?.advance(cmd, camera.vp, camera.pictureTime,
-        `${this.area} ${s.basin} ${q} ${rays} ${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
+        `${this.area} ${s.basin} ${q} ${rays} ${this.rayScale} ${focused} ${rt.mirror.width} ${rt.mirror.height} ` +
+        `${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
       real.push(...(priorReflection ?? [...camera.vp.elements, 0, 1]), survey, film?.plan.bounces ?? 1,
-        +(misty && rays >= 2 && s.shadows), +!fog, 0, 0)
+        +(misty && rays >= 2 && s.shadows), +!fog, +focused, this.rayScale)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
@@ -3105,11 +3127,12 @@ export class Renderer {
     const primary = masks ? p.forView(details, masks.matte ? p.shaped : p.masked) : base
     const crown =
       s.crown > 0 && sim.rings.some((v, j) => j % 4 === 3 && v > 0 && sim.time - sim.rings[j - 1]! < 1)
-    const sampleTime = layer?.source ? undefined : this.gpuSample
+    const sampleTime = layer?.source || film ? undefined : this.gpuSample
     let timer: RenderTimer | undefined
     if (sampleTime && device.features.has('timestamp-query') && !this.timer?.busy) {
       this.timer ??= new RenderTimer(device)
       timer = this.timer
+      timer.begin()
     }
     // A frozen Photo moves only the projection. The sun footprints
     // use world coordinates. Sky capture uses directions at one pose.
@@ -3275,7 +3298,7 @@ export class Renderer {
     if (mistPlan) {
       this.mist!.encode(cmd, mistPlan, {
         uniforms: this.uniforms, shared: this.shared, floor: this.contact,
-      }, q, mirrorPass && !formsOnly)
+      }, q, mirrorPass && !formsOnly, timer?.pass('Mist', !captureSky))
     }
     const roots = treeRoots?.mesh
     const lightGeometry = `${this.area} ${s.basin} ${treeRoots?.revision} ${this.stones?.revision} ${slide?.revision} ${!!this.uploadQueue}`
@@ -3370,11 +3393,12 @@ export class Renderer {
     else if (redwoods && !s.routes.redwoodFog) redwoods.clearFog()
     const forest = foggy ? redwoods?.air : undefined
     forest?.encode(cmd, { uniforms: this.uniforms, shared: this.shared }, this.miniature ? 0 : q, mirrorPass && !formsOnly)
+    // A cached sky can leave the mist compute pass first in the timing window.
+    const startOnView = !captureSky && !mistPlan
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
       const variant = i ? base : primary
       let pass = cmd.beginRenderPass({
-        // A cached sky leaves this as the first measured render pass.
-        ...(timer && !captureSky && i === Number(mirrorPass) ? timer.start() : {}),
+        ...(i ? timer?.pass('Reflection', startOnView) : timer && startOnView && !mirrorPass ? timer.start() : {}),
         colorAttachments: i
           ? [formsOnly ? { ...color(rt.mirror), clearValue: [0, 0, 0, 0] } : color(rt.mirror)]
           : sceneColors(rt.opaque,'clear'),
@@ -3563,14 +3587,14 @@ export class Renderer {
     }
     cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
     if (this.sunMap && rayInput && !sameLight) {
-      const prepare = cmd.beginComputePass({ label: 'Refracting surface' })
+      const prepare = cmd.beginComputePass({ label: 'Refracting surface', ...timer?.pass('Wave normals') })
       prepare.setPipeline(p.rayGrid)
       prepare.setBindGroup(0, bindings.rayView!)
       prepare.setBindGroup(1, rayInput)
       prepare.dispatchWorkgroups(Math.ceil((grid.n + 1) ** 2 / 64))
       prepare.end()
       const beam = cmd.beginRenderPass({
-        label: 'Sun ray footprints',
+        label: 'Sun ray footprints', ...timer?.pass('Caustics'),
         colorAttachments: [color(this.sunMap)],
       })
       beam.setPipeline(p.rayLight)
@@ -3581,7 +3605,7 @@ export class Renderer {
       beam.end()
     }
     if (!sameLight) bindings.frozen = frozen ? { batch: frozen, time: sim.time, waves: grid.current, mask } : undefined
-    let water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
+    let water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color), ...timer?.pass('Pool') })
     water.setPipeline(primary(p.poolWater(this.own.includes('lake'), stain)))
     water.setBindGroup(0, poolFrame)
     water.setBindGroup(1, waterGroup(cube))

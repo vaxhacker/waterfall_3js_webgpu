@@ -191,13 +191,15 @@ const panorama = {
   cityTowers: 0, cityWorks: 0, citySigns: 0, look: 'Photorealistic',
 }
 
-test('static skies skip six passes without dropping direct atmosphere or frame timestamps', () => {
+test('static skies skip six passes without dropping direct atmosphere, mist time or frame timestamps', async () => {
   const state = setup(panorama)
   const { renderer, s, device, output, sim, rig } = state
   const timestamps = []
   device.features.add('timestamp-query')
   renderer.gpuSample = () => {}
   renderer.timer = {
+    begin() {},
+    pass(name, start) { return start ? this.start() : {} },
     start: () => ({ timestampWrites: { beginningOfPassWriteIndex: 0 } }),
     end: () => ({ timestampWrites: { endOfPassWriteIndex: 1 } }),
     encode() {}, measure() {}, dispose() {},
@@ -205,11 +207,13 @@ test('static skies skip six passes without dropping direct atmosphere or frame t
   const encoder = device.createCommandEncoder
   device.createCommandEncoder = () => {
     const cmd = encoder()
-    const pass = cmd.beginRenderPass
-    cmd.beginRenderPass = (descriptor) => {
-      const t = descriptor.timestampWrites
-      if (t) timestamps.push(t.beginningOfPassWriteIndex ?? t.endOfPassWriteIndex)
-      return pass(descriptor)
+    for (const name of ['beginRenderPass', 'beginComputePass']) {
+      const pass = cmd[name]
+      cmd[name] = (descriptor) => {
+        const t = descriptor?.timestampWrites
+        if (t) timestamps.push([t.beginningOfPassWriteIndex ?? t.endOfPassWriteIndex, descriptor.label])
+        return pass(descriptor)
+      }
     }
     return cmd
   }
@@ -218,7 +222,7 @@ test('static skies skip six passes without dropping direct atmosphere or frame t
     sim.time += 1 / 60
     renderer.render(output, rig, sim, { ...s, ...changes }, 0)
     const calls = device.log.draws.map(([, fs]) => fs)
-    assert.deepEqual(timestamps, [0, 1])
+    assert.deepEqual(timestamps.map(([index]) => index), [0, 1])
     assert.ok(calls.includes('atmosphere'))
     return calls.filter((name) => name === 'captureSky' || name === 'filterSky').length
   }
@@ -247,6 +251,17 @@ test('static skies skip six passes without dropping direct atmosphere or frame t
     assert.equal(draw(), 0)
     renderer.releaseTargets()
     assert.equal(draw(), 6)
+    const mist = { realPlume: 1, realVeil: 1 }
+    draw(mist)
+    await renderer.looks.pending
+    for (const reflection of [100, 0]) {
+      const change = { ...mist, reflection }
+      draw(change)
+      assert.equal(draw(change), 0)
+      assert.equal(timestamps[0][1], 'Mist')
+      assert.equal(draw({ ...change, skyDrift: 1 }), 6)
+      assert.equal(timestamps[0][1], 'Capture sky')
+    }
   } finally {
     dispose(state)
   }
@@ -648,3 +663,68 @@ if (process.env.CASCADE_DAWN)
       Object.assign(globalThis, saved)
     }
   })
+
+test('lighting timestamps reuse the first mirror timestamp and omit inactive passes', async () => {
+  const { RenderTimer } = m
+  const values = new BigUint64Array(12)
+  const device = {
+    createQuerySet: () => ({ destroy() {} }),
+    createBuffer: () => ({ async mapAsync() {}, getMappedRange: () => values.buffer, destroy() {} }),
+  }
+  const timer = new RenderTimer(device)
+  timer.begin()
+  const mirror = timer.pass('Reflection', true).timestampWrites
+  assert.equal(mirror.beginningOfPassWriteIndex, 0)
+  values[mirror.endOfPassWriteIndex] = 2_000_000n
+  values[1] = 9_000_000n
+  const pool = timer.pass('Pool').timestampWrites
+  values[pool.beginningOfPassWriteIndex] = 3_000_000n
+  values[pool.endOfPassWriteIndex] = 7_000_000n
+  let total
+  await timer.measure(ms => { total = ms })
+  assert.equal(total, 9)
+  assert.deepEqual(timer.passes, { Reflection: 2, Pool: 4 })
+  timer.begin()
+  await timer.measure(() => {})
+  assert.deepEqual(timer.passes, {})
+  timer.dispose()
+})
+
+test('Auto resizes the mirror pair together and preserves the camera and main output', () => {
+  const state = setup({ trace: true, quality: 'High', reflection: 100 })
+  const { output, sim, s, renderer, rig, device } = state
+  const stage = new m.Stage()
+  stage.camera = rig
+  stage.sim = sim
+  stage.attach(renderer)
+  const matrix = rig.vp.toArray()
+  const check = (scale, focus) => {
+    device.log.uniforms.length = 0
+    stage.draw(output, s, 0, 0, 0)
+    for (const target of [renderer.images.mirror, renderer.images.mirrorZ]) {
+      assert.equal(target.width, Math.ceil(output.width * scale / 2))
+      assert.equal(target.height, Math.ceil(output.height * scale / 2))
+    }
+    const main = device.log.uniforms.find(u => u.length === globalsLength && !readGlobal(u, 'detail')[2])
+    assert.deepEqual(readGlobal(main, 'transport').slice(2), [Number(focus), Math.fround(scale)])
+    assert.equal(renderer.images.opaque.width, output.width)
+    assert.deepEqual(rig.vp.toArray(), matrix)
+  }
+  try {
+    check(1, true)
+    const { rays } = stage.budget
+    for (let i = 0; i < 2; i++) rays.sample(53, 18, 60, true)
+    check(.75, true)
+    for (let i = 0; i < 2; i++) rays.sample(35, 25, 60, true)
+    check(.6, true)
+    for (let i = 0; i < 2; i++) rays.sample(35, 25, 60, true)
+    check(.6, false)
+    stage.fixedRays = true
+    check(1, false)
+  } finally {
+    stage.destroy()
+    output.destroy()
+    state.maps.destroy()
+    assert.equal(device.log.live, 0)
+  }
+})

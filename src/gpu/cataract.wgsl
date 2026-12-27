@@ -209,7 +209,20 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let albedo=mix(pigment,vec3f(.91,.98,1.),sat(.09+(.06+.46*air+.93*entrained+.56*body)*g.whitewater.z));
  let occluded=.49+.27*billow+.19*bulge+.13*sat(dot(n,g.sun.xyz))+(.19+.32*falling)*body;
  let diffuse=albedo*(skyTint()*(.72+.12*silver)+scattered*lightColor()*(.021+.073*billow));
- let radiant=diffuse*occluded*mix(vec3f(1.),absorption,.39);
+ // Sum escape at successive scattering orders. Each encounter can
+ // escape the sheet, be absorbed by its pigment, or scatter again.
+ // The coefficients sum to at most one even in opaque white water.
+ let retained=opaque*sat(.14+.55*entrained+.24*air);
+ let exitFraction=1.-retained;
+ var energy=diffuse*occluded;
+ var multiple=vec3f(0.);
+ for(var order=0;order<4;order++){
+   multiple+=exitFraction*energy;
+   energy*=retained*albedo*absorption;
+   // The directional lobe loses contrast at each collision.
+   energy=mix(energy,vec3f(dot(energy,vec3f(.213,.715,.072))),.18);
+ }
+ let radiant=(multiple+energy)*mix(vec3f(1.),absorption,.39);
  let fill=(1.-.48*mip)*.72;
  color=mix(color,radiant,opaque*fill);
  // The longest air seams descend with the moving material coordinate.

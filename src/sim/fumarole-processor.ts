@@ -1,0 +1,18 @@
+/** FUMAR0LE on the audio thread, and the text that brings it there. */
+import { emptyVent, shapeVent, sweepLengths } from './fumarole-design'
+import { ventKernel, type VentMessage } from './fumarole-kernel'
+import { halfBand, halfBandWeights } from './half-band'
+import { stripProcessor } from './strip-worklet'
+
+/** Stops 80 dB of what lies above the hearing range, and passes 20 kHz. */
+export const ventWeights = halfBandWeights(8, .025)
+const lengths = sweepLengths.map(([, steps]) => steps)
+
+/** The kernel with all it needs, for a test or a measurement. */
+export const makeVents = (rate: number, first: VentMessage) =>
+  ventKernel(rate, first, lengths, shapeVent, emptyVent, halfBand, ventWeights)
+
+export const ventProcessor = 'cascade-fumar0le'
+export const ventSource = () => stripProcessor(ventProcessor, `(rate, first) => (${ventKernel.toString()})(rate, first,
+  ${JSON.stringify(lengths)}, ${shapeVent.toString()}, ${emptyVent.toString()}, ${halfBand.toString()},
+  new Float64Array(${JSON.stringify([...ventWeights])}))`)

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { regressionScene } from './fixtures/scene.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { measureHandoffs } from './studio-tours.mjs'
@@ -6,6 +7,7 @@ import { measureHandoffs } from './studio-tours.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { presetIndex, formerScene } from './src/sim/config'
       export * from './src/sim/tours'
       export * from './src/sim/tour-timing'
       export * from './src/sim/tour-scrub'
@@ -45,7 +47,7 @@ const {
   atTime, tourTiming, trimHold, splitJoin,
   tourShelf,
   saveTour, cueView, compactTour, sameTour,
-  preset,
+  preset, presetIndex, formerScene,
   lanes,
   laneSettings,
   euclideanHit,
@@ -274,7 +276,7 @@ test('the score follows the visible counts in the chalk bands, ribs and helical 
   assert.deepEqual(figures(chalk), [['Glass', preset(sceneIndex(chalk)).fallBands]])
   assert.deepEqual(figures(spine), [['Glass', preset(sceneIndex(spine)).machineRibs]])
   assert.deepEqual(figures('Helical Spring'), [['Glass', 2], ['Water tap', 3]])
-  const kiln = preset(sceneIndex('Kiln Run'))
+  const kiln = regressionScene({ preset, presetIndex, formerScene }, 'Kiln Run')
   assert.ok(kiln.audioPulse > 0)
   assert.equal(kiln.audioTempo, kiln.tempo)
 })

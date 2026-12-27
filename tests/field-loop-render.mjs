@@ -6,15 +6,16 @@ export async function checkFieldLoops(page, host, source) {
   const hosted = await readFile('dist/index.html', 'utf8')
   const offline = await readFile('dist/offline.html', 'utf8')
   const files = JSON.parse(await readFile('dist/site.json', 'utf8'))
-  let embedded, quad
-  for (const { file, format = 'mp3' } of library) {
+  let embedded
+  const quads = []
+  for (const [i, { file, format = 'mp3', channels }] of library.entries()) {
     const path = `audio/field/${file}.${format}`
     const bytes = (await readFile(`public/${path}`)).toString('base64')
     assert.ok(files.includes(path))
     assert.ok(!hosted.includes(path) && !hosted.includes(`id="field-${file}"`))
     assert.ok(offline.includes(`id="field-${file}">${bytes}</script>`))
     if (!embedded) embedded = bytes
-    if (file === 'glass-rain') quad = bytes
+    if (channels === 4) quads.push({ file, take: i + 1, quad: bytes })
   }
   const requests = []
   const glob = '**/audio/field/*'
@@ -111,46 +112,48 @@ export async function checkFieldLoops(page, host, source) {
 
     // Exercise the actual decoder, two-input worklet and stereo return together.
     // An unavailable worklet deliberately plays dry audio, which must fail here.
-    const rotated = await page.evaluate(async ({ source, quad, take }) => {
-      const data = document.createElement('script')
-      data.id = 'field-glass-rain'
-      data.type = 'text/plain'
-      data.textContent = quad
-      document.head.append(data)
-      const { createStudio } = await import(source)
-      const { defaults } = window.model
-      const rate = 48000
-      async function capture(aim) {
-        const ctx = new OfflineAudioContext(2, 2 * rate, rate)
-        const studio = createStudio(ctx, ctx.createGain())
+    for (const recording of quads) {
+      const rotated = await page.evaluate(async ({ source, quad, take, file }) => {
+        const data = document.createElement('script')
+        data.id = `field-${file}`
+        data.type = 'text/plain'
+        data.textContent = quad
+        document.head.append(data)
+        const { createStudio } = await import(source)
+        const { defaults } = window.model
+        const rate = 48000
+        async function capture(aim) {
+          const ctx = new OfflineAudioContext(2, 2 * rate, rate)
+          const studio = createStudio(ctx, ctx.createGain())
+          try {
+            studio.inputs.Field.connect(ctx.destination)
+            studio.update(1, 1, { ...defaults, audioField: 100, audioFieldTake: take,
+              audioFieldRigEnable: 1, audioFieldMic1Model: 9, audioFieldMic1Aim: aim, audioFieldRigWet: 0,
+              audioSwell: 0, audioDrops: 0, audioResponse: 0 }, 0)
+            await studio.ready
+            const clip = await ctx.startRendering()
+            const { source: input } = studio.readField()
+            if (input.channels !== 4 || input.room !== 'active') throw Error(`Quad mics: ${input.channels} channels, ${input.room}`)
+            return [clip.getChannelData(0), clip.getChannelData(1)]
+          } finally { studio.close() }
+        }
         try {
-          studio.inputs.Field.connect(ctx.destination)
-          studio.update(1, 1, { ...defaults, audioField: 100, audioFieldTake: take,
-            audioFieldRigEnable: 1, audioFieldMic1Model: 9, audioFieldMic1Aim: aim, audioFieldRigWet: 0,
-            audioSwell: 0, audioDrops: 0, audioResponse: 0 }, 0)
-          await studio.ready
-          const clip = await ctx.startRendering()
-          const { source: input } = studio.readField()
-          if (input.channels !== 4 || input.room !== 'active') throw Error(`Quad mics: ${input.channels} channels, ${input.room}`)
-          return [clip.getChannelData(0), clip.getChannelData(1)]
-        } finally { studio.close() }
+          const front = await capture(0), back = await capture(180)
+          return front.map((ear, i) => {
+            let energy = 0, change = 0, mirror = 0
+            for (let j = rate; j < ear.length; j++) {
+              energy += ear[j] ** 2
+              change += (ear[j] - back[i][j]) ** 2
+              mirror += (ear[j] - back[1 - i][j]) ** 2
+            }
+            return { rms: Math.sqrt(energy / rate), change: change / energy, mirror: mirror / energy }
+          })
+        } finally { data.remove() }
+      }, { source, ...recording })
+      console.log('Field · offline quad mic turn', recording.file, rotated)
+      for (const ear of rotated) {
+        assert.ok(ear.rms > .001 && ear.change > .01 && ear.mirror < ear.change, JSON.stringify(ear))
       }
-      try {
-        const front = await capture(0), back = await capture(180)
-        return front.map((ear, i) => {
-          let energy = 0, change = 0, mirror = 0
-          for (let j = rate; j < ear.length; j++) {
-            energy += ear[j] ** 2
-            change += (ear[j] - back[i][j]) ** 2
-            mirror += (ear[j] - back[1 - i][j]) ** 2
-          }
-          return { rms: Math.sqrt(energy / rate), change: change / energy, mirror: mirror / energy }
-        })
-      } finally { data.remove() }
-    }, { source, quad, take: library.findIndex(take => take.file === 'glass-rain') + 1 })
-    console.log('Field · offline quad mic turn', rotated)
-    for (const ear of rotated) {
-      assert.ok(ear.rms > .001 && ear.change > .01 && ear.mirror < ear.change, JSON.stringify(ear))
     }
     assert.equal(requests.length, library.length, 'the embedded four-channel recording plays offline')
 

@@ -18,7 +18,7 @@ export interface WaterState {
 /** Where the name lies in a picture of this size. */
 export function namePlace({ width, height }: Box, shore?: Shore) {
   const right = shore?.side === 'right' ? shore.wide : 0, bottom = shore?.side === 'bottom' ? shore.wide : 0
-  const room = width - right, edge = room < 500 ? 26 : 38, wide = Math.min(680, room - 2 * edge)
+  const room = width - right, edge = room < 500 ? 26 : 38, wide = Math.min(420, room * .68)
   return { left: (room - wide) / 2, foot: height - bottom - edge, wide, tall: 100 * wide / nameWidth }
 }
 
@@ -128,7 +128,7 @@ export class FlowPainter {
     const name = namePlace(box, shore)
     // The second time only the letters are left, so only their strip is drawn.
     gl.scissor(Math.floor(name.left * sharp), Math.floor((box.height - name.foot) * sharp), Math.ceil(name.wide * sharp) + 1, Math.ceil(name.tall * sharp) + 1)
-    for (const [inside, wide] of [[0, 1], [1, 3]] as const) {
+    for (const [inside, wide] of [[0, 1], [1, 2]] as const) {
       if (inside) gl.enable(gl.SCISSOR_TEST)
       gl.uniform1f(this.at(line, 'inside'), inside)
       gl.uniform4f(this.at(line, 'box'), box.width, box.height, sharp, wide)

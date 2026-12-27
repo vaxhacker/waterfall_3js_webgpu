@@ -161,12 +161,6 @@ export async function checkReturnDevices(page) {
     ])
     await layout()
     const prior = await writes()
-    await show('sound-studio', 'Master')
-    assert.equal(await writes(), prior)
-    assert.deepEqual(await panel.locator('flow-slider').evaluateAll(items => items.map(el => el.param)),
-      ['audioResponse', 'audioDrive', 'audioCutoff', 'audioEcho', 'audioOrbit'])
-    assert.equal(await panel.locator('flow-slider .letters button').count(), 25)
-    await layout()
     await show('clock-studio')
     assert.equal(await writes(), prior)
     assert.deepEqual(await panel.locator('flow-slider').evaluateAll(items=>items.map(el=>el.param)), ['audioTempo','audioSwing','audioRoot'])

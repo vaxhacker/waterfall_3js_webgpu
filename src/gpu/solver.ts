@@ -185,18 +185,6 @@ export class WaveGrid {
       this.values.set(land, 52)
       for (let i = 55; i < STEP_FLOATS; i += 4) this.values[i] = this.values[i]! * motion
     } else this.values.fill(0, 52, STEP_FLOATS)
-    // The world topology is constant over every step in the dispatch.
-    // Keep it out of the 256 byte dynamic record so each substep can
-    // follow the same changing shoreline as the contact solve.
-    const topology = spaces.indexOf(s.space)
-    const struck = !!strikes?.some((share, i) => i % 4 === 2 && share > 0)
-    if (this.topology[0] !== topology || struck || this.topology[1]) {
-      this.topology[0] = topology
-      this.topology[1] = +struck
-      this.topology.fill(0, 4)
-      if (struck) this.topology.set(strikes!, 4)
-      this.device.queue.writeBuffer(this.params, metalOffset + metalBytes, this.topology)
-    }
     const metal = shareOf(s, 'Liquid metal')
     if (metal || this.metal[4]) {
       const fall = Math.max(0, Math.min(1, (flight - 0.012) / 0.788))
@@ -247,6 +235,22 @@ export class WaveGrid {
       this.active = 1 - this.active
     }
     this.device.queue.writeBuffer(this.params, 0, this.values, 0, ((count - 1) * STRIDE) / 4 + STEP_FLOATS)
+    // The world topology is constant over every step in the dispatch.
+    // Keep it out of the 256 byte dynamic record so each substep can
+    // follow the same changing shoreline as the contact solve.
+    const topology = spaces.indexOf(s.space)
+    const struck = !!strikes?.some((share, i) => i % 4 === 2 && share > 0)
+    const [drying, rain] = rockFilmRates(s)
+    if (this.topology[0] !== topology || struck || this.topology[1] ||
+        this.topology[2] !== drying || this.topology[3] !== rain) {
+      this.topology[2] = drying
+      this.topology[3] = rain
+      this.topology[0] = topology
+      this.topology[1] = +struck
+      this.topology.fill(0, 4)
+      if (struck) this.topology.set(strikes!, 4)
+      this.device.queue.writeBuffer(this.params, metalOffset + metalBytes, this.topology)
+    }
     pass.end()
   }
   clear(cmd: GPUCommandEncoder) {
@@ -257,4 +261,12 @@ export class WaveGrid {
     this.rain.destroy()
     for (const b of [...this.buffers, this.params, this.hits]) b.destroy()
   }
+}
+
+// Per-second rates. Round once before comparing to the GPU upload cache.
+export function rockFilmRates(s: Settings) {
+  const rain = ['Rain', 'Sideways rain', 'Drizzle', 'Hail'].includes(s.weather) ? s.rain / 100 : 0
+  const solar = Math.max(0, Math.sin(s.elevation * Math.PI / 180)) * s.sunlight
+  const drying = (.075 + .26 * solar + .012 * Math.abs(s.wind)) * (1 - .75 * rain) * (1 - .95 * s.freeze / 100)
+  return [Math.fround(drying), Math.fround(rain * .46)] as const
 }

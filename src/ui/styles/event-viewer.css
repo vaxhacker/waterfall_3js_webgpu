@@ -21,6 +21,13 @@
   font: 12px/1.35 var(--type);
   letter-spacing: 0;
 }
+/* The Apps menu measures an auto-height face. Keep the log inside a
+   landscape viewport as rows arrive, just as in the resizable window. */
+:host([preview]) {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
 header {
   display: flex;
   flex: none;

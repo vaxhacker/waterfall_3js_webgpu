@@ -14,6 +14,7 @@ export class Disk {
   /** Bytes that fit on it. */
   size = Infinity
   locks = new Map()
+  closedConnections = 0
   turn = Promise.resolve()
 
   get used() {
@@ -56,7 +57,7 @@ export class Disk {
             request.result = { createObjectStore: (name) => void disk.stores.set(name, new Map()) }
             request.onupgradeneeded()
           }
-          request.result = { transaction: (_names, mode) => transaction(disk, mode) }
+          request.result = { transaction: (_names, mode) => transaction(disk, mode), close: () => { disk.closedConnections++ } }
           request.onsuccess()
         })
         return request
