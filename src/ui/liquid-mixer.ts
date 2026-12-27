@@ -64,7 +64,7 @@ export class LiquidMixer extends PourPanel {
           : html`<b>Closed</b><b>${+viscosity.toFixed(1)} mPa·s</b>`}
       </div>
       <div class="control" ?data-resting=${!!hint} data-tip=${hint ?? nothing}>
-        ${guard([this.editVisit, field, this.settings, this.pins], () => this.slider(field, undefined, undefined, false, hint))}
+        ${this.guardControls([field, hint], () => this.slider(field, undefined, undefined, false, hint))}
         ${this.reading(field)}
       </div>
     </div>`

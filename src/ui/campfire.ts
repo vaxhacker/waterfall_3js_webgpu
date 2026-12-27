@@ -1,5 +1,4 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { guard } from 'lit/directives/guard.js'
 import { fireDynamics } from '../sim/environment'
 import { fireBend, fireRecipes } from '../sim/fire'
 import { controls, shelters, type Parameter, type Settings } from '../sim/settings'
@@ -148,7 +147,7 @@ export class CampfireStudio extends SettingsPanel {
     const out = !!(s.fire && this.doused)
     const status = !s.fire ? 'Preview' : out ? 'Doused' : 'Burning'
     return html`<article aria-label="Campfire" ?inert=${this.preview}>
-      ${guard([s, this.pins], () => this.header())}
+      ${this.guardControls([], () => this.header())}
       <div class="print" role="img" aria-label=${`Campfire at dusk · ${status}`}
         aria-description=${dragHint} data-tip=${dragHint}
         @pointerdown=${this.drag}>
@@ -156,7 +155,7 @@ export class CampfireStudio extends SettingsPanel {
         <span class="status" data-state=${status}>${status}</span>
         <span class="gesture">↕ Height &nbsp; ↔ Draft</span>
       </div>
-      ${guard([s, this.pins], () => this.tuning())}
+      ${this.guardControls([], () => this.tuning())}
       ${this.readings(sample)}
       <div class="actions">
         <button type="button" ?disabled=${!s.fire || out} aria-label="Douse fire"
@@ -165,7 +164,7 @@ export class CampfireStudio extends SettingsPanel {
         <button type="button" ?disabled=${!s.fire} aria-description="Dry the logs and restore the full flame."
           @click=${() => emit(this, 'hearth-action', 'relight')}>${fireIcon} Relight</button>
       </div>
-      ${guard([s, this.pins, this.preview], () => this.banks())}
+      ${this.guardControls([this.preview], () => this.banks())}
     </article>`
   }
 }
