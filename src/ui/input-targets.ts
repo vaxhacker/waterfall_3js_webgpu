@@ -8,6 +8,7 @@ import { firstSceneLane, scoreSource, sensorIndex, isTrigger } from '../sim/scen
 import { controls, type ChainLane, type Parameter, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { emit, SettingsPanel } from './fields'
+import { VisibleMeter } from './visible-meter'
 import { quietReason } from './sensor-layout'
 import './control-path'
 import { measured, reading, type SidechainValue } from './sidechain-fields'
@@ -35,6 +36,19 @@ export class InputTargets extends SettingsPanel {
   declare playing: boolean
   declare private selected?: ChainLane | 0
   declare private expanded: Parameter | undefined
+
+  private shownLevel = 0
+
+  // A quiet scene can have no mapped controls yet. Its first reading
+  // still changes even though the base settings keep the same identity.
+  constructor() {
+    super()
+    new VisibleMeter(this, 100, () => !!this.chain && !this.paused && !this.savedOnly &&
+      (!this.inputOnly || !!this.chain.mode), () => {
+      const { level } = reading(this.chain, this.lane, this.base)
+      if (Math.round((level ?? -1) * 100) !== this.shownLevel) this.requestUpdate()
+    })
+  }
 
   private connection(key: Parameter) { return sidechainConnection(this.base, key) }
   private connected(key: Parameter) { return !!((this.base.routes[key] ?? 0) & 16) }
@@ -166,6 +180,7 @@ export class InputTargets extends SettingsPanel {
     const keys = this.keys()
     const name = signalName(this.lane,this.chain?.mode)
     const { level } = reading(this.chain,this.lane,this.base)
+    this.shownLevel = Math.round((level ?? -1) * 100)
     const canMap = !this.savedOnly && (!this.inputOnly || !!this.chain?.mode)
     const canChoose = this.origin === undefined && !this.inputOnly
     const choosing = canChoose && (this.choosing ?? !keys.length)

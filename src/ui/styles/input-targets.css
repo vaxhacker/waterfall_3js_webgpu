@@ -11,7 +11,7 @@
   gap:8px;
 }
 .matrix-head .current {
-  flex:1 1 150px;
+  flex:1 1 210px;
   min-width:0;
   display:flex;
   align-items:center;
@@ -28,7 +28,7 @@
 }
 .current[data-trigger] { color:#ffbf75; }
 .current strong { min-width:0; overflow-wrap:anywhere; }
-.current span { margin-left:auto; font-variant-numeric:tabular-nums; }
+.current span { margin-left:auto; flex:none; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .current i {
   height:12px;
   flex:1 1 36px;
@@ -61,6 +61,8 @@
   stroke-linecap:round;
   fill:none;
 }
+.matrix-head #add:hover { filter:brightness(1.08); }
+.matrix-head #add:active { transform:translateY(1px); box-shadow:inset 0 2px 5px #6a3b16; }
 .matrix-head button.route-key:focus-visible { outline:2px solid #ffd28c; outline-offset:2px; }
 .matrix-case small.hint {
   padding:7px 0 0;
@@ -69,12 +71,14 @@
   text-align:end;
 }
 @container (width < 530px) {
-  .matrix-head .choose, .matrix-head:has(.choose) #add { flex:auto; }
+  .matrix-head .current { flex-basis:100%; }
+  .matrix-head .choose { flex:1 1 35%; min-width:0; }
+  .matrix-head:has(.choose) #add { flex:1 1 55%; min-width:0; }
+  .matrix-head button.route-key:not(.toggle,.pin) { padding-inline:6px; }
   .matrix-case small.hint { text-align:start; }
 }
 @container (width < 345px) {
-  .matrix-head .current, .matrix-head #add { flex-basis:100%; }
-  .matrix-head:has(.choose) #add { flex-basis:auto; }
+  .matrix-head:not(:has(.choose)) #add { flex-basis:100%; }
   .matrix-head { gap:6px; }
 }
 
@@ -138,7 +142,7 @@
   .connection route-amount { grid-area:2 / 1 / 3 / -1; --amount-legend:flex; }
 }
 @container (width < 304px) {
-  .matrix-head button.route-key:not(.toggle,.pin) { flex:1 1 auto; padding-inline:5px; }
+  .matrix-head button.route-key:not(.toggle,.pin) { font-size:12px; padding-inline:4px; }
   .connection { padding-inline:5px; gap:4px; }
   .owner svg { display:none; }
 }

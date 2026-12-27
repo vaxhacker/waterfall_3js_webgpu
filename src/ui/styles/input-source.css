@@ -3,7 +3,7 @@
   padding:10px;
   border:1px solid #0b1518;
   border-radius:8px;
-  background:linear-gradient(150deg,#293940,#18282f);
+  background:#18282f linear-gradient(150deg,#293940,#18282f);
   box-shadow:inset 0 1px #ffffff21,0 1px #ffffff1a;
   color:#e9f1ef;
   color-scheme:dark;
@@ -42,6 +42,8 @@ button.primary:not(.pin,.toggle,.link) {
   background:linear-gradient(#a1ffdf,#66d1be);
   box-shadow:inset 0 1px #effefb,inset 0 -3px #3c9687,0 1px 2px #0007;
 }
+button:not(.link):enabled:hover { filter:brightness(1.12); }
+button:not(.link):enabled:active { transform:translateY(1px); box-shadow:inset 0 2px 4px #0006; }
 button:focus-visible, .select select:focus-visible { outline:2px solid #ffda85; outline-offset:2px; }
 @media (forced-colors:active) {
   .select select { appearance:auto; }

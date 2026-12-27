@@ -73,6 +73,16 @@ export async function checkInputWindow(app, page) {
   assert.equal(await button(grid,'Input').count(),0)
   assert.equal(await grid.locator('[data-lane="0"]').count(),0)
   await grid.locator('[data-lane="8"]').click()
+  // The source meter must work before the first mapping, with no other
+  // app update. This toolbar fixture does not start the render loop.
+  await page.waitForFunction(() => document.querySelector('toolbar-fixture').lab.chain.observers > 0)
+  const wind = await app.evaluate(el => {
+    const {chain,sim} = el.lab
+    chain.syncWater(sim, el.editable)
+    sim.advance(.08, el.editable)
+    return Math.round(chain.sensorReading(4).level * 100) + '%'
+  })
+  await grid.locator('.current').getByText(wind, { exact:true }).waitFor()
   await button(grid,'Map Wind level').click()
   await banner.waitFor()
   await page.keyboard.press('Escape')

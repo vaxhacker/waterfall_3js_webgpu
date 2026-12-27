@@ -370,7 +370,7 @@ export async function checkInputWorkflow(page, side) {
   await page.waitForFunction(()=>window.contexts.some(c=>c.state==='running'))
   // Selecting an undecodable replacement retains the original player and
   // the same file position. No partial edit or clock change.
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('Replace · Choose file').press('Enter')])
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('Replace file').press('Enter')])
   await chooser.setFiles({name:'bad.wav',mimeType:'audio/wav',buffer:Buffer.from('bad')})
   await page.waitForFunction(()=>!!window.source.error)
   assert.equal(await page.evaluate(()=>window.source.label),'check.wav')

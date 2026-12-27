@@ -51,11 +51,13 @@ button.route-key svg {
   color:#bbd1d6;
 }
 .bank button.route-key:not(.toggle,.pin) {
+  flex-wrap:nowrap;
   background:linear-gradient(#28373d,#1b252a);
   font:700 12px/1.3 ui-monospace,monospace;
 }
 .bank button.route-key::before {
   content:"";
+  flex:none;
   width:6px;
   height:6px;
   border-radius:50%;

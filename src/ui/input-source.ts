@@ -71,6 +71,7 @@ export class InputSourcePicker extends SettingsPanel {
     const silent = mode === 'Mix' && !this.playing
     const blocked = !!c.pending || !!c.test || silent
     const replacing = c.mode && (mode !== c.mode || mode === 'Tab' || mode === 'File' || mode === 'Mic')
+    const label = !replacing ? action : mode === 'File' ? 'Replace file' : 'Replace · ' + action
     const existing = c.mode === mode && mode === 'Mix'
     const micConflict = mode === 'Mic' && this.playing
     return html`<div class="select">
@@ -93,7 +94,7 @@ export class InputSourcePicker extends SettingsPanel {
           element.value = ''
         }}>
       <button class="primary" ?disabled=${blocked || existing} @click=${() => this.choose(false)}
-        aria-description=${text}>${replacing ? 'Replace · ' : ''}${action}</button>
+        aria-description=${text}>${label}</button>
     </div>
     ${mode === 'Mic' ? this.devices() : nothing}
     <small>${text}
