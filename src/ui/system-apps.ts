@@ -31,7 +31,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'calculator',
-    title: 'Waterfall Calculator',
     group: 'Educational',
     heading: 'Educational',
     element: 'waterfall-calculator',

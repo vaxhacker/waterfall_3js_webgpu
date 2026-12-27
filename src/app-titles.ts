@@ -14,6 +14,7 @@ export const appTitles = {
   birds: 'Aviary',
   boulder: 'Boulder',
   brin: 'Brïn Éo',
+  calculator: 'Waterfall Calculator',
   caldera: 'Caldera',
   campfire: 'Campfire',
   carrier: 'Divine Moment of Truth',
