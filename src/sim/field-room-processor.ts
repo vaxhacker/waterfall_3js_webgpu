@@ -69,6 +69,10 @@ function plan(slot, mic, headroom, first) {
   }
   slot.active = true
 }
+// The room moves delay read heads as well as gains. Stepping a read head
+// once per 16 samples skips chunks of a reflection while dragging a stand.
+const roomSlew = 1-Math.exp(-1/(sampleRate*.012))
+const roomSettle = Math.ceil(sampleRate*.012*24)
 class WaterRoom {
   constructor() {
     this.pos = 0
@@ -108,6 +112,7 @@ class WaterRoom {
       }
     }
     if (paths) this.reflections=true
+    this.settling=first ? 0 : roomSettle
     if (first) this.p.set(t)
   }
   read(buf,offset) {
@@ -121,6 +126,12 @@ class WaterRoom {
   }
   step(l,r) {
     const p=this.p, v=this.v
+    // After 24 time constants even the longest delay is within 2 millionths
+    // of a sample at 96 kHz. Skip the smoothing loop when the room is still.
+    if (this.settling) {
+      smooth(p,this.t,roomSlew)
+      if (!--this.settling) p.set(this.t)
+    }
     this.l[this.pos]=l
     this.r[this.pos]=r
     const a=this.read(this.l,p[6]), b=this.read(this.r,p[6])
@@ -133,7 +144,7 @@ class WaterRoom {
       // or allocating an impulse buffer on every pointer event.
       let audible=false
       for (let j=9;j<27;j+=3) {
-        if (p[j+1]+p[j+2]<1e-6) continue
+        if (p[j+1]+p[j+2]<1e-6 && this.t[j+1]+this.t[j+2]<1e-6) continue
         audible=true
         const mono=.5*(this.read(this.l,p[j])+this.read(this.r,p[j]))
         earlyL+=mono*p[j+1]
@@ -200,7 +211,6 @@ class FieldRoom extends AudioWorkletProcessor {
       const fl=c?c[i]:0,fr=d?d[i]:0,rl=e?e[i]:0,rr=f?f[i]:0
       let left=0,right=0,sendL=0,sendR=0
       const update=(i&15)===0
-      if(update) smooth(room.p,room.t,this.step)
       for(let j=0;j<8;j++){
         const voice=this.m[j]
         if (!voice.active) continue
