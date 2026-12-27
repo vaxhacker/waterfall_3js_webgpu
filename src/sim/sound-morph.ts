@@ -337,9 +337,13 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (end !== 'from') voices[other]?.clearTail()
   }
   private pad: { pitch: number; deck: Deck; release: () => void } | undefined
-  private readonly heldPads = new Map<SceneSlot, () => void>()
+  private readonly heldPads = new Map<SceneSlot, { deck: Deck; stop: () => void }>()
+  private releaseDetachedPads() {
+    if (!this.heldPads.size) return
+    for (const [slot, { deck, stop }] of this.heldPads) if (this.instrument(slot) !== deck) stop()
+  }
   private releasePads() {
-    for (const stop of this.heldPads.values()) stop()
+    for (const { stop } of this.heldPads.values()) stop()
     this.releasePad()
   }
   private releasePad() {
@@ -350,15 +354,15 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const deck = slot ? this.instrument(slot) : this.lead
     if (this.quiet || !deck || !Number.isFinite(pitch)) return
     if (slot) {
-      this.heldPads.get(slot)?.()
+      this.heldPads.get(slot)?.stop()
       const release = deck.holdGrain(pitch)
       if (!release) return
       const stop = () => {
-        if (this.heldPads.get(slot) !== stop) return
+        if (this.heldPads.get(slot)?.stop !== stop) return
         this.heldPads.delete(slot)
         release()
       }
-      this.heldPads.set(slot, stop)
+      this.heldPads.set(slot, { deck, stop })
       return stop
     }
     this.releasePad()
@@ -565,9 +569,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.mix = mix
     this.first = mix?.shown(mix.flipped ? 'B' : 'A')
     this.second = mix?.shown(mix.flipped ? 'A' : 'B')
-    if (this.heldPads.size) for (const [slot, stop] of this.heldPads) if (!this.instrument(slot)) stop()
     const active = this.open(this.active)
     if (!p) {
+      this.releaseDetachedPads()
       this.fade.dive.update(listener)
       // A cut keeps the old cue audible for the remainder of its fade.
       // Release the common delay floor only once its port is silent.
@@ -582,6 +586,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const incoming = this.open(this.other)
     const entering = !p.opened && p.kind === 'tour' && !p.entered
     p.opened = true
+    // Opening the second voice for the first time must leave the first
+    // editor playing. Compare the physical deck after both ports exist.
+    this.releaseDetachedPads()
     const live = p.kind !== 'cut' && (!p.entered || p.kind === 'ab')
     const first = live ? this.sample?.(p.from, p.entered, true) : undefined
     const second = p.kind === 'cut' ? undefined : this.sample?.(p.to, !p.entered, p.kind === 'ab')

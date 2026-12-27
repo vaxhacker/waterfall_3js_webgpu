@@ -545,6 +545,29 @@ test('PAN•FORD Begin waits for the chosen scene instead of restarting its plac
   assert.ok(played[0] === chosen)
 })
 
+test('the first A/B split keeps a grain hold on its original deck', t => {
+  const { mixer, run } = desk(t)
+  const sound = { ...m.defaults, ...silent, audioTempo: 80 }
+  const mix = new m.Crossfader({ index: 0, settings: sound }, 1)
+  const a = mix.slot('A')
+  mix.slot('B').settings = { ...sound, audioTempo: 146 }
+  const tick = () => run(.08, sound, mix)
+  tick()
+  const physical = mixer.instrument(a)
+  let releases = 0
+  physical.holdGrain = () => () => { releases++ }
+  const release = mixer.holdGrain(7, a)
+  for (const position of [.2, .8]) {
+    mix.seek(position)
+    tick()
+    assert.equal(mixer.instrument(a), physical)
+    assert.equal(releases, 0)
+  }
+  release()
+  release()
+  assert.equal(releases, 1)
+})
+
 test('a source window owns notes, tail and grain holds on either side of the audio midpoint', t => {
   const { mixer, run } = desk(t)
   const sound = { ...m.defaults, ...silent, audioTempo: 80 }
