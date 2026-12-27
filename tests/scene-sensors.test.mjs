@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { nativeGpu } from './native-gpu.mjs'
+import { deferred } from './deferred.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -656,7 +657,7 @@ if (process.env.CASCADE_DAWN) test('WebGPU picture sampling keeps orientation, s
           full[i + 3] = 255
         }
         device.queue.writeTexture({ texture: picture }, full, { bytesPerRow: 1024 }, [256, 144])
-        const { promise, resolve } = Promise.withResolvers()
+        const { promise, resolve } = deferred()
         assert.ok(reader.read(picture, pixels => resolve(pixels.slice())))
         assert.equal(reader.read(picture, () => errors.push('second read')), false)
         const pixels = await promise

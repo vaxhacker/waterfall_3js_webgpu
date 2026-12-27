@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join } from 'node:path/posix'
 import { availableParallelism } from 'node:os'
 import { cpuLanes } from './cores.mjs'
 

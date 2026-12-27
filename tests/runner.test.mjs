@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { followTap, readTap, tapResults } from './tap-output.mjs'
+import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
 import { cpuLanes, requireTestSlot } from './cores.mjs'
 import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
@@ -349,9 +349,47 @@ test('shared workers finish asynchronous module imports before tests can install
   const env = { ...process.env, CASCADE_TEST_WORKERS: '1' }
   for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN']) delete env[key]
   const cli = fileURLToPath(new URL('./parallel.mjs', import.meta.url))
-  const run = spawnSync(process.execPath, [cli, '--cpu', 'tests/group.mjs'], { cwd, env, encoding: 'utf8', timeout: 30000 })
-  assert.equal(run.status, 0, run.stderr + run.stdout)
-  assert.match(run.stdout, /^# pass 4$/m)
-  assert.match(run.stdout, /^# skipped 0$/m)
-  for (const name of files) assert.match(run.stdout, new RegExp('^ok [0-9]+ - ' + name + '$', 'm'))
+  for (const serial of [false, true]) {
+    const args = [cli, '--cpu', 'tests/group.mjs']
+    if (serial) args.unshift('--test-reporter=tap')
+    const run = spawnSync(process.execPath, args, { cwd, env, encoding: 'utf8', timeout: 30000 })
+    assert.equal(run.status, 0, run.stderr + run.stdout)
+    assert.match(run.stdout, /^# pass 4$/m)
+    assert.match(run.stdout, /^# skipped 0$/m)
+    for (const name of files) assert.match(run.stdout, new RegExp('^ok [0-9]+ - ' + name + '$', 'm'))
+  }
+})
+
+test('a truncated worker cannot consume another worker’s real skips', async t => {
+  await mkdir('.cache', { recursive: true })
+  const folder = await mkdtemp('.cache/tap-totals-')
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  const lines = [
+    'TAP version 13', '# Subtest: sibling', 'ok 1 - sibling # SKIP test name does not match pattern',
+    '  ---', '  duration_ms: 0.35', '  ...', 'ok 2 - room # SKIP hardware', 'ok 3 - ready',
+  ].join('\n') + '\n'
+  const footer = '1..3\n# tests 3\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 2\n# todo 0\n# duration_ms 4\n'
+  const totals = { tests: 2, suites: 0, pass: 1, fail: 0, cancelled: 0, skipped: 1, todo: 0 }
+  for (const limit of [10, 10000]) {
+    const read = input => readTap([Buffer.from(input)], folder, limit)
+    const shown = []
+    const good = workerReport(await read(lines + footer), '^ready', line => shown.push(line))
+    assert.deepEqual(good, totals)
+    assert.deepEqual(shown.filter(line => line.startsWith('ok ')), ['ok 2 - room # SKIP hardware', 'ok 3 - ready'])
+    assert.equal(workerReport(await read(lines), '^ready', () => {}), undefined)
+    assert.equal(workerReport(await read(lines + footer.replace('skipped 2', 'skipped 0')), '^ready', () => {}), undefined)
+    assert.deepEqual(good, totals)
+  }
+})
+
+test('nested failures appear with their locations before the parent finishes', async () => {
+  const preview = []
+  const lines = '    not ok 1 - child\n      ---\n      location: nested.mjs:4\n      ...\nnot ok 1 - parent\n'
+  async function* output() {
+    yield Buffer.from(lines.slice(0, -18))
+    assert.deepEqual(preview, [[0, 'not ok 1 - child'], [0, 'location: nested.mjs:4']])
+    yield Buffer.from(lines.slice(-18))
+  }
+  assert.equal(await readTap(followTap(output(), (...args) => preview.push(args))), lines)
+  assert.deepEqual(preview.at(-1), [1, 'not ok 1 - parent'])
 })

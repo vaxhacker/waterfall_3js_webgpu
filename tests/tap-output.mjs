@@ -71,8 +71,13 @@ export async function* followTap(stream, report) {
     length = 0
     // Include the source location immediately. The rest of a long worker
     // can take minutes, and many suites have similarly named assertions.
-    if (failed && /^  (?:location|failureType|code): /.test(text)) report(count, text.trim())
-    if (text === '  ...') failed = false
+    if (/^ +not ok \d+\b/.test(text)) {
+      failed = true
+      report(count, text.trim())
+      return
+    }
+    if (failed && /^ +(?:location|failureType|code): /.test(text)) report(count, text.trim())
+    if (/^ +\.\.\.$/.test(text)) failed = false
     if (!/^(?:not )?ok \d+\b/.test(text) || text.endsWith(' # SKIP test name does not match pattern')) return
     count++
     failed = text.startsWith('not ok ')
@@ -90,4 +95,38 @@ export async function* followTap(stream, report) {
     yield chunk
   }
   if (length) finish()
+}
+
+// A filter may run a different part of this file in another process.
+// Adjust only this worker's complete totals. An interrupted worker must
+// never subtract its unselected tests from another worker's real skips.
+export function workerReport(output, pattern, emit) {
+  const large = typeof output !== 'string'
+  let filtered = 0
+  let shown = output
+  if (pattern && !large) {
+    shown = output.replace(/^# Subtest: .*\nok .* # SKIP test name does not match pattern\n {2}---\n(?: {2}.*\n)*? {2}\.\.\.\n/gm, () => {
+      filtered++
+      return ''
+    })
+  }
+  const counts = {}
+  let finished = false
+  for (const line of large ? tapResults(output) : shown.split('\n')) {
+    if (pattern && /^ok .* # SKIP test name does not match pattern$/.test(line)) {
+      filtered++
+      continue
+    }
+    if (/^# duration_ms [\d.]+$/.test(line)) finished = true
+    else {
+      const [, name, value] = line.match(/^# (tests|suites|pass|fail|cancelled|skipped|todo) (\d+)$/) ?? []
+      if (name) counts[name] = Number(value)
+      else if (line && !/^(TAP version 13|1\.\.\d+)$/.test(line)) emit(line)
+    }
+  }
+  if (!finished || !(counts.tests >= filtered && counts.skipped >= filtered)) return
+  counts.tests -= filtered
+  counts.skipped -= filtered
+  if (counts.pass + counts.fail + counts.skipped + counts.cancelled + counts.todo !== counts.tests) return
+  return counts
 }
