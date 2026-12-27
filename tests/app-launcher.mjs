@@ -946,8 +946,8 @@ export async function checkCustomFolders(root, page) {
   const state = () => root.evaluate(el => JSON.stringify(el.lab.settings))
   const before = await state()
   await trigger.click()
-  assert.deepEqual(await tree.locator('.personal > .folder span').allTextContents(), ['Newbies', 'Chinstroking Electronigenssia', 'Glitchnerds', 'Waterfallheadz'])
-  for (const [folder, preset] of [['Glitchnerds', 'Packet rain'], ['Waterfallheadz', 'Niagara']]) {
+  assert.deepEqual(await tree.locator('.personal > .folder span').allTextContents(), ['Newbies', 'Electronigentsia', 'Glitchnerds', 'Waterfallheadz'])
+  for (const [folder, preset] of [['Electronigentsia', 'Lunar dub'], ['Glitchnerds', 'Packet rain'], ['Waterfallheadz', 'Niagara']]) {
     await named(folder).click()
     await tree.locator(`.pin[data-preset="${preset}"]`).waitFor()
     await dialog.locator(`.pins [data-preset="${preset}"]`).waitFor()

@@ -1,8 +1,10 @@
+import { entryCode } from '../sim/entry-code'
 import { appDirectory, type AppId } from './app-directory'
 import type { AppPreset } from './app-presets'
 
 export type AppLink = { app: AppId; preset?: string; saved?: boolean }
 export interface Collection { name: string; links: AppLink[] }
+const musicFolder = 'Electronigentsia'
 const previousKey = 'waterfallsim.app-folders.v1'
 export const collectionKey = 'waterfallsim.app-folders.v2'
 export const nameLimit = 48
@@ -29,7 +31,7 @@ function themedFolders(): Collection[] {
 function starters(): Collection[] {
   return [
     { name: 'Newbies', links: apps('designer', 'boulder', 'forecast', 'drop', 'pour', 'speed', 'lens', 'campfire') },
-    { name: 'Chinstroking Electronigenssia', links: [
+    { name: musicFolder, links: [
       ...apps('agate', 'drums', 'synth', 'tekher', 'wf33', 'wf2080', 'grains', 'lfo', 'mixer'),
       { app: 'agate', preset: 'Lunar dub' },
     ] },
@@ -56,12 +58,23 @@ export function collections(raw: string | null): Collection[] {
   if (raw === null) return starters()
   const list: unknown = JSON.parse(raw)
   if (!Array.isArray(list)) throw Error('Invalid folder list')
-  return list.map(({ name, links }) => {
+  const folders: Collection[] = list.map(({ name, links }) => {
     if (typeof name !== 'string' || !name.trim() || name.length > nameLimit || !Array.isArray(links))
       throw Error('Invalid folder')
     return { name, links: links.filter(link => typeof link?.app === 'string' && Object.hasOwn(appDirectory, link.app)
       && (link.preset === undefined || typeof link.preset === 'string')) }
   })
+
+  // Both saved formats used the starter title as its ID. Match the 1.17
+  // title code even after shortcut edits. Leave personal names alone.
+  const starter = folders.find(row => row.name.length === 29 && entryCode(row.name) === '1ajaoib')
+  if (starter) {
+    const taken = new Set(folders.map(row => row.name.trim().toLowerCase()))
+    let name = musicFolder
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = musicFolder + ' ' + n
+    starter.name = name
+  }
+  return folders
 }
 
 export function target(link: AppLink, bank?: readonly AppPreset[]) {
