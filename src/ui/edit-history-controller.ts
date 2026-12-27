@@ -126,7 +126,9 @@ export class EditHistoryController implements ReactiveController {
   private morphVisit: Line['visit'] | undefined
   /** Such a morph was stopped, so the screen shows no step at all. */
   private adrift = false
-  private last = { serial: -1, at: 0 }
+  // Comparing deck A must not make deck B's previous step look like
+  // part of this gesture. Each history line tracks its own last edit.
+  private last = new WeakMap<Line, { serial: number; at: number }>()
   /** What recipes had set by each step. */
   private given: Given = new Map()
   private volume: number | undefined
@@ -299,7 +301,7 @@ export class EditHistoryController implements ReactiveController {
   apart() {
     if (this.gesture.held) return
     this.look()
-    this.last = { serial: -1, at: 0 }
+    this.last = new WeakMap()
   }
   private readonly withGiven = (step: SavedStep): StoredStep => {
     const given = this.given.get(step.id)
@@ -373,8 +375,9 @@ export class EditHistoryController implements ReactiveController {
   /** Whether the next edit belongs to the last step. A slow change goes on in
    * its own step. During a drag it is a part of that. */
   private continues(line: Line, at = Date.now()) {
-    const { gesture, last, running } = this
-    const byHand = gesture.serial === last.serial && (gesture.held || at - last.at < pause)
+    const { gesture, running } = this
+    const last = this.last.get(line)
+    const byHand = gesture.serial === last?.serial && (gesture.held || at - last.at < pause)
     return running ? (line.at === this.runs.get(line) || (byHand && gesture.held)) && 'all' : byHand
   }
 
@@ -406,7 +409,8 @@ export class EditHistoryController implements ReactiveController {
       const join = this.continues(line, at), own = running && (!join || line.at === this.runs.get(line))
       line.seen = audible(line.seen, this.volume)
       if (history.edit(line, audible(settings, held), { origin: gesture.origin, at, join, skip })) {
-        this.last = own ? { serial: -1, at: 0 } : { serial: gesture.serial, at }
+        if (own || line.made === undefined) this.last.delete(line)
+        else this.last.set(line, { serial: gesture.serial, at })
         // Back where it started, it has no step, and must not go on in the one before.
         if (own) {
           if (join && !history.step(this.runs.get(line) ?? 0)) this.runs.delete(line)
@@ -451,6 +455,7 @@ export class EditHistoryController implements ReactiveController {
       if (together) {
         const x = history.step(left.line.at), y = history.step(right.line.at)
         if (x?.after.audioLevel === level && y?.after.audioLevel === level &&
+            x.id === left.line.made && y.id === right.line.made &&
             Object.keys(x.after).length === 1 && Object.keys(y.after).length === 1) {
           this.masterPairs.set(x, y)
           this.masterPairs.set(y, x)
