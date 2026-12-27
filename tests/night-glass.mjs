@@ -88,7 +88,7 @@ async function checkBank(page, source, marsh) {
 // real two-deck mixer through the tour, including the loop back to the dam.
 // Offline time keeps input gestures, the GPU and the audio device out of it.
 if (import.meta.main) {
-  const { chromium } = await import('playwright-core')
+  const { launchChrome } = await import('./launch-chrome.mjs')
   const { build } = await import('esbuild')
   const result = await build({
     stdin: { resolveDir: process.cwd(), contents: `
@@ -104,7 +104,7 @@ if (import.meta.main) {
     ` },
     bundle: true, write: false, target: 'es2022', minify: true,
   })
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
+  const browser = await launchChrome({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
   try {
     const page = await browser.newPage()
     const files = new Set(JSON.parse(await readFile('dist/site.json', 'utf8')))

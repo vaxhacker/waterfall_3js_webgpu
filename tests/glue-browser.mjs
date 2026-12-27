@@ -2,7 +2,7 @@ import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 
 // Build the real module with production minification. Use a local secure
@@ -49,7 +49,7 @@ export async function checkGlue() {
     },
     bundle: true, minify: true, target: 'es2022', write: false,
   })
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
     const page = await browser.newPage({ viewport: { width: 480, height: 800 } })
     const errors = []

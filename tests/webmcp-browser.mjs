@@ -4,7 +4,7 @@
 // Without it the graphics adapter never answers, so nothing is rendered.
 import { strict as assert } from 'node:assert'
 import { mkdir, readFile } from 'node:fs/promises'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 
 const site = 'https://thewaterfall.co/'
 const card = process.argv.includes('--card')
@@ -37,7 +37,7 @@ async function checkSoundBeforeClick(context) {
   assert.equal(enabled, false, 'the speaker button still turns the sound on')
   await page.close()
 }
-const browser = await chromium.launch({
+const browser = await launchChrome({
   channel: 'chrome', headless: true,
   args: ['--enable-blink-features=WebMCP', ...(card ? ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--use-angle=vulkan', '--enable-features=Vulkan'] : [])],
 })

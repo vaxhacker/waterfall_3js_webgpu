@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 
 /** Answers of WaterfallLISP that are controls, without the app around them.
@@ -456,7 +456,7 @@ export async function checkLispAnswersScene(page) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
     await checkLispAnswers(browser)
   } finally {

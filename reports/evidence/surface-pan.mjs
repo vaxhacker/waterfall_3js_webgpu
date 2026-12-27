@@ -5,6 +5,7 @@
 import { readFile, writeFile, unlink, mkdtemp } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { nativeGpu } from '../../tests/native-gpu.mjs'
 import { analyzePan } from '../../tests/pan-study.mjs'
 
 const names = [
@@ -16,9 +17,15 @@ const names = [
 ]
 const dir = await mkdtemp(resolve('.cache', 'surface-pan-'))
 const file = resolve(dir, 'driver.mjs')
-const harness = await readFile('tests/gallery-native.mjs', 'utf8')
+const gallery = new URL('../../tests/gallery-native.mjs', import.meta.url)
+const harness = await readFile(gallery, 'utf8')
 let text = harness
   .slice(0, harness.indexOf('async function review('))
+  // Only redirect module-level imports. Paths in the embedded esbuild
+  // entry stay relative to the project root.
+  .replace(/^(import .* from )['"](\.\.?\/[^'"]+)['"]/gm, (_, prefix, specifier) =>
+    prefix + JSON.stringify(new URL(specifier, gallery).href),
+  )
   .replace("join('.cache', 'review-' + tag)", JSON.stringify(dir))
   .replace('const cameraMargin = Number', 'export let cameraMargin = Number')
   .replace('picture = measure(data, comparison.reference)', 'picture = data.slice()')
@@ -44,15 +51,11 @@ await writeFile(
   text +
     '\nexport {bundle,materials,expose,width,height,quality}\nexport function shift(x){cameraMargin=x}\n',
 )
-const driver = await import(pathToFileURL(file).href)
-await unlink(file)
+const driver = await import(pathToFileURL(file).href).finally(() => unlink(file))
 const { width, height, quality } = driver
 const m = await driver.bundle()
-const { create, globals } = (await import('node:module')).createRequire(import.meta.url)(
-  resolve(process.env.CASCADE_DAWN),
-)
+const { gpu, globals } = nativeGpu()
 Object.assign(globalThis, globals)
-const gpu = create([])
 const adapter = await gpu.requestAdapter()
 const device = await adapter.requestDevice()
 globalThis.surfaceStudyGPU = { gpu, adapter, device }

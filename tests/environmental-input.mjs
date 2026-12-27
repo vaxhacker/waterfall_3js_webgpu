@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { checkMusicResponse, checkMusicLevels } from './music-response.mjs'
 import { checkDetector, checkFile, checkInputWorkflow } from './sidechain-browser.mjs'
@@ -56,7 +56,7 @@ export async function checkTabInput() {
     write: false,
     target: 'es2022',
   })
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
     const page = await browser.newPage({ viewport: { width: 480, height: 800 } })
     const errors = []

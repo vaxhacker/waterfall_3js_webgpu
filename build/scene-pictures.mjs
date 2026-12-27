@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
-import { chromium } from 'playwright-core'
+import { launchChrome } from '../tests/launch-chrome.mjs'
 import { folder, list, readScenes } from './picture-source.mjs'
 
 const seconds = Number(process.argv.find((flag) => flag.startsWith('--seconds='))?.split('=')[1] ?? Infinity)
@@ -55,7 +55,7 @@ if (wanted.length) {
     }
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const browser = await chromium.launch({
+  const browser = await launchChrome({
     channel: 'chrome', headless: true,
     args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--ignore-gpu-blocklist', '--mute-audio'],
   })

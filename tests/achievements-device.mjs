@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import './background.mjs'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 
 /** The achievements browser without the app around them.
@@ -625,7 +625,7 @@ export async function checkAchievements(browser) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
     await checkAchievements(browser)
   } finally {

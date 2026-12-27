@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { context } from 'esbuild'
 
 export async function startupTest() {
   const server = await context({ stdin: { contents: '' }, write: false, logLevel: 'silent' })
   const { port } = await server.serve({ host: '127.0.0.1', servedir: 'dist' })
-  const browser = await chromium.launch({
+  const browser = await launchChrome({
     channel: 'chrome',
     headless: true,
     args: [

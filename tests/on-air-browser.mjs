@@ -3,7 +3,7 @@
 import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 
 const fixture = await build({
@@ -181,7 +181,7 @@ const fixture = await build({
   bundle: true, write: false, target: 'es2022', loader: { '.webp': 'dataurl', '.bin': 'empty' },
 })
 await mkdir('.cache', { recursive: true })
-const browser = await chromium.launch({
+const browser = await launchChrome({
   channel: 'chrome', headless: true,
   args: ['--auto-accept-this-tab-capture', '--autoplay-policy=no-user-gesture-required'],
 })

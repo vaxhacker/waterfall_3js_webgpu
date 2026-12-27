@@ -1,7 +1,8 @@
 // Optional offscreen review with the shipped render code and all materials.
 // See docs/GALLERY-REVIEW.md. A fresh local binding must be selected explicitly.
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
+import { requireTestSlot } from './cores.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
@@ -40,6 +41,8 @@ if (watchFall) {
 assert.ok(['Low', 'High', 'Ultra'].includes(quality))
 assert.ok(cameraMargin >= 0 && cameraMargin <= 0.24)
 assert.match(tag, /^[a-z0-9_-]+$/i)
+const listOnly = process.argv.includes('--list')
+if (!listOnly) requireTestSlot()
 const dir = join('.cache', 'review-' + tag)
 await mkdir(dir, { recursive: true })
 
@@ -533,7 +536,7 @@ async function review(m, device, indices, variations) {
 const m = await bundle()
 const indices = range(opt('indices', lowStudy ? '0,73,28,235,297,362,33,80' : '0'), m.presets.length)
 const variations = opt('variations', 'base').split(',')
-if (process.argv.includes('--list')) {
+if (listOnly) {
   if (showcase) {
     for (const { name, scene } of m.cinematicShots) console.log(name, scene)
   } else {
@@ -544,10 +547,8 @@ if (process.argv.includes('--list')) {
   }
 } else {
   assert.ok(process.env.CASCADE_DAWN, 'Set CASCADE_DAWN to the local WebGPU binding')
-  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+  const { gpu, globals } = nativeGpu()
   Object.assign(globalThis, globals)
-  const gpu = create([])
-  globalThis.keptGpu = gpu // As in native-gpu.mjs. This file is also run from other folders.
   const adapter = await gpu.requestAdapter()
   assert.ok(adapter, 'No WebGPU adapter')
   const device = await adapter.requestDevice()

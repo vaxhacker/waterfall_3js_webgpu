@@ -1586,8 +1586,8 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
     await import('./pan-ford-render.mjs')
   })
   test('Chrome edits the channel mixer, shared devices and pinned Master', async (context) => {
-    const { chromium } = await import('playwright-core')
-    const browser = await chromium.launch({ channel: 'chrome', headless: true })
+    const { launchChrome } = await import('./launch-chrome.mjs')
+    const browser = await launchChrome({ channel: 'chrome', headless: true })
     try {
       const page = await browser.newPage({ hasTouch: true })
       const errors = []
@@ -1617,8 +1617,8 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
     await checkGlue()
   })
   test('Chrome renders the studio online and offline', async () => {
-    const { chromium } = await import('playwright-core')
-    const browser = await chromium.launch({ channel: 'chrome', headless: true })
+    const { launchChrome } = await import('./launch-chrome.mjs')
+    const browser = await launchChrome({ channel: 'chrome', headless: true })
     const data = Object.fromEntries(
       await Promise.all(files.map(async (file) => [file, await readFile('public/' + file)])),
     )

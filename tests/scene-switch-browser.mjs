@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { build } from 'esbuild'
 
 // Use the two packaged terrain workers and the real decoded scans.
@@ -27,7 +27,7 @@ const offline = await readFile('dist/offline.html', 'utf8')
 const meta = index.match(/<meta name="terrain-worker" content="[^"]+">/)[0]
 const worker = meta.match(/content="([^"]+)"/)[1]
 const blobScript = offline.match(/<script type="text\/plain" id="terrain-code">.*?<\/script>/s)[0]
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const browser = await launchChrome({ channel: 'chrome', headless: true })
 try {
   for (const local of [false, true]) {
     const page = await browser.newPage()

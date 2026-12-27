@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { inspectPan, panTitles } from './pan-study.mjs'
 
 // Fixed camera, clock, pixel count and material readiness for matched comparisons.
@@ -19,7 +19,7 @@ export async function qualityTest() {
       ? '.cache/gallery-review'
       : '.cache/' + (baseline ? 'before' : 'after') + '-quality'
   await mkdir(dir, { recursive: true })
-  const browser = await chromium.launch({
+  const browser = await launchChrome({
     channel: 'chrome',
     headless: true,
     args: [

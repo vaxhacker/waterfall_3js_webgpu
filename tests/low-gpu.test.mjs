@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
+import { nativeGpu } from './native-gpu.mjs'
 import { test } from 'node:test'
 import { m, setup } from './gpu-commands.mjs'
 import { withParts } from './wgsl-parts.mjs'
@@ -253,9 +252,8 @@ test('Low trims flight detail on moving pictures only and preserves the selected
 })
 
 test('the edge of a small pool reflection never shows the opposite edge', { skip: !process.env.CASCADE_DAWN }, async () => {
-  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+  const { gpu, globals } = nativeGpu()
   const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
-  const gpu = create([])
   const device = await (await gpu.requestAdapter()).requestDevice()
   try {
     const module = device.createShaderModule({ code: await withParts(`

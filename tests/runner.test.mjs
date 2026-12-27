@@ -486,3 +486,68 @@ test('a Node 20 stack supplies a missing failure location only once', async () =
   assert.equal(await readTap(followTap([body], (n, line) => preview.push([n, line]))), body.toString())
   assert.deepEqual(preview, [[1, 'not ok 1 - old'], [1, 'location: ' + path], [2, 'not ok 2 - new'], [2, 'location: fn.mjs:1:2']])
 })
+
+test('the workstation guard runs before Chrome, Dawn or another survey worker starts', async t => {
+  await mkdir('.cache', { recursive: true })
+  const dir = await mkdtemp('.cache/guard-')
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const binding = dir + '/binding.cjs'
+  await writeFile(binding, 'module.exports = { create: options => ({ options }), globals: { marker: true } }')
+  // A child process owns its environment and the Playwright stub. Never
+  // touch a real GPU, launch a browser or mutate the parent test worker.
+  const probe = [
+    "import assert from 'node:assert/strict'",
+    "import { chromium } from 'playwright-core'",
+    "import { launchChrome } from './tests/launch-chrome.mjs'",
+    "import { nativeGpu } from './tests/native-gpu.mjs'",
+    "import { redwoodSurvey } from './tests/redwood-survey.mjs'",
+    "import { redwoodLanes } from './tests/test-plan.mjs'",
+    'const options = { channel: "stub" }',
+    'let launches = 0',
+    'chromium.launch = input => { launches++; return input }',
+    'assert.throws(() => launchChrome(options), /waterfall-check release/)',
+    'assert.equal(launches, 0)',
+    'assert.throws(() => nativeGpu(), /waterfall-check release/)',
+    'if (redwoodLanes > 1) await assert.rejects(redwoodSurvey("no-module"), /waterfall-check release/)',
+    'process.env.WATERFALL_CHECK_RUNNING = "child"',
+    'assert.equal(launchChrome(options), options)',
+    'assert.equal(launches, 1)',
+    'assert.deepEqual(nativeGpu(["stub"]), { gpu: { options: ["stub"] }, globals: { marker: true } })',
+  ].join('\n')
+  const env = { ...process.env, CASCADE_TEST_WORKERS: '2', CASCADE_DAWN: binding, WATERFALL_REQUIRE_QUEUE: '1' }
+  delete env.NODE_TEST_CONTEXT
+  delete env.WATERFALL_CHECK_RUNNING
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', probe], { env, encoding: 'utf8', timeout: 20000 })
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+})
+
+test('the relocated surface study loads both gallery imports before the queue check', async t => {
+  await mkdir('.cache', { recursive: true })
+  const cwd = await mkdtemp('.cache/pan-probe-')
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  await mkdir(resolve(cwd, '.cache'))
+  const env = { ...process.env, WATERFALL_REQUIRE_QUEUE: '1' }
+  delete env.WATERFALL_CHECK_RUNNING
+  delete env.NODE_TEST_CONTEXT
+  const study = resolve('reports/evidence/surface-pan.mjs')
+  const probe = spawnSync(process.execPath, [study], { cwd, env, encoding: 'utf8', timeout: 20000 })
+  assert.equal(probe.status, 1, probe.stderr + probe.stdout)
+  assert.match(probe.stderr, /waterfall-check release/)
+  const files = await readdir(resolve(cwd, '.cache'), { recursive: true })
+  assert.ok(files.some(name => name.startsWith('surface-pan-')))
+  assert.equal(files.some(name => name.endsWith('driver.mjs')), false)
+})
+
+test('test and review scripts share the guarded Chrome and Dawn launchers', async () => {
+  for (const directory of ['build', 'tests', 'docs', 'reports']) {
+    for (const name of await readdir(directory, { recursive: true })) {
+      if (!name.endsWith('.mjs')) continue
+      const file = directory + '/' + name.replaceAll('\\', '/')
+      const source = await readFile(file, 'utf8')
+      if (file !== 'tests/launch-chrome.mjs')
+        assert.doesNotMatch(source, /^(?:\s*import .* from ['"]playwright-core['"]|.*\bimport\(['"]playwright-core['"]\))/m, file)
+      if (file !== 'tests/native-gpu.mjs' && /CASCADE_DAWN|dawn\.node/.test(source))
+        assert.doesNotMatch(source, /\bcreateRequire\s*\(/, file)
+    }
+  }
+})

@@ -2,15 +2,12 @@
 // Use the same production WaveGrid and impulse as tests/foam.test.mjs.
 // The strike belongs to tick four in every grouping. Earlier builds only
 // record an unstamped impact list, consumed on the first dispatch of a draw.
-import { createRequire } from 'node:module'
+import { nativeGpu } from '../../tests/native-gpu.mjs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const { m } = await import(pathToFileURL(resolve('tests/gpu-commands.mjs')).href)
-const { create, globals } = createRequire(import.meta.url)(
-  resolve(process.env.CASCADE_DAWN ?? '.cache/dawn.node'),
-)
-const gpu = create([])
+const { gpu, globals } = nativeGpu([], process.env.CASCADE_DAWN ?? '.cache/dawn.node')
 const adapter = await gpu.requestAdapter()
 const device = await adapter.requestDevice()
 console.log([adapter.info?.vendor, adapter.info?.architecture, adapter.info?.description])

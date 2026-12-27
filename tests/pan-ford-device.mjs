@@ -281,14 +281,14 @@ export async function checkPanFord(page) {
 }
 
 if (process.argv[1]?.endsWith('pan-ford-device.mjs')) {
-  const { build } = await import('esbuild'), { chromium } = await import('playwright-core'), { litStyles } = await import('../build/styles.mjs')
+  const { build } = await import('esbuild'), { launchChrome } = await import('./launch-chrome.mjs'), { litStyles } = await import('../build/styles.mjs')
   const { outputFiles } = await build({
     stdin: { resolveDir: '.', contents: `import './src/ui/pan-ford'; import { defaults, palette } from './src/sim/settings'
       import { updateWindowStyle } from './src/ui/window-theme'; window.model = { defaults, palette, updateWindowStyle }` },
     bundle: true, write: false, format: 'iife', target: 'es2022', plugins: [litStyles],
     loader: { '.wasm': 'binary', '.bin': 'binary', '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.woff2': 'dataurl', '.wav': 'dataurl', '.svg': 'dataurl' },
   })
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
     const page = await browser.newPage(), errors = []
     page.setDefaultTimeout(8000)

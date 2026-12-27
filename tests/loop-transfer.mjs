@@ -1,4 +1,4 @@
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { build, context } from 'esbuild'
 import assert from 'node:assert/strict'
 import { litStyles } from '../build/styles.mjs'
@@ -39,7 +39,7 @@ export async function loopTransfer() {
     logLevel: 'silent',
   })
   const { port } = await server.serve({ host: '127.0.0.1' })
-  const browser = await chromium.launch({
+  const browser = await launchChrome({
     channel: 'chrome',
     headless: true,
     env: { ...process.env, DISPLAY: '', WAYLAND_DISPLAY: '' },

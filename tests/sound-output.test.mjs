@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { after, test as register } from 'node:test'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 
 // Whole scenes as they leave the app, without a sound device. The other Node
 // tests see single parts and stayed green with a silent, broken or 3 dB
@@ -45,7 +45,7 @@ async function soundSource() {
 }
 
 async function soundPage(t) {
-  browser ??= await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] }).catch((error) => {
+  browser ??= await launchChrome({ channel: 'chrome', headless: true, args: ['--mute-audio'] }).catch((error) => {
     if (!/is not found|Executable doesn't exist/.test(error.message)) throw error
   })
   if (!browser) return void t.skip('Chrome is not installed')

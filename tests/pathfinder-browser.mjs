@@ -2,11 +2,11 @@
 // cannot composite a WebGPU canvas into a screenshot.
 import { checkPathTours } from './pathfinder-tours.mjs'
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { mkdir } from 'node:fs/promises'
 import { launcher } from './app-launcher.mjs'
 
-const browser = await chromium.launch({
+const browser = await launchChrome({
   channel: 'chrome', headless: !process.argv.includes('--headed'),
   args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=vulkan', '--use-vulkan=native',
     '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--disable-vulkan-surface'],

@@ -2,7 +2,7 @@
 import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { analyticsScript } from '../build/analytics-client.mjs'
 import worker from '../analytics/worker.mjs'
 
@@ -13,7 +13,7 @@ assert.match(endpoint, /^http:\/\/127\.0\.0\.1:8788\/event$|^https:\/\/waterfall
 const remote = process.argv.includes('--worker')
 const html = (await readFile('dist/index.html', 'utf8')).replace('</body>',
   `<script>${analyticsScript('', endpoint)}</script></body>`)
-const browser = await chromium.launch({channel: 'chrome', headless: true, args: [
+const browser = await launchChrome({channel: 'chrome', headless: true, args: [
   '--enable-unsafe-webgpu', '--use-angle=swiftshader', '--use-vulkan=swiftshader', '--enable-features=Vulkan',
 ]})
 const server = createServer((req, res) => {

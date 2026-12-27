@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { chromium } from 'playwright-core'
+import { launchChrome } from '../tests/launch-chrome.mjs'
 import { quiet, soundPage } from './sound-levels.mjs'
 
 const out = '.cache/nature-listening'
@@ -15,7 +15,7 @@ copyFileSync('dist/offline.html', join(out, 'WaterfallSim.html'))
 
 // Build links with the app's own scene writer. Work by recording name on disk
 // so the listening order doesn't depend on the position in the picker.
-const browser = await chromium.launch(quiet)
+const browser = await launchChrome(quiet)
 async function render() {
   const page = await soundPage(browser, `
     import { SoundMixer } from './src/sim/sound-morph'

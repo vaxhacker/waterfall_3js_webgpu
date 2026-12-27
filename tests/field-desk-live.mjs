@@ -4,7 +4,7 @@ import './background.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 
 const result = await build({
@@ -55,7 +55,7 @@ const result = await build({
   loader: { '.webp': 'dataurl', '.wgsl': 'text', '.bin': 'empty' },
   bundle: true, write: false, minify: true, target: 'es2022',
 })
-const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
+const browser = await launchChrome({ channel: 'chrome', args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
 try {
   const page = await browser.newPage()
   const files = new Set(JSON.parse(await readFile('dist/site.json', 'utf8')))

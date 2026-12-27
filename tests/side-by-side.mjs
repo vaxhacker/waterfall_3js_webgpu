@@ -1,5 +1,5 @@
 import './background.mjs'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { cpuLanes } from './cores.mjs'
 
 /** Splits a list of checks into groups that can be parts of their own. */
@@ -33,7 +33,7 @@ export async function runParts({ alone = {}, sideBySide = {}, vulkan = [] }) {
   const run = async ([name, check]) => {
     const gpu = vulkan.includes(check)
     const start = performance.now()
-    const browser = await chromium.launch({ channel: 'chrome', headless: true, ...(gpu && hardware) })
+    const browser = await launchChrome({ channel: 'chrome', headless: true, ...(gpu && hardware) })
     try {
       if (gpu) {
         const probe = await browser.newPage()
