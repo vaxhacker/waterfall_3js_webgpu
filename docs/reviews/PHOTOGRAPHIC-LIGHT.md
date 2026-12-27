@@ -40,6 +40,28 @@ Native Dawn on an RTX 4090, NVIDIA 580.196.07, Ultra, Hidden Sanctuary. After 24
 
 The two most expensive pass groups at native 4K took 12.29 ms for the combined reflected scene and 12.45 ms for the falls and leaf edges. For a 60 Hz display, start at 1080p and check the Monitor. For a still, try Photo at 4K, Frozen, 8 samples. Try 1/60 s with moving water. Keep the frozen exposure as a reference for texture lost to motion. The supplied 4K frames use native Ultra rendering without offline accumulation.
 
+### How fast are the new views?
+
+A second run used the three showcase cameras, Ultra and 100% light. Each row gives the median GPU time followed by the 95th percentile in milliseconds. After 60 warm-up frames, each camera advanced for 300 frames at a simulation step of 1/60 second. The runs shared the machine with other work. Compare the views within this table cautiously. The separate alternating test above isolates the cost of the new lighting better.
+
+| View | 1920 × 1080 | 2560 × 1440 | 3840 × 2160 |
+| --- | ---: | ---: | ---: |
+| Water level | 22.61 / 32.51 | 28.67 / 39.52 | 49.87 / 59.64 |
+| In the spray | 20.87 / 31.13 | 27.00 / 35.98 | 45.32 / 56.10 |
+| Copper dusk | 23.72 / 33.75 | 30.34 / 37.36 | 43.61 / 53.02 |
+
+Start at 1080p for a 30 fps target. If your machine has enough headroom, try 1440p and check the slow frames in Monitor. None of these views held the 16.7 ms GPU budget for 60 fps in this run. At 4K, try lowering the pool reflection quality before giving up the extra lighting on the banks.
+
+### Make a print
+
+Settle the scene, then press **Shift+P**. Choose **Ultra**, **8K**, **Large**, **Path tracing**, **32 samples** and **6 indirect bounces**. The path tracing controls apply to the pool. At 16∶9 this takes four interleaved layers of 32 samples each. Keep the original PNG if you want to reload it through **Open**. The embedded scene stores the camera and settings. Cinematic options live on the device, so check them after loading.
+
+### Remaining visual limits
+
+* The new contact shadows and reflected colour can change as nearby objects leave the frame. Look along a wet bank while panning.
+* The **In the spray** composition switches off the side jets. Turning them up in this close view can still show a dark strip where a jet crosses the pool.
+* Some overhangs have angular outlines. The rock relief is estimated from colour. Its shoreline taper uses the nominal water level, which can differ from the visible surface during a flood or tide.
+
 ### Repeat the matched views
 
 Set CASCADE_DAWN to a local Dawn Node binding. ImageMagick supplies the decoded texture layers. Results go into the two review directories under .cache.
