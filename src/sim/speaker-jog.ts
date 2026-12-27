@@ -48,9 +48,9 @@ export class SpeakerJog {
   private closed = false
   private running = false
   private level = 0
-  private behind = false
+  private latest: TapePosition | undefined
   // Neither wheel needs to stay open to keep the speaker badge accurate.
-  get delayed() { return this.behind }
+  get delayed() { return (this.latest?.behind ?? 0) >= .05 }
   private readonly listeners = new Set<(position: TapePosition) => void>()
   state: 'loading' | 'ready' | 'unavailable' = 'loading'
   constructor(private readonly source: GainNode) {
@@ -85,11 +85,13 @@ export class SpeakerJog {
     this.report({ available: 0, behind: 0, speed: 1 })
   }
   move(action: JogMove) {
-    if (action.type === 'live' || action.type === 'sleep') this.behind = false
+    if (action.type === 'live' || action.type === 'sleep') {
+      this.latest = undefined
+    }
     this.node?.port.postMessage(action)
   }
   private report(position: TapePosition) {
-    this.behind = this.running && !this.closed && position.behind >= .05
+    this.latest = this.running && !this.closed ? position : undefined
     for (const listener of this.listeners) listener(position)
   }
   /** SCRUBZ and the speaker popover share one read head. Each view releases
@@ -97,6 +99,9 @@ export class SpeakerJog {
   watch(listener: (position: TapePosition) => void) {
     if (!this.listeners.size) this.node?.port.postMessage('watch')
     this.listeners.add(listener)
+    // A second window can open between worklet reports. Its first paint
+    // must show the same counter as the wheel that was just moved.
+    if (this.latest) listener(this.latest)
     return () => {
       if (this.listeners.delete(listener) && !this.listeners.size) this.node?.port.postMessage('hide')
     }
@@ -112,7 +117,7 @@ export class SpeakerJog {
   }
   close() {
     this.closed = true
-    this.behind = false
+    this.latest = undefined
     const node = this.node
     if (!node) return
     node.onprocessorerror = null
