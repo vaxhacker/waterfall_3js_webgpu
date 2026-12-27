@@ -10,13 +10,14 @@ const advice = 'Drag left to rewind, right to advance. Release to play. Tap for 
 export class TapeJog extends LitElement {
   static override styles = styles
   static override properties = {
-    shown: {}, muted: {}, paused: {}, jog: { attribute: false }, position: { state: true },
+    shown: {}, muted: {}, paused: {}, jog: { attribute: false }, position: { state: true }, trims: { state: true },
   }
   declare shown: boolean
   declare muted: boolean
   declare paused: boolean
   declare jog?: SpeakerJog
   declare private position: TapePosition
+  declare private trims: boolean
   private rewound = false
   private replayed = false
   private inertia = 24
@@ -27,6 +28,7 @@ export class TapeJog extends LitElement {
   constructor() {
     super()
     this.position = empty
+    this.trims = false
   }
   private follow = (position: TapePosition) => {
     // Let the last turn settle when the panel closes. The button keeps
@@ -54,6 +56,7 @@ export class TapeJog extends LitElement {
     if (this.shown) next?.watch(this.follow)
   }
   protected override willUpdate(changed: PropertyValues) {
+    if (!this.shown) this.trims = false
     this.observe(changed.has('shown'))
   }
   override connectedCallback() {
@@ -127,11 +130,14 @@ export class TapeJog extends LitElement {
       this.jog?.state === 'unavailable' ? 'NO TAPE' : !available ? 'WAIT' : behind < .05 ? 'LIVE' : 'PLAY'
     const delay = Math.round(behind * 10) / 10
     const text = '−' + Math.floor(delay / 60) + ':' + (delay % 60).toFixed(1).padStart(4, '0')
-    return html`<div class="top"><b>TAPE JOG</b>
-      <button title="Return to live sound" ?disabled=${!available} aria-label="Return to live sound" @click=${this.live}>
+    return html`<div class="top">
+      <button class="adjust" aria-label="Tape Jog · Inertia and Brake" title="Inertia and Brake"
+        aria-expanded=${this.trims} aria-controls="trims" @click=${() => { this.trims = !this.trims }}>
+        Jog <span aria-hidden="true"></span>
+      </button>
+      <button class="counter" title="Return to live sound" ?disabled=${!available} aria-label="Return to live sound" @click=${this.live}>
         <i class=${state === 'LIVE' ? 'on' : ''}></i>${state === 'PLAY' ? text : state}
       </button></div>
-      <div class="marks"><span>◀◀</span><span>▶▶</span></div>
       <div class="well">
         <div class="roller" role="slider" aria-label="Tape position" title=${advice} aria-description=${advice}
           aria-valuemin=${-available} aria-valuemax="0" aria-valuenow=${-behind}
@@ -141,7 +147,7 @@ export class TapeJog extends LitElement {
           @pointerdown=${this.down} @pointermove=${this.drag} @pointerup=${this.up}
           @lostpointercapture=${this.cancel} @pointercancel=${this.cancel} @keydown=${this.key}></div>
       </div>
-      <div class="controls">
+      <div class="controls" id="trims" ?hidden=${!this.trims}>
         ${this.control('Inertia', 'inertia', 'How long the reel coasts after release')}
         ${this.control('Brake', 'brake', 'How quickly the reel stops when held still')}
       </div>`

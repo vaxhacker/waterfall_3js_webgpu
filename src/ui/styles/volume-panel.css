@@ -3,72 +3,75 @@
   position: fixed;
   inset: auto;
   margin: 0;
-  width: min(308px, calc(100vw - 16px));
-  grid-template-columns: minmax(0,1fr) 72px;
+  width: min(144px, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
   overflow: auto;
-  padding: 12px 10px 9px;
+  padding: 10px;
   border: 0;
-  --fader-length: clamp(96px, 32dvh, 168px);
+  --fader-length: clamp(86px, 23dvh, 148px);
   color: var(--desk-face, #f2f9fb);
   background-color: var(--desk-panel-color, #0b181ef5);
   box-shadow: var(--desk-rim, 0 18px 64px #010b1099, inset 0 1px #ffffff18);
-  border-radius: var(--desk-corner, min(18px, var(--radius)));
+  border-radius: var(--desk-corner, min(16px, var(--radius)));
+}
+.panel:popover-open {
+  display: grid;
+  gap: 2px 6px;
+  grid-template-columns: minmax(0, 1fr);
 }
 .panel[data-air] {
-  width: min(342px, calc(100vw - 16px));
-  max-height: calc(100dvh - 20px);
-  overflow: auto;
-  --fader-length: clamp(78px, 26dvh, 150px);
+  width: min(204px, calc(100vw - 16px));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.panel[data-split] { width: min(396px, calc(100vw - 16px)); grid-template-columns: minmax(0,1fr) 72px 72px; }
-tape-jog { grid-column: 1; grid-row: 1 / 3; }
-audio-fader, .state { grid-column: 2; }
-audio-fader { grid-row: 1; }
-.state { grid-row: 2; }
-@media (max-width: 384px) {
-  .panel[data-split] { grid-template-columns: 1fr 1fr; width: min(308px, calc(100vw - 16px)); }
-  .panel[data-split] tape-jog { grid-column: 1 / -1; grid-row: 3; }
-  .panel[data-split] audio-fader, .panel[data-split] .state { grid-column: 1; }
-  .panel[data-split] .send:is(audio-fader,.state) { grid-column: 2; }
+.state {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  grid-row: 1;
+  font-size: var(--ui-detail);
+  min-height: 24px;
+  align-items: center;
+  font-weight: 650;
 }
+button.state::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+button.state[aria-expanded=true]::after { transform: translateY(1px) rotate(-135deg); }
+.state small { font-size: 10px; font-weight: 400; color: var(--ui-muted); }
+audio-fader { grid-row: 2; justify-self: center; width: min(82px, 100%); }
+audio-fader, .state { grid-column: 1; }
+.send { grid-column: 2; }
+audio-fader.send { --cap: #a9d8cc; }
+.stream:not([hidden]) {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  flex-wrap: wrap;
+  margin-top: 1px;
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+}
+.stream label { display: flex; align-items: center; gap: 6px; min-height: 30px; cursor: pointer; }
+.stream input { margin: 0; accent-color: var(--aqua); }
+meter { grid-column: 1 / -1; display: block; width: 100%; height: 10px; }
+meter[data-unknown] { visibility: hidden; }
+tape-jog { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: no-preference) {
   .panel:popover-open { animation: reveal-volume .15s ease-out; }
   @keyframes reveal-volume { from { opacity: .2; transform: translateY(-5px); } }
 }
-.panel[data-air] audio-fader {
-  grid-row: 1;
-  justify-self: center;
-  width: min(82px, 100%);
-}
-.panel[data-air] .state { grid-row: 2; }
-.panel[data-split] .send { grid-column: 3; }
-.panel[data-split] .state.send { color: var(--aqua); }
-.stream {
-  grid-column: 1 / -1;
-  border-top: var(--ui-stroke);
-  padding: 5px 6px 0;
-  font-size: var(--ui-label);
-}
-.stream label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
-.stream input { margin: 0; accent-color: var(--aqua); }
-.stream meter { display: block; width: 100%; height: 12px; }
-.stream meter[data-unknown] { visibility: hidden; }
 /* The scale of the fader is made for the dark Mixer. */
 @container style(--desk-style: light) {
   .panel {
     --fader-ink: var(--desk-face);
     --fader-line: color-mix(in srgb, var(--desk-face) 63%, transparent);
   }
-}
-.panel:popover-open {
-  display: grid;
-  gap: 5px;
-}
-.state {
-  text-align: center;
-  font-size: var(--ui-detail);
-  color: var(--ui-muted);
 }
 /* The fader sits over other controls, so its backing is always solid. */
 @supports (color: rgb(from red r g b)) {
