@@ -1,3 +1,4 @@
+import type { RackAudio } from '../sim/sound'
 import type { Settings } from '../sim/settings'
 import { RackConnection } from './rack-audio'
 import { SettingsPanel } from './fields'
@@ -12,5 +13,13 @@ export abstract class OutputDevice extends SettingsPanel {
   declare running?: boolean
   declare base?: Settings
   private readonly port = new RackConnection(this)
-  protected get audio() { return this.port.current }
+  // An isolated device can receive a live insert directly, including
+  // after it mounts. A normal rack follows its panel's selected bank.
+  private supplied: RackAudio | undefined
+  protected get audio() { return this.supplied ?? this.port.current }
+  protected set audio(value: RackAudio | undefined) {
+    if (value === this.supplied) return
+    this.supplied = value
+    this.requestUpdate()
+  }
 }

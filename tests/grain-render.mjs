@@ -437,18 +437,21 @@ export async function checkGrainPanel(page, mixer, read) {
   // Use a steady snapshot to exercise the UI without a running sound card.
   await mixer.evaluate((el) => {
     el.padEvents = []
-    const mockVoice = (event) => {
-      if(event.composedPath()[0]?.localName!=='grain-studio')return
-      el.removeEventListener('get-audio',mockVoice)
-      event.detail({
-      holdGrain: (pitch) => {
-        el.padEvents.push(pitch)
-        return () => el.padEvents.push('off')
-      },
-      grainMeter: () => ({ state: 'held', seconds: 0.75, peaks: new Float32Array(80).fill(0.12) }),
-      })
+    const mockVoice = event => {
+      if (event.composedPath()[0]?.localName !== 'grain-studio') return
+      // Supply the same per-rack reader a nested source receives in the app.
+      el.removeEventListener('get-rack-audio', mockVoice, true)
+      event.stopPropagation()
+      const voice = {
+        holdGrain: pitch => {
+          el.padEvents.push(pitch)
+          return () => el.padEvents.push('off')
+        },
+        grainMeter: () => ({ state: 'held', seconds: 0.75, peaks: new Float32Array(80).fill(0.12) }),
+      }
+      event.detail(() => voice)
     }
-    el.addEventListener('get-audio',mockVoice)
+    el.addEventListener('get-rack-audio', mockVoice, true)
   })
   await mixer.locator('mix-strip[track="Grains"] .owner').click()
   const study = async (name) => {

@@ -85,6 +85,7 @@ export abstract class MotionPad extends PadControl {
       (event.clientY - bounds.top) * this.canvas.clientHeight / bounds.height] as const
   }
   protected project(event: PointerEvent) {
+    if (!this.canvas.clientWidth || !this.canvas.clientHeight) return () => undefined
     const [x, y] = this.pointer(event)
     const move = this.drag(x, y, this.canvas.clientWidth, this.canvas.clientHeight)
     return (e: PointerEvent) => {
