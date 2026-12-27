@@ -48,9 +48,9 @@ export class SpeakerJog {
   private closed = false
   private running = false
   private level = 0
-  private behind = false
+  private latest: TapePosition | undefined
   // Neither wheel needs to stay open to keep the speaker badge accurate.
-  get delayed() { return this.behind }
+  get delayed() { return (this.latest?.behind ?? 0) >= .05 }
   private reversed = false
   private replayed = false
   private readonly listeners = new Set<(position: TapePosition) => void>()
@@ -87,7 +87,10 @@ export class SpeakerJog {
     this.report({ available: 0, behind: 0, speed: 1 })
   }
   move(action: JogMove) {
-    if (action.type === 'live' || action.type === 'sleep') this.behind = this.reversed = this.replayed = false
+    if (action.type === 'live' || action.type === 'sleep') {
+      this.latest = undefined
+      this.reversed = this.replayed = false
+    }
     this.node?.port.postMessage(action)
   }
   /** A listener can rewind under Volume, close it and return from SCRUBZ.
@@ -99,7 +102,7 @@ export class SpeakerJog {
     return heard
   }
   private report(position: TapePosition) {
-    this.behind = this.running && !this.closed && position.behind >= .05
+    this.latest = this.running && !this.closed ? position : undefined
     if (!this.running || !position.behind) this.reversed = this.replayed = false
     else if (position.speed < 0) this.reversed = true
     else if (this.reversed && position.behind >= 3 && position.speed === 1) this.replayed = true
@@ -110,6 +113,9 @@ export class SpeakerJog {
   watch(listener: (position: TapePosition) => void) {
     if (!this.listeners.size) this.node?.port.postMessage('watch')
     this.listeners.add(listener)
+    // A second window can open between worklet reports. Its first paint
+    // must show the same counter as the wheel that was just moved.
+    if (this.latest) listener(this.latest)
     return () => {
       if (this.listeners.delete(listener) && !this.listeners.size) this.node?.port.postMessage('hide')
     }
@@ -125,7 +131,7 @@ export class SpeakerJog {
   }
   close() {
     this.closed = true
-    this.behind = false
+    this.latest = undefined
     this.reversed = this.replayed = false
     const node = this.node
     if (!node) return

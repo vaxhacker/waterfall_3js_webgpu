@@ -182,6 +182,27 @@ async function monitor() {
   return { jog, report, messages: port.log }
 }
 
+test('a newly opened wheel gets the shared position before the next audio frame', async () => {
+  const { jog, report } = await monitor()
+  const positions = []
+  const show = () => jog.watch(pos => positions.push([pos.behind, pos.speed]))
+  const shutDesk = show()
+  report(5.6, -2)
+  const shutVolume = show()
+  assert.deepEqual(positions, [[5.6, -2], [5.6, -2]])
+  shutVolume()
+  report(6.2, 1)
+  shutDesk()
+  const shutAgain = show()
+  assert.deepEqual(positions.slice(2), [[6.2, 1], [6.2, 1]])
+  shutAgain()
+  jog.move({ type: 'live' })
+  const shutLive = show()
+  assert.equal(positions.length, 4, 'a return to live invalidates the replay time')
+  shutLive()
+  jog.close()
+})
+
 test('the speaker badge follows the head even when both views close before mute', async () => {
   const { jog, report, messages } = await monitor()
   const closeVolume = jog.watch(() => {})
@@ -217,7 +238,7 @@ test('one rewind survives a change of view and a tap counts only once', async ()
   report(4.5, .5)
   assert.equal(jog.returnLive(), true, 'the tap brakes before returning')
   assert.equal(jog.returnLive(), false)
-  assert.deepEqual(seen, [4, 2, 2.8, 4, 4.5, -4.5])
+  assert.deepEqual(seen, [4, 2, 2.8, 4, 4.5, -4.5, -4.5])
   report(5, -1)
   report(5, 1)
   jog.move({ type: 'sleep' })
