@@ -39,13 +39,13 @@ export async function checkSourceBindings(app) {
       host.style.display = 'none'
       select('Field', a)
       document.body.append(host)
-      const face = async (tag, deck) => {
+      const face = async (tag, deck, running = true) => {
         await host.updateComplete
         const view = standalone ? host : host.shadowRoot.querySelector('instrument-view')
         await view.updateComplete
         const child = view.shadowRoot.querySelector(tag)
         await child.updateComplete
-        if (child.scene !== deck || child.settings !== settings || child.base !== base || !child.running ||
+        if (child.scene !== deck || child.settings !== settings || child.base !== base || child.running !== running ||
           child.meterLevels !== deck.meterLevels || child.readTick !== deck.readTick || child.beatClock !== deck.readStep)
           throw Error('Wrong transport on ' + tag)
         if (tag === 'field-recorder') {
@@ -71,6 +71,21 @@ export async function checkSourceBindings(app) {
         event(pan, 'instrument-note')
         event(pan, 'clear-tail')
         const emitted = calls.splice(0)
+        // Keep the same mounted face through a pause and a listener mute.
+        // A queued press must neither start a voice nor sound a late note.
+        for (const gate of standalone ? ['playing', 'audible'] : ['paused', 'enabled']) {
+          host[gate] = gate === 'paused'
+          if (await face('pan-ford-studio', b, false) !== pan) throw Error('Lost the source on ' + gate)
+          calls.length = 0
+          event(pan, 'begin-voice')
+          event(pan, 'instrument-note')
+          if (calls.length) throw Error('Late note through ' + gate + ' on ' + host.localName)
+          host[gate] = gate !== 'paused'
+          await face('pan-ford-studio', b)
+        }
+        calls.length = 0
+        event(pan, 'instrument-note')
+        const resumed = calls.splice(0)
         select('PanFord', a)
         const other = await face('pan-ford-studio', a)
         calls.length = 0
@@ -80,7 +95,7 @@ export async function checkSourceBindings(app) {
         await face('chant-studio', a)
         calls.length = 0
         event(other, 'clear-tail')
-        return [...read, ...emitted, ...swapped, ...calls]
+        return [...read, ...emitted, ...resumed, ...swapped, ...calls]
       } finally {
         host.remove()
       }
@@ -89,6 +104,6 @@ export async function checkSourceBindings(app) {
   })
   for (const result of results) assert.deepEqual(result, [
     ['B', 'read', 'Chant'], ['B', 'read', 'PanFord'], ['B', 'start', 'PanFord'],
-    ['B', 'play', 'PanFord', 7, .6], ['B', 'stop'], ['A', 'play', 'PanFord', 7, .6],
+    ['B', 'play', 'PanFord', 7, .6], ['B', 'stop'], ['B', 'play', 'PanFord', 7, .6], ['A', 'play', 'PanFord', 7, .6],
   ])
 }
