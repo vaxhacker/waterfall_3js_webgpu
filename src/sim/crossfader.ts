@@ -69,6 +69,9 @@ export class Crossfader {
   /** The TOASTER takes over from the morph while this is set. */
   switcher?: Switcher
   holdBaseAudio = false
+  /** Only a move of the shared fader survives Cancel with sound off.
+   * A deck's own saved level can change just by moving across it. */
+  listenerLevel: number | undefined
   readBeat?: () => { tick: number; tempo: number }
   // The mix clock owns the armed move, even with both views closed.
   private waitSeconds = 0
@@ -245,11 +248,13 @@ export class Crossfader {
     this.listen({ quality, size, hdr })
   }
   listen(patch: ListenerPatch, otherLevel = patch.audioLevel) {
+    if (patch.audioLevel !== undefined || otherLevel !== undefined)
+      this.listenerLevel = patch.audioLevel === otherLevel ? patch.audioLevel : undefined
     for (const deck of [this.left, this.right]) {
       const { quality = deck.settings.quality, size = deck.settings.size, hdr = deck.settings.hdr } = patch
-      const audioLevel = (deck === this.active ? patch.audioLevel : otherLevel) ?? deck.settings.audioLevel
+      const level = deck === this.active ? patch.audioLevel : otherLevel
       for (const scene of deck.before ? [deck, deck.before] : [deck]) {
-        const old = scene.settings
+        const old = scene.settings, audioLevel = level ?? old.audioLevel
         if (old.quality !== quality || old.size !== size || old.hdr !== hdr || old.audioLevel !== audioLevel)
           scene.settings = carryFeedback(old, { ...old, quality, size, hdr, audioLevel })
       }
