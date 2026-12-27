@@ -1,3 +1,4 @@
+import { entryCode } from './entry-code'
 import { linkScenes } from './link-releases'
 import { brand } from '../brand'
 import { compactTour, parseTour, sameTour, tours, sceneIndex, type Tour } from './tours'
@@ -52,13 +53,7 @@ export function link(base: string, hash: string) {
   return url.href
 }
 
-// IDs derive from the stable catalog titles, so inserting a new reel or
-// reordering the browser cannot change which work a bookmark opens.
-export function entryCode(name: string) {
-  let n = 2166136261
-  for (let i = 0; i < name.length; i++) n = Math.imul(n ^ name.charCodeAt(i), 16777619)
-  return (n >>> 0).toString(36)
-}
+export { entryCode }
 export function presetURL(index: number, base = playSite) {
   const item = presets[index]
   if (!item) throw invalid()

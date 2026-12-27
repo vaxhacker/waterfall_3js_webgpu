@@ -169,9 +169,23 @@ test('personal Agate presets leave the shared clock alone even when a built-in s
   assert.ok(!('audioTempo' in patch || 'audioSwing' in patch))
 })
 
+test('the music starter keeps its shortcuts and respects saved folder edits', () => {
+  const music = m.collections(null).find(row => row.name === 'Electronigentsia')
+  assert.deepEqual(music.links.filter(row => row.preset), [{ app: 'agate', preset: 'Lunar dub' }])
+  const personal = [
+    { name: 'Night studio', links: music.links },
+    { name: 'Electronigentsia', links: [{ app: 'mixer' }] },
+  ]
+  const data = new Map([[m.collectionKey, JSON.stringify(personal)]])
+  const read = () => m.collections(m.readCollections({ getItem: key => data.get(key) ?? null }))
+  assert.deepEqual(read(), personal)
+  data.set(m.collectionKey, JSON.stringify(personal.slice(0, 1)))
+  assert.deepEqual(read(), personal.slice(0, 1))
+})
+
 test('personal folders resolve current presets and follow a rename or delete without copying settings', () => {
   const rows = m.collections(null)
-  assert.deepEqual(rows.map(row => row.name), ['Newbies', 'Chinstroking Electronigenssia', 'Glitchnerds', 'Waterfallheadz'])
+  assert.deepEqual(rows.map(row => row.name), ['Newbies', 'Electronigentsia', 'Glitchnerds', 'Waterfallheadz'])
   for (const folder of rows) for (const link of folder.links) {
     assert.ok(m.libraries.has(link.app))
     if (link.preset) assert.ok(m.target(link, m.appPresets.get(link.app)))
