@@ -1056,6 +1056,18 @@ test('Electronica pulses on the beat without widening the plunge or pumping the 
   }
 })
 
+test('tour playback resolves automatic macro targets without writing them into the cue', () => {
+  const settings = { ...preset(0), macroMap: [], routes: { macro1: 1 } }
+  const cue = { ...tours[0].cues[0], settings }
+  const original = JSON.stringify(cue)
+  const replay = cueSettings(cue, s)
+  assert.ok(replay.macroMap[0].targets.length)
+  assert.deepEqual(replay.macroMap, macros(settings))
+  assert.equal(JSON.stringify(cue), original)
+  const silent = { ...settings, routes: { flow: 1 } }
+  assert.deepEqual(cueSettings({ ...cue, settings: silent }, s).macroMap, [])
+})
+
 test('tour playback starts fresh LFOs and envelopes while keeping the saved controls and routes', () => {
   const saved = retune(
     s,
