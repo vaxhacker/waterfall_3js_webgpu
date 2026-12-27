@@ -2,7 +2,7 @@ import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { appIcon } from './app-activity'
 import { appDirectory, families, familyOf, type AppId } from './app-directory'
 import { acceptLink, appButton, dropLink, leaveLink, presetButton, previewLink } from './app-links'
-import { collectionKey, collections, target, type Collection } from './app-collections'
+import { collectionKey, collections, readCollections, target, type Collection } from './app-collections'
 import './app-folder-editor'
 import type { AppPreset } from './app-presets'
 import { emit } from './events'
@@ -71,7 +71,7 @@ export class AppFolders extends LitElement {
   constructor() {
     super()
     try {
-      this.raw = localStorage.getItem(collectionKey)
+      this.raw = readCollections(localStorage)
       this.personal = collections(this.raw)
     } catch {
       this.personal = collections(null)
@@ -185,7 +185,7 @@ export class AppFolders extends LitElement {
     if (draft) next[original ? next.indexOf(original) : next.length] = { name, links: draft.links }
     else if (original) next.splice(next.indexOf(original), 1)
     try {
-      if (localStorage.getItem(collectionKey) !== this.raw) {
+      if (readCollections(localStorage) !== this.raw) {
         this.message = 'Folders changed. Reopen Apps to refresh.'
         return
       }

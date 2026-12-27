@@ -171,7 +171,7 @@ test('personal Agate presets leave the shared clock alone even when a built-in s
 
 test('personal folders resolve current presets and follow a rename or delete without copying settings', () => {
   const rows = m.collections(null)
-  assert.deepEqual(rows.map(row => row.name), ['Newbies', 'Chinstroking Electronigenssia'])
+  assert.deepEqual(rows.map(row => row.name), ['Newbies', 'Chinstroking Electronigenssia', 'Glitchnerds', 'Waterfallheadz'])
   for (const folder of rows) for (const link of folder.links) {
     assert.ok(m.libraries.has(link.app))
     if (link.preset) assert.ok(m.target(link, m.appPresets.get(link.app)))
@@ -192,4 +192,17 @@ test('personal folders resolve current presets and follow a rename or delete wit
   }
   library.remove('Slower')
   assert.deepEqual(m.collections(data.get(m.collectionKey)), m.collections(null))
+})
+
+
+test('new starter folders preserve existing choices and stay deleted after an edit', () => {
+  const old = [{ name: 'My tools', links: [{ app: 'pour' }] }, { name: 'GlitchNerds', links: [{ app: 'lfo' }] }]
+  const data = new Map([['waterfallsim.app-folders.v1', JSON.stringify(old)]])
+  const storage = { getItem: key => data.get(key) ?? null }
+  const read = () => m.collections(m.readCollections(storage))
+  assert.deepEqual(read(), [...old, m.collections(null).find(row => row.name === 'Waterfallheadz')])
+  data.set(m.collectionKey, JSON.stringify(old))
+  assert.deepEqual(read(), old)
+  data.set(m.collectionKey, '[]')
+  assert.deepEqual(read(), [])
 })

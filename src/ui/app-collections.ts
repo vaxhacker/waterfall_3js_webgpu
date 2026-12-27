@@ -3,11 +3,29 @@ import type { AppPreset } from './app-presets'
 
 export type AppLink = { app: AppId; preset?: string; saved?: boolean }
 export interface Collection { name: string; links: AppLink[] }
-export const collectionKey = 'waterfallsim.app-folders.v1'
+const previousKey = 'waterfallsim.app-folders.v1'
+export const collectionKey = 'waterfallsim.app-folders.v2'
 export const nameLimit = 48
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>
 
 function apps(...ids: AppId[]): AppLink[] { return ids.map(app => ({ app })) }
+function themedFolders(): Collection[] {
+  return [
+    { name: 'Glitchnerds', links: [
+      ...apps('bash', 'videofx', 'demo', 'julia', 'textures', 'darkroom', 'philter', 'saver', 'sensor'),
+      { app: 'bash', preset: 'Packet rain' },
+      { app: 'videofx', preset: 'Hall of mirrors' },
+      { app: 'demo', preset: 'Fine raster' },
+    ] },
+    { name: 'Waterfallheadz', links: [
+      ...apps('designer', 'waterway', 'headworks', 'river', 'whitewater', 'foam', 'hydro', 'flood', 'falls'),
+      { app: 'designer', preset: 'Niagara' },
+      { app: 'whitewater', preset: 'Silver veil' },
+      { app: 'falls', preset: 'Ravine at dusk' },
+    ] },
+  ]
+}
+
 function starters(): Collection[] {
   return [
     { name: 'Newbies', links: apps('designer', 'boulder', 'forecast', 'drop', 'pour', 'speed', 'lens', 'campfire') },
@@ -15,7 +33,23 @@ function starters(): Collection[] {
       ...apps('agate', 'drums', 'synth', 'tekher', 'wf33', 'wf2080', 'grains', 'lfo', 'mixer'),
       { app: 'agate', preset: 'Lunar dub' },
     ] },
+    ...themedFolders(),
   ]
+}
+
+/** Only offer new starters to older libraries. Once saved, a rename or
+ * deletion is permanent. Leave an intentionally empty library empty. */
+export function readCollections(storage: StoragePort) {
+  const current = storage.getItem(collectionKey)
+  if (current !== null) return current
+  const previous = storage.getItem(previousKey)
+  if (previous === null) return null
+  const folders = collections(previous)
+  if (!folders.length) return previous
+  const names = new Set(folders.map(folder => folder.name.trim().toLowerCase()))
+  const additions = themedFolders().filter(folder => !names.has(folder.name.toLowerCase()))
+  folders.splice(2, 0, ...additions)
+  return JSON.stringify(folders)
 }
 
 export function collections(raw: string | null): Collection[] {
@@ -36,7 +70,7 @@ export function target(link: AppLink, bank?: readonly AppPreset[]) {
 
 /** Folder entries are references. Updating a saved preset updates every alias. */
 export function changeLinks(storage: StoragePort, app: AppId, from: string, to?: string) {
-  const raw = storage.getItem(collectionKey)
+  const raw = readCollections(storage)
   if (!raw) return
   const list = collections(raw)
   let changed = false

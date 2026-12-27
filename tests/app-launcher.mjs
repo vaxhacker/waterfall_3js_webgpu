@@ -885,7 +885,13 @@ export async function checkCustomFolders(root, page) {
   const state = () => root.evaluate(el => JSON.stringify(el.lab.settings))
   const before = await state()
   await trigger.click()
-  assert.deepEqual(await tree.locator('.personal > .folder span').allTextContents(), ['Newbies', 'Chinstroking Electronigenssia'])
+  assert.deepEqual(await tree.locator('.personal > .folder span').allTextContents(), ['Newbies', 'Chinstroking Electronigenssia', 'Glitchnerds', 'Waterfallheadz'])
+  for (const [folder, preset] of [['Glitchnerds', 'Packet rain'], ['Waterfallheadz', 'Niagara']]) {
+    await named(folder).click()
+    await tree.locator(`.pin[data-preset="${preset}"]`).waitFor()
+    await dialog.locator(`.pins [data-preset="${preset}"]`).waitFor()
+    await named(folder).click()
+  }
   await named('Newbies').click()
   await tree.locator('[data-leaf=drop]').dragTo(dialog.locator('app-shortcuts .app').first())
   assert.equal(await dialog.locator('app-shortcuts .app').first().getAttribute('title'), await tree.locator('[data-leaf=drop]').getAttribute('title'))
