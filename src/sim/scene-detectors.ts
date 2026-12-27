@@ -20,6 +20,21 @@ export function pictureTarget(key: string) {
   return !/^(?:macro\d|tempo$|chain|scene|sense|picture|(?:rate|depth|phase|division|attack|decay|sustain|hold|release)[ABCD]$)/.test(key)
 }
 
+// Leave 44–47 free for the parallel routing changes.
+export const forgeSensor = {
+  name: 'Forge', level: 48, trigger: 49, tip: 'Measure the decay of a hammer blow or catch each fresh contact at the anvil.',
+} as const
+
+export const flockSensor = {
+  name: 'Flock', level: 50, trigger: 51, tip: 'Follow birds near the centre of the gorge or trigger as one enters the crossing.',
+} as const
+export const depthSensor = {
+  name: 'Dive', level: 52, trigger: 53, tip: 'Measure immersion at the lens or trigger as it goes underwater.',
+} as const
+export const flowSensor = {
+  name: 'Flow', level: 54, trigger: 55, tip: 'Discharge reaching the pool, attenuated by distance from the falls.',
+} as const
+
 export const sceneSensors = [
   { name: 'Crest', level: 4, trigger: 11, tip: 'Water crossing the lip. Adjust At the lip to set its strength.' },
   { name: 'Impact', level: 5, trigger: 12, tip: 'Plunge pressure and individual contacts. The contact sensitivities and pickup radius apply.' },
@@ -32,6 +47,7 @@ export const sceneSensors = [
   { name: 'Branching', level: 26, trigger: 27, tip: 'Follow open forks or pluck a note when a side shoot opens. Try Rain bells in Growth & vines.' },
   { name: 'Pigment', level: 28, trigger: 29, tip: 'Follow the concentration of dye reaching the pool. Each rising arrival can fire a trigger.' },
   ...pictureSensors,
+  forgeSensor, flockSensor, depthSensor, flowSensor,
 ] as const
 export const firstSceneLane = sceneSensors[0].level
 export type SceneLane = (typeof sceneSensors)[number]['level' | 'trigger']

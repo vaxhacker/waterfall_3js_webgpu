@@ -1,3 +1,4 @@
+import { dive } from './collections/sensor-patches'
 import { shoot, dissolve, cascade } from './shoot'
 import { synthPresets } from './sequencer'
 import { morphRecipes } from './transition'
@@ -682,6 +683,7 @@ export const underCues: ReelCue[] = [
     ...keep(canyon, street, 48, 50),
     // A calm surface, and a slow school that keeps its distance. Stripes or
     // ripples that rush past the lens would flicker.
+    sensors: dive,
     patch: {
       ...sink,
       diveEase: 16,
@@ -717,6 +719,7 @@ export const underCues: ReelCue[] = [
     fadeBlur: 14,
     fadeOutEase: 1.35,
     fadeInEase: 0.9,
+    sensors: dive,
     patch: {
       ...sink,
       diveEase: 14,
@@ -749,6 +752,7 @@ export const underCues: ReelCue[] = [
     scene: 'Too Big to Notice Us',
     hold: 8,
     ...keep(moon, [-1.1, -0.6, 0.9], 47, 46, 30),
+    sensors: dive,
     patch: {
       ...sink,
       diveHeight: -5,
@@ -781,6 +785,7 @@ export const underCues: ReelCue[] = [
     out: 2,
     in: 2,
     ...morphRecipes.Glass,
+    sensors: dive,
     patch: {
       ...sink,
       diveCutoff: 1600,
@@ -806,6 +811,7 @@ export const underCues: ReelCue[] = [
     fadeBlur: 20,
     fadeOutEase: 0.8,
     fadeInEase: 0.7,
+    sensors: dive,
     patch: {
       ...sink,
       diveCutoff: 1600,
@@ -826,6 +832,7 @@ export const underCues: ReelCue[] = [
     scene: 'Air, With Morning in It',
     hold: 20,
     ...keep(jetty, jetty, 60, 62),
+    sensors: dive,
     patch: {
       ...sink,
       diveHeight: -1.4,

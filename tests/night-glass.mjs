@@ -61,7 +61,9 @@ async function checkBank(page, source, marsh) {
         audioRing1Voice: 3, audioRing2Voice: 6, audioRing1Level: 90, audioRing2Level: 90,
         audioRing1Pulses: 8, audioRing2Pulses: 8, audioRing1Steps: 8, audioRing2Steps: 8,
       }
-      studio.update(1, 1, scene, 0, areaResponse(scene), { at: 1, pan: 0, size: 1 })
+      scene.routes = { audioHammerStrike: 1 }
+      studio.update(1, 1, scene, 0, areaResponse(scene))
+      studio.update(1, 1, { ...scene, audioHammerStrike: 100 }, .01, areaResponse(scene))
       await studio.ready
       for (let i = 1; i < 80; i++) studio.schedule(i * .05)
       const output = await ctx.startRendering()

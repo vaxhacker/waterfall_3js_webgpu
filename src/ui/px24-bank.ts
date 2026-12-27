@@ -5,7 +5,7 @@ import type { PresetPainter, StripPreset } from './preset-strip'
 const starter = initialPattern()
 export const bank = px24Presets.map<StripPreset>(program => ({
   name: program.name,
-  patch: { px24: { ...starter, division: program.division, swing: program.swing, lanes: program.lanes } },
+  patch: { px24: { ...starter, division: program.division, lanes: program.lanes } },
   matches: s => matchesProgram(s.px24 ?? starter, program),
 }))
 
@@ -18,7 +18,7 @@ export const printPattern: PresetPainter = (canvas, patch) => {
   ctx.fillRect(0, 0, width, height)
   const band = (height - 8) / patch.px24.lanes.length
   for (const [i, lane] of patch.px24.lanes.entries()) {
-    ctx.fillStyle = lane.key.startsWith('audio') ? '#ffc369' : '#8be5db'
+    ctx.fillStyle = lane.key.startsWith('audio') ? '#e8c687' : '#b9cec0'
     const pitch = (width - 12) / lane.values.length
     for (let j = 0; j < lane.length; j++) {
       const h = 3 + (band - 6) * lane.values[j]! / 100

@@ -1,3 +1,4 @@
+import { dive } from './collections/sensor-patches'
 import type { ReelCue, ReelScene } from './reels'
 import { reverbPresets } from './reverb-design'
 import { synthPresets } from './sequencer'
@@ -691,7 +692,8 @@ export const scenes = [gold, drain, ember, down, jellies, morning]
 const move = (target: ShotMove['target'], change: Partial<ShotMove>): ShotMove => ({
   target, strength: 0, across: 0, push: 0, yaw: 0, tilt: 0, ease: 100, start: 0, finish: 100, ...change,
 })
-const shoots = (scene: ReelScene, leave: SlideOptions, shot: ShotMove, patch?: Partial<Settings>): ReelCue => ({
+const shoots = (scene: ReelScene, leave: SlideOptions, shot: ShotMove, patch?: Partial<Settings>, sensors?: ReelCue['sensors']): ReelCue => ({
+  ...(sensors && { sensors }),
   scene: scene.name, ...leave, shot, ...(patch && { patch }),
 })
 
@@ -762,7 +764,7 @@ export const cues: ReelCue[] = [
       ...under, diveEase: 3, diveHeight: -5, frameRadius: 5, frameX: -0.5, frameY: 7, frameZ: 4, framePitch: 5,
       fov: 76, elevation: 60, sunRadius: 5, swimDepth: 1.2, ...deep, schoolSpread: 2, schoolZ: 3.4, animalSize: 1.3,
       planetType: 'Neptune', rings: 0.8,
-    }),
+    }, dive),
 
   // It was behind something all along.
   shoots(morning, dissolve(5 * bar, 2 * bar), move('View', { push: 14, yaw: 6 }), {

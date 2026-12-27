@@ -15,12 +15,12 @@ A pad plays a tuned roll immediately, then repeats on the burst grid. The number
 
 ## Four starting points
 
-Each study sets the water layers, grains, tempo, root and some shared effects. It leaves the master level, strip settings, other instruments and existing modulation routes in your hands. The matching button under **Grain links** adds three routes where the pink sidechain controls are free. You can mix studies and link sets.
+Each study sets only the grain sound and pattern. It leaves tempo, root pitch, master level, strip settings, other instruments and existing modulation routes in your hands. The matching button under **Grain links** adds three routes where the pink sidechain controls are free. You can mix studies and link sets.
 
 | Study | Try this by ear | Picture and sound link |
 | --- | --- | --- |
 | **Silt choir** | Hear the soft lower octave under the five-sixteenth calls. Raise **Burst mix** to separate the call from the overlapping grains. | **Breathe mist** opens mist on the call and lifts light shafts with pitch. Crest flow scans the slice. |
-| **Switchback** | Reversed triplets cross a fifteen-step figure at 137 BPM. Count four beats against it. The first burst arrives one sixteenth earlier in each bar. | **Skip spray** throws spray on attacks and brightens it on high notes. Impacts pull the playhead back. |
+| **Switchback** | Reversed triplets cross a fifteen-step figure at the current tempo. Count four beats against it. The first burst arrives one sixteenth earlier in each bar. | **Skip spray** throws spray on attacks and brightens it on high notes. Impacts pull the playhead back. |
 | **Flood bells** | A two-bar melody rings through narrow bands of water. Lower **Grain Q** to hear more of the original wash. | **Light the lip** puts attacks on the crest and pitches in the pool. Spray widens grain scatter. |
 | **Frost tape** | A reversed swell rises through a held cloud. Slide **Sample position** slowly, then shorten **Capture history** to repeat only the end. | **Rings on ice** sends ripples on bursts and lifts bloom with pitch. Impact energy scans the held water. |
 
@@ -38,7 +38,7 @@ Open **Window & bursts**. **Grain plateau** holds the middle at full strength. *
 
 **Tuned grains** sets the percentage of slices that pass through a narrow band. The cloud picks harmonics of **Voices → Root pitch**. Bursts and pads follow a melody around four times that root frequency. At 110 Hz, zero transpose and no added interval, the resonator sits at 440 Hz. Try longer grains with a high **Grain Q** to let the ringing develop.
 
-**Burst mix** moves between a free cloud controlled by **Grains per second** and pitched figures on the existing straight sixteenth clock. **Rhythm → Audio tempo** changes the shared pace. **Steps per burst** counts sixteenths between figure steps. At 120 BPM, four steps give half a second. **Grains per burst** divides the opening sixteenth into one, two or three attacks, each 70% as strong as the last. Dashes in the pitch row mark rests.
+**Burst mix** moves between a free cloud controlled by **Grains per second** and pitched figures on the existing straight sixteenth clock. **Орбита → Audio tempo** changes the shared pace. **Steps per burst** counts sixteenths between figure steps. At 120 BPM, four steps give half a second. **Grains per burst** divides the opening sixteenth into one, two or three attacks, each 70% as strong as the last. Dashes in the pitch row mark rests.
 
 ## Play the picture
 

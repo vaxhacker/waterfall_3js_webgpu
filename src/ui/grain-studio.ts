@@ -143,7 +143,7 @@ export class GrainStudio extends InstrumentPanel {
     return html`<section class="rack" aria-label="Grains">
       <header>
         <h2 aria-label="Grains">${plate}</h2>
-        <span class="scope">Sets Grains, Falls, recording level, tempo, root and effects.</span>
+        <span class="scope">Sets the grain sound and pattern.</span>
         <preset-picker .scene=${this.scene} instant compact subject="Live waterfall studies" .settings=${this.own} .bank=${appBanks.grains}></preset-picker>
       </header>
       <div class="monitor">

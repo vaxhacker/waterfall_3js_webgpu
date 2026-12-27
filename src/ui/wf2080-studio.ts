@@ -4,7 +4,6 @@ import type { WfReading } from '../sim/wf2080'
 import { barsOf, soundOf, wf2080, wfLayerKeys, wfSounds, type Wf2080Key } from '../sim/wf2080-design'
 import { inMood } from '../sim/mood-design'
 import { logarithmicDial } from '../sim/dials'
-import { openStrip } from './open-strip'
 import { controls, type Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import './company-seal'
@@ -84,7 +83,6 @@ export class Wf2080Studio extends InstrumentPanel {
     this.phone = false
     this.heard = ''
     this.waking = false
-    this.addEventListener('tune', event => this.switchOn((event as CustomEvent<Partial<Settings>>).detail, 'audioWf2080', 'audioMixWf2080Mute'))
     new VisibleMeter(this, 120, () => !!(this.running && this.settings.audioWf2080), () => { this.heard = this.report() })
   }
   override disconnectedCallback() {
@@ -138,20 +136,19 @@ export class Wf2080Studio extends InstrumentPanel {
   private press(index: number, clicks: number) {
     // The browser can recognize a double click even if a long paint delayed its delivery.
     if (clicks > 1) return
-    const s = this.settings, on = !this.blocked && s.audioWf2080 > 0
+    const s = this.settings, on = (this.running || this.waking) && s.audioWf2080 > 0
     this.mapped = 'audioWf2080Sound'
     if (on && Math.round(s.audioWf2080Sound) === index) {
       // Keep the short guard for two independent taps as well.
       if (performance.now() - this.startedAt > 600) {
-        this.tune({ ...this.switchOff('audioWf2080', 'audioMixWf2080Mute'), audioMixWf2080Solo: 0 })
+        this.tune(this.switchOff('audioWf2080'))
       }
       return
     }
     this.startedAt = performance.now()
     this.tune({
       audioWf2080Sound: index,
-      ...this.bringBack('audioWf2080', 'audioMixWf2080Mute', wfSounds[index]!.name),
-      ...openStrip(s, 'Wf2080'),
+      ...this.bringBack('audioWf2080', wfSounds[index]!.name),
     })
     if (this.running || this.waking) return
     this.waking = true

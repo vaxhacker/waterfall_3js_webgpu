@@ -137,7 +137,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     // Sound programs and balances affect different fields, so both can
     // match at once. Keep the choice just applied visible until it diverges.
     const recent = this.applied && this.items.find((item) => item.name === this.applied)
-    const current = recent && matches(recent) ? recent : this.items.find((item) => !item.partial && matches(item))
+    const current = recent && matches(recent) ? recent : this.saved?.find(matches) ?? this.items.find((item) => !item.partial && matches(item))
     const proposal = this.pending ? this.items.find((item) => item.name === this.pending) : undefined
     const chosen = proposal ?? current
     const ready = proposal && !matches(proposal) ? proposal : undefined

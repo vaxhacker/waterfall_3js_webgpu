@@ -6,6 +6,7 @@ import { rackControls, videoDefaults } from './video-rack'
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
 import { once } from './once'
+import { scorePerformance } from './collections/sensor-patches'
 import { performances } from './collections'
 import { suspension } from './suspended'
 import { sanctuaryOpening } from './studio-materials'
@@ -2852,7 +2853,7 @@ sources.push(
 )
 export const presets = sources.map((source) => {
   const { name, description, tags } = source
-  const options = once(() => performances[name] ? { ...source.options, ...performances[name] } : source.options)
+  const options = once(() => scorePerformance(name, performances[name] ? { ...source.options, ...performances[name] } : source.options))
   return {
     name,
     description,

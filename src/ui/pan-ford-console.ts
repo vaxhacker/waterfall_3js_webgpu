@@ -12,9 +12,7 @@ interface StepCell { kind: 'step'; key: Parameter; options: readonly string[] }
 interface StrikeCell { kind: 'strike'; key: 'audioPanFordStrike' }
 /** Ends every echo that still rings. */
 interface StopCell { kind: 'stop' }
-/** Mute and Solo share one place. */
-interface LampsCell { kind: 'lamps'; lamps: readonly { key: Parameter; hint: string }[] }
-export type Cell = KnobCell | KeysCell | StepCell | StrikeCell | StopCell | LampsCell
+export type Cell = KnobCell | KeysCell | StepCell | StrikeCell | StopCell | { kind: 'clock' }
 
 const big = (key: Parameter): Cell => ({ kind: 'knob', key, big: true })
 const knob = (key: Parameter, hint?: string): Cell => ({ kind: 'knob', key, ...(hint ? { hint } : {}) })
@@ -25,7 +23,7 @@ export const groups: readonly { name: string; cells: readonly Cell[] }[] = [
   { name: 'Notes', cells: [
     big('audioPanFordRoot'),
     knob('audioPanFordBars'), knob('audioPanFordNotes'),
-    { kind: 'step', key: 'audioPanFordInterval', options: figures.map(({ name }) => name) }, knob('audioTempo', 'Play the loop slower or faster. Everything in the scene that keeps time follows.'),
+    { kind: 'step', key: 'audioPanFordInterval', options: figures.map(({ name }) => name) }, { kind: 'clock' },
     knob('audioPanFordEntry'), { kind: 'strike', key: 'audioPanFordStrike' },
     knob('audioPanFordRest'), knob('audioPanFordLate'),
   ] },
@@ -40,22 +38,13 @@ export const groups: readonly { name: string; cells: readonly Cell[] }[] = [
   ] },
   { name: 'Output', cells: [
     big('audioPanFord'),
-    knob('audioMixPanFordDry', 'Set the level of the bass in the whole mix, after its effects. The echo follows.'),
-    { kind: 'lamps', lamps: [
-      { key: 'audioMixPanFordMute', hint: 'Silence PAN•FORD.' }, { key: 'audioMixPanFordSolo', hint: 'Hear only PAN•FORD.' },
-    ] },
-    knob('audioMixPanFordTapeA', 'Feed the bass into the shared echo, Return A in the Mixer. −60 dB sends nothing.'),
-    knob('audioMixPanFordTapeB', 'Feed the bass into the shared reverb, Return B in the Mixer. −60 dB sends nothing.'),
   ] },
+
 ]
 
-const short: Partial<Record<Parameter, string>> = {
-  audioTempo: 'Tempo', audioMixPanFordDry: 'Fader', audioMixPanFordTapeA: 'Send A', audioMixPanFordTapeB: 'Send B',
-  audioMixPanFordMute: 'Mute', audioMixPanFordSolo: 'Solo',
-}
 /** The name of a setting without the words its group already says. */
 export function nameOf(key: Parameter) {
-  const name = short[key] ?? controls[key][0].replace(/^PAN•FORD (echo )?/, '')
+  const name = controls[key][0].replace(/^PAN•FORD (echo )?/, '')
   return name[0]!.toUpperCase() + name.slice(1)
 }
 

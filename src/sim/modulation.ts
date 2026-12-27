@@ -1,4 +1,4 @@
-import { applyPattern, retimePattern } from './px24'
+import { applyPattern } from './px24'
 import { playOctopus } from './octopus'
 import { modulationClocks as internal } from './setting-options'
 import { controlOwner } from './control-owner'
@@ -369,8 +369,8 @@ function sample(
   apply(base, out, direct, signals, input, t, step, linked, out)
   keepHeld()
   if (base.px24?.on) {
-    const tick = base.px24.sync && typeof input !== 'number' ? step ?? input.readTick?.(base) : undefined
-    applyPattern(base.px24, base.audioTempo, t, out, tick)
+    const tick = typeof input !== 'number' ? step ?? input.readTick?.(base) : undefined
+    applyPattern(base.px24, base, t, out, tick)
     keepHeld()
   }
   if (slideHolds('lip', base)) out.lip = base.lip
@@ -413,7 +413,6 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
       : next.lfoClock.triggers[i]!,
   )
   next.macroMap = routedMacros(next)
-  retimePattern(base, next, t)
   next.lfoClock = { ...clock, triggers }
   // In a mix the sound of the scene is in another phase, and stays in it.
   const { sound, ahead } = runs.get(controlOwner(base)) ?? {}

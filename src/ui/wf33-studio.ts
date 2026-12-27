@@ -10,12 +10,10 @@ import {
 import { wf33Blend, wf33Way } from '../sim/wf33-path'
 import { wf33Drawing } from '../sim/wf33-tables'
 import { emit } from './events'
-import type { Settings } from '../sim/settings'
 import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import './maker-mark'
 import { stripStatus } from './monitor-status'
-import { openStrip } from './open-strip'
 import { displayValue } from './parameter-help'
 import './precise-value'
 import styles from './styles/wf33.css'
@@ -89,7 +87,6 @@ export class Wf33Studio extends InstrumentPanel {
 
   constructor() {
     super()
-    this.addEventListener('tune', event => this.switchOn((event as CustomEvent<Partial<Settings>>).detail, 'audioWf33', 'audioMixWf33Mute'))
     this.waking = false
     new VisibleMeter(this, 33, () => !!this.running && this.settings.audioWf33 > 0, () => {
       const voice = this.readVoice?.() as Wf33Reading | undefined
@@ -126,17 +123,16 @@ export class Wf33Studio extends InstrumentPanel {
     // The browser can recognize a double click even if a long paint delayed its delivery.
     if (clicks > 1) return
     const s = this.settings
-    if (!this.blocked && s.audioWf33 && wf33SoundAt(s) === index) {
+    if ((this.running || this.waking) && s.audioWf33 && wf33SoundAt(s) === index) {
       // Keep the short guard for two independent taps as well.
       if (performance.now() - this.startedAt < 600) return
-      this.tune({ ...this.switchOff('audioWf33', 'audioMixWf33Mute'), audioMixWf33Solo: 0 })
+      this.tune(this.switchOff('audioWf33'))
       return
     }
     this.startedAt = performance.now()
     this.editOwn({
       audioWf33Sound: index,
-      ...this.bringBack('audioWf33', 'audioMixWf33Mute', wf33Sounds[index]!.name),
-      ...openStrip(s, 'Wf33'),
+      ...this.bringBack('audioWf33', wf33Sounds[index]!.name),
     })
     if (this.running || this.waking) return
     this.waking = true

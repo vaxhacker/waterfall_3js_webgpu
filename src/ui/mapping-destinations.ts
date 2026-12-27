@@ -12,10 +12,10 @@ import { findSettings, known } from './setting-finder'
 import { settingTags } from './setting-tags'
 import type { Request } from '../sim/input-source'
 
-export function unavailable(s: Settings, key: Parameter, lane: number) {
+export function unavailable(s: Settings, key: Parameter, lane?: number) {
   if (!assignable(key)) return key === 'rackWire' || key === 'rackVoice' ? 'Preset' : 'Rebuilds terrain'
   if (slideHolds(key,s) || slideIdles(key,s)) return 'Held by rock'
-  if (isPictureLane(lane) && !pictureTarget(key)) return 'No picture input'
+  if (lane !== undefined && isPictureLane(lane) && !pictureTarget(key)) return 'No picture input'
   const missing = inactiveSetting(s,key)
   if (missing) return missing === 'insert' ? 'Effect absent' : 'Empty macro'
   return settingEntry(key,s).hint
@@ -27,19 +27,34 @@ const numeric = (key: string): key is Parameter => Object.hasOwn(controls,key)
 /** Only build a directory when the menu opens. Search shares Explorer's
  * ranking, aliases, scene-specific macro names and personal tags. */
 export function destinations(s: Settings, lane: number, mode: Request | undefined, select: (key: Parameter) => boolean) {
+  return destinationList(s, {
+    blocked: key => unavailable(s, key, lane),
+    source: key => (s.routes[key] ?? 0) & 16 ? signalName(s.chainLanes[key] ?? 0, mode) : undefined,
+    select,
+  })
+}
+
+export interface DestinationList {
+  blocked: (key: Parameter) => string | undefined
+  source: (key: Parameter) => string | undefined
+  select: (key: Parameter) => boolean
+  quick?: readonly Parameter[]
+}
+
+export function destinationList(s: Settings, { blocked, source, select, quick }: DestinationList) {
   const reasons = new Map<Parameter,string | undefined>()
   const reason = (key: Parameter) => {
-    if (!reasons.has(key)) reasons.set(key,unavailable(s,key,lane))
+    if (!reasons.has(key)) reasons.set(key,blocked(key))
     return reasons.get(key)
   }
   const entries = new Map<Parameter,RouteChoice>()
   const choice = (key: Parameter) => {
     let item = entries.get(key)
     if (!item) {
-      const connected = !!((s.routes[key] ?? 0) & 16)
+      const connection = source(key)
       item = {
-        label:targetLabel(s,key), path:pathFor(key,s).replace(/^Apps › /,''), connected,
-        value:connected ? signalName(s.chainLanes[key] ?? 0,mode) : display(key,s[key]),
+        label:targetLabel(s,key), path:pathFor(key,s).replace(/^Apps › /,''), connected: !!connection,
+        value:connection ?? display(key,s[key]),
         blocked:reason(key),
         choose:() => {
           if (select(key)) recent.splice(0,recent.length,...[...new Set([key,...recent])].slice(0,5))
@@ -77,12 +92,12 @@ export function destinations(s: Settings, lane: number, mode: Request | undefine
       return (matches.length ? matches : found).map(choice)
     }
     const groups: RouteChoice[] = []
-    const add = (group: string, fields: Parameter[]) => {
+    const add = (group: string, fields: readonly Parameter[]) => {
       for (const key of fields.filter(allowed).slice(0,5)) groups.push({...choice(key),group})
     }
     add('Favorites',favorites)
     add('Recent',recent.filter(key => !favorites.includes(key)))
-    if (!groups.length) add('Quick picks',['spray','mist','flow','bloom','audioSynthTone'])
+    if (!groups.length) add('Quick picks',quick ?? ['spray','mist','flow','bloom','audioSynthTone'])
     const directory = browse(keys.filter(allowed))
     if (directory[0]) directory[0].group = 'Browse by section'
     return [...groups,...directory]

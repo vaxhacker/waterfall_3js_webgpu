@@ -1,18 +1,12 @@
 import { afterFade, audioNodes } from './audio-nodes'
-import type { DiveTrack } from './dive'
-import type { Settings } from './settings'
+import type { SoundScene } from './soundscape'
 
 export type DiveAudio = { mix: number, cutoff: number }
 
-/** Follow the *rendered* ear, including local swells, floor clearance and
- * the entry move. No audio context is created or resumed by diving. */
-export function diveAudio(s: Settings, ear: Pick<DiveTrack, 'active' | 'immersion' | 'depth'>): DiveAudio | undefined {
-  if (!s.diveEnabled || !ear.active || !ear.immersion || !s.diveMuffle) return
-  const depth = Math.min(1, Math.max(0, ear.depth / .75))
-  return {
-    mix: ear.immersion * s.diveMuffle * .01 * (.68 + .32 * depth),
-    cutoff: s.diveCutoff,
-  }
+/** Read only the authored or routed signal. The camera has no audio path. */
+export function diveAudio(s: SoundScene): DiveAudio | undefined {
+  if (!s.audioDiveInput || !s.diveMuffle || !s.diveCutoff) return
+  return { mix: s.audioDiveInput * s.diveMuffle * .0001, cutoff: s.diveCutoff }
 }
 
 // One pair of ears for a blended shot. A dry cue contributes no cutoff.

@@ -116,7 +116,7 @@ test('Beamz keeps the old inspector names, lamp prefixes and new direct labels s
   }
 })
 
-test('Waterline aliases and all camera, lens and sound adjustments resolve to the Dive page in GR1PH4ND', () => {
+test('Waterline camera controls resolve to GR1PH4ND and underwater sound controls to Sens0R', () => {
   for (const [query,key] of [
     ['underwater camera','diveEnabled'], ['dive','diveEnabled'], ['scrub height','diveHeight'],
     ['dive duration','diveEase'], ['repeat dive','diveLoop'], ['surface travel','diveTravel'],
@@ -124,7 +124,7 @@ test('Waterline aliases and all camera, lens and sound adjustments resolve to th
     ['drip drying','diveDry'], ['underwater muffle','diveMuffle'], ['underwater lowpass','diveCutoff'],
   ]) {
     assert.equal(searchSettings(query)[0],key,query)
-    assert.deepEqual(searchPaths(key),['Apps › GR1PH4ND'])
+    assert.deepEqual(searchPaths(key),[key === 'diveMuffle' || key === 'diveCutoff' ? 'Apps › Sens0R' : 'Apps › GR1PH4ND'])
   }
 })
 

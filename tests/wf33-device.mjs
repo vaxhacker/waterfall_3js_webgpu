@@ -39,7 +39,7 @@ export async function checkWf33(page) {
     await key('Engine').dispatchEvent('click', { detail: 2 })
     assert.deepEqual(await tuned(), [], 'a delayed second click still belongs to the first press')
     await key('Engine').click()
-    assert.deepEqual(await tuned(), [{ audioWf33: 0, audioMixWf33Solo: 0 }])
+    assert.deepEqual(await tuned(), [{ audioWf33: 0 }])
     assert.equal(await key('Engine').getAttribute('aria-pressed'), 'false')
 
     // The physical grip is above its pivot. Touching it cannot jump the

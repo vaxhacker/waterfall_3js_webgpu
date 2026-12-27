@@ -1,13 +1,12 @@
-:host { display: block; min-width: 0; user-select: none; }
-.bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 100%; }
-.bars { background: #151818; touch-action: none; cursor: crosshair; }
+:host { display: block; container-type: inline-size; box-sizing: border-box; padding-top: 22px; min-width: 0; user-select: none; }
+.bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 100%; background: #151818; touch-action: none; cursor: crosshair; }
 .bars > div {
   position: relative;
   border-left: 1px solid #181919;
-  background: repeating-linear-gradient(0deg, #ffffff0d 0 1px, transparent 1px 25%) #292c2c;
+  background: repeating-linear-gradient(0deg, #ffffff0d 0 1px, transparent 1px 25%) #282926;
 }
 .bars > div:nth-child(8n + 1), .bars > div:nth-child(8n + 2),
-.bars > div:nth-child(8n + 3), .bars > div:nth-child(8n + 4) { background-color: #353838; }
+.bars > div:nth-child(8n + 3), .bars > div:nth-child(8n + 4) { background-color: #383834; }
 .bars > div:nth-child(4n + 1) { border-left-color: #737574; }
 .bars i {
   pointer-events: none;
@@ -31,87 +30,22 @@
 .bars > div:focus-visible { background: #004c86; }
 .bars > div:focus-visible i { background: #ffdf75; }
 
-.scale { display: none; }
-:host([dials]) { container: row / inline-size; }
-:host([dials]) .bars { background: transparent; }
-:host([dials]) .bars > div {
-  display: grid;
-  grid-template-rows: 15px 1fr;
-  place-items: center;
-  padding-block: 4px 6px;
-  border: 0;
-  background: none;
-}
-:host([dials]) .bars > div:nth-child(4n + 1):not(:first-child) {
-  background: linear-gradient(#434141 0 0) left top / 1px 7px no-repeat;
-}
-:host([dials]) .bars i { display: none; }
-:host([dials]) .scale {
-  display: grid;
-  place-items: center;
-  position: relative;
-  width: min(94%, 46px);
-  aspect-ratio: 1;
-}
-.scale::before {
+.bars > div::before {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background:
-    radial-gradient(closest-side, transparent 82%, #1e1924 83% 87%, transparent 89%),
-    repeating-conic-gradient(from -142deg, #1e1924 0 4deg, transparent 5deg 28deg);
-  mask: conic-gradient(from -143deg, black 0 286deg, transparent 286deg),
-    radial-gradient(closest-side, transparent 80%, black 81%);
-  mask-composite: intersect;
-}
-.dial-face { width: 74%; }
-:host([dials]) .bars > div::before {
-  content: '';
-  width: clamp(6px, 1.2cqi, 10px);
+  width: clamp(7px, 2cqi, 12px);
   aspect-ratio: 1;
+  top: -16px;
+  left: 50%;
+  transform: translate(-50%, -25%);
   border-radius: 50%;
-  background: radial-gradient(circle at 33% 28%, #ffc5a9, #893828 24%, #47150d 70%);
-  box-shadow: 0 0 0 1px #4c3633, 0 1px 1px 1px #fffc;
+  background: var(--lens);
+  box-shadow: var(--raised);
+  pointer-events: none;
 }
-:host([dials]) .bars > div[data-head]::before {
-  background: radial-gradient(circle at 40% 37%, #fff9d4, #ff461a 44%, #ea0d00);
-  box-shadow: 0 0 0 1px #9a2514, 0 0 5px 2px #ff3200c9, 0 0 10px 4px #ff370047;
-}
-:host([dials]) .bars :is([data-edit], :hover)::after {
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1px #27262a;
-}
-:host([dials]) .bars > div:focus-visible { background-color: #004c86; color: white; border-radius: 4px; }
+.bars > div[data-head]::before { background: var(--lit); box-shadow: var(--glow); }
 @media (forced-colors: active) {
   .bars > div:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
-}
-/* Below 16px per step, move the caps up and down like faders. */
-@container row (width < 384px) {
-  :host([dials]) .bars > div { position: relative; }
-  :host([dials]) .bars i {
-    display: block;
-    inset: auto 0 0;
-    background: transparent;
-    box-shadow: none;
-    height: calc(6px + var(--level) * (100% - 28px));
-    z-index: 1;
-  }
-  :host([dials]) .bars i::before {
-    content: '';
-    position: absolute;
-    inset: -3px 10% auto;
-    height: 6px;
-    border-radius: 1px;
-    background: linear-gradient(#666, #161618 42%, white 43% 57%, #151519 58%);
-    box-shadow: 0 1px 2px #111a;
-  }
-  :host([dials]) .scale {
-    width: 2px;
-    height: 100%;
-    background: #555;
-    box-shadow: 1px 0 #fff;
-    border-radius: 0;
-  }
-  .scale::before, .dial-face { display: none; }
+  .bars i { background: ButtonText; }
+  .bars > div[data-head]::before { background: Highlight; forced-color-adjust: none; }
 }

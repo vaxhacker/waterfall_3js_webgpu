@@ -9,8 +9,8 @@ async function renderBells(page) {
   try {
     const takes = await page.evaluate(async () => {
       const { defaults, createStudio } = window.model
-      const strike = { at: 0, pan: 1, size: 1.5 }
-      const render = async (patch, impact, seconds = .25) => {
+      const strike = true
+      const render = async (patch, mapped, seconds = .25) => {
         const hz = 32000
         const ctx = new OfflineAudioContext(2, seconds * hz, hz)
         const deck = createStudio(ctx)
@@ -19,7 +19,9 @@ async function renderBells(page) {
           audioTapeBLevel: -60, audioResponse: 0, audioField: 0, audioDrops: 0, ...patch,
         }
         try {
-          deck.update(17, 0, s, 0, undefined, impact)
+          if (mapped) s.routes = { audioHammerStrike: 1 }
+          deck.update(17, 0, s, 0)
+          if (mapped) deck.update(17, 0, { ...s, audioHammerStrike: 100 }, .01)
           await deck.ready
           for (let t = .04; t < seconds; t += .04) deck.schedule(t)
           deck.meterLevels('Bells')
@@ -244,8 +246,8 @@ export async function checkBells(page) {
       [{ audioMixFallsSolo: 0, audioMixBellsDry: -60 }, /Dry off · via B/],
       [{ audioMixBellsTapeB: -60 }, /Dry and sends off/],
       [{ audioMixBellsDry: -8, audioBells: 0 }, /Raise Glass bells/],
-      [{ audioHammer: 52 }, /Water forge/], [{ oreForge: 1 }, /Tide wheel/],
-      [{ tideWheel: 1, tideDrive: 0 }, /Wheel speed/], [{ tideDrive: -4 }, /Audio running/],
+      [{ audioHammer: 52 }, /Map Strike/], [{ oreForge: 1, tideWheel: 1, tideDrive: -4 }, /Map Strike/],
+      [{ routes: { audioHammerStrike: 1 } }, /Audio running/],
       [{ audioLevel: 0 }, /Master/],
     ]) {
       await patch(data)
@@ -260,7 +262,7 @@ export async function checkBells(page) {
     await layout(host)
     await host.evaluate(el => { el.running = false })
     await host.getByRole('meter', { name: 'Bells dry right peak' }).and(host.locator('[aria-valuetext="Silent"]')).waitFor()
-    console.log('Belfry gestures, forge prerequisites, dry meter and 245–940px layouts passed')
+    console.log('Belfry gestures, strike mapping, dry meter and 245–940px layouts passed')
   } finally {
     await host.evaluate(el => el.remove())
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })

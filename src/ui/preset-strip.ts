@@ -78,7 +78,7 @@ export class PresetStrip extends LitElement {
   }
   protected override render() {
     const { rail, more } = this
-    const turn = (way: -1 | 1) => rail ? html`<button type="button" class="turn" aria-label=${way < 0 ? 'Earlier presets' : 'More presets'}
+    const turn = (way: -1 | 1) => rail ? html`<button type="button" class="turn" part="turn" aria-label=${way < 0 ? 'Earlier presets' : 'More presets'}
       ?disabled=${!more[way < 0 ? 0 : 1]} @click=${() => this.turn(way)}>${icon(way < 0 ? 'left' : 'right', 16)}</button>` : nothing
     return html`${turn(-1)}<div role="group" aria-label=${this.label} @scroll=${this.measure}>${this.presets.map(preset => html`<button type="button"
       aria-label=${`${preset.name} preset`} aria-pressed=${!!this.settings && (preset.matches?.(this.settings) ?? matchesRecipe(this.settings, preset.patch))}

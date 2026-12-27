@@ -17,7 +17,7 @@ const tabs = [
   { id: 'Travel', help: 'Set travel geometry and adjust how the camera clears the banks.' },
   { id: 'Framing', help: 'Set the starting position, target, roll and letterbox bars.' },
   { id: 'Sway', help: 'Shape the entrance and continuous motion.' },
-  { id: 'Dive', help: 'Control camera height, crossings, bubbles, lens drips and underwater acoustics.' },
+  { id: 'Dive', help: 'Control camera height, crossings, bubbles and lens drips.' },
 ] as const
 type Page = typeof tabs[number]['id']
 const frame = [...framingKeys, 'roll', 'bars', 'inverted'] as const
@@ -88,11 +88,6 @@ export class GripHand extends SettingsPanel {
         <h2>Water &amp; glass</h2>
         <div class="stack" ?data-idle=${!s.diveEnabled}>${this.sliders('diveBubbles', 'diveWet')}</div>
         <div ?data-idle=${!s.diveEnabled || !s.diveWet}>${this.slider('diveDry')}</div>
-      </div>
-      <div>
-        <h2>Listener</h2>
-        <div ?data-idle=${!s.diveEnabled}>${this.slider('diveMuffle')}</div>
-        <div ?data-idle=${!s.diveEnabled || !s.diveMuffle}>${this.slider('diveCutoff')}</div>
       </div>
     </section>`
   }

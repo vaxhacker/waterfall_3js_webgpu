@@ -4,8 +4,7 @@ import { arrival } from '../sim/arrival'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
-import { monitorStatus, stripStatus } from './monitor-status'
-import { openStrip } from './open-strip'
+import { monitorStatus } from './monitor-status'
 import { arrowStep, oneWay, PressDrag } from './press-drag'
 import { spigot } from './spigot'
 import { VisibleMeter } from './visible-meter'
@@ -24,8 +23,6 @@ class LeakyPipeStudio extends InstrumentPanel {
     super()
     this.impact = this.fall = 0
     this.modulation = false
-    this.addEventListener('tune', event =>
-      this.switchOn((event as CustomEvent<Partial<Settings>>).detail, 'audioLeakyPipe', 'audioMixLeakyPipeMute'))
     new VisibleMeter(this, 32, () => this.running && this.settings.audioLeakyPipe > 0, () => {
       const voice = this.readVoice?.()
       this.impact = voice?.level ?? 0
@@ -40,13 +37,12 @@ class LeakyPipeStudio extends InstrumentPanel {
   private openValve(sound: string | number, patch: Partial<Settings> = {}, strike = false) {
     this.editOwn({
       ...patch,
-      ...this.bringBack('audioLeakyPipe', 'audioMixLeakyPipeMute', sound),
-      ...openStrip(this.settings, 'LeakyPipe'),
+      ...this.bringBack('audioLeakyPipe', sound),
     })
     if (!this.running || strike) emit(this, 'wake-voice', strike ? 'LeakyPipe' : undefined)
   }
   private closeValve() {
-    this.tune({ ...this.switchOff('audioLeakyPipe', 'audioMixLeakyPipeMute'), audioMixLeakyPipeSolo: 0 })
+    this.tune(this.switchOff('audioLeakyPipe'))
   }
 
   private get blocked() {
@@ -54,7 +50,7 @@ class LeakyPipeStudio extends InstrumentPanel {
   }
   // The valve stays open when the listener turns down the master.
   private get open() {
-    return !!this.settings.audioLeakyPipe && !stripStatus(this.settings, this.running, 'LeakyPipe', 'Strip')
+    return !!this.settings.audioLeakyPipe && this.running
   }
   private toggleValve(name?: string) {
     if (this.open) this.closeValve()

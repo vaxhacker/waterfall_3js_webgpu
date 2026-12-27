@@ -1,3 +1,4 @@
+import { swungPosition } from './pulse-clock'
 import { defineDials } from './dials'
 
 export const loops = ['Slipstream', 'Night Swim'] as const
@@ -22,10 +23,6 @@ export const infinity = defineDials({
 // even pulses. At double speed each interval is split in two on the deck.
 export function loopPosition(tick: number, swing: number, value: number, start = 0) {
   const rate = loopRate(value)
-  const pair = Math.floor(tick / 2) * 2
-  const split = 1 + swing / 100
-  const offset = tick - pair
-  const step = rate === .5 ? tick
-    : pair + (offset < split ? offset / split : 1 + (offset - split) / (2 - split))
+  const step = rate === .5 ? tick : swungPosition(tick, swing)
   return (step * rate + loopStart(start)) % 32
 }

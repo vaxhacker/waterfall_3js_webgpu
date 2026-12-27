@@ -88,7 +88,7 @@ export class RhythmStudio extends InstrumentPanel {
       </header>
       <div class="transport">
         <preset-picker .scene=${this.scene} instant compact subject="Beat presets" .bank=${appBanks.agate} .settings=${this.own}
-          hint="Load three rings, tempo, swing and the drum pattern and level. Keep other instruments and effects."
+          hint="Load three rings. Keep the drum level and master clock."
         ></preset-picker>
         ${channelIndicator(s, 'Rings', status, this.outputs.notice || 'Running')}
       </div>
@@ -106,7 +106,7 @@ export class RhythmStudio extends InstrumentPanel {
       </div>
       ${patterns.map(p => this.track(p))}
       <div class="track mix" role="group" aria-label="All rings">
-        <div class="clock" data-tip="Tempo and swing follow the shared Mixer clock. Each step is one sixteenth note.">
+        <div class="clock" data-tip="Tempo and swing follow the master clock in Орбита. Each step is one sixteenth note.">
           <strong>All rings</strong>
           <span>${Math.round(s.audioTempo)} BPM</span>
           <span>Swing ${Math.round(s.audioSwing)}%</span>
