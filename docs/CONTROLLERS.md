@@ -22,6 +22,20 @@ In WaterfallLISP, enter `(embed "KEYBINDINGZZZZZ")` to see the same signals and 
 
 ![The standard controller with three independent outputs on R3](studio/bindings-gamepad.png)
 
+## Playtest the controller
+
+Open **Achievements** and search for **playtest controller**. You can earn the first two on the drawing.
+
+| Achievement | What to try |
+| --- | --- |
+| Bench Press | In Test, hold R3 until Spray, Mist and Bloom all respond. The scene stays put. |
+| Custom Fit | On the drawing select a button, add or change an output and save it. |
+| Coordinated Turn | End Test, then move the left and right sticks together to fly and turn. |
+| Spring Return | Hold R3 on a real gamepad, let go and watch the three sliders ease back. |
+| Trim Tab | Set a slider output to Adjust. Use the gamepad to change the setting and check that it stays changed. |
+
+R3 uses the default layout in these examples. One control driving three different Hold sliders with release will also work.
+
 ## Make a trigger do three things
 
 1. Select **RT** on the drawing. Its default output is **Zoom in**. You can also use **+ Learn** and squeeze a trigger, move a stick or press a key. Escape cancels listening.
@@ -107,7 +121,7 @@ The window [owns selection and Test](../src/ui/bindings-studio.ts). The drawing,
 | [`binding-editor`](../src/ui/binding-editor.ts) | Routes, index (−1 for a new output), input level, saved and live settings | `save-binding`, `remove-binding` or `cancel-binding` |
 | [`signal-plot`](../src/ui/signal-plot.ts) | A response function from 0–1 to 0–1, label and optional live input and output | Read-only |
 
-Sens0R uses the same graph under **Map range → Exact values, scale and curve**. It plots the destination’s travel from quiet to peak, including the selected scale, curve and signed amount. The graph uses the instrument’s LCD colors. The [meter](../src/ui/signal-meter.ts), [slider search and value readout](../src/ui/route-fields.ts) use native controls and Lit templates. Sidechain shows the route amount and the saved → live value for each destination.
+The [meter](../src/ui/signal-meter.ts) and [slider search and value readout](../src/ui/route-fields.ts) show the selected input and each of its outputs.
 
 ## Adding an adapter
 

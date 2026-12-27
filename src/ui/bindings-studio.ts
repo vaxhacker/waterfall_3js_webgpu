@@ -158,9 +158,9 @@ export class BindingsStudio extends LitElement {
     this.editing = { index, routes: this.routes }
     this.requestUpdate()
   }
-  private changed() {
+  private changed(savedInput: string | null = null) {
     this.cancel()
-    emit(this, 'bindings-change', null)
+    emit(this, 'bindings-change', savedInput)
   }
   private get stale() {
     if (this.moving) return this.moving.routes !== this.devices.routes[this.moving.source] || this.moving.destination !== this.routes
@@ -169,8 +169,11 @@ export class BindingsStudio extends LitElement {
   private apply(links: readonly Route[]) {
     // Another editor may have replaced either group before the next meter tick.
     if (this.stale) return this.requestUpdate()
+    const added = links.some(link => !this.routes.some(old =>
+      old.target === link.target && old.amount === link.amount && old.shape === link.shape &&
+      old.attack === link.attack && old.release === link.release && old.mode === link.mode))
     this.devices.bind(this.selected, links, this.moving?.source)
-    this.changed()
+    this.changed(added && this.devices.saved ? this.selected : null)
   }
   private instructions(title: string, detail: string, confirm = '', action?: () => void) {
     return html`<section class="prompt" role="status">
