@@ -55,7 +55,9 @@ Each command looks up both scenes by title. Use `--list` to verify the selection
 
 Open the original stills and the adjacent JSON in `.cache/review-crest-desktop` and `.cache/review-crest-phone`. Pass a distinct `--tag` to keep a second run. Compare `picture.crest.roll` and `picture.crest.upper`. Both retain the full sequence hash used by `picture.bands`. A failed check saves both scenes before it exits.
 
-The limits in `tests/crest-motion.mjs` come from matched native NVIDIA captures for the 1.17.0 foam repair in #484. Both regions have limits on stationary contrast and the deepest groove. Motion must stay within 80–125% of its earlier value and average brightness within eight levels. This catches a blurred or frozen replacement. The check also verifies camera and simulation time. If the camera, content or GPU changes, compare the two areas on the same device and inspect the clips before recalibrating. Use `--fall-motion` for other sizes, crops or scene edits. A portrait render cannot verify device performance or flicker safety.
+The limits in `tests/crest-motion.mjs` come from matched native NVIDIA captures before (`88d810a49`) and after the 1.17.0 foam repair in #484. Both regions have limits on stationary contrast and the deepest groove. Motion must stay within 80–125% of the earlier value and average brightness within eight levels. A solid patch that pulses can satisfy those two checks. Each frame must also retain at least two levels of horizontal detail, measured as the mean absolute brightness difference between neighboring pixels in each row. The lowest observed value after the fix was 2.85 at the lip of Carmine Returns in portrait.
+
+The check verifies simulation time, camera position, direction, roll and projection. If the camera, content or GPU changes, compare both areas on the same device and inspect the first, middle and last stills before recalibrating. Use `--fall-motion` for other sizes, crops or scene edits. A portrait render cannot verify device performance or flicker safety.
 
 ## A complete pass
 

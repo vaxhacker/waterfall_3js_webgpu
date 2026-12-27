@@ -14,6 +14,8 @@ const views = [
     title: 'Hidden Sanctuary',
     eye: [-2.64258, 2.82501, 11.91146],
     look: [.15607, -.06802, -.9854],
+    up: [.01064, .99768, -.06718],
+    fov: 46,
     desktop: {
       roll: crop([.392, .147, .564, .229], 0, 4.9, 15, 7.91, 177.42),
       upper: crop([.39, .155, .55, .315], 0, 4.8, 18, 10.22, 175.79),
@@ -27,6 +29,8 @@ const views = [
     title: 'Carmine Returns',
     eye: [-2.63484, 6.42969, 5.17032],
     look: [.31959, -.19081, -.92815],
+    up: [.06212, .98163, -.18041],
+    fov: 48,
     desktop: {
       roll: crop([.269, .307, .518, .437], 0, 4, 11, 11.39, 192.61),
       upper: crop([.265, .34, .514, .553], 0, 4.8, 18, 14.68, 189.47),
@@ -56,6 +60,9 @@ export function crestStudy(title, width, height) {
   const view = views.find(v => v.title === title)
   assert.ok(view, 'Unknown crest scene ' + title)
   const guards = view[crestView(width, height)]
+  // Pin the actual framing, including roll, zoom, aspect and lens shift.
+  const scale = 1 / Math.tan(view.fov * Math.PI / 360)
+  const expected = { eye: view.eye, look: view.look, up: view.up, projection: [scale * height / width, scale, 0, 0] }
   const profiles = Object.entries(guards).map(([name, guard]) => ({
     name, guard, profile: fallProfile(width, height, guard.box, guard.lean),
   }))
@@ -66,20 +73,24 @@ export function crestStudy(title, width, height) {
     report() {
       return Object.fromEntries(profiles.map(({ name, profile }) => [name, profile.report()]))
     },
-    check({ eye, look, picture, time }) {
+    check(shot) {
+      const { picture, time } = shot
       // Catch camera or timing changes before mistaking a different view for a fix.
       const failures = []
       const check = (pass, detail) => {
         if (!pass) failures.push(`${title} ${width} × ${height} — ${detail}`)
       }
-      for (const [name, vector] of Object.entries({ eye, look })) {
-        check(vector.length === 3 && view[name].every((n, i) => Math.abs(vector[i] - n) < .0001),
+      for (const [name, target] of Object.entries(expected)) {
+        const vector = shot[name]
+        check(vector?.length === target.length && target.every((n, i) => Math.abs(vector[i] - n) < .0001),
           name + ' changed. Review the crop.')
       }
       check(Math.abs(time - 41 / 30) < .00001, 'wrong simulation time')
       for (const { name, guard } of profiles) {
         const r = picture.crest[name]
         check(r.frames === 36 && r.sequence === picture.bands.sequence, name + ' missing or mismatched frames')
+        // Uniform flicker can satisfy both brightness and motion without water detail.
+        check(r.minDetail >= 2, `${name} horizontal detail ${r.minDetail} below 2`)
         check(r.columnRms <= guard.rms, `${name} stationary contrast ${r.columnRms} above ${guard.rms}`)
         check(r.columnDip <= guard.dip, `${name} dark groove ${r.columnDip} above ${guard.dip}`)
         check(r.motion >= .8 * guard.motion && r.motion <= 1.25 * guard.motion,

@@ -390,6 +390,10 @@ async function expose(m, device, renderer, output, readback, base, label, compar
     time: sim.time,
     eye: camera.camera.position.toArray(),
     look: camera.camera.getWorldDirection(camera.camera.position.clone()).toArray(),
+    ...(comparison.crest && {
+      up: camera.camera.matrixWorld.elements.slice(4, 7),
+      projection: [0, 5, 8, 9].map(i => camera.camera.projectionMatrix.elements[i]),
+    }),
   }
 }
 

@@ -24,6 +24,8 @@ test('fall review separates hanging stripes from a horizontal lake seam', () => 
   const curtain = observe((x) => x % 2 * 180)
   const lake = observe((x, y) => y < 5 ? 0 : 180)
   assert.equal(curtain.motion, 0)
+  assert.equal(curtain.minDetail, 180)
+  assert.equal(lake.minDetail, 0)
   assert.equal(curtain.mean, 90)
   assert.equal(curtain.columnRms, 72)
   assert.equal(curtain.rowRms, 0)
@@ -166,20 +168,47 @@ test('both portrait measurements follow the correct slope and sample the same fr
   }
 })
 
+test('the weakest frame preserves horizontal detail even when other frames have texture', () => {
+  const oneFlat = observe((x, y, t) => t === 2 ? 175 : 135 + (x % 2) * 80)
+  assert.equal(oneFlat.minDetail, 0)
+  const changing = observe((x, y, t) => (x % 2) * (10 - t))
+  assert.equal(changing.minDetail, 7)
+})
+
+const hiddenCamera = {
+  time: 41 / 30,
+  eye: [-2.64258, 2.82501, 11.91146],
+  look: [.15607, -.06802, -.9854],
+  up: [.01064, .99768, -.06718],
+  projection: [1.32517, 2.35585, 0, 0],
+}
+
+test('a featureless pulsing image can match brightness and motion at the lip', () => {
+  const study = crestStudy('Hidden Sanctuary', 960, 540)
+  const pixels = new Uint8Array(960 * 540 * 4)
+  for (let i = 0; i < 36; i++) study.sample(pixels.fill(i % 2 ? 182 : 173))
+  const crest = study.report()
+  const picture = { crest, bands: { sequence: crest.roll.sequence } }
+  assert.equal(crest.roll.motion, 9)
+  assert.equal(crest.roll.mean, 177.5)
+  const errors = study.check({ ...hiddenCamera, picture })
+  assert.equal(errors.length, 2)
+  assert.match(errors[0], /roll horizontal detail/)
+  assert.match(errors[1], /upper horizontal detail/)
+})
+
 test('the crest check rejects a frozen, washed out, overactive or misframed replacement', () => {
   const study = crestStudy('Hidden Sanctuary', 960, 540)
-  const sample = { frames: 36, sequence: 'same', columnRms: 4, columnDip: 12, mean: 178, motion: 9 }
+  const sample = { frames: 36, sequence: 'same', columnRms: 4, columnDip: 12, mean: 178, motion: 9, minDetail: 3 }
   const shot = {
-    time: 41 / 30,
-    eye: [-2.64258, 2.82501, 11.91146],
-    look: [.15607, -.06802, -.9854],
+    ...hiddenCamera,
     picture: { bands: { sequence: 'same' }, crest: { roll: sample, upper: sample } },
   }
   assert.deepEqual(study.check(shot), [])
   for (const region of ['roll', 'upper']) {
     for (const change of [
       { columnRms: 7 }, { columnDip: 27 }, { motion: 0 }, { motion: 20 }, { mean: 220 }, { mean: 120 },
-      { frames: 35 }, { sequence: 'different' }, { motion: NaN },
+      { frames: 35 }, { sequence: 'different' }, { motion: NaN }, { minDetail: 1.9 },
     ]) {
       const bad = structuredClone(shot)
       bad.picture.crest[region] = { ...sample, ...change }
@@ -190,5 +219,9 @@ test('the crest check rejects a frozen, washed out, overactive or misframed repl
   }
   assert.match(study.check({ ...shot, eye: [0, 0, 0] })[0], /eye changed/)
   assert.match(study.check({ ...shot, look: [] })[0], /look changed/)
+  assert.match(study.check({ ...shot, up: [0, 1, 0] })[0], /up changed/)
+  for (const projection of [[1.31, 2.34, 0, 0], [1.32517, 2.35585, .1, 0], undefined]) {
+    assert.match(study.check({ ...shot, projection })[0], /projection changed/)
+  }
   assert.match(study.check({ ...shot, time: 1 })[0], /simulation time/)
 })
