@@ -186,7 +186,8 @@ class SensorScreen extends LitElement {
       const hint = (trigger ? 'Pulse on a fresh event.' : 'Follow continuous strength.') + ' Sets the source for new mappings.'
       return html`<button type="button" aria-label=${label} aria-pressed=${lane === this.lane}
         aria-description=${percent((trigger ? last?.trigger : last?.level) ?? 0) + '. ' + hint} data-tip=${hint} @click=${() => this.select(lane)}>
-        <i></i>${label} <strong>${percent((trigger ? last?.trigger : last?.level) ?? 0)}</strong></button>`
+        <i></i>${label} <strong>${percent((trigger ? last?.trigger : last?.level) ?? 0)}</strong>
+        <small>${trigger ? 'Pulse per event' : 'Follow strength'}</small></button>`
     }
     return html`<div class="matrix" role="group" aria-label="Scene sensors">
         ${sceneSensors.map((sensor, k) => isPictureLane(this.lane) === isPictureLane(sensor.level) ? this.strip(sensor, k) : nothing)}

@@ -36,8 +36,7 @@ export async function toggleSidechain(socket, key) {
   if (await socket.getAttribute('aria-pressed') === 'true') {
     await panel.getByRole('button', { name: 'Disconnect', exact: true }).click()
   } else {
-    await panel.getByRole('button', { name: 'Input', exact: true }).click()
-    await panel.locator('button[data-lane="0"]').click()
+    await panel.locator('button[data-lane="8"]').click()
     await panel.locator('route-amount').getByRole('slider').press('Escape')
   }
   await panel.waitFor({ state: 'hidden' })

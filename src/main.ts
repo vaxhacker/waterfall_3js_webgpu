@@ -2797,7 +2797,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
   }
   private readonly clickMapping = new ClickMapping(this, () => this.sceneOwner, () => this.editable,
-    patch => this.change(new CustomEvent('tune',{detail:patch})))
+    patch => this.change(new CustomEvent('tune',{detail:patch})), () => this.lab.chain.mode)
   private routeAmount = (event: CustomEvent<MappingEdit>, bank?: SceneSlot) => {
     const detail = editRoute(bank?.settings ?? this.editable, event.detail)
     if (bank) return this.tuneMixer(bank, detail)

@@ -7,6 +7,7 @@ import type { Sidechain } from '../sim/sidechain'
 import { VisibleMeter } from './visible-meter'
 import pickers from './styles/route-picker.css'
 import { foundation } from './foundation'
+import { signalName } from './input-routing'
 
 const physicalSensors = sceneSensors.filter(row => !isPictureLane(row.level))
 const music = [
@@ -19,7 +20,6 @@ const water = [
   ['Impact', 'Plunge pressure and individual contacts. Water impacts uses contacts alone.'],
   ['Spray', 'Airborne strands and returning drops. Adjust Falling sheet and Plunge line.'],
 ] as const
-const combined = ['Combined', 'Use the full detector. Water includes all enabled sources.'] as const
 
 /** Mixer Glue listens to a detector directly, outside parameter mapping. */
 class LaneSelector extends LitElement {
@@ -69,6 +69,7 @@ class LaneSelector extends LitElement {
 
   protected override render() {
     const mode = this.chain?.mode
+    const combined = [signalName(0, mode), mode === 'Water' ? 'Use the whole water pickup.' : 'Follow the full input across all frequencies.'] as const
     const choices = [combined, ...(mode === 'Water' ? water : music)]
     const lane = this.lane ?? 0
     const [title, help] = choices[lane] ?? combined

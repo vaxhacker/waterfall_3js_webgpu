@@ -70,6 +70,10 @@ async function feedPicture(page) {
 
 async function checkSampling(page) {
   const ui = device(page)
+  const positionAndHue = ui.locator('summary').filter({hasText:'Position and hue'})
+  await positionAndHue.click()
+  await ui.getByRole('slider',{name:'Hue to follow'}).waitFor()
+  await positionAndHue.click()
   const pick = button(page, 'Pick hue')
   const image = button(page, 'Sample area')
   const position = () => page.evaluate(() => {
@@ -136,7 +140,7 @@ async function measure(page, name) {
   const panel = device(page)
   await panel.screenshot({path:'.cache/sensor-' + name + '.png'})
   const result = await panel.evaluate(el => {
-    const rows = [...el.shadowRoot.querySelector('sensor-screen').shadowRoot.querySelectorAll('.channel')]
+    const rows = [...(el.shadowRoot.querySelector('sensor-screen')?.shadowRoot.querySelectorAll('.channel') ?? [])]
     return {
       width: el.clientWidth,
       height: el.clientHeight,
@@ -155,8 +159,9 @@ export async function checkRoutingMatrix(page) {
   await mount(page)
   const ui = device(page)
   const targets = ui.locator('input-targets[matrix]')
-  const sources = targets.locator('route-sources')
+  const sources = targets.locator('.matrix-case > route-sources')
   const choose = async (bank, lane, mode) => {
+    if (!await sources.count()) await button(page,'Choose reading').click()
     await sources.getByRole('button', { name: bank, exact: true }).click()
     if (mode) await sources.getByRole('button', { name: mode, exact: true }).click()
     await sources.locator(`[data-lane="${lane}"]`).click()
@@ -175,13 +180,19 @@ export async function checkRoutingMatrix(page) {
     await target.click()
     await row(key).waitFor()
     assert.equal((await snapshot()).chainLanes[key] ?? 0, lane)
-    assert.equal(await sources.locator(`[data-lane="${lane}"]`).getAttribute('aria-pressed'), 'true')
+    assert.equal(await sources.count(),0)
+    assert.equal(await targets.locator('#add').getAttribute('aria-label'), 'Map ' + (await row(key).locator('.source b').innerText()).trim())
   }
   try {
     await ui.getByRole('tab', {name:'Matrix'}).click()
     assert.equal(await targets.count(), 1)
     assert.equal(await targets.locator('select, input[type=search]').count(), 0)
+    assert.equal(await sources.getByRole('button',{name:'Scene',exact:true}).getAttribute('aria-pressed'),'true')
+    assert.equal(await sources.getByRole('button',{name:'Input',exact:true}).count(),0)
+    assert.equal(await button(page,'Connect Water').count(),0)
     await choose('Scene', 8, 'Level')
+    assert.equal(await sources.locator('[data-lane="8"]').getAttribute('aria-pressed'),'true')
+    await page.locator('#sensor-test').screenshot({path:'.cache/sc-choices.png'})
     await add('spray', 8)
     // The narrow matrix keeps a single amount alongside the expanded range.
     const linked = await snapshot()
@@ -230,21 +241,39 @@ export async function checkRoutingMatrix(page) {
     await add('flow', 12)
     await choose('Synesthesia', 43, 'Trigger')
     await add('audioRoar', 43)
-    for (const [bank, lane, key] of [['Patterns',22,'ripple'],['Patterns',23,'bloom'],['Input',0,'audioSynth']]) {
-      await choose(bank, lane)
+    for (const [bank, lane, key, mode] of [['Drums & grains',22,'ripple'],['Drums & grains',23,'bloom'],['Scene',8,'audioSynth','Level']]) {
+      await choose(bank, lane, mode)
       await add(key, lane)
     }
     await fields.getByRole('button', { name: 'Change source' }).click()
-    assert.ok(await fields.getByRole('button', { name: 'Synesthesia' }).isDisabled())
+    assert.equal(await fields.getByRole('button', { name: 'Synesthesia' }).count(),0)
     await page.keyboard.press('Escape')
     assert.equal(await targets.locator('.connection').count(),7)
     assert.equal(await targets.locator('.connection route-amount').count(), 7)
     for (const key of ['spray', 'mist', 'flow', 'audioRoar'])
       await row(key).getByRole('meter', { name: 'Envelope level' }).waitFor()
+    // Long instrument names, missing icons and number widths all keep the
+    // same edges. A centered native button used to drift from row to row.
+    const aligned = async selector => {
+      const left = await targets.locator(selector).evaluateAll(items => items.map(el => el.getBoundingClientRect().left))
+      assert.ok(left.length >= 7 && Math.max(...left)-Math.min(...left) < 1, selector + ' ' + left)
+    }
+    await aligned('.headings > span:first-child, .connection .source b')
+    await aligned('.headings > span:nth-child(2), .connection route-amount')
+    await aligned('.dial-head, .connection .destination')
+    await aligned('.dial b')
+    await aligned('.values strong, .dial-head .values span:last-child')
+    await targets.locator('.connections').evaluate(el => { el.scrollTop = 0 })
+    await page.mouse.move(1,1)
     await page.locator('#sensor-test').screenshot({path:'.cache/modulation-matrix.png'})
     await page.setViewportSize({width:320,height:740})
     for (const item of [targets, row('spray'), row('spray').locator('route-amount')])
       assert.ok(await item.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    await aligned('.dial b')
+    await aligned('.connection .values')
+    await row('spray').getByText('Base',{exact:true}).waitFor()
+    await row('spray').getByText('Live',{exact:true}).waitFor()
+    await row('spray').locator('route-amount .legend').waitFor()
     await page.locator('#sensor-test').screenshot({path:'.cache/modulation-phone.png'})
     await row('spray').getByRole('button',{name:/Remove/}).click()
     assert.equal((await snapshot()).routes.spray,1)
@@ -281,15 +310,26 @@ export async function checkSensor(page, browser, source) {
       const scope = device.shadowRoot.querySelector('sensor-screen')
       return (scope.shadowRoot.querySelector('path.out')?.getAttribute('d')?.split('L').length ?? 0) >= 18
     })
+    const timing = ui.locator('.timing summary')
+    const trim = ui.getByRole('slider',{name:'Scene trim',exact:true})
+    assert.equal(await trim.count(),0)
     sizes.signals = await measure(page,'home')
+    await timing.click()
+    await trim.waitFor()
+    await timing.press('Enter')
+    assert.equal(await trim.count(),0)
     await tab('Water pickup')
     sizes.water = await measure(page,'water')
+    assert.equal(await matrix.count(),0)
+    assert.equal(await ui.locator('input-targets #add').count(),0)
     for (const key of ['audioResponse','audioWaterTone','audioWaterMuteLevel','audioWaterMuteTone'])
       assert.ok(await ui.evaluate((el, field) => el.reveal(field), key), key)
     const pickup = name => ui.getByRole('slider', { name: name + ' response amount', exact: true })
     assert.equal(await pickup('Water tone').inputValue(), await pickup('Mix volume').inputValue())
     await tab('Contacts')
     sizes.contacts = await measure(page,'contacts')
+    assert.equal(await matrix.count(),0)
+    await tab('Signals')
     assert.equal(await button(page,'Apply Impact preset').count(),0)
     await page.mouse.move(1,1)
     await hit('Pattern')

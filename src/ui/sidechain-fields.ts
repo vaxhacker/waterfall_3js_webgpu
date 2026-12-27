@@ -54,7 +54,9 @@ export class SidechainFields extends LitElement {
     output { font:600 11px/1.4 ui-monospace,monospace; color:#ffe0a3; }
     summary { cursor:pointer; padding:6px 0; color:#91ece0; font-weight:600; }
     .envelope { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(114px,100%),1fr)); gap:6px 12px; }
-    label { display:grid; gap:3px; }
+    label { display:grid; gap:3px; min-width:0; }
+    label span { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:3px; }
+    label strong { font-variant-numeric:tabular-nums; color:#ffd89a; }
     input { width:100%; min-width:0; accent-color:#80edd7; margin:0; }
     .travel { height:7px; position:relative; margin:6px 3px 2px; background:#273b41; border-radius:2px; }
     .travel span { position:absolute; height:100%; background:#32736d; }
@@ -101,10 +103,11 @@ export class SidechainFields extends LitElement {
       ? ['sceneThreshold','sceneCooldown','sceneDecay'] : ['sceneAttack','sceneRelease']
       : ['chainAttack','chainHold','chainRelease','chainAdsr',...(this.base.chainAdsr
         ? ['chainThreshold','chainDecay','chainSustain'] as const : [])]
-    return html`<details><summary>Envelope · shared by ${scene ? 'scene and color' : 'input'} routes</summary>
+    return html`<details><summary>Envelope · ${scene ? 'scene and picture' : 'input'} timing</summary>
+      <small>Changes affect all ${scene ? isTrigger(lane) ? 'scene and picture triggers' : 'scene and picture levels' : 'input readings'}.</small>
       <div class="envelope">${keys.map(key => {
         const [name,min,max,step] = controls[key]
-        return html`<label>${name} · ${display(key,this.base[key])}
+        return html`<label><span>${name.replace(/^Follower /, '').replace(/^./, s => s.toUpperCase())} <strong>${display(key,this.base[key])}</strong></span>
           <input type="range" aria-label=${name} min=${min} max=${max} step=${step} .value=${String(this.base[key])}
             @input=${(e: Event) => emit(this,'tune',{ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
         </label>`
@@ -123,8 +126,8 @@ export class SidechainFields extends LitElement {
     return html`${this.active ? html`<div class="source-info"><b>${source}</b>
       <button class="route-key" aria-expanded=${!!this.changing} @click=${() => { this.changing = !this.changing }}>Change source</button></div>`
       : html`<b>No sidechain attached</b>
-        ${saved ? html`<button class="route-key" @click=${() => this.change({})}>Reconnect ${source} · ${Math.round(amount*100)}%</button>` : nothing}
-        <small>Click a source to connect it to ${label}.</small>`}
+        ${saved && (lane >= 4 || chain?.mode) ? html`<button class="route-key" @click=${() => this.change({})}>Reconnect ${source} · ${Math.round(amount*100)}%</button>` : nothing}
+        <small>Choose a response, then click a reading to connect it to ${label}.</small>`}
       ${!this.active || this.changing ? html`<route-sources .mode=${chain?.mode} .destination=${key}
         .lane=${this.active ? lane : undefined} @lane-change=${(e: CustomEvent<ChainLane | 0>) => {
           this.changing = false
@@ -139,8 +142,9 @@ export class SidechainFields extends LitElement {
         </div>
         <route-amount .label=${'Sidechain amount · ' + label} .amount=${amount}
           @edit-amount=${(e: CustomEvent<number>) => this.change({ amount: e.detail })}></route-amount>`}
-        <output>Quiet ${display(key,quiet)} → peak ${display(key,peak)} · depth ${depth}%</output>
-        ${!scoreSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Waiting for input.</small>` : nothing}
+        <output>Quiet ${display(key,quiet)} → peak ${display(key,peak)}</output>
+        ${depth === 100 || !depth ? nothing : html`<small>Shared depth ${depth}%</small>`}
+        ${!scoreSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Input disconnected. Connect a source in Input or choose a different reading.</small>` : nothing}
         ${quiet === peak ? html`<small>${!depth ? 'Shared depth is zero.' : !amount ? 'Amount is zero.' : 'No travel. Reverse the amount or widen the range.'}</small>` : nothing}
         ${moved.length ? html`<small>Macro moves ${moved.map(k => targetLabel(base,k)).join(', ')}.</small>` : nothing}
         ${this.envelope(lane)}

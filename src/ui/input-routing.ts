@@ -9,12 +9,19 @@ import { controls, type ChainLane, type Parameter, type RouteRange, type Setting
 import type { Request } from '../sim/input-source'
 import { sliderLabel } from './catalog'
 
+// Slot zero follows the whole connected source, never the sum of the
+// scene sensors. Give it the same name in the picker, matrix and socket.
+const inputLevels: Record<Request, string> = {
+  File: 'File level', Mic: 'Mic level', Tab: 'Tab level', Mix: 'Mixer level',
+  Water: 'Water mix', Example: 'Example level',
+}
+
 export function signalName(id: number, mode?: Request) {
   if (id >= firstSceneLane) return sensorLabel(id)
-  if (!id) return 'Combined'
+  if (!id) return mode ? inputLevels[mode] : 'Full input'
   const music = ['Bass', 'Midrange', 'Treble'][id - 1]!
   const water = ['Crest', 'Impact', 'Spray'][id - 1]!
-  return mode === 'Water' ? water : mode ? music : music + ' / ' + water
+  return mode === 'Water' ? 'Water · ' + water : mode ? music : 'Input · ' + music + ' or ' + water
 }
 export const percent = (amount: number) => (amount > 0 ? '+' : '') + Number((100 * amount).toFixed(2)) + '%'
 export function display(key: Parameter, value: number) {

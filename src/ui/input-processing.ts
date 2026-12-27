@@ -75,7 +75,7 @@ export class InputProcessing extends SettingsPanel {
     <section>
       <strong>Detector filters and sensitivity</strong>
       <small>${this.chain?.mode === 'Water' ? 'Water bypasses both frequency cuts.' : `Effective band ${low}–${high} Hz after Input EQ and compression.`}
-        Manual Combined uses 43 ms. Music window affects bands and automatic Combined.</small>
+        The full input uses 43 ms in manual mode. Music window affects the bands and the full input in automatic mode.</small>
       ${this.fields('chainLow', 'chainHigh', 'chainAdapt', 'chainMemory', 'chainWindow', 'chainPeak', 'chainTransient')}
     </section>`
   }

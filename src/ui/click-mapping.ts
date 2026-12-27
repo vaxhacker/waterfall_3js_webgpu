@@ -1,4 +1,5 @@
 import { html, nothing, type LitElement, type ReactiveController } from 'lit'
+import type { Request } from '../sim/input-source'
 import { assignable } from '../sim/destinations'
 import { isPictureLane, pictureTarget } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type Settings } from '../sim/settings'
@@ -8,7 +9,7 @@ import { controlField } from './events'
 import { newConnection, signalName, targetLabel } from './input-routing'
 import { ParameterRoutes } from './parameter-routes'
 
-type Source = { lane: ChainLane | 0; name: string; connect: (key: Parameter) => void }
+type Source = { valid?: () => boolean; lane: ChainLane | 0; name: string; connect: (key: Parameter) => void }
 type Destination = { key: Parameter; control: HTMLElement }
 
 function destination(event: Event): Destination | undefined {
@@ -31,7 +32,7 @@ export class ClickMapping implements ReactiveController {
   private ignoreClick = false
   private listening?: AbortController
   constructor(private host: LitElement, private owner: () => object, private base: () => Settings,
-    private commit: (patch: Partial<Settings>) => void) {
+    private commit: (patch: Partial<Settings>) => void, private inputMode: () => Request | undefined) {
     host.addController(this)
     host.addEventListener('map-sidechain', e => {
       const origin = e.composedPath()[0] as HTMLElement
@@ -40,13 +41,20 @@ export class ClickMapping implements ReactiveController {
       this.listening = new AbortController()
       const options = { capture:true, signal:this.listening.signal }
       window.addEventListener('keydown',this.escape,options)
+      // Choosing a different reading ends the old gesture. Keep focus on
+      // the new choice and wait for its own Map click before capturing.
+      host.addEventListener('select-signal', event => {
+        if (this.pending?.lane === (event as CustomEvent<number>).detail) return
+        this.clear()
+        this.host.requestUpdate()
+      },options)
       for (const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','input','pointerover','pointerout','click','wheel','keydown'])
         host.addEventListener(type,this.capture,options)
       this.host.requestUpdate()
     })
   }
   hostUpdate() {
-    if (this.pending && this.owner() !== this.pending.owner) this.clear()
+    if (this.pending && (this.owner() !== this.pending.owner || this.pending.valid?.() === false)) this.clear()
     if (this.inspected && (this.inspected.owner !== this.owner() || !((this.base().routes[this.inspected.key] ?? 0) & 16))) this.clear()
   }
   hostDisconnected() { this.clear() }
@@ -125,7 +133,7 @@ export class ClickMapping implements ReactiveController {
   }
   private choose(picked: Destination, confirmed?: number) {
     const source = this.pending
-    if (!source || source.owner !== this.owner()) return this.cancel()
+    if (!source || source.owner !== this.owner() || source.valid?.() === false) return this.cancel()
     const { key, control } = picked
     const base = this.base()
     const label = targetLabel(base,key)
@@ -143,7 +151,7 @@ export class ClickMapping implements ReactiveController {
     }
     if (active && previous !== source.lane && confirmed !== previous) {
       this.replace = { ...picked,lane:previous }
-      this.message = label + ' uses ' + signalName(previous) + '.'
+      this.message = label + ' uses ' + signalName(previous,this.inputMode()) + '.'
       return
     }
     this.clear()
