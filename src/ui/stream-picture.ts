@@ -9,6 +9,9 @@ export interface PictureSize { width: number; height: number }
 export function fitPicture(source: PictureSize, frame: PictureSize, whole = false) {
   const ratio = (source.width / source.height) / (frame.width / frame.height)
   const fill = !whole && ratio > .75 && ratio < 1.5
+  // A 2400 × 1080 source in a 1920 × 1080 frame has ratio 1.25. Filling keeps
+  // 1/1.25 of the width, cropping 240 pixels on each side. A shared tab keeps
+  // every pixel in view, with 108-pixel bars above and below.
   const cropX = fill ? Math.max(0, 1 - 1 / ratio) : 0, cropY = fill ? Math.max(0, 1 - ratio) : 0
   const width = fill ? frame.width : frame.width * Math.min(1, ratio)
   const height = fill ? frame.height : frame.height * Math.min(1, 1 / ratio)
@@ -143,6 +146,9 @@ export class StreamPicture {
     // A slow encoder skips pictures instead of falling behind.
     const writer = this.output
     if (!writer || this.pending || this.broken || (writer.desiredSize ?? 0) <= 0) return
+    // Convert milliseconds to microseconds at the handoff to the encoder. Timestamp
+    // each delivery, including repeats of a paused scene, so video keeps advancing
+    // alongside live audio.
     const frame = new VideoFrame(this.canvas, { timestamp: Math.round(performance.now() * 1000) })
     this.pending = frame
     const done = () => {
@@ -169,6 +175,8 @@ export class StreamPicture {
       return false
     }
     this.throttled = false
+    // Advance from the previous deadline to avoid accumulating small scheduling errors.
+    // After a long stall, restart from now so the next draws do not replay a backlog.
     this.due = Math.max(this.due + step, now)
     // Do not copy a WebGPU image just to discard it at a busy writer.
     // A preview still needs the copy, and a shared tab may not redraw.

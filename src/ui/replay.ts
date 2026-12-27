@@ -160,6 +160,9 @@ export class InstantReplay extends LitElement {
             ? clock.frame(metadata.mediaTime, metadata.captureTime ?? metadata.presentationTime)
             : undefined
           if (timestamp !== undefined) {
+            // WebCodecs uses microseconds. Request a keyframe every half second of
+            // retained time so ReplayBuffer can drop old pictures in small,
+            // independently decodable groups.
             const keyFrame = timestamp - lastKey >= 500_000
             const image = new VideoFrame(source, { timestamp })
             try {
@@ -205,6 +208,9 @@ export class InstantReplay extends LitElement {
       return true
     }
     try {
+      // The last video chunks can evict an older keyframe and change both ends of the
+      // retained interval. Finalize video before cutting the corresponding samples out
+      // of the audio ring.
       await capture.encoder.flush()
       if (cancelled()) return
       const sound = await capture.audio?.encode(capture.buffer)
