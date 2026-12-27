@@ -1,10 +1,11 @@
-import { html, LitElement, nothing, svg } from 'lit'
+import { html, nothing, svg, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { wrapDegrees } from '../sim/orrery'
 import type { Settings } from '../sim/settings'
 import type { Body } from '../sim/sky-edit'
 import { cameraEdge, fromDisc, toDisc } from '../sim/sky-projection'
 import type { SkyCamera } from '../sim/sky-state'
+import { ConsoleControl } from './console-control'
 import { emit } from './events'
 import { bezel, bezelDefs, horizonLine, hourHand, nameplate, parallels, pointer, trim, type DialView } from './orrery-bezel'
 import { bodyModel, readSky, signed, type SkyMark } from './orrery-positions'
@@ -43,12 +44,13 @@ type Grab = {
  * what a hand does to it: `turn-body`, `lift-body`, `place-body` and
  * `wind-clock`, between `drag-start` and `drag-end` or `drag-cancel`. A click
  * is `pick-body`, `use-reading` or `press-face`. It never writes a setting. */
-export class OrreryDial extends LitElement {
+export class OrreryDial extends ConsoleControl {
   static override properties = {
+    ...super.properties,
     settings: { attribute: false }, base: { attribute: false }, selected: {}, view: { reflect: true }, used: {}, guides: { type: Boolean, reflect: true }, compact: { type: Boolean, reflect: true },
     camera: { attribute: false }, running: { type: Boolean }, readTime: { attribute: false },
   }
-  static override styles = [part, styles]
+  static override styles = [...super.styles, ...part, ...styles]
   /** The sky on show, after mapping. */
   declare settings: Settings
   /** The sky as set, before mapping. Without it the same one. A body goes
@@ -104,14 +106,12 @@ export class OrreryDial extends LitElement {
   private down(e: PointerEvent, on?: { body?: Body, grip?: boolean }) {
     // Keep the native range from jumping to a click inside the dial.
     e.preventDefault()
-    if (this.grab || !e.isPrimary || e.button !== 0) return
     const at = this.at(e), radius = Math.hypot(at.x, at.y)
-    if (!on && radius > 345) return
+    if (!on && radius > 345 || !this.press(e)) return
     const kind: Kind = on?.grip ? 'lift' : this.view === 'clock' ? 'wind' : this.view === 'observatory' ? 'place' : 'turn'
     const body = on?.body ?? this.selected
     const target = e.currentTarget as HTMLElement
     target.focus({ preventScroll: true })
-    target.setPointerCapture(e.pointerId)
     // The hand takes a body where it is now. The ring and the grip start from where it is set.
     const { sky } = on && !on.grip ? readSky(this.settings, this.seconds) : this.own(), place = sky.bodies[body]
     const spot = toDisc(place.azimuth, place.altitude)
@@ -120,8 +120,6 @@ export class OrreryDial extends LitElement {
       goal: kind === 'wind' ? sky.frame.day : place.azimuth, altitude: place.altitude, moved: false, open: !on, rim: !on && kind === 'place' && radius > glassEdge,
       offset: on ? { x: spot.x - at.x, y: spot.y - at.y } : { x: 0, y: 0 },
     }
-    window.addEventListener('keydown', this.escape, true)
-    window.addEventListener('blur', this.cancel)
   }
   private move(e: PointerEvent) {
     const g = this.grab
@@ -161,31 +159,20 @@ export class OrreryDial extends LitElement {
   private up(e: PointerEvent) {
     const g = this.grab
     if (!g || g.id !== e.pointerId) return
-    this.release()
-    if (g.moved) return emit(this, 'drag-end', undefined)
+    this.stop()
+    if (g.moved) return
     if (!g.open) {
       if (g.kind !== 'lift') emit(this, 'pick-body', { id: g.body })
     } else if (g.kind === 'place' && this.placing && !g.rim) emit(this, 'press-face', { id: g.body, ...fromDisc(this.at(e).x, this.at(e).y) })
     else emit(this, 'press-face', undefined)
   }
-  private release() {
+  protected override stop(cancel = false) {
     const g = this.grab
+    if (!g) return
     this.grab = undefined
-    window.removeEventListener('keydown', this.escape, true)
-    window.removeEventListener('blur', this.cancel)
+    this.release(g.moved, cancel)
     // What moves the body takes it over again.
-    if (g?.moved) this.requestUpdate()
-    return g
-  }
-  private readonly cancel = (event?: Event) => {
-    if (event instanceof PointerEvent && this.grab?.id !== event.pointerId) return
-    if (this.release()?.moved) emit(this, 'drag-cancel', undefined)
-  }
-  private readonly escape = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return
-    e.preventDefault()
-    e.stopImmediatePropagation()
-    this.cancel()
+    if (g.moved) this.requestUpdate()
   }
   /** Bring up the guides as the hand comes near them. */
   private approach(e: PointerEvent) {
@@ -193,28 +180,38 @@ export class OrreryDial extends LitElement {
     const near = e.pointerType !== 'touch' && (this.view === 'observatory' ? r < glassEdge : this.view === 'clock' ? this.winding && r > 225 && r < 345 : Math.abs(r - tracks[this.selected]) < 67)
     this.toggleAttribute('near', near)
   }
-  private key(e: KeyboardEvent, body = this.selected) {
-    if (this.grab || e.ctrlKey || e.altKey || e.metaKey) return
+  private key(e: KeyboardEvent, body = this.selected, grip = false) {
+    if (e.ctrlKey || e.altKey || e.metaKey) return
     const x = +(e.key === 'ArrowRight') - +(e.key === 'ArrowLeft'), y = +(e.key === 'ArrowUp') - +(e.key === 'ArrowDown')
-    const page = +(e.key === 'PageUp') - +(e.key === 'PageDown'), by = e.shiftKey ? 10 : 1
-    const { sky } = this.own(), now = sky.bodies[body], clock = this.view === 'clock'
-    if (!(x || y || clock && (page || e.key === 'Home'))) return
-    e.preventDefault()
-    e.stopPropagation()
-    if (clock) {
-      if (!this.winding) return
-      emit(this, 'use-reading', 'time')
-      emit(this, 'wind-clock', e.key === 'Home' ? 0 : sky.frame.day + page + (x + y) * by / 144)
-    } else {
-      if (body !== this.selected) emit(this, 'pick-body', { id: body, dragging: true })
-      emit(this, 'use-reading', x ? 'azimuth' : 'altitude')
-      if (x) emit(this, 'turn-body', { id: body, azimuth: wrapDegrees(now.azimuth + x * by * .1) })
-      else emit(this, 'lift-body', { id: body, altitude: Math.min(90, Math.max(-90, now.altitude + y * by * .1)) })
-    }
-    this.settle.nudge((x + y + page) * 4)
+    const page = +(e.key === 'PageUp') - +(e.key === 'PageDown'), edge = +(e.key === 'End') - +(e.key === 'Home')
+    if (!(x || y || (page || edge) && (grip || e.currentTarget instanceof HTMLInputElement))) return
+    this.keyStep(e, () => {
+      const { sky } = this.own(), now = sky.bodies[body], by = e.shiftKey ? 10 : 1
+      if (this.view === 'clock') {
+        if (!this.winding) return
+        emit(this, 'use-reading', 'time')
+        emit(this, 'wind-clock', edge ? (edge < 0 ? 0 : 365) : sky.frame.day + page + (x + y) * by / 144)
+      } else {
+        if (body !== this.selected) emit(this, 'pick-body', { id: body, dragging: true })
+        // Both pairs of arrows operate the altitude slider. The ring also
+        // handles the range's native Page, Home and End keys under the hand.
+        const lift = grip || !!y, step = (x + y) * by * .1
+        emit(this, 'use-reading', lift ? 'altitude' : 'azimuth')
+        if (lift) {
+          const altitude = edge ? edge * 90 : now.altitude + step + page
+          emit(this, 'lift-body', { id: body, altitude: Math.min(90, Math.max(-90, altitude)) })
+        } else emit(this, 'turn-body', { id: body, azimuth: edge ? edge * 180 : wrapDegrees(now.azimuth + step + page * 36) })
+      }
+      this.settle.nudge((x + y + page) * 4)
+    })
+  }
+  protected override willUpdate(changed: PropertyValues) {
+    super.willUpdate(changed)
+    // Picking a body is itself the first step of a drag. An unrelated
+    // selection, for example a jump from Search, must release the old one.
+    if (changed.has('selected') && this.grab && this.selected !== this.grab.body) this.retire()
   }
   override disconnectedCallback() {
-    this.cancel()
     this.settle.stop()
     super.disconnectedCallback()
   }
@@ -300,18 +297,19 @@ export class OrreryDial extends LitElement {
     const label = clock ? 'Wind the celestial clock' : view === 'orbit' ? `Turn ${active.name}` : `Place ${active.name} in the sky`
     return html`<svg viewBox="-360 -360 720 720" aria-hidden="true"><defs>${metals}${bezelDefs}</defs>
         ${plan ? nothing : this.horizon()}${bezel(view, compact)}<g class="trim">${trim}</g>${compact ? nameplate.compact : nameplate.wide}
-        ${this.marks(active, set)}</svg><span id="how" hidden>${hint}</span>
+        ${this.marks(active, set)}</svg><span id="how" hidden>${this.describe(hint)}</span>
       <!-- Described by hidden text, so the app's hover hint never covers the falls. -->
       <input type="range" class="ring" min=${clock ? -365 : -180} max=${clock ? 365 : 180} step="any" .value=${String(clock ? day : set.azimuth)}
         ?data-idle=${clock ? !this.winding : !plan && !this.placing} aria-disabled=${clock && !this.winding ? 'true' : nothing} ?data-place=${this.placing} aria-label=${label} aria-describedby="how"
         aria-valuetext=${clock ? `Day ${signed(day, 3)}` : `${signed(set.azimuth)}° bearing, ${signed(set.altitude)}° altitude`}
         @input=${(e: Event) => {
+          if (this.grab || clock && !this.winding) return
           const to = (e.currentTarget as HTMLInputElement).valueAsNumber
           if (clock) emit(this, 'wind-clock', to)
           else emit(this, 'turn-body', { id: active.id, azimuth: to })
         }}
         @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${(e: PointerEvent) => this.down(e)} @pointermove=${this.move}
-        @pointerup=${this.up} @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @pointerleave=${() => { if (!this.grab) this.removeAttribute('near') }}
+        @pointerup=${this.up} @pointerleave=${() => { if (!this.grab) this.removeAttribute('near') }}
         @keydown=${(e: KeyboardEvent) => this.key(e)}>
       ${repeat(stack, ({ id }) => id, mark => {
         const at = plan ? polar(tracks[mark.id], mark.azimuth) : toDisc(mark.azimuth, mark.altitude), chosen = mark.id === active.id
@@ -323,15 +321,13 @@ export class OrreryDial extends LitElement {
         return html`<button type="button" class="body" data-body=${mark.id} style=${style} aria-pressed=${chosen} ?data-off=${!mark.on}
           ?data-still=${view === 'observatory' && !this.placing}
           aria-label=${`${view === 'orbit' ? 'Turn' : this.placing ? 'Place' : 'Inspect'} ${mark.label}`} aria-describedby=${`state-${mark.id} how`}
-          @pointerdown=${(e: PointerEvent) => this.down(e, { body: mark.id })} @pointermove=${this.move} @pointerup=${this.up}
-          @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @keydown=${(e: KeyboardEvent) => this.key(e, mark.id)}
+          @pointerdown=${(e: PointerEvent) => this.down(e, { body: mark.id })} @pointermove=${this.move} @pointerup=${this.up} @keydown=${(e: KeyboardEvent) => this.key(e, mark.id)}
           @click=${(e: MouseEvent) => { if (!e.detail) emit(this, 'pick-body', { id: mark.id }) }}>${model}</button>`
       })}
       ${view === 'orbit' && this.used === 'altitude' ? html`<button type="button" class="grip" role="slider" aria-label=${`${active.name} altitude`}
-        aria-valuemin="-90" aria-valuemax="90" aria-valuenow=${set.altitude.toFixed(1)}
+        aria-describedby="how" aria-valuemin="-90" aria-valuemax="90" aria-valuenow=${set.altitude.toFixed(1)}
         style=${(({ x, y }) => `left:${50 + x / 7.2}%;top:${50 + y / 7.2}%`)(polar(263, 90 - set.altitude))}
-        @pointerdown=${(e: PointerEvent) => this.down(e, { body: active.id, grip: true })} @pointermove=${this.move} @pointerup=${this.up}
-        @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @keydown=${(e: KeyboardEvent) => this.key(e)}></button>` : nothing}
+        @pointerdown=${(e: PointerEvent) => this.down(e, { body: active.id, grip: true })} @pointermove=${this.move} @pointerup=${this.up} @keydown=${(e: KeyboardEvent) => this.key(e, active.id, true)}></button>` : nothing}
       ${clock ? html`<svg class="hand" viewBox="-360 -360 720 720" aria-hidden="true"><defs>${metals}</defs>
         <g transform=${rotate((day - Math.floor(day)) * 360)}>${hourHand}</g>${jewel(10)}</svg>` : nothing}`
   }

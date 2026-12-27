@@ -16,6 +16,7 @@ import { settingScale, valueScale } from '../sim/value-scale'
 import { settingLabel } from './catalog'
 import './choice-list'
 import type { Choice } from './choice-list'
+import type { ConsoleControl } from './console-control'
 import './drag-value'
 import './drawer-button'
 import { emit, focusWindow } from './events'
@@ -154,13 +155,9 @@ export class OrreryStudio extends SettingsPanel {
   declare private said: string
   /** The last rate of a sky that is held now, with its direction. */
   private pace = cruise
-  /** What a drag has changed so far, to give back when it is cancelled. */
-  private saved: Partial<Settings> | undefined
-  /** Days that left the count during a drag, because it began again. The hand
-   * still counts from where it took hold. */
-  private dropped = 0
-  /** Puts a held body back under the hand while time carries it on. */
-  private hold: (() => void) | undefined
+  /** A clock drag can cross the year boundary. A position drag can keep
+   * a moving body in the same place. Both belong to their own hand. */
+  private readonly drags = new Map<ConsoleControl, { dropped: number, hold?: () => void }>()
   private sizes: Partial<Record<Parameter, number>> = {}
   private readonly found = new Map<SkyEventKind, Found>()
   private basis: readonly unknown[] = []
@@ -187,7 +184,7 @@ export class OrreryStudio extends SettingsPanel {
     this.compact = false
     this.said = ''
     new VisibleMeter(this, 100, () => !!this.rig || this.moving, () => {
-      this.hold?.()
+      for (const drag of this.drags.values()) drag.hold?.()
       // The camera can turn while the sky stands still.
       if (this.moving || this.status !== this.sight().text) this.requestUpdate()
     })
@@ -197,7 +194,7 @@ export class OrreryStudio extends SettingsPanel {
     this.addEventListener('keydown', this.escape)
   }
   override disconnectedCallback() {
-    this.end()
+    this.drags.clear()
     this.removeEventListener('keydown', this.escape)
     super.disconnectedCallback()
   }
@@ -215,7 +212,7 @@ export class OrreryStudio extends SettingsPanel {
 
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('scene')) {
-      this.end()
+      this.drags.clear()
       this.used = undefined
       this.notice = undefined
       this.said = ''
@@ -236,44 +233,41 @@ export class OrreryStudio extends SettingsPanel {
     }
   }
 
-  // Edits. Everything goes through here, so a cancelled drag restores it all.
-  private apply(patch: Partial<Settings> | SkyEdit) {
+  private apply(patch: Partial<Settings> | SkyEdit, part?: ConsoleControl) {
+    if (part && (!part.isConnected || part.scene !== this.scene)) return
     const s = this.settings, edit = Object.fromEntries(Object.entries(patch).filter(([key, value]) => s[key as Field] !== value)) as Partial<Settings>
-    const keys = Object.keys(edit) as (keyof Settings)[]
-    if (!keys.length) return
-    if (this.saved) for (const key of keys) if (!(key in this.saved)) Object.assign(this.saved, { [key]: s[key] })
+    if (!Object.keys(edit).length || part && !part.record(s, edit)) return
     this.tune(edit)
   }
-  private readonly start = () => { this.saved = {} }
-  private readonly end = () => {
-    this.saved = this.hold = undefined
-    this.dropped = 0
+  private readonly start = (e: Event) => {
+    const part = e.currentTarget as ConsoleControl
+    if (part.isConnected && part.scene === this.scene) this.drags.set(part, { dropped: 0 })
   }
-  private readonly cancel = () => {
-    const saved = this.saved
-    this.end()
-    if (saved && Object.keys(saved).length) this.tune(saved)
+  private readonly end = (e: Event) => { this.drags.delete(e.currentTarget as ConsoleControl) }
+  private readonly cancel = (e: Event) => {
+    const part = e.currentTarget as ConsoleControl
+    if (this.drags.delete(part) && part.isConnected && part.scene === this.scene) this.apply(part.rollback(this.settings))
   }
-  private turn(id: Body, azimuth: number) {
+  private turn(id: Body, azimuth: number, part: ConsoleControl) {
     const s = this.settings, seconds = this.seconds
-    this.apply(turnTo(s, id, skyAt(s, seconds), azimuth, seconds))
+    this.apply(turnTo(s, id, skyAt(s, seconds), azimuth, seconds), part)
   }
   /** A typed or stepped bearing. A drift is part of the number, so the body
    * turns by the difference. */
-  private aim(id: Body, azimuth: number) {
+  private aim(id: Body, azimuth: number, part: ConsoleControl) {
     const s = this.settings, seconds = this.seconds
-    this.apply(moveBody(s, id, seconds, wrapDegrees(azimuth - skyAt(s, seconds).bodies[id].azimuth), 0))
+    this.apply(moveBody(s, id, seconds, wrapDegrees(azimuth - skyAt(s, seconds).bodies[id].azimuth), 0), part)
   }
-  private place(id: Body, azimuth: number, altitude: number) {
+  private place(id: Body, azimuth: number, altitude: number, part?: ConsoleControl) {
     const s = this.settings, seconds = this.seconds
-    this.apply(placeInSky(s, id, skyAt(s, seconds), azimuth, Math.min(89.9, Math.max(-89.9, altitude)), seconds))
+    this.apply(placeInSky(s, id, skyAt(s, seconds), azimuth, Math.min(89.9, Math.max(-89.9, altitude)), seconds), part)
   }
-  private lift(id: Body, altitude: number) {
+  private lift(id: Body, altitude: number, part: ConsoleControl) {
     const s = this.settings, sky = skyAt(s, this.seconds)
     if (!s.orreryEnabled) {
       const [, min, max] = controls[heights[id]]
-      this.apply({ [heights[id]]: Number(Math.min(max, Math.max(min, altitude)).toFixed(3)) })
-    } else this.place(id, sky.bodies[id].azimuth, altitude)
+      this.apply({ [heights[id]]: Number(Math.min(max, Math.max(min, altitude)).toFixed(3)) }, part)
+    } else this.place(id, sky.bodies[id].azimuth, altitude, part)
   }
   /** The orbits as they would start from the sky on show. */
   private engaged(s: Settings, seconds: number): Settings {
@@ -292,13 +286,14 @@ export class OrreryStudio extends SettingsPanel {
     this.change(orbit ? matchCurrentSky(this.settings, this.seconds) : { orreryEnabled: false }, '.motion')
   }
   /** Wind to a day and go on at a speed. On Manual the clock stands still. */
-  private clock(day: number | undefined, rate?: number) {
+  private clock(day: number | undefined, rate?: number, part?: ConsoleControl) {
     const s = this.settings, seconds = this.seconds
     if (!s.orreryEnabled) return
     if (s.orreryRate) this.pace = s.orreryRate
-    const to = day === undefined ? skyAt(s, seconds).frame.day : day - this.dropped, edit = setClock(s, seconds, to, rate ?? s.orreryRate)
-    if (this.saved && 'orrerySeason' in edit) this.dropped += to - dayAt({ ...s, ...edit }, seconds)
-    this.apply(edit)
+    const drag = part && this.drags.get(part)
+    const to = day === undefined ? skyAt(s, seconds).frame.day : day - (drag?.dropped ?? 0), edit = setClock(s, seconds, to, rate ?? s.orreryRate)
+    if (drag && 'orrerySeason' in edit) drag.dropped += to - dayAt({ ...s, ...edit }, seconds)
+    this.apply(edit, part)
   }
   /** Switch a body on or off. Its size or light comes back as it was. */
   private see(id: Body, on: boolean) {
@@ -558,7 +553,7 @@ export class OrreryStudio extends SettingsPanel {
     const text = (Math.abs(value) < .005 ? '0' : signed(value, carried || Number(value.toFixed(1)) === value ? 1 : 2).replace(/^([+−]\d+\.\d)0$/, '$1')) + '°'
     return html`<div class=${`reading ${of}`} ?data-on=${this.used === of} style=${`--mover:${motion?.carried ? 'var(--signal)' : lamp(motion)}`}><h4>${label}</h4>
       ${motion && !carried ? html`<output class="now" aria-live="off">→ ${signed(mark[of], 0)}°</output>` : nothing}
-      <drag-value data-reading=${of} ?data-long=${text.length > 7} ?data-carried=${carried} data-setting=${plain && direct ? direct : nothing} .label=${`${mark.name} ${of}`} .value=${value} .text=${text} unit="°" .entry=${(value > 0 ? '+' : '') + value}
+      <drag-value .scene=${this.scene} .binding=${`${this.body}:${of}:${this.orbit}`} data-reading=${of} ?data-long=${text.length > 7} ?data-carried=${carried} data-setting=${plain && direct ? direct : nothing} .label=${`${mark.name} ${of}`} .value=${value} .text=${text} unit="°" .entry=${(value > 0 ? '+' : '') + value}
         .scale=${high ? arch : circle} .active=${this.used === of} .help=${`${note}. Drag it, use the arrow keys, or click to type.${plain ? '' : ' In orbit the body moves along its path, so azimuth and altitude change together.'}`}
         .parse=${(typed: string) => {
           const input = typed.trim().replace('−', '-').replace(',', '.').replace(/°$/, '')
@@ -567,13 +562,14 @@ export class OrreryStudio extends SettingsPanel {
           return input && Number.isFinite(n) && Math.abs(n) <= (high ? 90 : 180) ? n : undefined
         }}
         @value-input=${(e: CustomEvent<number>) => {
+          const part = e.currentTarget as ConsoleControl, drag = this.drags.get(part), body = this.body
           // Exact in, exact out: a typed position by hand is stored as typed.
-          if (key && !this.saved && motion?.carried) this.aim(this.body, e.detail)
-          else if (key && !this.saved) this.apply({ [key]: Math.min(controls[key][2], Math.max(controls[key][1], e.detail)) })
+          if (key && !drag && motion?.carried) this.aim(body, e.detail, part)
+          else if (key && !drag) this.apply({ [key]: Math.min(controls[key][2], Math.max(controls[key][1], e.detail)) }, part)
           else {
-            const put = () => high ? this.lift(this.body, e.detail) : this.turn(this.body, e.detail)
+            const put = () => high ? this.lift(body, e.detail, part) : this.turn(body, e.detail, part)
             put()
-            if (this.saved) this.hold = put
+            if (drag) drag.hold = put
           }
         }}
         @value-use=${() => { this.used = of }} @value-done=${() => { this.used = undefined }} @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}></drag-value>
@@ -585,7 +581,7 @@ export class OrreryStudio extends SettingsPanel {
   }
   private bankView() {
     const subject = this.view === 'clock' && this.page === 'mechanics' ? 'Clock' : this.sight().mark.name
-    return html`<setting-bank .settings=${this.settings} .live=${this.live} .pins=${this.pins} .banks=${this.banks} .bank=${this.bank} .chosen=${this.chosen} .subject=${subject}
+    return html`<setting-bank .scene=${this.scene} .settings=${this.settings} .live=${this.live} .pins=${this.pins} .banks=${this.banks} .bank=${this.bank} .chosen=${this.chosen} .subject=${subject}
       .used=${isReading(this.used) ? undefined : this.used} .size=${this.compact ? 4 : 5} .wide=${this.compact}
       @bank-change=${(e: CustomEvent<{ bank: number, key?: Field }>) => {
         const showing = !!this.used
@@ -658,20 +654,20 @@ export class OrreryStudio extends SettingsPanel {
     const rate = s.orreryRate, run = this.orbit ? Math.sign(rate) : 0, last = Math.abs(rate || this.pace)
     const fine = this.page === 'mechanics'
     return html`<h3 class="day">Day ${(whole < 0 ? '−' : '+') + String(Math.abs(whole)).padStart(3, '0')}</h3>
-      <drag-value class="hour" data-reading="time" label="Celestial time" .value=${day} .text=${clockTime(day)} .entry=${clockTime(day)} .scale=${days} .travel=${1 / 320} .active=${this.used === 'time'} ?disabled=${!this.orbit}
+      <drag-value .scene=${this.scene} class="hour" data-reading="time" label="Celestial time" .value=${day} .text=${clockTime(day)} .entry=${clockTime(day)} .scale=${days} .travel=${1 / 320} .active=${this.used === 'time'} ?disabled=${!this.orbit}
         help="Hours, minutes and seconds of the model day" .parse=${(typed: string) => {
           const m = /^(\d\d?):([0-5]\d)(?::([0-5]\d))?$/.exec(typed.trim())
           return m && Number(m[1]) < 24 ? whole + (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0)) / 86400 : undefined
         }}
-        @value-input=${(e: CustomEvent<number>) => this.clock(e.detail)} @value-use=${() => { this.used = 'time' }} @value-done=${() => { this.used = undefined }}
+        @value-input=${(e: CustomEvent<number>) => this.clock(e.detail, undefined, e.currentTarget as ConsoleControl)} @value-use=${() => { this.used = 'time' }} @value-done=${() => { this.used = undefined }}
         @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}></drag-value>
       ${fine ? html`<p class="state">${run ? 'Running' : 'Paused'} · Model time</p><hr>` : html`<transport-keys subject="the sky" .direction=${run} ?disabled=${!this.orbit} @transport=${(e: CustomEvent<number>) => {
           this.used = undefined
           this.clock(undefined, e.detail * last)
         }}></transport-keys>
         <div class="speed"><button type="button" class="lit" aria-label="Half speed" ?disabled=${!rate} @click=${() => this.retime(rate / 2)}>½×</button>
-          <drag-value data-setting="orreryRate" label="Clock rate" .value=${rate} .text=${reading('orreryRate', rate)} unit=" d/s" .scale=${settingScale('orreryRate')} .active=${this.used === 'orreryRate'}
-            @value-input=${(e: CustomEvent<number>) => this.retime(e.detail)} @value-use=${() => { this.used = 'orreryRate' }} @value-done=${() => { this.used = undefined }}
+          <drag-value .scene=${this.scene} data-setting="orreryRate" label="Clock rate" .value=${rate} .text=${reading('orreryRate', rate)} unit=" d/s" .scale=${settingScale('orreryRate')} .active=${this.used === 'orreryRate'}
+            @value-input=${(e: CustomEvent<number>) => this.retime(e.detail, e.currentTarget as ConsoleControl)} @value-use=${() => { this.used = 'orreryRate' }} @value-done=${() => { this.used = undefined }}
             @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}></drag-value>
           <button type="button" class="lit" aria-label="Double speed" ?disabled=${!rate || Math.abs(rate) >= .1} @click=${() => this.retime(rate * 2)}>2×</button></div>
         <fact-list label="The sky now" .facts=${this.facts()} @step=${(e: CustomEvent<{ id: string, way: -1 | 1 }>) => this.step(e.detail)}></fact-list>
@@ -679,9 +675,9 @@ export class OrreryStudio extends SettingsPanel {
       ${fine ? this.bankView() : nothing}${this.fine()}`
   }
   /** A new speed starts from the sky on show. By hand it waits for the orbits. */
-  private retime(rate: number) {
-    if (this.orbit) this.clock(undefined, rate)
-    else this.apply({ orreryRate: Math.min(.1, Math.max(-.1, rate)) })
+  private retime(rate: number, part?: ConsoleControl) {
+    if (this.orbit) this.clock(undefined, rate, part)
+    else this.apply({ orreryRate: Math.min(.1, Math.max(-.1, rate)) }, part)
   }
   private right() {
     const { page, compact, view } = this
@@ -712,16 +708,16 @@ export class OrreryStudio extends SettingsPanel {
     return html`<div class="face" ?data-no-tips=${this.compact} data-page=${page} data-view=${view} ?data-used=${!!used}
       @click=${(e: MouseEvent) => { if ((e.target as Element).closest('.veil, .face') === e.target || (e.target as Element).localName === 'scene-glass') this.home() }}>
       <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} rate="20"></scene-glass>${this.compact ? smallGlass : wideGlass}
-      ${keyed(this.scene, html`<orrery-dial .settings=${this.shown} .base=${this.settings} style=${`--azimuth-mover:${lamp(this.motion('azimuth'))};--altitude-mover:${lamp(this.motion('altitude'))}`} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
+      ${keyed(this.scene, html`<orrery-dial .scene=${this.scene} .binding=${`${view}:${this.orbit}`} .settings=${this.shown} .base=${this.settings} style=${`--azimuth-mover:${lamp(this.motion('azimuth'))};--altitude-mover:${lamp(this.motion('altitude'))}`} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
         .camera=${this.rig?.camera} .running=${this.running} .readTime=${this.readTime}
         @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}
         @pick-body=${(e: CustomEvent<{ id: Body, dragging?: boolean }>) => this.pick(e.detail)}
         @use-reading=${(e: CustomEvent<Reading>) => { this.page = 'home'; this.used = e.detail }}
         @press-face=${(e: CustomEvent<{ id: Body, azimuth: number, altitude: number } | undefined>) => this.press(e.detail)}
-        @turn-body=${(e: CustomEvent<{ id: Body, azimuth: number }>) => this.turn(e.detail.id, wrapDegrees(e.detail.azimuth))}
-        @lift-body=${(e: CustomEvent<{ id: Body, altitude: number }>) => this.lift(e.detail.id, e.detail.altitude)}
-        @place-body=${(e: CustomEvent<{ id: Body, azimuth: number, altitude: number }>) => this.place(e.detail.id, e.detail.azimuth, e.detail.altitude)}
-        @wind-clock=${(e: CustomEvent<number>) => this.clock(e.detail)}></orrery-dial>
+        @turn-body=${(e: CustomEvent<{ id: Body, azimuth: number }>) => this.turn(e.detail.id, wrapDegrees(e.detail.azimuth), e.currentTarget as ConsoleControl)}
+        @lift-body=${(e: CustomEvent<{ id: Body, altitude: number }>) => this.lift(e.detail.id, e.detail.altitude, e.currentTarget as ConsoleControl)}
+        @place-body=${(e: CustomEvent<{ id: Body, azimuth: number, altitude: number }>) => this.place(e.detail.id, e.detail.azimuth, e.detail.altitude, e.currentTarget as ConsoleControl)}
+        @wind-clock=${(e: CustomEvent<number>) => this.clock(e.detail, undefined, e.currentTarget as ConsoleControl)}></orrery-dial>
       <div class="left">${this.left()}</div><div class="right" role="region" aria-label=${view === 'clock' ? 'Celestial clock' : 'Celestial body'}>${this.right()}</div>`)}
       <output class="said" aria-live="polite">${this.said}</output>
     </div>`
