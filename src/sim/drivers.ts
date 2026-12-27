@@ -1,6 +1,7 @@
-import { isMacro, macroKeys } from './macro-dials'
+import { isMacro, macroKeys, type MacroKey } from './macro-dials'
 import { readsPicture } from './octopus'
 import { patchView } from './recipe'
+import { slideHolds } from './rock-slide'
 import { pictureTarget } from './scene-detectors'
 import type { Parameter, Settings } from './settings'
 
@@ -58,6 +59,15 @@ export function holdInput(frame: Settings, base: Settings, held: Held | undefine
   return clean
 }
 
+/** Rebuild only the motion a tour is about to remove. Pin the rock's
+ * width before replaying any fader, whether it receives or drives an arm. */
+export function macroStopPositions(base: Settings, live: Settings, keys: readonly MacroKey[], held?: ReadonlyMap<Parameter, Held>) {
+  const positions: Partial<Settings> = {}
+  for (const key of keys) positions[key] = held?.get(key)?.valueIn(base) ?? live[key]
+  if (slideHolds('lip', base)) positions.lip = base.lip
+  return positions
+}
+
 // A macro tour removes the fader routes when it stops. A direct route on
 // its child (or on the input of a held arm) keeps playing. Remember the
 // contribution of the faders alone, even when the final reading clips.
@@ -65,9 +75,8 @@ export function holdInput(frame: Settings, base: Settings, held: Held | undefine
 function macroPivot(base: Settings, live: Settings, key: Parameter) {
   if (isMacro(key) || !(base.routes?.[key] ||
     (base.octopus?.targets.some(t => t.key === key) && base.routes[base.octopus.source]))) return live[key]
-  const positions: Partial<Settings> = {}
-  for (const fader of macroKeys) if (base.routes[fader]) positions[fader] = live[fader]
-  return Object.keys(positions).length ? patchView(base, positions)[key] : base[key]
+  const keys = macroKeys.filter(fader => base.routes[fader])
+  return keys.length ? patchView(base, macroStopPositions(base, live, keys))[key] : base[key]
 }
 
 /** The settings that are held at this moment. Two controls can hold the same

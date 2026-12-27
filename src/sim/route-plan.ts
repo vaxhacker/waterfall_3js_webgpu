@@ -2,6 +2,7 @@ import { drumSignalFields } from './break-score'
 import { grainSignalFields, grainSource } from './grain-score'
 import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
 import { macros, routedMacros } from './macros'
+import { slideHolds } from './rock-slide'
 import { scoreSource } from './scene-signals'
 import { modulationClocks as internal } from './setting-options'
 import type { Parameter, Settings } from './settings'
@@ -100,7 +101,9 @@ export function routesFor(base: Settings, keys: readonly Parameter[]) {
   const routed = keys.some(isMacro) ? routedMacros(base) : undefined
   const linked = routed || targets.length ? new Set<Parameter>() : noLinks
   const feedback: Parameter[] = [], score: Parameter[] = [], direct: Parameter[] = []
-  const arms: Arms | undefined = targets.length ? {
+  // A lip cut into rock ignores modulation. Leave its arms out of the
+  // graph too, so their own routes and score followers run independently.
+  const arms: Arms | undefined = targets.length && !slideHolds(source, base) ? {
     input: [], score: [], figure: [], controls: [], writtenInput: false, writtenDriver: false,
   } : undefined
   if (arms) for (const target of targets) {

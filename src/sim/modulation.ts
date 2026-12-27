@@ -425,7 +425,7 @@ function unrouted(base: Settings, input: ChainSignal, copy: (scene: Settings) =>
   const hand = held.get(source)
   if (!hand && !targets.some(t => held.has(t.key))) return base
   const out = copy(base)
-  if (hand) {
+  if (hand && !slideHolds(source, base)) {
     out[source] = hand.valueIn(base)
     playOctopus(base, out, targets, holdInput(out, base, hand, undefined))
   }
@@ -433,6 +433,7 @@ function unrouted(base: Settings, input: ChainSignal, copy: (scene: Settings) =>
     const child = held.get(target.key)
     if (child) out[target.key] = child.valueIn(base)
   }
+  if (slideHolds('lip', base)) out.lip = base.lip
   return out
 }
 

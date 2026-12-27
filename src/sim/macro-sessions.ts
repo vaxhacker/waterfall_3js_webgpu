@@ -4,7 +4,7 @@ import { macros } from './macros'
 import { applyPatch } from './recipe'
 import { modulate, retune, type ChainSignal } from './modulation'
 import { preset, presets, type Parameter, type Settings } from './settings'
-import type { Held } from './drivers'
+import { macroStopPositions, type Held } from './drivers'
 import type { Cue, Tour } from './tours'
 
 // Each part names two faders in the scene's normal eight-control bank.
@@ -134,7 +134,7 @@ function takeMacros(base: Settings, keys: MacroKey[], patch: Partial<Settings>, 
     const bank = macros(base)
     const take = (key: Parameter, stopping: boolean) => {
       const hand = held.get(key)
-      if (hand) positions[key] = stopping ? hand.valueIn(base, true) : base[key]
+      if (hand && patch[key] === undefined) positions[key] = stopping ? hand.valueIn(base, true) : base[key]
     }
     for (const key of keys) {
       const stopping = !!base.routes[key]
@@ -156,7 +156,6 @@ export function settleTourMacros(base: Settings, time: number, input: ChainSigna
   const keys = macroKeys.filter(key => base.routes[key])
   if (!keys.length) return base
   const live = modulate(base, time, input)
-  const positions: Partial<Settings> = {}
-  for (const key of keys) positions[key] = held?.get(key)?.valueIn(base) ?? live[key]
+  const positions = macroStopPositions(base, live, keys, held)
   return takeMacros(base, keys, positions, time, input, held)
 }

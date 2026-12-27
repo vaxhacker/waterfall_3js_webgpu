@@ -664,6 +664,45 @@ function playOnce(settings) {
   return start({ ...m.macroTour, loop: false, cues: [cue] })
 }
 
+test('a tour stop respects rock width as a destination and as the input of a held arm', () => {
+  const rock = {
+    space: 'Gorge', region: 'Cedar ravine', pattern: 'None', waterfallShape: 'Curtain',
+    hardFloor: false, riverEnabled: false, slideRun: 3, lip: 1, wind: 0,
+  }
+  const arm = (s, key) => m.applyPatch(s, m.addArm(s, key))
+  const settings = arm(arm({ ...playingInput(), ...rock }, 'lip'), 'wind')
+  const stopped = playOnce(settings)
+  stopped.run(.2)
+  const { lip, wind } = stopped.swung
+  assert.ok(lip === 1 && wind > 0)
+  stopped.shell.stopTour()
+  assert.deepEqual([stopped.base.lip, stopped.base.wind], [1, wind])
+  const manual = playOnce(settings)
+  manual.run(.2)
+  manual.tune({ macro1: 100 })
+  assert.ok(manual.base.lip > 1, 'an explicit fader edit can still set the width')
+
+  // The first fader cannot pass through the rock. The second still
+  // reaches mist directly, and the surviving LFO adds 20 exactly once.
+  const source = {
+    ...playingInput(), ...rock, octopus: { source: 'lip', targets: [] }, macro2: 50,
+    routes: { macro1: 1, macro2: 1, mist: 2, lip: 2 }, routeAmounts: { mist: { 2: .1 } },
+    shapeB: 'Square', depthB: 100, phaseB: 0, syncB: false, envelopeB: false, rateB: .05,
+  }
+  source.macroMap[0].targets = [{ key: 'lip', low: .5, home: 1, high: 1.5, at: 50, curve: 1 }]
+  source.macroMap[1].targets = [{ key: 'mist', low: 40, home: 60, high: 80, at: 50, curve: 1 }]
+  const app = playOnce(arm(source, 'mist'))
+  app.run(.2)
+  const width = app.grab('lip'), mist = app.grab('mist')
+  assert.deepEqual([app.swung.lip, app.swung.mist], [1, 100])
+  app.run(.5)
+  app.shell.stopTour()
+  assert.deepEqual([app.base.lip, app.base.mist], [1, 80])
+  width.release()
+  mist.release()
+  assert.deepEqual([app.swung.lip, app.swung.mist], [1, 100])
+})
+
 test('stopping a macro tour settles a held Octopus arm without a jump on release', () => {
   const source = playingInput()
   const settings = m.applyPatch(source, m.addArm(source, 'mist'))

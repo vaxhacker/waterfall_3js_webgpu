@@ -312,6 +312,37 @@ export function octopusChecks(m) {
     assert.equal(values.at(-1), s.mist)
   })
 
+  test('rock holds the live lip on either side of Octopus, leaving hand edits and other arms free', () => {
+    const rock = {
+      ...plain(), space: 'Gorge', region: 'Cedar ravine', pattern: 'None', waterfallShape: 'Curtain',
+      hardFloor: false, riverEnabled: false, slideRun: 3, lip: 1, audioBreakKick: 50,
+    }
+    const fromLip = connect(applyPatch(rock, setSource(rock, 'lip')), 'wind', 'audioBreakKick')
+    const routed = {
+      ...fromLip, shapeA: 'Square', depthA: 100, phaseA: 0, envelopeA: false, lfoClock: m.initialClock,
+      routes: { lip: 17 }, chainLanes: { lip: 33 },
+    }
+    // Neither the pictured width nor its pre-picture LFO can move an arm.
+    const readings = s => [s.lip, s.wind, s.audioBreakKick]
+    assert.deepEqual(readings(modulate(routed, 0, 1)), [1, 0, 50])
+    const manual = applyPatch(fromLip, { lip: m.controls.lip[2] })
+    assert.ok(manual.wind > 0 && manual.audioBreakKick > 50)
+    assert.deepEqual(readings(modulate({ ...routed, slideRun: 0 }, 0, 1)), readings(manual))
+
+    // Cutting the last route while the input is pressed keeps the sibling
+    // moving at the captured value, without lifting the lip off its rock.
+    const toLip = connect(rock, 'lip', 'wind')
+    const held = { held: () => new Map([['octopusInput', { valueIn: () => 100 }]]) }
+    const end = applyPatch(toLip, { octopusInput: 100 })
+    assert.ok(end.lip > 1 && end.wind > 0)
+    const clock = { time: 0, signalTime: 0 }
+    for (const s of [toLip, { ...toLip, routes: { octopusInput: 1 } }]) {
+      const frame = m.renderSettings(s, clock, held)
+      assert.deepEqual([frame.octopusInput, frame.lip, frame.wind], [100, 1, end.wind])
+    }
+    assert.equal(modulate({ ...toLip, slideRun: 0 }, 0, held).lip, end.lip)
+  })
+
   test('picture sensors cannot bypass the score restriction through a linked visual input', () => {
     const s = { ...driven('mist', 'audioTempo'), chainLanes: { octopusInput: 33 } }
     const live = modulate(s, 0, 1)
