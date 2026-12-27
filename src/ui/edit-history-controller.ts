@@ -1,3 +1,4 @@
+import { rememberArrivals, restoreArrivals } from '../sim/arrival'
 import { validateSettings } from '../sim/config'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import type { Crossfader, SceneSlot, Side } from '../sim/crossfader'
@@ -5,7 +6,7 @@ import { difference, EditHistory, opens, type Line, type SavedStep, type Step, t
 import { preset, type Settings } from '../sim/settings'
 import { GestureWatch } from './gesture-watch'
 import { HistoryStore, type EarlierSession, type StoredStep } from './history-store'
-import type { SceneOwner } from './loaded-scenes'
+import { sceneToken, type SceneOwner } from './loaded-scenes'
 import { sceneName, stepWords } from './step-words'
 
 /** The scene as the shell holds it now. */
@@ -80,6 +81,8 @@ interface Place {
 }
 const pause = 1000
 const visitOf = (history: EditHistory, id: number) => history.step(id)?.visit ?? history.root
+// Root and each immutable step identify a branch even when their levels match.
+const checkpoint = (history: EditHistory, line: Line) => history.step(line.at) ?? history.root
 /** While muted, a scene from someone else shows the volume it was saved with.
  * A step keeps what the listener would have heard, so Undo is never louder. */
 const audible = (settings: Settings, limit: number | undefined) =>
@@ -240,6 +243,7 @@ export class EditHistoryController implements ReactiveController {
     this.history = history
     history.addEventListener('change', this.later)
     this.place = { owner, line: history.line }
+    rememberArrivals(checkpoint(history, history.line), sceneToken(owner))
     this.given = given
     this.volume = this.shell.edited.heldVolume
     this.later()
@@ -328,6 +332,7 @@ export class EditHistoryController implements ReactiveController {
     }
     this.expect = this.moved = this.toward = this.tourEdit = this.running = undefined
     this.went = {}
+    this.gesture.cancelled = false
     // What is on screen has a step now, whatever became of a morph.
     this.adrift = false
     this.volume = scene.heldVolume
@@ -384,6 +389,7 @@ export class EditHistoryController implements ReactiveController {
   private compare(history: EditHistory, place: Place, { index, settings }: SceneSlot, owner: SceneOwner) {
     const { line } = place
     if (line.seen === settings && place.owner === owner) return
+    const prior = checkpoint(history, line)
     const { gesture } = this
     const at = Date.now()
     // Turning the sound on can move the volume. Nobody moved the slider.
@@ -404,7 +410,10 @@ export class EditHistoryController implements ReactiveController {
         const byHand = { ...settings }
         for (const key of Object.keys(went) as (keyof Settings)[]) if (went[key] === settings[key]) Object.assign(byHand, { [key]: line.seen[key] })
         const until = this.given.get(line.at)
-        if (history.edit(line, audible(byHand, held), { origin: gesture.origin, at, skip })) this.given.set(line.at, until)
+        if (history.edit(line, audible(byHand, held), { origin: gesture.origin, at, skip })) {
+          this.given.set(line.at, until)
+          rememberArrivals(checkpoint(history, line), sceneToken(owner))
+        }
       }
       const join = this.continues(line, at), own = running && (!join || line.at === this.runs.get(line))
       line.seen = audible(line.seen, this.volume)
@@ -421,6 +430,12 @@ export class EditHistoryController implements ReactiveController {
       history.open(line, index, settings, this.expect ?? this.moved ?? 'open', gesture.origin, at, !!owner.shared)
     else given ??= this.given.get(line.at)
     this.given.set(line.at, given)
+    const step = checkpoint(history, line)
+    // Only a no-op or a joined drag that removed its own step rolled back.
+    // A surviving edit has a new Step object, even if it kept the same id.
+    const rolledBack = prior === step || line.made === undefined
+    if (gesture.cancelled && place.owner === owner && rolledBack) restoreArrivals(step, sceneToken(owner))
+    else rememberArrivals(step, sceneToken(owner))
     place.owner = owner
     line.seen = settings
   }
@@ -440,6 +455,7 @@ export class EditHistoryController implements ReactiveController {
         B: { owner: b, line: history.fork(line, b.index, b.settings, this.gesture.origin, undefined, !!(b as SceneOwner).shared) },
       }
       this.given.set(this.sides.B.line.at, this.shell.given(b))
+      rememberArrivals(checkpoint(history, this.sides.B.line), sceneToken(b))
     } else {
       // Swapping turns the letters round. Each scene keeps its own line.
       const { A, B } = this.sides
@@ -474,6 +490,7 @@ export class EditHistoryController implements ReactiveController {
     line.seen = audible(line.seen, this.volume)
     history.edit(line, audible(settings, heldVolume), { kind: 'mix', origin: this.gesture.origin, shared: !!owner.shared })
     this.given.set(line.at, this.shell.given(owner))
+    rememberArrivals(checkpoint(history, line), sceneToken(owner))
     this.place.owner = owner
   }
   private endMix(history: EditHistory) {
@@ -501,6 +518,7 @@ export class EditHistoryController implements ReactiveController {
     if (kept) {
       kept.owner = edited.owner
       line.seen = edited.settings
+      restoreArrivals(checkpoint(history, line), sceneToken(edited.owner))
     }
     history.select(line)
   }
@@ -730,6 +748,7 @@ export class EditHistoryController implements ReactiveController {
     const { mix, owner, settings: now } = shell.edited
     const slot = bank ?? mix?.active
     place.owner = slot ?? owner
+    if (this.history) restoreArrivals(checkpoint(this.history, line), sceneToken(place.owner))
     line.seen = slot?.settings ?? now
     this.moved = this.expect = undefined
     this.volume = shell.edited.heldVolume

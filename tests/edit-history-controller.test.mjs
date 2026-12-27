@@ -63,6 +63,8 @@ const { outputFiles } = await build({
     contents: `
       export { EditHistoryController } from './src/ui/edit-history-controller'
       export { Crossfader } from './src/sim/crossfader'
+      export { arrival, arrive, followParkedLevels, levelsTaken, savedSwitch, setSavedSwitch } from './src/sim/arrival'
+      export { sceneToken } from './src/ui/loaded-scenes'
       export { applyPatch } from './src/sim/recipe'
       export { validateSettings } from './src/sim/config'
       export { AchievementWatch } from './src/achievements/watch'
@@ -74,7 +76,7 @@ const { outputFiles } = await build({
     `,
     resolveDir: process.cwd(),
   },
-  define: { window: 'historyPage', location: 'historyPage.location' },
+  define: { window: 'historyPage', location: 'historyPage.location', requestAnimationFrame: 'historyPage.frame' },
   loader: { '.webp': 'dataurl' }, platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
 })
 const { EditHistoryController, applyPatch, preset, presets, validateSettings, ...m } =
@@ -204,6 +206,95 @@ async function mixerHistory() {
   look()
   return { shell, edits, mix, a, b, look, pan, arrivals }
 }
+
+test('window blur lets the control roll back before history settles, but keeps a committed adjustment', async () => {
+  const shell = await start(), { edits } = shell
+  const { gesture, history } = edits
+  const visit = m.sceneToken(shell.scene.owner), key = 'audioWf33'
+  const state = { level: 61, muted: true }
+  shell.tune({ [key]: state.level })
+  m.setSavedSwitch(visit, key, state)
+  const parked = shell.tune({ [key]: 0 })
+  const move = value => {
+    shell.put({ settings: applyPatch(shell.scene.settings, { [key]: value }) })
+    m.followParkedLevels(visit, shell.scene.settings)
+  }
+  const page = globalThis.historyPage, frames = []
+  page.frame = done => frames.push(done)
+  gesture.connect()
+  try {
+    for (const rollback of [true, false]) {
+      gesture.serial++
+      gesture.pointers.add(1)
+      move(34)
+      edits.hostUpdated()
+      assert.equal(m.savedSwitch(visit, key), undefined)
+      // SceneGesture registers its blur listener after the history controller.
+      if (rollback) page.addEventListener('blur', () => move(0), { once: true })
+      page.dispatchEvent(new Event('blur'))
+      assert.equal(gesture.held, false)
+      assert.equal(history.line.at, parked, 'no intermediate step before the control settles')
+      assert.equal(frames.length, 1)
+      frames.shift()()
+      if (rollback) {
+        assert.equal(history.line.at, parked)
+        assert.deepEqual(m.savedSwitch(visit, key), state)
+      } else {
+        assert.notEqual(history.line.at, parked)
+        assert.equal(m.savedSwitch(visit, key), undefined)
+        edits.undo()
+        assert.deepEqual(m.savedSwitch(visit, key), state)
+        edits.redo()
+        assert.equal(m.savedSwitch(visit, key), undefined)
+      }
+    }
+  } finally {
+    gesture.disconnect()
+    delete page.frame
+  }
+})
+
+test('a fitted level and a hand-set copy survive branching, Redo and a physical A/B swap', async () => {
+  const { edits, mix, a, b, look } = await mixerHistory()
+  const set = (slot, patch) => {
+    const visit = m.sceneToken(slot)
+    edits.gesture.serial++
+    m.levelsTaken(patch, visit)
+    slot.settings = applyPatch(slot.settings, patch)
+    m.followParkedLevels(visit, slot.settings)
+    look()
+    return edits.history.line.at
+  }
+  const pick = (slot, sound, audioMetalDepth) =>
+    set(slot, m.arrive(slot.settings, 'audioNoise', sound, { audioMetalDepth }, undefined, m.sceneToken(slot)))
+  set(a, { audioNoise: 0, audioMixMetalDry: 0 })
+  const fitted = pick(a, 'Wire whistle', 1060)
+  const level = a.settings.audioNoise
+  const next = m.arrival(a.settings, 'audioNoise', 'Sheet brass')
+  assert.notEqual(level, next)
+  set(b, { audioNoise: level })
+  set(a, { audioNoise: level + 2 })
+  const hand = set(a, { audioNoise: level })
+  set(a, { audioNoise: level + 4 })
+  edits.undo(false, a)
+  assert.equal(a.settings.audioNoise, level)
+  mix.swap()
+  look()
+  assert.equal(mix.active, a)
+  pick(a, 'Sheet brass', 720)
+  assert.equal(a.settings.audioNoise, level, 'Undo restored a number set by hand')
+  edits.undo(false, a)
+  edits.redo(false, a)
+  assert.equal(a.settings.audioNoise, level)
+  edits.go(fitted)
+  pick(a, 'Sheet brass', 720)
+  assert.equal(a.settings.audioNoise, next, 'the earlier branch still adapts')
+  edits.go(hand)
+  pick(a, 'Sheet brass', 720)
+  assert.equal(a.settings.audioNoise, level, 'the manual branch stays independent')
+  pick(b, 'Sheet brass', 720)
+  assert.equal(b.settings.audioNoise, level, 'the other physical deck keeps its level')
+})
 
 test('Mixer undo follows the bank through a swap and leaves toolbar history on the picture', async () => {
   const { edits, mix, a, b, pan, look, arrivals } = await mixerHistory()

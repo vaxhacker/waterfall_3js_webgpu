@@ -108,6 +108,30 @@ export async function checkSourceHistory(app, page) {
       await settle()
       assert.deepEqual(await water(), expected)
     }
+    // A cancelled drag briefly raises the source from zero. Its earlier
+    // three-part balance should still be available, including after Undo.
+    await drag('audioDrops', 'escape')
+    await power.click()
+    await settle()
+    assert.deepEqual(await water(), parked)
+    await undo(field('audioDrops'))
+    assert.deepEqual(await water(), [0, 0, 0])
+    await power.click()
+    await settle()
+    assert.deepEqual(await water(), parked)
+    await power.click()
+    await settle()
+    await app.evaluate(el => {
+      for (const audioDrops of [2, 0]) el.change(new CustomEvent('tune', { detail: { audioDrops } }))
+    })
+    await settle()
+    await power.click()
+    const afterFade = await water()
+    assert.ok(afterFade[0] > 0 && afterFade[1] === 0 && afterFade[2] === 0, 'a skipped paint cannot revive the parked mix')
+    await source.getByRole('combobox', { name: 'Falls mix preset' }).selectOption('Tumpak Sewu')
+    await power.click()
+    await settle()
+    assert.deepEqual(await water(), [0, 0, 0])
     await reload()
     assert.deepEqual(await water(), incoming)
     // Quiet by hand. Turning back on must not restore the old three levels.
