@@ -1,6 +1,6 @@
 # Stone and shore · WaterfallSim
 
-243 distinct reference files from Wikimedia Commons and Poly Haven. Some show different views of one specimen. The simulator uses 14 color images from this collection. See the [asset credits](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/615c3cd83ba51caf32da30ab546d29a0fa56b7f3/public/THIRD-PARTY-NOTICES.txt) for the exact filenames, modifications, licenses and accompanying relief maps.
+213 distinct reference files from Wikimedia Commons and Poly Haven. Some show different views of one specimen. The simulator uses 12 color images from this collection. See the [asset credits](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/99a53d08c6e424d83c081d26829775c3e042ef39/public/THIRD-PARTY-NOTICES.txt) for the exact filenames, modifications, licenses and accompanying relief maps.
 
 ## Travertine · 35
 
@@ -232,36 +232,3 @@
 - Strand/009 · [2020-10-18 17 12 01 Sea shell on the beach near East 9th Street in Barnegat Light, Ocean County, New Jersey.jpg](https://commons.wikimedia.org/wiki/File:2020-10-18_17_12_01_Sea_shell_on_the_beach_near_East_9th_Street_in_Barnegat_Light,_Ocean_County,_New_Jersey.jpg) · Famartin · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - Strand/010 · [2020-10-18 17 14 50 Sea shell on the beach near East 9th Street in Barnegat Light, Ocean County, New Jersey.jpg](https://commons.wikimedia.org/wiki/File:2020-10-18_17_14_50_Sea_shell_on_the_beach_near_East_9th_Street_in_Barnegat_Light,_Ocean_County,_New_Jersey.jpg) · Famartin · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - Strand/015 · [A couple of sea shells on the sand (9273501160).jpg](https://commons.wikimedia.org/wiki/File:A_couple_of_sea_shells_on_the_sand_%289273501160%29.jpg) · David Whelan · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
-
-## Coral reef · 30
-
-- Coral/000 · [&#x27;Brain&#x27; coral.JPG](https://commons.wikimedia.org/wiki/File:%27Brain%27_coral.JPG) · Dlloyd at english Wikipedia · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
-- Coral/001 · [Blue Hole coral.jpg](https://commons.wikimedia.org/wiki/File:Blue_Hole_coral.jpg) · jayhem · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
-- Coral/002 · [Brain coral 1 Molasses Reef 20080309.jpg](https://commons.wikimedia.org/wiki/File:Brain_coral_1_Molasses_Reef_20080309.jpg) · Jstuby · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
-- Coral/005 · [Brain Coral Pennekamp.jpg](https://commons.wikimedia.org/wiki/File:Brain_Coral_Pennekamp.jpg) · Lonesome_Crow ( talk ) ( Uploads ) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
-- Coral/006 · [Brain Coral, Belize.jpg](https://commons.wikimedia.org/wiki/File:Brain_Coral,_Belize.jpg) · jayhem from Antibes, France · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0)
-- Coral/007 · [Brain coral.jpg](https://commons.wikimedia.org/wiki/File:Brain_coral.jpg) · See file page · [Public domain](https://commons.wikimedia.org/wiki/File:Brain_coral.jpg)
-- Coral/015 · [Corals Conch Reef 20230713.jpg](https://commons.wikimedia.org/wiki/File:Corals_Conch_Reef_20230713.jpg) · Jstuby · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
-- Coral/016 · [Diplora labyrinthiformis (Grooved Brain Coral) closeup.jpg](https://commons.wikimedia.org/wiki/File:Diplora_labyrinthiformis_%28Grooved_Brain_Coral%29_closeup.jpg) · Nhobgood Nick Hobgood · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
-- Coral/017 · [Diploria 3 Looe Key 2010.jpg](https://commons.wikimedia.org/wiki/File:Diploria_3_Looe_Key_2010.jpg) · Jstuby · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
-- Coral/018 · [Diploria Benwood 01 20230714.jpg](https://commons.wikimedia.org/wiki/File:Diploria_Benwood_01_20230714.jpg) · Jstuby · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
-- Coral/019 · [Diploria Benwood 02 20230714.jpg](https://commons.wikimedia.org/wiki/File:Diploria_Benwood_02_20230714.jpg) · Jstuby · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
-- Coral/020 · [Diploria Benwood 03 20230714.jpg](https://commons.wikimedia.org/wiki/File:Diploria_Benwood_03_20230714.jpg) · Jstuby · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
-- Coral/021 · [Diploria Benwood 04 20230714.jpg](https://commons.wikimedia.org/wiki/File:Diploria_Benwood_04_20230714.jpg) · Jstuby · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
-- Coral/022 · [Diploria Benwood 05 20230714.jpg](https://commons.wikimedia.org/wiki/File:Diploria_Benwood_05_20230714.jpg) · Jstuby · [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.en)
-- Coral/024 · [Diploria labyrinthiformis (grooved brain coral) (San Salvador Island, Bahamas) 2 (15945999880).jpg](https://commons.wikimedia.org/wiki/File:Diploria_labyrinthiformis_%28grooved_brain_coral%29_%28San_Salvador_Island,_Bahamas%29_2_%2815945999880%29.jpg) · James St. John · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
-- Coral/025 · [Diploria labyrinthiformis (grooved brain coral) (San Salvador Island, Bahamas) 3 (15945858008).jpg](https://commons.wikimedia.org/wiki/File:Diploria_labyrinthiformis_%28grooved_brain_coral%29_%28San_Salvador_Island,_Bahamas%29_3_%2815945858008%29.jpg) · James St. John · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0)
-- Coral/030 · [Diploria labyrinthiformis 297120219.jpg](https://commons.wikimedia.org/wiki/File:Diploria_labyrinthiformis_297120219.jpg) · Pauline Walsh Jacobson · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
-- Coral/036 · [Diploria labyrinthiformis 323739243.jpg](https://commons.wikimedia.org/wiki/File:Diploria_labyrinthiformis_323739243.jpg) · Jay Brasher · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
-- Coral/040 · [Diploria labyrinthiformis 338457719.jpg](https://commons.wikimedia.org/wiki/File:Diploria_labyrinthiformis_338457719.jpg) · Jay Brasher · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
-- Coral/044 · [Diploria labyrinthiformis 358561026.jpg](https://commons.wikimedia.org/wiki/File:Diploria_labyrinthiformis_358561026.jpg) · Pauline Walsh Jacobson · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
-- Coral/047 · [Diploria labyrinthiformis 384402865.jpg](https://commons.wikimedia.org/wiki/File:Diploria_labyrinthiformis_384402865.jpg) · Pauline Walsh Jacobson · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
-- Coral/054 · [Diploria labyrinthiformis 439893705.jpg](https://commons.wikimedia.org/wiki/File:Diploria_labyrinthiformis_439893705.jpg) · Jay Brasher · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
-- Coral/060 · [Diploria labyrinthiformis, Cuba.jpg](https://commons.wikimedia.org/wiki/File:Diploria_labyrinthiformis,_Cuba.jpg) · Fernando Herranz Martín · [GPL](https://www.gnu.org/licenses/gpl.html)
-- Coral/077 · [Diplora strigosa (Symmetrical Brain Coral) closeup.jpg](https://commons.wikimedia.org/wiki/File:Diplora_strigosa_%28Symmetrical_Brain_Coral%29_closeup.jpg) · Nhobgood Nick Hobgood · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
-- Coral/098 · [Pseudodiploria strigosa (Dana, 1846) – Atlantic reef corals, a handbook of the common reef and shallow-water corals of Bermuda… (1948) (20155550768).jpg](https://commons.wikimedia.org/wiki/File:Pseudodiploria_strigosa_%28Dana,_1846%29_%E2%80%93_Atlantic_reef_corals,_a_handbook_of_the_common_reef_and_shallow-water_corals_of_Bermuda%E2%80%A6_%281948%29_%2820155550768%29.jpg) · Internet Archive Book Images · [No restrictions](https://www.flickr.com/commons/usage/)
-- Coral/100 · [Coral Ground 02](https://polyhaven.com/a/coral_ground_02) · Rob Tuytel · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
-- Coral/103 · [Pseudodiploria strigosa, valles y crestas.JPG](https://commons.wikimedia.org/wiki/File:Pseudodiploria_strigosa,_valles_y_crestas.JPG) · NOAA · [Public domain](https://commons.wikimedia.org/wiki/File:Pseudodiploria_strigosa,_valles_y_crestas.JPG)
-- Coral/110 · [Symmetrical Brain Coral Pseudodiploria Strigosa Sergeant Major fish Abudefduf Saxatilis Fringing Reef Beaches of Noord Aruba.jpg](https://commons.wikimedia.org/wiki/File:Symmetrical_Brain_Coral_Pseudodiploria_Strigosa_Sergeant_Major_fish_Abudefduf_Saxatilis_Fringing_Reef_Beaches_of_Noord_Aruba.jpg) · EgorovaSvetlana · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
-- Coral/118 · [Favia sp. - Favia coral (কোরাল) 01.jpg](https://commons.wikimedia.org/wiki/File:Favia_sp._-_Favia_coral_%28%E0%A6%95%E0%A7%8B%E0%A6%B0%E0%A6%BE%E0%A6%B2%29_01.jpg) · JIBON · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
-- Coral/127 · [Vi - Favia sp. - 3.jpg](https://commons.wikimedia.org/wiki/File:Vi_-_Favia_sp._-_3.jpg) · Emőke Dénes · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
