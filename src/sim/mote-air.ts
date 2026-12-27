@@ -15,7 +15,8 @@ export type Fire = Pick<Quench, 'out' | 'steam' | 'age' | 'wet'>
 
 /** Where water meets the pool for one lane of the sheet. Flow is the root of
  * the discharge that left `age` seconds ago, 1 at 10.5 m³/s. */
-export type Landing = (lane: number, across: number, age: number) => { x: number; z: number; cover: number; flow: number }
+type Seed = readonly [number, number, number, number]
+export type Landing = (lane: number, across: number, age: number, seed: Seed) => { x: number; z: number; cover: number; flow: number }
 
 export interface Mote {
   x: number
@@ -125,10 +126,11 @@ export class MoteAir {
 
   place(family: Family, i: number): Readonly<Mote> {
     const k = families.indexOf(family)
-    const [a, b, c, d] = this.random(k, i)
+    const seed = this.random(k, i)
+    const [a, b, c, d] = seed
     switch (family) {
       case 'fog': return this.fog(a, b, c, d)
-      case 'mist': return this.mist(i, a, b, c, d)
+      case 'mist': return this.mist(i, seed)
       case 'ash':
       case 'pollen': return this.fallout(family === 'ash', a, b, c, d)
       case 'fireAsh':
@@ -159,14 +161,15 @@ export class MoteAir {
     return mote
   }
 
-  private mist(i: number, a: number, b: number, c: number, d: number) {
+  private mist(i: number, seed: Seed) {
+    const [a, b, c, d] = seed
     const { s, mote, wind, outlets, t } = this
     const life = s.mistLife * (0.68 + 0.62 * d)
     const u = fract(a + t / life + this.apart.mist / (0.68 + 0.62 * d))
     const age = u * life
     const lane = this.lanes && d < 0.34 * besideFalls(s) ? i % 5 : 0
     const spread = b - 0.5
-    const site = this.landing(lane, spread, age)
+    const site = this.landing(lane, spread, age, seed)
     let { x, z } = site
     const wet = site.flow > 0
     // Foundry outlets share this budget with the falls when both run.

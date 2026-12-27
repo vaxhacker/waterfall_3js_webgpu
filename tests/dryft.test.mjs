@@ -455,8 +455,8 @@ if (process.env.CASCADE_DAWN) {
         const rows = Object.fromEntries(air.readings().map(row => [row.id, row]))
         const motes = new m.MoteAir()
         const end = air.surface.station(1)
-        motes.update(s, sim.quench, sim.time, (lane, across, age) => {
-          const p = air.surface.filament(across, lane)(end)
+        motes.update(s, sim.quench, sim.time, (lane, across, age, seed) => {
+          const p = air.surface.filament(across, lane)(end, seed)
           return { x: p.x - .72, z: p.z - 3.26, cover: p.cover, flow: Math.sqrt(air.surface.feed(1, age) / 10.5) }
         }, air.apart)
         m.families.forEach((id, k) => {

@@ -147,7 +147,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
       Math.abs(x - 0.337) * 49,
     )
     const grain = x * 37 + slot * 5
-    return (row: ReturnType<typeof station>) => {
+    return (row: ReturnType<typeof station>, seed?: readonly [number, number, number, number]) => {
       const { t, h, spread, dx, cuts, speed } = row
       if (rock) {
         // Measured from the middle of the lip, as everything here.
@@ -169,9 +169,31 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
       if (cuts > 0) {
         const half = Math.min(0.36, 0.39 * cuts * (1 + irregular * (0.65 * b - 0.08)) - 0.025)
         const center = inner ? irregular * a * Math.min(0.153, 0.415 - half) : 0
-        const edge = Math.abs(at - center - moving * fray * 0.093 * spread)
-        const strand = inner && Math.abs(at - center - half * (0.39 * a - 0.18 * b)) < 0.07 * trickle
-        cover *= Math.max(smooth(half - 0.025, half + 0.025, edge), strand ? trickle * (0.65 + 0.35 * moving) : 0)
+        if (seed && (irregular || fray || trickle)) {
+          // Mist samples a single point in ribbonCoverage, not the moving
+          // edge used for the whole sheet in the designer. Reuse its seed.
+          const [u, v, w] = seed
+          const tear = fray * Math.min(1, cuts * 3.4) * smooth(.14, .78, t)
+          const streak = (u - .5) * .42 + (v - .5) * .24 + (w - .5) * .095
+          const pitch = at - center
+          const edge = Math.abs(pitch - tear * streak)
+          const softness = .025 + .034 * tear
+          const frayed = half + tear * .115 * (v - w)
+          let wet = Math.max(smooth(frayed - softness, frayed + softness, edge), smooth(.425, .498, Math.abs(at)))
+          if (inner && trickle > 0) {
+            const feed = trickle * smooth(.015, .102, half)
+            const pulse = smooth(.47, .84, w * .64 + u * .36 + .48 * feed)
+            const distance = Math.abs(pitch - half * (.39 * a - .18 * b) - (.028 + .46 * tear) * streak)
+            const core = Math.min(.44 * half, (.014 + .067 * feed) * (.23 + .77 * pulse))
+            const strand = 1 - smooth(core - .014, core + .014, distance)
+            wet = Math.max(wet, strand * pulse * Math.sqrt(feed))
+          }
+          cover *= wet
+        } else {
+          const edge = Math.abs(at - center - moving * fray * 0.093 * spread)
+          const strand = inner && Math.abs(at - center - half * (0.39 * a - 0.18 * b)) < 0.07 * trickle
+          cover *= Math.max(smooth(half - 0.025, half + 0.025, edge), strand ? trickle * (0.65 + 0.35 * moving) : 0)
+        }
       }
       if (victoria && bands > 1) cover *= mix(1, smooth(0.34, 1, slit), strength * smooth(0, 0.24, t))
       return { x: lateral, y: LIP * mix(origin, 1, row.drop), z, cover }
