@@ -31,14 +31,57 @@ export class OctopusStudio extends SettingsPanel {
   declare live?: Settings
   declare scene?: object
   declare private choosing?: boolean
+  private pending: {
+    visit: object | undefined
+    before: Settings['octopus']
+    after: Settings['octopus']
+    focus: 'input' | 'last' | number
+  } | undefined
 
   protected override get sliderVisit() { return this.scene ?? this.editVisit }
 
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     const previous = changed.get('settings')
-    if (changed.has('scene') || (previous && previous.octopus.source !== this.settings.octopus.source))
+    if (changed.has('scene') || changed.has('editVisit') || (previous && previous.octopus.source !== this.settings.octopus.source))
       this.choosing = false
+  }
+
+  /** A last assignment removes the picker. A removal takes its own
+   * button with it. Wait for the parent to return the matching routing
+   * before moving focus, even when the edit crosses several Lit hosts. */
+  private wire(patch: Partial<Settings>, focus: 'input' | 'last' | number) {
+    if (!patch.octopus) return
+    this.pending = { visit: this.sliderVisit, before: this.settings.octopus, after: patch.octopus, focus }
+    this.tune(patch)
+  }
+  protected override updated(changed: PropertyValues<this>) {
+    super.updated(changed)
+    const job = this.pending
+    if (!job) return
+    const current = this.settings.octopus
+    if (this.sliderVisit === job.visit && current === job.before) return
+    this.pending = undefined
+    const { after, focus } = job
+    if (!this.isConnected || this.sliderVisit !== job.visit || current.source !== after.source ||
+        current.targets.length !== after.targets.length ||
+        current.targets.some((t, i) => t.key !== after.targets[i]?.key)) return
+    if (focus === 'last') {
+      const row = this.renderRoot.querySelectorAll<MacroAssignment>('macro-assignment')[octopusLimit - 1]
+      if (row) void row.updateComplete.then(() => {
+        if (this.sliderVisit === job.visit && row.isConnected && this.settings.octopus.source === after.source &&
+            row.target.key === after.targets[octopusLimit - 1]?.key && !overtaken(this)) row.reveal()
+      })
+    } else {
+      const button = focus === 'input' ? this.renderRoot.querySelector<HTMLButtonElement>('.change')
+        : this.renderRoot.querySelectorAll<HTMLButtonElement>('.port')[focus]
+      button?.focus({ preventScroll: true })
+      button?.scrollIntoView({ block: 'nearest' })
+    }
+  }
+  override disconnectedCallback() {
+    this.pending = undefined
+    super.disconnectedCallback()
   }
 
   /** A jump from the inspector opens the assigned arm without touching
@@ -55,10 +98,10 @@ export class OctopusStudio extends SettingsPanel {
   }
 
   private async toggleSource() {
-    const owner = this.scene
+    const owner = this.sliderVisit
     this.choosing = !this.choosing
     await this.updateComplete
-    if (!this.isConnected || owner !== this.scene) return
+    if (!this.isConnected || owner !== this.sliderVisit) return
     this.renderRoot.querySelector<HTMLElement>(this.choosing ? '.source parameter-picker' : '.change')?.focus()
   }
 
@@ -72,7 +115,7 @@ export class OctopusStudio extends SettingsPanel {
 
   private pick(input: boolean) {
     const { source, targets } = this.settings.octopus
-    const owner = this.scene
+    const owner = this.sliderVisit
     // Rebuild the choices only when the available keys change.
     return guard([owner, source, ...targets.map(t => t.key)], () => {
       const allowed = (key: string): key is Parameter => key !== source && !targets.some(t => t.key === key)
@@ -81,11 +124,17 @@ export class OctopusStudio extends SettingsPanel {
         .label=${input ? 'Find an input…' : 'Add a destination…'}
         @keydown=${input ? this.cancelPicker : nothing}
         @choose-parameter=${(event: CustomEvent<Parameter>) => {
-          if (owner !== this.scene || !this.isConnected || !event.currentTarget ||
+          if (owner !== this.sliderVisit || !this.isConnected || !event.currentTarget ||
               !(event.currentTarget as Element).isConnected || !allowed(event.detail) ||
               source !== this.settings.octopus.source || (input && !this.choosing)) return
-          this.tune(input ? setSource(this.settings, event.detail) : addArm(this.settings, event.detail))
-          if (input) void this.toggleSource()
+          if (input) {
+            this.choosing = false
+            this.wire(setSource(this.settings, event.detail), 'input')
+          } else {
+            const patch = addArm(this.settings, event.detail)
+            if (patch.octopus?.targets.length === octopusLimit) this.wire(patch, 'last')
+            else this.tune(patch)
+          }
         }}></parameter-picker>`
     })
   }
@@ -94,12 +143,6 @@ export class OctopusStudio extends SettingsPanel {
     const row = this.renderRoot.querySelectorAll<MacroAssignment>('macro-assignment')[i]
     if (row) row.reveal()
     else this.renderRoot.querySelector<HTMLElement>('.destinations parameter-picker')?.focus()
-  }
-
-  private async focusAfterRemoval(i: number, owner: object | undefined, source: Parameter) {
-    await this.updateComplete
-    if (!this.isConnected || this.scene !== owner || this.settings.octopus.source !== source) return
-    this.renderRoot.querySelectorAll<HTMLButtonElement>('.port')[i]?.focus({ preventScroll: true })
   }
 
   private tank(live: Settings) {
@@ -124,7 +167,7 @@ export class OctopusStudio extends SettingsPanel {
   }
 
   protected override render() {
-    const s = this.settings, live = this.live ?? s, owner = this.scene
+    const s = this.settings, live = this.live ?? s, owner = this.sliderVisit
     const { source, targets } = s.octopus
     const master = source === 'octopusInput'
     const reading = live[source] !== s[source] ? live[source] : undefined
@@ -147,9 +190,9 @@ export class OctopusStudio extends SettingsPanel {
             ${keyed(source, this.slider(source, sliderLabel(source), undefined, true, undefined, undefined, reading))}
             ${master ? nothing : html`<button type="button" class="restore" data-setting="octopusInput"
               @click=${() => {
-                if (owner !== this.scene || source !== this.settings.octopus.source || !this.isConnected) return
+                if (owner !== this.sliderVisit || source !== this.settings.octopus.source || !this.isConnected) return
                 this.choosing = false
-                this.tune(setSource(this.settings, 'octopusInput'))
+                this.wire(setSource(this.settings, 'octopusInput'), 'input')
               }}>Use the Octopus dial</button>`}
             <p>${master ? 'Turn the dial or map a signal to it. Change input to follow a scene control.'
               : 'This dial edits the scene control. Its movements here or elsewhere drive every arm.'}</p>
@@ -167,10 +210,11 @@ export class OctopusStudio extends SettingsPanel {
             <macro-assignment .target=${t} .written=${s[t.key]} .value=${live[t.key]}
               @edit-assignment=${(event: CustomEvent<MacroTarget | null>) => {
                 const current = this.settings.octopus
-                if (owner !== this.scene || source !== current.source || !this.isConnected ||
+                if (owner !== this.sliderVisit || source !== current.source || !this.isConnected ||
                     !(event.currentTarget as Element).isConnected || !current.targets.includes(t)) return
-                this.tune(editArm(this.settings, t.key, event.detail))
-                if (!event.detail) void this.focusAfterRemoval(i, owner, source)
+                const patch = editArm(this.settings, t.key, event.detail)
+                if (event.detail) this.tune(patch)
+                else this.wire(patch, i)
               }}></macro-assignment>
           </div>`))}
           ${targets.length < octopusLimit ? this.pick(false)

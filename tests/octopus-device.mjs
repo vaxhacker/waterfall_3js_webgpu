@@ -41,6 +41,7 @@ export async function checkOctopus(studio, page) {
     assert.equal(await source.getByRole('button', { name: 'Mist density' }).count(), 0)
     await source.getByRole('button', { name: 'Flow rate', exact: true }).click()
     assert.equal((await routing()).source, 'flow')
+    assert.ok(await button('Change input').evaluate(el => el.matches(':focus')))
     await button('Edit arm 1 · Mist density').click()
     const { low, high } = (await routing()).targets[0]
     await button('Reverse').click()
@@ -74,10 +75,32 @@ export async function checkOctopus(studio, page) {
     assert.deepEqual(await routing(), before)
     await button('Use the Octopus dial').click()
     assert.equal((await routing()).source, 'octopusInput')
+    assert.ok(await button('Change input').evaluate(el => el.matches(':focus')))
     await button('Edit arm 2 · Crosswind').click()
     await button('Remove Crosswind').click()
     assert.deepEqual((await routing()).targets.map(t => t.key), ['mist'])
     assert.ok(await button('Add a destination').evaluate(el => el.matches(':focus')))
+    const find = destinations.locator('input[type=search]')
+    const fields = ['Root', 'Interval', 'Bars', 'Notes', 'Rest', 'Drift', 'Harmonics'].map(k => 'audioPanFord' + k)
+    for (const key of fields) {
+      await find.fill(key)
+      await destinations.locator('button.result:only-child').waitFor()
+      await find.press('Enter')
+    }
+    assert.deepEqual((await routing()).targets.map(t => t.key), ['mist', ...fields])
+    assert.equal(await destinations.count(), 0)
+    const last = rows.nth(7)
+    await last.locator('summary:focus').waitFor()
+    assert.equal(await last.locator('details[open]').count(), 1)
+    const port = panel.locator('.port').last()
+    await port.focus()
+    assert.match(await port.evaluate(el => getComputedStyle(el).backgroundImage), /conic-gradient/)
+    await last.getByRole('button', { name: /^Remove / }).click()
+    assert.equal((await routing()).targets.length, 7)
+    assert.ok(await port.evaluate(el => {
+      const p = el.getBoundingClientRect(), frame = el.getRootNode().host.getBoundingClientRect()
+      return el.matches(':focus') && p.top >= frame.top && p.bottom <= frame.bottom + 1
+    }), 'the newly free port is visible on the narrow layout')
   } finally {
     await panel.evaluate(el => el.remove())
   }
