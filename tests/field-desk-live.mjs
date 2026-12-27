@@ -104,6 +104,32 @@ try {
     console.log({ take, channels, distinctReadings: changes })
   }
   await read(5, 4)
+  // An unrelated settings render must not restart a hidden meter.
+  const reflection = desk.locator('field-stand-map [data-ir]')
+  await reflection.waitFor({ state: 'attached' })
+  await desk.evaluate(el => { el.style.display = 'none' })
+  await reflection.waitFor({ state: 'detached' })
+  const hidden = await desk.evaluate(async el => {
+    const source = el.inspect().source
+    const original = Object.getOwnPropertyDescriptor(source, 'levels')
+    let reads = 0
+    Object.defineProperty(source, 'levels', { ...original, get() {
+      reads++
+      return original.get.call(this)
+    } })
+    try {
+      for (let i = 0; i < 4; i++) {
+        el.requestUpdate()
+        await el.updateComplete
+      }
+      return { reads, level: el.shadowRoot.querySelector('field-pickup').level }
+    } finally {
+      Object.defineProperty(source, 'levels', original)
+      el.style.display = ''
+    }
+  })
+  assert.deepEqual(hidden, { reads: 0, level: 0 })
+  await read(5, 4)
   const across = () => desk.evaluate(el => el.settings.audioFieldMic1Across)
   const before = await across()
   const handle = desk.getByRole('button', { name: /^Mic 1,/ })

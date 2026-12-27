@@ -36,6 +36,8 @@ class FieldMicDesk extends InstrumentPanel {
   private declare selected: Stand
   private declare cabinet: boolean
   private declare source: FieldSource | undefined
+  // Rendering a covered desk must not renew the worklet subscription.
+  private readonly peaks = new Float32Array(stands.length)
   private declare impulse: boolean
   private declare room: RoomState
   private declare unavailable: string
@@ -55,6 +57,7 @@ class FieldMicDesk extends InstrumentPanel {
   protected override get directEdits() { return true }
 
   private resetLevels() {
+    this.peaks.fill(0)
     this.impulse = false
     this.showLevel(0)
     for (const node of this.renderRoot.querySelectorAll<HTMLElement>('[data-meter]')) node.style.setProperty('--fill', '0%')
@@ -76,10 +79,12 @@ class FieldMicDesk extends InstrumentPanel {
     this.unavailable = reading?.state === 'fallback' ? 'Recording unavailable · playing the substitute'
       : reading?.state === 'loop' && reading.unavailable ? 'Recording unavailable · previous take playing'
         : reading?.state === 'loading' ? 'Loading recording…' : ''
-    const peaks = this.source?.levels
-    this.showLevel(this.room === 'active' && !this.unavailable ? peaks?.[this.selected - 1] ?? 0 : 0)
+    const levels = this.room === 'active' ? this.source?.levels : undefined
+    if (levels) this.peaks.set(levels)
+    else this.peaks.fill(0)
+    this.showLevel(this.unavailable ? 0 : this.peaks[this.selected - 1] ?? 0)
     this.renderRoot.querySelectorAll<HTMLElement>('[data-meter]').forEach((node, i) => {
-      const level = this.room === 'active' ? peaks?.[i] ?? 0 : 0
+      const level = this.peaks[i] ?? 0
       const value = Math.max(0, Math.min(100, 100 + 40 * Math.log10(level || .0001)))
       node.style.setProperty('--fill', Math.round(value) + '%')
     })
@@ -254,7 +259,7 @@ class FieldMicDesk extends InstrumentPanel {
       : (solo !== n && s[micKey(n, 'Mute')] >= .5) || mic.level <= -60 ? 'Muted' : ''
     const channels = fieldRecordings[Math.round(s.audioFieldTake)]?.channels === 4 ? 4 : 2
     return html`<field-pickup .stand=${n} .weights=${pickupWeights(mic, channels)}
-      .state=${state} .level=${state ? 0 : this.source?.levels[n - 1] ?? 0}></field-pickup>`
+      .state=${state} .level=${state ? 0 : this.peaks[n - 1] ?? 0}></field-pickup>`
   }
 
   protected override render() {
