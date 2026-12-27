@@ -40,7 +40,7 @@ function plan(slot, mic, headroom, first) {
   t[15] = ease(m.top * (1 - .43 * distance))
   t[16] = ease(m.cut)
   t[17] = 1 - .46 * distance
-  slot.cross = (m.pattern === 'pair' ? .2 : 0) * unit(mic.width) * (1 - Math.abs(mic.pan))
+  slot.cross = (m.group === 'Spatial' && m.pattern === 'pair' ? .2 : 0) * unit(mic.width) * (1 - Math.abs(mic.pan))
   if (first || !slot.active) {
     slot.blend = slot.cross
     slot.current.set(t)
