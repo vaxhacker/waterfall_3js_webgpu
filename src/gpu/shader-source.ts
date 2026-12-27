@@ -82,7 +82,7 @@ const parts: Record<Part, Feature> = {
   sky: { gates: ['otherSkies()'] },
   spray: { gates: ['otherSpray()'] },
   lighting: {
-    gates: ['otherLights()', 'g.style.x==N64&&id<10'],
+    gates: ['otherLights()', 'threePointFilter()'],
     replace: replacements('fn warp(source:vec3f)->vec3f{return source;}'),
   },
   // The unblended first inlet is water. There is exactly one optical
@@ -115,20 +115,20 @@ function closing(text: string, at: number) {
 
 // Remove a branch only when disabling a feature makes the whole condition
 // false. An alternative outside parentheses may still be true.
-function guardedBy(condition: string, gates: readonly string[]) {
+function guardedBy(condition: string, gates: readonly string[]): boolean {
   while (condition.startsWith('(') && closing(condition, 1) === condition.length) {
     condition = condition.slice(1, -1)
   }
-  for (const gate of gates) {
-    if (condition === gate) return true
-    if (!condition.startsWith(gate + '&&')) continue
-    for (let i = gate.length + 2; i < condition.length; i++) {
-      if (condition[i] === '(' || condition[i] === '[') i = closing(condition, i + 1) - 1
-      else if (condition.startsWith('||', i)) return false
-    }
-    return true
+  if (gates.includes(condition)) return true
+  if (!condition.includes('&&')) return false
+
+  let first = -1
+  for (let i = 0; i < condition.length; i++) {
+    if (condition[i] === '(' || condition[i] === '[') i = closing(condition, i + 1) - 1
+    else if (condition.startsWith('||', i)) return false
+    else if (first < 0 && condition.startsWith('&&', i)) first = i
   }
-  return false
+  return first > 0 && guardedBy(condition.slice(0, first), gates)
 }
 
 /** A constant branch can still affect driver rounding and compilation time.
@@ -143,7 +143,8 @@ function without(part: Part, item: Declaration) {
   let { text } = item
   const branch = /\bif\b([^;{}]+)\{/g
   for (let found = branch.exec(text); found; found = branch.exec(text)) {
-    if (!guardedBy(found[1]!.trim(), gates)) continue
+    const condition = found[1]?.trim()
+    if (!condition || !guardedBy(condition, gates)) continue
     const end = closing(text, branch.lastIndex)
     const before = text.slice(0, found.index)
     const after = text.slice(end)

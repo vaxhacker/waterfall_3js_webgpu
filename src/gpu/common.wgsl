@@ -1594,10 +1594,14 @@ fn atmospheric(p: vec3f, inputColor: vec3f) -> vec3f {
 @group(1) @binding(8) var milkyWay: texture_2d<f32>;
 @group(0) @binding(7) var rockMaps: texture_2d_array<f32>;
 
+fn threePointFilter() -> bool {
+  return g.style.x == N64;
+}
+
 fn material(uv: vec2f, id: i32, lod: f32) -> vec4f {
   let ready = (u32(g.materials.x) & (1u << u32(id))) != 0u;
   let level = max(lod, select(3., 0., ready)) - f32(12u - textureNumLevels(rockMaps));
-  if (g.style.x == N64 && id < 10) {
+  if (threePointFilter() && id < 10) {
     // Two triangles per texel cell. Sample just the three corners surrounding the point.
     let grid = g.cartridge.x;
     let cell = uv * grid - .5;

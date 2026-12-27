@@ -92,7 +92,7 @@ test('shader features survive changes of spacing, comments and line wrapping', (
     sky: 'otherSkies()', spray: 'otherSpray()', lighting: 'otherLights()', water: 'poolExtras()',
   }
   for (const [part, gate] of Object.entries(gates)) {
-    for (const check of [`(${gate})`, `(\n ${gate} /* comment */ &&\n (a || b)\n )`, gate]) {
+    for (const check of [`(${gate})`, `(\n ${gate} /* comment */ &&\n (a || b)\n )`, `((${gate}) && (a || b))`, gate]) {
       const source = new m.ShaderSource(device, part, `
         fn rare() -> f32 { return 1.; }
         fn main() -> f32 {
@@ -206,6 +206,8 @@ test('the opening omits unused shaders and restores the direct-link programs on 
     assert.equal(first.forView(needs, first.masked)(current), first.masked(general(current)))
   }
   assert.ok(plain < .85 * total, `${plain} of ${total} shader characters`)
+  assert.match(code(full.rocks), /fn threePointFilter\(/)
+  assert.doesNotMatch(code(first.rocks), /fn threePointFilter\(/)
   for (const material of [
     (p) => p.poolWater(false, true), (p) => p.poolWater(true, false),
     (p) => p.bank('rocks', ['lake', 'objects']), (p) => p.falls('Glisten', 'clear', '', true),
