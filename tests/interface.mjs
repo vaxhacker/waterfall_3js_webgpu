@@ -43,6 +43,7 @@ const { outputFiles } = await build({
    import './src/ui/balance-crust'
    import './src/ui/event-capture'
    import './src/ui/instrument-view'
+   import './src/ui/manual-indicator'
    import './src/ui/encascada/encascada-book'
    import { entries as encyclopediaEntries } from './src/encyclopedia/index'
    import {revealSetting} from './src/ui/reveal'
