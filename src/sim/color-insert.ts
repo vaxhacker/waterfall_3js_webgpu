@@ -3,14 +3,17 @@ import { colorKernel, type ColorFrame } from './color-kernel'
 import { deviceKeys, type TrackId } from './insert-design'
 import type { InsertFrame } from './insert-path'
 import { beatOf } from './score-beat'
-import { stripProcessor, stripWorklet } from './strip-worklet'
+import { stripProcessor, stripWorklet, volumeStripProcessor } from './strip-worklet'
 
 function make(effect: ColorEffect) {
   const processor = 'cascade-strip-' + effect
   const mix = colorMix[effect]
+  // Peak's ceiling is absolute. The other effects should keep their drive
+  // and fade repeats already on the delay line with the Master.
+  const processorSource = effect === 'Peak' ? stripProcessor : volumeStripProcessor
   return stripWorklet<ColorFrame>({
     processor, readings: 1, lasts: effect === 'Peak',
-    source: () => stripProcessor(processor, `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`),
+    source: () => processorSource(processor, `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`),
     heard: s => s[colorPower[effect]]! < .5 && (!mix || s[mix]! > 0),
   })
 }
@@ -20,8 +23,9 @@ export function colorInsert(effect: ColorEffect, id: TrackId, output: AudioNode)
   factories.set(effect, factory)
   const unit = factory(output)
   const keys = deviceKeys(id)
-  const frame: ColorFrame = { audioTempo: 96 }
-  function update(s: InsertFrame, open: boolean) {
+  const frame: ColorFrame & { loudness?: number } = { audioTempo: 96 }
+  function update(s: InsertFrame, open: boolean, loudness: number) {
+    if (id === 'Master' && effect !== 'Peak') frame.loudness = loudness
     for (const k of colorFields[effect]) frame[k] = s[keys[k]] ?? color.defaults[k]
     frame.audioTempo = s.audioTempo ?? 96
     if (effect === 'TURBULENCE' && open) {

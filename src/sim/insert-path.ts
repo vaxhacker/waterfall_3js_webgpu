@@ -305,7 +305,7 @@ export function insertPath(
     }
     for (const stage of colors) {
       const before = stage.unit.ready
-      stage.update(s, open)
+      stage.update(s, open, stepped(loudness))
       if (direct && !before && stage.unit.ready) void stage.unit.ready.then(route)
     }
     if (door && readGate) {

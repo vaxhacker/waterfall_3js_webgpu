@@ -1,6 +1,67 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
+// Hold the input and requested loudness in the same ratio as the deck
+// fader. A second pass drops the level while a repeat is still in flight.
+export async function checkMasterColorLevel(page) {
+  const levels = await page.evaluate(async () => {
+    const { defaults, createInsert, localPatch } = window.rackTest
+    const rate = 48000
+    const settings = {
+      ...defaults, audioTempo: 120, ...localPatch('Master', {
+        audioDottedMix: 100, audioTrailMix: 100, audioPrismMix: 100, audioFlightPattern: 65535,
+        audioFlightMix: 100, audioFlightEcho: 100, audioBurnMix: 100, audioPeakCeiling: -18,
+      }),
+    }
+    async function render(effect, volume, drop) {
+      const ctx = new OfflineAudioContext(2, rate, rate)
+      const src = ctx.createBufferSource()
+      src.buffer = ctx.createBuffer(2, rate, rate)
+      for (const ear of [0, 1]) {
+        const input = src.buffer.getChannelData(ear)
+        const amp = volume * (ear ? -.22 : .45)
+        for (let i = 0; i < rate * .06; i++) input[i] = amp * Math.sin(2 * Math.PI * 800 * i / rate)
+      }
+      const rack = createInsert('Master', src, ctx.destination)
+      const update = level => rack.updateMaster(settings, [effect], false, undefined, level)
+      update(volume)
+      await rack.ready
+      if (!rack.processing) throw Error(effect + ' did not activate')
+      src.start()
+      const edit = drop && ctx.suspend(.09).then(() => {
+        update(.1)
+        return ctx.resume()
+      })
+      const [pcm] = await Promise.all([ctx.startRendering(), edit])
+      rack.close()
+      return [pcm.getChannelData(0), pcm.getChannelData(1)]
+    }
+    const results = []
+    for (const name of ['Drive', 'TURBULENCE', 'Spectrum', 'Dotted', 'Trails', 'Peak']) {
+      const tail = name !== 'Drive' && name !== 'Peak'
+      const reference = await render(name, 1, false)
+      const test = await render(name, tail ? 1 : name === 'Peak' ? 2 : .1, tail)
+      for (const ear of [0, 1]) {
+        let peak = 0, error = 0
+        for (let i = tail ? Math.round(rate * .34) : 0; i < rate; i++) {
+          const sample = test[ear][i]
+          peak = Math.max(peak, Math.abs(sample))
+          error = Math.max(error, Math.abs(sample - .1 * reference[ear][i]))
+        }
+        results.push({ name, ear, peak, error })
+      }
+    }
+    return results
+  })
+  for (const result of levels) {
+    const info = JSON.stringify(result)
+    assert.ok(result.peak > 1e-6, info)
+    if (result.name === 'Peak') assert.ok(result.peak <= 10 ** (-18 / 20) + 1e-6, info)
+    else assert.ok(result.error < 1e-5, info)
+  }
+  return levels
+}
+
 // Compare the minified mixer to an independent, explicitly connected series
 // of the real processors. The reference never asks the mixer for its order.
 export async function checkEffectChains(page) {
@@ -29,6 +90,7 @@ export async function checkEffectChains(page) {
     target: 'es2022', minify: true, bundle: true, write: false,
   })
   await page.addScriptTag({ content: outputFiles[0].text })
+  await checkMasterColorLevel(page)
   const report = await page.evaluate(async () => {
     const { defaults, audioNodes, mixTiming, createMixer, mixerBuses, tapeRack, tapeStage,
       tapePatch, createEqualizer, glueInsert, masterConverter, createInsert, localPatch, channelIds,
