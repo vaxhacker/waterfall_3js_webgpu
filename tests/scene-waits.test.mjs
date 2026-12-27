@@ -322,3 +322,21 @@ test('a queued mix releases edits when an automatic sweep begins', async () => {
   assert.equal(status.loading, false)
   assert.equal((await use('change_settings', { settings: { rain: 88 } })).values.rain, 88)
 })
+
+test('a manual move back to the same position supersedes a queued automatic sweep', async () => {
+  for (const replace of [false, true]) {
+    const { app } = await pendingMix({ sweep_seconds: 8 })
+    const mix = app.lab.crossfader
+    const original = mix.seconds
+    assert.notEqual(original, 8)
+    if (replace) mix.choose('B', 5)
+    mix.follow(.3)
+    mix.follow(.9)
+    app.frame(1 / 60)
+    assert.equal(mix.seconds, original, 'the previous request cannot change the duration')
+    assert.equal(mix.running, false)
+    app.run(1)
+    assert.equal(mix.position, .9)
+    assert.equal(mix.moving, false)
+  }
+})
