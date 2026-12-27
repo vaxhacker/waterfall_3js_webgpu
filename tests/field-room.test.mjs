@@ -438,10 +438,11 @@ test('Headphone pair sends delayed lows to the far ear and leaves the mono sum i
   for (const rate of [32000, 44100, 48000, 96000]) {
     const s = { ...clean, audioFieldMic1Model: 12 }
     const rig = processor(rate, s)
-    // The same capsule without crossfeed is our amplitude-only reference.
+    // Sphere uses the same rotation without the ear path. Preserve the
+    // pair's polar response, width and tonal settings for the reference.
     const reference = processor(rate, s)
     const frame = fieldFrame(s)
-    frame.mics[0].model = { ...frame.mics[0].model, crossfeed: 0 }
+    frame.mics[0].model = { ...frame.mics[0].model, pattern: 'sphere' }
     reference.work.apply(frame, true)
     for (const ch of [0, 1, 2, 3, 4, 5]) {
       const pair = rig.play(ch)

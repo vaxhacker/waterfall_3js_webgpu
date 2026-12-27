@@ -14,7 +14,7 @@ export const capsules = [
   { name: '360° array', group: 'Spatial', pattern: 'sphere', body: 0, air: 0, cut: 26, top: 19000, focus: 0, width: 1.08 },
   { name: 'Hydrophone', group: 'Special', pattern: 'water', body: 3.4, air: -6, cut: 39, top: 2840, focus: 0, width: 0.75 },
   { name: 'Rock contact', group: 'Special', pattern: 'rock', body: 4.4, air: -7, cut: 92, top: 1870, focus: 0, width: 0.37 },
-  { name: 'Headphone pair', group: 'Spatial', pattern: 'pair', body: 0.7, air: 1.7, cut: 45, top: 17400, focus: 0.25, width: 1.3, crossfeed: .2 },
+  { name: 'Headphone pair', group: 'Spatial', pattern: 'pair', body: 0.7, air: 1.7, cut: 45, top: 17400, focus: 0.25, width: 1.3 },
   { name: 'Parabolic dish', group: 'Special', pattern: 'dish', body: -3, air: 3.6, cut: 320, top: 12000, focus: 0.985, width: 0.32 },
 ] as const
 
