@@ -438,7 +438,8 @@ test('a curved steel gate carries its plate behind each vertical bar', () => {
   m.waterway(s, (a, b, c, _, finish) => {
     const corners = [a, b, c]
     if (finish === 103 && corners.every(([, y]) => y > .5)) plate.push(...corners)
-    if (finish !== 102 || !corners.every(([, y]) => y > .5 && y < 1.9)) return
+    // Only the vertical bars cross this height. The crossbeam is overhead.
+    if (finish !== 102 || !corners.some(([, y]) => y < 1) || !corners.some(([, y]) => y > 1)) return
     const xs = corners.map(([x]) => x), centre = (Math.min(...xs) + Math.max(...xs)) / 2
     if (Math.max(...xs) === Math.min(...xs)) return
     const depths = bars.get(centre) ?? []
