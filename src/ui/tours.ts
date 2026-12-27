@@ -18,9 +18,8 @@ import './cue-rhythm'
 import './follow-action'
 import './transition-fields'
 import './video-transition'
-import type { PreviewVideo } from './video-transition'
-import './transition-tools'
-import type { Switcher, VideoTransition } from '../sim/switcher'
+import { transitionOptions } from './transition-tools'
+import { defaultVideoTransition, type Switcher, type VideoTransition } from '../sim/switcher'
 import './shot-controls'
 import './tour-intro'
 import type { ShotMove } from '../sim/shot'
@@ -28,7 +27,7 @@ import type { Intro } from '../sim/tour-intro'
 import type { TourPosition } from '../sim/tour-scrub'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { skipUnused } from '../sim/config'
-import { emit, focusWindow } from './events'
+import { emit } from './events'
 import { KeepFocus } from './keep-focus'
 import { icon } from './icons'
 import { initialClock, presets, type Settings } from '../sim/settings'
@@ -57,7 +56,7 @@ import {
 } from '../sim/tours'
 import './morph'
 import { fadeChannels, transitionDefaults } from '../sim/transition'
-import { fadeVisibility, minHold, type SlideOptions, type TransitionShape } from '../sim/slides'
+import { fadeVisibility, minHold, type SlideOptions, type Transition, type TransitionShape } from '../sim/slides'
 
 const storageKey = 'cascade.tours.v1'
 const draftKey = 'cascade:tour-draft'
@@ -212,7 +211,7 @@ export const isRange = (field: unknown): field is HTMLInputElement => field inst
  * custom captured settings. Only explicit load and play cross the boundary. */
 export class TourEditor extends LitElement {
   static override properties = {
-    toaster: { state: true }, scrub: { attribute: false }, liveSwitch: { attribute: false },
+    scrub: { attribute: false }, liveSwitch: { attribute: false },
     draft: { state: true }, activeCue: { state: true }, offset: { state: true },
     message: { state: true }, json: { state: true }, index: { type: Number },
     settings: { attribute: false }, player: { attribute: false }, touring: { attribute: false }, playing: { type: Boolean },
@@ -220,9 +219,8 @@ export class TourEditor extends LitElement {
   }
   static override styles = [...foundation, actions, toursStyles]
   declare draft: Tour
-  declare private toaster: { from: Cue, to: Cue, opener: HTMLElement } | undefined
   declare liveSwitch?: () => Switcher | undefined
-  declare scrub?: (sample?: TourPosition, monitor?: HTMLCanvasElement, wait?: boolean) => Promise<boolean> | undefined
+  declare scrub?: (sample?: TourPosition, monitor?: HTMLCanvasElement) => void
   private readonly monitor = createRef<HTMLCanvasElement>()
   declare activeCue: number
   declare private offset: number
@@ -327,9 +325,6 @@ export class TourEditor extends LitElement {
       this.seconds = 0
       this.refreshPath()
     }
-    const next = this.interval.next
-    if (this.toaster && (this.toaster.from !== this.active || next === undefined || this.toaster.to !== this.draft.cues[next]))
-      this.toaster = undefined
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -384,7 +379,6 @@ export class TourEditor extends LitElement {
   override disconnectedCallback() {
     pathChanges.removeEventListener('change', this.syncPaths)
     this.fileRevision++
-    this.toaster = undefined
     this.finish()
     super.disconnectedCallback()
   }
@@ -718,77 +712,9 @@ export class TourEditor extends LitElement {
         this.revise(tour)
       })}</label>`
   }
-  private readonly picker = createRef<HTMLDialogElement>()
-  private async chooseMorph() {
-    if (!this.active.mode.endsWith('morph')) this.edit({ mode: 'Soft morph' })
-    await this.updateComplete
-    const panel = this.renderRoot.querySelector<HTMLElement>('.shape')
-    if (panel) {
-      panel.tabIndex = -1
-      focusWindow(panel)
-      panel.scrollIntoView({ block: 'nearest' })
-    }
-  }
-  private async chooseVideo(opener: HTMLElement) {
-    const next = this.interval.next
-    const to = next === undefined ? undefined : this.draft.cues[next]
-    if (!to || this.toaster || this.preview) return
-    this.toaster = { from: this.active, to, opener }
-    await this.updateComplete
-    const dialog = this.picker.value
-    if (dialog?.isConnected && !dialog.open) dialog.showModal()
-  }
-  private closeToaster() {
-    const opener = this.toaster?.opener
-    this.picker.value?.close()
-    this.toaster = undefined
-    if (opener?.isConnected) {
-      focusWindow(opener)
-      opener.scrollIntoView({ block: 'nearest' })
-    }
-  }
-  // TourScrub keeps the two scenes resident by cue identity. Replacing
-  // the outgoing cue on every pointer move would reset the transition.
-  private videoDrag?: { draft: Tour, tour: Tour, index: number }
-  private readonly previewVideo: PreviewVideo = (sample, wait) => {
-    if (!sample) {
-      delete this.videoDrag
-      return this.scrub?.()
-    }
-    const { video, position, screen } = sample
-    const { index, cue } = this.interval
-    const { out, in: arrival } = cue
-    if (!this.toaster || !(out + arrival)) return
-    const elapsed = !out || !arrival ? position * (out + arrival)
-      : position < .5 ? position * 2 * out : out + (position * 2 - 1) * arrival
-    let drag = this.videoDrag
-    if (drag?.draft !== this.draft || drag.index !== index || !alike(drag.tour.cues[index]?.video, video)) {
-      const cues = [...this.draft.cues]
-      cues[index] = { ...cue, mode: 'Video transition', video }
-      drag = { draft: this.draft, tour: { ...this.draft, cues }, index }
-      this.videoDrag = drag
-    }
-    return this.scrub?.({ tour: drag.tour, index, offset: cue.hold + elapsed }, screen, wait)
-  }
-  private videoPicker() {
-    const desk = this.toaster
-    if (!desk) return nothing
-    const { from, to } = desk
-    const { index, next } = this.interval
-    return html`<dialog ${ref(this.picker)} aria-label="TOASTER transition"
-      @keydown=${(event: KeyboardEvent) => event.stopPropagation()}
-      @cancel=${this.closeToaster}>
-      <video-transition .recipe=${from.video} .live=${this.liveSwitch}
-        .label=${`${from.scene} → ${to.scene}`} .action=${`Apply to cue ${index + 1}`}
-        .previewTiming=${from} .previewVideo=${this.previewVideo}
-        @close-toaster=${this.closeToaster}
-        @video-change=${({ detail }: CustomEvent<VideoTransition>) => {
-          if (next === undefined || this.active !== from || this.interval.next !== next || this.draft.cues[next] !== to) return
-          this.closeToaster()
-          this.finish()
-          this.edit({ mode: 'Video transition', video: { ...detail } })
-        }}></video-transition>
-    </dialog>`
+  private changeTransition(event: Event) {
+    const mode = (event.currentTarget as HTMLSelectElement).value as Transition
+    this.edit(mode === 'Video transition' ? { mode, video: { ...defaultVideoTransition } } : { mode })
   }
   private inspector() {
     const { cues } = this.draft
@@ -806,7 +732,7 @@ export class TourEditor extends LitElement {
     const phase = entering ? (this.offset - item.hold - item.out) / item.in : (this.offset - item.hold) / item.out
     const opacity = black ? 1 - black : fade && showExit && Number.isFinite(phase) ? fadeVisibility(fade, entering, phase) : 1
     const balance = item.mode !== 'Cut' && after && join > 0
-    return html`<div class="cue" ?data-video=${!!item.video}>
+    return html`<div class="cue">
       ${this.preview ? nothing : html`<canvas ${ref(this.monitor)} hidden aria-hidden="true" class="monitor"></canvas>`}
       <section class="shot">
         <shot-controls .pathSeconds=${this.seconds} .cue=${i} .move=${item.shot} .hold=${item.hold}
@@ -827,14 +753,9 @@ export class TourEditor extends LitElement {
       </section>
       <section class="timing" ?data-selected=${showExit}>
         <h3>Timing <span>${timecode(start)} – ${timecode(exit + duration)}</span></h3>
-        <transition-fields .video=${!!after} @choose-video=${(e: CustomEvent<HTMLSelectElement>) => this.chooseVideo(e.detail)} .cue=${i + 1} .options=${item} .label=${`Transition ${i + 1}`}
+        <transition-fields .cue=${i + 1} .options=${item}
           .heading=${after ? 'To ' + after.scene : 'Exit off · Last scene'}
           @transition-change=${(e: CustomEvent<Partial<SlideOptions>>) => this.edit(e.detail)}>${this.hold()}</transition-fields>
-        ${after ? html`<transition-tools dialog
-          .active=${item.video ? 'video' : item.mode.endsWith('morph') ? 'morph' : undefined}
-          .open=${this.toaster ? 'video' : item.mode.endsWith('morph') ? 'morph' : undefined}
-          @choose-video=${(e: CustomEvent<HTMLButtonElement>) => this.chooseVideo(e.detail)}
-          @choose-morph=${this.chooseMorph}></transition-tools>` : nothing}
         ${balance ? html`<label class="balance" style=${`--at:${100 * item.out / join}%`}>
           <span>Balance <b>${hundredths(join)} s</b></span>
           <div class="handoff">
@@ -868,12 +789,17 @@ export class TourEditor extends LitElement {
         ${i === cues.length - 1 ? this.fadeTime('fadeOut') : nothing}
         <cue-rhythm .options=${item} @edit-window=${(e: CustomEvent<number>) => this.edit({accentWindow:e.detail})}></cue-rhythm>
       </section>
-      ${item.video ? nothing : html`<section class="shape">
-        <morph-controls tour expanded .options=${item} ?off=${!after}
-          .elapsed=${after ? this.offset - item.hold : undefined}
-          @scrub-morph=${(e: CustomEvent<number>) => this.select({index: i, offset: item.hold + e.detail})}
-          @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => this.edit(e.detail)}></morph-controls>
-      </section>`}
+      <section class="shape">
+        <select aria-label=${`Transition ${i + 1}`} @change=${this.changeTransition}>
+          ${transitionOptions('tour', item.mode, item.video?.name, !!after)}
+        </select>
+        ${item.video ? html`<video-transition tour .recipe=${item.video} .live=${this.liveSwitch}
+          @video-change=${({ detail }: CustomEvent<VideoTransition>) => this.edit({ video: detail })}></video-transition>`
+          : html`<morph-controls tour expanded .options=${item} ?off=${!after}
+            .elapsed=${after ? this.offset - item.hold : undefined}
+            @scrub-morph=${(e: CustomEvent<number>) => this.select({index: i, offset: item.hold + e.detail})}
+            @shape-change=${(e: CustomEvent<Partial<TransitionShape>>) => this.edit(e.detail)}></morph-controls>`}
+      </section>
     </div>`
   }
   private key(e: KeyboardEvent) {
@@ -953,12 +879,6 @@ export class TourEditor extends LitElement {
           .player=${this.linkedPlayer} .inspecting=${this.inspecting}
           @play-cue=${({detail}: CustomEvent<SelectCue>) => this.run('play-tour', detail)}
           @edit-cue=${({detail}: CustomEvent<SelectCue>) => this.select(detail)}
-          @edit-video=${async ({detail}: CustomEvent<HTMLElement>) => {
-            // Let selection retire the previous cue's draft first.
-            const cue = this.active
-            await this.updateComplete
-            if (this.active === cue && !this.toaster && detail.isConnected) this.chooseVideo(detail)
-          }}
           @move-cue=${({detail}: CustomEvent<MoveCue>) => {
             this.select({index:detail.from, offset:0})
             this.move(detail.from, detail.to)
@@ -976,8 +896,7 @@ export class TourEditor extends LitElement {
         ${this.placement()}
         ${this.inspector()}
       ` : this.transfer())}
-    </div>
-    ${this.videoPicker()}`
+    </div>`
   }
 }
 customElements.define('tour-editor', TourEditor)

@@ -1,8 +1,8 @@
 import { html, nothing } from 'lit'
 import { opposite, type Crossfader, type MorphMode, type Side } from '../sim/crossfader'
 import { defaultSlides, type TransitionShape } from '../sim/slides'
-import type { Coverage } from '../sim/zone-effects'
-import { emit, focusWindow } from './events'
+import { transitionOptions } from './transition-tools'
+import { emit } from './events'
 import { MixPiece, refreshMix } from './mix-part'
 import './morph'
 import { videoLayers } from '../sim/switcher'
@@ -10,8 +10,6 @@ import { rangeField } from './range-field'
 import styles from './styles/mix-blend.css'
 import field from './styles/mix-field.css'
 import button from './styles/mix-button.css'
-
-export const blends: Record<Coverage, string> = { through: 'Through water', zones: 'Material zones' }
 
 /** How the two scenes blend, the glide of the fader, the shape of a morph and
  * capture. The settings of a second scene that shows through surfaces are
@@ -25,15 +23,6 @@ export class MixBlend extends MixPiece {
   /** The choice of blend. */
   get choice() {
     return this.renderRoot.querySelector<HTMLSelectElement>('.blend select') ?? undefined
-  }
-  async focusEditor() {
-    await this.updateComplete
-    const choice = this.choice
-    if (!choice) return
-    focusWindow(choice)
-    const controls = this.renderRoot.querySelector('morph-controls')
-    controls?.scrollIntoView({ block: 'nearest' })
-    choice.scrollIntoView({ block: 'nearest' })
   }
   private capture(side: Side) {
     const replace = this.mix.side !== side
@@ -74,23 +63,8 @@ export class MixBlend extends MixPiece {
           aria-label="Blend · Morph style"
           @change=${this.blend}
         >
-          <optgroup label="Morpheus">
-            ${['Soft morph', 'Cascade morph'].map(mode =>
-              html`<option .selected=${!mix.coverage && !mix.switcher && mix.mode === mode}>${mode}</option>`)}
-          </optgroup>
-          <optgroup label="Align scenes">
-            <option .selected=${!mix.coverage && !mix.switcher && mix.mode === 'Match'}>Match</option>
-          </optgroup>
-          <optgroup label="Reveal through surfaces">
-            <option value="through" .selected=${mix.coverage === 'through'}>${blends.through}</option>
-            <option value="zones" .selected=${mix.coverage === 'zones'}>${blends.zones}</option>
-          </optgroup>
-          <optgroup label="Toaster">
-            <option value="video" .selected=${!!mix.switcher && !mix.videoLayer}>${mix.switcher && !mix.videoLayer
-              ? mix.switcher.name : 'Preview wipes & moves…'}</option>
-          </optgroup>
-          <optgroup label="Video layer">${videoLayers.map(name => html`<option value=${name}
-            .selected=${mix.switcher?.name === name}>${name}</option>`)}</optgroup>
+          ${transitionOptions('mix', mix.switcher ? mix.videoLayer ? mix.switcher.name : 'video' : mix.coverage ?? mix.mode,
+            mix.videoLayer ? undefined : mix.switcher?.name)}
         </select>
       </label>
       ${mix.switcher ? html`<div class="row"><button @click=${() => emit(this, 'show-toaster', false)}>

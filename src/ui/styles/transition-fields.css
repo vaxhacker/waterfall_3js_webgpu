@@ -13,7 +13,7 @@ label {
   font-size: var(--ui-detail);
 }
 .kind { grid-template-columns: minmax(0, 1fr); gap: 3px; }
-.kind span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.destination { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 input, select { width: 100%; min-width: 0; margin: 0; font: inherit; }
 input[type=range] { accent-color: var(--aqua); }
 output { font-variant-numeric: tabular-nums; text-align: right; }
@@ -31,7 +31,6 @@ option { color: var(--desk-field-ink, #f3fbfc); background: var(--desk-field-bg,
 /* A scene in the Tour Editor. */
 :host([cue]) { gap: inherit; }
 :host([cue]) label { grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 0; font-size: 12px; }
-:host([cue]) select { min-height: 29px; }
 .times {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
