@@ -3,7 +3,7 @@ import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { outputPath } from './channel-status'
 import { analogKeys } from '../sim/analog-design'
-import { arrive } from '../sim/arrival'
+import { copyParkedLevels, sourcePower } from '../sim/arrival'
 import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '../sim/mixer'
 import { isReturn, trackName, type TrackId } from '../sim/insert-design'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
@@ -24,30 +24,6 @@ const feeds = ['Pan','TapeA','TapeB'] as const
 const returns = ['Pan'] as const
 const sourceFields = [...feeds, 'Dry', 'Solo', 'Mute'] as const
 const returnFields = [...returns, 'Level', 'Solo', 'Mute'] as const
-
-// Linked windows edit the same authored settings object. Keep the last
-// power-off levels with that object, outside the serialised scene, so a
-// different window can restore all sources on a shared bus.
-const parked = new WeakMap<Settings, Map<Bus, Partial<Settings>>>()
-// Another window may skip the edit that turned a source back on.
-// Carry only levels that are still parked, just as keepLevels does
-// for a mounted strip. A later manual fade to zero starts fresh.
-export function copyParkedLevels(before: Settings | undefined, after: Settings) {
-  const bank = before && parked.get(before)
-  if (!bank || parked.has(after)) return
-  for (const [id, levels] of bank) {
-    if (!strips.get(id)?.sources.some(key => after[key] > 0)) remember(after, id, levels)
-  }
-}
-
-function remember(base: Settings, id: Bus, levels: Partial<Settings>) {
-  let bank = parked.get(base)
-  if (!bank) {
-    bank = new Map()
-    parked.set(base, bank)
-  }
-  bank.set(id, levels)
-}
 
 /** Selection is always silent. A source level, a channel mute and the
  * listener's playback switch act independently. No route leads back to
@@ -86,11 +62,7 @@ export class MixStrip extends SettingsPanel {
   private keepLevels(changed: PropertyValues<this>) {
     if (changed.has('track') || changed.has('scene')) return
     const old = this.base ? changed.get('base') : changed.get('settings')
-    const strip = this.strip
-    if (!old || !strip) return
-    const levels = parked.get(old)?.get(strip.id)
-    const base = this.base ?? this.settings
-    if (levels && !strip.sources.some(key => base[key] > 0)) remember(base, strip.id, levels)
+    copyParkedLevels(old, this.base ?? this.settings, this.visit)
   }
   private get strip(){
     return this.track==='Master'||isReturn(this.track)?undefined:strips.get(this.track)
@@ -119,16 +91,8 @@ export class MixStrip extends SettingsPanel {
       .strip=${this.strip} .returnId=${isReturn(id)?id:undefined} .saved=${saved} .value=${this.settings[field]}
       @focusin=${(e:FocusEvent)=>this.route((e.currentTarget as AudioFader).key)}></audio-fader>`)
   }
-  private sourcePower(strip:Strip,enabled:boolean){
-    const keys=strip.sources
-    const base = this.base ?? this.settings
-    if (!enabled) {
-      remember(base, strip.id, Object.fromEntries(keys.map(key => [key, base[key]])))
-      this.tune(Object.fromEntries(keys.map(key => [key, 0])))
-    } else {
-      const owner = this.scene && typeof this.scene === 'object' ? this.scene : undefined
-      this.tune(parked.get(base)?.get(strip.id) ?? arrive(base, keys[0], '', {}, true, owner))
-    }
+  private sourcePower(strip: Strip, enabled: boolean) {
+    this.tune(sourcePower(this.base ?? this.settings, strip, enabled, this.visit))
   }
   protected override shouldUpdate(changed:PropertyValues<this>) {
     // A meter samples the deck independently. Only rebuild this strip

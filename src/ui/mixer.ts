@@ -37,7 +37,8 @@ import './reverb-device'
 import './echo-device'
 import './converter-device'
 import './limiter-device'
-import { MixStrip, copyParkedLevels } from './mix-strip'
+import { copyParkedLevels } from '../sim/arrival'
+import { MixStrip } from './mix-strip'
 import './rack-device'
 import './device-power'
 import rackStyles from './styles/app-rack.css'
@@ -200,7 +201,7 @@ export class SoundMixer extends AudioPanel {
       this.retain(this.track)
     }
     if(changed.has('scene'))this.restore=undefined
-    else if (this.base && changed.has('base')) copyParkedLevels(changed.get('base'), this.base)
+    else if (this.base && changed.has('base')) copyParkedLevels(changed.get('base'), this.base, this.scene)
 
     // Source controls establish membership, independently of dry gain,
     // mute, solo or transport. A routed level can wake up from zero. Keep

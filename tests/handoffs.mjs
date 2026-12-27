@@ -416,7 +416,7 @@ async function checkParkedLevels(app) {
       const loud = { ...original, audioRoar: 53, audioSpray: 29, audioDrops: 31 }
       const quiet = { ...loud, ...power(await set(loud, true), false) }
       const same = power(await set(quiet), true)
-      const other = power(await set({ ...quiet }, true), true)
+      const other = power(await set(quiet, true), true)
       // The source inside the rack must share its token with the standalone editor.
       const mixer = el.shadowRoot.querySelector('studio-window#mixer sound-mixer')
       await mixer.show('Metal', 'Source')
@@ -427,7 +427,8 @@ async function checkParkedLevels(app) {
       const metal = view.shadowRoot.querySelector('metal-studio')
       await metal.updateComplete
       const picker = metal.shadowRoot.querySelector('preset-picker')
-      return [same.audioSpray, other.audioSpray ?? 0, !!picker.scene && picker.scene === mixer.scene]
+      return [same.audioRoar, same.audioSpray, same.audioDrops, other.audioSpray ?? 0, other.audioDrops ?? 0,
+        !!picker.scene && picker.scene === mixer.scene]
     } finally {
       el.lab.settings = original
       el.inputScene = owner
@@ -436,7 +437,7 @@ async function checkParkedLevels(app) {
       await el.updateComplete
     }
   })
-  assert.deepEqual(result, [29, 0, true], 'parked secondary sources belong to one loaded scene')
+  assert.deepEqual(result, [53, 29, 31, 0, 0, true], 'parked secondary sources belong to one loaded scene')
 }
 
 /** Only a new loaded visit invalidates an otherwise matching local Undo. */
@@ -627,6 +628,7 @@ export async function checkHandoffs(app, page) {
     await checkFaderCut(app, page)
     await checkNoteCut(app, page)
     await checkPadCut(app, page)
+    await (await import('./color-browser.mjs')).checkColorRequesters(app, page)
     await checkSwitchMemory(app)
   } finally {
     await app.evaluate(el => window.removeEventListener('keydown', el.key))

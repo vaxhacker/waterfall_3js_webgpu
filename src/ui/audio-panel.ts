@@ -4,7 +4,7 @@ import type { SceneSlot } from '../sim/crossfader'
 import { RackConnection } from './rack-audio'
 import { SettingsPanel } from './fields'
 import { ControlScene } from './control-scene'
-import { copyParkedLevels } from './mix-strip'
+import { copyParkedLevels } from '../sim/arrival'
 import { instruments, type InstrumentSpec } from './instrument-catalog'
 import { analogKeys } from '../sim/analog-design'
 import { mixerOwners } from '../sim/mixer'
@@ -129,7 +129,7 @@ export abstract class AudioPanel extends SettingsPanel {
     if (soundChanged(before, this.settings, this.audioView)) return true
     const old = changed.get('base')
     if (soundChanged(old, this.base, this.audioView)) return true
-    copyParkedLevels(old, this.base)
+    copyParkedLevels(old, this.base, this.rackScene.current)
     return false
   }
 }
