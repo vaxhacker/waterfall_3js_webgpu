@@ -3,7 +3,6 @@
 // part of a stream we want to find. Never read back a frame during play.
 import assert from 'node:assert/strict'
 import { globalsLength, m, readGlobal } from './gpu-commands.mjs'
-import { waterfrontPoints } from './clipping-geometry.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 function edit(code, expression, replacement) {
@@ -12,20 +11,33 @@ function edit(code, expression, replacement) {
 }
 
 function probe(code, slide) {
-  // Compare both surfaces before the optional whole-world warp. Exclude
+  // Keep the rendered position, including the whole-world warp. Exclude
   // embedded feeders. Stop after the opacity calculation, before lighting.
+  // Compare to the displaced resting surface under each vertex. World
+  // height zero can be above the falling liquid at the bottom of a fold.
+  code += `
+    struct Audit { @location(0) water:vec4f, @location(1) level:f32 }
+    fn localPool(p:vec3f)->f32{return warp(vec3f(p.x,poolStage(),p.z)).y;}
+  `
   if (slide) {
+    // Keep the local position for coverage, and interpolate the warped
+    // vertices separately. Warping cell centres would miss sharp creases.
+    code = edit(code, /struct SlideWater \{/, 'struct SlideWater { @location(5) placed:vec4f,')
+    code = edit(code, /return SlideWater\(clip/, 'return SlideWater(vec4f(warp(p),localPool(p)),clip')
     code = edit(code, /@vertex fn slideVS\([^{}]+\)->SlideWater/, 'fn water(id:u32)->SlideWater')
-    code = edit(code, /fn slideLook\([^{}]+\)->ZonePixel/, '@fragment fn auditFS(v:SlideWater)->@location(0) vec4f')
+    code = edit(code, /fn slideLook\([^{}]+\)->ZonePixel/, '@fragment fn auditFS(v:SlideWater)->Audit')
     code = edit(code, /(let cover=smoothstep\(\.08,\.42,amount\);)[\s\S]*?@fragment fn slideFS[^}]*}/,
-      '$1 return vec4f(v.world,cover);}')
+      '$1 return Audit(vec4f(v.placed.xyz,cover),v.placed.w);}')
   } else {
+    code = edit(code, /struct Ribbon \{/, 'struct Ribbon { @location(8) poolY:f32,')
+    code = edit(code, /return Ribbon\(vec4f/, 'return Ribbon(0.,vec4f')
+    code = edit(code, /return Ribbon\(clip\(water\)/, 'return Ribbon(localPool(surface),clip(water)')
+    code = edit(code, /return Ribbon\(clip\(p\)/, 'return Ribbon(localPool(sheet.p),clip(p)')
     code = edit(code, /@vertex fn fallsVS\([^{}]+\)->Ribbon/, 'fn water(id:u32,sourceIndex:u32)->Ribbon')
-    code = edit(code, /let p=warp\(sheet.p\);/, 'let p=sheet.p;')
-    code = edit(code, /@fragment fn fallsFS\(r:Ribbon\)->ZonePixel/, '@fragment fn auditFS(r:Ribbon)->@location(0) vec4f')
+    code = edit(code, /@fragment fn fallsFS\(r:Ribbon\)->ZonePixel/, '@fragment fn auditFS(r:Ribbon)->Audit')
     code = edit(code, /var body:FallsBody;[\s\S]*?body=fallingSheet/, 'if(feeder||r.coords.z<.24){discard;} let body=fallingSheet')
     code = edit(code, /\s*}\s*var color=body.color;[\s\S]*?return zonePixel\(vec4f\(stained,body.alpha\),zone\);/,
-      'return vec4f(r.world,body.alpha);')
+      'return Audit(vec4f(r.world,body.alpha),r.poolY);')
     code = edit(code, /visibility=shadow\(p\);/, 'visibility=1.;')
     code = edit(code, /(if\(alpha<\.024\)\{discard;\})[\s\S]*?return FallsBody\(color,[^;]*;/,
       '$1 return FallsBody(vec3f(0.),alpha,0.,false,0.,1.,0.,0.);')
@@ -89,7 +101,7 @@ export async function waterProbe() {
     assert.deepEqual(info.messages.filter(e => e.type === 'error').map(e => e.lineNum + ' ' + e.message), [])
     const pipeline = await device.createRenderPipelineAsync({
       layout: 'auto', vertex: { module, entryPoint: 'auditVS', constants: vertex.constants },
-      fragment: { module, entryPoint: 'auditFS', constants: fragment.constants, targets: [{ format }] },
+      fragment: { module, entryPoint: 'auditFS', constants: fragment.constants, targets: [{ format }, { format: 'r32float' }] },
     })
     const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
       { binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: grain.createView() },
@@ -99,51 +111,63 @@ export async function waterProbe() {
     pipelines.set(key, result)
     return result
   }
-  let motion
+  const terrain = new Map()
+  async function displace(input, pipeline) {
+    const points = buffer(input.byteLength, B.STORAGE | B.COPY_SRC)
+    const read = buffer(input.byteLength, B.MAP_READ)
+    try {
+      device.queue.writeBuffer(points, 0, input)
+      const encoder = device.createCommandEncoder()
+      const pass = encoder.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+        { binding: 0, resource: { buffer: uniform } }, { binding: 15, resource: { buffer: points } },
+      ] }))
+      pass.dispatchWorkgroups(Math.ceil(input.length / (8 * 64)))
+      pass.end()
+      encoder.copyBufferToBuffer(points, 0, read, 0, input.byteLength)
+      device.queue.submit([encoder.finish()])
+      await read.mapAsync(GPUMapMode.READ)
+      assert.deepEqual(errors, [])
+      const placed = new Float32Array(read.getMappedRange()).slice()
+      read.unmap()
+      assert.ok(placed.every(Number.isFinite), 'Non-finite solid geometry')
+      return placed
+    } finally {
+      points.destroy()
+      read.destroy()
+    }
+  }
   return {
-    async waterfront(land, frame, source) {
-      const input = waterfrontPoints(land)
+    async place(input, frame, source) {
       if (!input.length) return input
-      // Use the same displacement as the drawn triangles before the warp.
-      // A local hull at the origin would cut any curtain landing there.
-      if (!motion) {
-        assert.ok(source?.includes('fn waterfrontMotion('), 'Missing waterfront vertex shader')
+      assert.ok(source?.includes('fn displace('), 'Missing rock vertex shader')
+      let pipeline = terrain.get(source)
+      if (!pipeline) {
         const module = device.createShaderModule({ code: `${source}
-@group(0) @binding(14) var<storage,read_write> auditPoints:array<vec4f>;
-@compute @workgroup_size(64) fn placeWaterfront(@builtin(global_invocation_id) id:vec3u) {
-  if(id.x>=arrayLength(&auditPoints)){return;}
-  let p=auditPoints[id.x];
-  auditPoints[id.x]=vec4f(waterfrontMotion(p.xyz,p.w,true),p.w);
+@group(0) @binding(15) var<storage,read_write> auditPoints:array<vec4f>;
+@compute @workgroup_size(64) fn placeSolids(@builtin(global_invocation_id) id:vec3u) {
+  let k=2u*id.x;
+  if(k>=arrayLength(&auditPoints)){return;}
+  let a=auditPoints[k];
+  let b=auditPoints[k+1u];
+  var speed=0.;
+  let p=displace(Geometry(a.xyz,vec3f(a.w,b.xy),b.zw),&speed);
+  auditPoints[k]=vec4f(p,a.w);
 }` })
-        motion = await device.createComputePipelineAsync({
-          layout: 'auto', compute: { module, entryPoint: 'placeWaterfront' },
+        const info = await module.getCompilationInfo()
+        assert.deepEqual(info.messages.filter(e => e.type === 'error').map(e => e.message), [])
+        pipeline = await device.createComputePipelineAsync({
+          layout: 'auto', compute: { module, entryPoint: 'placeSolids' },
         })
+        terrain.set(source, pipeline)
       }
-      const points = buffer(input.byteLength, B.STORAGE | B.COPY_SRC)
-      const read = buffer(input.byteLength, B.MAP_READ)
-      try {
-        device.queue.writeBuffer(uniform, 0, frame)
-        device.queue.writeBuffer(points, 0, input)
-        const encoder = device.createCommandEncoder()
-        const pass = encoder.beginComputePass()
-        pass.setPipeline(motion)
-        pass.setBindGroup(0, device.createBindGroup({ layout: motion.getBindGroupLayout(0), entries: [
-          { binding: 0, resource: { buffer: uniform } }, { binding: 14, resource: { buffer: points } },
-        ] }))
-        pass.dispatchWorkgroups(Math.ceil(input.length / (4 * 64)))
-        pass.end()
-        encoder.copyBufferToBuffer(points, 0, read, 0, input.byteLength)
-        device.queue.submit([encoder.finish()])
-        await read.mapAsync(GPUMapMode.READ)
-        assert.deepEqual(errors, [])
-        const placed = new Float32Array(read.getMappedRange()).slice()
-        read.unmap()
-        assert.ok(placed.every(Number.isFinite), 'Non-finite waterfront geometry')
-        return placed
-      } finally {
-        points.destroy()
-        read.destroy()
-      }
+      device.queue.writeBuffer(uniform, 0, frame)
+      // Bound staging memory and stay below dispatch and binding limits.
+      const chunk = 8 * 524288
+      for (let i = 0; i < input.length; i += chunk)
+        input.set(await displace(input.subarray(i, i + chunk), pipeline), i)
+      return input
     },
     async read({ spec, indexCount }, frame, rock) {
       const slide = spec.vertex.entryPoint === 'slideVS'
@@ -153,9 +177,11 @@ export async function waterProbe() {
       const cols = indexCount / (6 * rows)
       assert.ok(Number.isInteger(cols) && cols > 0 && (slide || cols === grid))
       const streams = slide || readGlobal(frame, 'plunging')[2] > 0 ? 1 : 5
-      const width = cols, height = rows * streams, stride = Math.ceil(width / 16) * 16
+      const width = cols, height = rows * streams, stride = Math.ceil(width / 64) * 64
       const out = device.createTexture({ size: [width, height], format, usage: T.RENDER_ATTACHMENT | T.COPY_SRC })
-      const read = buffer(stride * height * 16, B.MAP_READ)
+      const pool = device.createTexture({ size: [width, height], format: 'r32float', usage: T.RENDER_ATTACHMENT | T.COPY_SRC })
+      const pixels = stride * height
+      const read = buffer(pixels * 20, B.MAP_READ)
       const indices = new Uint32Array(cols * rows * 6)
       for (let y = 0, k = 0; y < rows; y++) for (let x = 0; x < cols; x++, k += 6) {
         const a = y * (cols + 1) + x, b = a + cols + 1
@@ -168,7 +194,9 @@ export async function waterProbe() {
         assert.ok(!rock || rock.byteLength <= field.size)
         if (rock) device.queue.writeBuffer(field, 0, rock)
         const encoder = device.createCommandEncoder()
-        const pass = encoder.beginRenderPass({ colorAttachments: [{ view: out.createView(), loadOp: 'clear', storeOp: 'store' }] })
+        const pass = encoder.beginRenderPass({ colorAttachments: [out, pool].map(texture => ({
+          view: texture.createView(), loadOp: 'clear', storeOp: 'store',
+        })) })
         pass.setPipeline(pipeline)
         pass.setBindGroup(0, group)
         pass.setIndexBuffer(index, 'uint32')
@@ -178,15 +206,16 @@ export async function waterProbe() {
         }
         pass.end()
         encoder.copyTextureToBuffer({ texture: out }, { buffer: read, bytesPerRow: stride * 16 }, [width, height])
+        encoder.copyTextureToBuffer({ texture: pool }, { buffer: read, offset: pixels * 16, bytesPerRow: stride * 4 }, [width, height])
         device.queue.submit([encoder.finish()])
         await read.mapAsync(GPUMapMode.READ)
         assert.deepEqual(errors, [])
         const data = new Float32Array(read.getMappedRange()).slice()
         read.unmap()
         assert.ok(data.every(Number.isFinite), 'Non-finite water geometry')
-        return { data, cols, rows, streams, stride }
+        return { data: data.subarray(0, 4 * pixels), levels: data.subarray(4 * pixels), cols, rows, streams, stride }
       } finally {
-        for (const item of [index, read, out]) item.destroy()
+        for (const item of [index, read, out, pool]) item.destroy()
       }
     },
     async close() {
