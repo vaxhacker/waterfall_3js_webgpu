@@ -1870,7 +1870,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.advanceShot(this.tour.current, start, start + elapsed)
     }
     const playing = this.tour?.tour
-    const transitionTime = this.tour ? this.tour.tick(elapsed, attack) : elapsed
+    const transitionTime = this.tour ? this.tour.tick(elapsed, attack, seeking) : elapsed
     if (this.tour && playing !== this.tour.tour) {
       // The tour that waited takes over.
       if (!playing?.loop) this.achievements.did('tour-end')

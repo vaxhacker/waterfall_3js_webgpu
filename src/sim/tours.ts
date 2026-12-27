@@ -1298,8 +1298,10 @@ export class TourPlayer {
   }
   // Own the dwell clock here. Only the time beyond the hold goes to SlideTrack.
   // A hold requested during a transition takes effect on the arriving scene.
-  tick(dt: number, attack?: number): number | undefined {
-    if (!this.leaving && this.held) return
+  tick(dt: number, attack?: number, seekingExit = false): number | undefined {
+    // A seek into the exit can wait for both cameras. A hold restored during
+    // that wait belongs to the arriving scene, just as it does mid-transition.
+    if (!this.leaving && this.held && !seekingExit) return
     // The detector publishes a serial, never a latched level. Only accept
     // a change observed inside this cue. An attack advances the edit,
     // silence cannot add even one frame to the scheduled cut.
