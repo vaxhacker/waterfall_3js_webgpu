@@ -6,8 +6,9 @@ import { runInNewContext } from 'node:vm'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['space-design', 'space-insert', 'space-echo', 'comb-filter', 'insert-design', 'effect-chains', 'rack-edit', 'settings',
-      'config', 'share', 'modulation', 'camera', 'dynamics', 'crossfader'].map(name => `export * from './src/sim/${name}'`).join('\n'),
+    contents: "export * from './src/ui/space-display'\n" +
+      ['space-design', 'space-insert', 'space-echo', 'comb-filter', 'insert-design', 'effect-chains', 'rack-edit', 'settings',
+        'config', 'share', 'modulation', 'camera', 'dynamics', 'crossfader'].map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })
@@ -51,7 +52,7 @@ test('SPACEDUB is opt-in on every strip and survives old files, links, reorderin
 function render(patch, seconds, rate = 32000) {
   const frame = { ...initial, ...patch }
   const unit = patch.comb ? m.combKernel(rate, { ...frame, audioCombMix: 100, audioCombDamp: 0, audioCombSpread: 0 }, m.combChords)
-    : m.echoKernel(rate, frame, m.echoTime, m.echoMasks)
+    : m.echoKernel(rate, frame, m.echoTime, m.transport)
   const l = new Float32Array(Math.ceil(rate * seconds)), r = new Float32Array(l.length)
   const impulse = new Float32Array(128)
   impulse[0] = .25
@@ -76,6 +77,26 @@ test('All eleven echo modes read the expected heads and the spring has an indepe
   assert.equal(sync.findIndex(x => x !== 0), 18000)
 })
 
+test('The pad shows direct head positions and sums coincident feedback paths', () => {
+  for (const [mode, mask] of m.echoMasks.entries()) {
+    const { heads, taps } = m.repeats(mode, 0)
+    const active = [1, 2, 3].filter(i => mask & (1 << (i - 1)))
+    assert.deepEqual(heads, active)
+    assert.deepEqual([...taps.keys()].filter(i => taps[i]), active)
+  }
+  // Mode 9 reads heads two and three. Both 2+3 and 3+2 arrive at step five.
+  assert.deepEqual([...m.repeats(8, 50).taps.slice(0, 6)], [0, 0, .5, .5, .125, .25])
+  assert.ok(m.repeats(11, 100).taps.every(x => x === 0))
+  assert.equal(m.noteHz(69), 440)
+  const lines = []
+  const context = { fillRect: (x, _y, _w, h) => { if (h < 0) lines.push(x) } }
+  m.teeth(context, 422, 120, 0, 96, 95)
+  assert.deepEqual(lines, [410])
+  lines.length = 0
+  m.teeth(context, 422, 120, 0, 96, -95)
+  assert.deepEqual(lines, [210])
+})
+
 test('Isolated comb repeats at the tuned period, with either polarity and no tape', () => {
   for (const audioCombRing of [-90, 90]) {
     const a = render({ comb: true, audioCombRing, audioCombPitch: 69 }, .1, 44000)
@@ -97,6 +118,34 @@ function worklet(source, patch) {
   })
   return new Processor({ processorOptions: { ...initial, ...patch } })
 }
+
+test('The three deck profiles drive the same delays in the worklet and on the bench', () => {
+  assert.equal(m.transport.decks.length, m.echoModels.length)
+  const prints = m.echoModels.map((_, audioEchoModel) => {
+    const frame = { ...initial, audioDubModel: 2, audioEchoModel, audioEchoMode: 0, audioEchoTime: 25,
+      audioEchoFeedback: 72, audioEchoCross: 0, audioEchoAge: 80 }
+    const direct = m.echoKernel(48000, frame, m.echoTime, m.transport)
+    const unit = worklet(m.dubSource, frame)
+    const x = new Float32Array(128), zero = new Float32Array(128)
+    const l = new Float32Array(128), r = new Float32Array(128)
+    const left = new Float32Array(128), right = new Float32Array(128)
+    let peak = 0
+    const energy = []
+    for (let i = 0; i < 72; i++) {
+      x[0] = i ? 0 : .75
+      direct.process(i * 128 / 48000, x, zero, left, right)
+      unit.process([[x, zero]], [[l, r]])
+      assert.deepEqual(l, left)
+      assert.deepEqual(r, right)
+      peak = Math.max(peak, ...r)
+      energy.push(l.reduce((sum, n) => sum + n * n, 0))
+    }
+    assert.equal(peak > 0, audioEchoModel === 2, 'only the worn mono deck folds the input')
+    assert.ok(energy.some(e => e > .01))
+    return energy
+  })
+  for (const [i, a] of prints.entries()) for (const b of prints.slice(i + 1)) assert.notDeepEqual(a, b)
+})
 
 test('Each emulation has a distinct impulse response and a silent unexcited input', () => {
   const prints = m.dubModels.map((_, audioDubModel) => {

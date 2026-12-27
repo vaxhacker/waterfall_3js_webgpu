@@ -1,10 +1,10 @@
-import type { echoTime, SpaceFrame } from './space-design'
+import type { echoTime, echoTransport, SpaceFrame } from './space-design'
 
 type Frame = SpaceFrame
 
 /** One circular tape per channel. The input gate is upstream of the
  * tape and spring, leaving the tape feedback and spring free to ring out. */
-export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime, masks: readonly number[]) {
+export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime, transport: ReturnType<typeof echoTransport>) {
   const meter = new Float32Array(1)
   const volume = 1 - Math.exp(-1 / (.012 * rate))
   const glide = 1 - Math.exp(-1 / (.066 * rate))
@@ -18,19 +18,20 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   function update(frame: Frame) {
     s = frame
     const mode = Math.round(s.audioEchoMode), model = Math.round(s.audioEchoModel)
-    const heads = masks[mode] ?? 0
+    const deck = transport.decks[model] ?? transport.decks[1]
+    const heads = transport.masks[mode] ?? 0
     const n = (heads & 1) + ((heads >> 1) & 1) + (heads >> 2) || 1
     first = (heads & 1) / n
     second = ((heads >> 1) & 1) / n
     third = (heads >> 2) / n
     spring = mode >= 4 && mode <= 11 ? s.audioEchoSpring / 100 : 0
-    mono = +(model === 2)
+    mono = deck.mono
     const age = s.audioEchoAge / 100
     interval = clock(s.audioEchoTime, s.audioEchoClock, s.audioTempo) * rate / 1000
-    color = pole(Math.min(s.audioEchoTreble, model === 2 ? 3400 : model === 0 ? 7000 : 16000) * (1 - age * .65))
+    color = pole(Math.min(s.audioEchoTreble, deck.treble) * (1 - age * .65))
     bass = pole(s.audioEchoBass)
-    drive = (model === 2 ? 1.8 : model === 0 ? 1.3 : 1) + s.audioEchoDrive * .045
-    wow = rate * age * (model === 2 ? .0028 : model === 0 ? .0013 : .0006)
+    drive = deck.drive + s.audioEchoDrive * .045
+    wow = rate * age * deck.wow
   }
   update(initial)
   let time = interval, low = bass, high = color, flutter = wow, gain = drive
@@ -85,9 +86,9 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   function process(_time: number, left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {
     let peak = 0
-    const motion = flutter * (Math.sin(phase) + .052 * Math.sin(17 * phase))
+    const motion = flutter * transport.motion(phase)
     const end = (phase + 2 * Math.PI * .61 * outL.length / rate) % (2 * Math.PI)
-    const slope = (flutter * (Math.sin(end) + .052 * Math.sin(17 * end)) - motion) / outL.length
+    const slope = (flutter * transport.motion(end) - motion) / outL.length
     phase = end
     for (let i = 0; i < outL.length; i++) {
       time += glide * (interval - time)

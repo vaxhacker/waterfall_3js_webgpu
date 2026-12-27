@@ -4,7 +4,20 @@ export const echoModels = ['Space Echo · 201', 'Dub desk · Stereo', 'Worn tape
 export const combVoices = ['Single', 'Open fifths', 'Minor ninth', 'Steel cluster'] as const
 export const combChords = [[0], [0, 7, 12, 19, 24, 31], [0, 3, 7, 10, 14, 19], [0, 1, 6, 11, 16, 23]] as const
 export const echoClocks = ['Free', '1/16', '1/8 triplet', '1/8', 'Dotted 1/8', '1/4'] as const
-export const echoMasks = [1, 2, 4, 6, 1, 2, 4, 3, 6, 5, 7, 0] as const
+// One transport description for the serialized worklet and passive model previews.
+export function echoTransport() {
+  return {
+    masks: [1, 2, 4, 6, 1, 2, 4, 3, 6, 5, 7, 0] as const,
+    decks: [
+      { treble: 7000, drive: 1.3, wow: .0013, mono: 0 },
+      { treble: 16000, drive: 1, wow: .0006, mono: 0 },
+      { treble: 3400, drive: 1.8, wow: .0028, mono: 1 },
+    ] as const,
+    motion: (phase: number) => Math.sin(phase) + .052 * Math.sin(17 * phase),
+  }
+}
+export const transport = echoTransport()
+export const echoMasks = transport.masks
 export const echoHeads = (i: number) => [1, 2, 3].filter(n => (echoMasks[i] ?? 0) & (1 << (n - 1)))
 export const echoModes = echoMasks.map((_, i) => i < 11
   ? (i + 1) + ' · ' + echoHeads(i).join(' + ') + (i >= 4 ? ' + spring' : '')
@@ -19,7 +32,7 @@ export const echo = defineDials({
   audioEchoModel: [1, 'Vintage emulation', 0, 2, 1, '', 'Choose the tape bandwidth, saturation, drift and stereo routing.'],
   audioEchoMode: [10, 'Playback heads', 0, 11, 1, '', 'Choose one of twelve tape and spring routings.'],
   audioEchoClock: [1, 'Head clock', 0, 5, 1, '', 'Follow the scene tempo or choose Free to set head one in milliseconds.'],
-  audioEchoTime: [185, 'Time', 25, 750, 1, 'ms', 'In Free, drag to bend tape pitch. Heads two and three follow at double and triple time.'],
+  audioEchoTime: [185, 'Free time', 25, 750, 1, 'ms', 'In Free, drag to bend tape pitch. Heads two and three follow at double and triple time.'],
   audioEchoFeedback: [63, 'Feedback', 0, 108, 1, '%', 'Recycle the head mix. Above unity the tape can swell into saturation. Cut to zero to unwind.'],
   audioEchoDrive: [31, 'Drive', 0, 100, 1, '%', 'Push the record amplifier harder on every trip around the tape.'],
   audioEchoAge: [22, 'Age', 0, 100, 1, '%', 'Wear down the treble and increase slow wow and fast flutter.'],

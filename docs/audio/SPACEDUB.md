@@ -10,7 +10,9 @@ Start on a percussion or voice strip with Mix around 30%. Select a program or pi
 | --- | --- | --- |
 | Deep Space 1968 | Deep space · 1968 | Drag the little ship horizontally to tune the returning band and vertically to raise regeneration. Drift moves the filter around its centre. A level follower reduces feedback as the room fills. |
 | Space Machine 2 | Machine · Night flight | Feed it short sounds. Their amplitude excites a drifting five-part drone. Band centre moves the pitch, Orbit rotates the tail and Size bends the space. The voice falls away when the strip goes silent. |
-| ME-201 · Space Echo | 201 · Sound system | Choose a deck in Vintage emulation. Drag across the pad to filter the repeats and up to increase feedback. With Head clock set to Free, move Time to bend the tape. |
+| ME-201 · Space Echo | 201 · Sound system | Choose a deck in Vintage emulation. Drag across the pad to filter the repeats and up to increase feedback. With Head clock set to Free, move **Free time** to bend the tape. |
+
+The pad shows four orbits for the room paths in Deep Space and five for the voices in Space Machine. The level bar on the right reads the live effect output.
 
 **Input cut** stops new sounds entering the effect. Leave it engaged, open briefly on a single word or strike, then close it. The repeats keep playing. For a parallel return use Mix at 100%. If the loop builds too far, reduce Feedback or Regenerate. Bypass passes the dry signal and retires the processor. The performance pad also accepts arrow keys and Shift for fine moves.
 
@@ -27,11 +29,15 @@ Head clock sets the first tap in milliseconds or a division of scene tempo. The 
 | 11 | 1 + 2 + 3 | On |
 | 12 | None | Spring alone |
 
+On the pad, H1 to H3 mark the three head positions. Amber bars include a direct tap. Green bars show later feedback. Each column is one clock interval. The blue trace represents the spring. This timing diagram leaves out saturation, tape motion and filtering.
+
 The settings follow the [Roland mode table and head spacing](https://cdn.roland.com/assets/media/pdf/RE-20_OM.pdf#page=18). In Spring only the vertical pad axis controls Spring. The Space Echo deck rolls off the top, Dub desk leaves more treble and Worn tape sums the tape input to mono, with stronger wow and saturation. Crossfeed only recirculates the tape. The parallel spring has its own decay and stereo path.
 
 ## Comb filter
 
 Pick **Comb filter** separately. Try **Tin roof** on Steel pan or **Minor rain** on Falls. Drag left and right to play MIDI pitches, up and down to change signed feedback. A negative value shifts the peaks to odd multiples of half the tuned frequency. Damping absorbs treble and Spread detunes the two sides in cents. Single uses one note. Open fifths, Minor ninth and Steel cluster excite six pitches in parallel. At 100% Mix the first sound is the delayed tap.
+
+Each row of teeth marks one voice’s nominal resonances on a linear frequency scale up to C7. Negative feedback shifts the teeth down by half the fundamental spacing and turns them amber. The diagram omits stereo detune and damping. The pad readout gives the nearest note and its MIDI number.
 
 Put Comb filter before SPACEDUB to send a pitched strike into the room. Swap the two to retune the whole tail.
 
