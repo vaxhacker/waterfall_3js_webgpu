@@ -1,8 +1,8 @@
-import type { BindingHost } from './controls/profiles'
 import type { StudioHost } from './ui/lisp-studio'
 import { atTime, liveOffset, tourTiming } from './sim/tour-timing'
 import './ui/event-capture'
 import { Devices, keySource, sourceLabel } from './controls/devices'
+import type { BindingHost } from './controls/profiles'
 import { defaults as factoryRoutes, label as targetName, type Command } from './controls/bindings'
 import { toolPointer } from './ui/tool-pointer'
 import { waitPointer } from './ui/wait-pointer'
@@ -610,6 +610,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private readonly devices = new Devices(action => this.perform(action))
+  private release = (event: KeyboardEvent) => this.devices.release(event)
+  private clearKeys = () => {
+    this.devices.clear()
+    this.lab.keys.clear()
+    this.syncControls()
+  }
   private readonly bindingHost: BindingHost = {
     read: () => this.devices.state(),
     save: profile => {
@@ -631,16 +637,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return error
     },
   }
-  private bindingsChanged = () => {
+  // Clear held movement and offsets before the next tool reads the scene,
+  // even when the editor is closed.
+  private bindingsChanged() {
     this.lab.keys.clear()
     this.syncControls()
     this.requestUpdate()
-  }
-  private release = (event: KeyboardEvent) => this.devices.release(event)
-  private clearKeys = () => {
-    this.devices.clear()
-    this.lab.keys.clear()
-    this.syncControls()
   }
   private syncControls() {
     const { controlFrame } = this.lab
@@ -3699,7 +3701,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       .heading=${id === 'mixer' ? 'Channel mixer' : appDirectory[id].title} .subtitle=${subtitle}
       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
-      @bindings-change=${this.bindingsChanged}
+      @bindings-change=${() => this.requestUpdate()}
       @hearth-action=${this.hearthAction}
       @open-mixer=${this.openMixer}
       @open-color=${this.openColor}
