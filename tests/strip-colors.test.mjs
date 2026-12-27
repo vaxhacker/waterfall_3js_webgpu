@@ -85,6 +85,20 @@ test('Trails reads the first fractional repeat across the buffer boundary withou
   }
 })
 
+test('Spectrum keeps the last band finite after gliding down to a short delay', () => {
+  const frame = { audioTempo: 120, audioPrismMix: 100, audioPrismFeedback: 85,
+    audioPrismSpread: 55, audioPrismBand8: 952 }
+  const kernel = m.colorKernel(48000, frame, 'Spectrum')
+  kernel.update({ ...frame, audioPrismBand8: 8 })
+  // After one ring, the smoothed delay is still just above 384 samples.
+  const x = new Float32Array(97000)
+  x[96001] = .5
+  const l = new Float32Array(x.length), r = new Float32Array(x.length)
+  kernel.process(0, x, x, l, r)
+  assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
+  assert.ok(Math.abs(r[96001 + 384]) > .05)
+})
+
 test('complementary delay bands reconstruct exactly and dotted repeats land at 375 ms', () => {
   const impulse = new Float32Array(48000)
   impulse[0] = .7
