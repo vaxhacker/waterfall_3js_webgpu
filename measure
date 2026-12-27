@@ -1,0 +1,9 @@
+set -eo pipefail
+cd base
+export TIMESTAMPS=1 HISTORY=1 WIDTH=1920 HEIGHT=1080 WARMUP=24 FRAMES=160 STEP=2
+export VARIANTS=../final,.,../final
+water='"trace":true,"framePitch":55,"frameY":0,"frameZ":2.4,"frameRadius":4'
+export PATCH="[{$water},{$water,\"testRays\":3,\"quality\":\"Ultra\"},{$water,\"depth\":0.8},{$water,\"depth\":7},{\"trace\":true},{$water,\"testRays\":1,\"quality\":\"Low\"},{\"trace\":false}]"
+node tests/bench.mjs . 0
+export PATCH='[{"trace":true,"floorRelief":0,"floorDrain":0},{"trace":true}]'
+node tests/bench.mjs . 259 392

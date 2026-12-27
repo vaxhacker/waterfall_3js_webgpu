@@ -1,0 +1,10 @@
+set -eo pipefail
+cd base
+export TIMESTAMPS=0 STEP=0 WARMUP=4 FRAMES=4 CANDIDATE=../final TITLE=pool
+for size in 960x540 384x832; do
+ export WIDTH=${size%x*} HEIGHT=${size#*x}
+ export PATCH='{"trace":true,"framePitch":55,"frameY":0,"frameZ":2.4,"frameRadius":4}'
+ node tests/review.mjs . 0
+ export PATCH='{"trace":true}'
+ node tests/review.mjs . 259 392 444
+done

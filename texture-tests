@@ -1,0 +1,9 @@
+set -eo pipefail
+cd final
+export STEP=0 FRAMES=3 WARMUP=1 WIDTH=512
+export PATCH='[{"trace":true,"depth":7,"framePitch":55,"frameRadius":4,"frameY":0,"frameZ":2.4},{"trace":true,"depth":0.8,"framePitch":55,"frameRadius":4,"frameY":0,"frameZ":2.4},{"trace":false}]'
+node tests/render-pairs.mjs ../base 0
+export PATCH='{"trace":true}'
+node tests/render-pairs.mjs ../base 259 392 444
+export PHOTO=1 WARMUP=0 FRAMES=7
+node tests/render-pairs.mjs ../base 0
