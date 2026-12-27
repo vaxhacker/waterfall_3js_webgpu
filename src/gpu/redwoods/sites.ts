@@ -249,7 +249,16 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     const [thick, tall] = !young ? [1, 1] as const : (sequoia ? amongSequoias : amongCoast)(order < most + saplings, random(), random())
     // A stump and the trunks around it keep clear of each other at any girth.
     const widest = spot.family === 'stump' ? 2 : spot.family ? 1.1 : Infinity
-    const radius = Math.max(.14, Math.min(widest, .5 * s.redwoodGirth * spot.girth * thick)), height = s.redwoodHeight * spot.tall * tall
+    // Looking for dry ground can bring two well-spaced sites closer
+    // together. Leave the established trunks in place and fit the new
+    // one to the remaining room before measuring its roots and crown.
+    let radius = Math.max(.14, Math.min(widest, .5 * s.redwoodGirth * spot.girth * thick))
+    if (spot.family !== 'stump') for (const other of wood) {
+      const room = Math.hypot(x - other.x, z - other.z) - other.radius - .01
+      if (room < .14) return
+      radius = Math.min(radius, room)
+    }
+    const height = s.redwoodHeight * spot.tall * tall
     const around = (far: number, ways = compass) => ways.map(([cx, cz]) => land(x + cx * radius * far, z + cz * radius * far)), ring = around(1.45, winds)
     // At the water its back is in the rock, and the foot starts from the lowest dry ground before it.
     const y = shore ? Math.max(.1, Math.min(land(x, z), ...around(1.1))) : land(x, z)
