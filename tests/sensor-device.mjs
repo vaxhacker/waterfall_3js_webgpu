@@ -40,7 +40,7 @@ async function mount(page) {
         c.previewPicture?.receive(state.frame, state.settings)
         c.scene?.picture?.receive(state.frame, state.settings)
       }
-      if (stage.playing) sim.advance(.08,state.settings)
+      if (stage.playing && !state.holdFrame) sim.advance(.08,state.settings)
       refresh()
     }
     stage.id = 'sensor-test'
@@ -192,7 +192,8 @@ export async function checkRoutingMatrix(page) {
     assert.equal(await button(page,'Connect Water').count(),0)
     await choose('Scene', 8, 'Level')
     assert.equal(await sources.locator('[data-lane="8"]').getAttribute('aria-pressed'),'true')
-    await page.locator('#sensor-test').screenshot({path:'.cache/sc-choices.png'})
+    await page.mouse.move(1,1)
+    await ui.screenshot({path:'.cache/sc-choices.png'})
     await add('spray', 8)
     // The narrow matrix keeps a single amount alongside the expanded range.
     const linked = await snapshot()
@@ -396,7 +397,16 @@ export async function checkSensor(page, browser, source) {
     await page.evaluate(() => window.survey.chain.impact(window.survey.settings,'senseRain',1,0,0))
     await page.waitForFunction(() => window.survey.chain.scene.channels[3].count > 0)
     await matrix.getByText(/[1-9]\d* hits?/).waitFor()
+    // The graph and matrix paint independently. Hold a real frame long
+    // enough for both to show the same sample of a fast decaying pulse.
+    const pulse = await page.evaluate(() => {
+      window.survey.holdFrame = true
+      return Math.round(window.survey.chain.sensorReading(3).trigger * 100) + '%'
+    })
+    await button(page,'Trigger').getByText(pulse,{exact:true}).waitFor()
+    await targets.locator('.current').getByText(pulse,{exact:true}).waitFor()
     sizes.routed = await measure(page,'linked')
+    await page.evaluate(() => { window.survey.holdFrame = false })
     const destination = targets.locator('.connection').filter({ has: page.locator('[data-edit="spray"]') })
     assert.match(await destination.locator('.source').innerText(), /Rain trigger[\s\S]*Pulse/)
     assert.equal(await amount.getAttribute('aria-valuetext'), '+40%')

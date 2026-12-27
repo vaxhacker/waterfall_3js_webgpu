@@ -106,15 +106,21 @@ export async function checkInputWindow(app, page) {
   await local.getByText('Wind level',{exact:true}).waitFor()
   assert.equal(linked.lanes.spray,8)
   assert.equal(await sensor.getAttribute('front'),null)
-  await app.evaluate(el => {
-    // This fixture has no render loop. Advance one real sensor interval.
+  const live = await app.evaluate(el => {
+    // Let the production detector take over from the source preview.
+    // The toolbar fixture has no frame loop.
     const {chain,sim} = el.lab
     chain.syncWater(sim,el.editable)
-    sim.advance(.08,el.editable)
+    for (let i=0; i<5; i++) sim.advance(.08,el.editable)
+    el.requestUpdate()
+    return el.lab.glance.spray
   })
-  await local.locator('.readout').filter({hasText:/Reading [0-9]+%/}).waitFor()
+  assert.ok(live > original.spray, 'Wind raises Spray without changing its saved value')
+  const readout = local.locator('.readout')
+  await readout.filter({hasText:'Base ' + original.spray + '% → Live ' + live + '%'}).waitFor()
+  assert.match(await readout.innerText(), /Reading [1-9]\d*%/)
   await page.mouse.move(1,1)
-  await page.screenshot({path:'.cache/sc-at-dial.png'})
+  await app.locator('studio-window#explorer').screenshot({path:'.cache/sc-at-dial.png', animations:'disabled'})
   await explorer.locator('.amount:visible').screenshot({path:'.cache/sc-spray.png'})
   await page.keyboard.press('Escape')
   await button(sensor,'Fluid › Splash patterns · Spray').press('Enter')
