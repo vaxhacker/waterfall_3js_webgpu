@@ -16,7 +16,7 @@ const { outputFiles } = await build({
       export { applyPatch } from './src/sim/recipe'
       export { macroKeys } from './src/sim/macro-dials'
       export { macroTour } from './src/sim/macro-sessions'
-      export { modulate } from './src/sim/modulation'
+      export { modulate, renderSettings } from './src/sim/modulation'
       export { seatRocks } from './src/sim/rock-seat'
       export { authoredSettings, preset, presets } from './src/sim/settings'
       export { tours } from './src/sim/tours'
@@ -595,6 +595,57 @@ test('holding a picture input keeps the other oscillators at their pressed posit
   assert.equal(m.modulate(later, 0, input).audioTempo, s.audioTempo)
   hold.value = undefined
   assert.ok(m.modulate(later, 0, input).audioTempo < s.audioTempo)
+})
+
+test('rewiring a held input preserves its pressed picture and the independent score reading', () => {
+  let scene = {
+    ...m.preset(0), ...bare, audioTempo: 100, mist: 20, octopusInput: 50,
+    shapeA: 'Square', phaseA: 0, depthA: 100, envelopeA: false,
+    routeAmounts: { octopusInput: { 1: .125, 16: .25 } },
+  }
+  for (const key of ['audioTempo', 'mist']) scene = m.applyPatch(scene, m.addArm(scene, key))
+  const lfo = { ...scene, routes: { octopusInput: 1 } }
+  const picture = { ...scene, routes: { octopusInput: 17 }, chainLanes: { octopusInput: 33 } }
+  const switched = { ...picture, chainLanes: { octopusInput: 4 } }
+  const values = frame => [frame.octopusInput, frame.audioTempo, frame.mist]
+  for (const start of [picture, lfo]) {
+    const drivers = new m.Drivers()
+    const input = { value: 0, lane: () => 1, held: () => drivers.above('move') }
+    const live = m.modulate(start, 0, input)
+    const hold = { value: live.octopusInput, moved: false }
+    drivers.take('hand', { key: 'octopusInput', hold }, start, live)
+    assert.equal(live.octopusInput, start === picture ? 87.5 : 62.5)
+    assert.ok(live.audioTempo > 100)
+    assert.equal(live.audioTempo, m.modulate(lfo, 0).audioTempo)
+    for (const next of [switched, lfo, picture, scene]) {
+      const changed = { ...next, phaseA: 180 }
+      assert.deepEqual(values(m.modulate(changed, 0, input)), values(live))
+      const frame = m.renderSettings(changed, { time: 0, signalTime: 0 }, input)
+      assert.deepEqual([frame.octopusInput, frame.audioTempo], [live.octopusInput, live.audioTempo])
+    }
+    const child = { value: live.mist, moved: false }
+    drivers.take('hand', { key: 'mist', hold: child }, scene, m.modulate(scene, 0, input))
+    hold.value = undefined
+    assert.deepEqual(values(m.modulate(scene, 0, input)), [50, 100, live.mist])
+    child.value = undefined
+    assert.equal(m.modulate(scene, 0, input), scene)
+    assert.deepEqual(values(scene), [50, 100, 20])
+  }
+})
+
+test('a picture-driven dial pressed before it became the input cannot feed a newly linked score', () => {
+  const drivers = new m.Drivers()
+  const base = { ...m.preset(0), ...bare, mist: 20, audioTempo: 100 }
+  const scene = { ...base, routes: { mist: 16 }, chainLanes: { mist: 33 } }
+  const input = { value: 0, lane: () => 1, held: () => drivers.above('move') }
+  const live = m.modulate(scene, 0, input)
+  const hold = { value: live.mist, moved: false }
+  drivers.take('hand', { key: 'mist', hold }, scene, live)
+  const source = { ...base, octopus: { source: 'mist', targets: [] } }
+  const linked = m.applyPatch(source, m.addArm(source, 'audioTempo'))
+  const frame = m.modulate(linked, 0, input)
+  assert.ok(frame.mist > 20)
+  assert.equal(frame.audioTempo, 100)
 })
 
 function playingInput() {

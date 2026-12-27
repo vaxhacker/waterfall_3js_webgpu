@@ -1,5 +1,7 @@
 import { isMacro, macroKeys } from './macro-dials'
+import { readsPicture } from './octopus'
 import { patchView } from './recipe'
+import { pictureTarget } from './scene-detectors'
 import type { Parameter, Settings } from './settings'
 
 /** Who moves a setting. Only one of these does at a time, the strongest first.
@@ -80,7 +82,8 @@ export class Drivers {
       return
     }
     const at = live[key]
-    const pivot = this.above('move', visit)?.get(key)?.valueIn(base, true) ?? macroPivot(base, live, key)
+    const prior = this.above('move', visit)?.get(key)
+    const pivot = prior?.valueIn(base, true) ?? macroPivot(base, live, key)
     const before = (scene: Settings, settling = false): number =>
       scene[key] !== entry.from ? scene[key] : settling ? pivot : at
     const held: Held = {
@@ -88,10 +91,15 @@ export class Drivers {
       valueIn: (scene, settling) => hold.moved ? scene[key] : before(scene, settling),
     }
     const entry = { by, key, held, from: base[key], visit }
-    const clean = cleanInputs.get(live)
-    if (clean !== undefined && key === base.octopus.source) {
-      held.beforePicture = scene => !hold.moved && scene[key] === entry.from && scene.octopus.source === key ? clean : undefined
-    }
+    // A held visual dial can become the input later. If it did not yet
+    // have arms, there was no separate sample before the picture detector.
+    const source = base.octopus?.source
+    const input = cleanInputs.get(live)
+    const fromArm = base.octopus?.targets.some(t => t.key === key) &&
+      (input === undefined ? readsPicture(base, source) : input !== live[source])
+    const pictured = pictureTarget(key) && (readsPicture(base, key) || fromArm)
+    const clean = prior?.beforePicture?.(base) ?? (key === source ? input : undefined) ?? (pictured ? base[key] : at)
+    held.beforePicture = scene => !hold.moved && scene[key] === entry.from && scene.octopus?.source === key ? clean : undefined
     this.holds.set(hold, entry)
     // A cached panel can disconnect before its release event reaches the shell.
     hold.signal?.addEventListener('abort', () => {

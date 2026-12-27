@@ -436,9 +436,31 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
     sound: { ...sound, ahead: sound.ahead.map((cycles, i) => cycles - ahead![i]!) } })
   return next
 }
+
+// Disconnecting the last route does not release the hand. Keep a pressed
+// input and its arms together without advancing an otherwise idle clock.
+function unrouted(base: Settings, input: ChainSignal, copy: (scene: Settings) => Settings) {
+  if (typeof input === 'number' || !base.octopus?.targets.length) return base
+  const held = input.held?.(base)
+  if (!held?.size) return base
+  const { source, targets } = base.octopus
+  const hand = held.get(source)
+  if (!hand && !targets.some(t => held.has(t.key))) return base
+  const out = copy(base)
+  if (hand) {
+    out[source] = hand.valueIn(base)
+    playOctopus(base, out, targets, holdInput(out, base, hand, undefined))
+  }
+  for (const target of targets) {
+    const child = held.get(target.key)
+    if (child) out[target.key] = child.valueIn(base)
+  }
+  return out
+}
+
 export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && t >= base.lfoClock.time) return base
+  if (!keys.length && t >= base.lfoClock.time) return unrouted(base, input, copySettings)
   return sample(base, t, routesFor(base, keys), input, undefined, pace)
 }
 
@@ -455,7 +477,7 @@ export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0,
 // serialization and capture. A draw only needs a read-through view.
 export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && sim.signalTime >= base.lfoClock.time) return frameAir(base, sim)
+  if (!keys.length && sim.signalTime >= base.lfoClock.time) return frameAir(unrouted(base, input, draftFrame), sim)
   const live = applyAir(sample(base, sim.signalTime, routesFor(base, keys), input, draftFrame(base), pace), sim.time, sim.airMotion)
   return sim.works && worksRunning(live) ? bindWorks(live, sim.works) : live
 }

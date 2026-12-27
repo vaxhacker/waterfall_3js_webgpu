@@ -104,9 +104,11 @@ function relativeTo(target: MacroTarget, at: number, home: number) {
 
 // A picture sensor may move a visual or water effect. A linked control
 // cannot turn that sensor into a note or score source indirectly.
+export function readsPicture(s: Settings, key: Parameter) {
+  return !!((s.routes?.[key] ?? 0) & 16) && isPictureLane(s.chainLanes?.[key] ?? 0)
+}
 export function pictureBlocked(s: Settings, key: Parameter) {
-  const { source } = s.octopus
-  return !!((s.routes[source] ?? 0) & 16) && isPictureLane(s.chainLanes[source] ?? 0) && !pictureTarget(key)
+  return readsPicture(s, s.octopus.source) && !pictureTarget(key)
 }
 
 /** Work only in the transient frame. Sample the source once, apply all
@@ -121,9 +123,12 @@ export function playOctopus(
   if (!targets.length || (frame[source] === base[source] && beforePicture === undefined)) return
   const from = position(base, source)
   const at = position(frame, source)
-  const safe = beforePicture === undefined ? from : 100 * settingScale(source).to(beforePicture)
+  // The route can change while a hand holds the input. Only the sample
+  // itself knows whether it contains a picture and what came before it.
+  const safe = beforePicture !== undefined ? 100 * settingScale(source).to(beforePicture)
+    : readsPicture(base, source) ? from : at
   for (const target of targets) {
-    const value = pictureBlocked(base, target.key) ? safe : at
+    const value = safe !== at && !pictureTarget(target.key) ? safe : at
     if (value === from) continue
     frame[target.key] = targetValue(relativeTo(target, from, base[target.key]), value, false)
   }
