@@ -29,10 +29,15 @@ fn silverBead(n:vec3f,v:vec3f,visibility:f32)->vec3f{
 // cos(a) − sin(a) d avoids acos for each sampled fragment.
 fn bowLobe(mu:f32,axis:vec3f)->vec3f {
  let width=g.bowTrim.x*sqrt(max(vec3f(.001),1.-axis*axis));
+ // In these units an offset of one width leaves exp(−½) ≈ .607 of peak light, even
+ // as the cone radius changes.
  let d=(mu-axis)/width;
  return exp(-.5*d*d);
 }
 fn bowPair(mu:f32)->vec3f{
+ // Each channel holds the cosine of a cone radius. For a missing ray,
+ // sim/water-light.ts sends 4. No unit direction can put mu closer than 3 to that
+ // value, so the Gaussian falls to zero.
  let one=bowLobe(mu,g.bowOne.xyz);
  let d=(mu-g.bowTwo.xyz)/(g.prismAir.z*g.bowTrim.x*sqrt(max(vec3f(.001),1.-g.bowTwo.xyz*g.bowTwo.xyz)));
  let two=exp(-.5*d*d);
