@@ -1,3 +1,4 @@
+import { regressionScene } from './fixtures/scene.mjs'
 import './parallel.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -213,7 +214,7 @@ const {
   poolSurface,
   defaults,
   preset,
-  presets,
+  presets, presetIndex, formerScene,
   controls,
   resolution,
   withLiquid,
@@ -962,13 +963,19 @@ test('cascade morph staggers the water, light and lens without rebuilding terrai
 })
 
 test('game looks, text styles and their slider values survive scene export and legacy snapshots', () => {
-  for (const look of ['PlayStation', 'Elden Ring']) {
-    const indices = presets.flatMap((_, i) => (preset(i).look === look ? [i] : []))
-    assert.equal(indices.length, 4)
-    for (const index of indices) {
-      const camera = new CameraRig(),
-        sim = new Simulation()
-      const settings = { ...preset(index), lettering: look }
+  // Old saves still use the original eight designs, even after curation.
+  const games = {
+    PlayStation: ['Bonus Lagoon', 'Kiln Run', 'Memory Card Sea', 'The Drowned Arcade'],
+    'Elden Ring': ['Tithe of Gold', 'The Pale Choir', 'The Mercurial Well', 'Harvest of Cinders'],
+  }
+  for (const [look, originals] of Object.entries(games)) {
+    const names = new Set(originals)
+    assert.equal(names.size, 4)
+    for (const [i, scene] of presets.entries()) if (preset(i).look === look) names.add(scene.name)
+    for (const name of names) {
+      const camera = new CameraRig(), sim = new Simulation(), index = presetIndex(name)
+      const settings = { ...regressionScene({ preset, presetIndex, formerScene }, name), lettering: look }
+      assert.equal(settings.look, look, name)
       const json = sceneJSON(settings, camera, sim, index)
       assert.deepEqual(restoreScene(json, camera, sim).settings, settings)
     }
