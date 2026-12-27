@@ -25,7 +25,7 @@ export const appNotes = {
 
 
   mixer: note(['audio', 'mix', 'effects'],
-    'Balance every channel, shape its tone and send it to Echo and Reverb. Press L to open it.',
+    'Balance every channel, shape its tone and send it to Echo and Reverb. Press M or L to open it.',
     'The desk came from a river ferry. The faders still know the crossing.'),
   input: note(['audio', 'sidechain', 'mic'],
     'Move sliders with a tab, file, mic or the Mixer. Press O to open it.',
