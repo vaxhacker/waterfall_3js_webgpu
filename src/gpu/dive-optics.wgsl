@@ -83,23 +83,43 @@ fn suspendedLight(dir:vec3f,path:f32)->f32{
   if(amount<=0.||path<.08){return 0.;}
   // The pool's integrated displacement wraps after 100 lattice periods.
   let eye=g.eye.xyz*4.+64.*fract(g.subTravel.xyz/64.);
-  var light=0.;
+  // Walk the cells actually crossed by the ray. Midpoint samples can
+  // skip a neighbouring cell halfway through a particle's projected disc.
+  var cell=floor(eye);
+  let stepDir=select(vec3f(-1.),vec3f(1.),dir>=vec3f(0.));
+  let interval=1./max(abs(dir),vec3f(.000001));
+  var boundary=(.5+stepDir*(cell+.5-eye))*interval;
   let reach=min(2.5,path)*4.;
+  var light=0.;
   for(var i=0;i<10;i++){
-    if(f32(i)>reach||f32(i)>=g.subDust.w){break;}
-    let cell=floor(eye+dir*(f32(i)+.5));
+    if(f32(i)>=g.subDust.w){break;}
     let seed=dot(64.*fract(cell/64.),vec3f(11.7,37.8,73.5));
-    // Stable thinning keeps surviving motes still when density changes.
-    if(!linked&&hash(seed+92.)>=amount){continue;}
-    let offset=cell+vec3f(hash(seed),hash(seed+18.),hash(seed+55.))-eye;
-    let z=dot(offset,dir);
-    // Half-open depth bins avoid counting the same mote twice.
-    if(z<.3||z>reach||i32(z)!=i){continue;}
-    let radial=length(offset-z*dir);
-    let spread=(.012+.002*z)*g.subDust.y;
-    light+=exp(-radial*radial/(spread*spread))*(1.-smoothstep(3.,10.,z));
+    if(linked||hash(seed+92.)<amount){
+      // Keep the entire soft footprint inside its own cell, including at 4x.
+      let offset=cell+.22+.56*vec3f(hash(seed),hash(seed+18.),hash(seed+55.))-eye;
+      let z=dot(offset,dir);
+      if(z>.3&&z<reach){
+        let radial=length(offset-z*dir);
+        let spread=(.012+.002*z)*g.subDust.y;
+        let fade=smoothstep(.3,1.,z)*(1.-smoothstep(3.,10.,z))*smoothstep(0.,.18,reach-z);
+        light+=exp(-radial*radial/(spread*spread))*(1.-smoothstep(.16,.22,radial))*fade;
+      }
+    }
+    let next=min(boundary.x,min(boundary.y,boundary.z));
+    if(next>=reach){break;}
+    let crossed=boundary<=vec3f(next);
+    cell+=select(vec3f(0.),stepDir,crossed);
+    boundary+=select(vec3f(0.),interval,crossed);
   }
   return light*select(1.,amount,linked);
+}
+
+// The weakest channel is the remaining natural tint. Recolour the rest
+// from the brightest channel so warm sediment can replace a turquoise hue.
+fn tintScatter(scatter:vec3f,tone:vec3f)->vec3f{
+  let keep=min(tone.r,min(tone.g,tone.b));
+  let peak=max(scatter.r,max(scatter.g,scatter.b));
+  return scatter*keep+peak*(tone-keep);
 }
 
 fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
@@ -161,7 +181,8 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
     if(stainedPool()){shafts=mix(shafts,stainDeep()*shafts.g*stainClear(.5*max(0.,level-g.eye.y)),stainPool());}
   }
   let grains=suspendedLight(direction,path)*(.045*skyTint()+.12*head*lightColor())*floor;
-  let scattered=scatter*light*g.subTone.w*g.subWater.y;
-  let color=c*trans+((1.-trans)*(scattered+shafts)+grains)*g.subTone.rgb;
+  let tone=g.subTone.rgb;
+  let scattered=tintScatter(scatter,tone)*light*g.subTone.w*g.subWater.y;
+  let color=c*trans+(1.-trans)*(scattered+shafts*tone)+grains*tone;
   return mix(c,color,submerged)*(1.-.42*meniscus)+meniscus*vec3f(.027,.1,.105);
 }

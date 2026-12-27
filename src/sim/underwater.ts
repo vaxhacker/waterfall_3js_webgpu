@@ -52,12 +52,13 @@ export const particleAmount = (s: Settings) => s.diveParticles < 0 ? s.diveBubbl
 /** Keep the old, clear limit at the far plane. Extinction is per metre. */
 export const visibilityLoss = (metres: number) => Math.LN10 * (1 / metres - 1 / 50)
 
-/** Linear colour multipliers. Zero tint is exactly white for every hue. */
+/** The weakest channel carries the untinted fraction. Squaring the hue
+ * wheel approximates the dial's display colours in linear light. */
 export function waterTint(s: Settings) {
   const h = s.diveHue / 60
   return [0, 4, 2].map(offset => {
     const wheel = Math.max(0, Math.min(1, Math.abs((h + offset) % 6 - 3) - 1))
-    return 1 + (wheel * 1.5 - .85) * s.diveTint / 100
+    return 1 + (wheel * wheel - 1) * s.diveTint / 100
   })
 }
 
