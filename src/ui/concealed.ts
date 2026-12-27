@@ -19,3 +19,14 @@ export function onceShown(frame: HTMLElement, shown: () => void) {
   if (glass) watch.observe(glass, { attributes: true, attributeFilter: ['active'] })
   return watch
 }
+
+// A blur can arrive before the observer sees a folded or inert ancestor.
+export function controlAvailable(input: Element) {
+  if (!input.isConnected || input.ownerDocument.hidden || !input.checkVisibility({ visibilityProperty: true })) return false
+  for (let node: Element | null = input; node;) {
+    if (node.matches('[inert], [hidden], [folded], :disabled, [aria-disabled="true"]')) return false
+    const root = node.getRootNode()
+    node = node.assignedSlot ?? node.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+  }
+  return true
+}
