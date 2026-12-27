@@ -62,6 +62,11 @@ export class PanFordStudio extends InstrumentPanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
+    if (changed.has('scene') || changed.has('editVisit')) {
+      // A pitch preview queued by the previous scene must not play here.
+      clearTimeout(this.waiting)
+      this.waiting = 0
+    }
     this.followVolume('audioPanFord', this.stored.audioPanFord)
   }
   private get stored() { return this.base ?? this.settings }
@@ -137,9 +142,10 @@ export class PanFordStudio extends InstrumentPanel {
     if (cell.kind === 'knob') {
       const text = reading(key, s)
       return html`<div class=${cell.big ? 'cell big' : 'cell'} data-cell=${key} ?data-off=${off} ?inert=${off}>
-        <setting-face round .param=${key} .label=${label} .value=${s[key]} .base=${stored[key]} .text=${text} .paint=${paint} .hint=${cell.hint} ?picked=${picked === key}></setting-face>
+        <setting-face round .scene=${this.sliderVisit} ?disabled=${off} .param=${key} .label=${label} .value=${s[key]} .base=${stored[key]}
+          .text=${text} .paint=${paint} .hint=${cell.hint} ?picked=${picked === key}></setting-face>
         <div class="read" ?data-picked=${picked === key}><span>${label}</span>
-          <precise-value .scene=${this.scene} .param=${key} .label=${label} .value=${stored[key]} .text=${text}></precise-value></div>
+          <precise-value .scene=${this.sliderVisit} .param=${key} .label=${label} .value=${stored[key]} .text=${text}></precise-value></div>
       </div>`
     }
     if (cell.kind === 'strike') return html`<div class="cell" data-cell=${key}><button type="button" class="key strike" data-setting=${key}
