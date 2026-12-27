@@ -15,6 +15,7 @@ const bundle = await build({
       'analog-design',
       'vintage-design',
       'vintage-filter',
+      'vintage-effects',
       'vintage-kernel',
       'insert-design',
       'insert',
@@ -80,6 +81,41 @@ try {
         path.close()
         count++
       }
+    // Verify the destination after a real insert. A neutral host EQ
+    // makes an independently run stage an exact sample oracle.
+    let inserts = 0
+    for (const track of ['Field', 'TapeA', 'Master']) {
+      for (const scenario of ['in', 'device bypass', 'zero mix', 'removed', 'stage bypass']) {
+        const ctx = new OfflineAudioContext(2, 4096, 48000)
+        const input = ctx.createBufferSource()
+        input.buffer = ctx.createBuffer(2, ctx.length, ctx.sampleRate)
+        const pcm = input.buffer.getChannelData(0)
+        for (let i = 0; i < pcm.length; i++) pcm[i] = 0.21 * Math.sin(i * 0.12)
+        const insert = createInsert(track, input, ctx.destination)
+        const u = vintageUnits[0],
+          v = { id: u.id, on: scenario !== 'stage bypass', values: { ...starting(u), ...u.example, drive: 14 } }
+        const k = window.eq.deviceKeys(track)
+        const order = scenario === 'removed' ? [] : ['EQ']
+        const s = {
+          vintageFX: { [track]: { EQ: v } },
+          effectChains: { [track]: order },
+          [k.audioEqBypass]: +(scenario === 'device bypass'),
+          [k.audioEqMix]: scenario === 'zero mix' ? 0 : 100,
+        }
+        if (track === 'Master') insert.updateMaster(s, order)
+        else insert.update(s)
+        await insert.ready
+        const wanted = pcm.slice()
+        if (scenario === 'in')
+          makeVintage(48000, vintagePlan(v, 48000)).process(0, pcm, undefined, wanted, new Float32Array(ctx.length))
+        input.start()
+        const out = (await ctx.startRendering()).getChannelData(0)
+        const error = Math.max(...out.map((x, i) => Math.abs(x - wanted[i])))
+        if (!(error < 2e-5)) throw Error('Vintage ' + track + ' ' + scenario + ' error ' + error)
+        insert.close()
+        inserts++
+      }
+    }
     const ctx = new OfflineAudioContext(2, 48000, 48000),
       osc = ctx.createBufferSource()
     osc.buffer = ctx.createBuffer(2, ctx.length, 48000)
@@ -118,52 +154,66 @@ try {
       jump = Math.max(jump, Math.abs(pcm[i] - pcm[i - 1]))
     }
     t.close()
-    return { count, worst, right, wire, jump }
+    return { count, inserts, worst, right, wire, jump }
   })
   console.log('Chrome comparisons', report)
   assert.equal(report.count, 52)
+  assert.equal(report.inserts, 15)
   assert.equal(report.right, 0)
   assert.ok(report.worst < 0.00001 && report.wire < 1e-6 && report.jump < 0.02)
   const button = (name) => page.getByRole('button', { name, exact: true })
-  await page.evaluate(()=>{
-    const connect=AudioNode.prototype.connect
-    window.audition={peaks:[],graphs:0,offline:0}
-    window.OfflineAudioContext=new Proxy(OfflineAudioContext,{construct(target,args){
-      window.audition.offline++
-      return Reflect.construct(target,args)
-    }})
-    AudioNode.prototype.connect=function(dest,...args){
-      if(dest===this.context.destination){
-        const meter=this.context.createAnalyser()
-        meter.fftSize=1024
-        connect.call(this,meter)
+  await page.evaluate(() => {
+    const connect = AudioNode.prototype.connect
+    window.audition = { peaks: [], graphs: 0, offline: 0 }
+    window.OfflineAudioContext = new Proxy(OfflineAudioContext, {
+      construct(target, args) {
+        window.audition.offline++
+        return Reflect.construct(target, args)
+      },
+    })
+    AudioNode.prototype.connect = function (dest, ...args) {
+      if (dest === this.context.destination) {
+        const meter = this.context.createAnalyser()
+        meter.fftSize = 1024
+        connect.call(this, meter)
         window.audition.graphs++
-        const pcm=new Float32Array(1024)
-        setInterval(()=>{
+        const pcm = new Float32Array(1024)
+        setInterval(() => {
           meter.getFloatTimeDomainData(pcm)
-          window.audition.peaks.push([this.context.currentTime,Math.max(...pcm)])
-        },10)
+          window.audition.peaks.push([this.context.currentTime, Math.max(...pcm)])
+        }, 10)
       }
-      return connect.call(this,dest,...args)
+      return connect.call(this, dest, ...args)
     }
   })
   await button('Hear echoes').click()
-  await page.waitForFunction(()=>window.audition.peaks.some(([,p])=>p>.045))
-  await page.waitForFunction(()=>{
-    const v=window.audition.peaks, first=v.find(([,p])=>p>.045)[0]
-    return v.at(-1)[0]>first+.95
+  await page.waitForFunction(() => window.audition.peaks.some(([, p]) => p > 0.045))
+  await page.waitForFunction(() => {
+    const v = window.audition.peaks,
+      first = v.find(([, p]) => p > 0.045)[0]
+    return v.at(-1)[0] > first + 0.95
   })
-  const trace=await page.evaluate(()=>window.audition.peaks)
-  const initial=trace.find(([,p])=>p>.045)[0]
-  const peakAt=(start,end)=>Math.max(...trace.filter(([t])=>t-initial>=start && t-initial<end).map(([,p])=>p))
-  const peaks=[[0,.1],[.22,.33],[.35,.50],[.72,.85],[.86,.99]].map(pair=>peakAt(...pair))
-  console.log('Destination peaks · dry / gap / first / second / feedback',peaks)
-  assert.ok(peaks[0]>.08 && peaks[1]<.01 && peaks.slice(2).every(p=>p>.02))
+  const trace = await page.evaluate(() => window.audition.peaks)
+  const initial = trace.find(([, p]) => p > 0.045)[0]
+  const peakAt = (start, end) =>
+    Math.max(...trace.filter(([t]) => t - initial >= start && t - initial < end).map(([, p]) => p))
+  const peaks = [
+    [0, 0.1],
+    [0.22, 0.33],
+    [0.35, 0.5],
+    [0.72, 0.85],
+    [0.86, 0.99],
+  ].map((pair) => peakAt(...pair))
+  console.log('Destination peaks · dry / gap / first / second / feedback', peaks)
+  assert.ok(peaks[0] > 0.08 && peaks[1] < 0.01 && peaks.slice(2).every((p) => p > 0.02))
   await page.locator('#solo').check()
-  await page.locator('#amount').evaluate(input=>{
-    for(let i=1;i<=100;i++){input.value=String(i);input.dispatchEvent(new Event('input'))}
+  await page.locator('#amount').evaluate((input) => {
+    for (let i = 1; i <= 100; i++) {
+      input.value = String(i)
+      input.dispatchEvent(new Event('input'))
+    }
   })
-  assert.deepEqual(await page.evaluate(()=>[window.audition.graphs,window.audition.offline]),[1,0])
+  assert.deepEqual(await page.evaluate(() => [window.audition.graphs, window.audition.offline]), [1, 0])
   await page.locator('#solo').uncheck()
   await page.locator('#delay').uncheck()
   await page.locator('#clip').selectOption('0')
@@ -192,6 +242,23 @@ try {
   assert.ok(+(await page.locator('[data-key="lift"] input[type="number"]').inputValue()) < 7.9)
   await page.locator('[data-key="recover"] i').click()
   assert.equal(await page.locator('[data-key="recover"] select').inputValue(), '0')
+  const sweep = await page.locator('[data-key=lift] input[type=range]').evaluate(async (dial) => {
+    const times = []
+    for (let i = 0; i < 48; i++) {
+      await new Promise(requestAnimationFrame)
+      const start = performance.now()
+      dial.value = String((i % 24) * 0.4)
+      dial.dispatchEvent(new Event('input'))
+      await new Promise((resolve) => queueMicrotask(() => queueMicrotask(() => queueMicrotask(resolve))))
+      dial.getBoundingClientRect()
+      times.push(performance.now() - start)
+    }
+    times.sort((a, b) => a - b)
+    return { median: times[24], p95: times[45], graphs: window.audition.graphs, offline: window.audition.offline }
+  })
+  console.log('EQ knob dispatch through layout, ms', sweep)
+  assert.equal(sweep.offline, 0)
+  assert.equal(sweep.graphs, 1)
   const names = await select.locator('option').evaluateAll((rows) => rows.map((o) => o.value))
   for (const width of [1120, 360]) {
     await page.setViewportSize({ width, height: width > 400 ? 878 : 740 })
@@ -216,11 +283,14 @@ try {
     assert.doesNotMatch(await page.locator('#stats').textContent(), /NaN|Infinity/)
   }
   await page.locator('#delay').check()
+  await button('Tape').click()
+  assert.equal(await page.locator('#ruler').evaluate((el) => el.live.audioReturnEchoLoopTone), 2)
+  await button('Tape').click()
   await button('Keep').click()
   await button('Echo 3').click()
-  assert.equal(await button('Echo 3').getAttribute('aria-pressed'),'false')
+  assert.equal(await button('Echo 3').getAttribute('aria-pressed'), 'false')
   await button('Swap').click()
-  assert.equal(await button('Echo 3').getAttribute('aria-pressed'),'true')
+  assert.equal(await button('Echo 3').getAttribute('aria-pressed'), 'true')
   await button('Edit taps').click()
   await button('All repeats').click()
   await page.locator('button.row').first().click()
@@ -265,7 +335,7 @@ try {
         mixer.showAll=true
         const apply=patch=>mixer.settings=mixer.base={...mixer.base,...patch}
         mixer.addEventListener('tune',e=>apply(e.detail))
-        apply(defaults)
+        apply({...defaults,effectChains:{Drone:['EQ','Drive']}})
         document.body.append(mixer)
       }
     `,
@@ -304,6 +374,20 @@ try {
   ])
   await page.keyboard.press('Escape')
   assert.deepEqual(await mixer.evaluate((el) => Object.keys(window.resetMixer(el.base).vintageEQ)), ['Master'])
+  await button('Vintage stage · Drive').click()
+  await select.selectOption('classic')
+  await button('Try sound').click()
+  await page.locator('dialog[open] summary').click()
+  await page.locator('dialog[open] [data-key=spread] input[type=number]').fill('43')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Escape')
+  assert.deepEqual(
+    await mixer.evaluate((el) => {
+      const v = el.base.vintageFX.Drone.Drive
+      return [v.id, v.on, v.values.spread, el.base.vintageEQ.Drone.id, window.resetMixer(el.base).vintageFX]
+    }),
+    ['classic', true, 43, 'mid', null],
+  )
   await page.screenshot({ path: '.cache/mixer-vintage.png', fullPage: true })
   assert.deepEqual(errors, [])
   console.log('Controls checked', names.length, 'models at two widths. Audio render and echo controls passed.')

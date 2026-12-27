@@ -6,6 +6,10 @@ const files = [
   'insert-design',
   'vintage-network',
   'vintage-design',
+  'vintage-effects',
+  'effect-chains',
+  'rack-edit',
+  'vintage-circuit',
   'vintage-filter',
   'vintage-kernel',
   'analog-design',
@@ -231,6 +235,7 @@ test('every dial, stop and example survives files, legacy links, both scene slot
   assert.throws(() => m.readVintage({ Master: unit(models[0], { bass: 61 }) }))
   const s = {
     ...base,
+    vintageFX: { Master: { Peak: unit(models[0]) }, Field: { Drive: unit(models[7], { spread: 33, wear: 55 }) } },
     vintageEQ: { ...rack, Master: unit(models[0]), TapeA: unit(models[1]), TapeB: { ...unit(models[2]), on: false } },
   }
   const saved = m.sceneJSON(s, rig, sim, 0)
@@ -241,7 +246,7 @@ test('every dial, stop and example survives files, legacy links, both scene slot
     m.restoreScene(await m.readShare(new URL(link).hash), rig, sim).settings,
     m.Crossfader.restore(slot.serialize()).slot('A').settings,
   ])
-    assert.deepEqual(other.vintageEQ, s.vintageEQ)
+    assert.deepEqual([other.vintageEQ, other.vintageFX], [s.vintageEQ, s.vintageFX])
 })
 
 test('fast changes and bypass-independent stereo state across rates', () => {
@@ -426,5 +431,129 @@ test('console laws distinguish stepped ranges, width, band switches, cut asymmet
     near(at('soft', 1500, { b: -12 }), -12)
     near(at('master', 650, { c: 20, scale: -50 }), -10)
     for (const slope of [12, 24, 36]) near(at('master', 60, { hp: 1, slope }), db(Math.SQRT1_2))
+  }
+})
+
+import { probe, calibrate } from './vintage-measure.mjs'
+
+test('all thirteen electronics paths have distinct gain, harmonics, supply memory and intermodulation', () => {
+  const signatures = new Set()
+  const rate = 48000,
+    signal = Float32Array.from(
+      { length: rate },
+      (_, i) => 0.25 * (Math.sin((2 * Math.PI * 500 * i) / rate) + Math.sin((2 * Math.PI * 704 * i) / rate)),
+    )
+  const tail = signal.slice()
+  tail.fill(0, 0, rate / 2)
+  for (const u of models) {
+    const v = unit(u, { ...m.starting(u), drive: 9 })
+    assert.equal(v.values.color, 5)
+    const clean = render({ ...v, values: { ...v.values, color: 0 } }, rate, signal).slice(rate / 2)
+    const y = render(v, rate, signal),
+      hot = y.slice(rate / 2)
+    const imd = (x) => fourier(x, 296, rate).db - fourier(x, 500, rate).db
+    assert.ok(imd(hot) > imd(clean) + 20, u.id)
+    const h = probe(m, v, 500, -9)
+    const quiet = probe(m, v, 500, -42)
+    assert.ok(Math.max(h.h2, h.h3) > Math.max(quiet.h2, quiet.h3) + 8, u.id)
+    signatures.add([h.gain, h.h2, h.h3, imd(hot)].map((x) => x.toFixed(2)).join('/'))
+    const cold = render(v, rate, tail)
+    const difference = hot.slice(2500, 4400).map((x, i) => x - cold[i + rate / 2 + 2500])
+    assert.ok(peak(difference) > 1e-6, u.id)
+    console.log(u.id, 'gain / H2 / H3 / IM3 dB', ...[h.gain, h.h2, h.h3, imd(hot)].map((x) => x.toFixed(2)))
+  }
+  assert.equal(signatures.size, 13)
+})
+test('stereo tolerance is reproducible, matched channels null, and overload recovers at every rate', () => {
+  for (const rate of rates)
+    for (const u of models) {
+      const n = rate / 2,
+        input = Float32Array.from({ length: n }, (_, i) =>
+          i < rate * 0.1 ? Math.sin(i * 0.12) + 0.61 * Math.sin(i * 0.011) : 0,
+        )
+      const run = (spread) => {
+        const v = unit(u, { wear: 100, core: 100, spread, drive: 24, bias: -97 })
+        const k = m.makeVintage(rate, m.vintagePlan(v, rate)),
+          l = new Float32Array(n),
+          r = l.slice()
+        k.process(0, input, input, l, r)
+        assert.ok(peak(l) < 5 && peak(r) < 5, u.id)
+        assert.ok(peak(l.slice(-300)) < 0.001 && peak(r.slice(-300)) < 0.001, u.id)
+        return peak(l.map((x, i) => x - r[i]))
+      }
+      assert.equal(run(0), 0)
+      const mismatch = run(90)
+      assert.ok(mismatch > 1e-7, u.id)
+      assert.equal(run(90), mismatch)
+    }
+})
+test('coil and iron controls alter a loaded transient and gain calibration can recover an independent trim', () => {
+  const v = unit(models[0], { drive: 10, core: 95 })
+  const x = Float32Array.from({ length: 18000 }, (_, i) => Math.sin(i * 0.008) * 0.4)
+  const y = render(v, 48000, x)
+  for (const key of ['bias', 'core', 'wear']) {
+    const z = render(unit(models[0], { ...v.values, [key]: key === 'core' ? 0 : 96 }), 48000, x)
+    assert.ok(peak(z.map((v, i) => v - y[i])) > 1e-4, key)
+  }
+  const target = unit(models[0], { ...v.values, trim: -3.7 })
+  const rows = [80, 400, 1000, 7200].map((f) => probe(m, target, f, -18))
+  const report = calibrate(m, v, rows)
+  assert.equal(report.trim, -3.7)
+  assert.ok(report.rms < 1e-5)
+  assert.throws(() => calibrate(m, v, []))
+  assert.throws(() => probe(m, v, 30000, 0))
+})
+test('rack boards follow authored device addresses and reject invalid track, processor and dial names', () => {
+  for (const id of ['Master', ...m.channelIds]) {
+    const k = m.deviceKeys(id)
+    for (const name of m.availableEffects(id)) {
+      const [power, mix] = m.deviceControls(name)
+      if (!(name === 'Tape' && ['TapeA', 'TapeB'].includes(id))) {
+        assert.ok(k[power] in m.defaults, id + ' ' + power)
+        if (mix) assert.ok(k[mix] in m.defaults, id + ' ' + mix)
+      }
+      const raw = { [id]: { [name]: unit(models[1]) } }
+      assert.deepEqual(m.readVintageFX(raw), raw)
+    }
+  }
+  const v = unit(models[0])
+  for (const value of [
+    { Nope: { EQ: v } },
+    { Master: { foo: v } },
+    { Master: null },
+    { Field: { EQ: { ...v, values: { ...v.values, unknown: 1 } } } },
+    [],
+  ])
+    assert.throws(() => m.readVintageFX(value))
+  const old = unit(models[1], { color: 3 })
+  for (const key of ['spread', 'wear', 'bias', 'core']) delete old.values[key]
+  assert.deepEqual(m.readVintage({ Master: old }).Master, unit(models[1], { color: 3 }))
+})
+test('tape heads change the first transient, drift over time, and decay even with all feedback paths open', () => {
+  for (const rate of rates) {
+    const s = {
+      ...m.tapPresets[0].patch,
+      audioReturnEchoLoopTone: 2,
+      audioTempo: 200,
+      audioReturnEchoGrid: 0,
+      audioReturnEchoRegen: 85,
+    }
+    for (const n of m.tapNumbers) {
+      s[m.tapKey(n, 'Level')] = 100
+      s[m.tapKey(n, 'Feedback')] = 100
+      s[m.tapKey(n, 'Spacing')] = 1
+    }
+    const k = m.tapKernel(rate, m.tapVoices(s, rate))
+    const n = rate * 3,
+      l = new Float32Array(n),
+      r = l.slice()
+    k.process(Float32Array.of(1), undefined, l, r)
+    const t0 = Math.round(rate * 0.0375)
+    const t = l.findIndex((x) => Math.abs(x) > 0.0001)
+    assert.ok(t > t0 && t < t0 + 0.002 * rate)
+    assert.ok(peak(l) < 1.000001 && peak(r) < 1.000001)
+    assert.ok(peak(l.slice(-rate / 4)) < 0.001)
+    const one = Math.max(...l.subarray(t, t + Math.ceil(rate * 0.001)))
+    assert.ok(one < 0.4 && one > 0.025)
   }
 })

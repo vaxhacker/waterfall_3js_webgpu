@@ -50,10 +50,10 @@ const { outputFiles } = await build({
       stage.update(mode==='new'?{vintageEQ:rack}:mode==='old'?stock:{})
       echo.update(taps)
       const on=el('delay').checked
-      tick(send.gain,on?1:0)
+      tick(send.gain,on && playing?1:0)
       tick(dry.gain,on && el('solo').checked?0:1)
       tick(wet.gain,on?+el('amount').value/50:0)
-      tick(master.gain,playing?.63:0)
+      tick(master.gain,playing ? .63 : 0)
       el("pads").read=roll.read=on && playing?echo.read:undefined
     }
     function setup(){
@@ -89,7 +89,8 @@ const { outputFiles } = await build({
         if(!el('match').checked)tick(trim.gain,1)
         else if(a>.001 && b>.001)tick(trim.gain,Math.max(.125,Math.min(2,a/b)),.12)
         el('return').value=c
-        el('stats').textContent=echo.read().state==='unavailable'?'Delay unavailable · AudioWorklet failed':
+        el('stats').textContent=el('delay').checked && echo.read().state==='unavailable'?'Delay unavailable · AudioWorklet failed':
+          mode==='new' && rack?.Field?.on && !stage.processing?'EQ+ unavailable · check audio worklets':
           'Output trim '+(20*Math.log10(Math.max(1e-6,trim.gain.value))).toFixed(1)+' dB · '+(20*Math.log10(Math.max(1e-6,d))).toFixed(1)+' dBFS'
       },50)
       return {input,dry,wet,stage,echo,send,master}
@@ -124,6 +125,7 @@ const { outputFiles } = await build({
       context??=new AudioContext({latencyHint:'interactive'})
       const resume=context.resume()
       graph??=setup()
+      paint()
       patch()
       const [buffer]=await Promise.all([decoded[clip]??=recording(clip),resume,graph.stage.ready,graph.echo.ready])
       if(token!==serial || !playing)return
@@ -213,7 +215,7 @@ output{color:var(--aqua);font:13px monospace} p{margin:8px 0 14px}
 <strip-tone id="tone"></strip-tone>
 <section><div><button id="hear">Hear echoes</button><label><input type="checkbox" id="delay">Return A · multitap</label><select aria-label="Tap pattern" id="recipe"></select>
 <button id="edit">Edit taps</button></div><div><label>Echo level <input type="range" id="amount" min="0" max="100" value="55"></label>
-<label><input type="checkbox" id="solo">Echoes only</label><meter id="return" aria-label="Return level" max=".12"></meter></div><tap-play id="pads"></tap-play><article id="detail" hidden><label>Tap tone <select id="loss" aria-label="Tap tone"><option value="0">Output only</option><option value="1">Each pass</option></select></label><tap-ruler id="ruler"></tap-ruler></article></section>
+<label><input type="checkbox" id="solo">Echoes only</label><meter id="return" aria-label="Return level" max=".12"></meter></div><tap-play id="pads"></tap-play><article id="detail" hidden><label>Tap tone <select id="loss" aria-label="Tap tone"><option value="0">Output only</option><option value="1">Each pass</option><option value="2">Tape</option></select></label><tap-ruler id="ruler"></tap-ruler></article></section>
 <small>The same playback position follows each edit. Hear echoes plays a short strike every three seconds. The meter follows the return. Return A adds repeats to all comparisons. River falls by Tom Kaszuba, Glass cistern by Cinetony and Legowelt, Midnight spillway by Tom Kaszuba and Legowelt. Local WaterfallSim recordings.</small>
 <script>${outputFiles[0].text.replaceAll('</script', '<\\/script')}</script>`,
 )

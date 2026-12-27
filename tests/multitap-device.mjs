@@ -34,6 +34,7 @@ export async function checkMultitapDevice(page, bundle) {
     host.state = 'active'
     host.peak = 0.57
     host.addEventListener('get-audio', e => e.detail({
+      ping: ({mode,track})=>{host.ping=[mode,track];return true},
       tapMeter: () => {
         host.reads++
         return { state: host.state, peaks: [0, 0, 0.42, 0, 0, 0.24, 0, 0, 0, 0.09, 0, 0, 0, 0, 0.05, 0, host.peak] }
@@ -94,6 +95,8 @@ export async function checkMultitapDevice(page, bundle) {
     await role('switch', 'Echo').click()
     assert.equal(await preset.inputValue(), 'Skipping stones')
     assert.equal(await panel.locator('.pad').count(),16)
+    await button('Ping return').click()
+    assert.deepEqual(await panel.evaluate(el=>el.ping),['mix','TapeA'])
     await panel.screenshot({path:'.cache/ripple.png'})
     await button('Edit taps').click()
     await page.waitForFunction(() => document.querySelector('#tap-test').reads > 0)

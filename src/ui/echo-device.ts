@@ -26,14 +26,14 @@ export class EchoDevice extends OutputDevice {
   private readonly outputs = new PanelOutput(this, () => this.live ?? this.settings)
   private tap: TapNumber = 3
   private lane: TapField = 'Level'
-  private editing=false
+  private editing = false
   private inspecting: boolean | undefined
 
   // Search can inspect a dormant bank without changing the sound.
   inspect(field: string) {
     this.inspecting = Object.hasOwn(multitap.defaults, field) ? true
       : Object.hasOwn(stereoEcho.defaults, field) ? false : undefined
-    if(this.inspecting)this.editing=true
+    if (this.inspecting) this.editing = true
     for (const n of tapNumbers) {
       const lane = tapFields.find(name => tapKey(n, name) === field)
       if (lane) {
@@ -100,19 +100,23 @@ export class EchoDevice extends OutputDevice {
   }
 
   private audition(s: Settings) {
-    const reason=returnStatus(s,'TapeA')
-    const solo=anySolo(s)
-    const bus=mixerBuses.find(b=>busAudible(s,b.id,solo) && b.sources.some(k=>s[k]>0))
-    const tune=(patch:Partial<Settings>)=>emit(this,'tune',patch)
-    if(s.audioReturnEchoMode<.5)return nothing
-    if(s.audioReturnEchoBypass>=.5)return html`<button @click=${()=>tune({audioReturnEchoBypass:0})}>Turn on echo</button>`
-    if(reason==='Muted')return html`<button @click=${()=>tune({audioTapeAMute:0})}>Unmute A</button>`
-    if(reason==='Level off')return html`<button @click=${()=>tune({audioTapeALevel:-9})}>Set A to −9 dB</button>`
-    if((reason==='No open sends'||reason==='Sources off') && bus)
-      return html`<button @click=${()=>tune({[mixKey(bus.id,'TapeA')]:-12})}>Send ${bus.name} to A · −12 dB</button>`
-    if(!this.running)return html`<button @click=${()=>emit(this,'toggle-audio',null)}>Enable sound</button>`
-    if(reason==='No open sends'||reason==='Other return soloed'||!hasTaps(s))return nothing
-    return html`<button @click=${()=>this.audio?.ping({area:areaResponse(s),mode:'mix',track:'TapeA'})}>Ping return</button>`
+    const reason = returnStatus(s, 'TapeA')
+    const solo = anySolo(s)
+    const audible = mixerBuses.filter((b) => busAudible(s, b.id, solo))
+    const bus =
+      audible.find((b) => b.sources.some((k) => s[k] > 0)) ?? (reason === 'No open sends' ? audible[0] : undefined)
+    const tune = (patch: Partial<Settings>) => emit(this, 'tune', patch)
+    if (s.audioReturnEchoMode < 0.5) return nothing
+    if (s.audioReturnEchoBypass >= 0.5)
+      return html`<button @click=${() => tune({ audioReturnEchoBypass: 0 })}>Turn on echo</button>`
+    if (reason === 'Muted') return html`<button @click=${() => tune({ audioTapeAMute: 0 })}>Unmute A</button>`
+    if (reason === 'Level off')
+      return html`<button @click=${() => tune({ audioTapeALevel: -9 })}>Set A to −9 dB</button>`
+    if ((reason === 'No open sends' || reason === 'Sources off') && bus)
+      return html`<button @click=${() => tune({ [mixKey(bus.id, 'TapeA')]: -12 })}>Send ${bus.name} to A · −12 dB</button>`
+    if (!this.running) return html`<button @click=${() => emit(this, 'toggle-audio', null)}>Enable sound</button>`
+    if (reason === 'No open sends' || reason === 'Other return soloed' || !hasTaps(s)) return nothing
+    return html`<button @click=${() => this.audio?.ping({ area: areaResponse(s), mode: 'mix', track: 'TapeA' })}>Ping return</button>`
   }
   private multitap() {
     const live = this.live ?? this.settings
@@ -123,8 +127,8 @@ export class EchoDevice extends OutputDevice {
         ${this.audition(live)}
         <button aria-expanded=${this.editing} @click=${()=>{this.editing=!this.editing;this.requestUpdate()}}>${this.editing?'Show pads':'Edit taps'}</button>
       </div>
-      ${!this.editing?html`<tap-play .settings=${this.writtenDials} .live=${live} .scene=${this.sliderVisit} .read=${read}></tap-play>
-      ${this.signal(true)}`:html`<div class="sequencer">
+      <tap-play ?hidden=${this.editing} .settings=${this.writtenDials} .live=${live} .scene=${this.sliderVisit} .read=${this.editing?undefined:read}></tap-play>
+      ${!this.editing?this.signal(true):html`<div class="sequencer">
         <div class="screen">
           <tap-ruler .scene=${this.sliderVisit} .settings=${this.writtenDials} .live=${live}
             .read=${read} .selected=${this.tap} .lane=${this.lane}
@@ -138,7 +142,7 @@ export class EchoDevice extends OutputDevice {
           ${this.indexed('audioReturnEchoPingPong', 'Ping-pong', ['Off', 'On'])}
           ${this.dial('audioReturnEchoSwing', 'Swing')}
           ${this.dial('audioReturnEchoRegen', 'Feedback')}
-          ${this.indexed('audioReturnEchoLoopTone', 'Tap tone', ['Output only', 'Each pass'])}
+          ${this.indexed('audioReturnEchoLoopTone', 'Tap tone', ['Output only', 'Each pass', 'Tape'])}
         </div>
       </div>
       <div class="bank" role="group" aria-label=${`Tap ${this.tap} settings`}
