@@ -10,6 +10,7 @@ import { buildingsAgain, type LandscapeData } from './preparation'
 
 interface Result extends Omit<LandscapeData, 'terrain'> {
   heights: Float32Array
+  spans: Terrain['spans']
   face: Terrain['face']
   footing: Terrain['footing']
   solid: Terrain['solid']
@@ -83,6 +84,7 @@ export class LandscapeWorker {
           if (id !== data.id || worker !== this.worker) return
           const terrain = new Terrain(new Float32Array(), 0, settings.basin, settings.depth)
           terrain.heights.set(data.heights)
+          terrain.spans = data.spans
           terrain.face = data.face
           terrain.footing = data.footing
           terrain.solid = data.solid

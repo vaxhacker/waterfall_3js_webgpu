@@ -1,3 +1,4 @@
+import { blocked, waterMaterial, waterSide } from './water-boundary'
 import { Vector3 } from 'three'
 import type { Vines } from '../gpu/vine-parts'
 import type { BranchSite } from './branches'
@@ -14,7 +15,7 @@ export const POOL = 24
 export const fixedObstacle = (material: number) =>
   material !== 0 && material !== 4 && material !== 5.15625 && material !== 5.1875
 
-const N = 256
+const N = waterSide
 // Local projection towards the viewer and up the cliff at 45 degrees.
 // Both a crown and a vertical wall are single-valued in (x, z-y). Keep
 // its pitch independent of the basin size, even on the widest terrain.
@@ -59,6 +60,11 @@ export class Terrain {
   rocks: readonly PlacedRock[] | undefined
   /** Giant trunks that the camera goes around. */
   trunks: Trunks | undefined
+  /** Solid structures that can have open water underneath. */
+  spans: Float32Array<ArrayBuffer> | undefined
+  blocked(x: number, z: number, level = 0) {
+    return blocked(this, this.cell(x, z), level)
+  }
   readonly heights = new Float32Array(N * N)
   /** 1 where a column, a wall or a machine stands, see solid-cells.ts. The heights leave those out. */
   solid: Uint8Array<ArrayBuffer> | undefined
@@ -93,6 +99,7 @@ export class Terrain {
     next.branches = this.branches
     next.vines = this.vines
     next.solid = this.solid
+    next.spans = this.spans
     next.buildings = this.buildings
     next.plants = this.plants
     next.trunks = this.trunks
@@ -103,9 +110,9 @@ export class Terrain {
     this.bed = undefined
     for (let i = 0; i < vertexCount * 8; i += 24) {
       // Include basalt slabs and the stepped altar in the pool boundary.
-      const material = vertices[i + 6]
-      if (material !== 0 && material !== 4) continue
-      this.triangle(vertices, i, i + 8, i + 16)
+      const role = waterMaterial(vertices[i + 6]!)
+      if (role === 'decoration' || (role === 'solid' && !this.face)) continue
+      this.triangle(vertices, i, i + 8, i + 16, role === 'ground')
     }
   }
   // Scanned rocks use mesh-local transformed xyz positions and a shared
@@ -121,7 +128,7 @@ export class Terrain {
         (indices[i + 2]! - base) * 3,
       )
   }
-  private triangle(vertices: Float32Array, a: number, b: number, c: number) {
+  private triangle(vertices: Float32Array, a: number, b: number, c: number, ground = true) {
     const ax = vertices[a]!, ay = vertices[a + 1]!, az = vertices[a + 2]!
     const bx = vertices[b]!, by = vertices[b + 1]!, bz = vertices[b + 2]!
     const cx = vertices[c]!, cy = vertices[c + 1]!, cz = vertices[c + 2]!
@@ -135,6 +142,7 @@ export class Terrain {
         (bx - left) / pitch, by, (bz - by - back) / pitch,
         (cx - left) / pitch, cy, (cz - cy - back) / pitch)
     }
+    if (!ground) return
     if (this.footing && Math.max(ay, by, cy) > 0 &&
         Math.min(ax, bx, cx) < footLeft + foot * footPitch && Math.max(ax, bx, cx) > footLeft &&
         Math.min(az, bz, cz) < footBack + foot * footPitch && Math.max(az, bz, cz) > footBack) {

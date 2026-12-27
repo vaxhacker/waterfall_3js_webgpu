@@ -1,3 +1,6 @@
+import type { Terrain } from './terrain'
+import { poolStage } from './ripples'
+import { steer, waterSpace, type WaterBodies } from './water-boundary'
 import { landedShare } from './boil-away'
 import { transportWeight } from './transit-tube'
 import { sheetWind } from './decompression'
@@ -19,7 +22,10 @@ export type DyeLanding = Float32Array<ArrayBuffer>
 /** Invert landing() at the center of pressure and apply the designer's
  * folds from sculptFall(). Use the wave solver's delayed discharge,
  * curved lip, helical axis, pleats and width. */
-export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, { foamDrift, foamFilm }: Pick<Settings, 'foamDrift' | 'foamFilm'> = s) {
+export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, { foamDrift, foamFilm }: Pick<Settings, 'foamDrift' | 'foamFilm'> = s,
+  terrain?: Terrain, bodies?: WaterBodies) {
+  const banks = terrain?.heights && waterSpace(s) ? terrain : undefined
+  const level = banks ? poolStage(s, time) : 0
   const shape = designerUniforms(s)
   const [half, arc, broad, step, ax, az, depth, reach] = landingShape(s, shape)
   const q = riverFlow(s)
@@ -90,7 +96,7 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, {
         vx -= force * (whirl.speed * rz + whirl.draw * rx)
         vz += force * (whirl.speed * rx - whirl.draw * rz)
       }
-      return { vx: scale * vx, vz: scale * vz }
+      return banks ? steer(banks, px, pz, level, scale * vx, scale * vz, bodies) : { vx: scale * vx, vz: scale * vz }
     },
   }
 }

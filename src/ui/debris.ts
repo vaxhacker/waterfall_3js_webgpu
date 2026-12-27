@@ -1,4 +1,5 @@
 import { html, type PropertyValues } from 'lit'
+import type { Terrain } from '../sim/terrain'
 import type { CascadeTransit } from '../sim/cascade'
 import type { DebrisMark } from '../sim/debris'
 import { debrisMaterials, debrisSettings } from '../sim/debris-design'
@@ -21,12 +22,13 @@ export class DebrisStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, scene: { attribute: false }, readTime: { attribute: false },
-    readDebris: { attribute: false }, readTransit: { attribute: false },
+    readDebris: { attribute: false }, readTerrain: { attribute: false }, readTransit: { attribute: false },
   }
   declare live?: Settings
   declare scene?: object
   declare readDebris?: () => DebrisMark[]
   declare readTime?: () => number
+  declare readTerrain?: (() => Terrain | undefined) | undefined
   declare readTransit?: () => CascadeTransit
 
   protected override shouldUpdate(changes: PropertyValues<this>) {
@@ -51,7 +53,7 @@ export class DebrisStudio extends InstrumentPanel {
     return html`<article aria-label="Floating debris">
       <div class="source">
         <header><h2>Debris</h2><maker-mark></maker-mark></header>
-        <debris-map .settings=${s} .live=${live} .running=${this.running} .readTransit=${this.readTransit}
+        <debris-map .settings=${s} .live=${live} .running=${this.running} .readTerrain=${this.readTerrain} .readTransit=${this.readTransit}
           .readTime=${this.readTime} .readDebris=${this.readDebris} .scene=${this.scene}></debris-map>
         <p>Drag A or B to place an outlet. Clearing leaves the feed running and keeps hand-dropped objects.</p>
         ${this.control('debrisOutlet')}

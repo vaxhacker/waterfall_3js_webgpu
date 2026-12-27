@@ -6,7 +6,7 @@ import { prepare, type LandscapeData } from './preparation'
 import { fieldKey } from './field'
 
 export const landscapeBytes = (value: LandscapeData) =>
-  value.vertices.buffer.byteLength + value.terrain.heights.byteLength + value.field.values.byteLength +
+  value.vertices.buffer.byteLength + value.terrain.heights.byteLength + (value.terrain.spans?.byteLength ?? 0) + value.field.values.byteLength +
   value.architecture.bounds.byteLength + (value.terrain.face?.byteLength ?? 0) +
   (value.terrain.footing?.byteLength ?? 0) + (value.terrain.vines?.data.byteLength ?? 0)
 

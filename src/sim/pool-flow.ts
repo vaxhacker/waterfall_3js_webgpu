@@ -1,3 +1,5 @@
+import type { Terrain } from './terrain'
+import type { WaterBodies } from './water-boundary'
 import { CascadeTransit } from './cascade'
 import { riverFlow } from './discharge'
 import { dyeCurrent } from './dye-current'
@@ -9,8 +11,8 @@ import { landingShape } from './whitewater'
 /** The current that the pool gives everything on it, in metres a second, and
  * where the falls land in it. It is the current of the dye and the foam. How
  * readily foam drifts and holds together belongs to the foam, so both are 1. */
-export function poolFlow(s: Settings, transit: CascadeTransit, time: number) {
-  const { velocity, land } = dyeCurrent(s, transit, time, { foamDrift: 1, foamFilm: 1 })
+export function poolFlow(s: Settings, transit: CascadeTransit, time: number, terrain?: Terrain, bodies?: WaterBodies) {
+  const { velocity, land } = dyeCurrent(s, transit, time, { foamDrift: 1, foamFilm: 1 }, terrain, bodies)
   return { velocity, land }
 }
 export type PoolFlow = ReturnType<typeof poolFlow>

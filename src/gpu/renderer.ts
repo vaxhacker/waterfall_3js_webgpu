@@ -107,6 +107,7 @@ import type { LandscapeData } from './preparation'
 import { hasBuildings, landParts } from '../sim/land-parts'
 import { BankLightmap } from './bank-lightmap'
 import type { Terrain } from '../sim/terrain'
+import { waterBuffer, waterCells } from '../sim/water-boundary'
 import { RockImpact } from '../sim/rock-impact'
 import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
 import { seatKey, seatRocks } from '../sim/rock-seat'
@@ -503,6 +504,7 @@ export class Renderer {
   private readonly frameData = new Float32Array(frameRoom)
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
+  private bodiesInWater = false
   /** Whether the falls of the last frame met rock. */
   private striking = false
   private slide?: RockSlide
@@ -685,7 +687,7 @@ export class Renderer {
       this.uploadQueue = { vertices, cursor: 0 }
     } else this.stone = this.assets.upload(vertices, stoneUsage())
     this.unusedHistory = device.createBuffer({ size: 8, usage: GPUBufferUsage.STORAGE })
-    this.bed = this.assets.upload(this.terrain.heights, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST)
+    this.bed = this.assets.upload(waterBuffer(this.terrain), GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST)
     this.bodies = device.createBuffer({
       size: this.bodyData.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
@@ -1797,7 +1799,7 @@ export class Renderer {
       this.shadowKey = ''
       this.releaseFixedShadow()
       if (changedBed) {
-        this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
+        this.device.queue.writeBuffer(this.bed, 0, waterBuffer(this.terrain))
         // A slide that comes or goes is no other scene. The pool keeps its
         // waves, and the frame goes on without what still compiles.
         if (!edited && !sameScene) this.clear()
@@ -1827,7 +1829,7 @@ export class Renderer {
     // Palms that its rock covers step aside, and come back when it goes.
     this.roots = this.rooted
     this.rockKey = undefined
-    this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
+    this.device.queue.writeBuffer(this.bed, 0, waterBuffer(this.terrain))
     this.shadowKey = ''
     this.releaseFixedShadow()
   }
@@ -1843,7 +1845,7 @@ export class Renderer {
     this.terrain = placed?.terrain ?? this.ground
     if (placed) this.stones ??= new PlacedStones(this.device)
     this.stones?.place(placed?.shapes ?? [], placed?.instances ?? new Float32Array())
-    this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
+    this.device.queue.writeBuffer(this.bed, 0, waterBuffer(this.terrain))
     this.shadowKey = ''
     this.releaseFixedShadow()
   }
@@ -2092,6 +2094,10 @@ export class Renderer {
     const left = boil ? sim.transit.boiledUniforms(s, discharge, transit) : undefined
     // Until the stained passes are ready, nothing else may show the color either.
     const inked = stain || !wantsStain ? s : Object.assign(draftFrame(s), { stainTannin: 0, stainSilt: 0 })
+    if (steps && (this.bodiesInWater || sim.waterBodies.active)) {
+      this.device.queue.writeBuffer(this.bed, 12 * waterCells, sim.waterBodies.cells)
+      this.bodiesInWater = sim.waterBodies.active
+    }
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes, metal)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.

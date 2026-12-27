@@ -1,6 +1,7 @@
 import { observeSize } from './observe-size'
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
+import type { Terrain } from '../sim/terrain'
 import type { CascadeTransit } from '../sim/cascade'
 import { fallsHalf } from '../sim/pool-flow'
 import { controls, type Parameter, type Settings } from '../sim/settings'
@@ -29,13 +30,14 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 export class FlowChart extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, live: { attribute: false }, running: { type: Boolean }, readTransit: { attribute: false },
+    settings: { attribute: false }, live: { attribute: false }, running: { type: Boolean }, readTerrain: { attribute: false }, readTransit: { attribute: false },
     whirling: { type: Boolean }, streaming: { type: Boolean }, box: { state: true }, view: { state: true }, over: { reflect: true },
   }
   /** What was set, and what automation makes of it now. */
   declare settings: Settings
   declare live?: Settings | undefined
   declare running: boolean
+  declare readTerrain?: (() => Terrain | undefined) | undefined
   declare readTransit?: (() => CascadeTransit) | undefined
   /** There is a whirlpool, and a stream, that a hand can take. */
   declare whirling: boolean
@@ -163,7 +165,7 @@ export class FlowChart extends LitElement {
     if (!settings || !box || !view) return html`<div class="water"></div>`
     const { water } = this, half = fallsHalf(s)(0), x = (s.whirlX - view.left) * view.scale, z = (s.whirlZ - view.top) * view.scale, mirrored = x < water.width * .4
     const small = water.width < 530
-    return html`<flow-water .settings=${s} .view=${view} .shore=${shore} .running=${this.streaming && this.running} .readTransit=${this.readTransit}></flow-water>
+    return html`<flow-water .settings=${s} .view=${view} .shore=${shore} .running=${this.streaming && this.running} .readTerrain=${this.readTerrain} .readTransit=${this.readTransit}></flow-water>
       <div class="water" ?data-open=${this.streaming} @click=${this.tap}></div>
       <svg class="land" aria-hidden="true">${guard([box, view, shore, half], () => {
         const { land, strokes } = chartLand(box, view, shore, half)

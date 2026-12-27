@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyValues } from 'lit'
+import type { Terrain } from '../sim/terrain'
 import type { CascadeTransit } from '../sim/cascade'
 import type { Parameter, Settings } from '../sim/settings'
 import './flow-chart'
@@ -18,8 +19,9 @@ const around: readonly Parameter[] = [
  * whirlpool to take hold of, a cut through its funnel, and every setting. */
 export class HydroStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { live: { attribute: false }, readTransit: { attribute: false }, scene: { attribute: false } }
+  static override properties = { live: { attribute: false }, readTerrain: { attribute: false }, readTransit: { attribute: false }, scene: { attribute: false } }
   declare live?: Settings
+  declare readTerrain?: (() => Terrain | undefined) | undefined
   declare readTransit?: (() => CascadeTransit) | undefined
 
   /** Stands for the scene that is open. */
@@ -51,7 +53,7 @@ export class HydroStudio extends InstrumentPanel {
     const chosen = still ? undefined : whirlChoices.find(({ patch }) => matchesRecipe(s, patch))?.name
     return html`<article aria-label="Hydrodynamics">
       <h2>Hydrodynamics</h2>
-      <flow-chart .settings=${s} .live=${this.live} .running=${this.running} .readTransit=${this.readTransit} ?whirling=${turning} ?streaming=${!still}>
+      <flow-chart .settings=${s} .live=${this.live} .running=${this.running} .readTerrain=${this.readTerrain} .readTransit=${this.readTransit} ?whirling=${turning} ?streaming=${!still}>
         ${turning ? nothing : html`<span slot="start">${still || html`<button @click=${this.start}>Start a whirlpool</button>`}</span>`}
       </flow-chart>
       <div class="land">

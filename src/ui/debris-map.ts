@@ -1,4 +1,5 @@
 import { html, LitElement, type PropertyValues } from 'lit'
+import type { Terrain } from '../sim/terrain'
 import type { CascadeTransit } from '../sim/cascade'
 import { type DebrisMark, releaseRate } from '../sim/debris'
 import { debrisLimit } from '../sim/debris-design'
@@ -19,7 +20,7 @@ export class DebrisMap extends LitElement {
   static override styles = styles
   static override properties = {
     settings: { attribute: false }, live: { attribute: false }, running: { type: Boolean },
-    readDebris: { attribute: false }, readTime: { attribute: false }, readTransit: { attribute: false },
+    readDebris: { attribute: false }, readTime: { attribute: false }, readTerrain: { attribute: false }, readTransit: { attribute: false },
     scene: { attribute: false }, view: { state: true }, message: { state: true },
   }
   declare settings: Settings
@@ -28,6 +29,7 @@ export class DebrisMap extends LitElement {
   declare running: boolean
   declare readDebris?: () => DebrisMark[]
   declare readTime?: () => number
+  declare readTerrain?: (() => Terrain | undefined) | undefined
   declare readTransit?: () => CascadeTransit
   declare private view: PoolView
   declare private message: string
@@ -118,7 +120,7 @@ export class DebrisMap extends LitElement {
       <output aria-live="off">${pieces.length} / ${debrisLimit} · ${frozen ? 'Ice' : full ? 'Full' : Math.round(rate) + ' / min'}</output>
     </div>
     <figure aria-label="Pool current and release points">
-      <flow-water .settings=${s} .view=${this.view} .running=${this.running} .readTransit=${this.readTransit}></flow-water>
+      <flow-water .settings=${s} .view=${this.view} .running=${this.running} .readTerrain=${this.readTerrain} .readTransit=${this.readTransit}></flow-water>
       ${pieces.map(({ x, z, form }) => html`<i style=${this.spot(x, z)} title=${form}></i>`)}
       ${this.handle('A', s)}${this.handle('B', s)}
       <span class="scale" style="width:${this.view.scale * 2}px">2 m</span>
