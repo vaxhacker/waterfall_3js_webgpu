@@ -7,7 +7,7 @@ const partials = [0.2, 0.06]
 /** Notes that may ring at once. A mapped strike can ask for many more. */
 export const fordVoices = 8
 /** Level of the fundamental at full velocity. The hum is set beside it. */
-export const fordLoudness = 0.3
+export const fordLoudness = 0.285
 /** How fast a note comes in. In three times this it is there. */
 const start = 0.016
 
