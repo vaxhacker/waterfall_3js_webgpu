@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
+import { startupRequests } from './startup-requests.mjs'
 import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright-core'
 
@@ -152,6 +153,7 @@ export async function transferTest(root = 'dist', mbps = 24) {
     const viewport = card ? { width: 1280, height: 720 } : { width: 384, height: 216 }
     const page = await browser.newPage({ viewport })
     const errors = []
+    const networkIssues = startupRequests(page, url)
     page.on('pageerror', (e) => errors.push(e.message))
     await page.addInitScript(measure)
     if (mbps) {
@@ -167,6 +169,7 @@ export async function transferTest(root = 'dist', mbps = 24) {
     console.log('Chrome', browser.version(), card ? 'Vulkan 1280×720' : 'SwiftShader 384×216', mbps || 'local', 'Mbit/s')
     for (const visit of ['cold', 'repeat']) {
       requests.length = 0
+      networkIssues.reset()
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 })
       await page.waitForFunction(
         () =>
@@ -190,8 +193,8 @@ export async function transferTest(root = 'dist', mbps = 24) {
           ...window.boot,
           paint: at('first-contentful-paint'),
           terrain: at('landscape-opening'),
-          adapter: el.lab.adapterLabel,
-          active: el.lab.ready && !el.lab.sim.paused,
+          adapter: el.lab?.adapterLabel,
+          active: el.lab?.ready && !el.lab.sim.paused,
           tour: !!el.tour,
           error: el.error,
           resources,
@@ -199,6 +202,9 @@ export async function transferTest(root = 'dist', mbps = 24) {
       })
       const terrainRequests = requests.filter((r) => r.path.startsWith('/terrain-'))
       console.log(visit, JSON.stringify({ ...data, terrainRequests }))
+      // A failed download can tear down the device before the first frame.
+      // Report the cause before trying to drain a missing GPU queue.
+      networkIssues.check(visit, data.error)
       await page.evaluate(async () => {
         const { lab } = document.querySelector('cascade-lab')
         lab.sim.paused = true
@@ -206,7 +212,6 @@ export async function transferTest(root = 'dist', mbps = 24) {
         await lab.device.queue.onSubmittedWorkDone()
       })
       assert.deepEqual(errors, [])
-      assert.ok(!data.error, data.error)
       if (card) assert.match(data.adapter, /^WebGPU/, 'The hardware test requires a hardware adapter')
       assert.ok(data.active && !data.tour)
       assert.ok(data.frames.at(-1).clock > data.frames[0].clock)
