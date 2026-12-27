@@ -191,6 +191,12 @@ export async function checkBindings(app, page) {
   }), [undefined, held.live, held.live, initial.spray, initial.live])
   await sample()
 
+  await launcher(app).trigger.click()
+  await sample()
+  assert.deepEqual(await sample({0:1,11:1},[0,-.9]), initial)
+  await page.keyboard.press('Escape')
+  await sample()
+
   for (const kind of ['recorder', 'replay']) {
     await app.evaluate(async (el, kind) => {
       if (kind === 'recorder') el.record()

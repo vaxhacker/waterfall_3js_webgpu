@@ -663,7 +663,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private get controlsBlocked() {
     // A recording or armed replay needs steering. Only the setup and
     // review dialogs own the controls.
-    return !this.lab.ready || document.hidden || !document.hasFocus() || this.popup || this.photo.busy ||
+    return !this.lab.ready || document.hidden || !document.hasFocus() || this.popup ||
+      this.renderRoot.querySelector('instrument-menu[expanded]') || this.photo.busy ||
       this.score.busy || this.dialogOpen || this.recorder.shadowRoot?.querySelector('dialog[open]') ||
       this.replay.shadowRoot?.querySelector('dialog[open]')
   }
