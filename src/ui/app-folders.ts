@@ -1,4 +1,5 @@
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import { appIcon } from './app-activity'
 import { appDirectory, families, familyOf, type AppId } from './app-directory'
 import { acceptLink, appButton, dropLink, leaveLink, presetButton, previewLink } from './app-links'
@@ -252,7 +253,8 @@ export class AppFolders extends LitElement {
   }
 
   protected override render() {
-    if (this.draft) return html`<app-folder-editor .draft=${this.draft} .editing=${!!this.original}
+    // Only seed a new editor. Preview and bank updates must not replace its edits.
+    if (this.draft) return html`<app-folder-editor .draft=${guard([this.draft], () => this.draft)} .editing=${!!this.original}
       .message=${this.message} .banks=${this.banks} @cancel-folder=${() => { this.draft = undefined; this.message = undefined }}
       @save-folder=${(e: CustomEvent<Collection | null>) => this.save(this.original, e.detail)}></app-folder-editor>`
     return html`<nav data-no-tips aria-label="App folders" @keydown=${this.navigate}>
