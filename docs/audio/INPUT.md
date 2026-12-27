@@ -1,14 +1,16 @@
 # Input
 
-Open **Apps → Input** or press **O**. Test and connect audio here. **Sens0R matrix ↗** opens all sidechain assignments. **Mixer** owns generated sound and its playback controls.
+Open **Apps → Input** or press **O**. Test and connect audio here. Input shows the settings driven by this source and keeps their assignments when you disconnect. To inspect all of the scene’s sidechains, open **Apps → [Sens0R](SENSOR.md) → Matrix**. **Mixer** owns generated sound and its playback controls.
 
 ## Move only the spray
 
 1. In **Source**, choose **Audio file** and press **Test input**. Pick a local song. Watch Incoming, Detector and the small spray preview. For a quiet file, try **Test boost +18 dB**. The boost ends with the test.
 2. Press **Use this source** to keep the file looping silently. Existing input targets and Glue keys can respond immediately. **Stop test** or **Escape** releases an unused candidate. A test of the connected file leaves its playhead running.
-3. Choose **Combined** or a band, press **Map**, then click the **Spray** slider in Explorer. Press Escape to cancel before clicking. Adjust the signed amount beside the slider. A negative amount reverses the movement. The live value includes all automation.
+3. Select **File level**, press **Map File level**, then click the **Spray** slider in Explorer. For a narrower response, select Bass, Midrange or Treble first. The Map button follows your selection. Press Escape to cancel before clicking. Adjust the signed amount beside the slider. A negative amount reverses the movement. The live value includes all automation.
 4. Select the Spray row to edit its amount, range, scale or curve. The location link jumps to the original slider. Select **SC** beside the slider to inspect the same route in place.
 5. **Disconnect** releases the source and keeps the mappings. An absolute range can still hold an endpoint in silence. Use **×** on a row to remove one mapping. Its amount and range are kept if you reconnect it.
+
+![A looping file with 71% on the envelope and the File level meter. Map File level is ready.](../studio/sc-file.png)
 
 ## Sources and privacy
 
@@ -22,6 +24,6 @@ Open **Apps → Input** or press **O**. Test and connect audio here. **Sens0R ma
 
 Incoming measures raw level with a resettable peak. External audio passes through **Input EQ**, **Compressor**, detector cuts and the envelope. Mixer output skips external compression. Water bypasses audio processing. In **Detector**, check trim and the noise floor first. The yellow mark shows the effective floor or trigger. Attack, hold and release smooth the response. Threshold ADSR adds a triggered envelope. Signed depth scales all input targets. Mixer Glue reads the positive envelope before depth.
 
-The three audio bands become Crest, Impact and Spray with Water. Impacts alone drive Combined and Impact. Independent **Sens0R** levels and triggers keep working with the input disconnected. Drum and grain sources follow their own clocks.
+The three audio bands become Crest, Impact and Spray with Water. Impacts alone drive Water mix and Impact. Independent **Sens0R** levels and triggers keep working with the input disconnected. Drum and grain sources follow their own clocks.
 
 In **Response**, choose a preset, review its scope and changed values, then press **Apply response**. **Quiet sound response** adjusts sensitivity and can add several mappings. Choose **Include picture** only when the listed visual changes are wanted. Undo and Redo follow the editable scene or A/B side across window changes, preserve later manual edits and never reopen a source.
