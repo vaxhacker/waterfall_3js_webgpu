@@ -2,7 +2,19 @@
 
 A stereo delay network can keep a note in the air for several minutes. Open **Mixer**, select a source, return or Master, then choose **Add effect → BLKH0LE**. Playback and sound are separate switches. Browsing sounds and effects leaves both switches alone.
 
-[![BLKH0LE with the Photon ring settings, note pads and tail controls](../studio/blkhole-890.webp)](../studio/blkhole-890.webp)
+[![Hold closing the input on Wide · Ice shelf](../reviews/blkhole-hold/hole-hold.webp)](../reviews/blkhole-hold/hole-hold.webp)
+
+[Compare Hold, Freeze, the six vintage programs and narrow layouts in the screenshot gallery.](../reviews/blkhole-hold/README.md)
+
+## Freeze, Hold and Infinite
+
+| Control | While engaged | On release |
+| --- | --- | --- |
+| Freeze | The current tail continues without new input. | New input returns unless Hold is down. |
+| Hold | The current tail freezes while you keep the pedal down. | The current Freeze and Infinite switches take over. |
+| Infinite | The tail sustains and new sounds can join it. Freeze or Hold closes the input. | Decay resumes when all three are off. |
+
+Press **Hold** with a pointer or focus it and hold Space or Enter. Escape and leaving the window release the pedal. A scene remembers Freeze and Infinite. Hold is a live gesture and leaves the undo history alone.
 
 ## Radio check
 
@@ -33,10 +45,17 @@ The eight lines of the [processor](../../src/sim/blkhole-processor.ts) run in an
 
 The [unit checks](../../tests/blkhole.test.mjs) cover control ownership, older files, settings and decay. With Decay at 240 s the original model dropped 14.95 dB over the first minute in the unit check. The [browser checks](../../tests/blkhole-browser.mjs) cover live pedal gestures and offline stereo tails at 32, 44.1, 48 and 96 kHz.
 
-## Vintage emulation and live Hold
+## Vintage emulation
 
-**Freeze** latches the current cloud and closes its input. **Hold** does that only while a finger, mouse button, Space or Enter stays down. Release returns to the current switches. Escape or leaving the window also releases Hold. **Infinite** keeps accepting sound while decay is suspended. Hold works on the running insert and never writes into scene history. Turning off the effect or taking Mix to zero clears its memory.
+Open **Vintage emulation** and move through the list to compare the eight long delay paths at the same Size. The preview reads the lengths used by the audio processor. Press Enter or click to apply a model. Escape leaves the current sound alone.
 
-Use **Vintage emulation** to audition the same settings through four networks. Original keeps the previous response. DSP4000 uses more closely spaced paths, less motion and darker recirculation. H8000 staggers short and long paths. Space packs the reflections closer and softens the top. A new model or Size waits for both sustain switches and the pedal to release. Presets include the model and preserve Mix, power and the sustain switches.
+| Model | What changes | Try |
+| --- | --- | --- |
+| Original | Preserves the previous response for older scenes. | Aurora |
+| DSP4000 · Dark hall | Closer delays, gentler motion and darker recirculation. | Midnight hall, Hollow bronze |
+| H8000 · Wide orbit | Short and long paths alternate. | Ice shelf, Binary sun |
+| Space · Swell | Earlier reflections and softer highs. | Reverse tide, Dub wash |
+
+The processor waits for Freeze, Infinite and Hold to release before applying a different model or Size. Selecting a preset recalls its model while keeping Mix, power and the sustain switches.
 
 These are original interpretations of the [Blackhole lineage](https://cdn.eventideaudio.com/manuals/h90/1.12.5/content/algorithms/reverb.html) and [Eventide sustain controls](https://www.eventideaudio.com/pedals/blackhole/). The tunings are creative choices without hardware measurements.
