@@ -15,7 +15,7 @@ export const fieldDials = defineDials({
   audioNightBank: [0, 'Night glass bank', 0, 1, 1, '',
     'Original adds bells, fog and ice. Marsh radio adds Legowelt frog plucks, organ, electric eels, mutant drums and robot grains. Raise Night glass to hear it on playing instruments.'],
   audioNightGlass: [0, 'Night glass', 0, 100, 1, '%',
-    'Blend in water and synth textures on Grains, Belfry, Hammer, Tiny Acid, Rivet Beat, Agate, Strata and Choir. The recording stays independent.'],
+    'Raise this while Firefly keys plays in Tiny Acid, or try Rim or Talking drum in Agate. Also colors recorded Grains, Belfry, Hammer, Rivet Beat, Strata and Choir. The field recording stays independent.'],
   audioFieldIn: [0, 'Water loop in', 0, 99, 1, '%',
     'Start the loop here in the full recording. Drag the left marker below the waveform.'],
   audioFieldOut: [100, 'Water loop out', 1, 100, 1, '%',
