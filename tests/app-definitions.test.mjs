@@ -207,3 +207,13 @@ test('each cliff grip reaches the full slider range and clamps beyond the drawin
     }
   }
 })
+
+test('instrument ownership does not construct the Explorer search index or import navigation', async () => {
+  const { metafile } = await build({
+    entryPoints: ['src/ui/instrument-catalog.ts'], bundle: true, write: false, metafile: true,
+    format: 'esm', packages: 'external',
+    loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty', '.svg': 'empty' },
+  })
+  for (const name of ['catalog', 'paths', 'mixer-address', 'instrument-entry'])
+    assert.ok(!metafile.inputs['src/ui/' + name + '.ts'], name)
+})
