@@ -4,6 +4,16 @@ Start with a short sound such as a bell or a snare. On its channel, raise **A Ec
 
 **Echo mode** chooses Stereo or Multitap. Both banks travel with the scene. Old scenes open in Stereo with their existing timing, filtering and feedback. Switching modes keeps edits in both banks. A preset immediately recalls just its own bank and selects that mode.
 
+## Play the pads
+
+![Return A playing Skipping stones with pad levels and the four-beat preview](MULTITAP-PADS.png)
+
+Use the action beside **Edit taps** to switch on Echo or open a send from an active source at −12 dB. The action explains what it will change. **Ping return** sends a short click into Return A when the route is open. The Return A fader, mute, other return solo and master still apply. The moving lights below each pad read actual samples. Amber bars preview first hits, green bars preview subsequent repeats over four beats. The upper half is left and the lower half is right.
+
+Tap a number to add or mute a hit. **Grid** changes the spacing, **Tail** scales feedback and **Bounce** swaps the stereo sides each trip around the loop. A bank of one-shots offers **Repeat first hit**. Pan a tap to hear Bounce clearly. **Tape** gives even the first hit a worn edge and the next hits progressively less treble. Try **Lantern dub** for crossing triplets or **Worn cartridge** for a close slap and a longer answer.
+
+**Keep** stores the tap bank in this editor. Make a change and press **Swap** to compare. Scene tempo, sends and bypass stay put. Save the scene for long-term recall. Open **Edit taps** for drawing and modulation or **Show pads** to return.
+
 ## Shape the pattern
 
 Select a numbered stem to see its six dials. Choose a **Draw** lane and drag across the stems to edit that lane. On a narrow screen the two rows cover taps 1–8 and 9–16. A stroke stays on its starting row. Escape cancels a stroke. **Undo change** restores a finished stroke even after you visit another strip.
@@ -27,6 +37,6 @@ Use **Tap scene BPM** for at least three steady quarter notes to set the whole s
 
 At 120 BPM a sixteenth lasts 125 ms. Tap 3 arrives at 375 ms. With spacing 4 its next two echoes arrive at 875 and 1,375 ms. Sixteenth triplets divide each beat into six steps. Tempo, timing and spacing changes crossfade between fixed read positions over 12 ms.
 
-Each active cue shares one stereo input history among sixteen independent stereo feedback loops. At 48 kHz the delay buffers use 19.81 MiB per active cue. They cover the longest sixteenth at 40 BPM, including timing offsets. Closed sends, a bypassed Echo, a silent pattern and Stereo mode need no multitap bank after the outgoing fade. Multitap requires AudioWorklet. If it fails, the device reports the failure and the source’s direct signal remains available.
+Each active cue shares one stereo input history among sixteen independent stereo feedback loops. At 48 kHz the delay buffers use 19.82 MiB per active cue. They cover the longest sixteenth at 40 BPM, including timing offsets. Closed sends, a bypassed Echo, a silent pattern and Stereo mode need no multitap bank after the outgoing fade. Multitap requires AudioWorklet. If it fails, the device reports the failure and the source’s direct signal remains available.
 
 Loop gain stays at or below 85% and falls further for long spacings to give at least 60 dB of decay over 12 seconds of recirculation. Simultaneous arrivals can still exceed full scale. A linked peak guard scales both channels together before the next processor. If the display reports an overload, reduce tap levels.
