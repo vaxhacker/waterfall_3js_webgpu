@@ -2,13 +2,13 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-509 scenes across 89 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+519 scenes across 91 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
 | [01 · Water and weather](#group-01) | 30 | 30 |
 | [02 · Landmarks and expeditions](#group-02) | 57 | 57 |
-| [03 · Material studies](#group-03) | 31 | 31 |
+| [03 · Material studies](#group-03) | 41 | 31 |
 | [04 · Space and planetary light](#group-04) | 42 | 42 |
 | [05 · Optical and kinetic studies](#group-05) | 18 | 18 |
 | [06 · Games and old machines](#group-06) | 45 | 45 |
@@ -213,6 +213,22 @@
 - [x] 371 · [Nine Tons on the One](https://thewaterfall.co/#p=nsuvid) — Trip hammer · Black-and-white forge. Checked from rendered stills and a measured mix, not by ear.
 - [x] 372 · [The Mountain Clears Its Throat](https://thewaterfall.co/#p=h5m2ah) — Violet dusk · Lava over two shelves. Checked from rendered stills and a measured mix, not by ear.
 - [x] 373 · [The Blue Part of the Flame](https://thewaterfall.co/#p=u6q7ky) — Sulfur fields · Burning blue lava. Checked from rendered stills and a measured mix, not by ear.
+
+### The River Collects Rocks
+
+- [ ] 510 · [Milk Teeth](https://thewaterfall.co/#p=1md9cyw)
+- [ ] 511 · [Pinholes in the Cream](https://thewaterfall.co/#p=dft00f)
+- [ ] 512 · [Pepper in the Pink](https://thewaterfall.co/#p=1jps16h)
+- [ ] 513 · [The Rose Quarry](https://thewaterfall.co/#p=vrmmzp)
+- [ ] 514 · [The Green Vault](https://thewaterfall.co/#p=1rzoik7)
+- [ ] 515 · [The Pool Signs Its Name](https://thewaterfall.co/#p=1cbtrud)
+- [ ] 516 · [A Wave Set in Stone](https://thewaterfall.co/#p=1b41jqp)
+- [ ] 517 · [The Blue Keyhole](https://thewaterfall.co/#p=1o3cv35)
+
+### Where the Tide Turns
+
+- [ ] 518 · [Before the Footprints](https://thewaterfall.co/#p=ijw68j)
+- [ ] 519 · [Each Grain Casts a Shadow](https://thewaterfall.co/#p=1gzc7ss)
 
 <a id="group-04"></a>
 
