@@ -1,3 +1,4 @@
+import { grainSource, type GrainScore } from './grain-score'
 import { bindWorks } from './headworks'
 import { worksRunning } from './headworks-design'
 import { slideHolds } from './rock-slide'
@@ -160,6 +161,7 @@ function apply(
   input: ChainSignal,
   t:number,
   linked?: Set<Parameter>,
+  score = base,
 ) {
   for (const key of keys) {
     const mask = base.routes[key]!
@@ -176,7 +178,7 @@ function apply(
       const amount = amounts?.[bit] ?? 1
       const mic = bit === 16
       if (mic && isPictureLane(base.chainLanes[key] ?? 0) && !pictureTarget(key)) continue
-      const signal = mic ? signalFor(base, key, input, t) : signals[i]!
+      const signal = mic ? signalFor(score, key, input, t) : signals[i]!
       const range = ranges?.[bit]
       if (!range) {
         delta += signal * amount
@@ -280,6 +282,13 @@ export function ownPace(base: Settings, clock: LfoClock, t: number): LfoClock {
   run.sound.time = t
   return shifted(clock, run.sound.ahead)
 }
+// A link back into the score itself reads the authored score, avoiding
+// recursion. Other grain links follow the resolved figure in Live math.
+const grainInputs = new Set<Parameter>([
+  'audioTempo', 'audioPitch', 'audioGrainSize', 'audioGrainHistory', 'audioGrainLive',
+  'audioGrainRise', 'audioGrainHold', 'audioGrainFigure', 'audioGrainStride', 'audioGrainRoll',
+] satisfies (keyof GrainScore)[])
+
 function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base), pace = running) {
   const held = typeof input === 'number' ? undefined : input.held?.()
   // What someone holds stands still before a macro passes it on or an LFO
@@ -287,6 +296,13 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
   const keepHeld = () => { if (held) for (const [key, setting] of held) out[key] = setting.valueIn(base) }
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
   const feedback = keys.filter((key) => internal.has(key))
+  const direct: Parameter[] = [], followers: Parameter[] = []
+  for (const key of keys) {
+    if (internal.has(key) || isMacro(key)) continue
+    const grain = (base.routes[key]! & 16) && grainSource(base.chainLanes[key] ?? 0)
+    if (grain && !grainInputs.has(key)) followers.push(key)
+    else direct.push(key)
+  }
   // Evaluate each stage from its own control sample. Master assignments
   // supply the base, followed by the destination's own mapping. Feedback
   // always uses the previous tick, including an LFO routed to its own rate.
@@ -297,9 +313,12 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
       for (const master of plan.masters)
         writeMaster(base, out, master.key, loop ? master.feedback : master.direct)
     }
-    const targets = loop ? feedback : keys.filter((key) => !internal.has(key) && !isMacro(key))
-    apply(base, out, targets, signals, input, t, plan?.linked)
+    apply(base, out, loop ? feedback : direct, signals, input, t, plan?.linked)
     keepHeld()
+    if (!loop && followers.length) {
+      apply(base, out, followers, signals, input, t, plan?.linked, out)
+      keepHeld()
+    }
   }
   const origin = t + 1e-10 < base.lfoClock.time ? initialClock : base.lfoClock
   let clock = origin

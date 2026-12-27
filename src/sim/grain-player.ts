@@ -1,4 +1,4 @@
-import { chordPitch, moodPitch } from './mood-design'
+import { chordPitch, moodPitch, writtenRoot } from './mood-design'
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
@@ -25,10 +25,10 @@ export function grainShape(
 }
 
 const harmonics = [3, 4, 6, 8, 9, 12, 15] as const
-export function grainPitch(root: number, rate: number, position: number) {
+export function grainPitch(root: number, rate: number, position: number, written = root) {
   // Move the bank up in octaves with the recording. A high transposition
   // leaves very little energy in the lowest harmonics of the water.
-  const octave = Math.max(0, Math.ceil(Math.log2((120 * rate) / root)))
+  const octave = Math.max(0, Math.ceil(Math.log2((120 * rate) / written)))
   const harmonic = harmonics[Math.floor(position * harmonics.length)] ?? 15
   return root * 2 ** octave * harmonic
 }
@@ -69,7 +69,7 @@ export function createGrains(
     const g = grainShape(s, sample.duration, Math.random(), Math.random(), reverse, interval)
     let hz = 0
     if (pad || (s.audioResonance > 0 && Math.random() * 100 < s.audioResonance)) {
-      const written = interval === undefined ? grainPitch(s.audioRoot, g.rate, Math.random()) : 4 * s.audioRoot * g.rate
+      const written = interval === undefined ? grainPitch(s.audioRoot, g.rate, Math.random(), writtenRoot(s)) : 4 * s.audioRoot * g.rate
       // Only the resonator has a note. Never retime the underlying water.
       hz = interval === undefined ? chordPitch(s, written) : moodPitch(s, written)
     }
@@ -108,7 +108,12 @@ export function createGrains(
     }
     const trimLevel = amplitude * (sample === library.noise ? 0.2 : 1)
     grain(src, pad?.gate ?? field, time + g.length, g.pan, trimLevel, resonator).setValueCurveAtTime(curve, time, g.length)
-    src.start(time, g.offset)
+    // grainShape mirrors the continuous interval. The last source sample
+    // is one input frame before its end, and the last output is one
+    // playback step before the end. Align those two sample positions.
+    const last = (Math.round(g.length * ctx.sampleRate) - 1) / ctx.sampleRate
+    const offset = reverse ? g.offset + (g.length - last) * g.rate - 1 / sample.sampleRate : g.offset
+    src.start(time, Math.max(0, offset))
     src.stop(time + g.length)
   }
 

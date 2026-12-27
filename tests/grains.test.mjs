@@ -258,6 +258,30 @@ test('sixteenth bursts and visual routes agree on every onset, roll, pitch and r
   assert.equal(m.scoreSource(24), undefined)
 })
 
+test('grain links read the selected figure after automation in either mapping order', () => {
+  const links = { mist: 16, spray: 16 }
+  const input = { audioGrainFigure: 16 }
+  for (const routes of [{ ...links, ...input }, { ...input, ...links }]) {
+    const s = { ...m.defaults, audioTempo: 120, audioGrainSize: 20, audioGrainStride: 1, audioGrainFigure: 0,
+      routes, mist: 0, spray: 0, chainLanes: { mist: 22, spray: 23 },
+      routeAmounts: { mist: { 16: 0.5 }, spray: { 16: 0.5 }, audioGrainFigure: { 16: 0.2 } } }
+    for (const tick of [1.08, 2.08]) {
+      const out = m.modulate(s, 0, { value: 1, readTick: () => tick })
+      assert.equal(out.audioGrainFigure, 1)
+      assert.equal(out.mist, tick < 2 ? 0 : 100)
+      assert.equal(out.spray, 0)
+      assert.equal(s.audioGrainFigure, 0)
+    }
+  }
+})
+
+test('a mood moves the tuned cloud without refolding the root at the octave threshold', () => {
+  for (const [root, shift] of [[110, 2], [130, -4]]) {
+    const moved = root * 2 ** (shift / 12)
+    near(m.grainPitch(moved, 1, 0.2, root), m.grainPitch(root, 1, 0.2) * moved / root)
+  }
+})
+
 test('short live histories trim the burst envelope, including the sounding Live math readings', () => {
   const s = { ...m.defaults, audioGrainLive: 100, audioGrainSize: 600, audioPitch: 24,
     audioGrainHistory: 100, audioTempo: 120, audioGrainStride: 2 }
