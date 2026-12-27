@@ -1,10 +1,12 @@
 import type { Hearth } from '../sim/hearth'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import { validateSettings } from '../sim/config'
+import { sceneChanges } from '../sim/scene-changes'
 import type { Settings } from '../sim/settings'
 import type { Tour } from '../sim/tours'
 import type { Body } from '../sim/dynamics'
 import { shapeSkips, type Deed, type Feat } from './catalog'
-import { choices, craftNames, crafts, gateHolds, movedTargets, splitHolds, type Readings } from './crafts'
+import { choices, impactTargets, inputTargets, inputWires, craftNames, crafts, gateHolds, movedTargets, signalGoals, signalProgress, splitHolds, type Readings } from './crafts'
 import { tourCraft } from './tour-craft'
 import { achievementProgress } from './progress'
 
@@ -43,6 +45,12 @@ export class AchievementWatch implements ReactiveController {
   private held = new Set<Deed>()
   private glowing = false
   private measuring = 0
+  private streak: { scene: Settings; at: number; time: number; seconds: number; beat: number; source: Readings['source'] } | undefined
+  private unplugged: { scene: Settings; source: Readings['source']; wires: string } | undefined
+  private savedScene: Settings | undefined
+  private pausedAt: number | undefined
+  private resumedAt: number | undefined
+  private cycles = 0
   /** What recipes have set since each scene loaded. */
   private readonly given = new WeakMap<Settings, Partial<Settings>>()
   private level: { loaded: Settings; time: number; gate?: number; split?: number } | undefined
@@ -64,6 +72,9 @@ export class AchievementWatch implements ReactiveController {
     if (this.round === this.progress.round) return
     this.round = this.progress.round
     this.held.clear()
+    this.streak = this.unplugged = this.savedScene = undefined
+    this.pausedAt = this.resumedAt = undefined
+    this.cycles = 0
     this.glowing = false
     this.stone = undefined
     this.untouched = 0
@@ -85,20 +96,100 @@ export class AchievementWatch implements ReactiveController {
     if (now.getHours() < 4) this.once('late')
     if (++this.untouched >= quietMinutes) this.once('still')
   }
+  // Count real foreground time only while the simulation clock advances.
+  // Timer throttling, sleep and pauses must never fill in missing minutes.
+  private readonly interrupt = () => { this.streak = undefined }
+  private session({ loaded, now, live }: Work, at: number) {
+    if (!this.running()) return this.interrupt()
+    const last = this.streak?.scene === loaded && this.streak.time <= live.time ? this.streak : undefined
+    const delta = last && live.time > last.time ? (at - last.at) / second : 0
+    // A delayed frame isn't a pause. Retain the time already observed in
+    // this scene, without credit for a stall or missed samples.
+    const elapsed = delta > 0 && delta < 3 ? delta : 0
+    const seconds = (last?.seconds ?? 0) + elapsed
+    const source = live.input && (live.level ?? 0) > .001 && (live.source !== 'Mix' || live.sound) ? live.source : undefined
+    const mapped = source && inputTargets(now, source).length
+    const beat = elapsed && last && mapped && source === last.source ? last.beat + elapsed : 0
+    this.streak = { scene: loaded, at, time: live.time, seconds, beat, source: mapped ? source : undefined }
+    this.progress.reach('marathon', Math.min(30, Math.floor(seconds / 60)), this.round)
+    this.progress.reach('heartbeat', Math.min(60, Math.floor(beat)), this.round)
+    const plug = this.unplugged
+    if (plug && (loaded !== plug.scene || live.source)) {
+      if (loaded === plug.scene && live.source === plug.source && !source) return
+      this.unplugged = undefined
+      if (loaded === plug.scene && source && source === plug.source && inputWires(now, source) === plug.wires) this.progress.reach('unplugged', 1, this.round)
+    }
+  }
+  disconnecting() {
+    this.syncRound()
+    this.unplugged = undefined
+    if (this.streak) this.streak.source = undefined
+    const work = this.work()
+    if (!work?.live.source || !work.live.input || (work.live.level ?? 0) <= .001) return
+    const wires = inputWires(work.now, work.live.source)
+    if (wires) this.unplugged = { scene: work.loaded, source: work.live.source, wires }
+  }
+  stoneTrigger(body: Body) {
+    this.syncRound()
+    // Automatic volleys and stones restored from files use the same sensor.
+    if (this.stone?.body !== body) return
+    const work = this.work()
+    if (work && this.running() && impactTargets(work.now) >= 3) this.progress.reach('chainReaction', 1, this.round)
+  }
+  pauseChanged(paused: boolean, index: number) {
+    this.syncRound()
+    this.interrupt()
+    this.resumedAt = !paused && this.pausedAt === index ? index : undefined
+    this.pausedAt = paused ? index : undefined
+  }
+  switched(index: number) {
+    this.syncRound()
+    if (this.resumedAt !== undefined && this.resumedAt !== index) {
+      this.progress.reach('secondWind', ++this.cycles, this.round)
+      this.resumedAt = undefined
+    }
+    this.pausedAt = undefined
+  }
+  // Keep only the edited settings in memory for this session. The JSON
+  // editor can contain unfinished text, which can still be downloaded.
+  exported(text: string) {
+    this.syncRound()
+    this.savedScene = undefined
+    const work = this.work()
+    if (!work || !sceneChanges(work.loaded, work.now).length) return
+    try {
+      const settings = JSON.parse(text)?.settings
+      // The file omits unused defaults, just as it does on import.
+      if (settings && !sceneChanges(work.now, validateSettings(settings)).length) this.savedScene = work.now
+    } catch { /* An unfinished document cannot qualify. */ }
+  }
+  restored(text: string, actual: Settings) {
+    this.syncRound()
+    const saved = this.savedScene
+    if (!saved) return
+    const settings = JSON.parse(text)?.settings
+    if (!settings || sceneChanges(saved, actual).length) return
+    this.progress.reach('timeTraveler', 1, this.round)
+    this.savedScene = undefined
+  }
   /** Compare the scene with how it was given. */
-  readonly measure = () => {
+  readonly measure = (at = performance.now()) => {
     this.syncRound()
     const work = document.hidden ? undefined : this.work()
     if (!work) {
+      this.interrupt()
       this.level = undefined
       return
     }
+    this.session(work, at)
     const { now, loaded, live } = work
     // This runs every second. Copy the scene only if a recipe added to it.
     const given = this.given.get(loaded)
     const start = given ? { ...loaded, ...given } : loaded
     const baseline = this.baseline?.loaded === loaded ? this.baseline.settings : start
     for (const name of craftNames) this.progress.reach(name, crafts[name](now, baseline, live), this.round)
+    const signals = signalProgress(now, baseline, live)
+    for (const name of signalGoals) this.progress.reach(name, signals[name], this.round)
     // Slow motion and a pause must not make holding the level easier, and
     // neither must fast motion.
     const previous = this.level?.loaded === loaded && live.time >= this.level.time ? this.level : undefined
@@ -115,6 +206,7 @@ export class AchievementWatch implements ReactiveController {
   hostConnected() {
     this.timer = window.setInterval(this.tick, minute)
     this.measuring = window.setInterval(this.measure, second)
+    document.addEventListener('visibilitychange', this.interrupt)
     addEventListener('storage', this.receive)
     for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
       addEventListener(event, this.touch, { capture: true, passive: true })
@@ -122,6 +214,8 @@ export class AchievementWatch implements ReactiveController {
   hostDisconnected() {
     clearInterval(this.timer)
     clearInterval(this.measuring)
+    document.removeEventListener('visibilitychange', this.interrupt)
+    this.interrupt()
     removeEventListener('storage', this.receive)
     for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
       removeEventListener(event, this.touch, { capture: true })

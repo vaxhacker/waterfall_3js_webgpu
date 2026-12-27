@@ -6,15 +6,23 @@ import { anySolo, busAudible, mixerBuses, mixKey } from '../sim/mixer'
 import { orreryAt } from '../sim/orrery'
 import { sceneChanges } from '../sim/scene-changes'
 import { frequency } from '../sim/modulation'
-import { sensorIndex } from '../sim/scene-detectors'
+import { firstSceneLane, isPictureLane, isTrigger, pictureTarget, sceneSensors, sensorIndex } from '../sim/scene-detectors'
+import type { Source } from '../sim/input-source'
+import { lipBlocked } from '../sim/lip-rapids'
+import { lipName, readLipPlan } from '../sim/lip-plan'
+import { lichenGrows, mossGrows } from '../sim/moss'
 import type { Parameter, Settings } from '../sim/settings'
 import { bandEnabled, bands, zones } from '../sim/zones'
 
 /** What the running scene shows beyond its settings. */
 export interface Readings {
   readonly time: number
+  readonly apps?: number
   /** The sidechain is connected. */
   readonly input: boolean
+  /** Only the connected detector, never an audition or a pending request. */
+  readonly source?: Source | undefined
+  readonly level?: number
   readonly sound: boolean
   readonly works: Readonly<Pick<WorksReadout, 'active' | 'head' | 'supply' | 'release' | 'bypass' | 'level'>>
 }
@@ -105,6 +113,122 @@ function clockChain(s: Settings) {
 }
 const sourceDials = new Set<string>(mixerBuses.flatMap(({ sources }) => sources))
 
+/** The sidechain socket is shared with scene sensors and score lanes.
+ * A saved wire with no amount or a disabled detector cannot drive a test. */
+function signals(s: Settings, live: Readings) {
+  const inputs = new Set<number>(), triggers = new Set<number>()
+  const targets = new Set<Parameter>()
+  const lampBands = new Set<number>()
+  let feedsFalls = false
+  const levelTargets = new Map<number, number>()
+  let positive = false, negative = false, curved = false, layered = false
+  let bassUp = false, trebleDown = false, pictureTrigger = false
+  const connected = live.input && (live.source !== 'Mix' || live.sound) && (live.level ?? 0) > .001 && s.chainDepth !== 0
+  for (const key in s.routes) {
+    const target = key as Parameter, amount = amountOf(s, target, sidechain)
+    if (!amount) continue
+    const lane = s.chainLanes[target] ?? 0, range = s.routeRanges[target]?.[sidechain]
+    if (range && range.min === range.max) continue
+    if (lane < firstSceneLane) {
+      if (!connected || (live.source === 'Water' && !s.senseFalls && (lane === 1 || lane === 3))) continue
+      inputs.add(lane)
+      // River Radio calls for a Continuous, Combined connection.
+      if (live.source !== 'Water' || (s.senseFalls > 0 && lane === 0)) targets.add(target)
+      if (target === 'flow' || target === 'spray' || target === 'mist') feedsFalls = true
+      if (lane && lamps.some(lamp => target === `${lamp}Hue` && s[`${lamp}Power`] > 0 && s[`${lamp}Color`] > 0)) lampBands.add(lane)
+      if (lane === 1 && amount > 0) bassUp = true
+      if (lane === 3 && amount < 0) trebleDown = true
+    } else {
+      const index = sensorIndex(lane)
+      if (index < 0 || !s.sceneDepth || (isPictureLane(lane) && !pictureTarget(target))) continue
+      if (isTrigger(lane)) {
+        triggers.add(index)
+        if (isPictureLane(lane)) pictureTrigger = true
+      } else {
+        levelTargets.set(index, (levelTargets.get(index) ?? 0) + 1)
+      }
+    }
+    if (lfos.some(([id, bit]) => {
+      const map = s.routeRanges[target]?.[bit]
+      return s[`depth${id}`] > 0 && amountOf(s, target, bit) && (!map || map.min !== map.max)
+    })) layered = true
+    if (amount > 0) positive = true
+    else negative = true
+    if (range && range.curve !== 1) curved = true
+  }
+  const scenes = new Set([...levelTargets.keys(), ...triggers])
+  const uses = (name: (typeof sceneSensors)[number]['name']) => Number(sceneSensors.some((row, i) => row.name === name && scenes.has(i)))
+  const audio = !!live.source && live.source !== 'Water' && (live.source !== 'Mix' || live.sound)
+  const split = inputs.size - Number(inputs.has(0))
+  return {
+    targets,
+    waterSplit: live.source === 'Water' ? split : 0,
+    audioSplit: audio ? split : 0,
+    colorOrgan: audio ? lampBands.size : 0,
+    feedbackLoop: Number(feedsFalls && live.source === 'Mix' && live.sound && s.audioLevel > 0 &&
+      busAudible(s, 'Falls') && (s.audioRoar > 0 || s.audioSpray > 0 || s.audioDrops > 0)),
+    bandBalance: Number(audio && bassUp && trebleDown),
+    layered: Number(layered),
+    fanOut: Math.max(0, ...levelTargets.values()),
+    pictureTrigger: Number(pictureTrigger),
+    growthSensors: uses('Pattern') + uses('Branching') + uses('Pigment'),
+    opposite: Number(positive && negative), rangeCurve: Number(curved),
+    triggerPair: Number([...triggers].some(i => levelTargets.has(i))),
+    weather: uses('Rain') + uses('Wind') + uses('Lightning'),
+    river: uses('Crest') + uses('Impact') + uses('Spray'),
+    pictureWires: sceneSensors.filter((row, i) => scenes.has(i) && isPictureLane(row.level)).length,
+    hybrid: Number(inputs.size > 0 && scenes.size > 0),
+  }
+}
+
+const routingGoals = [
+  'waterSplit', 'audioSplit', 'opposite', 'rangeCurve',
+  'colorOrgan', 'feedbackLoop', 'bandBalance', 'layered', 'fanOut', 'pictureTrigger', 'growthSensors',
+  'triggerPair', 'weather', 'river', 'pictureWires', 'hybrid',
+] as const
+export const signalGoals = ['waterInput', 'mixInput', 'externalInput', ...routingGoals] as const
+
+/** Compare both patches against the same live input, once per measurement. */
+export function signalProgress(now: Settings, start: Settings, live: Readings) {
+  const { targets, ...score } = signals(now, live), before = signals(start, live)
+  for (const name of routingGoals) score[name] -= before[name]
+  // A preset or a previous round can already have a live input. Identify
+  // a new destination even if it replaced another one on the same band.
+  const added = [...targets].some(key => !before.targets.has(key))
+  return {
+    ...score,
+    waterInput: Number(added && live.source === 'Water'),
+    mixInput: Number(added && live.source === 'Mix'),
+    externalInput: Number(added && (live.source === 'File' || live.source === 'Mic' || live.source === 'Tab')),
+  }
+}
+
+export function inputTargets(s: Settings, source: Source) {
+  if (!s.chainDepth) return []
+  return routed(s).filter(key => {
+    const lane = s.chainLanes[key] ?? 0, range = s.routeRanges[key]?.[sidechain]
+    if (source === 'Water' && !s.senseFalls && (lane === 1 || lane === 3)) return false
+    return lane < firstSceneLane && amountOf(s, key, sidechain) && (!range || range.min !== range.max)
+  })
+}
+
+// Compare only the actual sidechain assignments. LFO edits on the same
+// dial do not change what was unplugged.
+export function inputWires(s: Settings, source: Source) {
+  return inputTargets(s, source).sort().map(key => JSON.stringify([
+    key, s.chainLanes[key] ?? 0, amountOf(s, key, sidechain), s.routeRanges[key]?.[sidechain],
+  ])).join('|')
+}
+
+export function impactTargets(s: Settings) {
+  if (!s.sceneDepth) return 0
+  const impact = sceneSensors[1]
+  return routed(s).filter(key => {
+    const map = s.routeRanges[key]?.[sidechain]
+    return s.chainLanes[key] === impact.trigger && amountOf(s, key, sidechain) && (!map || map.min !== map.max)
+  }).length
+}
+
 /** A macro is one edit, no matter how many dials follow it. */
 export function movedTargets(now: Settings, start: Settings) {
   if (!macroKeys.some(key => now[key] !== start[key])) return []
@@ -117,6 +241,22 @@ export function movedTargets(now: Settings, start: Settings) {
 /** Things to build in one scene. Each is measured against the scene as it was
  * loaded, plus any preset applied since, so only a person's own work counts. */
 export const crafts = {
+  multiApps: (_s, _start, live) => live.apps ?? 0,
+  cathedral: added(s => Number(s.space === 'Gorge' && s.redwoods >= 18 && s.redwoodHeight >= 100)),
+  goldenGorge: (s, start) => Number(s.space === 'Gorge' && s.bankLightmap > 0 && s.ambient > 0 && s.sunlight > 0 &&
+    !s.orreryEnabled && s.elevation <= 15 && apart(s.sun, start.sun) >= 45),
+  wildGarden: added(s => Number(s.space === 'Gorge' && s.mossKind === 'Wild mix' && s.lichenKind === 'Wild mix' &&
+    s.mossCover >= 1.5 && s.lichen >= .5 && s.mossSpread > 0)),
+  rapids(now, start) {
+    if (!now.lipRocks || lipBlocked(now) || now.lipPlan === start.lipPlan || lipName(now.lipPlan) !== 'Custom') return 0
+    const rocks = readLipPlan(now.lipPlan), original = readLipPlan(start.lipPlan)
+    return rocks.filter(({ across, back, height }, i) => height && (across !== original[i]?.across || back !== original[i]?.back)).length
+  },
+  bankLight: (s, start) => Number(s.space === 'Gorge' && s.ambient > 0 && s.bankLightmap === 100 && start.bankLightmap < 100),
+  tallGrove: (s, start) => Number(s.space === 'Gorge' && s.redwoods > 0 && s.redwoodHeight >= 100 &&
+    s.redwoodHeight !== start.redwoodHeight && s.redwoods !== start.redwoods),
+  mossGarden: (s, start) => Number(mossGrows(s) && lichenGrows(s) && s.mossPlacement !== start.mossPlacement &&
+    s.mossPlacement !== 'Natural' && s.mossKind !== start.mossKind && s.lichenKind !== start.lichenKind),
   changes(now, start) {
     const moved = new Set<string>(movedTargets(now, start))
     return sceneChanges(start, now).filter((key) => !moved.has(key)).length

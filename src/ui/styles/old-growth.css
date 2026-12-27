@@ -52,6 +52,26 @@ h2 {
   pointer-events: none;
 }
 h2 tall-type { --tall-size: 122px; --tall-line: 3.1; display: block; }
+.working {
+  position: absolute;
+  inset: auto 0 18px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: #14221ef0;
+  color: #fff;
+  font-weight: 600;
+  cursor: progress;
+}
+.working svg { width: 17px; fill: none; stroke: #f9d1a4; stroke-width: 1.8; stroke-linecap: round; }
+@media (prefers-reduced-motion: no-preference) {
+  .working svg { animation: turn 1.6s infinite ease-in-out; }
+  @keyframes turn { 60% { transform: rotate(0); } 100% { transform: rotate(180deg); } }
+}
 .plant {
   position: absolute;
   inset: auto 0 72px;
@@ -180,6 +200,8 @@ maker-mark {
   h2 { top: 14px; left: 16px; }
   h2 tall-type { --tall-size: 104px; }
   .plant { bottom: 74px; }
+  .working { bottom: 74px; }
+  .working:has(+ .plant) { inset: 8px 8px auto auto; font-size: 0; gap: 0; padding: 6px; }
   program-bar {
     --bar: 44px;
     z-index: 1;
@@ -207,7 +229,7 @@ maker-mark {
     article { --band: 150px; }
     .picture { min-height: 0; }
     h2 tall-type { --tall-size: 64px; }
-    .plant { bottom: 60px; }
+    .plant, .working { bottom: 60px; }
   }
 }
 @container old-growth (width < 640px) {

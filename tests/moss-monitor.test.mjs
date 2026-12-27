@@ -11,7 +11,7 @@ const { outputFiles } = await build({
 const { MossMonitor, stoneView } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 withCanvasFormat({ before, after })
 
-/** A scene with moss and lichen and the round picture of the PELT window beside it. */
+/** A scene with moss and lichen and the round picture of the MOSS window beside it. */
 function window(base) {
   const turn = { across: 0, up: 0 }
   const scene = besideScene({ mossKind: 'Cushion', lichenKind: 'Map', lichen: .5, ...base }, {

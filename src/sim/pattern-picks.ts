@@ -19,9 +19,12 @@ export const patternPicks: ReadonlySet<Parameter> = new Set<Parameter>([
   // Things that hang, fly or stand in the scene
   'orbCount', 'orbSatellites', 'orbRibbons', 'orbHalfTurns', 'orbDripSites', 'shardCount', 'soapCount', 'veilFolds',
   'chainLinks', 'burstJets', 'toasters', 'toastSlices', 'roofWorkers', 'checkerTiles',
-  'resortLanes', 'resortLamps', 'crtCount', 'crtColumns', 'crtLines',
+  'resortLanes', 'resortLamps', 'crtCount', 'crtColumns', 'crtLines', 'slabLines', 'slabBands',
   'xmasLights', 'xmasBaubles', 'xmasFigures', 'xmasGarlands', 'xmasGifts',
   'vrTowers', 'vrFloors', 'vrShips', 'vrSkyBands', 'vrQuant', 'neonTeeth', 'neonRows', 'neonCuts',
+  // Keep each model and its material on its own side of a dissolve.
+  'vrTempleForm', 'vrMillForm', 'vrTowerForm', 'vrShipForm', 'vrStudyForm',
+  'vrTempleFinish', 'vrMillFinish', 'vrTowerFinish', 'vrShipFinish', 'vrStudyFinish',
   // Patterns of light and in the picture
   'tunnelDepth', 'tunnelSides', 'ribbonBands', 'whirlArms', 'codeRows', 'codeLayers', 'saverPetals',
   'demoFolds', 'pulseSpin', 'interfereSteps', 'folds', 'detailLayers', 'diagramMarks',

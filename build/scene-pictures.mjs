@@ -6,6 +6,7 @@
 // every scene after a change to the code that draws them. A picture that comes out
 // looking the same keeps its file. If it stops early, the next run goes on.
 //   -- --seconds=60  stop drawing after a minute
+import '../tests/background.mjs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'

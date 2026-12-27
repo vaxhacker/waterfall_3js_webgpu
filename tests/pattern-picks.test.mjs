@@ -60,7 +60,7 @@ const rates = ['neonDrift', 'neonTravel', 'cityCloudSpeed', 'cityMotion', 'codeS
   'twirl', 'swimSpeed', 'shoalTurn', 'finBeat', 'batSpeed', 'flight', 'wingbeat', 'pondDrift', 'frogHops', 'machinePulse', 'machineCycle',
   'tideDrive', 'fanHz', 'orbOrbit', 'orbRate', 'orbTempo', 'orbBandTurn', 'orbBandRoll', 'orbShimmerHz', 'shardSpeed',
   'dropHertz', 'sputterHz', 'floodPeriod', 'skipCycle', 'slickRate', 'flocTravel', 'wasteRate', 'mixScale', 'mixStretch',
-  'growSeconds', 'growStart', 'growCycle']
+  'growSeconds', 'growStart', 'growCycle', 'slabSpeed', 'slabRate']
 
 test('a rate that deals a pattern anew or turns the sky, and a scale the water travels in, stay with their scene', () => {
   // Each is multiplied by a clock that has run since the scene began.
@@ -96,6 +96,17 @@ test('plants that grow and shrink in turn keep to that while their scene blends 
       }
       assert.ok(most < .02, `${from} to ${to} after ${age} s: ${most.toFixed(2)} of the whole growth in one picture`)
     }
+  }
+})
+
+test('each Monolith keeps its seams, scan bands and clocks while the light level blends', () => {
+  const a = { ...preset(0), altarForm: 'Monolith', slabLines: 7, slabBands: 1, slabSpeed: -.07, slabRate: .32, slabSweep: 0 }
+  const b = { ...a, slabLines: 3, slabBands: 4, slabSpeed: .18, slabRate: .72, slabSweep: 2 }
+  const pattern = (s) => [s.slabLines, s.slabBands, s.slabSpeed, s.slabRate]
+  for (const side of [a, b]) {
+    const mid = morph(a, b, .5, false, .36, side)
+    assert.deepEqual(pattern(mid), pattern(side))
+    assert.equal(mid.slabSweep, 1)
   }
 })
 

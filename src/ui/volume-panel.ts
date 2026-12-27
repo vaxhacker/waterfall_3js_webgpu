@@ -167,7 +167,7 @@ export class VolumePanel extends LitElement {
           </label>
         </div>
         <meter aria-label="Outgoing audio level" min="-60" max="0" .value=${db}
-          aria-valuetext=${db === -60 ? 'Silent' : db + ' dBFS'} ?data-unknown=${peak === undefined}></meter>
+          aria-valuetext=${db === -60 ? 'Silent' : `${db} dBFS`} ?data-unknown=${peak === undefined}></meter>
       ` : nothing}
       <tape-jog @open-scrubz=${this.close} .jog=${this.jog} .muted=${muted} .paused=${this.paused} .shown=${this.opened}></tape-jog>
     </div>`

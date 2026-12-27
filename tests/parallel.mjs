@@ -5,10 +5,10 @@
 // processes just mentioned, and when a GPU or a browser takes part.
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { availableParallelism } from 'node:os'
 import { relative } from 'node:path'
 import { readTap, tapResults } from './tap-output.mjs'
 import { fileURLToPath } from 'node:url'
+import { limitTestCores } from './cores.mjs'
 import { gpuLanes, nativePlan, runJobs, testPlan } from './test-plan.mjs'
 
 const totals = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
@@ -73,7 +73,8 @@ async function runEntry(entry) {
     for (const child of running) child.kill()
   })
   const native = entry === '--gpu'
-  const processes = native ? gpuLanes() : Math.min(8, availableParallelism())
+  const budget = limitTestCores()
+  const processes = native ? gpuLanes() : budget
   const { together, alone } = native ? nativePlan(process.argv.slice(3)) : await testPlan(entry, processes)
   console.log('TAP version 13')
   await runJobs(together, processes, runJob)

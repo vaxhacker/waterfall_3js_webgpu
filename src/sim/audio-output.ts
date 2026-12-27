@@ -20,17 +20,30 @@ export function noticeFailure(ctx: AudioContext) {
 
 /** After a failed start Chrome counts the dead output as playing, and every
  * later resume() waits forever. suspend() closes it and settles them. */
-export function openOutput(ctx: AudioContext) {
-  return failed.has(ctx) ? ctx.suspend().then(() => ctx.resume()) : ctx.resume()
+export async function openOutput(ctx: AudioContext, active: () => boolean) {
+  if (failed.has(ctx)) {
+    await ctx.suspend()
+    // A mute, a newer attempt or a page freeze may have won the race.
+    if (!active() || ctx.state === 'closed' || ctx.state === 'running') return
+  }
+  await ctx.resume()
 }
 
-/** Settles when the output plays, or when it fails and the watch in
- * audio-lifecycle.ts takes over. */
-export async function startOutput(ctx: AudioContext) {
+/** A browser can leave resume() pending even after the caller has stopped
+ * waiting. Release the caller and its listeners on cancellation or failure. */
+export async function startOutput(ctx: AudioContext, signal: AbortSignal) {
   const over = new AbortController()
-  const lost = new Promise<void>((done) => ctx.addEventListener('error', () => done(), { signal: over.signal }))
+  const stopped = new Promise<void>((done, reject) => {
+    const options = { signal: over.signal }
+    signal.addEventListener('abort', () => done(), options)
+    ctx.addEventListener('error', () => done(), options)
+    ctx.addEventListener('statechange', () => {
+      if (ctx.state === 'closed') reject(Error('The sound output closed during startup'))
+      if (ctx.state === 'running') done()
+    }, options)
+  })
   try {
-    await Promise.race([openOutput(ctx), lost])
+    await Promise.race([openOutput(ctx, () => !signal.aborted && !over.signal.aborted), stopped])
   } finally {
     over.abort()
   }

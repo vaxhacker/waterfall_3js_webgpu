@@ -42,7 +42,7 @@ const shader = `${samplePrint}
 /** Where common.wgsl keeps the numbers that the example sets for itself.
  * tests/shroomz.test.mjs compares them with the shader. */
 export const shroomNumbers = {
-  flash: 280, alien: 512, ambient: 572, bounce: 576, roots: 648, plantGrade: 920, mycelium: 948, veilSky: 1256, season: 1284, fanSource: 2232, orrery: 3432,
+  flash: 280, alien: 512, ambient: 572, bounce: 576, roots: 648, plantGrade: 920, mycelium: 948, veilSky: 1256, season: 1284, fanSource: 2232, orrery: 3444,
 } as const
 /** The scene keeps 32 places for plants. Mushrooms stand on the last 16. */
 const firstRoot = 16

@@ -1,7 +1,7 @@
 import { placeAt } from './lisp-place'
 import { documentation, examples, topics } from './lisp-help'
 import { appNotes } from './app-notes'
-import { called, compileTour, components, librarySource, makePanel, nameOf, nativeApp, studioSyntax, transport, type Clock, type Playback } from './lisp-studio'
+import { called, compileTour, components, librarySource, makePanel, nameOf, nativeApp, scenesCalled, studioSyntax, transport, type Clock, type Playback } from './lisp-studio'
 import type { Tour } from '../sim/tours'
 import { readTourPatch } from '../sim/config'
 import type { EditHistory } from '../sim/edit-history'
@@ -669,7 +669,7 @@ export class SceneLisp {
   }
   private scene(wanted: string | undefined): Value {
     if (wanted === undefined) throw Error(`Name a scene: ${commands.scene}`)
-    const only = this.one(called(sceneCatalog(), (scene) => scene.name, wanted), wanted, 'scenes', sceneLine)
+    const only = this.one(scenesCalled(wanted), wanted, 'scenes', sceneLine)
     if (!only) throw Error(`No scene is called ${show(wanted)}. Try (scenes ${show(wanted)}).`)
     this.visit = only.index
     this.base = this.work = preset(only.index, this.base)

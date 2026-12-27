@@ -106,9 +106,18 @@ path, polygon { vector-effect: non-scaling-stroke; }
   .pin:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 .status { color: #c6dce3; font-size: 11px; }
-.status :first-child { color: var(--trim); }
+.status > :first-child { color: var(--trim); }
 .status button { height: 26px; }
-small { margin-left: auto; font-size: inherit; }
+small { font-size: inherit; }
+.legend, .legend b { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+.legend { margin-left: auto; gap: 9px; }
+.legend b::before { content: ''; width: 12px; height: 10px; border: 1px solid #75e8d3; background: #21625f; }
+.legend b + b::before {
+  border-color: #bd9276;
+  background: repeating-linear-gradient(135deg, #091a25 0 3px, #bd9276 3px 4px);
+}
+@container (width < 720px) { small { display: none; } }
+@container (width < 350px) { .position { display: none; } }
 footer { padding-inline: 2px; }
 label {
   display: grid;

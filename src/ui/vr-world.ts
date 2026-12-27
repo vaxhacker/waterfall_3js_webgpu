@@ -29,6 +29,13 @@ export const webBank: ParameterBankSpec = {
       title: 'Flight & primitives',
       fields: ['vrOrbit', 'vrSpeed', 'vrAltitude', 'vrShipSize', 'vrShapesY', 'vrShapesZ', 'vrSpin'],
     },
-    { title: 'Finish', fields: ['vrMachHue', 'vrMachLamp', 'vrMachGloss'] },
+    {
+      title: 'Materials',
+      fields: [
+        'vrTempleForm', 'vrMillForm', 'vrTowerForm', 'vrShipForm', 'vrStudyForm',
+        'vrTempleFinish', 'vrMillFinish', 'vrTowerFinish', 'vrShipFinish', 'vrStudyFinish',
+        'vrInlay', 'vrGrain', 'vrTrim', 'vrMachHue', 'vrMachLamp', 'vrMachGloss',
+      ],
+    },
   ],
 }
