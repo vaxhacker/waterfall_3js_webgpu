@@ -4,6 +4,7 @@ import { readShape, transitionDuration } from './transition'
 import { electronica } from './electronica'
 import { environments } from './ambient-tour'
 import { macroTour } from './macro-sessions'
+import { routedMacros } from './macros'
 import { musicTour } from './music-tour'
 import { deerDay } from './deer-day'
 import { nightTour } from './night-tour'
@@ -1092,6 +1093,7 @@ export function cueSettings(c: Cue, display: Settings): Settings {
   const base = c.settings ?? preset(sceneIndex(c.scene), display)
   return {
     ...base,
+    macroMap: routedMacros(base),
     lfoClock: initialClock,
     audioLevel: c.keepVolume ? display.audioLevel : base.audioLevel,
     hdr: display.hdr,

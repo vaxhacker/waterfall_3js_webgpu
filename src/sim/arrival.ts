@@ -7,7 +7,7 @@
  * `npm run sound-levels` measures it again.
  */
 import measured from './arrival-levels.json'
-import { automated } from './macro-dials'
+import { automated } from './macros'
 import { busGain, mixerBuses, mixKey } from './mixer'
 import type { Settings } from './settings'
 

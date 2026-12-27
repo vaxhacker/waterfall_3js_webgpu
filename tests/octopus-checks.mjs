@@ -242,4 +242,69 @@ export function octopusChecks(m) {
     assert.deepEqual(restored.octopus, { source: 'octopusInput', targets: [] })
     assert.throws(() => m.readTourPatch({ $mix: 1, octopus: { source: 'mist', targets: s.octopus.targets } }))
   })
+
+  test('both direct and macro followers hear the held or routed drum accent in the same sample', () => {
+    const start = connect({
+      ...plain(), audioBreakKick: 100, audioBreakShift: 0, audioBreakPattern: 0, audioBreakVelocity1: 100,
+      mist: 0, spray: 0, macro1: 0, macro2: 50,
+    }, 'audioBreakKick')
+    const s = {
+      ...applyPatch(start, editArm(start, 'audioBreakKick', { ...start.octopus.targets[0], high: 0 })),
+      macroMap: bank([{ ...dial, key: 'mist', home: 0, at: 0 }], [dial]),
+      chainLanes: { macro1: 30, macro2: 30, spray: 30 },
+      routeAmounts: { spray: { 16: .5 }, macro2: { 16: .5 }, audioBreakKick: { 1: .1 } },
+      shapeA: 'Square', depthA: 100, phaseA: 0, envelopeA: false, lfoClock: m.initialClock,
+    }
+    // The initial kick opens the input. The arm then closes the kick,
+    // leaving only the trim's own LFO (+12 on a 0–120 scale).
+    for (const routes of [{ macro1: 16, macro2: 16, spray: 16, audioBreakKick: 1 },
+      { audioBreakKick: 1, spray: 16, macro2: 16, macro1: 16 }]) {
+      let reads = 0
+      const input = { value: 0, readTick: () => { reads++; return 0 } }
+      const live = modulate({ ...s, routes }, 0, input)
+      assert.equal(reads, 1)
+      assert.deepEqual([live.octopusInput, live.audioBreakKick, live.mist, live.spray], [100, 12, 12, 12])
+      const held = modulate({ ...s, routes }, 0, {
+        ...input, held: () => new Map([['audioBreakKick', { valueIn: () => 67 }]]),
+      })
+      assert.deepEqual([held.audioBreakKick, held.mist, held.spray], [67, 67, 67])
+      assert.equal(s.audioBreakKick, 100)
+    }
+  })
+
+  test('a drum or grain lane clocking an LFO integrates every interval, including a single late frame', () => {
+    for (const lane of [23, 30]) {
+      const patch = {
+        ...plain(), audioTempo: 120, audioGrainStride: 1, audioGrainFigure: 1,
+        audioBreakPattern: 0, audioBreakKick: 100, audioBreakVelocity1: 100, audioBreakShift: 0, audioBreakFall: 100,
+        lfoClock: m.initialClock, syncA: false, rateA: 1, routes: { rateA: 16 },
+        chainLanes: { rateA: lane }, routeAmounts: { rateA: { 16: .25 } },
+      }
+      const byTick = { ...patch }
+      for (let tick = 0; tick < 30; tick++) modulate(byTick, tick / 120)
+      const expected = modulate(byTick, .25).lfoClock.cycles[0]
+      assert.ok(expected > .25)
+      for (const input of [0, { value: 0, readTick: () => 2 }]) {
+        const out = modulate({ ...patch }, .25, input)
+        assert.ok(Math.abs(out.lfoClock.cycles[0] - expected) < 1e-10, 'lane ' + lane)
+      }
+      const sim = { time: 0, signalTime: 0, advance(dt) { this.time += dt; this.signalTime += dt; return 1 } }
+      const delayed = { ...patch }
+      for (const end of [.1, .2, .25]) {
+        m.advanceLive(sim, end - sim.signalTime, delayed, delayed, { value: 0, readTick: () => end * 8 })
+      }
+      assert.ok(Math.abs(modulate(delayed, .25).lfoClock.cycles[0] - expected) < 1e-10, 'control grid ' + lane)
+    }
+  })
+
+  test('feedback catch-up never resamples a detector connected only to a direct macro', () => {
+    const s = {
+      ...connect(plain(), 'mist'), macroMap: bank([dial]), macro1: 50, lfoClock: m.initialClock,
+      routes: { rateA: 1, macro1: 16 }, routeAmounts: { macro1: { 16: .5 } },
+    }
+    let reads = 0
+    const out = modulate(s, 1, { get value() { reads++; return 1 } })
+    assert.equal(reads, 1)
+    assert.equal(out.mist, s.octopus.targets[0].high)
+  })
 }

@@ -52,20 +52,20 @@ export interface SceneMacro {
   readonly targets: readonly MacroTarget[]
 }
 
-// A routed master has a fixed map. Check its children when deciding which
-// resources must stay live, even at a momentary zero in the signal.
-export function hasMacroRoute(s: Settings, matches: (key: Parameter) => boolean, mask = 31) {
+// Workers receive the resolved bank with the scene. Keep the route walk
+// independent of the recipe library, the settings table and the presets.
+export function bankMoves(s: Settings, matches: (key: Parameter) => boolean, mask = 31, bank = s.macroMap) {
   const { source, targets: arms } = s.octopus
   const downstream = arms.some(({ key }) => matches(key))
   const feed = (s.routes[source] ?? 0) & mask
   if (downstream && feed && (feed !== 16 || !isPictureLane(s.chainLanes[source] ?? 0) ||
     arms.some(({ key }) => pictureTarget(key) && matches(key)))) return true
-  return s.macroMap.some(({ targets }, i) => {
+  return bank.some(({ targets }, i) => {
     const route = s.routes[macroKeys[i]!]
     return route && (route & mask) !== 0 && targets.some(({ key }) => matches(key) || (downstream && key === source))
   })
 }
 
 /** Whether a setting moves by itself, directly or through a macro or arm. */
-export const automated = (s: Settings, wanted: Parameter) =>
-  !!s.routes[wanted] || hasMacroRoute(s, key => key === wanted)
+export const routedDial = (s: Settings, wanted: Parameter, bank = s.macroMap) =>
+  !!s.routes[wanted] || bankMoves(s, key => key === wanted, 31, bank)

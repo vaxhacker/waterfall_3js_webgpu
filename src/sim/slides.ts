@@ -5,8 +5,7 @@ import { hasLakeCliff } from './lake-cliff'
 import { slideHolds } from './rock-slide'
 import { logarithmicDial } from './dials'
 import { gradeAngle } from './zones'
-import { macroKeys } from './macro-dials'
-import { macros } from './macros'
+import { routedMacros } from './macros'
 import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
 import { isBlend, readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
@@ -195,7 +194,7 @@ function morphSurface(surface: Settings) {
   const s = copySettings(surface)
   // A change in the visible subjects can select another automatic bank.
   // Keep routed faders attached to the targets on their own deck.
-  if (!s.macroMap.length && macroKeys.some(k => s.routes[k])) s.macroMap = macros(surface)
+  s.macroMap = routedMacros(surface)
   return s
 }
 

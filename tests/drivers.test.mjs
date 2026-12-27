@@ -11,6 +11,8 @@ const { outputFiles } = await build({
       export { landscapes } from './src/gpu/cache'
       export { Drivers } from './src/sim/drivers'
       export { macros } from './src/sim/macros'
+      export { addArm } from './src/sim/octopus'
+      export { applyPatch } from './src/sim/recipe'
       export { macroKeys } from './src/sim/macro-dials'
       export { macroTour } from './src/sim/macro-sessions'
       export { modulate } from './src/sim/modulation'
@@ -493,6 +495,58 @@ test('Stop lets go of everything at any point, with the macros of the tour', () 
     const { settings } = app.lab
     app.run(3)
     assert.equal(app.lab.settings, settings, 'and nothing moves after it')
+  }
+})
+
+test('holding a picture input keeps the other oscillators at their pressed position on restricted arms', () => {
+  const drivers = new m.Drivers()
+  const base = {
+    ...m.preset(0), audioTempo: 100, octopusInput: 50, routes: { octopusInput: 17 },
+    shapeA: 'Square', phaseA: 0, depthA: 100, envelopeA: false,
+    chainLanes: { octopusInput: 33 }, routeAmounts: { octopusInput: { 1: .25, 16: -.25 } },
+  }
+  const s = m.applyPatch(base, m.addArm(base, 'audioTempo'))
+  const input = { value: 0, lane: () => 1, held: () => drivers.above('move') }
+  const live = m.modulate(s, 0, input)
+  assert.equal(live.octopusInput, 50)
+  assert.ok(live.audioTempo > 100)
+  const hold = { value: live.octopusInput, moved: false }
+  drivers.take('hand', { key: 'octopusInput', hold }, s, live)
+  const later = { ...s, phaseA: 180 }
+  assert.equal(m.modulate(later, 0, input).audioTempo, live.audioTempo)
+  hold.moved = true
+  assert.equal(m.modulate(later, 0, input).audioTempo, s.audioTempo)
+  hold.value = undefined
+  assert.ok(m.modulate(later, 0, input).audioTempo < s.audioTempo)
+})
+
+test('stopping a macro tour settles a held Octopus arm without a jump on release', () => {
+  const dial = { key: 'octopusInput', low: 0, high: 100, at: 50, home: 50, curve: 1 }
+  const source = {
+    ...m.preset(0), ...bare, mist: 60, macro1: 50, octopusInput: 50,
+    macroMap: m.macroKeys.map((label, i) => ({ label, targets: i ? [] : [dial] })),
+    routes: { macro1: 1 }, shapeA: 'Square', depthA: 100, phaseA: 0, syncA: false, envelopeA: false, rateA: 1,
+  }
+  const settings = m.applyPatch(source, m.addArm(source, 'mist'))
+  for (const finish of [false, true]) {
+    const cue = { ...stops('Cut').cues[0], settings }
+    const app = start({ ...m.macroTour, loop: false, cues: [cue] })
+    app.run(.2)
+    const hand = app.grab('mist')
+    const held = app.swung.mist
+    assert.ok(held > settings.mist)
+    if (finish) app.run(cue.hold)
+    else {
+      app.run(.5)
+      app.shell.stopTour()
+    }
+    assert.equal(app.shell.tour, null)
+    assert.equal(app.base.mist, held)
+    hand.release()
+    assert.equal(app.swung.mist, held)
+    assert.equal(app.base.routes.macro1, undefined)
+    const other = m.applyPatch(app.base, { octopusInput: 50 })
+    assert.equal(m.applyPatch(other, { octopusInput: app.base.octopusInput }).mist, held)
   }
 })
 

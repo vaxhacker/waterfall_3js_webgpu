@@ -65,6 +65,21 @@ const { macroKeys, macros, applyPatch, preset, modulate, validateSettings } = m
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} vs ${b}`)
 
 octopusChecks(m)
+
+test('a routed automatic bank reports indirect destinations without changing the saved scene', () => {
+  const s = { ...preset(0), macroMap: [], routes: { macro1: 1 } }
+  const source = macros(s)[0].targets[0].key
+  const key = source === 'audioCity' ? 'mist' : 'audioCity'
+  const at = applyPatch(s, m.setSource(s, source))
+  const linked = applyPatch(at, m.addArm(at, key))
+  assert.equal(m.automated(linked, source), true)
+  assert.equal(m.automated(linked, key), true)
+  assert.equal(m.hasMacroRoute(linked, k => k === key, 1), true)
+  assert.equal(m.hasMacroRoute(linked, k => k === key, 16), false)
+  assert.equal(linked.macroMap.length, 0)
+  assert.equal(m.automated({ ...linked, routes: {} }, key), false)
+})
+
 macroMatrix(m)
 macroAudit(m)
 macroPresetChecks(m)

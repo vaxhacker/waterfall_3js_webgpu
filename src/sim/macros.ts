@@ -5,7 +5,9 @@ import { assignable } from './destinations'
 import { readLibrary } from './macro-library'
 import { readMacroLook } from './macro-look'
 import {
+  bankMoves,
   isMacro,
+  routedDial,
   macroKeys,
   primaryMacroCount,
   macroScales,
@@ -83,6 +85,16 @@ export function macros(s: Settings): readonly SceneMacro[] {
   }
   return map
 }
+
+/** Resolve only banks that actually have an incoming signal. An automatic
+ * bank stays implicit in the original preset and in the saved tour. */
+export function routedMacros(s: Settings) {
+  return !s.macroMap.length && macroKeys.some(key => s.routes[key]) ? macros(s) : s.macroMap
+}
+
+export const hasMacroRoute = (s: Settings, matches: (key: Parameter) => boolean, mask = 31) =>
+  bankMoves(s, matches, mask, routedMacros(s))
+export const automated = (s: Settings, key: Parameter) => routedDial(s, key, routedMacros(s))
 
 export function macroLabel(s: Settings, key: MacroKey) {
   return macros(s)[macroKeys.indexOf(key)]?.label ?? controls[key][0]

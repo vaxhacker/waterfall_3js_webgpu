@@ -38,6 +38,19 @@ export interface Held {
   valueIn(scene: Settings): number
   /** Its value before the first move. */
   before(scene: Settings): number
+  /** The same press before the picture detector, for restricted arms. */
+  beforePicture?(scene: Settings): number | undefined
+}
+
+// An arm that cannot use the picture detector still hears the other
+// oscillators. Retain their combined reading beside this transient sample,
+// never as a saved scene value or another sample of the detector.
+const cleanInputs = new WeakMap<Settings, number>()
+export function holdInput(frame: Settings, base: Settings, held: Held | undefined, value: number | undefined) {
+  const clean = held ? held.beforePicture?.(base) : value
+  if (clean !== undefined) cleanInputs.set(frame, clean)
+  else cleanInputs.delete(frame)
+  return clean
 }
 
 /** The settings that are held at this moment. Two controls can hold the same
@@ -54,7 +67,12 @@ export class Drivers {
     const from = base[key], at = live[key]
     const valueIn = (scene: Settings) => (hold.moved || scene[key] !== from ? scene[key] : at)
     const before = (scene: Settings) => (scene[key] !== from ? scene[key] : at)
-    this.holds.set(hold, { by, key, held: { valueIn, before } })
+    const clean = cleanInputs.get(live)
+    const held: Held = { valueIn, before }
+    if (clean !== undefined && key === base.octopus.source) {
+      held.beforePicture = scene => !hold.moved && scene[key] === from && scene.octopus.source === key ? clean : undefined
+    }
+    this.holds.set(hold, { by, key, held })
   }
   /** What someone stronger holds. */
   above(driver: Driver): ReadonlyMap<Parameter, Held> | undefined {

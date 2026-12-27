@@ -1,4 +1,4 @@
-import { automated } from './macro-dials'
+import { routedDial as automated } from './macro-dials'
 import type { Parameter, Settings } from './settings'
 export { automated }
 
