@@ -289,6 +289,7 @@ const pullouts = bench(async (fixture, page) => {
 
 const toolFit = bench(async (fixture, page) => {
   await (await import('./tool-fit.mjs')).checkToolFit(fixture, page)
+  await (await import('./river-device.mjs')).checkRiverWindow(fixture, page)
 })
 const hushFit = bench(async (fixture, page) => {
   await (await import('./hush-fit.mjs')).checkHushFit(fixture, page)
