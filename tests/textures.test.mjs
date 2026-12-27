@@ -119,10 +119,11 @@ test('Texture presets recall only their own bank and preserve unrelated edits', 
 })
 
 test('Mineral surfaces and texture presets survive scene files and edited links', async () => {
-  const stones = ['Travertine', 'Rose granite', 'Malachite', 'Blue agate']
-  assert.deepEqual(m.beds.slice(21, 26), ['Cast iron', ...stones])
-  for (const [index, name] of ['Dry canvas', 'Gilt ruins', 'Mosaic', 'Arcade dusk'].entries()) {
-    const bed = stones[index]
+  const surfaces = ['Travertine', 'Rose granite', 'Malachite', 'Blue agate', 'Rippled sand', 'Shell beach', 'Coral reef']
+  assert.deepEqual(m.beds.slice(21, 29), ['Cast iron', ...surfaces])
+  const programs = ['Dry canvas', 'Gilt ruins', 'Mosaic', 'Arcade dusk', 'Lavender mist', 'Ash valley', 'Megalith']
+  for (const [index, bed] of surfaces.entries()) {
+    const name = programs[index]
     const { patch } = m.texturePrograms.find(item => item.name === name)
     const settings = m.applyPatch(m.preset(0), { bed, textureScale: 1.75, ...patch })
     assert.equal(settings.bed, bed)

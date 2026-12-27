@@ -1,3 +1,5 @@
+import { strandlineScenes } from './strandline-tour'
+import { scenes as rockhoundScenes } from './rockhound-tour'
 import { scenes as waterwayScenes } from './waterway-tour'
 import { betweenTwoSeconds, heldWater } from './zero-tour'
 import { everythingUnder, underCues } from './abyss-tour'
@@ -151,4 +153,6 @@ export const reels: Reel[] = [
   { name: 'Count Until It Lands', scenes: countScenes, cues: countCues },
   { name: 'Synesthesia', scenes: synesthesiaScenes },
   { name: 'Follow the Water', scenes: waterwayScenes },
+  { name: 'The River Collects Rocks', scenes: rockhoundScenes },
+  { name: 'Where the Tide Turns', scenes: strandlineScenes },
 ]

@@ -27,6 +27,9 @@ export const beds = [
   'Rose granite',
   'Malachite',
   'Blue agate',
+  'Rippled sand',
+  'Shell beach',
+  'Coral reef',
 ] as const
 export const spaces = ['Gorge', 'Orbit', 'Klein bottle', 'Vortex', 'Möbius strip', 'Saddle'] as const
 export const tools = ['Orbit', 'Pour', 'Splash', 'Skip', 'Drop'] as const

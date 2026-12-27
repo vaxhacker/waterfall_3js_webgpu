@@ -26,5 +26,26 @@
       { "name": "namibia", "x": 258, "y": 300, "side": 462 },
       { "name": "malawi", "x": 199, "y": 439, "side": 259 }
     ]
+  },
+  {
+    "bed": "Rippled sand", "rock": "aerial_beach_01",
+    "patches": [
+      { "name": "aerial_beach_01_diff_1k", "x": 0, "y": 0, "side": 1024 },
+      { "name": "bruneau-sand", "x": 115, "y": 92, "side": 580 }
+    ]
+  },
+  {
+    "bed": "Shell beach", "rock": "shell_floor_01",
+    "patches": [
+      { "name": "shell_floor_01_diff_1k", "x": 0, "y": 0, "side": 1024 },
+      { "name": "strandline", "x": 155, "y": 257, "side": 264 }
+    ]
+  },
+  {
+    "bed": "Coral reef", "rock": "coral_ground_02",
+    "patches": [
+      { "name": "coral_ground_02_diff_1k", "x": 0, "y": 0, "side": 1024 },
+      { "name": "molasses-reef", "x": 319, "y": 285, "side": 297 }
+    ]
   }
 ]

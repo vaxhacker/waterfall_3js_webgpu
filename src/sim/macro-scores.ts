@@ -664,4 +664,20 @@ export const scores: Readonly<Record<string, Score>> = {
   'Fluorescent Headwaters': ['Follow the tubes', 1, -3, 2, 5, 4, 7, 6, 8],
   'Night Gate Seven': ['Gatehouse blues', 4, 2, 1, -3, 5, 8, 6, 7],
   'First Shift at the Baths': ['Lift the roof', 6, 2, 3, -4, 5, 1, 7, 8],
+  // The River Collects Rocks
+  'Milk Teeth': ['The spring opens', 2, 3, -4, 6, 1, 5, -7, 8],
+  'Pinholes in the Cream': ['A rim of calcite', 1, 5, -6, 3, 2, 4, -7, 8],
+  'Pepper in the Pink': ['Mica in the sun', 5, 1, -2, 3, 6, 4, -7, 8],
+  'The Rose Quarry': ['Dry pink ledges', -1, 7, 5, 2, 3, 6, -4, 8],
+  'The Green Vault': ['Turn the green key', 2, 1, 4, 3, 5, 6, -7, 8],
+  'The Pool Signs Its Name': ['Wet ink on green', 1, 4, 3, 2, 6, 5, -7, 8],
+  'A Wave Set in Stone': ['Under the blue curl', 2, 4, -3, 1, 6, 5, -7, 8],
+  'The Blue Keyhole': ['The arch opens', 3, 1, -5, 2, 4, 7, -6, 8],
+  // Where the Tide Turns
+  'Before the Footprints': ['First light on sand', 6, 1, -4, 3, 7, 2, -5, 8],
+  'Each Grain Casts a Shadow': ['Edge of the shadow', 1, 5, -3, 7, 4, 2, -6, 8],
+  'The Last High Tide': ['Last reach of foam', 2, 1, -4, 3, 7, 6, -5, 8],
+  'Pink Half Moons': ['Wet shell glint', 1, 3, -6, 2, 7, 4, -5, 8],
+  'A Window in the Wash': ['The school turns', 1, 3, -4, 2, 6, 5, -7, 8],
+  'The Maze Below': ['Read the reef', 2, 5, -6, 3, 1, 7, -4, 8],
 }

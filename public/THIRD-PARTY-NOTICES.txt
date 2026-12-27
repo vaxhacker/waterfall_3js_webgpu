@@ -147,6 +147,36 @@ GemSpecimens, CC0
 https://commons.wikimedia.org/wiki/File:Blue_Lace_Agate_from_Malawi.jpg
 https://creativecommons.org/publicdomain/zero/1.0/deed.en
 
+Coastal surfaces, Poly Haven, CC0.
+https://creativecommons.org/publicdomain/zero/1.0/
+Each 1K diffuse image uses its own normal, ARM and displacement maps.
+The shader blends in a region of the listed photograph, changing its
+scale, color, lighting and coverage by slope and wetness.
+
+Aerial Beach 01 by Rob Tuytel, CC0
+https://polyhaven.com/a/aerial_beach_01
+aerial_beach_01_diff_1k.jpg
+bruneau-sand.jpg — Asymmetrically-rippled sand (Bruneau Sand Dunes, Snake River Plain, Idaho, USA).jpg
+James St. John, CC BY 2.0
+https://commons.wikimedia.org/wiki/File:Asymmetrically-rippled_sand_(Bruneau_Sand_Dunes,_Snake_River_Plain,_Idaho,_USA).jpg
+https://creativecommons.org/licenses/by/2.0
+
+Shell Floor 01 by Rob Tuytel, CC0
+https://polyhaven.com/a/shell_floor_01
+shell_floor_01_diff_1k.jpg
+strandline.jpg — PikiWiki Israel 36482 Architechture and Texture.jpg
+faigi glikman, CC BY 2.5
+https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_36482_Architechture_and_Texture.jpg
+https://creativecommons.org/licenses/by/2.5
+
+Coral Ground 02 by Rob Tuytel, CC0
+https://polyhaven.com/a/coral_ground_02
+coral_ground_02_diff_1k.jpg
+molasses-reef.jpg — Brain coral 1 Molasses Reef 20080309.jpg
+Jstuby, CC0
+https://commons.wikimedia.org/wiki/File:Brain_coral_1_Molasses_Reef_20080309.jpg
+https://creativecommons.org/publicdomain/zero/1.0/deed.en
+
 Rock Face 03 by Dario Barresi and Rico Cilliers, Poly Haven. CC0.
 https://polyhaven.com/a/rock_face_03
 Moss 001 by ambientCG. CC0.
