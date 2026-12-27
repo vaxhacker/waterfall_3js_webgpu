@@ -197,7 +197,7 @@ export class SoundMixer extends AudioPanel {
   private undoChange() {
     const edit = this.restore
     this.restore = undefined
-    if (edit && this.scene === this.undoVisit && canUndoMix(edit, this.base ?? this.settings)) this.tune(edit.before)
+    if (edit && this.scene === this.undoVisit && canUndoMix(edit, this.base ?? this.settings)) this.tune(edit.links.include(edit.before))
   }
 
   private stripPosition() {
@@ -380,7 +380,7 @@ export class SoundMixer extends AudioPanel {
     const track=this.track,s=this.settings,enabled=this.audioState==='running',running=enabled&&!this.paused
     switch(device){
       case 'Echo':return html`<echo-device .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
-        @echo-stroke=${(event:CustomEvent<Partial<Settings>>)=>{this.restore={before:event.detail}}}></echo-device>`
+        @echo-stroke=${(event:CustomEvent<MixerUndo>)=>{this.restore=event.detail}}></echo-device>`
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
       case 'ReturnReverb':return html`<reverb-device .editVisit=${this.scene} .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
       case 'Source':

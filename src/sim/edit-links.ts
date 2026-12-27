@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Parameter, Settings } from './settings'
 
 type Patch = Partial<Settings>
 type Key = keyof Settings
@@ -126,4 +126,25 @@ export class EditLinks {
     for (const key of this.restore) Object.assign(out, { [key]: this[side][key] })
     return out
   }
+}
+
+/** Painted rows can lose individual columns to a newer edit. Give up a
+ * linked group together while retaining the other columns of the stroke. */
+export function reconcileStroke<K extends Parameter>(
+  keys: readonly K[], scene: Patch, after: Patch, links: EditLinks, retire: (key: K) => void,
+) {
+  const drop = (key: K) => {
+    delete after[key]
+    retire(key)
+  }
+  for (const key of keys) {
+    if (after[key] !== undefined && after[key] !== scene[key] && !links.related(scene, key)) drop(key)
+  }
+  if (!links.current(scene, after)) {
+    for (const key of keys) if (after[key] !== undefined && links.related(scene, key)) drop(key)
+    return new EditLinks()
+  }
+  // A previously touched column may have followed a later input.
+  for (const key of keys) if (after[key] !== undefined) Object.assign(after, { [key]: scene[key] })
+  return links
 }

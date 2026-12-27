@@ -1,4 +1,4 @@
-import { EditLinks } from '../sim/edit-links'
+import { EditLinks, reconcileStroke } from '../sim/edit-links'
 import { SceneHands } from './scene-part'
 import { SceneGesture } from './scene-gesture'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -73,22 +73,8 @@ class BreakVelocity extends SettingsPanel {
   }
 
   private reconcile(change: Change) {
-    const s = this.authored, { after, links } = change
-    // A swipe can cover unrelated beats as well as both ends of one
-    // mapping. A later edit to an arm retires just the linked group.
-    for (const key of keys) {
-      if (after[key] !== undefined && after[key] !== s[key] && !links.related(s, key)) this.supersede(change, key)
-    }
-    if (!links.current(s, after)) {
-      for (const key of keys) {
-        if (after[key] !== undefined && links.related(s, key)) this.supersede(change, key)
-      }
-      change.links = new EditLinks()
-    } else {
-      // A previously touched beat may have followed a later input.
-      for (const key of keys) if (after[key] !== undefined) after[key] = s[key]
-    }
-    return Object.keys(after).length > 0 || change.links.changed
+    change.links = reconcileStroke(keys, this.authored, change.after, change.links, key => this.supersede(change, key))
+    return Object.keys(change.after).length > 0 || change.links.changed
   }
 
   private readonly discard = () => {

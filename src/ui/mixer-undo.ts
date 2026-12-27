@@ -7,8 +7,8 @@ type Key = keyof Settings
 
 export interface MixerUndo {
   before: Patch
-  after?: Patch
-  links?: EditLinks
+  after: Patch
+  links: EditLinks
 }
 
 const pick = (s: Settings, keys: Key[]): Patch =>
@@ -23,10 +23,9 @@ export function mixerUndo(base: Settings, patch: Patch, applied: Settings): Mixe
   const after = pick(applied, keys)
   links.record(base, after)
   links.accept(applied)
-  const before = links.include(pick(base, keys))
-  if (Object.keys(before).length) return { before, after, links }
+  if (keys.length || links.changed) return { before: pick(base, keys), after, links }
 }
 
 export function canUndoMix(edit: MixerUndo, now: Settings) {
-  return (!edit.after || matchesRecipe(now, edit.after)) && (!edit.links || edit.links.matches(now))
+  return edit.links.current(now, edit.after)
 }

@@ -3,6 +3,8 @@ import {
   gridSeconds, multitap, tapFields, tapKey, tapNumbers, tapTiming,
   type TapField, type TapFrame, type TapKey, type TapNumber,
 } from '../sim/multitap-design'
+import { EditLinks, reconcileStroke } from '../sim/edit-links'
+import type { MixerUndo } from './mixer-undo'
 import type { FallsAudio } from '../sim/sound'
 import { emit } from './events'
 import { GestureAxis } from './gesture-axis'
@@ -27,6 +29,9 @@ type Drag = {
   lastX: number
   lastY: number
   taps: Map<TapKey, GestureAxis>
+  superseded: Set<TapKey>
+  after: Stroke
+  links: EditLinks
 }
 
 const ms = (seconds: number) => `${Math.round(1000 * seconds)} ms`
@@ -67,7 +72,14 @@ export class TapRuler extends ScenePart {
     if (changes.has('lane')) {
       this.gestures.retire()
       this.hands.endAll()
-    }
+    } else if (this.drag && changes.has('settings')) this.reconcile(this.drag)
+  }
+  private reconcile(d: Drag) {
+    d.links = reconcileStroke([...d.taps.keys()], this.settings, d.after, d.links, key => {
+      this.hands.end(key)
+      d.taps.delete(key)
+      d.superseded.add(key)
+    })
   }
   protected override updated(changes: PropertyValues<this>) {
     if (!this.bars.length) {
@@ -130,6 +142,7 @@ export class TapRuler extends ScenePart {
       id: e.pointerId, target: cell, scene: this.scene, x: e.clientX, y: e.clientY, lane: this.lane,
       column: n - 1, row: Math.floor((n - 1) / count) * count, count, bounds, left: board.left,
       lastX: e.clientX, lastY: e.clientY, taps: new Map(),
+      superseded: new Set(), after: {}, links: new EditLinks(),
     }
     this.drag = drag
     // A window blur cancels this stroke. A cut or a folded rack only
@@ -153,6 +166,7 @@ export class TapRuler extends ScenePart {
       const n = tapNumbers[d.column + Math.sign(column - d.column) * i]
       if (!n) continue
       const key = tapKey(n, d.lane)
+      if (d.superseded.has(key)) continue
       const [, min, max, step] = multitap.controls[key]
       const y = distance ? d.lastY + (e.clientY - d.lastY) * i / distance : e.clientY
       const value = clamp((bottom - y) / height, 0, 1)
@@ -173,7 +187,11 @@ export class TapRuler extends ScenePart {
     d.lastY = e.clientY
     const current = tapNumbers[column]
     if (e.type !== 'pointerup' && current && this.selected !== current) emit(this, 'tap-select', current)
-    if (Object.keys(changes).length) emit(this, 'tune', changes)
+    if (Object.keys(changes).length) {
+      d.links.record(this.settings, changes)
+      Object.assign(d.after, changes)
+      emit(this, 'tune', changes)
+    }
     return changes
   }
   private readonly cancel = () => this.finish('cancel')
@@ -188,13 +206,23 @@ export class TapRuler extends ScenePart {
     if (d.target.hasPointerCapture(d.id)) d.target.releasePointerCapture(d.id)
     this.hands.endAll()
     if (action === 'retire' || !this.isConnected || d.scene !== this.scene || d.lane !== this.lane) return
-    const before: Stroke = {}
+    if (!last || !Object.keys(last).length) this.reconcile(d)
+    const before: Stroke = {}, after: Stroke = {}
     for (const [key, tap] of d.taps) {
       const now = last?.[key] ?? this.settings[key]
       const restore = tap.cancel(now)
-      if (restore !== now) before[key] = restore
+      if (restore !== now) {
+        before[key] = restore
+        after[key] = now
+      }
     }
-    if (Object.keys(before).length) emit(this, action === 'cancel' ? 'tune' : 'echo-stroke', before)
+    const { links } = d
+    if (Object.keys(before).length || links.changed) {
+      if (action === 'cancel') emit(this, 'tune', links.include(before))
+      // A final pointerup edit may still be in flight. The desk accepts
+      // its effects when the owner returns the authored settings.
+      else emit(this, 'echo-stroke', { before, after, links } satisfies MixerUndo)
+    }
     if (action === 'commit') this.focusTap(tapNumbers[d.column] ?? this.selected)
   }
 

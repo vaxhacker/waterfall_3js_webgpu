@@ -42,10 +42,10 @@ export async function checkMultitapDevice(page, bundle) {
     }))
     host.addEventListener('tune', ({ detail }) => {
       host.writes.push(detail)
-      host.settings = host.firstElementChild.settings = applyPatch(host.settings, detail)
+      host.settings = host.firstElementChild.settings = applyPatch(host.settings, detail, host.held)
       if (host.firstElementChild.base) host.firstElementChild.base = host.settings
     })
-    host.addEventListener('echo-stroke', ({ detail }) => host.restore.push(detail))
+    host.addEventListener('echo-stroke', ({ detail }) => host.restore.push(detail.before))
     for (const event of ['toggle-audio', 'map-lfo', 'pin-setting'])
       host.addEventListener(event, ({ detail }) => host.commands.push([event, detail]))
     host.mount = async tag => {
@@ -253,6 +253,33 @@ export async function checkMultitapDevice(page, bundle) {
     assert.equal(await read('audioReturnEchoTap1Level'), 0)
     assert.equal(await read('audioReturnEchoTap2Level'), 56)
     assert.equal(await read('audioReturnEchoBypass'), 1)
+    await reveal('audioReturnEchoTap1Level')
+    await panel.evaluate(el => {
+      const target = { key: 'mist', low: 60, home: 60, high: 100, at: 0, curve: 1 }
+      el.settings = el.firstElementChild.settings = {
+        ...el.settings, mist: 60,
+        octopus: { source: 'audioReturnEchoTap1Level', targets: [target] },
+      }
+      el.held = new Map([['mist', { valueIn: () => 15 }]])
+    })
+    await draw(1, 6, true)
+    assert.equal((await read('octopus')).targets[0].at, 0)
+    assert.equal(await read('mist'), 60)
+    await draw(1, 6)
+    assert.ok((await read('octopus')).targets[0].at > 70)
+    await panel.evaluate(el => { el.held = undefined })
+    await button('Undo change').click()
+    assert.equal((await read('octopus')).targets[0].at, 0)
+    assert.equal(await read('mist'), 60)
+    assert.equal(await read('audioReturnEchoTap1Level'), 0)
+    assert.equal(Object.hasOwn((await panel.evaluate(el => el.writes.at(-1))), 'mist'), false)
+    await draw(1, 6)
+    assert.ok(await read('mist') > 60)
+    await panel.evaluate(el => {
+      el.settings = el.firstElementChild.settings = window.model.applyPatch(el.settings, { mist: 29 })
+    })
+    assert.equal(await button('Undo change').count(), 0, 'a newer arm edit retires the desk action')
+    assert.equal(await read('mist'), 29)
     assert.ok(await panel.evaluate(el => !el.commands.some(([k]) => k === 'toggle-audio')))
     console.log('Multitap drawing, cancellation, precision, A–D, SC, search, undo, power and compact widths passed')
   } finally {
