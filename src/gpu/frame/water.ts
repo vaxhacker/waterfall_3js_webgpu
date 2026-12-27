@@ -1,0 +1,158 @@
+import type { Vector3 } from 'three'
+import { noBoil } from '../../sim/cascade'
+import { flightUniforms } from '../../sim/decompression'
+import { shapeUniforms } from '../../sim/drop-profile'
+import { fallTime } from '../../sim/dynamics'
+import { riverVelocity } from '../../sim/environment'
+import { floodActive, floodLevel, shoreBand } from '../../sim/flood-memory'
+import type { GeometryScale } from '../../sim/geometry-detail'
+import { lakeCliffUniforms } from '../../sim/lake-cliff'
+import { inBlocks } from '../../sim/long-clock'
+import { neonUniforms } from '../../sim/neon'
+import { orreryUniforms } from '../../sim/orrery'
+import { palaceUniforms } from '../../sim/palace'
+import { deerLimit } from '../../sim/placed-deer'
+import { type FallsLook, realFallsUniforms } from '../../sim/real-falls'
+import { resortUniforms } from '../../sim/resort'
+import { poolStage } from '../../sim/ripples'
+import { authoredSettings } from '../../sim/settings'
+import { shroomUniforms } from '../../sim/shroom-traits'
+import { plainSurges } from '../../sim/surge-kinds'
+import { capillaryUniforms } from '../../sim/tension'
+import type { Terrain } from '../../sim/terrain'
+import { stainUniforms } from '../../sim/water-stain'
+import type { stormSky } from '../../sim/weather-input'
+import type { DeerHerd } from '../deer-herd'
+import { hempUniforms } from '../hemp'
+import { towerLight } from '../lighthouse'
+import { type LipStones, noLipStones } from '../lip-rapids'
+import { phaseUniforms } from '../liquid-phases'
+import { canopyUniforms } from '../redwoods/air'
+import type { FrameScene } from './scene'
+import type { FrameWriter } from './writer'
+
+interface Water {
+  runoff: ArrayLike<number>
+  strikes: Float32Array
+  origin: Vector3 | undefined
+  mirrorSheet: boolean
+  habitat: Float32Array
+}
+
+export function writeWater(u: FrameWriter, scene: FrameScene, options: Water) {
+  const { s, sim, orbit, exposureStep } = scene
+  const { runoff, strikes, origin, mirrorSheet, habitat } = options
+  u.block('runoff', runoff)
+  u.block('strikes', strikes)
+  u.block('hemp', hempUniforms(s))
+  u.block('dropShape', shapeUniforms(s))
+  u.block('orrery', orreryUniforms(s, orbit))
+  u.row(
+    'sheetMirror',
+    origin?.x ?? 0,
+    origin?.y ?? 0,
+    origin?.z ?? 0,
+    mirrorSheet && origin ? s.sheetLocal : 0,
+  )
+  u.row('sheetFinish', s.sheetBlur, s.sheetRipple, s.sheetHaze, s.sheetLuster)
+  u.row('lampWater', s.sheetBeam, s.beamFog, s.beamFocus, s.beamRibs)
+  u.block('neon', neonUniforms(s))
+  u.row('bash', s.bashHeight, s.bashWidth, Math.round(s.bashBits), Math.round(s.bashFlip * 255))
+  u.row('syncFault', s.bashJitter, s.bashTrail, 0, 0)
+  u.block('jetFlight', flightUniforms(s, fallTime(s)))
+  u.row('airLens', s.shimmerAir / 1080, s.shimmerRate, s.shimmerSize, s.shimmerLine)
+  u.block('pondLife', habitat)
+  u.block('palace', palaceUniforms(s))
+  u.block('resort', resortUniforms(s))
+  u.row(
+    'flood',
+    floodLevel(s, sim.time + exposureStep),
+    s.floodStain / 100,
+    s.floodMoss / 100,
+    +floodActive(s),
+  )
+  u.row('shore', ...shoreBand(authoredSettings(s)), s.floodLife / 100, 0)
+  u.block('highWater', sim.floodMemory.bands)
+}
+
+const noLegs = new Float32Array(4 * deerLimit)
+const noTreeLamps: readonly number[] = Array<number>(56).fill(0)
+const clearCanopy = [0, 0, 0, 0] as const
+
+interface Falls {
+  plume: boolean
+  transit: readonly number[]
+  fallPace: readonly number[]
+  look: FallsLook
+  deer: DeerHerd | undefined
+}
+
+export function writeFalls(u: FrameWriter, scene: FrameScene, options: Falls) {
+  const { s, sim, inked, exposureStep } = scene
+  const { plume, transit, fallPace, look, deer } = options
+  u.block('ingredientC', phaseUniforms(inked))
+
+  const real = realFallsUniforms(s)
+  // Without the new mist the earlier banks keep their full strength.
+  const mist = plume ? sim.transit.mistUniforms(s) : undefined
+  u.row('realLand', real[0]!, real[1]!, plume ? real[2]! : 0, plume ? real[3]! : 0)
+  u.row('realMist', real[4]!, real[5]!, mist?.[0] ?? 0, mist?.[1] ?? 0)
+
+  // The sheet and splash keep separate clocks. Send the high and low
+  // parts separately to preserve precision over long sessions.
+  const [own, ownBlocks] = inBlocks(fallPace[0]!)
+  const [splash, splashBlocks] = inBlocks(fallPace[1]!)
+  u.row('fallPace', own, splash, fallPace[2]!, fallPace[3]!)
+  u.row('fallBlocks', inBlocks(transit[0]!)[1], inBlocks(transit[1]!)[1], ownBlocks, splashBlocks)
+  u.block('realBody', real.slice(8))
+  u.block('surgeForm', sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
+  u.block('waders', deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs)
+  u.block('lakeCliff', lakeCliffUniforms(s))
+  u.block('stain', stainUniforms(inked))
+}
+
+interface Banks {
+  weatherLight: ReturnType<typeof stormSky>
+  redwoods: boolean
+  lamps: readonly number[] | undefined
+  land: Terrain
+  spacing: number
+  geometry: GeometryScale
+  surfaceMean: number
+  weight: readonly number[]
+  boil: boolean
+  discharge: number
+  lipStones: LipStones | undefined
+  diffusivity: number
+}
+
+export function writeBanks(u: FrameWriter, scene: FrameScene, options: Banks) {
+  const { s, sim, exposureStep } = scene
+  const {
+    weatherLight,
+    redwoods,
+    lamps,
+    land,
+    spacing,
+    geometry,
+    surfaceMean,
+    weight,
+    boil,
+    discharge,
+    lipStones,
+    diffusivity,
+  } = options
+  const texel = spacing / s.basin
+  u.block('stormSky', weatherLight)
+  u.block('redwoods', redwoods ? canopyUniforms(s) : clearCanopy)
+  u.block('treeLamps', towerLight(s, lamps ?? noTreeLamps, land))
+  u.row('bankLight', s.ambient ? s.bankLightmap / 100 : 0, spacing, 0.5 * texel, 3 * texel)
+  u.row('geometry', geometry.projected, geometry.micro, geometry.cinematic?.displacement ?? 0, surfaceMean)
+  u.block('weight', weight)
+  u.block('boil', boil ? sim.transit.boilUniforms(s, discharge) : noBoil)
+  const flow = lipStones ? (s.riverEnabled ? riverVelocity(s) : s.fallDirection) : 0
+  u.row('lipFlow', lipStones?.any ? s.lipRocks / 100 : 0, lipStones?.any ?? 0, flow, s.lipFoam / 100)
+  u.block('lipStones', lipStones?.footprints ?? noLipStones)
+  u.block('capillary', capillaryUniforms(s, sim.rings, sim.time + exposureStep, diffusivity))
+  u.block('shroomCrown', shroomUniforms(s))
+}
