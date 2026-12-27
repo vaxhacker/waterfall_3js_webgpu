@@ -1,6 +1,6 @@
 import { designerWorker } from './build/designer-worker.mjs'
 import { brand, brandPage } from './build/identity.mjs'
-import { litStyles } from './build/styles.mjs'
+import { litStyles, stylesForEditions } from './build/styles.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
 import { build, context, transform } from 'esbuild'
 import { createHash } from 'node:crypto'
@@ -27,7 +27,7 @@ await cp('public', destination, { recursive: true })
 await cp('LICENSE', destination + '/LICENSE.txt')
 const options = {
   define: develop ? {} : await designerWorker(),
-  plugins: [litStyles],
+  plugins: [develop ? litStyles : stylesForEditions()],
   entryPoints: ['src/main.ts'],
   bundle: true,
   minify: !develop,
@@ -143,15 +143,19 @@ if (balanceTest) {
   )
   const branding = ['icon.svg', 'icon-180.png', 'social.jpg']
   const identity = await Promise.all(branding.map((file) => readFile('public/' + file)))
+  // Hash the same serialized recordings and images we embed in offline.html.
+  const audioJSON = JSON.stringify(audio)
+  const archiveHTML = archive.map(item => item.tag).join('')
+  const museumJSON = JSON.stringify(museum)
   const release = createHash('sha256')
     .update(Buffer.concat(identity))
     .update(html)
     .update(workerName)
     .update(opening)
     .update(script)
-    .update(JSON.stringify(audio))
-    .update(archive.map(item => item.tag).join(''))
-    .update(JSON.stringify(museum))
+    .update(audioJSON)
+    .update(archiveHTML)
+    .update(museumJSON)
     .update(await readFile('LICENSE'))
     .update(await readFile('public/THIRD-PARTY-NOTICES.txt'))
     .update(await readFile('public/intro.webm'))
@@ -175,7 +179,7 @@ if (balanceTest) {
     html.replace(
       marker,
       () =>
-        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archive.map(item => item.tag).join('')}<script type="application/json" id="cascade-audio">${JSON.stringify(audio)}</script><script type="application/json" id="cascade-museum">${JSON.stringify(museum)}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
+        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}<script type="application/json" id="cascade-audio">${audioJSON}</script><script type="application/json" id="cascade-museum">${museumJSON}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
   await writeFile(
