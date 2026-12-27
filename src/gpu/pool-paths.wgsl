@@ -117,6 +117,9 @@ fn reflectionIndex(pixel: vec2f, frame: u32) -> u32 {
   return 2u * (q.x + size.x * (q.y + (frame & 1u) * size.y));
 }
 
+// Depth is positive. Reserve its half-float sign bit for contested pixels.
+const REFLECTION_OVERLAP = 0x8000u;
+
 fn previousReflection(p: vec3f, n: vec3f) -> vec4f {
   if (g.paths.x < 2.) {
     return vec4f(0.);
@@ -135,6 +138,9 @@ fn previousReflection(p: vec3f, n: vec3f) -> vec4f {
     return vec4f(0.);
   }
   let bits = atomicLoad(&reflectionMemory[id + 1u]);
+  if ((bits & REFLECTION_OVERLAP) != 0u) {
+    return vec4f(0.);
+  }
   let z = unpack2x16float(bits & 65535u).x;
   let normal = unpack4x8snorm(bits).zw;
   let trust =
@@ -149,6 +155,11 @@ fn saveReflection(pixel: vec2f, color: vec3f, n: vec3f, z: f32) {
   let id = reflectionIndex(pixel, u32(g.paths.x));
   let value = pack4x8unorm(vec4f(sqrt(max(color, vec3f(0.)) * .125), g.paths.x / 255.));
   let shape = pack2x16float(vec2f(z, 0.)) | pack4x8snorm(vec4f(0., 0., n.xz));
-  atomicStore(&reflectionMemory[id], value);
-  atomicStore(&reflectionMemory[id + 1u], shape);
+  // Displaced triangles may cover the same pixel. Two separate stores
+  // could pair one surface's color with another's depth and normal.
+  // The stamp makes every value nonzero. OR preserves the conflict flag
+  // even if the first writer finishes last. Trace those pixels afresh.
+  let prior = atomicOr(&reflectionMemory[id], value);
+  let conflict = select(0u, REFLECTION_OVERLAP, prior != 0u);
+  atomicOr(&reflectionMemory[id + 1u], shape | conflict);
 }

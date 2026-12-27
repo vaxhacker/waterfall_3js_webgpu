@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { m, setup, globalsLength, globalSpan, readGlobal } from './gpu-commands.mjs'
+import { deviceForAudit, m, setup, globalsLength, globalSpan, readGlobal } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 import { shaderProof } from './shader-proof.mjs'
 import { withParts } from './wgsl-parts.mjs'
@@ -46,6 +46,38 @@ test('Auto, fixed captures and mirror resizing never reuse a different reflectio
     output.destroy()
     maps.destroy()
     assert.equal(device.log.live, 0)
+  }
+})
+
+test('water redraws clear only the writing bank, including at reduced pitch and stamp wrap', () => {
+  const history = new m.WaterHistory(deviceForAudit(), 3841, 2161)
+  const camera = { elements: Array.from({ length: 16 }, (_, i) => +(i % 5 === 0)) }
+  const bank = 8 * 1921 * 1081
+  assert.equal(history.pitch, 2)
+  assert.equal(history.buffer.size, 2 * bank)
+  const clears = []
+  const commands = {
+    clearBuffer(buffer, start, bytes) {
+      assert.equal(buffer, history.buffer)
+      clears.push([start, bytes])
+    },
+  }
+  const render = (step, expected) => {
+    const sample = history.advance(commands, camera, step / 60, 'scene', false)
+    assert.equal(sample[16], expected)
+    assert.deepEqual(clears.splice(0), [[(expected % 2) * bank, bank]])
+    return sample
+  }
+  try {
+    render(1, 1)
+    const second = render(2, 2)
+    assert.equal(render(2, 2), second)
+    for (let step = 3; step <= 255; step++) render(step, step)
+    render(256, 1)
+    render(257, 2)
+    render(300, 1)
+  } finally {
+    history.buffer.destroy()
   }
 })
 
@@ -268,7 +300,7 @@ test('sunlight attenuates through spray and a crest focuses below while a trough
   }
 })
 
-test('reflection history rejects old stamps, depth jumps and tilted facets', { skip: !process.env.CASCADE_DAWN }, async () => {
+test('reflection history rejects overlapping writers, old stamps, depth jumps and tilted facets', { skip: !process.env.CASCADE_DAWN }, async () => {
   const { gpu, globals } = nativeGpu()
   const device = await (await gpu.requestAdapter()).requestDevice()
   const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode: MapMode } = globals
@@ -278,7 +310,13 @@ test('reflection history rejects old stamps, depth jumps and tilted facets', { s
       @group(1) @binding(11) var<storage,read_write> historyResult:vec4f;
       @compute @workgroup_size(1) fn checkHistory() {
         let up=vec3f(0.,1.,0.);
-        if(g.paths.x==1.){saveReflection(vec2f(1.5),vec3f(2.,1.,.25),up,1.);return;}
+        if (g.paths.x == 1.) {
+          // A second fragment could otherwise overwrite a competing surface
+          // with a perfectly plausible depth, normal and frame stamp.
+          if (g.paths.z > 0.) { saveReflection(vec2f(1.5), vec3f(.5), up, 4.); }
+          saveReflection(vec2f(1.5), vec3f(2., 1., .25), up, 1.);
+          return;
+        }
         let old=previousReflection(vec3f(0.),up);
         let turned=previousReflection(vec3f(0.),vec3f(1.,0.,0.));
         historyResult=vec4f(old.r,old.b,old.a,turned.a);
@@ -288,7 +326,7 @@ test('reflection history rejects old stamps, depth jumps and tilted facets', { s
     })
     const u = new Float32Array(globalsLength)
     const frame = device.createBuffer({ size: u.byteLength, usage: B.UNIFORM | B.COPY_DST })
-    const memory = device.createBuffer({ size: 64, usage: B.STORAGE })
+    const memory = device.createBuffer({ size: 64, usage: B.STORAGE | B.COPY_DST })
     const opaque = device.createTexture({ size: [2, 2], format: 'rgba8unorm', usage: T.TEXTURE_BINDING })
     const result = device.createBuffer({ size: 16, usage: B.STORAGE | B.COPY_SRC })
     const read = device.createBuffer({ size: 16, usage: B.COPY_DST | B.MAP_READ })
@@ -302,11 +340,16 @@ test('reflection history rejects old stamps, depth jumps and tilted facets', { s
         { binding: 11, resource: { buffer: result } },
       ],
     })
-    for (const [stamp, depth] of [[1, 1], [2, 1], [2, 1.5], [4, 1]]) {
+    const samples = [
+      [1, 1], [2, 1], [2, 1.5], [4, 1],
+      [1, 1, true], [2, 1, true],
+    ]
+    for (const [stamp, depth, overlap = false] of samples) {
       globalSpan(u, 'previousWater')[15] = depth
-      globalSpan(u, 'paths').set([stamp, 1, 0, 1])
+      globalSpan(u, 'paths').set([stamp, 1, Number(overlap), 1])
       device.queue.writeBuffer(frame, 0, u)
       const cmd = device.createCommandEncoder()
+      if (stamp === 1) cmd.clearBuffer(memory, 32, 32)
       const pass = cmd.beginComputePass()
       pass.setPipeline(pipeline)
       pass.setBindGroup(0, scene)
@@ -320,7 +363,7 @@ test('reflection history rejects old stamps, depth jumps and tilted facets', { s
       read.unmap()
       if (stamp === 1) continue
       assert.equal(tilted, 0)
-      assert.equal(confidence, stamp === 2 && depth === 1 ? 1 : 0)
+      assert.equal(confidence, stamp === 2 && depth === 1 && !overlap ? 1 : 0)
       if (confidence) assert.ok(Math.abs(red - 2) < .02 && Math.abs(blue - .25) < .01)
     }
   } finally {
