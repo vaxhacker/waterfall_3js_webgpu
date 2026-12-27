@@ -9,6 +9,7 @@ struct Ribbon {
   @location(4) source:vec2f, // original stream index and unbent texture coordinate
   @location(5) ledge:vec4f, // delay, impact foam, film stretch, sideways travel
   @location(6) tongue:f32, // moving impact lobe of the arriving parcel
+  @location(7) localY:f32, // height before the pool and sheet bend together
 }
 // Side streams that gather leave the lip closer to the main sheet. Once they
 // fall, nothing can pull them sideways.
@@ -639,7 +640,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   // The scattering sheets are redundant behind a continuous viscous
   // surface. Keep one connected layer so the wet lip cannot draw twice.
   if((g.sugar.w>=1.||ingredientShare(2.)>=1.)&&layer>.5){
-    return Ribbon(vec4f(0.,0.,-1.,1.),vec3f(0.),vec3f(0.),layer,0.,vec2f(0.),vec4f(0.),.5);
+    return Ribbon(vec4f(0.,0.,-1.,1.),vec3f(0.),vec3f(0.),layer,0.,vec2f(0.),vec4f(0.),.5,0.);
   }
   let x=uv.x-0.5;
   // One row exactly on the crest, shared by both halves of the same mesh.
@@ -655,7 +656,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
     var surface=channelSurface(x,d)+sillCurrent(track,x,d,lane,0.);
     if(g.lipFlow.x>0.){surface+=lipDisplacement(x,d,0.,lane);}
     let water=warp(surface);
-    return Ribbon(clip(water),water,vec3f(x,releaseSeconds(lane),0.),0.,d,vec2f(0.,track),vec4f(0.),.5);
+    return Ribbon(clip(water),water,vec3f(x,releaseSeconds(lane),0.),0.,d,vec2f(0.,track),vec4f(0.),.5,surface.y);
   }
   let distance=f32(row)-f32(lipRow);
   let uFree=select(.34*distance/max(1.,f32(lipRow)),1.07*distance/f32(m-lipRow),row>=lipRow);
@@ -670,7 +671,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   // The primary draw alone owns the surface through the turn.
   var feed=select(-1.,-fall,instance==0u||bed);
   if(bed&&t<=0.){feed=runBack(t);}
-  return Ribbon(clip(p),p,vec3f(x,sheet.clock+sheet.lag.x*g.fallPace.z,fall),layer,feed,sheet.source,sheet.lag,sheet.tongue);
+  return Ribbon(clip(p),p,vec3f(x,sheet.clock+sheet.lag.x*g.fallPace.z,fall),layer,feed,sheet.source,sheet.lag,sheet.tongue,sheet.p.y);
 }
 fn instanceOffset(i:u32)->f32 {return f32(i)*14.37;}
 // Advect along the channel, so ripples turn with the banks. Use integrated
@@ -1068,7 +1069,10 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
   let discharge=runoffFlow(min(1.,r.coords.z)+r.ledge.x)*pulse;
   let cut= -.22*(ingredientShare(0.)+g.sugar.w)-.44*ingredientShare(2.);
   let molten=select(ingredientShare(5.)*(1.-g.ice.x),0.,g.detail.z>0.);
-  let toeCoverage=lavaToe(r.world.y,cut,r.coords.z,molten);
+  // The sheet and pool share a local datum. Keep the planar reflection
+  // clipped in world space even when the main view bends the water.
+  let toeY=select(r.localY,r.world.y,g.detail.z>0.);
+  let toeCoverage=lavaToe(toeY,cut,r.coords.z,molten);
   if ((discharge<=0.01 && g.ice.x<0.01) || toeCoverage<=0.) {discard;}
   let t=r.coords.z;
   let p=r.world;

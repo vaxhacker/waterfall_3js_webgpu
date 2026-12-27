@@ -4,7 +4,7 @@ import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { deviceForAudit, globalsLength, m, readGlobal } from './gpu-commands.mjs'
-import { concerns, geometry, traceWater } from './clipping-geometry.mjs'
+import { concerns, geometry, placeSolids, traceWater } from './clipping-geometry.mjs'
 import { contactField, waterProbe } from './clipping-water.mjs'
 
 const { values } = parseArgs({ options: {
@@ -81,8 +81,8 @@ async function audit(index) {
       const level = readGlobal(global, 'orrery')[3] + readGlobal(global, 'flood')[0]
       const shots = probe && sheet && await probe.read(sheet, global, contact(renderer))
       const land = m.landscapes.read(s)
-      const moving = probe && (s.skiff || s.tideWheel) ? await probe.waterfront(land, global, landscape) : undefined
-      const { stone, near } = geometry(m, land, renderer, camera.camera, shots, moving)
+      const placed = probe ? await placeSolids(m, land, renderer, input => probe.place(input, global, landscape)) : undefined
+      const { stone, near } = geometry(m, land, renderer, camera.camera, shots, placed)
       const water = shots ? traceWater(stone, shots, level, m.slides(s)) : []
       const status = cameraOnly ? 'camera only' : !sheet ? 'no draw' : water.length ? 'sampled' : 'no wet samples'
       checks.push({ frame, status, near, water })
