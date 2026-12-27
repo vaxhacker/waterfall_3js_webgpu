@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fallProfile } from './fall-profile.mjs'
 
-function observe(fill, area = [0, 0, 1, 1], lean = 0) {
-  const profile = fallProfile(20, 10, area, lean)
+function observe(fill, area = [0, 0, 1, 1], lean = 0, tilt = 0) {
+  const profile = fallProfile(20, 10, area, lean, tilt)
   // Reuse one buffer, just as we do when reading frames back from the GPU.
   const pixels = new Uint8Array(20 * 10 * 4)
   for (let t = 0; t < 4; t++) {
@@ -89,4 +89,31 @@ test('a leaning crop may touch either frame edge but cannot wrap around', () => 
     assert.equal(report.mean, 2)
   }
   for (const lean of [NaN, Infinity, -.28, .28]) assert.throws(() => fallProfile(20, 10, area, lean))
+})
+
+test('a sloping waterline leaves a deep trough in the tilted row profile', () => {
+  for (const sign of [1, -1]) {
+    const start = sign > 0 ? 0 : 5
+    const area = [0, start / 10, 1, (start + 5) / 10]
+    const seam = (x, y) => y === start + 2 + Math.round(sign * 5 * x / 19) ? 20 : 170
+    const aligned = observe(seam, area, 0, sign * .5)
+    const level = observe(seam, area)
+    assert.equal(aligned.shiftY, sign * 5)
+    assert.equal(aligned.rowDip, 150)
+    assert.ok(level.rowDip < 45)
+    assert.equal(aligned.columnDip, 0)
+    assert.equal(aligned.motion, 0)
+    assert.equal(aligned.sequence, level.sequence)
+  }
+})
+
+test('a tilted crop stops exactly at the top or bottom and accepts only one direction', () => {
+  const area = [.25, .2, .75, .8]
+  for (const tilt of [-.2, .2]) {
+    const edge = tilt > 0 ? 9 : 0
+    const report = observe((x, y) => x === 14 && y === edge ? 120 : 0, area, 0, tilt)
+    assert.equal(report.mean, 2)
+  }
+  for (const tilt of [NaN, Infinity, -.26, .26]) assert.throws(() => fallProfile(20, 10, area, 0, tilt))
+  assert.throws(() => fallProfile(20, 10, area, .1, -.1), /one at a time/)
 })
