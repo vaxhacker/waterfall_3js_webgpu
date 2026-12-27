@@ -26,6 +26,7 @@ import { AudioPanel } from './audio-panel'
 import { rackOrder } from '../sim/rack-edit'
 import { availableEffects, type RackEffect } from '../sim/effect-chains'
 import { soundPrograms } from './mix-programs'
+import { canUndoMix, mixerUndo, type MixerUndo } from './mixer-undo'
 import './audio'
 import './company-seal'
 import './preset-picker'
@@ -78,7 +79,9 @@ export class SoundMixer extends AudioPanel {
   declare preview?: boolean
   declare private track: TrackId
   declare private mapping: Parameter
-  declare private restore: Partial<Settings> | undefined
+  declare private restore: MixerUndo | undefined
+  private pendingUndo: { base: Settings; patch: Partial<Settings> } | undefined
+  private undoVisit: object | undefined
   private readonly effects = new EffectRack(this)
   declare private short?: boolean
   private width = 0
@@ -131,6 +134,7 @@ export class SoundMixer extends AudioPanel {
   override disconnectedCallback(){
     this.bankSize.disconnect()
     this.removeEventListener('tune',this.beforeEdit)
+    this.pendingUndo = this.restore = undefined
     this.selectionId++
     super.disconnectedCallback()
   }
@@ -140,8 +144,18 @@ export class SoundMixer extends AudioPanel {
   }
 
   protected override willUpdate(changed:PropertyValues<this>){
-    if(changed.has('scene'))this.restore=undefined
-    else if (this.base && changed.has('base')) copyParkedLevels(changed.get('base'), this.base)
+    if (changed.has('scene')) {
+      this.undoVisit = this.scene
+      this.pendingUndo = this.restore = undefined
+    } else if (this.base ? changed.has('base') : changed.has('settings')) {
+      if (this.base) copyParkedLevels(changed.get('base'), this.base)
+      const now = this.base ?? this.settings
+      if (this.pendingUndo) {
+        const { base, patch } = this.pendingUndo
+        this.pendingUndo = undefined
+        this.restore = mixerUndo(base, patch, now)
+      } else if (this.restore && !canUndoMix(this.restore, now)) this.restore = undefined
+    }
 
     // Source controls establish membership, independently of dry gain,
     // mute, solo or transport. A routed level can wake up from zero. Keep
@@ -167,23 +181,23 @@ export class SoundMixer extends AudioPanel {
     if (changed.has('showAll') || this.holdReturn) this.revealStrip()
   }
 
-  // Preset application has one scoped undo. Don't copy a modulated reading
-  // into the underlying scene or overwrite unrelated manual edits.
-  private readonly beforeEdit=(event:Event)=>{
-    const patch=(event as CustomEvent<Partial<Settings>>).detail
+  private remember(patch: Partial<Settings>) {
+    this.pendingUndo = { base: this.base ?? this.settings, patch }
+    this.restore = undefined
+  }
+  private readonly beforeEdit = (event: Event) => {
+    const patch = (event as CustomEvent<Partial<Settings>>).detail
     const path = event.composedPath()
     const strip = path.find(node => node instanceof MixStrip)
     if (strip) this.retain(strip.track)
-    if(path.some(el=>el instanceof HTMLElement && el.localName==='preset-picker')){
-      const base=this.base??this.settings
-      this.restore=Object.fromEntries((Object.keys(patch) as (keyof Settings)[])
-        .filter(key=>patch[key]!==base[key]).map(key=>[key,base[key]]))
-    }else if(this.restore){
-      for(const key of Object.keys(patch)) if(Object.hasOwn(this.restore,key)){
-        this.restore=undefined
-        break
-      }
-    }
+    const edit = this.restore
+    if (path.some(el => el instanceof HTMLElement && el.localName === 'preset-picker')) this.remember(patch)
+    else if (edit && Object.keys(patch).some(key => Object.hasOwn(edit.before, key))) this.restore = undefined
+  }
+  private undoChange() {
+    const edit = this.restore
+    this.restore = undefined
+    if (edit && this.scene === this.undoVisit && canUndoMix(edit, this.base ?? this.settings)) this.tune(edit.before)
   }
 
   private stripPosition() {
@@ -286,12 +300,9 @@ export class SoundMixer extends AudioPanel {
     this.tune({...clearSwitches(field),...patch})
   }
 
-  private utility(patch:Partial<Settings>){
-    const base=this.base??this.settings
-    const before=Object.fromEntries((Object.keys(patch) as (keyof Settings)[])
-      .filter(key=>patch[key]!==base[key]).map(key=>[key,base[key]]))
+  private utility(patch: Partial<Settings>) {
+    this.remember(patch)
     this.tune(patch)
-    this.restore=before
   }
   private restoreChannel(){
     const id=this.track
@@ -332,7 +343,7 @@ export class SoundMixer extends AudioPanel {
       </div>
       <div class="actions">
         ${empty ? html`<span class="empty-hint">No active sources</span>` : nothing}
-        ${this.restore?html`<button type="button" @click=${()=>{if(this.restore)this.tune(this.restore);this.restore=undefined}}>Undo change</button>`:nothing}
+        ${this.restore?html`<button type="button" @click=${this.undoChange}>Undo change</button>`:nothing}
         <button type="button" class="solo" ?disabled=${!solo}
           aria-description="Clear all source and return solos. Muted channels stay muted."
           @click=${()=>this.resetSwitches('Solo')}>Clear solos</button>
@@ -368,7 +379,7 @@ export class SoundMixer extends AudioPanel {
     const track=this.track,s=this.settings,enabled=this.audioState==='running',running=enabled&&!this.paused
     switch(device){
       case 'Echo':return html`<echo-device .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
-        @echo-stroke=${(event:CustomEvent<Partial<Settings>>)=>{this.restore=event.detail}}></echo-device>`
+        @echo-stroke=${(event:CustomEvent<Partial<Settings>>)=>{this.restore={before:event.detail}}}></echo-device>`
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
       case 'ReturnReverb':return html`<reverb-device .editVisit=${this.scene} .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
       case 'Source':
