@@ -176,6 +176,8 @@ export const cases = [
   { key: 'audioFxWf2080ConverterQuantizer', size: [390, 844], found: '', option: 'Add effect to WF-2080', hint: /Add Bitcrusher to WF-2080/ },
   // The Add effect list a jump opens must not stay over the next one.
   { key: 'audioBreakRate', after: 'audioGlueMix', found: 'audioBreakRate' },
+  { key: 'audioBreakKit', found: 'audioBreakKit', option: 'Drum sound' },
+  { key: 'audioBreakKit', size: [390, 844], found: 'audioBreakKit', option: 'Drum sound' },
   { key: 'orreryYear', found: 'orreryEnabled', option: 'In orbit', hint: /Switch on In orbit/ },
   { key: 'moonPhase', scene: { orreryEnabled: true, orreryPhaseLock: false }, found: 'orreryPhaseLock', hint: /^Turn on Manual phases to set Lunar phase\.$/ },
   { key: 'orreryShadow', scene: { orreryEnabled: true, orreryPhaseLock: true }, found: 'orreryPhaseLock', hint: /^Turn off Manual phases to set / },
