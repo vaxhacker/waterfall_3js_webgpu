@@ -231,6 +231,147 @@ test('generated motion uses signed assignable routes, preserves sidechain routin
   }
 })
 
+test('Remix sound leaves the same water, motion and picture for a given seed', () => {
+  const sound = new Set([...Object.keys(audioDefaults), ...Object.keys(insertDefaults), ...Object.keys(scriptureWordsDefaults)])
+  const visual = routes => Object.fromEntries(Object.entries(routes).filter(([key]) => !sound.has(key)))
+  const routing = ['routes', 'routeAmounts', 'routeRanges']
+  const index = presets.findIndex(({ options }) => options.realSurges > 0 && options.realHeight > 6.4)
+  assert.ok(index >= 0)
+  const source = preset(index)
+  for (const mode of [{}, { remix: true }, { wild: true }]) {
+    for (const motion of ['Scene', 'Pulse']) {
+      const options = { ...shuffleDefaults, currentIndex: index, seed: 'river', motion, ...mode }
+      const a = randomScene(source, options)
+      const b = randomScene(source, { ...options, includeAudio: true })
+      assert.ok(b.sound)
+      assert.equal(a.index, b.index)
+      for (const key of Object.keys(defaults)) {
+        if (sound.has(key)) continue
+        const left = a.settings[key], right = b.settings[key]
+        if (routing.includes(key)) assert.deepEqual(visual(left), visual(right), key)
+        else assert.deepEqual(left, right, key)
+      }
+    }
+  }
+})
+
+test('both viscosity dials use the same scale with independent draws', () => {
+  const source = { ...preset(0), viscosity: 100, magmaViscosity: 100 }
+  const wild = { ...shuffleDefaults, wild: true }
+  const remix = { ...shuffleDefaults, remix: true, currentIndex: 0 }
+  for (const draw of [.25, .5, .75]) {
+    const full = randomScene(source, wild, () => draw).settings
+    if (draw === .5) assert.equal(full.viscosity, 44.7)
+    assert.equal(full.magmaViscosity, full.viscosity)
+    const varied = randomScene(source, remix, () => draw).settings
+    assert.equal(varied.magmaViscosity, varied.viscosity)
+  }
+  const mixed = randomScene(source, { ...wild, seed: 'separate liquids' }).settings
+  assert.notEqual(mixed.magmaViscosity, mixed.viscosity)
+})
+
+test('All random varies installed machinery without adding structures to a scene', () => {
+  const switches = Object.keys(defaults).filter(key => key.startsWith('machine') && defaults[key] === 0)
+  const equipped = presets.findIndex(({ options }) => options.machineRibs > 0)
+  assert.ok(equipped >= 0)
+  for (const index of [0, equipped]) {
+    const original = preset(index)
+    const first = [(index + .5) / presets.length]
+    const { settings } = randomScene(defaults, { ...shuffleDefaults, wild: true }, () => first.pop() ?? .66)
+    for (const key of switches) if (original[key] === 0) assert.equal(settings[key], 0, key)
+    if (index === equipped) assert.ok(settings.machineRibs > 0 && settings.machineRibs !== original.machineRibs)
+  }
+})
+
+test('All random leaves absent buildings and models out of the water', t => {
+  const scene = presets[0]
+  const options = { ...scene.options }
+  t.mock.getter(scene, 'options', () => options)
+  const parts = [
+    'rainTemple', 'palaceHeight', 'maskScale', 'chacMool', 'cityTowers', 'outfallCount',
+    'hallBays', 'signalTower', 'skiff', 'vrTemple', 'vrMill', 'vrShapes', 'vrTowers', 'vrShips',
+  ]
+  const roll = amount => {
+    for (const key of parts) options[key] = amount
+    let draws = 0
+    return randomScene(defaults, { ...shuffleDefaults, wild: true }, () => draws++ === 0 ? 0 : .75).settings
+  }
+  const plain = roll(0), built = roll(1)
+  for (const key of parts) {
+    assert.equal(plain[key], 0, key)
+    assert.ok(built[key] > 1, key)
+  }
+  for (const key of ['vrMachYaw', 'jettyYaw', 'flow']) assert.equal(plain[key], built[key], key)
+})
+
+test('an absent part keeps its draw, while zero paint hue and motion still vary', t => {
+  const scene = presets[0]
+  const options = { ...scene.options, machinePaintHue: 0, machineCycle: 0 }
+  t.mock.getter(scene, 'options', () => options)
+  const roll = () => {
+    const next = seeded('workshop')
+    let draws = 0
+    const { settings } = randomScene(defaults, { ...shuffleDefaults, wild: true }, () => draws++ === 0 ? 0 : next())
+    return { settings, draws }
+  }
+  const empty = roll()
+  options.machineRibs = 4
+  const equipped = roll()
+  assert.equal(empty.settings.machineRibs, 0)
+  assert.equal(empty.draws, equipped.draws)
+  for (const key of ['machinePaintHue', 'machineCycle', 'flow']) {
+    assert.notEqual(empty.settings[key], 0, key)
+    assert.equal(empty.settings[key], equipped.settings[key], key)
+  }
+})
+
+test('All random only varies print layers that the scene uses', t => {
+  const scene = presets[0]
+  const layers = ['glowInk', 'diagram', 'monoMix', 'etchMix', 'colorBands']
+  const options = { ...scene.options, diagramX: 0 }
+  t.mock.getter(scene, 'options', () => options)
+  const roll = amount => {
+    for (const key of layers) options[key] = amount
+    let draws = 0
+    return randomScene(defaults, { ...shuffleDefaults, wild: true }, () => draws++ === 0 ? 0 : .75).settings
+  }
+  const plain = roll(0), printed = roll(.2)
+  for (const key of layers) {
+    assert.equal(plain[key], 0, key)
+    assert.ok(printed[key] > .2, key)
+  }
+  assert.equal(printed.diagramX, .75)
+})
+
+test('All random leaves the ND filter and shutter link off unless the scene uses them', t => {
+  const scene = presets[0]
+  const options = { ...scene.options, neutralDensity: 0, exposureLink: 0 }
+  t.mock.getter(scene, 'options', () => options)
+  const roll = () => {
+    let draws = 0
+    return randomScene(defaults, { ...shuffleDefaults, wild: true }, () => draws++ === 0 ? 0 : .75).settings
+  }
+  const plain = roll()
+  assert.equal(plain.neutralDensity, 0)
+  assert.equal(plain.exposureLink, 0)
+  options.neutralDensity = 1
+  options.exposureLink = 10
+  const filtered = roll()
+  assert.ok(filtered.neutralDensity > 1 && filtered.exposureLink > 10)
+  for (const key of ['iso', 'exposure', 'exposureTime', 'fStop', 'flow']) assert.equal(plain[key], filtered[key], key)
+})
+
+test('a roll owns its nested settings even when it keeps the source or a preset intact', () => {
+  const source = preset(0)
+  for (const remix of [true, false]) {
+    const result = randomScene(source, { ...shuffleDefaults, remix, currentIndex: 0, strength: 0 }, () => 0)
+    const original = remix ? source : preset(result.index)
+    for (const [key, value] of Object.entries(original)) {
+      if (value && typeof value === 'object') assert.notEqual(result.settings[key], value, key)
+    }
+  }
+})
+
 test('wild rolls every kind of surge, and a scene without surges rolls none', () => {
   const kinds = new Set(), shape = ['surgeKind', 'surgeWidth', 'surgeEdge', 'surgeTail', 'surgeBetween', 'surgeBreak', 'surgeSway']
   for (let i = 0; i < 160; i++) {

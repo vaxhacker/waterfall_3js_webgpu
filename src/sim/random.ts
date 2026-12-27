@@ -6,8 +6,10 @@ import { cycleKeys } from './forecast-cycle'
 import { altarDefaults, altarKeys } from './altar'
 import {beadShape} from './drop-profile'
 import { suspension } from './suspended'
+import { logarithmicDial } from './dials'
 import { diveDefaults, diveKeys } from './dive-design'
 import { framingKeys } from './framing'
+import { copyValues } from './frames'
 import { night, terminal } from './night-effects'
 import { saverDefaults } from './saver'
 import { moteDefaults } from './motes'
@@ -61,7 +63,7 @@ import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
 import { industrial } from './industrial'
-import { webWorld } from './vr-world'
+import { webRecipes, webWorld } from './vr-world'
 import { idle } from './idle'
 import { growth } from './growth'
 import { wetPatterns } from './wet-patterns'
@@ -101,10 +103,10 @@ import {
 } from './settings'
 
 const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[]
-// Keep the original distribution for saved seeds. Morels and the new
-// sculpting dials are available through SHROOMZ and its own Vary button.
+// Morels and sculpting dials are available through SHROOMZ and its own Vary button.
 const groveKinds = mushrooms.filter((kind) => kind !== 'Morel')
 const settings = keys(defaults)
+const nested = settings.filter(key => typeof defaults[key] === 'object')
 const dials = keys(controls).filter((key) => !isMacro(key))
 const display = ['size', 'quality', 'model', 'hdr', 'aa', 'ao', 'trace', 'shadows'] as const
 const audio = [...keys(audioDefaults), ...keys(insertDefaults), ...keys(scriptureWordsDefaults)]
@@ -969,6 +971,20 @@ const fixed = new Set<keyof Settings>([
   'iceHours',
 ])
 const shuffleDials = dials.filter(key => !fixed.has(key) && !unshuffled.has(key))
+// Use the slider scale for both viscosity controls. Density also rolls by ratio.
+const ratioDials = new Set(shuffleDials.filter(key => key === 'density' || logarithmicDial(key)))
+// Leave unused effects and parts off. A hue, position or rate can still vary from zero.
+const offAtZero = new Set<keyof Settings>([
+  ...keys(machines.defaults).filter(key => machines.defaults[key] === 0),
+  // These counts and scales add whole models, even if the scene has no buildings.
+  ...keys(webRecipes.Clear),
+  'rainTemple', 'twinShrines', 'roundLookout', 'stoneGateway', 'courtWalls', 'causeway', 'chacMool', 'oreForge',
+  'cityBasin', 'citySluice', 'cityTowers', 'cityWorks', 'citySigns', 'cityPipes', 'outfallCount', 'barrelCount',
+  'signalTower', 'tideWheel', 'jetty', 'skiff', 'palaceHeight', 'maskScale', 'hallBays',
+  'glowInk', 'diagram', 'monoMix', 'etchMix', 'colorBands',
+  // Exposure already accounts for ISO. Adding ND and shutter losses can black out the scene.
+  'neutralDensity', 'exposureLink',
+])
 
 function vary(s: Settings, offset: () => number) {
   for (const key of shuffleDials) {
@@ -976,7 +992,7 @@ function vary(s: Settings, offset: () => number) {
     const v = s[key]
     const u = offset()
     if (v === 0 && lo === 0) continue
-    if (key === 'density' || key === 'viscosity' || key === 'gravity' || key === 'flow') {
+    if (ratioDials.has(key) || key === 'gravity' || key === 'flow') {
       s[key] = snap(key, v * 1.34 ** u)
       continue
     }
@@ -997,8 +1013,7 @@ function vary(s: Settings, offset: () => number) {
   }
 }
 
-/** Kinds of surges came late. They roll after everything else, so that a seed
- * keeps the rest of its scene. A scene without surges has nothing to roll. */
+/** Finish the picture before drawing an optional sound. */
 function rollSurges(s: Settings, wild: boolean, offset: () => number, pick: Pick) {
   if (fallsLook(s) !== 'Surge' && fallsLook(s) !== 'Kinds') return
   if (wild) s.surgeKind = pick(surgeKinds)
@@ -1022,11 +1037,14 @@ function colorize(s: Settings, hue: number, strength: number, pick: Pick) {
 // Suppress unrelated competing full-screen effects. Re-scale the most
 // sensitive dials using the same shaped draw, so tilt and strength still work.
 function wildMix(s: Settings, offset: () => number, pick: Pick, random: () => number) {
-  const between = (a: number, b: number) => a + (b - a) * range(0.5 + offset() / 2, 0, 1)
+  const unit = () => range(0.5 + offset() / 2, 0, 1)
+  const between = (a: number, b: number) => a + (b - a) * unit()
   for (const key of shuffleDials) {
     const [, lo, hi] = controls[key]
-    const logarithmic = key === 'viscosity' || key === 'density'
-    s[key] = snap(key, logarithmic ? lo * (hi / lo) ** between(0, 1) : between(lo, hi))
+    const u = unit()
+    // Keep this draw even when a control stays off so later dials still get the same values.
+    if (s[key] === 0 && offAtZero.has(key)) continue
+    s[key] = snap(key, ratioDials.has(key) ? lo * (hi / lo) ** u : lo + (hi - lo) * u)
   }
   Object.assign(s, palette(s.theme))
   s.iso = pick([50, 100, 200, 400, 800])
@@ -1121,11 +1139,17 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   const pick: Pick = (values) => values[Math.floor(random() * values.length)]!
   const recipe = wild || remix ? 'Any scene' : (options.recipe ?? 'Any scene')
   const style: Style = recipes[recipe]
-  const candidates = presets.flatMap(({ name }, i) =>
-    !style.groups.length || style.groups.includes(category(name)) ? [i] : [],
-  )
-  const index = remix && presets[options.currentIndex ?? -1] ? options.currentIndex! : pick(candidates)
-  const s = structuredClone(remix ? current : preset(index))
+  const draw = () => style.groups.length
+    ? pick(presets.flatMap(({ name }, i) => style.groups.includes(category(name)) ? [i] : []))
+    : Math.floor(random() * presets.length)
+  const index = remix && presets[options.currentIndex ?? -1] ? options.currentIndex! : draw()
+  const s = remix ? copyValues(current) : preset(index)
+  // Both paths already own their scalar settings. Isolate nested routes, macros and clocks.
+  function copy<K extends keyof Settings>(key: K, from: Settings) {
+    const value = from[key]
+    s[key] = typeof value === 'object' ? structuredClone(value) : value
+  }
+  for (const key of nested) copy(key, s)
   const offset = () => {
     const u = random() * 2 - 1
     return (Math.sign(u) * Math.abs(u) ** shape + tilt) * strength
@@ -1159,9 +1183,9 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (motion === 'Scene' && wild) motion = pick(['Drift', 'Pulse', 'Off'])
   if (motion === 'Scene' && recipe === 'Neon rhythm' && strength > 0) motion = 'Pulse'
   animate(s, motion, pick, strength)
+  if (wild || strength > 0) rollSurges(s, wild, offset, pick)
   const sound = options.includeAudio ? pick(style.sounds) : undefined
   if (sound) Object.assign(s, audioPresets[sound])
-  if (wild || strength > 0) rollSurges(s, wild, offset, pick)
 
   // Apply locks last so a lock, sound or display change never consumes an
   // extra random number or alters the roll for any other group.
@@ -1169,10 +1193,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (!wild || !options.includeDisplay) for (const key of display) keep.add(key)
   if (!options.includeAudio) for (const key of audio) keep.add(key)
   for (const group of options.locks ?? []) for (const key of lockGroups[group]) keep.add(key)
-  for (const key of keep) {
-    const value = current[key]
-    Object.assign(s, { [key]: typeof value === 'object' ? structuredClone(value) : value })
-  }
+  for (const key of keep) copy(key, current)
   if (sound && motion === 'Pulse') s.audioTempo = snap('audioTempo', s.tempo)
   if (!keep.has('routes') && !(remix && motion === 'Scene' && !options.locks?.length)) {
     // Never add a microphone feed or modulation to a protected destination.
