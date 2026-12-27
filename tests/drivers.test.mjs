@@ -999,6 +999,23 @@ test('a master volume drag keeps Agate playing through a manual transition', () 
   }
 })
 
+test('Master edits during both halves of an automatic fade keep the incoming Agate pattern', () => {
+  const tour = stops('Fade', { audioLevel: 60, audioEuclid: 0 })
+  tour.cues[1].settings.audioEuclid = 68
+  const app = start(tour)
+  app.lab.audio.enabled = true
+  app.run(4.5)
+  assert.equal(app.shell.track.arriving, false)
+  app.tune({ audioLevel: 28 })
+  app.run(2)
+  assert.equal(app.shell.track.arriving, true)
+  assert.equal(app.base.audioEuclid, 68)
+  app.tune({ audioLevel: 12 })
+  app.run(3.5)
+  assert.deepEqual([app.shell.tour.position, app.shell.track.active, app.base.audioEuclid, app.base.audioLevel],
+    [1, false, 68, 12])
+})
+
 test('an edit still ends a morph between two scenes, and a new clock still ends a tour', () => {
   const app = start()
   app.shell.morphTo(1)

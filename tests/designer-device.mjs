@@ -471,6 +471,26 @@ export async function checkDesigner(page) {
     await page.mouse.move(rx + 58, ry - 16)
     await page.mouse.up()
     assert.equal(await writes(), afterCut, 'a pin cannot write to an identical plan in a new visit')
+    // The default layout has no stored plan. Its interrupted touch must
+    // never replace a complete custom bank with that empty encoding.
+    await host.evaluate(el => { el.scene = {}; el.settings = { ...el.settings, lipPlan: '' } })
+    await rock.scrollIntoViewIfNeeded()
+    const [tx, ty] = await center(rock)
+    const client = await page.context().newCDPSession(page)
+    const touch = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
+    try {
+      await touch('touchStart', { x: tx, y: ty })
+      await touch('touchMove', { x: tx + 16, y: ty - 12 })
+      assert.ok(await read('lipPlan'))
+      assert.notEqual(await read('lipPlan'), moved)
+      await host.evaluate((el, lipPlan) => { el.scene = {}; el.settings = { ...el.settings, lipPlan } }, moved)
+      const received = await writes()
+      await touch('touchCancel')
+      assert.equal(await read('lipPlan'), moved)
+      assert.equal(await writes(), received)
+    } finally {
+      await client.detach()
+    }
     // A retained thumb and its repeated key belong to the selected rock.
     const rockPicker = control('combobox', 'Selected rock')
     const heightInput = control('slider', 'Height')

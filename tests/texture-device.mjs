@@ -76,12 +76,26 @@ export async function checkTextureDevice(page) {
     assert.equal(await read('textureScale'), .95)
     assert.equal(await read('relief'), 1.01)
     await profile.press('Home')
+    await host.evaluate(el => {
+      const peer = document.createElement('instrument-view')
+      Object.assign(peer, { id: 'texture-peer', app: el.app, base: el.base, settings: el.settings,
+        standalone: true, playing: false, owner: el.owner })
+      peer.style.cssText = 'display:block;position:fixed;top:0;right:0;width:420px;max-height:100dvh;overflow:auto'
+      peer.addEventListener('tune', ({ detail }) => el.dispatchEvent(new CustomEvent('tune', { detail })))
+      el.sync = () => { peer.base = peer.settings = el.base }
+      el.addEventListener('tune', el.sync)
+      document.body.append(peer)
+    })
+    const peer = page.locator('#texture-peer')
     await page.mouse.move(x, y)
     await page.mouse.down()
-    await host.evaluate(el => { el.base = el.settings = { ...el.base, relief: 1.5 } })
+    await peer.getByRole('slider', { name: 'Surface relief', exact: true }).press('ArrowRight')
+    assert.equal(await read('relief'), 1.01)
     await page.mouse.move(x + .1 * pad.width, y)
     assert.deepEqual(await host.evaluate(el => el.events.at(-1)), ['tune', { textureScale: 1.3 }])
-    assert.equal(await read('relief'), 1.5, 'a horizontal gesture preserves a simultaneous relief edit')
+    assert.deepEqual(await peer.evaluate(el => [el.base.textureScale, el.base.relief]), [1.3, 1.01])
+    await host.evaluate(el => { el.removeEventListener('tune', el.sync); delete el.sync })
+    await peer.evaluate(el => el.remove())
     const beforeCut = await state()
     await host.evaluate(el => { el.owner = {} })
     await page.mouse.move(x - .15 * pad.width, y + .1 * pad.height)
@@ -95,6 +109,14 @@ export async function checkTextureDevice(page) {
     await page.keyboard.up('ArrowRight')
     assert.equal(await state(), beforeRepeat, 'an auto-repeating key cannot edit another visit')
     await profile.press('Home')
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y - .1 * pad.height)
+    assert.ok(await read('relief') > 1)
+    assert.deepEqual(await host.evaluate(el => Object.keys(el.events.at(-1)[1])), ['relief'])
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.deepEqual([await read('textureScale'), await read('relief')], [1, 1])
     // A second pointer cannot cancel a drag. Escape gives back just the
     // axis the first pointer still owns.
     await page.mouse.move(x, y)

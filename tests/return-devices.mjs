@@ -179,11 +179,18 @@ export async function checkReturnDevices(page) {
     await readout('Root pitch 220 Hz · A3')
     const heard = panel.locator('clock-studio output[aria-label="Effective root"]')
     assert.equal(await heard.count(), 0)
-    await panel.evaluate(el => { el.firstElementChild.settings = { ...el.settings, audioMood: 1 } })
-    await readout('Root pitch 220 Hz · A3')
-    assert.match(await heard.innerText(), /Bright root · B3 · 246\.94 Hz/)
+    const clock = panel.locator('clock-studio')
+    await clock.evaluate(el => { el.base = el.settings = { ...el.settings, audioRoot: 110 } })
+    await readout('Root pitch 110 Hz · A2')
+    assert.equal(await heard.count(), 0)
+    for (const [root, name, effective] of [[110, 'A2', 'B2 · 123.47 Hz'], [220, 'A3', 'B3 · 246.94 Hz']]) {
+      await clock.evaluate((el, audioRoot) => { el.settings = { ...el.base, audioRoot, audioMood: 1 } }, root)
+      await readout('Root pitch ' + root + ' Hz · ' + name)
+      assert.equal(await heard.textContent(), 'Bright root · ' + effective)
+      assert.equal(await clock.locator('flow-slider').last().evaluate(dial => dial.value), 110)
+    }
     assert.deepEqual(await last(), { audioRoot: 220 })
-    await panel.evaluate(el => { el.firstElementChild.settings = el.settings })
+    await clock.evaluate(el => { el.base = undefined; el.settings = el.parentElement.settings })
     await toggleSidechain(role('button', 'Sidechain · Swing'))
     await role('button', 'Pin Audio tempo').click()
     assert.deepEqual(await panel.evaluate(el => el.commands.slice(-2)), [

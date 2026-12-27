@@ -38,7 +38,8 @@ import './reverb-device'
 import './echo-device'
 import './converter-device'
 import './limiter-device'
-import { MixStrip, copyParkedLevels } from './mix-strip'
+import { copyParkedLevels } from '../sim/arrival'
+import { MixStrip } from './mix-strip'
 import './rack-device'
 import './device-power'
 import rackStyles from './styles/app-rack.css'
@@ -207,7 +208,7 @@ export class SoundMixer extends AudioPanel {
       this.undoVisit = this.scene
       this.pendingUndo = this.restore = undefined
     } else if (this.base ? changed.has('base') : changed.has('settings')) {
-      if (this.base) copyParkedLevels(changed.get('base'), this.base)
+      if (this.base) copyParkedLevels(changed.get('base'), this.base, this.scene)
       const now = this.base ?? this.settings
       if (this.pendingUndo) {
         const { base, patch } = this.pendingUndo

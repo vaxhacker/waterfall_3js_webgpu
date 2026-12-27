@@ -8,7 +8,7 @@
  */
 import measured from './arrival-levels.json'
 import { automated } from './macros'
-import { busGain, mixerBuses, mixKey } from './mixer'
+import { busGain, mixerBuses, mixKey, type Strip } from './mixer'
 import type { Settings } from './settings'
 
 export type Source = (typeof mixerBuses)[number]['sources'][number]
@@ -63,10 +63,49 @@ export function arrival(s: Settings, key: Source, sound = '') {
 class Levels {
   readonly given = new Map<Source, Set<number>>()
   readonly taken = new Map<Source, number>()
+  readonly parked = new WeakMap<Settings, Map<Strip, Partial<Settings>>>()
   coming: Source | undefined
 }
 const visits = new WeakMap<object, Levels>()
 const preview = {}
+
+function historyFor(owner: object) {
+  let history = visits.get(owner)
+  if (!history) {
+    history = new Levels()
+    visits.set(owner, history)
+  }
+  return history
+}
+
+/** Mixer, standalone channels and inline strips share explicit power
+ * changes for this visit only. Two visits can reuse the exact same frame.
+ * A normal level edit that happens to reach zero never parks a source. */
+export function sourcePower(base: Settings, strip: Strip, enabled: boolean, owner: object = preview): Partial<Settings> {
+  const { parked } = historyFor(owner)
+  const { sources } = strip
+  if (enabled) return parked.get(base)?.get(strip) ?? arrive(base, sources[0], '', {}, true, owner)
+  if (sources.some(key => base[key] > 0)) {
+    const bank = parked.get(base) ?? new Map<Strip, Partial<Settings>>()
+    bank.set(strip, Object.fromEntries(sources.map(key => [key, base[key]])))
+    parked.set(base, bank)
+  }
+  return Object.fromEntries(sources.map(key => [key, 0]))
+}
+
+/** Follow immutable edits even when a linked window skips drawing them.
+ * A level raised by another editor ends the power-off interval. */
+export function copyParkedLevels(before: Settings | undefined, after: Settings, owner: object = preview) {
+  const parked = visits.get(owner)?.parked
+  if (!before || !parked || parked.has(after)) return
+  const bank = parked.get(before)
+  if (!bank) return
+  const quiet = new Map<Strip, Partial<Settings>>()
+  for (const [strip, levels] of bank) {
+    if (!strip.sources.some(key => after[key] > 0)) quiet.set(strip, levels)
+  }
+  if (quiet.size) parked.set(after, quiet)
+}
 
 /** Undo can rebuild the same loaded scene under a new token. */
 export function carryArrivals(before: object, after: object) {
@@ -80,14 +119,13 @@ export const silent = (s: Settings, key: Source) => !s[key] && !automated(s, key
 /** A ready-made sound, with its level if the instrument was silent or still has
  * the one it came in with. A level that a scene or a hand has set stays. */
 export function arrive(s: Settings, key: Source, sound: string, patch: Partial<Settings>, wake = silent(s, key), owner: object = preview): Partial<Settings> {
-  const history = visits.get(owner) ?? new Levels()
+  const history = historyFor(owner)
   const { given, taken } = history
   if (!wake && (automated(s, key) || !given.get(key)?.has(s[key]) || taken.get(key) === s[key])) return patch
   const level = arrival(s, key, sound)
   given.set(key, (given.get(key) ?? new Set()).add(level))
   taken.delete(key)
   history.coming = key
-  visits.set(owner, history)
   return { ...patch, [key]: level }
 }
 /** An edit that sets one of these levels to something else makes it that hand's own. */

@@ -193,17 +193,30 @@ export async function checkDroplets(page, browser, bundle) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
     await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2)
-    assert.ok(await read('dropBend') > 13)
-    await host.evaluate(el => { el.scene = {} })
+    const parked = await read('dropBend')
+    assert.ok(parked > 13)
+    await host.evaluate(el => {
+      el.parked = el.settings
+      el.scene = {}
+      el.settings = { ...el.settings, dropBend: 6, routes: { ...el.settings.routes, dropBend: 1 } }
+      el.live = { ...el.settings, dropBend: 55 }
+    })
     const afterCut = await writes()
+    await host.evaluate(el => { el.live = { ...el.settings, dropBend: 46 } })
     await page.keyboard.press('Escape')
     await page.mouse.up()
     assert.equal(await writes(), afterCut, 'no loupe rollback after changing scene')
+    assert.deepEqual(await host.evaluate(el => [el.parked.dropBend, el.settings.dropBend, el.live.dropBend]), [parked, 6, 46])
     assert.equal(await bed.getAttribute('data-manual-hold'), null)
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
     await page.mouse.move(box.x + box.width / 2 - 12, box.y + box.height / 2)
-    await host.evaluate(el => { el.settings = { ...el.settings, dropBend: -32 } })
+    assert.equal(await read('dropBend'), -9, 'a fresh drag starts from the stored bend')
+    await host.evaluate(el => {
+      el.live = undefined
+      el.settings = { ...el.settings, dropBend: -32, routes: el.parked.routes }
+      delete el.parked
+    })
     // The first movement after an outside edit starts at that new value.
     await page.mouse.move(box.x + box.width / 2 - 4, box.y + box.height / 2)
     assert.equal(await read('dropBend'), -22)

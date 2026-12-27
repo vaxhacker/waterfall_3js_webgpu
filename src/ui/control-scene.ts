@@ -45,6 +45,7 @@ export class ControlScene {
       if (this.controls.delete(control) && control.scene === this.visit) control.scene = undefined
     }
   }
+  get current() { return this.visit }
   load(visit: object | undefined) {
     if (this.visit === visit) return
     const previous = this.visit

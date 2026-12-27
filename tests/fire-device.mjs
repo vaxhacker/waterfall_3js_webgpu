@@ -216,7 +216,7 @@ export async function checkFire(page) {
       const flame = el.shadowRoot.getElementById('audioFlame')
       const timber = el.shadowRoot.getElementById('audioTimber')
       const point = (target, type, pointerId) => target.dispatchEvent(new PointerEvent(type,
-        { composed: true, bubbles: true, isPrimary: true, pointerId }))
+        { composed: true, bubbles: true, isPrimary: true, pointerId, pointerType: pointerId === 12 ? 'pen' : 'mouse' }))
       point(flame, 'pointerdown', 12)
       el.scene = {}
       await el.updateComplete
@@ -225,10 +225,20 @@ export async function checkFire(page) {
       flame.value = '77'
       flame.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
       point(flame, 'pointerup', 12)
+      // Some native ranges also deliver a final input after the release.
+      for (const type of ['input', 'change']) {
+        flame.value = '78'
+        flame.dispatchEvent(new Event(type, { bubbles: true, composed: true }))
+      }
+      const held = timber.hasAttribute('data-manual-hold')
+      timber.value = '54'
+      timber.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
       point(timber, 'pointerup', 13)
-      return [el.writes.length - count, flame.valueAsNumber, el.settings.audioFlame]
+      return [el.writes.slice(count), flame.valueAsNumber, el.settings.audioFlame, el.settings.audioTimber,
+        held, timber.hasAttribute('data-manual-hold')]
     })
-    assert.deepEqual(delayed, [0, 0, 0])
+    assert.deepEqual(delayed, [[{ audioTimber: 54 }], 0, 0, 54, true, false])
+    await dial('Timber pops').press('Home')
     const authored = await host.evaluate(async el => {
       const original = el.settings
       el.base = { ...original, audioFlame: 33, routes: { audioFlame: 3 } }

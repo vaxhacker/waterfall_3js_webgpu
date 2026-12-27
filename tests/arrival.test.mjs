@@ -13,11 +13,32 @@ const { outputFiles } = await bundle(`
   export { defaults, preset, presets } from './src/sim/settings'
   export { bank, readySounds } from './build/ready-sounds.mjs'
 `)
-const { applyPatch, arrival, arrive, bank, carryArrivals, defaults, forgetArrivals, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
+const { applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, sourcePower, defaults, forgetArrivals, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
   readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const measured = JSON.parse(await readFile('src/sim/arrival-levels.json', 'utf8'))
 const loudness = (key, name, level) => measured[key][name] + 20 * Math.log10(level / 100)
 const stripOf = (key) => mixerBuses.find(({ sources }) => sources.includes(key)).id
+
+test('multi-source power follows one visit through unrelated edits and never leaks an identical frame', () => {
+  const a = {}, b = {}, resumed = {}
+  const falls = mixerBuses.find(strip => strip.id === 'Falls')
+  const loud = { ...defaults, audioRoar: 53, audioSpray: 29, audioDrops: 31 }
+  const quiet = { ...loud, ...sourcePower(loud, falls, false, a) }
+  copyParkedLevels(loud, quiet, a)
+  const moved = { ...quiet, mist: 11 }
+  copyParkedLevels(quiet, moved, a)
+  const levels = { audioRoar: 53, audioSpray: 29, audioDrops: 31 }
+  assert.deepEqual(sourcePower(moved, falls, true, a), levels)
+  assert.equal(sourcePower(moved, falls, true, b).audioSpray, undefined)
+  carryArrivals(a, resumed)
+  assert.deepEqual(sourcePower(moved, falls, true, resumed), levels)
+
+  const manual = { ...moved, audioDrops: 4 }
+  copyParkedLevels(moved, manual, resumed)
+  const zero = { ...manual, audioDrops: 0 }
+  copyParkedLevels(manual, zero, resumed)
+  assert.equal(sourcePower(zero, falls, true, resumed).audioDrops, undefined)
+})
 
 test('every source and every ready-made sound has been measured', () => {
   assert.deepEqual(Object.keys(measured).sort(), [...new Set(bank.map(({ key }) => key))].sort())

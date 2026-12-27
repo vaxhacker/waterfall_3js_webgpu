@@ -146,10 +146,19 @@ export async function checkInfinityLook(page) {
     await page.mouse.move(scope.x + scope.width * .25, y0)
     await page.mouse.down()
     await host.evaluate(el => { el.scene = {}; el.settings = { ...el.settings, audioInfinityStart: 2 } })
+    const atCut = await host.evaluate(el => el.edits)
     await page.mouse.move(scope.x + scope.width * .5, y0)
+    await start.evaluate(input => window.addEventListener('pointerup', () => {
+      for (const type of ['input', 'change']) {
+        input.value = '16'
+        input.dispatchEvent(new Event(type, { bubbles: true, composed: true }))
+      }
+    }, { once: true, capture: true }))
     await page.mouse.up()
     assert.equal(await start.inputValue(), '2')
-    assert.equal(await host.evaluate(el => el.settings.audioInfinityStart), 2)
+    assert.deepEqual(await host.evaluate(el => [el.settings.audioInfinityStart, el.edits]), [2, atCut])
+    await start.press('ArrowRight')
+    assert.deepEqual(await host.evaluate(el => [el.settings.audioInfinityStart, el.edits]), [3, atCut + 1])
     await start.click({position:{x: scope.width * .625, y: 40}})
     assert.equal(await start.inputValue(), '20')
     await start.dblclick()
