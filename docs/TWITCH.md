@@ -18,6 +18,8 @@ The stream carries the simulator’s stereo mix. It leaves out the microphone an
 
 With ON AIR open or live, **hold the speaker button** or focus it and press **↓**. **Link stream volume** is on by default. Turn it off to get separate **Speakers** and **Stream** faders. The stream starts at the current speaker level, or zero if muted. You can drag either fader, use the arrow keys or click a percentage to type an exact level.
 
+You can also hold the speaker button and slide up or down. Lift your finger and hold again to adjust from the new level, even at 0%. With separate faders, this gesture changes only **Speakers**.
+
 - While live and unlinked, tap the speaker to mute local playback and keep sending sound. Raising **Stream** from zero can start the waterfall with your speakers still muted. Switch away from microphone input first.
 - **Mute stream** silences viewers only. It stays set when you link the faders again. The sound checkbox in ON AIR controls the same switch.
 - Linking again follows the speakers, including a local mute. The mixer’s master power controls both outputs. Recordings use the speaker mix.

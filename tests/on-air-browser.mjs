@@ -467,6 +467,18 @@ async function waterfallSound() {
     await exact.press('Enter')
     assert.equal(await stream.inputValue(), '61')
     assert.equal(await master.inputValue(), '55')
+    // Hold the button again with the two faders still open. Sliding
+    // over the panel can only turn down the local speakers.
+    const boxButton = await button.boundingBox()
+    await button.hover()
+    await page.mouse.down()
+    await page.locator('button[data-holding]').waitFor({ state: 'detached' })
+    await page.mouse.move(boxButton.x + boxButton.width / 2, boxButton.y + boxButton.height / 2 + 30)
+    await page.mouse.up()
+    const lowered = Number(await master.inputValue())
+    assert.ok(lowered > 0 && lowered < 55, String(lowered))
+    assert.equal(await stream.inputValue(), '61')
+    await listen(true, true)
     await master.press('Home')
     const localOff = await listen(false, true)
     await master.press('End')
