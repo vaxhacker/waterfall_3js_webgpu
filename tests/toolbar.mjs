@@ -102,6 +102,32 @@ async function showWindows(fixture, page) {
   })
 }
 
+// The fixture has no GPU. Set the two compositor flags directly so we
+// can check the CSS for a single open window as well as an overlap.
+const windowTitles = bench(async (fixture, page) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await fixture.evaluate(async el => {
+    await el.showStudio('mixer')
+    el.shadowRoot.querySelector('studio-glass').setAttribute('active', '')
+  })
+  const mixer = fixture.locator('studio-window#mixer')
+  const bar = mixer.locator('section.glass > header').first()
+  const color = () => bar.evaluate(el => getComputedStyle(el).backgroundColor)
+  const glass = fixture.locator('studio-glass')
+  assert.ok(await bar.isVisible())
+  assert.match(await color(), /^rgb\(/, 'the toolbar must not show through a single phone title')
+  await glass.evaluate(el => el.setAttribute('layered', ''))
+  assert.match(await color(), /^rgb\(/, 'the title stays solid with another window underneath')
+  await mixer.evaluate(el => el.style.setProperty('--desk-bar', '#234567'))
+  assert.equal(await color(), 'rgb(35, 69, 103)', 'a desktop skin still sets its own title color')
+  await mixer.evaluate(el => el.style.removeProperty('--desk-bar'))
+  await glass.evaluate(el => el.removeAttribute('layered'))
+  await page.setViewportSize({ width: 844, height: 390 })
+  assert.match(await color(), /^rgb\(/, 'the title stays solid in landscape')
+  await page.setViewportSize({ width: 1420, height: 810 })
+  assert.equal(await color(), 'rgba(0, 0, 0, 0)', 'a single wide window keeps the scene visible')
+}, { hasTouch: true })
+
 const header = bench(async (fixture, page) => {
   const failures = []
   let shortest = Infinity
@@ -246,7 +272,9 @@ const tinselFit = bench(async (fixture, page) => {
 
 const { checkClickMapping, checkInputWindow } = await import('./input-window.mjs')
 const clickMapping = bench(checkClickMapping, { hasTouch:true })
-if (process.argv.includes('--sidechain')) {
+if (process.argv.includes('--window-titles')) {
+  await runParts({ alone: { windowTitles } })
+} else if (process.argv.includes('--sidechain')) {
   await runParts({alone:{clickMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
 } else {
   const { checkInstrumentMaster, checkStreamInstruments, checkStreamMeters, checkVolumePlayback } = await import('./volume-panel.mjs')
@@ -263,7 +291,7 @@ if (process.argv.includes('--sidechain')) {
     alone: { ...sharing.sound, ...playback },
     sideBySide: {
       ...(!toolsOnly && { ...appWindows, bindings, desktop, clickMapping, handoffs, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
-      launch, ...sharing.others, header, pullouts, toolFit, previews,
+      launch, ...sharing.others, header, windowTitles, pullouts, toolFit, previews,
     },
   })
 }
