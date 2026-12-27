@@ -26,3 +26,16 @@ export function startupRequests(page, url) {
     },
   }
 }
+
+// Playwright serializes this function into the page. If the main module or a
+// static import never loads, the inline retry notice is the only error source.
+export function startupOutcome({ document, boot } = window) {
+  const error = document.querySelector('cascade-lab')?.error
+  if (error) return { error: String(error) }
+  const cover = document.querySelector('launch-status[failure]')
+  if (cover) {
+    const notice = cover.querySelector('[role="alert"]')?.firstChild?.textContent?.trim()
+    return { error: cover.failure || notice || 'Application failed to load' }
+  }
+  return boot?.frames?.[3]?.done && boot.reveal ? { error: null } : false
+}

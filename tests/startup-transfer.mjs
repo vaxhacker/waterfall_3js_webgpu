@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
-import { startupRequests } from './startup-requests.mjs'
+import { startupOutcome, startupRequests } from './startup-requests.mjs'
 import { gzipSync } from 'node:zlib'
 import { launchChrome } from './launch-chrome.mjs'
 
@@ -171,12 +171,10 @@ export async function transferTest(root = 'dist', mbps = 24) {
       requests.length = 0
       networkIssues.reset()
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 })
-      await page.waitForFunction(
-        () =>
-          (window.boot.frames[3]?.done && window.boot.reveal) || document.querySelector('cascade-lab')?.error,
-        null,
-        { timeout: 180000 },
-      )
+      const result = await page.waitForFunction(startupOutcome, undefined, { timeout: 180000 })
+      const outcome = await result.jsonValue()
+      await result.dispose()
+      networkIssues.check(visit, outcome.error)
       const data = await page.evaluate(() => {
         const el = document.querySelector('cascade-lab')
         const at = (name) => Math.round(performance.getEntriesByName(name)[0]?.startTime ?? 0)
