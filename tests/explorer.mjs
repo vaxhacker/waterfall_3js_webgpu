@@ -60,7 +60,14 @@ const bundle = async () => (await build({
         el.floodMonitor=new Simulation();el.paused=true
         set(settings)
         el.edits=[]
-        el.addEventListener('tune',e=>{el.edits.push(e.detail);set(applyPatch(el.base,e.detail))})
+        el.addEventListener('tune',e=>{
+          el.edits.push(e.detail)
+          const next=applyPatch(el.base,e.detail)
+          // The parent renders after a tune. A new scene folder must remain
+          // selected when the inline editor is replaced by the saved row.
+          if(e.detail.explorerFolders)queueMicrotask(()=>set(next))
+          else set(next)
+        })
         el.addEventListener('map-lfo',({detail:{key,bit}})=>{
           el.edits.push(key)
           const routes={...el.base.routes},mask=(routes[key]??0)^bit
@@ -1305,6 +1312,7 @@ async function folderControls(page) {
   await name.fill('Subfolder')
   await name.press('Enter')
   const sub = x.locator('[data-id^="~shared › "][aria-level="3"]').filter({hasText:'Subfolder'}).first()
+  assert.equal(await x.evaluate(el=>el.current), await sub.getAttribute('data-id'))
   await sub.press('Delete')
   assert.equal((await state())[1].length,1)
   await target.press('Control+z')
