@@ -1,5 +1,6 @@
 import { observeSize } from './observe-size'
 import { html, LitElement, type PropertyValues } from 'lit'
+import type { Terrain } from '../sim/terrain'
 import type { CascadeTransit } from '../sim/cascade'
 import { riverFlow } from '../sim/discharge'
 import { evenTransit, fallsHalf, lip, poolFlow, wrinkleRates } from '../sim/pool-flow'
@@ -23,7 +24,7 @@ export const pictureGap = (frame: number, cost: number) => Math.min(150, Math.ma
 export class FlowWater extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, view: { attribute: false }, shore: { attribute: false }, running: { type: Boolean }, readTransit: { attribute: false }, failed: { state: true },
+    settings: { attribute: false }, view: { attribute: false }, shore: { attribute: false }, running: { type: Boolean }, readTerrain: { attribute: false }, readTransit: { attribute: false }, failed: { state: true },
   }
   /** What the water does now, after automation. */
   declare settings: Settings
@@ -31,6 +32,7 @@ export class FlowWater extends LitElement {
   /** Where land lies over the picture. */
   declare shore?: Shore
   declare running: boolean
+  declare readTerrain?: (() => Terrain | undefined) | undefined
   declare readTransit?: (() => CascadeTransit) | undefined
   declare private failed: boolean
   private readonly lines = new FlowLines()
@@ -114,7 +116,7 @@ export class FlowWater extends LitElement {
       if (!painter.ready) return false
       this.time += seconds
       wrinkleRates(s).forEach((rate, i) => { places[i]! += rate * seconds })
-      const flow = poolFlow(s, this.transit(s), this.time), from = flow.land(-.5), to = flow.land(.5)
+      const flow = poolFlow(s, this.transit(s), this.time, this.readTerrain?.()), from = flow.land(-.5), to = flow.land(.5)
       let step = seconds
       for (; step > .05; step -= .05) lines.drift(flow.velocity, .05)
       lines.trace(flow.velocity, view, box, step)

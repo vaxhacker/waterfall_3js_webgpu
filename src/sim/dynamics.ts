@@ -1,6 +1,7 @@
 import { sceneFrame } from './scene-frame'
 import { type DebrisFeed, nextPiece, releaseRate } from './debris'
 import { debrisLimit, debrisMaterials, type DebrisForm } from './debris-design'
+import { WaterBodies, waterSpace, steer } from './water-boundary'
 import { poolFlow, type PoolFlow } from './pool-flow'
 import { landedShare } from './boil-away'
 import { dropletRadius } from './drop-profile'
@@ -339,6 +340,7 @@ export class Simulation {
     if (floor) this.liftSpray(floor, p, start)
   }
   terrain?: Terrain
+  readonly waterBodies = new WaterBodies()
   floor: HardFloor | undefined
   syncFloor(s: Settings) {
     if (!s.hardFloor) {
@@ -460,6 +462,7 @@ export class Simulation {
 
   clear() {
     this.waterInput?.resetWater?.()
+    this.waterBodies.clear()
     this.bodies.length = this.impacts.length = 0
     this.debrisFeed.fraction = this.debrisFeed.sequence = 0
     this.floor = undefined
@@ -900,7 +903,18 @@ export class Simulation {
     const tide = poolStage(s, this.time)
     if (s.debrisRate) this.releaseDebris(s, tide)
     this.floodMemory.step(s, tide, STEP)
-    if (s.dyeEnabled) this.dye.advance(s, this.transit, this.time, STEP, this.terrain)
+    const { terrain: banks, waterBodies } = this
+    waterBodies.clear()
+    if (banks?.heights && !floor && waterSpace(s)) {
+      for (const b of this.bodies) {
+        if (b.kind === 'drop' || b.overBrink) continue
+        const half = halfHeight(b, s), offset = Math.abs(b.p.y - tide)
+        if (offset >= half) continue
+        const radius = b.radius * Math.sqrt(1 - (offset / half) ** 2)
+        waterBodies.disc(banks, b.p.x, b.p.z, radius)
+      }
+    }
+    if (s.dyeEnabled) this.dye.advance(s, this.transit, this.time, STEP, banks, waterBodies)
     const stone = this.skipSchedule.tick(STEP, s, this.terrain)
     if (stone) {
       const { x, z, heading, speed } = stone
@@ -1042,7 +1056,7 @@ export class Simulation {
             }
           } else if (material && !floor) {
             // Share the same impact jet, eddies and whirlpool as the map.
-            debrisCurrent ??= poolFlow(s, this.transit, this.time)
+            debrisCurrent ??= poolFlow(s, this.transit, this.time, this.terrain)
             const flow = debrisCurrent.velocity(p.x, p.z), response = 1 - Math.exp(-resistance)
             v.x += flow.vx * response
             v.z += flow.vz * response
@@ -1052,8 +1066,11 @@ export class Simulation {
               v.x += response * floor.sample(p.x, p.z, 2) / water
               v.z += response * floor.sample(p.x, p.z, 3) / water
             }
-            v.x += response * (vortex?.vx ?? 0)
-            v.z += response * ((vortex?.vz ?? 0) + (s.current * riverFlow(s) * landedShare(s) * (1 - s.freeze / 100)) / 10.5)
+            const vx = vortex?.vx ?? 0, vz = (vortex?.vz ?? 0) + (s.current * riverFlow(s) * landedShare(s) * (1 - s.freeze / 100)) / 10.5
+            // A body must never meet its own footprint.
+            const flow = banks?.heights && !wrapped && !floor ? steer(banks, p.x, p.z, tide, vx, vz) : { vx, vz }
+            v.x += response * flow.vx
+            v.z += response * flow.vz
           }
           if (material && s.debrisCatch) {
             // Look one radius ahead. Friction on the wet edge lets pieces

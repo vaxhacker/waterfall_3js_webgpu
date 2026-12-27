@@ -13,7 +13,7 @@ export const hydroApp = defineApp({
   element: 'hydro-studio',
   keys: hydroKeys,
   opaque: true,
-  needs: ['live', 'running', 'readTransit', 'scene'],
+  needs: ['live', 'running', 'readTransit', 'readTerrain', 'scene'],
   active: (s) => (s.whirlSpeed && !stillPool(s) ? 'Whirlpool' : ''),
   words:
     'hydrodynamics current stream flow field streamlines whirlpool whirl vortex eddy eddies maelstrom drain swirl spiral funnel circulation turbulence tide chart',

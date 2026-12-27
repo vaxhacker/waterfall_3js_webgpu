@@ -1,3 +1,4 @@
+import { closedAt } from './water-boundary'
 import { landedShare } from './boil-away'
 import { worksRunning } from './headworks-design'
 import { transportWeight } from './transit-tube'
@@ -90,7 +91,7 @@ export class HardFloor {
           + 0.21 * Math.cos(1.71 * x - 0.93 * z)
         this.hollows[k] = -0.01 * hollow
         this.cells[k * 4] = this.relief * this.hollows[k]! + (this.grains?.[2 * k] ?? 0)
-        this.wall[k] = Number((terrain?.at(x, z) ?? 0) > 0)
+        this.wall[k] = Number(!!terrain && closedAt(terrain, x, z, 0))
         if (this.wall[k]) this.cells.fill(0, k * 4 + 1, k * 4 + 4)
       }
     }

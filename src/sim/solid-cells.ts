@@ -1,3 +1,4 @@
+import { coverWater, waterMaterial, waterSpans } from './water-boundary'
 import { fixedObstacle, POOL, type Terrain } from './terrain'
 
 /** Metres over the ground: past a low step, and up to the antlers of a large stag. */
@@ -12,14 +13,22 @@ const waist = .5
 export function solidCells(terrain: Terrain, vertices: Float32Array, count: number) {
   const { heights, spacing } = terrain, cells = new Uint8Array(heights.length), walls = new Int16Array(heights.length)
   const across = spacing * Math.sqrt(heights.length)
-  let any = false
+  let any = false, structural = false
+  // Reuse the exact samples of the collision pass, including sub-cell
+  // uprights. Unlike the walking mask, keep both ends of every column.
+  let spans: Float32Array<ArrayBuffer> | undefined
   const mark = (cell: number, y: number) => {
+    if (structural && cell >= 0) {
+      spans ??= waterSpans()
+      coverWater(spans, cell, y, y)
+    }
     const up = cell < 0 ? 0 : y - heights[cell]!
     if (up > low && up < high) { cells[cell] = 1; any = true }
   }
   for (let i = 0; i < 8 * count; i += 24) {
     const material = vertices[i + 6]!
     if (!fixedObstacle(material)) continue
+    structural = waterMaterial(material) === 'solid'
     const ax = vertices[i]!, ay = vertices[i + 1]!, az = vertices[i + 2]!
     const ux = vertices[i + 8]! - ax, uy = vertices[i + 9]! - ay, uz = vertices[i + 10]! - az
     const vx = vertices[i + 16]! - ax, vy = vertices[i + 17]! - ay, vz = vertices[i + 18]! - az
@@ -48,6 +57,7 @@ export function solidCells(terrain: Terrain, vertices: Float32Array, count: numb
       if (cell >= 0 && y > heights[cell]! + waist) walls[cell]! += way
     }
   }
+  terrain.spans = spans
   if (!any) return
   for (const [cell, faces] of walls.entries()) if (faces > 0) cells[cell] = 1
   return cells

@@ -6,6 +6,8 @@ import { dyeCurrent, type DyeCurrent, type DyeLanding } from './dye-current'
 import { airTime, fallTime, LIP } from './nappe'
 import { draftFrame } from './frames'
 import type { Settings } from './settings'
+import { poolStage } from './ripples'
+import { closedAt, waterSpace, type WaterBodies } from './water-boundary'
 import type { Terrain } from './terrain'
 
 // Ordered sections through three material lines. Keep x in bank fractions,
@@ -37,7 +39,7 @@ export function dyeSource(s: Settings, x: number, z: number) {
   return { dyeStation: Math.min(100, (100 * hit.d) / s.riverLength), dyeAcross: 100 * hit.u }
 }
 
-function drift(p: DyePoint, s: Settings, water: DyeCurrent, dt: number, bed?: Terrain) {
+function drift(p: DyePoint, s: Settings, water: DyeCurrent, dt: number, level: number, bed?: Terrain, bodies?: WaterBodies) {
   const { vx, vz } = water.velocity(p.x, p.z)
   const x = p.x + dt * vx,
     z = p.z + dt * vz
@@ -47,9 +49,9 @@ function drift(p: DyePoint, s: Settings, water: DyeCurrent, dt: number, bed?: Te
   }
   // Slide along solid cells at the shore. Keep the old point if both
   // components meet dry land. The rendered bank provides the final clip.
-  if (bed && bed.at(x, z) > 0) {
-    if (bed.at(x, p.z) <= 0) p.x = f(x)
-    else if (bed.at(p.x, z) <= 0) p.z = f(z)
+  if (bed && closedAt(bed, x, z, level, bodies)) {
+    if (!closedAt(bed, x, p.z, level, bodies)) p.x = f(x)
+    else if (!closedAt(bed, p.x, z, level, bodies)) p.z = f(z)
   } else {
     p.x = f(x)
     p.z = f(z)
@@ -186,11 +188,11 @@ export class DyeFlow {
     this.hit = 0
     return true
   }
-  advance(s: Settings, transit: CascadeTransit, time: number, dt: number, bed?: Terrain) {
+  advance(s: Settings, transit: CascadeTransit, time: number, dt: number, bed?: Terrain, bodies?: WaterBodies) {
     if (!this.started && s.dyeLead) this.prime(s, time - dt, bed, false, transit.coilLead(s))
-    this.step(s, transit, time, dt, bed)
+    this.step(s, transit, time, dt, bed, bodies)
   }
-  private step(s: Settings, transit: CascadeTransit, time: number, dt: number, bed?: Terrain) {
+  private step(s: Settings, transit: CascadeTransit, time: number, dt: number, bed?: Terrain, bodies?: WaterBodies) {
     this.hit = 0
     if (!s.dyeEnabled || !s.riverEnabled || s.dyeHold || s.freeze >= 100) return
     this.level = this.level < 0.0001 ? 0 : this.level * Math.exp(-dt / 0.135)
@@ -205,7 +207,8 @@ export class DyeFlow {
     this.pulse = (this.pulse + dt / s.dyeInterval) % 1
     if (!this.rows.length) return
 
-    const water = dyeCurrent(s, transit, time)
+    if (!waterSpace(s)) bed = undefined
+    const water = dyeCurrent(s, transit, time, s, bed, bodies), level = poolStage(s, time)
     this.landing = s.dyeCurls ? water.landing() : undefined
     const rate = s.fallDirection / airTime(s)
     // Dye goes up with the threads that boil away, the same ones in each row.
@@ -260,7 +263,7 @@ export class DyeFlow {
               p.z = f(next < 0 ? Math.min(0, stationVelocity(s, 0, p.x, speed, reach).advance) * (next / rate) : next)
             }
           }
-          if (p.stage === 1) drift(p, s, water, left, bed)
+          if (p.stage === 1) drift(p, s, water, left, level, bed, bodies)
           if (p.stage !== 2) wet = true
         }
       if (wet) {

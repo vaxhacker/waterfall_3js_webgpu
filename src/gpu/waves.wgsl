@@ -17,7 +17,7 @@ struct Step {
 @group(0) @binding(1) var<storage,read> src:array<vec4f>;
 @group(0) @binding(2) var<storage,read_write> dst:array<vec4f>;
 @group(0) @binding(3) var<storage,read> hits:array<vec4f>;
-@group(0) @binding(4) var<storage,read> bed:array<f32>;
+@group(0) @binding(4) var<storage,read> bed:array<u32>;
 struct FrameForcing {
   section:vec4f, // number of cords, roll, neck, footprint
   transfer:vec4f, // liquid share, pressure gain, flights of the beads after the last step and their rate
@@ -26,9 +26,39 @@ struct FrameForcing {
   strikes:array<vec4f,8>,
 }
 @group(0) @binding(5) var<uniform> frame:FrameForcing;
-fn ground(p:vec2i)->f32 {
-  let q=clamp((p*256+vec2i(i32(u.mesh.x)/2))/i32(u.mesh.x),vec2i(0),vec2i(255));
-  return bed[q.y*256+q.x];
+// waterBuffer in water-boundary.ts. Standalone grids may supply just
+// the first plane. Structures below or above the water leave it open.
+fn column(q:vec2i)->f32 {
+  let i=u32(q.y*256+q.x);
+  let base=bitcast<f32>(bed[i]);
+  if(arrayLength(&bed)<212992u){return base;}
+  let mask=bed[196608u+i/4u];
+  if(((mask>>((i%4u)*8u))&255u)!=0u){return u.forcing.w+1.;}
+  let low=bitcast<f32>(bed[65536u+i]);
+  let high=bitcast<f32>(bed[131072u+i]);
+  return select(base,max(base,high),low<=u.forcing.w);
+}
+fn terrainCell(p:vec2i)->vec2i {
+  return clamp((p*256+vec2i(i32(u.mesh.x)/2))/i32(u.mesh.x),vec2i(0),vec2i(255));
+}
+fn ground(p:vec2i)->f32 {return column(terrainCell(p));}
+fn wall(q:vec2i)->f32 {
+  if(any(q<vec2i(0))||any(q>vec2i(255))){return 0.;}
+  return select(0.,1.,column(q)>u.forcing.w);
+}
+// Evaluate on the terrain lattice, irrespective of wave quality.
+fn steer(p:vec2i,v:vec2f)->vec2f {
+  if(frame.world.x==2.||frame.world.x==4.){return v;}
+  let q=terrainCell(p);
+  let e=vec2i(1,0);
+  let s=vec2i(0,1);
+  let plus=vec2f(wall(q+e),wall(q+s));
+  let minus=vec2f(wall(q-e),wall(q-s));
+  let a=wall(q+e+s)-wall(q-e-s);
+  let b=wall(q-e+s)-wall(q+e-s);
+  let n=plus-minus+.5*vec2f(a-b,a+b);
+  let along=v-n*max(0.,dot(v,n))/max(1.,dot(n,n));
+  return along*(vec2f(1.)-select(minus,plus,along>vec2f(0.)));
 }
 fn address(p:vec2i)->vec2i {
   let n=i32(u.mesh.x);
@@ -64,13 +94,14 @@ fn foamMass(value:vec4f)->vec2f{
 fn upstream(p:vec2i,center:vec2f)->vec2f{
   let a=address(p);
   let value=src[a.y*i32(u.mesh.x)+a.x];
-  return select(foamMass(value),center,value.z<0.);
+  let closed=frame.world.x!=2.&&frame.world.x!=4.&&ground(a)>u.forcing.w;
+  return select(foamMass(value),center,value.z<0.||closed);
 }
 fn drift(p:vec2i,center:vec2f,coord:vec2f,q:vec2f,radius:f32,t:f32,flow:f32)->vec2f {
   if(u.hydraulics.y<=0.){return center;}
   let travel=foamCurrent(coord,q,t,flow,u.axis.xy,vec2f(radius,u.axis.z),
                          u.hydraulics.z,u.extent.z,u.vortex,u.surface.z,u.surface.w);
-  let cells=travel*(u.hydraulics.y*u.mesh.y*u.mesh.x/u.extent.x);
+  let cells=steer(p,travel)*(u.hydraulics.y*u.mesh.y*u.mesh.x/u.extent.x);
   // Give the center at least 5% of the weight even on the finest grid.
   let w=abs(cells)/max(1.,dot(abs(cells),vec2f(1./.95)));
   let dir=vec2i(sign(cells));

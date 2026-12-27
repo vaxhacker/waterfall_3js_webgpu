@@ -143,3 +143,14 @@ Worklet code runs on the audio thread in a separate scope. Include every helper 
 [`Sidechain`](../../src/sim/sidechain.ts) listens to one source at a time. Mic, Tab and File feed analysis only. Water uses physics contacts and an optional [waterfall pickup](../../src/sim/environmental-water.ts), so it works with sound off. Both paths scale the follower level by depth. [Modulation](../../src/sim/modulation.ts) reads `chain.value` on routes with bit `16` set. A route can also follow a frequency lane, a sensor in the scene or a score lane.
 
 To trace a silent response, start with [the detector tests](../../tests/sidechain.test.mjs). They cover input isolation, simulated contacts and signed routing.
+
+## Water and solid geometry
+
+The renderer and simulation share one [water boundary](../../src/sim/water-boundary.ts) per landscape. The terrain grid is 256 cells across. The back of the grid stays at −12 m as the pool grows. Test a position against the current water level, including tide and flood. The Klein bottle and Möbius strip have no shoreline.
+
+- Ground triangles and solid scans contribute to the bed. The cliff face records where the falling sheet can hit.
+- Put fixed structures in the solid triangle range before planting. The collision pass records an underside and crown at each sampled column. A pier blocks water while its deck leaves room underneath. The interval is an approximation for stacked surfaces in a single column. Channel templates and decorative triangles stay out. Use `waterMaterial` for exceptions.
+- The worker transfers the intervals along with the ground. Edited rocks and slides copy the land and keep those intervals. Each simulation has its own moving footprints. They are circles at the waterline for resolved bodies, cleared and rebuilt every tick. Drops and sub-cell particles contribute impulses instead. A body's drag samples the fixed banks so it never sticks to its own footprint.
+- Use `closedAt` for a point query and pass the active terrain to `poolFlow` for current. The current turns toward the open shoulder of an obstacle. The CPU and wave shader use the same eight neighbours and suppress motion into closed faces. The wave buffer holds the ground, two structure planes and a byte per moving cell. The first plane alone remains valid for a plain bed.
+
+Exercise both sides with `node --test tests/water-boundary.test.mjs`. With `CASCADE_DAWN` set the same test reads back the production wave solver.
