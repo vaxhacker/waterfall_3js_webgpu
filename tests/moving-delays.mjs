@@ -71,11 +71,18 @@ export async function checkMovingDelays(page) {
       // Bypassing both effects must reach the audible route during warmup.
       const bypass = { audioDottedBypass: 1, audioReverbBypass: 1 }
       const [, muted] = await render([[.88, room], [.96, room, bypass]], echo, 100, 260)
+      const resumed = []
+      for (const patch of [bypass, { audioDottedBypass: 1 }, { audioDottedMix: 0 }]) {
+        const [held] = await render([[.8, echo, patch], [.88, room, patch], [.94, room]], echo, 100)
+        const levels = Array.from({ length: 22 }, (_, i) => peak(held, 1 + i * .04, 1.04 + i * .04))
+        resumed.push({ patch, minimum: Math.min(...levels) })
+      }
       // Channel two stopped at 350 ms. Only a retained second repeat can arrive here.
-      return { crossings, bypass: peak(muted, 1.27, 1.39), tone: peak(moved[0], .95, 1.05), tail: peak(moved[1], 1.01, 1.10),
+      return { crossings, resumed, bypass: peak(muted, 1.27, 1.39), tone: peak(moved[0], .95, 1.05), tail: peak(moved[1], 1.01, 1.10),
         undo: error(undo), changed: error(moved), reverse: peak(reverse[0], .97, 1.09) }
     }, id)
     assert.ok(result.bypass < .001, JSON.stringify({ id, ...result }))
+    for (const edit of result.resumed) assert.ok(edit.minimum > .001, JSON.stringify({ id, ...edit }))
     for (const crossing of result.crossings) {
       assert.ok(crossing.minimum > .001 && (crossing.mix || crossing.tail > .01), JSON.stringify({ id, ...crossing }))
     }

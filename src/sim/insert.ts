@@ -58,7 +58,8 @@ function retainedDelays(path: Path, order: Order, restartRoom: boolean, restartE
   const kept: RackEffect[] = restartRoom ? ['BLKH0LE'] : ['Reverb', 'BLKH0LE']
   return path.colors.filter(({ name, delay, unit }) => {
     if (restartEcho && name === 'Dotted') return false
-    if (!delay || !unit.processing || !order.includes(name)) return false
+    if (!delay || !order.includes(name)) return false
+    if (!(name === 'Dotted' ? unit.running : unit.processing)) return false
     for (const other of kept) {
       const from = path.order.indexOf(other), to = order.indexOf(other)
       if (from >= 0 && to >= 0 && (from < path.order.indexOf(name)) !== (to < order.indexOf(name))) return false
@@ -175,7 +176,7 @@ export function createInsert(
       (order.indexOf(name) < order.indexOf('Reverb')) !==
       (active.order.indexOf(name) < active.order.indexOf('Reverb'))
     const moveEcho = ctx.currentTime > 0 && crossesRoom('Dotted') &&
-      active?.colors.some(stage => stage.name === 'Dotted' && stage.unit.processing)
+      active?.colors.some(stage => stage.name === 'Dotted' && stage.unit.running)
     const restartRoom = !!(crossesRoom('BLKH0LE') || moveEcho)
     // A dry room needs no history. Once wet, the echo may already contain
     // room output. Feeding that back into the room on each move amplifies

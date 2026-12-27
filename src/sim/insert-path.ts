@@ -228,11 +228,15 @@ export function insertPath(
     if (!frame || (!reverbOn && (frame.audioReverbBypass >= .5 || !frame.audioReverbMix))) return 0
     frame.audioTempo = s.audioTempo ?? 96
     const repeat = 45 / Math.max(24, frame.audioTempo)
+    // A bypassed replacement starts filling only when the listener
+    // brings the echo back. Cover the old line's brief retirement window.
+    const bypassed = (s[keys.audioDottedBypass] ?? 0) >= .5 || s[keys.audioDottedMix] === 0
+    const hold = bypassed ? Math.max(.22, repeat) : 0
     // Wait for the first outdoor reflection or the attack of a slow swell.
     const room = rooms[Math.round(frame.audioRoom)]
     const onset = room?.model === 'reverse' || room?.model === 'cloud'
       ? (room.seconds ?? 0) / 4 : (room?.taps?.[0] ?? 0) / 1000
-    return repeat + Math.max(...delayTimes(frame)) + frame.audioWander / 1000 + onset * frame.audioSize / 100
+    return hold + repeat + Math.max(...delayTimes(frame)) + frame.audioWander / 1000 + onset * frame.audioSize / 100
   }
 
   // Bypass ramps run in the processors themselves. A single deadline

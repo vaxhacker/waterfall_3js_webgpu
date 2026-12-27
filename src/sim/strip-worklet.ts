@@ -187,6 +187,8 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         sync()
       },
       get ready() { return ready },
+      // A brief bypass can leave a delay line running behind the dry wire.
+      get running() { return !!node },
       get processing() { return !!node && on },
       /** The latest readings. Each call asks the audio thread for the next. */
       read(): StripReading {
