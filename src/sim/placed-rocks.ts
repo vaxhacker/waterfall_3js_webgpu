@@ -51,7 +51,7 @@ export function readRocks(text: unknown): (Boulder | null)[] {
 
 export const rockSettings = settingGroup({
   lock: 'Falls & river',
-  texts: { rocks: ['', 'Boulders at the foot of the falls, up to eight. The water breaks on them when Rock spray is on.', readRocks] },
+  texts: { rocks: ['', 'Boulders at the foot of the falls, up to eight. Water breaks on their crowns even with Rock spray at zero.', readRocks] },
 })
 
 const shapes = ['Horseshoe', 'Victoria', 'Multnomah', 'Latourell']

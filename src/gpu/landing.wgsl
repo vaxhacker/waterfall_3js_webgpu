@@ -143,6 +143,28 @@ fn strikeOutlet(along:f32,seed:f32,strikes:array<vec4f,8>)->vec3f {
   if(seed<left+right){return pair.right;}
   return vec3f(0.);
 }
+// Outflow drives the local current as well as the vertical impulse.
+// Same compact radial kernel as WaterContacts.current, in metres.
+fn runoffCurrent(p:vec2f,roll:f32,jets:f32,strikes:array<vec4f,8>,land:array<vec4f,3>)->vec2f {
+  var v=vec2f(0.);
+  if(strikes[0].w<=0.&&land[0].w+land[1].w+land[2].w<=0.){return v;}
+  for(var i=0u;i<11u;i++){
+    var at=vec2f(0.);
+    var feed=0.;
+    if(i<8u){
+      at=strikes[i].xy;
+      feed=roll*strikes[i].z;
+    }else{
+      at=land[i-8u].xy;
+      feed=jets*sqrt(max(0.,land[i-8u].w));
+    }
+    if(feed<=0.){continue;}
+    let d=p-at;
+    let r=dot(d,d);
+    if(r<1.){v+=.34*(d+vec2f(0.,.14))*feed*(1.-r)*(1.-r)/(.14+r);}
+  }
+  return v;
+}
 // The same water again where it lands beyond that rock, with its gradient.
 fn strikePressure(p:vec2f,axis:vec4f,t:f32,strikes:array<vec4f,8>)->vec3f {
   if(strikes[0].w<=0.){return vec3f(0.);}

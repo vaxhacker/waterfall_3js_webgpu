@@ -108,6 +108,7 @@ import { hasBuildings, landParts } from '../sim/land-parts'
 import { BankLightmap } from './bank-lightmap'
 import type { Terrain } from '../sim/terrain'
 import { waterBuffer, waterCells } from '../sim/water-boundary'
+import { contactsFor } from '../sim/water-contacts'
 import { RockImpact } from '../sim/rock-impact'
 import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
 import { seatKey, seatRocks } from '../sim/rock-seat'
@@ -502,7 +503,8 @@ export class Renderer {
   private readonly sun = new Vector3()
   private readonly sunScreen = new Vector3()
   private readonly frameData = new Float32Array(frameRoom)
-  private readonly impact = new RockImpact()
+  private readonly dryJets = new RockImpact()
+  private impact = this.dryJets
   private rockSpray?: RockSpray
   private bodiesInWater = false
   /** Whether the falls of the last frame met rock. */
@@ -1119,7 +1121,7 @@ export class Renderer {
   /** What stands in the way of a scene's falls. Land that is still being built tells later. */
   private rockIn(s: Settings, falling: boolean): Rock {
     if (!canStrikeRock(s)) return 'clear'
-    if (s.rockSpray > 0 && rocksPlaced(s)) return 'parted'
+    if (rocksPlaced(s)) return 'parted'
     const here = this.matches(s), terrain = here ? this.terrain : landscapes.terrain(s)
     const strikes = terrain ? here && this.striking || strikesRock(s, terrain) : s.rockSpray > 0
     return falling && strikes ? 'struck' : 'clear'
@@ -2058,20 +2060,21 @@ export class Renderer {
       flights: transit[1]!, seconds: fallPace[0]! - metal.late, beads: transit[1]! - metal.behind,
       splash: fallPace[1]!, lip: transit[0]!, scene: camera.pictureTime,
     }, sim.transit.coilLead(s))
-    this.impact.update(s, this.terrain, sim.transit, transit[0]!)
-    const flowing = sim.transit.flowing(s, discharge) || this.impact.active, falls = flowing || s.freeze > 0 || s.riverEnabled
+    const level = poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime)
+    const runoffContacts = contactsFor(s, this.terrain, sim.transit, level, transit[0]!)
+    this.impact = runoffContacts?.sides ?? this.dryJets
+    const { impact } = this
+    const flowing = sim.transit.flowing(s, discharge) || impact.active, falls = flowing || s.freeze > 0 || s.riverEnabled
     if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
       this.rockSpray = new RockSpray(device)
       delete this.bindings
     }
-    // Boulders follow the pool. A scene without them keeps its contact.
-    const level = this.stones?.any ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
-    const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
+    const hits = !!runoffContacts && !!this.rockSpray?.update(s, this.terrain, sim.transit, level, runoffContacts.main)
     this.striking = hits
     const strikes = hits ? this.rockSpray!.strikes : noStrikes
     const photoreal = photographic(s), wanted = sheetLook(s), wantsStain = stainActive(s)
     // Rock breaks the sheet in use too, while the one it goes to is compiled.
-    const onPlaced = hits && !!this.stones?.any && s.rockSpray > 0, sheets = `${this.sheet} ${wanted} ${photoreal && mistActive(s)} ${wantsStain}`
+    const onPlaced = hits && !!this.stones?.any, sheets = `${this.sheet} ${wanted} ${photoreal && mistActive(s)} ${wantsStain}`
     const struck = shows('struck rock', hits && !onPlaced, sheets), parted = shows('placed rock', onPlaced, sheets)
     const rock = parted ? 'parted' : struck ? 'struck' : 'clear'
     // A sheet at 0 looks like the plainer ones, so the last one stays while another is compiled.
@@ -2098,7 +2101,7 @@ export class Renderer {
       this.device.queue.writeBuffer(this.bed, 12 * waterCells, sim.waterBodies.cells)
       this.bodiesInWater = sim.waterBodies.active
     }
-    grid.advance(cmd, sim, s, steps, this.impact.land, strikes, metal)
+    grid.advance(cmd, sim, s, steps, impact.land, strikes, metal)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
     if (!film) {
@@ -2834,8 +2837,8 @@ export class Renderer {
         sends,
         dyeUniforms(s, sim.dye, !!this.dyeAtlas),
         dividerUniforms(s),
-        this.impact.land,
-        this.impact.trace,
+        impact.land,
+        impact.trace,
         left?.runoff ?? sim.transit.runoff,
         strikes,
         hempUniforms(s),

@@ -1,3 +1,6 @@
+import { contactsFor } from './water-contacts'
+import { sideSprings } from './side-springs'
+import { shareOf } from './liquid-mix'
 import type { Terrain } from './terrain'
 import { poolStage } from './ripples'
 import { steer, waterSpace, type WaterBodies } from './water-boundary'
@@ -26,6 +29,8 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, {
   terrain?: Terrain, bodies?: WaterBodies) {
   const banks = terrain?.heights && waterSpace(s) ? terrain : undefined
   const level = banks ? poolStage(s, time) : 0
+  const contacts = banks && contactsFor(s, banks, transit, level)?.snapshot()
+  const jets = contacts ? sideSprings(s) * shareOf(s, 'Water') : 0
   const shape = designerUniforms(s)
   const [half, arc, broad, step, ax, az, depth, reach] = landingShape(s, shape)
   const q = riverFlow(s)
@@ -57,6 +62,8 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, {
     scale,
     /** Where new dye at u meets the pool, following the cord that carries it. */
     touch(u: number) {
+      const outlet = contacts?.outlet(u)
+      if (outlet) return outlet
       const at = this.land(u), away = syrupFoot(swing, u)
       return { x: at.x + away.x, z: at.z + away.z }
     },
@@ -95,6 +102,11 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number, {
         const force = foamFilm * Math.exp(.5 * (1 - rx * rx - rz * rz))
         vx -= force * (whirl.speed * rz + whirl.draw * rx)
         vz += force * (whirl.speed * rx - whirl.draw * rz)
+      }
+      if (contacts) {
+        const branch = contacts.current(px, pz, roll, jets)
+        vx += branch.vx
+        vz += branch.vz
       }
       return banks ? steer(banks, px, pz, level, scale * vx, scale * vz, bodies) : { vx: scale * vx, vz: scale * vz }
     },

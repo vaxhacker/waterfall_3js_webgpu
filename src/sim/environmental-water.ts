@@ -1,3 +1,6 @@
+import { contactsFor } from './water-contacts'
+import { poolStage } from './ripples'
+import { sideSprings } from './side-springs'
 import { liquidShare } from './boil-away'
 import { transportWeight } from './transit-tube'
 import { sheetWind } from './decompression'
@@ -259,7 +262,27 @@ export class WaterfallPickup extends WaterSignal {
       curtain += (feed * kinetic * square(pickup)) / 3
     }
     const falling = square(speed / 11.2) * density
-    const plunge = foot * falling * pressure * s.plunge
+    const contacts = sim.terrain && contactsFor(s, sim.terrain, sim.transit, poolStage(s, this.time))
+    let branches = 0
+    if (contacts) {
+      // Subtract the diverted fraction once and listen at the actual wet
+      // outlets. Stone dissipates part of the jet's kinetic energy.
+      const streams = contacts.strikes
+      if (streams?.[3]) {
+        let diverted = 0
+        for (let i = 0; i < streams.length; i += 4) {
+          const share = .85 * streams[i + 2]! / 8
+          diverted += share
+          branches += .62 * foot * share * square(pickupAt(s, streams[i]!, streams[i + 1]!))
+        }
+        pressure *= 1 - diverted
+      }
+      const side = contacts.sides.land
+      for (let i = 0; i < side.length; i += 4) {
+        branches += .58 * sideSprings(s) * side[i + 3]! * square(pickupAt(s, side[i]!, side[i + 1]!))
+      }
+    }
+    const plunge = (foot * pressure + branches) * falling * s.plunge
     const vortex = whirlField(s)
     const whirl = s.senseRadius
       ? whirlAt(s, vortex, s.senseX, s.senseZ)

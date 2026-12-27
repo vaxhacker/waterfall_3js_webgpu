@@ -101,7 +101,8 @@ fn drift(p:vec2i,center:vec2f,coord:vec2f,q:vec2f,radius:f32,t:f32,flow:f32)->ve
   if(u.hydraulics.y<=0.){return center;}
   let travel=foamCurrent(coord,q,t,flow,u.axis.xy,vec2f(radius,u.axis.z),
                          u.hydraulics.z,u.extent.z,u.vortex,u.surface.z,u.surface.w);
-  let cells=steer(p,travel)*(u.hydraulics.y*u.mesh.y*u.mesh.x/u.extent.x);
+  let branch=runoffCurrent(coord,sqrt(flow),u.jets.x,frame.strikes,u.rockLand);
+  let cells=steer(p,travel+branch)*(u.hydraulics.y*u.mesh.y*u.mesh.x/u.extent.x);
   // Give the center at least 5% of the weight even on the finest grid.
   let w=abs(cells)/max(1.,dot(abs(cells),vec2f(1./.95)));
   let dir=vec2i(sign(cells));

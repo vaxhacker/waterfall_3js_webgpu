@@ -157,7 +157,7 @@ test('the banks stop the water without rock spray, also under a river and the po
   }
   // Its falls touch rock only down in the foam.
   const { s, terrain } = water(m.presets[0].name)
-  assert.equal(strikesRock(s, terrain), false)
+  assert.equal(strikesRock(s, terrain), true)
   assert.equal(strikesRock({ ...s, rockSpray: 1 }, terrain), true)
 })
 
@@ -174,13 +174,16 @@ test('the lane beside a rock rises with it, and water in a dip does not climb th
   assert.ok(Array.from({ length: contactLanes }, (_, i) => contact.runs[4 * i + 2]).some((end) => end > 2))
 })
 
-test('a placed rock stays bare without rock spray', () => {
+test('a placed rock still intercepts and drains the same water with the spray off', () => {
   const { s, terrain, transit } = water('The Five-Second Rule')
   const contact = new RockContact()
   contact.update({ ...s, rockSpray: 0 }, terrain, transit(s.flow))
-  assert.ok(contact.placed.every((v) => v === 0))
+  const table = contact.placed.slice(), pressure = contact.strikes.slice()
+  assert.ok(table.some((v) => v !== 0))
+  assert.ok(pressure[3])
   contact.update(s, terrain, transit(s.flow))
-  assert.ok(contact.placed.some((v) => v !== 0))
+  assert.deepEqual(contact.placed, table)
+  assert.deepEqual(contact.strikes, pressure)
 })
 
 test('rock spray stays off where the falls cannot strike rock', () => {
@@ -217,9 +220,9 @@ test('only a scene whose falls strike rock compiles that, and has it for its fir
     return { late, struck: built.filter((p) => spray.includes(p.vertex.module.label)).length,
       field: buffers.filter((b) => b.label === 'Rock under the falls') }
   }
-  const plain = await opened(0)
+  const plain = await opened(m.presets.findIndex((_, i) => m.preset(i).space === 'Möbius strip'))
   assert.equal(plain.struck, 0)
-  for (const name of [...scenes.map(([name]) => name), 'Orchid Gate', 'Rhine Falls']) {
+  for (const name of [m.presets[0].name, ...scenes.map(([name]) => name), 'Orchid Gate', 'Rhine Falls']) {
     const { late, struck, field } = await opened(indexOf(name))
     assert.deepEqual(late, [], name + ' builds nothing inside its first frame')
     assert.ok(struck >= 2, name)

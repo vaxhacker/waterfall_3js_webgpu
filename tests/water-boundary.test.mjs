@@ -108,3 +108,52 @@ if (process.env.CASCADE_DAWN) test('native wave solver opens under a beam and cl
     Object.assign(globalThis, old)
   }
 })
+
+test('an outlet finds the nearest wet shoulder or dissipates on a shelf', () => {
+  const land = empty(), outlet = new Float32Array(4)
+  land.heights.fill(2)
+  assert.equal(m.seatOutlet(land, outlet, 0, 0), false)
+  land.heights[land.cell(0, -land.spacing)] = -1
+  assert.equal(m.seatOutlet(land, outlet, 0, 0), false, 'no upstream jump')
+  land.heights[land.cell(land.spacing, 0)] = -1
+  assert.ok(m.seatOutlet(land, outlet, 0, 0))
+  assert.ok(Math.abs(outlet[0] - land.spacing) < 1e-6)
+  assert.equal(outlet[1], 0)
+  assert.ok(m.seatOutlet(land, new Float32Array(4), 0, 3))
+})
+
+test('natural runoff reaches dye and the plunge microphone with spray off, without sharing results across decks', () => {
+  const preset = m.preset(m.presets.findIndex(p => p.name === 'Carmine Returns'))
+  const s = { ...preset, rockWidth: 1.45, rockSpray: 0, sideJets: 0 }
+  const land = m.prepare(s).terrain, transit = m.evenTransit(s)
+  const water = m.contactsFor(s, land, transit, 0)
+  assert.equal(water.main.placedShare, 0)
+  const hits = water.strikes.slice()
+  assert.equal(hits[3], 1)
+  let k = 0
+  for (let i = 0; i < hits.length; i += 4) {
+    assert.ok(hits[i + 2] >= 0 && hits[i + 2] <= 1)
+    if (hits[i + 2]) assert.equal(land.blocked(hits[i], hits[i + 1]), false)
+    if (hits[i + 2] > hits[k + 2]) k = i
+  }
+  assert.ok(hits[k + 2] > .2)
+  const x = hits[k], z = hits[k + 1]
+  const stream = m.dyeCurrent(s, transit, 0, s, land)
+  const u = Math.ceil(k * 33 / 32) / 33 - .5 + .00001
+  assert.deepEqual(stream.touch(u), { x, z })
+  assert.deepEqual(m.contactsFor({ ...s, rockSpray: 1 }, land, transit, 0).strikes, hits)
+  assert.notEqual(m.contactsFor(s, land, m.evenTransit(s), 0), water)
+  assert.equal(m.contactsFor({ ...s, hardFloor: true }, land, transit, 0), undefined)
+  assert.notDeepEqual(m.contactsFor(preset, m.prepare(preset).terrain, transit, 0).strikes, hits)
+  assert.deepEqual(stream.touch(u), { x, z }, 'sample survives a second survey')
+  const listen = terrain => {
+    const sim = new m.Simulation()
+    sim.terrain = terrain
+    sim.transit.profile.set(transit.profile)
+    const ear = new m.WaterfallPickup(sim)
+    const patch = { ...s, senseX: x, senseZ: z, sensePlunge: 100, senseRadius: .1 }
+    ear.sample(patch, m.areaResponse(patch), 0, 0)
+    return ear.levels.sensePlunge
+  }
+  assert.ok(listen(land) > listen(undefined))
+})

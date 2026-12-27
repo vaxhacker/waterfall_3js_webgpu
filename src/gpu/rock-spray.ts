@@ -8,7 +8,7 @@ import type { Terrain } from '../sim/terrain'
  * makes this the first time its scene uses rock spray. */
 export class RockSpray {
   readonly buffer: GPUBuffer
-  private readonly contact = new RockContact()
+  private contact = new RockContact()
   private uploaded = 0
   /** Null until the first upload. A world without ledges has no face at all. */
   private uploadedFace: Terrain['face'] | null = null
@@ -25,9 +25,13 @@ export class RockSpray {
     return this.contact.strikes
   }
   /** Whether the falls strike rock now, with the pool this far above its normal height. */
-  update(s: Settings, terrain: Terrain, transit: CascadeTransit, level: number) {
+  update(s: Settings, terrain: Terrain, transit: CascadeTransit, level: number, shared?: RockContact) {
+    if (shared && shared !== this.contact) {
+      this.contact = shared
+      this.uploadedFace = null
+    }
     const { contact } = this
-    contact.update(s, terrain, transit, level)
+    if (!shared) contact.update(s, terrain, transit, level)
     if (terrain.rocks) showRockWater(terrain, contact, level, s.rocks)
     if (!contact.active) return false
     // The drape changes only with the terrain. Flow changes the contact

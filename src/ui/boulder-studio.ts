@@ -101,7 +101,7 @@ export class BoulderStudio extends SettingsPanel {
 
   private readonly change = ({ detail: { rocks } }: CustomEvent<RocksChange>) => {
     const patch: Partial<Settings> = { rocks }, scene = this.sceneName ?? ''
-    // The first boulder turns on the setting that makes water break on it,
+    // The first boulder turns on visible spray,
     // and the last one to leave turns it off again.
     if (rocks && !this.settings.rocks && !this.settings.rockSpray) {
       patch.rockSpray = 1
@@ -211,7 +211,7 @@ export class BoulderStudio extends SettingsPanel {
     const s = this.settings, live = this.live ?? s, problem = placementHint(live), { layout } = this
     // Until the renderer catches up, never paint the previous rock's runoff.
     const fallback = this.readTerrain && !this.preview ? stillWater : undefined
-    const water = problem || !live.rockSpray ? stillWater : this.view?.water ?? fallback
+    const water = problem ? stillWater : this.view?.water ?? fallback
     return html`<section class=${`boulder${layout.phone ? ' phone' : ''}${layout.side ? ' side' : ''}`} aria-label="Boulder"
       style="height:${layout.h}px;--right:${layout.right}px;--lower:${layout.lower}px">
       <boulder-falls .layout=${layout} .rocks=${problem ? '' : s.rocks} .cliffs=${this.cliffLook} .closed=${!!problem}

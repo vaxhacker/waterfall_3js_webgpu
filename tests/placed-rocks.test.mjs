@@ -87,7 +87,7 @@ test('scenes start without rocks, and links carry them only when they are there'
 
 test('a rock turns the falls aside, and taking it away restores them exactly', () => {
   const before = contacts(scene), after = contacts(withRocks(low)), untouched = Float32Array.from(land.heights)
-  assert.equal(taken(before), 0, 'the banks alone leave the pool as it was')
+  assert.ok(taken(before) > 0, 'the natural ledge has its own runoff')
   assert.ok(before.placed.every((n) => n === 0))
   assert.ok(taken(after) > .1)
   assert.ok(share(after, 0) > .5, 'water lands across the crown')
@@ -96,10 +96,10 @@ test('a rock turns the falls aside, and taking it away restores them exactly', (
   assert.deepEqual(land.heights, untouched, 'the shared land is never written')
 })
 
-test('Rock spray sets how much water a rock sends off', () => {
+test('Rock spray leaves the diverted water unchanged', () => {
   const s = withRocks(low), { terrain } = placed(s), contact = new r.RockContact()
   contact.update({ ...s, rockSpray: .5 }, terrain, falling)
-  assert.ok(Math.abs(taken(contact) - taken(contacts(s)) / 2) < 1e-6)
+  assert.ok(Math.abs(taken(contact) - taken(contacts(s))) < 1e-6)
 })
 
 test('outlets distinguish all five cuts and turning a Wedge steers the water', () => {
@@ -157,10 +157,10 @@ test('the drawing uses the rendered pool level, outlets and wet columns for the 
     gpu.update(s, terrain, falling, 0)
     const off = { ...s, rockSpray: 0 }
     gpu.update(off, terrain, falling, 0)
-    assert.ok(viewer.read(off, terrain, falling).water[0].outlets.every(n => !n))
+    assert.deepEqual(viewer.read(off, terrain, falling).water[0].outlets, view.water[0].outlets)
     const on = { ...s, rockSpray: .5 }
     gpu.update(on, terrain, falling, 0)
-    assert.deepEqual(viewer.read(on, terrain, falling).water[0].outlets, view.water[0].outlets.map(n => .5 * n))
+    assert.deepEqual(viewer.read(on, terrain, falling).water[0].outlets, view.water[0].outlets)
   } finally {
     gpu.destroy()
   }

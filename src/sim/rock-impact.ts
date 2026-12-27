@@ -1,3 +1,4 @@
+import { seatOutlet } from './outlets'
 import { liquidShare } from './boil-away'
 import { transportWeight } from './transit-tube'
 import { riverFlow } from './discharge'
@@ -52,7 +53,7 @@ export class RockImpact {
   private readonly depths = new Float32Array(lanes)
   active = false
 
-  update(s: Settings, terrain: Terrain, transit: CascadeTransit, seconds: number) {
+  update(s: Settings, terrain: Terrain, transit: CascadeTransit, seconds: number, level = 0) {
     this.land.fill(0)
     this.trace.fill(0)
     this.active = false
@@ -184,30 +185,9 @@ export class RockImpact {
         this.land[base + 1] = z / captured
         this.land[base + 2] = captured
         this.land[base + 3] = power
-        this.seatPressure(terrain, base)
+        if (!seatOutlet(terrain, this.land, base, level)) this.land[base + 3] = 0
       }
     }
-  }
-
-  private seatPressure(terrain: Terrain, i: number) {
-    // Two threads can straddle a rock, putting their mean in a dry
-    // solver cell. Move the pressure centre to the nearest wet cell
-    // across or downstream within the spray fan. Never move the sheet.
-    const x = this.land[i]!, z = this.land[i + 1]!
-    if (terrain.at(x, z) <= 0) return
-    const step = terrain.spacing
-    const radius = Math.ceil(.65 / step)
-    let best = Infinity
-    for (let j = 0; j <= radius && j * j < best; j++) {
-      for (let k = -radius; k <= radius; k++) {
-        const d = j * j + k * k
-        if (d >= best || d > radius * radius || terrain.at(x + k * step, z + j * step) > 0) continue
-        best = d
-        this.land[i] = x + k * step
-        this.land[i + 1] = z + j * step
-      }
-    }
-    if (best === Infinity) this.land[i + 3] = 0
   }
 
   private drain(terrain: Terrain, face: Float32Array, lane: number, speed: number, i: number) {
