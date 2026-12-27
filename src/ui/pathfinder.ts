@@ -6,6 +6,7 @@ import { response, shapes, type Shape } from '../controls/bindings'
 import type { CameraRig } from '../sim/camera'
 import { Flight, centered, duration, neutral, type Sticks, type Track } from '../sim/pathfinder'
 import { emit } from './events'
+import type { FlightTrials } from '../achievements/flight'
 import type { Terrain } from '../sim/terrain'
 import { FlightChart } from './flight-chart'
 import { scenePath } from './path-store'
@@ -24,6 +25,7 @@ export type PilotSession = {
   key: (event: KeyboardEvent) => boolean
   release: (event: KeyboardEvent) => void
   panel?: StudioWindow
+  trials?: FlightTrials
   exit: () => void
   leave?: () => void
 }
@@ -75,6 +77,7 @@ class PathfinderStudio extends LitElement {
   private collect() {
     const f = this.flight
     if (!f || !this.session?.panel) return
+    this.session.trials?.observe(f, this.session.panel.folded)
     if (this.session.panel.hasAttribute('recording') !== !!f.take)
       this.session.panel.toggleAttribute('recording', !!f.take)
     if (f.rejected) {
@@ -86,8 +89,11 @@ class PathfinderStudio extends LitElement {
     this.track = f.track
     const revision = ++this.revision
     this.status = 'Saving…'
-    scenePath(this.scene, this.track).then(() => this.message(revision, 'Path saved · REC replaces it'))
-      .catch(() => this.message(revision, 'Storage unavailable. Keep this window open to replay.'))
+    const saved = this.session.trials?.saving(this.track)
+    scenePath(this.scene, this.track).then(() => {
+      saved?.()
+      this.message(revision, 'Path saved · REC replaces it')
+    }, () => this.message(revision, 'Storage unavailable. Keep this window open to replay.'))
   }
   private enter() {
     const rig = this.rig
@@ -151,6 +157,7 @@ class PathfinderStudio extends LitElement {
     const input = this.pad.read(dt, enabled ? device.gamepads() ?? [] : [], zone, this.command)
     f.sticks = this.pad.sticks
     f.input = f.playing || this.pad.level('Brake') >= .55 ? neutral() : input
+    this.session?.trials?.steer(this.pad, f)
     this.elapsed += dt
     if (this.elapsed >= .1 && panel && !panel.folded && !panel.hidden) {
       this.elapsed = 0

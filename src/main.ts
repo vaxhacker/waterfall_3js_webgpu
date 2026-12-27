@@ -76,6 +76,7 @@ import { SettingGlides, type GlideEdit, type Glides } from './ui/setting-glides'
 import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
+import { FlightTrials } from './achievements/flight'
 import { controllerFrame } from './achievements/controller'
 import { padSource } from './controls/input-names'
 import { AchievementWatch } from './achievements/watch'
@@ -643,6 +644,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.pilotControls = event.detail
     this.pilotOwner = this.inputScene
     event.detail.panel = event.currentTarget as StudioWindow
+    event.detail.trials = new FlightTrials(this.achievements.progress)
     this.lab.invalidate()
     event.detail.leave = () => {
       delete this.lab.pilot

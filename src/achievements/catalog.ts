@@ -18,6 +18,7 @@ export type Shelf = (typeof shelves)[number]
 /** The best single attempt. */
 export const feats = [
   'padTest', 'padBind', 'padFly', 'padReturn', 'padAdjust',
+  'pilotRecord', 'pilotFold', 'pilotReplay',
   'skips', 'moonSkips', 'heavySkips', 'gateSeconds', 'splitSeconds', 'cues', 'moves', 'transitions', 'tourMinutes', 'minuteLoop', 'photoWidth', 'clipSeconds',
   ...craftNames,
 ] as const
@@ -99,6 +100,16 @@ export const achievements: readonly Achievement[] = [
   { id: 'pad-adjust', title: 'Trim Tab', category: 'Building', level: 'Hard', tags: ['playtest', 'controller', 'gamepad', 'bindings'], art: 'bindings',
     goal: { best: 'padAdjust', goal: 1 }, task: 'Use a gamepad output set to Adjust to change a scene slider.',
     lore: 'A pencil mark shows where the falls used to be.' },
+
+  { id: 'pilot-record', title: 'Flight Recorder', category: 'Directing', level: 'Medium', tags: ['playtest', 'pathfinder', 'camera'], art: 'pathfinder',
+    goal: { best: 'pilotRecord', goal: 1 }, task: 'Record and save a moving PATHFINDER flight of at least one second.',
+    lore: 'The flight recorder is bright orange. The river kept the black ones.' },
+  { id: 'pilot-fold', title: 'Clear View', category: 'Motion', level: 'Hard', tags: ['playtest', 'pathfinder', 'camera'], art: 'pathfinder',
+    goal: { best: 'pilotFold', goal: 1 }, task: 'Steer with PATHFINDER folded during a recording. Save at least one second.',
+    lore: 'One less reflection in the water.' },
+  { id: 'pilot-replay', title: 'Second Pass', category: 'Directing', level: 'Medium', tags: ['playtest', 'pathfinder', 'camera'], art: 'pathfinder',
+    goal: { best: 'pilotReplay', goal: 1 }, task: 'Press Play in PATHFINDER. Finish a moving flight of at least one second.',
+    lore: 'The flight was identical. The water had moved on.' },
 
   // Finding your way
   { id: 'skips-10', title: 'Ten Rings on the Water', category: 'Stones', level: 'Medium', tags: ['skill'], art: 'skip',

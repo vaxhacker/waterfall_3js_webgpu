@@ -5,13 +5,14 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/sim/pathfinder'
+    export { FlightTrials } from './src/achievements/flight'
     export { PilotControls } from './src/controls/pilot'
     export { CameraRig } from './src/sim/camera'
     export { defaults } from './src/sim/settings'` },
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { CameraRig, Flight, pose, duration, defaults, validTrack, PilotControls } =
+const { CameraRig, Flight, FlightTrials, pose, duration, defaults, validTrack, PilotControls } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const start = { t: 0, x: 0, y: 6, z: 10, yaw: 0, pitch: 0, roll: 0, fov: 55 }
@@ -195,4 +196,94 @@ test('pilot input waits for neutral, fires once, learns swaps and releases an un
   p.device.release({key:'r',code:'KeyR'})
   sample()
   assert.deepEqual(events, ['Record','Record'])
+})
+
+function testFlight() {
+  const earned = new Set()
+  const progress = { round: 1, reach(id, value, round = this.round) {
+    if (round === this.round && value === 1) earned.add(id)
+  } }
+  const log = new FlightTrials(progress)
+  const flight = new Flight({ ...start })
+  const record = (drive, folded, seconds = 2) => {
+    flight.record()
+    log.observe(flight, folded)
+    flight.input.drive = drive
+    for (let i = 0; i < seconds * 10; i++) {
+      flight.advance(.1)
+      log.observe(flight, folded)
+    }
+    flight.stop()
+    log.observe(flight, folded)
+    return log.saving(flight.track)
+  }
+  return { log, earned, progress, flight, record }
+}
+
+test('saved flight medals require movement, a committed write and the same achievement round', () => {
+  const { record, earned, progress } = testFlight()
+  assert.equal(record(0, true), undefined)
+  assert.equal(record(1, false, .5), undefined)
+  const failed = record(1, true)
+  assert.equal(typeof failed, 'function')
+  assert.equal(earned.size, 0)
+  const late = record(1, true)
+  progress.round++
+  late()
+  assert.equal(earned.size, 0, 'A pending save cannot undo Start over')
+  record(1, false)()
+  assert.deepEqual([...earned], ['pilotRecord'])
+  const save = record(-1, true)
+  record(0, false)
+  save()
+  assert.deepEqual([...earned], ['pilotRecord','pilotFold'])
+})
+
+test('folding on a still frame and stopping a replay early do not complete the flight tests', () => {
+  const { flight, earned, log } = testFlight()
+  flight.record()
+  for (let i = 0; i < 25; i++) {
+    flight.input.turn = i < 11 ? 1 : 0
+    flight.advance(.1)
+    log.observe(flight, i >= 12)
+  }
+  flight.stop()
+  log.observe(flight, false)
+  log.saving(flight.track)()
+  assert.deepEqual([...earned], ['pilotRecord'])
+  flight.play()
+  log.observe(flight, false)
+  flight.advance(.1)
+  flight.advance(.1)
+  flight.stop()
+  log.observe(flight, false)
+  assert.equal(earned.has('pilotReplay'), false)
+  flight.play()
+  log.observe(flight, false)
+  while (flight.playing) {
+    flight.advance(.1)
+    log.observe(flight, false)
+  }
+  assert.equal(earned.has('pilotReplay'), true)
+})
+
+test('the pilot counts both gamepad axes only during manual steering', () => {
+  const { flight, log, earned } = testFlight()
+  const controls = new PilotControls()
+  const read = axes => {
+    flight.input = controls.read(.1, [{ id: 'Pad', index: 0, mapping: 'standard', connected: true, buttons: [], axes }], .16, () => {})
+    log.steer(controls, flight)
+  }
+  read([0,-1,1,0])
+  read([0,0,0,0])
+  controls.testing = true
+  read([0,-1,1,0])
+  controls.testing = false
+  flight.playing = true
+  read([0,-1,1,0])
+  flight.playing = false
+  read([0,-1,0,0])
+  assert.equal(earned.size, 0)
+  read([0,-1,1,0])
+  assert.deepEqual([...earned], ['padFly'])
 })
