@@ -10,7 +10,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
-import { cpuLanes, testCpus } from './cores.mjs'
+import { cpuLanes, testCpus, workerThreads } from './cores.mjs'
 import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
@@ -150,13 +150,14 @@ test('browser selectors keep intentional combinations and reject shadowed or mis
 })
 
 test('the CPU suite budget respects the assigned cores and its own override', () => {
-  for (const bad of ['0', '9', '', '1.5', '-1', 'all', '04']) assert.throws(() => cpuLanes(bad), /CASCADE_TEST_WORKERS/)
-  assert.equal(cpuLanes('8', 2), 2)
-  assert.equal(cpuLanes('4', 32), 4)
-  assert.equal(cpuLanes('1', 32), 1)
-  assert.equal(cpuLanes('8', 32), 8)
-  assert.equal(cpuLanes(undefined, 32), Number(process.env.CASCADE_TEST_WORKERS ?? 4))
-  assert.ok(redwoodLanes <= cpuLanes() && redwoodLanes <= 4)
+  for (const bad of ['0', '17', '', '1.5', '-1', 'all', '04', ' 16', '16x']) assert.throws(() => cpuLanes(bad), /CASCADE_TEST_WORKERS/)
+  for (let requested = 1; requested <= 16; requested++) {
+    for (const available of [1, 3, 8, 12, 16, 32]) {
+      assert.equal(cpuLanes(String(requested), available), Math.min(requested, available))
+    }
+  }
+  assert.equal(cpuLanes(undefined, 32), Number(process.env.CASCADE_TEST_WORKERS ?? 16))
+  assert.equal(redwoodLanes, cpuLanes())
 })
 
 // Keep the CLI fixtures separate from the parent test process.
@@ -176,6 +177,14 @@ async function temporaryRunner(t) {
 }
 
 const runner = fileURLToPath(new URL('./parallel.mjs', import.meta.url))
+
+test('child tool pools share the CPU allocation across simultaneous Node workers', () => {
+  for (const [cpus, workers, share] of [[16, 16, 1], [16, 2, 8], [16, 1, 16], [5, 2, 2], [1, 1, 1]]) {
+    const env = { GOMAXPROCS: '16', LP_NUM_THREADS: '1' }
+    workerThreads(cpus, workers, env)
+    assert.deepEqual(env, { GOMAXPROCS: String(share), RAYON_NUM_THREADS: String(share), LP_NUM_THREADS: '1' })
+  }
+})
 
 test('one browser may use up to sixteen assigned CPUs independently of the Node pool', () => {
   for (const bad of ['', '0', '17', '-1', 'all', '2.5', '04', ' 8', '16x']) {
@@ -197,6 +206,30 @@ const measureBudget = `
   const inner = execFileSync(process.execPath, ['-p', "require('node:os').availableParallelism()"])
   console.log(JSON.stringify([availableParallelism(), Number(inner), process.env.CASCADE_TEST_WORKERS, process.env.GOMAXPROCS]))
 `
+
+test('unconfigured tests and their child processes use up to sixteen assigned CPUs', async t => {
+  const env = fixtureEnv(await temporaryRunner(t))
+  delete env.CASCADE_TEST_WORKERS
+  delete env.GOMAXPROCS
+  const before = availableParallelism()
+  for (const [args, override, maximum] of [
+    [[], {}, 16],
+    [['--test'], {}, 16],
+    [['--test'], { CASCADE_TEST_WORKERS: '3' }, 3],
+    [['--test'], { CASCADE_BROWSER_CPUS: '5' }, 5],
+    [['--test'], { GOMAXPROCS: '1' }, 16],
+  ]) {
+    const result = spawnSync(process.execPath, ['--import', './tests/background.mjs', '-e', measureBudget, '--', 'build.mjs', ...args],
+      { encoding: 'utf8', env: { ...env, ...override } })
+    assert.equal(result.status, 0, result.stderr)
+    const [own, inherited, , bundler] = JSON.parse(result.stdout.trim().split('\n').at(-1))
+    const budget = Math.min(maximum, before)
+    if (process.platform === 'linux' && !result.stderr.includes('Could not limit CPU affinity')) assert.equal(own, budget)
+    assert.equal(own, inherited)
+    assert.equal(bundler, override.GOMAXPROCS ?? String(budget))
+    assert.equal(availableParallelism(), before)
+  }
+})
 
 test('the browser CPU override respects background limits and leaves standalone checks alone', async t => {
   const env = { ...fixtureEnv(await temporaryRunner(t)), CASCADE_BROWSER_CPUS: '16' }
@@ -220,7 +253,7 @@ test('the browser CPU override respects background limits and leaves standalone 
     assert.equal(workers, '1')
     assert.equal(availableParallelism(), before)
   }
-  for (const [name, value] of [['CASCADE_BROWSER_CPUS', '17'], ['CASCADE_TEST_WORKERS', '9']]) {
+  for (const [name, value] of [['CASCADE_BROWSER_CPUS', '17'], ['CASCADE_TEST_WORKERS', '17']]) {
     const result = launch(['--test'], { ...env, [name]: value })
     assert.notEqual(result.status, 0)
     assert.match(result.stderr, new RegExp(name))
@@ -229,7 +262,7 @@ test('the browser CPU override respects background limits and leaves standalone 
 
 test('the browser budget applies to child processes without changing the parent', async t => {
   const { GOMAXPROCS, ...env } = fixtureEnv(await temporaryRunner(t))
-  const before = cpuLanes('8')
+  const before = cpuLanes('16')
   // Import each standalone check in its own process. Importing the module
   // must constrain the browser it will launch without opening one here.
   for (const name of ['background', 'side-by-side', 'achievements-device', 'explorer', 'setting-jumps']) {
@@ -243,7 +276,7 @@ test('the browser budget applies to child processes without changing the parent'
     assert.equal(own, inherited)
     assert.equal(bundler, '1')
   }
-  assert.equal(cpuLanes('8'), before)
+  assert.equal(cpuLanes('16'), before)
   assert.equal(process.env.GOMAXPROCS, GOMAXPROCS)
 })
 
@@ -268,7 +301,7 @@ test('native suites keep isolated processes and run every gallery part and the r
 
 test('long gallery workers fit in the same budget as the other tests', async () => {
   const files = ['redwood-view', 'ice-front', 'dye', 'palm-view', 'redwood-view', 'settings']
-  for (const count of [1, 2, 4, 8]) {
+  for (const count of [1, 2, 4, 8, 16]) {
     let busy = 0
     const started = []
     const jobs = files.map(name => ({ files: [`tests/${name}.test.mjs`], name }))
@@ -303,7 +336,7 @@ test('old workstation settings cannot prevent a direct test run', async t => {
 
 test('a single CPU pool retains all file groups, name filters and isolated timing tests', async () => {
   const entries = ['tests/studio-suites.mjs', 'tests/world-suites.mjs', 'tests/simulation.test.mjs']
-  for (const count of [1, 2, 4, 8]) {
+  for (const count of [1, 2, 4, 8, 16]) {
     const old = await Promise.all(entries.map(entry => testPlan(entry, count)))
     const plan = await cpuPlan(entries, count)
     assert.deepEqual(plan.groups, old)

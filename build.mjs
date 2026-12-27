@@ -4,6 +4,7 @@ import { litStyles } from './build/styles.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
 import { build, context, transform } from 'esbuild'
 import { createHash } from 'node:crypto'
+import { availableParallelism } from 'node:os'
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 
 const test = process.argv.includes('--test')
@@ -12,6 +13,8 @@ if (test) await import('./tests/background.mjs')
 if (test && process.argv.includes('--browser-log')) process.env.DEBUG = 'pw:browser'
 const develop = process.argv.includes('--serve') && !test
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
+// Set the Go runtime budget before the first esbuild service starts.
+if (!test && !develop) process.env.GOMAXPROCS ??= String(Math.min(16, availableParallelism()))
 // Inline the opening artwork once. It can move before the bundle or
 // poster arrives and stays in place when Lit takes over the status.
 const cover = await transform(await readFile('src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })

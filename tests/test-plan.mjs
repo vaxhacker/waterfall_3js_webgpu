@@ -80,7 +80,7 @@ export function nativePlan(files) {
   return { together: [...longest, ...rest].flatMap(jobsFor), alone: [] }
 }
 
-export const redwoodLanes = Math.min(4, cpuLanes())
+export const redwoodLanes = cpuLanes()
 
 /** The redwood gallery runs several workers inside its test so that it can
  * check all the views against a single threshold. Count them in the budget. */

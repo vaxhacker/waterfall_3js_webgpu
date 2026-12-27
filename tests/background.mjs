@@ -11,5 +11,5 @@ if (process.argv.includes('--background')) {
   console.log('Background test budget', availableParallelism(), 'available logical CPUs')
 } else {
   limitTestCores(undefined, browserCpus)
-  if (browserCpus !== undefined) console.log('Browser test budget', availableParallelism(), 'available logical CPUs')
+  if (process.argv.includes('--test')) console.log('Browser test budget', availableParallelism(), 'available logical CPUs')
 }
