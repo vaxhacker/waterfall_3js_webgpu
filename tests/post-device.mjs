@@ -11,6 +11,9 @@ export async function checkPost(page) {
     view.id = 'post-test'
     view.style.cssText = 'position:fixed;left:0;top:0;width:900px;max-height:100dvh;display:block;overflow:auto;z-index:999'
     view.app = 'demo'
+    view.owner = {}
+    view.holds = []
+    view.addEventListener('hold-setting', ({ detail }) => view.holds.push(detail.key))
     view.pins = []
     view.standalone = true
     view.time = 1.37
@@ -58,6 +61,64 @@ export async function checkPost(page) {
     const input = face.getByLabel('Exact value · ' + label)
     await input.fill(String(value))
     await input.press('Enter')
+  }
+  const checkAxes = async orbit => {
+    const [horizontal, vertical] = orbit ? ['juliaX', 'juliaY'] : ['demoScale', 'demoRate']
+    await host.evaluate(el => { el.previous = el.base; el.holds = [] })
+    const held = () => glass.evaluate(el => el.hasAttribute('data-manual-hold'))
+    await glass.focus()
+    await page.keyboard.down('ArrowRight')
+    try {
+      assert.equal(await held(), true)
+      assert.deepEqual(await host.evaluate(el => Object.keys(el.writes.at(-1))), [horizontal])
+    } finally {
+      await page.keyboard.up('ArrowRight')
+    }
+    assert.equal(await held(), false)
+    await glass.scrollIntoViewIfNeeded()
+    const box = await glass.boundingBox()
+    const move = (dx, dy = 0) => page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy)
+    const replace = (key, value) => host.evaluate((el, { key, value }) => {
+      el.settings = el.base = { ...el.base, [key]: value }
+    }, { key, value })
+    await move(0)
+    await page.mouse.down()
+    try {
+      await move(12)
+      assert.equal(await held(), true)
+      await replace(vertical, .6123)
+      await move(26)
+      assert.equal(await get(vertical), .6123, 'a horizontal drag leaves a later vertical edit alone')
+      assert.deepEqual(await host.evaluate(el => el.holds), [horizontal, horizontal, horizontal])
+      await move(26, -12)
+      assert.notEqual(await get(vertical), .6123)
+      await replace(horizontal, .911)
+      await page.keyboard.press('Escape')
+      assert.equal(await get(horizontal), .911, 'cancel preserves the newer horizontal edit')
+      assert.equal(await get(vertical), .6123, 'cancel returns to the value before the first vertical move')
+      assert.equal(await held(), false)
+    } finally {
+      await page.mouse.up()
+    }
+    await move(0)
+    await page.mouse.down()
+    try {
+      await move(14)
+      assert.equal(await held(), true)
+      const count = await writes()
+      await host.evaluate(el => { el.owner = {} })
+      await frame()
+      assert.equal(await held(), false)
+      assert.ok(await face.locator('.knob flow-slider').evaluateAll(dials =>
+        dials.length && dials.every(dial => dial.scene === document.getElementById('post-test').owner)),
+      'cached dials and the pad follow the same visit')
+      await move(35)
+      assert.equal(await writes(), count, 'the old drag cannot write through a scene change')
+    } finally {
+      await page.mouse.up()
+    }
+    await host.evaluate(el => { el.settings = el.base = el.previous })
+    await settled()
   }
   const exercise = async orbit => {
     const key = orbit ? 'orbitX' : 'demoScale'
@@ -116,6 +177,7 @@ export async function checkPost(page) {
     await power.click()
     assert.equal(await get(bypass), false)
     await settled()
+    await checkAxes(orbit)
     if (orbit) {
       // Shape changes the constant, Pan moves the rotated viewing plane.
       const baseline = await sample()

@@ -89,7 +89,7 @@ export class GripHand extends SettingsPanel {
   private dive(s: Settings, reduced: boolean) {
     const status = !s.diveEnabled ? 'Off' : reduced ? 'Reduced motion' :
       s.diveLoop && s.diveTravel ? `${s.divePeriod.toFixed(1)} s / cycle` : 'Single dive'
-    return html`<dive-scope .settings=${this.settings} .live=${s} .rig=${this.rig}></dive-scope>
+    return html`<dive-scope .scene=${this.editVisit} .settings=${this.settings} .live=${s} .rig=${this.rig}></dive-scope>
       <div class="transport">
         ${this.control('diveEnabled')}
         <div ?data-idle=${!s.diveEnabled}>${this.slider('diveHeight')}</div>
@@ -180,7 +180,7 @@ export class GripHand extends SettingsPanel {
       </header>
       <div class="body">
         <div class="monitor">
-          ${page === 'Dive' ? this.dive(s, reduced) : html`<shot-scope .settings=${this.settings} .live=${s} .rig=${this.rig}></shot-scope>
+          ${page === 'Dive' ? this.dive(s, reduced) : html`<shot-scope .scene=${this.editVisit} .settings=${this.settings} .live=${s} .rig=${this.rig}></shot-scope>
           <div class="transport">
             ${this.control('path')}
             <div ?data-idle=${!moving}>${this.slider('drift')}</div>

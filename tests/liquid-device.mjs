@@ -41,6 +41,8 @@ export async function checkLiquids(page, browser, code) {
     view.readTime = () => view.time
     view.writes = []
     view.maps = []
+    view.holds = []
+    view.addEventListener('hold-setting', ({ detail }) => view.holds.push([detail.key, detail.hold.value !== undefined]))
     view.addEventListener('map-lfo', ({ detail }) => view.maps.push(detail))
     view.settings = view.base = { ...defaults, audioPad: 31, framePitch: 7, routes: { wind: 2 } }
     view.theme = theme => updateWindowStyle(view.style, { ...view.base, ...palette(theme), theme })
@@ -225,13 +227,19 @@ export async function checkLiquids(page, browser, code) {
       const ratio = await change({ liquidMix: 45 })
       const body = await change({ viscosity: 720 })
       const label = panel.shadowRoot.querySelector('.knob output')?.textContent
-      const share = panel.shadowRoot.querySelector('pour-scope').shadowRoot.querySelector('input').ariaValueText
+      const glass = panel.shadowRoot.querySelector('pour-scope').shadowRoot
+      const graph = panel.shadowRoot.querySelector('pour-response').shadowRoot
+      const share = glass.querySelector('input').ariaValueText
+      const amount = glass.querySelector('.axes span').textContent
+      const setting = graph.querySelector('.response input').valueAsNumber
+      const marker = graph.querySelector('.response .marker').style.left
       panel.removeController(watch)
       panel.live = original
       await panel.updateComplete
-      return { sound, ratio, body, label, share }
+      return { sound, ratio, body, label, share, amount, setting, marker }
     })
-    assert.deepEqual(live, { sound: 0, ratio: 1, body: 2, label: 'Live 720 mPa·s', share: '45.0%' })
+    assert.deepEqual(live, { sound: 0, ratio: 1, body: 2, label: 'Live 720 mPa·s',
+      share: '37.0%', amount: '↔ B 45.0 mL', setting: 37, marker: '45%' })
     assert.equal(await writes(), 1)
     for (const width of [900, 650, 390, 270]) {
       await sheet('love', width)
@@ -279,12 +287,21 @@ export async function checkLiquids(page, browser, code) {
     assert.ok(await slider('Marbling').isEnabled())
     await exact('Ratio bias', 1)
     assert.equal(await slider('Final B share').getAttribute('aria-valuetext'), '54.0%')
+    const holds = () => host.evaluate(view => view.holds.splice(0))
+    await holds()
+    // Moving the live bias and share must not change the inversion used by the handle.
+    await host.evaluate(el => { el.settings = { ...el.base, mixBias: -2, liquidMix: 86 } })
+    await frame()
+    assert.equal(await slider('Final B share').getAttribute('aria-valuetext'), '54.0%')
     const track = await slider('Final B share').boundingBox()
     const y = track.y + .5 * track.height
     await page.mouse.move(track.x + .3 * track.width, y)
     await page.mouse.down()
-    await page.mouse.move(track.x + .5 * track.width, y, { steps: 5 })
+    assert.deepEqual(await holds(), [], 'neither axis is held before the drag chooses a direction')
+    await page.mouse.move(track.x + .5 * track.width, y)
+    assert.deepEqual(await holds(), [['liquidMix', true]])
     await page.mouse.up()
+    assert.deepEqual(await holds(), [['liquidMix', false]])
     assert.ok(Math.abs((await get('liquidMix')) - 33.3) < .4)
     assert.equal(await get('mixBias'), 1)
     const ratio = await get('liquidMix')
@@ -292,12 +309,29 @@ export async function checkLiquids(page, browser, code) {
     await page.mouse.move(track.x + .5 * track.width, y)
     await page.mouse.down()
     await page.mouse.move(track.x + .5 * track.width + 1, y + .45 * (track.height - 40), { steps: 5 })
+    assert.deepEqual(await holds(), [['mixPattern', true]])
     await page.mouse.up()
+    assert.deepEqual(await holds(), [['mixPattern', false]])
     assert.equal(await get('liquidMix'), ratio)
     assert.ok(Math.abs((await get('mixPattern')) - .49) < .012)
     const pattern = await get('mixPattern')
     await slider('Final B share').press('Shift+ArrowUp')
+    assert.deepEqual(await holds(), [['mixPattern', true], ['mixPattern', false]])
     assert.equal(await get('mixPattern'), Number((pattern + .01).toFixed(2)))
+    await page.mouse.move(track.x + .5 * track.width, y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(track.x + .5 * track.width, y + 12)
+      assert.deepEqual(await holds(), [['mixPattern', true]])
+      await host.evaluate(el => { el.owner = {} })
+      await frame()
+      assert.deepEqual(await holds(), [['mixPattern', false]], 'a new visit releases marbling')
+      const atCut = await writes()
+      await page.mouse.move(track.x + .5 * track.width, y + 35)
+      assert.equal(await writes(), atCut, 'the old drag cannot tune a replacement visit')
+    } finally {
+      await page.mouse.up()
+    }
     await slider('Final B share').press('End')
     assert.equal(await get('liquidMix'), 100)
     assert.ok(await slider('Viscosity').isDisabled())

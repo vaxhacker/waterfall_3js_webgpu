@@ -11,10 +11,11 @@ async function create(page, app, width) {
     rig.update(16 / 9, scene.fov, 0, scene)
     host.style.cssText = `display:block;position:absolute;inset:0 auto auto 0;width:${width}px;z-index:2;background:#101520`
     host.id = 'motion-test'
-    Object.assign(host, { app, rig, dye, standalone: true, settings: scene, base: scene, playing: true, edits: [] })
+    Object.assign(host, { app, rig, dye, standalone: true, settings: scene, base: scene, playing: true, owner: {}, edits: [], holds: [] })
+    host.addEventListener('hold-setting', ({ detail }) => host.holds.push(detail.key))
     host.addEventListener('tune', ({ detail }) => {
       host.edits.push(detail)
-      const s = applyPatch(host.settings, detail)
+      const s = applyPatch(host.base, detail)
       host.base = host.settings = s
       if ('frameRadius' in detail || 'path' in detail) rig.frame(s)
       rig.update(16 / 9, s.fov, 0, s)
@@ -134,6 +135,7 @@ async function verifyGrip(host, pad, canvas) {
   assert.ok(start.frameYaw > 1)
   await canvas.press('Shift+ArrowUp')
   assert.equal(Math.round(10 * ((await patch(host)).framePitch - start.framePitch)),1)
+  assert.equal(await host.evaluate(el => el.holds.some(key => key.startsWith('frame'))), false, 'camera framing is not assignable')
   for (const label of ['Print view','River view']) {
     await host.locator('preset-picker select').selectOption({label})
     assert.ok(await host.evaluate(el => Object.keys(el.edits.at(-1)).every(key => window.model.instruments.grip.keys.includes(key))))
@@ -263,6 +265,7 @@ async function verifyDive(host, scale) {
   await slate('surface')
   await canvas.scrollIntoViewIfNeeded()
   await gesture(host.page(), host, 'dive', canvas, scale === 2)
+  if (scale === 1) await verifyPadVisit(host, canvas, true)
   await button(host,'Waterline camera').click()
   await phase('OFF')
   assert.equal(await button(host,'Replay dive').isDisabled(),true)
@@ -275,6 +278,64 @@ async function verifyDive(host, scale) {
   assert.equal(await host.evaluate(el => el.settings.diveEnabled),false)
   await host.locator('shot-scope span').waitFor()
   console.log('Dive',`${scale}x`,JSON.stringify(size))
+}
+
+async function verifyPadVisit(host, canvas, dive) {
+  const page = host.page()
+  const [key, other, arrow, own, live, stepped] = dive
+    ? ['diveHeight', 'divePeriod', 'ArrowUp', -1.5, 4, -1.4]
+    : ['dyeStation', 'dyeAcross', 'ArrowLeft', 32, 80, 33]
+  await host.evaluate((el, { key, own, live }) => {
+    el.previous = el.base
+    el.holds = []
+    el.base = { ...el.base, [key]: own, routes: { ...el.base.routes, [key]: 3 } }
+    el.settings = { ...el.base, [key]: live }
+  }, { key, own, live })
+  await frame(host)
+  const held = () => canvas.evaluate(el => el.hasAttribute('data-manual-hold'))
+  await canvas.focus()
+  await page.keyboard.down(arrow)
+  try {
+    assert.deepEqual(await patch(host), { [key]: stepped }, 'arrows step from the authored value')
+    assert.equal(await held(), true)
+    await host.evaluate(el => { el.owner = {} })
+    await frame(host)
+    assert.equal(await held(), false)
+    const count = await host.evaluate(el => el.edits.length)
+    await page.keyboard.down(arrow)
+    assert.equal(await host.evaluate(el => el.edits.length), count, 'a repeat cannot cross visits')
+  } finally {
+    await page.keyboard.up(arrow)
+  }
+  await canvas.scrollIntoViewIfNeeded()
+  const box = await canvas.boundingBox()
+  // The right of the dye print is relative, the left places both axes.
+  const move = d => page.mouse.move(box.x + box.width * .8 - (dive ? 0 : d), box.y + box.height / 2 - (dive ? d : 0))
+  await move(0)
+  await page.mouse.down()
+  try {
+    await move(12)
+    assert.equal(await held(), true)
+    await host.evaluate((el, other) => { el.base = el.settings = { ...el.base, [other]: 7.25 } }, other)
+    await frame(host)
+    await move(24)
+    assert.deepEqual(Object.keys(await patch(host)), [key])
+    assert.equal(await host.evaluate((el, other) => el.base[other], other), 7.25)
+    const count = await host.evaluate(el => { el.owner = {}; return el.edits.length })
+    await frame(host)
+    assert.equal(await held(), false)
+    await move(35)
+    assert.equal(await host.evaluate(el => el.edits.length), count, 'the retained canvas drops the previous drag')
+  } finally {
+    await page.mouse.up()
+  }
+  assert.deepEqual(await host.evaluate(el => el.holds), [key, key, key, key])
+  assert.equal(await host.evaluate((el, key) => el.base.routes[key], key), 3)
+  await host.evaluate(el => {
+    el.settings = el.base = el.previous
+    el.rig.update(16 / 9, el.settings.fov, 0, el.settings)
+  })
+  await frame(host)
 }
 
 async function gesture(page, host, app, canvas, touch) {
@@ -294,7 +355,7 @@ async function gesture(page, host, app, canvas, touch) {
     await page.mouse.move(x+width*.38,y+height*.35,{steps:4})
     await page.mouse.up()
   }
-  const changed = await patch(host)
+  const changed = await host.evaluate(el => el.base)
   if (app==='dive') {
     assert.ok(changed.diveHeight > -.8)
     assert.ok(changed.divePeriod > 14)
@@ -325,8 +386,10 @@ export async function checkMotion(browser, code) {
       assert.equal(await host.evaluate(el => el.edits.length),0)
       if (scale===1) {
         await shot(host,app)
-        if (app==='chroma') await verifyFlow(host,pad,canvas)
-        else await verifyGrip(host,pad,canvas)
+        if (app==='chroma') {
+          await verifyFlow(host,pad,canvas)
+          await verifyPadVisit(host, canvas, false)
+        } else await verifyGrip(host,pad,canvas)
       } else await shot(host,app+'-2x')
       await gesture(page, host, app, canvas, scale===2)
       if (app === 'grip') await verifyDive(host,scale)

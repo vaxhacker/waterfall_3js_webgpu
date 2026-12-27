@@ -281,9 +281,10 @@ async function checkHeld(page) {
     ['scripture', '[aria-label="Voice position"]', 'audioScripturePan', -50, 80],
     ['scripture', '[aria-label="Echo width · left"]', 'audioScriptureWidth', 40, 150],
     ['sensor', '[aria-label="Graph trigger threshold"]', 'sceneThreshold', -50, -5, 'settings'],
-    ['liquid', '[aria-label="B setting on viscosity curve"]', 'liquidMix', 20, 90, 'settings'],
-    ['liquid', '[aria-label="Beaker dose C"]', 'mixDoseC', 20, 180, 'settings'],
-    ['walker', '[aria-label="Ropes in sight glass"]', 'syrupWidth', 2, 11, 'settings'],
+    ['liquid', '[aria-label="B setting on viscosity curve"]', 'liquidMix', 20, 90],
+    ['liquid', '[aria-label="Beaker dose C"]', 'mixDoseC', 20, 180],
+    ['liquid', '[aria-label="Beaker dose D"]', 'mixDoseD', 30, 160],
+    ['walker', '[aria-label="Ropes in sight glass"]', 'syrupWidth', 2, 11],
   ]) {
     const [min, max] = await page.evaluate(key => window.model.controls[key].slice(1, 3), key)
     const own = base ?? min, moved = live ?? max
@@ -292,6 +293,27 @@ async function checkHeld(page) {
     await input.waitFor()
     await input.scrollIntoViewIfNeeded()
     await settle(page)
+    if (app === 'walker' || app === 'liquid') {
+      await automate(page, view, { [key]: moved })
+      assert.equal(await shown(input), own, key)
+      const arrow = key.startsWith('mixDose') ? 'ArrowUp' : 'ArrowRight'
+      const saved = () => view.evaluate((el, key) => el.base[key], key)
+      await input.focus()
+      await page.keyboard.down(arrow)
+      try {
+        await settle(page)
+        assert.equal(await saved(), own + .1, `${key} steps from the saved value`)
+        await view.evaluate(el => { el.owner = {} })
+        await settle(page)
+        assert.deepEqual(await view.evaluate(el => el.holds), [key, key], `${key} releases on visit change`)
+        await page.keyboard.down(arrow)
+        assert.equal(await saved(), own + .1, `${key} rejects an old key repeat`)
+      } finally {
+        await page.keyboard.up(arrow)
+      }
+      await automate(page, view, {})
+      await view.evaluate(el => { el.holds.length = 0 })
+    }
     const { x, y, width, height } = await input.boundingBox()
     await page.mouse.move(x + width / 2, y + height / 2)
     await page.mouse.down()

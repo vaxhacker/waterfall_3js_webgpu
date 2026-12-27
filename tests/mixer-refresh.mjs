@@ -124,7 +124,17 @@ async function checkRackOwnership(app) {
     const view = document.createElement('instrument-view')
     view.standalone = view.playing = view.audible = true
     view.app = 'synth'
-    view.owner = {}
+    const bank = name => {
+      const scope = { name, sampleRate: 48000, monitor() {}, open: () => ({ read() {}, close() {} }) }
+      const tape = { name }
+      return {
+        insert: () => ({ scope, tape }), readVoice() {}, meterLevels: () => [0, 0],
+        readStep: () => -1, readTick() {},
+      }
+    }
+    const a = bank('A'), b = bank('B')
+    view.owner = view.deck = b
+    view.audio = { ...a, sampleRate: 48000, forSlot: deck => deck }
     view.style.display = 'none'
     const chain = new EventTarget()
     chain.base = () => ({ ...el.lab.settings, audioMixSynthMid: -11, audioFxSynthEqSideCGain: -8 })
@@ -164,6 +174,9 @@ async function checkRackOwnership(app) {
       const redo = eq.querySelector('[aria-label="Redo EQ edit"]')
       const canRedo = !redo.disabled
       const plot = eq.querySelector('eq-plot')
+      const tape = face('tape-studio').querySelector('tape-meters')
+      const observed = () => [plot.scope?.name, tape.reader('Tape')?.name]
+      const firstBank = observed()
       const point = plot.shadowRoot.querySelectorAll('button')[2]
       const nudge = repeat => point.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', repeat }))
       nudge(false)
@@ -172,7 +185,7 @@ async function checkRackOwnership(app) {
       const undoButton = eq.querySelector('[aria-label="Undo EQ edit"]')
       const canUndo = !undoButton.disabled
       const count = edits.length
-      view.owner = {}
+      view.owner = view.deck = a
       await new Promise(requestAnimationFrame)
       nudge(true)
       const retired = point.isConnected && undoButton.disabled && redo.disabled && edits.length === count
@@ -198,12 +211,14 @@ async function checkRackOwnership(app) {
       const solo = reasons()
       await frame({}, { audioTapeBSolo: 1 })
       return { copy: copy.audioFxSynthEqSideCGain, undo: undo.audioFxSynthEqSideCGain, canRedo, canUndo,
-        step, retired, masked, empty, muted, solo, reopened: reasons() }
+        step, retired, masked, empty, muted, solo, firstBank, secondBank: observed(), reopened: reasons() }
     } finally {
       view.remove()
     }
   })
   assert.deepEqual([result.copy, result.undo, result.canRedo, result.canUndo, result.retired], [4, -2, true, true, true])
+  assert.deepEqual(result.firstBank, ['B', 'B'])
+  assert.deepEqual(result.secondBank, ['A', 'A'])
   assert.equal(result.step.audioMixSynthMid, 5)
   assert.ok(!Object.hasOwn(result.step, 'audioMixSynthMidHz'))
   for (const [i, name] of ['Eq', 'Glue', 'Tape'].entries()) {

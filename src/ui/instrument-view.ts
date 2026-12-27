@@ -12,8 +12,6 @@ import type { EditedScene, Sessions } from './edit-history-controller'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import type { PoolFeed } from '../gpu/pool-monitor'
-import type { SceneSlot } from '../sim/crossfader'
-import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
 import { trackName } from '../sim/insert-design'
@@ -74,7 +72,6 @@ export class InstrumentView extends AudioPanel {
     broadcast: { attribute: false },
     missing: { state: true },
   }
-  declare deck?: SceneSlot
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
   declare lispHost?: import('./lisp-studio').StudioHost
@@ -88,7 +85,6 @@ export class InstrumentView extends AudioPanel {
   declare readOpened?: () => object
   declare standalone?: boolean
   declare app: InstrumentId
-  declare audio: FallsAudio
   declare doused?: boolean
   declare playing: boolean
   declare audible: boolean
@@ -152,9 +148,6 @@ export class InstrumentView extends AudioPanel {
 
   private get spec(): InstrumentSpec {
     return instruments[this.app]
-  }
-  private get sourceAudio() {
-    return this.deck ? this.audio?.forSlot?.(this.deck) ?? this.audio : this.audio
   }
   private readonly readVoice = () => {
     const voice = this.spec.monitor ?? this.spec.voice
@@ -259,7 +252,7 @@ export class InstrumentView extends AudioPanel {
     if (definition.group !== 'Sound' || !definition.bus) return this.editor(tag, definition.needs)
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && this.audible}
-      .instrumentAudio=${this.sourceAudio} .readTime=${this.readTime} .beatClock=${this.sourceAudio?.readStep} .readTick=${this.sourceAudio?.readTick}
+      .readTime=${this.readTime} .beatClock=${this.sourceAudio?.readStep} .readTick=${this.sourceAudio?.readTick}
       .meterLevels=${this.sourceAudio?.meterLevels} .base=${this.base ?? this.settings} .scene=${this.owner}
       .readVoice=${this.readVoice} @instrument-note=${this.play}></${tag}>`
   }

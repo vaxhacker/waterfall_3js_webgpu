@@ -16,7 +16,8 @@ export abstract class ToolControls extends SettingsPanel {
   static override styles = [...super.styles, dialStyles]
 
   protected trace(kind: Flight) {
-    return this.inline ? nothing : html`<tool-trace slot="scope" .kind=${kind} .settings=${this.settings}></tool-trace>`
+    return this.inline ? nothing : html`<tool-trace slot="scope" .kind=${kind} .scene=${this.editVisit}
+      .settings=${this.writtenDials} .live=${this.settings}></tool-trace>`
   }
 
   /** Controls that follow the dials: under them, or beside them in a wide window. */

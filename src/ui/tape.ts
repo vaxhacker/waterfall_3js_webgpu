@@ -2,10 +2,10 @@ import { html, nothing, type PropertyValues } from 'lit'
 import { insertBlock } from './channel-status'
 import { deviceKeys, isReturn, localPatch, trackName, type TrackId, type DeviceKey } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
-import type { FallsAudio } from '../sim/sound'
+import { RackConnection } from './rack-audio'
 import { returnStatus } from './return-status'
 import { headDials, tapeKey, tapePatch, tapePresets, tapeSpeeds, type TapeHead, type TapeId } from '../sim/tape-design'
-import { emit, SettingsPanel } from './fields'
+import { SettingsPanel } from './fields'
 import './tape-meters'
 import './device-strip'
 import styles from './styles/tape.css'
@@ -30,21 +30,17 @@ export class TapeStudio extends SettingsPanel {
   protected override get writtenDials() { return this.base ?? super.writtenDials }
   declare track:TrackId
   declare running:boolean
-  private audio?: FallsAudio
+  private readonly port = new RackConnection(this)
   private presets = programs('Master')
   constructor(){
     super()
     this.track='Master'
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    emit(this,'get-audio',(a:FallsAudio)=>{this.audio=a})
-  }
   protected override willUpdate(changes:PropertyValues<this>) {
     if(changes.has('track')) this.presets=programs(this.track)
   }
   private readonly reader = (lane:TapeId) => this.track==='Master'||isReturn(this.track)
-    ? this.audio?.tapeMeter(lane) : this.audio?.insert(this.track)?.tape
+    ? this.port.current?.tapeMeter(lane) : this.port.current?.insert(this.track)?.tape
   private status(){
     const s=this.settings, id=this.track
     if (s[headSwitch(id)] >= 0.5) return 'Bypassed'

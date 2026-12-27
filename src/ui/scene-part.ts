@@ -18,9 +18,12 @@ export class SceneHands implements ReactiveController {
   }
   hostUpdate() {
     if (this.owner === this.panel.scene) return
+    this.endAll()
+    this.owner = this.panel.scene
+  }
+  endAll() {
     for (const key of this.touched) this.holds.end(key)
     this.touched.clear()
-    this.owner = this.panel.scene
   }
   begin(event: PointerEvent | KeyboardEvent, key: Parameter, value: number) {
     // The last coordinate can arrive on pointerup, after the window
