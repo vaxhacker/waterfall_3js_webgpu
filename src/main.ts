@@ -2092,6 +2092,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const receive = (e as CustomEvent<(read: (key: Parameter) => number) => void>).detail
       receive(key => this.lab.crossfader ? modulate(this.editable,this.lab.sim.signalTime,this.lab.chain)[key] : this.lab.glance[key])
     })
+    // A mixer can show the other bank while Sens0R follows the picture.
+    // Identify its scene by slot, even when both banks use the same preset.
+    this.addEventListener('check-sidechain-bank', event => {
+      const mix = this.lab.crossfader
+      if (!mix) return
+      const other = mix.slot(opposite(mix.side))
+      if (!event.composedPath().some(node => node instanceof SoundMixer && node.scene === other)) return
+      event.preventDefault()
+      this.hint('Sens0R follows the picture. Bring this scene forward to edit its sidechains.')
+    })
     this.addEventListener('get-chain', (e) => {
       const receive = (e as CustomEvent<(chain: Lab['chain']) => void>).detail
       receive(this.lab.chain)
@@ -2822,7 +2832,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private readonly clickMapping = new ClickMapping(this, () => this.sceneOwner, () => this.editable,
     patch => this.change(new CustomEvent('tune',{detail:patch})), () => this.lab.chain.mode)
-  private routeAmount = (event: CustomEvent<MappingEdit>, bank?: SceneSlot) => {
+  private routeAmount = (event: CustomEvent<MappingEdit>) => {
+    const bank = this.mixerBank(event)
     const detail = editRoute(bank?.settings ?? this.editable, event.detail)
     if (bank) return this.tuneMixer(bank, detail)
     this.change(new CustomEvent('tune', { detail }))
@@ -3794,7 +3805,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         else tune(e)
       } : tune}
       @map-lfo=${(e: CustomEvent<{ key: Parameter; bit: number }>) => this.mapLFO(e, this.mixerBank(e))}
-      @route-amount=${(e: CustomEvent<MappingEdit>) => this.routeAmount(e, this.mixerBank(e))}>
+      @route-amount=${this.routeAmount}>
       ${id === 'color' ? html`<kolors-mark slot="wordmark"></kolors-mark>` : nothing}
       ${content}
     </studio-window>`

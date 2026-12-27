@@ -237,10 +237,11 @@ const tinselFit = bench(async (fixture, page) => {
   await (await import('./tinsel-fit.mjs')).checkTinselFit(fixture, page)
 })
 
-const { checkClickMapping, checkInputWindow } = await import('./input-window.mjs')
+const { checkClickMapping, checkInputWindow, checkMixerMapping } = await import('./input-window.mjs')
 const clickMapping = bench(checkClickMapping, { hasTouch:true })
+const mixerMapping = bench(checkMixerMapping)
 if (process.argv.includes('--sidechain')) {
-  await runParts({alone:{clickMapping, mapping:bench(checkInputWindow)}})
+  await runParts({alone:{clickMapping, mixerMapping, mapping:bench(checkInputWindow)}})
 } else {
 const { checkVolumePlayback } = await import('./volume-panel.mjs')
 const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
@@ -252,7 +253,7 @@ await runParts(!sharing ? { alone: playback } : {
   // Listen to each live audio graph in isolation.
   alone: { ...sharing.sound, ...playback },
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, clickMapping, handoffs, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+    ...(!toolsOnly && { ...appWindows, desktop, clickMapping, mixerMapping, handoffs, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
     launch, ...sharing.others, header, pullouts, toolFit, previews,
   },
 })

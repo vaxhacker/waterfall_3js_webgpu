@@ -7,7 +7,7 @@ import { sidechainConnection, setConnection } from '../sim/routing'
 import type { Sidechain } from '../sim/sidechain'
 import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
 import { controls, defaults, type Parameter, type RouteRange, type Settings } from '../sim/settings'
-import { emit } from './events'
+import { emit, sidechainBankReady } from './events'
 import { icon } from './icons'
 import './route-range'
 import focus from './styles/focus.css'
@@ -107,6 +107,7 @@ export class ParameterRoutes extends LitElement {
   async openAmount(bit: number) {
     this.cancelHold()
     if (bit === 16) {
+      if (!sidechainBankReady(this)) return
       if (this.compact && !this.hasAttribute('rotary')) this.mapping = true
       emit(this, 'get-chain', (chain: Sidechain) => { this.chain = chain })
     }
@@ -272,10 +273,14 @@ export class ParameterRoutes extends LitElement {
       </div>
       ${sc ? html`<sidechain-fields .base=${base} .param=${this.param} .label=${label}
         .active=${!!(this.mask & bit)} .value=${sidechainConnection(base, this.param)}
-        @sc-edit=${({ detail }: CustomEvent<SidechainValue>) => emit(this, 'route-amount', {
-          key: this.param, bit, lane: detail.lane, amount: detail.amount, range: detail.range ?? null,
-        })}></sidechain-fields>
+        @tune=${(event: Event) => { if (!sidechainBankReady(this)) event.stopPropagation() }}
+        @sc-edit=${({ detail }: CustomEvent<SidechainValue>) => {
+          if (sidechainBankReady(this)) emit(this, 'route-amount', {
+            key: this.param, bit, lane: detail.lane, amount: detail.amount, range: detail.range ?? null,
+          })
+        }}></sidechain-fields>
         ${this.mask & bit ? html`<div class="row links"><button class="route-key remove" @click=${() => {
+          if (!sidechainBankReady(this)) return
           this.closeAmount()
           emit(this, 'tune', setConnection(base, this.param, bit, false))
         }}>Disconnect</button></div>` : nothing}` : html`
