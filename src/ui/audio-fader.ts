@@ -4,7 +4,7 @@ import { mixKey, type Strip } from '../sim/mixer'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
 import { controls, defaults } from '../sim/settings'
 import './precise-value'
-import { MixerDial } from './mixer-dial'
+import { DialGesture } from './dial-gesture'
 import { SceneGesture } from './scene-gesture'
 import { foundation } from './foundation'
 import style from './styles/audio-fader.css'
@@ -45,7 +45,7 @@ export class AudioFader extends LitElement {
   declare value: number
   declare saved?: number
   private readonly gestures = new SceneGesture(this)
-  private readonly hand = new MixerDial(this, this.gestures, () => this.master ? undefined : this.key)
+  private readonly hand = new DialGesture(this, this.gestures, () => this.master ? undefined : this.key)
 
   get key() {
     if (this.master) return 'audioLevel'
