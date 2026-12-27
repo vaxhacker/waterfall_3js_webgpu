@@ -378,6 +378,103 @@ test('a missing index buffer leaves the last complete tree roots until the next 
   }
 })
 
+test('a failed moss view releases the texture created for it', () => {
+  const device = deviceForAudit()
+  const create = device.createTexture.bind(device)
+  device.createTexture = spec => {
+    const texture = create(spec)
+    texture.createView = () => {
+      throw Error('interrupted moss texture view')
+    }
+    return texture
+  }
+  assert.throws(() => new m.MossCoat(device, {}, 1), /interrupted moss texture view/)
+  assert.equal(device.log.live, 0)
+})
+
+test('moss binding failures release owned buffers but keep the scene texture in a preview', () => {
+  const device = deviceForAudit()
+  const make = scene => new m.MossCoat(device, {}, 1, scene)
+  const scene = make()
+  try {
+    const before = device.log.live
+    interrupt(
+      device,
+      'createBindGroup',
+      () => true,
+      () => make(scene),
+    )
+    assert.equal(device.log.live, before)
+    scene.tiles.view.texture.use()
+    const window = make(scene)
+    assert.equal(window.tiles, scene.tiles)
+    window.destroy()
+    scene.tiles.view.texture.use()
+    interrupt(
+      device,
+      'createBuffer',
+      spec => spec.label === 'Moss in the mirror',
+      () => make(),
+    )
+    assert.equal(device.log.live, before)
+    interrupt(
+      device,
+      'createBindGroup',
+      () => true,
+      () => make(),
+    )
+    assert.equal(device.log.live, before)
+  } finally {
+    scene.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
+test('switching moss quality keeps the live scene through failed creation and upload', () => {
+  const state = setup({ mossKind: 'Cushion', mossCover: 2 })
+  const { device, renderer, s, sim } = state
+  const { objects } = renderer
+  const update = quality =>
+    objects.coat(device.createCommandEncoder(), {
+      s,
+      sim,
+      quality,
+      shows: (_, active) => active,
+      opening: true,
+    })
+  try {
+    update(0)
+    const first = objects.moss
+    assert.ok(first)
+    const before = device.log.live
+    const unchanged = () => {
+      assert.equal(objects.moss, first)
+      first.tiles.view.texture.use()
+      assert.equal(device.log.live, before)
+    }
+    interrupt(
+      device,
+      'createBuffer',
+      spec => spec.label === 'Moss in the mirror',
+      () => update(2),
+    )
+    unchanged()
+    interrupt(
+      device.queue,
+      'writeBuffer',
+      buffer => buffer.label === 'Moss in the camera',
+      () => update(2),
+    )
+    unchanged()
+    update(2)
+    assert.equal(objects.moss.quality, 2)
+    assert.ok(first.tiles.view.texture.disposed)
+    assert.equal(device.log.live, before)
+  } finally {
+    close(state)
+  }
+})
+
 test('interrupted moss drawing bindings release both shared and per-view buffers', () => {
   const device = deviceForAudit()
   interrupt(

@@ -92,6 +92,7 @@ const { outputFiles } = await build({
       'gpu/render-targets',
       'gpu/light-grid',
       'gpu/mist',
+      'gpu/moss-coat',
       'gpu/moss-strands',
       'gpu/moss-plan',
       'gpu/lava-fire',

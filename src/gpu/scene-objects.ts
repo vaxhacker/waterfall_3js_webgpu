@@ -24,6 +24,7 @@ import { PoppyBed } from './poppy-bed'
 import { patience, RedwoodGrove } from './redwoods/grove'
 import type { RenderAssets } from './render-assets'
 import type { QualityLevel } from './render-quality'
+import { allocateTogether } from './resources'
 import { plantShadowRate } from './shadows'
 import { TreeRootDraw } from './tree-root-draw'
 
@@ -189,13 +190,22 @@ export class SceneObjects {
     )
     const strands = shows('moss strands', strandsGrow(s)),
       waits = coatReturns(s)
-    const another = !!this.moss && this.moss.quality !== q
-    if (another || (!plants.length && !waits)) {
-      this.moss?.destroy()
+    const previous = this.moss
+    const changed = !!previous && previous.quality !== q
+    const update = (coat: MossCoat) =>
+      coat.update(cmd, s, sim.mossGrowth.cover(s, sim.time), plants, changed || opening || wait)
+    if (plants.length && (!previous || changed)) {
+      // Keep the visible coat until all tiles and both camera writes succeed.
+      this.moss = allocateTogether(resources => {
+        const next = resources.add(new MossCoat(device, p.mossFrame, q))
+        update(next)
+        return next
+      })
+      previous?.destroy()
+    } else if (changed || (!plants.length && !waits)) {
+      previous?.destroy()
       delete this.moss
-    }
-    if (plants.length) this.moss ??= new MossCoat(device, p.mossFrame, q)
-    this.moss?.update(cmd, s, sim.mossGrowth.cover(s, sim.time), plants, another || opening || wait)
+    } else if (previous) update(previous)
     const coated = this.moss?.plants ?? []
     return { coated, strands, waits }
   }

@@ -6,6 +6,8 @@ import type { Support } from './mesh-survey'
 import type { StrandPlan } from './moss-plan'
 import { MossStrands } from './moss-strands'
 import { MossTiles } from './moss-tiles'
+import type { QualityLevel } from './render-quality'
+import { allocateTogether } from './resources'
 
 /** Layers of the sheet that each kind is made of. See moss-tiles.wgsl. */
 const mossLayers: Record<MossKind, readonly number[]> = {
@@ -117,46 +119,58 @@ export function mossUniforms(
 /** Moss and lichen over the stone of one scene: the settings the shader reads
  * and the sheet of close detail. It exists only while a scene grows a kind. */
 export class MossCoat {
-  readonly groups: readonly GPUBindGroup[]
   /** The plants to draw. Their passes and sheets are ready. */
   plants: readonly CoatPlant[] = []
   /** How far growth has come, from 0 to 1. */
   cover = 1
   private dress = undressed
   private layers: readonly number[] = []
-  private readonly buffers: readonly GPUBuffer[]
   private readonly tiles: MossTiles
   private strands: MossStrands | undefined
   private cameras: readonly GPUBuffer[] = []
   private rock: GPUBuffer | undefined
   private scenes: readonly GPUBindGroup[] = []
-  private readonly views: readonly CoatView[]
+  private readonly views: readonly { name: CoatView; buffer: GPUBuffer; group: GPUBindGroup }[]
   /** A window gives the coat of the scene, and shares its sheet of close detail. */
   constructor(
     private readonly device: GPUDevice,
     layout: GPUBindGroupLayout,
-    readonly quality: number,
+    readonly quality: QualityLevel,
     private readonly scene?: MossCoat,
   ) {
-    this.tiles = scene?.tiles ?? new MossTiles(device, quality ? 1024 : 512)
-    this.views = scene ? ['window'] : ['camera', 'mirror']
-    this.buffers = this.views.map(view =>
-      device.createBuffer({
-        label: 'Moss in the ' + view,
-        size: 96,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
-    )
-    this.groups = this.buffers.map(buffer =>
-      device.createBindGroup({
-        layout,
-        entries: [
-          { binding: 0, resource: { buffer } },
-          { binding: 1, resource: this.tiles.view },
-        ],
-      }),
-    )
+    const coat = allocateTogether(resources => {
+      // Previews borrow the scene's sheet and own only their uniforms.
+      const tiles = scene?.tiles ?? resources.add(new MossTiles(device, quality ? 1024 : 512))
+      const names: CoatView[] = scene ? ['window'] : ['camera', 'mirror']
+      const views = names.map(name => {
+        const buffer = resources.add(
+          device.createBuffer({
+            label: `Moss in the ${name}`,
+            size: 96,
+            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+          }),
+        )
+        const group = device.createBindGroup({
+          layout,
+          entries: [
+            { binding: 0, resource: { buffer } },
+            { binding: 1, resource: tiles.view },
+          ],
+        })
+        return { name, buffer, group }
+      })
+      return { tiles, views }
+    })
+    this.tiles = coat.tiles
+    this.views = coat.views
   }
+
+  bind(pass: GPURenderPassEncoder, index: 0 | 1) {
+    const view = this.views[index]
+    if (!view) throw Error('No mirror in the moss preview')
+    pass.setBindGroup(1, view.group)
+  }
+
   /** Ready the coat for this moment. `plants` have their passes. `all` draws
    * every missing sheet at once. Otherwise a new kind waits a few frames for its
    * own, and the one before it stays. */
@@ -168,13 +182,13 @@ export class MossCoat {
       this.plants = plants
       this.dress = { mossKind: s.mossKind, lichenKind: s.lichenKind, mossHang: s.mossHang }
     }
-    this.buffers.forEach((buffer, i) => {
+    for (const { name, buffer } of this.views) {
       this.device.queue.writeBuffer(
         buffer,
         0,
-        new Float32Array(mossUniforms(s, cover, this.quality, this.views[i], this.dress)),
+        new Float32Array(mossUniforms(s, cover, this.quality, name, this.dress)),
       )
-    })
+    }
   }
   /** Close detail is drawn one sheet a frame, so a new kind needs a few frames. */
   get growing() {
@@ -198,7 +212,13 @@ export class MossCoat {
     linear: GPUBindingResource,
     rock: GPUBuffer,
   ) {
-    this.strands ??= new MossStrands(this.device, plan, drawing, this.buffers, this.tiles.view)
+    this.strands ??= new MossStrands(
+      this.device,
+      plan,
+      drawing,
+      this.views.map(view => view.buffer),
+      this.tiles.view,
+    )
     if (rock !== this.rock || views.some((buffer, i) => buffer !== this.cameras[i])) {
       this.scenes = views.map(buffer =>
         this.device.createBindGroup({
@@ -214,10 +234,12 @@ export class MossCoat {
       this.rock = rock
       this.cameras = views
     }
-    this.strands.survey(cmd, key, supports, this.scenes[0]!)
-    views.forEach((_, i) => {
-      this.strands!.pick(cmd, i, this.scenes[i]!)
-    })
+    const camera = this.scenes[0]
+    if (!camera) throw Error('Moss survey needs a camera')
+    this.strands.survey(cmd, key, supports, camera)
+    for (const [index, scene] of this.scenes.entries()) {
+      if (index < views.length) this.strands.pick(cmd, index, scene)
+    }
   }
   /** Draw what stands off the coat, once `stand` has placed it. */
   drawStrands(pass: GPURenderPassEncoder, pipeline: () => GPURenderPipeline, view: number) {
@@ -231,6 +253,6 @@ export class MossCoat {
   destroy() {
     this.fell()
     if (!this.scene) this.tiles.destroy()
-    for (const buffer of this.buffers) buffer.destroy()
+    for (const { buffer } of this.views) buffer.destroy()
   }
 }

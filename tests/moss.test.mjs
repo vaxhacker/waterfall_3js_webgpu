@@ -412,7 +412,7 @@ test('a new kind waits for its sheets while the one before it stays', async () =
   const write = device.queue.writeBuffer.bind(device.queue)
   let kind
   device.queue.writeBuffer = (buffer, at, data, ...rest) => {
-    if (buffer === renderer.objects.moss?.buffers[0]) kind = data[0]
+    if (buffer.label === 'Moss in the camera') kind = data[0]
     return write(buffer, at, data, ...rest)
   }
   const kinds = { Cushion: 0, 'Wild mix': 5 }

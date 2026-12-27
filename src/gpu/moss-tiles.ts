@@ -1,4 +1,5 @@
 import tileShader from './moss-tiles.wgsl'
+import { allocateTogether } from './resources'
 
 /** Layers of the sheet, in the order of moss-tiles.wgsl. */
 export const mossTileCount = 9
@@ -107,14 +108,20 @@ export class MossTiles {
   ) {
     // Below eight texels only the mean is left.
     this.levels = Math.log2(side) - 2
-    this.texture = device.createTexture({
-      label: 'Moss tiles',
-      size: [side, side, mossTileCount],
-      format,
-      mipLevelCount: this.levels,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    const sheet = allocateTogether(group => {
+      const texture = group.add(
+        device.createTexture({
+          label: 'Moss tiles',
+          size: [side, side, mossTileCount],
+          format,
+          mipLevelCount: this.levels,
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        }),
+      )
+      return { texture, view: texture.createView({ dimension: '2d-array' }) }
     })
-    this.view = this.texture.createView({ dimension: '2d-array' })
+    this.texture = sheet.texture
+    this.view = sheet.view
   }
   has(layers: readonly number[]) {
     return layers.every(layer => this.drawn.has(layer))

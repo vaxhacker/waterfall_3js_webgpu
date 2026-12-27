@@ -785,7 +785,7 @@ export class Renderer {
         else coat.fell()
       },
       draw: (pass, coat, stones) => {
-        pass.setBindGroup(1, coat.groups[0]!)
+        coat.bind(pass, 0)
         for (const plant of coat.plants) stones.draw(pass, p.coat(plant, 'Scan'))
         coat.drawStrands(pass, () => p.mossStrands, 0)
       },
@@ -2158,7 +2158,7 @@ export class Renderer {
       christmas?.draw(pass, view, key => variant(p.xmas(key)), true)
       // Soft edges of moss blend over the stone and the sky behind it.
       if (moss) {
-        pass.setBindGroup(1, moss.groups[i]!)
+        moss.bind(pass, i)
         for (const plant of moss.plants) {
           pass.setVertexBuffer(0, this.stone)
           pass.setPipeline(variant(p.coat(plant, slide ? 'Beside' : 'Bank')))
