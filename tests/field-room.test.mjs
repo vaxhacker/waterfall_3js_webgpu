@@ -278,6 +278,53 @@ test('Scene IR places the early image at the sounding stands and before the diff
   assert.equal(fieldFrame({ ...s, audioFieldRigWet: 0 }, area).space.paths, undefined)
 })
 
+for (const rate of [32000, 44100, 48000, 96000]) {
+  test(`${rate} Hz · a moving Scene IR tap keeps a continuous tone between control updates`, () => {
+    const s = { ...clean, audioFieldRigSpace: api.sceneIR, audioFieldRigWet: 100 }
+    const area = { decay: .75, cutoff: 8200, scatter: .7, predelay: .14,
+      atMic: () => [{ delay: .006, gain: .8, pan: -1 }] }
+    const { work } = processor(rate, s)
+    work.apply(fieldFrame(s, area), true)
+    // Move the reflection 3 ms farther away. Only the early return is
+    // sounding here, before the diffuse network's 147 ms pre-delay.
+    const input = new Float32Array(128)
+    const pair = [new Float32Array(128), new Float32Array(128)]
+    const angle = 2 * Math.PI * 500 / rate
+    const start = Math.ceil(rate * .04 / 128)
+    let level = 0, jump = 0, last = 0
+    for (let block = 0; block < 2 * start; block++) {
+      if (block === start) {
+        area.atMic = () => [{ delay: .009, gain: .8, pan: -1 }]
+        work.port.onmessage({ data: fieldFrame(s, area) })
+      }
+      for (let i = 0; i < input.length; i++) input[i] = .25 * Math.sin(angle * (block * 128 + i))
+      work.process([[input, input], []], [pair])
+      for (const x of pair[0]) {
+        if (block >= start) {
+          level = Math.max(level, Math.abs(x))
+          jump = Math.max(jump, Math.abs(x - last))
+        }
+        last = x
+      }
+    }
+    // Increasing delay slows this tone. A skipped chunk would briefly
+    // exceed the source's steepest slope.
+    assert.ok(level > .001)
+    assert.ok(jump < 1.1 * angle * level, `jump ${jump} at level ${level}`)
+  })
+}
+
+test('a quiet Scene IR reflection can fade in from an empty room', () => {
+  const s = { ...clean, audioFieldRigSpace: api.sceneIR, audioFieldRigWet: 100 }
+  const p = processor(96000, s)
+  const area = { decay: .75, cutoff: 8200, scatter: .7, predelay: .14,
+    atMic: () => [{ delay: .006, gain: .001, pan: -1 }] }
+  p.work.port.onmessage({ data: fieldFrame(s, area) })
+  const [left, right] = p.play([0, 1], 1024)
+  assert.ok(energy(left) > 0)
+  assert.equal(energy(right), 0)
+})
+
 test('IR center follows the gain and send of the actual mix, including muted solo and empty stands', () => {
   const s = { ...arrange(2), audioFieldRigSpace: api.sceneIR, audioFieldRigWet: 50,
     audioFieldMic1Level: 0, audioFieldMic2Level: 0, audioFieldMic1Send: 25, audioFieldMic2Send: 75,
