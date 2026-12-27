@@ -66,8 +66,8 @@ export function structureChanges(from: Settings, to: Settings) {
   if (!same(from.effectChains, to.effectChains)) changed.push('the order of mixer effects')
   if (from.macroMap !== to.macroMap && (from.macroMap.length || to.macroMap.length) &&
     !same(assignments(from), assignments(to))) changed.push('macro assignments')
-  if (octopusChanged(from, to)) changed.push('Octopus assignments')
   if (!same(from.explorerFolders, to.explorerFolders)) changed.push('Explorer folders')
+  if (octopusChanged(from, to)) changed.push('Octopus assignments')
   if (!same(from.macroLibrary, to.macroLibrary)) changed.push('macro presets')
   if (!same(from.macroLook, to.macroLook)) changed.push('the look of the Macros panel')
   return changed

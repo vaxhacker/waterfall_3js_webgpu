@@ -303,7 +303,6 @@ export class ExplorerFolders implements ReactiveController {
   private command(action: ExplorerAction, at: string) {
     const scope = owner(at)
     this.menu = undefined
-    this.host.requestUpdate()
     this.run(() => {
       if (action === 'cancel') return this.cancel()
       if (action === 'accept') return this.finish()
@@ -342,6 +341,9 @@ export class ExplorerFolders implements ReactiveController {
         this.announce(action === 'cut' ? 'Cut · choose a destination' : 'Copied · choose a destination')
       }
     })
+    // Let the scene owner publish new folders before the tree replaces the
+    // inline draft. Otherwise a refresh falls back to the parent folder.
+    this.host.requestUpdate()
   }
   private readonly keyboard = (e: KeyboardEvent) => {
     if (this.devices?.testing || this.devices?.learn || e.isComposing) return
@@ -353,7 +355,7 @@ export class ExplorerFolders implements ReactiveController {
         e.stopPropagation()
         return
       }
-    } else {
+    } else if (!(this.adding && action === 'cancel' && el.closest('.folder-picker'))) {
       if (isInput(el) || el.isContentEditable || !action || action === 'accept') return
       if (action === 'cancel' && !this.menu && !this.adding) return
       if (!treeElement(el) && !this.menu && !el.closest('.folder-bar') && action !== 'create') return
