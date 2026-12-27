@@ -126,12 +126,18 @@ export function beforeCrest(s: Settings, x: number, z: number) {
 
 /** How high riverBank() lifts the ground beside the bed, `edge` metres out from
  * the water, for places 1.6 to 5 metres out and for the head of the river. */
-export function riverShoulder(s: Settings, x: number, z: number) {
+export function riverShoulder(s: Settings, x: number, z: number, rock?: { top: number, edge: number, depth: number }) {
   const d = Math.max(0, z0 - z), { x: middle, y } = riverSection(s, d), half = wideHalf(s, d)
   const edge = Math.abs(x - middle) - half, span = s.riverLength
   const from = x0 + (edge > 0 ? Math.sign(x - middle) * (3 + edge) : (3 * (x - middle)) / half)
   const spring = d + Math.min(1, 0.07 * span) * (0.55 + 0.33 * Math.sin(2.2 * x) + 0.19 * Math.sin(4.1 * x))
-  const shelf = 0.8 + Math.sin(z * 2.13 + x) * 0.06 + 0.065 * Math.sin(x * 1.74 - z * 0.7)
+  const rift = Math.sin(z * 2.13 + x) * 0.06 + 0.065 * Math.sin(x * 1.74 - z * 0.7)
+  let shelf = .8 + rift
+  if (rock) {
+    // Stones at the toe follow the slope into the bed (channel.wgsl).
+    const bottom = lerp(-rock.depth, .22 + rift, smooth((rock.edge + rift + .82) / .765))
+    shelf = lerp(bottom, shelf, smooth((rock.edge + .08) / 1.68))
+  }
   const hill = 1.06 + 0.29 * Math.sin(1.74 * x) + 0.44 * Math.cos(z + 0.91 * x)
-  return y + lerp(shelf, Math.max(shelf, hill), smooth((spring - span + 1.19) / 1.03)) + riverGround(from, z) - y0
+  return y + lerp(shelf, Math.max(shelf, hill), smooth((spring - span + 1.19) / 1.03)) + (rock?.top ?? riverGround(from, z)) - y0
 }

@@ -6,8 +6,12 @@ import { m, setup, globalSpan, globalsLength } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/placement/world'
+    export { channelHorizon } from './src/placement/channel'
+    export { openingShot } from './src/ui/herd-view'
     export * from './src/placement/session'
     export { riverPoint } from './src/sim/channel'
+    export { solidLayers } from './src/sim/solid-cells'
+    export { placeSpheres, fitSpheres, motions, room } from './src/ui/sphere-choices'
     export { EditHistory } from "./src/sim/edit-history"
     export { applyPatch } from "./src/sim/recipe"
     export { sphereAnchor } from './src/sim/suspended'
@@ -18,7 +22,7 @@ const { outputFiles } = await build({
     export * from './src/sim/placed-patches'
     export { rootedPatches } from './src/gpu/planting'
     export { patchBoard } from './src/ui/placement/patches'
-    export { sphereBoard } from './src/ui/placement/spheres'
+    export { sphereBoard, sphereMoves } from './src/ui/placement/spheres'
   ` },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin':'empty', '.css':'empty', '.wgsl':'empty', '.webp':'empty' },
@@ -414,4 +418,93 @@ test('a fixed group cannot pass through the crown of a tree but can go over it',
   const board = y => p.sphereBoard({ ...s, orbY: y }, simulation(terrain), 'Fixed')
   assert.equal(board((crown.top + crown.bottom) / 2).resolve(crown), undefined)
   assert.ok(board(crown.top + 2).resolve(crown))
+})
+
+test('a river surface can support a floating object without unblocking the ground or a wall in the same cell', () => {
+  const t = flat(0)
+  const face = (y, kind) => [-1,y,-1, 0,1,0,kind,-1, 0,y,1, 0,1,0,kind,-1, 1,y,-1, 0,1,0,kind,-1]
+  const bed = face(1, .01), wall = face(1.5, 5)
+  const box = { wide: .1, deep: .1 }
+  for (const other of [[], wall]) {
+    const mesh = new Float32Array([...bed, ...other])
+    Object.assign(t, p.solidLayers(t, mesh, mesh.length / 8, { start: 0, end: 3 }))
+    assert.equal(p.floorAt(t, 0, 0, box), Infinity)
+    assert.equal(p.floorAt(t.copy(), 0, 0, box, true), other.length ? Infinity : -Infinity)
+  }
+})
+
+test('Hidden Sanctuary permits Lip and Bend after the river is built, including repeat moves and reload', () => {
+  const base = m.preset(m.presetIndex('Hidden Sanctuary'))
+  const dry = m.landscapes.read(base).terrain
+  const first = p.placeSpheres(base, 'Bend', dry)
+  assert.equal(first.patch.riverEnabled, true)
+  let s = p.applyPatch(base, first.patch)
+  const wet = m.landscapes.read(s).terrain
+  assert.notEqual(wet, dry)
+  const point = p.riverPoint(s, .36 * s.riverLength)
+  assert.ok(wet.solid[wet.cell(point.x, point.z)], 'ground users still see the river')
+  for (const name of ['Pool','Lip','Bend','Pool','Lip','Bend']) {
+    const result = p.placeSpheres(s, name, wet)
+    assert.ok(result, name)
+    s = m.validateSettings(p.applyPatch(s, result.patch))
+    assert.equal(s.orbAnchor, name === 'Bend' ? 2 : name === 'Lip' ? 1 : 0)
+  }
+  const board = p.sphereBoard(s, simulation(wet), 'Follow')
+  assert.ok(board.resolve(p.sphereAnchor(s)))
+  for (let i = 0; i <= 120; i++) assert.ok(board.resolve(p.riverPoint(s, i / 10)), 'river at ' + i / 10)
+  const rock = wet.copy()
+  rock.rocks = [{ left: -4, right: 4, z: point.z, deep: 2, top: 30 }]
+  assert.equal(p.placeSpheres(s, 'Bend', rock), undefined)
+  assert.equal(p.sphereBoard(s, simulation(rock), 'Follow').resolve(point), undefined)
+})
+
+test('a moving bank has a finite top in river coordinates, including past the pool raster', () => {
+  const s = { ...orbs, riverEnabled: true, riverLength: 16, orbAnchor: 2, orbClear: .3, meander: 2.4 }
+  const t = flat()
+  t.channelSolid = new Uint8Array(t.heights.length)
+  const station = p.riverPoint(s, 10)
+  assert.ok(t.cell(station.x, station.z) < 0)
+  // A rock at the centre of the straight reference strip, four metres above it.
+  t.channelRocks = new Float32Array([-.84,-.6,-13.4,-13.1,10.48])
+  const follow = p.sphereMoves(s, t, 'Follow')
+  assert.ok(follow.river(10, 0).value.orbClear > 2)
+  assert.equal(follow.river(10, 0, .3), undefined)
+  assert.equal(follow.river(10, 0, 5).value.orbClear, 5)
+  assert.ok(follow.river(7, 0, .3))
+  assert.equal(p.sphereBoard(s, simulation(t), 'Water').resolve(station), undefined)
+})
+
+test('the same orbit fits a landmark, a river drag and exact edits without changing its position', () => {
+  const s = { ...m.preset(m.presetIndex('Hidden Sanctuary')), ...p.motions.Orbit, orbCount: 1, riverEnabled: true }
+  const t = m.landscapes.read(s).terrain
+  assert.ok(t.channelRocks.length)
+  for (const name of ['Lip', 'Bend', 'Source']) {
+    const result = p.placeSpheres(s, name, t)
+    assert.ok(result, name)
+    const placed = { ...s, ...result.patch }
+    const next = p.sphereBoard(placed, simulation(t), 'Water').resolve(p.sphereAnchor(placed))
+    assert.ok(next, name)
+    assert.equal(next.value.orbClear, result.patch.orbClear)
+    const added = p.placeSpheres({ ...placed, orbCount: 2 }, 'Here', t)
+    assert.deepEqual([added.patch.orbAlong, added.patch.orbAcross], [placed.orbAlong, placed.orbAcross])
+  }
+  const rock = t.copy()
+  rock.rocks = [{left:-6, right:6, z:-7.6, deep:2.5, top:30}]
+  assert.equal(p.fitSpheres(s, rock, undefined, 'Bend'), undefined)
+  assert.ok(p.fitSpheres(s, rock, undefined, 'Pool'))
+})
+
+test('fitting Bend clears the downstream crest and keeps the shot and landmark', () => {
+  const s = { ...m.preset(m.presetIndex('Hidden Sanctuary')), riverEnabled: true, orbCount: 1 }
+  const terrain = m.landscapes.read(s).terrain
+  for (const aspect of [1366 / 768, 390 / 844]) {
+    const view = p.openingShot(s, terrain, aspect), before = view.vp.toArray()
+    const fit = p.fitSpheres(s, terrain, view, 'Bend')
+    assert.equal(fit.name, 'Bend')
+    assert.equal(fit.patch.orbAnchor, 2)
+    const placed = { ...s, ...fit.patch }, at = p.sphereAnchor(placed)
+    const horizon = p.channelHorizon(placed, at, view.camera.position)
+    assert.ok(Number.isFinite(horizon) && at.y - p.room(placed).high >= horizon)
+    assert.deepEqual(view.vp.toArray(), before)
+  }
 })

@@ -4,9 +4,9 @@ Open **Apps → Spheres**. Opening the sleeve leaves the scene alone. To start f
 
 ## Place
 
-Open **Map** to drag the group anywhere it fits over the pool and either bank. Stripes mark blocked space. The outline shows how much room the moving group needs. A nearby landmark attracts the handle. Hold Shift for small movements without snapping, or press Escape to cancel. **Follow** lifts the group over obstacles. **Fixed** holds its world height and **Water** measures the height above the water. **Bend** and **Source** switch to the river map. See [PLACER](PLACER.md#spheres) for the clearance rules.
+The preview shows the whole group, including parts outside the camera view. Pick one of the nine locations below it. The selected button shows where the group landed. A blocked move leaves the group where it was. An out-of-view message means the move worked but the camera cannot see all of it.
 
-Try **Auto place** first. It looks for a clear view of the group, taking account of the terrain, rocks, water level and room for the orbit. In a close-up, it can make a new first sphere smaller. It leaves the camera and the size of an existing group alone.
+**Auto place** makes one search for a clear view of the group, taking account of the terrain, rocks, water level and room for the orbit. In a close-up, it can make a new first sphere smaller. It leaves the camera and the size of an existing group alone.
 
 | Location | Where to look |
 | --- | --- |
@@ -16,11 +16,15 @@ Try **Auto place** first. It looks for a clear view of the group, taking account
 
 **Bend** and **Source** switch on the river if needed. A **+** marks that change. Choosing a place stops **Ride the current** so the group stays there. To send it upstream and back again, turn up **Dials → Lip & river → Ride the current**.
 
-A location can be outside a close shot. **Fit group** finds a clear spot in the current view and, if needed, shrinks the spheres and their path together. The camera stays put. If there's no room, the group stays where it was. Widen the shot and try **Auto place** again.
+**Adjust** opens three sliders. Drag one or type a number beside it. Over the pool, use **Left / right**, **Depth** and **Height** in metres. Increasing depth moves downstream. On the river, **Upstream** measures metres from the lip, **Across** runs from −100% at the left bank through 0% at the centre to 100% at the right bank, and **Lift** measures metres above the water. Press **Places** to return to the nine locations.
+
+Optionally, open **Map** inside Spheres to drag the group anywhere it fits over the pool and either bank. Stripes mark blocked space. The outline shows how much room the moving group needs. A nearby landmark attracts the handle. Hold Shift for small movements without snapping, or press Escape to cancel. **Follow** lifts the group over obstacles. **Fixed** holds its world height and **Water** measures the height above the water. With the river on, **Lip**, **Bend** and **Source** use the river map. Press **Pool** to return to the pool map. See [PLACER](PLACER.md#spheres) for the clearance rules.
+
+**Fit group** can shrink the spheres and their path together. It tries to fit the chosen landmark in the current view. After a manual move it keeps your horizontal position. After Auto place it can search the whole shot. The camera stays put. If there's no room, the group stays where it was. Widen the shot and try **Auto place** again.
 
 ## Motion
 
-With **Auto place** selected, changing the motion or count lets the group find a new spot. If you chose a landmark yourself, it stays on that part of the water. In a tight shot, use **Fit group** here to make room. If a path cannot start at full size, its own button appears, such as **Fit Orbit**. The scene stays as it was until you press it.
+Changing the motion or count keeps your chosen position and can raise the group to clear an obstacle. Press **Auto place** again to find a new spot. In a tight shot, use **Fit group** here to make room. If a path cannot start at full size, its own button appears, such as **Fit Orbit**. The scene stays as it was until you press it.
 
 **Float** adds a slow drift. **Breathe** changes the radius in place. Try **Sway** for a side-to-side sweep or **Bob** for a vertical one. **Orbit** and **Reverse** go around the same path in opposite directions. **Tumble** tilts the path into depth. **Swarm** spreads the group out. **Still** stops the programmed movement. Water can still strike a sphere and move its surface.
 
