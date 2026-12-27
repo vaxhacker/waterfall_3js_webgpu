@@ -13,6 +13,6 @@ export const px24App = defineApp({
   glyph: 'M2 20h20M3 16V8h2v8M9 16V3h2v13M15 16v-5h2v5M21 16V6',
   active: s => s.px24?.on ? 'Step sequencer' : '',
   tags: ['sequencer', 'audio', 'video'],
-  use: 'Draw four loops of up to 24 steps each to move sound and picture together.',
+  use: 'Draw two loops of up to 24 steps each. Assign either track to sound or picture.',
   lore: 'The night operator marked the water level on a strip of paper. Someone fed it through the organ.',
 })

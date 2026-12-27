@@ -9,14 +9,14 @@ export const bank = px24Presets.map<StripPreset>(program => ({
   matches: s => matchesProgram(s.px24 ?? starter, program),
 }))
 
-/** Four miniature step profiles, with unused steps left dark. */
+/** Two miniature step profiles, with unused steps left dark. */
 export const printPattern: PresetPainter = (canvas, patch) => {
   const ctx = canvas.getContext('2d')
   if (!ctx || !patch.px24) return
   const { width, height } = canvas
   ctx.fillStyle = '#242326'
   ctx.fillRect(0, 0, width, height)
-  const band = (height - 8) / 4
+  const band = (height - 8) / patch.px24.lanes.length
   for (const [i, lane] of patch.px24.lanes.entries()) {
     ctx.fillStyle = lane.key.startsWith('audio') ? '#ffc369' : '#8be5db'
     const pitch = (width - 12) / lane.values.length

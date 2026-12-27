@@ -32,7 +32,7 @@ export interface Pattern {
   swing: number
   start: number
   offset: number
-  lanes: readonly Lane[]
+  lanes: readonly [Lane, Lane]
 }
 
 // Use the picture router's non-musical destinations plus the mix and effect
@@ -56,9 +56,7 @@ export function initialPattern(): Pattern {
     on: false, sync: false, division: 4, swing: 0, start: 0, offset: 0,
     lanes: [
       lane('audioRoar', 22, 82, 12, [96,42,28,18, 72,40,24,55, 90,36,24,14, 76,34,44,68, 96,42,24,18, 68,34,56,78]),
-      lane('audioSpray', 8, 62, 0, [12,24,94,28, 16,42,76,20, 10,18,88,36, 24,54,96,28, 16,42,78,20, 34,60,90,42]),
       lane('mist', 18, 130, 100, [14,26,44,60, 75,88,96,100, 96,85,72,58, 43,30,20,14, 10,15,28,40, 48,42,28,18]),
-      lane('bloom', 24, 108, 100, [84,62,34,18, 52,36,24,12, 98,74,48,30, 64,50,34,18, 78,50,38,26, 44,32,54,72]),
     ],
   }
 }
@@ -110,9 +108,11 @@ export function readPattern(input: unknown): Pattern | null {
     if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw invalid()
     return v
   }
-  const p = input as Pattern
+  // Validate every lane in four-track development saves before importing A and B.
+  // Never run automation the two-track panel cannot show or mute.
+  const p = input as Omit<Pattern, 'lanes'> & { lanes: Lane[] }
   if (!p || typeof p.on !== 'boolean' || typeof p.sync !== 'boolean' || !divisions.some(d => d === p.division) ||
-    !Array.isArray(p.lanes) || p.lanes.length !== 4) throw invalid()
+    !Array.isArray(p.lanes) || (p.lanes.length !== 2 && p.lanes.length !== 4)) throw invalid()
   const seen = new Set<Parameter>()
   const lanes = Array.from(p.lanes, (lane: Lane) => {
     if (!lane || !target(lane.key) || seen.has(lane.key) || typeof lane.muted !== 'boolean' ||
@@ -127,6 +127,7 @@ export function readPattern(input: unknown): Pattern | null {
   })
   return {
     on: p.on, sync: p.sync, division: p.division, swing: number(p.swing, 0, 75),
-    start: number(p.start, 0, Number.MAX_SAFE_INTEGER), offset: number(p.offset, 0, Number.MAX_SAFE_INTEGER), lanes,
+    start: number(p.start, 0, Number.MAX_SAFE_INTEGER), offset: number(p.offset, 0, Number.MAX_SAFE_INTEGER),
+    lanes: [lanes[0]!, lanes[1]!],
   }
 }

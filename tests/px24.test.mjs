@@ -37,6 +37,8 @@ test('all eight programs round-trip, keep transport and mutes, and start their v
   assert.equal(new Set(m.px24Presets.map(item => item.name)).size, 8)
   for (const program of m.px24Presets) {
     const loaded = m.loadProgram(p, program)
+    assert.equal(loaded.lanes.length, 2)
+    assert.ok(loaded.lanes.every(lane => lane.values.length === 24))
     const saved = m.readPattern(loaded)
     assert.deepEqual(saved, loaded)
     assert.deepEqual([saved.on, saved.sync, saved.start, saved.offset], [true, true, 1.25, 4])
@@ -83,8 +85,8 @@ test('swing preserves pairs, glide crosses the seam and tempo edits keep phase',
 
 test('visual glide bridges large jumps and loop returns without changing saved cuts', () => {
   const p = m.initialPattern()
-  assert.deepEqual(p.lanes.map(lane => lane.glide), [12, 0, 100, 100])
-  const lane = p.lanes[2]
+  assert.deepEqual(p.lanes.map(lane => lane.glide), [12, 100])
+  const lane = p.lanes[1]
   Object.assign(lane, { key: 'vtChroma', low: 0, high: 200, length: 2 })
   lane.values[0] = 0
   lane.values[1] = 100
@@ -92,7 +94,7 @@ test('visual glide bridges large jumps and loop returns without changing saved c
   assert.deepEqual([0, 1, 2, 3, 4].map(i => sample(i / 16)), [200, 100, 0, 100, 200])
   assert.equal(sample(.25 - 1e-6), sample(.25))
   lane.glide = 0
-  assert.equal(m.readPattern(p).lanes[2].glide, 0)
+  assert.equal(m.readPattern(p).lanes[1].glide, 0)
   assert.equal(sample(.25), 0)
 })
 
@@ -115,12 +117,29 @@ test('old files stay off, scene patches round-trip and malformed patterns are re
   assert.deepEqual(loaded.px24, px24)
   assert.ok(m.structureChanges(original, loaded).some(x => x.includes('PX-24')))
   assert.equal(m.resetScene(original, edited).px24, null)
-  for (const bad of [{ length: 0 }, { values: [] }, { key: 'audioSpray' }, { key: 'terrainSeed' },
+  for (const bad of [{ length: 0 }, { values: [] }, { key: 'mist' }, { key: 'terrainSeed' },
     { key: 'rateA' }, { key: 'audioLevel' }, { key: '__proto__' }, { glide: NaN }, { low: -1 }]) {
     const copy = structuredClone(px24)
     Object.assign(copy.lanes[0], bad)
     assert.throws(() => m.readPattern(copy), /PX-24/)
   }
+})
+
+test('four-track preview saves import A and B only and leave the original untouched', () => {
+  const p = m.initialPattern()
+  const extra = m.px24Presets.find(item => item.name === 'Glass Rain').lanes
+  const legacy = { ...p, on: true, lanes: [...p.lanes, ...extra] }
+  const loaded = m.readPattern(legacy)
+  assert.deepEqual(loaded, { ...p, on: true })
+  assert.equal(legacy.lanes.length, 4)
+  const live = m.modulate({ ...m.defaults, px24: loaded }, .125)
+  for (const lane of extra) assert.equal(live[lane.key], m.defaults[lane.key])
+  for (const length of [0, 1, 3, 5]) {
+    assert.throws(() => m.readPattern({ ...legacy, lanes: Array.from({ length }, (_, i) => legacy.lanes[i]) }), /PX-24/)
+  }
+  const bad = structuredClone(legacy)
+  bad.lanes[3].key = 'audioPitch'
+  assert.throws(() => m.readPattern(bad), /PX-24/)
 })
 
 test('Sync follows the audio playhead and works with a silent scene', () => {
@@ -135,7 +154,7 @@ test('Sync follows the audio playhead and works with a silent scene', () => {
 
 test('a lane takes over a video effect until muted, leaving other mappings intact', () => {
   const s = scene()
-  const lane = s.px24.lanes[3]
+  const lane = s.px24.lanes[1]
   Object.assign(lane, { key: 'vtMosaic', values: Array(24).fill(37) })
   const mapped = { ...s, routes: { vtMosaic: 1 }, shapeA: 'Square', depthA: 20 }
   assert.equal(m.modulate(mapped, 0).vtMosaic, 37)

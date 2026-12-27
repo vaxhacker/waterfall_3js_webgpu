@@ -35,7 +35,7 @@ export function moversOf(s: Settings, field: Field): readonly Mover[] {
   const found: Mover[] = []
   if (s.px24?.on) s.px24.lanes.forEach((lane, i) => {
     if (lane.key === key && !lane.muted)
-      found.push({ kind: 'px24', name: 'PX-24 · ' + 'ABCD'[i],
+      found.push({ kind: 'px24', name: 'PX-24 · ' + 'AB'[i],
         detail: lane.length + ' steps · ' + display(key, lane.low) + ' to ' + display(key, lane.high) })
   })
   for (const [i, channel] of channels.entries()) {
