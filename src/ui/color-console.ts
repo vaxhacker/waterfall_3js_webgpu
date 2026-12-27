@@ -170,7 +170,7 @@ export class ColorConsole extends ColorPanel {
   private readonly record = (e: Event) => {
     if (this.restoring) return
     const patch = (e as CustomEvent<Partial<Settings>>).detail
-    const base = this.base ?? this.settings
+    const base = this.writtenDials
     const keys = Object.keys(patch)
     // A direct edit of a dormant stage engages it in the same gesture.
     // Leave authored modulation, explicit resets and presets untouched.
@@ -273,7 +273,7 @@ export class ColorConsole extends ColorPanel {
     // before the parent echoes the authored patch. Compare only when the
     // authoritative scene changes, or this render would erase Undo.
     if (changes.has('base') || (!this.base && changes.has('settings'))) {
-      this.history.reconcile(this.base ?? this.settings)
+      this.history.reconcile(this.writtenDials)
     }
   }
   protected override updated() {
@@ -292,7 +292,7 @@ export class ColorConsole extends ColorPanel {
     this.noticeTimer = window.setTimeout(() => (this.notice = ''), 3800)
   }
   private restore() {
-    const patch = this.history.undo(this.base ?? this.settings)
+    const patch = this.history.undo(this.writtenDials)
     if (!patch) return
     this.clearPreview()
     this.restoring = true

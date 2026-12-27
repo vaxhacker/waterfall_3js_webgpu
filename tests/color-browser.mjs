@@ -495,7 +495,14 @@ async function checkColorOwnership(page, desk) {
 
   // A pointer may take two axes at different times. A horizontal drag must
   // leave the other axis alone, even when its saved value is between steps.
-  await load('Color EQ', { routes, eq5Center: 130, eq5Saturation: -12.34 }, { eq5Center: 200, eq5Saturation: 34 })
+  // The first axis moves Mist through Octopus. The second moves a macro
+  // pivot. Both belong to one stroke, including the original assignments.
+  const octopus = { source: 'eq5Center', targets: [{ key: 'mist', low: 0, high: 180, home: 30, at: 25, curve: 1 }] }
+  const macroMap = Array.from({ length: 8 }, (_, i) => ({
+    label: 'Color ' + i, targets: i ? [] : [{ key: 'eq5Saturation', low: -80, high: 80, home: -12.34, at: 50, curve: 1 }],
+  }))
+  await load('Color EQ', { routes, eq5Center: 130, eq5Saturation: -12.34, mist: 53, octopus, macroMap, macro1: 50 },
+    { eq5Center: 200, eq5Saturation: 34, mist: 82 })
   const node = desk.locator('color-plot .node[data-band="5"]')
   const band = await press(node)
   await page.mouse.move(band.x + 16, band.y)
@@ -507,9 +514,47 @@ async function checkColorOwnership(page, desk) {
   assert.deepEqual(await held(), ['eq5Center', 'eq5Saturation'])
   await page.mouse.up()
   assert.deepEqual(await held(), [])
-  await desk.evaluate(editor => { editor.base = { ...editor.base } })
+  const [mist, arms, bank] = await values('mist', 'octopus', 'macroMap')
+  assert.ok(mist > 53)
+  assert.equal(arms.targets[0].home, 53)
+  assert.notEqual(bank[0].targets[0].home, -12.34)
+  await desk.evaluate(editor => { editor.base = { ...editor.base, wind: 2 } })
   await undo.click()
-  assert.deepEqual(await values('eq5Center', 'eq5Saturation'), [130, -12.34])
+  assert.deepEqual(await values('eq5Center', 'eq5Saturation', 'mist', 'octopus', 'macroMap', 'wind'),
+    [130, -12.34, 53, octopus, macroMap, 2])
+  assert.ok(await page.evaluate(() => window.changes.includes('mist')), 'restore the linked value explicitly')
+
+  // The two axes can themselves be linked. A vertical movement can move
+  // the formerly hand-edited center again within the same stroke.
+  const pair = { source: 'eq5Saturation', targets: [{ key: 'eq5Center', low: 30, high: 300, home: 130, at: 50, curve: 1 }] }
+  await load('Color EQ', { eq5Center: 130, eq5Saturation: 0, octopus: pair })
+  const point = await press(node)
+  await page.mouse.move(point.x + 16, point.y)
+  const [first] = await values('eq5Center')
+  await page.mouse.move(point.x + 16, point.y - 7)
+  await page.mouse.up()
+  const [followed] = await values('eq5Center')
+  assert.ok(followed > first && first > 130)
+  assert.ok(await undo.isEnabled())
+  await undo.click()
+  assert.deepEqual(await values('eq5Center', 'eq5Saturation', 'octopus'), [130, 0, pair])
+
+  // A flat upper range lets the input move without changing the color
+  // or the assignments. A new pivot alone also makes the old Undo stale.
+  for (const change of ['input', 'pivot']) {
+    const target = { key: 'eq5Center', low: 70, high: 131, home: 130, at: 50, curve: 1 }
+    await load('Color EQ', { eq5Center: 130, octopusInput: 50, octopus: { source: 'octopusInput', targets: [target] } })
+    await node.press('ArrowRight')
+    assert.deepEqual(await values('eq5Center'), [131])
+    assert.ok(await undo.isEnabled())
+    await desk.evaluate((editor, change) => {
+      const { source, targets } = editor.base.octopus
+      const patch = change === 'input' ? { octopusInput: 75 } : { octopus: { source, targets: [{ ...targets[0], at: 45 }] } }
+      editor.base = editor.settings = window.model.applyPatch(editor.base, patch)
+    }, change)
+    assert.deepEqual(await values('eq5Center'), [131])
+    assert.ok(await undo.isDisabled(), `a later Octopus ${change} change retires Color Undo`)
+  }
 
   await load('Palette', { routes, palette3Position: 20, paletteAmount: 70 }, { palette3Position: 65 })
   const stop = desk.locator('[data-stop="3"]')
