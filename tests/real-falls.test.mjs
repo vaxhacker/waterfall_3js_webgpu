@@ -1446,7 +1446,7 @@ test('falling water sheds fixed bands below the lip while retaining moving detai
 // stationary input makes it possible to distinguish a new sample position
 // from a change to the brightness of the texture.
 async function illustratedSamples() {
-  const source = await wgsl('falls')
+  const source = readShader('falls')
   const parts = ['joined', 'plain', 'free', 'drawn', 'carry', 'sideways', 'rolling', 'lipDepth', 'striation']
     .map(name => [name, shaderLine(source, 'fallingSheet', name)])
   return ({ t = .6, front = .5, swirl = .5, photoWater = false, side = false, stained = false, dosed = false, ...edits } = {}) => {
