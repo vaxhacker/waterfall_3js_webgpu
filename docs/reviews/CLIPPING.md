@@ -8,7 +8,17 @@ node tests/scene-clipping.mjs --indices=177,182 --frames=1,46,121 --tag=falls
 
 Omit `--indices` to scan all presets. Use `--camera-only` to check solid geometry without Dawn. Frame numbers start at 1 at 30 Hz. The default quality is High.
 
-Read `.cache/clipping-falls.json` once `complete` is true. The lens test checks the near plane. The water probe checks wet samples against solid meshes from two directions. It counts sustained crossings and returns after air. Depth is projected in metres.
+Read `.cache/clipping-falls.json` once `complete` is true. The lens test checks the near plane. The water probe checks wet samples against solid meshes from two directions. It counts sustained crossings and returns after air. Depth is projected in metres. A crossing in at least three lanes needs review if it covers more than 2% of wet samples or reaches deeper than 30 cm. Landings on boulders can end inside the rock without a warning.
+
+To check the landings in First Snow and Where the Pennies Went, run
+
+```sh
+node tests/scene-clipping.mjs --indices=3,444 --quality=Ultra --cinematic --frames=1,46,121 --tag=landings --strict
+```
+
+Use `--cinematic` to sample the full Cinematic geometry budget, including the denser sheet on Ultra. The GPU suite runs this check for both scenes. With `--strict`, the command exits with an error when a scene needs review or a requested frame has no wet samples. Camera-only runs check just the lens.
+
+A curtain can turn across a shelf and stay outside the rock. Within 3.4 m of the pool, `sideways` measures sustained horizontal travel within a vertical span of 22 cm. Two overlapping stretches of the same wet lane must both cover that distance. The report flags three or more lanes over 60 cm as `runs sideways`. On coarse grids two lanes suffice if they span at least 4% of the grid. It skips slides, side streams, dry gaps and the last 22 cm above the pool.
 
 The native scan uses the scene shader to position solids, including the skiff, line, lantern and wheel, at each sampled time. It applies the world warp to both solids and water and compares the water with the local resting pool height. The CPU-only camera scan sees untransformed meshes.
 

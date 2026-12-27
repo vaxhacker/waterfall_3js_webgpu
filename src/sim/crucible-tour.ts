@@ -238,6 +238,9 @@ export const scenes = [
       haze: 1.1,
       shafts: 24,
       lip: 1.15,
+      // Keep the outer ropes inside the well even as the close shot raises the flow.
+      reach: 1.6,
+      fallFlare: 0.46,
       flow: 10,
       // Slow enough for the ropes to roll without flashing, as in the silver scene.
       fallDirection: 0.3,

@@ -68,6 +68,9 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     bankStart: 1.8, frameX: 0, frameRadius: 17, panArc: 9, tiltArc: 2.4,
     vrTemple: 1.2, vrShrineX: -4.6, vrShrineZ: 3, vrOrb: 0.43, vrOrbLight: 3, vrMachYaw: 0, vrMachGloss: 0.55,
   },
+  // Saved edits omitted the original landing geometry.
+  'First Snow': { reach: 1, fallSpread: 0.12 },
+  'Where the Pennies Went': { reach: 1, fallFlare: 1 },
   // Preserve the original paths of the side streams in saved edits.
   'Radio at the Narrows': { sideJets: 0.12 },
   'Two Signals West': { sideJets: 0.12 },

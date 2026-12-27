@@ -112,7 +112,8 @@ export class Lab {
   reflectionsSaved = true
   readonly geometry = new GeometryBudget()
   geometrySaved = true
-  comparingBefore = false
+  detailComparison?: { before: boolean; lightOnly: boolean } | undefined
+  get comparingBefore() { return !!this.detailComparison?.before }
   get sheetSize() { return this.renderer?.sheetSize }
   get surfaceStatus() {
     return this.maps && streamedMaps(this.maps)?.surfaceStatus
@@ -1511,7 +1512,13 @@ export class Lab {
     const display = reconstruct ? this.spatial?.prepare(output, this.budget.limits) : undefined
     // Stills, fixed-size recordings and scored tests keep the full reflection.
     const fixed = !!this.capture || !!this.recordSize
-    renderer.geometryScale = this.stats.onFrame ? originalScale : this.geometry.scale(fixed, !fixed && this.comparingBefore)
+    // Compare only the live view. Each scale is a fresh frame value, so
+    // switching light off here never touches the saved controls or the scan.
+    const before = !fixed && this.comparingBefore
+    const lightOnly = before && this.detailComparison?.lightOnly
+    const scale = this.stats.onFrame ? originalScale : this.geometry.scale(fixed, before && !lightOnly)
+    if (lightOnly && scale.cinematic) scale.cinematic.light = 0
+    renderer.geometryScale = scale
     renderer.halfReflections = this.budget.halfReflections && !this.capture && !this.recordSize
     this.stage.fixedRays = !!this.capture || !!this.recordSize
     renderer.finishTrees = !!this.capture
@@ -2014,7 +2021,7 @@ export class Lab {
         if (settled && !this.sim.paused && !document.hidden && !this.rest.resting && !this.recordSize &&
           !this.capture && !this.stats.onFrame && !this.stage.blending && !this.lookCompiled) {
           const { target, fps } = this.budget.limits
-          if (!this.comparingBefore) this.geometry.sample(this.fps, target, fps)
+          if (!this.detailComparison) this.geometry.sample(this.fps, target, fps)
         }
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))

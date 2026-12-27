@@ -223,6 +223,23 @@ export function geometry(m, land, renderer, camera, waterSamples, placed) {
   return { stone, near: [...eye.findings] }
 }
 
+// A curtain can fold out over a shelf without entering the rock. Measure
+// horizontal travel over a small vertical span near the pool. Both pairs
+// of rows have to move across it, so one displaced sample cannot qualify.
+function horizontalRun(data, first, end, step) {
+  let bottom = data[end+1], top = bottom, longest = 0
+  for (let start = end - step; start >= first; start -= step) {
+    bottom = Math.min(bottom, data[start+1])
+    top = Math.max(top, data[start+1])
+    if (top - bottom > .22) break
+    if (end - start < 3 * step) continue
+    const a = Math.hypot(data[end-step] - data[start], data[end-step+2] - data[start+2])
+    const b = Math.hypot(data[end] - data[start+step], data[end+2] - data[start+step+2])
+    longest = Math.max(longest, Math.min(a, b))
+  }
+  return longest
+}
+
 // A source can lie in stone. Look for two wet rows of air first, then
 // two deep rows, then two more rows of air before calling it a return.
 // A stream that just lands on a shelf need never come out again.
@@ -230,7 +247,9 @@ export function traceWater(stone, { data, levels, cols, rows, streams, stride },
   const results = []
   for (let source = 0; source < streams; source++) {
     let samples = 0, contacts = 0, buried = 0, lanes = 0, reappear = 0, max = 0, rise = 0, where, kind, climb
+    let sideways = 0, bentLanes = 0
     for (let x = 0; x < cols; x++) {
+      let landingStart, travel = 0
       let free = false, cut = false, buriedHere = false, emerged = false, run = 0, air = 0, low = Infinity
       for (let y = 0; y < rows; y++) {
         const i = 4 * ((source * rows + y) * stride + x)
@@ -239,6 +258,7 @@ export function traceWater(stone, { data, levels, cols, rows, streams, stride },
           run = air = 0
           free = buriedHere = false
           low = Infinity
+          landingStart = undefined
           continue
         }
         samples++
@@ -250,6 +270,10 @@ export function traceWater(stone, { data, levels, cols, rows, streams, stride },
           if (buriedHere) emerged = true
         }
         if (!free) continue
+        if (!slide && source === 0 && py <= level + 3.4) {
+          landingStart ??= i
+          travel = Math.max(travel, horizontalRun(data, landingStart, i, 4 * stride))
+        } else landingStart = undefined
         if (py - low > rise) {
           rise = py - low
           climb = [px, py, pz].map(round)
@@ -273,10 +297,12 @@ export function traceWater(stone, { data, levels, cols, rows, streams, stride },
           kind = stone.slope.kind[deep / 4]
         }
       }
+      sideways = Math.max(sideways, travel)
+      if (travel > .6) bentLanes++
       if (emerged) reappear++
     }
-    if (samples) results.push({ source: slide ? 'slide' : sources[source], samples, contacts, buried, lanes, reappear,
-      depth: round(max), rise: round(rise), where, kind, climb: rise > .2 ? climb : undefined })
+    if (samples) results.push({ source: slide ? 'slide' : sources[source], cols, samples, contacts, buried, lanes, reappear,
+      sideways: round(sideways), bentLanes, depth: round(max), rise: round(rise), where, kind, climb: rise > .2 ? climb : undefined })
   }
   return results
 }
@@ -285,10 +311,13 @@ export function traceWater(stone, { data, levels, cols, rows, streams, stride },
 // measurement so a much finer review needs no second render.
 export function concerns(w) {
   const findings = []
-  if (w.lanes >= 3 && w.buried > .02 * w.samples) {
+  // A narrow strand can run deep through the bank while accounting for
+  // very little of the sheet, particularly on a coarse grid.
+  if (w.lanes >= 3 && (w.buried > .02 * w.samples || w.depth > .3)) {
     if (w.reappear >= 3) findings.push('reappears')
     else if (w.kind !== 'boulder') findings.push('buried')
   }
   if (w.rise > .25) findings.push('climbs')
+  if (w.bentLanes >= 3 || (w.bentLanes >= 2 && w.bentLanes >= .04 * w.cols)) findings.push('runs sideways')
   return findings
 }

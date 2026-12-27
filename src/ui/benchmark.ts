@@ -55,7 +55,6 @@ export class ScorePanel extends LitElement {
     running: { state: true },
     monitor: { state: true },
     view: { state: true },
-    comparing: { state: true },
     concealed: { type: Boolean },
     replaying: { type: Boolean },
     mode: { state: true },
@@ -65,7 +64,6 @@ export class ScorePanel extends LitElement {
   declare running: boolean
   declare monitor: boolean
   declare view: View
-  declare comparing: boolean
   declare concealed: boolean
   declare replaying: boolean
   declare mode: Course
@@ -80,6 +78,7 @@ export class ScorePanel extends LitElement {
   private moving = false
   private lastMode: Course = '1080p Ultra'
   private priorAudio = false
+  private get comparing() { return !!this.lab?.detailComparison }
   private get dialog() {
     return this.renderRoot.querySelector('dialog')
   }
@@ -88,7 +87,7 @@ export class ScorePanel extends LitElement {
   }
   constructor() {
     super()
-    this.comparing = this.monitor = this.running = false
+    this.monitor = this.running = false
     this.view = 'Graphics'
     this.mode = '1080p Ultra'
     this.status = ''
@@ -145,9 +144,8 @@ export class ScorePanel extends LitElement {
     await this.updateComplete
     this.renderRoot.querySelector<DeviceLimitsPanel>('device-limits')?.focusCinematic()
   }
-  private compare(before?: boolean) {
-    this.comparing = before !== undefined
-    this.lab.comparingBefore = !!before
+  private compare(before?: boolean, lightOnly = this.lab.detailComparison?.lightOnly ?? false) {
+    this.lab.detailComparison = before === undefined ? undefined : { before, lightOnly }
     this.lab.invalidate()
     this.requestUpdate()
     void this.updateComplete.then(() => {
@@ -426,15 +424,19 @@ export class ScorePanel extends LitElement {
   private graphics() {
     const { fit, budget, dimensions, sim, pacer, settings } = this.lab
     return html`<device-limits
+      ?data-cinematic=${this.lab.geometry.options.enabled && !!this.lab.geometry.options.cinematic}
       .limits=${budget.limits}
       .geometry=${this.lab.geometry.options}
       .geometrySaved=${this.lab.geometrySaved}
       .surfaceStatus=${this.lab.surfaceStatus}
       .sheetSize=${this.lab.sheetSize}
       .liveQuality=${budget.render(settings).quality}
+      .lightAvailable=${settings.model === 'Physical' &&
+        (settings.look === 'Photorealistic' || settings.look === 'Ultra photorealistic')}
       .reduced=${this.lab.geometry.reduced}
       .dense=${this.lab.geometry.scale().cinematic?.denseWater}
-      @compare-detail=${() => this.compare(true)}
+      @compare-detail=${() => this.compare(true, false)}
+      @compare-light=${() => this.compare(true, true)}
       @cinematic-shot=${() => this.dialog?.close()}
       @use-ultra=${() => {
         if (this.lab.recordSize) return
@@ -614,6 +616,7 @@ export class ScorePanel extends LitElement {
   protected override render() {
     if (!this.lab) return nothing
     const open = this.dialog?.open
+    const light = this.lab.detailComparison?.lightOnly
     return html`
       ${this.monitor && !this.running && !this.concealed && !open ? this.overlay() : nothing}
       <dialog class=${this.running ? 'glass run' : this.comparing ? 'glass compare' : 'glass'} aria-label="Performance"
@@ -628,8 +631,12 @@ export class ScorePanel extends LitElement {
           this.running
             ? this.progressView()
             : this.comparing ? html`
-              <button class="command" aria-pressed=${String(this.lab.comparingBefore)} @click=${() => this.compare(true)}>Before</button>
-              <button class="command" aria-pressed=${String(!this.lab.comparingBefore)} @click=${() => this.compare(false)}>After</button>
+              <button class="command" aria-pressed=${String(this.lab.comparingBefore)} @click=${() => this.compare(true)}>
+                ${light ? 'Light 0%' : 'Before'}
+              </button>
+              <button class="command" aria-pressed=${String(!this.lab.comparingBefore)} @click=${() => this.compare(false)}>
+                ${light ? `Light ${this.lab.geometry.options.cinematic?.light}%` : 'After'}
+              </button>
               <button class="command" @click=${() => this.compare()}>Done</button>`
             : html`
           <header>

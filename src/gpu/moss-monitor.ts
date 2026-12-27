@@ -27,6 +27,7 @@ export interface MossFrame extends WindowFrame {
     draw(pass: GPURenderPassEncoder, coat: MossCoat, stones: PlacedStones): void
   } | undefined
   stone: GPURenderPipeline
+  bank: GPUBindGroup
 }
 
 const shader = `${samplePrint}
@@ -92,6 +93,7 @@ export class MossMonitor {
       this.look = look
       const own = this.grow(kind)
       const color = this.stage.draw(device, frame, width, height, backdrop, (pass) => {
+        pass.setBindGroup(1, frame.bank)
         rocks.draw(pass, frame.stone)
         if (own) kind!.draw(pass, own, rocks)
       }, (cmd, camera) => {

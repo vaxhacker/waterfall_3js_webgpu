@@ -324,7 +324,7 @@ struct Globals {
   previousWater:mat4x4f,
   paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
   transport:vec4f, // volumetric sunlight, falling veil, focus rays, mirror scale
-  cinemaSurface:vec4f, // rock scan strength, solar columns, mirror height in pixels, reserved
+  cinemaSurface:vec4f, // rock scan strength, solar columns, mirror height in pixels, photographic light detail
   videoPass:vec4f, // digital, analogue, valid packet memory, valid return
   dataBus:vec4f, packet:vec4f,
   rack:vec4f, receiver:vec4f, decoder:vec4f, lattice:vec4f,
@@ -1155,7 +1155,11 @@ fn leafGlint(n:vec3f,eye:vec3f)->vec3f {
   let angle=sat(dot(-eye,g.sun.xyz));
   let lobe=mix(pow(angle,13.),pow(angle,2.),g.ridge.w);
   let transmission=.21*sat(dot(-n,g.sun.xyz))+.37*lobe;
-  return g.ridge.z*transmission*vec3f(1.,.91,.52);
+  // As a leaf turns toward the sun, shift the transmitted light toward
+  // green. Retain the scene’s transmission gain and angular spread.
+  let back=sat(dot(-n,g.sun.xyz));
+  let filtered=vec3f(.79,1.,.62)*(.32*back+.49*lobe*(.46+.54*back));
+  return g.ridge.z*mix(transmission*vec3f(1.,.91,.52),filtered,g.cinemaSurface.w);
 }
 fn sky(dir:vec3f)->vec3f {return environment(dir,0.);}
 // Shade the full sky once for a filtered, linear-light reflection

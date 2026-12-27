@@ -13,6 +13,8 @@ import {
   unrestricted,
 } from '../sim/device-budget'
 import { cinematicShots } from '../sim/cinematic-shots'
+import { sheetFrame } from './mode-samples'
+import showcase from './samples/cinematic.webp'
 import { cinematicDefaults, geology, standardGeometry, toggleCinematic, type Cinematic, type GeometryOptions } from '../sim/geometry-detail'
 import { rayModes, type RayMode } from '../sim/water-rays'
 import { frameTargets } from '../sim/performance'
@@ -53,6 +55,7 @@ export class DeviceLimitsPanel extends LitElement {
     surfaceStatus: {},
     sheetSize: { type: Number },
     liveQuality: {},
+    lightAvailable: { type: Boolean },
     reduced: { type: Boolean },
     dense: { type: Boolean },
     rayMode: { attribute: false },
@@ -78,6 +81,7 @@ export class DeviceLimitsPanel extends LitElement {
   declare surfaceStatus?: string
   declare sheetSize?: number
   declare liveQuality?: string
+  declare lightAvailable: boolean
   declare reduced: boolean
   declare dense: boolean
   declare rayMode: RayMode
@@ -228,10 +232,10 @@ export class DeviceLimitsPanel extends LitElement {
     }
     const cinema = value.cinematic
     const tune = (patch: Partial<Cinematic>) => change({ cinematic: { ...cinematicDefaults, ...cinema, ...patch } })
-    const slider = (key: 'detail' | 'micro' | 'displacement' | 'vegetation', label: string, hint: string) => {
+    const slider = (key: 'detail' | 'micro' | 'displacement' | 'vegetation' | 'light', label: string, hint: string) => {
       const amount = key === 'detail' || key === 'micro' ? value[key] : cinema![key]
       return html`
-      <label class="sharpness" title=${hint}>
+      <label class="sharpness" title=${key === 'light' ? nothing : hint}>
         <span>${label}<b>${amount}%</b></span>
         ${percentInput(label, amount, next => {
           if (key === 'detail' || key === 'micro') change({ [key]: next })
@@ -254,9 +258,9 @@ export class DeviceLimitsPanel extends LitElement {
       <div class="effects">
         <label title="Add close-up meshes, rock scans and a denser Ultra waterfall. Enables Virtualized Geometry."><input id="cinematic" type="checkbox" .checked=${!!cinema && value.enabled}
           @change=${(e: Event) => emit(this, 'geometry-change', toggleCinematic(value, (e.currentTarget as HTMLInputElement).checked))}>Cinematic</label>
-        ${cinema && value.enabled ? html`<label><input type="checkbox" .checked=${cinema.denseWater}
+        ${cinema && value.enabled ? html`<label><input type="checkbox" aria-label="Dense waterfall" aria-description="Requires Ultra quality" .checked=${cinema.denseWater}
           @change=${(e: Event) => tune({ denseWater: (e.currentTarget as HTMLInputElement).checked })}>
-          Dense waterfall</label>` : nothing}
+          Dense waterfall · Ultra</label>` : nothing}
       </div>
       ${cinema && value.enabled ? html`
         <div class="geometry">
@@ -274,6 +278,7 @@ export class DeviceLimitsPanel extends LitElement {
           </label>
           ${slider('displacement', 'Displacement', 'Change the relief of bank and boulder silhouettes.')}
           ${slider('vegetation', 'Plant mesh detail', 'Increase the triangle budget for nearby plants.')}
+          ${slider('light', 'Light detail', 'Shape contact shadows, wet stone, leaves, water, mist and highlights in both photorealistic looks.')}
         </div>
         <div class="cinema">
           <small role="status">
@@ -281,18 +286,17 @@ export class DeviceLimitsPanel extends LitElement {
             ${this.sheetSize ? `Sheet ${this.sheetSize} × ${this.sheetSize} · ${this.liveQuality}.` : ''}
             ${this.reduced ? 'Adaptive detail reduced.' : ''}
             ${this.waterfallStatus}
+            ${this.lightAvailable || !cinema.light ? '' : 'Light detail needs a photorealistic look and the Physical view.'}
           </small>
           <div class="actions">
             <button class="command" @click=${() => emit(this, 'compare-detail', undefined)}>Compare</button>
+            ${this.lightAvailable && cinema.light > 0 ? html`
+              <button class="command" @click=${() => emit(this, 'compare-light', undefined)}>Compare light</button>
+            ` : nothing}
             ${cinema.denseWater && this.liveQuality !== 'Ultra' ? html`
               <button class="command" @click=${() => emit(this, 'use-ultra', undefined)}>Use Ultra</button>
               ${this.limits.quality !== 'Ultra' ? html`<small>Raises the device quality cap${this.automatic ? ' and ends Auto fit' : ''}.</small>` : nothing}
             ` : nothing}
-          </div>
-          <small>Load a showcase scene with close-up edits</small>
-          <div class="actions">
-            ${cinematicShots.map(shot => html`<button class="command" title=${'Load ' + shot.scene}
-              @click=${() => emit(this, 'cinematic-shot', shot)}>${shot.name}</button>`)}
           </div>
         </div>
       ` : nothing}
@@ -374,6 +378,21 @@ export class DeviceLimitsPanel extends LitElement {
         ${this.rays()}
         ${this.reflections()}
       </div>
+      ${this.geometry.enabled && this.geometry.cinematic ? html`
+        <section class="showcase" aria-labelledby="showcase">
+          <h3 id="showcase">Cinematic views</h3>
+          <small>Choose a picture to load its scene and camera.</small>
+          <div class="shots">
+            ${cinematicShots.map((shot, i) => html`
+              <button class="command" aria-description=${`Load ${shot.scene}`}
+                @click=${() => emit(this, 'cinematic-shot', shot)}>
+                <span aria-hidden="true" style=${sheetFrame(showcase, i, cinematicShots.length)}></span>
+                ${shot.name}
+              </button>
+            `)}
+          </div>
+        </section>
+      ` : nothing}
       <section aria-labelledby="effects">
         <h3 id="effects">Allowed effects</h3>
         <div class="effects">

@@ -1051,6 +1051,10 @@ Turn on **Cinematic** for close-ups. This also enables Virtualized Geometry. Try
 
 Open **Cinematic ↗** from **Textures**, **Boulder** or **WHITEWATER**. In Textures, turn **Rock scan strength** down to blend back toward the original rock color. The amount travels with the scene. Each device chooses its own scan and resolution.
 
+The six pictures under **Cinematic views** load the scene and camera shown. For a low view across the pool, choose **Water level**. Try **In the spray** to study the impact or **Copper dusk** to follow the sunset across the ripples. All three start from Hidden Sanctuary. For the full effect use **Ultra**, 100% render scale and **Dense waterfall**.
+
+**Light detail** controls both photorealistic looks. Pause the scene and choose **Compare light**. Switch between **Light 0%** and the current value. This holds the rock scan and mesh detail steady. **Done** and Escape restore your lighting. The button appears in a photorealistic Physical scene when Light detail is above zero. Look for the grain on wet stone, the dark gaps between streams and the reflection at the foot of the falls. Turn on ambient occlusion for contact shadows and reflected colour. Light detail stays on this device. It does not travel in a scene link.
+
 Choose **Split rock**, **Fern canopy** or **Falling silk** to load a showcase scene. Each starts from an existing gallery scene and applies close-up edits. Try Falling silk on Ultra for a 456 × 456 sheet. Pause the scene for a steady view and click **Compare**. Switch between **Before** and **After** without reloading the scan. **Done** returns to Graphics. Turning Cinematic off remembers its controls and restores the previous Virtualized Geometry switch.
 
 **Adaptive Performance** eases detail when the frame rate stays below target and restores it gradually without moving the sliders. Turn it off for a fixed comparison. Photos and fixed-size recordings use your chosen detail levels. Benchmark runs use the original geometry for comparable scores. These choices stay on this device across scenes and profiles. Virtualized Geometry starts off.
