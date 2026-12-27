@@ -14,7 +14,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Looks for the Macros panel](GUIDE.md#scene-macros). Each scene has a fitting one, from masking tape on a mixing desk to enamel levers on a dam board. Choose from 22 or mix a wallpaper, a control and a label. The choice travels with the scene. All of it is drawn in the page, without picture or font files.
 
-- [x] [Campfire and the field guide](reviews/FIELD-GUIDE-32.md). Search 70 apps by function or keyword, keep favorites per browser and read the Waterfall Co. notes below desktop previews. Hold a tool to edit it. Campfire exposes 52 existing settings, five fire recipes and the scene’s douse and relight actions.
+- [x] [Campfire and the field guide](reviews/FIELD-GUIDE-32.md). Search apps by function or keyword, keep favorites per browser and read the Waterfall Co. notes below desktop previews. Hold a tool to edit it. Campfire exposes 52 existing settings, five fire recipes and the scene’s douse and relight actions.
 
 - [x] [Undo with versions](HISTORY.md). Take back any change in any window, load a scene without losing your edits, and return to what you undid in **Apps → History**.
 
@@ -22,6 +22,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [Event Viewer](EVENTS.md). Errors, warnings, stalls, scenes, tours and console messages in one list that survives a reload.
 
 - [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls and lava. Browse Contents by topic or region, search by local name or sort by title. Look up 98 real falls by map, size or date, and read 11 articles on rivers and cascades, 29 articles on how waterfalls form and work and 19 on magma and lava. Ten diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
+- [x] [Waterfall Calculator](WATERFALL-CALCULATOR.md). Estimate flight, thickness, speed and power from flow, brink depth, launch speed or throw. Compare a sheet and an isolated drop, inspect the assumptions and try a different flow.
 
 - [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
 

@@ -1,5 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { isFall, regions, sayFlow, sayLength, subjects, type Entry, type Fall, type Section } from '../../encyclopedia/entry'
+import { exampleFor } from '../../encyclopedia/waterfall-example'
 import { workedFor } from '../../encyclopedia/worked'
 import { emit } from '../events'
 import type { Fact } from '../reference/fact-table'
@@ -16,6 +18,7 @@ import withColumns from '../samples/sunlight-on.webp'
 import '../reference/fact-table'
 import '../reference/outline-list'
 import '../reference/title-band'
+import '../waterfall-calculator'
 
 /** One article: outline, title, text, the picture column, and what to read
  * next. The page asks its host for titles and never loads anything itself. */
@@ -26,12 +29,15 @@ export class ArticlePage extends LitElement {
     titleOf: { attribute: false },
     diagram: {},
     current: { state: true },
+    calculating: { state: true },
   }
   declare entry: Entry
   declare titleOf: (id: string) => string
   /** Name of the working diagram in the bench slot, if there is one. */
   declare diagram: string
   declare private current: string
+  declare private calculating: boolean
+  private example: ReturnType<typeof exampleFor>
 
   constructor() {
     super()
@@ -64,7 +70,11 @@ export class ArticlePage extends LitElement {
     ]
   }
   protected override willUpdate(changed: PropertyValues) {
-    if (changed.has('entry')) this.current = this.diagram ? 'diagram' : 'text-0'
+    if (changed.has('entry')) {
+      this.current = this.diagram ? 'diagram' : 'text-0'
+      this.example = exampleFor(this.entry)
+      this.calculating = false
+    }
   }
   protected override updated(changed: PropertyValues) {
     if (changed.has('entry')) this.place = 0
@@ -106,6 +116,13 @@ export class ArticlePage extends LitElement {
     return html`<outline-list .items=${this.outline} .current=${this.current} @jump=${(e: CustomEvent<string>) => this.jump(e.detail)}></outline-list>
       <div class="page" @scroll=${this.track}>
         <title-band .kicker=${subjects[entry.subject].title} .heading=${entry.title}></title-band>
+        ${this.example ? keyed(entry.id, html`<details class="calculator" @toggle=${(event: Event) => {
+          // A queued toggle from the previous article can arrive after navigation.
+          if (entry === this.entry && (event.currentTarget as HTMLDetailsElement).open) this.calculating = true
+        }}>
+          <summary>Waterfall calculator <span>· ${this.example.label}</span></summary>
+          ${this.calculating ? html`<waterfall-calculator embedded .initial=${this.example}></waterfall-calculator>` : ''}
+        </details>`) : ''}
         ${this.diagram ? html`<section class="bench">
           <p class="lead">${entry.summary}</p>
           <h3 id="diagram" class=${this.diagram === entry.title ? 'sr' : ''} tabindex="-1">${this.diagram}</h3>

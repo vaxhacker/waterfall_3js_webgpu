@@ -7,6 +7,8 @@ const { outputFiles } = await build({
     contents: `
       export * as falling from './src/encyclopedia/models/falling'
       export * as channel from './src/encyclopedia/models/channel'
+      export * as waterfall from './src/encyclopedia/models/waterfall'
+      export { exampleFor } from './src/encyclopedia/waterfall-example'
       export * as pools from './src/encyclopedia/models/pool'
       export * as sunlight from './src/encyclopedia/models/sunlight'
       export * as bow from './src/encyclopedia/models/bow'
@@ -27,7 +29,7 @@ const { outputFiles } = await build({
   format: 'esm',
   write: false,
 })
-const { sunlight, falling, channel, pools, bow, columns, power, retreat, year, entryOf, falls, preset, presets, defaults, iceThickness, sprayAngle, sprayDispersion } =
+const { waterfall, exampleFor, sunlight, falling, channel, pools, bow, columns, power, retreat, year, entryOf, falls, preset, presets, defaults, iceThickness, sprayAngle, sprayDispersion } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 /** Within a share of the expected value, 1% unless a source is rougher. */
@@ -209,4 +211,78 @@ test('heights, times and light that an article gives for its scene are the ones 
   const { realHeight, realSurges } = scene('Skógafoss')
   assert.match(entryOf('surges').text.at(-1).text.join(' '), new RegExp(`at ${realHeight} m`))
   assert.equal(realSurges, 1)
+})
+
+test('waterfall calculator solves forward and inverse surveys with the same sheet', () => {
+  const { calculate, channelExample, section } = waterfall
+  const r = calculate(channelExample)
+  near(r.start.critical, 0.475, 0.001)
+  near(r.start.b, 0.340, 0.002)
+  near(r.start.speed, 3.02, 0.001)
+  near(r.end.x, 3.45, 0.001)
+  near(r.power, 0.251136, 1e-12)
+  near(calculate({ ...channelExample, method: 'brink', depth: r.start.b }).start.flow, 4, 1e-12)
+  for (const angle of [0, 12, 45, 78, 89]) {
+    const data = { ...channelExample, height: 51, method: 'jet', speed: 8, angle }
+    const a = calculate(data)
+    const inverse = calculate({ ...data, method: 'landing', throw: a.end.x })
+    near(inverse.start.speed, 8, 1e-11)
+    near(a.end.speed ** 2, 8 ** 2 + 2 * 9.81 * 51, 1e-12)
+    for (let i = 0; i <= 100; i++) {
+      const p = section(a.start, i * 0.51)
+      near(p.thickness * p.speed * data.width, data.flow, 1e-12)
+      near(a.start.uy * p.t + 9.81 * p.t ** 2 / 2, p.drop, 1e-12)
+    }
+  }
+})
+
+test('the five rectangular jet runs in Carrillo et al. (2021), table 1, reproduce the release scales', () => {
+  // One meter of width. The paper gives rounded q and V and uses its own fluid properties.
+  for (const [flow, speed, re, we] of [
+    [0.024, 1.40, 24021, 464], [0.036, 1.60, 35561, 789], [0.048, 1.78, 47148, 1162],
+    [0.072, 2.07, 70721, 2029], [0.096, 2.25, 94202, 2940],
+  ]) {
+    const result = waterfall.calculate({ ...waterfall.cases.lab.survey, flow, speed })
+    near(result.start.reynolds, re, 0.02)
+    near(result.start.weber, we, 0.02)
+  }
+})
+
+test('air fraction changes the envelope alone and flow bounds rerun the free brink', () => {
+  const { calculate, channelExample } = waterfall
+  const a = calculate(channelExample)
+  const b = calculate({ ...channelExample, air: 60 })
+  near(b.envelope, a.end.thickness * 2.5, 1e-12)
+  assert.deepEqual(a.end, b.end)
+  near(a.low.power, 0.9 * a.power, 1e-12)
+  near(a.high.end.x, a.end.x * Math.cbrt(1.1), 1e-12)
+  near(a.normalForce, 4000 * a.end.vy, 1e-12)
+  near(a.center, a.end.speed * Math.sqrt(a.core / channelExample.pool), 1e-12)
+  near(a.droplet.t, falling.fallTime(6.4, 3), 1e-12)
+  assert.ok(a.droplet.t > a.end.t && a.droplet.speed < a.end.vy)
+})
+
+test('incomplete, impossible and out-of-domain waterfall measurements do not return numbers', () => {
+  const { calculate, channelExample } = waterfall
+  for (const bad of [
+    { height: NaN }, { width: 0 }, { diameter: 0 }, { flow: Infinity }, { spread: -1 }, { air: 100 },
+    { method: 'brink', depth: 0 }, { method: 'jet', angle: 90 }, { method: 'landing', angle: 80, throw: 20 },
+    { height: 0.01 }, { width: 0.02 },
+  ]) assert.throws(() => calculate({ ...channelExample, ...bad }), RangeError)
+  assert.deepEqual(calculate({ ...channelExample, speed: NaN }), calculate(channelExample))
+})
+
+test('book examples use only a single drop, or explicitly state the Horseshoe assumptions', () => {
+  assert.equal(exampleFor(entryOf('denmark-strait')), undefined)
+  assert.equal(exampleFor(entryOf('dry-falls')), undefined)
+  assert.equal(exampleFor(entryOf('mocona')), undefined)
+  assert.equal(exampleFor(entryOf('kegon')), undefined)
+  near(exampleFor(entryOf('yosemite')).survey.height, 1430 * 0.3048, 1e-10)
+  assert.equal(exampleFor(entryOf('thinning-sheet')), waterfall.cases.lab)
+  assert.equal(exampleFor(entryOf('brink')), waterfall.cases.channel)
+  for (const fall of falls) {
+    const example = exampleFor(fall)
+    if (!example) continue
+    assert.ok(waterfall.calculate(example.survey).end.t > 0)
+  }
 })
