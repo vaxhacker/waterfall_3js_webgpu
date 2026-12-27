@@ -60,6 +60,8 @@ export function settingEntry(key: Field, s: Settings): { focus: Field; hint?: st
 export function takenOver(key: Field, s: Settings) {
   if (!inExplorer(key)) return
   const { focus } = settingEntry(key, s)
+  // World mirrors the room and pool switches. Their editors still own them.
+  if (either(focus, 'resortEnabled', 'hallCut')) return instrumentFor(focus, s)
   return inExplorer(focus) ? undefined : instrumentFor(focus, s)
 }
 

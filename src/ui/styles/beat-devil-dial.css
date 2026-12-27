@@ -1,0 +1,14 @@
+.wheel { display: block; width: 100%; height: 100%; overflow: visible; }
+.sign { color: #edbf85; }
+.glyph { fill: none; stroke: currentColor; stroke-width: 2.15; stroke-linecap: round; stroke-linejoin: round; }
+.socket, .bulb { fill: #241716; stroke: #78492d; }
+.spoke { stroke: #5d3d2c; }
+.sign[data-on] .socket { fill: #8a2817; stroke: #ffb358; stroke-width: 2; }
+.sign[data-on] .glyph { stroke: #fff3ce; }
+.sign[data-on] .bulb { fill: #ffe5a0; filter: drop-shadow(0 0 4px #ff3b0c); }
+.dial:has(input:focus-visible) { background: #753816; border-radius: 50%; }
+.dial:has(input:focus-visible) .sign { color: #fff3ce; }
+@media (forced-colors: active) {
+  .wheel { forced-color-adjust: none; }
+  .dial:has(input:focus-visible) { outline: 2px solid Highlight; outline-offset: 1px; }
+}

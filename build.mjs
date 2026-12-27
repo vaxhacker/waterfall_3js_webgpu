@@ -1,9 +1,11 @@
 import { designerWorker } from './build/designer-worker.mjs'
 import { brand, brandPage } from './build/identity.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
+import { beforeBuild, packageMode, recordPackage, verifyPackage } from './build/test-package.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
 import { build, context, transform } from 'esbuild'
 import { createHash } from 'node:crypto'
+import { availableParallelism } from 'node:os'
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 
 const test = process.argv.includes('--test')
@@ -11,7 +13,13 @@ if (test) checkTestSelection(process.argv.slice(2))
 if (test) await import('./tests/background.mjs')
 if (test && process.argv.includes('--browser-log')) process.env.DEBUG = 'pw:browser'
 const develop = process.argv.includes('--serve') && !test
+const balanceTest = test && process.argv.includes('--balance')
+const { proof, input, record } = packageMode(test, develop, process.argv)
+const start = record && await beforeBuild()
+const verified = proof && await verifyPackage(proof, input)
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
+// Set the Go runtime budget before the first esbuild service starts.
+if (!test && !develop) process.env.GOMAXPROCS ??= String(Math.min(16, availableParallelism()))
 // Inline the opening artwork once. It can move before the bundle or
 // poster arrives and stays in place when Lit takes over the status.
 const cover = await transform(await readFile('src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
@@ -20,11 +28,12 @@ const pageHTML = brandPage(await readFile('public/index.html', 'utf8'))
   .replace('{{cover.version}}', version)
   .replace('{{cover.waterfall}}', await readFile('src/ui/waterfall.svg', 'utf8'))
   .replace('<head>', `<head><meta name="app-version" content="${version}">`)
-const balanceTest = test && process.argv.includes('--balance')
 const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'dist'
-await mkdir(destination, { recursive: true })
-await cp('public', destination, { recursive: true })
-await cp('LICENSE', destination + '/LICENSE.txt')
+if (!verified) {
+  await mkdir(destination, { recursive: true })
+  await cp('public', destination, { recursive: true })
+  await cp('LICENSE', destination + '/LICENSE.txt')
+}
 // ShaderSource discards comments before assembling a pass. Drop them
 // before shipping the same files to the browser. Keep indentation because
 // some monitors extract functions by their top-level closing brace.
@@ -38,7 +47,7 @@ const shaderText = {
   },
 }
 const options = {
-  define: develop ? {} : await designerWorker(),
+  define: develop || verified ? {} : await designerWorker(),
   plugins: develop ? [litStyles] : [stylesForEditions(), shaderText],
   entryPoints: ['src/main.ts'],
   bundle: true,
@@ -52,7 +61,9 @@ const options = {
   logLevel: 'warning',
   logLimit: 4,
 }
-if (balanceTest) {
+if (verified) {
+  await runBrowserChecks(verified)
+} else if (balanceTest) {
   await (await import('./tests/environmental-balance.mjs')).checkBalance()
 } else if (develop) {
   const html = pageHTML
@@ -229,12 +240,19 @@ if (balanceTest) {
       ...outputs,
     ]),
   )
-  if (test && process.argv.includes('--audio-soak')) {
+  if (record) {
+    console.log('WATERFALL_CHECK_INPUT=package-' + await recordPackage(start, version, Object.keys(audio)))
+  }
+  if (test) await runBrowserChecks(Object.keys(audio))
+}
+
+async function runBrowserChecks(audioFiles) {
+  if (process.argv.includes('--audio-soak')) {
     const seconds = process.argv.find(flag => flag.startsWith('--seconds='))?.split('=')[1]
     const reported = process.argv.find(flag => flag.startsWith('--reported-cpus='))?.split('=')[1]
     const { testPlaybackLife } = await import('./tests/audio-lifecycle.mjs')
     const steady = process.argv.find(flag => flag.startsWith('--steady='))?.slice('--steady='.length).trim()
-    testPlaybackLife(Object.keys(audio), Number(seconds ?? 900), Number(reported ?? 0), steady)
+    testPlaybackLife(audioFiles, Number(seconds ?? 900), Number(reported ?? 0), steady)
   } else if (test && (process.argv.includes('--audio') || process.argv.includes('--environmental'))) {
     process.env.CASCADE_AUDIO_BROWSER = '1'
     if (process.argv.includes('--audio')) await import('./tests/audio.test.mjs')

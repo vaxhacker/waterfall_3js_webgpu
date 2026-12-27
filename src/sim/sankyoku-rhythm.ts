@@ -97,6 +97,3 @@ export function pulseTime(p: Pulse, at: number, span: number, distance: number) 
   const remaining = span * (1 - p.fraction)
   return at + span * p.fraction + p.delay * Math.min(0.025, 0.7 * remaining, 0.19 * distance)
 }
-export function swungSpan(step: number, tick: number, swing: number) {
-  return tick * (1 + (step % 2 ? -1 : 1) * swing / 100)
-}

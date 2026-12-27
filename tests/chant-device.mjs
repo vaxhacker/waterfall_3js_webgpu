@@ -1,4 +1,5 @@
 import { checkSidechain } from './sidechain-controls.mjs'
+import { withSoundRoute } from './sound-route.mjs'
 import assert from 'node:assert/strict'
 
 // A single long note leaves enough time to reshape all four resonances.
@@ -273,6 +274,30 @@ export async function checkChant(page) {
     await page.mouse.up()
     assert.deepEqual(await panel.evaluate(el => el.writes.at(-1)), { audioChantMouth: 28, audioChantRegister: 1 })
     await panel.evaluate(el => { el.base = undefined })
+    await withSoundRoute(panel, 'audioChantMouth', .3, { audioChantMouth: 20 }, async ({ read, unlink }) => {
+      assert.deepEqual(await read(), [20, 50])
+      await page.mouse.move(x(30), y)
+      await page.mouse.down()
+      try {
+        await page.mouse.move(x(40), y)
+        assert.deepEqual(await read(), [40, 70])
+        await page.keyboard.press('Escape')
+      } finally { await page.mouse.up() }
+      assert.deepEqual(await read(), [20, 50])
+      await unlink()
+      assert.deepEqual(await read(), [20, 20])
+    })
+    // A second editor takes the vowel. Only our register move should roll back.
+    await page.mouse.move(falls.x + falls.width / 2, y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(x(74), y - 32)
+      assert.equal(await read('Register'), 4)
+      await panel.evaluate(el => { el.settings = { ...el.settings, audioChantMouth: 73 } })
+      await page.keyboard.press('Escape')
+    } finally { await page.mouse.up() }
+    assert.deepEqual([await read('Mouth'), await read('Register')], [73, 1])
+    await panel.evaluate(el => { el.settings = { ...el.settings, audioChantMouth: 28 } })
     const before = await count()
     await page.mouse.move(x(10), y)
     await page.mouse.down()

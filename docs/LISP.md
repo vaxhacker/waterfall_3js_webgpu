@@ -112,7 +112,7 @@ Calling `bind-input` again on the same source and target keeps the other options
 
 The preview returns rows of target, held percent and optional percent after release without touching the live scene. The first `show-binding` opens the drawing in **Test**, which suspends live controls. The second ends Test. Omit the second argument to select an input. Use `(embed "KEYBINDINGZZZZZ")` for the full editor inside the listener.
 
-`(bindings)` returns all assignments as rows of source, target, amount, shape, attack, release and mode. `(gamepads :enabled t :dead-zone 16)` turns on gamepads with a 16% stick dead zone. The space bar’s ID is `"key: "`, including its final space. Raw channels such as `"raw:a5+"` stay independent of the standard layout.
+`(bindings)` returns all assignments as rows of source, target, amount, shape, attack, release and mode. `(gamepads :enabled t :dead-zone 16)` turns on gamepads with a 16% stick dead zone. During flight, `(gamepads)` names PATHFINDER beside the connected count. Use `(bindings "pad:b7")` to see the pilot action above the paused scene outputs. These extra labels leave both return values unchanged. The space bar’s ID is `"key: "`, including its final space. Raw channels such as `"raw:a5+"` stay independent of the standard layout.
 
 Use `(unbind-input "pad:b7" "-mist")` to remove one output or omit the target to clear that input. `(move-bindings "pad:b7" "key:-")` moves all its outputs to a free input. `(reset-bindings "defaults")` replaces both layouts and the gamepad options in this browser.
 

@@ -1,14 +1,12 @@
 import { html, type PropertyDeclarations } from 'lit'
 import { concealed, onceShown } from './concealed'
 import { emit } from './events'
-import type { MixBlend } from './mix-blend'
 import './mix-blend'
 import './mix-fader'
 import './mix-loop'
 import { MixPart, refreshMix } from './mix-part'
 import './mix-scene'
 import './mix-transport'
-import './mix-tools'
 import styles from './styles/mix-controls.css'
 import layout from './styles/mix-layout.css'
 
@@ -82,9 +80,7 @@ export class MixControls extends MixPart {
         <mix-fader .mix=${mix}></mix-fader>
         <mix-scene side="B" .mix=${mix}></mix-scene>
         <footer><mix-transport .mix=${mix}></mix-transport>
-          <mix-tools settings .mix=${mix}
-            @choose-morph=${() => this.renderRoot.querySelector<MixBlend>('mix-blend')?.focusEditor()}
-            @choose-video=${() => emit(this, 'show-toaster', false)}></mix-tools>
+          <button class="toaster" @click=${() => emit(this, 'show-toaster', false)}>TOASTER</button>
         </footer>
         <mix-loop .mix=${mix}></mix-loop>
       </section>

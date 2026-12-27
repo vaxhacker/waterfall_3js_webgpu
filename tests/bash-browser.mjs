@@ -79,6 +79,38 @@ export async function checkBashBrowser(page) {
   const cleanAgain=await sample('bypass')
   assert.ok(difference(clean.display,cleanAgain.display)<2)
   assert.ok(difference(clean.stage,cleanAgain.stage)<2)
+
+  // The distortion switch leaves VHS jitter active. One Undo restores
+  // the old picture as well as both numbers changed by Bash image.
+  const settings = () => app.evaluate(({ lab }) => {
+    const { filter, filterMix, philterBypass, bashBypass, glitchSeed, glitch } = lab.settings
+    return { filter, filterMix, philterBypass, bashBypass, glitchSeed, glitch }
+  })
+  const tune = detail => body.evaluate((el, detail) =>
+    el.dispatchEvent(new CustomEvent('tune', { bubbles: true, composed: true, detail })), detail)
+  const original = await settings(), status = body.locator('.readout output')
+  const vhs = { filter: 'VHS', filterMix: 1, philterBypass: false, bashBypass: true, glitchSeed: 361, glitch: .31 }
+  await tune(vhs)
+  const fixed = await sample('vhs-bypassed')
+  assert.deepEqual(await settings(), vhs)
+  await body.getByRole('button', { name: 'Bash image', exact: true }).click()
+  const changed = await sample('vhs-reseeded')
+  const next = await settings()
+  assert.notEqual(next.glitchSeed, vhs.glitchSeed)
+  assert.deepEqual(next, { ...vhs, glitch: .7, glitchSeed: next.glitchSeed })
+  assert.equal(await status.textContent(), 'Bypassed · VHS seed ' + next.glitchSeed)
+  await page.keyboard.press('Control+z')
+  const reset = await sample('vhs-undo')
+  assert.deepEqual(await settings(), vhs)
+  assert.equal(await status.textContent(), 'Bypassed · VHS seed 361')
+  for (const part of ['stage', 'display']) {
+    const delta = difference(fixed[part], changed[part]), error = difference(fixed[part], reset[part])
+    assert.ok(delta > .1 && error < delta / 2, part + ' seed delta ' + delta + ', Undo error ' + error)
+  }
+  await power.click()
+  assert.deepEqual(await settings(), { ...vhs, bashBypass: false })
+  assert.equal(await status.textContent(), 'Corruption 31%')
+  await tune(original)
   await shell.getByRole('button',{name:/^Fold /}).first().click()
   await page.waitForFunction(()=>!document.querySelector('cascade-lab').lab.videoMonitors.size)
   await menu.choose('philter')

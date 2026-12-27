@@ -43,6 +43,7 @@ const { outputFiles } = await build({
    import './src/ui/balance-crust'
    import './src/ui/event-capture'
    import './src/ui/instrument-view'
+   import './src/ui/manual-indicator'
    import './src/ui/encascada/encascada-book'
    import { entries as encyclopediaEntries } from './src/encyclopedia/index'
    import {revealSetting} from './src/ui/reveal'
@@ -99,7 +100,7 @@ const { outputFiles } = await build({
    import {orreryPrograms} from './src/sim/orrery-programs'
    import {SettingGlides} from './src/ui/setting-glides'
    Object.assign(window.model, {SettingGlides,orreryPrograms,CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
-   import {instrumentEntry} from './src/ui/instrument-catalog'
+   import {instrumentEntry} from './src/ui/instrument-entry'
    import {arrival} from './src/sim/arrival'
    window.model.arrival = arrival
    import {oscillator,frequency,retune} from './src/sim/modulation'
@@ -473,6 +474,7 @@ const city = bench(async page => {
 })
 
 const synths = bench(async page => {
+  await (await import('./beat-devil-device.mjs')).checkBeatDevil(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
@@ -520,7 +522,9 @@ const sky = bench(async (page, browser) => {
 
 const moon = bench(async (page, browser) => {
   await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
-  await (await import('./ditto-device.mjs')).checkDitto(page)
+  const { checkDitto, checkDittoTabs } = await import('./ditto-device.mjs')
+  await checkDitto(page)
+  await checkDittoTabs(browser, outputFiles[0].text)
   const lisp = await import('./lisp-device.mjs')
   await lisp.checkLisp(page)
   await (await import('./lisp-prompt-device.mjs')).checkLispPrompt(page)
@@ -707,7 +711,9 @@ const settings = bench(async (page) => {
         if (inspectedEQ.has(eq)) continue
         inspectedEQ.add(eq)
         const previous = eq.settings
-        // Inspect every address under a mode that exposes both curves.
+        const authored = eq.authored
+        // The saved mode and band types decide which fields can be edited.
+        // Visit every address in the fixture, leaving the real bank alone.
         const at = eq.book.at
         eq.settings = {
           ...previous,
@@ -717,6 +723,7 @@ const settings = bench(async (page) => {
           [at('SideAType')]: 0,
           [at('SideFType')]: 0,
         }
+        eq.authored = eq.settings
         await eq.updateComplete
         const picker = eq.shadowRoot.querySelector('select[aria-label="EQ band"]')
         for (const lane of [0, 1]) {
@@ -729,6 +736,7 @@ const settings = bench(async (page) => {
           }
         }
         eq.settings = previous
+        eq.authored = authored
         eq.selected = 0
         eq.lane = 0
         await eq.updateComplete

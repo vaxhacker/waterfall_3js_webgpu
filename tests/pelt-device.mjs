@@ -78,6 +78,38 @@ export async function checkPelt(page) {
     await page.keyboard.press('Tab')
     assert.equal(await knob(), '15px')
 
+    // The ring and Spread address the same setting. Escape belongs to the
+    // pressed ring, but a cut ends its claim without undoing the new scene.
+    const hit = panel.locator('arc-slider .hit')
+    const holding = () => hit.evaluate(el => el.hasAttribute('data-manual-hold'))
+    const pullSpread = async () => {
+      await page.mouse.move(...at(180))
+      await page.mouse.down()
+      await page.mouse.move(...at(160))
+      assert.ok((await asked()).at(-1)?.mossSpread > 51)
+      assert.equal(await holding(), true)
+    }
+    await pullSpread()
+    await hit.evaluate(el => el.dispatchEvent(new PointerEvent('pointercancel', {
+      bubbles: true, composed: true, pointerId: 98765,
+    })))
+    assert.equal(await holding(), true, 'another finger cannot interrupt the ring')
+    assert.deepEqual(await asked(), [])
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await holding(), false)
+    assert.deepEqual(await asked(), [{ mossSpread: 51 }])
+    await pullSpread()
+    await host.evaluate(el => {
+      el.owner = {}
+      el.base = el.settings = { ...el.base, mossSpread: 27 }
+    })
+    await wait()
+    assert.equal(await holding(), false)
+    await page.mouse.move(...at(151))
+    await page.mouse.up()
+    assert.deepEqual(await asked(), [], 'the ring lets go when its scene changes')
+
     // One point sets both amounts: moss to the left, lichen to the right, bare stone at the foot.
     const pad = await panel.locator('balance-pad').boundingBox()
     await page.mouse.click(pad.x + pad.width * .3, pad.y + pad.height * .5)
@@ -86,6 +118,35 @@ export async function checkPelt(page) {
     assert.deepEqual(await asked(), [{ mossCover: 1, lichen: .5 }])
     await slider('Lichen cover').press('ArrowRight')
     assert.deepEqual(await asked(), [{ lichen: .51 }])
+
+    // The two amounts can also be edited independently from the sliders.
+    const diamond = panel.locator('balance-pad .pad')
+    const dragCover = async () => {
+      await diamond.evaluate(el => el.addEventListener('pointerdown', e => { el.pointer = e.pointerId }, { once: true }))
+      await page.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(pad.x + pad.width * .65, pad.y + pad.height / 2)
+      assert.ok((await asked()).at(-1)?.mossCover < 1)
+    }
+    const cancel = async () => {
+      await diamond.evaluate(el => el.dispatchEvent(new PointerEvent('pointercancel', {
+        bubbles: true, composed: true, pointerId: el.pointer,
+      })))
+      await page.mouse.up()
+      return asked()
+    }
+    await dragCover()
+    await host.evaluate(el => { el.base = el.settings = { ...el.base, lichen: .73 } })
+    await wait()
+    assert.deepEqual(await cancel(), [{ mossCover: 1 }], 'cancel leaves a newer lichen edit alone')
+    await dragCover()
+    await host.evaluate(el => {
+      el.owner = {}
+      el.base = el.settings = { ...el.base, mossCover: .25, lichen: .4 }
+    })
+    await wait()
+    await page.mouse.move(pad.x + pad.width * .7, pad.y + pad.height / 2)
+    assert.deepEqual(await cancel(), [], 'a retired drag cannot move or restore the new scene')
 
     // The stone turns under the hand and asks nothing of the scene.
     const glass = panel.locator('moss-glass'), box = await glass.boundingBox(), view = slider('Turn the stone')

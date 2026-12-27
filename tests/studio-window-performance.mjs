@@ -494,7 +494,8 @@ async function checkResume(app, page) {
       if (
         !knob.isConnected ||
         !pan.isConnected ||
-        knob.value !== live.audioSynthTone ||
+        knob.value !== voice.base.audioSynthTone ||
+        (knob.live ?? knob.value) !== live.audioSynthTone ||
         pan.value !== live.audioMixRingsPan
       )
         throw Error('Stale or remounted control')
@@ -502,9 +503,18 @@ async function checkResume(app, page) {
     await frame()
     verify()
     for (const folded of [true, false]) {
+      const range = strip.shadowRoot.querySelector('audio-fader[mode=Dry]').shadowRoot.querySelector('input[type=range]')
+      const before = range.value
+      range.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 70, bubbles: true, composed: true }))
+      if (!range.hasAttribute('data-manual-hold')) throw Error('The addressed strip was not held')
       if (folded) synth.folded = mixer.folded = true
       else el.menu('help')
       await frame()
+      if (range.hasAttribute('data-manual-hold')) throw Error('A folded or covered strip kept its manual hold')
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 70 }))
+      range.value = before === '0' ? '-6' : '0'
+      range.dispatchEvent(new Event('input', { bubbles: true }))
+      if (range.value !== before) throw Error('A final native input reached the hidden strip')
       const old = pan.value
       // Integer pan can quantize equal values on opposite slopes.
       // Seek an actual change while the panel is still hidden.

@@ -19,6 +19,16 @@ export class BreakEditor extends InstrumentPanel {
   declare base?: Settings
   declare readTick?: () => number | undefined
 
+  // A new kit pattern ends an edit even if the two kits have identical
+  // levels. Pass the new owner to the same eight sliders to preserve focus.
+  private kit?: { scene: object | undefined; pattern: number }
+  private get velocityVisit() {
+    const scene = this.sliderVisit
+    const pattern = this.own.audioBreakPattern
+    if (!this.kit || this.kit.scene !== scene || this.kit.pattern !== pattern) this.kit = { scene, pattern }
+    return this.kit
+  }
+
   private status() {
     const s = this.settings
     const status = channelStatus(s, this.running, 'Drums', '', 'Drums', this.outputs)
@@ -52,7 +62,8 @@ export class BreakEditor extends InstrumentPanel {
       </header>
       <break-roll .settings=${s} .clock=${this.running ? this.beatClock : undefined}
         .readTick=${this.readTick}></break-roll>
-      <break-velocity .settings=${s} .base=${this.base} .pins=${this.pins}></break-velocity>
+      <break-velocity .scene=${this.velocityVisit} .settings=${s}
+        .base=${this.base} .pins=${this.pins}></break-velocity>
       <section aria-label="Drum kit">
         <div class="bank kit">
           ${this.dial('audioBeat', 'Drum level')}

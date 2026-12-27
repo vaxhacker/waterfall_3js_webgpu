@@ -2,14 +2,17 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { resolve } from 'node:path'
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
+import { startupOutcome, startupRequests } from './startup-requests.mjs'
 import { build } from 'esbuild'
 import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
+import { packageMode, recordPackage, verifyPackage } from '../build/test-package.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
-import { cpuLanes, requireTestSlot } from './cores.mjs'
+import { cpuLanes, testCpus, workerThreads } from './cores.mjs'
 import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
@@ -45,6 +48,92 @@ test('an oversized diagnostic keeps every worker result and the original bytes',
   const truncated = await readTap([Buffer.from(header + 'diagnostic'.repeat(8000))], folder, 100)
   assert.deepEqual([...tapResults(truncated)].slice(1), ['ok 1 - clean'])
   assert.notEqual(report.path, truncated.path)
+})
+
+test('a package pin can never silently select a rebuild or a different target', () => {
+  const proof = '.cache/test-package.json'
+  const input = 'package-' + 'a'.repeat(64)
+  const record = { WATERFALL_RECORD_PACKAGE: '1' }
+  const manifest = { WATERFALL_TEST_PACKAGE: proof }
+  const pinned = { WATERFALL_CHECK_INPUT: input }
+  const both = { ...pinned, ...manifest }
+  const browser = (env, args = []) => packageMode(true, false, args, env)
+  assert.deepEqual(browser(both), { proof, input, record: false })
+  assert.equal(browser({ WATERFALL_CHECK_INPUT: 'some-other-check' }).proof, undefined)
+  assert.equal(packageMode(false, false, [], record).record, true)
+  assert.throws(() => browser(pinned), /requires WATERFALL_TEST_PACKAGE/)
+  assert.throws(() => browser(manifest), /WATERFALL_CHECK_INPUT/)
+  assert.throws(() => browser({ ...manifest, WATERFALL_CHECK_INPUT: 'package-short' }), /WATERFALL_CHECK_INPUT/)
+  assert.throws(() => browser(both, ['--balance']), /packaged browser/)
+  assert.throws(() => browser(both, ['--interface', '--write-paths']), /packaged browser/)
+  assert.throws(() => browser(both, ['--artwork']), /packaged browser/)
+  assert.throws(() => browser(both, ['--quality', '--baseline']), /packaged browser/)
+  assert.throws(() => browser(record), /production build/)
+  assert.throws(() => packageMode(false, true, [], record), /production build/)
+  assert.throws(() => packageMode(false, false, [], both), /packaged browser/)
+  assert.throws(() => packageMode(true, false, [], both, 'tests'), /same checkout/)
+  assert.throws(() => packageMode(false, false, [], record, 'tests'), /same checkout/)
+})
+
+test('browser checks require both complete editions on the recorded revision', async t => {
+  await mkdir('.cache', { recursive: true })
+  const root = await mkdtemp('.cache/browser-check-')
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const dist = root + '/dist'
+  const site = ['index.html', 'version.json', 'audio/water.wav', 'audio/field/shore.mp3', 'audio/song.mp3']
+  const audio = ['audio/water.wav', 'audio/song.mp3']
+  const stamp = 'feedface01234567'
+  const head = '1'.repeat(40), tree = '2'.repeat(40)
+  const snapshot = () => ({ head, tree })
+  const proof = root + '/.cache/test-package.json'
+  const write = (name, contents) => writeFile(dist + '/' + name, contents)
+  await mkdir(dist + '/audio/field', { recursive: true })
+  await writeFile(root + '/package.json', JSON.stringify({ version: '1.2.3' }))
+  await write('version.json', JSON.stringify(stamp))
+  await write('site.json', JSON.stringify(site))
+  for (const file of ['offline.html', ...site.filter(name => !name.endsWith('.json'))]) await write(file, file)
+
+  const record = (files = audio, before = snapshot()) => recordPackage(before, '1.2.3', files, root, snapshot)
+  await assert.rejects(record([...audio, site[3]]), /soak files/)
+  await assert.rejects(record(audio, { head: tree, tree }), /checkout changed/)
+  const pin = 'package-' + await record()
+  const verify = (input = pin, inspect = snapshot) => verifyPackage(proof, input, root, inspect)
+  assert.deepEqual(await verify(), audio)
+  await assert.rejects(verify('wrong'), /WATERFALL_CHECK_INPUT/)
+  await assert.rejects(verify(pin, () => ({ head: tree, tree })), /wrong commit/)
+  await assert.rejects(verify(pin, () => ({ head, tree: head })), /wrong commit/)
+  let calls = 0
+  await assert.rejects(verify(pin, () => ({ head, tree: calls++ ? head : tree })), /checkout changed/)
+  const body = await readFile(proof, 'utf8')
+  await writeFile(proof, body + '\n')
+  await assert.rejects(verify(), /WATERFALL_CHECK_INPUT/)
+  await writeFile(proof, body)
+  for (const file of ['index.html', 'audio/field/shore.mp3', 'offline.html']) {
+    await write(file, 'modified')
+    await assert.rejects(verify(), /changed /)
+    await rm(dist + '/' + file)
+    await assert.rejects(verify(), /missing package files/)
+    await write(file, file)
+  }
+  await write('extra.js', 'stale')
+  await assert.rejects(verify(), /unexpected/)
+  await assert.rejects(record(), /unexpected/)
+  await rm(dist + '/extra.js')
+  await write('version.json', JSON.stringify('1000000000000000'))
+  await assert.rejects(verify(), /wrong version/)
+  await write('version.json', JSON.stringify(stamp))
+  await write('site.json', JSON.stringify([...site, 'index.html']))
+  await assert.rejects(verify(), /missing package files/)
+  await write('site.json', JSON.stringify(site))
+  if (process.platform !== 'win32') {
+    await symlink('index.html', dist + '/alias.html')
+    await assert.rejects(verify(), /regular file/)
+    await rm(dist + '/alias.html')
+    await symlink('audio', dist + '/nested')
+    await assert.rejects(verify(), /regular file/)
+    await rm(dist + '/nested')
+  }
+  assert.deepEqual(await verify(), audio)
 })
 
 test('every Node suite runs from one npm test entry and browser helpers have a test entry point', async t => {
@@ -125,6 +214,81 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   t.diagnostic(`${suites.length} Node test files, ${files.length} modules including browser checks and ${studies.length} standalone studies. Native WebGPU ${process.env.CASCADE_DAWN ? 'enabled' : 'off (set CASCADE_DAWN)'}. Browser audio ${process.env.CASCADE_AUDIO_BROWSER ? 'enabled' : 'off (run npm run test:browser -- --audio)'}.`)
 })
 
+test('startup stops at the inline retry notice even if the application never registered', () => {
+  const app = {}
+  const notice = { firstChild: { textContent: ' The simulator couldn’t load. ' } }
+  const cover = { querySelector: selector => selector === '[role="alert"]' ? notice : null }
+  const nodes = new Map([['cascade-lab', app]])
+  const page = { document: { querySelector: selector => nodes.get(selector) }, boot: { frames: [] } }
+  assert.equal(startupOutcome(page), false)
+  nodes.set('launch-status[failure]', cover)
+  assert.deepEqual(startupOutcome(page), { error: 'The simulator couldn’t load.' })
+  cover.failure = 'Device unavailable'
+  assert.deepEqual(startupOutcome(page), { error: 'Device unavailable' })
+  app.error = 'Failed to fetch'
+  assert.deepEqual(startupOutcome(page), { error: 'Failed to fetch' })
+  delete app.error
+  delete cover.failure
+  notice.firstChild = null
+  assert.deepEqual(startupOutcome(page), { error: 'Application failed to load' })
+  nodes.delete('launch-status[failure]')
+  page.boot.frames[3] = { done: 121 }
+  assert.equal(startupOutcome(page), false)
+  page.boot.reveal = 145
+  assert.deepEqual(startupOutcome(page), { error: null })
+  delete page.boot.frames[3]
+  assert.equal(startupOutcome(page), false)
+})
+
+test('failed startup identifies the visit and its local requests before the GPU exists', async () => {
+  const { EventEmitter } = await import('node:events')
+  const page = new EventEmitter()
+  const url = 'http://127.0.0.1:1234/'
+  const issues = startupRequests(page, url)
+  const request = path => {
+    const item = { url: () => path, failure: () => ({ errorText: 'net::ERR_FAILED' }) }
+    page.emit('request', item)
+    return item
+  }
+  const mesh = request(url + 'assets/mesh.bin?token=hidden')
+  page.emit('requestfailed', mesh)
+  page.emit('requestfailed', request('https://other.invalid/unrelated'))
+  const terrain = request(url + 'terrain.js')
+  page.emit('response', { status: () => 503, request: () => terrain })
+  page.emit('requestfailed', terrain)
+  issues.check('cold', '')
+  assert.throws(() => issues.check('cold', 'Failed to fetch'), {
+    message: 'cold startup failed — Failed to fetch\n/assets/mesh.bin net::ERR_FAILED\n/terrain.js HTTP 503',
+  })
+  issues.reset()
+  page.emit('requestfailed', mesh)
+  assert.throws(() => issues.check('repeat', 'Device lost'), { message: 'repeat startup failed — Device lost' })
+})
+
+test('startup retry only reports failures from the new navigation', async () => {
+  const { EventEmitter } = await import('node:events')
+  const page = new EventEmitter()
+  const url = 'http://127.0.0.1:1234/'
+  const issues = startupRequests(page, url)
+  const dropped = { url: () => url + 'assets/start.webp', failure: () => ({ errorText: 'net::ERR_EMPTY_RESPONSE' }) }
+  const delayed = { ...dropped }
+  page.emit('request', dropped)
+  page.emit('requestfailed', dropped)
+  page.emit('request', delayed)
+  issues.reset()
+  page.emit('requestfailed', delayed)
+  const icon = { ...dropped, url: () => url + 'icon.svg', resourceType: () => 'other' }
+  page.emit('request', icon)
+  page.emit('request', { url: () => url, resourceType: () => 'document' })
+  page.emit('requestfailed', icon)
+  const retry = { ...dropped, resourceType: () => 'fetch' }
+  page.emit('request', retry)
+  page.emit('response', { status: () => 503, request: () => retry })
+  assert.throws(() => issues.check('retry', 'Failed to fetch'), {
+    message: 'retry startup failed — Failed to fetch\n/assets/start.webp HTTP 503',
+  })
+})
+
 test('browser selectors keep intentional combinations and reject shadowed or mistyped suites', () => {
   for (const options of [
     '--background --window-performance --source-windows', '--background --two-cores --window-performance --tool-windows',
@@ -133,11 +297,15 @@ test('browser selectors keep intentional combinations and reject shadowed or mis
     '--startup --network --card', '--artwork', '--balance --sound-patches --voices', '--balance --sound-tours --tour=A --tour=B',
     '--quality --gallery --scenes=0,97', '--balance --library --listen --scenes=351',
     '--balance --sound-tours --full --sensors --tour=Afterglow', '--smoke-only --pictures --preview-study', '--interface --tension',
+    '--interface --sidechain', '--toolbar --sidechain', '--toolbar --window-titles',
   ]) checkTestSelection(['--serve', '--test', ...options.split(' ').filter(Boolean)])
 
   for (const options of [
     '--window-performance --source-windows --actions', '--window-performance --source-windows --tool-windows', '--toolbar --tool-windows', '--window-performance --windows', '--analytics --toolbar', '--analytics --worker', '--tools --toolbar', '--interface --source-windows',
     '--px24 --pathfinder', '--px24 --interface', '--px24 --analytics',
+    '--sidechain', '--window-titles', '--interface --window-titles', '--toolbar --tension',
+    '--interface --tension --sidechain', '--interface --write-paths --sidechain', '--interface --ui-performance --sidechain',
+    '--toolbar --window-titles --sidechain', '--tools --sidechain', '--smoke-only --sidechain',
     '--audio-soak --reported-cpus=0', '--audio-soak --reported-cpus=2 --reported-cpus=8', '--audio --reported-cpus=2',
     '--audio-soak --steady=', '--audio-soak --steady=a --steady=b', '--audio --steady=a',
     '--audio-soak --seconds=7201', '--audio-soak --seconds=11', '--audio-soak --seconds=120 --seconds=150',
@@ -151,20 +319,20 @@ test('browser selectors keep intentional combinations and reject shadowed or mis
 })
 
 test('the CPU suite budget respects the assigned cores and its own override', () => {
-  for (const bad of ['0', '9', '', '1.5', '-1', 'all', '04']) assert.throws(() => cpuLanes(bad), /CASCADE_TEST_WORKERS/)
-  assert.equal(cpuLanes('8', 2), 2)
-  assert.equal(cpuLanes('4', 32), 4)
-  assert.equal(cpuLanes('1', 32), 1)
-  assert.equal(cpuLanes('8', 32), 8)
-  assert.equal(cpuLanes(undefined, 32), Number(process.env.CASCADE_TEST_WORKERS ?? 4))
-  assert.ok(redwoodLanes <= cpuLanes() && redwoodLanes <= 4)
+  for (const bad of ['0', '17', '', '1.5', '-1', 'all', '04', ' 16', '16x']) assert.throws(() => cpuLanes(bad), /CASCADE_TEST_WORKERS/)
+  for (let requested = 1; requested <= 16; requested++) {
+    for (const available of [1, 3, 8, 12, 16, 32]) {
+      assert.equal(cpuLanes(String(requested), available), Math.min(requested, available))
+    }
+  }
+  assert.equal(cpuLanes(undefined, 32), Number(process.env.CASCADE_TEST_WORKERS ?? 16))
+  assert.equal(redwoodLanes, cpuLanes())
 })
 
-// These tiny subprocesses exercise the CLI with temporary tests. Give
-// them a private workstation config, never the parent's queue ticket.
+// Keep the CLI fixtures separate from the parent test process.
 function fixtureEnv(cwd) {
   const env = { ...process.env, XDG_CONFIG_HOME: resolve(cwd, 'config'), CASCADE_TEST_WORKERS: '1' }
-  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN', 'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
+  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_BROWSER_CPUS', 'CASCADE_BROWSER_WORKERS', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN', 'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
     delete env[key]
   return env
 }
@@ -179,29 +347,148 @@ async function temporaryRunner(t) {
 
 const runner = fileURLToPath(new URL('./parallel.mjs', import.meta.url))
 
-test('the browser budget applies to child processes without changing the parent', async t => {
-  const child = `
-    const { availableParallelism } = require('node:os')
-    const { execFileSync } = require('node:child_process')
-    const inner = execFileSync(process.execPath, ['-p', "require('node:os').availableParallelism()"])
-    console.log(JSON.stringify([availableParallelism(), Number(inner), process.env.GOMAXPROCS]))
+test('child tool pools share the CPU allocation across simultaneous Node workers', () => {
+  for (const [cpus, workers, share] of [[16, 16, 1], [16, 2, 8], [16, 1, 16], [5, 2, 2], [1, 1, 1]]) {
+    const env = { GOMAXPROCS: '16', LP_NUM_THREADS: '1' }
+    workerThreads(cpus, workers, env)
+    assert.deepEqual(env, { GOMAXPROCS: String(share), RAYON_NUM_THREADS: String(share), LP_NUM_THREADS: '1' })
+  }
+})
+
+test('parallel Chrome sessions share child thread budgets and finish even if one cannot launch', async t => {
+  const env = { ...fixtureEnv(await temporaryRunner(t)), CASCADE_TEST_WORKERS: '16', GOMAXPROCS: '16',
+    RAYON_NUM_THREADS: '16', LP_NUM_THREADS: '1' }
+  // The child owns the Playwright stub and the available CPU set.
+  const probe = `
+    import assert from 'node:assert/strict'
+    import { cpuBudget } from './tests/background.mjs'
+    import { runParts } from './tests/side-by-side.mjs'
+    const entries = n => Object.fromEntries(Array.from({ length: n }, (_, i) => ['view' + i, async () => new Promise(setImmediate)]))
+    for (const [requested, count, failed] of [[4, 9, false], [16, 17, false], [2, 1, false], [2, 5, true]]) {
+      if (requested !== 4) process.env.CASCADE_BROWSER_WORKERS = String(requested)
+      const lanes = Math.min(cpuBudget, requested, count)
+      const shares = []
+      let active = 0, peak = 0
+      const launch = async ({env}) => {
+        shares.push([env.GOMAXPROCS, env.RAYON_NUM_THREADS, env.LP_NUM_THREADS])
+        if (failed && shares.length === 2) throw new Error('simulated launch failure')
+        peak = Math.max(peak, ++active)
+        return { close: async () => { active-- } }
+      }
+      const result = runParts({ alone: entries(1), sideBySide: entries(count) }, launch)
+      if (failed) await assert.rejects(result, /Failed: view0/)
+      else await result
+      assert.equal(peak, lanes)
+      assert.equal(active, 0)
+      assert.equal(shares.length, count + 1)
+      for (const [i, actual] of shares.entries()) {
+        const share = String(i === 0 ? cpuBudget : Math.floor(cpuBudget / lanes))
+        assert.deepEqual(actual, [share, share, '1'])
+      }
+      assert.equal(process.env.GOMAXPROCS, '16')
+    }
+    process.env.CASCADE_BROWSER_WORKERS = '17'
+    await assert.rejects(runParts({ sideBySide: entries(1) }, () => assert.fail('unexpected launch')), /CASCADE_BROWSER_WORKERS/)
+    process.env.CASCADE_BROWSER_WORKERS = '16'
+    process.env.CASCADE_TEST_WORKERS = '1'
+    const { browserLanes } = await import('./tests/cores.mjs')
+    assert.equal(browserLanes(), 1)
   `
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', probe], { env, encoding: 'utf8', timeout: 20000 })
+  assert.equal(result.status, 0, result.stderr + result.stdout)
+})
+
+test('one browser may use up to sixteen assigned CPUs independently of the Node pool', () => {
+  for (const bad of ['', '0', '17', '-1', 'all', '2.5', '04', ' 8', '16x']) {
+    assert.throws(() => testCpus(bad), /CASCADE_BROWSER_CPUS/)
+  }
+  for (let requested = 1; requested <= 16; requested++) {
+    for (const available of [1, 3, 8, 12, 16, 32]) {
+      assert.equal(testCpus(String(requested), available), Math.min(requested, available))
+    }
+  }
+  assert.equal(testCpus(undefined, 32), cpuLanes(undefined, 32))
+  assert.equal(testCpus(undefined, 1), 1)
+  assert.equal(cpuLanes('8', 32), 8)
+})
+
+const measureBudget = `
+  const { availableParallelism } = require('node:os')
+  const { execFileSync } = require('node:child_process')
+  const inner = execFileSync(process.execPath, ['-p', "require('node:os').availableParallelism()"])
+  console.log(JSON.stringify([availableParallelism(), Number(inner), process.env.CASCADE_TEST_WORKERS, process.env.GOMAXPROCS]))
+`
+
+test('unconfigured tests and their child processes use up to sixteen assigned CPUs', async t => {
+  const env = fixtureEnv(await temporaryRunner(t))
+  delete env.CASCADE_TEST_WORKERS
+  delete env.GOMAXPROCS
+  const before = availableParallelism()
+  for (const [args, override, maximum] of [
+    [[], {}, 16],
+    [['--test'], {}, 16],
+    [['--test'], { CASCADE_TEST_WORKERS: '3' }, 3],
+    [['--test'], { CASCADE_BROWSER_CPUS: '5' }, 5],
+    [['--test'], { GOMAXPROCS: '1' }, 16],
+  ]) {
+    const result = spawnSync(process.execPath, ['--import', './tests/background.mjs', '-e', measureBudget, '--', 'build.mjs', ...args],
+      { encoding: 'utf8', env: { ...env, ...override } })
+    assert.equal(result.status, 0, result.stderr)
+    const [own, inherited, , bundler] = JSON.parse(result.stdout.trim().split('\n').at(-1))
+    const budget = Math.min(maximum, before)
+    if (process.platform === 'linux' && !result.stderr.includes('Could not limit CPU affinity')) assert.equal(own, budget)
+    assert.equal(own, inherited)
+    assert.equal(bundler, override.GOMAXPROCS ?? String(budget))
+    assert.equal(availableParallelism(), before)
+  }
+})
+
+test('the browser CPU override respects background limits and leaves standalone checks alone', async t => {
+  const env = { ...fixtureEnv(await temporaryRunner(t)), CASCADE_BROWSER_CPUS: '16' }
+  const launch = (args, settings = env) => spawnSync(process.execPath,
+    ['--import', './tests/background.mjs', '-e', measureBudget, '--', 'build.mjs', ...args],
+    { encoding: 'utf8', env: settings })
+  const before = availableParallelism()
+  for (const [args, maximum] of [
+    [[], 1],
+    [['--test'], 16],
+    [['--test', '--background'], Math.min(16, Math.ceil(before / 2))],
+    [['--test', '--background', '--two-cores'], 2],
+  ]) {
+    const result = launch(args)
+    assert.equal(result.status, 0, result.stderr)
+    const [own, inherited, workers] = JSON.parse(result.stdout.trim().split('\n').at(-1))
+    if (process.platform === 'linux' && !result.stderr.includes('Could not limit CPU affinity')) {
+      assert.equal(own, Math.min(maximum, before))
+    }
+    assert.equal(own, inherited)
+    assert.equal(workers, '1')
+    assert.equal(availableParallelism(), before)
+  }
+  for (const [name, value] of [['CASCADE_BROWSER_CPUS', '17'], ['CASCADE_TEST_WORKERS', '17']]) {
+    const result = launch(['--test'], { ...env, [name]: value })
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, new RegExp(name))
+  }
+})
+
+test('the browser budget applies to child processes without changing the parent', async t => {
   const { GOMAXPROCS, ...env } = fixtureEnv(await temporaryRunner(t))
-  const before = cpuLanes('8')
+  const before = cpuLanes('16')
   // Import each standalone check in its own process. Importing the module
   // must constrain the browser it will launch without opening one here.
   for (const name of ['background', 'side-by-side', 'achievements-device', 'explorer', 'setting-jumps']) {
     const entry = './tests/' + name + '.mjs'
-    const result = spawnSync(process.execPath, ['--import', entry, '-e', child], {
+    const result = spawnSync(process.execPath, ['--import', entry, '-e', measureBudget], {
       encoding: 'utf8', env,
     })
     assert.equal(result.status, 0, result.stderr)
-    const [own, inherited, bundler] = JSON.parse(result.stdout)
+    const [own, inherited, , bundler] = JSON.parse(result.stdout)
     if (process.platform === 'linux' && !result.stderr.includes('Could not limit CPU affinity')) assert.equal(own, 1)
     assert.equal(own, inherited)
     assert.equal(bundler, '1')
   }
-  assert.equal(cpuLanes('8'), before)
+  assert.equal(cpuLanes('16'), before)
   assert.equal(process.env.GOMAXPROCS, GOMAXPROCS)
 })
 
@@ -226,7 +513,7 @@ test('native suites keep isolated processes and run every gallery part and the r
 
 test('long gallery workers fit in the same budget as the other tests', async () => {
   const files = ['redwood-view', 'ice-front', 'dye', 'palm-view', 'redwood-view', 'settings']
-  for (const count of [1, 2, 4, 8]) {
+  for (const count of [1, 2, 4, 8, 16]) {
     let busy = 0
     const started = []
     const jobs = files.map(name => ({ files: [`tests/${name}.test.mjs`], name }))
@@ -243,23 +530,25 @@ test('long gallery workers fit in the same budget as the other tests', async () 
   }
 })
 
-test('a shared workstation stops unqueued broad runs before workers start', async t => {
-  await mkdir('.cache', { recursive: true })
-  const config = await mkdtemp('.cache/slot-')
-  t.after(() => rm(config, { recursive: true, force: true }))
-  const env = { XDG_CONFIG_HOME: config }
-  assert.doesNotThrow(() => requireTestSlot(env))
-  assert.throws(() => requireTestSlot({ ...env, WATERFALL_REQUIRE_QUEUE: '1' }), /waterfall-check release/)
-  await mkdir(config + '/waterfallsim')
-  await writeFile(config + '/waterfallsim/require-test-queue', '')
-  assert.throws(() => requireTestSlot(env), /waterfall-check release/)
-  assert.throws(() => requireTestSlot({ ...env, WATERFALL_CHECK_RUNNING: ' ' }), /waterfall-check release/)
-  assert.doesNotThrow(() => requireTestSlot({ ...env, WATERFALL_CHECK_RUNNING: 'queued' }))
+test('old workstation settings cannot prevent a direct test run', async t => {
+  const cwd = await temporaryRunner(t)
+  const file = 'tests/direct.test.mjs'
+  await writeFile(resolve(cwd, file), "import { test } from 'node:test'; test('direct run', () => {})")
+  const env = fixtureEnv(cwd)
+  await mkdir(resolve(env.XDG_CONFIG_HOME, 'waterfallsim'), { recursive: true })
+  await writeFile(resolve(env.XDG_CONFIG_HOME, 'waterfallsim/require-test-queue'), '')
+  for (const vars of [env, { ...env, WATERFALL_REQUIRE_QUEUE: '1' }]) {
+    const run = spawnSync(process.execPath, [runner, '--cpu', file], {
+      cwd, env: vars, encoding: 'utf8', timeout: 20000,
+    })
+    assert.equal(run.status, 0, run.stderr + run.stdout)
+    assert.equal(run.stdout.match(/^ok 1 - direct run$/gm)?.length, 1)
+  }
 })
 
 test('a single CPU pool retains all file groups, name filters and isolated timing tests', async () => {
   const entries = ['tests/studio-suites.mjs', 'tests/world-suites.mjs', 'tests/simulation.test.mjs']
-  for (const count of [1, 2, 4, 8]) {
+  for (const count of [1, 2, 4, 8, 16]) {
     const old = await Promise.all(entries.map(entry => testPlan(entry, count)))
     const plan = await cpuPlan(entries, count)
     assert.deepEqual(plan.groups, old)
@@ -488,7 +777,7 @@ test('a Node 20 stack supplies a missing failure location only once', async () =
   assert.deepEqual(preview, [[1, 'not ok 1 - old'], [1, 'location: ' + path], [2, 'not ok 2 - new'], [2, 'location: fn.mjs:1:2']])
 })
 
-test('the workstation guard runs before Chrome, Dawn or another survey worker starts', async t => {
+test('Chrome, Dawn and the survey start directly with legacy workstation settings', async t => {
   await mkdir('.cache', { recursive: true })
   const dir = await mkdtemp('.cache/guard-')
   t.after(() => rm(dir, { recursive: true, force: true }))
@@ -502,15 +791,12 @@ test('the workstation guard runs before Chrome, Dawn or another survey worker st
     "import { launchChrome } from './tests/launch-chrome.mjs'",
     "import { nativeGpu } from './tests/native-gpu.mjs'",
     "import { redwoodSurvey } from './tests/redwood-survey.mjs'",
-    "import { redwoodLanes } from './tests/test-plan.mjs'",
     'const options = { channel: "stub" }',
     'let launches = 0',
     'chromium.launch = input => { launches++; return input }',
-    'assert.throws(() => launchChrome(options), /waterfall-check release/)',
     'assert.equal(launches, 0)',
-    'assert.throws(() => nativeGpu(), /waterfall-check release/)',
-    'if (redwoodLanes > 1) await assert.rejects(redwoodSurvey("no-module"), /waterfall-check release/)',
-    'process.env.WATERFALL_CHECK_RUNNING = "child"',
+    'const empty = "data:text/javascript," + encodeURIComponent("export const presets = [], treeLooks = {}")',
+    'assert.deepEqual(await redwoodSurvey(empty), [])',
     'assert.equal(launchChrome(options), options)',
     'assert.equal(launches, 1)',
     'assert.deepEqual(nativeGpu(["stub"]), { gpu: { options: ["stub"] }, globals: { marker: true } })',
@@ -522,24 +808,23 @@ test('the workstation guard runs before Chrome, Dawn or another survey worker st
   assert.equal(result.status, 0, result.stderr + result.stdout)
 })
 
-test('the relocated surface study loads both gallery imports before the queue check', async t => {
+test('the relocated surface study resolves gallery imports before checking the image size', async t => {
   await mkdir('.cache', { recursive: true })
   const cwd = await mkdtemp('.cache/pan-probe-')
   t.after(() => rm(cwd, { recursive: true, force: true }))
   await mkdir(resolve(cwd, '.cache'))
-  const env = { ...process.env, WATERFALL_REQUIRE_QUEUE: '1' }
-  delete env.WATERFALL_CHECK_RUNNING
-  delete env.NODE_TEST_CONTEXT
+  const env = fixtureEnv(cwd)
   const study = resolve('reports/evidence/surface-pan.mjs')
-  const probe = spawnSync(process.execPath, [study], { cwd, env, encoding: 'utf8', timeout: 20000 })
+  // Use an invalid width to stop after import resolution and before drawing.
+  const probe = spawnSync(process.execPath, [study, '--width=129'], { cwd, env, encoding: 'utf8', timeout: 20000 })
   assert.equal(probe.status, 1, probe.stderr + probe.stdout)
-  assert.match(probe.stderr, /waterfall-check release/)
+  assert.match(probe.stderr, /Use a width divisible by 64/)
   const files = await readdir(resolve(cwd, '.cache'), { recursive: true })
   assert.ok(files.some(name => name.startsWith('surface-pan-')))
   assert.equal(files.some(name => name.endsWith('driver.mjs')), false)
 })
 
-test('test and review scripts share the guarded Chrome and Dawn launchers', async () => {
+test('test and review scripts share the Chrome and Dawn launchers', async () => {
   for (const directory of ['build', 'tests', 'docs', 'reports']) {
     for (const name of await readdir(directory, { recursive: true })) {
       if (!name.endsWith('.mjs')) continue

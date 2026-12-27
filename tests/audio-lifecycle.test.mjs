@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
+import { followSteadyPlayback } from './playback-soak.mjs'
 
 const bundle = await build({
   stdin: {
@@ -378,4 +379,60 @@ test('Acid bass releases expired notes without animation frames', () => {
     acid.strike(patch, [0, 0, 0.6, 1], ctx.currentTime + 0.2, 0.125)
   }
   assert.ok(peak >= 2 && peak <= 3, `retained ${peak} gates`)
+})
+
+function progressFixture() {
+  const lines = []
+  const page = { exposeFunction(name, callback) { this[name] = callback } }
+  const run = (read, timeoutMs) => followSteadyPlayback(page, 600, read, { timeoutMs, log: line => lines.push(line) })
+  return { lines, run, page }
+}
+
+test('steady playback reports advancing audio samples and keeps the original result', async () => {
+  const { lines, page, run } = progressFixture()
+  const first = { seconds: 29.752, scheduled: 256, skipped: 0, underruns: 0, lossMs: 0 }
+  const second = { seconds: 59.5, scheduled: 470, skipped: 1, underruns: 2, lossMs: 12.25 }
+  const result = [first, second, { ...second, seconds: 89.5, underruns: null, lossMs: null }]
+  assert.equal(await run(async () => {
+    for (const reading of result) page.reportPlayback(reading)
+    return result
+  }), result)
+  page.reportPlayback({ ...first, seconds: 120 })
+  assert.deepEqual(lines, [
+    'Playback progress 29.8 / 600 s · 256 scheduled, 0 skipped · 0 underruns, 0.0 ms lost',
+    'Playback progress 59.5 / 600 s · 470 scheduled, 1 skipped · 2 underruns, 12.3 ms lost',
+    'Playback progress 89.5 / 600 s · 470 scheduled, 1 skipped · device counters unavailable',
+  ])
+})
+
+test('a stuck page or frozen audio clock fails with its last position', async () => {
+  for (const seconds of [0, 30]) {
+    const { lines, page, run } = progressFixture()
+    await assert.rejects(run(() => {
+      for (const position of [seconds, seconds, seconds - 1, NaN, Infinity]) {
+        page.reportPlayback({ seconds: position, scheduled: 40, skipped: 0, underruns: null, lossMs: null })
+      }
+      return new Promise(() => {})
+    }, 10), error => error.message.endsWith(`Last audio position ${seconds}.0 / 600 s`))
+    assert.equal(lines.length, seconds ? 1 : 0)
+  }
+})
+
+test('a browser error fails steady playback immediately and leaves no live timer', async () => {
+  const { lines, page, run } = progressFixture()
+  const failure = new Error('Lost the playback context')
+  await assert.rejects(run(async () => { throw failure }), error => error === failure)
+  page.reportPlayback({ seconds: 10, underruns: null, lossMs: null })
+  assert.deepEqual(lines, [])
+})
+
+test('a late browser binding cannot launch playback after its deadline', async () => {
+  const { page, run } = progressFixture()
+  let finish
+  let started = false
+  page.exposeFunction = () => new Promise(resolve => { finish = resolve })
+  await assert.rejects(run(() => { started = true }, 10), /No new playback samples/)
+  finish()
+  await settle()
+  assert.equal(started, false)
 })

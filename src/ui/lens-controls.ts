@@ -1,6 +1,6 @@
 import { videoPreview } from './video-preview'
 import { appBanks } from './app-banks'
-import { html, nothing } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { extensionLoss, focusPatch, macroKit, reproduction, workingDistance } from '../sim/close-focus'
 import { focusDistance } from '../sim/environment'
@@ -16,6 +16,7 @@ import { advice } from './advice'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
 import { distanceText } from './lens-optics'
+import { SceneGesture } from './scene-gesture'
 import { LensRing, type Ring } from './lens-ring'
 import { displayValue } from './parameter-help'
 import { VisibleMeter } from './visible-meter'
@@ -54,7 +55,21 @@ export class LensControls extends InstrumentPanel {
   declare watchVideo?: VideoFeed
   declare readTime?: () => number
   declare readTargetDistance?: () => number
-  private readonly ring = new LensRing()
+  private readonly focusGestures = new SceneGesture(this)
+  private readonly ring = new LensRing(key => this.gesturesFor(key), this.manual, () => this.settings)
+  private gesturesFor(key: Dial) {
+    return key === 'focus' || key === 'macroFocus' ? this.focusGestures : this.gestures
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    // Macro swaps a ring and a trim in place. Retire only that pair so the
+    // macro control itself can continue to move across zero.
+    const old = changed.get('settings')
+    if (!old || !!old.macroRatio === !!this.settings.macroRatio) return
+    this.focusGestures.retire()
+    this.manual.end('focus')
+    this.manual.end('macroFocus')
+  }
+
   private get actual() { return this.live ?? this.settings }
 
   constructor() {
@@ -133,7 +148,7 @@ export class LensControls extends InstrumentPanel {
 
   private exact(key: Dial, base = this.settings[key]) {
     const label = controls[key][0]
-    return html`<precise-value .param=${key} .value=${base}
+    return html`<precise-value .scene=${this.scene} .param=${key} .value=${base}
       .text=${valueText(key, base)} .label=${label}></precise-value>`
   }
 
@@ -175,7 +190,19 @@ export class LensControls extends InstrumentPanel {
         <input type="range" data-setting=${key} aria-label=${label} id=${key}
           aria-valuetext=${readout} aria-description=${hint} data-tip=${hint}
           min=${min} max=${max} step=${step} .value=${String(value)}
-          @input=${(e: Event) => emit(e.currentTarget as Element, 'tune', { [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+          @pointerdown=${(e: PointerEvent) => {
+            if (e.button || !e.isPrimary || !this.manual.begin(e, key, value)) {
+              e.preventDefault()
+              return
+            }
+            this.gesturesFor(key).watch(e, () => this.manual.end(key))
+          }}
+          @keydown=${(e: KeyboardEvent) => this.manual.begin(e, key, value)}
+          @input=${(e: Event) => {
+            const next = (e.currentTarget as HTMLInputElement).valueAsNumber
+            this.manual.move(key, next)
+            emit(e.currentTarget as Element, 'tune', { [key]: next })
+          }}>
         ${changed ? html`<i aria-hidden="true"></i>` : nothing}
       </div>
       ${this.routing(key, label)}
@@ -268,9 +295,9 @@ export class LensControls extends InstrumentPanel {
             aria-description="Restore this scene’s camera and lens. Shift-click for a wide shot of the waterfall. Other edits stay in place."
             @click=${(e:MouseEvent) => emit(this,'reset-view',e.shiftKey)}>Reset view <kbd>R</kbd></button>
         </div>
-        <preset-picker instant compact .recipes=${lenses} .settings=${fitted ? { lensMm: focalLength(this.settings) } : this.settings} subject="Focal length"></preset-picker>
-        <preset-picker instant compact .bank=${appBanks.lens} .settings=${this.settings} subject="Aperture"></preset-picker>
-        <preset-picker instant compact .recipes=${macroKit} .settings=${this.settings} subject="Macro lens"></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact .recipes=${lenses} .settings=${fitted ? { lensMm: focalLength(this.settings) } : this.settings} subject="Focal length"></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact .bank=${appBanks.lens} .settings=${this.settings} subject="Aperture"></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact .recipes=${macroKit} .settings=${this.settings} subject="Macro lens"></preset-picker>
       </header>
       ${this.accessories(s)}
       <div class="bench">

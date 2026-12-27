@@ -1,103 +1,141 @@
 import assert from 'node:assert/strict'
 
+/** Reuse one open World folder across scene changes. A room, a pool and
+ * the river each have their own power switch and send one ordinary edit. */
 export async function checkWaterway(page) {
-  await page.evaluate(() => {
-    const { applyPatch, defaults, palette, updateWindowStyle } = window.model
-    const host = document.createElement('instrument-view')
-    host.id = 'waterway-test'
-    host.style.cssText = 'position:fixed;inset:0 auto auto 0;width:880px;display:block;max-height:100dvh;overflow:auto;z-index:520'
-    host.app = 'waterway'
-    host.pins = []
-    host.edits = []
-    host.feeds = 0
-    host.watchVideo = canvas => {
-      host.feeds++
-      host.canvas = canvas
-      return () => host.feeds--
-    }
-    host.settings = host.base = { ...defaults, flow: 7, audioPad: 27, frameYaw: 8, riverWidth: 3.7 }
-    updateWindowStyle(host.style, { ...host.base, ...palette('Lagoon'), theme: 'Lagoon' })
-    host.addEventListener('tune', ({ detail }) => { host.edits.push(detail); host.settings = host.base = applyPatch(host.base, detail) })
-    host.addEventListener('open-instrument', ({ detail }) => { host.opened = detail })
-    document.body.append(host)
+  const original = page.viewportSize()
+  await page.setViewportSize({ width: 900, height: 820 })
+  const host = page.locator('#world-test')
+  const site = host.locator('landscape-controls')
+  const power = name => site.getByRole('switch', { name, exact: true })
+  const room = power('Liminal Spaces'), pool = power('Riveria pool'), river = power('Upstream river')
+  const select = name => site.getByRole('combobox', { name, exact: true })
+  const states = async (indoor, lined, label) => {
+    assert.equal(await room.getAttribute('aria-checked'), String(indoor))
+    assert.equal(await pool.getAttribute('aria-checked'), String(lined))
+    assert.equal(await site.locator('.readout b').innerText(), label)
+    for (const key of [room, pool, river]) assert.ok(await key.isVisible())
+  }
+  const load = name => host.evaluate((el, name) => {
+    const { show, preset, presets } = window.model
+    show(el, preset(presets.findIndex(s => s.name === name)))
+  }, name)
+  const edits = () => host.evaluate(el => el.edits)
+  const saved = await page.evaluate(() => {
+    const keys = ['cascade.waterways.v1', 'cascade.explorer.v1']
+    const stored = keys.map(key => [key, localStorage.getItem(key)])
+    localStorage.removeItem(keys[1])
+    localStorage.setItem(keys[0], JSON.stringify([
+      { name: 'Old gate', route: { source: 'Hidden', entry: 'Steel floodgate', destination: 'Gorge' } },
+      { name: 'Incomplete', route: {} },
+    ]))
+    return stored
   })
-  const host = page.locator('#waterway-test')
-  const button = name => host.getByRole('button', { name, exact: typeof name === 'string' })
-  const click = name => button(name).click()
-  const read = key => host.evaluate((el, key) => el.base[key], key)
   try {
-    // Forced colors drop the gradient. The panel still covers the app behind it.
-    await page.emulateMedia({ forcedColors: 'active' })
-    try {
-      const panel = host.locator('waterway-studio main')
-      const alpha = await panel.evaluate(el => {
-        const brush = new OffscreenCanvas(1, 1).getContext('2d')
-        brush.fillStyle = getComputedStyle(el).backgroundColor
-        brush.fillRect(0, 0, 1, 1)
-        return brush.getImageData(0, 0, 1, 1).data[3]
-      })
-      assert.equal(alpha, 255, 'opaque Waterway panel in high contrast')
-    } finally {
-      await page.emulateMedia({ forcedColors: null })
+    await page.evaluate(async () => {
+      const { preset, presets, explore, readFolder, updateWindowStyle, palette } = window.model
+      const el = explore(preset(presets.findIndex(s => s.name === 'After Closing')))
+      el.id = 'world-test'
+      el.style.cssText = 'position:fixed;left:0;top:0;display:block;width:600px;height:760px;z-index:520'
+      updateWindowStyle(el.style, { ...el.settings, ...palette('Lagoon'), theme: 'Lagoon' })
+      document.body.append(el)
+      await readFolder(el, 'World')
+    })
+    await states(true, false, 'Liminal Spaces')
+    await load('Golden Hour')
+    await states(false, false, 'Open highlands')
+    assert.equal(await site.locator('a,button:has-text("Undo"),button:has-text("Apply")').count(), 0)
+    assert.deepEqual(await edits(), [])
+    await room.click()
+    await states(true, false, 'Liminal Spaces')
+    const first = await edits()
+    assert.equal(first.length, 1)
+    assert.equal(first[0].hallBypass, false)
+    assert.ok(first[0].hallBays > 0)
+    await pool.click()
+    await states(true, true, 'Indoor pool')
+    await select('Outdoor pool placement').selectOption('0')
+    await select('Room placement').selectOption('1')
+    await select('Room placement').selectOption('2')
+    await room.click()
+    await states(false, true, 'Outdoor pool')
+    assert.equal(await select('Outdoor pool placement').inputValue(), '0')
+    await room.click()
+    await pool.click()
+    await states(true, false, 'Liminal Spaces')
+    await room.click()
+    await states(false, false, 'Open highlands')
+    assert.deepEqual((await edits()).slice(1), [
+      { resortEnabled: true }, { resortReplace: 0 }, { hallCut: 1 }, { hallCut: 2 },
+      { hallBypass: true }, { hallBypass: false }, { resortEnabled: false }, { hallBypass: true },
+    ])
+    const channel = select('Upstream style'), entry = select('Waterfall entrance')
+    await channel.selectOption('Forest river')
+    await entry.selectOption('Roman arch')
+    assert.equal(await river.getAttribute('aria-checked'), 'false')
+    await river.click()
+    await room.click()
+    assert.match(await site.locator('small').innerText(), /Built banks/)
+    assert.equal(await entry.inputValue(), 'Roman arch')
+    await channel.selectOption('Match')
+    await entry.selectOption('Match')
+    assert.deepEqual(await site.locator('.water-style b').allInnerTexts(), ['Liminal corridor', 'Concrete spillway'])
+    await room.click()
+    assert.deepEqual(await site.locator('.water-style b').allInnerTexts(), ['Forest river', 'Rock ledge'])
+    await river.click()
+    assert.equal(await entry.inputValue(), 'Match')
+    assert.equal(await site.locator('.water-style b').last().innerText(), 'Scene intake')
+    const layouts = select('Saved Waterway layouts')
+    assert.equal(await layouts.locator('option').count(), 2)
+    await layouts.selectOption('0')
+    assert.equal(await layouts.inputValue(), '')
+    assert.equal(await entry.inputValue(), 'Steel floodgate')
+    await states(false, false, 'Open highlands')
+
+    // Follow the actual single-column route on a phone.
+    await host.evaluate(el => { el.style.width = '360px' })
+    await page.setViewportSize({ width: 360, height: 800 })
+    for (const id of ['World', 'World#']) {
+      const item = host.locator('[role=treeitem][data-id="' + id + '"]')
+      if (await item.getAttribute('aria-expanded') !== 'true') await item.locator('> .row').click()
     }
-    assert.equal(await host.locator('waterway-studio input').count(), 0)
-    assert.equal(await button(/Shuffle|Lock |Save combination/).count(), 0)
-    for (const name of ['No river', 'Roman arch', 'Gorge']) await button(name).waitFor({ state: 'visible' })
-    await click('Roman arch')
-    assert.deepEqual(await host.evaluate(el => el.edits), [{ waterwayEntry: 'Roman arch' }])
-    assert.equal(await read('riverEnabled'), false)
-    await click('Roman arch')
-    await click('Liminal Spaces')
-    assert.equal(await host.evaluate(el => el.edits.length), 1)
-    await click('Cancel')
-    await click('Liminal Spaces')
-    await click('Apply Liminal Spaces')
-    assert.equal(await read('hallBypass'), false)
-    assert.equal(await read('riverEnabled'), false)
-    assert.equal(await read('waterwayEntry'), 'Roman arch')
-    await click('Liminal corridor')
-    assert.equal(await read('riverEnabled'), true)
-    await click('Gorge')
-    assert.equal(await read('hallBypass'), false)
-    await click('Apply Gorge')
-    assert.equal(await read('hallBypass'), true)
-    assert.equal(await read('waterwaySource'), 'Liminal corridor')
-    assert.equal(await read('waterwayEntry'), 'Roman arch')
-    await click('Restore original')
-    await click('Apply original')
-    assert.equal(await read('waterwaySource'), 'Match')
-    assert.equal(await read('waterwayEntry'), 'Match')
-    assert.equal(await read('riverEnabled'), false)
-    assert.equal(await read('hallBays'), 0)
-    await click('Forest river')
-    await click('Riveria')
-    await click('Apply Riveria')
-    assert.equal(await read('resortEnabled'), true)
-    assert.equal(await read('waterwaySource'), 'Forest river')
-    assert.equal(await read('waterwayEntry'), 'Match')
-    assert.equal(await button('Rock ledge').getAttribute('aria-pressed'), 'true')
-    assert.equal(await read('resortReplace'), 0)
-    await host.evaluate(el => { el.base = el.settings = { ...el.base, resortReplace: 1 } })
-    await click('Fit to banks')
-    assert.equal(await read('resortReplace'), 1)
-    await click('Apply natural banks')
-    assert.equal(await read('resortReplace'), 0)
-    await click(/^Chroma Flow/)
-    assert.equal(await host.evaluate(el => el.opened), 'chroma')
-    await click(/^Upstream River/)
-    assert.equal(await host.evaluate(el => el.opened), 'river')
-    assert.equal(await read('flow'), 7)
-    assert.equal(await read('frameYaw'), 8)
-    assert.equal(await read('audioPad'), 27)
-    assert.equal(await read('riverWidth'), 3.7)
-    for (const width of [880, 560, 320]) {
-      await host.evaluate((el, width) => { el.style.width = `${width}px` }, width)
-      assert.ok(await host.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
-    }
-    await click('No river')
-    assert.equal(await read('riverEnabled'), false)
-    assert.equal(await host.evaluate(el => el.feeds), 1)
+    await load('Open All Winter')
+    await states(false, true, 'Outdoor pool')
+    await pool.click()
+    await states(false, false, await host.evaluate(el => el.base.region))
+    assert.ok(await site.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+
+    // A region without a named basin used to lose its selection. Reuse
+    // the same mounted controls for every scene, including normal gorges.
+    const missing = await site.evaluate(async el => {
+      const { presets, preset } = window.model
+      const root = el.shadowRoot, errors = []
+      for (const [i, { name }] of presets.entries()) {
+        const s = preset(i)
+        el.settings = el.live = s
+        await el.updateComplete
+        const powers = [...root.querySelectorAll('device-power')]
+        await Promise.all(powers.map(button => button.updateComplete))
+        const expected = [s.hallBays > 0 && !s.hallBypass, s.resortEnabled, s.riverEnabled]
+        const wrong = powers.some((power, j) => {
+          const button = power.shadowRoot.querySelector('button')
+          return !button.checkVisibility() || button.getAttribute('aria-checked') !== String(expected[j])
+        })
+        const stale = ['hallCut', 'resortReplace', 'waterwaySource', 'waterwayEntry'].some(key =>
+          root.querySelector('select[data-setting=' + key + ']').value !== String(s[key]))
+        if (powers.length !== 3 || wrong || stale) errors.push(name)
+      }
+      return errors
+    })
+    assert.deepEqual(missing, [])
   } finally {
-    assert.equal(await host.evaluate(el => { el.remove(); return el.feeds }), 0)
+    await page.evaluate(saved => {
+      document.querySelector('#world-test')?.remove()
+      for (const [key, value] of saved) {
+        if (value === null) localStorage.removeItem(key)
+        else localStorage.setItem(key, value)
+      }
+    }, saved)
+    await page.setViewportSize(original)
   }
 }

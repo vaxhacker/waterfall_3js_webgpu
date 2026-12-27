@@ -1,6 +1,6 @@
-import { html, LitElement, type PropertyDeclarations } from 'lit'
+import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import type { Settings } from '../sim/settings'
-import { emit } from './events'
+import { PadControl } from './pad-control'
 import { requiredElements } from './required-element'
 import { VisibleMeter } from './visible-meter'
 import focus from './styles/focus.css'
@@ -13,24 +13,23 @@ type Gesture = (x: number, y: number) => Partial<Settings> | undefined
 
 /** One focusable XY surface with two corresponding precision controls.
  * Always use local CSS pixels, including in a scaled app-menu preview. */
-export abstract class MotionPad extends LitElement {
+export abstract class MotionPad extends PadControl {
   static override properties: PropertyDeclarations = {
     settings: { attribute: false },
     live: { attribute: false },
   }
-  static override styles = [focus, styles]
+  static override styles = [focus, styles, ...super.styles]
   declare settings: Settings
   declare live?: Settings
+  protected get padSettings() { return this.settings }
   protected abstract label: string
   protected abstract help: string
   protected abstract watch(): boolean
   protected abstract draw(ctx: CanvasRenderingContext2D, w: number, h: number, dirty: boolean): void
   protected abstract drag(x: number, y: number, w: number, h: number): Gesture
-  protected abstract nudge(dx: number, dy: number): Partial<Settings>
   private dirty = true
   private canvas!: HTMLCanvasElement
   private feedback!: HTMLElement
-  private gesture: { id: number; move: Gesture } | undefined
   private readonly resize = new ResizeObserver(() => {
     this.dirty = true
     if (this.meter.shown) this.refresh()
@@ -48,11 +47,13 @@ export abstract class MotionPad extends LitElement {
     this.resize.observe(this)
   }
   override disconnectedCallback() {
-    this.stop()
     this.resize.disconnect()
     super.disconnectedCallback()
   }
-  protected override willUpdate() { this.dirty = true }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    this.dirty = true
+  }
   protected override firstUpdated() {
     const get = requiredElements(this.renderRoot)
     this.canvas = get('canvas')
@@ -85,36 +86,13 @@ export abstract class MotionPad extends LitElement {
     return [(event.clientX - bounds.left) * this.canvas.clientWidth / bounds.width,
       (event.clientY - bounds.top) * this.canvas.clientHeight / bounds.height] as const
   }
-  protected start(event: PointerEvent) {
-    if (event.button || !event.isPrimary || this.gesture) return
-    event.preventDefault()
-    this.canvas.focus({ preventScroll: true })
-    this.canvas.setPointerCapture(event.pointerId)
+  protected project(event: PointerEvent) {
+    if (!this.canvas.clientWidth || !this.canvas.clientHeight) return () => undefined
     const [x, y] = this.pointer(event)
-    this.gesture = { id: event.pointerId, move: this.drag(x, y, this.canvas.clientWidth, this.canvas.clientHeight) }
-    this.move(event)
-  }
-  protected move(event: PointerEvent) {
-    const drag = this.gesture
-    if (drag?.id !== event.pointerId || !this.canvas.clientWidth || !this.canvas.clientHeight) return
-    const patch = drag.move(...this.pointer(event))
-    if (patch) emit(this, 'tune', patch)
-  }
-  protected stop(event?: PointerEvent) {
-    const drag = this.gesture
-    if (!drag || (event && event.pointerId !== drag.id)) return
-    this.gesture = undefined
-    if (this.canvas.hasPointerCapture(drag.id)) this.canvas.releasePointerCapture(drag.id)
-  }
-  protected key(event: KeyboardEvent) {
-    if (event.ctrlKey || event.metaKey || event.altKey) return
-    const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft')
-    const dy = Number(event.key === 'ArrowUp') - Number(event.key === 'ArrowDown')
-    if (!dx && !dy) return
-    event.stopPropagation()
-    event.preventDefault()
-    const step = event.shiftKey ? .1 : 1
-    emit(this, 'tune', this.nudge(dx * step, dy * step))
+    const move = this.drag(x, y, this.canvas.clientWidth, this.canvas.clientHeight)
+    return (e: PointerEvent) => {
+      if (this.canvas.clientWidth && this.canvas.clientHeight) return move(...this.pointer(e))
+    }
   }
   protected override render() {
     return html`<canvas tabindex="0" role="group" aria-roledescription="XY control" aria-label=${this.label}

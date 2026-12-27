@@ -76,6 +76,12 @@ export const tubePrograms = {
 
 export const entryBays = hallRecipes['Pool rooms'].hallBays
 
+/** Power hides a room without dismantling it. Only the first build needs bays. */
+export function galleryPower(s: Settings, on: boolean): Partial<Settings> {
+  if (on && !s.hallBays) return { hallBypass: false, hallBays: entryBays }
+  return { hallBypass: !on }
+}
+
 export const hallPrograms = {
   'Intake hall': { ...base, hallBays: entryBays },
   'Pool rooms': { ...base, ...hallRecipes['Pool rooms'] },

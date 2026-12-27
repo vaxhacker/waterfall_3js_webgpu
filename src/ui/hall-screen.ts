@@ -1,6 +1,8 @@
+import { ScenePart } from './scene-part'
+import { GestureAxis } from './gesture-axis'
 import { observeSize } from './observe-size'
 import { watchMeter } from './window-stack'
-import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { entryBays } from '../sim/hall-programs'
 import { liminal } from '../sim/liminal'
@@ -28,7 +30,7 @@ const handles = {
 } as const
 type Handle = keyof typeof handles
 
-export class HallScreen extends LitElement {
+export class HallScreen extends ScenePart {
   static override properties = {
     settings: { attribute: false },
     live: { attribute: false },
@@ -71,7 +73,7 @@ export class HallScreen extends LitElement {
   private stopWatching?: () => void
   private look: { id: number; start: number; x: number } | undefined
   private readonly drag = new RotaryDrag()
-  private gesture: { input: HTMLInputElement; key: Handle; start: number; last: number } | undefined
+  private gesture: { id: number; input: HTMLInputElement; key: Handle; axis: GestureAxis } | undefined
 
   private get result() {
     return this.live ?? this.settings
@@ -92,7 +94,6 @@ export class HallScreen extends LitElement {
       this.visible = visible
       this.refresh()
     })
-    window.addEventListener('blur', this.cancel)
     document.addEventListener('visibilitychange', this.refresh)
     this.reduced.addEventListener('change', this.refresh)
   }
@@ -100,7 +101,6 @@ export class HallScreen extends LitElement {
     super.disconnectedCallback()
     this.stopWatching?.()
     delete this.stopWatching
-    window.removeEventListener('blur', this.cancel)
     document.removeEventListener('visibilitychange', this.refresh)
     this.reduced.removeEventListener('change', this.refresh)
     this.visible = false
@@ -123,7 +123,7 @@ export class HallScreen extends LitElement {
     this.feed = this.release = undefined
   }
   protected override updated(changes: PropertyValues<this>) {
-    if (this.gesture && this.settings[this.gesture.key] !== this.gesture.last) this.finish()
+    if (this.gesture && !this.gesture.axis.tracks(this.settings[this.gesture.key])) this.finish()
     const previous = changes.get('live') ?? changes.get('settings')
     if (
       previous &&
@@ -206,10 +206,6 @@ export class HallScreen extends LitElement {
     this.fallback = true
   }
 
-  private readonly cancel = () => {
-    this.endLook(true)
-    this.finish(true)
-  }
   private turn(e: PointerEvent) {
     if (!this.look || this.look.id !== e.pointerId) return
     const width = (e.target as HTMLInputElement).clientWidth
@@ -246,16 +242,20 @@ export class HallScreen extends LitElement {
           else this.angle = input.valueAsNumber
         }}
         @pointerdown=${(e: PointerEvent) => {
-          if (!e.isPrimary || e.button !== 0) return
           e.preventDefault()
+          if (this.look || !e.isPrimary || e.button !== 0 || e.ctrlKey) return
           const input = e.target as HTMLInputElement
           input.focus({ preventScroll: true })
-          input.setPointerCapture(e.pointerId)
+          this.gestures.capture(e, () => this.endLook(), () => this.endLook(true))
           this.look = { id: e.pointerId, start: this.angle, x: e.clientX }
         }}
-        @pointermove=${this.turn} @pointerup=${() => this.endLook()}
-        @pointercancel=${() => this.endLook(true)}
-        @lostpointercapture=${() => this.endLook(true)}
+        @pointermove=${this.turn} @pointerup=${(e: PointerEvent) => {
+          if (this.look?.id !== e.pointerId) return
+          this.turn(e)
+          this.endLook()
+        }}
+        @pointercancel=${(e: PointerEvent) => { if (this.look?.id === e.pointerId) this.endLook(true) }}
+        @lostpointercapture=${(e: PointerEvent) => { if (this.look?.id === e.pointerId) this.endLook(true) }}
         @blur=${() => this.endLook(true)}
         @dblclick=${() => {
           this.angle = 0
@@ -265,20 +265,26 @@ export class HallScreen extends LitElement {
   }
 
   private begin(e: PointerEvent, key: Handle) {
-    if (!e.isPrimary || e.button !== 0) return
+    if (this.gesture || !e.isPrimary || e.button !== 0 || e.ctrlKey) return e.preventDefault()
     const input = e.currentTarget as HTMLInputElement
     const start = this.settings[key]
+    if (!this.hands.begin(e, key, start)) return e.preventDefault()
     this.drag.start(e, start)
-    this.gesture = { input, key, start, last: start }
+    this.gestures.watch(e, () => this.finish(), () => this.finish(true))
+    this.gesture = { id: e.pointerId, input, key, axis: new GestureAxis(start) }
   }
-  private finish(cancel = false) {
+  private finish(cancel = false, event?: PointerEvent) {
+    if (event && event.pointerId !== this.gesture?.id) return
     const grab = this.gesture
     if (!grab) return
     this.gesture = undefined
+    this.hands.end(grab.key)
     this.drag.end()
-    if (cancel && grab.last !== grab.start) {
-      grab.input.valueAsNumber = grab.start
-      emit(this, 'tune', { [grab.key]: grab.start })
+    if (cancel) {
+      const current = this.settings[grab.key]
+      const restored = grab.axis.cancel(current)
+      grab.input.valueAsNumber = restored
+      if (restored !== current) emit(this, 'tune', { [grab.key]: restored })
     }
   }
   private handle(key: Handle) {
@@ -292,24 +298,30 @@ export class HallScreen extends LitElement {
         <path d="M10 2V18M5 7L10 2L15 7M5 13L10 18L15 13" stroke-width="1.8" />
       </svg>
       <span>${label}</span><b>${formatted}</b>
-      <input type="range" min=${min} max=${max} step=${step} .value=${String(value)}
+      <input type="range" data-undo-field=${key} min=${min} max=${max} step=${step} .value=${String(value)}
         aria-label=${`Preview · ${name}`} aria-valuetext=${formatted} aria-description=${tip}
         @input=${(e: Event) => {
-          const next = (e.target as HTMLInputElement).valueAsNumber
-          if (this.gesture?.key === key) this.gesture.last = next
+          const input = e.currentTarget as HTMLInputElement
+          const current = this.settings[key]
+          const next = this.gesture?.input === input ? this.gesture.axis.move(input.valueAsNumber, current) : input.valueAsNumber
+          if (next === current) {
+            input.valueAsNumber = current
+            return
+          }
+          this.hands.move(key, next)
           emit(this, 'tune', { [key]: next })
         }}
         @pointerdown=${(e: PointerEvent) => this.begin(e, key)}
         @pointermove=${(e: PointerEvent) => this.drag.move(e)}
-        @pointerup=${() => this.finish()}
-        @pointercancel=${() => this.finish(true)}
-        @lostpointercapture=${() => this.finish(true)}
-        @blur=${() => this.finish(true)}
+        @pointerup=${(e: PointerEvent) => this.finish(false, e)}
+        @pointercancel=${(e: PointerEvent) => this.finish(true, e)}
+        @lostpointercapture=${(e: PointerEvent) => this.finish(true, e)}
         @keydown=${(e: KeyboardEvent) => {
-          if (e.key === 'Escape' && this.gesture) {
+          if (e.key === 'Escape' && this.gesture?.input === e.currentTarget) {
+            e.preventDefault()
             e.stopPropagation()
             this.finish(true)
-          }
+          } else this.hands.begin(e, key, value)
         }}>
     </label>`
   }

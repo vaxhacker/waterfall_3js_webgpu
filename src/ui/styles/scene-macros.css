@@ -61,14 +61,6 @@ input {
   border: var(--ui-stroke);
   border-radius: var(--desk-corner, 6px);
 }
-.result {
-  display: grid;
-  gap: 1px;
-  justify-content: start;
-  text-align: left;
-  overflow-wrap: anywhere;
-  padding: 4px;
-}
 .done {
   color: var(--aqua);
 }

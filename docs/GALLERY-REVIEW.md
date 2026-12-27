@@ -42,6 +42,23 @@ For a sloping waterline use `--tilt` instead. The right edge moves vertically by
 - Check `motion` (mean absolute brightness change per frame) and `mean` alongside the pictures. Hiding the stream or blurring the whole image also lowers the contrast scores.
 - `sequence` covers every RGBA byte, including outside the box. An identical digest means the full sequences matched. Use it as a control on the same device. A difference alone does not establish a regression.
 
+### Check the lip of Hidden Sanctuary and Carmine Returns
+
+A stationary fold near the lip can disappear before it reaches the middle of the drop. After a change to water lighting, foam, or the opening camera, check both stock views on the native adapter.
+
+```sh
+node tests/gallery-native.mjs --check-crest
+node tests/gallery-native.mjs --check-crest --width=384 --height=832
+```
+
+Each command looks up both scenes by title. Use `--list` to verify the selection. The first command captures 960 × 540, the second 384 × 832. The existing motion study reads 36 frames at High detail. It measures both the narrow lip and the upper fall from each readback, including the slant in portrait. There are no extra draws for the second region.
+
+Open the original stills and the adjacent JSON in `.cache/review-crest-desktop` and `.cache/review-crest-phone`. Pass a distinct `--tag` to keep a second run. Compare `picture.crest.roll` and `picture.crest.upper`. Both retain the full sequence hash used by `picture.bands`. A failed check saves both scenes before it exits.
+
+The limits in `tests/crest-motion.mjs` come from matched native NVIDIA captures before (`88d810a49`) and after the 1.17.0 foam repair in #484. Both regions have limits on stationary contrast and the deepest groove. Motion must stay within 80–125% of the earlier value and average brightness within eight levels. A solid patch that pulses can satisfy those two checks. Each frame must also retain at least two levels of horizontal detail, measured as the mean absolute brightness difference between neighboring pixels in each row. The lowest observed value after the fix was 2.85 at the lip of Carmine Returns in portrait.
+
+The check verifies simulation time, camera position, direction, roll and projection. If the camera, content or GPU changes, compare both areas on the same device and inspect the first, middle and last stills before recalibrating. Use `--fall-motion` for other sizes, crops or scene edits. A portrait render cannot verify device performance or flicker safety.
+
 ## A complete pass
 
 The native test uses the project’s existing esbuild installation. List mode needs no graphics device. This example checks that the eight variation pads can be applied to all starting settings.

@@ -176,16 +176,57 @@ export async function checkDroplets(page, browser, bundle) {
     await page.mouse.down()
     await page.mouse.move(box.x + box.width / 2, box.y + 78)
     assert.equal(await read('dropBend'), 11, 'orthogonal movement')
+    const bed = loupe.locator('.glass-bed')
+    assert.equal(await bed.getAttribute('data-manual-hold'), null)
     await page.keyboard.down('Shift')
     await page.mouse.move(box.x + box.width / 2 + 48, box.y + 82)
     await page.keyboard.up('Shift')
     assert.equal(await read('dropBend'), 21, 'fine control')
+    await bend.dispatchEvent('pointercancel', { pointerId: 79, pointerType: 'pen' })
+    assert.equal(await bed.getAttribute('data-manual-hold'), '')
     await page.keyboard.press('Escape')
     await page.mouse.move(box.x + 3, box.y + 130)
     await page.mouse.up()
     assert.equal(await read('dropBend'), 11, 'Escape restores the initial value and ends capture')
     await bend.dblclick({ position: { x: box.width - 12, y: box.height / 2 } })
     assert.equal(await read('dropBend'), 13, 'repeated taps on an arrow continue stepping')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2)
+    const parked = await read('dropBend')
+    assert.ok(parked > 13)
+    await host.evaluate(el => {
+      el.parked = el.settings
+      el.scene = {}
+      el.settings = { ...el.settings, dropBend: 6, routes: { ...el.settings.routes, dropBend: 1 } }
+      el.live = { ...el.settings, dropBend: 55 }
+    })
+    const afterCut = await writes()
+    await host.evaluate(el => { el.live = { ...el.settings, dropBend: 46 } })
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await writes(), afterCut, 'no loupe rollback after changing scene')
+    assert.deepEqual(await host.evaluate(el => [el.parked.dropBend, el.settings.dropBend, el.live.dropBend]), [parked, 6, 46])
+    assert.equal(await bed.getAttribute('data-manual-hold'), null)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 - 12, box.y + box.height / 2)
+    assert.equal(await read('dropBend'), -9, 'a fresh drag starts from the stored bend')
+    await host.evaluate(el => {
+      el.live = undefined
+      el.settings = { ...el.settings, dropBend: -32, routes: el.parked.routes }
+      delete el.parked
+    })
+    // The first movement after an outside edit starts at that new value.
+    await page.mouse.move(box.x + box.width / 2 - 4, box.y + box.height / 2)
+    assert.equal(await read('dropBend'), -22)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('dropBend'), -32)
+    await bend.press('End')
+    await page.keyboard.down('ArrowRight')
+    assert.equal(await bend.getAttribute('data-manual-hold'), null, 'A bounded step holds nothing')
+    await page.keyboard.up('ArrowRight')
     await picker.selectOption('Falls')
     await drag(loupe.locator('[data-joint="dropTaper"] circle'), 0, -24)
     assert.deepEqual(await latest(), { dropTaper: 30 }, 'drag the point on the specimen')

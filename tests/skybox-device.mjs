@@ -19,7 +19,7 @@ export async function checkSkyboxDevice(page) {
     view.signals = []
     view.addEventListener('tune', ({ detail }) => {
       view.writes.push(detail)
-      view.settings = applyPatch(view.settings, detail)
+      view.settings = applyPatch(view.settings, detail, view.held)
     })
     view.addEventListener('map-lfo', ({ detail: { key, bit } }) => {
       const routes = { ...view.settings.routes }
@@ -133,18 +133,61 @@ export async function checkSkyboxDevice(page) {
     await page.mouse.move(x + width * 0.4, y + height * 0.3, { steps: 5 })
     assert.equal(await read('skyRise'), 0.12)
     await page.mouse.up()
+    await host.evaluate(el => { el.settings = { ...el.settings, gravity: 4.2 } })
     await undo.click()
+    assert.equal(await read('gravity'), 4.2, 'panorama Undo leaves unrelated edits in place')
     assert.equal(await read('skyYaw'), 138)
     assert.equal(await read('skyRise'), 0)
+    for (const yaw of [84, 27]) {
+      await page.mouse.move(x + width * .25, y + height * .5)
+      await page.mouse.down()
+      await page.mouse.move(x + width * .4, y + height * .3, { steps: 3 })
+      await page.mouse.up()
+      assert.deepEqual([await read('skyYaw'), await read('skyRise')], [84, .12])
+      assert.ok(await undo.isEnabled())
+      await host.evaluate((el, skyYaw) => { el.scene = {}; el.settings = { ...el.settings, skyYaw } }, yaw)
+      assert.ok(await undo.isDisabled())
+      assert.deepEqual([await read('skyYaw'), await read('skyRise')], [yaw, .12])
+      await host.evaluate(el => { el.scene = {}; el.settings = { ...el.settings, skyYaw: 138, skyRise: 0, gravity: 1.62 } })
+    }
+    // A different control can send a tune while the panorama has capture.
+    // Only moves from the same control belong to a single drag in Undo.
+    const drift = await read('skyDrift')
+    const other = drift === .25 ? .5 : .25
+    await page.mouse.move(x + width * 0.25, y + height * 0.5)
+    await page.mouse.down()
+    await page.mouse.move(x + width * 0.3, y + height * 0.5)
+    await host.evaluate((el, skyDrift) => {
+      el.shadowRoot.querySelector('flow-slider').dispatchEvent(new CustomEvent('tune', {
+        bubbles: true, composed: true, detail: { skyDrift },
+      }))
+    }, other)
+    await page.mouse.move(x + width * 0.4, y + height * 0.5)
+    await page.mouse.up()
+    await undo.click()
+    assert.equal(await read('skyYaw'), 138)
+    assert.equal(await read('skyDrift'), other, 'Undo leaves a second control alone')
+    await host.evaluate((el, skyDrift) => { el.settings = { ...el.settings, skyDrift } }, drift)
+    await page.mouse.move(x + width * 0.25, y + height * 0.5)
+    await page.mouse.down()
+    await page.mouse.move(x + width * 0.35, y + height * 0.5)
+    await host.evaluate(el => { el.settings = { ...el.settings, skyYaw: 27 } })
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('skyYaw'), 27, 'Escape leaves a newer yaw edit alone')
+    await host.evaluate(el => { el.settings = { ...el.settings, skyYaw: 138 } })
     await page.mouse.move(x + width * 0.25, y + height * 0.5)
     await page.mouse.down()
     await page.keyboard.down('Shift')
     await page.mouse.move(x + width * 0.5, y + height * 0.5, { steps: 5 })
     assert.equal(await read('skyYaw'), 129)
     await page.keyboard.up('Shift')
+    await host.evaluate(el => { el.settings = { ...el.settings, skyRise: .2 } })
     await page.keyboard.press('Escape')
     await page.mouse.up()
     assert.equal(await read('skyYaw'), 138)
+    assert.equal(await read('skyRise'), .2, 'cancelling yaw leaves an unrelated horizon edit alone')
+    await host.evaluate(el => { el.settings = { ...el.settings, skyRise: 0 } })
     assert.ok(await undo.isDisabled())
     await plane.press('ArrowUp')
     assert.equal(await read('skyRise'), 0.01)
@@ -279,6 +322,26 @@ export async function checkSkyboxDevice(page) {
     for (const patch of await host.evaluate((el) => el.writes))
       assert.ok(Object.keys(patch).every(k => all.includes(k)), 'Sky edited an unlisted setting ' + Object.keys(patch).join(','))
     assert.ok(await host.evaluate((el) => !el.signals.some(([type]) => type.endsWith('audio'))))
+    // A second hand can keep the wind still while the panorama moves.
+    // Undo restores the old pivot without tuning that stationary dial.
+    await host.evaluate(el => {
+      const target = { key: 'wind', low: -1, home: 0, high: 1, at: 50, curve: 1 }
+      el.held = new Map([['wind', { valueIn: () => .7 }]])
+      el.settings = { ...el.settings, sky: 'Sunlight', backdrop: 'Landscape', skyYaw: 0, wind: 0,
+        octopus: { source: 'skyYaw', targets: [target] } }
+    })
+    await plane.press('ArrowRight')
+    assert.equal(await read('skyYaw'), -1)
+    assert.equal(await read('wind'), 0)
+    assert.notEqual((await read('octopus')).targets[0].at, 50)
+    await host.evaluate(el => { el.held = undefined })
+    await undo.click()
+    assert.equal(await read('skyYaw'), 0)
+    assert.equal((await read('octopus')).targets[0].at, 50)
+    assert.deepEqual(await host.evaluate(el => Object.keys(el.writes.at(-1)).sort()), ['octopus', 'skyYaw'])
+    await plane.press('ArrowRight')
+    await host.evaluate(el => { el.settings = window.model.applyPatch(el.settings, { wind: .32 }) })
+    assert.ok(await undo.isDisabled(), 'a later arm edit supersedes the panorama undo')
     console.log('Skybox gestures, presets, undo, responsive layout, routing, pins and Orrery passed')
   } finally {
     await host.evaluate((el) => el.remove())

@@ -20,6 +20,7 @@ import { activeFields } from './legacy'
 import { readLibrary } from './macro-library'
 import { readMacroLook } from './macro-look'
 import { readFolders } from './control-folders'
+import { readOctopus } from './octopus'
 import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
 import { readWorksSnapshot } from './headworks'
@@ -442,6 +443,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'px24') result[key] = readPattern(value)
     else if (key === 'explorerFolders') result[key] = readFolders(value)
+    else if (key === 'octopus') result[key] = readOctopus(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
     else if(key==='macroLibrary')result[key]=readLibrary(value)
     else if (key === 'macroLook') result[key] = readMacroLook(value)
@@ -520,7 +522,7 @@ export function differsFromPreset(index: number, settings: Settings) {
  * lanes are numbers under the same names, and always stay. */
 export const skipUnused = (key: string, value: unknown) =>
   key === 'settings' && value
-    ? Object.fromEntries(Object.entries(record(value)).filter(([name, setting]) => !isLater(name) || setting !== laterDefaults[name]))
+    ? Object.fromEntries(Object.entries(record(value)).filter(([name, setting]) => !isLater(name) || !same(setting, laterDefaults[name])))
     : value
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
