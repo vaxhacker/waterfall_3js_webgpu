@@ -3,6 +3,7 @@ import { observeSize } from './observe-size'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
+import { EditLinks } from '../sim/edit-links'
 import { channels } from '../sim/modulation'
 import { matchCurrentSky, wrapDegrees } from '../sim/orrery'
 import { placeInSky, turnTo } from '../sim/orrery-plan'
@@ -77,8 +78,10 @@ const causes = ['orrerySeason', 'orreryYear', 'orrerySolar', 'orreryPhaseLock', 
   ...['Mean', 'Period', 'Ecc', 'Inclination', 'Node', 'Peri', 'Radius'].flatMap(name => [`orreryMoon${name}`, `orreryPlanet${name}`])] as (keyof Settings)[]
 type Found = { previous?: SkyEvent, next?: SkyEvent, from: number }
 /** What was done, with the way back. Undo hands the keyboard back `to` a control that stays. */
-type Notice = { text: string, patch: Partial<Settings>, undo: Partial<Settings>, to: string }
+type Notice = { text: string, patch: Partial<Settings>, undo: Partial<Settings>, to: string, scene: object | undefined, links: EditLinks }
 
+const changes = (s: Settings, patch: Partial<Settings> | SkyEdit) =>
+  Object.fromEntries(Object.entries(patch).filter(([key, value]) => s[key as keyof Settings] !== value)) as Partial<Settings>
 const same = (a: unknown, b: unknown) => a === b || typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-5
 const away = (days: number) => days < 1 ? `${(days * 24).toFixed(1)} h` : days < 100 ? `${days.toFixed(2)} d` : `${days.toFixed(0)} d`
 const circle = valueScale(-180, 180, .1), arch = valueScale(-90, 90, .1), days = valueScale(-9999, 9999, 1 / 1440)
@@ -223,8 +226,7 @@ export class OrreryStudio extends SettingsPanel {
     if (!changed.has('settings')) return
     const s = this.settings, before = changed.get('settings')
     // A later edit, preset or scene took over. Going back now would mix the two.
-    const made = Object.entries(this.notice?.patch ?? {}) as [keyof Settings, unknown][]
-    if (made.some(([key, value]) => !same(s[key], value))) this.notice = undefined
+    if (this.notice && !this.matchesNotice(this.notice, true)) this.notice = undefined
     // The banks change with the kind of motion. Stay on the setting if it is there.
     if (before && (before.orreryEnabled !== s.orreryEnabled || before.orreryPhaseLock !== s.orreryPhaseLock) && this.page === 'mechanics') {
       const at = this.chosen && findKey(this.banks, this.chosen)
@@ -233,9 +235,16 @@ export class OrreryStudio extends SettingsPanel {
     }
   }
 
+  private matchesNotice({ scene, patch, links }: Notice, accept = false) {
+    const s = this.settings
+    if (scene !== this.scene || Object.entries(patch).some(([key, value]) => !same(s[key as keyof Settings], value))) return false
+    // Only the authored result knows which arms another hand kept still.
+    if (accept) links.accept(s)
+    return links.matches(s)
+  }
   private apply(patch: Partial<Settings> | SkyEdit, part?: ConsoleControl) {
     if (part && (!part.isConnected || part.scene !== this.scene)) return
-    const s = this.settings, edit = Object.fromEntries(Object.entries(patch).filter(([key, value]) => s[key as Field] !== value)) as Partial<Settings>
+    const s = this.settings, edit = changes(s, patch)
     if (!Object.keys(edit).length || part && !part.record(s, edit)) return
     this.tune(edit)
   }
@@ -275,10 +284,16 @@ export class OrreryStudio extends SettingsPanel {
   }
   private change(patch: Partial<Settings>, to: string, text?: string) {
     const s = this.settings, seconds = this.seconds
-    const undo = Object.fromEntries(Object.keys(patch).map(key => [key, s[key as keyof Settings]])) as Partial<Settings>
-    this.notice = { patch, undo, to, text: text ?? report(skyAt(s, seconds), skyAt({ ...s, ...patch }, seconds)) }
+    const edit = changes(s, patch), links = new EditLinks()
+    const keys = Object.keys(edit) as (keyof Settings)[]
+    const undo = Object.fromEntries(keys.map(key => [key, s[key]])) as Partial<Settings>
+    this.notice = { patch: keys.length ? edit : patch, undo, to, scene: this.scene, links,
+      text: text ?? report(skyAt(s, seconds), skyAt({ ...s, ...patch }, seconds)) }
     this.said = this.notice.text
-    this.apply(patch)
+    if (keys.length) {
+      links.record(s, edit)
+      this.tune(edit)
+    }
   }
   private engage(orbit: boolean) {
     if (orbit === this.orbit) return
@@ -633,8 +648,11 @@ export class OrreryStudio extends SettingsPanel {
       return html`<div class="map"><b>${heading}</b>${this.routing(key as Parameter, heading)}</div>`
     }
     if (notice) return html`<div class="foot notice"><p>${notice.text}</p><button type="button" class="lit" @click=${() => {
+      if (this.notice !== notice) return
       this.notice = undefined
-      this.apply(notice.undo)
+      if (!this.matchesNotice(notice)) return
+      // Include the assignments even when their pivots stayed the same.
+      if (Object.keys(notice.undo).length) this.tune(notice.links.include(notice.undo))
       void this.focusOn(notice.to)
     }}>Undo</button></div>`
     const bank = this.banks[this.bank], entry = bank?.entries?.find(({ key }) => key === this.chosen) ?? bank?.entries?.[0]

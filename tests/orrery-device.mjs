@@ -145,7 +145,7 @@ export async function checkOrrery(page) {
   const size = page.viewportSize()
   await page.setViewportSize({ width: 1200, height: 800 })
   try {
-    for (const check of [checkMotion, checkMovers, checkHand, checkOwnership, checkBankBinding, checkPages, checkReveal, checkDial, checkTouch, checkObservatory, checkClock, checkYearEnd, checkRouting, checkIdle, checkLayouts]) await check(page)
+    for (const check of [checkMotion, checkLinkedUndo, checkMovers, checkHand, checkOwnership, checkBankBinding, checkPages, checkReveal, checkDial, checkTouch, checkObservatory, checkClock, checkYearEnd, checkRouting, checkIdle, checkLayouts]) await check(page)
   } finally {
     await page.evaluate(() => document.getElementById('orrery-test')?.remove())
     await page.setViewportSize(size)
@@ -186,6 +186,44 @@ async function checkMotion(page) {
   // An edit from elsewhere retires the offer to undo.
   await o.set({ orreryEnabled: true })
   assert.equal(await o.button('Undo').count(), 0)
+}
+
+/** A sky preset can move a separate dial and give another arm a new pivot. */
+async function checkLinkedUndo(page) {
+  const octopus = { source: 'orreryLatitude', targets: [
+    { key: 'mist', low: 0, high: 80, at: 75, home: 30, curve: 1 },
+    { key: 'orreryHour', low: -60, high: 100, at: 50, home: 0, curve: 1 },
+  ] }
+  const patch = { octopus, orreryLatitude: 45, orreryHour: 50, mist: 30, orreryTide: 0 }
+  const o = await mount(page, { patch })
+  const before = JSON.parse(await o.settings())
+  await o.preset('Totality')
+  const applied = await o.read('octopus')
+  assert.equal(await o.read('mist'), 20)
+  assert.deepEqual(applied.targets[1], { ...octopus.targets[1], home: 73 })
+  // The preset lists Tide but did not change it. Keep a later edit to it.
+  await o.set({ orreryTide: .11 })
+  await o.button('Undo').click()
+  const [edit, undo] = await o.writes()
+  assert.equal(edit.mist, undefined)
+  assert.equal(undo.mist, 30)
+  assert.deepEqual(undo.octopus, octopus)
+  assert.deepEqual(JSON.parse(await o.settings()), { ...before, orreryTide: .11 })
+
+  await o.preset('Totality')
+  await o.set({ octopus: { ...applied, targets: [applied.targets[0], { ...applied.targets[1], high: 105 }] } })
+  assert.equal(await o.button('Undo').count(), 0, 'a newer arm assignment retires the offer')
+
+  // A different editor can write before Lit has removed the old button.
+  const late = await mount(page, { patch })
+  await late.preset('Totality')
+  await late.writes()
+  await late.host.evaluate(el => {
+    el.settings = { ...el.settings, mist: 67 }
+    el.shadowRoot.querySelector('.notice button').click()
+  })
+  assert.deepEqual(await late.writes(), [])
+  assert.equal(await late.read('mist'), 67)
 }
 
 /** A number stands still where its body is set. The line below it names what
