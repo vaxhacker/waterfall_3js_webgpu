@@ -446,11 +446,14 @@ export class TourEditor extends LitElement {
     // The one that is set already is no edit.
     if (!sameTour(tour, this.draft)) this.revise(tour)
   }
-  private introduce({ detail }: CustomEvent<Intro | null>) {
-    const tour = withIntro(this.draft, detail ?? undefined)
+  private introduce({ type, detail }: CustomEvent<Intro | null>) {
+    const toggle = type === 'intro-toggle'
+    const muted = toggle ? !!this.draft.intro : !!this.draft.mutedIntro
+    const tour = withIntro(this.draft, detail ?? undefined, muted)
     if (sameTour(tour, this.draft)) return
     // Typing is one step until the field is left, as for the name.
-    if (detail?.text !== this.draft.intro?.text) this.begin()
+    const title = this.draft.intro ?? this.draft.mutedIntro
+    if (!toggle && detail?.text !== title?.text) this.begin()
     this.revise(tour)
   }
   private replace(tour: Tour, opened = false) {
@@ -916,7 +919,8 @@ export class TourEditor extends LitElement {
         </label>
       </div>
       <div class="ends">
-        <tour-intro .tour=${draft} @intro-change=${this.introduce} @intro-typed=${() => this.finish()}></tour-intro>
+        <tour-intro .tour=${draft} @intro-change=${this.introduce} @intro-toggle=${this.introduce}
+          @intro-typed=${() => this.finish()}></tour-intro>
         <follow-action class=${draft.after ? 'long' : ''} .tour=${draft} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}></follow-action>
       </div>
       ${cache(this.json === null ? html`

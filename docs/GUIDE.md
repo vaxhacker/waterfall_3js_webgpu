@@ -318,7 +318,7 @@ Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Edi
 
 1. Select **New** and give your tour a name. The first cue starts with the current preset. Add a **+ Scene** for each additional stop, then select the scene name to open the same scene library used on the main screen. **Use in cue** replaces that scene in the draft. Escape returns without changes. Use the arrows to reorder cues and × to remove one.
 2. **+ Current settings** adds a snapshot of your tuned scene, including lens settings, interface theme and LFO routes. Each cue starts with a fresh camera frame and physics state. Resolution, HDR and quality follow the playback device.
-3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. **Intro text** is the [title](#open-a-tour-with-a-title) that shows at the start. **Follow action** sets what comes after the last scene.
+3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. **Lead-in** sets an optional [opening title](#open-a-tour-with-a-title). **Follow action** sets what comes after the last scene.
 4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON → Download JSON** writes a portable file. On a different device use **Edit tour → JSON → Open JSON** and select that file. It opens a draft. Choose **Save** to keep it on that device. For text transfer, **Copy JSON**, paste into the text area and choose **Import tour**. A named scene cue uses the local catalog entry. A **Current settings** cue in browser storage keeps your changes relative to the named scene. An update to the underlying preset can change inherited settings. For a permanent record of custom settings, download the JSON file. Older full browser snapshots stay intact until you replace them.
 
 ![A timeline of proportional holds with striped outgoing transitions](studio/timeline-25.png)
@@ -344,8 +344,9 @@ A tour can show a title once, when its first scene has arrived. Later stops and 
 
 | To | Do this in the Tour Editor |
 | --- | --- |
-| Set the title | Type it into **Intro text**. Leave it empty for none |
-| Change the look | Click the name of the style beside it, then pick one of eight. Point at one to see it arrive |
+| Set the title | Type in the empty **Intro text** field or switch **Lead-in** on to start with the tour name |
+| Skip the title | Switch **Lead-in** off. The words and style stay in the tour, including shared copies. Clear the field to remove them |
+| Change the look | Open **Style** and pick one of eight. Point at one to see it arrive |
 | Move it | **Position**. Every style has a place it was designed for |
 | Change how large it is, or how long it stays | **Size** and **Time** |
 | See it over the scene | **Show now**. The windows step aside until it is gone, or until you press anywhere or **Escape** |
@@ -366,7 +367,7 @@ A tour can show a title once, when its first scene has arrived. Later stops and 
 - [ON AIR](TWITCH.md) shows it to your viewers, with **Scene only** and with **With the UI**. Photos, videos and replays have none.
 - With the toolbars visible, titles keep clear of them. If your system asks for less motion, titles only fade.
 
-In a tour file it is one field. Only the text is needed, and a value that this version does not know falls back.
+In a tour file, `intro` holds the title. Switching it off moves the same details to `mutedIntro`. Only the text is required.
 
 ```json
 "intro": { "text": "From Dusk to Dark", "style": "film", "place": "Bottom", "size": "Medium", "hold": 8 }

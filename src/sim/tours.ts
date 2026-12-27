@@ -39,6 +39,8 @@ export interface Tour {
   /** Its title, if someone wrote one. The built-in tours have none, by the
    * owner's wish. Versions that do not know this open the tour without one. */
   intro?: Intro | undefined
+  /** Keep a switched-off title out of playback, including in older players. */
+  mutedIntro?: Intro | undefined
   /** Picture fades over the first and last holds. Audio and exit timing stay unchanged. */
   fadeIn?: number
   fadeOut?: number
@@ -59,7 +61,9 @@ export type FollowAction = (typeof followActions)[number]
 export const followAction = ({ loop, after }: Follow): FollowAction =>
   after ? 'Random' : loop ? 'Loop' : 'Stop'
 export const withFollow = ({ after: old, ...tour }: Tour, { loop, after }: Follow): Tour => ({ ...tour, loop, ...(after && { after }) })
-export const withIntro = ({ intro: old, cues, ...tour }: Tour, intro: Intro | undefined): Tour => ({ ...tour, ...(intro && { intro }), cues })
+export function withIntro({ intro: old, mutedIntro: mutedOld, cues, ...tour }: Tour, intro: Intro | undefined, muted = false): Tour {
+  return { ...tour, ...(intro && (muted ? { mutedIntro: intro } : { intro })), cues }
+}
 /** A tour as it is saved or sent. */
 export const plainTour = ({ shared, ...tour }: Tour): Tour => tour
 export const maxAccentWindow = 5
@@ -941,14 +945,20 @@ function validateTour(data: unknown, compact = false): Tour {
     }
     return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch, c.scene), false) : stop
   })
-  const intro = 'intro' in data ? readIntro(data.intro) : undefined
-  return { name: data.name.trim(), ...readFollow(data), ...readFades(data), ...(intro && { intro }), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
+  return { name: data.name.trim(), ...readFollow(data), ...readFades(data), ...readTitle(data), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
+}
+
+function readTitle(data: object) {
+  const intro = 'intro' in data && readIntro(data.intro)
+  if (intro) return { intro }
+  const mutedIntro = 'mutedIntro' in data && readIntro(data.mutedIntro)
+  return mutedIntro ? { mutedIntro } : {}
 }
 // Compare the normalized player form. The authoring objects and a
 // round-tripped copy can have different property insertion order.
 export function sameTour(a: Tour, b: Tour) {
   if (a === b) return true
-  const frame = (tour: Tour) => JSON.stringify([readFollow(tour), readIntro(tour.intro), readFades(tour)])
+  const frame = (tour: Tour) => JSON.stringify([readFollow(tour), readTitle(tour), readFades(tour)])
   if (a.name !== b.name || a.cues.length !== b.cues.length || frame(a) !== frame(b)) return false
   if (a.cues === b.cues && !!a.openMacros === !!b.openMacros) return true
   if (!!a.openMacros !== !!b.openMacros) return false
@@ -962,7 +972,7 @@ export function sameTour(a: Tour, b: Tour) {
 }
 
 /** The same tour, whatever its title and follow action. */
-export const sameStops = (a: Tour, b: Tour) => sameTour(withIntro(withFollow(a, b), b.intro), b)
+export const sameStops = (a: Tour, b: Tour) => sameTour(withIntro(withFollow(a, b), undefined), withIntro(b, undefined))
 
 // Taking a stop apart would build all of its settings.
 const withoutSettings = (stop: Cue) =>

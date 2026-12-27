@@ -7,7 +7,7 @@
   min-width: 0;
   font-size: var(--ui-label);
 }
-.text { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; }
+.text { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
 input, select {
   width: 100%;
   min-width: 0;
@@ -32,6 +32,20 @@ button {
   color: var(--desk-field-ink, inherit);
   background: var(--desk-control, #ffffff12);
   box-shadow: var(--raised, none);
+}
+[role=switch] { flex: none; padding-inline: 8px; }
+[role=switch] span {
+  width: 3.2em;
+  padding-block: 3px;
+  box-shadow: var(--sunken, none);
+  background: #24313e;
+  color: #e1e8ec;
+  text-transform: uppercase;
+  font: bold 11px/1.2 var(--code, monospace);
+}
+[aria-checked=true] span {
+  background: var(--aqua);
+  color: var(--ui-on-accent);
 }
 @media (hover: hover) {
   button:enabled:hover { color: white; background: var(--selection, #ffffff24); }
@@ -67,4 +81,8 @@ choice-list {
   .fields { flex-wrap: wrap; }
   .fields label { flex-direction: column; align-items: stretch; gap: 3px; }
   .fields label:first-child { flex-basis: 100%; }
+}
+@container intro (width < 335px) {
+  .preview { padding-inline: 6px; }
+  .preview svg { display: none; }
 }

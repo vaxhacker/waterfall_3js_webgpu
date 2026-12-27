@@ -48,15 +48,31 @@ test('a title is saved with its tour and travels in links, files and packs', asy
     'added pack': tour => m.tourShelf(m.addTours(null, [tour]).text).tours[0],
   }
   const [builtIn] = m.tours, copy = { ...m.withIntro(builtIn, intro), name: 'My copy' }
-  for (const [way, there] of Object.entries(ways)) for (const tour of [titled, copy, m.withIntro(copy, { ...intro, text: 'Mine' }), { ...titled, loop: false, after: {} }]) {
+  for (const [way, there] of Object.entries(ways)) for (const tour of [titled, copy, m.withIntro(copy, intro, true), m.withIntro(copy, { ...intro, text: 'Mine' }), { ...titled, loop: false, after: {} }]) {
     const read = await there(tour)
     assert.deepEqual(read.intro, tour.intro, way)
+    assert.deepEqual(read.mutedIntro, tour.mutedIntro, way)
     assert.ok(m.sameTour(read, tour), way)
   }
   // A built-in tour keeps its short link, and one with a title gets a full one.
   assert.match(await m.tourURL(builtIn, site), /#t=/)
   assert.match(await m.tourURL(m.withIntro(builtIn, intro), site), /#tour=/)
   assert.deepEqual((await byLink(m.withIntro(builtIn, intro))).intro, intro)
+})
+
+test('a switched-off lead-in keeps its style out of the field older players show', async () => {
+  const off = m.withIntro(titled, intro, true)
+  assert.equal('intro' in off, false)
+  assert.ok(!m.sameTour(off, titled) && !m.sameTour(off, plain))
+  assert.ok(m.sameStops(off, plain) && m.sameStops(titled, off))
+  assert.deepEqual(m.withIntro(off, off.mutedIntro), titled)
+  assert.deepEqual(m.withIntro(off, undefined), plain)
+  assert.deepEqual(m.readTourEntry({ ...off, mutedIntro: { text: '  ' } }), plain)
+  assert.deepEqual(m.readTourEntry({ ...off, intro }), titled, 'only one title, even in an edited file')
+  const copy = m.withIntro(m.tours[0], intro, true)
+  const linked = await byLink(copy)
+  assert.equal('intro' in linked, false)
+  assert.deepEqual(linked.mutedIntro, intro, 'a saved edit survives a built-in name')
 })
 
 test('another title makes an edited tour, but still the same one in the list', () => {
@@ -309,7 +325,7 @@ test('a title arrives, rests, leaves by itself and is gone', () => {
 test('LEGEND is no app any more, and what was kept for it opens nothing', async () => {
   assert.ok(!('legend' in m.appDirectory))
   assert.deepEqual([...m.savedApps('["legend","lfo"]')], ['lfo'])
-  for (const words of ['title', 'intro text']) assert.ok(m.findApps(words).ids.includes('timeline'), words)
+  for (const words of ['title', 'intro text', 'lead-in', 'lead in text']) assert.ok(m.findApps(words).ids.includes('timeline'), words)
   const host = { apps: new Set(), setApp() { assert.fail('nothing opens') } }, use = (name, args) => m.runTool(m.agentTools.find(tool => tool.name === name), host, args)
   assert.match((await use('set_app', { id: 'legend', open: true })).error, /no app/)
   assert.ok(!JSON.stringify(await use('find_apps', { query: 'legend' })).includes('"legend"'))
