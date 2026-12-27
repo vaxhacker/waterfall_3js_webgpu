@@ -324,6 +324,7 @@ struct Globals {
   previousWater:mat4x4f,
   paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
   transport:vec4f, // volumetric sunlight, falling veil, focus rays, mirror scale
+  cinemaSurface:vec4f, // rock scan strength, reserved
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 struct SprayDepth {

@@ -28,6 +28,7 @@ import type { LaunchStatus } from './ui/launch'
 import './ui/replay'
 import type { InstantReplay } from './ui/replay'
 import './ui/benchmark'
+import type { cinematicShots } from './sim/cinematic-shots'
 import type { ScorePanel } from './ui/benchmark'
 import { Vector3 } from 'three'
 import './ui/photo'
@@ -3758,6 +3759,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       @visit-scene=${this.visitScene}
       @glide-settings=${(e: CustomEvent<GlideEdit>) => this.startGlide(e.detail.glides, e.detail.now)}
       @stop-glides=${(e: CustomEvent<string[] | undefined>) => this.glides.stop(e.detail ?? undefined)}
+      @open-cinematic=${() => this.score.openCinematic()}
       @edit-mix-side=${this.editMixerSide}
       @open-instrument=${(e: CustomEvent<InstrumentId>) => {
         const bank = this.mixerBank(e)
@@ -3874,6 +3876,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
         .concealed=${this.hiddenUI || this.presenting || !!this.popup}
         .replaying=${this.replay?.armed ?? false}
         .lab=${lab}
+        @tune=${this.change}
+        @cinematic-shot=${({ detail: shot }: CustomEvent<typeof cinematicShots[number]>) => {
+          const index = presets.findIndex(p => p.name === shot.scene)
+          if (index < 0 || lab.recordSize) return
+          this.load(index)
+          this.change(new CustomEvent('tune', { detail: shot.patch }))
+        }}
         @begin-score=${() => {
           if (lab.crossfader) {
             // Suspend the mix while retaining its cancel snapshot and tray state.

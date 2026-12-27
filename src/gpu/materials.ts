@@ -259,7 +259,7 @@ export class MaterialStream {
         this.surfaceView = texture.createView()
         this.rockSurface = texture
         texture = undefined
-        this.surfaceStatus = choice.surface + ' ready.'
+        this.surfaceStatus = choice.surface + ' ready. ' + (side / 1024) + 'K loaded.'
       } catch (error) {
         if (this.stopped || choice !== this.choice) continue
         this.surfaceStatus = 'Texture unavailable. Using original rock.'

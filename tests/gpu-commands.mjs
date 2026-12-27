@@ -21,6 +21,7 @@ const { outputFiles } = await build({
       'gpu/reconstruction',
       'sim/device-budget',
       'sim/geometry-detail',
+      'sim/cinematic-shots',
       'gpu/scan-detail',
       'gpu/placed-rocks',
       'sim/scene-size',

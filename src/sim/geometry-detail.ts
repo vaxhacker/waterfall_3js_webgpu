@@ -19,6 +19,8 @@ export interface GeometryOptions {
   micro: number
   adaptive: boolean
   cinematic?: Cinematic | undefined
+  remembered?: Cinematic | undefined
+  autoEnabled?: boolean | undefined
 }
 
 export const standardGeometry: GeometryOptions = { enabled: false, detail: 75, micro: 75, adaptive: true }
@@ -29,22 +31,35 @@ const percent = (n: unknown, fallback: number) =>
 export function loadGeometry(): GeometryOptions {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
-    const c = saved?.cinematic
+    const c = saved?.cinematic ?? saved?.remembered
     if (saved && typeof saved === 'object') return {
       enabled: saved.enabled === true,
       detail: percent(saved.detail, standardGeometry.detail),
       micro: percent(saved.micro, standardGeometry.micro),
       adaptive: saved.adaptive !== false,
-      ...c && typeof c === 'object' && !Array.isArray(c) && { cinematic: {
-        surface: geology.includes(c.surface) ? c.surface : 'Original',
-        resolution: c.resolution === 4096 ? 4096 : 2048,
-        displacement: percent(c.displacement, cinematicDefaults.displacement),
-        vegetation: percent(c.vegetation, cinematicDefaults.vegetation),
-        denseWater: c.denseWater === true,
-      } },
+      ...c && typeof c === 'object' && !Array.isArray(c) && {
+        ...saved.cinematic && saved.autoEnabled === true && { autoEnabled: true },
+        [saved.cinematic ? 'cinematic' : 'remembered']: {
+          surface: geology.includes(c.surface) ? c.surface : 'Original',
+          resolution: c.resolution === 4096 ? 4096 : 2048,
+          displacement: percent(c.displacement, cinematicDefaults.displacement),
+          vegetation: percent(c.vegetation, cinematicDefaults.vegetation),
+          denseWater: c.denseWater === true,
+        },
+      },
     }
   } catch { /* Storage can be unavailable offline. */ }
   return { ...standardGeometry }
+}
+
+/** Preserve the previous geometry switch and the last scan controls independently. */
+export function toggleCinematic(value: GeometryOptions, on: boolean): GeometryOptions {
+  const { cinematic, remembered, autoEnabled, ...base } = value
+  if (on) return {
+    ...base, enabled: true, cinematic: cinematic ?? remembered ?? cinematicDefaults,
+    ...(!base.enabled || autoEnabled) && { autoEnabled: true },
+  }
+  return { ...base, enabled: base.enabled && !autoEnabled, remembered: cinematic ?? remembered }
 }
 
 export function saveGeometry(value: GeometryOptions) {
@@ -88,12 +103,15 @@ export class GeometryBudget {
       this.streak = 0
     }
   }
-  scale(fixed = false): GeometryScale {
+  get reduced() {
+    return this.options.enabled && this.options.adaptive && this.pressure > 0
+  }
+  scale(fixed = false, before = false): GeometryScale {
     const { enabled, adaptive, detail, micro, cinematic } = this.options
-    if (!enabled) return originalScale
+    if (!enabled || (before && this.options.autoEnabled)) return originalScale
     const share = fixed || !adaptive ? 1 : 1 - .18 * this.pressure
     const scale: GeometryScale = { projected: (.5 + 1.5 * detail / 100) * share, micro: micro / 100 * share }
-    if (cinematic) scale.cinematic = {
+    if (cinematic && !before) scale.cinematic = {
       displacement: cinematic.displacement / 100,
       vegetation: cinematic.vegetation / 100 * share,
       denseWater: cinematic.denseWater && share >= .8,

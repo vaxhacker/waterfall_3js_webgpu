@@ -1,3 +1,4 @@
+import { emit } from './events'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -123,6 +124,8 @@ export class TextureStudio extends InstrumentPanel {
           </div>
           <preset-picker instant compact subject="Texture" .settings=${s} .recipes=${texturePrograms}></preset-picker>
           ${materialStrip(live)}
+          <button class="cinematic" type="button" title="Open Cinematic in Performance"
+            @click=${() => emit(this, 'open-cinematic', undefined)}>Cinematic ↗</button>
         </header>
         <figure class="surface">
           <figcaption>Surface <span>↔ Scale ${live.textureScale.toFixed(2)}× &nbsp; ↕ Relief ${live.relief.toFixed(2)}×</span></figcaption>

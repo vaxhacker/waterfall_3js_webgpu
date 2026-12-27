@@ -281,3 +281,14 @@ output {
   figcaption { font: 700 11px/14px var(--desk-font); text-transform: none; }
   .dial, .mode .dial { --knob: 40px; }
 }
+.cinematic {
+  background: #111921;
+  border: 1px solid #43505a;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font: 600 12px/1.25 system-ui, sans-serif;
+  color: var(--aqua);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cinematic:hover { border-color: currentColor; }

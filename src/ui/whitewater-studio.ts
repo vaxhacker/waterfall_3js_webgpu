@@ -1,3 +1,4 @@
+import { emit } from './events'
 import { html, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { DesignTransit } from '../sim/designer-flow'
@@ -157,7 +158,10 @@ export class WhitewaterStudio extends SettingsPanel {
       <maker-mark byline=${ownedByline}></maker-mark>
     </div>
     <div class="strip" role="group" aria-label=${`Mapping and pin for ${name}`}>
-      <strong>${name}</strong>${this.routing(this.chosen, name)}</div>`
+      <strong>${name}</strong>
+      <button class="cinematic" type="button" title="Open Cinematic in Performance"
+        @click=${() => emit(this, 'open-cinematic', undefined)}>Cinematic ↗</button>
+      ${this.routing(this.chosen, name)}</div>`
   }
 }
 customElements.define('whitewater-studio', WhitewaterStudio)

@@ -564,6 +564,7 @@ export class Renderer {
   private readonly banks = [new BankView(false), new BankView(true)]
   /** What a window needs to look at this frame from another place. */
   private latest: Omit<WindowFrame, 'globals'> | undefined
+  get sheetSize() { return this.latest?.mesh }
   private counts: number[]
   private hemp: LandscapeData['hemp']
   private bamboo: ReturnType<typeof bambooRun>
@@ -2106,7 +2107,7 @@ export class Renderer {
     const geometry = this.miniature ? originalScale : this.assets.geometryScale
     const cinema = geometry.cinematic
     const stream = streamedMaps(this.maps)
-    const surface = cinema && stream?.surfaceView
+    const surface = cinema && s.rockScan > 0 ? stream?.surfaceView : undefined
     stream?.request(s)
     const atlas = stream?.view ?? this.view(this.maps)
     const galaxy = stream?.galaxyView ?? this.view(this.noise)
@@ -2878,7 +2879,8 @@ export class Renderer {
         `${this.area} ${s.basin} ${q} ${rays} ${this.rayScale} ${focused} ${rt.mirror.width} ${rt.mirror.height} ` +
         `${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
       real.push(...(priorReflection ?? [...camera.vp.elements, 0, 1]), survey, film?.plan.bounces ?? 1,
-        +(misty && rays >= 2 && s.shadows), +!fog, +focused, this.rayScale)
+        +(misty && rays >= 2 && s.shadows), +!fog, +focused, this.rayScale,
+        surface ? s.rockScan / 100 : 0, 0, 0, 0)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)

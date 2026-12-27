@@ -35,6 +35,20 @@ test('device detail survives a reload and pressure changes only the live scale',
     const cinema = { ...options, cinematic: m.cinematicDefaults }
     assert.ok(m.saveGeometry(cinema))
     assert.deepEqual(m.loadGeometry(), cinema)
+    for (const enabled of [true, false]) {
+      const old = { ...options, enabled }
+      const on = m.toggleCinematic(old, true)
+      on.cinematic = { ...on.cinematic, displacement: 33, surface: 'Red cliff', resolution: 2048 }
+      budget.configure(on)
+      assert.deepEqual(budget.scale(false, true), new m.GeometryBudget(old).scale())
+      assert.ok(budget.scale().cinematic)
+      m.saveGeometry(on)
+      const off = m.toggleCinematic(m.loadGeometry(), false)
+      assert.equal(off.enabled, enabled)
+      assert.equal(off.cinematic, undefined)
+      m.saveGeometry(off)
+      assert.deepEqual(m.toggleCinematic(m.loadGeometry(), true), on)
+    }
     data = JSON.stringify({ ...options, cinematic: { surface: 'unknown', resolution: 8192, vegetation: -1, displacement: 120 } })
     assert.deepEqual(m.loadGeometry().cinematic, {
       surface: 'Original', resolution: 2048, vegetation: 0, displacement: 100, denseWater: false,
@@ -173,10 +187,15 @@ test('Cinematic respects sheet ceilings, fixed capture and adaptive load', () =>
   }
   for (let i = 0; i < 8; i++) budget.sample(10, 60, 0)
   assert.equal(grid(false), 304)
+  assert.ok(budget.reduced)
+  assert.equal(budget.scale(false, true).cinematic, undefined)
   assert.equal(grid(true), 456)
   assert.equal(budget.scale().cinematic.rocks, false)
   assert.ok(budget.scale().cinematic.vegetation < budget.scale(true).cinematic.vegetation)
   assert.equal(budget.scale().cinematic.displacement, .7)
+  for (let i = 0; i < 20; i++) budget.sample(60, 60, 0)
+  assert.equal(budget.reduced, false)
+  assert.equal(grid(false), 456)
 })
 
 test('Cinematic refines foreground plants twice and selects nearby outcrops within separate budgets', () => {
@@ -199,5 +218,21 @@ test('Cinematic refines foreground plants twice and selects nearby outcrops with
     gpu.indices.destroy()
     gpu.vertices.destroy()
     assert.equal(device.log.live, 0)
+  }
+})
+
+test('showcase edits and rock scan strength round-trip without changing the gallery', () => {
+  for (const { scene, patch } of m.cinematicShots) {
+    const index = m.presets.findIndex(p => p.name === scene)
+    assert.ok(index >= 0, scene)
+    const base = m.preset(index)
+    for (const rockScan of [0, 42, 100]) {
+      const s = m.validateSettings({ ...base, ...patch, rockScan })
+      const save = m.presetPatch(index, s)
+      const restored = m.restorePatch(index, save, () => Error('Invalid showcase'))
+      assert.equal(restored.rockScan, rockScan)
+      for (const key of Object.keys(patch)) assert.equal(restored[key], s[key], key)
+    }
+    assert.equal(m.preset(index).rockScan, 100)
   }
 })
