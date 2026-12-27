@@ -402,7 +402,7 @@ test('Cinematic scans are native 4K and only the current choice owns a texture',
   assert.equal(device.log.live, 0)
 })
 
-test('rock scan strength and the reflection budget reach separate GPU fields', async t => {
+test('rock scan, reflection, sun columns and video controls reach separate GPU fields', async t => {
   pictures(t, [1536, 1536])
   const device = deviceForAudit()
   device.queue.onSubmittedWorkDone = async () => {}
@@ -418,15 +418,19 @@ test('rock scan strength and the reflection budget reach separate GPU fields', a
   rig.update(output.width / output.height, s.fov, 0, s)
   const renderer = new m.Renderer(device, output.format, maps, s)
   sim.terrain = renderer.terrain
-  const draw = (strength, focus, scale, expected) => {
+  const draw = (strength, focus, scale, expected, sunColumns = 0, bashPlane = 0) => {
     device.log.uniforms.length = 0
     renderer.focusRays = focus
     renderer.rayScale = scale
-    renderer.render(output, rig, sim, { ...s, rockScan: strength }, 0)
+    renderer.render(output, rig, sim, { ...s, rockScan: strength, sunColumns, elevation: 48, sunlight: 1, bashPlane }, 0)
     const main = device.log.uniforms.find(u => u.length === globalsLength && !readGlobal(u, 'detail')[2])
     assert.deepEqual(readGlobal(main, 'transport').slice(2), [Number(focus), Math.fround(scale)])
     assert.equal(readGlobal(main, 'cinemaSurface')[0], Math.fround(expected / 100))
     assert.equal(readGlobal(main, 'geometry')[3] > 0, expected > 0)
+    assert.equal(readGlobal(main, 'dataBus')[2], bashPlane)
+    const light = readGlobal(main, 'cinemaSurface')[1]
+    assert.equal(light > 0, sunColumns > 0)
+    return light
   }
   try {
     draw(100, true, .75, 0)
@@ -439,6 +443,9 @@ test('rock scan strength and the reflection budget reach separate GPU fields', a
       draw(strength, false, 1, strength)
       draw(strength, true, .6, strength)
     }
+    const half = draw(42, true, .6, 42, 50, 5)
+    assert.equal(draw(42, false, 1, 42, 100, 0), 2 * half)
+    draw(0, true, .6, 0, 0, 7)
     renderer.geometryScale = m.originalScale
     draw(100, true, .75, 0)
   } finally {
