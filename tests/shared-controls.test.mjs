@@ -10,14 +10,26 @@ const { outputFiles } = await build({
       export { videoPreview } from './src/ui/video-preview'
       export { tabIndexFor } from './src/ui/tab-keys'
       export { channelStatus, outputPath } from './src/ui/channel-status'
+      export { SoundAxis } from './src/ui/sound-axis'
       export { defaults } from './src/sim/settings'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
   loader: { '.bin': 'empty', '.webp': 'empty' },
 })
-const { observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, defaults } =
+const { observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, SoundAxis, defaults } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+test('a second sound editor can take an axis before or during a drag', () => {
+  const axis = new SoundAxis(12)
+  assert.equal(axis.move(12, 22), 22)
+  assert.equal(axis.cancel(22), 22)
+  assert.equal(axis.move(14, 22), 14)
+  assert.equal(axis.cancel(14), 22)
+  assert.equal(axis.cancel(30), 30)
+  assert.equal(axis.move(15, 30), 15)
+  assert.equal(axis.cancel(15), 30)
+})
 
 function windowHost() {
   return {
@@ -110,7 +122,7 @@ test('a strip reports the first silent stage but distinguishes dry mute from mut
   assert.equal(channelStatus(s, true, 'Choir'), 'Dry and sends off')
   s.audioMixChoirTapeB = -12
   assert.equal(channelStatus(s, true, 'Choir'), '')
-  assert.deepEqual(outputPath(s, 'Choir'), { blocked: '', path: 'Dry off · via B' })
+  assert.deepEqual(outputPath(s, 'Choir'), { blocked: '', via: 'B', path: 'Dry off · via B' })
   s.audioMixChoirDry = 0
   assert.equal(channelStatus(s, true, 'Choir'), '')
 })

@@ -1,5 +1,6 @@
 import { html, svg } from 'lit'
 import type { Settings } from '../sim/settings'
+import { SoundAxis } from './sound-axis'
 import { ScenePart } from './scene-part'
 import { songPerches } from '../sim/aviary'
 import { emit } from './events'
@@ -37,7 +38,7 @@ function songbird(left: boolean) {
 }
 const pair = [songbird(true), songbird(false)]
 
-type Drag = { id: number; x: number; y: number; pan: number; spread: number; rail: DOMRect; moved: boolean }
+type Drag = { id: number; x: number; y: number; pan: SoundAxis; spread: SoundAxis; rail: DOMRect; moved: boolean }
 const clamp = (value: number, min = 0) => Math.max(min, Math.min(100, Math.round(value)))
 
 export class AviaryPair extends ScenePart {
@@ -79,12 +80,12 @@ export class AviaryPair extends ScenePart {
     if (!e.isPrimary || e.button !== 0 || this.drag) return
     const target = e.currentTarget as HTMLElement
     const rail = target.querySelector('.rail')
-    if (!rail) return
+    if (!rail?.clientWidth) return
     e.preventDefault()
     target.focus({ preventScroll: true })
     this.gestures.capture(e, () => this.finish())
     this.drag = {
-      id: e.pointerId, x: e.clientX, y: e.clientY, pan: this.writtenPan, spread: this.writtenSpread,
+      id: e.pointerId, x: e.clientX, y: e.clientY, pan: new SoundAxis(this.writtenPan), spread: new SoundAxis(this.writtenSpread),
       rail: rail.getBoundingClientRect(), moved: false,
     }
     window.addEventListener('blur', this.cancel)
@@ -95,7 +96,10 @@ export class AviaryPair extends ScenePart {
     const dx = e.clientX - d.x, dy = d.y - e.clientY
     if (!d.moved && Math.hypot(dx, dy) < 3) return
     d.moved = true
-    this.setPair(clamp(d.pan + dx * 200 / d.rail.width, -100), clamp(d.spread + dy), e)
+    this.setPair(
+      d.pan.move(clamp(d.pan.start + dx * 200 / d.rail.width, -100), this.writtenPan),
+      d.spread.move(clamp(d.spread.start + dy), this.writtenSpread), e,
+    )
   }
   private end(e: PointerEvent) {
     const d = this.drag
@@ -114,8 +118,9 @@ export class AviaryPair extends ScenePart {
     delete this.drag
     window.removeEventListener('blur', this.cancel)
   }
-  private readonly cancel = () => {
-    if (this.drag) this.setPair(this.drag.pan, this.drag.spread)
+  private readonly cancel = (event?: Event) => {
+    if (event instanceof PointerEvent && event.pointerId !== this.drag?.id) return
+    if (this.drag) this.setPair(this.drag.pan.cancel(this.writtenPan), this.drag.spread.cancel(this.writtenSpread))
     this.finish()
   }
   private key(e: KeyboardEvent) {

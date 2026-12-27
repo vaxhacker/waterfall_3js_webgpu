@@ -4,7 +4,7 @@ import { nextCollision, tekherStep } from '../sim/tekher-pattern'
 import type { VoiceReading } from '../sim/voice'
 import { foundation } from './foundation'
 import styles from './styles/tekher-monitor.css'
-import { VisibleMeter } from './visible-meter'
+import { peakDb, VisibleMeter } from './visible-meter'
 
 const historyHint = 'The strip shows 32 shared sixteenths. An outline is a future candidate. A slash marks a skip. Filled bars count strikes. Preview simulates a gate pass.'
 const peakHint = 'Peak of either ear at the source, before mixer mute, solo, fader and effects.'
@@ -38,7 +38,7 @@ class TekherMonitor extends LitElement {
     const next = nextCollision(s, live ? step + 1 : 1)
     this.step = step
     const level = reading?.level ?? 0
-    const db = Math.max(-60, 20 * Math.log10(level))
+    const db = Math.min(0, peakDb(level))
     const marks = Array.from({ length: 32 }, (_, i) => {
       const k = from + i
       const recent = live && k <= step

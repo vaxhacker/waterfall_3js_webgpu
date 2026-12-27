@@ -39,6 +39,7 @@ export async function checkDrawnSliders(page) {
   const viewport = page.viewportSize()
   await page.setViewportSize({ width: 1200, height: 900 })
   try {
+    await checkEditorFrames(page)
     await checkFingers(page)
     await checkHeld(page)
     await checkEscape(page)
@@ -47,6 +48,64 @@ export async function checkDrawnSliders(page) {
     await page.setViewportSize(viewport)
   }
   console.log('Drawn sliders under a finger, under automation and with Escape passed')
+}
+
+async function checkEditorFrames(page) {
+  const mood = await mount(page, 'puremoods', { audioMood: 1 })
+  for (const standalone of [true, false]) {
+    await mood.evaluate((view, standalone) => { view.standalone = standalone }, standalone)
+    const playing = standalone ? 4 : 6
+    await automate(page, mood, { audioMood: playing })
+    const values = await mood.locator('puremoods-studio').evaluate(panel => {
+      const dial = panel.shadowRoot.querySelector('mood-dial')
+      return [panel.settings.audioMood, panel.live?.audioMood, dial.value, dial.live]
+    })
+    assert.deepEqual(values, [1, playing, 1, playing], 'PUREMOODS edits the written stop and lights the live stop')
+  }
+
+  const clock = await mount(page, 'orbita', { audioTempo: 90, routes: { audioTempo: 3 } })
+  await clock.evaluate(view => { view.owner = {} })
+  await automate(page, clock, { audioTempo: 130 })
+  const slider = clock.locator('clock-studio flow-slider').first()
+  const read = () => slider.evaluate(control => [control.param, control.value, control.live, control.mask])
+  assert.deepEqual(await read(), ['audioTempo', 90, 130, 3])
+  const input = slider.locator('input[type=range]')
+  await input.focus()
+  await page.keyboard.down('ArrowRight')
+  try {
+    await settle(page)
+    const moved = await clock.evaluate(view => view.base.audioTempo)
+    assert.ok(moved > 90 && moved < 100, 'a relative step starts at the written tempo')
+    assert.equal(await input.evaluate(el => el.hasAttribute('data-manual-hold')), true)
+    await clock.evaluate(view => { view.owner = {}; view.show() })
+    await settle(page)
+    assert.equal(await input.evaluate(el => el.hasAttribute('data-manual-hold')), false)
+    assert.deepEqual(await read(), ['audioTempo', moved, 130, 3])
+    await page.keyboard.down('ArrowRight')
+    assert.equal(await clock.evaluate(view => view.base.audioTempo), moved, 'a repeat cannot edit a new visit')
+  } finally {
+    await page.keyboard.up('ArrowRight')
+  }
+
+  const events = await clock.evaluate(async view => {
+    const control = document.createElement('flow-slider')
+    Object.assign(control, { param: 'mist', value: 20, scene: view.owner })
+    view.append(control)
+    await control.updateComplete
+    view.writes.length = view.holds.length = 0
+    const input = control.shadowRoot.querySelector('input[type=range]')
+    input.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 67, bubbles: true, composed: true }))
+    Object.assign(control, { param: 'flow', value: 8 })
+    await control.updateComplete
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 67 }))
+    input.value = '11'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    const result = [view.holds, view.writes, input.valueAsNumber, input.hasAttribute('data-manual-hold')]
+    control.remove()
+    return result
+  })
+  assert.deepEqual(events, [['mist', 'mist'], [], 8, false], 'a reused control releases its old parameter and ignores a late input')
 }
 
 // Chrome moves a native range to wherever a finger lands, also when the page

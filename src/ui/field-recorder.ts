@@ -21,12 +21,11 @@ const water = 'Tidal swell and Wave period on the Falls strip also shape the lev
 /** Playback of the scene's water recording. No input devices or transport. */
 export class FieldRecorder extends InstrumentPanel {
   static override properties: PropertyDeclarations = {
-    scene: { attribute: false }, readField: { attribute: false },
+    readField: { attribute: false },
     meterLevels: { attribute: false },
     desk: { state: true },
   }
   static override styles = [...super.styles, styles]
-  declare scene?: object
   declare readField?: FieldReader
   declare meterLevels?: MeterReader
   private declare desk?: boolean

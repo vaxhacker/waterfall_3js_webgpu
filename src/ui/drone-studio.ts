@@ -119,11 +119,16 @@ export class DroneStudio extends InstrumentPanel {
     return s.audioPadEnter >= .5 && this.waiting ? 'Waiting for bar' : ''
   }
 
-  private edit(cents: number, seconds: number) {
+  private edit(cents: number, seconds: number, event?: PointerEvent | KeyboardEvent) {
     const s = this.written
     const next = pair(Math.min(maxSpread, Math.max(minSpread, cents)), Math.min(maxDrift, Math.max(minDrift, seconds)))
     if (this.drag) this.drag.last = next
     if (same(s, next)) return
+    if (event) for (const key of ['audioDetune', 'audioDrift'] as const) {
+      if (next[key] === s[key]) continue
+      if (!this.manual.begin(event, key, s[key])) return
+      this.manual.move(key, next[key])
+    }
     if (s.audioDetune === next.audioDetune) this.tune({ audioDrift: next.audioDrift })
     else if (s.audioDrift === next.audioDrift) this.tune({ audioDetune: next.audioDetune })
     else this.tune(next)
@@ -166,10 +171,14 @@ export class DroneStudio extends InstrumentPanel {
     const cents = minSpread + Math.round(x * (maxSpread - minSpread) / spreadStep) * spreadStep
     const seconds = minDrift + Math.round(y * (maxDrift - minDrift) / driftStep) * driftStep
     this.edit(drag.ruler === 'audioDrift' ? drag.start.audioDetune : cents,
-      drag.ruler === 'audioDetune' ? drag.start.audioDrift : seconds)
+      drag.ruler === 'audioDetune' ? drag.start.audioDrift : seconds, event)
   }
   private release() {
     const drag = this.drag
+    if (drag) {
+      this.manual.end('audioDrift')
+      this.manual.end('audioDetune')
+    }
     delete this.drag
     window.removeEventListener('blur', this.cancel)
     if (drag?.target.hasPointerCapture(drag.id)) drag.target.releasePointerCapture(drag.id)
@@ -204,7 +213,7 @@ export class DroneStudio extends InstrumentPanel {
     }
     event.preventDefault()
     event.stopPropagation()
-    if (!this.drag && event.key !== 'Escape') this.edit(audioDetune, audioDrift)
+    if (!this.drag && event.key !== 'Escape') this.edit(audioDetune, audioDrift, event)
   }
 
   private sky() {

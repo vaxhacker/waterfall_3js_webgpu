@@ -17,6 +17,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { definedApps } from './src/ui/apps'
+      export { revealInstrument } from './src/ui/instrument-jump'
       export { appDirectory, appGlyph, findApps } from './src/ui/app-directory'
       export { appNotes } from './src/ui/app-notes'
       export { sceneActivity } from './src/ui/app-activity'
@@ -31,6 +32,9 @@ const { outputFiles } = await build({
     {
       name: 'trial app',
       setup(b) {
+        // Use the same lazy boundary as a window whose editors have arrived.
+        b.onLoad({ filter: /ui\/studio-loader\.ts$/ }, () => ({ contents: 'export const studiosReady = () => true' }))
+        b.onLoad({ filter: /ui\/reveal\.ts$/ }, () => ({ contents: 'export const revealSetting = (view, key) => view.find(key)' }))
         b.onLoad({ filter: /ui\/apps\.ts$/ }, async ({ path }) => ({
           loader: 'ts',
           contents: (await readFile(path, 'utf8')).replace(
@@ -75,6 +79,30 @@ test('Octopus owns its dial and wiring, and only lights up with an assigned arm'
   assert.equal(m.sceneActivity('octopus', m.defaults), '')
   const octopus = { source: 'octopusInput', targets: [{ key: 'mist' }] }
   assert.equal(m.sceneActivity('octopus', { ...m.defaults, octopus }), '1 destination')
+})
+
+test('a registered face can handle its own jumps without a branch in the app shell', async () => {
+  const calls = []
+  let current = true
+  const face = { async reveal(field) { calls.push(field); return field === 'trialSpray' } }
+  const view = {
+    isConnected: true, updateComplete: Promise.resolve(true),
+    shadowRoot: { querySelector(tag) { calls.push(tag); return face } },
+    find(key) { calls.push('fallback ' + key); return true },
+  }
+  const jump = (id, field) => m.revealInstrument(view, id, field, () => ({ ...m.defaults, syncD: false }), () => current)
+  assert.equal(await jump('trial', 'trialSpray'), true)
+  assert.deepEqual(calls.splice(0), ['trial-studio', 'trialSpray'])
+  assert.equal(await jump('trial', 'mist'), true)
+  assert.deepEqual(calls.splice(0), ['trial-studio', 'mist', 'fallback mist'])
+  face.reveal = async key => { calls.push(key); return true }
+  assert.match(await jump('lfo', 'divisionD'), /Switch on Sync/)
+  assert.deepEqual(calls.splice(0), ['lfo-rack', 'syncD'])
+  face.reveal = async () => { current = false; return false }
+  assert.equal(await jump('trial', 'mist'), undefined)
+  assert.deepEqual(calls.splice(0), ['trial-studio'])
+  assert.equal(await jump('trial', 'trialSpray'), undefined)
+  assert.deepEqual(calls, [])
 })
 
 test('its light and its settings lead to it', () => {

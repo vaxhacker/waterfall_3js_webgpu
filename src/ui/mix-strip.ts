@@ -1,4 +1,7 @@
 import { html, nothing, type PropertyValues } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { keyed } from 'lit/directives/keyed.js'
+import { outputPath } from './channel-status'
 import { analogKeys } from '../sim/analog-design'
 import { arrive } from '../sim/arrival'
 import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '../sim/mixer'
@@ -100,14 +103,16 @@ export class MixStrip extends SettingsPanel {
       @focus=${()=>this.route(key)} @click=${()=>this.tune({[key]:on?0:1})}>${field}</button>`
   }
   private route(key:Parameter){emit(this,'focus-mix',key)}
+  private get visit() { return this.scene && typeof this.scene === 'object' ? this.scene : undefined }
   private fader(mode:Control){
     const id=this.track
     const field=id==='Master'?'audioLevel':isReturn(id)?
       auxKey(id,mode==='Pan'?mode:'Level'):mixKey(id,mode)
-    return html`<audio-fader .horizontal=${!!this.horizontal} mode=${mode} .master=${id==='Master'}
-      .scene=${id !== 'Master' && this.scene && typeof this.scene === 'object' ? this.scene : undefined}
-      .strip=${this.strip} .returnId=${isReturn(id)?id:undefined} .value=${this.settings[field]}
-      @focusin=${(e:FocusEvent)=>this.route((e.currentTarget as AudioFader).key)}></audio-fader>`
+    const saved = id === 'Master' ? this.settings[field] : (this.base ?? this.settings)[field]
+    return keyed(field, html`<audio-fader .horizontal=${!!this.horizontal} mode=${mode} .master=${id==='Master'}
+      .scene=${id === 'Master' ? undefined : this.visit}
+      .strip=${this.strip} .returnId=${isReturn(id)?id:undefined} .saved=${saved} .value=${this.settings[field]}
+      @focusin=${(e:FocusEvent)=>this.route((e.currentTarget as AudioFader).key)}></audio-fader>`)
   }
   private sourcePower(strip:Strip,enabled:boolean){
     const keys=strip.sources
@@ -129,21 +134,23 @@ export class MixStrip extends SettingsPanel {
     const after = this.settings
     if (!before || !this.base || this.reason(before) !== this.reason(after)) return true
     const id = this.track
+    const base = this.base, old = changed.get('base'), strip = this.strip
+    const altered = (key: Parameter) => before[key] !== after[key] ||
+      (changed.has('base') && old?.[key] !== base[key])
     if (this.horizontal) {
-      const base = this.base, old = changed.get('base'), strip = this.strip
       if (strip && changed.has('base')) {
         if (!old || strip.sources.some(key => old[key] > 0) !== strip.sources.some(key => base[key] > 0)) return true
       }
-      if (Object.values(analogKeys(id)).some(key => before[key] !== after[key])) return true
+      if (Object.values(analogKeys(id)).some(altered)) return true
     }
     if (id === 'Master') return before.audioLevel !== after.audioLevel
     if (isReturn(id)) return returnFields.some(field => {
       const key = auxKey(id,field)
-      return before[key] !== after[key]
+      return altered(key)
     })
     return sourceFields.some(field => {
       const key = mixKey(id,field)
-      return before[key] !== after[key]
+      return altered(key)
     })
   }
   private reason(s=this.settings){
@@ -156,8 +163,10 @@ export class MixStrip extends SettingsPanel {
     if(!this.strip?.sources.some(k=>s[k]>0))return 'Source off'
     if(!busAudible(s,id))return 'Other solo'
     if(id==='Birds'&&!s.audioBirdsong&&!s.audioCalls&&!s.birds)return 'No macaws'
-    if(Math.max(s.audioTapeASolo,s.audioTapeBSolo)>=.5)return 'Return solo'
-    return s[mixKey(id,'Dry')]<=-60?'Dry off':'Dry · dB'
+    const { blocked, via } = outputPath(s, id)
+    if (blocked) return 'No output'
+    if (via) return 'Via ' + via
+    return 'Dry · dB'
   }
   protected override render(){
     const id=this.track, name=trackName(id), strip=this.strip
@@ -174,9 +183,11 @@ export class MixStrip extends SettingsPanel {
         @power-change=${(e:CustomEvent<boolean>)=>this.sourcePower(strip,e.detail)}></device-power>`:
         html`<span class="return">${id==='Master'?'Main':id==='TapeA'?'Echo':'Reverb'}</span>`}
       </div>` : id === 'Master' ? html`<div class="head"><slot name="transport"></slot></div>` : nothing}
-      ${tone ? html`<strip-tone .track=${id} .model=${s[tone.Model]} .bypass=${s[tone.Bypass]>=.5}
+      ${tone ? keyed(id, html`<strip-tone .track=${id} .scene=${this.visit}
+        .saved=${guard([base[tone.Low], base[tone.Mid], base[tone.Hz], base[tone.High]], () =>
+          ({ Low: base[tone.Low], Mid: base[tone.Mid], Hz: base[tone.Hz], High: base[tone.High] }))} .model=${s[tone.Model]} .bypass=${s[tone.Bypass]>=.5}
         .low=${s[tone.Low]} .mid=${s[tone.Mid]} .hz=${s[tone.Hz]} .high=${s[tone.High]}
-        .sampleRate=${this.sampleRate}></strip-tone>` : nothing}
+        .sampleRate=${this.sampleRate}></strip-tone>`) : nothing}
       ${this.horizontal ? html`<div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
         (strip?feeds:returns).map(mode=>this.fader(mode))}</div>` : nothing}
       ${this.horizontal || id!=='Master' ? html`<span class="status">${this.reason()}</span>` : nothing}

@@ -119,10 +119,16 @@ export class ChantStudio extends InstrumentPanel {
     }
   }
 
-  private shape(mouth?: number, register?: number) {
+  private shape(mouth?: number, register?: number, event?: PointerEvent | KeyboardEvent) {
     const changes: { audioChantMouth?: number; audioChantRegister?: number } = {}
     if (mouth !== undefined) changes.audioChantMouth = Math.max(0, Math.min(100, mouth))
     if (register !== undefined) changes.audioChantRegister = Math.max(-12, Math.min(12, register))
+    if (event) for (const key of ['audioChantMouth', 'audioChantRegister'] as const) {
+      const value = changes[key]
+      if (value === undefined || value === this.own[key]) continue
+      if (!this.manual.begin(event, key, this.own[key])) return
+      this.manual.move(key, value)
+    }
     this.editOwn(changes)
   }
   private start(event: PointerEvent) {
@@ -148,10 +154,14 @@ export class ChantStudio extends InstrumentPanel {
     const vowel = 100 * (event.clientX - track.left) / track.width
     const delta = drag.rail ? 0 : Math.trunc((drag.startY - event.clientY) / 10)
     if (delta) drag.transposed = true
-    this.shape(Math.round(vowel), drag.transposed ? Math.round(drag.register + delta) : undefined)
+    this.shape(Math.round(vowel), drag.transposed ? Math.round(drag.register + delta) : undefined, event)
   }
   private release() {
     const drag = this.drag
+    if (drag) {
+      this.manual.end('audioChantMouth')
+      if (drag.transposed) this.manual.end('audioChantRegister')
+    }
     this.drag = undefined
     window.removeEventListener('blur', this.cancel)
     const pad = this.renderRoot.querySelector('.pad')
@@ -187,7 +197,7 @@ export class ChantStudio extends InstrumentPanel {
     }
     event.preventDefault()
     event.stopPropagation()
-    if (event.key !== 'Escape') this.shape(mouth, register)
+    if (!this.drag && event.key !== 'Escape') this.shape(mouth, register, event)
   }
 
   private pad() {

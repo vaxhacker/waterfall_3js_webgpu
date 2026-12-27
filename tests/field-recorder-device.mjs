@@ -473,6 +473,21 @@ export async function checkFieldRecorder(page) {
     assert.deepEqual(await host.evaluate(({ settings: s }) => [
       s.audioFieldTake, s.audioFieldMic1Aim, s.audioFieldMic2Aim, s.audioFieldMic3Aim, s.audioFieldMic4Aim,
     ]), [6, -45, 45, -120, 120])
+    assert.deepEqual(await host.evaluate(async el => {
+      const { settings, base } = el
+      el.base = { ...settings, audioFieldMic1Across: 34 }
+      el.settings = { ...el.base, audioFieldMic1Across: 81 }
+      await el.updateComplete
+      const desk = el.shadowRoot.querySelector('field-mic-desk')
+      await desk.updateComplete
+      const across = desk.shadowRoot.querySelector('[data-setting="audioFieldMic1Across"]')
+      const result = [across.valueAsNumber, across.getAttribute('aria-valuetext')]
+      el.settings = settings
+      el.base = base
+      await el.updateComplete
+      await desk.updateComplete
+      return result
+    }), [34, '34% · Live 81%'])
     const map = desk.locator('field-stand-map')
     await map.locator('.drawing').waitFor()
     await desk.getByRole('button', { name: 'Crest', exact: true }).click()
@@ -480,7 +495,7 @@ export async function checkFieldRecorder(page) {
     await map.screenshot({ path: '.cache/field-placement.png' })
     // A preset can change while the pointer is captured. Neither a late
     // move nor Escape should write the previous mic into the new take.
-    for (const change of ['take', 'scene']) {
+    for (const change of ['other control', 'take', 'scene']) {
       const handle = map.getByRole('button', { name: /^Mic 1,/ })
       await handle.hover()
       const box = await handle.boundingBox()
@@ -489,6 +504,12 @@ export async function checkFieldRecorder(page) {
       try {
         await page.mouse.move(x + 24, y + 8)
         await map.locator('[data-moving]').waitFor()
+        if (change === 'other control') {
+          await host.evaluate(el => { el.settings = { ...el.settings, audioFieldMic1Across: 42 } })
+          await page.keyboard.press('Escape')
+          assert.equal(await host.evaluate(el => el.settings.audioFieldMic1Across), 42)
+          continue
+        }
         const across = change === 'take' ? 17 : 55
         await host.evaluate((el, { change, across }) => {
           if (change === 'scene') el.scene = {}

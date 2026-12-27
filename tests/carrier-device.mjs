@@ -154,6 +154,26 @@ export async function checkCarrier(page) {
     await page.keyboard.press('Escape')
     await page.mouse.up()
     assert.deepEqual(await host.evaluate(el => el.settings),original)
+    await page.mouse.move(start.x, start.y)
+    await page.mouse.down()
+    await page.mouse.move(start.x + 35, start.y)
+    await host.evaluate(el => { el.settings = { ...el.settings, audioCarrierBlend: 31 } })
+    await page.mouse.move(start.x + 53, start.y)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('audioCarrierBlend'), 31, 'pitch drag leaves an independent timbre edit alone')
+    assert.equal(await read('audioCarrierHz'), original.audioCarrierHz)
+    const pair = await host.evaluate(async el => {
+      const saved = el.settings
+      el.settings = { ...saved, audioCarrier: 24, audioCarrierHz: 220, audioRoot: 110,
+        audioMood: 1, audioWf2080: 0, audioSynth: 0 }
+      await el.updateComplete
+      const hz = el.shadowRoot.querySelector('carrier-scope').pair.audioCarrierHz
+      const written = el.shadowRoot.querySelector('flow-slider').value
+      el.settings = { ...saved, audioCarrierBlend: 0 }
+      return [hz.toFixed(1), written]
+    })
+    assert.deepEqual(pair, ['246.9', 220], 'Bright remaps the target, keeping the pitch dial editable')
     await flower.press('ArrowUp')
     assert.equal(await read('audioCarrierBlend'),5)
     await flower.press('ArrowDown')

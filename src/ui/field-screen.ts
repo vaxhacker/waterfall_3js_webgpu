@@ -102,7 +102,7 @@ class FieldScreen extends ScenePart {
     if (e.type === 'pointerdown') {
       if (e.button || !e.isPrimary || this.drag) return
       const box = target.getBoundingClientRect()
-      if (!box.width) return
+      if (!box.width || !box.height) return
       const { start, end, attack, release } = this.region
       const x = (e.clientX - box.left) / box.width * 100
       const left = x < (start + end) / 2

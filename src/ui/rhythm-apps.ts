@@ -14,6 +14,7 @@ export const rhythmApps = [
     group: 'Modulation',
     heading: 'Rhythm',
     element: 'lfo-rack',
+    revealFocus: true,
     keys: [
       'tempo',
       ...channels.flatMap((id) =>

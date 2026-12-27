@@ -247,6 +247,18 @@ export async function checkTekher(page) {
     await pad.press('Shift+ArrowDown')
     assert.equal(await read('audioTekherDecay'), length - 10)
     assert.equal(await dial('Decay').inputValue(), String(length - 10))
+    const surface = await pad.boundingBox()
+    await page.mouse.move(surface.x + 40, surface.y + 40)
+    await page.mouse.down()
+    const afterCut = await host.evaluate(async el => {
+      el.scene = {}
+      el.settings = { ...el.settings, audioTekherFM: 30, audioTekherDecay: 420 }
+      await el.updateComplete
+      return el.writes.length
+    })
+    await page.mouse.move(surface.x + 80, surface.y + 80)
+    await page.mouse.up()
+    assert.equal(await writes(), afterCut, 'a held pad cannot retune the next scene')
     await button('Cut feedback').click()
     assert.equal(await read('audioTekherFeedback'), 0)
     await button('Pin Clock B period').click()
@@ -256,6 +268,7 @@ export async function checkTekher(page) {
     assert.match(await host.getByRole('status').first().innerText(), /Raise Level/)
     await drag(dial('Level'), 0, -40)
     assert.ok(await read('audioTekher') > 0)
+    assert.match(await host.getByRole('status').first().innerText(), /Another strip soloed/)
     await host.getByRole('img', { name: 'Live gate events' }).waitFor({ timeout: 2000 })
     assert.match(await phase.innerText(), /Step 3/)
     assert.equal(await host.locator('.events .skip').count(), 1)

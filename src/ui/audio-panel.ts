@@ -1,5 +1,6 @@
 import type { PropertyValues } from 'lit'
 import { SettingsPanel } from './fields'
+import { ControlScene } from './control-scene'
 import { copyParkedLevels } from './mix-strip'
 import { instruments, type InstrumentSpec } from './instrument-catalog'
 import { analogKeys } from '../sim/analog-design'
@@ -84,6 +85,13 @@ function soundChanged(before: Settings | undefined, after: Settings, view: Track
 export abstract class AudioPanel extends SettingsPanel {
   declare base?: Settings
   private deferred = false
+  private readonly rackScene = new ControlScene(this)
+
+  /** An app may also run outside the shell or inside another rack. */
+  protected presentControls(visit: object | undefined) {
+    this.rackScene.load(visit)
+    this.rackScene.sample(this.settings, this.base ?? this.settings)
+  }
 
   protected get audioView(): TrackId | 'Mixer' | undefined {
     return 'Mixer'

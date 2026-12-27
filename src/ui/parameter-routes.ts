@@ -4,6 +4,7 @@ import './route-amount'
 import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import { emit } from './events'
+import { ControlScene } from './control-scene'
 import { icon } from './icons'
 import './route-range'
 import focus from './styles/focus.css'
@@ -22,6 +23,7 @@ export const lfoColors: Record<Channel, string> = {
 export class ParameterRoutes extends LitElement {
   static override styles = [focus, slider, panel, styles]
   static override properties: PropertyDeclarations = {
+    scene: { attribute: false },
     mask: { type: Number },
     param: { type: String },
     value: { type: Number },
@@ -34,6 +36,8 @@ export class ParameterRoutes extends LitElement {
     editing: { state: true },
   }
   declare mask: number
+  declare scene?: object | undefined
+  private leaveScene: (() => void) | undefined
   declare param: Parameter
   declare value: number
   declare label: string | undefined
@@ -47,6 +51,7 @@ export class ParameterRoutes extends LitElement {
   protected get docked() { return false }
   private stopPositioning?: () => void
   private hold = 0
+  private holdPointer: number | undefined
   private held = false
 
   private readonly dismiss = (event: Event) => {
@@ -61,7 +66,8 @@ export class ParameterRoutes extends LitElement {
       else document.removeEventListener(name,this.dismiss,true)
     }
   }
-  private cancelHold() {
+  private cancelHold(event?: PointerEvent) {
+    if (event && this.holdPointer !== event.pointerId) return
     clearTimeout(this.hold)
   }
   protected override shouldUpdate(changed: PropertyValues<this>) {
@@ -81,7 +87,8 @@ export class ParameterRoutes extends LitElement {
     this.rested = this.rests
     // Lit can reuse this slider for another LFO channel or EQ band.
     // Close the previous destination's editor before displaying the new one.
-    if (changed.get('param')) {
+    if (changed.get('param') || (this.hasUpdated && changed.has('scene'))) {
+      this.held = true
       this.cancelHold()
       this.releaseDrag()
       this.mapping = false
@@ -90,7 +97,13 @@ export class ParameterRoutes extends LitElement {
     if (!this.editing || this.docked) this.stopPositioning?.()
     this.listenOutside(!!this.editing)
   }
+  override connectedCallback() {
+    super.connectedCallback()
+    if (!this.scene) this.leaveScene = ControlScene.find(this)?.follow(this)
+  }
   override disconnectedCallback() {
+    this.leaveScene?.()
+    this.leaveScene = undefined
     this.cancelHold()
     this.releaseDrag()
     this.listenOutside(false)
@@ -142,7 +155,9 @@ export class ParameterRoutes extends LitElement {
     this.editing = 0
   }
   private scrub?: { id: number; button: HTMLElement; bit: number; x: number; start: number; moved: boolean }
-  private releaseDrag() {
+  private releaseDrag(event?: PointerEvent) {
+    if (event && this.holdPointer !== event.pointerId) return
+    this.holdPointer = undefined
     const drag = this.scrub
     delete this.scrub
     this.cancelHold()
@@ -204,6 +219,7 @@ export class ParameterRoutes extends LitElement {
         this.held = false
         if (!channel) return
         this.releaseDrag()
+        this.holdPointer = e.pointerId
         if (active) {
           const button = e.currentTarget as HTMLElement
           button.setPointerCapture(e.pointerId)
@@ -217,10 +233,10 @@ export class ParameterRoutes extends LitElement {
         }, 440)
       }}
       @pointermove=${this.move}
-      @pointerup=${() => this.releaseDrag()}
+      @pointerup=${this.releaseDrag}
       @pointerleave=${this.cancelHold}
-      @pointercancel=${this.interrupt}
-      @lostpointercapture=${() => this.releaseDrag()}
+      @pointercancel=${(e: PointerEvent) => { if (e.pointerId === this.holdPointer) this.interrupt() }}
+      @lostpointercapture=${this.releaseDrag}
       @contextmenu=${(e: Event) => {
         e.preventDefault()
         if (idle || this.scrub?.moved) return

@@ -6,7 +6,7 @@ import { returnGate, returnsOnly } from './return-status'
  * A route describes reachability, never a promise of measured output. */
 export function outputPath(s: Settings, bus: Bus) {
   const exclusive = returnsOnly(s)
-  if (!exclusive && s[mixKey(bus, 'Dry')] > -60) return { blocked: '', path: '' }
+  if (!exclusive && s[mixKey(bus, 'Dry')] > -60) return { blocked: '', path: '', via: '' }
 
   const a = s[mixKey(bus, 'TapeA')] > -60
   const b = s[mixKey(bus, 'TapeB')] > -60
@@ -14,14 +14,14 @@ export function outputPath(s: Settings, bus: Bus) {
   const viaB = b && !returnGate(s, 'TapeB')
   if (viaA || viaB) {
     const via = viaA && viaB ? 'A+B' : viaA ? 'A' : 'B'
-    return { blocked: '', path: exclusive ? 'Return soloed · ' + via : 'Dry off · via ' + via }
+    return { blocked: '', via, path: exclusive ? 'Return soloed · ' + via : 'Dry off · via ' + via }
   }
   if (exclusive) {
     const solo = s.audioTapeASolo >= .5 && s.audioTapeBSolo >= .5 ? 'A+B' : s.audioTapeASolo >= .5 ? 'A' : 'B'
     const sent = (a && s.audioTapeASolo >= .5) || (b && s.audioTapeBSolo >= .5)
-    return { blocked: 'Return soloed · ' + solo + (sent ? ' off' : ' send off'), path: '' }
+    return { via: '', blocked: 'Return soloed · ' + solo + (sent ? ' off' : ' send off'), path: '' }
   }
-  return { blocked: !a && !b ? 'Dry and sends off' : a && b ? 'Both returns off' : a ? 'Return A off' : 'Return B off', path: '' }
+  return { via: '', blocked: !a && !b ? 'Dry and sends off' : a && b ? 'Both returns off' : a ? 'Return A off' : 'Return B off', path: '' }
 }
 
 /** A nonempty reason means this source cannot reach the master. */

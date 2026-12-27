@@ -113,7 +113,7 @@ export class RainmakerStudio extends InstrumentPanel {
   }
 
   private start(event: PointerEvent) {
-    if (!event.isPrimary || event.button !== 0) return
+    if (!event.isPrimary || event.button !== 0 || this.grip) return
     event.preventDefault()
     const el = event.currentTarget as HTMLInputElement
     this.held.press(event, 'audioRainmakerTilt', this.angle)
@@ -163,7 +163,7 @@ export class RainmakerStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings, { angle } = this
-    const digits = Number.isInteger(angle * 2) ? 1 : 2
+    const saved = this.own.audioRainmakerTilt
     const cycle = (60 * s.audioRainmakerCycle / s.audioTempo).toFixed(1)
     const arc = (max - Math.abs(angle)) * s.audioRainmakerRock / 100
     const blocked = !this.running ? 'Audio idle' : !this.live ? 'Raise Level to play'
@@ -179,27 +179,27 @@ export class RainmakerStudio extends InstrumentPanel {
           </svg>
           <div><span>WɐtèrfɐllSim</span><strong>Rainmaker</strong></div>
         </div>
-        <preset-picker .scene=${this.scene} instant compact subject="Rainmaker" level="audioRainmaker" .recipes=${rainmakerPresets} .settings=${s}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Rainmaker" level="audioRainmaker" .recipes=${rainmakerPresets} .settings=${this.own}></preset-picker>
       </header>
       <div class="stage">
         <canvas class="plate" aria-hidden="true"></canvas>
         <canvas class="tube" aria-hidden="true"></canvas>
         <input type="range" aria-label="Tilt" aria-description=${tip} data-tip=${tip}
-          aria-valuetext=${`${angle}°`} data-setting="audioRainmakerTilt" min=${min} max=${max} step=${step} .value=${String(angle)}
+          aria-valuetext=${saved === angle ? `${saved}°` : `${saved}° · Live ${angle}°`} data-setting="audioRainmakerTilt" min=${min} max=${max} step=${step} .value=${String(saved)}
           @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.move}
-          @lostpointercapture=${() => { this.grip = undefined }}
+          @lostpointercapture=${(e: PointerEvent) => { if (this.grip?.id === e.pointerId) this.grip = undefined }}
           @dblclick=${() => this.tilt(0)} @keydown=${this.keys}
           @input=${(e: Event) => {
             const input = e.target as HTMLInputElement
             // Chrome also moves a native range to wherever a finger lands.
-            if (this.grip) input.valueAsNumber = angle
+            if (this.grip) input.valueAsNumber = saved
             else this.tilt(input.valueAsNumber)
           }} />
       </div>
       <div class="rail">
         <div class="tilt">
           <span data-tip=${rainmaker.advice.audioRainmakerTilt}>Tilt</span>
-          <precise-value .scene=${this.scene} param="audioRainmakerTilt" label="Tilt" .value=${angle} .text=${`${angle.toFixed(digits)}°`}></precise-value>
+          ${this.rangeReading('audioRainmakerTilt', 'Tilt', saved, n => `${n.toFixed(Number.isInteger(n * 2) ? 1 : 2)}°`)}
           ${this.routing('audioRainmakerTilt', 'Tilt')}
         </div>
         <output class="activity" aria-live="off"></output>

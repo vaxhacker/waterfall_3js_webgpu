@@ -65,7 +65,6 @@ export class FireStudio extends InstrumentPanel {
   private layer(key: keyof typeof panes) {
     const [label, min, max, , unit] = fireSound.controls[key]
     const value = this.faders.value(key)
-    const text = Math.round(value) + unit
     const heat = (value - min) / (max - min)
     const tip = `${fireSound.advice[key]} Drag up on the glass to raise the level. Home silences this layer. Escape cancels a drag.`
     return html`<div class="layer">
@@ -75,7 +74,7 @@ export class FireStudio extends InstrumentPanel {
         <div class="scale" aria-hidden="true">${ticks}<span class="index"></span></div>
         ${this.faders.draw(key, tip)}
       </div>
-      <precise-value .scene=${this.scene} .param=${key} .label=${label} .value=${value} .text=${text}></precise-value>
+      ${this.rangeReading(key, label, value, n => Math.round(n) + unit)}
       ${this.routing(key)}
     </div>`
   }
@@ -86,7 +85,7 @@ export class FireStudio extends InstrumentPanel {
     return html`<section class="case" aria-label="Fire sounds">
       <header>
         <h2>${badge}Fire<em>Sound</em></h2>
-        <preset-picker instant compact subject="Fire sounds" .recipes=${recipes} .settings=${s}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Fire sounds" .recipes=${recipes} .settings=${this.own}></preset-picker>
       </header>
       <div class="body">
         <div class="layers" role="group" aria-label="Fire layers">

@@ -100,6 +100,7 @@ export class BellsStudio extends InstrumentPanel {
   }
 
   private set(key: Key, value: number) {
+    this.manual.move(key, value)
     if (this.authored[key] !== value) this.tune({ [key]: value })
   }
   private down(event: PointerEvent, key: Key) {
@@ -119,6 +120,7 @@ export class BellsStudio extends InstrumentPanel {
     const offset = overRail && Math.abs(delta) <= (width ? 9 : 11) ? delta : 0
     input.focus({ preventScroll: true })
     this.gestures.capture(event, () => this.finish(false))
+    this.manual.begin(event, key, initial)
     this.drag = { id: event.pointerId, key, input, rail, initial, offset }
     window.addEventListener('blur', this.cancel)
     this.move(event)
@@ -144,12 +146,14 @@ export class BellsStudio extends InstrumentPanel {
   private finish(cancel: boolean) {
     if (!this.drag) return
     const { id, key, initial, input } = this.drag
+    this.manual.end(key)
     delete this.drag
     window.removeEventListener('blur', this.cancel)
     if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
     if (cancel) this.set(key, initial)
   }
-  private keys(event: KeyboardEvent) {
+  private keys(event: KeyboardEvent, key: Key) {
+    this.manual.begin(event, key, this.authored[key])
     if (this.drag && event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
@@ -189,7 +193,7 @@ export class BellsStudio extends InstrumentPanel {
           @touchstart=${this.touch}
           @pointerdown=${(event: PointerEvent) => this.down(event, key)} @pointermove=${this.move}
           @pointerup=${this.release} @pointercancel=${this.release} @lostpointercapture=${this.release}
-          @keydown=${this.keys} @blur=${this.cancel}
+          @keydown=${(e: KeyboardEvent) => this.keys(e, key)} @blur=${this.cancel}
           @input=${(event: Event) => this.set(key, (event.currentTarget as HTMLInputElement).valueAsNumber)}
           @dblclick=${() => this.set(key, defaults[key])}/>
       </div>
@@ -212,7 +216,7 @@ export class BellsStudio extends InstrumentPanel {
       <header>
         <h2>${hallmark}Belfry</h2>
         ${channelIndicator(s, 'Bells', block)}
-        <preset-picker instant compact subject="Bells mix" .recipes=${mixes} .settings=${this.authored}
+        <preset-picker .scene=${this.scene} instant compact subject="Bells mix" .recipes=${mixes} .settings=${this.authored}
           hint="Changes Glass bells, Forge hammer and Bell spread. Keeps the forge, clock and mixer settings."></preset-picker>
       </header>
       <div class="bank">

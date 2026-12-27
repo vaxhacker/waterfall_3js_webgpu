@@ -11,13 +11,13 @@ export class SceneGesture implements ReactiveController {
     refresh: () => void
     event: PointerEvent
     stops: Set<() => void>
-    watch: AbortController
+    clear: () => void
   }>()
 
   private readonly keys = new Map<AbortSignal, { owner?: object | undefined; stop: () => void }>()
 
   watchKey(signal: AbortSignal, stop: () => void) {
-    if (this.keys.has(signal)) return
+    if (signal.aborted || this.keys.has(signal)) return
     this.keys.set(signal, { owner: this.host.scene, stop })
     signal.addEventListener('abort', () => this.keys.delete(signal), { once: true })
   }
@@ -36,60 +36,77 @@ export class SceneGesture implements ReactiveController {
     const { pointerId } = event
     const target = event.currentTarget as HTMLElement
     const previous = this.active.get(pointerId)
-    if (previous?.event === event) {
+    // Some drawn axes first move well after pointerdown. Add their
+    // releases to the original capture instead of losing its cleanup.
+    if (previous && (previous.event === event || event.type === 'pointermove')) {
       previous.stops.add(stop)
       return
     }
-    previous?.watch.abort()
+    previous?.clear()
     const stops = new Set([stop])
     const finish = () => { for (const release of stops) release() }
     const watch = new AbortController()
     const { signal } = watch
     let stale = false
     let released = false
-    let shown = ''
+    const input = target instanceof HTMLInputElement ? target : undefined
+    let shown = input?.value ?? ''
     const clear = () => {
       if (signal.aborted) return
       watch.abort()
-      if (this.active.get(pointerId)?.watch === watch) this.active.delete(pointerId)
+      if (this.active.get(pointerId)?.clear === clear) this.active.delete(pointerId)
     }
     const end = (e: PointerEvent) => {
-      if (e.pointerId !== pointerId) return
+      if (e.pointerId !== pointerId || released) return
       released = true
-      // Firefox may deliver one more input after mouseup.
-      if (stale) setTimeout(clear, 0)
+      // A handoff can take place in pointerup itself, before Firefox
+      // delivers a last native input. Keep the range until the next task.
+      if (input) setTimeout(clear, 0)
       else clear()
     }
     window.addEventListener('pointerup', end, { signal, capture: true })
     window.addEventListener('pointercancel', end, { signal, capture: true })
     window.addEventListener('blur', () => {
-      if (!stale) finish()
+      if (!stale && !released) finish()
       clear()
     }, { signal })
     const refresh = () => {
-      if (stale && target instanceof HTMLInputElement) shown = target.value
+      if (stale && input) shown = input.value
     }
     const retire = () => {
-      if (stale || released) return
+      if (stale) return
       stale = true
-      finish()
+      if (!released) finish()
       if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId)
-      if (!(target instanceof HTMLInputElement)) return clear()
+      if (!input) return clear()
       const ignore = (e: Event) => {
         e.stopImmediatePropagation()
-        target.value = shown
+        input.value = shown
       }
       target.addEventListener('input', ignore, { signal, capture: true })
       target.addEventListener('change', ignore, { signal, capture: true })
       target.addEventListener('keydown', e => {
         if (released) return clear()
-        if (e.key !== 'Escape') return
+        if (e.key !== 'Escape' && !/^(Arrow|Page|Home$|End$)/.test(e.key)) return
         e.stopImmediatePropagation()
         e.preventDefault()
       }, { signal, capture: true })
-      target.addEventListener('pointerdown', clear, { signal, capture: true })
+      target.addEventListener('pointerdown', e => {
+        if (!e.button && !e.ctrlKey) clear()
+      }, { signal, capture: true })
     }
-    this.active.set(pointerId, { event, stops, owner: this.host.scene, watch, stop: retire, refresh })
+    target.addEventListener('lostpointercapture', e => {
+      if (e.pointerId !== pointerId || released || stale) return
+      finish()
+      end(e)
+    }, { signal })
+    this.active.set(pointerId, { event, stops, owner: this.host.scene, clear, stop: retire, refresh })
+  }
+
+  /** Lit can reuse the same range for a different parameter in this visit. */
+  retire() {
+    for (const gesture of this.keys.values()) gesture.stop()
+    for (const gesture of this.active.values()) gesture.stop()
   }
 
   hostUpdate() {
@@ -102,12 +119,8 @@ export class SceneGesture implements ReactiveController {
   }
 
   hostDisconnected() {
-    for (const gesture of this.keys.values()) gesture.stop()
+    this.retire()
     this.keys.clear()
-    for (const gesture of this.active.values()) {
-      gesture.stop()
-      gesture.watch.abort()
-    }
-    this.active.clear()
+    for (const gesture of this.active.values()) gesture.clear()
   }
 }

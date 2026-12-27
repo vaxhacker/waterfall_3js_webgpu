@@ -1,5 +1,6 @@
 import { html } from 'lit'
 import { controls, type Parameter } from '../sim/settings'
+import type { Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
 import { inMood, moodOf } from '../sim/mood-design'
 import { pitchName } from '../sim/sankyoku-rhythm'
@@ -12,9 +13,11 @@ const time: Parameter[] = ['audioTempo', 'audioSwing', 'audioRoot']
 
 class ClockStudio extends SettingsPanel {
   static override properties = {
-    enabled:{type:Boolean}, paused:{type:Boolean}, audio:{attribute:false},
+    base:{attribute:false}, enabled:{type:Boolean}, paused:{type:Boolean}, audio:{attribute:false},
   }
   static override styles=[...super.styles,styles]
+  declare base?: Settings
+  protected override get writtenDials() { return this.base ?? this.settings }
   declare enabled:boolean
   declare paused:boolean
   declare audio?:FallsAudio

@@ -163,6 +163,7 @@ export class InstrumentView extends AudioPanel {
     return this.spec.bus
   }
   protected override render() {
+    this.presentControls(this.editVisit ?? this.owner)
     if (!studiosReady()) return this.missing
       ? html`<p role="alert">${this.spec.title} could not load. Check the connection, then reload the page.</p>`
       : html`<p role="status">Opening ${this.spec.title}…</p>`
@@ -204,7 +205,8 @@ export class InstrumentView extends AudioPanel {
     const definition = definitions[this.app]
     const tag = unsafeStatic(definition.element)
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
-    if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
+    if (this.spec.group === 'Tools') return html`<${tag} .editVisit=${this.owner}
+      .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
@@ -226,11 +228,11 @@ export class InstrumentView extends AudioPanel {
     }
     if (this.app === 'history') return html`<history-browser .history=${this.history} .sessions=${this.sessions} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
-    if (this.app === 'lisp') return html`<lisp-listener .hostApp=${this.lispHost} .settings=${this.base ?? this.settings} .live=${this.settings} .pins=${this.pins}
+    if (this.app === 'lisp') return html`<lisp-listener .hostApp=${this.lispHost} .visit=${this.owner} .settings=${this.base ?? this.settings} .live=${this.settings} .pins=${this.pins}
       .sceneName=${this.sceneName} .running=${this.playing} .readTime=${this.readTime}
       .meters=${this.audible ? this.audio?.meterLevels : undefined} .sampleRate=${this.audio?.sampleRate} .readOpened=${this.readOpened} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
-    if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
+    if (this.app === 'orbita') return html`<clock-studio .editVisit=${this.owner} .base=${this.base} .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
@@ -246,7 +248,9 @@ export class InstrumentView extends AudioPanel {
       .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}
       @begin-voice=${() => { if (this.playing && this.audible) this.audio?.beginVoice('PanFord') }}></pan-ford-studio>`
     if (this.app === 'interface') return html`<${tag} .editVisit=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}></${tag}>`
-    if (definition.group !== 'Sound') return this.editor(tag, definition.needs)
+    // Scene-wide sound controls (PUREMOODS) request live readings in
+    // the registry. Only a channel source uses the strip's live settings.
+    if (definition.group !== 'Sound' || !definition.bus) return this.editor(tag, definition.needs)
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && this.audible}
       .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}

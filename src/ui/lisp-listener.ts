@@ -100,6 +100,7 @@ function language() {
 /** Only answers show these. They look for themselves what is new, so the prompt
  * is not drawn again with every picture of the scene. */
 const followed = {
+  visit: { attribute: false },
   hostApp: { attribute: false }, live: { attribute: false }, pins: { attribute: false }, sceneName: { attribute: false }, running: { type: Boolean },
   readTime: { attribute: false }, meters: { attribute: false }, sampleRate: { attribute: false },
 }
@@ -123,6 +124,7 @@ class LispListener extends LitElement {
   declare live: Settings | undefined
   declare pins: readonly Field[]
   declare sceneName: string | undefined
+  declare visit: object | undefined
   declare running: boolean
   declare readTime: (() => number) | undefined
   /** Set while there is sound. */
@@ -186,7 +188,7 @@ class LispListener extends LitElement {
   protected override shouldUpdate(changed: PropertyValues<this>) {
     const { settings: base, live: settings = base, pins, sceneName, running, readTime, meters, sampleRate } = this
     this.feed.hostApp = this.hostApp
-    this.feed.publish({ base, settings, pins, sceneName, running, readTime, meters, sampleRate })
+    this.feed.publish({ base, settings, pins, sceneName, visit: this.visit, running, readTime, meters, sampleRate })
     return [...changed.keys()].some((key) => !(key in followed))
   }
   protected override willUpdate() {

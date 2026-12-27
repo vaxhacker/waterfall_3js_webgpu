@@ -473,7 +473,8 @@ async function checkResume(app, page) {
       if (
         !knob.isConnected ||
         !pan.isConnected ||
-        knob.value !== live.audioSynthTone ||
+        knob.value !== voice.base.audioSynthTone ||
+        (knob.live ?? knob.value) !== live.audioSynthTone ||
         pan.value !== live.audioMixRingsPan
       )
         throw Error('Stale or remounted control')

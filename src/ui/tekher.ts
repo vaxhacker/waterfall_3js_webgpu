@@ -1,6 +1,7 @@
 import { html, nothing, svg } from 'lit'
 import { accentTargets, returnLimit, tekher, tekherPresets } from '../sim/tekher-design'
 import { tekherAccent } from '../sim/tekher-pattern'
+import { channelStatus, outputPath } from './channel-status'
 import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import styles from './styles/tekher.css'
@@ -40,18 +41,19 @@ export class TekherStudio extends InstrumentPanel {
   private clock(id: 'A' | 'B') {
     const key = `audioTekher${id}` as const
     const [label, min, max] = tekher.controls[key]
-    const value = this.held.value(key, this.settings[key])
+    const value = this.held.value(key, this.own[key])
+    const period = this.settings[key]
     const offset = id === 'A' ? 0 : this.settings.audioTekherShift
     const hint = tekher.advice[key]
     return html`<div class=${`counter ${id === 'A' ? 'bass' : 'metal'}`}>
       <div class="address">
         <label data-tip=${hint} for=${key}><b>${id}</b> ${id === 'A' ? 'Bass' : 'Metal'}</label>
-        <precise-value .scene=${this.scene} .param=${key} .label=${label} .value=${value} .text=${value === 1 ? '1 step' : `${value} steps`}></precise-value>
+        ${this.rangeReading(key, label, value, n => n === 1 ? '1 step' : `${n} steps`)}
         ${this.routing(key)}
       </div>
       <div class="roll">
         <div class="marks" aria-hidden="true">
-          ${slots.map((i) => html`<span class=${(i - offset) % value === 0 ? 'on' : ''}></span>`)}
+          ${slots.map((i) => html`<span class=${(i - offset) % period === 0 ? 'on' : ''}></span>`)}
         </div>
         <div class="length" style=${`--end:${(value - 0.5) * 100 / max}%`}></div>
         <input type="range" data-setting=${key} id=${key} min=${min} max=${max} step="1" .value=${String(value)}
@@ -91,7 +93,7 @@ export class TekherStudio extends InstrumentPanel {
     if (!this.running) return 'Clock stopped'
     if (!s.audioTekher && !s.routes.audioTekher) return 'Raise Level'
     if (!s.audioTekherGate && !s.routes.audioTekherGate) return 'Gate closed'
-    return 'Clock running'
+    return channelStatus(s, this.running, 'Tekher') || outputPath(s, 'Tekher').path || 'Clock running'
   }
 
   protected override render() {
@@ -106,7 +108,7 @@ export class TekherStudio extends InstrumentPanel {
           <span role="status" class=${this.running ? 'running' : ''}>${this.status()}</span>
           <span data-tip="Shared audio tempo and root pitch. Adjust these in the mixer.">${s.audioTempo} BPM · ${s.audioRoot} Hz</span>
         </div>
-        <preset-picker .scene=${this.scene} instant compact subject="BAD MATH" level="audioTekher" .settings=${s} .recipes=${tekherPresets}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="BAD MATH" level="audioTekher" .settings=${this.own} .recipes=${tekherPresets}></preset-picker>
       </div>
       <div class="patch">
         <section class="timers part">
@@ -125,7 +127,7 @@ export class TekherStudio extends InstrumentPanel {
         </svg>
         <section class="model part">
           <h3><b>03</b> Voice <small>Drag to shape</small></h3>
-          <tekher-pad .own=${this.own} .fm=${s.audioTekherFM} .decay=${s.audioTekherDecay}
+          <tekher-pad .scene=${this.scene} .own=${this.own} .fm=${s.audioTekherFM} .decay=${s.audioTekherDecay}
             .bend=${s.audioTekherBend} .snap=${s.audioTekherSnap}></tekher-pad>
         </section>
       </div>

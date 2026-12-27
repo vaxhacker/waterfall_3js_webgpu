@@ -100,9 +100,10 @@ export class SankyokuStudio extends StrikePanel {
   // A direct drag shifts a whole path in its own pulse units. The regular
   // Offset fader remains the keyboard, exact-entry and mapping target.
   private startShift(event: PointerEvent) {
-    if (event.button !== 0 || !event.isPrimary) return
+    if (event.button !== 0 || !event.isPrimary || this.shift) return
     const target = event.currentTarget as HTMLElement
     const rect = target.getBoundingClientRect()
+    if (!rect.height || pathWidth(rect.width) <= 0) return
     const id = pathAt(0.38 + 0.62 * (event.clientY - rect.top) / rect.height)
     if (!id) return
     const pulses = Math.round(this.settings[partKey(id, 'Pulses')])
@@ -209,15 +210,15 @@ export class SankyokuStudio extends StrikePanel {
   // shared exact-value editor, search target, pin and modulation routes.
   private fader(key: keyof Sankyoku, title: string) {
     const [label, lo, hi, step, unit] = sankyoku.controls[key]
-    const value = this.held.value(key, this.settings[key])
-    const text = value.toFixed(step === 1 ? 0 : 2) + unit
+    const value = this.held.value(key, this.own[key])
+    const format = (n: number) => n.toFixed(step === 1 ? 0 : 2) + unit
     const help = `${sankyoku.advice[key]} Double-click to reset.`
     return html`<div class="fader" ?data-mapped=${!!this.settings.routes[key]}>
       <div><label for=${key} data-tip=${help}>${title}</label>
-        <precise-value .scene=${this.scene} .param=${key} .label=${label} .value=${value} .text=${text}></precise-value>
+        ${this.rangeReading(key, label, value, format)}
       </div>
       <input id=${key} data-setting=${key} type="range" min=${lo} max=${hi} step=${step}
-        aria-label=${label} aria-valuetext=${text} aria-description=${help} data-tip=${help}
+        aria-label=${label} aria-valuetext=${format(value)} aria-description=${help} data-tip=${help}
         .value=${String(value)} style=${`--amount:${100 * (value - lo) / (hi - lo)}%`}
         @pointerdown=${(e: PointerEvent) => this.held.press(e, key, value)} @keydown=${(e: KeyboardEvent) => this.held.key(e, key, value)}
         @input=${(e: Event) => {
@@ -265,7 +266,7 @@ export class SankyokuStudio extends StrikePanel {
           <div><strong>Sankyoku</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(heard.audioRoot)} Hz</span></div>
         </div>
         <div class="ratio"><span>Polyrhythm</span><output aria-live="off">${pattern || 'By hand'}</output></div>
-        <preset-picker .scene=${this.scene} instant compact subject="Sankyoku" level="audioSankyoku" .recipes=${sankyokuPresets} .settings=${s}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Sankyoku" level="audioSankyoku" .recipes=${sankyokuPresets} .settings=${this.own}></preset-picker>
         ${this.indexed('audioSankyokuTuning', 'Tuning', tunings)}
       </header>
       <div class="inlay">

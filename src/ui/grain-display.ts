@@ -3,9 +3,10 @@ import { grainFigure, grainRate } from '../sim/grain-score'
 import type { AudioDesign } from '../sim/audio-design'
 import type { FallsAudio } from '../sim/sound'
 import { emit } from './events'
+import { SceneGesture } from './scene-gesture'
 import { HeldSettings } from './held-value'
 import { drawCloud } from './grain-cloud'
-import { VisibleMeter } from './visible-meter'
+import { peakDb, VisibleMeter } from './visible-meter'
 import styles from './styles/grain-display.css'
 
 const states = { rolling: 'Rolling', held: 'Frozen', arming: 'Filling', loading: 'Starting', unavailable: 'Live unavailable' }
@@ -25,7 +26,7 @@ function waveform(peaks: Float32Array) {
 }
 
 function peakBar(side: string, peak = 0) {
-  const db = Math.min(6, Math.max(-60, 20 * Math.log10(peak)))
+  const db = peakDb(peak)
   return html`<div role="meter" aria-label=${`${side} dry peak`} aria-valuemin="-60" aria-valuemax="6"
     aria-valuenow=${db.toFixed(1)} aria-valuetext=${db <= -60 ? 'Below −60 dB' : `${db.toFixed(1)} dBFS`}>
     <i style=${`clip-path:inset(0 ${100 * (6 - db) / 66}% 0 0)`}></i>
@@ -38,13 +39,15 @@ type Scrub = { target: HTMLElement; id: number; original: number; span: number }
  * the channel meters and the figure stops independently on scroll. */
 class GrainDisplay extends LitElement {
   static override properties = {
-    score: { attribute: false }, authored: { attribute: false }, running: { type: Boolean }, status: {},
+    scene: { attribute: false }, score: { attribute: false }, authored: { attribute: false }, running: { type: Boolean }, status: {},
     reader: { attribute: false }, levels: { attribute: false },
   }
   static override styles = styles
   declare score: AudioDesign
   declare authored: number
-  private readonly hands = new HeldSettings(this)
+  declare scene?: object | undefined
+  private readonly gestures = new SceneGesture(this)
+  private readonly hands = new HeldSettings(this, this.gestures)
   declare running: boolean
   declare status: string
   declare reader?: FallsAudio['grainMeter']
@@ -110,9 +113,9 @@ class GrainDisplay extends LitElement {
       if (!event.isPrimary || event.button !== 0 || event.ctrlKey || this.drag || span >= 1) return
       const target = event.currentTarget as HTMLElement
       target.focus({ preventScroll: true })
-      target.setPointerCapture(event.pointerId)
+      this.gestures.capture(event, this.finish)
       this.drag = { id: event.pointerId, original: this.authored, target, span }
-      this.hands.press(event, 'audioPlayhead', this.score.audioPlayhead)
+      this.hands.press(event, 'audioPlayhead', this.authored)
       window.addEventListener('blur', this.finish)
     }
     const drag = this.drag
@@ -133,8 +136,9 @@ class GrainDisplay extends LitElement {
       emit(this, 'tune', { audioPlayhead: original })
     } else {
       if (full || e.altKey || e.ctrlKey || e.metaKey) return
-      const value = this.hands.value('audioPlayhead', this.score.audioPlayhead)
+      const value = this.hands.value('audioPlayhead', this.authored)
       this.hands.key(e, 'audioPlayhead', value)
+      if (e.defaultPrevented) return
       switch (e.key) {
         case 'ArrowUp':
         case 'ArrowRight': this.setPosition(value + 1); break

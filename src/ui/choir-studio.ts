@@ -89,6 +89,7 @@ export class ChoirStudio extends InstrumentPanel {
   }
 
   private write(value: number) {
+    this.manual.move('audioVowel', value)
     if (this.authored.audioVowel !== value) this.tune({ audioVowel: value })
   }
   private input(event: Event) {
@@ -104,6 +105,7 @@ export class ChoirStudio extends InstrumentPanel {
     const input = event.currentTarget as HTMLInputElement
     input.focus({ preventScroll: true })
     this.gestures.capture(event, () => this.release())
+    this.manual.begin(event, 'audioVowel', this.authored.audioVowel)
     this.drag = { input, id: event.pointerId, start: this.authored.audioVowel }
     window.addEventListener('blur', this.cancel)
     this.move(event)
@@ -119,6 +121,7 @@ export class ChoirStudio extends InstrumentPanel {
   }
   private release() {
     const drag = this.drag
+    if (drag) this.manual.end('audioVowel')
     delete this.drag
     window.removeEventListener('blur', this.cancel)
     if (drag?.input.hasPointerCapture(drag.id)) drag.input.releasePointerCapture(drag.id)
@@ -135,6 +138,7 @@ export class ChoirStudio extends InstrumentPanel {
     else this.cancel()
   }
   private key(event: KeyboardEvent) {
+    this.manual.begin(event, 'audioVowel', this.authored.audioVowel)
     if (!this.drag || event.key !== 'Escape') return
     event.preventDefault()
     event.stopPropagation()
