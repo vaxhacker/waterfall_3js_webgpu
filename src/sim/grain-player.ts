@@ -29,6 +29,8 @@ const harmonics = [3, 4, 6, 8, 9, 12, 15] as const
 export function grainPitch(root: number, rate: number, position: number, written = root) {
   // Move the bank up in octaves with the recording. A high transposition
   // leaves very little energy in the lowest harmonics of the water.
+  // Select the register before PUREMOODS moves the key. A small rise
+  // across a bank boundary would otherwise drop the sound almost an octave.
   const octave = Math.max(0, Math.ceil(Math.log2((120 * rate) / written)))
   const harmonic = harmonics[Math.floor(position * harmonics.length)] ?? 15
   return root * 2 ** octave * harmonic
@@ -122,7 +124,9 @@ export function createGrains(
     const g = grainShape(s, sample.duration, Math.random(), Math.random(), false, interval)
     let hz = 0
     if (pad || (s.audioResonance > 0 && Math.random() * 100 < s.audioResonance)) {
-      const written = interval === undefined ? grainPitch(s.audioRoot, g.rate, Math.random(), writtenRoot(s)) : 4 * s.audioRoot * g.rate
+      const written = interval === undefined
+        ? grainPitch(s.audioRoot, g.rate, Math.random(), writtenRoot(s))
+        : 4 * s.audioRoot * g.rate
       // Only the resonator has a note. Never retime the underlying water.
       hz = interval === undefined ? chordPitch(s, written) : moodPitch(s, written)
     }
