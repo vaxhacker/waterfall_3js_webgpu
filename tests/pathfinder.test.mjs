@@ -149,6 +149,11 @@ test('forward flight clears rising ground and a submerged opening keeps its init
   dive.input.drive = 1
   dive.advance(.1, { at: () => -3 })
   assert.equal(dive.eye.y, -2)
+  const shore = { at: (_, z) => Math.min(2, 6 - z) }
+  for (let i = 0; i < 20; i++) {
+    dive.advance(.1, shore)
+    assert.ok(dive.eye.y >= shore.at(dive.eye.x, dive.eye.z) + .35)
+  }
 })
 
 test('angle seam takes the short path and recording stops after five minutes', () => {

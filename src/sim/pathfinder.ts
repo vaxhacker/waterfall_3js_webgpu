@@ -118,7 +118,7 @@ export class Flight {
       // A dive may begin below the usual clearance. Keep that allowance
       // only while it is needed. Never gain a new deficit flying uphill.
       const movingAcross = m.drive || m.strafe
-      const clearance = () => Math.max(.15, (terrain?.at(p.x, p.z) ?? 0) + .35)
+      const clearance = () => (terrain?.at(p.x, p.z) ?? 0) + .35
       const deficit = movingAcross ? Math.max(0, clearance() - p.y) : 0
       if (movingAcross) {
         p.x = steer(p.x, p.x + (z * m.strafe - x * m.drive) * step, -25, 25)
@@ -126,7 +126,7 @@ export class Flight {
       }
       if (m.lift || movingAcross) {
         const floor = clearance()
-        p.y = steer(p.y, p.y + m.lift * step, floor, 27)
+        p.y = steer(p.y, p.y + m.lift * step, Math.max(.15, floor), 27)
         if (movingAcross) p.y = Math.max(p.y, floor - deficit)
       }
     }
