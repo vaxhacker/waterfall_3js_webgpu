@@ -141,7 +141,7 @@ Open **Apps → Waterfall Designer**. Try **Profile → Corkscrew**, then change
 
 Shape the receiving pool in **Explorer → Fluid → Pool & shoreline**. To calm the surface without turning down the falls, lower **Surface swell** here and **Impact impulse** under **Hydrodynamics**.
 
-Look up a waterfall or a lava flow in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 146 articles cover 98 real falls, how waterfalls form and work, and magma and lava. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
+Look up a waterfall or a lava flow in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 157 articles cover 98 real falls, the rivers that feed them, how waterfalls form and work, and magma and lava. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
 
 Rate scenes with one to five stars for the picture, water, camera, sound and more, beside a scene in the library. Rate the apps the same way, beside an app in the **Apps** menu. **Export ratings** copies everything as JSON.
 
