@@ -1,4 +1,4 @@
-# <img src="public/icon-180.png" width="36" height="36" align="center" alt=""> WɐtèrfɐllSim
+# <img src="public/icon-180.png" width="36" height="36" align="center" alt=""> WɐtérfɐllSim
 
 *The best in waterfall simulation technologies by the Waterfall Co. All rights reserved.*
 

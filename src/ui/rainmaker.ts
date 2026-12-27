@@ -1,4 +1,5 @@
 import { html, type PropertyValues } from 'lit'
+import { brand } from '../brand'
 import { RainBed, type Bead } from '../sim/rainmaker-bed'
 import { rainmaker, rainmakerPresets } from '../sim/rainmaker-design'
 import type { VoiceReading } from '../sim/voice'
@@ -186,7 +187,7 @@ export class RainmakerStudio extends InstrumentPanel {
             <path d="M22 16C22 16 14 26 14 31A8 8 0 0 0 30 31C30 26 22 16 22 16Z M17 30Q17 35 22 36"/>
             <circle cx="22" cy="27" r="2" fill="currentColor" />
           </svg>
-          <div><span>WɐtèrfɐllSim</span><strong>Rainmaker</strong></div>
+          <div><span>${brand.wordmark}</span><strong>Rainmaker</strong></div>
         </div>
         <preset-picker instant compact subject="Rainmaker" level="audioRainmaker" .recipes=${rainmakerPresets} .settings=${s}></preset-picker>
       </header>
