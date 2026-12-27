@@ -17,6 +17,12 @@ export class ControlFrame {
   private offsets: ReadonlyMap<Parameter, number> = new Map()
   get active() { return !!this.offsets.size }
 
+  snapshot() {
+    const copy = new ControlFrame()
+    copy.update(this.offsets)
+    return copy
+  }
+
   update(next: ReadonlyMap<Parameter, number>) {
     if (next === this.offsets || (next.size === this.offsets.size && [...next].every(([key, value]) => this.offsets.get(key) === value))) return false
     this.offsets = next

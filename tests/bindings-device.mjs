@@ -182,13 +182,14 @@ export async function checkBindings(app, page) {
     try {
       const error = lab.beginPhoto()
       el.clearKeys()
+      const quick = lab.photoControls
       const frozen = [lab.live.spray, lab.glance.spray, lab.settings.spray]
       lab.endPhoto()
-      return [error, ...frozen, lab.live.spray]
+      return [error, ...frozen, lab.live.spray, quick.sample(lab.settings).spray]
     } finally {
       delete lab.device
     }
-  }), [undefined, held.live, held.live, initial.spray, initial.live])
+  }), [undefined, held.live, held.live, initial.spray, initial.live, held.live])
   await sample()
 
   await launcher(app).trigger.click()
