@@ -96,6 +96,28 @@ async function checkChantAudio(page) {
     check(harmonic(0.2, 330) > 3 * harmonic(1.2, 330), 'oo first resonance')
     check(harmonic(1.2, 1210) > 3 * harmonic(0.2, 1210), 'ah second resonance')
     check(harmonic(2.2, 2200) > 2 * harmonic(1.2, 2200), 'ee second resonance')
+    // With the scene root held still, Calm moves a fourth to a major
+    // third. Its second syllable starts at +8 and should land at +7.
+    const held = await render({ audioChantRegister: 5, audioChantBreath: 0 }, 6.1, [
+      [0.6, { audioMood: 3 }], [1.8, { audioMood: 0 }], [3, { audioMood: 3 }],
+    ])
+    for (const [before, after] of held.readings)
+      check(before.note === after.note && before.phase === after.phase && before.level === after.level, 'pitch edit restarted a note')
+    function strength(at, step) {
+      const hz = 110 * 2 ** (step / 12)
+      const samples = held.y.subarray(Math.round(at * rate), Math.round((at + 0.5) * rate))
+      let x = 0, y = 0
+      for (const [i, sample] of samples.entries()) {
+        const phase = 2 * Math.PI * hz * i / rate
+        const windowed = sample * (1 - Math.cos(2 * Math.PI * i / samples.length))
+        x += windowed * Math.cos(phase)
+        y += windowed * Math.sin(phase)
+      }
+      return Math.hypot(x, y)
+    }
+    check(strength(1, 4) > 8 * strength(1, 5), 'sustained pitch missed Calm')
+    check(strength(2.2, 5) > 8 * strength(2.2, 4), 'Off failed to restore the held pitch')
+    check(strength(5, 7) > 8 * strength(5, 8), 'next pitch kept its old scale')
     const fast = { audioTempo: 120, audioChantPace: 1, audioChantMotion: 100 }
     const queued = await render(fast, 4.2, [
       [0.3, { audioChantMouth: 80 }], [0.92, {}], [3.36, {}], [3.91, { audioChantMotion: 0 }],
