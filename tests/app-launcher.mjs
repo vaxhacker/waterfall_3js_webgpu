@@ -165,6 +165,8 @@ export async function checkLauncher(root, page, apps) {
     ['mudd', 'mudd'],
     ['euclidean', 'agate'],
     ['eurorack', 'lfo'],
+    ['eurorack oscillator', 'lfo'],
+    ['video eurorack', 'videorack'],
     ['grain film', 'darkroom'],
     ['autofocus', 'lens'],
     ['shrine', 'altar'],

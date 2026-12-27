@@ -458,6 +458,11 @@ test('Apps and scenes share exact hashtags, accent folding and multiword searche
   assert.deepEqual(findApps('fire #fir').ids, [])
   assert.deepEqual(findApps('∞').ids, ['infinity'])
   assert.deepEqual(findApps('slow motion #tool').ids, ['speed'])
+  const racks = findApps('eurorack')
+  assert.deepEqual(racks.ids, ['videorack', 'lfo'])
+  assert.equal(racks.keyword, 'lfo')
+  assert.equal(findApps('eurorack', new Set(['videorack'])).keyword, 'videorack')
+  assert.deepEqual(findApps('video eurorack').ids, ['videorack'])
 })
 
 test('Everyday words find the Apps that do the job', () => {
