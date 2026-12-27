@@ -73,7 +73,7 @@ const empty: Memory = { automatic: new Map(), switches: new Map(), parked: new M
 // the three maps by reference, without retaining a scene or its windows.
 class Levels {
   memory = empty
-  coming: Source | undefined
+  coming: { key: Source; before: Memory } | undefined
   managed = false
   previews?: WeakMap<Settings, Parked>
   followed?: WeakMap<Settings, Memory>
@@ -81,6 +81,7 @@ class Levels {
 const visits = new WeakMap<object, Levels>()
 const checkpoints = new WeakMap<object, Memory>()
 const powerEdits = new WeakSet<Partial<Settings>>()
+const levelUndos = new WeakMap<Partial<Settings>, { owner: object; before: Memory }>()
 const preview = {}
 
 function historyFor(owner: object) {
@@ -203,12 +204,46 @@ export function arrive(s: Settings, key: Source, sound: string, patch: Partial<S
   const { automatic } = history.memory
   if (!wake && (automated(s, key) || automatic.get(key) !== s[key])) return patch
   const level = arrival(s, key, sound)
+  history.coming = { key, before: history.memory }
   history.memory = { ...history.memory, automatic: new Map(automatic).set(key, level) }
-  history.coming = key
   return { ...patch, [key]: level }
 }
+
+/** A local Undo can run after edits in other strips. Remember the choices
+ * that preceded this preset, even if arrive() has already fitted a level.
+ * Bind them to the inverse only when the editor knows what it can restore. */
+export function levelUndo(owner: object = preview, patch?: Partial<Settings>) {
+  const history = visits.get(owner), choice = history?.coming
+  const before = choice && patch?.[choice.key] !== undefined ? choice.before : history?.memory ?? empty
+  return (inverse: Partial<Settings>) => {
+    levelUndos.set(inverse, { owner, before })
+    return inverse
+  }
+}
+
+function restoreKeys<K, V>(current: ReadonlyMap<K, V>, before: ReadonlyMap<K, V>, affected: (key: K) => boolean) {
+  if (current === before) return current
+  const result = new Map(current)
+  for (const key of current.keys()) if (affected(key)) result.delete(key)
+  for (const [key, value] of before) if (affected(key)) result.set(key, value)
+  return result
+}
+
 /** A hand can claim even a number that an earlier sound also chose. */
 export function levelsTaken(patch: Partial<Settings>, owner: object = preview) {
+  const undo = levelUndos.get(patch)
+  if (undo?.owner === owner) {
+    levelUndos.delete(patch)
+    const history = historyFor(owner), { memory } = history, { before } = undo
+    const affected = (key: Parameter) => patch[key] !== undefined
+    history.memory = {
+      automatic: restoreKeys(memory.automatic, before.automatic, affected),
+      switches: restoreKeys(memory.switches, before.switches, affected),
+      parked: restoreKeys(memory.parked, before.parked, strip => strip.sources.some(affected)),
+    }
+    history.coming = undefined
+    return
+  }
   const history = visits.get(owner)
   if (!history || powerEdits.has(patch)) return
   const { automatic, switches } = history.memory
@@ -216,13 +251,13 @@ export function levelsTaken(patch: Partial<Settings>, owner: object = preview) {
   for (const [key, level] of automatic) {
     const value = patch[key]
     if (value === undefined || (value === 0 && switches.has(key))) continue
-    if (key !== history.coming || level !== value) {
+    if (key !== history.coming?.key || level !== value) {
       kept ??= new Map(automatic)
       kept.delete(key)
     }
   }
   if (kept) history.memory = { ...history.memory, automatic: kept }
-  if (history.coming && patch[history.coming] !== undefined) history.coming = undefined
+  if (history.coming && patch[history.coming.key] !== undefined) history.coming = undefined
 }
 
 /** A standalone preview has no scene token to retire. */
