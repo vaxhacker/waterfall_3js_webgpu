@@ -1,3 +1,4 @@
+import { EditLinks } from '../sim/edit-links'
 import { SceneHands } from './scene-part'
 import { SceneGesture } from './scene-gesture'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -8,7 +9,7 @@ import { SettingsPanel } from './fields'
 import styles from './styles/break-velocity.css'
 
 type Levels = Partial<Record<DrumVelocity, number>>
-type Change = { before: Levels; after: Levels }
+type Change = { before: Levels; after: Levels; links: EditLinks }
 type Stroke = Change & {
   id: number
   superseded: Set<DrumVelocity>
@@ -72,9 +73,22 @@ class BreakVelocity extends SettingsPanel {
   }
 
   private reconcile(change: Change) {
-    for (const key of keys)
-      if (change.after[key] !== undefined && change.after[key] !== this.authored[key]) this.supersede(change, key)
-    return Object.keys(change.after).length > 0
+    const s = this.authored, { after, links } = change
+    // A swipe can cover unrelated beats as well as both ends of one
+    // mapping. A later edit to an arm retires just the linked group.
+    for (const key of keys) {
+      if (after[key] !== undefined && after[key] !== s[key] && !links.related(s, key)) this.supersede(change, key)
+    }
+    if (!links.current(s, after)) {
+      for (const key of keys) {
+        if (after[key] !== undefined && links.related(s, key)) this.supersede(change, key)
+      }
+      change.links = new EditLinks()
+    } else {
+      // A previously touched beat may have followed a later input.
+      for (const key of keys) if (after[key] !== undefined) after[key] = s[key]
+    }
+    return Object.keys(after).length > 0 || change.links.changed
   }
 
   private readonly discard = () => {
@@ -99,7 +113,9 @@ class BreakVelocity extends SettingsPanel {
     if (!Object.keys(after).length) return
     // The local undo can later lose a superseded beat. Keep the patch
     // already sent to the scene independent of that bookkeeping.
-    this.undo = { before, after: { ...after } }
+    const links = new EditLinks()
+    links.record(this.authored, after)
+    this.undo = { before, after: { ...after }, links }
     this.tune(after)
   }
 
@@ -119,7 +135,7 @@ class BreakVelocity extends SettingsPanel {
     // the empty track instead sets the level immediately.
     const grab = Math.abs(cap - event.clientY) <= 8
     const offset = grab ? event.clientY - cap : 0
-    const stroke: Stroke = { id: event.pointerId, input, bank, index, value, offset, before: {}, after: {}, superseded: new Set() }
+    const stroke: Stroke = { id: event.pointerId, input, bank, index, value, offset, before: {}, after: {}, links: new EditLinks(), superseded: new Set() }
     this.stroke = stroke
     window.addEventListener('blur', this.cancel)
     this.gestures.watch(event, () => { if (this.stroke === stroke) this.discard() })
@@ -156,21 +172,25 @@ class BreakVelocity extends SettingsPanel {
     stroke.value = level
     stroke.index = end
     this.selected = end
-    if (Object.keys(delta).length) this.tune(delta)
+    if (Object.keys(delta).length) {
+      stroke.links.record(this.authored, delta)
+      this.tune(delta)
+    }
   }
 
   private finish(cancel: boolean) {
     if (!this.stroke) return
     const { index, before, after } = this.stroke
     this.reconcile(this.stroke)
+    const { links } = this.stroke
     this.discard()
     for (const key of keys) if (before[key] === after[key]) {
       delete before[key]
       delete after[key]
     }
-    if (Object.keys(after).length) {
-      if (cancel) this.tune(before)
-      else this.undo = { before, after }
+    if (Object.keys(after).length || links.changed) {
+      if (cancel) this.tune(links.include(before))
+      else this.undo = { before, after, links }
     }
     if (this.isConnected) this.focusBeat(index)
     this.requestUpdate()
@@ -272,7 +292,7 @@ class BreakVelocity extends SettingsPanel {
           <button type="button" aria-label="Undo velocity change" data-tip="Restore the last velocity stroke or reset."
             ?disabled=${!undoable} @click=${() => {
               if (!this.undo || this.stroke) return
-              if (this.reconcile(this.undo)) this.tune(this.undo.before)
+              if (this.reconcile(this.undo)) this.tune(this.undo.links.include(this.undo.before))
               delete this.undo
               this.requestUpdate()
             }}>Undo</button>

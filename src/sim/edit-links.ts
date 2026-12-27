@@ -93,6 +93,17 @@ export class EditLinks {
     return scene.macroMap?.some(slot => slot.targets.some(t => this.fields.has(t.key) || this.restore.has(t.key)))
   }
 
+  /** A stroke can contain both linked and independent fields. If another
+   * editor changes a connection, keep the independent part reversible. */
+  related(scene: Patch, key: Key) {
+    const uses = (s: Patch) => {
+      const arms = s.octopus
+      return !!(arms?.targets.length && (arms.source === key || arms.targets.some(t => t.key === key))) ||
+        !!s.macroMap?.some(slot => slot.targets.some(t => t.key === key))
+    }
+    return uses(scene) || uses(this.before) || uses(this.after) || (!!this.pending && uses(this.pending))
+  }
+
   /** Reject a changed pivot, a newer arm edit or a newly linked field. */
   matches(scene: Patch, side: Side = 'after') {
     if (this.pending) return false
@@ -102,6 +113,11 @@ export class EditLinks {
     if (!expected.octopus && arms?.targets.length &&
         (this.fields.has(arms.source) || arms.targets.some(t => this.fields.has(t.key)))) return false
     return !!expected.macroMap || !this.touchesBank(scene)
+  }
+
+  get changed() {
+    for (const key of this.restore) if (this.before[key] !== this.after[key]) return true
+    return false
   }
 
   include(patch: Patch, side: Side = 'before'): Patch {

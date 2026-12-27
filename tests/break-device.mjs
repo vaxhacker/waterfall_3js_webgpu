@@ -222,6 +222,42 @@ async function checkPaint(host) {
     await restore()
   }
 
+  // Beat 2 drives an arm in a different editor. Keep a hand on that
+  // arm during a stroke. Escape and Undo restore the old pivot only.
+  await host.evaluate(el => {
+    el.originalKit = el.settings
+    const target = { key: 'mist', low: 0, home: 60, high: 100, at: 80, curve: 1 }
+    el.settings = { ...el.settings, audioBreakVelocity2: 100, mist: 60,
+      octopus: { source: 'audioBreakVelocity2', targets: [target] } }
+  })
+  for (const cancel of [true, false]) {
+    await host.evaluate(el => { el.held = new Map([['mist', { valueIn: () => 83 }]]) })
+    await page.mouse.move(x(2), y(30))
+    await page.mouse.down()
+    await page.mouse.move(x(5), y(35))
+    assert.notEqual(await host.evaluate(el => el.settings.octopus.targets[0].at), 80)
+    await host.evaluate(el => { el.held = undefined })
+    if (cancel) await page.keyboard.press('Escape')
+    await page.mouse.up()
+    if (!cancel) await undo.click()
+    assert.deepEqual(await host.evaluate(el => [el.settings.audioBreakVelocity2, el.settings.mist,
+      el.settings.octopus.targets[0].at, 'mist' in el.writes.at(-1)]), [100, 60, 80, false])
+  }
+  // A new arm edit conflicts with beat 2, but not with beat 5.
+  await page.mouse.move(x(2), y(31))
+  await page.mouse.down()
+  await page.mouse.move(x(5), y(35))
+  await page.mouse.up()
+  const drivenBeat = (await all())[1]
+  await host.evaluate(el => { el.settings = window.model.applyPatch(el.settings, { mist: 27 }) })
+  await undo.click()
+  assert.deepEqual(await host.evaluate(el => [el.settings.audioBreakVelocity2, el.settings.audioBreakVelocity5,
+    el.settings.mist, 'octopus' in el.writes.at(-1)]), [drivenBeat, initial[4], 27, false])
+  await host.evaluate(el => {
+    el.settings = el.originalKit
+    delete el.originalKit
+  })
+
   // A pattern swap within the visit changes ownership even if the new
   // pattern happens to have exactly the last values written by the hand.
   const oldPattern = await host.evaluate(el => el.settings.audioBreakPattern)
@@ -421,7 +457,7 @@ export async function checkBreakDevice(page, pictures = false) {
     el.signals = []
     el.addEventListener('tune', ({ detail }) => {
       el.writes.push(detail)
-      el.settings = applyPatch(el.settings, detail)
+      el.settings = applyPatch(el.settings, detail, el.held)
     })
     el.addEventListener('route-amount', ({ detail }) => {
       el.settings = { ...el.settings, ...window.model.editMapping(el.settings, detail) }
