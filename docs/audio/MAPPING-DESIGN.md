@@ -12,7 +12,7 @@ The sections below describe the design references and further ideas, including g
 
 Live’s Max for Live Envelope Follower pairs Map with a target click and preserves manual adjustment in Modulation mode ([Ableton Live 12 manual, §34.2.2](https://www.ableton.com/en/live-manual/12/max-for-live-devices/)). Zebra 3 shows modulation depth at the focused target and leaves a small wave icon when focus moves away ([Zebra 3 guide, pp. 77–78](https://u-he.com/downloads/manuals/plugins/zebra3/Zebra3%20user%20guide.pdf#page=77)). Combine those ideas in WaterfallSim by giving each numeric reading a name, live value and Map button. For color, pair the swatch with labeled channel readings so the user knows which number will drive the dial.
 
-While armed, keep **Mapping Light level · Click a dial or slider in any app.** and **Cancel** visible across app changes. Outline eligible controls and mark occupied ones with an SC badge. Accept a click, tap or keyboard activation without starting a value edit. Scrolling or dragging away should leave the choice pending. Escape or Cancel should discard it. After a successful pick, exit mapping and leave focus at the dial. Press Map again to drive another control from the same reading.
+While armed, keep the reading, the dial under the pointer and **Cancel** visible across app changes. Outline eligible controls and mark occupied ones with an SC badge. Accept a click, tap or keyboard activation without starting a value edit. Scrolling or dragging away should leave the choice pending. Escape or Cancel should discard it. After a successful pick, exit mapping and leave focus at the dial. Press Map again to drive another control from the same reading.
 
 ## The matrix and SC badge should edit the same route
 
@@ -20,7 +20,7 @@ While armed, keep **Mapping Light level · Click a dial or slider in any app.** 
 
 **Proposed editor.** Group routes under each reading. Show the destination app and dial, signed amount and a link to reveal the dial. Open the same route from its matrix row or local SC badge. Put a zero-centered **Amount** slider, curve, range, bypass and Unmap beside the dial. Label timing controls **Shared · Scene and color** or **Shared · Input** and show how many routes an edit affects. Bitwig provides a precedent for editing a connection from either endpoint ([Bitwig Studio guide](https://www.bitwig.com/userguide/latest/the_unified_modulation_system/)).
 
-Selecting the same pair again should reopen it. If another source already occupies the dial, offer **Replace** with both names visible and preserve the old connection until confirmed. Replacing or removing SC should leave every LFO assignment intact.
+Selecting the same pair again should reopen it. If another source already occupies the dial, show its name before the click. Switch on selection and support Undo. Replacing or removing SC should leave every LFO assignment intact.
 
 ## Show the reading, envelope, amount and slider together
 

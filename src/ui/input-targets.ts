@@ -6,6 +6,7 @@ import { editRoute, setConnection, sidechainConnection } from '../sim/routing'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
 import { firstSceneLane, scoreSource, sensorIndex, isTrigger } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type Settings } from '../sim/settings'
+import type { MappingSource } from './click-mapping'
 import type { Sidechain } from '../sim/sidechain'
 import { emit, SettingsPanel } from './fields'
 import { VisibleMeter } from './visible-meter'
@@ -38,6 +39,8 @@ export class InputTargets extends SettingsPanel {
   declare private expanded: Parameter | undefined
 
   private shownLevel = 0
+  private cancelMapping?: (() => void) | undefined
+  private aim = ''
 
   // A quiet scene can have no mapped controls yet. Its first reading
   // still changes even though the base settings keep the same identity.
@@ -87,10 +90,16 @@ export class InputTargets extends SettingsPanel {
     return () => this.chain.mode === mode && this.chain.identity === source
   }
   private arm() {
+    if (this.cancelMapping) return this.cancelMapping()
     const lane = this.lane
     if (lane < firstSceneLane && !this.chain?.mode) return
     this.choosing = false
-    emit(this,'map-sidechain',{
+    emit<MappingSource>(this,'map-sidechain',{
+      feedback: (cancel, target = '') => {
+        this.cancelMapping = cancel
+        this.aim = target
+        this.requestUpdate()
+      },
       lane, name:signalName(lane,this.chain?.mode),
       valid: lane < firstSceneLane ? this.inputGuard() : undefined,
       connect:(key:Parameter) => {
@@ -198,16 +207,18 @@ export class InputTargets extends SettingsPanel {
             <strong>${name}</strong>
             <i aria-hidden="true" style=${'--level:' + Math.min(100, Math.max(0, (level ?? 0) * 100)) + '%'}></i>
             <span>${measured(level)}</span>
+            ${this.cancelMapping ? html`<b class="aim">→ ${this.aim || 'Dial or slider'}</b>` : nothing}
           </div>
           ${canChoose ? html`<button class="choose route-key" aria-expanded=${choosing}
             @click=${() => { this.choosing = !choosing }}>${choosing ? 'Hide choices' : 'Choose reading'}</button>` : nothing}
-          <button id="add" class="primary route-key" aria-label=${'Map ' + name}
+          <button id="add" class="primary route-key" aria-pressed=${!!this.cancelMapping}
+            aria-label=${this.cancelMapping ? 'Cancel mapping ' + name : 'Map ' + name}
             aria-description="Then click a dial or slider in any app. Escape cancels." @click=${this.arm}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="7.5"></circle>
               <path d="M12 1v6m0 10v6M1 12h6m10 0h6"></path>
               <circle cx="12" cy="12" r="1.25" fill="currentColor"></circle>
-            </svg>Map ${name}
+            </svg>${this.cancelMapping ? 'Cancel' : 'Map ' + name}
           </button>
         </div>
       ` : nothing}
@@ -217,7 +228,7 @@ export class InputTargets extends SettingsPanel {
           <span class="dial-head">Dial<span class="values"><span>Base</span> → <span>Live</span></span></span>
         </div>
         ${repeat(keys, key => key, key => this.row(key))}
-      </div>` : html`<small class="hint">Press Map, then click a dial or slider in any app.</small>`}
+      </div>` : nothing}
     </div>`
   }
 }

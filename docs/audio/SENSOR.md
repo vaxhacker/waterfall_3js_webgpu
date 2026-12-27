@@ -5,7 +5,7 @@ A gust, a splash or a flash happens in the world. **Sens0R** measures it. You de
 ## Map a dial
 
 1. Open **Apps → Sens0R → Signals**. Select **Wind** and **Level**. A check mark shows each selection.
-2. Press **Map Wind level**. Open Explorer and click the **Spray** slider. That click connects it without changing its base setting. Use **Cancel** or Escape to stop before you pick a dial.
+2. Press **Map Wind level**. Open Explorer and click the **Spray** slider. That click connects it without changing its base setting. While Map is active, dashed outlines mark possible targets. Hover or focus one to see its name. The band on a free slider previews its travel. Use **Cancel** or Escape to stop before you pick a dial.
 3. In the panel beside Spray, drag the signed amount. A positive amount raises Spray as the wind picks up. A negative amount lowers it. Click the percentage to type an exact amount. Enter saves it and Escape cancels the edit.
 
 Mapping the dial earns **Point to Point** in the Playtest checklist.
@@ -49,7 +49,7 @@ Press **Map Wind level** again and click **Mist density**. Give Spray and Mist d
 | **Base → Live** | The value you set and the current result after all modulation and limits. An LFO can still move the dial when the sidechain is quiet. |
 | **×** | Remove just that connection. **Undo** restores it. |
 
-Each dial has room for one sidechain and four LFOs. If you map over another sidechain, **Replace** keeps the amount and range. **Cancel** leaves it alone.
+Each dial has room for one sidechain and four LFOs. Choosing a different reading for an occupied dial switches it immediately and keeps its amount and range. **Undo** brings back the previous reading. **Cancel** stops a pending Map before you pick a dial.
 
 Open **Envelope** on a connection to change how fast the response rises and falls. For the full set of scene controls, expand **Level and trigger settings** below the matrix on Signals or Synesthesia. Scene and picture levels share attack and release. Their triggers share threshold, retrigger delay and decay. Input has its own timing. Patterns follow their sequencers. To change how much one dial moves, use the amount on its row.
 
