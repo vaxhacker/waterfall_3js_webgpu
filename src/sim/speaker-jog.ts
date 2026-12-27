@@ -48,6 +48,9 @@ export class SpeakerJog {
   private closed = false
   private running = false
   private level = 0
+  private behind = false
+  // Neither wheel needs to stay open to keep the speaker badge accurate.
+  get delayed() { return this.behind }
   private reversed = false
   private replayed = false
   private readonly listeners = new Set<(position: TapePosition) => void>()
@@ -84,7 +87,7 @@ export class SpeakerJog {
     this.report({ available: 0, behind: 0, speed: 1 })
   }
   move(action: JogMove) {
-    if (action.type === 'sleep' || action.type === 'live') this.reversed = this.replayed = false
+    if (action.type === 'live' || action.type === 'sleep') this.behind = this.reversed = this.replayed = false
     this.node?.port.postMessage(action)
   }
   /** A listener can rewind under Volume, close it and return from SCRUBZ.
@@ -96,7 +99,8 @@ export class SpeakerJog {
     return heard
   }
   private report(position: TapePosition) {
-    if (!position.behind) this.reversed = this.replayed = false
+    this.behind = this.running && !this.closed && position.behind >= .05
+    if (!this.running || !position.behind) this.reversed = this.replayed = false
     else if (position.speed < 0) this.reversed = true
     else if (this.reversed && position.behind >= 3 && position.speed === 1) this.replayed = true
     for (const listener of this.listeners) listener(position)
@@ -121,6 +125,7 @@ export class SpeakerJog {
   }
   close() {
     this.closed = true
+    this.behind = false
     this.reversed = this.replayed = false
     const node = this.node
     if (!node) return
