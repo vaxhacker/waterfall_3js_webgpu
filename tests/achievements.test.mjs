@@ -72,6 +72,8 @@ function open(storage = memory(), now = () => 1000) {
 const item = (id) => m.achievementById.get(id)
 
 test('every achievement is complete, distinct and possible', () => {
+  assert.equal(new Set(achievements.map(({ psst }) => psst)).size, achievements.length)
+  for (const { psst } of achievements) assert.ok(psst.trim() && psst.length <= 32, psst)
   assert.equal(new Set(achievements.map(({ id }) => id)).size, achievements.length)
   assert.equal(new Set(achievements.map(({ title }) => title)).size, achievements.length)
   assert.equal(new Set(achievements.map(({ lore }) => lore)).size, achievements.length)

@@ -6,7 +6,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export * from './src/ui/app-directory'`,
+    contents: `export * from './src/ui/app-directory'
+      export { appPresets } from './src/ui/app-presets'
+      export { defaults } from './src/sim/settings'`,
   },
   bundle: true,
   write: false,
@@ -68,4 +70,26 @@ test('rated apps come best first, each number of stars in a group of its own', (
 test('the catalog for the export names every app once, with its group', () => {
   assert.deepEqual(m.appCatalog.map(({ id }) => id).sort(), [...all].sort())
   assert.deepEqual(m.appCatalog.find(({ id }) => id === 'infinity'), { id: 'infinity', name: '∞', group: 'Rhythm' })
+})
+
+test('app preset banks recall named patches without touching the input scene', () => {
+  const before = structuredClone(m.defaults)
+  for (const [app, presets] of m.appPresets) {
+    assert.ok(all.includes(app) && presets.length, app)
+    assert.equal(new Set(presets.map(preset => preset.name)).size, presets.length, app)
+    for (const preset of presets) {
+      assert.equal(preset.app, app)
+      assert.ok(preset.name.trim() && preset.name !== 'Custom', app)
+      const patch = preset.recall(m.defaults)
+      assert.ok(Object.keys(patch).length, preset.name)
+      for (const [key, value] of Object.entries(patch)) {
+        assert.ok(Object.hasOwn(m.defaults, key), `${app} ${preset.name} ${key}`)
+        if (typeof value === 'number') assert.ok(Number.isFinite(value), key)
+      }
+    }
+  }
+  assert.deepEqual(m.defaults, before)
+  const pour = m.appPresets.get('pour')[0].recall(m.defaults)
+  assert.ok(!('pourX' in pour || 'pourZ' in pour || 'pourLocked' in pour))
+  assert.equal(m.appPresets.get('synth')[0].recall({ ...m.defaults, audioSynth: 13 }).audioSynth, undefined)
 })

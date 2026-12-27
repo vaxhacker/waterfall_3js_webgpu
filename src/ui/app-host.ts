@@ -29,6 +29,8 @@ export interface WindowView {
 }
 
 interface Inputs {
+  /** A temporary launcher preview, never written to the scene. */
+  sample?: Settings
   base: Settings
   index: number
   error: boolean
@@ -104,8 +106,8 @@ export class AppHost {
     const { lab } = this, { sim } = lab
     const { index, error } = inputs
     const seen = frame?.seen
-    const base = seen?.base ?? inputs.base
-    const settings = () => seen ? lab.crossfader ? seen.frame() : seen.live : lab.live
+    const base = seen?.base ?? inputs.sample ?? inputs.base
+    const settings = () => seen ? lab.crossfader ? seen.frame() : seen.live : inputs.sample ?? lab.live
     switch (id) {
       case 'mixer': {
         const side = frame?.mixerSide
@@ -150,7 +152,7 @@ export class AppHost {
     const material = id === 'liquid' || id === 'walker'
     // Sample before the material blend so previews apply it only once.
     const source = !seen
-      ? material || id === 'droplets' || id === 'tension' ? modulate(base, sim.signalTime, lab.chain) : lab.live
+      ? inputs.sample ?? (material || id === 'droplets' || id === 'tension' ? modulate(base, sim.signalTime, lab.chain) : lab.live)
       : frame?.separate && id === 'icicle' && !frame.away ? airState(seen.frame(), sim.time, sim.airMotion)
       : frame?.separate || material ? seen.frame() : seen.live
     const dye = frame && needs.includes('dye') ? sim.dye : undefined

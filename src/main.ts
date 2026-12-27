@@ -146,6 +146,7 @@ import { prepareBehindOpening } from './ui/behind-opening'
 import { warmFonts } from './ui/warm-fonts'
 import { handheldScreen } from './gpu/first-device'
 import './ui/instrument-menu'
+import type { AppPreset } from './ui/app-presets'
 import {appDirectory, type AppId} from './ui/app-directory'
 import { AppHost, type EditorId, type WindowView } from './ui/app-host'
 import type { SceneVisit } from './ui/encascada/scene-visit'
@@ -2361,14 +2362,20 @@ export class CascadeLab extends LitElement implements HistoryShell {
       get loupe() { return shell.loupeSettings },
     }
   }
-  private readonly previewInstrument = (id: AppId) =>
-    id === 'widget' ? this.score.widgetPreview() : this.appHost.render(id, this.appInputs)
+  private readonly previewInstrument = (id: AppId, patch?: Partial<Settings>) => {
+    if (id === 'widget') return this.score.widgetPreview()
+    const inputs = this.appInputs
+    return this.appHost.render(id, patch ? { ...inputs, sample: applyPatch(inputs.base, patch) } : inputs)
+  }
 
   private appMenu(live: Settings) {
     return html`<instrument-menu .open=${this.apps} .timelineOpen=${this.timelineOpen} .colorOpen=${this.colorOpen}
       .mixerOpen=${this.mixerOpen} .inputOpen=${this.inputOpen} .widgetOpen=${!!this.renderRoot.querySelector<ScorePanel>('score-panel')?.monitor}
       .settings=${live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
       .scope=${this.lab.ready ? this.lab.readColorScope : undefined} .preview=${this.previewInstrument}
+      @recall-app=${(event: CustomEvent<AppPreset>) => {
+        this.change(new CustomEvent('tune', { detail: event.detail.recall(this.editable) }))
+      }}
       @open-instrument=${this.openApp}></instrument-menu>`
   }
   private readonly openApp = ({ detail: id }: CustomEvent<AppId>) => {

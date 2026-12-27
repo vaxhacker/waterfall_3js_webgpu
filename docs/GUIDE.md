@@ -18,6 +18,10 @@ To make a version of your own, select the tour and open **Edit tour**. You can c
 
 Tap the **waterfall** near the top right for Apps. The icon changes from an orb to a pixel tile on retro desktops. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Hover over an entry to see its live controls, what it does, and a fictional line from the Waterfall Co. field guide. Click a keyword under the preview to filter on it. Give the app one to five stars under its picture, overall and for its look, controls, effect, speed and fun. The same star again takes them away. Once an app has stars, **Rated** below them lists the rated apps, best first, and **Export ratings** copies the stars of all apps and scenes as JSON. There are no stars on touch screens, where the menu has no preview, and in very small windows. On touch screens, search and tap an entry to open it directly. Opening an app brings its window forward without changing your scene.
 
+**Start here** keeps eight shortcuts inside Apps. Select **Edit** to change one. Choosing an app already on the bar swaps the two positions. **Psst!** gives a short, randomly chosen achievement hint each time you open Apps.
+
+Select **Folders** to show or hide the tree. Point at a folder, app or preset to preview it. Click an app name to open it. A number beside an app opens its preset list. Clicking a preset applies it and opens the app. With the keyboard, use the right and left arrows to open and close branches.
+
 Use the **star beside an app** to save it here. The star beside the search box shows just your favorites. With the search box focused, arrow to an app and press **Alt+S** to star it. Favorites on this browser stay separate from scene favorites and shared scenes. Escape clears a search, then the Rated list, then the favorites filter, then closes Apps.
 
 Try **#fire #light** to find Campfire, **#fire #audio** for FireSound or **#water #stone** for Skip. Each tag is exact. Plain words such as **rock spin** can match multiple keywords.
