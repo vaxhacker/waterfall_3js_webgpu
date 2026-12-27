@@ -79,7 +79,11 @@ button.route-key[aria-pressed=true] svg { color:#7ff7dd; }
   box-shadow:inset 0 2px 5px #271806,inset 0 -3px #f3b351;
 }
 .mode span { font-size:11px; font-weight:500; opacity:.9; }
-button.route-key:not(.toggle,.pin):focus-visible { outline:2px solid #ffda85; outline-offset:1px; }
+.group .choices button.route-key:enabled:focus-visible:not(.toggle,.pin) {
+  background:#ffe09f;
+  color:#16191c;
+}
+.choices button.route-key:focus-visible svg { color:currentColor; }
 small { line-height:1.4; color:#c2d4df; font-size:11px; }
 @container (width >= 580px) {
   .choices:not(.bank,.mode):has(:nth-child(5)) { grid-template-columns:repeat(5,minmax(0,1fr)); }
