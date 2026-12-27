@@ -77,6 +77,11 @@ export class SettingGlides implements ReactiveController {
     cancelAnimationFrame(this.frame)
     this.frame = this.heldAt = undefined
   }
+  /** End the previous scene's moves now, even if Undo returns to that
+   * scene before the next frame. A master fade follows the listener. */
+  leaveScene() {
+    if (this.moves.size && !masterFade(this.moves)) this.stop()
+  }
   /** Whether they still belong to what is on screen. */
   get lasting() {
     return this.moves.size > 0 && !this.moved()
