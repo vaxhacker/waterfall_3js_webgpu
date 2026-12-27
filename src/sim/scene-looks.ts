@@ -17,7 +17,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Motor Oil Mirage': 'Champagne',
   'Mirror Test': 'Champagne',
   'Bees in the Amp': 'Champagne',
-  'The Diner at Light Speed': 'Champagne',
   'Radio at the Narrows': 'Champagne',
   'Coast Road FM': 'Champagne',
   'Mint Condition': 'Graphite',
@@ -32,7 +31,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Inside the Plume': 'Graphite',
   'The Chanterelle Post': 'Graphite',
   'Niagara · Horseshoe Falls': 'Graphite',
-  'Three Measures of Chalk': 'Graphite',
 
   // Rooms with controls of their own
   'Flood Control Room': 'Graphite',
@@ -52,8 +50,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
 
   // The sky, from the ground and from a window
   'Escape Key Observatory': 'Crimson',
-  'The Threadbare Sky': 'Crimson',
-  'Runway beneath the Tide': 'Crimson',
 
   // Film, print and paper
   'Double Exposure': 'Graphite',
@@ -89,7 +85,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Dial-Up Paradise': 'Tropical',
   'Trouble in Paradise': 'Tropical',
   'Wish You Were Here': 'Tropical',
-  'Florida Electric': 'Tropical',
   'Iguazú Falls': 'Tropical',
   'The Birds Answer First': 'Tropical',
   'The Manta Garden': 'Tropical',
@@ -100,7 +95,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Offshore Hours': 'Tropical',
   'The Oldest Jellyfish': 'Tropical',
   'Fish in the Monitor': 'Tropical',
-  'Executive Aquarium': 'Tropical',
   'Shallow End, 3:17 AM': 'Tropical',
   'No Lifeguard on Duty': 'Tropical',
 
@@ -115,19 +109,16 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The River Stops': 'Ice',
   'Three Winters': 'Ice',
   'Exit Through Europa': 'Ice',
-  'The Bell of Rime': 'Ice',
   'Altar of Ice': 'Ice',
   'The Frost Seal': 'Ice',
   'The Hailstone Stair': 'Ice',
   'Snow Above Stillwater': 'Ice',
   'Everest · The White Stair': 'Ice',
   'The Melt Line': 'Ice',
-  'Ice in the Blue Hour': 'Ice',
   'A Signal in the Sleet': 'Ice',
   'The Thaw Hasn’t Decided': 'Ice',
   'What the Ice Was Keeping': 'Ice',
   'The Crossing on Nysa': 'Ice',
-  'Red at a Distance': 'Ice',
 
   // Molten rock and hot ground
   'Keeper of the Coals': 'Lava',
@@ -148,7 +139,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Silver Before Breakfast': 'Graphite',
   'Mycelium Engine': 'Crimson',
   'The Wrong Floor': 'Crimson',
-  'Ninety-Nine Open Windows': 'Crimson',
   'Tunnel Vision': 'Graphite',
   'A Measure of Rain': 'Champagne',
 
@@ -211,7 +201,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   // Picked by the reviewer of each scene
   'Hailstone': 'Graphite',
   'Skógafoss': 'Graphite',
-  'Single Thread': 'Graphite',
   'Infinite Fold': 'Space',
   'Cherry Rush': 'Crimson',
   'Hotline 2400': 'Lava',

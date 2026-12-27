@@ -2,7 +2,7 @@
 
 [Release checklist](../release/ROADMAP.md) · [Review scores](JURY.md) · [Catalog](../CATALOG.md)
 
-**Left** shows the original 1.1.2 browser review. **Right** shows the 1.2 development build. Each row links to the scene on the public site. Check **Help → Version** to see which build is running.
+**Left** shows the original 1.1.2 browser review. **Right** shows the 1.2 development build. Links open the scenes still in the gallery. The original comparisons stay here for [retired scenes](SCENE-CUTS-3.md). Check **Help → Version** to see which build is running.
 
 The left frames come from the original 512 × 288 gallery review. For the right frames I ran the app’s WebGPU shaders in Dawn at 704 × 396 on the High setting, after camera settlement with the material atlas loaded. The comparisons show composition, water placement and light. Timing, texture detail and random motion can differ. These images cannot establish hardware speed.
 
@@ -13,15 +13,15 @@ The numbers refer to the original review. Open any group for paired images.
 
 The tank and diner have open swimming water and a visible drop. A bank of city lights marks the skyline.
 
-**255 · [Executive Aquarium](https://thewaterfall.co/#p=t0q56s)**
+**255 · Executive Aquarium (retired)**
 
 ![Executive Aquarium, 1.1.2 on the left and 1.2 on the right](comparisons/255.webp)
 
-**257 · [The Diner at Light Speed](https://thewaterfall.co/#p=1fztvq2)**
+**257 · The Diner at Light Speed (retired)**
 
 ![The Diner at Light Speed, 1.1.2 on the left and 1.2 on the right](comparisons/257.webp)
 
-**260 · [Last Screen before Sleep](https://thewaterfall.co/#p=1fmtoql)**
+**260 · Last Screen before Sleep (retired)**
 
 ![Last Screen before Sleep, 1.1.2 on the left and 1.2 on the right](comparisons/260.webp)
 
@@ -379,7 +379,7 @@ Compare the silver highlights across both liquid surfaces and the way the highli
 
 ![Motor Oil Mirage, 1.1.2 on the left and 1.2 on the right](comparisons/108.webp)
 
-**242 · [Unbroken Silver](https://thewaterfall.co/#p=19h7dw4)**
+**242 · Unbroken Silver (retired)**
 
 ![Unbroken Silver, 1.1.2 on the left and 1.2 on the right](comparisons/242.webp)
 
@@ -426,7 +426,7 @@ The frozen edges vary in taper and roughness. Nothing but Rings is a deliberate 
 
 ![Nothing but Rings, 1.1.2 on the left and 1.2 on the right](comparisons/241.webp)
 
-**243 · [Blue by Degrees](https://thewaterfall.co/#p=c20sz3)**
+**243 · Blue by Degrees (retired)**
 
 ![Blue by Degrees, 1.1.2 on the left and 1.2 on the right](comparisons/243.webp)
 
@@ -434,7 +434,7 @@ The frozen edges vary in taper and roughness. Nothing but Rings is a deliberate 
 
 ![Wireframe Island, 1.1.2 on the left and 1.2 on the right](comparisons/353.webp)
 
-**361 · [Ice in the Blue Hour](https://thewaterfall.co/#p=ouck1i)**
+**361 · Ice in the Blue Hour (retired)**
 
 ![Ice in the Blue Hour, 1.1.2 on the left and 1.2 on the right](comparisons/361.webp)
 

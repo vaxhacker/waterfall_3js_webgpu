@@ -77,7 +77,7 @@ test('each scene finds a fitting look of its own, and keeps it while it is edite
   // The names of these worlds say what belongs on their walls.
   const worlds = {
     Tropical: ['Palm Spring', 'The Dreaming Reef', 'The Manta Garden', 'Vacancy in Flamingo Pink'],
-    Space: ['Periapsis', 'Saturn · Between the Rings', 'Lunar Falls'], Ice: ['First Snow', 'Blue by Degrees', 'Ice Cathedral'],
+    Space: ['Periapsis', 'Saturn · Between the Rings', 'Lunar Falls'], Ice: ['First Snow', 'Sundog Passage', 'Ice Cathedral'],
     Lava: ['Caldera', 'Ember Grotto', 'The Red Mountain'], Ruins: ['The Sunken Forum', 'Orchid Gate', 'Giza · Nile Above the Stars'],
     Neon: ['Midnight Spillway', 'Into K-Space', '300% Electronica'],
   }

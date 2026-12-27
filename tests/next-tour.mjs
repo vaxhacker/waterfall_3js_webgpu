@@ -116,11 +116,11 @@ export async function checkNextTour(browser, script) {
     // Version 1.5 could name the tour that follows. Such a tour stops now.
     await page.evaluate(() => {
       const kept = JSON.parse(localStorage.getItem('cascade.tour-follow.v1'))
-      localStorage.setItem('cascade.tour-follow.v1', JSON.stringify({ ...kept, Moonfall: { loop: false, after: { tour: 'After dark' } }, 'After dark': { loop: false, after: {} } }))
+      localStorage.setItem('cascade.tour-follow.v1', JSON.stringify({ ...kept, 'Water study': { loop: false, after: { tour: 'After dark' } }, 'After dark': { loop: false, after: {} } }))
     })
     await option('After dark').focus()
     await app.locator('tour-preview footer').getByText('Then random').waitFor()
-    await option('Moonfall').focus()
+    await option('Water study').focus()
     await app.locator('tour-preview footer').getByText('Then random').waitFor({ state: 'detached' })
 
     // The Tour Editor has the same control for its draft.

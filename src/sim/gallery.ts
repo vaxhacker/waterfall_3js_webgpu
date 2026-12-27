@@ -35,7 +35,6 @@ const originals = {
     'Jade Monsoon': 'Sheets of rain race through bamboo as the river spills over the ledge.',
     'Ice Cathedral': 'Snow races past a frozen cascade into the rippling pool below.',
     Hailstone: 'Lightning catches the hail as it hits the pool.',
-    'Florida Electric': 'Watch for the fine forks of lightning behind the slanting rain.',
   },
   Cinema: {
     'Ember Grotto': 'Firelight skips across the water and up the blue cave walls.',

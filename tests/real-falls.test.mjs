@@ -47,15 +47,14 @@ const surging = [
   'At Grass Height', 'October Narrows', 'The Birds Answer First',
   'The Downstream Side', 'Before the Plunge', 'Upland Switchback', 'Green Counterpoint',
   // Canyon and desert
-  'Grand Canyon · The Lost Spillway', 'Weathering Yard', 'Off Air at Dawn', 'Rain at the Narrows',
+  'Grand Canyon · The Lost Spillway', 'Weathering Yard', 'Off Air at Dawn',
   'The Glass Is Falling',
   // Flood, storm and night
   'Hailstone', 'Flood Stage', 'The Levee Burns', 'The Drowned Moor',
-  'Ultraviolet Orchard',
   // Dams and gates
   'After Midnight', 'Four Stacks', 'Flood Control Room',
   // Soft water and close views
-  'A Bow by Moonlight', 'Moon Crossing the Spray', 'Inside the Plume',
+  'Moon Crossing the Spray', 'Inside the Plume',
 ]
 // New scenes with some of this water outside the two banks for it.
 const later = [

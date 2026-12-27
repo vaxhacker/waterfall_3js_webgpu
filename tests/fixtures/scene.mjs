@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
 
 // Keep the original regression shots even after a scene leaves the shelf.
-// Use the values a 1.14 edit explicitly saved on top of older defaults.
+// Use the values an edit explicitly saved on top of older defaults.
 const written = {
+  'Executive Aquarium': { impactMist: 0, fillY: 4 },
+  'Ultraviolet Orchard': { realSurges: 1, surgeRate: .8, realHeight: 45, realPace: 1 },
+  'Rain at the Narrows': { realSurges: .9, surgeRate: .9, realHeight: 35, realPace: 1 },
+  'A Bow by Moonlight': { realSurges: .9, surgeRate: .7, realHeight: 30, realPace: 1 },
   'Lunar Tide': { fallGather: 30, reach: 1.6 },
   'Event Horizon': { reach: 1.34 },
   'Wind Through Reeds': { realSurges: 1, surgeSize: .9, surgeRate: .9, realHeight: 45, realPace: 1 },

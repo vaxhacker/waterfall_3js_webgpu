@@ -242,7 +242,11 @@ export function macroAudit(m) {
     assert.equal(macros(palette)[4].label, 'Blue glass')
     const storm = { ...m.defaults, ...m.formerSettings.Thunderhead }
     assert.equal(macros(storm)[0].label, 'Sheet light')
-    const saved = ['edgespin', 'heavydrops', 'iceblue', 'iris', 'lancets', 'sheet', 'silverdust', 'stretchorb']
+    const diner = { ...m.defaults, ...m.formerSettings['The Diner at Light Speed'] }
+    const rose = { ...m.defaults, ...m.formerSettings['Last Screen before Sleep'] }
+    assert.equal(macros(diner)[0].label, 'Hoop tunnel')
+    assert.equal(macros(rose)[3].label, 'Hoop tunnel')
+    const saved = ['edgespin', 'heavydrops', 'iceblue', 'iris', 'lancets', 'sheet', 'silverdust', 'stretchorb', 'tunnel']
     for (const id of saved) {
       const links = m.gestures[id].slice(1)
       assert.ok(links.length >= 2, id)
