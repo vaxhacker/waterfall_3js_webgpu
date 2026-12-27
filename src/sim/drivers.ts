@@ -23,9 +23,11 @@ export const drivers = [
 ] as const
 export type Driver = (typeof drivers)[number]
 
-/** Lasts for as long as it has a value, so nothing can stay held by mistake. */
+/** A hand releases when it has no value. A move can be away for part of a frame. */
 export interface Hold {
   readonly signal?: AbortSignal | undefined
+  /** A glide can return with its original scene before the next animation frame. */
+  readonly pending?: boolean
   readonly value: number | undefined
   /** It was moved, and not only pressed. */
   readonly moved: boolean
@@ -125,14 +127,24 @@ export class Drivers {
       if (!hold.moved && from === base[key] && next[key] === entry.held.before(base, true)) entry.from = next[key]
     }
   }
+  /** A slider pressed before a cue change still belongs to the playing
+   * scene when the tour ends. An unrelated A/B hand stays on its own deck. */
+  carryHands(from: object, to: object) {
+    for (const entry of this.holds.values()) {
+      if (entry.by === 'hand' && entry.visit === from) entry.visit = to
+    }
+  }
   /** A single tour can span visits. An A/B mix instead has two
    * independent performances, even with the same preset on both decks. */
   above(driver: Driver, visit?: object): ReadonlyMap<Parameter, Held> | undefined {
     if (!this.holds.size) return
     const above = new Map<Parameter, Held>()
     for (const [hold, { by, key, held, visit: owner }] of this.holds) {
-      if (hold.value === undefined) this.holds.delete(hold)
-      else if ((!visit || visit === owner) && drivers.indexOf(by) < drivers.indexOf(driver)) above.set(key, held)
+      if (hold.value === undefined) {
+        if (!hold.pending) this.holds.delete(hold)
+        continue
+      }
+      if ((!visit || visit === owner) && drivers.indexOf(by) < drivers.indexOf(driver)) above.set(key, held)
     }
     return above.size ? above : undefined
   }

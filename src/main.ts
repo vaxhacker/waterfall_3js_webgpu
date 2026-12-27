@@ -1004,7 +1004,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   /** Another scene takes the screen, from the tour that plays if there is one. */
   private newScene() {
+    const previous = this.inputScene.token
     this.inputScene = { shared: this.tour?.tour.shared }
+    if (this.tour && previous) this.drivers.carryHands(previous, sceneToken(this.inputScene))
     this.newRock = false
     this.limitVolume()
   }
