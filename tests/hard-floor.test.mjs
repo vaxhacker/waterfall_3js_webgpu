@@ -344,6 +344,10 @@ test('scour, transport and deposition conserve solid volume across a saved floor
   assert.ok(floor.sediment > 0 && c[4 * centre] < 0)
   balance(floor)
   assert.ok(floor.clarity(2) < 2)
+  const mass = floor.sediment
+  assert.equal(floor.clarity(2, 0), 2)
+  assert.ok(floor.clarity(2, 4) < floor.clarity(2, 1))
+  assert.equal(floor.sediment, mass)
   const before = floor.snapshot()
   for (const [offset, value] of [[14, .5], [18, -1], [18, NaN]]) {
     const bytes = Buffer.from(before, 'base64')

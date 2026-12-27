@@ -16,6 +16,7 @@ import { chromaKeys } from './motion-layout'
 import { riverKeys } from './river-settings'
 import { sphereKeys } from './spheres-layout'
 import { defineApp } from './app-definition'
+import { underwaterApp } from './underwater-app'
 import { fathomzApp } from './fathomz-app'
 import { muddApp } from './mudd-app'
 import { toxicApp } from './toxic-app'
@@ -200,6 +201,7 @@ export const waterApps = [
     use: 'Freeze the falls from the banks inward, then lengthen and thicken the icicles.',
     lore: 'The key to the ice house has hung from the same icicle since March.',
   }),
+  underwaterApp,
   fathomzApp,
   muddApp,
   toxicApp,

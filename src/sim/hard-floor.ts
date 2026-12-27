@@ -416,8 +416,8 @@ export class HardFloor {
 
   // Average optical path through the pool. Use the same water volume
   // as the solver, and never divide by a dry cell or exceed the dial.
-  clarity(clearWater: number) {
-    const solids = this.sediment
+  clarity(clearWater: number, haze = 1) {
+    const solids = haze && haze * this.sediment
     return solids ? Math.max(.25, clearWater / (1 + 45 * solids / Math.max(.01, this.volume))) : clearWater
   }
 

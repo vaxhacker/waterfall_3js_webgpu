@@ -28,6 +28,7 @@ import type { Lock } from './setting-group'
 import { surgeSettings } from './surge-kinds'
 import { repeatSettings } from './surge-pattern'
 import { tensionSettings } from './tension'
+import { underwaterSettings } from './underwater'
 import { treeRootSettings } from './tree-roots'
 import { videoEffectSettings } from './video-effects'
 import { stainSettings } from './water-stain'
@@ -63,6 +64,7 @@ export const settingGroups = [
   waterwaySettings,
   slabGroup,
   rockScanSettings,
+  underwaterSettings,
 ] as const
 
 type Groups = typeof settingGroups

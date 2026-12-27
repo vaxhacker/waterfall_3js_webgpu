@@ -156,6 +156,8 @@ function treeCount(text: unknown) {
 
 export function displayValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
+  if (key === 'diveShafts' && value === -1) return 'Follow caustics'
+  if (key === 'diveParticles' && value === -1) return 'Follow bubbles'
   if (key === 'lipPlan') return lipName(value)
   if (key === 'rocks') return rockCount(value)
   if (key === 'surgePattern') return pushCount(value)
