@@ -53,8 +53,8 @@ async function launch(browser) {
 /** Gives a part of the suite its own page with the toolbar on it. Unless it is
  * `bare`, the page is as the first part leaves it, with the entire window tree
  * of the app and the instruments loaded. */
-const bench = (check, { bare = false } = {}) => async (browser) => {
-  const page = await browser.newPage({ viewport: { width: 820, height: 556 } })
+const bench = (check, { bare = false, hasTouch = false } = {}) => async (browser) => {
+  const page = await browser.newPage({ hasTouch, viewport: { width: 820, height: 556 } })
   // The background run shares a small CPU set. Capturing overlapping
   // instrument windows also composites their translucent glass and the scene.
   page.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 4000)
@@ -183,11 +183,15 @@ const header = bench(async (fixture, page) => {
   console.log(widths.length * 4, 'toolbar layouts passed, shortest title', shortest)
 }, { bare: true })
 
+const bindings = bench(async (fixture, page) => {
+  await (await import('./bindings-device.mjs')).checkBindings(fixture, page)
+})
+
 const desktop = bench(async (fixture, page) => {
   await (await import('./desktop-ink.mjs')).inspectDesktopInk(fixture, page)
   await (await import('./display-appearance.mjs')).checkDisplay(fixture,page)
   await (await import('./performance-panel.mjs')).checkPerformancePanel(fixture,page)
-  await (await import('./input-window.mjs')).checkInputWindow(fixture,page)
+  await checkInputWindow(fixture,page)
 })
 
 // Scene changes replace the active preset. Keep them on their own page.
@@ -205,6 +209,7 @@ const previews = bench(async (fixture, page) => {
 
 const { apps, checkAppMenu, checkAppWindows } = await import('./app-windows.mjs')
 const appMenu = bench(checkAppMenu)
+const appFolders = bench(async fixture => (await import('./app-launcher.mjs')).checkAppFolders(fixture))
 const appWindows = Object.fromEntries(inGroups(Object.entries(apps), 12).map((some) =>
   [`windows from ${some[0][0]} to ${some.at(-1)[0]}`, bench((fixture, page) => checkAppWindows(fixture, page, some))]))
 
@@ -237,17 +242,24 @@ const tinselFit = bench(async (fixture, page) => {
   await (await import('./tinsel-fit.mjs')).checkTinselFit(fixture, page)
 })
 
-const { checkVolumePlayback } = await import('./volume-panel.mjs')
-const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
-  'master volume during ' + mode, bench((fixture, page) => checkVolumePlayback(fixture, page, mode)),
-]))
-// Run just the Web Audio regressions with node tests/toolbar.mjs --volume.
-const sharing = process.argv.includes('--volume') ? undefined : await (await import('./sharing-window.mjs')).sharingChecks()
-await runParts(!sharing ? { alone: playback } : {
-  // Listen to each live audio graph in isolation.
-  alone: { ...sharing.sound, ...playback },
-  sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, handoffs, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
-    launch, ...sharing.others, header, pullouts, toolFit, previews,
-  },
-})
+const { checkClickMapping, checkInputWindow } = await import('./input-window.mjs')
+const clickMapping = bench(checkClickMapping, { hasTouch:true })
+if (process.argv.includes('--sidechain')) {
+  await runParts({alone:{clickMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
+} else {
+  const { checkInstrumentMaster, checkVolumePlayback } = await import('./volume-panel.mjs')
+  const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
+    'master volume during ' + mode, bench((fixture, page) => checkVolumePlayback(fixture, page, mode)),
+  ]))
+  playback['instrument switches respect master silence'] = bench(checkInstrumentMaster)
+  // Run just the Web Audio regressions with node tests/toolbar.mjs --volume.
+  const sharing = process.argv.includes('--volume') ? undefined : await (await import('./sharing-window.mjs')).sharingChecks()
+  await runParts(!sharing ? { alone: playback } : {
+    // Listen to each live audio graph in isolation.
+    alone: { ...sharing.sound, ...playback },
+    sideBySide: {
+      ...(!toolsOnly && { ...appWindows, bindings, desktop, clickMapping, handoffs, appMenu, appFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+      launch, ...sharing.others, header, pullouts, toolFit, previews,
+    },
+  })
+}

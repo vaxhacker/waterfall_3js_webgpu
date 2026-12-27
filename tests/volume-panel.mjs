@@ -100,6 +100,21 @@ export async function checkVolumePlayback(fixture, page, mode) {
     const slider = page.locator('volume-panel').getByRole('slider', { name: 'Master volume' })
     let previous = -1
     const verify = async (key, volume) => {
+      if (key?.endsWith('Home') || key?.endsWith('PageUp')) {
+        // No audio.update or drawing between the gesture and the meter.
+        // A busy renderer must not delay silence or a return from zero.
+        const peak = await fixture.evaluate(async el => {
+          const audio = el.lab.audio
+          await new Promise(resolve => setTimeout(resolve, 250))
+          let high = 0
+          for (let i = 0; i < 15; i++) {
+            high = Math.max(high, ...audio.meterLevels('Master'))
+            await new Promise(resolve => setTimeout(resolve, 20))
+          }
+          return high
+        })
+        assert.ok(volume ? peak > .001 : peak < .001, JSON.stringify({ mode, key, peak }))
+      }
       const result = await listen()
       const detail = JSON.stringify({ mode, key, ...result })
       assert.equal(result.volume, volume, detail)
@@ -143,5 +158,31 @@ export async function checkVolumePlayback(fixture, page, mode) {
     assert.ok(end.rings > .001 && end.step > previous, JSON.stringify(end))
   } finally {
     await fixture.evaluate(el => el.lab.audio.close())
+  }
+}
+
+/** A power switch can open its own muted strip without turning up every
+ * other instrument, or the waterfall, at the same time. */
+export async function checkInstrumentMaster(fixture) {
+  const results = await fixture.evaluate(el => {
+    const results = []
+    for (const [tag, bus] of [['wf33-studio', 'Wf33'], ['wf2080-studio', 'Wf2080'], ['pan-ford-studio', 'PanFord']]) {
+      const panel = document.createElement(tag)
+      const key = 'audio' + bus, mute = 'audioMix' + bus + 'Mute', dry = 'audioMix' + bus + 'Dry'
+      const settings = { ...el.lab.settings, audioLevel: 0, [key]: 0, [mute]: 1, [dry]: -60 }
+      panel.settings = settings
+      panel.running = true
+      const patch = {}
+      panel.addEventListener('tune', event => Object.assign(patch, event.detail))
+      if (bus === 'PanFord') panel.power()
+      else panel.press(1, 1)
+      results.push({ tag, level: patch.audioLevel ?? settings.audioLevel, voice: patch[key], mute: patch[mute], dry: patch[dry] })
+    }
+    return results
+  })
+  for (const state of results) {
+    const detail = JSON.stringify(results)
+    assert.ok(state.voice > 0 && state.mute === 0 && state.dry === 0, detail)
+    assert.equal(state.level, 0, detail)
   }
 }
