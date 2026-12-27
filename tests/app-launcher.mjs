@@ -695,8 +695,14 @@ export async function checkTouchLauncher(browser, script) {
     await dialog.locator('choice-keys').getByRole('button', { name: 'Music', exact: true }).tap()
     await keyboardClosed()
     const inSight = async () => {
-      const [list, first] = await Promise.all([dialog.locator('.directory').boundingBox(), dialog.locator('[data-app="lfo"]').boundingBox()])
+      const [list, first, next] = await Promise.all([
+        dialog.locator('.directory').boundingBox(),
+        dialog.locator('[data-app="px24"]:not([data-dim])').boundingBox(),
+        dialog.locator('[data-app="lfo"]:not([data-dim])').boundingBox(),
+      ])
       assert.ok(first.y >= list.y && first.y < list.y + 60, JSON.stringify({ list, first }))
+      assert.ok(next.y >= first.y + first.height && next.y + next.height <= list.y + list.height,
+        JSON.stringify({ list, first, next }))
     }
     await inSight()
     await saved.tap()

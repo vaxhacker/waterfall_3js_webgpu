@@ -690,6 +690,7 @@ h3 .stars {
 .browser[data-folder][data-view=list] .entry { border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
 @media (hover: hover) and (min-height: 850px) and (max-height: 970px) {
   @container (min-width: 1300px) {
+    .start { margin-block-start: 5px; padding-block-end: 5px; }
     .browser:not([data-folders])[data-view=grid] [role=option] { min-height: 19px; }
     .browser:not([data-folders])[data-view=grid] .groups h3 { line-height: 20px; }
   }
