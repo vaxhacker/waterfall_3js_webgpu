@@ -88,6 +88,11 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
     }
     for (const [file, modules] of planned) {
       const parts = jobs.filter((job) => job.files.includes(file))
+      // Lit chooses its document during import. A test in the same process
+      // can have a partial global document installed while the app loads.
+      if (modules.has('tests/driven-app.mjs')) {
+        for (const job of parts) assert.deepEqual(job.files, [file], `${file} must load the app in its own process`)
+      }
       const sources = await Promise.all([...modules].map((module) => readFile(module, 'utf8')))
       const titles = sources.flatMap((source) => Array.from(source.matchAll(/^ *test\((['"`])(.+?)\1, /gm), ([, , title]) => title))
       for (const title of titles) {

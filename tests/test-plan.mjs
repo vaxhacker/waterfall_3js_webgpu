@@ -41,6 +41,8 @@ const apart = [
   'event-log.test.mjs', 'drivers-attack.test.mjs', 'drivers-sweep.test.mjs', 'drivers-random.test.mjs',
   'achievements.test.mjs', 'old-growth.test.mjs',
   'app-pace.test.mjs', 'loupe.test.mjs', 'setting-explorer.test.mjs',
+  'playback-continuity.test.mjs', 'ground-edits.test.mjs', 'scene-waits.test.mjs',
+  'landscape-worker.test.mjs', 'render-13.test.mjs', 'reliefs.test.mjs',
 ]
 
 const only = (names) => `(?:${names.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})$`
