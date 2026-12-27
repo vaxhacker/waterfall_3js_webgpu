@@ -530,7 +530,8 @@ test('a long tour of scenes that were taken out opens without a wait', () => {
 test('compact stops leave unused instrument strips on the preset and keep explicit edits', () => {
   const name = 'Ribbon Candy, Still Warm'
   const base = preset(presets.findIndex(p => p.name === name))
-  const edits = { audioWf33X: 45, audioMixWf33TapeA: -15, audioWf33: 42, audioWf33Sound: 0 }
+  // The standalone foundation identifies this edit as a copy of the revised scene.
+  const edits = { resortReplace: 1, audioWf33X: 45, audioMixWf33TapeA: -15, audioWf33: 42, audioWf33Sound: 0 }
   const patch = readTourPatch({ $mix: 1, ...edits }, name)
   // Keep the old dye, but don't expand the defaults of the new instrument
   // into every stop. A file can still explicitly select a factory value.
@@ -590,6 +591,41 @@ test('a connection survives every way of saving, also where its number is the de
   // The A/B case saves the routes twice, so leave room for both copies.
   const group = 120
   for (let i = 0; i < linked.length; i += group) await save(linked.slice(i, i + group), true)
+})
+
+test('edited dye scenes keep the original flow, camera, pigment outlets and modulation', async () => {
+  const porcelain = 'Porcelain Eddy', ribbon = 'Ribbon Candy, Still Warm'
+  await checkEarlierScene(porcelain, {
+    frameRadius: 3.08, focus: 3.08, timeScale: 1, foamDrift: 1.53, dyeLead: 7.2, dyeVeins: 92,
+  }, { timeScale: 0.55, focus: 3.2 })
+  // A 1.11.0 link already carried the eddy controls even if only Bloom changed.
+  const eddies = {
+    dyeCurls: 90, dyeSplash: 90, dyeSplashSize: 0.105, dyeThrow: 0.5,
+    dyeSplashReach: 2.6, dyePairs: 70, dyeFoot: 70, dyeCrisp: 80,
+  }
+  await checkEarlierScene(ribbon, {
+    ...eddies, lip: 0.62, fallSpread: 0.12, dyeStation: 26, dyeWidth: 1.45, dyeSplit: 92, dyeVeins: 40, dyeSweep: 22,
+    routeAmounts: { dyeSweep: { 1: 0.5 }, audioSteelBloom: { 4: 0.7 } },
+  }, { dyeStation: 15, routeAmounts: { dyeSweep: { 1: 0.3 } } }, eddies)
+
+  // Already-sent edits of the revised scenes may still omit all the values above.
+  const standalone = { hallCut: 2, resortReplace: 1 }
+  const revised = { ...eddies, dyeCrisp: 65 }
+  await checkEarlierScene(porcelain, standalone, { timeScale: 1 }, standalone)
+  await checkEarlierScene(ribbon, revised, { dyeSweep: 22 }, revised)
+})
+
+test('new dye edits can use the old foundations and any Crisp borders value', async () => {
+  for (const name of ['Porcelain Eddy', 'Ribbon Candy, Still Warm']) {
+    const index = presets.findIndex(p => p.name === name)
+    const settings = { ...preset(index), ...fitted, dyeCrisp: 57 }
+    const file = sceneJSON(settings, new CameraRig(), new Simulation(), index)
+    const shared = await readShare(new URL(await shareURL(file, 'https://example.com/')).hash)
+    assert.deepEqual(restoreScene(shared, new CameraRig(), new Simulation()).settings, settings, name)
+    const tour = { name: 'Mine', loop: false, cues: [{ ...cue(name, 8, 'Cut'), settings }] }
+    const saved = tourShelf(saveTour(null, tour)).tours[0]
+    assert.deepEqual(tourShelf(saveTour(null, saved)).tours[0].cues[0].settings, settings, name)
+  }
 })
 
 test('Ribbon Candy links and tours made before the landing eddies keep their smooth dye', async () => {
