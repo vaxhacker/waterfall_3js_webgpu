@@ -57,10 +57,10 @@ export class StudioWindow extends LitElement {
     this.style.setProperty('--tool-slot', String(slot))
   }
 
-  async expand() {
+  async expand(current?: () => boolean) {
     this.folded = false
     await this.updateComplete
-    if (!overtaken(this)) this.focusHandle()
+    if (this.isConnected && !this.hidden && (current?.() ?? true) && !overtaken(this)) this.focusHandle()
   }
 
   /** Leave another window in view. */

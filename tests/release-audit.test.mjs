@@ -4558,6 +4558,41 @@ test('an agent brings an app that is already open to the front', () => {
   assert.deepEqual([...shell.apps], ['orrery'])
 })
 
+test('Sensor and Achievements commands belong to the visit that requested them', async () => {
+  for (const [id, request, expected] of [
+    ['sensor', shell => shell.openInput({ picture: 3 }), ['picture', 3]],
+    ['sensor', shell => shell.openInput({ matrix: true }), ['matrix']],
+    ['achievements', shell => shell.showAchievement('first'), ['achievement', 'first']],
+  ]) {
+    const { shell } = controller()
+    Object.defineProperty(shell, 'updateComplete', { value: Promise.resolve(true) })
+    const calls = []
+    const editor = {
+      openPicture: lane => calls.push(['picture', lane]),
+      openTarget: () => calls.push(['matrix']),
+      reveal: key => calls.push(['achievement', key]),
+    }
+    let ready
+    const view = {
+      isConnected: true, shadowRoot: { querySelector: () => editor },
+      updateComplete: new Promise(resolve => { ready = resolve }),
+    }
+    const panel = { async expand() {}, querySelector: () => view }
+    shell.renderRoot.querySelector = selector => selector === `#${id}` ? panel
+      : selector === `#${id} instrument-view` ? view : null
+    shell.toggleStudio('explorer', false)
+    const pending = request(shell)
+    await new Promise(setImmediate)
+    assert.equal(shell.foreground, id)
+    shell.raiseStudio({ type: 'pointerdown', currentTarget: { id: 'explorer' } })
+    ready()
+    await pending
+    assert.deepEqual(calls, [], 'a late editor cannot take over')
+    await request(shell)
+    assert.deepEqual(calls, [expected], 'a fresh request works')
+  }
+})
+
 test('a scene loaded and changed in one line still knows its own values', () => {
   const { shell } = controller()
   const { flow, elevation } = m.preset(4)

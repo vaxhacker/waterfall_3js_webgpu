@@ -7,11 +7,29 @@ const around = (el: Element): Element | null => {
   return root instanceof ShadowRoot ? root.host : null
 }
 
-/** Whether a later jump went elsewhere while this one waited in its window.
- * It must not take the keyboard or the ring back. */
+/** The user can take the keyboard back without starting another jump.
+ * Let nested controls check the owning visit across slots and shadow roots. */
+const visits = new WeakMap<Element, () => boolean>()
+let revealing = 0
+export async function duringVisit<T>(
+  { panel, current }: { panel: Element; current: () => boolean },
+  reveal: () => Promise<T> | undefined,
+) {
+  visits.set(panel, current)
+  revealing++
+  try {
+    return await reveal()
+  } finally {
+    revealing--
+    if (visits.get(panel) === current) visits.delete(panel)
+  }
+}
+
 export function overtaken(panel: Element) {
-  if (!passed.size) return false
-  for (let el: Element | null = panel; el; el = around(el)) if (passed.has(el.id || el.localName)) return true
+  if (!passed.size && !revealing) return false
+  for (let el: Element | null = panel; el; el = around(el)) {
+    if (passed.has(el.id || el.localName) || visits.get(el)?.() === false) return true
+  }
   return false
 }
 
