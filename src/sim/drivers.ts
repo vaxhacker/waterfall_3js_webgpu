@@ -108,7 +108,9 @@ export class Drivers {
       (input === undefined ? readsPicture(base, source) : input !== live[source])
     const pictured = pictureTarget(key) && (readsPicture(base, key) || fromArm)
     const clean = prior?.beforePicture?.(base) ?? (key === source ? input : undefined) ?? (pictured ? base[key] : at)
-    held.beforePicture = scene => !hold.moved && scene[key] === entry.from && scene.octopus?.source === key ? clean : undefined
+    // A second hand can inherit this press after its picture cable is
+    // gone, before the dial becomes the input. Playback asks only for its source.
+    held.beforePicture = scene => !hold.moved && scene[key] === entry.from ? clean : undefined
     this.holds.set(hold, entry)
     // A cached panel can disconnect before its release event reaches the shell.
     hold.signal?.addEventListener('abort', () => {

@@ -645,9 +645,24 @@ test('a picture-driven dial pressed before it became the input cannot feed a new
   drivers.take('hand', { key: 'mist', hold }, scene, live)
   const source = { ...base, octopus: { source: 'mist', targets: [] } }
   const linked = m.applyPatch(source, m.addArm(source, 'audioTempo'))
-  const frame = m.modulate(linked, 0, input)
-  assert.ok(frame.mist > 20)
-  assert.equal(frame.audioTempo, 100)
+  assert.ok(live.mist > 20)
+  const readings = () => {
+    const frame = m.modulate(linked, 0, input)
+    return [frame.mist, frame.audioTempo]
+  }
+  assert.deepEqual(readings(), [live.mist, 100])
+
+  // A different editor takes the same dial after its picture route
+  // is unplugged. An unrelated oscillator is still playing.
+  const unplugged = { ...base, routes: { wind: 1 } }
+  const pressed = m.modulate(unplugged, 0, input)
+  assert.equal(pressed.mist, live.mist)
+  const second = { value: pressed.mist, moved: false }
+  drivers.take('hand', { key: 'mist', hold: second }, unplugged, pressed)
+  hold.value = undefined
+  assert.deepEqual(readings(), [live.mist, 100])
+  second.value = undefined
+  assert.deepEqual(readings(), [20, 100])
 })
 
 function playingInput() {
