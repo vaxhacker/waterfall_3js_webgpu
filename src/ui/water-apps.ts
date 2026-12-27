@@ -20,6 +20,7 @@ import { underwaterApp } from './underwater-app'
 import { fathomzApp } from './fathomz-app'
 import { muddApp } from './mudd-app'
 import { toxicApp } from './toxic-app'
+import { debrisApp } from './debris-app'
 import { hydroApp } from './hydro-app'
 import { tensionApp } from './tension-app'
 
@@ -206,6 +207,7 @@ export const waterApps = [
   muddApp,
   toxicApp,
   hydroApp,
+  debrisApp,
   tensionApp,
   defineApp({
     id: 'liquid',

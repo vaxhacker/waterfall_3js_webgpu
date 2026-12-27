@@ -31,6 +31,7 @@ export type AppNeed =
   | 'watchPool'
   | 'doused'
   | 'readWasteTurn'
+  | 'readDebris'
   | 'rig'
   /** Some previews must stay still or leave the live camera alone. */
   | 'windowLive'

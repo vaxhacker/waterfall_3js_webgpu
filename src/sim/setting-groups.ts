@@ -5,6 +5,7 @@
  */
 import { slabGroup } from './monolith'
 import { rockScanSettings } from './rock-scan'
+import { debrisSettings } from './debris-design'
 import { waterwaySettings } from './waterway'
 import { boilSettings } from './boil-away'
 import { iceSettings } from './ice-cone'
@@ -65,6 +66,7 @@ export const settingGroups = [
   slabGroup,
   rockScanSettings,
   underwaterSettings,
+  debrisSettings,
 ] as const
 
 type Groups = typeof settingGroups

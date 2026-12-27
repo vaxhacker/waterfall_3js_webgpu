@@ -4,6 +4,7 @@ import { Crossfader } from './crossfader'
 import { preset, presets } from './settings'
 import { presetPatch, previousTitles, restorePatch, restoreScene, sceneJSON } from './config'
 import { Simulation } from './dynamics'
+import { debrisLimit } from './debris-design'
 import { CameraRig } from './camera'
 
 const prefix = '#scene=1.'
@@ -151,8 +152,10 @@ export async function shareURL(json: string, base: string) {
   const saved = mix === undefined ? undefined : Crossfader.restore(mix).serialize()
   const i = simulation.bodies.findIndex((b) => b.kind === 'Checkerball')
   const checker = i < 0 ? undefined : [physics.bodies[i], physics.wakes]
+  // Preserve floating pieces, without including unrelated spray and throws.
+  const debris = physics.bodies.filter((b: { debris?: string }) => b.debris)
   const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye, physics.floor, physics.dripPhase, physics.floodMemory, physics.headworks,
-    undefined, physics.mossGrowth]
+    undefined, physics.mossGrowth, physics.debrisFeed, debris.length ? debris : undefined]
   while (tail.length && tail.at(-1) == null) tail.pop()
   return link(
     base,
@@ -172,7 +175,7 @@ export async function readShare(hash: string) {
     return sceneJSON(settings, camera, new Simulation(), index)
   }
   const raw = await decode(hash, prefix)
-  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 21) throw invalid()
+  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 23) throw invalid()
   const [
     name,
     patch,
@@ -195,7 +198,11 @@ export async function readShare(hash: string) {
     headworks,
     credit,
     mossGrowth,
+    debrisFeed,
+    debris,
   ] = raw
+  if (debris != null && (!Array.isArray(debris) || debris.length > debrisLimit || debris.some(b => !b?.debris)))
+    throw invalid()
   if (
     checker != null &&
     (!Array.isArray(checker) || checker.length !== 2 || checker[0]?.kind !== 'Checkerball')
@@ -224,6 +231,7 @@ export async function readShare(hash: string) {
       floodMemory,
       headworks: headworks ?? undefined,
       mossGrowth: mossGrowth ?? undefined,
+      debrisFeed: debrisFeed ?? undefined,
       time,
       signalTime,
       riverTravel,
@@ -234,7 +242,8 @@ export async function readShare(hash: string) {
       dye,
       floor,
       remainder: remainder ?? 0,
-      ...(checker ? { bodies: [checker[0]], wakes: checker[1] } : {}),
+      bodies: [...(checker ? [checker[0]] : []), ...(debris ?? [])],
+      ...(checker && { wakes: checker[1] }),
     },
   }
   // Validation also removes retired targets from routes and macro banks.
