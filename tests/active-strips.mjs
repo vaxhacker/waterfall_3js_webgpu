@@ -11,11 +11,11 @@ export async function checkActiveStrips(page) {
     bench.id = 'active-strips-test'
     bench.style.cssText = 'position:fixed;inset:0;background:#14232b;color:white;z-index:9999;padding:6px'
     const zero = Object.fromEntries(mixerBuses.flatMap(({ sources }) => sources.map(key => [key, 0])))
-    bench.mount = (initial = { ...defaults, ...zero }) => {
+    bench.mount = (initial = { ...defaults, ...zero }, visit = {}) => {
       const el = document.createElement('sound-mixer')
       el.style.cssText = 'width:1088px;height:800px'
       el.settings = el.base = initial
-      el.scene = {}
+      el.scene = visit
       el.audioState = 'off'
       el.reads = new Set()
       el.edits = []
@@ -177,7 +177,11 @@ export async function checkActiveStrips(page) {
     assert.equal(await mixer.evaluate(el => el.edits.length), edits)
     await power.click()
     await menu.selectOption('All')
-    await bench.evaluate(el => el.mount(el.firstElementChild.base))
+    // Reopening this mixer keeps the scene visit that parked the Chant level.
+    await bench.evaluate(el => {
+      const { base, scene } = el.firstElementChild
+      el.mount(base, scene)
+    })
     assert.equal(await menu.inputValue(), 'Active')
     assert.deepEqual(await strips(), fixed)
     assert.equal(await selected(), 'Master')
@@ -206,6 +210,13 @@ export async function checkActiveStrips(page) {
     assert.equal(await menu.inputValue(), 'Active')
     assert.deepEqual(await strips(), [first.id, ...fixed])
     assert.equal(await selected(), first.id)
+
+    // A new visit to the same settings starts at the current level.
+    await bench.evaluate(el => el.mount(el.firstElementChild.base))
+    assert.ok(await reveal(pilot))
+    assert.equal(await field(pilot), 0)
+    await power.click()
+    assert.equal(await field(pilot), 37)
   } finally {
     await bench.evaluate(el => el.remove())
     if (viewport) await page.setViewportSize(viewport)

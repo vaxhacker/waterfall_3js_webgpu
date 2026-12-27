@@ -283,7 +283,10 @@ function play(steps) {
     }
     if (!due.size) { a.tick(dt); return }
     const own = !a.lab.crossfader && !(a.track.active && !a.tour)
-    edit(() => { a.tick(dt); a.update() }, Object.fromEntries(due))
+    // A glide can round to the same step for several frames. In that case
+    // pressing the dial still leaves its modulated value on display.
+    const changes = [...due].filter(([key, next]) => next.value !== a.base[key])
+    edit(() => { a.tick(dt); a.update() }, Object.fromEntries(changes))
     lastEdit = undefined
     for (const [key, { value, done }] of due) {
       // A macro that glides leaves alone what has a glide of its own. A mix and a plain morph have other rules.

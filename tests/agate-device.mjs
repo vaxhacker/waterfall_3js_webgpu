@@ -311,7 +311,7 @@ export async function checkAgate(page, pictures = false) {
     const dryOff = { audioMixRingsDry: -60, audioMixRingsTapeA: -60, audioMixRingsTapeB: -60 }
     for (const [patch, reason] of [
       [{ audioRing1Pulses: 0, audioRing2Pulses: 0, audioRing3Pulses: 0 }, 'No active hits'],
-      [{ audioLevel: 0 }, 'Master level at zero'],
+      [{ audioLevel: 0 }, 'Master volume at zero'],
       [{ audioMixFallsSolo: 1 }, 'Another strip soloed'],
       [{ audioMixRingsSolo: 1 }, 'Running'],
       [dryOff, 'Dry and sends off'],
