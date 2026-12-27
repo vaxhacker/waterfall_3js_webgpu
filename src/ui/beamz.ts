@@ -1,3 +1,4 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
@@ -125,7 +126,7 @@ export class Beamz extends SettingsPanel {
           <path stroke="#60e5ff" d="M22 17l32 12"/>
           <path stroke="white" stroke-width="1.7" d="M10 29L25 3l15 26Z"/>
         </svg>Beamz</h1>
-        <preset-picker instant compact subject="Lighting" .recipes=${beamPrograms} .settings=${this.settings}
+        <preset-picker instant compact subject="Lighting" .bank=${appBanks.beamz} .settings=${this.settings}
           @recipe-applied=${this.preset}></preset-picker>
         <div class="selector" role="group" aria-label="Fixture">
           ${fixtures.map(lamp => html`<button type="button" style=${`--led:${lampColor(s, lamp)}`}

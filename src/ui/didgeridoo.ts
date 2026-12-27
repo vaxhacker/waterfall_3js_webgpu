@@ -1,5 +1,6 @@
+import { appBanks } from './app-banks'
 import { html, svg, type PropertyValues } from 'lit'
-import { dronePitch, dronePresets, tongueAttack, tongueBand } from '../sim/didgeridoo-design'
+import { dronePitch, tongueAttack, tongueBand } from '../sim/didgeridoo-design'
 import { busAudible } from '../sim/mixer'
 import { StrikePanel } from './strike-panel'
 import { VisibleMeter } from './visible-meter'
@@ -132,7 +133,7 @@ class WindDrone extends StrikePanel {
             <span class="status" ?data-on=${!blocked}>${blocked || 'Sustaining'}</span>
           </div>
         </div>
-        <preset-picker instant compact subject="Didgeridoo" level="audioDidgeridoo" .recipes=${dronePresets} .settings=${s}></preset-picker>
+        <preset-picker instant compact subject="Didgeridoo" .bank=${appBanks.didgeridoo} .settings=${s}></preset-picker>
       </header>
       <div class="body">
         <div class="source">

@@ -603,7 +603,7 @@ h3 .stars {
   padding-block-end: 8px;
   border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 }
-.folders-key, .summary button {
+.folders-key, .preset-key, .summary button {
   padding: 0 10px;
   min-height: 36px;
   border-radius: var(--ui-radius);
@@ -666,7 +666,7 @@ h3 .stars {
   @media (hover: none), (max-height: 410px) {
     .browser[data-folders] { grid-template-rows: minmax(0, 1fr); }
     app-folders { grid-row: 1; }
-    .folders-key { min-height: 44px; }
+    .folders-key, .preset-key { min-height: 44px; }
   }
 }
 @container (max-width: 1160px) {
@@ -693,4 +693,7 @@ h3 .stars {
     .browser:not([data-folders])[data-view=grid] [role=option] { min-height: 19px; }
     .browser:not([data-folders])[data-view=grid] .groups h3 { line-height: 20px; }
   }
+}
+@container (max-width: 580px) {
+  .preset-key span { display: none; }
 }

@@ -1,5 +1,5 @@
+import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
-import { compressorRecipes } from '../sim/input-compressor'
 import { detectorDefaults, type Sidechain } from '../sim/sidechain'
 import type { Parameter, Settings } from '../sim/settings'
 import { emit, SettingsPanel } from './fields'
@@ -85,7 +85,7 @@ export class InputProcessing extends SettingsPanel {
       <small>Mic, tab and file → Input EQ → compressor → detector cuts → envelope. Leaves playback and Glue settings alone.</small>
       ${mode === 'Water' || mode === 'Mix' ? html`<div class="note">${mode} bypasses this compressor. Settings are saved for external audio.</div>` : nothing}
       ${this.toggle('Compress external input', 'chainCompress', { text: true })}
-      <preset-picker subject="Input compressor" .recipes=${compressorRecipes} .base=${{ chainCompress: true }}
+      <preset-picker subject="Input compressor" .bank=${appBanks.input}
         hint="Enables compression and replaces the six controls below." .settings=${this.base}></preset-picker>
       ${this.fields('chainCompThreshold', 'chainCompRatio', 'chainCompKnee', 'chainCompTrim', 'chainCompAttack', 'chainCompRelease')}`
   }

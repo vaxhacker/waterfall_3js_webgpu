@@ -1,3 +1,4 @@
+import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { live } from 'lit/directives/live.js'
@@ -5,7 +6,7 @@ import { monitorStatus } from './monitor-status'
 import { phraseBars, phraseGap, phrasePan, startingPhrase, type ScriptureFrame } from '../sim/scripture'
 import { composeLine } from '../sim/scripture-cadence'
 import { inTime, scripture, scriptureCadences, scriptureCollections, scriptureLandings, scriptureModes, scriptureNoteNames,
-  scripturePool, scripturePresets, scriptureTimings, timedEchoes } from '../sim/scripture-design'
+  scripturePool, scriptureTimings, timedEchoes } from '../sim/scripture-design'
 import type { Parameter, Settings } from '../sim/settings'
 import { scriptureDelayIdle, scriptureRhythmIdle, scriptureTimingIdle } from './instrument-catalog'
 import { HeldSettings } from './held-value'
@@ -340,7 +341,7 @@ export class ScriptureStudio extends InstrumentPanel {
       <header>
         <h3 aria-label="SCRIPTURE">${initial}CRIPTURE</h3>
         <div class="gilt">${seal}</div>
-        <preset-picker instant compact subject="SCRIPTURE" level="audioScripture" .settings=${this.base ?? s} .recipes=${scripturePresets}></preset-picker>
+        <preset-picker instant compact subject="SCRIPTURE" .settings=${this.base ?? s} .bank=${appBanks.scripture}></preset-picker>
       </header>
       <div class="folio">${this.library()}${this.player()}</div>
       <div class="bank voice">

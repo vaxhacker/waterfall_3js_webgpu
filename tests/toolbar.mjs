@@ -207,6 +207,7 @@ const previews = bench(async (fixture, page) => {
 const { apps, checkAppMenu, checkAppWindows } = await import('./app-windows.mjs')
 const appMenu = bench(checkAppMenu)
 const appFolders = bench(async fixture => (await import('./app-launcher.mjs')).checkAppFolders(fixture))
+const presetManager = bench(async (fixture, page) => (await import('./app-launcher.mjs')).checkPresetManager(fixture, page))
 const appWindows = Object.fromEntries(inGroups(Object.entries(apps), 12).map((some) =>
   [`windows from ${some[0][0]} to ${some.at(-1)[0]}`, bench((fixture, page) => checkAppWindows(fixture, page, some))]))
 
@@ -244,7 +245,7 @@ await runParts({
   // This one listens to sound as it plays.
   alone: sharing.sound,
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, handoffs, appMenu, appFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+    ...(!toolsOnly && { ...appWindows, desktop, handoffs, appMenu, appFolders, presetManager, appsButton, titleRoom, showNow, hushFit, tinselFit }),
     launch, ...sharing.others, header, pullouts, toolFit, previews,
   },
 })

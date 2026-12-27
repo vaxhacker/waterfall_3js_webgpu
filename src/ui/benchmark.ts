@@ -154,6 +154,12 @@ export class ScorePanel extends LitElement {
     this.syncMonitor()
     this.requestUpdate()
   }
+  get widgetBox() { return this.renderRoot.querySelector<HTMLElement>('.monitor') }
+  private position?: { x: number; y: number }
+  placeWidget(position: { x: number; y: number }) {
+    this.position = position
+    this.requestUpdate()
+  }
   showWidget() {
     if(!this.monitor && !this.running) this.watch()
   }
@@ -473,9 +479,12 @@ export class ScorePanel extends LitElement {
   }
   private overlay() {
     const governor = this.lab.governor
-    return html`<article class="monitor glass">
+    const position = this.position
+    const style = position ? `bottom:auto;left:calc(8px + ${position.x} * (100vw - 16px));top:calc(8px + ${position.y} * (100dvh - 16px));transform:translate(${-100 * position.x}%,${-100 * position.y}%)` : ''
+    return html`<article class="monitor glass" style=${style}>
       <header>
         <span>${this.current}</span>
+        ${action('layers', 'Presets for Widget', () => emit(this, 'manage-presets', 'widget'))}
         ${action('close', 'Hide performance monitor', this.watch)}
       </header>
       ${this.readings()}

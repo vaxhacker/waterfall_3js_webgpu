@@ -1,9 +1,9 @@
+import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
-import { nozzles, pourDefaults, pourRecipes } from '../sim/pour'
+import { nozzles, pourDefaults } from '../sim/pour'
 import './preset-picker'
 import { ToolControls } from './tool-face'
 
-const position = ['pourLocked', 'pourX', 'pourZ'] as const
 
 export class PourControls extends ToolControls {
   protected override render() {
@@ -12,9 +12,7 @@ export class PourControls extends ToolControls {
       <preset-picker slot=${this.inline ? nothing : 'primary'} ?instant=${!this.inline}
         subject="Pour patterns"
         hint="Apply this pour pattern at the current nozzle position."
-        .recipes=${pourRecipes}
-        .base=${pourDefaults}
-        .preserve=${position}
+        .bank=${appBanks.pour}
         .settings=${this.settings}
       ></preset-picker>
       ${this.select('Nozzle shape', 'nozzle', nozzles)}

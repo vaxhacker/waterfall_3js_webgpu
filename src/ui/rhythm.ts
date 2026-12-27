@@ -1,7 +1,8 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { busAudible } from '../sim/mixer'
-import { beatPresets, lanes, laneKey, laneSettings, percussion, type Lane, type Pattern } from '../sim/rhythm'
+import { lanes, laneKey, laneSettings, percussion, type Lane, type Pattern } from '../sim/rhythm'
 import { InstrumentPanel } from './instrument-panel'
 import { ringColors, type Turn } from './pulse-rings'
 import slate from './agate-slate.webp'
@@ -86,7 +87,7 @@ export class RhythmStudio extends InstrumentPanel {
         <span data-tip=${rhythmTip}>Euclidean beats</span>
       </header>
       <div class="transport">
-        <preset-picker instant compact subject="Beat presets" .recipes=${beatPresets} .settings=${s}
+        <preset-picker instant compact subject="Beat presets" .bank=${appBanks.agate} .settings=${s}
           hint="Load three rings, tempo, swing and the drum pattern and level. Keep other instruments and effects."
         ></preset-picker>
         <span class="status" ?data-on=${status === 'Running'}>${status}</span>

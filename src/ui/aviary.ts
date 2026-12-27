@@ -1,6 +1,6 @@
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { aviaryPresets } from '../sim/aviary'
+import { appBanks } from './app-banks'
 import { songNames, songPhrase, wildlife } from '../sim/wildlife'
 import { busAudible } from '../sim/mixer'
 import { InstrumentPanel } from './instrument-panel'
@@ -85,7 +85,7 @@ export class AviaryStudio extends InstrumentPanel {
       <header>
         <h2>${plumage}<strong>Aviary</strong></h2>
         <span class="status" role="status" ?data-ready=${!block}>${block || `${layers} ${layers === 1 ? 'layer' : 'layers'} enabled`}</span>
-        <preset-picker instant compact subject="Birds" .level=${layers > Number(s.audioBirdsong > 0) ? undefined : 'audioBirdsong'} .settings=${s} .recipes=${aviaryPresets}
+        <preset-picker instant compact subject="Birds" .bank=${appBanks.birds} .level=${layers > Number(s.audioBirdsong > 0) ? undefined : 'audioBirdsong'} .settings=${s}
           hint="Keep levels you set, Distance, Seed and scene birds."></preset-picker>
       </header>
       <aviary-pair .pan=${s.audioSongPan} .spread=${s.audioSongWidth}></aviary-pair>

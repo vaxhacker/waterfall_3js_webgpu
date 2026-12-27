@@ -1,7 +1,9 @@
+import { appBanks } from './app-banks'
+export { videoEffectLooks } from './video-programs'
 import { html } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Parameter, Settings } from '../sim/settings'
-import { videoEffectDials, type VideoEffectKey } from '../sim/video-effects'
+import type { VideoEffectKey } from '../sim/video-effects'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
 import './maker-mark'
@@ -14,16 +16,6 @@ const groups = {
   Signal: ['vtSetup', 'vtVideo', 'vtChroma', 'vtHue'],
 } as const satisfies Record<string, readonly VideoEffectKey[]>
 
-const effect = (patch: Partial<Record<VideoEffectKey, number>>) => ({ ...videoEffectDials.defaults, ...patch })
-export const videoEffectLooks = {
-  Clean: effect({}),
-  'Hall of mirrors': effect({ vtFeedback: 94, vtZoom: 3.5 }),
-  'Color spiral': effect({ vtFeedback: 95, vtZoom: 2.4, vtTurn: 2.2, vtTint: 6, vtChroma: 140 }),
-  'Music video': effect({ vtStrobe: .15, vtPaint: 30, vtChroma: 165, vtVideo: 108 }),
-  'Poster paint': effect({ vtPaint: 72, vtChroma: 180 }),
-  'Face withheld': effect({ vtMosaic: 62 }),
-  'Security tape': effect({ vtStrobe: .5, vtChroma: 0, vtSetup: 7, vtVideo: 88 }),
-}
 const lookHint = 'Set the eleven video effects below. The two scenes, the transition and the A/B fader stay as they are.'
 
 export class VideoEffectsStudio extends InstrumentPanel {
@@ -71,7 +63,7 @@ export class VideoEffectsStudio extends InstrumentPanel {
           aria-description="Fade the picture out or back in over one second. Audio keeps playing."
           @click=${() => emit(this, 'program-fade', null)}>${this.black ? 'Fade back up' : 'Fade to Black'}</button>
         <small>Picture only · 1 s</small>
-        <preset-picker instant compact subject="Video effects" .recipes=${videoEffectLooks} .settings=${s} .hint=${lookHint}></preset-picker>
+        <preset-picker instant compact subject="Video effects" .bank=${appBanks.videofx} .settings=${s} .hint=${lookHint}></preset-picker>
       </header>
       <div class="screen" ?hidden=${!this.watchVideo}>
         <canvas role="img" aria-label="Live output"></canvas>

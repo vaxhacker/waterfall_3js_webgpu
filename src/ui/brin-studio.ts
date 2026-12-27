@@ -1,5 +1,6 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
-import { brin, brinParts, brinPresets, brinScales, type BrinPart } from '../sim/brin-design'
+import { brin, brinParts, brinScales, type BrinPart } from '../sim/brin-design'
 import { phrases } from '../sim/brin-score'
 import { pitchName } from '../sim/note'
 import type { BrinFrame } from '../sim/brin'
@@ -209,7 +210,7 @@ export class BrinStudio extends InstrumentPanel {
               <b>${pitchName(s.audioRoot)}</b>${s.audioRoot.toFixed(0)} Hz
             </span>
           </div>
-          <preset-picker instant compact subject="Brïn Éo" level="audioBrin" .recipes=${brinPresets} .settings=${s}></preset-picker>
+          <preset-picker instant compact subject="Brïn Éo" .bank=${appBanks.brin} .settings=${s}></preset-picker>
           ${this.indexed('audioBrinScale', 'Scale', scales)}
           ${this.indexed('audioBrinEnter', 'Enter', ['Now', 'Next bar'])}
           <div class="status" role="status">${this.status || (this.waiting ? 'Waiting for bar' : 'Playing on Brïn Éo')}</div>

@@ -1,6 +1,6 @@
+import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { waterfallPresets } from '../sim/environmental-design'
 import { sensors } from '../sim/environmental-water'
 import { impactPresets } from '../sim/sidechain-design'
 import { isPictureLane, isTrigger, pictureSensors, sceneMask, type SceneLane } from '../sim/scene-signals'
@@ -202,7 +202,7 @@ export class SensorStudio extends RouteEditor {
     const s = this.settings
     const water = this.chain?.mode === 'Water'
     return html`<div class="line">
-      <preset-picker instant compact subject="Water pickup" .recipes=${waterfallPresets} .settings=${this.base}></preset-picker>
+      <preset-picker instant compact subject="Water pickup" .bank=${appBanks.sensor} .settings=${this.base}></preset-picker>
       <button aria-label="Continuous waterfall" aria-pressed=${!!saved}
         data-tip="Switch between the saved continuous mix and impacts only. Keeps Input connected to its current source."
         @click=${() => {

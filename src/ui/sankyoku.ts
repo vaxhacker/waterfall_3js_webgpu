@@ -1,6 +1,7 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { busAudible } from '../sim/mixer'
-import { partKey, players, playerName, sankyoku, sankyokuPresets, tunings, type Player, type Sankyoku } from '../sim/sankyoku-design'
+import { partKey, players, playerName, sankyoku, tunings, type Player, type Sankyoku } from '../sim/sankyoku-design'
 import { kotoPitch, kotoSemitones, pitchName, sankyokuPattern, sounds } from '../sim/sankyoku-rhythm'
 import type { SankyokuFrame } from '../sim/sankyoku'
 import { HeldSettings } from './held-value'
@@ -263,7 +264,7 @@ export class SankyokuStudio extends StrikePanel {
           <div><strong>Sankyoku</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(s.audioRoot)} Hz</span></div>
         </div>
         <div class="ratio"><span>Polyrhythm</span><output aria-live="off">${pattern || 'By hand'}</output></div>
-        <preset-picker instant compact subject="Sankyoku" level="audioSankyoku" .recipes=${sankyokuPresets} .settings=${s}></preset-picker>
+        <preset-picker instant compact subject="Sankyoku" .bank=${appBanks.sankyoku} .settings=${s}></preset-picker>
         ${this.indexed('audioSankyokuTuning', 'Tuning', tunings)}
       </header>
       <div class="inlay">

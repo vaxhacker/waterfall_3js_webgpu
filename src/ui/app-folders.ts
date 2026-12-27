@@ -115,8 +115,9 @@ export class AppFolders extends LitElement {
       ${items?.length ? html`<button class="bank" @pointerenter=${(e: PointerEvent) => this.peek(e, { id })} data-bank=${id} aria-expanded=${open}
         aria-label=${title + ' presets'} title=${title + ' presets'} @focus=${(e: FocusEvent) => this.peek(e, { id })}
         @click=${(e: MouseEvent) => this.toggle(e, id)}>${items.length}${icon('right', 14)}</button>
-        ${open ? html`<ul>${items.map(preset => html`<li>
-          <button data-preset=${preset.name} title=${'Apply ' + preset.name + ' and open ' + title}
+        ${open ? html`<ul><li><button class="manage" @click=${() => emit(this, 'manage-presets', id)}>
+          ${icon('layers', 14)} Manage presets</button></li>${items.map(preset => html`<li>
+          <button ?data-saved=${!!preset.saved} data-preset=${preset.name} title=${'Apply ' + preset.name + ' and open ' + title}
             @pointerenter=${(e: PointerEvent) => this.peek(e, { id, preset })}
             @focus=${(e: FocusEvent) => this.peek(e, { id, preset })}
             @click=${() => emit(this, 'apply-preset', preset)}><span>${preset.name}</span></button>

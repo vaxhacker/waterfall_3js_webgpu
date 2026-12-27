@@ -141,7 +141,8 @@ import { prepareBehindOpening } from './ui/behind-opening'
 import { warmFonts } from './ui/warm-fonts'
 import { handheldScreen } from './gpu/first-device'
 import './ui/instrument-menu'
-import type { AppPreset } from './ui/app-presets'
+import type { AppPreset, AppPresetLibrary, Snapshot } from './ui/app-presets'
+import { framing } from './ui/shot-scope'
 import {appDirectory, type AppId} from './ui/app-directory'
 import { AppHost, type EditorId, type WindowView } from './ui/app-host'
 import type { SceneVisit } from './ui/encascada/scene-visit'
@@ -2046,6 +2047,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.lab.onNozzle = () => { this.sceneOwner.edited = true }
     this.lab.chain.held = () => this.inHand
+    this.addEventListener('manage-presets', event => {
+      void this.managePresets((event as CustomEvent<AppId>).detail)
+    })
     this.addEventListener('hold-setting', (e) => {
       const { lab, editable } = this
       this.drivers.take('hand', (e as CustomEvent<SettingHold>).detail, editable, modulate(editable, lab.sim.signalTime, lab.chain))
@@ -2351,10 +2355,50 @@ export class CascadeLab extends LitElement implements HistoryShell {
       .mixerOpen=${this.mixerOpen} .inputOpen=${this.inputOpen} .widgetOpen=${!!this.renderRoot.querySelector<ScorePanel>('score-panel')?.monitor}
       .settings=${live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
       .scope=${this.lab.ready ? this.lab.readColorScope : undefined} .preview=${this.previewInstrument}
-      @recall-app=${(event: CustomEvent<AppPreset>) => {
-        this.change(new CustomEvent('tune', { detail: event.detail.recall(this.editable) }))
-      }}
+      @recall-app=${(event: CustomEvent<AppPreset>) => this.recallPreset(event.detail)}
       @open-instrument=${this.openApp}></instrument-menu>`
+  }
+  private async managePresets(app: AppId) {
+    const module = await import('./ui/app-preset-manager').catch(() => undefined)
+    if (!module) return this.hint('Could not load app presets. Try again.')
+    if (this.renderRoot.querySelector('app-preset-manager')) return
+    const dialog = new module.AppPresetManager()
+    this.renderRoot.append(dialog)
+    await dialog.show(app, library => this.capturePreset(library), preset => this.recallPreset(preset))
+  }
+  private capturePreset(library: AppPresetLibrary): Snapshot {
+    const { kind, app } = library
+    if (kind === 'loupe') return { loupe: { ...this.loupeSettings } }
+    if (kind === 'window') {
+      const element = app === 'widget' ? this.score.widgetBox : this.renderRoot.querySelector('studio-window#' + app)
+      const box = element?.getBoundingClientRect()
+      if (!box?.width) throw Error('Open ' + appDirectory[app].title + ' to save its position.')
+      const fraction = (at: number, room: number) => Math.max(0, Math.min(1, at / Math.max(1, room)))
+      return { position: { x: fraction(box.left, innerWidth - box.width), y: fraction(box.top, innerHeight - box.height) } }
+    }
+    const base = this.editable
+    return library.capture(app === 'orbit' ? { ...base, ...framing(base, this.lab.camera) } : base)
+  }
+  private recallPreset(preset: AppPreset) {
+    const { app, position, loupe } = preset
+    if (position) {
+      if (app === 'widget') {
+        this.score.placeWidget(position)
+        this.openApp(new CustomEvent('open-app', { detail: app }))
+      } else {
+        const open = isInstrument(app) ? this.openInstrument(app) : this.openStudio(app)
+        void open.then(() => {
+          this.renderRoot.querySelector<StudioWindow>('studio-window#' + app)?.restorePosition(position.x, position.y)
+        })
+      }
+      return
+    }
+    if (!loupe) {
+      this.edits.apart()
+      this.change(new CustomEvent('tune', { detail: preset.recall(this.editable) }))
+    }
+    this.openApp(new CustomEvent('open-app', { detail: app }))
+    if (loupe) this.changeLoupe(new CustomEvent('loupe-change', { detail: loupe }))
   }
   private readonly openApp = ({ detail: id }: CustomEvent<AppId>) => {
     if (id === 'widget') {
@@ -3654,7 +3698,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const mix = id === 'input' && lab.crossfader
     const subtitle = mix ? 'Editing ' + mix.side + ' · Mix ' + Math.round(100 * mix.position) + '% B'
       : id === 'timeline' ? undefined : presets[this.index]?.name
-    return html`<studio-window id=${id} class=${isInstrument(id) ? 'instrument' : nothing}
+    return html`<studio-window presets id=${id} class=${isInstrument(id) ? 'instrument' : nothing}
       ?tool=${isToolApp(id)} ?opaque=${isInstrument(id) && isOpaque(id)}
       .heading=${id === 'mixer' ? 'Channel mixer' : appDirectory[id].title} .subtitle=${subtitle}
       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}

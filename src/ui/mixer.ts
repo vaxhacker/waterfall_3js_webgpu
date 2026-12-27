@@ -1,3 +1,4 @@
+import { appBanks } from './app-banks'
 import { sourceIcon } from './app-activity'
 import { brand } from '../brand'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -25,7 +26,6 @@ import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
 import { rackOrder } from '../sim/rack-edit'
 import { availableEffects, type RackEffect } from '../sim/effect-chains'
-import { soundPrograms } from './mix-programs'
 import './audio'
 import './company-seal'
 import './preset-picker'
@@ -321,7 +321,7 @@ export class SoundMixer extends AudioPanel {
     const muted=mixerBuses.some(({id})=>s[mixKey(id,'Mute')]>=.5)||s.audioTapeAMute>=.5||s.audioTapeBMute>=.5
     return html`<header>
       <div class="choices">
-        <preset-picker instant compact subject="Sound" .recipes=${soundPrograms} .settings=${this.base??s}></preset-picker>
+        <preset-picker instant compact subject="Sound" .bank=${appBanks.mixer} .settings=${this.base??s}></preset-picker>
         <label class="source-filter" data-tip=${sourceHint}>Sources
           <select aria-label="Mixer sources" aria-description=${sourceHint}
             @change=${(e: Event) => { this.showAll = (e.currentTarget as HTMLSelectElement).value === 'All' }}>

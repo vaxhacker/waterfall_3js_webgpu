@@ -4,7 +4,7 @@ import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { presetHint } from './parameter-help'
-import { asList, matchesRecipe, prepareRecipe, recallRecipe, type Recipe, type Recipes } from './recipes'
+import { asList, matchesRecipe, prepareRecipe, recallRecipe, type RecipeBank, type Recipe, type Recipes } from './recipes'
 import samples from './styles/selection-swatches.css'
 import styles from './styles/preset-picker.css'
 
@@ -28,6 +28,11 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   }
   static override styles = [...foundation, styles, samples]
   declare swatches?: Readonly<Record<string, string>>
+  /** An app picker and the global library can consume the same bank,
+   * including its base, preserved controls and audio arrival policy. */
+  set bank({ recipes, base, preserve, level }: RecipeBank<T>) {
+    Object.assign(this, { recipes, base, preserve, level })
+  }
   declare recipes: Recipes<T>
   declare base?: Partial<T>
   declare preserve?: readonly (keyof T)[]

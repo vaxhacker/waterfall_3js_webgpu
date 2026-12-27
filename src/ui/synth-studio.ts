@@ -1,19 +1,15 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { busAudible } from '../sim/mixer'
-import { synthPatterns, synthPresets, synthReader, synthTrigger } from '../sim/sequencer'
+import { synthPatterns, synthReader, synthTrigger } from '../sim/sequencer'
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'
 import { phraseGraphic, stepLights } from './synth-phrase'
 import styles from './styles/synth-studio.css'
 
-const preserve = ['audioSynth'] as const
 const presetTip = 'Recall the Synth sound and matching notes together. Keep a level you set and the mixer settings. Use Synth pattern for notes alone.'
 const names = synthPatterns.map(({ name }, i) => `${i} · ${name}`)
-const programs = Object.entries(synthPresets).map(([name, patch]) => ({
-  name, patch, group: synthPatterns[patch.audioSynthPattern]?.acid ? 'Acid generator' : 'Bass and keys',
-})).sort((a, b) => a.group.localeCompare(b.group))
-
 // The mascot watches the sounding step. Its eyes stay still when paused
 // and for users who prefer reduced motion.
 const mascot = html`<svg viewBox="0 0 88 68" aria-hidden="true" class="frog">
@@ -99,8 +95,7 @@ export class SynthStudio extends InstrumentPanel {
           <div class="mark">${mascot}<strong><em>Tiny</em> Acid</strong></div>
           <span class="status" ?data-ready=${!blocked}>${blocked || (triggered ? 'Next impact advances bass' : 'Two-bar loop')}</span>
           <div class="program">
-            <preset-picker instant compact subject="Synth" level="audioSynth" .settings=${s} .recipes=${programs}
-              .preserve=${preserve} .hint=${presetTip}></preset-picker>
+            <preset-picker instant compact subject="Synth" .settings=${s} .bank=${appBanks.synth} .hint=${presetTip}></preset-picker>
             <span class="purpose" data-tip=${presetTip}>Sound and notes · keeps your level</span>
           </div>
         </header>

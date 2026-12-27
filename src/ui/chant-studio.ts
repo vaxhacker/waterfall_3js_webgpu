@@ -1,5 +1,6 @@
+import { appBanks } from './app-banks'
 import { html, type PropertyValues } from 'lit'
-import { chantPresets, chantStyle, chantStyles } from '../sim/chant-score'
+import { chantStyle, chantStyles } from '../sim/chant-score'
 import type { ChantReading } from '../sim/chant'
 import { busAudible } from '../sim/mixer'
 import { InstrumentPanel } from './instrument-panel'
@@ -9,7 +10,6 @@ import { drawSinger } from './chant-mouth'
 import styles from './styles/chant-studio.css'
 
 const melodies = chantStyles.map(style => style.name)
-const preserve = ['audioChant'] as const
 const vowels = ['oo', 'oh', 'ah', 'eh', 'ee']
 const help = 'Slide across to change the vowel. Drag up or down from the lips to transpose. The lower rail changes only the vowel. Use arrows for small steps or Escape to cancel a drag.'
 const pitchNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
@@ -226,8 +226,7 @@ export class ChantStudio extends InstrumentPanel {
             <strong>Chant</strong>
           </div>
           <span class="status" ?data-ready=${!blocked}>${blocked || `Tempo · ${Math.round(s.audioTempo)} BPM`}</span>
-          <preset-picker instant compact subject="Chant" level="audioChant" .recipes=${chantPresets}
-            .preserve=${preserve} .settings=${s}></preset-picker>
+          <preset-picker instant compact subject="Chant" .bank=${appBanks.chant} .settings=${s}></preset-picker>
         </header>
         <section class="performance" aria-label="Vocal performance">
           <div class="source">

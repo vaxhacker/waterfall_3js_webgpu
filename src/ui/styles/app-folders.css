@@ -49,3 +49,5 @@ span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button, [data-preset] { min-height: 44px; }
   .bank { min-width: 60px; }
 }
+.manage { font-size: 12px; color: var(--desk-text, var(--family)); }
+[data-preset][data-saved]::before { border-radius: 0; transform: rotate(45deg); }

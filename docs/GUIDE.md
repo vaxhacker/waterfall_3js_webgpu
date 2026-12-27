@@ -22,6 +22,10 @@ Tap the **waterfall** near the top right for Apps. The icon changes from an orb 
 
 Select **Folders** to show or hide the tree. Point at a folder, app or preset to preview it. Click an app name to open it. A number beside an app opens its preset list. Clicking a preset applies it and opens the app. With the keyboard, use the right and left arrows to open and close branches.
 
+Open **Presets** on an app’s title bar or in **Apps**. Pick an app, name the current setup and select **Save**. Your presets appear first in the folder tree and in the manager. **Update** replaces a saved setup with the current one. You can rename or delete your own presets. Built-ins stay available.
+
+Saved app presets live in this browser. They capture the app’s controls, including any it shares with other apps. Built-in programs can also set related controls such as tempo. Shroomz shares its **My looks** list. Loupe saves its viewing options. For utilities such as History, open the window and drag it into place before saving its position. Use the scene library to keep a whole scene.
+
 Use the **star beside an app** to save it here. The star beside the search box shows just your favorites. With the search box focused, arrow to an app and press **Alt+S** to star it. Favorites on this browser stay separate from scene favorites and shared scenes. Escape clears a search, then the Rated list, then the favorites filter, then closes Apps.
 
 Try **#fire #light** to find Campfire, **#fire #audio** for FireSound or **#water #stone** for Skip. Each tag is exact. Plain words such as **rock spin** can match multiple keywords.

@@ -1,7 +1,7 @@
+import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
-import { bashPrograms } from '../sim/bash-programs'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { sendKey } from '../sim/zone-effects'
 import { zones } from '../sim/zones'
@@ -106,7 +106,7 @@ export class BashStudio extends InstrumentPanel {
     return html`<div class="deck" ?data-active=${active} @focusin=${this.revealFocus}>
       <header>
         <div class="brand">${wordmark}<span>Digital video mixer</span></div>
-        <preset-picker instant compact subject="Glitch & Bash" .recipes=${bashPrograms} .settings=${s}
+        <preset-picker instant compact subject="Glitch & Bash" .bank=${appBanks.bash} .settings=${s}
           .hint=${presetHint}></preset-picker>
         <div class="power">
           <device-power field="bashBypass" label="Distortion" accessible="Glitch & Bash power · Distortion"

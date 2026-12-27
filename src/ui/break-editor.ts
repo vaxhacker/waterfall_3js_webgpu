@@ -1,5 +1,6 @@
+import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
-import { drumDials, drumLooks, drumScores, drumVelocityKeys } from '../sim/break-score'
+import { drumScores, drumVelocityKeys } from '../sim/break-score'
 import { busAudible } from '../sim/mixer'
 import type { Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
@@ -47,8 +48,8 @@ export class BreakEditor extends InstrumentPanel {
           <strong>${s.audioTempo} BPM · ${s.audioSwing}% swing</strong>
           <span class="status" role="status" ?data-ready=${!block}>${block || 'Clock running'}</span>
         </div>
-        <preset-picker instant compact subject="Drum kit" level="audioBeat" .settings=${this.base ?? s}
-          .recipes=${drumLooks} .base=${drumDials.defaults}></preset-picker>
+        <preset-picker instant compact subject="Drum kit" .settings=${this.base ?? s}
+          .bank=${appBanks.drums}></preset-picker>
         ${this.indexed('audioBreakPattern', 'Pattern', patterns)}
       </header>
       <break-roll .settings=${s} .clock=${this.running ? this.beatClock : undefined}

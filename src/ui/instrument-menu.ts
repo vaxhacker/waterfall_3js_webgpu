@@ -160,8 +160,9 @@ export class InstrumentMenu extends LitElement {
     }
   }
   private applyPreset(detail: AppPreset) {
+    this.dismiss()
+    this.opened(detail.app)
     emit(this, 'recall-app', detail)
-    this.choose(detail.app, true)
   }
   declare private shown: AppId | undefined
   private previewDelay = 0
@@ -357,8 +358,8 @@ export class InstrumentMenu extends LitElement {
     this.folders = this.showTree && this.wide.matches && !!this.preview
     const hints = achievements.filter(item => item.psst !== this.tip)
     this.tip = hints[Math.floor(Math.random() * hints.length)]!.psst
-    if (!this.banks) void import('./app-presets').then(module => {
-      this.banks = module.appPresets
+    void import('./app-presets').then(module => {
+      this.banks = module.listAppPresets()
     }).catch(() => { /* The ordinary launcher still works offline. Retry on next open. */ })
     this.family = undefined
     this.filter('')
@@ -649,12 +650,18 @@ export class InstrumentMenu extends LitElement {
       </div>
       <div class="start">
         <button class="folders-key" aria-pressed=${this.folders} @click=${this.toggleFolders}>${icon('folder', 17)} Folders</button>
+        <button class="preset-key" aria-label="Manage presets" title="Manage presets"
+          @click=${() => {
+            const app = this.shown ?? id ?? ids[0] ?? 'designer'
+            this.dismiss()
+            emit(this, 'manage-presets', app)
+          }}>${icon('layers', 17)}<span>Presets</span></button>
         <app-shortcuts data-no-tips @peek-app=${this.peekApp} @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail, true)}></app-shortcuts>
         <div class="tip"><b>Psst!</b> ${this.tip}</div>
       </div>
       <div class="browser" data-view=${this.folder ? 'list' : this.view} ?data-folders=${this.folders} ?data-folder=${!!this.folder}>
       ${this.folders ? html`<app-folders .groups=${this.folderGroups()} .selected=${this.folder?.name} .banks=${this.banks}
-        @peek-app=${this.peekApp} @all-apps=${this.allApps}
+        @manage-presets=${this.dismiss} @peek-app=${this.peekApp} @all-apps=${this.allApps}
         @pick-folder=${(event: CustomEvent<Folder | undefined>) => this.pickFolder(event.detail)}
         @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail, true)} @apply-preset=${(event: CustomEvent<AppPreset>) => this.applyPreset(event.detail)}></app-folders>` : nothing}
       <div id="choices" role="listbox" class="directory" aria-label="Available apps"><div class="groups" ?data-flat=${!this.rated && this.order !== 'Groups'} ?data-rated=${this.rated}>
@@ -682,7 +689,7 @@ export class InstrumentMenu extends LitElement {
             <strong>${this.detail.folder.name} · ${this.detail.folder.ids.length}</strong>
             <div>${this.detail.folder.ids.map(id => appDirectory[id].title).join(' · ')}</div></div>`
             : preset ? html`<div class="summary"><strong>${appDirectory[this.shown].title} · ${preset.name}</strong>
-              <div>${preset.description ?? appNotes[this.shown].use}</div>
+              <div>${preset.position ? 'Restore this window position.' : preset.loupe ? 'Restore the loupe controls.' : preset.description ?? appNotes[this.shown].use}</div>
               <button @click=${() => this.applyPreset(preset)}>Apply and open ${icon('open', 15)}</button></div>`
             : html`<app-caption .app=${this.shown} .query=${this.query} @keyword=${this.keyword}></app-caption>`}
           <app-preview opens aria-hidden="true" .passive=${this.shown === 'timeline'} .app=${this.shown} .preview=${preset ? (id: AppId) => this.preview!(id, preset.patch) : this.preview}

@@ -312,6 +312,15 @@ export function readTourPatch(patch: unknown, title?: string): Partial<Settings>
 const dials = once(() => new Map(Object.entries(controls).map(([key, [, min, max]]) =>
   [key, { min, max, detector: key.endsWith('GlueSource') }])))
 
+// App presets contain only fields owned by their app. No scene defaults or
+// inherited mixer fields are filled in when reading a partial snapshot.
+export function readAppPatch(input: unknown, allowed: ReadonlySet<string>) {
+  const fields = record(input)
+  const keys = Object.keys(fields)
+  if (!keys.length || keys.some(key => !allowed.has(key) || !Object.hasOwn(defaults, key))) throw Error('Invalid app preset')
+  return validateFields(fields, keys)
+}
+
 function validateFields(o: Record<string, unknown>, keys: readonly string[]): Partial<Settings> {
   // Both historical looks map to opposite ends of the same continuous finish.
   if (o.look === 'Anime cel' || o.look === 'Modern anime') {

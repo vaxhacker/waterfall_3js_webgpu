@@ -1,7 +1,8 @@
+import { appBanks } from './app-banks'
 import { html, svg, type PropertyValues } from 'lit'
 import type { DropProfile } from '../sim/drop-profile'
 import { controls, type Settings } from '../sim/settings'
-import { dropPrograms, type dropletKeys } from '../sim/drop-programs'
+import { type dropletKeys } from '../sim/drop-programs'
 import { blendNames, hasMixture, mixtureProperties } from '../sim/liquid-mix'
 import { SettingsPanel } from './fields'
 import './preset-picker'
@@ -64,7 +65,7 @@ export class DropletStudio extends SettingsPanel {
             <b>${material}</b> <span>n ${index}</span>
           </div>
           <div class="program">
-            <preset-picker instant compact subject="Droplet" .recipes=${dropPrograms} .settings=${s}></preset-picker>
+            <preset-picker instant compact subject="Droplet" .bank=${appBanks.droplets} .settings=${s}></preset-picker>
           </div>
         </header>
         <div class="bench">

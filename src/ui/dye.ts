@@ -1,5 +1,6 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
-import { dyePatch, dyeRamp, dyeRecipes, loadPigments, pigments, type Pigment } from '../sim/dye'
+import { dyePatch, dyeRamp, loadPigments, pigments, type Pigment } from '../sim/dye'
 import { riverVelocity } from '../sim/discharge'
 import { airTime } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
@@ -14,12 +15,6 @@ import './dye-print'
 import dyeStyles from './styles/dye.css'
 
 export type DyeAction = 'fill' | 'pick' | 'dose' | 'clear' | 'undo' | { pigment: Pigment }
-const recipes = [
-  { name: 'Kingfisher', patch: dyeRecipes.Kingfisher, description: 'Continuous turquoise, amber and green over the lip. Enables the river.' },
-  { name: 'Madder', patch: dyeRecipes.Madder, description: 'Release warm pulses into the river and watch each arrival. Enables the river.' },
-  { name: 'Porcelain', patch: dyeRecipes.Porcelain, description: 'Spread cobalt and gold across a pale ground. Enables the river.' },
-]
-const keepMask = ['dyeMask'] as const
 const tabs = [
   { id: 'Flow', help: 'Set dye concentration, dispersion and print finish.' },
   { id: 'Eddies', help: 'Shape the small curls and folds where the falls land and across the pool.' },
@@ -132,7 +127,7 @@ export class ChromaFlow extends SettingsPanel {
           </svg>
           Chroma <span>Flow</span>
         </h1>
-        <preset-picker instant compact .recipes=${recipes} .preserve=${keepMask}
+        <preset-picker instant compact .bank=${appBanks.chroma}
           .settings=${this.settings} subject="Dye + river"></preset-picker>
         <div class="toggle-row">
           <button class="toggle with-switch" type="button" data-setting="dyeEnabled"

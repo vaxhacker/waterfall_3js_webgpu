@@ -65,6 +65,19 @@ export class ShroomzStudio extends InstrumentPanel {
     this.page = 'Grove'
     this.saved = savedShrooms()
   }
+  private refreshLooks = () => {
+    this.saved = savedShrooms()
+    this.removed = undefined
+    this.temporary = false
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    window.addEventListener('shroomz-looks-changed', this.refreshLooks)
+  }
+  override disconnectedCallback() {
+    window.removeEventListener('shroomz-looks-changed', this.refreshLooks)
+    super.disconnectedCallback()
+  }
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
     if (changes.has('settings') || changes.has('scene')) this.last.follow(this.settings, changes.has('scene'))

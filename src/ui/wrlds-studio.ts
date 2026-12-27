@@ -1,5 +1,5 @@
+import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
-import { webRecipes, webWorld } from '../sim/vr-world'
 import type { Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import { type Field, SettingsPanel } from './fields'
@@ -129,7 +129,7 @@ export class WrldsStudio extends SettingsPanel {
     return html`<div class="rows" role="group" aria-label=${this.tab}>
       ${this.open.keys.map(key => html`<flow-slider class=${hues.has(key) ? 'hue' : ''} .param=${key} .label=${sliderLabel(key)}
         .compact=${true} .direct=${true} .mask=${0} .value=${this.settings[key]}></flow-slider>`)}
-      <preset-picker instant .recipes=${webRecipes} .base=${webWorld.defaults} .settings=${this.settings} subject="VRML worlds"></preset-picker>
+      <preset-picker instant .bank=${appBanks.wrlds} .settings=${this.settings} subject="VRML worlds"></preset-picker>
     </div>`
   }
   private status() {

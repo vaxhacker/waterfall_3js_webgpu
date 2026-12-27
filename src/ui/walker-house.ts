@@ -1,3 +1,4 @@
+import { appBanks } from './app-banks'
 import { html, svg } from 'lit'
 import { syrups } from './liquid-programs'
 import { syrupBank } from './syrup'
@@ -57,7 +58,7 @@ export class WalkerHouse extends PourPanel {
       <header>
         <h2>${leaf}Walker House</h2>
         ${woodcut}
-        <preset-picker instant compact .swatches=${samples} subject="Syrup" .recipes=${syrups} .settings=${this.settings}></preset-picker>
+        <preset-picker instant compact .swatches=${samples} subject="Syrup" .bank=${appBanks.walker} .settings=${this.settings}></preset-picker>
       </header>
       <div class="main">
         ${this.scope(true)}

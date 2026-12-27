@@ -1,6 +1,6 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
 import type { CityFrame } from '../sim/city'
-import { cityPresets } from '../sim/city-design'
 import { monitorStatus } from './monitor-status'
 import { pitchName } from '../sim/note'
 import { InstrumentPanel } from './instrument-panel'
@@ -115,7 +115,7 @@ export class CityStudio extends InstrumentPanel {
             </svg>
           </h3>
           <div class="subtitle">Midnight traffic</div>
-          <preset-picker compact instant subject="2815" level="audioCity" .settings=${s} .recipes=${cityPresets}></preset-picker>
+          <preset-picker compact instant subject="2815" .settings=${s} .bank=${appBanks.city}></preset-picker>
           <div class="status" ?data-live=${!status}>${status || (sirensOnly ? 'Distant sirens only' : 'Playing on 2815')}</div>
         </div>
         <div class="street" role="img" aria-label="Traffic on wet asphalt" aria-description=${gesture} data-tip=${gesture}

@@ -1,8 +1,8 @@
+import { appBanks } from './app-banks'
 import { html, svg, type PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
-import { choirVowels } from '../sim/slow-tones'
 import { formants } from '../sim/soundscape'
 import { InstrumentPanel } from './instrument-panel'
 import { paintGlass } from './choir-glass'
@@ -189,7 +189,7 @@ export class ChoirStudio extends InstrumentPanel {
     return html`<div class="cabinet" ?data-lit=${!!meter && !block}>
       <header>
         <h2>${emblem}Choir</h2>
-        <preset-picker instant compact subject="Choir vowel" level="audioChoir" .recipes=${choirVowels} .settings=${base}
+        <preset-picker instant compact subject="Choir vowel" .bank=${appBanks.choir} .settings=${base}
           hint="Sets Vowel color. Keeps a level you set, tuning and routing."></preset-picker>
         <span class="status" role="status" ?data-ready=${!block}>${block || 'Audio running'}</span>
       </header>

@@ -16,6 +16,14 @@ export type Recipe<T extends object = Settings> = {
 }
 export type Recipes<T extends object> = Readonly<Record<string, Partial<T>>> | readonly Recipe<T>[]
 
+export interface RecipeBank<T extends object = Settings> {
+  recipes: Recipes<T>
+  base?: Partial<T>
+  preserve?: readonly (keyof T)[]
+  level?: Source
+  label?: string
+}
+
 export function matchesRecipe<T extends object>(settings: T, patch: Partial<T>) {
   for (const raw in patch) if (Object.hasOwn(patch, raw) && settings[raw] !== patch[raw]) return false
   return true
