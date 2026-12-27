@@ -12,6 +12,7 @@ const bundle = async () => (await build({
     resolveDir: process.cwd(),
     contents: `
       import './src/ui/identity'
+      import {recentSettings} from './src/ui/recent-settings'
       import './src/ui/tip'
       import './src/ui/settings-explorer'
       import './src/ui/tag-filters'
@@ -33,7 +34,7 @@ const bundle = async () => (await build({
       import {editRack} from './src/sim/rack-edit'
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
-      window.model={SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
+      window.model={recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
       Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry})
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
@@ -1239,12 +1240,36 @@ const counting = () => {
   return n
 }
 
+async function recentControls(page) {
+  await page.evaluate(async () => {
+    localStorage.clear()
+    const el = explore(model.preset(0))
+    el.addEventListener('tune', e => model.recentSettings.record(e))
+    el.search('rain intensity')
+    await settle(el)
+  })
+  const x = page.locator('settings-explorer')
+  const reason = x.locator('setting-row .reason')
+  assert.match(await reason.innerText(), /Weather is Clear/)
+  const rain = x.locator('setting-row input[type=range]').first()
+  await rain.press('ArrowRight')
+  await rain.press('ArrowRight')
+  await reason.getByRole('button', { name: 'Show Weather' }).click()
+  assert.equal(await x.evaluate(el => el.base.weather), 'Clear')
+  assert.deepEqual(await x.evaluate(() => model.recentSettings.read().keys), ['rain'])
+  await page.evaluate(() => { explore(model.preset(1)) })
+  await treeOf(x).click('~recent')
+  await x.getByRole('button', { name: /Remove Intensity from Recent/ }).click()
+  assert.deepEqual(await page.evaluate(() => model.recentSettings.read().keys), [])
+  await page.evaluate(() => { localStorage.clear(); explorer().remove() })
+}
+
 async function browsing(page) {
   await page.evaluate(() => { localStorage.clear(); window.x = explore(model.preset(0), model.preset(0), 'Hidden Sanctuary') })
   const x = page.locator('settings-explorer')
   const { item, click, twist } = treeOf(x)
   const ids = () => x.locator('[role=treeitem]').evaluateAll((all) => all.map((el) => el.dataset.id))
-  assert.deepEqual(await ids(), ['~scene', '~changed', '~favorites', '~tags',
+  assert.deepEqual(await ids(), ['~scene', '~changed', '~favorites', '~tags', '~recent',
     'Fluid', 'World', 'Motion', 'Render', 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
   // A click on the name shows the folder, one on the arrow only opens it.
   await twist('Fluid')
@@ -1390,7 +1415,7 @@ async function oneTree(page) {
   const built = await x.locator('[role=treeitem]').count()
   assert.ok(built < 300, `${built} rows are built for a screen`)
   await x.getByRole('button', { name: 'Collapse all' }).click()
-  assert.equal(await x.locator('[role=treeitem]').count(), 14)
+  assert.equal(await x.locator('[role=treeitem]').count(), 15)
 
   // Search counts matches per folder, and a folder narrows the results.
   await x.getByLabel('Search settings').fill('drop size')
@@ -1896,6 +1921,7 @@ export async function checkExplorer(browser) {
   const code = await bundle()
   const errors = []
   const page = await open(browser, code, errors)
+  await recentControls(page)
   await treeAlone(page)
   await navigationAlone(page)
   await smallElementsAlone(page)

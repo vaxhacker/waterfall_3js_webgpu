@@ -62,6 +62,7 @@ import type { ManualIndicator } from './ui/manual-indicator'
 import './ui/color-console'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
 import { SoundMixer } from './ui/mixer'
+import { recentSettings } from './ui/recent-settings'
 import type { SettingsExplorer } from './ui/settings-explorer'
 import type { VolumePanel } from './ui/volume-panel'
 import type { Field } from './ui/fields'
@@ -3212,6 +3213,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.hint(this.lab.hdrMessage)
       return
     }
+    recentSettings.record(e)
     levelsTaken(patch, sceneToken(this.sceneOwner))
     const base = this.editable
     if (personal) {
