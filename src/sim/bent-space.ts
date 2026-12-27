@@ -1,3 +1,5 @@
+import { shareOf } from './liquid-mix'
+import { poolStage } from './ripples'
 import type { Settings } from './settings'
 
 export type Point = readonly [x: number, y: number, z: number]
@@ -22,7 +24,13 @@ export function bendSpace(s: Settings, [px, py, pz]: Point): Point {
       break
     }
     case 'Ripple tunnel': y += .54 * strength * Math.sin(2.7 * radius * f); break
-    case 'Origami': { const crease = (x + z) * .53 * f; y += 1.92 * strength * (Math.abs(crease - Math.floor(crease) - .5) - .25); break }
+    case 'Origami': {
+      const crease = (x + z) * .53 * f
+      const magma = shareOf(s, 'Magma') * (1 - s.freeze / 100)
+      const slope = 1 - .8 * magma * (1 - smooth(.2, 2.6, Math.abs(py - poolStage(s, 0))))
+      y += 1.92 * strength * slope * (Math.abs(crease - Math.floor(crease) - .5) - .25)
+      break
+    }
   }
   const k = s.warp * (1 - smooth(4, 11, Math.hypot(x, z)))
   switch (s.space) {
