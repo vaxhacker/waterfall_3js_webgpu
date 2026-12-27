@@ -2,6 +2,28 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.17.0 · Fly a camera path and play it back on tour
+
+- Open Apps → Video → PATHFINDER in Hidden Sanctuary. Press R to record, fly past the falls and press R again to stop. Play follows your turns and pauses. The browser keeps one recording per scene.
+- Record a flight in two scenes, then put them next to each other in Tour Editor. Choose Soft morph to blend the flights. The Camera row shows how each recording fits its stop.
+- Use Apps → System → KEYBINDINGZZZZZ to test a controller, change a key or connect one input to several sliders. In Achievements, search for playtest pathfinder for three flying challenges. Turn on Show toasts to see each medal as you earn it.
+- In WaterfallLISP, try (help "controllers") and (binding-preview "pad:b7" 68). Preview shows how the right trigger would move your controls. WebMCP and the controller window share the same local profile.
+- In Sens0R → Matrix, choose Scene → Wind → Level. Press Map Wind level, open Explorer and click Spray. The meter shows the breeze and the live value shows how far it moves the spray. Input handles the microphone and its audio bands.
+- Open WATERWAY to shape the entrance, channel and basin on one drawing. In DEBRIS, choose driftwood, drag a release point into the current and press Release one. You can place a piece while paused.
+- Choose Dive in from UNDERWATER. Adjust absorption and scattering, watch the sunlight between the bubbles and check your depth as a wave passes. Exit dive brings the camera back.
+- Turn on Cinematic and pick one of six camera views. Try Water level for reflections or In the spray for a close look at the falling water. Compare the light, rocks and plants from the same camera.
+- Watch the crest break up in Hidden Sanctuary and the syrup fold in Maple After Rain. Where lava meets an Origami lake, the falling stream now stays in contact with the surface. Sun shafts follow the pool as the camera moves.
+- Press X to try the Randomizer. For a given seed, changing the sound leaves the water and scenery in place. Rerolls keep unused structures and camera filters off.
+- In Glitch & Bash, choose Data bus under the monitor to reveal six more digital effects. Select Signal to go back to the first eight knobs. Both sets can work on the same frame.
+- Open Apps → Rhythm → PX-24 and press Run. Track A pulses the low roar while track B moves the mist. Give each track a different length or use Glide to smooth a step.
+- In Channel mixer, choose Add effect to try SPACEDUB, Comb filter or the new BLKH0LE presets. Hold freezes the reverb while you press it. Changing Drive or filter cutoff on a held note now moves smoothly between settings.
+- Try the six Bass wave positions in Tiny Acid. Changing the Synth preset keeps your chosen wave and level. In Field recorder, switch Night glass bank to Marsh radio for Legowelt instruments over the water.
+- In Aviary, choose Keel toucan to see the shape of its call. Try the Legowelt synth mix, then change Pitch, Speed or Answer to hear how the next phrase changes.
+- Listener volume stays with you when a new scene loads. Moving the A/B fader by hand cancels a waiting sweep. Undo and mixer changes follow the scene you are editing.
+- Play The River Collects Rocks to compare travertine, rose granite, malachite and blue agate from a distance and up close. Where the Tide Turns follows the shadows on rippled sand.
+- The gallery has 519 scenes and 88 tours. We added ten scenes and two tours and retired 25 scenes and six tours. All 22 other scenes from the retired tours open individually. Old links keep their saved edits.
+- Help → Credits → Analytics lets you turn off analytics for this browser. On a device that cannot start WebGPU, the startup screen now offers steps to try and a Try again button.
+
 ## 1.16.0 · Follow the spring thaw and mix two scenes
 
 - In Explorer, open Fluid → Pool & shoreline. Turn Seasonal runoff up to 100% and set Year length to 60 seconds. Watch the snow retreat and the spring flow peak. A saved scene or link remembers the wet shoreline.

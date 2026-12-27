@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 509** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 519** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -800,3 +800,19 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 507 · [Fluorescent Headwaters](https://thewaterfall.co/#p=1amgq2x) · 1 tour — Pending
 - [ ] 508 · [Night Gate Seven](https://thewaterfall.co/#p=xufzk9) · 1 tour — Pending
 - [ ] 509 · [First Shift at the Baths](https://thewaterfall.co/#p=13y8dyj) · 1 tour — Pending
+
+### The River Collects Rocks
+
+- [ ] 510 · [Milk Teeth](https://thewaterfall.co/#p=1md9cyw) · 1 tour — Pending
+- [ ] 511 · [Pinholes in the Cream](https://thewaterfall.co/#p=dft00f) · 1 tour — Pending
+- [ ] 512 · [Pepper in the Pink](https://thewaterfall.co/#p=1jps16h) · 1 tour — Pending
+- [ ] 513 · [The Rose Quarry](https://thewaterfall.co/#p=vrmmzp) · 1 tour — Pending
+- [ ] 514 · [The Green Vault](https://thewaterfall.co/#p=1rzoik7) · 1 tour — Pending
+- [ ] 515 · [The Pool Signs Its Name](https://thewaterfall.co/#p=1cbtrud) · 1 tour — Pending
+- [ ] 516 · [A Wave Set in Stone](https://thewaterfall.co/#p=1b41jqp) · 1 tour — Pending
+- [ ] 517 · [The Blue Keyhole](https://thewaterfall.co/#p=1o3cv35) · 1 tour — Pending
+
+### Where the Tide Turns
+
+- [ ] 518 · [Before the Footprints](https://thewaterfall.co/#p=ijw68j) · 1 tour — Pending
+- [ ] 519 · [Each Grain Casts a Shadow](https://thewaterfall.co/#p=1gzc7ss) · 1 tour — Pending
