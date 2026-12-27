@@ -19,6 +19,8 @@ The first stop restores the original oscillator, **SAW** for acid bass or **TRI*
 
 The built-in card uses [48 harmonic levels per wave](../../src/sim/bass-waves.ts), measured from [Legowelt’s instrument packs](https://www.legowelt.org/samples/). Each profile averages five windows of eight cycles each. Tiny Acid supplies the phase, pitch, envelope and filter. No WAV files are needed.
 
+**TWIN** adds a second, slightly sharp saw oscillator with independent drift. A moving comparator turns it into a pulse with varying width. The pulse and first saw share a saturating buffer, a coupling high-pass and a swept low-pass before the normal instrument filter. Both oscillators follow slides and wow. Attack FM reaches the first oscillator. The upper keys keep their original sound. For a darker bass try TWIN with the filter peak near 1.2 kHz, a little resonance and a short sweep.
+
 ## Make a variation
 
 1. Keep **Seed** at 23 and drag **Rests** from 0 to 16. Each step removes one sixteenth note. The opening root and the remaining pitches stay put.

@@ -73,7 +73,7 @@ async function checkAudio(page) {
     // The dial selects the bass oscillator on both the generated and classic paths.
     for (const audioSynthPattern of [frog.audioSynthPattern, 0]) {
       const signals = []
-      for (let audioSynthWave = 0; audioSynthWave < 6; audioSynthWave++) {
+      for (let audioSynthWave = 0; audioSynthWave < 7; audioSynthWave++) {
         const signal = await render({ ...bass, audioSynthPattern, audioSynthWave }, { steps: 12 })
         require(rms(signal) > 0.01, `silent wave ${audioSynthWave}`)
         for (const old of signals) require(difference(old, signal) > 0.005, `duplicate wave ${audioSynthWave}`)
@@ -210,6 +210,10 @@ export async function checkSynth(page) {
       assert.equal(await keys(), upper)
       assert.equal(await read('Pattern'), 21)
     }
+    await button('TWIN').click()
+    assert.equal(await read('Wave'),6)
+    assert.match(await card.innerText(),/Twin VCO/)
+    await wave.press('ArrowLeft')
     await wave.press('ArrowLeft')
     assert.deepEqual(await panel.evaluate(el => el.writes.at(-1)), { audioSynthWave: 4 })
     await pattern.selectOption({ index: 4 })
