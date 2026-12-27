@@ -100,6 +100,13 @@ export async function checkInputWindow(app, page) {
   await showSpray()
   await banner.screenshot({path:'.cache/sc-mapping.png'})
   await page.screenshot({path:'.cache/sc-armed.png'})
+  // A rejected bank leaves the gesture armed for another target. It
+  // must not change the slider, write a route or award Point to Point.
+  await app.evaluate(el => el.addEventListener('check-sidechain-bank', e => e.preventDefault(), {once:true}))
+  await spray.click({position:{x:4,y:6}})
+  await banner.getByText(/Choose a dial on the active scene/).waitFor()
+  assert.equal(await mapped(), false)
+  assert.deepEqual(await state(),original)
   await spray.click({position:{x:4,y:6}})
   const local = explorer.locator('sidechain-fields')
   await local.getByRole('slider',{name:'Sidechain amount · Spray'}).waitFor()

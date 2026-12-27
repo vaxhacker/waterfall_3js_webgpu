@@ -14,6 +14,8 @@ Each row shows the incoming reading, the envelope or trigger, the signed amount,
 
 ![Spray and the live connection in its SC panel](../studio/sc-dial.png)
 
+Sens0R follows the scene on screen. If the mixer shows the other scene, bring that scene forward before mapping one of its dials. You can also leave Map armed and pick a dial on the current scene.
+
 Press Escape or **Cancel** to leave mapping mode. If another sidechain already drives the dial, **Replace** switches the source and keeps the amount and range. Use **×** to remove just that sidechain. Undo restores it.
 
 For a ready-made set of mappings, expand **Route presets** on the Signals tab. Click a preset name to review the changes, then choose **Apply response**. You can skip presets entirely when mapping a dial.

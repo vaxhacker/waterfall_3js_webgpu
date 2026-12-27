@@ -46,11 +46,10 @@ import { dyePatch, pigmentRamp, type Pigment } from './sim/dye'
 import type { SceneProbe } from './ui/probe'
 import type { ProbeRequest } from './sim/eyedropper'
 import './ui/scene-macros'
-import './ui/mixer'
 import './ui/volume-panel'
 import './ui/color-console'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
-import type { SoundMixer } from './ui/mixer'
+import { SoundMixer } from './ui/mixer'
 import type { SettingsExplorer } from './ui/settings-explorer'
 import type { VolumePanel } from './ui/volume-panel'
 import type { Field } from './ui/fields'
@@ -2063,6 +2062,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.addEventListener('read-destination', e => {
       const receive = (e as CustomEvent<(read: (key: Parameter) => number) => void>).detail
       receive(key => this.lab.crossfader ? modulate(this.editable,this.lab.sim.signalTime,this.lab.chain)[key] : this.lab.glance[key])
+    })
+    // A mixer can show the other bank while Sens0R follows the picture.
+    // Identify its scene by slot, even when both banks use the same preset.
+    this.addEventListener('check-sidechain-bank', event => {
+      const mix = this.lab.crossfader
+      if (!mix) return
+      const other = mix.slot(opposite(mix.side))
+      if (!event.composedPath().some(node => node instanceof SoundMixer && node.scene === other)) return
+      event.preventDefault()
+      this.hint('Sens0R follows the picture. Bring this scene forward to edit its sidechains.')
     })
     this.addEventListener('get-chain', (e) => {
       const receive = (e as CustomEvent<(chain: Lab['chain']) => void>).detail
