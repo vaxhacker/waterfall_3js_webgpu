@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'audio-design', 'pulse-clock', 'grain-kernel', 'grain-player', 'grain-score', 'grain-studies', 'sound', 'settings',
-      'note-output', 'audio-nodes', 'wildlife', 'soundscape',
+      'note-output', 'audio-nodes', 'wildlife', 'soundscape', 'macro-dials',
       'scene-signals', 'sidechain-presets', 'modulation', 'equations', 'crossfader', 'config', 'share', 'camera', 'dynamics',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
@@ -272,6 +272,22 @@ test('grain links read the selected figure after automation in either mapping or
       assert.equal(out.spray, 0)
       assert.equal(s.audioGrainFigure, 0)
     }
+  }
+})
+
+test('a grain link through a macro follows the same rests as a direct link', () => {
+  const macroMap = m.macroKeys.map((key, i) => ({ label: key,
+    targets: i ? [] : [{ key: 'mist', at: 0, low: 0, high: 100, home: 0, curve: 1 }] }))
+  const s = m.validateSettings({
+    ...m.defaults, audioTempo: 120, audioGrainSize: 20, audioGrainStride: 1, audioGrainFigure: 0,
+    macro1: 0, macroMap, mist: 0, spray: 0, chainLanes: { macro1: 22, spray: 22 },
+    routes: { macro1: 16, spray: 16, audioGrainFigure: 16 },
+    routeAmounts: { macro1: { 16: 1 }, spray: { 16: 0.5 }, audioGrainFigure: { 16: 0.2 } },
+  })
+  for (const tick of [1.08, 2.08]) {
+    const out = m.modulate(s, tick / 8, 1)
+    assert.equal(out.mist, tick < 2 ? 0 : 100)
+    assert.equal(out.spray, out.mist)
   }
 })
 
