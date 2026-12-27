@@ -1,8 +1,8 @@
-import { html, LitElement, type PropertyValues } from 'lit'
+import { html, type PropertyValues } from 'lit'
 import { orbitDials } from '../sim/post-programs'
 import { draftFrame } from '../sim/frames'
 import type { Settings } from '../sim/settings'
-import { emit } from './events'
+import { PadControl } from './pad-control'
 import { type OrbitPixels, OrbitRaster } from './orbit-raster'
 import { budget, dragScreen, orbitGrid, orbitPlan, reshape, ScreenStudy } from './post-study'
 import { watchMeter } from './window-stack'
@@ -13,17 +13,13 @@ const raster = (width: number, height: number) => ({
   study: new ScreenStudy(width, height, orbitGrid(width, height)), image: new ImageData(width, height),
 })
 type Raster = ReturnType<typeof raster>
-type Grip = {
-  id: number, target: HTMLElement, shape: boolean, settings: Settings, time: number,
-  height: number, lastX: number, lastY: number, x: number, y: number,
-}
 
-export class OrbitDisplay extends LitElement {
+export class OrbitDisplay extends PadControl {
   static override properties = {
     source: { attribute: false }, base: { attribute: false }, running: { type: Boolean },
     readTime: { attribute: false }, pan: { state: true },
   }
-  static override styles = [styles]
+  static override styles = [styles, ...super.styles]
   declare source: Settings
   declare base: Settings
   declare running?: boolean
@@ -36,7 +32,7 @@ export class OrbitDisplay extends LitElement {
   private time = 0
   private rough?: Raster
   private readonly painter = new OrbitRaster()
-  private grip: Grip | undefined
+  private dragShape = false
 
   override connectedCallback() {
     super.connectedCallback()
@@ -45,12 +41,10 @@ export class OrbitDisplay extends LitElement {
       this.sync()
     })
     document.addEventListener('visibilitychange', this.sync)
-    window.addEventListener('blur', this.stop)
   }
   override disconnectedCallback() {
     this.unwatch?.()
     document.removeEventListener('visibilitychange', this.sync)
-    window.removeEventListener('blur', this.stop)
     this.visible = false
     this.sync()
     super.disconnectedCallback()
@@ -123,60 +117,32 @@ export class OrbitDisplay extends LitElement {
   }
 
   private get shape() {
-    return this.grip?.shape ?? (!this.pan && this.source.orbitPlane !== 1)
+    return this.dragging ? this.dragShape : !this.pan && this.source.orbitPlane !== 1
   }
-  private begin(e: PointerEvent) {
-    if (!e.isPrimary || e.button || this.grip) return
-    const target = e.currentTarget as HTMLElement
-    target.focus({ preventScroll: true })
-    target.setPointerCapture(e.pointerId)
-    this.grip = {
-      id: e.pointerId, target, shape: this.shape, settings: this.base, time: this.readTime?.() ?? 0,
-      height: target.getBoundingClientRect().height, lastX: e.clientX, lastY: e.clientY, x: 0, y: 0,
+  protected get padSettings() { return this.base }
+  protected override get padMode() { return this.pan }
+  protected project(e: PointerEvent) {
+    const s = this.base, time = this.readTime?.() ?? 0
+    const height = (e.currentTarget as HTMLElement).getBoundingClientRect().height
+    this.dragShape = this.shape
+    let lastX = e.clientX, lastY = e.clientY, x = 0, y = 0
+    return (next: PointerEvent) => {
+      if (!height) return
+      const k = (next.shiftKey ? .1 : 1) / height
+      x += (next.clientX - lastX) * k
+      y += (next.clientY - lastY) * k
+      lastX = next.clientX
+      lastY = next.clientY
+      return this.dragShape ? reshape(s, x, y) : dragScreen(s, true, time, x, y)
     }
   }
-  private change(shape: boolean, s: Settings, time: number, x: number, y: number) {
-    const patch: Partial<Settings> = shape ? reshape(s, x, y) : dragScreen(s, true, time, x, y)
-    if (Object.keys(patch).some(key => patch[key as keyof Settings] !== this.base[key as keyof Settings])) emit(this, 'tune', patch)
-  }
-  private move(e: PointerEvent) {
-    const a = this.grip
-    if (!a || e.pointerId !== a.id || !a.height) return
-    const k = (e.shiftKey ? .1 : 1) / a.height
-    a.x += (e.clientX - a.lastX) * k
-    a.y += (e.clientY - a.lastY) * k
-    a.lastX = e.clientX
-    a.lastY = e.clientY
-    this.change(a.shape, a.settings, a.time, a.x, a.y)
-  }
-  private readonly stop = () => {
-    const a = this.grip
-    if (!a) return
-    this.grip = undefined
-    if (a.target.hasPointerCapture(a.id)) a.target.releasePointerCapture(a.id)
-    this.requestUpdate()
-  }
-  private end(e: PointerEvent) {
-    if (this.grip?.id === e.pointerId) this.stop()
-  }
-  private key(e: KeyboardEvent) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return
-    const x = +(e.key === 'ArrowRight') - +(e.key === 'ArrowLeft')
-    const y = +(e.key === 'ArrowDown') - +(e.key === 'ArrowUp')
-    const a = this.grip
-    if (a && e.key === 'Escape') {
-      this.change(a.shape, a.settings, a.time, 0, 0)
-      this.stop()
-    } else if (!a && (x || y)) {
-      const k = (this.shape ? .01 : .025) * (e.shiftKey ? .1 : 1)
-      this.change(this.shape, this.base, this.readTime?.() ?? 0, x * k, y * k)
-    } else return
-    e.preventDefault()
-    e.stopPropagation()
+  protected nudge(dx: number, dy: number) {
+    return this.shape ? reshape(this.base, dx * .01, -dy * .01)
+      : dragScreen(this.base, true, this.readTime?.() ?? 0, dx * .025, -dy * .025)
   }
   protected override render() {
     const s = this.source, shape = this.shape
-    const locked = s.orbitPlane === 1 && !this.grip?.shape
+    const locked = s.orbitPlane === 1 && !shape
     const hint = (shape ? 'Change the real and imaginary parts of the Julia seed.' : 'Move the complex plane.') +
       ' Drag or use arrow keys. Hold Shift for precision. Escape cancels a drag.'
     const x = shape ? s.juliaX : s.orbitX, y = shape ? s.juliaY : s.orbitY
@@ -193,8 +159,8 @@ export class OrbitDisplay extends LitElement {
       </div>
       <div class="glass" role="group" tabindex="0" aria-label=${shape ? 'Julia seed' : 'Orbit centre'}
         aria-description=${hint} data-tip=${hint} ?data-shape=${shape}
-        @pointerdown=${this.begin} @pointermove=${this.move} @keydown=${this.key}
-        @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}>
+        @pointerdown=${this.start} @pointermove=${this.move} @keydown=${this.key}
+        @pointerup=${this.stop} @pointercancel=${this.stop} @lostpointercapture=${this.stop}>
         <canvas role="img" aria-label="Isolated orbit field and refraction grid"></canvas>
       </div>
       <figcaption data-tip="Orbit contours and refraction on a test grid. Scene mix and material routing apply on the main view.">

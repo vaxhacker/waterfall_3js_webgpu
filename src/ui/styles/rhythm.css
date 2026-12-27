@@ -78,7 +78,7 @@ preset-picker { flex: 0 1 300px; }
   background: #797a80;
   box-shadow: inset 0 .5px 1px #fff8, 0 0 0 2px #080b0f;
 }
-.status[data-on]::before {
+.status[data-ready]::before {
   background: var(--aqua);
   box-shadow: inset 0 .5px 1px white, 0 0 0 2px #080b0f, 0 0 10px var(--aqua);
 }

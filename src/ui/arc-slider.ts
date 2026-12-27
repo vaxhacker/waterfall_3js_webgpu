@@ -1,4 +1,7 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
+import type { Parameter } from '../sim/settings'
+import { GestureAxis } from './gesture-axis'
+import { ScenePart } from './scene-part'
 import { emit } from './events'
 import { snap } from './press-drag'
 import focus from './styles/focus.css'
@@ -42,13 +45,14 @@ const rim = 103, short = 105.5, long = 109
  *   the keyboard for this value.
  * @cssprop --arc-ground color behind the ring, which sets the knob apart
  */
-export class ArcSlider extends LitElement {
+export class ArcSlider extends ScenePart {
   static override properties = {
     value: { type: Number }, min: { type: Number }, max: { type: Number }, step: { type: Number },
     arc: { attribute: false }, marks: { attribute: false }, ticks: { type: Number },
-    label: {}, text: {}, hint: {}, bare: { type: Boolean }, disabled: { type: Boolean, reflect: true },
+    param: {}, label: {}, text: {}, hint: {}, bare: { type: Boolean }, disabled: { type: Boolean, reflect: true },
   }
   static override styles = [focus, styles]
+  declare param?: Parameter
   declare value: number
   declare min: number
   declare max: number
@@ -64,7 +68,7 @@ export class ArcSlider extends LitElement {
   declare hint?: string
   declare bare: boolean
   declare disabled: boolean
-  private drag: { id: number, before: number } | undefined
+  private drag: { id: number; target: Element; axis: GestureAxis } | undefined
 
   constructor() {
     super()
@@ -76,38 +80,64 @@ export class ArcSlider extends LitElement {
     this.ticks = 0
     this.label = ''
     this.bare = this.disabled = false
+    this.addEventListener('keydown', this.key)
   }
-  private set(value: number) {
-    const next = snap(value, this.min, this.max, this.step)
-    if (next !== this.value) emit(this, 'arc-input', next)
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (!this.hasUpdated) return
+    const arc = changed.get('arc')
+    if (changed.has('disabled') || changed.has('param') || changed.has('bare') ||
+      changed.has('min') || changed.has('max') || changed.has('step') ||
+      (arc && (arc.from !== this.arc.from || arc.to !== this.arc.to))) {
+      this.gestures.retire()
+      this.hands.endAll()
+    }
+  }
+  private set(next: number) {
+    if (this.disabled || !Number.isFinite(next) || next === this.value) return
+    if (this.param) this.hands.move(this.param, next)
+    emit(this, 'arc-input', next)
   }
   private readonly press = (event: PointerEvent) => {
-    if (!event.isPrimary || event.button || this.drag || this.disabled) return
+    if (!event.isPrimary || event.button || event.ctrlKey || this.drag || this.disabled ||
+      this.arc.from === this.arc.to || this.max <= this.min || this.step <= 0) return
     event.preventDefault()
-    this.renderRoot.querySelector('input')?.focus({ preventScroll: true })
-    ;(event.currentTarget as Element).setPointerCapture(event.pointerId)
-    this.drag = { id: event.pointerId, before: this.value }
+    const focus = this.renderRoot.querySelector('input') ?? this
+    focus.focus({ preventScroll: true })
+    if (this.param && !this.hands.begin(event, this.param, this.value)) return
+    this.drag = { id: event.pointerId, target: event.currentTarget as Element, axis: new GestureAxis(this.value) }
+    const drag = this.drag
+    this.gestures.capture(event, () => { if (this.drag === drag) this.release() })
     this.move(event)
   }
   private readonly move = (event: PointerEvent) => {
     if (this.drag?.id !== event.pointerId) return
     const box = this.getBoundingClientRect()
+    if (!box.width || !box.height) return
     const share = arcShare(this.arc, event.clientX - box.x - box.width / 2, event.clientY - box.y - box.height / 2)
-    this.set(this.min + share * (this.max - this.min))
+    const next = snap(this.min + share * (this.max - this.min), this.min, this.max, this.step)
+    this.set(this.drag.axis.move(next, this.value))
   }
-  private readonly release = (event: PointerEvent) => {
-    if (this.drag?.id === event.pointerId) this.drag = undefined
-  }
-  private readonly undo = (event: Event) => {
-    if (!this.drag || (event instanceof KeyboardEvent && event.key !== 'Escape')) return
-    event.stopPropagation()
-    const { before } = this.drag
+  private readonly release = (event?: PointerEvent | KeyboardEvent) => {
+    const drag = this.drag
+    if (!drag || (event && 'pointerId' in event && drag.id !== event.pointerId)) return
     this.drag = undefined
-    this.set(before)
+    // A scene change drops the hand. Only a genuine cancellation can
+    // restore a value, and only while it is still the one this arc wrote.
+    if (event?.type === 'pointercancel' || event?.type === 'keydown') this.set(drag.axis.cancel(this.value))
+    if (this.param) this.hands.end(this.param)
+    if (drag.target.hasPointerCapture(drag.id)) drag.target.releasePointerCapture(drag.id)
+  }
+  private readonly key = (event: KeyboardEvent) => {
+    if (this.disabled) return
+    if (this.drag && event.key === 'Escape') {
+      event.stopPropagation()
+      event.preventDefault()
+      this.release(event)
+    } else if (!this.bare && this.param) this.hands.begin(event, this.param, this.value)
   }
   protected override render() {
     const { arc, min, max, value } = this
-    const at = clamp((value - min) / (max - min)), degrees = along(arc, at)
+    const at = max > min ? clamp((value - min) / (max - min)) : 0, degrees = along(arc, at)
     const [x, y] = arcPoint(degrees, rim), spot = (px: number, py: number) => `left:${(50 + px / 2).toFixed(2)}%;top:${(50 + py / 2).toFixed(2)}%`
     // Names stand under their marks, or over them on an upper arc, as far away on a small ring as on a large one.
     const beside = (degrees: number) => {
@@ -121,11 +151,11 @@ export class ArcSlider extends LitElement {
         <path class="rail" d=${curve(rim, arc.from, arc.to)}/>
         <path class="fill" d=${curve(rim, arc.from, degrees)}/>
         <path class="hit" data-tip=${this.hint ?? nothing} d=${curve(rim + 2, arc.from, arc.to)}
-          @pointerdown=${this.press} @pointermove=${this.move} @pointerup=${this.release} @pointercancel=${this.undo}/>
+          @pointerdown=${this.press} @pointermove=${this.move} @pointerup=${this.release} @pointercancel=${this.release}/>
       </svg>
       ${this.marks.map(({ at, label }) => label && html`<span aria-hidden="true" style=${beside(along(arc, at))}>${label}</span>`)}
       ${this.bare ? nothing : html`<input type="range" min=${min} max=${max} step=${this.step} .value=${String(value)} style=${spot(x, y)}
-        aria-label=${this.label} aria-valuetext=${this.text ?? nothing} aria-description=${this.hint ?? nothing} ?disabled=${this.disabled} @keydown=${this.undo}
+        aria-label=${this.label} aria-valuetext=${this.text ?? nothing} aria-description=${this.hint ?? nothing} ?disabled=${this.disabled}
         @input=${(event: Event) => this.set((event.currentTarget as HTMLInputElement).valueAsNumber)}>`}
       <i style=${spot(x, y)}></i>`
   }

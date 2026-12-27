@@ -1,9 +1,12 @@
 import { appBanks } from './app-banks'
+import { channelIndicator } from './channel-indicator'
+import { channelStatus } from './channel-status'
 import { html, nothing, type PropertyValues } from 'lit'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
+import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { forge, glass, hallmark, paints, rose } from './belfry'
+import { GestureAxis } from './gesture-axis'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
 import styles from './styles/bells-studio.css'
@@ -25,7 +28,7 @@ type Drag = {
   key: Key
   input: HTMLInputElement
   rail: DOMRect
-  initial: number
+  axis: GestureAxis
   offset: number
 }
 
@@ -52,16 +55,8 @@ export class BellsStudio extends InstrumentPanel {
   private get authored() { return this.base ?? this.settings }
   private get block() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!this.outputs.destination) return this.outputs.muteReason()
-    if (s.audioMixBellsMute >= .5) return 'Bells strip muted'
-    if (!busAudible(s, 'Bells')) return 'Another strip soloed'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
-    if (s.audioMixBellsDry <= -60)
-      return Math.max(s.audioMixBellsTapeA, s.audioMixBellsTapeB) <= -60
-        ? 'Dry and sends off' : 'Dry off · check sends'
-    if (!s.audioBells) return s.audioHammer ? forgeNeeds(s) : 'Raise Glass bells'
-    return ''
+    const source = s.audioBells ? '' : s.audioHammer ? forgeNeeds(s) : 'Raise Glass bells'
+    return channelStatus(s, this.running, 'Bells', source, 'Bells strip', this.outputs)
   }
 
   override disconnectedCallback() {
@@ -97,10 +92,13 @@ export class BellsStudio extends InstrumentPanel {
   }
 
   private set(key: Key, value: number) {
-    if (this.authored[key] !== value) this.tune({ [key]: value })
+    const current = this.authored[key]
+    if (this.drag?.key === key) value = this.drag.axis.move(value, current)
+    this.manual.move(key, value)
+    if (current !== value) this.tune({ [key]: value })
   }
   private down(event: PointerEvent, key: Key) {
-    if (event.button || !event.isPrimary || this.drag) return
+    if (event.button || event.ctrlKey || !event.isPrimary || this.drag) return
     const input = event.currentTarget as HTMLInputElement
     const rail = input.parentElement?.querySelector('.rail')?.getBoundingClientRect()
     if (!rail?.width || !rail.height) return
@@ -115,9 +113,9 @@ export class BellsStudio extends InstrumentPanel {
       : Math.abs(event.clientX - rail.left - rail.width / 2) <= rail.width / 2
     const offset = overRail && Math.abs(delta) <= (width ? 9 : 11) ? delta : 0
     input.focus({ preventScroll: true })
-    this.gestures.capture(event, () => this.finish(false))
-    this.drag = { id: event.pointerId, key, input, rail, initial, offset }
-    window.addEventListener('blur', this.cancel)
+    this.gestures.capture(event, () => this.finish(false), this.cancel)
+    this.manual.begin(event, key, initial)
+    this.drag = { id: event.pointerId, key, input, rail, axis: new GestureAxis(initial), offset }
     this.move(event)
   }
   private move(event: PointerEvent) {
@@ -140,13 +138,14 @@ export class BellsStudio extends InstrumentPanel {
   }
   private finish(cancel: boolean) {
     if (!this.drag) return
-    const { id, key, initial, input } = this.drag
+    const { id, key, axis, input } = this.drag
+    this.manual.end(key)
     delete this.drag
-    window.removeEventListener('blur', this.cancel)
     if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
-    if (cancel) this.set(key, initial)
+    if (cancel) this.set(key, axis.cancel(this.authored[key]))
   }
-  private keys(event: KeyboardEvent) {
+  private keys(event: KeyboardEvent, key: Key) {
+    this.manual.begin(event, key, this.authored[key])
     if (this.drag && event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
@@ -186,14 +185,14 @@ export class BellsStudio extends InstrumentPanel {
           @touchstart=${this.touch}
           @pointerdown=${(event: PointerEvent) => this.down(event, key)} @pointermove=${this.move}
           @pointerup=${this.release} @pointercancel=${this.release} @lostpointercapture=${this.release}
-          @keydown=${this.keys} @blur=${this.cancel}
+          @keydown=${(e: KeyboardEvent) => this.keys(e, key)} @blur=${this.cancel}
           @input=${(event: Event) => this.set(key, (event.currentTarget as HTMLInputElement).valueAsNumber)}
           @dblclick=${() => this.set(key, defaults[key])}/>
       </div>
       <div class="legend">
         <div class="value">
           <label for=${key} data-tip=${advice[key]}>${label}</label>
-          <precise-value .label=${label} .param=${key} .value=${base} .text=${text}></precise-value>
+          <precise-value .scene=${this.scene} .label=${label} .param=${key} .value=${base} .text=${text}></precise-value>
         </div>
         <span class="caption" ?data-warning=${blocked && live > 0} data-tip=${tip}>${caption}</span>
         ${this.routing(key, label)}
@@ -208,8 +207,8 @@ export class BellsStudio extends InstrumentPanel {
       ${paints}
       <header>
         <h2>${hallmark}Belfry</h2>
-        <span class="status" role="status" ?data-ready=${!block}>${block || 'Audio running'}</span>
-        <preset-picker instant compact subject="Bells mix" .bank=${appBanks.bells} .settings=${this.authored}
+        ${channelIndicator(s, 'Bells', block)}
+        <preset-picker .scene=${this.scene} instant compact subject="Bells mix" .bank=${appBanks.bells} .settings=${this.authored}
           hint="Changes Glass bells, Forge hammer and Bell spread. Keeps the forge, clock and mixer settings."></preset-picker>
       </header>
       <div class="bank">

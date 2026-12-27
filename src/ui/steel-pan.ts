@@ -1,9 +1,9 @@
 import { appBanks } from './app-banks'
+import { channelStatus } from './channel-status'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { inMood, moodOf, moodStep } from '../sim/mood-design'
-import { busAudible } from '../sim/mixer'
-import { steelDegree, steelName, steelPitch, steelStroke } from '../sim/steel-pan-design'
+import { steelDegree, steelName, steelPitch, steelPresets, steelStroke } from '../sim/steel-pan-design'
 import { StrikePanel } from './strike-panel'
 import { bowl, fieldAt, noteField, notes, playingTip } from './steel-bowl'
 import { VisibleMeter } from './visible-meter'
@@ -22,6 +22,7 @@ export class SteelPan extends StrikePanel {
   private bar = -1
   private reach = -1
   private hits = -1
+  private scaleMood = -1
   private root = 0
   private mood = 0
   private segments = 0
@@ -122,11 +123,12 @@ export class SteelPan extends StrikePanel {
     if (down ? event.button !== 0 : !hand) return
     const pan = event.currentTarget as SVGSVGElement
     const bounds = pan.getBoundingClientRect()
+    if (!bounds.width || !bounds.height) return
     const x = (event.clientX - bounds.left) * 480 / bounds.width - 240
     const y = (event.clientY - bounds.top) * 480 / bounds.height - 240
     if (down) {
       if (fieldAt(x, y) < 0) return
-      pan.setPointerCapture(event.pointerId)
+      this.gestures.capture(event, () => this.release(event))
       hand = { x, y, note: -1 }
       this.hands.set(event.pointerId, hand)
     }
@@ -179,19 +181,21 @@ export class SteelPan extends StrikePanel {
       this.segments = strength
       this.ticks.forEach((tick, i) => { tick.toggleAttribute('data-ring', i < strength) })
     }
-    if (this.reach !== reach || this.hits !== hits) {
+    const scaleChanged = this.scaleMood !== s.audioMood
+    if (this.reach !== reach || this.hits !== hits || scaleChanged) {
+      this.scaleMood = s.audioMood
       for (const field of this.fields) field.removeAttribute('data-scale')
       if (hits) {
-        for (let i = 0; i <= reach; i++) this.fields[steelDegree(i)]?.setAttribute('data-scale', '')
+        for (let i = 0; i <= reach; i++) this.fields[Math.min(24, moodStep(s, steelDegree(i)))]?.setAttribute('data-scale', '')
       }
     }
-    if (this.bar !== bar || this.hits !== hits || this.reach !== reach) {
+    if (scaleChanged || this.bar !== bar || this.hits !== hits || this.reach !== reach) {
       this.bar = bar
       this.hits = hits
       this.reach = reach
       this.ticks.forEach((tick, i) => {
         const hit = steelStroke(s, bar * 16 + i)
-        tick.style.setProperty('--height', hit ? `${28 + hit.note * 3}%` : '3px')
+        tick.style.setProperty('--height', hit ? `${28 + Math.min(24, moodStep(s, hit.note)) * 3}%` : '3px')
         tick.toggleAttribute('data-hit', !!hit)
       })
     }
@@ -228,12 +232,8 @@ export class SteelPan extends StrikePanel {
 
   private status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioSteel) return 'Raise Level to play'
-    if (!this.outputs.destination) return this.outputs.muteReason('Master volume at zero')
-    if (!busAudible(s, 'Steel')) return s.audioMixSteelMute >= 0.5 ? 'Steel pan muted' : 'Another strip soloed'
-    if (this.outputs.notice) return this.outputs.notice
-    return Math.round(s.audioSteelHits) ? 'Rhythm on' : s.routes.audioSteelStrike ? 'Strike mapped' : 'Play by hand'
+    const block = channelStatus(s, this.running, 'Steel', s.audioSteel ? '' : 'Raise Level to play', 'Steel pan', this.outputs)
+    return block || (Math.round(s.audioSteelHits) ? 'Rhythm on' : s.routes.audioSteelStrike ? 'Strike mapped' : 'Play by hand')
   }
 
   protected override render() {
@@ -279,7 +279,7 @@ export class SteelPan extends StrikePanel {
           </svg>
           <strong>Tenor</strong><i></i><span>${low} – ${high}</span>
         </div>
-        <preset-picker .scene=${this.scene} instant compact .bank=${appBanks.steel} .settings=${s} subject="Steel pan"></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact .bank=${appBanks.steel} .settings=${this.own} subject="Steel pan"></preset-picker>
         <div class="display">
           <div class="last" data-tip="Pitch and target frequency of the last strike or the selected note. Each inner ring sounds an octave higher.">
             <b class="pitch"></b><span class="hz"></span>

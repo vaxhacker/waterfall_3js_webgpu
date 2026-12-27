@@ -51,6 +51,7 @@ wind-vane { position: absolute; right: 36px; top: 20px; z-index: 1; }
 .cue, .legend { padding: 4px 10px; border-radius: 14px; background: #090614a8; }
 .legend b { color: #fff; font-weight: 620; }
 .read { z-index: 2; transform: translate(-50%, -50%); padding: 5px 10px; border-radius: 14px; background: #0f0b16d9; white-space: pre; }
+.glass[data-manual-hold] .read { box-shadow: inset 0 -3px var(--hold-color, #f5b64b); }
 
 :host([phone]) { --grip-size: 44px; }
 :host([phone]) .tint { background: linear-gradient(#080411b3, transparent 29%, transparent 71%, #090613a8); }

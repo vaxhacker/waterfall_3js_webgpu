@@ -16,9 +16,9 @@ import styles from './styles/brass-regulator.css'
  * taken in hand, or nothing when a click on the part lets it go again. */
 export class BrassRegulator extends SettingHandle {
   static override properties = {
-    param: {}, value: { type: Number }, label: {}, form: {}, hue: {}, active: { type: Boolean, reflect: true }, bare: { type: Boolean, reflect: true },
+    label: {}, form: {}, hue: {}, active: { type: Boolean, reflect: true }, bare: { type: Boolean, reflect: true },
   }
-  static override styles = [focus, styles]
+  static override styles = [focus, styles, ...super.styles]
   declare label: string
   declare form: RegulatorForm
   declare hue: string
@@ -33,26 +33,20 @@ export class BrassRegulator extends SettingHandle {
     this.active = this.bare = false
   }
   protected override readonly press = () => { emit(this, 'pick-setting', this.active ? undefined : this.param) }
-  protected override readonly start = (event: PointerEvent) => this.pull(event, this.press)
+  protected override readonly start = (event: PointerEvent, press = this.press) => {
+    const { value } = this, [, min, max] = controls[this.param]
+    this.pull(event, (dx, dy) => {
+      const across = (this.form === 'slide' || this.form === 'fan') && Math.abs(dx) > Math.abs(dy)
+      return travel(this.param, value, (across ? dx : -dy) * (max - min) / 150)
+    }, undefined, press)
+  }
   /** The value can be dragged as well. A press on it opens it for typing. */
   private readonly figure = (event: PointerEvent) => {
     // Typing keeps the pointer for its own text selection.
     if (event.composedPath().some(node => node instanceof HTMLInputElement)) return
-    this.pull(event, () => {
+    this.start(event, () => {
       emit(this, 'pick-setting', this.param)
       void this.renderRoot.querySelector<PreciseValue>('precise-value')?.edit()
-    })
-  }
-  private pull(event: PointerEvent, press: () => void) {
-    const { value } = this, [, min, max] = controls[this.param]
-    this.drag.start(event, {
-      press,
-      begin: () => { if (!this.active) emit(this, 'pick-setting', this.param) },
-      move: (dx, dy) => {
-        const across = (this.form === 'slide' || this.form === 'fan') && Math.abs(dx) > Math.abs(dy)
-        this.set(travel(this.param, value, (across ? dx : -dy) * (max - min) / 150))
-      },
-      undo: () => this.set(value),
     })
   }
   protected override beforeStep() {
@@ -65,10 +59,11 @@ export class BrassRegulator extends SettingHandle {
         <svg aria-hidden="true" viewBox="0 0 108 80">${regulatorArt(this.form, (this.value - min) / (max - min), this.hue, this.value)}</svg>
         <span>${this.label}</span>
       `)}
-      <div class="value" data-setting=${this.bare ? this.param : nothing} @pointerdown=${this.figure} @pointermove=${drag.move} @pointerup=${drag.end}
-        @pointercancel=${drag.cancel} @keydown=${drag.escape} @focusin=${() => { if (!this.active) emit(this, 'pick-setting', this.param) }}>
+      <div class="value" data-setting=${this.bare ? this.param : nothing} @pointerdown=${this.figure} @pointermove=${drag.move} @pointerup=${this.release}
+        @pointercancel=${drag.cancel} @keydown=${this.keys} @focusin=${this.beforeStep}
+        @focusout=${() => { if (!drag.active) this.hands.end(this.param) }}>
         ${this.bare ? html`<b>${this.label}</b>` : ''}
-        <precise-value .param=${this.param} .value=${this.value} .text=${text} .label=${name}></precise-value>
+        <precise-value .scene=${this.scene} .param=${this.param} .value=${this.value} .text=${text} .label=${name}></precise-value>
       </div>
       <span id="how" hidden>Drag or use the arrow keys. Hold Shift to drag finely. Double-click to reset.</span>`
   }

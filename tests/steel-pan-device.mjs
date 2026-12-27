@@ -107,6 +107,64 @@ async function checkSteelSound(page, recipes) {
   console.log('Steel pan, 42 strikes at 48 kHz', audio.stress[2].ms.toFixed(2), 'ms to schedule, peak', audio.stress[2].peak.toFixed(3))
 }
 
+async function checkSteelPhrase(host) {
+  const frames = await host.evaluate(async el => {
+    const { createSteelPan, audioNodes } = window.model
+    const { running, settings, beatClock, readVoice } = el
+    const ctx = new OfflineAudioContext(2, 48000 * 7, 48000)
+    const voice = createSteelPan(audioNodes(ctx), ctx.destination)
+    const scene = { ...settings, audioSteel: 65, audioSteelHits: 8, audioSteelReach: 5, audioSteelRing: .2 }
+    const strikes = []
+    // Like SoundStudio, transpose the root for the voice only. Eight hits
+    // land on even steps, spaced far enough apart for each strike to decay.
+    for (const [bar, [audioMood, key]] of [[7, -4], [1, 2], [0, 0]].entries()) {
+      const score = { ...scene, audioMood, audioRoot: scene.audioRoot * 2 ** (key / 12) }
+      voice.update(score)
+      for (let tick = bar * 16; tick < (bar + 1) * 16; tick += 2) {
+        voice.pulse(score, tick, tick * .128 + .008, .128)
+        strikes.push({ tick, audioMood, key, at: ctx.suspend(tick * .128 + .04) })
+      }
+    }
+    const hand = ctx.suspend(6.25)
+    strikes.push({ tick: 48, audioMood: 7, key: -4, at: ctx.suspend(6.3) })
+    const result = []
+    const rendering = ctx.startRendering()
+    let frame
+    el.running = true
+    el.readVoice = () => frame
+    for (const { tick, audioMood, key, at } of strikes) {
+      const manual = tick === 48
+      if (manual) {
+        await hand
+        voice.update({ ...scene, audioMood, audioSteelHits: 0, audioRoot: scene.audioRoot * 2 ** (key / 12) })
+        voice.play(2, 1)
+        await ctx.resume()
+      }
+      await at
+      frame = voice.read()
+      el.beatClock = () => tick
+      el.settings = { ...scene, audioMood, audioSteelHits: manual ? 0 : 8 }
+      await el.updateComplete
+      const marked = Array.from(el.shadowRoot.querySelectorAll('[data-scale]'), n => Number(n.dataset.note))
+      const hz = el.shadowRoot.querySelector('.hz').textContent
+      result.push({ tick, audioMood, key, marked, hz, note: frame?.note })
+      await ctx.resume()
+    }
+    await rendering
+    voice.close()
+    Object.assign(el, { running, settings, beatClock, readVoice })
+    return result
+  })
+  for (const frame of frames) {
+    const { tick, audioMood, key, marked, note, hz } = frame
+    const scale = audioMood === 7 ? [0, 1, 3, 7, 8, 12] : [0, 2, 4, 7, 9, 12]
+    assert.deepEqual(marked.sort((a, b) => a - b), tick === 48 ? [] : scale)
+    if (tick === 48) assert.equal(note, 1, 'Dark lowers a hand strike on the second semitone')
+    else assert.ok(marked.includes(note), JSON.stringify(frame))
+    assert.equal(hz, (220 * 2 ** ((key + note) / 12)).toFixed(1) + ' Hz', JSON.stringify(frame))
+  }
+}
+
 export async function checkSteelPan(page) {
   await page.evaluate(() => {
     const { defaults, palette, updateWindowStyle } = window.model
@@ -145,6 +203,7 @@ export async function checkSteelPan(page) {
     assert.equal(await writes(), 0)
     assert.equal(await host.locator('[data-note][tabindex="0"]').count(), 1)
     assert.equal(await host.locator('[data-scale]').count(), 8)
+    await checkSteelPhrase(host)
     assert.equal(await host.locator('[data-note]').count(), 25)
     assert.equal(await host.getByRole('slider').count(), 6)
     assert.equal(await host.locator('.pattern i[data-hit]').count(), 5)

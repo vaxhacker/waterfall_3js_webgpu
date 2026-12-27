@@ -180,6 +180,31 @@ export async function checkDrone(page) {
     await suns.blur()
     await page.mouse.up()
     assert.deepEqual(await pair(), [20, 46])
+    // A second editor can take Detune while this hand keeps moving Drift.
+    // A new visit retires both axes even if one or both still match.
+    for (const mode of ['edit', 'same', 'detune']) {
+      await host.evaluate(el => { el.settings = { ...el.base, audioDetune: 8, audioDrift: 30 } })
+      await page.mouse.move(x(.75), y(.5))
+      await page.mouse.down()
+      await page.mouse.move(x(.92), y(.2))
+      const [spread, period] = await pair()
+      assert.ok(spread > 30 && period > 65)
+      const reload = mode !== 'edit', next = mode === 'same' ? spread : 7
+      if (reload) await host.evaluate(el => { el.scene = {} })
+      await patch({ audioDetune: next })
+      const edits = await count()
+      await page.mouse.move(x(.92), y(.3))
+      if (!reload) {
+        assert.equal(await get('audioDetune'), 7)
+        assert.ok(await get('audioDrift') < period)
+        assert.deepEqual(await host.evaluate(el => Object.keys(el.writes.at(-1))), ['audioDrift'])
+      }
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      assert.deepEqual(await pair(), [next, reload ? period : 46])
+      if (reload) assert.equal(await count(), edits)
+      await patch({ audioDetune: 20, audioDrift: 46 })
+    }
     await host.locator('.times span').first().click()
     assert.deepEqual(await pair(), [20, 90])
     await host.locator('.scale span').nth(1).click()
@@ -225,7 +250,10 @@ export async function checkDrone(page) {
     assert.ok(await host.locator('.glow').evaluate(el => +el.style.opacity > 0))
     await host.evaluate(el => { el.settings = { ...el.base, audioDrift: 54 } })
     assert.equal(await preset.inputValue(), 'Blue hour')
-    assert.equal(await dial('Drift period').inputValue(), '54')
+    const drift = dial('Drift period')
+    assert.equal(await drift.inputValue(), '28', 'the edit target stays at the written Blue hour value')
+    assert.match(await drift.getAttribute('aria-description'), /Saved 28.*Live 54/)
+    assert.match(await button('Edit value · Drift period').innerText(), /54/)
     assert.equal(await host.locator('.origin .low').isVisible(), true)
     const moving = await host.locator('.orbit:not(.origin) .high').boundingBox()
     const writes = await count()
@@ -238,7 +266,7 @@ export async function checkDrone(page) {
     await patch({ audioMixFallsSolo: 0, audioTapeASolo: 1 })
     assert.match(await status(), /Return soloed/)
     await patch({ audioTapeASolo: 0, audioMixDroneDry: -60 })
-    assert.match(await status(), /check sends/)
+    assert.match(await status(), /Dry off · via B/)
     await patch({ audioMixDroneTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
     await patch({ audioMixDroneDry: 0 })

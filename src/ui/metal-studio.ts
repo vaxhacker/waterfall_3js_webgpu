@@ -1,9 +1,12 @@
 import { appBanks } from './app-banks'
+import { channelIndicator } from './channel-indicator'
+import { channelStatus } from './channel-status'
 import { watchMeter } from './window-stack'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { metalCenter, metalDials } from '../sim/metal-design'
-import { busAudible, type MeterReader } from '../sim/mixer'
+import { metalCenter, metalDials, metalTones } from '../sim/metal-design'
+import type { MeterReader } from '../sim/mixer'
 import { controls, type Settings } from '../sim/settings'
+import { GestureAxis } from './gesture-axis'
 import { InstrumentPanel } from './instrument-panel'
 import { drawRibbon } from './metal-ribbon'
 import './stereo-meter'
@@ -35,7 +38,7 @@ const logo = html`<svg viewBox="0 0 190 38" aria-hidden="true">
 </svg>`
 
 type Dial = Exclude<keyof typeof metalDials.controls, 'audioMetalDepth'> | 'audioNoise'
-type Grip = { id: number, target: HTMLInputElement, start: number, value: number, y: number, travel: number }
+type Grip = { id: number, target: HTMLInputElement, axis: GestureAxis, value: number, y: number, travel: number }
 
 export class MetalStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -81,32 +84,27 @@ export class MetalStudio extends InstrumentPanel {
 
   private get status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!this.outputs.destination) return this.outputs.muteReason()
-    if (s.audioMixMetalMute >= .5) return 'Metal strip muted'
-    if (!busAudible(s, 'Metal')) return 'Another strip soloed'
-    if (!s.audioNoise) return 'Raise Metal level'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
-    if (s.audioMixMetalDry <= -60) {
-      return Math.max(s.audioMixMetalTapeA, s.audioMixMetalTapeB) <= -60
-        ? 'Dry and sends off' : 'Dry off · check sends'
-    }
-    return this.meterLevels ? '' : 'Meter unavailable'
+    return channelStatus(s, this.running, 'Metal', s.audioNoise ? '' : 'Raise Metal level', 'Metal strip', this.outputs)
+      || (this.meterLevels ? '' : 'Meter unavailable')
   }
 
   private get authored() { return this.base ?? this.settings }
   private depth(value: number) {
-    if (value !== this.authored.audioMetalDepth) this.tune({ audioMetalDepth: value })
+    const current = this.authored.audioMetalDepth
+    if (this.grip) value = this.grip.axis.move(value, current)
+    this.manual.move('audioMetalDepth', value)
+    if (value !== current) this.tune({ audioMetalDepth: value })
   }
   private begin(e: PointerEvent) {
-    if (this.grip || !e.isPrimary || e.button !== 0) return
+    if (this.grip || !e.isPrimary || e.button !== 0 || e.ctrlKey) return
     e.preventDefault()
     const target = e.currentTarget as HTMLInputElement
     target.focus({ preventScroll: true })
     this.gestures.capture(e, () => this.release())
     const start = this.authored.audioMetalDepth
     const { height, bottom, right } = target.getBoundingClientRect()
-    this.grip = { id: e.pointerId, target, start, value: start, y: e.clientY, travel: height }
+    this.manual.begin(e, 'audioMetalDepth', start)
+    this.grip = { id: e.pointerId, target, axis: new GestureAxis(start), value: start, y: e.clientY, travel: height }
     window.addEventListener('blur', this.release)
     // The scale accepts direct taps. A grab on the slider cap or on the
     // ribbon itself starts at the authored value to avoid a jump.
@@ -120,6 +118,12 @@ export class MetalStudio extends InstrumentPanel {
     const g = this.grip
     if (!g || g.id !== e.pointerId || !g.travel) return
     const delta = (g.y - e.clientY) * (high - low) / (g.travel * (e.shiftKey ? 8 : 1))
+    if (!delta) return
+    const current = this.authored.audioMetalDepth
+    if (!g.axis.tracks(current)) {
+      g.axis = new GestureAxis(current)
+      g.value = current
+    }
     g.y = e.clientY
     g.value = Math.min(high, Math.max(low, g.value + delta))
     this.depth(Math.round(g.value / step) * step)
@@ -132,10 +136,11 @@ export class MetalStudio extends InstrumentPanel {
       e.preventDefault()
       e.stopPropagation()
     }
+    this.manual.end('audioMetalDepth')
     delete this.grip
     if (g.target.hasPointerCapture(g.id)) g.target.releasePointerCapture(g.id)
     window.removeEventListener('blur', this.release)
-    if (e?.type === 'pointercancel' || e instanceof KeyboardEvent) this.depth(g.start)
+    if (e?.type === 'pointercancel' || e instanceof KeyboardEvent) this.depth(g.axis.cancel(this.authored.audioMetalDepth))
   }
 
   private sweep() {
@@ -159,14 +164,14 @@ export class MetalStudio extends InstrumentPanel {
             @touchstart=${(e: TouchEvent) => e.preventDefault()}
             @pointerdown=${this.begin} @pointermove=${this.move} @pointerup=${this.release}
             @pointercancel=${this.release} @lostpointercapture=${this.release} @blur=${this.release}
-            @keydown=${this.release} @dblclick=${() => this.depth(metalDials.defaults.audioMetalDepth)}
+            @keydown=${(e: KeyboardEvent) => { this.manual.begin(e, 'audioMetalDepth', base); this.release(e) }} @dblclick=${() => this.depth(metalDials.defaults.audioMetalDepth)}
             @input=${(e: Event) => this.depth((e.target as HTMLInputElement).valueAsNumber)}/>
         </div>
         <div class="ticks" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3 s</span></div>
       </div>
       <div class="depth">
         <label for="depth" data-tip=${depthTip}>${depthLabel}</label>
-        <precise-value param="audioMetalDepth" .value=${base} .text=${label}
+        <precise-value .scene=${this.scene} param="audioMetalDepth" .value=${base} .text=${label}
           .label=${depthLabel}></precise-value>
         <span class="motion">${moved ? `Live ${depth} Hz` : '↕ Drag the metal'}</span>
         ${this.routing('audioMetalDepth', depthLabel)}
@@ -212,7 +217,7 @@ export class MetalStudio extends InstrumentPanel {
         </div>
       </div>
       <footer>
-        <span role="status" ?data-ready=${!status}>${status || 'Audio running'}</span>
+        ${channelIndicator(s, 'Metal', status)}
         <div class="meter" data-tip=${dryTip}>
           <strong>Dry</strong>
           <span aria-hidden="true">L<br/>R</span>

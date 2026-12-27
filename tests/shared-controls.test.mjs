@@ -9,15 +9,27 @@ const { outputFiles } = await build({
       export { observeSize } from './src/ui/observe-size'
       export { videoPreview } from './src/ui/video-preview'
       export { tabIndexFor } from './src/ui/tab-keys'
-      export { channelStatus } from './src/ui/channel-status'
+      export { channelStatus, outputPath } from './src/ui/channel-status'
+      export { GestureAxis } from './src/ui/gesture-axis'
       export { defaults } from './src/sim/settings'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
   loader: { '.bin': 'empty', '.webp': 'empty' },
 })
-const { observeSize, videoPreview, tabIndexFor, channelStatus, defaults } =
+const { observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, GestureAxis, defaults } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+test('a second editor can take an axis before or during a drag', () => {
+  const axis = new GestureAxis(12)
+  assert.equal(axis.move(12, 22), 22)
+  assert.equal(axis.cancel(22), 22)
+  assert.equal(axis.move(14, 22), 14)
+  assert.equal(axis.cancel(14), 22)
+  assert.equal(axis.cancel(30), 30)
+  assert.equal(axis.move(15, 30), 15)
+  assert.equal(axis.cancel(15), 30)
+})
 
 function windowHost() {
   return {
@@ -109,7 +121,28 @@ test('a strip reports the first silent stage but distinguishes dry mute from mut
   assert.equal(channelStatus(s, true, 'Choir', 'No source'), 'No source')
   assert.equal(channelStatus(s, true, 'Choir'), 'Dry and sends off')
   s.audioMixChoirTapeB = -12
-  assert.equal(channelStatus(s, true, 'Choir'), 'Dry off · check sends')
+  assert.equal(channelStatus(s, true, 'Choir'), '')
+  assert.deepEqual(outputPath(s, 'Choir'), { blocked: '', via: 'B', path: 'Dry off · via B' })
   s.audioMixChoirDry = 0
   assert.equal(channelStatus(s, true, 'Choir'), '')
+})
+
+test('dry and wet paths follow their own gates, including a soloed return without a send', () => {
+  for (const bus of ['Rings', 'Synth', 'Crickets', 'Field']) {
+    const path = (patch = {}) => outputPath({
+      ...defaults, ['audioMix' + bus + 'Dry']: 0,
+      ['audioMix' + bus + 'TapeA']: -60, ['audioMix' + bus + 'TapeB']: -12,
+      audioTapeALevel: 0, audioTapeBLevel: 0, audioTapeAMute: 0, audioTapeBMute: 0,
+      audioTapeASolo: 0, audioTapeBSolo: 0, ...patch,
+    }, bus)
+    const wet = { ['audioMix' + bus + 'Dry']: -60 }
+    assert.equal(path({ audioTapeASolo: 1 }).blocked, 'Return soloed · A send off')
+    assert.equal(path({ audioTapeBSolo: 1 }).blocked, '')
+    assert.equal(path({ ...wet, audioTapeBMute: 1 }).blocked, 'Return B off')
+    assert.equal(path({ ...wet, audioTapeBLevel: -60 }).blocked, 'Return B off')
+    assert.equal(path({ ...wet, audioTapeBLevel: -59.9 }).path, 'Dry off · via B')
+    assert.equal(path({ ...wet, ['audioMix' + bus + 'TapeB']: -60 }).blocked, 'Dry and sends off')
+    assert.equal(path({ ...wet, ['audioMix' + bus + 'TapeA']: -9 }).path, 'Dry off · via A+B')
+    assert.equal(path({ audioTapeBMute: 1 }).blocked, '')
+  }
 })

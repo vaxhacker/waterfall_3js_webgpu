@@ -35,7 +35,7 @@ class LimiterGauge extends LitElement {
     audio: { attribute: false }, enabled: { type: Boolean }, ceiling: { type: Number },
   }
   static override styles = [...foundation, styles]
-  declare audio?: FallsAudio
+  declare audio?: Pick<FallsAudio, 'limiter'>
   declare enabled: boolean
   declare ceiling: number
 

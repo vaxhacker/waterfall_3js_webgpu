@@ -18,9 +18,10 @@ const { outputFiles } = await build({
       export { createInsert } from './src/sim/insert'
       export { analogKeys } from './src/sim/analog-design'
       export { FallsAudio } from './src/sim/sound'
+      export { areaResponse } from './src/sim/environmental-acoustics'
       export { SoundMixer } from './src/sim/sound-morph'
       export { Crossfader } from './src/sim/crossfader'
-      export { renderSettings } from './src/sim/modulation'
+      export { renderSettings, carryFeedback, modulate } from './src/sim/modulation'
       export { defaults } from './src/sim/settings'
       export const timers = standInTimers`,
     resolveDir: process.cwd(),
@@ -775,6 +776,207 @@ test('PAN•FORD Begin waits for the chosen scene instead of restarting its plac
   assert.ok(played[0] === chosen)
 })
 
+test('bank meters follow the owning slot before a split and reject a waiting replacement', t => {
+  const { mixer, run } = desk(t)
+  const sound = { ...m.defaults, ...silent }
+  const mix = new m.Crossfader({ index: 0, settings: sound }, 1)
+  mix.slot('B').settings = sound
+  mix.seek(.75)
+  run(.08, sound, mix)
+  const peaks = [.7, .4]
+  mixer.instrument(mix.slot('B')).meterLevels = () => peaks
+  const read = (side, contribution = false) => mixer.deckLevels(mix, side, contribution, 'Grains')
+  assert.deepEqual(read('B'), peaks)
+  assert.deepEqual(read('B', true), peaks)
+  assert.deepEqual(read('A'), [0, 0])
+  mix.swap()
+  assert.deepEqual(read('A'), peaks)
+  assert.deepEqual(read('B', true), [0, 0])
+  const other = new m.Crossfader({ index: 0, settings: sound }, 1)
+  assert.deepEqual(mixer.deckLevels(other, 'A', false, 'Grains'), [0, 0])
+  mix.choose('A', 2, true)
+  assert.deepEqual(read('A'), [0, 0])
+  assert.deepEqual(read('A', true), [0, 0])
+})
+
+test('the first A/B split keeps a grain hold on its original deck', t => {
+  const { mixer, run } = desk(t)
+  const sound = { ...m.defaults, ...silent, audioTempo: 80 }
+  const mix = new m.Crossfader({ index: 0, settings: sound }, 1)
+  const a = mix.slot('A')
+  mix.slot('B').settings = { ...sound, audioTempo: 146 }
+  const tick = () => run(.08, sound, mix)
+  tick()
+  const physical = mixer.instrument(a)
+  let releases = 0
+  physical.holdGrain = () => () => { releases++ }
+  const release = mixer.holdGrain(7, a)
+  for (const position of [.2, .8]) {
+    mix.seek(position)
+    tick()
+    assert.equal(mixer.instrument(a), physical)
+    assert.equal(releases, 0)
+  }
+  release()
+  release()
+  assert.equal(releases, 1)
+})
+
+test('a source window owns notes, tail and grain holds on either side of the audio midpoint', t => {
+  const { mixer, run } = desk(t)
+  const sound = { ...m.defaults, ...silent, audioTempo: 80 }
+  const mix = new m.Crossfader({ index: 0, settings: sound }, 1)
+  const a = mix.slot('A'), b = mix.slot('B')
+  b.settings = { ...sound, audioTempo: 146 }
+  mix.seek(.2)
+  const tick = () => run(.08, sound, mix)
+  tick()
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  const onA = audio.forSlot(a), onB = audio.forSlot(b)
+  assert.equal(onB, audio.forSlot(b), 'callbacks survive a settings refresh')
+  const calls = []
+  for (const [name, deck] of [['A', mixer.instrument(a)], ['B', mixer.instrument(b)]]) {
+    deck.playVoice = (_id, note) => calls.push([name, note])
+    deck.clearTail = () => calls.push([name, 'clear'])
+    deck.holdGrain = pitch => {
+      calls.push([name, pitch])
+      return () => calls.push([name, 'stop'])
+    }
+    deck.grainMeter = () => name
+    deck.readField = () => name + '-field'
+    deck.insert = id => ({
+      scope: name + id, hole: name + '-hole', gate: name + id + '-gate', vent: name + id + '-vent',
+      warmth: name + id + '-warmth', converter: name + id + '-converter',
+    })
+    deck.tapMeter = () => name
+    deck.tapeMeter = id => name + id
+    deck.ping = () => name === 'A'
+    deck.meterLevels = () => name === 'A' ? [.8, .7] : [.2, .3]
+  }
+  const meters = (rack, deck) => {
+    assert.equal(rack.readField(), deck && deck + '-field')
+    for (const id of ['gate', 'vent', 'warmth'])
+      assert.equal(rack[id]('Field'), deck && deck + 'Field-' + id, id)
+    assert.equal(rack.insert('Field')?.converter, deck && deck + 'Field-converter')
+  }
+  meters(onA, 'A')
+  meters(onB, 'B')
+  onB.playVoice('PanFord', 52, .8)
+  onB.clearTail()
+  const upA = onA.holdGrain(0), upB = onB.holdGrain(7)
+  mix.seek(.8)
+  tick()
+  meters(onA, 'A')
+  meters(onB, 'B')
+  mix.swap()
+  tick()
+  meters(audio.forSlot(mix.slot('A')), 'B')
+  meters(audio.forSlot(mix.slot('B')), 'A')
+  onA.playVoice('PanFord', 53, .8)
+  assert.equal(onB.grainMeter(), 'B')
+  assert.equal(onA.insert('Grains').scope, 'AGrains')
+  assert.equal(onB.hole('Grains'), 'B-hole')
+  assert.equal(onB.tapMeter(), 'B')
+  assert.equal(onA.tapeMeter('TapeB'), 'ATapeB')
+  assert.equal(onA.ping({ track: 'Grains' }), true)
+  assert.equal(onB.ping({ track: 'Grains' }), false)
+  assert.deepEqual(onA.meterLevels('Grains'), [.8, .7])
+  assert.deepEqual(onB.meterLevels('Grains'), [.2, .3])
+  upA()
+  mix.choose('A', 2, true) // physical B, old scene visible until arrival
+  assert.deepEqual(audio.deckLevels(mix, 'A', false, 'Grains'), [0, 0])
+  assert.deepEqual(audio.deckLevels(mix, 'A', true, 'Grains'), [0, 0])
+  assert.deepEqual(audio.deckLevels(mix, 'B', false, 'Grains'), [.8, .7])
+  const next = audio.forSlot(mix.slot('A'))
+  next.playVoice('PanFord', 54, .8)
+  next.clearTail()
+  onB.playVoice('PanFord', 55, .8)
+  assert.equal(next.holdGrain(12), undefined)
+  assert.equal(next.insert('Grains'), undefined, 'no audition on the waiting scene')
+  assert.equal(onB.insert('Grains'), undefined, 'the old rack has lost access too')
+  meters(next)
+  meters(onB)
+  meters(onA, 'A')
+  tick()
+  upA()
+  upB()
+  assert.deepEqual(calls, [['B', 52], ['B', 'clear'], ['A', 0], ['B', 7],
+    ['A', 53], ['A', 'stop'], ['B', 'stop']])
+})
+
+test('each score follower reads its own played tempo across a swap and a midpoint crossing', t => {
+  const { mixer, run } = desk(t)
+  const slow = { ...m.defaults, ...silent, audioTempo: 72, mist: 0, routes: { mist: 16 },
+    chainLanes: { mist: 22 }, routeAmounts: { mist: { 16: .5 } } }
+  const fast = { ...slow, audioTempo: 144 }
+  const mix = new m.Crossfader({ index: 0, settings: slow }, 1)
+  const a = mix.slot('A'), b = mix.slot('B')
+  b.settings = fast
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  for (const position of [.25, .75, .5]) {
+    mix.seek(position)
+    run(2, slow, mix)
+    const left = audio.forSlot(a).readTick(), right = audio.forSlot(b).readTick()
+    assert.ok(left > 0 && right > left * 1.7, 'the studio clocks run at different tempos')
+    for (const [scene, expected] of [[slow, left], [fast, right]]) {
+      const frame = m.carryFeedback(scene, { ...scene })
+      let read
+      m.modulate(frame, 2, { value: 0, readTick(surface) { read = audio.readTick(surface); return read } })
+      assert.equal(read, expected)
+    }
+    assert.equal(audio.readTick(), position > .5 ? right : left)
+  }
+  mix.swap()
+  run(.08, slow, mix)
+  assert.equal(audio.readTick(fast), audio.forSlot(mix.slot('A')).readTick())
+  assert.equal(audio.readTick(slow), audio.forSlot(mix.slot('B')).readTick())
+})
+
+test('score history keeps both played clocks across a tempo edit and anchors a catch-up frame once', t => {
+  const { ctx, mixer, run } = desk(t)
+  const first = { ...m.defaults, ...silent, audioTempo: 100 }
+  const mix = new m.Crossfader({ index: 0, settings: first }, 1)
+  const a = mix.slot('A'), b = mix.slot('B')
+  b.settings = { ...first, audioTempo: 150 }
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  mix.seek(.25)
+  run(1.08, first, mix)
+  // The faster deck has queued a pair at the old tempo. Read that pair
+  // while it plays, then look it up again once the slower tempo is audible.
+  b.settings = { ...b.settings, audioTempo: 75 }
+  run(.2, first, mix)
+  const then = ctx.currentTime
+  const beforeA = audio.forSlot(a).readTick(), beforeB = audio.forSlot(b).readTick()
+  assert.ok(beforeB > beforeA && beforeA > 0)
+  mix.seek(.75)
+  mix.swap()
+  run(.32, first, mix)
+  const ago = ctx.currentTime - then
+  const left = audio.readPulse(a.settings), right = audio.readPulse(b.settings)
+  assert.equal(left(ago), beforeA)
+  assert.equal(right(ago), beforeB)
+  assert.equal(audio.readPulse()(ago), beforeB, 'the unscoped reader follows the new lead')
+  const now = audio.readTick(b.settings)
+  assert.equal(right(0), now)
+  assert.ok(Math.abs(now - right(.04) - .04 * b.settings.audioTempo / 15) < 1e-8, 'the new tempo is playing')
+  assert.ok(now - beforeB > ago * b.settings.audioTempo / 15 + .1, 'the old beats ran faster than the final tempo')
+  assert.equal(right(3), undefined, 'outside the retained history')
+  run(.04, first, mix)
+  assert.ok(audio.readTick(b.settings) > now)
+  assert.equal(right(0), now, 'the same reader does not drift as time advances')
+  ctx.state = 'suspended'
+  assert.equal(audio.readPulse(a.settings), undefined)
+  ctx.state = 'running'
+  mixer.silence()
+  assert.equal(audio.readPulse(b.settings), undefined)
+})
+
 test('a scene is heard at its own pace beside another one, and the arriving one of a tour as it is seen', t => {
   const a = { ...m.defaults, ...silent }, b = { ...a, audioRoar: a.audioRoar + 9 }, asked = new Map()
   const { mixer, run } = desk(t, (base, _other, beside) => { asked.set(base, beside); return undefined })
@@ -850,6 +1052,36 @@ test('hiding a blend cannot unmute its silent deck or undo a more recent mute', 
     mixer.settleBlend()
     assert.equal(gain.rests * mixer.levels.trims[mixer.active].gain.value, 0)
   }
+})
+
+test('the room view follows the physical deck through the midpoint, swap and replacement', t => {
+  const first = { ...m.defaults, ...silent, audioArea: 100, airTemp: 2 }
+  const second = { ...first, airTemp: 30 }
+  const areas = new Map([[first, m.areaResponse(first)], [second, m.areaResponse(second)]])
+  const { mixer, run } = desk(t, settings => ({ settings, area: areas.get(settings), time: 1, distance: 8 }))
+  const mix = new m.Crossfader({ index: 0, settings: first }, 1)
+  mix.slot('B').settings = second
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  const a = audio.forSlot(mix.slot('A')), b = audio.forSlot(mix.slot('B'))
+  for (const position of [.25, .75]) {
+    mix.seek(position)
+    run(.08, first, mix)
+    assert.equal(a.area, areas.get(first))
+    assert.equal(b.area, areas.get(second))
+  }
+  mix.swap()
+  areas.set(second, m.areaResponse({ ...second, airTemp: 10 }))
+  run(.08, first, mix)
+  assert.equal(audio.forSlot(mix.slot('A')).area, areas.get(second))
+  assert.equal(b.area, areas.get(second), 'the same instrument sees the new survey')
+  mix.choose('A', 2, true)
+  assert.equal(b.area, undefined, 'a retired slot no longer owns an acoustic response')
+  assert.equal(audio.forSlot(mix.slot('A')).area, undefined)
+  assert.equal(a.area, areas.get(first))
+  mixer.silence()
+  assert.equal(a.area, undefined)
 })
 
 test('Strata comes back on the bar even when its fall still waits', () => {

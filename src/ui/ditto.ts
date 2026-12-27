@@ -1,9 +1,9 @@
-import { html, LitElement, type PropertyValues } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { brand } from '../brand'
 import { logo } from './icons'
-import { presetNote, savePresetNote, watchPresetNote } from './preset-notes'
+import { keepConflict, noteConflict, presetNote, savePresetNote, watchPresetNote } from './preset-notes'
 import styles from './styles/ditto.css'
 
 /** A single, private, plain-text document for the loaded scene. */
@@ -12,6 +12,8 @@ class DittoEditor extends LitElement {
   static override styles = styles
   declare scene: string
   declare preview?: boolean
+  private conflict: { saved: string; draft: string } | undefined
+  private writing = false
   private subscription: (() => void) | undefined
   private entry = { text: '', status: '' }
   private line = 1
@@ -30,9 +32,9 @@ class DittoEditor extends LitElement {
     super.disconnectedCallback()
   }
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('scene')) {
+    if (changes.has('scene') || changes.has('preview')) {
       this.line = this.column = 1
-      this.entry = this.scene ? presetNote(this.scene) : { text: '', status: '' }
+      this.entry = this.read()
       this.observe()
     }
   }
@@ -41,8 +43,25 @@ class DittoEditor extends LitElement {
     this.subscription?.()
     if (this.scene && this.isConnected) this.subscription = watchPresetNote(this.scene, this.refresh)
   }
+  private read() {
+    this.conflict = undefined
+    if (!this.scene) return { text: '', status: '' }
+    const saved = presetNote(this.scene)
+    const draft = this.preview ? null : noteConflict(this.scene)
+    if (draft === null) return saved
+    if (draft === saved.text && saved.status !== 'Session only') {
+      keepConflict(this.scene, null)
+      return saved
+    }
+    this.conflict = { saved: saved.text, draft }
+    return { text: draft, status: 'Unsaved draft' }
+  }
   private readonly refresh = () => {
-    this.entry = presetNote(this.scene)
+    const field = this.shadowRoot?.querySelector('textarea')
+    if (!this.writing && !this.preview && field && this.shadowRoot?.activeElement === field &&
+        field.dataset.scene === this.scene && field.value !== presetNote(this.scene).text)
+      keepConflict(this.scene, field.value)
+    this.entry = this.read()
     this.requestUpdate()
   }
   private caret(event: Event) {
@@ -58,11 +77,38 @@ class DittoEditor extends LitElement {
   private write(event: Event) {
     const field = event.currentTarget as HTMLTextAreaElement
     const scene = field.dataset.scene
-    if (!this.preview && scene) savePresetNote(scene, field.value)
+    if (!this.preview && scene && scene === this.scene && this.isConnected && field.isConnected) {
+      // Storage events are asynchronous. Re-read before the next keystroke.
+      if (this.conflict || presetNote(scene).text !== this.entry.text) {
+        keepConflict(scene, field.value)
+        this.entry = this.read()
+      } else this.commit(field.value)
+    }
     this.caret(event)
   }
 
+  private commit(text: string, resolving = false) {
+    this.writing = true
+    try { return savePresetNote(this.scene, text, resolving) }
+    finally { this.writing = false }
+  }
+
+  private resolve(scene: string, mine: boolean, shown: { saved: string; draft: string }) {
+    if (this.preview || !this.isConnected || this.scene !== scene || this.conflict !== shown) return
+    // The choice applies only to the versions shown beside the buttons.
+    const { draft, saved } = shown
+    let failed = false
+    if (presetNote(scene).text === saved && noteConflict(scene) === draft) {
+      if (mine) failed = !this.commit(draft, true)
+      else keepConflict(scene, null)
+    }
+    this.entry = this.read()
+    if (failed) this.entry.status = 'Save failed'
+    this.requestUpdate()
+  }
+
   protected override render() {
+    const { scene, conflict } = this
     return html`<article>
       <header>
         <div class="wordmark" aria-label=${brand.name}>${logo}<span>${brand.wordmark}</span></div>
@@ -75,6 +121,13 @@ class DittoEditor extends LitElement {
         <b title=${this.scene || brand.name}>${this.scene || brand.name}.txt</b>
         <span>UTF-8</span>
       </div>
+      ${conflict && !this.preview ? html`<div class="conflict" role="status">
+        ${this.entry.status === 'Save failed' ? 'Could not save locally. Both versions are still here.'
+          : 'This note changed in another editor. Your draft is still here.'}
+        <details><summary>Show saved text</summary><pre>${conflict.saved}</pre></details>
+        <button type="button" @click=${() => this.resolve(scene, true, conflict)}>Save my draft</button>
+        <button type="button" @click=${() => this.resolve(scene, false, conflict)}>Use saved text</button>
+      </div>` : nothing}
       <div class="page">
         <div class="ruler" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => html`<span>${i + 1}</span>`)}</div>
         ${keyed(

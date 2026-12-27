@@ -48,6 +48,7 @@ import { webWorld } from './vr-world'
 import { idle } from './idle'
 import { emptyLibrary, type MacroLibrary } from './macro-library'
 import { sceneMasters, type SceneMacro } from './macro-dials'
+import { emptyOctopus, octopusSettings, type Octopus } from './octopus-design'
 import type { MacroLook } from './macro-look'
 import { growth } from './growth'
 import { wetPatterns } from './wet-patterns'
@@ -185,9 +186,10 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
     if (group === placementSettings) return { ...group[part], ...extra }
     if (group === slabGroup) return { ...group[part], ...pipe }
     if (group === debrisSettings) return { ...group[part], ...studio }
+    if (part === 'defaults' && group === octopusSettings) return { ...group.defaults, octopus: emptyOctopus }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T & typeof pipe & U
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus }) & T & typeof pipe & U
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -1129,6 +1131,7 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
     px24: Pattern | null
     effectChains: EffectChains
+    octopus: Octopus
     macroMap: readonly SceneMacro[]
     macroLibrary: MacroLibrary
     macroLook: MacroLook | undefined

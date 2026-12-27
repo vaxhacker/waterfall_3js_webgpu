@@ -1,10 +1,12 @@
 import { appBanks } from './app-banks'
+import { channelIndicator } from './channel-indicator'
+import { channelStatus } from './channel-status'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
+import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, defaults } from '../sim/settings'
 import { advice } from './advice'
-import { HeldSettings } from './held-value'
+import { LayerFaders } from './layer-faders'
 import { InstrumentPanel } from './instrument-panel'
 import { paintBasin, paintCurtain, paintMist, shimmer } from './falls-plate'
 import './stereo-meter'
@@ -58,15 +60,13 @@ export class FallsStudio extends InstrumentPanel {
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private surface?: HTMLCanvasElement
   private moving = false
-  private drag?: { key: Layer; value: number; cancelled?: boolean; released?: boolean }
-  private readonly held = new HeldSettings(this)
+  private readonly faders = new LayerFaders(this, this.gestures)
 
   override connectedCallback() {
     super.connectedCallback()
     this.reduced.addEventListener('change', this.still)
   }
   override disconnectedCallback() {
-    delete this.drag
     this.reduced.removeEventListener('change', this.still)
     super.disconnectedCallback()
   }
@@ -76,12 +76,6 @@ export class FallsStudio extends InstrumentPanel {
     if (curtain) paintCurtain(curtain)
     if (mist) paintMist(mist)
     if (surface) this.surface = surface
-  }
-  protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('scene') && this.drag) {
-      this.drag.cancelled = true
-      this.held.end(this.drag.key)
-    }
   }
   protected override updated(changes: PropertyValues<this>) {
     const s = changes.get('settings')
@@ -110,79 +104,23 @@ export class FallsStudio extends InstrumentPanel {
 
   private get block() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!this.outputs.destination) return this.outputs.muteReason()
-    if (s.audioMixFallsMute >= .5) return 'Falls muted'
-    if (!busAudible(s, 'Falls')) return 'Another strip soloed'
-    if (!layers.some(key => s[key] || s.routes[key])) return 'Raise a Falls fader'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
-    if (s.audioMixFallsDry <= -60) {
-      return Math.max(s.audioMixFallsTapeA, s.audioMixFallsTapeB) <= -60
-        ? 'Dry and sends off' : 'Dry off · check sends'
-    }
-    return ''
+    const source = layers.some(key => s[key] || s.routes[key]) ? '' : 'Raise a Falls fader'
+    return channelStatus(s, this.running, 'Falls', source, undefined, this.outputs)
   }
 
-  // Native range inputs keep firing after Escape until the pointer lifts.
-  private cancel() {
-    const drag = this.drag
-    if (!drag || drag.cancelled) return
-    drag.cancelled = true
-    if (drag.value !== this.own[drag.key]) this.tune({ [drag.key]: drag.value })
-    this.held.end(drag.key)
-  }
-  private release(event: Event) {
-    const drag = this.drag
-    if (!drag || drag.released || (event.currentTarget as HTMLInputElement).id !== drag.key) return
-    if (event.type === 'pointercancel') this.cancel()
-    // Firefox can send one final input after pointerup. Let a new drag
-    // take over immediately, even before this one has been cleared.
-    if (drag.cancelled) {
-      drag.released = true
-      setTimeout(() => { if (this.drag === drag) delete this.drag }, 0)
-    } else delete this.drag
-  }
   private fader(key: Layer) {
-    const [name, min, max, step, unit] = controls[key]
-    const amount = this.held.value(key, this.settings[key])
+    const amount = this.faders.value(key)
     const hint = `${advice[key]} Drag up, tap the scale or use the arrow keys. Escape cancels a drag. Double-click to reset.`
     return html`<div class="lane" style=${`--level:${amount}%`}>
-      <input type="range" min=${min} max=${max} step=${step} data-setting=${key} id=${key} .value=${String(amount)}
-        aria-label=${name} data-tip=${hint} aria-description=${hint} aria-orientation="vertical"
-        aria-valuetext=${Math.round(amount) + unit}
-        @pointerdown=${(event: PointerEvent) => {
-          this.held.press(event, key, amount)
-          // Not the value an LFO has it at.
-          if (event.isPrimary && !event.button) this.drag = { key, value: this.own[key] }
-        }}
-        @pointerup=${this.release} @lostpointercapture=${this.release} @blur=${this.release}
-        @pointercancel=${this.release}
-        @keydown=${(event: KeyboardEvent) => {
-          // The first key after release belongs to a new edit, even before the timer.
-          if (this.drag?.released && this.drag.key === key) delete this.drag
-          this.held.key(event, key, amount)
-          if (event.key !== 'Escape' || this.drag?.key !== key) return
-          event.preventDefault()
-          event.stopPropagation()
-          this.cancel()
-        }}
-        @input=${(event: Event) => {
-          const input = event.currentTarget as HTMLInputElement
-          if (this.drag?.key === key && this.drag.cancelled) input.valueAsNumber = amount
-          else if (input.valueAsNumber !== amount) {
-            this.held.move(key, input.valueAsNumber)
-            this.tune({ [key]: input.valueAsNumber })
-          }
-        }}
-        @dblclick=${() => this.tune({ [key]: defaults[key] })}/>
+      ${this.faders.draw(key, hint, true)}
     </div>`
   }
   private caption(key: Layer) {
     const [name, , , , unit] = controls[key]
-    const amount = this.held.value(key, this.settings[key])
+    const amount = this.faders.value(key)
     return html`<div class="caption">
       <label for=${key} data-tip=${advice[key]}>${name}</label>
-      <precise-value .param=${key} .label=${name} .value=${amount} .text=${Math.round(amount) + unit}></precise-value>
+      ${this.rangeReading(key, name, amount, n => Math.round(n) + unit)}
       ${this.routing(key)}
     </div>`
   }
@@ -196,9 +134,9 @@ export class FallsStudio extends InstrumentPanel {
     return html`<div class="case">
       <header>
         <h2>${logo}Falls</h2>
-        <preset-picker instant compact subject="Falls mix" .bank=${appBanks.falls} .settings=${s}
+        <preset-picker .scene=${this.scene} instant compact subject="Falls mix" .bank=${appBanks.falls} .settings=${this.own}
           hint="Sets Low roar, Fine spray and Bubble density. Keeps the shared tide."></preset-picker>
-        <span class="status" ?data-ready=${!block} role="status">${block || 'Audio running'}</span>
+        ${channelIndicator(s, 'Falls', block)}
       </header>
       <section class="mix" aria-label="Falls mix">
         <div class="stage">

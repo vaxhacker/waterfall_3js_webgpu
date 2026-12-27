@@ -23,6 +23,12 @@ async function mount(page, { scene = '', patch = {}, time = 41, running = false,
     el.style.cssText = `position:fixed;left:0;top:0;width:min(${width}px,100vw);max-height:100dvh;overflow:auto;z-index:900`
     el.settings = { ...(scene ? preset(index) : defaults), ...patch }
     Object.assign(el, { pins: [], running, moment: time, reads: 0, writes: [], signals: [] })
+    el.held = new Map()
+    el.addEventListener('hold-setting', ({ detail: { key, hold } }) => {
+      if (!hold.signal) return
+      el.held.set(hold, key)
+      hold.signal.addEventListener('abort', () => el.held.delete(hold), { once: true })
+    })
     el.readTime = () => { el.reads++; return el.moment }
     // Where the oscillators have everything now. The app works it out for every frame.
     el.swing = () => { el.live = modulate(el.settings, el.moment) }
@@ -75,6 +81,7 @@ async function mount(page, { scene = '', patch = {}, time = 41, running = false,
     stopper: of => host.locator(`.reading.${of} moved-by`).last().getByRole('button'),
     holder: of => host.locator(`.reading.${of} moved-by`).first().getByRole('button'),
     foot: async () => (await host.locator('.foot').innerText()).replace(/\s+/g, ' ').trim(),
+    held: () => host.evaluate(el => [...el.held].map(([hold, key]) => hold.moved ? key : 'pressed ' + key).sort()),
     read: key => host.evaluate((el, k) => el.settings[k], key),
     settings: () => host.evaluate(el => JSON.stringify(el.settings)),
     writes: () => host.evaluate(el => el.writes.splice(0)),
@@ -138,7 +145,7 @@ export async function checkOrrery(page) {
   const size = page.viewportSize()
   await page.setViewportSize({ width: 1200, height: 800 })
   try {
-    for (const check of [checkMotion, checkMovers, checkHand, checkPages, checkReveal, checkDial, checkTouch, checkObservatory, checkClock, checkYearEnd, checkRouting, checkIdle, checkLayouts]) await check(page)
+    for (const check of [checkMotion, checkLinkedUndo, checkMovers, checkHand, checkOwnership, checkBankBinding, checkPages, checkReveal, checkDial, checkTouch, checkObservatory, checkClock, checkYearEnd, checkRouting, checkIdle, checkLayouts]) await check(page)
   } finally {
     await page.evaluate(() => document.getElementById('orrery-test')?.remove())
     await page.setViewportSize(size)
@@ -181,6 +188,44 @@ async function checkMotion(page) {
   assert.equal(await o.button('Undo').count(), 0)
 }
 
+/** A sky preset can move a separate dial and give another arm a new pivot. */
+async function checkLinkedUndo(page) {
+  const octopus = { source: 'orreryLatitude', targets: [
+    { key: 'mist', low: 0, high: 80, at: 75, home: 30, curve: 1 },
+    { key: 'orreryHour', low: -60, high: 100, at: 50, home: 0, curve: 1 },
+  ] }
+  const patch = { octopus, orreryLatitude: 45, orreryHour: 50, mist: 30, orreryTide: 0 }
+  const o = await mount(page, { patch })
+  const before = JSON.parse(await o.settings())
+  await o.preset('Totality')
+  const applied = await o.read('octopus')
+  assert.equal(await o.read('mist'), 20)
+  assert.deepEqual(applied.targets[1], { ...octopus.targets[1], home: 73 })
+  // The preset lists Tide but did not change it. Keep a later edit to it.
+  await o.set({ orreryTide: .11 })
+  await o.button('Undo').click()
+  const [edit, undo] = await o.writes()
+  assert.equal(edit.mist, undefined)
+  assert.equal(undo.mist, 30)
+  assert.deepEqual(undo.octopus, octopus)
+  assert.deepEqual(JSON.parse(await o.settings()), { ...before, orreryTide: .11 })
+
+  await o.preset('Totality')
+  await o.set({ octopus: { ...applied, targets: [applied.targets[0], { ...applied.targets[1], high: 105 }] } })
+  assert.equal(await o.button('Undo').count(), 0, 'a newer arm assignment retires the offer')
+
+  // A different editor can write before Lit has removed the old button.
+  const late = await mount(page, { patch })
+  await late.preset('Totality')
+  await late.writes()
+  await late.host.evaluate(el => {
+    el.settings = { ...el.settings, mist: 67 }
+    el.shadowRoot.querySelector('.notice button').click()
+  })
+  assert.deepEqual(await late.writes(), [])
+  assert.equal(await late.read('mist'), 67)
+}
+
 /** A number stands still where its body is set. The line below it names what
  * moves the body and brings it to rest in one press. */
 async function checkMovers(page) {
@@ -218,6 +263,22 @@ async function checkMovers(page) {
   // A macro that is mapped itself swings the Sun as well.
   await o.set({ macroMap: [{ label: 'Dawn', targets: [{ key: 'sun', low: -40, high: 60, home: set[0], at: .5, curve: 1 }] }], routes: { macro1: 1 } })
   await swings('Dawn|Stop')
+  // Stop releases this arm while the macro keeps moving the other arm.
+  const source = 'octopusInput', feed = { key: source, low: 0, high: 100, home: 50, at: 50, curve: 1 }
+  const sun = { ...feed, key: 'sun', low: -80, high: 80, home: set[0] }
+  const mist = { ...feed, key: 'mist', home: await o.read('mist') }
+  await o.set({ macroMap: [{ label: 'Dawn', targets: [feed] }], octopus: { source, targets: [sun, mist] } })
+  await o.host.evaluate(el => el.swing())
+  const linked = await o.settings()
+  assert.equal((await o.mover('azimuth')).at(-1), 'Octopus|Stop')
+  await o.writes()
+  await o.stopper('azimuth').click()
+  assert.deepEqual(await o.writes(), [{ octopus: { source, targets: [mist] } }])
+  assert.deepEqual(await o.mover('azimuth'), [])
+  assert.equal(await o.foot(), 'Octopus let go of Azimuth. Undo')
+  await o.button('Undo').click()
+  assert.equal(await o.settings(), linked)
+  assert.equal((await o.mover('azimuth')).at(-1), 'Octopus|Stop')
   // A drifting planet carries its number along, and stays where it is stopped.
   const d = await mount(page, { scene: 'Lunar Falls', running: true, patch: { orbitSpeed: .4 } })
   await d.pick('planet')
@@ -334,6 +395,208 @@ async function checkHand(page) {
   await page.mouse.up()
   await rest(d)
   for (const value of stays) assert.ok(Math.abs(wrap(value - put)) < 1, `${put} → ${stays}`)
+}
+
+/** A hand owns only the changed settings and only until its input ends. */
+async function checkOwnership(page) {
+  const o = await mount(page, { scene: 'Hidden Sanctuary', patch: { sun: 20, elevation: 26, orreryEnabled: false } })
+  const az = o.host.locator('.azimuth drag-value'), button = az.locator('button')
+  await o.body('sun').focus()
+  await page.keyboard.down('ArrowRight')
+  assert.deepEqual(await o.held(), ['sun'])
+  assert.match(await o.dial.locator('#how').textContent(), /Manual hold/)
+  await page.keyboard.press('Shift')
+  assert.deepEqual(await o.held(), ['sun'])
+  await page.keyboard.up('ArrowRight')
+  assert.deepEqual(await o.held(), [])
+
+  // The ring keeps the keyboard across a cut. Only a new press can turn it.
+  const ring = await o.dial.locator('.ring').elementHandle()
+  await ring.focus()
+  await page.keyboard.down('ArrowRight')
+  try {
+    assert.deepEqual(await o.held(), ['sun'])
+    await o.writes()
+    await o.host.evaluate(el => { el.scene = {} })
+    assert.ok(await ring.evaluate(input => input.isConnected && input.matches(':focus')))
+    assert.deepEqual(await o.held(), [])
+    await page.keyboard.down('ArrowRight')
+    assert.deepEqual(await o.writes(), [])
+  } finally { await page.keyboard.up('ArrowRight') }
+  const sun = await o.read('sun')
+  await page.keyboard.press('ArrowRight')
+  assert.deepEqual(await o.writes(), [{ sun: Number((sun + .1).toFixed(1)) }])
+
+  // A late native input on the same range cannot carry a drag into a new sky.
+  const hub = await center(ring), r = hub.width * .44
+  await ring.evaluate(input => input.addEventListener('pointerdown', e => { input.pointer = e.pointerId }, { once: true }))
+  await page.mouse.move(hub.x, hub.y - r)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(hub.x + r, hub.y)
+    assert.ok(await ring.evaluate(input => input.hasPointerCapture(input.pointer)))
+    assert.deepEqual(await o.held(), ['sun'])
+    await o.writes()
+    await o.host.evaluate(el => {
+      el.scene = {}
+      el.settings = { ...el.settings, sun: 60 }
+    })
+    assert.deepEqual(await o.held(), [])
+    assert.deepEqual(await ring.evaluate(input => {
+      input.valueAsNumber = -90
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      return [input.isConnected, input.hasPointerCapture(input.pointer), Number(input.valueAsNumber.toFixed(3))]
+    }), [true, false, 60])
+    await page.mouse.move(hub.x, hub.y + r)
+  } finally { await page.mouse.up() }
+  assert.deepEqual(await o.writes(), [])
+  await ring.dispose()
+
+  await button.focus()
+  await page.keyboard.down('ArrowRight')
+  assert.deepEqual(await o.held(), ['sun'])
+  assert.match(await button.getAttribute('aria-description'), /Manual hold/)
+  await o.host.evaluate(el => { el.scene = {} })
+  assert.deepEqual(await o.held(), [])
+  await button.focus()
+  await o.writes()
+  await page.keyboard.down('ArrowRight')
+  await page.keyboard.up('ArrowRight')
+  assert.deepEqual(await o.writes(), [], 'A repeat cannot edit the next scene')
+
+  const before = await o.read('sun'), p = await center(button)
+  await page.mouse.move(p.x, p.y)
+  await page.mouse.down()
+  await page.mouse.move(p.x + 32, p.y)
+  assert.deepEqual(await o.held(), ['sun'])
+  assert.notEqual(await o.read('sun'), before)
+  // A second hand moves another axis while the first is held.
+  await o.body('sun').press('ArrowUp')
+  const height = await o.read('elevation')
+  assert.notEqual(height, 26)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.equal(await o.read('sun'), before)
+  assert.equal(await o.read('elevation'), height)
+  assert.deepEqual(await o.held(), [])
+
+  // The stable capture host replaces selected text partway through a drag.
+  // Folding the retained window must release its tracking callback too.
+  for (const reason of ['fold', 'azimuth', 'altitude']) {
+    const reading = reason === 'altitude' ? o.host.locator('[data-reading="altitude"]') : az
+    await reading.locator('button').click()
+    const input = reading.locator('input')
+    await input.waitFor()
+    const q = await center(input)
+    await page.mouse.move(q.x, q.y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(q.x + 32, q.y)
+      assert.deepEqual(await o.held(), [reason === 'altitude' ? 'elevation' : 'sun'])
+      await o.writes()
+      await o.host.evaluate(async (el, reason) => {
+        if (reason === 'fold') el.setAttribute('folded', '')
+        else {
+          el.scene = {}
+          el.settings = { ...el.settings, sun: 71, elevation: 43 }
+        }
+        await el.updateComplete
+        el.removeAttribute('folded')
+      }, reason)
+      assert.deepEqual(await o.held(), [])
+      assert.ok(await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))))
+      await page.mouse.move(q.x + 80, q.y)
+    } finally {
+      await page.mouse.up()
+    }
+    assert.deepEqual(await o.writes(), [], reason)
+    if (reason !== 'fold') assert.deepEqual(await Promise.all(['sun', 'elevation'].map(o.read)), [71, 43])
+  }
+
+  // Unlocking Moon phase replaces the active dial in the same visit.
+  const moon = await mount(page, { patch: { moon: 4, moonPhase: 30, orreryEnabled: true, orreryPhaseLock: true } })
+  assert.ok(await moon.host.evaluate(el => el.reveal('moonPhase')))
+  const point = await center(moon.bank.locator('[data-setting="moonPhase"] round-meter'))
+  await page.mouse.move(point.x, point.y)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(point.x + 32, point.y)
+    assert.notEqual(await moon.read('moonPhase'), 30)
+    assert.deepEqual(await moon.held(), ['moonPhase'])
+    await moon.writes()
+    await moon.set({ moonPhase: 81, orreryPhaseLock: false })
+    assert.deepEqual(await moon.held(), [])
+    await page.mouse.move(point.x + 59, point.y)
+    await page.keyboard.press('Escape')
+  } finally { await page.mouse.up() }
+  assert.deepEqual(await moon.writes(), [])
+  assert.deepEqual(await Promise.all(['moonPhase', 'orreryPhaseLock'].map(moon.read)), [81, false])
+}
+
+/** A different bank may use exactly the same label for another setting. */
+async function checkBankBinding(page) {
+  await page.evaluate(() => {
+    const bank = document.createElement('setting-bank')
+    bank.id = 'orrery-test'
+    bank.style.cssText = 'position:fixed;left:40px;top:40px;width:180px;z-index:900'
+    bank.banks = ['sun', 'moonX'].map(key => ({ title: key, entries: [{ key, label: 'Angle', note: '' }] }))
+    bank.settings = { ...window.model.defaults, sun: 10, moonX: 20 }
+    bank.addEventListener('tune', ({ detail }) => { bank.settings = { ...bank.settings, ...detail } })
+    bank.addEventListener('pointerdown', e => { bank.pointer = e.pointerId })
+    document.getElementById('orrery-test')?.remove()
+    document.body.append(bank)
+  })
+  const bank = page.locator('#orrery-test'), meter = bank.locator('round-meter'), input = meter.locator('input')
+  const angle = () => bank.evaluate(el => [el.settings.sun, el.settings.moonX])
+  const change = index => bank.evaluate((el, i) => { el.bank = i }, index)
+  await bank.locator('drag-value button').click()
+  await bank.locator('drag-value input').fill('77')
+  await change(1)
+  await bank.locator('drag-value button').waitFor()
+  assert.deepEqual(await angle(), [10, 20])
+  await input.focus()
+  await page.keyboard.down('ArrowRight')
+  assert.match(await input.getAttribute('aria-description'), /Manual hold/)
+  await change(0)
+  await page.keyboard.up('ArrowRight')
+  assert.equal(await meter.getAttribute('data-manual-hold'), null)
+
+  const before = await angle(), { x, y } = await center(meter)
+  const drag = async () => {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 30, y)
+    assert.equal(await meter.getAttribute('data-manual-hold'), '')
+  }
+  await drag()
+  const turn = await angle()
+  assert.notDeepEqual(turn, before)
+  await input.evaluate(el => {
+    const pointerId = el.getRootNode().host.getRootNode().host.pointer
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      el.dispatchEvent(new PointerEvent(type, { pointerId: pointerId + 1, bubbles: true, composed: true }))
+  })
+  assert.deepEqual(await angle(), turn)
+  assert.equal(await meter.getAttribute('data-manual-hold'), '')
+  await input.evaluate(el => el.releasePointerCapture(el.getRootNode().host.getRootNode().host.pointer))
+  await page.mouse.move(x + 40, y)
+  await page.mouse.up()
+  assert.deepEqual(await angle(), before, 'Unexpected capture loss cancels the drag')
+  await drag()
+  await change(1)
+  await input.evaluate(el => {
+    el.value = '.9'
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await page.mouse.move(x + 50, y)
+  await page.mouse.up()
+  assert.deepEqual(await angle(), turn, 'The old pointer cannot move the other angle')
+  await drag()
+  await bank.evaluate(el => { el.settings = { ...el.settings, moonX: 71 } })
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await page.mouse.up()
+  assert.deepEqual(await angle(), [turn[0], 71], 'Cancellation preserves a newer edit')
+  assert.equal(await meter.getAttribute('data-manual-hold'), null)
 }
 
 /** Every page opens in place, goes back three ways and writes nothing. */
@@ -512,6 +775,16 @@ async function checkDial(page) {
   assert.ok(await turn(page, grip, hub, -10) < 2)
   assert.ok(Math.abs(await o.read('latitude') - height - 10) < .3)
   assert.equal(await o.read('longitude'), away)
+  await grip.focus()
+  await page.keyboard.down('ArrowRight')
+  assert.deepEqual(await o.held(), ['latitude'])
+  await page.keyboard.up('ArrowRight')
+  assert.equal(await o.read('longitude'), away)
+  await ring.focus()
+  await page.keyboard.down('PageDown')
+  assert.deepEqual(await o.held(), ['longitude'])
+  await page.keyboard.up('PageDown')
+  assert.deepEqual(await o.held(), [])
 }
 
 /** One finger on a body or the ring turns it. */
@@ -744,6 +1017,19 @@ async function checkYearEnd(page) {
   }
   // A clock that runs there by itself shows the same sky a quarter of a day later.
   const wanted = await sky(await mount(page, { patch: { ...patch, orreryRate: .1 }, time: 2.5 }))
+  // A repeated key reaches the boundary on its second step. The extra
+  // settings are part of that same hand and must all release on keyup.
+  const clock = await mount(page, { patch: { ...patch, orreryDay: 363.9 }, time: 0 })
+  await clock.view('clock')
+  await clock.dial.locator('.ring').focus()
+  await page.keyboard.down('PageUp')
+  assert.deepEqual(await clock.held(), ['orreryDay'])
+  await page.keyboard.down('PageUp')
+  const keys = [...new Set((await clock.writes()).flatMap(Object.keys))].sort()
+  assert.ok(keys.includes('orrerySeason'))
+  assert.deepEqual(await clock.held(), keys)
+  await page.keyboard.up('PageUp')
+  assert.deepEqual(await clock.held(), [])
   for (const what of ['hand', 'number']) {
     const o = await mount(page, { patch, time: 0 })
     await o.view('clock')
@@ -755,13 +1041,26 @@ async function checkYearEnd(page) {
       await page.mouse.move(...to, { steps: 16 })
     }
     await pull()
+    assert.deepEqual(await o.held(), [...new Set((await o.writes()).flatMap(Object.keys))].sort())
     await page.keyboard.press('Escape')
     await page.mouse.up()
+    assert.deepEqual(await o.held(), [])
     assert.equal(await o.settings(), before, what + ' escape')
     await pull()
     await page.mouse.up()
     assert.ok(Math.abs(await o.day()) < .2, `day ${await o.day()}`)
     for (const [i, angle] of (await sky(o)).entries()) assert.ok(Math.abs(wrap(angle - wanted[i])) < 2, `${what}: ${angle} is not ${wanted[i]}`)
+    await o.view('clock')
+    await o.writes()
+    await pull()
+    const changed = [...new Set((await o.writes()).flatMap(Object.keys))].sort()
+    assert.ok(changed.length)
+    assert.deepEqual(await o.held(), changed)
+    await o.host.evaluate(el => { el.scene = {} })
+    assert.deepEqual(await o.held(), [])
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.deepEqual(await o.writes(), [], what + ' releases the previous scene without rolling back')
   }
 }
 

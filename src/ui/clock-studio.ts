@@ -1,6 +1,8 @@
 import { html } from 'lit'
 import { controls, type Parameter } from '../sim/settings'
+import type { Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
+import { inMood, moodOf } from '../sim/mood-design'
 import { pitchName } from '../sim/sankyoku-rhythm'
 import { SettingsPanel } from './fields'
 import { insignia } from './clock-orbit'
@@ -11,14 +13,17 @@ const time: Parameter[] = ['audioTempo', 'audioSwing', 'audioRoot']
 
 class ClockStudio extends SettingsPanel {
   static override properties = {
-    enabled:{type:Boolean}, paused:{type:Boolean}, audio:{attribute:false},
+    base:{attribute:false}, enabled:{type:Boolean}, paused:{type:Boolean}, audio:{attribute:false},
   }
   static override styles=[...super.styles,styles]
+  declare base?: Settings
+  protected override get writtenDials() { return this.base ?? this.settings }
   declare enabled:boolean
   declare paused:boolean
-  declare audio?:FallsAudio
+  declare audio?:Pick<FallsAudio, 'readStep'>
   protected override render() {
     const s = this.settings
+    const heard = inMood(s)
     return html`<section class="master" aria-label="Clock &amp; tuning">
       <div class="console">
         <div class="plate">
@@ -36,7 +41,9 @@ class ClockStudio extends SettingsPanel {
       </div>
       <div class="controls">
         <div class="time">
-          <h4>Reference</h4>
+          <h4>Reference${heard.audioRoot === s.audioRoot ? '' : html`
+            <output aria-label="Effective root">${moodOf(s)?.name} root · ${pitchName(heard.audioRoot)} · ${+heard.audioRoot.toFixed(2)} Hz</output>
+          `}</h4>
           ${time.map(key => this.dial(key, controls[key][0]))}
         </div>
       </div>

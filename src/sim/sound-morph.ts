@@ -1,3 +1,4 @@
+import { sameControls } from './control-owner'
 import { atDrive, OutputLevels } from './output-levels'
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { nextScene } from './audio-module'
@@ -26,7 +27,7 @@ import type { Crossfader, SceneSlot, Side } from './crossfader'
 import { riverFlow } from './discharge'
 import { areaResponse, needsArea, type AreaResponse } from './environmental-acoustics'
 import type { SpaceLibrary } from './reverb-insert'
-import { hasMacroRoute, hasPatternRoute } from './macro-dials'
+import { bankMoves } from './macro-dials'
 import { type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
 import type { Parameter, Settings } from './settings'
 import type { SlideFrame } from './slides'
@@ -86,9 +87,8 @@ function samePatch(a: Settings, b: Settings) {
     a === b ||
     (!needsArea(a, false) &&
       !needsArea(b, false) &&
-      !hasPatternRoute(a, audioDial) && !hasPatternRoute(b, audioDial) &&
-      !hasMacroRoute(a, audioDial) &&
-      !hasMacroRoute(b, audioDial) &&
+      !bankMoves(a, audioDial) &&
+      !bankMoves(b, audioDial) &&
       (a.effectChains === b.effectChains ||
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
       a.scriptureWords === b.scriptureWords &&
@@ -318,38 +318,54 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     return this.voices[p?.opened && p.progress > 0.5 ? this.other : this.active]
   }
   readonly readBeat = () => this.lead?.readBeat()
-  readonly readTick = () => this.lead?.readTick()
+  private mix: Crossfader | undefined
+  private first: SceneSlot | undefined
+  private second: SceneSlot | undefined
+
+  /** Resolve the slot which actually owns this voice. Swapping A/B labels
+   * leaves physical decks in place. A new or still-loading scene must never
+   * play a note on its predecessor, even between two audio updates. */
+  instrument(slot: SceneSlot) {
+    const { mix, passage } = this
+    if (this.quiet || !mix || slot.before || (slot !== mix.slot('A') && slot !== mix.slot('B'))) return
+    if (slot !== this.first && slot !== this.second) return
+    if (!passage) return slot === mix.active ? this.lead : undefined
+    if (passage.kind !== 'ab' || !passage.opened) return
+    return this.voices[slot === this.second ? this.other : this.active]
+  }
+
+  /** Each score follower samples the same pulse clock as the notes it
+   * follows. Unscoped transport displays keep following the audible lead. */
+  private scoreVoice(surface?: Settings) {
+    const p = this.passage
+    if (surface && p?.opened && p.kind !== 'cut' && !p.brief) {
+      if (sameControls(surface, p.from) || (this.first && sameControls(surface, this.first.settings)))
+        return this.voices[this.active]
+      if (sameControls(surface, p.to) || (this.second && sameControls(surface, this.second.settings)))
+        return this.voices[this.other]
+    }
+    return this.lead
+  }
+  readonly readTick = (surface?: Settings) => this.scoreVoice(surface)?.readTick()
+  readonly readPulse = (surface?: Settings) => this.scoreVoice(surface)?.readPulse()
   readonly readStep = () => this.lead?.readStep() ?? -1
   readonly readVoice = (id: MonitoredVoice) => !this.quiet ? this.lead?.readVoice(id) : undefined
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
     if (!this.quiet) this.lead?.playVoice(id, note, velocity)
   }
-  private beginning: { id: VoiceId; slot: SceneSlot | undefined; until: number } | undefined
-  /** Start a voice from its first note. A voice that was silent until now is
-   * built by the next update, and starts there. */
+  private readonly beginnings = new Map<SceneSlot | undefined, { id: VoiceId; until: number }>()
+  /** Start from the first note as soon as the chosen voice has been built. */
   readonly beginVoice = (id: VoiceId, slot?: SceneSlot) => {
-    this.beginning = { id, slot, until: this.ctx.currentTime + 2 }
+    this.beginnings.set(slot, { id, until: this.ctx.currentTime + 2 })
   }
   private begins(mix?: Crossfader) {
-    const waiting = this.beginning
-    if (!waiting) return
-    const { slot, until } = waiting
-    if (this.ctx.currentTime > until || (slot && slot !== mix?.slot('A') && slot !== mix?.slot('B'))) {
-      this.beginning = undefined
-      return
+    if (!this.beginnings.size) return
+    for (const [slot, { id, until }] of this.beginnings) {
+      const target = slot ?? mix?.active
+      const stale = slot && slot !== mix?.slot('A') && slot !== mix?.slot('B')
+      if (stale || this.ctx.currentTime > until || (target ? this.instrument(target) : this.lead)?.beginVoice(id))
+        this.beginnings.delete(slot)
     }
-    let deck = this.lead
-    if (mix) {
-      // Begin belongs to the instrument being edited. The louder voice can
-      // be on the other side of a hard cut or a layered picture.
-      const target = slot ?? mix.active
-      if (target.before) return
-      if (this.passage?.kind === 'ab') {
-        const right = mix.slot(mix.flipped ? 'A' : 'B')
-        deck = this.voices[target === right ? this.other : this.active]
-      } else if (target !== mix.active) return
-    }
-    if (deck?.beginVoice(waiting.id)) this.beginning = undefined
   }
   prepareField(index: number) {
     this.library.fields.prefetch(index)
@@ -361,13 +377,34 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (end !== 'from') voices[other]?.clearTail()
   }
   private pad: { pitch: number; deck: Deck; release: () => void } | undefined
+  private readonly heldPads = new Map<SceneSlot, { deck: Deck; stop: () => void }>()
+  private releaseDetachedPads() {
+    if (!this.heldPads.size) return
+    for (const [slot, { deck, stop }] of this.heldPads) if (this.instrument(slot) !== deck) stop()
+  }
+  private releasePads() {
+    for (const { stop } of this.heldPads.values()) stop()
+    this.releasePad()
+  }
   private releasePad() {
     this.pad?.release()
     this.pad = undefined
   }
-  readonly holdGrain = (pitch: number) => {
-    const deck = this.lead
+  readonly holdGrain = (pitch: number, slot?: SceneSlot) => {
+    const deck = slot ? this.instrument(slot) : this.lead
     if (this.quiet || !deck || !Number.isFinite(pitch)) return
+    if (slot) {
+      this.heldPads.get(slot)?.stop()
+      const release = deck.holdGrain(pitch)
+      if (!release) return
+      const stop = () => {
+        if (this.heldPads.get(slot)?.stop !== stop) return
+        this.heldPads.delete(slot)
+        release()
+      }
+      this.heldPads.set(slot, { deck, stop })
+      return stop
+    }
     this.releasePad()
     const release = deck.holdGrain(pitch)
     if (!release) return
@@ -378,8 +415,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private followPad() {
     const pad = this.pad, deck = this.lead
     if (!pad || !deck || deck === pad.deck) return
-    // The UI owns one gesture. Its original release must reach the new
-    // leader even if the fader crosses the midpoint several times.
+    // A global preview follows the louder voice through the crossfade.
+    // Slot-bound pads stay with their editor until release or replacement.
     pad.release()
     const release = deck.holdGrain(pad.pitch)
     if (!release) {
@@ -402,15 +439,19 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   deckLevels(mix: Crossfader, side: Side, contribution: boolean, ...[id, stage]: Parameters<MeterReader>) {
     if (this.quiet) return noSignal
     if (id === 'Master') return this.meterLevels(id, stage)
-    const second = (side === 'B') !== mix.flipped
-    const p = this.passage
-    if (second && !(p?.kind === 'ab' && p.opened)) return noSignal
-    const share = second ? mix.audioProgress : 1 - mix.audioProgress
-    if (contribution && share <= 0) return noSignal
-    const deck = this.voices[second ? this.other : this.active]
+    // A bank's label changes immediately, even while the previous scene
+    // plays on. Never lend its meters to the replacement or another mix.
+    if (mix !== this.mix) return noSignal
+    const slot = mix.slot(side)
+    const deck = this.instrument(slot)
     if (!deck) return noSignal
+    // Matching patches share one full-level voice. Its editor may be B.
+    // There is no equal-power split until a second voice actually opens.
+    if (!contribution || !this.passage) return deck.meterLevels(id, stage)
+    const share = slot === this.second ? mix.audioProgress : 1 - mix.audioProgress
+    if (share <= 0) return noSignal
     const levels = deck.meterLevels(id, stage)
-    if (!contribution || share === 1) return levels
+    if (share === 1) return levels
     const gain = Math.sin(share * Math.PI / 2)
     return [levels[0] * gain, levels[1] * gain] as const
   }
@@ -486,7 +527,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // The same sound on both sides keeps its deck. A mix asks on every frame.
     const same = samePatch(from, to)
     if (!same) this.endMonitor()
-    if (!same && kind !== 'ab') this.releasePad()
+    if (!same && kind !== 'ab') this.releasePads()
     this.cancelTransition()
     if (!same)
       this.passage = { from, to, kind, progress, complete, opened: false, entered: false, brief: false, late: false }
@@ -622,8 +663,13 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       this.handOver(going, first ?? second, distance, time)
       return
     }
+    this.mix = mix
+    this.first = mix?.shown(mix.flipped ? 'B' : 'A')
+    this.second = mix?.shown(mix.flipped ? 'A' : 'B')
     const active = this.open(this.active)
     if (!p) {
+      this.releaseDetachedPads()
+      this.fade.dive.update(listener)
       // A cut keeps the old cue audible for the remainder of its fade.
       // Release the common delay floor only once its port is silent.
       const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
@@ -637,6 +683,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const incoming = this.open(this.other)
     const entering = !p.opened && p.kind === 'tour' && !p.entered
     p.opened = true
+    // Opening the second voice for the first time must leave the first
+    // editor playing. Compare the physical deck after both ports exist.
+    this.releaseDetachedPads()
     const floor = live ? mixTiming(first?.settings ?? p.from, undefined, this.ctx.sampleRate) : active.timing
     const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor, this.ctx.sampleRate)
     if (!live) active.align(timing)
@@ -710,7 +759,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.view.refresh()
   }
   silence() {
-    this.releasePad()
+    this.releasePads()
     this.eqSolo = undefined
     this.endMonitor()
     if (this.quiet) return
@@ -731,7 +780,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
   }
   retire() {
-    this.releasePad()
+    this.releasePads()
     this.quiet = true
     this.meters.clear()
     this.view.refresh()
@@ -746,6 +795,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.fade.limiter.retire()
     for (const voice of this.voices) voice?.close()
     this.voices.fill(undefined)
+    this.beginnings.clear()
+    this.mix = this.first = this.second = undefined
     this.levels.retire()
     this.passage = undefined
     this.releaseAt = 0

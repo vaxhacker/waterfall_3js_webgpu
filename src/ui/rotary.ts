@@ -1,3 +1,13 @@
+import type { Parameter } from '../sim/settings'
+import { controlAvailable } from './concealed'
+import type { PreciseValue } from './precise-value'
+
+/** A mixer strip can have several exact editors in the same shadow root. */
+export function rotaryDraft(host: HTMLElement & { scene?: object | undefined }, key: Parameter | undefined) {
+  const editor = host.shadowRoot?.activeElement
+  if (key && editor?.localName === 'precise-value') return (editor as PreciseValue).handoff(key, host.scene)
+}
+
 // A rotary range keeps its native keyboard behavior. Drag from the current
 // value in either axis, accumulating small changes and respecting Shift
 // even if the modifier changes in the middle of the gesture.
@@ -6,10 +16,21 @@
 // A finger then has to move clearly sideways before it turns the dial, and
 // only sideways movement counts. The browser scrolls for the rest.
 const sideways = 8
+interface Grab {
+  id: number
+  x: number
+  y: number
+  value: number
+  scrolls: boolean
+  waiting: boolean
+  input: HTMLInputElement
+  primary: boolean
+  handoff: (() => number | undefined) | undefined
+}
 export class RotaryDrag {
   /** Wheel travel that has not yet made a whole step. */
   private spin = 0
-  private grab?: { id: number; x: number; y: number; value: number; scrolls: boolean; waiting: boolean; input: HTMLInputElement }
+  private grab?: Grab
   // A range also jumps to wherever a finger lands on its hidden track.
   private readonly holdStill = (event: Event) => {
     if (!event.isTrusted || !this.grab) return
@@ -17,33 +38,56 @@ export class RotaryDrag {
     this.grab.input.valueAsNumber = this.grab.value
   }
 
-  start(event: PointerEvent, value: number) {
-    if (!event.isPrimary || event.button !== 0) return
+  private focus(grab: Grab) {
+    // Another finger may turn its own dial without blurring a text editor.
+    if (!grab.primary) return
+    const value = grab.handoff?.()
+    if (this.grab !== grab) return
+    if (value !== undefined) {
+      grab.value = value
+      grab.input.valueAsNumber = value
+    }
+    grab.input.focus({ preventScroll: true })
+  }
+
+  start(event: PointerEvent, value: number, handoff?: () => number | undefined) {
+    if (event.button !== 0 || event.ctrlKey) return
     event.preventDefault()
+    if (this.grab && this.grab.id !== event.pointerId) return
     const target = event.currentTarget as HTMLInputElement
     const scrolls = event.pointerType === 'touch' && getComputedStyle(target).touchAction === 'pan-y'
-    if (!scrolls) target.focus({ preventScroll: true })
     target.setPointerCapture(event.pointerId)
     this.end()
     target.addEventListener('input', this.holdStill, true)
-    this.grab = { id: event.pointerId, x: event.clientX, y: event.clientY, value, scrolls, waiting: scrolls, input: target }
+    this.grab = { id: event.pointerId, x: event.clientX, y: event.clientY, value, scrolls, waiting: scrolls,
+      input: target, primary: event.isPrimary !== false, handoff }
+    if (!scrolls) this.focus(this.grab)
   }
 
   move(event: PointerEvent) {
     const grab = this.grab
     if (!grab || grab.id !== event.pointerId) return
-    const input = event.currentTarget as HTMLInputElement
+    const { input } = grab
+    // A pointerup is sampled in window capture, using the original input.
+    // A plain click or a repeated coordinate must never round the reading.
+    if (event.type === 'pointerup') {
+      if (!Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return
+      if (event.clientX === grab.x && event.clientY === grab.y) return
+      if (!controlAvailable(input)) return
+    } else if (event.currentTarget !== input) return
     if (grab.waiting) {
       const across = Math.abs(event.clientX - grab.x)
-      if (across < sideways || across < Math.abs(event.clientY - grab.y)) return
+      if (across < sideways || across < Math.abs(event.clientY - grab.y) || !controlAvailable(input)) return
       grab.waiting = false
-      grab.x = event.clientX
-      input.focus({ preventScroll: true })
+      grab.x += Math.sign(event.clientX - grab.x) * sideways
+      this.focus(grab)
+      if (this.grab !== grab) return
     }
     const min = Number(input.min), max = Number(input.max), step = Number(input.step)
     const delta = event.clientX - grab.x - (grab.scrolls ? 0 : event.clientY - grab.y)
     grab.x = event.clientX
     grab.y = event.clientY
+    if (!delta) return
     grab.value = Math.min(max, Math.max(min, grab.value + delta * (max - min) / (event.shiftKey ? 880 : 130)))
     // Let the input enforce its step, including ranges that start between
     // integer values. Use the same tune path as an arrow key.
@@ -53,7 +97,8 @@ export class RotaryDrag {
     if (input.valueAsNumber !== previous) input.dispatchEvent(new Event('input'))
   }
 
-  end() {
+  end(event?: PointerEvent) {
+    if (event && this.grab?.id !== event.pointerId) return
     this.grab?.input.removeEventListener('input', this.holdStill, true)
     delete this.grab
   }

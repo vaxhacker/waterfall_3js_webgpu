@@ -11,12 +11,18 @@ export function numberField(
   change: (value: number) => void,
   integer = false,
 ) {
+  // Generated ranges can land a couple of floating point steps away from
+  // a short decimal. Keep the stored endpoint and any meaningful extra digits.
+  const compact = Number(value.toPrecision(12))
+  const near = Math.abs(compact - value) <= 2 * Number.EPSILON * Math.abs(value)
+  const shown = near && compact >= min && compact <= max ? compact : value
+  const text = String(shown)
   return html`<label
     >${label}
     <input
       type="number"
       required
-      .value=${String(value)}
+      .value=${text}
       step=${integer ? '1' : 'any'}
       aria-description=${tip}
       min=${min}
@@ -26,17 +32,17 @@ export function numberField(
         const input = e.currentTarget as HTMLInputElement
         if (!Number.isFinite(input.valueAsNumber) || !input.checkValidity()) {
           input.reportValidity()
-          input.value = String(value)
+          input.value = text
           return
         }
-        change(input.valueAsNumber)
+        if (input.valueAsNumber !== shown) change(input.valueAsNumber)
       }}
       @keydown=${(e: KeyboardEvent) => {
         if (e.key === 'Enter' || e.key === 'Escape') {
           e.stopPropagation()
           e.preventDefault()
           const input = e.currentTarget as HTMLInputElement
-          if (e.key === 'Escape') input.value = String(value)
+          if (e.key === 'Escape') input.value = text
           input.blur()
         }
       }}

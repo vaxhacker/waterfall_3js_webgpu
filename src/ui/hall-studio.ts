@@ -7,14 +7,13 @@ import { controls, type Settings } from '../sim/settings'
 import { emit } from './events'
 import { icon } from './icons'
 import { InstrumentPanel } from './instrument-panel'
-import { matchesRecipe } from './preset-picker'
+import { SceneUndo } from './scene-undo'
 import { displayValue } from './parameter-help'
 import './device-power'
 import './hall-screen'
 import styles from './styles/hall-studio.css'
 
 type Dial = Exclude<(typeof hallKeys)[number], 'hallBypass'> | 'tubeFlicker' | 'tubeRate'
-type Change = { before: Partial<Settings>; after: Partial<Settings> }
 
 const main = ['hallBays', 'hallWidth', 'tubePower', 'hallMist'] as const
 const sections = [
@@ -58,43 +57,7 @@ export class HallStudio extends InstrumentPanel {
   declare live?: Settings
   declare readTime?: () => number
   declare watchVideo?: VideoFeed
-  private undo: Change | undefined
-  private gesture: { previous: Change | undefined; edit?: Change } | undefined
-
-  private begin(event: PointerEvent) {
-    const target = event.composedPath()[0]
-    this.gesture = target instanceof HTMLInputElement && target.type === 'range' ? { previous: this.undo } : undefined
-  }
-  private finish() {
-    this.gesture = undefined
-  }
-  private remember(e: CustomEvent<Partial<Settings>>) {
-    const keys = Object.keys(e.detail) as (keyof Settings)[]
-    const original = Object.fromEntries(keys.map((k) => [k, this.settings[k]]))
-    const edit = {
-      before: { ...original, ...this.gesture?.edit?.before },
-      after: { ...this.gesture?.edit?.after, ...e.detail },
-    }
-    if (this.gesture) this.gesture.edit = edit
-    this.undo = matchesRecipe(edit.after, edit.before) ? this.gesture?.previous : edit
-  }
-  private restore() {
-    if (!this.undo) return
-    const { before } = this.undo
-    this.undo = undefined
-    this.tune(before)
-    this.requestUpdate()
-  }
-  protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('settings') && this.undo && !matchesRecipe(this.settings, this.undo.after)) {
-      this.finish()
-      this.undo = undefined
-    }
-  }
-  override disconnectedCallback() {
-    this.finish()
-    super.disconnectedCallback()
-  }
+  private readonly undo = new SceneUndo(this, patch => this.tune(patch))
 
   private power(e: CustomEvent<boolean>) {
     const patch =
@@ -151,8 +114,8 @@ export class HallStudio extends InstrumentPanel {
           <option disabled selected>Find controls…</option>
           ${sections.map(([title], i) => html`<option value=${i}>${title}</option>`)}
         </select>
-        <button type="button" aria-label="Undo gallery edit" ?disabled=${!this.undo}
-          aria-description=${undoTip} data-tip=${undoTip} @click=${this.restore}>${icon('reset', 15)} Undo</button>
+        <button type="button" aria-label="Undo gallery edit" ?disabled=${!this.undo.available}
+          aria-description=${undoTip} data-tip=${undoTip} @click=${this.undo.restore}>${icon('reset', 15)} Undo</button>
       </div>
       <div class="scroll" tabindex="0" role="region" aria-label="Gallery parameters">
         ${repeat(
@@ -164,7 +127,7 @@ export class HallStudio extends InstrumentPanel {
             ${
               name === 'Fluorescents'
                 ? html`<div class="lights">
-              <preset-picker instant compact subject="Tube" .settings=${this.settings}
+              <preset-picker .scene=${this.scene} instant compact subject="Tube" .settings=${this.settings}
                 .bank=${extraBanks.hall[0]} .hint=${lightTip}></preset-picker>
               <small>Lights only · Keeps gallery power</small>
             </div>`
@@ -196,12 +159,12 @@ export class HallStudio extends InstrumentPanel {
       : powered
         ? 'Hide the building, its lights and room reflections. Keeps your gallery settings.'
         : 'Restore this gallery, its lights and room reflections in the scene.'
-    return html`<div class="housing" @tune=${this.remember} @pointerdown=${this.begin}
-      @focusout=${this.finish} @pointerup=${this.finish} @pointercancel=${this.finish} @lostpointercapture=${this.finish}>
+    return html`<div class="housing" @tune=${this.undo.remember} @pointerdown=${this.undo.begin}
+      @pointerup=${this.undo.finish} @pointercancel=${this.undo.finish} @lostpointercapture=${this.undo.finish}>
       <header>
         <h2>${emblem}<span>Liminal <b>Spaces</b></span></h2>
         <div class="program">
-          <preset-picker instant compact subject="Gallery" .settings=${s}
+          <preset-picker .scene=${this.scene} instant compact subject="Gallery" .settings=${s}
             .bank=${appBanks.hall} .hint=${roomTip}></preset-picker>
           <small>Choosing a room turns it on</small>
         </div>
@@ -211,7 +174,7 @@ export class HallStudio extends InstrumentPanel {
           ${this.pin('hallBypass', 'Bypass Liminal Spaces')}
         </div>
       </header>
-      <hall-screen .settings=${s} .live=${this.live} .running=${this.running}
+      <hall-screen .scene=${this.scene} .settings=${s} .live=${this.live} .running=${this.running}
         .watchVideo=${this.watchVideo} .readTime=${this.readTime}></hall-screen>
       <section class="master" aria-label="Gallery controls">
         ${repeat(

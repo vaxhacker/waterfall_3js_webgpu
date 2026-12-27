@@ -61,7 +61,7 @@ const { outputFiles, metafile } = await build({
 })
 test('the sound engine loads without the scene catalog or Three.js', () => {
   const inputs = Object.keys(Object.values(metafile.outputs)[0].inputs)
-  assert.deepEqual(inputs.filter(path => path === 'src/sim/settings.ts' || path.includes('/three/build/')), [])
+  assert.deepEqual(inputs.filter(path => path === 'src/sim/settings.ts' || path === 'src/sim/macros.ts' || path.includes('/three/build/')), [])
 })
 const source = outputFiles[0].text
 const model = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
