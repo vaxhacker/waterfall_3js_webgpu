@@ -19,6 +19,7 @@ const { outputFiles } = await build({
       export { rockOut } from './src/sim/rock-profile'
       export { lanesAt, SlideFlow, slideFloats, slideLanes } from './src/sim/slide-flow'
       export { default as strandShader } from './src/gpu/moss-strands.wgsl'
+      export { default as growth } from './src/gpu/growth.wgsl'
       export { default as common } from './src/gpu/common.wgsl'
       export { default as scene } from './src/gpu/scene.wgsl'
       export { assignable } from './src/sim/destinations'
@@ -32,7 +33,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { mossPlacements, MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, MossTiles, warmMossTiles, slideFront, rockOut, lanesAt, SlideFlow, slideFloats, slideLanes, pyramids, common, scene, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
+const { mossPlacements, MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, MossTiles, warmMossTiles, slideFront, rockOut, lanesAt, SlideFlow, slideFloats, slideLanes, pyramids, common, growth, scene, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
   assignable, shuffleDefaults, randomScene, keepGrown, positionShot } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
@@ -812,5 +813,57 @@ test('the close detail of every kind repeats without a cut at the edge of its ti
   } finally {
     device.destroy()
     Object.assign(globalThis, saved)
+  }
+})
+
+test('Carpet reads colour and relief from the full moss scan only when ready', { skip: !process.env.CASCADE_DAWN }, async () => {
+  const { gpu, globals: { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } } = nativeGpu([])
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  try {
+    const module = new m.ShaderSource(device, 'Carpet', common, growth, `
+      @group(1) @binding(0) var<storage,read_write> result:vec4f;
+      @compute @workgroup_size(1) fn sampleCarpet(){
+        result=carpetPile(vec3f(0.),vec3f(0.,1.,0.),.001,.5,.5);
+      }
+    `).module('sampleCarpet')
+    const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'sampleCarpet' } })
+    const frame = new Float32Array(globalsLength)
+    globalSpan(frame, 'style')[0] = 4
+    const look = device.createBuffer({ size: frame.byteLength, usage: B.UNIFORM | B.COPY_DST })
+    const result = device.createBuffer({ size: 16, usage: B.STORAGE | B.COPY_SRC })
+    const read = device.createBuffer({ size: 16, usage: B.MAP_READ | B.COPY_DST })
+    const sampler = device.createSampler()
+    async function sample(blue, ready, pile = 1, side = 512) {
+      globalSpan(frame, 'materials')[0] = ready ? 4 : 0
+      globalSpan(frame, 'carpet').set([1, 1, Math.PI / 2, pile])
+      device.queue.writeBuffer(look, 0, frame)
+      const maps = device.createTexture({ size: [side, side, 3], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST })
+      // Only the spare blue channel of the basalt ARM layer varies.
+      device.queue.writeTexture({ texture: maps, origin: [0, 0, 2] }, new Uint32Array(side * side).fill(blue << 16),
+        { bytesPerRow: 4 * side }, [side, side])
+      const cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+        { binding: 0, resource: { buffer: look } }, { binding: 2, resource: sampler }, { binding: 7, resource: maps.createView() },
+      ] }))
+      pass.setBindGroup(1, device.createBindGroup({ layout: pipeline.getBindGroupLayout(1), entries: [{ binding: 0, resource: { buffer: result } }] }))
+      pass.dispatchWorkgroups(1)
+      pass.end()
+      cmd.copyBufferToBuffer(result, 0, read, 0, 16)
+      device.queue.submit([cmd.finish()])
+      await read.mapAsync(GPUMapMode.READ)
+      const rgba = [...new Float32Array(read.getMappedRange())]
+      read.unmap()
+      maps.destroy()
+      return rgba
+    }
+    const waiting = await sample(70, false)
+    assert.deepEqual(waiting, await sample(190, false))
+    assert.deepEqual(waiting, await sample(190, true, 1, 256), 'the starter sheet has no moss scan')
+    const dark = await sample(70, true), tip = await sample(190, true)
+    for (const i of [1, 3]) assert.ok(dark[i] < waiting[i] && waiting[i] < tip[i], 'tips are brighter and higher')
+    assert.deepEqual(await sample(190, true, 0), [...tip.slice(0, 3), 0], 'zero pile keeps the colour and removes relief')
+  } finally {
+    device.destroy()
   }
 })

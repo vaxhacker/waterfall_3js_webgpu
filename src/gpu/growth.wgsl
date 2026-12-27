@@ -80,14 +80,37 @@ fn bankPigment(uv:vec3f,kind:i32,px:vec2f,fine:f32,blotch:f32)->vec3f {
   let fibers=resolved*(.74*rib+.25*side+.17*margin);
   return base*(.81+.26*warmth+detail)+fibers*(base*.58+vec3f(.085,.078,.015));
 }
+fn rockWeights(n:vec3f)->vec3f{
+  let a=n*n;
+  return a*a/max(.0001,dot(a,a));
+}
+fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
+  return material(p.zy,layer,lod).rgb*w.x+
+    material(p.xz,layer,lod).rgb*w.y+
+    material(p.xy,layer,lod).rgb*w.z;
+}
 // The otherwise unused metal channel of basalt stores Moss 001. Its
 // natural scale stays fixed across the slide, loose rocks and PELT preview.
 fn mossGrain(p:vec3f,w:vec3f,pixel:f32)->f32{
   if((u32(g.materials.x)&4u)==0u||textureDimensions(rockMaps).x<=256u){return 0.;}
   let uv=p*vec3f(1.18,-1.18,1.18);
   let lod=log2(max(1.,2417.*pixel));
-  return dot(w,vec3f(material(uv.zy,2,lod).b,material(uv.xz,2,lod).b,material(uv.xy,2,lod).b))-.51;
+  return triplanar(uv,w,2,lod).b-.51;
 }
+fn photoLook()->bool{return g.style.x==3.||g.style.x==4.;}
+fn carpetTint()->vec3f{return leafPigment(g.carpet.z)*vec3f(.34,.17,.17)+vec3f(.018,.017,.021);}
+// Two scales of the same moss scan. The larger clumps cast shade between
+// tufts. The small leaves break up their rims and catch light on the crown.
+// Alpha is relief in metres for wetNormal, including the roll down to stone.
+fn carpetPile(p:vec3f,w:vec3f,px:f32,broad:f32,fine:f32)->vec4f{
+  let leaf=mossGrain(p,w,px);
+  let tuft=mossGrain(p*.31+.37,w,px*.31);
+  let crown=smoothstep(-.22,.24,tuft+.39*(fine-.5)+.43*leaf);
+  let tip=sat(.48*crown+.4*broad+1.98*leaf);
+  let color=carpetTint()*mix(vec3f(.81,.63,1.24),vec3f(1.31,1.,1.6),tip);
+  return vec4f(color*(.42+tip*1.25),(.004+.013*crown+.01*leaf)*g.carpet.w);
+}
+fn carpetSite(p:vec3f,n:vec3f)->f32{return peltSite(p,n)*plantProgress(p,7.38)*sat(g.carpet.x);}
 struct Colonies {
   base:vec3f,
   normal:vec3f,
@@ -127,7 +150,8 @@ fn colonize(p:vec3f,n:vec3f,v:vec3f,wet:f32,footprint:f32,prop:bool,crust:f32,c:
   if(extra>0.){
     let cushion=planted*sat(extra*3.)*smoothstep(.72,.94,clump+.44*moisture+.19*n.y+.16*(grit.z-.5)+.36*(extra-.45));
     let pile=small*g.carpet.w;
-    let velvet=vec3f(.024,.028,.008)+leafPigment(g.carpet.z)*(.115+.087*clump);
+    var velvet=vec3f(.024,.028,.008)+leafPigment(g.carpet.z)*(.115+.087*clump);
+    if(photoLook()&&cushion>0.){velvet=carpetPile(p,n*n,footprint,clump,grit.y).rgb;}
     layer.base=mix(layer.base,velvet*(.68+.36*clump+pile*(.76*(grit.y-.5)+rim*.73)),cushion);
     layer.normal=normalize(n+(grit-.5)*.74*pile*cushion);
     layer.rough=mix(rough,.84,cushion);

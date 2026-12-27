@@ -179,21 +179,24 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,l
   out.seed=pile.seed;
   out.own=pile.own;
   // The shoots of one cushion lie one way.
-  let deep=max(1e-4,m.shoot*lay.depth*mix(1.,.55,moss.kind.w));
+  // Skimming rays would cross a whole tuft between samples and stretch
+  // the last leaf into a streak. Compress just the open layer at the rim.
+  let slant=max(.2,-dot(ray,dome));
+  let depth=m.shoot*lay.depth*mix(.8,.48,moss.kind.w);
+  let deep=max(1e-4,min(depth,m.wide*moss.form.y*slant*1.2));
   let angle=select(6.28*fract(pile.seed*7.31),0.,layer==CURTAIN);
   let spin=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle));
   let scale=1./(m.tile*moss.form.y);
   let shift=vec2f(fract(pile.seed*3.17),fract(pile.seed*5.71));
-  let o=hit-pile.home;
-  // Laid on from the nearest of 26 fixed directions. A frame that turned with
-  // the stone would comb the shoots into stripes.
-  let face=normalize(round(dome*1.2));
+  // Project the hit itself onto the nearest of 26 fixed planes. The
+  // cushion centre follows the bending stone and can move almost as
+  // fast as the hit, stretching one leaf across a whole face.
+  let face=normalize(round(n*1.2));
   let along=mossUp(face);
   let across=cross(face,along);
-  let place=vec2f(dot(o,across),-dot(o,along));
-  let skim=ray-dome*dot(ray,dome);
+  let place=vec2f(dot(hit,across),-dot(hit,along));
+  let skim=ray+n*facing;
   let slide=vec2f(dot(skim,across),-dot(skim,along));
-  let slant=max(.2,-dot(ray,dome));
   // Shoots a pixel or two wide need few looks.
   let hops=max(1.,ceil(moss.detail.x*smoothstep(.05,.8,near)));
   // Shoots a few pixels wide are soft to the eye, with no black between them.
@@ -204,10 +207,15 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,l
   let ground=max(wayHigh(way,t),pile.high)/deep;
   for(var i=0.;i<=hops;i+=1.){
     let at=spin*((place+slide*s)*scale)+shift;
-    let tile=textureSampleLevel(mossTiles,linear,at,layer,lod);
+    var tile=textureSampleLevel(mossTiles,linear,at,layer,lod);
     let left=(1.-tile.r)*near-s*slant/deep;
     if(left<=0.||i>=hops||near<=.05){
-      if(left<0.&&i>0.){s-=deep/slant/hops*sat(left/min(-1e-4,left-over));}
+      if(left<0.&&i>0.){
+        s-=deep/slant/hops*sat(left/min(-1e-4,left-over));
+        // The last step can overshoot into an adjoining leaf. Pick its
+        // rib and colour at the refined intersection while it is visible.
+        if(crisp>0.){tile=textureSampleLevel(mossTiles,linear,spin*((place+slide*s)*scale)+shift,layer,lod);}
+      }
       // Between the last shoots of the margin the stone shows.
       if((1.-tile.r)*near>ground+.02){out.shade=.8;return out;}
       out.hit=true;
@@ -331,10 +339,12 @@ fn mossHue(c:vec3f,turn:f32)->vec3f{
 }
 fn mossLight(p:vec3f,s:Shoots,n:vec3f,view:vec3f,color:vec3f,young:f32,rough:f32,wet:f32,shade:f32,pixel:f32)->vec3f{
   let sun=dot(s.normal,g.sun.xyz);
-  let sky=g.ambient.x*skyTint()*(.2+.19*s.normal.y)+vec3f(.014,.026,.021);
+  let sky=g.ambient.x*skyTint()*(.23+.16*s.normal.y)+vec3f(.028,.036,.026);
   // Light goes round a soft surface and comes back pale at its rim.
   let wrapped=sat((sun+.28)/1.28);
-  let grazing=pow(1.-sat(dot(s.normal,view)),2.5);
+  // Back-facing facets on a leaf are common. Only the outline of the
+  // whole cushion should carry the broad velvet sheen.
+  let grazing=pow(1.-sat(dot(normalize(mix(s.pile,s.normal,.3)),view)),2.5);
   var lit=color*s.open*(sky+lightColor()*shade*.4*wrapped);
   lit+=color*s.open*lightColor()*max(0.,dot(s.normal,normalize(vec3f(-.4,.9,.2))))*.07;
   lit+=(color+.02)*grazing*s.open*(.5*skyTint()*g.ambient.x+.32*lightColor()*shade*sat(sun+.5));
@@ -395,25 +405,40 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   let dry=moss.kind.w*(1.-.6*damp);
   // Peat moss reddens from the top of a cushion down.
   let red=select(0.,smoothstep(1.55-moss.tone.y,1.95-moss.tone.y,.5*own+.7*broad+.45*s.round+.25*s.young),kind==PEAT);
-  // Far shoots run together, but moss is uneven at every scale: keep the
-  // marks that are a few pixels wide.
-  let level=log2(max(pixel,.0004)*3./.004);
-  let octave=floor(level);
-  let far=smoothstep(.12,.5,pixel/(m.shoot*moss.form.y));
-  var grown=0.;
-  if(far>0.){grown=mix(faceNoise(s.p,n,250.*exp2(-octave),19.),faceNoise(s.p,n,125.*exp2(-octave),19.),level-octave)-.5;}
-  let young=sat(mix(.42,s.young,near)+.8*far*grown);
-  let high=sat(mix(.6,s.high,near)+.45*far*grown);
-  let w=n*n;
-  let grain=mossGrain(s.p,w*w/max(.0001,dot(w,w)),pixel);
-  let fresh=sat(young+.78*grain);
-  var color=mossPigment(m,high,fresh,s.round,own,other,broad,red,dry);
-  // The scan gives the dark spaces between shoots and the pale growing ends.
-  color*=clamp(1.+1.48*grain,.37,1.62)*mix(vec3f(.76,1.,1.09),vec3f(1.09,1.,.87),broad);
-  color=mossHue(color,moss.tone.x);
-  color*=mix(1.,.66,damp);
-  s.open*=mix(.6,1.,smoothstep(.0,.6,s.round))*(1.+.7*far*grown);
-  let rough=mix(.92,.42,damp);
+  // The shoot tiles resolve millimetres. Between them and the large domes
+  // lie clumps a few centimetres wide. Keep both scans fixed to the stone as
+  // the eye moves, and stretch the clumps down the face of hanging moss.
+  let weights=rockWeights(n);
+  let leaf=mossGrain(s.p,weights,pixel);
+  let lengthwise=select(.32,.16,kind==CURTAIN);
+  let clump=mossGrain(s.p*vec3f(.32,lengthwise,.32)+.37,weights,.32*pixel);
+  // Lift a scattering of hair tips out of the dark foot. Keep the
+  // spacing fixed in metres and fade each band before it aliases.
+  let fuzz=moss.grow.z;
+  let fine=1.-smoothstep(.0018,.006,pixel);
+  let medium=1.-smoothstep(.009,.032,pixel);
+  var hairs=vec3f(0.);
+  if(medium>0.){hairs=faceNoise3(s.p,n,36.,21.)-.5;}
+  if(fine>0.){hairs=mix(hairs,faceNoise3(s.p,n,243.,31.)-.5,fine);}
+  let strands=medium*min(1.,1.6*fuzz)*(1.-.46*near);
+  let tuft=clamp(2.1*clump+.32*(broad-.5),-.46,.46);
+  let young=sat(mix(.44,s.young,near)+.66*leaf+.22*tuft+.65*hairs.x*strands);
+  let high=sat(mix(.64,s.high,near)+.28*leaf+.17*tuft);
+  var color=mossPigment(m,high,young,s.round,own,other,broad,red,dry);
+  // Old ochre growth in the shelter of the cushion. Only the freshest
+  // tips lose their green tint to the light. Preserve dry and red heads.
+  let crown=smoothstep(.15,.92,.55*s.round+.45*young+.19*tuft);
+  let sunlit=mix(vec3f(.95,1.,1.),vec3f(1.55,1.21,.72),young*near);
+  let age=smoothstep(.43,.86,.57*broad+.43*own-.19*tuft);
+  let root=mix(vec3f(.032,.054,.019),vec3f(.087,.055,.022),age);
+  let velvet=mix(root,color*sunlit,.47+.48*crown);
+  let silver=smoothstep(.39,.73,hairs.x+.53*leaf+.34*young)*strands;
+  color=mix(velvet+.13*silver*vec3f(1.,1.,.69),color,max(red,dry));
+  color*=clamp(1.+1.6*leaf+.44*tuft+.97*strands*hairs.y,.42,1.9);
+  color=mossHue(color,moss.tone.x)*mix(1.,.72,damp);
+  s.open*=mix(.69,1.06,smoothstep(.0,.59,s.round));
+  s.normal=normalize(s.normal+.55*strands*hairs);
+  let rough=mix(.91,.56-.19*crown,damp);
   var shade=shadow(s.p+n*.006);
   if(moss.detail.x>4.&&shade>0.&&!sunken){
     // The next cushion toward the sun stands in the light.
@@ -527,6 +552,7 @@ fn wetSkin(p:vec3f,n:vec3f,soaked:f32)->f32{
     if(skin){
       s.p=v.p;
       s.normal=n;
+      s.pile=n;
       s.open=.9;
       damp=g.fx.x*v.soaked;
       color=mossHue(vec3f(.035,.05,.012),moss.tone.x);

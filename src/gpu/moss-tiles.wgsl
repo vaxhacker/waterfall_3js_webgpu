@@ -49,10 +49,17 @@ fn cushionTile(uv:vec2f)->vec2f{
       let d=q-vec2f(cell)-.5-.92*(r.xy-.5);
       let far=length(d);
       let a=atan2(d.y,d.x)+TAU*r.z;
-      let needle=pow(.5+.5*cos(a*f32(6+layer)),1.5);
-      let reach=(.34+.34*needle+.14*r.w)*(.8+.36*own.x);
-      let h=(.12+.88*r.w)*(1.-.72*far/reach)*step(far,reach);
-      if(h>best.x){best=vec2f(h,sat1(.04+1.15*(1.-far/reach)*(.12+1.3*own.y)));}
+      // Needle tips splay from a shaded stem. The second, finer whorl
+      // grows more upright and catches the light along its narrow ridge.
+      let t=fract(a/TAU*f32(6+layer));
+      let reach=(.51+.22*r.w)*(.8+.36*own.x);
+      let u=far/reach;
+      let width=.54*(1.-u*u);
+      let edge=abs(t-.5);
+      if(edge>=width){continue;}
+      let rib=1.-edge/width;
+      let h=(.31+.67*r.w)*(1.-.56*u*u)*(.8+.2*rib);
+      if(h>best.x){best=vec2f(h,sat1(.11+.31*own.y+.33*u+.28*rib));}
     }}
   }
   return vec2f(.12+.88*best.x,best.y);
@@ -193,20 +200,26 @@ fn starTile(uv:vec2f)->vec2f{
       let size=.62+.3*r.z;
       let e=length(d)/size;
       if(e>1.){continue;}
-      let points=8.+floor(2.9*r.w);
+      let points=8.+floor(3.*r.w);
       let a=atan2(d.y,d.x)/TAU+r.x;
       for(var turn=0;turn<2;turn++){
         let wave=a*points+.5*f32(turn);
-        let own=dice(vec2i(i32(floor(wave)),again(cell.x,m)*13+again(cell.y,m)*5+turn),vec2i(997),67.);
+        // Wrap the leaf number around the stem so atan2 has no seam.
+        let blade=again(i32(floor(wave)),i32(points));
+        let own=dice(vec2i(blade,again(cell.x,m)*13+again(cell.y,m)*5+turn),vec2i(997),67.);
         let reach=select(.62,.86,turn==1)+.14*own.x;
-        let off=abs(fract(wave)-.5+.16*(own.y-.5))*TAU/points*e;
         let u=e/reach;
-        let half=.1*pow(max(0.,u),.4)*(1.-u);
-        if(u>1.||off>half){continue;}
-        let rib=1.-.3*smoothstep(.35,0.,off/half);
-        let rise=select(.86-.34*u*u,.66-.42*u*u,turn==1);
-        let h=(rise*(.86+.14*rib)-.1*off/half)*(1.-.24*f32(layer))*(.84+.16*r.z);
-        if(h>best.x){best=vec2f(h,sat1(.2+.55*u*u+.5*smoothstep(.22,0.,e)+.3*(r.y-.5)));}
+        let bend=(own.y-.5)*.28*u*u;
+        let off=(fract(wave)-.5+bend)*TAU/points*e;
+        let half=.154*(.18+.82*sqrt(u))*(1.-u);
+        if(half<=abs(off)){continue;}
+        // Pale midrib, folded sides and a tapered end above the older whorl.
+        let side=off/half;
+        let rib=1.-smoothstep(.04,.27,abs(side));
+        let rise=select(.84-.27*u*u,.64-.39*u*u,turn==1);
+        let h=(rise+.04*rib-.085*abs(side)+.035*side)*(.8+.2*r.z)*(1.-.22*f32(layer));
+        let green=.2+.35*u+.27*rib+.13*side+.22*own.z+.13*f32(1-turn);
+        if(h>best.x){best=vec2f(h,sat1(green));}
       }
     }}
   }
