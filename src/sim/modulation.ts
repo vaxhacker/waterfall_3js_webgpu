@@ -2,15 +2,13 @@ import { playOctopus } from './octopus'
 import { modulationClocks as internal } from './setting-options'
 import { controlOwner } from './control-owner'
 export { sameControls, carryFeedback } from './control-owner'
-import { grainSource, type GrainScore } from './grain-score'
-import { drumVelocityKeys } from './break-score'
+import { feedsBack, listensTo, routesFor, type MasterGroup, type RoutePlan } from './route-plan'
 import { bindWorks } from './headworks'
 import { worksRunning } from './headworks-design'
 import { slideHolds } from './rock-slide'
 import { weatherActive } from './forecast-cycle'
-import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
 import { logarithmicDial } from './dials'
-import { macros, routedMacros, writeMaster } from './macros'
+import { routedMacros, writeMaster } from './macros'
 import type { Simulation } from './dynamics'
 import { holdInput, type Held } from './drivers'
 import { hasMixture } from './liquid-mix'
@@ -173,7 +171,7 @@ function apply(
   input: ChainSignal,
   t: number,
   tick: number | undefined,
-  linked?: Set<Parameter>,
+  linked?: ReadonlySet<Parameter>,
   score = base,
 ) {
   let beforePicture: number | undefined
@@ -214,166 +212,6 @@ function apply(
     out[key] = combined(key, source, mapped, weight, delta)
   }
   return beforePicture
-}
-
-// A mapping back into the score reads the written pattern, avoiding a
-// cycle. Ordinary followers hear the played accents and grain windows.
-const grainInputs = [
-  'audioTempo', 'audioPitch', 'audioGrainSize', 'audioGrainHistory', 'audioGrainLive',
-  'audioGrainRise', 'audioGrainHold', 'audioGrainFigure', 'audioGrainStride', 'audioGrainRoll',
-] satisfies (keyof GrainScore)[]
-const scoreInputs = new Set<Parameter>([
-  ...grainInputs, 'audioSwing', 'audioBreaks', 'audioBreakPattern', 'audioBreakShift', 'audioBreakSeed', 'audioBreakGhost',
-  'audioBreakKick', 'audioBreakSnare', 'audioBreakHats', 'audioBreakFall', ...drumVelocityKeys,
-])
-
-// The scores share the audio clock. Neither can supply a new tempo to
-// itself in the same sample. A one-way connection between their other
-// controls can follow the played score, including an upstream arm.
-const grain = 1, drums = 2
-const grainControls = new Set<Parameter>(grainInputs)
-const family = (key: Parameter) => key === 'audioTempo' ? grain | drums
-  : grainControls.has(key) ? grain : scoreInputs.has(key) ? drums : 0
-function listensTo(base: Settings, key: Parameter) {
-  const lane = base.chainLanes[key]
-  if (!lane || !(base.routes[key]! & 16) || !scoreSource(lane)) return 0
-  return grainSource(lane) ? grain : drums
-}
-const crossing = (from: number, into: number) => into && !(from & into) ? from : 0
-
-interface MasterRoute {
-  key: MacroKey
-  targets: MacroTarget[]
-}
-
-function masters() {
-  return { keys: [] as MacroKey[], routes: [] as MasterRoute[] }
-}
-
-// Ordinary LFO-only scenes share these empty groups. Only a plan with
-// routed macros or connected arms gets writable groups of its own.
-const noMasters = masters()
-const noLinks = new Set<Parameter>()
-
-interface Arms {
-  writtenInput: boolean
-  writtenDriver: boolean
-  input: Parameter[]
-  score: Parameter[]
-  figure: MacroTarget[]
-  controls: MacroTarget[]
-}
-
-// A cycle in either score reads the written controls as before. With
-// exactly one upstream score, defer its followers until that score has
-// settled. Keep the order master → arm → direct route on a shared target.
-function sequenceScores(base: Settings, upstream: number, early: ReturnType<typeof masters>,
-  score: Parameter[], arms: Arms | undefined, clocks: ReturnType<typeof masters>) {
-  const afterArms = !!arms?.figure.some(t => family(t.key) & upstream)
-  const late = masters()
-  const pending = new Set<Parameter>()
-  for (const route of early.routes) {
-    const { key, targets } = route
-    if (listensTo(base, key) !== upstream || clocks.keys.includes(key) ||
-      targets.some(t => family(t.key) & upstream || (afterArms && t.key === base.octopus.source))) continue
-    late.keys.push(key)
-    late.routes.push(route)
-    for (const t of targets) pending.add(t.key)
-  }
-  if (late.keys.length) {
-    early.keys = early.keys.filter(key => !late.keys.includes(key))
-    early.routes = early.routes.filter(route => !late.keys.includes(route.key))
-  }
-  const written: Parameter[] = [], played: Parameter[] = [], armReads: Parameter[] = []
-  const take = (keys: Parameter[], reads: Parameter[], deferChildren = true) => {
-    for (let i = keys.length - 1; i >= 0; i--) {
-      const key = keys[i]!
-      if (crossing(listensTo(base, key), family(key)) === upstream) reads.push(key)
-      else if (deferChildren && pending.has(key)) written.push(key)
-      else continue
-      keys.splice(i, 1)
-    }
-  }
-  take(score, played)
-  let figure: MacroTarget[] = []
-  if (arms) {
-    // Only an arm downstream of a deferred fader needs to wait for it.
-    if (afterArms && pending.size) {
-      figure = arms.figure.filter(t => pending.has(t.key))
-      arms.figure = arms.figure.filter(t => !pending.has(t.key))
-    }
-    take(arms.score, afterArms ? played : armReads, afterArms)
-  }
-  return { afterArms, late, written, played, figure, armReads }
-}
-
-function routesFor(base: Settings, keys: Parameter[]) {
-  const { source, targets } = base.octopus
-  const routed = keys.some(isMacro) ? routedMacros(base) : undefined
-  const linked = routed || targets.length ? new Set<Parameter>() : noLinks
-  const feedback: Parameter[] = [], score: Parameter[] = [], direct: Parameter[] = []
-  const arms: Arms | undefined = targets.length ? {
-    input: [], score: [], figure: [], controls: [], writtenInput: false, writtenDriver: false,
-  } : undefined
-  if (arms) for (const target of targets) {
-    linked.add(target.key)
-    if (scoreInputs.has(target.key)) arms.figure.push(target)
-    else arms.controls.push(target)
-  }
-  const clocks = routed ? masters() : noMasters, early = routed ? masters() : noMasters
-  const driver = routed && arms ? masters() : noMasters, followers = routed ? masters() : noMasters
-  let timed = false, timedClock = false, upstream = 0, feedsInput = 0
-  for (const key of keys) {
-    const lane = listensTo(base, key)
-    const follows = !!lane
-    if (lane && arms && key === source) feedsInput |= lane
-    timed ||= follows
-    if (routed && isMacro(key)) {
-      // A saved route can outlive an optional fader on another A/B deck.
-      const fields = routed[macroKeys.indexOf(key)]?.targets ?? []
-      for (const field of fields) linked.add(field.key)
-      const clock = fields.filter(t => internal.has(t.key))
-      if (clock.length) {
-        timedClock ||= follows
-        clocks.keys.push(key)
-        clocks.routes.push({ key, targets: clock })
-      }
-      if (lane && !clock.length) for (const target of fields) {
-        upstream |= crossing(lane, family(target.key))
-        if (arms && target.key === source) feedsInput |= lane
-      }
-      const group = !follows || clock.length || fields.some(t => scoreInputs.has(t.key)) ? early
-        : arms && fields.some(t => t.key === source) ? driver : followers
-      group.keys.push(key)
-      group.routes.push({ key, targets: fields.filter(t => !internal.has(t.key)) })
-    } else if (internal.has(key)) {
-      timedClock ||= follows
-      feedback.push(key)
-    } else if (scoreInputs.has(key)) {
-      if (lane) upstream |= crossing(lane, family(key))
-      const group = arms && arms.figure.some(t => t.key === key) ? arms.score : score
-      group.push(key)
-    } else if (arms && key === source) arms.input.push(key)
-    else direct.push(key)
-  }
-  if (upstream && arms) {
-    // A score can reach the other one directly and come back through
-    // an arm. Only its return path must read the written score. The
-    // input and the one macro driving it can listen to different lanes.
-    const back = arms.figure.reduce((mask, t) => mask | family(t.key), 0) & upstream
-    const reverse = (back & grain ? drums : 0) | (back & drums ? grain : 0)
-    const returns = (key: Parameter) => !!(listensTo(base, key) & reverse)
-    arms.writtenInput = arms.input.some(returns)
-    arms.writtenDriver = driver.keys.some(returns)
-    upstream |= (feedsInput | family(source)) & reverse
-  }
-  const cross = upstream && upstream !== (grain | drums) ? sequenceScores(base, upstream, early, score, arms, clocks) : undefined
-  return { timed, timedClock, feedback, clocks, early, driver, followers, score, direct, linked, arms, cross }
-}
-
-function feedsBack(base: Settings, key: string) {
-  if (internal.has(key)) return true
-  return isMacro(key) && !!macros(base)[macroKeys.indexOf(key)]?.targets.some((t) => internal.has(t.key))
 }
 
 // All feedback paths read the same previous sample. A fixed control clock makes
@@ -439,7 +277,7 @@ function scoreTime(base: Settings, input: ChainSignal, end: number): ScoreTime {
 }
 
 function sample(
-  base: Settings, t: number, plan: ReturnType<typeof routesFor>, input: ChainSignal = 0,
+  base: Settings, t: number, plan: RoutePlan, input: ChainSignal = 0,
   out = copySettings(base), pace = running, clockOnly = false, transport?: ScoreTime,
 ) {
   const held = typeof input === 'number' ? undefined : input.held?.(base)
@@ -457,7 +295,7 @@ function sample(
   const timed = clockOnly ? plan.timedClock : plan.timed
   const at = transport === undefined && timed ? scoreTime(base, input, t) : transport
   const step = at?.(t)
-  const run = (group: ReturnType<typeof masters>, signals: number[], time: number, tick: number | undefined, scene = base) => {
+  const run = (group: MasterGroup, signals: number[], time: number, tick: number | undefined, scene = base) => {
     if (!group.keys.length) return
     apply(base, out, group.keys, signals, input, time, tick, undefined, scene)
     keepHeld()
@@ -523,7 +361,7 @@ function sample(
   let beforePicture: number | undefined
   const followScore = cross && (() => {
     run(cross.late, signals, t, step, out)
-    if (cross.figure.length) playOctopus(base, out, linked, cross.figure, beforePicture)
+    if (cross.figure.length) playOctopus(base, out, cross.figure, beforePicture)
     if (cross.written.length) apply(base, out, cross.written, signals, input, t, step, linked)
     if (cross.played.length) apply(base, out, cross.played, signals, input, t, step, linked, out)
     keepHeld()
@@ -536,14 +374,14 @@ function sample(
     if (arms.input.length) beforePicture = apply(base, out, arms.input, signals, input, t, step, linked, arms.writtenInput ? base : out)
     keepHeld()
     beforePicture = holdInput(out, base, held?.get(source), beforePicture)
-    playOctopus(base, out, linked, arms.figure, beforePicture)
+    playOctopus(base, out, arms.figure, beforePicture)
     if (arms.score.length) apply(base, out, arms.score, signals, input, t, step, linked)
     if (cross?.armReads.length) apply(base, out, cross.armReads, signals, input, t, step, linked, out)
     keepHeld()
     if (cross?.afterArms) followScore?.()
   }
   run(followers, signals, t, step, out)
-  if (arms) playOctopus(base, out, linked, arms.controls, beforePicture)
+  if (arms) playOctopus(base, out, arms.controls, beforePicture)
   apply(base, out, direct, signals, input, t, step, linked, out)
   keepHeld()
   if (slideHolds('lip', base)) out.lip = base.lip
@@ -645,7 +483,7 @@ export function advanceLive(
   let frame: Settings | undefined
   // Share only within this advance. The next edit or deck can replace
   // any route, score lane, automatic macro bank or arm.
-  let plan: ReturnType<typeof routesFor> | undefined
+  let plan: RoutePlan | undefined
   // The rendered preview samples the live audio clock at the end of the
   // frame. Reconstruct the earlier score positions, including interval
   // zero. Read once even when the sound clock is currently unavailable.

@@ -207,6 +207,12 @@ export type DrumLane = (typeof drumLanes)[number]['id']
 export const drumVoices = [0, 1, 2] as const
 export type DrumVoice = (typeof drumVoices)[number]
 const trims = ['audioBreakKick', 'audioBreakSnare', 'audioBreakHats'] as const
+/** Sample timing and accent controls before followers read the kit. */
+export const drumSignalFields = [
+  'audioTempo', 'audioSwing', 'audioBreaks', 'audioBreakPattern', 'audioBreakShift', 'audioBreakSeed',
+  'audioBreakGhost', 'audioBreakFall', ...trims, ...drumVelocityKeys,
+] satisfies (keyof Drums)[]
+
 const first = drumLanes[0].id
 export const drumScore = (s: Drums) => drumScores[Math.round(s.audioBreakPattern)] ?? drumScores[0]
 const position = (s: Drums, step: number) => (step - Math.round(s.audioBreakShift) + 32) % 32

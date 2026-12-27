@@ -114,7 +114,6 @@ export function pictureBlocked(s: Settings, key: Parameter) {
 export function playOctopus(
   base: Settings,
   frame: Settings,
-  linked: Set<Parameter>,
   targets: readonly MacroTarget[] = base.octopus.targets,
   beforePicture?: number,
 ) {
@@ -127,6 +126,5 @@ export function playOctopus(
     const value = pictureBlocked(base, target.key) ? safe : at
     if (value === from) continue
     frame[target.key] = targetValue(relativeTo(target, from, base[target.key]), value, false)
-    linked.add(target.key)
   }
 }
