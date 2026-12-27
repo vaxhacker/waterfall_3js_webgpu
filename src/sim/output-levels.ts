@@ -46,9 +46,6 @@ export class OutputLevels {
   listen(level: number, uneven = false) {
     if (this.local === level && !(uneven && this.reference !== undefined)) return
     this.local = level
-    this.followScene()
-  }
-  followScene() {
     const releasing = this.reference !== undefined
     this.reference = undefined
     if (this.split || releasing) this.apply(false, false, releasing)

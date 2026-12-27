@@ -344,6 +344,8 @@ test('the master drives the final outputs without another picture or a deck rest
   assert.deepEqual(gains(), [.5, .5])
   audio.setMaster(0)
   assert.deepEqual(gains(), [0, 0])
+  audio.setMaster(0, 40)
+  assert.deepEqual(gains(), [0, 0], 'restoring B must not unmute A before the mixer updates')
   audio.setMaster(15)
   assert.deepEqual(gains(), [.25, .25])
   assert.equal(mixer.readStep(), clock)
