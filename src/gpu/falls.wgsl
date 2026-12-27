@@ -1053,6 +1053,14 @@ fn sheetStreak(lip:f32,front:f32,swirl:f32,age:f32,water:f32)->f32{
   let packet=.5+.78*(front-.5)+.52*(swirl-.5);
   return smoothstep(.25,.61,mix(lip,packet,travel));
 }
+// At small gaps the two sides exchange spray. A moving patch of foam
+// spans most of a slit, with occasional glimpses of the rock behind it.
+// Keep the brink and the wider gaps between separate jets.
+fn ribbonSpray(cover:f32,gap:f32,age:f32,parcel:f32,water:f32)->f32{
+  let near=1.-smoothstep(.12,.18,gap);
+  let drift=smoothstep(.11,.43,age)*smoothstep(.18,.53,parcel);
+  return mix(cover,1.,.95*near*drift*water);
+}
 fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:f32,threads:bool,
   waterPixel:f32,footprint:f32,cordPixel:f32,silverPixel:f32,airPixel:f32,neonPixel:vec2f)->FallsBody {
   if(g.ice.x>.999){discard;}
@@ -1239,7 +1247,12 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
     }
     if(realFalls&&shaped){strand+=realCut(water,form)*surgeCut()/g.jetSection.x;}
     ribbonPixel=neonPixel.x*airy;
-    let ribbons=ribbonCoverage(strand,t,vec3f(front,swirl,strands));
+    var ribbons=ribbonCoverage(strand,t,vec3f(front,swirl,strands));
+    // Leave Victoria's fixed slots, stained water and open columns alone.
+    if(photoWater&&g.fallRibbons.y>0.&&g.fallRibbons.y<.18&&g.fallSite.y==0.&&!stained()){
+      let parcel=.49*front+.33*swirl+.18*strands;
+      ribbons=ribbonSpray(ribbons,g.fallRibbons.y,t,parcel,waterPart*(1.-ice)*(1.-g.realClump.x));
+    }
     alpha*=ribbons;
     if(surgeKinds){parted=ribbons;}
   }
