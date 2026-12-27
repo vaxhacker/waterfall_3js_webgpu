@@ -1181,7 +1181,7 @@ npm run test:browser
 
 Run tests directly from the project root. The test commands start their workers immediately and honor the worker count and the CPU affinity inherited from the shell. Use a separate checkout for each concurrent build so its output and browser captures stay independent.
 
-Before long checks, run `npm run catalog -- --check` and `node --test --test-concurrency=1 tests/pictures.test.mjs` on the candidate. The second check reads the gallery, recomputes drawing signatures and checks the shipped file hashes. A renderer change can invalidate every signature even when the scene settings stayed the same. If pictures need refreshing, run `npm run pictures` through the release lane, inspect the image changes and commit the result before starting full verification. The complete suite still checks the gallery.
+Before long checks, run `npm run catalog -- --check` and `node --test --test-concurrency=1 tests/pictures.test.mjs` on the candidate. The second check reads the gallery, recomputes drawing signatures and checks the shipped file hashes. A renderer change can invalidate every signature even when the scene settings stayed the same. If pictures need refreshing, run `npm run pictures` in the candidate checkout, inspect the image changes and commit the result before starting full verification. The complete suite still checks the gallery.
 
 Run the complete CPU suite with `npm test`. Keep the candidate fixed, give CPU checks and the renderer separate cores, and leave timing-sensitive browser checks alone on their assigned cores. Run focused checks for feature branches. To investigate an individual group, the entry points remain `tests/studio-suites.mjs`, `tests/world-suites.mjs` and `tests/simulation.test.mjs`.
 
