@@ -163,6 +163,14 @@ export class SceneGesture implements ReactiveController {
     retireWhenHidden(target, signal, retire)
   }
 
+  /** A playing tour can carry a pressed range onto the next cue. Leave
+   * other pointers, key repeats and the guards on retired inputs alone. */
+  follow(pointer: number, visit: object) {
+    const gesture = this.active.get(pointer)
+    if (gesture) gesture.owner = visit
+    return !!gesture
+  }
+
   /** Lit can reuse the same range for a different parameter in this visit. */
   retire() {
     for (const gesture of this.keys.values()) gesture.stop()

@@ -107,6 +107,7 @@ export class FlowSlider extends ParameterRoutes {
     // slider outside an editor needs the older route and value heuristic.
     const away = changed.has('value') && Math.abs(this.value - (this.hand.value ?? this.value)) > controls[this.param][3] / 2
     const other = changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes
+    if (!changed.has('param') && changed.has('scene') && this.scene && this.hand.follows(this.scene)) return
     if (changed.has('scene') || changed.has('param') || (!this.scene && away && (other || onlyMovesWithScene(this.param)))) {
       this.gestures.retire()
       this.hand.reset()

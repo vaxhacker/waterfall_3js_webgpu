@@ -26,6 +26,8 @@ export type Driver = (typeof drivers)[number]
 /** A hand releases when it has no value. A move can be away for part of a frame. */
 export interface Hold {
   readonly signal?: AbortSignal | undefined
+  /** Only the same active press may follow the playing tour. */
+  carry?(visit: object): void
   /** A glide can return with its original scene before the next animation frame. */
   readonly pending?: boolean
   readonly value: number | undefined
@@ -130,8 +132,10 @@ export class Drivers {
   /** A slider pressed before a cue change still belongs to the playing
    * scene when the tour ends. An unrelated A/B hand stays on its own deck. */
   carryHands(from: object, to: object) {
-    for (const entry of this.holds.values()) {
-      if (entry.by === 'hand' && entry.visit === from) entry.visit = to
+    for (const [hold, entry] of this.holds) {
+      if (entry.by !== 'hand' || entry.visit !== from) continue
+      entry.visit = to
+      hold.carry?.(to)
     }
   }
   /** A single tour can span visits. An A/B mix instead has two

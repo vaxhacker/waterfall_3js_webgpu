@@ -31,6 +31,13 @@ export class HeldValue implements ReactiveController {
   moved = false
   private watching: AbortController | undefined
   private pointer: number | undefined
+  private carried: object | undefined
+  carry(visit: object) {
+    if (this.pointer !== undefined) this.carried = visit
+  }
+  pointerFor(visit: object) {
+    return this.carried === visit ? this.pointer : undefined
+  }
   private readonly keys = new Set<string>()
   /** Observers can release their indicators even when a cached editor
    * disconnects before the end event could bubble out of its root. */
@@ -126,6 +133,7 @@ export class HeldValue implements ReactiveController {
     const watching = this.watching
     this.watching = undefined
     this.pointer = undefined
+    this.carried = undefined
     this.keys.clear()
     if (this.value === undefined) return
     this.value = undefined

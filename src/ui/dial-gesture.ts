@@ -27,6 +27,10 @@ export class DialGesture {
   }
 
   get value() { return this.hand.value }
+  follows(visit: object) {
+    const pointer = this.hand.pointerFor(visit)
+    return pointer !== undefined && this.gestures.follow(pointer, visit)
+  }
   move(value: number) { this.hand.move(value) }
   readonly end = (event?: Event) => {
     if (event?.type === 'lostpointercapture' && !this.hand.owns((event as PointerEvent).pointerId)) return
@@ -48,7 +52,8 @@ export class DialGesture {
     }
     const release = rotary === undefined ? undefined : (up: PointerEvent) => {
       // A cut or reassignment can already be pending Lit's next update.
-      if (scene === this.host.scene && key === this.field()) this.drag?.move(up)
+      const visit = this.host.scene
+      if (key === this.field() && (scene === visit || (visit && this.hand.pointerFor(visit) === up.pointerId))) this.drag?.move(up)
     }
     if (!this.hand.press(event, value, release)) return
     const signal = this.hand.signal
