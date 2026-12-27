@@ -306,6 +306,7 @@ async function checkScreens(page, book, key, heading) {
 async function checkModels(page, book, open) {
   await key(book, 'Diagrams').click()
   assert.equal(await book.locator('diagrams-page picture-key').count(), Object.keys(models).length)
+  await scrollDiagrams(page, book)
   for (const [tag, id] of Object.entries(models)) {
     await open(id)
     const model = book.locator(tag)
@@ -510,6 +511,24 @@ async function checkRest(page, book, open) {
   }
 }
 
+// The list used to grow beyond the book. Counting keys alone misses this.
+async function scrollDiagrams(page, book) {
+  const frame = book.locator('diagrams-page page-frame')
+  const last = frame.getByRole('button').last()
+  const { width, height } = page.viewportSize()
+  await page.mouse.move(width / 2, height / 2)
+  await page.mouse.wheel(0, 5000)
+  await page.waitForFunction(el => el.place > 0 && el.shadowRoot.querySelector('.page').scrollHeight - el.clientHeight - el.place < 2,
+    await frame.elementHandle())
+  const at = await frame.evaluate(el => el.place)
+  const box = await last.boundingBox()
+  assert.ok(box.y >= 0 && box.y + box.height <= height, 'last diagram fits inside the book')
+  await last.click()
+  await book.locator('haze-model').waitFor()
+  await key(book, 'Back').click()
+  await page.waitForFunction(([el, top]) => Math.abs(el.place - top) < 2, [await frame.elementHandle(), at])
+}
+
 /** Each screen on the smallest phone: nothing sticks out sideways. */
 async function checkPhone(page, book, open) {
   await page.setViewportSize({ width: 320, height: 568 })
@@ -553,6 +572,7 @@ async function checkPhone(page, book, open) {
     await key(book, name).click()
     await fits(name)
   }
+  await scrollDiagrams(page, book)
   for (const id of ['kaieteur', ...Object.values(models)]) {
     await open(id)
     await fits(id)
