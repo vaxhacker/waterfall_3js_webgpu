@@ -1729,7 +1729,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             analyser.getFloatTimeDomainData(samples)
             wallLevels[key] = wallPeak
             levels[key] = Math.max(...samples.map(Math.abs))
-            // Keep wall-clock assertions strict. Record how much of the
+            // Record the wall time and how much of the
             // fade the device could actually render during the wait.
             if (['muted solo', 'paused', 'muted'].includes(key)) {
               silenceClocks[key] = {

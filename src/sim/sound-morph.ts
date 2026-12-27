@@ -584,10 +584,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       const playing = going ? (first ?? second)?.settings ?? (going.late ? going.to : going.from) : design
       this.levels.listen(Math.min(playing.audioLevel, ceiling))
     }
-    const drive = this.levels.bus
-    const driven = atDrive(design, drive)
-    const loudness = deckLoudness(driven, flow, distance, drive ?? ceiling) / 0.77
-    this.fade.master.updateMaster(driven, this.route.shared, toShared, area, loudness)
+    // The effects see the level at their input, before listener attenuation.
+    const bus = atDrive(design, this.levels.bus)
+    const loudness = deckLoudness(bus, flow, distance, this.levels.bus ?? ceiling) / 0.77
+    this.fade.master.updateMaster(bus, this.route.shared, toShared, area, loudness)
     this.fade.limiter.update(design)
     if (going?.brief) {
       this.handOver(going, first ?? second, distance, time)

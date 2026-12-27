@@ -17,7 +17,7 @@ export class GateDevice extends MeteredInsert<GateKey> {
   protected get unit() { return this.audio?.gate?.(this.track) }
   protected override get active() {
     const s = this.settings, k = this.keys
-    return !!this.running && gateWorks(s[k.audioGateBypass], s[k.audioGateFloor]) && !!s.audioLevel
+    return !!this.running && gateWorks(s[k.audioGateBypass], s[k.audioGateFloor]) && !!this.outputs.destination
   }
   private readonly sampleGate = () => {
     const reading = this.sample()
