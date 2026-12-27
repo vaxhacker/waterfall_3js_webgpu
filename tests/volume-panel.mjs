@@ -80,7 +80,7 @@ export async function checkVolumePlayback(fixture, page, mode) {
     const { lab } = el, { audio } = lab
     const ctx = audio.output.context, start = ctx.currentTime
     let rings = 0, falls = 0, master = 0
-    const deadline = performance.now() + 5000
+    const wall = performance.now(), before = audio.timing?.underruns
     do {
       audio.update(17, 1, lab.sim.paused, lab.settings, ctx.currentTime, undefined, lab.crossfader)
       if (ctx.currentTime > start + .45) {
@@ -88,7 +88,14 @@ export async function checkVolumePlayback(fixture, page, mode) {
         falls = Math.max(falls, ...audio.meterLevels('Falls', 'Source'))
         master = Math.max(master, ...audio.meterLevels('Master'))
       }
-      if (performance.now() > deadline) throw Error('Playback clock stopped')
+      if (performance.now() - wall > 5000) {
+        // Distinguish a stopped clock from slow output or a busy tab.
+        const after = audio.timing?.underruns
+        throw Error(`Playback sampling timed out ${JSON.stringify({
+          state: ctx.state, wallMs: Math.round(performance.now() - wall), audioMs: Math.round((ctx.currentTime - start) * 1000),
+          underruns: before === undefined || after === undefined ? null : after - before, volume: el.editable.audioLevel,
+        })}`)
+      }
       await new Promise(resolve => setTimeout(resolve, 20))
     } while (ctx.currentTime < start + 1.2)
     return { rings, falls, master, step: audio.readStep(), volume: el.editable.audioLevel,
@@ -210,6 +217,8 @@ export async function checkStreamInstruments(fixture) {
         const preview = await play({ active: false, streamLevel: 45, speakersMuted: false })
         const live = await play({ active: true })
         const label = panel.shadowRoot.textContent.includes('Stream only')
+        const videoOnly = await play({ sound: false })
+        const linked = await play({ sound: true, streamLevel: undefined })
         const silent = await play({ streamLevel: 0 })
         panel.settings = { ...panel.settings, audioLevel: 60 }
         const localOff = await play({ speakersMuted: true })
@@ -219,7 +228,15 @@ export async function checkStreamInstruments(fixture) {
         panel.settings = { ...panel.settings, [mute]: 0 }
         panel.running = false
         const paused = await play({})
-        reports.push({ bus, preview, live, label, silent, localOff, remote, blocked, paused })
+        panel.running = true
+        const resumed = await play({})
+        // A cached window can miss changes while away.
+        panel.remove()
+        air.streamLevel = 0
+        document.body.append(panel)
+        const reopened = await play({})
+        reports.push({ bus, preview, live, label, videoOnly, linked, silent, localOff, remote, blocked,
+          paused, resumed, reopened })
       } finally {
         panel.remove()
       }
@@ -228,12 +245,20 @@ export async function checkStreamInstruments(fixture) {
   })
   for (const { bus, ...r } of reports) {
     if (bus === 'Rings') {
+      assert.equal(r.preview, 'Master volume at zero')
       assert.equal(r.live, 'Stream only')
+      assert.equal(r.videoOnly, 'Master volume at zero')
+      assert.equal(r.linked, 'Master volume at zero')
+      assert.equal(r.silent, 'Master volume at zero')
+      assert.equal(r.localOff, 'Outputs muted')
       assert.equal(r.remote, 'Stream only')
       assert.equal(r.blocked, 'Rings muted')
       assert.equal(r.paused, 'Audio off or paused')
+      assert.equal(r.resumed, 'Stream only')
+      assert.equal(r.reopened, 'Outputs muted')
     } else assert.deepEqual(r, {
-      preview: 0, live: 1, label: true, silent: 0, localOff: 0, remote: 1, blocked: 0, paused: 0,
+      preview: 0, live: 1, label: true, videoOnly: 0, linked: 0, silent: 0, localOff: 0, remote: 1,
+      blocked: 0, paused: 0, resumed: 1, reopened: 0,
     }, bus)
   }
 }
