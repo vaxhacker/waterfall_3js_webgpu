@@ -6,7 +6,7 @@
 
 - In Explorer, open My folders and choose New folder. Name it, then use Add settings to put Flow rate, Mist density and Crosswind together. You can give each shortcut a short name and add instructions.
 - Use Copy to scene to include a folder in a scene file, photo or full link. Choose a starting folder for the next person who opens it. Your personal folders and keyboard assignments stay on this device.
-- Recent remembers the last 20 controls you adjusted. To find out why a setting is inactive, try searching for Rain intensity in clear weather. Choose Show Weather to reach the control that turns the rain on.
+- Recent remembers the last 20 controls you adjusted.
 - In Upstream River, drag the water sideways to bend the channel. Pull either bank to change its width. The current and cutaway follow your hand.
 - Watch the water below the lip in The Sunken Forum and Bamboo Downpour. Streaks in illustrated falls travel with the water. Seven scenes have smaller gaps in the sheet. Existing edited links keep their original gaps.
 - Close the water supply and the mist clears from the top down. Stretched foam keeps its fine bubbles, and the lake is smoother just downwind of a bank.
