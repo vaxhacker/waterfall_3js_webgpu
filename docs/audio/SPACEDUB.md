@@ -4,7 +4,11 @@ Choose **Mixer → Add effect** on a source, either return or Master. The two ef
 
 Open **Emulation**, **Vintage emulation**, **Playback heads** or **Voicing** to see a diagram for each option. Hover or use arrow keys to compare them without changing the audio. Enter or a tap applies the choice to this strip. Escape closes the list.
 
+[See the inserts in both orders and compare the desktop, narrow and touch controls.](../reviews/spacedub/README.md)
+
 ## SPACEDUB
+
+[![The four paths of Deep Space 1968 on the SPACEDUB pad](../reviews/spacedub/dub-deep.webp)](../reviews/spacedub/dub-deep.webp)
 
 Start on a percussion or voice strip with Mix around 30%. Select a program or pick an **Emulation** and edit it. The emulation menu preserves the settings of the other section. The two spatial modes share the same chamber controls. Presets preserve Mix, bypass and Input cut.
 
@@ -48,6 +52,8 @@ The **Playback heads** menu compares the twelve routings at 50% feedback. The pa
 The settings follow the [Roland mode table and head spacing](https://cdn.roland.com/assets/media/pdf/RE-20_OM.pdf#page=18). In Spring only the vertical pad axis controls Spring. The Space Echo deck rolls off the top, Dub desk leaves more treble and Worn tape sums the tape input to mono, with stronger wow and saturation. Crossfeed only recirculates the tape. The parallel spring has its own decay and stereo path.
 
 ## Comb filter
+
+[![Minor rain on the six-voice Comb filter](../reviews/spacedub/comb-minor.webp)](../reviews/spacedub/comb-minor.webp)
 
 Pick **Comb filter** separately. Try **Tin roof** on Steel pan or **Minor rain** on Falls. Drag left and right to play MIDI pitches, up and down to change signed feedback. A negative value shifts the peaks to odd multiples of half the tuned frequency. Damping absorbs treble and Spread detunes the two sides in cents. Single uses one note. Open fifths, Minor ninth and Steel cluster excite six pitches in parallel. At 100% Mix the first sound is the delayed tap.
 
