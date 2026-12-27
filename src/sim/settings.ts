@@ -95,7 +95,7 @@ import { chainDefaults, chainControls } from './sidechain-design'
 import type { DrumLane } from './break-score'
 import type { GrainLane } from './grain-score'
 import type { SceneLane } from './scene-signals'
-import { insertDefaults, insertControls } from './insert-design'
+import { insertDefaults, insertControls, isSpaceInsert, type SpaceInsertKey } from './insert-design'
 import { audioDefaults, audioControls } from './audio-design'
 import { effectDefaults, effectControls } from './zone-effects'
 import { gradeDefaults, gradeControls, type GradeSettings } from './zones'
@@ -154,17 +154,20 @@ import type { StoneColor, StoneShape } from './stone'
 // Keep the original field recorder and pool controls at their saved indices.
 const { audioNightGlass, audioNightBank, audioBreakKit, ...audio } = audioDefaults
 const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, ...dials } = audioControls
-// A new strip extends several generated tables. Keep the released positions
-// of every other dial and append the entire strip after the Monolith controls.
-function splitPipe<T extends object>(table: T) {
-  type Key = Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>
-  const original = {}, pipe = {}
-  for (const [key, value] of Object.entries(table))
-    Reflect.set(/^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original, key, value)
-  return [original as Omit<T, Key>, pipe as Pick<T, Key>] as const
+// Preserve the released 1.16 strip immediately after Monolith. Later
+// processors extend every strip, including this one, at the end of the file.
+function splitAudio<T extends object>(table: T) {
+  type Space = Extract<keyof T, SpaceInsertKey>
+  type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space>
+  const original = {}, pipe = {}, space = {}
+  for (const [key, value] of Object.entries(table)) {
+    const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
+    Reflect.set(group, key, value)
+  }
+  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>] as const
 }
-const [originalAudio, pipeDefaults] = splitPipe({ ...audio, ...insertDefaults })
-const [originalAudioControls, pipeControls] = splitPipe({ ...dials, ...insertControls })
+const [originalAudio, pipeDefaults, spaceDefaults] = splitAudio({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls, spaceControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // These dials extend older instruments. Append them after the last group
@@ -1087,6 +1090,7 @@ export const controls = {
   ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }, pipeControls),
   audioNightBank: bankControl,
   audioBreakKit: kitControl,
+  ...spaceControls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1304,6 +1308,7 @@ export const defaults: Settings = {
   ...orderedGroups('defaults', { resortReplace, audioNightGlass }, pipeDefaults),
   audioNightBank,
   audioBreakKit,
+  ...spaceDefaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

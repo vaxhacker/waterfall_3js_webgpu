@@ -54,6 +54,13 @@ export const insertDefaults = {} as InsertState
 export const insertAdvice = {} as Record<InsertKey, string>
 export const insertControls = {} as Record<InsertKey, Range>
 export const insertOwners = new Map<string, { id: TrackId; device: Processor; key: DeviceKey }>()
+// These controls arrived together after the original LEAKYPIPE strip.
+// The same set must be appended to control indices and omitted at default.
+export type SpaceInsertKey = `audioFx${TrackId}${LocalName<SpaceKey | 'audioHoleModel'>}`
+export function isSpaceInsert(key: string): key is SpaceInsertKey {
+  const owner = insertOwners.get(key)
+  return !!owner && (isSpace(owner.device) || owner.key === 'audioHoleModel')
+}
 export const isReturn = (id: TrackId): id is TapeReturn => id === 'TapeA' || id === 'TapeB'
 export function trackName(id: TrackId) {
   if (id === 'Master') return 'Master'

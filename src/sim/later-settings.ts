@@ -7,7 +7,7 @@ import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
 import { fieldMics } from './field-mic-design'
 import { floorDials } from './hard-floor'
-import { insertDefaults, insertOwners, type Processor } from './insert-design'
+import { insertDefaults, insertOwners, isSpaceInsert, type Processor } from './insert-design'
 import { mixerDefaults } from './mixer'
 import { sceneryDefaults } from './scenery'
 import { mood } from './mood-design'
@@ -36,9 +36,9 @@ export const depthDefaults = { bloomReach, sunRelief, contactShade, localContras
 // cleared only the room. New edits save their chosen landscape.
 export const fittedLandscape = { resortReplace: 0, hallCut: 1 }
 /** Effects that came after scenes were being shared, on every strip. */
-const laterEffects: readonly Processor[] = ['FUMAR0LE', 'AUDIOWARMER', 'Gate', ...colorNames, 'Converter', 'SPACEDUB', 'Comb']
+const laterEffects: readonly Processor[] = ['FUMAR0LE', 'AUDIOWARMER', 'Gate', ...colorNames, 'Converter']
 const effects = Object.fromEntries(Object.entries(insertDefaults)
-  .filter(([key]) => laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
+  .filter(([key]) => isSpaceInsert(key) || laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
 
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */

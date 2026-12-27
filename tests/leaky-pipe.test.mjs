@@ -10,18 +10,26 @@ const { outputFiles } = await build({
       export * from './src/sim/leaky-pipe-design'
       export { controls, defaults } from './src/sim/settings'
       export { laterDefaults } from './src/sim/later-settings'
+      export { channelIds, deviceKeys } from './src/sim/insert-design'
+      export { spaceDefaults } from './src/sim/space-design'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', minify: true,
 })
-const { createLeakyPipe, droplet, controls, defaults, laterDefaults, leakyPipePresets } =
+const { createLeakyPipe, droplet, controls, defaults, laterDefaults, leakyPipePresets, channelIds, deviceKeys, spaceDefaults } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('the silent valve and its whole strip come after the released settings', () => {
   assert.equal(defaults.audioLeakyPipe, 0)
+  const effects = [...channelIds, 'Master'].flatMap(id => {
+    const key = deviceKeys(id)
+    return ['audioHoleModel', ...Object.keys(spaceDefaults)].map(field => key[field])
+  })
+  const extra = new Set(effects)
+  assert.equal(extra.size, effects.length)
   for (const table of [controls, defaults]) {
     const keys = Object.keys(table)
-    const added = keys.filter(key => key.includes('LeakyPipe'))
+    const added = keys.filter(key => key.includes('LeakyPipe') && !extra.has(key))
     assert.ok(added.length > 6)
     // Preserve the earlier 1.16 control positions, including the Monolith.
     const start = keys.indexOf('slabRate') + 1
@@ -29,7 +37,14 @@ test('the silent valve and its whole strip come after the released settings', ()
     assert.ok(keys.indexOf('slabHeight') > keys.indexOf('audioNightGlass'))
     if (table === defaults) assert.ok(keys.indexOf('slabHeight') > keys.indexOf('waterwayEntry'))
     assert.deepEqual(keys.slice(start, start + added.length), added)
-    for (const key of added) assert.equal(laterDefaults[key], defaults[key], key)
+    const tape = keys.indexOf('audioNightBank')
+    assert.ok(tape >= start + added.length)
+    assert.deepEqual(keys.slice(tape, tape + 2), ['audioNightBank', 'audioBreakKit'])
+    assert.deepEqual(new Set(keys.slice(tape + 2, tape + 2 + effects.length)), extra)
+    for (const key of [...added, ...effects]) {
+      assert.ok(Object.hasOwn(defaults, key), key)
+      assert.equal(laterDefaults[key], defaults[key], key)
+    }
   }
 })
 
