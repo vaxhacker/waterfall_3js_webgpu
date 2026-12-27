@@ -4,7 +4,7 @@
 
 Open **Performance → Graphics**. On a desktop with ample GPU memory, select **Unrestricted**, turn on **Cinematic**, choose **Use Ultra** if offered, and leave the render scale at **Native**. Choose **Fractured slabs**, **4K**, **Dense waterfall** and **Light detail 100%**. Try **Water level** first. Let the scene settle for several seconds.
 
-For a lighting comparison, pause and vary **Light detail** between 0 and 100%. The **Compare** button changes the entire Cinematic setup, including the meshes. The two photorealistic looks use the new lighting in Physical view. Other looks keep their lighting.
+For a lighting comparison, pause and choose **Compare light**. Switch between 0% and your current value without changing the saved slider or the mesh budget. The **Compare** button changes the entire Cinematic setup, including the meshes. The two photorealistic looks use the new lighting in Physical view. Other looks keep their lighting.
 
 | Study | Look here | What to judge |
 | --- | --- | --- |
@@ -61,6 +61,60 @@ Settle the scene, then press **Shift+P**. Choose **Ultra**, **8K**, **Large**, *
 * The new contact shadows and reflected colour can change as nearby objects leave the frame. Look along a wet bank while panning.
 * The **In the spray** composition switches off the side jets. Turning them up in this close view can still show a dark strip where a jet crosses the pool.
 * Some overhangs have angular outlines. The rock relief is estimated from colour. Its shoreline taper uses the nominal water level, which can differ from the visible surface during a flood or tide.
+
+### Six views at two seconds
+
+Each pair uses the same camera, simulation time and Ultra geometry. Choose a picture to see the detail at 1536 × 864. Light detail is the only control changed between columns.
+
+| Camera | 0% | 100% |
+| --- | --- | --- |
+| Water level | ![Water level at 0%](cinematic/light/water-level-before.webp) | ![Water level at 100%](cinematic/light/water-level-after.webp) |
+| In the spray | ![In the spray at 0%](cinematic/light/in-the-spray-before.webp) | ![In the spray at 100%](cinematic/light/in-the-spray-after.webp) |
+| Copper dusk | ![Copper dusk at 0%](cinematic/light/copper-dusk-before.webp) | ![Copper dusk at 100%](cinematic/light/copper-dusk-after.webp) |
+| Split rock | ![Split rock at 0%](cinematic/light/split-rock-before.webp) | ![Split rock at 100%](cinematic/light/split-rock-after.webp) |
+| Fern canopy | ![Fern canopy at 0%](cinematic/light/fern-canopy-before.webp) | ![Fern canopy at 100%](cinematic/light/fern-canopy-after.webp) |
+| Falling silk | ![Falling silk at 0%](cinematic/light/falling-silk-before.webp) | ![Falling silk at 100%](cinematic/light/falling-silk-after.webp) |
+
+### Gallery and detail crops
+
+<details>
+<summary>Seven more matched gallery views, including the Retro control</summary>
+
+| Gallery scene | Earlier Cinematic | Light detail at 100% |
+| --- | --- | --- |
+| Ember Grotto | ![Ember Grotto before](cinematic/light/ember-before.webp) | ![Ember Grotto after](cinematic/light/ember-after.webp) |
+| Jade Monsoon | ![Jade Monsoon before](cinematic/light/jade-before.webp) | ![Jade Monsoon after](cinematic/light/jade-after.webp) |
+| Miners Falls | ![Miners Falls before](cinematic/light/miners-before.webp) | ![Miners Falls after](cinematic/light/miners-after.webp) |
+| Fernwater Falls | ![Fernwater Falls before](cinematic/light/fernwater-before.webp) | ![Fernwater Falls after](cinematic/light/fernwater-after.webp) |
+| Grand Canyon · The Lost Spillway | ![Grand Canyon · The Lost Spillway before](cinematic/light/canyon-before.webp) | ![Grand Canyon · The Lost Spillway after](cinematic/light/canyon-after.webp) |
+| Moss on the Spillway | ![Moss on the Spillway before](cinematic/light/spillway-before.webp) | ![Moss on the Spillway after](cinematic/light/spillway-after.webp) |
+| Emerald Falls · Retro | ![Emerald Falls · Retro before](cinematic/light/retro-before.webp) | ![Emerald Falls · Retro after](cinematic/light/retro-after.webp) |
+
+</details>
+
+<details>
+<summary>Three prints and four crops from Photo mode</summary>
+
+These previews were reduced from 7680 × 4320 to 1920 × 1080. The crops below them retain the original pixel scale.
+
+| Water level | In the spray | Copper dusk |
+| --- | --- | --- |
+| ![Low camera](cinematic/light/water-level-print.webp) | ![Foam and spray](cinematic/light/in-the-spray-print.webp) | ![Sunset](cinematic/light/copper-dusk-print.webp) |
+
+| Wet bank | Water threads |
+| --- | --- |
+| ![Leaves and wet stone](cinematic/light/bank.webp) | ![Falling sheet](cinematic/light/ribbons.webp) |
+| **Spray** | **Dusk reflection** |
+| ![Mist at impact](cinematic/light/impact.webp) | ![Reflected light](cinematic/light/reflection.webp) |
+
+</details>
+
+<details>
+<summary>Two seconds of Water level in motion</summary>
+
+![Water level during the first shot of the film](cinematic/light/water-level-motion.webp)
+
+</details>
 
 ### Repeat the matched views
 
