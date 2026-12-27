@@ -5,6 +5,7 @@ import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { metalCenter, metalDials, metalTones } from '../sim/metal-design'
 import { type MeterReader } from '../sim/mixer'
 import { controls, type Settings } from '../sim/settings'
+import { GestureAxis } from './gesture-axis'
 import { InstrumentPanel } from './instrument-panel'
 import { drawRibbon } from './metal-ribbon'
 import './stereo-meter'
@@ -36,7 +37,7 @@ const logo = html`<svg viewBox="0 0 190 38" aria-hidden="true">
 </svg>`
 
 type Dial = Exclude<keyof typeof metalDials.controls, 'audioMetalDepth'> | 'audioNoise'
-type Grip = { id: number, target: HTMLInputElement, start: number, value: number, y: number, travel: number }
+type Grip = { id: number, target: HTMLInputElement, axis: GestureAxis, value: number, y: number, travel: number }
 
 export class MetalStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -88,11 +89,13 @@ export class MetalStudio extends InstrumentPanel {
 
   private get authored() { return this.base ?? this.settings }
   private depth(value: number) {
+    const current = this.authored.audioMetalDepth
+    if (this.grip) value = this.grip.axis.move(value, current)
     this.manual.move('audioMetalDepth', value)
-    if (value !== this.authored.audioMetalDepth) this.tune({ audioMetalDepth: value })
+    if (value !== current) this.tune({ audioMetalDepth: value })
   }
   private begin(e: PointerEvent) {
-    if (this.grip || !e.isPrimary || e.button !== 0) return
+    if (this.grip || !e.isPrimary || e.button !== 0 || e.ctrlKey) return
     e.preventDefault()
     const target = e.currentTarget as HTMLInputElement
     target.focus({ preventScroll: true })
@@ -100,7 +103,7 @@ export class MetalStudio extends InstrumentPanel {
     const start = this.authored.audioMetalDepth
     const { height, bottom, right } = target.getBoundingClientRect()
     this.manual.begin(e, 'audioMetalDepth', start)
-    this.grip = { id: e.pointerId, target, start, value: start, y: e.clientY, travel: height }
+    this.grip = { id: e.pointerId, target, axis: new GestureAxis(start), value: start, y: e.clientY, travel: height }
     window.addEventListener('blur', this.release)
     // The scale accepts direct taps. A grab on the slider cap or on the
     // ribbon itself starts at the authored value to avoid a jump.
@@ -114,6 +117,12 @@ export class MetalStudio extends InstrumentPanel {
     const g = this.grip
     if (!g || g.id !== e.pointerId || !g.travel) return
     const delta = (g.y - e.clientY) * (high - low) / (g.travel * (e.shiftKey ? 8 : 1))
+    if (!delta) return
+    const current = this.authored.audioMetalDepth
+    if (!g.axis.tracks(current)) {
+      g.axis = new GestureAxis(current)
+      g.value = current
+    }
     g.y = e.clientY
     g.value = Math.min(high, Math.max(low, g.value + delta))
     this.depth(Math.round(g.value / step) * step)
@@ -130,7 +139,7 @@ export class MetalStudio extends InstrumentPanel {
     delete this.grip
     if (g.target.hasPointerCapture(g.id)) g.target.releasePointerCapture(g.id)
     window.removeEventListener('blur', this.release)
-    if (e?.type === 'pointercancel' || e instanceof KeyboardEvent) this.depth(g.start)
+    if (e?.type === 'pointercancel' || e instanceof KeyboardEvent) this.depth(g.axis.cancel(this.authored.audioMetalDepth))
   }
 
   private sweep() {

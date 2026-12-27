@@ -180,6 +180,29 @@ export async function checkDrone(page) {
     await suns.blur()
     await page.mouse.up()
     assert.deepEqual(await pair(), [20, 46])
+    // A second editor can take Detune while this hand keeps moving Drift.
+    // An identical scene reload instead retires the entire gesture.
+    for (const reload of [false, true]) {
+      await page.mouse.move(x(.75), y(.5))
+      await page.mouse.down()
+      await page.mouse.move(x(.92), y(.2))
+      const [spread, period] = await pair()
+      assert.ok(spread > 30 && period > 65)
+      if (reload) await host.evaluate(el => { el.scene = {} })
+      else await patch({ audioDetune: 7 })
+      const edits = await count()
+      await page.mouse.move(x(.92), y(.3))
+      if (!reload) {
+        assert.equal(await get('audioDetune'), 7)
+        assert.ok(await get('audioDrift') < period)
+        assert.deepEqual(await host.evaluate(el => Object.keys(el.writes.at(-1))), ['audioDrift'])
+      }
+      await page.keyboard.press('Escape')
+      await page.mouse.up()
+      assert.deepEqual(await pair(), reload ? [spread, period] : [7, 46])
+      if (reload) assert.equal(await count(), edits)
+      await patch({ audioDetune: 20, audioDrift: 46 })
+    }
     await host.locator('.times span').first().click()
     assert.deepEqual(await pair(), [20, 90])
     await host.locator('.scale span').nth(1).click()
