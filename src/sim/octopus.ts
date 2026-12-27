@@ -64,7 +64,9 @@ export function editArm(s: Settings, key: Parameter, next: MacroTarget | null): 
 /** One edit, one history entry. An explicit child edit always wins, even
  * in a multi-setting recipe. A scene restore supplies its own assignments. */
 export function editOctopus(base: Settings, next: Settings, patch: Partial<Settings>, held?: ReadonlyMap<Parameter, Held>) {
-  const { source, targets } = base.octopus
+  // A saved scene omits the default assignments. Editing it before restore
+  // must not add an empty bank or change the other saved fields.
+  const { source, targets } = base.octopus ?? emptyOctopus
   if (!targets.length || patch.octopus) return next
   // A macro or a selector can also move the input. Spare it before the
   // arms see that motion, leaving the live reading with the hand.

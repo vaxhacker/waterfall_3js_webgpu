@@ -16,6 +16,19 @@ export function octopusChecks(m) {
   const bank = (...rows) => m.macroKeys.map((label, i) => ({ label, targets: rows[i] ?? [] }))
   const dial = { key: 'octopusInput', low: 0, home: 50, high: 100, at: 50, curve: 1 }
 
+  test('a saved scene without Octopus assignments accepts edits before restore', () => {
+    const saved = plain()
+    delete saved.octopus
+    Object.freeze(saved)
+    const edit = { audioCarrierHz: 98.125 }
+    assert.equal(m.isolatedAudioEdit(saved, edit), true)
+    const changed = applyPatch(saved, edit)
+    assert.deepEqual(changed, { ...saved, ...edit })
+    assert.equal(Object.hasOwn(changed, 'octopus'), false)
+    const linked = connect(plain(), 'mist').octopus
+    assert.deepEqual(applyPatch(saved, { octopus: linked }).octopus, linked)
+  })
+
   test('local Undo and Redo restore accepted arms and pivots without re-driving held destinations', () => {
     const base = connect(plain(), 'mist', 'wind')
     const links = new m.EditLinks()
