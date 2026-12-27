@@ -338,7 +338,7 @@ Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Edi
 
 1. Select **New** and give your tour a name. The first cue starts with the current preset. Add a **+ Scene** for each additional stop, then select the scene name to open the same scene library used on the main screen. **Use in cue** replaces that scene in the draft. Escape returns without changes. Use the arrows to reorder cues and × to remove one.
 2. **+ Current settings** adds a snapshot of your tuned scene, including lens settings, interface theme and LFO routes. Each cue starts with a fresh camera frame and physics state. Resolution, HDR and quality follow the playback device.
-3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. **Intro text** is the [title](#open-a-tour-with-a-title) that shows at the start. **Follow action** sets what comes after the last scene.
+3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. **Lead-in** sets an optional [opening title](#open-a-tour-with-a-title). **Follow action** sets what comes after the last scene.
 4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON → Download JSON** writes a portable file. On a different device use **Edit tour → JSON → Open JSON** and select that file. It opens a draft. Choose **Save** to keep it on that device. For text transfer, **Copy JSON**, paste into the text area and choose **Import tour**. A named scene cue uses the local catalog entry. A **Current settings** cue in browser storage keeps your changes relative to the named scene. An update to the underlying preset can change inherited settings. For a permanent record of custom settings, download the JSON file. Older full browser snapshots stay intact until you replace them.
 
 ![A timeline of proportional holds with striped outgoing transitions](studio/timeline-25.png)
@@ -360,15 +360,16 @@ Drag the right edge of a clip to trim it and drag the grip to reorder. The solid
 
 ### Open a tour with a title
 
-A tour can show a title once, when its first scene has arrived. Later stops and a new lap show none. No built-in tour has one, so nothing appears until you write it.
+In **Tours**, choose a tour and select **Edit tour**. The **Lead-in** button beside the tour name shows that name once when the first scene arrives. It starts off for built-in tours. Later stops and new laps skip the title.
 
 | To | Do this in the Tour Editor |
 | --- | --- |
-| Set the title | Type it into **Intro text**. Leave it empty for none |
-| Change the look | Click the name of the style beside it, then pick one of eight. Point at one to see it arrive |
+| Set the title | Turn **Lead-in** on. Edit the tour name to change the title |
+| Skip the title | Turn **Lead-in** off. The saved tour and links will omit the title |
+| Change the look | Open **Style** and pick one of eight. Point at one to see it arrive |
 | Move it | **Position**. Every style has a place it was designed for |
 | Change how large it is, or how long it stays | **Size** and **Time** |
-| See it over the scene | **Show now**. The windows step aside until it is gone, or until you press anywhere or **Escape** |
+| See it over the scene | Open **Style** and choose **Show now**. The windows step aside until it is gone, or until you press anywhere or **Escape** |
 
 | Style | Looks like |
 | --- | --- |
@@ -382,11 +383,11 @@ A tour can show a title once, when its first scene has arrived. Later stops and 
 | Trailhead | A wooden sign with the text cut into it. At the top it hangs on chains |
 
 - The title belongs to the tour. It is in your saved copy, in links, files, gists and packs.
-- To give a built-in tour a title, choose **Edit tour**, write it and **Save**. The built-in one stays in the list, without a title.
+- To give a built-in tour a title, choose **Edit tour**, turn on **Lead-in** and **Save**. The built-in one stays in the list, without a title.
 - [ON AIR](TWITCH.md) shows it to your viewers, with **Scene only** and with **With the UI**. Photos, videos and replays have none.
 - With the toolbars visible, titles keep clear of them. If your system asks for less motion, titles only fade.
 
-In a tour file it is one field. Only the text is needed, and a value that this version does not know falls back.
+The editor writes the tour name and style to `intro` so earlier players can display the title. Existing files with their own title text still play as saved.
 
 ```json
 "intro": { "text": "From Dusk to Dark", "style": "film", "place": "Bottom", "size": "Medium", "hold": 8 }
