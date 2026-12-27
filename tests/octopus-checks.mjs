@@ -16,6 +16,84 @@ export function octopusChecks(m) {
   const bank = (...rows) => m.macroKeys.map((label, i) => ({ label, targets: rows[i] ?? [] }))
   const dial = { key: 'octopusInput', low: 0, home: 50, high: 100, at: 50, curve: 1 }
 
+  test('local Undo and Redo restore accepted arms and pivots without re-driving held destinations', () => {
+    const base = connect(plain(), 'mist', 'wind')
+    const links = new m.EditLinks()
+    const edit = { octopusInput: 87 }
+    const held = new Map([['mist', { valueIn: () => 116 }]])
+    links.record(base, edit)
+    assert.equal(links.matches(base), false)
+    const changed = applyPatch(base, edit, held)
+    assert.equal(changed.mist, base.mist)
+    assert.notEqual(changed.wind, base.wind)
+    assert.notEqual(changed.octopus, base.octopus, 'stationary arm took a new pivot')
+    assert.ok(links.current(changed, edit))
+    const other = applyPatch(changed, { flow: 7 })
+    assert.ok(links.current(other, edit))
+    const back = links.include({ octopusInput: 50 })
+    assert.deepEqual(Object.keys(back).sort(), ['octopus', 'octopusInput', 'wind'])
+    const undone = applyPatch(other, back)
+    assert.deepEqual(undone, { ...base, flow: 7 })
+    assert.ok(links.matches(undone, 'before'))
+    assert.deepEqual(applyPatch(undone, links.include(edit, 'after')), other)
+    assert.equal(links.matches({ ...other, mist: 61 }), false)
+    assert.equal(links.matches({ ...other, wind: -.125 }), false)
+    assert.equal(links.matches(applyPatch(other, addArm(other, 'gravity'))), false)
+    assert.equal(links.matches(undone), false)
+  })
+
+  test('one XY undo survives either axis alternating between hand and linked follower', () => {
+    for (const directFirst of [true, false]) {
+      const base = connect(plain(), 'mist')
+      const links = new m.EditLinks()
+      const direct = {}
+      let scene = base
+      const move = patch => {
+        links.record(scene, patch)
+        scene = applyPatch(scene, patch)
+        Object.assign(direct, patch)
+        assert.ok(links.current(scene, direct))
+      }
+      if (directFirst) move({ mist: 32 })
+      move({ octopusInput: 80 })
+      move({ mist: 47 })
+      move({ octopusInput: 15 })
+      assert.notEqual(scene.mist, 47)
+      assert.ok(links.current(scene, direct))
+      const undo = links.include({ mist: 32, octopusInput: 50 })
+      assert.deepEqual(applyPatch(scene, undo), base)
+      assert.deepEqual(applyPatch(base, links.include(direct, 'after')), scene)
+      assert.equal(links.current(applyPatch(scene, { mist: 81 }), direct), false)
+    }
+  })
+
+  test('an arm that is also a macro target restores its exact pivot on either side', () => {
+    const base = connect({ ...plain(), macro1: 50, macroMap: bank([{ ...dial, key: 'mist', home: 60 }]) }, 'mist')
+    const links = new m.EditLinks()
+    const edit = { octopusInput: 90 }
+    links.record(base, edit)
+    const driven = applyPatch(base, edit)
+    assert.ok(links.current(driven, edit))
+    const undo = links.include({ octopusInput: 50 })
+    assert.equal(undo.macroMap, base.macroMap)
+    assert.deepEqual(applyPatch(driven, undo), base)
+    assert.deepEqual(applyPatch(base, links.include(edit, 'after')), driven)
+    assert.equal(links.matches({ ...driven, macroMap: [] }), false)
+  })
+
+  test('an unlinked edit cannot become a fresh input or destination on Undo', () => {
+    const base = plain(), edit = { mist: 21 }, links = new m.EditLinks()
+    links.record(base, edit)
+    assert.equal(links.current(base, edit), false, 'a refused edit has no undo')
+    const changed = applyPatch(base, edit)
+    assert.ok(links.current(changed, edit))
+    assert.deepEqual(links.include({ mist: base.mist }), { mist: 60 })
+    assert.equal(links.matches(connect(changed, 'mist')), false)
+    assert.equal(links.matches(connect(applyPatch(changed, setSource(changed, 'mist')), 'flow')), false)
+    assert.ok(links.matches(connect(changed, 'wind')))
+    assert.equal(links.matches({ ...changed, macroMap: bank([{ ...dial, key: 'mist' }]) }), false)
+  })
+
   test('Octopus wires eight unique arms without changing their current values', () => {
     const before = plain()
     const keys = ['mist', 'wind', 'gravity', 'elevation', 'flow', 'ambient', 'spray', 'viscosity']

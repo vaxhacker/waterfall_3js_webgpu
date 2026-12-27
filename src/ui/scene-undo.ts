@@ -1,10 +1,11 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import { EditLinks } from '../sim/edit-links'
 import type { Settings } from '../sim/settings'
 import { retireWhenHidden } from './scene-gesture'
 import { matchesRecipe } from './preset-picker'
 
 type Host = ReactiveControllerHost & { scene?: object | undefined; settings: Settings }
-type Edit = { before: Partial<Settings>; after: Partial<Settings> }
+type Edit = { before: Partial<Settings>; after: Partial<Settings>; links: EditLinks }
 
 /** One local Undo per loaded visit. The owner can rebuild settings during a
  * drag and several visits may have identical values for every edited field. */
@@ -31,7 +32,7 @@ export class SceneUndo implements ReactiveController {
   hostUpdate() {
     const replaced = this.settings !== this.host.settings
     this.settings = this.host.settings
-    if (this.owner !== this.host.scene || (replaced && this.edit && !matchesRecipe(this.settings, this.edit.after))) {
+    if (this.owner !== this.host.scene || (replaced && this.edit && !this.edit.links.current(this.settings, this.edit.after))) {
       this.owner = this.host.scene
       this.edit = undefined
       this.clear()
@@ -83,7 +84,10 @@ export class SceneUndo implements ReactiveController {
     const prior = Object.fromEntries((Object.keys(detail) as (keyof Settings)[])
       .map(key => [key, this.host.settings[key]]))
     const previous = same?.edit
+    const links = previous?.links ?? new EditLinks()
+    links.record(this.host.settings, detail)
     const edit = {
+      links,
       before: { ...prior, ...previous?.before },
       after: { ...previous?.after, ...detail },
     }
@@ -96,11 +100,11 @@ export class SceneUndo implements ReactiveController {
   }
 
   readonly restore = () => {
-    if (!this.edit || !this.available || !matchesRecipe(this.host.settings, this.edit.after)) return
-    const { before } = this.edit
+    if (!this.edit || !this.available || !this.edit.links.current(this.host.settings, this.edit.after)) return
+    const { before, links } = this.edit
     this.edit = undefined
     this.clear()
-    this.apply(before)
+    this.apply(links.include(before))
     this.host.requestUpdate()
   }
 }

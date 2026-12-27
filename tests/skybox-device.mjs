@@ -19,7 +19,7 @@ export async function checkSkyboxDevice(page) {
     view.signals = []
     view.addEventListener('tune', ({ detail }) => {
       view.writes.push(detail)
-      view.settings = applyPatch(view.settings, detail)
+      view.settings = applyPatch(view.settings, detail, view.held)
     })
     view.addEventListener('map-lfo', ({ detail: { key, bit } }) => {
       const routes = { ...view.settings.routes }
@@ -304,6 +304,26 @@ export async function checkSkyboxDevice(page) {
     for (const patch of await host.evaluate((el) => el.writes))
       assert.ok(Object.keys(patch).every(k => all.includes(k)), 'Sky edited an unlisted setting ' + Object.keys(patch).join(','))
     assert.ok(await host.evaluate((el) => !el.signals.some(([type]) => type.endsWith('audio'))))
+    // A second hand can keep the wind still while the panorama moves.
+    // Undo restores the old pivot without tuning that stationary dial.
+    await host.evaluate(el => {
+      const target = { key: 'wind', low: -1, home: 0, high: 1, at: 50, curve: 1 }
+      el.held = new Map([['wind', { valueIn: () => .7 }]])
+      el.settings = { ...el.settings, sky: 'Sunlight', backdrop: 'Landscape', skyYaw: 0, wind: 0,
+        octopus: { source: 'skyYaw', targets: [target] } }
+    })
+    await plane.press('ArrowRight')
+    assert.equal(await read('skyYaw'), -1)
+    assert.equal(await read('wind'), 0)
+    assert.notEqual((await read('octopus')).targets[0].at, 50)
+    await host.evaluate(el => { el.held = undefined })
+    await undo.click()
+    assert.equal(await read('skyYaw'), 0)
+    assert.equal((await read('octopus')).targets[0].at, 50)
+    assert.deepEqual(await host.evaluate(el => Object.keys(el.writes.at(-1)).sort()), ['octopus', 'skyYaw'])
+    await plane.press('ArrowRight')
+    await host.evaluate(el => { el.settings = window.model.applyPatch(el.settings, { wind: .32 }) })
+    assert.ok(await undo.isDisabled(), 'a later arm edit supersedes the panorama undo')
     console.log('Skybox gestures, presets, undo, responsive layout, routing, pins and Orrery passed')
   } finally {
     await host.evaluate((el) => el.remove())
