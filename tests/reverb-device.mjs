@@ -118,10 +118,11 @@ export async function checkReverbDevice(page) {
     await button('Pin Reverb space').click()
     await button('LFO D · Reverb space').click()
     await checkSidechain(button('Sidechain · Tail extension'), 'audioTail')
-    assert.deepEqual(await host.evaluate((el) => el.signals), [
+    const roomSignals = [
       ['pin-setting', 'audioRoom'],
       ['map-lfo', { key: 'audioRoom', bit: 8 }],
-    ])
+    ]
+    assert.deepEqual(await host.evaluate((el) => el.signals), roomSignals)
 
     await load('Endless observatory')
     assert.equal(await read('audioTail'), 60)
@@ -217,7 +218,7 @@ export async function checkReverbDevice(page) {
     await toggle.click()
     assert.equal(await read('audioArea'), 99.9)
 
-    assert.equal(await host.evaluate((el) => el.signals.length), 3)
+    assert.deepEqual(await host.evaluate((el) => el.signals), roomSignals, 'changing Area banks must leave the mappings alone')
 
     const checkWidths = () =>
       host.evaluate((el) => {
