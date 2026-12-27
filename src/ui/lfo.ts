@@ -6,6 +6,7 @@ import { advice } from './advice'
 import { type Field, lfoColors, SettingsPanel } from './fields'
 import { waveformChoices } from './waveform-choices'
 import './face-picker'
+import { dialNumber } from './setting-step'
 import { scope, envelopeScreen } from './lfo-scope'
 import './lfo-patch'
 import { revealSetting } from './reveal'
@@ -84,14 +85,12 @@ export class LfoRack extends SettingsPanel {
   }
   private knob(key: LfoKey | 'tempo', short: string = controls[key][0]) {
     const live = this.live ?? this.settings
-    const [, min, max, step, unit] = controls[key]
+    const [, min, max, , unit] = controls[key]
     const mapped = this.settings.routes[key] || this.settings[key] !== live[key]
     const angle = 270 * (live[key] - min) / (max - min)
-    const digits = String(step).split('.')[1]?.length ?? 0
-    const value = live[key].toFixed(digits) + unit
     return html`<div class="knob" style=${mapped ? `--live-turn:${angle}deg` : nothing}>
       ${this.guardControls([key, short], () => keyed(key, this.dial(key, short)))}
-      ${mapped ? html`<span class="live" aria-label=${'Live ' + short}>${value}</span>` : nothing}
+      ${mapped ? html`<span class="live" aria-label=${'Live ' + short}>${dialNumber(key, live[key])}${unit}</span>` : nothing}
     </div>`
   }
   private head(id: Channel) {

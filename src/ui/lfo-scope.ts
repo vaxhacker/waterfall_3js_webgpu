@@ -1,14 +1,15 @@
 import { html, svg, nothing } from 'lit'
 import { envelopeTimes, frequency, lfoEnvelope, oscillator, type Channel } from '../sim/modulation'
 import type { Settings } from '../sim/settings'
+import { reading as dialReading } from './setting-step'
 
 const ranges = [.1, .25, .5, 1, 2, 5, 10, 20, 50, 100]
-const hzText = (hz: number) => hz.toFixed(hz === Number(hz.toFixed(2)) ? 2 : 3)
 
 /** The centre sample is the routed output. The surrounding cycles project
  * this instant's rate, phase and envelope, even on a feedback connection. */
 export function scope(s: Settings, id: Channel, time: number, still: boolean) {
   const hz = frequency(s, id)
+  const rate = dialReading(`rate${id}`, hz)
   const depth = s[`depth${id}`]
   const scale = ranges.find(range => depth <= range) ?? 100
   const output = (t: number) => oscillator(s, id, t) * depth
@@ -21,9 +22,9 @@ export function scope(s: Settings, id: Channel, time: number, still: boolean) {
     const level = output(time + (x - 96) * span / (192 * hz))
     d += (x ? 'L' : 'M') + x + ' ' + y(level).toFixed(1)
   }
-  const description = `LFO ${id} · ${s[`shape${id}`]} at ${hzText(hz)} Hz. Output ${reading}. ${span} cycles at the current rate. Centre line is now. Vertical range ±${scale}%.`
+  const description = `LFO ${id} · ${s[`shape${id}`]} at ${rate}. Output ${reading}. ${span} cycles at the current rate. Centre line is now. Vertical range ±${scale}%.`
   return html`<div class="scope" role="img" aria-label=${'LFO ' + id + ' output'} aria-description=${description} data-tip=${description}>
-    <div class="readout"><b>${hzText(hz)} Hz</b><span>${reading}</span></div>
+    <div class="readout"><b>${rate}</b><span>${reading}</span></div>
     ${svg`<svg aria-hidden="true" viewBox="0 0 192 72" preserveAspectRatio="none">
       <path class="ticks" d="M0 36H192M96 0V72"/>
       <path class="shine" d=${d}/>
