@@ -13,7 +13,7 @@ const { outputFiles } = await build({
     export * from './src/sim/recipe'
     export {legacyColorKey} from './src/sim/material-edits'
     export { macroKeys } from './src/sim/macro-dials'
-    export { makeTarget, readMacros } from './src/sim/macros'
+    export { macros, makeTarget, readMacros } from './src/sim/macros'
     export * from './src/sim/liquid-mix'
     export * from './src/sim/cascade'
     export {liquids} from './src/sim/liquids'
@@ -88,6 +88,7 @@ const {
   readTrees,
   legacyColorKey,
   macroKeys,
+  macros,
   makeTarget,
   readMacros,
   applyPatch,
@@ -1015,7 +1016,12 @@ test('each shipped tour resolves every scene and respects its loop setting', () 
     for (const cue of tour.cues) {
       assert.equal(presets[sceneIndex(cue.scene)].name, cue.scene, tour.name)
       assert.deepEqual(player.current, cue)
-      assert.deepEqual(cueSettings(player.current, s), cue.settings ?? preset(sceneIndex(cue.scene)))
+      const authored = cue.settings ?? preset(sceneIndex(cue.scene))
+      // Playing a routed default bank fixes its destinations at the start of the cue.
+      const automatic = !authored.macroMap.length && macroKeys.some((key) => authored.routes[key])
+      const expected = automatic ? { ...authored, macroMap: macros(authored) } : authored
+      assert.deepEqual(cueSettings(player.current, s), expected, cue.scene)
+      assert.deepEqual(player.current, cue, 'playback must leave the saved cue intact')
       player.advance()
     }
     assert.deepEqual(player.current, tour.loop ? tour.cues[0] : tour.cues.at(-1))
