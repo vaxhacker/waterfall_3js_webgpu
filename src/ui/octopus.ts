@@ -153,6 +153,7 @@ export class OctopusStudio extends SettingsPanel {
               }}>Use the Octopus dial</button>`}
             <p>${master ? 'Turn the dial or map a signal to it. Change input to follow a scene control.'
               : 'This dial edits the scene control. Its movements here or elsewhere drive every arm.'}</p>
+            <p>Master volume belongs to the listener. Use a channel level for volume changes in Octopus.</p>
           </div>
         </section>
         <section class="destinations" aria-label="Destinations">

@@ -20,6 +20,9 @@ export async function checkOctopus(studio, page) {
   try {
     await panel.locator('.tank img').evaluate(el => el.decode())
     assert.equal(await panel.locator('.port').count(), 8)
+    await panel.getByText(/Master volume belongs to the listener/).waitFor()
+    const destinations = panel.locator('.destinations parameter-picker')
+    assert.equal(await destinations.evaluate(el => el.allow('audioLevel')), false)
     await button('Mist density').click()
     await button('Crosswind').click()
     assert.deepEqual((await routing()).targets.map(t => t.key), ['mist', 'wind'])
@@ -27,6 +30,7 @@ export async function checkOctopus(studio, page) {
     const source = panel.locator('.source parameter-picker')
     const search = source.locator('input[type=search]')
     assert.ok(await search.evaluate(el => el.matches(':focus')))
+    assert.equal(await source.evaluate(el => el.allow('audioLevel')), false)
     await search.fill('unmatched parameter')
     await search.press('Escape')
     assert.equal(await search.inputValue(), '')

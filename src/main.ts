@@ -1563,6 +1563,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const patch = difference(base, next).after as Partial<Settings>
       // A tour does not note how its scenes were before anyone changed them.
       if (start && !this.loadedScenes.known(this.sceneOwner)) this.loadedScenes.set(this.sceneOwner, start)
+      // History projects the listener's audible level across these steps.
+      this.editVolume(base, next, true)
       this.applyEdit(base, next, patch, undefined, otherLevel)
       // Taking a camera move back in a pause does not start the one before.
       if (!this.tour && cameraMoves.some((key) => key in patch)) this.sceneOwner.steered = false
@@ -2713,9 +2715,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (on) this.achievements.did('route')
     this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime, this.lab.chain))
   }
+  /** Only a listener adjustment or its history can move the shared limit.
+   * Older macro banks can still set an authored master. Show it while muted
+   * and cap it during playback, including when recalling the whole bank. */
+  private editVolume(before: Settings, after: Settings, listener: boolean) {
+    const { audio } = this.lab
+    if (audio.ceiling === undefined || before.audioLevel === after.audioLevel) return
+    if (listener) audio.ceiling = after.audioLevel
+    else if (audio.enabled) after.audioLevel = Math.min(audio.ceiling, after.audioLevel)
+  }
   private noteEdit(before: Settings, after: Settings) {
-    const { lab: { audio }, sceneOwner: scene } = this
-    if (audio.ceiling !== undefined && before.audioLevel !== after.audioLevel) audio.ceiling = after.audioLevel
+    const scene = this.sceneOwner
     // The listener's own volume is no work on a scene, and every edit brings a new clock.
     if (!scene.edited)
       scene.edited = (Object.keys(after) as (keyof Settings)[]).some((key) => key !== 'audioLevel' && key !== 'lfoClock' && after[key] !== before[key])
@@ -2825,12 +2835,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const base = this.editable
     // The tour plays these faders with LFOs. They stop for one that is taken.
     const performed = this.macrosPlay ? performMacros(base, patch, this.lab.sim.signalTime, this.lab.chain, held) : undefined
+    const next = performed ?? applyPatch(base, patch, held)
+    this.editVolume(base, next, patch.audioLevel !== undefined && personalEdit(patch))
     if (performed) {
-      this.setEdited(performed, set)
-      this.drivers.stopped(base, performed)
+      this.setEdited(next, set)
+      this.drivers.stopped(base, next)
       return
     }
-    const next = applyPatch(base, patch, held)
     this.spareHeld(held, base, next, patch)
     this.applyEdit(base, next, patch, set)
     const { active } = this.track
@@ -2869,10 +2880,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // still show the old scene. The shared display and master controls
     // leave the transition, both decks and their clocks running.
     const { crossfader } = this.lab
-    // A speaker or palette adjustment may also drive the simulation.
-    // A second hand can hold an arm still while its saved pivot changes.
-    const linkedEdit = base.octopus !== next.octopus || base.octopus.targets.some(({ key }) => next[key] !== base[key])
-    if (!linkedEdit && (crossfader || (this.track.active && !this.tour)) && personalEdit(patch)) {
+    // History validates and copies routing objects. A fresh copy of an
+    // unchanged Octopus must not split a master adjustment across decks.
+    if ((crossfader || (this.track.active && !this.tour)) && personalEdit(patch)) {
       this.noteEdit(base, next)
       if (crossfader) {
         crossfader.display(next, patch.audioLevel, otherLevel)
@@ -2887,6 +2897,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     // A paused shot can be very expensive to render again at export size.
     // Retain the regular edit path during a tour, A/B, or an active morph.
+    // A second hand can hold an arm still while its saved pivot changes.
+    const linkedEdit = base.octopus !== next.octopus || base.octopus.targets.some(({ key }) => next[key] !== base[key])
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
         this.lab.settings === base &&
         !linkedEdit && (appearanceOnly(patch) || isolatedAudioEdit(base, patch))) {

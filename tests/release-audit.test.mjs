@@ -2290,6 +2290,44 @@ test('Undo goes back past an A/B mix that ended with side B in front', () => {
   }
 })
 
+test('a master move and its history reach both decks with independent Octopus arms', () => {
+  for (const position of [0.2, 0.8]) {
+    const made = recorded()
+    const { lab, press, tune, fade, undo } = made
+    const arm = (key, low, high, home) => ({
+      source: 'octopusInput', targets: [{ key, low, high, home, at: 50, curve: 1 }],
+    })
+    const a = arm('mist', 0, 120, 60), b = arm('wind', -2, 3, 0)
+    tune({ audioLevel: 31, octopus: a, mist: 60 })
+    press(shell => shell.openMix(12))
+    fade(0.8)
+    tune({ audioLevel: 46, octopus: b, wind: 0 })
+    const both = key => ['A', 'B'].map(side => lab.crossfader.slot(side).settings[key])
+    assert.deepEqual(both('audioLevel'), [31, 46])
+    fade(position)
+    tune({ audioLevel: 0 })
+    assert.deepEqual(both('audioLevel'), [0, 0])
+    const { history } = made.shell.edits
+    const { size } = history
+    undo()
+    assert.deepEqual(both('audioLevel'), [31, 46])
+    fade(1 - position)
+    press(shell => shell.edits.redo())
+    assert.deepEqual(both('audioLevel'), [0, 0])
+    assert.deepEqual(both('octopus'), [a, b])
+    assert.equal(history.size, size)
+    // A newer edit on the other side leaves that side's history independent.
+    const flow = made.shell.editable.flow === 9 ? 8 : 9
+    tune({ flow })
+    fade(position)
+    undo()
+    assert.deepEqual(both('audioLevel'), position < 0.5 ? [31, 0] : [0, 46])
+    fade(1 - position)
+    assert.equal(made.shell.editable.flow, flow)
+    assert.equal(history.step(history.line.at).after.flow, flow)
+  }
+})
+
 test('Undo on the way to a step brings back the volume as well', () => {
   const made = recorded()
   made.tune({ audioLevel: 80 })
@@ -2935,6 +2973,45 @@ function listening({ muted = false, scene = true } = {}) {
   })
 }
 const limited = [10, 10], free = [undefined, 10]
+
+test('an older macro bank can edit a shared scene without taking the listener’s volume', async () => {
+  const target = { key: 'audioLevel', low: 0, high: 100, home: 90, at: 50, curve: 1 }
+  const macroMap = m.macroKeys.map((label, i) => ({ label, targets: i ? [] : [target] }))
+  const scene = { ...m.preset(8), audioLevel: 90, macro1: 50, macroMap }
+  const text = m.sceneJSON(scene, new m.CameraRig(), new m.Simulation(), 8)
+  const bank = m.unpackMacros(m.packMacros(scene))
+  for (const muted of [false, true]) {
+    const made = recorded(listening({ muted, scene: false }))
+    const { audio, shell, press, tune, undo } = made
+    const volume = () => [audio.ceiling, shell.editable.audioLevel]
+    const redo = () => press(shell => shell.edits.redo())
+    press(shell => shell.applyShared(text))
+    assert.deepEqual(volume(), [10, muted ? 90 : 10])
+    tune({ macro1: 100 })
+    assert.equal(shell.editable.macro1, 100)
+    assert.deepEqual(volume(), [10, muted ? 100 : 10])
+    tune(bank)
+    assert.equal(shell.editable.macro1, 50)
+    assert.deepEqual(volume(), [10, muted ? 90 : 10])
+    assert.deepEqual(await made.heard(), limited)
+    undo()
+    assert.equal(shell.editable.macro1, 100)
+    assert.deepEqual(volume(), limited)
+    redo()
+    assert.deepEqual(volume(), limited)
+    // The listener can still set a new limit, including silence, and undo it.
+    tune({ audioLevel: 17 })
+    assert.deepEqual(volume(), [17, 17])
+    undo()
+    assert.deepEqual(volume(), limited)
+    redo()
+    assert.deepEqual(volume(), [17, 17])
+    tune({ audioLevel: 0 })
+    tune({ macro1: 100 })
+    tune(bank)
+    assert.deepEqual(volume(), [0, 0])
+  }
+})
 
 test('someone else’s scene keeps its volume limit until a tour of one’s own is there', async () => {
   const mine = loud('Mine', 0)

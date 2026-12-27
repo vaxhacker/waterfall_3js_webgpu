@@ -9,11 +9,13 @@ import { settingScale } from './value-scale'
 
 export const octopusLimit = 8
 
+// The listener's volume spans both decks. Neither end of a scene's
+// routing can take it over. Existing macro banks have their own reader.
+export const octopusSource = (key: string): key is Parameter => key !== 'audioLevel' && availableTarget(key)
 // An arm never drives an upstream clock. Otherwise a clock driving the
 // input could immediately change its own rate and depend on the frame rate.
-export const octopusSource = (key: string): key is Parameter => availableTarget(key)
 export const octopusTarget = (key: string, source: Parameter): key is Parameter =>
-  key !== source && key !== 'octopusInput' && !modulationClocks.has(key) && availableTarget(key)
+  key !== source && key !== 'octopusInput' && !modulationClocks.has(key) && octopusSource(key)
 
 export function readOctopus(value: unknown): Octopus {
   if (!value || typeof value !== 'object' || !('source' in value) || !('targets' in value))

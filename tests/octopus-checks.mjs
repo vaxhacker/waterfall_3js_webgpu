@@ -39,6 +39,32 @@ export function octopusChecks(m) {
       invalid('flow', [{ ...targets[0], ...change }])
   })
 
+  test('Octopus leaves listener volume alone in editors, files, deck patches and tour stops', () => {
+    const s = plain()
+    const master = { ...dial, key: 'audioLevel' }
+    assert.deepEqual(setSource(s, master.key), {})
+    assert.deepEqual(addArm(s, master.key), {})
+    assert.ok(m.octopusSource('audioSpray') && m.octopusTarget('audioSpray', 'wind'))
+    const mix = new m.Crossfader({ index: 0, settings: s }, 0).serialize()
+    for (const octopus of [
+      { source: 'audioLevel', targets: [] },
+      { source: 'audioLevel', targets: [{ ...dial, key: 'mist' }] },
+      { source: 'wind', targets: [master] },
+    ]) {
+      assert.throws(() => readOctopus(octopus))
+      assert.throws(() => m.validateSettings({ ...s, octopus }))
+      assert.throws(() => m.readTourPatch({ $mix: 1, octopus }))
+      assert.throws(() => m.Crossfader.restore({ ...mix, b: { ...mix.b, patch: { ...mix.b.patch, octopus } } }))
+    }
+    // Published macro setups remain readable and editable on their own.
+    const older = { ...s, macro1: 50, audioLevel: 50, macroMap: bank([master]) }
+    delete older.octopus
+    delete older.octopusInput
+    const restored = m.validateSettings(older)
+    assert.deepEqual(m.unpackMacros(m.packMacros(restored)).macroMap, older.macroMap)
+    assert.equal(applyPatch(restored, { macro1: 100 }).audioLevel, 100)
+  })
+
   test('one scene parameter drives reversed and forward arms, explicit edits set a new pivot', () => {
     const s = connect(plain(), 'mist', 'wind')
     const linked = applyPatch(s, setSource(s, 'flow'))
