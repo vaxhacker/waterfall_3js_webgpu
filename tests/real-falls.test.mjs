@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 import { shaderProof } from './shader-proof.mjs'
-import { withParts } from './wgsl-parts.mjs'
+import { readShader, withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -140,7 +139,7 @@ test('the panel, Explorer and presets cover the same settings', () => {
 
 test('the shaders read each setting from the place it is written to', async () => {
   const files = ['common', 'real-foot', 'real-shape', 'surge', 'white-water', 'mist', 'falls', 'nappe']
-  const text = (await Promise.all(files.map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))).join('\n')
+  const text = files.map(readShader).join('\n')
   const placed = Object.keys(realFalls.defaults)
   const words = ['realLand', 'realMist', 'realBody', 'realClump'].flatMap((name) => ['x', 'y', 'z', 'w'].map((c) => `g.${name}.${c}`))
   // Give every setting a value of its own, then look for it by position.
@@ -189,7 +188,6 @@ const water = { ...m.preset(0), ...defaults, fallDirection: 1, realHeight: 60, r
 const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tick(s) }
 
 /** The shaders' own formulas as functions here, so that the tests read the numbers the GPU gets. */
-const wgsl = async (file) => (await readFile(`src/gpu/${file}.wgsl`, 'utf8')).replace(/\/\/[^\n]*/g, '')
 const builtin = {
   select: (no, yes, when) => (when ? yes : no), mix: (a, b, u) => a + (b - a) * u, fract: (x) => x - Math.floor(x),
   length: (v) => Math.hypot(...v), vec2f: (...v) => v, sat: (x) => Math.min(1, Math.max(0, x)), sqrt: Math.sqrt, min: Math.min, max: Math.max, abs: Math.abs, round: Math.round, openWater: () => 1,
@@ -205,7 +203,7 @@ Object.assign(builtin, {
   clockScaled: (f, rate) => f * rate, sheetClock: (water) => water, MESH: 0,
 })
 /** The functions that read these clocks, as the shaders have them. */
-const readers = Array.from((await wgsl('common')).matchAll(/^fn (\w+)\((\w+):f32\)->(?:Fallen|f32)(\{[^}]*\})/gm))
+const readers = Array.from(readShader('common').matchAll(/^fn (\w+)\((\w+):f32\)->(?:Fallen|f32)(\{[^}]*\})/gm))
   .filter(([, , , body]) => /cascadePhase\.[xy]|fallPace|fallBlocks|metalClock/.test(body))
   .map(([, name, arg, body]) => `const ${name} = (${arg}) => ${body.replace(/\blet\b/g, 'const')}`).join('\n')
 const evaluate = (code, names) => new Function(...Object.keys(builtin), ...names, `${readers}\n${code}`).bind(null, ...Object.values(builtin))
@@ -235,12 +233,12 @@ const stage = (patch) => {
   return { sim, s, data, g: () => vectors(data()), end: () => { renderer.destroy(); maps.destroy(); output.destroy() } }
 }
 const near = (a, b, within = 2e-4) => assert.ok(Math.abs(a - b) <= within, `${a} is not ${b}`)
-const globalsText = (await wgsl('common')).split('struct Globals {')[1].split('}')[0]
+const globalsText = readShader('common').split(/struct Globals\s*\{/)[1].split('}')[0]
 const slowly = { realHeight: 4 * LIP, realPace: 1 }
 
 test('Fault Line keeps the lava connected over the folded lake and respects opaque rock', async () => {
-  const toe = shaderFunction(await wgsl('falls'), 'lavaToe')
-  const contact = shaderFunction(await wgsl('pool'), 'sheetContact')
+  const toe = shaderFunction(readShader('falls'), 'lavaToe')
+  const contact = shaderFunction(readShader('pool'), 'sheetContact')
   // The original scene can still be opened from a saved edit. Probe the
   // crease at the landing, including the last 3 cm above the actual lake.
   const fold = { ...m.preset(0), liquid: 'Magma', pattern: 'Origami', frequency: .59, amplitude: .54, pi: Math.PI, warp: 0 }
@@ -267,7 +265,7 @@ test('Fault Line keeps the lava connected over the folded lake and respects opaq
 })
 
 test('the Origami basin follows molten volume while the basalt above keeps the full fold', async () => {
-  const fold = shaderFunction(await wgsl('common'), 'basinFold')
+  const fold = shaderFunction(readShader('common'), 'basinFold')
   const scene = { ...m.preset(0), pattern: 'Origami', frequency: .59, amplitude: .54, pi: Math.PI, warp: 0 }
   const point = (settings, y) => bendSpace({ ...scene, ...settings }, [-.53, y, -1.07])[1]
   for (const [settings, fraction] of [
@@ -399,7 +397,7 @@ test('the slower fall changes nothing the shaders get but the clocks of the fall
 })
 
 test('slower water is as thick, lands as hard and keeps its folds, and the splash keeps its time', async () => {
-  const [plunge, nappe, falls, rock] = await Promise.all(['plunge', 'nappe', 'falls', 'rock-spray'].map(wgsl))
+  const [plunge, nappe, falls, rock] = ['plunge', 'nappe', 'falls', 'rock-spray'].map(readShader)
   const power = shaderFunction(plunge, 'plungePower'), fold = (g, y) => evaluate('return foldClock(y)', ['g', 'y'])(g, y)
   const speed = shaderLine(nappe, nappe.match(/fn (\w+)\([^)]*\)[^{]*\{[^}]*let speed=length/)[1], 'speed')
   const incoming = shaderLine(falls, 'waterSpray', 'incoming')
@@ -438,7 +436,7 @@ test('slower water is as thick, lands as hard and keeps its folds, and the splas
 })
 
 test('the river ripples and the flames of lava keep pace with slower falls', async () => {
-  const [falls, lava] = await Promise.all(['falls', 'lava-fire'].map(wgsl))
+  const [falls, lava] = ['falls', 'lava-fire'].map(readShader)
   const travel = shaderFunction(falls, 'riverTravel'), flame = shaderLine(lava, 'fallsVent', 't')
   const [plain, slow] = [stage({ fallDirection: 1, realHeight: 4 * LIP }), stage({ fallDirection: 1, ...slowly })]
   try {
@@ -458,7 +456,7 @@ test('the river ripples and the flames of lava keep pace with slower falls', asy
 })
 
 for (const [age, open] of [[0, 'just opened'], [7 * 86400, 'open for a week']]) test(`moving the height, the time or the speed never jumps, and water never climbs back, ${open}`, async () => {
-  const falls = await wgsl('falls')
+  const falls = readShader('falls')
   const clock = shaderLine(falls, 'sheetPoint', 'clock'), fold = (g, y) => evaluate('return foldClock(y)', ['g', 'y'])(g, y)
   const { sim, s, g, end } = stage({ realHeight: 500 })
   const places = [0, .5, 1]
@@ -693,7 +691,7 @@ test('a photo takes the pushes along, a file and a new scene do not', () => {
 })
 
 test('the falls get the pushes that are in the air', async () => {
-  const [globals, surge] = await Promise.all(['common', 'surge'].map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))
+  const [globals, surge] = ['common', 'surge'].map(readShader)
   assert.ok(globals.includes(`surgeSent:array<vec4f,${Surges.most}>`))
   assert.ok(surge.includes(`i<${Surges.most};`))
   const { renderer, device, output, maps, rig, sim, s } = setup({ realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.5, surgeRate: 1.4 })
@@ -718,7 +716,7 @@ test('the falls get the pushes that are in the air', async () => {
 
 /** The constants of Tongues as surge.wgsl has them, in the order of the uniforms. */
 const written = async () => {
-  const text = (await readFile('src/gpu/surge.wgsl', 'utf8')).match(/const TONGUES=SurgeLook\(([\s\S]*?)\);/)[1]
+  const text = readShader('surge').match(/const TONGUES=SurgeLook\(([\s\S]*?)\);/)[1]
   return [...text.matchAll(/vec4f\(([^)]*)\)/g)].flatMap(([, row]) => row.split(',').map(Number))
 }
 
@@ -764,7 +762,7 @@ test('another kind of surge comes in while an LFO, a macro or weather moves the 
 })
 
 test('the shader knows every kind by its place in the list', async () => {
-  const surge = await readFile('src/gpu/surge.wgsl', 'utf8')
+  const surge = readShader('surge')
   surgeKinds.forEach((kind, i) => {
     assert.equal(surgeLook({ ...m.preset(0), surgeKind: kind })[0], i)
     const named = surge.match(new RegExp(`const ${kind.toUpperCase()}=(\\d+)\\.;`))
@@ -804,7 +802,7 @@ test('the noise of each kind meets itself when its clock starts again', () => {
 })
 
 test('the net of Tears and its glints stay where they are when the clock starts again, with every tail', async () => {
-  const text = await wgsl('surge'), g = { surgeForm: { x: 1 } }, [, min, max, step] = surgeShape.controls.surgeTail
+  const text = readShader('surge'), g = { surgeForm: { x: 1 } }, [, min, max, step] = surgeShape.controls.surgeTail
   /** Where a function reads the noise. */
   const places = (name, names) => {
     const body = text.slice(text.indexOf(`fn ${name}(`)).split('\n}')[0]
@@ -1427,7 +1425,7 @@ if (process.env.CASCADE_DAWN)
   })
 
 test('falling water sheds fixed bands below the lip while retaining moving detail', async () => {
-  const streak = shaderFunction(await wgsl('falls'), 'sheetStreak')
+  const streak = shaderFunction(readShader('falls'), 'sheetStreak')
   const old = lip => builtin.smoothstep(.25, .61, lip)
   for (const lip of [.05, .3, .43, .55, .9]) {
     for (const age of [0, .05, .35, .6, .8, 1]) {
@@ -1445,7 +1443,7 @@ test('falling water sheds fixed bands below the lip while retaining moving detai
 })
 
 test('white water loses the lip shadow downstream without flattening moving folds', async () => {
-  const column = shaderFunction(await wgsl('white-water'), 'foamColumn')
+  const column = shaderFunction(readShader('white-water'), 'foamColumn')
   for (const across of [-.5, -.19, 0, .23, .5]) {
     for (const eddy of [-.5, .5]) {
       for (const age of [-.07, 0, .12, .48, .82, 1]) {
@@ -1465,9 +1463,9 @@ test('white water loses the lip shadow downstream without flattening moving fold
 })
 
 test('air breaks up long folds just below the crest in joined water', async () => {
-  const crest = shaderFunction(await wgsl('cataract'), 'crestRoll')
-  const column = shaderFunction(await wgsl('white-water'), 'foamColumn')
-  const mass = shaderLine(await wgsl('white-water'), 'whiteMass', 'mass')
+  const crest = shaderFunction(readShader('cataract'), 'crestRoll')
+  const column = shaderFunction(readShader('white-water'), 'foamColumn')
+  const mass = shaderLine(readShader('white-water'), 'whiteMass', 'mass')
   for (const gap of [.07, .08]) {
     const roll = age => crest({}, age, gap, .022)
     for (const age of [-.1, 0, .008, .87, 1]) assert.equal(roll(age), 0)
@@ -1492,7 +1490,7 @@ test('air breaks up long folds just below the crest in joined water', async () =
 })
 
 test('the rolling face respects clear water, stain, ice and the user’s foam settings', async () => {
-  const source = await wgsl('cataract')
+  const source = readShader('cataract')
   const foam = shaderLine(source, 'cataract', 'foamLight')
   const roll = shaderLine(source, 'cataract', 'rolling')
   const strength = ({ gaps = 0, ice = 0, stain = false, site = 0, amount = 1, scatter = 1, foamLevel = 1, resolved = 1 } = {}) => {
@@ -1510,7 +1508,7 @@ test('the rolling face respects clear water, stain, ice and the user’s foam se
 })
 
 test('spray crosses a narrow slit in passing and leaves the brink and separate jets alone', async () => {
-  const spray = shaderFunction(await wgsl('falls'), 'ribbonSpray')
+  const spray = shaderFunction(readShader('falls'), 'ribbonSpray')
   for (const gap of [.07, .12]) {
     for (const cover of [0, .12, .54, 1]) {
       for (const parcel of [.12, .35, .62, .9]) {

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { readShader } from './wgsl-parts.mjs'
 
 // Beads of liquid metal can be slower than the falls. What the shaders draw of
 // them must then count from the beads' own clock everywhere: in the sheet, in
 // its reflections, in the drops it sheds and in the pool. One place left on the
 // clock of the water slides through all the others.
-const files = Object.fromEntries(await Promise.all(['common', 'falls', 'cataract', 'pool', 'silver', 'neon'].map(async (name) =>
-  [name, (await readFile(`src/gpu/${name}.wgsl`, 'utf8')).replace(/\/\/[^\n]*/g, '').replace(/\b(\d+)u\b/g, '$1')])))
+const files = Object.fromEntries(['common', 'falls', 'cataract', 'pool', 'silver', 'neon'].map(name =>
+  [name, readShader(name).replace(/\b(\d+)u\b/g, '$1')]))
 
 /** The text between two brackets, from the first one. */
 const inside = (text, open) => {

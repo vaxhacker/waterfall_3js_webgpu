@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { readShader } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -301,7 +302,7 @@ test('the pool, the drawing of the falls and the mesh agree about where the wate
 })
 
 test('the shader reads the table where the processor writes it', async () => {
-  const source = await readFile('src/gpu/slide-water.wgsl', 'utf8')
+  const source = readShader('slide-water')
   assert.match(source, new RegExp(`const SLIDE_LANES=${slideLanes}u;`))
   assert.match(source, new RegExp(`const SLIDE_ROWS=${m.maxRows}u;`))
   const stone = await readFile('src/gpu/rock-slide.ts', 'utf8'), [, fine, more] = source.match(/const SLIDE_FINE=(\d+)u;[\s\S]*const SLIDE_MORE=(\d+)u;/)

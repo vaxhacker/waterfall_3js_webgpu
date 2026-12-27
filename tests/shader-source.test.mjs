@@ -252,7 +252,7 @@ test('each pipeline reads less than half of the largest shader family', () => {
   const { modules, pipelines } = everyModule()
   assert.ok(pipelines > 35, `${pipelines} pipelines`)
   for (const { code, label } of modules) {
-    const lake = /fn lakeCliffStone\(/.test(code), objects = /fn rockFS\(/.test(code) && /fn hasObjects\(\)->bool\{return true;\}/.test(code)
+    const lake = /fn lakeCliffStone\(/.test(code), objects = /fn rockFS\(/.test(code) && /fn hasObjects\(\)->bool\{\s*return true;\s*\}/.test(code)
     assert.ok(code.length < (lake && objects ? 225_000 : lake || objects ? 210_000 : 200_000), `${label} ${code.length}`)
   }
 })
@@ -260,8 +260,8 @@ test('each pipeline reads less than half of the largest shader family', () => {
 test('only the land that shows them compiles the code of a lake cliff and of the objects', () => {
   const { made } = everyModule()
   for (const [name, code, asks, count] of [
-    [/ at a lake\b/, /fn (?:lakeCliffStone|lakeTree|cliffSnow|driftTop|iceSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/, /fn atLake\(\)->bool\{return g\.style/, { plain: 12, own: 12 }],
-    [/ with objects$/, /fn (?:station\w*|sluiceLight|roofContact|pyramid\w*|course(?:Loss|Place)|bamboo\w*|altar\w*)\(/, /fn hasObjects\(\)->bool\{return true;\}/, { plain: 14, own: 10 }],
+    [/ at a lake\b/, /fn (?:lakeCliffStone|lakeTree|cliffSnow|driftTop|iceSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/, /fn atLake\(\)->bool\{\s*return g\.style/, { plain: 12, own: 12 }],
+    [/ with objects$/, /fn (?:station\w*|sluiceLight|roofContact|pyramid\w*|course(?:Loss|Place)|bamboo\w*|altar\w*)\(/, /fn hasObjects\(\)->bool\{\s*return true;\s*\}/, { plain: 14, own: 10 }],
   ]) {
     const found = { plain: 0, own: 0 }
     for (const { label, vertex, fragment } of made) if (['rockFS', 'poolFS'].includes(fragment?.entryPoint)) {
@@ -278,7 +278,7 @@ test('only the land that shows them compiles the code of a lake cliff and of the
 test('the plain stone goes without nothing but the objects', async () => {
   const asked = []
   for (const file of await readdir('src/gpu')) if (file.endsWith('.wgsl'))
-    for (const [, what] of (await readFile(join('src/gpu', file), 'utf8')).matchAll(/(?<!fn )\bhasObjects\(\)(.*?)(?:\)\{|;|$)/gm))
+    for (const [, what] of compactShader(await readFile(join('src/gpu', file), 'utf8')).matchAll(/(?<!fn )\bhasObjects\(\)(.*?)(?:\)\{|;|$)/gm))
       asked.push(what.replaceAll(' ', '').replace('&&', ''))
   assert.deepEqual(asked.sort(), [
     // Bamboo.
@@ -428,7 +428,7 @@ test('the falls and the spray hold one copy of their largest parts', () => {
   }
 })
 
-test('the packaged shader files go through the same linker as the source files', async () => {
+test('compacting the packaged shaders a second time preserves their exact text', async () => {
   const paths = await readdir('src/gpu', { recursive: true })
   const shaders = paths.filter(path => path.endsWith('.wgsl'))
   assert.ok(shaders.length > 150)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { readShader, shaderFunction } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -22,9 +22,9 @@ const { growTree, lampColors, lampCount, lampsOf, lights, preset, showLevel, ski
 const base = preset(0), treeOf = (s, height = 4.2, slot = 0) => growTree(s, slot, { height, turn: 0 }, 0, 0, 0, () => 0)
 
 /** The functions of one lamp, straight from the shader. */
-const shader = readFileSync('src/gpu/christmas/lights.wgsl', 'utf8')
+const shader = readShader('christmas/lights')
 function shaderFunctions(rows) {
-  const part = ['xmasLampShow', 'xmasLampStray'].map((name) => shader.slice(shader.indexOf(`fn ${name}`)).split('\n}')[0] + '\n}').join('\n')
+  const part = ['xmasLampShow', 'xmasLampStray'].map(name => shaderFunction(shader, name)).join('\n')
   const code = part.replace(/fn (\w+)\(order:f32\)->\w+/g, 'function $1(order)').replaceAll('let ', 'const ').replace(/\b(\d+)u\b/g, '$1')
   const fract = (x) => x - Math.floor(x)
   const hash = (x) => {

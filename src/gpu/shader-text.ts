@@ -33,7 +33,7 @@ const paired = new Set([
  * Keep breaks between statements for diagnostics. Fold wrapped expressions
  * without turning adjacent tokens into a new number, operator or comment. */
 export function compactShader(source: string) {
-  return uncomment(source).replace(/\s+/g, (gap: string, index: number, code: string) => {
+  const compact = uncomment(source).replace(/\s+/g, (gap: string, index: number, code: string) => {
     const left = code.charAt(index - 1)
     const right = code.charAt(index + gap.length)
     if (!left || !right) return gap.includes('\n') ? '\n' : ''
@@ -46,4 +46,6 @@ export function compactShader(source: string) {
     if (left === '>' && code[index - 2] !== '-' && /[a-zA-Z_]/.test(right)) return ' '
     return paired.has(left + right) ? ' ' : ''
   })
+  // A single statement has the same diagnostic precision on one line.
+  return compact.replace(/\{\n([^;{}\n]+;)\n\}/g, '{$1}')
 }

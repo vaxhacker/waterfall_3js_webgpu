@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { m, readGlobal, globalsLength, setup } from './gpu-commands.mjs'
+import { readShader } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -24,7 +24,7 @@ const keys = Object.keys(f.lavaFire.defaults)
 const magma = { ...m.defaults, ...m.withLiquid('Magma') }
 
 test('the draws and the shader divide the flames at the same places', async () => {
-  const shader = await readFile('src/gpu/lava-fire.wgsl', 'utf8')
+  const shader = readShader('lava-fire')
   for (const [name, first] of Object.entries(f.ventRanges)) {
     if (name === 'glow') continue
     assert.match(shader, new RegExp(`const FIRE_${name.toUpperCase()}=${first}u;`))
@@ -37,7 +37,7 @@ test('the draws and the shader divide the flames at the same places', async () =
 })
 
 test('the fire near the camera is counted the same in the draws and the shader', async () => {
-  const shader = await readFile('src/gpu/lava-blaze.wgsl', 'utf8')
+  const shader = readShader('lava-blaze')
   const read = (name) => Number(shader.match(new RegExp(`const ${name}=(\\d+)u;`))?.[1])
   assert.equal(f.nearFire.boxes, read('FIRE_CELLS') ** 2)
   assert.equal(f.nearFire.strandVertices, 6 * read('STRAND_ACROSS') * read('STRAND_DOWN'))
