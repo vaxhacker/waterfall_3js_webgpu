@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const close = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, `${a} ≉ ${b}`)
 const packed = (data, name, expected) =>
@@ -457,5 +458,66 @@ if (process.env.CASCADE_DAWN)
       renderer.destroy()
       output.destroy()
       maps.destroy()
+    }
+  })
+
+if (process.env.CASCADE_DAWN)
+  test('floor refinement keeps the first crossing when a post hides the bed', async () => {
+    // Use screen x = x/z + .5 and a ray starting two metres from the eye.
+    // The strip at 2.8 m covers the first crossing but misses the floor hit.
+    const code = await withParts(`
+      struct G { eye:vec4f, pool:vec4f, fx:vec4f, checkTone:vec4f }
+      var<private> g:G;
+      var<private> strip:bool;
+      var<private> reads:u32;
+      fn project(p:vec3f)->vec2f{return vec2f(.5+p.x/p.z,.5);}
+      fn point(uv:vec2f,z:f32)->vec3f{return vec3f((uv.x-.5)*z,0.,z);}
+      fn readDepth(uv:vec2f)->f32{
+        reads++;
+        return select(4.4,2.8,strip&&uv.x>.594&&uv.x<.635);
+      }
+      fn floe(uv:vec2f)->bool{return false;}
+      fn bedTag(uv:vec2f)->bool{return true;}
+      @group(0) @binding(0) var<storage,read_write> result:array<vec4f>;
+      @compute @workgroup_size(1) fn compare(@builtin(global_invocation_id) id:vec3u){
+        strip=id.x>=2u;
+        g.fx.w=2.+f32(id.x%2u);
+        let origin=vec3f(0.,0.,2.);
+        let dir=normalize(vec3f(.4,0.,1.));
+        let ground=vec3f(0.,0.,4.4);
+        let a=trace(origin,dir,2.4,1.,ground,vec3f(0.));
+        let steps=reads;
+        reads=0u;
+        g.checkTone.y=1.;
+        let b=trace(origin,dir,2.4,1.,ground,vec3f(0.,0.,1.));
+        result[id.x]=vec4f(a.x,b.x,f32(steps),f32(reads));
+      }`, 'pool')
+    const { gpu, globals: { GPUBufferUsage: B, GPUMapMode: M } } = nativeGpu()
+    const device = await (await gpu.requestAdapter()).requestDevice()
+    try {
+      const pipe = await device.createComputePipelineAsync({
+        layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'compare' },
+      })
+      const buffer = device.createBuffer({ size: 64, usage: B.STORAGE | B.COPY_SRC })
+      const read = device.createBuffer({ size: 64, usage: B.COPY_DST | B.MAP_READ })
+      const cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
+      pass.setPipeline(pipe)
+      pass.setBindGroup(0, device.createBindGroup({
+        layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer } }],
+      }))
+      pass.dispatchWorkgroups(4)
+      pass.end()
+      cmd.copyBufferToBuffer(buffer, 0, read, 0, 64)
+      device.queue.submit([cmd.finish()])
+      await read.mapAsync(M.READ)
+      const samples = new Float32Array(read.getMappedRange())
+      for (const i of [0, 4, 8, 12]) {
+        assert.equal(samples[i], samples[i + 1])
+        close(samples[i], .5 + .4 * (1 - 2 / (i < 8 ? 4.4 : 2.8)), .003)
+        assert.equal(samples[i + 2] - samples[i + 3], i < 8 ? 3 : 0)
+      }
+      read.unmap()
+    } finally {
+      device.destroy()
     }
   })
