@@ -1,6 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { SpeakerJog } from '../sim/speaker-jog'
 import type { TapePosition } from '../sim/jog-kernel'
+import { tapeFeel } from './tape-feel'
 import { emit } from './events'
 import styles from './styles/tape-jog.css'
 
@@ -10,46 +11,48 @@ const advice = 'Drag left to rewind, right to advance. Release to play. Tap for 
 export class TapeJog extends LitElement {
   static override styles = styles
   static override properties = {
-    shown: {}, muted: {}, paused: {}, jog: { attribute: false }, position: { state: true }, trims: { state: true },
+    shown: {}, muted: {}, paused: {}, jog: { attribute: false }, position: { state: true }, onPosition: { attribute: false },
   }
   declare shown: boolean
   declare muted: boolean
   declare paused: boolean
   declare jog?: SpeakerJog
   declare private position: TapePosition
-  declare private trims: boolean
-  private inertia = 24
-  private brake = 65
+  declare onPosition?: (position: TapePosition) => void
+  private unwatch: (() => void) | undefined
   private hand?: { id: number; x: number; moved: boolean; at: number }
   private track = 0
   private watched: SpeakerJog | undefined
   constructor() {
     super()
     this.position = empty
-    this.trims = false
+  }
+  private stopWatching() {
+    this.unwatch?.()
+    this.unwatch = undefined
   }
   private follow = (position: TapePosition) => {
     // Let the last turn settle when the panel closes. The button keeps
     // its tape indicator without polling during steady playback.
-    if (!this.shown && position !== empty && position.speed === 1) this.watched?.watch()
+    if (!this.shown && position !== empty && position.speed === 1) this.stopWatching()
     const replay = position.behind >= .05
     if (replay !== (this.position.behind >= .05)) emit(this, 'tape-delay', replay)
     this.track -= (position.behind - this.position.behind) * 24
     this.position = position
+    this.onPosition?.(position)
   }
   private observe(shownChanged = false) {
     const next = !this.muted && !this.paused ? this.jog : undefined
     if (next === this.watched && !shownChanged) return
     this.cancel()
     if (this.watched !== next) {
-      this.watched?.watch()
+      this.stopWatching()
       this.watched = next
       this.follow(empty)
     }
-    if (this.shown) next?.watch(this.follow)
+    if (this.shown && next && !this.unwatch) this.unwatch = next.watch(this.follow)
   }
   protected override willUpdate(changed: PropertyValues) {
-    if (!this.shown) this.trims = false
     this.observe(changed.has('shown'))
   }
   override connectedCallback() {
@@ -58,14 +61,14 @@ export class TapeJog extends LitElement {
   }
   override disconnectedCallback() {
     this.cancel()
-    this.watched?.watch()
+    this.stopWatching()
     this.watched = undefined
     super.disconnectedCallback()
   }
   private cancel = () => {
     if (!this.hand) return
     delete this.hand
-    this.watched?.move({ type: 'release', inertia: this.inertia / 100 })
+    this.watched?.move({ type: 'release', inertia: tapeFeel().inertia / 100 })
     window.removeEventListener('blur', this.cancel)
   }
   private down(e: PointerEvent) {
@@ -74,7 +77,7 @@ export class TapeJog extends LitElement {
     wheel.setPointerCapture(e.pointerId)
     this.hand = { id: e.pointerId, x: e.clientX, at: e.timeStamp, moved: false }
     window.addEventListener('blur', this.cancel)
-    this.watched?.move({ type: 'brake', strength: this.brake / 100 })
+    this.watched?.move({ type: 'brake', strength: tapeFeel().brake / 100 })
   }
   private drag(e: PointerEvent) {
     const hand = this.hand
@@ -83,7 +86,7 @@ export class TapeJog extends LitElement {
     if (!dx || (!hand.moved && Math.abs(dx) < 3)) return
     hand.x = e.clientX
     hand.moved = true
-    this.watched?.move({ type: 'turn', seconds: dx / (e.shiftKey ? 240 : 24) })
+    this.watched?.move({ type: 'turn', seconds: dx / (e.shiftKey ? 240 : 24), torque: tapeFeel().torque / 100 })
   }
   private up(e: PointerEvent) {
     const hand = this.hand
@@ -109,12 +112,6 @@ export class TapeJog extends LitElement {
     e.preventDefault()
     e.stopPropagation()
   }
-  private control(label: string, field: 'inertia' | 'brake', tip: string) {
-    return html`<label title=${tip}>${label}
-      <input type="range" aria-label=${label} aria-description=${tip} min="0" max="100" .value=${String(this[field])}
-        @input=${(e: Event) => { this[field] = (e.target as HTMLInputElement).valueAsNumber }}>
-    </label>`
-  }
   protected override render() {
     const { available, behind } = this.position
     const state = this.muted ? 'SOUND OFF' : this.paused ? 'PAUSED' :
@@ -122,10 +119,10 @@ export class TapeJog extends LitElement {
     const delay = Math.round(behind * 10) / 10
     const text = '−' + Math.floor(delay / 60) + ':' + (delay % 60).toFixed(1).padStart(4, '0')
     return html`<div class="top">
-      <button class="adjust" aria-label="Tape Jog · Inertia and Brake" title="Inertia and Brake"
-        aria-expanded=${this.trims} aria-controls="trims" @click=${() => { this.trims = !this.trims }}>
-        Jog <span aria-hidden="true"></span>
-      </button>
+      ${this.onPosition
+        ? html`<span class="speed">${available ? `${this.position.speed.toFixed(2)}×` : '–'}</span>`
+        : html`<button class="adjust" title="Open SCRUBZ" aria-label="Open SCRUBZ tape settings"
+            @click=${() => emit(this, 'open-scrubz', undefined)}>SCRUBZ</button>`}
       <button class="counter" title="Return to live sound" ?disabled=${!available} aria-label="Return to live sound" @click=${this.live}>
         <i class=${state === 'LIVE' ? 'on' : ''}></i>${state === 'PLAY' ? text : state}
       </button></div>
@@ -137,10 +134,6 @@ export class TapeJog extends LitElement {
           style=${'--roll:' + this.track + 'px'}
           @pointerdown=${this.down} @pointermove=${this.drag} @pointerup=${this.up}
           @lostpointercapture=${this.cancel} @pointercancel=${this.cancel} @keydown=${this.key}></div>
-      </div>
-      <div class="controls" id="trims" ?hidden=${!this.trims}>
-        ${this.control('Inertia', 'inertia', 'How long the reel coasts after release')}
-        ${this.control('Brake', 'brake', 'How quickly the reel stops when held still')}
       </div>`
   }
 }

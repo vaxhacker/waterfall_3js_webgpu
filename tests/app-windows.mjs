@@ -74,6 +74,7 @@ export const apps = {
   wf2080: 'wf2080-studio',
   wf33: 'wf33-studio',
   puremoods: 'puremoods-studio',
+  scrubz: 'scrubz-studio',
   sankyoku: 'sankyoku-studio',
   panford: 'pan-ford-studio',
   resort: 'resort-studio',
@@ -129,6 +130,22 @@ export async function checkAppWindows(fixture, page, some) {
     await shell.locator(tag).waitFor({ state: 'visible' })
     assert.equal(await shell.getAttribute('front'), '')
     assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
+    if (id === 'scrubz') {
+      const app = shell.locator('scrubz-studio')
+      const torque = app.getByRole('slider', { name: 'Torque' })
+      const inertia = app.getByRole('slider', { name: 'Inertia' })
+      const brake = app.getByRole('slider', { name: 'Brake' })
+      const values = () => Promise.all([torque, inertia, brake].map(slider => slider.inputValue()))
+      await app.getByRole('button', { name: 'Direct' }).click()
+      assert.deepEqual(await values(), ['94', '0', '98'])
+      await app.getByRole('button', { name: 'Glide' }).click()
+      assert.deepEqual(await values(), ['18', '78', '32'])
+      await torque.press('ArrowUp')
+      assert.deepEqual(await values(), ['19', '78', '32'])
+      assert.equal(await app.getByRole('button', { name: 'Glide' }).getAttribute('aria-pressed'), 'false')
+      await app.getByRole('button', { name: 'Studio' }).click()
+      assert.deepEqual(await values(), ['50', '24', '65'])
+    }
     if (id === 'suno') {
       assert.ok(await shell.locator('header suno-mark:not([faceplate])').isVisible())
       assert.ok(await shell.locator('suno-studio suno-mark[faceplate]').isVisible())

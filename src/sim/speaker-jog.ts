@@ -48,7 +48,7 @@ export class SpeakerJog {
   private closed = false
   private running = false
   private level = 0
-  private listener: ((position: TapePosition) => void) | undefined
+  private readonly listeners = new Set<(position: TapePosition) => void>()
   state: 'loading' | 'ready' | 'unavailable' = 'loading'
   constructor(private readonly source: GainNode) {
     const ctx = source.context
@@ -63,11 +63,11 @@ export class SpeakerJog {
       })
       source.connect(node)
       this.node = node
-      node.port.onmessage = ({ data }: MessageEvent<TapePosition>) => this.listener?.(data)
+      node.port.onmessage = ({ data }: MessageEvent<TapePosition>) => this.report(data)
       node.onprocessorerror = () => this.fail()
       this.move({ type: 'level', value: this.level })
       if (this.running) this.move({ type: 'start' })
-      if (this.listener) node.port.postMessage('watch')
+      if (this.listeners.size) node.port.postMessage('watch')
       node.connect(ctx.destination)
       source.disconnect(ctx.destination)
       this.state = 'ready'
@@ -79,14 +79,22 @@ export class SpeakerJog {
       this.close()
     }
     this.state = 'unavailable'
-    this.listener?.({ available: 0, behind: 0, speed: 1 })
+    this.report({ available: 0, behind: 0, speed: 1 })
   }
   move(action: JogMove) {
     this.node?.port.postMessage(action)
   }
-  watch(listener?: (position: TapePosition) => void) {
-    this.listener = listener
-    this.node?.port.postMessage(listener ? 'watch' : 'hide')
+  private report(position: TapePosition) {
+    for (const listener of this.listeners) listener(position)
+  }
+  /** SCRUBZ and the speaker popover share one read head. Each view releases
+   * only its own subscription. No clock messages are needed without a view. */
+  watch(listener: (position: TapePosition) => void) {
+    if (!this.listeners.size) this.node?.port.postMessage('watch')
+    this.listeners.add(listener)
+    return () => {
+      if (this.listeners.delete(listener) && !this.listeners.size) this.node?.port.postMessage('hide')
+    }
   }
   listen(level: number, running: boolean) {
     if (level !== this.level) {
