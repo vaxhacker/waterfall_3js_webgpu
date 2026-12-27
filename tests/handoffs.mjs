@@ -143,6 +143,23 @@ async function checkInterruptedTyping(app, page) {
   assert.equal((await state()).hidden, true, 'A shortcut works right after Enter')
   await page.keyboard.press('h')
   await settle(app)
+
+  // The shortcut itself can detach Explorer. Its second press must still work.
+  const wasOpen = await app.evaluate(el => el.explorerOpen)
+  if (!wasOpen) await app.evaluate(el => el.toggleExplorer())
+  const search = app.locator('settings-explorer').getByLabel('Search settings')
+  await search.fill('mis')
+  await search.press('t')
+  await search.fill('')
+  const launcher = app.locator('.utilities studio-launch[kind=explorer] button')
+  await launcher.focus()
+  await page.keyboard.press('h')
+  await settle(app)
+  assert.equal((await state()).hidden, true, 'H hides Explorer after a search')
+  await page.keyboard.press('h')
+  await settle(app)
+  assert.equal((await state()).hidden, false, 'H immediately brings back the UI after a search')
+  if (!wasOpen) await app.evaluate(el => el.toggleExplorer())
 }
 
 async function checkSearchCut(app, page) {

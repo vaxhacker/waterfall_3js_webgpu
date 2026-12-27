@@ -926,6 +926,8 @@ export async function checkColorWindow(page) {
   assert.equal(await app.evaluate((root) => root.lab.renderer.sampledGrade), undefined)
   await button('Fold K0LORS').click()
   await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.gradePreview)
+  // The fold has already stopped the preview. End this press before the next one.
+  await page.keyboard.up('Space')
   await settle()
   const plain = await copyWithoutClipboard(app)
   assert.ok(plain.length > 1000 && new Set(plain).size > 25)
