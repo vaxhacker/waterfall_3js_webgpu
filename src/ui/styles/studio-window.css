@@ -167,6 +167,15 @@ small {
   }
 }
 
+:host(#pathfinder) { --window-width: 436px; left: clamp(8px, 100vw - 452px, var(--edge, 26px)); }
+:host(#pathfinder[recording]) h2::before {
+  display: block;
+  margin-right: 6px;
+  content: "● REC";
+  color: #ff9883;
+  font: bold 12px monospace;
+  white-space: nowrap;
+}
 :host(#bindings) { --window-width: 1000px; }
 @media (width < 805px) {
   :host(#bindings) { top: 8px; --window-height: calc(100dvh - 16px); }

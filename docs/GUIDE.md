@@ -879,6 +879,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | World → Space | Try **Infinite Fold**, **Gravity Rose** and **Beat Frequency**. Change curvature and use Live math to tune the spatial modulation. |
 | Apps → Textures | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
 | Apps → UNDERWATER | Preview the waterline camera and adjust absorption, scattering, shafts, particles, bubbles and moving caustics. |
+| Apps → [PATHFINDER](PATHFINDER.md) | Fly with a gamepad, keyboard or touch. Record and replay one camera path per scene. |
 | Apps → GR1PH4ND | Choose Drift, Crane, Dolly or Orbit. Tune speed, roll and cinematic bars. **Clear banks** raises the camera above foreground rock. **Bank clearance** sets the extra height and **Orbit lookahead** starts the lift before a turn. Set the path to Manual to stop it. |
 | Apps → LENS | Set the focal length, sensor size, field of view, f-stop and focus. Macro shots follow the lens rail even with **Clear banks** on. |
 | Live math → Waves → Tune waves | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |

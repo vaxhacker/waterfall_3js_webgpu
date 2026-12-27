@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export * from './src/sim/pathfinder'
+    export { PilotControls } from './src/controls/pilot'
+    export { CameraRig } from './src/sim/camera'
+    export { defaults } from './src/sim/settings'` },
+  platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
+  loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
+})
+const { CameraRig, Flight, pose, duration, defaults, validTrack, PilotControls } =
+  await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+const start = { t: 0, x: 0, y: 6, z: 10, yaw: 0, pitch: 0, roll: 0, fov: 55 }
+test('replay follows each frame including holds, bank and lens despite sticks and terrain', () => {
+  const f = new Flight({ ...start })
+  f.record()
+  const deltas = [.02, .1, .05, .04, .08]
+  const frames = [{ ...start }]
+  for (const [i, dt] of deltas.entries()) {
+    const drive = [1, 0, 0, -1, 1][i]
+    Object.assign(f.input, { drive, turn: drive, zoom: drive, bank: drive, lift: drive, tilt: drive })
+    f.advance(dt)
+    frames.push({ ...f.eye, t: f.time })
+  }
+  f.stop()
+  assert.deepEqual(f.track, frames)
+  assert.ok(validTrack(f.track))
+  assert.ok(!validTrack([start, start]))
+  assert.ok(!validTrack([{}, {}]))
+  assert.deepEqual(pose(f.track, .09), { ...frames[1], t: .09 })
+  f.play()
+  for (const [i, dt] of [0, ...deltas].entries()) {
+    f.advance(dt, { at: () => 20 })
+    assert.deepEqual(f.eye, frames[i])
+  }
+  assert.ok(!f.playing)
+  const rig = new CameraRig()
+  rig.frame(defaults)
+  const before = rig.target.clone()
+  rig.update(1, 80, 0, defaults)
+  f.project(rig)
+  assert.equal(rig.camera.fov, frames.at(-1).fov)
+  assert.equal(rig.camera.position.z, frames.at(-1).z)
+  assert.deepEqual(before, rig.target)
+})
+
+test('both sticks and lift follow the original inputs even while the camera coasts', () => {
+  const f = new Flight({ ...start })
+  f.sticks = [.7, -.8, .1, -.2, .9]
+  f.record()
+  f.input.drive = .5
+  f.advance(.05)
+  f.sticks = [0,0,0,0,0]
+  f.advance(.05)
+  f.advance(.05)
+  f.stop()
+  assert.ok(validTrack(f.track))
+  assert.ok(!validTrack([{ ...start, sticks: [9] }, f.track[1]]))
+  f.play()
+  f.advance(0)
+  f.advance(.085)
+  assert.deepEqual(f.eye.sticks, [.7, -.8, .1, -.2, .9])
+  f.advance(.025)
+  assert.deepEqual(f.eye.sticks, [0,0,0,0,0])
+  assert.ok(f.eye.z < f.track[1].z)
+})
+
+test('one completed path survives empty starts and is replaced on stop', () => {
+  const f = new Flight({ ...start })
+  f.record()
+  f.advance(.1)
+  f.stop()
+  const first = f.track
+  f.record()
+  f.stop()
+  assert.equal(f.track, first)
+  f.record()
+  f.input.turn = 1
+  f.advance(.07)
+  f.play()
+  assert.ok(!f.playing)
+  assert.equal(f.track, first)
+  f.stop()
+  assert.notEqual(f.track, first)
+  assert.equal(duration(f.track), .07)
+  f.play()
+  f.record()
+  assert.ok(!f.take)
+})
+
+test('angle seam takes the short path and recording stops after five minutes', () => {
+  const track = [{ ...start, yaw: 3.12 }, { ...start, yaw: -3.12, t: 1 }]
+  assert.ok(Math.abs(pose(track, .5).yaw - Math.PI) < 1e-7)
+  const f = new Flight({ ...start })
+  f.record()
+  for (let i = 0; i < 3010; i++) f.advance(.1)
+  assert.ok(!f.take && validTrack(f.track))
+  assert.equal(duration(f.track), 300)
+  assert.equal(f.advance(.1), false)
+})
+
+test('pilot input waits for neutral, fires once, learns swaps and releases an unplugged pad', () => {
+  const p = new PilotControls()
+  const pad = { connected:true, id:'Pilot', mapping:'standard', index:0, axes:[0,0,0,0],
+    buttons: Array.from({length:17}, (_,i) => ({value: Number(i === 8), pressed:false})) }
+  const events = []
+  const sample = (pads=[pad]) => p.read(.05, pads, .1, a => { if (a === 'Record') events.push(a) })
+  sample()
+  assert.deepEqual(events, [])
+  pad.buttons[8].value = 0
+  sample()
+  pad.buttons[8].value = 1
+  pad.axes[1] = -1
+  sample()
+  assert.ok(sample().drive > .4)
+  assert.deepEqual(events, ['Record'])
+  assert.equal(sample([]).drive, 0)
+  p.learn('Record')
+  pad.axes[1] = pad.buttons[8].value = 0
+  sample()
+  pad.buttons[3].value = 1
+  sample()
+  assert.equal(p.source('Record'), 'pad:b3')
+  assert.equal(p.source('Fold'), 'pad:b8')
+  assert.deepEqual(events, ['Record'])
+  p.press({key:'r',code:'KeyR'}, a => events.push(a))
+  p.device.release({key:'r',code:'KeyR'})
+  sample()
+  assert.deepEqual(events, ['Record','Record'])
+})

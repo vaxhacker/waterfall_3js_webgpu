@@ -244,6 +244,7 @@ export class Lab {
   index = 0
   crossfader: Crossfader | undefined
   readonly keys = new Map<string, number>()
+  pilot?: import('./sim/pathfinder').Flight
   readControls?: (now: number) => void
   json() {
     const mix = this.crossfader
@@ -1784,7 +1785,8 @@ export class Lab {
         settings = renderSettings(scene, this.sim, this.chain)
       let audible = settings
       this.chain.syncWater(this.sim, settings)
-      const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
+      const elapsed = Math.max(0, (now - this.before) / 1000)
+      const dt = Math.min(0.1, elapsed)
       this.before = now
       const adaptive = settings.size === 'Auto' && (!this.capture || this.capture.clipboard) ? this.governor.scale : 1
       const requested = this.budget.render(settings)
@@ -1805,7 +1807,8 @@ export class Lab {
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       this.keepLand(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
-      const moving = navigate(this.camera, dt, settings, this.keys, this.holdsCamera())
+      const pilot = this.pilot
+      const moving = pilot ? pilot.advance(elapsed, this.sim.terrain) : navigate(this.camera, dt, settings, this.keys, this.holdsCamera())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.
@@ -1846,6 +1849,7 @@ export class Lab {
         // The LFO may have got there in these steps.
         this.keepLand(live)
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim)
+        pilot?.project(this.camera)
         // Sensor levels and triggers now include every completed weather
         // step. Deliver the same routed sample that this frame displays.
         if (this.audio.enabled && (live.weather !== 'Clear' || weatherActive(live, this.sim.airMotion))) {

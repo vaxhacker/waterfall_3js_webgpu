@@ -1,3 +1,4 @@
+import { pathfinderApp } from './pathfinder-app'
 import { bindingsApp } from './bindings-app'
 import type { InstrumentSpec } from './instrument-catalog'
 import type { AppDefinition } from './app-definition'
@@ -20,6 +21,7 @@ export const definedApps = [
   ...sceneApps,
   ...imageApps,
   ...videoApps,
+  pathfinderApp,
   ...rhythmApps,
   ...instrumentApps,
   ...voiceApps,

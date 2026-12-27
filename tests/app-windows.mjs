@@ -5,6 +5,7 @@ export const apps = {
   achievements: 'achievements-browser',
   history: 'history-browser',
   bindings: 'bindings-studio',
+  pathfinder: 'pathfinder-studio',
   ditto: 'ditto-editor',
   lisp: 'lisp-listener',
   events: 'event-viewer',

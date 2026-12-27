@@ -1,0 +1,173 @@
+// Run after npm run build. Use --headed on machines where headless Chrome
+// cannot composite a WebGPU canvas into a screenshot.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { mkdir } from 'node:fs/promises'
+import { launcher } from './app-launcher.mjs'
+
+const browser = await chromium.launch({
+  channel: 'chrome', headless: !process.argv.includes('--headed'),
+  args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=vulkan', '--use-vulkan=native',
+    '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--disable-vulkan-surface'],
+})
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+const errors = []
+page.on('pageerror', e => { if (!errors.length) console.error(e.message); errors.push(e.message) })
+page.setDefaultTimeout(45000)
+await mkdir('.cache', { recursive: true })
+const app = page.locator('cascade-lab')
+const ui = app.locator('studio-window#pathfinder pathfinder-studio')
+const button = name => ui.getByRole('button', { name, exact: true })
+const shot = async name => {
+  await page.screenshot({ path: `.cache/pathfinder-${name}.jpg`, quality: 94 })
+  console.log(name)
+}
+// Read complete simulator reporting intervals after the launcher and shader warmup.
+// Capture the results for comparison without a machine-dependent pass threshold.
+const sample = async label => {
+  if (!process.argv.includes('--timing')) return
+  const rates = await app.evaluate(async el => {
+    const lab = el.lab, samples = []
+    for (let i = 0; i < 5; i++) {
+      const report = lab.report
+      while (report === lab.report) await new Promise(resolve => requestAnimationFrame(resolve))
+      if (i > 0) samples.push(lab.fps)
+    }
+    return samples
+  })
+  console.log(label, rates, 'FPS')
+}
+const pad = (index, value) => page.evaluate(([i, level]) => { window.pad.buttons[i].value = level }, [index, value])
+const recording = active => ui.locator(`.rec[aria-pressed="${active}"]`).waitFor()
+try {
+  await page.goto(new URL('../dist/offline.html#p=cwmo43', import.meta.url).href, { timeout: 120000 })
+  await page.waitForFunction(() => {
+    const root = document.querySelector('cascade-lab')
+    if (root?.error) throw Error(root.error)
+    return root?.lab?.ready
+  }, undefined, { polling: 300, timeout: 220000 })
+  await page.evaluate(() => {
+    window.pad = { id: 'Test pad', index: 0, mapping: 'standard', connected: true, axes: [0,0,0,0],
+      buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) }
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.pad] })
+  })
+  await sample('Scene')
+  await launcher(app).choose('pathfinder')
+  const shell = app.locator('studio-window#pathfinder')
+  const pilot = async predicate => page.waitForFunction(predicate, await ui.elementHandle())
+  await button('Fly').click()
+  await pilot(el => el.flight && el.pad.device.hasPad)
+  assert.equal(await ui.locator('dialog').count(), 0)
+  assert.ok(await button('▶ Play').isDisabled())
+  assert.ok((await ui.locator('.terrain path').first().getAttribute('d')).length > 1000)
+  await sample('Fly')
+  await shot('1440')
+  await page.keyboard.press('r')
+  await recording(true)
+  const start = await ui.evaluate(el => el.flight.eye.z)
+  await page.keyboard.down('w')
+  await page.waitForFunction(z => document.querySelector('cascade-lab').lab.pilot.eye.z < z - .7, start)
+  await page.keyboard.up('w')
+  await ui.locator('.terrain polyline').waitFor()
+  // Strafe across the falls, then look back at the cascade from the new position.
+  const x = await ui.evaluate(el => el.flight.eye.x)
+  await page.keyboard.down('d')
+  await page.waitForFunction(x => document.querySelector('cascade-lab').lab.pilot.eye.x > x + 3.8, x)
+  await ui.locator('.left[data-active]').waitFor()
+  await page.keyboard.up('d')
+  await page.keyboard.down('ArrowLeft')
+  await pilot(el => el.flight.eye.yaw > .11)
+  await ui.locator('.right[data-active]').waitFor()
+  await page.keyboard.up('ArrowLeft')
+  await sample('Recording')
+  await shot('record')
+  await shell.getByRole('button', { name: /^Fold / }).first().click()
+  await shell.locator('#content').waitFor({ state: 'hidden' })
+  await page.mouse.move(1300, 640)
+  const folded = await ui.evaluate(el => {
+    window.draws = 0
+    window.instrumentChanges = new MutationObserver(() => window.draws++)
+    window.instrumentChanges.observe(el.shadowRoot, { attributes: true, characterData: true, childList: true, subtree: true })
+    return el.flight.time
+  })
+  await sample('Folded recording')
+  const yaw = await ui.evaluate(el => el.flight.eye.yaw)
+  await page.evaluate(() => { window.pad.axes[2] = .78 })
+  await page.waitForFunction(yaw => document.querySelector('cascade-lab').lab.pilot.eye.yaw < yaw - .13, yaw)
+  await page.evaluate(() => { window.pad.axes[2] = 0 })
+  await shot('folded')
+  assert.equal(await page.evaluate(() => {
+    window.instrumentChanges.disconnect()
+    return window.draws
+  }), 0, 'The folded instruments stay idle while the camera turns')
+  assert.ok(await shell.evaluate(el => el.hasAttribute('recording')))
+  await pad(8, 1)
+  await pilot(el => !el.flight.take && el.status.startsWith('Path saved'))
+  await pad(8, 0)
+  await pad(3, 1)
+  await recording(false)
+  await pad(3, 0)
+  const saved = await ui.evaluate(el => el.track)
+  assert.ok(saved.at(-1).t > folded && saved.at(-1).yaw < yaw - .12)
+  await button('▶ Play').click()
+  await page.mouse.move(1220, 590)
+  await pilot(el => el.flight.playing && el.flight.time > .04)
+  await page.keyboard.press('h')
+  await shell.locator('#content').waitFor({ state: 'hidden' })
+  await page.keyboard.press('h')
+  await shell.locator('#content').waitFor({ state: 'visible' })
+  await ui.locator('.sticks[data-replay] .left[data-active]').waitFor()
+  await shot('replay')
+  await ui.locator('.sticks[data-replay] .right[data-active]').waitFor()
+  await pilot(el => !el.flight.playing)
+  assert.deepEqual(await ui.evaluate(el => el.flight.eye), saved.at(-1))
+  await button('Pilot controls').click()
+  await ui.getByText('Test pad').waitFor()
+  await page.evaluate(() => { window.pad.axes[2] = .78 })
+  await ui.locator('.scope output').filter({ hasText: /7\d%/ }).waitFor()
+  await shot('controls')
+  await page.evaluate(() => { window.pad.axes[2] = 0 })
+  await button('Fly').click()
+  await button('Record flight').click()
+  await pilot(el => el.flight.time > .25)
+  await button('■ Stop').click()
+  await pilot(el => el.status.startsWith('Path saved'))
+  const replacement = await ui.evaluate(el => el.track)
+  assert.notDeepEqual(saved, replacement)
+  await shell.getByRole('button', { name: /^Close / }).first().click()
+  await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.pilot)
+  await launcher(app).choose('pathfinder')
+  await pilot(el => !!el.track)
+  assert.deepEqual(await ui.evaluate(el => el.track), replacement)
+  await button('Fly').click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForFunction(() => document.querySelector('cascade-lab').shadowRoot.querySelector("canvas").width <
+    document.querySelector('cascade-lab').shadowRoot.querySelector("canvas").height)
+  await ui.locator('.joystick.left').waitFor()
+  await shot('390')
+  await button('Pilot controls').click()
+  await ui.locator('.scope').waitFor()
+  await shot('phone-controls')
+  assert.ok(await ui.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+  await button('Release camera').click()
+  await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.pilot)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await app.getByRole('button', { name: 'Next preset', exact: true }).first().click()
+  await pilot(el => el.scene !== 'Hidden Sanctuary')
+  assert.equal(await ui.evaluate(el => el.track), undefined)
+  await button('Record flight').click()
+  await pilot(el => el.flight?.time > .2)
+  await button('■ Stop').click()
+  await pilot(el => el.status.startsWith('Path saved'))
+  await app.getByRole('button', { name: 'Previous preset', exact: true }).first().click()
+  await pilot(el => el.scene === 'Hidden Sanctuary' && el.track && !el.flight)
+  assert.deepEqual(await ui.evaluate(el => el.track), replacement)
+  assert.deepEqual(errors, [])
+  console.log('PATHFINDER passed')
+} catch (error) {
+  await shot('failure')
+  console.log(await ui.evaluate(el => [el.status, el.scene, !!el.flight, el.pad.device.status]).catch(() => errors))
+  throw error
+} finally {
+  await browser.close()
+}
