@@ -80,6 +80,25 @@ test('All eleven echo modes read the expected heads and the spring has an indepe
   assert.equal(sync.findIndex(x => x !== 0), 18000)
 })
 
+test('A fractional tape head plays the entire first hit after startup or reset', () => {
+  // At 44.1 kHz the head is 1102.5 samples away. Both halves count.
+  const frame = { ...initial, audioEchoMode: 0, audioEchoTime: 25 }
+  const unit = m.echoKernel(44100, frame, m.echoTime, m.transport)
+  function hit(start) {
+    const x = new Float32Array(1600 + start), l = new Float32Array(x.length)
+    x[start] = .25
+    unit.process(0, x, x, l, new Float32Array(x.length))
+    return l.slice(start)
+  }
+  const first = hit(0)
+  unit.reset()
+  const reference = hit(128)
+  assert.equal(reference.findIndex(x => x !== 0), 1102)
+  assert.deepEqual(first, reference)
+  unit.reset()
+  assert.deepEqual(hit(0), reference)
+})
+
 test('High cut and tape bandwidth shape the first play even at zero feedback', () => {
   for (const rate of [44100, 48000, 96000]) {
     const output = (audioEchoModel, audioEchoTreble, hz) => {

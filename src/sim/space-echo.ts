@@ -55,7 +55,14 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   }
   update(initial)
   function read(line: Float32Array, at: number) {
-    if (cursor - at > valid) return 0
+    // A fractional read just before the first recording still includes
+    // part of sample zero. The earlier neighbor is silence, even on reset.
+    if (cursor - at > valid) {
+      const weight = 1 - (cursor - at - valid)
+      if (!valid || weight <= 0) return 0
+      const start = cursor - valid
+      return weight * line[start < 0 ? start + line.length : start]!
+    }
     if (at < 0) at += line.length
     const i = Math.floor(at)
     return line[i]! + (at - i) * (line[i + 1 === line.length ? 0 : i + 1]! - line[i]!)
