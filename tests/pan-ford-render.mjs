@@ -3,7 +3,7 @@
 //   node tests/pan-ford-render.mjs
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -19,7 +19,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.webp': 'dataurl' },
   bundle: true, write: false, minify: true, target: 'es2022',
 })
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const browser = await launchChrome({ channel: 'chrome', headless: true })
 try {
   const page = await browser.newPage()
   const errors = []

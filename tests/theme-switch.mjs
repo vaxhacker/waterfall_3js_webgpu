@@ -1,4 +1,4 @@
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 import assert from 'node:assert/strict'
@@ -25,7 +25,7 @@ export async function themeTest() {
     write: false,
     target: 'es2022',
   })
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
     const page = await browser.newPage({
       viewport: { width: 1240, height: 760 },

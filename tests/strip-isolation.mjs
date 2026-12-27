@@ -2,7 +2,7 @@
 // alone and check that no other input strip receives its signal.
 import './background.mjs'
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { quiet, soundPage } from '../build/sound-levels.mjs'
 
 async function render({ key, id, ear }) {
@@ -138,7 +138,7 @@ async function checkCuts(page, rate) {
   console.log(rate, 'Hz · rapid cuts, rack levels and restoration passed')
 }
 
-const browser = await chromium.launch(quiet)
+const browser = await launchChrome(quiet)
 try {
   const page = await soundPage(browser, `
     import { alone } from './build/ready-sounds.mjs'

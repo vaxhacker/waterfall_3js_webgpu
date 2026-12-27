@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { checkTabInput } from './environmental-input.mjs'
 
@@ -69,7 +69,7 @@ export async function checkEnvironment() {
     target: 'es2022',
     write: false,
   })
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
     const page = await browser.newPage({ viewport: { width: 920, height: 800 } })
     const errors = []

@@ -1,7 +1,7 @@
 // Make the social preview and the touch icon from the same art, copy and
 // vector as the application. Output stays in the review folder until chosen.
 import { mkdir, readFile } from 'node:fs/promises'
-import { chromium } from 'playwright-core'
+import { launchChrome } from '../tests/launch-chrome.mjs'
 import { brandPage } from './identity.mjs'
 
 await mkdir('.cache/identity', { recursive: true })
@@ -11,7 +11,7 @@ const worlds = [
 ]
 const picture = async (name) => 'data:image/webp;base64,' + (await readFile(`renders/${name}.webp`)).toString('base64')
 const [icon, ...views] = await Promise.all([readFile('public/icon.svg'), ...worlds.map(([name]) => picture(name))])
-const render = await chromium.launch({ channel: 'chrome', headless: true })
+const render = await launchChrome({ channel: 'chrome', headless: true })
 try {
   const page = await render.newPage({ viewport: { width: 1200, height: 630 } })
   const vector = 'data:image/svg+xml;base64,' + icon.toString('base64')

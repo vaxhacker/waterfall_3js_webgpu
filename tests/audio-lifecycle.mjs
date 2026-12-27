@@ -12,7 +12,7 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
     'Chrome keeps Into K-Space sounding through timer throttling and repeated device interruptions'
   test(check, async t => {
     assert.ok(duration === 0 || Number.isInteger(duration) && duration >= 12 && duration <= 7200)
-    const { chromium } = await import('playwright-core')
+    const { launchChrome } = await import('./launch-chrome.mjs')
     const { outputFiles } = await build({
       stdin: {
         resolveDir: process.cwd(),
@@ -33,7 +33,7 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
       },
       bundle: true, minify: true, write: false, target: 'es2022',
     })
-    const browser = await chromium.launch({ channel: 'chrome', headless: true })
+    const browser = await launchChrome({ channel: 'chrome', headless: true })
     try {
       const page = await browser.newPage()
       if (reported) {

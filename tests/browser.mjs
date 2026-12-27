@@ -1,4 +1,4 @@
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { strict as assert } from 'node:assert'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -22,7 +22,7 @@ export async function smokeTest(url) {
     await mkdir('.cache', { recursive: true })
     await writeFile(fakeMic, toneFile())
   }
-  const browser = await chromium.launch({
+  const browser = await launchChrome({
     channel: 'chrome',
     headless: true,
     // Playwright hides every scroll bar. One of the window checks is about them.

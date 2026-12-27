@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 
 const types = {
   html: 'text/html',
@@ -133,7 +133,7 @@ function measure() {
 
 export async function transferTest(root = 'dist', mbps = 24) {
   const { server, requests, url } = await serveBuild(root)
-  const browser = await chromium.launch({
+  const browser = await launchChrome({
     channel: 'chrome',
     headless: true,
     args: [

@@ -4,7 +4,7 @@
 import './background.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 import { checkStudioGlass } from './studio-window-glass.mjs'
@@ -90,7 +90,7 @@ const bundle = await build({
   write: false,
   target: 'es2022',
 })
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const browser = await launchChrome({ channel: 'chrome', headless: true })
 try {
   await run()
 } finally {

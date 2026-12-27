@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { quiet, secondsFor, soundPage } from '../build/sound-levels.mjs'
 
 /** Sounds that come in over the usual water, rendered by the app's own mixer. */
 export async function checkArrivals() {
-  const browser = await chromium.launch(quiet)
+  const browser = await launchChrome(quiet)
   try {
     const open = () => soundPage(browser, `
       import { alone, bank, readySounds } from './build/ready-sounds.mjs'

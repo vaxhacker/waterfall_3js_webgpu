@@ -3,7 +3,7 @@
 import './background.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { designerWorker } from '../build/designer-worker.mjs'
 
@@ -24,7 +24,7 @@ const { outputFiles } = await build({
   loader: { '.webp': 'dataurl', '.wgsl': 'text', '.bin': 'empty' },
   bundle: true, write: false, target: 'es2022',
 })
-const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
+const browser = await launchChrome({ channel: 'chrome', args: ['--mute-audio'] })
 try {
   const page = await browser.newPage({ viewport: { width: 1100, height: 1250 } })
   const errors = []

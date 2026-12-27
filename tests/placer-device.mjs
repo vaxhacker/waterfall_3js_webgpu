@@ -2,7 +2,7 @@
  * with the same tune/applyPatch round trip as instrument-view. */
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
@@ -30,7 +30,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, plugins: [litStyles], loader: { '.bin':'binary', '.wgsl':'text', '.webp':'empty' },
 })
 if (import.meta.main) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try { await checkPlacer(browser) } finally { await browser.close() }
 }
 

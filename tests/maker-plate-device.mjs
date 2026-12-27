@@ -32,7 +32,7 @@ export async function checkMakerPlate(context, picture) {
 }
 
 if (process.argv[1]?.endsWith('maker-plate-device.mjs')) {
-  const { chromium } = await import('playwright-core')
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const { launchChrome } = await import('./launch-chrome.mjs')
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
   try { await checkMakerPlate(await browser.newContext({ deviceScaleFactor: 2 }), process.argv[2]) } finally { await browser.close() }
 }
