@@ -23,18 +23,19 @@ export class SceneHands implements ReactiveController {
     this.owner = this.panel.scene
   }
   begin(event: PointerEvent | KeyboardEvent, key: Parameter, value: number) {
-    if (event instanceof KeyboardEvent && event.repeat && !this.holds.holding(key)) {
-      // The focus can survive the cut along with its OS key repeat.
-      event.preventDefault()
-      return false
-    }
-    this.touched.add(key)
-    if (event instanceof KeyboardEvent) this.holds.key(event, key, value)
-    else if (!this.holds.holding(key)) this.holds.press(event, key, value)
-    return true
+    // The last coordinate can arrive on pointerup, after the window
+    // listener already released the hold. Never start a hold on that event.
+    if (event.type === 'pointerup') return !this.holds.holding(key) || this.holds.owns(key, (event as PointerEvent).pointerId)
+    const taken = event instanceof KeyboardEvent ? this.holds.key(event, key, value)
+      : this.holds.owns(key, event.pointerId) || this.holds.press(event, key, value)
+    if (taken) this.touched.add(key)
+    return taken
   }
   move(key: Parameter, value: number) { this.holds.move(key, value) }
-  end(key: Parameter) { this.holds.end(key) }
+  end(key: Parameter) {
+    this.touched.delete(key)
+    this.holds.end(key)
+  }
 }
 
 /** An interactive part of an editor. Preserve its DOM, focus and canvas while

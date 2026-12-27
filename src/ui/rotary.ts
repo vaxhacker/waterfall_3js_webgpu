@@ -18,8 +18,9 @@ export class RotaryDrag {
   }
 
   start(event: PointerEvent, value: number) {
-    if (!event.isPrimary || event.button !== 0) return
+    if (event.button !== 0 || event.ctrlKey) return
     event.preventDefault()
+    if (this.grab && this.grab.id !== event.pointerId) return
     const target = event.currentTarget as HTMLInputElement
     const scrolls = event.pointerType === 'touch' && getComputedStyle(target).touchAction === 'pan-y'
     if (!scrolls) target.focus({ preventScroll: true })
@@ -31,7 +32,7 @@ export class RotaryDrag {
 
   move(event: PointerEvent) {
     const grab = this.grab
-    if (!grab || grab.id !== event.pointerId) return
+    if (!grab || grab.id !== event.pointerId || event.currentTarget !== grab.input) return
     const input = event.currentTarget as HTMLInputElement
     if (grab.waiting) {
       const across = Math.abs(event.clientX - grab.x)
@@ -53,7 +54,8 @@ export class RotaryDrag {
     if (input.valueAsNumber !== previous) input.dispatchEvent(new Event('input'))
   }
 
-  end() {
+  end(event?: PointerEvent) {
+    if (event && this.grab?.id !== event.pointerId) return
     this.grab?.input.removeEventListener('input', this.holdStill, true)
     delete this.grab
   }

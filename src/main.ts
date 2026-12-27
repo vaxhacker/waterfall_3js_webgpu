@@ -48,6 +48,7 @@ import './ui/scene-macros'
 import './ui/mixer'
 import './ui/volume-panel'
 import './ui/manual-indicator'
+import { ControlScene } from './ui/control-scene'
 import type { ManualIndicator } from './ui/manual-indicator'
 import './ui/color-console'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
@@ -184,6 +185,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   static override styles = shellStyles
   private readonly lab = new Lab()
   private readonly appHost = new AppHost(this.lab)
+  private readonly controlScene = new ControlScene(this)
  private readonly pictures = new ScenePictures(
    new PictureCache(document.querySelector<HTMLMetaElement>('meta[name=cascade-version]')?.content ?? '', shippedPicture),
  )
@@ -2025,7 +2027,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const { lab, editable } = this
       const detail = (e as CustomEvent<SettingHold>).detail
       this.drivers.take('hand', detail, editable, modulate(editable, lab.sim.signalTime, lab.chain))
-      this.renderRoot?.querySelector<ManualIndicator>('manual-indicator')?.track(detail)
+      this.renderRoot?.querySelector<ManualIndicator>('manual-indicator')?.track?.(detail)
       lab.invalidate()
     })
     // A route editor in any window should name the connected input's lanes.
@@ -3463,22 +3465,26 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const away = cover || this.hiddenUI || this.presenting
     // A/B panels edit the selected side. Share its sampled settings only
     // within this render. Liquid editors need the pre-mixture values too.
+    const { controlScene, editable, sceneOwner } = this
+    const visit = sceneToken(sceneOwner)
+    controlScene.load(visit)
     let sampled: Settings | undefined
     const editFrame = () => {
       if (sampled) return sampled
-      const state = modulate(this.editable, sim.signalTime, lab.chain)
+      const state = modulate(editable, sim.signalTime, lab.chain)
       // Windows spread these settings, so hand them every key.
-      sampled = state.worksEnabled ? bindWorks(state === this.editable ? copySettings(state) : state, sim.works) : state
-      return sampled
+      sampled = state.worksEnabled ? bindWorks(state === editable ? copySettings(state) : state, sim.works) : state
+      return controlScene.sample(sampled, editable)
     }
     const separate = lab.crossfader || hasMixture(lab.settings) || hasMixture(live)
-    const now: WindowView = { get live() { whole ??= lab.live; return whole }, base: this.editable, frame: editFrame,
+    const now: WindowView = { get live() { whole ??= controlScene.sample(lab.live, editable); return whole }, base: editable, frame: editFrame,
       scene: lab.crossfader ? lab.crossfader.side + ':' + lab.crossfader.active.index : this.index,
-      owner: this.sceneOwner, sceneName: presets[lab.crossfader?.active.index ?? this.index]?.name }
+      owner: sceneOwner, visit, sceneName: presets[lab.crossfader?.active.index ?? this.index]?.name }
     // A window that nobody can see keeps what it had. A morph brings new
     // settings with every picture, and each would draw every hidden window.
-    if (away) this.held ??= now
-    else this.held = undefined
+    if (away) {
+      if (this.held?.visit !== visit) this.held = now
+    } else this.held = undefined
     const seen = this.held ?? now
     const inputs = this.appInputs
     const shell = this

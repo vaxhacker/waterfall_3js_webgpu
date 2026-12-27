@@ -279,7 +279,9 @@ input::-moz-range-thumb {
 }
 
 /* Also works on themes that replace the native range thumb. */
-input[data-manual-hold] {
+input[data-manual-hold],
+.rotor:has(> input[data-manual-hold]),
+control-face:has(> input[data-manual-hold]) {
   outline: 2px solid var(--hold-color, #f5b64b);
   outline-offset: 2px;
 }

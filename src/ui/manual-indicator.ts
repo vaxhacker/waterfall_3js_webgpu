@@ -9,15 +9,26 @@ import styles from './styles/manual-indicator.css'
 export class ManualIndicator extends LitElement {
   static override styles = styles
   private readonly held = new Map<Hold, Parameter>()
+  private listeners = new AbortController()
+
+  override disconnectedCallback() {
+    this.listeners.abort()
+    this.listeners = new AbortController()
+    if (this.held.size) {
+      this.held.clear()
+      this.requestUpdate()
+    }
+    super.disconnectedCallback()
+  }
 
   track({ key, hold }: SettingHold) {
     const release = () => {
       if (this.held.delete(hold)) this.requestUpdate()
     }
-    if (hold.value === undefined) return release()
+    if (hold.value === undefined || hold.signal?.aborted) return release()
     if (this.held.has(hold)) return
     this.held.set(hold, key)
-    hold.signal?.addEventListener('abort', release, { once: true })
+    hold.signal?.addEventListener('abort', release, { once: true, signal: this.listeners.signal })
     this.requestUpdate()
   }
 

@@ -1,6 +1,7 @@
 import { selectField } from './select-field'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
+import { ControlScene } from './control-scene'
 import { concealed, onceShown } from './concealed'
 import { emit } from './events'
 export { emit } from './events'
@@ -54,11 +55,9 @@ export interface SliderDress {
 /** @fires hold-setting when a hand takes the slider and when it lets go */
 export class FlowSlider extends ParameterRoutes {
   static override properties: PropertyDeclarations = {
-    scene: {attribute:false},
     rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
     text: {}, live: {type:Number}, count: {type:Number}, hint: {},
   }
-  declare scene?: object | undefined
   private readonly gestures = new SceneGesture(this)
   declare rotary: boolean
   declare dress?: SliderDress | undefined
@@ -78,7 +77,12 @@ export class FlowSlider extends ParameterRoutes {
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
   private drag?: RotaryDrag
-  private readonly hand = new HeldValue(this, () => emit<SettingHold>(this, 'hold-setting', { key: this.param, hold: this.hand }))
+  // Lit may already have assigned the next parameter when this hold ends.
+  private heldParam?: Parameter
+  private readonly hand = new HeldValue(this, () => {
+    if (this.hand.value !== undefined) this.heldParam = this.param
+    emit<SettingHold>(this, 'hold-setting', { key: this.heldParam ?? this.param, hold: this.hand })
+  })
   /** The way an arrow key that is down moves the value. */
   private arrow = 0
 
@@ -87,7 +91,6 @@ export class FlowSlider extends ParameterRoutes {
    * heard outside. */
   private readonly focused = ({ type, target }: FocusEvent) => {
     this.toggleAttribute('data-focus', type === 'focus' && (target as Element).matches(':focus-visible'))
-    if (type === 'blur') this.hand.end()
   }
 
   private sliderHint() {
@@ -106,13 +109,17 @@ export class FlowSlider extends ParameterRoutes {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    // A hold belongs to one setting of one scene. Each scene has its own routes.
-    // A tour that moves on leaves a held setting where it is, so the hold goes on.
-    // Rock, framing, seeds and counts cannot go along. They let go and show the
-    // next scene's own, also when it is only one step away.
+    // A loaded visit survives changes to the settings and routes. Only a
+    // slider outside an editor needs the older route and value heuristic.
     const away = changed.has('value') && Math.abs(this.value - (this.hand.value ?? this.value)) > controls[this.param][3] / 2
     const other = changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes
-    if (changed.has('scene') || changed.has('param') || (away && (other || onlyMovesWithScene(this.param)))) this.hand.end()
+    if (changed.has('scene') || changed.has('param') || (!this.scene && away && (other || onlyMovesWithScene(this.param)))) {
+      this.gestures.retire()
+      this.hand.end()
+      this.drag?.end()
+      delete this.drag
+      this.arrow = 0
+    }
   }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
@@ -159,15 +166,16 @@ export class FlowSlider extends ParameterRoutes {
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
       : resets ? `${description} Double-click to center.` : description
     const start = (e: PointerEvent) => {
-      if (e.button || e.ctrlKey || !e.isPrimary) return
-      this.hand.press(e, value)
-      if (this.scene) this.gestures.watch(e, () => {
-        this.hand.end()
-        this.drag?.end()
+      if (!this.hand.press(e, value)) return
+      const signal = this.hand.signal
+      this.gestures.watch(e, () => {
+        if (this.hand.signal === signal) this.hand.end()
+        this.drag?.end(e)
       })
       if (!turning) return
       this.drag ??= new RotaryDrag()
       this.drag.start(e, (e.currentTarget as HTMLInputElement).valueAsNumber)
+      signal?.addEventListener('abort', () => this.drag?.end(e), { once: true })
     }
     const wheel = (e: WheelEvent) => {
       this.drag ??= new RotaryDrag()
@@ -190,19 +198,14 @@ export class FlowSlider extends ParameterRoutes {
         @input=${set}
         @pointerdown=${start}
         @keydown=${(e: KeyboardEvent) => {
-          // A held key can continue repeating after a scene handoff.
-          if (e.repeat && this.hand.value === undefined && this.scene) {
-            e.preventDefault()
-            return
-          }
-          this.hand.key(e, value)
+          if (!this.hand.key(e, value)) return
           if (log) this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0
         }}
-        @keyup=${log ? () => { this.arrow = 0 } : nothing}
+        @keyup=${log ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing}
         @focus=${this.focused}
         @blur=${this.focused}
         @pointermove=${turning ? (e: PointerEvent) => this.drag?.move(e) : nothing}
-        @lostpointercapture=${turning ? () => this.drag?.end() : nothing}
+        @lostpointercapture=${turning ? (e: PointerEvent) => this.drag?.end(e) : nothing}
         @wheel=${drawn ? wheel : nothing}
         @dblclick=${resets ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
@@ -333,9 +336,11 @@ export abstract class SettingsPanel extends LitElement {
     return true
   }
   private wake: MutationObserver | undefined
+  private controlScene: ControlScene | undefined
   protected marks: ControlMarks | undefined
   override connectedCallback() {
     super.connectedCallback()
+    this.controlScene = ControlScene.find(this)
     this.marks = this.findMarks()
     this.marks?.join(this)
   }
@@ -344,6 +349,7 @@ export abstract class SettingsPanel extends LitElement {
     return findMarks(this)
   }
   override disconnectedCallback() {
+    this.controlScene = undefined
     this.marks?.leave(this)
     this.marks = undefined
     this.wake?.disconnect()
@@ -388,12 +394,14 @@ export abstract class SettingsPanel extends LitElement {
   protected get sliderVisit() { return this.editVisit }
   /** Sound editors present a live scene and keep an authored snapshot.
    * Only the latter is a safe starting point for a relative movement. */
-  protected get writtenDials(): Settings { return this.dialValues }
+  protected writtenFor(settings: Settings) { return this.controlScene?.base(settings) ?? settings }
+  protected get writtenDials(): Settings { return this.writtenFor(this.settings) }
 
   protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false, idleHint?: string,
     dress?: SliderDress, live?: number) {
-    const saved = this.writtenDials[key]
-    const now = this.dialValues[key]
+    const dials = this.dialValues
+    const now = dials[key]
+    const saved = dials === this.settings ? this.writtenDials[key] : now
     return html`<flow-slider
       .scene=${this.sliderVisit}
       .param=${key}
@@ -414,7 +422,7 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   protected routing(key: Parameter, label = controls[key][0]) {
-    return html`<parameter-routes .param=${key} .label=${label} .sources=${this.settings}
+    return html`<parameter-routes .scene=${this.sliderVisit} .param=${key} .label=${label} .sources=${this.settings}
       .mask=${this.settings.routes[key] ?? 0} .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}>${this.pin(key,label)}</parameter-routes>`
   }

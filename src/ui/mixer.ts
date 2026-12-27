@@ -400,6 +400,7 @@ export class SoundMixer extends AudioPanel {
       ${id==='Master' ? this.fixed('Limiter',rackOrder(this.base??this.settings,id).length + 2) : nothing}`
   }
   protected override render(){
+    this.presentControls(this.scene)
     const sources = this.showAll ? sourceIds : this.activeSources
     const empty = !this.showAll && !this.activeSources.size
     return html`${this.header(empty)}
