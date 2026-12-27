@@ -8,12 +8,12 @@ const bundle = (contents, metafile = false) => build({
 })
 const { outputFiles } = await bundle(`
   export * from './src/sim/arrival'
-  export { mixerBuses, mixKey } from './src/sim/mixer'
+  export { mixerBuses } from './src/sim/mixer'
   export { applyPatch } from './src/sim/recipe'
   export { defaults, preset, presets } from './src/sim/settings'
   export { bank, readySounds } from './build/ready-sounds.mjs'
 `)
-const { applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, setSavedSwitch, savedSwitch, sourcePower, defaults, forgetArrivals, levelUndo, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
+const { applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, setSavedSwitch, savedSwitch, sourcePower, defaults, forgetArrivals, levelUndo, levelsTaken, mixerBuses, playing, preset, presets,
   rememberArrivals, restoreArrivals, readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const measured = JSON.parse(await readFile('src/sim/arrival-levels.json', 'utf8'))
 const loudness = (key, name, level) => measured[key][name] + 20 * Math.log10(level / 100)
