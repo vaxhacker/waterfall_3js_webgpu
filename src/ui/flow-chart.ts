@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import type { CascadeTransit } from '../sim/cascade'
@@ -47,26 +48,21 @@ export class FlowChart extends LitElement {
   private held: { from: Settings, shown: Settings, view: PoolView, handle: Handle } | undefined
   private frame = 0
   private last = 0
-  private readonly resize = new ResizeObserver(([entry]) => {
-    const { width, height } = entry!.contentRect
-    if (width < 1 || height < 1) return
-    // A tablet can give the chart fewer pixels beside the controls than above them.
-    const below = getComputedStyle(this).getPropertyValue('--chart-shore').trim() === 'bottom'
-    this.shore = below ? { side: 'bottom', wide: 16 } : { side: 'right', wide: 30 }
-    this.box = { width, height }
-    this.view = undefined
-  })
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => {
+      const { width, height } = entry!.contentRect
+      if (width < 1 || height < 1) return
+      // Measure the layout selected by the container query.
+      const below = getComputedStyle(this).getPropertyValue('--chart-shore').trim() === 'bottom'
+      this.shore = below ? { side: 'bottom', wide: 16 } : { side: 'right', wide: 30 }
+      this.box = { width, height }
+      this.view = undefined
+    })
     this.running = this.whirling = this.streaming = false
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
   override disconnectedCallback() {
-    this.resize.disconnect()
     cancelAnimationFrame(this.frame)
     this.frame = 0
     super.disconnectedCallback()

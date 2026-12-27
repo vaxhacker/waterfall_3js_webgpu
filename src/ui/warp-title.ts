@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { bulge, spread } from './lettering'
 import styles from './styles/warp-title.css'
@@ -26,10 +27,10 @@ export class WarpTitle extends LitElement {
   private frame = 0
   private flat: HTMLCanvasElement | undefined
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly resized = new ResizeObserver(() => this.draw())
 
   constructor() {
     super()
+    observeSize(this, () => this.draw())
     this.text = ''
     this.addEventListener('pointermove', ({ clientX, pointerType }) => {
       const { left, width } = this.getBoundingClientRect()
@@ -40,12 +41,10 @@ export class WarpTitle extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     this.setAttribute('role', 'img')
-    this.resized.observe(this)
     if (!this.still.matches) this.spring()
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this.resized.disconnect()
     cancelAnimationFrame(this.frame)
     this.frame = 0
     this.bend = 1

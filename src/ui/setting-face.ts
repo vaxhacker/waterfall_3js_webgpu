@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, nothing } from 'lit'
 import { logarithmicDial } from '../sim/dials'
 import { controls, defaults, type Parameter } from '../sim/settings'
@@ -48,20 +49,12 @@ export class SettingFace extends LitElement {
   private readonly gesture = new PressDrag()
   /** When a finger last tapped. */
   private tapped = -Infinity
-  private readonly resize = new ResizeObserver(() => this.draw())
 
   constructor() {
     super()
+    observeSize(this, () => this.draw())
     this.axis = 'y'
     this.picked = this.round = false
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
-  override disconnectedCallback() {
-    this.resize.disconnect()
-    super.disconnectedCallback()
   }
   protected override updated() {
     this.draw()

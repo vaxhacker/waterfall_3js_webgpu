@@ -1,4 +1,6 @@
-import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
+import gridStyles from './styles/record-grid.css'
+import { recordGrid } from './record-grid'
+import { html, LitElement, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -42,7 +44,7 @@ export class RowTable extends LitElement {
   static override properties: PropertyDeclarations = {
     rows: { attribute: false }, columns: { attribute: false }, selected: {}, label: {}, sort: {}, down: { type: Boolean },
   }
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, gridStyles, styles]
   declare rows: readonly TableRow[]
   declare columns: readonly TableColumn[]
   declare selected: string
@@ -85,15 +87,14 @@ export class RowTable extends LitElement {
     const { columns, selected } = this
     const rows = this.growing.visible(this.sorted)
     const active = rows.some(({ id }) => id === selected)
-    return html`<table role="grid" aria-label=${this.label} aria-rowcount=${this.rows.length + 1}>
-        <thead><tr>${columns.map((column) => html`<th scope="col" part=${`head head-${column.id}`} ?data-wide=${column.wide}
-          aria-sort=${column.id === this.sort ? (this.down ? 'descending' : 'ascending') : nothing}>
-          <button type="button" @click=${() => this.sortBy(column)}>${column.name}</button></th>`)}</tr></thead>
-        <tbody tabindex="0" aria-label=${this.label} aria-activedescendant=${active ? `row-${selected}` : nothing} @keydown=${this.keys}>
+    const grid = recordGrid({
+      label: this.label, count: this.rows.length, active: active ? 'row-' + selected : undefined,
+      columns, sorted: this.sort, down: this.down, sort: column => this.sortBy(column), keys: this.keys,
+    }, html`
           ${repeat(rows, ({ id }) => id, (row) => html`<tr id=${`row-${row.id}`} aria-selected=${row.id === selected}
             @click=${() => emit(this, 'select-row', row.id)}>
-            ${columns.map((column) => html`<td part=${`cell ${column.id}`} ?data-wide=${column.wide}>${column.cell ? column.cell(row) : column.value(row)}</td>`)}</tr>`)}</tbody>
-      </table>${this.growing.tail()}`
+            ${columns.map((column) => html`<td part=${`cell ${column.id}`} ?data-wide=${column.wide}>${column.cell ? column.cell(row) : column.value(row)}</td>`)}</tr>`)}`)
+    return html`${grid}${this.growing.tail()}`
   }
 }
 customElements.define('row-table', RowTable)

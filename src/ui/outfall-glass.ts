@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, nothing } from 'lit'
 import { type OutfallLiquid, OutfallMonitor, type OutfallShot } from '../gpu/outfall-monitor'
 import { type OutfallView, outfallView, pipe, shownAt, waterAt } from '../gpu/outfall-view'
@@ -71,6 +72,12 @@ export class OutfallGlass extends SceneGlass {
 
   constructor() {
     super()
+    observeSize(this, (entries) => {
+      const box = entries.at(-1)?.contentRect
+      if (!box?.width || !box.height) return
+      this.sees = outfallView(box.width / box.height)
+      emit(this, 'outfall-view', this.sees)
+    })
     this.liquid = { sewage: 1, toxic: 1, scum: 0, clump: 1, sludge: 0, glow: 0, flecks: 0, pulse: 0, travel: 0 }
     this.clump = 1
     this.travel = 0
@@ -87,20 +94,6 @@ export class OutfallGlass extends SceneGlass {
       open: (canvas) => new OutfallMonitor(canvas, shot),
     }
     return shot
-  }
-  private readonly shape = new ResizeObserver((entries) => {
-    const box = entries.at(-1)?.contentRect
-    if (!box?.width || !box.height) return
-    this.sees = outfallView(box.width / box.height)
-    emit(this, 'outfall-view', this.sees)
-  })
-  override connectedCallback() {
-    super.connectedCallback()
-    this.shape.observe(this)
-  }
-  override disconnectedCallback() {
-    this.shape.disconnect()
-    super.disconnectedCallback()
   }
 
   /** Lets go of a drag and puts nothing back. For a scene that is no longer the same. */

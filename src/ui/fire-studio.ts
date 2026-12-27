@@ -1,5 +1,6 @@
+import { channelStatus } from './channel-status'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
+import { noSignal, type MeterReader } from '../sim/mixer'
 import { fireSound, fireTakes } from '../sim/fire-sound'
 import { FireHistory } from './fire-history'
 import { badge, panes } from './fire-glass'
@@ -67,16 +68,8 @@ export class FireStudio extends InstrumentPanel {
 
   private status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (s.audioMixFireMute >= .5) return 'FireSound strip muted'
-    if (!busAudible(s, 'Fire')) return 'Another strip soloed'
-    if (!levels.some(key => s[key])) return 'Raise a layer'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
-    if (s.audioMixFireDry <= -60) {
-      return Math.max(s.audioMixFireTapeA, s.audioMixFireTapeB) <= -60
-        ? 'Dry and sends off' : 'Dry off · check sends'
-    }
+    const status = channelStatus(s, this.running, 'Fire', levels.some(key => s[key]) ? '' : 'Raise a layer', 'FireSound strip')
+    if (status) return status
     return this.meterLevels ? '' : 'Meter unavailable'
   }
 

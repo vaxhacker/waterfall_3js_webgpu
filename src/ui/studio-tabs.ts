@@ -1,3 +1,4 @@
+import { tabIndexFor } from './tab-keys'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { emit } from './events'
 import focus from './styles/focus.css'
@@ -34,20 +35,9 @@ export class StudioTabs<T extends string = string> extends LitElement {
     this.renderRoot.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus(options)
   }
   private keys(e: KeyboardEvent, i: number) {
-    if (e.altKey || e.ctrlKey || e.metaKey) return
-    const n = this.tabs.length
-    const j =
-      e.key === 'Home'
-        ? 0
-        : e.key === 'End'
-          ? n - 1
-          : e.key === 'ArrowRight'
-            ? (i + 1) % n
-            : e.key === 'ArrowLeft'
-              ? (i + n - 1) % n
-              : -1
-    const next = this.tabs[j]
-    if (!next) return
+    const j = tabIndexFor(e, i, this.tabs.length)
+    if (j === undefined) return
+    const next = this.tabs[j]!
     e.preventDefault()
     e.stopPropagation()
     this.activate(next.id)

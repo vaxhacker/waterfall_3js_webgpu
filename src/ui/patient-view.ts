@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, nothing, type PropertyValues, svg } from 'lit'
 import { farthestTurn, faceParts, facePlace, faceTop, type FaceLook } from '../gpu/face-view'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -68,25 +69,20 @@ export class PatientView extends LitElement {
   private readonly pull = new PressDrag()
   private box = { width: 540, height: 620 }
   private frame = 0
-  private readonly resize = new ResizeObserver((entries) => {
-    const { width, height } = entries.at(-1)!.contentRect
-    if (!width || !height) return
-    this.box = { width, height }
-    this.requestUpdate()
-  })
 
   constructor() {
     super()
+    observeSize(this, (entries) => {
+      const { width, height } = entries.at(-1)!.contentRect
+      if (!width || !height) return
+      this.box = { width, height }
+      this.requestUpdate()
+    })
     this.resting = this.vacant = false
     this.turn = usual
     this.top = 0
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resize.observe(this)
-  }
   override disconnectedCallback() {
-    this.resize.disconnect()
     cancelAnimationFrame(this.frame)
     this.frame = 0
     super.disconnectedCallback()

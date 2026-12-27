@@ -6,6 +6,6 @@ import { sceneToken, type SceneOwner } from './loaded-scenes'
 // must still cancel a gesture, even when the recording has not changed.
 export function instrumentOwner(id: InstrumentId, owner: SceneOwner) {
   if (id === 'sensor') return owner
-  if ((instruments[id] as InstrumentSpec).bus || id === 'waterway' || id === 'stacks' || id === 'pelt' || id === 'spheres'
+  if ((instruments[id] as InstrumentSpec).bus || id === 'stacks' || id === 'pelt' || id === 'spheres'
     || definitionOf(id)?.needs.includes('scene')) return sceneToken(owner)
 }

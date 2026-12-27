@@ -1,3 +1,4 @@
+import { tabIndexFor } from './tab-keys'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -33,13 +34,10 @@ export class DividerNotebook extends LitElement {
     this.selected = ''
   }
   private readonly keys = (event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return
-    const at = this.dividers.findIndex(({ id }) => id === this.selected), count = this.dividers.length
-    const to = {
-      ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: count - 1,
-    }[event.key]
-    const next = to === undefined ? undefined : this.dividers[(to + count) % count]
-    if (!next) return
+    const at = this.dividers.findIndex(({ id }) => id === this.selected)
+    const index = tabIndexFor(event, at, this.dividers.length, 1)
+    if (index === undefined) return
+    const next = this.dividers[index]!
     event.preventDefault()
     event.stopPropagation()
     emit(this, 'change-divider', next.id)

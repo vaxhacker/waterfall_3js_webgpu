@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, svg, type PropertyValues } from 'lit'
 import { dronePitch, dronePresets, tongueAttack, tongueBand } from '../sim/didgeridoo-design'
 import { busAudible } from '../sim/mixer'
@@ -15,7 +16,6 @@ class WindDrone extends StrikePanel {
   static override styles = [...super.styles, styles]
   private drag: { id: number; vowel: number; breath: number } | undefined
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly resized = new ResizeObserver(() => this.paint())
   private get blocked() {
     const s = this.settings
     if (!this.running || !s) return 'Audio off or paused'
@@ -28,17 +28,16 @@ class WindDrone extends StrikePanel {
 
   constructor() {
     super()
+    observeSize(this, () => this.paint())
     new VisibleMeter(this, 48, () => !this.blocked && !this.reduced.matches, () => this.paint())
   }
 
   override connectedCallback() {
     super.connectedCallback()
     this.reduced.addEventListener('change', this.motion)
-    this.resized.observe(this)
   }
   override disconnectedCallback() {
     this.reduced.removeEventListener('change', this.motion)
-    this.resized.disconnect()
     this.drag = undefined
     super.disconnectedCallback()
   }

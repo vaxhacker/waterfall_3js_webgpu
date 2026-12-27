@@ -1,3 +1,4 @@
+import { tabIndexFor } from './tab-keys'
 import mathStyles from './styles/math.css'
 import { foundation } from './foundation'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
@@ -146,18 +147,11 @@ export class LiveMath extends LitElement {
   private navigate(e: KeyboardEvent) {
     const i = tabs.indexOf(this.topic)
     const step = matchMedia('(max-height:690px)').matches ? 1 : this.wide && matchMedia('(min-width:811px)').matches ? 7 : 3
-    const targets: Record<string, number> = {
-      Home: 0,
-      End: tabs.length - 1,
-      ArrowLeft: i - 1,
-      ArrowRight: i + 1,
-      ArrowUp: i - step,
-      ArrowDown: i + step,
-    }
-    const target = targets[e.key]
+    const target = tabIndexFor(e, i, tabs.length, step)
     if (target === undefined) return
     e.preventDefault()
-    this.activate(tabs[(target + tabs.length) % tabs.length]!)
+    e.stopPropagation()
+    this.activate(tabs[target]!)
   }
   private figures(from = 0, to?: number) {
     const { frame } = this

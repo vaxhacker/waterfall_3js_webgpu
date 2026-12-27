@@ -1,3 +1,5 @@
+import { toggleButton } from './toggle-button'
+import { indexedSelect, selectField } from './select-field'
 import { html, nothing, type PropertyDeclarations } from 'lit'
 import { fieldRecordings } from '../sim/field-design'
 import { arrange, capsules, fieldMics, fitMic, layouts, micKey, micKeys, rooms, stands, standMic,
@@ -153,13 +155,6 @@ class FieldMicDesk extends InstrumentPanel {
     else this.editOwn(patch)
   }
 
-  private selectTake(event: Event) {
-    const select = event.currentTarget as HTMLSelectElement
-    const index = Number(select.value)
-    if (index < 0) return
-    this.tune({ audioFieldTake: index })
-  }
-
   private arrange(e: Event) {
     const picker = e.currentTarget as HTMLSelectElement
     if (picker.selectedIndex < 1) return
@@ -179,15 +174,15 @@ class FieldMicDesk extends InstrumentPanel {
     return html`<div class="sources">
       <label class="take">
         <span>${fieldRecordings[take]?.channels === 4 ? 'Quad' : 'Stereo'}</span>
-        <select aria-label="Nature recording" aria-description="Choose a stereo or quad recording. Mics can pick out each of the four quad directions." data-setting="audioFieldTake" @change=${this.selectTake}>
-          ${fieldRecordings.map((r, i) => html`<option value=${i} .selected=${take === i}>${r.name}</option>`)}
-        </select>
+        ${indexedSelect({
+          label: 'Nature recording', setting: 'audioFieldTake', hint: 'Choose a stereo or quad recording. Mics can pick out each of the four quad directions.',
+        }, fieldRecordings.map(r => r.name), take, index => this.tune({ audioFieldTake: index }))}
       </label>
       <div class="buttons" role="group" aria-label="Audition recording">
-        ${['Original', 'Mics'].map((name, i) => html`<button type="button"
-          data-setting=${i === 1 ? 'audioFieldRigEnable' : nothing}
-          aria-pressed=${current === i} aria-label=${name} aria-description=${fieldMics.advice.audioFieldRigEnable}
-          @click=${() => this.hear(i)}>${name}</button>`)}
+        ${['Original', 'Mics'].map((text, i) => toggleButton({
+          text, pressed: current === i, setting: i === 1 ? 'audioFieldRigEnable' : undefined,
+          hint: fieldMics.advice.audioFieldRigEnable,
+        }, () => this.hear(i)))}
       </div>
     </div>
     <div class="tools">
@@ -198,10 +193,10 @@ class FieldMicDesk extends InstrumentPanel {
         </select>
       </label>
       <label class="take"><span>Space</span>
-        <select aria-label="Recording space" data-setting="audioFieldRigSpace" aria-description=${fieldMics.advice.audioFieldRigSpace}
-          @change=${(e: Event) => this.edit({ audioFieldRigSpace: (e.target as HTMLSelectElement).selectedIndex })}>
-          ${rooms.map((label, i) => html`<option .selected=${Math.round(s.audioFieldRigSpace) === i}>${label}</option>`)}
-        </select>
+        ${selectField({
+          label: 'Recording space', setting: 'audioFieldRigSpace', hint: fieldMics.advice.audioFieldRigSpace,
+        }, rooms.map((label, i) => html`<option .selected=${Math.round(s.audioFieldRigSpace) === i}>${label}</option>`),
+        (_, index) => this.edit({ audioFieldRigSpace: index }))}
       </label>
       <span role="status">${this.info()}</span>
     </div>`

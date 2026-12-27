@@ -49,16 +49,13 @@ Put it under `choices` in its group. For older settings outside a group the list
 
 ## An app
 
-An app is one Lit element that gets settings and sends `tune` with a partial patch. Describe it with [`defineApp`](../../src/ui/app-definition.ts), as [opium-app.ts](../../src/ui/opium-app.ts) does: title, place in the menu, settings, search words, drawing, note, light, and in `needs` what its window has to be given.
+Describe an instrument with [`defineApp`](../../src/ui/app-definition.ts). Start with [OPIUM](../../src/ui/opium-app.ts). The definition supplies the catalog, menu, search terms, icon, setting ownership, notes, activity light and editor tag.
 
-| File | What | If forgotten |
-| --- | --- | --- |
-| [apps.ts](../../src/ui/apps.ts) | Add the definition | The app does not exist |
-| [instrument-studios.ts](../../src/ui/instrument-studios.ts) | Import the element | A test fails |
-| [app-windows.mjs](../../tests/app-windows.mjs) | The browser test that opens every app | A test fails |
-| [main.ts](../../src/main.ts) and [instrument-view.ts](../../src/ui/instrument-view.ts) | Only for something that `needs` does not offer yet | Does not compile |
+1. Add the definition to its group, such as [water-apps.ts](../../src/ui/water-apps.ts). [apps.ts](../../src/ui/apps.ts) collects the groups. Position within a heading sets the launcher order.
+2. Import the Lit element in [instrument-studios.ts](../../src/ui/instrument-studios.ts). Keep element imports out of the definitions so the launcher can load before the editors.
+3. Include the window in [app-windows.mjs](../../tests/app-windows.mjs). Run `node tests/app-definitions.test.mjs` and `npm run test:browser -- --toolbar`. Check both the preview and the open window.
 
-Older apps are still spread over instrument-catalog, app-directory, app-notes, app-activity and instrument-view. Each can move to a definition by itself.
+Declare the inputs the editor reads in `needs`. For example, `['live', 'running', 'watchVideo']` supplies moving values, playback state and a preview feed. Use `windowRig`, `windowLive` or `windowRunning` when a preview should leave the camera alone or hold still. [AppHost](../../src/ui/app-host.ts) supplies the scene and services. [InstrumentView](../../src/ui/instrument-view.ts) binds the declared inputs. Sound instruments share a transport and meters. Editors with their own services, such as the Lisp host or the lazy encyclopedia, have dedicated bindings there.
 
 Things to know:
 
@@ -67,7 +64,13 @@ Things to know:
 - H and a presented tour hide a window without disconnecting it. Stop work and close readers when the window is out of sight, not only in `disconnectedCallback`.
 - Draw meters through [`VisibleMeter`](../../src/ui/visible-meter.ts). It stops while the window is folded, covered or hidden.
 - Import `emit` from [events.ts](../../src/ui/events.ts), not from `fields`, which brings the whole settings catalog.
-- The catalog must not import an element, or every app loads with the first screen.
+
+### Reusing controls
+
+- Use a Lit template for controls that share their owner's labels, focus order, styles and event handlers. [Select fields](../../src/ui/select-field.ts), [toggle buttons](../../src/ui/toggle-button.ts), [sequence controls](../../src/ui/sequence-controls.ts) and the [sortable grid](../../src/ui/record-grid.ts) keep native elements in that shadow root. Pass current values and callbacks. The editor decides what an edit changes.
+- Use a controller when the same behavior needs to follow different elements. Install [observeSize](../../src/ui/observe-size.ts) or [videoPreview](../../src/ui/video-preview.ts) once in the constructor. Both follow a replaced target and reconnect when Lit restores a cached window.
+- Use a Lit element when a control owns state, interaction or a drawing of its own. For a drawn slider, extend [SettingHandle](../../src/ui/setting-handle.ts) and supply the artwork and gesture mapping. The base handles keyboard steps, accessible values and pointer events.
+- Test shared behavior in [shared-controls.test.mjs](../../tests/shared-controls.test.mjs) and the actual interaction in a browser. Include a narrow window and a return to a cached editor.
 
 ## An instrument
 

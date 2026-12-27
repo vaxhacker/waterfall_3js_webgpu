@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { composeLine, scoreBars, type Part, type Score } from '../sim/scripture-cadence'
 import { scriptureLandings } from '../sim/scripture-design'
@@ -37,21 +38,13 @@ export class ScriptureBars extends LitElement {
   private preview: Score | undefined
   private playhead: HTMLElement | null = null
   private now: number | undefined
-  private readonly fit = new ResizeObserver(([entry]) => { this.width = Math.round(entry?.contentRect.width ?? 0) - 2 * margin })
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => { this.width = Math.round(entry?.contentRect.width ?? 0) - 2 * margin })
     this.idle = false
     this.word = -1
     this.width = 530
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.fit.observe(this)
-  }
-  override disconnectedCallback() {
-    this.fit.disconnect()
-    super.disconnectedCallback()
   }
 
   /** The reading on show, and the score it is being played from. */

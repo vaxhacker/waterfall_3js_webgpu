@@ -1,3 +1,5 @@
+import { checkField, percentInput } from './preference-fields'
+import { selectField } from './select-field'
 import { html, LitElement, nothing } from 'lit'
 import {
   type DeviceLimits,
@@ -114,12 +116,12 @@ export class DeviceLimitsPanel extends LitElement {
     format: (value: DeviceLimits[K]) => string,
   ) {
     return html`<label title=${hint}>${label}
-      <select aria-label=${label} aria-description=${hint} @change=${(e: Event) => {
-        const next = values[(e.currentTarget as HTMLSelectElement).selectedIndex]
-        if (next !== undefined) this.apply({ [key]: next })
-      }}>
-        ${values.map((n) => html`<option .value=${String(n)} .selected=${n === this.limits[key]}>${format(n)}</option>`)}
-      </select>
+      ${selectField({ label, hint },
+        values.map(n => html`<option .value=${String(n)} .selected=${n === this.limits[key]}>${format(n)}</option>`),
+        (_, index) => {
+          const next = values[index]
+          if (next !== undefined) this.apply({ [key]: next })
+        })}
     </label>`
   }
   private autoFit() {
@@ -197,9 +199,7 @@ export class DeviceLimitsPanel extends LitElement {
           : 'Sharpen reconstructed edges. Reduce this if the spray looks grainy.'
       }>
         <span>Sharpness <b>${native ? 'Off' : sharpness + '%'}</b></span>
-        <input aria-label="Reconstruction sharpness" type="range" min="0" max="100" step="1"
-          .value=${String(sharpness)} ?disabled=${native}
-          @input=${(e: Event) => this.apply({ sharpness: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+        ${percentInput('Reconstruction sharpness', sharpness, value => this.apply({ sharpness: value }), native)}
       </label>
       <div class="output">
         <span>${Math.round(renderScale ** 2 / 100)}% of output pixels</span>
@@ -233,27 +233,19 @@ export class DeviceLimitsPanel extends LitElement {
       return html`
       <label class="sharpness" title=${hint}>
         <span>${label}<b>${amount}%</b></span>
-        <input type="range" min="0" max="100" step="1" aria-label=${label} aria-description=${hint}
-          .value=${String(amount)} ?disabled=${!value.enabled}
-          @input=${(e: Event) => {
-            const n = (e.currentTarget as HTMLInputElement).valueAsNumber
-            if (key === 'detail' || key === 'micro') change({ [key]: n })
-            else tune({ [key]: n })
-          }}>
+        ${percentInput(label, amount, next => {
+          if (key === 'detail' || key === 'micro') change({ [key]: next })
+          else tune({ [key]: next })
+        }, !value.enabled, hint)}
       </label>`
     }
     return html`<section aria-label="Geometry">
       <div class="effects">
-        <label><input type="checkbox" .checked=${value.enabled}
-          @change=${(e: Event) => change({
-            enabled: (e.currentTarget as HTMLInputElement).checked,
-            ...value.autoEnabled && { autoEnabled: undefined },
-          })}>
-          Virtualized Geometry</label>
-        <label title="Ease detail when frames fall behind the target, then recover gradually.">
-          <input type="checkbox" .checked=${value.adaptive} ?disabled=${!value.enabled}
-            @change=${(e: Event) => change({ adaptive: (e.currentTarget as HTMLInputElement).checked })}>
-          Adaptive Performance</label>
+        ${checkField('Virtualized Geometry', value.enabled, enabled => change({
+          enabled, ...value.autoEnabled && { autoEnabled: undefined },
+        }))}
+        ${checkField('Adaptive Performance', value.adaptive, adaptive => change({ adaptive }), !value.enabled,
+          'Ease detail when frames fall behind the target, then recover gradually.')}
       </div>
       <div class="geometry">
         ${slider('detail', 'Geometry Detail', 'How far from the camera to keep finer plant and rock meshes.')}
@@ -385,13 +377,7 @@ export class DeviceLimitsPanel extends LitElement {
       <section aria-labelledby="effects">
         <h3 id="effects">Allowed effects</h3>
         <div class="effects">
-          ${optionalPasses.map(
-            (key) => html`<label>
-            <input type="checkbox" .checked=${limits[key]}
-              @change=${(e: Event) => this.apply({ [key]: (e.currentTarget as HTMLInputElement).checked })}>
-            ${effects[key]}
-          </label>`,
-          )}
+          ${optionalPasses.map(key => checkField(effects[key], limits[key], checked => this.apply({ [key]: checked })))}
         </div>
       </section>
       ${this.software ? html`<small>Software rendering detected. Check browser hardware acceleration.</small>` : nothing}

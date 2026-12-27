@@ -1,3 +1,4 @@
+import { videoPreview } from './video-preview'
 import { html, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { extensionLoss, focusPatch, macroKit, reproduction, workingDistance } from '../sim/close-focus'
@@ -52,13 +53,12 @@ export class LensControls extends InstrumentPanel {
   declare watchVideo?: VideoFeed
   declare readTime?: () => number
   declare readTargetDistance?: () => number
-  private feed: VideoFeed | undefined
-  private release: (() => void) | undefined
   private readonly ring = new LensRing()
   private get actual() { return this.live ?? this.settings }
 
   constructor() {
     super()
+    videoPreview(this)
     // Camera movement continues on paused frames. Refresh only while a
     // sweep or a follow operation can change the measured plane.
     new VisibleMeter(this, 48, () => {
@@ -74,24 +74,6 @@ export class LensControls extends InstrumentPanel {
   private lastDistance = 0
   private distance(s: Settings) {
     return focusDistance(s, this.readTime?.() ?? 0, s.followFocus ? this.readTargetDistance?.() : undefined)
-  }
-
-  override connectedCallback() {
-    super.connectedCallback()
-    this.requestUpdate()
-  }
-  override disconnectedCallback() {
-    this.release?.()
-    this.release = this.feed = undefined
-    super.disconnectedCallback()
-  }
-  protected override updated() {
-    const next = this.settings ? this.watchVideo : undefined
-    if (!this.isConnected || next === this.feed) return
-    this.release?.()
-    this.feed = next
-    const canvas = this.renderRoot.querySelector('canvas')
-    this.release = canvas && next ? next(canvas) : undefined
   }
 
   /** A manual edit selects its physical control. Presets retain the fields

@@ -7,8 +7,8 @@ import { build } from 'esbuild'
 
 const trial = `
 const trialApp = {
-  id: 'trial', title: 'TRIAL', group: 'Water', heading: 'Water', element: 'trial-studio', keys: ['rockSpray'],
-  needs: ['live', 'rig'], active: (s) => s.rockSpray ? 'On trial' : '', words: 'zeppelin', glyph: 'M1 1h2',
+  id: 'trial', title: 'TRIAL', group: 'Water', heading: 'Water', element: 'trial-studio', keys: ['trialSpray'],
+  needs: ['live', 'rig'], active: (s) => s.trialSpray ? 'On trial' : '', words: 'zeppelin', glyph: 'M1 1h2',
   tags: ['water', 'test', 'trial'], use: 'Try an app.', lore: 'It was never there.',
 } as const
 `
@@ -20,7 +20,7 @@ const { outputFiles } = await build({
       export { appDirectory, appGlyph, findApps } from './src/ui/app-directory'
       export { appNotes } from './src/ui/app-notes'
       export { sceneActivity } from './src/ui/app-activity'
-      export { instrumentFor, instrumentIds, isInstrument } from './src/ui/instrument-catalog'
+      export { instrumentFor, instrumentOn, instrumentIds, isInstrument } from './src/ui/instrument-catalog'
       export { controls, defaults } from './src/sim/settings'
       export { formationKeys } from './src/ui/cliffz-app'
       export { otherLocations } from './src/ui/setting-locations'
@@ -69,7 +69,7 @@ test('a new app is in the catalog, the menu, search and the notes', () => {
 
 test('its light and its settings lead to it', () => {
   assert.equal(m.sceneActivity('trial', m.defaults), '')
-  assert.equal(m.sceneActivity('trial', { ...m.defaults, rockSpray: 1 }), 'On trial')
+  assert.equal(m.sceneActivity('trial', { ...m.defaults, trialSpray: 1 }), 'On trial')
   assert.ok(m.instrumentFor('poppies') === 'opium' && m.instrumentFor('palms') === 'frondz')
 })
 
@@ -90,10 +90,26 @@ test('the switcher lives in the editors and picture controls belong to Video eff
   assert.equal(m.sceneActivity('videofx', { ...m.defaults, vtMosaic: 48 }), 'Video effects')
 })
 
+test('setting and bus ownership is independent of launcher order', () => {
+  for (const { id, keys, bus } of m.definedApps) {
+    for (const key of keys) assert.equal(m.instrumentFor(key), id, key)
+    if (bus) assert.equal(m.instrumentOn(bus), id, bus)
+  }
+})
+
+test('an editor never asks for two sources for the same input', () => {
+  const aliases = { windowLive: 'live', windowRig: 'rig', windowRunning: 'running' }
+  for (const { id, needs } of m.definedApps) {
+    const inputs = needs.map(need => aliases[need] ?? need)
+    assert.equal(new Set(inputs).size, inputs.length, id)
+  }
+})
+
 test('every defined app stands in the menu once, and its element is loaded', async () => {
   const listed = m.findApps().ids
   assert.equal(new Set(listed).size, listed.length)
   assert.deepEqual([...listed].sort(), Object.keys(m.appDirectory).sort())
+  assert.deepEqual(m.definedApps.map(({ id }) => id).sort(), [...m.instrumentIds].sort())
   const list = resolve('src/ui/instrument-studios.ts')
   const studios = await readFile(list, 'utf8')
   const files = await Promise.all(
@@ -101,11 +117,18 @@ test('every defined app stands in the menu once, and its element is loaded', asy
       readFile(resolve(dirname(list), `${path}.ts`), 'utf8').catch(() => ''),
     ),
   )
+  // The shell needs the loupe before the studios load. The encyclopedia
+  // has its own lazy bundle shared by previews and open windows.
+  const view = await readFile(resolve(dirname(list), 'instrument-view.ts'), 'utf8')
+  for (const path of ['./loupe', './encascada/encascada-book']) {
+    assert.ok(view.includes(`'${path}'`))
+    files.push(await readFile(resolve(dirname(list), `${path}.ts`), 'utf8'))
+  }
   for (const { element } of m.definedApps)
     if (element !== 'trial-studio')
       assert.ok(
         files.some((text) => text.includes(`define('${element}'`)),
-        `${element} is not in instrument-studios.ts`,
+        `${element} has no registration in the editor bundles`,
       )
 })
 

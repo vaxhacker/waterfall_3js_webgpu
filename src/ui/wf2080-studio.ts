@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import type { WfReading } from '../sim/wf2080'
 import { barsOf, soundOf, wf2080, wfLayerKeys, wfSounds, type Wf2080Key } from '../sim/wf2080-design'
@@ -68,13 +69,13 @@ export class Wf2080Studio extends InstrumentPanel {
   private declare waking: boolean
   private wakeTimer = 0
   private startedAt = -Infinity
-  private readonly fit = new ResizeObserver(([entry]) => {
-    // Below this the VALUE wheel leaves the rack and the layer keys cover the screen.
-    if (entry?.contentRect.width) this.phone = entry.contentRect.width < 618
-  })
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => {
+      // Below this the VALUE wheel leaves the rack and the layer keys cover the screen.
+      if (entry?.contentRect.width) this.phone = entry.contentRect.width < 618
+    }, 'article')
     this.chosen = this.mapped = 'audioWf2080Bright'
     this.page = 'Tone'
     this.layer = 0
@@ -84,20 +85,10 @@ export class Wf2080Studio extends InstrumentPanel {
     this.addEventListener('tune', event => this.switchOn((event as CustomEvent<Partial<Settings>>).detail, 'audioWf2080', 'audioMixWf2080Mute'))
     new VisibleMeter(this, 120, () => !!(this.running && this.settings.audioWf2080), () => { this.heard = this.report() })
   }
-  override connectedCallback() {
-    super.connectedCallback()
-    if (this.hasUpdated) this.watchSize()
-  }
   override disconnectedCallback() {
-    this.fit.disconnect()
     clearTimeout(this.wakeTimer)
     this.waking = false
     super.disconnectedCallback()
-  }
-  protected override firstUpdated() { this.watchSize() }
-  private watchSize() {
-    const rack = this.renderRoot.querySelector('article')
-    if (rack) this.fit.observe(rack)
   }
   private get voice() { return this.readVoice?.() as WfReading | undefined }
   private report() {

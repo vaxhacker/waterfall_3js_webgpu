@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
@@ -162,20 +163,20 @@ export class OrreryStudio extends SettingsPanel {
   private basis: readonly unknown[] = []
   private readonly sought: { at: number, settings?: Settings } = { at: 0 }
   private status = ''
-  private readonly fit = new ResizeObserver(entries => {
-    const width = entries.at(-1)?.contentRect.width
-    if (!width) return
-    this.compact = width < 760
-    // A tall face stops growing where the screen ends.
-    const unit = this.compact ? Math.min(width / 390, Math.max(1, (innerHeight - 64) / 800)) : width / 1100
-    this.style.setProperty('--u', `${unit.toFixed(4)}px`)
-  })
   /** The falls stand in the middle of the dial. */
   private readonly cut = (shape: number) => this.rig?.camera
     ? this.compact ? fallsAt(this.rig.camera, shape, 2.25, .5, .66) : fallsAt(this.rig.camera, shape, 2.25, .5, .59) : wholeScene
 
   constructor() {
     super()
+    observeSize(this, entries => {
+      const width = entries.at(-1)?.contentRect.width
+      if (!width) return
+      this.compact = width < 760
+      // A tall face stops growing where the screen ends.
+      const unit = this.compact ? Math.min(width / 390, Math.max(1, (innerHeight - 64) / 800)) : width / 1100
+      this.style.setProperty('--u', `${unit.toFixed(4)}px`)
+    })
     this.view = 'orbit'
     this.body = 'sun'
     this.page = 'home'
@@ -190,11 +191,9 @@ export class OrreryStudio extends SettingsPanel {
   }
   override connectedCallback() {
     super.connectedCallback()
-    this.fit.observe(this)
     this.addEventListener('keydown', this.escape)
   }
   override disconnectedCallback() {
-    this.fit.disconnect()
     this.removeEventListener('keydown', this.escape)
     super.disconnectedCallback()
   }

@@ -1,3 +1,5 @@
+import { indexedSelect } from './select-field'
+import { editButtons } from './edit-buttons'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import {
   bandFields,
@@ -374,11 +376,11 @@ export class Equalizer extends SettingsPanel {
         @recipe-applied=${()=>this.chooseLane(0)}></preset-picker>
       <div class="field mode">
         <label for="mode">Mode</label>
-        <select data-setting=${at('Mode')} id="mode" aria-label="EQ mode" aria-description=${modeHelp[this.mode]}
-          @change=${(e:Event)=>{
+        ${indexedSelect({ id: 'mode', setting: at('Mode'), label: 'EQ mode', hint: modeHelp[this.mode] },
+          eqModes, this.mode, mode => {
             this.chooseLane(0)
-            this.change('Mode',Number((e.currentTarget as HTMLSelectElement).value))
-          }}>${eqModes.map((name,i)=>html`<option value=${i} .selected=${i===this.mode}>${name}</option>`)}</select>
+            this.change('Mode', mode)
+          })}
         ${this.routing(at('Mode'),'EQ mode')}
       </div>
       <div class="field listen" ?data-solo=${!!this.monitor}>
@@ -389,12 +391,13 @@ export class Equalizer extends SettingsPanel {
       </div>
       ${this.linked ? nothing : html`<div class="field history">
         <div class="row">
-          <button type="button" aria-label="Undo EQ edit" ?disabled=${!this.cursor}
-            aria-description="Undo the last EQ edit, drag or preset. Use Ctrl or Command Z."
-            @click=${()=>this.restore(false)}>Undo</button>
-          <button type="button" aria-label="Redo EQ edit" ?disabled=${this.cursor === this.history.length}
-            aria-description="Restore an edit. Use Ctrl or Command Shift Z."
-            @click=${()=>this.restore(true)}>Redo</button>
+          ${editButtons({
+            subject: 'EQ edit',
+            undo: this.cursor ? () => this.restore(false) : undefined,
+            redo: this.cursor === this.history.length ? undefined : () => this.restore(true),
+            undoHint: 'Undo the last EQ edit, drag or preset. Use Ctrl or Command Z.',
+            redoHint: 'Restore an edit. Use Ctrl or Command Shift Z.',
+          })}
         </div>
       </div>`}
     </header>`
@@ -409,10 +412,9 @@ export class Equalizer extends SettingsPanel {
         ${other && !this.monitor ? html`<span class="other">${other}</span>` : nothing}
       </div>
       ${stereo ? nothing : html`<label>Edit
-        <select aria-label="Edit curve" aria-description="Change the solid curve. The dashed curve shows the other channel."
-          @change=${(e:Event)=>this.chooseLane(Number((e.currentTarget as HTMLSelectElement).value) as EQLane)}>
-          ${(this.mode?modeNames[this.mode]!:['Stereo','Side / Right']).map((v,i)=>html`<option value=${i} .selected=${this.lane===i}>${v}</option>`)}
-        </select>
+        ${indexedSelect({
+          label: 'Edit curve', hint: 'Change the solid curve. The dashed curve shows the other channel.',
+        }, this.mode ? modeNames[this.mode]! : ['Stereo', 'Side / Right'], this.lane, i => this.chooseLane(i as EQLane))}
       </label>`}
       ${this.mode ? html`<label><span>Curves</span>
         <select aria-label="Curve action" aria-description="Copy or swap the two curves once. Each curve keeps its own automation."
@@ -523,16 +525,16 @@ export class Equalizer extends SettingsPanel {
         <div class="selected">
           <div class="bar">
             <label class="field band">Band · Hz
-              <select aria-label="EQ band" aria-description="Select one of eight filters. Use the numbered points on the graph to drag frequency and gain."
-                @change=${(e:Event)=>{this.selected=Number((e.currentTarget as HTMLSelectElement).value)}}>
-                ${bands.map(({id},i)=>html`<option value=${i} .selected=${i===this.selected}>${i+1} · ${Math.round(s[at(`${bandID(this.lane,id)}Hz`)])}</option>`)}
-              </select>
+              ${indexedSelect({
+                label: 'EQ band', hint: 'Select one of eight filters. Use the numbered points on the graph to drag frequency and gain.',
+              }, bands.map(({ id }, i) => `${i + 1} · ${Math.round(s[at(`${bandID(this.lane, id)}Hz`)])}`),
+              this.selected, i => { this.selected = i })}
             </label>
             <div class="field shape"><label for="shape">Filter ${shapeIcon(shape)}</label>
-              <select id="shape" data-setting=${at(`${id}Type`)} aria-label=${'Band '+index+' filter'} aria-description="Choose a bell, shelf, notch, band-pass or a gentle or steep cut."
-                @change=${(e:Event)=>this.change(`${id}Type`,Number((e.currentTarget as HTMLSelectElement).value))}>
-                ${filterChoices.map(([name],i)=>html`<option value=${i} .selected=${i===shape}>${name}</option>`)}
-              </select>
+              ${indexedSelect({
+                id: 'shape', setting: at(`${id}Type`), label: 'Band ' + index + ' filter',
+                hint: 'Choose a bell, shelf, notch, band-pass or a gentle or steep cut.',
+              }, filterChoices.map(([name]) => name), shape, i => this.change(`${id}Type`, i))}
               ${this.routing(at(`${id}Type`),'Band '+index+' shape')}
             </div>
             <div class="field active">

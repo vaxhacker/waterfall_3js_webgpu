@@ -1,3 +1,4 @@
+import { videoPreview } from './video-preview'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { chooseFormat, displayActive, displayPower, type Format } from '../sim/philter'
@@ -18,17 +19,10 @@ export class PhilterStudio extends InstrumentPanel {
   static override properties = { watchVideo: { attribute: false }, live: { attribute: false } }
   declare watchVideo?: VideoFeed
   declare live?: Settings
-  private feed: VideoFeed | undefined
-  private release: (() => void) | undefined
 
-  override connectedCallback() {
-    super.connectedCallback()
-    this.requestUpdate()
-  }
-  override disconnectedCallback() {
-    this.release?.()
-    this.release = this.feed = undefined
-    super.disconnectedCallback()
+  constructor() {
+    super()
+    videoPreview(this)
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const old = changes.get('live')
@@ -36,14 +30,6 @@ export class PhilterStudio extends InstrumentPanel {
     return changes.size !== 1 || !old || !next || old.filter !== next.filter ||
       old.filterMix !== next.filterMix || old.pixel !== next.pixel ||
       old.rasterLines !== next.rasterLines || old.philterBypass !== next.philterBypass
-  }
-  protected override updated() {
-    if (!this.isConnected || this.feed === this.watchVideo) return
-    this.release?.()
-    this.feed = this.watchVideo
-    // The shared stage feed owns visibility, folding and frame pacing.
-    const canvas = this.renderRoot.querySelector('canvas')
-    this.release = canvas && this.feed ? this.feed(canvas) : undefined
   }
 
   private selectFormat(e: CustomEvent<Format>) {

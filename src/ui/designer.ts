@@ -1,3 +1,4 @@
+import { tabIndexFor } from './tab-keys'
 import { html, noChange, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
@@ -203,21 +204,11 @@ export class WaterfallDesigner extends SettingsPanel {
     this.selected = designerBanks[bank][0]
   }
   private async turn(event: KeyboardEvent) {
-    const index = banks.indexOf(this.bank)
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? banks.length - 1
-          : event.key === 'ArrowRight'
-            ? index + 1
-            : event.key === 'ArrowLeft'
-              ? index - 1
-              : undefined
+    const next = tabIndexFor(event, banks.indexOf(this.bank), banks.length)
     if (next === undefined) return
     event.stopPropagation()
     event.preventDefault()
-    this.choose(banks[(next + banks.length) % banks.length] ?? this.bank)
+    this.choose(banks[next]!)
     await this.updateComplete
     this.renderRoot.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true })
   }

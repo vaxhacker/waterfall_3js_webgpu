@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      export { observeSize } from './src/ui/observe-size'
+      export { videoPreview } from './src/ui/video-preview'
+      export { tabIndexFor } from './src/ui/tab-keys'
+      export { channelStatus } from './src/ui/channel-status'
+      export { defaults } from './src/sim/settings'
+    `,
+  },
+  bundle: true, write: false, platform: 'node', format: 'esm',
+  loader: { '.bin': 'empty', '.webp': 'empty' },
+})
+const { observeSize, videoPreview, tabIndexFor, channelStatus, defaults } =
+  await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+function windowHost() {
+  return {
+    isConnected: true,
+    hasUpdated: false,
+    addController(controller) { this.controller = controller },
+    renderRoot: { target: null, querySelector() { return this.target } },
+    render(target) {
+      this.renderRoot.target = target
+      this.controller.hostUpdated()
+      this.hasUpdated = true
+    },
+    connect(connected) {
+      this.isConnected = connected
+      if (connected) this.controller.hostConnected()
+      else this.controller.hostDisconnected()
+    },
+  }
+}
+
+test('a preview follows its canvas and feed, including cache detach and reattach without a render', () => {
+  const host = windowHost(), log = []
+  const feed = id => canvas => {
+    log.push(`start ${id}${canvas}`)
+    return () => log.push(`stop ${id}${canvas}`)
+  }
+  host.watchVideo = feed('A')
+  videoPreview(host)
+  host.connect(true)
+  host.render(null)
+  host.render(1)
+  host.render(1)
+  host.render(2)
+  host.watchVideo = feed('B')
+  host.render(2)
+  host.connect(false)
+  host.render(3)
+  host.connect(true)
+  host.watchVideo = undefined
+  host.render(3)
+  host.connect(false)
+  assert.deepEqual(log, ['start A1', 'stop A1', 'start A2', 'stop A2', 'start B2', 'stop B2', 'start B3', 'stop B3'])
+})
+
+test('a size observer follows one face, including replacement and a cached return', () => {
+  const host = windowHost(), seen = new Set()
+  const previous = globalThis.ResizeObserver
+  globalThis.ResizeObserver = class {
+    observe(target) { seen.add(target) }
+    disconnect() { seen.clear() }
+  }
+  try {
+    observeSize(host, () => {}, 'article')
+    host.connect(true)
+    assert.equal(seen.size, 0)
+    host.render('one')
+    assert.deepEqual([...seen], ['one'])
+    host.render('two')
+    assert.deepEqual([...seen], ['two'])
+    host.connect(false)
+    assert.equal(seen.size, 0)
+    host.connect(true)
+    assert.deepEqual([...seen], ['two'])
+    host.render(null)
+    assert.equal(seen.size, 0)
+  } finally {
+    if (previous) globalThis.ResizeObserver = previous
+    else delete globalThis.ResizeObserver
+  }
+})
+
+test('tabs wrap, keep modifier shortcuts free and only move vertically in a row layout', () => {
+  assert.equal(tabIndexFor({ key: 'ArrowLeft' }, 0, 4), 3)
+  assert.equal(tabIndexFor({ key: 'ArrowRight' }, 3, 4), 0)
+  assert.equal(tabIndexFor({ key: 'Home' }, 3, 4), 0)
+  assert.equal(tabIndexFor({ key: 'End' }, 0, 4), 3)
+  assert.equal(tabIndexFor({ key: 'ArrowDown' }, 1, 7), undefined)
+  assert.equal(tabIndexFor({ key: 'ArrowUp' }, 1, 7, 3), 5)
+  assert.equal(tabIndexFor({ key: 'Home' }, 0, 0), undefined)
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey'])
+    assert.equal(tabIndexFor({ key: 'ArrowLeft', [modifier]: true }, 2, 4), undefined)
+})
+
+test('a strip reports the first silent stage but distinguishes dry mute from muted sends', () => {
+  const s = { ...defaults, audioLevel: 1, audioMixChoirMute: 1, audioMixChoirDry: -60, audioMixChoirTapeA: -60, audioMixChoirTapeB: -60 }
+  assert.equal(channelStatus(s, false, 'Choir'), 'Audio off or paused')
+  assert.equal(channelStatus(s, true, 'Choir', 'No source'), 'Choir muted')
+  s.audioMixChoirMute = 0
+  assert.equal(channelStatus(s, true, 'Choir', 'No source'), 'No source')
+  assert.equal(channelStatus(s, true, 'Choir'), 'Dry and sends off')
+  s.audioMixChoirTapeB = -12
+  assert.equal(channelStatus(s, true, 'Choir'), 'Dry off · check sends')
+  s.audioMixChoirDry = 0
+  assert.equal(channelStatus(s, true, 'Choir'), '')
+})

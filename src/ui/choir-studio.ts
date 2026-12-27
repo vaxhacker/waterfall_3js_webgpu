@@ -1,6 +1,7 @@
+import { channelStatus } from './channel-status'
 import { html, svg, type PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
+import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { choirVowels } from '../sim/slow-tones'
 import { formants } from '../sim/soundscape'
@@ -68,16 +69,7 @@ export class ChoirStudio extends InstrumentPanel {
   }
   private status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (s.audioMixChoirMute >= .5) return 'Choir muted'
-    if (!busAudible(s, 'Choir')) return 'Another strip soloed'
-    if (!s.audioChoir) return 'Raise Breath choir'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
-    if (s.audioMixChoirDry <= -60)
-      return Math.max(s.audioMixChoirTapeA, s.audioMixChoirTapeB) <= -60
-        ? 'Dry and sends off' : 'Dry off · check sends'
-    return ''
+    return channelStatus(s, this.running, 'Choir', s.audioChoir ? '' : 'Raise Breath choir')
   }
 
   // Reuse the meter's visibility-gated read. The side panes respond to

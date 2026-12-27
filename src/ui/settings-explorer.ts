@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { cache } from 'lit/directives/cache.js'
 import { keyed } from 'lit/directives/keyed.js'
@@ -162,10 +163,6 @@ export class SettingsExplorer extends SettingsPanel {
   declare private width: number
   /** Widths someone chose. 0 follows the window. */
   declare private columns: { readonly tree: number; readonly about: number }
-  private readonly size = new ResizeObserver(([entry]) => {
-    // A window that is hidden has no width. Keep its layout for later.
-    if (entry?.contentRect.width) this.width = entry.contentRect.width
-  })
 
   private readonly tagged = new TagController(this)
   private readonly beside = new ControlMarks(this, (field, label) => html`<setting-marks .scene=${this.base} .field=${field} .label=${label}
@@ -207,6 +204,10 @@ export class SettingsExplorer extends SettingsPanel {
 
   constructor() {
     super()
+    observeSize(this, ([entry]) => {
+      // A window that is hidden has no width. Keep its layout for later.
+      if (entry?.contentRect.width) this.width = entry.contentRect.width
+    })
     new PinController(this)
     new KeepScroll(this)
     new KeepFocus(this, () => this.holdFocus())
@@ -237,14 +238,12 @@ export class SettingsExplorer extends SettingsPanel {
     super.connectedCallback()
     // Know the layout before drawing it for the first time.
     this.width ||= this.clientWidth
-    this.size.observe(this)
   }
   override disconnectedCallback() {
     clearTimeout(this.later)
     clearTimeout(this.waiting)
     this.waiting = undefined
     this.recipe = empty
-    this.size.disconnect()
     super.disconnectedCallback()
   }
 

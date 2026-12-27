@@ -1,4 +1,5 @@
 import { emit } from './events'
+import { observeSize } from './observe-size'
 import { html, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { DesignTransit } from '../sim/designer-flow'
@@ -55,7 +56,6 @@ export class WhitewaterStudio extends SettingsPanel {
   /** The setting on the strip: the last one touched or focused. */
   declare private chosen: Parameter
   private face: CobaltFace | undefined
-  private readonly resize = new ResizeObserver(() => this.measure())
   private measure() {
     const room = this.clientWidth
     this.wide = room && limit(room, narrowest, 640)
@@ -64,6 +64,7 @@ export class WhitewaterStudio extends SettingsPanel {
 
   constructor() {
     super()
+    observeSize(this, () => this.measure())
     this.wide = 0
     this.zoom = 1
     this.turned = { sheet: 0, impact: 0 }
@@ -72,11 +73,6 @@ export class WhitewaterStudio extends SettingsPanel {
   override connectedCallback() {
     super.connectedCallback()
     this.measure()
-    this.resize.observe(this)
-  }
-  override disconnectedCallback() {
-    this.resize.disconnect()
-    super.disconnectedCallback()
   }
   protected override willUpdate(changes: PropertyValues) {
     if (!changes.has('wide')) return

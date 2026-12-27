@@ -1,3 +1,4 @@
+import { videoPreview } from './video-preview'
 import { html, LitElement } from 'lit'
 import { type CircuitClock, fixtureColor } from '../sim/ballast'
 import { aimPoint, beamMeter } from '../sim/beam-meter'
@@ -36,8 +37,6 @@ class BeamStage extends LitElement {
   declare watchVideo?: VideoFeed
   declare rig?: CameraRig
   declare readTransit?: () => DesignTransit
-  private feed: VideoFeed | undefined
-  private release: (() => void) | undefined
   private pad!: HTMLElement
   private drag?: { pointer: number, id: Lamp, original: LightPatch }
   private cursor = { u: 0, t: .5 }
@@ -54,6 +53,10 @@ class BeamStage extends LitElement {
       !!s.orreryEnabled || !!(s.moon && s.moonSpeed))
   }, () => this.draw())
 
+  constructor() {
+    super()
+    videoPreview(this)
+  }
   override connectedCallback() {
     super.connectedCallback()
     this.dirty = true
@@ -62,8 +65,6 @@ class BeamStage extends LitElement {
   }
   override disconnectedCallback() {
     this.finish()
-    this.release?.()
-    this.release = this.feed = undefined
     this.reduced.removeEventListener('change', this.refresh)
     super.disconnectedCallback()
   }
@@ -79,10 +80,6 @@ class BeamStage extends LitElement {
   }
   protected override updated() {
     if (this.drag && this.drag.id !== this.lamp) this.finish()
-    if (!this.isConnected || this.feed === this.watchVideo) return
-    this.release?.()
-    this.feed = this.watchVideo
-    this.release = this.feed?.(requiredElements(this.renderRoot)('canvas'))
   }
   private readonly refresh = () => {
     this.dirty = true
