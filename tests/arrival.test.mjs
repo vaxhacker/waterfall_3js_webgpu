@@ -13,7 +13,7 @@ const { outputFiles } = await bundle(`
   export { defaults, preset, presets } from './src/sim/settings'
   export { bank, readySounds } from './build/ready-sounds.mjs'
 `)
-const { applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, setSavedSwitch, savedSwitch, sourcePower, defaults, forgetArrivals, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
+const { applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, setSavedSwitch, savedSwitch, sourcePower, defaults, forgetArrivals, levelUndo, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
   rememberArrivals, restoreArrivals, readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const measured = JSON.parse(await readFile('src/sim/arrival-levels.json', 'utf8'))
 const loudness = (key, name, level) => measured[key][name] + 20 * Math.log10(level / 100)
@@ -196,6 +196,53 @@ test('Undo goes back to a level that came from here, and what a hand has set sta
   assert.equal(pick(hand(s, 33), 'Sheet brass')[key], 33)
   assert.equal(pick(hand(s, s[key]), 'Sheet brass')[key], s[key], 'the same number by hand')
   forgetArrivals()
+})
+
+test('local preset Undo restores its own fitted source without claiming other strips', () => {
+  const owner = {}, key = 'audioNoise', other = 'audioCity'
+  const falls = mixerBuses.find(strip => strip.id === 'Falls')
+  let s = { ...defaults, audioRoar: 47, audioSpray: 63, audioDrops: 37, [key]: 0, [other]: 0 }
+  const apply = patch => {
+    levelsTaken(patch, owner)
+    s = applyPatch(s, patch)
+    followParkedLevels(owner, s)
+  }
+  const choose = name => arrive(s, key, name, {}, undefined, owner)
+  apply(choose('Wire whistle'))
+  const first = s[key]
+  const brass = choose('Sheet brass')
+  const undo = levelUndo(owner, brass)
+  apply(brass)
+  assert.notEqual(s[key], first)
+  apply(sourcePower(s, falls, false, owner))
+  apply(arrive(s, other, readySounds[other][0].name, {}, undefined, owner))
+  apply(undo({ [key]: first }))
+  assert.deepEqual(sourcePower(s, falls, true, owner), { audioRoar: 47, audioSpray: 63, audioDrops: 37 })
+  assert.equal(choose('Sheet brass')[key], arrival(s, key, 'Sheet brass'))
+  assert.ok(other in arrive(s, other, readySounds[other][1].name, {}, undefined, owner))
+})
+
+test('a local inverse restores parked layers and the switch, never a newer manual choice elsewhere', () => {
+  const owner = {}, key = 'audioWf33', other = 'audioNoise'
+  const falls = mixerBuses.find(strip => strip.id === 'Falls')
+  let s = { ...defaults, audioRoar: 51, audioSpray: 27, audioDrops: 39, [key]: 0, [other]: 0 }
+  const apply = patch => {
+    levelsTaken(patch, owner)
+    s = applyPatch(s, patch)
+    followParkedLevels(owner, s)
+  }
+  const state = { level: 19, muted: true }
+  setSavedSwitch(owner, key, state)
+  apply(sourcePower(s, falls, false, owner))
+  apply(arrive(s, other, 'Wire whistle', {}, undefined, owner))
+  const undo = levelUndo(owner)
+  apply({ [key]: 56, audioRoar: 4 })
+  assert.equal(savedSwitch(owner, key), undefined)
+  apply({ [other]: s[other] })
+  apply(undo({ [key]: 0, audioRoar: 0 }))
+  assert.deepEqual(savedSwitch(owner, key), state)
+  assert.deepEqual(sourcePower(s, falls, true, owner), { audioRoar: 51, audioSpray: 27, audioDrops: 39 })
+  assert.deepEqual(arrive(s, other, 'Sheet brass', {}, undefined, owner), {})
 })
 
 test('strip power keeps a fitted level automatic through an off and on cycle', () => {

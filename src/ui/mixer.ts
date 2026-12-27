@@ -38,7 +38,7 @@ import './reverb-device'
 import './echo-device'
 import './converter-device'
 import './limiter-device'
-import { copyParkedLevels } from '../sim/arrival'
+import { copyParkedLevels, levelUndo } from '../sim/arrival'
 import { MixStrip } from './mix-strip'
 import './rack-device'
 import './device-power'
@@ -88,7 +88,7 @@ export class SoundMixer extends AudioPanel {
   declare private track: TrackId
   declare private mapping: Parameter
   declare private restore: MixerUndo | undefined
-  private pendingUndo: { base: Settings; patch: Partial<Settings> } | undefined
+  private pendingUndo: { base: Settings; patch: Partial<Settings>; levels: MixerUndo['levels'] } | undefined
   private undoVisit: object | undefined
   private readonly effects = new EffectRack(this)
   declare private short?: boolean
@@ -211,9 +211,9 @@ export class SoundMixer extends AudioPanel {
       if (this.base) copyParkedLevels(changed.get('base'), this.base, this.scene)
       const now = this.base ?? this.settings
       if (this.pendingUndo) {
-        const { base, patch } = this.pendingUndo
+        const { base, patch, levels } = this.pendingUndo
         this.pendingUndo = undefined
-        this.restore = mixerUndo(base, patch, now)
+        this.restore = mixerUndo(base, patch, now, levels)
       } else if (this.restore && !canUndoMix(this.restore, now)) this.restore = undefined
     }
 
@@ -242,7 +242,7 @@ export class SoundMixer extends AudioPanel {
   }
 
   private remember(patch: Partial<Settings>) {
-    this.pendingUndo = { base: this.base ?? this.settings, patch }
+    this.pendingUndo = { base: this.base ?? this.settings, patch, levels: levelUndo(this.scene, patch) }
     this.restore = undefined
   }
   private readonly beforeEdit = (event: Event) => {
@@ -257,7 +257,7 @@ export class SoundMixer extends AudioPanel {
   private undoChange() {
     const edit = this.restore
     this.restore = undefined
-    if (edit && this.scene === this.undoVisit && canUndoMix(edit, this.base ?? this.settings)) this.tune(edit.links.include(edit.before))
+    if (edit && this.scene === this.undoVisit && canUndoMix(edit, this.base ?? this.settings)) this.tune(edit.levels(edit.links.include(edit.before)))
   }
 
   private stripPosition() {

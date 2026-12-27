@@ -20,6 +20,15 @@ export function onceShown(frame: HTMLElement, shown: () => void) {
   return watch
 }
 
+/** Removing a focused input can fire blur while it is still connected.
+ * Let the editor retire the old draft before accepting an ordinary blur. */
+export function afterInputBlur(event: Event, finish: (input: HTMLInputElement) => void) {
+  const input = event.currentTarget as HTMLInputElement
+  queueMicrotask(() => {
+    if (input.isConnected) finish(input)
+  })
+}
+
 // A blur can arrive before the observer sees a folded or inert ancestor.
 export function controlAvailable(input: Element) {
   if (!input.isConnected || input.ownerDocument.hidden || !input.checkVisibility({ visibilityProperty: true })) return false

@@ -427,6 +427,8 @@ async function checkParkedLevels(app) {
         await el.updateComplete
         const mixer = el.shadowRoot.querySelector('studio-window#mixer sound-mixer')
         await mixer.updateComplete
+        // Reopening a silent mixer starts with only active strips.
+        await mixer.show('Falls')
         const strip = mixer.shadowRoot.querySelector('.console mix-strip[track="Falls"]')
         await strip.updateComplete
         if (strip.base !== settings || strip.scene !== el.inputScene.token) throw Error('The mixer missed the loaded scene')

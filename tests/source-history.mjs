@@ -43,6 +43,10 @@ export async function checkSourceHistory(app, page) {
     assert.ok(changed, 'reopening Golden Hour starts a fresh visit')
   }
   const undo = async input => { await input.press('Control+z'); await settle() }
+  const undoPreset = async () => {
+    await mixer.locator('header .actions').getByRole('button', { name: 'Undo change', exact: true }).click()
+    await settle()
+  }
   const drag = async (key, end) => {
     const input = field(key)
     await input.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
@@ -99,28 +103,34 @@ export async function checkSourceHistory(app, page) {
     await show('Falls')
     const incoming = await water()
     const power = mixer.locator('.editor mix-strip[horizontal]').getByRole('switch', { name: 'Falls source' })
-    await source.getByRole('combobox', { name: 'Falls mix preset' }).selectOption('Tumpak Sewu')
+    const falls = source.getByRole('combobox', { name: 'Falls mix preset' })
+    await falls.selectOption('Tumpak Sewu')
     const parked = [47, 63, 37]
     assert.deepEqual(await water(), parked)
     assert.notDeepEqual(incoming, parked)
-    for (const expected of [[0, 0, 0], parked, [0, 0, 0]]) {
+    const toggleFalls = async expected => {
       await power.click()
       await settle()
       assert.deepEqual(await water(), expected)
     }
+    await toggleFalls([0, 0, 0])
+    await toggleFalls(parked)
+    await toggleFalls([0, 0, 0])
+    // Header Undo returns to silence with all three parked levels intact.
+    await falls.selectOption('Angel mist')
+    assert.deepEqual(await water(), [9, 78, 3])
+    await undoPreset()
+    assert.deepEqual(await water(), [0, 0, 0])
+    await toggleFalls(parked)
+    await toggleFalls([0, 0, 0])
     // A cancelled drag briefly raises the source from zero. Its earlier
     // three-part balance should still be available, including after Undo.
     await drag('audioDrops', 'escape')
-    await power.click()
-    await settle()
-    assert.deepEqual(await water(), parked)
+    await toggleFalls(parked)
     await undo(field('audioDrops'))
     assert.deepEqual(await water(), [0, 0, 0])
-    await power.click()
-    await settle()
-    assert.deepEqual(await water(), parked)
-    await power.click()
-    await settle()
+    await toggleFalls(parked)
+    await toggleFalls([0, 0, 0])
     await app.evaluate(el => {
       for (const audioDrops of [2, 0]) el.change(new CustomEvent('tune', { detail: { audioDrops } }))
     })
@@ -128,10 +138,8 @@ export async function checkSourceHistory(app, page) {
     await power.click()
     const afterFade = await water()
     assert.ok(afterFade[0] > 0 && afterFade[1] === 0 && afterFade[2] === 0, 'a skipped paint cannot revive the parked mix')
-    await source.getByRole('combobox', { name: 'Falls mix preset' }).selectOption('Tumpak Sewu')
-    await power.click()
-    await settle()
-    assert.deepEqual(await water(), [0, 0, 0])
+    await falls.selectOption('Tumpak Sewu')
+    await toggleFalls([0, 0, 0])
     await reload()
     assert.deepEqual(await water(), incoming)
     // Quiet by hand. Turning back on must not restore the old three levels.
@@ -196,6 +204,18 @@ export async function checkSourceHistory(app, page) {
     const [[adapted, brass], b] = await metal()
     assert.ok(adapted > 0 && adapted < level && brass === 720)
     assert.deepEqual(b, [level, initial])
+    // The header targets the preset, even after parking a different strip.
+    // It must keep the newer park on A and B's deliberate Metal level.
+    await settle()
+    await show('Falls')
+    await toggleFalls([[0, 0, 0], incoming])
+    await undoPreset()
+    assert.deepEqual(await metal(), [[level, wire], b])
+    assert.deepEqual(await water(), [[0, 0, 0], incoming])
+    await toggleFalls([incoming, incoming])
+    await show('Metal')
+    await tone.selectOption('Sheet brass')
+    assert.deepEqual(await metal(), [[adapted, brass], b], 'Wire whistle still has a fitted level after header Undo')
     await undo(depth)
     assert.deepEqual(await metal(), [[level, wire], b])
     await checkPitchHistory({ app, page, source, settle, show, bank, read, undo })

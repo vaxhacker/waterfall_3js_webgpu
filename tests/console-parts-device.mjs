@@ -79,6 +79,26 @@ async function checkValue(page) {
   assert.equal(await field.inputValue(), '.3')
   await page.keyboard.press('Enter')
   assert.deepEqual((await p.heard()).slice(-2), [['value-input', .3], ['value-done', null]])
+  for (const action of ['blur', 'detach', 'fold', 'replace']) {
+    await p.host.getByRole('button').click()
+    await field.fill('.4')
+    assert.deepEqual(await p.heard(), [['value-use', null]])
+    await p.host.evaluate(async (el, action) => {
+      const input = el.shadowRoot.querySelector('input')
+      if (action === 'detach') {
+        el.remove()
+        document.body.append(el)
+      } else {
+        if (action === 'fold') el.setAttribute('folded', '')
+        if (action === 'replace') el.binding = 'Other'
+        input.blur()
+      }
+      await Promise.resolve()
+      await el.updateComplete
+      el.removeAttribute('folded')
+    }, action)
+    assert.deepEqual(await p.heard(), action === 'blur' ? [['value-input', .4]] : [], action)
+  }
 }
 
 /** Right after a click opened the text, the next press still drags the value. */
