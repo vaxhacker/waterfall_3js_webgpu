@@ -4,7 +4,6 @@ import { defineApp } from './app-definition'
 export const systemApps = [
   defineApp({
     id: 'orbita',
-    title: 'Орбита',
     group: 'Timekeeping',
     heading: 'Timekeeping',
     element: 'clock-studio',
@@ -18,7 +17,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'encascada',
-    title: 'Encascada',
     group: 'Educational',
     heading: 'Educational',
     element: 'encascada-book',
@@ -33,7 +31,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'history',
-    title: 'History',
     group: 'Interface',
     heading: 'System',
     element: 'history-browser',
@@ -47,7 +44,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'onair',
-    title: 'ON AIR',
     group: 'Interface',
     heading: 'System',
     element: 'on-air',
@@ -62,7 +58,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'events',
-    title: 'Event Viewer',
     group: 'Interface',
     heading: 'System',
     element: 'event-viewer',
@@ -76,7 +71,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'achievements',
-    title: 'ACHIEV~1.EXE',
     group: 'Interface',
     heading: 'System',
     element: 'achievements-browser',
@@ -90,7 +84,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'ditto',
-    title: 'DITT0',
     group: 'Interface',
     heading: 'System',
     element: 'ditto-editor',
@@ -104,7 +97,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'lisp',
-    title: 'WaterfallLISP',
     group: 'Interface',
     heading: 'System',
     element: 'lisp-listener',
@@ -119,7 +111,6 @@ export const systemApps = [
   }),
   defineApp({
     id: 'interface',
-    title: 'UI Settings',
     group: 'Interface',
     heading: 'System',
     element: 'interface-studio',

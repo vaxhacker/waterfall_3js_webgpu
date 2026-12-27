@@ -1,3 +1,4 @@
+import { appTitles, windowTitles } from './app-titles'
 import { keepPaths, pathPending, savedPath } from './path-store'
 import type { PilotSession } from './ui/pathfinder'
 import type { StudioHost } from './ui/lisp-studio'
@@ -574,7 +575,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (!this.devices.saved) this.hint('Bindings changed for this session only. Browser storage is unavailable.')
     },
     show: async view => {
-      let error: string | undefined = 'Could not open KEYBINDINGZ.'
+      let error: string | undefined = `Could not open ${appTitles.bindings}.`
       await this.runJump('bindings', async current => {
         await this.showInstrumentAt('bindings', undefined, current)
         const panel = this.renderRoot.querySelector<LitElement>('#bindings instrument-view')
@@ -3835,7 +3836,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { lab } = this
     const side = id === 'mixer' && this.mixerSide
     const heading = id === 'explorer' ? 'Explorer' : id === 'macros' ? 'Scene macros'
-      : id === 'mixer' ? 'Channel mixer' : appDirectory[id].title
+      : windowTitles[id] ?? appDirectory[id].title
     const mix = id === 'input' && lab.crossfader
     const tune = id === 'lisp' ? this.changeByLisp : this.change
     const editsBank = lab.crossfader && (id === 'lisp' || id === 'mixer' || (isInstrument(id) && instruments[id].group === 'Sound'))

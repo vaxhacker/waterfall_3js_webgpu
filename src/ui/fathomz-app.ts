@@ -7,7 +7,6 @@ import { fathomzKeys } from './fathomz-settings'
 
 export const fathomzApp = defineApp({
   id: 'fathomz',
-  title: 'FATHOMZ',
   group: 'World',
   heading: 'Water',
   element: 'fathomz-studio',

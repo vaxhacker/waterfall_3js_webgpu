@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, LitElement, nothing, svg } from 'lit'
 import { Euler } from 'three'
 import { PilotControls, actions, pilotMap, type PilotAction } from '../controls/pilot'
@@ -283,7 +284,7 @@ class PathfinderStudio extends LitElement {
   private padSettings() {
     const pad = this.pad
     return html`<section>
-      <small>${this.pilotEnabled ? pad.device.status : 'Gamepad disabled in KEYBINDINGZ'}</small>
+      <small>${this.pilotEnabled ? pad.device.status : `Gamepad disabled in ${appTitles.bindings}`}</small>
       <div class="tabs">
         <select aria-label="Pilot action" @change=${(e:Event) => { pad.clear(); this.axis = (e.target as HTMLSelectElement).value as PilotAction }}>
           ${actions.map(a => html`<option ?selected=${a === this.axis}>${a}</option>`)}</select>

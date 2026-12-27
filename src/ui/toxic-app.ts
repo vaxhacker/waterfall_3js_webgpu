@@ -7,7 +7,6 @@ import { pours, toxicKeys } from './toxic-settings'
 
 export const toxicApp = defineApp({
   id: 'toxic',
-  title: 'TOXIC',
   group: 'Water',
   heading: 'Water',
   element: 'toxic-studio',

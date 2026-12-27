@@ -5,7 +5,6 @@ import { defineApp } from './app-definition'
 const { contactAngle, capillaryWaves } = tensionSettings.defaults
 export const tensionApp = defineApp({
   id: 'tension',
-  title: 'TENSION',
   heading: 'Water',
   group: 'Water',
   element: 'tension-studio',

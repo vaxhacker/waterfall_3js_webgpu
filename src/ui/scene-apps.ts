@@ -27,7 +27,6 @@ import { cliffzApp } from './cliffz-app'
 export const sceneApps = [
   defineApp({
     id: 'boulder',
-    title: 'Boulder',
     group: 'World',
     heading: 'Scene',
     element: 'boulder-studio',
@@ -42,7 +41,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'growroom',
-    title: 'Growroom',
     group: 'World',
     heading: 'Scene',
     element: 'growroom-studio',
@@ -63,7 +61,6 @@ export const sceneApps = [
   cliffzApp,
   defineApp({
     id: 'oldgrowth',
-    title: 'OLD GROWTH',
     group: 'World',
     heading: 'Scene',
     element: 'old-growth-studio',
@@ -79,7 +76,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'pelt',
-    title: 'MOSS',
     group: 'World',
     heading: 'Scene',
     element: 'pelt-studio',
@@ -97,7 +93,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'hush',
-    title: 'HUSH',
     group: 'World',
     heading: 'Scene',
     element: 'hush-studio',
@@ -115,7 +110,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'tinsel',
-    title: 'TINSEL',
     group: 'World',
     heading: 'Scene',
     element: 'tinsel-studio',
@@ -132,7 +126,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'campfire',
-    title: 'Campfire',
     group: 'World',
     heading: 'Scene',
     element: 'campfire-studio',
@@ -148,7 +141,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'dryft',
-    title: 'DRYFT',
     group: 'World',
     heading: 'Scene',
     element: 'dryft-studio',
@@ -167,7 +159,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'altar',
-    title: 'ALT4R',
     group: 'World',
     heading: 'Scene',
     element: 'altar-studio',
@@ -182,7 +173,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'beamz',
-    title: 'Beamz',
     group: 'Sky',
     heading: 'Scene',
     element: 'beamz-studio',
@@ -201,7 +191,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'wrlds',
-    title: 'WRLDS.WRL',
     group: 'World',
     heading: 'Scene',
     element: 'wrlds-studio',
@@ -222,7 +211,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'orrery',
-    title: 'Orrery',
     group: 'Sky',
     heading: 'Scene',
     element: 'orrery-studio',
@@ -238,7 +226,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'suno',
-    title: 'SunO)))',
     group: 'Sky',
     heading: 'Scene',
     element: 'suno-studio',
@@ -255,7 +242,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'moonbeamz',
-    title: 'Moonbeamz',
     group: 'Sky',
     heading: 'Scene',
     element: 'moonbeamz-studio',
@@ -273,7 +259,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'forecast',
-    title: 'Local Forecast',
     group: 'Sky',
     heading: 'Scene',
     element: 'local-forecast',
@@ -289,7 +274,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'skybox',
-    title: 'SKYYB0X1000',
     group: 'Sky',
     heading: 'Scene',
     element: 'skybox-studio',
@@ -305,7 +289,6 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'hall',
-    title: 'Liminal Spaces',
     group: 'Video',
     heading: 'Scene',
     element: 'hall-studio',

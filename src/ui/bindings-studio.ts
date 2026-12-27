@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import type { BindingView } from '../controls/profiles'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
@@ -120,9 +121,9 @@ export class BindingsStudio extends LitElement {
   reveal({ source, test }: BindingView) {
     const d = this.devices
     if (this.preview || this.editing || d.learn || this.resetting || this.moving)
-      return 'Finish the current edit in KEYBINDINGZ first.'
+      return `Finish the current edit in ${appTitles.bindings} first.`
     if (d.testing && BindingsStudio.testers.get(d) !== this)
-      return 'End Test in the other KEYBINDINGZ panel first.'
+      return `End Test in the other ${appTitles.bindings} panel first.`
     this.pick(source)
     if (test !== undefined) {
       if (d.testing !== (test !== null)) this.monitor()

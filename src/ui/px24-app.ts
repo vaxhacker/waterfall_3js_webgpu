@@ -2,7 +2,6 @@ import { defineApp } from './app-definition'
 
 export const px24App = defineApp({
   id: 'px24',
-  title: 'PX-24',
   element: 'px24-studio',
   group: 'Modulation',
   heading: 'Rhythm',

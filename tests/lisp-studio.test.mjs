@@ -25,7 +25,49 @@ test('KEYBINDINGZ uses one final Z in search and embedded panels', () => {
     const panel = say(`(embed "${name}")`).lines[0].shown.panel
     assert.deepEqual(panel, { kind: 'native', id: 'bindings', title: 'KEYBINDINGZ' })
   }
-  assert.equal(say('(apps "KEYBINDINGZ")').lines[0].fill, '(embed "KEYBINDINGZ")')
+  const result = say('(apps "KEYBINDINGZ")').lines[0]
+  assert.equal(result.text, 'KEYBINDINGZ')
+  assert.equal(result.fill, '(embed "bindings")')
+  assert.equal(say(result.fill).lines[0].shown.panel.title, 'KEYBINDINGZ')
+})
+
+test('choosing a native app writes its ID into a command or saved layout', () => {
+  const lisp = new SceneLisp(), say = talk(lisp)
+  const openApps = new Set(['bindings'])
+  const complete = (line, caret = line.length) => lisp.complete(line, caret, defaults, { openApps })
+  for (const action of ['open', 'close', 'embed', 'describe-app']) {
+    const choice = complete(`(${action} "keybinding`)
+    assert.deepEqual(choice.options.map(({ text, insert }) => [text, insert]), [['KEYBINDINGZ', 'bindings"']])
+    assert.equal(choice.agreed, 'bindings"')
+  }
+  assert.equal(complete('(embed keybinding').options[0].insert, '"bindings"')
+  assert.equal(complete('(embed "keybinding")', '(embed "keybinding'.length).options[0].insert, 'bindings')
+  const close = say('(close)', { openApps }).lines[0]
+  assert.equal(close.text, 'KEYBINDINGZ')
+  assert.equal(close.fill, '(close "bindings")')
+  assert.deepEqual([...say(close.fill, { openApps }).windows], [['bindings', false]])
+
+  const embed = say('(describe-app "KEYBINDINGZ")').lines[0].fill
+  const source = `(defapp desk (row ${embed} (button "Open" (open "KEYBINDINGZ"))))`
+  say(source)
+  const copy = new SceneLisp()
+  copy.restore(lisp.sources.values())
+  assert.equal(talk(copy)("(source 'desk)").lines[0].fill, source)
+  const [panel, button] = talk(copy)('(embed "desk")').lines[0].shown.panel.children[0].children
+  assert.deepEqual(panel, { kind: 'native', id: 'bindings', title: 'KEYBINDINGZ' })
+  assert.equal(button.action, '(open "KEYBINDINGZ")')
+  assert.equal(complete('(embed "des').options.find(option => option.text === 'desk').insert, 'desk"')
+})
+
+test('a later built-in title does not take over an existing custom layout', () => {
+  const lisp = new SceneLisp(), say = talk(lisp)
+  const source = '(defapp belfry (label "Mine"))'
+  assert.equal(lisp.run(source, defaults).lines[0].wrong, true)
+  lisp.restore([source])
+  assert.equal(say("(source 'belfry)").lines[0].fill, source)
+  assert.equal(say('(embed "belfry")').lines[0].shown.panel.children[0].title, 'Mine')
+  assert.equal(say('(embed "bells")').lines[0].shown.panel.title, 'Belfry')
+  assert.equal(lisp.run('(defapp bells (label "Other"))', defaults).lines[0].wrong, true)
 })
 
 test('help is searchable, examples parse and no studio command steals a setting', () => {
@@ -71,7 +113,7 @@ test('inline apps share the one tour draft and broadcast preview through their w
   for (const [title, id] of [['Tour Editor', 'timeline'], ['ON AIR', 'onair']]) {
     const lisp = new SceneLisp(), say = talk(lisp)
     const shortcut = say(`(embed "${title}")`).lines[0].shown.panel
-    assert.deepEqual(shortcut, { kind: 'button', title: 'Open ' + title, action: `(open "${title}")` })
+    assert.deepEqual(shortcut, { kind: 'button', title: 'Open ' + title, action: `(open "${id}")` })
     assert.deepEqual([...say(shortcut.action).windows], [[id, true]])
     assert.equal(say(`(describe-app "${title}")`).lines[0].fill, shortcut.action)
     // Layouts saved before this restriction may embed one by ID, several levels down.

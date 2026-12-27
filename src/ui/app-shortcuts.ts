@@ -1,4 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
+import { shortcutTitles } from '../app-titles'
 import { appDirectory, type AppId } from './app-directory'
 import { acceptLink, appButton, dropLink, leaveLink } from './app-links'
 import { foundation } from './foundation'
@@ -7,7 +8,6 @@ import styles from './styles/app-shortcuts.css'
 
 const key = 'waterfallsim.app-start.v1'
 const starters: AppId[] = ['designer', 'boulder', 'forecast', 'lens', 'color', 'agate', 'ripplez', 'campfire']
-const labels: Partial<Record<AppId, string>> = { designer: 'Designer', forecast: 'Weather' }
 type Slot = AppId | null
 
 function load(): Slot[] {
@@ -68,7 +68,7 @@ export class AppShortcuts extends LitElement {
         const link = dropLink(e)
         if (link) this.replace(slot, link.app)
       }}>
-      ${id ? html`${appButton(id, { slot, label: labels[id], selected, pick })}
+      ${id ? html`${appButton(id, { slot, label: shortcutTitles[id], selected, pick })}
         <button class="remove" aria-label=${'Remove ' + appDirectory[id].title + ' from Start here'}
           @click=${async (e: MouseEvent) => {
             const row = (e.currentTarget as Element).parentElement

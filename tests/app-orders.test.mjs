@@ -7,6 +7,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `export * from './src/ui/app-directory'
+      export { appTitles } from './src/app-titles'
+      export { searchEntry } from './src/sim/library-search'
       import { libraries, AppPresetLibrary, listAppPresets } from './src/ui/app-presets'
       export * from './src/ui/app-collections'
       export { shroomSnapshot } from './src/ui/shroomz-play'
@@ -69,6 +71,21 @@ test('rated apps come best first, each number of stars in a group of its own', (
   ])
   assert.deepEqual(found.ids, ['boulder', 'agate', 'lens', 'skip'])
   assert.deepEqual(m.rankApps(m.findApps(), () => 0), { groups: [], ids: [] })
+})
+
+test('every published title finds its own app and cannot shadow another app ID', () => {
+  assert.deepEqual(Object.keys(m.appTitles).sort(), [...all].sort())
+  const spelling = text => m.searchEntry(text, []).title
+  const owners = new Map(all.map(id => [spelling(id), id]))
+  for (const { id, name } of m.appCatalog) {
+    const key = spelling(name)
+    assert.equal(name, m.appTitles[id], id)
+    assert.equal(name, name.trim(), id)
+    assert.ok(key && !/[#›]/u.test(name), id)
+    assert.equal(owners.get(key) ?? id, id, name)
+    owners.set(key, id)
+    assert.deepEqual(m.findApps(name).ids, [id], name)
+  }
 })
 
 test('the catalog for the export names every app once, with its group', () => {

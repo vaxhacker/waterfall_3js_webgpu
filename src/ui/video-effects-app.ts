@@ -3,7 +3,6 @@ import { defineApp } from './app-definition'
 
 export const videoEffectsApp = defineApp({
   id: 'videofx',
-  title: 'Video effects',
   group: 'Video',
   heading: 'Video',
   element: 'video-effects-studio',

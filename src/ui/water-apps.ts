@@ -27,7 +27,6 @@ import { tensionApp } from './tension-app'
 export const waterApps = [
   defineApp({
     id: 'designer',
-    title: 'Waterfall Designer',
     group: 'Water',
     heading: 'Water',
     element: 'waterfall-designer',
@@ -43,7 +42,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'headworks',
-    title: 'HEADWORKS',
     group: 'Water',
     heading: 'Water',
     element: 'headworks-studio',
@@ -59,7 +57,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'flood',
-    title: 'Flood Memory',
     group: 'Water',
     heading: 'Water',
     element: 'flood-studio',
@@ -75,7 +72,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'river',
-    title: 'Upstream River',
     group: 'Water',
     heading: 'Water',
     element: 'upstream-river',
@@ -91,7 +87,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'whitewater',
-    title: 'WHITEWATER',
     group: 'Water',
     heading: 'Water',
     element: 'whitewater-studio',
@@ -107,7 +102,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'stacks',
-    title: 'Stacks',
     group: 'Water',
     heading: 'Water',
     element: 'stacks-studio',
@@ -124,7 +118,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'foam',
-    title: 'Foam',
     group: 'Water',
     heading: 'Water',
     element: 'foam-studio',
@@ -140,7 +133,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'ripplez',
-    title: 'RiPPLEZ',
     group: 'Water',
     heading: 'Water',
     element: 'ripplez-studio',
@@ -155,7 +147,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'spheres',
-    title: 'Spheres',
     group: 'Water',
     heading: 'Water',
     element: 'spheres-studio',
@@ -172,7 +163,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'icicle',
-    title: 'Icicle',
     group: 'Water',
     heading: 'Water',
     element: 'icicle-studio',
@@ -195,7 +185,6 @@ export const waterApps = [
   tensionApp,
   defineApp({
     id: 'liquid',
-    title: 'Liquid Love',
     group: 'Water',
     heading: 'Water',
     element: 'liquid-mixer',
@@ -211,7 +200,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'gallium',
-    title: 'Gallium',
     group: 'Water',
     heading: 'Water',
     element: 'gallium-studio',
@@ -227,7 +215,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'caldera',
-    title: 'Caldera',
     group: 'Water',
     heading: 'Water',
     element: 'caldera-studio',
@@ -243,7 +230,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'walker',
-    title: 'Walker House',
     group: 'Water',
     heading: 'Water',
     element: 'walker-house',
@@ -258,7 +244,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'droplets',
-    title: 'Droplets',
     group: 'Water',
     heading: 'Water',
     element: 'droplet-studio',
@@ -273,7 +258,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'chroma',
-    title: 'Chroma Flow',
     group: 'Water',
     heading: 'Water',
     element: 'chroma-flow',
@@ -288,7 +272,6 @@ export const waterApps = [
   }),
   defineApp({
     id: 'resort',
-    title: 'Riveria',
     group: 'Water',
     heading: 'Water',
     element: 'resort-studio',
