@@ -830,13 +830,26 @@ export async function checkPresetManager(root, page) {
   const { trigger, dialog } = launcher(root)
   const manager = root.locator('app-preset-manager')
   const click = name => manager.getByRole('button', { name, exact: true }).click()
+  const tree = dialog.locator('app-folders')
+  const expandAgate = async () => {
+    await trigger.click()
+    for (const selector of ['[data-folder="Music"]', '[data-folder="Rhythm"]', '[data-bank="agate"]']) {
+      const button = tree.locator(selector)
+      if (await button.getAttribute('aria-expanded') === 'false') await button.click()
+    }
+  }
   const open = async () => {
-    await root.locator('studio-window#agate').getByRole('button', { name: 'Presets for Agate' }).click()
+    await expandAgate()
+    await tree.getByRole('button', { name: 'Manage presets' }).click()
     await manager.getByRole('dialog').waitFor()
   }
   const tempo = () => root.evaluate(el => el.lab.settings.audioTempo)
   await trigger.click()
   await dialog.locator('app-shortcuts [title="Agate"]').click()
+  const agate = root.locator('studio-window#agate')
+  await agate.locator('preset-picker select').waitFor()
+  const header = agate.locator('section.glass > header').first()
+  assert.deepEqual(await header.locator('button').evaluateAll(buttons => buttons.map(b => b.ariaLabel)), ['Fold Agate', 'Close Agate'])
   await open()
   assert.equal(await manager.getByLabel('Preset app').inputValue(), 'agate')
   const original = await tempo()
@@ -868,11 +881,7 @@ export async function checkPresetManager(root, page) {
   const rings = () => root.evaluate(el => el.lab.settings.audioEuclid)
   assert.equal(await rings(), 63)
   assert.equal(await tempo(), 82)
-  await trigger.click()
-  const tree = dialog.locator('app-folders')
-  await tree.locator('[data-folder="Music"]').click()
-  await tree.locator('[data-folder="Rhythm"]').click()
-  await tree.locator('[data-bank=agate]').click()
+  await expandAgate()
   await tree.locator('[data-preset="Rain"][data-saved]').click()
   assert.equal(await rings(), 68)
   assert.equal(await tempo(), 82)
@@ -882,15 +891,7 @@ export async function checkPresetManager(root, page) {
   assert.equal(await rings(), 63)
   await choice.selectOption('Rain')
   assert.equal(await rings(), 68)
-  await trigger.click()
-  if (!await tree.locator('.manage').isVisible()) {
-    if (!await tree.locator('[data-bank=agate]').isVisible()) {
-      if (!await tree.locator('[data-folder="Rhythm"]').isVisible()) await tree.locator('[data-folder="Music"]').click()
-      await tree.locator('[data-folder="Rhythm"]').click()
-    }
-    await tree.locator('[data-bank=agate]').click()
-  }
-  await tree.locator('.manage').click()
+  await open()
   await click('Delete Rain')
   await click('Cancel')
   await click('Delete Rain')

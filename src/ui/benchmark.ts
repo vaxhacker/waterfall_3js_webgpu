@@ -524,7 +524,6 @@ export class ScorePanel extends LitElement {
     return html`<article class="monitor glass" style=${style}>
       <header>
         <span>${this.current}</span>
-        ${action('layers', 'Presets for Widget', () => emit(this, 'manage-presets', 'widget'))}
         ${action('close', 'Hide performance monitor', this.watch)}
       </header>
       ${this.readings()}
