@@ -70,6 +70,6 @@ summary:focus-visible, button:focus-visible {
   text-underline-offset: 3px;
 }
 :is(input, select):focus-visible {
-  border-color: var(--aqua);
-  box-shadow: inset 0 0 0 1px var(--aqua);
+  background-color: #19575b;
+  color: white;
 }

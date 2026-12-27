@@ -85,7 +85,8 @@ li:has(.star) {
 }
 .star { width: 30px; height: 32px; color: #515568; border-radius: 2px; background: none; }
 li[aria-selected=true] .star { color: white; }
-.star:hover, .star:focus-visible { background: #ffdc6566; box-shadow: inset 0 0 0 1px #9b702e; }
+.star:hover { background: #ffdc6566; box-shadow: inset 0 0 0 1px #9b702e; }
+li .star:focus-visible { background: #ffdc65; color: #352603; }
 .star[aria-pressed=true] svg { fill: #ffcc30; stroke: #724410; filter: drop-shadow(0 1px 0 #fff7); }
 @container (max-width: 370px) {
   li:has(.star) { grid-template-columns: 32px minmax(0,1fr) auto 32px; }

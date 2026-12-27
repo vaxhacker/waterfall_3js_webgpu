@@ -16,7 +16,8 @@
   touch-action: none;
 }
 .well:active { cursor: grabbing; }
-.well:focus-visible { box-shadow: inset 0 0 0 2px #fff; }
+.well:focus-visible { background-color: #34616d; }
+.well:focus-visible .cap { filter: brightness(1.4); }
 .well[data-manual-hold] .cap, .cap[data-manual-hold] { outline: 3px solid var(--hold-color, #f5b64b); }
 
 .well::before {

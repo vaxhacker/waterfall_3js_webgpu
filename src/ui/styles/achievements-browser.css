@@ -219,7 +219,8 @@ footer small {
 .star-filter { color: var(--warp-navy); border-radius:2px; font-size:12px; padding:3px 5px; font-weight:700; gap:4px; }
 .star-filter[aria-pressed="true"] { color:#fff; background:#213886; }
 .star-filter svg { fill:#ffce3d; stroke:#674216; }
-.star-filter:hover, .star-filter:focus-visible { box-shadow:var(--warp-key); }
+.star-filter:hover { box-shadow:var(--warp-key); }
+.star-filter:focus-visible { background:#13387e; color:#fff; text-decoration:underline; }
 footer button:disabled { opacity:.52; }
 @container achievements (max-width: 740px) {
   footer { column-gap:10px; padding:6px 10px 9px; row-gap:7px; justify-content:space-between; }

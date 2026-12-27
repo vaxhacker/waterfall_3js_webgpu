@@ -20,7 +20,8 @@
 :host([tint="4"]) { --paper:#ebd4ff; --tab:#dbb6ff; --shade:#bd8bdc; }
 * { box-sizing:border-box; }
 button { cursor:pointer; background:none; border:none; font:inherit; color:inherit; padding:0; }
-button:focus-visible { box-shadow:inset 0 0 0 2px #253990; }
+button:focus-visible { background:#253990; color:white; }
+.goal:focus-visible { background:#d4e4ff; color:#132b73; text-decoration:underline; }
 .sheet { background:var(--paper); }
 .next { background:var(--tab); }
 .sheet::after { background: linear-gradient(135deg, var(--shade) calc(50% - 1px), #111 0); pointer-events:none; }

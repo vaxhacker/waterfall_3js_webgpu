@@ -33,9 +33,9 @@ button {
 }
 button:is(:hover, :focus-visible) {
   color: var(--aqua);
-  border-color: currentColor;
-  background: color-mix(in srgb, var(--aqua) 10%, transparent);
+  background: color-mix(in srgb, var(--aqua) 18%, transparent);
 }
+button:hover { border-color: currentColor; }
 small {
   color: var(--ui-muted);
   font-size: 11px;
