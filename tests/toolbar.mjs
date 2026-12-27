@@ -288,7 +288,9 @@ const mixerMapping = bench(checkMixerMapping)
 if (process.argv.includes('--window-titles')) {
   await runParts({ alone: { windowTitles } })
 } else if (process.argv.includes('--presets')) {
-  await runParts({ alone: { windowTitles, presetManager, appFolders, customFolders } })
+  const monitor = bench(async (fixture, page) => (await import('./performance-panel.mjs')).checkPerformancePanel(fixture, page))
+  const touch = async browser => (await import('./app-launcher.mjs')).checkTouchLauncher(browser, result.outputFiles[0].text)
+  await runParts({ alone: { windowTitles, presetManager, appFolders, customFolders, monitor, touch } })
 } else if (process.argv.includes('--sidechain')) {
   await runParts({alone:{clickMapping, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
 } else {

@@ -139,7 +139,7 @@ export class InstrumentMenu extends LitElement {
   declare private folders: boolean
   declare private folder: Folder | undefined
   declare private detail: Peek | undefined
-  declare private banks?: ReadonlyMap<AppId, readonly AppPreset[]>
+  declare private banks: ReadonlyMap<AppId, readonly AppPreset[]> | undefined
   private tip = ''
   private showTree = true
   private readonly wide = matchMedia('(hover: hover) and (min-width: 1141px) and (min-height: 556px)')
@@ -266,8 +266,17 @@ export class InstrumentMenu extends LitElement {
     this.ratings = appRatings.all()
     this.releaseRatings = appRatings.watch(this.ratingsChanged)
   }
-  protected override willUpdate() {
+  protected override willUpdate(changes: PropertyValues) {
     this.remember()
+    if (!changes.has('folders') && !changes.has('expanded')) return
+    // A plain app search needs no local preset files.
+    if (!this.expanded || !this.folders) {
+      this.banks = undefined
+      return
+    }
+    void import('./app-presets').then(module => {
+      if (this.expanded && this.folders) this.banks = module.listAppPresets()
+    }).catch(() => { /* The ordinary launcher still works offline. Retry on next open. */ })
   }
   /** Apps also open from Explorer, the toolbar and shortcuts. */
   private remember() {
@@ -362,9 +371,6 @@ export class InstrumentMenu extends LitElement {
     this.folders = this.showTree && this.wide.matches && !!this.preview
     const hints = achievements.filter(item => item.psst !== this.tip)
     this.tip = hints[Math.floor(Math.random() * hints.length)]!.psst
-    void import('./app-presets').then(module => {
-      this.banks = module.listAppPresets()
-    }).catch(() => { /* The ordinary launcher still works offline. Retry on next open. */ })
     this.family = undefined
     this.filter('')
     this.expanded = true

@@ -1,9 +1,8 @@
-import { appBanks } from './app-banks'
+import { appBanks, extraBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { toneAmount } from '../sim/water-response'
 import { sensors } from '../sim/environmental-water'
-import { impactPresets } from '../sim/sidechain-design'
 import { isPictureLane, isTrigger, pictureSensors, sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
 import type { Parameter, Settings } from '../sim/settings'
 import { advice } from './advice'
@@ -29,11 +28,6 @@ const tabs = [
   { id: 'Contacts', help: 'Scale individual impacts and place the pickup within the scene.' },
 ] as const
 type View = (typeof tabs)[number]['id']
-const contacts = Object.entries(impactPresets).map(([name, patch]) => ({
-  name, patch,
-  description: `Attack ${patch.chainAttack} ms · hold ${patch.chainHold} ms · release ${patch.chainRelease} ms · ADSR ${patch.chainAdsr}% · depth ${patch.chainDepth}%.`,
-}))
-
 export class SensorStudio extends RouteEditor {
   static override properties = {
     authored: { attribute: false }, preview: { type: Boolean }, lane: { state: true },
@@ -250,7 +244,7 @@ export class SensorStudio extends RouteEditor {
     const s = this.settings
     const scope = consumers(this.base).names
     return html`<small>Set which impacts the pickup hears and where it listens.</small>
-      <preset-picker instant compact subject="Impact" .recipes=${contacts} .settings=${this.base}></preset-picker>
+      <preset-picker instant compact subject="Impact" .bank=${extraBanks.sensor[0]} .settings=${this.base}></preset-picker>
       <small data-tip=${scope.length ? scope.join(', ') : nothing}>Presets also set Input timing, ADSR and depth${scope.length ? ' for ' + scope.length + (scope.length === 1 ? ' target' : ' targets') : ''}.</small>
       <div class="pairs">${this.sliders(...contactKeys)}</div>
       ${!s.senseRadius ? html`<small>Whole scene · X and Z idle at zero radius.</small>` : nothing}`

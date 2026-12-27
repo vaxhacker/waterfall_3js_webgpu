@@ -1,6 +1,6 @@
-import { changeLinks } from './app-collections'
 /** The preview uses the same mushroom geometry and materials as the scene. */
 import './placement/map'
+import { appLibrary } from './app-presets'
 import type { LandArea } from './deer-land'
 import { patchPanel } from './placement/patches'
 import type { Terrain } from '../sim/terrain'
@@ -17,7 +17,7 @@ import { matchesRecipe } from './preset-picker'
 import type { ProgramBar } from './program-bar'
 import type { MushroomKind } from './shroom-shapes'
 import { shroomzMark } from './shroomz-mark'
-import { nameLimit, type SavedShrooms, savedShrooms, shroomSnapshot, shuffleShrooms, storeShrooms, varyShrooms } from './shroomz-play'
+import { nameLimit, type SavedShrooms, shroomSnapshot, shuffleShrooms, varyShrooms } from './shroomz-play'
 import {
   pageNames, type ShroomGroup, type ShroomLook, type ShroomPage, shroomGroups, shroomLooks, shroomPageFor, shroomPages,
   shroomsPlanted, shroomzIdle, shroomzKeys,
@@ -29,6 +29,7 @@ import './shroom-pad'
 import './shroom-row'
 import styles from './styles/shroomz.css'
 
+const library = appLibrary('shroomz')
 const looks: readonly FaceChoice<string>[] = Object.keys(shroomLooks).map(id => ({ id, label: id }))
 const personal = (name: string) => `mine/${name}`
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
@@ -64,19 +65,20 @@ export class ShroomzStudio extends InstrumentPanel {
     this.mapping = this.dark = this.inspect = false
     this.selected = 0
     this.page = 'Grove'
-    this.saved = savedShrooms()
   }
+  private unwatch?: () => void
   private refreshLooks = () => {
-    this.saved = savedShrooms()
-    this.removed = undefined
+    this.saved = library.saved().map(({ name, patch }) => ({ name, look: patch as ShroomLook }))
     this.temporary = false
+    this.forgetReusedName()
   }
   override connectedCallback() {
     super.connectedCallback()
-    window.addEventListener('shroomz-looks-changed', this.refreshLooks)
+    if (!this.temporary) this.refreshLooks()
+    this.unwatch = library.watch(this.refreshLooks)
   }
   override disconnectedCallback() {
-    window.removeEventListener('shroomz-looks-changed', this.refreshLooks)
+    this.unwatch?.()
     super.disconnectedCallback()
   }
   protected override willUpdate(changes: PropertyValues<this>) {
@@ -132,15 +134,19 @@ export class ShroomzStudio extends InstrumentPanel {
     this.requestUpdate()
   }
 
-  private remember(rows: SavedShrooms[], from?: string, to?: string) {
-    this.saved = rows
-    this.temporary = !storeShrooms(rows)
-    if (from && !this.temporary) {
-      try { changeLinks(localStorage, 'shroomz', from, to) }
-      catch { /* The local look is still available. */ }
-    }
+  private forgetReusedName() {
     const removed = this.removed
-    if (removed && rows.some(row => sameName(row.name, removed.name))) this.removed = undefined
+    if (removed && this.saved.some(row => sameName(row.name, removed.name))) this.removed = undefined
+  }
+
+  // Keep the original session-only behavior when browser storage is blocked.
+  private remember(write: () => void, fallback: SavedShrooms[]) {
+    try { write() }
+    catch {
+      this.temporary = true
+      this.saved = fallback
+      this.forgetReusedName()
+    }
   }
 
   private async save() {
@@ -150,10 +156,15 @@ export class ShroomzStudio extends InstrumentPanel {
     const taken = (name: string) => this.saved.some(row => sameName(row.name, name))
     const name = await bar.ask({
       label: 'Look name', placeholder: 'Name this look', limit: nameLimit,
-      check: draft => ({ action: taken(draft) ? 'Replace' : 'Save' }),
+      check: draft => ({
+        action: taken(draft) ? 'Replace' : 'Save',
+        problem: library.factory.some(row => sameName(row.name, draft)) ? 'A built-in look has this name.' : undefined,
+      }),
     })
     if (!name || this.scene !== scene || !this.isConnected) return
-    this.remember([{ name, look }, ...this.saved.filter(row => !sameName(row.name, name))])
+    const previous = this.saved.find(row => sameName(row.name, name))
+    this.remember(() => library.save(name, { patch: look }, previous?.name),
+      [{ name, look }, ...this.saved.filter(row => row !== previous)])
     this.last.apply(personal(name), look, this.settings, this.origin)
   }
 
@@ -161,26 +172,28 @@ export class ShroomzStudio extends InstrumentPanel {
   private async manage(event: CustomEvent<string>, selected: SavedShrooms | undefined) {
     event.stopPropagation()
     if (event.detail === 'restore' && this.removed) {
-      this.remember([this.removed, ...this.saved])
+      const { name, look } = this.removed
+      this.remember(() => library.save(name, { patch: look }), [this.removed, ...this.saved])
       return
     }
     if (!selected) return
     if (event.detail === 'remove') {
       if (this.last.name === personal(selected.name)) this.last.follow(this.settings, true)
       this.removed = selected
-      this.remember(this.saved.filter(row => row !== selected), selected.name)
+      this.remember(() => library.remove(selected.name), this.saved.filter(row => row !== selected))
     } else if (event.detail === 'rename') {
       const scene = this.scene
       const name = await this.renderRoot.querySelector<ProgramBar>('program-bar')?.ask({
         label: 'Look name', value: selected.name, placeholder: selected.name, limit: nameLimit,
         check: draft => ({
           action: 'Rename',
-          problem: this.saved.some(row => row !== selected && sameName(row.name, draft))
+          problem: [...this.saved, ...library.factory].some(row => row !== selected && sameName(row.name, draft))
             ? 'Another look has this name.' : undefined,
         }),
       })
       if (!name || this.scene !== scene || !this.isConnected || !this.saved.includes(selected)) return
-      this.remember(this.saved.map(row => row === selected ? { name, look: row.look } : row), selected.name, name)
+      this.remember(() => library.rename(selected.name, name),
+        this.saved.map(row => row === selected ? { name, look: row.look } : row))
       this.last.apply(personal(name), selected.look, this.settings, this.origin)
     }
   }

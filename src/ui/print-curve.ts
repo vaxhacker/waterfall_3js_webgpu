@@ -9,11 +9,11 @@ import {
   highlightChroma,
   printDials,
   printKeys,
-  printLooks,
   type CurveAnchor,
 } from '../sim/print-curve'
 import type { Settings } from '../sim/settings'
 import { SettingsPanel } from './fields'
+import { extraBanks } from './app-banks'
 import './preset-picker'
 import shared from './styles/color-controls.css'
 import styles from './styles/print-curve.css'
@@ -126,7 +126,7 @@ export class PrintCurve extends SettingsPanel {
   protected override render() {
     const s = this.settings
     return html`<div class="tone-setup">
-      <preset-picker instant subject="Tone curve" .settings=${this.base ?? s} .recipes=${printLooks}></preset-picker>
+      <preset-picker instant subject="Tone curve" .settings=${this.base ?? s} .bank=${extraBanks.color[1]}></preset-picker>
       <button @click=${() => this.tune(printDials.defaults)} data-tip="Return to the standard print and reset the curve alone.">Reset tone</button>
     </div>
     ${guard([s.gradeMix, s.gradeBypass, ...printKeys.map((key) => s[key])], () => this.plot())}

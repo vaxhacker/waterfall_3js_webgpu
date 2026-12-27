@@ -3,7 +3,8 @@ import './palette-cycling'
 import './preset-picker'
 import { html, nothing } from 'lit'
 import type { ScopeFeed } from './color-scope'
-import { paletteEdit, paletteFrom, paletteLooks } from '../sim/color-recipes'
+import { paletteEdit } from '../sim/color-recipes'
+import { extraBanks } from './app-banks'
 import {
   gradeKeys,
   included,
@@ -26,20 +27,7 @@ import { icon } from './icons'
 import shared from './styles/color-controls.css'
 import styles from './styles/palette-editor.css'
 
-const lookHelp: Record<keyof typeof paletteLooks, string> = {
-  'Blue hour': 'Map dark tones to indigo, midtones to turquoise and highlights to pale gold.',
-  'Sun print': 'Move from deep plum through terracotta to amber and warm white.',
-  'Rose ice': 'Blend blue shadows through mauve into pink and peach highlights.',
-  Forest: 'Shade the low end in deep green, then move through olive to soft yellow.',
-  Ultraviolet: 'Place electric violet and magenta between near-black shadows and bright cyan greens.',
-  Silver: 'Build a nearly monochrome ramp with a warm tint in the brightest tones.',
-}
 const clamp = (n: number) => Math.min(100, Math.max(0, Math.round(n * 10) / 10))
-const palettePresets = Object.entries(paletteLooks).map(([name, colors]) => ({
-  name,
-  patch: paletteFrom(colors)!,
-  description: lookHelp[name as keyof typeof paletteLooks],
-}))
 
 export class PaletteEditor extends SettingsPanel {
   static override properties = {
@@ -124,7 +112,7 @@ export class PaletteEditor extends SettingsPanel {
     const gradient = active.map((i) => hex(i) + ' ' + s[`palette${i}Position`] + '%').join(',')
     return html`
       <div class="palette-setup">
-        <preset-picker instant subject="Palette" .settings=${this.base ?? s} .recipes=${palettePresets}
+        <preset-picker instant subject="Palette" .settings=${this.base ?? s} .bank=${extraBanks.color[0]}
           @tune=${(e: CustomEvent<Partial<GradeSettings>>) => {
             e.stopPropagation()
             this.apply(e.detail)

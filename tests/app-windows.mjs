@@ -135,6 +135,8 @@ export async function checkAppWindows(fixture, page, some) {
     const shell = fixture.locator('studio-window#' + id)
     await shell.locator(tag).waitFor({ state: 'visible' })
     assert.equal(await shell.getAttribute('front'), '')
+    const actions = await shell.evaluate(el => el.shadowRoot.querySelectorAll('section.glass > header button').length)
+    assert.equal(actions, 2, `${id} should only offer fold and close`)
     assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
     if (id === 'suno') {
       assert.ok(await shell.locator('header suno-mark:not([faceplate])').isVisible())

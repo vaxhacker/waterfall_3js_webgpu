@@ -158,7 +158,7 @@ export class AppFolders extends LitElement {
     const open = this.expanded.has(key)
     return html`<li>
       ${appButton(id)}
-      ${items && !items.length ? html`<button class="bank" aria-label=${'Manage presets for ' + title}
+      ${items && !items.length ? html`<button class="bank" aria-label=${`Manage presets for ${title}`}
         @click=${() => emit(this, 'manage-presets', id)}>Presets</button>` : items ? html`<button class="bank" data-bank=${id} aria-expanded=${open}
         aria-label=${title + ' presets'} title=${title + ' presets'}
         @pointerenter=${(e: PointerEvent) => previewLink(e, id)} @focus=${(e: FocusEvent) => previewLink(e, id)}

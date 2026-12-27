@@ -13,7 +13,6 @@ import styles from './styles/skybox.css'
 
 type Dial = readonly [Parameter, string]
 type Edit = { before: Partial<Settings>; after: Partial<Settings> }
-const preserveTransit = ['eclipse'] as const
 
 const panorama: Dial[] = [['skyYaw', 'Rotation'], ['skyRise', 'Horizon'], ['skyDrift', 'Drift']]
 const picture: Dial[] = [
@@ -143,7 +142,7 @@ export class SkyboxStudio extends InstrumentPanel {
       <header>
         <div class="badge">${wordmark}</div>
         <preset-picker instant compact subject="Sky" .settings=${this.settings} .hint=${skyHint}
-          .bank=${extraBanks.skybox[0]} .preserve=${s.orreryEnabled ? preserveTransit : undefined}></preset-picker>
+          .bank=${extraBanks.skybox[0]}></preset-picker>
         ${this.control('backdrop')}
         <preset-picker instant compact subject="Haze" .settings=${this.settings} .bank=${appBanks.skybox}
           hint="Set the amount, color, height and cloud cover of the horizon haze."></preset-picker>

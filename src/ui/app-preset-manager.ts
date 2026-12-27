@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from 'lit'
 import { appCatalog, appDirectory, families, familyOf, type AppId } from './app-directory'
 import { appIcon } from './app-activity'
-import { libraries, type AppPreset, type AppPresetLibrary, type Snapshot } from './app-presets'
+import { appLibrary, libraries, type AppPreset, type AppPresetLibrary, type Snapshot } from './app-presets'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import dialogStyles from './styles/dialog.css'
@@ -22,6 +22,7 @@ export class AppPresetManager extends LitElement {
   declare private query: string
   declare private message: string
   declare private editing: { mode: 'Rename' | 'Update' | 'Delete'; name: string } | undefined
+  private unwatch?: () => void
   private capture!: (library: AppPresetLibrary) => Snapshot
   private apply!: (preset: AppPreset) => void
 
@@ -33,8 +34,14 @@ export class AppPresetManager extends LitElement {
     if (this.isConnected) this.dialog.showModal()
   }
   private get dialog() { return this.renderRoot.querySelector('dialog')! }
+  override disconnectedCallback() {
+    this.unwatch?.()
+    super.disconnectedCallback()
+  }
   private select(app: AppId) {
-    this.library = libraries.get(app)!
+    this.unwatch?.()
+    this.library = appLibrary(app)
+    this.unwatch = this.library.watch(() => { this.items = this.library.list() })
     this.refresh()
     const name = this.renderRoot.querySelector<HTMLInputElement>('.new')
     if (name) name.value = ''

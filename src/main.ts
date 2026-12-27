@@ -2612,7 +2612,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { app, loupe } = preset
     if (!loupe) {
       this.edits.apart()
-      this.change(new CustomEvent('tune', { detail: preset.recall(this.editable, sceneToken(this.sceneOwner)) }))
+      this.change(new CustomEvent('tune', { detail: preset.recall(this.editable, sceneToken(this.sceneOwner), this.lab.sim.time) }))
     }
     this.openApp(new CustomEvent('open-app', { detail: app }))
     if (loupe) this.changeLoupe(new CustomEvent('loupe-change', { detail: loupe }))

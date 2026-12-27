@@ -9,6 +9,15 @@ const { outputFiles } = await build({
     contents: `export * from './src/ui/app-directory'
       import { libraries, AppPresetLibrary, listAppPresets } from './src/ui/app-presets'
       export * from './src/ui/app-collections'
+      export { appBanks, banksFor } from './src/ui/app-banks'
+      export { libraryFor } from './src/ui/app-presets'
+      export { asList, prepareRecipe, preservedKeys, recallRecipe } from './src/ui/recipes'
+      export { levelsTaken } from './src/sim/arrival'
+      export { readAppPatch } from './src/sim/config'
+      export { initialPattern } from './src/sim/px24'
+      export { px24Presets, loadProgram } from './src/sim/px24-presets'
+      export { rackPerformance, rackVoices } from './src/sim/video-rack'
+      export { forecastAt, forecastPatterns } from './src/sim/forecast-cycle'
       export { shroomSnapshot } from './src/ui/shroomz-play'
       export { libraries, AppPresetLibrary }
       export const appPresets = listAppPresets()
@@ -86,6 +95,7 @@ test('app preset banks recall named patches without touching the input scene', (
       assert.ok(preset.name.trim() && preset.name !== 'Custom', app)
       const patch = preset.recall(m.defaults)
       assert.ok(Object.keys(patch).length, preset.name)
+      assert.doesNotThrow(() => m.readAppPatch(patch, new Set(Object.keys(patch))), `${app} · ${preset.name}`)
       for (const [key, value] of Object.entries(patch)) {
         assert.ok(Object.hasOwn(m.defaults, key), `${app} ${preset.name} ${key}`)
         if (typeof value === 'number') assert.ok(Number.isFinite(value), key)
@@ -96,6 +106,110 @@ test('app preset banks recall named patches without touching the input scene', (
   const pour = m.appPresets.get('pour')[0].recall(m.defaults)
   assert.ok(!('pourX' in pour || 'pourZ' in pour || 'pourLocked' in pour))
   assert.equal(m.appPresets.get('synth')[0].recall({ ...m.defaults, audioSynth: 13 }).audioSynth, undefined)
+})
+
+test('the launcher and the picker apply the same programs, including settings-dependent rules', () => {
+  const edited = { ...m.defaults, audioChoir: 21, audioCalls: 26, orreryEnabled: true, eclipse: .67, rackMix: 22 }
+  for (const [id, primary] of Object.entries(m.appBanks)) {
+    const library = m.libraries.get(id)
+    assert.ok(library, id)
+    assert.equal(m.libraryFor(primary), library)
+    let index = 0
+    for (const bank of m.banksFor(id)) {
+      if (bank !== primary) assert.equal(m.libraryFor(bank), undefined, id)
+      for (const recipe of m.asList(bank.recipes)) {
+        const choice = m.prepareRecipe(recipe, bank.base, m.preservedKeys(bank, edited))
+        const item = library.factory[index++]
+        const expected = m.recallRecipe(choice, edited, bank, {}, 31)
+        assert.deepEqual(item.recall(edited, {}, 31), expected, `${id} · ${recipe.name}`)
+      }
+    }
+    assert.equal(index, library.factory.length)
+  }
+  assert.equal(m.appPresets.get('birds')[0].recall(edited).audioBirdsong, undefined)
+  assert.equal(m.appPresets.get('drone')[0].recall(edited).audioPad, undefined)
+  for (const item of m.appPresets.get('skybox').filter(p => p.name.startsWith('Sky · ')))
+    assert.ok(!('eclipse' in item.recall(edited)))
+})
+
+test('automatic sound levels belong to a single visit and yield to manual edits', () => {
+  const [first, next] = m.appPresets.get('synth')
+  const owner = {}, silent = { ...m.defaults, audioSynth: 0 }
+  const patch = first.recall(silent, owner)
+  m.levelsTaken(patch, owner)
+  const active = { ...silent, ...patch }
+  assert.ok(active.audioSynth > 0)
+  assert.ok(!('audioSynth' in next.recall(active, {})), 'same level on another deck is authored')
+  const auto = next.recall(active, owner)
+  assert.ok(auto.audioSynth > 0)
+  m.levelsTaken(auto, owner)
+  m.levelsTaken({ audioSynth: patch.audioSynth }, owner)
+  assert.ok(!('audioSynth' in next.recall(active, owner)))
+})
+
+test('app-owned controls survive a save even when another app owns the search result', () => {
+  for (const [app, fields] of Object.entries({
+    underwater: ['clearWater', 'caustics', 'diveBubbles', 'diveHeight'], debris: ['debrisRate'],
+    pour: ['discharge'], stacks: ['surgeKind', 'surgeSize', 'surgeRate', 'surgePattern'],
+    sensor: ['chainAttack', 'chainRelease', 'chainAdsr'],
+    forecast: ['airTemp'], philter: ['rasterLines'], headworks: ['flow'],
+  })) {
+    const { patch } = m.libraries.get(app).capture(m.defaults)
+    for (const field of fields) assert.ok(Object.hasOwn(patch, field), `${app} · ${field}`)
+  }
+})
+
+test('saved materials follow the visible dial between primary and secondary inlets', () => {
+  for (const [app, liquid, key, doseKey, value] of [
+    ['gallium', 'Liquid metal', 'tension', 'metalTension', 485],
+    ['caldera', 'Magma', 'viscosity', 'magmaViscosity', 9100],
+  ]) {
+    let file = null
+    const library = new m.AppPresetLibrary(app, () => ({ getItem: () => file, setItem: (_, data) => { file = data } }))
+    const blend = { ...m.defaults, liquid: 'Water', liquidB: liquid, liquidMix: 50, [doseKey]: value }
+    const primary = { ...m.defaults, liquid, liquidMix: 0 }
+    library.save('Blend', library.capture(blend))
+    const saved = library.saved()[0]
+    assert.equal(saved.recall(primary)[key], value)
+    assert.ok(!(doseKey in saved.recall(primary)))
+    const patch = saved.recall(blend)
+    assert.equal(patch[doseKey], value)
+    assert.ok(!(key in patch || 'liquid' in patch || 'liquidMix' in patch))
+    file = JSON.stringify([{ name: 'Legacy', data: { patch: { [doseKey]: value } } }])
+    assert.equal(library.saved()[0].recall(blend)[doseKey], value)
+  }
+})
+
+test('PX-24 applies patterns without moving the transport, overwriting mutes or rewriting old layouts', () => {
+  const legacy = 'waterfallsim.app-presets.v1.px24'
+  const positions = JSON.stringify([{ name: 'Old', data: { position: { x: .3, y: .4 } } }])
+  const data = new Map([[legacy, positions]])
+  const library = new m.AppPresetLibrary('px24', () => ({
+    getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value),
+  }))
+  const pattern = { ...m.initialPattern(), on: true, sync: true, start: 6, offset: 3 }
+  pattern.lanes[0].muted = true
+  const state = { ...m.defaults, px24: pattern }
+  assert.deepEqual(library.factory.map(item => item.name), m.px24Presets.map(item => item.name))
+  for (const [i, item] of library.factory.entries())
+    assert.deepEqual(item.recall(state).px24, m.loadProgram(pattern, m.px24Presets[i]))
+  const patch = library.factory[2].recall(m.defaults)
+  library.save('Mine', library.capture({ ...m.defaults, ...patch }))
+  assert.deepEqual(library.saved()[0].recall(state).px24, m.loadProgram(pattern, patch.px24))
+  assert.equal(data.get(legacy), positions)
+})
+
+test('VideoRack keeps the current mix and weather cycles start at the chosen phase', () => {
+  for (const rackMix of [0, 17]) {
+    const settings = { ...m.defaults, rackMix }
+    const items = m.appPresets.get('videorack')
+    assert.equal(items.length, m.rackVoices.length)
+    for (const [i, item] of items.entries()) assert.deepEqual(item.recall(settings), m.rackPerformance(i, settings))
+  }
+  const now = 18
+  const shower = m.appPresets.get('forecast').find(item => item.name === 'Passing shower')
+  const { period } = m.forecastAt(m.forecastPatterns[shower.name], 0)
+  assert.equal(shower.recall(m.defaults, {}, now).stormPhase, (100 + m.forecastPatterns[shower.name].stormPhase - now * 100 / period) % 100)
 })
 
 test('only apps with preset data have libraries, with no synthetic presets for utilities', () => {
@@ -127,8 +241,11 @@ test('each library can round-trip a named preset without editing a factory entry
     fresh.rename('Rain', 'Sun')
     library.save('Sun', snapshot, 'Sun')
     const saved = library.list()[0]
-    if ('patch' in snapshot) assert.deepEqual(saved.recall(m.defaults), snapshot.patch, id)
-    else assert.deepEqual(saved.loupe, snapshot.loupe)
+    if ('patch' in snapshot) {
+      const liquid = { gallium: 'Liquid metal', caldera: 'Magma' }[id]
+      const current = liquid ? { ...m.defaults, liquid, liquidMix: 0 } : m.defaults
+      assert.deepEqual(saved.recall(current), snapshot.patch, id)
+    } else assert.deepEqual(saved.loupe, snapshot.loupe)
     fresh.remove('Sun')
     assert.equal(library.list().length, library.factory.length)
   }

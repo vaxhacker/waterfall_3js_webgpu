@@ -1,7 +1,7 @@
 import { html, nothing, svg } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { controls, type Parameter, type Settings } from '../sim/settings'
-import { rackActive, rackModules, rackProgram, rackVoices, rackWires } from '../sim/video-rack'
+import { rackActive, rackModules, rackPerformance, rackVoices, rackWires } from '../sim/video-rack'
 import { InstrumentPanel } from './instrument-panel'
 import { caseBadge, enamel, silk } from './video-badges'
 import './device-power'
@@ -47,7 +47,7 @@ export class VideoRack extends InstrumentPanel {
     }
   }
   private choose(i: number) {
-    this.tune({ ...rackProgram(i), rackMix: this.settings.rackMix || 80 })
+    this.tune(rackPerformance(i, this.settings))
   }
   private knob(key: Parameter) {
     const [label, min, max] = controls[key]

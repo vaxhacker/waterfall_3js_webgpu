@@ -1,6 +1,6 @@
 import { colorDefaults } from '../sim/color'
 import { readAppPatch } from '../sim/config'
-import { materialEdit } from '../sim/material-studio'
+import { calderaFireKeys, calderaKeys, galliumKeys, materialDials, materialEdit } from '../sim/material-studio'
 import { mixerKeys } from '../sim/mixer'
 import { pourDefaults } from '../sim/pour'
 import { defaults, type Settings } from '../sim/settings'
@@ -12,9 +12,11 @@ import { changeLinks } from './app-collections'
 import { appBanks, banksFor } from './app-banks'
 import { appCatalog, appDirectory, type AppId } from './app-directory'
 import { storageKey as shroomStorageKey, nameLimit as shroomLimit } from './shroomz-play'
+import { recallPattern } from './px24-bank'
+import { realFallsBank } from './real-falls'
 import { shroomzKeys } from './shroomz-settings'
 import type { LoupeSettings } from './loupe'
-import { asList, prepareRecipe, recallRecipe, type Recipe, type RecipeBank } from './recipes'
+import { asList, prepareRecipe, preservedKeys, recallRecipe, type Recipe, type RecipeBank } from './recipes'
 
 export type Snapshot = { patch: Partial<Settings> } | { loupe: LoupeSettings }
 
@@ -22,17 +24,27 @@ export interface AppPreset extends Recipe {
   app: AppId
   saved?: string
   loupe?: LoupeSettings
-  recall: (settings: Settings, scene?: object) => Partial<Settings>
+  recall: (settings: Settings, scene?: object, time?: number) => Partial<Settings>
 }
 
-const tools: Partial<Record<AppId, readonly string[]>> = {
+const captureKeys: Partial<Record<AppId, readonly string[]>> = {
   shroomz: shroomzKeys,
+  headworks: [...appDirectory.headworks.keys, 'flow'],
+  forecast: [...appDirectory.forecast.keys, 'airTemp'],
+  philter: [...appDirectory.philter.keys, 'rasterLines'],
+  underwater: [...appDirectory.underwater.keys, 'clearWater', 'caustics', 'diveBubbles', 'diveHeight'],
+  debris: [...appDirectory.debris.keys, 'debrisRate'],
+  stacks: ['surgePattern', ...Object.keys(realFallsBank.base)],
+  gallium: galliumKeys,
+  caldera: [...calderaKeys, ...calderaFireKeys],
+  sensor: [...appDirectory.sensor.keys, 'chainAttack', 'chainHold', 'chainRelease', 'chainDepth', 'chainAdsr'],
+  px24: ['px24'],
   orbit: ['frameRadius', 'frameYaw', 'framePitch', 'frameX', 'frameY', 'frameZ', 'smoothing'],
   speed: ['timeScale'],
   drop: ['ball', 'radius', 'dropHeight', 'force', 'bounce', 'wake', 'buoyancy', 'gravity', 'steam', 'steamFade', 'fireDrying'],
   skip: [...Object.keys(skipDefaults), 'spin', 'wake', 'skipMist'],
   splash: Object.keys(splashDefaults),
-  pour: Object.keys(pourDefaults),
+  pour: [...Object.keys(pourDefaults), 'discharge'],
   input: Object.keys(chainDefaults),
   mixer: [...mixerKeys, 'audioLevel'],
   color: [...gradeKeys, ...Object.keys(colorDefaults)],
@@ -42,7 +54,7 @@ const tools: Partial<Record<AppId, readonly string[]>> = {
  * start another instrument or set a shared tempo. */
 function ownedKeys(app: AppId) {
   const spec = appDirectory[app]
-  const keys = tools[app] ?? ('keys' in spec ? spec.keys : [])
+  const keys = captureKeys[app] ?? ('keys' in spec ? spec.keys : [])
   return new Set<string>(keys.filter(key => Object.hasOwn(defaults, key)))
 }
 
@@ -51,17 +63,11 @@ function values(settings: Settings, keys: Set<string>) {
 }
 
 function program(app: AppId, bank: RecipeBank, source: Recipe): AppPreset {
-  const item = prepareRecipe(source, bank.base, bank.preserve)
+  const item = prepareRecipe(source, bank.base, preservedKeys(bank))
   const name = bank.label ? bank.label + ' · ' + item.name : item.name
   return {
     ...item, name, app,
-    recall(settings, scene) {
-      const level = app === 'drone' ? (settings.audioChoir ? undefined : 'audioPad')
-        : app === 'birds' ? (settings.audioCalls > 0 ? undefined : 'audioBirdsong') : bank.level
-      const patch = recallRecipe(item, settings, bank.preserve, level, scene)
-      if (app === 'skybox' && settings.orreryEnabled && bank.label === 'Sky') delete patch.eclipse
-      return app === 'gallium' || app === 'caldera' ? materialEdit(app, settings, patch) : patch
-    },
+    recall: (settings, scene, time) => recallRecipe(item, settings, bank, scene, time),
   }
 }
 
@@ -69,6 +75,7 @@ interface Saved { name: string; data: Snapshot }
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>
 const prefix = 'waterfallsim.app-presets.v1.'
 const clean = (name: string) => name.trim().toLowerCase()
+
 function readLoupe({ zoom, size, mode, pinned, square, pixels, crosshair }: LoupeSettings) {
   if (!Number.isFinite(zoom) || zoom < 1 || zoom > 24 || !Number.isFinite(size) || size < 128 || size > 480 ||
     !['Live', 'Freeze', 'Split'].includes(mode) || [pinned, square, pixels, crosshair].some(v => typeof v !== 'boolean'))
@@ -78,13 +85,21 @@ function readLoupe({ zoom, size, mode, pinned, square, pixels, crosshair }: Loup
 
 function snapshot(app: AppId, { name, data }: Saved): AppPreset {
   const patch = 'patch' in data ? data.patch : {}
-  return { app, name, ...data, patch, saved: name, recall: () => structuredClone(patch) }
+  return {
+    app, name, ...data, patch, saved: name,
+    recall(settings) {
+      if (app === 'px24') return recallPattern(settings, patch)
+      if (app === 'gallium' || app === 'caldera') return materialEdit(app, settings, patch)
+      return structuredClone(patch)
+    },
+  }
 }
 
 /** One store per app. Read before each mutation so a second window cannot
  * overwrite a newer list. A malformed file is never silently replaced. */
 export class AppPresetLibrary {
   readonly keys: Set<string>
+  private readonly readable: Set<string>
   readonly kind: 'settings' | 'loupe'
   readonly factory: readonly AppPreset[]
   readonly storageKey: string
@@ -92,43 +107,77 @@ export class AppPresetLibrary {
 
   constructor(readonly app: AppId, private storage: () => StoragePort = () => localStorage) {
     this.keys = ownedKeys(app)
+    // Older material saves used the secondary inlet's setting directly.
+    this.readable = app === 'gallium' ? new Set([...this.keys, 'metalTension'])
+      : app === 'caldera' ? new Set([...this.keys, 'magmaViscosity']) : this.keys
     this.kind = app === 'loupe' ? 'loupe' : 'settings'
-    this.storageKey = app === 'shroomz' ? shroomStorageKey : prefix + app
+    // PX-24 used to share the old layout-only format. Leave those records alone.
+    this.storageKey = app === 'shroomz' ? shroomStorageKey : app === 'px24' ? 'waterfallsim.app-presets.v2.px24' : prefix + app
     this.nameLimit = app === 'shroomz' ? shroomLimit : 60
     this.factory = banksFor(app).flatMap(bank => asList(bank.recipes).map(entry => program(app, bank, entry)))
   }
 
   capture(settings: Settings): Snapshot {
     if (this.kind !== 'settings') throw Error('Open this app to save its view.')
-    return { patch: readAppPatch(values(settings, this.keys), this.keys) }
+    // Save the visible dial once. The active inlet determines which setting
+    // receives it on recall.
+    const { app, keys } = this
+    const material = app === 'gallium' || app === 'caldera'
+    const patch = values(material ? materialDials(app, settings, settings) : settings, keys)
+    return { patch: readAppPatch(patch, keys) }
   }
 
   private check({ name, data }: Saved): Saved {
     if (typeof name !== 'string' || !name.trim() || name.length > this.nameLimit) throw Error('Choose a short preset name.')
     if (this.kind === 'settings' && 'patch' in data)
-      return { name, data: { patch: readAppPatch(data.patch, this.keys) } }
+      return { name, data: { patch: readAppPatch(data.patch, this.readable) } }
     if (this.kind === 'loupe' && 'loupe' in data) return { name, data: { loupe: readLoupe(data.loupe) } }
     throw Error('Wrong preset type.')
   }
 
-  private read() {
+  private read(recover = false): Saved[] {
     const raw = this.storage().getItem(this.storageKey)
     if (raw === null) return []
     const rows: unknown = JSON.parse(raw)
     if (!Array.isArray(rows)) throw Error('Unreadable preset list.')
     // Keep the existing Shroomz file readable by both its My looks picker
     // and the shared manager, without copying or migrating user data.
-    if (this.app === 'shroomz') return rows.map(({ name, look }) => {
-      if (!shroomzKeys.every(key => Object.hasOwn(look, key))) throw Error('Incomplete Shroomz look.')
-      return this.check({ name, data: { patch: look } })
-    })
+    if (this.app === 'shroomz') {
+      const saved: Saved[] = []
+      for (const row of rows) {
+        try {
+          const { name, look } = row
+          if (!shroomzKeys.every(key => Object.hasOwn(look, key))) throw Error('Incomplete Shroomz look.')
+          saved.push(this.check({ name, data: { patch: recover ? values(look, this.keys) : look } }))
+        } catch (error) {
+          // Older My looks files can contain damaged rows. Show intact looks
+          // without allowing a write to silently replace the damaged file.
+          if (!recover) throw error
+        }
+      }
+      return saved
+    }
     return rows.map(row => this.check(row))
   }
 
   saved(): AppPreset[] {
     try {
-      return this.read().map(row => snapshot(this.app, row))
+      return this.read(true).map(row => snapshot(this.app, row))
     } catch { return [] }
+  }
+
+  watch(refresh: () => void) {
+    const changed = (event: Event) => {
+      if (event instanceof CustomEvent && event.detail !== this.app) return
+      if (event instanceof StorageEvent && event.key && event.key !== this.storageKey) return
+      refresh()
+    }
+    window.addEventListener('app-presets-changed', changed)
+    window.addEventListener('storage', changed)
+    return () => {
+      window.removeEventListener('app-presets-changed', changed)
+      window.removeEventListener('storage', changed)
+    }
   }
 
   list(): readonly AppPreset[] {
@@ -142,18 +191,19 @@ export class AppPresetLibrary {
     }) : rows
     const storage = this.storage()
     storage.setItem(this.storageKey, JSON.stringify(file))
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('app-presets-changed', { detail: this.app }))
-      if (this.app === 'shroomz') window.dispatchEvent(new Event('shroomz-looks-changed'))
-    }
     if (from && from !== to) {
       try { changeLinks(storage, this.app, from, to) }
       catch { /* A broken folder file must not replace or disable the preset library. */ }
     }
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('app-presets-changed', { detail: this.app }))
   }
 
   save(name: string, data: Snapshot, replace?: string) {
     const rows = this.read()
+    this.put(rows, name, data, replace)
+  }
+
+  private put(rows: Saved[], name: string, data: Snapshot, replace?: string) {
     const next = this.check({ name: name.trim(), data })
     if ([...rows.filter(row => row.name !== replace), ...this.factory].some(row => clean(row.name) === clean(next.name)))
       throw Error('That name is already taken.')
@@ -167,9 +217,10 @@ export class AppPresetLibrary {
   }
 
   rename(from: string, to: string) {
-    const row = this.read().find(row => row.name === from)
+    const rows = this.read()
+    const row = rows.find(row => row.name === from)
     if (!row) throw Error('Preset no longer exists.')
-    this.save(to, row.data, from)
+    this.put(rows, to, row.data, from)
   }
 
   remove(name: string) {
@@ -186,6 +237,13 @@ for (const { id } of appCatalog) {
   const library = new AppPresetLibrary(id)
   if (library.keys.size || library.kind === 'loupe') libraries.set(id, library)
 }
+
+export function appLibrary(app: AppId) {
+  const library = libraries.get(app)
+  if (!library) throw Error(`No preset library for ${app}`)
+  return library
+}
+
 // The primary picker is identified by the bank object it already renders.
 // Secondary controls (e.g. one lens setting) stay scoped to their own recipes.
 const owners = new Map<object, AppId>(Object.entries(appBanks).map(([app, bank]) => [bank, app as AppId]))
