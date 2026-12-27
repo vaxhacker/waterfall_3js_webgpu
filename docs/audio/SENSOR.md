@@ -8,9 +8,11 @@
 
 Open **Matrix** to see every sidechain, including shared audio, scene signals, picture signals and patterns. If the keys are folded, press **Choose reading**. Select **Scene → Wind → Level**. Press **Map Wind level**, open Explorer and click the **Spray** slider. This earns **Point to Point**. Press **Map Wind level** again and click **Mist density**. Drag one amount below zero so the spray falls as the mist rises. Click a percentage for exact entry. Enter saves it and Escape cancels the draft.
 
-[![The source, reading and response keys above the live Wind level meter and Map button](../studio/sc-matrix.png)](../studio/sc-matrix-phone.png)
+[![The source, reading and response keys above the live Wind level meter and Map button](../studio/sc-keys.png)](../studio/sc-keys-phone.png)
 
 Each row shows the incoming reading, the envelope or trigger, the signed amount, and the dial’s saved and live values. The live value includes all modulation. Click the destination to change its source or edit its range. The amount, range and curve belong to this route. Envelope timing is shared across scene and color readings, with separate settings for audio input. Patterns follow their own clocks.
+
+[![The Matrix shows source readings, amounts and the current value of each connected dial](../studio/sc-matrix.png)](../studio/sc-matrix-phone.png)
 
 ![Spray and the live connection in its SC panel](../studio/sc-dial.png)
 
