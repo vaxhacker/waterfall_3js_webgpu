@@ -2605,33 +2605,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private capturePreset(library: AppPresetLibrary): Snapshot {
     const { kind, app } = library
     if (kind === 'loupe') return { loupe: { ...this.loupeSettings } }
-    if (kind === 'window') {
-      const element = app === 'widget' ? this.score.widgetBox : this.renderRoot.querySelector('studio-window#' + app)
-      const box = element?.getBoundingClientRect()
-      if (!box?.width) throw Error('Open ' + appDirectory[app].title + ' to save its position.')
-      const fraction = (at: number, room: number) => Math.max(0, Math.min(1, at / Math.max(1, room)))
-      return { position: { x: fraction(box.left, innerWidth - box.width), y: fraction(box.top, innerHeight - box.height) } }
-    }
     const base = this.editable
     return library.capture(app === 'orbit' ? { ...base, ...framing(base, this.lab.camera) } : base)
   }
   private recallPreset(preset: AppPreset) {
-    const { app, position, loupe } = preset
-    if (position) {
-      if (app === 'widget') {
-        this.score.placeWidget(position)
-        this.openApp(new CustomEvent('open-app', { detail: app }))
-      } else {
-        const open = isInstrument(app) ? this.openInstrument(app) : this.openStudio(app)
-        void open.then(() => {
-          this.renderRoot.querySelector<StudioWindow>('studio-window#' + app)?.restorePosition(position.x, position.y)
-        })
-      }
-      return
-    }
+    const { app, loupe } = preset
     if (!loupe) {
       this.edits.apart()
-      this.change(new CustomEvent('tune', { detail: preset.recall(this.editable) }))
+      this.change(new CustomEvent('tune', { detail: preset.recall(this.editable, sceneToken(this.sceneOwner)) }))
     }
     this.openApp(new CustomEvent('open-app', { detail: app }))
     if (loupe) this.changeLoupe(new CustomEvent('loupe-change', { detail: loupe }))

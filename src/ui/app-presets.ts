@@ -16,15 +16,13 @@ import { shroomzKeys } from './shroomz-settings'
 import type { LoupeSettings } from './loupe'
 import { asList, prepareRecipe, recallRecipe, type Recipe, type RecipeBank } from './recipes'
 
-export type Position = { x: number; y: number }
-export type Snapshot = { patch: Partial<Settings> } | { position: Position } | { loupe: LoupeSettings }
+export type Snapshot = { patch: Partial<Settings> } | { loupe: LoupeSettings }
 
 export interface AppPreset extends Recipe {
   app: AppId
   saved?: string
-  position?: Position
   loupe?: LoupeSettings
-  recall: (settings: Settings) => Partial<Settings>
+  recall: (settings: Settings, scene?: object) => Partial<Settings>
 }
 
 const tools: Partial<Record<AppId, readonly string[]>> = {
@@ -57,10 +55,10 @@ function program(app: AppId, bank: RecipeBank, source: Recipe): AppPreset {
   const name = bank.label ? bank.label + ' · ' + item.name : item.name
   return {
     ...item, name, app,
-    recall(settings) {
+    recall(settings, scene) {
       const level = app === 'drone' ? (settings.audioChoir ? undefined : 'audioPad')
         : app === 'birds' ? (settings.audioCalls > 0 ? undefined : 'audioBirdsong') : bank.level
-      const patch = recallRecipe(item, settings, bank.preserve, level)
+      const patch = recallRecipe(item, settings, bank.preserve, level, scene)
       if (app === 'skybox' && settings.orreryEnabled && bank.label === 'Sky') delete patch.eclipse
       return app === 'gallium' || app === 'caldera' ? materialEdit(app, settings, patch) : patch
     },
@@ -71,12 +69,6 @@ interface Saved { name: string; data: Snapshot }
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>
 const prefix = 'waterfallsim.app-presets.v1.'
 const clean = (name: string) => name.trim().toLowerCase()
-
-
-function readPosition({ x, y }: Position) {
-  if (![x, y].every(value => Number.isFinite(value) && value >= 0 && value <= 1)) throw Error('Invalid window position')
-  return { x, y }
-}
 function readLoupe({ zoom, size, mode, pinned, square, pixels, crosshair }: LoupeSettings) {
   if (!Number.isFinite(zoom) || zoom < 1 || zoom > 24 || !Number.isFinite(size) || size < 128 || size > 480 ||
     !['Live', 'Freeze', 'Split'].includes(mode) || [pinned, square, pixels, crosshair].some(v => typeof v !== 'boolean'))
@@ -84,37 +76,26 @@ function readLoupe({ zoom, size, mode, pinned, square, pixels, crosshair }: Loup
   return { zoom, size, mode, pinned, square, pixels, crosshair }
 }
 
-function snapshot(app: AppId, { name, data }: Saved, saved?: string): AppPreset {
+function snapshot(app: AppId, { name, data }: Saved): AppPreset {
   const patch = 'patch' in data ? data.patch : {}
-  return { app, name, ...data, patch, ...(saved && { saved }), recall: () => structuredClone(patch) }
+  return { app, name, ...data, patch, saved: name, recall: () => structuredClone(patch) }
 }
 
 /** One store per app. Read before each mutation so a second window cannot
  * overwrite a newer list. A malformed file is never silently replaced. */
 export class AppPresetLibrary {
   readonly keys: Set<string>
-  readonly kind: 'settings' | 'window' | 'loupe'
+  readonly kind: 'settings' | 'loupe'
   readonly factory: readonly AppPreset[]
   readonly storageKey: string
   readonly nameLimit: number
 
   constructor(readonly app: AppId, private storage: () => StoragePort = () => localStorage) {
     this.keys = ownedKeys(app)
-    this.kind = app === 'loupe' ? 'loupe' : this.keys.size ? 'settings' : 'window'
+    this.kind = app === 'loupe' ? 'loupe' : 'settings'
     this.storageKey = app === 'shroomz' ? shroomStorageKey : prefix + app
     this.nameLimit = app === 'shroomz' ? shroomLimit : 60
-    const factory = banksFor(app).flatMap(bank => asList(bank.recipes).map(entry => program(app, bank, entry)))
-    if (this.kind === 'window') {
-      for (const [name, x] of [['Left', 0], ['Center', .5], ['Right', 1]] as const)
-        factory.push(snapshot(app, { name: name + ' window', data: { position: { x, y: .5 } } }))
-    } else if (this.kind === 'loupe') {
-      for (const zoom of [2, 4, 8]) factory.push(snapshot(app, { name: zoom + '×', data: {
-        loupe: { zoom, size: 248, mode: 'Live', pinned: false, square: false, pixels: false, crosshair: true },
-      } }))
-    } else if (!factory.length) {
-      factory.push(snapshot(app, { name: 'Default settings', data: this.capture(defaults) }))
-    }
-    this.factory = factory
+    this.factory = banksFor(app).flatMap(bank => asList(bank.recipes).map(entry => program(app, bank, entry)))
   }
 
   capture(settings: Settings): Snapshot {
@@ -126,7 +107,6 @@ export class AppPresetLibrary {
     if (typeof name !== 'string' || !name.trim() || name.length > this.nameLimit) throw Error('Choose a short preset name.')
     if (this.kind === 'settings' && 'patch' in data)
       return { name, data: { patch: readAppPatch(data.patch, this.keys) } }
-    if (this.kind === 'window' && 'position' in data) return { name, data: { position: readPosition(data.position) } }
     if (this.kind === 'loupe' && 'loupe' in data) return { name, data: { loupe: readLoupe(data.loupe) } }
     throw Error('Wrong preset type.')
   }
@@ -147,7 +127,7 @@ export class AppPresetLibrary {
 
   saved(): AppPreset[] {
     try {
-      return this.read().map(row => snapshot(this.app, row, row.name))
+      return this.read().map(row => snapshot(this.app, row))
     } catch { return [] }
   }
 
@@ -200,7 +180,12 @@ export class AppPresetLibrary {
   }
 }
 
-export const libraries = new Map(appCatalog.map(({ id }) => [id, new AppPresetLibrary(id)]))
+// A utility with no preset data stays an ordinary app in the launcher.
+export const libraries = new Map<AppId, AppPresetLibrary>()
+for (const { id } of appCatalog) {
+  const library = new AppPresetLibrary(id)
+  if (library.keys.size || library.kind === 'loupe') libraries.set(id, library)
+}
 // The primary picker is identified by the bank object it already renders.
 // Secondary controls (e.g. one lens setting) stay scoped to their own recipes.
 const owners = new Map<object, AppId>(Object.entries(appBanks).map(([app, bank]) => [bank, app as AppId]))

@@ -79,13 +79,13 @@ test('the catalog for the export names every app once, with its group', () => {
 test('app preset banks recall named patches without touching the input scene', () => {
   const before = structuredClone(m.defaults)
   for (const [app, presets] of m.appPresets) {
-    assert.ok(all.includes(app) && presets.length, app)
+    assert.ok(all.includes(app), app)
     assert.equal(new Set(presets.map(preset => preset.name)).size, presets.length, app)
     for (const preset of presets) {
       assert.equal(preset.app, app)
       assert.ok(preset.name.trim() && preset.name !== 'Custom', app)
       const patch = preset.recall(m.defaults)
-      assert.ok(Object.keys(patch).length || preset.position || preset.loupe, preset.name)
+      assert.ok(Object.keys(patch).length, preset.name)
       for (const [key, value] of Object.entries(patch)) {
         assert.ok(Object.hasOwn(m.defaults, key), `${app} ${preset.name} ${key}`)
         if (typeof value === 'number') assert.ok(Number.isFinite(value), key)
@@ -98,33 +98,41 @@ test('app preset banks recall named patches without touching the input scene', (
   assert.equal(m.appPresets.get('synth')[0].recall({ ...m.defaults, audioSynth: 13 }).audioSynth, undefined)
 })
 
-test('every app has a library and can round-trip a named preset without editing a factory entry', () => {
-  assert.deepEqual([...m.libraries.keys()].sort(), [...all].sort())
+test('only apps with preset data have libraries, with no synthetic presets for utilities', () => {
+  for (const id of all) {
+    const library = new m.AppPresetLibrary(id)
+    assert.equal(m.libraries.has(id), id === 'loupe' || library.keys.size > 0, id)
+    assert.ok(library.factory.every(item => !('position' in item) && item.name !== 'Default settings'), id)
+  }
+  for (const id of ['widget', 'history', 'timeline', 'events', 'achievements']) assert.ok(!m.appPresets.has(id))
+})
+
+test('each library can round-trip a named preset without editing a factory entry', () => {
   const data = new Map()
   const storage = () => ({ getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) })
-  for (const id of all) {
+  for (const id of m.libraries.keys()) {
     const library = new m.AppPresetLibrary(id, storage)
     const first = library.factory[0]
-    assert.ok(first, id)
     const snapshot = library.kind === 'settings' ? library.capture(m.defaults)
-      : library.kind === 'window' ? { position: { x: .3, y: .5 } } : { loupe: first.loupe }
+      : { loupe: { zoom: 4, size: 248, mode: 'Split', pinned: false, square: false, pixels: false, crosshair: true } }
     library.save('Rain', snapshot)
     const fresh = new m.AppPresetLibrary(id, storage)
     const row = fresh.list()[0]
     assert.equal(row.saved, 'Rain', id)
     assert.throws(() => fresh.save(' RAIN ', snapshot))
-    assert.throws(() => fresh.save(first.name, snapshot))
-    assert.throws(() => fresh.remove(first.name))
+    if (first) {
+      assert.throws(() => fresh.save(first.name, snapshot))
+      assert.throws(() => fresh.remove(first.name))
+    }
     fresh.rename('Rain', 'Sun')
     library.save('Sun', snapshot, 'Sun')
     const saved = library.list()[0]
     if ('patch' in snapshot) assert.deepEqual(saved.recall(m.defaults), snapshot.patch, id)
-    else if ('loupe' in snapshot) assert.deepEqual(saved.loupe, snapshot.loupe)
-    else assert.deepEqual(saved.position, snapshot.position)
+    else assert.deepEqual(saved.loupe, snapshot.loupe)
     fresh.remove('Sun')
     assert.equal(library.list().length, library.factory.length)
   }
-  assert.equal(data.size, all.length)
+  assert.equal(data.size, m.libraries.size)
 })
 
 test('preset storage rejects unrelated fields, corrupt data and failed writes', () => {
@@ -173,7 +181,7 @@ test('personal folders resolve current presets and follow a rename or delete wit
   const rows = m.collections(null)
   assert.deepEqual(rows.map(row => row.name), ['Newbies', 'Chinstroking Electronigenssia', 'Glitchnerds', 'Waterfallheadz'])
   for (const folder of rows) for (const link of folder.links) {
-    assert.ok(m.libraries.has(link.app))
+    assert.ok(all.includes(link.app))
     if (link.preset) assert.ok(m.target(link, m.appPresets.get(link.app)))
   }
   assert.deepEqual(m.collections('[]'), [])

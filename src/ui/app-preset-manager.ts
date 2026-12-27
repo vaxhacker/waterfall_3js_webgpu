@@ -7,7 +7,7 @@ import { icon } from './icons'
 import dialogStyles from './styles/dialog.css'
 import styles from './styles/app-preset-manager.css'
 
-const apps = [...appCatalog].sort((a, b) => a.name.localeCompare(b.name))
+const apps = appCatalog.filter(({ id }) => libraries.has(id)).sort((a, b) => a.name.localeCompare(b.name))
 
 /** All entry points use the same dialog. Only explicit Save reads the app,
  * and only explicit recall sends an edit to the shell. */
@@ -116,11 +116,10 @@ export class AppPresetManager extends LitElement {
       </div>
       <div class="scroll">
         ${saved.length ? html`<h3>Saved here · ${saved.length}</h3>${saved.map(row => this.row(row))}` : nothing}
-        ${factory.length ? html`<h3>${kind === 'window' ? 'Window positions' : 'Built in'} · ${factory.length}</h3>${factory.map(row => this.row(row))}` : nothing}
-        ${!items.length ? html`<p>No matching presets</p>` : nothing}
+        ${factory.length ? html`<h3>Built in · ${factory.length}</h3>${factory.map(row => this.row(row))}` : nothing}
+        ${!items.length && this.query.trim() ? html`<p>No matching presets</p>` : nothing}
       </div>
-      <p>${kind === 'window' ? 'Save the open window’s position. The scene stays untouched.'
-        : kind === 'loupe' ? 'Save the loupe controls on this device.'
+      <p>${kind === 'loupe' ? 'Save the loupe controls on this device.'
         : `Save ${keys.size} ${keys.size === 1 ? 'setting' : 'settings'} for ${appDirectory[app].title} in this browser.`}</p>
       ${this.editor()}
       <output role="status">${this.message}</output>

@@ -840,7 +840,7 @@ export async function checkPresetManager(root, page) {
   }
   const open = async () => {
     await expandAgate()
-    await tree.getByRole('button', { name: 'Manage presets' }).click()
+    await tree.getByRole('button', { name: 'Manage presets', exact: true }).click()
     await manager.getByRole('dialog').waitFor()
   }
   const tempo = () => root.evaluate(el => el.lab.settings.audioTempo)
@@ -899,13 +899,11 @@ export async function checkPresetManager(root, page) {
   assert.equal(await manager.getByRole('button', { name: 'Rain', exact: true }).count(), 0)
   assert.equal(await saved.count(), 0)
   assert.notEqual(original, await tempo())
-  await manager.getByLabel('Preset app').selectOption('history')
-  await click('Left window')
-  const panel = root.locator('studio-window#history')
-  await panel.waitFor()
-  await page.waitForFunction(() => document.querySelector('toolbar-fixture').shadowRoot.querySelector('#history')?.hasAttribute('floating'))
+  const apps = manager.getByLabel('Preset app')
+  for (const id of ['history', 'widget', 'timeline']) assert.equal(await apps.locator(`option[value="${id}"]`).count(), 0)
+  await click('Close presets')
   assert.equal(await tempo(), 82)
-  console.log('Preset manager save, rename, recall, update, tree, delete and window layouts passed')
+  console.log('Preset manager save, rename, recall, update, tree and delete passed')
 }
 
 

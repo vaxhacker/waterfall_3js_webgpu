@@ -696,7 +696,7 @@ export class InstrumentMenu extends LitElement {
             <strong>${this.detail.folder.name} · ${this.detail.folder.ids.length + (this.detail.folder.pins?.length ?? 0)}</strong>
             <div>${this.detail.folder.ids.map(id => String(appDirectory[id].title)).concat(this.detail.folder.pins?.map(p => p.name) ?? []).join(' · ')}</div></div>`
             : preset ? html`<div class="summary"><strong>${appDirectory[this.shown].title} · ${preset.name}</strong>
-              <div>${preset.position ? 'Restore this window position.' : preset.loupe ? 'Restore the loupe controls.' : preset.description ?? appNotes[this.shown].use}</div>
+              <div>${preset.loupe ? 'Restore the loupe controls.' : preset.description ?? appNotes[this.shown].use}</div>
               <button @click=${() => this.applyPreset(preset)}>Apply and open ${icon('open', 15)}</button></div>`
             : html`<app-caption .app=${this.shown} .query=${this.query} @keyword=${this.keyword}></app-caption>`}
           <app-preview opens aria-hidden="true" .passive=${this.shown === 'timeline'} .app=${this.shown} .preview=${preset ? (id: AppId) => this.preview!(id, preset.patch) : this.preview}
