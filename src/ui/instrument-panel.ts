@@ -1,7 +1,6 @@
 import { html, type PropertyDeclarations } from 'lit'
 import { arrive, setSavedSwitch, savedSwitch, type Source } from '../sim/arrival'
-import { macroKeys } from '../sim/macro-dials'
-import { macros } from '../sim/macros'
+import { automated as mapped } from '../sim/macros'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { VoiceReading } from '../sim/voice'
 import { SceneHands } from './scene-part'
@@ -9,10 +8,6 @@ import { SceneGesture } from './scene-gesture'
 import { SettingsPanel, emit } from './fields'
 import { displayValue } from './parameter-help'
 import './preset-picker'
-
-/** An LFO or another signal moves this setting, by itself or through a macro. */
-const mapped = (s: Settings, key: Parameter) => !!s.routes[key] ||
-  macroKeys.some((macro, i) => s.routes[macro] && macros(s)[i]?.targets.some(target => target.key === key))
 
 /** The app supplies read-only transport and meter access. An instrument
  * cannot open an AudioContext or override the listener's mute switch. */

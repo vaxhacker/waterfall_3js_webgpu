@@ -7,6 +7,7 @@
  * `npm run sound-levels` measures it again.
  */
 import measured from './arrival-levels.json'
+import { automated } from './macros'
 import { busGain, mixerBuses, mixKey, type Strip } from './mixer'
 import type { Parameter, Settings } from './settings'
 
@@ -138,14 +139,14 @@ export function carryArrivals(before: object, after: object) {
 }
 
 /** Silent until somebody turns it up. An LFO or a hand on its level decides for itself. */
-export const silent = (s: Settings, key: Source) => !s[key] && !s.routes[key]
+export const silent = (s: Settings, key: Source) => !s[key] && !automated(s, key)
 
 /** A ready-made sound, with its level if the instrument was silent or still has
  * the one it came in with. A level that a scene or a hand has set stays. */
 export function arrive(s: Settings, key: Source, sound: string, patch: Partial<Settings>, wake = silent(s, key), owner: object = preview): Partial<Settings> {
   const history = historyFor(owner)
   const { given, taken } = history
-  if (!wake && (s.routes[key] || !given.get(key)?.has(s[key]) || taken.get(key) === s[key])) return patch
+  if (!wake && (automated(s, key) || !given.get(key)?.has(s[key]) || taken.get(key) === s[key])) return patch
   const level = arrival(s, key, sound)
   given.set(key, (given.get(key) ?? new Set()).add(level))
   taken.delete(key)

@@ -82,6 +82,12 @@ export function macros(s: Settings): readonly SceneMacro[] {
   return map
 }
 
+// Preset selection and an instrument's power button must agree about
+// a route, including a moving macro whose child happens to be at zero.
+export const automated = (s: Settings, key: Parameter) => !!s.routes?.[key] || (
+  !!s.macroMap && macroKeys.some((macro, i) => s.routes?.[macro] && macros(s)[i]?.targets.some(t => t.key === key))
+)
+
 export function macroLabel(s: Settings, key: MacroKey) {
   return macros(s)[macroKeys.indexOf(key)]?.label ?? controls[key][0]
 }
