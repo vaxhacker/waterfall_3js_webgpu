@@ -178,7 +178,7 @@ export class SensorStudio extends RouteEditor {
     const { pictureHue, pictureBand } = this.settings
     return html`<h3>Synesthesia <span>Color to sidechain</span></h3>
       <div class="sampling">
-        <picture-sampler .settings=${this.settings} .chain=${this.chain} .paused=${this.paused}
+        <picture-sampler .settings=${this.settings} .base=${this.base} .chain=${this.chain} .paused=${this.paused}
           @sample-hue=${(event: CustomEvent<number>) => {
             const hue = pictureSensors.find(row => row.name === 'Hue')!
             this.choose(isTrigger(this.lane) ? hue.trigger : hue.level)
@@ -262,7 +262,7 @@ export class SensorStudio extends RouteEditor {
       <studio-tabs label="Sens0R controls" .tabs=${tabs} .selected=${this.view}
         @change-view=${(e: CustomEvent<View>) => this.selectView(e.detail)}>
         ${this.view === 'Matrix' ? keyed(this.editor, this.matrix()) : html`
-        ${keyed(this.editor, html`<sensor-screen .chain=${this.chain} .settings=${this.settings}
+        ${keyed(this.editor, html`<sensor-screen .chain=${this.chain} .settings=${this.settings} .base=${this.base}
           .mask=${sceneMask(this.base)} .lane=${this.lane} .paused=${this.paused}
           @sense=${(e: CustomEvent<SceneLane>) => this.choose(e.detail)}></sensor-screen>`)}
         <div class="surface">

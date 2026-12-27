@@ -71,7 +71,7 @@ export class BashStudio extends InstrumentPanel {
     const value = this.settings[key]
     return html`<div class="axis" role="group" aria-label=${controls[key][0]} data-setting=${key}>
       <b>${legend}</b>
-      <precise-value .scene=${this.scene} .param=${key} .label=${controls[key][0]} .value=${value}
+      <precise-value .scene=${this.sliderVisit} .param=${key} .label=${controls[key][0]} .value=${value}
         .text=${key === 'split' ? displayValue(key, value) : value.toFixed(2)}></precise-value>
       ${this.routing(key)}
       ${this.animated(key)}
@@ -104,7 +104,7 @@ export class BashStudio extends InstrumentPanel {
       <div class="performance">
         <section class="stick" aria-label="Joystick">
           <h3>Joystick</h3>
-          <video-joystick .tear=${s.tear} .split=${s.split}></video-joystick>
+          <video-joystick .scene=${this.sliderVisit} .settings=${s}></video-joystick>
           <div class="axes">${this.axis('tear', 'Tear →')}${this.axis('split', 'Split ↑')}</div>
         </section>
         <div class="monitor">
@@ -120,7 +120,7 @@ export class BashStudio extends InstrumentPanel {
         </div>
         <section class="mix" aria-label="T-bar">
           <h3>T-bar mix</h3>
-          <video-tbar .mix=${s.glitch}></video-tbar>
+          <video-tbar .scene=${this.sliderVisit} .mix=${s.glitch}></video-tbar>
           ${this.axis('glitch', 'Corruption')}
         </section>
         <section class="pattern" aria-label="Pattern">

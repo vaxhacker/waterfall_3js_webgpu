@@ -14,10 +14,18 @@ export async function checkCampfire(page) {
   const read = key => app.evaluate((el, key) => el.settings[key], key)
   const patch = values => app.evaluate((el, values) => el.set(values), values)
   const edits = () => app.evaluate(el => el.edits)
+  const holds = () => app.evaluate(el => el.holds.splice(0))
+  const cut = () => app.evaluate(async el => {
+    const pad = el.shadowRoot.querySelector('campfire-pad')
+    el.editVisit = {}
+    await el.updateComplete
+    await pad.updateComplete
+    return pad === el.shadowRoot.querySelector('campfire-pad') && pad.scene === el.editVisit
+  })
   await page.evaluate(() => {
     const { defaults, applyPatch, updateWindowStyle } = window.model
     const el = document.createElement('campfire-studio')
-    Object.assign(el, { id: 'campfire-test', settings: defaults, pins: [], edits: [], actions: [], maps: [] })
+    Object.assign(el, { id: 'campfire-test', settings: defaults, editVisit: {}, pins: [], edits: [], actions: [], maps: [], holds: [] })
     el.style.cssText = 'position: fixed; top: 0; left: 0; width: 900px; z-index: 9999'
     el.set = patch => {
       el.settings = el.live = applyPatch(el.settings, patch)
@@ -26,6 +34,11 @@ export async function checkCampfire(page) {
     el.addEventListener('tune', ({ detail }) => {
       el.edits.push(detail)
       el.set(detail)
+    })
+    el.addEventListener('hold-setting', event => {
+      if (event.composedPath()[0].localName !== 'campfire-pad') return
+      const { key, hold } = event.detail
+      el.holds.push([key, hold.value !== undefined])
     })
     el.addEventListener('hearth-action', ({ detail }) => {
       el.actions.push(detail)
@@ -42,6 +55,7 @@ export async function checkCampfire(page) {
   })
   try {
     await field.waitFor()
+    assert.equal(await role('img', 'Campfire at dusk · Preview').count(), 1)
     assert.equal(await power.getAttribute('aria-checked'), 'false')
     assert.equal(await app.locator('canvas').count(), 0)
     assert.ok(await button('Douse fire').isDisabled())
@@ -88,19 +102,67 @@ export async function checkCampfire(page) {
     assert.equal(await read('flame'), 1.55)
     const box = await field.boundingBox()
     const x = box.x + box.width / 2, y = box.y + box.height / 2
+    await app.evaluate(el => { el.live = { ...el.settings, flame: 2.8, fireDraft: 3.5 } })
     await page.mouse.move(x, y)
     await page.mouse.down()
+    assert.deepEqual(await holds(), [])
     await page.mouse.move(x, y - 27)
     assert.equal(await read('fireDraft'), -1.125)
-    assert.ok(await read('flame') > 1.55)
+    const raised = await read('flame')
+    assert.ok(raised > 1.55 && raised < 2.8, 'the live flame does not set the drag origin')
+    assert.deepEqual(await holds(), [['flame', true]])
+    assert.equal(await field.getAttribute('data-manual-hold'), '')
+    await patch({ fireDraft: -2.125 })
+    await page.mouse.move(x, y - 44)
+    assert.ok(await read('flame') > raised)
+    assert.equal(await read('fireDraft'), -2.125, 'moving straight up leaves a new draft alone')
+    assert.deepEqual(await holds(), [])
     await page.mouse.move(x + box.width, y + box.height)
+    assert.deepEqual(await holds(), [['fireDraft', true]])
     await page.mouse.up()
+    assert.deepEqual(await holds(), [['flame', false], ['fireDraft', false]])
+    assert.equal(await field.getAttribute('data-manual-hold'), null)
     assert.equal(await read('fireDraft'), 6)
     assert.equal(await read('flame'), .3)
     await page.mouse.move(x, y)
     assert.equal(await read('fireDraft'), 6)
     assert.equal(await read('fire'), false)
     assert.equal(await read('wind'), -.4)
+
+    // Another editor takes the draft after both axes have moved.
+    await patch({ fireDraft: -1.125, flame: 1.5 })
+    await page.mouse.down()
+    await page.mouse.move(x + 45, y - 40)
+    assert.deepEqual(await holds(), [['fireDraft', true], ['flame', true]])
+    await patch({ fireDraft: 2.125 })
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.deepEqual((await edits()).at(-1), { flame: 1.5 })
+    assert.equal(await read('fireDraft'), 2.125)
+    assert.deepEqual(await holds(), [['fireDraft', false], ['flame', false]])
+
+    // A cut can keep the settings, pins, and the exact same pad.
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 30, y)
+    assert.deepEqual(await holds(), [['fireDraft', true]])
+    const beforeCut = await edits()
+    assert.ok(await cut())
+    assert.deepEqual(await holds(), [['fireDraft', false]])
+    assert.equal(await field.getAttribute('data-manual-hold'), null)
+    await page.mouse.move(x - 25, y - 30)
+    await page.mouse.up()
+    assert.deepEqual(await edits(), beforeCut)
+    await field.focus()
+    await page.keyboard.down('ArrowUp')
+    try {
+      assert.equal(await read('flame'), 1.55)
+      assert.deepEqual(await holds(), [['flame', true]])
+      assert.ok(await cut())
+      assert.deepEqual(await holds(), [['flame', false]])
+      await page.keyboard.down('ArrowUp')
+      assert.equal(await read('flame'), 1.55, 'an old repeat cannot cross a cut')
+    } finally { await page.keyboard.up('ArrowUp') }
 
     const programs = await app.locator('preset-picker').evaluate(el => el.recipes)
     assert.equal(programs.length, 5)

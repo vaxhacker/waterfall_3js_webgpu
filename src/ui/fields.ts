@@ -6,7 +6,6 @@ import { ControlScene } from './control-scene'
 import { concealed, onceShown } from './concealed'
 import { emit } from './events'
 export { emit } from './events'
-import type { SettingHold } from '../sim/drivers'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
@@ -16,9 +15,8 @@ import { ParameterRoutes } from './parameter-routes'
 export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
-import { RotaryDrag } from './rotary'
+import { DialGesture } from './dial-gesture'
 import { SceneGesture } from './scene-gesture'
-import { HeldValue } from './held-value'
 import dressedStyles from './styles/dressed-slider.css'
 import type { ControlStyle, LabelStyle, Wallpaper } from '../sim/macro-look'
 import { isKnob } from './control-face'
@@ -77,13 +75,7 @@ export class FlowSlider extends ParameterRoutes {
   /** The same value in a second, point-of-use editor. Show existing routes,
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
-  private drag?: RotaryDrag
-  // Lit may already have assigned the next parameter when this hold ends.
-  private heldParam?: Parameter
-  private readonly hand = new HeldValue(this, () => {
-    if (this.hand.value !== undefined) this.heldParam = this.param
-    emit<SettingHold>(this, 'hold-setting', { key: this.heldParam ?? this.param, hold: this.hand })
-  })
+  private readonly hand = new DialGesture(this, this.gestures, () => this.param)
   /** The way an arrow key that is down moves the value. */
   private arrow = 0
 
@@ -116,9 +108,7 @@ export class FlowSlider extends ParameterRoutes {
     const other = changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes
     if (changed.has('scene') || changed.has('param') || (!this.scene && away && (other || onlyMovesWithScene(this.param)))) {
       this.gestures.retire()
-      this.hand.end()
-      this.drag?.end()
-      delete this.drag
+      this.hand.reset()
       this.arrow = 0
     }
   }
@@ -166,22 +156,9 @@ export class FlowSlider extends ParameterRoutes {
     const hint = turning
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
       : resets ? `${description} Double-click to center.` : description
-    const start = (e: PointerEvent) => {
-      if (!this.hand.press(e, value)) return
-      const signal = this.hand.signal
-      this.gestures.watch(e, () => {
-        if (this.hand.signal === signal) this.hand.end()
-        this.drag?.end(e)
-      })
-      if (!turning) return
-      this.drag ??= new RotaryDrag()
-      this.drag.start(e, (e.currentTarget as HTMLInputElement).valueAsNumber)
-      signal?.addEventListener('abort', () => this.drag?.end(e), { once: true })
-    }
-    const wheel = (e: WheelEvent) => {
-      this.drag ??= new RotaryDrag()
-      this.drag.wheel(e)
-    }
+    const start = (e: PointerEvent) =>
+      this.hand.press(e, value, turning ? (e.currentTarget as HTMLInputElement).valueAsNumber : undefined)
+    const wheel = (e: WheelEvent) => this.hand.wheel(e)
     const input = html`<input
         part="track"
         id="v"
@@ -205,8 +182,8 @@ export class FlowSlider extends ParameterRoutes {
         @keyup=${log ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing}
         @focus=${this.focused}
         @blur=${this.focused}
-        @pointermove=${turning ? (e: PointerEvent) => this.drag?.move(e) : nothing}
-        @lostpointercapture=${turning ? (e: PointerEvent) => this.drag?.end(e) : nothing}
+        @pointermove=${turning ? (e: PointerEvent) => this.hand.turn(e) : nothing}
+        @lostpointercapture=${turning ? this.hand.end : nothing}
         @wheel=${drawn ? wheel : nothing}
         @dblclick=${resets ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`

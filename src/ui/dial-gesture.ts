@@ -6,10 +6,11 @@ import { HeldValue } from './held-value'
 import { RotaryDrag } from './rotary'
 import type { SceneGesture } from './scene-gesture'
 
-/** One drag and hold per control, even on a strip with four tone knobs.
- * A listener volume has no scene parameter to hold. */
-export class MixerDial {
-  private readonly drag = new RotaryDrag()
+/** Bind one native range or rotary input. Keep the parameter that was
+ * taken even if Lit has already set the next one when the hand releases.
+ * A listener volume can opt out of scene holds by omitting its field. */
+export class DialGesture {
+  private drag?: RotaryDrag
   private readonly hand: HeldValue
 
   constructor(host: LitElement, private readonly gestures: SceneGesture, field: () => Parameter | undefined) {
@@ -25,17 +26,26 @@ export class MixerDial {
   readonly end = (event?: Event) => {
     if (event?.type === 'lostpointercapture' && !this.hand.owns((event as PointerEvent).pointerId)) return
     this.hand.end()
-    this.drag.end()
+    this.drag?.end()
+  }
+  reset() {
+    this.end()
+    delete this.drag // Discard accumulated wheel travel on a cut.
   }
   press(event: PointerEvent, value: number, rotary?: number) {
     if (!this.hand.press(event, value) || !event.currentTarget) return
     const signal = this.hand.signal
     this.gestures.watch(event, () => { if (this.hand.signal === signal) this.end() })
     if (rotary === undefined) return
+    this.drag ??= new RotaryDrag()
     this.drag.start(event, rotary)
-    signal?.addEventListener('abort', () => this.drag.end(event), { once: true })
+    signal?.addEventListener('abort', () => this.drag?.end(event), { once: true })
   }
-  turn(event: PointerEvent) { this.drag.move(event) }
+  turn(event: PointerEvent) { this.drag?.move(event) }
+  wheel(event: WheelEvent) {
+    this.drag ??= new RotaryDrag()
+    this.drag.wheel(event)
+  }
   key(event: KeyboardEvent, value: number) {
     if (!this.hand.key(event, value)) return false
     if (this.hand.signal) this.gestures.watchKey(this.hand.signal, this.end)

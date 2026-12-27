@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       export { SceneGesture } from './src/ui/scene-gesture'
       export { ControlScene } from './src/ui/control-scene'
       export { RotaryDrag } from './src/ui/rotary'
-      export { MixerDial } from './src/ui/mixer-dial'
+      export { DialGesture } from './src/ui/dial-gesture'
       export const range = () => new HTMLInputElement()
       export const surface = window
     `,
@@ -39,7 +39,7 @@ const { outputFiles } = await build({
   ` },
   write: false, bundle: true, platform: 'node', format: 'esm',
 })
-const { HeldValue, SceneGesture, ControlScene, RotaryDrag, MixerDial, range, surface } =
+const { HeldValue, SceneGesture, ControlScene, RotaryDrag, DialGesture, range, surface } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const host = () => ({ addController() {}, requestUpdate() {}, scene: {} })
 const fire = (type, detail) => surface.dispatchEvent(Object.assign(new Event(type), detail))
@@ -216,8 +216,8 @@ test('two mixer dials accept separate touches and release the original keys', ()
   const panel = Object.assign(new EventTarget(), host())
   const gestures = new SceneGesture(panel), holds = []
   let first = 'audioMixDronePan'
-  const a = new MixerDial(panel, gestures, () => first)
-  const b = new MixerDial(panel, gestures, () => 'audioToneDroneHigh')
+  const a = new DialGesture(panel, gestures, () => first)
+  const b = new DialGesture(panel, gestures, () => 'audioToneDroneHigh')
   panel.addEventListener('hold-setting', ({ detail }) => holds.push([detail.key, detail.hold.value]))
   const point = pointerId => ({ type: 'pointerdown', currentTarget: range(), button: 0, pointerId, isPrimary: pointerId === 1,
     clientX: 0, clientY: 0, preventDefault() {} })

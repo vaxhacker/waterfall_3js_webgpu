@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { checkSourceBindings } from './source-bindings.mjs'
+import { checkLinkedPresetUndo } from './octopus-mixer.mjs'
 
 // Count real Lit commits on the same mounted faces. A routed value can
 // stay fixed while the author changes the underlying knob.
@@ -116,85 +117,86 @@ export async function checkMixerRefresh(app) {
   await checkLinkedPresetUndo(app)
   await checkRackOwnership(app)
   await checkScopeHandoff(app)
+  await checkEQControls(app)
+  await checkHeaderVisit(app)
   await checkSourceBindings(app)
   await checkIndependentSources(app)
   await checkStereoClock(app)
 }
 
-// Exercise a real preset through the shell. One arm moves and one hand
-// keeps Mist still, so its changed pivot is absent from the preset itself.
-async function checkLinkedPresetUndo(app) {
-  const result = await app.evaluate(async shell => {
-    const { lab, inputScene, mixerOpen, foreground } = shell
-    const original = lab.settings
-    const hold = { value: 50, moved: false }
-    const tell = () => shell.dispatchEvent(new CustomEvent('hold-setting', { detail: { key: 'mist', hold } }))
+async function checkEQControls(app) {
+  const result = await app.evaluate(async el => {
+    const eq = document.createElement('eq-studio')
+    eq.style.display = 'none'
+    eq.authored = { ...el.lab.settings, audioEqMode: 1, audioEqAType: 0, audioEqAOn: 1 }
+    eq.settings = { ...eq.authored, audioEqMode: 2, audioEqAType: 3, audioEqAOn: 0 }
+    const edits = []
+    eq.addEventListener('tune', event => {
+      edits.push(event.detail)
+      eq.authored = { ...eq.authored, ...event.detail }
+    })
+    document.body.append(eq)
     try {
-      const source = 'audioMixFallsPan'
-      const targets = ['mist', 'audioRoar'].map(key => ({ key, low: 0, home: 50, high: 100, at: 50, curve: 1 }))
-      const octopus = { source, targets }
-      const macroMap = Array.from({ length: 8 }, (_, i) => ({
-        label: 'Dial ' + i, targets: i ? [] : [{ key: source, low: -100, home: -20, high: 40, at: 25, curve: 1 }],
-      }))
-      shell.inputScene = {}
-      lab.settings = { ...original, routes: {}, [source]: 0, mist: 50, audioRoar: 50,
-        audioMixFallsMute: 0, octopus, macroMap, macro1: 50 }
-      const panel = await shell.showStudio('mixer')
-      const desk = panel.querySelector('sound-mixer')
-      const settle = async () => { await shell.updateComplete; await desk.updateComplete }
-      await settle()
-      const picker = desk.shadowRoot.querySelector('header preset-picker')
-      const undo = () => [...desk.shadowRoot.querySelectorAll('header button')].find(b => b.textContent === 'Undo change')
-      const recall = async () => {
-        await picker.updateComplete
-        const menu = picker.shadowRoot.querySelector('select')
-        menu.value = 'Near bank'
-        menu.dispatchEvent(new Event('change'))
-        await settle()
+      await eq.updateComplete
+      const find = label => eq.shadowRoot.querySelector('[aria-label="' + label + '"]')
+      const mute = find('Mute band 1')
+      const select = (label, value) => {
+        const input = find(label)
+        input.value = value
+        input.dispatchEvent(new Event('change'))
       }
-      const read = () => {
-        const s = lab.settings
-        return [s[source], s.mist, s.audioRoar, s.octopus.targets[0].at, s.macroMap[0].targets[0].at, s.audioMixFallsMute]
-      }
-      tell()
-      await recall()
-      const applied = read()
-      hold.value = undefined
-      tell()
-      shell.change({ detail: { audioMixFallsMute: 1 } })
-      await settle()
-      undo().click()
-      await settle()
-      const restored = read()
-      await recall()
-      // A different editor changed the same arm. Its edit takes precedence.
-      shell.change({ detail: { mist: 19 } })
-      await settle()
-      const invalidated = !undo()
-      shell.change({ detail: { [source]: 0 } })
-      await settle()
-      await recall()
-      const offered = !!undo()
-      shell.inputScene = {}
-      shell.requestUpdate()
-      await settle()
-      return { applied, restored, invalidated, offered, cut: !undo() }
+      const written = [find('EQ mode').value, find('Band 1 filter').value, mute.checked]
+      const point = eq.shadowRoot.querySelector('eq-plot').points[0]
+      const playing = [point.type, point.active, eq.shadowRoot.querySelector('.legend span').textContent]
+      mute.click()
+      select('Band 1 filter', '1')
+      select('EQ mode', '2')
+      await eq.updateComplete
+      select('Edit curve', '1')
+      await eq.updateComplete
+      eq.settings = { ...eq.settings, audioEqMode: 0 }
+      await eq.updateComplete
+      return { written, playing, edits, lane: find('Edit curve').value, solo: !!find('Solo curve') }
     } finally {
-      hold.value = undefined
-      tell()
-      shell.inputScene = inputScene
-      shell.mixerOpen = mixerOpen
-      shell.foreground = foreground
-      lab.settings = original
-      shell.requestUpdate()
-      await shell.updateComplete
+      eq.remove()
     }
   })
-  assert.deepEqual(result.applied.slice(0, 2), [21, 50])
-  assert.ok(result.applied[2] > 50 && result.applied[3] > 50)
-  assert.equal(result.applied[4], 50)
-  assert.deepEqual(result.restored, [0, 50, 50, 50, 25, 1])
-  assert.ok(result.invalidated && result.offered && result.cut)
+  assert.deepEqual(result, {
+    written: ['1', '0', false], playing: ['notch', false, 'Left'],
+    edits: [{ audioEqAOn: 0 }, { audioEqAType: 1 }, { audioEqMode: 2 }], lane: '1', solo: false,
+  })
+}
+
+async function checkHeaderVisit(app) {
+  const result = await app.evaluate(async el => {
+    const mixer = document.createElement('sound-mixer')
+    mixer.style.display = 'none'
+    mixer.preview = true
+    mixer.scene = {}
+    mixer.base = mixer.settings = { ...el.lab.settings, audioMixSynthMute: 1 }
+    mixer.addEventListener('tune', event => { mixer.base = mixer.settings = { ...mixer.base, ...event.detail } })
+    document.body.append(mixer)
+    try {
+      await mixer.updateComplete
+      const picker = mixer.shadowRoot.querySelector('header preset-picker')
+      await picker.updateComplete
+      const select = picker.shadowRoot.querySelector('select')
+      const utility = 'Reset strips and returns'
+      select.value = utility
+      select.dispatchEvent(new Event('change'))
+      await mixer.updateComplete
+      await picker.updateComplete
+      const applied = select.value === utility && mixer.base.audioMixSynthMute === 0
+      // Matching strip levels in another scene don't mean this utility was used there.
+      mixer.scene = {}
+      await mixer.updateComplete
+      await picker.updateComplete
+      return [applied, select.value === utility]
+    } finally {
+      mixer.remove()
+    }
+  })
+  assert.deepEqual(result, [true, false])
 }
 
 // Crossfading a deck into the mix can change its processor while its
@@ -210,11 +212,12 @@ async function checkScopeHandoff(app) {
     }
     const calls = []
     const scope = name => ({
-      sampleRate: 48000, monitor: solo => calls.push([name, !!solo]),
+      sampleRate: 48000, monitor: solo => calls.push([name, solo?.band ?? (solo ? 'curve' : 'off')]),
       open: () => ({ read: () => false, close() {} }),
     })
     let current
     const rack = { insert: id => id === 'Synth' && current ? { scope: current } : undefined }
+    const peer = document.createElement('eq-studio')
     eq.addEventListener('get-rack-audio', event => event.detail(() => rack))
     document.body.append(eq)
     try {
@@ -237,15 +240,34 @@ async function checkScopeHandoff(app) {
       solo.click()
       await eq.updateComplete
       const listening = solo.checked
+      // The same channel is open in another window. Switching ownership
+      // clears the old checkbox without briefly restoring the full mix.
+      peer.style.cssText = eq.style.cssText
+      peer.track = eq.track
+      peer.running = true
+      peer.settings = peer.authored = eq.settings
+      peer.addEventListener('get-rack-audio', event => event.detail(() => rack))
+      document.body.append(peer)
+      await peer.updateComplete
+      const band = peer.shadowRoot.querySelector('[aria-label="Solo band 1"]')
+      band.click()
+      await Promise.all([peer.updateComplete, eq.updateComplete])
+      const handedOff = !solo.checked && band.checked
+      solo.click()
+      await Promise.all([peer.updateComplete, eq.updateComplete])
+      const reclaimed = solo.checked && !band.checked
+      peer.remove()
       current = undefined
       await waitForScope()
-      return { missing, ready, ignored, listening, stopped: solo.disabled && !solo.checked, calls }
+      return { missing, ready, ignored, listening, handedOff, reclaimed, stopped: solo.disabled && !solo.checked, calls }
     } finally {
+      peer.remove()
       eq.remove()
     }
   })
   assert.deepEqual(result, {
-    missing: true, ready: true, ignored: true, listening: true, stopped: true, calls: [['second', true], ['second', false]],
+    missing: true, ready: true, ignored: true, listening: true, handedOff: true, reclaimed: true, stopped: true,
+    calls: [['second', 'curve'], ['second', 0], ['second', 'curve'], ['second', 'off']],
   })
 }
 

@@ -8,6 +8,7 @@ export async function checkBashDevice(page) {
     view.id = 'bash-test'
     view.style.cssText = 'position:fixed;inset:0 auto auto 0;width:900px;max-height:100dvh;overflow:auto;z-index:500'
     view.pins = []
+    view.editVisit = {}
     view.settings = { ...defaults, sendGlitchSky: 66, gravity: 5.17 }
     view.theme = name => updateWindowStyle(view.style, { ...defaults, ...palette(name), theme: name })
     view.writes = []
@@ -153,15 +154,49 @@ export async function checkBashDevice(page) {
     await edit('Channel split', 28)
     assert.equal(await read('tear'), .41)
     assert.equal(await read('split'), 28)
+    // Horizontal travel owns only Tear. A peer's Split edit survives
+    // Escape, and returning to the same values retires the next pointer.
+    const grip = await cap.boundingBox()
+    const gripX = grip.x + grip.width / 2, gripY = grip.y + grip.height / 2
+    const held = target => target.evaluate(el => el.hasAttribute('data-manual-hold'))
+    await push(gripX, gripY)
+    await page.mouse.move(gripX + 18, gripY)
+    assert.ok(await held(joystick))
+    assert.deepEqual(await host.evaluate(el => Object.keys(el.writes.at(-1))), ['tear'])
+    await host.evaluate(el => { el.settings = { ...el.settings, split: 61 } })
+    await page.mouse.move(gripX + 40, gripY)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('tear'), .41)
+    assert.equal(await read('split'), 61)
+    assert.equal(await held(joystick), false)
+    await host.evaluate(el => { el.settings = { ...el.settings, split: 28 } })
+    await push(gripX, gripY)
+    await page.mouse.move(gripX, gripY - 12)
+    assert.ok(await held(joystick))
+    await host.evaluate(async el => {
+      el.editVisit = {}
+      await el.updateComplete
+      await el.shadowRoot.querySelector('video-joystick').updateComplete
+    })
+    const beforeRelease = await writes()
+    await page.mouse.move(gripX + 20, gripY)
+    await page.mouse.up()
+    assert.equal(await held(joystick), false)
+    assert.equal(await writes(), beforeRelease)
+    await host.evaluate(el => { el.settings = { ...el.settings, split: 28 } })
+
     const tx = bar.x + bar.width / 2
     await push(tx, bar.y + bar.height - 13)
     await page.mouse.move(tx, bar.y + bar.height / 2, {steps: 5})
+    assert.ok(await held(tbar))
     const halfway = await read('glitch')
     assert.ok(Math.abs(halfway - .5) < .03, `half throw ${halfway}`)
     assert.equal(Number(await tbar.inputValue()), halfway)
     await page.mouse.move(tx, bar.y - 10)
     await page.mouse.up()
     assert.equal(await read('glitch'), 1)
+    assert.equal(await held(tbar), false)
     assert.equal(await tbar.getAttribute('aria-valuetext'), '100% glitched')
     await tbar.press('ArrowDown')
     assert.equal(await read('glitch'), .99)

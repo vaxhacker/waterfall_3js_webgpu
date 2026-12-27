@@ -6,7 +6,7 @@ import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import { infinitySticker, raySticker } from './infinity-stickers'
 import { monitorStatus } from './monitor-status'
-import { MixerDial } from './mixer-dial'
+import { DialGesture } from './dial-gesture'
 import { VisibleMeter } from './visible-meter'
 import current from './infinity-current.webp'
 import styles from './styles/infinity.css'
@@ -29,8 +29,8 @@ class InfinityLooper extends InstrumentPanel {
   static override properties = { readTick: { attribute: false } }
   declare readTick?: () => number | undefined
   private readonly knobs = {
-    audioInfinity: new MixerDial(this, this.gestures, () => 'audioInfinity'),
-    audioInfinitySoften: new MixerDial(this, this.gestures, () => 'audioInfinitySoften'),
+    audioInfinity: new DialGesture(this, this.gestures, () => 'audioInfinity'),
+    audioInfinitySoften: new DialGesture(this, this.gestures, () => 'audioInfinitySoften'),
   }
   private readonly held = new HeldSettings(this, this.gestures)
   private cursor: HTMLElement | undefined

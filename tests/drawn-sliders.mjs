@@ -46,6 +46,7 @@ export async function checkDrawnSliders(page) {
     await checkScriptureKeys(page)
     await checkFingers(page)
     await checkHeld(page)
+    await checkSensor(page)
     await checkEscape(page)
   } finally {
     await page.evaluate(() => document.getElementById('drawn-test')?.remove())
@@ -395,6 +396,59 @@ async function checkHeld(page) {
     assert.equal(await shown(input), stepped, `${key} stays at the key`)
     await page.keyboard.up('ArrowRight')
   }
+}
+
+async function checkSensor(page) {
+  const view = await mount(page, 'sensor', { pictureX: 40, pictureY: 50, pictureSize: 30, sceneThreshold: -50 })
+  await automate(page, view, { pictureX: 80, pictureY: 76, pictureSize: 100, sceneThreshold: -5 })
+  const threshold = view.getByRole('slider', { name: 'Graph trigger threshold' })
+  const holds = () => view.evaluate(el => el.holds.splice(0))
+  const cut = async () => {
+    // Retain the routing editor and its DOM across a change of visit.
+    await view.evaluate(el => { el.editVisit = {} })
+    await settle(page)
+  }
+  assert.equal(await shown(threshold), -5)
+  await threshold.focus()
+  await page.keyboard.down('ArrowUp')
+  try {
+    assert.deepEqual(await writes(view), [{ sceneThreshold: -49.9 }])
+    assert.deepEqual(await holds(), ['sceneThreshold'])
+    await cut()
+    assert.equal(await shown(threshold), -5)
+    assert.deepEqual(await holds(), ['sceneThreshold'])
+    await page.keyboard.down('ArrowUp')
+    assert.deepEqual(await writes(view), [])
+  } finally { await page.keyboard.up('ArrowUp') }
+
+  await view.getByRole('tab', { name: 'Synesthesia' }).click()
+  const area = view.getByRole('button', { name: 'Sample area', exact: true })
+  await area.focus()
+  await page.keyboard.down('ArrowUp')
+  try {
+    assert.deepEqual(await writes(view), [{ pictureY: 47.2 }], 'one row up leaves the saved X and size alone')
+    assert.deepEqual(await holds(), ['pictureY'])
+    assert.equal(await area.getAttribute('data-manual-hold'), '')
+    await cut()
+    assert.deepEqual(await holds(), ['pictureY'])
+    assert.equal(await area.getAttribute('data-manual-hold'), null)
+    await page.keyboard.down('ArrowUp')
+    assert.deepEqual(await writes(view), [])
+  } finally { await page.keyboard.up('ArrowUp') }
+
+  await area.scrollIntoViewIfNeeded()
+  const box = await area.boundingBox()
+  await page.mouse.move(box.x + box.width * .7, box.y + box.height * .3)
+  await page.mouse.down()
+  try {
+    assert.deepEqual(await holds(), ['pictureX', 'pictureY'])
+    const [moved] = await writes(view)
+    assert.ok(moved.pictureX > 65 && moved.pictureY < 35 && !('pictureSize' in moved))
+    await cut()
+    assert.deepEqual(await holds(), ['pictureX', 'pictureY'])
+    await page.mouse.move(box.x + box.width * .5, box.y + box.height * .5)
+  } finally { await page.mouse.up() }
+  assert.deepEqual(await writes(view), [], 'a cut drops the previous frame’s drag')
 }
 
 // Escape gives back what the scene had, not where an LFO stood at the press.

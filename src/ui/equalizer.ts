@@ -83,6 +83,7 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
 type Patch = Partial<Settings>
 type History = { before: Patch; after: Patch }
 const modeNames = [['Stereo'], ['Mid', 'Side'], ['Left', 'Right']] as const
+const auditions = new WeakMap<EQScope, Equalizer>()
 
 export class Equalizer extends SettingsPanel {
   static override properties = {
@@ -123,6 +124,7 @@ export class Equalizer extends SettingsPanel {
   private view: EQScope | undefined
   private monitor: EQSolo | undefined
   private lastMode = -1
+  private lastPlayingMode = -1
   private observer: IntersectionObserver | undefined
   private plot: ReturnType<typeof preview> | undefined
   private history: History[] = []
@@ -192,7 +194,11 @@ export class Equalizer extends SettingsPanel {
 
   private readonly editPoints = () => eqPoints(this.bus, this.book.snapshot(this.base).data, this.lane)
   private get book(){return equalizerAddress(this.bus,this.track)}
+  // Automation changes the audible split, never which curve is being edited.
   private get mode() {
+    return Math.round(this.base[this.book.at('Mode')])
+  }
+  private get playingMode() {
     return Math.round(this.settings[this.book.at('Mode')])
   }
   private get bypass() {
@@ -210,7 +216,10 @@ export class Equalizer extends SettingsPanel {
   private stopMonitoring() {
     if (this.monitor) {
       this.monitor = undefined
-      this.view?.monitor()
+      if (this.view && auditions.get(this.view) === this) {
+        auditions.delete(this.view)
+        this.view.monitor()
+      }
       this.requestUpdate()
     }
   }
@@ -227,6 +236,11 @@ export class Equalizer extends SettingsPanel {
     const active = this.monitor && (this.monitor.band !== undefined) === band
     if (active) return this.stop()
     if (!this.view || this.bypass) return
+    // The Mixer and instrument window may share this processor. Hand
+    // over before retiring the previous editor so Solo never drops out.
+    const previous = auditions.get(this.view)
+    auditions.set(this.view, this)
+    if (previous && previous !== this) previous.stopMonitoring()
     this.monitor = band ? { lane: this.lane, band: this.selected } : { lane: this.lane }
     this.view.monitor(this.monitor)
     this.requestUpdate()
@@ -249,12 +263,15 @@ export class Equalizer extends SettingsPanel {
       this.release()
     }
     const view = this.currentScope()
-    const reset = this.lastMode !== this.mode || (this.monitor && this.bypass)
-    if (reset || this.view !== view) {
-      if (reset) this.release()
-      this.stopMonitoring()
+    const modeChanged = this.lastMode !== this.mode
+    if (modeChanged) {
+      this.release()
       if (this.mode === 0 && this.lastMode > 0) this.lane = 0
       this.lastMode = this.mode
+    }
+    if (modeChanged || this.lastPlayingMode !== this.playingMode || this.view !== view || (this.monitor && this.bypass)) {
+      this.stopMonitoring()
+      this.lastPlayingMode = this.playingMode
       this.view = view
       this.frozen = false
     }
@@ -381,6 +398,9 @@ export class Equalizer extends SettingsPanel {
   private get laneName() {
     return modeNames[this.mode]![this.lane] ?? 'Side / Right'
   }
+  private get playingLane() {
+    return modeNames[this.playingMode]![this.lane] ?? 'Side / Right'
+  }
   private toolbar() {
     const at = this.book.at
     const monitor = this.monitor?.band !== undefined ? 'band' : this.monitor ? 'lane' : 'mix'
@@ -412,10 +432,10 @@ export class Equalizer extends SettingsPanel {
         ${this.routing(at('Mode'),'EQ mode')}
       </div>
       <div class="field listen" ?data-solo=${!!this.monitor}>
-        ${this.mode ? html`<label><input type="checkbox" aria-label="Solo curve"
+        ${this.playingMode ? html`<label><input type="checkbox" aria-label="Solo curve"
           aria-description="Isolate the edited stereo component. Escape restores the complete signal."
           .checked=${live(monitor==='lane')} ?disabled=${!this.view || this.bypass}
-          @change=${()=>this.solo(false)}>Solo ${this.laneName}</label>` : nothing}
+          @change=${()=>this.solo(false)}>Solo ${this.playingLane}</label>` : nothing}
       </div>
       ${this.linked ? nothing : html`<div class="field history">
         <div class="row">
@@ -434,10 +454,11 @@ export class Equalizer extends SettingsPanel {
   private curveTools() {
     const stereo = !this.mode && !this.lane
     const other = modeNames[this.mode]![this.lane ? 0 : 1]
+    const playingOther = modeNames[this.playingMode]![this.lane ? 0 : 1]
     return html`<div class="strip">
       <div class="legend">
-        <span>${this.laneName}</span>
-        ${other && !this.monitor ? html`<span class="other">${other}</span>` : nothing}
+        <span>${this.playingLane}</span>
+        ${playingOther && !this.monitor ? html`<span class="other">${playingOther}</span>` : nothing}
       </div>
       ${stereo ? nothing : html`<label>Edit
         ${indexedSelect({
@@ -508,23 +529,24 @@ export class Equalizer extends SettingsPanel {
     const at=this.book.at
     const bus = this.bus
     const s = this.settings
+    const saved = this.base
     const band = bands[this.selected]!
     const id = bandID(this.lane, band.id)
-    const enabled = s[at(`${id}On`)] >= 0.5
-    const shape = Math.round(s[at(`${id}Type`)])
+    const enabled = saved[at(`${id}On`)] >= 0.5
+    const shape = Math.round(saved[at(`${id}Type`)])
     const [, type] = filterChoices[shape]!
-    const dormant = this.lane && !this.mode
+    const dormant = this.lane && !this.playingMode
     const solo = this.monitor?.band !== undefined
     const limit = Math.round((this.view?.sampleRate ?? this.sampleRate ?? 48000) * 0.49)
     const clipped = s[at(`${id}Hz`)] > limit
     const status = dormant
-      ? 'Second curve stored. Choose Mid/Side or Left/Right to use it.'
+      ? 'Second curve stored. Stereo playback only uses the first curve.'
       : this.bypass
         ? 'Dry signal · ' + (s[at('Mix')] ? 'EQ bypassed' : 'EQ mix at zero')
         : this.monitor
           ? (bus === 'chain' ? 'Detector' : 'Monitor') +
             ' solo · ' +
-            this.laneName +
+            this.playingLane +
             (solo ? ' · Band ' + (this.selected+1) : '') +
             ' · Esc to end'
           : !this.view
@@ -569,7 +591,7 @@ export class Equalizer extends SettingsPanel {
             <div class="field active">
               <div class="audition">
                 <label><input data-setting=${at(`${id}On`)} aria-description="Bypass this band's filter and keep its settings."
-                  aria-label=${'Mute band '+index} type="checkbox" .checked=${!enabled}
+                  aria-label=${'Mute band '+index} type="checkbox" .checked=${live(!enabled)}
                   @change=${()=>{ this.stop(); this.change(`${id}On`,enabled?0:1) }}>Mute</label>
                 <label><input type="checkbox" aria-label=${'Solo band '+index}
                   aria-description=${this.bus==='chain'?'Isolate this frequency range for the detector.':'Hear the selected frequencies on this channel. Escape restores the mix.'}

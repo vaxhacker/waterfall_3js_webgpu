@@ -4,7 +4,7 @@ import type { TrackId } from '../sim/insert-design'
 import { analogChoices, analogFace, tonePosition, toneText, type ToneKnob } from './analog-face'
 import { emit } from './events'
 import { foundation } from './foundation'
-import { MixerDial } from './mixer-dial'
+import { DialGesture } from './dial-gesture'
 import { SceneGesture } from './scene-gesture'
 import './precise-value'
 import './face-picker'
@@ -30,7 +30,7 @@ export class StripTone extends LitElement {
   declare high: number
   private readonly gestures = new SceneGesture(this)
   private control(name: ToneKnob) {
-    return new MixerDial(this, this.gestures, () => analogKeys(this.track)[name])
+    return new DialGesture(this, this.gestures, () => analogKeys(this.track)[name])
   }
   private readonly hands = {
     Low: this.control('Low'), Mid: this.control('Mid'), Hz: this.control('Hz'), High: this.control('High'),
