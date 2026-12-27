@@ -187,6 +187,37 @@ export async function checkReverbDevice(page) {
     await toggle.click()
     assert.equal(await read('audioArea'), 99.9)
 
+    // The same rack stays mounted while its visit and live sample change.
+    await host.evaluate(el => {
+      el.banks = [{}, {}]
+      el.editVisit = el.banks[0]
+      el.authored = { ...el.settings, audioArea: 23, audioRoom: 4, audioReturnReverbBypass: 0 }
+      el.settings = { ...el.settings, audioArea: 42, audioReturnReverbBypass: 1 }
+    })
+    assert.equal(await room.inputValue(), '4')
+    assert.equal(await host.getByRole('switch', { name: 'Reverb', exact: true }).getAttribute('aria-checked'), 'true')
+    assert.match(await signal.innerText(), /Bypassed/)
+    await toggle.click()
+    assert.equal(await read('audioArea'), 0)
+    await host.evaluate(el => {
+      el.authored = undefined
+      el.editVisit = el.banks[1]
+      el.settings = { ...el.settings, audioReturnReverbBypass: 0 }
+    })
+    await toggle.click()
+    assert.equal(await read('audioArea'), 100, 'a new bank starts with the full scene')
+    await host.evaluate(el => { el.settings = { ...el.settings, audioArea: 78 } })
+    await toggle.click()
+    for (const [bank, amount] of [[0, 23], [1, 78]]) {
+      await host.evaluate((el, bank) => { el.editVisit = el.banks[bank] }, bank)
+      await toggle.click()
+      assert.equal(await read('audioArea'), amount)
+      await toggle.click()
+    }
+    await host.evaluate(el => { el.editVisit = undefined })
+    await toggle.click()
+    assert.equal(await read('audioArea'), 99.9)
+
     assert.equal(await host.evaluate((el) => el.signals.length), 3)
 
     const checkWidths = () =>
