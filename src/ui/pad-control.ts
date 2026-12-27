@@ -66,8 +66,8 @@ export abstract class PadControl extends ScenePart {
   private apply(event: PointerEvent | KeyboardEvent, values: Values, drag?: Grip) {
     const patch: Values = {}
     for (const key of Object.keys(values) as Parameter[]) {
-      const next = values[key]!
-      if (!Number.isFinite(next)) continue
+      const next = values[key]
+      if (next === undefined || !Number.isFinite(next)) continue
       const now = this.padSettings[key]
       // Keep the complete explicit camera shot together. Its six fields
       // participate in cancellation, without taking a modulation hold.
