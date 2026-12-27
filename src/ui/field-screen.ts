@@ -1,6 +1,7 @@
-import { html } from 'lit'
+import { html, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { fieldRecordings, type FieldRegion } from '../sim/field-design'
+import { GestureAxis } from './gesture-axis'
 import { ScenePart } from './scene-part'
 import { emit } from './events'
 import { recordingTrace, waveform } from './recording-trace'
@@ -15,6 +16,8 @@ const editTip = 'Drag lower handles to trim, upper handles to fade. Drag the mid
 const fields = { start: 'audioFieldIn', end: 'audioFieldOut', attack: 'audioFieldAttack', release: 'audioFieldRelease' } as const
 const labels = { start: 'Loop in', end: 'Loop out', attack: 'Fade in', release: 'Fade out' }
 type Handle = keyof FieldRegion
+type Patch = Partial<Record<typeof fields[Handle], number>>
+const handles = Object.keys(fields) as Handle[]
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)))
 
 /** The source clock is local to the display. Animated meters never
@@ -41,66 +44,84 @@ class FieldScreen extends ScenePart {
     saved: FieldRegion
     box: DOMRect
     shift: number
+    axes: Partial<Record<Handle, GestureAxis>>
   }
 
-  private hold(event: PointerEvent | KeyboardEvent, key: Handle | 'cut') {
-    return key === 'cut'
-      ? this.hands.begin(event, fields.start, this.region.start) && this.hands.begin(event, fields.end, this.region.end)
-      : this.hands.begin(event, fields[key], this.region[key])
-  }
-  private slide(region: FieldRegion, delta: number) {
-    const offset = clamp(delta, -region.start, 100 - region.end)
-    const start = region.start + offset, end = region.end + offset
-    this.hands.move(fields.start, start)
-    this.hands.move(fields.end, end)
-    if (start !== this.region.start || end !== this.region.end)
-      emit(this, 'tune', { audioFieldIn: start, audioFieldOut: end })
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('take')) {
+      this.gestures.retire()
+      for (const field of Object.values(fields)) this.hands.end(field)
+    }
   }
 
   private bounds(key: Handle) {
     return key === 'start' ? [0, this.region.end - 1] as const
       : key === 'end' ? [this.region.start + 1, 100] as const : [0, 50] as const
   }
-  private adjust(key: Handle, amount: number) {
-    const [lo, hi] = this.bounds(key)
-    const value = clamp(amount, lo, hi)
-    this.hands.move(fields[key], value)
-    if (value !== this.region[key]) emit(this, 'tune', { [fields[key]]: value })
-  }
-  private cancel() {
-    const gesture = this.drag
-    delete this.drag
-    if (!gesture) return
-    const { key, saved } = gesture
-    if (key === 'cut') {
-      this.slide(saved, 0)
-      this.hands.end(fields.start)
-      this.hands.end(fields.end)
-    } else {
-      this.adjust(key, saved[key])
-      this.hands.end(fields[key])
+  private apply(event: PointerEvent | KeyboardEvent, positions: Partial<FieldRegion>) {
+    const patch: Patch = {}
+    for (const key of handles) {
+      let value = positions[key]
+      if (value === undefined) continue
+      const now = this.region[key]
+      if (this.drag) {
+        const axis = this.drag.axes[key] ??= new GestureAxis(this.drag.saved[key])
+        value = axis.move(value, now)
+      }
+      if (value === now) continue
+      if (!this.hands.begin(event, fields[key], now)) return
+      patch[fields[key]] = value
     }
+    for (const key of handles) {
+      const value = patch[fields[key]]
+      if (value !== undefined) this.hands.move(fields[key], value)
+    }
+    if (Object.keys(patch).length) emit(this, 'tune', patch)
   }
+  private slide(event: PointerEvent | KeyboardEvent, region: FieldRegion, delta: number) {
+    const offset = clamp(delta, -region.start, 100 - region.end)
+    this.apply(event, { start: region.start + offset, end: region.end + offset })
+  }
+  private adjust(event: PointerEvent | KeyboardEvent, key: Handle, amount: number) {
+    const [lo, hi] = this.bounds(key)
+    this.apply(event, { [key]: clamp(amount, lo, hi) })
+  }
+  private finish(cancel = false) {
+    const gesture = this.drag
+    if (!gesture) return
+    delete this.drag
+    const patch: Patch = {}
+    for (const key of handles) {
+      const axis = gesture.axes[key]
+      if (!axis) continue
+      this.hands.end(fields[key])
+      const now = this.region[key], value = axis.cancel(now)
+      if (cancel && value !== now) patch[fields[key]] = value
+    }
+    // A newer trim can leave only one edge to restore. Never move that
+    // newer edge, or cross it with the old one.
+    if ((patch.audioFieldIn ?? this.region.start) >= (patch.audioFieldOut ?? this.region.end)) return
+    if (Object.keys(patch).length) emit(this, 'tune', patch)
+  }
+  private cancel() { this.finish(true) }
   private key(event: KeyboardEvent, key: Handle) {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     const step = Number(['ArrowRight', 'ArrowUp'].includes(event.key)) -
       Number(['ArrowLeft', 'ArrowDown'].includes(event.key))
     const cut = step && event.shiftKey
-    if ((step || event.key === 'Home' || event.key === 'End') && !this.hold(event, cut ? 'cut' : key)) return
-    if (event.key === 'Escape' && this.drag) this.cancel()
-    else if (cut) this.slide(this.region, step)
-    else if (step) this.adjust(key, this.region[key] + step)
-    else if (event.key === 'Home') this.adjust(key, 0)
-    else if (event.key === 'End') this.adjust(key, 100)
-    else return
+    if (!step && event.key !== 'Home' && event.key !== 'End' && !(event.key === 'Escape' && this.drag)) return
     event.stopPropagation()
     event.preventDefault()
+    if (this.drag) {
+      if (event.key === 'Escape') this.cancel()
+    } else if (cut) this.slide(event, this.region, step)
+    else this.adjust(event, key, step ? this.region[key] + step : event.key === 'Home' ? 0 : 100)
   }
 
   private edit(e: PointerEvent) {
     const target = e.currentTarget as HTMLElement
     if (e.type === 'pointerdown') {
-      if (e.button || !e.isPrimary || this.drag) return
+      if (e.button || e.ctrlKey || !e.isPrimary || this.drag) return
       const box = target.getBoundingClientRect()
       if (!box.width || !box.height) return
       const { start, end, attack, release } = this.region
@@ -115,19 +136,18 @@ class FieldScreen extends ScenePart {
       e.preventDefault()
       const handle = key === 'cut' ? 'start' : key
       target.querySelector<HTMLElement>(`.${handle}`)?.focus({ preventScroll: true })
-      this.hold(e, key)
-      this.drag = { id: e.pointerId, key, saved: this.region, box, shift }
-      this.gestures.capture(e, () => { delete this.drag })
+      const drag = this.drag = { id: e.pointerId, key, saved: this.region, box, shift, axes: {} }
+      this.gestures.capture(e, () => { if (this.drag === drag) this.finish() })
     }
     if (e.pointerId !== this.drag?.id) return
     if (e.type === 'pointercancel') return this.cancel()
     const { box, key, saved, shift } = this.drag
     const { start, end } = saved
     const x = 100 * (e.clientX - box.left) / box.width - shift
-    if (key === 'cut') this.slide(saved, x)
-    else this.adjust(key, key === 'start' || key === 'end' ? x :
+    if (key === 'cut') this.slide(e, saved, x)
+    else this.adjust(e, key, key === 'start' || key === 'end' ? x :
       100 * (key === 'attack' ? x - start : end - x) / (end - start))
-    if (e.type === 'pointerup') delete this.drag
+    if (e.type === 'pointerup') this.finish()
   }
 
   private handle(key: Handle, position: number, mid: number) {
@@ -154,7 +174,7 @@ class FieldScreen extends ScenePart {
   }
 
   override disconnectedCallback() {
-    delete this.drag
+    this.finish()
     super.disconnectedCallback()
   }
 

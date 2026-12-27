@@ -177,6 +177,11 @@ export async function checkFieldRecorder(page) {
     el.pins = []
     el.writes = []
     el.signals = []
+    el.held = new Map()
+    el.addEventListener('hold-setting', ({ detail: { key, hold } }) => {
+      if (hold.value === undefined) el.held.delete(hold)
+      else el.held.set(hold, key)
+    })
     el.polls = 0
     el.theme = theme => updateWindowStyle(el.style, { ...defaults, ...palette(theme), theme })
     el.theme('Lagoon')
@@ -194,6 +199,26 @@ export async function checkFieldRecorder(page) {
     const meters = await renderWater(page, host)
     const status = () => host.locator('.status').textContent()
     const patch = values => host.evaluate((el, values) => { el.settings = { ...el.settings, ...values } }, values)
+    const held = () => host.evaluate(el => [...el.held.values()].sort())
+    const repeatAcrossTake = async (control, field) => {
+      const saved = await host.evaluate((el, key) => ({
+        audioFieldTake: el.settings.audioFieldTake, [key]: el.settings[key],
+      }), field)
+      await control.focus()
+      await page.keyboard.down('ArrowRight')
+      try {
+        assert.ok((await held()).includes(field))
+        await patch({ ...saved, audioFieldTake: saved.audioFieldTake + 1 })
+        assert.deepEqual(await held(), [], 'a new take releases the old keyboard hold')
+        const writes = await host.evaluate(el => el.writes.length)
+        await page.keyboard.down('ArrowRight')
+        assert.equal(await host.evaluate(el => el.writes.length), writes, 'a repeat cannot edit the replacement take')
+        assert.deepEqual(await held(), [])
+      } finally {
+        await page.keyboard.up('ArrowRight')
+        await patch(saved)
+      }
+    }
     const knob = host.getByRole('slider', { name: 'Field level', exact: true })
     const value = () => host.evaluate(el => el.settings.audioField)
     assert.match(await status(), /off or paused/)
@@ -292,6 +317,28 @@ export async function checkFieldRecorder(page) {
     await page.keyboard.press('Escape')
     await page.mouse.up()
     assert.deepEqual(await params(), [10,90,25,15])
+    await repeatAcrossTake(fadeIn, 'audioFieldAttack')
+    for (const action of ['release', 'cancel', 'crossing', 'take']) {
+      await page.mouse.move(start, middle)
+      await page.mouse.down()
+      try {
+        assert.deepEqual(await held(), [], 'the stationary cut leaves both edges free')
+        await page.mouse.move(start + .05 * area.width, middle)
+        assert.deepEqual(await held(), ['audioFieldIn', 'audioFieldOut'])
+        await wave.dispatchEvent('pointercancel', { pointerId: 77 })
+        assert.deepEqual(await params(), [15,95,25,15])
+        if (action === 'take') {
+          await patch({ audioFieldTake: 4, audioFieldIn: 17, audioFieldOut: 72 })
+          assert.deepEqual(await held(), [])
+          await page.mouse.move(start + .08 * area.width, middle)
+        } else await patch({ audioFieldIn: action === 'crossing' ? 94 : 23 })
+        if (action !== 'release') await page.keyboard.press('Escape')
+      } finally { await page.mouse.up() }
+      assert.deepEqual(await held(), [])
+      const expected = { release: [23,95], cancel: [23,90], crossing: [94,95], take: [17,72] }
+      assert.deepEqual(await params(), [...expected[action],25,15], action)
+      await patch({ audioFieldTake: 3, audioFieldIn: 10, audioFieldOut: 90 })
+    }
     const open = host.locator('details > summary')
     await open.click()
     await host.getByRole('slider', {name:'Night glass',exact:true}).press('ArrowUp')
@@ -493,10 +540,15 @@ export async function checkFieldRecorder(page) {
     await desk.getByRole('button', { name: 'Crest', exact: true }).click()
     assert.match(await map.locator('.badge').textContent(), /Crest/)
     await map.screenshot({ path: '.cache/field-placement.png' })
+    const handle = map.getByRole('button', { name: /^Mic 1,/ })
+    await repeatAcrossTake(handle, 'audioFieldMic1Across')
+    await repeatAcrossTake(map.locator('.aim'), 'audioFieldMic1Aim')
+    await repeatAcrossTake(desk.locator('input[data-setting="audioFieldMic1Across"]'), 'audioFieldMic1Across')
     // A preset can change while the pointer is captured. Neither a late
     // move nor Escape should write the previous mic into the new take.
-    for (const change of ['other control', 'take', 'scene']) {
-      const handle = map.getByRole('button', { name: /^Mic 1,/ })
+    for (const change of ['audition', 'other mic', 'keep mics', 'bypass', 'other control', 'take', 'scene']) {
+      const preview = ['audition', 'other mic', 'keep mics'].includes(change)
+      await patch({ audioFieldRigEnable: preview ? 0 : 1 })
       await handle.hover()
       const box = await handle.boundingBox()
       const x = box.x + box.width / 2, y = box.y + box.height / 2
@@ -504,6 +556,21 @@ export async function checkFieldRecorder(page) {
       try {
         await page.mouse.move(x + 24, y + 8)
         await map.locator('[data-moving]').waitFor()
+        assert.equal(await map.locator('.stage[data-manual-hold]').count(), 1, 'the move holds its current target')
+        assert.ok((await held()).includes('audioFieldMic1Across'))
+        assert.equal(await host.evaluate(el => el.settings.audioFieldRigEnable), 1)
+        if (preview || change === 'bypass') {
+          if (change === 'other mic') await patch({ audioFieldMic2Aim: 71 })
+          if (change === 'keep mics') await desk.getByRole('button', { name: 'Mics', exact: true }).evaluate(button => button.click())
+          if (change === 'bypass') {
+            await patch({ audioFieldRigEnable: 0 })
+            await page.mouse.move(x + 29, y + 10)
+          }
+          await page.keyboard.press('Escape')
+          assert.equal(await host.evaluate(el => el.settings.audioFieldRigEnable), change === 'other mic' || change === 'keep mics' ? 1 : 0)
+          assert.deepEqual(await held(), [])
+          continue
+        }
         if (change === 'other control') {
           await host.evaluate(el => { el.settings = { ...el.settings, audioFieldMic1Across: 42 } })
           await page.keyboard.press('Escape')
@@ -516,6 +583,7 @@ export async function checkFieldRecorder(page) {
           el.settings = { ...el.settings, audioFieldTake: 7, audioFieldMic1Across: across, audioFieldMic1Depth: 23 }
         }, { change, across })
         assert.equal(await takes.inputValue(), '7')
+        assert.deepEqual(await held(), [])
         await page.mouse.move(x + 48, y + 20)
         await page.keyboard.press('Escape')
         assert.deepEqual(await host.evaluate(({ settings: s }) => [s.audioFieldMic1Across, s.audioFieldMic1Depth]), [across, 23])
