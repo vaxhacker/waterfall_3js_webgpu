@@ -133,6 +133,12 @@ export async function checkAppWindows(fixture, page, some) {
     assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
     if (id === 'scrubz') {
       const app = shell.locator('scrubz-studio')
+      const linked = await app.evaluate(el => {
+        const view = el.getRootNode().host
+        return el.preview === false && el.muted === !view.audible && el.paused === !view.playing
+          && el.jog === view.audio?.jog && el.shadowRoot.querySelector('tape-jog').jog === el.jog
+      })
+      assert.ok(linked, 'SCRUBZ must get the speaker tape and playback state from the open window')
       const torque = app.getByRole('slider', { name: 'Torque' })
       const inertia = app.getByRole('slider', { name: 'Inertia' })
       const brake = app.getByRole('slider', { name: 'Brake' })

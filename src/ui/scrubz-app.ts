@@ -9,7 +9,7 @@ export const scrubzApp = defineApp({
   keys: [],
   opaque: true,
   console: true,
-  needs: [],
+  needs: ['jog', 'muted', 'paused', 'preview'],
   words: 'scrub tape jog wheel rewind listen back time history replay stereo speaker torque inertia brake coast speed motor transport reel',
   glyph: 'M2 4h20v16H2zM8 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6M16 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6M6 17h12M8 10h.1M16 10h.1',
   tags: ['audio', 'tape', 'rewind'],
