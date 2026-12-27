@@ -17,7 +17,14 @@ async function checkInputPreview(app, page, input, menu) {
     const meter = preview.locator('side-chain input-meter')
     await meter.waitFor()
     // Only the editor samples raw audio. The preview follows its detector.
-    assert.equal(await meter.locator('meter#signal').count(), 1)
+    // Read the accessible and visible percentages in the same meter tick.
+    for (const host of [input, meter]) {
+      const signal = host.locator('meter#signal[aria-label="Sidechain level"]')
+      const [value, spoken, shown] = await signal.evaluate(el =>
+        [el.value, el.getAttribute('aria-valuetext'), el.nextElementSibling.textContent.trim()])
+      assert.equal(spoken, Math.round(value * 100) + '%')
+      assert.equal(shown, spoken)
+    }
     assert.equal(await meter.locator('meter[aria-label="Incoming level in dBFS"]').count(), 0)
     assert.equal(await input.locator('meter[aria-label="Incoming level in dBFS"]').count(), 1)
     await page.screenshot({ path: '.cache/apps-preview-input.png' })
