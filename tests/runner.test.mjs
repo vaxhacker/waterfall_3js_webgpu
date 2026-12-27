@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { test } from 'node:test'
-import { startupRequests } from './startup-requests.mjs'
+import { startupOutcome, startupRequests } from './startup-requests.mjs'
 import { build } from 'esbuild'
 import { readTap, tapResults } from './tap-output.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
@@ -105,6 +105,32 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   }
   assert.deepEqual(files.filter(file => !helpers.has(file)), [], 'Unreachable test modules')
   t.diagnostic(`${suites.length} Node test files, ${files.length} modules including browser checks and ${studies.length} standalone studies. Native WebGPU ${process.env.CASCADE_DAWN ? 'enabled' : 'off (set CASCADE_DAWN)'}. Browser audio ${process.env.CASCADE_AUDIO_BROWSER ? 'enabled' : 'off (run npm run test:browser -- --audio)'}.`)
+})
+
+test('startup stops at the inline retry notice even if the application never registered', () => {
+  const app = {}
+  const notice = { firstChild: { textContent: ' The simulator couldn’t load. ' } }
+  const cover = { querySelector: selector => selector === '[role="alert"]' ? notice : null }
+  const nodes = new Map([['cascade-lab', app]])
+  const page = { document: { querySelector: selector => nodes.get(selector) }, boot: { frames: [] } }
+  assert.equal(startupOutcome(page), false)
+  nodes.set('launch-status[failure]', cover)
+  assert.deepEqual(startupOutcome(page), { error: 'The simulator couldn’t load.' })
+  cover.failure = 'Device unavailable'
+  assert.deepEqual(startupOutcome(page), { error: 'Device unavailable' })
+  app.error = 'Failed to fetch'
+  assert.deepEqual(startupOutcome(page), { error: 'Failed to fetch' })
+  delete app.error
+  delete cover.failure
+  notice.firstChild = null
+  assert.deepEqual(startupOutcome(page), { error: 'Application failed to load' })
+  nodes.delete('launch-status[failure]')
+  page.boot.frames[3] = { done: 121 }
+  assert.equal(startupOutcome(page), false)
+  page.boot.reveal = 145
+  assert.deepEqual(startupOutcome(page), { error: null })
+  delete page.boot.frames[3]
+  assert.equal(startupOutcome(page), false)
 })
 
 test('failed startup identifies the visit and its local requests before the GPU exists', async () => {
