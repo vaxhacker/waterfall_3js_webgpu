@@ -17,11 +17,12 @@ export function retireWhenHidden(target: EventTarget | null, signal: AbortSignal
     const changes = new MutationObserver(records => {
       if (records.some(({ target, attributeName }) => {
         const element = target as Element
+        if (attributeName === 'aria-disabled') return element.getAttribute(attributeName) === 'true'
         return attributeName === 'open' ? element.localName === 'details' && !element.hasAttribute('open')
           : !!attributeName && element.hasAttribute(attributeName)
       })) retire()
     })
-    const attributeFilter = ['hidden', 'inert', 'disabled', 'folded', 'open']
+    const attributeFilter = ['hidden', 'inert', 'disabled', 'aria-disabled', 'folded', 'open']
     for (let node: Element | null = target; node;) {
       changes.observe(node, { attributes: true, attributeFilter })
       const root = node.getRootNode()

@@ -1,3 +1,4 @@
+import { GestureAxis } from './gesture-axis'
 import { LitElement, html, nothing, svg, type PropertyValues } from 'lit'
 import { grainFigure, grainRate } from '../sim/grain-score'
 import type { AudioDesign } from '../sim/audio-design'
@@ -33,7 +34,7 @@ function peakBar(side: string, peak = 0) {
   </div>`
 }
 
-type Scrub = { target: HTMLElement; id: number; original: number; span: number }
+type Scrub = { target: HTMLElement; id: number; axis: GestureAxis; span: number }
 
 /** Only the two displays follow the audio clock. Reading the worklet,
  * the channel meters and the figure stops independently on scroll. */
@@ -94,7 +95,8 @@ class GrainDisplay extends LitElement {
   }
 
   private setPosition(value: number) {
-    const audioPlayhead = Math.min(100, Math.max(0, Math.round(value)))
+    const rounded = Math.min(100, Math.max(0, Math.round(value)))
+    const audioPlayhead = this.drag ? this.drag.axis.move(rounded, this.authored) : rounded
     this.hands.move('audioPlayhead', audioPlayhead)
     if (audioPlayhead !== this.authored) emit(this, 'tune', { audioPlayhead })
   }
@@ -105,18 +107,16 @@ class GrainDisplay extends LitElement {
     delete this.drag
     this.hands.end('audioPlayhead')
     if (drag.target.hasPointerCapture(drag.id)) drag.target.releasePointerCapture(drag.id)
-    window.removeEventListener('blur', this.finish)
   }
 
   private scrub(event: PointerEvent, span: number) {
     if (event.type === 'pointerdown') {
       if (!event.isPrimary || event.button !== 0 || event.ctrlKey || this.drag || span >= 1) return
       const target = event.currentTarget as HTMLElement
+      if (!target.getBoundingClientRect().width || !this.hands.press(event, 'audioPlayhead', this.authored)) return
       target.focus({ preventScroll: true })
       this.gestures.capture(event, this.finish)
-      this.drag = { id: event.pointerId, original: this.authored, target, span }
-      this.hands.press(event, 'audioPlayhead', this.authored)
-      window.addEventListener('blur', this.finish)
+      this.drag = { id: event.pointerId, axis: new GestureAxis(this.authored), target, span }
     }
     const drag = this.drag
     if (!drag || drag.id !== event.pointerId) return
@@ -129,16 +129,16 @@ class GrainDisplay extends LitElement {
 
   private key(e: KeyboardEvent, full: boolean) {
     if (e.key === 'Escape' && this.drag) {
-      const { original } = this.drag
+      const original = this.drag.axis.cancel(this.authored)
       this.finish()
       // Restore the exact scene value, including any fractional edit. The
       // live readout already includes the modulation that will resume.
-      emit(this, 'tune', { audioPlayhead: original })
+      if (original !== this.authored) emit(this, 'tune', { audioPlayhead: original })
     } else {
       if (full || e.altKey || e.ctrlKey || e.metaKey) return
       const value = this.hands.value('audioPlayhead', this.authored)
-      this.hands.key(e, 'audioPlayhead', value)
-      if (e.defaultPrevented) return
+      if (!e.key.startsWith('Arrow') && e.key !== 'Home' && e.key !== 'End') return
+      if (!this.hands.key(e, 'audioPlayhead', value)) return
       switch (e.key) {
         case 'ArrowUp':
         case 'ArrowRight': this.setPosition(value + 1); break

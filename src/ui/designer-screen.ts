@@ -1,3 +1,4 @@
+import { GestureAxis } from './gesture-axis'
 import { ScenePart } from './scene-part'
 import { html, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
@@ -63,13 +64,11 @@ type Drag = {
   id: number
   x: number
   y: number
-  across: number
-  up: number
+  axes: Map<DesignerDial, { history: GestureAxis; position: number }>
   grip: Grip
   width: number
   height: number
   reverse: boolean
-  start: Partial<Settings>
 }
 
 function clamp(key: DesignerDial, value: number) {
@@ -165,7 +164,14 @@ export class DesignerScreen extends ScenePart {
     super.disconnectedCallback()
   }
   protected override updated(changes: PropertyValues<this>) {
-    if (changes.has('bank')) this.finish()
+    if (changes.has('bank')) {
+      this.finish()
+      const previous = changes.get('bank')
+      if (previous) for (const [key, , vertical] of grips[previous]) {
+        this.hands.end(key)
+        if (vertical) this.hands.end(vertical)
+      }
+    }
     // The meter owns playback refresh. A fresh frame of automation alone
     // should never start a second animation loop or unfreeze reduced motion.
     if (this.running && changes.size === 1 && changes.has('live')) return
@@ -226,9 +232,8 @@ export class DesignerScreen extends ScenePart {
   }
 
   private begin(e: PointerEvent, grip: Grip, reverse: boolean) {
-    if (this.drag || e.button !== 0 || !e.isPrimary) return
+    if (this.drag || e.ctrlKey || e.button !== 0 || !e.isPrimary || !this.width || !this.height) return
     e.preventDefault()
-    const [key, , yKey] = grip
     const target = e.currentTarget as HTMLElement
     target.focus({ preventScroll: true })
     this.gestures.capture(e, this.finish)
@@ -239,9 +244,7 @@ export class DesignerScreen extends ScenePart {
       x: e.clientX,
       y: e.clientY,
       reverse,
-      start: {},
-      across: this.settings[key],
-      up: yKey ? this.settings[yKey] : 0,
+      axes: new Map(),
       width: Math.max(1, this.width * 0.14),
       height: Math.max(1, this.height * 0.7),
     }
@@ -257,29 +260,37 @@ export class DesignerScreen extends ScenePart {
     d.y = e.clientY
     const factor = e.shiftKey ? 0.12 : 1
     const patch: Partial<Settings> = {}
-    if (dx || (!yKey && dy)) {
-      if (d.start[key] === undefined) d.across = d.start[key] = this.settings[key]
-      d.across = clamp(key, d.across + ((dx + (yKey ? 0 : dy)) / d.width) * extent(key) * factor)
-      this.hands.begin(e, key, this.settings[key])
-      patch[key] = snap(key, d.across)
+    const slide = (field: DesignerDial, distance: number) => {
+      if (!distance) return
+      const now = this.settings[field]
+      let axis = d.axes.get(field)
+      // An independent edit becomes the new starting point on this axis.
+      if (!axis?.history.tracks(now)) {
+        axis = { history: new GestureAxis(now), position: now }
+        d.axes.set(field, axis)
+      }
+      axis.position = clamp(field, axis.position + distance * factor)
+      const value = snap(field, axis.position)
+      if (value === now || !this.hands.begin(e, field, now)) return
+      patch[field] = axis.history.move(value, now)
     }
-    if (yKey && dy) {
-      if (d.start[yKey] === undefined) d.up = d.start[yKey] = this.settings[yKey]
-      d.up = clamp(yKey, d.up + (dy / d.height) * (yKey === 'fallFocus' ? 100 : extent(yKey)) * factor)
-      this.hands.begin(e, yKey, this.settings[yKey])
-      patch[yKey] = snap(yKey, d.up)
-    }
+    slide(key, ((dx + (yKey ? 0 : dy)) / d.width) * extent(key))
+    if (yKey) slide(yKey, (dy / d.height) * (yKey === 'fallFocus' ? 100 : extent(yKey)))
     this.edit(patch)
   }
   private readonly finish = (e?: Event) => {
     const d = this.drag
     if (!d || (e instanceof PointerEvent && d.id !== e.pointerId)) return
-    this.hands.end(d.grip[0])
-    if (d.grip[2]) this.hands.end(d.grip[2])
+    const undo: Partial<Settings> = {}
+    for (const [key, axis] of d.axes) {
+      this.hands.end(key)
+      const now = this.settings[key], restored = axis.history.cancel(now)
+      if (restored !== now) undo[key] = restored
+    }
     delete this.drag
     window.removeEventListener('blur', this.finish)
     if (d.target.hasPointerCapture(d.id)) d.target.releasePointerCapture(d.id)
-    if (e?.type === 'pointercancel' || e?.type === 'keydown') this.edit(d.start)
+    if (e?.type === 'pointercancel' || e?.type === 'keydown') this.edit(undo)
   }
   private edit(patch: Partial<Settings>) {
     const keys = Object.keys(patch) as DesignerDial[]
@@ -293,6 +304,7 @@ export class DesignerScreen extends ScenePart {
       const [key, , yKey] = grip
       const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
       const target = vertical && yKey ? yKey : key
+      if (!vertical && !['Home', 'End', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
       if (!this.hands.begin(e, target, this.settings[target])) return
       const sign = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1
       if (e.key === 'Home' || e.key === 'End') this.edit({ [key]: controls[key][e.key === 'Home' ? 1 : 2] })

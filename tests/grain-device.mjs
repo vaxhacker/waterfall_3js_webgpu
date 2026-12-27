@@ -95,6 +95,19 @@ async function checkScrub(host) {
   await page.mouse.up()
   assert.equal(await position(), 37, 'retire a scrub when another visit takes over')
   assert.deepEqual(await host.evaluate(el => el.holds.slice(-2)), [true, false])
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  try {
+    await host.evaluate(async el => {
+      el.settings = el.base = { ...el.settings, audioPlayhead: 11.25 }
+      await el.updateComplete
+      await el.shadowRoot.querySelector('grain-display').updateComplete
+    })
+    await page.keyboard.press('Escape')
+    assert.equal(await position(), 11.25, 'a newer scrub still owns its exact position')
+  } finally {
+    await page.mouse.up()
+  }
   await host.evaluate(el => { el.base = undefined })
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
     await page.touchscreen.tap(x, y)
@@ -137,6 +150,7 @@ export async function checkGrainDevice(page, pictures = false) {
     }))
     el.addEventListener('tune', ({ detail }) => {
       el.writes.push(detail)
+      if (el.base) el.base = { ...el.base, ...detail }
       el.settings = { ...el.settings, ...detail }
     })
     el.addEventListener('route-amount', ({ detail }) => {
