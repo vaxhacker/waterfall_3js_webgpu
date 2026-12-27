@@ -17,6 +17,39 @@ const bundle = async () => (await build({
       import './src/ui/settings-explorer'
       import './src/ui/tag-filters'
       import './src/ui/bindings-studio'
+      import {FolderWindows} from './src/ui/folder-windows'
+      import {html, LitElement} from 'lit'
+      class PanelDesk extends LitElement {
+        windows = new FolderWindows(this, {
+          show: async (path, field) => {
+            const x = explorer()
+            x.style.display = ''
+            if (field) await x.reveal(field)
+            else await x.showFolder(path)
+          },
+          tune: e => {
+            const x = explorer()
+            x.settings = x.base = applyPatch(x.base, e.detail)
+            this.requestUpdate()
+          },
+        })
+        render(){
+          const x = explorer()
+          return this.windows.render(x.base, x.settings, x.origin, false)
+        }
+      }
+      customElements.define('panel-desk',PanelDesk)
+      window.mountPanels = () => {
+        const x = explorer()
+        const desk = document.createElement('panel-desk')
+        desk.style.cssText = '--aqua:#acee80;--panel:#172f32;--opacity:1;--blur:10px;--radius:12px;font:14px system-ui'
+        document.body.append(desk)
+        x.addEventListener('open-folder-panel',({detail}) => {
+          desk.windows.open(detail,x.origin)
+          if(!detail.keep)x.style.display='none'
+        })
+      }
+
       import {Devices} from './src/controls/devices'
       import {openBodies} from './src/ui/tree-view'
       import {SettingTree} from './src/ui/setting-tree'
@@ -1242,6 +1275,55 @@ const counting = () => {
   return n
 }
 
+async function panelControls(page) {
+  const x = page.locator('settings-explorer')
+  await page.evaluate(async () => {
+    localStorage.clear()
+    const scene = { ...model.preset(0), explorerFolders: [
+      { id:'water', name:'Water study', parent:'', note:'', links:[{key:'flow'},{key:'lip'},{key:'rain'}] },
+      { id:'weather', name:'Weather', parent:'', note:'', links:[{key:'weather'},{key:'wind'}] }
+    ] }
+    const el = explore(scene,scene,'Hidden Sanctuary',900)
+    mountPanels()
+    await place(el, '~shared › water', ['~shared','~shared › water'])
+  })
+  const panel = page.locator('studio-window.folder-window').first()
+  const panelButton = x.getByRole('button',{name:'Open as compact panel',exact:true})
+  await panelButton.click()
+  await panel.waitFor()
+  await x.waitFor({state:'hidden'})
+  const flow = panel.getByRole('slider',{name:'Flow rate', exact:true})
+  const before = await x.evaluate(el=>el.base.flow)
+  await flow.press('ArrowRight')
+  assert.ok((await x.evaluate(el=>el.base.flow))>before)
+  await panel.getByRole('button',{name:'Horizontal',exact:true}).click()
+  await panel.getByRole('button',{name:'Vertical',exact:true}).click()
+  await panel.getByRole('button',{name:'Back to Explorer'}).click()
+  await panel.waitFor({state:'detached'})
+  assert.equal(await x.evaluate(el=>el.current),'~shared › water')
+  await x.getByRole('button',{name:'Folder actions'}).click()
+  await x.getByRole('button',{name:'Open in new window'}).click()
+  await panel.waitFor()
+  await x.evaluate(el => place(el,'~shared › weather',['~shared']))
+  await panelButton.click()
+  await page.locator('folder-panel').nth(1).waitFor()
+  assert.equal(await page.locator('folder-panel').count(),2)
+  await page.setViewportSize({width:390,height:780})
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(()=>requestAnimationFrame(done))))
+  const box = await panel.boundingBox()
+  assert.ok(box.x >= 0 && box.x + box.width <= 391 && box.y + box.height <= 781, JSON.stringify(box))
+  await page.evaluate(async () => {
+    const desk = document.querySelector('panel-desk')
+    const el = explorer()
+    el.settings = el.base = el.origin = model.preset(1)
+    desk.requestUpdate()
+    await settle(desk)
+  })
+  await panel.waitFor({state:'detached'})
+  await page.evaluate(() => { document.querySelector('panel-desk').remove(); explorer().remove(); localStorage.clear() })
+  await page.setViewportSize({width:700,height:860})
+}
+
 async function folderControls(page) {
   const x = page.locator('settings-explorer')
   const row = name => x.locator('tree-view .row').filter({ has: page.getByText(name, { exact: true }) }).first()
@@ -2017,6 +2099,7 @@ export async function checkExplorer(browser) {
   const errors = []
   const page = await open(browser, code, errors)
   await folderControls(page)
+  await panelControls(page)
   await recentControls(page)
   await treeAlone(page)
   await navigationAlone(page)
@@ -2053,6 +2136,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const page = await open(browser, await bundle(), errors, { viewport: { width: 1000, height: 780 } })
       page.on('pageerror', e => console.error(e.message))
       await folderControls(page)
+      await panelControls(page)
+      console.log('Explorer folder and compact panel checks passed')
       assert.deepEqual(errors, [])
     } else if (process.argv.includes('--details')) {
       const errors = []

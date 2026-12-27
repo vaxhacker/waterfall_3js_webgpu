@@ -185,7 +185,7 @@ export class SettingsExplorer extends SettingsPanel {
     }
     this.open = opened
     this.remember()
-  })
+  }, id => trailTo(this.all, id).find(node => node.id === id))
   private readonly model = new ExplorerTree()
   private readonly feed = new SettingFeed()
   /** Everything, and what the tree shows of it. */
@@ -650,6 +650,16 @@ export class SettingsExplorer extends SettingsPanel {
     if (list) return (await list.show(field)) && revealSetting(list, field)
     return this.renderRoot.querySelector<SettingsFolders>('.settings settings-folders')?.reveal(field) ?? false
   }
+  /** Restore a panel's place, even if Explorer was closed in another branch. */
+  async showFolder(path: string) {
+    this.search('')
+    await this.updateComplete
+    this.go(path)
+    this.open = new Set([...this.open, ...trailTo(this.all, path).map(node => node.id)])
+    this.remember()
+    await this.updateComplete
+    await this.tree?.focusNode(path)
+  }
   /** Go to a setting in its folder and focus its control. */
   async reveal(field: Field) {
     this.search('')
@@ -754,12 +764,15 @@ export class SettingsExplorer extends SettingsPanel {
       return html`${this.shelf()}${this.picked.size ? say(`${counted(list.length)} with the chosen tags`) : nothing}`
     if (at && owner(at)) return html`${this.folders.header(at)}
       ${!list.length && this.shape !== 'one' ? say(folderId(at) ? 'Add settings or drag them here.' : 'Create a folder or choose one in the tree.') : nothing}`
-    if (at === branches.recent) return html`<div class="changed">
+    const panel = () => list.length && at ? html`<button class="all" aria-label="Open as compact panel" @click=${() => this.folders.openPanel(at)}>Panel</button>` : nothing
+    if (at === branches.recent) return html`<div class="changed">${panel()}
       ${say(list.length ? 'Edited on this device' : 'Adjust a control to see it here.')}
       <select aria-label="Recent settings limit" @change=${(e: Event) => recentSettings.trim(Number((e.target as HTMLSelectElement).value))}>
         ${depths.map(n => html`<option ?selected=${this.recent.depth === n}>${n}</option>`)}</select>
       <button class="all" ?disabled=${!list.length} @click=${() => recentSettings.remove()}>Clear</button></div>`
-    if (at === branches.favorites) return say(list.length ? 'Pinned settings' : 'Pin a setting anywhere to keep it here.')
+    if (at === branches.favorites && list.length) return html`<div class="changed">${say('Pinned settings')}${panel()}</div>`
+    if (at === branches.favorites) return say('Pin a setting anywhere to keep it here.')
+    if (at?.startsWith(branches.tags) && list.length) return html`<div class="changed">${say(counted(list.length))}${panel()}</div>`
     if (at !== branches.changed) return say(counted(list.length))
     const loaded = scene ? `${scene} loaded` : 'the scene loaded'
     if (!list.length && !this.structure.length) return say(`Nothing has changed since ${loaded}.`)
@@ -828,7 +841,7 @@ export class SettingsExplorer extends SettingsPanel {
       </div>
       ${one && place && owner(place.id) ? this.folders.header(place.id)
         : one && place && isBranch(place.id) && !place.count ? html`<div class="note">${this.heading(empty)}</div>`
-        : one && (place?.id === branches.changed || place?.id === branches.recent || place?.id === branches.tags) ? html`<div class="note">${this.heading(fieldsIn(place))}</div>` : nothing}
+        : one && (place?.id === branches.changed || place?.id === branches.favorites || place?.id?.startsWith(branches.tags) || place?.id === branches.recent) ? html`<div class="note">${this.heading(fieldsIn(place))}</div>` : nothing}
       <div class="scroll" @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}>
         ${nodes.length ? html`<tree-view label="Settings" ?picks=${!one} .nodes=${nodes} .expanded=${this.open} .selected=${this.searching && !this.scoped ? '' : this.current}
           .decorate=${this.folders.decorate} .symbol=${nodeIcon} .detail=${this.detail} .action=${this.jump} @act-node=${this.jumpRow} @toggle-node=${this.openRow} @choose-node=${this.chooseRow}>

@@ -886,3 +886,22 @@ header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; mi
 @media (max-width: 700px) {
   header .presets span { display: none; }
 }
+
+:host(.folder-window) {
+  --window-width: 342px;
+  --window-height: calc(100dvh - 112px);
+  left: max(8px, 100vw - var(--window-width) - 18px);
+}
+:host(.folder-window[across]) { --window-width: 736px; }
+:host(.folder-window) #content:not([hidden]) { display: flex; padding: 9px; }
+:host(.folder-window) h2, :host(.folder-window) .handle { overflow: hidden; }
+:host(.folder-window) ::slotted(folder-panel) { flex: 1; min-width: 0; }
+@media (max-width: 600px), (max-height: 480px) {
+  :host(.folder-window:not([floating])) {
+    top: auto;
+    bottom: 8px;
+    left: 8px;
+    --window-width: calc(100vw - 16px);
+    --window-height: 55dvh;
+  }
+}

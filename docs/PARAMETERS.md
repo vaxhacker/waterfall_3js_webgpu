@@ -2,7 +2,7 @@
 
 ## Explorer
 
-Press **N** or **Y** to open or close Explorer. It is one tree. **This scene**, **Changed**, **Favorites** and **Tags** come first, then a folder for every part of the scene, and each opens down to single settings. A setting shows its value, a dot if you changed it, a pin if it is a favorite, and a mark if an LFO or the sidechain moves it. A folder shows how many settings inside it changed.
+Press **N** or **Y** to open or close Explorer. It is one tree. **This scene**, **Changed**, **Recent**, **Favorites**, **Tags**, **My folders** and **Scene folders** come first, then a folder for every part of the scene, and each opens down to single settings. A setting shows its value, a dot if you changed it, a pin if it is a favorite, and a mark if an LFO or the sidechain moves it. A folder shows how many settings inside it changed.
 
 Choose a folder to see its controls beside the tree, grouped by the folders inside it. Choose a setting to go straight to its control. The arrow, or a double click, only opens a branch. **Expand all below** opens every folder under the one you chose, and **Collapse all** closes the tree. The path above the controls leads back up.
 
@@ -19,6 +19,8 @@ Explorer opens where you left it, with the same folder, open branches and column
 Choose either branch and **New folder**, type a name and press Enter. Escape cancels. Use **Add settings** or drag settings from the tree. Each shortcut edits the same live setting wherever you open it. Deleting a shortcut leaves the value in place. Right-click for more actions or press the three dots in the folder. You can rename shortcuts, edit a description, choose the first folder to open in a scene, keep a copy on this device or copy a personal folder into a scene. **My folders** also imports and exports a JSON file.
 
 Use Ctrl-click or Shift-click to select siblings. Drag onto a folder to move within the same branch, or across branches to copy. Drop on a shortcut to insert before it. The top edge of a sibling folder reorders it. Copy, Cut and Paste use Explorer’s own clipboard. Undo reverses a folder edit. On a Mac use Command for Ctrl. Under **KEYBINDINGZ → Keyboard → Explorer shortcuts**, press an assignment and type its new key. Browser shortcuts can take priority. All folder actions are also available without the keyboard.
+
+Choose **Panel** to replace Explorer with a compact window of live controls, or right-click and choose **Open in new window** to keep Explorer open. Drag the title, resize from the corner, switch between horizontal and vertical, or use **Back to Explorer**. The two opening commands start unassigned in KEYBINDINGZ. A custom panel follows changes to its folder. Scene panels close when the scene changes. Recent, Favorites and individual tags use the list from when you opened the panel.
 
 **Recent** remembers the last 20 distinct controls you adjusted on this device across scenes. Choose 10, 20, 50 or 100, remove one row or clear the list. Its order holds while you edit there. A tour or automation playing does not fill the list.
 

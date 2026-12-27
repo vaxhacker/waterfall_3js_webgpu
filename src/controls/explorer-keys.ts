@@ -3,6 +3,8 @@
 export const explorerCommands = {
   create: ['New folder', 'Ctrl+Shift+N'],
   rename: ['Rename', 'F2'],
+  panel: ['Open as compact panel', ''],
+  window: ['Open in new window', ''],
   copy: ['Copy', 'Ctrl+C'],
   cut: ['Cut', 'Ctrl+X'],
   paste: ['Paste', 'Ctrl+V'],

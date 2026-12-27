@@ -125,6 +125,7 @@ setting-list {
   min-height: 26px;
 }
 .changed {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 10px;
