@@ -158,13 +158,15 @@ function play(steps) {
   const holding = () => (slider?.held ? slider.param : undefined)
   const both = (f) => { f(a); f(b); a.update(); b.update() }
   /** A glide belongs to a tour, or outside tours to a scene that rests or moves. */
-  const belongs = ({ tour, owner, active }) => (a.tour ? a.tour === tour : !tour && a.shell.sceneOwner === owner && a.track.active === active)
+  const belongs = ({ key, tour, owner, active, destination }) =>
+    (key === 'audioLevel' && gliding.size === 1) ||
+    (a.tour ? a.tour === tour : !tour && a.shell.sceneOwner === owner && a.track.active === active && a.shell.destination === destination)
   /** One goes on when its tour ends in the scene that is on screen. */
   let stage
   const outlast = () => {
     const { tour, shell: { sceneOwner: owner } } = a
     if (stage?.tour && !tour && owner === stage.owner)
-      for (const it of gliding.values()) if (it.tour === stage.tour) Object.assign(it, { tour, owner, active: false })
+      for (const it of gliding.values()) if (it.tour === stage.tour) Object.assign(it, { tour, owner, active: false, destination: null })
     stage = { tour, owner }
   }
   /** The bank of a scene, without what it says about settings that were taken. A bank left to the scene follows them. */
@@ -217,6 +219,15 @@ function play(steps) {
     if (a.tour) for (const [key, { value, until }] of taken) {
       // On its way back to the tour.
       if (until === 'back') continue
+      // A released oscillator dial belongs to the outgoing scene. A morph
+      // interpolates it unless the hand took it during the transition.
+      const pass = a.track.passage, frame = a.lab.stage.blend
+      if (internal(key) && frame?.mode.endsWith('morph') && pass && !pass.stays.has(key)) {
+        check('oscillator source', alike(pass.from[key], value), () => `${key} changed on the outgoing scene after ${at()}`)
+        const expected = m.slides.morph(pass.from, pass.to, frame.progress, frame.mode === 'Cascade morph', pass.shape.stagger / 100)
+        check('oscillator blend', alike(base[key], expected[key]), () => `${key} should be ${expected[key]} after ${at()}`)
+        continue
+      }
       check(windows.has(key) ? 'window look stays' : 'value stays', alike(base[key], value), () => `${key} was left at ${JSON.stringify(value)?.slice(0, 80)} and is ${JSON.stringify(base[key])?.slice(0, 80)} after ${at()}`)
     }
     if (!full) return
@@ -275,7 +286,7 @@ function play(steps) {
       if (own || due.size === 1) check('glide runs', near(a.base[key], value), () => `${key} should have come to ${value} and is ${a.base[key]}`)
       const it = gliding.get(key)
       it.left = a.base[key]
-      if (!a.tour) Object.assign(it, { owner: a.shell.sceneOwner, active: a.track.active })
+      if (!a.tour) Object.assign(it, { owner: a.shell.sceneOwner, active: a.track.active, destination: a.shell.destination })
       if (done) gliding.delete(key)
     }
   }
@@ -401,7 +412,7 @@ function play(steps) {
         lastEdit = undefined
       } else a.shell.glides.start(new Map(keys.map(([key, to, seconds]) => [key, { to, seconds }])))
       for (const [key, to, seconds] of keys)
-        gliding.set(key, { to, seconds, from: a.base[key], left: a.base[key], start: a.m.clock.now, tour: a.tour, owner: a.shell.sceneOwner, active: a.track.active })
+        gliding.set(key, { key, to, seconds, from: a.base[key], left: a.base[key], start: a.m.clock.now, tour: a.tour, owner: a.shell.sceneOwner, active: a.track.active, destination: a.shell.destination })
     },
     unglide() { a.shell.glides.stop(); gliding.clear() },
     agent({ patch, bad }) {
@@ -451,10 +462,21 @@ function play(steps) {
     undo() {
       const { gesture } = a.shell.edits, held = gesture.held, last = lastEdit, tour = a.tour, owner = a.shell.sceneOwner
       const active = a.track.active
-      // What was taken back does not go on.
-      if (a.shell.edits.undo()) gliding.clear()
+      // Only a live listener gesture can be taken back without ending
+      // the tour. Keep the shadow running and check the exact level.
+      const level = a.shell.edits.liveLevels?.undo
+      if (a.shell.edits.undo()) {
+        if (level !== undefined) gliding.delete('audioLevel')
+        else gliding.clear()
+      }
       a.update()
       if (held) return
+      if (level !== undefined) {
+        check('live volume undo', a.tour === tour && a.track.active === active && a.base.audioLevel === level,
+          'volume undo moved the transport or restored the wrong level')
+        if (mirrored) b.tune({ audioLevel: level })
+        return
+      }
       check('undo ends the tour', !a.tour, 'the tour goes on after Undo')
       // What the tour plays itself is stored at rest.
       if (tour && !tour.tour.openMacros && last?.tour === tour && last.owner === owner && !active && !last.blend)
@@ -462,7 +484,22 @@ function play(steps) {
       both((app) => app === b && app.shell.stopTour())
       mirrored = false; taken.clear(); lastEdit = undefined
     },
-    redo() { const moving = !!a.shell.edited.moving; if (a.shell.edits.redo()) gliding.clear(); a.update(); if (!moving) { mirrored = false; taken.clear() } lastEdit = undefined },
+    redo() {
+      const moving = !!a.shell.edited.moving, tour = a.tour, active = a.track.active
+      const level = a.shell.edits.liveLevels?.redo
+      if (a.shell.edits.redo()) {
+        if (level !== undefined) gliding.delete('audioLevel')
+        else gliding.clear()
+      }
+      a.update()
+      if (!a.shell.edits.gesture.held && level !== undefined) {
+        check('live volume redo', a.tour === tour && a.track.active === active && a.base.audioLevel === level,
+          'volume redo moved the transport or restored the wrong level')
+        if (mirrored) b.tune({ audioLevel: level })
+      }
+      if (!moving) { mirrored = false; taken.clear() }
+      lastEdit = undefined
+    },
     load({ index }) { both((app) => app.shell.load(index)); mirrored = false; taken.clear(); lastEdit = undefined },
     morph({ index }) { both((app) => app.shell.morphTo(index)); mirrored = false; taken.clear(); lastEdit = undefined },
     mix({ position, finish }) {

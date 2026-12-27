@@ -61,6 +61,8 @@ function edited(step: Step): StepWords {
   const about = (name: string, change: SettingChange): StepWords =>
     ({ name, changes, structure, lead: change, effect: count > 1 ? `${moved(change)}, moves ${amount(count - 1, 'other')}` : moved(change) })
 
+  if (!count && step.after.audioLevel !== undefined && step.before.audioLevel === step.after.audioLevel)
+    return { name: settingLabel('audioLevel'), effect: 'Changed the other deck', changes, structure }
   const [first] = changes
   if (step.kind === 'mix') return { name: 'Applied the A/B mix', effect: amount(count, 'setting'), changes, structure }
   if (first && count === 1) return about((isMacro(first[0]) && step.macro) || settingLabel(first[0]), first[1])

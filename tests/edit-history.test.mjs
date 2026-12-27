@@ -334,3 +334,16 @@ for (const [seed, limit] of [[5, 40], [77, 5000], [901, 90], [31337, 20]])
       matches(copies.get(id), history.state(id, now), `step ${id} at the end`)
     }
   })
+
+test('history publishes both halves of a master gesture together', () => {
+  const { history, now } = start()
+  const a = history.line, b = history.fork(a, 1, { ...now, audioLevel: 40 })
+  const changes = []
+  history.addEventListener('change', () => {
+    const left = history.step(a.at), right = history.step(b.at)
+    changes.push([left?.after.audioLevel, right?.after.audioLevel, !!left && history.partner(left) === right])
+  })
+  history.master(a, b, 40, {}, false)
+  history.master(a, b, 0, {}, true)
+  assert.deepEqual(changes, [[40, 40, true], [0, 0, true]])
+})

@@ -1,3 +1,4 @@
+import type { ListenerPatch } from './listener-controls'
 import { fullSweep, mirrorSweep, validSweep, SweepClock, type Sweep } from './sweep'
 import type { Coverage } from './zone-effects'
 import { carryFeedback, snapshotLfo } from './modulation'
@@ -238,12 +239,15 @@ export class Crossfader {
     return arrived
   }
 
-  // The quality and output format are properties of one shared display.
-  // Only an explicit master adjustment sets both levels. A restored mix
-  // can have its own balance, including while the next scene is loading.
-  display({ quality, size, hdr }: Settings, master?: number, other = master) {
+  // A saved mix can have different levels. Synchronizing the display
+  // must not promote a deck's volume to the listener's master fader.
+  display({ quality, size, hdr }: Settings) {
+    this.listen({ quality, size, hdr })
+  }
+  listen(patch: ListenerPatch, otherLevel = patch.audioLevel) {
     for (const deck of [this.left, this.right]) {
-      const audioLevel = (deck === this.active ? master : other) ?? deck.settings.audioLevel
+      const { quality = deck.settings.quality, size = deck.settings.size, hdr = deck.settings.hdr } = patch
+      const audioLevel = (deck === this.active ? patch.audioLevel : otherLevel) ?? deck.settings.audioLevel
       for (const scene of deck.before ? [deck, deck.before] : [deck]) {
         const old = scene.settings
         if (old.quality !== quality || old.size !== size || old.hdr !== hdr || old.audioLevel !== audioLevel)

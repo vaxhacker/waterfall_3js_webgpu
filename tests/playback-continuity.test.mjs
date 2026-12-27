@@ -201,3 +201,195 @@ test('stopping a Match tour keeps the visible scene and its playing instruments'
     assert.equal(app.tour, null)
   }
 })
+
+function uneven() {
+  const app = listening()
+  app.shell.openMix(1)
+  const mix = app.lab.crossfader
+  mix.slot('B').settings = { ...mix.slot('B').settings, audioLevel: 40 }
+  app.update()
+  const levels = () => ['A', 'B'].map(side => mix.slot(side).settings.audioLevel)
+  mix.play()
+  return { app, mix, levels }
+}
+
+for (const level of [12, 40]) {
+  test(`a master gesture to ${level}% can be undone from the unchanged side`, () => {
+    const { app, mix, levels } = uneven()
+    app.tune({ audioLevel: level })
+    if (level === 40) app.run(2.4, .1)
+    assert.deepEqual(levels(), [level, level])
+    assert.equal(app.shell.edits.next.undo, 'Master volume')
+    const at = mix.position
+    app.undo()
+    assert.deepEqual(levels(), [12, 40])
+    assert.equal(mix.position, at)
+    mix.swap()
+    app.update()
+    app.redo()
+    assert.deepEqual(levels(), [level, level])
+    assert.ok(mix.moving)
+  })
+}
+
+test('two quick master gestures undo and redo together across the midpoint', () => {
+  const { app, levels } = uneven()
+  app.tune({ audioLevel: 7 })
+  app.tune({ audioLevel: 3 })
+  app.run(2.4, .1)
+  for (const expected of [[7, 7], [12, 40]]) {
+    app.undo()
+    assert.deepEqual(levels(), expected)
+  }
+  for (const expected of [[7, 7], [3, 3]]) {
+    app.redo()
+    assert.deepEqual(levels(), expected)
+  }
+})
+
+test('a drag through the midpoint ending at the old B level stays one gesture', () => {
+  const { app, levels } = uneven()
+  const slider = app.grab('audioLevel')
+  slider.move(2)
+  app.run(2.4, .1)
+  slider.move(40).release()
+  app.update()
+  app.undo()
+  assert.deepEqual(levels(), [12, 40])
+  app.redo()
+  assert.deepEqual(levels(), [40, 40])
+})
+
+for (const kind of ['manual', 'tour']) {
+  test(`undo and redo of listener volume do not stop a ${kind} transition`, () => {
+    const tour = kind === 'tour' && trial(m, { mode: 'Match', own: { audioEuclid: [0, 68, 0] } })
+    const app = tour ? launch(m, { tour }) : listening(55)
+    app.lab.audio.enabled = true
+    if (tour) app.run(6.7, .1)
+    else incoming(app)
+    const before = app.base.audioLevel
+    const stage = app.lab.stage
+    const scene = stage.incoming
+    let cancelled = 0
+    app.lab.audio.cancelTransition = () => { cancelled++ }
+    app.tune({ audioLevel: 0 })
+    app.undo()
+    assert.equal(app.base.audioLevel, before)
+    assert.ok(app.track.active)
+    app.redo()
+    assert.equal(app.base.audioLevel, 0)
+    assert.equal(stage.incoming, scene)
+    assert.equal(cancelled, 0)
+    app.run(2, .1)
+    assert.equal(app.base.audioEuclid, 68)
+    assert.equal(app.base.audioLevel, 0)
+  })
+}
+
+test('speaker and display changes never cancel pending audio or count as scene work', () => {
+  for (const patch of [{ audioLevel: 7 }, { size: '4K' }, { quality: 'Low' }, { hdr: false }]) {
+    const app = launch(m)
+    let cancelled = 0
+    app.lab.audio.cancelTransition = () => { cancelled++ }
+    app.tune(patch)
+    assert.equal(cancelled, 0, JSON.stringify(patch))
+    assert.equal(!!app.shell.sceneOwner.edited, false)
+  }
+})
+
+test('discarding an empty or invalid edit leaves the transition alone', () => {
+  const app = listening()
+  incoming(app)
+  for (const patch of [{}, { audioLevel: NaN }, { audioLevel: Infinity }]) {
+    app.tune(patch)
+    assert.ok(app.track.active)
+    assert.equal(app.base.audioLevel, 12)
+  }
+  app.shell.startGlide(new Map([['audioLevel', { to: 2, seconds: 1 }]]), {})
+  app.run(1.2, .1)
+  assert.deepEqual([app.lab.index, app.base.audioLevel, app.base.audioEuclid], [1, 2, 68])
+})
+
+test('separate automation commands stay separate even in the same frame', () => {
+  const { app, levels, mix } = uneven()
+  app.shell.agentHost.change({ audioLevel: 6 })
+  app.shell.agentHost.change({ audioLevel: 3 })
+  app.update()
+  app.undo()
+  assert.deepEqual(levels(), [6, 6])
+  app.undo()
+  assert.deepEqual(levels(), [12, 40])
+  assert.ok(mix.moving)
+})
+
+test('starting a new scene or A/B pass during a master fade keeps its deadline', () => {
+  for (const action of ['browse', 'morph', 'mix', 'apply', 'tour']) {
+    const app = listening(55)
+    const { shell, lab } = app
+    shell.startGlide(new Map([['audioLevel', { to: 5, seconds: 2 }]]))
+    app.run(.5, .1)
+    assert.equal(app.base.audioLevel, 47)
+    if (action === 'browse') shell.load(1)
+    else if (action === 'morph') shell.morphTo(1, options)
+    else if (action === 'tour') shell.openTour(trial(m))
+    else {
+      shell.openMix(1)
+      lab.crossfader.play()
+      if (action === 'apply') shell.finishMix('apply')
+    }
+    app.run(.5, .1)
+    assert.equal(app.base.audioLevel, 30, action)
+    app.run(1, .1)
+    assert.equal(app.base.audioLevel, 5, action)
+    if (action === 'mix') assert.ok(lab.crossfader.moving)
+  }
+})
+
+test('a change of the listener level still takes over a fade', () => {
+  const app = listening(55)
+  app.shell.startGlide(new Map([['audioLevel', { to: 5, seconds: 2 }]]))
+  app.run(.5, .1)
+  app.shell.openMix(1)
+  app.tune({ audioLevel: 0 })
+  app.run(2, .1)
+  assert.equal(app.base.audioLevel, 0)
+  assert.equal(app.shell.glides.targets.size, 0)
+})
+
+test('a master move on a paused scene leaves the rendered picture alone', () => {
+  const app = listening()
+  app.lab.sim.paused = true
+  let draws = 0
+  app.lab.invalidate = () => { draws++ }
+  app.tune({ audioLevel: 0 })
+  assert.equal(app.base.audioLevel, 0)
+  assert.equal(draws, 0)
+})
+
+test('undoing a volume change leaves an unrelated instrument fade running', () => {
+  const app = listening()
+  app.shell.startGlide(new Map([['audioEuclid', { to: 70, seconds: 2 }]]))
+  app.run(.6, .1)
+  app.tune({ audioLevel: 0 })
+  app.undo()
+  assert.equal(app.base.audioLevel, 12)
+  app.run(1.5, .1)
+  assert.equal(app.base.audioEuclid, 70)
+})
+
+test('undo on an unchanged deck cannot interrupt a pass after an edit on the other deck', () => {
+  const { app, mix, levels } = uneven()
+  app.tune({ audioLevel: 12 })
+  mix.seek(1)
+  app.shell.syncMix()
+  app.update()
+  app.tune({ audioEuclid: 65 })
+  mix.seek(0)
+  app.shell.syncMix()
+  app.update()
+  mix.play()
+  app.undo()
+  assert.deepEqual(levels(), [12, 12])
+  assert.equal(mix.slot('B').settings.audioEuclid, 65)
+  assert.ok(mix.moving)
+})
