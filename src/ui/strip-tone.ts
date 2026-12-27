@@ -72,7 +72,7 @@ export class StripTone extends LitElement {
             range.valueAsNumber = log ? Math.round(tonePosition(name, value) * 1000) : value
           }
         }}
-        @pointerdown=${(event:PointerEvent)=>hand.press(event,value,log?tonePosition(name,value)*1000:value)}
+        @pointerdown=${(event:PointerEvent)=>hand.press(event,value,log?(v:number)=>tonePosition(name,v)*1000:value)}
         @pointermove=${(event:PointerEvent)=>hand.turn(event)}
         @lostpointercapture=${hand.end} @dblclick=${()=>set(analog.defaults[key])}/>
       <precise-value .scene=${this.scene} .live=${reading} .param=${key} .value=${value} .label=${label} .text=${display}></precise-value>
