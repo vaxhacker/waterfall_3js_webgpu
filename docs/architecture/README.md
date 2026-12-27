@@ -109,7 +109,9 @@ A loaded visit is the lifetime of an edit. Two visits can have the same scene na
 - [ParameterPicker](../../src/ui/parameter-picker.ts) and [MacroAssignment](../../src/ui/macro-target.ts) serve both Macros and Octopus. Editors submit ordinary scene edits. Closing the window leaves the links active.
 - A saved input edit moves the linked settings in the same history entry. A manual destination edit becomes the pivot for future moves. An explicitly supplied destination wins when a recipe names both.
 - The [control sampler](../../src/sim/modulation.ts) resolves the input once. It writes arm values into a temporary frame, then applies each destination’s own routes. A held input or destination takes priority. The scene keeps its saved numbers. A picture sensor cannot reach a restricted score setting through an arm.
-- Targets cannot include the input, another macro, an upstream LFO clock, or settings that rebuild the landscape. The existing mapping validator and interpolation rules cover the ranges, curves, steps and direction. Older files open with an unconnected dial at 50%.
+- The listener's master volume stays outside both ends of Octopus. Targets also exclude the input, another macro, upstream LFO clocks and settings that rebuild the landscape. The existing mapping validator and interpolation rules cover ranges, curves, steps and direction. Older files open with an unconnected dial at 50%.
+- When a score drives an arm that changes that same score, the return path reads the written pattern once. Downstream followers hear the played pattern. Each deck supplies its own clock. A held arm stays with its deck across a swap and releases independently of the input.
+- [Landscape preparation](../../src/gpu/landscape-worker.ts) passes the resolved macro assignments to the worker. This keeps the worker aware of moving branches and vines without loading the scene recipe library.
 
 ## Saved work
 

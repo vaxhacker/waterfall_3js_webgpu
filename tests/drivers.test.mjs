@@ -431,6 +431,44 @@ test('A/B hands follow the loaded deck through a morph, a swap and a replacement
   hand.release()
 })
 
+test('an Octopus input and arm release independently on the same A/B deck', () => {
+  const scene = () => {
+    let s = { ...m.preset(0), ...bare, mist: 60, wind: 0, octopusInput: 50, routes: { octopusInput: 1 },
+      shapeA: 'Square', phaseA: 0, rateA: 1, depthA: 25, syncA: false, envelopeA: false }
+    for (const key of ['mist', 'wind']) s = m.applyPatch(s, m.addArm(s, key))
+    return s
+  }
+  for (const first of ['mist', 'octopusInput']) {
+    const app = start()
+    const mix = app.lab.crossfader = new m.Crossfader({ index: 0, settings: scene() }, 0)
+    const a = mix.slot('A'), b = mix.slot('B')
+    b.settings = scene()
+    mix.seek(.25)
+    app.lab.settings = mix.frame().settings
+    const sample = (s, time) => {
+      const { mist, wind, octopusInput } = m.modulate(s, time, app.lab.chain)
+      return [mist, wind, octopusInput]
+    }
+    const pressed = sample(a.settings, 0)
+    const input = app.grab('octopusInput'), arm = app.grab('mist')
+    const later = sample(b.settings, .75)
+    assert.ok(later.every((value, i) => value !== pressed[i]), 'both arms on the other deck keep moving')
+    assert.deepEqual(sample(a.settings, .75), pressed)
+    mix.swap()
+    if (first === 'mist') {
+      arm.release()
+      assert.deepEqual(sample(a.settings, .75), pressed, 'both arms still follow the held input')
+      input.release()
+    } else {
+      input.release()
+      assert.deepEqual(sample(a.settings, .75), [pressed[0], later[1], later[2]], 'only the held arm stays put')
+      arm.release()
+    }
+    assert.deepEqual(sample(a.settings, .75), later)
+    assert.deepEqual(a.settings.octopus, b.settings.octopus)
+  }
+})
+
 test('an aborted hold cannot remain active in a detached window', () => {
   const drivers = new m.Drivers(), stop = new AbortController()
   const hold = { value: 12, moved: false, signal: stop.signal }
