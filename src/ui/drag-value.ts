@@ -1,5 +1,6 @@
 import { html, nothing } from 'lit'
 import { valueScale, type ValueScale } from '../sim/value-scale'
+import { afterInputBlur, controlAvailable } from './concealed'
 import { ConsoleControl } from './console-control'
 import { emit, focusWindow } from './events'
 import part from './styles/console-part.css'
@@ -86,6 +87,10 @@ export class DragValue extends ConsoleControl {
   private async finish(commit: boolean, focus = false) {
     const input = this.renderRoot.querySelector('input')
     if (!this.editing || !input) return
+    if (this.disabled || !controlAvailable(input)) {
+      this.editing = false
+      return
+    }
     const value = this.read(input.value)
     if (commit && value === undefined && focus) {
       this.wrong = true
@@ -170,7 +175,7 @@ export class DragValue extends ConsoleControl {
   }
   private type(e: KeyboardEvent) {
     e.stopPropagation()
-    if (e.key !== 'Enter' && e.key !== 'Escape') return
+    if (e.isComposing || e.keyCode === 229 || (e.key !== 'Enter' && e.key !== 'Escape')) return
     e.preventDefault()
     void this.finish(e.key === 'Enter', true)
   }
@@ -201,7 +206,9 @@ export class DragValue extends ConsoleControl {
         input.style.width = Math.max(1, input.value.length) + .25 + 'ch'
         this.wrong = false
       }}
-      @blur=${() => this.finish(true)} @keydown=${this.type}><i>${this.unit}</i></label>
+      @blur=${(e: Event) => afterInputBlur(e, input => {
+        if (this.renderRoot.contains(input)) void this.finish(true)
+      })} @keydown=${this.type}><i>${this.unit}</i></label>
       <span id="range" hidden>${this.parse ? this.help : `From ${min} to ${max}. Enter applies and Escape cancels.`}</span>
       ${this.wrong ? html`<small role="alert">${this.parse ? this.help : `${min} to ${max}`}</small>` : nothing}`
   }

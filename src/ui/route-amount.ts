@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import { controlAvailable } from './concealed'
+import { afterInputBlur, controlAvailable } from './concealed'
 import { routeDigits } from './route-digits'
 import { percent } from './input-routing'
 import focus from './styles/focus.css'
@@ -62,9 +62,10 @@ export class RouteAmount extends LitElement {
       </div>
       ${this.typing ? html`<input type="number" min="-100" max="100" step="any" required
         aria-label="Amount %" .value=${String(value)}
-        @blur=${(e: Event) => this.finish(e.currentTarget as HTMLInputElement, true)}
+        @blur=${(e: Event) => afterInputBlur(e, input => this.finish(input, true))}
         @keydown=${(e: KeyboardEvent) => {
           e.stopPropagation()
+          if (e.isComposing || e.keyCode === 229) return
           if (e.key === 'Enter' || e.key === 'Escape') {
             e.preventDefault()
             void this.finish(e.currentTarget as HTMLInputElement, e.key === 'Enter', true)
