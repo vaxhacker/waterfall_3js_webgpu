@@ -20,7 +20,7 @@ type Destination = { key: Parameter; control: HTMLElement }
 
 function destination(event: Event): Destination | undefined {
   const path = event.composedPath().filter((node): node is HTMLElement => node instanceof HTMLElement)
-  if (path.some(node => node.matches('app-preview,route-picker,input-targets,sidechain-fields,route-amount,route-range,.pin,[inert]'))) return
+  if (path.some(node => node.matches('app-preview,quick-source,route-picker,input-targets,sidechain-fields,route-amount,route-range,.pin,[inert]'))) return
   for (const control of path) {
     const field = control instanceof ParameterRoutes ? control.param : controlField(control)
     if (field && Object.hasOwn(controls,field)) return { key: field as Parameter, control }

@@ -24,7 +24,7 @@ When these challenges appear, try them in sequence.
 | --- | --- |
 | Controllers | In Test, hold R3 on the drawing for **Bench Press**. Save an output for **Custom Fit**. End Test, center both sticks, then fly and turn for **Coordinated Turn**. Release a three-slider Hold for **Spring Return**. Move an Adjust output for **Trim Tab**. The last three need a gamepad. |
 | PATHFINDER | Record a flight, fold the panel and steer for at least a second. Save for **Flight Recorder** and **Clear View**. Play it to the end for **Second Pass**. Make another path in a different scene and finish a soft morph between them in Tours for **Connecting Flight**. |
-| Sidechain & Sens0R | For **Point to Point**, pick a reading in Sens0R, press **Map** and click a dial in another app. For **Hands Free**, you can also choose a destination from the arrow beside Map or connect an LFO. Browsing a menu earns neither. |
+| Sidechain & Sens0R | For **Point to Point**, pick a reading in Sens0R, press **Map** and click a dial in another app. For **Hands Free**, you can also choose a destination from the arrow beside Map, assign a Source in Favorites or connect an LFO. Browsing a menu earns neither. |
 
 Start in a running Hidden Sanctuary scene. Make connections by hand and give each change a second to register. Each person can use their own browser. The checklist stays on that device.
 

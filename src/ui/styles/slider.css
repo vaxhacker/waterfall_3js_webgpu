@@ -277,3 +277,10 @@ input::-moz-range-thumb {
   }
   input:where(:hover)::-webkit-slider-thumb { background: var(--cap); transform: none; filter: brightness(1.25); }
 }
+
+/* The thumb belongs to the authored setting. Center a pink index over
+ * the current output, including the half-thumb inset at each end. */
+input[style*="--sc-live:"] {
+  background:linear-gradient(90deg,transparent calc(50% - 1.5px),#ff99bc calc(50% - 1.5px) calc(50% + 1.5px),transparent calc(50% + 1.5px))
+    var(--sc-live) center / var(--desk-thumb,12px) 14px no-repeat;
+}

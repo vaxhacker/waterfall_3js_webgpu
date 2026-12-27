@@ -125,7 +125,8 @@ export class FlowSlider extends ParameterRoutes {
     const label = this.label ?? name
     const value = this.hand.value ?? this.value
     const log = logarithmicDial(this.param)
-    const pct = log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
+    const position = (v: number) => log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
+    const pct = position(value)
     const digits = String(fine).split('.')[1]?.length ?? 0
     const words = (amount: number) => amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
       ? 'Linked' : amount.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
@@ -178,7 +179,8 @@ export class FlowSlider extends ParameterRoutes {
         ?disabled=${!!this.idleHint}
         data-tip=${this.idleHint ?? hint}
         aria-description=${this.idleHint ?? hint}
-        style="--fill:${pct * 100}%"
+        style="--fill:${pct * 100}%;${this.live !== undefined && !turning && (this.mask & 16)
+          ? '--sc-live:' + Math.max(0,Math.min(100,100 * position(this.live))) + '%' : ''}"
         @input=${set}
         @pointerdown=${start}
         @keydown=${(e: KeyboardEvent) => {
@@ -370,9 +372,11 @@ export abstract class SettingsPanel extends LitElement {
 
   /** Off-state devices may audition defaults before the first committed edit. */
   protected get dialValues(): Settings { return this.settings }
+  protected get pinnedBase(): Settings | undefined { return undefined }
 
   protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false, idleHint?: string,
     dress?: SliderDress, live?: number) {
+    const saved = (this.settings.routes[key] ?? 0) & 16 ? this.pinnedBase : undefined
     return html`<flow-slider
       .param=${key}
       .label=${label}
@@ -385,8 +389,8 @@ export abstract class SettingsPanel extends LitElement {
       .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}
       .sources=${this.settings}
-      .value=${this.dialValues[key]}
-      .live=${live}
+      .value=${(saved ?? this.dialValues)[key]}
+      .live=${saved ? this.settings[key] : live}
       >${action}${this.pin(key, label)}</flow-slider
     >`
   }

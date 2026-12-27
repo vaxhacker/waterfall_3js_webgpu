@@ -435,3 +435,58 @@ export async function checkDestinationPicker(app, page) {
   await search.press('Escape')
   console.log('Destination search, picture and terrain limits, undo, achievements and small viewport passed')
 }
+
+export async function checkQuickSource(app, page) {
+  await app.evaluate(el => {
+    el.canvas = el.lab.canvas = el.shadowRoot.querySelector('canvas')
+    el.lab.ready = true
+    // The fixture skips firstUpdated, which normally installs shortcuts.
+    window.addEventListener('keydown',el.key)
+    el.edits.clear()
+    return el.openExplorer(new CustomEvent('open-explorer',{ detail:'spray' }))
+  })
+  const x = app.locator('settings-explorer')
+  await x.evaluate(el => el.dispatchEvent(new CustomEvent('pin-setting',{ detail:'spray' })))
+  await x.locator('[role=treeitem][data-id="~favorites"] > .row').click()
+  const row = x.locator('setting-list setting-row').first()
+  const source = row.getByRole('button',{name:'Source · Spray',exact:true})
+  const state = () => app.evaluate(el => {
+    const s = el.editable
+    return [s.spray,s.routes.spray ?? 0,s.chainLanes.spray,s.routeAmounts.spray?.[16]]
+  })
+  const start = await state()
+  const search = row.getByRole('combobox',{name:'Search sources'})
+  await source.click()
+  assert.equal(await row.getByRole('option',{name:/Full input/}).count(),0)
+  assert.equal(await row.locator('route-picker').getByRole('button',{name:/^Map /}).count(),0)
+  await search.press('Escape')
+  assert.deepEqual(await state(),start)
+  const select = async name => {
+    await source.click()
+    await search.fill(name)
+    await search.press('Enter')
+    await source.getByText(name,{exact:true}).waitFor()
+  }
+  await select('Kick')
+  const kick = [start[0],start[1]|16,30,.4]
+  assert.deepEqual(await state(),kick)
+  assert.equal(await row.getByRole('slider',{name:'Spray',exact:true}).inputValue(),String(start[0]))
+  assert.equal(await app.locator('.sc-mapping').count(),0)
+  await select('Wind level')
+  assert.deepEqual(await state(),[kick[0],kick[1],8,.4])
+  await page.keyboard.press('Control+z')
+  await source.getByText('Kick',{exact:true}).waitFor()
+  assert.deepEqual(await state(),kick)
+  await source.click()
+  await row.getByRole('button',{name:'Sens0R Matrix ↗'}).click()
+  const grid = app.locator('studio-window#sensor input-targets')
+  await grid.locator('[data-edit=spray][aria-expanded=true]').waitFor()
+  await app.locator('studio-window#sensor').getByRole('button',{name:/Close Sens0R/}).click()
+  await source.click()
+  await row.getByRole('button',{ name:'Disconnect' }).click()
+  assert.equal((await state())[1],start[1])
+  await page.keyboard.press('Control+z')
+  await source.getByText('Kick',{exact:true}).waitFor()
+  assert.deepEqual(await state(),kick)
+  console.log('Quick Source, fixed base, immediate reassignment, Matrix handoff and Undo passed')
+}

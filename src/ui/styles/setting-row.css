@@ -62,3 +62,10 @@ b {
     padding-inline: 14px;
   }
 }
+
+.source-line { display:flex; justify-content:space-between; gap:6px; align-items:center; }
+quick-source { flex:none; width:88px; }
+.source-line ~ flow-slider, flow-slider:has(quick-source) { --quick-visibility:none; }
+@media(pointer:coarse) { quick-source { width:92px; } }
+
+.beside:has(quick-source) { flex-wrap:wrap; }

@@ -123,3 +123,7 @@
   background:linear-gradient(to right,transparent var(--sc-low),#80edd77d var(--sc-low) var(--sc-high),transparent var(--sc-high))
     center / calc(100% - var(--desk-thumb,12px)) 10px no-repeat;
 }
+
+.routing quick-source { display:var(--quick-visibility,block); flex:1 1 86px; max-width:120px; }
+.routing:has(quick-source) { flex-wrap:wrap; }
+.routing:has(quick-source) button { min-width:22px; }
