@@ -1,9 +1,10 @@
 import type { LitElement } from 'lit'
 import type { SettingHold } from '../sim/drivers'
 import type { Parameter } from '../sim/settings'
+import { controlAvailable } from './concealed'
 import { emit } from './events'
 import { HeldValue } from './held-value'
-import { RotaryDrag } from './rotary'
+import { RotaryDrag, rotaryDraft } from './rotary'
 import type { SceneGesture } from './scene-gesture'
 
 /** Bind one native range or rotary input. Keep the parameter that was
@@ -36,19 +37,34 @@ export class DialGesture {
     this.end()
     delete this.drag // Discard accumulated wheel travel on a cut.
   }
-  press(event: PointerEvent, value: number, rotary?: number) {
+  press(event: PointerEvent, value: number, rotary?: number | ((value: number) => number)) {
+    const target = event.currentTarget as HTMLInputElement | null
+    if (!target) return
     const scene = this.host.scene, key = this.field()
+    const handoff = rotary === undefined ? undefined : rotaryDraft(this.host, key)
+    if (rotary !== undefined && (event.ctrlKey || (handoff && !event.isPrimary) || !controlAvailable(target))) {
+      event.preventDefault()
+      return
+    }
     const release = rotary === undefined ? undefined : (up: PointerEvent) => {
       // A cut or reassignment can already be pending Lit's next update.
       if (scene === this.host.scene && key === this.field()) this.drag?.move(up)
     }
-    if (!event.currentTarget || !this.hand.press(event, value, release)) return
+    if (!this.hand.press(event, value, release)) return
     const signal = this.hand.signal
     this.gestures.watch(event, () => { if (this.hand.signal === signal) this.end() })
     if (rotary === undefined) return
     this.drag ??= new RotaryDrag()
-    this.drag.start(event, rotary)
     signal?.addEventListener('abort', () => this.drag?.end(event), { once: true })
+    // The hold uses setting units. A log range has its own coordinates.
+    const take = handoff && (() => {
+      if (signal?.aborted || scene !== this.host.scene || key !== this.field()) return
+      const applied = handoff()
+      if (applied === undefined || signal?.aborted) return
+      this.hand.move(applied)
+      return typeof rotary === 'function' ? rotary(applied) : applied
+    })
+    this.drag.start(event, typeof rotary === 'function' ? rotary(value) : rotary, take)
   }
   turn(event: PointerEvent) { this.drag?.move(event) }
   wheel(event: WheelEvent) {

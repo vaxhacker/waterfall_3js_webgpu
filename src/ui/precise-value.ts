@@ -4,7 +4,7 @@ import type { SettingHold } from '../sim/drivers'
 import { exactValue } from '../sim/recipe'
 import { displayValue } from './parameter-help'
 import { controls, type Parameter } from '../sim/settings'
-import { controlAvailable } from './concealed'
+import { afterInputBlur, controlAvailable } from './concealed'
 import { ControlScene } from './control-scene'
 import { emit } from './events'
 import { HeldValue } from './held-value'
@@ -94,9 +94,23 @@ export class PreciseValue extends LitElement {
     if (!this.current(draft) || this.shadowRoot?.activeElement !== input) return this.close()
     if (!this.hand.draft(input, value).aborted) input.select()
   }
-  private async finish(draft: Draft, input: HTMLInputElement, commit: boolean, focus = false) {
+  /** A relative drag must start at the typed number. A scrolling finger
+   * may turn later, so keep only this exact draft eligible for transfer. */
+  handoff(field: Parameter, visit: object | undefined) {
+    const { draft } = this
+    const input = this.shadowRoot?.activeElement
+    if (!draft || draft.field !== field || draft.visit !== visit || !(input instanceof HTMLInputElement)) return
+    return () => {
+      if (this.shadowRoot?.activeElement === input) return this.finish(draft, input, true)
+    }
+  }
+  private finish(draft: Draft, input: HTMLInputElement, commit: boolean, focus = false) {
     if (!this.editing || this.draft !== draft) return
-    if (!this.current(draft) || !controlAvailable(input) || draft.composing) return this.close()
+    if (!this.current(draft) || !controlAvailable(input) || draft.composing) {
+      this.close()
+      return
+    }
+    let applied: number | undefined
     if (commit) {
       const typed = this.count && input.value.trim() ? String(Number(input.value) / this.count) : input.value
       const value = this.span ? shareOf(this.span, input.value) : exactValue(this.param, typed)
@@ -111,17 +125,20 @@ export class PreciseValue extends LitElement {
       } else if (input.value !== draft.text) {
         // Applying the edit can itself move focus and send a second blur.
         this.editing = false
+        applied = value
         this.hand.move(value)
         emit(this, 'tune', { [draft.field]: value })
       }
     }
     if (this.draft === draft) this.close()
-    if (focus) {
-      await this.updateComplete
-      // A guide or another field may already have taken focus during tune.
-      if (!this.draft && this.current(draft) && this.ownerDocument.activeElement === this.ownerDocument.body)
-        this.renderRoot.querySelector('button')?.focus({ preventScroll: true })
-    }
+    if (focus) void this.refocus(draft)
+    return applied
+  }
+  private async refocus(draft: Draft) {
+    await this.updateComplete
+    // A guide or another field may already have taken focus during tune.
+    if (!this.draft && this.current(draft) && this.ownerDocument.activeElement === this.ownerDocument.body)
+      this.renderRoot.querySelector('button')?.focus({ preventScroll: true })
   }
   protected override render() {
     const [, min, max] = controls[this.param]
@@ -150,18 +167,13 @@ export class PreciseValue extends LitElement {
       @compositionstart=${() => { draft.composing = true }}
       @compositionend=${() => { draft.composing = false }}
       @input=${(e: Event) => (e.currentTarget as HTMLInputElement).setCustomValidity('')}
-      @blur=${(e: FocusEvent) => {
-        // Chrome can send blur during remove(), just before disconnection.
-        // Let close() retire that draft before deciding whether to commit.
-        const input = e.currentTarget as HTMLInputElement
-        queueMicrotask(() => void this.finish(draft, input, true))
-      }}
+      @blur=${(e: FocusEvent) => afterInputBlur(e, input => this.finish(draft, input, true))}
       @keydown=${(event: KeyboardEvent) => {
         event.stopPropagation()
         if (event.isComposing || draft.composing || event.keyCode === 229) return
         if (event.key === 'Escape' || event.key === 'Enter') {
           event.preventDefault()
-          void this.finish(draft, event.currentTarget as HTMLInputElement, event.key === 'Enter', true)
+          this.finish(draft, event.currentTarget as HTMLInputElement, event.key === 'Enter', true)
         }
       }}
     />`)

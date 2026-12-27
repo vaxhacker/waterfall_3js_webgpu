@@ -143,6 +143,14 @@ export async function checkTextureDevice(page) {
       await profile.evaluate(el => { delete el.getBoundingClientRect })
     }
     assert.equal(await state(), empty)
+    const scale = slider('Texture scale')
+    const exactScale = editor.getByLabel('Exact value · Texture scale', { exact: true })
+    const typeScale = async () => {
+      await button('Edit value · Texture scale').click()
+      await exactScale.fill('2')
+      const box = await scale.boundingBox()
+      return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
+    }
     const client = await page.context().newCDPSession(page)
     try {
       const touch = (type, touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
@@ -153,17 +161,41 @@ export async function checkTextureDevice(page) {
       assert.ok(await read('textureScale') < 1)
       assert.ok(await read('relief') > 1)
       await profile.press('Home')
+      // In a scrolling panel the turn begins on the first sideways move.
+      await scale.evaluate(el => el.style.setProperty('--dial-touch', 'pan-y'))
+      const point = await typeScale()
+      await touch('touchStart', [point])
+      assert.equal(await read('textureScale'), 1)
+      assert.equal(await exactScale.getAttribute('data-manual-hold'), '')
+      await touch('touchMove', [{ x: point.x + 32, y: point.y }])
+      await touch('touchEnd', [])
+      assert.ok(await read('textureScale') > 2, 'the first turn must survive the deferred blur')
+      await profile.press('Home')
     } finally {
+      await scale.evaluate(el => el.style.removeProperty('--dial-touch'))
       await client.detach()
     }
-    const scale = slider('Texture scale')
-    const box = await scale.boundingBox()
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    const beforeTurn = await state()
+    const point = await typeScale()
+    await scale.click({ modifiers: ['Control'] })
+    await scale.dispatchEvent('pointerdown', { pointerId: 89, pointerType: 'touch', isPrimary: false })
+    await scale.evaluate(el => {
+      el.disabled = true
+      el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 90, isPrimary: true }))
+      el.disabled = false
+    })
+    assert.equal(await state(), beforeTurn)
+    assert.equal(await exactScale.getAttribute('data-manual-hold'), '')
+    assert.equal(await scale.getAttribute('data-manual-hold'), null)
+    await page.mouse.move(point.x, point.y)
     await page.mouse.down()
-    await page.mouse.move(box.x + box.width / 2, box.y - 10)
-    assert.ok(await read('textureScale') > 1)
+    assert.equal(await scale.inputValue(), '2')
+    await page.mouse.move(point.x, point.y - 13)
     assert.notEqual((await draws())[0], original[0])
     await page.mouse.up()
+    assert.deepEqual(await host.evaluate((el, at) => el.events.slice(at), beforeTurn), [
+      ['tune', { textureScale: 2 }], ['tune', { textureScale: 2.25 }],
+    ], 'commit the typed origin once and turn from there')
     await scale.dblclick()
     assert.equal(await read('textureScale'), 1)
     await slider('Surface relief').press('ArrowRight')

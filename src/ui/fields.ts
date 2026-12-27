@@ -127,7 +127,8 @@ export class FlowSlider extends ParameterRoutes {
     const label = this.label ?? name
     const value = this.hand.value ?? this.value
     const log = logarithmicDial(this.param)
-    const pct = log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
+    const fraction = (v: number) => log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
+    const pct = fraction(value)
     const digits = String(fine).split('.')[1]?.length ?? 0
     const words = (amount: number) => amount.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
     const display = this.text ?? words(value)
@@ -156,8 +157,10 @@ export class FlowSlider extends ParameterRoutes {
     const hint = turning
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
       : resets ? `${description} Double-click to center.` : description
-    const start = (e: PointerEvent) =>
-      this.hand.press(e, value, turning ? (e.currentTarget as HTMLInputElement).valueAsNumber : undefined)
+    const start = (e: PointerEvent) => {
+      const position = log ? (v: number) => Math.round(fraction(v) * 1000) : (e.currentTarget as HTMLInputElement).valueAsNumber
+      this.hand.press(e, value, turning ? position : undefined)
+    }
     const wheel = (e: WheelEvent) => this.hand.wheel(e)
     const input = html`<input
         part="track"

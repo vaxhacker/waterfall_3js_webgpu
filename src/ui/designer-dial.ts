@@ -3,10 +3,11 @@ import { ScenePart } from './scene-part'
 import { html, type PropertyValues } from 'lit'
 import { controls, defaults } from '../sim/settings'
 import { advice } from './advice'
+import { controlAvailable } from './concealed'
 import type { DesignerDial as Dial } from './designer-programs'
 import { emit } from './events'
 import './precise-value'
-import { RotaryDrag } from './rotary'
+import { RotaryDrag, rotaryDraft } from './rotary'
 import styles from './styles/designer-dial.css'
 
 export function dialText(key: Dial, value: number) {
@@ -120,10 +121,18 @@ export class DesignerDial extends ScenePart {
           min=${min} max=${max} step=${step} .value=${String(base)}
           @input=${(e: Event) => this.set((e.currentTarget as HTMLInputElement).valueAsNumber)}
           @pointerdown=${(e: PointerEvent) => {
-            if (this.start || !e.isPrimary || !this.hands.begin(e, key, base)) return e.preventDefault()
+            if (this.start || !e.isPrimary || !controlAvailable(e.currentTarget as HTMLInputElement) ||
+                !this.hands.begin(e, key, base)) return e.preventDefault()
             this.gestures.watch(e, () => this.finish())
-            this.start = { id: e.pointerId, key, axis: new GestureAxis(base) }
-            this.drag.start(e, base)
+            const start = this.start = { id: e.pointerId, key, axis: new GestureAxis(base) }
+            const handoff = rotaryDraft(this, key)
+            this.drag.start(e, base, handoff && (() => {
+              const origin = handoff()
+              if (origin === undefined || this.start !== start) return
+              start.axis = new GestureAxis(origin)
+              this.hands.move(key, origin)
+              return origin
+            }))
           }}
           @pointermove=${(e: PointerEvent) => this.drag.move(e)}
           @pointerup=${this.finish} @pointercancel=${this.finish} @lostpointercapture=${this.finish}
