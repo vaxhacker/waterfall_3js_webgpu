@@ -38,6 +38,7 @@ export async function checkConsoleParts(page) {
     await checkChoices(page)
     await checkButtons(page)
     await checkMapping(page)
+    await checkRouteRetirement(page)
     await checkMover(page)
     await checkBank(page)
     await checkBody(page)
@@ -78,6 +79,26 @@ async function checkValue(page) {
   assert.equal(await field.inputValue(), '.3')
   await page.keyboard.press('Enter')
   assert.deepEqual((await p.heard()).slice(-2), [['value-input', .3], ['value-done', null]])
+  for (const action of ['blur', 'detach', 'fold', 'replace']) {
+    await p.host.getByRole('button').click()
+    await field.fill('.4')
+    assert.deepEqual(await p.heard(), [['value-use', null]])
+    await p.host.evaluate(async (el, action) => {
+      const input = el.shadowRoot.querySelector('input')
+      if (action === 'detach') {
+        el.remove()
+        document.body.append(el)
+      } else {
+        if (action === 'fold') el.setAttribute('folded', '')
+        if (action === 'replace') el.binding = 'Other'
+        input.blur()
+      }
+      await Promise.resolve()
+      await el.updateComplete
+      el.removeAttribute('folded')
+    }, action)
+    assert.deepEqual(await p.heard(), action === 'blur' ? [['value-input', .4]] : [], action)
+  }
 }
 
 /** Right after a click opened the text, the next press still drags the value. */
@@ -312,6 +333,74 @@ async function checkMapping(page) {
   await p.host.locator('.depth').click()
   await p.host.locator('.amount').waitFor({ state: 'detached' })
   assert.deepEqual(await p.heard(), [['amount-open', false]])
+}
+
+async function checkRouteRetirement(page) {
+  const range = { min: 0, max: 24, scale: 1, curve: 1 }
+  const props = { param: 'flow', mask: 3, scene: {}, amounts: { 1: .4 }, ranges: { 1: range, 2: range } }
+  for (const action of ['band', 'visit', 'remove', 'fold', 'channel', 'detach']) {
+    const p = await mount(page, 'parameter-routes', props, 250)
+    await p.host.locator('[data-bit="1"]').press('ArrowDown')
+    await p.host.locator('route-amount button').click()
+    await p.host.getByLabel('Amount %', { exact: true }).fill('-67')
+    const result = await p.host.evaluate(async (row, action) => {
+      const root = row.shadowRoot
+      const panel = root.querySelector('.amount')
+      const amount = panel.querySelector('route-amount').shadowRoot
+      const field = amount.querySelector('input[type=number]')
+      const endpoint = panel.querySelector('route-range').shadowRoot.querySelector('input[type=range]')
+      const write = () => {
+        field.dispatchEvent(new FocusEvent('blur'))
+        for (const input of [amount.querySelector('#amt'), endpoint]) {
+          input.value = '50'
+          input.dispatchEvent(new Event('input'))
+        }
+      }
+      // Native events can arrive before either Lit or a fold observer.
+      if (action === 'band') row.param = 'mist'
+      if (action === 'visit') row.scene = {}
+      if (action === 'remove') row.mask = 2
+      if (action === 'fold') row.setAttribute('folded', '')
+      if (action === 'channel') void row.openAmount(2)
+      if (action === 'detach') {
+        row.remove()
+        document.body.append(row)
+      }
+      if (action !== 'detach') write()
+      await Promise.resolve()
+      await row.updateComplete
+      const closed = !panel.isConnected
+      panel.style.left = ''
+      window.dispatchEvent(new Event('resize'))
+      const stopped = panel.style.left === ''
+      row.removeAttribute('folded')
+      if (action !== 'channel') await row.openAmount(1)
+      // A retained child cannot write or dismiss a fresh editor, even on
+      // the same socket after a disconnect and reopen.
+      write()
+      panel.querySelector('.link-toggle').click()
+      await row.updateComplete
+      return [closed, stopped, root.querySelector('[aria-expanded=true]')?.dataset.bit]
+    }, action)
+    assert.deepEqual(result, [true, true, action === 'channel' ? '2' : '1'], action)
+    assert.deepEqual(await p.heard(), [], action)
+  }
+
+  // Creating a mapping by editing its amount is intentional. Other sockets
+  // can change independently while this number field is open.
+  const p = await mount(page, 'parameter-routes', { ...props, mask: 2 }, 250)
+  await p.host.locator('[data-bit="1"]').press('ArrowDown')
+  await p.host.locator('route-amount button').click()
+  const field = p.host.getByLabel('Amount %', { exact: true })
+  await field.fill('25')
+  await p.set({ mask: 0 })
+  await field.press('Enter')
+  await p.set({ mask: 1, amounts: { 1: .25 } })
+  await p.host.getByLabel('Min endpoint').press('End')
+  assert.deepEqual(await p.heard(), [
+    ['route-amount', { key: 'flow', bit: 1, amount: .25 }],
+    ['route-amount', { key: 'flow', bit: 1, amount: .25, range: { ...range, min: 24 } }],
+  ])
 }
 
 async function checkMover(page) {

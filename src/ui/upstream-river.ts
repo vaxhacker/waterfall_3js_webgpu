@@ -58,7 +58,7 @@ export class UpstreamRiver extends SettingsPanel {
       aria-hidden="true"></i>${value ? html` <b>${value}</b>` : nothing}</button>`
   }
   private exact(key: Parameter, label: string, s: Settings) {
-    return html`<precise-value .param=${key} .value=${this.settings[key]} .text=${text(this.settings, key)} .label=${label}
+    return html`<precise-value .scene=${this.sliderVisit} .param=${key} .value=${this.settings[key]} .text=${text(this.settings, key)} .label=${label}
       title=${text(s, key) === text(this.settings, key) ? nothing : `Now ${text(s, key)}`}></precise-value>`
   }
   private formula(s: Settings, on: boolean) {

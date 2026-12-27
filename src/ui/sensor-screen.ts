@@ -1,4 +1,4 @@
-import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
+import { html, nothing, svg, type PropertyValues } from 'lit'
 import { sceneSensors, sensorIndex, isPictureLane, isTrigger, type SceneLane } from '../sim/scene-detectors'
 import { quietReason } from './sensor-layout'
 import { sensorMarks } from './sensor-marks'
@@ -6,6 +6,7 @@ import type { Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { emit } from './events'
 import { HeldSettings } from './held-value'
+import { ScenePart } from './scene-part'
 import { VisibleMeter } from './visible-meter'
 import { signalPercent as percent } from './signal-meter'
 import { foundation } from './foundation'
@@ -21,25 +22,29 @@ type Readout = { input: number; trigger: number; level: number; count: number; a
 /** Screen refresh is separate from the editable surface. Each sample is
  * a real detector reading before signed route depth. Never synthesize peaks
  * on a pause, when browsing Apps or when the source has no energy. */
-class SensorScreen extends LitElement {
+class SensorScreen extends ScenePart {
   static override properties = {
-    settings: { attribute: false }, chain: { attribute: false }, paused: { type: Boolean },
-    lane: { type: Number }, mask: { type: Number },
+    settings: { attribute: false }, base: { attribute: false }, chain: { attribute: false }, paused: { type: Boolean },
+    editor: { attribute: false }, lane: { type: Number }, mask: { type: Number },
   }
   static override styles = [...foundation, styles]
   declare settings: Settings
+  declare base?: Settings
   declare chain?: Sidechain
+  declare editor?: object
   declare paused: boolean
   declare lane: SceneLane
   declare mask: number
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, this.gestures)
   private readonly traces: Readout[][] = sceneSensors.map(() => [])
   private readonly motion = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly refresh = () => this.requestUpdate()
 
   constructor() {
     super()
-    new VisibleMeter(this, 80, () => !!this.chain && !this.paused, () => this.sample(), () => this.clear())
+    new VisibleMeter(this, 80, () => !!this.chain && !this.paused, () => this.sample(), () => {
+      if (!this.paused) this.clear()
+    })
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -50,7 +55,15 @@ class SensorScreen extends LitElement {
     super.disconnectedCallback()
   }
   private clear() {
-    if (!this.paused) for (const path of this.traces) path.length = 0
+    for (const path of this.traces) path.length = 0
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    // A standalone studio without a ControlScene follows its routing editor.
+    // A paused trace belongs to its original visit, just like the hand.
+    if (changed.has('scene') || changed.has('chain') || (!this.scene && changed.has('editor'))) {
+      this.gestures.retire()
+      this.clear()
+    }
   }
   private sample() {
     for (const [i, row] of this.traces.entries()) {
@@ -95,6 +108,7 @@ class SensorScreen extends LitElement {
     </button>`
   }
   private graph(trace: Readout[]) {
+    const saved = (this.base ?? this.settings).sceneThreshold
     const threshold = -this.held.value('sceneThreshold', this.settings.sceneThreshold)
     const data = (key: 'input' | 'level' | 'trigger') => this.motion.matches ? `M0 ${y(trace.at(-1)?.[key] ?? 0)}H355` : trace.map((d, i) =>
       (i ? 'L' : 'M') + (i + points - trace.length) * 5 + ' ' + y(d[key])).join('')
@@ -124,8 +138,12 @@ class SensorScreen extends LitElement {
       <input type="range" aria-label="Graph trigger threshold" min="-72" max="0" step=".1"
         aria-valuetext=${`${-threshold} dB`} .value=${String(-threshold)}
         data-tip="Drag the dashed line to set the trigger threshold for every scene sensor. Lower it to catch weaker hits."
-        @pointerdown=${(e: PointerEvent) => this.held.press(e, 'sceneThreshold', -threshold)}
-        @keydown=${(e: KeyboardEvent) => this.held.key(e, 'sceneThreshold', -threshold)}
+        @pointerdown=${(e: PointerEvent) => this.held.press(e, 'sceneThreshold', saved)}
+        @keydown=${(e: KeyboardEvent) => {
+          if (!this.held.key(e, 'sceneThreshold', saved)) return
+          const input = e.currentTarget as HTMLInputElement
+          input.valueAsNumber = this.held.value('sceneThreshold', saved)
+        }}
         @input=${(e: Event) => {
           const sceneThreshold = (e.currentTarget as HTMLInputElement).valueAsNumber
           this.held.move('sceneThreshold', sceneThreshold)

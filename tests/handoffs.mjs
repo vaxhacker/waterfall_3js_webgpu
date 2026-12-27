@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert'
+import { checkOctopusHandoff } from './octopus-handoff.mjs'
 
 const settle = app => app.evaluate(el => el.updateComplete)
 
@@ -144,6 +145,22 @@ async function checkInterruptedTyping(app, page) {
   await settle(app)
 }
 
+async function checkSearchCut(app, page) {
+  await app.evaluate(el => el.openInstrument('octopus'))
+  try {
+    const panel = app.locator('octopus-studio')
+    await panel.getByRole('button', { name: 'Change input' }).click()
+    const field = await panel.locator('.source input[type=search]').elementHandle()
+    await app.evaluate((el, input) => input.addEventListener('input', () => el.stepScene(1), { once: true }), field)
+    await page.keyboard.type('mh')
+    await settle(app)
+    assert.equal(await field.evaluate(el => el.isConnected), false)
+    assert.equal(await app.evaluate(el => el.hiddenUI), false, 'the next character in a search cannot hide the entire UI')
+  } finally {
+    await app.evaluate(el => el.toggleStudio('octopus'))
+  }
+}
+
 /** A newline leaves the user typing, even when a scene change replaces the note. */
 async function checkNoteCut(app, page) {
   await app.evaluate(el => el.openInstrument('ditto'))
@@ -184,6 +201,17 @@ async function checkFaderCut(app, page) {
       await page.mouse.move(x + width * .7, y + height * .5)
       await page.mouse.down()
       assert.ok(await input.evaluate(el => el.matches(':focus')), key)
+      if (id === 'falls') {
+        const bounds = await app.evaluate(async el => {
+          const lamp = el.shadowRoot.querySelector('manual-indicator')
+          await lamp.updateComplete
+          const status = lamp.shadowRoot.querySelector('output').getBoundingClientRect()
+          const chooser = el.shadowRoot.querySelector('header.top .chooser').getBoundingClientRect()
+          return { height: status.height, bottom: status.bottom, top: chooser.top }
+        })
+        assert.ok(bounds.height > 0 && bounds.bottom <= bounds.top,
+          'keep the scene chooser available during a manual hold ' + JSON.stringify(bounds))
+      }
       const before = await app.evaluate(el => el.index)
       await page.keyboard.press(']')
       await settle(app)
@@ -399,6 +427,8 @@ async function checkParkedLevels(app) {
         await el.updateComplete
         const mixer = el.shadowRoot.querySelector('studio-window#mixer sound-mixer')
         await mixer.updateComplete
+        // Reopening a silent mixer starts with only active strips.
+        await mixer.show('Falls')
         const strip = mixer.shadowRoot.querySelector('.console mix-strip[track="Falls"]')
         await strip.updateComplete
         if (strip.base !== settings || strip.scene !== el.inputScene.token) throw Error('The mixer missed the loaded scene')
@@ -415,8 +445,18 @@ async function checkParkedLevels(app) {
       }
       const loud = { ...original, audioRoar: 53, audioSpray: 29, audioDrops: 31 }
       const quiet = { ...loud, ...power(await set(loud, true), false) }
-      const same = power(await set(quiet), true)
-      const other = power(await set({ ...quiet }, true), true)
+      await set(quiet)
+      el.toggleMixer()
+      await el.updateComplete
+      if (el.shadowRoot.querySelector('studio-window#mixer')) throw Error('Mixer did not close')
+      // No connected strip or source editor can carry these values.
+      const moved = { ...quiet, mist: quiet.mist === 29 ? 31 : 29 }
+      el.lab.settings = moved
+      el.requestUpdate()
+      await el.updateComplete
+      el.toggleMixer()
+      const same = power(await set(moved), true)
+      const other = power(await set(moved, true), true)
       // The source inside the rack must share its token with the standalone editor.
       const mixer = el.shadowRoot.querySelector('studio-window#mixer sound-mixer')
       await mixer.show('Metal', 'Source')
@@ -427,20 +467,191 @@ async function checkParkedLevels(app) {
       const metal = view.shadowRoot.querySelector('metal-studio')
       await metal.updateComplete
       const picker = metal.shadowRoot.querySelector('preset-picker')
-      return [same.audioSpray, other.audioSpray ?? 0, !!picker.scene && picker.scene === mixer.scene]
+      return [same.audioRoar, same.audioSpray, same.audioDrops, other.audioSpray ?? 0, other.audioDrops ?? 0,
+        !!picker.scene && picker.scene === mixer.scene]
     } finally {
       el.lab.settings = original
       el.inputScene = owner
-      el.toggleMixer()
+      if (el.mixerOpen) el.toggleMixer()
       el.requestUpdate()
       await el.updateComplete
     }
   })
-  assert.deepEqual(result, [29, 0, true], 'parked secondary sources belong to one loaded scene')
+  assert.deepEqual(result, [53, 29, 31, 0, 0, true], 'parked secondary sources belong to one loaded scene')
+}
+
+/** Only a new loaded visit invalidates an otherwise matching local Undo. */
+async function checkVisualUndo(app) {
+  for (const [id, tag, control, label] of [
+    ['skybox', 'skybox-studio', 'skyYaw', 'Undo sky edit'],
+    ['hall', 'hall-studio', 'hallBays', 'Undo gallery edit'],
+  ]) {
+    const result = await app.evaluate(async (el, { id, tag, control, label }) => {
+      const original = el.lab.settings, owner = el.inputScene
+      await el.openInstrument(id)
+      try {
+        const load = async (value, fresh = false) => {
+          if (fresh) el.inputScene = {}
+          el.lab.settings = { ...original, [control]: value }
+          el.requestUpdate()
+          await el.updateComplete
+          const view = el.shadowRoot.querySelector('#' + id + ' instrument-view')
+          await view.updateComplete
+          const panel = view.shadowRoot.querySelector(tag)
+          await panel.updateComplete
+          if (!panel.scene || panel.scene !== el.inputScene.token) throw Error(id + ' missed the loaded visit')
+          return panel
+        }
+        const panel = await load(3, true)
+        const button = panel.shadowRoot.querySelector('button[aria-label="' + label + '"]')
+        const send = panel.shadowRoot.querySelector('preset-picker')
+        panel.addEventListener('tune', e => e.stopPropagation(), { once: true })
+        send.dispatchEvent(new CustomEvent('tune', { detail: { [control]: 6 }, bubbles: true, composed: true }))
+        await load(6)
+        const enabled = !button.disabled
+        const next = await load(6, true)
+        return [enabled, next === panel, button.disabled]
+      } finally {
+        el.lab.settings = original
+        el.inputScene = owner
+        el.toggleStudio(id)
+        el.requestUpdate()
+        await el.updateComplete
+      }
+    }, { id, tag, control, label })
+    assert.deepEqual(result, [true, true, true], id + ' scopes Undo by visit even at identical values')
+  }
+}
+
+async function checkManualIndicator(page) {
+  const result = await page.evaluate(async () => {
+    const lamp = document.createElement('manual-indicator')
+    const slider = Object.assign(document.createElement('flow-slider'), { param: 'mist', mask: 0, value: 20, scene: {} })
+    const changes = []
+    slider.addEventListener('hold-setting', e => lamp.track(e.detail))
+    slider.addEventListener('tune', e => changes.push(e.detail))
+    document.body.append(slider, lamp)
+    try {
+      await slider.updateComplete
+      const input = slider.shadowRoot.querySelector('input[type=range]')
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+      window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift' }))
+      await lamp.updateComplete
+      const lit = lamp.shadowRoot.textContent.includes('Manual hold') && input.hasAttribute('data-manual-hold')
+      slider.scene = {}
+      await slider.updateComplete
+      await lamp.updateComplete
+      const retired = !lamp.shadowRoot.textContent.includes('Manual hold') && !input.hasAttribute('data-manual-hold')
+      const exact = slider.shadowRoot.querySelector('precise-value')
+      await exact.edit()
+      const draft = exact.shadowRoot.querySelector('input')
+      await lamp.updateComplete
+      const typing = lamp.shadowRoot.textContent.includes('Manual hold') && draft.hasAttribute('data-manual-hold') &&
+        getComputedStyle(draft).boxShadow !== 'none'
+      draft.value = '82'
+      slider.scene = {}
+      await slider.updateComplete
+      await exact.updateComplete
+      draft.dispatchEvent(new FocusEvent('blur'))
+      await lamp.updateComplete
+      const closed = !lamp.shadowRoot.textContent.includes('Manual hold') && !draft.hasAttribute('data-manual-hold')
+      return { lit, retired, typing, closed, editing: exact.editing, changes }
+    } finally {
+      slider.remove()
+      lamp.remove()
+    }
+  })
+  assert.deepEqual(result, { lit: true, retired: true, typing: true, closed: true, editing: false, changes: [] })
+}
+
+async function checkExactDraft(app) {
+  const result = await app.evaluate(async el => {
+    const row = document.createElement('div'), guide = document.createElement('button')
+    guide.textContent = 'Guide'
+    // A standalone number without an explicit scene follows the nearest editor.
+    const visits = new el.controlScene.constructor(row), first = {}
+    visits.load(first)
+    const field = Object.assign(document.createElement('precise-value'), { param: 'mist', label: 'Mist', value: 20, text: '20%', live: '80%' })
+    const holds = [], changes = [], signals = []
+    row.addEventListener('hold-setting', ({ detail: { key, hold } }) => {
+      holds.push([key, hold.value ?? null])
+      if (hold.signal) signals.push(hold.signal)
+    })
+    row.addEventListener('tune', e => {
+      changes.push(e.detail)
+      // A consumer can synchronously move focus in response to Enter.
+      if (changes.length === 1) guide.focus()
+    })
+    row.append(field, guide)
+    document.body.append(row)
+    const open = async () => {
+      await field.edit()
+      return field.shadowRoot.querySelector('input')
+    }
+    const press = (input, key, options) => input.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true, ...options }))
+    try {
+      const old = await open()
+      const start = [field.scene === first, old.value]
+      old.value = '73'
+      visits.load({})
+      await field.updateComplete
+      const current = await open()
+      current.value = '37'
+      field.live = '45%'
+      await field.updateComplete
+      old.dispatchEvent(new FocusEvent('blur'))
+      press(old, 'Enter')
+      press(old, 'Escape')
+      const fresh = current !== old && current.value === '37' && field.editing && !signals.at(-1).aborted
+      current.dispatchEvent(new CompositionEvent('compositionstart'))
+      const composing = press(current, 'Enter') && press(current, 'Escape', { isComposing: true }) && field.editing
+      current.dispatchEvent(new CompositionEvent('compositionend'))
+      current.value = '999'
+      press(current, 'Enter')
+      const invalid = field.shadowRoot.activeElement === current && current.validity.customError && current.hasAttribute('data-manual-hold')
+      current.value = '38'
+      current.dispatchEvent(new Event('input'))
+      press(current, 'Enter')
+      await field.updateComplete
+      const followed = document.activeElement === guide
+      const blur = await open()
+      blur.value = '42'
+      guide.focus()
+      await field.updateComplete
+      const left = document.activeElement === guide
+      const cancel = await open()
+      cancel.value = '81'
+      press(cancel, 'Escape')
+      await field.updateComplete
+      const hidden = await open()
+      hidden.value = '82'
+      row.inert = true
+      hidden.dispatchEvent(new FocusEvent('blur'))
+      await field.updateComplete
+      row.inert = false
+      const swapped = await open()
+      swapped.value = '83'
+      field.param = 'wind'
+      await field.updateComplete
+      field.value = 1
+      const detached = await open()
+      detached.value = '2'
+      field.remove()
+      detached.dispatchEvent(new FocusEvent('blur'))
+      return { start, fresh, composing, invalid, followed, left, changes, holds, released: signals.every(signal => signal.aborted) }
+    } finally { row.remove() }
+  })
+  const mist = [['mist', 20], ['mist', null]]
+  assert.deepEqual(result, { start: [true, '20'], fresh: true, composing: true, invalid: true, followed: true, left: true,
+    changes: [{ mist: 38 }, { mist: 42 }], holds: [...mist, ...mist, ...mist, ...mist, ...mist, ...mist, ['wind', 1]], released: true })
 }
 
 export async function checkHandoffs(app, page) {
+  await checkManualIndicator(page)
+  await checkExactDraft(app)
+  await checkOctopusHandoff(app, page)
   await checkParkedLevels(app)
+  await checkVisualUndo(app)
   await checkCoveredWindows(app)
   await checkCoveredLaunch(app)
   await checkWorksSettings(app)
@@ -457,7 +668,9 @@ export async function checkHandoffs(app, page) {
     await checkInterruptedTyping(app, page)
     await checkFaderCut(app, page)
     await checkNoteCut(app, page)
+    await checkSearchCut(app, page)
     await checkPadCut(app, page)
+    await (await import('./color-browser.mjs')).checkColorRequesters(app, page)
     await checkSwitchMemory(app)
   } finally {
     await app.evaluate(el => window.removeEventListener('keydown', el.key))

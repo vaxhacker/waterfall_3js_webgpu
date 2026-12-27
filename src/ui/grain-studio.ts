@@ -1,11 +1,10 @@
 import { appBanks } from './app-banks'
-import { html } from 'lit'
+import { channelStatus } from './channel-status'
+import { html, type PropertyValues } from 'lit'
 import { grainFigures } from '../sim/grain-score'
 import { grainStudies } from '../sim/grain-studies'
-import { busAudible } from '../sim/mixer'
 import { addChainRoutes, suggestedRoutes } from '../sim/sidechain-presets'
-import type { FallsAudio } from '../sim/sound'
-import { emit } from './events'
+import { RackConnection } from './rack-audio'
 import { InstrumentPanel } from './instrument-panel'
 import './grain-display'
 import styles from './styles/grain-studio.css'
@@ -24,23 +23,19 @@ export class GrainStudio extends InstrumentPanel {
   static override properties = { pressed: { state: true } }
   static override styles = [...super.styles, styles]
   declare private pressed: number | undefined
-  private audio?: FallsAudio
+  private readonly port = new RackConnection(this)
+  private get audio() { return this.port.current }
   private release: (() => void) | undefined
   private tap = 0
   private owner: string | number | undefined
 
   override connectedCallback() {
     super.connectedCallback()
-    emit(this, 'get-audio', (audio: FallsAudio) => {
-      this.audio = audio
-      this.requestUpdate()
-    })
     window.addEventListener('blur', this.stop)
     document.addEventListener('visibilitychange', this.stop)
   }
   override disconnectedCallback() {
     this.stop()
-    delete this.audio
     window.removeEventListener('blur', this.stop)
     document.removeEventListener('visibilitychange', this.stop)
     super.disconnectedCallback()
@@ -48,8 +43,8 @@ export class GrainStudio extends InstrumentPanel {
   private get playable() {
     return this.running && this.settings.audioGrains > 0 && !!this.audio?.holdGrain
   }
-  protected override willUpdate() {
-    if (!this.playable) this.stop()
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('scene') || !this.playable) this.stop()
   }
   private stop = () => {
     clearTimeout(this.tap)
@@ -111,17 +106,11 @@ export class GrainStudio extends InstrumentPanel {
 
   private get status() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioGrains) return 'Raise Grain level'
-    if (!this.outputs.destination) return this.outputs.muteReason()
-    if (!busAudible(s, 'Grains')) return s.audioMixGrainsMute >= 0.5 ? 'Grains muted' : 'Another strip soloed'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'
-    if (s.audioMixGrainsDry <= -60) return 'Dry off · check sends'
-    return ''
+    return channelStatus(s, this.running, 'Grains', s.audioGrains ? '' : 'Raise Grain level', undefined, this.outputs)
   }
 
   private freeze() {
-    const on = this.settings.audioGrainFreeze >= 0.5
+    const on = this.own.audioGrainFreeze >= 0.5
     const tip = 'Hold the live Falls buffer. Switch off to record again. With Live waterfall at zero, turning this on arms the next capture.'
     return html`<div class="freeze">
       <button type="button" role="switch" aria-checked=${on} aria-label="Freeze capture"
@@ -141,7 +130,7 @@ export class GrainStudio extends InstrumentPanel {
         const tip = `${name} · ${links.description} Existing sidechains stay connected.`
         const free = suggestedRoutes(s, links).length
         return html`<button type="button" class="link" aria-description=${tip} data-tip=${tip}
-          ?disabled=${!free} @click=${() => this.tune(addChainRoutes(this.settings, links))}>
+          ?disabled=${!free} @click=${() => this.tune(addChainRoutes(this.own, links))}>
           ${links.title}
         </button>`
       })}
@@ -155,12 +144,12 @@ export class GrainStudio extends InstrumentPanel {
       <header>
         <h2 aria-label="Grains">${plate}</h2>
         <span class="scope">Sets Grains, Falls, recording level, tempo, root and effects.</span>
-        <preset-picker instant compact subject="Live waterfall studies" .settings=${s} .bank=${appBanks.grains}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Live waterfall studies" .settings=${this.own} .bank=${appBanks.grains}></preset-picker>
       </header>
       <div class="monitor">
         ${this.dial('audioGrains', 'Grain level')}
         ${this.dial('audioGrainLive', 'Live waterfall')}
-        <grain-display .score=${s} .authored=${this.own.audioPlayhead} .running=${this.running} .status=${this.status}
+        <grain-display .scene=${this.scene} .score=${s} .authored=${this.own.audioPlayhead} .running=${this.running} .status=${this.status}
           .reader=${this.audio?.grainMeter} .levels=${this.audio?.meterLevels}></grain-display>
       </div>
       <div class="banks">

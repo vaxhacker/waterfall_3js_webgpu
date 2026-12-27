@@ -7,6 +7,7 @@ import { LIP } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { HeldSettings } from './held-value'
+import { SceneGesture } from './scene-gesture'
 import { fallProfile, probeAt, resistanceCurve } from './pour-analysis'
 import { color } from './pour-light'
 import { pourModel, releaseChanged, type PourModel } from './pour-model'
@@ -47,14 +48,16 @@ function plot(s: Settings) {
 export class PourResponse extends LitElement {
   static override properties = {
     source: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean },
-    drop: { state: true },
+    authored: { attribute: false }, scene: { attribute: false }, drop: { state: true },
   }
   static override styles = [styles]
   declare source: Settings
+  declare authored?: Settings
+  declare scene?: object | undefined
   declare readTime?: () => number
   declare running?: boolean
   declare private drop: number
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, new SceneGesture(this))
   private graph!: ReturnType<typeof plot>
   private sample!: PourModel
   private profile!: ReturnType<typeof fallProfile>
@@ -133,7 +136,10 @@ export class PourResponse extends LitElement {
     this.motion.setAttribute('d', d)
   }
 
-  private response(share: number) {
+  private response(value: number) {
+    // The marker and the curve describe the same live mixture. The range
+    // edits the saved B setting even when the marker is moving.
+    const share = this.source.liquidMix
     const y = this.graph.logHeight(this.sample.s.viscosity)
     return html`<section class="response" aria-label="Viscosity response">
       <h3>Viscosity <b>mPa·s · log</b></h3>
@@ -145,9 +151,9 @@ export class PourResponse extends LitElement {
         </svg>
         <i class="marker" style=${`left:${share}%;top:${y}%`}></i>
         <input type="range" min="0" max="100" step="0.1" aria-label="B setting on viscosity curve"
-          .value=${live(String(share))} aria-valuetext=${share.toFixed(1) + '% before bias'}
-          aria-description=${chartHint} @pointerdown=${(event: PointerEvent) => this.held.press(event, 'liquidMix', share)}
-          @keydown=${(event: KeyboardEvent) => this.held.key(event, 'liquidMix', share)}
+          .value=${live(String(value))} aria-valuetext=${value.toFixed(1) + '% before bias'}
+          aria-description=${chartHint} @pointerdown=${(event: PointerEvent) => this.held.press(event, 'liquidMix', value)}
+          @keydown=${(event: KeyboardEvent) => this.held.key(event, 'liquidMix', value)}
           @input=${(event: Event) => {
             const liquidMix = (event.currentTarget as HTMLInputElement).valueAsNumber
             this.held.move('liquidMix', liquidMix)
@@ -199,8 +205,8 @@ export class PourResponse extends LitElement {
     </section>`
   }
   protected override render() {
-    const share = this.held.value('liquidMix', this.source.liquidMix)
-    return html`${guard([this.source, this.graph, this.sample.s.viscosity, share], () => this.response(share))}${this.waterfall()}`
+    const value = this.held.value('liquidMix', (this.authored ?? this.source).liquidMix)
+    return html`${guard([this.source, this.graph, this.sample.s.viscosity, value], () => this.response(value))}${this.waterfall()}`
   }
 }
 customElements.define('pour-response', PourResponse)

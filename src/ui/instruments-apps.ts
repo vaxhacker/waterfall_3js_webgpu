@@ -78,7 +78,7 @@ export const instrumentApps = [
     bus: 'Rainmaker',
     voice: 'Rainmaker',
     keys: Object.keys(rainmaker.controls),
-    needs: ['scene'],
+    needs: [],
     words: 'rainstick beads rattle shaker music',
     glyph: 'M15 2 2 15l7 7L22 9zM5 12l7 7M12 5l7 7m-7-1h.1m1.9 3h.1m-5-1h.1',
     tags: ['audio', 'percussion', 'rain'],

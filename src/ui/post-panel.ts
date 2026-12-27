@@ -1,5 +1,4 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { guard } from 'lit/directives/guard.js'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { controls, type Settings, type Parameter } from '../sim/settings'
 import { demoKeys, demoPower, juliaKeys, juliaPower } from '../sim/post-programs'
@@ -74,7 +73,7 @@ export abstract class PostPanel extends InstrumentPanel {
     </div>`
   }
   protected screen(reading: string) {
-    return html`<post-display .base=${this.settings} .source=${this.source}
+    return html`<post-display .scene=${this.sliderVisit} .base=${this.settings} .source=${this.source}
       .running=${this.running} .readTime=${this.readTime} .watchVideo=${this.watchVideo}>
       <output aria-live="off">${reading}</output>
     </post-display>`
@@ -86,7 +85,7 @@ export abstract class PostPanel extends InstrumentPanel {
     return html`<output aria-live="off">Live ${displayValue(key, Number(value.toFixed(digits)))}</output>`
   }
   protected group(name: string, keys: readonly Parameter[]) {
-    return guard([name, this.settings, this.pins, ...keys, ...keys.map(key => this.source[key])], () =>
+    return this.guardControls([name, ...keys, ...keys.map(key => this.source[key])], () =>
       html`<section aria-label=${name}>
         <h3>${name}</h3>
         <div class="knobs" style=${'--columns:' + keys.length}>

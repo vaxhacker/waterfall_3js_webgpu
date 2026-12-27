@@ -75,7 +75,7 @@ header {
   margin-inline-end: 6px;
   background: #8a7f77;
 }
-.status[data-on]::before {
+.status[data-ready]::before {
   background: var(--aqua);
   box-shadow: 0 0 9px var(--aqua);
 }

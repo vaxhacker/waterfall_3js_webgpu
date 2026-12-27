@@ -6,16 +6,17 @@ import { iceAge } from '../sim/ice-cone'
 import { riverFlow } from '../sim/discharge'
 import { worksFrame } from '../sim/headworks'
 import { worksRunning } from '../sim/headworks-design'
-import { shareOf } from '../sim/liquid-mix'
+import { blendVolume, fraction, shareOf } from '../sim/liquid-mix'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { HeldSettings } from './held-value'
+import { SceneGesture } from './scene-gesture'
 import { color } from './pour-light'
 import labStyles from './styles/pour-beaker.css'
 import { mapleGrade, pourModel, releaseChanged, shareSetting, type PourModel } from './pour-model'
 import { PourPainter } from './pour-painter'
 import { VisibleMeter } from './visible-meter'
-import { liquidKeys, walkerKeys } from './liquid-programs'
+import { liquidGate, liquidKeys, walkerKeys } from './liquid-programs'
 import styles from './styles/pour-scope.css'
 
 const pourFields = [
@@ -61,6 +62,7 @@ export class PourScope extends LitElement {
   static override properties = {
     source: { attribute: false },
     authored: { attribute: false },
+    scene: { attribute: false },
     readTime: { attribute: false },
     running: { type: Boolean },
     walker: { type: Boolean },
@@ -69,9 +71,11 @@ export class PourScope extends LitElement {
   static override styles = [styles, labStyles]
   declare source: Settings
   declare authored?: Settings
+  declare scene?: object | undefined
   declare private axis: 'share' | 'marbling' | undefined
   private grab?: { id: number; x: number; y: number; share: number; pattern: number; held: boolean }
-  private readonly held = new HeldSettings(this)
+  private readonly gestures = new SceneGesture(this)
+  private readonly held = new HeldSettings(this, this.gestures)
   declare readTime?: () => number
   declare running?: boolean
   declare walker?: boolean
@@ -105,8 +109,11 @@ export class PourScope extends LitElement {
   private get flows() {
     return this.model.section.unitFlow > 0 && this.model.s.freeze < 100
   }
+  private get base() {
+    return this.authored ?? this.source
+  }
   private get blended() {
-    return this.model.distinct
+    return !liquidGate('mixPattern', this.base)
   }
   private readonly changed = () => {
     this.dirty = true
@@ -179,70 +186,81 @@ export class PourScope extends LitElement {
   // Choose the dominant axis once per gesture. A grab keeps its offset
   // so a fingertip can catch the handle without a value jump.
   private take(e: PointerEvent) {
-    if (!e.isPrimary || e.button !== 0 || this.grab) return
+    if (!e.isPrimary || e.button !== 0 || e.ctrlKey || this.grab) return
     e.preventDefault()
     const input = e.currentTarget as HTMLInputElement
-    input.focus({ preventScroll: true })
-    input.setPointerCapture(e.pointerId)
     const box = input.getBoundingClientRect()
-    const share = this.model.w
+    if (box.width <= 40 || box.height <= 40) return
+    input.focus({ preventScroll: true })
+    this.gestures.capture(e, () => this.release(e))
+    const share = fraction(this.base)
     const held = Math.abs(e.clientX - box.left - 20 - share * (box.width - 40)) < 23
     this.grab = { id: e.pointerId, x: e.clientX, y: e.clientY, share,
-      pattern: (this.authored ?? this.source).mixPattern, held }
+      pattern: this.base.mixPattern, held }
   }
   private move(e: PointerEvent) {
     const grab = this.grab
     if (!grab || grab.id !== e.pointerId) return
     const dx = e.clientX - grab.x, dy = e.clientY - grab.y
     if (!this.axis && Math.max(Math.abs(dx), Math.abs(dy)) < 3) return
+    const box = (e.currentTarget as HTMLInputElement).getBoundingClientRect()
+    if (box.width <= 40 || box.height <= 40) return
     this.axis ??= Math.abs(dx) >= Math.abs(dy) ? 'share' : 'marbling'
     if (this.axis === 'marbling' && !this.blended) return
-    const box = (e.currentTarget as HTMLInputElement).getBoundingClientRect()
-    if (this.axis === 'marbling') this.pattern(grab.pattern - dy / Math.max(1, box.height - 40))
+    // Capture belongs to the visit from pointerdown. Only the axis that
+    // won the drag takes priority over its own automation.
+    const key = this.axis === 'share' ? 'liquidMix' : 'mixPattern'
+    if (!this.held.owns(key, e.pointerId) && !this.held.press(e, key, this.base[key])) return
+    if (this.axis === 'marbling') this.pattern(grab.pattern - dy / (box.height - 40))
     else this.share(grab.held ? grab.share + dx / (box.width - 40) : (e.clientX - box.left - 20) / (box.width - 40))
   }
   private drop(e: PointerEvent) {
     if (!this.grab || e.pointerId !== this.grab.id) return
     if (!this.axis && !this.grab.held) {
       const box = (e.currentTarget as HTMLInputElement).getBoundingClientRect()
-      this.share((e.clientX - box.left - 20) / (box.width - 40))
+      if (box.width > 40) this.share((e.clientX - box.left - 20) / (box.width - 40))
     }
-    this.release()
+    this.release(e)
   }
-  private release() {
+  private release(e?: PointerEvent) {
+    if (e && this.grab?.id !== e.pointerId) return
     delete this.grab
     this.axis = undefined
   }
   private share(w: number) {
-    const liquidMix = shareSetting(w, this.source.mixBias)
-    if (liquidMix !== (this.authored ?? this.source).liquidMix) emit(this, 'tune', { liquidMix })
+    this.write('liquidMix', shareSetting(w, this.base.mixBias))
   }
   private pattern(p: number) {
-    if (!this.blended) return
-    const mixPattern = Math.max(0, Math.min(100, Math.round(100 * p))) / 100
-    if (mixPattern !== (this.authored ?? this.source).mixPattern) emit(this, 'tune', { mixPattern })
+    this.write('mixPattern', Math.max(0, Math.min(100, Math.round(100 * p))) / 100)
+  }
+  private write(key: 'liquidMix' | 'mixPattern', value: number) {
+    this.held.move(key, value)
+    if (value !== this.base[key]) emit(this, 'tune', { [key]: value })
   }
   // At ±4 stops a single screen step can round back to the same raw
   // setting. Give the arrow keys the smallest representable authoring step.
   private stepMix(e: KeyboardEvent) {
+    const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
+    const key = e.shiftKey && vertical ? 'mixPattern' : 'liquidMix'
+    if (this.grab || (key === 'mixPattern' && !this.blended)) {
+      if (/^(Arrow|Page|Home$|End$)/.test(e.key)) e.preventDefault()
+      return
+    }
+    if (!this.held.key(e, key, this.base[key])) return
+    if (e.key === 'PageUp' || e.key === 'PageDown') return
+    e.preventDefault()
+    e.stopPropagation()
     if (e.key === 'Home' || e.key === 'End') {
-      e.preventDefault()
-      e.stopPropagation()
       this.share(e.key === 'End' ? 1 : 0)
       return
     }
-    const step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1
-      : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0
-    if (!step) return
-    e.preventDefault()
-    e.stopPropagation()
-    const base = this.authored ?? this.source
-    if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-      this.pattern(base.mixPattern + step * .01)
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1
+    if (key === 'mixPattern') {
+      this.pattern(this.base.mixPattern + step * .01)
       return
     }
-    const raw = Math.round(base.liquidMix * 10) + step
-    emit(this, 'tune', { liquidMix: Math.max(0, Math.min(1000, raw)) / 10 })
+    const raw = Math.round(this.base.liquidMix * 10) + step
+    this.write('liquidMix', Math.max(0, Math.min(1000, raw)) / 10)
   }
 
   private mix(e: Event) {
@@ -256,12 +274,12 @@ export class PourScope extends LitElement {
   private strands(e: Event) {
     const syrupWidth = (e.currentTarget as HTMLInputElement).valueAsNumber
     this.held.move('syrupWidth', syrupWidth)
-    if (syrupWidth !== (this.authored ?? this.source).syrupWidth) emit(this, 'tune', { syrupWidth })
+    if (syrupWidth !== this.base.syrupWidth) emit(this, 'tune', { syrupWidth })
   }
 
   private dose(letter: 'C' | 'D') {
     const key = `mixDose${letter}` as const
-    const value = this.held.value(key, this.source[key])
+    const value = this.held.value(key, this.base[key])
     const tint = color(letter === 'C' ? this.model.c : this.model.d, 1.7)
     const hint = `Drag up to add ${this.source[`liquid${letter}`]} from inlet ${letter}. The base stays at 100 mL.`
     return html`<label class=${'dose ' + letter} data-tip=${hint} style=${`--level:${value / 2}%;--fluid:${tint}`}>
@@ -275,7 +293,7 @@ export class PourScope extends LitElement {
           @input=${(event: Event) => {
             const next = (event.currentTarget as HTMLInputElement).valueAsNumber
             this.held.move(key, next)
-            if (next !== (this.authored ?? this.source)[key]) emit(this, 'tune', { [key]: next })
+            if (next !== this.base[key]) emit(this, 'tune', { [key]: next })
           }}>
       </span>
       <b>${Number(value.toFixed(1))}</b><span>mL</span>
@@ -284,9 +302,10 @@ export class PourScope extends LitElement {
 
   protected override render() {
     const { s, w, flight, sticky, radius, drag, reference, turns, maple, volume } = this.model
-    const ropes = this.held.value('syrupWidth', s.syrupWidth)
+    const ropes = this.held.value('syrupWidth', this.base.syrupWidth)
     const status = reference ? 'Maple sample' : !this.flows ? 'Still sample' : ''
-    const ratio = volume === 100 ? percent(w) : `${percent(w)} of the base, ${percent(this.model.shares[1])} of the batch`
+    const share = fraction(this.base), batch = blendVolume(this.base)
+    const ratio = batch === 100 ? percent(share) : `${percent(share)} of the base, ${percent(100 * share / batch)} of the batch`
     const syrup = maple > 0 ? mapleGrade(s.syrupTransmission) + ' maple'
       : shareOf(s, 'Molasses') ? (shareOf(s, 'Honey') ? 'Honey & molasses' : 'Molasses') : 'Honey'
     return html`<div class=${this.walker ? 'meter copper' : 'meter mix'}>
@@ -310,14 +329,14 @@ export class PourScope extends LitElement {
             @pointerdown=${(e: PointerEvent) => this.held.press(e, 'syrupWidth', ropes)} @keydown=${(e: KeyboardEvent) => this.held.key(e, 'syrupWidth', ropes)}
             @input=${this.strands}>` : html`
           <div aria-hidden="true" class="balance" data-axis=${this.axis ?? nothing} ?data-mixing=${this.blended}
-            style=${`--share:${w * 100}%;--pattern:${100 - 100 * s.mixPattern}%`}>
+            style=${`--share:${share * 100}%;--pattern:${100 - 100 * this.base.mixPattern}%`}>
             <i></i><span></span>
             <svg viewBox="0 0 40 40" fill="none" stroke-linejoin="round" stroke-linecap="round">
               <path class="x" d="M3 20L9 15M3 20L9 25M3 20H37M37 20L31 15M37 20L31 25"/>
               <path class="y" d="M20 3L15 9M20 3L25 9M20 3V37M20 37L15 31M20 37L25 31"/>
             </svg>
           </div>
-          <input type="range" min="0" max="1000" step="1" .value=${live(String(Math.round(w * 1000)))}
+          <input type="range" min="0" max="1000" step="1" .value=${live(String(Math.round(share * 1000)))}
             aria-label="Final B share" aria-valuetext=${ratio} aria-description=${directions}
             data-tip=${directions} @input=${this.mix} @keydown=${this.stepMix}
             @pointerdown=${this.take} @pointermove=${this.move} @pointerup=${this.drop}
@@ -329,7 +348,7 @@ export class PourScope extends LitElement {
         ${gauge(radius, ['0', '25', '50', '75', '100'])}
       </div>` : html`<div class="axes">
         <span>↔ B ${(w * 100).toFixed(1)} mL</span>
-        <span>↕ Marbling ${this.blended ? Math.round(s.mixPattern * 100) + '%' : 'off'}</span>
+        <span>↕ Marbling ${this.model.distinct ? Math.round(s.mixPattern * 100) + '%' : 'off'}</span>
       </div>`}
       <dl aria-live="off">${this.walker ? html`
         ${reading('Drag', drag.toFixed(2) + '×')}${reading('Flight', flight.toFixed(2) + ' s')}

@@ -170,10 +170,31 @@ async function checkPaint(host) {
   await page.mouse.move(x(1), y(20))
   await page.mouse.down()
   await page.mouse.move(x(8), y(118))
+  const lit = area.locator('.track[data-manual-hold]')
+  const moved = (await all()).filter((v, i) => v !== initial[i]).length
+  assert.ok(moved >= 7)
+  assert.equal(await lit.count(), moved)
   await page.mouse.up()
+  assert.equal(await lit.count(), 0)
   const line = await all()
   assert.ok(line[0] <= 22 && line[7] >= 115)
   assert.ok(line.slice(1).every((v, i) => v - line[i] >= 12 && v - line[i] <= 16), line)
+  await undo.click()
+  assert.deepEqual(await all(), initial)
+  // Simulate a coalesced swipe. Only pointerup delivers the last position.
+  await page.mouse.move(x(1), y(17))
+  await page.mouse.down()
+  await velocity(1).evaluate(input => {
+    const skip = e => e.stopImmediatePropagation()
+    input.addEventListener('pointermove', skip, true)
+    input.addEventListener('pointerup', () => input.removeEventListener('pointermove', skip, true), { once: true })
+  })
+  await page.mouse.move(x(5), y(67))
+  await page.mouse.up()
+  const fast = await all()
+  assert.ok(Math.abs(fast[4] - 67) <= 2 && fast[2] > fast[1] && fast[3] > fast[2], fast)
+  assert.deepEqual(fast.slice(5), initial.slice(5))
+  assert.equal(await lit.count(), 0)
   await undo.click()
   assert.deepEqual(await all(), initial)
   await page.mouse.move(x(6), y(3))
@@ -188,6 +209,137 @@ async function checkPaint(host) {
   await page.mouse.move(x(5), y(42))
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   await page.mouse.up()
+  assert.deepEqual(await all(), initial)
+  await page.mouse.move(x(2), y(13))
+  await page.mouse.down()
+  await page.mouse.move(x(5), y(42))
+  await host.evaluate(el => { el.scene = {} })
+  const afterCut = await all()
+  await page.mouse.move(x(8), y(110))
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.deepEqual(await all(), afterCut, 'neither stroke nor cancellation edits a new scene')
+  assert.ok(await undo.isDisabled())
+  const restore = () => host.evaluate((el, values) => {
+    const patch = Object.fromEntries(values.map((v, i) => ['audioBreakVelocity' + (i + 1), v]))
+    el.settings = { ...el.settings, ...patch }
+  }, initial)
+  await restore()
+  // A second editor replaces one painted beat and one untouched beat.
+  // A return pass through that column must leave the replacement alone.
+  for (const cancel of [true, false]) {
+    await page.mouse.move(x(2), y(10))
+    await page.mouse.down()
+    await page.mouse.move(x(5), y(35))
+    const painted = await all()
+    await velocity(2).evaluate(input => {
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+        input.dispatchEvent(new PointerEvent(type, { pointerId: 1234, bubbles: true, composed: true }))
+    })
+    await host.evaluate(el => {
+      el.settings = { ...el.settings, audioBreakVelocity3: 119, audioBreakVelocity8: 13 }
+    })
+    await page.mouse.move(x(2), y(70))
+    const continued = await all()
+    assert.notEqual(continued[1], painted[1])
+    assert.equal(continued[2], 119)
+    if (cancel) await page.keyboard.press('Escape')
+    await page.mouse.up()
+    if (!cancel) await undo.click()
+    const expected = [...initial]
+    expected[2] = 119
+    expected[7] = 13
+    assert.deepEqual(await all(), expected)
+    const rolled = await host.evaluate(el => Object.keys(el.writes.at(-1)))
+    assert.ok(rolled.includes('audioBreakVelocity2') && !rolled.includes('audioBreakVelocity3') &&
+      !rolled.includes('audioBreakVelocity8'))
+    assert.equal(await host.locator('break-velocity [data-manual-hold]').count(), 0)
+    await restore()
+  }
+
+  // Beat 2 drives an arm in a different editor. Keep a hand on that
+  // arm during a stroke. Escape and Undo restore the old pivot only.
+  await host.evaluate(el => {
+    el.originalKit = el.settings
+    const target = { key: 'mist', low: 0, home: 60, high: 100, at: 80, curve: 1 }
+    el.settings = { ...el.settings, audioBreakVelocity2: 100, mist: 60,
+      octopus: { source: 'audioBreakVelocity2', targets: [target] } }
+  })
+  for (const cancel of [true, false]) {
+    await host.evaluate(el => { el.held = new Map([['mist', { valueIn: () => 83 }]]) })
+    await page.mouse.move(x(2), y(30))
+    await page.mouse.down()
+    await page.mouse.move(x(5), y(35))
+    assert.notEqual(await host.evaluate(el => el.settings.octopus.targets[0].at), 80)
+    await host.evaluate(el => { el.held = undefined })
+    if (cancel) await page.keyboard.press('Escape')
+    await page.mouse.up()
+    if (!cancel) await undo.click()
+    assert.deepEqual(await host.evaluate(el => [el.settings.audioBreakVelocity2, el.settings.mist,
+      el.settings.octopus.targets[0].at, 'mist' in el.writes.at(-1)]), [100, 60, 80, false])
+  }
+  // A new arm edit conflicts with beat 2, but not with beat 5.
+  await page.mouse.move(x(2), y(31))
+  await page.mouse.down()
+  await page.mouse.move(x(5), y(35))
+  await page.mouse.up()
+  const drivenBeat = (await all())[1]
+  await host.evaluate(el => { el.settings = window.model.applyPatch(el.settings, { mist: 27 }) })
+  await undo.click()
+  assert.deepEqual(await host.evaluate(el => [el.settings.audioBreakVelocity2, el.settings.audioBreakVelocity5,
+    el.settings.mist, 'octopus' in el.writes.at(-1)]), [drivenBeat, initial[4], 27, false])
+  await host.evaluate(el => {
+    el.settings = el.originalKit
+    delete el.originalKit
+  })
+
+  // A pattern swap within the visit changes ownership even if the new
+  // pattern happens to have exactly the last values written by the hand.
+  const oldPattern = await host.evaluate(el => el.settings.audioBreakPattern)
+  await page.mouse.move(x(2), y(10))
+  await page.mouse.down()
+  await page.mouse.move(x(5), y(35))
+  const painted = await all()
+  const heldInput = await velocity(2).elementHandle()
+  await host.evaluate(el => { el.settings = { ...el.settings, audioBreakPattern: 0 } })
+  assert.ok(await heldInput.evaluate(input => input.isConnected && input.matches(':focus')))
+  assert.equal(await lit.count(), 0)
+  await heldInput.dispose()
+  await page.mouse.move(x(8), y(110))
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.deepEqual(await all(), painted)
+  assert.ok(await undo.isDisabled())
+  await host.evaluate((el, audioBreakPattern) => { el.settings = { ...el.settings, audioBreakPattern } }, oldPattern)
+  await restore()
+
+  await velocity(4).focus()
+  await page.keyboard.down('ArrowUp')
+  await host.evaluate(el => { el.scene = {} })
+  const stale = await velocity(4).evaluate(input => {
+    const repeat = new KeyboardEvent('keydown', { key: 'ArrowUp', repeat: true, cancelable: true, bubbles: true })
+    input.dispatchEvent(repeat)
+    return [repeat.defaultPrevented, input.hasAttribute('data-manual-hold')]
+  })
+  await page.keyboard.up('ArrowUp')
+  assert.deepEqual(stale, [true, false])
+  await velocity(4).evaluate(input => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', repeat: true, cancelable: true }))
+  })
+  assert.ok(await velocity(4).evaluate(input => input.matches(':focus')))
+  await restore()
+  const rejected = await velocity(4).evaluate(input => {
+    const bank = input.closest('.bank')
+    const press = ctrlKey => {
+      const event = new PointerEvent('pointerdown', { isPrimary: true, pointerId: 987, cancelable: true, ctrlKey })
+      input.dispatchEvent(event)
+      return event.defaultPrevented && !input.hasAttribute('data-manual-hold')
+    }
+    const menu = press(true)
+    bank.getBoundingClientRect = () => new DOMRect(0, 0, 100, 16)
+    try { return [menu, press(false)] } finally { delete bank.getBoundingClientRect }
+  })
+  assert.deepEqual(rejected, [true, true])
   assert.deepEqual(await all(), initial)
   const count = await host.evaluate(el => el.writes.length)
   await velocity(4).press('ArrowRight')
@@ -344,7 +496,7 @@ export async function checkBreakDevice(page, pictures = false) {
     el.signals = []
     el.addEventListener('tune', ({ detail }) => {
       el.writes.push(detail)
-      el.settings = applyPatch(el.settings, detail)
+      el.settings = applyPatch(el.settings, detail, el.held)
     })
     el.addEventListener('route-amount', ({ detail }) => {
       el.settings = { ...el.settings, ...window.model.editMapping(el.settings, detail) }

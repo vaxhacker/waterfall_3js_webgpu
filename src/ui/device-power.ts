@@ -1,8 +1,33 @@
-import type { Parameter } from '../sim/settings'
+import type { Parameter, Settings } from '../sim/settings'
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
 import { foundation } from './foundation'
 import styles from './styles/device-power.css'
+
+/** A bypass switch edits the saved setting. The live signal can be
+ * muted or dry for a moment without changing what the button will do.
+ * Only devices that restore a dry blend on power-up supply a mix key. */
+export function effectPower({ settings, field, mix, label, hint, onBypass }: {
+  settings: Settings
+  field: Parameter
+  mix?: Parameter | undefined
+  label: string
+  hint?: string | undefined
+  onBypass?: () => void
+}) {
+  const enabled = settings[field] < .5 && (!mix || settings[mix] > 0)
+  return html`<device-power ?data-on=${enabled} .field=${field} .label=${label} .hint=${hint} .enabled=${enabled}
+    @power-change=${(event: CustomEvent<boolean>) => {
+      event.stopPropagation()
+      const switcher = event.currentTarget as Element
+      if (!switcher.isConnected) return
+      const on = event.detail
+      if (!on) onBypass?.()
+      const patch: Partial<Settings> = { [field]: +!on }
+      if (on && mix && !settings[mix]) patch[mix] = 100
+      emit(switcher, 'tune', patch)
+    }}></device-power>`
+}
 
 /** Power always controls the signal at the named device. Selecting a strip
  * or opening an editor never turns a processor on. */

@@ -150,7 +150,9 @@ export class ResortStudio extends InstrumentPanel {
     const [name, , , step] = controls[key]
     const routed = !!this.settings.routes[key] || s[key] !== this.settings[key]
     const digits = String(step).split('.')[1]?.length ?? 0
-    const info = routed ? `Live ${displayValue(key, Number(s[key].toFixed(digits)))}` : constraint(key, s, p)
+    const reason = constraint(key, s, p)
+    const reading = routed ? `Live ${displayValue(key, Number(s[key].toFixed(digits)))}` : ''
+    const info = [reason, reading].filter(Boolean).join(' · ')
     return html`<div class=${knob ? 'knob' : 'fader'}>
       ${knob ? this.dial(key, name) : this.slider(key)}
       <output aria-live="off">${info}</output>

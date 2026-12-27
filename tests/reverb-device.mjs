@@ -186,7 +186,38 @@ export async function checkReverbDevice(page) {
     await toggle.click()
     assert.equal(await read('audioArea'), 99.9)
 
-    assert.equal(await host.evaluate((el) => el.signals.length), 2)
+    // The same rack stays mounted while its visit and live sample change.
+    await host.evaluate(el => {
+      el.banks = [{}, {}]
+      el.editVisit = el.banks[0]
+      el.authored = { ...el.settings, audioArea: 23, audioRoom: 4, audioReturnReverbBypass: 0 }
+      el.settings = { ...el.settings, audioArea: 42, audioReturnReverbBypass: 1 }
+    })
+    assert.equal(await room.inputValue(), '4')
+    assert.equal(await host.getByRole('switch', { name: 'Reverb', exact: true }).getAttribute('aria-checked'), 'true')
+    assert.match(await signal.innerText(), /Bypassed/)
+    await toggle.click()
+    assert.equal(await read('audioArea'), 0)
+    await host.evaluate(el => {
+      el.authored = undefined
+      el.editVisit = el.banks[1]
+      el.settings = { ...el.settings, audioReturnReverbBypass: 0 }
+    })
+    await toggle.click()
+    assert.equal(await read('audioArea'), 100, 'a new bank starts with the full scene')
+    await host.evaluate(el => { el.settings = { ...el.settings, audioArea: 78 } })
+    await toggle.click()
+    for (const [bank, amount] of [[0, 23], [1, 78]]) {
+      await host.evaluate((el, bank) => { el.editVisit = el.banks[bank] }, bank)
+      await toggle.click()
+      assert.equal(await read('audioArea'), amount)
+      await toggle.click()
+    }
+    await host.evaluate(el => { el.editVisit = undefined })
+    await toggle.click()
+    assert.equal(await read('audioArea'), 99.9)
+
+    assert.equal(await host.evaluate((el) => el.signals.length), 3)
 
     const checkWidths = () =>
       host.evaluate((el) => {
@@ -279,6 +310,40 @@ export async function checkReverbDevice(page) {
       }, width)
       await host.screenshot({ path: '.cache/reverb-insert-' + width + '.png' })
     }
+    // A selected rack can see a different survey from the main simulation.
+    // The return, the local insert and the click must all agree with the scope.
+    await host.evaluate(el => {
+      const { areaResponse } = window.model
+      el.remove()
+      el.style.width = '930px'
+      el.style.maxHeight = '100dvh'
+      el.track = undefined
+      el.editVisit = {}
+      el.settings = { ...el.settings, audioArea: 100 }
+      const area = areaResponse({ ...el.settings, audioEchoLeft: 0, audioImmersion: 0, airTemp: 34 })
+      el.deck = { area, ping: test => { el.heard = test.area; return true } }
+      el.addEventListener('get-rack-audio', event => event.detail(() => el.deck))
+      document.body.append(el)
+    })
+    assert.equal(await scope.locator('.reflection').count(), 5)
+    assert.ok(await map.evaluate(node => node.area === document.querySelector('#reverb-test').deck.area))
+    await map.getByRole('button', { name: 'Ping mix', exact: true }).click()
+    assert.ok(await host.evaluate(el => el.heard === el.deck.area))
+    await host.evaluate(el => {
+      el.track = 'Birds'
+      el.settings = { ...el.settings, audioFxBirdsArea: 100, audioFxBirdsEchoLeft: 100, audioFxBirdsImmersion: 0 }
+    })
+    await map.getByRole('button', { name: 'Ping mix', exact: true }).click()
+    assert.ok(await host.evaluate(el => el.heard !== el.deck.area && el.heard.taps[0].gain > 0 &&
+      el.heard.speed === el.deck.area.speed))
+    await host.evaluate(el => {
+      el.track = undefined
+      el.editVisit = {}
+      el.settings = { ...el.settings }
+      el.deck = undefined
+    })
+    assert.equal(await scope.locator('.reflection').count(), 6, 'the silent global preview returns')
+    assert.ok(await map.evaluate(node => node.area.taps[0].gain > 0))
     console.log('Reverb presets, impulse previews, scene blend, routing and responsive layout passed')
   } finally {
     await host.evaluate((el) => el.remove())

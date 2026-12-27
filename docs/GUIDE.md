@@ -424,7 +424,7 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 
 Press **N** or **Y** to open or close [Explorer](PARAMETERS.md#explorer). **This scene** lists the settings that make this scene different, including mapped controls. **Changed** compares the current values with the scene you loaded. Search by setting name or option across every folder. Pin the controls you use to keep them in **Favorites** across scenes, or add your own tags. Choose a folder to see its controls beside the tree. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
 
-Click a numeric readout for exact entry. Enter commits a valid value. Escape cancels. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Master → Clock & tuning** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
+Click a numeric readout to hold the saved value while you type. Press Enter or move to another control to apply a valid entry. Escape cancels. Drag the matching dial to adjust the number you just typed. Switching scenes or folding the editor discards an unfinished entry. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Master → Clock & tuning** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
 
 ## Move a slider automatically
 
@@ -441,6 +441,7 @@ In **Dials**, drag up or down to turn one step. The red lights show each loop’
 If the movement still looks abrupt, bring **From** and **To** closer together. Changing **Rate** from 1/16 to 1/8 gives every lane twice as long per step. Mosaic and Paint can still show distinct changes as the picture breaks into tiles or bands.
 
 Try **Length** 7 on low roar and 12 on mist. Shortening a loop keeps the steps beyond its end. **Audio BPM** changes the scene’s audio tempo. **Sync** locks to the playing audio clock or follows scene time with sound off. Leave it off to start on step one when you press **Run**. Each lane takes over its control while playing. **M** releases one control, and **Stop** releases both. Saving the scene keeps your patterns. Scenes from the four-track preview import tracks A and B only.
+**Take manual control.** Press a slider or hold an arrow key. The amber **Manual hold** light names the setting. Its automatic motion pauses under your hand. Release the pointer or the last arrow key and the existing connections resume. You can hold several controls at once. In an A/B mix the hold stays with the deck you touched, even when you swap sides.
 
 **Design an LFO** in **Apps → LFO Studio**. A, B, C and D are shared. Changing A’s shape or depth affects every destination listed for A. Select a destination to visit its control.
 
@@ -472,6 +473,19 @@ Three figures change the scene when you drag them:
 | Space → **Map of every Julia set** | The Julia constant. It shows in the lens once **Julia mix** is above 0. |
 
 The same settings have sliders under **Tune waves**, **Tune the glow** and **Tune the Julia set**. The wave figures evaluate the four directional swells. The GPU adds the simulated waves, foam and impact rings separately.
+
+### Move several controls with Octopus
+
+Open **Apps → Rhythm → Octopus**. One input can move up to eight settings. Try moving mist and wind in opposite directions.
+
+1. Under **Destinations**, choose **Mist density** and **Crosswind**. The numbered rings on the octopus show their current levels.
+2. Select ring **2** to open Crosswind. Press **Reverse** to swap the values at **0%** and **100%**. You can type either endpoint in metres per second.
+3. Turn **Octopus input**. For repeating motion, connect LFO A on the input. For motion that follows a pattern, choose **SC** and use a score source such as **Kick**.
+4. Choose **Change input → Flow rate**. Move Flow rate in another window. Even with Octopus closed, both destinations follow it. Select **Use the Octopus dial** to return to the dedicated input.
+
+Adding an arm keeps the scene where it is. If you adjust one destination by hand, that value becomes the point the curve passes through at the current input position. While you hold that destination, the other arms keep moving. Holding the input pauses the movement it sends to all arms. Each destination can still have its own LFOs.
+
+To trace a link, open the setting in Explorer and choose **Octopus** under **Moved by**. **Remove** disconnects just that arm and keeps the saved value. Save the scene to keep the links. For volume changes, choose an instrument level. Master volume stays under the listener's control.
 
 ## Score a scene
 

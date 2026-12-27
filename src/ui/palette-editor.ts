@@ -1,7 +1,7 @@
 import type { ReadInk } from '../sim/paint-cycle'
 import './palette-cycling'
 import './preset-picker'
-import { html, nothing } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import type { ScopeFeed } from './color-scope'
 import { paletteEdit, paletteFrom, paletteLooks } from '../sim/color-recipes'
 import {
@@ -21,7 +21,8 @@ import './color-swatches'
 import './color-plane'
 import type { ColorPoint } from './color-plane'
 import './color-scope'
-import { emit, SettingsPanel } from './fields'
+import { emit } from './fields'
+import { ColorDrag, ColorPanel } from './color-panel'
 import { icon } from './icons'
 import shared from './styles/color-controls.css'
 import styles from './styles/palette-editor.css'
@@ -41,19 +42,17 @@ const palettePresets = Object.entries(paletteLooks).map(([name, colors]) => ({
   description: lookHelp[name as keyof typeof paletteLooks],
 }))
 
-export class PaletteEditor extends SettingsPanel {
+export class PaletteEditor extends ColorPanel {
   static override properties = {
-    base: { attribute: false },
     feed: { attribute: false },
     inkReader: { attribute: false },
     stop: { type: Number },
   }
   static override styles = [...super.styles, shared, styles]
-  declare base?: GradeSettings
   declare feed?: ScopeFeed
   declare inkReader?: ReadInk
   declare stop: Stop
-  private move: { id: Stop; pointer: number; offset: number } | undefined
+  private readonly move = new ColorDrag<{ id: Stop; start: number; origin: number | undefined }>(this)
 
   constructor() {
     super()
@@ -62,7 +61,15 @@ export class PaletteEditor extends SettingsPanel {
   }
 
   private apply(patch: Partial<GradeSettings>) {
-    this.tune(paletteEdit(this.base ?? this.settings, !!this.settings.routes.paletteAmount, patch, this.stop))
+    const saved = this.writtenDials
+    this.tune(paletteEdit(saved, !!saved.routes.paletteAmount, patch, this.stop))
+  }
+
+  protected override willUpdate(changes: PropertyValues<this>) {
+    const grip = this.move.handle
+    const before = changes.get('settings')
+    if ((changes.has('stop') && grip?.id !== this.stop) ||
+        (grip && (!included(this.settings, grip.id) || before && before.paletteReverse !== this.settings.paletteReverse))) this.move.retire()
   }
 
   setColor(hex: string) {
@@ -74,28 +81,33 @@ export class PaletteEditor extends SettingsPanel {
     emit(this, 'select-stop', id)
   }
   private drag(e: PointerEvent) {
-    if (e.type !== 'pointerdown' && !this.move) return
+    if (e.type !== 'pointerdown' && !this.move.current(e)) return
     const host = e.currentTarget as HTMLElement
     const r = host.getBoundingClientRect()
+    if (!r.width) return
     const u = (e.clientX - r.left) / r.width
     const x = 100 * (this.settings.paletteReverse ? 1 - u : u)
     if (e.type === 'pointerdown') {
-      if (e.button !== 0 || !e.isPrimary) return
       const knob = (e.target as HTMLElement).closest<HTMLElement>('[data-stop]')
       const id = stops.find((i) => i === Number(knob?.dataset.stop)) ?? this.stop
-      this.move = { id, pointer: e.pointerId, offset: knob ? this.settings[`palette${id}Position`] - x : 0 }
-      host.setPointerCapture(e.pointerId)
+      const start = this.writtenDials[`palette${id}Position`]
+      if (!this.move.start(e, { id, start, origin: knob ? x : undefined })) return
       this.selectStop(id)
       if (knob) return
     }
-    if (this.move?.pointer !== e.pointerId || !host.hasPointerCapture(e.pointerId)) return
-    this.apply({ [`palette${this.move.id}Position`]: clamp(x + this.move.offset) })
+    const grip = this.move.current(e)
+    if (!grip) return
+    const key = `palette${grip.id}Position` as const
+    const next = x === grip.origin ? grip.start : clamp(grip.origin === undefined ? x : grip.start + (x - grip.origin))
+    if (this.move.change(e, key, this.writtenDials[key], next, grip.start)) this.apply({ [key]: next })
+    if (e.type === 'pointerup') this.move.end(e)
   }
   private nudge(e: KeyboardEvent, id: Stop) {
     const omit = omission(id)
     if (omit && (e.key === 'Delete' || e.key === 'Backspace')) {
       e.stopPropagation()
       e.preventDefault()
+      if (e.repeat) return
       this.tune({ [omit]: true })
       void this.updateComplete.then(() =>
         this.renderRoot.querySelector<HTMLElement>('select[aria-label="Palette stop"]')?.focus(),
@@ -108,9 +120,11 @@ export class PaletteEditor extends SettingsPanel {
     e.preventDefault()
     e.stopPropagation()
     const key = `palette${id}Position` as const
-    const p = (this.base ?? this.settings)[key] + dx * (e.shiftKey ? 0.1 : 1)
+    const current = this.writtenDials[key]
+    const p = current + dx * (e.shiftKey ? 0.1 : 1)
     const start = this.settings.paletteReverse ? 100 : 0
-    this.apply({ [key]: e.key === 'Home' ? start : e.key === 'End' ? 100 - start : clamp(p) })
+    const next = e.key === 'Home' ? start : e.key === 'End' ? 100 - start : clamp(p)
+    if (this.move.change(e, key, current, next)) this.apply({ [key]: next })
   }
   protected override render() {
     const s = this.settings
@@ -124,7 +138,7 @@ export class PaletteEditor extends SettingsPanel {
     const gradient = active.map((i) => hex(i) + ' ' + s[`palette${i}Position`] + '%').join(',')
     return html`
       <div class="palette-setup">
-        <preset-picker instant subject="Palette" .settings=${this.base ?? s} .recipes=${palettePresets}
+        <preset-picker instant .scene=${this.editVisit} subject="Palette" .settings=${this.base ?? s} .recipes=${palettePresets}
           @tune=${(e: CustomEvent<Partial<GradeSettings>>) => {
             e.stopPropagation()
             this.apply(e.detail)
@@ -138,9 +152,8 @@ export class PaletteEditor extends SettingsPanel {
           <span>${s.paletteAxis === 'Hue' ? 'Scene hue' : 'Scene light'}</span>
         </div>
         <div class="strip" style=${'--ramp:linear-gradient(' + angle + ' in srgb-linear,' + gradient + ')'}
-          @pointerdown=${this.drag} @pointermove=${this.drag} @lostpointercapture=${() => {
-            this.move = undefined
-          }}>
+          @pointerdown=${this.drag} @pointermove=${this.drag} @pointerup=${this.drag}
+          @pointercancel=${this.move.end} @lostpointercapture=${this.move.end}>
           ${stops
             .filter((i) => included(s, i))
             .map(
@@ -176,7 +189,9 @@ export class PaletteEditor extends SettingsPanel {
       </div>
       <color-swatches compact .subject=${'Stop ' + id} .color=${included(s, id) && s.paletteAmount ? ink : ''}
         @choose-color=${(e: CustomEvent<string>) => this.setColor(e.detail)}></color-swatches>
-      <color-plane .subject=${'Stop ' + id} .hue=${s[`palette${id}Hue`]}
+      <color-plane .scene=${this.editVisit} .base=${this.writtenDials}
+        .channels=${[`palette${id}Hue`, `palette${id}Saturation`, `palette${id}Lightness`]}
+        .subject=${'Stop ' + id} .hue=${s[`palette${id}Hue`]}
         .saturation=${s[`palette${id}Saturation`]} .lightness=${s[`palette${id}Lightness`]}
         @edit-color=${(e: CustomEvent<ColorPoint>) => this.apply({
           [`palette${id}Hue`]: e.detail.hue,
@@ -202,7 +217,7 @@ export class PaletteEditor extends SettingsPanel {
       </div>
       </settings-details>
       <settings-details heading="Color cycling">
-        <palette-cycling .settings=${s} .pins=${this.pins} .reader=${this.inkReader}></palette-cycling>
+        <palette-cycling .settings=${s} .pins=${this.pins} .reader=${this.inkReader} .editVisit=${this.editVisit}></palette-cycling>
       </settings-details>
     `
   }

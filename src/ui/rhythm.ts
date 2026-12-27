@@ -1,7 +1,8 @@
 import { appBanks } from './app-banks'
+import { channelIndicator } from './channel-indicator'
+import { channelStatus } from './channel-status'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
 import { lanes, laneKey, laneSettings, percussion, type Lane, type Pattern } from '../sim/rhythm'
 import { InstrumentPanel } from './instrument-panel'
 import { ringColors, type Turn } from './pulse-rings'
@@ -27,17 +28,15 @@ export class RhythmStudio extends InstrumentPanel {
   private turn({ detail: { id, rotation } }: CustomEvent<Turn>) {
     this.selected = id
     const key = laneKey(id, 'Rotation')
-    if (this.settings[key] !== rotation) this.tune({ [key]: rotation })
+    if (this.own[key] !== rotation) this.tune({ [key]: rotation })
   }
 
   private status(patterns: Pattern[], clock?: () => number) {
     const s = this.settings
     if (!s.audioEuclid) return 'Mix level at zero'
-    if (!clock) return 'Audio off or paused'
-    if (!this.outputs.destination) return this.outputs.muteReason('Master volume at zero')
-    if (!busAudible(s, 'Rings')) return s.audioMixRingsMute >= .5 ? 'Rings muted' : 'Another strip soloed'
-    if (!patterns.some(p => p.level && p.pulses)) return 'No active hits'
-    return this.outputs.notice || 'Running'
+    if (clock && !this.outputs.destination) return this.outputs.muteReason('Master volume at zero')
+    const source = patterns.some(p => p.level && p.pulses) ? '' : 'No active hits'
+    return channelStatus(s, !!clock, 'Rings', source, undefined, this.outputs)
   }
 
   private track({ id, instrument, steps, pulses, rotation, level }: Pattern) {
@@ -81,19 +80,21 @@ export class RhythmStudio extends InstrumentPanel {
     const patterns = lanes.map(id => laneSettings(s, id))
     const clock = this.running === false || !s.audioEuclid ? undefined : this.clock ?? this.beatClock
     const status = this.status(patterns, clock)
+    const written = lanes.map(id => this.own[laneKey(id, 'Rotation')])
     return html`<section aria-label="Agate · Euclidean beats" style=${face}>
       <header>
         <h3>Agate</h3>
         <span data-tip=${rhythmTip}>Euclidean beats</span>
       </header>
       <div class="transport">
-        <preset-picker instant compact subject="Beat presets" .bank=${appBanks.agate} .settings=${s}
+        <preset-picker .scene=${this.scene} instant compact subject="Beat presets" .bank=${appBanks.agate} .settings=${this.own}
           hint="Load three rings, tempo, swing and the drum pattern and level. Keep other instruments and effects."
         ></preset-picker>
-        <span class="status" ?data-on=${status === 'Running' || status === 'Stream only'}>${status}</span>
+        ${channelIndicator(s, 'Rings', status, this.outputs.notice || 'Running')}
       </div>
       <div class="stage">
-        <pulse-rings .patterns=${guard(patterns.flatMap(p => Object.values(p)), () => patterns)}
+        <pulse-rings .scene=${this.scene} .written=${guard(written, () => written)}
+          .patterns=${guard(patterns.flatMap(p => Object.values(p)), () => patterns)}
           .selected=${this.selected} .clock=${clock}
           @focus-ring=${(e: CustomEvent<Lane>) => (this.selected = e.detail)}
           @turn-ring=${this.turn}

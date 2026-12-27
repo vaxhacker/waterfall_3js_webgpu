@@ -1,18 +1,10 @@
 import { html, LitElement, svg } from 'lit'
 import { brassDefs, dot, glowDefs, line, times } from './brass-art'
-import { emit } from './events'
-import { PressDrag } from './press-drag'
 import focus from './styles/focus.css'
 import styles from './styles/picture-grip.css'
 
-/** Client pixels. */
-export interface GripPlace { readonly x: number; readonly y: number }
-
-/** A jewelled handle to lay over a picture. It only reports: `grip-grab` and
- * `grip-move` carry the pointer, `grip-end` closes the drag, `grip-cancel`
- * asks for the start back, `grip-step` carries arrow keys as -1, 0 or 1 to
- * the right and up, and `grip-tap` is a press without travel. Its owner
- * decides what a place on the picture means. */
+/** A jewelled button over the picture. Its owner captures the pointer
+ * on this element so dragging the jewel or the picture uses one pad. */
 export class PictureGrip extends LitElement {
   static override properties = {
     label: {}, text: {}, hue: {}, ways: { reflect: true }, asleep: { type: Boolean, reflect: true }, large: { type: Boolean, reflect: true },
@@ -34,35 +26,12 @@ export class PictureGrip extends LitElement {
     this.ways = 'all'
     this.asleep = this.large = false
   }
-  private readonly drag = new PressDrag()
-  private readonly press = () => { emit(this, 'grip-tap', undefined) }
-  private readonly start = (event: PointerEvent) => {
-    const { clientX: x, clientY: y } = event
-    this.drag.start(event, {
-      press: this.press,
-      begin: () => emit<GripPlace>(this, 'grip-grab', { x, y }),
-      move: (across, down) => emit<GripPlace>(this, 'grip-move', { x: x + across, y: y + down }),
-      undo: () => emit(this, 'grip-cancel', undefined),
-      end: () => emit(this, 'grip-end', undefined),
-    })
-  }
-  private readonly keyPress = (event: MouseEvent) => { if (!event.detail) this.press() }
-  private readonly keys = (event: KeyboardEvent) => {
-    if (this.drag.escape(event)) return
-    const x = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft'), y = Number(event.key === 'ArrowUp') - Number(event.key === 'ArrowDown')
-    if (!x && !y) return
-    event.preventDefault()
-    const by = event.shiftKey ? 10 : 1
-    emit<GripPlace>(this, 'grip-step', { x: x * by, y: y * by })
-  }
   override focus() {
     this.renderRoot.querySelector('button')?.focus({ preventScroll: true })
   }
   protected override render() {
-    const { drag } = this, side = this.ways === 'side', r = side ? 9.6 : this.large ? 15.8 : 12.8
-    return html`<button type="button" aria-label=${this.label} aria-describedby="how"
-      @pointerdown=${this.start} @pointermove=${drag.move} @pointerup=${drag.end} @pointercancel=${drag.cancel}
-      @click=${this.keyPress} @keydown=${this.keys}>
+    const side = this.ways === 'side', r = side ? 9.6 : this.large ? 15.8 : 12.8
+    return html`<button type="button" aria-label=${this.label} aria-describedby="how">
       <svg aria-hidden="true" viewBox="-21 -21 42 42"><defs>${brassDefs}${glowDefs(this.hue)}
         <radialGradient id="enamel" cx=".38" cy=".24" r=".78"><stop stop-color="#fff4eb"/><stop offset=".38" stop-color=${this.hue}/>
           <stop offset=".8" stop-color=${this.hue} stop-opacity=".27"/><stop offset="1" stop-color=${this.hue}/></radialGradient></defs>

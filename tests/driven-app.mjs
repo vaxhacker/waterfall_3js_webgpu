@@ -268,6 +268,10 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
     /** A slider on the page, with the code of the real one. */
     slider(param, id = 1) {
       const it = new m.FlowSlider()
+      // A direct call has no currentTarget. Give the shared gesture a
+      // range to listen to for capture loss, just as the browser does.
+      const range = Object.assign(new EventTarget(), { hasPointerCapture: () => false })
+      range.addEventListener('pointerdown', e => it.hand.press(e, it.hand.value ?? it.value))
       it.requestUpdate = () => {}
       it.renderRoot = { querySelector: () => null }
       const live = lab.live
@@ -288,7 +292,8 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
         get shows() { return it.hand.value ?? it.value },
         press() {
           m.page.dispatchEvent(pointer('pointerdown', { pointerId: id, isPrimary: id === 1 }))
-          it.hand.press(pointer('pointerdown', { pointerId: id }), it.hand.value ?? it.value)
+          range.dispatchEvent(pointer('pointerdown', { pointerId: id, isPrimary: id === 1 }))
+          if (!this.held) throw Error(`Slider ${param} missed pointer ${id}`)
           return this
         },
         move(value) {
@@ -299,7 +304,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
         },
         release() { m.page.dispatchEvent(pointer('pointerup', { pointerId: id, isPrimary: id === 1, buttons: 0 })); return this },
         lose() { m.page.dispatchEvent(new Event('blur')); return this },
-        remove() { it.hand.hostDisconnected(); sliders.splice(sliders.indexOf(it), 1) },
+        remove() { it.disconnectedCallback(); sliders.splice(sliders.indexOf(it), 1) },
       }
     },
     grab: (param, id) => app.slider(param, id).press(),
