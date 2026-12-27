@@ -408,9 +408,37 @@ test('Headphone pair sends delayed lows to the far ear and leaves the mono sum i
         assert.ok(Math.abs(near[i] + far[i] - flat[0][i] - flat[1][i]) < 1e-7)
       }
     }
+    const [left, right] = processor(rate, s).play(0)
+    function gain(track, hz) {
+      let x = 0, y = 0
+      for (const [i, v] of track.entries()) {
+        x += v * Math.cos(2 * Math.PI * i * hz / rate)
+        y += v * Math.sin(2 * Math.PI * i * hz / rate)
+      }
+      return Math.hypot(x, y)
+    }
+    const spill = hz => gain(right, hz) / gain(left, hz)
+    assert.ok(spill(200) > .15 && spill(8000) < .04)
     const [l, r] = processor(rate, { ...s, audioFieldMic1Width: 0 }).play(0)
     assert.deepEqual(l, r)
     assert.equal(energy(processor(rate, { ...s, audioFieldMic1Pan: -100 }).play(1)[1]), 0)
     assert.equal(energy(processor(rate, { ...s, audioFieldMic1Model: 8 }).play(0)[1]), 0)
   }
+})
+
+test('A capsule swap cannot bring old headphone audio back into a silent take', () => {
+  const s = { ...clean, audioFieldMic1Model: 12 }
+  const rig = processor(48000, s)
+  rig.play(0)
+  rig.tune({ ...s, audioFieldMic1Model: 8 })
+  // Play a left-only signal while the previous model fades to zero.
+  const tone = [new Float32Array(128), new Float32Array(128)]
+  const out = tone.map(() => new Float32Array(128))
+  for (let i = 0; i < 100; i++) {
+    for (let j = 0; j < 128; j++) tone[0][j] = .4 * Math.sin((i * 128 + j) / 23)
+    rig.work.process([tone, []], [out])
+  }
+  rig.play(-1, 24064)
+  rig.tune(s)
+  assert.ok(total(rig.play(-1)) < 1e-16)
 })
