@@ -720,6 +720,10 @@ fn sheetContact(film:f32,wet:f32,molten:f32)->f32{
   // Seen from low down a pixel is long and narrow. The lace keeps detail that
   // still shows across it.
   let narrow=max(.4*pixel,sqrt(length(dpdx(p))*length(dpdy(p)))*g.sampling.x);
+  // Take derivatives before the foam coverage branch and any discard.
+  let raft=vec4f(p.xz,v.foamVelocity);
+  let raftX=dpdx(raft)*g.sampling.x;
+  let raftY=dpdy(raft)*g.sampling.x;
   let dx=dpdx(ground);
   let dy=dpdy(ground);
   let hard=g.checkTone.y>0.;
@@ -1215,7 +1219,7 @@ fn sheetContact(film:f32,wet:f32,molten:f32)->f32{
     var fine=RaftDetail(1.,.94,0.,0.,0.);
     let wetTint=mix(vec3f(1.),.32+.78*tint,g.bubbleBody.y*sat(.89-.48*l+.33*(1.-moisture)));
     if(wetFoam>0.&&g.fx.y>0.&&max(max(foam,deepBubbles),torn.cover)>.001){
-      fine=foamDetail(p,view,n,micro,v.foamVelocity,pixel,1.-moisture,l,coverage,v.roller.x,breaking);
+      fine=foamDetail(p,view,n,micro,v.foamVelocity,pixel,raftX,raftY,1.-moisture,l,coverage,v.roller.x,breaking);
       let near=sat(wetFoam*water);
       let under=deepBubbles*g.bubbleBody.x*sat(g.fx.y*2.)*(.27+.73*moisture)*near;
       let tintLight=mix(skyTint(),tint, .63)*(.19+.32*l);

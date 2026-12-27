@@ -209,7 +209,8 @@ if (process.env.CASCADE_DAWN)
           let p=vec3f(.00078*f32(id.x),0.,.00078*f32(id.y));
           let eye=normalize(vec3f(.46,.89,-.27));
           let size=select(.00081,.087,id.y>=64u);
-          let wet=foamDetail(p,eye,vec3f(0.,1.,0.),vec2f(.081,-.032),vec2f(.04,-.01),size,g.crt.y,1.,.84,0.,0.);
+          let wet=foamDetail(p,eye,vec3f(0.,1.,0.),vec2f(.081,-.032),vec2f(.04,-.01),size,
+                             vec4f(0.),vec4f(0.),g.crt.y,1.,.84,0.,0.);
           result[i]=vec4f(wet.cover,wet.scattering,wet.rim,wet.gleam);
           let down=vec3f(0.,-1.,0.);
           let f=.001+.997*f32(id.x)/127.;
@@ -224,6 +225,12 @@ if (process.env.CASCADE_DAWN)
           let v=foamCurrent(at,q,g.eye.w,1.,g.impactAxis.xy,vec2f(width,g.impactAxis.z),
                             g.raft.y,0.,vec4f(0.),0.,1.);
           result[i+2u]=vec4f(v,currentLace(at,v,vec2f(0.),q,width,1.));
+          if(id.y==127u){
+            let dx=vec4f(1.,0.,0.,0.);
+            let dy=vec4f(0.,1.,0.,2.);
+            result[i+2u]=vec4f(foamFootprint(dx,vec4f(dy.xy,0.,0.),-.25,1.),
+              foamFootprint(dx,dy,-.25,1.),foamFootprint(dx,dy,.25,1.),foamFootprint(dx,dy,-1.,1.));
+          }
         }
       `
       const pipeline = await device.createComputePipelineAsync({
@@ -325,6 +332,9 @@ if (process.env.CASCADE_DAWN)
         close(clear[i + 7], 0.6)
       }
       assert.ok(beads > 1 && walls > 1 && groups > 1, JSON.stringify({ beads, walls, groups }))
+      // The final row probes uniform drift, opposite phases and the cap.
+      const last = clear.length - 4
+      assert.deepEqual([...clear.slice(last)], [1, 1.5, 1, 2])
       // The CPU moves landed pigment and the GPU carries bubbles over
       // the same curved footprint, in world metres on both sides.
       const patch = {
@@ -333,7 +343,7 @@ if (process.env.CASCADE_DAWN)
       }
       const current = m.dyeCurrent({ ...s, ...patch }, sim.transit, .31)
       const field = await run(patch)
-      for (let y = 0; y < resolution; y += 7) for (let x = 0; x < resolution; x += 5) {
+      for (let y = 0; y < resolution - 1; y += 7) for (let x = 0; x < resolution; x += 5) {
         const i = 12 * (y * resolution + x)
         const { vx, vz } = current.velocity(x / 32 - 2, y / 32 - 1)
         close(field[i + 8], vx, .0001)
