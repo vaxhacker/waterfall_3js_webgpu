@@ -52,6 +52,9 @@ export function createTail(rate: number, initial: HoleFrame, limit: (x: number) 
     // Account for the time spent on both sides of each scatterer.
     // A bright, stationary tail therefore follows the chosen T60 even
     // when the short all-pass sections change phase or the room resizes.
+    // In samples, T60 = rate × seconds. A path of length L takes gain
+    // exp(−ln(1000)·L/T60) so multiplying gains for a total of T60 samples gives
+    // .001 at low frequencies. Lock makes the exponent zero.
     const k = locked ? 0 : -Math.log(1000) / (rate * Math.max(1, s.audioHoleDecay))
     const brightness = 2 ** (7 * (1 - s.audioHoleLight / 100)) *
       (model === 1 ? 3.2 : model === 3 ? 1.6 : 1)
@@ -138,6 +141,9 @@ export function createTail(rate: number, initial: HoleFrame, limit: (x: number) 
       taps[second] = b * q - a * p
     }
     if (morph < 1) morph += fade
+    // Three stages of pairwise sums and differences form an eight-point Hadamard
+    // transform. Each input appears in all eight outputs. The 1/sqrt(8) factor keeps
+    // the mixing step itself from adding energy on each trip around the loop.
     const a0 = taps[0]! + taps[1]!, a1 = taps[0]! - taps[1]!
     const a2 = taps[2]! + taps[3]!, a3 = taps[2]! - taps[3]!
     const a4 = taps[4]! + taps[5]!, a5 = taps[4]! - taps[5]!

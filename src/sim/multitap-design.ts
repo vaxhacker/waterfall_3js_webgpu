@@ -63,6 +63,9 @@ export function tapTiming(s: TapFrame, n: TapNumber) {
   const first = grid * (n + (swing + s[tapKey(n, 'Timing')]) / 100)
   const period = grid * Math.round(s[tapKey(n, 'Spacing')])
   const amount = s.audioReturnEchoRegen * s[tapKey(n, 'Feedback')] / 10000
+  // With a period T in seconds, (10^(−T/4))^(12/T) = .001, a 60 dB drop in 12
+  // seconds. At 120 BPM a sixteenth note times eight gives T = 1 s, so a request
+  // for 85% returns .5623 per trip (−5 dB).
   const feedback = Math.min(amount, 0.85, 10 ** (-period / 4))
   return { first, period, feedback, limited: feedback < amount }
 }

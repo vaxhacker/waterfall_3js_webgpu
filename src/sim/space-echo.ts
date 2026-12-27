@@ -23,6 +23,10 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     const mode = Math.round(s.audioEchoMode), model = Math.round(s.audioEchoModel)
     const deck = transport.decks[model] ?? transport.decks[1]
     const heads = transport.masks[mode] ?? 0
+    // Share a fixed total gain across the active heads. At 120 BPM in sixteenths
+    // with age, feedback and spring at zero, mode 11 gives three small-signal
+    // copies at 125, 250 and 375 ms. Each is a third of the level from that head
+    // alone.
     const n = (heads & 1) + ((heads >> 1) & 1) + (heads >> 2) || 1
     first = (heads & 1) / n
     second = ((heads >> 1) & 1) / n
@@ -91,6 +95,10 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       // of tape feedback and stays below unity even at maximum spring level.
       let wave = valid < coil.length ? 0 : coil[at]!
       for (let i = 0; i < scatter.length; i++) {
+        // Each stage has response (z⁻¹ − .67)/(1 − .67 z⁻¹). The first sample
+        // takes the direct path twelve times, shrinking by (−.67)^12. In
+        // spring-only mode at 48 kHz an impulse first appears at frames 1522 and
+        // 1781. Each ear peaks three frames later.
         const next = scatter[i]! - .67 * wave
         scatter[i] = wave + .67 * next
         wave = next

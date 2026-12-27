@@ -37,6 +37,9 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
       if (!active || !bank) return
       active = false
       for (const f of bank) set(f.gain, 0, 0.01)
+      // Return every band to unity before removing the bank. A quick re-enable cancels
+      // this pending disconnect and reuses the same filter states so a late callback
+      // cannot cut the new sound.
       cancel = afterFade(ctx, 0.18, release)
       return
     }

@@ -161,6 +161,9 @@ export function ventKernel(
       low += dLow
       const x = from[i]!
       const damping = k + hold * last * last
+      // The two integrators give band-pass v1 and low-pass v2. Solve their feedback
+      // together using the current damping, then advance both states. The output
+      // weights select the filter shape without replacing those states.
       const v1 = (one + g * (x - two)) / (1 + g * (g + damping))
       const v2 = two + g * v1
       one = 2 * v1 - one
@@ -206,6 +209,9 @@ export function ventKernel(
       for (let ear = 0; ear < 2; ear++) {
         const side = 2 * ear + vent
         moved[side] = moved[side]! + (motion * along - moved[side]!) * move
+        // Add modulation in octaves so the sweep has the same pitch span at any centre
+        // frequency. Opposite half-spreads keep the geometric mean fixed until either
+        // ear hits a frequency limit.
         const octave = home[vent]! + moved[side]! + (ear ? .5 : -.5) * levels.spread
         const hz = Math.min(20000, Math.max(20, 2 ** octave))
         corner[side] = Math.tan(Math.PI * hz / fast)

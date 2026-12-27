@@ -24,6 +24,9 @@ type Voices = ReturnType<typeof tapVoices>
  * Pan the incoming strike before recirculation so ping-pong can move it,
  * then tone and level the output once, outside the feedback loop. */
 export function tapKernel(rate: number, initial: Voices) {
+  // The longest sixteenth is 60 / (40 * 4) = .375 seconds. Allow a whole extra stride
+  // in the input ring because the next chunk is written before any delayed taps are
+  // read.
   const stride = Math.ceil(rate * 0.01)
   const history = Math.ceil(rate * 0.375 * 16.2) + stride + 1
   const loop = Math.ceil(rate * 0.375 * 8) + 1
@@ -112,12 +115,18 @@ export function tapKernel(rate: number, initial: Voices) {
           same += (t.same - same) * slew
           cross += (t.cross - cross) * slew
           filter += (t.filter - filter) * slew
+          // a finds the first arrival in the shared input. b finds the previous repeat
+          // in this line's private ring. First and repeat times can differ, so each
+          // ring has its own cursor and wrap length.
           const a = head >= v.delay ? head - v.delay : head - v.delay + history
           const b = pos >= v.interval ? pos - v.interval : pos - v.interval + loop
           let x = inputL[a] ?? 0, y = inputR[a] ?? 0
           let echoL = v.age < v.interval ? 0 : l[b] ?? 0
           let echoR = v.age < v.interval ? 0 : r[b] ?? 0
           if (v.remaining) {
+            // During a timing edit read the old and new taps at fixed delays and
+            // crossfade them. Sliding one read position through the buffer would bend
+            // pitch on every tempo change.
             const mix = v.remaining-- / fade
             const p = head >= v.previous ? head - v.previous : head - v.previous + history
             const q = pos >= v.priorInterval ? pos - v.priorInterval : pos - v.priorInterval + loop
@@ -130,6 +139,10 @@ export function tapKernel(rate: number, initial: Voices) {
           const mid = (x + y) * 0.5
           x += (pan < 0 ? mid - x : -x) * Math.abs(pan)
           y += (pan > 0 ? mid - y : -y) * Math.abs(pan)
+          // Pan acts on the strike. The echoes can still trade sides. At 120 BPM
+          // on sixteenths, swing +20% and timing +10% put tap 1 at 1.3 × 6000 =
+          // 7800 frames at 48 kHz. With spacing 8 and ping-pong on, a left pulse
+          // returns on the right at frame 55800.
           const u = x + same * echoL + cross * echoR
           const w = y + same * echoR + cross * echoL
           l[pos] = u

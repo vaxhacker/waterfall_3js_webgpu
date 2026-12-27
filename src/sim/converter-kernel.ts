@@ -31,6 +31,9 @@ export type ConverterTables = ReturnType<typeof converterTables>
  * per direction on average. No allocations or coefficient builds in process. */
 export function converterKernel(host: number, tables: ConverterTables, immediate = true) {
   const { delay, sinc, blackman } = tables
+  // At 48 kHz this gives 218 frames on each side. At 50% mix a unit pulse peaks
+  // 436 frames late at both 11025 and 23001 Hz. The dry path below waits for the
+  // same sample even when the converter ticks fall between host frames.
   const wing = delay / 2
   const size = 2 ** Math.ceil(Math.log2(delay + 8))
   const mask = size - 1
@@ -74,6 +77,9 @@ export function converterKernel(host: number, tables: ConverterTables, immediate
   }
   function code(x: number, count: number, noise: number) {
     if (!count) return x
+    // |count| is the number of codes per half range. At two bits with no dither,
+    // mid-tread gives −1, −.5, 0, .5. Mid-rise shifts all four up by .25. A zero
+    // input then rounds to +.25 until the silence fade below takes over.
     const half = Math.abs(count)
     const offset = count < 0 ? 0.5 : 0
     const value = Math.floor(x * half + noise + 0.5 - offset)
@@ -86,6 +92,9 @@ export function converterKernel(host: number, tables: ConverterTables, immediate
     if (Math.abs(l) > 1e-7) lastL = frame
     if (Math.abs(r) > 1e-7) lastR = frame
     if (Math.max(Math.abs(l), Math.abs(r)) >= 1) meter.overload = 1
+    // The difference of two uniform draws has a triangular distribution centred on
+    // zero. Share it between ears and quantizers during a change so identical inputs
+    // get matching errors.
     const noise = dither * (random() - random())
     codedL = code(l, codes, noise)
     codedR = code(r, codes, noise)
@@ -113,6 +122,9 @@ export function converterKernel(host: number, tables: ConverterTables, immediate
   let prior = -1, start = 0, heldL = 0, heldR = 0
   function tick(at: number) {
     ticks++
+    // One converter tick spans host / rate input frames, often fractional. Gather input
+    // around the capture time, quantize once, then distribute that value over a second
+    // window of future output frames.
     const period = host / rate
     const span = Math.min(12 * period, wing - 2 - 0.35 * period)
     const step = 256 / period, windowStep = 12 * 256 / span
@@ -127,6 +139,10 @@ export function converterKernel(host: number, tables: ConverterTables, immediate
       r += preR[index]! * w
       sum += w
     }
+    // At 48 kHz into 12 kHz without jitter, capture lands on n = 4k + 2 because
+    // wing is 218. Here sin(3πn/8) = sin(πn/8). Subtracting equal 9 and 3 kHz
+    // sines starting at phase zero gives silence at full Fold. At zero Fold the
+    // sinc rejects 9 kHz first, so the 3 kHz tone survives.
     l = l / sum * (1 - fold) + fold * cubic(preL, sample)
     r = r / sum * (1 - fold) + fold * cubic(preR, sample)
     quantize(l, r)
@@ -144,6 +160,10 @@ export function converterKernel(host: number, tables: ConverterTables, immediate
     }
     // Switch holds at the midpoint between ticks, even across clock edits.
     // The window provides enough lookahead to know the next tick exactly.
+    // The reverse trip can put 9 kHz back. At 48 kHz a 12 kHz clock holds four
+    // identical samples. Their phase sum has magnitude |sin(4θ/2)/sin(θ/2)| for θ
+    // = 2πf/48000. With Images full, a 3 kHz tone has a 9 kHz copy at
+    // sin(π/16)/sin(3π/16) of its amplitude, about −9.09 dB.
     const end = Math.ceil((prior + center) * 0.5)
     if (prior >= 0) {
       for (let j = start; j < end; j++) {
@@ -215,6 +235,9 @@ export function converterKernel(host: number, tables: ConverterTables, immediate
       preL[index] = beforeLeft
       preR[index] = beforeRight
       if (sample || reduced > 0) {
+        // Each host frame advances the slower clock by rate / host of a cycle. At a
+        // crossing the remainder divided by rate measures how far back within this
+        // frame the tick occurred. wing leaves room for the filter on both sides.
         phase += rate
         if (phase >= host) {
           phase -= host
@@ -232,6 +255,9 @@ export function converterKernel(host: number, tables: ConverterTables, immediate
       if (on && (!sample || warm >= delay || !reduced)) active = Math.min(1, active + transition)
       else if (!on) active = Math.max(0, active - transition)
       if (reduced < 1) quantize(beforeLeft, beforeRight)
+      // Overlapping reconstruction windows can have different total weights at each
+      // output frame. Normalize their sum before mixing in the held sample. Clear each
+      // consumed slot so it contributes only once per ring traversal.
       const clean = (1 - images) / Math.max(0.5, weight[index]!)
       const wetL = outL[index]! * clean + images * holdL[index]!
       const wetR = outR[index]! * clean + images * holdR[index]!

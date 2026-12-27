@@ -156,6 +156,10 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
         // Blend against a copy with the same nominal delay, then subtract
         // the exact input still wired to Output EQ. Bypass needs no worklet.
         original[p] = dry
+        // The nominal eight frames allow seven for the two half-band filters and
+        // one for the tape read. At 48 kHz and 15 ips with motion, noise and drive
+        // off, twice a settled 50% insert render minus a 100% render isolates the
+        // dry impulse at +8. The filtered wet pulse peaked at +9.
         const aligned = read(original, p, center + 8)
         output[j] = fade * (aligned + blend * (wet - aligned) - dry)
       }
@@ -192,6 +196,8 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
     const track = first ? 1 : -Math.expm1(-length / (rate * 0.038))
     ips += track * (s.Speed - ips)
     bias += track * (s.Bias / 100 - bias)
+    // Tape speeds are in inches per second. Four doublings take 1.875 to 30, so this
+    // maps that range to 0–1 with equal spacing for each doubling.
     const speed = Math.log2(ips / 1.875) / 4
     const hz = 29 + 88 * (ips / 30) ** 0.88
     const cutoff = Math.min(0.46 * rate, (4700 + 16000 * speed ** 1.26) * 2 ** (-0.36 * bias))
@@ -272,6 +278,9 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
       const roller = Math.sin(flutterPhase + 0.85 * Math.sin(2.39 * wowPhase))
       const center = rate * (wow + flutter + warble)
       const next = center + rate * (wow * wheel + flutter * roller + warble * bend)
+      // Lag is the change in delay per frame. Holding it at 1 would reread the
+      // same sample indefinitely. Limiting it here also bounds the pitch swing
+      // during abrupt edits.
       lag = Math.max(-0.09, Math.min(0.09, next - delay))
       delay += lag
       frames[at] = pre
@@ -340,6 +349,9 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
     meter.outputR = outputR
     meter.peakL = peakL
     meter.peakR = peakR
+    // The read position is n − delay[n]. Increasing the delay by lag each frame
+    // makes playback run at 1 − lag. The ±.09 limits give −163.27 and +149.19
+    // cents because equal pitch intervals are ratios of speeds.
     meter.cents = 1200 * Math.log2(1 - motor.lag)
   }
   return { process, meter }
