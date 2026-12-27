@@ -171,22 +171,29 @@ fn sunColumns(uv:vec2f)->vec3f{
   let level=poolStage();
   if(g.eye.y<=level){return vec3f(0.);}
   if(dir.y<0.){stop=min(stop,(g.eye.y-level)/(-dir.y));}
+  return columnIntegral(g.eye.xyz,dir,.12,stop);
+}
+
+// Both cameras see the same air. Distances start where the ray enters
+// the atmosphere, so the virtual camera never lights the water from below.
+fn columnIntegral(origin:vec3f,dir:vec3f,first:f32,stop:f32)->vec3f{
+  let level=poolStage();
   let across=acrossSun(dir);
   let speed2=max(1e-10,dot(across,across));
   var density=0.;
   for(var i=0u;i<GAP_COUNT;i++){
     let gap=SUN_GAPS[i];
-    let start=gapOffset(g.eye.xyz,gap);
+    let start=gapOffset(origin,gap);
     let t=-dot(start,across)/speed2;
     let nearest=start+t*across;
     let span2=gap.z*gap.z-dot(nearest,nearest);
     if(span2<=0.){continue;}
     let span=sqrt(span2/speed2);
-    let lo=max(.12,t-span);
+    let lo=max(first,t-span);
     let hi=min(stop,t+span);
     if(lo>=hi){continue;}
     let mid=.5*(lo+hi);
-    let point=g.eye.xyz+dir*mid;
+    let point=origin+dir*mid;
     let offset=start+mid*across;
     let stepSize=.38729833*(hi-lo);
     let delta=stepSize*across;
@@ -203,6 +210,46 @@ fn sunColumns(uv:vec2f)->vec3f{
   let phase=.078+.088*forward*forward;
   let scatter=phase*g.cinemaSurface.y*density;
   return solarColor()*scatter/(1.+1.45*scatter);
+}
+// The mirror renders Y-reflected geometry. Unproject its depth, undo
+// that reflection once, then clip off the virtual eye to surface segment.
+@fragment fn reflectedColumnsFS(q:Quad)->@location(0) vec4f{
+  let pixel=vec2i(q.uv*vec2f(textureDimensions(sceneDepth)));
+  let z=textureLoad(sceneDepth,pixel,0);
+  let at=g.inv*vec4f(q.uv*vec2f(2.,-2.)+vec2f(-1.,1.),z,1.);
+  let segment=(at.xyz/max(at.w,1e-7)-g.eye.xyz)*vec3f(1.,-1.,1.);
+  let reach=length(segment);
+  let dir=segment/max(reach,1e-6);
+  let height=g.eye.y-poolStage();
+  let entry=height/max(dir.y,1e-5);
+  if(height<=0.||dir.y<=1e-5||reach<=entry){return vec4f(0.);}
+  let origin=mirrorEye()+entry*dir;
+  let stop=min(48.,reach-entry);
+  return vec4f(columnIntegral(origin,dir,0.,stop),stop);
+}
+
+// Reconstruct only from samples that see approximately the same stretch
+// of air. A dark bank must not borrow a bright shaft from the sky.
+@fragment fn addColumnsFS(q:Quad)->@location(0) vec4f{
+  let z=textureLoad(sceneDepth,vec2i(q.pos.xy),0);
+  let at=g.inv*vec4f(q.uv*vec2f(2.,-2.)+vec2f(-1.,1.),z,1.);
+  let segment=at.xyz/max(at.w,1e-7)-g.eye.xyz;
+  let height=g.eye.y-poolStage();
+  if(height<=0.||-segment.y<=height){return vec4f(0.);}
+  let stop=min(48.,length(segment)*(1.+height/segment.y));
+  let dims=vec2i(textureDimensions(hdr));
+  let st=q.uv*vec2f(dims)-.5;
+  let f=fract(st);
+  var sum=vec4f(0.);
+  for(var j=0;j<2;j++){
+    for(var i=0;i<2;i++){
+      let sample=textureLoad(hdr,clamp(vec2i(floor(st))+vec2i(i,j),vec2i(0),dims-1),0);
+      let w=select(1.-f.x,f.x,i==1)*select(1.-f.y,f.y,j==1);
+      let delta=(sample.a-stop)/(.2+.12*stop);
+      sum+=vec4f(sample.rgb,1.)*(w/(1.+delta*delta));
+    }
+  }
+  return vec4f(sum.rgb/max(.08,sum.a),0.);
 }
 @fragment fn bloomFS(q:Quad)->@location(0) vec4f {
   let uv=filmUV(q.uv);

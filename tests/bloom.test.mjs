@@ -36,6 +36,29 @@ test('only bloom and halation need highlight filtering, shafts use the shared de
   assert.equal(device.log.live, 0)
 })
 
+test('sunlit air enters the full mirror before pool shading and stays out of compact reflections', () => {
+  const { renderer, device, maps, output, rig, sim, s } = setup({ ...quiet, model: 'Physical', quality: 'High' })
+  const draw = (patch = {}, target = output) => {
+    device.log.draws.length = 0
+    renderer.render(target, rig, sim, { ...s, sunlight: 1, sunColumns: 145, reflection: 100, ...patch }, 0)
+    return device.log.draws.map(([, shader]) => shader)
+      .filter(shader => ['reflectedColumnsFS', 'addColumnsFS', 'poolFS', 'bloomFS'].includes(shader))
+  }
+  const small = device.createTexture({ size: [640, 360], format: output.format })
+  try {
+    assert.deepEqual(draw(), ['reflectedColumnsFS', 'addColumnsFS', 'poolFS', 'bloomFS'])
+    assert.deepEqual(draw({ reflection: 0 }), ['poolFS', 'bloomFS'])
+    assert.deepEqual(draw({ sunColumns: 0 }), ['poolFS'])
+    assert.deepEqual(draw({ quality: 'Low', trace: false }, small), ['poolFS', 'bloomFS'])
+  } finally {
+    renderer.destroy()
+    small.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
 // Place a single HDR glint at each of the 16 possible offsets in a 4 × 4 tile.
 // The gold satellites used to leave detached copies when they crossed the sky.
 test('the glow pass spreads tiny highlights evenly and clips sun columns to visible, sunlit air',
@@ -92,10 +115,10 @@ test('the glow pass spreads tiny highlights evenly and clips sun columns to visi
           pass.end()
         }
       }))
-      const measure = async () => {
+      const measure = async (draws = passes) => {
         device.queue.writeBuffer(uniforms, 0, values)
         const cmd = device.createCommandEncoder()
-        for (const draw of passes) draw(cmd)
+        for (const draw of draws) draw(cmd)
         cmd.copyTextureToBuffer({ texture: a }, { buffer: read, bytesPerRow: n * 8 }, size)
         device.queue.submit([cmd.finish()])
         await read.mapAsync(GPUMapMode.READ)
@@ -127,7 +150,7 @@ test('the glow pass spreads tiny highlights evenly and clips sun columns to visi
       // The blank depth texture returns zero. Translate the corresponding
       // plane from behind the pillars to just in front of the eye.
       globalSpan(values, 'optics')[1] = 0
-      globalSpan(values, 'transport')[2] = 1
+      globalSpan(values, 'cinemaSurface')[1] = 1
       globalSpan(values, 'eye').set([0, 2.4, 10])
       globalSpan(values, 'sun')[1] = 1
       const inv = globalSpan(values, 'inv')
@@ -142,6 +165,45 @@ test('the glow pass spreads tiny highlights evenly and clips sun columns to visi
       globalSpan(values, 'detail')[3] = 1
       globalSpan(values, 'light')[14] = .5
       assert.ok((await measure()).every(v => v === 0), 'no sunlight behind an opaque caster')
+
+      // Keep real scene depth and mirror depth separate in the renderer.
+      // Here both test passes read a blank z=0 plane and inv moves it.
+      const mirror = await Promise.all([renderer.p.reflectedColumns, renderer.p.addColumns].map(async (pass, i) => {
+        const module = device.createShaderModule({ code: pass.fragment.module.code })
+        const pipeline = await device.createRenderPipelineAsync({
+          layout: 'auto', vertex: { module, entryPoint: 'quad' },
+          fragment: { module, entryPoint: pass.fragment.entryPoint, targets: [{ format: a.format }] },
+        })
+        const group = (slot, entries) => device.createBindGroup({ layout: pipeline.getBindGroupLayout(slot), entries })
+        const frame = group(0, [
+          { binding: 0, resource: { buffer: uniforms } },
+          ...i ? [] : [
+            { binding: 1, resource: blank }, { binding: 2, resource: sampler },
+            { binding: 3, resource: depth }, { binding: 4, resource: device.createSampler({ compare: 'less-equal' }) },
+          ],
+        ])
+        const inputs = group(1, [{ binding: 1, resource: depth }, ...i ? [{ binding: 0, resource: b.createView() }] : []])
+        return cmd => {
+          const layer = cmd.beginRenderPass({ colorAttachments: [{ view: (i ? a : b).createView(), loadOp: 'clear', storeOp: 'store' }] })
+          layer.setPipeline(pipeline)
+          layer.setBindGroup(0, frame)
+          layer.setBindGroup(1, inputs)
+          layer.draw(3)
+          layer.end()
+        }
+      }))
+      globalSpan(values, 'detail')[2] = 1
+      inv[13] = -8
+      assert.ok((await measure(mirror)).every(v => v === 0), 'a caster shadows the reflected leg')
+      globalSpan(values, 'detail')[3] = 0
+      const reflected = await measure(mirror)
+      assert.ok(reflected.every(v => v < 0x7c00) && reflected.some(v => v > 0x3000), 'sunlit air beyond the water')
+      globalSpan(values, 'flood')[0] = 3
+      assert.ok((await measure(mirror)).every(v => v === 0), 'submerged camera')
+      globalSpan(values, 'flood')[0] = 0
+      inv[13] = 5
+      inv[5] = 0
+      assert.ok((await measure(mirror)).every(v => v === 0), 'the ray never enters the air')
     } finally {
       renderer.destroy()
       maps.destroy()

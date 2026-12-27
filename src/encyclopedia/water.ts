@@ -1,4 +1,5 @@
 import type { Entry } from './entry'
+import { sunlight } from './sunlight'
 
 const falling: Entry = {
   id: 'falling',
@@ -494,7 +495,7 @@ const spray: Entry = {
     },
   ],
   scenes: ['Inside the Plume', 'Yosemite Falls', 'Seljalandsfoss'],
-  see: ['spray-bow', 'white-water', 'krimml', 'freezing', 'victoria', 'bridalveil'],
+  see: ['sun-shafts', 'spray-bow', 'white-water', 'krimml', 'freezing', 'victoria', 'bridalveil'],
   sources: [
     { title: 'P. Lenard, Ueber die Electricität der Wasserfälle (1892)', publisher: 'Annalen der Physik, copy at Zenodo', url: 'https://zenodo.org/records/1587780' },
     { title: 'Characterization of ions at Alpine waterfalls', publisher: 'Atmospheric Chemistry and Physics', url: 'https://acp.copernicus.org/articles/12/3687/2012/acp-12-3687-2012.pdf' },
@@ -1359,4 +1360,4 @@ const lightTricks: Entry = {
   ],
 }
 
-export const water: readonly Entry[] = [falling, discharge, plungePool, sprayBow, spray, seasons, sound, whiteWater, measuring, kinds, hydropower, surges, warming, lightTricks]
+export const water: readonly Entry[] = [falling, discharge, plungePool, sprayBow, spray, seasons, sound, whiteWater, measuring, kinds, hydropower, surges, warming, lightTricks, ...sunlight]

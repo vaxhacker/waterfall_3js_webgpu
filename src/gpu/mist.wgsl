@@ -253,7 +253,10 @@ fn mistRadiance(p:vec3f,sun:f32,above:f32,visible:f32,thick:f32,scatter:vec2f)->
   let body=1.-exp(-.6*(sun+above));
   let single=exp(-sun)*scatter.x;
   let many=.85/(1.+.3*sun)*scatter.y;
-  let beam=lightColor()*g.whitewater.x*g.jetSpray.w*visible;
+  var beam=lightColor()*g.whitewater.x*g.jetSpray.w*visible;
+  if(g.cinemaSurface.y>0.){
+    beam*=1.+.8*sat(columnWeight(p));
+  }
   let pool=poolTint(poolPigment(finishTint()))*(.17*exp(-.7*max(0.,p.y-poolStage())));
   // Mist gathers light from the whole scene, so it is paler than the sky.
   let sky=skyTint();

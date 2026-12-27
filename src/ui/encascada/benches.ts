@@ -9,6 +9,7 @@ import './models/pool-model'
 import './models/power-model'
 import './models/retreat-model'
 import './models/year-model'
+import './models/sunlight-models'
 
 /** The working element of each diagram. */
 export const benches: Record<Diagram, (moving: boolean) => TemplateResult> = {
@@ -19,6 +20,8 @@ export const benches: Record<Diagram, (moving: boolean) => TemplateResult> = {
   bow: (moving) => html`<bow-model .running=${moving}></bow-model>`,
   columns: (moving) => html`<columns-model .running=${moving}></columns-model>`,
   power: (moving) => html`<power-model .running=${moving}></power-model>`,
+  reflection: (moving) => html`<reflection-model .running=${moving}></reflection-model>`,
+  haze: (moving) => html`<haze-model .running=${moving}></haze-model>`,
   year: (moving) => html`<year-model .running=${moving}></year-model>`,
 }
 /** The article a diagram lives in. Falls only show a picture of it. */

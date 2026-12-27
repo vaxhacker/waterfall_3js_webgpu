@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 const models = {
   'retreat-model': 'retreat', 'falling-model': 'falling', 'channel-model': 'discharge', 'pool-model': 'plunge-pool',
   'bow-model': 'spray-bow', 'columns-model': 'basalt-columns', 'power-model': 'hydropower', 'year-model': 'seasons',
+  'reflection-model': 'reflected-light', 'haze-model': 'sun-shafts',
 }
 
 export async function checkEncascada(page) {
@@ -195,6 +196,14 @@ export async function checkEncascada(page) {
     assert.deepEqual(await requests(), [['visit-scene', { index: target, elevation: 4 }]], 'a loaded scene uses the simulator minimum')
 
     await checkScreens(page, book, key, heading)
+    await open('rendering-light')
+    const comparison = book.locator('article-page .comparison')
+    await comparison.getByRole('slider').fill('80')
+    assert.equal(await comparison.evaluate(el => el.style.getPropertyValue('--split')), '80%')
+    assert.deepEqual(await comparison.locator('img').evaluateAll(images => Promise.all(images.map(async image => {
+      await image.decode()
+      return [image.naturalWidth, image.naturalHeight]
+    }))), [[1280, 720], [1280, 720]])
     await checkModels(page, book, open)
     assert.deepEqual((await requests()).filter(([type]) => type === 'tune'), [], 'no diagram writes to the scene')
     await checkOptions(book, key)
@@ -207,7 +216,7 @@ export async function checkEncascada(page) {
     await page.emulateMedia({ reducedMotion: null })
     await page.setViewportSize(size)
   }
-  console.log('Encascada · search, history, articles, atlas, scale, timeline, eight diagrams, options and 320 px width passed')
+  console.log('Encascada · search, history, articles, atlas, scale, timeline, ten diagrams, options and 320 px width passed')
 }
 
 /** The atlas, the scale chart and the timeline, by pointer and by key. */

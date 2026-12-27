@@ -1457,6 +1457,10 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let fill=reflectedLight*warmth*mix(1.,.45+.55*l,g.bounce.w);
     lit=color*lightColor()*fill*0.38+rim*skyTint()*0.026+color*(ambient*(1.-.1*g.bounce.w)+lightColor()*(light*l*0.34*(1.+.85*g.bounce.w)))+lightColor()*l*spec*0.74*(1.+.4*g.bounce.w);
     lit+=washLight;
+    if(g.cinemaSurface.y>0.&&kind==0&&wet>0.){
+      let opening=sat(columnWeight(p))*sat(wet)*(1.-snow);
+      lit+=solarColor()*opening*l*(.085*light*color+.26*spec);
+    }
     if(!plant&&!fixture){lit+=color*lightColor()*l*bankCaustic(p,n);}
     if(atLake()&&cliff){lit+=color*lakeSun(light,l,fill,n.y);}
     if(!plant&&(!atStation||finish!=4)){

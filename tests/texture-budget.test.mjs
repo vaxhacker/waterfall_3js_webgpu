@@ -428,6 +428,11 @@ test('rock scan, reflection, sun columns and video controls reach separate GPU f
     assert.equal(readGlobal(main, 'cinemaSurface')[0], Math.fround(expected / 100))
     assert.equal(readGlobal(main, 'geometry')[3] > 0, expected > 0)
     assert.equal(readGlobal(main, 'dataBus')[2], bashPlane)
+    const reflected = device.log.uniforms.find(u => u.length === globalsLength && readGlobal(u, 'detail')[2])
+    assert.ok(reflected, 'the reflected camera gets a separate uniform buffer')
+    assert.equal(readGlobal(reflected, 'cinemaSurface')[2], renderer.images.mirror.height)
+    assert.deepEqual(readGlobal(reflected, 'transport'), readGlobal(main, 'transport'))
+    assert.deepEqual(readGlobal(reflected, 'subTravel'), readGlobal(main, 'subTravel'))
     const light = readGlobal(main, 'cinemaSurface')[1]
     assert.equal(light > 0, sunColumns > 0)
     return light

@@ -11,6 +11,8 @@ import focus from '../styles/focus.css'
 import scroll from '../styles/period-scroll.css'
 import styles from '../styles/article-page.css'
 import { formulas } from './formulas'
+import withoutColumns from '../samples/sunlight-off.webp'
+import withColumns from '../samples/sunlight-on.webp'
 import '../reference/fact-table'
 import '../reference/outline-list'
 import '../reference/title-band'
@@ -109,6 +111,19 @@ export class ArticlePage extends LitElement {
           <h3 id="diagram" class=${this.diagram === entry.title ? 'sr' : ''} tabindex="-1">${this.diagram}</h3>
           <slot name="bench"></slot>
         </section>` : ''}
+        ${entry.id === 'rendering-light' ? html`<figure class="comparison">
+          <div>
+            <img src=${withoutColumns} alt="Shaded pool in Hidden Sanctuary with pollen and no sun columns" />
+            <img src=${withColumns} alt="Same view with bright shafts of sunlight crossing the bank" />
+          </div>
+          <label>Compare Sun columns at 0% (left) and 200% (right)
+            <input type="range" min="0" max="100" value="50" aria-label="Share showing the original scene"
+              @input=${(e: Event) => {
+                const range = e.currentTarget as HTMLInputElement
+                range.closest('figure')?.style.setProperty('--split', range.value + '%')
+              }} />
+          </label>
+        </figure>` : ''}
         <div class="columns">
           <article>
             ${this.diagram ? '' : html`<p class="lead">${entry.summary}</p>`}

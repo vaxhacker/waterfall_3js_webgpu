@@ -160,6 +160,9 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
       lightColor()*vec3f(.19,.77,.99)*floor;
     if(stainedPool()){shafts=mix(shafts,stainDeep()*shafts.g*stainClear(.5*max(0.,level-g.eye.y)),stainPool());}
   }
+  if(g.cinemaSurface.y>0.&&path>.02){
+    shafts+=submergedColumns(g.eye.xyz,direction,path);
+  }
   let grains=suspendedLight(direction,path)*(.045*skyTint()+.12*head*lightColor())*floor;
   let scattered=scatter*light*g.subTone.w*g.subWater.y;
   let color=c*trans+((1.-trans)*(scattered+shafts)+grains)*g.subTone.rgb;
