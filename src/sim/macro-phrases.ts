@@ -448,7 +448,7 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   lean: [37, ['Level', 'turn the picture back until the stripes lie flat'], ['Steep', 'turn the picture until the stripes run downhill']],
   crosslegs: [38, ['Left over right', 'wind the streams until they cross to the left'], ['Right over left', 'wind the streams until they cross to the right']],
   knees: [36, ['Knees left', 'bend every stream to the left on its way down'], ['Knees right', 'bend every stream to the right on its way down']],
-  lamplift: [37, ['Only the feet', 'tip the lamps down to the floor of the cave'], ['Look up', 'tip the lamps up to the place where the legs begin']],
+  lamplift: [37, ['Pool of light', 'tip the lamps down to the water'], ['Look up', 'lift the light toward the lip of the falls']],
   lids: [36, ['Half awake', 'shrink the moon in the pool and close the funnel'], ['Wide open', 'let the moon in the pool grow until the iris fills it']],
   glance: [35, ['To the left', 'let the iris slide to the left of the pupil'], ['To the right', 'let the iris slide to the right of the pupil']],
   fibers: [36, ['Bare iris', 'let the foam sink until the iris is one smooth color'], ['Sharp fibers', 'pull the foam into thin dark lines']],

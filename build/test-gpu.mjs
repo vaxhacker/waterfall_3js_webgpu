@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { access, readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { limitTestCores } from '../tests/cores.mjs'
 import { gpuLanes } from '../tests/test-plan.mjs'
 
 // The native driver owns device and pipeline caches for the lifetime of a
@@ -17,6 +18,7 @@ try {
   )
 }
 
+limitTestCores()
 const lanes = gpuLanes()
 const suites = []
 const tests = resolve(root, 'tests')

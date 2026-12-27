@@ -1,6 +1,15 @@
 import { defineDials } from './dials'
 import type { Settings } from './settings'
 
+export const worldEditions = {
+  temple: { form: 'vrTempleForm', finish: 'vrTempleFinish', choices: ['Dome', 'Vault', 'Arcade', 'Cross'] },
+  mill: { form: 'vrMillForm', finish: 'vrMillFinish', choices: ['Lattice', 'Beacon'] },
+  towers: { form: 'vrTowerForm', finish: 'vrTowerFinish', choices: ['Blocks', 'Loggia'] },
+  ships: { form: 'vrShipForm', finish: 'vrShipFinish', choices: ['Saucer', 'Delta'] },
+  study: { form: 'vrStudyForm', finish: 'vrStudyFinish', choices: ['Primitives', 'Doorway'] },
+} as const
+export const worldFinishes = ['Original', 'Marble', 'Jade', 'Cobalt', 'Obsidian', 'Copper', 'Chrome'] as const
+
 // Independent sets of spatial transforms, in the spirit of VRML Transform,
 // Shape, DEF/USE and TimeSensor. No external world, script or plug-in is loaded.
 export const webWorld = defineDials({
@@ -11,7 +20,7 @@ export const webWorld = defineDials({
     3,
     0.01,
     '×',
-    'Surround the orb with six pointed arches. The stone steps continue below the water.',
+    'Place a dome or vaults around the orb. The stone steps continue below the water.',
   ],
   vrShrineX: [-2.2, 'Pavilion X', -12, 12, 0.05, 'm', 'Position the temple across the water.'],
   vrShrineZ: [2.1, 'Pavilion Z', -8, 15, 0.05, 'm', 'Move the temple between the pool and the viewer.'],
@@ -40,7 +49,7 @@ export const webWorld = defineDials({
     2,
     0.005,
     'Hz',
-    'Turn the orb, its rings and the sphere and box. Stop at zero or use a negative rate to reverse.',
+    'Turn the orb, its rings and the selected study. Stop at zero or use a negative rate to reverse.',
   ],
   vrMill: [
     0,
@@ -49,7 +58,7 @@ export const webWorld = defineDials({
     3,
     0.01,
     '×',
-    'Build a tapered tower with a stone quay, timber jetty and four cloth sails.',
+    'Place a windmill with a stone quay, timber jetty and four cloth sails.',
   ],
   vrMillX: [3, 'Mill X', -12, 12, 0.05, 'm', 'Place the windmill on either side of the cascade.'],
   vrMillZ: [0.4, 'Mill Z', -10, 14, 0.05, 'm', 'Move the mill along the depth axis.'],
@@ -158,12 +167,12 @@ export const webWorld = defineDials({
   vrRepeat: [2.9, 'Tower spacing', 1, 10, 0.05, 'm', 'Set the interval between matching rows of towers.'],
   vrShips: [
     0,
-    'Saucer formation',
+    'Aircraft',
     0,
     24,
     1,
     '',
-    'Build a squadron of low-polygon spacecraft from ellipsoids, glowing ports and cones.',
+    'Fly a squadron of saucers or swept-wing aircraft above the falls.',
   ],
   vrOrbit: [
     4.75,
@@ -199,19 +208,32 @@ export const webWorld = defineDials({
     4,
     0.01,
     '×',
-    'Scale the hulls, cockpit domes and pools of light beneath the saucers.',
+    'Scale the aircraft and the pools of light beneath them.',
   ],
   vrShapes: [
     0,
-    'Sphere & box',
+    'Study',
     0,
     3,
     0.01,
     '×',
-    'Stage the red sphere and blue box from the introductory VRML97 example.',
+    'Stage the rotating primitives or the door and floating steps.',
   ],
-  vrShapesY: [1.7, 'Study height', 0, 10, 0.05, 'm', 'Set the center line of the sphere and cube.'],
-  vrShapesZ: [1.1, 'Study depth', -8, 12, 0.05, 'm', 'Bring the rotating primitive study toward the camera.'],
+  vrShapesY: [1.7, 'Study height', 0, 10, 0.05, 'm', 'Set the height of the doorway or primitive study.'],
+  vrShapesZ: [1.1, 'Study depth', -8, 12, 0.05, 'm', 'Bring the doorway or primitives toward the camera.'],
+  vrTempleForm: [0, 'Temple form', 0, 3, 1, '', 'Choose 0 for Dome, 1 for Vault, 2 for Arcade or 3 for Cross.'],
+  vrTempleFinish: [0, 'Temple finish', 0, 6, 1, '', 'Change the temple surface. Original, marble, jade, cobalt, obsidian, copper or chrome.'],
+  vrMillForm: [0, 'Mill form', 0, 1, 1, '', 'Choose 0 for Lattice or 1 for Beacon.'],
+  vrMillFinish: [0, 'Mill finish', 0, 6, 1, '', 'Change the mill surface. Original, marble, jade, cobalt, obsidian, copper or chrome.'],
+  vrTowerForm: [0, 'Tower form', 0, 1, 1, '', 'Choose 0 for Blocks or 1 for Loggia.'],
+  vrTowerFinish: [0, 'Tower finish', 0, 6, 1, '', 'Change the tower surface. Original, marble, jade, cobalt, obsidian, copper or chrome.'],
+  vrShipForm: [0, 'Ship form', 0, 1, 1, '', 'Choose 0 for Saucer or 1 for Delta.'],
+  vrShipFinish: [0, 'Ship finish', 0, 6, 1, '', 'Change the ship surface. Original, marble, jade, cobalt, obsidian, copper or chrome.'],
+  vrStudyForm: [0, 'Study form', 0, 1, 1, '', 'Choose 0 for Primitives or 1 for Doorway.'],
+  vrStudyFinish: [0, 'Study finish', 0, 6, 1, '', 'Change the study surface. Original, marble, jade, cobalt, obsidian, copper or chrome.'],
+  vrInlay: [100, 'Finish mix', 0, 100, 1, '%', 'Blend each chosen finish with its model’s original colors. At zero only the original colors show.'],
+  vrGrain: [1, 'Pattern scale', .25, 4, .05, '×', 'Adjust the size of stone veins, copper patina and mosaic tiles.'],
+  vrTrim: [100, 'Gold trim', 0, 100, 1, '%', 'Preserve gold details on the refinished surfaces. Reduce to cover the trim as well.'],
   vrMachHue: [
     178,
     'Model color',
@@ -219,7 +241,7 @@ export const webWorld = defineDials({
     360,
     1,
     '°',
-    'Color the orb, mill and tower windows, and saucer lights.',
+    'Tint the orb, doorway, aircraft lights and the windows in the mill and towers.',
   ],
   vrMachLamp: [
     0.77,
@@ -228,7 +250,7 @@ export const webWorld = defineDials({
     5,
     0.01,
     '×',
-    'Scale the light from the mill windows, ship ports and tower cores.',
+    'Adjust the brightness of windows, aircraft lights and the doorway.',
   ],
   vrMachYaw: [
     0,
@@ -237,7 +259,7 @@ export const webWorld = defineDials({
     180,
     1,
     '°',
-    'Turn the temple steps, mill, tower faces and sphere and box around their own centers.',
+    'Turn the temple, mill, tower faces and study around their own centers.',
   ],
   vrMachGloss: [
     0.55,
@@ -246,7 +268,7 @@ export const webWorld = defineDials({
     1,
     0.01,
     '',
-    'Reflect the sky in the painted metal and the colored primitives.',
+    'Adjust the reflections on model surfaces.',
   ],
 })
 // These placements fit the opening pool. The tour has its own camera and
@@ -265,6 +287,11 @@ export const webRecipes = {
   Towers: { vrTowers: 4, vrDeck: 0.59, vrSetback: 2.85, vrFloors: 7, vrRowZ: 0.7, vrRepeat: 1.45 },
   Spacecraft: { vrShips: 5, vrAltitude: 5.3, vrMachHue: 325, vrOrbit: 2.4, vrShipSize: 0.78 },
   'Annex D': { vrShapes: 0.74, vrShapesY: 0.99, vrShapesZ: 4.65, vrSpin: 0.01 },
+  'Marble arcade': { vrTemple: .94, vrTempleForm: 2, vrTempleFinish: 1, vrShrineX: -3.7, vrMachYaw: -18, vrOrbLight: 3 },
+  'Lit staircase': { vrShapes: 1.68, vrStudyForm: 1, vrStudyFinish: 3, vrShapesY: 2, vrShapesZ: 4, vrSpin: 0, vrMachHue: 35 },
+  'Copper beacon': { vrMill: .73, vrMillForm: 1, vrMillFinish: 5, vrMillX: 3, vrMillZ: 2.6 },
+  'Jade loggia': { vrTowers: 2, vrTowerForm: 1, vrTowerFinish: 2, vrFloors: 5, vrSetback: 3.65, vrRepeat: 2.8 },
+  'Delta wing': { vrShips: 3, vrShipForm: 1, vrShipFinish: 6, vrOrbit: 3.4, vrAltitude: 6.1, vrShipSize: 1.35 },
   Clear: { vrShapes: 0, vrShips: 0, vrMill: 0, vrTowers: 0, vrTemple: 0 },
 } satisfies Record<string, Partial<Settings>>
 export function webWorldUniforms(s: Settings, sailTurns = s.vrSails) {
@@ -305,5 +332,8 @@ export function webWorldUniforms(s: Settings, sailTurns = s.vrSails) {
     s.vrMillAge / 100,
     s.vrMillRoof / 100,
     s.vrMillReach / 100,
+    Math.round(s.vrTempleFinish), Math.round(s.vrMillFinish), Math.round(s.vrTowerFinish), Math.round(s.vrShipFinish),
+    Math.round(s.vrStudyFinish), s.vrInlay / 100, s.vrGrain, s.vrTrim / 100,
+    Math.round(s.vrTempleForm), Math.round(s.vrStudyForm), Math.round(s.vrShipForm), Math.round(s.vrTowerForm),
   ]
 }

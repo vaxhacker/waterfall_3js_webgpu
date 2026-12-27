@@ -96,7 +96,7 @@ header {
   border: 1px solid #160a17;
   border-radius: 19px;
   background:
-    radial-gradient(ellipse at 50% 43%, #712c3d87, transparent 55%),
+    radial-gradient(ellipse at 71% 43%, #712c3d87, transparent 55%),
     radial-gradient(ellipse at 50% 47%, #30192d, #170f20 75%);
   box-shadow:
     inset 0 0 19px 3px #09020c, inset 0 1px 4px #010103,
@@ -124,12 +124,38 @@ header {
   font: 12px ui-monospace, monospace;
   color: var(--aqua);
 }
-.art { position: relative; }
-canvas {
-  display: block;
+/* One continuous gesture surface. The scene and singer have separate clocks. */
+.art {
+  position: relative;
+  margin: 6px 10px 9px;
+  pointer-events: none;
+}
+scene-glass {
+  position: absolute;
+  inset: 0 56% 0 0;
+  border-radius: 50% 50% 9px 9px / 38% 38% 9px 9px;
+  box-shadow: 0 0 0 1px #fcce91, 0 0 0 3px #290f22, 0 0 0 4px #b8795266;
+}
+scene-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 14px 2px #15091c9c;
+  background: linear-gradient(122deg, #fff8d619 22%, transparent 23% 30%, #fff8d60d 31%, transparent 52%);
+}
+scene-glass img {
   position: absolute;
   inset: 0;
   width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.singer {
+  display: block;
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 55%;
   height: 100%;
 }
 .ruler {

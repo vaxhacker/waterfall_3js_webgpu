@@ -20,7 +20,8 @@ const { outputFiles } = await build({
    export * from './src/sim/idle'
    export {idleTour} from './src/sim/idle-tour'
    export {afterHours} from './src/sim/after-hours'
-   export {saverScenes,saverUniforms,saver} from './src/sim/saver'
+   export {saverUniforms,saver} from './src/sim/saver'
+   export {saverScenes} from './src/sim/saver-library'
    export {night,terminal,nightUniforms} from './src/sim/night-effects'
    export * from './src/sim/vr-world'
    export * from './src/sim/checker'
@@ -72,7 +73,7 @@ for (const [bank, dials, pack, size] of [
   [m.millBank, m.industrial, m.industrialUniforms, 16],
   [m.orbitBank, m.orbits, m.orbitUniforms, 16],
   [m.checkerBank, m.checker, (s) => m.checkerUniforms(s, new Simulation().syncChecker(s)), 20],
-  [m.webBank, m.webWorld, m.webWorldUniforms, 36],
+  [m.webBank, m.webWorld, m.webWorldUniforms, 48],
   [
     {
       title: 'Screen Saver Control',

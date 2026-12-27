@@ -18,7 +18,7 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-## Try WaterfallSim 1.15.0
+## Try WaterfallSim 1.16.0
 
 Make a button that turns up the waterfall. Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), choose **Apps → WaterfallLISP**, paste this line and press **Enter**.
 
@@ -40,12 +40,16 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 
 | Try next | Where to start |
 | --- | --- |
+| Watch a spring thaw | In **Explorer → Fluid → Pool & shoreline**, set **Seasonal runoff** to 100% and **Year length** to 60 seconds. [Follow the water through a full year](docs/GUIDE.md#run-a-seasonal-catchment). |
+| Give a channel a rhythm | In [Channel mixer](docs/audio/EFFECT-CHAINS.md), add **TURBULENCE** to a strip and click the 16 steps. Try **Bitcrusher** before and after it. |
+| Follow the falls | In **Sens0R → Water pickup**, switch off **Mix volume** and leave **Water tone** on. Fly away from the falls and listen for the change in tone. |
 | Set an exact modulation depth | Open an LFO or sidechain control. Click the digits to type a percentage. Use **Map range** to set the limits. |
 | Design a river | In [WATERWAY](docs/WATERWAY.md), lock the channel and shuffle the entrance and destination. [Follow the Water](https://thewaterfall.co/#t=14rfqxo) takes you through six scenes. |
-| Place a microphone | Open [Field Recorder](docs/FIELD-RECORDER.md), choose **River falls** and try **Across the gorge**. Move a stand toward the crest and listen with sound on. |
-| Mix two scenes | Press **/** to open A/B mix. Choose a TOASTER wipe and move the fader. In Tour Editor, preview the transition before applying it to a cue. |
+| Place a microphone | Open [Field Recorder](docs/FIELD-RECORDER.md), choose **Glass rain** and open **Microphones**. Aim a stand and watch the four pickup bars change. |
+| Mix two scenes | Press **/** to open A/B mix. Press **L** for Channel mixer. Select **A** or **B** to edit either scene while the picture keeps playing. |
+| Try a video transition | In Tour Editor, click a saved video exit. Choose a TOASTER wipe and press **Preview** to see how it fits the cue before applying it. |
 
-[What changed in 1.15.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
+[What changed in 1.16.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
 
 **Running on a smaller GPU?** Try [Detail 30](https://thewaterfall.co/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://thewaterfall.co/?lite=1) for a lighter scene or [Ultra light](https://thewaterfall.co/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 
@@ -56,7 +60,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 
 [**WaterfallSim 1.8**](docs/release/CHANGES.md) · A tour goes on while you change a setting. **Moonbeamz** shows a waterfall of its own under the moon. An AI agent in Chrome can use nearly every tool, and **Encascada** has 142 articles.
 
-[**WaterfallSim 1.7**](docs/release/CHANGES.md) · **TINSEL** puts up Christmas trees, **OLD GROWTH** grows giant redwoods, **HUSH** brings deer to the water and **PELT** grows moss on the stone. See nine falls of Lake Superior in **The Long Way to Grand Marais**.
+[**WaterfallSim 1.7**](docs/release/CHANGES.md) · **TINSEL** puts up Christmas trees, **OLD GROWTH** grows giant redwoods, **HUSH** brings deer to the water and **MOSS** grows moss on the stone. See nine falls of Lake Superior in **The Long Way to Grand Marais**.
 
 [**WaterfallSim 1.6**](docs/release/CHANGES.md) · **FRONDZ** grows palms by the falls. **Explorer** holds every setting, and the Simulation panel is gone. Rate scenes with stars, and fly to the Moon in **Twelve Reels Home**.
 
@@ -238,7 +242,7 @@ In **Apps → Chroma Flow**, release [dye in the river](docs/DYE.md). A material
 
 [![The river upstream, the translucent lip from the side and the mist where the water lands](renders/River-to-pool.webp)](https://thewaterfall.co/#t=1aa6fur)
 
-[The Last Bend](https://thewaterfall.co/#p=dx9o7b) → [Clear Over the Lip](https://thewaterfall.co/#p=p4ul1e) → [In the White Room](https://thewaterfall.co/#p=1ca8sav) → [The Downstream Side](https://thewaterfall.co/#p=1fs7da5)
+[The Last Bend](https://thewaterfall.co/#p=dx9o7b) → [Clear Over the Lip](https://thewaterfall.co/#p=p4ul1e) → [In the White Room](https://thewaterfall.co/#p=1ca8sav) → [The Downstream Side](https://thewaterfall.co/#p=fhmmmj)
 
 In **Fluid → Upstream river**, link the river to the fall or set its current independently. Under **Whitewater**, lower the aeration to see through the crest. Bring it back up and watch the strands separate into foam. **M** opens the equations behind the motion. **P** samples the image and the surface beneath the pointer.
 
@@ -249,7 +253,7 @@ Select a screenshot to play its tour. Each caption opens the individual scene.
 | [Headwaters](https://thewaterfall.co/#t=1aa6fur) | [Moonfall](https://thewaterfall.co/#t=1tiai4p) |
 | --- | --- |
 | [![A low view across sunlit ripples toward the falls](renders/Downstream.webp)](https://thewaterfall.co/#t=1aa6fur) | [![A blue moon fills the sky over a distant wall of water](renders/Pale-flood.webp)](https://thewaterfall.co/#t=1tiai4p) |
-| [The Downstream Side](https://thewaterfall.co/#p=1fs7da5) · Look up through the mist. | [The Pale Flood](https://thewaterfall.co/#p=j5r04g) · Follow the folds in the sky. |
+| [The Downstream Side](https://thewaterfall.co/#p=fhmmmj) · Look up through the mist. | [The Pale Flood](https://thewaterfall.co/#p=j5r04g) · Follow the folds in the sky. |
 | **[The Grand Tour](https://thewaterfall.co/#t=prot2o)** | **[Cloud Terraces](https://thewaterfall.co/#t=129cgih)** |
 | [![A blue planet rises over the canopy and a narrow waterfall](renders/Earth.webp)](https://thewaterfall.co/#t=prot2o) | [![A vine-covered gate frames a forest waterfall](renders/Orchid-gate.webp)](https://thewaterfall.co/#t=129cgih) |
 | [Earth · The Blue Hour](https://thewaterfall.co/#p=speku7) · Eight planetary skies. | [Orchid Gate](https://thewaterfall.co/#p=v8nce9) · Mist catches the stepped stone. |
@@ -310,7 +314,7 @@ A 120 Hz simulation drives contacts, droplets and transported flow. WebGPU compu
 
 The falling sheet is a parameterized flow model. The pool solves surface waves. [Fidelity limits](docs/FEATURES.md#fidelity-and-validation-limits) explain the approximations, including screen-space optics and what resets on replay.
 
-[Documentation](docs/README.md) · [Architecture](docs/architecture/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
+[Documentation](docs/README.md) · [Architecture](docs/architecture/README.md) · [Audio code map](src/audio/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
 
 Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours, and `npm run pictures` after a change to a scene or to how scenes are drawn. It needs Chrome and a graphics card, and draws only what is outdated. [Verification instructions](docs/GUIDE.md#verification) list focused tests.
 

@@ -1,3 +1,4 @@
+import { regressionScene } from './fixtures/scene.mjs'
 import './parallel.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,6 +10,7 @@ const { outputFiles } = await build({
     contents: `
     export {reels} from './src/sim/reels'
     export * from './src/sim/saver'
+    export { saverScenes } from './src/sim/saver-library'
     export * from './src/sim/recipe'
     export {legacyColorKey} from './src/sim/material-edits'
     export { macroKeys } from './src/sim/macro-dials'
@@ -213,7 +215,7 @@ const {
   poolSurface,
   defaults,
   preset,
-  presets,
+  presets, presetIndex, formerScene,
   controls,
   resolution,
   withLiquid,
@@ -962,13 +964,19 @@ test('cascade morph staggers the water, light and lens without rebuilding terrai
 })
 
 test('game looks, text styles and their slider values survive scene export and legacy snapshots', () => {
-  for (const look of ['PlayStation', 'Elden Ring']) {
-    const indices = presets.flatMap((_, i) => (preset(i).look === look ? [i] : []))
-    assert.equal(indices.length, 4)
-    for (const index of indices) {
-      const camera = new CameraRig(),
-        sim = new Simulation()
-      const settings = { ...preset(index), lettering: look }
+  // Old saves still use the original eight designs, even after curation.
+  const games = {
+    PlayStation: ['Bonus Lagoon', 'Kiln Run', 'Memory Card Sea', 'The Drowned Arcade'],
+    'Elden Ring': ['Tithe of Gold', 'The Pale Choir', 'The Mercurial Well', 'Harvest of Cinders'],
+  }
+  for (const [look, originals] of Object.entries(games)) {
+    const names = new Set(originals)
+    assert.equal(names.size, 4)
+    for (const [i, scene] of presets.entries()) if (preset(i).look === look) names.add(scene.name)
+    for (const name of names) {
+      const camera = new CameraRig(), sim = new Simulation(), index = presetIndex(name)
+      const settings = { ...regressionScene({ preset, presetIndex, formerScene }, name), lettering: look }
+      assert.equal(settings.look, look, name)
       const json = sceneJSON(settings, camera, sim, index)
       assert.deepEqual(restoreScene(json, camera, sim).settings, settings)
     }
@@ -1171,7 +1179,9 @@ test('Nightfall controls and every scene setting have a tooltip and round-trip',
   assert.ok(blackMass.altar && blackMass.bats > 0 && blackMass.sigil > 0)
   assert.deepEqual(validateSettings(blackMass), blackMass)
   for (const field of Object.keys(s)) if (field !== 'routes') assert.ok(advice[field]?.length > 7, field)
-  assert.equal(presets.length, 148 + reels.reduce((count, reel) => count + reel.scenes.length, 0))
+  const reelNames = reels.flatMap((reel) => reel.scenes.map((scene) => scene.name))
+  assert.equal(presets.length, 148 + reelNames.length)
+  assert.deepEqual(presets.slice(148).map((scene) => scene.name), reelNames)
   assert.equal(new Set(presets.map((p) => p.name)).size, presets.length)
 })
 

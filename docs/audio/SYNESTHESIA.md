@@ -1,5 +1,7 @@
 # Synesthesia
 
+[Play one patch two ways](../reviews/SECOND-LISTEN.md#play-one-patch-two-ways) · Hear the color of a passing fish, play the light in a flooded room and find an edge that keeps changing.
+
 Use the picture as a sidechain. A bright waterfall can duck the low roar, a patch of orange can open the echo, or a flash can raise the mist. The signal comes from the rendered scene. It needs no microphone, screen sharing or audio input. It never plays notes, strikes instruments or advances a score.
 
 ## Play the five scenes

@@ -17,6 +17,11 @@ export async function checkSourceWindows(page, selector = 'cascade-lab') {
       paused: el.lab.sim.paused,
       settings: JSON.stringify(el.lab.settings),
     }))
+  const checkChantView = async shell => {
+    const chant = shell.locator('chant-studio')
+    assert.ok(await chant.evaluate((el, root) => el.camera === root.lab.camera.camera && el.watchVideo === root.lab.watchVideo, host))
+    await chant.locator('scene-glass').waitFor({ state: 'visible' })
+  }
   const strip = (id) => app('mixer').locator('mix-strip[track="' + id + '"] .owner')
   const close = (name) =>
     app(name)
@@ -63,6 +68,7 @@ export async function checkSourceWindows(page, selector = 'cascade-lab') {
     ['city', 'City', 'audioCity'],
     ['wf2080', 'Wf2080', 'audioWf2080'],
     ['wf33', 'Wf33', 'audioWf33'],
+    ['leakypipe', 'LeakyPipe', 'audioLeakyPipe'],
     ['choir', 'Choir', 'audioChoir'],
     ['bells', 'Bells', 'audioBells'],
     ['metal', 'Metal', 'audioNoise'],
@@ -85,6 +91,7 @@ export async function checkSourceWindows(page, selector = 'cascade-lab') {
     await open(name)
     const instrument = app(name).locator(apps[name])
     await instrument.waitFor()
+    if (name === 'chant') await checkChantView(app(name))
     assert.deepEqual(await state(), before)
     const levels = sourceLevels(instrument)
     const target = (await levelKeys(levels)).indexOf(key)
@@ -100,6 +107,7 @@ export async function checkSourceWindows(page, selector = 'cascade-lab') {
         .locator(apps[name])
         .evaluate((el, key) => el.settings[key], key)
     assert.equal(await read(), 100)
+    if (name === 'chant') await checkChantView(app('mixer'))
     await strip('TapeA').click()
     await strip(id).click()
     assert.equal(await read(), 100)

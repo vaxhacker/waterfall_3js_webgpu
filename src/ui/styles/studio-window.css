@@ -254,14 +254,19 @@ small {
 :host(#frondz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* The chart of the pool runs from edge to edge, at one height for all of it. */
 :host(#hydro) {
-  --window-width: 1040px;
-  --window-height: min(800px, 100dvh - 16px);
-  top: clamp(8px, (100dvh - 800px) / 2, 60px);
+  --window-width: 904px;
+  --window-height: calc(100dvh - 16px);
+  --chart-height: 696px;
+  left: clamp(8px, (100vw - var(--window-width)) / 2, var(--edge, 18px));
+  top: clamp(8px, (100dvh - var(--chart-height)) / 2, 76px);
 }
-:host(#hydro) section:has(#content:not([hidden])) { height: var(--window-height); }
-:host(#hydro) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+@media (width < 718px) {
+  :host(#hydro) { --chart-height: 800px; }
+}
+:host(#hydro) section:has(#content:not([hidden])) { height: min(var(--chart-height), var(--window-height)); }
+:host(#hydro) #content:not([hidden]) { container: pool / size; flex: 1; padding: 0; overflow-x: hidden; }
 :host(#hydro) ::slotted(instrument-view) { display: grid; min-height: 100%; }
-/* The surgery stands to the right, like PELT, with the bar in view where there is room. */
+/* The surgery stands to the right, like MOSS, with the bar in view where there is room. */
 :host(#openwide) {
   --window-width: 1060px;
   --window-height: min(900px, 100dvh - 16px);
@@ -332,7 +337,7 @@ small {
   top: 8px;
   left: max(8px, 100vw - var(--desk-reserve, 0px) - 1224px);
 }
-/* A low screen gives PELT its whole height and keeps the Apps button free
+/* A low screen gives MOSS its whole height and keeps the Apps button free
    beside it. With more room, or less width, the whole bar stays in view. */
 @media (width > 810px) and (height >= 860px), (810px < width < 1232px) and (height >= 710px) {
   :host(#pelt) {
@@ -698,6 +703,8 @@ small {
 /* The synthesizer reaches the frame on every side. */
 :host(#wf33) { --window-width: 820px; }
 :host(#wf33.instrument) #content { padding: 0; border-top: 0; }
+:host(#leakypipe) { --window-width: 620px; }
+:host(#leakypipe.instrument) #content { padding: 0; border-top: 0; }
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {
   --window-width: min(920px, 100vw - var(--desk-reserve, 0px) - 16px);
@@ -761,7 +768,7 @@ small {
   /* PAN•FORD is nearly as wide as the screen, so it opens below the bar too. */
   :host(#panford) { --window-height: calc(100dvh - 84px); top: 76px; }
 }
-/* On a phone the same three leave the top bar in view, and so does PELT. */
+/* On a phone the same three leave the top bar in view, and so does MOSS. */
 @media (width <= 810px) and (height > 550px) {
   :host(#moonbeamz), :host(#orrery), :host(#dryft), :host(#pelt) {
     --face-top: 66px;

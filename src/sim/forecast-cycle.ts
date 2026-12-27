@@ -64,7 +64,8 @@ export function forecastAt(s: Forecast, time: number) {
 
 export type WeatherSurface = Pick<AirMotion, 'snow' | 'moisture'>
 type Peak = Pick<Settings, 'rain' | 'lightning' | 'wind' | 'gust' | 'mistDrift' | 'mist' | 'haze' | 'wetness' | 'frost' | 'pineSnow'>
-type WeatherFrame = { peak: Peak, time: number, snow: number, moisture: number }
+type Catchment = Pick<Settings, 'airTemp' | 'freeze' | 'flow' | 'floodBase' | 'floodEnabled' | 'floodPulse'>
+type WeatherFrame = { peak: Peak, catchment: Catchment | undefined, time: number, snow: number, moisture: number }
 
 // Keep the sampled peak out of scene JSON. A single display frame can span
 // several physical steps, and a camera exposure can replay it on a private
@@ -76,7 +77,7 @@ export function carryForecast(source: Settings, copy: Settings) {
 }
 
 export function weatherActive(s: Settings, surface?: WeatherSurface) {
-  return (s.weatherCycle && s.weather !== 'Clear') || !!(surface?.snow || surface?.moisture)
+  return !!s.seasonStrength || (s.weatherCycle && s.weather !== 'Clear') || !!(surface?.snow || surface?.moisture)
 }
 
 /** Transform only a private, already modulated copy. Scene controls stay
@@ -90,6 +91,34 @@ export function applyForecast(s: Settings, time: number, surface?: WeatherSurfac
     mist: s.mist, haze: s.haze, wetness: s.wetness, frost: s.frost, pineSnow: s.pineSnow,
   }
   if (previous) Object.assign(s, peak)
+  const catchment = previous?.catchment ?? (s.seasonStrength ? {
+    airTemp: s.airTemp, freeze: s.freeze, flow: s.flow, floodBase: s.floodBase,
+    floodEnabled: s.floodEnabled, floodPulse: s.floodPulse,
+  } : undefined)
+  if (catchment) {
+    Object.assign(s, catchment)
+    // A periodic snow store peaks in midwinter. Its negative derivative
+    // returns exactly the withheld autumn supply over the spring thaw
+    // before the discharge cap. Sampling by time keeps replays independent
+    // of the number of display frames per physical step.
+    const amount = s.seasonStrength / 100
+    const phase = 2 * Math.PI * time / s.seasonLength
+    const cold = Math.cos(phase), runoff = amount * Math.sin(phase)
+    const pack = amount * (.5 + .5 * cold)
+    s.airTemp += amount * (8 - 22 * cold - s.airTemp)
+    s.freeze += (100 - s.freeze) * amount * Math.min(1, Math.max(0, -s.airTemp / 16))
+    s.frost += (100 - s.frost) * pack
+    s.pineSnow += (1 - s.pineSnow) * pack
+    s.flow = Math.min(24, s.flow * (1 + .65 * runoff))
+    if (!s.hardFloor && s.flow > 0) {
+      if (!s.floodEnabled) {
+        s.floodEnabled = true
+        s.floodBase = 0
+        s.floodPulse = 0
+      }
+      s.floodBase = Math.min(1.4, s.floodBase + .28 * (amount + runoff) * Math.min(1, catchment.flow / 4))
+    }
+  }
   if (s.weatherCycle && s.weather !== 'Clear') {
     const { intensity, phase } = forecastAt(s, time)
     const air = phase === 'Building' ? 1 - (1 - intensity) ** 2 : intensity
@@ -113,7 +142,7 @@ export function applyForecast(s: Settings, time: number, surface?: WeatherSurfac
   // Retention slows the retreat of the wet edge, without overriding
   // a deliberately low wetness control or re-enabling it at zero.
   if (moisture) s.wetness += (peak.wetness - s.wetness) * moisture
-  frames.set(s, { peak, time, snow, moisture })
+  frames.set(s, { peak, catchment, time, snow, moisture })
 }
 
 export function forecastSample(s: Settings) {

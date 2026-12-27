@@ -197,6 +197,7 @@ function audioGraph() {
     },
     processor(id, options) {
       const node = make('worklet')
+      node.context = ctx
       node.messages = []
       node.id = id
       node.options = options
@@ -244,7 +245,6 @@ test('stereo bypass loads no processor, quad folds by side and the recording str
   assert.ok(Math.abs(dry.gain.value - .5) < 1e-6)
   assert.equal(dry.gain.value + wet.gain.value, 1)
   work.port.onmessage({ data: new Float32Array(8).fill(.25) })
-  assert.equal(room.levels[7], .25)
   room.update(m.defaults)
   assert.equal(dry.gain.value, 1)
   assert.equal(wet.gain.value, 0)
@@ -269,6 +269,32 @@ test('stereo bypass loads no processor, quad folds by side and the recording str
   assert.equal(edges(quad).length, 0)
 })
 
+test('mic meter reads share a subscription, expire stale peaks and never wake a bypassed room', async () => {
+  const { nodes, ctx, processors } = audioGraph()
+  const room = m.createFieldRoom(nodes, nodes.gain(1))
+  room.update(m.arrange(0))
+  await room.ready
+  const [work] = processors
+  const requests = () => work.messages.filter(m => m === 'watch').length
+  assert.equal(work.options.processorOptions.live, true)
+  assert.equal(requests(), 0)
+  const peaks = room.levels
+  work.port.onmessage({ data: new Float32Array(8).fill(.25) })
+  assert.equal(room.levels, peaks)
+  assert.equal(room.levels[7], .25)
+  assert.equal(requests(), 1)
+  ctx.currentTime = .41
+  assert.ok(room.levels.every(p => p === 0))
+  assert.equal(requests(), 2)
+  work.port.onmessage({ data: new Float32Array(8).fill(.5) })
+  assert.equal(room.levels[7], .5)
+  room.update(m.defaults)
+  ctx.currentTime = 1
+  assert.equal(room.levels[7], 0)
+  assert.equal(requests(), 2)
+  room.close()
+})
+
 test('unsupported audio worklet leaves the exact direct gain and avoids repeated loads', async () => {
   const { nodes, ctx } = audioGraph()
   let loads = 0
@@ -289,7 +315,8 @@ test('Glass rain is a built-in quad take and survives a saved mic scene', async 
   const read = m.validateSettings(m.restorePatch(0, m.presetPatch(0, s), () => Error('bad patch')))
   assert.equal(read.audioFieldTake, take)
   assert.equal(read.audioFieldRigEnable, 1)
-  assert.equal(m.fieldRecordings.filter(r => r.channels === 4).length, 1)
+  assert.deepEqual(m.fieldRecordings.filter(r => r.channels === 4).map(r => r.file),
+    ['glass-rain', 'odenwald', 'tay', 'thunder', 'bronx', 'sterling'])
   const files = []
   const before = globalThis.document
   globalThis.document = { getElementById: () => null }
@@ -321,24 +348,25 @@ test('takes have short previews, bounded audio and either credits or a local gen
   assert.match(text, /creativecommons.org\/publicdomain\/zero\/1.0\//)
   assert.equal(m.fieldRecordings[0].file, 'water')
   const peaks = new Set()
-  for (const { file, source } of m.fieldRecordings) {
+  for (const { file, source, rear, channels, format = 'mp3' } of m.fieldRecordings) {
     const trace = previews[file]
     assert.equal(Buffer.from(trace,'base64').length, 128)
     peaks.add(trace)
-    if (file === 'glass-rain') {
-      assert.ok((await stat(source)).isFile())
-      const opus = await readFile('public/audio/field/glass-rain.ogg')
+    if (file === 'glass-rain') assert.ok((await stat(source)).isFile())
+    else assert.ok(text.includes(source), source)
+    if (rear) assert.ok(text.includes(rear), rear)
+    if (file === 'water') continue
+    const path = `audio/field/${file}.${format}`
+    if (file !== 'glass-rain') assert.ok(text.includes(path), path)
+    if (channels === 4) {
+      const opus = await readFile(`public/${path}`)
       assert.ok(opus.length < 800000)
       const head = opus.indexOf('OpusHead')
       assert.ok(head > 0)
       assert.equal(opus[head + 9], 4)
       continue
     }
-    assert.ok(text.includes(source), source)
-    if (file === 'water') continue
-    const path = `audio/field/${file}.mp3`
     const { size } = await stat(`public/${path}`)
-    assert.ok(text.includes(path))
     assert.ok(size > 600000 && size < 700000)
   }
   assert.equal(peaks.size, m.fieldRecordings.length)

@@ -38,5 +38,8 @@ export function hydroIdle(key: Field, s: Settings) {
 /** Whether the river above the falls has the same turbulence. */
 export const riverShares = (s: Settings) => s.riverEnabled && s.riverLinked
 
+/** Start with a gentle spin, keeping the shape the user set. */
+export const startSpeed = whirlRecipes.Eddy.whirlSpeed
+
 /** The four whirlpools the window offers, with none first. */
 export const whirlChoices = (['Off', 'Eddy', 'Drain', 'Maelstrom'] as const).map((name) => ({ name, patch: whirlRecipes[name] as Partial<Settings> }))

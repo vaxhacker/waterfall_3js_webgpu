@@ -327,22 +327,22 @@ test('links and saved tours with a scene that was taken out open the one that to
     ['Camp at Blue Hour', '1yq8lif', 'Ember Grotto'],
     ['Time Is a River', '1fyrpz5', 'Before the Plunge'],
     ['Three Lanterns', 'sdaua8', 'Ice Cathedral'],
-    ['Near and Far', 'sp8eh3', 'Before the Plunge'],
-    ['Mint Condition', 'xu2ccs', 'Static Bloom'],
+    ['Near and Far', 'sp8eh3', 'The Silent Bell'],
+    ['Mint Condition', 'xu2ccs', 'Jade Monsoon'],
     ['Fish in the Monitor', '8z71y7', 'Symbiotic Sea'],
     ['The All-Night Substation', 'rnb4me', 'After Midnight'],
     ['The Vacant Chair', '1bw7igm', 'The Red Sacrament'],
     ['A Vote by Firelight', '1ytq2px', 'Ember Grotto'],
     ['Windfall on Apricot Hill', 'iv736o', 'The Kingfisher Road'],
-    ['The Chanterelle Post', '1mozo31', 'The Kingfisher Road'],
+    ['The Chanterelle Post', '1mozo31', 'Mooncap Grotto'],
     ['The Carp That Swallowed Summer', '1tpj1e6', 'Symbiotic Sea'],
     ['The Hailstone Stair', '1v5nx9i', 'First Snow'],
     ['Fire in the Seed Vault', '1kjci2k', 'Ember Grotto'],
-    ['The Levee Burns', 'unnka7', 'The Bottomless Deep End'],
-    ['Bees in the Amp', '11tryqu', 'The Spores Have Clocks'],
+    ['The Levee Burns', 'unnka7', 'The Drowned Arcade'],
+    ['Bees in the Amp', '11tryqu', 'Heather Honey'],
     ['Shallow End, 3:17 AM', 'bhpwkn', 'Vacancy in Flamingo Pink'],
     ['Canticle for an Empty Roof', '18884iz', 'The Choir below the Dam'],
-    ['The Birds Answer First', '1v0ex5k', 'Rainforest A.M.'],
+    ['The Birds Answer First', '1v0ex5k', 'Macaw Crossing'],
     ['Clear Return', 'igl11s', 'Jade Monsoon'],
     ['Pale Blue Exit Sign', '1qhxtry', 'Palm Spring'],
     ['The Twin Stairways', '1oyl4tb', 'The White Causeway'],
@@ -351,30 +351,30 @@ test('links and saved tours with a scene that was taken out open the one that to
     ['Two Days on Cinder', '1r3rrl2', 'Three Colors of Noon'],
     ['Snow Above Stillwater', 'v49wek', 'A Place for the Mist'],
     ['Two Little Pines', '10sukeg', 'The Last Warm Light'],
-    ['A Lantern in the Rain', 'fs3da6', 'Lanterns after Rain'],
-    ['Channel 85', '1rh7wh7', 'Tunnel Vision'],
-    ['The Downstream Side', 'fhmmmj', 'Fernwater Falls'],
+    ['A Lantern in the Rain', 'fs3da6', 'The Last Ferryman'],
+    ['Channel 85', '1rh7wh7', 'Wireframe Island'],
+    ['One Wing, Folded', 'itruus', 'Zebra, Very Close'],
     ['The Court of White Leaves', 'cowgiz', 'The White Causeway'],
     ['The Oath Stones', 'g7x5bq', 'Altar of Ice'],
     ['Beyond the Western Rain', 'sazqub', 'The Last Warm Light'],
     ['The Windmill Demo', '12g0vln', 'Temple of the Glowing Orb'],
     ['Please Move the Mouse', 'f8ik68', 'Palm Spring'],
-    ['The Last Two Points', '14wx3j9', 'Solar Disc'],
-    ['Phosphor Burn', 'ptchj7', 'Cloud Customs'],
-    ['Palette at the End of the Disk', '1wqx23g', 'Tunnel Vision'],
+    ['The Last Two Points', '14wx3j9', 'Saturn · Between the Rings'],
+    ['Phosphor Burn', 'ptchj7', 'Nobody at the Terminal'],
+    ['Palette at the End of the Disk', '1wqx23g', 'Nothing on Channel Three'],
     ['Tile Works at Dawn', '1hxaei2', 'Nine Steps Under'],
-    ['First Light in Amber', 'virc5n', 'A Pocket of Air'],
+    ['Something Is Standing in the Cave', '1d9bv4a', 'Nine Minutes of Sun'],
     ['Quadratic Bloom', '5fytaa', 'Catchment'],
     ['The Third Red Edge', '1qqr717', 'Double Rainbow All the Way'],
     ['Rain Returning to the Sea', 'uemwbq', 'Moon Crossing the Spray'],
-    ['The Moon Has a Leak', '1q9l79d', 'The Pool Opens One Eye'],
-    ['Boat Hire Closes at Six', 'r2l441', 'Open All Winter'],
-    ['None of Them Look Up', 'milbs6', 'Nobody Told the Poppies'],
-    ['Do Not Shake the Lighthouse', '1zwagg', 'The Ceiling Needs Watering'],
-    ['The Other Side of the Lilies', '1163', 'The Ceiling Needs Watering'],
-    ['Down in Front', '1xb9nxn', 'Open All Winter'],
-    ['On the Rocks', '19e4c01', 'Maple After Rain'],
-    ['The Tree Was Left On', 'me4gun', 'The Five-Second Rule'],
+    ['The Moon Has a Leak', '1q9l79d', 'The Last Ferryman'],
+    ['Boat Hire Closes at Six', 'r2l441', 'Caldera'],
+    ['None of Them Look Up', 'milbs6', 'Scarlet in Profile'],
+    ['Do Not Shake the Lighthouse', '1zwagg', 'A Place for the Mist'],
+    ['The Other Side of the Lilies', '1163', 'A Quorum of Frogs'],
+    ['Down in Front', '1xb9nxn', 'Palm Spring'],
+    ['On the Rocks', '19e4c01', 'Bass Fissure'],
+    ['The Tree Was Left On', 'me4gun', 'Firefly Garden'],
     ['Room With an Aqueduct', 'iht0ab', 'Check In at the Weir'],
     ['Night Gate Seven', 'xufzk9', 'First Shift at the Baths'],
   ]
@@ -608,7 +608,11 @@ test('a connection survives every way of saving, also where its number is the de
   }
   await save(keys, false)
   // A link holds fewer connections. Try the settings that are left out while unused.
-  await save(equal.filter(key => Object.hasOwn(laterDefaults, key)), true)
+  // Bound each URL independently of the number of strips while covering every key.
+  const linked = equal.filter(key => Object.hasOwn(laterDefaults, key))
+  // The A/B case saves the routes twice, so leave room for both copies.
+  const group = 120
+  for (let i = 0; i < linked.length; i += group) await save(linked.slice(i, i + group), true)
 })
 
 test('Ribbon Candy links and tours made before the landing eddies keep their smooth dye', async () => {
@@ -965,5 +969,75 @@ test('Nine Hours per Frame keeps saved views of the pavilion while bookmarks fol
     const current = { ...now, ...edit }
     const file = sceneJSON(current, new CameraRig(), new Simulation(), index)
     assert.deepEqual(await open(new URL(await shareURL(file, site)).hash), current)
+  }
+})
+
+test('scene files from before seasonal runoff open with catchment effects off', async () => {
+  const off = { floorErosion: 0, seasonStrength: 0, seasonLength: 120, debrisRate: 0 }
+  const saved = settings => sceneJSON(settings, new CameraRig(), new Simulation(), 0)
+  const open = text => restoreScene(text, new CameraRig(), new Simulation()).settings
+  const original = { ...preset(0), hardFloor: true, floorDrain: 18, floorRelief: 4 }
+  const old = JSON.parse(saved(original))
+  for (const key of Object.keys(off)) delete old.settings[key]
+  const restored = open(JSON.stringify(old))
+  assert.equal(restored.floorDrain, 18)
+  assert.equal(restored.floorRelief, 4)
+  assert.equal(restored.hardFloor, true)
+  const resaved = JSON.parse(saved(restored))
+  for (const [key, value] of Object.entries(off)) {
+    assert.equal(restored[key], value, key)
+    assert.ok(!Object.hasOwn(resaved.settings, key), key)
+  }
+
+  const edits = { floorErosion: 38, seasonStrength: 75, seasonLength: 90, debrisRate: 12 }
+  const file = saved({ ...original, ...edits })
+  const url = await shareURL(file, 'https://example.com/')
+  for (const scene of [open(file), open(await readShare(new URL(url).hash))])
+    for (const [key, value] of Object.entries(edits)) assert.equal(scene[key], value, key)
+})
+
+test('VRML edits restore the old model, while new links preserve independent finishes', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  for (const [name, form, finish] of [
+    ['Annex D', 'vrStudyForm', 'vrStudyFinish'],
+    ['Temple of the Glowing Orb', 'vrTempleForm', 'vrTempleFinish'],
+    ['The Windmill Demo', 'vrMillForm', 'vrMillFinish'],
+    ['Towers on 28.8', 'vrTowerForm', 'vrTowerFinish'],
+    ['Space Two', 'vrShipForm', 'vrShipFinish'],
+    ['Nine Hours per Frame', 'vrTempleForm', 'vrTempleFinish'],
+    ['Low Battery, High Water', 'vrMillForm', 'vrMillFinish'],
+    ['Somebody Left the Lights On', 'vrShipForm', 'vrShipFinish'],
+  ]) {
+    const index = presets.findIndex(p => p.name === name)
+    const old = await open(wire('scene', [name, { $mix: 1, flow: 8 }, camera, 7, 6, 12, true]))
+    assert.equal(old[form], 0, name)
+    assert.equal(old[finish], 0, name)
+    assert.equal(old.flow, 8)
+    if (name === 'The Windmill Demo') {
+      // An old link used the original lattice. Edits saved after the mill
+      // changed named the new form, finish and hue in their own patch.
+      assert.equal(index, -1)
+      assert.equal(old.vrMill, 1.16)
+      assert.equal(old.vrMachHue, 35)
+      const edit = await open(wire('scene', [name, {
+        $mix: 1, flow: 9, vrMillForm: 1, vrMillFinish: 5, vrMachHue: 40, vrInlay: 62,
+      }, camera, 7, 6, 12, true]))
+      assert.deepEqual([edit.vrMill, edit.vrMillForm, edit.vrMillFinish, edit.vrMachHue, edit.vrInlay, edit.flow],
+        [1.16, 1, 5, 40, 62, 9])
+      continue
+    }
+    const now = preset(index)
+    assert.ok(now[finish], name)
+    if (name === 'Somebody Left the Lights On') assert.equal(now[form], 0)
+    else assert.ok(now[form], name)
+    if (name === 'Space Two') {
+      assert.equal(old.longitude, -33.6)
+      assert.equal(old.vrShipSize, 1.55)
+      assert.equal(old.frameYaw, 7.6)
+    }
+    const edited = { ...now, vrTempleFinish: 2, vrMillFinish: 5, vrShipFinish: 6 }
+    const file = sceneJSON(edited, new CameraRig(), new Simulation(), index)
+    assert.deepEqual(await open(new URL(await shareURL(file, 'https://example.org/')).hash), edited)
   }
 })

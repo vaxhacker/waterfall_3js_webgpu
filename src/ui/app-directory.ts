@@ -15,8 +15,10 @@ export const appDirectory = {
   input: { title: 'Input', group: 'Sound' },
 } as const
 export type AppId = keyof typeof appDirectory
-export type EmbeddedApp = Exclude<AppId, 'widget' | 'lisp'>
-export const canEmbed = (id: AppId): id is EmbeddedApp => id !== 'widget' && id !== 'lisp'
+// Tour Editor owns this tab's recovery draft. ON AIR owns one preview canvas.
+const windowOnly = ['widget', 'lisp', 'timeline', 'onair'] as const satisfies readonly AppId[]
+export type EmbeddedApp = Exclude<AppId, typeof windowOnly[number]>
+export const canEmbed = (id: AppId): id is EmbeddedApp => !windowOnly.some(own => own === id)
 const appIds = Object.keys(appDirectory) as AppId[]
 
 /** Search aliases and compact line drawings belong to the launcher. Device
@@ -144,7 +146,7 @@ const entries = {
     'M2 6h13v9H2zM15 9l6-3v9l-6-3M8 15v3l-4 4m4-4 4 4M4 3h8M1 10h4',
   ],
   altar: [
-    'altar shrine ritual sigil seal star sculpture temple carving glyph standing stone gold pentagram statue',
+    'altar shrine ritual sigil seal star sculpture temple carving glyph standing stone gold pentagram statue satanic sabbath pagan wiccan santería santeria yemayá yemaya chacmool chac mool monolith slab 2001 candles offerings',
     'M2 20h20M4 17h16M5 17V9h14v8M3 9V5h18v4M7 5V3h10v2m-8 8 3-3 3 3-3 3Z',
   ],
   droplets: ['spray drops water shape', 'M13 2C10 7 5 12 5 15a7 7 0 0 0 14 0c0-4-4-7-6-13ZM8 15q0 3 3 4'],
@@ -157,7 +159,7 @@ const entries = {
     'M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M6 11v.3m4-.3v.3M6 14q2 2 4 0M8 2v2m0 16v2M1 5l1.5 1.5M1 19l1.5-1.5M15 7q4 5 0 10M18 4q7 8 0 16',
   ],
   wrlds: [
-    'wrlds vrml wrl sgi irix cosmo virtual worlds models temple pavilion orb windmill mill sails jetty towers saucer spacecraft ufo sphere box 3d buildings houses',
+    'wrlds vrml wrl sgi irix cosmo siggraph materials finishes original marble jade cobalt obsidian copper chrome arcade arch doorway stairs delta aircraft loggia beacon virtual worlds models temple pavilion orb windmill mill sails jetty towers saucer spacecraft ufo sphere box 3d buildings houses',
     'M12 2l8 4.5v11L12 22l-8-4.5v-11zM4 6.5l8 4.5 8-4.5M12 11v11',
   ],
   moonbeamz: [
@@ -173,7 +175,7 @@ const entries = {
     'M12 22v-5M12 17Q3 20 1 13q5 0 8 2Q3 10 4 5q6 4 7 9Q8 6 12 1q4 5 1 13 1-5 7-9 1 5-5 10 3-2 8-2-2 7-11 4Z',
   ],
   pelt: [
-    'moss mosses lichen lichens cushion fern sphagnum peat beard crust colony spores overgrowth green stone bark bryophyte placement tideline spray zone ledges walls',
+    'pelt moss mosses lichen lichens cushion fern sphagnum peat beard crust colony spores overgrowth green stone bark bryophyte placement tideline spray zone ledges walls',
     'M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 21.5V9M12 13q-4-.5-4.5-4.5 4 .3 4.5 4.5q.3-4.3 4.5-4.5-.4 4-4.5 4.5M12 17.5q-3-.3-3.5-3.3 3 .2 3.5 3.3 .3-3 3.5-3.3-.4 3-3.5 3.3',
   ],
   hush: [
@@ -279,7 +281,7 @@ const entries = {
     'M12 8Q8 4 2 6V19Q7 17 12 21Q17 17 22 19V6Q16 4 12 8V21M5 10l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1M12 2v2',
   ],
   field: [
-    'field recorder recording sample ambience',
+    'field recorder recording sample ambience nature quad quadraphonic quadphonic birdsong streams thunder insects ambisonic',
     'M6 9h12v12H6zM8 9 4 5l2-2 5 6m2 0 5-6 2 2-4 4M9 13h6m-5 4h.1m4 0h.1',
   ],
   grains: ['granular synthesis particles sample', 'M2 12h.5M6 8v8m4-13v18m4-14v10m4-8v6m3-3h.5'],

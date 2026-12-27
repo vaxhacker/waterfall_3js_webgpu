@@ -22,6 +22,7 @@ import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
 import { readWorksSnapshot } from './headworks'
 import { floodActive, readFlood } from './flood-memory'
+import { automated } from './moss-growth'
 import { readDrums } from './drum-fires'
 import type { CrossfaderState } from './crossfader'
 import { inkWeaves } from './paint-cycle'
@@ -117,19 +118,19 @@ const successors = {
   'Porcelain Thread': ['White Ribbon'],
   'Beat Frequency': ['Saddle of Stars'],
   'Helical Spring': ['The Gorge Breathes', 'Strange Attractor'],
-  'Mooncap Grotto': ['Lissajous Falls'],
+  'Mooncap Grotto': ['Lissajous Falls', 'The Chanterelle Post'],
   'Saffron Moon': ['Nix • Methane Sea'],
   'Storm Organ': ['Chain Reaction', 'Thunderhead'],
   'Missing Macaws': ['Neon Negative'],
-  'Macaw Crossing': ['Scarlet Flyway', 'Bonus Lagoon'],
+  'Macaw Crossing': ['Scarlet Flyway', 'Bonus Lagoon', 'The Birds Answer First'],
   'A Fire in the Snow': ['Night Watch'],
   'The Red Comes Back': ['Silver Nitrate'],
   'Hailstone': ['Thundersnow'],
   'The Mercurial Well': ['Three Against Two'],
-  'Caldera': ['Fault Line', 'Black Transit'],
+  'Caldera': ['Fault Line', 'Black Transit', 'Boat Hire Closes at Six'],
   'Blood Moon': ['Harvest of Cinders'],
   'Through the Ferns': ['Jade Cathedral'],
-  'Scarlet in Profile': ['Last Flight Out'],
+  'Scarlet in Profile': ['Last Flight Out', 'None of Them Look Up'],
   'Cherry Rush': ['Ruby Narrows'],
   'Obsidian Forge': ['Furnace of Stars'],
   'Liquid Mandala': ['Lotus Engine', 'π = 4'],
@@ -156,10 +157,10 @@ const successors = {
   'The Lacquer Garden': ['Neon Mycelium'], // The Black Index
   'Moth Light': ['Lantern Hollow'],
   'Golden Hour': ['Last Light'],
-  'Heather Honey': ['Amber Thread'],
+  'Heather Honey': ['Amber Thread', 'Bees in the Amp'],
   'Lunar Falls': ['Lunar Tide'],
   'The Red Sacrament': ['Event Horizon', 'The Vacant Chair'],
-  'Firefly Garden': ['Quiet Current'],
+  'Firefly Garden': ['Quiet Current', 'The Tree Was Left On'],
   'Silver Meadow': ['Wind Through Reeds'],
   'Bamboo Downpour': ['Rain in Stillness'],
   'Gravity Rose': ['Negative Time'],
@@ -167,46 +168,40 @@ const successors = {
   'Havasu Falls': ['River Glass'],
   'Autumn Takes the Floor': ['The Ninth Bath'],
   'The Sysop Breaks In': ['Terminal Velocity'],
-  'Bass Fissure': ['Kiln Run'],
+  'Bass Fissure': ['Kiln Run', 'On the Rocks'],
   'The Melt Line': ['Under the Ice Shelf'],
-  'Palm Spring': ['Sandstone Oasis', 'Pale Blue Exit Sign', 'Please Move the Mouse'],
+  'Palm Spring': ['Sandstone Oasis', 'Pale Blue Exit Sign', 'Please Move the Mouse', 'Down in Front'],
   'Ember Grotto': ['Camp at Blue Hour', 'A Vote by Firelight', 'Fire in the Seed Vault'],
-  'Before the Plunge': ['Time Is a River', 'Near and Far'],
-  'Static Bloom': ['Mint Condition'],
+  'Before the Plunge': ['Time Is a River'],
   'Symbiotic Sea': ['Fish in the Monitor', 'The Carp That Swallowed Summer'],
   'After Midnight': ['The All-Night Substation'],
-  'The Kingfisher Road': ['Windfall on Apricot Hill', 'The Chanterelle Post'],
+  'The Kingfisher Road': ['Windfall on Apricot Hill'],
   'First Snow': ['The Hailstone Stair'],
-  'The Bottomless Deep End': ['The Levee Burns'],
-  'The Spores Have Clocks': ['Bees in the Amp'],
   'Vacancy in Flamingo Pink': ['Shallow End, 3:17 AM'],
   'The Choir below the Dam': ['Canticle for an Empty Roof'],
-  'Rainforest A.M.': ['The Birds Answer First'],
-  'Jade Monsoon': ['Clear Return'],
+  'Jade Monsoon': ['Clear Return', 'Mint Condition'],
   'The White Causeway': ['The Twin Stairways', 'The Court of White Leaves'],
   'Nine Steps Under': ['The Wrong Floor', 'Tile Works at Dawn'],
   'Double Exposure': ['Evensong on Salt'],
   'Three Colors of Noon': ['Two Days on Cinder'],
-  'A Place for the Mist': ['Snow Above Stillwater'],
+  'A Place for the Mist': ['Snow Above Stillwater', 'Do Not Shake the Lighthouse'],
   'The Last Warm Light': ['Two Little Pines', 'Beyond the Western Rain'],
-  'Lanterns after Rain': ['A Lantern in the Rain'],
-  'Tunnel Vision': ['Channel 85', 'Palette at the End of the Disk'],
-  'Fernwater Falls': ['The Downstream Side'],
+  'Zebra, Very Close': ['One Wing, Folded'],
   'Altar of Ice': ['The Oath Stones'],
   'Temple of the Glowing Orb': ['The Windmill Demo'],
-  'Solar Disc': ['The Last Two Points'],
-  'Cloud Customs': ['Phosphor Burn'],
-  'A Pocket of Air': ['First Light in Amber'],
+  'Nine Minutes of Sun': ['Something Is Standing in the Cave'],
   'Double Rainbow All the Way': ['The Third Red Edge'],
   'Moon Crossing the Spray': ['Rain Returning to the Sea'],
-  'The Pool Opens One Eye': ['The Moon Has a Leak'],
-  'Open All Winter': ['Boat Hire Closes at Six', 'Down in Front'],
-  'Nobody Told the Poppies': ['None of Them Look Up'],
-  'The Ceiling Needs Watering': ['Do Not Shake the Lighthouse', 'The Other Side of the Lilies'],
-  'Maple After Rain': ['On the Rocks'],
-  'The Five-Second Rule': ['The Tree Was Left On'],
   'Check In at the Weir': ['Room With an Aqueduct'],
   'First Shift at the Baths': ['Night Gate Seven'],
+  'The Silent Bell': ['Near and Far'],
+  'The Drowned Arcade': ['The Levee Burns'],
+  'The Last Ferryman': ['A Lantern in the Rain', 'The Moon Has a Leak'],
+  'Wireframe Island': ['Channel 85'],
+  'Saturn · Between the Rings': ['The Last Two Points'],
+  'Nobody at the Terminal': ['Phosphor Burn'],
+  'Nothing on Channel Three': ['Palette at the End of the Disk'],
+  'A Quorum of Frogs': ['The Other Side of the Lilies'],
 }
 /** Their settings stay in removed-scenes.json, only for the edited copies that people made. */
 const removedScenes = new Map(Object.entries(successors).flatMap(([title, gone]) => gone.map((old) => [old, title] as const)))
@@ -392,6 +387,7 @@ const dials = once(() => new Map(Object.entries(controls).map(([key, [, min, max
   [key, { min, max, detector: key.endsWith('GlueSource') }])))
 
 function validateFields(o: Record<string, unknown>, keys: readonly string[]): Partial<Settings> {
+  if (o.altarForm === 'Horned skull') o = Object.assign(draftFrame(o as Settings), { altarForm: 'Black star' })
   // Both historical looks map to opposite ends of the same continuous finish.
   if (o.look === 'Anime cel' || o.look === 'Modern anime') {
     o = Object.assign(draftFrame(o as Settings), { look: 'Anime', celEra: o.look === 'Anime cel' ? 0 : 100 })
@@ -531,10 +527,13 @@ function changes(index: number, settings: Settings, keys: (keyof Settings)[], or
   return { $mix: 1, ...returnPower(values, settings), ...values }
 }
 
-// A mapped fall direction can open the sluice while the authored
-// direction is zero or negative. Save the wet bands of the running gate.
+// Runoff raises the water on a private weather frame, leaving the manual
+// flood switch untouched. A route can also open a gate or raise a zero dial.
 function keepFlood(settings: Settings, sim: Simulation) {
-  return floodActive(settings) || (!settings.hardFloor && settings.worksEnabled && sim.works.active)
+  if (settings.hardFloor) return false
+  if (floodActive(settings) || (settings.worksEnabled && sim.works.active)) return true
+  return (settings.seasonStrength > 0 || automated(settings, 'seasonStrength')) &&
+    (settings.flow > 0 || automated(settings, 'flow'))
 }
 
 // A clock can run past what a file may hold, and the scene could then

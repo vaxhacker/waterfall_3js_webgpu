@@ -17,16 +17,8 @@ svg {
 .turn { stroke-width: 3.4; }
 .head { fill: var(--chart-mark); stroke: none; }
 .knob { fill: var(--chart-mark); stroke: #fff; stroke-width: 1.5; }
-.cross { stroke-width: 1.6; }
-text {
-  fill: var(--chart-mark);
-  stroke: #fffffff2;
-  stroke-width: 4.5;
-  stroke-linejoin: round;
-  paint-order: stroke;
-  font: italic 600 12.5px/1 var(--desk-font);
-  font-variant-numeric: tabular-nums;
-}
+.centre { fill: #fff; stroke: none; }
+.cross { stroke-width: 2.2; }
 drag-target {
   position: absolute;
   width: var(--size);
@@ -39,3 +31,4 @@ drag-target {
 .pull::part(target) { cursor: ew-resize; }
 .spin::part(target) { cursor: grab; }
 .spin::part(target):active { cursor: grabbing; }
+drag-target:is(:hover, :active) { background: var(--handle-ring); }

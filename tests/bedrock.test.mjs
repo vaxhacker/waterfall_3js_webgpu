@@ -7,6 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { presetIndex, formerScene } from './src/sim/config'
+      export { default as formerSettings } from './src/sim/removed-scenes.json'
       export { landscape } from './src/gpu/landscape'
       export { bedrock } from './src/gpu/bedrock'
       export { presets, preset } from './src/sim/settings'
@@ -146,7 +147,9 @@ test('the sky under the arch is as wide and high as between the boulders it repl
   // Fine enough that one row of the smallest window is under 5 % of it.
   const W = 960, H = 540, small = []
   let seen = 0
-  for (const { name, options } of m.presets) {
+  // Existing links to retired arches still open with their original framing.
+  const former = Object.entries(m.formerSettings).map(([name, options]) => ({ name, options }))
+  for (const { name, options } of [...m.presets, ...former]) {
     if (options.region !== 'Sea arch') continue
     // A forge still builds the arch from boulders. They come before its own stone.
     const s = scene(name, { foliage: 0 }), { vertices, solidCount } = m.landscape({ ...s, oreForge: 1e-9 })

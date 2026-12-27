@@ -443,10 +443,14 @@ export class Lab {
   private stopPreview: (() => void) | undefined
   private previewStage: Stage | undefined
   private scrub: TourScrub | undefined
+  private scrubReady: ((drawn: boolean) => void) | undefined
   private restoreCurtain: (() => void) | undefined
   // Pointer events only replace the pending sample. The normal display
   // budget and GPU fence decide when a new view can actually be submitted.
-  readonly scrubTour = (sample?: TourPosition, screen?: HTMLCanvasElement) => {
+  readonly scrubTour = (sample?: TourPosition, screen?: HTMLCanvasElement, wait = false) => {
+    // A different sample or a cancelled gesture retires the previous fence.
+    this.scrubReady?.(false)
+    this.scrubReady = undefined
     if (!sample) {
       if (!this.scrub) return
       this.scrub.destroy()
@@ -458,7 +462,8 @@ export class Lab {
       this.invalidate()
       return
     }
-    if (!this.ready || !this.canvas || this.disposed || this.photoOpen || this.capture || this.exposure) return
+    if (!this.ready || !this.canvas || this.disposed || this.photoOpen || this.capture || this.exposure)
+      return wait ? Promise.resolve(false) : undefined
     if (!this.scrub) {
       const { style } = this.canvas
       const { clipPath, maskImage, opacity, filter } = style
@@ -469,6 +474,7 @@ export class Lab {
       this.stats.suspend()
     }
     this.scrub.pending = sample
+    if (wait) return new Promise<boolean>(resolve => { this.scrubReady = resolve })
   }
   private previewExpiry = 0
   obscured = () => false
@@ -1470,6 +1476,7 @@ export class Lab {
     // Stills, fixed-size recordings and scored tests keep the full reflection.
     renderer.geometryScale = this.stats.onFrame ? originalScale : this.geometry.scale(!!this.capture || !!this.recordSize)
     renderer.halfReflections = this.budget.halfReflections && !this.capture && !this.recordSize
+    this.stage.fixedRays = !!this.capture || !!this.recordSize
     renderer.finishTrees = !!this.capture
     renderer.gradePreview = this.capture || this.recordSize ? undefined : this.gradePreview
     const growing = this.stage.draw(
@@ -1585,9 +1592,14 @@ export class Lab {
   private submitted(device: GPUDevice, now: number, sample?: FrameSample) {
     const submitted = this.pacer.submit(now)
     const beside = this.ahead?.job
+    const ready = this.scrubReady
     void device.queue.onSubmittedWorkDone().then(() => {
       if (device !== this.device || this.disposed || this.failed) return
       const completed = performance.now()
+      if (ready && ready === this.scrubReady) {
+        this.scrubReady = undefined
+        ready(true)
+      }
       if (beside) {
         beside.frames++
         beside.longest = Math.max(beside.longest, completed - beside.last)
@@ -1679,7 +1691,7 @@ export class Lab {
     // Preserve the outgoing frame and defer both physics and the cue clock.
     // The next submission still reports the full switch gap in the trace.
     const waiting = !!this.waitingForScene?.()
-    this.reportWait(waiting || this.awaitsChoice(), now)
+    this.reportWait(waiting || this.awaitsChoice() || !!this.renderer?.building, now)
     if (waiting) {
       this.fit?.suspend()
       // Frames held back on purpose say nothing about the speed.
@@ -1958,7 +1970,7 @@ export class Lab {
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
           this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
         this.budget.rays.sample(this.fps, this.pacer.gpuMs, this.budget.rayTarget,
-          measuring && this.measuringFrame && !this.besideEffect && requested.trace)
+          measuring && this.measuringFrame && !this.besideEffect && requested.trace, this.gpuIdle)
         this.compiled = this.lookCompiled = false
         // Measure the scene alone for a while between two effects.
         if (this.ahead?.mixed) this.ahead.mixed = !!this.ahead.job

@@ -6,7 +6,7 @@ import type { ShotMove } from './shot'
 import type { Zone } from './zones'
 
 // The water does impressions. In every scene it looks like something else for
-// as long as you watch: a leaking moon, a sleeping leopard, a folded wing.
+// a moment. Look for a sleeping leopard, a wide eye and the stripes of a zebra.
 // The settings live in bank13. This file has the words, the sound and the exits.
 const act = shoot(
   {
@@ -216,61 +216,6 @@ export const scenes = [
     ['whirlpool', 'dark water', 'cream', 'from above'],
   ),
   act(
-    'One Wing, Folded',
-    'Open highlands · Dusk on white water',
-    'Every wave lies over the next one like a feather. If you see the other wing, step back.',
-    'Ambient drift',
-    {
-      theme: 'Orchid',
-      audioField: 14,
-      audioRoar: 26,
-      audioSpray: 22,
-      audioDrops: 0,
-      audioChoir: 38,
-      audioVowel: 62,
-      audioBrin: 72,
-      audioBrinBows: 82,
-      audioBrinFelt: 38,
-      audioBrinGlass: 54,
-      audioBrinSeed: 64,
-    },
-    dissolve(13, 4),
-    ['dusk', 'feathers', 'white water', 'surges'],
-  ),
-  act(
-    'Something Is Standing in the Cave',
-    'Cavern · Five white legs',
-    'Five white legs come down out of the dark. Whatever stands on them has not moved since you came in.',
-    'Drones',
-    {
-      theme: 'Graphite',
-      audioField: 6,
-      audioRoar: 30,
-      audioSpray: 14,
-      audioDrops: 16,
-      audioChoir: 20,
-      audioVowel: 10,
-      audioEuclid: 62,
-      audioRing1Voice: 1,
-      audioRing1Steps: 32,
-      audioRing1Pulses: 1,
-      audioRing1Pitch: -12,
-      audioRing1Level: 92,
-      audioRing2Pulses: 0,
-      audioRing3Pulses: 0,
-      audioRoom: 19,
-      audioTail: 6,
-      audioTempo: 60,
-      tempo: 60,
-    },
-    // The middle leg stays, and the light comes on around it.
-    {
-      mode: 'Match', hold: 16, out: 1.9, in: 1.9, matchFrom: 1, matchTo: 1, matchX: 50, matchY: 36,
-      matchZoom: 100, matchLimit: 40, matchPause: 45, matchBlend: 62,
-    },
-    ['cave', 'legs', 'black and white', 'columns'],
-  ),
-  act(
     'Nine Minutes of Sun',
     'Redwall canyon · Noon at the bottom',
     'The sun gets down here for nine minutes a day. The water has been standing in line since yesterday.',
@@ -356,13 +301,8 @@ const stops: Readonly<Record<string, Pick<ReelCue, 'patch' | 'shot'>>> = {
   // Down toward the pupil.
   'The Pool Opens One Eye': { shot: move({ push: 46, start: 6 }) },
   'Cream, No Sugar': { patch: wearing('Zebra, Very Close', crayon('Sky')) },
-  'One Wing, Folded': { patch: wearing('Something Is Standing in the Cave', crayon('Sky')) },
-  // First its feet in the water, then the dark it comes out of. No nearer than this:
-  // on a phone one leg would fill the picture and flicker.
-  'Something Is Standing in the Cave': {
-    patch: { ...wearing('One Wing, Folded', crayon('Stone')), frameY: 2.4, framePitch: -16, frameRadius: 4.6 },
-    shot: move({ target: 'Lip', strength: 53, push: -30, tilt: -13, start: 6, finish: 92 }),
-  },
+  // Let the shaft of light pick out the lip before the pool fills the frame.
+  'Nine Minutes of Sun': { shot: move({ target: 'Lip', strength: 26, push: -16, tilt: -5, start: 7, finish: 92 }) },
 }
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit, ...stops[name] }))

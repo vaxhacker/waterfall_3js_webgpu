@@ -45,12 +45,17 @@ interface PlaybackStats {
   readonly underrunDuration: number
 }
 export function playbackStats(ctx: AudioContext & { readonly playbackStats?: PlaybackStats }) {
-  const stats = ctx.playbackStats
-  if (!stats || !(stats.totalDuration > 0)) return
-  const { underrunEvents, underrunDuration } = stats
-  if (!Number.isSafeInteger(underrunEvents) || underrunEvents < 0 ||
-    !Number.isFinite(underrunDuration) || underrunDuration < 0) return
-  return { underrunEvents, underrunDuration }
+  try {
+    const stats = ctx.playbackStats
+    if (!stats || !(stats.totalDuration > 0)) return
+    const { underrunEvents, underrunDuration } = stats
+    if (!Number.isSafeInteger(underrunEvents) || underrunEvents < 0 ||
+      !Number.isFinite(underrunDuration) || underrunDuration < 0) return
+    return { underrunEvents, underrunDuration }
+  } catch {
+    // Optional device statistics must never interrupt a mix or its watchdog.
+    return undefined
+  }
 }
 
 const hintKey = 'cascade.sound-dropouts.v1'
@@ -105,6 +110,8 @@ export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
   let until = -Infinity, rest = 300_000, from = 0
   return (both: boolean, now = performance.now()) => {
     if (now < until) return true
+    // Only the first frame after a blend needs its final loss reading.
+    if (!both && wall === undefined) return false
     const lost = playbackStats(ctx)?.underrunDuration, time = ctx.currentTime
     const gone = Math.max((lost ?? 0) - (before ?? lost ?? 0), behind)
     if (!both) {
@@ -137,3 +144,46 @@ export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
 // another 180 ms of main-thread work, including a scene switch. This
 // schedules notes only. Mixer controls and live keys stay immediate.
 export const scheduleAhead = 0.22
+
+/** The decks sharing a sound library also share one wakeup and one clock
+ * reading. The lifecycle watch can still refill them directly while hidden. */
+export function refillClock(ctx: BaseAudioContext) {
+  const decks = new Set<(time: number) => void>()
+  let interval: number | undefined
+  let last = -1
+  function tick() {
+    const now = ctx.currentTime
+    if (ctx.state !== 'running' || now === last) return
+    last = now
+    for (const refill of decks) {
+      try {
+        refill(now)
+      } catch (error) {
+        // A failed cue must not prevent the other cue from playing.
+        log.warn('A scene could not schedule its next notes', error)
+      }
+    }
+  }
+  function sync() {
+    if (decks.size && ctx.state === 'running') {
+      interval ??= window.setInterval(tick, 40)
+    } else {
+      clearInterval(interval)
+      interval = undefined
+    }
+  }
+  return (refill: (time: number) => void) => {
+    decks.add(refill)
+    if (decks.size === 1) {
+      ctx.addEventListener('statechange', sync)
+      sync()
+    }
+    return () => {
+      decks.delete(refill)
+      if (!decks.size) {
+        ctx.removeEventListener('statechange', sync)
+        sync()
+      }
+    }
+  }
+}
