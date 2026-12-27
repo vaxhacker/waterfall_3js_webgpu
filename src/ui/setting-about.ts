@@ -97,7 +97,7 @@ export class SettingAbout extends SettingsPanel {
       ${settingPlace(field, base).window === 'explorer' ? nothing : html`<setting-jump .field=${field} .scene=${base} .label=${label}></setting-jump>`}
       <p>${advice[field]}</p>
       ${guidanceLink(this, field, base)}
-      ${movers.length ? html`<small>${movers.some(m => m.kind !== 'macro') ? 'Automated' : 'Controlled elsewhere'} · ${movers.map(m => m.name).join(', ')}</small>` : nothing}
+      ${movers.length ? html`<small>${movers.some(m => m.kind !== 'macro' && m.kind !== 'octopus') ? 'Automated' : 'Controlled elsewhere'} · ${movers.map(m => m.name).join(', ')}</small>` : nothing}
       ${this.editor()}
       <dl><dt>This scene</dt><dd>${displayValue(field, origin[field])}</dd>
         <dt>Default</dt><dd>${displayValue(field, defaults[field])}</dd></dl>
