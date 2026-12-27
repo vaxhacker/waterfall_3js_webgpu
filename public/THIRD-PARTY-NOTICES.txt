@@ -305,6 +305,13 @@ Tom Kaszuba’s Shore wash with Yamaha DX, JV-2080 and E-mu Vintage Pro.
 audio/field/relay.mp3 • Satellite rain
 Cinetony’s Canopy rain with JD-800, Minimoog and Drumnibus.
 
+
+Tiny Acid • Bass wave
+The X9, BORG, YOLO and M-mm oscillators use harmonic strengths measured
+from Legowelt’s Kawai K4, Korg Mono/Poly, Roland Alpha Juno and E-mu Vintage
+Pro instrument sounds. The original recordings are not included.
+https://www.legowelt.org/samples/
+
 The four room responses below come from the University of York OpenAIR library.
 Creative Commons Attribution 4.0 • https://creativecommons.org/licenses/by/4.0/
 Files from https://github.com/usein-abilev/web-audio-fx/tree/main/static/impulse-responses

@@ -1,5 +1,6 @@
 import type { NightGlass } from './night-glass'
 import { moodPitch } from './mood-design'
+import { bassWaves, setBassWave } from './bass-waves'
 import { infinityKeys } from './infinity-keys'
 import { acid, acidPatterns, acidReader, type AcidLine } from './acid-patterns'
 import { createAcidBass, wowCurve, attackFM } from './synth-tone'
@@ -289,6 +290,7 @@ export const synthDefaults = {
   audioSynthLength: 1,
   audioSynthWidth: 58,
   ...acid.defaults,
+  audioSynthWave: 0,
 }
 type Synth = typeof synthDefaults
 export type SynthTone = Synth & { audioRoot: number; audioSwing: number; audioMood: number }
@@ -306,6 +308,7 @@ export const synthControls = {
   audioSynthLength: ['Note length', 0.2, 2, 0.05, '×'],
   audioSynthWidth: ['Key spread', 0, 100, 1, '%'],
   ...acid.controls,
+  audioSynthWave: ['Bass wave', 0, bassWaves.length - 1, 1, ''],
 } as const
 export const synthAdvice: Record<keyof Synth, string> = {
   audioSynth: 'Blend bass and keys. A positive scene trigger route steps the bass score on each hit. A level route keeps the tempo grid.',
@@ -321,6 +324,7 @@ export const synthAdvice: Record<keyof Synth, string> = {
   audioSynthLength: 'Stretch notes independently of tempo. Acid bass stops before the next step except on slides. Long keys can overlap.',
   audioSynthWidth: 'Spread the upper keys across the stereo field. The bass stays centred.',
   ...acid.advice,
+  audioSynthWave: 'Change the bass wave on the next attack. The first stop restores the original bass. X9, BORG, YOLO and M-mm use the built-in Legowelt sample card.',
 }
 function sound(audioSynthPattern: number, patch: Partial<Synth>): Synth {
   return { ...synthDefaults, audioSynth: 68, audioSynthPattern, ...patch }
@@ -623,7 +627,8 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
       place.connect(amp)
       const carrier = ctx.createOscillator(),
         body = ctx.createOscillator()
-      carrier.type = soft ? 'triangle' : 'sawtooth'
+      if (high) carrier.type = soft ? 'triangle' : 'sawtooth'
+      else setBassWave(carrier, s.audioSynthWave, soft)
       const glide = Math.min(duration * 0.62, s.audioSynthGlide * 0.001)
       for (const o of [carrier, body]) {
         const from = !high && previous && glide ? previous : hz

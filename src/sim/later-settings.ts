@@ -67,6 +67,7 @@ export const laterDefaults = {
   audioWaterTone: -1, audioWaterMuteLevel: 0, audioWaterMuteTone: 0,
   audioNightBank: 0,
   audioBreakKit: 0,
+  audioSynthWave: 0,
   ...fittedLandscape,
   floorErosion, seasonStrength, seasonLength, debrisRate,
   sunColumns: 0,

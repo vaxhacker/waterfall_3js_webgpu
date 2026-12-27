@@ -156,7 +156,7 @@ export const appBanks = {
     recipes: Object.entries(synthPresets).map(([name, patch]) => ({
       name, patch, group: synthPatterns[patch.audioSynthPattern]?.acid ? 'Acid generator' : 'Bass and keys',
     })).sort((a, b) => a.group.localeCompare(b.group)),
-    level: 'audioSynth', preserve: ['audioSynth'],
+    level: 'audioSynth', preserve: ['audioSynth', 'audioSynthWave'],
   },
   steel: { recipes: steelPresets, level: 'audioSteel' },
   didgeridoo: { recipes: dronePresets, level: 'audioDidgeridoo' },
