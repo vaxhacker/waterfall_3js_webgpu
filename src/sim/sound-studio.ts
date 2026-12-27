@@ -211,7 +211,11 @@ export function createStudio(
   panFord.output.disconnect()
   panFord.output.connect(bass)
   const headroom = bassHeadroom(nodes, bass, output, destination)
-  const timeline = new PulseClock()
+  const timeline = new PulseClock(({ step, swung, seconds, swing }, clock) => {
+    const s = pulseDesign(step, swing)
+    instruments.recover(s, step, swung, seconds, clock)
+    drumPulse(s, step, swung, seconds, clock)
+  })
   const parts = voiceGuard()
   const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
   dryBus.output.connect(sum)
@@ -396,6 +400,18 @@ export function createStudio(
     const score = bar === currentBar ? design : harmony(written, bar)
     return swing === score.audioSwing ? score : overlay(score, { audioSwing: swing })
   }
+  function drumPulse(s: AudioDesign, step: number, time: number, tick: number, clock = time) {
+    if (s.audioBeat) parts.run('Drums', () => {
+      playBreak(s, step, (voice, fraction, level) => {
+        const due = time + fraction * tick
+        if (due < clock) return
+        const dry = level * glass.drum(voice, drums, due, s.audioBreakRate, s.audioBreakDecay, level, step % 4 ? .35 : -.35)
+        if (!dry) return
+        if (voice === 0) strike(drums, due, 157 * s.audioBreakRate, 44 * s.audioBreakRate, .25 * s.audioBreakDecay, .83 * dry)
+        else hit(due, voice === 1, (voice === 1 ? .85 : .416) * dry)
+      })
+    })
+  }
   function pulse(step: number, time: number, tick: number, swing: number) {
     const s = pulseDesign(step, swing)
     const j = step % 16
@@ -407,15 +423,7 @@ export function createStudio(
     if (s.audioEuclid) parts.run('Rings', () => percussion.pulse(s, step, time))
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
     if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(s, step, time))
-    if (s.audioBeat) parts.run('Drums', () => {
-      playBreak(s, step, (voice, fraction, level) => {
-        const due = time + fraction * tick
-        const dry = level * glass.drum(voice, drums, due, s.audioBreakRate, s.audioBreakDecay, level, step % 4 ? .35 : -.35)
-        if (!dry) return
-        if (voice === 0) strike(drums, due, 157 * s.audioBreakRate, 44 * s.audioBreakRate, .25 * s.audioBreakDecay, .83 * dry)
-        else hit(due, voice === 1, (voice === 1 ? .85 : .416) * dry)
-      })
-    })
+    drumPulse(s, step, time, tick)
     if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) parts.run('Bells', () => {
       const ratio = [2, 3, 4.5, 5, 4, 6, 3][Math.floor(step / 13) % 7]!
       const f = chordPitch(s, s.audioRoot * ratio)

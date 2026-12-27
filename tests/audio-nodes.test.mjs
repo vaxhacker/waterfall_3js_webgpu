@@ -322,6 +322,36 @@ function desk(t, sample, ceiling) {
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
 
+test('a delayed refill plays only the remaining drums, koto and Tekher strikes', t => {
+  const { ctx, mixer } = desk(t)
+  const s = {
+    ...m.defaults, ...silent, audioTempo: 40, audioSwing: 0, audioBeat: 85, audioNightGlass: 0,
+    audioBreakPattern: 0, audioBreakShift: -2, audioBreaks: 100, audioBreakHats: 100, audioBreakKick: 0, audioBreakSnare: 0,
+    audioTekher: 85, audioTekherA: 1, audioTekherGate: 100, audioTekherFills: 0, audioTekherRoll: 100,
+    audioSankyoku: 88, audioSankyokuCycle: 2, audioSankyokuKotoPulses: 8, audioSankyokuKotoRests: 0,
+    audioSankyokuKotoOffset: 0.5, audioSankyokuKotoMix: 100, audioSankyokuHuman: 0, audioSankyokuMa: 0,
+    audioSankyokuFluteMix: 0, audioSankyokuShamisenMix: 0, audioSankyokuDrumMix: 0,
+  }
+  const start = ctx.currentTime
+  mixer.update(3, 8, s, start)
+  const attacks = [], create = ctx.createBufferSource
+  ctx.createBufferSource = () => {
+    const source = create()
+    source.start = (when, offset) => attacks.push({ time: when - start, offset })
+    return source
+  }
+  // Step one began at 383 ms. Its roll, burst and pluck are still due.
+  ctx.currentTime = start + 0.416
+  mixer.schedule(ctx.currentTime)
+  mixer.schedule(ctx.currentTime)
+  assert.ok(attacks.every(a => a.time >= 0.416))
+  const at = time => attacks.filter(a => Math.abs(a.time - time) < 1e-6)
+  for (const i of [1, 2]) assert.equal(at(0.383 + i * 0.375 / 7).length, 1)
+  assert.deepEqual(at(0.47675).map(a => a.offset), [0.09375])
+  assert.ok(at(0.5705).length > 0)
+  mixer.close()
+})
+
 test('two live decks share one refill timer and release it across interruptions and teardown', t => {
   const { ctx, mixer, run } = desk(t)
   const a = { ...m.defaults, ...silent, audioTempo: 120 }
