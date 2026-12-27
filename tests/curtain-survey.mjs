@@ -69,7 +69,7 @@ export async function writeSurvey(dir, scans, caption = '') {
   }
   const data = JSON.stringify({ caption, totals, scans })
   const page = await readFile(new URL('./curtain-survey.html', import.meta.url), 'utf8')
-  await writeFile(join(dir, 'curtains.json'), data + '\n')
-  await writeFile(join(dir, 'curtains.html'), page.replace('/* survey data */', () => data.replaceAll('<', '\\u003c')))
+  await writeFile(join(dir, 'curtains.json'), `${data}\n`)
+  await writeFile(join(dir, 'curtains.html'), page.replace('/* survey data */ { scans: [] }', () => data.replaceAll('<', '\\u003c')))
   console.log('Curtain survey', JSON.stringify(totals), join(dir, 'curtains.html'))
 }

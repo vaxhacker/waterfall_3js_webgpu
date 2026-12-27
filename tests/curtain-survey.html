@@ -46,17 +46,17 @@ details p{margin:6px 0;max-width:920px}button:disabled{opacity:.45}#position{mar
       <option value="no-flow">No flow</option>
     </select>
     <span id="position" aria-live="polite"></span>
-    <button id="prev" aria-label="Previous scene">←</button>
-    <button id="next" aria-label="Next scene">→</button>
+    <button type="button" id="prev" aria-label="Previous scene">←</button>
+    <button type="button" id="next" aria-label="Next scene">→</button>
   </nav>
   <div class="layout">
     <aside id="scenes" aria-label="Ranked scenes"></aside>
     <article>
-      <h2 id="name"></h2><p id="context"></p>
+      <h2 id="name">Selected waterfall</h2><p id="context"></p>
       <div class="tools">
-        <button data-frame="-first">First</button>
-        <button data-frame="-middle">Middle</button>
-        <button data-frame="">Last</button>
+        <button type="button" data-frame="-first">First</button>
+        <button type="button" data-frame="-middle">Middle</button>
+        <button type="button" data-frame="">Last</button>
         <label><input type="checkbox" id="marks" checked> Show marks</label>
       </div>
       <p id="legend"><span class="band">Solid lines</span> follow ridges and grooves. <span class="opening">Dashed lines</span> follow gaps between jets. Open any image to inspect the original.</p>
@@ -70,7 +70,7 @@ details p{margin:6px 0;max-width:920px}button:disabled{opacity:.45}#position{mar
   </div>
 </main>
 <script type="module">
-const { scans, caption } = /* survey data */
+const { scans, caption } = /* survey data */ { scans: [] }
 const get = id => document.getElementById(id)
 const byScene = new Map()
 for (const row of scans) {
