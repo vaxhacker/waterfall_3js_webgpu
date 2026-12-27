@@ -1,6 +1,9 @@
 import { html, LitElement } from 'lit'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { divisions, initialPattern, position, steps, target, valueAt, type Lane, type Pattern } from '../sim/px24'
+import { loadProgram, matchesProgram, px24Presets, type Program } from '../sim/px24-presets'
+import { bank, printPattern } from './px24-bank'
+import './preset-strip'
 import { searchSettings, sliderLabel } from './catalog'
 import { emit } from './events'
 import { dialField } from './panel-dial'
@@ -40,6 +43,7 @@ class PX24Studio extends LitElement {
   declare private query: string | undefined
   declare private view: string
   declare private kind: string
+  private original: Program | undefined
   private clipboard?: readonly number[]
 
   constructor() {
@@ -78,6 +82,32 @@ class PX24Studio extends LitElement {
       const text = value.toFixed(digits) + unit
       if (meter.textContent !== text) meter.textContent = text
     })
+  }
+
+  private presets() {
+    const p = this.pattern
+    const current = px24Presets.find(program => matchesProgram(p, program))
+    return html`<section class="bank" aria-label="Pattern presets">
+      <div><strong>Presets</strong>
+        <span>${current?.description ?? 'Custom pattern · Save the scene to keep your edits.'}</span>
+        <button ?disabled=${!this.original} title="Bring back the pattern from before you started trying presets."
+          @click=${() => {
+            if (!this.original) return
+            this.patch(loadProgram(p, this.original))
+            this.original = undefined
+          }}>Restore pattern</button>
+      </div>
+      <preset-strip rail label="PX-24 presets" .presets=${bank} .settings=${this.settings} .paint=${printPattern}
+        @tune=${(e: CustomEvent<Partial<Settings>>) => {
+          e.stopPropagation()
+          const program = e.detail.px24
+          if (!program || matchesProgram(p, program)) return
+          if (!this.original || !current) this.original = p
+          this.query = undefined
+          this.step = 0
+          this.patch(loadProgram(p, program))
+        }}></preset-strip>
+    </section>`
   }
 
   private selectLane(i: number) {
@@ -142,7 +172,7 @@ class PX24Studio extends LitElement {
         <button class="map" aria-label=${'Map lane ' + id + ' · ' + label}
           title=${'Choose destination · ' + lane.key} @click=${() => this.map(i)}><i class="jack"></i><span>${label}</span></button>
         <button class="mute" aria-label=${'Mute lane ' + id} aria-pressed=${lane.muted}
-          @click=${() => this.laneEdit(i, { muted: !lane.muted })}>M</button>
+          @click=${() => this.laneEdit(i, { muted: !lane.muted })} title="Mute lane"><i class="lever"></i>M</button>
         <small>${audio(lane.key) ? 'AUD' : 'VIS'} · ${pad(lane.length)}</small><output aria-live="off"></output>
       </div>
       <step-values ?dials=${this.view === 'Dials'} .label=${id} .values=${lane.values} .length=${lane.length} .selected=${selected ? this.step : -1}
@@ -193,7 +223,7 @@ class PX24Studio extends LitElement {
     const rotate = (by: number) => transform((_, j) => lane.values[(j + by + lane.length) % lane.length]!)
     return html`<section class="tools">
       <div class="fields">
-        <strong>Lane ${labels[i]}</strong>
+        <strong>Lane ${labels[i]}<small>${sliderLabel(lane.key)}</small></strong>
         ${dialField('Length', lane.length, 1, steps, 'Loop this many steps. Shortening keeps the remaining values.', length => this.laneEdit(i, { length }))}
         ${dialField('From ' + unit, lane.low, min, max, 'Destination at zero percent.', low => this.laneEdit(i, { low }), increment)}
         ${dialField('To ' + unit, lane.high, min, max, 'Destination at full scale. Set below From to reverse the range.', high => this.laneEdit(i, { high }), increment)}
@@ -219,11 +249,11 @@ class PX24Studio extends LitElement {
     return html`<article>
       <header>
         <div class="model"><h2>PX-24</h2><span>Parameter Sequencer</span></div>
-        <button class="run" aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
-          ${p.on ? '■ Stop' : '▶ Run'}</button>
         <div class="clock">
+          <button class="run" aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
+            ${p.on ? 'Stop' : 'Run'}</button>
           <button aria-label="Restart at step one" ?disabled=${!p.on || p.sync}
-            @click=${() => this.patch({ start: this.time, offset: 0 })}>|◀</button>
+            @click=${() => this.patch({ start: this.time, offset: 0 })}>Reset</button>
           <button aria-pressed=${p.sync} title="Follow the audio transport. With sound off, follow scene time."
             @click=${() => this.patch({ sync: !p.sync, start: this.time, offset: 0 })}>Sync</button>
         </div>
@@ -235,6 +265,7 @@ class PX24Studio extends LitElement {
         <choice-keys name="Step display" .keys=${views} .chosen=${this.view}
           @choice=${(e: CustomEvent<string>) => { this.view = e.detail }}></choice-keys>
       </header>
+      ${this.presets()}
       <div class="matrix">
         <div class="ruler"><strong ?data-on=${p.on && this.running}>${p.on ? this.running ? 'Running' : 'Paused' : 'Stopped'}</strong>
           <div>${Array.from({ length: steps }, (_, i) => html`<span>${pad(i + 1)}</span>`)}</div>
@@ -242,7 +273,7 @@ class PX24Studio extends LitElement {
         ${p.lanes.map((lane, i) => this.row(lane, i))}
       </div>
       ${this.query === undefined ? this.tools() : this.picker()}
-      <footer><b>WATERFALL</b><span>Glide from 0% for instant cuts to 100% for smooth motion. Select a jack to map. M mutes.</span></footer>
+      <footer><b>WATERFALL</b><span>Select a jack to map. M mutes. Glide from instant cuts (0%) to smooth motion (100%).</span></footer>
     </article>`
   }
 }

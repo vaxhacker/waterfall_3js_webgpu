@@ -52,7 +52,7 @@ export class StepValues extends LitElement {
         ?data-edit=${this.selected === i} ?data-head=${this.current === i}
         title=${`${i + 1} · ${v}%`} @focus=${() => emit(this, 'step-select', i)}
         @keydown=${(e: KeyboardEvent) => this.keys(e, i, v)}><i style=${`--level:${v / 100}`}></i>
-        <span class="dial-face" style=${`--angle:${(v - 50) * 2.8}deg`}></span></div>`)}
+        <span class="scale"><span class="dial-face" style=${`--angle:${(v - 50) * 2.8}deg`}></span></span></div>`)}
     </div>`
   }
   private paint(e: PointerEvent) {

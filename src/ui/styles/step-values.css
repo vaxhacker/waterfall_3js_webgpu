@@ -30,12 +30,12 @@
 }
 .bars > div:focus-visible::after { box-shadow: inset 0 0 0 2px white, inset 0 0 0 3px black; }
 
-.dial-face { display: none; }
+.scale { display: none; }
 :host([dials]) { container: row / inline-size; }
 :host([dials]) .bars { background: transparent; }
 :host([dials]) .bars > div {
   display: grid;
-  grid-template-rows: 13px 1fr;
+  grid-template-rows: 15px 1fr;
   place-items: center;
   padding-block: 4px 6px;
   border: 0;
@@ -45,10 +45,29 @@
   background: linear-gradient(#434141 0 0) left top / 1px 7px no-repeat;
 }
 :host([dials]) .bars i { display: none; }
-:host([dials]) .dial-face { display: block; width: min(75%, 34px); }
+:host([dials]) .scale {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: min(94%, 46px);
+  aspect-ratio: 1;
+}
+.scale::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, transparent 82%, #1e1924 83% 87%, transparent 89%),
+    repeating-conic-gradient(from -142deg, #1e1924 0 4deg, transparent 5deg 28deg);
+  mask: conic-gradient(from -143deg, black 0 286deg, transparent 286deg),
+    radial-gradient(closest-side, transparent 80%, black 81%);
+  mask-composite: intersect;
+}
+.dial-face { width: 74%; }
 :host([dials]) .bars > div::before {
   content: '';
-  width: 6px;
+  width: clamp(6px, 1.2cqi, 10px);
   aspect-ratio: 1;
   border-radius: 50%;
   background: radial-gradient(circle at 33% 28%, #ffc5a9, #893828 24%, #47150d 70%);
@@ -83,12 +102,12 @@
     background: linear-gradient(#666, #161618 42%, white 43% 57%, #151519 58%);
     box-shadow: 0 1px 2px #111a;
   }
-  :host([dials]) .dial-face {
+  :host([dials]) .scale {
     width: 2px;
     height: 100%;
     background: #555;
     box-shadow: 1px 0 #fff;
     border-radius: 0;
   }
-  :host([dials]) .dial-face::before, :host([dials]) .dial-face::after { display: none; }
+  .scale::before, .dial-face { display: none; }
 }

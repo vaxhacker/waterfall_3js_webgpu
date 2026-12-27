@@ -1,9 +1,21 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, svg } from 'lit'
 import { emit } from './events'
 import { numberField } from './number-field'
 import { RotaryDrag } from './rotary'
 import face from './styles/dial-face.css'
 import styles from './styles/panel-dial.css'
+
+// A printed 0–10 scale covers the full travel, independent of the readout units.
+const scale = html`<svg aria-hidden="true" viewBox="-40 -40 80 80">
+  <path d="M-19.3 23 A30 30 0 1 1 19.3 23" fill="none" stroke="currentColor"/>
+  ${Array.from({ length: 11 }, (_, i) => {
+    const angle = (i - 5) * 28
+    return svg`<g transform="rotate(${angle})">
+      <path d="M0 -30v-3" stroke="currentColor"/>
+      <text y="2.7" text-anchor="middle" transform="translate(0 -36) rotate(${-angle})">${i}</text>
+    </g>`
+  })}
+</svg>`
 
 /** A controlled dial for numeric parameters, independent of settings and units.
  * @fires dial-input The new number, snapped by the native range.
@@ -33,7 +45,7 @@ export class PanelDial extends LitElement {
   }
   protected override render() {
     const share = this.max > this.min ? (this.value - this.min) / (this.max - this.min) : 0
-    return html`<div class="dial-face" style=${'--angle:' + (share - .5) * 280 + 'deg'}></div>
+    return html`${scale}<div class="dial-face" style=${'--angle:' + (share - .5) * 280 + 'deg'}></div>
       <input type="range" aria-label=${this.label + ' dial'} min=${this.min} max=${this.max}
         step=${this.step} .value=${String(this.value)}
         @pointerdown=${(e: PointerEvent) => this.drag.start(e, this.value)}
