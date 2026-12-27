@@ -128,7 +128,7 @@ export const achievements: readonly Achievement[] = [
   { id: 'map-dial', psst: 'Map a dial.', title: 'Point to Point', category: 'Motion', level: 'Medium', tags: ['playtest', 'sidechain', 'sens0r', 'input'], art: 'sensor',
     goal: once('map-dial'), task: 'Press Map in Sens0R or Input. Click a dial or slider to connect it.',
     lore: 'The first patch cable across the gorge was a fishing line.' },
-  { id: 'route', psst: 'Wire up an LFO.', title: 'Hands Free', category: 'Motion', level: 'Medium', tags: ['modulation'], art: 'lfo',
+  { id: 'route', psst: 'Connect an LFO or sidechain.', title: 'Hands Free', category: 'Motion', level: 'Medium', tags: ['modulation'], art: 'lfo',
     goal: once('route'), task: 'Connect an LFO or the sidechain to a setting.',
     lore: 'The first patch cable at the works was a length of garden hose. It carried the signal, eventually.' },
   { id: 'mix', psst: 'Mix two scenes.', title: 'Confluence', category: 'Building', level: 'Medium', tags: ['scenes'], art: 'mixer',

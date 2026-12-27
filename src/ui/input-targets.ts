@@ -12,6 +12,9 @@ import { emit, SettingsPanel } from './fields'
 import { VisibleMeter } from './visible-meter'
 import { quietReason } from './sensor-layout'
 import './control-path'
+import { sidechainBankReady } from './events'
+import { destinations, unavailable } from './mapping-destinations'
+import { RoutePicker } from './route-picker'
 import { measured, reading, type SidechainValue } from './sidechain-fields'
 import { depthFor, display, newConnection, predict, routeKeys, signalName, targetLabel } from './input-routing'
 import styles from './styles/input-tools.css'
@@ -20,7 +23,7 @@ import routes from './styles/input-targets.css'
 
 export class InputTargets extends SettingsPanel {
   static override properties = {
-    chain: { attribute: false }, version: { type: Number }, base: { attribute: false }, paused: { type: Boolean },
+    owner: { attribute:false }, chain: { attribute: false }, version: { type: Number }, base: { attribute: false }, paused: { type: Boolean },
     savedOnly: { type:Boolean }, choosing: { state:true }, inputOnly: { type:Boolean, attribute:'input-only' },
     origin: { type: Number }, initial: { type: Number }, playing: { type: Boolean }, selected: { state: true }, expanded: { state: true },
   }
@@ -30,6 +33,7 @@ export class InputTargets extends SettingsPanel {
   declare savedOnly: boolean
   declare initial?: ChainLane | 0
   declare origin?: ChainLane | 0
+  declare owner?: object
   declare chain: Sidechain
   declare version: number
   declare base: Settings
@@ -88,6 +92,25 @@ export class InputTargets extends SettingsPanel {
     const mode = this.chain.mode
     const source = this.chain.identity
     return () => this.chain.mode === mode && this.chain.identity === source
+  }
+  private browse(event: Event) {
+    const lane = this.lane, owner = this.owner
+    const guard = this.inputGuard()
+    RoutePicker.show(event.currentTarget as HTMLElement,{
+      title:signalName(lane,this.chain.mode) + ' → Destination', prompt:'Search settings or apps', filter:true,
+      ...destinations(this.base,lane,this.chain.mode,key => {
+        if (this.savedOnly || owner !== this.owner || lane !== this.lane || !sidechainBankReady(this) ||
+          (lane < firstSceneLane && (!guard() || !this.chain.mode)) || unavailable(this.base,key,lane)) return false
+        this.cancelMapping?.()
+        this.choosing = false
+        if (!this.connected(key) || this.connection(key).lane !== lane) this.write(key,newConnection(this.base,key,lane))
+        // Wait for the authored patch to return through the app and studio.
+        requestAnimationFrame(() => {
+          if (this.isConnected && owner === this.owner && this.connection(key).lane === lane) void this.open(key)
+        })
+        return true
+      }),
+    })
   }
   private arm() {
     if (this.cancelMapping) return this.cancelMapping()
@@ -208,9 +231,11 @@ export class InputTargets extends SettingsPanel {
             <i aria-hidden="true" style=${'--level:' + Math.min(100, Math.max(0, (level ?? 0) * 100)) + '%'}></i>
             <span>${measured(level)}</span>
             ${this.cancelMapping ? html`<b class="aim">→ ${this.aim || 'Dial or slider'}</b>` : nothing}
+            ${canChoose ? html`<button class="choose" aria-expanded=${choosing}
+              aria-label=${choosing ? 'Hide choices' : 'Choose reading'}
+              @click=${() => { this.choosing = !choosing }}>${choosing ? '⌃' : '⌄'}</button>` : nothing}
           </div>
-          ${canChoose ? html`<button class="choose route-key" aria-expanded=${choosing}
-            @click=${() => { this.choosing = !choosing }}>${choosing ? 'Hide choices' : 'Choose reading'}</button>` : nothing}
+          <div class="mapping">
           <button id="add" class="primary route-key" aria-pressed=${!!this.cancelMapping}
             aria-label=${this.cancelMapping ? 'Cancel mapping ' + name : 'Map ' + name}
             aria-description="Then click a dial or slider in any app. Escape cancels." @click=${this.arm}>
@@ -218,8 +243,13 @@ export class InputTargets extends SettingsPanel {
               <circle cx="12" cy="12" r="7.5"></circle>
               <path d="M12 1v6m0 10v6M1 12h6m10 0h6"></path>
               <circle cx="12" cy="12" r="1.25" fill="currentColor"></circle>
-            </svg>${this.cancelMapping ? 'Cancel' : 'Map ' + name}
+            </svg>${this.cancelMapping ? 'Cancel' : 'Map'}<span hidden>${this.cancelMapping ? '' : ' ' + name}</span>
           </button>
+          <button id="browse" class="route-key" aria-haspopup="listbox" aria-expanded="false"
+            aria-label=${'Find a destination for ' + name} @click=${this.browse}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>
+          </button>
+          </div>
         </div>
       ` : nothing}
       ${keys.length ? html`<div class="connections" role="group" aria-label="Sidechain mappings">

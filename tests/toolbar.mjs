@@ -281,13 +281,14 @@ const tinselFit = bench(async (fixture, page) => {
   await (await import('./tinsel-fit.mjs')).checkTinselFit(fixture, page)
 })
 
-const { checkClickMapping, checkInputWindow, checkMixerMapping } = await import('./input-window.mjs')
+const { checkDestinationPicker, checkClickMapping, checkInputWindow, checkMixerMapping } = await import('./input-window.mjs')
+const destinationPicker = bench(checkDestinationPicker)
 const clickMapping = bench(checkClickMapping, { hasTouch:true })
 const mixerMapping = bench(checkMixerMapping)
 if (process.argv.includes('--window-titles')) {
   await runParts({ alone: { windowTitles } })
 } else if (process.argv.includes('--sidechain')) {
-  await runParts({alone:{clickMapping, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
+  await runParts({alone:{clickMapping, destinationPicker, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
 } else {
   const { checkInstrumentMaster, checkStreamInstruments, checkStreamMeters, checkVolumePlayback } = await import('./volume-panel.mjs')
   const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
@@ -302,7 +303,7 @@ if (process.argv.includes('--window-titles')) {
     // Listen to each live audio graph in isolation.
     alone: { ...sharing.sound, ...playback },
     sideBySide: {
-      ...(!toolsOnly && { ...appWindows, bindings, desktop, clickMapping, mixerMapping, handoffs, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+      ...(!toolsOnly && { ...appWindows, bindings, desktop, clickMapping, destinationPicker, mixerMapping, handoffs, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
       launch, ...sharing.others, header, windowTitles, pullouts, toolFit, previews,
     },
   })

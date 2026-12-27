@@ -194,7 +194,7 @@ export class SideChain extends RouteEditor {
     <section id="targets" ?hidden=${!c.mode && !targets.length && !glue.length}>
       ${!water && targets.length && !s.chainDepth ? html`<div class="line"><span>Depth zero · ${targets.length} input targets</span>
         <button class="link" @click=${() => this.reveal('chainDepth')}>Adjust shared depth ↗</button></div>` : nothing}
-      ${this.preview ? nothing : html`<input-targets matrix input-only .version=${this.version}
+      ${this.preview ? nothing : html`<input-targets matrix .owner=${this.owner} input-only .version=${this.version}
         .base=${this.base} .settings=${this.settings} .chain=${c} .paused=${this.paused} .playing=${this.playing}></input-targets>`}
       ${water ? nothing : glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>${g.name} · ${c.mode ? 'Input key' : 'Waiting for input'} ↗</button>`)}
     </section>
