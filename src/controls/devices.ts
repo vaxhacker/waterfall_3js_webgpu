@@ -1,5 +1,5 @@
 import { Router, type Route, type Target } from './bindings'
-import { padChannels, sourceLabel, validSource } from './input-names'
+import { padChannels, shiftedKeys, sourceLabel, validSource } from './input-names'
 import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from './profiles'
 export { sourceLabel } from './input-names'
 
@@ -8,7 +8,8 @@ const legacyKey = 'waterfallsim.bindings.v1'
 export function keySource(e: KeyboardEvent) {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
   const key = e.key.toLowerCase()
-  const id = `key:${e.shiftKey && /^[rpc]$/.test(key) ? 'shift+' : ''}${key}`
+  const shifted = `shift+${key}`
+  const id = `key:${e.shiftKey && shiftedKeys.includes(shifted) ? shifted : key}`
   return validSource(id) ? id : undefined
 }
 

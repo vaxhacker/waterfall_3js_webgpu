@@ -4202,6 +4202,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     <button
                       class="glass math-button"
                       aria-label="Live math"
+                      aria-keyshortcuts=${this.devices.shortcut('math') || nothing}
+                      title=${this.devices.hint('math', 'Inspect live equations and tune the waves while the scene runs')}
                       aria-expanded=${this.math}
                       @click=${this.showMath}
                     >

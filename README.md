@@ -50,7 +50,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 | Set an exact modulation depth | Open an LFO or sidechain control. Click the digits to type a percentage. Use **Map range** to set the limits. |
 | Design a river | In [Explorer → World](docs/WATERWAY.md), add a room or pool, then set the channel and entrance independently. [Follow the Water](https://thewaterfall.co/#t=14rfqxo) takes you through six scenes. |
 | Place a microphone | Open [Field Recorder](docs/FIELD-RECORDER.md), choose **Glass rain** and open **Microphones**. Aim a stand and watch the four pickup bars change. |
-| Mix two scenes | Press **/** to open A/B mix. Press **L** for Channel mixer. Select **A** or **B** to edit either scene while the picture keeps playing. |
+| Mix two scenes | Press **/** to open A/B mix. Press **M** for Channel mixer. Select **A** or **B** to edit either scene while the picture keeps playing. |
 | Try a video transition | In Tour Editor, click a saved video exit. Choose a TOASTER wipe and press **Preview** to see how it fits the cue before applying it. |
 
 [What changed in 1.18.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
@@ -212,7 +212,7 @@ Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, raise **Di
 
 [![Source strips in the mixer, two returns and the pinned Master](docs/studio/mixer-25.png)](https://thewaterfall.co/#t=1vpbx2w)
 
-Press **L** for **Mixer** and switch on **Audio** on Master. Select a channel name. Its instrument, linked strip and effects appear in order, with a stereo meter on each header. The same strip follows the instrument in Apps. **Source** restores or silences the generator levels. **Mute** cuts the channel and both sends while keeping the levels. **Solo** isolates a playing channel.
+Press **M** for **Mixer** and switch on **Audio** on Master. Select a channel name. Its instrument, linked strip and effects appear in order, with a stereo meter on each header. The same strip follows the instrument in Apps. **Source** restores or silences the generator levels. **Mute** cuts the channel and both sends while keeping the levels. **Solo** isolates a playing channel.
 
 | [Brïn Éo](https://thewaterfall.co/#p=1o6vsp8) | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) |
 | --- | --- |
@@ -248,7 +248,7 @@ In **Apps → Chroma Flow**, release [dye in the river](docs/DYE.md). A material
 
 [The Last Bend](https://thewaterfall.co/#p=dx9o7b) → [Clear Over the Lip](https://thewaterfall.co/#p=p4ul1e) → [In the White Room](https://thewaterfall.co/#p=1ca8sav) → [The Downstream Side](https://thewaterfall.co/#p=fhmmmj)
 
-In **Fluid → Upstream river**, link the river to the fall or set its current independently. Under **Whitewater**, lower the aeration to see through the crest. Bring it back up and watch the strands separate into foam. **M** opens the equations behind the motion. **P** samples the image and the surface beneath the pointer.
+In **Fluid → Upstream river**, link the river to the fall or set its current independently. Under **Whitewater**, lower the aeration to see through the crest. Bring it back up and watch the strands separate into foam. **Shift+M** opens the equations behind the motion. **P** samples the image and the surface beneath the pointer.
 
 ## Pick a world
 

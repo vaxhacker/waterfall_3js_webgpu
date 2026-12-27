@@ -35,7 +35,7 @@ const singles: Record<string, Target> = {
   'key:c': 'png', 'key:shift+c': 'copy', 'key:v': 'record', 'key:u': 'replay',
   'key:f': 'tours', 'key:/': 'mix', 'key:x': 'shuffle', 'key:j': 'json',
   'key:n': 'explorer', 'key:y': 'explorer', 'key:g': 'color', 'key:o': 'input',
-  'key:l': 'mixer', 'key:k': 'macros', 'key:m': 'math',
+  'key:m': 'mixer', 'key:l': 'mixer', 'key:k': 'macros', 'key:shift+m': 'math',
 }
 export function adjustable(key: string): key is Parameter {
   return Object.hasOwn(controls, key) && assignable(key as Parameter)
