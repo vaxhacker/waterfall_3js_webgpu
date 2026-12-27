@@ -139,6 +139,20 @@ test('precision keeps Record in the pilot and switching to controls fires once p
   assert.deepEqual(fired, ['Record', 'Controls'])
 })
 
+test('forward flight clears rising ground and a submerged opening keeps its initial depth', () => {
+  const f = new Flight({ ...start, y: 1 })
+  f.input.drive = 1
+  for (let i = 0; i < 30; i++) {
+    const bank = { at: (_, z) => Math.min(7, 10 - z) }
+    f.advance(.1, bank)
+    assert.ok(f.eye.y >= bank.at(f.eye.x, f.eye.z) + .35)
+  }
+  const dive = new Flight({ ...start, y: -2 })
+  dive.input.drive = 1
+  dive.advance(.1, { at: () => -3 })
+  assert.equal(dive.eye.y, -2)
+})
+
 test('angle seam takes the short path and recording stops after five minutes', () => {
   const track = [{ ...start, yaw: 3.12 }, { ...start, yaw: -3.12, t: 1 }]
   assert.ok(Math.abs(pose(track, .5).yaw - Math.PI) < 1e-7)
