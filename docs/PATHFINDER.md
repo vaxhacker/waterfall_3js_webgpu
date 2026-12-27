@@ -17,6 +17,8 @@ Each scene has **one path** in this browser. Finishing a new recording replaces 
 
 ## Pilot controls
 
+While you fly, the pilot layout takes over the controller. **Test** and **Learn** in [KEYBINDINGZZZZZ](CONTROLLERS.md) can still read your inputs without steering or starting a recording. When you leave Test or close the Apps menu, center the sticks and release held buttons before flying again.
+
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
 | Move | W A S D | Left stick |
