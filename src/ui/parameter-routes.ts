@@ -1,9 +1,11 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { assignable, channels, type Channel } from '../sim/modulation'
 import './route-amount'
 import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import { emit } from './events'
+import { controlAvailable } from './concealed'
 import { ControlScene } from './control-scene'
 import { GestureAxis } from './gesture-axis'
 import { icon } from './icons'
@@ -20,6 +22,16 @@ export const lfoColors: Record<Channel, string> = {
   C: '#c9a4ff',
   D: '#ffe675',
 }
+
+interface Socket {
+  visit: object | undefined
+  key: Parameter
+  bit: number
+  connected: boolean
+  button: HTMLElement
+  watch: AbortController
+}
+
 /** The route strip also works on its own below a field, plot or VST-style dial.
  * Hold and keyboard access use the same popover without moving other controls. */
 export class ParameterRoutes extends LitElement {
@@ -50,21 +62,25 @@ export class ParameterRoutes extends LitElement {
   declare protected editing: number
   /** The amount editor opens in the row's own place instead of above the page. */
   protected get docked() { return false }
-  private stopPositioning?: () => void
+  private editor?: Socket
   private hold = 0
   private held = false
 
-  private readonly dismiss = (event: Event) => {
-    if (!event.composedPath().includes(this)) this.editing = 0
+  private socket(button: HTMLElement, bit: number): Socket {
+    return { button, bit, visit: this.scene, key: this.param, connected: !!(this.mask & bit), watch: new AbortController() }
   }
-  private outside = false
-  private listenOutside(active: boolean) {
-    if (this.outside===active) return
-    this.outside=active
-    for(const name of ['pointerdown','focusin']) {
-      if(active) document.addEventListener(name,this.dismiss,true)
-      else document.removeEventListener(name,this.dismiss,true)
-    }
+  // Blur and native range events can precede both Lit and the fold observer.
+  private current(socket: Socket) {
+    return socket.visit === this.scene && socket.key === this.param &&
+      (!socket.connected || !!(this.mask & socket.bit)) && controlAvailable(socket.button)
+  }
+  private readonly retireEditor = () => {
+    this.editing = 0
+    this.editor?.watch.abort()
+    delete this.editor
+  }
+  private readonly dismiss = (event: Event) => {
+    if (!event.composedPath().includes(this)) this.retireEditor()
   }
   private cancelHold(event?: PointerEvent) {
     if (event && this.scrub?.id !== event.pointerId) return
@@ -97,9 +113,9 @@ export class ParameterRoutes extends LitElement {
       const removed = (changed.get('mask') ?? 0) & ~this.mask
       if (this.scrub && (removed & this.scrub.bit)) this.retireSocket()
       if (removed & this.editing) this.editing = 0
+      if (this.editor && (this.mask & this.editor.bit)) this.editor.connected = true
     }
-    if (!this.editing || this.docked) this.stopPositioning?.()
-    this.listenOutside(!!this.editing)
+    if (this.editor && !this.editing) this.retireEditor()
   }
   constructor() {
     super()
@@ -107,30 +123,36 @@ export class ParameterRoutes extends LitElement {
   }
   override disconnectedCallback() {
     this.retireSocket()
-    this.listenOutside(false)
-    this.stopPositioning?.()
-    this.editing = 0
+    this.retireEditor()
     super.disconnectedCallback()
   }
   async openAmount(bit: number) {
     this.cancelHold()
+    this.retireEditor()
     if (bit === 16) {
-      this.editing = 0
       // The shell handles a sidechain socket as a jump, never a route toggle.
       emit(this, 'map-lfo', { key: this.param, bit })
       return
     }
+    const target = this.renderRoot.querySelector<HTMLElement>(`[data-bit="${bit}"]`)
+    if (!target || !controlAvailable(target)) return
+    const editor = this.socket(target, bit)
+    this.editor = editor
+    const { signal } = editor.watch
+    // Keyboard and long-press editors outlive the pointer that opened them.
+    retireWhenHidden(target, signal, this.retireEditor)
+    for (const name of ['pointerdown', 'focusin'])
+      document.addEventListener(name, this.dismiss, { capture: true, signal })
     this.editing = bit
     await this.updateComplete
+    if (this.editor !== editor) return
     const box = this.renderRoot.querySelector<HTMLElement>('.amount')
-    const target = this.renderRoot.querySelector<HTMLElement>(`[data-bit="${bit}"]`)
-    if (!box || !target || !this.isConnected || this.editing !== bit) return
+    if (!box || !this.current(editor)) return this.retireEditor()
     // Auto popovers dismiss on the very pointerup that ends a long hold.
     // Keep the top layer and close on the next outside interaction instead.
     if (box.showPopover && !this.docked) {
       if(!box.matches(':popover-open'))box.showPopover()
       // Reposition when the player expands the range editor.
-      this.stopPositioning?.()
       const place = () => {
         const { left, bottom, top } = target.getBoundingClientRect()
         const x = Math.min(window.innerWidth - box.offsetWidth - 8, left - 20)
@@ -141,12 +163,8 @@ export class ParameterRoutes extends LitElement {
       }
       const size = new ResizeObserver(place)
       size.observe(box)
-      window.addEventListener('resize', place)
-      this.stopPositioning = () => {
-        size.disconnect()
-        window.removeEventListener('resize', place)
-        delete this.stopPositioning
-      }
+      window.addEventListener('resize', place, { signal })
+      signal.addEventListener('abort', () => size.disconnect(), { once: true })
       place()
     }
     if (!this.scrub?.moved) box.querySelector<HTMLElement>('route-amount')?.focus()
@@ -155,9 +173,9 @@ export class ParameterRoutes extends LitElement {
     this.renderRoot.querySelector<HTMLButtonElement>(`[data-bit="${this.editing}"]`)?.focus({ preventScroll: true })
     this.editing = 0
   }
-  private scrub?: {
-    id: number; button: HTMLElement; bit: number; x: number
-    axis: GestureAxis | undefined; moved: boolean; watch: AbortController
+  private scrub?: Socket & {
+    id: number; x: number
+    axis: GestureAxis | undefined; moved: boolean
   }
   private readonly retireSocket = () => {
     this.held = true
@@ -182,18 +200,18 @@ export class ParameterRoutes extends LitElement {
   private readonly interrupt = () => {
     const drag = this.scrub
     this.retireSocket()
-    if (!drag?.moved || !drag.axis || !(this.mask & drag.bit)) return
+    if (!drag?.moved || !drag.axis || !this.current(drag)) return
     const current = this.amounts?.[drag.bit] ?? 1
     const before = drag.axis.cancel(current)
-    if (before !== current) this.setAmount(drag.bit, before)
+    if (before !== current) this.setAmount(drag, before)
   }
-  private setAmount(bit: number, amount: number) {
-    emit(this, 'route-amount', { key: this.param, bit, amount })
+  private setAmount({ key, bit }: Socket, amount: number) {
+    emit(this, 'route-amount', { key, bit, amount })
   }
   private move = (e: PointerEvent) => {
     const drag = this.scrub
     if (!drag?.axis || drag.id !== e.pointerId) return
-    if (!(this.mask & drag.bit)) return this.retireSocket()
+    if (!this.current(drag)) return this.retireSocket()
     const distance = e.clientX - drag.x
     if (!drag.moved) {
       if (Math.abs(distance) < 6) return
@@ -203,7 +221,7 @@ export class ParameterRoutes extends LitElement {
     const current = this.amounts?.[drag.bit] ?? 1
     const amount = Math.max(-100, Math.min(100, Math.round(drag.axis.start * 100 + distance))) / 100
     const next = drag.axis.move(amount, current)
-    if (next !== current) this.setAmount(drag.bit, next)
+    if (next !== current) this.setAmount(drag, next)
   }
 
   protected routeButton(label: string, bit: number, channel?: Channel) {
@@ -232,23 +250,23 @@ export class ParameterRoutes extends LitElement {
         if (!channel) return
         this.releaseDrag()
         const button = e.currentTarget as HTMLElement
-        const watch = new AbortController()
-        const { signal } = watch
-        const axis = active ? new GestureAxis(this.amounts?.[bit] ?? 1) : undefined
-        this.scrub = { id: e.pointerId, button, bit, x: e.clientX, axis, moved: false, watch }
+        const socket = this.socket(button, bit)
+        const { signal } = socket.watch
+        const axis = socket.connected ? new GestureAxis(this.amounts?.[bit] ?? 1) : undefined
+        this.scrub = { ...socket, id: e.pointerId, x: e.clientX, axis, moved: false }
         retireWhenHidden(button, signal, this.retireSocket)
         window.addEventListener('blur', this.interrupt, { signal })
         window.addEventListener('pointerup', up => this.releaseDrag(up), { capture: true, signal })
         window.addEventListener('pointercancel', cancel => {
           if (cancel.pointerId === e.pointerId) this.interrupt()
         }, { capture: true, signal })
-        if (active) {
+        if (axis) {
           button.setPointerCapture(e.pointerId)
           window.addEventListener('keydown', this.escapeDrag, { capture: true, signal })
         }
         this.hold = window.setTimeout(() => {
           this.held = true
-          void this.openAmount(bit)
+          if (this.current(socket)) void this.openAmount(bit)
         }, 440)
       }}
       @pointermove=${this.move}
@@ -277,38 +295,43 @@ export class ParameterRoutes extends LitElement {
     >${channel ?? 'SC'}</button>`
   }
   protected amountEditor(label: string) {
-    const bit = this.editing
+    const editor = this.editor
+    if (!editor) return nothing
+    const { key, bit } = editor
+    const active = () => this.editor === editor && this.editing === bit && this.current(editor)
     const channel = channels[Math.log2(bit)]!
     const name = 'LFO ' + channel
     const amount = this.amounts?.[bit] ?? 1
     const depth = this.sources?.[`depth${channel}`]
-    return html`<div class="amount route-panel" popover=${this.docked ? nothing : 'manual'} role="group"
+    return keyed(editor, html`<div class="amount route-panel" popover=${this.docked ? nothing : 'manual'} role="group"
       aria-label=${name + ' mapping · ' + label}
       @keydown=${(e: KeyboardEvent) => {
         e.stopPropagation()
         if (e.key === 'Escape' || (e.key === 'Enter' && e.composedPath()[0] instanceof HTMLInputElement)) {
           e.preventDefault()
-          this.closeAmount()
+          if (active()) this.closeAmount()
         }
       }}>
       <div class="row route-title">
         <b style=${'--signal:' + lfoColors[channel]}>${name}</b>
         <strong>${label}</strong>
-        <button class="map route-key" aria-label="Close amount" @click=${this.closeAmount}>${icon('close', 14)}</button>
+        <button class="map route-key" aria-label="Close amount" @click=${() => { if (active()) this.closeAmount() }}>${icon('close', 14)}</button>
       </div>
       <route-amount .label=${name + ' amount · ' + label} .amount=${amount}
-        @edit-amount=${(e: CustomEvent<number>) => this.setAmount(bit, e.detail)}></route-amount>
-      <route-range .param=${this.param} .range=${this.ranges?.[bit]} .depth=${depth}
-        @edit-range=${(e: CustomEvent<RouteRange | null>) =>
-          emit(this, 'route-amount', { key: this.param, bit, amount, range: e.detail })}></route-range>
+        @edit-amount=${(e: CustomEvent<number>) => { if (active()) this.setAmount(editor, e.detail) }}></route-amount>
+      <route-range .param=${key} .range=${this.ranges?.[bit]} .depth=${depth}
+        @edit-range=${(e: CustomEvent<RouteRange | null>) => {
+          if (active()) emit(this, 'route-amount', { key, bit, amount: this.amounts?.[bit] ?? 1, range: e.detail })
+        }}></route-range>
       <div class="row links">
         <small>${depth === undefined ? '' : 'Shared depth ' + depth + '%'}</small>
         <button class="link-toggle route-key" @click=${() => {
+          if (!active()) return
           this.closeAmount()
-          emit(this, 'map-lfo', { key: this.param, bit })
+          if (this.current(editor)) emit(this, 'map-lfo', { key, bit })
         }}>${this.mask & bit ? 'Disconnect' : 'Connect'}</button>
       </div>
-    </div>`
+    </div>`)
   }
   protected routeRow(label: string, inline = false) {
     return html`<div part="sockets" class="channels ${inline ? 'letters' : this.compact ? 'routing' : ''}" aria-label=${'Modulation · ' + label} role="group">

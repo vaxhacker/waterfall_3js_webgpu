@@ -1,4 +1,5 @@
 import { html, LitElement } from 'lit'
+import { controlAvailable } from './concealed'
 import { routeDigits } from './route-digits'
 import { percent } from './input-routing'
 import focus from './styles/focus.css'
@@ -14,24 +15,38 @@ export class RouteAmount extends LitElement {
   declare amount: number
   declare private typing: boolean
   static override styles = [display, focus, styles]
+  override disconnectedCallback() {
+    this.typing = false
+    super.disconnectedCallback()
+  }
   override focus() { this.renderRoot.querySelector('input')?.focus({ preventScroll: true }) }
   private change(value: number) {
-    if (value !== this.amount) this.dispatchEvent(new CustomEvent('edit-amount', { detail: value }))
+    if (this.isConnected && value !== this.amount) this.dispatchEvent(new CustomEvent('edit-amount', { detail: value }))
   }
   private async type() {
+    if (!this.isConnected) return
     this.typing = true
     await this.updateComplete
     const field = this.renderRoot.querySelector<HTMLInputElement>('input[type=number]')
-    field?.focus()
-    field?.select()
+    if (!field || !this.typing) return
+    if (!controlAvailable(field)) {
+      this.typing = false
+      return
+    }
+    field.focus()
+    field.select()
   }
   private async finish(input: HTMLInputElement, commit: boolean, returnFocus = false) {
-    if (!this.typing) return
+    if (!this.typing || !this.renderRoot.contains(input)) return
+    if (!controlAvailable(input)) {
+      this.typing = false
+      return
+    }
     if (commit && returnFocus && !input.reportValidity()) return
     this.typing = false
     if (commit && input.validity.valid) this.change(input.valueAsNumber / 100)
     await this.updateComplete
-    if (returnFocus) this.renderRoot.querySelector('button')?.focus({ preventScroll: true })
+    if (returnFocus && this.isConnected) this.renderRoot.querySelector('button')?.focus({ preventScroll: true })
   }
   protected override render() {
     const value = Number((this.amount * 100).toFixed(4))

@@ -106,6 +106,42 @@ export async function checkInfinityLook(page) {
     await page.mouse.move(scope.x - 2, y0)
     await page.mouse.up()
     assert.equal(await start.inputValue(), '0')
+
+    const quarter = { x: scope.width / 4, y: 40 }
+    await start.click({ position: quarter, modifiers: ['Control'] })
+    assert.equal(await start.inputValue(), '0', 'a Control-click cannot grab or move the start')
+    // Keep one real mouse capture. A primary pen is still a different hand.
+    await start.evaluate(input => {
+      input.addEventListener('pointerdown', e => { input.mouseId = e.pointerId }, { once: true })
+    })
+    await page.mouse.move(scope.x + quarter.x, scope.y + quarter.y)
+    await page.mouse.down()
+    const rival = await start.evaluate(input => {
+      const box = input.getBoundingClientRect()
+      const pen = { pointerId: input.mouseId + 1, pointerType: 'pen', isPrimary: true, bubbles: true, composed: true,
+        clientX: box.left + .75 * box.width, clientY: box.top + 40 }
+      for (const type of ['pointerdown', 'pointermove', 'lostpointercapture', 'pointerup'])
+        input.dispatchEvent(new PointerEvent(type, pen))
+      return [input.valueAsNumber, input.hasPointerCapture(input.mouseId), input.hasAttribute('data-manual-hold')]
+    })
+    assert.deepEqual(rival, [8, true, true])
+    await page.mouse.move(scope.x + scope.width / 2, scope.y + quarter.y)
+    assert.equal(await start.inputValue(), '16')
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    assert.equal(await start.evaluate(input => input.hasAttribute('data-manual-hold') || input.hasPointerCapture(input.mouseId)), false)
+    await page.mouse.up()
+    await start.press('ArrowRight')
+    assert.equal(await start.inputValue(), '17', 'the previous flag grab cannot swallow keyboard input after blur')
+
+    // Deliver a final coordinate without an intervening move.
+    await start.evaluate(input => {
+      input.addEventListener('pointerdown', e => {
+        const { left, width } = input.getBoundingClientRect()
+        window.dispatchEvent(new PointerEvent('pointerup', { pointerId: e.pointerId, clientX: left + width * .75, clientY: e.clientY }))
+      }, { once: true })
+    })
+    await start.click({ position: quarter })
+    assert.equal(await start.inputValue(), '24')
     // A still-captured finger must not scrub the newly loaded loop.
     await page.mouse.move(scope.x + scope.width * .25, y0)
     await page.mouse.down()

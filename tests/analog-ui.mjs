@@ -134,6 +134,23 @@ export async function checkAnalogUI(page) {
     await high.locator('button').click()
     assert.equal(await high.locator('input').inputValue(), '0.1')
     await high.locator('input').press('Escape')
+    // A coalesced drag can end before the dial sees a pointermove. Keep
+    // the saved +0.1 dB as the origin even with a live reading of -2.3.
+    const rotary = dial(strip, 'High'), beforeRelease = await writes()
+    await rotary.evaluate(input => {
+      input.addEventListener('pointerdown', event => {
+        const release = (pointerId, dx) => window.dispatchEvent(new PointerEvent('pointerup', {
+          pointerId, clientX: event.clientX + dx, clientY: event.clientY,
+        }))
+        release(event.pointerId + 1, 39)
+        release(event.pointerId, 13)
+      }, { once: true })
+    })
+    await rotary.click()
+    assert.equal(await writes(), beforeRelease + 1)
+    assert.equal(await rotary.inputValue(), '1.9')
+    assert.equal(await dial(horizontal,'High').inputValue(), '1.9')
+    assert.equal(await rotary.evaluate(input => input.hasAttribute('data-manual-hold')), false)
     const routing = await strip.evaluate(async el => {
       const original = el.settings
       const snapshots = []
