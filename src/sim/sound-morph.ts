@@ -276,7 +276,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private open(index: 0 | 1) {
     if (!this.voices[index]) {
       nextScene(this.ctx)
-      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling, () => this.levels.master)
+      this.levels.prepare(index)
+      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling, () => this.levels.drive(index))
       this.voices[index].setMasterOrder(this.route.deck)
       this.voices[index].monitor(this.listening?.id)
       this.voices[index].eqScope.monitor(this.eqSolo)
@@ -529,10 +530,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       going.arrivingLevel = (second?.settings ?? going.to).audioLevel
       this.levels.blend(going.progress,
         Math.min(going.leavingLevel, ceiling), Math.min(going.arrivingLevel, ceiling), this.active)
-    } else if (mix && !p) {
-      this.levels.blend(0, Math.min(design.audioLevel, ceiling),
-        Math.min(mix.shown(mix.flipped ? 'A' : 'B').settings.audioLevel, ceiling), this.active)
     } else {
+      // A parked A/B mix has only one voice until the first fader move.
+      // Loading B alone must leave A's gain and ringing effects intact.
       const playing = going ? (first ?? second)?.settings ?? (going.late ? going.to : going.from) : design
       this.levels.listen(Math.min(playing.audioLevel, ceiling))
     }

@@ -57,11 +57,13 @@ test('splitting the stream or loading B at 100% cannot cause a burst on a quiet 
     else {
       levels.adjust(level)
       levels.blend(0, level, 100, 0)
+      assert.equal(levels.drive(0), level)
+      assert.equal(levels.drive(1), 100)
     }
     const ctx = levels.stream.context
     const studio = ctx.createGain().gain
     studio.immediate = speaker
-    m.audioNodes(ctx).set(studio, levels.master / 100)
+    m.audioNodes(ctx).set(studio, levels.drive(0) / 100)
     let peak = speaker
     for (let frame = 0; frame < 4800; frame++) {
       const t = frame / 48000, mix = glide(studio, t) * glide(levels.trims[0].gain, t)
@@ -124,9 +126,9 @@ test('linked outputs reproduce both equal-power gains across the whole fader', (
     const gain = levels.speakers.gain.value
     assert.equal(levels.stream.gain.value, gain)
     assert.ok(gain >= 0 && gain <= 1)
-    const output = gain * levels.master
-    const a = output * levels.trims[active].gain.value * Math.cos(angle)
-    const b = output * levels.trims[1 - active].gain.value * Math.sin(angle)
+    const output = port => gain * levels.drive(port) * levels.trims[port].gain.value
+    const a = output(active) * Math.cos(angle)
+    const b = output(1 - active) * Math.sin(angle)
     assert.ok(Math.abs(a - from * Math.cos(angle)) < 1e-9)
     assert.ok(Math.abs(b - to * Math.sin(angle)) < 1e-9)
     assert.ok(Math.abs(levels.level - Math.hypot(a, b)) < 1e-9)

@@ -15,7 +15,7 @@ export const levelDrop = 0.004
 // The studio rises with a 35 ms time constant. When that rise is
 // cancelled by a falling gain, attenuate at least as fast as the
 // rise multiplied by the fraction to keep. Even a 1% mix stays quiet.
-const compensate = (fraction: number, slowest: number) => Math.min(slowest, .035 * fraction)
+const compensate = (fraction: number) => Math.min(.01, .035 * fraction)
 
 // Ordinary playback keeps the original per-scene volume. Once split, both
 // faders attenuate the same fixed-level mix after the limiter. Moving one
@@ -28,7 +28,7 @@ export class OutputLevels {
   // When A and B have their own levels, apply their gains ahead of
   // the shared effects. Moving the crossfader must not turn up A's
   // old reverb just because B has a louder fader.
-  private individual = false
+  private individual: [number, number] | undefined
   private readonly gains: [number, number] = [1, 1]
   private opening = 0
   private retiring: 0 | 1 | undefined
@@ -52,14 +52,15 @@ export class OutputLevels {
   get master() {
     return this.split ? 100 : this.reference
   }
+  drive(port: 0 | 1) { return this.individual?.[port] ?? this.master }
   // Master effect pads start after the deck trims.
   get bus() { return this.individual ? this.local : this.master }
   /** The hand controls both linked destinations immediately. Raising the
    * fader beyond the old drive asks for more source level on the next
    * frame, never amplification after the limiter. */
   adjust(level: number) {
-    const first = this.individual
-    this.individual = false
+    const first = !!this.individual
+    this.individual = undefined
     if (!this.split) this.reference = Math.max(1, this.reference ?? this.local, level)
     this.local = level
     // Bring down the output before raising either studio trim.
@@ -78,18 +79,21 @@ export class OutputLevels {
     const entering = !this.individual && left !== right && before !== undefined && this.separate === undefined
     if (this.reference !== undefined) this.reference = Math.max(this.reference, left, right)
     this.local = level
-    this.individual ||= entering
-    const drive = this.master
-    if (this.individual && before !== undefined && drive !== undefined) {
+    if (entering) this.individual = [before, before]
+    if (this.individual) {
+      // Loading a loud B must not change the source gain of a quiet A.
+      // Otherwise two ramps with different time constants briefly fight.
+      this.individual[0] = Math.max(this.individual[0], left)
+      this.individual[1] = Math.max(this.individual[1], right)
       const reset = entering && this.listening < 1
-      this.trim(left / drive, right / drive, reset, compensate(before / drive, levelDrop))
+      this.trim(left / this.individual[0], right / this.individual[1], reset)
       if (reset) {
         // Do not open over a loud echo or a sample already in the limiter.
         const delay = this.clear?.() ?? 0
         if (delay) this.opening = this.speakers.context.currentTime + delay
       }
     }
-    if (drive !== undefined) this.apply()
+    if (before !== undefined) this.apply()
   }
   blend(position: number, from: number, to: number, port: 0 | 1) {
     if (from === to && !this.individual) return this.listen(from)
@@ -98,38 +102,40 @@ export class OutputLevels {
     this.update(level, port ? to : from, port ? from : to)
   }
   // A muted deck must stay muted until the crossfade has finished.
-  // Restore its new trim only after the outgoing voices disconnect.
   hold(port?: 0 | 1) {
     if (port === this.retiring) return
-    const last = this.retiring
-    if (last !== undefined && this.trims[last].gain.value !== this.gains[last]) this.snap(last, this.gains[last])
     this.retiring = port
     if (port !== undefined) {
       const current = this.trims[port].gain.value
       if (current < this.gains[port]) this.snap(port, current)
     }
   }
+  // Disconnecting the old studio and restoring its gain in one callback
+  // can let a final block through. Only open the port for the next voice.
+  prepare(port: 0 | 1) {
+    if (this.trims[port].gain.value !== this.gains[port]) this.snap(port, this.gains[port])
+  }
   private snap(port: 0 | 1, value: number) {
     const now = this.speakers.context.currentTime, param = this.trims[port].gain
     param.cancelScheduledValues(now)
     param.setValueAtTime(value, now)
   }
-  private trim(a: number, b: number, immediate: boolean, fall = levelDrop) {
+  private trim(a: number, b: number, immediate: boolean) {
     const now = this.speakers.context.currentTime
     for (const i of [0, 1] as const) {
       const next = i ? b : a, last = this.gains[i]
       this.gains[i] = next
       if (i === this.retiring || last === next && !immediate) continue
       if (immediate) this.snap(i, next)
-      else this.trims[i].gain.setTargetAtTime(next, now, next < last ? fall : .035)
+      else this.trims[i].gain.setTargetAtTime(next, now, next < last ? levelDrop : .035)
     }
   }
   route(level: number | undefined, muted: boolean, starting = false) {
     if (!starting && this.separate === level && this.muted === muted) return
     const first = level !== undefined && !this.split
     if (first) this.reference = undefined
-    const reset = this.individual && level !== undefined
-    if (reset) this.individual = false
+    const reset = !!this.individual && level !== undefined
+    if (reset) this.individual = undefined
     this.split ||= first
     this.separate = level
     this.muted = muted
@@ -144,7 +150,7 @@ export class OutputLevels {
     this.reference = undefined
     this.split = false
     if (this.individual) this.trim(1, 1, true)
-    this.individual = false
+    this.individual = undefined
     this.apply()
   }
   private apply(starting = false, first = false) {
@@ -161,7 +167,7 @@ export class OutputLevels {
       if (starting || first && next === 0) {
         param.cancelScheduledValues(now).setValueAtTime(next, now)
       } else if (last !== next || cancel) {
-        const transition = first ? compensate(next, .01) : next < last ? levelDrop : .01
+        const transition = first ? compensate(next) : next < last ? levelDrop : .01
         param.setTargetAtTime(next, !cancel && next ? Math.max(now, this.opening) : now, transition)
       }
     }

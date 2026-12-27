@@ -388,8 +388,30 @@ test('restoring an unequal mix keeps both authored levels without opening the li
     for (const port of ports) assert.equal(port.rests, 1 / 60)
     mix.seek(1)
     run(.1, mix.frame().settings, mix)
-    for (const port of ports) assert.equal(port.rests * mixer.levels.master * mixer.levels.trims[mixer.other].gain.value, 40, 'B still has its own level')
+    for (const port of ports) assert.equal(port.rests * mixer.levels.drive(mixer.other) * mixer.levels.trims[mixer.other].gain.value, 40, 'B still has its own level')
   }
+})
+
+test('a muted port stays closed until its next voice takes the new gain', t => {
+  const { mixer, run } = desk(t)
+  const a = { ...m.defaults, ...silent, audioLevel: 0 }
+  const b = { ...a, audioLevel: 40 }
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = b
+  run(.1, { ...a, audioLevel: 60 })
+  const old = mixer.active
+  mixer.levels.adjust(0)
+  mix.seek(.7)
+  run(.1, mix.frame().settings, mix)
+  run(.2, b)
+  assert.equal(mixer.other, old)
+  assert.equal(mixer.voices[old], undefined)
+  assert.equal(mixer.levels.trims[old].gain.value, 0, 'a disconnect can reach the render thread after a gain change')
+  const next = { ...b, audioRoar: b.audioRoar + 1 }
+  mixer.jump(b, next)
+  run(.1, next)
+  assert.equal(mixer.active, old)
+  assert.equal(mixer.levels.trims[old].gain.value, 1, 'the next scene can play')
 })
 
 test('a skipped picture cannot forget the old drive while both studio ports are busy', t => {
@@ -429,7 +451,7 @@ test('restoring a silent background follows the audible deck of a video layer', 
   mix.holdBaseAudio = false
   assert.equal(mix.frame().settings.audioLevel, 0, 'A is still the picture being edited')
   run(.1, mix.frame().settings, mix)
-  assert.equal(gain.rests * mixer.levels.master * mixer.levels.trims[mixer.other].gain.value, 40, 'the audible deck is now B')
+  assert.equal(gain.rests * mixer.levels.drive(mixer.other) * mixer.levels.trims[mixer.other].gain.value, 40, 'the audible deck is now B')
 })
 
 test('turning speakers down to zero leaves triggered notes in a separate stream', t => {

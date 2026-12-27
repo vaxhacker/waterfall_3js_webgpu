@@ -250,7 +250,8 @@ export async function checkRestoredLevels(page, source) {
       }
       out.push({
         effect, level, low, dive, exit, bypass, before: peak(0.25, 0.49), quiet: peak(0.72, 0.84),
-        restored: peak(0.84, 1.5), empty: peak(1.5, 2.28), after: peak(2.85, 3.25),
+        early: peak(0.855, 0.875), restored: peak(0.84, 1.5), crossing: peak(1.505, 1.525),
+        empty: peak(1.5, 2.28), after: peak(2.85, 3.25),
       })
       engine.close()
     }
@@ -261,6 +262,9 @@ export async function checkRestoredLevels(page, source) {
     assert.ok(before > (low ? 0.001 : 0.003) && after > 0.001, info)
     if (level) {
       assert.ok(quiet > 1e-5 && restored > 1e-5, info)
+      // Just loading a silent B at full level must leave quiet A alone.
+      if (!row.effect) assert.ok(row.early > 0.95 * quiet, info)
+      if (low) assert.ok(row.crossing > 0.68 * quiet, info)
       assert.ok(Math.max(restored, empty) < (low ? 1.05 : 3) * quiet, info)
     } else assert.ok(Math.max(quiet, restored, empty) < 1e-5, info)
   }
