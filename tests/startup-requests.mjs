@@ -5,8 +5,13 @@ import assert from 'node:assert/strict'
 export function startupRequests(page, url) {
   let current = new WeakSet()
   const failures = new Set()
+  let waitingForPage = false
   page.on('request', request => {
-    if (request.url().startsWith(url)) current.add(request)
+    if (!request.url().startsWith(url)) return
+    // The old page can request its icon between the click and the reload.
+    if (waitingForPage && request.resourceType() !== 'document') return
+    waitingForPage = false
+    current.add(request)
   })
   const record = (request, reason) => {
     // A failed HTTP response can also emit ERR_ABORTED. Keep its status.
@@ -20,6 +25,7 @@ export function startupRequests(page, url) {
     reset() {
       current = new WeakSet()
       failures.clear()
+      waitingForPage = true
     },
     check(visit, error) {
       if (error) assert.fail([`${visit} startup failed — ${error}`, ...failures].join('\n'))

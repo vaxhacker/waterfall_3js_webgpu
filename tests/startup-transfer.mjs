@@ -144,6 +144,13 @@ async function throttle(page, mbps) {
   })
 }
 
+async function waitForStartup(page, issues, visit) {
+  const result = await page.waitForFunction(startupOutcome, undefined, { timeout: 180000 })
+  const outcome = await result.jsonValue()
+  await result.dispose()
+  issues.check(visit, outcome.error)
+}
+
 export async function transferTest(root = 'dist', mbps = 24) {
   const starter = (path) => path.startsWith('/assets/start-')
   let interrupt = false
@@ -176,10 +183,7 @@ export async function transferTest(root = 'dist', mbps = 24) {
       requests.length = 0
       networkIssues.reset()
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 })
-      const result = await page.waitForFunction(startupOutcome, undefined, { timeout: 180000 })
-      const outcome = await result.jsonValue()
-      await result.dispose()
-      networkIssues.check(visit, outcome.error)
+      await waitForStartup(page, networkIssues, visit)
       const data = await page.evaluate(() => {
         const el = document.querySelector('cascade-lab')
         const at = (name) => Math.round(performance.getEntriesByName(name)[0]?.startTime ?? 0)
@@ -246,6 +250,7 @@ export async function transferTest(root = 'dist', mbps = 24) {
     // A fresh context needs both the mesh and the starter atlas. With two
     // preloads, Chrome could receive a 200 on retry and still lose the body.
     const retry = await browser.newPage({ viewport })
+    const retryIssues = startupRequests(retry, url)
     retry.on('pageerror', (e) => errors.push(e.message))
     await retry.addInitScript(measure)
     await throttle(retry, 6)
@@ -258,23 +263,20 @@ export async function transferTest(root = 'dist', mbps = 24) {
     assert.ok(requests.some(({ path }) => starter(path)), 'Expected a dropped starter request')
     requests.length = 0
     interrupt = false
+    retryIssues.reset() // Exclude the deliberately broken download.
     await Promise.all([retry.waitForEvent('domcontentloaded'), button.click()])
-    await retry.waitForFunction(
-      () => (window.boot.frames[3]?.done && window.boot.reveal) || document.querySelector('cascade-lab')?.error,
-      null,
-      { timeout: 180000 },
-    )
+    await waitForStartup(retry, retryIssues, 'retry')
     const recovered = await retry.evaluate(() => {
       const el = document.querySelector('cascade-lab')
       const frames = window.boot.frames
       return {
-        error: el.error,
-        scene: location.hash,
+        hash: location.hash,
+        scene: el.agentHost.scene,
         moving: el.lab?.ready && frames[3]?.clock > frames[0]?.clock,
       }
     })
-    assert.ok(!recovered.error, recovered.error)
-    assert.equal(recovered.scene, scene)
+    assert.equal(recovered.hash, scene)
+    assert.equal(recovered.scene, 'Carmine Returns')
     assert.ok(recovered.moving, 'The retried scene should be running')
     assert.equal(requests.filter(({ path }) => starter(path)).length, 1)
     assert.deepEqual(errors, [])

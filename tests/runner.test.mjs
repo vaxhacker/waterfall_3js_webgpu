@@ -178,6 +178,30 @@ test('failed startup identifies the visit and its local requests before the GPU 
   assert.throws(() => issues.check('repeat', 'Device lost'), { message: 'repeat startup failed — Device lost' })
 })
 
+test('startup retry only reports failures from the new navigation', async () => {
+  const { EventEmitter } = await import('node:events')
+  const page = new EventEmitter()
+  const url = 'http://127.0.0.1:1234/'
+  const issues = startupRequests(page, url)
+  const dropped = { url: () => url + 'assets/start.webp', failure: () => ({ errorText: 'net::ERR_EMPTY_RESPONSE' }) }
+  const delayed = { ...dropped }
+  page.emit('request', dropped)
+  page.emit('requestfailed', dropped)
+  page.emit('request', delayed)
+  issues.reset()
+  page.emit('requestfailed', delayed)
+  const icon = { ...dropped, url: () => url + 'icon.svg', resourceType: () => 'other' }
+  page.emit('request', icon)
+  page.emit('request', { url: () => url, resourceType: () => 'document' })
+  page.emit('requestfailed', icon)
+  const retry = { ...dropped, resourceType: () => 'fetch' }
+  page.emit('request', retry)
+  page.emit('response', { status: () => 503, request: () => retry })
+  assert.throws(() => issues.check('retry', 'Failed to fetch'), {
+    message: 'retry startup failed — Failed to fetch\n/assets/start.webp HTTP 503',
+  })
+})
+
 test('browser selectors keep intentional combinations and reject shadowed or mistyped suites', () => {
   for (const options of [
     '--background --window-performance --source-windows', '--background --two-cores --window-performance --tool-windows',
