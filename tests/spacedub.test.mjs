@@ -67,7 +67,10 @@ test('All eleven echo modes read the expected heads and the spring has an indepe
   for (const [audioEchoMode, mask] of masks.entries()) {
     const a = render({ audioEchoMode, audioEchoSpring: 0 }, .4)
     const heads = [1, 2, 3].filter(n => mask & (1 << (n - 1)))
-    assert.deepEqual(Array.from(a.keys()).filter(i => a[i] !== 0), heads.map(n => 3200 * n))
+    // Each head now has a low-pass tail. Count arrivals, including any
+    // stray head, and require the first nonzero sample at the exact time.
+    const attacks = Array.from(a.keys()).filter(i => a[i] > 0 && a[i] > (a[i - 1] ?? 0))
+    assert.deepEqual(attacks, heads.map(n => 3200 * n))
     const b = render({ audioEchoMode, audioEchoSpring: 80 }, .4)
     assert.equal(b.some((x, i) => x !== a[i]), audioEchoMode >= 4)
   }
@@ -75,6 +78,45 @@ test('All eleven echo modes read the expected heads and the spring has an indepe
   assert.equal(slow.findIndex(x => x !== 0), 44100 * 4.5)
   const sync = render({ audioEchoClock: 4, audioEchoMode: 0 }, .4, 48000)
   assert.equal(sync.findIndex(x => x !== 0), 18000)
+})
+
+test('A fractional tape head plays the entire first hit after startup or reset', () => {
+  // At 44.1 kHz the head is 1102.5 samples away. Both halves count.
+  const frame = { ...initial, audioEchoMode: 0, audioEchoTime: 25 }
+  const unit = m.echoKernel(44100, frame, m.echoTime, m.transport)
+  function hit(start) {
+    const x = new Float32Array(1600 + start), l = new Float32Array(x.length)
+    x[start] = .25
+    unit.process(0, x, x, l, new Float32Array(x.length))
+    return l.slice(start)
+  }
+  const first = hit(0)
+  unit.reset()
+  const reference = hit(128)
+  assert.equal(reference.findIndex(x => x !== 0), 1102)
+  assert.deepEqual(first, reference)
+  unit.reset()
+  assert.deepEqual(hit(0), reference)
+})
+
+test('High cut and tape bandwidth shape the first play even at zero feedback', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    const output = (audioEchoModel, audioEchoTreble, hz) => {
+      const frame = { ...initial, audioEchoMode: 0, audioEchoTreble, audioEchoModel }
+      const unit = m.echoKernel(rate, frame, m.echoTime, m.transport)
+      // Both ears equal, so the mono deck differs only in tone and drive.
+      const x = Float32Array.from({ length: rate / 4 }, (_, i) => .01 * Math.sin(2 * Math.PI * hz * i / rate))
+      const l = new Float32Array(x.length), r = new Float32Array(x.length)
+      unit.process(0, x, x, l, r)
+      return Math.sqrt(l.subarray(rate * .15).reduce((sum, y) => sum + y * y, 0) / (rate * .1))
+    }
+    const bass = output(1, 16000, 100)
+    assert.ok(bass > .006 && output(1, 400, 100) > .95 * bass)
+    const bright = output(1, 16000, 8000)
+    assert.ok(bright > .005 && output(1, 400, 8000) < .1 * bright)
+    const vintage = output(0, 16000, 8000)
+    assert.ok(vintage < .9 * bright && output(2, 16000, 8000) < .75 * vintage)
+  }
 })
 
 test('The pad shows direct head positions and sums coincident feedback paths', () => {
@@ -170,6 +212,7 @@ test('The three deck profiles drive the same delays in the worklet and on the be
     const left = new Float32Array(128), right = new Float32Array(128)
     let peak = 0
     const energy = []
+    let area = 0
     for (let i = 0; i < 72; i++) {
       x[0] = i ? 0 : .75
       direct.process(i * 128 / 48000, x, zero, left, right)
@@ -177,10 +220,19 @@ test('The three deck profiles drive the same delays in the worklet and on the be
       assert.deepEqual(l, left)
       assert.deepEqual(r, right)
       peak = Math.max(peak, ...r)
-      energy.push(l.reduce((sum, n) => sum + n * n, 0))
+      // 25 ms between repeats. Integrate just the first play in both ears.
+      if (i < 14) area += l.reduce((sum, n, i) => sum + n + r[i], 0)
+      energy.push(l.reduce((sum, n, i) => sum + n * n + r[i] * r[i], 0))
     }
     assert.equal(peak > 0, audioEchoModel === 2, 'only the worn mono deck folds the input')
-    assert.ok(energy.some(e => e > .01))
+    // A narrower low pass preserves impulse area but lowers peak energy.
+    // Account for the mono fold and record saturation. Allow the small
+    // changes from head motion, interpolation and final soft clipping.
+    const deck = m.transport.decks[audioEchoModel]
+    const drive = deck.drive + .045 * frame.audioEchoDrive
+    const input = deck.mono ? .375 : .75
+    const expected = .75 / Math.hypot(1, input * drive)
+    assert.ok(Math.abs(area / expected - 1) < .06, JSON.stringify({ audioEchoModel, area, expected }))
     return energy
   })
   for (const [i, a] of prints.entries()) for (const b of prints.slice(i + 1)) assert.notDeepEqual(a, b)
