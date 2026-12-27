@@ -36,6 +36,17 @@ test('a module keeps the declarations an entry point reaches, in their written o
   assert.throws(() => new m.ShaderSource(device, 'Cut', 'fn broken() {').module('broken'), /Incomplete/)
 })
 
+test('shader compaction keeps line breaks and does not join identifiers', () => {
+  const body = [
+    'fn add(a:f32,   b:f32) -> f32 {  ',
+    '  let/* keep the tokens apart */sum = a+b;   // total',
+    '  return sum;',
+    '}',
+  ]
+  const { code } = new m.ShaderSource(device, 'Study', body.join('\n')).module('add')
+  assert.deepEqual(code.split('\n'), ['fn add(a:f32,b:f32) -> f32 {', 'let sum = a+b;', 'return sum;', '}'])
+})
+
 test('line starts keep their breaks and no indentation reaches the driver', () => {
   const body = [
     '  fn weight() -> f32 {',

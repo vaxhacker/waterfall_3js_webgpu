@@ -29,7 +29,9 @@ function declarations(file: string) {
   if (known) return known
   // Trim each file once, before the same lines go to many pipelines.
   // Keep line breaks and the spaces that separate tokens for the driver.
-  const code = file.replace(comments, ' ').replace(/^[ \t]+/gm, '')
+  // A comma already separates tokens. Keep newlines so diagnostics
+  // still point to the same lines, even in the largest landscape passes.
+  const code = file.replace(comments, ' ').replace(/^[ \t]+|[ \t]+$/gm, '').replace(/,[ \t]+/g, ',')
   const result: Declaration[] = []
   let depth = 0
   let start = 0

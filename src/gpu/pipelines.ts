@@ -255,12 +255,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   // Grading has eight inputs in group 1. Avoid filling all sixteen
   // fragment texture slots with unrelated geometry and surface maps.
   const postFrame = layoutFor(device, [...view, ...sunlight, texture(9), texture(10)])
-  const skyFrame = layoutFor(device, [...view, atlas, texture(8), texture(9)])
+  // Only the sky samples the panorama. Share its group across the main
+  // view, the mirror and the probe faces, leaving four slots free on land.
+  const panorama = layoutFor(device, [texture(8)])
+  const skyFrame = layoutFor(device, [...view, atlas, texture(9)])
   const sceneFrame: GPUBindGroupLayoutEntry[] = [
     ...view,
     ...sunlight,
     storage(5),
-    texture(8),
     texture(9),
     texture(10),
     texture(11),
@@ -910,11 +912,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     pool: descriptor(surface, 'poolVS', 'poolFS', { without: initial('pool', 'stain', 'lake'), extra: water }),
     rocks: descriptor(env, 'rockVS', 'rockFS', { without: initial('rocks', ...everyPart), geometry: true, depth: 'write', extra: bankPhase }),
     spray: descriptor(drops, 'sprayVS', 'particleFS', { without: initial('spray'), depth: 'read', transparent: true, extra: airDepth }),
-    sky: descriptor(env, 'quad', 'atmosphere', { without: initial('sky'), depth: 'read' }),
+    sky: descriptor(env, 'quad', 'atmosphere', { without: initial('sky'), depth: 'read', extra: panorama }),
     output: descriptor(grade, 'quad', 'finish', { extra: finish, output: format }),
-    captureSky: descriptor(env, 'quad', 'captureSky', { without: initial('captureSky') }),
+    captureSky: descriptor(env, 'quad', 'captureSky', { without: initial('captureSky'), extra: panorama }),
     scanned: descriptor(env, 'scanVS', 'scanFS', { without: initial('scanned'), scanned: true, depth: 'write', extra: bankPhase }),
-    filterSky: descriptor(env, 'quad', 'filterSky'),
+    filterSky: descriptor(env, 'quad', 'filterSky', { extra: panorama }),
     bloom: descriptor(grade, 'quad', 'bloomFS', { extra: poolCover }),
   }
   /** The same pass with a part of its shaders that it is usually compiled without. */
@@ -1227,6 +1229,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
     probeInputs,
     postFrame,
     skyFrame,
+    panorama,
     bankPhase,
     water,
     lens,

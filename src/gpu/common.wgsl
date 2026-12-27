@@ -1001,7 +1001,7 @@ fn atmospheric(p:vec3f,inputColor:vec3f)->vec3f {
   }
   return mix(c,haze,fog);
 }
-@group(0) @binding(8) var milkyWay:texture_2d<f32>;
+@group(1) @binding(8) var milkyWay:texture_2d<f32>;
 @group(0) @binding(7) var rockMaps:texture_2d_array<f32>;
 fn material(uv:vec2f,id:i32,lod:f32)->vec4f{
  let ready=(u32(g.materials.x)&(1u<<u32(id)))!=0u;

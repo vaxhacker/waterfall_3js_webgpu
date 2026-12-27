@@ -1205,7 +1205,6 @@ export class Renderer {
           entries: [
             ...camera,
             { binding: 7, resource: atlas },
-            { binding: 8, resource: galaxy },
             // Never sample the attachment. Capture binds a spare 2D
             // view, subsequent levels use only mip i-1.
             { binding: 9, resource: levels[i - 1] ?? galaxy },
@@ -1229,6 +1228,10 @@ export class Renderer {
       levels,
       skyKey,
       skyInputs,
+      panorama: reuseSky ? this.bindings!.panorama : this.device.createBindGroup({
+        layout: p.panorama,
+        entries: [{ binding: 8, resource: galaxy }],
+      }),
       spray: this.mist?.sunlight,
       frozen: undefined as { batch: symbol; time: number; waves: GPUBuffer; mask: number } | undefined,
       // Neither pass needs the wave buffer. Reuse even when it flips.
@@ -1298,7 +1301,11 @@ export class Renderer {
             this.view(this.bankLight.texture ?? this.noise),
             { buffer: this.mist?.sunlight ?? this.bed },
           ]
-          const bindShaded = (uniform: GPUBuffer, shade?: GPUTextureView) => this.group(p.globals, resources(uniform, shade))
+          const bindShaded = (uniform: GPUBuffer, shade?: GPUTextureView) => this.device.createBindGroup({
+            layout: p.globals,
+            entries: resources(uniform, shade).map((resource, binding) => ({ resource, binding }))
+              .filter(({ binding }) => binding !== 8),
+          })
           // Callers map lists of cameras with this one, so it takes nothing but the camera.
           const bindView=(uniform:GPUBuffer)=>bindShaded(uniform)
           let pool: { cube: GPUTextureView; grid: GPUBuffer; memory: GPUBuffer; group: GPUBindGroup } | undefined
@@ -3197,6 +3204,7 @@ export class Renderer {
           colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
         })
         pass.setBindGroup(0, bindings.skyInputs[level]!)
+        pass.setBindGroup(1, bindings.panorama)
         pass.setPipeline(level === 0 ? base(p.captureSky) : p.filterSky)
         pass.draw(3)
         pass.end()
@@ -3401,6 +3409,7 @@ export class Renderer {
         christmas?.all('around', 0)
         christmas?.draw(pass, 'around', (key) => p.xmas(key))
         pass.setPipeline(base(p.sky))
+        pass.setBindGroup(1, bindings.panorama)
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
         // The pool and sphere probes include the falls. Bind the fallback
@@ -3528,6 +3537,7 @@ export class Renderer {
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
+      pass.setBindGroup(1, bindings.panorama)
       pass.draw(3)
       iceFront?.drawWater(pass, () => variant(p.frontFall), () => variant(p.frontMist))
       christmas?.draw(pass, trimmed, (key) => variant(p.xmas(key)), true)
