@@ -924,14 +924,12 @@ export class TourEditor extends LitElement {
       <div class="meta">
         <div class="tour-status" role="status">${this.message ||
           `${count} ${count === 1 ? 'scene' : 'scenes'}${draft === this.saved ? ' · Saved' : draft !== this.source ? ' · Unsaved' : ''}`}</div>
+        ${draft.intro ? html`<tour-intro .intro=${draft.intro} @intro-change=${this.introduce}></tour-intro>` : nothing}
         <label class="wait" data-tip="Show the faders on play. Adjust one to take control for this cue.">
           <input type="checkbox" .checked=${!!draft.openMacros}
             @change=${() => this.updateDraft({ openMacros: !draft.openMacros })}/>Open Macros on play
         </label>
-      </div>
-      <div class="ends">
-        ${draft.intro ? html`<tour-intro .intro=${draft.intro} @intro-change=${this.introduce}></tour-intro>` : nothing}
-        <follow-action class=${draft.after ? 'long' : ''} .tour=${draft} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}></follow-action>
+        <follow-action .tour=${draft} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}></follow-action>
       </div>
       ${cache(this.json === null ? html`
         <tour-sequence .previewAt=${this.previewAt} .timing=${this.timing} .active=${this.activeCue} .offset=${this.offset}
