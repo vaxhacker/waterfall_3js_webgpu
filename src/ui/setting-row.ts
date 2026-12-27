@@ -38,7 +38,7 @@ export function moved(a: Settings, b: Settings, field: Field) {
  */
 export class SettingRow extends SettingsPanel {
   static override properties: PropertyDeclarations = {
-    field: {},
+    alias: {}, saved: { type: Boolean }, field: {},
     base: { attribute: false }, recent: { type: Boolean },
     path: {},
     located: { type: Boolean },
@@ -50,6 +50,8 @@ export class SettingRow extends SettingsPanel {
     selected: { type: Boolean },
   }
   static override styles = [...super.styles, controlStack, styles]
+  declare alias?: string
+  declare saved: boolean
   declare field: Field
   declare base?: Settings
   declare recent: boolean
@@ -72,7 +74,7 @@ export class SettingRow extends SettingsPanel {
   constructor() {
     super()
     this.path = ''
-    this.recent = false
+    this.saved = this.recent = false
     this.located = this.unnamed = this.inline = this.selected = false
     this.tags = []
   }
@@ -111,13 +113,13 @@ export class SettingRow extends SettingsPanel {
   private savedControl() {
     const { field, change, tags, inactive } = this
     if (!inactive) return this.control(field)
-    if (!this.recent && !change && !tags.length && !this.pins?.includes(field)) return nothing
+    if (!this.saved && !this.recent && !change && !tags.length && !this.pins?.includes(field)) return nothing
     const label = settingLabel(field)
     return html`<div class="change"><small>${label}${inactive === 'macro' ? ' · unassigned' : ''}</small>${this.pin(field, label)}</div>`
   }
   protected override render() {
     const { field, change, tags, inactive } = this
-    const body = html`${this.savedControl()}
+    const body = html`${this.alias ? html`<b>${this.alias}</b>` : nothing}${this.savedControl()}
       ${!inactive && this.base ? guidanceLink(this, field, this.base) : nothing}
       ${this.recent ? html`<div class="change"><button aria-label=${'Remove ' + settingLabel(field) + ' from Recent'} @click=${() => recentSettings.remove(field)}>Remove from Recent</button></div>` : nothing}
       ${change ? this.changed(change) : nothing}

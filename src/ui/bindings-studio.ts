@@ -1,4 +1,5 @@
 import { appTitles } from '../app-titles'
+import { explorerActions, explorerChord, explorerCommands, type ExplorerAction } from '../controls/explorer-keys'
 import type { BindingView } from '../controls/profiles'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
@@ -325,6 +326,41 @@ export class BindingsStudio extends LitElement {
     </div>`
   }
 
+  private learningFolder: ExplorerAction | undefined
+  private conflict = ''
+  private folderKeys() {
+    const d = this.devices
+    const assign = (action: ExplorerAction, chord: string) => {
+      this.conflict = d.explorer.assign(action, chord)
+      if (!this.conflict) {
+        this.learningFolder = undefined
+        d.save()
+        this.changed()
+      }
+      this.requestUpdate()
+    }
+    return html`<details class="folder-keys">
+      <summary>Explorer shortcuts</summary>
+      <p>Only while Explorer has focus. Use Command for Ctrl on a Mac. Browser shortcuts may take priority.</p>
+      <small role="status">${this.conflict}</small>
+      ${explorerActions.map(action => html`<div>
+        <span>${explorerCommands[action][0]}</span>
+        <button aria-label=${'Rebind ' + explorerCommands[action][0]} aria-pressed=${this.learningFolder === action}
+          @blur=${() => { this.learningFolder = undefined; this.requestUpdate() }}
+          @click=${() => { this.cancel(); this.conflict = ''; this.learningFolder = this.learningFolder === action ? undefined : action }}
+          @keydown=${(e: KeyboardEvent) => {
+            if (this.learningFolder !== action || e.key === 'Tab') return
+            e.preventDefault()
+            e.stopPropagation()
+            const chord = explorerChord(e)
+            if (chord && !e.repeat) assign(action, chord)
+          }}>${this.learningFolder === action ? 'Press a key…' : d.explorer.layout[action] || 'Unbound'}</button>
+        <button aria-label=${'Unbind ' + explorerCommands[action][0]} @click=${() => assign(action, '')}>Clear</button>
+      </div>`)}
+      <button @click=${() => { d.explorer.reset(); this.conflict = ''; d.save(); this.changed() }}>Restore Explorer defaults</button>
+    </details>`
+  }
+
   protected override render() {
     const d = this.devices
     const input = this.input
@@ -339,6 +375,7 @@ export class BindingsStudio extends LitElement {
         <button class="test" aria-pressed=${this.monitoring} @click=${this.monitor}>${this.monitoring ? 'End test' : 'Test'}</button>
         <button class="go" ?disabled=${this.preview || !!this.listening} @click=${() => this.learn()}>+ Learn</button>
       </nav>
+      ${this.keyboard ? this.folderKeys() : nothing}
       <main>${this.mirror()}<div class="rack">${this.rack()}</div></main>
       <footer>
         <span>${saveLabels[d.saveState]}</span>

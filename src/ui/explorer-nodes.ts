@@ -150,6 +150,7 @@ export interface ExplorerInput {
   readonly changed: readonly Field[]
   /** Settings in `changed` that are back at their loaded values. */
   readonly restored?: ReadonlySet<Field>
+  readonly custom?: readonly ExplorerNode[]
   readonly recent?: readonly Field[]
   readonly favorites: readonly Field[]
   readonly tags: readonly TagBranch[]
@@ -187,7 +188,7 @@ export class ExplorerTree {
     this.made.set(id, { from, node })
     return node
   }
-  nodes({ base, scene, changed, restored = none, recent = [], favorites, tags, whole }: ExplorerInput): readonly ExplorerNode[] {
+  nodes({ base, scene, changed, restored = none, custom = [], recent = [], favorites, tags, whole }: ExplorerInput): readonly ExplorerNode[] {
     const folders = this.folders(base)
     // Folders are new objects when a macro or an effect comes or goes.
     const named = folders.find(({ id }) => id === 'Macros')
@@ -199,6 +200,7 @@ export class ExplorerTree {
         id: branches.tags, label: 'Tags', count: tags.length, children: tags.map(({ name, keys }) => listed(tagId(name), name, keys, base)),
       })),
       this.keep(branches.recent, [named, ...recent], () => listed(branches.recent, 'Recent', recent, base)),
+      ...custom,
       ...folders.map((folder) => this.keep(folder.id, [folder, whole], () => new FolderNode(folder, base, whole))),
     ]
     if (next.length !== this.current.length || next.some((node, i) => node !== this.current[i])) this.current = next

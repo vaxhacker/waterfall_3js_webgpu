@@ -1,5 +1,6 @@
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
+import type { Shortcut } from '../sim/control-folders'
 import type { Settings } from '../sim/settings'
 import { inactiveSetting } from './setting-availability'
 import { SettingsPanel, type Field } from './fields'
@@ -17,7 +18,7 @@ const none: readonly string[] = []
  */
 export class SettingList extends SettingsPanel {
   static override properties: PropertyDeclarations = {
-    recent: { type: Boolean },
+    links: { attribute: false }, recent: { type: Boolean },
     fields: { attribute: false },
     base: { attribute: false },
     tags: { attribute: false },
@@ -27,6 +28,7 @@ export class SettingList extends SettingsPanel {
     selected: {},
   }
   static override styles = [...super.styles, controlStack]
+  declare links?: readonly Shortcut[]
   declare recent: boolean
   declare fields: readonly Field[]
   declare base?: Settings
@@ -73,6 +75,7 @@ export class SettingList extends SettingsPanel {
   protected override render() {
     const { settings, base, pins, changes, located } = this
     return html`${repeat(this.rows.visible(this.shown), (key) => key, (key) => html`<setting-row
+        .alias=${this.links?.find(l => l.key === key)?.alias} .saved=${!!this.links}
         .recent=${this.recent} .base=${base} .field=${key} .path=${located ? pathFor(key) : inspectorPath(key, settings.riverLinked, settings.riverEnabled)} .located=${located}
         .inactive=${base && inactiveSetting(base, key)} .settings=${settings} .pins=${pins} .tags=${this.tags.get(key) ?? none} .change=${changes.get(key)}
         .selected=${key === this.selected}></setting-row>`)}

@@ -1,3 +1,4 @@
+import { ExplorerKeys } from './explorer-keys'
 import { Router, type Route, type Target } from './bindings'
 import { padChannels, sourceLabel, validSource } from './input-names'
 import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from './profiles'
@@ -46,6 +47,7 @@ export interface InputMonitor {
 }
 
 export class Devices extends Router {
+  readonly explorer = new ExplorerKeys()
   deadZone = defaultDeadZone
   enabled = true
   status = 'Press a button to connect a gamepad'
@@ -95,10 +97,11 @@ export class Devices extends Router {
     }
     if (raw == null) return
     try {
-      const { routes, deadZone, enabled } = JSON.parse(raw)
+      const { routes, deadZone, enabled, explorer } = JSON.parse(raw)
       const valid = readRoutes(routes, current == null)
       if (!valid) throw Error('Invalid bindings')
       delete this.shortcuts
+      this.explorer.restore(explorer)
       this.routes = valid
       this.revision++
       if (typeof deadZone === 'number' && deadZone >= .05 && deadZone <= .5) this.deadZone = deadZone
@@ -114,7 +117,7 @@ export class Devices extends Router {
     if (this.saveState === 'unreadable') return
     const { routes, deadZone, enabled } = this
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ routes, deadZone, enabled }))
+      localStorage.setItem(storageKey, JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout }))
       this.saveState = 'saved'
     } catch { this.saveState = 'unavailable' }
   }
@@ -140,6 +143,7 @@ export class Devices extends Router {
   reset() {
     // The editor confirms before replacing both keyboard and gamepad routes.
     this.saveState = 'defaults'
+    this.explorer.reset()
     this.install(defaultProfile())
   }
   override clear() {
