@@ -259,7 +259,7 @@ export class TreeView extends LitElement {
       // A place in the tree, so it stays unique if a label is there twice.
       const key = `${path}-${i}`
       const decor = this.decorate?.(node)
-      const detail = this.detail?.(node, open)
+      const detail = decor?.editor ? undefined : this.detail?.(node, open)
       const action = this.action?.(node)
       return html`<li role="treeitem" data-id=${id} aria-labelledby=${key} aria-describedby=${detail ? `${key}-more` : nothing}
           aria-level=${level} aria-setsize=${nodes.length} aria-posinset=${i + 1} aria-expanded=${folder ? open : nothing}

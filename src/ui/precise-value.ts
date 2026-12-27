@@ -1,5 +1,6 @@
-import { LitElement, html } from 'lit'
+import { LitElement, html, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
+import { live } from 'lit/directives/live.js'
 import type { SettingHold } from '../sim/drivers'
 import { exactValue } from '../sim/recipe'
 import { displayValue } from './parameter-help'
@@ -30,6 +31,7 @@ export class PreciseValue extends LitElement {
     live: {},
     count: { type: Number },
     span: { attribute: false },
+    editKey: { attribute: false },
     editing: { type: Boolean, reflect: true },
   }
   static override styles = [focus, styles]
@@ -46,6 +48,8 @@ export class PreciseValue extends LitElement {
   declare count?: number
   /** The seconds that 0 and 1 stand for. Then seconds are typed. */
   declare span?: TimeSpan | undefined
+  /** Keep a text field in the tab order. Its owner supplies the editing shortcuts. */
+  declare editKey?: (event: KeyboardEvent) => string | undefined
   declare editing: boolean
   private draft: Draft | undefined
   private readonly hand = new HeldValue(this, () => {
@@ -131,7 +135,10 @@ export class PreciseValue extends LitElement {
       }
     }
     if (this.draft === draft) this.close()
-    if (focus) void this.refocus(draft)
+    if (focus && this.editKey) {
+      // Keep the next shortcut inside this window, even after a cancellation.
+      if (this.shadowRoot?.activeElement === input) this.focus({ preventScroll: true })
+    } else if (focus) void this.refocus(draft)
     return applied
   }
   private async refocus(draft: Draft) {
@@ -145,7 +152,7 @@ export class PreciseValue extends LitElement {
     const range = this.span ? `${endsOf(this.span).map(end => end.toFixed(1)).join(' to ')} s`
       : this.count ? `${min * this.count} to ${max * this.count}` : `${min} to ${displayValue(this.param, max)}`
     const { draft } = this
-    if (!draft || !this.editing) {
+    if (!this.editKey && (!draft || !this.editing)) {
       return html`<button
         part="value"
         type="button"
@@ -156,24 +163,32 @@ export class PreciseValue extends LitElement {
         <output aria-live="off">${this.live ?? this.text}</output>
       </button>`
     }
-    return keyed(draft, html`<input
+    return keyed(this.editKey ? this.scene ?? this.param : draft, html`<input
       part="value"
-      aria-label=${'Exact value · ' + this.label}
-      aria-description=${`Manual hold. From ${range}. Enter applies and Escape cancels.`}
+      aria-label=${this.editKey ? this.label : 'Exact value · ' + this.label}
+      aria-description=${this.editKey ? `From ${range}.` : `Manual hold. From ${range}. Enter applies and Escape cancels.`}
+      data-setting=${this.editKey ? this.param : nothing}
       type="text"
       inputmode="decimal"
       autocomplete="off"
-      .value=${draft.text}
-      @compositionstart=${() => { draft.composing = true }}
-      @compositionend=${() => { draft.composing = false }}
+      .value=${draft ? draft.text : live(this.live ?? this.text)}
+      @focus=${this.edit}
+      @compositionstart=${() => { if (draft) draft.composing = true }}
+      @compositionend=${() => { if (draft) draft.composing = false }}
       @input=${(e: Event) => (e.currentTarget as HTMLInputElement).setCustomValidity('')}
-      @blur=${(e: FocusEvent) => afterInputBlur(e, input => this.finish(draft, input, true))}
+      @blur=${(e: FocusEvent) => {
+        const input = e.currentTarget as HTMLInputElement
+        input.setCustomValidity('')
+        if (draft) afterInputBlur(e, el => this.finish(draft, el, true))
+      }}
       @keydown=${(event: KeyboardEvent) => {
         event.stopPropagation()
-        if (event.isComposing || draft.composing || event.keyCode === 229) return
-        if (event.key === 'Escape' || event.key === 'Enter') {
+        if (!draft || event.isComposing || draft.composing || event.keyCode === 229) return
+        const action = this.editKey ? this.editKey(event)
+          : event.key === 'Escape' ? 'cancel' : event.key === 'Enter' ? 'accept' : undefined
+        if (action === 'cancel' || action === 'accept') {
           event.preventDefault()
-          this.finish(draft, event.currentTarget as HTMLInputElement, event.key === 'Enter', true)
+          this.finish(draft, event.currentTarget as HTMLInputElement, action === 'accept', true)
         }
       }}
     />`)

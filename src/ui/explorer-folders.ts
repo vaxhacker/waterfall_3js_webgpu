@@ -1,16 +1,18 @@
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from 'lit'
 import { ref } from 'lit/directives/ref.js'
 import type { Devices } from '../controls/devices'
-import { explorerChord, explorerCommands, ExplorerKeys, type ExplorerAction } from '../controls/explorer-keys'
+import { explorerCommands, ExplorerKeys, type ExplorerAction } from '../controls/explorer-keys'
 import { folderText, readFolders, type ControlFolder, type Folders } from '../sim/control-folders'
 import type { Settings } from '../sim/settings'
-import { pathFor } from './paths'
-import { settingLabel, searchSettings } from './catalog'
+import { settingLabel } from './catalog'
+import type { Field } from './fields'
+import './parameter-picker'
 import { controlField, emit } from './events'
 import { branches, fieldsIn, type ExplorerNode } from './explorer-nodes'
 import { collect, folderId, folderPath, folderTree, newId, owner, paste, personalFolders, pickedFields, shortcut, storage, uniqueName, without, type Clip, type Scope } from './folder-library'
 import { readJSON, saveJSON } from './json-files'
 import { known } from './setting-finder'
+import { recentSettings } from './recent-settings'
 import type { TreeView } from './tree-view'
 
 interface Host extends HTMLElement, ReactiveControllerHost {
@@ -50,11 +52,14 @@ export class ExplorerFolders implements ReactiveController {
   private previous?: Folders
   private roots: ExplorerNode[] = []
   private previousMine?: Folders
+  private previousMacros?: Settings['macroMap']
   private previousDraft: ControlFolder | undefined
   private previousOrigin?: Settings
   private last = ''
   private adding = ''
-  private filter = ''
+  get picking() {
+    return !!this.adding && this.adding === this.current().split('#')[0] && !!this.folder(this.adding)
+  }
   constructor(private host: Host, private current: () => string, private visit: (path: string, expand: boolean) => void,
     private lookup: (id: string) => ExplorerNode | undefined) {
     host.addController(this)
@@ -66,7 +71,21 @@ export class ExplorerFolders implements ReactiveController {
     host.addEventListener('dragend', this.endDrag)
     host.addEventListener('drop', this.drop)
   }
-  private get tree() { return this.host.shadowRoot?.querySelector<TreeView>('tree-view') }
+  readonly actionFor = (event: KeyboardEvent) => {
+    if (!this.devices?.testing && !this.devices?.learn) return this.keys.actionFor(event)
+    return
+  }
+  private treeFor(path: string) {
+    const root = this.host.shadowRoot
+    if (shortcut(path) && (owner(path) || parentOf(path) === branches.recent)) {
+      const fields = root?.querySelector<TreeView>('tree-view[fields]')
+      if (fields) return fields
+    }
+    return root?.querySelector<TreeView>('tree-view')
+  }
+  private refreshRows() {
+    this.host.shadowRoot?.querySelectorAll<TreeView>('tree-view').forEach(tree => { tree.requestUpdate() })
+  }
   hostConnected() {
     emit(this.host, 'get-bindings', (device: Devices) => { this.devices = device; this.keys = device.explorer })
     window.addEventListener('storage', this.load)
@@ -105,11 +124,12 @@ export class ExplorerFolders implements ReactiveController {
     const folder = this.previousOrigin !== this.host.origin && shared.find(f => f.start)
     return folder ? folderPath('shared', shared, folder.id) : undefined
   }
-  aliases(at: string) { return this.folder(at)?.links }
   nodes() {
     const shared = this.host.base.explorerFolders
     if (this.previousOrigin && this.previousOrigin !== this.host.origin) {
       this.recent = this.recent.filter(item => item.scope === 'mine')
+      if (this.clip?.from === 'shared' && this.clip.cut) this.clip = { ...this.clip, cut: false }
+      this.endDrag()
       this.edit = this.menu = undefined
       this.marked = []
       this.last = ''
@@ -117,12 +137,13 @@ export class ExplorerFolders implements ReactiveController {
     }
     this.previousOrigin = this.host.origin
     const draft = this.edit?.draft
-    if (this.previous !== shared || this.previousMine !== this.mine || this.previousDraft !== draft) {
+    if (this.previous !== shared || this.previousMine !== this.mine || this.previousDraft !== draft || this.previousMacros !== this.host.base.macroMap) {
       this.previous = shared
       this.previousMine = this.mine
       this.previousDraft = draft
-      this.roots = [folderTree('mine', this.mine, this.edit?.at.startsWith('~mine') ? draft : undefined),
-        folderTree('shared', shared, this.edit?.at.startsWith('~shared') ? draft : undefined)]
+      this.previousMacros = this.host.base.macroMap
+      this.roots = [folderTree('mine', this.mine, this.host.base, this.edit?.at.startsWith('~mine') ? draft : undefined),
+        folderTree('shared', shared, this.host.base, this.edit?.at.startsWith('~shared') ? draft : undefined)]
     }
     return this.roots
   }
@@ -136,12 +157,14 @@ export class ExplorerFolders implements ReactiveController {
     this.marked = []
     this.visit(path, expand)
     void this.host.updateComplete.then(() => {
-      if (this.edit) {
-        void this.tree?.showNode(path)
-        const input = this.tree?.shadowRoot?.querySelector<HTMLInputElement>('.row input')
+      const tree = this.treeFor(path)
+      if (this.picking) this.host.shadowRoot?.querySelector<HTMLElement>('parameter-picker.folder-picker')?.focus()
+      else if (this.edit) {
+        void tree?.showNode(path)
+        const input = tree?.shadowRoot?.querySelector<HTMLInputElement>('[data-folder-edit]')
         input?.focus()
         input?.select()
-      } else void this.tree?.focusNode(path)
+      } else void tree?.focusNode(path)
     })
   }
   private save(scope: Scope, folders: Folders, path: string, undo = false) {
@@ -150,7 +173,7 @@ export class ExplorerFolders implements ReactiveController {
     if (scope === 'mine') {
       try {
         const raw = localStorage.getItem(storage)
-        if (!this.memory && raw && JSON.stringify(readFolders(JSON.parse(raw))) !== JSON.stringify(before)) {
+        if (!this.memory && JSON.stringify(readFolders(JSON.parse(raw ?? '[]'))) !== JSON.stringify(before)) {
           this.mine = personalFolders()
           this.host.requestUpdate()
           throw Error('Folders changed in another tab. Try again.')
@@ -171,8 +194,11 @@ export class ExplorerFolders implements ReactiveController {
     this.edit = undefined
     this.adding = ''
     this.go(path, true)
-    this.announce(this.memory && scope === 'mine' ? 'Storage unavailable · kept for this session' :
-      undo ? 'Folder edit undone' : scope === 'mine' ? 'Saved on this device' : 'Included with this scene')
+    if (undo) this.announce('Folder edit undone')
+    else {
+      this.message = ''
+      this.host.requestUpdate()
+    }
   }
   private run(task: () => void) {
     try { task() } catch (error) { this.announce(error instanceof Error ? error.message : 'Cannot save folder') }
@@ -226,7 +252,7 @@ export class ExplorerFolders implements ReactiveController {
   }
   decorate = (node: ExplorerNode) => {
     const edit = this.edit
-    const editor = edit?.at === node.id ? html`<input ${ref(this.selectInput)} aria-label=${edit.note ? 'Folder description' : 'Name'}
+    const editor = edit?.at === node.id ? html`<input data-folder-edit ${ref(this.selectInput)} aria-label=${edit.note ? 'Folder description' : 'Name'}
       maxlength=${edit.note ? 300 : 64} .value=${edit.value}
       @input=${(e: Event) => { edit.value = (e.target as HTMLInputElement).value }}
       @blur=${() => { if (this.edit === edit) this.finish() }}
@@ -249,7 +275,7 @@ export class ExplorerFolders implements ReactiveController {
       if (shortcut(at)) return folder?.links.map(l => parentOf(at) + '#' + l.key) ?? []
       return this.list(owner(at)!).filter(f => f.parent === folder?.parent).map(f => parentOf(at) + ' › ' + f.id)
     }
-    const tree = this.tree?.shadowRoot
+    const tree = this.treeFor(at)?.shadowRoot
     if (at.startsWith('source#')) return [...(this.host.shadowRoot?.querySelector('setting-list')?.shadowRoot?.querySelectorAll<HTMLElement>('setting-row') ?? [])].map(markedField)
     return [...(tree?.querySelectorAll<HTMLElement>('[role=treeitem]') ?? [])]
       .map(el => el.dataset.id ?? '').filter(id => parentOf(id) === parentOf(at) && !!shortcut(id))
@@ -265,7 +291,7 @@ export class ExplorerFolders implements ReactiveController {
       const first = group.indexOf(this.last)
       const end = group.indexOf(at)
       const prior = this.marked.length ? this.marked.filter(id => group.includes(id)) : first >= 0 ? [this.last] : []
-      this.tree?.requestUpdate()
+      this.refreshRows()
       this.marked = e.shiftKey && first >= 0 && end >= 0 ? group.slice(Math.min(first, end), Math.max(first, end) + 1)
         : prior.includes(at) ? prior.filter(id => id !== at) : [...prior, at]
       if (!e.shiftKey) this.last = at
@@ -273,7 +299,7 @@ export class ExplorerFolders implements ReactiveController {
       return
     }
     this.last = at
-    if (this.marked.length) { this.tree?.requestUpdate(); this.marked = []; this.host.requestUpdate() }
+    if (this.marked.length) { this.refreshRows(); this.marked = []; this.host.requestUpdate() }
   }
   private async importFolders(input: HTMLInputElement) {
     const file = input.files?.[0]
@@ -301,7 +327,7 @@ export class ExplorerFolders implements ReactiveController {
     const sibling = reorder && clip.folders.length && clip.cut && clip.from === scope && folder && clip.folders.some(f => f.parent === folder.parent)
     const parent = sibling ? folder.parent : folder?.id ?? ''
     const next = paste(scope, list, parent, clip, sibling ? folder.id : before)
-    this.save(scope, next, folderPath(scope, next, parent))
+    if (next !== list) this.save(scope, next, folderPath(scope, next, parent))
   }
   openPanel(at: string, keep = false) {
     const scope = owner(at)
@@ -329,7 +355,7 @@ export class ExplorerFolders implements ReactiveController {
       if (action === 'panel' || action === 'window') return this.openPanel(at, action === 'window')
       if (action === 'menu') return this.open(at)
       if (action === 'select') {
-        this.tree?.requestUpdate()
+        this.refreshRows()
         this.marked = this.group(at)
         return
       }
@@ -351,6 +377,11 @@ export class ExplorerFolders implements ReactiveController {
         return
       }
       if (!shortcut(at) && !(scope && folderId(at))) return
+      if (action === 'remove' && parentOf(at) === branches.recent) {
+        const field = shortcut(at)
+        if (known(field)) recentSettings.remove(field)
+        return
+      }
       if (action === 'remove' && scope) {
         this.save(scope, without(this.list(scope), this.take(at)), parentOf(at))
         return
@@ -365,16 +396,16 @@ export class ExplorerFolders implements ReactiveController {
     this.host.requestUpdate()
   }
   private readonly keyboard = (e: KeyboardEvent) => {
-    if (this.devices?.testing || this.devices?.learn || e.isComposing) return
+    if (e.isComposing || e.keyCode === 229) return
     const el = e.composedPath()[0]
     if (!(el instanceof HTMLElement)) return
-    const action = this.keys.lookup(explorerChord(e))
-    if (this.edit && el === this.tree?.shadowRoot?.querySelector('.row input')) {
+    const action = this.actionFor(e)
+    if (this.edit && el.hasAttribute('data-folder-edit')) {
       if (action !== 'accept' && action !== 'cancel') {
         e.stopPropagation()
         return
       }
-    } else if (!(this.adding && action === 'cancel' && el.closest('.folder-picker'))) {
+    } else if (!(this.picking && action === 'cancel' && e.composedPath().some(el => el instanceof Element && el.matches('.folder-picker')))) {
       if (isInput(el) || el.isContentEditable || !action || action === 'accept') return
       if (action === 'cancel' && !this.menu && !this.adding) return
       if (!treeElement(el) && !this.menu && !el.closest('.folder-bar') && action !== 'create') return
@@ -385,6 +416,8 @@ export class ExplorerFolders implements ReactiveController {
     if (!e.repeat) this.command(action, this.menu?.at || this.target(e) || this.current())
   }
   private readonly startDrag = (event: DragEvent) => {
+    const target = event.composedPath()[0]
+    if (target instanceof Element && isInput(target)) return
     const at = this.target(event)
     if (!at || !event.dataTransfer) return
     this.dragging = this.take(at, !!owner(at) && !event.ctrlKey && !event.metaKey)
@@ -427,7 +460,7 @@ export class ExplorerFolders implements ReactiveController {
   }
   private open(at: string, x?: number, y?: number) {
     const b = this.host.getBoundingClientRect()
-    if (!this.marked.includes(at)) { this.marked = []; this.tree?.requestUpdate() }
+    if (!this.marked.includes(at)) { this.marked = []; this.refreshRows() }
     this.menu = { at, x: x ?? b.left + 12, y: y ?? b.top + 42 }
     this.host.requestUpdate()
   }
@@ -447,8 +480,8 @@ export class ExplorerFolders implements ReactiveController {
     const scope = owner(at)
     const folder = this.folder(at)
     const field = shortcut(at)
-    const button = (action: ExplorerAction) => html`<button @click=${() => this.command(action, at)}>
-      ${explorerCommands[action][0]} <small>${this.keys.layout[action]}</small></button>`
+    const button = (action: ExplorerAction, label: string = explorerCommands[action][0]) => html`<button @click=${() => this.command(action, at)}>
+      ${label} <small>${this.keys.layout[action]}</small></button>`
     const other = scope === 'mine' ? 'shared' : 'mine'
     const destinations = (to: Scope) => this.list(to).map(f => {
       const path = folderPath(to, this.list(to), f.id)
@@ -459,7 +492,7 @@ export class ExplorerFolders implements ReactiveController {
     })
     return html`<div class="folder-menu" popover="manual" ${ref(this.position)}>
       ${menu.picker ? html`<small>Add to folder</small>${destinations('mine')}${destinations('shared')}` : html`
-        ${scope ? button('create') : nothing}
+        ${scope && !field ? button('create') : nothing}
         ${at === '~mine' ? html`<button @click=${() => {
           saveJSON(JSON.stringify({ folders: this.mine }, null, 2), 'Explorer folders')
           this.cancel()
@@ -486,27 +519,21 @@ export class ExplorerFolders implements ReactiveController {
         ${folder || field ? button('copy') : nothing}
         ${folder ? button('cut') : nothing}
         ${scope && this.clip ? button('paste') : nothing}
-        ${folder ? button('remove') : nothing}
+        ${folder ? button('remove') : field && parentOf(at) === branches.recent ? button('remove', 'Remove from Recent') : nothing}
         ${this.recent.length ? button('undo') : nothing}
       `}
       <button @click=${() => this.cancel()}>Close</button>
     </div>`
   }
-  private chooser(at: string) {
-    const folder = this.folder(at)
-    if (!folder) return nothing
-    const query = this.filter.trim()
-    const found = query ? searchSettings(query, this.host.base).filter(key => !folder.links.some(l => l.key === key)).slice(0, 15) : []
-    return html`<section class="folder-picker">
-      <input type="search" aria-label="Find settings to add" placeholder="Find settings to add" .value=${this.filter}
-        @input=${(e: Event) => { this.filter = (e.target as HTMLInputElement).value; this.host.requestUpdate() }}>
-      <button @click=${() => this.cancel()}>Done</button>
-      ${found.map(key => html`<button @click=${() => this.run(() => {
-        this.pasteAt(at, pickedFields([key]))
+  private chooser(at: string, folder: ControlFolder) {
+    const linked = new Set(folder.links.map(link => link.key))
+    const allow = (key: string): key is Field => known(key) && !linked.has(key)
+    return html`<parameter-picker class="folder-picker" label="Find settings to add"
+      .allow=${allow} .scene=${this.host.base} .editKey=${this.actionFor}
+      @choose-parameter=${(event: CustomEvent<Field>) => this.run(() => {
+        this.pasteAt(at, pickedFields([event.detail]))
         this.adding = at
-      })}>+ ${settingLabel(key)} <small>${pathFor(key)}</small></button>`)}
-      ${query && !found.length ? html`<small>No more matching controls</small>` : nothing}
-    </section>`
+      })}></parameter-picker>`
   }
   header(at: string) {
     const scope = owner(at)
@@ -514,19 +541,19 @@ export class ExplorerFolders implements ReactiveController {
     if (!scope) return nothing
     return html`<div class="folder-bar">
       <button @click=${() => this.command('create', at)}>New folder</button>
-      ${f ? html`<button @click=${() => {
-        this.adding = at
-        this.filter = ''
-        this.host.requestUpdate()
-        void this.host.updateComplete.then(() => this.host.shadowRoot?.querySelector<HTMLInputElement>('.folder-picker input')?.focus())
-      }}>Add settings</button>` : nothing}
+      ${this.adding === at ? html`<button @click=${() => this.cancel()}>Done</button>`
+        : f ? html`<button @click=${() => {
+          this.adding = at
+          this.host.requestUpdate()
+          void this.host.updateComplete.then(() => this.host.shadowRoot?.querySelector<HTMLElement>('.folder-picker')?.focus())
+        }}>Add settings</button>` : nothing}
       ${f ? html`<button aria-label="Open as compact panel" @click=${() => this.command('panel', at)}>Panel</button>` : nothing}
       <button aria-label="Folder actions" @click=${(e: MouseEvent) => this.open(at, e.clientX, e.clientY)}>•••</button>
       ${this.clip ? html`<button @click=${() => this.command('paste', at)}>Paste</button>` : nothing}
     </div>
-    <small class="ownership">${scope === 'mine' ? (this.memory ? 'This session only' : 'Saved on this device') : 'Shared with ' + (this.host.scene || 'this scene')}</small>
+    <small class="ownership">${scope === 'mine' ? (this.memory ? 'This session only' : 'Saved on this device') : 'Saved with ' + (this.host.scene || 'this scene')}</small>
     ${f?.note ? html`<p class="instructions">${f.note}</p>` : nothing}
-    ${this.adding === at ? this.chooser(at) : nothing}`
+    ${f && this.adding === at ? this.chooser(at, f) : nothing}`
   }
   overlays() {
     return html`${this.menu ? this.popup(this.menu) : nothing}

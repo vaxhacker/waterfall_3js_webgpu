@@ -696,20 +696,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private explorerOpen = false
   private readonly folderWindows = new FolderWindows(this, {
     bindings: () => this.devices,
-    show: async (path, field) => {
+    show: async path => {
       if (!this.explorerOpen) this.toggleStudio('explorer', false)
       this.foreground = 'explorer'
       this.requestUpdate()
       await this.updateComplete
       const explorer = this.renderRoot.querySelector<SettingsExplorer>('settings-explorer')
-      if (field) await explorer?.reveal(field)
-      else await explorer?.showFolder(path)
+      await explorer?.showFolder(path)
     },
     tune: event => this.change(event),
-    map: event => this.mapLFO(event),
-    amount: event => this.routeAmount(event),
-    app: event => this.instrumentFromSearch(event),
-    mixer: event => this.openMixer(event),
   })
   private inputScene: SceneOwner = {}
   /** Stands for what was opened last: one scene, or a tour with all its stops.

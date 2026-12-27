@@ -1,3 +1,4 @@
+import { LitElement, type PropertyDeclarations } from 'lit'
 import type { Settings } from '../sim/settings'
 import type { Field } from './fields'
 import type { SettingChange } from './setting-row'
@@ -23,5 +24,24 @@ export class SettingFeed {
   read(reader: () => void) {
     this.readers.add(reader)
     return () => void this.readers.delete(reader)
+  }
+}
+
+/** Reads a feed while it is on the page. */
+export abstract class FeedReader extends LitElement {
+  static override properties: PropertyDeclarations = { feed: { attribute: false } }
+  declare feed: SettingFeed
+  private stop?: (() => void) | undefined
+
+  /** Look at the feed, and ask for an update only if something shows. */
+  protected abstract read(): void
+  override connectedCallback() {
+    super.connectedCallback()
+    this.stop = this.feed.read(() => this.read())
+    this.read()
+  }
+  override disconnectedCallback() {
+    this.stop?.()
+    super.disconnectedCallback()
   }
 }

@@ -2,10 +2,8 @@ import { html, type LitElement, type ReactiveController } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { ref } from 'lit/directives/ref.js'
 import type { Devices } from '../controls/devices'
-import { explorerChord } from '../controls/explorer-keys'
 import type { Folders, Shortcut } from '../sim/control-folders'
 import type { Settings } from '../sim/settings'
-import type { Field } from './fields'
 import { folderId, folderPath, owner, personalFolders, storage } from './folder-library'
 import type { StudioWindow } from './studio-window'
 import './studio-window'
@@ -45,13 +43,14 @@ export class FolderWindows implements ReactiveController {
   private mine: Folders = personalFolders()
   constructor(private host: LitElement, private actions: {
     bindings: () => Devices
-    show: (path: string, field?: Field) => void
+    show: (path: string) => void
     tune: (event: CustomEvent<Partial<Settings>>) => void
-    map: (event: CustomEvent) => void
-    amount: (event: CustomEvent) => void
-    app: (event: CustomEvent<Field>) => void
-    mixer: (event: CustomEvent<Field>) => void
   }) { host.addController(this) }
+  private readonly actionFor = (event: KeyboardEvent) => {
+    const device = this.actions.bindings()
+    if (!device.testing && !device.learn) return device.explorer.actionFor(event)
+    return
+  }
   get active() { return this.panels.length > 0 }
   get raised() { return !!this.front && this.panels.some(p => p.id === this.front) }
   hostConnected() {
@@ -135,7 +134,7 @@ export class FolderWindows implements ReactiveController {
     return repeat(this.panels, p => p.id, (panel, index) => {
       const { id, path, name, across } = panel
       const close = () => this.close(id)
-      const show = (field?: Field) => { close(); this.actions.show(path, field) }
+      const show = () => { close(); this.actions.show(path) }
       return html`<studio-window class="folder-window" id=${id} .heading=${name}
         ?hidden=${hidden} ?front=${id === this.front} ?across=${across}
         ${ref((node?: Element) => {
@@ -151,8 +150,7 @@ export class FolderWindows implements ReactiveController {
           const target = e.composedPath()[0]
           if (e.defaultPrevented || !(target instanceof HTMLElement) || target.isContentEditable ||
             target.matches('input:not([type=range]),textarea,select')) return
-          const device = this.actions.bindings()
-          if (device.testing || device.learn || device.explorer.lookup(explorerChord(e)) !== 'cancel') return
+          if (this.actionFor(e) !== 'cancel') return
           e.preventDefault()
           e.stopPropagation()
           if (!e.repeat) close()
@@ -163,12 +161,10 @@ export class FolderWindows implements ReactiveController {
             this.place(panel, e.currentTarget as StudioWindow, true)
         }}
         @dock-change=${(e: CustomEvent<boolean>) => { if (e.detail) { delete panel.x; delete panel.y; remember(panel) } }}
-        @dismiss=${close} @return-folder=${() => show()} @choose-setting=${(e: CustomEvent<Field>) => show(e.detail)}
+        @dismiss=${close} @return-folder=${show}
         @turn-folder=${() => { panel.across = !across; remember(panel); this.host.requestUpdate() }}
-        @open-macros=${(e: CustomEvent<Field>) => show(e.detail)} @open-section=${(e: CustomEvent<Field>) => show(e.detail)}
-        @open-apps=${this.actions.app} @open-mixer=${this.actions.mixer}
-        @tune=${this.actions.tune} @map-lfo=${this.actions.map} @route-amount=${this.actions.amount}>
-        <folder-panel .links=${panel.links} .base=${base} .settings=${live} ?across=${across}></folder-panel>
+        @tune=${this.actions.tune}>
+        <folder-panel .editKey=${this.actionFor} .links=${panel.links} .base=${base} .settings=${live} ?across=${across}></folder-panel>
       </studio-window>`
     })
   }

@@ -28,6 +28,13 @@ export function explorerChord(e: KeyboardEvent) {
   return valid.test(chord) ? chord : ''
 }
 
+function invalid(action: ExplorerAction, key: string) {
+  if (key && !valid.test(key)) return 'Choose a letter, number, function key or editing key.'
+  if ((action === 'accept' || action === 'cancel') && /^(Shift\+)?[A-Z0-9]$/.test(key))
+    return 'Use a key that leaves typing available.'
+  return ''
+}
+
 export class ExplorerKeys {
   private keys = factory()
   get layout(): Readonly<ExplorerMap> { return this.keys }
@@ -37,7 +44,7 @@ export class ExplorerKeys {
     for (const action of explorerActions) {
       const key = (value as Partial<ExplorerMap>)[action]
       if (key === undefined) continue
-      if (typeof key !== 'string' || (key && !valid.test(key))) return
+      if (typeof key !== 'string' || invalid(action, key)) return
       next[action] = key
     }
     const bound = Object.values(next).filter(Boolean)
@@ -45,14 +52,14 @@ export class ExplorerKeys {
   }
   reset() { this.keys = factory() }
   assign(action: ExplorerAction, key: string) {
-    if (key && !valid.test(key)) return 'Choose a letter, number, function key or editing key.'
-    if (key && (action === 'accept' || action === 'cancel') && /^(Shift\+)?[A-Z0-9]$/.test(key))
-      return 'Use a key that leaves typing available.'
+    const reason = invalid(action, key)
+    if (reason) return reason
     const used = this.lookup(key)
     if (used && used !== action) return 'Already used by ' + explorerCommands[used][0]
     this.keys = { ...this.keys, [action]: key }
     return ''
   }
+  readonly actionFor = (event: KeyboardEvent) => this.lookup(explorerChord(event))
   lookup(key: string) {
     return key ? explorerActions.find(action => this.keys[action] === key) : undefined
   }

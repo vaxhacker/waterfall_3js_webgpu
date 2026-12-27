@@ -573,6 +573,10 @@ test('Explorer bindings use the device save and reset path without stealing canv
     globalThis.localStorage = { getItem: () => stored, setItem: (_, s) => { stored = s } }
     const d = new Devices(() => assert.fail())
     assert.equal(d.explorer.lookup('Ctrl+Shift+N'), 'create')
+    assert.match(d.explorer.assign('cancel', 'A'), /typing/)
+    d.explorer.restore({ accept: 'Shift+1', cancel: 'Q' })
+    assert.equal(d.explorer.lookup('Enter'), 'accept')
+    assert.equal(d.explorer.lookup('Escape'), 'cancel')
     assert.match(d.explorer.assign('rename', 'Ctrl+C'), /Already used/)
     assert.equal(d.explorer.assign('rename', 'F4'), '')
     assert.equal(d.explorer.assign('remove', ''), '')

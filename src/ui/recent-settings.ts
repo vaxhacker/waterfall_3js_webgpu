@@ -19,7 +19,8 @@ export function readRecent(raw: string | null): Recent {
 /** Only a direct control gesture belongs here. A recipe may set hundreds of
  * values, and a tour, Undo or controller playback has no originating row. */
 export function manualField(event: CustomEvent<Partial<Settings>>) {
-  const path = event.composedPath()
+  const path = event.composedPath?.()
+  if (!path?.length) return
   for (const el of path) {
     if (!(el instanceof HTMLElement)) continue
     if (el.localName === 'preset-picker') return
@@ -28,7 +29,7 @@ export function manualField(event: CustomEvent<Partial<Settings>>) {
   }
   const keys = Object.keys(event.detail)
   const key = keys[0]
-  if (path.length && keys.length === 1 && key && known(key)) return key
+  if (keys.length === 1 && key && known(key)) return key
   return
 }
 

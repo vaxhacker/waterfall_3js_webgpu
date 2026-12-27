@@ -1,19 +1,18 @@
 // Run the actual app's scene owner, event handlers and window cache. The
 // sharing fixture replaces GPU startup and keeps all requests in Chrome.
 import assert from 'node:assert/strict'
-import { sharingFixture, openSharing } from './sharing-window.mjs'
+import { fileURLToPath } from 'node:url'
 import { launchChrome } from './launch-chrome.mjs'
 
-const script = await sharingFixture()
-const browser = await launchChrome({ channel: 'chrome', headless: true })
-try {
-  const { page, app, errors } = await openSharing(browser, script, { viewport: { width: 1280, height: 860 } })
+export async function checkExplorerShell({ page, app }) {
   await app.evaluate(async el => {
+    el.change({ detail: { spray: 68 } })
     el.devices.explorer.assign('panel', 'F6')
     el.devices.explorer.assign('cancel', 'F8')
     el.toggleStudio('explorer', false)
     await el.updateComplete
   })
+  assert.equal(await page.evaluate(() => localStorage.getItem('cascade.recentSettings.v1')), null)
   const explorer = page.locator('settings-explorer')
   const button = name => explorer.getByRole('button', { name, exact: true })
   await explorer.locator('[data-id="~shared"] > .row').click()
@@ -25,15 +24,30 @@ try {
   await explorer.getByLabel('Find settings to add').fill('Flow rate')
   await explorer.locator('.folder-picker button').filter({ hasText: 'Flow rate' }).first().click()
   await button('Done').click()
+  assert.equal(await explorer.locator('tree-view:not([fields]) setting-value, tree-view:not([fields]) setting-brief').count(), 0)
+  assert.equal(await explorer.getByRole('textbox', { name: 'Flow rate', exact: true }).count(), 1)
   await button('Open as compact panel').click()
   const panel = page.locator('studio-window.folder-window')
   await panel.waitFor()
   await explorer.waitFor({ state: 'hidden' })
-  const flow = panel.getByRole('slider', { name: 'Flow rate', exact: true })
+  const flow = panel.getByRole('textbox', { name: 'Flow rate', exact: true })
   const rate = () => app.evaluate(el => el.editable.flow)
   const before = await rate()
-  await flow.press('ArrowRight')
-  assert.ok((await rate()) > before)
+  await flow.fill('7.25')
+  await app.evaluate(async el => {
+    el.controlScene.load({})
+    await el.updateComplete
+  })
+  assert.equal(await rate(), before, 'retiring a scene cannot commit the previous draft')
+  assert.notEqual(await flow.inputValue(), '7.25')
+  await flow.fill('13.75')
+  await flow.press('F8')
+  assert.equal(await panel.evaluate(el => el.matches(':focus-within')), true)
+  assert.equal(await rate(), before)
+  assert.ok(await panel.isVisible())
+  await flow.fill('13.75')
+  await flow.press('Enter')
+  assert.equal(await rate(), 13.75)
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('cascade.recentSettings.v1')).keys[0]), 'flow')
   await panel.getByRole('button', { name: 'Back to Explorer' }).click()
   await explorer.waitFor()
@@ -43,8 +57,15 @@ try {
   await panel.waitFor()
   await panel.locator('.handle').press('F8')
   await panel.waitFor({ state: 'detached' })
-  assert.deepEqual(errors, [])
-  console.log('Explorer in CascadeLab passed')
-} finally {
-  await browser.close()
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const browser = await launchChrome({ channel: 'chrome', headless: true })
+  try {
+    const { sharingFixture, openSharing } = await import('./sharing-window.mjs')
+    const fixture = await openSharing(browser, await sharingFixture(), { viewport: { width: 1280, height: 860 } })
+    await checkExplorerShell(fixture)
+    assert.deepEqual(fixture.errors, [])
+    console.log('Explorer in CascadeLab passed')
+  } finally { await browser.close() }
 }

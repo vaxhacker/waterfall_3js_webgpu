@@ -13,7 +13,7 @@ const { outputFiles } = await build({
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
       export { readShare, shareURL } from './src/sim/share'
-      export { readRecent } from './src/ui/recent-settings'
+      export { manualField, readRecent } from './src/ui/recent-settings'
       export { legacyColorKey } from './src/sim/material-edits'
       export { applyPatch, sceneRecipe } from './src/sim/recipe'
       export { controls, defaults, preset, presets } from './src/sim/settings'
@@ -604,6 +604,12 @@ test('the inspector can trace both sides of an Octopus arm and open it in its ow
   assert.deepEqual(jump, { app: 'octopus', field: 'mist' })
 })
 
+test('Recent ignores programmatic edits with no control path', () => {
+  const detail = { flow: 8 }
+  assert.equal(m.manualField({ detail }), undefined)
+  assert.equal(m.manualField(new CustomEvent('tune', { detail })), undefined)
+})
+
 test('recent controls are bounded, known, unique and safe to read after storage damage', () => {
   assert.deepEqual(m.readRecent('{'), { depth: 20, keys: [] })
   assert.deepEqual(m.readRecent(JSON.stringify({ keys: ['rain', 'rain', null, 'wind', 'gone'] })), { depth: 20, keys: ['rain', 'wind'] })
@@ -639,6 +645,9 @@ test('copy between owners is independent, moves reject cycles and duplicate refe
   assert.equal(copy[0].start,undefined)
   assert.deepEqual(list,sampleFolders)
   assert.deepEqual(m.without(list,cut),[])
+  const link = m.collect('shared', list, ['~shared › a#flow'], true)
+  assert.equal(m.paste('shared', list, 'a', link, 'flow'), list, 'dropping a row on itself preserves order')
+  assert.equal(m.paste('shared', list, '', cut, 'a'), list, 'dropping a folder on itself preserves order')
   assert.throws(() => m.readFolders([{...list[0],parent:'a'}]))
   assert.throws(() => m.readFolders([{...list[0],links:[{key:'wind'},{key:'wind'}]}]))
   assert.throws(() => m.readFolders([{...list[0],links:[{key:'__proto__'}]}]))
