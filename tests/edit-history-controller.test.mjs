@@ -332,7 +332,7 @@ test('Mixer undo follows the bank through a swap and leaves toolbar history on t
 test('undo on the other bank follows a paired Master change only while both lines agree', async () => {
   const { edits, mix, a, b, look, pan, arrivals } = await mixerHistory()
   edits.gesture.serial++
-  mix.display(a.settings, 60)
+  edits.master(60, () => mix.listen({ audioLevel: 60 }))
   look()
   edits.undo(false, b)
   assert.equal(arrivals[0].otherLevel, 23)
@@ -356,7 +356,7 @@ test('a Master drag stays separate from the prior edit on either deck', async ()
     const before = edits.history.size
     edits.gesture.serial++
     for (const value of [39, 25, 0]) {
-      mix.display(a.settings, value)
+      edits.master(value, () => mix.listen({ audioLevel: value }))
       look()
     }
     assert.equal(edits.history.size, before + 2, 'one Master step per deck')

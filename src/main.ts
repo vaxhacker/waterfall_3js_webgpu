@@ -2302,12 +2302,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       receive(key => this.lab.crossfader ? modulate(this.editable,this.lab.sim.signalTime,this.lab.chain)[key] : this.lab.glance[key])
     })
     // A mixer can show the other bank while Sens0R follows the picture.
-    // Identify its scene by slot, even when both banks use the same preset.
+    // Validate both the rendered deck and its visit before opening an editor.
     this.addEventListener('check-sidechain-bank', event => {
-      const mix = this.lab.crossfader
-      if (!mix) return
-      const other = mix.slot(opposite(mix.side))
-      if (!event.composedPath().some(node => node instanceof SoundMixer && node.scene === other)) return
+      const bank = this.mixerBank(event)
+      if (bank === undefined || bank === this.lab.crossfader?.active) return
       event.preventDefault()
       this.hint('Sens0R follows the picture. Bring this scene forward to edit its sidechains.')
     })
