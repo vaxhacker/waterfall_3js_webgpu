@@ -4,6 +4,7 @@ import type { SettingHold } from '../sim/drivers'
 import { exactValue } from '../sim/recipe'
 import { displayValue } from './parameter-help'
 import { controls, type Parameter } from '../sim/settings'
+import { controlAvailable } from './concealed'
 import { ControlScene } from './control-scene'
 import { emit } from './events'
 import { HeldValue } from './held-value'
@@ -16,17 +17,6 @@ interface Draft {
   visit: object | undefined
   text: string
   composing: boolean
-}
-
-// A blur can arrive before the observer sees a folded or inert ancestor.
-function available(input: HTMLInputElement) {
-  if (!input.isConnected || input.ownerDocument.hidden || !input.checkVisibility({ visibilityProperty: true })) return false
-  for (let node: Element | null = input; node;) {
-    if (node.matches('[inert], [hidden], [folded], :disabled, [aria-disabled="true"]')) return false
-    const root = node.getRootNode()
-    node = node.assignedSlot ?? node.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
-  }
-  return true
 }
 
 /** Keep the input isolated from live slider text while a value is typed. */
@@ -97,7 +87,7 @@ export class PreciseValue extends LitElement {
     await this.updateComplete
     if (this.draft !== draft) return
     const input = this.renderRoot.querySelector('input')
-    if (!input || !this.current(draft) || !available(input)) return this.close()
+    if (!input || !this.current(draft) || !controlAvailable(input)) return this.close()
     input.focus()
     if (this.draft !== draft) return
     if (!this.current(draft) || this.shadowRoot?.activeElement !== input) return this.close()
@@ -105,7 +95,7 @@ export class PreciseValue extends LitElement {
   }
   private async finish(draft: Draft, input: HTMLInputElement, commit: boolean, focus = false) {
     if (!this.editing || this.draft !== draft) return
-    if (!this.current(draft) || !available(input) || draft.composing) return this.close()
+    if (!this.current(draft) || !controlAvailable(input) || draft.composing) return this.close()
     if (commit) {
       const typed = this.count && input.value.trim() ? String(Number(input.value) / this.count) : input.value
       const value = this.span ? shareOf(this.span, input.value) : exactValue(this.param, typed)
