@@ -41,7 +41,8 @@
   cursor: pointer;
 }
 .water-style:has(select:focus-visible), .water-style:hover {
-  box-shadow: inset 0 -2px var(--aqua);
+  background: var(--desk-pick, #174851);
+  color: var(--desk-pick-text, white);
 }
 @supports (appearance: base-select) and selector(select::picker(select)) {
   .water-style select, .water-style select::picker(select) { appearance: base-select; }
