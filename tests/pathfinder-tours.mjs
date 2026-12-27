@@ -93,4 +93,40 @@ export async function checkPathTours(page, app, shell, shot, second) {
   await app.evaluate(el => el.jumpToCue(1))
   await until(el => el.tour.position === 1 && !el.lab.paths.current)
   console.log('Fade to an unrecorded scene falls back to the scene camera')
+
+  // Neither scene has been opened on this page. The very first seek must
+  // read both paths before freezing the sides of the morph.
+  const scenes = ['Multnomah Falls', 'The Melt Line']
+  await page.evaluate(scenes => new Promise((resolve, reject) => {
+    const request = indexedDB.open('waterfall:pathfinder', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const tx = db.transaction('paths', 'readwrite')
+      for (const [i, scene] of scenes.entries()) {
+        const frame = { t:0, x:i * 3, y:4, z:6, yaw:0, pitch:0, roll:0, fov:55 }
+        tx.objectStore('paths').put([frame, { ...frame, t:10, x:frame.x + 2 }], scene)
+      }
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+      db.close()
+    }
+  }), scenes)
+  await app.evaluate((el, tour) => {
+    el.openTour(tour)
+    el.lab.sim.paused = true
+    el.jumpToCue(0, 6.5)
+  }, { ...tour, cues:scenes.map(scene => ({ ...tour.cues[0], scene })) })
+  await until(el => el.track.active && el.lab.stage.blending)
+  const cameras = await app.evaluate(el =>
+    [el.lab.camera.camera.position.x, el.lab.stage.arriving.camera.camera.position.x])
+  assert.deepEqual(cameras, [1.2, 3])
+  await app.evaluate(el => el.jumpToCue(0, 2))
+  await until(el => el.lab.paths.current?.time === 2)
+  await app.evaluate(el => el.stopTour())
+  await until(el => !el.lab.paths.touring)
+  assert.equal(await app.evaluate(el => el.lab.paths.current.time), 2)
+  await page.keyboard.press('Shift')
+  assert.equal(await app.evaluate(el => el.lab.paths.current.time), 2)
+  console.log('Cold seek, paused Stop and Shift preserve the requested camera')
 }

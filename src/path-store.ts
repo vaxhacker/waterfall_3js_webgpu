@@ -28,7 +28,7 @@ function transaction<T>(mode: IDBTransactionMode, run: (paths: IDBObjectStore) =
 // The timeline only needs the names, even for a tour with hundreds of stops.
 export async function recordedScenes() {
   const keys = await transaction('readonly', paths => paths.getAllKeys())
-  return new Set(keys.filter((key): key is string => typeof key === 'string'))
+  return new Set(keys.filter((key): key is string => typeof key === 'string' && !unreadable.has(key)))
 }
 async function access(scene: string, save?: Track) {
   if (save) {
@@ -45,6 +45,13 @@ async function access(scene: string, save?: Track) {
 // A late read may populate its own slot, but never selects a scene or a camera.
 type Entry = { pending: boolean; path: Track | undefined; ready: Promise<Track | undefined> }
 const recent = new Map<string, Entry>()
+const unreadable = new Set<string>()
+// Looking at other stops in the editor must not evict either live camera.
+let showing: string | undefined, coming: string | undefined
+export function keepPaths(scene?: string, next?: string) {
+  showing = scene
+  coming = next
+}
 export const pathChanges = new EventTarget()
 export function scenePath(scene: string, save?: Track) {
   const old = recent.get(scene)
@@ -53,14 +60,24 @@ export function scenePath(scene: string, save?: Track) {
   const slot: Entry = { pending: !save, path: old?.path, ready }
   recent.delete(scene)
   recent.set(scene, slot)
-  if (recent.size > 8) recent.delete(recent.keys().next().value!)
+  if (recent.size > 8) {
+    for (const key of recent.keys()) if (key !== showing && key !== coming) {
+      recent.delete(key)
+      break
+    }
+  }
   ready.then(path => {
     slot.pending = false
     slot.path = path
-    if (save && recent.get(scene) === slot) pathChanges.dispatchEvent(new Event('change'))
+    if (recent.get(scene) === slot && (unreadable.delete(scene) || save)) pathChanges.dispatchEvent(new Event('change'))
   }, () => {
     slot.pending = false
-    if (recent.get(scene) === slot && old) recent.set(scene, old)
+    if (recent.get(scene) !== slot) return
+    if (old) recent.set(scene, old)
+    else if (!save) {
+      unreadable.add(scene)
+      pathChanges.dispatchEvent(new Event('change'))
+    } else recent.delete(scene)
   })
   return ready
 }

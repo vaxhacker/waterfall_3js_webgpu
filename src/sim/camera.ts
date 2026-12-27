@@ -127,6 +127,7 @@ export class CameraRig {
   reducedMotion = false
   private readonly pending = new Vector3()
   private readonly panMotion = new Vector2()
+  private manualLens: Pick<CameraFrame, 'fov' | 'roll'> | undefined
   /** In a grove, the way around its trunks. */
   private beside: BesideTrunks | undefined
 
@@ -139,6 +140,7 @@ export class CameraRig {
     next.framedDistance = this.framedDistance
     next.viewDistance = this.viewDistance
     next.beside = this.beside
+    next.manualLens = this.manualLens
     if (this.dive.active) Object.assign(next.dive, this.dive)
     for (const key of ['camera', 'target', 'vp', 'inverse', 'reflected', 'pending', 'panMotion'] as const)
       (next[key] as { copy(from: unknown): void }).copy(this[key])
@@ -277,9 +279,10 @@ export class CameraRig {
     if (flight) {
       const { x, y, z, boost } = flight
       const speed = dt * (3 + 6 * boost) * (s.macroRatio ? Math.min(1, this.viewDistance / 12) : 1)
-      this.target.add(new Vector3(x, y, z).multiplyScalar(speed).applyQuaternion(this.camera.quaternion)).clampScalar(-20, 20)
+      const limit = this.manualLens ? 1010 : 20
+      this.target.add(new Vector3(x, y, z).multiplyScalar(speed).applyQuaternion(this.camera.quaternion)).clampScalar(-limit, limit)
     }
-    if (held) return moving || passing || !!flight
+    if (held || this.manualLens) return moving || passing || !!flight || this.auto
     const sway = !this.reducedMotion && (s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
     const diving = s.diveEnabled && this.dive.advance(dt, s, this.reducedMotion)
     return diving || sway || moving || passing || !!flight || this.auto || s.path !== 'Manual'
@@ -291,6 +294,7 @@ export class CameraRig {
   }
 
   reset() {
+    this.manualLens = undefined
     this.dive.reset()
     this.beside = undefined
     this.clock = 0
@@ -304,9 +308,24 @@ export class CameraRig {
     this.auto = false
   }
 
+  /** Hand the projected shot to the orbit controls. Its center of rotation
+   * is four metres down the optical axis, even for a steep or banked shot. */
+  takeOver(eye: CameraFrame) {
+    this.beside = undefined
+    this.pending.setScalar(0)
+    this.panMotion.setScalar(0)
+    this.manualLens = { roll: eye.roll, fov: eye.fov }
+    this.radius = this.viewDistance = 4
+    this.yaw = eye.yaw
+    this.pitch = -eye.pitch
+    this.target.setFromSphericalCoords(-this.radius, Math.PI / 2 - this.pitch, this.yaw)
+      .add(new Vector3(eye.x, eye.y, eye.z))
+  }
+
   rotate(dx: number, dy: number) {
     this.yaw -= dx * 0.005
-    this.pitch = clamp(this.pitch + dy * 0.005, -0.55, 1.54)
+    this.pitch = this.manualLens ? clamp(this.pitch + dy * .005, -Math.PI / 2, Math.PI / 2)
+      : clamp(this.pitch + dy * .005, -.55, 1.54)
   }
 
   zoom(dy: number) {
@@ -315,6 +334,12 @@ export class CameraRig {
 
   pan(dx: number, dy: number) {
     const k = this.viewDistance * 0.0012
+    if (this.manualLens) {
+      this.target.x -= Math.cos(this.yaw) * dx * k
+      this.target.y += dy * k
+      this.target.z += Math.sin(this.yaw) * dx * k
+      return
+    }
     this.target.x = clamp(this.target.x - Math.cos(this.yaw) * dx * k, -10, 10)
     this.target.y = clamp(this.target.y + dy * k, 0, 12)
     this.target.z = clamp(this.target.z + Math.sin(this.yaw) * dx * k, -10, 10)
@@ -352,10 +377,15 @@ export class CameraRig {
     this.picture = s
     this.inspectingMask = false
     camera.aspect = aspect
-    if (eye) {
-      camera.position.set(eye.x, eye.y, eye.z)
-      camera.rotation.set(eye.pitch, eye.yaw, eye.roll, 'YXZ')
-      camera.fov = eye.fov
+    const lens = eye ?? this.manualLens
+    if (lens) {
+      if (eye) camera.position.set(eye.x, eye.y, eye.z)
+      else {
+        this.viewDistance = r
+        camera.position.setFromSphericalCoords(r, Math.PI / 2 - pitch, yaw).add(target)
+      }
+      camera.rotation.set(eye?.pitch ?? -pitch, eye?.yaw ?? yaw, lens.roll, 'YXZ')
+      camera.fov = lens.fov
       if (s?.diveEnabled) this.dive.observe(camera.position, s, elapsed, terrain, sim)
       else if (this.dive.active) this.dive.reset()
       this.project(offset)

@@ -52,8 +52,12 @@ class PathfinderStudio extends LitElement {
   private readonly pointers = new Map<number, HTMLElement>()
   private get flight() { return this.session?.flight }
   private get display() { return this.flight ?? this.pathClock?.current }
+  private displayed: Flight | undefined
   private refresh = () => {
-    if (this.checkVisibility()) this.requestUpdate()
+    // A folded display needs the one update that ends playback. Otherwise
+    // there is no subsequent clock tick to take the sticks back to neutral.
+    if (this.displayed !== this.display || this.checkVisibility()) this.requestUpdate()
+    this.displayed = this.display
   }
   override connectedCallback() {
     super.connectedCallback()

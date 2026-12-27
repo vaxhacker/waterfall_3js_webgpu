@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/sim/pathfinder'
-    export { pathPending, savedPath, scenePath } from './src/path-store'
+    export { keepPaths, pathPending, recordedScenes, savedPath, scenePath } from './src/path-store'
     export { PathClock } from './src/sim/path-clock'
     export { PilotControls } from './src/controls/pilot'
     export { CameraRig } from './src/sim/camera'
@@ -13,7 +13,7 @@ const { outputFiles } = await build({
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { pathPending, savedPath, scenePath, PathClock, CameraRig, Flight, pose, duration, defaults, validTrack, PilotControls } =
+const { keepPaths, pathPending, recordedScenes, savedPath, scenePath, PathClock, CameraRig, Flight, pose, duration, defaults, validTrack, PilotControls } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const start = { t: 0, x: 0, y: 6, z: 10, yaw: 0, pitch: 0, roll: 0, fov: 55 }
@@ -238,6 +238,105 @@ test('a standalone path loops until manual input, then starts afresh on a new vi
   assert.equal(clock.current, undefined)
   clock.update({}, path, .1)
   assert.equal(clock.current.time, 0)
+})
+
+test('two departures in one callback hand off A to B and then B to C, even when a tour starts', () => {
+  const path = x => [{ ...start, x }, { ...start, t:10, x:x + 2 }]
+  const clock = new PathClock(), a = path(0), b = path(3), c = path(6)
+  clock.update({}, a, 0, 2)
+  assert.equal(clock.transition(b, false).x, 3)
+  assert.equal(clock.current.eye.x, .4)
+  clock.arrive({}, b, 0)
+  assert.equal(clock.transition(c, false).x, 6)
+  assert.equal(clock.current.eye.x, 3)
+  clock.arrive({}, c, 0)
+  assert.equal(clock.transition(c, false).x, 6)
+  assert.equal(clock.current.eye.x, 6)
+})
+
+test('stopping a paused tour preserves its position, including a held last frame', () => {
+  const clock = new PathClock(), visit = {}, path = [start, { ...start, t:2 }]
+  for (const time of [.8, 2]) {
+    clock.update(visit, path, 0, time)
+    clock.update(visit, path, 0)
+    assert.equal(clock.current.time, time)
+    clock.update(visit, path, .25)
+    assert.equal(clock.current.time, (time + .25) % 2)
+  }
+})
+
+test('manual control during an arriving fade lasts through its hold and releases on the next visit', () => {
+  const clock = new PathClock(), a = {}, b = {}, path = [start, { ...start, t:2 }]
+  clock.update(a, path, 0, 1)
+  clock.transition(path, true)
+  clock.release(a, true)
+  assert.equal(clock.transition(path, true), undefined)
+  clock.arrive(b, path, 0)
+  clock.update(b, path, 0, 1)
+  assert.equal(clock.current, undefined)
+  clock.update({}, path, 0, 0)
+  assert.equal(clock.current.time, 0)
+})
+
+test('taking over a steep banked eye preserves its optical axis, roll and field of view', () => {
+  const rig = new CameraRig()
+  const eye = { ...start, pitch:1.1, roll:.5, fov:16, x:31, y:4, z:6 }
+  rig.update(1, 45, 0, defaults, undefined, undefined, eye)
+  const position = rig.camera.position.clone()
+  const rotation = rig.camera.quaternion.clone()
+  rig.takeOver(eye)
+  rig.update(1, 45, 0, defaults)
+  assert.ok(rig.camera.position.distanceTo(position) < 1e-9)
+  rig.zoomBy(1)
+  rig.advance(.1, defaults, new Set(), true)
+  rig.update(1, 45, 0, defaults)
+  assert.ok(rig.camera.position.distanceTo(position) < .01)
+  assert.ok(rig.camera.quaternion.angleTo(rotation) < 1e-6)
+  assert.equal(rig.camera.fov, 16)
+  rig.frame(defaults)
+  rig.update(1, 45, 0, defaults)
+  assert.equal(rig.camera.fov, 45)
+})
+
+test('editor browsing retains both live tracks and invalid takes cannot replace a good recording', async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  const path = [start, { ...start, t:2 }]
+  const saved = new Map([['A', path], ['B', path], ['broken', new Array(2)]])
+  const store = {
+    get: key => ({ result:structuredClone(saved.get(key)) }),
+    getAllKeys: () => ({ result:[...saved.keys()] }),
+    put: (value, key) => { saved.set(key, value); return { result:key } },
+  }
+  const db = {
+    close() {},
+    transaction() {
+      const tx = { objectStore: () => store }
+      queueMicrotask(() => tx.oncomplete())
+      return tx
+    },
+  }
+  const indexedDB = { open() {
+    const request = { result:db }
+    queueMicrotask(() => request.onsuccess())
+    return request
+  } }
+  Object.defineProperty(globalThis, 'indexedDB', { configurable:true, value:indexedDB })
+  try {
+    keepPaths('A', 'B')
+    const a = await scenePath('A'), b = await scenePath('B')
+    for (const scene of 'CDEFGHIJKLM') await scenePath(scene)
+    assert.equal(savedPath('A'), a)
+    assert.equal(savedPath('B'), b)
+    await assert.rejects(scenePath('A', Array(2)), /Invalid/)
+    assert.equal(saved.get('A'), path)
+    assert.equal(savedPath('A'), a)
+    await assert.rejects(scenePath('broken'), /Unreadable/)
+    assert.deepEqual(await recordedScenes(), new Set(['A', 'B']))
+  } finally {
+    keepPaths()
+    if (previous) Object.defineProperty(globalThis, 'indexedDB', previous)
+    else delete globalThis.indexedDB
+  }
 })
 
 test('a stalled local read releases the tour and cannot take over when it finally completes', async () => {

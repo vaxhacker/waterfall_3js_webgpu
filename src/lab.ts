@@ -326,6 +326,7 @@ export class Lab {
   onWait = (_waiting: boolean) => {}
   /** Someone chose a scene that the one on screen still plays on for. */
   awaitsChoice = () => false
+  awaitingCamera = () => false
   beforeRender = (_elapsed: number) => {}
   /** A pause keeps the camera where it is as well. Asked before every picture. */
   holdsCamera = () => false
@@ -1418,19 +1419,19 @@ export class Lab {
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private waitingForScene: (() => boolean) | undefined
   /** What the last picture showed, if that was a single scene. */
-  private drawn: { scene: Settings; sim: Simulation; renderer: Renderer } | undefined
+  private drawn: { scene: Settings; sim: Simulation; renderer: Renderer; recorded: boolean } | undefined
   get cameraReady() {
     return !!this.drawn && !this.switching && this.drawn.sim === this.sim
   }
   /** The scene before, which plays on until the next one can be drawn. */
-  private last: { scene: Settings; sim: Simulation; camera: CameraRig; renderer: Renderer; at: number } | undefined
+  private last: { scene: Settings; sim: Simulation; camera: CameraRig; renderer: Renderer; at: number; recorded: boolean } | undefined
   /** The next scene starts in the same water and camera. So copies of both go on
    * for the scene before. In the middle of a morph or a fade the picture stays
    * as it is. */
   private copyLast(): typeof this.last {
     const { drawn, stage: { sim, camera, renderer } } = this
     if (this.last || !drawn || drawn.sim !== sim || drawn.renderer !== renderer) return
-    return { scene: drawn.scene, sim: sim.forkForPhoto(), camera: camera.fork(), renderer, at: this.before }
+    return { scene: drawn.scene, sim: sim.forkForPhoto(), camera: camera.fork(), renderer, at: this.before, recorded: drawn.recorded }
   }
   private keepLast(last: typeof this.last) {
     this.drawn = undefined
@@ -1454,10 +1455,10 @@ export class Lab {
     if (chain.mode && chain.mode !== 'Water') chain.tick(renderSettings(scene, sim, chain), dt)
     const settings = renderSettings(scene, sim, chain)
     chain.syncWater(sim, settings)
-    navigate(camera, dt, settings, this.keys)
+    if (!last.recorded) navigate(camera, dt, settings, this.keys)
     chain.observeArea(settings, sim, camera.camera)
     const steps = advanceLive(sim, dt, scene, settings, chain), live = renderSettings(scene, sim, chain)
-    camera.update(canvas.width / canvas.height, live.fov, 0, live, sim.terrain, sim)
+    if (!last.recorded) camera.update(canvas.width / canvas.height, live.fov, 0, live, sim.terrain, sim)
     Object.assign(stage, { sim, camera })
     // The worker is busy with the next scene. Loose stones that an LFO moves stay as they are.
     last.renderer.keepsLand = true
@@ -1698,7 +1699,8 @@ export class Lab {
     }
     // Preserve the outgoing frame and defer both physics and the cue clock.
     // The next submission still reports the full switch gap in the trace.
-    const waiting = !!this.waitingForScene?.()
+    const cameraPending = !this.scrub && this.awaitingCamera()
+    const waiting = !!this.waitingForScene?.() || cameraPending
     this.reportWait(waiting || this.awaitsChoice(), now)
     if (waiting) {
       this.fit?.suspend()
@@ -1790,7 +1792,7 @@ export class Lab {
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       this.keepLand(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
-      if (this.paths.current && (this.keys.size || this.camera.auto)) this.releasePath()
+      if (this.paths.current && (this.keys.size > Number(this.keys.has('boost')) || this.camera.auto)) this.releasePath()
       const pilot = this.pilot
       const playback = this.paths.current
       const moving = pilot ? pilot.advance(elapsed, this.sim.terrain)
@@ -1862,7 +1864,7 @@ export class Lab {
         }
         const growing = this.paint(output, live, steps, dt)
         const first = !this.drawn && this.stage.single
-        this.drawn = this.stage.single ? { scene, sim: this.sim, renderer } : undefined
+        this.drawn = this.stage.single ? { scene, sim: this.sim, renderer, recorded: !!(pilot || playback) } : undefined
         if (first && this.ready) this.onStats()
         this.readPicture(device, output, live, now)
         if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)

@@ -7,17 +7,35 @@ export class PathClock {
   touring = false
   private visit?: object
   private stopped = false
-  private elapsed = 0
   private exiting = false
   private frozen: Flight | undefined
   private incoming: Flight | undefined
+  private manualArrival = false
   current: Flight | undefined
 
-  release(visit: object) {
+  owns(visit: object) { return this.visit === visit }
+  released(visit: object) { return this.owns(visit) && this.stopped }
+
+  release(visit: object, arriving = false) {
+    if (this.owns(visit) && this.exiting) {
+      // When a fade has already swapped, keep that hand on the camera
+      // as the arrival becomes a normal hold.
+      if (arriving) {
+        this.incoming = undefined
+        this.manualArrival = true
+      } else this.frozen = undefined
+    } else this.clearJoin()
     this.visit = visit
     this.stopped = true
-    this.exiting = false
-    this.current = this.frozen = this.incoming = undefined
+    this.current = undefined
+  }
+  leavePilot(visit: object, flight: Flight) {
+    this.release(visit)
+    this.current = flight
+  }
+  private clearJoin() {
+    this.exiting = this.manualArrival = false
+    this.frozen = this.incoming = undefined
   }
   private sample(track: Track, seconds: number) {
     const flight = this.current?.track === track ? this.current : new Flight({ ...track[0]! }, track)
@@ -29,21 +47,28 @@ export class PathClock {
     return flight
   }
   update(visit: object, track: Track | undefined, dt: number, cueTime?: number) {
-    const changed = this.visit !== visit
+    const changed = !this.owns(visit)
     if (changed) {
       this.stopped = false
       this.visit = visit
-      this.elapsed = 0
     }
-    this.exiting = false
-    this.frozen = this.incoming = undefined
+    this.clearJoin()
     if (this.stopped || !track) {
       this.current = undefined
       return
     }
-    if (!changed && cueTime === undefined && this.current?.track === track)
-      this.elapsed = (this.elapsed + dt) % duration(track)
-    this.current = this.sample(track, cueTime ?? this.elapsed)
+    // Stopping a tour hands the last displayed time to standalone playback.
+    // In particular a paused last frame must not wrap to zero.
+    const previous = !changed && this.current?.track === track ? this.current : undefined
+    this.current = this.sample(track, cueTime ?? (!previous ? 0 :
+      dt > 0 ? (previous.time + dt) % duration(track) : previous.time))
+  }
+  // A completion can immediately feed another transition in the same
+  // callback. Promote the new visit before honoring a queued Next or tour.
+  arrive(visit: object, track: Track | undefined, cueTime?: number) {
+    const manual = this.manualArrival
+    this.update(visit, track, 0, cueTime)
+    if (manual) this.release(visit)
   }
   // A skip moves the tour clock straight to the exit. Keep the frame that
   // was actually shown. Only an explicit seek samples the end of the hold.

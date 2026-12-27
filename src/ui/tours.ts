@@ -281,7 +281,11 @@ export class TourEditor extends LitElement {
       if (name !== this.pathScene) return
       this.seconds = duration(path)
       this.requestUpdate()
-    }).catch(() => {})
+    }).catch(() => {
+      if (name !== this.pathScene) return
+      this.seconds = 0
+      this.requestUpdate()
+    })
   }
   protected override willUpdate(changes: PropertyValues<this>) {
     if (!this.draft) {
