@@ -55,6 +55,9 @@ export class StripTone extends LitElement {
     const set = (v: number) => emit(this, 'tune', { [key]: v })
     const input = (event: Event) => {
       const v = (event.currentTarget as HTMLInputElement).valueAsNumber
+      // This inverts tonePosition on a 0…1000 slider. Near 120 Hz one step is only
+      // about 0.51 Hz. Rounding to whole hertz leaves 956 distinct frequencies
+      // across the 1001 positions.
       const next = log ? Math.round(min * (max/min)**(v/1000)) : Number(v.toFixed(1))
       hand.move(next)
       set(next)

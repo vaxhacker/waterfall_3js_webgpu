@@ -16,6 +16,9 @@ import meterStyles from './styles/gain-reduction.css'
 // Place ticks along the dial and the needle tip on the same elliptical arc.
 const pivot = 84
 function point(db: number, offset = 0) {
+  // The needle travels in log(1 + reduction), so zero is finite. Half the angular
+  // sweep is at ln(1 + d) = ln(37)/2, or d ≈ 5.08 dB. Small reductions get most of
+  // the room on the dial.
   const a = 1.18 * (1 - (2 * Math.log1p(Math.min(36, db))) / Math.log(37))
   return [118 + (96 + offset) * Math.sin(a), pivot - (53 + offset) * Math.cos(a)] as const
 }

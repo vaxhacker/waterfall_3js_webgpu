@@ -18,6 +18,8 @@ const knobs = ['Low', 'Mid', 'Hz', 'High'] as const
 export type ToneKnob = (typeof knobs)[number]
 
 export function tonePosition(name: ToneKnob, value: number) {
+  // The frequency dial gives equal travel to equal ratios. Halfway is √(120 ×
+  // 8000) ≈ 980 Hz, while the gain dials center on 0 dB.
   return name === 'Hz' ? Math.log(value / 120) / Math.log(8000 / 120) : (value + 9) / 18
 }
 
@@ -68,6 +70,9 @@ export function analogFace(model: AnalogModel, low: number, mid: number, hz: num
   const span = Math.log(max/20)
   const frequencies = Array.from({length:201}, (_,i) => 20*Math.exp(span*i/200))
   const curve = toneCurve(analogBands(model,low,mid,hz,high),frequencies,rate)
+  // Each plot takes the next 3 dB division that fits its own peak. In Clean, a +3
+  // dB and a +9 dB bell at 1 kHz can both reach the top of the plot. The vertical
+  // scale changes with the curve.
   const range = Math.max(3, Math.ceil(Math.max(...curve.map(Math.abs))/3)*3)
   const path = curve.map((db,i) => `${70+i*3.94},${(355-78*db/range).toFixed(2)}`).join(' ')
   const values = {Low:low, Mid:mid, Hz:hz, High:high}

@@ -123,6 +123,9 @@ class GrainDisplay extends LitElement {
     const rect = drag.target.getBoundingClientRect()
     if (rect.width) {
       const x = (event.clientX - rect.left) / rect.width
+      // The pointer follows the slice center. Subtract half its width to get the
+      // start, then divide by the distance a start can travel. At span = 1 that
+      // distance vanishes, which is why pointer-down rejects a full slice.
       this.setPosition(100 * (x - drag.span / 2) / (1 - drag.span))
     }
   }
@@ -162,6 +165,9 @@ class GrainDisplay extends LitElement {
     const state = !live ? 'Field recording' : meter ? states[meter.state] : this.running ? 'Waiting' : 'Falls preview'
     const elapsed = meter?.seconds ? `${(ms / 1000).toFixed(2)} s` : ''
     const rate = grainRate(s)
+    // At +12 semitones a 125 ms grain reads 250 ms of history. In a one-second
+    // capture that leaves 750 ms for possible starts. Without scatter, a 25%
+    // playhead covers 187.5 through 437.5 ms.
     const span = live ? Math.min(1, s.audioGrainSize * rate / ms) : 0
     const scatter = s.audioSpread / 200
     const position = s.audioPlayhead / 100

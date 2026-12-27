@@ -29,7 +29,12 @@ export interface UplinkRequest {
 /** Start near the chosen rate and keep the mix in stereo. Browsers read both
  * from the answer, and otherwise open with a blurred picture and mono sound. */
 export function tuneAnswer(sdp: string, bitrate: number) {
+  // The payload number links each fmtp line to its rtpmap. The two lines can be
+  // far apart or appear in either order. An RTX entry may mention the H.264 number
+  // in apt, but has a different payload number of its own.
   const names = new Map([...sdp.matchAll(/^a=rtpmap:(\d+) ([^/\r\n]+)/gm)].map(([, id, name]) => [id, name!.toLowerCase()]))
+  // The sender limit is in bit/s. The H.264 start hint takes 70% of it in kbit/s,
+  // so 5,600,000 becomes 3920. The Opus average rate stays in bit/s.
   const extras: Record<string, string> = {
     h264: `x-google-start-bitrate=${Math.round(bitrate * .7 / 1000)}`,
     opus: 'stereo=1;sprop-stereo=1;maxaveragebitrate=160000',
@@ -44,6 +49,8 @@ function pictureCodecs() {
   const all = RTCRtpSender.getCapabilities('video')?.codecs ?? []
   const h264 = all.filter(codec => codec.mimeType === 'video/H264' && !/packetization-mode=0/.test(codec.sdpFmtpLine ?? ''))
   if (!h264.length) throw new Error('This browser cannot encode H.264, which the stream needs. Try Chrome or Edge.')
+  // A 42 prefix is enough to prefer the Baseline entries. The remaining digits can
+  // differ, so sorting keeps several choices available.
   const baseline = (codec: { sdpFmtpLine?: string }) => +/profile-level-id=42/i.test(codec.sdpFmtpLine ?? '')
   return [...h264.sort((a, b) => baseline(b) - baseline(a)), ...all.filter(codec => codec.mimeType === 'video/rtx')]
 }
@@ -175,6 +182,8 @@ export function lost(peer: RTCPeerConnection, signal: AbortSignal, patience = 50
     }
     const check = () => {
       clearTimeout(limit)
+      // Measure one continuous wait from the latest state change. Two 4 s gaps
+      // separated by recovery never use up a 5 s allowance together.
       if (peer.connectionState === 'failed' || peer.connectionState === 'closed') done()
       else if (peer.connectionState !== 'connected') limit = setTimeout(() => {
         // A busy page may run this timer before the queued recovery event.

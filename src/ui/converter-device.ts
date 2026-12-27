@@ -18,9 +18,16 @@ function response(s: ConverterDesign, host: number) {
   const end = 96 * Math.log10(top / 20)
   let curve = ''
   for (let i = 0; i <= 144; i++) {
+    // 20 Hz to 20 kHz spans three decades in 144 steps. Every 48th step multiplies
+    // frequency by ten. At lower sample rates the plot ends just below Nyquist.
     const hz = 20 * (top / 20) ** (i / 144)
+    // The processor uses tan(π f / sampleRate) for its filter coefficient. Taking
+    // the ratio in that same space puts x = 1 at the corner even near Nyquist.
     const x = Math.tan(Math.PI * hz / host) / warp
     const width = x / s.audioConverterResonance
+    // The common denominator has real part 1 − x² and imaginary part x/Q. At x = 1
+    // it has magnitude 1/Q. With Q = 4, both low and high pass reach 4× (+12.04
+    // dB) there. Band pass gives unity and the notch gives zero.
     const denominator = Math.hypot(1 - x*x, width)
     const numerator = mode === 1 ? 1 : mode === 2 ? x*x : mode === 3 ? width : Math.abs(1 - x*x)
     const db = mode ? 20 * Math.log10(numerator / denominator) : 0

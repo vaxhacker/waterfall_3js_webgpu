@@ -115,6 +115,9 @@ export class MusicAudition {
       const headroom = down ? position : 1 - position
       // The amount editor works in hundredths. Keep the exact authored
       // percentage available when reconstructing an edited tour cue.
+      // At full depth a dial at 79% has 21% left above it. The cap is .94 × .21 ≈
+      // .20. At 80% the preferred direction flips and the cap becomes .94 × .80 ≈
+      // .75 down. Rounding comes after reserving 6% of that remaining travel.
       const amount = Math.min(suggestions[key]!, (headroom * 0.94) / depth)
       suggestions[key] = (down ? -1 : 1) * Math.round(100 * amount) / 100
       // A user can detach a route and leave its last range for later. A new

@@ -5,6 +5,10 @@ import { diodePair, warmStage } from './audiowarmer-color'
 import { warmKernel } from './audiowarmer-kernel'
 import { stripProcessor } from './strip-worklet'
 
+// Doubling the rate puts an image of a tone at the old sample rate minus its
+// frequency. With a unit 20 kHz sine going from 48 to 96 kHz, the 28 kHz image
+// measured −87 dB with eight weights and −28 dB with four. On the 96 to 192 kHz
+// step that image is at 76 kHz, where four weights gave −114 dB.
 /** From the rate of the sound to twice that, close to the edge of hearing. */
 const narrow = halfBandWeights(8, .025)
 /** From there up, where there is more room. */
