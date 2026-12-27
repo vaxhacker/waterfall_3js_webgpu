@@ -154,6 +154,10 @@ output {
 }
 .toggle { min-height: 36px; border-block: 1px solid #b2c6c84a; border-radius: 0; font-size: 12px; font-weight: 600; }
 .toggle.with-switch[aria-pressed="true"] { color: var(--aqua); }
+@container (width >= 616px) {
+  main { gap: 6px; }
+  suno-sky { max-width: 246px; }
+}
 @container (width < 810px) {
   .desk { grid-template-columns: minmax(0,1fr) minmax(0,1.23fr) minmax(0,1fr); }
   article { --knob: 49px; --gap: 9px; --value-size: 11px; }
