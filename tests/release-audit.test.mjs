@@ -97,7 +97,6 @@ const { outputFiles } = await build({
       export { CascadeLab } from './src/main'
       export { landscapes } from './src/gpu/cache'
       export { findTour, TourEditor } from './src/ui/tours'
-      export { TourIntro } from './src/ui/tour-intro'
       export { TourLibrary } from './src/ui/tour-library'
       export { tours as library } from './src/sim/tours'
       export { SceneStudio } from './src/ui/studio'
@@ -150,7 +149,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone, HistoryStore, difference, SideChain } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone, HistoryStore, difference, SideChain } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -1821,7 +1820,6 @@ test('choosing the title or follow action that is there already is no step', () 
   const steps = () => [editor.past.length, editor.future.length, editor.draft === editor.source, !!editor.gesture]
   const before = steps()
   assert.equal(before[1], 1, 'there is a step to redo')
-  editor.introduce({ detail: null })
   editor.follow({ loop: first.loop, after: undefined })
   assert.deepEqual(steps(), before)
   editor.replace(first, true)
@@ -1845,21 +1843,21 @@ test('choosing the title or follow action that is there already is no step', () 
 })
 
 test('a new tour does not take the look of the title before it', () => {
-  const fields = new TourIntro(), sent = []
-  fields.dispatchEvent = ({ detail }) => sent.push(detail)
-  const open = (tour) => {
-    const before = fields.tour
-    fields.tour = tour
-    fields.willUpdate(new Map([['tour', before]]))
-  }
+  const editor = new TourEditor()
   const large = m.withIntro(short, { text: 'Large', style: 'motel', place: 'Top', size: 'Large', hold: 4 })
-  open(large)
-  open(m.withIntro(large, undefined))
-  open({ ...fields.tour, name: 'Renamed' })
-  fields.change({ text: 'Again' })
-  open(structuredClone(m.withIntro(long, undefined)))
-  fields.change({ text: 'New' })
-  assert.deepEqual(sent, [{ ...large.intro, text: 'Again' }, { ...m.plainLook, text: 'New' }])
+  const update = (tour) => {
+    const before = editor.draft
+    editor.draft = tour
+    editor.willUpdate(new Map([['draft', before]]))
+  }
+  update(large)
+  update(m.withIntro(large, undefined))
+  update({ ...editor.draft, name: 'Renamed' })
+  editor.toggleLeadIn()
+  assert.deepEqual(editor.draft.intro, { ...large.intro, text: 'Renamed' })
+  update(structuredClone(m.withIntro(long, undefined)))
+  editor.toggleLeadIn()
+  assert.deepEqual(editor.draft.intro, { ...m.plainLook, text: long.name })
 })
 
 test('a built-in tour saved under its own name keeps one follow action for both', (t) => {

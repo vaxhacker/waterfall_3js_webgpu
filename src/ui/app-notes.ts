@@ -266,7 +266,7 @@ export const appNotes = {
     'The dial has one extra station after midnight.'),
 
   timeline: note(['video', 'tour', 'motion'],
-    'Arrange scenes, shape transitions and add optional lead-in text at the start of a tour.',
+    'Arrange scenes, shape transitions and show the tour name as optional lead-in text.',
     'A strip of tape marks the route from the headwaters to the sea.'),
   bash: note(['video', 'glitch', 'retro'],
     'Bend the video signal with glitches, color splits and image offsets.',

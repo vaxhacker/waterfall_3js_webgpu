@@ -340,16 +340,16 @@ Drag the right edge of a clip to trim it and drag the grip to reorder. The solid
 
 ### Open a tour with a title
 
-A tour can show a title once, when its first scene has arrived. Later stops and a new lap show none. No built-in tour has one, so nothing appears until you write it.
+In **Tours**, choose a tour and select **Edit tour**. The **Lead-in** button beside the tour name shows that name once when the first scene arrives. It starts off for built-in tours. Later stops and new laps skip the title.
 
 | To | Do this in the Tour Editor |
 | --- | --- |
-| Set the title | Type in the empty **Intro text** field or switch **Lead-in** on to start with the tour name |
-| Skip the title | Switch **Lead-in** off. The words and style stay in the tour, including shared copies. Clear the field to remove them |
+| Set the title | Turn **Lead-in** on. Edit the tour name to change the title |
+| Skip the title | Turn **Lead-in** off. The saved tour and links will omit the title |
 | Change the look | Open **Style** and pick one of eight. Point at one to see it arrive |
 | Move it | **Position**. Every style has a place it was designed for |
 | Change how large it is, or how long it stays | **Size** and **Time** |
-| See it over the scene | **Show now**. The windows step aside until it is gone, or until you press anywhere or **Escape** |
+| See it over the scene | Open **Style** and choose **Show now**. The windows step aside until it is gone, or until you press anywhere or **Escape** |
 
 | Style | Looks like |
 | --- | --- |
@@ -363,11 +363,11 @@ A tour can show a title once, when its first scene has arrived. Later stops and 
 | Trailhead | A wooden sign with the text cut into it. At the top it hangs on chains |
 
 - The title belongs to the tour. It is in your saved copy, in links, files, gists and packs.
-- To give a built-in tour a title, choose **Edit tour**, write it and **Save**. The built-in one stays in the list, without a title.
+- To give a built-in tour a title, choose **Edit tour**, turn on **Lead-in** and **Save**. The built-in one stays in the list, without a title.
 - [ON AIR](TWITCH.md) shows it to your viewers, with **Scene only** and with **With the UI**. Photos, videos and replays have none.
 - With the toolbars visible, titles keep clear of them. If your system asks for less motion, titles only fade.
 
-In a tour file, `intro` holds the title. Switching it off moves the same details to `mutedIntro`. Only the text is required.
+The editor writes the tour name and style to `intro` so earlier players can display the title. Existing files with their own title text still play as saved.
 
 ```json
 "intro": { "text": "From Dusk to Dark", "style": "film", "place": "Bottom", "size": "Medium", "hold": 8 }

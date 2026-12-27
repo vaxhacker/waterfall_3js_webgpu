@@ -21,7 +21,7 @@ import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
 import { readVideoTransition } from './switcher'
 import { minHold, transitions, type SlideOptions, type Transition } from './slides'
-import { readIntro, type Intro } from './tour-intro'
+import { readIntro, tourTitle, type Intro } from './tour-intro'
 
 export interface Cue extends SlideOptions {
   scene: string
@@ -36,11 +36,8 @@ export interface Tour {
   /** A random tour follows, and another after that. `loop` is off then, so a
    * version that does not know this opens the tour and rests at its end. */
   after?: AfterTour | undefined
-  /** Its title, if someone wrote one. The built-in tours have none, by the
-   * owner's wish. Versions that do not know this open the tour without one. */
+  /** Optional opening title. Built-in tours have none. */
   intro?: Intro | undefined
-  /** Keep a switched-off title out of playback, including in older players. */
-  mutedIntro?: Intro | undefined
   /** Picture fades over the first and last holds. Audio and exit timing stay unchanged. */
   fadeIn?: number
   fadeOut?: number
@@ -61,8 +58,10 @@ export type FollowAction = (typeof followActions)[number]
 export const followAction = ({ loop, after }: Follow): FollowAction =>
   after ? 'Random' : loop ? 'Loop' : 'Stop'
 export const withFollow = ({ after: old, ...tour }: Tour, { loop, after }: Follow): Tour => ({ ...tour, loop, ...(after && { after }) })
-export function withIntro({ intro: old, mutedIntro: mutedOld, cues, ...tour }: Tour, intro: Intro | undefined, muted = false): Tour {
-  return { ...tour, ...(intro && (muted ? { mutedIntro: intro } : { intro })), cues }
+export const withIntro = ({ intro: old, cues, ...tour }: Tour, intro: Intro | undefined): Tour => ({ ...tour, ...(intro && { intro }), cues })
+/** Keep the opening title in step with the name, including during a draft rename. */
+export function renameTour(tour: Tour, name: string): Tour {
+  return tour.intro ? { ...tour, name, intro: tourTitle(name, tour.intro) } : { ...tour, name }
 }
 /** A tour as it is saved or sent. */
 export const plainTour = ({ shared, ...tour }: Tour): Tour => tour
@@ -945,20 +944,14 @@ function validateTour(data: unknown, compact = false): Tour {
     }
     return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch, c.scene), false) : stop
   })
-  return { name: data.name.trim(), ...readFollow(data), ...readFades(data), ...readTitle(data), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
-}
-
-function readTitle(data: object) {
-  const intro = 'intro' in data && readIntro(data.intro)
-  if (intro) return { intro }
-  const mutedIntro = 'mutedIntro' in data && readIntro(data.mutedIntro)
-  return mutedIntro ? { mutedIntro } : {}
+  const intro = 'intro' in data ? readIntro(data.intro) : undefined
+  return { name: data.name.trim(), ...readFollow(data), ...readFades(data), ...(intro && { intro }), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
 }
 // Compare the normalized player form. The authoring objects and a
 // round-tripped copy can have different property insertion order.
 export function sameTour(a: Tour, b: Tour) {
   if (a === b) return true
-  const frame = (tour: Tour) => JSON.stringify([readFollow(tour), readTitle(tour), readFades(tour)])
+  const frame = (tour: Tour) => JSON.stringify([readFollow(tour), readIntro(tour.intro), readFades(tour)])
   if (a.name !== b.name || a.cues.length !== b.cues.length || frame(a) !== frame(b)) return false
   if (a.cues === b.cues && !!a.openMacros === !!b.openMacros) return true
   if (!!a.openMacros !== !!b.openMacros) return false
@@ -972,7 +965,7 @@ export function sameTour(a: Tour, b: Tour) {
 }
 
 /** The same tour, whatever its title and follow action. */
-export const sameStops = (a: Tour, b: Tour) => sameTour(withIntro(withFollow(a, b), undefined), withIntro(b, undefined))
+export const sameStops = (a: Tour, b: Tour) => sameTour(withIntro(withFollow(a, b), b.intro), b)
 
 // Taking a stop apart would build all of its settings.
 const withoutSettings = (stop: Cue) =>
@@ -1056,8 +1049,12 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
   // Tours match when their names and their stops do. Reading a tour in full is
   // slow, so do it once each, and only when its name is on both sides.
   const numbers = new Map<string, number>()
+  // Compare a title derived from the name without a possible copy number.
+  // Older, separately authored titles still distinguish different tours.
+  const followsName = ({ name, intro }: Tour) => intro && intro.text === tourTitle(name).text
   const contents = (tour: Tour) => {
-    const text = JSON.stringify({ ...tourEntry(readTourEntry(tourEntry(tour))), name: '' })
+    const clean = readTourEntry(tourEntry(tour))
+    const text = JSON.stringify({ ...tourEntry(followsName(clean) ? renameTour(clean, '') : clean), name: '' })
     const number = numbers.get(text) ?? numbers.size
     numbers.set(text, number)
     return number
@@ -1080,7 +1077,7 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
     if (copy) continue
     taken.add(name)
     learn(name, number)
-    added.push(name === tour.name ? tour : { ...tour, name })
+    added.push(name === tour.name ? tour : followsName(tour) ? renameTour(tour, name) : { ...tour, name })
   }
   return { added, text: JSON.stringify([...added.map(tourEntry), ...entries]) }
 }

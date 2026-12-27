@@ -19,7 +19,7 @@ import type { Switcher, VideoTransition } from '../sim/switcher'
 import './shot-controls'
 import './tour-intro'
 import type { ShotMove } from '../sim/shot'
-import type { Intro } from '../sim/tour-intro'
+import { plainLook, tourTitle, type Intro } from '../sim/tour-intro'
 import type { TourPosition } from '../sim/tour-scrub'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { skipUnused } from '../sim/config'
@@ -34,6 +34,7 @@ import {
   parseTour,
   plainTour,
   readTourEntry,
+  renameTour,
   sameStops,
   sameTour,
   tourEntry,
@@ -273,7 +274,11 @@ export class TourEditor extends LitElement {
       }
       if (!this.preview) this.restoreDraft()
     }
-    if (!this.timing || changes.has('draft')) this.timing = tourTiming(this.draft)
+    if (!this.timing || changes.has('draft')) {
+      this.timing = tourTiming(this.draft)
+      if (this.draft.intro) this.titleLook = this.draft.intro
+      else if (changes.get('draft')?.cues !== this.draft.cues) this.titleLook = plainLook
+    }
     const current = this.interval
     this.offset = limit(this.offset, 0, current.end - current.start)
     if (changes.has('player') || changes.has('touring')) {
@@ -446,15 +451,15 @@ export class TourEditor extends LitElement {
     // The one that is set already is no edit.
     if (!sameTour(tour, this.draft)) this.revise(tour)
   }
-  private introduce({ type, detail }: CustomEvent<Intro | null>) {
-    const toggle = type === 'intro-toggle'
-    const muted = toggle ? !!this.draft.intro : !!this.draft.mutedIntro
-    const tour = withIntro(this.draft, detail ?? undefined, muted)
-    if (sameTour(tour, this.draft)) return
-    // Typing is one step until the field is left, as for the name.
-    const title = this.draft.intro ?? this.draft.mutedIntro
-    if (!toggle && detail?.text !== title?.text) this.begin()
-    this.revise(tour)
+  // Retain the chosen style while toggling this draft. Off saves no lead-in.
+  private titleLook = plainLook
+  private toggleLeadIn() {
+    const { draft } = this
+    this.revise(withIntro(draft, draft.intro ? undefined : tourTitle(draft.name, this.titleLook)))
+  }
+  private introduce({ detail }: CustomEvent<Intro>) {
+    const tour = withIntro(this.draft, detail)
+    if (!sameTour(tour, this.draft)) this.revise(tour)
   }
   private replace(tour: Tour, opened = false) {
     this.finish()
@@ -892,11 +897,17 @@ export class TourEditor extends LitElement {
       @pointerup=${() => this.release()} @pointercancel=${() => this.release(true)}
       @focusout=${() => this.release()}>
       <header>
-        <input type="text" class="name" aria-label="Tour name" .value=${draft.name}
-          @input=${(e: Event) => {
-            this.begin()
-            this.updateDraft({ name: (e.currentTarget as HTMLInputElement).value })
-          }}/>
+        <div class="tour-title">
+          <input type="text" class="name" aria-label="Tour name" .value=${draft.name}
+            @input=${(e: Event) => {
+              this.begin()
+              this.revise(renameTour(draft, (e.currentTarget as HTMLInputElement).value))
+            }}/>
+          <button type="button" class="lead-in" aria-label="Lead-in" aria-pressed=${!!draft.intro}
+            data-tip="Show the tour name once when the tour starts." @click=${this.toggleLeadIn}>
+            Lead-in <span class="lead-in-state" aria-hidden="true">${draft.intro ? 'On' : 'Off'}</span>
+          </button>
+        </div>
         <div class="file">
           <button @click=${() => this.replace({ name:newName(), loop:true, cues:[{...this.currentScene(),keepVolume:true}] })}>New</button>
           <button @click=${() => this.run('save')} data-tip="Save by name in this browser. Replaces a saved tour of the same name.">Save</button>
@@ -919,8 +930,7 @@ export class TourEditor extends LitElement {
         </label>
       </div>
       <div class="ends">
-        <tour-intro .tour=${draft} @intro-change=${this.introduce} @intro-toggle=${this.introduce}
-          @intro-typed=${() => this.finish()}></tour-intro>
+        ${draft.intro ? html`<tour-intro .intro=${draft.intro} @intro-change=${this.introduce}></tour-intro>` : nothing}
         <follow-action class=${draft.after ? 'long' : ''} .tour=${draft} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}></follow-action>
       </div>
       ${cache(this.json === null ? html`

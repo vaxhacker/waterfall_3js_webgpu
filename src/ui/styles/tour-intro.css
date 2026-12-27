@@ -1,14 +1,10 @@
 :host {
   container: intro / inline-size;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
+  display: block;
   min-width: 0;
   font-size: var(--ui-label);
 }
-.text { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
-input, select {
+select {
   width: 100%;
   min-width: 0;
   min-height: 34px;
@@ -21,7 +17,6 @@ input, select {
   border-radius: var(--ui-radius);
   box-shadow: var(--sunken, none);
 }
-input::placeholder { color: inherit; opacity: .6; }
 option { color: var(--desk-field-ink, #f3fbfc); background: var(--desk-field-bg, #102227); }
 button {
   gap: 6px;
@@ -33,25 +28,10 @@ button {
   background: var(--desk-control, #ffffff12);
   box-shadow: var(--raised, none);
 }
-[role=switch] { flex: none; padding-inline: 8px; }
-[role=switch] span {
-  width: 3.2em;
-  padding-block: 3px;
-  box-shadow: var(--sunken, none);
-  background: #24313e;
-  color: #e1e8ec;
-  text-transform: uppercase;
-  font: bold 11px/1.2 var(--code, monospace);
-}
-[aria-checked=true] span {
-  background: var(--aqua);
-  color: var(--ui-on-accent);
-}
 @media (hover: hover) {
   button:enabled:hover { color: white; background: var(--selection, #ffffff24); }
 }
 summary { color: var(--aqua); cursor: pointer; padding: 6px 0; }
-details[open] { flex-basis: 100%; }
 .looks { display: grid; gap: 10px; padding-top: 8px; }
 choice-list {
   --choice-columns: 8;
@@ -66,23 +46,15 @@ choice-list {
 .fields { display: flex; gap: 8px 16px; }
 .fields label { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
 @media (pointer: coarse) {
-  input, select, button, summary { min-height: 40px; }
-  /* A phone zooms in on a field with smaller letters. */
-  input { font-size: 16px; }
+  select, button, summary { min-height: 40px; }
   summary { box-sizing: border-box; padding-block: 11px; }
 }
 @container intro (width < 940px) {
   choice-list { --choice-columns: 4; }
 }
 @container intro (width < 540px) {
-  .text { flex-basis: 100%; }
-  details:not([open]) { margin-left: auto; }
   choice-list { --choice-columns: 2; }
   .fields { flex-wrap: wrap; }
   .fields label { flex-direction: column; align-items: stretch; gap: 3px; }
   .fields label:first-child { flex-basis: 100%; }
-}
-@container intro (width < 335px) {
-  .preview { padding-inline: 6px; }
-  .preview svg { display: none; }
 }

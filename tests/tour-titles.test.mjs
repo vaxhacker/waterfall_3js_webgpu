@@ -7,7 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/tour-intro'
-      export { addTours, compactTour, parseTour, readTourEntry, sameStops, sameTour, saveFollow, saveTour, tourEntry, TourPlayer, tours, tourShelf, withFollow, withIntro } from './src/sim/tours'
+      export { addTours, compactTour, parseTour, readTourEntry, renameTour, sameStops, sameTour, saveFollow, saveTour, tourEntry, TourPlayer, tours, tourShelf, withFollow, withIntro } from './src/sim/tours'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { readTour, tourURL } from './src/sim/share'
       export { presets } from './src/sim/settings'
@@ -48,10 +48,9 @@ test('a title is saved with its tour and travels in links, files and packs', asy
     'added pack': tour => m.tourShelf(m.addTours(null, [tour]).text).tours[0],
   }
   const [builtIn] = m.tours, copy = { ...m.withIntro(builtIn, intro), name: 'My copy' }
-  for (const [way, there] of Object.entries(ways)) for (const tour of [titled, copy, m.withIntro(copy, intro, true), m.withIntro(copy, { ...intro, text: 'Mine' }), { ...titled, loop: false, after: {} }]) {
+  for (const [way, there] of Object.entries(ways)) for (const tour of [titled, copy, m.withIntro(copy, { ...intro, text: 'Mine' }), { ...titled, loop: false, after: {} }]) {
     const read = await there(tour)
     assert.deepEqual(read.intro, tour.intro, way)
-    assert.deepEqual(read.mutedIntro, tour.mutedIntro, way)
     assert.ok(m.sameTour(read, tour), way)
   }
   // A built-in tour keeps its short link, and one with a title gets a full one.
@@ -60,19 +59,19 @@ test('a title is saved with its tour and travels in links, files and packs', asy
   assert.deepEqual((await byLink(m.withIntro(builtIn, intro))).intro, intro)
 })
 
-test('a switched-off lead-in keeps its style out of the field older players show', async () => {
-  const off = m.withIntro(titled, intro, true)
-  assert.equal('intro' in off, false)
-  assert.ok(!m.sameTour(off, titled) && !m.sameTour(off, plain))
-  assert.ok(m.sameStops(off, plain) && m.sameStops(titled, off))
-  assert.deepEqual(m.withIntro(off, off.mutedIntro), titled)
-  assert.deepEqual(m.withIntro(off, undefined), plain)
-  assert.deepEqual(m.readTourEntry({ ...off, mutedIntro: { text: '  ' } }), plain)
-  assert.deepEqual(m.readTourEntry({ ...off, intro }), titled, 'only one title, even in an edited file')
-  const copy = m.withIntro(m.tours[0], intro, true)
-  const linked = await byLink(copy)
-  assert.equal('intro' in linked, false)
-  assert.deepEqual(linked.mutedIntro, intro, 'a saved edit survives a built-in name')
+test('the lead-in follows the tour name in files, shared links and numbered copies', async () => {
+  const on = m.withIntro(plain, m.tourTitle(plain.name, intro))
+  const renamed = m.renameTour(on, 'After  rain')
+  assert.deepEqual(renamed.intro, { ...intro, text: 'After rain' })
+  assert.deepEqual((await byLink(renamed)).intro, renamed.intro)
+  assert.deepEqual(m.parseTour(JSON.stringify(renamed)), renamed)
+  assert.equal(m.renameTour(plain, 'Untitled').intro, undefined)
+  assert.equal(m.renameTour(on, 'a'.repeat(100)).intro.text.length, m.maxIntro)
+  const { added, text } = m.addTours(m.saveTour(null, plain), [on])
+  assert.equal(added[0].name, 'Night bus home (2)')
+  assert.equal(added[0].intro.text, added[0].name)
+  assert.deepEqual(m.addTours(text, [on]).added, [])
+  assert.equal(m.addTours(text, [titled]).added[0].intro.text, intro.text, 'preserve older custom titles')
 })
 
 test('another title makes an edited tour, but still the same one in the list', () => {
