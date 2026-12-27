@@ -240,6 +240,9 @@ test('wild rolls every kind of surge, and a scene without surges rolls none', ()
     else for (const key of shape) assert.equal(s[key], defaults[key], key)
   }
   assert.equal(kinds.size, 7)
-  const { settings: calm } = randomScene(preset(0), { ...shuffleDefaults, wild: false, seed: 'calm' })
-  for (const key of shape) assert.equal(calm[key], defaults[key], key)
+  // A seed can pick a different scene after a gallery edit. Remix a known quiet waterfall.
+  const quiet = { ...defaults, realHeight: 30, realSurges: 0, surgeWidth: 1.7 }
+  const { settings: calm } = randomScene(quiet, { ...shuffleDefaults, remix: true, currentIndex: 0, seed: 'calm' })
+  assert.equal(calm.realSurges, 0)
+  for (const key of shape) assert.equal(calm[key], quiet[key], key)
 })
