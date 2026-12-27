@@ -41,8 +41,7 @@ test('replay follows each frame including holds, bank and lens despite sticks an
   const rig = new CameraRig()
   rig.frame(defaults)
   const before = rig.target.clone()
-  rig.update(1, 80, 0, defaults)
-  f.project(rig)
+  rig.update(1, 80, 0, defaults, undefined, undefined, f.eye)
   assert.equal(rig.camera.fov, frames.at(-1).fov)
   assert.equal(rig.camera.position.z, frames.at(-1).z)
   assert.deepEqual(before, rig.target)
@@ -90,6 +89,52 @@ test('one completed path survives empty starts and is replaced on stop', () => {
   f.play()
   f.record()
   assert.ok(!f.take)
+})
+
+test('a bad take cannot replace the last good recording and sparse data is rejected', () => {
+  const good = [start, { ...start, t: 1 }]
+  const f = new Flight({ ...start }, good)
+  f.record()
+  f.sticks = [0, 0, NaN, 0, 0]
+  f.advance(.1)
+  f.stop()
+  assert.ok(f.rejected)
+  assert.equal(f.track, good)
+  assert.ok(!validTrack(Array(2)))
+  assert.ok(!validTrack([{ ...start, sticks: Array(5) }, good[1]]))
+})
+
+test('looking around leaves an outlying preset in place and immersion follows the flown eye', () => {
+  const initial = { ...start, roll: Math.PI, z: 33, pitch: 1.55, fov: 150, y: -1 }
+  const f = new Flight({ ...initial })
+  f.input.turn = .1
+  f.advance(.1, { at: () => 5 })
+  assert.deepEqual({ ...f.eye, yaw: 0 }, initial)
+  const rig = new CameraRig()
+  const settings = { ...defaults, diveEnabled: true }
+  const draw = () => rig.update(1, 55, 0, settings, undefined, { time: 0, poolLevel: () => 0 }, f.eye, .1)
+  draw()
+  assert.equal(rig.dive.immersion, 1)
+  f.input.lift = 1
+  for (let i = 0; i < 10; i++) f.advance(.1)
+  draw()
+  assert.equal(rig.dive.immersion, 0)
+  assert.equal(rig.dive.depth, -f.eye.y)
+  assert.equal(rig.camera.fov, 150)
+})
+
+test('precision keeps Record in the pilot and switching to controls fires once per key press', () => {
+  const pad = new PilotControls()
+  const fired = []
+  const fire = action => {
+    fired.push(action)
+    if (action === 'Controls') pad.clear()
+  }
+  pad.press({ key:'R', code:'KeyR', shiftKey:true }, fire)
+  pad.device.release({key:'r', code:'KeyR'})
+  pad.press({ key:'c', code:'KeyC' }, fire)
+  pad.read(.05, [], .1, fire)
+  assert.deepEqual(fired, ['Record', 'Controls'])
 })
 
 test('angle seam takes the short path and recording stops after five minutes', () => {

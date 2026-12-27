@@ -154,7 +154,7 @@ export class AppHost {
       .readSails=${frame && id === 'wrlds' ? lab.readSails : undefined}
       .renderer=${frame && id === 'encascada' && lab.ready && !frame.away && !frame.reviewing ? lab.preview : undefined}
       .noHdr=${listener && !lab.hdrAvailable ? lab.hdrMessage : undefined}
-      .rig=${rig ? lab.camera : undefined} .terrain=${frame && id === 'flood' ? sim.terrain : undefined}
+      .rig=${rig ? lab.camera : undefined} .terrain=${frame && (id === 'flood' || needs?.includes('terrain')) ? sim.terrain : undefined}
       .black=${frame && id === 'videofx' && lab.programFade.black}
       .broadcast=${id === 'onair' ? frame?.broadcast : undefined}
       .loupe=${id === 'loupe' ? inputs.loupe : undefined}

@@ -273,6 +273,7 @@ export class InstrumentView extends AudioPanel {
   }
   private defined({ element, needs }: AppDefinition) {
     const all: Record<AppNeed, unknown> = {
+      terrain: this.terrain,
       live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
       readTerrain: this.readTerrain, readWasteTurn: this.readWasteTurn, rig: this.rig, scene: this.owner, origin: this.origin, sceneName: this.sceneName, watchVideo: this.watchVideo,
       black: this.black,

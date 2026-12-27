@@ -4,6 +4,7 @@ import { airSource } from './optics'
 import { railDistance } from './close-focus'
 import { redwoodsGrow } from './redwoods'
 import type { Terrain } from './terrain'
+import type { Frame as CameraFrame } from './pathfinder'
 import { BesideTrunks } from './trunks'
 import type { Simulation } from './dynamics'
 import { DiveTrack } from './dive'
@@ -344,12 +345,22 @@ export class CameraRig {
     }
   }
 
-  update(aspect: number, fov: number, offset: number, s?: Settings, terrain?: Terrain, sim?: Simulation) {
+  update(aspect: number, fov: number, offset: number, s?: Settings, terrain?: Terrain, sim?: Simulation,
+    eye?: CameraFrame, elapsed = 0) {
     const { camera, target, radius: r, yaw, pitch } = this
     this.basin = s?.basin ?? 24
     this.picture = s
     this.inspectingMask = false
     camera.aspect = aspect
+    if (eye) {
+      camera.position.set(eye.x, eye.y, eye.z)
+      camera.rotation.set(eye.pitch, eye.yaw, eye.roll, 'YXZ')
+      camera.fov = eye.fov
+      if (s?.diveEnabled) this.dive.observe(camera.position, s, elapsed, terrain, sim)
+      else if (this.dive.active) this.dive.reset()
+      this.project(offset)
+      return
+    }
     camera.fov = s && (s.lensMm || s.macroRatio || activeProfile(s) !== 'Original') ? angleOfView(s) : fov
     this.viewDistance = s?.macroRatio ? railDistance(s, focalLength(s), r, r / this.framedDistance) : r
     const { turn, push, rise } = this.along(s)
@@ -395,6 +406,11 @@ export class CameraRig {
         Math.PI) /
         180,
     )
+    this.project(offset)
+  }
+
+  private project(offset: number) {
+    const { camera } = this
     camera.updateMatrixWorld()
     camera.updateProjectionMatrix()
     camera.projectionMatrix.elements[8] = offset

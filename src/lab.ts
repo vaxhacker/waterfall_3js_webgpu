@@ -1413,6 +1413,9 @@ export class Lab {
   private waitingForScene: (() => boolean) | undefined
   /** What the last picture showed, if that was a single scene. */
   private drawn: { scene: Settings; sim: Simulation; renderer: Renderer } | undefined
+  get cameraReady() {
+    return !!this.drawn && !this.switching && this.drawn.sim === this.sim
+  }
   /** The scene before, which plays on until the next one can be drawn. */
   private last: { scene: Settings; sim: Simulation; camera: CameraRig; renderer: Renderer; at: number } | undefined
   /** The next scene starts in the same water and camera. So copies of both go on
@@ -1822,8 +1825,7 @@ export class Lab {
         const live = renderSettings(scene, this.sim, this.chain)
         // The LFO may have got there in these steps.
         this.keepLand(live)
-        this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim)
-        pilot?.project(this.camera)
+        this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim, pilot?.eye, elapsed)
         // Sensor levels and triggers now include every completed weather
         // step. Deliver the same routed sample that this frame displays.
         if (this.audio.enabled && (live.weather !== 'Clear' || weatherActive(live, this.sim.airMotion))) {
@@ -1850,7 +1852,9 @@ export class Lab {
             : measure
         }
         const growing = this.paint(output, live, steps, dt)
+        const first = !this.drawn && this.stage.single
         this.drawn = this.stage.single ? { scene, sim: this.sim, renderer } : undefined
+        if (first && this.ready) this.onStats()
         this.readPicture(device, output, live, now)
         if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)
         if (this.videoMonitors.size && !this.obscured()) {
@@ -2045,7 +2049,7 @@ export class Lab {
     this.pointers.get(e.pointerId)!.set(e.clientX, e.clientY, 0)
     if (this.pointers.size >= 2) {
       const dist = this.distance()
-      this.view.zoom((this.pinch - dist) * 3)
+      if (!this.pilot) this.view.zoom((this.pinch - dist) * 3)
       this.pinch = dist
     } else if (this.drag) {
       const drag = this.drag
@@ -2054,8 +2058,10 @@ export class Lab {
       if (drag.action === 'Orbit' || drag.action === 'pan') {
         const dx = e.clientX - drag.x,
           dy = e.clientY - drag.y
-        if (drag.action === 'Orbit') this.view.orbitBy(dx, dy)
-        else this.view.panBy(dx, dy)
+        if (!this.pilot) {
+          if (drag.action === 'Orbit') this.view.orbitBy(dx, dy)
+          else this.view.panBy(dx, dy)
+        }
         drag.x = e.clientX
         drag.y = e.clientY
       }
@@ -2139,6 +2145,7 @@ export class Lab {
   }
   wheel = (e: WheelEvent) => {
     e.preventDefault()
+    if (this.pilot) return
     // A trackpad pinch arrives as Ctrl and small wheel steps. Follow the
     // fingers, but never by more than one notch of a wheel at a time.
     const pinch = e.ctrlKey && Math.abs(e.deltaY) < 100

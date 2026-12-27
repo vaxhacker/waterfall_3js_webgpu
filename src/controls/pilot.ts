@@ -93,15 +93,16 @@ export class PilotControls {
     this.velocity = neutral()
   }
   press(e: KeyboardEvent, fire: (action: PilotAction) => void) {
-    const key = keySource(e)
+    // Precision is a held pilot modifier. Shift+R still operates Record.
+    const key = keySource(e)?.replace('key:shift+', 'key:')
     const action = actions.find(a => pilotMap[a][1] === key)
     if (!action) return false
     // A short tap may begin and end before the next animation frame.
+    this.device.press(e)
     if (!e.repeat) {
       this.down.add(action)
       fire(action)
     }
-    this.device.press(e)
     return true
   }
   read(dt: number, pads: readonly (Gamepad | null)[], deadZone: number, command: (a: PilotAction) => void): PilotInput {

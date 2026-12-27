@@ -614,6 +614,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.devices.release(event)
   }
   private clearKeys = () => {
+    this.pilotControls?.suspend()
     this.devices.clear()
     this.lab.keys.clear()
     this.syncControls()
@@ -627,19 +628,37 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private lastInput = 0
   private pilotControls?: PilotSession
+  private pilotOwner?: SceneOwner
   private pilot = (event: CustomEvent<PilotSession>) => {
     if (!this.lab.ready || this.tour || this.track.active || this.lab.crossfader || this.pilotControls) return
+    if (!this.lab.cameraReady || event.detail.scene !== presets[this.index]?.name) {
+      event.detail.blocked = 'Wait for the new scene to appear, then try again.'
+      return
+    }
     this.clearKeys()
     this.lab.pilot = event.detail.flight
     this.pilotControls = event.detail
+    this.pilotOwner = this.inputScene
     event.detail.panel = event.currentTarget as StudioWindow
     this.lab.invalidate()
     event.detail.leave = () => {
       delete this.lab.pilot
       delete this.pilotControls
+      delete this.pilotOwner
       this.clearKeys()
       this.lab.invalidate()
     }
+  }
+  // Hidden app windows retain their last rendered props. The shell knows
+  // about a new visit immediately, before any more keys or frames arrive.
+  private get currentPilot() {
+    const pilot = this.pilotControls
+    if (pilot && (this.pilotOwner !== this.inputScene || pilot.scene !== presets[this.index]?.name ||
+        this.tour || this.track.active || this.lab.crossfader || !this.lab.ready)) {
+      pilot.exit()
+      return
+    }
+    return pilot
   }
   private get controlsBlocked() {
     // A recording or armed replay needs steering. Only the setup and
@@ -652,10 +671,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const dt = Math.min(.1, Math.max(0, (now - this.lastInput) / 1000))
     this.lastInput = now
     const { devices, lab } = this
-    if (this.pilotControls) {
-      if (this.tour || this.track.active || lab.crossfader || !lab.ready) return this.pilotControls.exit()
-      this.pilotControls.update(document.hidden || !document.hasFocus() ? 0 : dt, devices.enabled, devices.deadZone)
-      return
+    const pilot = this.currentPilot
+    if (pilot) {
+      if (this.controlsBlocked) return this.clearKeys()
+      if (!devices.testing && !devices.learn) {
+        pilot.update(dt, devices.enabled, devices.deadZone)
+        return
+      }
+      pilot.suspend()
     }
     const pads = devices.enabled ? devices.gamepads() : undefined
     if (!devices.busy && !lab.controlFrame.active && !lab.keys.size && !devices.hasPad && !pads?.some(Boolean)) return
@@ -3180,10 +3203,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (e.defaultPrevented || e.altKey || e.isComposing || this.imagePreview.opened || this.photo.busy || this.score.busy) return
     const path = e.composedPath()
     const [field] = path
-    if (this.pilotControls && !this.dialogOpen && !this.popup && !e.ctrlKey && !e.metaKey &&
+    const pilot = this.currentPilot
+    if (pilot && !this.controlsBlocked && !this.devices.testing && !this.devices.learn && !e.ctrlKey && !e.metaKey &&
+        !(e.key === ' ' && field instanceof HTMLButtonElement && field !== this.clicked) &&
         !(field instanceof HTMLInputElement || field instanceof HTMLSelectElement ||
           field instanceof HTMLTextAreaElement || (field instanceof HTMLElement && field.isContentEditable))) {
-      if (this.pilotControls.key(e)) return
+      if (pilot.key(e)) return
     }
     if (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === 'text')) {
       // Enter finishes a name. In a note it just starts another line.
