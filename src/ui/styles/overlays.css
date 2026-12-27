@@ -174,3 +174,11 @@ kbd {
   color: var(--aqua);
   text-decoration-color: currentColor;
 }
+
+/* Leave the notebook in its usual position until there is a note beside it. */
+@media (width >= 1170px) {
+  achievement-sticky[showing]:not([hidden]) ~ studio-window#achievements {
+    --window-width: min(920px, 100vw - max(396px, var(--desk-reserve, 0px) + 16px));
+    left: clamp(12px, (100vw - var(--window-width) - 372px) / 2, 12vw);
+  }
+}

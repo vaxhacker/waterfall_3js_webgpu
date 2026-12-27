@@ -73,6 +73,8 @@ import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
 import { AchievementWatch } from './achievements/watch'
+import './ui/achievement-sticky'
+import type { AchievementsBrowser } from './ui/achievements-browser'
 import './ui/objects'
 import { holdAction } from './ui/hold-action'
 import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
@@ -2431,6 +2433,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const explorer = this.fromExplorer && this.explorerOpen && !small() ? this.renderRoot.querySelector('#explorer') : undefined
     if (explorer && panel !== explorer) panel?.beside(explorer)
   }
+  private async showAchievement(id: string) {
+    await this.openInstrument('achievements')
+    const view = this.renderRoot.querySelector<LitElement>('#achievements instrument-view')
+    await view?.updateComplete
+    await view?.shadowRoot?.querySelector<AchievementsBrowser>('achievements-browser')?.reveal(id)
+  }
   private openInstrument(id: InstrumentId, field?: Field) {
     return this.runJump(id, (current) => this.showInstrumentAt(id, field, current))
   }
@@ -3976,6 +3984,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
         @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
         @unpin=${this.unpin}></scene-probe>` : nothing}
       ${lab.chain.mode ? html`<button class="glass disconnect" aria-label="Disconnect sidechain" @click=${() => lab.chain.disconnect()}>● ${lab.chain.mode} · Disconnect</button>` : nothing}
+      <achievement-sticky ?reading=${this.apps.has('achievements')}
+        ?hidden=${away || !lab.ready || clearView || !!this.popup || this.photo?.busy ||
+          this.recorder?.busy || this.replay?.reviewing || this.score?.busy || this.dialogOpen}
+        @read-achievement=${(event: CustomEvent<string>) => void this.showAchievement(event.detail)}></achievement-sticky>
       <release-notice
         .broadcast=${this.broadcast}
         .snapshot=${this.session}
