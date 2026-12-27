@@ -35,7 +35,8 @@ struct FireMapPixel{@builtin(position) pos:vec4f,@location(0) uv:vec2f}
 @fragment fn lavaMapFS(v:FireMapPixel)->@location(0) vec4f{
   let xz=fireCorner()+v.uv*FIRE_WINDOW;
   let surface=floatingSurface(xz).x;
-  if(!floatingWet(xz)){return vec4f(0.,0.,surface,0.);}
+  let exposed=exposedLava(xz);
+  if(exposed==0.||!floatingWet(xz)){return vec4f(0.,0.,surface,0.);}
   // The same coordinates as the drawn crust, wrinkles included.
   let time=g.eye.w;
   let drift=lavaDrift(0.);
@@ -59,7 +60,7 @@ struct FireMapPixel{@builtin(position) pos:vec4f,@location(0) uv:vec2f}
   let tongue=noise(material*2.7+vec2f(time*.19,41.-time*.27));
   // A few patches burn blue at the foot.
   let blue=smoothstep(0.,.08,noise(material*1.35+73.)-.7184);
-  let height=sqrt(gas)*(.5+tongue*tongue)*(1.+.3*fresh);
+  let height=sqrt(gas*exposed)*(.5+tongue*tongue)*(1.+.3*fresh);
   return vec4f(seam*smoothstep(.2,.5,height),height,surface,blue);
 }
 fn fireAt(xz:vec2f,corner:vec2f)->vec4f{
@@ -139,6 +140,7 @@ struct Gas{density:f32,y:f32,core:f32,grain:f32,blue:f32}
 fn gasAt(at:vec3f,air:FireAir)->Gas{
   let clear=Gas(0.,0.,0.,0.,0.);
   let p=straighten(at);
+  if(shelteredBySkiff(p)){return clear;}
   // Look up the vent below the gas. Wind and slow curls carry it aside
   // more the higher it has risen, so every flame hangs on its seam.
   let rise=max(0.,p.y-fireAt(p.xz,air.corner).z);

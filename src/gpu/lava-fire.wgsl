@@ -24,6 +24,31 @@ struct LavaFlame {
   @location(1) uv:vec2f, // across, then height above the vent. Flame lengths
   @location(2) @interpolate(flat) body:vec4f, // height, half width, fuel, blue
   @location(3) @interpolate(flat) kind:vec4f, // 0 flame, 1 glow on the crust, 2 spark, then seed, zone, grain or kelvin
+  @location(4) rest:vec3f, // before the world bends, like the skiff's mooring
+}
+
+// The pool continues under the floorboards. Depth can hide the crust there,
+// but not a flame that has risen past the seats. Trace the gunwales of
+// skiff.ts in boat metres, allowing for the sideways reach of a rolling hull.
+fn exposedLava(xz:vec2f)->f32{
+  let site=g.isleSkiff;
+  if(site.z<=0.){return 1.;}
+  let d=(xz-site.xy)/site.z;
+  if(dot(d,d)>5.){return 1.;}
+  let axis=vec2f(sin(site.w),cos(site.w));
+  let z=dot(d,axis);
+  let x=abs(dot(d,vec2f(axis.y,-axis.x)));
+  let t=clamp((z+1.84)/3.52,0.,1.);
+  let bow=max(0.,1.-t/.56);
+  let stern=max(0.,(t-.56)/.44);
+  let beam=.655-.637*bow*bow-.225*stern*stern;
+  let gap=max(x-beam,max(-1.84-z,z-1.68));
+  return smoothstep(.18,.28,gap);
+}
+// Wind can carry a flame or ember in from a neighbouring vent. Let it
+// pass overhead, clear of the high bow and the pitch of the boat.
+fn shelteredBySkiff(p:vec3f)->bool{
+  return g.isleSkiff.z>0.&&p.y<poolStage()+1.15*g.isleSkiff.z&&exposedLava(p.xz)==0.;
 }
 
 // Pockets of gas a few plates wide, then the breath of one vent. Both are
@@ -76,6 +101,8 @@ fn poolVent(i:u32,time:f32)->Vent{
   vent.seam=seam.zw;
   // The pool wrinkles its crust. Step onto the seam where it is drawn.
   xz-=poolWrinkles(xz*4.)*(.31/1.45);
+  // Test the final seam, including for the embers born here.
+  vent.fuel*=exposedLava(xz);
   vent.p=vec3f(xz.x,floatingSurface(xz).x,xz.y);
   return vent;
 }
@@ -137,7 +164,7 @@ fn fireWind(speed:f32)->vec2f{
   return vec2f(g.physics.y*gust,.06*g.physics.y)/max(.4,speed);
 }
 fn noFlame()->LavaFlame{
-  return LavaFlame(vec4f(2.,2.,2.,1.),vec3f(0.),vec2f(0.),vec4f(0.),vec4f(0.));
+  return LavaFlame(vec4f(2.,2.,2.,1.),vec3f(0.),vec2f(0.),vec4f(0.),vec4f(0.),vec3f(0.));
 }
 @vertex fn lavaFlameVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->LavaFlame{
   if(i>=FIRE_EMBER){return lavaSpark(id,i);}
@@ -161,8 +188,9 @@ fn noFlame()->LavaFlame{
   if(i<FIRE_POOL){
     // Light from the flame on the crust around its foot.
     let r=corner(id)*2.-1.;
-    let p=warp(vent.p+vec3f(r.x,0.,r.y)*(1.5*h+.1)+vec3f(0.,.012,0.));
-    return LavaFlame(clip(p),p,r,vec4f(h,half,vent.fuel,blue),vec4f(1.,s,f32(Z_POOL),0.));
+    let rest=vent.p+vec3f(r.x,0.,r.y)*(1.5*h+.1)+vec3f(0.,.012,0.);
+    let p=warp(rest);
+    return LavaFlame(clip(p),p,r,vec4f(h,half,vent.fuel,blue),vec4f(1.,s,f32(Z_POOL),0.),rest);
   }
   // Connected fire replaces the flames of the pool near the camera.
   if(i<FIRE_RIVER){vent.fuel*=1.-poolNear(vent.p);if(vent.fuel<.03){return noFlame();}}
@@ -180,14 +208,15 @@ fn noFlame()->LavaFlame{
   let turn=dot(seam,facing);
   let side=normalize(mix(facing,seam*select(-1.,1.,turn>=0.),smoothstep(.25,.8,abs(turn))));
   let uv=vec2f(corner(id).x*2.-1.,corner(id).y*1.55-.05);
-  let p=warp(base+axis*uv.y+side*uv.x*(1.25*half));
+  let rest=base+axis*uv.y+side*uv.x*(1.25*half);
+  let p=warp(rest);
   var pos=clip(p);
   // Ragged plates and strands may cross the foot of a flame. Compare its
   // depth a hand's width nearer, without moving the picture.
   let near=clip(p+normalize(eye-p)*min(.16,.3*distance(eye,p)));
   if(near.w>.05){pos.z=near.z/near.w*pos.w;}
   return LavaFlame(pos,p,vec2f(uv.x*(1.25*half)/h,uv.y),vec4f(h,half,vent.fuel,blue),
-    vec4f(0.,s,f32(select(Z_POOL,Z_SHEET,onFalls)),max(.1,.5*g.lavaFire.y*tall)));
+    vec4f(0.,s,f32(select(Z_POOL,Z_SHEET,onFalls)),max(.1,.5*g.lavaFire.y*tall)),rest);
 }
 
 // Light loses its share to the haze without adding the haze a second time.
@@ -196,6 +225,7 @@ fn throughHaze(p:vec3f,c:vec3f)->vec3f{
 }
 @fragment fn lavaFlameFS(v:LavaFlame)->ZonePixel{
   let zone=u32(v.kind.z);
+  if(zone!=Z_SHEET&&shelteredBySkiff(v.rest)){discard;}
   if(v.kind.x>1.5){
     let r=dot(v.uv,v.uv);
     if(r>=1.){discard;}
@@ -313,5 +343,5 @@ fn lavaSpark(id:u32,i:u32)->LavaFlame{
   let fade=min(1.,true_*true_/(wide*wide)*2.2)*smoothstep(0.,.03,u)*(1.-smoothstep(.6,1.,u));
   let heat=mix(select(1900.,1650.,spatter),select(1000.,1230.,spatter),u);
   let light=select(5.,3.2,spatter)*pow(heat/1700.,4.);
-  return LavaFlame(vec4f(a.xy+offset*a.w,a.zw),p,uv,vec4f(0.,0.,light,fade*power),vec4f(2.,r.x,f32(Z_SPRAY),heat));
+  return LavaFlame(vec4f(a.xy+offset*a.w,a.zw),p,uv,vec4f(0.,0.,light,fade*power),vec4f(2.,r.x,f32(Z_SPRAY),heat),p);
 }
