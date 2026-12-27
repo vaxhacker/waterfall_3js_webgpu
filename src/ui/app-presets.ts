@@ -8,7 +8,8 @@ import { chainDefaults } from '../sim/sidechain-design'
 import { skipDefaults } from '../sim/skipping'
 import { splashDefaults } from '../sim/splash'
 import { gradeKeys } from '../sim/zones'
-import { banksFor } from './app-banks'
+import { changeLinks } from './app-collections'
+import { appBanks, banksFor } from './app-banks'
 import { appCatalog, appDirectory, type AppId } from './app-directory'
 import { storageKey as shroomStorageKey, nameLimit as shroomLimit } from './shroomz-play'
 import { shroomzKeys } from './shroomz-settings'
@@ -144,21 +145,31 @@ export class AppPresetLibrary {
     return rows.map(row => this.check(row))
   }
 
-  list(): readonly AppPreset[] {
+  saved(): AppPreset[] {
     try {
-      return [...this.read().map(row => snapshot(this.app, row, row.name)), ...this.factory]
-    } catch {
-      return this.factory
-    }
+      return this.read().map(row => snapshot(this.app, row, row.name))
+    } catch { return [] }
   }
 
-  private write(rows: Saved[]) {
+  list(): readonly AppPreset[] {
+    return [...this.saved(), ...this.factory]
+  }
+
+  private write(rows: Saved[], from?: string, to?: string) {
     const file = this.app === 'shroomz' ? rows.map(({ name, data }) => {
       if (!('patch' in data) || !shroomzKeys.every(key => Object.hasOwn(data.patch, key))) throw Error('Incomplete Shroomz look.')
       return { name, look: data.patch }
     }) : rows
-    this.storage().setItem(this.storageKey, JSON.stringify(file))
-    if (this.app === 'shroomz' && typeof window !== 'undefined') window.dispatchEvent(new Event('shroomz-looks-changed'))
+    const storage = this.storage()
+    storage.setItem(this.storageKey, JSON.stringify(file))
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('app-presets-changed', { detail: this.app }))
+      if (this.app === 'shroomz') window.dispatchEvent(new Event('shroomz-looks-changed'))
+    }
+    if (from && from !== to) {
+      try { changeLinks(storage, this.app, from, to) }
+      catch { /* A broken folder file must not replace or disable the preset library. */ }
+    }
   }
 
   save(name: string, data: Snapshot, replace?: string) {
@@ -172,7 +183,7 @@ export class AppPresetLibrary {
       if (index < 0) throw Error('Preset no longer exists.')
       rows[index] = next
     }
-    this.write(rows)
+    this.write(rows, replace, next.name)
   }
 
   rename(from: string, to: string) {
@@ -185,11 +196,19 @@ export class AppPresetLibrary {
     const rows = this.read()
     const kept = rows.filter(row => row.name !== name)
     if (kept.length === rows.length) throw Error('Preset no longer exists.')
-    this.write(kept)
+    this.write(kept, name)
   }
 }
 
 export const libraries = new Map(appCatalog.map(({ id }) => [id, new AppPresetLibrary(id)]))
+// The primary picker is identified by the bank object it already renders.
+// Secondary controls (e.g. one lens setting) stay scoped to their own recipes.
+const owners = new Map<object, AppId>(Object.entries(appBanks).map(([app, bank]) => [bank, app as AppId]))
+export function libraryFor(bank: object) {
+  const owner = owners.get(bank)
+  return owner && libraries.get(owner)
+}
+
 export function listAppPresets() {
   return new Map([...libraries].map(([id, library]) => [id, library.list()]))
 }

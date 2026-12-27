@@ -8,6 +8,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `export * from './src/ui/app-directory'
       import { libraries, AppPresetLibrary, listAppPresets } from './src/ui/app-presets'
+      export * from './src/ui/app-collections'
       export { shroomSnapshot } from './src/ui/shroomz-play'
       export { libraries, AppPresetLibrary }
       export const appPresets = listAppPresets()
@@ -166,4 +167,29 @@ test('personal Agate presets leave the shared clock alone even when a built-in s
   const { patch } = library.capture({ ...m.defaults, ...beat })
   assert.equal(patch.audioEuclid, beat.audioEuclid)
   assert.ok(!('audioTempo' in patch || 'audioSwing' in patch))
+})
+
+test('personal folders resolve current presets and follow a rename or delete without copying settings', () => {
+  const rows = m.collections(null)
+  assert.deepEqual(rows.map(row => row.name), ['Newbies', 'Chinstroking Electronigenssia'])
+  for (const folder of rows) for (const link of folder.links) {
+    assert.ok(m.libraries.has(link.app))
+    if (link.preset) assert.ok(m.target(link, m.appPresets.get(link.app)))
+  }
+  assert.deepEqual(m.collections('[]'), [])
+  const data = new Map()
+  const library = new m.AppPresetLibrary('speed', () => ({
+    getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value),
+  }))
+  library.save('Slow', { patch: { timeScale: .5 } })
+  for (const row of rows) row.links.unshift({ app: 'speed', preset: 'Slow', saved: true })
+  data.set(m.collectionKey, JSON.stringify(rows))
+  library.rename('Slow', 'Slower')
+  library.save('Slower', { patch: { timeScale: .25 } }, 'Slower')
+  for (const row of m.collections(data.get(m.collectionKey))) {
+    assert.equal(row.links[0].preset, 'Slower')
+    assert.equal(m.target(row.links[0], library.list()).recall(m.defaults).timeScale, .25)
+  }
+  library.remove('Slower')
+  assert.deepEqual(m.collections(data.get(m.collectionKey)), m.collections(null))
 })

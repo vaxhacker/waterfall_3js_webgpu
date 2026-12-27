@@ -27,8 +27,7 @@ h3 { padding: 7px 5px; color: var(--desk-text, var(--family)); }
 .preset-row { gap: 3px; border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
 .preset-row button { background: transparent; padding-inline: 7px; }
 .load { justify-content: start; text-align: left; overflow-wrap: anywhere; }
-button:hover, .preset-row button:hover { background: var(--desk-list, #ffffff20); color: var(--desk-list-ink, white); }
-button:focus-visible { outline-offset: -2px; }
+button:is(:hover, :focus-visible), .preset-row button:is(:hover, :focus-visible), input:focus-visible, select:focus-visible { background: var(--desk-list, #ffffff20); color: var(--desk-list-ink, white); }
 .primary { color: var(--desk-pick-text, #102120); background: var(--desk-pick, var(--family)); font-weight: 650; }
 output { color: var(--desk-text, var(--family)); }
 p { opacity: .82; }

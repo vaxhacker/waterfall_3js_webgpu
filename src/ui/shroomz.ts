@@ -1,3 +1,4 @@
+import { changeLinks } from './app-collections'
 /** The preview uses the same mushroom geometry and materials as the scene. */
 import './placement/map'
 import type { LandArea } from './deer-land'
@@ -131,9 +132,13 @@ export class ShroomzStudio extends InstrumentPanel {
     this.requestUpdate()
   }
 
-  private remember(rows: SavedShrooms[]) {
+  private remember(rows: SavedShrooms[], from?: string, to?: string) {
     this.saved = rows
     this.temporary = !storeShrooms(rows)
+    if (from && !this.temporary) {
+      try { changeLinks(localStorage, 'shroomz', from, to) }
+      catch { /* The local look is still available. */ }
+    }
     const removed = this.removed
     if (removed && rows.some(row => sameName(row.name, removed.name))) this.removed = undefined
   }
@@ -163,7 +168,7 @@ export class ShroomzStudio extends InstrumentPanel {
     if (event.detail === 'remove') {
       if (this.last.name === personal(selected.name)) this.last.follow(this.settings, true)
       this.removed = selected
-      this.remember(this.saved.filter(row => row !== selected))
+      this.remember(this.saved.filter(row => row !== selected), selected.name)
     } else if (event.detail === 'rename') {
       const scene = this.scene
       const name = await this.renderRoot.querySelector<ProgramBar>('program-bar')?.ask({
@@ -175,7 +180,7 @@ export class ShroomzStudio extends InstrumentPanel {
         }),
       })
       if (!name || this.scene !== scene || !this.isConnected || !this.saved.includes(selected)) return
-      this.remember(this.saved.map(row => row === selected ? { name, look: row.look } : row))
+      this.remember(this.saved.map(row => row === selected ? { name, look: row.look } : row), selected.name, name)
       this.last.apply(personal(name), selected.look, this.settings, this.origin)
     }
   }

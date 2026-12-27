@@ -13,7 +13,7 @@
   overflow-x: auto;
   scrollbar-width: thin;
 }
-button, select {
+button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -27,15 +27,17 @@ button, select {
   background: var(--desk-panel, #ffffff10);
   font-size: 13px;
 }
-select { color-scheme: dark; }
-select option { color: CanvasText; background: Canvas; }
-button:focus-visible, select:focus-visible { outline-offset: -2px; }
 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .edit { flex: none; flex-direction: column; gap: 1px; align-items: start; background: transparent; font-weight: 650; }
 small { color: var(--desk-text, var(--aqua)); font-weight: 450; }
-button:hover { background: var(--desk-list, #ffffff2e); color: var(--desk-list-ink, white); }
+button:hover, button:focus-visible { background: var(--desk-list, #ffffff2e); color: var(--desk-list-ink, white); }
 svg { flex: none; color: var(--desk-text, var(--family)); }
 @media (hover: none) {
   [role='group'] { scrollbar-width: none; }
-  button, select { min-height: 44px; }
+  button { min-height: 44px; }
 }
+.app > * { pointer-events: none; }
+.app[data-drop], .app[aria-pressed=true] { background: var(--desk-pick, var(--aqua)); color: var(--desk-pick-text, #061a1a); }
+.app[data-drop] svg, .app[aria-pressed=true] svg { color: inherit; }
+.app[aria-pressed=false] { background: color-mix(in srgb, var(--aqua) 13%, transparent); }
+[role=status] { max-width: 105px; font-size: 12px; }
