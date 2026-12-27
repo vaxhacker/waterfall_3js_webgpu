@@ -2,11 +2,12 @@ import { boils } from '../sim/boil-away'
 import type { CameraRig } from '../sim/camera'
 import { shareOf } from '../sim/liquid-mix'
 import type { Settings } from '../sim/settings'
+import type { QualityLevel } from './render-quality'
 
 interface View {
   width: number
   height: number
-  quality: number
+  quality: QualityLevel
   miniature: boolean
   film: CameraRig['film']
   rayLevel: number
@@ -42,7 +43,7 @@ export function reflectionPlan(s: Settings, view: View) {
 }
 
 /** A local liquid sphere can lend its filtered cube to the sheet. */
-export function curtainProbeSize(survey: number, photo: boolean, quality: number) {
+export function curtainProbeSize(survey: number, photo: boolean, quality: QualityLevel) {
   if (survey) return photo ? 256 : 128
   return quality === 2 ? 128 : 64
 }

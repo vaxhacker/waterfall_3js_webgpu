@@ -7,11 +7,12 @@ import type { Variant } from './coverage'
 import type { MistPlan, MistVolume } from './mist'
 import type { Rock } from './pipelines'
 import type { RenderAssets } from './render-assets'
+import type { QualityLevel } from './render-quality'
 
 interface Particles {
   s: Settings
   sim: Simulation
-  quality: number
+  quality: QualityLevel
   flowing: boolean
   slide: boolean
   rock: Rock

@@ -26,7 +26,7 @@ import { RockImpact } from '../sim/rock-impact'
 import { seatKey, seatRocks } from '../sim/rock-seat'
 import { slideShape, slides } from '../sim/rock-slide'
 import { sceneFrame } from '../sim/scene-frame'
-import { detail, draftFrame, type Settings } from '../sim/settings'
+import { draftFrame, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { boiling, filmCoefficients, flash, vents } from '../sim/thermal'
 import { waterSamples } from '../sim/underwater'
@@ -95,6 +95,7 @@ import { RedwoodGrove } from './redwoods/grove'
 import { wooded } from './redwoods/sites'
 import { curtainProbeSize, reflectionPlan } from './reflection-plan'
 import { gridFormat, RenderAssets } from './render-assets'
+import { gridSizes, type QualityLevel, qualityLevel } from './render-quality'
 import { RenderTargets, shadowMap, shadowSide, solidDepth } from './render-targets'
 import { allocateTogether, ResourceGroup } from './resources'
 import { RockSlide } from './rock-slide'
@@ -127,6 +128,10 @@ import { FLOAT } from './vertex-layouts'
 import { WaterLook } from './water-look'
 import { WetFilm } from './wet-patterns'
 import type { WindowFrame } from './window-stage'
+
+// The mirror must be ready before the camera samples it.
+const mirrorAndCamera = [1, 0] as const
+const cameraOnly = [0] as const
 
 const noSphereCasts = new Float32Array(20)
 
@@ -208,14 +213,14 @@ export class Renderer {
   private floor?: GPUBuffer
   private readonly shared: SharedResources
   private architecture: LandscapeData['architecture']
-  private readonly banks = [new BankView(false), new BankView(true)]
+  private readonly banks: [BankView, BankView, ...BankView[]] = [new BankView(false), new BankView(true)]
   /** What a window needs to look at this frame from another place. */
   private latest: Omit<WindowFrame, 'globals'> | undefined
   get sheetSize() {
     return this.latest?.mesh
   }
 
-  private counts: number[]
+  private counts: [solid: number, withoutHemp: number, all: number]
   private hemp: LandscapeData['hemp']
   private bamboo: ReturnType<typeof bambooRun>
   private readonly optics = new OpticalClock()
@@ -657,7 +662,7 @@ export class Renderer {
 
   warm(s: Settings, morph: boolean) {
     this.hint(s, { morph, target: 'staged' })
-    this.waves(detail.indexOf(s.quality))
+    this.waves(qualityLevel[s.quality])
   }
 
   compositeTarget(w: number, h: number, budget: number, exact = false) {
@@ -773,8 +778,8 @@ export class Renderer {
             'window',
             () => stones.supports,
             [camera],
-            shared[0]!,
-            shared[1]!,
+            shared[0],
+            shared[1],
             this.contact,
           )
         else coat.fell()
@@ -1092,8 +1097,8 @@ export class Renderer {
     delete this.darkroom
   }
 
-  private waves(q: number) {
-    const n = [128, 256, 512][q]!
+  private waves(q: QualityLevel) {
+    const n = gridSizes[q].wave
     if (this.grid?.n === n) return this.grid
     // A moving exposure copies the live grid. It cannot rewind from a
     // different resolution, even if the output texture is still the same size.
@@ -1122,7 +1127,13 @@ export class Renderer {
     return this.patterns
   }
 
-  private updateDye(cmd: GPUCommandEncoder, s: Settings, sim: Simulation, quality: number, photo: boolean) {
+  private updateDye(
+    cmd: GPUCommandEncoder,
+    s: Settings,
+    sim: Simulation,
+    quality: QualityLevel,
+    photo: boolean,
+  ) {
     if (!photo && s.dyeEnabled && s.dyeLead)
       sim.dye.prime(s, sim.time, sim.terrain, false, sim.transit.coilLead(s))
     // A dry manual dropper needs no map. Retain it between automatic
@@ -1133,7 +1144,7 @@ export class Renderer {
       (s.dyeMask ||
         s.dyePaper ||
         (s.dyeOpacity && (sim.dye.rows.length || (this.dyeAtlas && s.dyeFeed === 'Pulse' && s.dyeDose))))
-    const dyeSize = !pigment ? 0 : this.miniature ? 192 : photo ? 1536 : [384, 768, 1024][quality]!
+    const dyeSize = !pigment ? 0 : this.miniature ? 192 : photo ? 1536 : gridSizes[quality].dye
     if (this.dyeAtlas && this.dyeAtlas.size !== dyeSize) {
       this.dyeAtlas.destroy()
       delete this.dyeAtlas
@@ -1333,7 +1344,7 @@ export class Renderer {
     s = sceneFrame(weatherFrame(s, sim.time, sim.airMotion))
     if (s.worksEnabled) s = sim.waterFrame(s)
     const world = layer?.source === false ? layer.image : undefined
-    const q = detail.indexOf(s.quality)
+    const q = qualityLevel[s.quality]
     const { device, p } = this
     const w = layer?.source ? layer.width : output.width,
       h = layer?.source ? layer.height : output.height
@@ -1449,7 +1460,7 @@ export class Renderer {
     const level = this.stones?.any ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
     const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
     this.striking = hits
-    const strikes = hits ? this.rockSpray!.strikes : noStrikes
+    const strikes = hits && this.rockSpray ? this.rockSpray.strikes : noStrikes
     const { rock, look, stain, boil, glints, inked, photoreal, steam } = this.waterLook.select(s, p, shows, {
       hits,
       placed: !!this.stones?.any,
@@ -1552,8 +1563,8 @@ export class Renderer {
     const { fullHeight, stride } = tile
     const meshSize = sheetGrid(s, this.miniature, cinema?.denseWater)
     const standardSheet = cinema?.denseWater ? sheetGrid(s, this.miniature) : meshSize
-    const mirrorGrid = Math.min(standardSheet, this.miniature ? 32 : [44, 88, 152][q]!)
-    const subdivisions = [meshSize, Math.ceil(mirrorGrid * 0.52)]
+    const mirrorGrid = Math.min(standardSheet, this.miniature ? 32 : gridSizes[q].mirror)
+    const subdivisions = [meshSize, Math.ceil(mirrorGrid * 0.52)] as const
     const birdLevel = birdPlumage(s, this.miniature, !!film)
     const {
       treeRoots,
@@ -1754,7 +1765,7 @@ export class Renderer {
         land: this.land,
         spacing: this.terrain.spacing,
         geometry,
-        surfaceMean: surface ? stream!.surfaceMean : 0,
+        surfaceMean: surface && stream ? stream.surfaceMean : 0,
         boil,
         lipStones,
         diffusivity: capillarity.diffusivity,
@@ -1791,7 +1802,7 @@ export class Renderer {
         frame,
         mirrorPass
           ? {
-              mesh: subdivisions[1]!,
+              mesh: subdivisions[1],
               reference: batch ? film?.reference : undefined,
               leafEdges,
             }
@@ -1812,7 +1823,7 @@ export class Renderer {
     )
     const { solidCount, bodyCount, burningDrums } = instances
     if (bodyCount) device.queue.writeBuffer(this.bodies, 0, this.bodyData, 0, bodyCount * 12)
-    const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]!
+    const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]
     const density = Math.fround(s.hemp / 100)
     const { attachments } = bindings
     const keepMirrorDepth = rays >= 2 || misty || redwoods || reflectedColumns
@@ -1915,7 +1926,7 @@ export class Renderer {
       solidCount,
     })
     const { hearth, race, tap, flames, drawHeat } = combustion
-    const rocks = parted ? this.stones!.any : 0
+    const rocks = parted ? (this.stones?.any ?? 0) : 0
     const fallsDraw = prepareFalls(this.assets, { s, slide, rock, rocks, look, stain, boil, glints, single })
     this.latest = film || layer?.source ? undefined : { s, time: sim.time, mesh: meshSize, bind: bindShaded }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
@@ -1964,7 +1975,7 @@ export class Renderer {
             },
           ]
         : []),
-      { vertices: this.stone, triangles: this.counts[0]! / 3, beside: !!slide },
+      { vertices: this.stone, triangles: this.counts[0] / 3, beside: !!slide },
     ]
     this.lightGrid?.build(cmd, lightGeometry, s.basin, supports)
     const stands = strands && coated.length > 0 && !this.uploading
@@ -2000,7 +2011,7 @@ export class Renderer {
       this.field.releaseLocal()
       if (this.banks.length > 2) this.banks.length = 2
     } else {
-      const m = subdivisions[1]!
+      const m = subdivisions[1]
       redwoods?.surround()
       local.capture(
         cmd,
@@ -2066,7 +2077,7 @@ export class Renderer {
     // A cached sky can leave the mist compute pass first in the timing window.
     const startOnView = !captureSky && !mist
     const air = { mist, forest }
-    for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
+    for (const i of mirrorPass ? mirrorAndCamera : cameraOnly) {
       const variant = i ? base : primary
       let pass = cmd.beginRenderPass({
         ...(i
@@ -2077,9 +2088,10 @@ export class Renderer {
         colorAttachments: i ? (formsOnly ? attachments.forms : attachments.mirror) : attachments.camera,
         depthStencilAttachment: i ? mirrorDepth : attachments.depth,
       })
-      pass.setBindGroup(0, globals[i]!)
+      pass.setBindGroup(0, globals[i])
       if (i && formsOnly) {
-        spheres!.draw(pass, p, ordinary)
+        if (!spheres) throw new Error('Compact reflections require the sphere pass')
+        spheres.draw(pass, p, ordinary)
         pass.end()
         continue
       }
@@ -2088,11 +2100,11 @@ export class Renderer {
       // The bed and ridge go down before the foreground. Prime their
       // occluders first, within the geometry budget (reviews/LOW-GPU.md).
       // The reflection does the same, by its own size.
-      const bank = this.banks[i]!
+      const bank = this.banks[i]
       const pixels = i ? rt.mirror.width * rt.mirror.height : w * h
-      const fill = this.miniature ? 'skip' : bankFill(q, pixels, this.counts[0]!, camera.camera.fov)
+      const fill = this.miniature ? 'skip' : bankFill(q, pixels, this.counts[0], camera.camera.fov)
       const hidden = bank.project(this.architecture.bounds, s, vp, fill === 'foreground')
-      if (fill !== 'skip') this.drawBanks(pass, this.counts[0]!, density, true, variant, bank.depthGaps)
+      if (fill !== 'skip') this.drawBanks(pass, this.counts[0], density, true, variant, bank.depthGaps)
       this.drawBanks(pass, count, density, false, variant, hidden)
       if (floor && !i) drawFloor(pass, variant)
       const perMeter =
@@ -2154,7 +2166,7 @@ export class Renderer {
           // Moss has a second layer that lines the gaps between its raised faces.
           // The mirror is too soft to show them.
           const layers = plant === 'moss' && !i ? 2 : 1
-          if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, layers, first)
+          if (first < this.counts[0]) pass.draw(this.counts[0] - first, layers, first)
           const scan = variant(p.coat(plant, 'Scan'))
           this.field.draw(pass, scan, false, projected, i ? mirrorScans : 'all')
           this.stones?.draw(pass, scan, close)
@@ -2188,7 +2200,7 @@ export class Renderer {
         pass.draw(12 * 24 * 6, Math.round(s.outfallCount))
       }
       if (falls) {
-        const m = subdivisions[i]!
+        const m = subdivisions[i]
         if (!i && solid) {
           // The final target is free until we shade the pool. Reuse it as
           // the image behind the sheet. No extra full-resolution allocation.

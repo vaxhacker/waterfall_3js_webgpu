@@ -6,12 +6,13 @@ import { type FireMap, nearFire } from './lava-fire'
 import type { prepareParticles } from './particle-draw'
 import type { RainContacts } from './rain-contacts'
 import type { RenderAssets } from './render-assets'
+import type { QualityLevel } from './render-quality'
 import type { SceneBindings } from './scene-bindings'
 import type { SpherePass } from './suspended'
 
 interface Overlays {
   s: Settings
-  quality: number
+  quality: QualityLevel
   assets: RenderAssets
   bindings: SceneBindings
   frame: GPUBindGroup

@@ -1,4 +1,5 @@
 import type { Settings } from '../sim/settings'
+import { gridSizes, type QualityLevel } from './render-quality'
 import { allocateTogether, type ResourceGroup } from './resources'
 import { DEPTH, FLOAT } from './vertex-layouts'
 
@@ -47,7 +48,7 @@ function allocate(
   device: GPUDevice,
   w: number,
   h: number,
-  quality: number,
+  quality: QualityLevel,
   mw: number,
   mh: number,
 ) {
@@ -61,7 +62,7 @@ function allocate(
       }),
     )
   }
-  const mapWidth = w < 400 ? 128 : [256, 512, 1024][quality]!
+  const mapWidth = w < 400 ? 128 : gridSizes[quality].sky
   return {
     radiance: group.add(
       device.createTexture({
@@ -83,7 +84,7 @@ function allocate(
 interface FrameSize {
   width: number
   height: number
-  quality: number
+  quality: QualityLevel
   reflect: boolean
   photo: boolean
   halfReflections: boolean

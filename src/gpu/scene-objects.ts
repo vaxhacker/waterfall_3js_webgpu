@@ -23,6 +23,7 @@ import { automaticRoots, mushroomLine, placePatches } from './planting'
 import { PoppyBed } from './poppy-bed'
 import { patience, RedwoodGrove } from './redwoods/grove'
 import type { RenderAssets } from './render-assets'
+import type { QualityLevel } from './render-quality'
 import { plantShadowRate } from './shadows'
 import { TreeRootDraw } from './tree-root-draw'
 
@@ -34,7 +35,7 @@ interface GrowthFrame {
   ground: Terrain
   terrain: Terrain
   area: string
-  quality: number
+  quality: QualityLevel
   opening: boolean
   wait: boolean
   shaped: boolean | undefined

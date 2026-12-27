@@ -3,11 +3,12 @@ import type { Settings } from '../sim/settings'
 import type { Variant } from './coverage'
 import { lavaFireDraws } from './lava-fire'
 import type { ScenePipelines } from './pipelines'
+import type { QualityLevel } from './render-quality'
 
 interface HeatSources {
   s: Settings
   sim: Simulation
-  quality: number
+  quality: QualityLevel
   flowing: boolean
   slide: boolean
   impactAge: number

@@ -2,6 +2,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { deviceForAudit, m, setup } from './gpu-commands.mjs'
 
+test('quality tiers use the order of the saved settings for every render size', () => {
+  assert.equal(m.detail.length, m.gridSizes.length)
+  for (const [tier, name] of m.detail.entries()) {
+    assert.equal(m.qualityLevel[name], tier)
+    for (const size of Object.values(m.gridSizes[tier])) assert.ok(Number.isSafeInteger(size) && size > 0)
+  }
+})
+
 function close({ renderer, maps, output, device }) {
   renderer.destroy()
   maps.destroy()

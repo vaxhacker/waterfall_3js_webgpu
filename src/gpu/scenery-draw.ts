@@ -8,6 +8,7 @@ import type { PalmGrove } from './palm-grove'
 import type { ScenePipelines } from './pipelines'
 import type { PoppyBed } from './poppy-bed'
 import type { RedwoodGrove } from './redwoods/grove'
+import type { QualityLevel } from './render-quality'
 
 /** The shadow map, probe and both cameras must agree on which meshes are ready. */
 export interface Scenery {
@@ -22,14 +23,14 @@ export interface Scenery {
 interface View {
   s: Settings
   eye: Vector3
-  quality: number
+  quality: QualityLevel
   grain: number
   miniature: boolean
   wait: boolean
 }
 
-const treeScale = [0.6, 1, 1.3]
-const leafScale = [0.6, 1, 1.4]
+const treeScale = [0.6, 1, 1.3] as const
+const leafScale = [0.6, 1, 1.4] as const
 
 function deerLevel(height: number) {
   if (height > 850) return 0
@@ -72,7 +73,7 @@ export function prepareScenery(p: ScenePipelines, scenery: Scenery, frame: View)
     plantPixels: number,
   ) {
     const mirror = view === 'mirror'
-    const trees = plantPixels * treeScale[quality]!
+    const trees = plantPixels * treeScale[quality]
     if (grove) {
       const finest = miniature || !quality ? 0 : mirror ? 1 : 2
       grove.aim(view, s, vp, eye, trees, finest)
@@ -81,12 +82,12 @@ export function prepareScenery(p: ScenePipelines, scenery: Scenery, frame: View)
     }
     if (poppies) {
       const finest = miniature ? 1 : mirror ? quality : quality ? 3 : 2
-      poppies.aim(view, s, vp, eye, plantPixels * leafScale[quality]!, finest)
+      poppies.aim(view, s, vp, eye, plantPixels * leafScale[quality], finest)
       pass.setPipeline(variant(p.poppies))
       poppies.draw(pass, view, s.poppyDew > 0)
     }
     if (vines) {
-      vines.aim(view, s, vp, eye, perMeter * leafScale[quality]!, miniature || !quality || mirror ? 2 : 3)
+      vines.aim(view, s, vp, eye, perMeter * leafScale[quality], miniature || !quality || mirror ? 2 : 3)
       if (!mirror) {
         pass.setPipeline(variant(p.vineLee))
         vines.shade(pass, view)
