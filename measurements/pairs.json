@@ -1,0 +1,627 @@
+[
+  {
+    "name": "macro-cushion-0-0",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "sample-Cushion-0-0",
+    "width": 512,
+    "height": 512,
+    "frames": 9,
+    "quality": "Ultra",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 262140,
+    "above_5": 249599,
+    "max_rgb_step": 195
+  },
+  {
+    "name": "macro-peat-0-0",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "sample-Peat-0-0",
+    "width": 512,
+    "height": 512,
+    "frames": 9,
+    "quality": "Ultra",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 262143,
+    "above_5": 257601,
+    "max_rgb_step": 215
+  },
+  {
+    "name": "macro-peat-0-10",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "sample-Peat-0-10",
+    "width": 512,
+    "height": 512,
+    "frames": 9,
+    "quality": "Ultra",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 262144,
+    "above_5": 261257,
+    "max_rgb_step": 217
+  },
+  {
+    "name": "macro-peat-10-0",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "sample-Peat-10-0",
+    "width": 512,
+    "height": 512,
+    "frames": 9,
+    "quality": "Ultra",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 262137,
+    "above_5": 254025,
+    "max_rgb_step": 193
+  },
+  {
+    "name": "macro-peat-10-10",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "sample-Peat-10-10",
+    "width": 512,
+    "height": 512,
+    "frames": 9,
+    "quality": "Ultra",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 262144,
+    "above_5": 261095,
+    "max_rgb_step": 220
+  },
+  {
+    "name": "macro-peat-5-10",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "sample-Peat-5-10",
+    "width": 512,
+    "height": 512,
+    "frames": 9,
+    "quality": "Ultra",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 262144,
+    "above_5": 261257,
+    "max_rgb_step": 217
+  },
+  {
+    "name": "macro-star-0-0",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "sample-Star-0-0",
+    "width": 512,
+    "height": 512,
+    "frames": 9,
+    "quality": "Ultra",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 262138,
+    "above_5": 252626,
+    "max_rgb_step": 190
+  },
+  {
+    "name": "macro-carpet",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "stone-Carpet",
+    "width": 512,
+    "height": 512,
+    "frames": 9,
+    "quality": "Ultra",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 210895,
+    "above_5": 130538,
+    "max_rgb_step": 115
+  },
+  {
+    "name": "macro-curtain",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "stone-Curtain",
+    "width": 512,
+    "height": 512,
+    "frames": 9,
+    "quality": "Ultra",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 262137,
+    "above_5": 245521,
+    "max_rgb_step": 191
+  },
+  {
+    "name": "macro-feather",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "stone-Feather",
+    "width": 512,
+    "height": 512,
+    "frames": 9,
+    "quality": "Ultra",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 262141,
+    "above_5": 249130,
+    "max_rgb_step": 191
+  },
+  {
+    "name": "macro-wild-mix",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "stone-Wild_mix",
+    "width": 512,
+    "height": 512,
+    "frames": 9,
+    "quality": "Ultra",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 262142,
+    "above_5": 250300,
+    "max_rgb_step": 187
+  },
+  {
+    "name": "stone-carpet",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "stone-Carpet",
+    "width": 640,
+    "height": 640,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 253163,
+    "above_5": 170092,
+    "max_rgb_step": 147
+  },
+  {
+    "name": "stone-curtain",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "stone-Curtain",
+    "width": 640,
+    "height": 640,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 313446,
+    "above_5": 270060,
+    "max_rgb_step": 197
+  },
+  {
+    "name": "stone-cushion",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "stone-Cushion",
+    "width": 640,
+    "height": 640,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 315604,
+    "above_5": 278233,
+    "max_rgb_step": 171
+  },
+  {
+    "name": "stone-feather",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "stone-Feather",
+    "width": 640,
+    "height": 640,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 311576,
+    "above_5": 277162,
+    "max_rgb_step": 179
+  },
+  {
+    "name": "stone-peat",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "stone-Peat",
+    "width": 640,
+    "height": 640,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 317060,
+    "above_5": 302295,
+    "max_rgb_step": 203
+  },
+  {
+    "name": "stone-star",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "stone-Star",
+    "width": 640,
+    "height": 640,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 310981,
+    "above_5": 281306,
+    "max_rgb_step": 232
+  },
+  {
+    "name": "stone-wild-mix",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "stone-Wild_mix",
+    "width": 640,
+    "height": 640,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 316413,
+    "above_5": 280255,
+    "max_rgb_step": 207
+  },
+  {
+    "name": "wide-000",
+    "index": 0,
+    "title": "Hidden Sanctuary",
+    "variant": "base",
+    "width": 1024,
+    "height": 576,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -2.381083611392344,
+      2.987008570013657,
+      12.193018930856674
+    ],
+    "look": [
+      0.1343575544176144,
+      -0.0784746113522323,
+      -0.9878207240911856
+    ],
+    "different_pixels": 278360,
+    "above_5": 103439,
+    "max_rgb_step": 158
+  },
+  {
+    "name": "wide-486",
+    "index": 486,
+    "title": "Every Drop Takes the Long Way",
+    "variant": "base",
+    "width": 1024,
+    "height": 576,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      -0.17401310503341913,
+      1.3963595987387216,
+      11.69698143473104
+    ],
+    "look": [
+      -0.008572236716559295,
+      0.23158608064272046,
+      -0.9727766465176984
+    ],
+    "different_pixels": 481328,
+    "above_5": 200706,
+    "max_rgb_step": 120
+  },
+  {
+    "name": "wide-489",
+    "index": 489,
+    "title": "Somebody Upholstered the Rocks",
+    "variant": "base",
+    "width": 1024,
+    "height": 576,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      0.635106290275874,
+      1.6381563694244532,
+      13.709066598340762
+    ],
+    "look": [
+      0.029486133495137724,
+      0.08003311071517588,
+      -0.9963559951747968
+    ],
+    "different_pixels": 450690,
+    "above_5": 210760,
+    "max_rgb_step": 165
+  },
+  {
+    "name": "wide-493",
+    "index": 493,
+    "title": "Three Streams Before Dark",
+    "variant": "base",
+    "width": 1024,
+    "height": 576,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      5.868099393782257,
+      1.5968866040096712,
+      6.670841825736964
+    ],
+    "look": [
+      -0.5498332801563383,
+      0.1906239821044148,
+      -0.8132317390997337
+    ],
+    "different_pixels": 1,
+    "above_5": 0,
+    "max_rgb_step": 1
+  },
+  {
+    "name": "wide-494",
+    "index": 494,
+    "title": "Straight Down the Green Wall",
+    "variant": "base",
+    "width": 1024,
+    "height": 576,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      1.488193276728912,
+      0.7701147418723986,
+      4.937822888899424
+    ],
+    "look": [
+      -0.2145674178101036,
+      0.4693051429690456,
+      -0.85657078282948
+    ],
+    "different_pixels": 448301,
+    "above_5": 211653,
+    "max_rgb_step": 119
+  },
+  {
+    "name": "phone-489",
+    "index": 489,
+    "title": "Somebody Upholstered the Rocks",
+    "variant": "base",
+    "width": 384,
+    "height": 768,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      0.635106290275874,
+      1.6381563694244532,
+      13.709066598340762
+    ],
+    "look": [
+      0.029486133495137724,
+      0.08003311071517588,
+      -0.9963559951747968
+    ],
+    "different_pixels": 138488,
+    "above_5": 45434,
+    "max_rgb_step": 104
+  },
+  {
+    "name": "phone-493",
+    "index": 493,
+    "title": "Three Streams Before Dark",
+    "variant": "base",
+    "width": 384,
+    "height": 768,
+    "frames": 9,
+    "quality": "High",
+    "cameraMargin": 0,
+    "time": 0.3000000000000001,
+    "eye": [
+      5.868099393782257,
+      1.5968866040096712,
+      6.670841825736964
+    ],
+    "look": [
+      -0.5498332801563383,
+      0.1906239821044148,
+      -0.8132317390997337
+    ],
+    "different_pixels": 2,
+    "above_5": 0,
+    "max_rgb_step": 1
+  }
+]

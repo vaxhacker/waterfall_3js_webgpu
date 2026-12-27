@@ -1,0 +1,12 @@
+ms speed-baseA 489 48 15.279 20.191
+ms speed-baseA 494 48 9.766 12.887
+ms speed-baseA 493 48 6.569 9.887
+ms speed-pickedA 489 48 14.038 18.033
+ms speed-pickedA 494 48 8.840 13.197
+ms speed-pickedA 493 48 6.125 8.647
+ms speed-pickedB 489 48 14.107 18.761
+ms speed-pickedB 494 48 9.954 12.848
+ms speed-pickedB 493 48 5.993 9.415
+ms speed-baseB 489 48 15.207 21.230
+ms speed-baseB 494 48 9.637 13.433
+ms speed-baseB 493 48 7.038 10.873
