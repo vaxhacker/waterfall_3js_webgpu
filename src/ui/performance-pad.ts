@@ -24,14 +24,13 @@ export class PerformancePad extends LitElement {
   declare preview?: () => (() => void) | undefined
   declare levels?: readonly number[]
   private timer: number | undefined
-  private pointer: number | undefined
-  private pressing = false
+  private owner: number | string | undefined
+  private get pressing() { return this.owner !== undefined }
   private release: (() => void) | undefined
 
-  private begin(pointer?: number) {
+  private begin(owner: number | string) {
     if (this.pressing) return
-    this.pressing = true
-    this.pointer = pointer
+    this.owner = owner
     window.addEventListener('blur', this.cancel)
     document.addEventListener('visibilitychange', this.cancel)
     if (!this.preview) return
@@ -46,8 +45,7 @@ export class PerformancePad extends LitElement {
   private end(apply: boolean) {
     if (!this.pressing) return
     clearTimeout(this.timer)
-    this.pressing = false
-    this.pointer = undefined
+    this.owner = undefined
     window.removeEventListener('blur', this.cancel)
     document.removeEventListener('visibilitychange', this.cancel)
     const tapped = !this.held
@@ -69,7 +67,7 @@ export class PerformancePad extends LitElement {
     this.begin(e.pointerId)
   }
   private up(e: PointerEvent) {
-    if (this.pointer !== e.pointerId) return
+    if (this.owner !== e.pointerId) return
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
     this.end(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)
   }
@@ -77,8 +75,8 @@ export class PerformancePad extends LitElement {
     if (!this.pressing && e.key === 'Escape') return
     if (e.key === 'Escape') this.cancel()
     else if (e.key === ' ' || e.key === 'Enter') {
-      if (e.type === 'keydown' && !e.repeat) this.begin()
-      else if (e.type === 'keyup' && this.pointer === undefined) this.end(true)
+      if (e.type === 'keydown' && !e.repeat) this.begin(e.key)
+      else if (e.type === 'keyup' && this.owner === e.key) this.end(true)
     } else return
     e.stopPropagation()
     e.preventDefault()

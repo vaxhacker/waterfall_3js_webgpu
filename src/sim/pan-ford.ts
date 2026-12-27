@@ -1,6 +1,7 @@
 import { moodStep, writtenRoot } from './mood-design'
 import type { AudioDesign } from './audio-design'
 import { stereoAnalysers } from './audio-nodes'
+import { swungSpan } from './pulse-clock'
 import { createHum } from './pan-ford-hum'
 import { createNotes } from './pan-ford-notes'
 import { escapes, fordPhrase, fordPitch, fordRoot, touchOf } from './pan-ford-score'
@@ -42,7 +43,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   const hum = createHum(nodes, reference, ground, level)
 
   const history: { at: number; note: number; semitone: number }[] = []
-  let clock: { at: number; step: number; seconds: number } | undefined
+  const clock: { at: number; step: number; span: number }[] = []
   /** What each note does to the echo: the ones still ahead, and the last that went in. */
   let sends: { at: number; end: number; escaping: boolean }[] = []
   const sent = (time: number) => sends.findLast(note => note.escaping && note.at <= time)
@@ -81,7 +82,8 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   }
   function silence() {
     if (!current) return
-    current = clock = begun = undefined
+    current = begun = undefined
+    clock.length = 0
     silentSince = ctx.currentTime
     history.length = 0
     sends = []
@@ -119,7 +121,8 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       const from = begun
       if (from) origin = step - from.step - Math.round((when - from.at) / duration)
       const place = step - origin, at = (place % steps + steps) % steps
-      clock = { at: when, step: place, seconds: duration }
+      clock.push({ at: when, step: place, span: swungSpan(step, duration, s.audioSwing) })
+      if (clock.length > 6) clock.shift()
       const index = written.findIndex(note => note.step === at)
       // The opening note has already been played, by hand.
       if (from && place > from.step) begun = undefined
@@ -139,6 +142,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
         strike(s, at, 0, 0.9, 1, escapes(s, byHand++))
         return true
       }
+      clock.length = 0
       begun = { at, step: first.step }
       strike(s, at, first.semitone, first.velocity, first.length, touchOf(s, written, 0, 0).echo)
       remember(at, 0, first.semitone)
@@ -166,8 +170,10 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       }
       const { steps } = fordPhrase(s)
       const latest = history.findLast(note => note.at <= time), last = sent(time)
-      // Pulses are written a moment ahead of their time.
-      const place = clock && clock.step + Math.min(1, (time - clock.at) / clock.seconds)
+      // Follow the interval being heard, regardless of how many future
+      // pulses the latest refill added.
+      const beat = clock.findLast(p => p.at <= time)
+      const place = beat ? beat.step + Math.min(1, (time - beat.at) / beat.span) : begun?.step
       return {
         time, rate: ctx.sampleRate, sounding: notes.sounding,
         traces: { deep: wave(reader.deep), reed: wave(reader.reed) },

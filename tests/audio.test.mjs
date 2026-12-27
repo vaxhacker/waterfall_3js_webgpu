@@ -658,6 +658,15 @@ test('vowels sweep smoothly and a quieter phrase always answers from the other b
   }
 })
 
+test('distant calls follow a key change across the octave boundary at 117.5 Hz', () => {
+  for (const root of [110, 130]) {
+    const ratio = 2 ** ((root < 117.5 ? 3 : -3) / 12)
+    const original = callPhrase(root, () => 0.2)
+    const shifted = callPhrase(root * ratio, () => 0.2, root)
+    for (const [i, note] of shifted.entries()) assert.ok(Math.abs(note.start / original[i].start - ratio) < 1e-9)
+  }
+})
+
 test('windowed grains stay inside the source at both transposition and playhead limits', () => {
   for (const audioPitch of [-24, 0, 24]) {
     for (const audioPlayhead of [0, 50, 100]) {

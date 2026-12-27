@@ -34,6 +34,8 @@ export async function checkProbeHold(page) {
   await hold.focus()
   await page.keyboard.down('Space')
   assert.deepEqual(await steps(), ['Falls'])
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await steps(), ['Falls'], 'Space still owns the audition')
   await page.keyboard.up('Space')
   await page.keyboard.down('Enter')
   await page.keyboard.press('Escape')

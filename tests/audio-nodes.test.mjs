@@ -247,6 +247,25 @@ function ford(t, echo) {
   return { ctx, ford, gate, s, step: 15 / 96 }
 }
 
+test('the PAN•FORD playhead follows the audible swung interval across refills', t => {
+  for (const audioSwing of [0, 12, 50]) {
+    const { ctx, ford: voice, s } = ford(t, 0)
+    const tick = 0.125, span = tick * (1 + audioSwing / 100)
+    const pulse = i => voice.pulse({ ...s, audioSwing }, i, 6 + tick * (i + (i % 2) * audioSwing / 100), tick)
+    pulse(0)
+    pulse(1)
+    ctx.currentTime = 6 + span / 2
+    assert.ok(Math.abs(voice.read().phase * 64 - 0.5) < 1e-9)
+    pulse(2)
+    ctx.currentTime = 6 + (span + 2 * tick) / 2
+    const before = voice.read().phase
+    assert.ok(Math.abs(before * 64 - 1.5) < 1e-9)
+    pulse(3)
+    assert.equal(voice.read().phase, before)
+    voice.close()
+  }
+})
+
 test('Echo left of PAN•FORD counts on until the echo of a loop note begins', t => {
   const { ctx, ford: voice, s, step } = ford(t, 100), readings = []
   for (let i = 0, next = 0; i < 1000; i++, ctx.currentTime += .04) {
@@ -315,6 +334,36 @@ function desk(t, sample, ceiling) {
   return { ctx, mixer, run }
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
+
+test('a delayed refill plays only the remaining drums, koto and Tekher strikes', t => {
+  const { ctx, mixer } = desk(t)
+  const s = {
+    ...m.defaults, ...silent, audioTempo: 40, audioSwing: 0, audioBeat: 85, audioNightGlass: 0,
+    audioBreakPattern: 0, audioBreakShift: -2, audioBreaks: 100, audioBreakHats: 100, audioBreakKick: 0, audioBreakSnare: 0,
+    audioTekher: 85, audioTekherA: 1, audioTekherGate: 100, audioTekherFills: 0, audioTekherRoll: 100,
+    audioSankyoku: 88, audioSankyokuCycle: 2, audioSankyokuKotoPulses: 8, audioSankyokuKotoRests: 0,
+    audioSankyokuKotoOffset: 0.5, audioSankyokuKotoMix: 100, audioSankyokuHuman: 0, audioSankyokuMa: 0,
+    audioSankyokuFluteMix: 0, audioSankyokuShamisenMix: 0, audioSankyokuDrumMix: 0,
+  }
+  const start = ctx.currentTime
+  mixer.update(3, 8, s, start)
+  const attacks = [], create = ctx.createBufferSource
+  ctx.createBufferSource = () => {
+    const source = create()
+    source.start = (when, offset) => attacks.push({ time: when - start, offset })
+    return source
+  }
+  // Step one began at 383 ms. Its roll, burst and pluck are still due.
+  ctx.currentTime = start + 0.416
+  mixer.schedule(ctx.currentTime)
+  mixer.schedule(ctx.currentTime)
+  assert.ok(attacks.every(a => a.time >= 0.416))
+  const at = time => attacks.filter(a => Math.abs(a.time - time) < 1e-6)
+  for (const i of [1, 2]) assert.equal(at(0.383 + i * 0.375 / 7).length, 1)
+  assert.deepEqual(at(0.47675).map(a => a.offset), [0.09375])
+  assert.ok(at(0.5705).length > 0)
+  mixer.close()
+})
 
 test('two live decks share one refill timer and release it across interruptions and teardown', t => {
   const { ctx, mixer, run } = desk(t)

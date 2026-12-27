@@ -80,7 +80,11 @@ export function createWf2080(
   shared.set(ctx, loops)
   const reading: WfReading = { state: 'loading', time: 0, sound: 0, bar: 0 }
   let node: AudioWorkletNode | undefined
-  let bar = Math.max(0, Math.floor((clock?.points.at(-1)?.step ?? 0) / 16))
+  // The lookahead is shorter than one bar. Keep its downbeat separate
+  // from the chord being heard, even when opening mid-playback.
+  let bar = Math.max(0, Math.floor((clock?.stepAt(ctx.currentTime) ?? 0) / 16))
+  const ahead = clock?.points.find(p => p.step % 16 === 0 && p.swung > ctx.currentTime)
+  let queued = ahead && { bar: ahead.step / 16, when: ahead.swung }
   let resting = false, closed = false
   let playing: WfSound | undefined
   let ready: Promise<void> | undefined
@@ -111,7 +115,19 @@ export function createWf2080(
     },
   }
 
-  /** Send the sound and its chord. */
+  function advance() {
+    if (queued && queued.when <= ctx.currentTime) {
+      bar = queued.bar
+      queued = undefined
+    }
+  }
+  function schedule(s: Wf2080Settings) {
+    if (!playing || !queued) return
+    const bars = barsOf(playing, s)
+    if (bars && queued.bar % bars === 0) send({ when: queued.when, notes: wfSteps(playing, s, queued.bar) })
+  }
+  /** Sending a sound replaces the processor's queue. Retune the current
+   * chord immediately, then put back the next one at its original time. */
   function refresh() {
     if (!node) return
     const wanted = soundOf(current)
@@ -119,8 +135,9 @@ export function createWf2080(
     // Keep the old sound until all four loops of the new one are here.
     if (!playing || here()) playing = wanted
     reading.sound = wfSounds.indexOf(playing)
-    reading.bar = bar
+    advance()
     send({ sound: reading.sound, frame: wfFrame(playing, current), notes: wfSteps(playing, current, bar) })
+    schedule(current)
   }
   async function start() {
     try {
@@ -166,17 +183,32 @@ export function createWf2080(
       else if (turned && playing) send({ frame: wfFrame(playing, current) })
     },
     pulse(s: Wf2080Settings, step, when) {
-      if (step % 16 || closed) return
-      reading.bar = bar = step / 16
+      if (closed) return
+      advance()
+      const next = Math.floor(step / 16)
+      if (next === bar || next === queued?.bar) return
+      if (step % 16 === 0) {
+        queued = { bar: next, when }
+        schedule(s)
+        return
+      }
+      // The clock skipped a downbeat. Join the current chord, even if
+      // several bars went by, without striking a held chord again.
       const bars = playing && barsOf(playing, s)
-      if (!playing || !bars || bar % bars) return
-      send({ when, notes: wfSteps(playing, s, bar) })
+      if (playing && bars && Math.floor(bar / bars) !== Math.floor(next / bars)) {
+        send({ when: ctx.currentTime, notes: wfSteps(playing, s, next) })
+      }
+      bar = next
     },
     read() {
+      advance()
+      reading.bar = bar
       reading.time = ctx.currentTime
       return reading
     },
     silence() {
+      advance()
+      queued = undefined
       resting = true
       set(bus.gain, 0, 0.02)
       send('rest')

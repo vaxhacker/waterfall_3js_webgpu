@@ -276,13 +276,15 @@ export function drumSignal(s: Drums, tick: number, id: number) {
   const release = (s.audioBreakFall * s.audioTempo) / 15000
   let peak = 0
   for (let step = Math.floor(tick); step >= 0 && step > tick - release - 1; step--) {
-    const delay = tick - step - (step % 2 ? s.audioSwing / 100 : 0)
-    if (delay < 0) continue
+    // Form the onset in score order. Subtracting swing separately can
+    // put a hit just below zero at the very instant it should peak.
+    const start = step + (step % 2 ? s.audioSwing / 100 : 0)
+    if (tick < start) continue
     const hit = mark(s, step, voice)
     const level = strength(s, step, voice, hit)
     if (level <= 0) continue
     for (let i = 0; i < pulses(hit); i++) {
-      const t = (delay - i * spacing(hit)) / release
+      const t = (tick - (start + i * spacing(hit))) / release
       if (t >= 0 && t < 1) peak = Math.max(peak, level * attenuation(i) * (1 - t) ** 2)
     }
   }

@@ -58,8 +58,8 @@ async function checkSteelSound(page, recipes) {
     return {
       // On a fourths layout, every generated scale degree occupies
       // the right half or the centreline. Measure complete phrases.
-      phrases: await Promise.all(presets.filter(s => s.audioSteelHits).map(patch =>
-        render({ ...patch, audioTempo: 112 }, { strokes: 64, seconds: 9 }))),
+      phrases: await Promise.all(presets.filter(s => s.audioSteelHits).flatMap(patch =>
+        [0, 7].map(audioMood => render({ ...patch, audioMood, audioTempo: 112 }, { strokes: 64, seconds: 9 })))),
       leftSide: await render(manual, { manual: 1, noteIndex: 5 }),
       normal: await render({}),
       again: await render({}),
@@ -77,7 +77,7 @@ async function checkSteelSound(page, recipes) {
       stress: await Promise.all([32000, 44100, 48000, 96000].map(rate => render(extreme, { rate, strokes: 32, manual: 10 }))),
     }
   }, recipes)
-  assert.equal(audio.phrases.length, 4)
+  assert.equal(audio.phrases.length, 8)
   for (const phrase of audio.phrases) {
     assert.ok(phrase.left > 0 && phrase.right > 0)
     assert.ok(Math.abs(10 * Math.log10(phrase.right / phrase.left)) < 0.5)

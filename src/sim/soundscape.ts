@@ -1,5 +1,5 @@
 import type { NightGlass } from './night-glass'
-import { chordOf, chordPitch, type Mood, moodOf } from './mood-design'
+import { chordOf, chordPitch, type Mood, moodOf, writtenRoot } from './mood-design'
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
@@ -51,9 +51,9 @@ const calls = [
   ],
 ] as const
 
-export function callPhrase(root: number, random = Math.random) {
+export function callPhrase(root: number, random = Math.random, written = root) {
   const motif = calls[Math.floor(random() * calls.length)] ?? calls[0]
-  const pitch = root * 2 ** Math.ceil(Math.log2(940 / root))
+  const pitch = root * 2 ** Math.ceil(Math.log2(940 / written))
   const bank = (random() < 0.5 ? -1 : 1) * (0.43 + random() * 0.47)
   const pace = 0.84 + random() * 0.32
   const gap = 0.81 + random() * 0.32
@@ -223,8 +223,8 @@ export function createSoundscape(
   }
 
   const bird = noteOutputs(nodes)
-  function call(time: number, pitch: number) {
-    for (const note of callPhrase(pitch)) {
+  function call(time: number, s: AudioDesign) {
+    for (const note of callPhrase(s.audioRoot, Math.random, writtenRoot(s))) {
       const start = playableAt(ctx, time + note.offset)
       const o = ctx.createOscillator()
       const envelope = bird(o, birds, start + note.length, note.pan, note.level)
@@ -302,7 +302,7 @@ export function createSoundscape(
     }
     if (s.audioCalls && nextCall < horizon) {
       const start = Math.max(now, nextCall)
-      call(start, s.audioRoot)
+      call(start, s)
       nextCall = start + s.audioCallGap * (0.81 + 0.38 * Math.random())
     }
   }

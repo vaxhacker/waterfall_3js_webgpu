@@ -31,7 +31,7 @@ export class TekherStudio extends InstrumentPanel {
     for (const id of ['A', 'B'] as const) {
       const roll = this.renderRoot.querySelector<HTMLElement>(`#audioTekher${id}`)?.parentElement
       if (!roll) continue
-      const last = step % this.settings[`audioTekher${id}`]
+      const last = step % Math.round(this.settings[`audioTekher${id}`])
       const x = step < 0 ? '-20%' : `${100 * last / slots.length}%`
       if (roll.style.getPropertyValue('--cursor') !== x) roll.style.setProperty('--cursor', x)
     }
@@ -40,8 +40,8 @@ export class TekherStudio extends InstrumentPanel {
   private clock(id: 'A' | 'B') {
     const key = `audioTekher${id}` as const
     const [label, min, max] = tekher.controls[key]
-    const value = this.held.value(key, this.settings[key])
-    const offset = id === 'A' ? 0 : this.settings.audioTekherShift
+    const value = Math.round(this.held.value(key, this.settings[key]))
+    const offset = id === 'A' ? 0 : Math.round(this.settings.audioTekherShift)
     const hint = tekher.advice[key]
     return html`<div class=${`counter ${id === 'A' ? 'bass' : 'metal'}`}>
       <div class="address">
