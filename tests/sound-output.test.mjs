@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { after, test } from 'node:test'
+import { after, test as register } from 'node:test'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 
@@ -17,7 +17,10 @@ const rate = 48000, half = 2.5
 // Load the same app bundle and browser once for this file. Give each test
 // a fresh context so routes, audio worklets and patched globals stay local.
 let browser, source
-after(async () => { await browser?.close() })
+const finished = []
+function test(name, check) {
+  finished.push(register(name, check))
+}
 
 async function soundSource() {
   const { outputFiles } = await build({
@@ -366,3 +369,9 @@ test('a video transition keeps both listeners on their own stages until B takes 
   assert.deepEqual(trace.visits, [...pair, ...pair, ...pair, ...pair, [165, false]])
   assert.ok(trace.peaks.every(peak => peak > .001), JSON.stringify(trace.peaks))
 })
+
+// In an --eval worker the root after hook can wait for beforeExit. Close
+// Chrome as soon as these tests settle, including filtered and failed cases.
+// Do not block module evaluation while the other suites are registering.
+const closed = Promise.all(finished).then(() => browser?.close())
+after(() => closed)

@@ -174,10 +174,13 @@ test('turning one boulder hardly moves the others', () => {
 })
 
 test('the pile moves with the falls and never jumps', () => {
-  const rocks = [all, [1, 2], [0, 3, 5, 7]].map(pile), scenes = r.presets
-    .map((_, i) => r.preset(i))
-    .filter(scene => !r.rockProblem(scene))
-    .filter((_, i) => i % 60 === 7)
+  const rocks = [all, [1, 2], [0, 3, 5, 7]].map(pile), scenes = []
+  let eligible = 0
+  for (let i = 0; i < r.presets.length; i++) {
+    const scene = r.preset(i)
+    if (r.rockProblem(scene)) continue
+    if (eligible++ % 60 === 7) scenes.push(scene)
+  }
   for (const s of scenes) for (const [key, low, high, step] of [['fallFlare', .12, 2, .02], ['fallTwist', -720, 720, 2], ['fallSpread', -.64, .91, .02], ['fallArch', -1, 3, .04], ['lip', 1, 8, .05]]) {
     // The samples and poses below are numeric snapshots. The next value
     // can use the same full scene once the previous curve has been read.
