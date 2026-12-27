@@ -11,6 +11,9 @@ export function chantPreview(s: ChantSettings, pair: number) {
   const harmony = s.audioChantHarmony ? call.harmony : 0
   const bottom = Math.min(...pitches) + Math.min(harmony, 0)
   const top = Math.max(...pitches) + Math.max(harmony, 0)
+  // The signed harmony can extend either end of the range. Centring 51 units on y
+  // = 36 leaves 8 clear at both edges after allowing for the 5-unit note. The
+  // eight-semitone minimum caps the spacing of a narrow phrase.
   const pitchY = (pitch: number) => 36 - 51 * (pitch - (top + bottom) / 2) / Math.max(8, top - bottom)
   const duration = (line: typeof call) => line.events.reduce((t, e) => t + e.duration, line.pause)
   const split = duration(call), reply = duration(answer)
@@ -55,6 +58,9 @@ export function chantPreview(s: ChantSettings, pair: number) {
     const side = notes[reading.line - pair]
     if (!side) return
     const item = reading.note === undefined ? side.rest : side.events[reading.note]
+    // The plot is 300 units wide, so three units are 1%. A tempo change scales
+    // both the elapsed time and the span in x by the same factor. A held phase
+    // keeps its place even through a rest.
     if (item) return x(item.at + reading.phase * item.duration) / 3
   }
   return { pair, graphic, position }

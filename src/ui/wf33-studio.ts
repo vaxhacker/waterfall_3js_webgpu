@@ -41,12 +41,17 @@ const centerHint = 'Return the stick to the center. Its path keeps running aroun
 
 /** One cycle of an element, as it sounds when a note begins. */
 function cycleOf(element: Wf33Element) {
+  // One turn here means one carrier cycle. With a 3.5 ratio the modulator
+  // completes three and a half turns, so Glass returns to zero but the next cycle
+  // bends the other way. Both phases repeat after two turns.
   const points = 96
   const values = Array.from({ length: points + 1 }, (_, i) => {
     const at = i / points
     if ('table' in element) return wf33Drawing(element.table, at)
     return Math.sin(2 * Math.PI * at + element.bend * Math.sin(2 * Math.PI * element.ratio * at))
   })
+  // Scaling by each drawing's own sampled peak gives all four shapes the same
+  // 18-unit height above or below the centre, regardless of the gain in the mix.
   const top = Math.max(...values.map(Math.abs))
   return values.map((v, i) => `${i ? 'L' : 'M'}${((100 * i) / points).toFixed(1)} ${(20 - (18 * v) / top).toFixed(1)}`).join('')
 }

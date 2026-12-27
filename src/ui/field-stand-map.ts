@@ -114,9 +114,15 @@ export class FieldStandMap extends ScenePart {
       move: (dx, dy, event) => {
         if (rotation) {
           const a = angle * Math.PI / 180
+          // The handle is 41 CSS pixels from the stand before the edge clamp. Zero
+          // points up, so its screen offset is (41 sin a, −41 cos a). Adding the
+          // drag and taking atan2(right, up) recovers a clockwise bearing.
           const turn = Math.atan2(Math.sin(a) * 41 + dx, Math.cos(a) * 41 - dy)
           apply(event, { [key]: wrapAim(turn * 180 / Math.PI) })
         } else {
+          // Invert left and base separately. A move of 10% of the stage width
+          // spans .10/.81 across the rails, while 10% upward adds .10/.69 in
+          // depth.
           apply(event, moveMic(n, start.x + dx / (.81 * box.width), start.depth - dy / (.69 * box.height), placement(this.written, n).rail))
         }
       },
