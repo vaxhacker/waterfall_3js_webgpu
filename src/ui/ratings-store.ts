@@ -1,3 +1,4 @@
+import { popularity } from '../analytics'
 import { renamedScenes } from '../sim/config'
 import { appCriteria, appHints, rate, readRatings, sceneCriteria, writeRatings, type Ratings } from '../sim/star-ratings'
 
@@ -14,6 +15,7 @@ export class RatingsStore<Id extends string = string> {
     private readonly key: string,
     private readonly renamed?: ReadonlyMap<string, string>,
     readonly hints?: Readonly<Partial<Record<Id, string>>>,
+    private readonly event?: 'scene_rating' | 'app_rating',
   ) {
     this.ids = Object.keys(criteria) as Id[]
   }
@@ -40,6 +42,7 @@ export class RatingsStore<Id extends string = string> {
     } catch {
       // Tried again with the next star.
     }
+    if (this.event) popularity(this.event, name, id, stars)
     this.changes.dispatchEvent(new Event('change'))
   }
 
@@ -57,6 +60,6 @@ export class RatingsStore<Id extends string = string> {
   }
 }
 
-export const sceneRatings = new RatingsStore(sceneCriteria, 'cascade.scene-ratings.v1', renamedScenes)
+export const sceneRatings = new RatingsStore(sceneCriteria, 'cascade.scene-ratings.v1', renamedScenes, undefined, 'scene_rating')
 /** By the id of the app, which stays when its title changes. */
-export const appRatings = new RatingsStore(appCriteria, 'waterfallsim.app-ratings.v1', undefined, appHints)
+export const appRatings = new RatingsStore(appCriteria, 'waterfallsim.app-ratings.v1', undefined, appHints, 'app_rating')

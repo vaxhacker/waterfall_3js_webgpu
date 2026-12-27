@@ -1,3 +1,4 @@
+import { popularity } from '../analytics'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import type { AppPreviewRenderer } from './app-preview'
@@ -354,6 +355,7 @@ export class InstrumentMenu extends LitElement {
   }
   private favorite(id: AppId, event?: MouseEvent) {
     this.stars = toggleStar(storageKey, this.stars, id, savedApps)
+    popularity('app_favorite', id, '', Number(this.stars.has(id)))
     if (this.starred) {
       const position = this.results.ids.indexOf(id)
       this.results = this.find()

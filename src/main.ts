@@ -5,7 +5,7 @@ import { toolPointer } from './ui/tool-pointer'
 import { waitPointer } from './ui/wait-pointer'
 import { ClickMapping } from './ui/click-mapping'
 import { focusWindow } from './ui/events'
-import { report } from './analytics'
+import { analyticsCatalog, popularity, report } from './analytics'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { forgetArrivals, levelsTaken } from './sim/arrival'
@@ -865,6 +865,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // the simulation, restarting held notes or losing an orbit adjustment.
     if (player.held) player.toggleHold()
     this.landing = undefined
+    if (!player.tour.shared) popularity('tour_start', player.tour.name)
     this.achievements.progress.collect('tour', player.tour.name)
     this.lab.sim.paused = false
     this.showTourMacros(player.tour)
@@ -932,6 +933,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.presenting = presenting
     this.tour = new TourPlayer(tour, presenting)
     this.opened = {}
+    if (!tour.shared) popularity('tour_start', tour.name)
     this.achievements.progress.collect('tour', tour.name)
     if (!presenting) this.showTourMacros(tour)
     if (flowing) this.enterTour()
@@ -1283,6 +1285,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return
     }
     const mix = this.lab.crossfader
+    popularity('scene_select', index)
     if (!mix || !this.mixPicker) return this.load(index)
     const side = this.mixPicker
     // A deck on screen plays on until the next land and its stone are there.
@@ -1353,6 +1356,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (this.destination === null || this.tour || this.lab.sim.paused) return this.load(this.index + direction, 'browse')
     const { length } = presets
     const target = ((this.afterMorph ?? this.destination) + direction + length) % length
+    popularity('scene_browse', target)
     if (!this.track.active) return this.morphTo(target, this.manualOptions)
     this.afterMorph = target
     this.track.hurry()
@@ -1365,6 +1369,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { lab } = this
     if (!lab.ready) return
     const index = this.randomScenes.take(lab.index)
+    popularity('scene_random', index)
     const settings = this.keepVolume(preset(index, lab.settings))
     this.morphInto({ index, settings, loaded: settings, shared: false, edited: false, given: undefined, sameVisit: false },
       { ...joinTours(lab.settings, settings, this.calm.matches), out: 0.6, in: 0.9 })
@@ -1406,6 +1411,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.waitingForMorph = undefined
     this.owed = 0
     this.pressed = false
+  }
+  private selectMorph(index: number, options?: SlideOptions) {
+    popularity('scene_select', index)
+    this.morphTo(index, options)
   }
   private morphTo(index: number, options?: SlideOptions) {
     this.opened = {}
@@ -1691,6 +1700,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const transitionTime = this.tour ? this.tour.tick(elapsed, attack) : elapsed
     if (this.tour && playing !== this.tour.tour) {
       // The tour that waited takes over.
+      if (playing && !playing.loop && !playing.shared) popularity('tour_complete', playing.name)
       if (!playing?.loop) this.achievements.did('tour-end')
     }
     if (transitionTime === undefined) {
@@ -1706,6 +1716,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return
     }
     if (this.tour && !next) {
+      if (!this.tour.tour.shared) popularity('tour_complete', this.tour.tour.name)
       this.achievements.did('tour-end')
       if (!this.tour.ended) this.resetTrack()
       this.requestUpdate()
@@ -2055,6 +2066,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     })
   }
   protected override firstUpdated() {
+    analyticsCatalog(presets, appDirectory, tours)
     this.addEventListener('scene-picture', this.requestPicture)
     this.addEventListener('read-mark', (e) => {
       const read = (e as CustomEvent<(point: Reading['world']) => void>).detail
@@ -2353,6 +2365,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (id === 'widget') {
       this.menu(null)
       this.hiddenUI = false
+      if (!this.score.monitor) popularity('app_launch', id)
       this.score.showWidget()
     } else if (id === 'timeline') void this.editTour()
     else if (id === 'color' || id === 'mixer' || id === 'input') void this.openStudio(id)
@@ -2416,6 +2429,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (this.colorPicking || (this.probing && small())) this.toggleProbe()
     this.menu(null)
     this.hiddenUI = false
+    if (!this.apps.has(id)) popularity('app_launch', id)
     this.apps = new Set(this.apps).add(id)
     this.achievements.progress.collect('app', id)
     this.foreground = id
@@ -2471,6 +2485,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private visitScene = (event: CustomEvent<SceneVisit>) => {
     const { index, elevation } = event.detail
     if (!presets[index]) return
+    popularity('scene_select', index)
     this.load(index)
     if (elevation !== undefined) {
       this.change(new CustomEvent('tune', { detail: { elevation } }))
@@ -2556,6 +2571,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (open) {
       if (id === 'explorer' && small()) this.math = false
       this.foreground = id
+      popularity('app_launch', id)
       this.achievements.progress.collect('app', id)
     } else {
       this.jumps.leave(id)
@@ -3027,6 +3043,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.settings = this.keepVolume(preset(this.index, this.lab.settings))
     this.lab.clear()
     this.achievements.switched(this.index)
+    if (kind === 'browse') popularity('scene_browse', this.index)
     this.achievements.visited(presets[this.index]?.name, this.lab.settings)
     this.menu(null)
     this.requestUpdate()
@@ -3827,8 +3844,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         @choose=${(e: CustomEvent<number>) => this.choosePreset(e.detail)}
                         @mix-with=${(e: CustomEvent<number>) => this.openMix(e.detail)}
                         .options=${this.options}
-                        @quick-morph=${(e: CustomEvent<import('./ui/quick-morph').MorphRequest>) => this.morphTo(e.detail.index, e.detail.options)}
-                        @morph=${(e: CustomEvent<number>) => this.morphTo(e.detail)}
+                        @quick-morph=${(e: CustomEvent<import('./ui/quick-morph').MorphRequest>) => this.selectMorph(e.detail.index, e.detail.options)}
+                        @morph=${(e: CustomEvent<number>) => this.selectMorph(e.detail)}
                       ></preset-browser>`
                     : nothing
                 }
