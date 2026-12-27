@@ -13,7 +13,11 @@ export class DialGesture {
   private drag?: RotaryDrag
   private readonly hand: HeldValue
 
-  constructor(host: LitElement, private readonly gestures: SceneGesture, field: () => Parameter | undefined) {
+  constructor(
+    private readonly host: LitElement & { scene?: object | undefined },
+    private readonly gestures: SceneGesture,
+    private readonly field: () => Parameter | undefined,
+  ) {
     let key: Parameter | undefined
     this.hand = new HeldValue(host, () => {
       if (this.hand.value !== undefined) key = field()
@@ -33,7 +37,12 @@ export class DialGesture {
     delete this.drag // Discard accumulated wheel travel on a cut.
   }
   press(event: PointerEvent, value: number, rotary?: number) {
-    if (!this.hand.press(event, value) || !event.currentTarget) return
+    const scene = this.host.scene, key = this.field()
+    const release = rotary === undefined ? undefined : (up: PointerEvent) => {
+      // A cut or reassignment can already be pending Lit's next update.
+      if (scene === this.host.scene && key === this.field()) this.drag?.move(up)
+    }
+    if (!event.currentTarget || !this.hand.press(event, value, release)) return
     const signal = this.hand.signal
     this.gestures.watch(event, () => { if (this.hand.signal === signal) this.end() })
     if (rotary === undefined) return

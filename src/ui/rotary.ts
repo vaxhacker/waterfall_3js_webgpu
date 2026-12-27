@@ -1,3 +1,5 @@
+import { controlAvailable } from './concealed'
+
 // A rotary range keeps its native keyboard behavior. Drag from the current
 // value in either axis, accumulating small changes and respecting Shift
 // even if the modifier changes in the middle of the gesture.
@@ -32,19 +34,27 @@ export class RotaryDrag {
 
   move(event: PointerEvent) {
     const grab = this.grab
-    if (!grab || grab.id !== event.pointerId || event.currentTarget !== grab.input) return
-    const input = event.currentTarget as HTMLInputElement
+    if (!grab || grab.id !== event.pointerId) return
+    const { input } = grab
+    // A pointerup is sampled in window capture, using the original input.
+    // A plain click or a repeated coordinate must never round the reading.
+    if (event.type === 'pointerup') {
+      if (!Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return
+      if (event.clientX === grab.x && event.clientY === grab.y) return
+      if (!controlAvailable(input)) return
+    } else if (event.currentTarget !== input) return
     if (grab.waiting) {
       const across = Math.abs(event.clientX - grab.x)
       if (across < sideways || across < Math.abs(event.clientY - grab.y)) return
       grab.waiting = false
-      grab.x = event.clientX
+      grab.x += Math.sign(event.clientX - grab.x) * sideways
       input.focus({ preventScroll: true })
     }
     const min = Number(input.min), max = Number(input.max), step = Number(input.step)
     const delta = event.clientX - grab.x - (grab.scrolls ? 0 : event.clientY - grab.y)
     grab.x = event.clientX
     grab.y = event.clientY
+    if (!delta) return
     grab.value = Math.min(max, Math.max(min, grab.value + delta * (max - min) / (event.shiftKey ? 880 : 130)))
     // Let the input enforce its step, including ranges that start between
     // integer values. Use the same tune path as an arrow key.

@@ -18,8 +18,14 @@ const { outputFiles } = await build({
   },
   banner: { js: `
     const window = new EventTarget(), addEventListener = window.addEventListener.bind(window)
+    class ShadowRoot {}
     class Element extends EventTarget {
       attributes = new Set()
+      isConnected = true
+      ownerDocument = { hidden: false }
+      checkVisibility() { return true }
+      matches() { return this.hasAttribute('folded') }
+      getRootNode() { return this.ownerDocument }
       toggleAttribute(name) { this.attributes.add(name) }
       removeAttribute(name) { this.attributes.delete(name) }
       hasAttribute(name) { return this.attributes.has(name) }
@@ -279,4 +285,37 @@ test('a cached control reconnects to its current editor and leaves an explicit d
   controller.hostConnected()
   frames.load(second)
   assert.equal(host.scene, local)
+})
+
+test('a rotary samples a new release coordinate once, while its own hand still holds the original dial', () => {
+  for (const ending of ['up', 'move', 'same', 'fine', 'pointercancel', 'lostpointercapture', 'blur', 'visit', 'parameter', 'fold']) {
+    const panel = Object.assign(new EventTarget(), host())
+    const gestures = new SceneGesture(panel), input = range()
+    let field = 'mist'
+    const dial = new DialGesture(panel, gestures, () => field)
+    const edits = []
+    input.addEventListener('input', () => {
+      edits.push([input.valueAsNumber, input.hasAttribute('data-manual-hold')])
+      dial.move(input.valueAsNumber)
+    })
+    const down = { type: 'pointerdown', currentTarget: input, button: 0, pointerId: 7,
+      clientX: 50, clientY: 80, preventDefault() {} }
+    dial.press(down, 20, 20)
+    fire('pointerup', { pointerId: 8, clientX: 102, clientY: 80 })
+    assert.equal(dial.value, 20)
+    if (ending === 'move' || ending === 'same') dial.turn({ ...down, type: 'pointermove', clientX: 63 })
+    if (ending === 'pointercancel' || ending === 'lostpointercapture' || ending === 'blur')
+      fire(ending, { pointerId: 7, clientX: 102, clientY: 80 })
+    // These changes precede any Lit update or visibility observer.
+    if (ending === 'visit') panel.scene = {}
+    if (ending === 'parameter') field = 'flow'
+    if (ending === 'fold') input.parentElement = { matches: () => true }
+    fire('pointerup', { pointerId: 7, clientX: ending === 'fine' ? 138 : 63,
+      clientY: ending === 'move' ? 67 : 80, shiftKey: ending === 'fine' })
+    const values = ending === 'move' ? [30, 40] : ['up', 'same', 'fine'].includes(ending) ? [30] : []
+    assert.deepEqual(edits, values.map(value => [value, true]), ending)
+    assert.equal(dial.value, undefined, ending)
+    assert.equal(input.hasAttribute('data-manual-hold'), false, ending)
+    gestures.hostDisconnected()
+  }
 })
