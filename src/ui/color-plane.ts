@@ -9,7 +9,7 @@ import { HeldSettings } from './held-value'
 import { SceneGesture } from './scene-gesture'
 import { foundation } from './foundation'
 import {
-  fromHsl, hueGuide, hueSlice, paintSlice, toHsl, toOKLCH, type OKLCH,
+  fromHsl, hueGuide, hueSlice, paintSlice, toHsl, toOKLCH, type ColorPoint, type OKLCH,
 } from './perceptual-color'
 import styles from './styles/color-plane.css'
 export type { ColorPoint } from './perceptual-color'
@@ -59,7 +59,7 @@ export class ColorPlane extends LitElement {
   private readonly hands = new HeldSettings(this, this.gestures)
   private binding = {}
 
-  private get saved() {
+  private get saved(): ColorPoint {
     if (!this.base || !this.channels) return this
     const [h, s, l] = this.channels
     return { hue: this.base[h], saturation: this.base[s], lightness: this.base[l] }
