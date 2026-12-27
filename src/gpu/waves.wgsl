@@ -132,7 +132,7 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
   // Water that strikes the author's rock no longer lands straight below the
   // lip. It reaches the pool where it runs off.
   if(frame.world.y>0.&&flow>0.){
-    impact=impact*(1.-.85*strikeShare(q.x,frame.strikes))+strikePressure(coord,u.axis,t,frame.strikes).x;
+    impact=impact*(1.-divertedShare(q.x,frame.strikes))+strikePressure(coord,u.axis,t,frame.strikes).x;
   }
   var runoff=0.;
   if(u.jets.x>0.){

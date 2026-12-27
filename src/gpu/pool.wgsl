@@ -293,7 +293,7 @@ fn waveVertex(id:u32)->Pool {
   var roller=vec2f(0.);
   let power=plungePower(stream);
   let strike=openWater()*power*sqrt(g.hydraulic.y)*min(1.35,scale);
-  let strength=min(1.73,strike)*(1.-.71*sat(length(bank)))*select(0.,1.,data.z>=0.)*(1.-.85*strikeShare(delta.x,g.strikes));
+  let strength=min(1.73,strike)*(1.-.71*sat(length(bank)))*select(0.,1.,data.z>=0.)*(1.-divertedShare(delta.x,g.strikes));
   let radius=landingRadius(projection,g.ice.x,g.impactSpan);
   if(strength>0.&&abs(delta.x)*radius<1.09*radius+.14&&abs(delta.y)*g.impactAxis.z<5.){
     let step=1./cells;

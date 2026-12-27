@@ -118,16 +118,30 @@ fn sidePressure(q:vec2f,radius:f32,axis:vec4f,jets:vec4f,t:f32,land:array<vec4f,
   return sum;
 }
 
-// The diverted share lands in world space, independently of the original
-// landing axis. Its residual pressure already includes delayed discharge
-// and the shorter second fall, even when the main curtain has run dry.
-// How much of the water at this place along the crest a placed rock takes.
-fn strikeShare(along:f32,strikes:array<vec4f,8>)->f32 {
-  // The first w tells whether there are any.
-  if(strikes[0].w<=0.){return 0.;}
+// RockContact.land groups the crest into eighths. The surface, pressure
+// solver and submerged air all keep the same fraction on the main sheet.
+const STRIKE_TRANSFER=.85;
+struct StrikePair {left:vec3f,right:vec3f,blend:f32}
+fn strikePair(along:f32,strikes:array<vec4f,8>)->StrikePair {
   let x=clamp(4.*along+3.5,0.,7.);
   let i=min(u32(x),6u);
-  return mix(strikes[i].z,strikes[i+1u].z,x-f32(i));
+  return StrikePair(strikes[i].xyz,strikes[i+1u].xyz,x-f32(i));
+}
+fn divertedShare(along:f32,strikes:array<vec4f,8>)->f32 {
+  if(strikes[0].w<=0.){return 0.;}
+  let pair=strikePair(along,strikes);
+  return STRIKE_TRANSFER*mix(pair.left.z,pair.right.z,pair.blend);
+}
+// Pick one of the two real outlets. Interpolating their positions would
+// create a third stream through the stone. Zero means stay on the sheet.
+fn strikeOutlet(along:f32,seed:f32,strikes:array<vec4f,8>)->vec3f {
+  if(strikes[0].w<=0.){return vec3f(0.);}
+  let pair=strikePair(along,strikes);
+  let left=STRIKE_TRANSFER*pair.left.z*(1.-pair.blend);
+  let right=STRIKE_TRANSFER*pair.right.z*pair.blend;
+  if(seed<left){return pair.left;}
+  if(seed<left+right){return pair.right;}
+  return vec3f(0.);
 }
 // The same water again where it lands beyond that rock, with its gradient.
 fn strikePressure(p:vec2f,axis:vec4f,t:f32,strikes:array<vec4f,8>)->vec3f {

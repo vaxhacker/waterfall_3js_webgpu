@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { m, setup, readGlobal, globalsLength } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 import { withParts } from './wgsl-parts.mjs'
+import { shaderProof } from './shader-proof.mjs'
 
 const waterline = {
   quality: 'High', diveEnabled: true, diveEase: 0, diveHeight: -.88, diveBubbles: 80,
@@ -250,5 +251,59 @@ test('The cliff behind the fall meets the submerged bed without a view through t
       assert.ok(hits.every(Boolean), JSON.stringify({ preview, depth, y, firstMiss: hits.indexOf(0) / 20 - 3,
         count: hits.filter(v => !v).length }))
     }
+  }
+})
+
+test('underwater air receives the placed rock outlets without changing the sprite count', () => {
+  const rocks = Array(8).fill(null)
+  rocks[0] = { shape: 'Round', material: 'Slate', turn: 0 }
+  rocks[6] = { shape: 'Tooth', material: 'Slate', turn: 0 }
+  const preset = m.preset(m.presets.findIndex(p => p.name === 'Milkweed at Noon'))
+  const { renderer, device, sim, s, rig, maps, output } = setup({
+    ...preset, ...waterline, floodBase: 0, rocks: m.writeRocks(rocks), rockSpray: 1,
+  })
+  try {
+    for (const rockSpray of [1, 0]) {
+      const scene = { ...s, rockSpray }
+      device.log.draws.length = device.log.uniforms.length = 0
+      renderer.render(output, rig, sim, scene, 0)
+      const frame = device.log.uniforms.find(u => u.length === globalsLength)
+      const strikes = readGlobal(frame, 'strikes')
+      assert.equal(strikes[3], rockSpray)
+      if (rockSpray) assert.deepEqual(strikes, Array.from(renderer.rockSpray.contact.strikes))
+      else assert.ok(strikes.every(v => v === 0))
+      const air = device.log.draws.filter(row => row[0] === 'sprayVS' && row[6] === 131072)
+      assert.deepEqual(air.map(row => row[3]), [3360])
+    }
+    for (const veiled of [false, true]) {
+      const code = renderer.p.drops('parted', veiled).vertex.module.code
+      assert.ok(code.includes('strikeOutlet(band.x'))
+      assert.ok(!code.includes('fn strikePressure('))
+    }
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+})
+
+if (process.env.CASCADE_DAWN) test('a split jet sends the diverted share to discrete outlets', async () => {
+  const code = await withParts(`
+    @group(0) @binding(0) var<storage,read_write> out:array<vec4f>;
+    @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u){
+      var hits:array<vec4f,8>;
+      hits[0].w=f32(id.y);
+      hits[3]=vec4f(-2.,3.,1.,0.);
+      hits[4]=vec4f(2.,3.,.5,0.);
+      let seed=(f32(id.x)+.5)/160.;
+      out[id.y*160u+id.x]=vec4f(strikeOutlet(0.,seed,hits),divertedShare(0.,hits));
+    }`, 'landing')
+  const rows = await shaderProof(process.env.CASCADE_DAWN, code, 160, 2)
+  assert.ok(rows.subarray(0, 640).every(n => n === 0))
+  for (let i = 0; i < 160; i++) {
+    const k = 640 + i * 4
+    const hit = i < 68 ? [-2, 3, 1] : i < 102 ? [2, 3, .5] : [0, 0, 0]
+    assert.deepEqual(Array.from(rows.subarray(k, k + 3)), hit)
+    assert.ok(Math.abs(rows[k + 3] - 102 / 160) < 1e-6)
   }
 })

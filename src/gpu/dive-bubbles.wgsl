@@ -31,7 +31,16 @@ fn entrainedAir(id:u32,i:u32,a:vec4f,b:vec3f)->SprayParticle{
   let width=(.14+.71*turn)*axis.z;
   let offset=thrown-lane.x*axis.z+turn*(.32+power)+width*(a.y-.5);
   let swirl=vec2f(cos(yaw),sin(yaw))*(.03+.13*b.x)*(turn+.3);
-  let xz=start+stream*offset+swirl;
+  var xz=start+stream*offset+swirl;
+  if(g.strikes[0].w>0.){
+    // One choice per parcel, stable through its descent and rise. Keep
+    // the same clock, curl and downstream drift as the main cloud.
+    let outlet=strikeOutlet(band.x,hash(197.+f32(i)*2.17),g.strikes);
+    if(outlet.z>0.){
+      let spread=.27*axis.xy*(2.*a.y-1.);
+      xz=outlet.xy+spread+stream*turn*(.32+power)+swirl;
+    }
+  }
   let surface=whirlSurface(xz).x+poolSwell(xz).x*g.waves.x;
   let p=vec3f(xz.x,surface-depth,xz.y);
   let d=distance(p,g.eye.xyz);
