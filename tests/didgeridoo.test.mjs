@@ -46,6 +46,21 @@ test('Drone follows the root by octaves, with independent tuning and tongue posi
   assert.deepEqual([0, 50, 100].map(m.tongueBand), [950, 1550, 2150])
 })
 
+test('The upper vowel keeps moving while the five lower presets retain their original boost', () => {
+  for (const [name, patch] of Object.entries(m.dronePresets)) {
+    const vowel = patch.audioDidgeridooVowel / 100, lips = patch.audioDidgeridooLips / 100
+    const boost = m.tongueBoost(vowel, lips)
+    if (name === 'High tongue') assert.ok(boost > 18.5 && boost < 19)
+    else assert.equal(boost, 11 + 10 * vowel + 3 * lips)
+  }
+  for (const lips of [0, 0.5, 1]) {
+    for (let i = 1; i <= 100; i++) {
+      const a = m.tongueBoost((i - 1) / 100, lips), b = m.tongueBoost(i / 100, lips)
+      assert.ok(b > a && b - a <= 0.100001 && b <= 19)
+    }
+  }
+})
+
 test('Every pulse count spreads evenly across a bar with repeatable evolving emphasis', () => {
   for (let count = 1; count <= 16; count++) {
     const hits = []

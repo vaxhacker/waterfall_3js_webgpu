@@ -1,5 +1,5 @@
 import { chordStep, writtenRoot } from './mood-design'
-import { dronePitch, tongueAttack, tongueBand } from './didgeridoo-design'
+import { dronePitch, tongueAttack, tongueBand, tongueBoost } from './didgeridoo-design'
 import type { VoiceBuilder } from './voice'
 
 /** Partial coefficients of a lip jet with a rounded opening and faster
@@ -129,7 +129,11 @@ export const createDidgeridoo: VoiceBuilder = (nodes, destination) => {
   const tongue = control(), finger = control()
   const accent = gain(0)
   const burst = gain(1)
-  tongue.connect(accent).connect(burst)
+  // Fill the remaining pressure with the automatic accent. A tap on the
+  // beat can still lift a soft pulse, but never doubles a full attack.
+  const remaining = gain(1)
+  scaled(finger, -1).connect(remaining.gain)
+  tongue.connect(accent).connect(remaining).connect(burst)
   finger.connect(burst)
   scaled(burst, 0.12).connect(turbulence.gain)
   scaled(burst, 0.29).connect(pressure.gain)
@@ -188,7 +192,7 @@ export const createDidgeridoo: VoiceBuilder = (nodes, destination) => {
       set(lower.frequency, band * 0.805, 0.016)
       set(focus.frequency, band, 0.016)
       set(upper.frequency, band * 1.225, 0.016)
-      set(focus.gain, 11 + 10 * vowel + 3 * lips, 0.018)
+      set(focus.gain, tongueBoost(vowel, lips), 0.018)
       set(breath.frequency, s.audioTempo / 480)
       set(squeeze.gain, s.audioDidgeridooCircle / 100)
       set(accent.gain, s.audioDidgeridooAccents / 100, 0.009)
@@ -209,9 +213,10 @@ export const createDidgeridoo: VoiceBuilder = (nodes, destination) => {
       scope.getFloatTimeDomainData(trace)
       let energy = 0
       for (const v of trace) energy += v * v
+      const tap = finger.offset.value
       return {
         time: ctx.currentTime,
-        phase: Math.max(tongue.offset.value * accent.gain.value, finger.offset.value),
+        phase: tap + (1 - tap) * tongue.offset.value * accent.gain.value,
         level: Math.sqrt(energy / trace.length),
       }
     },
