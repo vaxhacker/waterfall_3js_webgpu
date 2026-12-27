@@ -1,4 +1,5 @@
 import { guard } from 'lit/directives/guard.js'
+import { dialNumber } from './setting-step'
 import { selectField } from './select-field'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
@@ -130,7 +131,7 @@ export class FlowSlider extends ParameterRoutes {
     const fraction = (v: number) => log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
     const pct = fraction(value)
     const digits = String(fine).split('.')[1]?.length ?? 0
-    const words = (amount: number) => amount.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
+    const words = (amount: number) => dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
     const display = this.text ?? words(value)
     const live = this.live === undefined || this.hand.value !== undefined ? undefined : words(this.live)
     const set = (event: Event) => {

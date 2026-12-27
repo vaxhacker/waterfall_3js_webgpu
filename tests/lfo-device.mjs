@@ -53,6 +53,14 @@ export async function checkLfoStudio(page) {
     await rack.waitFor()
     assert.equal(await rack.locator('.scope:visible').count(), 4)
     assert.equal(await view.evaluate(el => el.edits.length), 0)
+    const checkRate = async (id, text) => {
+      const lane = voice(id)
+      assert.equal(await lane.locator('.scope .readout b').innerText(), text)
+      assert.equal(await lane.locator('.rate precise-value output').innerText(), text)
+      assert.equal(await slider('Rate', lane).getAttribute('aria-valuetext'), text)
+    }
+    await checkRate('D', '0.075 Hz')
+    await checkRate('A', '0.25 Hz')
     const layout = async () => rack.evaluate(el => {
       const root = el.shadowRoot
       const patch = root.querySelector('lfo-patch').shadowRoot
@@ -122,6 +130,7 @@ export async function checkLfoStudio(page) {
     await rack.getByLabel('Exact value · Rate').fill('0.625')
     await rack.getByLabel('Exact value · Rate').press('Enter')
     assert.equal(await state('rateA'), 0.625)
+    await checkRate('A', '0.625 Hz')
     await button('Pin Rate', voice('A')).click()
     assert.ok(await view.evaluate(el => el.pins.includes('rateA')))
     await button('Unpin Rate', voice('A')).click()
@@ -167,6 +176,8 @@ export async function checkLfoStudio(page) {
     const rate = button('LFO A · Rate', voice('B'))
     await rate.click()
     assert.equal((await state('routes')).rateB, 1)
+    const b = voice('B')
+    assert.equal(await b.locator('.rate .live').innerText(), (await b.locator('.scope .readout b').innerText()).replace(' ', ''))
     await button('LFO C · Phase', voice('A')).click()
     assert.equal((await state('routes')).phaseA, 4)
     const rectA = await rate.boundingBox()
