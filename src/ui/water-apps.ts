@@ -54,7 +54,7 @@ export const waterApps = [
     words: 'upstream river entrance source canal arch gate tunnel liminal gallery pool Riveria destination basin gorge forest watercourse',
     glyph: 'M2 16q3-3 5 0t5 0 5 0 5 0M2 20q3-3 5 0t5 0 5 0 5 0M3 13V9a9 7 0 0 1 18 0v4M7 13V9a5 4 0 0 1 10 0v4',
     tags: ['water', 'river', 'architecture'],
-    use: 'Choose the river and waterfall entrance independently. Preview a basin before changing the landscape.',
+    use: 'Choose the river and waterfall entrance separately. Preview a basin before applying it.',
     lore: 'A book of canal crossings with a different route on every page.',
   }),
   defineApp({
