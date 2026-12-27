@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 test('old water follows the original light and bubble dials, while an explicit zero stays off', () => {
   const old = { ...m.defaults, caustics: 2, diveBubbles: 67 }
@@ -18,6 +20,48 @@ test('old water follows the original light and bubble dials, while an explicit z
   assert.equal(half.diveParticles, 33.5)
   assert.equal(m.morph(off, s, 1, false).diveParticles, -1)
   assert.equal(m.morph(s, { ...s, caustics: 0 }, .5, false).diveShafts, -1)
+})
+
+test('the hue wheel preserves the untinted fraction at every hue and wraps at red', () => {
+  const tint = (diveHue, diveTint) => m.waterTint({ ...m.defaults, diveHue, diveTint })
+  for (let hue = 0; hue <= 360; hue++) {
+    for (const amount of [0, 25, 70, 100]) {
+      const channels = tint(hue, amount)
+      assert.equal(Math.max(...channels), 1)
+      assert.equal(Math.min(...channels), 1 - amount / 100)
+    }
+  }
+  assert.deepEqual(tint(0, 100), [1, 0, 0])
+  assert.deepEqual(tint(120, 100), [0, 1, 0])
+  assert.deepEqual(tint(240, 100), [0, 0, 1])
+  assert.deepEqual(tint(360, 100), tint(0, 100))
+})
+
+if (process.env.CASCADE_DAWN) test('warm scatter stays warm and a large grain has two soft edges at a cell boundary', async () => {
+  const { patch } = m.waterLooks.find(look => look.name === 'Muddy Flood')
+  const tone = m.waterTint({ ...m.defaults, ...patch })
+  // Aim just along the x = 0 face. Put the grain in the second cell at
+  // the extreme left of its random range. A midpoint lookup cuts it in half.
+  // Select just that cell (seed 73.5) through its density draw at seed + 92.
+  const code = await withParts(`
+    struct Sample { eye: vec3f, subTravel: vec3f, subDust: vec4f, diveGlass: vec3f }
+    var<private> g: Sample;
+    fn hash(x:f32)->f32 { return select(.5, .001, x==73.5 || x==73.5+92.); }
+    @group(0) @binding(0) var<storage, read_write> data: array<vec4f>;
+    @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u) {
+      let slope=(f32(id.x)-512.)/1600.;
+      let ray=normalize(vec3f(slope,0.,1.));
+      g.eye=vec3f(0.,.5,.25)/4.;
+      g.subDust=vec4f(.25,4.,0.,10.);
+      let tinted=tintScatter(vec3f(.01,.08,.09),vec3f(${tone.join(',')}));
+      data[id.x]=vec4f(tinted,suspendedLight(ray,.45));
+    }`, 'dive-optics')
+  const data = await shaderProof(process.env.CASCADE_DAWN, code, 1024, 1)
+  assert.ok(data[0] > data[1] && data[1] > data[2], 'mud should be brown in a turquoise pool')
+  const profile = data.filter((_, index) => index % 4 === 3)
+  assert.ok(Math.max(...profile) > .95)
+  assert.ok(profile[0] < .01 && profile.at(-1) < .01, 'edges ' + [profile[0], profile.at(-1)])
+  for (let i = 1; i < profile.length; i++) assert.ok(Math.abs(profile[i] - profile[i - 1]) < .025, 'cut at ' + i)
 })
 
 test('each water look is complete, in range, camera-independent and assignable', async () => {
