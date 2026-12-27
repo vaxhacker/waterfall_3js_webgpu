@@ -8,6 +8,7 @@ export interface Glide {
   readonly seconds: number
 }
 export type Glides = ReadonlyMap<Parameter, Glide>
+export const masterFade = (moves: Glides) => moves.size === 1 && moves.has('audioLevel')
 /** One edit can set some values immediately and move the rest over time. */
 export interface GlideEdit {
   readonly glides: Glides
@@ -89,6 +90,9 @@ export class SettingGlides implements ReactiveController {
     return { moved: true, get value() { return lasts() ? move.left : undefined } }
   }
   private moved() {
+    // A master fade belongs to the listener across deck, scene and tour
+    // changes. The normal value check still yields to a hand or a new mix.
+    if (masterFade(this.moves)) return false
     const now = this.place.owners()
     return now.some((owner, i) => owner !== this.owners[i])
   }

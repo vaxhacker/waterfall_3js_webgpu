@@ -232,6 +232,14 @@ export class FallsAudio {
       this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
   }
 
+  /** Until the next mixer update both decks are still at the old drive.
+   * On Undo use the quieter restored level until they can be rebalanced.
+   * Releasing the fader here could open a silent deck at full volume. */
+  setMaster(level: number, other = level) {
+    if (!this.enabled || !this.studio) return
+    this.studio.levels.adjust(Math.min(level, other, this.ceiling ?? 100))
+  }
+
   routeStream(level: number | undefined, muted: boolean) {
     this.studio?.levels.route(level, muted, !this.enabled)
   }

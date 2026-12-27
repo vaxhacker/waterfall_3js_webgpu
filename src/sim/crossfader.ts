@@ -1,3 +1,4 @@
+import type { ListenerPatch } from './listener-controls'
 import { fullSweep, mirrorSweep, validSweep, SweepClock, type Sweep } from './sweep'
 import type { Coverage } from './zone-effects'
 import { carryFeedback, snapshotLfo } from './modulation'
@@ -68,6 +69,9 @@ export class Crossfader {
   /** The TOASTER takes over from the morph while this is set. */
   switcher?: Switcher
   holdBaseAudio = false
+  /** Only a move of the shared fader survives Cancel with sound off.
+   * A deck's own saved level can change just by moving across it. */
+  listenerLevel: number | undefined
   readBeat?: () => { tick: number; tempo: number }
   // The mix clock owns the armed move, even with both views closed.
   private waitSeconds = 0
@@ -238,14 +242,19 @@ export class Crossfader {
     return arrived
   }
 
-  // The quality and output format are properties of one shared display.
-  // Only an explicit master adjustment sets both levels. A restored mix
-  // can have its own balance, including while the next scene is loading.
-  display({ quality, size, hdr }: Settings, master?: number, other = master) {
+  // A saved mix can have different levels. Synchronizing the display
+  // must not promote a deck's volume to the listener's master fader.
+  display({ quality, size, hdr }: Settings) {
+    this.listen({ quality, size, hdr })
+  }
+  listen(patch: ListenerPatch, otherLevel = patch.audioLevel) {
+    if (patch.audioLevel !== undefined || otherLevel !== undefined)
+      this.listenerLevel = patch.audioLevel === otherLevel ? patch.audioLevel : undefined
     for (const deck of [this.left, this.right]) {
-      const audioLevel = (deck === this.active ? master : other) ?? deck.settings.audioLevel
+      const { quality = deck.settings.quality, size = deck.settings.size, hdr = deck.settings.hdr } = patch
+      const level = deck === this.active ? patch.audioLevel : otherLevel
       for (const scene of deck.before ? [deck, deck.before] : [deck]) {
-        const old = scene.settings
+        const old = scene.settings, audioLevel = level ?? old.audioLevel
         if (old.quality !== quality || old.size !== size || old.hdr !== hdr || old.audioLevel !== audioLevel)
           scene.settings = carryFeedback(old, { ...old, quality, size, hdr, audioLevel })
       }

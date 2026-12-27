@@ -1,9 +1,9 @@
 /**
- * What an instrument's own switch has to change so that it can be heard,
- * whatever kept its mixer strip quiet. Its volume is up to the instrument.
+ * Open an instrument’s own channel. The listener controls the master,
+ * including silence, independently of every power switch.
  */
 import { type Bus, busAudible, mixKey } from '../sim/mixer'
-import { defaults, type Settings } from '../sim/settings'
+import type { Settings } from '../sim/settings'
 
 export function openStrip(s: Settings, bus: Bus): Partial<Settings> {
   const mute = mixKey(bus, 'Mute')
@@ -14,7 +14,6 @@ export function openStrip(s: Settings, bus: Bus): Partial<Settings> {
     // With another strip on Solo, join it.
     ...(busAudible({ ...s, [mute]: 0 }, bus) ? {} : { [solo]: 1 }),
     ...(s[dry] > -60 ? {} : { [dry]: 0 }),
-    ...(s.audioLevel ? {} : { audioLevel: defaults.audioLevel }),
     ...(Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5 ? { audioTapeASolo: 0, audioTapeBSolo: 0 } : {}),
   }
 }

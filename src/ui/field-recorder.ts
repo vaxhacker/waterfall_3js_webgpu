@@ -43,7 +43,7 @@ export class FieldRecorder extends InstrumentPanel {
   private status() {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (s.audioMixFieldMute >= 0.5) return 'Recording strip muted'
     if (!busAudible(s, 'Field')) return 'Another strip soloed'
     if (!s.audioField) return 'Raise Field level'

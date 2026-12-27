@@ -5,6 +5,7 @@ import type { Settings } from '../sim/settings'
 import { busAudible, mixKey } from '../sim/mixer'
 import './hole-lens'
 import { OutputDevice } from './output-device'
+import { PanelOutput } from './panel-output'
 import { returnStatus } from './return-status'
 import style from './styles/blkhole-device.css'
 
@@ -27,6 +28,7 @@ export class BlkholeDevice extends OutputDevice {
   static override styles = [...super.styles, style]
   static override properties = { ...super.properties, track: {} }
   declare track: TrackId
+  private readonly outputs = new PanelOutput(this)
   private reduction: HTMLElement | null = null
   private wet: HTMLElement | null = null
   private status = ''
@@ -61,7 +63,7 @@ export class BlkholeDevice extends OutputDevice {
     if (this.wet && this.wet.textContent !== wet) this.wet.textContent = wet
   }
   private get active() {
-    return !!this.running && !this.bypassed && !!this.settings[this.keys.audioHoleMix] && !!this.settings.audioLevel
+    return !!this.running && !this.bypassed && !!this.settings[this.keys.audioHoleMix] && !!this.outputs.destination
   }
   protected override updated() {
     this.reduction = this.renderRoot.querySelector('.reduction')
@@ -74,7 +76,7 @@ export class BlkholeDevice extends OutputDevice {
   private get message() {
     if (this.bypassed) return 'Bypassed'
     if (!this.settings[this.keys.audioHoleMix]) return 'Dry only'
-    if (!this.settings.audioLevel) return 'Master level 0'
+    if (!this.outputs.destination) return this.outputs.muteReason('Master level 0')
     if (!this.running) return 'Playback stopped'
     const id = this.track, s = this.settings
     if (isReturn(id)) {
@@ -104,7 +106,7 @@ export class BlkholeDevice extends OutputDevice {
   }
   protected override render() {
     const s = this.settings, k = this.keys, root = Math.round(s[k.audioHoleRoot])
-    const message = this.message
+    const message = this.message, streamOnly = message === 'Play a note' && this.outputs.destination === 'stream'
     const gravity = s[k.audioHoleGravity] < 0 ? 'Inverse swell' : 'Forward'
     const sustain = this.held ? 'Freeze · input closed' : this.infinite ?
       (message === 'Play a note' ? 'Infinite · input open' : 'Infinite selected') : ''
@@ -133,11 +135,12 @@ export class BlkholeDevice extends OutputDevice {
         </div>
       </div>
       <div class="notes" role="group" aria-label="Excite the tail">
-        <span>${message}</span>
+        <span>${streamOnly ? 'Stream only' : message}</span>
         ${chord.map(n => html`<button type="button" ?disabled=${message !== 'Play a note'}
           aria-label=${'Excite ' + nameOf(root + n)}
-          aria-description="Play one brief tone directly into the tail, skipping predelay. No change to the source or transport."
-          @click=${() => this.audio?.hole?.(this.track)?.excite(n)}>${nameOf(root + n)}</button>`)}
+          aria-description=${streamOnly ? 'Play one brief tone on the stream only.' :
+            'Play one brief tone directly into the tail, skipping predelay. No change to the source or transport.'}
+          @click=${() => this.message === 'Play a note' && this.audio?.hole?.(this.track)?.excite(n)}>${nameOf(root + n)}</button>`)}
       </div>
       <div class="bank">
         ${this.knobs('audioHolePre', 'audioHoleSize', 'audioHoleGravity', 'audioHoleDecay', 'audioHoleMix')}

@@ -24,7 +24,7 @@ export class VolumePanel extends LitElement {
   }
   private anchor?: HTMLElement
   private listeners: AbortController | undefined
-  private slide: { y: number; value: number; moved: boolean } | undefined
+  private slide: { id: number; y: number; value: number; moved: boolean } | undefined
 
   private get panel() {
     return this.renderRoot.querySelector<HTMLElement>('.panel')
@@ -33,8 +33,12 @@ export class VolumePanel extends LitElement {
     return !!this.listeners
   }
 
-  open(anchor: HTMLElement) {
-    if (this.opened || !this.panel) return
+  open(anchor: HTMLElement, pointer?: PointerEvent) {
+    if (!this.panel) return
+    // Leaving the panel open must not consume the next hold. Start
+    // each slide from the current fader, including a level of zero.
+    this.slide = pointer && { id: pointer.pointerId, y: pointer.clientY, value: this.value, moved: false }
+    if (this.opened) return
     this.requestUpdate()
     this.anchor = anchor
     anchor.setAttribute('aria-expanded', 'true')
@@ -46,10 +50,10 @@ export class VolumePanel extends LitElement {
     window.addEventListener('pointermove', this.move, { signal, capture: true })
     window.addEventListener('pointerup', this.release, { signal, capture: true })
     window.addEventListener('pointercancel', this.release, { signal, capture: true })
+    window.addEventListener('lostpointercapture', this.release, { signal, capture: true })
     window.addEventListener('keydown', this.key, { signal, capture: true })
     window.addEventListener('resize', this.close, { signal })
     window.addEventListener('blur', this.release, { signal })
-    this.slide = { y: NaN, value: this.value, moved: false }
     this.panel.showPopover()
     this.place(anchor)
     this.renderRoot.querySelector('audio-fader')?.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })
@@ -83,8 +87,7 @@ export class VolumePanel extends LitElement {
   }
   private move = (e: PointerEvent) => {
     const slide = this.slide
-    if (!slide || !(e.buttons & 1)) return
-    if (Number.isNaN(slide.y)) slide.y = e.clientY
+    if (!slide || slide.id !== e.pointerId || !(e.buttons & 1)) return
     const travel = slide.y - e.clientY
     // The press may drift a little before it is meant as a slide.
     if (!slide.moved && Math.abs(travel) < 4) return
@@ -93,7 +96,8 @@ export class VolumePanel extends LitElement {
     const value = Math.round(clamp(slide.value + travel / length * 100, 0, 100))
     if (value !== this.value) emit(this, 'tune', { audioLevel: value })
   }
-  private release = () => {
+  private release = (e: Event) => {
+    if (e instanceof PointerEvent && e.pointerId !== this.slide?.id) return
     this.slide = undefined
   }
   private key = (e: KeyboardEvent) => {

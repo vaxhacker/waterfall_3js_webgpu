@@ -21,7 +21,7 @@ export class AviaryStudio extends InstrumentPanel {
   private status(layers: number) {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (s.audioMixBirdsMute >= 0.5) return 'Birds strip muted'
     if (!busAudible(s, 'Birds')) return 'Another strip soloed'
     if (!layers) return 'Raise Song or Calls'

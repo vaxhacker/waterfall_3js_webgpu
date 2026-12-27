@@ -67,5 +67,7 @@ export function createDiveFilter(source: AudioNode, output: AudioNode) {
     sends.set(sends.subtract.gain, -mix, .022)
     sends.set(sends.water.gain, .84 * mix, .022)
   }
-  return { update, close }
+  // Allow three periods at the lowest cutoff (90 Hz) for a previous
+  // signal to leave the low-pass before removing output attenuation.
+  return { update, close, get tail() { return sends ? .035 : 0 } }
 }

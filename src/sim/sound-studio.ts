@@ -2,6 +2,7 @@ import { dryDSP } from './dry-dsp'
 import { glassTape, nightGlass } from './night-glass'
 import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
+import { atDrive, levelDrop } from './output-levels'
 import { analogStage } from './analog'
 import { sceneFailure } from './audio-module'
 import type { MixTiming } from './audio-timing'
@@ -505,7 +506,8 @@ export function createStudio(
   ) {
     written = scene
     currentBar = Math.max(0, Math.floor(timeline.stepAt(ctx.currentTime) / 16))
-    const s = harmony(scene, currentBar)
+    const mix = sharedLevel?.()
+    const s = atDrive(harmony(scene, currentBar), mix)
     design = s
     glass.update(s.audioNightGlass)
     if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
@@ -547,11 +549,10 @@ export function createStudio(
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
     // It drops to that at once: a scene left at full level must not carry over.
-    const mix = sharedLevel?.()
     const most = mix ?? ceiling?.() ?? Infinity
     const level = mix ?? Math.min(s.audioLevel, most)
     const loudness = 0.014 * level * response
-    const drop = (param: AudioParam) => param.value > 0.014 * most * response ? 0.004 : undefined
+    const drop = (param: AudioParam) => param.value > 0.014 * most * response ? levelDrop : undefined
     set(output.gain, loudness, drop(output.gain))
     // The voice closes itself when sound stops, so this stays at its level.
     if (bassFirst) nodes.initialize(bass.gain, loudness)

@@ -52,7 +52,7 @@ export class SankyokuStudio extends StrikePanel {
   private get blocked() {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master at zero'
+    if (!this.outputs.destination) return this.outputs.notice
     if (s.audioMixSankyokuMute >= 0.5) return 'Strip muted'
     if (!busAudible(s, 'Sankyoku')) return 'Other strip soloed'
     if (!s.audioSankyoku && !s.routes.audioSankyoku) return 'Raise Level to play'
@@ -189,7 +189,7 @@ export class SankyokuStudio extends StrikePanel {
     const hz = kotoPitch(s.audioRoot, s.audioSankyokuTuning, index)
     const pitch = pitchName(hz)
     const label = `Koto string ${index + 1} · ${pitch} · ${hz.toFixed(1)} Hz`
-    const status = this.blocked || (!s.audioSankyokuKotoMix ? 'Koto mix at zero' : '')
+    const status = this.blocked || (!s.audioSankyokuKotoMix ? 'Koto mix at zero' : this.outputs.notice)
     const hint = status ? `${status}. ${touchHint}` : touchHint
     const position = 0.17 + 0.49 * (1 - 2 ** (-kotoSemitones(s.audioSankyokuTuning, index) / 13))
     const selected = !!s.routes.audioSankyokuStrike && index + 1 === Math.round(s.audioSankyokuString)
@@ -246,7 +246,7 @@ export class SankyokuStudio extends StrikePanel {
     const counts = players.map(id => Math.round(s[partKey(id, 'Pulses')]))
     const pattern = counts.filter(n => n > 0).join(' ∶ ')
     const active = players.some(id => s[partKey(id, 'Mix')] && sankyokuPattern(s, id, this.playingCycle).some(sounds))
-    const status = this.blocked || (active ? 'Playing'
+    const status = this.blocked || this.outputs.notice || (active ? 'Playing'
       : s.audioSankyokuKotoMix && s.routes.audioSankyokuStrike ? 'Strike mapped'
       : !pattern && s.audioSankyokuKotoMix ? 'By hand' : 'All parts resting')
     const string = Math.round(s.audioSankyokuString)

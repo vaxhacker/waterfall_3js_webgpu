@@ -251,11 +251,15 @@ export class EditHistory extends EventTarget {
   private visit(index: number, now: Settings, shared: boolean): Visit {
     return { index, ...(shared ? { shared } : {}), loaded: difference(preset(index, now), now).after }
   }
-  private push(line: Line, step: Omit<Step, 'id' | 'parent'>) {
+  private append(line: Line, step: Omit<Step, 'id' | 'parent'>) {
     const full: Step = { id: ++this.count, parent: line.at, ...step }
     this.keep(full)
     line.at = line.tip = line.made = full.id
     line.visit = step.visit
+    return full
+  }
+  private push(line: Line, step: Omit<Step, 'id' | 'parent'>) {
+    const full = this.append(line, step)
     this.prune()
     this.changed()
     return full
@@ -281,6 +285,46 @@ export class EditHistory extends EventTarget {
     const line = this.follow({ ...from, seen: now })
     line.floor = this.push(line, { at, kind: 'open', visit: this.visit(index, now, shared), before: {}, after: {}, origin }).id
     return line
+  }
+  /** One master gesture has a position on both timelines, even if the
+   * slider lands on the value one side already had. Keep the positions
+   * linked only while both still describe the original gesture. */
+  private readonly partners = new WeakMap<Step, Step>()
+  partner(step: Step) {
+    const other = this.partners.get(step)
+    return other && this.step(other.id) === other ? other : undefined
+  }
+  master(a: Line, b: Line, level: number, origin: Origin, join: boolean) {
+    const last = this.step(a.at)
+    const other = last && this.partner(last)
+    const extending = join && last && other && other.id === b.at && a.made === a.at && b.made === b.at &&
+      !this.leads(a.at) && !this.leads(b.at)
+    const at = Date.now()
+    const beforeA = (extending && last.before.audioLevel !== undefined) ? last.before.audioLevel : a.seen.audioLevel
+    const beforeB = (extending && other.before.audioLevel !== undefined) ? other.before.audioLevel : b.seen.audioLevel
+    if (level === beforeA && level === beforeB) {
+      if (extending) {
+        for (const [line, step] of [[a, last], [b, other]] as const) {
+          this.drop(step.id)
+          line.at = line.tip = step.parent
+          line.made = undefined
+        }
+        this.changed()
+      }
+      return
+    }
+    const write = (line: Line, before: number, previous?: Step) => {
+      const next = { at, origin, before: { audioLevel: before }, after: { audioLevel: level } }
+      if (!extending || !previous) return this.append(line, { ...next, kind: 'edit', visit: line.visit })
+      const step = { ...previous, ...next }
+      this.keep(step)
+      return step
+    }
+    const left = write(a, beforeA, last), right = write(b, beforeB, other)
+    this.partners.set(left, right)
+    this.partners.set(right, left)
+    this.prune()
+    this.changed()
   }
   /** The scene was edited. Edits that `join` belong to the step before if they
    * change one of its settings again, or in any case with 'all'.

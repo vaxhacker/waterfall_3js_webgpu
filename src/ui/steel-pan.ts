@@ -229,8 +229,9 @@ export class SteelPan extends StrikePanel {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
     if (!s.audioSteel) return 'Raise Level to play'
-    if (!s.audioLevel) return 'Master volume at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason('Master volume at zero')
     if (!busAudible(s, 'Steel')) return s.audioMixSteelMute >= 0.5 ? 'Steel pan muted' : 'Another strip soloed'
+    if (this.outputs.notice) return this.outputs.notice
     return Math.round(s.audioSteelHits) ? 'Rhythm on' : s.routes.audioSteelStrike ? 'Strike mapped' : 'Play by hand'
   }
 

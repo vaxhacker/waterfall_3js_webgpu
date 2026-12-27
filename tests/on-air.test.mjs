@@ -21,17 +21,17 @@ const { outputFiles } = await build({
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const { OutputLevels } = m
-function volumeDesk() {
+function volumeDesk(clear) {
   const context = { currentTime: 1, createGain: () => ({
     context, connect: destination => destination, disconnect() {},
     gain: {
       value: 1, immediate: 1,
-      cancelScheduledValues() { return this },
+      cancelScheduledValues(at) { this.cancelled = at; return this },
       setValueAtTime(value) { this.immediate = this.value = value },
-      setTargetAtTime(value, _at, tau) { this.value = value; this.tau = tau },
+      setTargetAtTime(value, at, tau) { this.value = value; this.at = at; this.tau = tau },
     },
   }) }
-  return new OutputLevels(context, context.createGain())
+  return new OutputLevels(context, context.createGain(), clear)
 }
 
 test('separating two zero faders closes both gates before the studio can turn up', () => {
@@ -44,26 +44,32 @@ test('separating two zero faders closes both gates before the studio can turn up
   assert.deepEqual([levels.speakers.gain.value, levels.stream.gain.value], [0, .5])
 })
 
-test('unlinking a quiet mix never causes a burst as the studio rises to full gain', () => {
+test('splitting the stream or loading B at 100% cannot cause a burst on a quiet A', () => {
   // Both changes can begin in the very same audio block. Evaluate the Web
   // Audio target curves instead of only checking where the faders settle.
   const glide = (param, t) => param.tau
     ? param.value + (param.immediate - param.value) * Math.exp(-t / param.tau)
     : param.immediate
-  for (let level = 1; level <= 100; level++) {
+  for (const mode of ['stream', 'B']) for (let level = 1; level <= 100; level++) {
     const levels = volumeDesk(), speaker = level / 100
     levels.listen(level)
-    levels.route(level, false)
+    if (mode === 'stream') levels.route(level, false)
+    else {
+      levels.adjust(level)
+      levels.blend(0, level, 100, 0)
+      assert.equal(levels.drive(0), level)
+      assert.equal(levels.drive(1), 100)
+    }
     const ctx = levels.stream.context
     const studio = ctx.createGain().gain
     studio.immediate = speaker
-    m.audioNodes(ctx).set(studio, levels.master / 100)
+    m.audioNodes(ctx).set(studio, levels.drive(0) / 100)
     let peak = speaker
     for (let frame = 0; frame < 4800; frame++) {
-      const t = frame / 48000, mix = glide(studio, t)
+      const t = frame / 48000, mix = glide(studio, t) * glide(levels.trims[0].gain, t)
       peak = Math.max(peak, mix * glide(levels.speakers.gain, t), mix * glide(levels.stream.gain, t))
     }
-    assert.ok(peak <= speaker + 1e-6, level + '% became ' + (peak * 100).toFixed(2) + '%')
+    assert.ok(peak <= speaker + 1e-6, `${mode} at ${level}% became ${(peak * 100).toFixed(2)}%`)
   }
 })
 
@@ -94,6 +100,88 @@ test('speaker and stream levels are independent across the complete fader range'
     }
   }
   levels.close()
+})
+
+test('a lower listening limit takes effect within the same 40 ms after a master gesture', () => {
+  const levels = volumeDesk()
+  levels.listen(60)
+  levels.adjust(100)
+  levels.listen(10)
+  for (const { gain } of [levels.speakers, levels.stream]) {
+    const at40 = gain.value + (1 - gain.value) * Math.exp(-.04 / gain.tau)
+    assert.ok(at40 <= .105, `still at ${at40 * 100}% after 40 ms`)
+    assert.equal(gain.value, .1)
+  }
+})
+
+test('linked outputs reproduce both equal-power gains across the whole fader', () => {
+  const levels = volumeDesk()
+  levels.listen(60)
+  levels.adjust(0)
+  const values = [0, 1, 12, 40, 60, 95, 100]
+  for (const from of values) for (const to of values) for (let i = 0; i <= 100; i++) {
+    const position = i / 100, angle = position * Math.PI / 2
+    const active = i % 2
+    levels.blend(position, from, to, active)
+    const gain = levels.speakers.gain.value
+    assert.equal(levels.stream.gain.value, gain)
+    assert.ok(gain >= 0 && gain <= 1)
+    const output = port => gain * levels.drive(port) * levels.trims[port].gain.value
+    const a = output(active) * Math.cos(angle)
+    const b = output(1 - active) * Math.sin(angle)
+    assert.ok(Math.abs(a - from * Math.cos(angle)) < 1e-9)
+    assert.ok(Math.abs(b - to * Math.sin(angle)) < 1e-9)
+    assert.ok(Math.abs(levels.level - Math.hypot(a, b)) < 1e-9)
+  }
+})
+
+test('a mute overrides a scheduled opening after the limiter on both linked outputs', () => {
+  for (const mute of [levels => levels.adjust(0), levels => levels.blend(0, 0, 40, 0)]) {
+    const levels = volumeDesk(() => .0015)
+    levels.listen(60)
+    levels.adjust(0)
+    levels.blend(.5, 0, 40, 0)
+    assert.deepEqual(levels.trims.map(node => node.gain.value), [0, 2 / 3])
+    const ports = [levels.speakers, levels.stream]
+    for (const { gain } of ports) assert.equal(gain.at, 1.0015)
+    mute(levels)
+    for (const { gain } of ports) {
+      assert.equal(gain.value, 0)
+      assert.ok(gain.cancelled <= 1.0015)
+    }
+  }
+})
+
+test('leaving a saved pair restores linked attenuation for the whole scene', () => {
+  const levels = volumeDesk()
+  levels.listen(60)
+  levels.adjust(1)
+  levels.blend(.4, 1, 40, 1)
+  levels.listen(1)
+  assert.deepEqual(levels.trims.map(node => node.gain.value), [1, 1])
+  assert.equal(levels.speakers.gain.value, 1 / 60)
+  assert.equal(levels.stream.gain.value, 1 / 60)
+})
+
+test('the speaker level cannot rebalance a separate stream', () => {
+  const levels = volumeDesk()
+  levels.listen(60)
+  levels.adjust(1)
+  levels.route(45, false)
+  for (const level of [0, 1, 40, 100]) {
+    levels.blend(.3, level, 40, 0)
+    assert.deepEqual(levels.trims.map(({ gain }) => gain.value), [1, 1])
+    assert.equal(levels.stream.gain.value, .45)
+  }
+  levels.route(undefined, false)
+  levels.blend(.3, 0, 40, 0)
+  assert.deepEqual(levels.trims.map(({ gain }) => gain.value), [0, .4])
+  assert.equal(levels.stream.gain.value, levels.speakers.gain.value)
+  levels.blend(0, 0, 40, 0)
+  levels.route(45, false)
+  assert.equal(levels.speakers.gain.value, 0)
+  assert.equal(levels.stream.gain.value, .45)
+  assert.deepEqual(levels.trims.map(({ gain }) => gain.value), [1, 1])
 })
 
 test('moving the speakers cannot move the limiter or dip the stream, even while relinking at zero', () => {

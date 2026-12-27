@@ -14,7 +14,7 @@ import type { Settings } from '../sim/settings'
 import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import './maker-mark'
-import { monitorStatus } from './monitor-status'
+import { stripStatus } from './monitor-status'
 import { openStrip } from './open-strip'
 import { displayValue } from './parameter-help'
 import './precise-value'
@@ -112,8 +112,8 @@ export class Wf33Studio extends InstrumentPanel {
   // ── Sounds ────────────────────────────────────────────────────────────
 
   /** What keeps it from being heard, or nothing. */
-  private get blocked() { return monitorStatus(this.settings, this.running || this.waking, 'Wf33', 'Strip') }
-  /** Play this sound now, whatever kept it quiet. Press the lit one to stop. */
+  private get blocked() { return stripStatus(this.settings, this.running || this.waking, 'Wf33', 'Strip') }
+  /** Enable this sound at the current master level. Press the lit one to stop. */
   private press(index: number, clicks: number) {
     // The browser can recognize a double click even if a long paint delayed its delivery.
     if (clicks > 1) return
@@ -213,12 +213,14 @@ export class Wf33Studio extends InstrumentPanel {
     const s = this.settings
     const voice = wf33SoundAt(s)
     const on = s.audioWf33 && !this.blocked
+    const path = wf33Paths[wf33PathAt(s)]?.name
+    const label = !on ? 'Off' : !this.outputs.destination ? 'Muted' : this.outputs.destination === 'stream' ? 'Stream' : path
     const [x, y] = this.stick ?? [s.audioWf33X / 100, s.audioWf33Y / 100]
     wf33Blend(x, y, this.blend)
     return html`<div class="display" role="group" aria-label="Vector display" data-tip="The bars show the blend from the top left to the bottom right, one row at a time.">
       ${this.state === 'unavailable' && s.audioWf33 ? 'This browser cannot play it.' : html`
         <div class="program"><b>0${voice + 1}</b> ${wf33Sounds[voice]?.name}
-          <span>${on ? wf33Paths[wf33PathAt(s)]?.name : 'Off'}</span></div>
+          <span>${label}</span></div>
         <div class="position" aria-hidden="true">
           <span>X ${position(x)}</span><span>Y ${position(y)}</span>
           <div class="blend">${Array.from(this.blend, gain => html`<i style=${`--mix:${Math.round(gain * 6)}`}></i>`)}</div>

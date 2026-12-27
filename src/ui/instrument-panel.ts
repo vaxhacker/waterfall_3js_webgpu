@@ -6,6 +6,7 @@ import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { VoiceReading } from '../sim/voice'
 import { SettingsPanel, emit } from './fields'
 import { displayValue } from './parameter-help'
+import { PanelOutput } from './panel-output'
 import './preset-picker'
 
 /** An instrument's own switch keeps the volume it turns off, for as long as it stays off. */
@@ -87,6 +88,12 @@ export abstract class InstrumentPanel extends SettingsPanel {
     const { own } = this
     const changed = Object.entries(patch).filter(([key, value]) => own[key as keyof Settings] !== value)
     if (changed.length) this.tune(Object.fromEntries(changed))
+  }
+  // Visual editors share this base. Only audio panels follow the broadcast.
+  private routeMonitor?: PanelOutput
+  protected get outputs() {
+    this.routeMonitor ??= new PanelOutput(this)
+    return this.routeMonitor
   }
   protected playNote(note:number,velocity=1){
     if(this.running)emit(this,'instrument-note',{note,velocity})

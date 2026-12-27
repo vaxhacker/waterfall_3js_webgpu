@@ -620,10 +620,14 @@ const steps = (names) => {
         // Nothing is drawn here. Tours still flow in, and wait for no landscape.
         el.lab.ready = true
         window.peak = 0
+        // A level can be on the deck, its trim or the speaker fader.
+        window.levelOf = (studio, i) => studio.voices[i].output.gain.value / .014 *
+          studio.levels.trims[i].gain.value * studio.output.gain.value
         window.play = () => {
           if (!audio.enabled) return
           audio.update(17, 1, false, el.lab.live, 0, undefined, el.lab.crossfader)
-          for (const deck of audio.studio.voices) if (deck) window.peak = Math.max(window.peak, deck.output.gain.value / 0.014)
+          for (const [i, deck] of audio.studio.voices.entries()) if (deck)
+            window.peak = Math.max(window.peak, window.levelOf(audio.studio, i))
         }
         setInterval(window.play, 15)
         window.run = async seconds => {
@@ -808,7 +812,7 @@ const steps = (names) => {
         el.load(12)
         el.setEdited({ ...el.editable, ...mine })
         await new Promise(done => setTimeout(done, 400))
-        const { studio } = el.lab.audio, level = () => studio.voices[studio.active].output.gain.value / 0.014
+        const { studio } = el.lab.audio, level = () => window.levelOf(studio, studio.active)
         const before = level()
         el.sharing.open({ title: 'Loud', scene: text })
         window.play()

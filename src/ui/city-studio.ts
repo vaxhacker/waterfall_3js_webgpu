@@ -59,7 +59,7 @@ export class CityStudio extends InstrumentPanel {
 
   private get status() {
     const s = this.settings
-    const blocked = monitorStatus(s, this.running, 'City', '2815')
+    const blocked = monitorStatus(s, this.running, 'City', '2815', this.outputs)
     if (blocked) return blocked
     if (!s.audioCity) return s.routes.audioCity ? 'Level at zero' : 'Raise Level to play'
     if (!s.audioCitySirens && !s.audioCitySkyline && !s.audioCityChords && (!s.audioCityTraffic || !(s.audioCitySpray || s.audioCityEngines)))

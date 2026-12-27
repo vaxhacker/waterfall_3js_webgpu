@@ -852,7 +852,9 @@ async function testMixer(page, context) {
     try {
       await run()
     } catch (error) {
-      await screenshot('failure-' + name.split(' ')[0])
+      // A busy page can also time out while capturing the failure.
+      // Keep the original interaction or audio assertion in the report.
+      await screenshot(`failure-${name.split(' ')[0]}`).catch(failure => context.diagnostic(String(failure)))
       throw error
     } finally {
       await page.evaluate(() => sessionStorage.removeItem('console'))
@@ -1647,6 +1649,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const blends = await import('./brief-blend-render.mjs')
           await blends.checkBriefBlend(page, source)
           await blends.checkHiddenBlend(page, source)
+          await blends.checkRestoredLevels(page, source)
           await (await import('./sankyoku-damp-render.mjs')).checkSankyokuDamping(page, source)
           await (await import('./tone-pools-render.mjs')).checkTonePools(page)
           await (await import('./bar-entry-render.mjs')).checkBarEntry(page, source)
@@ -1712,10 +1715,17 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const measure = async (key, duration) => {
             const wall = performance.now(), clock = ctx.currentTime
             const lost = ctx.playbackStats?.underrunDuration
-            await new Promise((resolve) => setTimeout(resolve, duration))
+            // A device resume can leave the audio clock behind the page.
+            // Measure the full fade, but fail if playback never catches up.
+            const until = ctx.currentTime + duration / 1000
+            const deadline = performance.now() + 5000
+            while (ctx.currentTime < until) {
+              if (performance.now() >= deadline) throw Error(`Audio clock stopped during ${key}`)
+              await new Promise(resolve => setTimeout(resolve, Math.max(5, (until - ctx.currentTime) * 1000)))
+            }
             analyser.getFloatTimeDomainData(samples)
             levels[key] = Math.max(...samples.map(Math.abs))
-            // Keep wall-clock assertions strict. Record how much of the
+            // Record the wall time and how much of the
             // fade the device could actually render during the wait.
             if (['muted solo', 'paused', 'muted'].includes(key)) {
               silenceClocks[key] = {

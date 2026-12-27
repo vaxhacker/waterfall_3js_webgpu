@@ -208,6 +208,11 @@ export function createInsert(
   }
   function silence() {
     solo = undefined
+    clear()
+  }
+  // A change of gain staging invalidates the old delay lines, but
+  // an EQ band held by the listener stays selected on the new path.
+  function clear() {
     latestFlat = undefined
     unplug()
     for (const fade of fading) finish(fade)
@@ -216,7 +221,7 @@ export function createInsert(
     scope.refresh()
   }
   return {
-    scope, silence,
+    scope, silence, clear,
     // Resolve on every read so an edit follows the replacement graph.
     tap(stage: InsertStage, release: (node: AudioNode) => void) {
       // An untouched source is already stereo and its tone stage is unity.

@@ -33,10 +33,10 @@ export class RhythmStudio extends InstrumentPanel {
     const s = this.settings
     if (!s.audioEuclid) return 'Mix level at zero'
     if (!clock) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master volume at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason('Master volume at zero')
     if (!busAudible(s, 'Rings')) return s.audioMixRingsMute >= .5 ? 'Rings muted' : 'Another strip soloed'
     if (!patterns.some(p => p.level && p.pulses)) return 'No active hits'
-    return 'Running'
+    return this.outputs.notice || 'Running'
   }
 
   private track({ id, instrument, steps, pulses, rotation, level }: Pattern) {
@@ -89,7 +89,7 @@ export class RhythmStudio extends InstrumentPanel {
         <preset-picker instant compact subject="Beat presets" .recipes=${beatPresets} .settings=${s}
           hint="Load three rings, tempo, swing and the drum pattern and level. Keep other instruments and effects."
         ></preset-picker>
-        <span class="status" ?data-on=${status === 'Running'}>${status}</span>
+        <span class="status" ?data-on=${status === 'Running' || status === 'Stream only'}>${status}</span>
       </div>
       <div class="stage">
         <pulse-rings .patterns=${guard(patterns.flatMap(p => Object.values(p)), () => patterns)}

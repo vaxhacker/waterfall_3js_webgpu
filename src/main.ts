@@ -68,7 +68,7 @@ import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
 import { appFor } from './ui/setting-place'
 import { heldInExplorer, settingEntry, takenOver } from './ui/setting-entry'
-import { SettingGlides, type GlideEdit, type Glides } from './ui/setting-glides'
+import { masterFade, SettingGlides, type GlideEdit, type Glides } from './ui/setting-glides'
 import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
@@ -107,7 +107,8 @@ import {
   type Tour,
   withFollow,
 } from './sim/tours'
-import { carried, defaultSlides, editUnderway, goesAlong, isBlend, personalKeys, SlideTrack, type SlideOptions } from './sim/slides'
+import { listenerEdit, listenerKey, personalKeys, type ListenerPatch } from './sim/listener-controls'
+import { carried, defaultSlides, editUnderway, goesAlong, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
 import { savedTours, cueChooser, isListed, keepFollow, tourHold, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
@@ -218,11 +219,6 @@ type Popup = 'tours' | 'presets' | 'help' | null
 const rock = (Object.keys(controls) as Parameter[]).filter((key) => !assignable(key) && !framingKeys.some((framing) => framing === key))
 /** Whether this chooses something that stays in its scene with all it brings. */
 const chooses = (patch: Partial<Settings>) => selectors.some((key) => patch[key] !== undefined && !goesAlong(key))
-
-const personalEdit = (patch: Partial<Settings>) => {
-  const keys = Object.keys(patch)
-  return keys.length > 0 && keys.every(key => personalKeys.some(personal => personal === key))
-}
 
 export class CascadeLab extends LitElement implements HistoryShell {
   static override styles = shellStyles
@@ -1068,6 +1064,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const player = this.tour
     if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
     this.track.reset()
+    this.edits.endLiveLevels()
     this.brought = {}
     this.upcoming = undefined
     this.stopWaiting()
@@ -1254,8 +1251,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
       // removing either deck, just as we would for an imported scene.
       this.edits.paused = true
       try {
+        const { quality, size, hdr } = this.editable
+        const audioLevel = lab.audio.enabled ? lab.ownLevel : mix.listenerLevel
         lab.applyScene(originalScene, () => this.resetTrack(), original.shared ? lab.ownLevel : undefined)
         this.inputScene = original
+        // Cancel restores the scene, including its instruments. The
+        // display and any deliberate volume change belong to the listener.
+        this.applyListener({ quality, size, hdr, ...(audioLevel !== undefined && { audioLevel }) })
         // The original may differ from both decks after a swap or a
         // replacement. Only use its preset once the snapshot has validated.
         this.loadedScenes.usePresetIfMissing(original, lab.index, lab.settings)
@@ -1532,6 +1534,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.lab.stage.cancel()
       present(this.canvas)
     }
+    this.edits.endLiveLevels()
     this.track.reset()
     this.brought = {}
     if (moves) this.glides.stay()
@@ -1587,8 +1590,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** Put a state from the history on screen. */
   arrive({ index, settings, loaded, start, shared, edited, given, sameVisit, otherLevel }: Arrival) {
     const { lab, achievements } = this
-    // A slow change that was taken back must not go on.
-    this.glides.stop()
     if (!loaded) {
       // An applied mix can add something shared to a scene, or take it away.
       this.sceneOwner.shared = shared
@@ -1598,13 +1599,23 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const patch = difference(base, next).after as Partial<Settings>
       // A tour does not note how its scenes were before anyone changed them.
       if (start && !this.loadedScenes.known(this.sceneOwner)) this.loadedScenes.set(this.sceneOwner, start)
-      this.applyEdit(base, next, patch, undefined, otherLevel)
+      // A paired master step can be empty here if only the other deck
+      // changed. Neither case should interrupt a pass or an unrelated fade.
+      const empty = !Object.keys(patch).length
+      if (empty || listenerEdit(patch)) {
+        if (patch.audioLevel !== undefined || otherLevel !== undefined) this.glides.stop(['audioLevel'])
+        if (!empty || otherLevel !== undefined) this.applyListener(patch, otherLevel)
+      } else {
+        this.glides.stop()
+        this.applyEdit(base, next, patch)
+      }
       // Taking a camera move back in a pause does not start the one before.
       if (!this.tour && cameraMoves.some((key) => key in patch)) this.sceneOwner.steered = false
       const known = this.loadedScenes.known(this.sceneOwner)
       achievements.returned(known, known && start ? { ...difference(known, start).after as Partial<Settings>, ...given } : given, patch)
       return
     }
+    this.glides.stop()
     const mix = lab.crossfader
     if (!sameVisit) forgetArrivals()
     // As with any other scene, the limit comes from what is playing now.
@@ -1657,12 +1668,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // Finish the seek even while paused. The waiting frame already owns
     // the exit offset, so no paused time belongs to the transition.
     const shot = this.pendingShot
-    // A master fade belongs to the listener across a handoff, even when
-    // the editable scene changes in the middle of the fade.
-    const master = (this.destination !== null || this.lab.crossfader) &&
-      this.glides.targets.size === 1 && this.glides.targets.has('audioLevel') && this.glides.lasting
     const frame = this.stepTour(shot && this.lab.sim.paused ? 0 : dt, seeking || !!shot)
-    if (master && !this.glides.lasting) this.glides.stay()
     if (frame && shot && this.pendingShot === shot) {
       this.pendingShot = undefined
       positionShot(this.lab.stage, this.shotPath, shot.cue, shot.target, shot.offset, frame)
@@ -1956,6 +1962,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ceiling: this.lab.audio.ceiling,
       owners: arrived ? [{ shared: tour.tour.shared, edited: !!authored }] : this.sceneOwners.map(({ shared, edited }) => ({ shared, edited })),
       originalScene: this.originalScene,
+      listenerLevel: this.lab.crossfader?.listenerLevel,
       originalGiven: this.originalGiven,
       mixCollapsed: this.mixCollapsed,
       macrosOpen: this.macrosOpen,
@@ -2009,6 +2016,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (mix) {
       this.originalScene = typeof state.originalScene === 'string' ? state.originalScene : undefined
       this.originalGiven = state.originalGiven
+      if (Number.isFinite(state.listenerLevel) && state.listenerLevel >= 0 && state.listenerLevel <= 100)
+        mix.listenerLevel = state.listenerLevel
       this.mixCollapsed = state.mixCollapsed === true
       for (const slot of [mix.slot('A'), mix.slot('B')]) {
         this.loadedScenes.usePresetIfMissing(slot, slot.index, slot.settings)
@@ -2881,7 +2890,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
    * the volume or the quality can change and it still comes. */
   private sparesChoice(before: Settings, after: Settings) {
     if (!this.heading || this.track.active) return false
-    return settingNames.every((key) => key === 'lfoClock' || after[key] === before[key] || personalKeys.some((one) => one === key))
+    return settingNames.every((key) => key === 'lfoClock' || after[key] === before[key] || listenerKey(key))
   }
   /** The tour plays on without what was changed here. Its next scene takes
    * that back. */
@@ -2937,7 +2946,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
    * so none of that was set by itself. An agent and Lisp name what they set. */
   private change = (e: CustomEvent<Partial<Settings>>, set = chooses(e.detail) ? {} : e.detail, held = this.inHand) => {
     const { mossGrowth, time, works } = this.lab.sim
-    const patch = keepGrown(this.editable, unlinkRiver(this.editable, finitePatch(e.detail), works), mossGrowth.cover(this.editable, time))
+    const chosen = finitePatch(e.detail)
+    if (!Object.keys(chosen).length) return
+    const personal = listenerEdit(chosen)
+    const patch = personal ? chosen :
+      keepGrown(this.editable, unlinkRiver(this.editable, chosen, works), mossGrowth.cover(this.editable, time))
     if (patch.fire !== undefined) this.lab.sim.quench.relight()
     if (patch.hdr && !this.lab.hdrAvailable) {
       this.hint(this.lab.hdrMessage)
@@ -2945,6 +2958,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     levelsTaken(patch)
     const base = this.editable
+    if (personal) {
+      const apply = () => this.applyListener(patch)
+      if (patch.audioLevel !== undefined) this.edits.master(patch.audioLevel, apply)
+      else apply()
+      this.achievements.tuned(patch, base, this.track.active ? base : this.loadedScenes.known(this.sceneOwner), this.editable)
+      return
+    }
     // The tour plays these faders with LFOs. They stop for one that is taken.
     const performed = this.macrosPlay ? performMacros(base, patch, this.lab.sim.signalTime, this.lab.chain) : undefined
     const next = performed ?? applyPatch(base, patch)
@@ -2962,9 +2982,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** One history step for the immediate and gradual parts of a Lisp or WebMCP edit. */
   private startGlide(glides: Glides, now?: Partial<Settings>) {
     this.edits.apart()
+    if (now && !Object.keys(now).length) now = undefined
     // A scene edit takes over a morph on its first step. A master fade
     // can run alongside it, just like moving the volume by hand.
-    const master = glides.size === 1 && glides.has('audioLevel') && (!now || personalEdit(now))
+    const master = masterFade(glides) && (!now || listenerEdit(now))
     if (!master && this.edited.moving === 'morph') this.halt()
     if (now) {
       const keys = Object.keys(now)
@@ -2981,25 +3002,33 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (from instanceof Element && from.localName === 'lisp-listener') this.changeNamed(e)
     else this.change(e)
   }
-  /** Show an edit of the scene. The patch says what to frame, plant or play again. */
-  private applyEdit(base: Settings, next: Settings, patch: Partial<Settings>, set?: Partial<Settings>, otherLevel?: number) {
-    // The incoming instruments may already be audible while the controls
-    // still show the old scene. The shared display and master controls
-    // leave the transition, both decks and their clocks running.
-    const { crossfader } = this.lab
-    if ((crossfader || (this.track.active && !this.tour)) && personalEdit(patch)) {
-      this.noteEdit(base, next)
-      if (crossfader) {
-        crossfader.display(next, patch.audioLevel, otherLevel)
-        this.syncMix()
-      } else {
-        const shown = this.track.take(patch, () => false)
-        this.lab.restyle(shown ?? carryFeedback(base, Object.assign(copySettings(base), patch)))
-      }
-      this.lab.invalidate()
-      this.requestUpdate()
-      return
+  /** A listener command never owns the transport. Keep the snapshots used
+   * by saved files, automation and UI in sync without entering setEdited. */
+  private applyListener(patch: ListenerPatch, otherLevel?: number) {
+    const { lab } = this, base = this.editable
+    const still = lab.sim.paused && !lab.crossfader && !this.track.active && !this.tour &&
+      lab.settings === base && isolatedAudioEdit(base, patch)
+    const { audioLevel } = patch
+    if (audioLevel !== undefined) {
+      if (lab.audio.ceiling !== undefined) lab.audio.ceiling = audioLevel
+      lab.audio.setMaster(audioLevel, otherLevel)
+    } else if (otherLevel !== undefined) lab.audio.setMaster(base.audioLevel, otherLevel)
+    if (lab.crossfader) {
+      lab.crossfader.listen(patch, otherLevel)
+      this.syncMix()
+    } else {
+      const shown = this.track.take(patch, () => false)
+      lab.restyle(shown ?? carryFeedback(base, Object.assign(copySettings(base), patch)))
     }
+    if (!still) lab.invalidate()
+    this.requestUpdate()
+  }
+  restoreLevel(audioLevel: number) {
+    this.glides.stop(['audioLevel'])
+    this.applyListener({ audioLevel })
+  }
+  /** Show an edit of the scene. The patch says what to frame, plant or play again. */
+  private applyEdit(base: Settings, next: Settings, patch: Partial<Settings>, set?: Partial<Settings>) {
     // A paused shot can be very expensive to render again at export size.
     // Retain the regular edit path during a tour, A/B, or an active morph.
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
@@ -3148,8 +3177,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const separate = broadcast.active && broadcast.streamLevel !== undefined && this.lab.audio.enabled
     const name = separate ? broadcast.speakersMuted ? 'Unmute speakers' : 'Mute speakers' : label
     const button = createRef<HTMLButtonElement>()
-    const open = () => {
-      if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value)
+    const open = (pointer?: PointerEvent) => {
+      if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value, pointer)
     }
     return html`<button class="square volume" aria-label=${name} data-tip=${`${name} · Hold for volume`}
       aria-description=${separate ? 'Only the speakers change. Hold or press ↓ for both volumes.' : 'Hold or press ↓ to set the volume.'}
@@ -3785,9 +3814,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       @pick-lens=${this.beginLensPick}
       @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
+      @get-broadcast=${(e: CustomEvent<(air: Broadcast) => void>) => e.detail(this.broadcast)}
       @tune=${editsBank ? (e: CustomEvent<Partial<Settings>>) => {
         // The pinned Master belongs to the listener whichever bank is open.
-        const bank = personalEdit(e.detail) ? undefined : this.mixerBank(e)
+        const bank = listenerEdit(e.detail) ? undefined : this.mixerBank(e)
         if (bank) this.tuneMixer(bank, e.detail)
         else tune(e)
       } : tune}
