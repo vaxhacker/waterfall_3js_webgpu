@@ -35,11 +35,12 @@ function line(bins: Float32Array) {
 
 class ConverterScope extends LitElement {
   static override properties = {
-    audio: { attribute: false }, enabled: { type: Boolean }, dry: { type: Boolean },
+    readAudio: { attribute: false }, enabled: { type: Boolean }, dry: { type: Boolean },
     rate: { type: Number }, bits: { type: Number }, quantizer: { type: Number },
   }
   static override styles = [...foundation, styles]
-  declare audio?: Pick<FallsAudio, 'converter'>
+  declare readAudio?: () => Pick<FallsAudio, 'converter'> | undefined
+  private get readingSource() { return this.readAudio?.()?.converter }
   declare enabled: boolean
   declare dry: boolean
   declare rate: number
@@ -47,10 +48,12 @@ class ConverterScope extends LitElement {
   declare quantizer: number
   private readonly input = new Float32Array(120)
   private readonly output = new Float32Array(120)
-  private measured = false
+  // Never draw the previous processor's bins over the new deck's levels.
+  private measured: FallsAudio['converter']
   private readonly interval = matchMedia('(prefers-reduced-motion: reduce)').matches ? 220 : 60
-  private readonly meter = new VisibleMeter(this, this.interval, () => this.enabled && !this.dry && !!this.audio, () => {
-    this.measured = !!this.audio?.converter?.spectrum?.(this.input, this.output)
+  private readonly meter = new VisibleMeter(this, this.interval, () => this.enabled && !this.dry && !!this.readAudio, () => {
+    const source = this.readingSource
+    this.measured = source?.spectrum?.(this.input, this.output) ? source : undefined
     this.requestUpdate()
   })
 
@@ -72,8 +75,8 @@ class ConverterScope extends LitElement {
       ${x < 480 ? svg`<path class="edge" d=${'M' + x + ' 0v100'}/>` : ''}`
   }
   protected override render() {
-    const meter = this.enabled && !this.dry ? this.audio?.converter : undefined
-    const live = meter?.state === 'active' && this.measured && this.meter.shown
+    const meter = this.enabled && !this.dry ? this.readingSource : undefined
+    const live = meter?.state === 'active' && this.measured === meter && this.meter.shown
     const clip = !!meter && meter.overload > 0.15
     const state = !this.enabled ? 'Bypassed' : this.dry ? 'Mix at zero' : !meter ? 'Playback stopped'
       : meter.state === 'loading' ? 'Starting'

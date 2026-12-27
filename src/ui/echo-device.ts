@@ -96,7 +96,8 @@ export class EchoDevice extends OutputDevice {
     return html`<section class="chassis multi" aria-label="Return A multitap echo">
       <div class="sequencer">
         <div class="screen">
-          <tap-ruler .settings=${this.settings} .live=${live} .read=${read} .selected=${this.tap} .lane=${this.lane}
+          <tap-ruler .scene=${this.sliderVisit} .settings=${this.writtenDials} .live=${live}
+            .read=${read} .selected=${this.tap} .lane=${this.lane}
             @tap-select=${(e: CustomEvent<TapNumber>) => { this.tap = e.detail; this.requestUpdate() }}
             @lane-select=${(e: CustomEvent<TapField>) => { this.lane = e.detail; this.requestUpdate() }}>
           </tap-ruler>

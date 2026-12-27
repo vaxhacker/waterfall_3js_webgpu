@@ -1,10 +1,12 @@
-import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
+import { css, html, nothing, svg, type PropertyValues } from 'lit'
 import {
   gridSeconds, multitap, tapFields, tapKey, tapNumbers, tapTiming,
   type TapField, type TapFrame, type TapKey, type TapNumber,
 } from '../sim/multitap-design'
 import type { FallsAudio } from '../sim/sound'
 import { emit } from './events'
+import { GestureAxis } from './gesture-axis'
+import { ScenePart } from './scene-part'
 import { VisibleMeter } from './visible-meter'
 import focus from './styles/focus.css'
 import styles from './styles/tap-ruler.css'
@@ -12,6 +14,8 @@ import styles from './styles/tap-ruler.css'
 type Stroke = Partial<Record<TapKey, number>>
 type Drag = {
   id: number
+  target: HTMLElement
+  scene: object | undefined
   lane: TapField
   x: number
   y: number
@@ -20,9 +24,9 @@ type Drag = {
   count: number
   left: number
   bounds: DOMRect
-  previous: number
-  before: Stroke
-  after: Stroke
+  lastX: number
+  lastY: number
+  taps: Map<TapKey, GestureAxis>
 }
 
 const ms = (seconds: number) => `${Math.round(1000 * seconds)} ms`
@@ -34,12 +38,17 @@ function valueText(key: TapKey, value: number) {
 
 /** The numbered stems always represent the authored lane. A separate
  * marker follows modulation, and the narrow coral rail reads actual audio. */
-export class TapRuler extends LitElement {
+export class TapRuler extends ScenePart {
   static override properties = {
     settings: { attribute: false }, live: { attribute: false }, read: { attribute: false },
     selected: { type: Number }, lane: {},
   }
-  static override styles = [focus, styles]
+  static override styles = [focus, styles, css`
+    .track[data-manual-hold] {
+      --bar: var(--hold-color, #f5b64b);
+      box-shadow: inset 0 -3px var(--bar);
+    }
+  `]
   declare settings: TapFrame
   declare live: TapFrame
   declare read?: FallsAudio['tapMeter']
@@ -54,6 +63,12 @@ export class TapRuler extends LitElement {
     new VisibleMeter(this, 42, () => !!this.read, () => this.meter())
   }
 
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('lane')) {
+      this.gestures.retire()
+      this.hands.endAll()
+    }
+  }
   protected override updated(changes: PropertyValues<this>) {
     if (!this.bars.length) {
       this.bars = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.peak'))
@@ -79,44 +94,55 @@ export class TapRuler extends LitElement {
     if (n !== this.selected) emit(this, 'tap-select', n)
     this.renderRoot.querySelector<HTMLButtonElement>(`[data-tap="${n}"]`)?.focus({ preventScroll: true })
   }
+  private holding(key: TapKey) { return Number.isFinite(this.hands.value(key, NaN)) }
   private keyboard(e: KeyboardEvent, n: TapNumber) {
-    if (e.key === 'Escape' && this.drag) this.finish(true)
+    const key = tapKey(n, this.lane)
+    if (e.key === 'Escape' && this.drag) this.finish('cancel')
     else if (this.drag) return
+    else if (e.key === 'Escape' && this.holding(key)) this.hands.end(key)
     else if (e.key === 'ArrowLeft') this.focusTap(tapNumbers[n - 2] ?? 1)
     else if (e.key === 'ArrowRight') this.focusTap(tapNumbers.at(n) ?? 16)
     else if (e.key === 'Home' || e.key === 'End') this.focusTap(e.key === 'Home' ? 1 : 16)
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      const key = tapKey(n, this.lane)
       const [, min, max, step] = multitap.controls[key]
       const previous = this.settings[key]
       const change = step < 1 && !e.shiftKey ? 1 : step
-      const next = clamp(previous + (e.key === 'ArrowUp' ? change : -change), min, max)
-      if (next !== previous) emit(this, 'tune', { [key]: Number(next.toFixed(4)) })
+      const next = Number(clamp(previous + (e.key === 'ArrowUp' ? change : -change), min, max).toFixed(4))
+      if (next !== previous && this.hands.begin(e, key, previous)) {
+        this.hands.move(key, next)
+        emit(this, 'tune', { [key]: next })
+      }
     } else return
     e.preventDefault()
     e.stopPropagation()
   }
 
   private start(e: PointerEvent, n: TapNumber) {
-    if (!e.isPrimary || e.button !== 0 || this.drag) return
+    if (!e.isPrimary || e.button !== 0 || e.ctrlKey || this.drag) return
     const cell = e.currentTarget as HTMLElement
     const bounds = cell.querySelector('.track')?.getBoundingClientRect()
     const board = cell.parentElement?.getBoundingClientRect()
-    if (!bounds?.width || !board) return
+    if (!bounds?.width || !bounds.height || !board?.width) return
     const count = Math.round(board.width / bounds.width)
+    this.hands.endAll()
     this.focusTap(n)
-    cell.setPointerCapture(e.pointerId)
-    this.drag = {
-      id: e.pointerId, x: e.clientX, y: e.clientY, lane: this.lane,
+    const drag: Drag = {
+      id: e.pointerId, target: cell, scene: this.scene, x: e.clientX, y: e.clientY, lane: this.lane,
       column: n - 1, row: Math.floor((n - 1) / count) * count, count, bounds, left: board.left,
-      previous: e.clientY, before: {}, after: {},
+      lastX: e.clientX, lastY: e.clientY, taps: new Map(),
     }
+    this.drag = drag
+    // A window blur cancels this stroke. A cut or a folded rack only
+    // retires it and cannot write the old taps into the next visit.
     window.addEventListener('blur', this.cancel)
+    this.gestures.capture(e, () => {
+      if (this.drag === drag) this.finish('retire')
+    })
   }
   private draw(e: PointerEvent) {
     const d = this.drag
-    if (!d || d.id !== e.pointerId) return
-    if (!Object.keys(d.before).length && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return
+    if (!d || d.id !== e.pointerId || d.scene !== this.scene || d.lane !== this.lane) return
+    if (!d.taps.size && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return
     const { width, bottom, height } = d.bounds
     const column = d.row + clamp(Math.floor((e.clientX - d.left) / width), 0, d.count - 1)
     const changes: Stroke = {}
@@ -128,36 +154,48 @@ export class TapRuler extends LitElement {
       if (!n) continue
       const key = tapKey(n, d.lane)
       const [, min, max, step] = multitap.controls[key]
-      const y = distance ? d.previous + (e.clientY - d.previous) * i / distance : e.clientY
+      const y = distance ? d.lastY + (e.clientY - d.lastY) * i / distance : e.clientY
       const value = clamp((bottom - y) / height, 0, 1)
       const next = Number((min + step * Math.round(value * (max - min) / step)).toFixed(3))
-      if ((d.after[key] ?? this.settings[key]) === next) continue
-      d.before[key] ??= this.settings[key]
-      changes[key] = d.after[key] = next
+      const now = this.settings[key]
+      let tap = d.taps.get(key)
+      if (!tap) {
+        if (next === now) continue
+        tap = new GestureAxis(now)
+        d.taps.set(key, tap)
+      }
+      if (tap.move(next, now) === now || !this.hands.begin(e, key, now)) continue
+      this.hands.move(key, next)
+      changes[key] = next
     }
     d.column = column
-    d.previous = e.clientY
+    d.lastX = e.clientX
+    d.lastY = e.clientY
     const current = tapNumbers[column]
-    if (current && this.selected !== current) emit(this, 'tap-select', current)
+    if (e.type !== 'pointerup' && current && this.selected !== current) emit(this, 'tap-select', current)
     if (Object.keys(changes).length) emit(this, 'tune', changes)
+    return changes
   }
-  private readonly cancel = () => this.finish(true)
-  private finish(cancel: boolean, e?: PointerEvent) {
+  private readonly cancel = () => this.finish('cancel')
+  private finish(action: 'commit' | 'cancel' | 'retire', e?: PointerEvent) {
     const d = this.drag
     if (!d || (e && d.id !== e.pointerId)) return
+    // The final point may arrive with pointerup, before Lit has echoed
+    // the last tune back into settings.
+    const last = action === 'commit' && e && (e.clientX !== d.lastX || e.clientY !== d.lastY) ? this.draw(e) : undefined
     this.drag = undefined
     window.removeEventListener('blur', this.cancel)
-    for (const key of Object.keys(d.before) as TapKey[]) {
-      if (d.before[key] === d.after[key]) delete d.before[key]
+    if (d.target.hasPointerCapture(d.id)) d.target.releasePointerCapture(d.id)
+    this.hands.endAll()
+    if (action === 'retire' || !this.isConnected || d.scene !== this.scene || d.lane !== this.lane) return
+    const before: Stroke = {}
+    for (const [key, tap] of d.taps) {
+      const now = last?.[key] ?? this.settings[key]
+      const restore = tap.cancel(now)
+      if (restore !== now) before[key] = restore
     }
-    if (Object.keys(d.before).length) emit(this, cancel ? 'tune' : 'echo-stroke', d.before)
-    if (!cancel) this.focusTap(tapNumbers[d.column] ?? this.selected)
-  }
-
-  override disconnectedCallback() {
-    this.drag = undefined
-    window.removeEventListener('blur', this.cancel)
-    super.disconnectedCallback()
+    if (Object.keys(before).length) emit(this, action === 'cancel' ? 'tune' : 'echo-stroke', before)
+    if (action === 'commit') this.focusTap(tapNumbers[d.column] ?? this.selected)
   }
 
   private stem(n: TapNumber) {
@@ -174,10 +212,10 @@ export class TapRuler extends LitElement {
       @keydown=${(e: KeyboardEvent) => this.keyboard(e, n)}
       @click=${(e: MouseEvent) => { if (!e.detail) this.focusTap(n) }}
       @pointerdown=${(e: PointerEvent) => this.start(e, n)}
-      @pointermove=${this.draw} @pointerup=${(e: PointerEvent) => this.finish(false, e)}
-      @lostpointercapture=${(e: PointerEvent) => this.finish(true, e)}
-      @pointercancel=${(e: PointerEvent) => this.finish(true, e)}>
-      <span class="track">
+      @pointermove=${this.draw} @pointerup=${(e: PointerEvent) => this.finish('commit', e)}
+      @lostpointercapture=${(e: PointerEvent) => this.finish('cancel', e)}
+      @pointercancel=${(e: PointerEvent) => this.finish('cancel', e)}>
+      <span class="track" ?data-manual-hold=${this.holding(key)}>
         <i class="fill" style=${`bottom:${Math.min(zero, mark)}%;height:${Math.abs(mark - zero)}%`}></i>
         <i class="mark" style=${`bottom:${mark}%`}></i>
         ${base === live ? nothing : html`<i class="live" style=${`bottom:${normalize(live)}%`}></i>`}

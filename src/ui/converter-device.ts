@@ -38,6 +38,7 @@ function response(s: ConverterDesign, host: number) {
 }
 
 export class ConverterDevice extends OutputDevice {
+  private readonly readAudio = () => this.audio
   static override properties = { ...super.properties, live: { attribute: false } }
   static override styles = [...super.styles, styles]
   declare live?: ConverterDesign
@@ -84,7 +85,7 @@ export class ConverterDevice extends OutputDevice {
             ${this.knob('audioConverterRate', 'Rate', idle)}
             ${this.indexed('audioConverterClock', 'Clock', clocks)}
           </div>
-          <converter-scope class="screen" .audio=${this.running ? this.audio : undefined}
+          <converter-scope class="screen" .readAudio=${this.running ? this.readAudio : undefined}
             .enabled=${s.audioConverterBypass < 0.5} .dry=${s.audioConverterMix === 0}
             .rate=${native ? host : s.audioConverterRate} .bits=${Math.round(s.audioConverterBits)}
             .quantizer=${Math.round(s.audioConverterQuantizer)}></converter-scope>
