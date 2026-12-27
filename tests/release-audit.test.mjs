@@ -2519,7 +2519,7 @@ test('a slow change is one step, however long it takes and whatever is typed mea
 
 /** The kinds of elements that key handlers ask about. */
 function elements(t) {
-  const names = ['HTMLElement', 'HTMLTextAreaElement', 'HTMLInputElement', 'HTMLSelectElement', 'MutationObserver'].filter((name) => !globalThis[name])
+  const names = ['HTMLElement', 'HTMLTextAreaElement', 'HTMLInputElement', 'HTMLSelectElement', 'MutationObserver', 'ShadowRoot'].filter((name) => !globalThis[name])
   for (const name of names) globalThis[name] = class {}
   t.after(() => { for (const name of names) delete globalThis[name] })
 }
@@ -4780,11 +4780,27 @@ test('WaterfallLISP and native windows share the editor and scene, with one edit
 
 function pressMixer() {
   const currentTarget = Object.assign(new EventTarget(), {
+    isConnected: true, ownerDocument: { hidden: false }, getRootNode: () => null,
+    checkVisibility: () => true, matches: () => false,
     focus() {}, setPointerCapture(id) { this.pointer = id }, hasPointerCapture(id) { return this.pointer === id },
     releasePointerCapture() { delete this.pointer },
   })
   return { currentTarget, type: 'pointerdown', button: 0, pointerId: 7, clientX: 0, clientY: 0, preventDefault() {} }
 }
+
+test('a rotary press from a detached or covered Mixer cannot take a new hold', t => {
+  elements(t)
+  const fader = Object.assign(new AudioFader(), { strip: { id: 'Falls' }, mode: 'Pan', value: -20 })
+  for (const unavailable of [{ isConnected: false }, { checkVisibility: () => false }, { matches: () => true }]) {
+    const press = pressMixer()
+    Object.assign(press.currentTarget, unavailable)
+    fader.value = -20
+    bound(fader.render(), '@pointerdown')(press)
+    fader.value = -11
+    assert.equal(Number(bound(fader.render(), '.value')), -11)
+    assert.equal(press.currentTarget.hasPointerCapture(7), false)
+  }
+})
 
 test('a fader of the Mixer stays under the hand while an LFO moves it', t => {
   elements(t)
