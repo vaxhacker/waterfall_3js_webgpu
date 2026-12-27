@@ -164,11 +164,13 @@ class BreakVelocity extends SettingsPanel {
     }
   }
 
-  private finish(cancel: boolean) {
+  private finish(cancel: boolean, release?: PointerEvent) {
     if (!this.stroke) return
-    const { index, before, after } = this.stroke
     this.reconcile(this.stroke)
-    const { links } = this.stroke
+    // A quick swipe can cross several beats between pointermove and
+    // pointerup. The newly sent values will reach us on the next render.
+    if (release) this.move(release)
+    const { index, before, after, links } = this.stroke
     this.discard()
     for (const key of keys) if (before[key] === after[key]) {
       delete before[key]
@@ -221,7 +223,7 @@ class BreakVelocity extends SettingsPanel {
     const value = this.authored[key]
     const live = this.settings[key]
     const text = value === live ? `${value}%` : `${value}% · Live ${live}%`
-    return html`<div class="track" ?data-selected=${this.selected === index}>
+    return html`<div class="track" ?data-selected=${this.selected === index} ?data-manual-hold=${this.hands.holding(key)}>
       <span class="slot"></span>
       ${value !== live ? html`<i class="live" style=${`--live:${live / max}`}></i>` : nothing}
       <input type="range" data-setting=${key} id=${key} min=${min} max=${max} step=${step}
@@ -238,7 +240,7 @@ class BreakVelocity extends SettingsPanel {
         }}
         @pointerdown=${(e: PointerEvent) => this.down(e, index)}
         @pointermove=${this.move}
-        @pointerup=${(e: PointerEvent) => { if (this.owned(e)) this.finish(false) }}
+        @pointerup=${(e: PointerEvent) => { if (this.owned(e)) this.finish(false, e) }}
         @pointercancel=${(e: PointerEvent) => { if (this.owned(e)) this.finish(true) }}
         @lostpointercapture=${(e: PointerEvent) => { if (this.owned(e)) this.finish(false) }}
         @dblclick=${(e: MouseEvent) => { if (!this.stroke && !e.ctrlKey) this.commit({ [key]: flat[key] }) }}/>

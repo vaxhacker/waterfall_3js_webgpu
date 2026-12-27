@@ -135,6 +135,9 @@ test('only a silent instrument, or one that nobody has set, takes a level', () =
   const sound = { audioCityTone: 40 }, [first, second] = readySounds.audioCity.map(({ name }) => name)
   assert.deepEqual(arrive({ ...defaults, audioCity: 31 }, 'audioCity', first, sound), sound, 'a level of the scene stays')
   assert.deepEqual(arrive({ ...defaults, routes: { audioCity: 1 } }, 'audioCity', first, sound), sound, 'an LFO has it')
+  const target = { key: 'audioCity', low: 0, high: 50, home: 0, at: 50, curve: 1 }
+  const linked = { ...defaults, audioCity: 0, macroMap: [{ label: 'City', targets: [target] }], routes: { macro1: 1 } }
+  assert.deepEqual(arrive(linked, 'audioCity', first, sound), sound, 'a routed macro has it, even at zero')
   let s = applyPatch(defaults, arrive(defaults, 'audioCity', first, sound))
   assert.equal(s.audioCity, arrival(defaults, 'audioCity', first))
   assert.equal(s.audioCityTone, 40)

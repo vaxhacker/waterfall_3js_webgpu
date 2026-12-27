@@ -52,6 +52,12 @@
 .track[data-selected] {
   --cap: linear-gradient(#ffe4bb 0 7%, #ffae7c 9%, #ee5d28 23%, #ff8758 37% 43%, #37170e 44% 56%, #ffad6b 57% 62%, #ff7338 76%, #db4e21 81%, #963c19);
 }
+.track[data-manual-hold] {
+  outline: 2px solid var(--hold-color, #f5b64b);
+  outline-offset: -2px;
+  border-radius: 4px;
+  background: #ffbc4614;
+}
 .track input {
   position: absolute;
   inset: 0;
