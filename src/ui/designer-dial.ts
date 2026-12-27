@@ -124,7 +124,8 @@ export class DesignerDial extends ScenePart {
             if (this.start || !e.isPrimary || !controlAvailable(e.currentTarget as HTMLInputElement) ||
                 !this.hands.begin(e, key, base)) return e.preventDefault()
             this.gestures.watch(e, () => this.finish())
-            const start = this.start = { id: e.pointerId, key, axis: new GestureAxis(base) }
+            const start = { id: e.pointerId, key, axis: new GestureAxis(base) }
+            this.start = start
             const handoff = rotaryDraft(this, key)
             this.drag.start(e, base, handoff && (() => {
               const origin = handoff()
