@@ -58,13 +58,13 @@ export abstract class InstrumentPanel extends SettingsPanel {
   protected bringBack(key: Source, mute: Parameter, sound: string | number): Partial<Settings> {
     const { own, settings: s } = this
     const fitting = (wake: boolean): Partial<Settings> =>
-      typeof sound === 'string' ? arrive(own, key, sound, {}, wake) : wake ? { [key]: sound } : {}
+      typeof sound === 'string' ? arrive(own, key, sound, {}, wake, this.scene) : wake ? { [key]: sound } : {}
     if (own[key]) return fitting(false)
     if (mapped(own, key) && !s[mute] && s[key]) return {}
     const kept = switches.get(this.switchOwner)?.get(key)?.level
     if (mapped(own, key) && s[mute] && kept === 0) return { [mute]: 0 }
     if (!kept) return fitting(true)
-    return typeof sound === 'string' ? arrive({ ...own, [key]: kept }, key, sound, { [key]: kept }, false) : { [key]: kept }
+    return typeof sound === 'string' ? arrive({ ...own, [key]: kept }, key, sound, { [key]: kept }, false, this.scene) : { [key]: kept }
   }
   /** Raising the volume here turns it on again, whichever control does it.
    * The scene tells after Redo or reload. The switch remembers if the LFO is gone. */

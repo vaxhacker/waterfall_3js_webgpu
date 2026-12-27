@@ -96,7 +96,7 @@ export class AppHost {
     const settings = () => seen ? lab.crossfader ? seen.frame() : seen.live : lab.live
     switch (id) {
       case 'mixer': return html`<sound-mixer ?preview=${!frame}
-        .base=${base} .scene=${seen?.scene} .settings=${settings()}
+        .base=${base} .scene=${seen && sceneToken(seen.owner)} .settings=${settings()}
         .audioState=${lab.audio.state} .paused=${sim.paused}
         .watchVideo=${frame && !error ? lab.watchVideo : undefined} .rig=${frame ? lab.camera : undefined}
         .reader=${lab.audio.enabled && !frame?.away ? lab.audio.meterLevels : undefined}

@@ -13,7 +13,7 @@ const { outputFiles } = await bundle(`
   export { defaults, preset, presets } from './src/sim/settings'
   export { bank, readySounds } from './build/ready-sounds.mjs'
 `)
-const { applyPatch, arrival, arrive, bank, defaults, forgetArrivals, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
+const { applyPatch, arrival, arrive, bank, carryArrivals, defaults, forgetArrivals, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
   readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const measured = JSON.parse(await readFile('src/sim/arrival-levels.json', 'utf8'))
 const loudness = (key, name, level) => measured[key][name] + 20 * Math.log10(level / 100)
@@ -129,4 +129,25 @@ test('scenes and the sound engine know nothing of it', async () => {
   const { metafile } = await bundle(`export { SoundMixer } from './src/sim/sound-morph'; export { presets } from './src/sim/settings'; export * from './src/sim/random'`, true)
   assert.deepEqual(Object.keys(metafile.inputs).filter((path) => path.includes('arrival')), [])
   assert.ok(presets.length > 500 && preset(0))
+})
+
+test('two decks with equal levels keep separate automatic and manual histories', () => {
+  const a = {}, b = {}, key = 'audioNoise'
+  const pick = (owner, settings, sound) => {
+    const patch = arrive(settings, key, sound, {}, undefined, owner)
+    levelsTaken(patch, owner)
+    return applyPatch(settings, patch)
+  }
+  const first = pick(a, defaults, 'Wire whistle')
+  const second = { ...first }
+  const next = arrival(first, key, 'Sheet brass')
+  assert.notEqual(next, first[key])
+  assert.equal(pick(b, second, 'Sheet brass')[key], second[key], 'B brought this level with it')
+  levelsTaken({ [key]: first[key] }, b)
+  assert.equal(pick(a, first, 'Sheet brass')[key], next, 'A still has its automatic level')
+  const resumed = {}
+  carryArrivals(a, resumed)
+  assert.equal(pick(resumed, first, 'Sheet brass')[key], next, 'Undo can resume A with a new token')
+  levelsTaken({ [key]: next }, resumed)
+  assert.equal(pick(resumed, { ...first, [key]: next }, 'Wire whistle')[key], next, 'a deliberate edit sticks')
 })

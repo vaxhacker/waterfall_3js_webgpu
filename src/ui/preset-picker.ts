@@ -47,6 +47,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     subject: {},
     hint: {},
     level: {},
+    scene: { attribute: false },
     pending: { state: true },
     compact: { type: Boolean, reflect: true },
     instant: { type: Boolean, reflect: true },
@@ -61,6 +62,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   declare hint?: string
   /** The instrument whose sounds these are. A silent one comes in at a level that fits. */
   declare level?: Source
+  declare scene?: object
   declare compact?: boolean
   declare instant?: boolean
   declare private pending: string | undefined
@@ -68,7 +70,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   private items: Recipe<T>[] = []
   private groups = new Map<string, Recipe<T>[]>()
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('subject') || changes.has('instant')) this.pending = this.applied = undefined
+    if (changes.has('subject') || changes.has('instant') || changes.has('scene')) this.pending = this.applied = undefined
     if (!changes.has('recipes') && !changes.has('base') && !changes.has('preserve') && !changes.has('hint'))
       return
     this.groups.clear()
@@ -97,7 +99,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     if (!this.instant) this.preview()
     const changes = this.settings && item.resolve ? item.resolve(this.settings) : { ...item.patch }
     for (const key of this.preserve ?? []) delete changes[key]
-    emit(this, 'tune', this.level ? arrive(this.sound, this.level, item.name, changes as Partial<Settings>) : changes)
+    emit(this, 'tune', this.level ? arrive(this.sound, this.level, item.name, changes as Partial<Settings>, undefined, this.scene) : changes)
     emit(this, 'recipe-applied', item.name)
   }
   private get sound() { return this.settings as unknown as Settings }

@@ -99,7 +99,7 @@ export class SynthStudio extends InstrumentPanel {
           <div class="mark">${mascot}<strong><em>Tiny</em> Acid</strong></div>
           <span class="status" ?data-ready=${!blocked}>${blocked || (triggered ? 'Next impact advances bass' : 'Two-bar loop')}</span>
           <div class="program">
-            <preset-picker instant compact subject="Synth" level="audioSynth" .settings=${s} .recipes=${programs}
+            <preset-picker .scene=${this.scene} instant compact subject="Synth" level="audioSynth" .settings=${s} .recipes=${programs}
               .preserve=${preserve} .hint=${presetTip}></preset-picker>
             <span class="purpose" data-tip=${presetTip}>Sound and notes · keeps your level</span>
           </div>

@@ -265,7 +265,7 @@ export class InstrumentView extends AudioPanel {
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
       ${this.instrument()}
       ${this.effects.channel(track, {
-        scene: this.sceneName, sampleRate: this.audio?.sampleRate, reader: this.audio?.meterLevels,
+        scene: this.owner, sampleRate: this.audio?.sampleRate, reader: this.audio?.meterLevels,
         enabled: this.audible, paused: !this.playing,
       })}
       ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.audio?.meterLevels)}
