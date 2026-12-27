@@ -130,8 +130,9 @@ if (balanceTest) {
     `<script>${opening}</script>`,
     preloads,
     `<script type="module" async fetchpriority="high" src="${pipelines}"></script>`,
+    // Let the material loader fetch the atlas itself. Chrome can lose the
+    // body of a preloaded atlas on an immediate retry after a network error.
     `<link rel="preload" as="fetch" crossorigin fetchpriority="low" href="${geometry}">`,
-    `<link rel="preload" as="fetch" crossorigin fetchpriority="low" href="${starter}">`,
     `<script type="module" src="${script}"></script>`,
   ].join('')
   const marker = '<script defer src="app.js"></script>'

@@ -18,7 +18,7 @@ const types = {
 
 // Warm and cold visits need a real browser cache. Route interception disables
 // that cache, and the dev server would measure uncompressed source bytes.
-async function serveBuild(root) {
+async function serveBuild(root, shouldDrop) {
   const files = new Map()
   const requests = []
   const manifest = JSON.parse(await readFile(root + '/site.json', 'utf8'))
@@ -46,6 +46,7 @@ async function serveBuild(root) {
     const data = files.get(path === '/' ? '/index.html' : path)
     if (!data) return res.writeHead(404).end()
     requests.push({ path, bytes: data.bytes.length })
+    if (shouldDrop(path)) return res.destroy()
     res.writeHead(200, data.headers).end(data.bytes)
   })
   server.listen(0, '127.0.0.1')
@@ -131,8 +132,21 @@ function measure() {
   })
 }
 
+async function throttle(page, mbps) {
+  const network = await page.context().newCDPSession(page)
+  await network.send('Network.enable')
+  await network.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 45,
+    downloadThroughput: mbps * 125000,
+    uploadThroughput: mbps * 125000,
+  })
+}
+
 export async function transferTest(root = 'dist', mbps = 24) {
-  const { server, requests, url } = await serveBuild(root)
+  const starter = (path) => path.startsWith('/assets/start-')
+  let interrupt = false
+  const { server, requests, url } = await serveBuild(root, (path) => interrupt && starter(path))
   const card = process.argv.includes('--card')
   const browser = await launchChrome({
     channel: 'chrome',
@@ -154,16 +168,7 @@ export async function transferTest(root = 'dist', mbps = 24) {
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     await page.addInitScript(measure)
-    if (mbps) {
-      const network = await page.context().newCDPSession(page)
-      await network.send('Network.enable')
-      await network.send('Network.emulateNetworkConditions', {
-        offline: false,
-        latency: 45,
-        downloadThroughput: mbps * 125000,
-        uploadThroughput: mbps * 125000,
-      })
-    }
+    if (mbps) await throttle(page, mbps)
     console.log('Chrome', browser.version(), card ? 'Vulkan 1280×720' : 'SwiftShader 384×216', mbps || 'local', 'Mbit/s')
     for (const visit of ['cold', 'repeat']) {
       requests.length = 0
@@ -234,6 +239,44 @@ export async function transferTest(root = 'dist', mbps = 24) {
     await page.close()
     await checkSlowInstruments(browser, url)
     await checkBookOffline(browser, pathToFileURL(`${root}/offline.html`).href)
+
+    // A fresh context needs both the mesh and the starter atlas. With two
+    // preloads, Chrome could receive a 200 on retry and still lose the body.
+    const retry = await browser.newPage({ viewport })
+    retry.on('pageerror', (e) => errors.push(e.message))
+    await retry.addInitScript(measure)
+    await throttle(retry, 6)
+    requests.length = 0
+    interrupt = true
+    const scene = '#p=cblhfl' // Carmine Returns
+    await retry.goto(url + scene, { waitUntil: 'domcontentloaded' })
+    const button = retry.locator('launch-status').getByRole('button', { name: 'Try again' })
+    await button.waitFor({ timeout: 90000 })
+    assert.ok(requests.some(({ path }) => starter(path)), 'Expected a dropped starter request')
+    requests.length = 0
+    interrupt = false
+    await Promise.all([retry.waitForEvent('domcontentloaded'), button.click()])
+    await retry.waitForFunction(
+      () => (window.boot.frames[3]?.done && window.boot.reveal) || document.querySelector('cascade-lab')?.error,
+      null,
+      { timeout: 180000 },
+    )
+    const recovered = await retry.evaluate(() => {
+      const el = document.querySelector('cascade-lab')
+      const frames = window.boot.frames
+      return {
+        error: el.error,
+        scene: location.hash,
+        moving: el.lab?.ready && frames[3]?.clock > frames[0]?.clock,
+      }
+    })
+    assert.ok(!recovered.error, recovered.error)
+    assert.equal(recovered.scene, scene)
+    assert.ok(recovered.moving, 'The retried scene should be running')
+    assert.equal(requests.filter(({ path }) => starter(path)).length, 1)
+    assert.deepEqual(errors, [])
+    await retry.close()
+    console.log('Immediate retry restored Carmine Returns after an interrupted starter download')
   } finally {
     await browser.close()
     server.close()
