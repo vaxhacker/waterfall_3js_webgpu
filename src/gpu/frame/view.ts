@@ -1,6 +1,5 @@
 import type { Matrix4, Vector3 } from 'three'
 import { altarUniforms } from '../../sim/altar'
-import { fallTime } from '../../sim/dynamics'
 import { glassUniforms, lensExposure } from '../../sim/lens'
 import { slabUniforms } from '../../sim/monolith'
 import { moonlightUniforms } from '../../sim/moonlight'
@@ -20,7 +19,6 @@ interface View {
   light: Matrix4
   sun: Vector3
   sunScreen: Vector3
-  discharge: number
   redwoods: boolean
   photoreal: boolean
   cover: number
@@ -33,13 +31,13 @@ interface View {
 }
 
 export function writeView(u: FrameWriter, scene: FrameScene, tile: FrameTile, options: View) {
-  const { s, sim, camera, inked, exposureStep } = scene
+  const { s, camera, inked } = scene
+  const { discharge, flight } = scene.timing
   const { dx, dy, scaleX, scaleY, fullWidth, fullHeight } = tile
   const {
     light,
     sun,
     sunScreen,
-    discharge,
     redwoods,
     photoreal,
     cover,
@@ -53,7 +51,7 @@ export function writeView(u: FrameWriter, scene: FrameScene, tile: FrameTile, op
   u.block('vp', camera.vp.elements)
   u.block('inv', camera.inverse.elements)
   u.block('light', light.elements)
-  u.vector('eye', camera.camera.position, sim.time + exposureStep)
+  u.vector('eye', camera.camera.position, camera.pictureTime)
   u.vector('sun', sun, lensExposure(s))
   u.row('fluid', discharge, Math.log10(1 + s.viscosity), s.tension, s.ior)
   u.row('waves', s.ripple / 100, s.travel, s.normal / 100, s.reflection / 100)
@@ -74,7 +72,7 @@ export function writeView(u: FrameWriter, scene: FrameScene, tile: FrameTile, op
     (s.shafts / 100) * (redwoods ? canopyRays(s, photoreal) : 1) * (1 - cover) ** 2,
     s.mist / 100,
   )
-  u.row('physics', s.gravity, s.wind, fallTime(s), s.warp)
+  u.row('physics', s.gravity, s.wind, flight, s.warp)
   u.row('detail', gridSize, meshSize, 0, +s.shadows)
   u.row('fx', s.wetness / 100, s.foam / 100, s.spray / 100, rays)
   u.row('post', +s.aa, +s.ao, models.indexOf(s.model), quality)
@@ -171,7 +169,6 @@ interface Transport {
   packetReady: boolean
   returnReady: boolean
   diveSamples: number
-  submerged: readonly number[]
 }
 
 export function writeTransport(u: FrameWriter, scene: FrameScene, options: Transport) {
@@ -190,7 +187,6 @@ export function writeTransport(u: FrameWriter, scene: FrameScene, options: Trans
     packetReady,
     returnReady,
     diveSamples,
-    submerged,
   } = options
   u.block('previousWater', previous?.matrix ?? camera.vp.elements)
   u.row('paths', previous?.frame ?? 0, previous?.pitch ?? 1, survey, camera.film?.plan.bounces ?? 1)
@@ -198,5 +194,5 @@ export function writeTransport(u: FrameWriter, scene: FrameScene, options: Trans
   u.row('cinemaSurface', surface ? s.rockScan / 100 : 0, columns, mirrorHeight, light)
   u.block('videoPass', videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime))
   u.block('subBeam', underwaterUniforms(s, diveSamples))
-  u.block('subTravel', submerged)
+  u.block('subTravel', scene.timing.layers.submerged)
 }

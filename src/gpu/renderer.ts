@@ -1,9 +1,8 @@
 import { boils } from '../sim/boil-away'
-import { metalPace } from '../sim/calm-metal'
 import type { CameraRig } from '../sim/camera'
 import { lipRun } from '../sim/channel'
 import { designerUniforms } from '../sim/designer'
-import { fallTime, MAX_BODIES, type Simulation } from '../sim/dynamics'
+import { MAX_BODIES, type Simulation } from '../sim/dynamics'
 import { riverFlow, weatherFrame } from '../sim/environment'
 import type { ProbeRequest } from '../sim/eyedropper'
 import { floodActive, floodLevel } from '../sim/flood-memory'
@@ -58,6 +57,7 @@ import { frameRoom } from './frame/globals'
 import { writeLayers } from './frame/layers'
 import { SceneLighting } from './frame/lighting'
 import { writeMaterials } from './frame/materials'
+import { waterTiming } from './frame/timing'
 import { writeLens, writeTransport, writeView } from './frame/view'
 import { writeBanks, writeFalls, writeWater } from './frame/water'
 import { writeWorld } from './frame/world'
@@ -1406,8 +1406,7 @@ export class Renderer {
     // between steps. A pause keeps it. A photo has to use the same time: both
     // share the clock of the sails, inks and tubes, and going back resets it.
     const dt = sim.remainder
-    const exposureStep = dt
-    camera.pictureTime = sim.time + exposureStep
+    camera.pictureTime = sim.time + dt
     const optics = clock.tick(camera.pictureTime, s)
     if (resetExposure) optics[5] = 0
     if (!q) optics[3] = 0
@@ -1418,24 +1417,9 @@ export class Renderer {
       grid.clear(cmd)
       this.reset = false
     }
-    const discharge = riverFlow(s)
-    const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
-    const fallPace = sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep)
-    const metal = clock.trailMetal(transit[1]!, fallPace[0]!, film ? undefined : metalPace(camera.camera, s))
-    const { shifts, places, pool, weight, submerged } = clock.followLayers(
-      s,
-      photographic(s),
-      {
-        flights: transit[1]!,
-        seconds: fallPace[0]! - metal.late,
-        beads: transit[1]! - metal.behind,
-        splash: fallPace[1]!,
-        lip: transit[0]!,
-        scene: camera.pictureTime,
-      },
-      sim.transit.coilLead(s),
-    )
-    this.impact.update(s, this.terrain, sim.transit, transit[0]!)
+    const timing = waterTiming(s, sim, camera, clock, dt)
+    const { discharge, transit, metal } = timing
+    this.impact.update(s, this.terrain, sim.transit, transit[0])
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active,
       falls = flowing || s.freeze > 0 || s.riverEnabled
     if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
@@ -1544,7 +1528,7 @@ export class Renderer {
       water: waterGroup,
     } = bindings.forGrid(grid.current)
     const { orbit, moonBounce, moonGain, moonBeam, azimuth, altitude, light, sun, sunScreen } =
-      this.lighting.update(s, camera, sim.time + exposureStep)
+      this.lighting.update(s, camera, camera.pictureTime)
     const tile = frameTile(w, h, film)
     const { fullHeight, stride } = tile
     const meshSize = sheetGrid(s, this.miniature, cinema?.denseWater)
@@ -1577,7 +1561,7 @@ export class Renderer {
       shaped,
       sun,
       pictureTime: camera.pictureTime,
-      weightTime: weight[1]!,
+      weightTime: timing.layers.weight[1],
       land: this.land,
       ground: this.ground,
       terrain: this.terrain,
@@ -1649,25 +1633,24 @@ export class Renderer {
     let habitat = emptyPond
     if (pondActive(s)) {
       this.pond ??= new PondLayout()
-      habitat = this.pond.uniforms(s, this.terrain, sim.time + exposureStep)
+      habitat = this.pond.uniforms(s, this.terrain, camera.pictureTime)
       if (iceCone) habitat = iceCone.thin(habitat)
     }
     const { branches, vines } = this.objects.updateBranches(s, sim, this.terrain, shows)
     const travel = sim.airMotion.uniforms(s, sim.time, sim.quench.burn, sim.hearth.heat)
-    const weatherLight = stormSky(s, sim.time, travel, exposureStep)
+    const weatherLight = stormSky(s, sim.time, travel, dt)
     const [cover, shade] = weatherLight
     const daylight = (orbit?.sunlight ?? s.sunlight) * (1 - shade)
     const columns = sun.y > 0 ? s.sunColumns * 0.01 * daylight * (1 - cover) ** 2 : 0
     const reflectedColumns = columns > 0 && mirrorPass && !formsOnly
     {
       const frame = this.frameWriter
-      const scene = { s, sim, inked, camera, clock, orbit, dt, exposureStep }
+      const scene = { s, sim, inked, camera, clock, orbit, dt, timing }
       frame.begin()
       writeView(frame, scene, tile, {
         light,
         sun,
         sunScreen,
-        discharge,
         redwoods: !!redwoods,
         photoreal,
         cover,
@@ -1678,7 +1661,7 @@ export class Renderer {
         filmWet,
         daylight,
       })
-      writeWeather(frame, scene, { displayFormat, boil, discharge, floor })
+      writeWeather(frame, scene, { displayFormat, boil, floor })
       writeSky(frame, scene, {
         lightning,
         filmWet,
@@ -1704,7 +1687,6 @@ export class Renderer {
         shape,
         optics,
         fans: !!fans,
-        transit,
         carried: left?.transit ?? transit,
       })
       writeWorld(frame, scene, {
@@ -1720,12 +1702,6 @@ export class Renderer {
         cityService,
       })
       writeLayers(frame, scene, {
-        transit,
-        fallPace,
-        metal,
-        shifts,
-        places,
-        pool,
         sphereCasts,
         patternSide: this.patterns?.side ?? 0,
         inspecting,
@@ -1751,7 +1727,7 @@ export class Renderer {
         formsOnly,
         compactReflection,
       })
-      writeFalls(frame, scene, { plume: misty && plume, transit, fallPace, look, deer })
+      writeFalls(frame, scene, { plume: misty && plume, look, deer })
       writeBanks(frame, scene, {
         weatherLight,
         redwoods: !!redwoods,
@@ -1760,9 +1736,7 @@ export class Renderer {
         spacing: this.terrain.spacing,
         geometry,
         surfaceMean: surface ? stream!.surfaceMean : 0,
-        weight,
         boil,
-        discharge,
         lipStones,
         diffusivity: capillarity.diffusivity,
       })
@@ -1791,7 +1765,6 @@ export class Renderer {
         packetReady,
         returnReady,
         diveSamples,
-        submerged,
       })
       uploadCameras(
         device.queue,

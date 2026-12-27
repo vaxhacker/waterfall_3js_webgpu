@@ -1,4 +1,4 @@
-import { type MetalTrail, metalUniforms } from '../../sim/calm-metal'
+import { metalUniforms } from '../../sim/calm-metal'
 import { pulsePlaces } from '../../sim/cascade'
 import { macroAmount } from '../../sim/close-focus'
 import { dividerUniforms } from '../../sim/designer'
@@ -14,12 +14,6 @@ import type { FrameScene } from './scene'
 import type { FrameWriter } from './writer'
 
 interface Layers {
-  transit: readonly number[]
-  fallPace: readonly number[]
-  metal: MetalTrail
-  shifts: readonly number[]
-  places: readonly number[]
-  pool: readonly number[]
   sphereCasts: Float32Array
   patternSide: number
   inspecting: GradePreview | undefined
@@ -31,30 +25,18 @@ interface Layers {
 
 export function writeLayers(u: FrameWriter, scene: FrameScene, options: Layers) {
   const { s, sim, camera, clock } = scene
-  const {
-    transit,
-    fallPace,
-    metal,
-    shifts,
-    places,
-    pool,
-    sphereCasts,
-    patternSide,
-    inspecting,
-    reveal,
-    sends,
-    hasDye,
-    impact,
-  } = options
+  const { transit, fallPace, metal, layers } = scene.timing
+  const { shifts, places, pool } = layers
+  const { sphereCasts, patternSide, inspecting, reveal, sends, hasDye, impact } = options
   // The picture clock completes the last two components of metalBlocks.
-  u.block('metalClock', metalUniforms(transit[1]!, fallPace[0]!, metal), inBlocks(camera.pictureTime))
+  u.block('metalClock', metalUniforms(transit[1], fallPace[0], metal), inBlocks(camera.pictureTime))
   u.block('layerShifts', shifts)
   u.block('patterns', places)
   u.block('poolPlaces', pool)
   u.block('swellTurns', sim.swell.turns(s, camera.pictureTime))
   u.block('moteShifts', sim.motes.uniforms(s, camera.pictureTime))
   u.block('paceShifts', Object.values(sim.paces.apart(s, camera.pictureTime)))
-  u.block('pulsePlaces', pulsePlaces(s, transit[0]!))
+  u.block('pulsePlaces', pulsePlaces(s, transit[0]))
   u.row('closeFocus', macroAmount(s), s.macroStack / 2000, s.macroVignette, 0)
   u.block('sphereCast', sphereCasts)
   u.row('syrupCells', s.syrupBubble * 0.001, s.syrupScatter, s.syrupPearls, s.syrupLens)

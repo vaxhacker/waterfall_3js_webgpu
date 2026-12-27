@@ -28,7 +28,6 @@ interface Materials {
   shape: ReturnType<typeof designerUniforms>
   optics: readonly number[]
   fans: boolean
-  transit: readonly number[]
   carried: readonly number[]
 }
 
@@ -49,7 +48,8 @@ function transitionMode(effect?: SlideFrame) {
 
 export function writeMaterials(u: FrameWriter, scene: FrameScene, options: Materials) {
   const { s, sim, orbit, inked } = scene
-  const { mask, mix, effect, fallback, shape, optics, fans, transit, carried } = options
+  const { mask, mix, effect, fallback, shape, optics, fans, carried } = options
+  const { transit } = scene.timing
   u.row('materials', mask, (mix?.feather ?? 0) / 100, (mix?.warp ?? 0) / 100, (mix?.swirl ?? 0) / 100)
   u.row('finishDetail', s.relief, s.microDetail, s.penumbra, 0)
   u.row('masonry', s.courseHeight, s.ruinWear, s.monumentGold, s.terracePaint)
@@ -88,7 +88,7 @@ export function writeMaterials(u: FrameWriter, scene: FrameScene, options: Mater
   u.block('sand', sandUniforms(s))
   u.block('ingredient', mixtureUniforms(inked))
   // Boiling redirects the water but uses the original phase clocks.
-  u.block('cascadePhase', [inBlocks(transit[0]!)[0], inBlocks(transit[1]!)[0]], carried.slice(2))
+  u.block('cascadePhase', [inBlocks(transit[0])[0], inBlocks(transit[1])[0]], carried.slice(2))
   u.block('striae', sprayUniforms(s, shape))
   u.block('lunarDisc', veilUniforms(s, orbit))
 }

@@ -46,7 +46,7 @@ interface World {
 }
 
 export function writeWorld(u: FrameWriter, scene: FrameScene, options: World) {
-  const { s, sim, camera, clock, orbit, dt, exposureStep } = scene
+  const { s, sim, camera, clock, orbit, dt } = scene
   const { coated, cover, shoots, forgeData, terrain, miniature, rays, checker, travel, cityService } = options
   u.block(
     'season',
@@ -57,7 +57,7 @@ export function writeWorld(u: FrameWriter, scene: FrameScene, options: World) {
   u.block('fireBed', fireUniforms(s))
   u.block('wheelHub', waterfrontUniforms(s))
   u.block('forgeGear', forgeData)
-  u.block('stationLight', stationUniforms(s, sim.roofAge + exposureStep, sim.roofShift))
+  u.block('stationLight', stationUniforms(s, sim.roofAge + dt, sim.roofShift))
   u.block('cityPlan', foundryUniforms(s, sim.drumFires.heat))
   u.block('steamJets', sim.drumFires.uniforms())
   u.block('sludge', effluentUniforms(clock.effluent.tick(camera.pictureTime, s)))

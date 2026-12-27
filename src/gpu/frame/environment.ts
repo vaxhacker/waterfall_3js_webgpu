@@ -27,13 +27,13 @@ import type { FrameWriter } from './writer'
 interface Weather {
   displayFormat: GPUTextureFormat
   boil: boolean
-  discharge: number
   floor: HardFloor | undefined
 }
 
 export function writeWeather(u: FrameWriter, scene: FrameScene, options: Weather) {
   const { s, sim, camera, dt } = scene
-  const { displayFormat, boil, discharge, floor } = options
+  const { discharge } = scene.timing
+  const { displayFormat, boil, floor } = options
   u.row('ice', s.freeze / 100, s.icicles, s.frost / 100, s.translucency / 100)
   u.row('storm', weatherTypes.indexOf(s.weather), s.rain / 100, s.slant, s.fallSpeed)
   u.row('weather', s.flakes, s.fluff / 100, surfaceWater(s, sim.airMotion.moisture), s.leafFall / 100)
