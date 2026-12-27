@@ -16,7 +16,7 @@ const { outputFiles } = await build({
       export { distortions, spaces } from './src/sim/setting-options'
       export { openFalls } from './src/sim/rock-seat'
       export { inPicture } from './src/sim/scene-crop'
-      export { defaults, preset, presets } from './src/sim/settings'
+      export { defaults, draftFrame, preset, presets } from './src/sim/settings'
       export { palmLooks } from './src/ui/frondz-settings'
     `,
     resolveDir: process.cwd(),
@@ -25,15 +25,18 @@ const { outputFiles } = await build({
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const { findGround, growPalms, standPalms, palmForms, prepare, rootedPatches, bendSpace, CameraRig, distortions, spaces, openFalls, inPicture,
-  defaults, preset, presets, palmLooks } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+  defaults, draftFrame, preset, presets, palmLooks } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 /** The share of the falls behind the crowns when a scene opens, along the path
  * of the water that the boulders use, and with the lens of the scene. */
 function hidden(s, palms, falls) {
+  // Both cameras read the same motionless frame. Setting up this view
+  // should not need two more full copies of the scene for every look.
+  const still = Object.assign(draftFrame(s), { intro: 0, breath: 0 })
   return [16 / 9, 9 / 19.5].map((aspect) => {
     const rig = new CameraRig(), { camera } = rig
     rig.frame(s)
-    rig.update(aspect, s.fov, 0, { ...s, intro: 0, breath: 0 })
+    rig.update(aspect, s.fov, 0, still)
     camera.updateMatrixWorld()
     const seen = (place) => {
       const at = inPicture(camera, ...place)
@@ -54,12 +57,17 @@ for (let part = 0; part < parts; part++) test(`no look hides the falls of a scen
   let found = 0, kept = 0, pairs = 0, over = 0
   for (let i = part; i < presets.length; i += parts) {
     // From under the water the falls are only a glow, and no palm could hide them.
-    if (preset(i).diveEnabled && preset(i).diveHeight < 0) continue
-    const scene = { ...preset(i), foliage: false }, { terrain } = prepare(scene, false, scratch), roots = new Float32Array(32 * 4), path = openFalls(scene)
+    const scene = preset(i)
+    if (scene.diveEnabled && scene.diveHeight < 0) continue
+    scene.foliage = false
+    const { terrain } = prepare(scene, false, scratch), roots = new Float32Array(32 * 4), path = openFalls(scene)
     const falls = Array.from({ length: 11 }, (_, k) => .045 + .6435 * k).flatMap((y) => path(y).map(({ x, z }) => bendSpace(scene, [x, y, z])))
     rootedPatches(scene, terrain, roots)
     for (const [look, patch] of looks) {
-      const s = { ...scene, ...patch }, ground = findGround(s, terrain, roots), stands = standPalms(s, terrain, roots), told = `${presets[i].name} · ${look}`
+      // Keep a fresh authored scene for each look. A frame here would
+      // make fallsSight use the original palm species and mix instead.
+      const s = Object.assign(preset(i), { foliage: false }, patch)
+      const ground = findGround(s, terrain, roots), stands = standPalms(s, terrain, roots), told = `${presets[i].name} · ${look}`
       const [wide, upright] = hidden(s, growPalms(s, stands), falls)
       assert.ok(Math.max(wide, upright) < .27, `${told}: ${wide} wide, ${upright} upright`)
       pairs++

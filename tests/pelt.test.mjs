@@ -155,13 +155,18 @@ test('Growth on buildings rests exactly where the scene has no masonry', () => {
   }
   for (const [key, names] of Object.entries({ region: regions, shelter: shelters, waterfallShape: waterfallShapes }))
     for (const name of names) assert.equal(hasMasonry({ ...defaults, [key]: name }), built({ ...defaults, [key]: name }), name)
+  // Probe each control on its own. Only a positive hit needs the full
+  // landscape copy made by built(), with foliage disabled.
+  const probe = { ...defaults }
   let parts = 0
   for (const [key, value] of Object.entries(defaults)) {
     // Cables come with other machinery, and carry nothing themselves.
     if ((value !== 0 && value !== false) || key === 'machineCables') continue
-    const s = { ...defaults, [key]: value === 0 ? controls[key]?.[2] : true }
-    if (hasMasonry(s)) { assert.ok(built(s), key); parts++ }
+    probe[key] = value === 0 ? controls[key]?.[2] : true
+    if (hasMasonry(probe)) { assert.ok(built(probe), key); parts++ }
+    probe[key] = value
   }
+  assert.deepEqual(probe, defaults)
   assert.ok(parts > 35, `${parts} parts`)
   for (let i = 0; i < presets.length; i += 60) assert.equal(hasMasonry(preset(i)), built(preset(i)), presets[i].name)
 })

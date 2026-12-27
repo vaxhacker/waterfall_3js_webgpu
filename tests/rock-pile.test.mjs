@@ -174,11 +174,26 @@ test('turning one boulder hardly moves the others', () => {
 })
 
 test('the pile moves with the falls and never jumps', () => {
-  const rocks = [all, [1, 2], [0, 3, 5, 7]].map(pile), scenes = r.presets.flatMap((_, i) => r.rockProblem(r.preset(i)) ? [] : [r.preset(i)]).filter((_, i) => i % 60 === 7)
+  const rocks = [all, [1, 2], [0, 3, 5, 7]].map(pile), scenes = []
+  let eligible = 0
+  for (let i = 0; i < r.presets.length; i++) {
+    const scene = r.preset(i)
+    if (r.rockProblem(scene)) continue
+    if (eligible++ % 60 === 7) scenes.push(scene)
+  }
   for (const s of scenes) for (const [key, low, high, step] of [['fallFlare', .12, 2, .02], ['fallTwist', -720, 720, 2], ['fallSpread', -.64, .91, .02], ['fallArch', -1, 3, .04], ['lip', 1, 8, .05]]) {
+    // The samples and poses below are numeric snapshots. The next value
+    // can use the same full scene once the previous curve has been read.
+    const sweep = { ...s }
     let last
     for (let v = low; v <= high; v += step) {
-      const falls = r.openFalls({ ...s, [key]: v }), strands = falls(1.2).concat(falls(2.4)), poses = rocks.map((b) => r.layPile(falls, b))
+      sweep[key] = v
+      const falls = r.openFalls(sweep), strands = falls(1.2).concat(falls(2.4)), poses = rocks.map((b) => r.layPile(falls, b))
+      if (v === low || v + step > high) {
+        const fresh = r.openFalls({ ...s, [key]: v })
+        assert.deepEqual(strands, fresh(1.2).concat(fresh(2.4)))
+        assert.deepEqual(poses, rocks.map(b => r.layPile(fresh, b)))
+      }
       if (last) {
         const flow = Math.max(...strands.map((p, i) => Math.hypot(p.x - last.strands[i].x, p.z - last.strands[i].z)))
         for (const [n, now] of poses.entries()) for (const [i, p] of now.entries()) {

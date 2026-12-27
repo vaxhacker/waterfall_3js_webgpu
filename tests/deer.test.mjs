@@ -364,9 +364,14 @@ test('while one scene changes into another, every deer stays where it is or walk
   assert.ok(start !== undefined, 'nobody is on its way')
   for (const key of Object.keys(r.deer.defaults)) for (const ends of [[1, 2], [2, 1]]) {
     const [a, b] = ends.map((end) => r.controls[key][end]), herd = r.herdOf({ ...from, [key]: a }, terrain)
+    // Playback reuses the same two settings. Check the cached dial list
+    // against fresh scenes around the midpoint and at the last frame.
+    const left = { ...from, [key]: a }, right = { ...to, [key]: b }
     let was
     for (let i = 0; i <= 90; i++) {
-      const s = r.morph({ ...from, [key]: a }, { ...to, [key]: b }, i / 91, false)
+      const s = r.morph(left, right, i / 91, false)
+      if (i === 45 || i === 46 || i === 90)
+        assert.deepEqual(s, r.morph({ ...from, [key]: a }, { ...to, [key]: b }, i / 91, false), key + ' frame ' + i)
       if (i % 30 === 1) assert.deepEqual(r.herdOf(s, terrain).map(({ x, z }) => [x, z]), herd.map(({ x, z }) => [x, z]), `${key}: the herd is placed again`)
       const now = herd.map((deer) => r.deerMotion(deer, s, start + i / 60))
       for (const [id, { x, z }] of was?.entries() ?? []) assert.ok(Math.hypot(now[id].x - x, now[id].z - z) < .03, `${key} from ${a} to ${b}: deer ${id} jumps ${Math.hypot(now[id].x - x, now[id].z - z).toFixed(2)} m`)

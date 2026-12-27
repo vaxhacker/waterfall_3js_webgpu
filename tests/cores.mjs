@@ -1,5 +1,16 @@
 import { execFileSync } from 'node:child_process'
-import { availableParallelism } from 'node:os'
+import { existsSync } from 'node:fs'
+import { availableParallelism, homedir } from 'node:os'
+import { join } from 'node:path'
+
+// The workstation owner opts in once, across its checkouts. Only the queue
+// sets WATERFALL_CHECK_RUNNING. Never start another launcher from a child.
+export function requireTestSlot(env = process.env) {
+  if (env.WATERFALL_CHECK_RUNNING?.trim()) return
+  const config = env.XDG_CONFIG_HOME || join(homedir(), '.config')
+  if (env.WATERFALL_REQUIRE_QUEUE === '1' || existsSync(join(config, 'waterfallsim', 'require-test-queue')))
+    throw Error('Shared workstation. Submit this command through waterfall-check release or run a focused unit test. See docs/GUIDE.md.')
+}
 
 /** Keeps this process, and the browsers it starts from now on, on the last
  * few of the cores it may use. Runs that choose the same cores share them. */

@@ -304,7 +304,8 @@ test('a surprise is always another kind, and stays inside every range', () => {
     return seed / 2147483647
   }
   const seen = new Set()
-  let s = plain
+  // Keep a private copy. Each generated patch applies to the last one.
+  const s = { ...plain }
   for (let i = 0; i < 4000; i++) {
     const patch = m.surprisePatch(s, s, 1.2, random)
     assert.notEqual(patch.surgeKind, s.surgeKind)
@@ -312,7 +313,7 @@ test('a surprise is always another kind, and stays inside every range', () => {
       const [, low, high] = m.controls[key]
       assert.ok(patch[key] >= low && patch[key] <= high, `${key} ${patch[key]}`)
     }
-    s = { ...s, ...patch }
+    Object.assign(s, patch)
     assert.equal(m.surgeStop(s), undefined)
     assert.ok(inCalm(s), `${s.surgeKind} ${m.surgeKeys.map(key => s[key])} ${s.realHeight} m: ${flicker(s)}%`)
     if (s.surgeKind === 'Billows') assert.ok(s.surgeSize <= 1.2 && s.surgeTail <= 1 && s.surgeWidth === 1 && s.surgeEdge === 1)

@@ -64,7 +64,8 @@ test('its settings touch no other landscape', () => {
 test('every edge of the cliff meets another, down to the bed of the lake', () => {
   for (const [name, s] of [...cliffs, ...crests]) {
     const { vertices, solidCount } = m.prepare(s), edges = new Map()
-    const point = (i) => [0, 1, 2].map((k) => Math.round(vertices[i + k] * 2048)).join()
+    const coord = (i) => Math.round(vertices[i] * 2048)
+    const point = (i) => coord(i) + ',' + coord(i + 1) + ',' + coord(i + 2)
     let count = 0
     for (let i = 0; i < solidCount * 8; i += 24) {
       if (!m.overhangs(vertices[i + 6])) continue
@@ -81,7 +82,10 @@ test('every edge of the cliff meets another, down to the bed of the lake', () =>
     }
     assert.ok(count > 40000, name)
     const low = (-s.depth - 0.25) * 2048
-    const loose = [...edges].filter(([key, sum]) => sum && key.split('/').some((p) => Number(p.split(',')[1]) > low))
+    const loose = []
+    for (const [key, sum] of edges) {
+      if (sum && key.split('/').some((p) => Number(p.split(',')[1]) > low)) loose.push([key, sum])
+    }
     assert.equal(loose.length, 0, `${name}: ${loose.slice(0, 3)}`)
   }
 })
@@ -330,16 +334,18 @@ test('nobody looks through the meadow from above', () => {
     land.push({ x: land.at(-1).x, z: -90 }, { x: land[0].x, z: -90 })
     const holes = []
     for (let x = -100; x <= 100; x++) for (let z = -88; z <= 14; z++) {
+      const sideways = Math.min(x - land[0].x, land.at(-3).x - x)
+      // A river and its banks lie over the steep sides of its bed.
+      if (s.riverEnabled && form.bankEdge(x, z) < 2) continue
+      // Only uncovered interior samples can expose the sky through the mesh.
+      if (!(sideways > 6) || covered.has(x + '/' + z)) continue
       let inside = false, near = false
       for (let i = 0, j = land.length - 1; i < land.length; j = i++) {
         const a = land[j], b = land[i]
         if (a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) inside = !inside
         near ||= Math.hypot(b.x - x, b.z - z) < 1.6
       }
-      const sideways = Math.min(x - land[0].x, land.at(-3).x - x)
-      // A river and its banks lie over the steep sides of its bed.
-      if (s.riverEnabled && form.bankEdge(x, z) < 2) continue
-      if (inside && !near && sideways > 6 && !covered.has(x + '/' + z)) holes.push(`${x}, ${z}`)
+      if (inside && !near) holes.push(`${x}, ${z}`)
     }
     assert.deepEqual(holes.slice(0, 5), [], `${JSON.stringify(shape)}: ${holes.length} holes`)
   }

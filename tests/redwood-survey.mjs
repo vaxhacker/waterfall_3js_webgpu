@@ -5,11 +5,12 @@ import { redwoodLanes } from './test-plan.mjs'
 /** How far the folds of a foot reach at most, as woodAt in foot.ts. */
 const reach = ({ radius, column }, flare) => radius * (1 + flare * (column ? .6 : .72))
 /** The share of the falls behind trunks when a scene opens, wide and on a phone, along the path of the water. */
-function hidden({ CameraRig, inPicture, trunkAt }, s, terrain, wood, falls) {
+function hidden({ CameraRig, draftFrame, inPicture, trunkAt }, s, terrain, wood, falls) {
+  const still = Object.assign(draftFrame(s), { intro: 0, breath: 0 })
   return [16 / 9, 9 / 19.5].map((aspect) => {
     const rig = new CameraRig(), { camera } = rig
     rig.frame(s)
-    rig.update(aspect, s.fov, 0, { ...s, intro: 0, breath: 0 }, terrain)
+    rig.update(aspect, s.fov, 0, still, terrain)
     camera.updateMatrixWorld()
     const eye = camera.position, trunks = wood.filter(({ x, z }) => Math.hypot(x - eye.x, z - eye.z) < 60)
     const water = falls.filter((place) => {
@@ -28,6 +29,8 @@ function hidden({ CameraRig, inPicture, trunkAt }, s, terrain, wood, falls) {
   })
 }
 
+// Both rings sample the same 24 directions at every trunk.
+const directions = Array.from({ length: 24 }, (_, i) => [Math.cos(i * Math.PI / 12), Math.sin(i * Math.PI / 12)])
 
 function inspect(m, first, stride) {
   const { landHeight, redwoodSites, prepare, openFalls, preset, presets, planted, plantTrees, treeLooks } = m
@@ -36,16 +39,18 @@ function inspect(m, first, stride) {
   const rows = []
   for (let i = first; i < presets.length; i += stride) {
     const row = { i, pairs: 0, over: 0, pictures: [] }
-    const scene = { ...preset(i), foliage: false, space: 'Gorge' }, { terrain } = prepare(scene, false, scratch), land = landHeight(scene, terrain), path = openFalls(scene)
+    const scene = Object.assign(preset(i), { foliage: false, space: 'Gorge' })
+    const { terrain } = prepare(scene, false, scratch), land = landHeight(scene, terrain), path = openFalls(scene)
     const falls = Array.from({ length: 11 }, (_, k) => .045 + .6435 * k).flatMap((y) => path(y).map(({ x, z }) => [x, y, z]))
     for (const [look, patch] of looks) {
-      const s = { ...scene, ...plantTrees(scene, patch) }, wood = redwoodSites(s, terrain).filter((one) => one.wood !== 'leader'), told = `${presets[i].name} · ${look}`
+      const s = Object.assign(preset(i), { foliage: false, space: 'Gorge' }, plantTrees(scene, patch))
+      const wood = redwoodSites(s, terrain).filter((one) => one.wood !== 'leader'), told = `${presets[i].name} · ${look}`
       assert.ok(planted(s))
       for (const [k, tree] of wood.entries()) {
         const { x, y, z, deep, scar, hollow, radius } = tree, wide = reach(tree, s.redwoodFlare), feet = `${told}: tree ${k} at ${x.toFixed(1)}, ${z.toFixed(1)}`
-        if (Math.hypot(x, z) < 40) for (let turn = 0; turn < 24; turn++) for (const far of [.7, 1]) {
-          const a = turn * Math.PI / 12, ground = land(x + Math.cos(a) * wide * far, z + Math.sin(a) * wide * far)
-          assert.ok(y - deep < ground, `${feet} ends ${(y - deep - ground).toFixed(2)} m up`)
+        if (Math.hypot(x, z) < 40) for (const [dx, dz] of directions) for (const far of [.7, 1]) {
+          const ground = land(x + dx * wide * far, z + dz * wide * far)
+          if (!(y - deep < ground)) assert.fail(`${feet} ends ${(y - deep - ground).toFixed(2)} m up`)
         }
         // The water stands before the mouth of one that opens at its edge.
         if (hollow) for (const far of [1.1, 1.5]) {

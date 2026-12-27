@@ -68,13 +68,21 @@ test('while no setting moves, a layer is where its clock is, and nothing is adde
 const moves = { fallScale: .3, cellScale: .4, frothSize: .5, syrupBubble: 2, magmaPlate: 30, sandGrain: .4, viscosity: 40, liquidMix: 60,
   syrupCoils: .7, travel: .6, eddies: .4, current: .3, foamDrift: .5 }
 
+// These clocks read individual settings. Keep a distinct frame for every
+// step, including the previous ripple spacing, without copying the full scene.
+const stepped = (key, by, k) => Object.assign(m.draftFrame(plain), {
+  [key]: plain[key] + by * Math.min(1, Math.max(0, k - 20) / 40),
+})
+
 test('a layer moves on at its new pace from where it is, whatever the age of the scene', () => {
   for (const photoreal of [true, false]) for (const [key, by] of Object.entries(moves)) {
     const paths = [30, 7 * day].map((age) => {
       const sums = new LayerClocks(), path = []
       for (let k = 0; k <= 90; k++) {
-        const s = { ...plain, liquidB: 'Honey', [key]: plain[key] + by * Math.min(1, Math.max(0, k - 20) / 40) }
+        const s = stepped(key, by, k)
+        s.liquidB = 'Honey'
         const clocks = clocksAt(age + k / 60), layers = waterLayers(s, photoreal)
+        if (k === 40) assert.deepEqual(layers, waterLayers({ ...plain, liquidB: 'Honey', [key]: plain[key] + by / 2 }, photoreal))
         const { shifts, places: come, pool } = sums.follow(layers, clocks)
         path.push({ layers, clocks, come, pool, at: places(layers, shifts, clocks) })
       }
@@ -309,7 +317,7 @@ test('the ring of waves around the foot goes on from where it is, whatever the a
     const sums = new LayerClocks()
     let before
     for (let k = 0; k <= 90; k++) {
-      const s = { ...plain, [key]: plain[key] + by * Math.min(1, Math.max(0, k - 20) / 40) }
+      const s = stepped(key, by, k)
       const now = at(s, sums.follow(waterLayers(s, true), clocksAt(age + k / 60)).pool)
       if (k <= 20) assert.ok(Math.abs(turned(now, 1.3 * 8 / s.rippleBands - (age + k / 60) * pace(s))) < 1e-5, 'nothing is added while no setting moves')
       // Another spacing moves the crests that are there, but only by the distance itself.
@@ -402,7 +410,7 @@ test('the long waves of the pool go on from where they are, whatever the age of 
     const clock = new SwellClock(), dt = 1 / 120
     let time = age, before
     for (let k = 0; k <= 90; k++, time += dt) {
-      const s = { ...plain, [key]: plain[key] + by * Math.min(1, Math.max(0, k - 20) / 40) }
+      const s = stepped(key, by, k)
       if (k <= 20) assert.deepEqual(clock.turns(s, time), swellTurns(s, time), 'nothing is added while no setting moves')
       clock.follow(s, time)
       const now = clock.turns(s, time), pace = swellTurns(s, dt)

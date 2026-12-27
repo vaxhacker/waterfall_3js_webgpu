@@ -12,6 +12,8 @@ The [1.1.0 release](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/092
 - [x] **Late probe results.** A delayed reading from the previous scene could label a paused replacement indefinitely. The [frame callback](../src/lab.ts) now discards obsolete readings and resamples after a load. The [regression](../tests/release-audit.test.mjs) holds the cursor still through a cut to *Golden Hour* with reduced motion enabled.
 - [x] **Test selection.** Combining `--interface` with `--smoke-only` could report success after executing neither browser suite. The [build script](../build.mjs) now rejects that combination before building. Verified exit status 1.
 
+- [x] **A failure hid later suites.** The shell stopped after the first unsuccessful group. The [CPU runner](../tests/parallel.mjs) now shares a worker budget across all three groups and reports failures as they happen. A [deliberately failing fixture](../tests/runner.test.mjs) verifies the final exit code, both remaining groups, the isolated timing check and the combined totals.
+
 ## Regression checklist
 
 Each row describes a failing 1.1 case and the observed 1.2 outcome. The right column points to the code and a checked-in regression.
