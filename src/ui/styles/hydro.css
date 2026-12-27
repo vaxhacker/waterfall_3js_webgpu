@@ -88,7 +88,6 @@ flow-chart[over=place] + .land :is([data-param=whirlX], [data-param=whirlZ]),
 flow-chart:not([over]) + .land .level:not([data-idle]):is(:hover, :focus-within) {
   --desk-mid: var(--ink);
   background: #fff4d7;
-  box-shadow: 0 0 0 3px #fff4d7;
   border-radius: 4px;
 }
 [data-idle] { --aqua: var(--soft); color: var(--soft); }
