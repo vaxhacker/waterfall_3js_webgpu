@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import { globalsLength, m, setup, readGlobal, globalSpan } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
-const base = m.preset(0)
+// The opening scene has its own pool grade. Use the legacy neutral grade
+// for comparisons that require the original, unprocessed image.
+const base = { ...m.preset(0), ...m.gradeDefaults }
 const close = (a, b, eps = 0.0001) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`)
 const patch = {
   zoneSkyBlend: 0,
@@ -28,6 +30,9 @@ test('Color settings restore exactly and missing entries from legacy scenes are 
   for (const key of m.gradeKeys) delete before[key]
   assert.deepEqual(m.validateSettings(before), base)
   assert.equal(m.gradeUniforms(base)[0], 0)
+  const tinted = m.validateSettings({ ...before, zonePoolSaturation: 12 })
+  assert.equal(tinted.zonePoolSaturation, 12)
+  assert.equal(m.gradeUniforms(tinted)[0], 1)
   for (const [key, dial] of Object.entries(m.gradeControls)) {
     const [, min, max, step] = dial
     assert.ok(m.assignable(key) && m.canMap(key), key)
@@ -180,7 +185,7 @@ test('Color hues wrap while signed shifts morph continuously, and routes and mac
 })
 
 test('The grade leaves draw count, render targets, HDR tags and mirror offsets alone. Only a requested scope dispatches.', async () => {
-  const { renderer, rig, sim, s, device, output, maps } = setup({ reflection: 100, shadows: false })
+  const { renderer, rig, sim, s, device, output, maps } = setup({ ...m.gradeDefaults, reflection: 100, shadows: false })
   const { log } = device
   const draw = (state = s) => {
     log.draws.length = log.uniforms.length = log.dispatches.length = 0
@@ -234,6 +239,7 @@ test('The grade leaves draw count, render targets, HDR tags and mirror offsets a
 
 test('A/B shares fractional Color dials, preserves each source choice and keeps masks out of 4K prints', () => {
   const { renderer, rig, sim, s, device, output, maps } = setup({
+    ...m.gradeDefaults,
     hdr: true,
     exposure: -0.8,
     highlights: 3,

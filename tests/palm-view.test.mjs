@@ -94,22 +94,50 @@ test('a bent space keeps the shape it has on a real device', () => {
   for (const s of bends) assert.deepEqual(bendSpace(s, place).map((value) => Math.round(1000 * value) / 1000), shown[s.pattern] ?? shown[s.space] ?? place)
 })
 test('a bent space is the one the shader draws', { skip: !process.env.CASCADE_DAWN, timeout: 60000 }, async () => {
+  const { globalsLength, setup } = await import('./gpu-commands.mjs')
   const { gpu, globals } = nativeGpu(), { GPUBufferUsage: B, GPUMapMode } = globals, device = await (await gpu.requestAdapter()).requestDevice()
-  const count = bends.length * places.length
+  // A fold at the waterline depends on the tide, ice and all four liquids.
+  // Use the renderer's own uniform block so these inputs travel together.
+  const origami = bends.find(s => s.pattern === 'Origami')
+  assert.ok(origami)
+  const cases = [
+    ...bends,
+    { ...origami, liquid: 'Magma' },
+    { ...origami, liquid: 'Water', liquidB: 'Magma', liquidMix: 35, freeze: 40 },
+    { ...origami, liquid: 'Water', liquidC: 'Magma', mixDoseC: 85 },
+  ]
+  const count = cases.length * places.length
+  const stride = globalsLength + 4
+  const input = new Float32Array(stride * count)
+  for (const [i, bend] of cases.entries()) {
+    const { renderer, rig, sim, s, device: audit, maps, output } = setup(bend)
+    try {
+      renderer.render(output, rig, sim, s, 0)
+      const frame = audit.log.uniforms.find(u => u.length === globalsLength)
+      assert.ok(frame)
+      for (const [k, place] of places.entries()) {
+        const offset = stride * (i * places.length + k)
+        input.set(frame, offset)
+        input.set([...place, 1], offset + globalsLength)
+      }
+    } finally {
+      renderer.destroy()
+      output.destroy()
+      maps.destroy()
+    }
+  }
   const module = device.createShaderModule({ code: await withParts(`
     const PI = 3.141592653589793;
-    struct Scene { cycle: vec4f, pattern: vec4f, physics: vec4f, scene: vec4f, eye: vec4f, paceShifts: array<vec4f, 3> }
-    struct Item { scene: Scene, place: vec4f }
+    struct Item { scene: Globals, place: vec4f }
     @group(0) @binding(0) var<storage, read_write> items: array<Item>;
-    var<private> g: Scene;
+    var<private> g: Globals;
     @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) {
       g = items[id.x].scene;
       items[id.x].place = vec4f(warp(items[id.x].place.xyz), 1.);
     }`, 'common') })
-  const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module } }), size = 144 * count
+  const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module } }), size = input.byteLength
   const items = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC | B.COPY_DST }), result = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST })
-  device.queue.writeBuffer(items, 0, new Float32Array(bends.flatMap((s) => places.flatMap((place) => [
-    s.pi / Math.PI, s.folds, s.rate, s.amplitude, distortions.indexOf(s.pattern), s.frequency, 0, 0, 0, 0, 0, s.warp, 0, 0, spaces.indexOf(s.space), 0, 0, 0, 0, 0, ...Array(12).fill(0), ...place, 1]))))
+  device.queue.writeBuffer(items, 0, input)
   const commands = device.createCommandEncoder(), pass = commands.beginComputePass()
   pass.setPipeline(pipeline)
   pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: items } }] }))
@@ -119,8 +147,8 @@ test('a bent space is the one the shader draws', { skip: !process.env.CASCADE_DA
   device.queue.submit([commands.finish()])
   await result.mapAsync(GPUMapMode.READ)
   const shown = new Float32Array(result.getMappedRange())
-  for (const [i, s] of bends.entries()) for (const [k, place] of places.entries()) {
-    const at = shown.subarray(36 * (i * places.length + k) + 32), ours = bendSpace(s, place)
+  for (const [i, s] of cases.entries()) for (const [k, place] of places.entries()) {
+    const at = shown.subarray(stride * (i * places.length + k) + globalsLength), ours = bendSpace(s, place)
     assert.ok(ours.every((value, axis) => Math.abs(value - at[axis]) < 2e-3), `${s.pattern} ${s.space} at ${place}: ${ours}, not ${at.slice(0, 3)}`)
   }
   for (const thing of [items, result, device]) thing.destroy()
