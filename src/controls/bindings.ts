@@ -123,6 +123,12 @@ export class Router {
   level(source: string) {
     return Math.max(this.levels.get(source) ?? 0, this.audition?.id === source ? this.audition.value : 0)
   }
+  /** A display snapshot includes an audition, without mutating hardware state. */
+  snapshot() {
+    const levels = new Map(this.levels)
+    if (this.audition) levels.set(this.audition.id, this.level(this.audition.id))
+    return levels
+  }
   /** Test can preview a control on the drawing, even without a device. */
   tryInput(id: string, value: number) {
     if (!this.testing) return
