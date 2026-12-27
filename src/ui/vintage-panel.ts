@@ -1,6 +1,9 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
+import type { VintageFX } from '../sim/vintage-effects'
+import type { RackEffect } from '../sim/effect-chains'
 import { trackName, type TrackId } from '../sim/insert-design'
 import { starting, vintageUnits, type Dial, type Unit, type Vintage, type VintageRack } from '../sim/vintage-design'
+import { boards } from '../sim/vintage-circuit'
 import { vintageResponse } from '../sim/vintage-filter'
 import { emit } from './events'
 import { RotaryDrag } from './rotary'
@@ -69,6 +72,8 @@ export class VintagePanel extends LitElement {
     scene: { attribute: false },
     track: {},
     rack: { attribute: false },
+    effect: {},
+    fx: { attribute: false },
     rate: { type: Number },
     opened: { state: true },
     memory: { state: true },
@@ -78,6 +83,8 @@ export class VintagePanel extends LitElement {
   private adjust: ((event: PointerEvent) => void) | undefined
   declare track: TrackId
   declare rack: VintageRack
+  declare effect?: RackEffect
+  declare fx?: VintageFX
   declare rate?: number
   declare private opened: boolean
   declare private memory: Vintage | undefined
@@ -87,10 +94,12 @@ export class VintagePanel extends LitElement {
     return this.renderRoot.querySelector('dialog')!
   }
   private get current() {
+    if (this.effect)
+      return this.fx?.[this.track]?.[this.effect] ?? initial(vintageUnits.find((u) => u.id === 'soft')!)
     return this.rack?.[this.track] ?? initial(vintageUnits[0]!)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('track') || changed.has('scene')) {
+    if (changed.has('effect') || changed.has('track') || changed.has('scene')) {
       this.adjust = undefined
       this.drag.end()
       this.memory = undefined
@@ -99,6 +108,16 @@ export class VintagePanel extends LitElement {
     }
   }
   private write(v?: Vintage) {
+    if (this.effect) {
+      const fx = { ...this.fx },
+        row = { ...fx[this.track] }
+      if (v) row[this.effect] = v
+      else delete row[this.effect]
+      if (Object.keys(row).length) fx[this.track] = row
+      else delete fx[this.track]
+      emit(this, 'tune', { vintageFX: Object.keys(fx).length ? fx : null })
+      return
+    }
     const rack = { ...this.rack }
     if (v) rack[this.track] = v
     else delete rack[this.track]
@@ -108,7 +127,8 @@ export class VintagePanel extends LitElement {
     const prev = this.current
     this.slots.set(prev.id, prev)
     const next = this.slots.get(id) ?? initial(vintageUnits.find((u) => u.id === id)!)
-    this.write({ ...next, on: prev.on })
+    const chosen = this.effect ? this.fx?.[this.track]?.[this.effect] : this.rack?.[this.track]
+    this.write({ ...next, on: chosen?.on ?? true })
   }
   private startHandle(e: PointerEvent, h: Handle, v: Vintage) {
     if (e.button || !e.isPrimary) return
@@ -243,7 +263,7 @@ export class VintagePanel extends LitElement {
   private panel(v: Vintage) {
     const u = unitFor(v)
     return html`<article class=${u.id} style=${'--paint:' + u.paint + ';--cap:' + u.cap}>
-      <header><div><small>WATERFALL   /   ${trackName(this.track)}</small>
+      <header><div><small>WATERFALL   /   ${trackName(this.track)} ${this.effect ?? ''}</small>
         <h2>${u.name}</h2></div>
         <select class="model" aria-label="Vintage equalizer" @change=${(e: Event) => this.select((e.target as HTMLSelectElement).value)}>
           ${[...new Set(vintageUnits.map((m) => m.family))].map(
@@ -251,14 +271,29 @@ export class VintagePanel extends LitElement {
           ${vintageUnits.filter((m) => m.family === f).map((m) => html`<option value=${m.id} .selected=${m === u}>${m.name}</option>`)}</optgroup>`,
           )}
         </select>
-        <button class="power" aria-pressed=${v.on} @click=${() => this.write({ ...v, on: !v.on })}>${v.on ? 'EQ in' : 'Bypass'}</button>
+        <button class="power" aria-pressed=${v.on} @click=${() => this.write({ ...v, on: !v.on })}>${v.on ? 'EQ in' : 'Switch in'}</button>
         <button aria-label="Close vintage equalizer" @click=${() => this.dialog.close()}>✕</button>
       </header>
       ${this.plot(v)}
-      <section>${u.groups.map(
+      <section>${u.groups.slice(0, -1).map(
         ([group, ...dials]) => html`<fieldset><legend>${group}</legend>
         ${dials.map((d) => this.dial(v, group, d))}</fieldset>`,
       )}</section>
+      ${
+        v.values.color === 5
+          ? html`<details><summary>${boards[v.id]!.name} · Electronics</summary>
+        <section><fieldset><legend>Operating point</legend>${u.groups
+          .at(-1)!
+          .slice(1)
+          .map((d) =>
+            typeof d === 'string' || (d.key === 'core' && !boards[v.id]!.iron)
+              ? nothing
+              : this.dial(v, 'Electronics', d),
+          )}</fieldset></section>
+        <small>Drive sets the input level. Age shifts components and supply recovery. L/R drift sets the stereo tolerance. The plot shows the nominal linear response.</small>
+      </details>`
+          : nothing
+      }
       <footer><p>${u.guide}</p>
         <div><button @click=${() => this.write({ ...v, on: true, values: { ...starting(u), ...u.example } })}>Try sound</button>
         <button @click=${() => this.write({ ...v, values: starting(u) })}>Reset</button>
@@ -274,18 +309,18 @@ export class VintagePanel extends LitElement {
           this.write()
           this.dialog.close()
         }}>Remove</button></div>
-        <small>After Tone · before the rack · Drag dots to tune · Shift for fine moves · double-click a knob to reset</small>
+        <small>${this.effect ? (this.effect === 'Peak' ? 'Before Peak' : 'After ' + this.effect) + ' · follows device bypass' : 'After Tone · before the rack'} · Drag dots to tune · Shift for fine moves · double-click a knob to reset</small>
       </footer>
     </article>`
   }
   protected override render() {
     const v = this.current
-    return html`<button class="open" aria-haspopup="dialog" title="Vintage equalizers" aria-label="Open vintage equalizers"
+    return html`<button class="open" aria-haspopup="dialog" title="Vintage equalizers" aria-label=${this.effect ? 'Vintage stage · ' + this.effect : 'Open vintage equalizers'}
       data-active=${String(v.on)} @click=${async () => {
         this.opened = true
         await this.updateComplete
         this.dialog.showModal()
-      }}>EQ+</button>
+      }}>${this.effect ? (v.on ? 'Vintage · ' + unitFor(v).name : 'Vintage') : 'EQ+'}</button>
       <dialog aria-label="Vintage equalizers" @close=${() => {
         this.opened = false
         this.drag.end()

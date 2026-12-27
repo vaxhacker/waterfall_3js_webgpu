@@ -44,6 +44,6 @@ export const soundPrograms:Recipe[] = [
     description:'Changes source strip levels, pan and reverb sends only. Keeps the sound generators, Master and picture.'})),
   {name:'Reset strips and returns',partial:true,group:'Utilities',
     patch:resetChannels,
-    resolve:s=>({...resetChannels, vintageEQ:s.vintageEQ?.Master ? {Master:s.vintageEQ.Master} : null}),
+    resolve:s=>({...resetChannels, vintageFX:s.vintageFX?.Master ? {Master:s.vintageFX.Master} : null, vintageEQ:s.vintageEQ?.Master ? {Master:s.vintageEQ.Master} : null}),
     description:'Reset all channel faders, mutes, solos, sends and channel processors. Keep generators and Master.'}
 ]

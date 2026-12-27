@@ -79,4 +79,5 @@ export const laterDefaults = {
   ...beatDevil.defaults,
   audioReturnEchoLoopTone: 0,
   vintageEQ: null,
+  vintageFX: null,
 }

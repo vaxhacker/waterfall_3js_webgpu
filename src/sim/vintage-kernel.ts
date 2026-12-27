@@ -1,6 +1,7 @@
 import { diodePair, warmStage } from './audiowarmer-color'
 import { halfBand, halfBandWeights } from './half-band'
 import { stripWorklet, volumeStripProcessor } from './strip-worklet'
+import { circuitChannel } from './vintage-circuit'
 import type { Plan } from './vintage-filter'
 
 interface Frame {
@@ -8,8 +9,9 @@ interface Frame {
   loudness: number
 }
 
-// Compiled on the control thread. Only the small difference equations and
-// the optional 4x amplifier run per sample. Never interpolate feedback poles.
+// Compile coefficients on the control thread. Circuit runs the entire
+// path at 2x. The other colors oversample only the amplifier at 4x.
+// Crossfade plans instead of interpolating feedback poles.
 export function vintageKernel(
   rate: number,
   first: Frame,
@@ -18,10 +20,25 @@ export function vintageKernel(
   half: typeof halfBand,
   narrow: Float64Array,
   wide: Float64Array,
+  electronics: typeof circuitChannel,
 ) {
   const duration = Math.ceil(rate * 0.016)
   const meter = new Float32Array(2)
-  function channel(p: Plan) {
+  function channel(p: Plan, ear: 0 | 1) {
+    if (p.circuit) {
+      const run = electronics(rate * 2, p.circuit[ear]),
+        oversample = half(narrow)
+      const block = new Float64Array(128),
+        up = new Float64Array(256)
+      return (input: Float32Array | undefined, start: number, n: number) => {
+        for (let i = 0; i < n; i++) block[i] = input?.[start + i] ?? 0
+        oversample.up(block, 0, n, up)
+        for (let i = 0; i < 2 * n; i++) up[i] = run(up[i]!)
+        oversample.down(up, n, block, 0)
+        for (let i = 0; i < n; i++) block[i] = block[i]! * p.trim
+        return block
+      }
+    }
     const { matrix, sections, drive, color, pre } = p
     const size = matrix?.size ?? 0
     let state = new Float64Array(size),
@@ -81,7 +98,7 @@ export function vintageKernel(
       return y
     }
   }
-  const pairOf = (plan: Plan) => ({ l: channel(plan), r: channel(plan) })
+  const pairOf = (plan: Plan) => ({ l: channel(plan, 0), r: channel(plan, 1) })
   let current = pairOf(first.plan),
     incoming: typeof current | undefined,
     pending: Plan | undefined
@@ -126,12 +143,12 @@ export function vintageKernel(
 const narrow = halfBandWeights(8, 0.025),
   wide = halfBandWeights(4, 0.2)
 export const makeVintage = (rate: number, plan: Plan) =>
-  vintageKernel(rate, { plan, loudness: 1 }, warmStage, diodePair(), halfBand, narrow, wide)
+  vintageKernel(rate, { plan, loudness: 1 }, warmStage, diodePair(), halfBand, narrow, wide, circuitChannel)
 const processor = 'cascade-vintage-eq'
 export const vintageSource = () =>
   volumeStripProcessor(
     processor,
-    `((stage,pair,half,n,w)=>(rate,frame)=>(${vintageKernel.toString()})(rate,frame,stage,pair,half,n,w))(
+    `((stage,pair,half,n,w)=>(rate,frame)=>(${vintageKernel.toString()})(rate,frame,stage,pair,half,n,w,${circuitChannel.toString()}))(
     ${warmStage.toString()},new Float64Array(${JSON.stringify([...diodePair()])}),${halfBand.toString()},
     new Float64Array(${JSON.stringify([...narrow])}),new Float64Array(${JSON.stringify([...wide])}))`,
   )

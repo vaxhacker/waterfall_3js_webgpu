@@ -84,3 +84,5 @@ svg circle:hover,svg circle:active { fill:#ffce86; stroke:white }
 output:empty { display:none }
 .switch i { cursor:pointer }
 @media(max-width:620px) { svg circle { r:10px } }
+details{padding:8px;border-top:1px solid #ffffff38}
+summary{cursor:pointer;font-size:13px;color:var(--cap);font-weight:600}

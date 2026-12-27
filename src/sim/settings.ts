@@ -58,6 +58,7 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
+import type {VintageFX} from './vintage-effects'
 import type { VintageRack } from './vintage-design'
 import type { Pattern } from './px24'
 import { placementSettings } from './moss'
@@ -1132,6 +1133,7 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
     vintageEQ: VintageRack
+    vintageFX: VintageFX
     px24: Pattern | null
     effectChains: EffectChains
     octopus: Octopus
@@ -1360,6 +1362,7 @@ export const defaults: Settings = {
   }),
   audioReturnEchoLoopTone,
   vintageEQ: null,
+  vintageFX: null,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

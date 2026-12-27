@@ -73,7 +73,6 @@ function unit(
   guide: string,
   groups: Group[],
   example: Dials,
-  color = 0,
   input = 0,
 ) {
   const all: Group[] = [...groups]
@@ -90,10 +89,17 @@ function unit(
     )
   all.push([
     'Amplifier',
-    mode('color', 'Stage', ['Clean', 'Tape', 'Triode', 'Iron', 'Diode'], color),
+    mode('color', 'Stage', ['Clean', 'Tape', 'Triode', 'Iron', 'Diode', 'Circuit'], 5),
     mode('pre', 'Position', ['After', 'Before'], input),
     knob('drive', 'Drive', -18, 24, 0, 0.5, 'dB'),
     knob('trim', 'Output', -24, 12, 0, 0.1, 'dB'),
+  ])
+  all.push([
+    'Electronics',
+    knob('bias', 'Bias', -100, 100, 0, 1, '%'),
+    knob('core', 'Magnetics', 0, 100, 72, 1, '%'),
+    knob('wear', 'Age', 0, 100, 12, 1, '%'),
+    knob('spread', 'L/R drift', 0, 100, 0, 1, '%'),
   ])
   models.push({ id, name, family, paint, cap, guide, groups: all, dials: all.flatMap(([, ...d]) => d), example })
 }
@@ -125,7 +131,6 @@ unit(
     ],
   ],
   { lift: 8, dip: 6, shift: 0.5, peak: 8, shelf: -6, width: 1 },
-  2,
 )
 unit(
   'mid',
@@ -145,7 +150,6 @@ unit(
     ['Upper coil', dial('edge', 'Bite', [1000, 1500, 2000, 3000, 4000, 5000, 7000], 3000), pot('bite', 'Lift')],
   ],
   { chest: 7, scoop: 7, bite: 9, edge: 1500 },
-  3,
 )
 unit(
   'line',
@@ -242,7 +246,6 @@ unit(
     ],
   ],
   { a: 4, aMode: 1, b: -3, c: 4, d: 2, drive: 6 },
-  3,
 )
 unit(
   'american',
@@ -265,7 +268,6 @@ unit(
     [...side('d', 'Air', 3000, 15000, 10000, 10), mode('dRange', 'Range', ['I', 'II'])],
   ],
   { a: 5, aMode: 2, b: -4, c: 3, cQ: 2, d: 2, lp: 1 },
-  1,
 )
 unit(
   'tracking',
@@ -296,7 +298,6 @@ unit(
     ],
   ],
   { a: 4, b: -6, d: 5, sharp: 1, drive: 10 },
-  4,
   1,
 )
 unit(
@@ -322,7 +323,6 @@ unit(
     ],
   ],
   { a: 5, b: -3, d: 3, dMode: 1 },
-  3,
   1,
 )
 unit(
@@ -340,7 +340,6 @@ unit(
     mid('d', 'Top', 1500, 12000, 8400, 15),
   ],
   { a: 3, b: -8, bQ: 2, c: 3, d: -3 },
-  2,
   1,
 )
 unit(
@@ -373,7 +372,6 @@ unit(
     ['High', freq('dHz', 'Turn', 1500, 15000, 7500), depth('d', 'Gain', 12)],
   ],
   { a: 3, b: -2, d: 2 },
-  1,
 )
 unit(
   'tilt',
@@ -450,12 +448,15 @@ export function readVintage(raw: unknown): VintageRack {
       !v.values ||
       typeof v.values !== 'object' ||
       Array.isArray(v.values) ||
-      Object.keys(v.values).length !== unit.dials.length
+      Object.keys(v.values).some((key) => !unit.dials.some((d) => d.key === key))
     )
       throw bad()
     const values: Dials = {}
     for (const d of unit.dials) {
-      const x = v.values[d.key]!
+      const x =
+        ['bias', 'wear', 'core', 'spread'].includes(d.key) && !Object.hasOwn(v.values, d.key)
+          ? d.start
+          : v.values[d.key]!
       if (!Number.isFinite(x) || x < d.min || x > d.max || (d.stops && !d.stops.includes(x))) throw bad()
       values[d.key] = x
     }

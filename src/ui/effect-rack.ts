@@ -24,6 +24,7 @@ import type { SettingsPanel } from './fields'
 import { effectNames } from './rack-add'
 import { equalizerAddress } from './eq-address'
 import './rack-device'
+import './vintage-panel'
 import './equalizer'
 import './master-compressor'
 import './converter-device'
@@ -230,6 +231,8 @@ export class EffectRack {
         @remove-device=${() => this.change(track, { remove: device })}
         @move-device=${(e: CustomEvent<number>) => this.change(track, { move: device, to: e.detail })}>
         ${this.insert(track, device, enabled, sampleRate, paused)}
+        <vintage-panel .track=${track} .scene=${this.visit} .rate=${sampleRate}
+          .effect=${device} .fx=${(this.host.base??this.host.settings).vintageFX}></vintage-panel>
       </rack-device>`
       },
     )

@@ -1,8 +1,10 @@
 import { network, solveLadder, type Matrix } from './vintage-network'
+import { boards, type Electronics } from './vintage-circuit'
 import { vintageUnits, type Vintage } from './vintage-design'
 
 export type Section = [number, number, number, number, number]
 export interface Plan {
+  circuit?: [Electronics, Electronics]
   matrix?: Matrix
   sections: Section[]
   makeup: number
@@ -13,12 +15,54 @@ export interface Plan {
 }
 
 const amp = (dB: number) => 10 ** (dB / 20)
-export function vintagePlan({ id, values: p }: Vintage, rate: number): Plan {
+export function vintagePlan(v: Vintage, rate: number) {
+  const { id, values: p } = v
+  if (p.color !== 5) return linearPlan(v, rate)
+  const board = boards[id]!
+  const passive = vintageUnits.find((u) => u.id === id)?.family === 'Passive network'
+  const over = 2 * rate
+  function ear(sign: number): Electronics {
+    const spread = (sign * p.spread!) / 100,
+      wear = p.wear! / 100
+    const q = { ...p }
+    // Fixed tolerances. Each frequency-setting RC pair has a different
+    // offset which does not depend on which bands are switched in.
+    let part = 0
+    for (const k of Object.keys(q).sort()) {
+      if (k.endsWith('Hz') || k === 'pivot' || k === 'focus' || (id === 'master' && k.endsWith('Q')))
+        q[k] = p[k]! * (1 + 0.035 * spread * Math.sin(++part * 12.7) - 0.055 * wear)
+    }
+    return {
+      board,
+      bias: p.bias! / 100,
+      core: p.core! / 100,
+      wear,
+      spread,
+      drive: amp(p.drive!),
+      pre: !!p.pre,
+      ...(passive ? { ladder: network(id, p, over) } : {}),
+      sections: passive ? [] : linearPlan({ ...v, values: q }, over).sections,
+    }
+  }
+  const left = ear(1)
+  const plan: Plan = {
+    color: 5,
+    drive: left.drive,
+    pre: left.pre,
+    trim: amp(p.trim!),
+    makeup: 1,
+    sections: [],
+    circuit: [left, p.spread ? ear(-1) : left],
+  }
+  return plan
+}
+
+function linearPlan({ id, values: p }: Vintage, rate: number, plot = false): Plan {
   const sections: Section[] = []
   const plan: Plan = { sections, makeup: 1, color: p.color!, pre: !!p.pre, drive: amp(p.drive!), trim: amp(p.trim!) }
   if (vintageUnits.find((u) => u.id === id)?.family === 'Passive network') {
     const circuit = network(id, p, rate)
-    plan.matrix = solveLadder(circuit, rate)
+    if (!plot) plan.matrix = solveLadder(circuit, rate)
     plan.makeup = circuit.makeup
     return plan
   }
@@ -143,8 +187,11 @@ export function vintagePlan({ id, values: p }: Vintage, rate: number): Plan {
 // Independent steady-state solution for the display. Evaluate each arm at
 // s = j 2 fs tan(pi f/fs) and accumulate voltage and current from the load.
 export function vintageResponse(v: Vintage, rate: number, frequencies: number[]) {
-  const plan = vintagePlan(v, rate)
-  const ladder = plan.matrix && network(v.id, v.values, rate).steps.reverse()
+  if (v.values.color === 5) rate *= 2
+  const plan = linearPlan(v, rate, true)
+  const ladder =
+    vintageUnits.find((u) => u.id === v.id)?.family === 'Passive network' &&
+    network(v.id, v.values, rate).steps.reverse()
   return frequencies.map((f) => {
     const w = Math.PI * 2 * Math.min(0.49, f / rate)
     let re = plan.trim * plan.makeup,
