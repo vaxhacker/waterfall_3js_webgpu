@@ -43,7 +43,7 @@ export async function checkMasterColorLevel(page) {
       const test = await render(name, tail ? 1 : name === 'Peak' ? 2 : .1, tail)
       for (const ear of [0, 1]) {
         let peak = 0, error = 0
-        for (let i = tail ? rate * .34 : 0; i < rate; i++) {
+        for (let i = tail ? Math.round(rate * .34) : 0; i < rate; i++) {
           const sample = test[ear][i]
           peak = Math.max(peak, Math.abs(sample))
           error = Math.max(error, Math.abs(sample - .1 * reference[ear][i]))
