@@ -2888,7 +2888,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // leave the transition, both decks and their clocks running.
     const { crossfader } = this.lab
     // A speaker or palette adjustment may also drive the simulation.
-    const linkedEdit = base.octopus.targets.some(({ key }) => next[key] !== base[key])
+    // A second hand can hold an arm still while its saved pivot changes.
+    const linkedEdit = base.octopus !== next.octopus || base.octopus.targets.some(({ key }) => next[key] !== base[key])
     if (!linkedEdit && (crossfader || (this.track.active && !this.tour)) && personalEdit(patch)) {
       this.noteEdit(base, next)
       if (crossfader) {
@@ -2906,7 +2907,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // Retain the regular edit path during a tour, A/B, or an active morph.
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
         this.lab.settings === base &&
-        (!linkedEdit && appearanceOnly(patch) || isolatedAudioEdit(base, patch))) {
+        !linkedEdit && (appearanceOnly(patch) || isolatedAudioEdit(base, patch))) {
       this.noteEdit(base, next)
       this.lab.restyle(carryFeedback(base, next))
       this.requestUpdate()

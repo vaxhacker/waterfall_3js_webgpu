@@ -1,7 +1,6 @@
 import { html, type PropertyDeclarations } from 'lit'
 import { arrive, type Source } from '../sim/arrival'
-import { macroKeys } from '../sim/macro-dials'
-import { macros } from '../sim/macros'
+import { automated as mapped } from '../sim/macro-dials'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { VoiceReading } from '../sim/voice'
 import { SceneGesture } from './scene-gesture'
@@ -13,11 +12,6 @@ import './preset-picker'
  * its editor. Its level and any mute the switch applied travel together. */
 type Parked = { level: number; muted: boolean }
 const switches = new WeakMap<object, Map<Parameter, Parked>>()
-
-/** An LFO or another signal moves this setting, by itself or through a macro. */
-const mapped = (s: Settings, key: Parameter) => !!s.routes[key] ||
-  s.octopus.targets.some(target => target.key === key) ||
-  macroKeys.some((macro, i) => s.routes[macro] && macros(s)[i]?.targets.some(target => target.key === key))
 
 /** The app supplies read-only transport and meter access. An instrument
  * cannot open an AudioContext or override the listener's mute switch. */

@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { isPictureLane, pictureTarget } from './scene-detectors'
 import type { Parameter, Settings } from './settings'
 
 const master = (index: number) =>
@@ -56,9 +57,15 @@ export interface SceneMacro {
 export function hasMacroRoute(s: Settings, matches: (key: Parameter) => boolean, mask = 31) {
   const { source, targets: arms } = s.octopus
   const downstream = arms.some(({ key }) => matches(key))
-  if (downstream && ((s.routes[source] ?? 0) & mask)) return true
+  const feed = (s.routes[source] ?? 0) & mask
+  if (downstream && feed && (feed !== 16 || !isPictureLane(s.chainLanes[source] ?? 0) ||
+    arms.some(({ key }) => pictureTarget(key) && matches(key)))) return true
   return s.macroMap.some(({ targets }, i) => {
     const route = s.routes[macroKeys[i]!]
     return route && (route & mask) !== 0 && targets.some(({ key }) => matches(key) || (downstream && key === source))
   })
 }
+
+/** Whether a setting moves by itself, directly or through a macro or arm. */
+export const automated = (s: Settings, wanted: Parameter) =>
+  !!s.routes[wanted] || hasMacroRoute(s, key => key === wanted)

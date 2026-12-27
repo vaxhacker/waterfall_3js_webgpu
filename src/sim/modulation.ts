@@ -155,22 +155,31 @@ export function rangePosition(range: RouteRange, signal: number, mic: boolean, r
   return u ** range.curve
 }
 
+// Absolute mappings share the destination proportionally. Keep the
+// original value for any unused weight, then add relative modulation.
+function combined(key: Parameter, source: number, mapped: number, weight: number, delta: number) {
+  const [, min, max, step] = controls[key]
+  const origin = weight > 1 ? mapped / weight : source * (1 - weight) + mapped
+  const x = logarithmicDial(key) ? origin * (max / min) ** delta : origin + (max - min) * delta
+  return Math.max(min, Math.min(max, step === 1 ? Math.round(x) : x))
+}
+
 function apply(
   base: Settings,
   out: Settings,
   keys: Parameter[],
   signals: number[],
   input: ChainSignal,
-  t:number,
+  t: number,
   linked?: Set<Parameter>,
   grains = base,
 ) {
+  let beforePicture: number | undefined
   for (const key of keys) {
     const mask = base.routes[key]!
     const amounts = base.routeAmounts[key]
     const ranges = base.routeRanges[key]
-    const [, min, max, step] = controls[key]
-    const logarithmic = logarithmicDial(key)
+    const source = linked?.has(key) ? out[key] : base[key]
     let delta = 0,
       mapped = 0,
       weight = 0
@@ -179,7 +188,12 @@ function apply(
       if (!(mask & bit)) continue
       const amount = amounts?.[bit] ?? 1
       const mic = bit === 16
-      if (mic && isPictureLane(base.chainLanes[key] ?? 0) && !pictureTarget(key)) continue
+      if (mic && isPictureLane(base.chainLanes[key] ?? 0)) {
+        if (!pictureTarget(key)) continue
+        // The detector is the last bit. Keep the unhindered LFO and macro
+        // result for arms that cannot listen to a picture, even at a clip.
+        if (key === base.octopus.source) beforePicture = combined(key, source, mapped, weight, delta)
+      }
       const signal = mic ? signalFor(base, key, input, t, grains) : signals[i]!
       const range = ranges?.[bit]
       if (!range) {
@@ -189,19 +203,15 @@ function apply(
       const scene = (base.chainLanes[key] ?? 0) >= firstSceneLane
       const flip = mic && (signal < 0 || (!scene && signal === 0 && base.chainDepth < 0))
       const u = rangePosition(range, signal, mic, flip !== amount < 0)
-      const target = logarithmic
+      const target = logarithmicDial(key)
         ? range.min * (range.max / range.min) ** u
         : range.min + (range.max - range.min) * u
       mapped += target * Math.abs(amount)
       weight += Math.abs(amount)
     }
-    // Absolute mappings share the destination proportionally. Keep the
-    // original value for any unused weight, then add relative modulation.
-    const source = linked?.has(key) ? out[key] : base[key]
-    const origin = weight > 1 ? mapped / weight : source * (1 - weight) + mapped
-    const x = logarithmic ? origin * (max / min) ** delta : origin + (max - min) * delta
-    out[key] = Math.max(min, Math.min(max, step === 1 ? Math.round(x) : x))
+    out[key] = combined(key, source, mapped, weight, delta)
   }
+  return beforePicture
 }
 
 interface MasterRoute {
@@ -215,6 +225,7 @@ function routesFor(base: Settings, keys: Parameter[]) {
   const linked = new Set<Parameter>()
   const sources: MacroKey[] = [], grainSources: MacroKey[] = []
   const grainMasters: MasterRoute[] = []
+  let inputMaster: MasterRoute | undefined
   for (const key of keys.filter(isMacro)) {
     // A saved route can outlive an optional fader in another A/B scene.
     const targets = macros(base)[macroKeys.indexOf(key)]?.targets ?? []
@@ -226,14 +237,17 @@ function routesFor(base: Settings, keys: Parameter[]) {
     }
     const follows = ((base.routes[key] ?? 0) & 16) && grainSource(base.chainLanes[key] ?? 0)
     if (follows && !master.feedback.length && !targets.some(t => grainInputs.has(t.key))) {
-      grainSources.push(key)
-      grainMasters.push(master)
+      if (base.octopus.targets.length && targets.some(t => t.key === base.octopus.source)) inputMaster = master
+      else {
+        grainSources.push(key)
+        grainMasters.push(master)
+      }
     } else {
       sources.push(key)
       masters.push(master)
     }
   }
-  return { sources, masters, grainSources, grainMasters, linked }
+  return { sources, masters, inputMaster, grainSources, grainMasters, linked }
 }
 
 function feedsBack(base: Settings, key: string) {
@@ -308,14 +322,23 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
   const feedback = keys.filter((key) => internal.has(key))
   const { source, targets } = base.octopus
-  // A control frame can be reused across many samples. Clear last tick's
-  // arm values even if the input has returned exactly to its authored value.
-  for (const { key } of targets) out[key] = base[key]
   const score: Parameter[] = [], direct: Parameter[] = []
-  const arms = targets.length ? { input: [] as Parameter[], score: [] as Parameter[] } : undefined
+  const arms = targets.length ? {
+    input: [] as Parameter[], score: [] as Parameter[],
+    figure: [] as MacroTarget[], controls: [] as MacroTarget[],
+  } : undefined
+  if (arms) {
+    // Clear a released hand and last tick's output on a reused frame.
+    out[source] = base[source]
+    for (const target of targets) {
+      out[target.key] = base[target.key]
+      if (grainInputs.has(target.key)) arms.figure.push(target)
+      else arms.controls.push(target)
+    }
+  }
   for (const key of keys) {
     if (internal.has(key) || isMacro(key)) continue
-    if (grainInputs.has(key)) (arms && targets.some(t => t.key === key) ? arms.score : score).push(key)
+    if (grainInputs.has(key)) (arms && arms.figure.some(t => t.key === key) ? arms.score : score).push(key)
     else if (arms && key === source) arms.input.push(key)
     else direct.push(key)
   }
@@ -329,11 +352,27 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
       for (const master of plan.masters)
         writeMaster(base, out, master.key, loop ? master.feedback : master.direct)
     }
+    let linked = plan?.linked
     if (!loop) {
-      // Resolve the figure before it drives a control, either directly
-      // or through a macro. Apply the destination's own mapping last.
-      if (score.length) {
-        apply(base, out, score, signals, input, t, plan?.linked)
+      // A grain follower that feeds the input reads the figure *before*
+      // the arms change it. Other followers hear the resulting score.
+      if (score.length) apply(base, out, score, signals, input, t, linked)
+      keepHeld()
+      let beforePicture: number | undefined
+      if (arms) {
+        const master = plan?.inputMaster
+        if (master) {
+          apply(base, out, [master.key], signals, input, t, undefined, out)
+          keepHeld()
+          writeMaster(base, out, master.key, master.direct)
+        }
+        if (arms.input.length) beforePicture = apply(base, out, arms.input, signals, input, t, linked, out)
+        keepHeld()
+        // A press may have captured a picture-driven live value.
+        if (held?.has(source)) beforePicture = undefined
+        linked ??= new Set<Parameter>()
+        playOctopus(base, out, linked, arms.figure, beforePicture)
+        if (arms.score.length) apply(base, out, arms.score, signals, input, t, linked)
         keepHeld()
       }
       if (plan?.grainSources.length) {
@@ -341,18 +380,7 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
         keepHeld()
         for (const master of plan.grainMasters) writeMaster(base, out, master.key, master.direct)
       }
-    }
-    let linked = plan?.linked
-    if (!loop && arms) {
-      // Read the source once, then apply each child's own mapping once.
-      // A source following a grain figure reads it before the arms write
-      // back into the figure, independent of the order of the assignments.
-      if (arms.input.length) apply(base, out, arms.input, signals, input, t, linked, out)
-      keepHeld()
-      linked ??= new Set<Parameter>()
-      playOctopus(base, out, linked)
-      if (arms.score.length) apply(base, out, arms.score, signals, input, t, linked)
-      keepHeld()
+      if (arms) playOctopus(base, out, linked!, arms.controls, beforePicture)
     }
     apply(base, out, loop ? feedback : direct, signals, input, t, linked, loop ? base : out)
     keepHeld()

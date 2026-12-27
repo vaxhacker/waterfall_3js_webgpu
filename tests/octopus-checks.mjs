@@ -13,6 +13,9 @@ export function octopusChecks(m) {
     ...connect(plain(), ...keys), routes: { octopusInput: 16 }, routeAmounts: { octopusInput: { 16: .5 } },
   })
 
+  const bank = (...rows) => m.macroKeys.map((label, i) => ({ label, targets: rows[i] ?? [] }))
+  const dial = { key: 'octopusInput', low: 0, home: 50, high: 100, at: 50, curve: 1 }
+
   test('Octopus wires eight unique arms without changing their current values', () => {
     const before = plain()
     const keys = ['mist', 'wind', 'gravity', 'elevation', 'flow', 'ambient', 'spray', 'viscosity']
@@ -28,6 +31,8 @@ export function octopusChecks(m) {
     invalid('wind', [targets[0], targets[0]])
     invalid('mist', [targets[0]])
     invalid('macro1', [])
+    invalid('constructor', [])
+    invalid('flow', Array(1))
     for (const key of ['terrainSeed', 'rateA', 'tempo', 'macro2', 'octopusInput'])
       invalid('flow', [{ key, low: 1, high: 2, at: 50, home: 1, curve: 1 }])
     for (const change of [{ curve: NaN }, { low: -1 }, { steps: 1 }, { scale: 'unknown' }])
@@ -55,6 +60,19 @@ export function octopusChecks(m) {
     assert.equal(linked.mist, s.mist)
   })
 
+  test('each arm keeps its own curve, steps and direction in edits and in playback', () => {
+    let s = driven('mist', 'wind')
+    const [mist, wind] = s.octopus.targets
+    s = applyPatch(s, editArm(s, 'mist', { ...mist, curve: 2 }))
+    s = applyPatch(s, editArm(s, 'wind', { ...wind, low: 4, high: -4, scale: 'Stairs', steps: 4 }))
+    for (const [level, expected] of [[.5, [76, -2]], [.625, [85, -3]], [1, [124, -4]]]) {
+      const saved = applyPatch(s, { octopusInput: 50 + 50 * level })
+      const live = modulate(s, 0, level)
+      assert.deepEqual([saved.mist, saved.wind], expected)
+      assert.deepEqual([live.mist, live.wind], expected)
+    }
+  })
+
   test('detector, two LFOs, the child mapping and the manual hold each participate once', () => {
     const s = driven('mist')
     const [mist] = s.octopus.targets
@@ -75,6 +93,47 @@ export function octopusChecks(m) {
     assert.equal(modulate(layered, 0, hand('octopusInput', 50)).mist, 80)
     assert.equal(modulate(layered, 0, 1).mist, expected)
     assert.equal(m.renderSettings(layered, { signalTime: 0, time: 0 }, 1).mist, expected)
+  })
+
+  test('a macro feeding both input and arm gives the same result in an edit and in playback', () => {
+    const s = {
+      ...connect(plain(), 'mist', 'wind'), macro1: 50,
+      macroMap: bank([dial, { ...dial, key: 'mist', home: 60, high: 10 }]),
+      routes: { macro1: 16 }, routeAmounts: { macro1: { 16: .5 } },
+    }
+    const live = modulate(s, 0, 1)
+    const edit = applyPatch(s, { macro1: 100 })
+    assert.equal(edit.mist, s.octopus.targets[0].high)
+    assert.deepEqual([edit.mist, edit.wind], [live.mist, live.wind])
+    assert.equal(applyPatch(s, { macro1: 100, mist: 31 }).mist, 31)
+    assert.equal(m.hasMacroRoute(s, key => key === 'wind', 16), true)
+    const hand = new Map([['octopusInput', { valueIn: () => 83 }]])
+    const held = applyPatch(s, { macro1: 100 }, hand)
+    assert.equal(held.octopusInput, 50)
+    assert.equal(held.wind, s.wind)
+    assert.equal(held.mist, 10, 'the direct macro assignment still works')
+  })
+
+  test('a grain figure arm resolves before both direct and macro pitch followers', () => {
+    const start = connect({ ...plain(), audioGrainStride: 1, audioGrainFigure: 0, spray: 0, mist: 0 }, 'audioGrainFigure')
+    const s = {
+      ...applyPatch(start, editArm(start, 'audioGrainFigure', { ...start.octopus.targets[0], high: 1 })),
+      macro1: 0, macro2: 50, macroMap: bank([{ ...dial, key: 'mist', at: 0, home: 0 }], [dial]),
+      chainLanes: { mist: 23, spray: 23, macro1: 23, macro2: 23 },
+      routeAmounts: { spray: { 16: .5 }, octopusInput: { 16: .5 } },
+    }
+    // Figure 0 has a pitch at step 1, figure 1 has a rest. A macro feeding
+    // the input reads the first, then both followers must read the second.
+    for (const routes of [{ spray: 16, macro1: 16, octopusInput: 16 }, { macro2: 16, macro1: 16, spray: 16 }]) {
+      const input = { value: 1, readTick: () => 1 }
+      const out = modulate({ ...s, routes }, 0, input)
+      assert.equal(out.audioGrainFigure, 1)
+      assert.deepEqual([out.mist, out.spray], [0, 0])
+      const held = modulate({ ...s, routes }, 0, {
+        ...input, held: () => new Map([['audioGrainFigure', { valueIn: () => 0 }]]),
+      })
+      assert.deepEqual([held.mist, held.spray], [79, 79])
+    }
   })
 
   test('a reused control frame releases the previous arm output when the source returns home', () => {
@@ -100,6 +159,72 @@ export function octopusChecks(m) {
     const live = modulate(s, 0, 1)
     assert.equal(live.mist, s.octopus.targets[0].high)
     assert.equal(live.audioTempo, s.audioTempo)
+    assert.equal(m.automated(s, 'audioTempo'), false)
+    assert.equal(m.automated(s, 'mist'), true)
+  })
+
+  test('all four oscillators reach a score arm independently of a picture on the same input', () => {
+    const s = connect({ ...plain(), audioTempo: 100, lfoClock: m.initialClock }, 'mist', 'audioTempo')
+    for (const id of m.channels) Object.assign(s, {
+      ['shape' + id]: 'Square', ['phase' + id]: 0, ['depth' + id]: 100, ['envelope' + id]: false,
+    })
+    s.routes = { octopusInput: 31 }
+    s.chainLanes = { octopusInput: 33 }
+    s.routeAmounts = { octopusInput: { 1: .0625, 2: .0625, 4: .0625, 8: .0625, 16: -.25 } }
+    let reads = 0
+    const both = modulate(s, 0, { value: 0, lane: () => { reads++; return 1 } })
+    const alone = modulate({ ...s, routes: { octopusInput: 15 } }, 0)
+    assert.equal(reads, 1)
+    assert.equal(both.octopusInput, 50, 'the picture cancels the LFOs on the visual input')
+    assert.equal(both.mist, s.mist)
+    assert.equal(alone.octopusInput, 75)
+    assert.equal(both.audioTempo, alone.audioTempo)
+    assert.ok(both.audioTempo > s.audioTempo)
+  })
+
+  test('a silent arm stays automated when choosing an instrument sound or editing its rack', () => {
+    const base = { ...plain(), effectChains: {}, audioCity: 0, audioGlueMix: 0 }
+    const s = connect(base, 'audioCity', 'audioGlueMix')
+    const routed = { ...s, routes: { octopusInput: 16 } }
+    assert.equal(m.silent(s, 'audioCity'), true)
+    assert.deepEqual(m.arrive(routed, 'audioCity', '', { audioCityTone: 25 }), { audioCityTone: 25 })
+    assert.ok(m.editRack(routed, 'Master', { add: 'Reverb' }).effectChains.Master.includes('Glue'))
+    const blocked = { ...routed, chainLanes: { octopusInput: 33 } }
+    assert.equal(m.silent(blocked, 'audioCity'), true)
+    assert.ok(!m.rackOrder(blocked, 'Master').includes('Glue'))
+    const detector = connect(plain(), 'audioGlueSource')
+    const next = editArm(detector, 'audioGlueSource', { ...detector.octopus.targets[0], home: 1.5 })
+    assert.equal(next.audioGlueSource, 2)
+    assert.deepEqual(m.validateSettings(applyPatch(detector, next)).octopus, next.octopus)
+  })
+
+  test('scene warnings follow a routed lightning arm through a macro or a morph', () => {
+    const s = connect({ ...plain(), lightning: 0, depthA: 0 }, 'lightning')
+    assert.equal(m.sceneFlashes(s), false)
+    assert.equal(m.sceneFlashes({ ...s, routes: { octopusInput: 16 } }), true)
+    assert.equal(m.sceneFlashes({ ...s, routes: { macro1: 1 }, macroMap: bank([dial]) }), true)
+    const still = { ...s, routes: { octopusInput: 1 } }
+    assert.equal(m.sceneFlashes(still), false)
+    assert.equal(m.morphFlashes(still, { ...s, depthA: 60 }), true)
+  })
+
+  test('a shared A/B mix keeps both devices and modulation starts at the blended arm value', async () => {
+    const a = driven('wind')
+    const b = connect({ ...plain(), wind: 2, octopusInput: 80 }, 'mist')
+    const mix = new m.Crossfader({ index: 0, settings: a }, 0)
+    mix.seek(1)
+    mix.edit(b)
+    mix.seek(.5)
+    const frame = mix.frame().settings
+    const live = modulate(frame, 0, .001)
+    assert.ok(live.wind > frame.wind && live.wind - frame.wind < .01)
+    assert.equal(live.wind, applyPatch(frame, { octopusInput: live.octopusInput }).wind)
+    const file = m.sceneJSON(frame, new m.CameraRig(), new m.Simulation(), 0, mix.serialize())
+    const hash = new URL(await m.shareURL(file, m.playSite)).hash
+    const loaded = m.Crossfader.restore(JSON.parse(await m.readShare(hash)).crossfader)
+    assert.deepEqual(loaded.slot('A').settings.octopus, a.octopus)
+    assert.deepEqual(loaded.slot('B').settings.octopus, b.octopus)
+    assert.equal(modulate(loaded.slot('A').settings, 0, 1).wind, a.octopus.targets[0].high)
   })
 
   test('scene and tour settings round-trip the input and all assignments, old scenes get an empty device', () => {

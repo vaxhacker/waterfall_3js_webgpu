@@ -23,7 +23,7 @@ export function readOctopus(value: unknown): Octopus {
     throw Error('Invalid Octopus input or arm count')
   if (source === emptyOctopus.source && !targets.length) return emptyOctopus
   const used = new Set<string>()
-  return { source, targets: targets.map(item => {
+  return { source, targets: Array.from(targets, item => {
     const target = readTarget(item, used)
     if (!octopusTarget(target.key, source)) throw Error('Invalid Octopus destination')
     return target
@@ -56,7 +56,8 @@ export function editArm(s: Settings, key: Parameter, next: MacroTarget | null): 
   if (!targets.some(t => t.key === key) || (next && next.key !== key)) return {}
   const octopus = readOctopus({ source, targets: targets.flatMap(t => t.key !== key ? [t] : next ? [next] : []) })
   if (!next) return { octopus }
-  return { octopus, [key]: targetValue(next, position(s, source), false) }
+  const target = octopus.targets.find(t => t.key === key)!
+  return { octopus, [key]: targetValue(target, position(s, source), false) }
 }
 
 /** One edit, one history entry. An explicit child edit always wins, even
@@ -64,22 +65,39 @@ export function editArm(s: Settings, key: Parameter, next: MacroTarget | null): 
 export function editOctopus(base: Settings, next: Settings, patch: Partial<Settings>, held?: ReadonlyMap<Parameter, Held>) {
   const { source, targets } = base.octopus
   if (!targets.length || patch.octopus) return next
+  // A macro or a selector can also move the input. Spare it before the
+  // arms see that motion, leaving the live reading with the hand.
+  if (held?.has(source) && patch[source] === undefined) next[source] = base[source]
   const moving = base[source] !== next[source]
-  const at = position(next, source)
+  const from = position(base, source)
+  const at = moving ? position(next, source) : from
   let arms: MacroTarget[] | undefined
   for (const [i, t] of targets.entries()) {
     // A second hand can move the source while this child is held. Its
     // saved pivot must never become the live value captured on press.
-    if (moving && held?.has(t.key) && patch[t.key] === undefined) next[t.key] = base[t.key]
-    if (patch[t.key] !== undefined || next[t.key] !== base[t.key] || (moving && held?.has(t.key))) {
-      if (targetValue(t, at, false) !== next[t.key]) {
-        arms ??= targets.slice()
-        arms[i] = anchor(t, at, next[t.key])
-      }
-    } else if (moving) next[t.key] = targetValue(t, at, false)
+    const named = patch[t.key] !== undefined
+    const inHand = held?.has(t.key)
+    if (inHand && !named) next[t.key] = base[t.key]
+    if (!moving && !named && next[t.key] === base[t.key]) continue
+    // When a macro moves both the input and a child, the input fans out
+    // last, just as in playback. A value named in the patch still wins.
+    const follows = moving && !inHand && !named
+    const pivot = follows ? relativeTo(t, from, base[t.key]) : relativeTo(t, at, next[t.key])
+    if (follows) next[t.key] = targetValue(pivot, at, false)
+    if (pivot !== t) {
+      arms ??= targets.slice()
+      arms[i] = pivot
+    }
   }
   if (arms) next.octopus = { source, targets: arms }
   return next
+}
+
+// A/B and morphs interpolate dials independently of the assignments
+// retained by each deck. Start at that deck's current values, so a tiny
+// motion cannot snap an arm back to the scene where it was attached.
+function relativeTo(target: MacroTarget, at: number, home: number) {
+  return targetValue(target, at, false) === home ? target : anchor(target, at, home)
 }
 
 // A picture sensor may move a visual or water effect. A linked control
@@ -91,13 +109,22 @@ export function pictureBlocked(s: Settings, key: Parameter) {
 
 /** Work only in the transient frame. Sample the source once, apply all
  * arms in parallel and then respect each destination's own LFOs. */
-export function playOctopus(base: Settings, frame: Settings, linked: Set<Parameter>) {
-  const { source, targets } = base.octopus
-  if (!targets.length || frame[source] === base[source]) return
+export function playOctopus(
+  base: Settings,
+  frame: Settings,
+  linked: Set<Parameter>,
+  targets: readonly MacroTarget[] = base.octopus.targets,
+  beforePicture?: number,
+) {
+  const { source } = base.octopus
+  if (!targets.length || (frame[source] === base[source] && beforePicture === undefined)) return
+  const from = position(base, source)
   const at = position(frame, source)
-  for (const t of targets) {
-    if (pictureBlocked(base, t.key)) continue
-    frame[t.key] = targetValue(t, at, false)
-    linked.add(t.key)
+  const safe = beforePicture === undefined ? from : 100 * settingScale(source).to(beforePicture)
+  for (const target of targets) {
+    const value = pictureBlocked(base, target.key) ? safe : at
+    if (value === from) continue
+    frame[target.key] = targetValue(relativeTo(target, from, base[target.key]), value, false)
+    linked.add(target.key)
   }
 }

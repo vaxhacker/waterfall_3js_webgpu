@@ -19,12 +19,21 @@ type Depths = Partial<Record<`depth${(typeof channels)[number]}`, number>>
 function canFlash(s: Settings, partner: Depths = {}) {
   if (s.lightning > 0) return true
   if (macroTargets(s, 'lightning').some(({ low, home, high }) => Math.max(low, home, high) > 0)) return true
-  const mask = s.routes.lightning ?? 0
+  const { source, targets } = s.octopus
+  if (targets.some(({ key, low, home, high }) => key === 'lightning' && Math.max(low, home, high) > 0)
+    && (macroTargets(s, source).length || activeRoute(s, source, partner))) return true
+  return activeRoute(s, 'lightning', partner)
+}
+
+// An absolute mapping to zero can still move a nonzero input through a
+// reversed arm. Compare to the saved setting, including for signed inputs.
+function activeRoute(s: Settings, key: Parameter, partner: Depths) {
+  const mask = s.routes[key] ?? 0
   return [...channels, undefined].some((channel, i) => {
     const bit = 1 << i
-    if (!(mask & bit) || s.routeAmounts.lightning?.[bit] === 0) return false
-    const range = s.routeRanges.lightning?.[bit]
-    if (range) return Math.max(range.min, range.max) > 0
+    if (!(mask & bit) || s.routeAmounts[key]?.[bit] === 0) return false
+    const range = s.routeRanges[key]?.[bit]
+    if (range) return range.min !== s[key] || range.max !== s[key]
     if (bit === sidechain || !channel) return true
     // An oscillator at zero depth is silent unless something raises that too.
     const depth = `depth${channel}` as const
