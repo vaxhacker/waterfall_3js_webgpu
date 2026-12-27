@@ -1089,12 +1089,13 @@ Run `node tests/shader-modules.mjs` and open `.cache/shaders.html` in Firefox to
 
 Run `node tests/tension.test.mjs` for the drop, wall, waves, blends and saved settings. With `CASCADE_DAWN` set, it also compares the WebGPU slopes with the sample. Run `npm run play -- --test --interface --tension` for the drop controls, phone interaction, scene splash, Liquid Love and Explorer.
 
+`npm run build` runs the type checker before bundling both editions. For type checks alone, use `npm run check`. TypeScript updates `.cache/typecheck.tsbuildinfo` in this checkout and rechecks files affected by changes. A fresh checkout starts cold. Keep this file local to the checkout. Use `npm run check:clean` for a full check independent of cached diagnostics. A failed check stops the build.
+
 ```sh
-npm run check
+npm run build
 npm run lint
 npm test
 npm run catalog -- --check
-npm run build
 npm run test:browser
 ```
 

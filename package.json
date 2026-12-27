@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "node build.mjs --serve",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit --incremental --tsBuildInfoFile .cache/typecheck.tsbuildinfo",
+    "check:clean": "tsc --noEmit",
     "build": "npm run check && node build.mjs",
     "test": "node tests/studio-suites.mjs && node tests/world-suites.mjs && node tests/simulation.test.mjs",
     "test:audio-layout": "node tests/audio-layout.mjs",
