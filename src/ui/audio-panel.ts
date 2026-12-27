@@ -43,6 +43,20 @@ for (const { bus, keys } of Object.values<InstrumentSpec>(instruments)) {
   for (const key of keys)
     if (bus === 'Drums' || key.startsWith(prefix)) local.set(key, bus)
 }
+const trackFor = (key: string) => local.get(key) ?? insertOwners.get(key)?.id ?? mixerOwners.get(key)
+
+// A visual input or another strip can invalidate a local Undo even
+// when this channel's dials stay still on a flat section of a curve.
+// Only compare authored changes. A moving live frame has no history.
+function linkedEdit(before: Settings, after: Settings, view: TrackId | 'Mixer') {
+  const arms = after.octopus
+  if (!arms?.targets.length) return false
+  const { source, targets } = arms
+  if (before[source] === after[source] && targets.every(t => before[t.key] === after[t.key])) return false
+  const owns = (key: string) => view === 'Mixer' ? key.startsWith('audio') : trackFor(key) === view
+  return owns(source) || targets.some(t => owns(t.key))
+}
+
 function affected(before: Settings, after: Settings) {
   const tracks = new Set<TrackId>()
   for (const key of inputs) {
@@ -57,7 +71,7 @@ function affected(before: Settings, after: Settings) {
     // threshold changes the path, but the return itself still needs updates.
     if ((key === 'audioTapeALevel' || key === 'audioTapeBLevel') && (before[key] > -60) !== (after[key] > -60)) return undefined
     if ((key === 'audioTapeAMute' || key === 'audioTapeBMute') && (before[key] >= .5) !== (after[key] >= .5)) return undefined
-    const owner = local.get(key) ?? insertOwners.get(key)?.id ?? mixerOwners.get(key)
+    const owner = trackFor(key)
     if (!owner || key.endsWith('Solo')) return undefined
     tracks.add(owner)
     // PUREMOODS reads these two strips to choose the accompaniment chord.
@@ -128,7 +142,7 @@ export abstract class AudioPanel extends SettingsPanel {
     if (changed.size !== 2 || !changed.has('base')) return true
     if (soundChanged(before, this.settings, this.audioView)) return true
     const old = changed.get('base')
-    if (soundChanged(old, this.base, this.audioView)) return true
+    if (soundChanged(old, this.base, this.audioView) || (old && linkedEdit(old, this.base, this.audioView))) return true
     copyParkedLevels(old, this.base)
     return false
   }

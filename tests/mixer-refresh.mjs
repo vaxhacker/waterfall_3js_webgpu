@@ -92,7 +92,15 @@ export async function checkMixerRefresh(app) {
       // A manual zero forgets the parked 43. Power now chooses a level for the current mix.
       const fresh = el.steelLevel(view.base)
       levels.push(await power())
+      // A change outside the rack can retire an EQ edit even if its
+      // moving arm is on a plateau and the audible EQ stays identical.
+      const flat = { key: 'audioMixSynthMid', low: 0, high: 0, home: 0, at: 50, curve: 1 }
+      await sample({ octopus: { source: 'skyYaw', targets: [flat] }, skyYaw: 0, audioMixSynthMid: 0 })
+      const linkedSky = await sample({ skyYaw: 30 })
+      const unrelatedSky = await sample({ skyRise: .17 })
+      const liveOnly = await sample({}, { skyYaw: 45 })
       return { visual, other, pan, eq, volume, muted, solo, both, dry, underRoute, values, linked, folded,
+        linkedSky, unrelatedSky, liveOnly,
         restored, levels, fresh, mounted: voice.isConnected && hole.isConnected && equalizer.isConnected }
     } finally {
       view.remove()
@@ -111,6 +119,9 @@ export async function checkMixerRefresh(app) {
   assert.deepEqual(changes.values, [12, 22])
   assert.deepEqual(changes.linked, ['BLKH0LE', 'EQ', 'Glue', 'Reverb', 'Tape', 'host'])
   assert.deepEqual(changes.folded, ['host'])
+  assert.deepEqual(changes.linkedSky, ['EQ', 'host'])
+  assert.deepEqual(changes.unrelatedSky, [])
+  assert.deepEqual(changes.liveOnly, [])
   assert.equal(changes.restored, 9)
   assert.ok(changes.fresh > 0 && changes.fresh !== 43)
   assert.deepEqual(changes.levels, [0, 43, changes.fresh])
