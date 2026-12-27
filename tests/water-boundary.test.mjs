@@ -157,3 +157,23 @@ test('natural runoff reaches dye and the plunge microphone with spray off, witho
   }
   assert.ok(listen(land) > listen(undefined))
 })
+
+test('CLIFFZ surveys the current landscape and the real placed crowns even with spray off', () => {
+  const preset = m.preset(m.presets.findIndex(p => p.name === 'Miners Falls'))
+  const s = { ...preset, rockSpray: 0 }
+  const t = m.prepare(s).terrain, transit = m.evenTransit(s)
+  const placed = m.placeRocks(m.seatRocks(s), t).terrain
+  const view = m.survey(s, placed, transit, 0)
+  assert.ok(view.contact.placedShare > 0)
+  assert.match(view.status, /of 33 paths hit rock/)
+  const frozen = m.survey({ ...s, freeze: 100 }, placed, transit, 0)
+  assert.equal(frozen.falling, false)
+  assert.equal(frozen.contact, undefined)
+  assert.equal(m.survey({ ...s, space: 'Möbius strip' }, t, transit, 0), undefined)
+  const cove = { ...s, cliffBelly: 100 }
+  const fresh = m.prepare(cove).terrain
+  let changed = 0
+  for (let z = -2.5; z < 1.5; z += .25) for (let x = -6.5; x < 5.5; x += .25)
+    if (fresh.blocked(x, z) !== t.blocked(x, z)) changed++
+  assert.ok(changed > 10)
+})

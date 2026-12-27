@@ -1,3 +1,6 @@
+import { lakeLand } from '../sim/lake-cliff'
+import { formationKeys } from './cliffz-app'
+import { lakeKeys } from './cliffz-section'
 import { darkInscription } from '../sim/altar'
 import { desktopFor } from '../sim/desktops'
 import { zoomProfile } from '../sim/lens'
@@ -46,9 +49,14 @@ for (const id of instrumentIds) {
   for (const key of spec.keys) owners.set(key as Field, id)
   if (spec.bus) sources.set(spec.bus, id)
 }
-export const instrumentFor = (key: Field, s?: Settings) =>
-  key === 'rasterLines' && s?.filter === 'CRT' && s.look !== 'PlayStation' ? 'philter'
+export const instrumentFor = (key: Field, s?: Settings) => {
+  if (s && lakeLand(s)) {
+    if (lakeKeys.some(k => k === key)) return 'cliffz'
+    if (formationKeys.some(k => k === key)) return undefined
+  }
+  return key === 'rasterLines' && s?.filter === 'CRT' && s.look !== 'PlayStation' ? 'philter'
     : key === 'tension' && s && liquidGate(key, s) ? 'liquid' : owners.get(key)
+}
 export const instrumentOn = (bus: Bus) => sources.get(bus)
 
 const delayDials: readonly Field[] = [

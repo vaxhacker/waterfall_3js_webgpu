@@ -378,6 +378,25 @@ async function cliffs(t) {
   assert.deepEqual(await page.evaluate(() => window.routed.splice(0)), [{ key: 'efflorescence', bit: 2 }])
   await page.getByRole('button', { name: `Pin ${names[5]}` }).waitFor()
   assert.ok(await page.evaluate(() => window.cliff.scrollWidth <= window.cliff.clientWidth + 1))
+  await page.evaluate(async () => {
+    window.sent = []
+    window.cliff.settings = { ...window.cliff.settings, region: 'Lake cliff', cliffBelly: 0 }
+    await window.cliff.updateComplete
+    document.querySelector('main').scrollTop = 0
+  })
+  const face = app.getByRole('slider', { name: 'Shape cliff face' })
+  const box = await face.boundingBox()
+  const from = [box.x + box.width / 2, box.y + box.height / 2]
+  await down(from)
+  await move(from, [from[0] - 25, from[1]])
+  assert.deepEqual(await page.evaluate(() => window.sent), [])
+  await up()
+  const lakeEdits = await page.evaluate(() => window.sent)
+  assert.equal(lakeEdits.length, 1)
+  assert.deepEqual(Object.keys(lakeEdits[0]), ['cliffBelly'])
+  assert.ok(lakeEdits[0].cliffBelly > 0)
+  await face.press('Home')
+  assert.equal(await face.getAttribute('aria-valuenow'), '-100')
   await page.evaluate(() => window.closeCliff())
 }
 
