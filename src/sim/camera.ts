@@ -264,6 +264,9 @@ export class CameraRig {
     if (this.auto) this.arrival = Math.max(this.arrival, s.settle)
     if (this.auto) this.yaw += dt * s.drift
     if (!held && s.path !== 'Manual' && !this.auto) this.clock += dt * s.drift
+    // The stored drag shrinks by exp(−dt/smoothing). Those factors multiply across
+    // frames, so a single 100 px horizontal drag rotates by .5·(1−1/e) ≈ .316
+    // radians in one time constant, whether split into one step or 48.
     const k = s.smoothing > 0 ? 1 - Math.exp(-dt / s.smoothing) : 1
     const moving = this.pending.lengthSq() + this.panMotion.lengthSq() > 0.001
     // A hand or key hurries the opening glide to its end, without a jump.
@@ -344,6 +347,8 @@ export class CameraRig {
   }
 
   zoom(dy: number) {
+    // The same scroll covers the same fraction of the current distance. Opposite
+    // deltas cancel because exp(x) exp(−x) = 1, until one hits a stop.
     this.radius = clamp(this.radius * Math.exp(dy * 0.0013), 0.45, 37)
   }
 
@@ -471,6 +476,9 @@ export class CameraRig {
   shiftFilm(scale: number, x: number, y: number) {
     const { camera } = this
     const m = camera.projectionMatrix.elements
+    // After perspective division x′ = m[0]·X/depth − m[8]. To get scale·x′ + x,
+    // multiply both coefficients and subtract the shift from m[8]. Depth keeps its
+    // original mapping.
     m[0] *= scale
     m[5] *= scale
     m[8] = m[8] * scale - x
@@ -502,6 +510,10 @@ export class CameraRig {
    * Read the final projection here so match-cut shifts are included. */
   scenePoint(p: { x: number; y: number }, s = this.picture) {
     if (!s || this.inspectingMask) return p
+    // Each map asks which earlier pixel supplied this one. Near the soft rim, a
+    // small shift can cross a large change in magnification. With a 2× lens, 20%
+    // edge and 8 px shimmer, applying shimmer first moved a pick by 25 px at
+    // 1080p.
     const film = magnifierSource(p, this.camera.aspect, s)
     const uv = airSource(film, this.camera.aspect, s, this.pictureTime)
     const { bend } = lensCharacter(s)

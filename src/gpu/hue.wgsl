@@ -6,6 +6,8 @@ fn gradeLuma(rgb:vec3f)->f32{
 }
 fn gradeHSV(source:vec3f)->vec3f{
   let peak=max(max(source.r,source.g),source.b);
+  // (4,2,0) maps to (1,.5,0). After the transfer curve its hue is 44.12°. Clipping
+  // to (1,1,0) first would give 60° and put that orange in the yellow bin.
   let rgb=max(vec3f(0.),source)/max(1.,peak);
   let c=select(1.055*pow(rgb,vec3f(1./2.4))-.055,12.92*rgb,rgb<=vec3f(.0031308));
   let hi=max(max(c.r,c.g),c.b);

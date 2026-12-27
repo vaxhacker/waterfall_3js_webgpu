@@ -33,12 +33,17 @@ export class PhotoProof {
     const { width, height } = pasteSize(plan.width, plan.height)
     this.overview = { width, height, pixels: new Uint8ClampedArray(4 * width * height) }
     this.sums = new Float64Array(3 * width)
+    // Round boundaries once so adjacent cells share each cut. For 6001 × 1001 the
+    // overview has 3525 columns. Some take one pixel and some take two, and the
+    // widths telescope to exactly 6001.
     this.breaks = Uint32Array.from({ length: width + 1 }, (_, i) => Math.round((i * plan.width) / width))
   }
 
   /** Each row arrives once, unfiltered, RGB. */
   scan(y: number, rgb: Uint8Array, offset: number) {
     const { width, height, pixels } = this.overview
+    // y + ½ is this source row's centre. y + 1½ is the next. Once their output
+    // rows differ, every pixel contributing to j has arrived.
     const j = Math.floor(((y + 0.5) * height) / this.plan.height)
     const flush = y + 1 === this.plan.height || Math.floor(((y + 1.5) * height) / this.plan.height) > j
     this.rows++
@@ -60,6 +65,9 @@ export class PhotoProof {
         totals[k + 2] = b
       } else {
         const out = (j * width + i) * 4
+        // Divide by the actual area in source pixels. A 2 × 2 patch of alternating
+        // black and white has mean linear intensity .5, which encodes to 188 in
+        // sRGB.
         const n = count * this.rows
         pixels[out] = srgb(r / n)
         pixels[out + 1] = srgb(g / n)

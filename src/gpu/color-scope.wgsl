@@ -25,6 +25,9 @@ struct Histogram {
   let peak=max(max(rgb.r,rgb.g),rgb.b);
   let hsv=gradeHSV(rgb);
   let luma=gradeLuma(rgb);
+  // One stop below and above .18 land equally far from the middle. Luma .09, .18
+  // and .36 give ⅓, ½ and ⅔, or bins 32, 48 and 64. The curve leaves room for
+  // values above white.
   let axis=luma/(luma+.18);
   atomicAdd(&scope.count,1u);
   if(hsv.y<scope.threshold){
@@ -32,12 +35,16 @@ struct Histogram {
   }else{
     atomicAdd(&scope.hues[min(179u,u32(180.*hsv.x))],1u);
   }
+  // Highlight and neutral counts overlap. Solid (2,2,2) fills both. Hue counts
+  // plus neutrals account for all 192 × 112 samples.
   if(peak>1.){atomicAdd(&scope.highlights,1u);}
   atomicAdd(&scope.light[min(95u,u32(96.*axis))],1u);
 
   // Each swatch averages linear light over a luminance interval. Scale
   // the whole color into gamut, preserving chroma in extended highlights.
   let index=4u*min(4u,u32(5.*axis));
+  // With all samples in one swatch the largest channel sum is 192 × 112 × 65535 =
+  // 1,409,264,640. That fits one u32, even for a full field of HDR white.
   let c=vec3u(round(rgb*(65535./max(1.,peak))));
   atomicAdd(&scope.swatches[index],c.r);
   atomicAdd(&scope.swatches[index+1u],c.g);
