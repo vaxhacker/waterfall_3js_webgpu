@@ -7,7 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'tape-design', 'tape-kernel', 'tape', 'mixer', 'settings', 'modulation', 'config', 'share', 'camera', 'dynamics',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    ].map((name) => `export * from './src/sim/${name}'`).join('\n') + "\nexport { triode } from './src/audio/triode'\nexport { oxide } from './src/audio/oxide'",
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
@@ -133,8 +133,8 @@ test('a bypassed or unavailable tape worklet leaves the original audio graph int
 
 test('all tape dials and sends support both modulation systems, legacy scenes, presets and exact saved links', async () => {
   const keys = [...m.tapeKeys, ...m.mixerKeys.filter((k) => /Tape[AB]$/.test(k))]
-  assert.equal(m.tapeKeys.length, 62)
-  assert.equal(new Set(keys).size, 62 + 2 * m.mixerBuses.length)
+  assert.equal(m.tapeKeys.length, 77)
+  assert.equal(new Set(keys).size, 77 + 2 * m.mixerBuses.length)
   for (const { id } of m.mixerBuses) {
     assert.ok(keys.includes(`audioMix${id}TapeA`))
     assert.ok(keys.includes(`audioMix${id}TapeB`))
@@ -194,4 +194,69 @@ test('the tape keeps every sample of the kernel that saved scenes were mixed wit
     for (const ear of [left, right]) for (const y of ear) hash.update(`${Math.round(y * 2 ** 20)},`)
     assert.equal(hash.digest('hex').slice(0, 16), print)
   }
+})
+
+
+test('valve DC load lines, drive memory and the positive grid solve hold across rate and bias changes', () => {
+  for (const [model, current, plate, load, supply] of [
+    [1, .0008529273, 180.49566, 100000, 18000], [2, .004756699, 160.93436, 22000, 3300],
+  ]) {
+    for (const rate of [64000, 88200, 96000, 192000, 384000]) {
+      const tube = m.triode(rate), { meter } = tube
+      tube.set(model, 30, 1, .6)
+      near(meter.plate, plate, .001)
+      near(meter.current, current, 1e-8)
+      near(meter.current, (275 - meter.plate) / (load + supply * .6), 1e-10)
+      assert.equal(tube.tick(0), 0)
+      for (let i = 0; i < rate * .06; i++) tube.tick(.65 * Math.sin(2 * Math.PI * i * 500 / rate))
+      assert.ok(meter.grid > .0001)
+      const small = tube.tick(.002)
+      for (let i = 0; i < rate * .25; i++) tube.tick(0)
+      assert.ok(Math.abs(tube.tick(.002) - small) > .0005)
+      for (let i = 0; i < 4096; i++) {
+        if (!(i % 128)) tube.set(model, i & 128 ? 36 : 0, i & 256 ? .5 : 2, i & 512 ? 1 : 0)
+        assert.ok(Number.isFinite(tube.tick(4 * Math.cos(i * 2.7))))
+      }
+      assert.equal(meter.faults, 0)
+      assert.ok(meter.residual < 2e-11)
+    }
+  }
+})
+
+test('the two tape stocks store polarity and trace different minor loops under steady bias', () => {
+  function loop(stock, sign) {
+    const magnet = m.oxide(96000)
+    magnet.set(stock, 0, .8)
+    for (let j = 0; j < 512; j++) magnet.tick(sign * .3 * Math.sin(Math.PI * j / 512), 0)
+    magnet.tick(0, 0)
+    const stored = magnet.magnetization
+    assert.ok(stored * sign > .001)
+    magnet.tick(0, 0)
+    assert.equal(magnet.magnetization, stored)
+    for (let i = 0; i < 1000; i++) assert.ok(Number.isFinite(magnet.tick((i & 1 ? 8 : -8), 0)))
+    return stored
+  }
+  assert.notEqual(loop(1, 1), loop(2, 1))
+  near(loop(1, 1), -loop(1, -1), 1e-8)
+})
+
+test('Tape resolves both physical stages independently without leaking a silent ear or breaking old bypasses', () => {
+  const rate = 48000
+  const frames = { ...base, Saturation: 53, Stock: 1, TubePre: 15, TubePost: 12 }
+  const pre = print({ ...frames, RecordValve: 1 }).l
+  const post = print({ ...frames, PlayValve: 1 }).l
+  const both = print({ ...frames, RecordValve: 1, PlayValve: 2 }).l
+  assert.ok(rms(pre.map((v, i) => v - post[i])) > .01)
+  assert.ok(rms(pre.map((v, i) => v - both[i])) > .001)
+  assert.deepEqual(print({ RecordValve: 1, PlayValve: 2, Stock: 1 }).l, print({}).l)
+  const desk = m.tapeKernel(rate, false, 234)
+  const x = Float32Array.from({ length: 128 }, (_, i) => .55 * Math.sin(i * .1))
+  const l = new Float32Array(128), r = new Float32Array(128), zero = new Float32Array(128)
+  let tail = 0
+  for (let n = 0; n < 640; n++) {
+    desk.process({ ...frames, RecordValve: 1, PlayValve: 2, Wear: 100 }, n < 20 ? x : zero, zero, l, r)
+    assert.ok(r.every(v => v === 0))
+    if (n > 500) tail = Math.max(tail, ...l.map(Math.abs))
+  }
+  assert.ok(tail < 1e-6, 'Silence after worn magnetic tape ' + tail)
 })

@@ -1,3 +1,5 @@
+import { triode } from '../audio/triode'
+import { oxide } from '../audio/oxide'
 import { headDials, headKeys } from './tape-design'
 import { tapeKernel, type TapeFrame } from './tape-kernel'
 import { meterFeed } from './worklet-meter'
@@ -18,7 +20,7 @@ type Descriptor = {
   automationRate: 'k-rate'
 }
 
-function register(make: typeof tapeKernel, feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
+function register(valve: typeof triode, coating: typeof oxide, make: typeof tapeKernel, feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
   class Tape extends AudioWorkletProcessor {
     static get parameterDescriptors() {
       return descriptors
@@ -30,7 +32,7 @@ function register(make: typeof tapeKernel, feed: typeof meterFeed, name: string,
 
     constructor({ processorOptions }: Options) {
       super()
-      this.dsp = make(sampleRate, processorOptions.insert, processorOptions.seed)
+      this.dsp = make(sampleRate, processorOptions.insert, processorOptions.seed, valve, coating)
       this.meter = feed(this.port, sampleRate, 24, processorOptions.live)
     }
 
@@ -60,5 +62,5 @@ export function tapeSource() {
     automationRate: 'k-rate',
   }))
   descriptors.push({ name: 'Mix', minValue: 0, maxValue: 100, defaultValue: 0, automationRate: 'k-rate' })
-  return `(${register.toString()})(${tapeKernel.toString()}, ${meterFeed.toString()}, '${tapeProcessor}', ${JSON.stringify(descriptors)})`
+  return `(${register.toString()})(${triode.toString()}, ${oxide.toString()}, ${tapeKernel.toString()}, ${meterFeed.toString()}, '${tapeProcessor}', ${JSON.stringify(descriptors)})`
 }

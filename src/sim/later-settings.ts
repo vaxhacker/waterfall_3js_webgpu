@@ -2,6 +2,7 @@
  * Settings that came after scenes were being shared, with the values that
  * older links and files get for them.
  */
+import { studioAdditions } from './studio-additions'
 import { emptyOctopus } from './octopus-design'
 import { colorNames } from './color-design'
 import { videoDefaults } from './video-rack'
@@ -77,4 +78,5 @@ export const laterDefaults = {
   ...videoDefaults,
   px24: null,
   ...beatDevil.defaults,
+  ...Object.fromEntries(studioAdditions),
 }
