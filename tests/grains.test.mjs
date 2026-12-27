@@ -180,6 +180,20 @@ test('a late odd sixteenth can still play its swung part after the grain onset',
   assert.equal(clock.stepAt(0.42), 3)
 })
 
+test('late straight rolls keep future subdivisions whether the swung beat has elapsed or not', () => {
+  for (const swing of [0, 50]) {
+    const clock = new m.PulseClock()
+    const straight = [], swung = []
+    clock.resume(0.008)
+    for (const now of [0, 0.432, 0.472]) {
+      clock.schedule(now, now + 0.22, 0.375, swing,
+        p => swung.push(p.step), p => straight.push(p.step))
+    }
+    assert.deepEqual(straight, [0, 1])
+    assert.deepEqual(swung, swing ? [0, 1] : [0])
+  }
+})
+
 test('tempo and swing edits respect the end of a scheduled slide or roll', () => {
   const clock = new m.PulseClock()
   const hits = []

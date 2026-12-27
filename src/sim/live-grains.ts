@@ -73,6 +73,7 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
   let release = Infinity
   let cancelRelease: (() => void) | undefined
   let pausedWhileLoading = false
+  let generation = 0
   let info: GrainMeter = { state: 'loading', seconds: 0, peaks: new Float32Array(0) }
   const waiting: LiveGrain[] = []
   const awaiting: (() => void)[] = []
@@ -115,6 +116,7 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
   }
 
   async function start() {
+    generation++
     info = { state: 'loading', seconds: 0, peaks: new Float32Array(0) }
     try {
       await install(ctx)
@@ -177,6 +179,7 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
 
   return {
     update,
+    get generation() { return generation },
     key(id: number) {
       if (key === id) return
       key = id
@@ -207,7 +210,9 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
       set(wet.gain, 0, 0.006)
       if (node) {
         const now = ctx.currentTime
-        node.parameters.get('paused')!.setValueAtTime(1, now).setValueAtTime(2, now + lead + 0.075)
+        const pause = node.parameters.get('paused')!
+        pause.setValueAtTime(1, now)
+        pause.setValueAtTime(2, now + lead + 0.075)
       }
     },
     close() {

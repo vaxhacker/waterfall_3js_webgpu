@@ -19,7 +19,10 @@ export class PulseClock {
     return []
   }
 
-  schedule(clock: number, horizon: number, tick: number, swing: number, play: (point: Pulse) => void) {
+  schedule(
+    clock: number, horizon: number, tick: number, swing: number,
+    play: (point: Pulse) => void, straight?: (point: Pulse) => void,
+  ) {
     while (this.next < horizon) {
       // A slide, roll or ensemble note can already extend all the way
       // to the second swung attack. Finish that pair before a tempo edit.
@@ -38,6 +41,9 @@ export class PulseClock {
       // Move on first. A player that fails must not get the same step again.
       this.next += this.seconds
       this.index++
+      // A straight roll can have subdivisions left even after both
+      // onsets elapsed. Its player filters the individual attacks.
+      if (point.time + point.seconds > clock) straight?.(point)
       if (point.swung >= clock) play(point)
     }
   }

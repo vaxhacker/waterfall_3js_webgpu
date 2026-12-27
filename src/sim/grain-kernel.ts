@@ -12,6 +12,7 @@ export type LiveGrain = {
   hz: number
   q: number
   key: number
+  figure?: boolean
 }
 export type GrainMeter = {
   state: 'loading' | 'rolling' | 'arming' | 'held' | 'unavailable'
@@ -131,7 +132,9 @@ export function grainKernel(rate: number) {
     paused = false
     while (pending.length && pending[pending.length - 1]!.frame < frame + block) {
       const note = pending.pop()!
-      if (note.frame < earliest || (note.key && note.key !== held)) continue
+      // Only a programmed attack yields to a pad. Cloud notes and the
+      // tails of figure notes that already started remain independent.
+      if (note.frame < earliest || (note.figure && held) || (note.key && note.key !== held)) continue
       const delay = Math.max(0, note.frame - frame)
       strike(note, delay, begin + Math.min(count, delay), history)
     }
