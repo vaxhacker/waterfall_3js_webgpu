@@ -5,6 +5,7 @@ import { firstSceneLane, isTrigger, isPictureLane, pictureSensors, sceneSensors,
 import type { ChainLane, Parameter } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { VisibleMeter } from './visible-meter'
+import { signalPercent } from './signal-meter'
 import pickers from './styles/route-picker.css'
 import { foundation } from './foundation'
 import { signalName } from './input-routing'
@@ -156,6 +157,7 @@ export class LaneMeters extends LitElement {
     return (c.mode === 'Water' ? water : music).map(([name, help], i) => {
       const source = c.lanes?.[i]
       const value = source?.level ?? 0
+      const percent = signalPercent(value)
       const phase = this.adsr ? source?.envelope.stage ?? 'Idle' : 'Follow'
       const room = c.pickup?.lanes?.[i]
       const reading = room
@@ -165,8 +167,8 @@ export class LaneMeters extends LitElement {
       return html`<div class="lane" data-tip=${tip}>
         <label for=${name}>${name}</label>
         <meter id=${name} min="0" max="1" .value=${value}
-          aria-description=${tip} aria-valuetext=${Math.round(value * 100) + '% · ' + reading}></meter>
-        <span>${Math.round(value * 100)}%</span>
+          aria-description=${tip} aria-valuetext="${percent} · ${reading}"></meter>
+        <span>${percent}</span>
       </div>`
     })
   }
@@ -234,9 +236,9 @@ class SceneMeters extends LitElement {
         const info = tip + ' Input ' + db(s?.input ?? 0) + ' · ' + (s?.count ?? 0) + ' hits.'
         return html`<span data-tip=${info}>${name}</span>
           <meter aria-label=${name + ' level'} .value=${level} data-tip=${info}
-            aria-valuetext=${Math.round(100 * level) + '%'}></meter>
+            aria-valuetext=${signalPercent(level)}></meter>
           <meter aria-label=${name + ' trigger'} .value=${pulse} class="trigger" data-tip=${info}
-            aria-valuetext=${(s?.count ?? 0) + ' hits · ' + Math.round(100 * pulse) + '%'}></meter>
+            aria-valuetext="${s?.count ?? 0} hits · ${signalPercent(pulse)}"></meter>
           <output data-tip=${info} aria-live="off" aria-label=${name + ' input in dB'}>
             ${s?.input && s.input > 1e-6 ? Math.round(20 * Math.log10(s.input)) : '−∞'}
           </output>`

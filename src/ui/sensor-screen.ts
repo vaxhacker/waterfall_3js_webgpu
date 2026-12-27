@@ -7,13 +7,13 @@ import type { Sidechain } from '../sim/sidechain'
 import { emit } from './events'
 import { HeldSettings } from './held-value'
 import { VisibleMeter } from './visible-meter'
+import { signalPercent as percent } from './signal-meter'
 import { foundation } from './foundation'
 import styles from './styles/sensor-screen.css'
 
 
 const db = (v: number) => v > 0 ? Math.max(-72, 20 * Math.log10(v)) : -72
 const reading = (v: number) => v > 0 ? (db(v) === -72 ? '≤−72' : db(v).toFixed(1)) : '−∞'
-const percent = (v: number) => Math.round(v * 100) + '%'
 const points = 72
 const y = (v: number) => Math.round(-db(v) * 10) / 10
 type Readout = { input: number; trigger: number; level: number; count: number; age: number }

@@ -4,6 +4,7 @@ import type { Settings } from '../sim/settings'
 import { foundation } from './foundation'
 import { signalMeter, signalPercent } from './signal-meter'
 import { VisibleMeter } from './visible-meter'
+import { signalMeter, signalPercent } from './signal-meter'
 import styles from './styles/input-meter.css'
 import './chain-lane'
 
