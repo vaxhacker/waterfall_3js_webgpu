@@ -14,7 +14,7 @@ Design study, 20 December 2026. The **recipes** use existing controls. The **mea
 
 Start each from a fresh **Hidden Sanctuary**, High quality, 1× time, no input connected. Open **Mixer** with **L**. Start at low Master volume. Set **Mixes → Follow scene** to **0%** for these comparisons so the overall gain stays independent of flow, ice and camera distance. Enable audio deliberately when ready. Solo the indicated strips and clear those solos afterwards. Leave unspecified settings at the scene values.
 
-**Routing today.** On a destination slider open its waveform control, then select **SC**. Choose the full name under **Scene · follow** or **Scene · trigger**. Set the signed amount and select **Connect**. Editing an existing connection takes effect immediately. Use relative amounts with **Map range** off unless a range is given. For ranges here use **+100%**, **Scale 1**, **Curve 1**. LFOs A–D can still modulate the same dial, but each dial has only one sidechain source.
+**Routing today.** Choose a reading in **Sens0R → Signals**, select **Level** or **Trigger**, press **Map** and click a destination. Set the signed amount beside the dial. Open **SC** there to see its connection again. Editing an existing connection takes effect immediately. Use relative amounts with **Map range** off unless a range is given. For ranges here use **+100%**, **Scale 1**, **Curve 1**. LFOs A–D can still modulate the same dial, but each dial has only one sidechain source.
 
 **Shared detector.** In **Apps → Sens0R**, start with Scene depth 100%, Scene trim 0 dB, Follower attack 18 ms, Follower release 225 ms, Scene threshold −18 dB, Retrigger delay 105 ms and Trigger decay 320 ms. Each recipe lists its exceptions. These settings affect all ten scene sensors. Each sensor keeps its own timer. There is no need to connect Water or request a microphone.
 
@@ -154,7 +154,7 @@ Read [the source catalog](../../src/sim/scene-detectors.ts), [sampling](../../sr
 Simulation ticks → scene sensor ┬→ scene depth → pink mapping → live settings
                                ├→ count and age → Synth bass cursor per deck
                                └→ compressor key before scene depth
-Water / Mix / external input → selected detector → Combined or three bands
+Water / Mix / external input → selected detector → whole source or one of three parts
 
 Generator → strip insert → pan ┬→ Dry meter and direct bus ┐
                                ├→ Room send and reverb     ├→ deck sum and FX

@@ -1,45 +1,77 @@
 # Sens0R
 
-**Apps → Sens0R** turns motion in the scene into control signals. You can make a splash raise the spray or have the light change with each lightning strike. This works with sound off. A microphone or song connected to [Input](INPUT.md) can keep driving its own settings.
+A gust, a splash or a flash happens in the world. **Sens0R** measures it. You decide which dial that reading moves. An instrument can turn the movement into sound. A visual control can use the same reading with sound off.
 
-![Rain hits driving Spray at a positive amount of 40%](../studio/sc-rain.png)
+## Map a dial
 
-## Route a signal to several controls
+1. Open **Apps → Sens0R → Signals**. Select **Wind** and **Level**. A check mark shows each selection.
+2. Press **Map Wind level**. Open Explorer and click the **Spray** slider. That click connects it without changing its base setting. Use **Cancel** or Escape to stop before you pick a dial.
+3. In the panel beside Spray, drag the signed amount. A positive amount raises Spray as the wind picks up. A negative amount lowers it. Click the percentage to type an exact amount. Enter saves it and Escape cancels the edit.
 
-Open **Matrix** to see every sidechain, including shared audio, scene signals, picture signals and patterns. Choose **Scene → Level → Wind**, press **Map**, then click the **Spray** slider in Explorer. Press **Map** again and click **Mist density**. Drag one amount below zero so the spray falls as the mist rises. Click a percentage for exact entry. Enter saves it and Escape cancels the draft.
+**SC** beside a control opens its connection in place. You can see the reading, envelope and amount there. **Change source** lets you replace the reading. In an empty SC, choose the source and response, then click a name under **Connect**. Closing an empty SC leaves the dial untouched.
 
-[![Sens0R matrix with seven destinations, including two driven by Wind](../studio/sc-matrix.png)](../studio/sc-matrix-phone.png)
+![Sidechain details with amount and live values beside the destination](../studio/sc-local.png)
 
-Each row shows the incoming reading, the envelope or trigger, the signed amount, and the dial’s saved and live values. The live value includes all modulation. Click the destination to change its source or edit its range. The amount, range and curve belong to this route. Envelope timing is shared across scene and color readings, with separate settings for audio input. Patterns follow their own clocks.
+With two scenes in the Mixer, Sens0R follows the scene on screen. If you try to map a dial on the other bank, Map stays ready. Pick a control in the active scene or bring the other scene forward and start again.
 
-Press Escape or **Cancel** to leave mapping mode. If another sidechain already drives the dial, **Replace** switches the source and keeps the amount and range. Use **×** to remove just that sidechain. Undo restores it.
+## What the buttons do
 
-For a ready-made set of mappings, expand **Route presets** on the Signals tab. Click a preset name to review the changes, then choose **Apply response**. You can skip presets entirely when mapping a dial.
+| Button | What happens when you click it |
+| --- | --- |
+| **Signals** | Watch ten readings from the world and choose one to map. |
+| **Matrix** | See all the sidechains in this scene. Choose another reading or edit a saved row. |
+| **[Synesthesia](SYNESTHESIA.md)** | Pick an area of the picture and measure its light, color or movement. The same Map button and rows appear here. |
+| **Water pickup** | Adjust the blend of flowing water, impacts and reflections. |
+| **Contacts** | Set which impacts matter and where the pickup listens. |
+| **Open Input ↗** | Open the [Input app](INPUT.md) to test and connect a file, microphone, tab or mixer. Opening it leaves the connections alone. |
 
-**SC** beside a control shows its connection right there. An empty socket stays empty until you click a source. To connect a microphone or file, use **Input ↗**.
+**Level** follows the strength of a reading over time. **Trigger** sends a pulse when the sensor detects an event. Selecting either one changes what the next Map button will use. Already connected dials keep their sources.
+
+## Read the matrix
+
+The choices appear above an empty matrix. With saved rows, press **Choose reading** to open them. **Source** picks a group. **Scene** measures the world, **Synesthesia** measures the picture and **Drums & grains** follows the two sequencers. The **Pattern** reading under Scene measures wet growth on rock. **Input** appears when a source is connected. In the example, the check marks show **Scene → Wind → Level**. The button says exactly what you will map.
+
+![The source choices with Scene, Wind and Level selected](../studio/sc-choices.png)
+
+Press **Map Wind level** again and click **Mist density**. Give Spray and Mist density opposite amounts. Reading across either row shows how the same gust moves two controls in different directions.
+
+[![Sens0R matrix with Wind driving Spray and Mist density in opposite directions](../studio/sc-matrix.png)](../studio/sc-matrix-phone.png)
+
+| Part of a row | How to read it |
+| --- | --- |
+| **Source → Envelope** | The first value is the reading. The second shows what gets through after smoothing or triggering. A quiet reading can leave a tail. |
+| **Amount** | Sets how far and in which direction this one dial moves. The center is zero. |
+| **Dial** | Click the name to edit the source, range and curve. The location link in the open row takes you to the control. |
+| **Base → Live** | The value you set and the current result after all modulation and limits. An LFO can still move the dial when the sidechain is quiet. |
+| **×** | Remove just that connection. **Undo** restores it. |
+
+Each dial has room for one sidechain and four LFOs. If you map over another sidechain, **Replace** keeps the amount and range. **Cancel** leaves it alone.
+
+Open **Envelope** on a connection to change how fast the response rises and falls. For the full set of scene controls, expand **Level and trigger settings** below the matrix on Signals or Synesthesia. Scene and picture levels share attack and release. Their triggers share threshold, retrigger delay and decay. Input has its own timing. Patterns follow their sequencers. To change how much one dial moves, use the amount on its row.
+
+The small **A**, **B**, **C** and **D** buttons on an instrument assign its four oscillators. The pin saves a shortcut to the dial. You can leave those buttons alone when mapping a sensor.
+
+For a ready-made set of mappings, expand **Route presets** on **Signals**. Click a preset name to review its changes, then choose **Apply response**.
+
+## When to connect Water
+
+**Water pickup** has two built-in sound controls. **Mix volume** lets weak flow or distance turn down the mix. **Water tone** changes the brightness of the falls and recording. Both work with Input disconnected. The amount on each of these controls sets how strongly it responds.
+
+Use **Signals** to map Crest, Impact or Spray individually, even with a microphone connected. To send the whole pickup through the shared input instead, open **Water pickup** or **Contacts** and press **Connect Water**. If another source is active, the button names the source it will replace. Switching releases that source and redirects its input mappings. Reconnecting a device or tab can require permission again.
+
+**Water mix** follows the whole pickup. **Water · Crest**, **Water · Impact** and **Water · Spray** isolate parts of it. With a file connected, those four choices become **File level**, **Bass**, **Midrange** and **Treble**. Disconnecting Input leaves its mapped rows visible. **Full input** on a disconnected row means it will follow the next source you connect.
 
 ## Make rain throw spray
 
+![Rain hits driving Spray at a positive amount of 40%](../studio/sc-rain.png)
+
 1. Choose a rainy preset in [Local Forecast](../REGIONAL-WEATHER.md). Resume the simulation. Open **Apps → Sens0R** and select **Rain**.
 2. Watch the two traces. **Level** follows the strength of the rain over time. **Trigger** jumps on individual hits and falls away. Try **Trigger**.
-3. Press **Map** beside **Rain trigger**. Open Explorer and click **Spray**. The connection opens beside the slider.
+3. Press **Map Rain trigger**. Open Explorer and click **Spray**. The connection opens beside the slider.
 4. Watch the Spray row. The first value is the setting you made. The other is what you get with all current modulation. Adjust the amount on this connection if it hardly moves or is pinned at the maximum.
-5. Change **Trigger decay** for a shorter burst or longer tail. Use **Retrigger delay** to space the bursts apart. To hear the weather in an instrument, try the same route to a sound parameter with audio already enabled.
+5. Open **Level and trigger settings**. Change **Trigger decay** for a shorter burst or longer tail. Use **Retrigger delay** to space the bursts apart. To hear the weather in an instrument, try the same route to a sound parameter with audio already enabled.
 
 Closing the window leaves the connection working. Remove a route from its target row, or use Sens0R’s undo for an edit in this scene.
-
-## Which source belongs where?
-
-| Goal | Use | What changes |
-| --- | --- | --- |
-| Follow one part of the simulation | **Sens0R → Signals** | Choose Crest, Impact, Spray, Rain, Lightning, Wind, Fire, Pattern, Branching or Pigment. Each offers a level and a trigger. |
-| Duck the roar or raise the echo when a color appears | **Sens0R → [Synesthesia](SYNESTHESIA.md)** | Tap a region in the picture and follow Light, Chroma, Warmth, Change or Hue. The same sources can key Glue in the mixer. |
-| Blend the current, fall and pool | **Sens0R → Water pickup** | Change the weights of the continuous water signals and their reflections. See the readings before the blend. |
-| React to objects hitting one area | **Sens0R → Contacts** | Adjust impact sensitivities and pickup radius. The Impact preset also sets shared detector timing, ADSR and depth. |
-| Feed the combined Water signal to existing Input connections | **Connect Water** in Sens0R | Replace the current shared source. If a device or tab is active the replacement names it and shows how many shared connections change. |
-| Follow a song, microphone or mixer | **Input** | Choose a source, test it, then connect. Incoming EQ and compression are available for external sound. |
-
-Water uses the same four lanes as the main input. It changes their meaning to Combined, Crest, Impact and Spray. Replacing a tab or mic releases its capture. Reconnecting it can require browser permission again. The ten physical signals and five picture signals are independent of that switch.
 
 ## When the trace is flat
 
@@ -53,4 +85,4 @@ The picture checks exercise touch and keyboard selection, hue sampling, signed a
 
 [Input](INPUT.md) · [Mixer](MIXES.md) · [Studio map](../STUDIO-MAP.md)
 
-[Mapping design and research](MAPPING-DESIGN.md)
+[Mapping design and research](MAPPING-DESIGN.md) · [Usability review](SENSOR-UX-REVIEW.md)
