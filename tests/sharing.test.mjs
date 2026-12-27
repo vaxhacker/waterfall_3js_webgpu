@@ -679,6 +679,23 @@ test('older edits of live scenes open without the depth and glow of 1.8', async 
   }
 })
 
+test('older morning edits keep their ring pulse while new links follow the softened preset', async () => {
+  const name = 'The Low Ceiling of Morning', index = presets.findIndex(p => p.name === name)
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  const pulse = s => [s.rings, s.ringShade, s.shapeD, s.phaseD, s.routeRanges.rings[8].min]
+  for (const patch of [{ $mix: 1, bloom: 41 }, { $mix: 1, rings: .6, phaseD: 45 }]) {
+    const scene = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
+    const stop = { ...preset(index), ...readTourPatch(patch, name) }
+    for (const s of [scene, stop])
+      assert.deepEqual(pulse(s), [patch.rings ?? .85, 0, 'Saw', patch.phaseD ?? 0, .72])
+  }
+  const now = preset(index), site = 'https://example.com/'
+  const edited = sceneJSON({ ...now, bloom: 41 }, new CameraRig(), new Simulation(), index)
+  for (const url of [presetURL(index, site), await shareURL(edited, site)])
+    assert.deepEqual(pulse(await open(new URL(url).hash)), pulse(now))
+})
+
 test('Horseshoe Falls clears the banks in the gallery and keeps the old bank and lip in edited links', async () => {
   const name = 'Niagara · Horseshoe Falls', index = presets.findIndex(p => p.name === name)
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))

@@ -732,8 +732,8 @@ fn sampleObjective(film:vec2f)->vec3f{
       let dz=z-sampleZ(uv+vec2f(cos(a),sin(a))*0.002*(f32(i)+1.));
       ao+=smoothstep(0.000007,0.0002,dz)*(1.-smoothstep(0.0003,0.0014,dz));
     }
-    // Ignore occlusion behind opaque plunge foam. Depth here belongs to
-    // the sheet or the bed, while poolFS lights the roller's own surface.
+    // The sheet and bed depth can shade the transmitted light.
+    // poolFS already lights the reflection and opaque plunge foam.
     let tag=textureLoad(hdr,passPixel(uv),0).a;
     // Among redwoods (121) none is drawn: soft leaf edges keep the depth of what
     // lies behind them, and would turn into dark dots. The sky and far land between

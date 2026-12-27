@@ -70,6 +70,7 @@ const { outputFiles } = await build({
       'gpu/landscape',
       'sim/terrain',
       'sim/tours',
+      'sim/shot',
       'sim/next-tour',
       'sim/tour-intro',
       'sim/music-tour',

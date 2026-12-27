@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { m, setup, globalsLength, globalSpan, readGlobal } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
+import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 test('Auto, fixed captures and mirror resizing never reuse a different reflection sample pattern', async () => {
   const { renderer, s, sim, device, output, rig, maps } = setup({
@@ -310,4 +312,88 @@ test('reflection history rejects old stamps, depth jumps and tilted facets', { s
     audit.maps.destroy()
     device.destroy()
   }
+})
+
+test('a low tracking shot keeps the reflected waterfall past the Ultra ray limit', {
+  skip: !process.env.CASCADE_DAWN,
+}, async () => {
+  const { gpu, globals } = nativeGpu()
+  const original = Object.fromEntries(Object.keys(globals).map(key => [key, globalThis[key]]))
+  const { GPUTextureUsage: T, GPUBufferUsage: B, GPUMapMode } = globals
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  const width = 384, height = 240, bytesPerRow = width * 4
+  const errors = []
+  device.addEventListener('uncapturederror', e => errors.push(e.error.message))
+  const cue = m.tours.find(t => t.name === 'A House Without a Roof').cues[1]
+  const s = { ...m.cueSettings(cue, m.preset(0)), quality: 'High', trace: true }
+  const rig = new m.CameraRig(), path = new m.ShotPath(), sim = new m.Simulation()
+  const maps = device.createTexture({ size: [64, 64, 24], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST })
+  device.queue.writeTexture({ texture: maps }, new Uint8Array(64 * 64 * 24 * 4).fill(120), { bytesPerRow: 256, rowsPerImage: 64 }, [64, 64, 24])
+  const output = device.createTexture({ size: [width, height], format: 'rgba8unorm', usage: T.RENDER_ATTACHMENT | T.COPY_SRC })
+  const buffer = device.createBuffer({ size: bytesPerRow * height, usage: B.COPY_DST | B.MAP_READ })
+  let renderer
+  Object.assign(globalThis, globals)
+  try {
+    renderer = new m.Renderer(device, output.format, maps, s)
+    renderer.syncTerrain(s, sim)
+    sim.paused = true
+    const draw = async level => {
+      renderer.rayLevel = level
+      renderer.render(output, rig, sim, s, 0)
+      const cmd = device.createCommandEncoder()
+      cmd.copyTextureToBuffer({ texture: output }, { buffer, bytesPerRow }, [width, height])
+      device.queue.submit([cmd.finish()])
+      await buffer.mapAsync(GPUMapMode.READ)
+      const data = new Uint8Array(buffer.getMappedRange()).slice()
+      buffer.unmap()
+      return data
+    }
+    for (const time of [1, 3.5, 5.5, 6.5, 7, 8.5, 10, 12, 14]) {
+      rig.frame(s)
+      rig.clock = rig.arrival = sim.time = time
+      path.advance(rig, s, cue.shot, 0, time / cue.hold)
+      rig.update(width / height, s.fov, 0, s, sim.terrain, sim)
+      const high = await draw(2), ultra = await draw(3)
+      // Compare the same reflection in High and Ultra. The covered portion
+      // of the white curtain must not turn into a dark bank on a ray miss.
+      // Red separates the bright spray from the green pool underneath.
+      let pixels = 0, missing = 0
+      for (let y = 187; y < height - 1; y++) for (let x = width / 2 - 24; x < width / 2 + 24; x++) {
+        const i = y * bytesPerRow + x * 4
+        if (high[i] < 110) continue
+        pixels++
+        if (high[i] - ultra[i] > 50) missing++
+      }
+      assert.ok(pixels > 500, 'no bright reflection at ' + time)
+      assert.ok(missing < .04 * pixels, missing + ' of ' + pixels + ' lost at ' + time + ' s')
+    }
+    assert.deepEqual(errors, [])
+  } finally {
+    renderer?.destroy()
+    device.destroy()
+    Object.assign(globalThis, original)
+  }
+})
+
+test('only rays leaving the full mirror fade to the world grid, including tiled photos', {
+  skip: !process.env.CASCADE_DAWN,
+}, async () => {
+  const code = await withParts(`
+    struct Frame { sampling:vec4f, photoUV:vec4f }
+    var<private> g:Frame;
+    @group(0) @binding(0) var<storage,read_write> values:array<vec4f>;
+    @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u) {
+      if(id.x!=0u){return;}
+      let side=vec4f(2.,0.,0.,1.);
+      values[0]=vec4f(beyondMirror(vec4f(0.,0.,0.,1.)),beyondMirror(vec4f(0.,-2.08,0.,2.)),
+                      beyondMirror(side),beyondMirror(vec4f(0.,0.,0.,-1.)));
+      // The left half of a tiled exposure sees the right half in its mirror.
+      g.sampling.w=1.;
+      g.photoUV=vec4f(2.,1.,0.,0.);
+      values[1]=vec4f(beyondMirror(side),beyondMirror(2.*side),mirrorUV(vec2f(1.5,.25)));
+    }`, 'pool')
+  const values = await shaderProof(process.env.CASCADE_DAWN, code, 1, 2)
+  assert.equal(values[0], 0)
+  assert.ok(Math.abs(values[1] - .5) < 1e-5)
+  assert.deepEqual([...values.slice(2)], [1, 1, 0, 0, .75, .25])
 })

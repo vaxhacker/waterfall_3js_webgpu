@@ -14,6 +14,15 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     vibrance: 114, leafTransmission: 1.76, reflection: 116, zonePoolSaturation: 0,
     frameX: -.21, frameY: 2.05,
   },
+  // Edits made before the gentler ring pulse used the falling saw on D.
+  'The Low Ceiling of Morning': {
+    rings: 0.85, ringShade: 0, shapeD: 'Saw', phaseD: 0,
+    routeRanges: {
+      audioSynthTone: { 1: { min: 1900, max: 4600, curve: 1, scale: 1 } },
+      audioChoir: { 1: { min: 14, max: 34, curve: 1, scale: 1 } },
+      rings: { 8: { min: 0.72, max: 1, curve: 2, scale: 1 } },
+    },
+  },
   // Before 1.11, edited links, A/B slots and tour stops omitted these values.
   'Bonus Lagoon': { sun: 8 },
   'Executive Aquarium': { impactMist: 22, fillY: 2 },

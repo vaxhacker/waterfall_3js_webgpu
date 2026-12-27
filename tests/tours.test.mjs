@@ -26,6 +26,7 @@ const { outputFiles } = await build({
       export { preset, presets } from './src/sim/settings'
       export { category } from './src/sim/gallery'
       export { tourFlashes } from './src/sim/flashes'
+      export { modulate } from './src/sim/modulation'
       export { lanes, laneSettings, euclideanHit } from './src/sim/rhythm'
       export { saverScenes } from './src/sim/saver'
     `,
@@ -49,7 +50,7 @@ const {
   atTime, tourTiming, trimHold, splitJoin,
   tourShelf,
   saveTour, cueView, compactTour, sameTour,
-  preset, presets, presetIndex, formerScene, category, tourFlashes,
+  preset, presets, modulate, presetIndex, formerScene, category, tourFlashes,
   lanes,
   laneSettings,
   euclideanHit,
@@ -177,6 +178,24 @@ test('Last Call at the Pier stays on the waterfront and lands every cut on a bar
     const release = cue.mode === 'Cut' ? cue.cutRelease ?? 0 : 0
     assert.equal(cueSettings(cue, preset(0)).tempo, 128)
     assert.ok(Math.abs((end - release) / bar - Math.round(end / bar)) < 1e-8)
+  }
+})
+
+test('The Low Ceiling of Morning keeps its rings visible across downbeats on each visit', () => {
+  const tour = tours.find(t => t.name === 'A House Without a Roof')
+  const morning = tour.cues.filter(c => c.scene === 'The Low Ceiling of Morning')
+  assert.equal(morning.length, 3)
+  for (const cue of morning) {
+    const settings = cueSettings(cue, preset(0))
+    const bar = 240 / settings.audioTempo
+    let previous = modulate(settings, 0).rings
+    for (let i = 1; i <= 2 * bar * 60; i++) {
+      const rings = modulate(settings, i / 60).rings
+      assert.ok(rings >= .9)
+      assert.ok(Math.abs(rings - previous) < .005, 'ring opacity jumped at ' + i / 60)
+      previous = rings
+    }
+    assert.ok(modulate(settings, bar).rings > modulate(settings, bar / 2).rings)
   }
 })
 
