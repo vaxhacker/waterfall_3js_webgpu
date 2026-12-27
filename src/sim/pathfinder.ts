@@ -115,13 +115,19 @@ export class Flight {
       if (m.bank) p.roll = steer(p.roll, p.roll + m.bank * gain, -.8, .8)
       if (m.zoom) p.fov = steer(p.fov, p.fov * Math.exp(-m.zoom * gain), 4, 145)
       const x = Math.sin(p.yaw), z = Math.cos(p.yaw)
-      if (m.drive || m.strafe) {
+      // A dive may begin below the usual clearance. Keep that allowance
+      // only while it is needed. Never gain a new deficit flying uphill.
+      const movingAcross = m.drive || m.strafe
+      const clearance = () => Math.max(.15, (terrain?.at(p.x, p.z) ?? 0) + .35)
+      const deficit = movingAcross ? Math.max(0, clearance() - p.y) : 0
+      if (movingAcross) {
         p.x = steer(p.x, p.x + (z * m.strafe - x * m.drive) * step, -25, 25)
         p.z = steer(p.z, p.z - (x * m.strafe + z * m.drive) * step, -25, 25)
       }
-      if (m.lift || m.drive || m.strafe) {
-        const floor = Math.max(.15, (terrain?.at(p.x, p.z) ?? 0) + .35)
+      if (m.lift || movingAcross) {
+        const floor = clearance()
         p.y = steer(p.y, p.y + m.lift * step, floor, 27)
+        if (movingAcross) p.y = Math.max(p.y, floor - deficit)
       }
     }
     if (this.take && dt > 0) {
