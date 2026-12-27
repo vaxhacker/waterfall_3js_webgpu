@@ -27,9 +27,14 @@ function pictureTube() {
         v = (y / h) * 2 - 1
       // A squircle clips the corners. The shader bows this grid, preserving
       // the bezel edge and the normal as the Faceplate curve control moves.
+      // The sixth power keeps the center lines fixed. At a corner both coordinates
+      // shrink by 7.9%, yet the full 22 × 16 mesh keeps about 97.7% of its
+      // rectangular area before the glass bows.
       const cut = 0.079 * Math.pow(u * v, 6)
       points.push(0.428 * u * (1 - cut), 0.44 + 0.308 * v * (1 - cut), 0.356)
       normals.push(0, 0, 1)
+      // Rows have w + 1 vertices. One row back is i − w − 1 and the diagonal is i
+      // − w − 2. The 391 vertices form 704 triangles.
       const i = y * (w + 1) + x
       if (x * y) indices.push(i - w - 2, i - w - 1, i, i, i - 1, i - w - 2)
     }

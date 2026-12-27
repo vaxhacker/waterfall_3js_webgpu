@@ -1,3 +1,6 @@
+// The vertex indices give UVs (0,0), (2,0), (0,2). The diagonal u + v = 2 just
+// touches the far corner of the unit square, covering every pixel with one
+// triangle. The negative Y scale puts v = 0 at the top.
 /** Draw a texture that already exists in the main renderer. Instrument
  * monitors own no frame clock and never map image data back to the CPU. */
 const pass = `
@@ -29,6 +32,9 @@ function connect(device: GPUDevice, canvas: HTMLCanvasElement, label: string, fr
     vertex: {module, entryPoint:'vertex'},
     fragment: {module, entryPoint:'fragment',targets:[{format}]},
   })
+  // The first texel center is at u = 0.5 / width. A half-texel shift between
+  // values 60 and 66 yields 63. At the texture boundary the sampler repeats the
+  // edge texel.
   const sampler = device.createSampler({magFilter:'linear', minFilter:'linear'})
   context.configure({ device, format, alphaMode: clear ? 'premultiplied' : 'opaque', ...(hdr ? {toneMapping: {mode:'extended' as const}} : {}) })
   const crop = bytes ? device.createBuffer({
