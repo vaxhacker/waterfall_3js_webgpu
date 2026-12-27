@@ -19,6 +19,6 @@ input {
   font: 600 14px/1.2 var(--book-sans, system-ui);
   font-variant-numeric: tabular-nums;
 }
-input:focus { border-color: var(--book-accent, #00675f); box-shadow: 0 0 0 1px var(--book-accent, #00675f); }
+input:focus { background: color-mix(in srgb, var(--book-accent, #00675f) 24%, var(--book-paper, white)); }
 input:invalid { border-color: #993a18; background: #fff4e7; }
 span:last-child { color: var(--book-muted, #526768); font-size: 12px; }
