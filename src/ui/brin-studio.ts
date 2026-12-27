@@ -70,7 +70,7 @@ export class BrinStudio extends InstrumentPanel {
       if (e.type !== 'pointerdown' || e.button !== 0) return
       e.preventDefault()
       e.stopPropagation()
-      target.setPointerCapture(e.pointerId)
+      this.gestures.capture(e, () => { this.drag = undefined; target.classList.remove('dragging'); this.indicate(target) })
       const mix = this.own[`audioBrin${part}`]
       const cycle = this.own[`audioBrin${part}Cycle`]
       this.drag = { id: e.pointerId, part, rect, origin: { x: e.clientX, y: e.clientY, mix, cycle } }

@@ -4,6 +4,7 @@ import { hasPatternRoute, macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { VoiceReading } from '../sim/voice'
+import { SceneGesture } from './scene-gesture'
 import { SettingsPanel, emit } from './fields'
 import { displayValue } from './parameter-help'
 import './preset-picker'
@@ -21,6 +22,7 @@ const mapped = (s: Settings, key: Parameter) => !!s.routes[key] || hasPatternRou
  * cannot open an AudioContext or override the listener's mute switch. */
 export abstract class InstrumentPanel extends SettingsPanel {
   static override properties:PropertyDeclarations={
+    scene:{attribute:false},
     base:{attribute:false},
     running:{type:Boolean},
     readVoice:{attribute:false},
@@ -28,6 +30,8 @@ export abstract class InstrumentPanel extends SettingsPanel {
   }
   /** The scene's own values. `settings` is what they are right now, with LFOs on top. */
   declare base?: Settings
+  declare scene?: object | undefined
+  protected readonly gestures = new SceneGesture(this)
   declare running:boolean
   declare readVoice?:()=>VoiceReading|undefined
   declare beatClock?:()=>number

@@ -124,7 +124,7 @@ export class BellsStudio extends InstrumentPanel {
       : Math.abs(event.clientX - rail.left - rail.width / 2) <= rail.width / 2
     const offset = overRail && Math.abs(delta) <= (width ? 9 : 11) ? delta : 0
     input.focus({ preventScroll: true })
-    input.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => this.finish(false))
     this.drag = { id: event.pointerId, key, input, rail, initial, offset }
     window.addEventListener('blur', this.cancel)
     this.move(event)

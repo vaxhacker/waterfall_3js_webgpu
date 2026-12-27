@@ -129,7 +129,7 @@ export class ChantStudio extends InstrumentPanel {
     if (this.drag || event.button !== 0 || !event.isPrimary) return
     const pad = event.currentTarget as HTMLElement
     pad.focus({ preventScroll: true })
-    pad.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => this.release())
     this.drag = {
       id: event.pointerId, startY: event.clientY,
       mouth: this.own.audioChantMouth, register: this.own.audioChantRegister,

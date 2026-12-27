@@ -168,6 +168,10 @@ async function checkFaderCut(app, page) {
     ['fire', 'audioFlame', 40],
     ['falls', 'audioRoar', 40],
     ['rainmaker', 'audioRainmakerTilt', -10],
+    ['bells', 'audioBells', 31],
+    ['choir', 'audioVowel', 20],
+    ['metal', 'audioMetalDepth', 100],
+    ['tekher', 'audioTekherA', 3],
   ]) {
     await app.evaluate(async (el, { id, key, start }) => {
       el.lab.settings = { ...el.lab.settings, [key]: start }
@@ -186,7 +190,7 @@ async function checkFaderCut(app, page) {
       const next = await app.evaluate((el, key) => ({ index: el.index, value: el.lab.settings[key] }), key)
       assert.notEqual(next.index, before)
       assert.notEqual(next.value, start)
-      await page.mouse.move(x + width * .7, y + height * .2, { steps: 3 })
+      await page.mouse.move(x + width * .92, y + height * .2, { steps: 3 })
       await settle(app)
       const read = () => app.evaluate((el, key) => el.lab.settings[key], key)
       assert.equal(await read(), next.value, `the old drag leaves ${key} alone`)
@@ -209,7 +213,7 @@ async function checkFaderCut(app, page) {
       assert.notEqual(await read(), next.value, `${key} takes a new edit`)
       // A new keyboard edit can run before deferred pointer cleanup. Replay
       // a cancelled drag and its first key together so timer order cannot hide it.
-      if (id !== 'rainmaker') {
+      if (id === 'fire' || id === 'falls') {
         const expected = await input.evaluate(el => {
           const point = type => el.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 7 }))
           const press = (type, key) => el.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }))
@@ -228,6 +232,40 @@ async function checkFaderCut(app, page) {
         await settle(app)
         assert.equal(await read(), expected, `${key} accepts the first key immediately after release`)
       }
+    } finally {
+      await page.mouse.up()
+      await app.evaluate((el, id) => el.toggleStudio(id), id)
+    }
+  }
+}
+
+/** The panel and the pointer can survive a cut even when both scenes use the same values. */
+async function checkPadCut(app, page) {
+  for (const [id, selector] of [
+    ['city', '.street'], ['brin', '.cover'], ['carrier', '.strip[aria-label="Pitch ribbon"]'],
+    ['chant', '.pad'], ['spirit', '[aria-label="Swell contour"]'], ['drone', '.sky'],
+  ]) {
+    await app.evaluate((el, id) => el.openInstrument(id), id)
+    const pad = app.locator(`studio-window#${id} ${selector}`).first()
+    try {
+      await pad.scrollIntoViewIfNeeded()
+      const { x, y, width, height } = await pad.boundingBox()
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await pad.evaluate(el => el.addEventListener('pointerdown', e => {
+        el.testPointer = e.pointerId
+      }, { once: true }))
+      await page.mouse.down()
+      const captured = () => pad.evaluate(el => el.hasPointerCapture(el.testPointer))
+      assert.equal(await captured(), true, id)
+      await app.evaluate(el => el.stepScene(1))
+      await settle(app)
+      assert.equal(await captured(), false, id)
+      const read = () => app.evaluate(el => JSON.stringify(el.lab.settings))
+      const next = await read()
+      await page.mouse.move(x + width * .9, y + height * .2)
+      await page.mouse.up()
+      await settle(app)
+      assert.ok(await read() === next, id + ' left the next scene alone')
     } finally {
       await page.mouse.up()
       await app.evaluate((el, id) => el.toggleStudio(id), id)
@@ -319,6 +357,7 @@ export async function checkHandoffs(app, page) {
     await checkInterruptedTyping(app, page)
     await checkFaderCut(app, page)
     await checkNoteCut(app, page)
+    await checkPadCut(app, page)
   } finally {
     await app.evaluate(el => window.removeEventListener('keydown', el.key))
   }

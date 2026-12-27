@@ -18,7 +18,7 @@ const patchCord = html`<svg class="cord" viewBox="0 0 26 200" preserveAspectRati
 
 export class TekherStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  private readonly held = new HeldSettings(this)
+  private readonly held = new HeldSettings(this, this.gestures)
 
   constructor() {
     super()

@@ -102,7 +102,7 @@ export class MetalStudio extends InstrumentPanel {
     e.preventDefault()
     const target = e.currentTarget as HTMLInputElement
     target.focus({ preventScroll: true })
-    target.setPointerCapture(e.pointerId)
+    this.gestures.capture(e, () => this.release())
     const start = this.authored.audioMetalDepth
     const { height, bottom, right } = target.getBoundingClientRect()
     this.grip = { id: e.pointerId, target, start, value: start, y: e.clientY, travel: height }
