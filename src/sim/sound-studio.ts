@@ -448,11 +448,10 @@ export function createStudio(
         instruments.pulse(pulseDesign(p.step, p.swing), p.step, p.swung, p.seconds)
       }
     }
-    timeline.schedule(clock, horizon, tick, s.audioSwing, ({ step, time, seconds, swing, swung }) => {
-      // The straight pulse can be past while a swung attack is still due.
-      if (time >= clock) parts.run('Grains', () => grains.pulse(s, step, time, seconds))
-      pulse(step, swung, seconds, swing)
-    })
+    timeline.schedule(clock, horizon, tick, s.audioSwing,
+      ({ step, seconds, swing, swung }) => pulse(step, swung, seconds, swing),
+      ({ step, time, seconds }) => parts.run('Grains', () => grains.pulse(s, step, time, seconds, clock)),
+    )
     parts.run('Infinity', infinity.schedule)
     nextDrop = Math.max(nextDrop, now)
     if (s.audioDrops) parts.run('Drops', () => {

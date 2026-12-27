@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'audio-design', 'pulse-clock', 'grain-kernel', 'grain-player', 'grain-score', 'grain-studies', 'sound', 'settings',
-      'note-output', 'audio-nodes', 'wildlife', 'soundscape',
+      'note-output', 'audio-nodes', 'wildlife', 'soundscape', 'macro-dials',
       'scene-signals', 'sidechain-presets', 'modulation', 'equations', 'crossfader', 'config', 'share', 'camera', 'dynamics',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
@@ -180,6 +180,20 @@ test('a late odd sixteenth can still play its swung part after the grain onset',
   assert.equal(clock.stepAt(0.42), 3)
 })
 
+test('late straight rolls keep future subdivisions whether the swung beat has elapsed or not', () => {
+  for (const swing of [0, 50]) {
+    const clock = new m.PulseClock()
+    const straight = [], swung = []
+    clock.resume(0.008)
+    for (const now of [0, 0.432, 0.472]) {
+      clock.schedule(now, now + 0.22, 0.375, swing,
+        p => swung.push(p.step), p => straight.push(p.step))
+    }
+    assert.deepEqual(straight, [0, 1])
+    assert.deepEqual(swung, swing ? [0, 1] : [0])
+  }
+})
+
 test('tempo and swing edits respect the end of a scheduled slide or roll', () => {
   const clock = new m.PulseClock()
   const hits = []
@@ -256,6 +270,46 @@ test('sixteenth bursts and visual routes agree on every onset, roll, pitch and r
   assert.equal(m.sensorLabel(14), 'Rain trigger')
   assert.equal(m.scoreSource(14), undefined)
   assert.equal(m.scoreSource(24), undefined)
+})
+
+test('grain links read the selected figure after automation in either mapping order', () => {
+  const links = { mist: 16, spray: 16 }
+  const input = { audioGrainFigure: 16 }
+  for (const routes of [{ ...links, ...input }, { ...input, ...links }]) {
+    const s = { ...m.defaults, audioTempo: 120, audioGrainSize: 20, audioGrainStride: 1, audioGrainFigure: 0,
+      routes, mist: 0, spray: 0, chainLanes: { mist: 22, spray: 23 },
+      routeAmounts: { mist: { 16: 0.5 }, spray: { 16: 0.5 }, audioGrainFigure: { 16: 0.2 } } }
+    for (const tick of [1.08, 2.08]) {
+      const out = m.modulate(s, 0, { value: 1, readTick: () => tick })
+      assert.equal(out.audioGrainFigure, 1)
+      assert.equal(out.mist, tick < 2 ? 0 : 100)
+      assert.equal(out.spray, 0)
+      assert.equal(s.audioGrainFigure, 0)
+    }
+  }
+})
+
+test('a grain link through a macro follows the same rests as a direct link', () => {
+  const macroMap = m.macroKeys.map((key, i) => ({ label: key,
+    targets: i ? [] : [{ key: 'mist', at: 0, low: 0, high: 100, home: 0, curve: 1 }] }))
+  const s = m.validateSettings({
+    ...m.defaults, audioTempo: 120, audioGrainSize: 20, audioGrainStride: 1, audioGrainFigure: 0,
+    macro1: 0, macroMap, mist: 0, spray: 0, chainLanes: { macro1: 22, spray: 22 },
+    routes: { macro1: 16, spray: 16, audioGrainFigure: 16 },
+    routeAmounts: { macro1: { 16: 1 }, spray: { 16: 0.5 }, audioGrainFigure: { 16: 0.2 } },
+  })
+  for (const tick of [1.08, 2.08]) {
+    const out = m.modulate(s, tick / 8, 1)
+    assert.equal(out.mist, tick < 2 ? 0 : 100)
+    assert.equal(out.spray, out.mist)
+  }
+})
+
+test('a mood moves the tuned cloud without refolding the root at the octave threshold', () => {
+  for (const [root, shift] of [[110, 2], [130, -4]]) {
+    const moved = root * 2 ** (shift / 12)
+    near(m.grainPitch(moved, 1, 0.2, root), m.grainPitch(root, 1, 0.2) * moved / root)
+  }
 })
 
 test('short live histories trim the burst envelope, including the sounding Live math readings', () => {
@@ -368,6 +422,16 @@ test('asymmetric windows trim to the selected history and the tuned filter passe
   const energy = (hz) => rms(render(rate, 1.5, [{ hz }], (i) => Math.sin(i * 2 * Math.PI * 660 / rate)).left)
   near(energy(660), energy(0), 0.002)
   assert.ok(energy(660) > 20 * energy(330))
+})
+
+test('a forward grain trimmed to an exact fractional pitch stays inside a new freeze', () => {
+  // 2,240 steps barely exceed the 4,799 frames between the two endpoints.
+  const rate = 48000, speed = 4799 / 2240
+  const note = { frame: 8192, length: 4800, speed, position: 0.5, hz: 440 * speed }
+  const wave = i => Math.sin(2 * Math.PI * 440 * i / rate)
+  const { left, right } = render(rate, 0.3, [note], wave, () => true, 100)
+  assert.ok(left.every(Number.isFinite) && right.every(Number.isFinite))
+  assert.ok(peak(left) > 0.5 && peak(right) > 0.5)
 })
 
 test('a reversed grain that ends on the first sample of the ring never reads past its end', () => {
