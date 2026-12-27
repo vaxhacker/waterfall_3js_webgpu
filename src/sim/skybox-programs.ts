@@ -67,7 +67,7 @@ export function skyboxEntry(key: string, s: Settings): Entry | undefined {
       if (!s.codeDensity) return { focus: 'codeDensity', hint: 'Raise Density to see the glyphs.' }
     }
   }
-  if (key.startsWith('sunB') || key.startsWith('sunC')) {
+  if (Object.hasOwn(suns.controls, key)) {
     const second = key.startsWith('sunB')
     const power = second ? 'sunBPower' : 'sunCPower'
     if (key !== power && !s[power]) return { focus: power, hint: second ? 'Raise Second sun.' : 'Raise Third sun.' }
