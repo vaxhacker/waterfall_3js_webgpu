@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['settings', 'config', 'sequencer', 'acid-patterns', 'modulation',
+    contents: ['settings', 'config', 'sequencer', 'bass-waves', 'acid-patterns', 'modulation',
       'percussion', 'audio-nodes', 'audio-playback', 'pulse-clock', 'note-output']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
@@ -122,6 +122,44 @@ test('Tiny Acid appends four programs without replacing a classic score or start
     assert.deepEqual(m.validateSettings(restored), restored)
     assert.deepEqual(read(restored), m.synthReader()(source))
   }
+})
+
+test('bass wave is saved separately from the notes and absent on old links', () => {
+  const read = m.synthReader()
+  const legacy = m.restorePatch(0, { audioSynthPattern: 21 }, () => Error('invalid old patch'))
+  assert.equal(legacy.audioSynthWave, 0)
+  assert.ok(m.assignable('audioSynthWave'))
+  const phrase = read(legacy)
+  for (let i = 0; i < 6; i++) {
+    const patch = m.presetPatch(0, { ...legacy, audioSynthWave: i })
+    const restored = m.restorePatch(0, patch, () => Error('invalid wave patch'))
+    assert.equal(restored.audioSynthWave, i)
+    assert.equal(read(restored), phrase)
+  }
+})
+
+test('the card builds each periodic wave once per context and leaves internal oscillators alone', () => {
+  const context = () => ({ createPeriodicWave: (real, sine) => ({ real, sine }) })
+  const carrier = { context: context(), setPeriodicWave(wave) { this.wave = wave } }
+  m.setBassWave(carrier, 0)
+  assert.equal(carrier.type, 'sawtooth')
+  m.setBassWave(carrier, 0, true)
+  assert.equal(carrier.type, 'triangle')
+  m.setBassWave(carrier, 1)
+  assert.equal(carrier.type, 'square')
+  assert.equal(carrier.wave, undefined)
+  m.setBassWave(carrier, 1.9)
+  const first = carrier.wave
+  assert.equal(first.sine[0], 0)
+  assert.ok(first.real.every(x => x === 0))
+  assert.ok(Math.abs(Math.hypot(...first.sine) - 0.78) < 1e-6)
+  m.setBassWave(carrier, 3)
+  assert.notEqual(carrier.wave, first)
+  m.setBassWave(carrier, 2)
+  assert.equal(carrier.wave, first)
+  carrier.context = context()
+  m.setBassWave(carrier, 2)
+  assert.notEqual(carrier.wave, first)
 })
 
 test('every variation has an anchored root, the requested counts and legal ties even at maximum rests', () => {

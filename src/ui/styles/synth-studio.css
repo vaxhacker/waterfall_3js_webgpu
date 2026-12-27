@@ -280,9 +280,113 @@ flow-slider::part(knob)::after {
   background: radial-gradient(circle, #ffffed 15%, #ff823f 40%, #ff3315 72%);
   box-shadow: 0 0 5px #ff661a, 0 0 10px #ff1a04;
 }
+.wave {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+.wave-dial {
+  position: relative;
+  width: 172px;
+  height: 108px;
+  user-select: none;
+}
+.wave-dial button, .wave-knob {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+}
+.wave-dial button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  border: none;
+  box-shadow: none;
+  width: 44px;
+  height: 30px;
+  font: 800 11px/1.2 system-ui, sans-serif;
+  transform: translate(-50%, -50%) translate(calc(64px * sin(var(--turn))), calc(-50px * cos(var(--turn))));
+}
+.wave-dial button span { padding: 3px 4px; border-radius: 3px; }
+.wave-dial button[aria-pressed=true] span {
+  background: var(--ink);
+  color: #ffda72;
+}
+.wave-dial button:hover span { text-decoration: underline; }
+.wave-dial strong {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  text-align: center;
+  font: 800 10px/1.2 system-ui, sans-serif;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.wave-knob {
+  width: 61px;
+  height: 61px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(#141414 0 2deg, #505053 3deg 4deg);
+  box-shadow: 0 1px 0 1px #141414, 0 3px 4px #0008;
+}
+.wave-knob::before, .wave-knob::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+}
+.wave-knob::before {
+  background: linear-gradient(145deg,#565758,#28292b 45%,#161718 95%);
+  box-shadow: 0 1px 3px #000b, inset 0 1px 1px #fff6;
+}
+.wave-knob::after {
+  background: linear-gradient(#fff2d8,#fff2d8) top center / 4px 19px no-repeat;
+  transform: rotate(var(--turn));
+}
+.wave-knob input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.wave-knob:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; }
+.wave-source {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: #202326;
+  color: #fff9e9;
+  width: 100%;
+  border-radius: 3px;
+  padding: 4px 2px;
+  font: 600 11px/1.2 system-ui, sans-serif;
+  box-shadow: inset 0 1px 3px #000b, 0 1px #fff7;
+}
+.wave-source b { color: var(--bass); padding-left: 5px; border-left: 1px solid #fff5; }
+.wave-source::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #625f56;
+  box-shadow: inset 0 1px 2px #0009;
+}
+.wave-source[data-card]::before {
+  background: radial-gradient(circle at 38% 27%, #fff, #aaffdd 42%, #39bf8b);
+  box-shadow: 0 0 6px #64fbc4ac;
+}
 .variation {
-  gap: 15px;
-  grid-template-columns: minmax(199px,26%) minmax(0,1fr);
+  gap: 12px;
+  grid-template-columns: 172px minmax(185px,22%) minmax(0,1fr);
 }
 .phrase { padding-inline: 5px; }
 .device-choice { gap: 7px; }
@@ -293,7 +397,7 @@ flow-slider::part(knob)::after {
   box-shadow: inset 0 1px 3px #0002;
   border: 1px solid var(--ink);
 }
-.device-choice parameter-routes {
+.device-choice parameter-routes, .wave parameter-routes {
   --aqua: #95f8fc;
   --desk-mid: #d3d2d0;
   background: var(--ink);
@@ -352,6 +456,10 @@ flow-slider[mapping] {
   .tuning flow-slider + flow-slider { margin-top: 0; }
   .variation { gap: 12px; }
 }
+@container (width < 825px) {
+  .variation { grid-template-columns: 172px minmax(0, 1fr); }
+  .generator { grid-column: 1 / -1; }
+}
 @container (width < 721px) {
   .legend { gap: 3px 9px; }
   .legend .root { display: none; }
@@ -367,7 +475,6 @@ flow-slider[mapping] {
   header { grid-template-columns: auto 1fr; gap: 7px; }
   .status { justify-self: end; }
   .program { grid-column: 1 / -1; }
-  .variation { grid-template-columns: minmax(0, 1fr); }
   .voice { grid-row: 2; --knob: 56px; grid-template-columns: 106px minmax(0, 1fr) 106px; }
   .bank { --knob: 45px; }
   .legend { font-size: 11px; }
@@ -407,6 +514,17 @@ flow-slider[mapping] {
   .device-choice select { flex-basis: 142px; }
   .tuning { grid-template-columns: minmax(0, 1fr); }
   .faders { gap: 4px 12px; }
+}
+@container (width < 510px) {
+  .variation { grid-template-columns: minmax(0, 1fr); }
+  .wave { grid-template-columns: 172px minmax(0,1fr); align-items: center; }
+  .wave-dial { grid-row: span 2; }
+  .wave-source { flex-wrap: wrap; align-self: end; max-width: 180px; }
+  .wave parameter-routes { align-self: start; }
+}
+@container (width < 359px) {
+  .wave { grid-template-columns: minmax(0, 1fr); }
+  .wave-source { max-width: 172px; }
 }
 @container (width < 381px) {
   .faders { grid-template-columns: minmax(0, 1fr); }
