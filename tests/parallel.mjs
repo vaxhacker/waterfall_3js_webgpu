@@ -13,9 +13,8 @@ import { cpuPlan, gpuLanes, nativePlan, runJobs, testPlan } from './test-plan.mj
 
 requireTestSlot()
 
-const totals = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
 const running = new Set()
-let results = 0, interrupted = false
+let interrupted = false
 
 // A signal sent to the scheduler alone is not forwarded by Node. Keep
 // the reservation until every running child has closed, in either mode.
@@ -43,12 +42,19 @@ function supervise() {
   process.on('exit', () => terminateWorkers('SIGTERM'))
 }
 
-const failures = () => totals.fail + totals.cancelled
+/** A report per entry keeps the original Studio, World and Simulation
+ * inventories separate, even when jobs finish in a different order. */
+function newReport() {
+  return {
+    totals: { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 },
+    results: 0, pending: [], started: undefined, ended: undefined,
+  }
+}
 
-/** Print the results of one process as part of the whole report. */
-function report({ files, pattern }, output, code, signal) {
+function report(group, { files, pattern }, output, code, signal) {
+  const { totals } = group
   const counts = workerReport(output, pattern, line => {
-    console.log(line.replace(/^((?:not )?ok) \d+/, (_, result) => result + ' ' + ++results))
+    console.log(line.replace(/^((?:not )?ok) \d+/, (_, result) => result + ' ' + ++group.results))
   })
   if (counts) for (const [name, count] of Object.entries(counts)) totals[name] += count
   const problem =
@@ -58,7 +64,7 @@ function report({ files, pattern }, output, code, signal) {
   if (!problem) return
   totals.tests++
   totals.fail++
-  console.log(`not ok ${++results} - ${files.join(', ')} ${problem}`)
+  console.log(`not ok ${++group.results} - ${files.join(', ')} ${problem}`)
 }
 
 function entryScript(files, shared = files.length > 1) {
@@ -86,7 +92,7 @@ async function runJob(job) {
   running.delete(child)
   if (interrupted) return
   console.log(`# Worker ${child.pid} finished in ${Math.round(performance.now() - start)} ms`)
-  report(job, output, code, signal)
+  return [job, output, code, signal]
 }
 
 async function runEntry(entry) {
@@ -95,17 +101,40 @@ async function runEntry(entry) {
   const budget = limitTestCores()
   const processes = native ? gpuLanes() : budget
   const rest = process.argv.slice(3)
-  const { together, alone } = native ? nativePlan(rest)
+  const plan = native ? nativePlan(rest)
     : entry === '--cpu' ? await cpuPlan(rest, processes) : await testPlan(entry, processes)
+  const owners = new Map()
+  const reports = (plan.groups ?? [plan]).map(({ together, alone }) => {
+    const group = newReport()
+    for (const job of [...together, ...alone]) owners.set(job, group)
+    return group
+  })
+  const run = async job => {
+    if (interrupted) return
+    const group = owners.get(job)
+    group.started ??= performance.now()
+    const result = await runJob(job)
+    if (interrupted) return
+    group.ended = performance.now()
+    // The first report can stream. Keep later output in its own group
+    // until its turn. Progress and failure previews always stream live.
+    if (group === reports[0]) report(group, ...result)
+    else group.pending.push(result)
+  }
   console.log('TAP version 13')
-  await runJobs(together, processes, runJob)
+  await runJobs(plan.together, processes, run)
   if (interrupted) return
-  await runJobs(alone, 1, runJob)
+  await runJobs(plan.alone, 1, run)
   if (interrupted) return
-  console.log(`1..${results}`)
-  for (const [name, count] of Object.entries(totals)) console.log(`# ${name} ${count}`)
-  console.log(`# duration_ms ${performance.now() - start}`)
-  process.exitCode = failures() ? 1 : 0
+  for (const group of reports) {
+    if (group !== reports[0]) console.log('TAP version 13')
+    for (const result of group.pending) report(group, ...result)
+    console.log(`1..${group.results}`)
+    for (const [name, count] of Object.entries(group.totals)) console.log(`# ${name} ${count}`)
+    console.log(`# duration_ms ${group.ended - group.started}`)
+  }
+  if (reports.length > 1) console.log(`# CPU wall_ms ${performance.now() - start}`)
+  process.exitCode = reports.some(({ totals }) => totals.fail || totals.cancelled) ? 1 : 0
 }
 
 // Native and browser environments own their devices. Preserve the

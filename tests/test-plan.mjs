@@ -164,5 +164,5 @@ export async function cpuPlan(entries, processes) {
   // workers never sit idle waiting for the whole group to become free.
   const gallery = job => job.files[0].endsWith('/redwood-view.test.mjs')
   together.sort((a, b) => Number(gallery(b)) - Number(gallery(a)) || weight(b) - weight(a))
-  return { together, alone: plans.flatMap(plan => plan.alone) }
+  return { together, alone: plans.flatMap(plan => plan.alone), groups: plans }
 }

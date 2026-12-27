@@ -260,6 +260,8 @@ test('a single CPU pool retains all file groups, name filters and isolated timin
   for (const count of [1, 2, 4, 8]) {
     const old = await Promise.all(entries.map(entry => testPlan(entry, count)))
     const plan = await cpuPlan(entries, count)
+    assert.deepEqual(plan.groups, old)
+    assert.deepEqual(new Set(plan.groups.flatMap(group => [...group.together, ...group.alone])), new Set([...plan.together, ...plan.alone]))
     const signature = jobs => jobs.map(job => JSON.stringify(job)).sort()
     assert.deepEqual(signature(plan.together), signature(old.flatMap(part => part.together)))
     assert.deepEqual(plan.alone, old.flatMap(part => part.alone))
@@ -340,13 +342,20 @@ test('a failed CPU group still reports the other groups and leaves timing checks
   assert.match(run.stdout, /^# Worker \d+ .*not ok 1 - first assertion/m)
   assert.match(run.stdout, /^# Worker \d+ .*location: .*first\.test\.mjs:\d+/m)
   assert.match(run.stdout, /^# Worker \d+ .*failureType: .*testCodeFailure/m)
-  assert.match(run.stdout, /^not ok \d+ - first assertion/m)
-  assert.match(run.stdout, /^ok \d+ - second assertion/m)
-  assert.match(run.stdout, /^ok 3 - isolated assertion/m)
-  assert.match(run.stdout, /^# tests 3$/m)
-  assert.match(run.stdout, /^# pass 2$/m)
-  assert.match(run.stdout, /^# fail 1$/m)
-  assert.match(run.stdout, /^# skipped 0$/m)
+  const groups = run.stdout.split('TAP version 13').slice(1)
+  assert.equal(groups.length, 3, run.stdout)
+  assert.match(groups[0], /^not ok 1 - first assertion$/m)
+  assert.match(groups[1], /^ok 1 - second assertion$/m)
+  assert.match(groups[2], /^ok 1 - isolated assertion$/m)
+  for (const [i, group] of groups.entries()) {
+    assert.match(group, /^1\.\.1$/m)
+    assert.match(group, /^# tests 1$/m)
+    assert.match(group, i ? /^# pass 1$/m : /^# pass 0$/m)
+    assert.match(group, i ? /^# fail 0$/m : /^# fail 1$/m)
+    assert.match(group, /^# skipped 0$/m)
+    assert.match(group, /^# duration_ms [\d.]+$/m)
+  }
+  assert.match(run.stdout, /^# CPU wall_ms [\d.]+$/m)
 })
 
 test('shared workers finish asynchronous module imports before tests can install a partial document', async t => {
