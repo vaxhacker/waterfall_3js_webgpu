@@ -385,20 +385,24 @@ async function checkOwnership(page) {
 
   // The stable capture host replaces selected text partway through a drag.
   // Folding the retained window must release its tracking callback too.
-  for (const reason of ['fold', 'scene']) {
-    await button.click()
-    const input = az.locator('input')
+  for (const reason of ['fold', 'azimuth', 'altitude']) {
+    const reading = reason === 'altitude' ? o.host.locator('[data-reading="altitude"]') : az
+    await reading.locator('button').click()
+    const input = reading.locator('input')
     await input.waitFor()
     const q = await center(input)
     await page.mouse.move(q.x, q.y)
     await page.mouse.down()
     try {
       await page.mouse.move(q.x + 32, q.y)
-      assert.deepEqual(await o.held(), ['sun'])
+      assert.deepEqual(await o.held(), [reason === 'altitude' ? 'elevation' : 'sun'])
       await o.writes()
       await o.host.evaluate(async (el, reason) => {
-        if (reason === 'scene') el.scene = {}
-        else el.setAttribute('folded', '')
+        if (reason === 'fold') el.setAttribute('folded', '')
+        else {
+          el.scene = {}
+          el.settings = { ...el.settings, sun: 71, elevation: 43 }
+        }
         await el.updateComplete
         el.removeAttribute('folded')
       }, reason)
@@ -409,7 +413,27 @@ async function checkOwnership(page) {
       await page.mouse.up()
     }
     assert.deepEqual(await o.writes(), [], reason)
+    if (reason !== 'fold') assert.deepEqual(await Promise.all(['sun', 'elevation'].map(o.read)), [71, 43])
   }
+
+  // Unlocking Moon phase replaces the active dial in the same visit.
+  const moon = await mount(page, { patch: { moon: 4, moonPhase: 30, orreryEnabled: true, orreryPhaseLock: true } })
+  assert.ok(await moon.host.evaluate(el => el.reveal('moonPhase')))
+  const point = await center(moon.bank.locator('[data-setting="moonPhase"] round-meter'))
+  await page.mouse.move(point.x, point.y)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(point.x + 32, point.y)
+    assert.notEqual(await moon.read('moonPhase'), 30)
+    assert.deepEqual(await moon.held(), ['moonPhase'])
+    await moon.writes()
+    await moon.set({ moonPhase: 81, orreryPhaseLock: false })
+    assert.deepEqual(await moon.held(), [])
+    await page.mouse.move(point.x + 59, point.y)
+    await page.keyboard.press('Escape')
+  } finally { await page.mouse.up() }
+  assert.deepEqual(await moon.writes(), [])
+  assert.deepEqual(await Promise.all(['moonPhase', 'orreryPhaseLock'].map(moon.read)), [81, false])
 }
 
 /** A different bank may use exactly the same label for another setting. */

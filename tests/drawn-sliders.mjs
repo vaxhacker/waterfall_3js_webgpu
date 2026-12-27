@@ -105,7 +105,12 @@ async function checkPalettePreview(page) {
   await restore.click()
   assert.equal(await restore.isDisabled(), true)
   assert.deepEqual(await view.evaluate(el => el.base.routes), { glassOpacity: 1 })
-  await automate(page, view, {})
+  await view.evaluate(el => {
+    el.base = window.model.applyPatch(el.base, { routes: {} })
+    el.settings = window.model.modulate(el.base, 1)
+  })
+  await settle(page)
+  assert.deepEqual(await view.evaluate(el => [el.base.routes, el.settings.glassOpacity]), [{}, saved.glassOpacity])
   assert.equal(await shown(opacity), saved.glassOpacity)
   assert.doesNotMatch(await studio.locator('.display .heading span').textContent(), /Live/)
 }

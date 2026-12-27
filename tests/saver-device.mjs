@@ -98,13 +98,24 @@ export async function checkSaver(page) {
     assert.equal(await list.getByRole('option').count(), 6)
     await list.press('Home')
     assert.deepEqual(await selected(), ['Bubbles'])
+    const announced = () => list.evaluate(el => el.querySelector('#' + el.getAttribute('aria-activedescendant'))?.ariaLabel)
+    assert.equal(await announced(), 'Bubbles')
     const beforeEmptySelection = await count()
-    await filter.selectOption('Night lights')
-    assert.equal(await list.getAttribute('aria-activedescendant'), null)
-    await list.press('Enter')
-    await list.press('Space')
-    assert.equal(await count(), beforeEmptySelection, 'a hidden selection cannot activate the first visible program')
+    // Every shipping collection has members. Also exercise a genuinely empty
+    // collection through the same filter while the Bubbles layer is playing.
+    await filter.evaluate(select => select.add(new Option('Empty', 'Empty')))
+    for (const family of ['Night lights', 'Empty']) {
+      await filter.selectOption(family)
+      assert.equal(await list.getAttribute('aria-activedescendant'), null)
+      assert.equal((await list.getByRole('option').count()) === 0, family === 'Empty')
+      for (const key of ['Enter', 'Space']) {
+        await list.press(key)
+        assert.equal(await count(), beforeEmptySelection, family + ' ' + key)
+      }
+    }
     await filter.selectOption('Classic')
+    await filter.evaluate(select => select.querySelector('[value=Empty]')?.remove())
+    assert.equal(await announced(), 'Bubbles')
     assert.equal(await read('saverBypass'), false)
     assert.equal(await read('toasters'), 0)
     assert.equal(await read('toastSpeed'), 1)
