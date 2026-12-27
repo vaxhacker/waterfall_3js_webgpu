@@ -145,6 +145,8 @@ Browser storage uses two prefixes, `cascade.` and `waterfallsim.`. Both stay. Tw
 
 ## Shared controls and previews
 
+[App presets](APP-PRESETS.md) describes how Apps and the existing instrument controls share programs, saved settings and recall rules.
+
 [Scene search and Apps](../../src/sim/library-search.ts) use the same keyword rules. Both render [Lit controls for stars and tags](../../src/ui/library-controls.ts). Each library validates saved IDs against its own catalog and writes its own browser storage key. The [Apps caption](../../src/ui/app-caption.ts) follows the displayed app ID while the pointer moves between entries.
 
 The [hold directive](../../src/ui/hold-action.ts) separates selecting a tool from opening a [tool face](../../src/ui/tool-face.ts). Apps and the bottom bar address the same window. [Campfire](../../src/ui/campfire.ts) edits existing scene parameters. Its drawing uses [the simulation’s heat, draft and spark calculations](../../src/ui/campfire-scene.ts). Both fire editors send douse and relight to the same [quench state](../../src/sim/steam.ts).
