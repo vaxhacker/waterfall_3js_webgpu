@@ -89,10 +89,10 @@ export const achievements: readonly Achievement[] = [
     lore: 'The shop floor is open until late. Please do not lean on the oscillators.' },
   // Two of these can be tried on the drawing without hardware.
   { id: 'pad-test', psst: 'Hold R3 in Test.', title: 'Bench Press', category: 'Building', level: 'Medium', tags: ['playtest', 'controller', 'gamepad'], art: 'bindings',
-    goal: { best: 'padTest', goal: 3 }, task: 'In KEYBINDINGZZZZZ, choose Test. Hold R3 on the drawing to light three sliders.',
+    goal: { best: 'padTest', goal: 3 }, task: 'In KEYBINDINGZ, choose Test. Hold R3 on the drawing to light three sliders.',
     lore: 'Even the test bench has a drain.' },
   { id: 'pad-bind', psst: 'Map a gamepad control.', title: 'Custom Fit', category: 'Building', level: 'Medium', tags: ['playtest', 'controller', 'gamepad', 'bindings'], art: 'bindings',
-    goal: { best: 'padBind', goal: 1 }, task: 'Save a new or changed gamepad output in KEYBINDINGZZZZZ.',
+    goal: { best: 'padBind', goal: 1 }, task: 'Save a new or changed gamepad output in KEYBINDINGZ.',
     lore: 'The spare key to the pump house is now a thumbstick.' },
   { id: 'pad-fly', psst: 'Move both sticks together.', title: 'Coordinated Turn', category: 'Motion', level: 'Medium', tags: ['playtest', 'controller', 'gamepad', 'camera'], art: 'bindings',
     goal: { best: 'padFly', goal: 1 }, task: 'Use both sticks to fly and orbit together outside Test.',

@@ -9,7 +9,7 @@
 - Grab a moving control to take it over while its neighbors keep playing. When you switch between A and B, edits stay with the scene you touched, even when both decks have the same name.
 - Waterway controls are now in Explorer → World. Turn on Liminal and Riveria for an indoor pool. Switch off Liminal to take the pool outside, then Riveria to uncover the original landscape. Choose the channel in Upstream River and the entrance in Waterfall Designer.
 - Give a custom tour an opening title. Turn on Lead-in beside its name in Tour Editor. Choose a look in Style, then rename the tour to change the words.
-- Open KEYBINDINGZZZZZ while you fly in PATHFINDER. You can see the pilot controls move as you use the sticks and triggers. The flight leaves the scene controls alone.
+- Open KEYBINDINGZ while you fly in PATHFINDER. You can see the pilot controls move as you use the sticks and triggers. The flight leaves the scene controls alone.
 - Cancel an A/B preview and your running fades keep moving. If a tour ends while you hold a slider, it stays under your hand.
 - Star a goal in Achievements to keep it on a sticky note while you play. Click its title to reopen the card. Hide the note without losing the list, or undo Unstar All. Your unlocks stay with you.
 - Resize WF2080, Scripture or Didgeridoo to keep more of the water in view. Their labels and controls fit narrow windows more closely.
@@ -26,7 +26,7 @@
 
 - Open Apps → Video → PATHFINDER in Hidden Sanctuary. Press R to record, fly past the falls and press R again to stop. Play follows your turns and pauses. The browser keeps one recording per scene.
 - Record a flight in two scenes, then put them next to each other in Tour Editor. Choose Soft morph to blend the flights. The Camera row shows how each recording fits its stop.
-- Use Apps → System → KEYBINDINGZZZZZ to test a controller, change a key or connect one input to several sliders. In Achievements, search for playtest pathfinder for three flying challenges. Turn on Show toasts to see each medal as you earn it.
+- Use Apps → System → KEYBINDINGZ to test a controller, change a key or connect one input to several sliders. In Achievements, search for playtest pathfinder for three flying challenges. Turn on Show toasts to see each medal as you earn it.
 - In WaterfallLISP, try (help "controllers") and (binding-preview "pad:b7" 68). Preview shows how the right trigger would move your controls. WebMCP and the controller window share the same local profile.
 - In Sens0R → Matrix, choose Scene → Wind → Level. Press Map Wind level, open Explorer and click Spray. The meter shows the breeze and the live value shows how far it moves the spray. Input handles the microphone and its audio bands.
 - Open WATERWAY to shape the entrance, channel and basin on one drawing. In DEBRIS, choose driftwood, drag a release point into the current and press Release one. You can place a piece while paused.

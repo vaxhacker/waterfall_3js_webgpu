@@ -19,6 +19,15 @@ const talk = (lisp = new SceneLisp()) => (text, app = {}) => {
 }
 const clock = { tour: { name: 'Test' }, cue: 0, time: 1 }
 
+test('KEYBINDINGZ uses one final Z in search and embedded panels', () => {
+  const say = talk()
+  for (const name of ['KEYBINDINGZ', 'keybindingz', 'bindings']) {
+    const panel = say(`(embed "${name}")`).lines[0].shown.panel
+    assert.deepEqual(panel, { kind: 'native', id: 'bindings', title: 'KEYBINDINGZ' })
+  }
+  assert.equal(say('(apps "KEYBINDINGZ")').lines[0].fill, '(embed "KEYBINDINGZ")')
+})
+
 test('help is searchable, examples parse and no studio command steals a setting', () => {
   const say = talk()
   for (const topic of topics) {

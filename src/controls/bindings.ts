@@ -10,7 +10,7 @@ export const commands = {
   copy: 'Copy PNG', record: 'Record video', replay: 'Instant replay', tours: 'Tour browser',
   mix: 'Crossfader', shuffle: 'Randomize', json: 'Scene JSON', explorer: 'Explorer',
   color: 'K0LORS', input: 'Input', mixer: 'Mixer', macros: 'Scene macros', math: 'Equations',
-  bindings: 'KEYBINDINGZZZZZ',
+  bindings: 'KEYBINDINGZ',
 }
 export const movement = {
   forward: 'Fly forward', back: 'Fly back', left: 'Strafe left', right: 'Strafe right',
