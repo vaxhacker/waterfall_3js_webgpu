@@ -2089,6 +2089,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.drivers.take('hand', (e as CustomEvent<SettingHold>).detail, editable, modulate(editable, lab.sim.signalTime, lab.chain))
       lab.invalidate()
     })
+    this.devices.restore()
+    this.addEventListener('get-bindings', event => {
+      const receive = (event as CustomEvent<(devices: Devices) => void>).detail
+      receive(this.devices)
+    })
     // A route editor in any window should name the connected input's lanes.
     for (const type of ['open-explorer', 'open-section']) this.addEventListener(type, e => void this.openExplorer(e as CustomEvent<Field>))
     this.addEventListener('explain-setting', e => this.guide((e as CustomEvent<string>).detail))
@@ -2098,11 +2103,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.clicked = e.composedPath().find(node => node instanceof HTMLButtonElement)
     }, { capture: true })
     this.addEventListener('tour-saved', (e) => this.tourSaved((e as CustomEvent<Tour>).detail))
-    this.devices.restore()
-    this.addEventListener('get-bindings', event => {
-      const receive = (event as CustomEvent<(devices: Devices) => void>).detail
-      receive(this.devices)
-    })
     this.addEventListener('get-chain', (e) => {
       const receive = (e as CustomEvent<(chain: Lab['chain']) => void>).detail
       receive(this.lab.chain)

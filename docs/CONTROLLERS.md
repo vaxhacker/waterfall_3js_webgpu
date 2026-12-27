@@ -103,7 +103,7 @@ The window [owns selection and Test](../src/ui/bindings-studio.ts). The drawing,
 | [`binding-editor`](../src/ui/binding-editor.ts) | Routes, index (−1 for a new output), input level, saved and live settings | `save-binding`, `remove-binding` or `cancel-binding` |
 | [`signal-plot`](../src/ui/signal-plot.ts) | A response function from 0–1 to 0–1, label and optional live input and output | Read-only |
 
-Sens0R uses the same graph under **Map range → Exact values, scale and curve**. It plots the destination’s travel from quiet to peak, including the selected scale, curve and signed amount. The graph uses the instrument’s LCD colors. The [meter](../src/ui/signal-meter.ts), [slider search and value readout](../src/ui/route-fields.ts) use native controls and Lit templates. Sidechain shows the route amount and the saved → live value for each destination.
+The [meter](../src/ui/signal-meter.ts) and [slider search and value readout](../src/ui/route-fields.ts) show the selected input and each of its outputs.
 
 ## Adding an adapter
 
