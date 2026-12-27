@@ -1,4 +1,5 @@
 import type { Settings } from '../sim/settings'
+import { allocateTogether, ResourceGroup } from './resources'
 import type { ShaderSource } from './shader-source'
 
 /** Columns, rows and slices of the mist in one view, for Low, High and Ultra.
@@ -140,13 +141,6 @@ export class Billows {
   readonly repeat: GPUSampler
   private baked = false
   constructor(private readonly device: GPUDevice) {
-    this.texture = device.createTexture({
-      label: 'Mist billows',
-      size: [block, block, block],
-      dimension: '3d',
-      format: 'rgba8unorm',
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
     this.repeat = device.createSampler({
       label: 'Mist billows',
       magFilter: 'linear',
@@ -154,6 +148,13 @@ export class Billows {
       addressModeU: 'repeat',
       addressModeV: 'repeat',
       addressModeW: 'repeat',
+    })
+    this.texture = device.createTexture({
+      label: 'Mist billows',
+      size: [block, block, block],
+      dimension: '3d',
+      format: 'rgba8unorm',
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
     })
   }
   /** Draw it once, with the pipeline of mistBake. */
@@ -177,6 +178,7 @@ export class Billows {
 }
 
 export class MistVolume {
+  private readonly resources = new ResourceGroup()
   readonly sunlight: GPUBuffer
   private readonly field: GPUBuffer
   private readonly billows: Billows
@@ -188,47 +190,64 @@ export class MistVolume {
   private readonly scenes: (GPUBindGroup | undefined)[] = []
   private sceneKey: readonly unknown[] = []
   constructor(private readonly device: GPUDevice) {
-    this.field = device.createBuffer({ label: 'Mist shape', size: fieldBytes, usage: GPUBufferUsage.STORAGE })
-    this.sunlight = device.createBuffer({
-      label: 'Sun through spray',
-      size: 4 * (8 + calm[0] * calm[1] * calm[2]),
-      usage: GPUBufferUsage.STORAGE,
-    })
-    this.billows = new Billows(device)
-    this.calm = device.createTexture({
-      label: 'Mist shade and bursts',
-      size: [...calm],
-      dimension: '3d',
-      format: 'rgba16float',
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    })
-    this.clamp = device.createSampler({ label: 'Mist shade', magFilter: 'linear', minFilter: 'linear' })
+    try {
+      this.field = this.resources.add(
+        device.createBuffer({ label: 'Mist shape', size: fieldBytes, usage: GPUBufferUsage.STORAGE }),
+      )
+      this.sunlight = this.resources.add(
+        device.createBuffer({
+          label: 'Sun through spray',
+          size: 4 * (8 + calm[0] * calm[1] * calm[2]),
+          usage: GPUBufferUsage.STORAGE,
+        }),
+      )
+      this.billows = this.resources.add(new Billows(device))
+      this.calm = this.resources.add(
+        device.createTexture({
+          label: 'Mist shade and bursts',
+          size: [...calm],
+          dimension: '3d',
+          format: 'rgba16float',
+          usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+        }),
+      )
+      this.clamp = device.createSampler({ label: 'Mist shade', magFilter: 'linear', minFilter: 'linear' })
+    } catch (error) {
+      this.resources.destroy()
+      throw error
+    }
   }
   private grid(plan: MistPlan, i: number, quality: number): MistGrid {
     const [w, h, d] = grids[quality]!
     // The mirror is rippled and small, so half the columns are enough.
     const size = i ? [Math.ceil(w / 16) * 8, Math.ceil(h / 16) * 8, d] : [w, h, d]
-    const frame = this.device.createBuffer({ label: 'Mist view', size: 32, usage: GPUBufferUsage.STORAGE })
-    const volume = this.device.createTexture({
-      label: 'Mist in view',
-      size,
-      dimension: '3d',
-      format: 'rgba16float',
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+    return allocateTogether(group => {
+      const frame = group.add(
+        this.device.createBuffer({ label: 'Mist view', size: 32, usage: GPUBufferUsage.STORAGE }),
+      )
+      const volume = group.add(
+        this.device.createTexture({
+          label: 'Mist in view',
+          size,
+          dimension: '3d',
+          format: 'rgba16float',
+          usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+        }),
+      )
+      const work = this.device.createBindGroup({
+        layout: plan.work,
+        entries: [
+          { binding: 0, resource: { buffer: this.field } },
+          { binding: 1, resource: { buffer: frame } },
+          { binding: 2, resource: volume.createView() },
+          { binding: 3, resource: this.billows.texture.createView() },
+          { binding: 4, resource: this.billows.repeat },
+          { binding: 5, resource: this.calm.createView() },
+          { binding: 6, resource: this.clamp },
+        ],
+      })
+      return { frame, volume, work, looks: new WeakMap(), spray: new WeakMap() }
     })
-    const work = this.device.createBindGroup({
-      layout: plan.work,
-      entries: [
-        { binding: 0, resource: { buffer: this.field } },
-        { binding: 1, resource: { buffer: frame } },
-        { binding: 2, resource: volume.createView() },
-        { binding: 3, resource: this.billows.texture.createView() },
-        { binding: 4, resource: this.billows.repeat },
-        { binding: 5, resource: this.calm.createView() },
-        { binding: 6, resource: this.clamp },
-      ],
-    })
-    return { frame, volume, work, looks: new WeakMap(), spray: new WeakMap() }
   }
   encode(
     cmd: GPUCommandEncoder,
@@ -342,9 +361,6 @@ export class MistVolume {
       grid.frame.destroy()
     }
     this.grids = []
-    this.sunlight.destroy()
-    this.field.destroy()
-    this.billows.destroy()
-    this.calm.destroy()
+    this.resources.destroy()
   }
 }

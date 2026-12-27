@@ -2,6 +2,7 @@ import { STEP, type Simulation } from '../sim/dynamics'
 import type { Settings } from '../sim/settings'
 import { surfaceWater } from '../sim/weather-input'
 import { visiblePatterns, type PatternPickup } from '../sim/wet-patterns'
+import { ResourceGroup } from './resources'
 import type { WaveGrid } from './solver'
 import foamState from './foam-state.wgsl'
 import reaction from './wet-patterns.wgsl'
@@ -66,6 +67,7 @@ export function warmPatterns(device: GPUDevice, inTurn: <T>(start: () => Promise
 // Read a single summary, never the field. Allow one in flight. A late map,
 // a reset or a lost device must not fire a note in the replacement scene.
 class PatternMeter {
+  private readonly resources = new ResourceGroup()
   private readonly storage: GPUBuffer
   private readonly staging: GPUBuffer
   private readonly pipeline: GPUComputePipeline
@@ -79,15 +81,24 @@ class PatternMeter {
   constructor(device: GPUDevice, view: GPUTextureView) {
     this.pipeline = surveys.get(device) ?? device.createComputePipeline(survey(device))
     surveys.set(device, this.pipeline)
-    this.storage = device.createBuffer({ size: 12, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC })
-    this.staging = device.createBuffer({ size: 12, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ })
-    this.group = device.createBindGroup({
-      layout: this.pipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: view },
-        { binding: 1, resource: { buffer: this.storage } },
-      ],
-    })
+    try {
+      this.storage = this.resources.add(
+        device.createBuffer({ size: 12, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }),
+      )
+      this.staging = this.resources.add(
+        device.createBuffer({ size: 12, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
+      )
+      this.group = device.createBindGroup({
+        layout: this.pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: view },
+          { binding: 1, resource: { buffer: this.storage } },
+        ],
+      })
+    } catch (error) {
+      this.resources.destroy()
+      throw error
+    }
   }
 
   elapse(seconds: number) {
@@ -137,8 +148,7 @@ class PatternMeter {
   }
   destroy() {
     this.retired = true
-    this.storage.destroy()
-    this.staging.destroy()
+    this.resources.destroy()
   }
 }
 
@@ -149,6 +159,7 @@ const opened = 600
 /** A stage owns both surfaces. Always finish on the first texture so
  * neither the mirror nor the scene bind groups churn on odd frames. */
 export class WetFilm {
+  private readonly resources = new ResourceGroup()
   private readonly textures: GPUTexture[]
   private readonly views: GPUTextureView[]
   private readonly pipeline: Film
@@ -166,19 +177,28 @@ export class WetFilm {
     readonly side: number,
   ) {
     this.pipeline = preparePatterns(device)
-    this.textures = [0, 1].map(() =>
-      device.createTexture({
-        label: 'Wet stone film',
-        size: [side, side],
-        format: 'rgba16float',
-        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-      }),
-    )
-    this.views = this.textures.map(t => t.createView())
-    this.params = device.createBuffer({
-      size: this.values.byteLength,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
+    try {
+      this.textures = [0, 1].map(() =>
+        this.resources.add(
+          device.createTexture({
+            label: 'Wet stone film',
+            size: [side, side],
+            format: 'rgba16float',
+            usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+          }),
+        ),
+      )
+      this.views = this.textures.map(t => t.createView())
+      this.params = this.resources.add(
+        device.createBuffer({
+          size: this.values.byteLength,
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        }),
+      )
+    } catch (error) {
+      this.resources.destroy()
+      throw error
+    }
   }
 
   get view() {
@@ -285,7 +305,6 @@ export class WetFilm {
   }
   destroy() {
     this.meter?.destroy()
-    for (const t of this.textures) t.destroy()
-    this.params.destroy()
+    this.resources.destroy()
   }
 }

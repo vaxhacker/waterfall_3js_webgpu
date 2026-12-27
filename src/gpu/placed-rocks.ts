@@ -1,9 +1,9 @@
-import { refineSurface } from './scan-detail'
 import { Box3, Matrix4, Vector3 } from 'three'
-import { rockBed, rockReach, type PlacedRock, type RockPose } from '../sim/placed-rocks'
+import { type PlacedRock, type RockPose, rockBed, rockReach } from '../sim/placed-rocks'
 import { rockMesh, rockShapes } from '../sim/rock-shapes'
-import type { Support } from './moss-strands'
 import type { Terrain } from '../sim/terrain'
+import type { Support } from './mesh-survey'
+import { refineSurface } from './scan-detail'
 
 // The gorge's own rock face, which repeats without a seam.
 const layer = 3,

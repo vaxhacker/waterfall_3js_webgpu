@@ -4,6 +4,7 @@ import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { hasMangroves, hasTreeRoots, rootedPalms, treeRoots } from '../sim/tree-roots'
 import type { SceneProp } from './props'
+import { allocateTogether } from './resources'
 import { growTrees, type TreeMesh } from './tree-roots'
 
 /** One draw for every mangrove and palm root in a scene. It is compiled and
@@ -22,7 +23,7 @@ export const treeRootProp: SceneProp = {
 }
 
 export class TreeRootDraw {
-  private key = ''
+  private key: string | undefined = ''
   private place = ''
   private growth: Generator<void, TreeMesh | undefined, void> | undefined
   private buffers: { vertices: GPUBuffer; indices: GPUBuffer; count: number } | undefined
@@ -68,7 +69,15 @@ export class TreeRootDraw {
     while (!live && !step.done) step = this.growth.next()
     if (!step.done) return
     this.growth = undefined
-    this.replace(step.value)
+    try {
+      this.replace(step.value)
+    } catch (error) {
+      // The generator is exhausted but the old mesh is still on screen.
+      // Rebuild for the next requested key, even if roots are switched off.
+      this.key = undefined
+      this.stale = true
+      throw error
+    }
     // The setting may have moved on meanwhile. Another frame picks it up.
     this.stale = key !== this.key
   }
@@ -78,15 +87,17 @@ export class TreeRootDraw {
     return !!this.growth || this.stale
   }
   private replace(mesh: TreeMesh | undefined) {
+    const next =
+      mesh &&
+      allocateTogether(group => ({
+        vertices: group.add(this.upload(mesh.vertices)),
+        indices: group.add(this.upload(mesh.indices)),
+        count: mesh.indices.length,
+      }))
     this.release()
+    this.buffers = next
     this.revision++
     this.stale = false
-    if (!mesh) return
-    this.buffers = {
-      vertices: this.upload(mesh.vertices),
-      indices: this.upload(mesh.indices),
-      count: mesh.indices.length,
-    }
   }
   /** The mesh, for what grows on it. */
   get mesh() {

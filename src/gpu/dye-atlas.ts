@@ -17,6 +17,7 @@ import { dyeLimit, type DyeFlow, type DyePoint, type DyeRow } from '../sim/dye-f
 import { LIP } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
 import strokes from './dye-atlas.wgsl'
+import { ResourceGroup } from './resources'
 
 const kernels = new WeakMap<GPUDevice, GPURenderPipeline>()
 const preparing = new WeakMap<GPUDevice, Promise<void>>()
@@ -215,6 +216,7 @@ export function dyeUniforms(s: Settings, flow: DyeFlow, active: boolean) {
 }
 
 export class DyeAtlas {
+  private readonly resources = new ResourceGroup()
   readonly image: GPUTexture
   readonly view: GPUTextureView
   private readonly field = new DyeGeometry()
@@ -239,24 +241,36 @@ export class DyeAtlas {
     private device: GPUDevice,
     readonly size: number,
   ) {
-    this.image = device.createTexture({
-      label: 'Dye concentration',
-      size: [size * 1.5, size + 2 * listRows],
-      format,
-      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-    this.view = this.image.createView()
-    this.buffer = device.createBuffer({
-      label: 'Dye sections',
-      size: this.field.data.byteLength,
-      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.VERTEX,
-    })
-    this.rolls = device.createBuffer({
-      label: 'Dye eddies',
-      size: this.halves.byteLength,
-      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
-    })
-    this.draw = pipeline(device)
+    try {
+      this.image = this.resources.add(
+        device.createTexture({
+          label: 'Dye concentration',
+          size: [size * 1.5, size + 2 * listRows],
+          format,
+          usage:
+            GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        }),
+      )
+      this.view = this.image.createView()
+      this.buffer = this.resources.add(
+        device.createBuffer({
+          label: 'Dye sections',
+          size: this.field.data.byteLength,
+          usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.VERTEX,
+        }),
+      )
+      this.rolls = this.resources.add(
+        device.createBuffer({
+          label: 'Dye eddies',
+          size: this.halves.byteLength,
+          usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
+        }),
+      )
+      this.draw = pipeline(device)
+    } catch (error) {
+      this.resources.destroy()
+      throw error
+    }
   }
 
   update(cmd: GPUCommandEncoder, flow: DyeFlow, s: Settings) {
@@ -351,8 +365,6 @@ export class DyeAtlas {
   }
 
   destroy() {
-    this.image.destroy()
-    this.rolls.destroy()
-    this.buffer.destroy()
+    this.resources.destroy()
   }
 }

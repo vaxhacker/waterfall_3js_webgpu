@@ -1,10 +1,10 @@
-import { rockOut, type RockProfile } from '../sim/rock-profile'
-import { maxRows, slideFloats, slideLanes, slideRows, SlideFlow } from '../sim/slide-flow'
-import { SlideLevels } from '../sim/slide-levels'
+import { type RockProfile, rockOut } from '../sim/rock-profile'
 import { slideFront } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
+import { maxRows, SlideFlow, slideFloats, slideLanes, slideRows } from '../sim/slide-flow'
+import { SlideLevels } from '../sim/slide-levels'
 import type { Terrain } from '../sim/terrain'
-import type { Support } from './moss-strands'
+import type { Support } from './mesh-survey'
 
 /** Columns of the sheet, as in slide-water.wgsl: three a lane, and more in each
  * of the two gaps, where the sheet lies over the stone that parts it. */

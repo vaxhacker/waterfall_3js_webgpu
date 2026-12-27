@@ -1,3 +1,5 @@
+import { allocateTogether } from './resources'
+
 const slots = ['Reflection', 'Pool', 'Mist', 'Wave normals', 'Caustics'] as const
 type Pass = (typeof slots)[number]
 const count = 2 + 2 * slots.length
@@ -11,15 +13,26 @@ export class RenderTimer {
   busy = false
   private stopped = false
   constructor(device: GPUDevice) {
-    this.query = device.createQuerySet({ type: 'timestamp', count })
-    this.resolve = device.createBuffer({
-      size: count * 8,
-      usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
-    })
-    this.read = device.createBuffer({
-      size: count * 8,
-      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-    })
+    const buffers = allocateTogether(group => ({
+      query: group.add(device.createQuerySet({ type: 'timestamp', count })),
+      resolve: group.add(
+        device.createBuffer({
+          label: 'Pass timestamps',
+          size: count * 8,
+          usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+        }),
+      ),
+      read: group.add(
+        device.createBuffer({
+          label: 'Timestamp readback',
+          size: count * 8,
+          usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+        }),
+      ),
+    }))
+    this.query = buffers.query
+    this.resolve = buffers.resolve
+    this.read = buffers.read
   }
   passes: Partial<Record<Pass, number>> = {}
   private active = new Map<Pass, [number, number]>()

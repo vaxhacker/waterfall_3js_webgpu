@@ -1,6 +1,7 @@
 import { iceShelter } from '../sim/ice-cone'
 import { shareOf } from '../sim/liquid-mix'
 import type { Settings } from '../sim/settings'
+import { allocateTogether } from './resources'
 import { FLOAT } from './vertex-layouts'
 
 /** Vents on the pool, the river and the falls, then embers and spatter.
@@ -71,27 +72,34 @@ interface FirePipelines {
 export class FireMap {
   private solid?: { depth: GPUTextureView; inputs: GPUBindGroup }
   private readonly seams: GPUBindGroup
-  private readonly textures: GPUTexture[]
-  private readonly views: GPUTextureView[]
+  private readonly textures: readonly GPUTexture[]
+  private readonly views: readonly GPUTextureView[]
   constructor(
     private readonly device: GPUDevice,
     private readonly p: FirePipelines,
   ) {
-    const make = (label: string, size: number) =>
-      device.createTexture({
-        label,
-        size: [size, size],
-        format: FLOAT,
-        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    const fire = allocateTogether(group => {
+      const make = (label: string, size: number) =>
+        group.add(
+          device.createTexture({
+            label,
+            size: [size, size],
+            format: FLOAT,
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+          }),
+        )
+      const map = make('Burning seams', mapSize)
+      const boxes = make('Boxes of fire', Math.sqrt(nearFire.boxes))
+      const views = [map.createView(), boxes.createView()] as const
+      const seams = device.createBindGroup({
+        layout: p.fireMapInput,
+        entries: [{ binding: 0, resource: views[0] }],
       })
-    const map = make('Burning seams', mapSize),
-      boxes = make('Boxes of fire', Math.sqrt(nearFire.boxes))
-    this.textures = [map, boxes]
-    this.views = this.textures.map(texture => texture.createView())
-    this.seams = device.createBindGroup({
-      layout: p.fireMapInput,
-      entries: [{ binding: 0, resource: this.views[0]! }],
+      return { textures: [map, boxes], views, seams }
     })
+    this.textures = fire.textures
+    this.views = fire.views
+    this.seams = fire.seams
   }
   /** Resizing replaces the depth of the scene, so follow it. */
   inputs(depth: GPUTextureView) {

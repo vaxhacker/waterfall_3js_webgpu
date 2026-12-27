@@ -1,31 +1,33 @@
 import { landedShare } from '../sim/boil-away'
-import { transportWeight } from '../sim/transit-tube'
+import { freeMetal } from '../sim/calm-metal'
+import { envelope, MAX_WAVE_STEPS as MAX_STEPS } from '../sim/cascade'
+import { sheetWind } from '../sim/decompression'
+import { designerUniforms, dividerUniforms } from '../sim/designer'
+import type { Simulation } from '../sim/dynamics'
+import { riverFlow } from '../sim/environment'
+import { shareOf } from '../sim/liquid-mix'
+import { inBlocks } from '../sim/long-clock'
+import { airTime, fallTime } from '../sim/nappe'
 import { poolTide } from '../sim/orrery'
 import { poolStage } from '../sim/ripples'
-import { sheetWind } from '../sim/decompression'
-import { syrupDrag } from '../sim/syrup'
-import { freeMetal } from '../sim/calm-metal'
-import { inBlocks } from '../sim/long-clock'
-import { shareOf } from '../sim/liquid-mix'
-import { ImpactSchedule } from './impact-schedule'
-import { RainContacts } from './rain-contacts'
-import { envelope, MAX_WAVE_STEPS as MAX_STEPS } from '../sim/cascade'
-import { designerUniforms, dividerUniforms } from '../sim/designer'
-import { riverFlow } from '../sim/environment'
-import { STEP, solverSteps, waveSpeed } from '../sim/wave-step'
-import { airTime, fallTime } from '../sim/nappe'
-import type { Simulation } from '../sim/dynamics'
 import { spaces } from '../sim/setting-options'
 import type { Settings } from '../sim/settings'
+import { sideSprings } from '../sim/side-springs'
+import { slideBlow } from '../sim/slide-flow'
+import { syrupDrag } from '../sim/syrup'
+import { transportWeight } from '../sim/transit-tube'
+import { STEP, solverSteps, waveSpeed } from '../sim/wave-step'
+import { whirlField } from '../sim/whirlpool'
+import { landingShape } from '../sim/whitewater'
 import fallClock from './fall-clock.wgsl'
 import foamState from './foam-state.wgsl'
-import { whirlField } from '../sim/whirlpool'
-import waveShader from './waves.wgsl'
-import silver from './silver.wgsl'
+import { ImpactSchedule } from './impact-schedule'
 import landingShader from './landing.wgsl'
-import { sideSprings } from '../sim/side-springs'
-import { landingShape } from '../sim/whitewater'
-import { slideBlow } from '../sim/slide-flow'
+import { RainContacts } from './rain-contacts'
+import { ResourceGroup } from './resources'
+import silver from './silver.wgsl'
+import waveShader from './waves.wgsl'
+
 const code = fallClock + landingShader + foamState + silver + waveShader
 
 const STRIDE = 256
@@ -67,6 +69,7 @@ function wavePipeline(device: GPUDevice) {
 
 export class WaveGrid {
   readonly rain = new RainContacts()
+  private readonly storage = new ResourceGroup()
   private readonly buffers: GPUBuffer[]
   private readonly hits: GPUBuffer
   private readonly schedule = new ImpactSchedule(MAX_STEPS)
@@ -82,30 +85,37 @@ export class WaveGrid {
     readonly n: number,
     bed: GPUBuffer,
   ) {
-    const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-    this.buffers = [0, 1].map(() =>
-      device.createBuffer({ size: n * n * 16, usage: usage | GPUBufferUsage.COPY_SRC }),
-    )
-    this.hits = device.createBuffer({ size: this.schedule.data.byteLength, usage })
-    this.params = device.createBuffer({
-      size: metalOffset + sharedBytes,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
-    const { layout, pipeline } = wavePipeline(device)
-    this.pipeline = pipeline
-    this.groups = this.buffers.map((buffer, i) =>
-      device.createBindGroup({
-        layout,
-        entries: [
-          { binding: 0, resource: { buffer: this.params, size: STEP_FLOATS * 4 } },
-          { binding: 1, resource: { buffer } },
-          { binding: 2, resource: { buffer: this.buffers[1 - i]! } },
-          { binding: 3, resource: { buffer: this.hits } },
-          { binding: 4, resource: { buffer: bed } },
-          { binding: 5, resource: { buffer: this.params, offset: metalOffset, size: sharedBytes } },
-        ],
-      }),
-    )
+    try {
+      const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+      this.buffers = [0, 1].map(() =>
+        this.storage.add(device.createBuffer({ size: n * n * 16, usage: usage | GPUBufferUsage.COPY_SRC })),
+      )
+      this.hits = this.storage.add(device.createBuffer({ size: this.schedule.data.byteLength, usage }))
+      this.params = this.storage.add(
+        device.createBuffer({
+          size: metalOffset + sharedBytes,
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        }),
+      )
+      const { layout, pipeline } = wavePipeline(device)
+      this.pipeline = pipeline
+      this.groups = this.buffers.map((buffer, i) =>
+        device.createBindGroup({
+          layout,
+          entries: [
+            { binding: 0, resource: { buffer: this.params, size: STEP_FLOATS * 4 } },
+            { binding: 1, resource: { buffer } },
+            { binding: 2, resource: { buffer: this.buffers[1 - i]! } },
+            { binding: 3, resource: { buffer: this.hits } },
+            { binding: 4, resource: { buffer: bed } },
+            { binding: 5, resource: { buffer: this.params, offset: metalOffset, size: sharedBytes } },
+          ],
+        }),
+      )
+    } catch (error) {
+      this.storage.destroy()
+      throw error
+    }
   }
   get current() {
     return this.buffers[this.active]!
@@ -286,7 +296,7 @@ export class WaveGrid {
   }
   destroy() {
     this.rain.destroy()
-    for (const b of [...this.buffers, this.params, this.hits]) b.destroy()
+    this.storage.destroy()
   }
 }
 
