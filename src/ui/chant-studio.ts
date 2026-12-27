@@ -1,17 +1,22 @@
 import { html, type PropertyValues } from 'lit'
 import { chantPresets, chantStyle, chantStyles } from '../sim/chant-score'
 import type { ChantReading } from '../sim/chant'
-import { busAudible } from '../sim/mixer'
+import { monitorStatus } from './monitor-status'
+import type { VideoFeed } from '../gpu/video-monitor'
+import { fallsCrop, wholeScene, type PictureCamera } from '../sim/scene-crop'
+import './scene-glass'
+import still from './chant-falls.svg' with { type: 'text' }
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'
 import { chantPreview } from './chant-preview'
 import { drawSinger } from './chant-mouth'
 import styles from './styles/chant-studio.css'
 
+const moonrise = 'data:image/svg+xml,' + encodeURIComponent(still)
 const melodies = chantStyles.map(style => style.name)
 const preserve = ['audioChant'] as const
 const vowels = ['oo', 'oh', 'ah', 'eh', 'ee']
-const help = 'Slide across to change the vowel. Drag up or down from the lips to transpose. The lower rail changes only the vowel. Use arrows for small steps or Escape to cancel a drag.'
+const help = 'Slide across to change the vowel. Drag up or down on the waterfall or lips to transpose. The lower rail changes only the vowel. Use arrows for small steps or Escape to cancel a drag.'
 const pitchNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 function pitch(hz: number) {
   const note = Math.round(69 + 12 * Math.log2(hz / 440))
@@ -28,6 +33,11 @@ interface Gesture {
 }
 
 export class ChantStudio extends InstrumentPanel {
+  static override properties = { watchVideo: { attribute: false }, camera: { attribute: false } }
+  declare watchVideo?: VideoFeed
+  declare camera?: PictureCamera
+  // The camera moves in place. Read it on each scene frame, independently of the voice meter.
+  private readonly cut = (shape: number) => this.camera ? fallsCrop(this.camera, shape, 1.3) : wholeScene
   static override styles = [...super.styles, styles]
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly resize = new ResizeObserver(() => this.paint())
@@ -57,11 +67,7 @@ export class ChantStudio extends InstrumentPanel {
 
   private get blocked() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioChant) return 'Raise Level to sing'
-    if (!s.audioLevel) return 'Master level at zero'
-    if (!busAudible(s, 'Chant')) return s.audioMixChantMute >= 0.5 ? 'Chant muted' : 'Another strip soloed'
-    return ''
+    return monitorStatus(s, this.running, 'Chant', 'Chant') || (s.audioChant ? '' : 'Raise Level to sing')
   }
   private get live() {
     return !!this.readVoice && !this.reduced.matches && !this.blocked
@@ -83,7 +89,7 @@ export class ChantStudio extends InstrumentPanel {
   // Keep the authored brass slider under the finger. A second light tracks
   // the vowel after the phrase's contour, including the animated centre.
   private paint() {
-    const canvas = this.renderRoot.querySelector('canvas')
+    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('.singer')
     if (!canvas || !this.settings) return
     const s = this.settings
     const read: ChantReading | undefined = this.meter.shown && this.live ? this.readVoice?.() : undefined
@@ -115,12 +121,10 @@ export class ChantStudio extends InstrumentPanel {
   }
 
   private shape(mouth?: number, register?: number) {
-    const vowel = mouth === undefined ? undefined : Math.max(0, Math.min(100, mouth))
-    const pitch = register === undefined ? undefined : Math.max(-12, Math.min(12, register))
     const changes: { audioChantMouth?: number; audioChantRegister?: number } = {}
-    if (vowel !== undefined && vowel !== this.settings.audioChantMouth) changes.audioChantMouth = vowel
-    if (pitch !== undefined && pitch !== this.settings.audioChantRegister) changes.audioChantRegister = pitch
-    if (changes.audioChantMouth !== undefined || changes.audioChantRegister !== undefined) this.tune(changes)
+    if (mouth !== undefined) changes.audioChantMouth = Math.max(0, Math.min(100, mouth))
+    if (register !== undefined) changes.audioChantRegister = Math.max(-12, Math.min(12, register))
+    this.editOwn(changes)
   }
   private start(event: PointerEvent) {
     if (this.drag || event.button !== 0 || !event.isPrimary) return
@@ -129,7 +133,7 @@ export class ChantStudio extends InstrumentPanel {
     pad.setPointerCapture(event.pointerId)
     this.drag = {
       id: event.pointerId, startY: event.clientY,
-      mouth: this.settings.audioChantMouth, register: this.settings.audioChantRegister,
+      mouth: this.own.audioChantMouth, register: this.own.audioChantRegister,
       rail: !!(event.target as Element).closest('.ruler'),
       transposed: false,
     }
@@ -167,7 +171,7 @@ export class ChantStudio extends InstrumentPanel {
   }
   private key(event: KeyboardEvent) {
     if (event.metaKey || event.altKey || event.ctrlKey) return
-    let mouth = this.settings.audioChantMouth, register = this.settings.audioChantRegister
+    let mouth = this.own.audioChantMouth, register = this.own.audioChantRegister
     const step = event.shiftKey ? 10 : 1
     switch (event.key) {
       case 'ArrowLeft': mouth -= step; break
@@ -189,11 +193,11 @@ export class ChantStudio extends InstrumentPanel {
 
   private pad() {
     const s = this.settings
-    const centre = s.audioChantMouth
+    const centre = this.own.audioChantMouth
     const root = s.audioRoot * 2 ** (s.audioChantRegister / 12)
     return html`
       <div class="pad" tabindex="0" role="group" aria-label="Vowel and register"
-        aria-description=${`${help} Vowel centre ${centre}%, register ${s.audioChantRegister} semitones.`}
+        aria-description=${`${help} Vowel centre ${centre}%, register ${this.own.audioChantRegister} semitones.`}
         data-tip=${help} @keydown=${this.key} @pointerdown=${this.start} @pointermove=${this.move}
         @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}>
         <div class="hints">
@@ -201,7 +205,13 @@ export class ChantStudio extends InstrumentPanel {
           <span class="root" data-tip="Root pitch with the singers’ register applied.">${pitch(root)}</span>
           <span><b>↕</b> Register</span>
         </div>
-        <div class="art"><canvas aria-hidden="true"></canvas></div>
+        <div class="art">
+          <scene-glass .watchVideo=${this.reduced.matches ? undefined : this.watchVideo} .cut=${this.cut}
+            rate="20" label="Waterfall from the scene camera">
+            <img slot="fallback" alt="Moonrise at the twin falls" draggable="false" src=${moonrise}>
+          </scene-glass>
+          <canvas class="singer" aria-hidden="true"></canvas>
+        </div>
         <div class="ruler" data-tip="Drag to set the vowel centre. The light follows each syllable. Set Vowel movement to zero to hold a steady vowel.">
           <div class="track" style=${`--centre:${centre}%`}>
             <i class="sounding" hidden></i><i class="handle"></i>
@@ -227,7 +237,7 @@ export class ChantStudio extends InstrumentPanel {
           </div>
           <span class="status" ?data-ready=${!blocked}>${blocked || `Tempo · ${Math.round(s.audioTempo)} BPM`}</span>
           <preset-picker instant compact subject="Chant" level="audioChant" .recipes=${chantPresets}
-            .preserve=${preserve} .settings=${s}></preset-picker>
+            .preserve=${preserve} .settings=${this.own}></preset-picker>
         </header>
         <section class="performance" aria-label="Vocal performance">
           <div class="source">

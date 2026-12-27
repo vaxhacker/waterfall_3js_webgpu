@@ -11,8 +11,9 @@ import './face-picker'
 import './field-screen'
 import styles from './styles/field-recorder.css'
 
-const recordings = fieldRecordings.map(({ file, name }, index): FaceChoice => ({
+const recordings = fieldRecordings.map(({ file, name, channels }, index): FaceChoice => ({
   id: String(index), label: name, sample: recordingTrace(file),
+  group: channels === 4 ? 'Quad' : 'Stereo',
 }))
 const water = 'Tidal swell and Wave period on the Falls strip also shape the level and brightness of this loop.'
 

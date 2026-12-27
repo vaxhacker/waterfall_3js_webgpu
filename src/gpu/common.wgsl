@@ -156,6 +156,7 @@ struct Globals {
   millStock:vec4f,patinaWear:vec4f,millCoat:vec4f,millRelief:vec4f,
   webShrine:vec4f,webMotion:vec4f,webMill:vec4f,webCity:vec4f,webOrbit:vec4f,webStudy:vec4f,webInk:vec4f,
   sail:vec4f, mill:vec4f, // offset, cloth, billow, dye / brick, wear, patina, jetty
+  webFinish:vec4f,webSurface:vec4f,webForm:vec4f,
   stormTravel:vec4f,gasPhase:vec4f,sparkPhase:array<vec4f,2>,
   hyper:vec4f, projection4:vec4f, soap:vec4f, lensFilm:vec4f, plasma:vec4f, contours:vec4f,
   crt:vec4f,crtBank:vec4f,crtStand:vec4f,crtVideo:vec4f,crtRaster:vec4f,crtScope:vec4f,
@@ -261,6 +262,7 @@ struct Globals {
   clearJet:vec4f, valve:vec4f, nozzle:vec4f, jetCone:vec4f,
   relic:vec4f, // turquoise, amber, patina, burnished edges
   museum:vec4f, // carving strength, wet patina, raking light, ready layers
+  slab:array<vec4f,6>,
   altarCut:vec4f, // engraving, line width, seal scale and pulse depth
   altarFinish:vec4f, // hue in turns, edge light, gold leaf and stone index
   lensPlane:vec4f, // optical centre and squared distance scale in full-film coordinates
@@ -321,7 +323,7 @@ struct Globals {
   shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
   previousWater:mat4x4f,
   paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
-  transport:vec4f, // volumetric sunlight, falling veil, reserved
+  transport:vec4f, // volumetric sunlight, falling veil, focus rays, mirror scale
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 struct SprayDepth {

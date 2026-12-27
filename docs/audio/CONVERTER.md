@@ -1,8 +1,8 @@
-# Master Converter
+# Bitcrusher
 
-Open **Mixer → Master → Converter**. Choose **Eight-bit tails** and turn **Converter** on to hear a fading note break into steps. The preset leaves power alone. Playback still requires Master audio. To compare at the same loudness, adjust **Trim** on the converted sound, then switch Converter off and on.
+Select any source, return or Master in Mixer and choose **Add effect → Bitcrusher**. Each strip keeps its own settings. Choose **Eight-bit tails** and turn **Bitcrusher** on to hear a fading note break into steps. The preset leaves power alone. Playback still requires Master audio. To compare at the same loudness, adjust **Trim** on the converted sound, then switch Converter off and on.
 
-Converter processes the full stereo mix after Glue, upstream of the Limiter and recording tap. Each saved scene and link carries its settings and routes. Sound programs keep this device intact.
+Move the device along the insert chain to change what gets crushed. Older scenes keep their original Master order and the saved Converter keys. Each saved scene and link carries its settings and routes. Sound programs keep this device intact.
 
 ## Three listening tests
 

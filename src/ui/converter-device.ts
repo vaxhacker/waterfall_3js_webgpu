@@ -1,7 +1,8 @@
+import { deviceKeys, localPatch, trackName, type TrackId } from '../sim/insert-design'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import {
-  clocks, converter, converterPresets, filterPositions, filterTypes, quantizers, type ConverterDesign,
+  clocks, converterKeys, converter, converterPresets, filterPositions, filterTypes, quantizers, type ConverterDesign,
 } from '../sim/converter-design'
 import { OutputDevice } from './output-device'
 import './converter-scope'
@@ -38,18 +39,25 @@ function response(s: ConverterDesign, host: number) {
 }
 
 export class ConverterDevice extends OutputDevice {
-  static override properties = { ...super.properties, live: { attribute: false } }
+  static override properties = { ...super.properties, track: {}, live: { attribute: false } }
   static override styles = [...super.styles, styles]
-  declare live?: ConverterDesign
+  declare live?: typeof this.settings
+  declare track?: TrackId
+  private get bus() { return this.track ?? 'Master' }
+  private get ports() { return deviceKeys(this.bus) }
+  private values() {
+    const source = this.live ?? this.settings
+    const ports = this.ports
+    return Object.fromEntries(converterKeys.map(key => [key, source[ports[key]]])) as ConverterDesign
+  }
 
-  private knob(key: keyof ConverterDesign, label: string, idle = '') {
-    const s = this.live ?? this.settings
+  private knob(s: ConverterDesign, key: keyof ConverterDesign, label: string, idle = '') {
     const [, , , step, unit] = converter.controls[key]
     const digits = step === 1 ? 0 : 1
-    const mapped = this.settings.routes[key] || s[key] !== this.settings[key]
+    const mapped = this.settings.routes[this.ports[key]] || s[key] !== this.settings[this.ports[key]]
     const note = mapped ? 'Live ' + s[key].toFixed(digits) + ' ' + unit : idle
     return html`<div class="knob" ?data-idle=${!!idle}>
-      ${this.dial(key, label)}
+      ${this.dial(this.ports[key], label)}
       <small>${note}</small>
     </div>`
   }
@@ -57,7 +65,7 @@ export class ConverterDevice extends OutputDevice {
   private summary(s: ConverterDesign) {
     const changes = ['audioConverterClock', 'audioConverterQuantizer', 'audioConverterFilter',
       'audioConverterPosition', 'audioConverterBypass'] as const
-    if (!changes.some(key => this.settings.routes[key] || s[key] !== this.settings[key]))
+    if (!changes.some(key => this.settings.routes[this.ports[key]] || s[key] !== this.settings[this.ports[key]]))
       return 'Fold high notes down or raise Images to keep upper copies.'
     return ['Live', s.audioConverterBypass < 0.5 ? 'On' : 'Off', clocks[Math.round(s.audioConverterClock)],
       quantizers[Math.round(s.audioConverterQuantizer)], filterTypes[Math.round(s.audioConverterFilter)],
@@ -65,54 +73,55 @@ export class ConverterDevice extends OutputDevice {
   }
 
   protected override render() {
-    const s = this.live ?? this.settings
+    const s = this.values()
     const host = this.audio?.sampleRate ?? 48000
     const native = s.audioConverterClock >= 0.5 || s.audioConverterRate >= host
     const idle = native ? 'Native clock' : ''
     const continuous = s.audioConverterQuantizer < 0.5 ? 'Quantizer off' : ''
     const flat = s.audioConverterFilter < 0.5 ? 'Filter off' : ''
     return html`
-      <device-strip label="Converter" subject="Master converter" field="audioConverterBypass"
-        .enabled=${this.settings.audioConverterBypass < 0.5} .hint=${converter.advice.audioConverterBypass}
-        .settings=${this.settings} .recipes=${converterPresets}
-        @power-change=${(event: CustomEvent<boolean>) => this.tune({ audioConverterBypass: +!event.detail })}>
-        <div slot="modulation">${this.routing('audioConverterBypass', 'Converter bypass')}</div>
+      <device-strip label="Bitcrusher" .subject=${trackName(this.bus) + ' bitcrusher'} .field=${this.ports.audioConverterBypass}
+        .enabled=${this.settings[this.ports.audioConverterBypass] < 0.5} .hint=${converter.advice.audioConverterBypass}
+        .settings=${this.settings} .recipes=${converterPresets.map(item => ({ ...item, patch: localPatch(this.bus, item.patch) }))}
+        @power-change=${(event: CustomEvent<boolean>) => this.tune({ [this.ports.audioConverterBypass]: +!event.detail })}>
+        <div slot="modulation">${this.routing(this.ports.audioConverterBypass, 'Bitcrusher bypass')}</div>
         <small class="scope">${this.summary(s)}</small>
       </device-strip>
-      <section class="chassis" aria-label="Master stereo sample rate and bit depth converter">
+      <section class="chassis" aria-label="Stereo sampler and bitcrusher">
+        <header class="badge"><b>BITCRUSHER</b> <span>WF • 16 &nbsp; / &nbsp; DIGITAL SAMPLER</span></header>
         <div class="capture">
           <div class="primary">
-            ${this.knob('audioConverterRate', 'Rate', idle)}
-            ${this.indexed('audioConverterClock', 'Clock', clocks)}
+            ${this.knob(s, 'audioConverterRate', 'Rate', idle)}
+            ${this.indexed(this.ports.audioConverterClock, 'Clock', clocks)}
           </div>
-          <converter-scope class="screen" .audio=${this.running ? this.audio : undefined}
+          <converter-scope .track=${this.bus} class="screen" .audio=${this.running ? this.audio : undefined}
             .enabled=${s.audioConverterBypass < 0.5} .dry=${s.audioConverterMix === 0}
             .rate=${native ? host : s.audioConverterRate} .bits=${Math.round(s.audioConverterBits)}
             .quantizer=${Math.round(s.audioConverterQuantizer)}></converter-scope>
           <div class="primary word">
-            ${this.knob('audioConverterBits', 'Bits', continuous)}
-            ${this.indexed('audioConverterQuantizer', 'Quantizer', quantizers)}
+            ${this.knob(s, 'audioConverterBits', 'Bits', continuous)}
+            ${this.indexed(this.ports.audioConverterQuantizer, 'Quantizer', quantizers)}
           </div>
         </div>
         <div class="bank texture">
-          ${this.knob('audioConverterFold', 'Fold', idle)}
-          ${this.knob('audioConverterImages', 'Images', idle)}
-          ${this.knob('audioConverterJitter', 'Jitter', idle)}
-          ${this.knob('audioConverterDither', 'Dither', continuous)}
-          ${this.knob('audioConverterDrive', 'Drive')}
-          ${this.knob('audioConverterTrim', 'Trim')}
-          ${this.knob('audioConverterMix', 'Mix')}
+          ${this.knob(s, 'audioConverterFold', 'Fold', idle)}
+          ${this.knob(s, 'audioConverterImages', 'Images', idle)}
+          ${this.knob(s, 'audioConverterJitter', 'Jitter', idle)}
+          ${this.knob(s, 'audioConverterDither', 'Dither', continuous)}
+          ${this.knob(s, 'audioConverterDrive', 'Drive')}
+          ${this.knob(s, 'audioConverterTrim', 'Trim')}
+          ${this.knob(s, 'audioConverterMix', 'Mix')}
         </div>
         <div class="filter">
           <div class="choices">
-            ${this.indexed('audioConverterFilter', 'Filter', filterTypes)}
-            ${this.indexed('audioConverterPosition', 'Position', filterPositions)}
+            ${this.indexed(this.ports.audioConverterFilter, 'Filter', filterTypes)}
+            ${this.indexed(this.ports.audioConverterPosition, 'Position', filterPositions)}
           </div>
           ${guard([s.audioConverterFilter, s.audioConverterPosition, s.audioConverterCutoff, s.audioConverterResonance, host],
             () => response(s, host))}
           <div class="bank tone">
-            ${this.knob('audioConverterCutoff', 'Cutoff', flat)}
-            ${this.knob('audioConverterResonance', 'Resonance', flat)}
+            ${this.knob(s, 'audioConverterCutoff', 'Cutoff', flat)}
+            ${this.knob(s, 'audioConverterResonance', 'Resonance', flat)}
           </div>
         </div>
       </section>

@@ -5,6 +5,8 @@ import type { Pull } from './drag-target'
 import styles from './styles/whirl-dial.css'
 
 const most = 10, half = 150
+/** Keep the centre of one handle outside the 22px hit radius of the next. */
+const gap = 24
 /** Degrees from the top, clockwise. Slow whirlpools have more room than fast ones. */
 export const spinAngle = (speed: number) => Math.sign(speed) * half * Math.sqrt(Math.min(1, Math.abs(speed) / most))
 export const spinSpeed = (angle: number) => Math.sign(angle) * most * Math.min(1, Math.abs(angle) / half) ** 2
@@ -23,19 +25,18 @@ export interface DialPull { part: DialPart, across: number, down: number, value:
 /** A whirlpool on a chart, to take hold of: its middle, the ring where it is
  * fastest, how fast it turns and how hard it pulls. The middle stands where the
  * element does. The window has a slider for each of the four.
+ * @fires dial-over when the pointer enters a handle
  * @fires dial-held when a hand takes a part, and with nothing when it lets go
  * @fires dial with the part, how far the hand went and the new value */
 export class WhirlDial extends LitElement {
   static override styles = styles
   static override properties = {
-    ring: { type: Number }, speed: { type: Number }, pull: { type: Number }, texts: { attribute: false }, mirrored: { type: Boolean }, room: { type: Number }, held: { state: true },
+    ring: { type: Number }, speed: { type: Number }, pull: { type: Number }, mirrored: { type: Boolean }, room: { type: Number }, held: { state: true },
   }
   /** Pixels from the middle to the ring. */
   declare ring: number
   declare speed: number
   declare pull: number
-  /** What stands beside the ring, the turn and the pull. */
-  declare texts: { ring: string, spin: string, pull: string }
   /** The pull comes from the right. */
   declare mirrored: boolean
   /** Pixels from the middle to the edge of the picture on that side. */
@@ -48,11 +49,10 @@ export class WhirlDial extends LitElement {
     this.ring = this.speed = this.pull = 0
     this.mirrored = false
     this.room = 200
-    this.texts = { ring: '', spin: '', pull: '' }
   }
-  private get outer() { return Math.max(34, this.ring) + 24 }
+  private get outer() { return Math.max(34, this.ring) + gap }
   /** Pixels for each metre a second of pull, so that the strongest still ends in the picture. */
-  private get reach() { return Math.max(6, Math.min(21, (this.room - this.outer - 31) / 4)) }
+  private get reach() { return Math.max(6, Math.min(21, (this.room - this.outer - gap - 14) / 4)) }
 
   private take(part: DialPart) {
     this.start = { ring: this.ring, angle: spinAngle(this.speed), pull: this.pull }
@@ -78,14 +78,14 @@ export class WhirlDial extends LitElement {
   }
   private target(part: DialPart, [x, y]: readonly [number, number], size = 44) {
     return html`<drag-target quiet class=${part} style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--size:${size.toFixed(0)}px"
+      @pointerenter=${() => emit(this, 'dial-over', part)}
       @pull-start=${() => this.take(part)} @pull=${this.move} @pull-end=${this.drop}></drag-target>`
   }
   protected override render() {
-    const { ring, speed, pull, outer, texts, mirrored, held } = this, angle = spinAngle(speed), way = Math.sign(angle) || 1
-    const knob = Math.max(ring, 26), tail = outer + 17 + this.reach * pull, beside = this.room - tail > 72, side = mirrored ? 1 : -1
-    const end = angle + way * 7, sign = (at: number) => (side * at).toFixed(1)
-    const label = (part: DialPart, text: string, x: number, y: number, anchor = 'start') => svg`<text ?data-held=${held === part} x=${x.toFixed(1)} y=${y.toFixed(1)} text-anchor=${anchor}>${text}</text>`
-    const [sx, sy] = point(end, outer + 13), [kx, ky] = point(135, knob)
+    const { ring, speed, pull, outer, mirrored } = this, angle = spinAngle(speed), way = Math.sign(angle) || 1
+    const knob = Math.max(ring, 32), tail = outer + gap + this.reach * pull, side = mirrored ? 1 : -1
+    const sign = (at: number) => (side * at).toFixed(1)
+    const [kx, ky] = point(135, knob)
     const circle = `M0 ${(-ring).toFixed(1)}A${ring} ${ring} 0 1 1 0 ${ring.toFixed(1)}A${ring} ${ring} 0 1 1 0 ${(-ring).toFixed(1)}`
     const turn = arc(0, Math.abs(angle) < .5 ? way * .5 : angle, outer), inward = `M${sign(tail)} 0H${sign(outer + 12)}`
     return html`<svg aria-hidden="true">
@@ -96,12 +96,10 @@ export class WhirlDial extends LitElement {
         <path class="head" d="M-7 -7L6 0L-7 7Z" transform="translate(${spot(angle, outer)}) rotate(${(angle + (way < 0 ? 180 : 0)).toFixed(1)})"/>
         <path class="line" d=${inward}/><path class="head" d="M-7 -6L5 0L-7 6Z" transform="translate(${sign(outer + 12)} 0) rotate(${mirrored ? 180 : 0})"/>
         <circle class="knob" cx=${sign(tail)} r="4.500"></circle>
-        ${ring < 26 ? svg`<path class="line" d="M${spot(135, ring)}L${spot(135, knob)}"/>` : nothing}
+        ${ring < 32 ? svg`<path class="line" d="M${spot(135, ring)}L${spot(135, knob)}"/>` : nothing}
         <circle class="knob" cx=${kx.toFixed(1)} cy=${ky.toFixed(1)} r="6"></circle>
+        <circle class="centre" r="11"/>
         <path class="cross" d="M-9 0H9M0 -9V9"/>
-        ${label('ring', texts.ring, kx + 11, ky + 13)}
-        ${label('spin', texts.spin, sx, sy + 4, Math.abs(end) < 14 || Math.abs(end) > 166 ? 'middle' : end < 0 ? 'end' : 'start')}
-        ${label('pull', texts.pull, side * (beside ? tail + 9 : outer + 12), beside ? 4 : -12, mirrored ? 'start' : 'end')}
       </svg>
       ${this.target('place', [0, 0], Math.max(44, Math.min(150, 1.3 * ring)))}
       ${this.target('pull', [side * tail, 0])}

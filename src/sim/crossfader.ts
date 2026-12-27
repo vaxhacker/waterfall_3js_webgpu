@@ -239,10 +239,11 @@ export class Crossfader {
   }
 
   // The quality and output format are properties of one shared display.
-  display({ quality, size, hdr }: Settings) {
+  // Only an explicit master adjustment sets both levels. A restored mix
+  // can have its own balance, including while the next scene is loading.
+  display({ quality, size, hdr }: Settings, master?: number, other = master) {
     for (const deck of [this.left, this.right]) {
-      // What still plays on is as loud as the slider says.
-      const { audioLevel } = deck.settings
+      const audioLevel = (deck === this.active ? master : other) ?? deck.settings.audioLevel
       for (const scene of deck.before ? [deck, deck.before] : [deck]) {
         const old = scene.settings
         if (old.quality !== quality || old.size !== size || old.hdr !== hdr || old.audioLevel !== audioLevel)

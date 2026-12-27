@@ -49,7 +49,7 @@ Each unedited bookmark opens the closest surviving view or sound. An edited save
 | The Court of White Leaves | [The White Causeway](https://thewaterfall.co/#p=1hr77o9) | Preserve the old pillars. Save the white canopy for a spoken passage with space between each return. |
 | The Oath Stones | [Altar of Ice](https://thewaterfall.co/#p=eanznb) | Keep one bright object against the frozen blue. The glowing altar gives the eye a place to stop. |
 | Beyond the Western Rain | [The Last Warm Light](https://thewaterfall.co/#p=j1u5jh) | The sunset already draws a clean path through the trees. Save the little boat for a colder crossing. |
-| The Windmill Demo | [Temple of the Glowing Orb](https://thewaterfall.co/#p=153v32c) | Keep one moving object by the fall. The glowing orb is easy to follow even at gallery size. |
+| The Windmill Demo | [Temple of the Glowing Orb](https://thewaterfall.co/#p=153v32c) | Low Battery, High Water keeps the turning mill and sets the sails to the beat. The glowing orb is easy to follow even at gallery size. |
 | Please Move the Mouse | [Palm Spring](https://thewaterfall.co/#p=g6rfam) | The striped fish are worth another pass under the lilies. Keep the clear pool and palm shade here. |
 | The Last Two Points | [Saturn · Between the Rings](https://thewaterfall.co/#p=4ochk7) | The ring silhouette is the idea. Close the distance to the planet until the tilt of the ring matters. |
 | Phosphor Burn | [Nobody at the Terminal](https://thewaterfall.co/#p=wwnom4) | Keep the cold blue geometry on a black sky. One moving wireframe is easier to track than a wall of lines. |

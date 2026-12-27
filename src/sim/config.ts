@@ -22,6 +22,7 @@ import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
 import { readWorksSnapshot } from './headworks'
 import { floodActive, readFlood } from './flood-memory'
+import { automated } from './moss-growth'
 import { readDrums } from './drum-fires'
 import type { CrossfaderState } from './crossfader'
 import { inkWeaves } from './paint-cycle'
@@ -386,6 +387,7 @@ const dials = once(() => new Map(Object.entries(controls).map(([key, [, min, max
   [key, { min, max, detector: key.endsWith('GlueSource') }])))
 
 function validateFields(o: Record<string, unknown>, keys: readonly string[]): Partial<Settings> {
+  if (o.altarForm === 'Horned skull') o = Object.assign(draftFrame(o as Settings), { altarForm: 'Black star' })
   // Both historical looks map to opposite ends of the same continuous finish.
   if (o.look === 'Anime cel' || o.look === 'Modern anime') {
     o = Object.assign(draftFrame(o as Settings), { look: 'Anime', celEra: o.look === 'Anime cel' ? 0 : 100 })
@@ -525,10 +527,13 @@ function changes(index: number, settings: Settings, keys: (keyof Settings)[], or
   return { $mix: 1, ...returnPower(values, settings), ...values }
 }
 
-// A mapped fall direction can open the sluice while the authored
-// direction is zero or negative. Save the wet bands of the running gate.
+// Runoff raises the water on a private weather frame, leaving the manual
+// flood switch untouched. A route can also open a gate or raise a zero dial.
 function keepFlood(settings: Settings, sim: Simulation) {
-  return floodActive(settings) || (!settings.hardFloor && settings.worksEnabled && sim.works.active)
+  if (settings.hardFloor) return false
+  if (floodActive(settings) || (settings.worksEnabled && sim.works.active)) return true
+  return (settings.seasonStrength > 0 || automated(settings, 'seasonStrength')) &&
+    (settings.flow > 0 || automated(settings, 'flow'))
 }
 
 // A clock can run past what a file may hold, and the scene could then

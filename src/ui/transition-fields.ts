@@ -4,6 +4,11 @@ import { emit } from './events'
 import { foundation } from './foundation'
 import styles from './styles/transition-fields.css'
 
+const groups = {
+  Morpheus: ['Soft morph', 'Cascade morph'],
+  'Cuts & fades': ['Cut', 'Match', 'Fade'],
+  'Scene effects': ['Iris', 'Wipe', 'Bitshift', 'Ring mod'],
+} satisfies Record<string, Transition[]>
 const halves = { out: 'Out', in: 'In' } as const
 
 /** The kind of a transition and the length of its two halves. The shape of a
@@ -63,9 +68,17 @@ export class TransitionFields extends LitElement {
       ${this.heading ? html`<span>${this.heading}</span>` : nothing}
       <select aria-label=${this.label} data-tip=${mode === 'Video transition' ? 'Combine two finished scenes with a wipe or move.' : transitions[mode]}
         @change=${this.select}>
-        ${Object.keys(transitions).map((name) => html`<option .selected=${name === mode}>${name}</option>`)}
-        ${this.video || mode === 'Video transition' ? html`<option value="Video transition"
-          ?disabled=${!this.video} .selected=${mode === 'Video transition'}>TOASTER · Video transition…</option>` : nothing}
+        ${this.cue === undefined ? Object.keys(transitions).map(name =>
+          html`<option .selected=${name === mode}>${name}</option>`) : html`
+          ${Object.entries(groups).map(([label, modes]) => html`<optgroup label=${label}>
+            ${modes.map(name => html`<option .selected=${name === mode}>${name}</option>`)}
+          </optgroup>`)}
+          ${this.video || mode === 'Video transition' ? html`<optgroup label="Toaster">
+            <option value="Video transition" ?disabled=${!this.video} .selected=${mode === 'Video transition'}>
+              ${this.options.video?.name ?? 'Wipes & moves…'}
+            </option>
+          </optgroup>` : nothing}
+        `}
       </select>
     </label>`
     return this.cue === undefined ? html`${kind}${keys.map((key) => this.range(key))}`

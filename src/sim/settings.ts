@@ -57,6 +57,7 @@ import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
 import { placementSettings } from './moss'
+import { slabGroup } from './monolith'
 import { type groupControls, type groupDefaults, settingGroups } from './setting-groups'
 import { surgeChoices, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
@@ -152,16 +153,27 @@ const lfoControls = Object.fromEntries(
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
 // Keep the original field recorder and pool controls at their saved indices.
-const { audioNightGlass, ...originalAudio } = audioDefaults
-const { audioNightGlass: glassControl, ...originalAudioControls } = audioControls
+const { audioNightGlass, ...audio } = audioDefaults
+const { audioNightGlass: glassControl, ...dials } = audioControls
+// A new strip extends several generated tables. Keep the released positions
+// of every other dial and append the entire strip after the Monolith controls.
+function splitPipe<T extends object>(table: T) {
+  type Key = Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>
+  const original = {}, pipe = {}
+  for (const [key, value] of Object.entries(table))
+    Reflect.set(/^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original, key, value)
+  return [original as Omit<T, Key>, pipe as Pick<T, Key>] as const
+}
+const [originalAudio, pipeDefaults] = splitPipe({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls] = splitPipe({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // These dials extend older instruments. Append them after the last group
 // in 1.12.1 so future groups keep all three sets of positions intact.
-function orderedGroups<P extends 'controls' | 'defaults', T extends object>(part: P, extra: T) {
+function orderedGroups<P extends 'controls' | 'defaults', T extends object>(part: P, extra: T, pipe: P extends 'controls' ? typeof pipeControls : typeof pipeDefaults) {
   const groups = settingGroups.map(group => group === placementSettings
-    ? { ...group[part], ...extra } : group[part])
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T
+    ? { ...group[part], ...extra } : group === slabGroup ? { ...group[part], ...pipe } : group[part])
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T & typeof pipe
 }
 export const motionDefaults = {
   ...moteDefaults,
@@ -251,7 +263,6 @@ export const motionDefaults = {
   ...rippleDefaults,
   ...chainDefaults,
   ...originalAudio,
-  ...insertDefaults,
   routeAmounts: {},
   routeRanges: {},
   chainLanes: {},
@@ -701,7 +712,6 @@ export const controls = {
   ...rippleControls,
   ...chainControls,
   ...originalAudioControls,
-  ...insertControls,
   ...colorControls,
   ...gradeControls,
   ...effectControls,
@@ -1075,7 +1085,7 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
-  ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }),
+  ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }, pipeControls),
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1290,7 +1300,7 @@ export const defaults: Settings = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
-  ...orderedGroups('defaults', { resortReplace, audioNightGlass }),
+  ...orderedGroups('defaults', { resortReplace, audioNightGlass }, pipeDefaults),
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

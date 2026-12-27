@@ -72,8 +72,9 @@ export async function checkAnalogRender(page, source) {
     }
     const rates=[32000,44100,48000,96000]
     for (let i=0;i<tracks.length-1;i++) {
-      await impulse(tracks[i],rates[(i>>2)%4],i%4)
-      await impulse(tracks[i],48000,i%4,true)
+      const model = i % analogModels.length
+      await impulse(tracks[i], rates[Math.floor(i / analogModels.length) % rates.length], model)
+      await impulse(tracks[i], 48000, model, true)
     }
     const curves=analogModels.map(model=>toneCurve(analogBands(model,0,0,1000,0),[40,200,1000,5000,10000]))
     // Low-level tone through the actual final bus. A second Master pass
@@ -266,6 +267,8 @@ export async function checkAnalogRender(page, source) {
   assert.equal(report.silence,0)
   assert.ok(report.level>.08&&report.level<.4)
   assert.ok(Math.abs(report.masterGain-6)<.08,JSON.stringify(report))
+  assert.equal(report.curves.length, 8)
+  assert.equal(new Set(report.curves.map(row => row.map(x => x.toFixed(3)).join(','))).size, 8)
   const [clean,passive,iron,discrete]=report.curves
   assert.ok(clean.every(v=>Math.abs(v)<1e-6))
   assert.ok(passive[0]>1.4&&passive[1]<-.3&&passive[4]>.9)

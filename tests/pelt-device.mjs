@@ -8,7 +8,7 @@ export async function checkPelt(page) {
     const shell = document.createElement('studio-window')
     shell.id = 'pelt'
     shell.className = 'instrument'
-    shell.heading = 'PELT'
+    shell.heading = 'MOSS'
     shell.style.zIndex = '502'
     updateWindowStyle(shell.style, defaults)
     const view = document.createElement('instrument-view')
@@ -209,7 +209,7 @@ export async function checkPelt(page) {
     await wait()
     const place = await shell.boundingBox()
     assert.ok(place.y >= 66 && place.y + place.height <= 844, 'the main bar of the app stays in view on a phone')
-    console.log('PELT ·', settings, 'settings, placement, stones, ring, diamond, looks and eleven sizes, at rest and under automation')
+    console.log('MOSS ·', settings, 'settings, placement, stones, ring, diamond, looks and eleven sizes, at rest and under automation')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

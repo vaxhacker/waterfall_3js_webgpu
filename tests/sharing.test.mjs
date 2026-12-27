@@ -608,7 +608,11 @@ test('a connection survives every way of saving, also where its number is the de
   }
   await save(keys, false)
   // A link holds fewer connections. Try the settings that are left out while unused.
-  await save(equal.filter(key => Object.hasOwn(laterDefaults, key)), true)
+  // Bound each URL independently of the number of strips while covering every key.
+  const linked = equal.filter(key => Object.hasOwn(laterDefaults, key))
+  // The A/B case saves the routes twice, so leave room for both copies.
+  const group = 120
+  for (let i = 0; i < linked.length; i += group) await save(linked.slice(i, i + group), true)
 })
 
 test('Ribbon Candy links and tours made before the landing eddies keep their smooth dye', async () => {
@@ -965,5 +969,75 @@ test('Nine Hours per Frame keeps saved views of the pavilion while bookmarks fol
     const current = { ...now, ...edit }
     const file = sceneJSON(current, new CameraRig(), new Simulation(), index)
     assert.deepEqual(await open(new URL(await shareURL(file, site)).hash), current)
+  }
+})
+
+test('scene files from before seasonal runoff open with catchment effects off', async () => {
+  const off = { floorErosion: 0, seasonStrength: 0, seasonLength: 120, debrisRate: 0 }
+  const saved = settings => sceneJSON(settings, new CameraRig(), new Simulation(), 0)
+  const open = text => restoreScene(text, new CameraRig(), new Simulation()).settings
+  const original = { ...preset(0), hardFloor: true, floorDrain: 18, floorRelief: 4 }
+  const old = JSON.parse(saved(original))
+  for (const key of Object.keys(off)) delete old.settings[key]
+  const restored = open(JSON.stringify(old))
+  assert.equal(restored.floorDrain, 18)
+  assert.equal(restored.floorRelief, 4)
+  assert.equal(restored.hardFloor, true)
+  const resaved = JSON.parse(saved(restored))
+  for (const [key, value] of Object.entries(off)) {
+    assert.equal(restored[key], value, key)
+    assert.ok(!Object.hasOwn(resaved.settings, key), key)
+  }
+
+  const edits = { floorErosion: 38, seasonStrength: 75, seasonLength: 90, debrisRate: 12 }
+  const file = saved({ ...original, ...edits })
+  const url = await shareURL(file, 'https://example.com/')
+  for (const scene of [open(file), open(await readShare(new URL(url).hash))])
+    for (const [key, value] of Object.entries(edits)) assert.equal(scene[key], value, key)
+})
+
+test('VRML edits restore the old model, while new links preserve independent finishes', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
+  for (const [name, form, finish] of [
+    ['Annex D', 'vrStudyForm', 'vrStudyFinish'],
+    ['Temple of the Glowing Orb', 'vrTempleForm', 'vrTempleFinish'],
+    ['The Windmill Demo', 'vrMillForm', 'vrMillFinish'],
+    ['Towers on 28.8', 'vrTowerForm', 'vrTowerFinish'],
+    ['Space Two', 'vrShipForm', 'vrShipFinish'],
+    ['Nine Hours per Frame', 'vrTempleForm', 'vrTempleFinish'],
+    ['Low Battery, High Water', 'vrMillForm', 'vrMillFinish'],
+    ['Somebody Left the Lights On', 'vrShipForm', 'vrShipFinish'],
+  ]) {
+    const index = presets.findIndex(p => p.name === name)
+    const old = await open(wire('scene', [name, { $mix: 1, flow: 8 }, camera, 7, 6, 12, true]))
+    assert.equal(old[form], 0, name)
+    assert.equal(old[finish], 0, name)
+    assert.equal(old.flow, 8)
+    if (name === 'The Windmill Demo') {
+      // An old link used the original lattice. Edits saved after the mill
+      // changed named the new form, finish and hue in their own patch.
+      assert.equal(index, -1)
+      assert.equal(old.vrMill, 1.16)
+      assert.equal(old.vrMachHue, 35)
+      const edit = await open(wire('scene', [name, {
+        $mix: 1, flow: 9, vrMillForm: 1, vrMillFinish: 5, vrMachHue: 40, vrInlay: 62,
+      }, camera, 7, 6, 12, true]))
+      assert.deepEqual([edit.vrMill, edit.vrMillForm, edit.vrMillFinish, edit.vrMachHue, edit.vrInlay, edit.flow],
+        [1.16, 1, 5, 40, 62, 9])
+      continue
+    }
+    const now = preset(index)
+    assert.ok(now[finish], name)
+    if (name === 'Somebody Left the Lights On') assert.equal(now[form], 0)
+    else assert.ok(now[form], name)
+    if (name === 'Space Two') {
+      assert.equal(old.longitude, -33.6)
+      assert.equal(old.vrShipSize, 1.55)
+      assert.equal(old.frameYaw, 7.6)
+    }
+    const edited = { ...now, vrTempleFinish: 2, vrMillFinish: 5, vrShipFinish: 6 }
+    const file = sceneJSON(edited, new CameraRig(), new Simulation(), index)
+    assert.deepEqual(await open(new URL(await shareURL(file, 'https://example.org/')).hash), edited)
   }
 })

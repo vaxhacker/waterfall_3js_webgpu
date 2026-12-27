@@ -53,6 +53,8 @@ export class TreeScale extends LivePicture {
   private readonly painted = new WeakMap<HTMLCanvasElement, string>()
   private drawn = 0
 
+  protected override get blank() { return !this.preview && !this.real && !this.drawn }
+
   private get find() { return requiredElements(this.renderRoot) }
 
   protected override *paint({ density }: Sheet) {
@@ -101,9 +103,10 @@ export class TreeScale extends LivePicture {
         <path d=${`M0 0 52 ${scaleTop - seen}H100V${scaleTop}H0Z`}/><path class="edge" d=${`M0 0 52 ${scaleTop - seen}H100`}/></svg>` : nothing}
       <i class="axis"></i>
       ${this.preview ? html`${previewFalls()}${previewTree()}${previewGround()}` : html`
-        <canvas class="falls"></canvas><canvas class="tree" ?hidden=${this.real}></canvas>
+        <canvas class="falls"></canvas>${previewFalls()}
+        <canvas class="tree" ?hidden=${this.real}></canvas>${previewTree()}
         <redwood-glass class="tree" shot="whole" ?hidden=${!this.real} .metres=${scaleTop} .watchVideo=${this.watchVideo}
-          @tree-shown=${(event: CustomEvent<number | undefined>) => { this.real = event.detail !== undefined }}></redwood-glass><canvas class="ferns"></canvas>`}
+          @tree-shown=${(event: CustomEvent<number | undefined>) => { this.real = !!event.detail }}></redwood-glass><canvas class="ferns"></canvas>${previewGround()}`}
       <svg class="person" viewBox="0 0 100 180"><path d=${personPath}/></svg>
       <div class="rule">${marks.map(mark => html`<span style=${`--at:${mark}`}>${mark}</span>`)}</div>
       <small class="person">1.8 m</small><small class="falls">6 m</small>

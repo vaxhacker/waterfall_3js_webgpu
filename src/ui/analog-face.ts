@@ -5,6 +5,10 @@ import { toneCurve } from '../sim/equalizer'
 // Painted here so the picker has no assets to load and no second audio graph.
 // Each face and plot uses the four settings that would be heard on selection.
 const plates = {
+  Program: ['#27587a','#182736','#efdbac','Passive LC · Program','58 Hz  ·  10.5 kHz'],
+  Broadcast: ['#756b56','#302d27','#f2cb70','Passive LC · 2 dB','Four mid taps'],
+  Cinema: ['#51665d','#172f29','#f6e1bb','Passive LC · Film','Eight mid taps'],
+  'Air Coil': ['#5a6382','#252438','#b2f6ef','Passive LC · Air','72 Hz  ·  14.2 kHz'],
   Clean:    ['#455454', '#202928', '#cfddd5', 'Three bands', '135 Hz  ·  6.5 kHz'],
   Passive:  ['#427b94', '#204664', '#fae9c9', 'Coupled shelves', '92 Hz  ·  270 Hz'],
   'Class A': ['#605654', '#342f31', '#ff8266', 'Wide shelves', '110 Hz  ·  12 kHz'],
@@ -25,7 +29,8 @@ export function toneText(name: ToneKnob, value: number) {
 export const analogChoices = analogModels.map((id) => {
   const [light, dark, cap] = plates[id]
   return {
-    id, label: id,
+    id, label: id, group: id === 'Clean' || id === 'Passive' || id === 'Class A' || id === 'Discrete'
+      ? 'Original curves' : 'Vintage emulations · Passive LC',
     diagram: html`<svg aria-hidden="true" viewBox="0 0 150 62" width="78" height="34">
       <rect width="150" height="62" rx="4" fill=${dark} />
       <path d="M1 2H149V29H1Z" fill=${light} />
@@ -88,9 +93,9 @@ export function analogFace(model: AnalogModel, low: number, mid: number, hz: num
       <path d="M-4 4 4 -4" stroke="#121212" stroke-width="4"/>
     </g>`))}
     <g fill="#fff4de" text-anchor="middle">
-      <text x="144" y="83" font-family="Georgia,serif" font-style="italic" font-size="44" font-weight="bold">${model}</text>
+      <text x="144" y="83" font-family="Georgia,serif" font-style="italic" font-size=${model.length > 7 ? 34 : 44} font-weight="bold">${model}</text>
       <path d="M62 106H226" stroke="#fff4de" stroke-width="2"/>
-      <text x="144" y="147" font-size="22" font-weight="bold">${style}</text>
+      <text x="144" y="147" font-size="18" font-weight="bold">${style}</text>
       <text x="144" y="182" font-size="20">${points}</text>
     </g>
     ${knobs.map((name,i) => knob(name,i,values[name], name==='Hz' ? '#edb466' : cap))}
