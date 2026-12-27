@@ -309,6 +309,8 @@ export class SoundMixer extends AudioPanel {
       const picker = this.renderRoot.querySelector('rack-add')?.shadowRoot
         ?.querySelector<import('./face-picker').FacePicker<RackEffect>>('face-picker')
       if (!picker?.previewChoice(effect)) return false
+      // The first strip can expand below the phone viewport after focus.
+      picker.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
       spotlight(picker)
       return `Add ${effectNames[effect]} to ${trackName(hit.track)} to set ${settingLabel(field)}.`
     }

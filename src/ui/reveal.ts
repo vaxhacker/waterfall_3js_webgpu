@@ -128,7 +128,7 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
   // Its tooltip would cover the control. It comes back on the next move.
   if (target) focusWindow(target)
   // A slider spread over a painted face says which part of it is the control.
-  spotlight(native(slider) ? wholeControl(slider, field) : slider.parentElement?.querySelector(':scope > [data-ring]') ?? slider)
+  spotlight(native(slider) || slider.hasAttribute('data-entry') ? wholeControl(slider, field) : slider.parentElement?.querySelector(':scope > [data-ring]') ?? slider)
   const idle = 'idleHint' in slider ? slider.idleHint : echoIdle(field, (panel as LitElement & { settings?: Settings }).settings)
   return idle ? `${settingLabel(field)} is idle here · ${idle.replace(/\.$/, '')}.` : true
 }

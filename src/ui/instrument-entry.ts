@@ -1,5 +1,6 @@
 import { darkInscription } from '../sim/altar'
 import { desktopFor } from '../sim/desktops'
+import { micKey, stands } from '../sim/field-mic-design'
 import { zoomProfile } from '../sim/lens'
 import { activeProfile } from '../sim/lens-profiles'
 import { materialInDose } from '../sim/material-studio'
@@ -50,6 +51,11 @@ export function scriptureDelayIdle(s: Settings) {
 /** Search may arrive before an effect is enabled. Lead to the one control
  * that exposes its settings without silently changing the user's scene. */
 export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
+  if (key.startsWith('audioFieldMic') && key.endsWith('Mute')) {
+    const stand = stands.find(n => micKey(n, 'Mute') === key)
+    if (stand && !Math.round(s[micKey(stand, 'Model')]))
+      return { focus: micKey(stand, 'Model'), hint: `Choose mic ${stand} to use Mute.` }
+  }
   if (instrumentFor(key) === 'river' && key !== 'riverEnabled') {
     if (!s.riverEnabled) return { focus: 'riverEnabled', hint: `Turn on Upstream river to set ${settingLabel(key)}.` }
     if (key === 'riverSpeed' && !s.riverLinked)

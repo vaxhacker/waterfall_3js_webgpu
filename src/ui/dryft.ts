@@ -12,7 +12,7 @@ import { desk, deskLayer, type DeskView, findView } from './dryft-desk'
 import './dryft-picture'
 import type { OpenLayer } from './dryft-picture'
 import { pipework, type Tap } from './dryft-pipes'
-import { tubeCurve } from './dryft-station'
+import { type DryftStation, tubeCurve } from './dryft-station'
 import { emit, type Field, SettingsPanel } from './fields'
 import './glass-tube'
 import { instrumentFor } from './instrument-catalog'
@@ -85,7 +85,10 @@ export class DryftStudio extends SettingsPanel {
     const view = findView(field, this.view)
     if (!view) return false
     await this.open(view, view.at === 'layer' && deskLayer(view.layer).amount === field ? undefined : field as Parameter)
-    return revealSetting(this, field)
+    // The vane becomes inert as soon as the narrow wind desk opens.
+    // Its regulator stays reachable through the first resize.
+    const station = field === 'moteWind' ? this.renderRoot.querySelector<DryftStation>('dryft-station') : null
+    return revealSetting(station ?? this, field)
   }
   private get tubes() { return [...this.renderRoot.querySelectorAll<HTMLElement>('glass-tube')] }
 
