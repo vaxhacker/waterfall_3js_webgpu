@@ -170,17 +170,16 @@ export function packText({ scene, tours, favorites }: PackContents) {
     throw new SharingError('Choose at most ' + maxTours + ' tours per pack.')
   if (tours.reduce((stops, tour) => stops + tour.cues.length, 0) > maxStops)
     throw new SharingError('Choose at most ' + maxStops + ' stops across all tours in the pack.')
-  const text = JSON.stringify(
-    {
-      pack: 1,
-      ...(scene === undefined ? {} : { scene: JSON.parse(scene) }),
-      ...(tours.length ? { tours: tours.map(tourEntry) } : {}),
-      ...(favorites.length ? { favorites } : {}),
-    },
-    null,
-    2,
-  )
-  return checkedText(text)
+  const pack = {
+    pack: 1,
+    ...(scene === undefined ? {} : { scene: JSON.parse(scene) }),
+    ...(tours.length ? { tours: tours.map(tourEntry) } : {}),
+    ...(favorites.length ? { favorites } : {}),
+  }
+  // A scene and its tour can repeat thousands of modulation routes.
+  // Let indentation go before rejecting a pack that fits in full.
+  const text = JSON.stringify(pack, null, 2)
+  return fitsDocument(text) ? text : checkedText(JSON.stringify(pack))
 }
 
 /** A name for the file, offered to the person who has to type it on GitHub. */

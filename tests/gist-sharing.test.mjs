@@ -563,6 +563,20 @@ test('pack export enforces the same tour, combined stop and file limits as Open'
   await fails(() => m.packText({ tours: [], favorites: ['雪'.repeat(Math.ceil(m.maxDocument / 3))] }), /8 MB/)
 })
 
+test('packs trim indentation only when necessary and enforce the exact UTF-8 byte limit', async () => {
+  const name = m.presets[0].name
+  const pack = padding => m.packText({ tours: [], favorites: [name, padding] })
+  const base = { pack: 1, favorites: [name, ''] }
+  assert.equal(pack(''), JSON.stringify(base, null, 2))
+  const space = m.maxDocument - Buffer.byteLength(JSON.stringify(base))
+  const padding = '雪'.repeat(Math.floor(space / 3)) + 'x'.repeat(space % 3)
+  const full = pack(padding)
+  assert.equal(Buffer.byteLength(full), m.maxDocument)
+  assert.deepEqual(JSON.parse(full).favorites, [name, padding])
+  assert.deepEqual(m.readDocument(full).favorites, [name])
+  await fails(() => pack(padding + 'x'), /8 MB/)
+})
+
 test('a saved tour and its compact Gist both fit the reader, including UTF-8 bytes', async () => {
   const tour = m.parseTour(JSON.stringify(custom()))
   const large = { ...tour, cues: Array(2001).fill(tour.cues[0]) }

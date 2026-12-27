@@ -183,7 +183,7 @@ test('Light detail follows the physical camera and leaves diagnostics, bypass an
     renderer.geometryScale = budget.scale(false, before)
     renderer.render(output, rig, sim, settings, 0)
     const globals = device.log.uniforms.findLast(u => u.length === globalsLength)
-    return readGlobal(globals, 'transport')[3]
+    return readGlobal(globals, 'cinemaSurface')[3]
   }
   try {
     assert.equal(draw(s), .75)
