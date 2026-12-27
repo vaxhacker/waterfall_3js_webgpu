@@ -57,13 +57,23 @@ fn raftCoords(p:vec2f,stretch:f32)->vec2f{
   return vec2f(dot(p,tangent),dot(p,vec2f(-tangent.y,tangent.x))/stretch);
 }
 
-// A pixel covers more cells where neighbouring currents diverge. Follow
-// the longer screen axis of each moving pattern, up to twice the surface
-// footprint. Uniform drift needs only the original shutter filter.
-fn foamFootprint(dx:vec4f,dy:vec4f,age:f32,pixel:f32)->f32{
-  let x=dx.xy-age*dx.zw;
-  let y=dy.xy-age*dy.zw;
-  return clamp(max(length(x),length(y)),pixel,2.*pixel);
+// Follow the longer axis of each moving pattern. A uniform current only
+// translates the pattern, so its normal shutter filter is enough.
+fn foamOffset(dx:vec4f,dy:vec4f,offset:f32,pixel:f32)->vec2f{
+  let a=dx.xy-offset*dx.zw;
+  let b=dy.xy-offset*dy.zw;
+  let along=select(a,b,dot(b,b)>dot(a,a));
+  let width=length(along);
+  let shift=smoothstep(1.01,1.28,width/max(pixel,.000001));
+  return along*(.25*shift*min(1.,2.*pixel/max(width,.000001)));
+}
+
+// Spread the samples symmetrically when one pixel covers a stretched
+// patch. Retain the original fade so that a shear cannot erase the raft.
+fn filterFilms(uv:vec2f,delta:vec2f,span:f32,age:f32,light:vec2f,halfway:vec3f,strain:f32)->vec3f{
+  let f=cellFilms(uv-delta,span,age,light,halfway,strain);
+  if(all(delta==vec2f(0.))){return f;}
+  return .5*(f+cellFilms(uv+delta,span,age,light,halfway,strain));
 }
 
 struct RaftDetail{cover:f32,scattering:f32,holes:f32,rim:f32,gleam:f32}
@@ -100,10 +110,9 @@ fn foamDetail(p:vec3f,eye:vec3f,n:vec3f,micro:vec2f,velocity:vec2f,pixel:f32,
   // over a 1/180 s shutter into account. The raft remains at every LOD.
   let diameter=g.bubbleCell.x;
   let stretch=mix(1.,g.bubbleCell.w,.45+.55*sat(1.85*strain));
-  let widths=vec2f(foamFootprint(dx,dy,offsets.x,pixel),foamFootprint(dx,dy,offsets.y,pixel));
-  let span=max(widths,vec2f(length(velocity)/180.))/(diameter*min(1.,stretch));
-  let resolved=1.-smoothstep(vec2f(.15),vec2f(.73),span);
-  if(any(resolved>vec2f(0.))&&cloud>.001){
+  let span=max(pixel,length(velocity)/180.)/(diameter*min(1.,stretch));
+  let resolved=1.-smoothstep(.15,.73,span);
+  if(resolved>0.&&cloud>.001){
     let projected=raftCoords(g.sun.xz,stretch);
     let light=projected/max(1.,length(projected));
     let halfDir=normalize(eye+g.sun.xyz+vec3f(0.,.0001,0.));
@@ -117,17 +126,18 @@ fn foamDetail(p:vec3f,eye:vec3f,n:vec3f,micro:vec2f,velocity:vec2f,pixel:f32,
     let sort=g.bubbleDetail.x;
     let grade=smoothstep(vec2f(.27),vec2f(.74),vec2f(dot(a,vec2f(.77,.23)),dot(b,vec2f(.77,.23))));
     let age=clamp(vec2f(dry)+sort*(grade-.5)*.89,vec2f(0.),vec2f(1.));
-    let f0=cellFilms(u0,span.x,age.x,light,localHalf,strain);
-    let f1=cellFilms(u1,span.y,age.y,light,localHalf,strain);
+    let d0=raftCoords(foamOffset(dx,dy,offsets.x,pixel),stretch)/diameter;
+    let d1=raftCoords(foamOffset(dx,dy,offsets.y,pixel),stretch)/diameter;
+    let f0=filterFilms(u0,d0,span,age.x,light,localHalf,strain);
+    let f1=filterFilms(u1,d1,span,age.y,light,localHalf,strain);
     let share=clamp(1.+(grade-.67)*sort,vec2f(.07),vec2f(1.07));
-    detail=mix(f0*share.x*resolved.x,f1*share.y*resolved.y,crossfade);
+    detail=mix(f0*share.x,f1*share.y,crossfade)*resolved;
     // Smaller, nearly circular pockets fill only the spaces between
     // resolved walls. Fade out the entire lookup before it can shimmer.
     let pinSpan=span*3.41;
-    if(g.bubbleDetail.y>0.&&any(pinSpan<vec2f(.58))){
-      let fade=1.-smoothstep(vec2f(.16),vec2f(.58),pinSpan);
-      let fine=mix(foamPockets(u0*3.41,pinSpan.x)*fade.x,foamPockets(u1*3.41,pinSpan.y)*fade.y,crossfade);
-      let amount=g.bubbleDetail.y*sat(1.-detail.x);
+    if(g.bubbleDetail.y>0.&&pinSpan<.58){
+      let fine=mix(foamPockets(u0*3.41,pinSpan),foamPockets(u1*3.41,pinSpan),crossfade);
+      let amount=g.bubbleDetail.y*(1.-smoothstep(.16,.58,pinSpan))*sat(1.-detail.x);
       detail+=vec3f(.51*fine.x,.39*fine.y,.13*fine.y)*amount;
     }
   }

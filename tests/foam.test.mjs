@@ -228,8 +228,8 @@ if (process.env.CASCADE_DAWN)
           if(id.y==127u){
             let dx=vec4f(1.,0.,0.,0.);
             let dy=vec4f(0.,1.,0.,2.);
-            result[i+2u]=vec4f(foamFootprint(dx,vec4f(dy.xy,0.,0.),-.25,1.),
-              foamFootprint(dx,dy,-.25,1.),foamFootprint(dx,dy,.25,1.),foamFootprint(dx,dy,-1.,1.));
+            result[i+2u]=vec4f(foamOffset(dx,vec4f(dy.xy,0.,0.),-.25,1.).y,
+              foamOffset(dx,dy,-.25,1.).y,foamOffset(dx,dy,.25,1.).y,foamOffset(dx,dy,-1.,1.).y);
           }
         }
       `
@@ -334,7 +334,7 @@ if (process.env.CASCADE_DAWN)
       assert.ok(beads > 1 && walls > 1 && groups > 1, JSON.stringify({ beads, walls, groups }))
       // The final row probes uniform drift, opposite phases and the cap.
       const last = clear.length - 4
-      assert.deepEqual([...clear.slice(last)], [1, 1.5, 1, 2])
+      assert.deepEqual([...clear.slice(last)], [0, .375, 0, .5])
       // The CPU moves landed pigment and the GPU carries bubbles over
       // the same curved footprint, in world metres on both sides.
       const patch = {
