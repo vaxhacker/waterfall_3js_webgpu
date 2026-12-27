@@ -17,11 +17,9 @@ export interface Folder {
   key?: string
   pins?: AppPreset[]
 }
-export interface Peek {
-  id: AppId
-  folder?: Folder
-  preset?: AppPreset
-}
+export type Peek =
+  | { folder: Folder; id?: never; preset?: never }
+  | { id: AppId; preset?: AppPreset; folder?: never }
 
 // Split long folders while keeping new apps visible without another registration.
 const sections: Partial<Record<AppId, string>> = {
@@ -237,8 +235,8 @@ export class AppFolders extends LitElement {
         @dragover=${personal ? (e: DragEvent) => acceptLink(e, true) : nothing}
         @dragleave=${personal ? leaveLink : nothing}
         @drop=${personal ? (e: DragEvent) => this.drop(e, personal) : nothing}
-        @pointerenter=${(e: PointerEvent) => id && this.peek(e, { id, folder })}
-        @focus=${(e: FocusEvent) => id && this.peek(e, { id, folder })}
+        @pointerenter=${(e: PointerEvent) => this.peek(e, { folder })}
+        @focus=${(e: FocusEvent) => this.peek(e, { folder })}
         @click=${(e: MouseEvent) => this.toggle(e, key, folder)}>
         ${icon('right', 14)}${children && id ? appIcon(id, 17) : icon('folder', 17)}
         <span>${name}</span><small>${ids.length + pins.length}</small>

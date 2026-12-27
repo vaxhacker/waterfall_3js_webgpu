@@ -152,8 +152,6 @@ export class InstrumentMenu extends LitElement {
   private pickFolder(folder?: Folder) {
     this.folder = folder
     this.filter(this.query)
-    const id = folder?.ids[0] ?? folder?.pins?.[0]?.app
-    if (folder && id) this.peek(id, { id, folder })
   }
   private toggleFolders() {
     this.folders = !this.folders
@@ -193,20 +191,20 @@ export class InstrumentMenu extends LitElement {
 
   private peek(id?: AppId, detail?: Peek) {
     this.stopWaiting()
-    if (!id || !this.preview || !this.expanded || !this.canPreview.matches) {
+    if ((!id && !detail?.folder) || !this.preview || !this.expanded || !this.canPreview.matches) {
       this.shown = undefined
       this.detail = undefined
       return
     }
     if (this.shown === id && !detail && !this.detail) return
-    warmPreview(id)
+    if (id) warmPreview(id)
     this.next = id
     // The mouse is heard once in a frame. When frames are slow it can be
     // somewhere else by now, and the next frame says so first.
     this.previewDelay = window.setTimeout(() => {
       this.previewFrame = requestAnimationFrame(() => {
         this.next = undefined
-        if (this.expanded && (detail || this.offers(id))) {
+        if (this.expanded && (detail || (id && this.offers(id)))) {
           this.detail = detail
           this.shown = id
         }
@@ -227,7 +225,7 @@ export class InstrumentMenu extends LitElement {
   /** The pointer went on before the next app took over, so the one in the
    * preview stays there. */
   private keepShown() {
-    if (this.shown && this.offers(this.shown)) this.stopWaiting()
+    if (this.detail?.folder || (this.shown && this.offers(this.shown))) this.stopWaiting()
   }
 
   /** A shortcut can preview an app outside the filtered directory. */
@@ -355,7 +353,7 @@ export class InstrumentMenu extends LitElement {
     const y = height - (button.bottom - top) > 300 ? Math.max(top + 8, button.bottom + 8) : top + 8
     const w = Math.min(this.preview && this.canPreview.matches ? 1560 : 760, width - 16)
     if (!this.canPreview.matches) this.peek()
-    else if (!this.shown) this.peek(this.results.ids[Math.max(0, this.current)])
+    else if (!this.shown && !this.detail?.folder) this.peek(this.results.ids[Math.max(0, this.current)])
     style.width = `${w}px`
     style.left = `${Math.max(left + 8, Math.min(left + width - w - 8, button.right - w))}px`
     style.top = `${y}px`
@@ -502,7 +500,8 @@ export class InstrumentMenu extends LitElement {
     const first = keyword && this.lit(keyword) ? ids.indexOf(keyword) : this.step(1)
     if (value.trim()) this.current = first
     const id = this.results.ids[first]
-    this.peek(id)
+    if (this.folder) this.peek(undefined, { folder: this.folder })
+    else this.peek(id)
     this.renderRoot.querySelector('.directory')?.scrollTo(0, 0)
     if (id && (this.family || keyword)) void this.updateComplete.then(() => this.bringUp(id))
   }
@@ -639,6 +638,7 @@ export class InstrumentMenu extends LitElement {
 
   private directory() {
     const { ids, groups } = this.results
+    const folder = this.detail?.folder
     const preset = this.detail?.preset
     const id = ids[this.current]
     const count = ids.filter((id) => this.lit(id)).length
@@ -697,11 +697,14 @@ export class InstrumentMenu extends LitElement {
       ${
         this.preview
           ? html`<div class="preview" @pointerenter=${this.keepShown}>
-        ${this.shown && this.offers(this.shown) ? html`
-          ${this.detail?.folder ? html`<div class="summary">
-            <strong>${this.detail.folder.name} · ${this.detail.folder.ids.length + (this.detail.folder.pins?.length ?? 0)}</strong>
-            <div>${this.detail.folder.ids.map(id => String(appDirectory[id].title)).concat(this.detail.folder.pins?.map(p => p.name) ?? []).join(' · ')}</div></div>`
-            : preset ? html`<div class="summary"><strong>${appDirectory[this.shown].title} · ${preset.name}</strong>
+        ${folder ? html`<div class="summary contents">
+          <strong>${folder.name} · ${folder.ids.length + (folder.pins?.length ?? 0)}</strong>
+          <ul>
+            ${folder.ids.map(id => html`<li>${appIcon(id, 18)}${appDirectory[id].title}</li>`)}
+            ${folder.pins?.map(item => html`<li>${appIcon(item.app, 18)}${item.name} · ${appDirectory[item.app].title}</li>`)}
+          </ul>
+        </div>` : this.shown && this.offers(this.shown) ? html`
+          ${preset ? html`<div class="summary"><strong>${appDirectory[this.shown].title} · ${preset.name}</strong>
               <div>${preset.loupe ? 'Restore the loupe controls.' : preset.description ?? appNotes[this.shown].use}</div>
               <button @click=${() => this.applyPreset(preset)}>Apply and open ${icon('open', 15)}</button></div>`
             : html`<app-caption .app=${this.shown} .query=${this.query} @keyword=${this.keyword}></app-caption>`}
