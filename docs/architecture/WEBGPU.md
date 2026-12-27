@@ -58,12 +58,15 @@ Open `.cache/shaders.html` in Firefox. It checks both scene modules and instrume
 Use two trusted checkouts on the same release with dependencies installed. Build each with `npm run build`. Keep the two output directories intact. The following commands run from the candidate, with the other checkout at `../before`.
 
 ```sh
+node tests/rock-rebuilds.mjs ../before
 npm run test:sliders -- --only flow,reflection,exposure
 npm run test:sliders -- --hardware --rounds 3 --both-orders --slides --against ../before/dist/offline.html
 TRACE=0 TIMESTAMPS=1 npm run test:render-stress -- ../before 0 134 0
 TIMESTAMPS=1 WRAP=1 SLIDE=1 ROUNDS=2 npm run test:render-stress -- . 0 134 0
 REPORT_PIXELS=1 WIDTH=768 FRAMES=24 WARMUP=0 STEP=2 node tests/render-pairs.mjs . 0 134 333 486
 ```
+
+The rock rebuild comparison needs only the source and dependencies in both checkouts. It sweeps the eight rock sliders in both directions at six terrain seeds. It compares every byte of the mesh, collision data and water table. The first seed warms up the two builds. The timings cover CPU work only. Pass `.` as the reference to compare two copies of the same code.
 
 The Chrome test uses fresh profiles and real Explorer range inputs. Add `--slides` to follow the 20 regular sliders with all eight rock controls. To test only the rock, start with `--only slideRun,slideSteps,slideLedge` so Rock slope enables the remaining controls. Each drag overshoots both ends, reverses direction and stops inside the track. After each release it checks the stored value, the value seen by the renderer and two samples of the moving picture. `--hardware` selects native Vulkan on Linux and rejects a fallback adapter. Each trusted input must emit a setting change. Across builds the test compares both complete sequences, including the intermediate values of logarithmic sliders. A change to the theme, preset or track width can change the value at the same mouse position.
 

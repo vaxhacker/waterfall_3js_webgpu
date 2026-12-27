@@ -1,0 +1,101 @@
+// node tests/rock-rebuilds.mjs ../before
+// Isolate CPU work while the rock changes. No GPU or built site needed.
+import assert from 'node:assert/strict'
+import { comparisonBuilds } from './comparison-builds.mjs'
+import { slideEdits } from './slider-path.mjs'
+
+const [base] = process.argv.slice(2)
+if (!base) throw Error('Pass a baseline checkout or . for a self-comparison')
+const builds = await comparisonBuilds(base, '.', [
+  'sim/settings',
+  'sim/rock-slide',
+  'sim/slide-flow',
+  'sim/terrain',
+  'gpu/rock-slide',
+])
+
+function player(m) {
+  const land = new m.Terrain(new Float32Array(), 0, undefined, 2.4, true)
+  const times = []
+
+  function rebuild(settings, flow, warmup) {
+    const start = performance.now()
+    const profile = m.slideFront(settings)
+    const mesh = m.slideMesh(profile)
+    const meshed = performance.now()
+    // Use the mesh directly so ground() never needs uploaded GPU buffers.
+    const { heights, footing } = m.RockSlide.prototype.ground.call({ mesh }, land)
+    const grounded = performance.now()
+    const water = new m.SlideFlow(profile)
+    const shaped = performance.now()
+    water.solve(flow)
+    const end = performance.now()
+    if (!warmup)
+      times.push({
+        mesh: meshed - start,
+        collision: grounded - meshed,
+        water: shaped - grounded,
+        solve: end - shaped,
+        total: end - start,
+      })
+    return {
+      vertices: mesh.vertices,
+      indices: mesh.indices,
+      heights,
+      footing,
+      water: water.data,
+      depth: water.depth,
+    }
+  }
+
+  function summary() {
+    const ms = {}
+    for (const key of Object.keys(times[0])) {
+      const rows = times.map(result => result[key]).sort((a, b) => a - b)
+      const at = q => +rows[Math.ceil(q * rows.length) - 1].toFixed(3)
+      ms[key] = { median: at(0.5), p95: at(0.95) }
+    }
+    return ms
+  }
+  return { rebuild, summary }
+}
+
+function bytes(array) {
+  return Buffer.from(array.buffer, array.byteOffset, array.byteLength)
+}
+
+const players = builds.map(player)
+const initial = builds[0].preset(0)
+let comparedBytes = 0
+let edits = 0
+let warmup = 0
+const seeds = 6
+for (let i = 0; i < seeds; i++) {
+  const terrainSeed = initial.terrainSeed + i * 75
+  const settings = { ...initial, terrainSeed }
+  for (const { patch, phase } of slideEdits(builds[0].controls)) {
+    Object.assign(settings, patch)
+    if (phase !== 'slide' || !settings.slideRun) continue
+    const outputs = []
+    // Change which version goes first. Verify the warmup seed but omit it from the timings.
+    for (const slot of edits % 2 ? [0, 1] : [1, 0]) {
+      outputs[slot] = players[slot].rebuild(settings, 1.5 + (edits % 11), i === 0)
+    }
+    for (const [key, field] of Object.entries(outputs[0])) {
+      const before = bytes(field)
+      const after = bytes(outputs[1][key])
+      if (!before.equals(after)) {
+        const first = before.findIndex((value, index) => after[index] !== value)
+        assert.fail(
+          `${key} byte ${first < 0 ? before.length : first} changed on edit ${edits}, seed ${terrainSeed}, ${JSON.stringify(patch)}`,
+        )
+      }
+      comparedBytes += before.length
+    }
+    if (i === 0) warmup++
+    edits++
+  }
+}
+assert.ok(edits > warmup && warmup > 0, 'Expected both warmup and measured edits')
+const [beforeMs, afterMs] = players.map(player => player.summary())
+console.log(JSON.stringify({ seeds, edits, warmup, comparedBytes, beforeMs, afterMs }))

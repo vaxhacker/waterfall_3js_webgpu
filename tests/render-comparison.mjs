@@ -1,38 +1,8 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
-import { build } from 'esbuild'
+import { comparisonBuilds } from './comparison-builds.mjs'
 import { nativeGpu } from './native-gpu.mjs'
-
-// Distinct URLs give even a self-comparison two independent sets of module caches.
-async function source(directory, slot) {
-  const { outputFiles } = await build({
-    stdin: {
-      contents: [
-        'gpu/renderer',
-        'gpu/materials',
-        'sim/settings',
-        'sim/modulation',
-        'sim/camera',
-        'sim/environment',
-        'sim/dynamics',
-        'sim/photo',
-      ]
-        .map(file => `export * from "./src/${file}"`)
-        .join('\n'),
-      resolveDir: resolve(directory),
-    },
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    target: 'es2022',
-    write: false,
-    loader: { '.wgsl': 'text', '.bin': 'binary', '.webp': 'empty' },
-  })
-  return import(
-    `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}#${slot}`
-  )
-}
 
 function materials(m, device, CASCADE_MAPS) {
   const T = GPUTextureUsage
@@ -129,7 +99,16 @@ export async function comparison(
   base,
   { candidate = process.env.CANDIDATE ?? '.', historical = false, timed = false } = {},
 ) {
-  const builds = [await source(base, 0), await source(candidate, 1)]
+  const builds = await comparisonBuilds(base, candidate, [
+    'gpu/renderer',
+    'gpu/materials',
+    'sim/settings',
+    'sim/modulation',
+    'sim/camera',
+    'sim/environment',
+    'sim/dynamics',
+    'sim/photo',
+  ])
   const { gpu, globals } = nativeGpu(process.platform === 'linux' ? ['backend=vulkan'] : [])
   Object.assign(globalThis, globals)
   const adapter = await gpu.requestAdapter()
