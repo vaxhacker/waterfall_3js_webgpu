@@ -23,6 +23,11 @@ export async function checkVideoRack(page) {
       rack.settings = applyPatch(rack.settings, detail)
     })
     rack.addEventListener('map-lfo', ({ detail }) => rack.maps.push(detail))
+    rack.addEventListener('route-amount', ({ detail }) => {
+      const { key, bit, lane } = detail
+      rack.maps.push({ key, bit, lane })
+      rack.settings = applyPatch(rack.settings, window.model.editMapping(rack.settings, detail))
+    })
     document.body.append(rack)
   })
   const rack = page.locator('#vr-test')
@@ -81,11 +86,17 @@ export async function checkVideoRack(page) {
     await rack.getByRole('slider', { name: 'Loop gain', exact: true }).press('ArrowLeft')
     assert.equal(await get('rackReturn'), loop - 1)
     await rack.getByRole('button', { name: 'LFO C · Loop gain', exact: true }).click()
-    await toggleSidechain(rack.getByRole('button', { name: 'Sidechain · Loop gain' }))
+    const socket = rack.getByRole('button', { name: 'Sidechain · Loop gain', exact: true })
+    await toggleSidechain(socket, 'rackReturn')
     assert.deepEqual(await rack.evaluate((e) => e.maps), [
       { key: 'rackReturn', bit: 4 },
-      { key: 'rackReturn', bit: 16 },
+      { key: 'rackReturn', bit: 16, lane: 8 },
     ])
+    assert.deepEqual(await get('routes'), { rackPitch: 2, rackReturn: 16 })
+    assert.equal((await get('chainLanes')).rackReturn, 8)
+    await toggleSidechain(socket, 'rackReturn')
+    assert.deepEqual(await get('routes'), { rackPitch: 2 })
+    assert.equal(await get('rackReturn'), loop - 1)
     const hold = rack.getByRole('button', { name: 'Hold feedback frame' })
     await hold.click()
     assert.equal(await get('rackFreeze'), true)
