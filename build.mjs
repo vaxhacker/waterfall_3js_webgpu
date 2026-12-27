@@ -25,9 +25,21 @@ const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'd
 await mkdir(destination, { recursive: true })
 await cp('public', destination, { recursive: true })
 await cp('LICENSE', destination + '/LICENSE.txt')
+// ShaderSource discards comments before assembling a pass. Drop them
+// before shipping the same files to the browser. Keep indentation because
+// some monitors extract functions by their top-level closing brace.
+const shaderText = {
+  name: 'shader-text',
+  setup(build) {
+    build.onLoad({ filter: /\.wgsl$/ }, async ({ path }) => ({
+      contents: (await readFile(path, 'utf8')).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' '),
+      loader: 'text',
+    }))
+  },
+}
 const options = {
   define: develop ? {} : await designerWorker(),
-  plugins: [litStyles],
+  plugins: develop ? [litStyles] : [litStyles, shaderText],
   entryPoints: ['src/main.ts'],
   bundle: true,
   minify: !develop,
@@ -97,18 +109,31 @@ if (balanceTest) {
   await writeFile(destination + '/' + workerName, workerCode)
   const outputs = Object.keys(site.metafile.outputs).map((file) => file.slice(destination.length + 1))
   const script = outputs.find((file) => file.startsWith('app-') && file.endsWith('.js'))
-  const starter = outputs.find((file) => file.startsWith('assets/start-'))
-  const geometry = outputs.find((file) => file.startsWith('assets/field-'))
+  // Match the source, since field-stage.webp also produces an assets/field- URL.
+  const asset = (source) => outputs.find((file) =>
+    file.startsWith('assets/') && Object.hasOwn(site.metafile.outputs[`${destination}/${file}`].inputs, source))
+  const starter = asset('src/materials/start.webp')
+  const geometry = asset('src/materials/field.bin')
   const pipelines = outputs.find((file) => file.startsWith('first-pipelines-'))
   if (!script || !pipelines || !starter || !geometry) throw Error('Missing startup assets')
-  // The main script and its static dependencies start together. An app
-  // reached only through import() stays out of the initial download.
-  // Shaders come first, because compiling them takes longest.
-  const imports = [pipelines, script].flatMap((file) =>
-    site.metafile.outputs[`${destination}/${file}`].imports
-      .filter(({ kind }) => kind === 'import-statement')
-      .map(({ path }) => path.slice(destination.length + 1)))
-  const preloads = [...new Set(imports)].map((file) => `<link rel="modulepreload" href="${file}">`).join('')
+  // Give the shader modules first use of the connection. Keep app-only
+  // dependencies in parallel and leave dynamic imports for their callers.
+  const imports = (file) => site.metafile.outputs[`${destination}/${file}`].imports
+    .filter(({ kind }) => kind === 'import-statement')
+    .map(({ path }) => path.slice(destination.length + 1))
+  const shaders = new Set(imports(pipelines))
+  const preloads = [...new Set([...shaders, ...imports(script)])].map((file) =>
+    `<link rel="modulepreload"${shaders.has(file) ? ' fetchpriority="high"' : ''} href="${file}">`).join('')
+  // The app can prepare its own pipelines if the early script is late.
+  const startup = [
+    `<script>if(location.protocol==='file:')location.replace('offline.html')</script>`,
+    `<script>${opening}</script>`,
+    preloads,
+    `<script type="module" async fetchpriority="high" src="${pipelines}"></script>`,
+    `<link rel="preload" as="fetch" crossorigin fetchpriority="low" href="${geometry}">`,
+    `<link rel="preload" as="fetch" crossorigin fetchpriority="low" href="${starter}">`,
+    `<script type="module" src="${script}"></script>`,
+  ].join('')
   const marker = '<script defer src="app.js"></script>'
   const audio = Object.fromEntries(
     await Promise.all(
@@ -149,8 +174,7 @@ if (balanceTest) {
     .update(Buffer.concat(identity))
     .update(html)
     .update(workerName)
-    .update(opening)
-    .update(script)
+    .update(startup)
     .update(JSON.stringify(audio))
     .update(archive.map(item => item.tag).join(''))
     .update(JSON.stringify(museum))
@@ -165,13 +189,7 @@ if (balanceTest) {
     '<head>',
     `<head><meta name="terrain-worker" content="${workerName}"><meta name="cascade-version" content="${release}">`,
   )
-  await writeFile(
-    'dist/index.html',
-    siteHTML.replace(
-      marker,
-      `<script>if(location.protocol==='file:')location.replace('offline.html')</script><link rel="preload" as="fetch" crossorigin href="${geometry}"><link rel="preload" as="fetch" crossorigin fetchpriority="low" href="${starter}">${preloads}<script type="module" async fetchpriority="high" src="${pipelines}"></script><script type="module" src="${script}"></script><script>${opening}</script>`,
-    ),
-  )
+  await writeFile('dist/index.html', siteHTML.replace(marker, () => startup))
   await writeFile(
     'dist/offline.html',
     html.replace(
