@@ -76,6 +76,11 @@ export function makePanel(root: Value, custom: (name: string) => Value | undefin
       const own = custom(title.toLowerCase())
       if (own !== undefined) return { kind: 'layout', layout: 'column', children: [build(own, depth + 1)], title }
       const id = nativeApp(title)
+      // Keep older saved layouts usable without mounting another draft or preview.
+      if (id === 'timeline' || id === 'onair') {
+        const name = appDirectory[id].title
+        return { kind: 'button', title: 'Open ' + name, action: '(open ' + show(name) + ')' }
+      }
       if (!id || !canEmbed(id)) throw Error(`Use (open ${show(title)}) for that app.`)
       return { kind: 'native', id, title: appDirectory[id].title }
     }

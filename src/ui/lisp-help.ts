@@ -24,7 +24,7 @@ const chapters: Record<string, readonly Entry[]> = {
     ['describe-app', '(describe-app "Mixer")', 'Show the app’s description and launch options.'],
     ['open', '(open "event viewer")', 'Open a window by title or ID. (open) lists native windows.'],
     ['close', '(close "event viewer")', 'Close a window. (close) lists open windows.'],
-    ['embed', '(embed "Mixer")', 'Show the live app inline. Its controls edit the same scene. Use open for WaterfallLISP and Widget.'],
+    ['embed', '(embed "Mixer")', 'Show the live app inline. Its controls edit the same scene. Use open for Tour Editor, ON AIR, WaterfallLISP and Widget.'],
     ['defapp', '(defapp desk (column (flow) (button "Rain" (rain 90))))', 'Save a layout in this browser. Run (embed "desk"). Edit with (source "desk").'],
     ['source', "(source 'desk)", 'Show a saved app or tour as portable Lisp. Click to edit or copy to another browser. Review code before running it.'],
     ['forget-app', "(forget-app 'desk)", 'Remove a saved app definition.'],
