@@ -101,10 +101,11 @@ export class BindingLine {
       }
       case 'gamepads': {
         const { enabled, deadZone } = args.length ? change({ action: 'gamepads', ...options(name, args) }) : profile
-        const { connected, testing, unavailable } = this.initial
+        const { connected, testing, unavailable, routing } = this.initial
         const zone = Math.round(deadZone * 100)
+        const owner = testing ? 'Test' : routing?.app
         lines.push({ text: `Gamepads ${enabled ? 'on' : 'off'} · ${zone}% dead zone`,
-          note: unavailable ? 'Gamepad access unavailable' : `${connected} connected${testing ? ' · Test' : ''}` })
+          note: unavailable ? 'Gamepad access unavailable' : `${connected} connected${owner ? ` · ${owner}` : ''}` })
         return [enabled || null, zone, connected]
       }
       case 'reset-bindings':
@@ -115,8 +116,15 @@ export class BindingLine {
         return true
       case 'bindings': {
         limit(1)
-        const ids = first === undefined ? Object.keys(profile.routes) : [sourceId(first)]
+        const source = first === undefined ? undefined : sourceId(first)
+        const ids = source ? [source] : Object.keys(profile.routes)
         const rows = ids.flatMap(id => (profile.routes[id] ?? []).map(link => ({ id, link })))
+        const { routing } = this.initial
+        if (routing) {
+          const text = source ? `${routing.app} · ${routing.assignments.get(source) ?? 'Unassigned'}` : routing.app
+          lines.push({ text, note: rows.length ? 'Scene outputs paused' : 'No scene outputs' })
+          if (!rows.length) return []
+        }
         list(rows.map(({ id, link: { target, amount, shape, attack, release, mode } }) => ({
           text: `${id} → ${target} · ${isCommand(target) ? '≥' : ''}${amount}% ${shape}`,
           note: isCommand(target) ? outputName(target, base) : `${slider(target) ? mode : 'Motion'} · ${attack} / ${release} ms`,
