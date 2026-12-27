@@ -432,8 +432,24 @@ export async function checkExplorerMix(page) {
   await x.evaluate((el) => el.updateComplete)
   await search.fill('a/b')
   await found.click()
-  await x.locator('[role=treeitem][data-id="A/B#"]').getByText('Mix controls').waitFor()
-  await mine('Scene crossfader').press('Shift+ArrowLeft')
+  await x.locator('[role=treeitem][data-id="A/B#"]:focus').getByText('Mix controls').waitFor()
+
+  // Arrive on the slider before Explorer's next frame. If the row takes the
+  // keyboard back, Left closes the folder instead of moving the fader.
+  await search.fill('a/b')
+  await found.evaluate(async (button) => {
+    const root = button.getRootNode()
+    const frame = new Promise(requestAnimationFrame)
+    button.click()
+    await frame
+    const folder = root.querySelector('[slot="A/B#"] setting-folder')
+    const scene = folder.shadowRoot.querySelector('scene-folder')
+    const controls = scene.shadowRoot.querySelector('mix-controls')
+    await controls.shadowRoot.querySelector('mix-fader').focusSlider()
+    await new Promise(requestAnimationFrame)
+  })
+  assert.ok(await mine('Scene crossfader').evaluate((el) => el.matches(':focus')), 'the arriving slider keeps focus')
+  await page.keyboard.press('Shift+ArrowLeft')
   assert.equal(await agree('Scene crossfader'), 11)
   const wide = await x.locator('mix-controls').evaluate((el) => {
     const { right } = el.getBoundingClientRect()

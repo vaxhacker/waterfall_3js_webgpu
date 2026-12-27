@@ -681,9 +681,12 @@ export class SettingsExplorer extends SettingsPanel {
     this.remember()
     await this.updateComplete
     if (this.shape === 'one') {
-      // The controls make the room to scroll to their row.
+      // Wait for the controls to make room to scroll. Leave the keyboard
+      // where the user put it if they moved on before the next frame.
       await new Promise(requestAnimationFrame)
-      await this.tree?.focusNode(id, 'start')
+      const tree = this.tree
+      if (tree && (document.activeElement === document.body || this.shadowRoot?.activeElement === tree))
+        await tree.focusNode(id, 'start')
     } else {
       this.toTop()
       await this.tree?.showNode(id)
