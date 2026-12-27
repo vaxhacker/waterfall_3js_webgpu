@@ -8,7 +8,7 @@ import type { Parameter } from './settings'
  * A new seed or count belongs here. tests/pattern-picks.test.mjs asks for it. */
 export const patternPicks: ReadonlySet<Parameter> = new Set<Parameter>([
   // Seeds
-  'moteSeed', 'toastSeed', 'tubeSeed', 'pineSeed', 'pondSeed', 'patternSeed', 'orbSeed', 'glitchSeed',
+  'moteSeed', 'toastSeed', 'tubeSeed', 'pineSeed', 'pondSeed', 'patternSeed', 'orbSeed', 'glitchSeed', 'rackSeed',
   'audioNatureSeed', 'audioTekherSeed', 'audioSankyokuSeed', 'audioBrinSeed', 'audioSynthSeed', 'audioBreakSeed',
   // Water
   'fallBands', 'pourJets', 'metalCords', 'skipBurst', 'neonStreams', 'ventCount',
@@ -31,6 +31,7 @@ export const patternPicks: ReadonlySet<Parameter> = new Set<Parameter>([
   'flareCount', 'flareSpikes', 'blades',
   'monoSteps', 'bandCount', 'celSteps', 'inkLevels', 'paletteSteps', 'palettePitch', 'guildBands', 'guildPixels',
   'n64Size', 'n64Rows', 'n64Bits', 'egaLines', 'rasterLines', 'bashBits', 'pixel',
+  'rackLines', 'rackPitch', 'bashPlane',
   // Drawings, film, tears in the picture, code in the sky and lightning are dealt
   // anew, and this says how often. The number of the deal is the time of the
   // scene times this rate, so a rate that moves runs through many of them.

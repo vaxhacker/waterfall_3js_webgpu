@@ -3,6 +3,7 @@
  * older links and files get for them.
  */
 import { colorNames } from './color-design'
+import { videoDefaults } from './video-rack'
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
 import { fieldMics } from './field-mic-design'
@@ -69,4 +70,5 @@ export const laterDefaults = {
   ...fittedLandscape,
   floorErosion, seasonStrength, seasonLength, debrisRate,
   sunColumns: 0,
+  ...videoDefaults,
 }

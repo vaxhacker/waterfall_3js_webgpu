@@ -5,6 +5,7 @@ import { zones } from './zones'
 const dials = [
   'glitch', 'glitchSeed', 'scramble', 'bashJitter', 'tear', 'bashHeight',
   'split', 'bashTrail', 'blockLoss', 'bashWidth', 'bashBits', 'bashFlip',
+  'bashSort', 'bashBus', 'bashPlane', 'bashDither', 'bashHold', 'bashMosh',
 ] as const satisfies readonly Parameter[]
 
 export const bashKeys = [
@@ -12,7 +13,7 @@ export const bashKeys = [
   ...zones.map(zone => sendKey('glitch', zone)), followKey('glitch'),
 ] as const satisfies readonly (keyof Settings)[]
 
-// Recall writes only the joystick, T-bar and nine distortion dials. The
+// Recall writes only the joystick, T-bar and fifteen distortion dials. The
 // display filter and its controls belong to an independent processing stage.
 type Program = Pick<Settings, typeof dials[number]>
 const clean = Object.fromEntries(dials.map(key => [key, defaults[key]])) as Program
@@ -38,6 +39,14 @@ export const bashPrograms = {
   },
   'Two-bit poster': { ...isolated, glitch: 1, bashBits: 2 },
   'Negative film': { ...isolated, glitch: 1, bashFlip: 1 },
+  'Sorted silk': { ...isolated, glitch: 1, bashSort: 1, bashWidth: 2.6 },
+  'Bad address': { ...isolated, glitch: .85, bashBus: .76, scramble: 5, bashWidth: .8 },
+  'Barrel shift': { ...isolated, glitch: .85, bashPlane: 3, bashDither: .2 },
+  'Newsprint RAM': { ...isolated, glitch: 1, bashDither: .94, bashSort: .21 },
+  'Lost keyframe': { ...isolated, glitch: .96, bashHold: .88, scramble: 3, bashWidth: 1.6 },
+  'Motion leak': { ...isolated, glitch: 1, bashMosh: .93, bashHold: .24, scramble: 6 },
+  'Terminal velocity': { ...isolated, glitch: .92, bashMosh: .54, bashPlane: 2,
+    bashSort: .63, bashBus: .22, bashDither: .45, bashHold: .51, scramble: 4 },
   'Signal collapse': {
     ...clean, glitch: 0.87, glitchSeed: 84, scramble: 4, bashJitter: 0.34,
     tear: 0.69, bashHeight: 12, split: 64, blockLoss: 0.48, bashWidth: 1.6,

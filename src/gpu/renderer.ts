@@ -2,6 +2,8 @@ import { sceneFrame } from '../sim/scene-frame'
 import { originalScale, type GeometryScale } from '../sim/geometry-detail'
 import { linearProjection } from './scan-visibility'
 import { slabUniforms } from '../sim/monolith'
+import { rackActive, bashActive, riftActive } from '../sim/video-rack'
+import { VideoMemory, videoUniforms, scanSegments } from './video-memory'
 import { altarUniforms } from '../sim/altar'
 import { displayActive } from '../sim/philter'
 import { emptyCube, LocalReflection } from './local-reflection'
@@ -569,6 +571,8 @@ export class Renderer {
   private hemp: LandscapeData['hemp']
   private bamboo: ReturnType<typeof bambooRun>
   private readonly optics = new OpticalClock()
+  private readonly packets = new VideoMemory()
+  private readonly returnLoop = new VideoMemory()
   private history: GPUTexture | undefined
   private historyProfile = 'Original'
   private historyPolarization = 0
@@ -851,6 +855,15 @@ export class Renderer {
     return this.p.warmFire(sends[0] ? !!sends[1] : undefined)
   }
   prepareZones(s: Settings, key: string) {
+    // Water key uses the same three fractional water channels as A/B.
+    // Start compiling those optional targets before the first patch change.
+    if (key === 'rackWire') {
+      this.p.warm('rack')
+      this.p.warm('rescan')
+      this.p.warm('extended')
+      this.p.warm('display')
+      return this.prepareWaterReveal(s)
+    }
     const layout = coverageForEdit(s, key)
     if (layout) this.hint(s, false, undefined, layout)
   }
@@ -1086,7 +1099,10 @@ export class Renderer {
     }
     if (s.shutter) p.warm('shutter')
     if (s.patternMix) p.warmOwn('wet patterns', (inTurn) => warmPatterns(this.device, inTurn))
-    const filtered = displayActive(s), passedOn = morph || videoEffectsActive(s)
+    const filtered = displayActive(s) || rackActive(s) || bashActive(s), passedOn = morph || videoEffectsActive(s)
+    if (bashActive(s)) p.warm('dataBus')
+    if (rackActive(s)) p.warm('rack')
+    if (riftActive(s)) p.warm('rescan')
     if (filtered) p.warm(passedOn ? 'displayHDR' : 'display')
     if (drawingLooks.some((mode) => mode === s.look)) p.warmDrawing(passedOn || filtered ? FLOAT : p.format)
     else if (passedOn || filtered) p.warm('extended')
@@ -1250,6 +1266,8 @@ export class Renderer {
         layout:p.bright,entries:[{binding:0,resource:color},
           {binding:5,resource:dry},{binding:6,resource:wet},{binding:7,resource:matte}],
       }),
+      processor: (fromColor: boolean, memory?: GPUTexture) => this.group(p.finish,
+        [fromColor ? color : opaque, depth, glow, incoming, memory ? this.view(memory) : glow, dry, wet, matte]),
       finish: this.group(p.finish, [color, depth, glow, incoming, trails, dry, wet, matte]),
       display: this.group(p.finish, [opaque, depth, glow, incoming, trails, dry, wet, matte]),
       forGrid: (buffer: GPUBuffer) => {
@@ -1330,6 +1348,8 @@ export class Renderer {
     this.reset = true
     this.iceCone?.restart()
     this.videoEffects?.forget()
+    this.returnLoop.destroy()
+    this.packets.destroy()
     this.looks.open()
   }
   private timer?: RenderTimer
@@ -1519,6 +1539,8 @@ export class Renderer {
     this.colorScope?.destroy()
     this.spheres?.destroy()
     this.curtainProbe?.destroy()
+    this.packets.destroy()
+    this.returnLoop.destroy()
     this.history?.destroy()
     this.bankLight?.destroy()
     this.floor?.destroy()
@@ -1573,6 +1595,8 @@ export class Renderer {
   }
   releaseTargets() {
     this.releaseWaterLight()
+    this.returnLoop.destroy()
+    this.packets.destroy()
     this.relief?.release()
     this.videoEffects?.rest()
     this.releaseFixedShadow()
@@ -1922,7 +1946,8 @@ export class Renderer {
     // Reuse the existing fractional spray and sheet attachments. No
     // duplicate material pass, and no extra targets for ordinary morphs.
     const wetReveal = !!mix?.shape.waterReveal && Math.abs(mix.progress) > 0 && Math.abs(mix.progress) < 1
-    const coverage = sends[0] || wetReveal
+    const digital = bashActive(s), analog = rackActive(s)
+    const coverage = sends[0] || wetReveal || (analog && Math.round(s.rackWire) === 6)
     if (this.masks && (!coverage || this.masks.width!==w || this.masks.height!==h || !!this.masks.matte!==!!sends[1])) {
       this.masks.destroy()
       delete this.masks
@@ -1959,6 +1984,9 @@ export class Renderer {
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
       })
     }
+    const recording = !film && !inspecting && !layer?.source
+    const packetReady = recording && this.packets.prepare(device, w, h, sim.time, digital && !!(s.bashHold || s.bashMosh))
+    const returnReady = recording && this.returnLoop.prepare(device, w, h, sim.time, analog && !s.rackLoopOff && !!s.rackReturn, s.rackFreeze)
     const sunSide = shadowSide(s, this.miniature)
     if (this.shadow.width !== sunSide) {
       this.releaseFixedShadow()
@@ -2883,6 +2911,7 @@ export class Renderer {
       real.push(...(priorReflection ?? [...camera.vp.elements, 0, 1]), survey, film?.plan.bounces ?? 1,
         +(misty && rays >= 2 && s.shadows), +!fog, +focused, this.rayScale,
         surface ? s.rockScan / 100 : 0, columns, 0, 0)
+      real.push(...videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime))
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
@@ -3780,8 +3809,8 @@ export class Renderer {
     }
     // Reuse the opaque target as the graded input to the optional pixel
     // format pass, even at 16K.
-    const filtered = !maskPreview && displayActive(s)
-    const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
+    const filtered = !maskPreview && (displayActive(s) || digital || analog)
+    const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup, vertices = 3, instances = 1) => {
       const pass = cmd.beginRenderPass({
         ...(timer && !display && target === output ? timer.end() : {}),
         colorAttachments: [color(target)],
@@ -3789,7 +3818,7 @@ export class Renderer {
       pass.setPipeline(pipeline)
       pass.setBindGroup(0, bindings.post)
       pass.setBindGroup(1, inputs)
-      pass.draw(3)
+      pass.draw(vertices, instances)
       pass.end()
     }
     if (!film && !inspecting && this.history && bindings.shutter) {
@@ -3816,7 +3845,27 @@ export class Renderer {
         ? p.extended
         : p.output
     postPass(target, finalPass, bindings.finish)
-    if (filtered) postPass(finished, finished.format === FLOAT ? p.displayHDR : p.display, bindings.display)
+    if (filtered) {
+      // The scene and bed targets are free after grading. Alternate them so
+      // that non-temporal programmes never allocate another full-size image.
+      if (digital) {
+        postPass(rt.color, p.dataBus, packetReady ? bindings.processor(false, this.packets.texture) : bindings.display)
+        if (recording) this.packets.capture(cmd, rt.color, sim.time)
+      }
+      if (analog) {
+        const out = digital ? rt.opaque : rt.color
+        const source = digital ? bindings.finish : bindings.display
+        postPass(out, p.rack, returnReady ? bindings.processor(digital, this.returnLoop.texture) : source)
+        if (recording) this.returnLoop.capture(cmd, out, sim.time)
+      }
+      let fromColor = digital !== analog
+      if (riftActive(s)) {
+        postPass(fromColor ? rt.opaque : rt.color, p.rescan, fromColor ? bindings.finish : bindings.display,
+          2 * (scanSegments + 1), Math.round(s.rackLines))
+        fromColor = !fromColor
+      }
+      postPass(finished, finished.format === FLOAT ? p.displayHDR : p.display, fromColor ? bindings.finish : bindings.display)
+    }
     effects?.draw(cmd, output, s, film ? undefined : sim.signalTime, sim.paused, { film, ends: timer && !display ? timer.end() : {} })
     display?.encode(cmd, timer)
     timer?.encode(cmd)

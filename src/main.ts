@@ -2408,6 +2408,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.apps = new Set(this.apps).add(id)
     this.achievements.progress.collect('app', id)
     this.foreground = id
+    if (id === 'videorack') this.lab.prepareZones('rackWire')
     if (id === 'flood' || id === 'headworks') this.lab.prepareFlood()
     if (id === 'openwide') this.lab.prepareBuildings()
     this.requestUpdate()

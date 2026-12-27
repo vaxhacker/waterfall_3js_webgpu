@@ -2,6 +2,7 @@
  * Every setting of a scene: where it starts, its range, and the scenes that
  * come with the app. Whoever imports a value from here gets all of them along.
  */
+import { rackControls, videoDefaults } from './video-rack'
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
 import { once } from './once'
@@ -1091,6 +1092,13 @@ export const controls = {
   audioNightBank: bankControl,
   audioBreakKit: kitControl,
   ...spaceControls,
+  ...rackControls,
+  bashSort: ['Pixel sort', 0, 1, .01, ''],
+  bashBus: ['Address slip', 0, 1, .01, ''],
+  bashPlane: ['Bit rotation', 0, 7, 1, 'bit'],
+  bashDither: ['Dither crush', 0, 1, .01, ''],
+  bashHold: ['Packet hold', 0, 1, .01, ''],
+  bashMosh: ['Vector smear', 0, 1, .01, ''],
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1118,6 +1126,15 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
     demoBypass: boolean
     juliaBypass: boolean
     bashBypass: boolean
+    rackBypass: boolean
+    rackSyncOff: boolean
+    rackAirOff: boolean
+    rackColorOff: boolean
+    rackFoldOff: boolean
+    rackPatternOff: boolean
+    rackLoopOff: boolean
+    rackFreeze: boolean
+    rackRiftOff: boolean
     saverBypass: boolean
     hallBypass: boolean
     resortEnabled: boolean
@@ -1309,6 +1326,7 @@ export const defaults: Settings = {
   audioNightBank,
   audioBreakKit,
   ...spaceDefaults,
+  ...videoDefaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

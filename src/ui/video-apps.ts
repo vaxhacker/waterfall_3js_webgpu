@@ -4,6 +4,7 @@ import { saverKeys, hasSaver } from '../sim/saver-programs'
 import { sendKey } from '../sim/zone-effects'
 import { zones } from '../sim/zones'
 import { defineApp } from './app-definition'
+import { videoRackApp } from './video-rack-app'
 import { videoEffectsApp } from './video-effects-app'
 
 export const videoApps = [
@@ -71,4 +72,5 @@ export const videoApps = [
     lore: 'The toasters fly south over the spillway at the first frost.',
   }),
   videoEffectsApp,
+  videoRackApp,
 ] as const
