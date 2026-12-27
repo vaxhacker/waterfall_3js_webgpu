@@ -162,3 +162,41 @@ test('SCRUBZ remembers only three bounded controls, even with a damaged preferen
   assert.deepEqual(readFeel({ torque: 104, inertia: 42.8, brake: -5, samples: [0, 1] }),
     { torque: 100, inertia: 43, brake: 0 })
 })
+
+async function monitor() {
+  const module = await build({
+    entryPoints: ['src/sim/speaker-jog.ts'], bundle: true, format: 'esm', write: false, target: 'es2022',
+    banner: { js: 'class AudioWorkletNode { port = { log: [], postMessage(m) { this.log.push(m) }, close() {} }; connect() {}; disconnect() {} }' },
+  })
+  const { SpeakerJog } = await import(`data:text/javascript;base64,${Buffer.from(module.outputFiles[0].contents).toString('base64')}`)
+  let port
+  const jog = new SpeakerJog({
+    context: { audioWorklet: { async addModule() {} } },
+    connect(node) { port = node.port },
+    disconnect() {},
+  })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(jog.state, 'ready')
+  const report = (behind, speed) => port.onmessage({ data: { behind, speed, available: 20 } })
+  jog.listen(.55, true)
+  return { jog, report, messages: port.log }
+}
+
+test('the speaker badge follows the head even when both views close before mute', async () => {
+  const { jog, report, messages } = await monitor()
+  const closeVolume = jog.watch(() => {})
+  const closeScrubz = jog.watch(() => {})
+  report(4, 1)
+  assert.equal(jog.delayed, true)
+  closeVolume()
+  assert.equal(messages.at(-1), 'watch')
+  closeScrubz()
+  assert.equal(messages.at(-1), 'hide')
+  assert.equal(jog.delayed, true)
+  jog.listen(0, false)
+  report(4, 1) // An in-flight worklet message from before mute.
+  jog.listen(.55, true)
+  assert.equal(jog.delayed, false)
+  assert.deepEqual(messages.filter(m => typeof m === 'string'), ['watch', 'hide'])
+  jog.close()
+})

@@ -48,6 +48,9 @@ export class SpeakerJog {
   private closed = false
   private running = false
   private level = 0
+  private behind = false
+  // Neither wheel needs to stay open to keep the speaker badge accurate.
+  get delayed() { return this.behind }
   private readonly listeners = new Set<(position: TapePosition) => void>()
   state: 'loading' | 'ready' | 'unavailable' = 'loading'
   constructor(private readonly source: GainNode) {
@@ -82,9 +85,11 @@ export class SpeakerJog {
     this.report({ available: 0, behind: 0, speed: 1 })
   }
   move(action: JogMove) {
+    if (action.type === 'live' || action.type === 'sleep') this.behind = false
     this.node?.port.postMessage(action)
   }
   private report(position: TapePosition) {
+    this.behind = this.running && !this.closed && position.behind >= .05
     for (const listener of this.listeners) listener(position)
   }
   /** SCRUBZ and the speaker popover share one read head. Each view releases
@@ -107,6 +112,7 @@ export class SpeakerJog {
   }
   close() {
     this.closed = true
+    this.behind = false
     const node = this.node
     if (!node) return
     node.onprocessorerror = null

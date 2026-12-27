@@ -3142,11 +3142,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.hint('Fullscreen is unavailable in this browser.', 'Warning', error)
     }
   }
-  private tapeDelayed = false
-  private replayIndicator = (event: CustomEvent<boolean>) => {
-    this.tapeDelayed = event.detail
-    this.requestUpdate()
-  }
+  private replayIndicator = () => this.requestUpdate()
   /** Tap to mute, hold to set the level. Each place it appears opens the one panel. */
   private soundButton(label: string) {
     const { broadcast } = this
@@ -3156,7 +3152,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const open = () => {
       if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value)
     }
-    const replay = this.tapeDelayed && broadcast.speakersOn
+    const replay = this.lab.audio.jog?.delayed && broadcast.speakersOn
     const help = replay ? 'Replaying tape. Hold or press ↓ and tap the time to return live.' :
       separate ? 'Only the speakers change. Hold or press ↓ for both volumes.' : 'Hold or press ↓ for volume and audio scrub.'
     return html`<button class="square volume" aria-label=${name} ?data-tape=${replay}
