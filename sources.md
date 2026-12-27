@@ -1,6 +1,6 @@
 # Stone references for WaterfallSim
 
-Wikimedia Commons field photographs and specimen views. Each title opens the original file page. The photographs informed the shader and remain outside the simulator. File numbers identify individual downloads. The same specimen can appear in multiple views.
+Wikimedia Commons field photographs and specimen views. Each title opens the original file page. The renderer samples eight of these photographs. See the [source credits](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/2de27ba1f3a7d5f6dd83ae77205dcbc1d5ff4c03/public/THIRD-PARTY-NOTICES.txt) for filenames, authors and licenses. File numbers identify individual downloads. The same specimen can appear in multiple views.
 
 ## Travertine · 35
 
