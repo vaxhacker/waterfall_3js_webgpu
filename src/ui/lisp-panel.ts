@@ -42,8 +42,12 @@ export class LispPanel extends LitElement {
     super.disconnectedCallback()
   }
   private subscribe() {
-    if (followsScene(this.view.panel)) this.unsubscribe = this.feed.read(() => this.requestUpdate())
-    this.feed.panels.set(this.number, this)
+    const id = this.number
+    this.feed.panels.set(id, this)
+    if (followsScene(this.view.panel)) this.unsubscribe = this.feed.read(() => {
+      // A retired editor can still be in the DOM until the log updates.
+      if (this.feed.panels.get(id) === this) this.requestUpdate()
+    })
   }
   protected override firstUpdated() {
     this.subscribe()

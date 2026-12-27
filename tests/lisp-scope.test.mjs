@@ -72,15 +72,18 @@ function launch(watching) {
   let prompt = open()
   const app = {
     shell, lab,
+    get answers() { return prompt.answers },
+    click(state) { void prompt.enter('(flow 17)', state) },
+    get tunes() { return tuned.length },
     /** What the page does after a change. */
     update() {
       shell.edits.look()
-      if (watching) prompt.willUpdate()
+      if (watching) prompt.shouldUpdate(new Map())
     },
     say(line) {
       if (!watching) prompt = open()
       prompt.settings = shell.editable
-      prompt.willUpdate()
+      prompt.shouldUpdate(new Map())
       void prompt.enter(line)
       app.update()
     },
@@ -136,6 +139,126 @@ function check(ways, expected, prepare = () => {}) {
     assert.equal(app.names, expected, `${way}, window ${watching ? 'open' : 'closed'}`)
   }
 }
+
+test('scene and tour changes retire mounted and sleeping Lisp panels', () => {
+  for (const watching of [true, false]) {
+    const app = launch(watching)
+    const { shell, say, run, load, tune } = app
+    const panel = () => {
+      say('(column (flow) (button "Surge" (flow 17)) (embed "Mixer"))')
+      const shown = app.answers.at(-1).lines[0].shown
+      assert.equal(shown.kind, 'panel')
+      return shown.state
+    }
+    const check = (change, text = 'Scene changed') => {
+      const state = panel(), before = app.tunes
+      change()
+      if (watching) app.update()
+      else say('(tour)')
+      assert.deepEqual(app.answers.at(watching ? -1 : -2).lines, [{ text, quiet: true }])
+      app.click(state)
+      assert.equal(app.tunes, before)
+    }
+    const state = panel()
+    tune({ mist: 35 })
+    assert.equal(app.answers.at(-1).lines[0].shown.state, state)
+    check(() => load(away), 'Scene changed · 2 panels closed')
+    check(() => shell.openTour(tour()))
+    check(() => run(2.1))
+    check(() => shell.stopTour())
+    check(() => shell.openTour(other))
+    panel()
+    say('(scene "lamp street")')
+    assert.equal(app.answers.at(-2).lines[0].text, 'Scene changed')
+  }
+})
+
+test('a closed listener remembers leaving A even after returning to A', () => {
+  for (const watching of [true, false]) {
+    const app = launch(watching)
+    const { shell, say, fader, tune } = app
+    shell.openMix()
+    say('(column (flow) (button "Surge" (flow 17)))')
+    const index = app.answers.length - 1
+    const state = app.answers[index].lines[0].shown.state
+    fader(.1)
+    tune({ mist: 34 })
+    say('(tour)')
+    assert.equal(app.answers[index].lines[0].shown.state, state, 'same editing side')
+    fader(1)
+    fader(0)
+    say('(tour)')
+    assert.deepEqual(app.answers[index].lines, [{ text: 'Scene changed', quiet: true }])
+    const before = app.tunes
+    app.click(state)
+    assert.equal(app.tunes, before, 'an earlier visit to the same slot cannot write')
+    assert.equal(app.names, 'kept', 'panel lifetime is independent of scene bindings')
+    say('(column (flow))')
+    assert.equal(app.answers.at(-1).lines[0].shown.kind, 'panel')
+  }
+})
+
+test('Stop on the same scene folds only the panels, once for the whole group', () => {
+  for (const watching of [true, false]) {
+    const app = launch(watching)
+    const { shell, say, update } = app
+    shell.openTour(tour())
+    say('(defvar calm 4 :scope :scene)')
+    say('(defapp weather-desk (column (mist) (button "Surge" (flow 17))))')
+    const start = app.answers.length
+    say('(embed "Mixer")')
+    say('(flow)')
+    say('(embed "weather-desk")')
+    const state = app.answers.at(-1).lines[0].shown.state
+    const scene = shell.lispClock().scene
+    shell.stopTour()
+    update()
+    if (!watching) say('(tour)')
+    assert.equal(shell.lispClock().scene, scene, 'no scene load at Stop')
+    const [first, control, last] = app.answers.slice(start)
+    assert.equal(first.input, '(embed "Mixer")')
+    assert.deepEqual(first.lines, [])
+    assert.equal(control.lines[0].shown.kind, 'setting')
+    assert.deepEqual(last.lines, [{ text: 'Scene changed · 2 panels closed', quiet: true }])
+    const before = app.tunes
+    app.click(state)
+    assert.equal(app.tunes, before)
+    assert.equal(app.names, 'kept')
+    const length = app.answers.length
+    shell.openTour(tour())
+    app.run(4.1)
+    shell.stopTour()
+    update()
+    if (!watching) say('(tour)')
+    assert.equal(app.answers.length, length + Number(!watching), 'no entries for empty visits')
+    assert.equal(app.answers[start + 2], last)
+    say('(embed "weather-desk")')
+    assert.notEqual(app.answers.at(-1).lines[0].shown.state, state)
+  }
+})
+
+test('closing Lisp through a cue change and Stop drops only the previous scene bindings', () => {
+  for (const change of [false, true]) {
+    const app = launch(false)
+    app.shell.openTour(tour())
+    app.say('(defvar calm 4 :scope :scene)')
+    if (change) app.run(2.1)
+    app.shell.stopTour()
+    assert.equal(app.names, change ? 'gone' : 'kept')
+  }
+})
+
+test('Lisp resumes a paused Tour Editor drag as well as a cue hold', () => {
+  for (const command of ['(resume)', '(play)']) {
+    const { shell, lab, say, run } = launch(true)
+    shell.playFromMarker({ detail: { tour: tour(), index: 0, offset: .1, paused: true } })
+    assert.equal(lab.sim.paused, true)
+    say(command)
+    run(.2)
+    assert.equal(lab.sim.paused, false)
+    assert.ok(shell.lispClock().time > .1)
+  }
+})
 
 test('Lisp seek keeps a manual pause and leaves a running tour running', () => {
   for (const watching of [true, false]) {

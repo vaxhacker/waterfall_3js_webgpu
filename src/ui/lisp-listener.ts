@@ -11,7 +11,7 @@ import type { Settings } from '../sim/settings'
 import type { AppId } from './app-directory'
 import './ascii-picture'
 import './command-log'
-import type { Entry, Line } from './command-log'
+import type { CommandLog, Entry, Line } from './command-log'
 import './command-prompt'
 import type { CommandPrompt } from './command-prompt'
 import type { SceneVisit } from './encascada/scene-visit'
@@ -80,6 +80,9 @@ let typed: readonly string[] = []
 /** The scene or tour that the local names belong to. */
 let opened: object | undefined
 let cueOwner: object | undefined
+let scene: object | undefined
+let panelVisit: number | undefined
+const panelLine = (line: Line) => line.shown?.kind === 'panel'
 function language() {
   if (lisp) return lisp
   lisp = new SceneLisp(store)
@@ -185,31 +188,63 @@ class LispListener extends LitElement {
 
   protected override shouldUpdate(changed: PropertyValues<this>) {
     const { settings: base, live: settings = base, pins, sceneName, running, readTime, meters, sampleRate } = this
+    // Check before publishing a new scene to the controls in older answers.
+    const retired = !this.preview && this.catchUp()
     this.feed.hostApp = this.hostApp
     this.feed.publish({ base, settings, pins, sceneName, running, readTime, meters, sampleRate })
-    return [...changed.keys()].some((key) => !(key in followed))
+    return retired || [...changed.keys()].some((key) => !(key in followed))
   }
-  protected override willUpdate() {
-    this.catchUp()
+  /** Replace the answer itself. Sleeping panels and closed windows can then
+   * never remount an old button or an editor against the next scene. */
+  private retirePanels() {
+    const last = entries.findLast(entry => entry.lines.some(panelLine))
+    if (!last) return false
+    this.feed.panels.clear()
+    // Leave the commands in place. One quiet line at the last panel covers
+    // all the panels closed together. Subsequent cues add nothing to the log.
+    let closed = 0
+    entries = entries.map(entry => {
+      if (!entry.lines.some(panelLine)) return entry
+      const lines = entry.lines.filter(line => !panelLine(line))
+      closed += entry.lines.length - lines.length
+      if (entry === last) lines.push({ text: closed === 1 ? 'Scene changed' : `Scene changed · ${closed} panels closed`, quiet: true })
+      return { ...entry, lines }
+    })
+    this.renderRoot?.querySelector<CommandLog>('command-log')?.keepPlace()
+    this.answers = entries
+    return true
   }
   /** Local names go when something else was opened, also while this window was
    * closed. So look before every use, and don't wait to be told. */
   private catchUp() {
     const now = this.readOpened?.()
-    const cue = this.hostApp?.clock().owner
+    const clock = this.hostApp?.clock()
+    const cue = clock?.owner
+    const moved = scene !== clock?.scene
+    const changed = now !== opened || cue !== cueOwner || moved || panelVisit !== clock?.visit
     if (now && now !== opened) language().leave()
-    else if (cueOwner && !cue) language().endTour()
-    else if (cue && cue !== cueOwner) language().nextCue()
+    else if (cueOwner && !cue) {
+      // We may have missed a cue change while this window was closed.
+      if (moved) language().nextCue()
+      language().endTour()
+    } else if (cue && cue !== cueOwner) language().nextCue()
     cueOwner = cue
+    scene = clock?.scene
+    panelVisit = clock?.visit
     opened = now
+    return changed && this.retirePanels()
   }
 
   private async enter(input: string, instance?: Action['state']) {
     this.catchUp()
+    // A click can arrive before Lit removes a retired panel.
+    if (instance && !entries.some(entry => entry.lines.some(({ shown }) =>
+      shown?.kind === 'panel' && shown.state === instance))) return
     if (!instance && typed.at(-1) !== input) typed = [...typed, input]
     const running = language()
     const answer = running.run(input, this.settings, { ...this.app, instance })
-    entries = [...entries, { input, closers: closers(input), lines: answer.lines }].slice(-kept)
+    if (answer.visit !== undefined) this.retirePanels()
+    entries = [...entries, { key: {}, input, closers: closers(input), lines: answer.lines }].slice(-kept)
     this.answers = entries
     this.carryOut(answer)
     await this.updateComplete
@@ -225,6 +260,9 @@ class LispListener extends LitElement {
       emit<SceneVisit>(this, 'visit-scene', { index: visit })
       // The line left the old names behind itself. Those it has now are for this scene.
       opened = this.readOpened?.()
+      const clock = this.hostApp?.clock()
+      scene = clock?.scene
+      panelVisit = clock?.visit
       cueOwner = undefined
     }
     const keys = Object.keys(patch)
@@ -241,7 +279,7 @@ class LispListener extends LitElement {
   private readonly complete = (line: string, caret: number) => language().complete(line, caret, this.settings, this.app)
   /** A click anywhere continues typing, unless it pressed or selected something. */
   private readonly aim = (event: MouseEvent) => {
-    if (event.composedPath().some(node => node instanceof HTMLElement && node.localName === 'lisp-panel')) return
+    if (event.composedPath().some(node => node instanceof HTMLElement && node.matches('lisp-panel, .quiet'))) return
     const pressed = event.composedPath().some((node) => node instanceof HTMLElement && node.matches('button, input, select, label'))
     // A selection inside a shadow root counts as collapsed, but has its text.
     if (!pressed && !document.getSelection()?.toString()) this.prompt?.focus({ preventScroll: true })

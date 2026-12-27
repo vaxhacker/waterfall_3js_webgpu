@@ -11,6 +11,7 @@ export interface Line {
   readonly note?: string
   readonly fill?: string
   readonly wrong?: boolean
+  readonly quiet?: boolean
   /** Words after the text, each with a click of its own. */
   readonly picks?: readonly { readonly text: string; readonly fill: string }[]
   /** What the line is about, if its owner can show that itself. */
@@ -18,6 +19,8 @@ export interface Line {
 }
 /** What was typed, and the answer to it. */
 export interface Entry {
+  /** Keep the command in the same DOM node when its answer closes. */
+  readonly key: object
   readonly input?: string
   /** What that still needed at its end, and was read with. */
   readonly closers?: string
@@ -54,7 +57,29 @@ export class CommandLog extends LitElement {
     this.entries = []
     this.prompt = '>'
   }
-  private line({ text, note, fill, wrong, picks }: Line) {
+  private restorePlace: (() => void) | undefined
+  /** When panels fold above someone reading the log, keep their first
+   * visible entry in place. At the prompt normal scroll clamping suffices. */
+  keepPlace() {
+    const screen = this.parentElement
+    if (!screen?.scrollTop || screen.scrollTop + screen.clientHeight >= screen.scrollHeight - 1) return
+    const edge = screen.getBoundingClientRect().top
+    const row = [...this.renderRoot.querySelectorAll('.entry')].find(node => node.getBoundingClientRect().bottom > edge)
+    if (!row) return
+    const top = row.getBoundingClientRect().top
+    this.restorePlace = () => {
+      if (!row.isConnected) return
+      const after = row.getBoundingClientRect()
+      // The reader may have been inside the panel that just disappeared.
+      screen.scrollTop += after.top - (top + after.height <= edge ? edge : top)
+    }
+  }
+  protected override updated() {
+    this.restorePlace?.()
+    this.restorePlace = undefined
+  }
+  private line({ text, note, fill, wrong, quiet, picks }: Line) {
+    if (quiet) return html`<div class="quiet">${text}</div>`
     const button = (kind: string, put: string, content: unknown) => html`<button type="button" class=${kind} @click=${() => emit(this, 'pick-line', put)}>${content}</button>`
     const body = html`<span>${text}</span>${note ? html`<span class="note">${note}</span>` : nothing}${
       picks ? html`<span class="picks">${picks.map((pick) => button('pick', pick.fill, pick.text))}</span>` : nothing}`
@@ -69,8 +94,8 @@ export class CommandLog extends LitElement {
   }
   protected override render() {
     const { entries } = this, newest = entries.at(-1)
-    // An answer never changes. A long session draws only the new one.
-    return html`<div role="log" aria-label="Answers">${repeat(entries, (entry) => entry, (entry) => guard([entry, this.prompt, this.draw], () => this.entry(entry, entry === newest)))}</div>`
+    // Redraw only new or changed answers.
+    return html`<div role="log" aria-label="Answers">${repeat(entries, (entry) => entry.key, (entry) => guard([entry, this.prompt, this.draw], () => this.entry(entry, entry === newest)))}</div>`
   }
 }
 customElements.define('command-log', CommandLog)

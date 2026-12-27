@@ -101,6 +101,110 @@ async function starter(page) {
   await fits()
 }
 
+async function retirePanel(page) {
+  await start(page, 320)
+  const lisp = page.locator('lisp-listener')
+  const input = lisp.getByLabel('Lisp', { exact: true })
+  const make = async () => {
+    await input.fill('(column (flow) (button "Surge" (flow 17)))')
+    await input.press('Enter')
+    await lisp.getByRole('button', { name: 'Surge', exact: true }).waitFor()
+  }
+  await make()
+  await page.evaluate(() => {
+    const { app } = window, scene = {}
+    app.lisp.readOpened = () => scene
+    app.show({ ...app.base, flow: 12 })
+    return app.settle()
+  })
+  const notice = lisp.getByText('Scene changed', { exact: true })
+  await notice.waitFor()
+  assert.equal(await lisp.locator('lisp-panel').count(), 0)
+  await make()
+  // Close it while a second panel is live, then open on another scene.
+  await page.evaluate(() => { window.app.open(); return window.app.settle() })
+  assert.equal(await notice.count(), 2)
+  assert.equal(await lisp.locator('lisp-panel').count(), 0)
+  assert.equal(await lisp.evaluate(el => el.feed.panels.size), 0)
+}
+
+/** Retiring several embeds is one in-place change. Preserve the live
+ * prompt and the reader's position even without browser scroll anchoring. */
+async function quietCollapse(page) {
+  await start(page, 320)
+  const lisp = page.locator('lisp-listener')
+  const input = lisp.getByLabel('Lisp', { exact: true })
+  const rows = lisp.locator('command-log .entry')
+  const changeScene = () => page.evaluate(() => {
+    const { app } = window, scene = {}
+    app.lisp.readOpened = () => scene
+    app.show({ ...app.base, flow: 12 })
+    return app.settle()
+  })
+  const command = '(column (flow) (button "Surge" (flow 17)))'
+  await page.evaluate(() => {
+    const { app } = window
+    app.nativeFrames = []
+    app.lisp.hostApp = { clock: () => ({}), tours: () => [], render: () => {
+      app.nativeFrames.push(app.base.flow)
+      return 'Inline mixer'
+    } }
+  })
+  for (const line of [command, command, '(embed "Mixer")']) {
+    await input.fill(line)
+    await input.press('Enter')
+  }
+  await lisp.getByText('Inline mixer').waitFor()
+  const commands = await rows.locator('.input').allTextContents()
+  await input.fill('(mist 5')
+  await input.evaluate(el => el.setSelectionRange(2, 5))
+  await page.evaluate(() => window.app.settle())
+  await changeScene()
+  const note = lisp.getByText('Scene changed · 3 panels closed', { exact: true })
+  await note.waitFor()
+  assert.equal(await rows.count(), 3)
+  assert.deepEqual(await rows.locator('.input').allTextContents(), commands)
+  assert.ok(await page.evaluate(() => !window.app.nativeFrames.includes(12)), 'the old mixer never renders the new scene')
+  assert.equal(await lisp.locator('lisp-panel').count(), 0)
+  assert.deepEqual(await input.evaluate(el => [el.value, el.selectionStart, el.selectionEnd, el.matches(':focus')]), ['(mist 5', 2, 5, true])
+  assert.equal(await lisp.getByText(/^Scene changed/).count(), 1)
+  assert.equal(await note.evaluate(el => el.getBoundingClientRect().height <= parseFloat(getComputedStyle(el).lineHeight) + 1), true)
+  await changeScene()
+  assert.equal(await rows.count(), 3)
+  assert.equal(await note.count(), 1)
+
+  // Read a previous answer with panels above and the prompt far below it.
+  await input.fill(command)
+  await input.press('Enter')
+  await page.evaluate(async () => {
+    const { app } = window
+    for (let i = 0; i < 24; i++) await app.lisp.enter('(+ 40 ' + i + ')')
+    await app.settle()
+    const screen = app.lisp.renderRoot.querySelector('.screen')
+    screen.style.overflowAnchor = 'none'
+    const reading = app.log.querySelectorAll('.entry')[8]
+    screen.scrollTop += reading.getBoundingClientRect().top - screen.getBoundingClientRect().top + 5
+    await app.settle()
+  })
+  const reading = rows.nth(8)
+  const top = () => reading.evaluate(row => row.getBoundingClientRect().top)
+  const before = await top()
+  await changeScene()
+  assert.ok(Math.abs(await top() - before) < 2, 'the same command stays in view')
+  assert.equal(await rows.count(), 28)
+  assert.equal(await lisp.locator('.quiet').count(), 2)
+  await page.evaluate(async () => {
+    const { app } = window
+    app.lisp.renderRoot.querySelector('.screen').scrollTop = 0
+    await app.settle()
+    app.open()
+    await app.settle()
+  })
+  assert.equal(await lisp.locator('lisp-panel').count(), 0)
+  assert.equal(await lisp.locator('.quiet').count(), 2)
+  assert.deepEqual(await page.evaluate(() => window.app.events), [])
+}
+
 /** One of each kind, by hand and by keyboard. */
 async function eachKind(page) {
   await start(page, 640)
@@ -365,7 +469,7 @@ export async function checkLispAnswers(browser) {
     page.on('pageerror', (error) => errors.push(error.message))
     // A real origin, so that the page has storage.
     await page.route('http://lisp.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="--aqua:#62eed8;background:#123">' }))
-    for (const check of [dismissStarter, starter, eachKind, longSession, narrow]) {
+    for (const check of [dismissStarter, starter, retirePanel, quietCollapse, eachKind, longSession, narrow]) {
       await page.goto('http://lisp.test/')
       await page.addScriptTag({ content: code })
       cost = await check(page) ?? cost
