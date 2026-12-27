@@ -1226,6 +1226,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     player.depart()
     // The world on screen keeps running while its successor is built.
+    this.lab.paths.cancelJoin()
     this.pendingShot = undefined
     this.owed = 0
     this.pressed = pressed
@@ -1549,6 +1550,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private resetTrack() {
+    this.lab.paths.cancelJoin()
     // A tour, a morph or a mix that ends here is a step before what comes next.
     const ends = !!this.edited.moving || !!this.lab.crossfader
     this.lab.audio.cancelTransition()
@@ -1769,7 +1771,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (previous) paths.release(this.inputScene)
     } else {
       const { tour, track } = this
-      if (track.active || tour?.departing) {
+      if (track.active || tour?.departing || this.destination !== null) {
         // Completion can queue a different destination in this same frame.
         const next = this.nextPathScene
         if (!next || !pathPending(next)) stage.incomingPose = paths.transition(savedPath(next), track.arriving)
@@ -3081,6 +3083,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   /** Show an edit of the scene. The patch says what to frame, plant or play again. */
   private applyEdit(base: Settings, next: Settings, patch: Partial<Settings>, set?: Partial<Settings>) {
+    this.lab.camera.editHandoff(patch)
     // A paused shot can be very expensive to render again at export size.
     // Retain the regular edit path during a tour, A/B, or an active morph.
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&

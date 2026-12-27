@@ -24,7 +24,7 @@ export class PathClock {
         this.incoming = undefined
         this.manualArrival = true
       } else this.frozen = undefined
-    } else this.clearJoin()
+    } else this.cancelJoin()
     this.visit = visit
     this.stopped = true
     this.current = undefined
@@ -33,7 +33,9 @@ export class PathClock {
     this.release(visit)
     this.current = flight
   }
-  private clearJoin() {
+  // Discard a destination that never got to the screen. The visible
+  // camera (including a manual takeover) belongs to the next handoff.
+  cancelJoin() {
     this.exiting = this.manualArrival = false
     this.frozen = this.incoming = undefined
   }
@@ -52,22 +54,25 @@ export class PathClock {
       this.stopped = false
       this.visit = visit
     }
-    this.clearJoin()
-    if (this.stopped || !track) {
+    this.cancelJoin()
+    // Pin the recording for this visit, including when a write fails and
+    // storage falls back to the previous take for subsequent visits.
+    const previous = !changed ? this.current : undefined
+    const active = previous?.track ?? track
+    if (this.stopped || !active) {
       this.current = undefined
       return
     }
     // Stopping a tour hands the last displayed time to standalone playback.
     // In particular a paused last frame must not wrap to zero.
-    const previous = !changed && this.current?.track === track ? this.current : undefined
-    this.current = this.sample(track, cueTime ?? (!previous ? 0 :
-      dt > 0 ? (previous.time + dt) % duration(track) : previous.time))
+    this.current = this.sample(active, cueTime ?? (!previous ? 0 :
+      dt > 0 ? (previous.time + dt) % duration(active) : previous.time))
   }
   // A completion can immediately feed another transition in the same
   // callback. Promote the new visit before honoring a queued Next or tour.
   arrive(visit: object, track: Track | undefined, cueTime?: number) {
     const manual = this.manualArrival
-    this.update(visit, track, 0, cueTime)
+    this.update(visit, this.incoming?.track ?? track, 0, cueTime)
     if (manual) this.release(visit)
   }
   // A skip moves the tour clock straight to the exit. Keep the frame that
@@ -79,6 +84,9 @@ export class PathClock {
       this.incoming = next ? new Flight({ ...next[0]! }, next) : undefined
       if (this.incoming) this.incoming.playing = true
     }
+    // Stop can land on B before the fade finishes. Steering A must not
+    // disable B, but steering B must survive the end of the fade.
+    if (swapped) this.stopped = this.manualArrival
     this.current = swapped ? this.incoming : this.frozen
     return this.incoming?.eye
   }

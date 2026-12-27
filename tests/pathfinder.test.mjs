@@ -254,6 +254,42 @@ test('two departures in one callback hand off A to B and then B to C, even when 
   assert.equal(clock.current.eye.x, 6)
 })
 
+test('replacing a waiting destination keeps A until C and never borrows B’s camera', () => {
+  const clock = new PathClock()
+  const path = x => [{ ...start, x }, { ...start, t:10, x:x + 2 }]
+  const a = path(0), b = path(9), c = path(3)
+  clock.update({}, a, 0, 2)
+  assert.equal(clock.transition(b, false).x, 9)
+  clock.cancelJoin()
+  assert.equal(clock.transition(c, false).x, 3)
+  assert.equal(clock.current.eye.x, .4)
+  clock.transition(c, true)
+  assert.equal(clock.current.eye.x, 3)
+  // A storage rollback happens while fading. Keep the displayed take
+  // through landing and its hold. The following visit reads the old one.
+  const visit = {}
+  clock.arrive(visit, b, 0)
+  clock.update(visit, b, 0, 1)
+  assert.equal(clock.current.eye.x, 3.2)
+  clock.update({}, b, 0)
+  assert.equal(clock.current.eye.x, 9)
+})
+
+test('Stop during a fade keeps the incoming track unless the pilot took over that side', () => {
+  const path = [start, { ...start, t:2 }]
+  for (const steer of [false, true]) {
+    const clock = new PathClock(), visit = {}
+    clock.update(visit, path, 0, 1)
+    clock.release(visit)
+    clock.transition(path, false)
+    clock.transition(path, true)
+    if (steer) clock.release(visit, true)
+    clock.cancelJoin()
+    clock.update(visit, path, 0)
+    assert.equal(clock.current?.time, steer ? undefined : 0)
+  }
+})
+
 test('stopping a paused tour preserves its position, including a held last frame', () => {
   const clock = new PathClock(), visit = {}, path = [start, { ...start, t:2 }]
   for (const time of [.8, 2]) {
@@ -293,6 +329,25 @@ test('taking over a steep banked eye preserves its optical axis, roll and field 
   assert.ok(rig.camera.position.distanceTo(position) < .01)
   assert.ok(rig.camera.quaternion.angleTo(rotation) < 1e-6)
   assert.equal(rig.camera.fov, 16)
+  const changed = { ...defaults, fov:75, roll:30, path:'Orbit', drift:1 }
+  const fork = rig.fork()
+  fork.editHandoff({ fov:75, roll:30 })
+  rig.update(1, 75, 0, changed)
+  assert.equal(rig.camera.fov, 16)
+  assert.ok(rig.camera.quaternion.angleTo(rotation) < 1e-6)
+  rig.editHandoff({ fov:75 })
+  rig.update(1, 75, 0, changed)
+  assert.equal(rig.camera.fov, 75)
+  assert.ok(rig.camera.quaternion.angleTo(rotation) < 1e-6)
+  rig.editHandoff({ roll:30 })
+  rig.update(1, 75, 0, changed)
+  assert.ok(Math.abs(rig.camera.rotation.z - Math.PI / 6) < 1e-6)
+  rig.editHandoff({ path:'Orbit' })
+  rig.update(1, 75, 0, changed)
+  const before = rig.camera.position.clone()
+  rig.advance(.1, changed, new Set())
+  rig.update(1, 75, 0, changed)
+  assert.ok(rig.camera.position.distanceTo(before) > .01)
   rig.frame(defaults)
   rig.update(1, 45, 0, defaults)
   assert.equal(rig.camera.fov, 45)
@@ -330,6 +385,11 @@ test('editor browsing retains both live tracks and invalid takes cannot replace 
     await assert.rejects(scenePath('A', Array(2)), /Invalid/)
     assert.equal(saved.get('A'), path)
     assert.equal(savedPath('A'), a)
+    const replacement = [{ ...start, x:9 }, { ...start, t:2, x:10 }]
+    const writing = scenePath('A', replacement)
+    assert.equal(savedPath('A'), replacement, 'a quick reopen uses the new take immediately')
+    await writing
+    assert.equal(saved.get('A'), replacement)
     await assert.rejects(scenePath('broken'), /Unreadable/)
     assert.deepEqual(await recordedScenes(), new Set(['A', 'B']))
   } finally {

@@ -32,7 +32,6 @@ export async function recordedScenes() {
 }
 async function access(scene: string, save?: Track) {
   if (save) {
-    if (!validTrack(save)) throw Error('Invalid recording')
     await transaction('readwrite', paths => paths.put(save, scene))
     return save
   }
@@ -54,10 +53,13 @@ export function keepPaths(scene?: string, next?: string) {
 }
 export const pathChanges = new EventTarget()
 export function scenePath(scene: string, save?: Track) {
+  if (save && !validTrack(save)) return Promise.reject(Error('Invalid recording'))
   const old = recent.get(scene)
   if (old && !save) return old.ready
   const ready = access(scene, save)
-  const slot: Entry = { pending: !save, path: old?.path, ready }
+  // The take has already finished in memory. Reopening the scene before
+  // its transaction commits must not play the previous recording first.
+  const slot: Entry = { pending: !save, path: save, ready }
   recent.delete(scene)
   recent.set(scene, slot)
   if (recent.size > 8) {

@@ -127,7 +127,7 @@ export class CameraRig {
   reducedMotion = false
   private readonly pending = new Vector3()
   private readonly panMotion = new Vector2()
-  private manualLens: Pick<CameraFrame, 'fov' | 'roll'> | undefined
+  private manualLens: Partial<Pick<CameraFrame, 'fov' | 'roll'>> | undefined
   /** In a grove, the way around its trunks. */
   private beside: BesideTrunks | undefined
 
@@ -140,7 +140,7 @@ export class CameraRig {
     next.framedDistance = this.framedDistance
     next.viewDistance = this.viewDistance
     next.beside = this.beside
-    next.manualLens = this.manualLens
+    if (this.manualLens) next.manualLens = { ...this.manualLens }
     if (this.dive.active) Object.assign(next.dive, this.dive)
     for (const key of ['camera', 'target', 'vp', 'inverse', 'reflected', 'pending', 'panMotion'] as const)
       (next[key] as { copy(from: unknown): void }).copy(this[key])
@@ -312,6 +312,7 @@ export class CameraRig {
    * is four metres down the optical axis, even for a steep or banked shot. */
   takeOver(eye: CameraFrame) {
     this.beside = undefined
+    this.clock = 0
     this.pending.setScalar(0)
     this.panMotion.setScalar(0)
     this.manualLens = { roll: eye.roll, fov: eye.fov }
@@ -320,6 +321,20 @@ export class CameraRig {
     this.pitch = -eye.pitch
     this.target.setFromSphericalCoords(-this.radius, Math.PI / 2 - this.pitch, this.yaw)
       .add(new Vector3(eye.x, eye.y, eye.z))
+  }
+
+  /** The handoff is a starting point. A subsequent lens edit owns just
+   * that control, and choosing an authored camera move resumes its rig. */
+  editHandoff(patch: Partial<Settings>) {
+    const manual = this.manualLens
+    if (!manual) return
+    if (cameraMoves.some(key => key in patch) || 'macroRatio' in patch || 'zoomRise' in patch) {
+      this.manualLens = undefined
+      return
+    }
+    if ('fov' in patch || 'lensMm' in patch || 'lensZoom' in patch || 'lensProfile' in patch ||
+        'opticsBypass' in patch || 'profileBypass' in patch) delete manual.fov
+    if ('roll' in patch || 'inverted' in patch) delete manual.roll
   }
 
   rotate(dx: number, dy: number) {
@@ -384,8 +399,9 @@ export class CameraRig {
         this.viewDistance = r
         camera.position.setFromSphericalCoords(r, Math.PI / 2 - pitch, yaw).add(target)
       }
-      camera.rotation.set(eye?.pitch ?? -pitch, eye?.yaw ?? yaw, lens.roll, 'YXZ')
-      camera.fov = lens.fov
+      const roll = lens.roll ?? ((s?.roll ?? 0) + (s?.inverted ? 180 : 0)) * Math.PI / 180
+      camera.rotation.set(eye?.pitch ?? -pitch, eye?.yaw ?? yaw, roll, 'YXZ')
+      camera.fov = lens.fov ?? (s ? angleOfView(s) : fov)
       if (s?.diveEnabled) this.dive.observe(camera.position, s, elapsed, terrain, sim)
       else if (this.dive.active) this.dive.reset()
       this.project(offset)
