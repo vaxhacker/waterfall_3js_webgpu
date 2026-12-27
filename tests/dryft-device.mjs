@@ -12,6 +12,8 @@ export async function checkDryft(page) {
   const set = values => app.evaluate((el, values) => el.set(values), values)
   const read = (...keys) => app.evaluate((el, keys) => keys.map(key => el.settings[key]), keys)
   const take = () => app.evaluate(el => el.events.splice(0))
+  const holds = () => app.evaluate(el => el.holds.splice(0))
+  const heldByHand = target => target.evaluate(el => el.hasAttribute('data-manual-hold') && getComputedStyle(el).boxShadow !== 'none')
   const settle = () => app.evaluate(async el => {
     await el.updateComplete
     await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
@@ -35,7 +37,7 @@ export async function checkDryft(page) {
     const { defaults, applyPatch, updateWindowStyle, Simulation } = window.model
     const el = document.createElement('dryft-studio'), sim = new Simulation()
     Object.assign(el, {
-      id: 'dryft-test', sim, pins: [], events: [],
+      id: 'dryft-test', sim, pins: [], events: [], holds: [], editVisit: {},
       readTime: () => sim.time, readQuench: () => sim.quench, readTransit: () => sim.transit,
     })
     el.style.cssText = 'position: fixed; top: 0; left: 0; width: 1100px; z-index: 9999; --dryft-room: 720px'
@@ -44,6 +46,7 @@ export async function checkDryft(page) {
       updateWindowStyle(el.style, el.settings)
     }
     el.run = seconds => { for (let t = 0; t < seconds; t += .1) sim.advance(.1, el.live) }
+    el.addEventListener('hold-setting', ({ detail: { key, hold } }) => el.holds.push([key, hold.value ?? null]))
     for (const type of ['tune', 'map-lfo', 'route-amount', 'pin-setting', 'open-apps', 'open-section', 'open-instrument', 'hearth-action'])
       el.addEventListener(type, ({ detail }) => {
         el.events.push([type, detail])
@@ -156,6 +159,43 @@ export async function checkDryft(page) {
     const [amount] = await read('groundFog')
     assert.equal(await app.locator('.channel').first().locator('.set').innerText(), String(amount))
 
+    // The collar starts at the saved amount. A pen release cannot end a
+    // mouse drag, and Escape cannot overwrite a newer edit in this visit.
+    const collar = slider('Ground fog amount'), fog = await centre(collar)
+    await app.evaluate(el => { el.live = { ...el.settings, groundFog: 12 } })
+    await settle()
+    await holds()
+    await page.mouse.move(fog.x, fog.y)
+    await page.mouse.down()
+    try {
+      assert.deepEqual(await holds(), [['groundFog', amount]])
+      await page.mouse.move(fog.x, fog.y + 20)
+      assert.ok((await read('groundFog'))[0] < amount)
+      await collar.dispatchEvent('pointerup', { pointerId: 710, pointerType: 'pen', isPrimary: true })
+      assert.equal(await heldByHand(collar), true)
+      await set({ groundFog: 23 })
+      await settle()
+      await page.keyboard.press('Escape')
+      assert.deepEqual(await read('groundFog'), [23])
+      assert.deepEqual(await holds(), [['groundFog', null]])
+      assert.equal(await heldByHand(collar), false)
+    } finally { await page.mouse.up() }
+    // Full vat keeps the deck mounted. Reopening it does not revive a pull.
+    await page.mouse.move(fog.x, fog.y)
+    await page.mouse.down()
+    try {
+      await app.evaluate(el => { el.full = true })
+      await settle()
+      assert.deepEqual(await holds(), [['groundFog', 23], ['groundFog', null]])
+      await app.evaluate(el => { el.full = false })
+      await settle()
+      await page.mouse.move(fog.x, fog.y - 22)
+    } finally { await page.mouse.up() }
+    assert.deepEqual(await read('groundFog'), [23])
+    assert.equal(await station.count(), 0)
+    await set({ groundFog: amount })
+    await settle()
+
     // The vessel holds particles of its own, not a picture of the scene.
     const chamber = app.locator('particle-chamber canvas')
     const lit = () => chamber.evaluate(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((n, v, i) => n + (i % 4 === 3 && v > 30 ? 1 : 0), 0))
@@ -257,6 +297,8 @@ export async function checkDryft(page) {
     await tube('mist').evaluate(el => {
       const touch = { bubbles: true, composed: true, isPrimary: false, pointerId: 7, pointerType: 'touch' }
       for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(type, touch))
+      // A pen can be primary too. It owns neither the pull nor its fire.
+      el.dispatchEvent(new PointerEvent('pointerup', { ...touch, isPrimary: true, pointerId: 8, pointerType: 'pen' }))
     })
     await page.keyboard.press('Escape')
     assert.deepEqual(await read('fire', 'cinders'), [false, 200])
@@ -291,9 +333,47 @@ export async function checkDryft(page) {
     // The drawn part, the value and the keys edit the one setting.
     await drag(slider('Mist fan', station), 0, -12)
     const [fan] = await read('mistFan')
-    await slider('Mist fan', station).press('ArrowUp')
+    const fanHandle = slider('Mist fan', station)
+    await holds()
+    await fanHandle.focus()
+    await page.keyboard.down('ArrowUp')
+    try {
+      assert.equal(await heldByHand(fanHandle), true)
+      assert.deepEqual(await holds(), [['mistFan', fan]])
+      const afterStep = await read('mistFan')
+      await app.evaluate(el => { el.editVisit = {} })
+      await settle()
+      assert.deepEqual(await holds(), [['mistFan', null]])
+      assert.equal(await heldByHand(fanHandle), false)
+      await page.keyboard.down('ArrowUp')
+      assert.deepEqual(await read('mistFan'), afterStep, 'a repeating key cannot cross visits')
+    } finally { await page.keyboard.up('ArrowUp') }
     assert.ok((await read('mistFan'))[0] > fan)
-    await button('Edit value · Mist fan', station).click()
+    // The same brass part can become another parameter on the next page.
+    const figure = button('Edit value · Mist fan', station), number = await centre(figure)
+    const [fromFigure, aspect] = await read('mistFan', 'mistAspect')
+    await page.mouse.move(number.x, number.y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(number.x, number.y - 21)
+      assert.equal(await heldByHand(station.locator('.value[data-manual-hold]')), true)
+      assert.notDeepEqual(await read('mistFan'), [fromFigure])
+      await button('Billow', station).evaluate(el => el.click())
+      await settle()
+      assert.deepEqual(await holds(), [['mistFan', fromFigure], ['mistFan', null]])
+      await page.mouse.move(number.x, number.y - 50)
+    } finally { await page.mouse.up() }
+    assert.deepEqual(await read('mistAspect'), [aspect])
+    await button('Plume', station).click()
+    await settle()
+    const beforeDraft = await read('mistFan')
+    await figure.click()
+    await station.getByRole('textbox').fill('2.75')
+    await app.evaluate(el => { el.editVisit = {} })
+    await settle()
+    assert.equal(await station.getByRole('textbox').count(), 0)
+    assert.deepEqual(await read('mistFan'), beforeDraft)
+    await figure.click()
     await station.getByRole('textbox').fill('1.25')
     await page.keyboard.press('Enter')
     assert.deepEqual(await read('mistFan'), [1.25])
@@ -383,9 +463,36 @@ export async function checkDryft(page) {
 
     // The vane moves only what DRYFT owns. The scene keeps its wind.
     await take()
-    await drag(app.locator('wind-vane'), 30, 0)
-    assert.ok((await read('moteWind'))[0] > 1)
+    await app.evaluate(el => { el.live = { ...el.settings, moteWind: 2.5 } })
+    await settle()
+    await holds()
+    const vane = app.locator('wind-vane').getByRole('slider'), arrow = await centre(vane)
+    await page.mouse.move(arrow.x, arrow.y)
+    await page.mouse.down()
+    try {
+      assert.equal(await heldByHand(vane), true)
+      assert.deepEqual(await holds(), [['moteWind', 1]])
+      // Simulate a quick flick that reaches the control only at pointerup.
+      await vane.evaluate(el => el.addEventListener('pointermove', e => e.stopImmediatePropagation(), { capture: true, once: true }))
+      await page.mouse.move(arrow.x + 30, arrow.y)
+      assert.deepEqual(await read('moteWind'), [1])
+    } finally { await page.mouse.up() }
+    assert.deepEqual(await holds(), [['moteWind', null]])
+    assert.deepEqual(await read('moteWind'), [1.45])
     assert.deepEqual(await read('wind'), [.5])
+    assert.equal(await station.count(), 0)
+
+    await page.mouse.move(arrow.x, arrow.y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(arrow.x + 30, arrow.y)
+      await app.evaluate(el => { el.editVisit = {}; el.set({ moteWind: .65 }) })
+      await settle()
+      assert.equal(await heldByHand(vane), false)
+      await page.mouse.move(arrow.x + 55, arrow.y)
+    } finally { await page.mouse.up() }
+    assert.deepEqual(await read('moteWind'), [.65], 'a retained vane loses capture on a cut')
+    assert.deepEqual(await holds(), [['moteWind', 1.45], ['moteWind', null]])
 
     // Presets apply at once and leave the wind alone. So does the reset.
     await button('Presets').click()
