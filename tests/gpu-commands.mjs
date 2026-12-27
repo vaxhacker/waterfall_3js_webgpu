@@ -198,6 +198,8 @@ const { outputFiles } = await build({
       'sim/recipe',
       'sim/modulation',
       'ui/water-light',
+      'ui/cliffz-water',
+      'sim/rock-seat',
     ]
       .map((k) => 'export * from "./src/' + k + '"')
       .concat("import { DataUtils } from 'three'; export const halfToFloat = DataUtils.fromHalfFloat")

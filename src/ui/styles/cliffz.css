@@ -84,3 +84,19 @@ p { margin: 4px 0 0; color: #4a584d; font-size: 12px; }
   .handle svg { background: Canvas; border: 1px solid ButtonText; }
   .handle:focus-visible { outline: 2px solid Highlight; outline-offset: -5px; }
 }
+.survey:not([hidden]) {
+  display: grid; grid-template-columns: 34% 1fr; align-items: center;
+  background: #0c2931; padding: 2px 20px 16px; color: var(--paper);
+}
+.survey h3 { color: inherit; }
+.survey strong { display: block; font-size: 12px; margin: 5px 0 9px; font-variant-numeric: tabular-nums; }
+.survey span { display: inline-block; color: #9ff3e4; margin-right: 10px; }
+.survey span + span { color: #ffd079; }
+.survey canvas { height: auto; border-radius: 5px; }
+@container (width < 480px) {
+  .survey:not([hidden]) { padding: 0 13px 13px; grid-template-columns: 1fr; gap: 7px; }
+  .survey h3 { display: none; }
+  .survey strong { margin: 0 auto 0 0; }
+  .survey div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; }
+  .survey span { margin: 0; }
+}

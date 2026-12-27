@@ -1,8 +1,9 @@
+import { drawFall, type Survey } from './cliffz-water'
 import { markers, sectionHeight, sectionWidth, type Formation } from './cliffz-section'
 
 /** An illustrated cross section. Keep it independent of the scene's WebGPU
  * context so the Apps preview can paint the whole panel in its first frame. */
-export function drawSection(canvas: HTMLCanvasElement, s: Formation) {
+export function drawSection(canvas: HTMLCanvasElement, s: Formation, view?: Survey) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const c = ctx, w = sectionWidth, h = sectionHeight
@@ -61,26 +62,15 @@ export function drawSection(canvas: HTMLCanvasElement, s: Formation) {
   for (const [x,y,k] of [[299, 48, 1], [320, 39, .7], [335, 52, .55]] as const)
     stroke('#143847',1.7,x-8*k,y-k,x-3*k,y,x,y+3*k,x+3*k,y-k,x+8*k,y-3*k)
   fill('#152e3c', 0,253, 226,167, 332,157, 443,158, 669,191, 720,271, 720,293, 0,289)
-  // The lip, falling water, and the fan of spray at the foot.
-  fill('#619da8', 299,158, 337,153, 416,154, 441,159, 398,161, 378,242, 318,253, 337,160)
-  const water = gradient(154, 270, '#fffae1', '#a1d7d1', '#558b98')
-  for (let i = 0; i < 22; i++) {
-    const x = 340 + i * 2.4, width = 1.2 + roll()*5, edge = x + (x-365)*.5
-    fill(i%4 ? water : '#72adba', x,155, x+width,155, x+width+1,169,
-      edge+width+roll()*5,268, edge-3,267, x,171)
-  }
-  for (let i = 0; i < 88; i++) {
-    const x = 276 + roll()*176, y = 266 + Math.abs(x-365)*.17 - roll()*28
-    c.beginPath()
-    c.arc(x, y, 2+roll()*15, 0, Math.PI*2)
-    c.fillStyle = '#d6e7d949'
-    c.fill()
-  }
+  // Keep rock shapes stable when the number of wet paths changes.
+  drawFall(c, view)
+  for (let i = 0; i < 22 * 2 + 88 * 3; i++) roll()
   c.fillStyle = gradient(268, h, '#62bac3', '#15596a', '#103946')
   c.fillRect(0, 268, w, h-268)
   for (let i = 0; i < 78; i++) {
     const y = 268 + roll()*52, x = 360 + (roll()-.5)*(y-220)*3.3
-    stroke(i%4 ? '#cbe7d194' : '#418791', 1+roll()*2.6, x,y, x+5+roll()*36,y)
+    const shift = view ? 4 * Math.sin(i + 2 * view.time) : 0
+    stroke(i%4 ? '#cbe7d194' : '#418791', 1+roll()*2.6, x+shift,y, x+shift+5+roll()*36,y)
   }
 
   /** One fractured face. Slow tilting shifts the top, while the frequency

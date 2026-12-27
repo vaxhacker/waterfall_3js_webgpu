@@ -24,7 +24,7 @@ const { outputFiles } = await build({
       export { controls, defaults } from './src/sim/settings'
       export { formationKeys } from './src/ui/cliffz-app'
       export { otherLocations } from './src/ui/setting-locations'
-      export { markers, moved, handles, sectionWidth, sectionHeight } from './src/ui/cliffz-section'
+      export { markers, moved, handles, sectionWidth, sectionHeight, field, section, moveGrip, lakeKeys } from './src/ui/cliffz-section'
     `,
   },
   plugins: [
@@ -165,6 +165,21 @@ test('each cliff grip reaches the full slider range and clamps beyond the drawin
       }
       assert.equal(m.moved(key, s, -20 * a.dx, -20 * a.dy), min)
       assert.equal(m.moved(key, s, 20 * a.dx, 20 * a.dy), max)
+    }
+  }
+})
+
+test('Lake cliff uses its own World controls for marker travel and parameter search', () => {
+  const s = { ...m.defaults, region: 'Lake cliff' }
+  assert.equal(m.instrumentFor('rockWidth', s), undefined)
+  assert.equal(m.instrumentFor('cliffBelly', m.defaults), undefined)
+  for (const key of m.lakeKeys) assert.equal(m.instrumentFor(key, s), 'cliffz', key)
+  for (const handle of m.handles.slice(0, 3)) {
+    const key = m.field(handle, true), [, min, max] = m.controls[key]
+    const a = m.markers(m.section(s, true))[handle]
+    for (const target of [min, max, s[key]]) {
+      const b = m.markers(m.section({ ...s, [key]: target }, true))[handle]
+      assert.equal(m.moveGrip(handle, s, true, b.x - a.x, b.y - a.y), target)
     }
   }
 })
