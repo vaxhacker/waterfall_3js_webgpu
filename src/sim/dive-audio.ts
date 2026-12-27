@@ -21,6 +21,9 @@ export function blendDive(a: DiveAudio | undefined, b: DiveAudio | undefined, pr
   const x = (a?.mix ?? 0) * (1 - progress)
   const y = (b?.mix ?? 0) * progress
   if (x + y <= 0) return
+  // A geometric mean weights octaves by wet gain. Halfway between equally wet 200
+  // and 800 Hz cues the cutoff is √(200 × 800) = 400 Hz. With B only ¼ wet, its
+  // share is ⅕ and the cutoff is 200 × 4^(1/5) ≈ 264 Hz.
   const cutoff = a && b ? a.cutoff * (b.cutoff / a.cutoff) ** (y / (x + y)) : (a ?? b)?.cutoff
   if (cutoff) return { mix: x + y, cutoff }
 }
@@ -33,6 +36,9 @@ export function createDiveFilter(source: AudioNode, output: AudioNode) {
   function open(cutoff: number) {
     const { gain, filter, set } = audioNodes(ctx)
     const low = filter('lowpass', cutoff)
+    // At cutoff the low-pass lags by 90° and has gain 10^(−6.1/20). At half mix
+    // the dry and filtered parts therefore add at right angles. A 1.2 kHz sine at
+    // that cutoff gave √(.5² + (.42 × .495)²) ≈ .542 of its input amplitude.
     low.Q.value = -6.1 // Near critical damping, no resonant peak.
     const subtract = gain(0)
     const water = gain(0)
@@ -64,6 +70,9 @@ export function createDiveFilter(source: AudioNode, output: AudioNode) {
       cancel = afterFade(ctx, 0.34, close)
     }
     const mix = listener?.mix ?? 0
+    // Including the permanent dry wire gives (1 - mix) * source + .84 * mix * low. The
+    // two gains need the same time constant so the subtraction tracks the return
+    // through a surface crossing.
     sends.set(sends.subtract.gain, -mix, .022)
     sends.set(sends.water.gain, .84 * mix, .022)
   }

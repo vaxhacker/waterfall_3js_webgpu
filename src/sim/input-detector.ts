@@ -7,11 +7,18 @@ import { stereoAnalysers } from './audio-nodes'
 import type { ChainDesign, ChainSettings } from './sidechain-design'
 
 function target(s: ChainDesign, input: number) {
+  // After trim, remap the range from the gate to full scale onto [0,1]. With a −20
+  // dB gate (amplitude .1), an input of .55 maps to (.55 − .1)/.9 = .5 before
+  // applying the curve.
   const floor = 10 ** (s.chainGate / 20)
   return Math.max(0, Math.min(1, (input - floor) / (1 - floor))) ** s.chainCurve
 }
 
 function smooth(s: ChainDesign, level: number, previous: number, dt: number) {
+  // The error shrinks by exp(−1000·dt/time), with dt in seconds and time in ms.
+  // Splitting a fixed-target interval multiplies those factors, so their exponents
+  // add. From rest, a .5 target and 25 ms attack give .31606 after 25 ms in one
+  // step or 25.
   const time = level > previous ? s.chainAttack : s.chainRelease
   return previous + (level - previous) * -Math.expm1((-1000 * Math.max(0, dt)) / time)
 }
@@ -42,6 +49,9 @@ export class ChainFollower {
     this.average += (energy - this.average) * -Math.expm1(-dt / memory)
     this.input = weight * excess * 10 ** (s.chainGain / 20)
     this.accent?.sample(energy, this.input >= 10 ** (s.chainGate / 20), dt)
+    // Run the gate envelope and the continuous follower in parallel. The hold below
+    // only delays release of the continuous branch. Blending the two at the end keeps
+    // both histories current as the ADSR dial moves.
     const triggered = this.envelope.sample(s, this.input, dt)
     const next = target(s, this.input)
     if (next >= this.continuous) this.hold = s.chainHold / 1000
