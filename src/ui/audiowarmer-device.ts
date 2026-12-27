@@ -35,7 +35,7 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
   }
   protected override render() {
     const s = this.settings, k = this.keys, [, , hottest] = audiowarmer.controls.audioWarmDrive
-    const model = warmModel(s[k.audioWarmModel])
+    const model = warmModel(this.writtenDials[k.audioWarmModel])
     const status = this.status
     return html`<section class="chassis" aria-label="AUDIOWARMER warmer">
       ${this.strip('AUDIOWARMER', warmPresets)}

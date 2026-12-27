@@ -169,6 +169,8 @@ export const cases = [
   { key: 'orreryShadow', scene: { orreryEnabled: true, orreryPhaseLock: true }, found: 'orreryPhaseLock', hint: /^Turn off Manual phases to set / },
   { key: 'moonLight', scene: { orreryEnabled: false, moon: 5 }, found: 'moonLight', name: 'Moonbeamz' },
   { key: 'impactMist', after: 'orreryYear', found: 'impactMist', name: 'DRYFT' },
+  { key: 'waterwaySource', scene: { riverEnabled: false }, found: 'waterwaySource', name: 'Upstream River' },
+  { key: 'waterwayEntry', scene: { riverEnabled: false }, found: 'waterwayEntry', name: 'Waterfall Designer' },
   { key: 'riverSpeed', scene: { riverEnabled: true, riverLinked: false }, found: 'riverLinked', hint: /Turn on Link to waterfall/ },
   { key: 'riverDepth', scene: { riverEnabled: true }, found: 'riverDepth', name: 'Upstream River' },
   { key: 'chainEqAGain', scene: { chainEqAType: 3 }, found: 'chainEqAType', hint: /bell or a shelf/ },

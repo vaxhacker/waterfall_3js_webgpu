@@ -1,3 +1,4 @@
+import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { appBanks } from './app-banks'
 import { html, svg, type PropertyDeclarations } from 'lit'
@@ -5,6 +6,7 @@ import { guard } from 'lit/directives/guard.js'
 import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { formants } from '../sim/soundscape'
+import { GestureAxis } from './gesture-axis'
 import { InstrumentPanel } from './instrument-panel'
 import { paintGlass } from './choir-glass'
 import './stereo-meter'
@@ -50,7 +52,7 @@ export class ChoirStudio extends InstrumentPanel {
   declare base?: Settings
   declare meterLevels?: MeterReader
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private drag?: { input: HTMLInputElement; id: number; start: number }
+  private drag?: { input: HTMLInputElement; id: number; vowel: GestureAxis }
   private lamps: HTMLElement[] = []
 
   private get authored() { return this.base ?? this.settings }
@@ -88,6 +90,7 @@ export class ChoirStudio extends InstrumentPanel {
   }
 
   private write(value: number) {
+    this.manual.move('audioVowel', value)
     if (this.authored.audioVowel !== value) this.tune({ audioVowel: value })
   }
   private input(event: Event) {
@@ -103,7 +106,8 @@ export class ChoirStudio extends InstrumentPanel {
     const input = event.currentTarget as HTMLInputElement
     input.focus({ preventScroll: true })
     this.gestures.capture(event, () => this.release())
-    this.drag = { input, id: event.pointerId, start: this.authored.audioVowel }
+    this.manual.begin(event, 'audioVowel', this.authored.audioVowel)
+    this.drag = { input, id: event.pointerId, vowel: new GestureAxis(this.authored.audioVowel) }
     window.addEventListener('blur', this.cancel)
     this.move(event)
   }
@@ -114,19 +118,21 @@ export class ChoirStudio extends InstrumentPanel {
     // The center of each face is a vowel stop. The outside sixths hold
     // the two end vowels, giving the small screen a larger touch target.
     const t = Math.max(0, Math.min(1, ((event.clientX - left) / width * 3 - .5) / 2))
-    this.write(min + Math.round((max - min) * t / step) * step)
+    const value = min + Math.round((max - min) * t / step) * step
+    this.write(this.drag.vowel.move(value, this.authored.audioVowel))
   }
   private release() {
     const drag = this.drag
+    if (drag) this.manual.end('audioVowel')
     delete this.drag
     window.removeEventListener('blur', this.cancel)
     if (drag?.input.hasPointerCapture(drag.id)) drag.input.releasePointerCapture(drag.id)
   }
   private readonly cancel = () => {
     if (!this.drag) return
-    const { start } = this.drag
+    const { vowel } = this.drag
     this.release()
-    this.write(start)
+    this.write(vowel.cancel(this.authored.audioVowel))
   }
   private end(event: PointerEvent) {
     if (this.drag?.id !== event.pointerId) return
@@ -134,6 +140,7 @@ export class ChoirStudio extends InstrumentPanel {
     else this.cancel()
   }
   private key(event: KeyboardEvent) {
+    this.manual.begin(event, 'audioVowel', this.authored.audioVowel)
     if (!this.drag || event.key !== 'Escape') return
     event.preventDefault()
     event.stopPropagation()
@@ -168,7 +175,7 @@ export class ChoirStudio extends InstrumentPanel {
       </div>
       <div class="control">
         <label for="vowel" data-tip=${gesture}>${vowelLabel}</label>
-        <precise-value param="audioVowel" .value=${value} .text=${Math.round(value) + unit} .label=${vowelLabel}></precise-value>
+        <precise-value .scene=${this.scene} param="audioVowel" .value=${value} .text=${Math.round(value) + unit} .label=${vowelLabel}></precise-value>
         <span class="hint" data-tip=${gesture}>${moved ? `Live ${Math.round(live)}${unit} · ${vowelName(live)}` : '↔ Drag across the singers'}</span>
         ${this.routing('audioVowel')}
       </div>
@@ -183,7 +190,7 @@ export class ChoirStudio extends InstrumentPanel {
         <h2>${emblem}Choir</h2>
         <preset-picker .scene=${this.scene} instant compact subject="Choir vowel" .bank=${appBanks.choir} .settings=${base}
           hint="Sets Vowel color. Keeps a level you set, tuning and routing."></preset-picker>
-        <span class="status" role="status" ?data-ready=${!block}>${block || 'Audio running'}</span>
+        ${channelIndicator(s, 'Choir', block)}
       </header>
       ${this.triptych()}
       <aside>

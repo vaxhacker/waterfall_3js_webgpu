@@ -133,6 +133,9 @@ test('precision keeps Record in the pilot and switching to controls fires once p
     fired.push(action)
     if (action === 'Controls') pad.clear()
   }
+  assert.equal(pad.assignments.get('key:shift+r'), 'Record')
+  assert.equal(pad.assignments.get('key:shift+c'), 'Controls')
+  assert.equal(pad.assignments.has('key:shift+p'), false)
   pad.press({ key:'R', code:'KeyR', shiftKey:true }, fire)
   pad.device.release({key:'r', code:'KeyR'})
   pad.press({ key:'c', code:'KeyC' }, fire)
@@ -186,6 +189,9 @@ test('pilot input waits for neutral, fires once, learns swaps and releases an un
   assert.ok(sample().drive > .4)
   assert.deepEqual(events, ['Record'])
   assert.equal(sample([]).drive, 0)
+  const assignments = p.assignments
+  assert.equal(assignments.get('pad:b8'), 'Record')
+  assert.equal(assignments.get('pad:b7'), 'Climb')
   p.learn('Record')
   pad.axes[1] = pad.buttons[8].value = 0
   sample()
@@ -193,11 +199,17 @@ test('pilot input waits for neutral, fires once, learns swaps and releases an un
   sample()
   assert.equal(p.source('Record'), 'pad:b3')
   assert.equal(p.source('Fold'), 'pad:b8')
+  assert.equal(assignments.get('pad:b3'), 'Record')
+  assert.equal(assignments.get('pad:b8'), 'Fold')
+  assert.equal(assignments.get('key:r'), 'Record')
   assert.deepEqual(events, ['Record'])
   p.press({key:'r',code:'KeyR'}, a => events.push(a))
   p.device.release({key:'r',code:'KeyR'})
   sample()
   assert.deepEqual(events, ['Record','Record'])
+  p.reset()
+  assert.equal(assignments.get('pad:b3'), 'Fold')
+  assert.equal(assignments.get('pad:b8'), 'Record')
 })
 
 test('the tour clock seeks both directions and holds the end of short recordings', () => {

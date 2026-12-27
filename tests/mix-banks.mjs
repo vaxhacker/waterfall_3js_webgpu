@@ -64,6 +64,22 @@ export async function checkMixBanks(page, app) {
   await mixer.locator('.banks button[aria-pressed=true]').getByText('B',{exact:true}).waitFor()
   assert.deepEqual(await state(), before)
   assert.ok(await falls.evaluate(el=>el.selected))
+  const changeMaster = async desk => {
+    const slider = desk.locator('.console mix-strip[track=Master]').getByRole('slider', { name: 'Master volume' })
+    const levels = () => app.evaluate(el => ['A', 'B'].map(side => el.lab.crossfader.slot(side).settings.audioLevel))
+    const original = await levels()
+    for (const [key, volume] of [['Home', 0], ['PageUp', 10]]) {
+      await slider.press(key)
+      assert.deepEqual(await levels(), [volume, volume])
+      assert.deepEqual(await state(), before)
+    }
+    await slider.evaluate((input, level) => {
+      input.value = String(level)
+      input.dispatchEvent(new Event('input', { bubbles:true, composed:true }))
+    }, original[0])
+    assert.deepEqual(await levels(), original)
+  }
+  await changeMaster(mixer)
   assert.equal(await mixer.locator('.console').evaluate(el=>el.getAnimations().length),0)
   await falls.locator('.mute').click()
   assert.deepEqual(await state(), [.37, 'A', true, 0, 1])
@@ -96,13 +112,7 @@ export async function checkMixBanks(page, app) {
   assert.deepEqual(mapped, [0, 0], 'only B loses its mapping')
   // The embedded desk is editing B while A leads. Only the master
   // fader is shared. Channel mutes and mappings above still belong to B.
-  const master = embedded.locator('.console mix-strip[track=Master]').getByRole('slider', { name: 'Master volume' })
-  for (const [key, volume] of [['Home', 0], ['PageUp', 10]]) {
-    await master.press(key)
-    const levels = await app.evaluate(el => ['A', 'B'].map(side => el.lab.crossfader.slot(side).settings.audioLevel))
-    assert.deepEqual(levels, [volume, volume])
-    assert.deepEqual(await state(), before)
-  }
+  await changeMaster(embedded)
   await embedded.locator('.banks button').getByText('A',{ exact: true }).click()
   await chosen(mixer, 'A')
   await embedded.locator('.banks button').getByText('B',{ exact: true }).click()

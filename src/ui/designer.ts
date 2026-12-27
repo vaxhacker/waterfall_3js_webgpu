@@ -1,5 +1,5 @@
 import { tabIndexFor } from './tab-keys'
-import { html, noChange, nothing, svg } from 'lit'
+import { html, noChange, nothing, svg, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { directionRecipes, envelope } from '../sim/cascade'
@@ -28,6 +28,8 @@ import { SettingsPanel, emit, type Field } from './fields'
 import { icon } from './icons'
 import { matchesRecipe } from './preset-picker'
 import { revealSetting } from './reveal'
+import { waterStyle } from './water-style'
+import stylePicker from './styles/water-style.css'
 import styles from './styles/designer.css'
 import menuStyles from './styles/designer-menu.css'
 
@@ -109,7 +111,9 @@ function cycleTrace(s: Settings, valve: boolean) {
 }
 
 export class WaterfallDesigner extends SettingsPanel {
+  declare scene?: object | undefined
   static override properties = {
+    scene: { attribute: false },
     live: { attribute: false },
     running: { type: Boolean },
     readTime: { attribute: false },
@@ -118,7 +122,7 @@ export class WaterfallDesigner extends SettingsPanel {
     selected: { state: true },
     preview: { state: true },
   }
-  static override styles = [...super.styles, styles, menuStyles]
+  static override styles = [...super.styles, stylePicker, styles, menuStyles]
   declare live?: Settings
   declare running?: boolean
   declare readTime?: () => number
@@ -135,13 +139,17 @@ export class WaterfallDesigner extends SettingsPanel {
 
   /** Search and keyboard navigation share a single ownership map. */
   async reveal(key: string) {
-    if (!designerKeys.some((id) => id === key)) return false
+    if (key !== 'waterwayEntry' && !designerKeys.some((id) => id === key)) return false
     const bank = banks.find((name) => designerBanks[name].some((field) => field === key))
     if (key === 'lipPlan') this.choose('Rapids')
     else if (bank) this.choose(bank)
     else if (this.bank === 'Rapids') this.choose('Shape')
     await this.updateComplete
     return revealSetting(this, key as Field)
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('scene')) this.clearPreview()
   }
 
   override disconnectedCallback() {
@@ -220,7 +228,7 @@ export class WaterfallDesigner extends SettingsPanel {
     const text = controls[selected][0]
     // Nothing but a hand moves these. While it does, the rock follows a little later.
     const built = (key: Dial) => key.startsWith('slide') || slideHolds(key, s)
-    const dial = (key: Dial, large = false) => html`<designer-dial ?large=${large}
+    const dial = (key: Dial, large = false) => html`<designer-dial .scene=${this.scene} ?large=${large}
       .param=${key} .value=${s[key]} .live=${built(key) ? s[key] : live[key]} .count=${count}
       .mapped=${!!s.routes[key]} .selected=${selected === key}
       .inactive=${designerIdle(key, live, count, gap) || null}
@@ -235,10 +243,11 @@ export class WaterfallDesigner extends SettingsPanel {
       <header>
         <company-seal></company-seal>
         ${guard([s], () => [this.preset('Waterfall'), this.preset('Profile'), this.preset('Ribbons'), this.preset('Nozzle')])}
+        ${waterStyle('waterwayEntry', s, patch => this.tune(patch), live)}
       </header>
       <section class="main" aria-label="Waterfall">
         ${dial(mainDials[0], true)}${dial(mainDials[1], true)}
-        <designer-screen .bank=${this.bank} .settings=${holdScreen ? noChange : s}
+        <designer-screen .scene=${this.scene} .bank=${this.bank} .settings=${holdScreen ? noChange : s}
           .live=${holdScreen ? noChange : live} .running=${this.running && !rapids}
           ?inert=${rapids}
           .preview=${this.preview} .readTime=${this.readTime} .readTransit=${this.readTransit}
@@ -246,7 +255,7 @@ export class WaterfallDesigner extends SettingsPanel {
             this.selected = event.detail
           }}></designer-screen>
         ${dial(mainDials[2], true)}${dial(mainDials[3], true)}
-        ${rapids ? html`<lip-designer .settings=${s} .running=${this.running}
+        ${rapids ? html`<lip-designer .scene=${this.scene} .settings=${s} .running=${this.running}
           @lip-done=${this.closeLip}></lip-designer>` : nothing}
       </section>
       <nav role="tablist" aria-label="Waterfall controls" @keydown=${this.turn}>

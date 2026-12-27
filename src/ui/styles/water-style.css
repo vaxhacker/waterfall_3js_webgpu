@@ -1,0 +1,64 @@
+.water-style {
+  display: grid;
+  position: relative;
+  min-width: 0;
+  grid-template-columns: 38px minmax(0,1fr) 15px;
+  grid-template-rows: 15px 20px;
+  align-items: center;
+  column-gap: 7px;
+  padding: 4px 8px;
+  font: 13px/1.2 var(--desk-font, system-ui, sans-serif);
+  color: var(--desk-field-ink, inherit);
+  background: var(--course-bg, var(--desk-field-bg, #ffffff0c));
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--desk-field, inset 0 1px 3px #0003);
+}
+.water-style > *:not(select) { pointer-events: none; }
+.water-style > svg { grid-row: 1 / -1; width: 100%; }
+.water-style > svg:first-child { grid-column: 1; color: var(--aqua); }
+.water-style > svg:last-child { grid-column: 3; }
+.water-style .flow { stroke: var(--course-water, var(--aqua)); }
+.water-style span, .water-style b {
+  grid-column: 2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.water-style span {
+  font-size: 10px;
+  color: var(--ui-muted);
+  font-weight: 600;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+.water-style select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.water-style:has(select:focus-visible), .water-style:hover {
+  background: var(--desk-pick, #174851);
+  color: var(--desk-pick-text, white);
+}
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .water-style select, .water-style select::picker(select) { appearance: base-select; }
+  .water-style select::picker(select) {
+    min-width: min(255px, 94vw);
+    max-height: 50dvh;
+    background: var(--desk-field-bg, #112635);
+    color: var(--desk-field-ink, #fff);
+    border: var(--ui-stroke);
+    border-radius: var(--ui-radius);
+    box-shadow: 0 6px 20px #0006;
+  }
+  .water-style option { gap: 10px; min-height: 39px; font: 13px/1.3 var(--desk-font, system-ui, sans-serif); }
+  .water-style option svg { width: 33px; }
+  .water-style option:is(:checked, :hover, :focus-visible) { background: var(--desk-pick, #174851); color: var(--desk-pick-text, white); }
+}
+@media (forced-colors: active) {
+  .water-style:focus-within { outline: 2px solid Highlight; }
+}

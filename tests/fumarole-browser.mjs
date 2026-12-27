@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 export async function checkVents(page) {
   const size = page.viewportSize()
+  const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   await page.setViewportSize({ width: 1200, height: 1100 })
   const bench = page.locator('#vent-test')
   await page.evaluate(() => {
@@ -40,9 +41,12 @@ export async function checkVents(page) {
       assert.ok(report.overflow <= 1 && !report.clipped.length, JSON.stringify(report))
     }
     console.log('FUMAR0LE layouts', JSON.stringify(widths))
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await checkLive(face)
+    await checkVentMeter(page, face)
   } finally {
     await bench.evaluate(el => el.remove())
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
     await page.setViewportSize(size)
   }
   await checkSound(page)
@@ -65,14 +69,28 @@ async function checkFace(page, face, read) {
   assert.equal(await steep.isVisible(), false)
   await kinds.getByRole('radio', { name: 'Low pass' }).click()
 
+  // The curve can sweep through High while the saved filter is Low.
+  await face.evaluate(el => {
+    el.base = { ...el.base, audioFxMasterVentShapeA: 1 }
+    el.settings = { ...el.base, audioFxMasterVentShapeA: 6 }
+  })
+  assert.equal(await steep.getAttribute('aria-pressed'), 'false')
+  await steep.click()
+  assert.equal(await read('ShapeA'), 2, 'change the saved slope while the meter shows an automated shape')
+
   // The handles by hand
   const first = face.getByRole('button', { name: /^Vent 1, / }), second = face.getByRole('button', { name: /^Vent 2, / })
   const before = [await read('HzA'), await read('PeakA'), await read('HzB')]
   const box = await first.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2
   await page.mouse.move(x, y)
   await page.mouse.down()
-  await page.mouse.move(x + 90, y - 30, { steps: 5 })
-  await page.mouse.up()
+  try {
+    await page.mouse.move(x + 90, y - 30, { steps: 5 })
+    assert.ok(await first.evaluate(el => el.hasAttribute('data-manual-hold')))
+  } finally {
+    await page.mouse.up()
+  }
+  assert.equal(await first.evaluate(el => el.hasAttribute('data-manual-hold')), false)
   assert.ok(await read('HzA') > before[0] * 1.5 && await read('PeakA') > before[1] + 8)
   assert.equal(await read('HzB'), before[2], 'the other vent stays')
   const moved = await first.boundingBox()
@@ -136,6 +154,50 @@ async function checkLive(face) {
   assert.ok(result.moves && !result.status, JSON.stringify(result))
   assert.ok(result.values[0] > 20 && result.values[7] > .001, JSON.stringify(result))
   assert.equal(result.idle, 'idle', 'nothing stays behind at Mix 0')
+}
+
+async function checkVentMeter(page, face) {
+  const heat = await face.evaluate(async el => {
+    let values = Float32Array.of(360, 360, 1200, 1200), level = 1
+    el.audio = { vent: () => values && {
+      read: () => ({ state: 'active', values }),
+      spectrum: bins => { bins.fill(level); return true },
+    } }
+    el.running = true
+    await el.updateComplete
+    const lens = el.shadowRoot.querySelector('vent-lens')
+    await lens.updateComplete
+    const ctx = lens.shadowRoot.querySelector('canvas').getContext('2d')
+    const draw = () => lens.draw(ctx, 620, 250, false)
+    const cold = () => !lens.view.heat.some(Boolean) && !lens.warmth.some(Boolean) && !lens.bins.some(Boolean)
+    draw()
+    level = 0
+    draw()
+    const retained = lens.view.heat[0] > 0 && lens.warmth[0] > 0
+    values = values.slice()
+    draw()
+    const replaced = cold()
+    level = 1
+    draw()
+    values = undefined
+    draw()
+    return { retained, replaced, cleared: cold() }
+  })
+  assert.deepEqual(heat, { retained: true, replaced: true, cleared: true }, 'only one processor can warm the vents')
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await face.locator('vent-lens').scrollIntoViewIfNeeded()
+  await face.evaluate(el => {
+    const reading = { state: 'loading', values: Float32Array.of(360, 360, 1200, 1200) }
+    el.audio = { vent: () => ({ read: () => reading, spectrum: () => { el.audio.calls++; return true } }), calls: 0 }
+  })
+  const status = face.locator('em[role=status]')
+  await status.filter({ hasText: 'Loading' }).waitFor()
+  await face.evaluate(el => { el.audio.vent().read().state = 'active' })
+  await status.waitFor({ state: 'detached' })
+  await face.evaluate(el => { el.audio.vent().read().state = 'unavailable' })
+  await status.filter({ hasText: 'No sound here' }).waitFor()
+  assert.equal(await face.evaluate(el => el.audio.calls), 0, 'reduced motion updates status without spectrum reads')
 }
 
 async function checkSound(page) {

@@ -19,8 +19,9 @@ const edit = object({
   enabled: { type: 'boolean' }, deadZone: { type: 'integer', minimum: 5, maximum: 50, description: 'Percent of stick travel.' },
 }, ['action'])
 
-function status({ enabled, deadZone, connected, unavailable, saved, revision, testing, learning }: BindingState) {
-  return { enabled, deadZone: Math.round(deadZone * 100), connected, unavailable, saved, revision, testing, learning }
+function status({ enabled, deadZone, connected, unavailable, saved, revision, testing, learning, routing }: BindingState) {
+  return { enabled, deadZone: Math.round(deadZone * 100), connected, unavailable, saved, revision, testing, learning,
+    ...(routing && { routingApp: routing.app }) }
 }
 
 export const bindingTools: readonly AgentTool[] = [
@@ -42,14 +43,16 @@ export const bindingTools: readonly AgentTool[] = [
   {
     name: 'get_bindings',
     title: 'Read keyboard and gamepad assignments',
-    description: 'Read this browser’s input profile and revision. Omit source for all assigned inputs. Each input can have many outputs. Amount and deadZone are percentages, attack and release are milliseconds. saved is false if the settings only last for this page. Use set_app with bindings to see the controller.',
+    description: 'Read this browser’s input profile and revision. When routingApp is present, routingAction shows that app’s assignment for each input or null if unassigned. Scene outputs are idle. Omit source for all assigned inputs. Each input can have many outputs. Amount and deadZone are percentages, attack and release are milliseconds. saved is false if the settings only last for this page. Use set_app with bindings to see the controller.',
     inputSchema: object({ source, ...pagination }),
     annotations: readsShared,
     run({ bindings, settings }, args) {
       const state = bindings.read()
       const sources = args.source === undefined ? Object.keys(state.routes) : [sourceId(args.source)]
       return { ...status(state), ...page(sources, args, id => ({
-        source: id, name: sourceLabel(id), outputs: (state.routes[id] ?? []).map(link => ({
+        source: id, name: sourceLabel(id),
+        ...(state.routing && { routingAction: state.routing.assignments.get(id) ?? null }),
+        outputs: (state.routes[id] ?? []).map(link => ({
           ...link, name: outputName(link.target, settings),
         })),
       })) }

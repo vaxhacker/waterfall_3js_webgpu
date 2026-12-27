@@ -57,6 +57,12 @@ export const grainDials = defineDials({
 })
 
 export type GrainScore = typeof grainDials.defaults & { audioGrainSize: number; audioTempo: number; audioPitch: number }
+/** Controls the burst and pitch followers read before playing their targets. */
+export const grainSignalFields = [
+  'audioTempo', 'audioPitch', 'audioGrainSize', 'audioGrainHistory', 'audioGrainLive',
+  'audioGrainRise', 'audioGrainHold', 'audioGrainFigure', 'audioGrainStride', 'audioGrainRoll',
+] satisfies (keyof GrainScore)[]
+
 export const grainRate = (s: GrainScore, interval = 0) =>
   2 ** (Math.min(24, Math.max(-24, s.audioPitch + interval)) / 12)
 export const liveDuration = (s: GrainScore, interval = 0) =>

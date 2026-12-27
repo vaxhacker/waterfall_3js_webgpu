@@ -13,7 +13,6 @@ import type { EditedScene, Sessions } from './edit-history-controller'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import type { PoolFeed } from '../gpu/pool-monitor'
-import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
 import { emit } from './events'
 import { mixKey, type Bus } from '../sim/mixer'
@@ -40,6 +39,7 @@ import type { SphereFeed } from './spheres-layout'
  * audio deck and keep running when a window closes or a view is folded. */
 export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
+    deck: { attribute: false },
     lispHost: { attribute: false },
     loupe: { attribute: false },
     history: { attribute: false }, sessions: { attribute: false }, moving: {},
@@ -91,7 +91,6 @@ export class InstrumentView extends AudioPanel {
   declare readOpened?: () => object
   declare standalone?: boolean
   declare app: InstrumentId
-  declare audio: FallsAudio
   declare doused?: boolean
   declare playing: boolean
   declare audible: boolean
@@ -159,12 +158,25 @@ export class InstrumentView extends AudioPanel {
   }
   private readonly readVoice = () => {
     const voice = this.spec.monitor ?? this.spec.voice
-    return voice && this.audio?.readVoice(voice)
+    return voice && this.sourceAudio?.readVoice(voice)
+  }
+  /** An editor can finish a gesture after a bank or channel switch. */
+  private currentSource(event: Event) {
+    const face = event.currentTarget
+    return face instanceof HTMLElement && face.isConnected &&
+      face.localName === definitions[this.app].element && 'scene' in face && face.scene === this.owner
   }
   private play(event: CustomEvent<{ note: number; velocity: number }>) {
     const voice = this.spec.voice
-    if (this.playing && this.audible && voice)
-      this.audio?.playVoice(voice, event.detail.note, event.detail.velocity)
+    if (this.playing && this.audible && voice && this.currentSource(event))
+      this.sourceAudio?.playVoice(voice, event.detail.note, event.detail.velocity)
+  }
+  private beginVoice(event: Event) {
+    const { voice } = this.spec
+    if (this.playing && this.audible && voice && this.currentSource(event)) this.sourceAudio?.beginVoice(voice)
+  }
+  private clearTail(event: Event) {
+    if (this.currentSource(event)) this.sourceAudio?.clearTail()
   }
   protected override get audioView() {
     return this.spec.bus
@@ -182,6 +194,7 @@ export class InstrumentView extends AudioPanel {
   }
 
   protected override render() {
+    this.presentControls(this.editVisit ?? this.owner)
     if (!studiosReady()) return this.missing
       ? html`<p role="alert">${this.spec.title} could not load. Check the connection, then reload the page.</p>`
       : html`<p role="status">Opening ${this.spec.title}…</p>`
@@ -196,10 +209,10 @@ export class InstrumentView extends AudioPanel {
       ${jump}
       ${this.instrument()}
       ${this.effects.channel(track, {
-        scene: this.owner, sampleRate: this.audio?.sampleRate, reader: this.audio?.meterLevels,
+        scene: this.owner, sampleRate: this.audio?.sampleRate, reader: this.sourceAudio?.meterLevels,
         enabled: this.audible, paused: !this.playing,
       })}
-      ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.audio?.meterLevels)}
+      ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.sourceAudio?.meterLevels)}
     </section>`
   }
   /** Resolve only the inputs the editor declares. A preview can request a
@@ -215,6 +228,8 @@ export class InstrumentView extends AudioPanel {
         case 'scene': inputs.scene = this.owner; break
         case 'readTick': inputs.readTick = this.audio?.readTick; break
         case 'readClock': inputs.readClock = this.readBeamClock; break
+        case 'camera': inputs.camera = this.rig?.camera; break
+        case 'readField': inputs.readField = this.sourceAudio?.readField; break
         case 'doused': inputs.doused = !!this.doused; break
         case 'windowLive': inputs.live = this.standalone ? this.settings : undefined; break
         case 'windowRig': inputs.rig = this.standalone ? this.rig : undefined; break
@@ -222,7 +237,17 @@ export class InstrumentView extends AudioPanel {
         default: inputs[need] = this[need]
       }
     }
-    return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
+    // Both a standalone instrument and the selected Mixer strip receive
+    // the same transport. Extra inputs stay with the app definition.
+    if (this.spec.bus || this.app === 'beatdevil') {
+      const audio = this.sourceAudio
+      return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}
+        .scene=${this.owner} .running=${this.playing && this.audible} .readTime=${this.readTime}
+        .beatClock=${audio?.readStep} .readTick=${audio?.readTick} .meterLevels=${audio?.meterLevels}
+        .readVoice=${this.readVoice} @instrument-note=${this.play} @begin-voice=${this.beginVoice}
+        @clear-tail=${this.clearTail} ?preview=${preview} ${properties(inputs)}></${tag}>`
+    }
+    return html`<${tag} .settings=${this.base ?? this.settings} .editVisit=${this.owner} .pins=${this.pins}
       ?preview=${preview} ${properties(inputs)}></${tag}>`
   }
 
@@ -230,7 +255,8 @@ export class InstrumentView extends AudioPanel {
     const definition = definitions[this.app]
     const tag = unsafeStatic(definition.element)
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
-    if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
+    if (this.spec.group === 'Tools') return html`<${tag} .editVisit=${this.owner}
+      .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
@@ -252,32 +278,16 @@ export class InstrumentView extends AudioPanel {
     }
     if (this.app === 'history') return html`<history-browser .history=${this.history} .sessions=${this.sessions} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
-    if (this.app === 'lisp') return html`<lisp-listener .hostApp=${this.lispHost} .settings=${this.base ?? this.settings} .live=${this.settings} .pins=${this.pins}
+    if (this.app === 'lisp') return html`<lisp-listener .hostApp=${this.lispHost} .visit=${this.owner} .settings=${this.base ?? this.settings} .live=${this.settings} .pins=${this.pins}
       .sceneName=${this.sceneName} .running=${this.playing} .readTime=${this.readTime}
       .meters=${this.audible ? this.audio?.meterLevels : undefined} .sampleRate=${this.audio?.sampleRate} .readOpened=${this.readOpened} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
-    if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
+    if (this.app === 'orbita') return html`<clock-studio .editVisit=${this.owner} .base=${this.base} .settings=${this.settings} .pins=${this.pins} .audio=${this.sourceAudio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
-    if (this.app === 'field') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}
-      .scene=${this.owner} .running=${this.playing && this.audible} .readField=${this.audio?.readField}
-      .meterLevels=${this.audio?.meterLevels}></${tag}>`
-    if (this.app === 'chant') return html`<chant-studio .scene=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings}
-      .pins=${this.pins} .running=${this.playing && this.audible} .readVoice=${this.readVoice}
-      .watchVideo=${this.watchVideo} .camera=${this.rig?.camera}></chant-studio>`
-    if (this.app === 'panford') return html`<pan-ford-studio .scene=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings}
-      .pins=${this.pins} .running=${this.playing && this.audible}
-      .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.audio?.meterLevels}
-      .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}
-      @begin-voice=${() => { if (this.playing && this.audible) this.audio?.beginVoice('PanFord') }}></pan-ford-studio>`
-    if (this.app === 'interface') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}></${tag}>`
-    if (definition.group !== 'Sound' || this.app === 'puremoods') return this.editor(tag, definition.needs)
-    return html`<${tag} .settings=${this.settings} .pins=${this.pins}
-      .running=${this.playing && this.audible}
-      .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}
-      .meterLevels=${this.audio?.meterLevels} .base=${this.base ?? this.settings} .scene=${this.owner}
-      .readVoice=${this.readVoice} @instrument-note=${this.play}></${tag}>`
+    if (this.app === 'interface') return html`<${tag} .editVisit=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}></${tag}>`
+    return this.editor(tag, definition.needs)
   }
 }
 customElements.define('instrument-view', InstrumentView)

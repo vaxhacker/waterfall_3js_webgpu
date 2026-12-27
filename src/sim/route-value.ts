@@ -1,0 +1,38 @@
+import { logarithmicDial } from './dials'
+import { controls, type Parameter, type RouteRange } from './settings'
+
+const unit = (v: number) => Math.min(1, Math.max(0, v))
+/** Depth is already applied to both source signals. Oscillators are bipolar,
+ * the detector opens from silence. Reverse a route before shaping its curve. */
+export function rangePosition(range: RouteRange, signal: number, mic: boolean, reverse: boolean) {
+  let u = mic ? unit(Math.abs(signal) * range.scale) : unit(0.5 + 0.5 * signal * range.scale)
+  if (reverse) u = 1 - u
+  return u ** range.curve
+}
+
+// Absolute mappings share the destination proportionally. Keep the
+// original value for any unused weight, then add relative modulation.
+export function combineRoutes(key: Parameter, source: number, mapped: number, weight: number, delta: number, rangeMoves: boolean) {
+  const [, min, max, step] = controls[key]
+  // A morph can be between slider steps. Rounding a neutral route would
+  // move an arm even at zero depth or before a blocked picture detector.
+  const origin = !rangeMoves ? source : weight > 1 ? mapped / weight : source * (1 - weight) + mapped
+  const x = logarithmicDial(key) ? origin * (max / min) ** delta : origin + (max - min) * delta
+  return Math.max(min, Math.min(max, step === 1 && x !== source ? Math.round(x) : x))
+}
+
+export function rangeValue(key: Parameter, range: RouteRange, signal: number, mic: boolean, reverse: boolean) {
+  const u = rangePosition(range, signal, mic, reverse)
+  return logarithmicDial(key)
+    ? range.min * (range.max / range.min) ** u
+    : range.min + (range.max - range.min) * u
+}
+
+/** Predict an isolated detector route with the playback scale, polarity,
+ * fractional rests and rounding, without advancing any clocks. */
+export function detectorValue(key: Parameter, value: number, signal: number, amount: number, reverse: boolean, range?: RouteRange) {
+  if (!range) return combineRoutes(key, value, 0, 0, signal * amount, false)
+  const target = rangeValue(key, range, signal, true, reverse !== (amount < 0))
+  const weight = Math.abs(amount)
+  return combineRoutes(key, value, target * weight, weight, 0, weight > 0 && target !== value)
+}

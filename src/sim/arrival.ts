@@ -7,8 +7,9 @@
  * `npm run sound-levels` measures it again.
  */
 import measured from './arrival-levels.json'
-import { busGain, mixerBuses, mixKey } from './mixer'
-import type { Settings } from './settings'
+import { routedDial as automated } from './macro-dials'
+import { busGain, mixerBuses, mixKey, type Strip } from './mixer'
+import type { Parameter, Settings } from './settings'
 
 export type Source = (typeof mixerBuses)[number]['sources'][number]
 const levels: Partial<Record<Source, Readonly<Record<string, number>>>> = measured
@@ -46,7 +47,8 @@ export function arrival(s: Settings, key: Source, sound = '') {
   const known = levels[key], strip = mixerBuses.find(({ sources }) => (sources as readonly Source[]).includes(key))
   if (!known || !strip) return 50
   // Without a name it could be the loudest of them. A strip that is turned up must not add to it.
-  const most = ((sound && known[sound]) || Math.max(...Object.values(known))) + Math.max(0, s[mixKey(strip.id, 'Dry')])
+  const presetLevel = sound ? known[sound] : undefined
+  const most = (presetLevel ?? Math.max(...Object.values(known))) + Math.max(0, s[mixKey(strip.id, 'Dry')])
   const rest = playing(s, key)
   const target = Math.min(loudest, Math.max(quietest, rest - under)) + (lift[key] ?? 0)
   const ideal = 100 * 10 ** ((target - most) / 20)
@@ -54,18 +56,144 @@ export function arrival(s: Settings, key: Source, sound = '') {
   // the others. Round the same target up by at most one fader step.
   const nearest = Math.round(ideal)
   const level = most + 20 * Math.log10(nearest / 100) <= rest - 14 ? Math.ceil(ideal) : nearest
-  return Math.min(top, Math.max(1, level))
+  const start = Math.min(top, Math.max(1, level))
+  // Without a measured preset we cannot predict how the attacks will stack.
+  // Above the usual water (about −17 LUFS), ease only the incoming part
+  // down by up to 3 dB. Keep the full starting level for a named preset.
+  if (presetLevel !== undefined || rest <= -17) return start
+  const reserve = Math.min(3, 2 * (rest + 17))
+  return Math.max(1, Math.round(start * 10 ** (-reserve / 20)))
 }
 
 // A visit can outlive its window and move to either A/B side. An equal
 // number on the other deck might be an authored level, never an automatic one.
+type Switch = { level: number; muted: boolean }
+type Parked = ReadonlyMap<Strip, Partial<Settings>>
+type Memory = {
+  automatic: ReadonlyMap<Source, number>
+  switches: ReadonlyMap<Parameter, Switch>
+  parked: Parked
+}
+const empty: Memory = { automatic: new Map(), switches: new Map(), parked: new Map() }
+
+// Copy only the map a sound edit changes. A history step can then keep
+// the three maps by reference, without retaining a scene or its windows.
 class Levels {
-  readonly given = new Map<Source, Set<number>>()
-  readonly taken = new Map<Source, number>()
-  coming: Source | undefined
+  memory = empty
+  coming: { key: Source; before: Memory } | undefined
+  managed = false
+  previews?: WeakMap<Settings, Parked>
+  followed?: WeakMap<Settings, Memory>
 }
 const visits = new WeakMap<object, Levels>()
+const checkpoints = new WeakMap<object, Memory>()
+const powerEdits = new WeakSet<Partial<Settings>>()
+const levelUndos = new WeakMap<Partial<Settings>, { owner: object; before: Memory }>()
 const preview = {}
+
+function historyFor(owner: object) {
+  let history = visits.get(owner)
+  if (!history) {
+    history = new Levels()
+    visits.set(owner, history)
+  }
+  return history
+}
+
+/** Session-local only. Branches, including the root, have distinct step
+ * objects. Pruning a step releases its memory along with it. */
+export function rememberArrivals(step: object, owner: object = preview) {
+  const memory = visits.get(owner)?.memory
+  if (memory && (memory.automatic.size || memory.parked.size || memory.switches.size)) checkpoints.set(step, memory)
+  else checkpoints.delete(step)
+}
+export function restoreArrivals(step: object, owner: object = preview) {
+  const memory = checkpoints.get(step)
+  if (!memory) return void visits.delete(owner)
+  const history = new Levels()
+  history.managed = true
+  history.memory = memory
+  visits.set(owner, history)
+}
+
+// An instrument switch can mute a modulated level. Keep that fact tied to
+// the same visit as the parked strip, even across Undo and a closed window.
+export function setSavedSwitch(owner: object, key: Parameter, state: Switch | undefined) {
+  if (!state && !visits.get(owner)?.memory.switches.has(key)) return
+  const history = historyFor(owner)
+  const switches = new Map(history.memory.switches)
+  if (state) switches.set(key, state)
+  else switches.delete(key)
+  history.memory = { ...history.memory, switches }
+}
+export const savedSwitch = (owner: object, key: Parameter) => visits.get(owner)?.memory.switches.get(key)
+
+/** Mixer, standalone channels and inline strips share explicit power
+ * changes for this visit only. Two visits can reuse the exact same frame.
+ * A normal level edit that happens to reach zero never parks a source. */
+export function sourcePower(base: Settings, strip: Strip, enabled: boolean, owner: object = preview): Partial<Settings> {
+  const history = historyFor(owner)
+  const bank = history.managed ? history.memory.parked : history.previews?.get(base)
+  const { sources } = strip
+  const saved = bank?.get(strip)
+  if (enabled && !saved) return arrive(base, sources[0], '', {}, true, owner)
+  if (!enabled && sources.some(key => base[key] > 0)) {
+    const parked = new Map(bank)
+    parked.set(strip, Object.fromEntries(sources.map(key => [key, base[key]])))
+    history.memory = { ...history.memory, parked }
+    if (!history.managed) {
+      history.previews ??= new WeakMap()
+      history.previews.set(base, parked)
+    }
+  }
+  const patch = enabled ? { ...saved } : Object.fromEntries(sources.map(key => [key, 0]))
+  // Power restores a balance. It does not turn a fitted level into a manual one.
+  powerEdits.add(patch)
+  return patch
+}
+
+function stillParked(bank: Parked, frame: Settings) {
+  let quiet: Map<Strip, Partial<Settings>> | undefined
+  for (const strip of bank.keys()) {
+    if (strip.sources.some(key => frame[key] > 0)) {
+      quiet ??= new Map(bank)
+      quiet.delete(strip)
+    }
+  }
+  return quiet ?? bank
+}
+
+/** A standalone preview has frame pairs but no shell. Once the shell
+ * follows edits itself, a delayed render must never replay an old pair. */
+export function copyParkedLevels(before: Settings | undefined, after: Settings, owner: object = preview) {
+  const frames = visits.get(owner)?.previews
+  if (!before || !frames || frames.has(after)) return
+  const bank = frames.get(before)
+  if (bank) frames.set(after, stillParked(bank, after))
+}
+
+// Follow every authored edit, including multiple changes between paints.
+export function followParkedLevels(owner: object, frame: Settings) {
+  const history = visits.get(owner)
+  if (!history) return
+  if (!history.managed) {
+    history.managed = true
+    delete history.previews
+  }
+  const { memory } = history
+  if (!memory.parked.size && !memory.switches.size) return
+  // Repeated renders of the same written settings need no strip scan.
+  history.followed ??= new WeakMap()
+  if (history.followed.get(frame) === memory) return
+  for (const key of memory.switches.keys()) {
+    if (frame[key]) setSavedSwitch(owner, key, undefined)
+  }
+  if (memory.parked.size) {
+    const parked = stillParked(memory.parked, frame)
+    if (parked !== memory.parked) history.memory = { ...history.memory, parked }
+  }
+  history.followed.set(frame, history.memory)
+}
 
 /** Undo can rebuild the same loaded scene under a new token. */
 export function carryArrivals(before: object, after: object) {
@@ -74,30 +202,69 @@ export function carryArrivals(before: object, after: object) {
 }
 
 /** Silent until somebody turns it up. An LFO or a hand on its level decides for itself. */
-export const silent = (s: Settings, key: Source) => !s[key] && !s.routes[key]
+export const silent = (s: Settings, key: Source) => !s[key] && !automated(s, key)
 
 /** A ready-made sound, with its level if the instrument was silent or still has
  * the one it came in with. A level that a scene or a hand has set stays. */
 export function arrive(s: Settings, key: Source, sound: string, patch: Partial<Settings>, wake = silent(s, key), owner: object = preview): Partial<Settings> {
-  const history = visits.get(owner) ?? new Levels()
-  const { given, taken } = history
-  if (!wake && (s.routes[key] || !given.get(key)?.has(s[key]) || taken.get(key) === s[key])) return patch
+  const history = historyFor(owner)
+  const { automatic } = history.memory
+  if (!wake && (automated(s, key) || automatic.get(key) !== s[key])) return patch
   const level = arrival(s, key, sound)
-  given.set(key, (given.get(key) ?? new Set()).add(level))
-  taken.delete(key)
-  history.coming = key
-  visits.set(owner, history)
+  history.coming = { key, before: history.memory }
+  history.memory = { ...history.memory, automatic: new Map(automatic).set(key, level) }
   return { ...patch, [key]: level }
 }
-/** An edit that sets one of these levels to something else makes it that hand's own. */
-export function levelsTaken(patch: Partial<Settings>, owner: object = preview) {
-  const history = visits.get(owner)
-  if (!history) return
-  for (const key of history.given.keys()) {
-    const level = patch[key]
-    if (level !== undefined && key !== history.coming) history.taken.set(key, level)
+
+/** A local Undo can run after edits in other strips. Remember the choices
+ * that preceded this preset, even if arrive() has already fitted a level.
+ * Bind them to the inverse only when the editor knows what it can restore. */
+export function levelUndo(owner: object = preview, patch?: Partial<Settings>) {
+  const history = visits.get(owner), choice = history?.coming
+  const before = choice && patch?.[choice.key] !== undefined ? choice.before : history?.memory ?? empty
+  return (inverse: Partial<Settings>) => {
+    levelUndos.set(inverse, { owner, before })
+    return inverse
   }
-  history.coming = undefined
+}
+
+function restoreKeys<K, V>(current: ReadonlyMap<K, V>, before: ReadonlyMap<K, V>, affected: (key: K) => boolean) {
+  if (current === before) return current
+  const result = new Map(current)
+  for (const key of current.keys()) if (affected(key)) result.delete(key)
+  for (const [key, value] of before) if (affected(key)) result.set(key, value)
+  return result
+}
+
+/** A hand can claim even a number that an earlier sound also chose. */
+export function levelsTaken(patch: Partial<Settings>, owner: object = preview) {
+  const undo = levelUndos.get(patch)
+  if (undo?.owner === owner) {
+    levelUndos.delete(patch)
+    const history = historyFor(owner), { memory } = history, { before } = undo
+    const affected = (key: Parameter) => patch[key] !== undefined
+    history.memory = {
+      automatic: restoreKeys(memory.automatic, before.automatic, affected),
+      switches: restoreKeys(memory.switches, before.switches, affected),
+      parked: restoreKeys(memory.parked, before.parked, strip => strip.sources.some(affected)),
+    }
+    history.coming = undefined
+    return
+  }
+  const history = visits.get(owner)
+  if (!history || powerEdits.has(patch)) return
+  const { automatic, switches } = history.memory
+  let kept: Map<Source, number> | undefined
+  for (const [key, level] of automatic) {
+    const value = patch[key]
+    if (value === undefined || (value === 0 && switches.has(key))) continue
+    if (key !== history.coming?.key || level !== value) {
+      kept ??= new Map(automatic)
+      kept.delete(key)
+    }
+  }
+  if (kept) history.memory = { ...history.memory, automatic: kept }
+  if (history.coming && patch[history.coming.key] !== undefined) history.coming = undefined
 }
 
 /** A standalone preview has no scene token to retire. */

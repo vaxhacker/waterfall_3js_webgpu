@@ -16,6 +16,8 @@ export interface BindingState extends Profile {
   readonly saved: boolean
   readonly testing: boolean
   readonly learning: boolean
+  /** Present while another instrument routes buttons instead of the scene. */
+  readonly routing?: { readonly app: string; readonly assignments: ReadonlyMap<string, string> }
   readonly connected: number
   readonly unavailable: boolean
   readonly channels: readonly string[]

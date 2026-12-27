@@ -12,7 +12,7 @@ const { outputFiles } = await build({
       export * from './src/sim/waterway'
       export { waterway } from './src/gpu/waterway'
       export { riverAt } from './src/sim/channel'
-      export { sceneBase } from './src/sim/scene-base'
+      export { sceneBase, galleryOn } from './src/sim/scene-base'
       export { sceneFrame } from './src/sim/scene-frame'
       export { prepare } from './src/gpu/preparation'
       export * from './src/sim/resort-programs'
@@ -21,7 +21,7 @@ const { outputFiles } = await build({
       export { presetIndex, formerScene, validateSettings, presetPatch, readTourPatch, restorePatch, sparsePatch, skipUnused } from './src/sim/config'
       export { assignable } from './src/sim/modulation'
       export { applyPatch } from './src/sim/recipe'
-      export { hallPrograms } from './src/sim/hall-programs'
+      export { hallPrograms, galleryPower, entryBays } from './src/sim/hall-programs'
       export { skyService } from './src/sim/foundry'
       export { poolSite } from './src/gpu/pool-site'
       export { fieldKey, populate } from './src/gpu/field'
@@ -507,37 +507,62 @@ test('a fitted room or pool keeps the river banks when matching and recalling a 
   assert.ok(built(standalone) > 0)
 })
 
-test('Waterway shows the actual landscape and a basin edit leaves both ends independent', () => {
-  for (const region of ['Sea arch', 'Bamboo grove', 'Open highlands', 'Redwall canyon']) {
-    assert.equal(m.basinName({ ...defaults, region }), region)
+test('adding a room and pool, saving, then removing them preserves every underlying scene', () => {
+  for (const [i, { name }] of m.presets.entries()) {
+    const s = m.preset(i)
+    const room = m.applyPatch(s, m.galleryPower(s, true))
+    assert.equal(room.hallBays, s.hallBays || m.entryBays, name)
+    assert.equal(room.resortEnabled, s.resortEnabled, name)
+    const both = m.applyPatch(room, { resortEnabled: true })
+    assert.equal(m.poolSite(both).pool.indoor, true, name)
+    const saved = m.restorePatch(i, m.presetPatch(i, both), () => Error(name), name)
+    assert.equal(m.poolSite(saved).pool.indoor, true, name)
+    const outdoor = m.applyPatch(saved, m.galleryPower(saved, false))
+    assert.equal(m.poolSite(outdoor).pool.indoor, false, name)
+    assert.equal(m.sceneBase(outdoor), s.resortReplace ? 'pool' : 'landscape', name)
+    const land = m.applyPatch(outdoor, { resortEnabled: false })
+    assert.equal(m.sceneFrame(land), land, name)
+    const original = { ...s, hallBypass: true, resortEnabled: false }
+    assert.equal(m.fieldKey(land), m.fieldKey(original), name)
+    // Only the dormant room's initial bay count and the two switches can change.
+    assert.deepEqual(land, { ...original, hallBays: s.hallBays || m.entryBays }, name)
   }
-  for (const riverEnabled of [false, true]) for (const from of m.destinations) {
-    const s = { ...defaults, riverEnabled, ...m.routePatch(defaults, { destination: from }) }
-    const before = m.match(m.route(s))
-    assert.deepEqual(m.basinPatch(s, from), {})
-    for (const to of m.destinations) {
-      const next = m.applyPatch(s, m.basinPatch(s, to))
-      const after = m.match(m.route(next))
-      assert.equal(m.basinName(next), to)
-      assert.equal(next.riverEnabled, riverEnabled)
-      assert.equal(after.source, before.source)
-      if (riverEnabled) assert.equal(after.entry, before.entry)
-      else assert.equal(next.waterwayEntry, 'Match')
-    }
-  }
-  const fitted = scene('Ribbon Candy, Still Warm')
-  assert.deepEqual(m.basinPatch(fitted, 'Liminal Spaces'), {})
 })
 
-test('pools and galleries fit an existing forest river without substituting built banks', () => {
-  const forest = { ...defaults, riverEnabled: true, region: 'Bamboo grove' }
-  for (const to of ['Riveria', 'Liminal Spaces', 'Industrial basin']) {
-    const s = m.applyPatch(forest, m.basinPatch(forest, to))
-    assert.equal(m.sceneBase(s), 'landscape')
-    assert.equal(s.region, forest.region)
-    assert.equal(m.basinName(s), to)
-    let triangles = 0
-    m.waterway(m.sceneFrame(s), () => triangles++)
-    assert.equal(triangles, 0)
-  }
+test('the room decides placement indoors and gives the saved outdoor choice back to the pool', () => {
+  const base = scene('Golden Hour')
+  for (const hallBays of [0, m.entryBays]) for (const hallBypass of [true, false])
+    for (const hallCut of [0, 1, 2]) for (const resortEnabled of [true, false]) for (const resortReplace of [0, 1]) {
+      const s = m.applyPatch(base, { hallBays, hallBypass, hallCut, resortEnabled, resortReplace })
+      const room = hallBays > 0 && !hallBypass
+      assert.equal(m.galleryOn(s), room)
+      assert.equal(m.sceneBase(s), room ? (hallCut === 2 ? 'gallery' : 'landscape')
+        : resortEnabled && resortReplace ? 'pool' : 'landscape')
+      assert.equal(!!m.poolSite(s)?.pool, resortEnabled)
+      if (resortEnabled) assert.equal(m.poolSite(s).pool.indoor, room)
+      const withoutPool = m.applyPatch(s, { resortEnabled: false })
+      assert.equal(m.galleryOn(withoutPool), room)
+      assert.equal(m.fieldKey(m.applyPatch(withoutPool, m.galleryPower(withoutPool, false))), m.fieldKey(base))
+    }
+})
+
+test('room power lets automatic styles follow the site and leaves explicit choices and city works alone', () => {
+  const base = { ...defaults, riverEnabled: true, region: 'Bamboo grove', hallCut: 2, cityBasin: 1, citySluice: 1 }
+  const room = m.applyPatch(base, m.galleryPower(base, true))
+  assert.equal(m.match(m.route(room)).source, 'Liminal corridor')
+  assert.equal(m.match(m.route(room)).entry, 'Concrete spillway')
+  const fitted = m.applyPatch(room, { hallCut: 1 })
+  assert.equal(m.match(m.route(fitted)).source, 'Forest river')
+  let triangles = 0
+  m.waterway(m.sceneFrame(fitted), () => triangles++)
+  assert.equal(triangles, 0)
+  const pinned = { ...room, waterwaySource: 'Aqueduct', waterwayEntry: 'Roman arch' }
+  const off = m.applyPatch(pinned, m.galleryPower(pinned, false))
+  assert.equal(m.match(m.route(off)).source, 'Aqueduct')
+  assert.equal(m.match(m.route(off)).entry, 'Roman arch')
+  m.waterway(m.sceneFrame({ ...off, riverEnabled: false }), () => triangles++)
+  assert.ok(triangles > 0)
+  const legacy = m.applyPatch(room, m.routePatch(room, { destination: 'Gorge' }))
+  for (const key of ['region', 'space', 'waterwaySource', 'waterwayEntry', 'cityBasin', 'citySluice'])
+    assert.equal(legacy[key], base[key], key)
 })

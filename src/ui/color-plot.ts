@@ -1,8 +1,9 @@
-import { html, LitElement, nothing, svg } from 'lit'
+import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import type { ScopeFeed } from './color-scope'
 import { bandEnabled, bands, bandSampler, soloed, type Band, type GradeSettings } from '../sim/zones'
 import { emit } from './events'
+import { ColorDrag, colorHold } from './color-panel'
 import { foundation } from './foundation'
 import './color-scope'
 import styles from './styles/color-plot.css'
@@ -55,11 +56,15 @@ function contours(s: GradeSettings, shape: number[]) {
 }
 
 interface Drag {
-  pointer: number
   id: Band
   edge: boolean
-  dx: number
-  dy: number
+  side: number
+  center: number
+  gain: number
+  width: number
+  relative: boolean
+  x: number
+  y: number
 }
 
 /** Color band editor. Areas show the feather and Q of each band. The
@@ -67,68 +72,89 @@ interface Drag {
 export class ColorPlot extends LitElement {
   static override properties = {
     settings: { attribute: false },
+    base: { attribute: false },
+    scene: { attribute: false },
     selected: { type: Number },
     axis: {},
     feed: { attribute: false },
     sampleHue: { type: Number },
   }
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, styles, colorHold]
   declare settings: GradeSettings
+  declare base?: GradeSettings
+  declare scene?: object | undefined
   declare selected: Band | 0
   declare axis: Axis
   declare feed?: ScopeFeed
   declare sampleHue?: number
-  private drag: Drag | undefined
+  private readonly drag = new ColorDrag<Drag>(this)
+  get pointerEdit(): Drag | undefined { return this.drag.handle }
+  private get saved() { return this.base ?? this.settings }
   private geometry?: ReturnType<typeof contours>
 
-  private setBand(id: Band, center?: number, value?: number) {
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('axis') || (changes.has('selected') && this.drag.handle?.id !== this.selected)) this.drag.retire()
+  }
+  private setBand(event: PointerEvent | KeyboardEvent, id: Band, center?: number, value?: number) {
     const bound = scale(this.axis)
     const patch: Partial<GradeSettings> = {}
-    if (center !== undefined) patch[`eq${id}Center`] = tenth(limit(center, 0, 360))
-    if (value !== undefined) {
-      const gain = limit(value, -bound, bound)
-      patch[`eq${id}${this.axis}`] = this.axis === 'Brightness' ? Math.round(100 * gain) / 100 : tenth(gain)
+    const drag = event instanceof PointerEvent ? this.drag.current(event) : undefined
+    if (center !== undefined) {
+      const key = `eq${id}Center` as const
+      const next = center === drag?.center ? center : tenth(limit(center, 0, 360))
+      if (this.drag.change(event, key, this.saved[key], next, drag?.center)) patch[key] = next
     }
-    emit(this, 'tune', patch)
+    if (value !== undefined) {
+      const key = `eq${id}${this.axis}` as const
+      const gain = limit(value, -bound, bound)
+      const next = value === drag?.gain ? value : this.axis === 'Brightness' ? Math.round(100 * gain) / 100 : tenth(gain)
+      if (this.drag.change(event, key, this.saved[key], next, drag?.gain)) patch[key] = next
+    }
+    if (Object.keys(patch).length) emit(this, 'tune', patch)
   }
-  private width(id: Band, degrees: number) {
-    emit(this, 'tune', { [`eq${id}Width`]: tenth(limit(degrees, 2, 360)) })
+  private width(event: PointerEvent | KeyboardEvent, id: Band, degrees: number) {
+    const key = `eq${id}Width` as const
+    const start = event instanceof PointerEvent ? this.drag.current(event)?.width : undefined
+    const next = degrees === start ? degrees : tenth(limit(degrees, 2, 360))
+    if (this.drag.change(event, key, this.saved[key], next, start)) emit(this, 'tune', { [key]: next })
   }
   private dragBand(e: PointerEvent) {
-    if (e.type !== 'pointerdown' && !this.drag) return
+    if (e.type !== 'pointerdown' && !this.drag.current(e)) return
     const target = e.currentTarget as HTMLElement
     const r = target.getBoundingClientRect()
+    if (!r.width || !r.height) return
     const hue = (360 * (e.clientX - r.left)) / r.width
     const value = (scale(this.axis) * (50 - (100 * (e.clientY - r.top)) / r.height)) / 35
-    const s = this.settings
+    const s = this.saved
     if (e.type === 'pointerdown') {
-      if (e.button !== 0 || !e.isPrimary) return
       const handle = (e.target as HTMLElement).closest<HTMLElement>('button')
       const id = bands.find((i) => i === Number(handle?.dataset.band)) ?? (this.selected || 1)
-      const edge = !!handle?.hasAttribute('data-edge') || e.altKey
-      this.drag = {
-        pointer: e.pointerId,
-        id,
-        edge,
-        dx: handle ? s[`eq${id}Center`] - hue : 0,
-        dy: handle ? s[`eq${id}${this.axis}`] - value : 0,
-      }
-      target.setPointerCapture(e.pointerId)
+      const side = Number(handle?.dataset.edge ?? 0)
+      const center = s[`eq${id}Center`], gain = s[`eq${id}${this.axis}`], width = s[`eq${id}Width`]
+      if (!this.drag.start(e, {
+        id, center, gain, width, side, edge: !!side || e.altKey,
+        relative: !!handle, x: hue, y: value,
+      })) return
       emit(this, 'select-band', id)
       if (handle) return
     }
-    const d = this.drag
-    if (!d || d.pointer !== e.pointerId || !target.hasPointerCapture(e.pointerId)) return
+    const d = this.drag.current(e)
+    if (!d) return
     if (d.edge) {
-      const arc = Math.abs(((limit(hue, 0, 360) - s[`eq${d.id}Center`] + 540) % 360) - 180)
-      this.width(d.id, arc * 2)
+      const arc = Math.abs(((limit(hue, 0, 360) - d.center + 540) % 360) - 180)
+      if (d.side) this.width(e, d.id, d.width + d.side * (hue - d.x) * 2)
+      else if (d.relative) this.width(e, d.id, hue === d.x ? d.width : Math.abs(hue - d.x) * 2)
+      else this.width(e, d.id, arc * 2)
+    } else if (d.relative) {
+      this.setBand(e, d.id, d.center + (hue - d.x), d.gain + (value - d.y))
     } else {
-      this.setBand(d.id, hue + d.dx, value + d.dy)
+      this.setBand(e, d.id, hue, value)
     }
+    if (e.type === 'pointerup') this.drag.end(e)
   }
 
   private nudge(e: KeyboardEvent, id: Band, edge = false) {
-    const s = this.settings
+    const s = this.saved
     const dx = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     const dy = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0
     const grow = e.key === 'PageUp' ? 1 : e.key === 'PageDown' ? -1 : 0
@@ -136,15 +162,15 @@ export class ColorPlot extends LitElement {
     e.preventDefault()
     e.stopPropagation()
     if (edge || grow) {
-      this.width(id, e.key === 'Home' ? 90 : s[`eq${id}Width`] + (dx || dy || grow) * (e.shiftKey ? 0.1 : 2))
+      this.width(e, id, e.key === 'Home' ? 90 : s[`eq${id}Width`] + (dx || dy || grow) * (e.shiftKey ? 0.1 : 2))
       return
     }
     const center = s[`eq${id}Center`]
     const step = this.axis === 'Brightness' ? 0.1 : 1
     const x = center + dx * (e.shiftKey ? 0.1 : 1)
     const gain = s[`eq${id}${this.axis}`] + dy * step * (e.shiftKey ? 0.1 : 1)
-    if (dx) this.setBand(id, x < 0 ? x + 360 : x > 360 ? x - 360 : x)
-    else this.setBand(id, undefined, e.key === 'Home' ? 0 : gain)
+    if (dx) this.setBand(e, id, x < 0 ? x + 360 : x > 360 ? x - 360 : x)
+    else this.setBand(e, id, undefined, e.key === 'Home' ? 0 : gain)
   }
 
   private curve() {
@@ -204,7 +230,7 @@ export class ColorPlot extends LitElement {
           ? [-1, 1].map((sign) => {
               const offset = hue + sign * s[`eq${id}Width`] * 0.5
               const left = offset === 360 ? 100 : ((offset + 360) % 360) / 3.6
-              return html`<button class="edge" type="button" data-band=${id} data-edge
+              return html`<button class="edge" type="button" data-band=${id} data-edge=${sign}
           aria-label=${`Band ${id} ${sign < 0 ? 'left' : 'right'} edge · width ${tenth(s[`eq${id}Width`])}°`}
           aria-description="Drag the edge or use arrows to change width. Shift adjusts finely. Home resets width."
           style=${`--hue:${color};left:${left}%`}
@@ -240,10 +266,8 @@ export class ColorPlot extends LitElement {
         <span class="response-key"></span>${this.axis === 'Shift' ? 'Hue shift' : this.axis}
         <color-scope .feed=${this.feed}></color-scope>
       </div>
-      <div class="surface" @pointerdown=${this.dragBand} @pointermove=${this.dragBand}
-        @lostpointercapture=${() => {
-          this.drag = undefined
-        }}>
+      <div class="surface" @pointerdown=${this.dragBand} @pointermove=${this.dragBand} @pointerup=${this.dragBand}
+        @pointercancel=${this.drag.end} @lostpointercapture=${this.drag.end}>
         <svg viewBox="0 0 360 100" preserveAspectRatio="none" class="plot"
           role="img" aria-label=${this.axis + ' response for eight overlapping hue bands'}>
           <path class="grid" d="M0 15H360M0 32.5H360M0 67.5H360M0 85H360"/>

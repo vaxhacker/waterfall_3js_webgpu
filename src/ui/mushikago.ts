@@ -1,7 +1,8 @@
 import { appBanks } from './app-banks'
+import { channelIndicator } from './channel-indicator'
+import { channelStatus } from './channel-status'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
 import { cricketPhrase, wildlife } from '../sim/wildlife'
 import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
@@ -32,21 +33,15 @@ export class MushikagoStudio extends InstrumentPanel {
 
   private blocker() {
     const s = this.settings
-    if (!this.running) return s.audioCrickets ? 'Audio off or paused' : 'Audio off or paused · Level 0%'
-    if (!this.outputs.destination) return this.outputs.muteReason()
-    if (s.audioMixCricketsMute >= .5) return 'Crickets strip muted'
-    if (!busAudible(s, 'Crickets')) return 'Another strip soloed'
-    if (!s.audioCrickets) return 'Raise Level to hear crickets'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed · check sends'
-    if (s.audioMixCricketsDry <= -60) return 'Dry off · check sends'
-    return ''
+    if (!this.running && !s.audioCrickets) return 'Audio off or paused · Level 0%'
+    return channelStatus(s, this.running, 'Crickets', s.audioCrickets ? '' : 'Raise Level to hear crickets', 'Crickets strip', this.outputs)
   }
 
   // Keep pointer, touch and key handling on a native vertical range.
   // The silk knot rides on the same scale as the transparent thumb.
   private cord(key: Pull, label: string) {
     const [, min, max, step] = wildlife.controls[key]
-    const n = Math.round(this.held.value(key, this.settings[key]))
+    const n = Math.round(this.held.value(key, this.own[key]))
     const tip = `Drag the tassel up to add ${label.toLowerCase()} or down to remove them. ${wildlife.advice[key]}`
     const name = n === 1 ? label.slice(0, -1) : label
     return html`<div class="cord" data-tip=${tip}>
@@ -128,8 +123,8 @@ export class MushikagoStudio extends InstrumentPanel {
     return html`<div class="case">
       <header>
         <h2>${seal}Mushikago</h2>
-        <span class="status" role="status" ?data-ready=${!block}>${block || 'Edits shape upcoming chirps'}</span>
-        <preset-picker .scene=${this.scene} compact instant subject="Crickets" .bank=${appBanks.crickets} .settings=${s}
+        ${channelIndicator(s, 'Crickets', block, 'Edits shape upcoming chirps')}
+        <preset-picker .scene=${this.scene} compact instant subject="Crickets" .bank=${appBanks.crickets} .settings=${this.own}
           hint="Recalls Voices, Spread, Variation, Wing tone, Chirp rate, Pulses and Spacing. Keeps a level you set, Distance, Seed and mixer settings."></preset-picker>
       </header>
       <div class="garden">

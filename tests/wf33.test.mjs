@@ -352,6 +352,23 @@ async function scene(t, s, tempo = 96) {
   return it
 }
 
+test('Vapor rejoins a missed two-bar chord once, without repeating a held one', async t => {
+  const c = await scene(t, { ...base, audioWf33Sound: 0 }, 120)
+  const advance = (to, on) => {
+    while (c.ctx.currentTime < to) c.play(1 / 60, on)
+  }
+  advance(3.68, true)
+  c.begun.length = 0
+  advance(4.05, false)
+  advance(5.2, true)
+  advance(5.8, false)
+  advance(7.5, true)
+  assert.equal(c.begun.length, 1)
+  assert.equal(c.begun[0][1], m.wf33Notes('Chords', 32).map(([note]) => note).join(' '))
+  assert.ok(Math.abs(c.begun[0][0] - 4.133) < 0.005)
+  c.voice.close()
+})
+
 test('a pause of any length never strikes a note twice', async (t) => {
   for (const sound of [0, 2]) for (const gap of [0.05, 0.6]) for (let at = 2.1; at < 2.5; at += 0.05) {
     const c = await scene(t, { ...base, audioWf33Sound: sound }, 200)

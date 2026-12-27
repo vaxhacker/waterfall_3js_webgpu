@@ -18,6 +18,7 @@ import './glass-tube'
 import { instrumentFor } from './instrument-catalog'
 import './maker-plate'
 import { revealSetting } from './reveal'
+import { SettingHandle } from './setting-handle'
 import styles from './styles/dryft.css'
 import { VisibleMeter } from './visible-meter'
 
@@ -69,10 +70,6 @@ export class DryftStudio extends SettingsPanel {
     new VisibleMeter(this, 250, () => !this.preview, () => {
       if (this.air.sync().revision !== this.drawn) this.requestUpdate()
     })
-  }
-  override disconnectedCallback() {
-    this.settled()
-    super.disconnectedCallback()
   }
   /** Modulation reaches the counts through the meter, and the handles with
    * every picture. */
@@ -141,31 +138,30 @@ export class DryftStudio extends SettingsPanel {
     else emit(this, instrumentFor(field) ? 'open-apps' : 'open-section', field)
   }
 
-  /** The amounts and the fire as a drag found them. */
-  private held: Pick<Settings, 'cinders' | 'fireAsh' | 'fire'> & { doused: boolean } | undefined
-  private readonly grasp = ({ isPrimary }: PointerEvent) => {
-    // A second finger neither starts nor ends the drag of the first.
-    if (!isPrimary) return
-    const { cinders, fireAsh, fire } = this.settings
-    this.held = { cinders, fireAsh, fire, doused: this.air.doused }
-    // It may end outside the window or be canceled, after its own undo.
-    for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, this.settled)
-  }
-  private readonly settled = (event?: PointerEvent) => {
-    if (event && !event.isPrimary) return
-    this.held = undefined
-    for (const end of ['pointerup', 'pointercancel'] as const) window.removeEventListener(end, this.settled)
-  }
+  /** Only the pull that lit the fire can put it back. A second control
+   * can be used while this one is held, including one in another app. */
+  private readonly fires = new WeakMap<object, { start: number, fire: boolean, doused: boolean, last: number, lit: boolean }>()
   /** Embers and their ash rise from the campfire. Asking for more lights it.
    * A drag that is taken back leaves the fire as it was. A reset or a preset
    * sends more than the one amount and is left alone. */
   private readonly light = (event: CustomEvent<Partial<Settings>>) => {
-    const [key, more] = Object.keys(event.detail), { held, settings: s } = this
+    const [key, more] = Object.keys(event.detail), { settings: s } = this
     if (more || (key !== 'cinders' && key !== 'fireAsh')) return
-    const amount = event.detail[key]!, asked = amount > (held ?? s)[key]
-    const fire = asked || (held && amount <= held[key] ? held.fire : s.fire)
+    const source = event.composedPath()[0]
+    const pull = source instanceof SettingHandle ? source.adjustment : undefined
+    let held = pull && this.fires.get(pull)
+    if (pull && (!held || held.last !== s[key] || held.lit !== s.fire)) {
+      held = { start: s[key], fire: s.fire, doused: this.air.doused, last: s[key], lit: s.fire }
+      this.fires.set(pull, held)
+    }
+    const amount = event.detail[key]!, asked = amount > (held?.start ?? s[key])
+    const fire = asked || (held?.fire ?? s.fire)
+    if (held) {
+      held.last = amount
+      held.lit = fire
+    }
     if (asked && this.air.doused) emit(this, 'hearth-action', 'relight')
-    if (held?.doused && amount <= held[key] && !this.air.doused) emit(this, 'hearth-action', 'douse')
+    if (held?.doused && !asked && !this.air.doused) emit(this, 'hearth-action', 'douse')
     if (fire === s.fire) return
     event.stopPropagation()
     emit(this, 'tune', { ...event.detail, fire })
@@ -187,7 +183,7 @@ export class DryftStudio extends SettingsPanel {
     const { id, name, amount, hue } = desk[i]!, reading = readings.find(item => item.id === id)!, { view } = this
     const chosen = view.at === 'layer' && view.layer === id, why = this.why(reading)
     return html`<div class="channel" ?data-chosen=${chosen} ?data-noted=${this.noted === id} style=${`--hue:${hue}`} data-name=${name}>
-      <glass-tube data-layer=${id} .param=${amount} .value=${reading.configured} .live=${reading.live} .label=${name} .note=${why}
+      <glass-tube data-layer=${id} .scene=${this.editVisit} .param=${amount} .value=${this.settings[amount]} .live=${reading.live} .label=${name} .note=${why}
         .hue=${hue} .curve=${tubeCurve} ?open=${chosen} @open-tube=${() => this.press(id)}></glass-tube>
       ${view.at === 'mix' ? html`<button type="button" class="label" tabindex="-1" @click=${() => this.press(id)}><b>${name}</b>
         <span class="set">${reading.configured}</span><span class="live" ?data-silent=${!!why}>${why || reading.live}</span></button>` : nothing}
@@ -201,7 +197,7 @@ export class DryftStudio extends SettingsPanel {
     const { name, amount, hue } = deskLayer(view.layer), reading = readings.find(item => item.id === view.layer)!, why = this.why(reading)
     return html`<div class="identity" style=${`--hue:${hue}`}>
       <h2><button type="button" @click=${() => void this.close()} aria-label=${`${name}, back to the mixer`}>${name}</button></h2>
-      <p><brass-regulator bare .param=${amount} .value=${this.settings[amount]} label="" .hue=${'#f9ead8'}></brass-regulator><span>set</span>
+      <p><brass-regulator bare .scene=${this.editVisit} .param=${amount} .value=${this.settings[amount]} label="" .hue=${'#f9ead8'}></brass-regulator><span>set</span>
         ${reading.field && why ? html`<button type="button" class="reason" title="" @click=${() => this.openCause(reading.field!)}>${reading.live} live · ${why}</button>`
           : html`<span class=${why ? 'reason' : 'live'}>${reading.live} live${why ? ` · ${why}` : ''}</span>`}</p></div>`
   }
@@ -227,23 +223,23 @@ export class DryftStudio extends SettingsPanel {
     this.drawn = air.revision
     const total = readings.reduce((sum, item) => sum + item.live, 0), set = readings.reduce((sum, item) => sum + item.configured, 0)
     const hue = view.at === 'layer' ? deskLayer(view.layer).hue : '#d4adff'
-    return html`<article aria-label="DRYFT" @tune=${this.light} @pointerdown=${this.grasp} ?inert=${this.preview} ?data-phone=${phone} ?data-full=${this.full} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
+    return html`<article aria-label="DRYFT" @tune=${this.light} ?inert=${this.preview} ?data-phone=${phone} ?data-full=${this.full} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
       @open-view=${(e: CustomEvent<DeskView>) => void this.open(e.detail)} @close-desk=${() => void this.close()}
       @pick-setting=${(e: CustomEvent<Parameter | undefined>) => { this.active = e.detail }} @open-cause=${(e: CustomEvent<Field>) => this.openCause(e.detail)}>
-      <div class="rim"><dryft-picture .settings=${s} .live=${live} .air=${air} .readings=${readings} .view=${view} .active=${this.active} .phone=${phone}
+      <div class="rim"><dryft-picture .scene=${this.editVisit} .settings=${s} .live=${live} .air=${air} .readings=${readings} .view=${view} .active=${this.active} .phone=${phone}
         .full=${this.full} @toggle-vat=${() => { this.full = !this.full; this.noted = undefined }}
         @mix-all=${this.mixAll} @open-layer=${(e: CustomEvent<OpenLayer>) => void this.open({ at: 'layer', layer: e.detail.layer, page: 0 }, e.detail.key)}
         @open-vane=${() => void (view.at === 'engine' ? this.close() : this.open({ at: 'engine', page: 0 }, 'moteWind'))}
         @open-desk=${(e: CustomEvent<'presets' | 'engine'>) => void (view.at === e.detail ? this.close() : this.open(e.detail === 'engine' ? { at: 'engine', page: 0 } : { at: 'presets' }))}
         @note-layer=${(e: CustomEvent<Family | undefined>) => { this.noted = e.detail }}></dryft-picture></div>
-      <section class="deck" aria-label="Airborne particles">
+      <section class="deck" aria-label="Airborne particles" ?inert=${this.full}>
         <div class="meter"><brass-gauge ?strip=${phone} label="Particles aloft" caption="ALOFT" .value=${total} .room=${set}>
           ${phone ? html`<span class="key">Set <i>/</i> <em>Live</em></span>` : nothing}</brass-gauge></div>
         <maker-plate></maker-plate>
         ${view.at === 'mix' ? html`<div class="key"><span>Set</span><span>Live</span></div>` : nothing}
         <div class="rack">${desk.map((_, i) => this.tube(readings, i))}</div>${this.pipes(readings)}
         ${view.at === 'mix' ? nothing : html`${this.identity(readings, set, total)}
-          <dryft-station .settings=${s} .pins=${this.pins} .view=${view} .active=${this.active} .air=${air} .readings=${readings} .phone=${phone}></dryft-station>`}
+          <dryft-station .editVisit=${this.editVisit} .settings=${s} .pins=${this.pins} .view=${view} .active=${this.active} .air=${air} .readings=${readings} .phone=${phone}></dryft-station>`}
       </section>
     </article>`
   }

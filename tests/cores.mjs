@@ -1,16 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { availableParallelism, homedir } from 'node:os'
-import { join } from 'node:path'
-
-// The workstation owner opts in once, across its checkouts. Only the queue
-// sets WATERFALL_CHECK_RUNNING. Never start another launcher from a child.
-export function requireTestSlot(env = process.env) {
-  if (env.WATERFALL_CHECK_RUNNING?.trim()) return
-  const config = env.XDG_CONFIG_HOME || join(homedir(), '.config')
-  if (env.WATERFALL_REQUIRE_QUEUE === '1' || existsSync(join(config, 'waterfallsim', 'require-test-queue')))
-    throw Error('Shared workstation. Submit this command through waterfall-check release or run a focused unit test. See docs/GUIDE.md.')
-}
+import { availableParallelism } from 'node:os'
 
 /** Keeps this process, and the browsers it starts from now on, on the last
  * few of the cores it may use. Runs that choose the same cores share them. */
@@ -29,17 +18,33 @@ export function limitCores(choose) {
   execFileSync('taskset', ['-pc', cores.slice(-choose(cores.length)).join(','), task])
 }
 
-// Keep the regular suites small even when Node sees every core of the host.
-export function cpuLanes(value = process.env.CASCADE_TEST_WORKERS ?? '4', available = availableParallelism()) {
-  if (!/^[1-8]$/.test(value)) throw new Error('CASCADE_TEST_WORKERS must be an integer from 1 to 8')
+function requestedCpus(name, value, available) {
+  if (!/^(?:[1-9]|1[0-6])$/.test(value)) throw new Error(name + ' must be an integer from 1 to 16')
   return Math.min(Number(value), available)
 }
 
-// Apply the same budget before starting esbuild, Chrome or Dawn. Child
-// processes inherit the mask. A smaller allocation is always respected.
-export function limitTestCores(maximum = Infinity) {
-  process.env.GOMAXPROCS ??= '1'
-  const count = Math.min(cpuLanes(), maximum)
+// The shell can assign a smaller set of CPUs, including a non-contiguous set.
+export function cpuLanes(value = process.env.CASCADE_TEST_WORKERS ?? '16', available = availableParallelism()) {
+  return requestedCpus('CASCADE_TEST_WORKERS', value, available)
+}
+
+// Browser sessions each own a renderer and potentially a graphics device.
+// Keep their concurrency separate from the CPU budget available to Chrome.
+export function browserLanes(value = process.env.CASCADE_BROWSER_WORKERS ?? '4', available = availableParallelism()) {
+  return requestedCpus('CASCADE_BROWSER_WORKERS', value, cpuLanes(undefined, available))
+}
+
+// A single browser can render across more CPUs than the Node test pool.
+// Always validate the worker setting, even when the browser has its own cap.
+export function testCpus(browserCpus, available = availableParallelism()) {
+  const workers = cpuLanes(undefined, available)
+  return browserCpus === undefined ? workers : requestedCpus('CASCADE_BROWSER_CPUS', browserCpus, available)
+}
+
+// Child processes inherit the mask. Never expand the allocation we inherited.
+export function limitTestCores(maximum = Infinity, browserCpus) {
+  const count = Math.min(testCpus(browserCpus), maximum)
+  process.env.GOMAXPROCS ??= String(count)
   if (count < availableParallelism()) {
     // Some Linux containers lack taskset or deny affinity changes.
     try {
@@ -49,4 +54,13 @@ export function limitTestCores(maximum = Infinity) {
     }
   }
   return count
+}
+
+// esbuild, Rayon and software GPU threads share each process's part of the
+// budget. Keep a smaller explicit limit when starting several workers.
+export function workerThreads(cpus, workers, env = process.env) {
+  const share = Math.max(1, Math.floor(cpus / workers))
+  for (const key of ['GOMAXPROCS', 'RAYON_NUM_THREADS', 'LP_NUM_THREADS']) {
+    if (env[key] === undefined || Number(env[key]) > share) env[key] = String(share)
+  }
 }

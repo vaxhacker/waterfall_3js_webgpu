@@ -17,6 +17,7 @@ export const apps = {
   spectra:'spectra-scope',
   lfo:'lfo-rack',
   px24: 'px24-studio',
+  octopus: 'octopus-studio',
   sensor:'sensor-studio',
   interface: 'interface-studio',
   metal: 'metal-studio',
@@ -81,6 +82,7 @@ export const apps = {
   wf33: 'wf33-studio',
   leakypipe: 'leakypipe-studio',
   puremoods: 'puremoods-studio',
+  beatdevil: 'beat-devil-studio',
   sankyoku: 'sankyoku-studio',
   panford: 'pan-ford-studio',
   resort: 'resort-studio',
@@ -95,7 +97,6 @@ export const apps = {
   foam: 'foam-studio',
   wrlds: 'wrlds-studio',
   river: 'upstream-river',
-  waterway: 'waterway-studio',
   icicle: 'icicle-studio',
   spheres: 'spheres-studio',
   gallium: 'gallium-studio',
@@ -136,6 +137,7 @@ export async function checkAppWindows(fixture, page, some) {
     await shell.locator(tag).waitFor({ state: 'visible' })
     assert.equal(await shell.getAttribute('front'), '')
     assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
+    if (id === 'octopus') await (await import('./octopus-device.mjs')).checkOctopus(shell.locator(tag), page)
     if (id === 'suno') {
       assert.ok(await shell.locator('header suno-mark:not([faceplate])').isVisible())
       assert.ok(await shell.locator('suno-studio suno-mark[faceplate]').isVisible())

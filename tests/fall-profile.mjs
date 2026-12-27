@@ -58,12 +58,12 @@ export function fallProfile(width, height, area, lean = 0, tilt = 0) {
   const rows = new Float64Array(h)
   const previous = new Float32Array(w * h)
   const digest = createHash('sha256')
-  let frames = 0, motion = 0
+  let frames = 0, motion = 0, minDetail = Infinity
   return {
     sample(rgba) {
       assert.equal(rgba.length, width * height * 4)
       digest.update(rgba)
-      let at = 0
+      let at = 0, detail = 0
       for (let y = top; y < bottom; y++) {
         // Follow the same slant in every frame. Keep both end rows exact.
         const offset = Math.round(shift * (y - top) / (h - 1))
@@ -73,9 +73,12 @@ export function fallProfile(width, height, area, lean = 0, tilt = 0) {
           rows[y - top] += luma
           columns[x - left] += luma
           if (frames) motion += Math.abs(luma - previous[at])
+          // Compare adjacent pixels in this row, never across the line break.
+          if (x > left) detail += Math.abs(luma - previous[at - 1])
           previous[at++] = luma
         }
       }
+      minDetail = Math.min(minDetail, detail / ((w - 1) * h))
       frames++
     },
     report() {
@@ -89,6 +92,7 @@ export function fallProfile(width, height, area, lean = 0, tilt = 0) {
         box,
         mean: rows.reduce((sum, v) => sum + v, 0) / (w * h * frames),
         motion: motion / (w * h * (frames - 1)),
+        minDetail,
         columnRms: across.rms,
         columnDip: across.dip,
         rowRms: down.rms,

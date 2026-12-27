@@ -14,6 +14,7 @@ const { outputFiles } = await build({
       export { bindWorks } from './src/sim/headworks'
       export { modulate } from './src/sim/modulation'
       export { unlinkRiver } from './src/sim/river-link'
+      export { addArm } from './src/sim/octopus'
     `,
     resolveDir: process.cwd(),
   },
@@ -71,6 +72,10 @@ test('automation elsewhere keeps the moving gate, and automation of the water do
   const speed = (routes) => m.unlinkRiver({ ...s, routes }, { riverLinked: false }, sim.works).riverVelocity
   assert.ok(Math.abs(speed({}) - m.unlinkRiver(s, { riverLinked: false }).riverVelocity) > 1e-6)
   close(speed({ mist: 1 }), speed({}))
+  for (const key of ['mist', 'flow', 'worksGate']) {
+    const linked = { ...s, ...m.addArm(s, key), routes: { octopusInput: 1 } }
+    close(m.unlinkRiver(linked, { riverLinked: false }, sim.works).riverVelocity, speed({ [key]: 1 }))
+  }
   for (const key of ['flow', 'worksGate', 'riverWidth']) {
     close(speed({ [key]: 1 }), m.unlinkRiver(s, { riverLinked: false }).riverVelocity)
   }

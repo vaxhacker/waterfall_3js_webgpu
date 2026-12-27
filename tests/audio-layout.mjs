@@ -68,6 +68,14 @@ try {
           shortcut: !!jump?.offsetHeight, overflow: ui.scrollWidth - ui.clientWidth,
           channelY: channel ? Math.round(channel.getBoundingClientRect().top - ui.getBoundingClientRect().top) : null,
         }
+        if (app === 'wf2080') {
+          const studio = root.querySelector('wf2080-studio').shadowRoot
+          for (const bank of studio.querySelectorAll('.bank')) {
+            const legend = bank.querySelector('legend')
+            if (Math.abs(bank.clientWidth - legend.offsetWidth) > 1)
+              throw Error(`WF2080 ${legend.textContent} label does not fit its faders at ${width}px`)
+          }
+        }
         if (jump?.offsetHeight) {
           if (channel) channel.querySelector('button').click()
           await ui.updateComplete

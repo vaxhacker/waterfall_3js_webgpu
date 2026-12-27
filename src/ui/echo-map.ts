@@ -2,7 +2,7 @@ import { html, LitElement, nothing, svg } from 'lit'
 import { echoProjection, type EchoTest, type EchoView } from '../sim/echo'
 import { surfaces, type AreaResponse } from '../sim/environmental-acoustics'
 import { trackName, type TrackId } from '../sim/insert-design'
-import type { FallsAudio } from '../sim/sound'
+import { RackConnection } from './rack-audio'
 import { emit } from './events'
 import { foundation } from './foundation'
 import styles from './styles/echo-map.css'
@@ -37,10 +37,8 @@ export class EchoMap extends LitElement {
       emit(this, 'toggle-audio', null)
       return
     }
-    let played = false
-    emit(this, 'get-audio', (audio: FallsAudio) => {
-      played = audio.ping({ area: this.area, mode, track: this.track })
-    })
+    const audio = RackConnection.find(this)?.()
+    const played = audio?.ping({ area: this.area, mode, track: this.track })
     this.message = played
       ? mode === 'mix'
         ? this.track ? trackName(this.track) + ' signal chain' : 'Room and tail'
