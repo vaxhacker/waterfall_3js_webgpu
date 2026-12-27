@@ -285,3 +285,32 @@ test('WF-33 retains its octave, chord sizes, attack times, accents and tails whe
     }
   }
 })
+
+test('the carrier takes the closest playable chord tone when the dial runs out of range', () => {
+  const score = m.moodScore()
+  for (const audioRoot of [55, 110, 123, 225, 330]) {
+    for (const audioCarrierHz of [45, 45.1, 46, 50, 60, 3200, 3599.9, 3600]) {
+      for (let audioMood = 1; audioMood <= m.moods.length; audioMood++) {
+        const base = scene({ audioRoot, audioCarrierHz, audioMood, audioCarrier: 55,
+          audioWf2080: 0, audioSynth: 0, audioCarrierOffset: 3 })
+        const heard = score(base, 0)
+        const target = 12 * Math.log2(audioCarrierHz / heard.audioRoot)
+        const rounded = Math.round(target)
+        const mask = m.chordOf(heard)
+        let best = Infinity, chosen = 0
+        for (let step = -48; step <= 84; step++) {
+          const hz = heard.audioRoot * 2 ** (step / 12)
+          if (hz < 45 || hz > 3600 || !(mask & (1 << ((step % 12 + 12) % 12)))) continue
+          const distance = Math.abs(step - rounded)
+          if (distance < best) {
+            best = distance
+            chosen = hz
+          }
+        }
+        assert.equal(heard.audioCarrierHz, chosen)
+        assert.equal(heard.audioCarrierOffset, 3)
+        assert.equal(base.audioCarrierHz, audioCarrierHz)
+      }
+    }
+  }
+})
