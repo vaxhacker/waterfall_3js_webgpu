@@ -3753,7 +3753,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       .heading=${id === 'mixer' ? 'Channel mixer' : appDirectory[id].title} .subtitle=${subtitle}
       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
-      @tape-delay=${this.replayIndicator}
+      @tape-delay=${this.replayIndicator} @tape-return=${() => this.achievements.did('rewind')}
       @hearth-action=${this.hearthAction}
       @open-mixer=${this.openMixer}
       @open-color=${this.openColor}
@@ -3960,7 +3960,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ></canvas>
       <title-overlay .titles=${this.titles} ?bare=${this.hiddenUI || this.presenting}></title-overlay>
       <studio-glass .watch=${lab.ready && !this.error && !clearView ? lab.watchGlass : undefined}></studio-glass>
-      <volume-panel @open-scrubz=${() => void this.openInstrument('scrubz')} @tape-delay=${this.replayIndicator} .jog=${lab.audio.jog} .paused=${sim.paused} .broadcast=${this.broadcast} .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
+      <volume-panel @open-scrubz=${() => void this.openInstrument('scrubz')} @tape-delay=${this.replayIndicator} @tape-return=${() => this.achievements.did('rewind')} .jog=${lab.audio.jog} .paused=${sim.paused} .broadcast=${this.broadcast} .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
       ${this.magnifying && !this.hiddenUI ? html`<scene-loupe .options=${this.loupeSettings}
         .watchVideo=${lab.watchVideo} .editing=${!!this.popup} .windows=${this.apps} .obstacles=${this.loupeObstacles}
         @loupe-change=${this.changeLoupe}

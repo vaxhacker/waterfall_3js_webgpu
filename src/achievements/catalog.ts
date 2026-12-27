@@ -7,7 +7,7 @@ import { craftNames, signalGoals } from './crafts'
  * app carries it out, never from a scene, a tour or automation. */
 export const deeds = [
   'splash', 'skip', 'good-stone', 'quench', 'picture', 'photo', 'clip', 'mix', 'tour-end', 'route', 'sound', 'minute',
-  'late', 'still', 'dry', 'all-ice', 'ceiling', 'duck-dive',
+  'late', 'still', 'dry', 'all-ice', 'ceiling', 'duck-dive', 'rewind',
 ] as const
 export type Deed = (typeof deeds)[number]
 
@@ -167,6 +167,21 @@ export const achievements: readonly Achievement[] = [
   { id: 'stereo-pairs', title: 'Opposite Banks', category: 'Sound', level: 'Hard', tags: ['music', 'stereo', 'mixer'], art: 'mixer',
     goal: { best: 'stereoPairs', goal: 3 }, task: 'Pan three audible pairs to ±25%, ±50% and ±75%. Match Dry gain within each pair.',
     lore: 'Both banks played. The bridge took a bow.' },
+  { id: 'second-hearing', title: 'Did You Hear That Too?', category: 'Sound', level: 'Medium', tags: ['tape', 'jog', 'scrubz'], art: 'mixer',
+    goal: once('rewind'), task: 'Hold the speaker or open SCRUBZ. Rewind at least 3 seconds, let it play, then tap back to live.',
+    lore: 'The night operator swears there were two knocks. On the second listen there were three.' },
+  { id: 'field-mic', title: 'A Microphone Made of Rain', category: 'Sound', level: 'Medium', tags: ['sensor', 'modulation'], art: 'sensor',
+    goal: { best: 'fieldMics', goal: 1 }, task: 'With sound on, route a new sensor level to an audio control. Try Rain on Spray.',
+    lore: 'The cable ends in an open jam jar on the roof. Every morning someone has to go up and empty it.' },
+  { id: 'counter-current', title: 'One Hand on Both Faders', category: 'Sound', level: 'Expert', tags: ['sensor', 'mixer'], art: 'sensor',
+    goal: { best: 'counterCurrent', goal: 1 }, task: 'With sound on, wire one sensor level to two audio controls. Give them opposite amounts.',
+    lore: 'As the river rises, the whole room gets smaller. At high water the far wall is just behind your ear.' },
+  { id: 'open-carrier', title: 'Between Houston and the Moon', category: 'Sound', level: 'Hard', tags: ['radio', 'archive'], art: 'apollo',
+    goal: { best: 'openCarrier', goal: 1 }, task: 'With sound on, pick a different Apollo 11 call in Scan and set a new radio gap of at least 10 seconds.',
+    lore: 'Someone in the control room breathes against the microphone. For a moment you can tell how big the room is.' },
+  { id: 'two-aisles', title: 'The Chapel Has Two Doors', category: 'Sound', level: 'Hard', tags: ['echo', 'stereo'], art: 'scripture',
+    goal: { best: 'twoAisles', goal: 1 }, task: 'With sound on and SCRIPTURE echo up, change both free delays so one is twice the other.',
+    lore: 'The shorter aisle answers first. Then the far door opens and two footsteps land together.' },
   { id: 'listeners', title: 'The Water Is Listening', category: 'Sound', level: 'Expert', tags: ['music', 'modulation'], art: 'input',
     goal: { best: 'listeners', goal: 6 }, task: 'Connect an input and let its sidechain move 6 more settings in one scene.',
     lore: 'Clap once. Now watch the far bank. It heard you, and it is thinking about what to say.' },

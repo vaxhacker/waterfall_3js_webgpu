@@ -97,7 +97,7 @@ export class TapeJog extends LitElement {
     if (live) this.live()
   }
   private live() {
-    this.watched?.move({ type: 'live' })
+    if (this.watched?.returnLive()) emit(this, 'tape-return', undefined)
   }
   private key(e: KeyboardEvent) {
     const step = e.shiftKey ? .1 : 1

@@ -1328,3 +1328,24 @@ test('scene round trip verifies applied settings, and scene visits require pause
     assert.ok(got('second-wind'))
   })
 })
+
+test('listening awards distinguish live edits from presets and individual trigger pulses', () => {
+  const sends = { ...wire(wire(m.defaults, 'audioRoar', 16), 'audioSpray', 16, -.5), chainLanes: { audioRoar: 7, audioSpray: 7 } }
+  assert.equal(craft('fieldMics', sends), 1)
+  assert.equal(craft('counterCurrent', sends), 1)
+  assert.equal(craft('fieldMics', { ...sends, sceneDepth: 0 }), 0)
+  const flat = { 16: { min: 40, max: 40, scale: 1, curve: 1 } }
+  assert.equal(craft('counterCurrent', { ...sends, routeRanges: { audioSpray: flat } }), 0)
+  assert.equal(craft('fieldMics', { ...wire(m.defaults, 'audioRoot', 16), chainLanes: { audioRoot: 33 } }), 0)
+  assert.equal(craft('counterCurrent', { ...sends, chainLanes: { audioRoar: 7, audioSpray: 8 } }), 0)
+  assert.equal(craft('fieldMics', { ...sends, chainLanes: { audioRoar: 14, audioSpray: 14 } }), 0)
+  const scan = { ...m.defaults, audioApollo: 70, audioApolloScan: 1, audioApolloGap: 17, audioApolloCall: 2 }
+  const chapel = { ...m.defaults, audioScripture: 70, audioScriptureLeft: 320, audioScriptureRight: 640 }
+  assert.equal(craft('openCarrier', { ...scan, [m.mixKey('Apollo', 'Mute')]: 1 }), 0)
+  assert.equal(craft('twoAisles', { ...chapel, [m.mixKey('Scripture', 'Mute')]: 1 }), 0)
+  for (const [name, s] of [['fieldMics', sends], ['counterCurrent', sends], ['openCarrier', scan], ['twoAisles', chapel]]) {
+    assert.equal(craft(name, s), 1)
+    assert.equal(m.crafts[name](s, s, loud), 0)
+    assert.equal(m.crafts[name](s, m.defaults, quiet), 0)
+  }
+})

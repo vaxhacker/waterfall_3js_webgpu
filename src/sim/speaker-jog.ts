@@ -51,6 +51,8 @@ export class SpeakerJog {
   private latest: TapePosition | undefined
   // Neither wheel needs to stay open to keep the speaker badge accurate.
   get delayed() { return (this.latest?.behind ?? 0) >= .05 }
+  private reversed = false
+  private replayed = false
   private readonly listeners = new Set<(position: TapePosition) => void>()
   state: 'loading' | 'ready' | 'unavailable' = 'loading'
   constructor(private readonly source: GainNode) {
@@ -87,11 +89,23 @@ export class SpeakerJog {
   move(action: JogMove) {
     if (action.type === 'live' || action.type === 'sleep') {
       this.latest = undefined
+      this.reversed = this.replayed = false
     }
     this.node?.port.postMessage(action)
   }
+  /** A listener can rewind under Volume, close it and return from SCRUBZ.
+   * Count only a real reverse turn followed by normal playback in the past.
+   * A tap first brakes the tape, so remember the last settled position. */
+  returnLive() {
+    const heard = this.replayed
+    this.move({ type: 'live' })
+    return heard
+  }
   private report(position: TapePosition) {
     this.latest = this.running && !this.closed ? position : undefined
+    if (!this.running || !position.behind) this.reversed = this.replayed = false
+    else if (position.speed < 0) this.reversed = true
+    else if (this.reversed && position.behind >= 3 && position.speed === 1) this.replayed = true
     for (const listener of this.listeners) listener(position)
   }
   /** SCRUBZ and the speaker popover share one read head. Each view releases
@@ -118,6 +132,7 @@ export class SpeakerJog {
   close() {
     this.closed = true
     this.latest = undefined
+    this.reversed = this.replayed = false
     const node = this.node
     if (!node) return
     node.onprocessorerror = null
