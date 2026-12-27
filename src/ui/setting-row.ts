@@ -1,5 +1,4 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { guidanceLink } from './setting-guidance'
 import { recentSettings } from './recent-settings'
 import { isMacro } from '../sim/macro-dials'
 import type { Parameter, Settings } from '../sim/settings'
@@ -39,7 +38,7 @@ export function moved(a: Settings, b: Settings, field: Field) {
 export class SettingRow extends SettingsPanel {
   static override properties: PropertyDeclarations = {
     alias: {}, saved: { type: Boolean }, field: {},
-    base: { attribute: false }, recent: { type: Boolean },
+    recent: { type: Boolean },
     path: {},
     located: { type: Boolean },
     unnamed: { type: Boolean, reflect: true },
@@ -53,7 +52,6 @@ export class SettingRow extends SettingsPanel {
   declare alias?: string
   declare saved: boolean
   declare field: Field
-  declare base?: Settings
   declare recent: boolean
   /** Where the setting lives. */
   declare path: string
@@ -120,7 +118,6 @@ export class SettingRow extends SettingsPanel {
   protected override render() {
     const { field, change, tags, inactive } = this
     const body = html`${this.alias ? html`<b>${this.alias}</b>` : nothing}${this.savedControl()}
-      ${!inactive && this.base ? guidanceLink(this, field, this.base) : nothing}
       ${this.recent ? html`<div class="change"><button aria-label=${'Remove ' + settingLabel(field) + ' from Recent'} @click=${() => recentSettings.remove(field)}>Remove from Recent</button></div>` : nothing}
       ${change ? this.changed(change) : nothing}
       ${tags.length ? html`<tag-chips verb="Show settings tagged" .tags=${tags}></tag-chips>` : nothing}`

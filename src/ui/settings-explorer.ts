@@ -804,7 +804,7 @@ export class SettingsExplorer extends SettingsPanel {
     if (!field) return nothing
     const inactive = inactiveSetting(base, field)
     return html`<div slot=${id}>
-      <setting-row unnamed .recent=${id.startsWith(branches.recent)} .base=${base} .located=${inactive !== 'insert'} .field=${field} .path=${pathFor(field)} .inactive=${inactive}
+      <setting-row unnamed .recent=${id.startsWith(branches.recent)} .located=${inactive !== 'insert'} .field=${field} .path=${pathFor(field)} .inactive=${inactive}
         .settings=${settings} .pins=${pins} .tags=${this.tagged.tags.of(field)} .change=${changes.get(field)}
         .selected=${field === this.chosen}></setting-row>
       <button class="more" aria-label=${`Details of ${settingLabel(field)}`} @click=${() => { this.chosen = this.opened = field }}>Details</button>
