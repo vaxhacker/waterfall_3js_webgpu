@@ -1,3 +1,4 @@
+import { AppBindings, type FocusedApp } from './app-bindings'
 import { Router, type Route, type Target } from './bindings'
 import { keySource, padChannels, sourceLabel } from './input-names'
 import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from './profiles'
@@ -39,7 +40,21 @@ export interface InputMonitor {
   readonly assignments: ReadonlyMap<string, string>
 }
 
+/** Exclusive modes supply their own adapter and command semantics. The
+ * dispatcher owns polling, release, Learn and Test across all adapters. */
+export interface InputOwner {
+  app: string
+  controls: InputMonitor
+  active: () => boolean
+  key: (event: KeyboardEvent) => boolean
+  suspend: () => void
+  update: (dt: number, pads: readonly (Gamepad | null)[], enabled: boolean, zone: number) => void
+}
+
 export class Devices extends Router {
+  readonly apps = new AppBindings()
+  private focused: FocusedApp | undefined
+  private readonly triggered = new Set<string>()
   deadZone = defaultDeadZone
   enabled = true
   status = 'Press a button to connect a gamepad'
@@ -56,6 +71,29 @@ export class Devices extends Router {
   // readings without feeding its buttons to the scene router a second time.
   delegate?: InputMonitor & { app: string }
   get monitor() { return this.testing || this.learn ? undefined : this.delegate }
+
+  private exclusive?: { owner: InputOwner }
+  get owner() {
+    const current = this.exclusive
+    if (current && !current.owner.active()) this.releaseOwner(current)
+    return this.exclusive?.owner
+  }
+  acquire(owner: InputOwner) {
+    if (this.owner) return
+    this.clear()
+    const entry = { owner }
+    this.exclusive = entry
+    const { device, assignments } = owner.controls
+    this.delegate = { app: owner.app, device, assignments }
+    return () => this.releaseOwner(entry)
+  }
+  private releaseOwner(entry: { owner: InputOwner }) {
+    if (this.exclusive !== entry) return
+    delete this.exclusive
+    delete this.delegate
+    entry.owner.suspend()
+    this.clear()
+  }
 
   private shortcuts?: Map<Target, string>
   shortcut(target: Target) {
@@ -82,10 +120,11 @@ export class Devices extends Router {
       const current = localStorage.getItem(storageKey)
       const raw = current ?? localStorage.getItem(legacyKey)
       if (!raw) return
-      const { routes, deadZone, enabled } = JSON.parse(raw)
+      const { routes, deadZone, enabled, apps } = JSON.parse(raw)
       const valid = readRoutes(routes, !current)
       if (!valid) return
       delete this.shortcuts
+      this.apps.restore(apps)
       this.routes = valid
       this.revision++
       if (typeof deadZone === 'number' && deadZone >= .05 && deadZone <= .5) this.deadZone = deadZone
@@ -98,7 +137,7 @@ export class Devices extends Router {
     this.clear()
     const { routes, deadZone, enabled } = this
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ routes, deadZone, enabled }))
+      localStorage.setItem(storageKey, JSON.stringify({ routes, deadZone, enabled, apps: this.apps.layout }))
       this.saved = true
     } catch { this.saved = false }
   }
@@ -122,6 +161,7 @@ export class Devices extends Router {
     this.save()
   }
   reset() {
+    this.apps.restore(undefined)
     this.install(defaultProfile())
   }
   override clear() {
@@ -129,6 +169,8 @@ export class Devices extends Router {
     this.down.clear()
     this.seen.clear()
     this.padSources.clear()
+    this.triggered.clear()
+    this.focused = undefined
     this.physical.clear()
     if (!this.unavailable) this.status = 'Press a button to connect a gamepad'
   }
@@ -175,7 +217,18 @@ export class Devices extends Router {
 
   /** Standard pads share a layout. Unmapped devices get a separate bank
    * of numbered channels. Never fire a button held on connect or refocus. */
-  poll(pads: readonly (Gamepad | null)[]) {
+  poll(pads: readonly (Gamepad | null)[], focused?: FocusedApp) {
+    if (this.testing || this.learn) focused = undefined
+    if (this.focused !== focused) {
+      // A held button cannot change meaning mid-press. Leave unrelated
+      // channels alone, including the other stick and keyboard movement.
+      for (const connection of this.seen.values()) for (const id of connection.held.keys()) {
+        if ((this.focused && this.apps.lookup(this.focused.scope, id)) || (focused && this.apps.lookup(focused.scope, id)))
+          connection.blocked.add(controlFor(id))
+      }
+      this.triggered.clear()
+      this.focused = focused
+    }
     if (!this.seen.size && !pads.some(pad => pad?.connected)) {
       this.status = 'Press a button to connect a gamepad'
       return
@@ -217,6 +270,7 @@ export class Devices extends Router {
     this.status = names.join(' · ') || 'Press a button to connect a gamepad'
     // Release only this adapter's channels. Other devices can keep playing.
     for (const id of this.padSources) if (!next.has(id)) {
+      this.triggered.delete(id)
       if (unplugged.has(id)) this.disconnect(id)
       else this.sample(id, 0)
     }
@@ -229,7 +283,13 @@ export class Devices extends Router {
     }
     for (const [id, level] of next) {
       if (!this.padSources.has(id)) break // A command cleared the controls, e.g. a dialog opened.
-      this.sample(id, level)
+      const action = focused && this.apps.lookup(focused.scope, id)
+      if (!action || !focused) this.sample(id, level)
+      else if (level < .3) this.triggered.delete(id)
+      else if (level >= .55 && !this.triggered.has(id)) {
+        this.triggered.add(id)
+        if (focused.enabled()) focused.handlers[action]?.()
+      }
     }
   }
 }

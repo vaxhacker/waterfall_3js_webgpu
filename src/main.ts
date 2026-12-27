@@ -558,7 +558,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly devices = new Devices(action => this.perform(action))
   private clearKeys = () => {
     // A hidden tab can stop producing frames before the next readControls.
-    this.pilotControls?.suspend()
+    this.devices.owner?.suspend()
     this.devices.clear()
     this.lab.keys.clear()
     this.syncControls()
@@ -607,12 +607,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
       event.detail.blocked = 'Wait for the new scene to appear, then try again.'
       return
     }
-    this.clearKeys()
+    const release = this.devices.acquire({ ...event.detail, app: appDirectory.pathfinder.title,
+      active: () => this.currentPilot === event.detail })
+    if (!release) return
+    this.lab.keys.clear()
+    this.syncControls()
     this.lab.paths.release(this.inputScene)
     this.lab.pilot = event.detail.flight
     this.pilotControls = event.detail
-    const { device, assignments } = event.detail.controls
-    this.devices.delegate = { app: appDirectory.pathfinder.title, device, assignments }
     this.pilotOwner = this.inputScene
     event.detail.panel = event.currentTarget as StudioWindow
     event.detail.trials = new FlightTrials(this.achievements.progress)
@@ -622,7 +624,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.lab.paths.leavePilot(this.inputScene, event.detail.flight)
       delete this.lab.pilot
       delete this.pilotControls
-      delete this.devices.delegate
+      release()
       delete this.pilotOwner
       this.clearKeys()
       this.lab.invalidate()
@@ -647,7 +649,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private readonly inputs: InputHost = {
     devices: this.devices,
-    pilot: () => this.currentPilot,
     clear: this.clearKeys,
     blocked: () => !this.lab.ready || document.hidden || !document.hasFocus() || !!this.popup ||
       !!this.renderRoot.querySelector('instrument-menu[expanded]') || this.modalInput,

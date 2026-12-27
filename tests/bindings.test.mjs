@@ -259,12 +259,14 @@ test('a stored layout validates every route before replacing the defaults', t =>
   const d = new Devices(() => assert.fail())
   d.poll([pad(5, 0, 0)])
   d.deadZone = .31
+  d.apps.assign('timeline', 'key:h', 'next')
   d.enabled = false
   d.bind('raw:a5+', [route('-spray', {shape:'Late', amount:45, attack:40, release:140}), route('forward')])
   assert.doesNotMatch(stored, /Pad 5/)
   const restored = new Devices(() => assert.fail())
   restored.restore()
   assert.deepEqual(restored.routes, d.routes)
+  assert.equal(restored.apps.lookup('timeline', 'key:h'), 'next')
   assert.equal(restored.deadZone, .31)
   assert.equal(restored.enabled, false)
   stored = undefined
