@@ -10,6 +10,7 @@ import { emit, type Field, SettingsPanel } from './fields'
 import type { Recipe } from './preset-picker'
 import './device-strip'
 import { returnStatus } from './return-status'
+import { RackConnection } from './rack-audio'
 import './reverb-scope'
 import styles from './styles/reverb-device.css'
 
@@ -77,6 +78,14 @@ export class ReverbDevice extends SettingsPanel {
   declare authored?: Settings
   declare private inspecting: Field | undefined
   private chain?: Sidechain
+  // Only a rack can override the silent scene preview. Like ping, Master
+  // follows the shared output while returns and inserts follow their deck.
+  private readonly rack = new RackConnection(this, RackConnection.nearest)
+  private readonly readArea = (local?: Frame) => {
+    const deck = this.track === 'Master' ? undefined : this.rack.current
+    const world = deck?.area ?? this.chain?.area
+    return local ? world?.forReverb(local) : world
+  }
 
   override connectedCallback() {
     super.connectedCallback()
@@ -291,7 +300,7 @@ export class ReverbDevice extends SettingsPanel {
       <div class="geometry">
         ${
           active
-            ? html`<environmental-meter room .track=${this.track} .local=${this.track ? s : undefined}
+            ? html`<environmental-meter .readArea=${this.readArea} .visit=${this.editVisit} .track=${this.track} .local=${this.track ? s : undefined}
           .enabled=${this.enabled}></environmental-meter>`
             : nothing
         }
@@ -338,7 +347,7 @@ export class ReverbDevice extends SettingsPanel {
       </device-strip>
       <div class="console">
         ${this.space()}
-        <reverb-scope .settings=${s} .local=${!!this.track} .chain=${this.chain}></reverb-scope>
+        <reverb-scope .settings=${s} .local=${!!this.track} .readArea=${this.readArea}></reverb-scope>
         ${this.output()}
       </div>
       ${this.feedback(s)}

@@ -10,7 +10,7 @@ const request = 'get-rack-audio'
  * Standalone devices may receive audio directly from their host. */
 export class RackConnection {
   private read: Reader | undefined
-  constructor(private readonly host: Element & ReactiveControllerHost) {
+  constructor(private readonly host: Element & ReactiveControllerHost, private readonly lookup = RackConnection.find) {
     host.addController(this)
   }
   static provide(host: Element, read: Reader) {
@@ -20,14 +20,19 @@ export class RackConnection {
       answer(read)
     })
   }
-  static find(host: Element) {
+  /** Read the enclosing deck without asking to open a standalone audio connection. */
+  static nearest(host: Element): Reader | undefined {
     let read: Reader | undefined
     emit(host, request, (reader: Reader) => { read = reader })
+    return read
+  }
+  static find(host: Element): Reader | undefined {
+    let read = RackConnection.nearest(host)
     if (!read) emit(host, 'get-audio', (audio: RackAudio) => { read = () => audio })
     return read
   }
   hostConnected() {
-    this.read = RackConnection.find(this.host)
+    this.read = this.lookup(this.host)
     this.host.requestUpdate()
   }
   hostDisconnected() {
