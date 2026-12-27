@@ -40,10 +40,10 @@ Use `(help "topics")` to browse the built-in guide. Try `(help "layouts")`, `(he
 (apps "audio")
 (describe-app "Mixer")
 (embed "Mixer")
-(embed "Tour Editor")
+(open "Tour Editor")
 ```
 
-Embedded apps share the current scene with the other windows. Use `(open "Mixer")` for a separate native window. Saved layouts always appear inline. The listener itself and Widget open only in their own windows. `(instances)` lists mounted panels. Use the number in the heading with `(focus-app 1)`. Scrolling far away from a panel can unmount its editors. The panel keeps its Lisp variables while its answer is in the log.
+Embedded apps share the current scene with the other windows. Use `(open "Mixer")` for a separate native window. Saved layouts always appear inline. Tour Editor and ON AIR each have one window per tab. Embedding either shows a button to open that window, so a second copy cannot overwrite your draft or take over the stream preview. The listener itself and Widget also open only in their own windows. `(instances)` lists mounted panels. Use the number in the heading with `(focus-app 1)`. Scrolling far away from a panel can unmount its editors. The panel keeps its Lisp variables while its answer is in the log.
 
 ### Make a reusable app
 

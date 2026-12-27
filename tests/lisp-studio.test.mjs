@@ -58,6 +58,23 @@ test('layouts retain live controls, defer button actions and persist apart from 
   assert.ok(!lisp.sources.has('defapp desk'))
 })
 
+test('inline apps share the one tour draft and broadcast preview through their windows', () => {
+  for (const [title, id] of [['Tour Editor', 'timeline'], ['ON AIR', 'onair']]) {
+    const lisp = new SceneLisp(), say = talk(lisp)
+    const shortcut = say(`(embed "${title}")`).lines[0].shown.panel
+    assert.deepEqual(shortcut, { kind: 'button', title: 'Open ' + title, action: `(open "${title}")` })
+    assert.deepEqual([...say(shortcut.action).windows], [[id, true]])
+    assert.equal(say(`(describe-app "${title}")`).lines[0].fill, shortcut.action)
+    // Layouts saved before this restriction may embed one by ID, several levels down.
+    say(`(defapp desk (row (flow) (embed "${id}")))`)
+    const copy = new SceneLisp()
+    copy.restore(lisp.sources.values())
+    const row = talk(copy)('(embed "desk")').lines[0].shown.panel.children[0]
+    assert.equal(row.children[0].kind, 'control')
+    assert.deepEqual(row.children[1], shortcut)
+  }
+})
+
 test('each scope has its own lifetime, including shadows and failed writes', () => {
   const lisp = new SceneLisp(), say = talk(lisp)
   say('(defvar level-x 3) (setq level-x 7) (defvar persistent 6 :scope :session)')
