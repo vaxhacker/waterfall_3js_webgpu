@@ -314,13 +314,68 @@ export async function checkDryft(page) {
     await settle()
     // Escape during a drag puts the start back.
     const held = await read('fogX', 'fogZ'), at = await centre(grip('bank'))
+    await holds()
     await page.mouse.move(at.x, at.y)
     await page.mouse.down()
     await page.mouse.move(at.x + 60, at.y + 10, { steps: 4 })
     assert.notDeepEqual(await read('fogX', 'fogZ'), held)
+    assert.deepEqual(await holds(), [['fogX', held[0]], ['fogZ', held[1]]])
+    assert.equal(await grip('bank').evaluate(el => el.hasAttribute('data-manual-hold') && getComputedStyle(el.shadowRoot.querySelector('button')).boxShadow !== 'none'), true)
     await page.keyboard.press('Escape')
     await page.mouse.up()
     assert.deepEqual(await read('fogX', 'fogZ'), held)
+    assert.deepEqual(await holds(), [['fogX', null], ['fogZ', null]])
+
+    // The glass around a jewel uses the same projection. A visit change
+    // releases the glass before the pointer can move the replacement bank.
+    const surface = app.locator('dryft-picture .glass')
+    await page.mouse.move(at.x + 30, at.y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(at.x + 60, at.y)
+      assert.equal(await surface.evaluate(el => el.hasAttribute('data-manual-hold')), true)
+      await app.evaluate((el, [fogX, fogZ]) => { el.editVisit = {}; el.set({ fogX, fogZ }) }, held)
+      await settle()
+      assert.equal(await surface.evaluate(el => el.hasAttribute('data-manual-hold')), false)
+      await page.mouse.move(at.x + 75, at.y + 12)
+    } finally { await page.mouse.up() }
+    assert.deepEqual(await read('fogX', 'fogZ'), held)
+
+    // Keyboard input addresses the focused jewel, even with another one
+    // under the mouse. Hold only its authored radius.
+    const [radius] = await read('fogRadius')
+    await app.evaluate(el => { el.live = { ...el.settings, fogRadius: 2 } })
+    await settle()
+    await holds()
+    await grip('right').getByRole('button').focus()
+    await page.mouse.move(at.x, at.y)
+    await page.keyboard.down('ArrowLeft')
+    try {
+      assert.deepEqual(await holds(), [['fogRadius', radius]])
+      assert.deepEqual(await read('fogRadius'), [Number((radius - .1).toFixed(1))])
+    } finally { await page.keyboard.up('ArrowLeft') }
+    assert.deepEqual(await holds(), [['fogRadius', null]])
+    await set({ fogRadius: radius })
+    await tube('fog').getByRole('slider').click()
+    await settle()
+    const plan = button('Ground fog plan', station)
+    const rim = await centre(plan.locator('circle[fill="url(#ivory)"]'))
+    await holds()
+    await page.mouse.move(rim.x, rim.y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(rim.x + 16, rim.y)
+      assert.equal(await heldByHand(plan), true)
+      assert.deepEqual(await holds(), [['fogRadius', radius]])
+      assert.ok((await read('fogRadius'))[0] > radius)
+      await set({ fogX: -3, fogZ: 7 })
+      await settle()
+      await page.keyboard.press('Escape')
+      assert.deepEqual(await read('fogRadius', 'fogX', 'fogZ'), [radius, -3, 7], 'radius undo leaves newer position alone')
+      assert.deepEqual(await holds(), [['fogRadius', null]])
+    } finally { await page.mouse.up() }
+    await set({ fogX: held[0], fogZ: held[1] })
+    await button('Mixer', station).click()
 
     // Pressing a handle opens its layer with that setting in hand.
     await settle()
