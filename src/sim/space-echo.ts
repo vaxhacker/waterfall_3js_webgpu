@@ -66,18 +66,20 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     const tape = new Float32Array(tapeLength)
     const coil = new Float32Array(Math.round(rate * span)), scatter = new Float64Array(12)
     const damp = pole(4400)
-    let at = 0, bottom = 0, top = 0, memory = 0, delayed = 0
+    let at = 0, bottom = 0, memory = 0, delayed = 0
     function heads(offset: number) {
-      delayed = h1 * read(tape, cursor - offset) + h2 * read(tape, cursor - offset * 2) +
+      const playback = h1 * read(tape, cursor - offset) + h2 * read(tape, cursor - offset * 2) +
         h3 * read(tape, cursor - offset * 3)
+      // Bandwidth belongs to playback, even with feedback at zero. Feed
+      // that same signal back so each trip loses treble exactly once.
+      delayed += high * (playback - delayed)
       return delayed
     }
     function sample(x: number, other: number) {
       const source = x
       const echo = delayed + cross * (other - delayed)
       bottom += low * (echo - bottom)
-      top += high * (echo - bottom - top)
-      tape[cursor] = clip((source + feedback * top) * gain) / gain
+      tape[cursor] = clip((source + feedback * (echo - bottom)) * gain) / gain
       // All-pass dispersion makes the spring chirp. Its loop is independent
       // of tape feedback and stays below unity even at maximum spring level.
       let wave = valid < coil.length ? 0 : coil[at]!
@@ -93,7 +95,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     }
     function reset() {
       scatter.fill(0)
-      bottom = top = memory = delayed = 0
+      bottom = memory = delayed = 0
     }
     return { heads, sample, reset }
   }
