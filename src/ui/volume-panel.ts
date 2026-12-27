@@ -13,7 +13,11 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
  * that opens the panel can slide straight on to set the level. */
 export class VolumePanel extends LitElement {
   static override styles = [...foundation, styles]
-  static override properties = { jog: { attribute: false }, paused: { type: Boolean }, broadcast: { attribute: false }, value: { type: Number }, muted: { type: Boolean } }
+  static override properties = {
+    jog: { attribute: false }, paused: { type: Boolean }, broadcast: { attribute: false },
+    value: { type: Number }, muted: { type: Boolean }, streamOptions: { state: true },
+  }
+  declare private streamOptions: boolean
   declare jog?: SpeakerJog
   declare paused: boolean
   declare value: number
@@ -21,7 +25,11 @@ export class VolumePanel extends LitElement {
   declare broadcast?: Broadcast
   constructor() {
     super()
-    new BroadcastWatch(this, () => this.opened ? this.broadcast : undefined)
+    this.streamOptions = false
+    new BroadcastWatch(this, () => this.opened ? this.broadcast : undefined, () => {
+      if (!this.broadcast?.active) this.streamOptions = false
+      this.requestUpdate()
+    })
   }
   protected override updated() {
     if (this.opened && this.anchor) this.place(this.anchor)
@@ -55,6 +63,11 @@ export class VolumePanel extends LitElement {
     window.addEventListener('blur', this.release, { signal })
     this.slide = { y: NaN, value: this.value, moved: false }
     this.panel.showPopover()
+    // The tape trims can be opened on either side of the toolbar. Keep
+    // the fader under the button when the panel changes height.
+    const resize = new ResizeObserver(() => this.place(anchor))
+    resize.observe(this.panel)
+    signal.addEventListener('abort', () => resize.disconnect(), { once: true })
     this.place(anchor)
     this.renderRoot.querySelector('audio-fader')?.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })
   }
@@ -62,6 +75,7 @@ export class VolumePanel extends LitElement {
   readonly close = () => {
     if (!this.listeners) return
     this.listeners.abort()
+    this.streamOptions = false
     this.listeners = this.slide = undefined
     const focused = !!this.shadowRoot?.activeElement
     this.panel?.hidePopover()
@@ -126,29 +140,36 @@ export class VolumePanel extends LitElement {
   }
 
   protected override render() {
-    const air = this.broadcast
-    const show = air && (air.active || air.previewing)
-    const level = show ? air.streamLevel : undefined
-    const split = level !== undefined
-    const muted = air ? !air.speakersOn : this.muted
+    const air = this.broadcast?.active ? this.broadcast : undefined
+    const split = air?.streamLevel !== undefined
+    const muted = this.broadcast ? !this.broadcast.speakersOn : this.muted
+    const level = air?.streamLevel ?? this.value
     const peak = air?.audioLevel
     const db = peak && peak > .001 ? Math.round(20 * Math.log10(peak)) : -60
-    return html`<div class="panel" ?data-air=${show} ?data-split=${split} popover="manual" role="dialog" aria-label="Volume">
+    return html`<div class="panel" ?data-air=${!!air} ?data-split=${split} popover="manual" role="dialog" aria-label="Volume">
+      <span class="state" role="status">Volume${muted ? html`<small>Muted</small>` : nothing}</span>
       <audio-fader master mode="Dry" .destination=${split ? 'speakers' : undefined} .value=${this.value}></audio-fader>
-      <span class="state" role="status">${split ? muted ? 'Speakers muted' : 'Speakers' : muted ? 'Muted' : 'Volume'}</span>
-      <tape-jog .jog=${this.jog} .muted=${muted} .paused=${this.paused} .shown=${this.opened}></tape-jog>
-      ${split ? html`
+      ${air ? html`
+        <button type="button" class="state send" aria-label="Stream options" aria-controls="stream-options"
+          aria-expanded=${this.streamOptions} title="Link or mute stream volume"
+          @click=${() => { this.streamOptions = !this.streamOptions }}>
+          Stream${!air.sound || level === 0 || (!split && muted) ? html`<small>Muted</small>` : nothing}
+        </button>
         <audio-fader class="send" master mode="Dry" destination="stream" .value=${level} @tune=${this.streamVolume}></audio-fader>
-        <span class="state send">${air?.sound && level > 0 ? 'Stream' : 'Stream muted'}</span>
+        <div class="stream" id="stream-options" ?hidden=${!this.streamOptions}>
+          <label title="Follow speaker volume. Moving Stream unlinks the faders.">
+            <input type="checkbox" aria-label="Link stream volume" .checked=${!split}
+              @change=${(e: Event) => air.setStreamLevel((e.target as HTMLInputElement).checked ? undefined : muted ? 0 : this.value)}>Link
+          </label>
+          <label title="Silence the outgoing stream only">
+            <input type="checkbox" .checked=${!air.sound}
+              @change=${(e: Event) => air.setSound(!(e.target as HTMLInputElement).checked)}>Mute stream
+          </label>
+        </div>
+        <meter aria-label="Outgoing audio level" min="-60" max="0" .value=${db}
+          aria-valuetext=${db === -60 ? 'Silent' : db + ' dBFS'} ?data-unknown=${peak === undefined}></meter>
       ` : nothing}
-      ${show ? html`<div class="stream">
-        <label><input type="checkbox" .checked=${!split}
-          @change=${(e: Event) => air.setStreamLevel((e.target as HTMLInputElement).checked ? undefined : muted ? 0 : this.value)}>Link stream volume</label>
-        <label><input type="checkbox" .checked=${!air.sound}
-          @change=${(e: Event) => air.setSound(!(e.target as HTMLInputElement).checked)}>Mute stream</label>
-        ${air.active ? html`<meter aria-label="Outgoing audio level" min="-60" max="0" .value=${db}
-          aria-valuetext=${db === -60 ? 'Silent' : db + ' dBFS'} ?data-unknown=${peak === undefined}></meter>` : nothing}
-      </div>` : nothing}
+      <tape-jog .jog=${this.jog} .muted=${muted} .paused=${this.paused} .shown=${this.opened}></tape-jog>
     </div>`
   }
 }

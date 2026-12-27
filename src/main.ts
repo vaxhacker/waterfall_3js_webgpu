@@ -3065,9 +3065,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     const replay = this.tapeDelayed && broadcast.speakersOn
     const help = replay ? 'Replaying tape. Hold or press ↓ and tap the time to return live.' :
-      separate ? 'Only the speakers change. Hold or press ↓ for both volumes.' : 'Hold or press ↓ for volume and tape jog.'
+      separate ? 'Only the speakers change. Hold or press ↓ for both volumes.' : 'Hold or press ↓ for volume and audio scrub.'
     return html`<button class="square volume" aria-label=${name} ?data-tape=${replay}
-      data-tip=${`${name} · ${replay ? 'Replaying tape · Hold for live return' : 'Hold for volume and tape jog'}`}
+      data-tip=${`${name} · ${replay ? 'Replaying tape · Hold for live return' : 'Hold for volume and audio scrub'}`}
       aria-description=${help}
       aria-haspopup="dialog" aria-expanded="false"
       ${ref(button)} ${holdAction(open)} @click=${this.speakers}>${icon(broadcast.speakersOn ? 'sound' : 'mute', 19)}</button>`
