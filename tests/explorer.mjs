@@ -17,6 +17,10 @@ const bundle = async () => (await build({
       import './src/ui/settings-explorer'
       import './src/ui/tag-filters'
       import './src/ui/bindings-studio'
+      import './src/ui/share-panel'
+      import {CameraRig} from './src/sim/camera'
+      import {sceneJSON,restoreScene} from './src/sim/config'
+      import {readShare} from './src/sim/share'
       import {Devices} from './src/controls/devices'
       import {openBodies} from './src/ui/tree-view'
       import {SettingTree} from './src/ui/setting-tree'
@@ -36,7 +40,7 @@ const bundle = async () => (await build({
       import {editRack} from './src/sim/rack-edit'
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
-      window.model={Devices,recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
+      window.model={CameraRig,sceneJSON,restoreScene,readShare,Devices,recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
       Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry})
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
@@ -1330,9 +1334,22 @@ async function folderControls(page) {
   assert.equal((await state())[0].at(-1).name,'Narrow')
   await page.evaluate(() => {
     document.body.removeEventListener('get-bindings',window.shareDevice)
-    localStorage.clear()
-    explorer().remove()
+    const scene = model.sceneJSON(explorer().base, new model.CameraRig(), new model.Simulation(), 0)
+    mount('share-panel',{scene,visit:1})
   })
+  const share = page.locator('share-panel')
+  const included = share.getByRole('checkbox',{name:/Include scene folders/})
+  const outgoing = () => share.evaluate(async el => {
+    const json = await model.readShare(new URL(await el.url).hash)
+    const names = text => model.restoreScene(text, new model.CameraRig(), new model.Simulation()).settings.explorerFolders.map(f => f.name)
+    return [names(json), names(el.text('file')), names(el.scene)]
+  })
+  const expected = ['Try these', 'Subfolder']
+  assert.ok(await included.isChecked())
+  assert.deepEqual(await outgoing(), [expected, expected, expected])
+  await included.uncheck()
+  assert.deepEqual(await outgoing(), [[], [], expected])
+  await share.evaluate(el => { el.remove(); localStorage.clear() })
 }
 
 async function recentControls(page) {

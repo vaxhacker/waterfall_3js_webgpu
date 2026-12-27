@@ -53,8 +53,10 @@ export class SharePanel extends LitElement {
   /** After a trip to GitHub, keep the field for the gist's address. */
   declare private pasting: boolean
   declare private includeFolders: boolean
+  private sceneName = 'This scene'
+  private hasFolders = false
   private get sharedScene() {
-    if (this.includeFolders) return this.scene
+    if (this.includeFolders || !this.hasFolders) return this.scene
     return JSON.stringify(JSON.parse(this.scene), (key, value) => key === 'explorerFolders' ? undefined : value)
   }
   private saved: Tour[] = []
@@ -74,6 +76,15 @@ export class SharePanel extends LitElement {
     this.pasting = false
   }
   protected override willUpdate(changes: PropertyValues) {
+    if (changes.has('scene') && this.scene) {
+      // An A/B slot may carry folders even when the visible side has none.
+      this.hasFolders = false
+      const scene = JSON.parse(this.scene, (key, value) => {
+        if (key === 'explorerFolders' && value?.length) this.hasFolders = true
+        return value
+      })
+      this.sceneName = presets[presetIndex(scene.preset)]?.name ?? 'This scene'
+    }
     if (changes.has('visit')) {
       this.includeFolders = true
       this.saved = savedTours()
@@ -97,9 +108,6 @@ export class SharePanel extends LitElement {
       this.pasting = false
       this.notice = this.manual = ''
     }
-  }
-  private get sceneName() {
-    return presets[presetIndex(JSON.parse(this.scene).preset)]?.name ?? 'This scene'
   }
   private get name() {
     return this.subject === 'tour' ? this.chosen.name : this.subject === 'pack' ? 'waterfall pack' : this.sceneName
@@ -224,10 +232,10 @@ export class SharePanel extends LitElement {
           this.picked = event.detail
         }}></pick-list>
         ${this.saved.length ? nothing : html`<p>You have no saved tours yet. Save one in the Tour Editor to add it here.</p>`}` : nothing}
-      ${(this.subject === 'scene' || (pack && this.picked.has('scene'))) && JSON.parse(this.scene).settings?.explorerFolders?.length
+      ${(this.subject === 'scene' || (pack && this.picked.has('scene'))) && this.hasFolders
         ? html`<label><input type="checkbox" .checked=${this.includeFolders}
           @change=${(e: Event) => { this.includeFolders = (e.target as HTMLInputElement).checked }}>
-          Include scene folders (${JSON.parse(this.scene).settings.explorerFolders.length}). My folders stay on this device.</label>` : nothing}
+          Include scene folders. My folders stay on this device.</label>` : nothing}
       <div class="buttons">
         ${pack ? nothing : html`<button type="button" class="primary" @click=${this.copyLink}>${icon('link', 16)}Copy link</button>`}
         ${sheet ? html`<button type="button" @click=${this.send}>${icon('share', 16)}Send…</button>` : nothing}
