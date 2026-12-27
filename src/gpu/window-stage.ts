@@ -2,6 +2,8 @@ import type { Camera } from 'three'
 import { Matrix4, Vector3 } from 'three'
 import type { Settings } from '../sim/settings'
 import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
+import samplePrint from './monitors/sampling.wgsl'
+import resolve from './monitors/print.wgsl'
 
 /** The frame the scene has just drawn, as a second camera needs it. */
 export interface WindowFrame {
@@ -44,13 +46,8 @@ type Images = Record<'color' | 'depth', GPUTexture>
 
 /** Two samples each way for every pixel of the window. There is no scene
  * around these pictures, so a plain print is enough. */
-export const samplePrint = `
-fn printed(c:vec3f)->vec3f { return pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),vec3f(1./2.2)); }
-fn sampled(uv:vec2f,i:u32)->vec4f {
-  let step=.25*fwidth(uv);
-  return max(vec4f(0.),textureSampleLevel(picture,linear,uv+step*(vec2f(f32(i&1u),f32(i>>1u))*2.-1.),0.));
-}
-`
+export { samplePrint }
+export const plainPrint = samplePrint + resolve
 export const fastest = 24
 /** Far above the scene, clear of its shadows and its air. */
 export const aloft = 60

@@ -8,6 +8,7 @@ import type { Redwood } from './redwoods/sites'
 import fogShader from './redwoods/window.wgsl'
 import { FLOAT } from './vertex-layouts'
 import { daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
+import fragment from './monitors/redwood.wgsl'
 
 interface RedwoodSize {
   /** The canvas in device pixels, and how many of them make a CSS pixel. */
@@ -44,22 +45,7 @@ export interface RedwoodFrame extends WindowFrame {
   pipeline(key: string): GPURenderPipeline
 }
 
-// Four samples soften every pixel. Around a whole tree the picture is clear,
-// and the top of a very high one fades into the fog.
-const samples = (add: string, finish: string) => `${samplePrint}
-@fragment fn fragment(p:Point)->@location(0) vec4f {
-  var sum=vec4f(0.);
-  for(var i=0u;i<4u;i++){
-    let texel=sampled(p.uv,i);
-    sum+=vec4f(printed(texel.rgb),1.)*${add};
-  }
-  ${finish}
-}
-`
-const prints = {
-  foot: samples('1.', 'return sum*.25;'),
-  whole: samples('step(.5,texel.a)', 'let fog=.75*max(0.,1.-p.uv.y/.42);return vec4f(mix(sum.rgb,vec3f(.86,.885,.87)*sum.a,fog),sum.a)*.25;'),
-}
+const shader = samplePrint + fragment
 
 /** Level ground far from the falls, clear of the lamps, the fire and every shadow. */
 const field = { x: 200, y: 2, z: 0 } as const
@@ -130,7 +116,7 @@ export class RedwoodMonitor {
   constructor(canvas: HTMLCanvasElement, private readonly shot: RedwoodShot) {
     const foot = shot.redwood === 'foot', name = foot ? 'foot of a redwood' : 'whole redwood'
     this.camera.coordinateSystem = WebGPUCoordinateSystem
-    this.display = new InstrumentDisplay(canvas, `The ${name}`, prints[shot.redwood], !foot)
+    this.display = new InstrumentDisplay(canvas, `The ${name}`, shader, { transparent: !foot, constants: { whole: +!foot } })
     this.stage = new WindowStage(name)
   }
 

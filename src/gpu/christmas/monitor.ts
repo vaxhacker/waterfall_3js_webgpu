@@ -7,6 +7,7 @@ import { heapReach } from './gifts'
 import { habits, type ChristmasTree } from './shape'
 import { growTree } from './sites'
 import { ChristmasTrees, type XmasPipeline } from './trees'
+import fragment from '../monitors/christmas.wgsl'
 
 /** What a window asks for with every picture of its example tree. */
 export interface TreeShot {
@@ -30,19 +31,7 @@ export interface TreeWindow extends WindowFrame {
   pipeline: XmasPipeline
 }
 
-// Whatever is solid leaves the number of its material in alpha, 34 or more.
-// Halos leave none and shine on the page itself.
-const shader = `${samplePrint}
-@fragment fn fragment(p:Point)->@location(0) vec4f {
-  var sum=vec4f(0.);
-  for(var i=0u;i<4u;i++){
-    let c=sampled(p.uv,i);
-    let light=printed(c.rgb);
-    sum+=vec4f(light,max(min(c.a/119.,1.),max(light.r,max(light.g,light.b))));
-  }
-  return sum*.25;
-}
-`
+const shader = samplePrint + fragment
 /** After closing time: the lamps on the tree do most of the work. */
 const evening = .11
 const key = [-.52, .5, .69] as const
@@ -92,7 +81,7 @@ export class TreeMonitor {
 
   constructor(canvas: HTMLCanvasElement, private readonly shot: TreeShot) {
     this.camera.coordinateSystem = WebGPUCoordinateSystem
-    this.display = new InstrumentDisplay(canvas, 'Christmas tree', shader, true)
+    this.display = new InstrumentDisplay(canvas, 'Christmas tree', shader, { transparent: true })
   }
 
   paint(device: GPUDevice, frame: TreeWindow, force: boolean) {

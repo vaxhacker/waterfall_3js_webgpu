@@ -3,7 +3,7 @@ import { draftFrame } from '../sim/frames'
 import type { Settings } from '../sim/settings'
 import { InstrumentDisplay } from './instrument-display'
 import { PoppyBed, poppyStems, type Stem } from './poppy-bed'
-import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from './window-stage'
+import { aloft, fastest, plainPrint, WindowStage, type WindowFrame } from './window-stage'
 
 /** What a window asks for with every picture of the poppies. */
 export interface PoppyShot {
@@ -22,15 +22,6 @@ export interface PoppyFrame extends WindowFrame {
   pipeline: GPURenderPipeline
 }
 
-// Two samples each way soften thin stems and petals: for every CSS pixel in
-// the example, and for every pixel of the screen in the row, which is seldom drawn.
-const shader = `${samplePrint}
-@fragment fn fragment(p:Point)->@location(0) vec4f {
-  var sum=vec3f(0.);
-  for(var i=0u;i<4u;i++){sum+=printed(sampled(p.uv,i).rgb);}
-  return vec4f(sum*.25,1.);
-}
-`
 const widest = 4096
 const backdrop = [.0075, .0052, .0085, 1]
 /** How far a young bud hangs below the top of its stem. */
@@ -63,7 +54,9 @@ export class PoppyMonitor {
 
   constructor(canvas: HTMLCanvasElement, private readonly shot: PoppyShot) {
     this.camera.coordinateSystem = WebGPUCoordinateSystem
-    this.display = new InstrumentDisplay(canvas, 'Poppies', shader)
+    // Two samples each way soften thin stems and petals: for every CSS pixel in
+    // the example, and for every pixel of the screen in the row, which is seldom drawn.
+    this.display = new InstrumentDisplay(canvas, 'Poppies', plainPrint)
   }
 
   paint(device: GPUDevice, frame: PoppyFrame, force: boolean) {

@@ -9,7 +9,7 @@ import { runInNewContext } from 'node:vm'
 import { compactShader } from '../build/shader-text.mjs'
 import { deviceForAudit, m } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
-import { everyModule } from './shader-modules.mjs'
+import { everyModule, instrumentDisplays } from './shader-modules.mjs'
 
 const device = { createShaderModule: (spec) => spec }
 
@@ -396,7 +396,9 @@ test('the browser compiler accepts every trimmed module', { skip: !process.env.C
       const { messages } = await real.createShaderModule(spec).getCompilationInfo()
       assert.deepEqual(messages.filter((x) => x.type === 'error').map((x) => `${spec.label}: ${x.message}`), [])
     }
-    console.log(modules.length, 'modules accepted')
+    const displays = await instrumentDisplays()
+    for (const display of displays) await real.createRenderPipelineAsync(display.descriptor(real, 'bgra8unorm'))
+    console.log(modules.length, 'modules and', displays.length, 'monitor pipelines accepted')
   } finally {
     real.destroy()
   }

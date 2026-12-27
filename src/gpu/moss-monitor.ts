@@ -3,7 +3,7 @@ import type { RockPose } from '../sim/placed-rocks'
 import { InstrumentDisplay } from './instrument-display'
 import { type MossCoat, mossUniforms } from './moss-coat'
 import { PlacedStones, standRocks } from './placed-rocks'
-import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from './window-stage'
+import { aloft, fastest, plainPrint, WindowStage, type WindowFrame } from './window-stage'
 
 /** What a window asks for with every picture of its mossy stone. */
 export interface MossShot {
@@ -30,13 +30,6 @@ export interface MossFrame extends WindowFrame {
   bank: GPUBindGroup
 }
 
-const shader = `${samplePrint}
-@fragment fn fragment(p:Point)->@location(0) vec4f {
-  var sum=vec3f(0.);
-  for(var i=0u;i<4u;i++){sum+=printed(sampled(p.uv,i).rgb);}
-  return vec4f(sum*.25,1.);
-}
-`
 /** Pixels along one side. The shoots cost the card far more than plain stone. */
 const largest = 960
 const backdrop = [.0052, .0062, .0045, 1]
@@ -73,7 +66,7 @@ export class MossMonitor {
 
   constructor(canvas: HTMLCanvasElement, private readonly shot: MossShot) {
     this.camera.coordinateSystem = WebGPUCoordinateSystem
-    this.display = new InstrumentDisplay(canvas, 'Moss and lichen', shader)
+    this.display = new InstrumentDisplay(canvas, 'Moss and lichen', plainPrint)
   }
 
   paint(device: GPUDevice, frame: MossFrame, force: boolean) {

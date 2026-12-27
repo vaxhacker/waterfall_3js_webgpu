@@ -7,6 +7,7 @@ import { palmForms } from './palm-kinds'
 import { dice, growPalm, growShrub, shrubLimit, type Palm, type Shrub } from './palm-sites'
 import { DEPTH } from './vertex-layouts'
 import { aloft, daylight, fastest, samplePrint, type WindowFrame, type WindowLight, type WindowShade, WindowStage } from './window-stage'
+import fragment from './monitors/palm.wgsl'
 
 /** What a window asks for with every picture of its example palms. */
 export interface PalmShot {
@@ -28,23 +29,7 @@ export interface PalmFrame extends WindowFrame {
 
 // Every fragment of a palm leaves the number of its material in alpha, 34 or
 // more, so the page can show through around the crowns.
-const shader = `${samplePrint}
-// Late sun: warm light, deep shade and full color, as in the pictures of the scenes.
-fn sunny(c:vec3f)->vec3f {
-  let warm=c*vec3f(1.04,1.,.84);
-  let light=max(dot(warm,vec3f(.2126,.7152,.0722)),1e-5);
-  return max(vec3f(0.),mix(vec3f(light),warm,1.28))*pow(light/.24,.38);
-}
-@fragment fn fragment(p:Point)->@location(0) vec4f {
-  var sum=vec4f(0.);
-  for(var i=0u;i<4u;i++){
-    let c=sampled(p.uv,i);
-    let cover=min(c.a/34.,1.);
-    sum+=vec4f(printed(sunny(c.rgb/max(cover,.001)))*cover,cover);
-  }
-  return sum*.25;
-}
-`
+const shader = samplePrint + fragment
 const widest = 4096
 /** Where the example palms stand: across the picture from -1 to 1, and how far
  * behind the first one in metres. Then which way they lean. */
@@ -82,7 +67,7 @@ export class PalmMonitor {
 
   constructor(canvas: HTMLCanvasElement, private readonly shot: PalmShot) {
     this.camera.coordinateSystem = this.sunCamera.coordinateSystem = WebGPUCoordinateSystem
-    this.display = new InstrumentDisplay(canvas, 'Palms', shader, true)
+    this.display = new InstrumentDisplay(canvas, 'Palms', shader, { transparent: true })
   }
 
   paint(device: GPUDevice, frame: PalmFrame, force: boolean) {

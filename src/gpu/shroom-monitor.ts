@@ -3,7 +3,7 @@ import { InstrumentDisplay } from './instrument-display'
 import { type ShroomGrid, shroomIndices } from './shroom-grid'
 import { hash } from './tree-roots'
 import { frameRoom } from './vertex-layouts'
-import { aloft, daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
+import { aloft, daylight, fastest, plainPrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
 
 export interface ShroomOrbit {
   /** Radians around and above the middle of the specimen. */
@@ -32,13 +32,6 @@ export interface ShroomFrame extends WindowFrame {
   spores: GPURenderPipeline
 }
 
-const shader = `${samplePrint}
-@fragment fn fragment(p:Point)->@location(0) vec4f {
-  var sum=vec3f(0.);
-  for(var i=0u;i<4u;i++){sum+=printed(sampled(p.uv,i).rgb);}
-  return vec4f(sum*.25,1.);
-}
-`
 /** Where common.wgsl keeps the numbers that the example sets for itself.
  * tests/shroomz.test.mjs compares them with the shader. */
 export const shroomNumbers = {
@@ -99,7 +92,7 @@ export class ShroomMonitor {
 
   constructor(canvas: HTMLCanvasElement, private readonly shot: ShroomShot) {
     this.camera.coordinateSystem = WebGPUCoordinateSystem
-    this.display = new InstrumentDisplay(canvas, 'Mushrooms', shader)
+    this.display = new InstrumentDisplay(canvas, 'Mushrooms', plainPrint)
   }
 
   paint(device: GPUDevice, frame: ShroomFrame, force: boolean) {
