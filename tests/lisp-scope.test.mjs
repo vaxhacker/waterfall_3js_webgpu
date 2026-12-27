@@ -150,18 +150,19 @@ test('scene and tour changes retire mounted and sleeping Lisp panels', () => {
       assert.equal(shown.kind, 'panel')
       return shown.state
     }
-    const check = (change) => {
+    const check = (change, text = 'Scene changed') => {
       const state = panel(), before = app.tunes
       change()
-      if (!watching) say('(tour)')
-      assert.deepEqual(app.answers.at(watching ? -1 : -2).lines, [{ text: 'Scene changed' }])
+      if (watching) app.update()
+      else say('(tour)')
+      assert.deepEqual(app.answers.at(watching ? -1 : -2).lines, [{ text, quiet: true }])
       app.click(state)
       assert.equal(app.tunes, before)
     }
     const state = panel()
     tune({ mist: 35 })
     assert.equal(app.answers.at(-1).lines[0].shown.state, state)
-    check(() => load(away))
+    check(() => load(away), 'Scene changed · 2 panels closed')
     check(() => shell.openTour(tour()))
     check(() => run(2.1))
     check(() => shell.stopTour())
@@ -169,6 +170,70 @@ test('scene and tour changes retire mounted and sleeping Lisp panels', () => {
     panel()
     say('(scene "lamp street")')
     assert.equal(app.answers.at(-2).lines[0].text, 'Scene changed')
+  }
+})
+
+test('a closed listener remembers leaving A even after returning to A', () => {
+  for (const watching of [true, false]) {
+    const app = launch(watching)
+    const { shell, say, fader, tune } = app
+    shell.openMix()
+    say('(column (flow) (button "Surge" (flow 17)))')
+    const index = app.answers.length - 1
+    const state = app.answers[index].lines[0].shown.state
+    fader(.1)
+    tune({ mist: 34 })
+    say('(tour)')
+    assert.equal(app.answers[index].lines[0].shown.state, state, 'same editing side')
+    fader(1)
+    fader(0)
+    say('(tour)')
+    assert.deepEqual(app.answers[index].lines, [{ text: 'Scene changed', quiet: true }])
+    const before = app.tunes
+    app.click(state)
+    assert.equal(app.tunes, before, 'an earlier visit to the same slot cannot write')
+    assert.equal(app.names, 'kept', 'panel lifetime is independent of scene bindings')
+    say('(column (flow))')
+    assert.equal(app.answers.at(-1).lines[0].shown.kind, 'panel')
+  }
+})
+
+test('Stop on the same scene folds only the panels, once for the whole group', () => {
+  for (const watching of [true, false]) {
+    const app = launch(watching)
+    const { shell, say, update } = app
+    shell.openTour(tour())
+    say('(defvar calm 4 :scope :scene)')
+    say('(defapp weather-desk (column (mist) (button "Surge" (flow 17))))')
+    const start = app.answers.length
+    say('(embed "Mixer")')
+    say('(flow)')
+    say('(embed "weather-desk")')
+    const state = app.answers.at(-1).lines[0].shown.state
+    const scene = shell.lispClock().scene
+    shell.stopTour()
+    update()
+    if (!watching) say('(tour)')
+    assert.equal(shell.lispClock().scene, scene, 'no scene load at Stop')
+    const [first, control, last] = app.answers.slice(start)
+    assert.equal(first.input, '(embed "Mixer")')
+    assert.deepEqual(first.lines, [])
+    assert.equal(control.lines[0].shown.kind, 'setting')
+    assert.deepEqual(last.lines, [{ text: 'Scene changed · 2 panels closed', quiet: true }])
+    const before = app.tunes
+    app.click(state)
+    assert.equal(app.tunes, before)
+    assert.equal(app.names, 'kept')
+    const length = app.answers.length
+    shell.openTour(tour())
+    app.run(4.1)
+    shell.stopTour()
+    update()
+    if (!watching) say('(tour)')
+    assert.equal(app.answers.length, length + Number(!watching), 'no entries for empty visits')
+    assert.equal(app.answers[start + 2], last)
+    say('(embed "weather-desk")')
+    assert.notEqual(app.answers.at(-1).lines[0].shown.state, state)
   }
 })
 

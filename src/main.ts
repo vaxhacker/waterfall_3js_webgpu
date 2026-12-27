@@ -657,12 +657,26 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private foreground: StudioId | InstrumentId = 'macros'
   private apps = new Set<InstrumentId>()
   private ruler: { tour: Tour; timing: ReturnType<typeof tourTiming> } | undefined
+  // The same A/B slot can return while an editor is closed. Remember each
+  // change of editing destination, even when no listener sees the other side.
+  private editVisit = 0
+  private editScene: object | undefined
+  private observeEditScene() {
+    const scene = sceneToken(this.sceneOwner)
+    if (scene !== this.editScene) {
+      this.editScene = scene
+      this.editVisit++
+    }
+    return scene
+  }
   private readonly lispClock: StudioHost['clock'] = () => {
     const player = this.tour, tour = player?.tour
     if (tour && this.ruler?.tour !== tour) this.ruler = { tour, timing: tourTiming(tour) }
     const item = player && this.ruler?.timing.intervals[player.position]
     const offset = item && player ? liveOffset(player, item) : 0
-    return { tour, scene: sceneToken(this.sceneOwner), owner: player ? this.inputScene : undefined, cue: player && !player.entering ? player.position : -1,
+    const scene = this.observeEditScene()
+    return { tour, scene, visit: this.editVisit, owner: player ? this.inputScene : undefined,
+      cue: player && !player.entering ? player.position : -1,
       time: item ? item.start + offset : 0 }
   }
   private readonly lispPlayback: StudioHost['playback'] = ({ action, tour, seconds }) => {
@@ -1363,6 +1377,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ;({ index: lab.index, settings: lab.settings } = frame)
       if (replace === 'active') lab.clear()
       else lab.prepareSwitch(lab.settings)
+      this.observeEditScene()
       return refreshMix()
     }
     const end = replace ? undefined : lab.holdsFader(frame)
@@ -1371,6 +1386,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       frame = mix.frame()
     }
     lab.fade(frame, replace)
+    this.observeEditScene()
     if (replace) lab.audio.clearTail((replace === 'active') === mix.reverse ? 'to' : 'from')
     lab.invalidate()
     // During a throw repaint only the mixer. The shell still refreshes its

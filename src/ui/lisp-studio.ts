@@ -103,6 +103,8 @@ export interface Clock {
   tour?: Tour | undefined
   /** The scene being edited, including after the tour stops. */
   scene?: object
+  /** Returning to a previously edited A/B slot starts a fresh visit. */
+  visit?: number
   owner?: object | undefined
   cue: number
   time: number
