@@ -14,6 +14,8 @@ export async function checkDitto(page) {
     }
     const name = 'DITT0 "Rain" & ∞ · test'
     const key = 'waterfallsim.ditto.v1.' + encodeURIComponent(name)
+    const draftKey = 'waterfallsim.ditto.conflict.v1.' + encodeURIComponent(name)
+    const priorDraft = sessionStorage.getItem(draftKey)
     const original = localStorage.getItem(key)
     const store = Storage.prototype.setItem
     const input = (editor) => editor.shadowRoot.querySelector('textarea')
@@ -24,6 +26,7 @@ export async function checkDitto(page) {
       await editor.updateComplete
     }
     try {
+      sessionStorage.removeItem(draftKey)
       const editor = open(name)
       const preview = open(name, true)
       await Promise.all([editor.updateComplete, preview.updateComplete])
@@ -58,13 +61,35 @@ export async function checkDitto(page) {
       await write(reopened, 'first tab')
       const conflict = localStorage.getItem(key) === 'second tab' && input(reopened).value === 'first tab'
         && reopened.shadowRoot.querySelector('.conflict pre')?.textContent === 'second tab'
-      reopened.shadowRoot.querySelector('.conflict button')?.click()
-      await reopened.updateComplete
-      const resolved = localStorage.getItem(key) === 'first tab' && !reopened.shadowRoot.querySelector('.conflict')
-      return { synced, fits, stored, cleared, restored, persisted, blank, quota, conflict, resolved }
+      reopened.remove()
+      const recovery = open(name)
+      await recovery.updateComplete
+      const recovered = input(recovery).value === 'first tab' && sessionStorage.getItem(draftKey) === 'first tab'
+        && recovery.shadowRoot.querySelector('.conflict pre')?.textContent === 'second tab'
+      const choose = () => recovery.shadowRoot.querySelector('.conflict button')?.click()
+      localStorage.setItem(key, 'yet another change')
+      choose()
+      await recovery.updateComplete
+      const checked = localStorage.getItem(key) === 'yet another change'
+        && recovery.shadowRoot.querySelector('.conflict pre')?.textContent === 'yet another change'
+      choose()
+      await recovery.updateComplete
+      const resolved = localStorage.getItem(key) === 'first tab' && !recovery.shadowRoot.querySelector('.conflict')
+        && sessionStorage.getItem(draftKey) === null
+      input(recovery).focus()
+      localStorage.setItem(key, 'remote revision')
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue: 'remote revision' }))
+      await Promise.all([recovery.updateComplete, preview.updateComplete])
+      const focused = input(recovery).value === 'first tab' && input(preview).value === 'remote revision'
+      recovery.shadowRoot.querySelector('.conflict button:last-of-type')?.click()
+      await recovery.updateComplete
+      const discarded = input(recovery).value === 'remote revision' && sessionStorage.getItem(draftKey) === null
+      return { synced, fits, stored, cleared, restored, persisted, blank, quota, conflict, recovered, checked, resolved, focused, discarded }
     } finally {
       Storage.prototype.setItem = store
       host.remove()
+      if (priorDraft === null) sessionStorage.removeItem(draftKey)
+      else sessionStorage.setItem(draftKey, priorDraft)
       if (original === null) localStorage.removeItem(key)
       else localStorage.setItem(key, original)
     }
