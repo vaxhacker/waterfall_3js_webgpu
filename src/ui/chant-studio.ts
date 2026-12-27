@@ -142,14 +142,13 @@ export class ChantStudio extends InstrumentPanel {
     if (this.drag || event.button !== 0 || !event.isPrimary) return
     const pad = event.currentTarget as HTMLElement
     pad.focus({ preventScroll: true })
-    this.gestures.capture(event, () => this.release())
+    this.gestures.capture(event, () => this.release(), this.cancel)
     this.drag = {
       id: event.pointerId, startY: event.clientY,
       mouth: new GestureAxis(this.own.audioChantMouth), register: new GestureAxis(this.own.audioChantRegister),
       rail: !!(event.target as Element).closest('.ruler'),
       transposed: false,
     }
-    window.addEventListener('blur', this.cancel)
     this.move(event)
   }
   private move(event: PointerEvent) {
@@ -170,7 +169,6 @@ export class ChantStudio extends InstrumentPanel {
       if (drag.transposed) this.manual.end('audioChantRegister')
     }
     this.drag = undefined
-    window.removeEventListener('blur', this.cancel)
     const pad = this.renderRoot.querySelector('.pad')
     if (drag && pad?.hasPointerCapture(drag.id)) pad.releasePointerCapture(drag.id)
   }
