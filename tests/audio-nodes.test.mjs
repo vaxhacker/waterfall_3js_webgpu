@@ -15,6 +15,7 @@ const { outputFiles } = await build({
       export { createSteelPan } from './src/sim/steel-pan'
       export { createTekher } from './src/sim/tekher'
       export { liveGrains } from './src/sim/live-grains'
+      export { insertPath } from './src/sim/insert-path'
       export { createInsert } from './src/sim/insert'
       export { analogKeys } from './src/sim/analog-design'
       export { FallsAudio } from './src/sim/sound'
@@ -140,6 +141,15 @@ function stage() {
     { get: (target, key) => target[key] ?? (String(key).startsWith('create') ? node : undefined), has: (target, key) => key in target })
   return { ctx, node, fades, starts, stops, sources }
 }
+
+test('an unknown rack effect cannot silently become a Converter', t => {
+  browser(t, [])
+  const { ctx, node } = stage()
+  const source = Object.assign(node(), { context: ctx })
+  assert.throws(() => m.insertPath('Master', ['Unknown'], source, node()), /Unhandled rack effect Unknown/)
+  const path = m.insertPath('Master', ['Converter'], source, node())
+  path.close()
+})
 
 test('instruments stop after their fade, also where the fade has to wait', async t => {
   for (const names of [['cancelAndHoldAtTime'], []]) {

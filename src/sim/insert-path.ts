@@ -156,7 +156,12 @@ export function insertPath(
       door = gateInsert(next)
       connect(end, door.input)
     } else if (name === 'Glue') compressor = glueInsert(end, next, readKey)
-    else sampler = masterConverter(end, next)
+    else if (name === 'Converter') sampler = masterConverter(end, next)
+    else if (name === 'EQ') throw new Error('EQ has no signal path')
+    else {
+      const missing: never = name
+      throw new Error(`Unhandled rack effect ${missing}`)
+    }
     end = next
     taps[name] = end
   }

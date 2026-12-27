@@ -86,7 +86,7 @@ Rules the code relies on:
 
 ## An effect
 
-An effect that goes on every strip is the most expensive thing to add: about 40 places in 13 files. Search for `blkhole`, in any case, to find them all. Two are quiet. [insert-path.ts](../../src/sim/insert-path.ts) treats an effect it does not know as the Converter, and `crossesFader` in [sound-morph.ts](../../src/sim/sound-morph.ts) decides which side of the crossfader it is on. Each dial is multiplied by 31 tracks.
+An effect that goes on every strip is the most expensive thing to add: about 40 places in 13 files. Search for `blkhole`, in any case, to find them all. Handle each effect explicitly in [insert-path.ts](../../src/sim/insert-path.ts). TypeScript checks that the builder covers every rack effect. Check the routing separately. The function `crossesFader` in [sound-morph.ts](../../src/sim/sound-morph.ts) decides which side of the crossfader it is on. Each dial is multiplied by 31 tracks.
 
 The sound part has a short way. Write a kernel with `process`, `update` and `meter`, and give it to [strip-worklet.ts](../../src/sim/strip-worklet.ts), as [fumarole.ts](../../src/sim/fumarole.ts) does. It loads the worklet when the effect is first heard, lets the dry sound pass until then and closes it again. Add the name to `laterEffects` in [later-settings.ts](../../src/sim/later-settings.ts), or every saved scene grows. For an effect that keeps time, [score-beat.ts](../../src/sim/score-beat.ts) knows where the bar is.
 
