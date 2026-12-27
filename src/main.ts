@@ -75,6 +75,8 @@ import { SettingGlides, type GlideEdit, type Glides } from './ui/setting-glides'
 import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
+import { controllerFrame } from './achievements/controller'
+import { padSource } from './controls/input-names'
 import { AchievementWatch } from './achievements/watch'
 import './ui/objects'
 import { holdAction } from './ui/hold-action'
@@ -642,6 +644,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     if (pads) devices.poll(pads)
     const detail = devices.advance(dt, this.editable, lab.keys)
+    controllerFrame(this.achievements.progress, devices, lab.keys, detail)
     this.syncControls()
     if (detail) this.change(new CustomEvent('tune', { detail }))
   }
@@ -3671,7 +3674,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       .heading=${id === 'mixer' ? 'Channel mixer' : appDirectory[id].title} .subtitle=${subtitle}
       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
-      @bindings-change=${() => this.requestUpdate()}
+      @bindings-change=${({ detail }: CustomEvent<string | null>) => {
+        if (detail && padSource(detail)) this.achievements.progress.reach('padBind', 1)
+        this.requestUpdate()
+      }}
       @hearth-action=${this.hearthAction}
       @open-mixer=${this.openMixer}
       @open-color=${this.openColor}
