@@ -5,6 +5,7 @@ import { toolPointer } from './ui/tool-pointer'
 import { waitPointer } from './ui/wait-pointer'
 import { ClickMapping } from './ui/click-mapping'
 import { focusWindow } from './ui/events'
+import { report } from './analytics'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { forgetArrivals, levelsTaken } from './sim/arrival'
@@ -2160,6 +2161,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (this.tour && !this.broadcast.active) this.keepScene()
       if (!revealed && this.lab.ready) {
         revealed = performance.now()
+        report('ready', revealed)
         // Phones and tablets keep the opening's memory for the first picture.
         if (handheldScreen()) prepareBehindOpening()
         const shown = launch?.reveal(!this.lab.pacer.software)
@@ -2186,22 +2188,31 @@ export class CascadeLab extends LitElement implements HistoryShell {
         launch.label = label
       }
     }
-    this.lab.onPlay = (play, live, stone) => this.achievements.played(play, live, stone)
-    this.lab.onPicture = (live) => this.achievements.pictured(live)
+    this.lab.onPlay = (play, live, stone) => {
+      report('play')
+      this.achievements.played(play, live, stone)
+    }
+    this.lab.onPicture = (live) => {
+      report('picture')
+      this.achievements.pictured(live)
+    }
     this.lab.needsLiveReadout = () => this.math
     this.lab.onNotice = (message, problem) => this.hint(message, problem === undefined ? 'Information' : 'Warning', problem)
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
     this.lab.onRecovery = attempt => {
+      report(attempt ? 'gpu_restart' : 'gpu_restored', performance.now())
       this.broadcast.sceneRecovering(attempt > 0)
       this.requestUpdate()
     }
     this.lab.onError = (message, cause) => {
+      report(revealed ? 'fatal' : navigator.gpu ? 'startup_failed' : 'no_webgpu', performance.now())
       this.events.failed(message, cause)
       console.error(message)
       this.broadcast.sceneLost()
       this.error = message
       this.stopLoupe()
       if (launch) {
+        launch.unavailable = !revealed && cause instanceof Error && cause.name === 'WebGPUUnavailable'
         launch.failure = message
         // A page that never drew has nothing to keep but the scene it was given.
         if (revealed || resumed) {
@@ -3147,7 +3158,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       else await audio.toggle()
       this.broadcast.mixChanged()
       this.lab.holdVolume()
-      if (audio.enabled) this.achievements.did('sound')
+      if (audio.enabled) {
+        report('sound')
+        this.achievements.did('sound')
+      }
       if (!this.lab.audio.enabled && this.lab.chain.mode === 'Mix') this.lab.chain.disconnect()
       this.requestUpdate()
     } catch (error) {

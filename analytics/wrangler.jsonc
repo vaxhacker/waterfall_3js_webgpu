@@ -1,0 +1,11 @@
+{
+  "name": "waterfall-analytics-test",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "TEST_ORIGIN": "http://127.0.0.1:8789", "RUN": "local" },
+  "analytics_engine_datasets": [
+    { "binding": "EVENTS", "dataset": "waterfall_analytics_test" }
+  ]
+}

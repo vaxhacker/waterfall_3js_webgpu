@@ -1,7 +1,9 @@
 import { LitElement, html, nothing } from 'lit'
+import { appleMobile } from '../gpu/mobile-start'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import './progress'
+import './analytics-choice'
 import './waterfall-spinner'
 import launch from './styles/launch.css'
 
@@ -18,6 +20,7 @@ export class LaunchStatus extends LitElement {
     step: { type: Number },
   }
   declare failure?: string
+  unavailable = false
   declare label: string
   declare step: number
   declare private phase: 'loading' | 'ready' | 'hidden'
@@ -49,11 +52,32 @@ export class LaunchStatus extends LitElement {
 
   protected override updated() {
     this.toggleAttribute('failure', !!this.failure)
+    this.toggleAttribute('webgpu-unavailable', !!this.failure && this.unavailable)
     this.hidden = this.phase === 'hidden' && !this.failure
+  }
+
+  private unavailableScreen() {
+    let advice = 'WebGPU couldn’t find a graphics device. Close other tabs that use 3D graphics and try again.'
+    if (!window.isSecureContext)
+      advice = 'WebGPU requires a secure connection. Open WaterfallSim over HTTPS or on localhost.'
+    else if (!navigator.gpu)
+      advice = appleMobile()
+        ? 'WebGPU is unavailable here. Try opening WaterfallSim in Safari on iOS or iPadOS 26 or later.'
+        : 'WebGPU is unavailable in this browser. Try updating your browser or turning on hardware acceleration.'
+    return html`<slot></slot>
+      <section class="unavailable">
+        <div role="alert">
+          <h2>Sorry, the falls can’t start.</h2>
+          <p>${advice}</p>
+        </div>
+        <button @click=${() => this.retry()}>${icon('undo', 17)} Try again</button>
+        ${window.waterfallAnalytics ? html`<analytics-choice></analytics-choice>` : nothing}
+      </section>`
   }
 
   protected override render() {
     if (this.phase === 'hidden' && !this.failure) return nothing
+    if (this.failure && this.unavailable) return this.unavailableScreen()
     const completed = this.phase === 'ready' ? 6 : this.step - 1
     return html`
       ${this.failure ? nothing : html`<waterfall-spinner aria-hidden="true"></waterfall-spinner>`}
@@ -63,6 +87,7 @@ export class LaunchStatus extends LitElement {
             <strong>${icon('droplet', 18)}${this.phase === 'loading' ? `${this.step}/6 · ${this.label}` : 'Graphics stopped'}</strong>
             <p>${this.failure.replace(/^Error: /, '')}</p>
             <button @click=${() => this.retry()}>Try again</button>
+            ${window.waterfallAnalytics ? html`<analytics-choice style="grid-column: 1 / -1"></analytics-choice>` : nothing}
           </div>`
         : html`<div class="progress">
             <div role="status" aria-atomic="true">

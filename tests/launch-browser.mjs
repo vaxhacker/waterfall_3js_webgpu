@@ -86,6 +86,7 @@ export async function checkLaunch(browser) {
     await page.evaluate(() => window.noAdapter())
     await retry.waitFor()
     assert.match(await cover.getByRole('alert').innerText(), /WebGPU is unavailable/)
+    assert.equal(await cover.locator('.lost-drop').isVisible(), false, 'A failure after startup keeps the recovery screen')
     for (const [width, height] of [[390, 844], [320, 480], [640, 320], [384, 216]]) {
       await page.setViewportSize({ width, height })
       await retry.click({ trial: true })
@@ -248,8 +249,9 @@ async function checkPhoneFailure(browser, origin) {
     for (const retry of [false, true]) {
       const alert = status.getByRole('alert')
       await alert.waitFor()
-      assert.match(await alert.innerText(), /2\/6 · Starting graphics/i)
-      assert.match(await alert.innerText(), /WebGPU did not provide a graphics device/i)
+      assert.match(await alert.innerText(), /Sorry, the falls can’t start/)
+      assert.match(await alert.innerText(), /WebGPU couldn’t find a graphics device/)
+      assert.ok(await status.locator('.lost-drop').isVisible())
       const state = await app.evaluate(({ lab }) => ({
         calls: window.requests, lite: lab.liteStart, edge: lab.budget.limits.edge,
         stored: localStorage.getItem('cascade.device.v1'),
