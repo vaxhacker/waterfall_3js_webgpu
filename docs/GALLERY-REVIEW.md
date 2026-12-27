@@ -16,6 +16,25 @@ npm run play -- --test --background --quality --small --scenes=0,363,369
 
 The test arguments use **zero-based** indices. Subtract one from the number in [the catalog](CATALOG.md). Scripts also write the scene title. Use that title to identify scenes across releases.
 
+## Check for stationary bands
+
+A single frame can hide a stripe that hangs in the same place for the whole drop. After changing falling water or lake contact, use a short sequence. These examples need the native binding described below.
+
+```sh
+node tests/gallery-native.mjs --fall-motion --indices=0 --width=768 --tag=opening-day
+node tests/gallery-native.mjs --fall-motion --indices=0 --width=384 --height=832 --tag=opening-phone
+```
+
+Each run fixes the camera, disables film grain and lets five frames settle. It samples 36 frames at 30 fps unless you set `--frames`. Open the first, middle and last images together, for example `.cache/review-opening-day/000-first.png`, `000-middle.png` and `000.png`. Repeat with a new tag after the change. Match the title, settings, device, renderer, resolution, camera and frame count on both sides. Check the scene name if the catalog changed.
+
+The default box covers the middle of Hidden Sanctuary. Choose a different area with `--box=left,top,right,bottom` in fractions of the image. For a lake seam put the box across the point of contact. Keep banks and the sky out of the box.
+
+Read `picture.bands` in the adjacent JSON file. The numbers use brightness from 0 to 255.
+
+- `columnRms` measures persistent vertical stripes. `rowRms` measures horizontal bands. They measure local contrast after averaging the sequence, so a passing clump has less influence than a fixed line.
+- Check `motion` (mean absolute brightness change per frame) and `mean` alongside the pictures. Hiding the stream or blurring the whole image also lowers the contrast scores.
+- `sequence` covers every RGBA byte, including outside the box. An identical digest means the full sequences matched. Use it as a control on the same device. A difference alone does not establish a regression.
+
 ## A complete pass
 
 The native test uses the project’s existing esbuild installation. List mode needs no graphics device. This example checks that the eight variation pads can be applied to all starting settings.
