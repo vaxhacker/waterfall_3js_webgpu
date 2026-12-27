@@ -20,7 +20,6 @@ import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
 import { pondActive } from '../sim/pond'
 import { fallsLook } from '../sim/real-falls'
 import { redwoodsGrow } from '../sim/redwoods'
-import { reliefMask } from '../sim/reliefs'
 import { canStrikeRock, noStrikes, strikesRock } from '../sim/rock-contact'
 import { RockImpact } from '../sim/rock-impact'
 import { seatKey, seatRocks } from '../sim/rock-seat'
@@ -68,7 +67,6 @@ import { LightGrid, WaterHistory } from './light-grid'
 import { LipStones } from './lip-rapids'
 import { LocalReflection } from './local-reflection'
 import { Looks, type ShowLook } from './looks'
-import { streamedMaps } from './materials'
 import { MistVolume, mistActive } from './mist'
 import { coatPlants, MossCoat, strandsGrow } from './moss-coat'
 import type { MossFrame, MossMonitor } from './moss-monitor'
@@ -110,6 +108,7 @@ import {
   textureViews,
 } from './scene-bindings'
 import { coverageShape, type HintOptions, landPasses, warmScene } from './scene-hints'
+import { SceneMaps } from './scene-maps'
 import { SceneObjects } from './scene-objects'
 import { prepareScenery } from './scenery-draw'
 import { ShadowPass } from './shadows'
@@ -117,7 +116,7 @@ import type { ShroomMonitor } from './shroom-monitor'
 import type { SkyMonitor } from './sky-monitor'
 import { drawSolids, packBodies } from './solid-instances'
 import { WaveGrid } from './solver'
-import { encodeSky, GalaxyArrival } from './static-sky'
+import { encodeSky } from './static-sky'
 import { SpherePass } from './suspended'
 import type { TankMonitor } from './tank-monitor'
 import { TerrainBuffers } from './terrain-buffers'
@@ -197,7 +196,7 @@ export class Renderer {
   private readonly bodies: GPUBuffer
   private shadow: GPUTexture
   private readonly shadows: ShadowPass
-  private readonly noise: GPUTexture
+  private readonly materials: SceneMaps
   private readonly uniforms: CameraBuffers
   /** What water, objects and the camera meet: the land and any placed rock. */
   terrain: Terrain
@@ -365,7 +364,7 @@ export class Renderer {
         }),
       )
       this.shadow = pending.add(shadowMap(device, shadowSide(settings, miniature)))
-      this.noise = assets.noise
+      this.materials = new SceneMaps(maps, assets, this.view)
       const linear = device.createSampler({
         magFilter: 'linear',
         minFilter: 'linear',
@@ -389,7 +388,7 @@ export class Renderer {
         )
       this.uniforms = [cameraBuffer('Scene camera'), cameraBuffer('Reflection camera')]
       this.shared = [
-        this.noise.createView(),
+        this.view(assets.noise),
         linear,
         this.view(this.shadow),
         compare,
@@ -458,7 +457,7 @@ export class Renderer {
   /** With `blends`, another scene plays on meanwhile. These are the pictures of a
    * blend between the two. The compilations then begin one after another. */
   prefetch(s: Settings, compile: boolean | 'cut' = true, blends?: readonly Settings[]) {
-    streamedMaps(this.maps)?.request(s)
+    this.materials.prefetch(s)
     if (!compile) return
     return this.p.gather(() => {
       // A cut resets Looks before its first frame. It never interpolates from
@@ -692,7 +691,6 @@ export class Renderer {
   gradePreview: GradePreview | undefined
   private colorScope?: ColorScope
   private sampledGrade: number | undefined
-  private readonly galaxyArrival = new GalaxyArrival()
   private readonly capturedSky = { revision: 0, azimuth: 0, elevation: 0, rotation: 0, heading: 0 }
   paintSky(screen: SkyMonitor, camera: CameraRig, force = false) {
     if (!this.images || this.bindings?.rt !== this.images || !this.capturedSky.revision) return
@@ -1478,31 +1476,11 @@ export class Renderer {
       vents(sim.ventData, s, sim.time, this.terrain, 0, undefined, sim.boils.apart(s, sim.time).vents)
     const geometry = this.miniature ? originalScale : this.assets.geometryScale
     const cinema = geometry.cinematic
-    const stream = streamedMaps(this.maps)
-    const surface = cinema && s.rockScan > 0 ? stream?.surfaceView : undefined
-    stream?.request(s)
-    const atlas = stream?.view ?? this.view(this.maps)
-    const galaxy = stream?.galaxyView ?? this.view(this.noise)
-    const fallback = stream
-      ? this.galaxyArrival.fallback(
-          s.backdrop,
-          !!stream.galaxyView,
-          !sim.paused && !film && !this.miniature,
-          performance.now(),
-        )
-      : 0
-    const fans = s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans' ? stream?.hempView : undefined
-    const mineral = stream?.mineralView(s.bed)
-    this.assets.bindBanks(
-      stream?.reliefView ?? atlas,
-      surface ?? this.view(this.noise),
-      stream?.hempView,
-      mineral ?? atlas,
-    )
-    // Invalidate paused reflection probes when the stone maps arrive.
-    // Keep this extra bit out of the 24-bit floating-point atlas uniform.
-    const probeMaps = mineral ? (stream?.mask ?? 0) | (1 << 24) : stream?.mask
-    const reliefLayers = reliefMask(s) & (stream?.reliefReady ?? 0)
+    const maps = this.materials.sample(s, {
+      cinematic: !!cinema,
+      live: !sim.paused && !film && !this.miniature,
+    })
+    const { atlas, galaxy, mask, fallback, fans, reliefLayers } = maps
     const airy = s.freeze < 100 && (flowing || sim.transit.lingering)
     // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
     const fog = steam && airy
@@ -1535,7 +1513,7 @@ export class Renderer {
         history: this.history,
         spray: this.mist?.sunlight,
         shadow: this.shadow,
-        bankLight: this.bankLight.texture ?? this.noise,
+        bankLight: this.bankLight.texture ?? this.assets.noise,
         contact: this.contact,
         sunMap: this.sunMap,
       },
@@ -1636,7 +1614,7 @@ export class Renderer {
         sim.spheres.dripPhase,
         sim.bodies,
         dt,
-        probeMaps,
+        maps.probeMask,
         probeBatch,
       ) ?? noSphereCasts
     const mirrorSheet = localSheet(s, this.miniature, flowing)
@@ -1646,7 +1624,7 @@ export class Renderer {
     this.curtainProbe = LocalReflection.resize(device, this.curtainProbe, probeSide)
     const local =
       spheres?.capture ??
-      this.curtainProbe?.prepare(s, sim.riverTravel, sim.time, probeMaps ?? 0, probeBatch, true)
+      this.curtainProbe?.prepare(s, sim.riverTravel, sim.time, maps.probeMask ?? 0, probeBatch, true)
     const origin = mirrorSheet || survey ? local?.position : undefined
     const cube = local && origin ? local.view : this.assets.fallbackCube
     const traced = rays > 0 && traceCurtain(s, this.miniature)
@@ -1703,7 +1681,7 @@ export class Renderer {
         trees,
       })
       writeMaterials(frame, scene, {
-        mask: stream?.mask ?? 0xffffff,
+        mask,
         mix: mix?.shape,
         effect,
         fallback,
@@ -1758,7 +1736,7 @@ export class Renderer {
         land: this.land,
         spacing: this.terrain.spacing,
         geometry,
-        surfaceMean: surface && stream ? stream.surfaceMean : 0,
+        surfaceMean: maps.surfaceMean,
         boil,
         lipStones,
         diffusivity: capillarity.diffusivity,
@@ -1781,7 +1759,7 @@ export class Renderer {
         fog,
         focused,
         rayScale: this.rayScale,
-        surface: !!surface,
+        surface: maps.surface,
         columns,
         mirrorHeight: rt.mirror.height,
         light: photoreal && s.model === 'Physical' ? (cinema?.light ?? 0) : 0,
@@ -1856,7 +1834,7 @@ export class Renderer {
         grain,
         shaded,
         ...ground,
-        detailed: stream?.detailed,
+        detailed: maps.detailed,
         displacement: cinema?.displacement,
         reliefLayers,
         cityService,
@@ -1886,7 +1864,6 @@ export class Renderer {
     // A new batch, shutter motion, wave step or streamed layer starts over.
     const frozen = !motion && !steps ? film?.offset.batch : undefined
     const previousLight = bindings.frozen
-    const mask = stream?.mask ?? 0xffffff
     const sameLight =
       !!frozen &&
       !opening &&

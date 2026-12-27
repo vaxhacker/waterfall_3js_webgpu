@@ -1,0 +1,63 @@
+import { reliefMask } from '../sim/reliefs'
+import type { Settings } from '../sim/settings'
+import { streamedMaps } from './materials'
+import type { RenderAssets } from './render-assets'
+import type { BindingContext } from './scene-bindings'
+import { GalaxyArrival } from './static-sky'
+
+interface MapOptions {
+  cinematic: boolean
+  live: boolean
+}
+
+/** A material stream is shared across views. Each camera keeps its own
+ * transition into a newly arrived sky. Sample once before binding a frame
+ * so the light, probes and uniforms all see the same set of layers. */
+export class SceneMaps {
+  private readonly arrival = new GalaxyArrival()
+
+  constructor(
+    private readonly maps: GPUTexture,
+    private readonly assets: RenderAssets,
+    private readonly view: BindingContext['view'],
+  ) {}
+
+  prefetch(s: Settings) {
+    streamedMaps(this.maps)?.request(s)
+  }
+
+  sample(s: Settings, options: MapOptions) {
+    const stream = streamedMaps(this.maps)
+    const surface = options.cinematic && s.rockScan > 0 ? stream?.surfaceView : undefined
+    stream?.request(s)
+    const atlas = stream?.view ?? this.view(this.maps)
+    const galaxy = stream?.galaxyView ?? this.view(this.assets.noise)
+    const fallback = stream
+      ? this.arrival.fallback(s.backdrop, !!stream.galaxyView, options.live, performance.now())
+      : 0
+    const fans = s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans' ? stream?.hempView : undefined
+    const mineral = stream?.mineralView(s.bed)
+    this.assets.bindBanks(
+      stream?.reliefView ?? atlas,
+      surface ?? this.view(this.assets.noise),
+      stream?.hempView,
+      mineral ?? atlas,
+    )
+
+    // Mineral arrival invalidates paused probes. Its extra bit cannot go
+    // into the 24-bit layer mask that the shader reads as a float.
+    const layers = stream?.mask
+    return {
+      atlas,
+      galaxy,
+      fallback,
+      fans,
+      mask: layers ?? 0xffffff,
+      probeMask: mineral ? (layers ?? 0) | (1 << 24) : layers,
+      reliefLayers: reliefMask(s) & (stream?.reliefReady ?? 0),
+      detailed: stream?.detailed,
+      surface: !!surface,
+      surfaceMean: surface && stream ? stream.surfaceMean : 0,
+    }
+  }
+}
