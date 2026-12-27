@@ -141,15 +141,21 @@ export async function checkInputWindow(app, page, curveOnly = false) {
     return
   }
   assert.equal(await sensor.getAttribute('front'),null)
-  await app.evaluate(el => {
-    // This fixture has no render loop. Advance one real sensor interval.
+  const live = await app.evaluate(el => {
+    // Let the production detector take over from the source preview.
+    // The toolbar fixture has no frame loop.
     const {chain,sim} = el.lab
     chain.syncWater(sim,el.editable)
-    sim.advance(.08,el.editable)
+    for (let i=0; i<5; i++) sim.advance(.08,el.editable)
+    el.requestUpdate()
+    return el.lab.glance.spray
   })
-  await local.locator('.readout').filter({hasText:/Reading [0-9]+%/}).waitFor()
+  assert.ok(live > original.spray, 'Wind raises Spray without changing its saved value')
+  const readout = local.locator('.readout')
+  await readout.filter({hasText:'Base ' + original.spray + '% → Live ' + live + '%'}).waitFor()
+  assert.match(await readout.innerText(), /Reading [1-9]\d*%/)
   await page.mouse.move(1,1)
-  await page.screenshot({path:'.cache/sc-at-dial.png'})
+  await app.locator('studio-window#explorer').screenshot({path:'.cache/sc-at-dial.png', animations:'disabled'})
   await explorer.locator('.amount:visible').screenshot({path:'.cache/sc-spray.png'})
   await page.keyboard.press('Escape')
   await button(sensor,'Fluid › Splash patterns · Spray').press('Enter')
@@ -301,4 +307,56 @@ export async function checkClickMapping(app, page) {
   assert.equal((await read()).base,initial.base)
   assert.equal(await texture.getAttribute('front'),'')
   console.log('Cross-app Synesthesia mapping, local amount, shared envelope and LFO preservation passed')
+}
+
+// The mixer can edit the bank behind the picture. A sidechain always
+// belongs to the scene driving Sens0R, even on a pinned strip.
+export async function checkMixerMapping(app) {
+  await app.evaluate(el => {
+    const { lab } = el
+    el.canvas = lab.canvas = el.shadowRoot.querySelector('canvas')
+    lab.ready = true
+    el.openMix(1)
+    el.requestUpdate()
+    return el.updateComplete
+  })
+  const apps = launcher(app)
+  await apps.choose('mixer')
+  const desk = app.locator('#mixer sound-mixer')
+  const selectBank = async side => {
+    await desk.locator('.banks button').getByText(side, {exact:true}).click()
+    await desk.locator('.banks button[aria-pressed=true]').getByText(side, {exact:true}).waitFor()
+  }
+  const fader = desk.locator('.console input[data-setting="audioMixFallsDry"]')
+  const sc = desk.locator('header .routing button[data-bit="16"]')
+  const settings = () => desk.evaluate(el => ['A','B'].map(side => {
+    const s = el.mix.slot(side).settings
+    return { value:s.audioMixFallsDry, mask:s.routes.audioMixFallsDry ?? 0, source:s.chainLanes.audioMixFallsDry }
+  }))
+  await desk.getByLabel('Mixer sources',{exact:true}).selectOption({label:'All'})
+  await selectBank('B')
+  const before = await settings()
+  await fader.focus()
+  await sc.click()
+  assert.equal(await sc.getAttribute('aria-expanded'), 'false')
+  assert.equal(await app.locator('#sensor').count(),0)
+  await apps.choose('sensor')
+  const sensor = app.locator('#sensor sensor-studio')
+  await sensor.getByRole('tab', {name:'Signals'}).click()
+  await sensor.getByRole('button', {name:'Wind',exact:true}).click()
+  await sensor.getByRole('button', {name:'Map Wind level',exact:true}).click()
+  await apps.choose('mixer')
+  await fader.press('Enter')
+  const banner = app.locator('.sc-mapping')
+  await banner.getByText(/Choose a dial on the active scene/).waitFor()
+  assert.deepEqual(await settings(),before)
+  await selectBank('A')
+  await fader.press('Enter')
+  await app.locator('.sc-inspect').waitFor()
+  assert.deepEqual(await settings(), [{...before[0],mask:before[0].mask | 16,source:8},before[1]])
+  await banner.getByRole('button',{name:'Done'}).click()
+  await fader.focus()
+  await sc.click()
+  await desk.locator('header sidechain-fields').getByText('Wind level',{exact:true}).waitFor()
+  console.log('SC and Map guard the other mixer bank and keep the selection for the active scene')
 }

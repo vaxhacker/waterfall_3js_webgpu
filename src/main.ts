@@ -3058,7 +3058,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly clickMapping = new ClickMapping(this, () => this.sceneOwner, () => this.editable,
     patch => this.change(new CustomEvent('tune',{detail:patch})), () => this.lab.chain.mode,
     () => this.achievements.did('map-dial'))
-  private routeAmount = (event: CustomEvent<MappingEdit>, bank?: SceneSlot) => {
+  private routeAmount = (event: CustomEvent<MappingEdit>) => {
+    const bank = this.mixerBank(event)
     const detail = editRoute(bank?.settings ?? this.editable, event.detail)
     if (bank) return this.tuneMixer(bank, detail)
     this.change(new CustomEvent('tune', { detail }))
@@ -3845,7 +3846,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         else tune(e)
       } : tune}
       @map-lfo=${(e: CustomEvent<{ key: Parameter; bit: number }>) => this.mapLFO(e, this.mixerBank(e))}
-      @route-amount=${(e: CustomEvent<MappingEdit>) => this.routeAmount(e, this.mixerBank(e))}>
+      @route-amount=${this.routeAmount}>
       ${id === 'color' ? html`<kolors-mark slot="wordmark"></kolors-mark>` : nothing}
       ${content}
     </studio-window>`

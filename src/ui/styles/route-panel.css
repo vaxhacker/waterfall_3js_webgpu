@@ -69,6 +69,9 @@ button.route-key:not(.toggle,.pin) {
   text-transform: uppercase;
   cursor: pointer;
 }
+/* Swap the ink and key surface together. During a crossfade the old
+   and new choices both pass through gray-on-gray. */
+.choices button.route-key[aria-pressed] { transition: none; }
 button.route-key.primary:not(.toggle,.pin) {
   background: linear-gradient(#ffcc73, #f3a746);
   color: #201d17;
