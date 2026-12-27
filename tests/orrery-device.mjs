@@ -263,6 +263,22 @@ async function checkMovers(page) {
   // A macro that is mapped itself swings the Sun as well.
   await o.set({ macroMap: [{ label: 'Dawn', targets: [{ key: 'sun', low: -40, high: 60, home: set[0], at: .5, curve: 1 }] }], routes: { macro1: 1 } })
   await swings('Dawn|Stop')
+  // Stop releases this arm while the macro keeps moving the other arm.
+  const source = 'octopusInput', feed = { key: source, low: 0, high: 100, home: 50, at: 50, curve: 1 }
+  const sun = { ...feed, key: 'sun', low: -80, high: 80, home: set[0] }
+  const mist = { ...feed, key: 'mist', home: await o.read('mist') }
+  await o.set({ macroMap: [{ label: 'Dawn', targets: [feed] }], octopus: { source, targets: [sun, mist] } })
+  await o.host.evaluate(el => el.swing())
+  const linked = await o.settings()
+  assert.equal((await o.mover('azimuth')).at(-1), 'Octopus|Stop')
+  await o.writes()
+  await o.stopper('azimuth').click()
+  assert.deepEqual(await o.writes(), [{ octopus: { source, targets: [mist] } }])
+  assert.deepEqual(await o.mover('azimuth'), [])
+  assert.equal(await o.foot(), 'Octopus let go of Azimuth. Undo')
+  await o.button('Undo').click()
+  assert.equal(await o.settings(), linked)
+  assert.equal((await o.mover('azimuth')).at(-1), 'Octopus|Stop')
   // A drifting planet carries its number along, and stays where it is stopped.
   const d = await mount(page, { scene: 'Lunar Falls', running: true, patch: { orbitSpeed: .4 } })
   await d.pick('planet')
