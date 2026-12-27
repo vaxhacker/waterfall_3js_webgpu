@@ -2,6 +2,25 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.18.0 · Move eight settings with one Octopus dial
+
+- Open Apps → Rhythm → Octopus. Add Mist density and Crosswind, select ring 2 and press Reverse. Turn Octopus input to thicken the mist as the wind eases.
+- Choose Change input → Flow rate to let the river move those settings. Close Octopus and change the flow in another window. The links stay with the scene. In Explorer, look under Moved by to follow or remove an arm.
+- Grab a moving control to take it over while its neighbors keep playing. When you switch between A and B, edits stay with the scene you touched, even when both decks have the same name.
+- Give a custom tour an opening title. Turn on Lead-in beside its name in Tour Editor. Choose a look in Style, then rename the tour to change the words.
+- Open KEYBINDINGZZZZZ while you fly in PATHFINDER. You can see the pilot controls move as you use the sticks and triggers. The flight leaves the scene controls alone.
+- Cancel an A/B preview and your running fades keep moving. If a tour ends while you hold a slider, it stays under your hand.
+- Star a goal in Achievements to keep it on a sticky note while you play. Click its title to reopen the card. Hide the note without losing the list, or undo Unstar All. Your unlocks stay with you.
+- Resize WF2080, Scripture or Didgeridoo to keep more of the water in view. Their labels and controls fit narrow windows more closely.
+- In a scene with a rhythm playing, open Apps → Sound → BEAT DEVIL. Choose Sun to dip another strip on each hit, Mars for two dips or Salt to turn it off.
+- The TOASTER button is back on the A/B fader. In Tour Editor, choose TOASTER on the outgoing cue, try Moves → Page peel and drag the playhead through the exit. Undo restores the previous transition.
+- When a strip seems silent, check the mixer route in its instrument window. You can see whether a mute, a solo or the return path is responsible.
+- Move a delay past another effect while it plays. Compatible repeats carry across the move. When Dotted trades places with a wet Reverb, the old sound plays until the new echo is ready. You can also switch briefly to dry and back without cutting off the next repeat.
+- After a playback stall, drums, plucks and chords can pick up notes that are still due. PUREMOODS keeps Carrier within range and gives the City pad more room for distinct voices.
+- Try the Headphone pair in Field recorder. A little of a sound on one side reaches the other ear slightly later. A centered source stays centered.
+- Master leaves more room for loud peaks between samples. Quiet signals pass through unchanged. Loud attacks soften sooner, even with Limiter bypassed. Extreme peaks can still exceed full scale between samples.
+- Add an instrument over a loud mix and it can start up to 3 dB quieter if its sound has no measured level. This leaves more room for the first attack. Saved scenes, tours and links keep their levels.
+
 ## 1.17.0 · Fly a camera path and play it back on tour
 
 - Open Apps → Video → PATHFINDER in Hidden Sanctuary. Press R to record, fly past the falls and press R again to stop. Play follows your turns and pauses. The browser keeps one recording per scene.
