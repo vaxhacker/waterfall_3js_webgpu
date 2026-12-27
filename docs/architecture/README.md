@@ -29,7 +29,7 @@ A [`Stage`](../../src/gpu/stage.ts) keeps a [Three.js camera](../../src/sim/came
 | `Lab` | WebGPU device, materials, `Stage`, `FallsAudio`, `Sidechain`, previews | the page closes, or the device is lost |
 | `Stage` | one camera, simulation and renderer, and an incoming set during a blend | the blend swaps them |
 | [`Renderer`](../../src/gpu/renderer.ts) | its buffers, shadow map, wave grid and display-size images | its stage ends |
-| `RenderAssets`, in the same file | what all renderers of a device share: pipelines, scans, meshes | the last renderer lets go |
+| [`RenderAssets`](../../src/gpu/render-assets.ts) | pipelines, fallback textures, scans and meshes shared by related views | the last renderer lets go |
 | [`landscapes`](../../src/gpu/cache.ts) | finished ground meshes and one [worker](../../src/gpu/landscape-worker.ts). There is one for the whole page | the page closes |
 
 A lost device is final. The picture stops, a message appears, and a reload brings it back.
@@ -46,7 +46,7 @@ Press **4** and drag across the pool. [`Lab.up`](../../src/lab.ts) launches a st
 
 4. At lower [render scales](../../src/sim/device-budget.ts), a single [spatial display pass](../../src/gpu/reconstruction.ts) follows the final blend. The [shader](../../src/gpu/reconstruction.wgsl) gathers twelve samples per output pixel. Native frames skip the pass.
 
-`Globals` in [common.wgsl](../../src/gpu/common.wgsl) is the one block of numbers that nearly every shader reads: more than 500 fields. `Renderer.render` packs them in the same order, and only the total length is checked. See [adding a shader number](EXTENDING.md#a-number-for-a-shader). [Render tests](../../tests/rendering.test.mjs) show how to inspect uploads and draw calls.
+The `Globals` declaration in [common.wgsl](../../src/gpu/common.wgsl) determines the [offsets and size](../../src/gpu/frame/globals.ts) used by cameras, monitors and local reflections. The [frame writer](../../src/gpu/frame/writer.ts) checks the start of each named row or block, then the end of the frame. See [adding a shader number](EXTENDING.md#a-number-for-a-shader) and the [upload tests](../../tests/frame-room.test.mjs).
 
 Follow a pixel through the [WebGPU code](WEBGPU.md) for shader families, pipeline variants and compiler checks.
 
