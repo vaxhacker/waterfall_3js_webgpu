@@ -252,6 +252,8 @@ for (const [key, current, later] of [
     return applyPatch(settings, patch)
   }
   const first = pick(a, quiet, current)
+  const step = {}
+  rememberArrivals(step, a)
   const second = { ...first }
   const next = arrival(first, key, later)
   assert.notEqual(next, first[key])
@@ -260,6 +262,12 @@ for (const [key, current, later] of [
   assert.equal(pick(a, first, later)[key], next, 'A still has its automatic level')
   const resumed = {}
   carryArrivals(a, resumed)
+  // Moving to a new token carries the current step. Undo restores the
+  // previous step with its own automatic level, even if B has that number.
+  assert.equal(pick(resumed, { ...first, [key]: next }, current)[key], first[key])
+  levelsTaken({ [key]: first[key] }, resumed)
+  assert.equal(pick(resumed, first, later)[key], first[key], 'a hand now owns the matching level')
+  restoreArrivals(step, resumed)
   assert.equal(pick(resumed, first, later)[key], next, 'Undo can resume A with a new token')
   levelsTaken({ [key]: next }, resumed)
   assert.equal(pick(resumed, { ...first, [key]: next }, current)[key], next, 'a deliberate edit sticks')
