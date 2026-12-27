@@ -2,7 +2,7 @@ import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { Parameter } from '../sim/settings'
 import { ownerIcon } from './app-activity'
-import { searchSettings, sliderLabel } from './catalog'
+import { searchSettings, settingLabel, sliderLabel } from './catalog'
 import { controlAvailable, keepsFocus } from './concealed'
 import { emit } from './events'
 import type { Field } from './fields'
@@ -71,6 +71,11 @@ export class ParameterPicker extends LitElement {
     const query = this.query?.trim() ?? ''
     const candidates: readonly Field[] = query ? this.results : this.suggestions ?? []
     const eligible = candidates.filter(this.allow)
+    // An occupied exact match can leave one longer key (audioMacaw →
+    // audioMacawChance). Require an explicit choice of that alternative.
+    const typed = query.toLowerCase()
+    const blocked = !!typed && eligible.length === 1 &&
+      candidates.some(key => (key.toLowerCase() === typed || settingLabel(key).toLowerCase() === typed) && !this.allow(key))
     const pages = Math.ceil(eligible.length / pageSize)
     const page = Math.min(this.page ?? 0, Math.max(0, pages - 1))
     const choices = eligible.slice(page * pageSize, (page + 1) * pageSize)
@@ -84,10 +89,11 @@ export class ParameterPicker extends LitElement {
             query && input.value.trim() === query && eligible.length === 1) {
           e.preventDefault()
           e.stopPropagation()
-          this.choose(choices[0]!)
+          if (!blocked) this.choose(choices[0]!)
         }
       }}></search-field>
       ${query && !choices.length ? html`<small role="status">No available matches</small>` : nothing}
+      ${blocked ? html`<small role="status">That setting is unavailable. Select a different result.</small>` : nothing}
       ${pageControls(page, pages, next => { this.page = next })}
       <div class=${compact ? 'suggestions' : 'results'}>
         ${repeat(choices, key => key, key => {

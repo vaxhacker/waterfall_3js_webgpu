@@ -180,6 +180,35 @@ export async function checkOctopus(studio, page) {
     })
     assert.equal((await routing()).targets.length, 6)
     assert.ok(await button('Change input').evaluate(el => el.matches(':focus')), 'keep the newer focus')
+
+    // An occupied exact key must never be silently replaced by the
+    // remaining partial match, whether choosing an input or an arm.
+    await find.fill('audioMacaw')
+    await destinations.getByRole('button', { name: 'Macaw calls', exact: true }).click()
+    const blocked = async (picker, field) => {
+      const before = await routing()
+      await field.fill('audioMacaw')
+      const other = picker.getByRole('button', { name: 'Call chance', exact: true })
+      await other.waitFor()
+      assert.equal(await picker.locator('button.result').count(), 1)
+      assert.match(await picker.locator('small[role=status]').innerText(), /unavailable/)
+      await field.press('Enter')
+      assert.deepEqual(await routing(), before)
+      assert.equal(await field.inputValue(), 'audioMacaw')
+      await other.click()
+    }
+    await button('Change input').click()
+    await blocked(source, search)
+    assert.equal((await routing()).source, 'audioMacawChance')
+    await button('Edit arm 7 · Macaw calls').click()
+    await button('Remove Macaw calls').click()
+    await button('Change input').click()
+    await search.fill('audioMacaw')
+    await source.getByRole('button', { name: 'Macaw calls', exact: true }).waitFor()
+    await search.press('Enter')
+    assert.equal((await routing()).source, 'audioMacaw')
+    await blocked(destinations, find)
+    assert.equal((await routing()).targets.at(-1).key, 'audioMacawChance')
   } finally {
     await panel.evaluate(el => el.remove())
   }
