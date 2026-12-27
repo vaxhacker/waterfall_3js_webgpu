@@ -20,9 +20,10 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
   const ctx = input.context
   const nodes = audioNodes(ctx)
   if (!switching) nodes.begin()
-  // Ramp the new injection. A level fade alone would leave a sudden
-  // entrance written into history, heard much later at the delayed head.
-  const gate = nodes.gain(switching || (kind === 'multitap' && ctx.currentTime > 0) ? 0 : 1)
+  // A live send can already be loud when bypass or mute releases.
+  // Ramp its injection before the delay or convolver stores the edge.
+  // At startup keep the entire first transient.
+  const gate = nodes.gain(switching || ctx.currentTime > 0 ? 0 : 1)
   gate.channelCount = 2
   gate.channelCountMode = 'explicit'
   const level = nodes.gain(1)

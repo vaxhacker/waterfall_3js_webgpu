@@ -117,6 +117,14 @@ export async function checkReturnRender(page) {
       [0.398, { audioReturnEchoBeats: 5 }], [0.49, { audioTapeAHeadBypass: 0 }],
       [0.61, { audioTapeAHeadBypass: 1 }], [0.7, bypass], [0.89, bypass],
     ])
+    // Enable Echo on an open send, mute long enough to retire its delay,
+    // then unmute. At .2 s the 221 Hz input is close to its positive peak.
+    // A fader ramp alone is over before either stored edge reaches the head.
+    const reopened = await render({ ...bypass, audioReturnEchoBeats: 0, audioReturnEchoMs: 80,
+      audioReturnEchoCross: 0, audioReturnEchoFeedback: 0 }, 221, [
+      [0.2, { audioReturnEchoBypass: 0 }], [0.42, { audioTapeAMute: 1 }],
+      [0.59, {}], [0.68, { audioTapeAMute: 0 }],
+    ])
     async function limit(bypass) {
       const ctx = new OfflineAudioContext(2, rate, rate)
       const src = ctx.createBufferSource()
@@ -179,7 +187,7 @@ export async function checkReturnRender(page) {
     }
     engine.close()
     return { hot, bright, dull, echoes, echoDeck, echoChanged, reverb, reverbDeck, reverbMuted, closed, off, normal,
-      glue, eq, muted, isolated, switched, limited: await limit(false), released: await limit(true), passage }
+      glue, eq, muted, isolated, switched, reopened, limited: await limit(false), released: await limit(true), passage }
   })
   const { echoes, echoDeck, echoChanged, reverb, reverbDeck, normal, glue, eq, switched, limited, released, passage } = report
   const detail = JSON.stringify(report)
@@ -204,6 +212,9 @@ export async function checkReturnRender(page) {
   assert.ok(Math.abs(glue.peak[0] / normal.peak[0] - 10 ** (-6 / 20)) < 0.001, detail)
   assert.ok(Math.abs(eq.tail[0] - 0.12 * 10 ** (-6 / 20)) < 0.0002 && eq.antiphase < 1e-6, detail)
   assert.ok(switched.jump < 0.008 && switched.tail[0] < 0.00001 && switched.antiphase < 0.0001, detail)
+  const { reopened } = report
+  assert.ok(reopened.jump < 0.006 && reopened.first[0] > 0.11 && reopened.second[0] < 1e-6 &&
+    reopened.tail[0] > 0.11 && reopened.antiphase < 1e-6, JSON.stringify(reopened))
   // The limiter looks 1.5 ms ahead.
   assert.equal(limited.onset, 72)
   assert.ok(Math.abs(limited.peak - 10 ** (-18 / 20)) < 1e-6 && limited.stereoError < 1e-7, detail)
