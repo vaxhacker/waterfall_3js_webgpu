@@ -75,6 +75,7 @@ export class StreamPicture {
   private output: WritableStreamDefaultWriter<VideoFrame> | undefined
   private pending: VideoFrame | undefined
   private skipped = false
+  private throttled = false
   /** Request a fresh scene after a lost canvas or a skipped final frame. */
   restored = () => {}
   /** A failed writer may leave its track looking live forever. */
@@ -102,6 +103,7 @@ export class StreamPicture {
   }
   private forget() {
     this.skipped = false
+    this.throttled = false
     this.last = this.held = -Infinity
     this.due = 0
     this.stamp = undefined
@@ -157,7 +159,16 @@ export class StreamPicture {
   /** Copy a source that is on screen now. Extra frames are skipped evenly. */
   draw(source: HTMLCanvasElement | HTMLVideoElement, size: PictureSize, whole = false, preview = false) {
     const now = performance.now(), step = 1000 / this.fps
-    if (now < this.due - step / 4 || !size.width || !size.height) return false
+    if (!size.width || !size.height) return false
+    // Never hold a picture of the shared tab after returning to Scene only.
+    if (whole === this.layered) this.due = now
+    if (now < this.due - step / 4) {
+      // A paused scene may have no next frame. Let hold() ask for it if
+      // the normal stream of pictures does not resume.
+      if (!whole) this.throttled = true
+      return false
+    }
+    this.throttled = false
     this.due = Math.max(this.due + step, now)
     // Do not copy a WebGPU image just to discard it at a busy writer.
     // A preview still needs the copy, and a shared tab may not redraw.
@@ -200,6 +211,10 @@ export class StreamPicture {
     if (this.blank) return false
     if (this.skipped && this.pending) return true
     const now = performance.now(), step = 1000 / this.fps
+    if (this.throttled && now - this.last > 2.5 * step) {
+      this.throttled = false
+      this.restored()
+    }
     const stamp = this.titleStamp, moved = stamp !== this.stamp
     // A running scene draws the layer itself. Do not take its turn.
     if (now - this.last <= (moved ? 2.5 * step : 400) || now - this.held < (moved ? step * .75 : 400)) return !moved

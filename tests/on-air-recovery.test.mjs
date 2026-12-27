@@ -112,7 +112,8 @@ function browser() {
     document: Object.assign(new EventTarget(), {
       hidden: true,
       createElement: tag => tag === 'video' ? {
-        requestVideoFrameCallback() {},
+        color: 'tab', videoWidth: 1280, videoHeight: 720,
+        requestVideoFrameCallback(callback) { page.tabFrame = callback },
         async play() { await page.play },
       } : Object.assign(new EventTarget(), {
         getContext() {
@@ -600,6 +601,48 @@ test(`${minutes} simulated minutes through capture loss and past a 32-bit micros
   assert.equal(peer.video.track, video)
   assert.doesNotMatch(air.status, /without sound/)
   t.diagnostic(`${video.sent} frames sent, ${resets} resets, ${repairs} audio repairs, ${resizes} title width changes`)
+  air.stop()
+  await run
+})
+
+test('a paused scene replaces the shared tab and keeps the last edit between stream frames', async t => {
+  const { air, page, scene, tick } = await setup(t)
+  const run = air.start('live_example')
+  await tick(5)
+  const video = page.peers[0].video.track
+  // With playback paused, the simulator draws only when asked.
+  let dirty = false
+  air.refresh = () => { dirty = true }
+  air.drawHidden = () => {
+    if (!dirty) return
+    dirty = false
+    air.drawScene(scene)
+  }
+  await air.setView('window')
+  for (let i = 0; i < 3; i++) {
+    page.now += 30
+    page.tabFrame()
+    await new Promise(setImmediate)
+  }
+  assert.equal(video.color, 'tab')
+  await air.setView('scene')
+  page.now += 5
+  air.drawHidden()
+  await new Promise(setImmediate)
+  assert.equal(video.color, 'blue', 'switching sources bypasses the old frame deadline')
+
+  // Two edits inside one 30 Hz capture interval. The second is the final pose.
+  page.now += 1000 / 30
+  scene.color = 'green'
+  air.drawScene(scene)
+  await new Promise(setImmediate)
+  page.now += 1000 / 60
+  scene.color = 'orange'
+  air.drawScene(scene)
+  await new Promise(setImmediate)
+  assert.equal(video.color, 'green', 'respect the capture rate')
+  await tick(3)
+  assert.equal(video.color, 'orange', 'request the missed pose even when the writer was free')
   air.stop()
   await run
 })
