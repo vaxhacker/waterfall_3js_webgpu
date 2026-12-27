@@ -232,6 +232,29 @@ test('stereo Echo scenes retain their automation, delay and bypass with no multi
   near(m.echoTime(restored), m.echoTime(saved))
 })
 
+test('the output guard preserves quiet mixes and leaves room between paired attack samples', () => {
+  const curve = m.outputGuardCurve()
+  const half = (curve.length - 1) / 2
+  assert.ok(m.guardKnee >= .54)
+  for (let i = 0; i <= half; i++) {
+    const x = curve[half + i]
+    if (i / half <= m.guardKnee) assert.equal(x, i / half)
+    if (i) assert.ok(x >= curve[half + i - 1] && x === -curve[half - i])
+    assert.ok(x <= .625)
+  }
+  // Two adjacent hits with opposite-polarity side lobes. A sample peak
+  // check alone misses the largest excursion, halfway between the hits.
+  const hit = [-.35, .2, -.94, -.94, .2, -.35]
+  let reconstructed = 0
+  for (const [i, x] of hit.entries()) {
+    const pos = (1 + x) * half, j = Math.floor(pos)
+    const y = curve[j] + (pos - j) * (curve[j + 1] - curve[j])
+    const phase = Math.PI * (i - 2.5)
+    reconstructed += y * Math.sin(phase) / phase
+  }
+  assert.ok(Math.abs(reconstructed) > .95 && Math.abs(reconstructed) < .99)
+})
+
 test('linked limiter sees both ears’ peaks 1.5 ms ahead and never passes its ceiling, even at maximum drive', () => {
   const setup = { ...m.limiter.defaults, audioLimiterBypass: 0, audioLimiterGain: 18 }
   for (const rate of [32000, 44100, 48000, 96000]) {

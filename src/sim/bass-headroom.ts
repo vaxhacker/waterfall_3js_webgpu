@@ -1,9 +1,10 @@
 import { audioDefaults } from './audio-design'
 import { audioModule } from './audio-module'
+import { guardKnee } from './limiter'
 import type { VoiceNodes } from './voice'
 
-/** The guard at the output passes this much unchanged and clips the rest. */
-export const room = 0.68
+/** Keep the bass inside the linear part of the final guard. */
+export const room = guardKnee
 
 /** How far the bass comes down, sample by sample, to fit in the room that the
  * rest of its scene leaves. It is heard `ahead` frames later than it is read
@@ -69,7 +70,7 @@ const install = audioModule(() => `(${register.toString()})(${headroomKernel.toS
 
 /** Up to the default Master the bass plays exactly as it is. Above it, the bass
  * may lose a little more than Master adds, but never goes away under loud water. */
-const floorAt = (level: number) => Math.min(1, audioDefaults.audioLevel / Math.max(1, level)) ** 1.5
+const floorAt = (level: number) => Math.min(1, audioDefaults.audioLevel / Math.max(1, level)) ** 1.75
 
 /** Lets the bass through 5 ms late, and holds it back where a raised Master
  * would drive it into the output guard. Only the bass changes. The delay is

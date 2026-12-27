@@ -6,6 +6,20 @@ type Reading = LimiterMeter & { state: 'loading' | 'active' | 'unavailable' }
 
 const install = audioModule(limiterSource)
 
+// A coherent return can push reconstructed peaks above full scale even
+// when every stored sample fits. Leave extra room around loud attacks.
+// This static transfer reduces that risk. It cannot bound every waveform.
+export const guardKnee = 19 / 32
+export function outputGuardCurve() {
+  // The knee falls exactly on a table entry. Interpolation below it is unity.
+  const width = 1 / 32
+  return Float32Array.from({ length: 4097 }, (_, i) => {
+    const x = i / 2048 - 1
+    const excess = Math.abs(x) - guardKnee
+    return excess <= 0 ? x : Math.sign(x) * (guardKnee + width * Math.tanh(excess / width))
+  })
+}
+
 /** This single processor follows Glue on the shared output. The fixed
  * guard after it also protects capture while loading, bypassed or failed. */
 export function masterLimiter(source: AudioNode, guard: AudioNode) {
