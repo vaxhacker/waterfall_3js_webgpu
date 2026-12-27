@@ -98,6 +98,7 @@ import { RenderTargets, shadowMap, shadowSide, solidDepth } from './render-targe
 import { allocateTogether, ResourceGroup } from './resources'
 import { RockSlide } from './rock-slide'
 import { RockSpray } from './rock-spray'
+import { viewPasses } from './scene-attachments'
 import {
   type BindingContext,
   bindGroup,
@@ -126,10 +127,6 @@ import { FLOAT } from './vertex-layouts'
 import { WaterLook } from './water-look'
 import { WetFilm } from './wet-patterns'
 import type { WindowFrame } from './window-stage'
-
-// The mirror must be ready before the camera samples it.
-const mirrorAndCamera = [1, 0] as const
-const cameraOnly = [0] as const
 
 const noSphereCasts = new Float32Array(20)
 
@@ -1796,9 +1793,6 @@ export class Renderer {
     if (bodyCount) device.queue.writeBuffer(this.bodies, 0, this.bodyData, 0, bodyCount * 12)
     const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]
     const density = Math.fround(s.hemp / 100)
-    const { attachments } = bindings
-    const keepMirrorDepth = rays >= 2 || misty || redwoods || reflectedColumns
-    const mirrorDepth = keepMirrorDepth ? attachments.mirrorDepth : attachments.transientDepth
     const visibleScenery = { grove, poppies, vines, deer, redwoods, christmas }
     const scenery = prepareScenery(p, visibleScenery, {
       s,
@@ -2048,21 +2042,19 @@ export class Renderer {
       this.miniature ? 0 : q,
       mirrorPass && !formsOnly,
     )
-    // A cached sky can leave the mist compute pass first in the timing window.
-    const startOnView = !captureSky && !mist
+    const views = viewPasses(cmd, bindings, {
+      globals,
+      mirror: mirrorPass,
+      formsOnly,
+      keepMirrorDepth: rays >= 2 || misty || !!redwoods || reflectedColumns,
+      timer,
+      // A cached sky can leave the mist compute pass first in the timing window.
+      startOnView: !captureSky && !mist,
+    })
     const air = { mist, forest }
-    for (const i of mirrorPass ? mirrorAndCamera : cameraOnly) {
+    for (const i of views.order) {
       const variant = i ? base : primary
-      let pass = cmd.beginRenderPass({
-        ...(i
-          ? timer?.pass('Reflection', startOnView)
-          : timer && startOnView && !mirrorPass
-            ? timer.start()
-            : {}),
-        colorAttachments: i ? (formsOnly ? attachments.forms : attachments.mirror) : attachments.camera,
-        depthStencilAttachment: i ? mirrorDepth : attachments.depth,
-      })
-      pass.setBindGroup(0, globals[i])
+      let pass = views.begin(i)
       if (i && formsOnly) {
         if (!spheres) throw new Error('Compact reflections require the sphere pass')
         spheres.draw(pass, p, ordinary)
@@ -2119,19 +2111,7 @@ export class Renderer {
       }
       if (falls) {
         const m = subdivisions[i]
-        if (!i && solid) {
-          // The final target is free until we shade the pool. Reuse it as
-          // the image behind the sheet. No extra full-resolution allocation.
-          pass.end()
-          cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
-          cmd.copyTextureToTexture({ texture: rt.depth }, { texture: solid }, [w, h])
-          pass = cmd.beginRenderPass({
-            label: 'Refracting waterfall',
-            colorAttachments: attachments.resumeCamera,
-            depthStencilAttachment: attachments.loadDepth,
-          })
-          pass.setBindGroup(0, globals[0])
-        }
+        if (!i && solid) pass = views.refract(pass, solid)
         fallsDraw.draw(pass, variant, m, i ? bindings.curtain : curtain)
         if (i) particles.drawSpray(pass, variant, true)
       }
