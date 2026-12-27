@@ -92,7 +92,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   private applied: string | undefined
   private items: Recipe<T>[] = []
   private groups = new Map<string, Recipe<T>[]>()
-  protected override willUpdate(changes: PropertyValues<this>) {
+  protected override willUpdate(changes: PropertyValues) {
     if (changes.has('subject') || changes.has('instant') || changes.has('scene')) this.pending = this.applied = undefined
     if (!changes.has('saved') && !changes.has('recipes') && !changes.has('base') && !changes.has('preserve') && !changes.has('hint'))
       return

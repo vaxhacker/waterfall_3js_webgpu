@@ -1,7 +1,7 @@
 import { appBanks } from './app-banks'
 import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
-import { worldEditions, worldFinishes, webWorld } from '../sim/vr-world'
+import { worldEditions, worldFinishes } from '../sim/vr-world'
 import type { Settings } from '../sim/settings'
 import { advice } from './advice'
 import { sliderLabel } from './catalog'
