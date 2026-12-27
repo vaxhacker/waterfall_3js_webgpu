@@ -105,9 +105,14 @@ test('saved tours remember full titles and keep their source when a scene leaves
   const lisp = new SceneLisp(), say = talk(lisp)
   const old = '(deftour old-trip (cue "the bronze meridian" :hold 7))'
   const missing = '(deftour fix-me (cue "Unavailable scene 0000"))'
-  lisp.restore([old, missing])
+  const button = '(defapp back-home (button "Return" (scene "The Bronze Meridian")))'
+  lisp.restore([old, missing, button])
   assert.equal(say("(source 'old-trip)").lines[0].fill, old)
   assert.equal(say("(play 'old-trip)").playback.tour.cues[0].scene, 'The Fourteenth Mark')
+  const { action } = say('(embed "back-home")').lines[0].shown.panel.children[0]
+  const fromButton = say(action)
+  assert.equal(fromButton.visit, say('(scene "The Fourteenth Mark")').visit)
+  assert.equal(fromButton.lines[0].text, 'The Fourteenth Mark')
   assert.equal(say("(source 'fix-me)").lines[0].fill, missing)
   assert.equal(lisp.run("(play 'fix-me)", defaults).playback, undefined)
   assert.equal(lisp.run(missing, defaults).lines[0].wrong, true)

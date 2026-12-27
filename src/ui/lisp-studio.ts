@@ -114,13 +114,17 @@ export interface Clock {
   time: number
 }
 const earlierTitles = new Map([...previousTitles].map(([before, after]) => [before.toLowerCase(), after]))
+export function scenesCalled(wanted: string) {
+  const title = earlierTitles.get(wanted.trim().toLowerCase()) ?? wanted
+  return called(sceneCatalog(), scene => scene.name, title)
+}
+
 export function compileTour(name: string, value: Value): Tour {
   if (!isList(value) || !value.length || value.length > 100) throw Error('Give a tour 1 to 100 cues.')
   const cues = value.map((form): Cue => {
     if (!isList(form) || nameOf(form[0]) !== 'cue' || typeof form[1] !== 'string' || form.length % 2)
       throw Error('Try (cue "Lamp Street" :hold 10).')
-    const query = form[1].trim().toLowerCase()
-    const matches = called(sceneCatalog(), scene => scene.name, earlierTitles.get(query) ?? form[1])
+    const matches = scenesCalled(form[1])
     if (matches.length > 1) throw Error('More than one scene matches ' + form[1] + '. Try (scenes ' + show(form[1]) + ').')
     const scene = matches[0]?.name
     if (!scene) throw Error(`No scene called ${form[1]}.`)
