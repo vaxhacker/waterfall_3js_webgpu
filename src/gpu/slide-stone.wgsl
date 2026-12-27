@@ -11,3 +11,8 @@ fn slideDamp(away:f32,p:vec3f,blotch:f32,fine:f32)->f32 {
   // Soaked at the water, and damp in tongues as far as its spray reaches.
   return .72*(1.-smoothstep(.1,.5,ragged))+.28*(1.-smoothstep(.35,1.15,ragged));
 }
+
+fn bankWater(cap: vec2f, damp: f32, away: f32, p: vec3f, blotch: f32, fine: f32) -> BankWater {
+  let soaked = slideDamp(away, p, blotch, fine);
+  return BankWater(max(damp, .92 * soaked), .95 * soaked, 0., soaked);
+}

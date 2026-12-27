@@ -1,8 +1,8 @@
 // The falling sheet where it boils in mid-air. It turns white and swells, then
 // tears into threads that go out one by one, each at a height of its own.
 //
-// Only falls that boil compile this file, after falls.wgsl. It wraps two of the
-// functions there: sheetPoint, as sheetWhole, and fallingSheet, as sheetUnbroken.
+// Only falls that boil compile this file. Replace the two entry functions
+// for the sheet, then build on the same mesh and color as ordinary water.
 
 // The sheet keeps the width of the whole river until it tears. What is left of
 // the water, which arrivalFlow has elsewhere, would draw it in to a cord.

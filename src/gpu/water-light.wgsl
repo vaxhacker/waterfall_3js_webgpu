@@ -39,6 +39,10 @@ fn bowPair(mu:f32)->vec3f{
  return one+g.bowTwo.w*two;
 }
 fn spraySpectrum(view:vec3f,visibility:f32)->vec3f{
+  return sprayOwnSpectrum(view, visibility);
+}
+
+fn sprayOwnSpectrum(view:vec3f,visibility:f32)->vec3f{
  let gain=g.bowOne.w*bowFluid();
  if(gain<=.0001){return vec3f(0.);}
  let sun=solarColor()*g.droplet.w*visibility*smoothstep(0.,.1,g.sun.y);

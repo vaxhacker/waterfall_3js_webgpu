@@ -1,3 +1,4 @@
+import effluent from './effluent.wgsl'
 import videoRack from './video-rack.wgsl'
 import { altarShader } from './altar-shader'
 import localRay from './local-ray.wgsl'
@@ -193,13 +194,6 @@ export type LandPass = BankPass | 'pool' | 'stained pool'
 const landNames: Record<LandPart, string> = { lake: 'at a lake', objects: 'with objects' }
 const everyPart: readonly LandPart[] = ['lake', 'objects']
 const landForms: readonly (readonly LandPart[])[] = [['lake'], ['objects'], everyPart]
-/** Give functions of a shader file other names, so that a later file can wrap them. */
-function renamed(file: string, names: Record<string, string>) {
-  return Object.entries(names).reduce((text, [from, to]) => {
-    if (!text.includes(from)) throw Error(`No ${from} in the shader`)
-    return text.replace(from, to)
-  }, file)
-}
 const rockFiles = {
   clear: [],
   struck: [rockSprayShader],
@@ -328,7 +322,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   const xmasFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
-    new ShaderSource(device, label, common, sprayLightShader, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
+    new ShaderSource(device, label, common, effluent, sprayLightShader, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
       bankLightShader, pyramidShader,
@@ -355,17 +349,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   // The banks take their stone from the scene. A placed rock brings its own.
   let placed: ShaderSource | undefined
   function placedStones() {
-    placed ??= shader('Placed rocks', 'var<private> stoneBed:f32=0.;\n',
-      ...landscape.map((part) => part.replaceAll('g.scene.x', 'stoneBed').replaceAll('g.carpet.x', 'stoneMoss')
-        .replace('@fragment fn scanFS(', 'fn stoneLook(')
-        .replaceAll('var film=0.;', 'if(stoneDye.w>0.){albedo=stoneDye.rgb*(.7+.6*broad);rough=stoneDye.w;}var film=0.;')), placedStoneShader)
+    placed ??= shader('Placed rocks', ...landscape, placedStoneShader)
     return placed
   }
   let bamboo: ShaderSource | undefined
   function bambooEdges() {
     // The bank's own look. With one known material the compiler drops the stone.
-    bamboo ??= shader('Bamboo edges', ...landscape.map((part) => part.replace('@fragment fn rockFS(', 'fn bankLook(')
-      .replace('let kind=i32(v.kind.x+0.5);', 'const kind=11;')), bambooEdgesShader)
+    bamboo ??= shader('Bamboo edges', ...landscape, bambooEdgesShader)
     return bamboo
   }
   let wet: ShaderSource | undefined
@@ -376,12 +366,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   // The rock under a slide takes the stone of the banks, wet beside the water.
   let slick: ShaderSource | undefined
   function slideRock() {
-    slick ??= shader('Rock under the falls', ...landscape.map((part) => part
-      .replace('var wet=max(damp,cap.x*.81);', 'cap=vec2f(0.);let soaked=slideDamp(v.local.x,p,blotch,fine);var wet=max(damp,.92*soaked);')
-      // Moss keeps off the stone that water runs over.
-      .replace('moss*0.83)*arm.r*(1.-wet*0.48)', 'moss*(0.83-.6*soaked))*arm.r*(1.-wet*0.48)*(1.-.34*soaked)')
-      .replace('if(kind>=0){film=max(cap.x,', 'if(kind>=0){film=max(.95*soaked,')
-      .replace('max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic+.33*film)', 'max(0.,reflectedDir.y+0.3+.3*soaked)*schlick(0.04+.07*soaked,dot(view,n))*(0.48*wet+metallic+.33*film)')), slideStoneShader)
+    slick ??= shader('Rock under the falls', ...landscape, slideStoneShader)
     return slick
   }
   let slide: ShaderSource | undefined
@@ -396,15 +381,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat, plain 
   const mist = (rock: Rock) => (mistPlans[rock] ??= mistPlan(device, mistModule(rock)))
   // Falls that boil in mid-air have shaders of their own for the sheet and for the fog.
   const boilingFiles: Partial<Record<Rock, ShaderSource>> = {}
-  const boilingDrops = (rock: Rock) => (boilingFiles[rock] ??= shader('Boiling falls', ...cascade.map((file) =>
-    file === falls ? renamed(file, { 'fn sheetPoint(': 'fn sheetWhole(', 'fn fallingSheet(': 'fn sheetUnbroken(' }) : file),
-  ...rockFiles[rock], boilFalls))
+  const boilingDrops = (rock: Rock) =>
+    (boilingFiles[rock] ??= shader('Boiling falls', ...cascade, ...rockFiles[rock], boilFalls))
   let steam: ShaderSource | undefined
-  const fogModule = () => (steam ??= shader('Boiling fog', ...cascade.map((file) =>
-    file === waterLightShader ? renamed(file, { 'fn spraySpectrum(': 'fn sprayOwnSpectrum(' }) : file), renamed(mistShader, {
-    '@compute @workgroup_size(1)\nfn mistPlace(': 'fn mistOwnPlace(', 'fn mistAir(': 'fn mistOwnAir(',
-    'fn mistShadow(': 'fn mistOwnShadow(', 'fn mistRadiance(': 'fn mistOwnRadiance(',
-  }), boilFog))
+  const fogModule = () => (steam ??= shader('Boiling fog', ...cascade, mistShader, boilFog))
   let fogPlan: MistPlan | undefined
   const boilingMist = () => (fogPlan ??= mistPlan(device, fogModule()))
   let forge: ShaderSource | undefined

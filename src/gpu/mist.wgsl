@@ -183,6 +183,10 @@ fn mistOutline(y:f32,flow:f32)->MistRow{
 }
 @compute @workgroup_size(1)
 fn mistPlace(){
+  mistOwnPlace();
+}
+
+fn mistOwnPlace(){
   let m=mistPlan();
   mistField.plume=m;
   mistBounds(m);
@@ -245,6 +249,10 @@ fn mistScatter(view:vec3f)->vec2f{
 }
 // Shade a point from the water above it and toward the sun.
 fn mistRadiance(p:vec3f,sun:f32,above:f32,visible:f32,thick:f32,scatter:vec2f)->vec3f{
+  return mistOwnRadiance(p, sun, above, visible, thick, scatter);
+}
+
+fn mistOwnRadiance(p:vec3f,sun:f32,above:f32,visible:f32,thick:f32,scatter:vec2f)->vec3f{
   // Drops absorb next to nothing. Light passed from one to the next still
   // gets deep into the plume, so only its first turn is lost quickly.
   let open=1./(1.+.3*above);
@@ -413,6 +421,10 @@ fn mistDrift(p:vec3f,m:MistPlume)->vec3f{
   return vec3f(push.x+m.wind*(1.-near),lift*(1.-.6*near),push.y);
 }
 fn mistAir(p:vec3f,burst:f32)->f32{
+  return mistOwnAir(p, burst);
+}
+
+fn mistOwnAir(p:vec3f,burst:f32)->f32{
   let m=mistField.plume;
   let rel=min(1.,max(0.,p.y-m.ground)/m.top);
   let eddy=mistEddy(p,mistDrift(p,m),vec3f(mix(.62,.27,m.tall)));
@@ -435,6 +447,10 @@ fn mistAir(p:vec3f,burst:f32)->f32{
 // Water between a point and the light. The weights are those of mistAir with
 // the eddies and bursts averaged out.
 fn mistShadow(p:vec3f,d:vec3f,steps:i32,first:f32)->f32{
+  return mistOwnShadow(p, d, steps, first);
+}
+
+fn mistOwnShadow(p:vec3f,d:vec3f,steps:i32,first:f32)->f32{
   let m=mistField.plume;
   var sum=0.;
   var t=0.;

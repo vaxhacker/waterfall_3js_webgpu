@@ -2,7 +2,7 @@
 // the rolling plane. Shaded normals may move without moving the rivets.
 struct MillSkin {color:vec3f,n:vec3f,rough:f32,metal:f32}
 fn millSurface(p:vec3f,face:vec3f,n:vec3f,wet:f32,pixel:f32)->MillSkin{
- let bed=i32(g.scene.x);
+ let bed=i32(bankBed());
  let zinc=bed==17;
  let concrete=bed==18;
  let ceramic=bed==19;

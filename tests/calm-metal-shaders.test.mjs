@@ -83,7 +83,7 @@ test('no bead, foot or wake of liquid metal counts from the clock of the water',
 })
 
 test('the curtain sways with the beads in it', () => {
-  const sheet = files.falls.slice(files.falls.indexOf('fn sheetPoint(')), body = inside(sheet, sheet.indexOf('{'))
+  const sheet = files.falls.slice(files.falls.indexOf('fn sheetWhole(')), body = inside(sheet, sheet.indexOf('{'))
   for (const name of ['u', 'wave']) {
     const [text] = body.match(new RegExp(`let ${name}=[^;]*;`))
     const place = text.slice(text.indexOf('=') + 1, -1), before = body.slice(0, body.indexOf(text))

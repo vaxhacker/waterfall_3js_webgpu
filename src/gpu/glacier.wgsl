@@ -8,7 +8,7 @@ struct Glacier {
   snow:f32,
 }
 fn glacialBed()->bool {
-  return g.scene.x==1. && (g.style.x==3. || g.style.x==4.);
+  return bankBed()==1. && (g.style.x==3. || g.style.x==4.);
 }
 
 fn iceVolume(p:vec3f)->vec3f {

@@ -1,5 +1,5 @@
 import { logger } from '../sim/event-log'
-import common from './common.wgsl'
+import effluent from './effluent.wgsl'
 import { type OutfallView, outfallView, pipe } from './outfall-view'
 import code from './outfall.wgsl'
 
@@ -54,12 +54,6 @@ const middle = [0, 1.2] as const
 /** Meters that scum drifts in a second at 1×, as in pool.wgsl. */
 const pace = .37
 
-/** One function out of the shaders of the scene. */
-export function shaderFunction(source: string, name: string) {
-  const start = source.indexOf(`fn ${name}(`), end = source.indexOf('\n}\n', start)
-  if (start < 0 || end < 0) throw Error(`The scene has no shader function ${name}`)
-  return source.slice(start, end + 3)
-}
 /** The names that `contaminated` reads, and those of the picture. */
 export const outfallShader = () => `
 const PI = 3.14159265;
@@ -78,7 +72,7 @@ struct Point { @builtin(position) position: vec4f, @location(0) uv: vec2f }
   return Point(vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), 0., 1.), uv);
 }
 fn sat(x: f32) -> f32 { return clamp(x, 0., 1.); }
-${shaderFunction(common, 'contaminated')}${code}`
+${effluent}${code}`
 
 interface Kit {
   readonly device: GPUDevice

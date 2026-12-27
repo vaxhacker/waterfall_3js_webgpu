@@ -506,9 +506,9 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     if(v.kind.y>2.){
       let code=u32(v.kind.y);
       shade=f32(code&4095u)/2048.;
-      if((g.style.x==3.||g.style.x==4.)&&g.scene.x<=1.){
+      if((g.style.x==3.||g.style.x==4.)&&bankBed()<=1.){
         let slope=shootNormal(vec2f(f32((code>>12u)&63u),f32(code>>18u))/63.);
-        normal=normalize(mix(v.n,slope,select(.68,.84,g.scene.x==1.)));
+        normal=normalize(mix(v.n,slope,select(.68,.84,bankBed()==1.)));
       }
     }
     return Varyings(clip(p),p,normal,vec2f(id,shade),v.p,tri,speed);
@@ -637,7 +637,12 @@ fn modelSurface(p:vec3f,n:vec3f,view:vec3f,base:vec3f,lit:vec3f,tri:vec3f)->vec3
  let wire=.72+.71*cos(g.wire.z+vec3f(0.,-2.0944,2.0944));
  return mix(result,wire,g.wire.x*line*(1.-mist));
 }
-fn millBed()->bool{return g.scene.x>=14.&&g.scene.x<22.;}
+// Placed rocks supply their own material and moss in placed-stone.wgsl.
+fn bankBed() -> f32 { return g.scene.x; }
+fn bankMoss() -> f32 { return g.carpet.x; }
+fn stoneDye() -> vec4f { return vec4f(0.); }
+
+fn millBed()->bool{return bankBed()>=14.&&bankBed()<22.;}
 fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f,footprint:f32)->vec4f {
  let uv=vec2f(p.x+.63*p.z,p.y-.27*p.x)*g.style.z;
  let node=fbm(uv*2.3);
@@ -648,7 +653,7 @@ fn stoneFinish(p:vec3f,c:vec3f,eye:vec3f,n:vec3f,footprint:f32)->vec4f {
  let grain=noise(uv*93.);
  var base=vec3f(.14,.27,.42);
  var polish=.31;
- switch i32(g.scene.x) {
+ switch i32(bankBed()) {
    case 6:{base=vec3f(.24,.335,.37)+mineral*(.39+.4*grain);polish=.15;}
    case 7:{base=mix(vec3f(.57,.181,.055),vec3f(.046,.242,.191),smoothstep(.42,.62,node+.12*grain));polish=.22;}
    case 8:{
@@ -685,11 +690,11 @@ fn canyonStrata(p:vec3f,base:vec3f)->vec3f{
  return mix(base,base*.46+color*shelf,.59);
 }
 fn bedColor()->vec3f {
-  if(g.scene.x==5.){return vec3f(.74,.51,.233);}
-  if(g.scene.x==1.){return vec3f(0.53,0.82,0.98);}
-  if(g.scene.x==2.){return vec3f(0.51,0.19,0.066);}
-  if(g.scene.x==3.){return vec3f(0.033,0.023,0.04);}
-  if(g.scene.x==4.){return vec3f(0.56,0.58,0.62);}
+  if(bankBed()==5.){return vec3f(.74,.51,.233);}
+  if(bankBed()==1.){return vec3f(0.53,0.82,0.98);}
+  if(bankBed()==2.){return vec3f(0.51,0.19,0.066);}
+  if(bankBed()==3.){return vec3f(0.033,0.023,0.04);}
+  if(bankBed()==4.){return vec3f(0.56,0.58,0.62);}
   return vec3f(0.125,0.135,0.123);
 }
 @group(0) @binding(6) var<storage,read> moisture:array<vec4f>;
@@ -953,10 +958,27 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let strength=sat(wet)*g.stability.z*unresolved*(.22+.78*grazing);
   return min(1.,sqrt(rough*rough+strength*min(.088,.018+.093*variance)));
 }
+// Water caught on the sill contributes to the film and the contact shadow.
+// A slide uses the distance to the stream instead (slide-stone.wgsl).
+struct BankWater {
+  wet: f32,
+  film: f32,
+  shadow: f32,
+  soaked: f32,
+}
+
+fn bankWater(cap: vec2f, damp: f32, away: f32, p: vec3f, blotch: f32, fine: f32) -> BankWater {
+  return BankWater(max(damp, cap.x * .81), cap.x, cap.y, 0.);
+}
+
 // Reuse each bank pipeline for the depth fill and final color. Keep the
 // reflected waterline discard identical before either branch.
 @group(1) @binding(0) var<uniform> bankDepthOnly:u32;
-@fragment fn rockFS(v:Varyings)->ZonePixel {
+@fragment fn rockFS(v: Varyings) -> ZonePixel {
+  return bankLook(v, i32(v.kind.x + 0.5));
+}
+
+fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
   let p=v.world;
   let sheet=cross(dpdx(p),dpdy(p));
   let ds=dpdx(v.local.xy);
@@ -966,7 +988,6 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(g.detail.z>0. && p.y<poolStage()){discard;}
   if(hasObjects()&&v.kind.x>11.005&&v.kind.x<11.5&&bambooGap(v)){discard;}
   if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
-  let kind=i32(v.kind.x+0.5);
   if(atLake()&&kind==1&&lakeLeafGap(v.tri,v.local,footprint)){discard;}
   if(atLake()&&kind==1&&g.ice.z>0.&&leafDown(v.kind.y,v.local)){discard;}
   let glacier=kind==0 && glacialBed();
@@ -1029,7 +1050,9 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(!plant){cap=sillFilm(p,blotch,fine,footprint);}
   if(kind==0||kind==4){cap.x=max(cap.x,shelfFilm(p,fine,footprint));}
   let damp=g.fx.x*max(max(g.weather.z*.83,splatter),(1.-smoothstep(0.05,1.65+blotch*1.3,p.y))*sat((8.-length(p.xz))*0.8+0.3));
-  var wet=max(damp,cap.x*.81);
+  let water = bankWater(cap, damp, v.local.x, p, blotch, fine);
+  let soaked = water.soaked;
+  var wet = water.wet;
   if(kind<0){wet=g.fx.x*smoothstep(.0,.003,floorSample(v.local.xz).y);}
   var color=bedColor();
   var rough=mix(0.8,0.17,wet);
@@ -1121,7 +1144,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       translucence=1.27+.31*blade-.41*dew;
     }
     if(hemp&&!flower){color*=g.hempTone.rgb;}
-    if(g.scene.x==1.){color=mix(color,bedColor(),0.75);}
+    if(bankBed()==1.){color=mix(color,bedColor(),0.75);}
     if(!culm&&!ribbon){n=normalize(n+vec3f(fine-0.5,0.2,blotch-0.5));}
   } else if(!fixture && !glacier && !relief){
     let layers=fbm(vec2f(uv.x*2.,(p.y-p.x*0.132-p.z*0.06)*11.*g.wild.w)+blotch*2.);
@@ -1129,7 +1152,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let spots=textureSampleLevel(grain,linear,uv*0.093,0.).rgb-0.5;
     var mossPatch=blotch;
     if(g.carpet.y!=1.){mossPatch=fbm(uv*1.6/g.carpet.y+fine*.42);}
-    let moss=peltSite(p,n)*plantProgress(p,7.38)*min(1.,g.carpet.x)*select(0.,smoothstep(0.51,0.7,mossPatch*0.84+fine*0.21+n.y*0.26)*smoothstep(-0.1,0.39,p.y),g.scene.x==0.);
+    let moss=peltSite(p,n)*plantProgress(p,7.38)*min(1.,bankMoss())*select(0.,smoothstep(0.51,0.7,mossPatch*0.84+fine*0.21+n.y*0.26)*smoothstep(-0.1,0.39,p.y),bankBed()==0.);
     let stone=fbm(uv*48.+layers*2.);
     let seams=smoothstep(0.01,0.064,abs(layers+fine*0.1-0.50));
     color*=max(0.1,0.12+1.28*layers+vein*0.51+spots.b*0.42+(stone-0.5)*1.6)*(0.54+0.46*seams);
@@ -1175,7 +1198,9 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       if(kind==0&&g.geometry.w>0.){n=mineralNormal(p,v.normal,n,footprint,wet);}
       let reflectance=base*(bedColor()*5.6+0.21)*mix(vec3f(1.),color/max(.025,dot(color,vec3f(.333))),.11);
       let growth=mossTint*vec3f(.71,.88,.62)*smoothstep(0.18,0.65,base.g+0.21);
-      color=mix(color,mix(reflectance,growth,moss*0.83)*arm.r*(1.-wet*0.48),0.8);
+      // Moss keeps off the stone that water runs over.
+      let skinColor = mix(reflectance, growth, moss * (0.83 - .6 * soaked));
+      color = mix(color, skinColor * arm.r * (1. - wet * 0.48) * (1. - .34 * soaked), 0.8);
       rough=mix(max(0.35,arm.g),.18+.17*smoothstep(2.,6.,lod),wet);
       if(photo){
         let open=smoothstep(.16,.52,fracture);
@@ -1184,15 +1209,15 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
         if(moss>0.){color*=1.+.8*moss*mossGrain(p,w,footprint);}
         rough=mix(rough,.68,.45*(1.-open));
       }
-      if((g.style.x==3.||g.style.x==4.)&&g.scene.x==0.){
+      if((g.style.x==3.||g.style.x==4.)&&bankBed()==0.){
         let pile=moss*g.carpet.w*(1.-smoothstep(.004,.024,footprint));
         color*=1.+pile*(.37*spots.x+.26*spots.y+.31*(stone-.5));
         rough=mix(rough,max(rough,.58),.5*moss);
       }
     }
-    if(g.scene.x==4. || g.scene.x==3. || g.scene.x==1.){
+    if(bankBed()==4. || bankBed()==3. || bankBed()==1.){
       rough=0.12+0.13*fine;
-      metallic=select(0.25,0.85,g.scene.x==4.);
+      metallic=select(0.25,0.85,bankBed()==4.);
     }
     if(kind==6){
       let limestone=fbm(vec2f(p.x*.55+p.z*.39,p.y*4.+blotch+sin(p.x*1.3)*.5));
@@ -1209,7 +1234,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       color*=stoneCaustic(p.xz);
     }
   }
-  if(!plant&&g.style.w<7.&&g.grove.w>.5&&g.scene.x==0.){
+  if(!plant&&g.style.w<7.&&g.grove.w>.5&&bankBed()==0.){
     let distant=smoothstep(12.,25.,length(p.xz))*smoothstep(-.1,1.,p.y);
     let scrub=fbm(p.xz*.8+fine*.64);
     let heath=mix(vec3f(.013,.032,.006),vec3f(.11,.16,.034),scrub*scrub*1.9);
@@ -1235,7 +1260,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let cell=floor(p*12./g.paint.w);
     let chips=hash(dot(cell,vec3f(7.1,21.2,3.16)));
     n=normalize(v.normal);
-    let grass=select(bedColor(),vec3f(.098,.31,.046),n.y>.9&&g.scene.x==0.&&p.y>0.);
+    let grass=select(bedColor(),vec3f(.098,.31,.046),n.y>.9&&bankBed()==0.&&p.y>0.);
     color=grass*(.65+floor(4.*chips)*.21);
     rough=.81;
   }
@@ -1273,12 +1298,12 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let gold=g.masonry.z*select(groove*.88,1.,abs(code-.25)<.01);
     let faceLight=sat(dot(face,normalize(vec3f(-.84,.47,.48))));
     let marble=mix(vec3f(.287,.245,.197),vec3f(.51,.432,.31),grain);
-    let tint=select(1.,.47,g.scene.x==3.);
+    let tint=select(1.,.47,bankBed()==3.);
     color=marble*tint*(.74+.37*index+.18*grain)*(.71+.29*faceLight);
     color*=1.-relief*(joint*.3848+.37*erosion*pits+.36*groove);
-    if(face.y>.7&&g.scene.x==0.){
+    if(face.y>.7&&bankBed()==0.){
       // Moss settles on the ledges of the ruins.
-      let moss=peltSite(p,n)*plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.51,.7,blotch*.84+fine*.21+.26)*smoothstep(-.1,.39,p.y);
+      let moss=peltSite(p,n)*plantProgress(p,7.38)*min(1.,bankMoss())*smoothstep(.51,.7,blotch*.84+fine*.21+.26)*smoothstep(-.1,.39,p.y);
       color=mix(color,(leafPigment(g.carpet.z)*vec3f(.34,.17,.17)+vec3f(.018,.017,.021))*(.5+fine),.8*moss);
     }else{
       // Rain draws dark streaks down their walls.
@@ -1316,23 +1341,23 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(!plant&&!fixture&&millBed()&&kind!=6){
     let skin=millSurface(p,normalize(v.normal),n,wet,footprint);
     color=skin.color;rough=skin.rough;n=skin.n;metallic=skin.metal;
-  }else if(!plant&&!fixture&&g.scene.x>=22.&&kind!=6){
+  }else if(!plant&&!fixture&&bankBed()>=22.&&kind!=6){
     let skin=mineralSkin(p,normalize(v.normal),n,view,color,wet,footprint);
     color=skin.color;rough=skin.rough;n=skin.normal;metallic=.035;
-  }else if(!plant&&!fixture&&g.scene.x>=6.&&kind!=6){
+  }else if(!plant&&!fixture&&bankBed()>=6.&&kind!=6){
     let finish=stoneFinish(p,color,view,n,footprint);
     color=finish.rgb;rough=clamp(finish.a+g.finish.w,.06,1.);
-    metallic=select(.035,.78,g.scene.x==7.);
+    metallic=select(.035,.78,bankBed()==7.);
   }
   if(!plant&&g.style.w==13.){color=canyonStrata(p,color);}
   let cliff=atLake()&&!plant&&kind==0;
-  if(atLake()&&cliff&&g.scene.x==0.){
+  if(atLake()&&cliff&&bankBed()==0.){
     let stone=lakeCliffStone(p,v.kind,normalize(v.normal),n,color,fine,blotch,wet,footprint);
     color=stone.base;n=stone.normal;rough=clamp(stone.rough+g.finish.w,.06,1.);
   }
   if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));}
   // The cliff and its trees take their colors last, and snow lies on them.
-  if(atLake()&&g.ice.z>0.&&g.scene.x==0.){
+  if(atLake()&&g.ice.z>0.&&bankBed()==0.){
     if(cliff){let lying=cliffSnow(p,v.kind,normalize(v.normal),blotch,fine,footprint);snow=lying.amount;n=normalize(mix(n,lying.normal,snow));}
     if(kind==1||kind==2){snow=max(snow,g.ice.z*smoothstep(.1,.6,n.y+.5*(fine-.5))*select(.8,.95,kind==1));}
     color=mix(color,vec3f(.92,.9,.87),snow);rough=mix(rough,.9,snow);
@@ -1341,7 +1366,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   var flooded=vec3f(0.);
   if(!plant){
     let face=normalize(v.normal);
-    if(kind>=0){film=max(cap.x,shoreFilm(p,face,blotch,fine,footprint))*(1.-metallic)*(1.-snow);}
+    if(kind>=0){film=max(water.film,shoreFilm(p,face,blotch,fine,footprint))*(1.-metallic)*(1.-snow);}
     // Seen edge on, the stone of a cave faces more stone and not the sky.
     if(atLake()&&cliff){film*=sat(3.*dot(face,view));}
     if(flooding&&g.flood.w>0.&&(kind==0||kind==4)){
@@ -1430,13 +1455,13 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   // Unresolved facets on the distant ice rim should share a broad lobe.
   // Approach the geometric normal as a pixel outgrows the crystal grain.
-  if(kind==0 && g.scene.x==1. && g.style.x==FANTASY){
+  if(kind==0 && bankBed()==1. && g.style.x==FANTASY){
     let icePixel=smoothstep(.015,.087,footprint)*smoothstep(11.,24.,length(p.xz));
     n=normalize(mix(n,normalize(v.normal),.7*icePixel));
     rough=sqrt(rough*rough+.184*icePixel);
     fine=mix(fine,.5,.78*icePixel);
   }
-  let l=shadow(p+select(normalize(v.normal),n,ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned*sprayTransmission(p);
+  let l=shadow(p+select(normalize(v.normal),n,ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*water.shadow*g.detail.w)*sunned*sprayTransmission(p);
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant&&!culm);
   var skyFill=g.ambient.x;
   // Two-sided leaves keep the same sky direction from either camera.
@@ -1455,7 +1480,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   // white face. Break the film over exposed grains and in dry patches.
   var washLight=vec3f(0.);
   let waterLight=cascadeDetail();
-  if(kind==0&&g.scene.x==0.&&g.fx.x>0.&&waterLight>0.&&p.y<6.2){
+  if(kind==0&&bankBed()==0.&&g.fx.x>0.&&waterLight>0.&&p.y<6.2){
     let near=1.-smoothstep(.0,2.65,fallsAway(p,.7));
     let spray=sat(g.fx.z*g.fx.x)*near;
     let splash=near*sat(max(wet,spray))*waterLight*(1.-snow)*(1.-smoothstep(5.4,6.2,p.y));
@@ -1478,7 +1503,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     lit=iceLight(color*mix(1.,tintStrength,.43),n,view,l,rough,max(wet,film),snow);
   }else{
     // Obsidian mirrors the sky, but the sun on it glints as on glass, not on metal.
-    let spec=ggx(n,view,rough,select(mix(0.04,0.66,metallic),.043,g.scene.x==3.&&kind==0));
+    let spec=ggx(n,view,rough,select(mix(0.04,0.66,metallic),.043,bankBed()==3.&&kind==0));
     if(!fixture && !relief){
       let tone=max(.08,.94+1.5*(blotch-.5)+.7*(fine-.5));
       // On the courses of a pyramid the finish is a place, not a tint.
@@ -1498,8 +1523,10 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     if(atLake()&&cliff){lit+=color*lakeSun(light,l,fill,n.y);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
-      lit*=1.-.17*cap.y*g.post.y;
-      lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic+.33*film);
+      lit*=1.-.17*water.shadow*g.post.y;
+      let angle = max(0., reflectedDir.y + 0.3 + .3 * soaked);
+      let sheen = schlick(0.04 + .07 * soaked, dot(view, n));
+      lit += environment(reflectedDir, rough) * angle * sheen * (0.48 * wet + metallic + .33 * film);
       if(flooding&&g.flood.w>0.){lit+=floodShine(n,view,rough,l,flooded)+glisten*(.3+.7*l);}
       if(finishShare(4.)>0.){lit+=plasmaGlow(p,wet);}
     }
@@ -1786,7 +1813,11 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   let flip=select(-1.,1.,dot(dx,u)>0.);
   return normalize(n*tangent.z+(t*tangent.x-b*tangent.y)*scale*flip);
 }
-@fragment fn scanFS(v:Scan)->ZonePixel {
+@fragment fn scanFS(v: Scan) -> ZonePixel {
+  return stoneLook(v);
+}
+
+fn stoneLook(v: Scan) -> ZonePixel {
   let p=v.p;
   let id=i32(round(v.data.x));
   // Derivatives need the full quad. Only surviving stone uses the
@@ -1861,14 +1892,14 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     albedo*=1.+.22*(g.wild.w-1.)*(fbm(vec2f(uv.x, p.y*11.*g.wild.w)+fine)-.5);
     var mossPatch=broad;
     if(g.carpet.y!=1.){mossPatch=fbm(uv*1.7/g.carpet.y+vec2f(v.data.w));}
-    var carpet=peltSite(p,n)*plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.37,.66,mossPatch*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
+    var carpet=peltSite(p,n)*plantProgress(p,7.38)*min(1.,bankMoss())*smoothstep(.37,.66,mossPatch*.6+fine*.27+sat(n.y)*.34+g.fractal.x*(lichen-.5));
     // The saturated flank stays dark and polished below a broken moss cap.
     if(sillRock){
       let tuft=smoothstep(.35,.65,.38*mossPatch+.62*fine);
       carpet*=smoothstep(-.12,.71,v.n.y+.27*(fine-.5))*(1.-.81*lipWet)*(.22+.78*tuft);
     }
     var moss=(vec3f(.012,.013,.018)+leafPigment(g.carpet.z)*vec3f(.164,.104,.104))*(.45+fine+g.fractal.x*lichen);
-    if((g.style.x==3.||g.style.x==4.) && g.scene.x==0. && g.carpet.x>0.){
+    if((g.style.x==3.||g.style.x==4.) && bankBed()==0. && bankMoss()>0.){
       // Keep the scan's crevices and flecks visible through a moss patch.
       // Thin it out at the waterline and on steep faces, retaining some
       // damp growth where the rock itself is dark.
@@ -1890,12 +1921,12 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     n=normalize(n+(.25*carpet*(g.carpet.w-.65))*bump);
     if(g.style.w>=7.&&g.style.w<=9.){albedo=vec3f(dot(albedo,vec3f(.6,.7,.35))+.05);}
     // Another bed colors the scan and keeps its cracks and pale faces.
-    if(g.scene.x>0.){
+    if(bankBed()>0.){
       relief=clamp(1.1*pow(13.*dot(pow(tex.rgb,vec3f(2.2)),vec3f(.3,.59,.11)),.6),.4,1.7)*
         max(.3,.94+1.1*(broad-.5)+.7*(fine-.5));
       albedo=mix(albedo,bedColor()*relief,.78);
     }
-    if(g.scene.x==3.||g.scene.x==4.){rough=.145;}
+    if(bankBed()==3.||bankBed()==4.){rough=.145;}
     albedo*=1.-wet*.36;
     if(g.style.x==4.||g.style.x==FANTASY){
       let gain=g.finishDetail.y*(1.-smoothstep(4.5,7.,fieldLod));
@@ -1921,7 +1952,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     if(!plant){
       n=normalize(sign(v.n)*step(vec3f(major),face));
       let cap=vec3f(.085,.219,.045);
-      albedo=select(bedColor(),cap,n.y>.9&&g.scene.x==0.&&p.y>.08)*(.64+.58*variation);
+      albedo=select(bedColor(),cap,n.y>.9&&bankBed()==0.&&p.y>.08)*(.64+.58*variation);
     }
     albedo=floor(albedo*24.+.5)/24.*(.76+.13*floor(d*4.));
     rough=.78;
@@ -1942,14 +1973,19 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   if(!plant&&millBed()){
     let skin=millSurface(p,normalize(v.n),n,wet,footprint);
     albedo=skin.color;rough=skin.rough;n=skin.n;millMetal=skin.metal;
-  }else if(!plant&&g.scene.x>=22.){
+  }else if(!plant&&bankBed()>=22.){
     let skin=mineralSkin(p,normalize(v.n),n,view,albedo,wet,footprint);
     albedo=skin.color*mix(1.,relief,.25);rough=skin.rough;n=skin.normal;
-  }else if(!plant&&g.scene.x>=6.){
+  }else if(!plant&&bankBed()>=6.){
     let finish=stoneFinish(p,albedo,view,n,footprint);
     albedo=finish.rgb*relief;rough=clamp(finish.a+g.finish.w,.06,1.);
   }
   if(!plant&&g.style.w==13.){albedo=canyonStrata(p,albedo)*mix(1.,relief,.6);}
+  let dye = stoneDye();
+  if (dye.w > 0.) {
+    albedo = dye.rgb * (.7 + .6 * broad);
+    rough = dye.w;
+  }
   var film=0.;
   var flooded=vec3f(0.);
   if(!plant){
@@ -2026,7 +2062,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
       c+=environment(dir,rough)*fresnel*(.035+.63*wet+.33*film)*sat(dir.y+.25);
       // The dark side of a wet boulder faces the pool. Its broad lower
       // reflection falls away with height and breaks over bare grains.
-      if(g.cinemaSurface.w>0.&&g.scene.x==0.&&p.y>poolStage()){
+      if(g.cinemaSurface.w>0.&&bankBed()==0.&&p.y>poolStage()){
         let height=p.y-poolStage();
         let coat=sat(max(wet,film))*(1.-snow)*exp(-1.4*height);
         let facing=smoothstep(-.04,.72,-dir.y);
@@ -2044,8 +2080,8 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
         c+=water*min(.32,fresnel)*below*lipWet*(1.-snow)*(.62+.72*fine);
       }
       if(flooding&&g.flood.w>0.){c+=floodShine(n,view,rough,shade,flooded)+glisten*(.3+.7*shade)*(1.-snow);}
-      if(g.scene.x==4.){c=mix(c,environment(dir,rough)*.82,.71);}
-      if(g.scene.x==7.){c+=albedo*environment(dir,rough)*.64;}
+      if(bankBed()==4.){c=mix(c,environment(dir,rough)*.82,.71);}
+      if(bankBed()==7.){c+=albedo*environment(dir,rough)*.64;}
       if(millMetal>0.){
         c+=environment(dir,rough)*albedo*millMetal*.56;
         c+=lightColor()*ggx(n,view,rough,.48)*shade*.45*millMetal;

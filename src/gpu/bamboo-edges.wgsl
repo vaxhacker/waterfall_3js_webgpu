@@ -57,7 +57,8 @@ fn bambooEdge(v:Varyings)->vec2f{
   return vec2f(bambooCover(at),select(0.,1.,solid));
 }
 fn bambooBlend(v:Varyings,cover:f32)->ZonePixel{
-  var pixel=bankLook(v);
+  const kind = 11;
+  var pixel = bankLook(v, kind);
   pixel.color.a=cover;
   pixel.dry.a=cover;
   pixel.wet.a=cover;

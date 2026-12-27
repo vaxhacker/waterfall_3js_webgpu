@@ -365,6 +365,10 @@ fn clearJetAt(t:f32)->f32 {
   return g.clearJet.x*(1.-smoothstep(g.clearJet.y,g.clearJet.y+.17,t*t))*(1.-g.ice.x);
 }
 fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
+  return sheetWhole(instance, x, t, history, lag);
+}
+
+fn sheetWhole(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   let upstream=g.channel.x>0.;
   let slot=instance%5u;
   let s=stream(slot);
@@ -1063,6 +1067,11 @@ fn ribbonSpray(cover:f32,gap:f32,age:f32,parcel:f32,water:f32)->f32{
   return mix(cover,1.,.95*near*drift*water);
 }
 fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:f32,threads:bool,
+  waterPixel:f32,footprint:f32,cordPixel:f32,silverPixel:f32,airPixel:f32,neonPixel:vec2f)->FallsBody {
+  return sheetUnbroken(r, track, lane, faceNormal, uv, syrupLane, threads, waterPixel, footprint, cordPixel, silverPixel, airPixel, neonPixel);
+}
+
+fn sheetUnbroken(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:f32,threads:bool,
   waterPixel:f32,footprint:f32,cordPixel:f32,silverPixel:f32,airPixel:f32,neonPixel:vec2f)->FallsBody {
   if(g.ice.x>.999){discard;}
   let pulse=releasePulse(r.coords.y);

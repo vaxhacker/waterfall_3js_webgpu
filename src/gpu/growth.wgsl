@@ -110,7 +110,7 @@ fn peltSite(p:vec3f,n:vec3f)->f32{
 // `crust` is the lichen on this surface. Built things keep it where stone wears a new kind.
 fn colonize(p:vec3f,n:vec3f,v:vec3f,wet:f32,footprint:f32,prop:bool,crust:f32,c:vec3f,rough:f32)->Colonies{
   var layer=Colonies(c,n,rough,vec3f(0.));
-  let extra=select(max(0.,g.carpet.x-1.),g.carpet.x,prop);
+  let extra=select(max(0.,bankMoss()-1.),bankMoss(),prop);
   let cover=select(1.,g.lichens.w,prop);
   if(cover<=0. || g.season.x<=0. || extra+crust+g.spores.x+g.spores.w==0.){return layer;}
   let uv=p.xy+vec2f(.53,.74)*p.z+vec2f(.4*p.y,-.13*p.x);

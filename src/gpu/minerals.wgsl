@@ -29,7 +29,7 @@ fn mineralEdge(q:vec3f,w:vec3f)->f32{
 }
 
 fn mineralSkin(p:vec3f,face:vec3f,n:vec3f,view:vec3f,c:vec3f,wet:f32,footprint:f32)->MineralSkin{
-  let bed=i32(g.scene.x);
+  let bed=i32(bankBed());
   let u=p*g.style.z;
   let field=fbm(u.xy+u.z*vec2f(.61,-.34));
   let salt=fbm(u.zy*3.4+u.x*.7);

@@ -326,6 +326,52 @@ test('the soft edges of the bamboo take their color from the bank', () => {
   }
 })
 
+test('placed rocks choose their own bed and pigment only in the scan shader', () => {
+  const { made } = everyModule()
+  const scans = [...made].filter(({ fragment }) => ['placedStoneFS', 'scanFS'].includes(fragment?.entryPoint))
+  assert.deepEqual(new Set(scans.map(p => p.fragment.entryPoint)), new Set(['placedStoneFS', 'scanFS']))
+  for (const { label, fragment } of scans) {
+    const placed = fragment.entryPoint === 'placedStoneFS'
+    const code = fragment.module.code
+    for (const name of ['stoneLook', 'bankBed', 'bankMoss', 'stoneDye']) {
+      assert.equal(code.split('fn ' + name + '(').length, 2, label)
+    }
+    assert.equal(code.includes('placedDye'), placed, label)
+    assert.equal(code.includes('return placedBed;'), placed, label)
+    assert.equal(code.includes('return placedMoss;'), placed, label)
+    assert.equal(code.includes('fn scanFS('), !placed, label)
+    assert.equal(code.split('albedo=dye.rgb').length, 2, label)
+  }
+})
+
+test('the pool and the monitor use the same effluent formula', async () => {
+  const shared = await readFile('src/gpu/effluent.wgsl', 'utf8')
+  const full = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
+  for (const pass of [full.pool, full.curtain]) {
+    assert.ok(pass.fragment.module.code.includes(compactShader(shared).trim()), pass.label)
+  }
+})
+
+test('only boiling water wraps the shared sheet and fog functions', () => {
+  const { modules } = everyModule(true)
+  for (const [own, wrapper, extra] of [
+    ['sheetWhole', 'sheetPoint', 'boilProgress'],
+    ['sheetUnbroken', 'fallingSheet', 'boilProgress'],
+    ['mistOwnPlace', 'mistPlace', 'boilPlace'],
+  ]) {
+    const seen = new Set()
+    for (const { code, label } of modules) {
+      if (!code.includes('fn ' + wrapper + '(')) continue
+      const boiling = label.startsWith('Boiling')
+      seen.add(boiling)
+      assert.equal(code.split('fn ' + wrapper + '(').length, 2, label)
+      assert.equal(code.split('fn ' + own + '(').length, 2, label)
+      assert.equal(code.includes('fn ' + extra + '('), boiling, label)
+    }
+    assert.equal(seen.size, 2, wrapper)
+  }
+})
+
 test('the GPU object of a native test is never collected', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'native-gpu-'))
   try {
