@@ -235,24 +235,34 @@ test('stereo Echo scenes retain their automation, delay and bypass with no multi
 test('the output guard preserves quiet mixes and leaves room between paired attack samples', () => {
   const curve = m.outputGuardCurve()
   const half = (curve.length - 1) / 2
-  assert.ok(m.guardKnee >= .54)
+  assert.ok(m.guardKnee >= .578125)
   for (let i = 0; i <= half; i++) {
     const x = curve[half + i]
     if (i / half <= m.guardKnee) assert.equal(x, i / half)
     if (i) assert.ok(x >= curve[half + i - 1] && x === -curve[half - i])
-    assert.ok(x <= .625)
+    assert.ok(x <= .59375)
   }
   // Two adjacent hits with opposite-polarity side lobes. A sample peak
   // check alone misses the largest excursion, halfway between the hits.
-  const hit = [-.35, .2, -.94, -.94, .2, -.35]
-  let reconstructed = 0
-  for (const [i, x] of hit.entries()) {
-    const pos = (1 + x) * half, j = Math.floor(pos)
-    const y = curve[j] + (pos - j) * (curve[j + 1] - curve[j])
-    const phase = Math.PI * (i - 2.5)
-    reconstructed += y * Math.sin(phase) / phase
+  function midpoint(hit) {
+    let reconstructed = 0
+    for (const [i, x] of hit.entries()) {
+      const pos = (1 + x) * half, j = Math.floor(pos)
+      const y = curve[j] + (pos - j) * (curve[j + 1] - curve[j])
+      const phase = Math.PI * (i - (hit.length - 1) / 2)
+      reconstructed += y * Math.sin(phase) / phase
+    }
+    return Math.abs(reconstructed)
   }
-  assert.ok(Math.abs(reconstructed) > .95 && Math.abs(reconstructed) < .99)
+  const pair = midpoint([-.35, .2, -.94, -.94, .2, -.35])
+  assert.ok(Math.abs(pair - .93) < .001, String(pair))
+  // A longer attack modeled on a doubled, noisy 192 kHz return. Including
+  // the surrounding samples catches overshoot missed by the short pair.
+  const burst = midpoint([
+    -.283, -.825, -.825, -.647, .054, -.741, -.033, -.702,
+    -.736, -.008, -.825, .015, -.825, -.115, -.300, -.825,
+  ])
+  assert.ok(burst > .95 && burst < .99, String(burst))
 })
 
 test('linked limiter sees both ears’ peaks 1.5 ms ahead and never passes its ceiling, even at maximum drive', () => {

@@ -9,10 +9,10 @@ const install = audioModule(limiterSource)
 // A coherent return can push reconstructed peaks above full scale even
 // when every stored sample fits. Leave extra room around loud attacks.
 // This static transfer reduces that risk. It cannot bound every waveform.
-export const guardKnee = 19 / 32
+export const guardKnee = 37 / 64
 export function outputGuardCurve() {
   // The knee falls exactly on a table entry. Interpolation below it is unity.
-  const width = 1 / 32
+  const width = 1 / 64
   return Float32Array.from({ length: 4097 }, (_, i) => {
     const x = i / 2048 - 1
     const excess = Math.abs(x) - guardKnee
