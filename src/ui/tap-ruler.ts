@@ -169,6 +169,9 @@ export class TapRuler extends ScenePart {
       const key = tapKey(n, d.lane)
       if (d.superseded.has(key)) continue
       const [, min, max, step] = multitap.controls[key]
+      // A pointer can cross several taps between events. Interpolating by
+      // i/distance puts each skipped tap on the stroke before its own value snaps
+      // to the dial step.
       const y = distance ? d.lastY + (e.clientY - d.lastY) * i / distance : e.clientY
       const value = clamp((bottom - y) / height, 0, 1)
       const next = Number((min + step * Math.round(value * (max - min) / step)).toFixed(3))
@@ -266,6 +269,10 @@ export class TapRuler extends ScenePart {
       const path = []
       let previous: { x: number; l: number; r: number } | undefined
       for (let t = first; t < grid * 16.5 && level > 0.001; t += period) {
+        // At one grid interval the strike sits at x = 16, halfway across the first
+        // 32-unit cell. Each stem uses √level. A centred tap at 25% reaches half
+        // height on each side. With feedback .25 each repeat halves the displayed
+        // height.
         const x = (t / grid - 0.5) * 32
         const l = 15 - 12 * Math.sqrt(level * (1 - Math.max(0, pan)))
         const r = 19 + 12 * Math.sqrt(level * (1 + Math.min(0, pan)))
