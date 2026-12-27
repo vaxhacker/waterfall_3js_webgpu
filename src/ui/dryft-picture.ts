@@ -27,11 +27,13 @@ export interface OpenLayer { readonly layer: Family; readonly key: Parameter }
  * each layer and the page of controls open below it. */
 export class DryftPicture extends LitElement {
   static override properties = {
+    scene: { attribute: false },
     settings: { attribute: false }, live: { attribute: false }, air: { attribute: false }, readings: { attribute: false }, view: { attribute: false },
     phone: { type: Boolean, reflect: true }, active: {},
     guides: { state: true }, near: { state: true }, held: { state: true }, full: { type: Boolean },
   }
   static override styles = [focus, styles]
+  declare scene?: object | undefined
   declare settings: Settings
   declare live: Settings
   declare air: ChamberAir
@@ -250,7 +252,7 @@ export class DryftPicture extends LitElement {
           ${guides.traces.map(({ layer, d, dash }) => svg`<path d=${d} ?data-lit=${layer === noted} ?data-bank=${layer === 'fog' && grips.some(g => g.id === 'bank')} style=${`stroke:${deskLayer(layer).hue}`} stroke-dasharray=${dash ? '3 5' : 'none'}/>`)}
           ${guides.dots.map(({ x, y }) => svg`<circle cx=${x} cy=${y} r="2.3" ?data-lit=${!!noted}/>`)}</svg>
         ${grips.map(grip => this.handle(grip))}
-        ${vane ? html`<wind-vane param="moteWind" .value=${settings.moteWind} .wind=${this.live.wind * this.live.moteWind}></wind-vane>` : nothing}
+        ${vane ? html`<wind-vane .scene=${this.scene} param="moteWind" .value=${settings.moteWind} .wind=${this.live.wind * this.live.moteWind}></wind-vane>` : nothing}
         ${this.notes()}
         <div class="corners">${this.button('presets', 'Presets', 'layers', 'Presets')}${this.button('engine', 'Motion', 'sliders', 'Motion settings')}</div>` : nothing}
       <button type="button" class="corner expand" aria-expanded=${full} @click=${() => emit(this, 'toggle-vat', undefined)}>

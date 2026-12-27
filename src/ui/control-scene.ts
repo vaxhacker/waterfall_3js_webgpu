@@ -1,3 +1,4 @@
+import type { ReactiveControllerHost } from 'lit'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 
@@ -23,12 +24,25 @@ export class ControlScene {
     emit(element, request, (scene: ControlScene) => { found = scene })
     return found
   }
+  /** Follow the surrounding editor for the lifetime of this connection.
+   * A panel showing the other deck supplies its own visit instead. */
+  static connect(host: Element & ReactiveControllerHost & Control) {
+    let leave: (() => void) | undefined
+    host.addController({
+      hostConnected() {
+        if (!host.scene) leave = ControlScene.find(host)?.follow(host)
+      },
+      hostDisconnected() {
+        leave?.()
+        leave = undefined
+      },
+    })
+  }
   follow(control: Control) {
     this.controls.add(control)
     control.scene = this.visit
     return () => {
-      this.controls.delete(control)
-      if (control.scene === this.visit) control.scene = undefined
+      if (this.controls.delete(control) && control.scene === this.visit) control.scene = undefined
     }
   }
   load(visit: object | undefined) {

@@ -39,7 +39,6 @@ export class DragTarget extends LitElement {
   declare scene?: object | undefined
   declare binding?: string
   private readonly gestures = new SceneGesture(this)
-  private leave: (() => void) | undefined
   private sending: PointerEvent | KeyboardEvent | undefined
   /** The owner can take just the settings moved by this pull or step.
    * Wheel steps are instantaneous and have no corresponding release. */
@@ -47,20 +46,12 @@ export class DragTarget extends LitElement {
 
   constructor() {
     super()
+    ControlScene.connect(this)
     this.gesture = new PressDrag()
     this.label = this.text = this.hint = ''
     this.value = this.min = 0
     this.max = 1
     this.expanded = this.quiet = false
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    if (!this.scene) this.leave = ControlScene.find(this)?.follow(this)
-  }
-  override disconnectedCallback() {
-    this.leave?.()
-    this.leave = undefined
-    super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (this.hasUpdated && (changed.has('binding') || changed.has('gesture'))) this.gestures.retire()

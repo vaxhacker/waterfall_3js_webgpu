@@ -266,6 +266,35 @@ export async function checkMoonbeamz(page) {
     await typed(glass.locator('[data-optic=mist]'), titles.moonBeamMist, '2.5')
     await typed(meter, titles.moonBeamMist, '1.75')
     assert.equal(await read('moonBeamMist'), 1.75)
+    // The meter keeps one wheel when search or a scene cut changes its target.
+    const trim = app.locator('trim-wheel input')
+    const [wx, wy] = await center(trim)
+    await page.mouse.move(wx, wy)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(wx + 20, wy)
+      assert.equal(await trim.evaluate(el => el.hasAttribute('data-manual-hold')), true)
+      await app.evaluate(studio => studio.reveal('moonBeamWidth'))
+      assert.equal(await trim.evaluate(el => el.hasAttribute('data-manual-hold')), false)
+      await drain()
+      await page.mouse.move(wx + 45, wy)
+      assert.deepEqual(await drain(), [], 'the old wheel does not turn a different trim')
+    } finally {
+      await page.mouse.up()
+    }
+    await trim.focus()
+    await page.keyboard.down('ArrowLeft')
+    try {
+      assert.equal(await trim.evaluate(el => el.hasAttribute('data-manual-hold')), true)
+      await view.evaluate(el => { el.owner = {} })
+      await page.waitForFunction(input => !input.hasAttribute('data-manual-hold'), await trim.elementHandle())
+      await drain()
+      await page.keyboard.down('ArrowLeft')
+      assert.deepEqual(await drain(), [], 'a repeated arrow cannot edit the next visit')
+    } finally {
+      await page.keyboard.up('ArrowLeft')
+    }
+    await app.evaluate(studio => studio.reveal('moonBeamMist'))
     await grip('mist').click()
     assert.equal(await strip(), 'rest', 'the same grip puts the strip away')
 

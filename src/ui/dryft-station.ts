@@ -88,7 +88,7 @@ export class DryftStation extends SettingsPanel {
   }
   private regulator(key: Parameter, hue: string, bare = false) {
     const [label, form] = parts[key] ?? [controls[key][0], 'lens' as const]
-    return html`<brass-regulator .param=${key} .value=${this.settings[key]} .label=${label} .form=${form} .hue=${hue}
+    return html`<brass-regulator .scene=${this.editVisit} .param=${key} .value=${this.settings[key]} .label=${label} .form=${form} .hue=${hue}
       ?active=${this.active === key} ?bare=${bare}></brass-regulator>`
   }
   /** The setting in hand, or what a hand can do. */
