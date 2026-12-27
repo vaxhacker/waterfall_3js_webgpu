@@ -10,6 +10,7 @@ import { nativeGpu } from './native-gpu.mjs'
 const photo = process.env.PHOTO === '1'
 const timed = process.env.TIMESTAMPS === '1'
 const historical = process.env.HISTORY === '1'
+const reportPixels = process.env.REPORT_PIXELS === '1'
 const {
   CASCADE_DAWN, CASCADE_MAPS, WIDTH = 512, PATCH = '{}',
   FRAMES = photo ? 7 : 9, WARMUP = photo ? 0 : 2, STEP = photo ? 0 : 2,
@@ -21,6 +22,7 @@ if (!base || !CASCADE_DAWN) throw Error('Set CASCADE_DAWN and pass the baseline 
 const overrides = JSON.parse(PATCH)
 const variants = Array.isArray(overrides) ? overrides : [overrides]
 assert.ok(variants.length && variants.every(s => s && typeof s === 'object' && !Array.isArray(s)))
+if (reportPixels) assert.ok(!historical && !photo, 'REPORT_PIXELS needs two comparable live outputs')
 if (photo) assert.ok(+STEP === 0 && +FRAMES + +WARMUP < 8, 'Photo takes eight frozen samples')
 const width = Number(WIDTH), height = Math.round(width * 9 / 16)
 const frames = Number(FRAMES), warmup = Number(WARMUP), steps = Number(STEP)
@@ -28,7 +30,8 @@ assert.ok(Number.isInteger(warmup) && warmup >= 0)
 assert.ok(Number.isInteger(frames) && frames > 0 && Number.isInteger(steps) && steps >= 0 && steps <= 8)
 if (!scenes.length) scenes.push('0', '390', '370')
 
-async function source(directory) {
+// Even a self-comparison needs independent module caches.
+async function source(directory, slot) {
   const { outputFiles } = await build({
     stdin: {
       contents: ['gpu/renderer', 'gpu/materials', 'sim/settings', 'sim/modulation', 'sim/camera',
@@ -38,9 +41,9 @@ async function source(directory) {
     bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
     loader: { '.wgsl': 'text', '.bin': 'binary', '.webp': 'empty' },
   })
-  return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+  return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}#${slot}`)
 }
-const builds = [await source(base), await source(process.env.CANDIDATE ?? '.')]
+const builds = [await source(base, 0), await source(process.env.CANDIDATE ?? '.', 1)]
 const { gpu, globals } = nativeGpu(process.platform === 'linux' ? ['backend=vulkan'] : [])
 Object.assign(globalThis, globals)
 const adapter = await gpu.requestAdapter()
@@ -157,6 +160,26 @@ async function read(texture, mipLevel) {
   return result
 }
 
+// Report all changed RGBA pixels across a moving sequence before failing.
+// This mode is useful when calibrating a reference against itself.
+async function pixels(players) {
+  const [before, after] = players.map(p => p.output)
+  assert.equal(before.format, 'rgba8unorm')
+  assert.equal(after.format, before.format)
+  const a = await read(before, 0)
+  const b = await read(after, 0)
+  assert.equal(a.length, b.length)
+  let changed = 0, max = 0
+  for (let start = 0; start < a.length; start += 4) {
+    let delta = 0
+    for (let i = start; i < start + 4; i++) delta = Math.max(delta, Math.abs(a[i] - b[i]))
+    if (delta) changed++
+    max = Math.max(max, delta)
+  }
+  assert.deepEqual(errors, [])
+  return { changed, max }
+}
+
 function images({ output, renderer }) {
   const { opaque, color, depth, radiance, mirror, glow } = renderer.images
   return {
@@ -172,6 +195,7 @@ try {
     assert.equal(builds[1].presets[id].name, name)
     const draw = players.map((player) => load(player, +id, patch))
     const ms = [[], []], startup = [[], []], timestamps = [[], []]
+    const changes = []
     let readbacks = 0
     for (let frame = 0; frame <= frames + warmup; frame++) {
       for (const slot of frame % 2 ? [1, 0] : [0, 1]) {
@@ -185,6 +209,11 @@ try {
       // Releases can have different assets and shaders. Never report
       // historical timing as a successful image equivalence check.
       if (historical) continue
+      if (reportPixels) {
+        changes.push(await pixels(players))
+        await Promise.all(players.map(player => player.renderer.looks.pending))
+        continue
+      }
       const [a, b] = players.map(images)
       assert.deepEqual(Object.keys(a), Object.keys(b))
       for (const key of Object.keys(a)) {
@@ -214,6 +243,15 @@ try {
         }
       }
       assert.deepEqual(errors, [])
+    }
+    if (reportPixels) {
+      const changed = changes.map(delta => delta.changed)
+      const total = changed.reduce((a, b) => a + b, 0)
+      const max = Math.max(...changes.map(delta => delta.max))
+      const samples = changes.length * width * height
+      console.log(JSON.stringify({ name, patch, samples, changed, total, max }))
+      if (total) process.exitCode = 1
+      continue
     }
     const [before, after] = ms.map((row) => Math.round(row.reduce((total, x) => total + x, 0)))
     const gpuMedianMs = study ? timestamps.map(medianTimes) : undefined
