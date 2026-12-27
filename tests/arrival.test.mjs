@@ -13,7 +13,7 @@ const { outputFiles } = await bundle(`
   export { defaults, preset, presets } from './src/sim/settings'
   export { bank, readySounds } from './build/ready-sounds.mjs'
 `)
-const { applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, sourcePower, defaults, forgetArrivals, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
+const { applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, setSavedSwitch, savedSwitch, sourcePower, defaults, forgetArrivals, levelsTaken, mixKey, mixerBuses, playing, preset, presets,
   readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const measured = JSON.parse(await readFile('src/sim/arrival-levels.json', 'utf8'))
 const loudness = (key, name, level) => measured[key][name] + 20 * Math.log10(level / 100)
@@ -59,6 +59,20 @@ test('closed strips keep their own levels until a later edit brings each one bac
   apply({ audioDrops: 0 })
   assert.equal(sourcePower(written, falls, true, owner).audioDrops, undefined)
   assert.equal(sourcePower(written, pan, true, owner).audioSteel, 35)
+})
+
+test('a device switch follows Undo until another editor turns up the saved source', () => {
+  const owner = {}, resumed = {}, key = 'audioWf33'
+  const state = { level: 61, muted: true }
+  const off = { ...defaults, [key]: 0 }
+  setSavedSwitch(owner, key, state)
+  followParkedLevels(owner, off)
+  assert.equal(savedSwitch({}, key), undefined)
+  carryArrivals(owner, resumed)
+  assert.deepEqual(savedSwitch(resumed, key), state)
+  followParkedLevels(resumed, { ...off, [key]: 48 })
+  followParkedLevels(resumed, off)
+  assert.equal(savedSwitch(resumed, key), undefined, 'a fade to zero does not revive the old level or mute')
 })
 
 test('every source and every ready-made sound has been measured', () => {

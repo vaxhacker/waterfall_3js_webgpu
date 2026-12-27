@@ -8,7 +8,7 @@
  */
 import measured from './arrival-levels.json'
 import { busGain, mixerBuses, mixKey, type Strip } from './mixer'
-import type { Settings } from './settings'
+import type { Parameter, Settings } from './settings'
 
 export type Source = (typeof mixerBuses)[number]['sources'][number]
 const levels: Partial<Record<Source, Readonly<Record<string, number>>>> = measured
@@ -59,7 +59,9 @@ export function arrival(s: Settings, key: Source, sound = '') {
 
 // A visit can outlive its window and move to either A/B side. An equal
 // number on the other deck might be an authored level, never an automatic one.
+type Switch = { level: number; muted: boolean }
 class Levels {
+  readonly switches = new Map<Parameter, Switch>()
   readonly given = new Map<Source, Set<number>>()
   readonly taken = new Map<Source, number>()
   readonly parked = new WeakMap<Settings, Map<Strip, Partial<Settings>>>()
@@ -77,6 +79,14 @@ function historyFor(owner: object) {
   }
   return history
 }
+
+// An instrument switch can mute a modulated level. Keep that fact tied to
+// the same visit as the parked strip, even across Undo and a closed window.
+export function setSavedSwitch(owner: object, key: Parameter, state: Switch | undefined) {
+  if (state) historyFor(owner).switches.set(key, state)
+  else visits.get(owner)?.switches.delete(key)
+}
+export const savedSwitch = (owner: object, key: Parameter) => visits.get(owner)?.switches.get(key)
 
 /** Mixer, standalone channels and inline strips share explicit power
  * changes for this visit only. Two visits can reuse the exact same frame.
@@ -114,7 +124,9 @@ export function copyParkedLevels(before: Settings | undefined, after: Settings, 
 // Standalone previews lack a visit and use their own explicit frame pair.
 export function followParkedLevels(owner: object, frame: Settings) {
   const history = visits.get(owner)
-  if (!history?.parkedAt || history.parkedAt === frame) return
+  if (!history) return
+  for (const key of history.switches.keys()) if (frame[key]) history.switches.delete(key)
+  if (!history.parkedAt || history.parkedAt === frame) return
   copyParkedLevels(history.parkedAt, frame, owner)
   history.parkedAt = history.parked.has(frame) ? frame : undefined
 }

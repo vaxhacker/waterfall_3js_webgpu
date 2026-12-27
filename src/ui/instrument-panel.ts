@@ -1,5 +1,5 @@
 import { html, type PropertyDeclarations } from 'lit'
-import { arrive, type Source } from '../sim/arrival'
+import { arrive, setSavedSwitch, savedSwitch, type Source } from '../sim/arrival'
 import { macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { controls, type Parameter, type Settings } from '../sim/settings'
@@ -9,11 +9,6 @@ import { SceneGesture } from './scene-gesture'
 import { SettingsPanel, emit } from './fields'
 import { displayValue } from './parameter-help'
 import './preset-picker'
-
-/** A visit can change owners (including a swap of A and B) and reopen
- * its editor. Its level and any mute the switch applied travel together. */
-type Parked = { level: number; muted: boolean }
-const switches = new WeakMap<object, Map<Parameter, Parked>>()
 
 /** An LFO or another signal moves this setting, by itself or through a macro. */
 const mapped = (s: Settings, key: Parameter) => !!s.routes[key] ||
@@ -43,16 +38,14 @@ export abstract class InstrumentPanel extends SettingsPanel {
   protected modulated(key: Parameter) { return mapped(this.own, key) }
 
   protected followVolume(key: Parameter, volume: number) {
-    if (volume) switches.get(this.switchOwner)?.delete(key)
+    if (volume) setSavedSwitch(this.switchOwner, key, undefined)
   }
   /** What an instrument's own switch sets to turn it off. A volume that an LFO
    * moves does not stay at zero, so then the strip is muted as well. */
   protected switchOff(key: Parameter, mute: Parameter): Partial<Settings> {
     const { own } = this
     const muted = mapped(own, key)
-    const memory = switches.get(this.switchOwner) ?? new Map<Parameter, Parked>()
-    memory.set(key, { level: own[key], muted })
-    switches.set(this.switchOwner, memory)
+    setSavedSwitch(this.switchOwner, key, { level: own[key], muted })
     return muted ? { [key]: 0, [mute]: 1 } : { [key]: 0 }
   }
   /** What brings a volume of zero back: the one its switch turned off, or one
@@ -65,7 +58,7 @@ export abstract class InstrumentPanel extends SettingsPanel {
       typeof sound === 'string' ? arrive(own, key, sound, {}, wake, this.scene) : wake ? { [key]: sound } : {}
     if (own[key]) return fitting(false)
     if (mapped(own, key) && !s[mute] && s[key]) return {}
-    const kept = switches.get(this.switchOwner)?.get(key)?.level
+    const kept = savedSwitch(this.switchOwner, key)?.level
     if (mapped(own, key) && s[mute] && kept === 0) return { [mute]: 0 }
     if (!kept) return fitting(true)
     return typeof sound === 'string' ? arrive({ ...own, [key]: kept }, key, sound, { [key]: kept }, false, this.scene) : { [key]: kept }
@@ -74,7 +67,7 @@ export abstract class InstrumentPanel extends SettingsPanel {
    * The scene tells after Redo or reload. The switch remembers if the LFO is gone. */
   protected switchOn(patch: Partial<Settings>, key: Parameter, mute: Parameter) {
     const { own } = this
-    if (patch[key] && patch[mute] === undefined && !own[key] && own[mute] && (switches.get(this.switchOwner)?.get(key)?.muted || mapped(own, key))) this.tune({ [mute]: 0 })
+    if (patch[key] && patch[mute] === undefined && !own[key] && own[mute] && (savedSwitch(this.switchOwner, key)?.muted || mapped(own, key))) this.tune({ [mute]: 0 })
   }
   /** One slider, with the value it has right now beside the one it was given,
    * or `inPlace` of it where a row has no room for both. `idle` says why the
