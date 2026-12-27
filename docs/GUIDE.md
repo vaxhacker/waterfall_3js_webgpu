@@ -394,6 +394,8 @@ Click a numeric readout for exact entry. Enter commits a valid value. Escape can
 
 ## Move a slider automatically
 
+**Take manual control.** Press a slider or hold an arrow key. The amber **Manual hold** light names the setting. Its automatic motion pauses under your hand. Release the pointer or the last arrow key and the existing connections resume. You can hold several controls at once. In an A/B mix the hold stays with the deck you touched, even when you swap sides.
+
 **Design an LFO** in **Apps → LFO Studio**. A, B, C and D are shared. Changing A’s shape or depth affects every destination listed for A. Select a destination to visit its control.
 
 **Assign it at the control**. Reveal the letters with the waveform button if needed. Click A to connect. Drag the lit A sideways to adjust just this connection, or click it for a slider and **Disconnect**. Holding a letter or pressing ↓ also opens the editor. Changing the amount or range on an unlit letter connects it.

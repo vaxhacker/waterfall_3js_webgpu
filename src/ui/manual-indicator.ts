@@ -34,9 +34,9 @@ export class ManualIndicator extends LitElement {
 
   protected override render() {
     const names = Array.from(new Set(this.held.values()), key => sliderLabel(key))
-    const extra = names.length > 1 ? ' +' + (names.length - 1) : ''
     return html`<output role="status" aria-live="polite" aria-atomic="true">${names.length
-      ? html`<b>Manual hold</b><span>${names[0]}${extra}</span>`
+      ? html`<b>Manual hold</b> <span>${names.join(', ')}</span>
+          ${names.length > 1 ? html`<small aria-hidden="true">${names.length}</small>` : nothing}`
       : nothing}</output>`
   }
 }
