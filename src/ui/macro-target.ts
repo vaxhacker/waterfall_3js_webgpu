@@ -18,6 +18,15 @@ export class MacroAssignment extends LitElement {
   declare target: MacroTarget
   declare value: number
 
+  /** Jump to the same range editor from a patch diagram or a bank. */
+  reveal() {
+    const details = this.renderRoot.querySelector('details')
+    if (!details) return
+    details.open = true
+    details.querySelector('summary')?.focus({ preventScroll: true })
+    details.scrollIntoView({ block: 'nearest' })
+  }
+
   private edit(change: Partial<MacroTarget> | null) {
     const next = change && { ...this.target, ...change }
     if (next?.at === 0) next.home = next.low
@@ -37,7 +46,7 @@ export class MacroAssignment extends LitElement {
       </summary>
       <small>${pathFor(key)} · ${number(home)} ${unit} at ${+at.toFixed(1)}%</small>
       <div class="values">
-        ${numberField('At 0%', low, min, max, 'Destination at the left end of this macro.', (n) => this.edit({ low: n }), step === 1)}
+        ${numberField('At 0%', low, min, max, 'Destination at the left end of the input.', (n) => this.edit({ low: n }), step === 1)}
         ${numberField('At 100%', high, min, max, 'Destination at the right end. It can be lower than the left.', (n) => this.edit({ high: n }), step === 1)}
         ${numberField('Curve', curve, 0.1, 5, 'Below 1 responds sooner. Above 1 responds more strongly near the ends.', (n) => this.edit({ curve: n }))}
       </div>

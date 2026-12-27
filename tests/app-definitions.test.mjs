@@ -67,6 +67,16 @@ test('a new app is in the catalog, the menu, search and the notes', () => {
   assert.deepEqual(m.findApps('zeppelin').ids, ['trial'])
 })
 
+test('Octopus owns its dial and wiring, and only lights up with an assigned arm', () => {
+  assert.equal(m.findApps('octopus').ids[0], 'octopus')
+  assert.ok(m.findApps('parameter router').ids.includes('octopus'))
+  assert.equal(m.instrumentFor('octopusInput'), 'octopus')
+  assert.equal(m.instrumentFor('octopus'), 'octopus')
+  assert.equal(m.sceneActivity('octopus', m.defaults), '')
+  const octopus = { source: 'octopusInput', targets: [{ key: 'mist' }] }
+  assert.equal(m.sceneActivity('octopus', { ...m.defaults, octopus }), '1 destination')
+})
+
 test('its light and its settings lead to it', () => {
   assert.equal(m.sceneActivity('trial', m.defaults), '')
   assert.equal(m.sceneActivity('trial', { ...m.defaults, trialSpray: 1 }), 'On trial')

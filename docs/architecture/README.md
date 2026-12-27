@@ -99,6 +99,15 @@ A loaded visit is the lifetime of an edit. Two visits can have the same scene na
 - [SceneGesture](../../src/ui/scene-gesture.ts) retires stale inputs without writing into a replacement scene. On a genuine local Cancel restore only the touched saved fields. [SceneUndo](../../src/ui/scene-undo.ts) checks both the visit and the edited fields. Keep the rest of the editor mounted so focus and view preferences survive.
 - Resolve an asynchronous action, such as a material sample, against its originating editor and visit. Drop it if either disappeared. Store automatic and manual levels with the visit and carry that memory through same-visit history recovery.
 
+### Linking settings with Octopus
+
+[Octopus](../../src/sim/octopus.ts) stores one input and up to eight destinations in the scene. Try linking Mist density and Crosswind, then reverse the Crosswind range. Choosing Flow rate as input makes every editor of Flow rate drive both destinations. Changing the input or adding an arm preserves the current values.
+
+- [ParameterPicker](../../src/ui/parameter-picker.ts) and [MacroAssignment](../../src/ui/macro-target.ts) serve both Macros and Octopus. Editors submit ordinary scene edits. Closing the window leaves the links active.
+- A saved input edit moves the linked settings in the same history entry. A manual destination edit becomes the pivot for future moves. An explicitly supplied destination wins when a recipe names both.
+- The [control sampler](../../src/sim/modulation.ts) resolves the input once. It writes arm values into a temporary frame, then applies each destination’s own routes. A held input or destination takes priority. The scene keeps its saved numbers. A picture sensor cannot reach a restricted score setting through an arm.
+- Targets cannot include the input, another macro, an upstream LFO clock, or settings that rebuild the landscape. The existing mapping validator and interpolation rules cover the ranges, curves, steps and direction. Older files open with an unconnected dial at 50%.
+
 ## Saved work
 
 `restoreScene` in [config.ts](../../src/sim/config.ts) checks a whole file before it changes anything. One number out of range refuses the file, so whatever the simulation can reach has to fit the reader's limits.

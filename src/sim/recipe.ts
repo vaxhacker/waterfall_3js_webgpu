@@ -1,6 +1,8 @@
+import type { Held } from './drivers'
 import { audioDefaults } from './audio-design'
 import { isInsert } from './insert-design'
 import { isMacro } from './macro-dials'
+import { editOctopus } from './octopus'
 import { editMasters } from './macros'
 import { copyValues, draftFrame } from './frames'
 import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
@@ -9,7 +11,7 @@ import { controls, defaults, palette, withLiquid, type Settings, type Parameter 
  * With a route present a drum or grain pattern could be driving the image.
  * Only sound controls with an explicit owner can skip the draw. */
 export function isolatedAudioEdit(s: Settings, patch: Partial<Settings>) {
-  if (Object.keys(s.routes).length) return false
+  if (Object.keys(s.routes).length || s.octopus.targets.length) return false
   const keys = Object.keys(patch)
   return keys.length > 0 && keys.every((key) => Object.hasOwn(audioDefaults, key) || isInsert(key))
 }
@@ -17,7 +19,7 @@ export function isolatedAudioEdit(s: Settings, patch: Partial<Settings>) {
 /** The scene after one edit, as a view over the scene before it. Its own
  * fields are all that the edit changes, including the controls which follow a
  * selector or a macro, so a long recipe can assign them to a private copy. */
-export function patchView(s: Settings, patch: Partial<Settings>): Settings {
+export function patchView(s: Settings, patch: Partial<Settings>, held?: ReadonlyMap<Parameter, Held>): Settings {
   const material = patch.liquid
   const next = Object.assign(
     draftFrame(s),
@@ -32,7 +34,7 @@ export function patchView(s: Settings, patch: Partial<Settings>): Settings {
       : {},
     patch,
   )
-  return editMasters(s, next, patch)
+  return editOctopus(s, editMasters(s, next, patch), patch, held)
 }
 
 /** Shared by the live editor and the preset-reproduction check. Changes
@@ -44,8 +46,8 @@ export function finitePatch<T extends object>(patch: T): T {
   return good.length === entries.length ? patch : Object.fromEntries(good) as T
 }
 
-export function applyPatch(s: Settings, patch: Partial<Settings>): Settings {
-  return Object.assign(copyValues(s), patchView(s, patch))
+export function applyPatch(s: Settings, patch: Partial<Settings>, held?: ReadonlyMap<Parameter, Held>): Settings {
+  return Object.assign(copyValues(s), patchView(s, patch, held))
 }
 
 export type EditableKey = {

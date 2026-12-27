@@ -16,6 +16,7 @@ const switches = new WeakMap<object, Map<Parameter, Parked>>()
 
 /** An LFO or another signal moves this setting, by itself or through a macro. */
 const mapped = (s: Settings, key: Parameter) => !!s.routes[key] ||
+  s.octopus.targets.some(target => target.key === key) ||
   macroKeys.some((macro, i) => s.routes[macro] && macros(s)[i]?.targets.some(target => target.key === key))
 
 /** The app supplies read-only transport and meter access. An instrument

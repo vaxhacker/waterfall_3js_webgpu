@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
+import { octopusChecks } from './octopus-checks.mjs'
 import { macroMatrix } from './macro-matrix.mjs'
 import { macroAudit } from './macro-audit.mjs'
 import { musicMacroChecks } from './music-macros.mjs'
@@ -12,6 +13,7 @@ const { outputFiles } = await build({
     contents: [
       'settings',
       'macros',
+      'octopus',
       'macro-dials',
       'material-edits',
       'macro-recipes',
@@ -59,6 +61,7 @@ const m = await import(
 const { macroKeys, macros, applyPatch, preset, modulate, validateSettings } = m
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} vs ${b}`)
 
+octopusChecks(m)
 macroMatrix(m)
 macroAudit(m)
 macroPresetChecks(m)

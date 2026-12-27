@@ -2,6 +2,7 @@
  * Settings that came after scenes were being shared, with the values that
  * older links and files get for them.
  */
+import { emptyOctopus } from './octopus-design'
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
 import { fieldMics } from './field-mic-design'
@@ -35,6 +36,7 @@ export const fittedLandscape = { resortReplace: 0, hallCut: 1 }
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
 export const laterDefaults = {
+  octopus: emptyOctopus,
   bankLightmap: 0,
   ...groupDefaults,
   ...wf2080.defaults,

@@ -1,10 +1,10 @@
-import { isMacro, macroKeys, type MacroKey } from '../sim/macro-dials'
+import { macroKeys, type MacroKey } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { channels, frequency, type Channel } from '../sim/modulation'
 import { defaults, type Parameter, type Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
 import type { Field } from './fields'
-import { display, percent, signalName } from './input-routing'
+import { children, display, percent, signalName } from './input-routing'
 import { known } from './setting-finder'
 import { placeOf } from './setting-tree'
 
@@ -12,6 +12,7 @@ import { placeOf } from './setting-tree'
 export type Mover = { readonly name: string; readonly detail: string } & (
   | { readonly kind: 'lfo'; readonly bit: number; readonly channel: Channel }
   | { readonly kind: 'sidechain'; readonly bit: 16 }
+  | { readonly kind: 'octopus'; readonly key: Parameter }
   | { readonly kind: 'macro'; readonly key: MacroKey }
 )
 
@@ -50,12 +51,18 @@ export function moversOf(s: Settings, field: Field): readonly Mover[] {
     found.push({ kind: 'macro', key: macro, name: `Macro ${i + 1} · ${label}`,
       detail: `${display(key, target.low)} to ${display(key, target.high)}${by.length ? ` · moved by ${by.join(', ')}` : ''}` })
   }
+  const arm = s.octopus.targets.find(t => t.key === key)
+  if (arm) {
+    const source = s.octopus.source
+    found.push({ kind: 'octopus', key: source, name: 'Octopus · ' + settingLabel(source),
+      detail: display(key, arm.low) + ' to ' + display(key, arm.high) })
+  }
   return found
 }
 
-/** The settings a macro moves. Any other setting moves nothing. */
+/** The settings a macro or an Octopus input moves. */
 export const movedBy = (s: Settings, field: Field): readonly Field[] =>
-  isMacro(field) ? (macros(s)[macroKeys.indexOf(field)]?.targets ?? []).map(({ key }) => key) : []
+  children(s, field as Parameter)
 
 let places: Map<string, Field[]> | undefined
 /** The other settings in the same folder, in the order they are declared. */

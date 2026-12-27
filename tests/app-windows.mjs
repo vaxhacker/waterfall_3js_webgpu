@@ -14,6 +14,7 @@ export const apps = {
   designer:'waterfall-designer',
   spectra:'spectra-scope',
   lfo:'lfo-rack',
+  octopus: 'octopus-studio',
   sensor:'sensor-studio',
   interface: 'interface-studio',
   metal: 'metal-studio',
@@ -129,6 +130,7 @@ export async function checkAppWindows(fixture, page, some) {
     await shell.locator(tag).waitFor({ state: 'visible' })
     assert.equal(await shell.getAttribute('front'), '')
     assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
+    if (id === 'octopus') await (await import('./octopus-device.mjs')).checkOctopus(shell.locator(tag), page)
     if (id === 'suno') {
       assert.ok(await shell.locator('header suno-mark:not([faceplate])').isVisible())
       assert.ok(await shell.locator('suno-studio suno-mark[faceplate]').isVisible())

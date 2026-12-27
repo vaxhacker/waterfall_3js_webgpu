@@ -54,8 +54,11 @@ export interface SceneMacro {
 // A routed master has a fixed map. Check its children when deciding which
 // resources must stay live, even at a momentary zero in the signal.
 export function hasMacroRoute(s: Settings, matches: (key: Parameter) => boolean, mask = 31) {
+  const { source, targets: arms } = s.octopus
+  const downstream = arms.some(({ key }) => matches(key))
+  if (downstream && ((s.routes[source] ?? 0) & mask)) return true
   return s.macroMap.some(({ targets }, i) => {
     const route = s.routes[macroKeys[i]!]
-    return route && (route & mask) !== 0 && targets.some(({ key }) => matches(key))
+    return route && (route & mask) !== 0 && targets.some(({ key }) => matches(key) || (downstream && key === source))
   })
 }

@@ -120,7 +120,7 @@ export function performMacros(base: Settings, patch: Partial<Settings>, time: nu
     delete routeRanges[key]
     delete chainLanes[key]
   }
-  const next = applyPatch(base, patch)
+  const next = applyPatch(base, patch, typeof input === 'number' ? undefined : input.held?.())
   return retune(base, { ...next, routes, routeAmounts, routeRanges, chainLanes }, time, input)
 }
 

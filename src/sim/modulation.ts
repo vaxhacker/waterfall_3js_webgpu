@@ -1,3 +1,5 @@
+import { playOctopus } from './octopus'
+import { modulationClocks as internal } from './setting-options'
 import { grainSource, type GrainScore } from './grain-score'
 import { bindWorks } from './headworks'
 import { worksRunning } from './headworks-design'
@@ -13,12 +15,11 @@ import { applyAir, airState } from './environment'
 import { hasIceCone } from './ice-cone'
 import { firstSceneLane, isPictureLane, pictureTarget, scoreSource } from './scene-signals'
 import { copySettings, draftFrame } from './frames'
-import { channels, controls, initialClock, lfoDials, type ChainLane, type Channel, type LfoClock, type Parameter, type RouteRange, type Settings } from './settings'
+import { channels, controls, initialClock, type ChainLane, type Channel, type LfoClock, type Parameter, type RouteRange, type Settings } from './settings'
 export { channels, type Channel }
 
 export { assignable } from './destinations'
 
-const internal = new Set(['tempo', ...channels.flatMap((id) => Object.keys(lfoDials).map((key) => key + id))])
 export function destination(key: Parameter) {
   return (internal.has(key) && key !== 'tempo' ? 'LFO ' + key.slice(-1) + ' · ' : '') + controls[key][0]
 }
@@ -306,10 +307,16 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
   const keepHeld = () => { if (held) for (const [key, setting] of held) out[key] = setting.valueIn(base) }
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
   const feedback = keys.filter((key) => internal.has(key))
+  const { source, targets } = base.octopus
+  // A control frame can be reused across many samples. Clear last tick's
+  // arm values even if the input has returned exactly to its authored value.
+  for (const { key } of targets) out[key] = base[key]
   const score: Parameter[] = [], direct: Parameter[] = []
+  const arms = targets.length ? { input: [] as Parameter[], score: [] as Parameter[] } : undefined
   for (const key of keys) {
     if (internal.has(key) || isMacro(key)) continue
-    if (grainInputs.has(key)) score.push(key)
+    if (grainInputs.has(key)) (arms && targets.some(t => t.key === key) ? arms.score : score).push(key)
+    else if (arms && key === source) arms.input.push(key)
     else direct.push(key)
   }
   // Evaluate each stage from its own control sample. Master assignments
@@ -335,7 +342,19 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
         for (const master of plan.grainMasters) writeMaster(base, out, master.key, master.direct)
       }
     }
-    apply(base, out, loop ? feedback : direct, signals, input, t, plan?.linked, loop ? base : out)
+    let linked = plan?.linked
+    if (!loop && arms) {
+      // Read the source once, then apply each child's own mapping once.
+      // A source following a grain figure reads it before the arms write
+      // back into the figure, independent of the order of the assignments.
+      if (arms.input.length) apply(base, out, arms.input, signals, input, t, linked, out)
+      keepHeld()
+      linked ??= new Set<Parameter>()
+      playOctopus(base, out, linked)
+      if (arms.score.length) apply(base, out, arms.score, signals, input, t, linked)
+      keepHeld()
+    }
+    apply(base, out, loop ? feedback : direct, signals, input, t, linked, loop ? base : out)
     keepHeld()
   }
   const origin = t + 1e-10 < base.lfoClock.time ? initialClock : base.lfoClock

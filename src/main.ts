@@ -2847,7 +2847,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const base = this.editable
     // The tour plays these faders with LFOs. They stop for one that is taken.
     const performed = this.macrosPlay ? performMacros(base, patch, this.lab.sim.signalTime, this.lab.chain) : undefined
-    const next = performed ?? applyPatch(base, patch)
+    const next = performed ?? applyPatch(base, patch, held)
     this.spareHeld(held, base, next, patch)
     if (performed) return this.setEdited(next, set)
     this.applyEdit(base, next, patch, set)
@@ -2887,7 +2887,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // still show the old scene. The shared display and master controls
     // leave the transition, both decks and their clocks running.
     const { crossfader } = this.lab
-    if ((crossfader || (this.track.active && !this.tour)) && personalEdit(patch)) {
+    // A speaker or palette adjustment may also drive the simulation.
+    const linkedEdit = base.octopus.targets.some(({ key }) => next[key] !== base[key])
+    if (!linkedEdit && (crossfader || (this.track.active && !this.tour)) && personalEdit(patch)) {
       this.noteEdit(base, next)
       if (crossfader) {
         crossfader.display(next, patch.audioLevel, otherLevel)
@@ -2904,7 +2906,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // Retain the regular edit path during a tour, A/B, or an active morph.
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
         this.lab.settings === base &&
-        (appearanceOnly(patch) || isolatedAudioEdit(base, patch))) {
+        (!linkedEdit && appearanceOnly(patch) || isolatedAudioEdit(base, patch))) {
       this.noteEdit(base, next)
       this.lab.restyle(carryFeedback(base, next))
       this.requestUpdate()

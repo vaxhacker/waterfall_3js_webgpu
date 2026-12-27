@@ -1,0 +1,143 @@
+import { html, nothing, type PropertyValues } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { keyed } from 'lit/directives/keyed.js'
+import { repeat } from 'lit/directives/repeat.js'
+import type { MacroTarget } from '../sim/macro-dials'
+import { addArm, editArm, octopusLimit, octopusSource, octopusTarget, pictureBlocked, setSource } from '../sim/octopus'
+import type { Parameter, Settings } from '../sim/settings'
+import { settingScale } from '../sim/value-scale'
+import { sliderLabel } from './catalog'
+import { SettingsPanel } from './fields'
+import type { MacroAssignment } from './macro-target'
+import './macro-target'
+import './parameter-picker'
+import { displayValue } from './parameter-help'
+// The California two-spot octopus rendered by the Tidepool WebGPU scene.
+// Source frame ff2feaf5e, docs/reviews/tidepool/octopus.webp.
+import reef from './octopus.webp'
+import styles from './styles/octopus.css'
+
+const suggestions: readonly Parameter[] = ['flow', 'mist', 'wind', 'elevation', 'audioSpray', 'gravity']
+const arms = Array.from({ length: octopusLimit }, (_, i) => i)
+
+/** Octopus is a view onto the scene's routing. Nothing in the signal path
+ * depends on the window being open, visible or even loaded. */
+export class OctopusStudio extends SettingsPanel {
+  static override styles = [...super.styles, styles]
+  static override properties = {
+    live: { attribute: false }, scene: { attribute: false }, choosing: { state: true },
+  }
+  declare live?: Settings
+  declare scene?: object
+  declare private choosing?: boolean
+
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    if (changed.has('scene')) this.choosing = false
+  }
+
+  private async toggleSource() {
+    this.choosing = !this.choosing
+    await this.updateComplete
+    this.renderRoot.querySelector<HTMLElement>(this.choosing ? '.source parameter-picker' : '.change')?.focus()
+  }
+
+  private pick(input: boolean) {
+    const { source, targets } = this.settings.octopus
+    const owner = this.scene
+    // Rebuild the choices only when the available keys change.
+    return guard([owner, source, ...targets.map(t => t.key)], () => {
+      const allowed = (key: string): key is Parameter => key !== source && !targets.some(t => t.key === key)
+        && (input ? octopusSource(key) : octopusTarget(key, source))
+      return html`<parameter-picker ?compact=${input} .suggestions=${suggestions} .allow=${allowed}
+        .label=${input ? 'Find an input…' : 'Add a destination…'}
+        @choose-parameter=${(event: CustomEvent<Parameter>) => {
+          if (owner !== this.scene || !allowed(event.detail)) return
+          this.tune(input ? setSource(this.settings, event.detail) : addArm(this.settings, event.detail))
+          if (input) void this.toggleSource()
+        }}></parameter-picker>`
+    })
+  }
+
+  private jump(i: number) {
+    const row = this.renderRoot.querySelectorAll<MacroAssignment>('macro-assignment')[i]
+    if (row) row.reveal()
+    else this.renderRoot.querySelector<HTMLElement>('.destinations parameter-picker')?.focus()
+  }
+
+  private tank(live: Settings) {
+    const { targets } = this.settings.octopus
+    return html`<div class="tank" role="group" aria-label="Destination meters">
+      <img src=${reef} alt="California two-spot octopus on the Tidepool reef" width="1920" height="1080" draggable="false">
+      ${arms.map(i => {
+        const arm = targets[i], free = i === targets.length
+        const value = arm ? live[arm.key] : 0
+        const scale = arm && settingScale(arm.key)
+        const amount = scale ? Math.round(100 * scale.to(value)) : 0
+        const name = arm && scale ? sliderLabel(arm.key) + ' · ' + displayValue(arm.key, scale.round(value)) : ''
+        return html`<button type="button" class="port" ?disabled=${!arm && !free} ?data-connected=${!!arm}
+          aria-label=${arm ? 'Edit arm ' + (i + 1) + ' · ' + sliderLabel(arm.key) : free ? 'Add a destination' : 'Arm ' + (i + 1) + ' free'}
+          aria-description=${name || (free ? 'Choose a control for the next free arm.' : nothing)}
+          data-tip=${name || (free ? 'Add a destination' : nothing)}
+          style=${'--level:' + amount + '%'} @click=${() => this.jump(i)}>
+          <span>${free ? '+' : i + 1}</span>
+        </button>`
+      })}
+    </div>`
+  }
+
+  protected override render() {
+    const s = this.settings, live = this.live ?? s, owner = this.scene
+    const { source, targets } = s.octopus
+    const master = source === 'octopusInput'
+    const reading = live[source] !== s[source] ? live[source] : undefined
+    // A replaced visit must not receive a late change from an open numeric editor.
+    return keyed(owner, html`<article>
+      <header>
+        <h2>Octopus</h2>
+        <span>${targets.length} / ${octopusLimit} arms</span>
+      </header>
+      <div class="console">
+        <section class="source" aria-label="Input">
+          ${this.tank(live)}
+          <div class="patch">
+            <div class="heading">
+              <h3>Input</h3>
+              <button type="button" class="change" aria-expanded=${!!this.choosing}
+                @click=${this.toggleSource}>${this.choosing ? 'Cancel' : 'Change input'}</button>
+            </div>
+            ${this.choosing ? this.pick(true) : nothing}
+            ${keyed(source, this.slider(source, sliderLabel(source), undefined, true, undefined, undefined, reading))}
+            ${master ? nothing : html`<button type="button" class="restore" data-setting="octopusInput"
+              @click=${() => {
+                if (owner !== this.scene) return
+                this.choosing = false
+                this.tune(setSource(this.settings, 'octopusInput'))
+              }}>Use the Octopus dial</button>`}
+            <p>${master ? 'Turn the dial or map a signal to it. Change input to follow a scene control.'
+              : 'This dial edits the scene control. Its movements here or elsewhere drive every arm.'}</p>
+          </div>
+        </section>
+        <section class="destinations" aria-label="Destinations">
+          <h3>Destinations</h3>
+          <p>${targets.length ? 'Open an arm to set its range, reverse it or shape its curve.'
+            : 'Choose a control below. Try Mist density and Crosswind together, then turn the input.'}</p>
+          ${targets.some(t => pictureBlocked(s, t.key)) ? html`<p role="status">Picture input skips
+            ${targets.filter(t => pictureBlocked(s, t.key)).map(t => sliderLabel(t.key)).join(', ')}. Manual edits still work.</p>` : nothing}
+          ${keyed(source, repeat(targets, t => t.key, (t, i) => html`<div class="arm">
+            <span aria-hidden="true">${i + 1}</span>
+            <macro-assignment .target=${t} .value=${live[t.key]}
+              @edit-assignment=${(event: CustomEvent<MacroTarget | null>) => {
+                if (owner === this.scene && source === this.settings.octopus.source)
+                  this.tune(editArm(this.settings, t.key, event.detail))
+              }}></macro-assignment>
+          </div>`))}
+          ${targets.length < octopusLimit ? this.pick(false)
+            : html`<p role="status">All eight arms are connected. Remove a destination to add another.</p>`}
+        </section>
+      </div>
+    </article>`)
+  }
+}
+
+customElements.define('octopus-studio', OctopusStudio)

@@ -47,6 +47,7 @@ import { webWorld } from './vr-world'
 import { idle } from './idle'
 import { emptyLibrary, type MacroLibrary } from './macro-library'
 import { sceneMasters, type SceneMacro } from './macro-dials'
+import { emptyOctopus, octopusSettings, type Octopus } from './octopus-design'
 import type { MacroLook } from './macro-look'
 import { growth } from './growth'
 import { wetPatterns } from './wet-patterns'
@@ -158,9 +159,14 @@ const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // These dials extend older instruments. Append them after the last group
 // in 1.12.1 so future groups keep all three sets of positions intact.
 function orderedGroups<P extends 'controls' | 'defaults', T extends object>(part: P, extra: T) {
-  const groups = settingGroups.map(group => group === placementSettings
-    ? { ...group[part], ...extra } : group[part])
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults) & T
+  const groups = settingGroups.map(group => {
+    if (group === placementSettings) return { ...group[part], ...extra }
+    // Keep the routing object beside its dial when new groups are appended.
+    if (part === 'defaults' && group === octopusSettings) return { ...group.defaults, octopus: emptyOctopus }
+    return group[part]
+  })
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls
+    : typeof groupDefaults & { octopus: Octopus }) & T
 }
 export const motionDefaults = {
   ...moteDefaults,
@@ -1085,6 +1091,7 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
     effectChains: EffectChains
+    octopus: Octopus
     macroMap: readonly SceneMacro[]
     macroLibrary: MacroLibrary
     macroLook: MacroLook | undefined

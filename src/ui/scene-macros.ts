@@ -1,4 +1,5 @@
-import { ownerIcon } from './app-activity'
+import { guard as stable } from 'lit/directives/guard.js'
+import './parameter-picker'
 import type { MacroAssignment } from './macro-target'
 import './macro-target'
 import type { MacroLookPicker } from './macro-look-picker'
@@ -25,11 +26,10 @@ import {
 import type { Parameter, Settings } from '../sim/settings'
 import type { Wearing } from '../sim/slides'
 import { ActionMenu, type Action } from './action-menu'
-import { searchSettings, sliderLabel } from './catalog'
+import { sliderLabel } from './catalog'
 import { isKnob } from './control-face'
 import { SettingsPanel, type SliderDress } from './fields'
 import { icon } from './icons'
-import { pathFor } from './paths'
 import styles from './styles/scene-macros.css'
 
 // The browser sends storage events only to other documents. The floating
@@ -43,7 +43,6 @@ export class SceneMacros extends SettingsPanel {
     wearing: { attribute: false },
     tourName: {},
     editing: { state: true },
-    query: { state: true },
     notice: { state: true },
     saved: { state: true },
   }
@@ -55,7 +54,6 @@ export class SceneMacros extends SettingsPanel {
   /** The tour that opened this panel, while it plays. */
   declare tourName?: string | undefined
   declare private editing: number | undefined
-  declare private query?: string
   declare private notice?: string
   declare private saved: string | undefined
 
@@ -99,7 +97,6 @@ export class SceneMacros extends SettingsPanel {
   }
   protected override willUpdate(changed: PropertyValues) {
     if (!this.hasUpdated || changed.has('scene')) {
-      this.query = ''
       this.say()
       this.editing = undefined
       this.refreshBank()
@@ -164,7 +161,7 @@ export class SceneMacros extends SettingsPanel {
     editor.scrollIntoView({ block: 'nearest' })
   }
   private focusSearch() {
-    this.renderRoot.querySelector<HTMLInputElement>('section input[type=search]')?.focus({ preventScroll: true })
+    this.renderRoot.querySelector<HTMLElement>('section parameter-picker')?.focus({ preventScroll: true })
   }
   private add(i: number, key: Parameter) {
     const target = makeTarget(this.base, macroKeys[i]!, key)
@@ -176,16 +173,11 @@ export class SceneMacros extends SettingsPanel {
       return { ...slot, targets }
     })
     this.tune({ macroMap })
-    this.query = ''
   }
   private editor(i: number, slot: SceneMacro) {
     const scene = this.scene
     const map = macros(this.base)
-    const matches = this.query?.trim()
-      ? searchSettings(this.query)
-          .filter((key): key is Parameter => availableTarget(key) && !slot.targets.some((t) => t.key === key))
-          .slice(0, 8)
-      : []
+    const allow = (key: string): key is Parameter => availableTarget(key) && !slot.targets.some(t => t.key === key)
     return html`<section aria-label=${'Assignments for ' + slot.label}>
       <label
         >Name
@@ -244,29 +236,13 @@ export class SceneMacros extends SettingsPanel {
       ${
         slot.targets.length >= maxMacroTargets
           ? html`<small>Remove a slider to assign another.</small>`
-          : html`<input
-                type="search"
-                aria-label="Add slider"
-                aria-description="Search by slider name or section. Choosing an assigned slider moves it here from its previous macro."
-                placeholder="Add a slider…"
-                .value=${this.query ?? ''}
-                @input=${(event: Event) => {
-                  this.query = (event.target as HTMLInputElement).value
-                }}
-              />
-              ${matches.map((key) => {
-                const owner = map.find((other) => other.targets.some((t) => t.key === key))
-                return html`<button type="button" class="result"
-                  aria-description=${owner
-                    ? `Move this slider from ${owner.label} to ${slot.label}.`
-                    : `Assign this slider to ${slot.label}.`}
-                  @click=${() => this.add(i, key)}>
-                  ${sliderLabel(key)}<small
-                    >${ownerIcon(key, pathFor(key))}${owner ? 'Move from ' + owner.label + ' · ' : ''}${pathFor(key)}</small
-                  >
-                </button>`
-              })}
-              ${this.query?.trim() && !matches.length ? html`<small>No other matching sliders.</small>` : nothing}`
+          : stable([scene, map, i], () => html`<parameter-picker label="Add slider"
+              hint="Search by slider name or section. Choosing an assigned slider moves it here from its previous macro."
+              .allow=${allow}
+              .from=${(key: Parameter) => map.find(other => other.targets.some(t => t.key === key))?.label}
+              @choose-parameter=${(e: CustomEvent<Parameter>) => {
+                if (this.scene === scene && this.editing === i && allow(e.detail)) this.add(i, e.detail)
+              }}></parameter-picker>`)
       }
       <button
         class="done"
@@ -308,7 +284,6 @@ export class SceneMacros extends SettingsPanel {
         aria-description=${assigned ? `Edit ${slot.targets.map((t) => sliderLabel(t.key)).join(', ')}` : 'Assign sliders to this macro.'}
         @click=${() => {
           this.editing = open ? undefined : i
-          this.query = ''
           this.say()
           if (!open) void this.showEditor(!assigned)
         }}>

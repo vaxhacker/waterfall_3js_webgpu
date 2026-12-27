@@ -22,6 +22,7 @@ export function display(key: Parameter, value: number) {
   return Number(value.toFixed(Math.min(4, (String(step).split('.')[1]?.length ?? 0) + 1))) + unit
 }
 export function children(base: Settings, key: Parameter) {
+  if (base.octopus.source === key) return base.octopus.targets.map(t => t.key)
   return isMacro(key) ? macros(base)[macroKeys.indexOf(key)]?.targets.map(t => t.key) ?? [] : []
 }
 export function targetLabel(base: Settings, key: Parameter) {

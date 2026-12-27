@@ -59,9 +59,11 @@ export function makeTarget(
   span = 0.32,
   curve = 1,
 ): MacroTarget {
+  return rangedTarget(key, base[key], base[owner], span, curve)
+}
+
+export function rangedTarget(key: Parameter, home: number, at: number, span = 0.32, curve = 1): MacroTarget {
   const [, min, max] = controls[key]
-  const home = base[key]
-  const at = base[owner]
   const edge = (offset: number) =>
     bounded(key, logarithmicDial(key) ? home * (max / min) ** offset : home + (max - min) * offset)
   return { key, low: at === 0 ? home : edge(-span), high: at === 100 ? home : edge(span), home, at, curve }
@@ -92,14 +94,38 @@ export function unassignedMacro(s: Settings, key: string) {
   return isMacro(key) && !macros(s)[macroKeys.indexOf(key)]?.targets.length
 }
 
-export function readMacros(value: unknown): readonly SceneMacro[] {
-  const invalid = () => Error('Invalid scene macro')
-  if (!Array.isArray(value) || (value.length && (value.length < primaryMacroCount || value.length > macroKeys.length))) throw invalid()
-  const used = new Set<string>()
+export function readTarget(item: unknown, used: Set<string>): MacroTarget {
+  const invalid = () => Error('Invalid scene macro or Octopus target')
   function finite(v: unknown, min: number, max: number) {
     if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw invalid()
     return v
   }
+  if (!item || typeof item !== 'object') throw invalid()
+  const { key, low, high, at, home, curve, scale, steps } = item as Record<string, unknown>
+  if (typeof key !== 'string' || !canMap(key) || used.has(key)) throw invalid()
+  if (scale !== undefined && !macroScales.includes(scale as MacroScale)) throw invalid()
+  if (steps !== undefined && !Number.isInteger(steps)) throw invalid()
+  used.add(key)
+  const [, min, max] = controls[key]
+  // Older links can carry a fractional detector slot. A return to the
+  // pivot must select a real lane, just like the rest of the travel.
+  const pivot = finite(home, min, max)
+  return {
+    key,
+    low: finite(low, min, max),
+    high: finite(high, min, max),
+    home: key.endsWith('GlueSource') ? Math.round(pivot) : pivot,
+    at: finite(at, 0, 100),
+    curve: finite(curve, 0.1, 5),
+    ...(scale !== undefined ? { scale: scale as MacroScale } : {}),
+    ...(steps !== undefined ? { steps: finite(steps, 2, 64) } : {}),
+  }
+}
+
+export function readMacros(value: unknown): readonly SceneMacro[] {
+  const invalid = () => Error('Invalid scene macro')
+  if (!Array.isArray(value) || (value.length && (value.length < primaryMacroCount || value.length > macroKeys.length))) throw invalid()
+  const used = new Set<string>()
   return value.map((slot: unknown) => {
     if (!slot || typeof slot !== 'object' || !('label' in slot) || !('targets' in slot)) throw invalid()
     const { label, targets } = slot
@@ -116,38 +142,18 @@ export function readMacros(value: unknown): readonly SceneMacro[] {
     return {
       label: label.trim(),
       ...(section?.trim() ? { section: section.trim() } : {}),
-      targets: targets.flatMap((item: unknown) => {
-        if (!item || typeof item !== 'object') throw invalid()
-        const { key, low, high, at, home, curve, scale, steps } = item as Record<string, unknown>
-        if (retiredSetting(key)) return []
-        if (typeof key !== 'string' || !canMap(key) || used.has(key)) throw invalid()
-        if (scale !== undefined && !macroScales.includes(scale as MacroScale)) throw invalid()
-        if (steps !== undefined && !Number.isInteger(steps)) throw invalid()
-        used.add(key)
-        const [, min, max] = controls[key]
-        // Older links can carry a fractional detector slot. A return to the
-        // pivot must select a real lane, just like the rest of the travel.
-        const pivot = finite(home, min, max)
-        return {
-          key,
-          low: finite(low, min, max),
-          high: finite(high, min, max),
-          home: key.endsWith('GlueSource') ? Math.round(pivot) : pivot,
-          at: finite(at, 0, 100),
-          curve: finite(curve, 0.1, 5),
-          ...(scale !== undefined ? { scale: scale as MacroScale } : {}),
-          ...(steps !== undefined ? { steps: finite(steps, 2, 64) } : {}),
-        }
-      }),
+      targets: targets.flatMap((item: unknown) =>
+        item && typeof item === 'object' && 'key' in item && retiredSetting(item.key)
+          ? [] : [readTarget(item, used)]),
     }
   })
 }
 
 /** Interpolate either side of the captured value separately. This keeps
  * the exact authored value at home, even on a reversed or clipped range. */
-export function targetValue(target: MacroTarget, position: number) {
+export function targetValue(target: MacroTarget, position: number, preserveSilence = true) {
   const { key, low, high, at, home, curve } = target
-  if (position === at || parked(target, home)) return home
+  if (position === at || (preserveSilence && parked(target, home))) return home
   // Return the authored endpoints exactly. Subtracting and re-adding home
   // can lose precision, especially on reversed or logarithmic controls.
   if (position <= 0) return bounded(key, low)
