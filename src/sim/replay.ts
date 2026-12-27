@@ -95,7 +95,8 @@ function uint(value: number) {
 }
 function element(id: number, ...parts: BlobPart[]) {
   const payload = new Blob(parts)
-  // Four-byte EBML size field. The replay byte limit keeps this under 2^28 - 1.
+  // The segment and all cue addresses fit inside the bounded clip.
+  if (payload.size >= 0x0fffffff) throw Error('Clip too large. Choose a shorter duration.')
   return new Blob([uint(id), uint(0x10000000 + payload.size), payload])
 }
 function float(value: number) {
@@ -115,7 +116,8 @@ function block(frame: EncodedVideoChunk | EncodedAudioChunk, track: 1 | 2, time:
   trim.setInt32(0, padding)
   return element(0xa0, element(0xa1, data), element(0x75a2, trim))
 }
-function webm(groups: EncodedVideoChunk[][], duration: number, width: number, height: number, sound?: ReplayOpus) {
+export function webm(groups: EncodedVideoChunk[][], duration: number, width: number, height: number,
+  sound?: ReplayOpus, codec: 'V_VP8' | 'V_VP9' = 'V_VP8', fps = replayFps) {
   const header = element(
     0x1a45dfa3,
     element(0x4282, 'webm'),
@@ -152,8 +154,8 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
       element(0xd7, uint(1)), // track number
       element(0x73c5, uint(1)), // track UID
       element(0x83, uint(1)), // video
-      element(0x86, 'V_VP8'),
-      element(0x23e383, uint(Math.round(1e9 / replayFps))),
+      element(0x86, codec),
+      element(0x23e383, uint(Math.round(1e9 / fps))),
       video,
     ),
     audio,

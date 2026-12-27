@@ -112,3 +112,11 @@ kbd {
     display: none;
   }
 }
+canvas, video {
+  display: block;
+  width: 100%;
+  max-height: 42vh;
+  object-fit: contain;
+  background: #091112;
+  margin: 8px 0;
+}

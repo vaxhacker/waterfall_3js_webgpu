@@ -435,7 +435,8 @@ if (process.env.CASCADE_DAWN)
     const previous = names.map((name) => globalThis[name])
     for (const key of names) globalThis[key] = globals[key]
     try {
-      const p = m.photoPlan(137, 117, settings, small)
+      const previews = []
+      const p = m.photoPlan(137, 117, { ...settings, pathTracing: true }, small)
       let i = 0
       const blob = await m.renderPhoto(
         device,
@@ -460,7 +461,14 @@ if (process.env.CASCADE_DAWN)
         '{}',
         active(),
         quiet,
+        undefined,
+        (pixels, w, h, sample) => {
+          assert.equal(pixels.length, 4 * w * h)
+          assert.equal(pixels[1], 255)
+          previews.push(sample)
+        },
       )
+      assert.deepEqual(previews, [1, 2, 4, 8])
       const rgb = await pixels(blob, p)
       for (let j = 0; j < rgb.length; j += 3) {
         assert.equal(rgb[j], 188)
@@ -690,4 +698,88 @@ test('pool paths freeze the shutter, repeat strata across tiles and leave live r
     maps.destroy()
   }
   assert.equal(device.log.live, 0)
+})
+
+test('offline camera paths start from the held lens, ease at both ends and never move the live rig', () => {
+  const { renderer, rig, output, maps } = setup()
+  try {
+    const start = rig.camera.position.clone()
+    for (const move of m.moves) {
+      const sample = t => m.moviePose(rig, move, t).camera.position
+      assert.ok(sample(0).distanceTo(start) < 1e-8)
+      if (move === 'Hold') assert.equal(sample(1).distanceTo(start), 0)
+      else {
+        const mid = sample(.5).distanceTo(sample(.51))
+        assert.ok(sample(.01).distanceTo(start) < mid * .01)
+        assert.ok(sample(.99).distanceTo(sample(1)) < mid * .01)
+      }
+      assert.equal(rig.camera.position.distanceTo(start), 0)
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
+test('offline video advances once per frame at 24, 30 and 60 fps across layers and samples', async () => {
+  const saved = { VideoEncoder: globalThis.VideoEncoder, VideoFrame: globalThis.VideoFrame }
+  const plan = m.photoPlan(80, 45, { ...settings, samples: 2 }, { ...small, maxTextureDimension2D: 48 })
+  assert.ok(plan.stride > 1)
+  try {
+    for (const fps of m.movieRates) {
+      const { device, scopes } = auditDevice()
+      const stamps = []
+      let closed = 0, draws = 0, elapsed = 0
+      globalThis.VideoFrame = class {
+        constructor(pixels, { timestamp }) {
+          assert.equal(pixels.length, plan.width * plan.height * 4)
+          this.timestamp = timestamp
+        }
+        close() { closed++ }
+      }
+      globalThis.VideoEncoder = class {
+        static async isConfigSupported(config) {
+          assert.equal(config.framerate, fps)
+          return { supported: true }
+        }
+        constructor({ output }) { this.output = output }
+        configure() {}
+        encode({ timestamp }, { keyFrame }) {
+          const i = stamps.length
+          assert.equal(keyFrame, i % fps === 0)
+          assert.equal(timestamp, Math.round(i * 1e6 / fps))
+          assert.ok(Math.abs(elapsed - i / fps) < 1e-9)
+          stamps.push(timestamp)
+          this.output({ timestamp, type: keyFrame ? 'key' : 'delta', byteLength: 1, copyTo() {} })
+        }
+        async flush() {}
+        close() { closed++ }
+      }
+      const movie = { edge: 1920, fps, seconds: 1, move: 'Hold' }
+      const blob = await m.renderMovie(device, plan, new m.CameraRig(), movie, active(), quiet, (_, { motion }) => {
+        assert.equal(motion.first, draws === 0)
+        assert.equal(motion.elapsed, draws && draws % plan.exposures === 0 ? 1 / fps : 0)
+        elapsed += motion.elapsed
+        draws++
+      })
+      assert.equal(draws, plan.exposures * fps)
+      assert.equal(stamps.length, fps)
+      const data = Buffer.from(await blob.arrayBuffer())
+      assert.ok(data.includes('V_VP9'))
+      // The frame duration in nanoseconds fits in three bytes at 60 fps.
+      const duration = data.indexOf(Buffer.from('23e383', 'hex'))
+      assert.ok(duration > 0)
+      const length = data.readUInt32BE(duration + 3) & 0x0fffffff
+      assert.equal(data.readUIntBE(duration + 7, length), Math.round(1e9 / fps))
+      assert.equal(closed, fps + 1)
+      assert.equal(device.log.live, 0)
+      assert.deepEqual(scopes, [])
+    }
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name]
+      else globalThis[name] = value
+    }
+  }
 })

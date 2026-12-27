@@ -435,7 +435,7 @@ export class Stage {
     renderer.rayScale = adaptive ? this.budget.rays.scale : 1
     renderer.focusRays = adaptive
     const format = film ? 'rgba8unorm' : output.format
-    const camera = film ? this.camera.exposure(film.plan, film.offset) : this.camera
+    const camera = film ? (film.pose ?? this.camera).exposure(film.plan, film.offset) : this.camera
     settings = this.exposureSettings(settings, film)
     const motion = film?.offset.motion
     const current = motion && this.expose(settings,motion)

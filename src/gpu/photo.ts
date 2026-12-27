@@ -9,6 +9,7 @@ import { PhotoProof } from '../sim/photo-proof'
 import { encodePhoto } from '../sim/photo-png'
 import source from './photo.wgsl'
 
+export type PathPreview = (pixels: Uint8ClampedArray<ArrayBuffer>, width: number, height: number, sample: number) => void
 export type PhotoDraw = (image: GPUTexture, offset: FilmOffset) => void
 type FilmResource = GPUTexture | GPUBuffer
 
@@ -36,7 +37,23 @@ export async function renderPhoto(
   signal: AbortSignal,
   report: ProgressListener,
   review?: (proof: PhotoProof) => void,
+  preview?: PathPreview,
 ): Promise<Blob> {
+  const layers = await withPhotoFrames(device, plan, signal, expose => expose(draw, report, preview))
+  report({ phase: 'Encoding', done: 0, total: plan.height })
+  const proof = review && new PhotoProof(plan, layers)
+  const file = await encodePhoto(plan, layers, json, signal, report, proof)
+  signal.throwIfAborted()
+  if (proof) review?.(proof)
+  return file
+}
+
+type ExposeFrame = (draw: PhotoDraw, report?: ProgressListener, preview?: PathPreview) => Promise<Blob[]>
+
+// Allocate the sample targets and compile the shader once per shot.
+// Both the still and movie callers submit one frame at a time.
+export async function withPhotoFrames<T>(device: GPUDevice, plan: PhotoPlan, signal: AbortSignal,
+  render: (expose: ExposeFrame) => Promise<T>) {
   signal.throwIfAborted()
   const { passWidth: width, passHeight: height, samples, stride } = plan
   const pipeline = await device.createComputePipelineAsync({
@@ -49,7 +66,6 @@ export async function renderPhoto(
   })
   signal.throwIfAborted()
   const resources: FilmResource[] = []
-  const layers: Blob[] = []
   const bytes = width * height * 4
   const allocate = (label: string, size: number, usage: GPUBufferUsageFlags) => {
     const buffer = device.createBuffer({ label, size, usage })
@@ -83,54 +99,58 @@ export async function renderPhoto(
     const weights = new Float32Array(values.buffer)
     open = false
     await checkPass(device)
-    let done = 0
-    const batch = Symbol('frozen exposure')
-    for (let layer = 0; layer < stride * stride; layer++) {
-      for (let sample = 0; sample < samples; sample++) {
-        signal.throwIfAborted()
-        beginPass(device)
-        open = true
-        // A moving reflection must be fresh even between two fractions
-        // of the same CPU physics step.
-        draw(image, { ...photoSample(plan, layer, sample), batch: plan.duration ? Symbol() : batch })
-        values[0] = sample
-        weights[2] = shutterWeight(plan, sample)
-        device.queue.writeBuffer(uniform, 0, values)
-        const encoder = device.createCommandEncoder()
-        const pass = encoder.beginComputePass({ label: 'Accumulate exposure' })
-        pass.setPipeline(pipeline)
-        pass.setBindGroup(0, group)
-        pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8))
-        pass.end()
-        const last = sample + 1 === samples
-        if (last) encoder.copyBufferToBuffer(packed, 0, readback, 0, bytes)
-        device.queue.submit([encoder.finish()])
-        open = false
-        await checkPass(device)
-        // Only one exposure is in flight. A cancellation never needs to
-        // wait through a whole print's worth of submitted work.
-        if (last) {
-          await readback.mapAsync(GPUMapMode.READ)
-          try {
-            signal.throwIfAborted()
-            // A mapped view must be copied before unmap detaches it.
-            layers.push(new Blob([readback.getMappedRange()]))
-          } finally {
-            readback.unmap()
-          }
-        } else await device.queue.onSubmittedWorkDone()
-        report({ phase: 'Rendering', done: ++done, total: plan.exposures })
+    return await render(async (draw, report, preview) => {
+      const layers: Blob[] = []
+      let done = 0
+      const batch = Symbol('frozen exposure')
+      for (let layer = 0; layer < stride * stride; layer++) {
+        for (let sample = 0; sample < samples; sample++) {
+          signal.throwIfAborted()
+          beginPass(device)
+          open = true
+          // A moving reflection must be fresh even between two fractions
+          // of the same CPU physics step.
+          draw(image, { ...photoSample(plan, layer, sample), batch: plan.duration ? Symbol() : batch })
+          // The first interleaved layer covers the entire composition.
+          // Only read back powers of two so a long print stays inexpensive.
+          const show = !!preview && !!plan.pathTracing && !layer && (sample & (sample + 1)) === 0
+          values[3] = Number(show)
+          values[0] = sample
+          weights[2] = shutterWeight(plan, sample)
+          device.queue.writeBuffer(uniform, 0, values)
+          const encoder = device.createCommandEncoder()
+          const pass = encoder.beginComputePass({ label: 'Accumulate exposure' })
+          pass.setPipeline(pipeline)
+          pass.setBindGroup(0, group)
+          pass.dispatchWorkgroups(Math.ceil(width / 8), Math.ceil(height / 8))
+          pass.end()
+          const last = sample + 1 === samples
+          if (last || show) encoder.copyBufferToBuffer(packed, 0, readback, 0, bytes)
+          device.queue.submit([encoder.finish()])
+          open = false
+          await checkPass(device)
+          // Only one exposure is in flight. A cancellation never needs to
+          // wait through a whole print's worth of submitted work.
+          if (last || show) {
+            await readback.mapAsync(GPUMapMode.READ)
+            try {
+              signal.throwIfAborted()
+              // A mapped view must be copied before unmap detaches it.
+              const pixels = readback.getMappedRange()
+              if (show) preview?.(new Uint8ClampedArray(pixels.slice(0)), width, height, sample + 1)
+              if (last) layers.push(new Blob([pixels]))
+            } finally {
+              readback.unmap()
+            }
+          } else await device.queue.onSubmittedWorkDone()
+          report?.({ phase: 'Rendering', done: ++done, total: plan.exposures })
+        }
       }
-    }
+      signal.throwIfAborted()
+      return layers
+    })
   } finally {
     for (const resource of resources) resource.destroy()
     if (open) await checkPass(device)
   }
-  signal.throwIfAborted()
-  report({ phase: 'Encoding', done: 0, total: plan.height })
-  const proof = review && new PhotoProof(plan, layers)
-  const file = await encodePhoto(plan, layers, json, signal, report, proof)
-  signal.throwIfAborted()
-  if (proof) review?.(proof)
-  return file
 }
