@@ -13,6 +13,7 @@ class HoleLens extends MotionPad {
     track: {}, active: { type: Boolean }, sample: { attribute: false },
   }
   declare track: TrackId
+  protected override get padMode() { return this.track }
   declare active: boolean
   declare sample: () => Float32Array | undefined
   protected readonly label = 'BLKH0LE singularity'

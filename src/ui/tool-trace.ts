@@ -286,6 +286,7 @@ function falling(c: Pen, w: number, h: number, s: Settings) {
 class ToolTrace extends MotionPad {
   static override properties = { kind: {} }
   declare kind: Flight
+  protected override get padMode() { return this.kind }
   protected get label() {
     const [x, y] = axes[this.kind]
     return controls[x][0] + ' and ' + controls[y][0].toLowerCase()
@@ -297,9 +298,9 @@ class ToolTrace extends MotionPad {
     return `Drag sideways for ${controls[x][0].toLowerCase()}, up for ${controls[y][0].toLowerCase()}. ${reference}`
   }
   protected override shouldUpdate(changed: PropertyValues<this>) {
-    if (this.hasUpdated && changed.size === 1 && changed.has('settings')) {
-      const before = changed.get('settings')
-      if (before && sameFlight(this.kind, before, this.settings)) return false
+    if (this.hasUpdated && changed.size === 1) {
+      const before = changed.get('live') ?? changed.get('settings')
+      if (before && sameFlight(this.kind, before, this.live ?? this.settings)) return false
     }
     return true
   }
@@ -319,7 +320,7 @@ class ToolTrace extends MotionPad {
     return adjustFlight(this.settings, this.kind, dx, dy, true)
   }
   protected draw(c: Pen, w: number, h: number) {
-    const s = this.settings
+    const s = this.live ?? this.settings
     const { kind } = this
     const [x, y] = axes[kind]
     const value = (key: typeof x | typeof y) => controls[key][0] + ' ' + s[key] + controls[key][4]
