@@ -632,7 +632,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private pilotOwner?: SceneOwner
   private pilot = (event: CustomEvent<PilotSession>) => {
     if (!this.lab.ready || this.tour || this.track.active || this.lab.crossfader || this.pilotControls) return
-    if (!this.lab.cameraReady || event.detail.scene !== presets[this.index]?.name) {
+    if (this.destination !== null || !this.lab.cameraReady || event.detail.scene !== presets[this.index]?.name) {
       event.detail.blocked = 'Wait for the new scene to appear, then try again.'
       return
     }
@@ -1542,6 +1542,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.heading = { to: settings, from: this.lab.settings }
     this.waitingForMorph = this.waitFor(settings, this.morphOptions)
     this.destination = index
+    this.pilotControls?.exit()
     this.lab.sim.paused = false
     this.menu(null)
     this.lab.invalidate()
