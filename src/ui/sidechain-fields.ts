@@ -1,9 +1,11 @@
+import { guard } from 'lit/directives/guard.js'
+import lcd from './styles/route-display.css'
 import { css, html, LitElement, nothing } from 'lit'
 import { logarithmicDial } from '../sim/dials'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import { isTrigger, scoreSource, sensorIndex } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'
-import { children, depthFor, display, newConnection, predict, signalName, targetLabel } from './input-routing'
+import { children, depthFor, display, newConnection, projectRoute, signalName, targetLabel } from './input-routing'
 import { foundation } from './foundation'
 import { emit } from './events'
 import { VisibleMeter } from './visible-meter'
@@ -11,6 +13,7 @@ import panel from './styles/route-panel.css'
 import './route-amount'
 import './route-sources'
 import './route-range'
+import './signal-plot'
 
 export type SidechainValue = { lane: ChainLane | 0; amount: number; range: RouteRange | undefined }
 
@@ -46,7 +49,7 @@ export class SidechainFields extends LitElement {
   declare private changing: boolean
   private chain?: Sidechain
   private readLive?: (key: Parameter) => number
-  static override styles = [...foundation, panel, css`
+  static override styles = [...foundation, panel, lcd, css`
     :host { display:grid; gap:7px; min-width:0; color:inherit; font:inherit; }
     .source-info { display:flex; gap:6px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
     b { color:#80edd7; overflow-wrap:anywhere; }
@@ -62,6 +65,9 @@ export class SidechainFields extends LitElement {
     .travel span { position:absolute; height:100%; background:#32736d; }
     .travel i { position:absolute; width:2px; background:#dae3ef; height:11px; top:-2px; }
     .travel i:last-child { width:5px; background:#ffc367; border-radius:2px; margin-left:-2px; }
+    figure { flex:1 1 132px; display:grid; gap:2px; min-width:0; margin:0 0 6px; padding:5px 7px; }
+    signal-plot { --plot-size:68px; }
+    figcaption { display:flex; justify-content:space-between; font-size:10px; text-transform:uppercase; }
     .readout { background:#0b1115; padding:6px; border-radius:4px; font-variant-numeric:tabular-nums; }
   `]
   constructor() {
@@ -118,7 +124,8 @@ export class SidechainFields extends LitElement {
     const { lane, amount, range } = this.value
     const source = signalName(lane,chain?.mode)
     const depth = depthFor(base,lane)
-    const { quiet, peak } = predict(base,key,lane,amount,range)
+    const project = projectRoute(base,key,lane,amount,range)
+    const quiet = project(0), peak = project(1)
     const { input, level } = reading(chain,lane,base)
     const live = this.readLive?.(key)
     const moved = children(base,key)
@@ -149,7 +156,18 @@ export class SidechainFields extends LitElement {
         ${moved.length ? html`<small>Macro moves ${moved.map(k => targetLabel(base,k)).join(', ')}.</small>` : nothing}
         ${this.envelope(lane)}
         <route-range mic .param=${key} .range=${range} .depth=${depth}
-          @edit-range=${(e: CustomEvent<RouteRange | null>) => this.change({ range: e.detail ?? undefined })}></route-range>
+          @edit-range=${(e: CustomEvent<RouteRange | null>) => this.change({ range: e.detail ?? undefined })}>
+            ${range ? guard([key, label, base[key], amount, depth, range.min, range.max, range.scale, range.curve], () => {
+              const [, min, max] = controls[key]
+              const position = logarithmicDial(key)
+                ? (x: number) => Math.log(project(x) / min) / Math.log(max / min)
+                : (x: number) => (project(x) - min) / (max - min)
+              return html`<figure class="lcd">
+                <signal-plot .response=${position} label=${`${label} from quiet ${display(key, quiet)} to peak ${display(key, peak)}`}></signal-plot>
+                <figcaption><span>Quiet</span><span>Peak</span></figcaption>
+              </figure>`
+            }) : nothing}
+        </route-range>
         ${range ? html`<small>Silence can hold an endpoint.</small>` : nothing}
       ` : nothing}`
   }

@@ -14,12 +14,13 @@ const labels = {
  * window opens from Apps. */
 export class StudioLaunch extends LitElement {
   static override properties = {
-    kind: {},
+    kind: {}, binding: {},
     settings: { attribute: false },
     expanded: { type: Boolean },
   }
   static override styles = [...foundation, launchStyles]
   declare settings: Settings
+  declare binding?: string
   declare expanded: boolean
   declare kind: keyof typeof labels
   protected override shouldUpdate(changed: PropertyValues<this>) {
@@ -45,16 +46,17 @@ export class StudioLaunch extends LitElement {
     )
   }
   protected override render() {
-    const [name, shortcut, description] = labels[this.kind]
+    const [name, key, description] = labels[this.kind]
+    const shortcut = this.binding ?? key
     return html`<button
       type="button"
       aria-label=${name}
       aria-expanded=${this.expanded}
       aria-keyshortcuts=${shortcut}
-      aria-description=${description + ' Press ' + shortcut + '.'}
+      aria-description=${shortcut ? description + ' Press ' + shortcut + '.' : description}
       @click=${() => emit(this, 'toggle-window', null)}>
       <svg viewBox="0 0 28 17" aria-hidden="true">${this.symbol()}</svg>
-      <span>${name}</span><kbd>${shortcut}</kbd>
+      <span>${name}</span>${shortcut ? html`<kbd>${shortcut}</kbd>` : ''}
     </button>`
   }
 }

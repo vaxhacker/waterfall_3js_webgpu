@@ -1,3 +1,4 @@
+import { checkRouteDisplay } from './route-display.mjs'
 import { launcher } from './app-launcher.mjs'
 import { addEffect } from './rack-ui.mjs'
 import { strict as assert } from 'node:assert'
@@ -40,7 +41,7 @@ async function checkInputPreview(app, page, input, menu) {
 
 // Exercise production handoffs with the full application tree. The shell
 // fixture omits firstUpdated to avoid starting a GPU or an audio engine.
-export async function checkInputWindow(app, page) {
+export async function checkInputWindow(app, page, curveOnly = false) {
   const input = app.locator('studio-window#input')
   const mixer = app.locator('studio-window#mixer')
   const button = (area, name) => area.getByRole('button',{ name, exact:true })
@@ -95,6 +96,26 @@ export async function checkInputWindow(app, page) {
   await button(explorer,'Sidechain · Spray').click()
   await local.getByText('Wind level',{exact:true}).waitFor()
   assert.equal(linked.lanes.spray,8)
+  if (curveOnly) {
+    const mapped = local.getByRole('checkbox', { name:/Map range/ })
+    await mapped.check()
+    await local.locator('route-range summary').click()
+    const preview = explorer.locator('.amount.route-panel:visible')
+    await checkRouteDisplay(preview, '+40%')
+    const fields = await local.locator('route-range .fields').boundingBox()
+    const graph = await local.locator('figure.lcd').boundingBox()
+    assert.ok(graph.width && graph.height && fields.width && fields.height)
+    assert.ok(graph.x >= fields.x + fields.width - 1 || graph.y >= fields.y + fields.height - 1)
+    const trace = local.locator('signal-plot .trace')
+    const straight = await trace.getAttribute('d')
+    const curve = local.getByRole('spinbutton',{name:'Curve'})
+    await curve.fill('2.5')
+    await curve.press('Enter')
+    assert.notEqual(await trace.getAttribute('d'),straight)
+    assert.equal((await state()).spray,original.spray)
+    await mapped.uncheck()
+    return
+  }
   assert.equal(await sensor.getAttribute('front'),null)
   await app.evaluate(el => {
     // This fixture has no render loop. Advance one real sensor interval.

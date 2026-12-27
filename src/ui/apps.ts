@@ -1,3 +1,4 @@
+import { bindingsApp } from './bindings-app'
 import type { InstrumentSpec } from './instrument-catalog'
 import type { AppDefinition } from './app-definition'
 import { waterApps } from './water-apps'
@@ -23,6 +24,7 @@ export const definedApps = [
   ...instrumentApps,
   ...voiceApps,
   ...systemApps,
+  bindingsApp,
   ...soundscapeApps,
   ...soundApps,
 ] as const

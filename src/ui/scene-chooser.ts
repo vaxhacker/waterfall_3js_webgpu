@@ -1,3 +1,4 @@
+import type { Devices } from '../controls/devices'
 import { html, nothing, type TemplateResult } from 'lit'
 import { brand } from '../brand'
 import { presets, type Settings } from '../sim/settings'
@@ -25,6 +26,7 @@ export function toolbarBrand(openHelp: () => void) {
 }
 
 interface SceneChooser {
+  devices: Devices
   tour: TourPlayer | null
   index: number
   popup: string | null
@@ -80,8 +82,8 @@ export function sceneChooser(state: SceneChooser) {
                 aria-label="Scene crossfader"
                 aria-pressed=${state.mixing}
                 aria-expanded=${state.mixing && !state.mixCollapsed}
-                aria-keyshortcuts="/"
-                title="Blend two live scenes with a crossfader (/)"
+                aria-keyshortcuts=${state.devices.shortcut('mix') || nothing}
+                title=${state.devices.hint('mix', 'Blend two live scenes with a crossfader')}
                 ?disabled=${!state.ready}
                 @click=${state.openMix}
               >
@@ -89,7 +91,7 @@ export function sceneChooser(state: SceneChooser) {
               </button>`
             : nothing
         }
-        ${state.presenting ? nothing : html`<studio-launch kind="macros" .settings=${live} .expanded=${state.macrosOpen}
+        ${state.presenting ? nothing : html`<studio-launch kind="macros" .binding=${state.devices.shortcut('macros')} .settings=${live} .expanded=${state.macrosOpen}
           @toggle-window=${state.toggleMacros}></studio-launch>`}
         <div class="tour-actions">
           ${tour ? tourHold(tour, state.holdTour) : nothing}
@@ -101,7 +103,7 @@ export function sceneChooser(state: SceneChooser) {
           <button
             class="tour-options"
             aria-label="Choose a tour"
-            title=${tour ? `${tour.tour.name} · Browse or edit tours (F)` : 'Browse tours (F)'}
+            title=${state.devices.hint('tours', tour ? `${tour.tour.name} · Browse or edit tours` : 'Browse tours')}
             aria-expanded=${showTours}
             @click=${(e: MouseEvent) => state.menu('tours', e)}
           >

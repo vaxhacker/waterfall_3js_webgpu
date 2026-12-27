@@ -1,3 +1,4 @@
+import type { Devices } from '../controls/devices'
 import { html, nothing, type TemplateResult } from 'lit'
 import type { Simulation } from '../sim/dynamics'
 import { tools, type Settings, type Tool } from '../sim/settings'
@@ -9,12 +10,14 @@ import { toolIds } from './tool-catalog'
 export const hints: Record<Tool, string> = {
   Orbit: 'Drag to orbit · Scroll to zoom · Shift + drag to pan',
   Pour: 'Hold and drag over the pool to pour',
-  Splash: 'Click or flick to toss water · B freezes and orbits the spray',
+  Splash: 'Click or flick to toss water',
   Skip: 'Click to aim or drag across the pool to skip a stone',
   Drop: 'Click to drop · Flick to throw · Choose the object with the arrow',
 }
 
 interface ToolDock {
+  devices: Devices
+  hint(tool: Tool): string
   tool: Tool
   sim: Pick<Simulation, 'paused' | 'skips' | 'hearth'>
   live: Settings
@@ -39,7 +42,7 @@ export function toolDock(state: ToolDock) {
   const text =
     (state.recovering ? 'Restoring graphics…' : state.message) ||
     (state.magnifying ? '' : sim.paused
-      ? state.probing ? 'Time frozen · Z changes source · + or − sets area' : 'Time frozen · Drag to orbit · B for cinematic orbit'
+      ? state.probing ? 'Time frozen · Z changes source · + or − sets area' : 'Time frozen · Drag to orbit' + state.devices.prompt('bullet', 'for cinematic orbit')
       : tool === 'Skip' && sim.skips
         ? `${sim.skips} skips`
         : '')
@@ -69,16 +72,16 @@ export function toolDock(state: ToolDock) {
             ? html`<div class="hint" role="status">${text}</div>`
             : nothing
     }
-    ${tools.map((t, i) => {
+    ${tools.map(t => {
       const editor = toolIds[t]
       return html`<div class="tool-pair">
         <button
           class="tool"
-          title=${`${t === 'Drop' ? `${live.ball} · ` : ''}${hints[t]} (${i + 1}) · Hold or press ↓ to edit`}
+          title=${`${t === 'Drop' ? `${live.ball} · ` : ''}${state.devices.hint(t, state.hint(t))} · Hold or press ↓ to edit`}
           aria-pressed=${!state.magnifying && !state.probing && tool === t}
           data-editor=${editor}
           aria-description=${`Click to use ${t}. Hold or press ↓ to open its editor.`}
-          aria-keyshortcuts=${String(i + 1)}
+          aria-keyshortcuts=${state.devices.shortcut(t) || nothing}
           ${holdAction(() => state.use(t, 'hold'))}
           @click=${() => state.use(t, 'tap')}
         >
@@ -87,11 +90,11 @@ export function toolDock(state: ToolDock) {
       </div>`
     })}
     <div class="tool-pair">
-      <button class="tool" aria-label="Loupe · Magnifying glass" aria-keyshortcuts="7" data-editor="loupe"
+      <button class="tool" aria-label="Loupe · Magnifying glass" aria-keyshortcuts=${state.devices.shortcut('loupe') || nothing} data-editor="loupe"
         aria-pressed=${state.magnifying}
         ${holdAction(() => state.editLoupe())}
         @click=${() => state.toggleLoupe()}
-        title="Loupe (7) · Hold or press ↓ to edit. Click the image to pin, drag to move, wheel to zoom.">
+        title=${state.devices.hint('loupe', 'Loupe') + ' · Hold or press ↓ to edit. Click the image to pin, drag to move, wheel to zoom.'}>
         ${icon('loupe', 22)}Loupe
       </button>
     </div>
@@ -101,12 +104,12 @@ export function toolDock(state: ToolDock) {
       <button
         class="pause"
         aria-label=${sim.paused ? 'Resume' : 'Pause'}
-        title="Play / pause (Space)"
+        title=${state.devices.hint('pause', 'Play / pause')}
         @click=${state.pause}
       >
         ${icon(sim.paused ? 'play' : 'pause', 21)}
       </button>
-      ${sim.paused ? action('step', 'Advance one step (.)', () => state.step(), 17) : nothing}
+      ${sim.paused ? action('step', state.devices.hint('step', 'Advance one step'), () => state.step(), 17) : nothing}
       <div class="speed">
         <button
           title="Time scale" aria-label="Time scale"

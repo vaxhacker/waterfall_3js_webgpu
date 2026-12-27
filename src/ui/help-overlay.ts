@@ -6,6 +6,8 @@ import { action } from './shared'
 
 export type HelpSection = 'Controls' | 'Changes' | 'Credits'
 interface HelpOverlay {
+  bullet: string | undefined
+  custom: TemplateResult
   section: HelpSection
   read(section: HelpSection): void
   close(): void
@@ -55,7 +57,7 @@ const help = [
   ['Keyboard shortcuts', '?'],
 ]
 
-export function helpOverlay({ section, read, close, recenter, freeze, options }: HelpOverlay) {
+export function helpOverlay({ bullet, custom, section, read, close, recenter, freeze, options }: HelpOverlay) {
   return html`<div class="scrim" @click=${close}>
     <section
       class="glass help"
@@ -79,9 +81,10 @@ export function helpOverlay({ section, read, close, recenter, freeze, options }:
       </nav>
       ${section === 'Changes' ? html`<release-notes></release-notes>`
         : section === 'Credits' ? html`<company-credits></company-credits>` : html`<p>
-        Select Splash, flick across the pool, then press B mid-flight. Zoom through the suspended droplets
+        Select Splash, flick across the pool, then ${bullet ? `press ${bullet}` : 'choose Frozen orbit'} mid-flight. Zoom through the suspended droplets
         or advance time one step at a time.
       </p>
+      ${custom}
       ${help.map(([label, key]) => html`<div>${label}<kbd>${key}</kbd></div>`)}
       <footer>
         <button

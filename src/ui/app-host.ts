@@ -153,6 +153,7 @@ export class AppHost {
     // Sample before the material blend so previews apply it only once.
     const source = !seen
       ? inputs.sample ?? (material || id === 'droplets' || id === 'tension' ? modulate(base, sim.signalTime, lab.chain) : lab.live)
+      : id === 'bindings' ? seen.live
       : frame?.separate && id === 'icicle' && !frame.away ? airState(seen.frame(), sim.time, sim.airMotion)
       : frame?.separate || material ? seen.frame() : seen.live
     const dye = frame && needs.includes('dye') ? sim.dye : undefined
