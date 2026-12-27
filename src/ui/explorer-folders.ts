@@ -353,7 +353,7 @@ export class ExplorerFolders implements ReactiveController {
         e.stopPropagation()
         return
       }
-    } else {
+    } else if (!(this.adding && action === 'cancel' && el.closest('.folder-picker'))) {
       if (isInput(el) || el.isContentEditable || !action || action === 'accept') return
       if (action === 'cancel' && !this.menu && !this.adding) return
       if (!treeElement(el) && !this.menu && !el.closest('.folder-bar') && action !== 'create') return
