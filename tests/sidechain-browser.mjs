@@ -122,7 +122,13 @@ export function toneFile() {
 }
 
 export async function checkFile(page, side) {
-  const file = side.locator('input[type=file]')
+  // An earlier preview can leave the native picker in test mode. Exercise
+  // the same explicit Choose file gesture a player uses for a live source.
+  const chooseFile = async file => {
+    const [picker] = await Promise.all([page.waitForEvent('filechooser'),
+      side.getByRole('button', { name:'Choose file', exact:true }).click()])
+    await picker.setFiles(file)
+  }
   const tune = (patch) =>
     side.evaluate((panel, detail) => panel.dispatchEvent(new CustomEvent('tune', { detail })), patch)
   await tune(
@@ -139,7 +145,7 @@ export async function checkFile(page, side) {
       chainCompTrim: -18,
     })),
   )
-  await file.setInputFiles({ name: 'tone.wav', mimeType: 'audio/wav', buffer: toneFile() })
+  await chooseFile({ name: 'tone.wav', mimeType: 'audio/wav', buffer: toneFile() })
   await page.waitForFunction(() => window.source.mode === 'File' && window.source.stage === 'Sustain')
   const rms = () => page.waitForFunction(() => Math.abs(window.source.input - Math.sqrt(1 / 8)) < 0.005)
   await rms()
@@ -162,7 +168,7 @@ export async function checkFile(page, side) {
   await tune({ chainPeak: 0 })
   await rms()
   await side.getByRole('button', { name: 'Disconnect input' }).click()
-  await file.setInputFiles({ name: 'invalid.wav', mimeType: 'audio/wav', buffer: Buffer.from('not a WAV') })
+  await chooseFile({ name: 'invalid.wav', mimeType: 'audio/wav', buffer: Buffer.from('not a WAV') })
   await page.waitForFunction(() => !window.source.mode && window.source.message.includes('Could not open'))
 }
 
