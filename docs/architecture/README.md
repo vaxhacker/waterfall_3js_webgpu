@@ -90,6 +90,15 @@ Settings come in two kinds of object, and mixing them up is the easiest way to l
 
 For incoming URLs, [`readLink`](../../src/main.ts) sends `#p=` and `#scene=` through `Lab.applyScene`. Tour links (`#t=` and `#tour=`) go to `openTour`, which starts at the first scene. `playTour` flows in from the scene on screen.
 
+### Editing a moving control
+
+A loaded visit is the lifetime of an edit. Two visits can have the same scene name and every setting in common. Undo can replace the settings object in a single visit. Use the token from [LoadedScenes](../../src/ui/loaded-scenes.ts) in a standalone editor, the mixer and embedded controls. Put app capabilities in the [app definition](../../src/ui/app-definition.ts).
+
+- Use [SettingsPanel.slider](../../src/ui/fields.ts) for a range or dial. Its saved number is the origin for edits. The separate live reading can move with A–D, the detector, a score or a macro. Playback can still apply further pitch or material transforms.
+- A drawn [ScenePart](../../src/ui/scene-part.ts) uses the same hand priority as a native range. Start each axis when touched. A pointer and its matching release, or an arrow and its matching keyup, define the hold. The shared lamp follows the hold signal and clears on detach. Do not disable, delete or rewrite the scene’s routes to implement manual control.
+- [SceneGesture](../../src/ui/scene-gesture.ts) retires stale inputs without writing into a replacement scene. On a genuine local Cancel restore only the touched saved fields. [SceneUndo](../../src/ui/scene-undo.ts) checks both the visit and the edited fields. Keep the rest of the editor mounted so focus and view preferences survive.
+- Resolve an asynchronous action, such as a material sample, against its originating editor and visit. Drop it if either disappeared. Store automatic and manual levels with the visit and carry that memory through same-visit history recovery.
+
 ## Saved work
 
 `restoreScene` in [config.ts](../../src/sim/config.ts) checks a whole file before it changes anything. One number out of range refuses the file, so whatever the simulation can reach has to fit the reader's limits.

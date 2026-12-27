@@ -122,7 +122,6 @@ export class AppHost {
 
     const { needs } = definitions[id]
     const rig = needs.includes('rig') || (frame && needs.includes('windowRig'))
-    const scene = definitions[id].group === 'Sound' || needs.includes('scene')
     const origin = needs.includes('origin')
     const material = id === 'liquid' || id === 'walker'
     // Sample before the material blend so previews apply it only once.
@@ -134,7 +133,7 @@ export class AppHost {
     const live = frame?.live
     return html`<instrument-view ?standalone=${!!frame} .lispHost=${listener} .app=${id}
       .doused=${needs.includes('doused') && sim.quench.out}
-      .owner=${seen && (id === 'sensor' ? seen.owner : scene ? sceneToken(seen.owner) : undefined)}
+      .owner=${seen && (id === 'sensor' ? seen.owner : sceneToken(seen.owner))}
       .origin=${origin ? frame?.loaded : undefined}
       .sceneName=${seen ? seen.sceneName : presets[lab.crossfader?.active.index ?? index]?.name}
       .audio=${lab.audio} .playing=${!sim.paused} .audible=${lab.audio.state === 'running'}

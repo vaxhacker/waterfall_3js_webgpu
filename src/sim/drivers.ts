@@ -20,6 +20,7 @@ export type Driver = (typeof drivers)[number]
 
 /** Lasts for as long as it has a value, so nothing can stay held by mistake. */
 export interface Hold {
+  readonly signal?: AbortSignal | undefined
   readonly value: number | undefined
   /** It was moved, and not only pressed. */
   readonly moved: boolean
@@ -46,6 +47,10 @@ export class Drivers {
 
   /** `base` is the scene now, and `live` the same with its LFOs, as on screen. */
   take(by: Driver, { key, hold }: SettingHold, base: Settings, live: Settings) {
+    if (hold.value === undefined) {
+      this.holds.delete(hold)
+      return
+    }
     const from = base[key], at = live[key]
     const valueIn = (scene: Settings) => (hold.moved || scene[key] !== from ? scene[key] : at)
     const before = (scene: Settings) => (scene[key] !== from ? scene[key] : at)

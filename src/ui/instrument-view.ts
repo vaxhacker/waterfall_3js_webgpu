@@ -196,7 +196,7 @@ export class InstrumentView extends AudioPanel {
         default: inputs[need] = this[need]
       }
     }
-    return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
+    return html`<${tag} .settings=${this.base ?? this.settings} .editVisit=${this.owner} .pins=${this.pins}
       ?preview=${preview} ${properties(inputs)}></${tag}>`
   }
 
@@ -245,7 +245,7 @@ export class InstrumentView extends AudioPanel {
       .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.audio?.meterLevels}
       .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}
       @begin-voice=${() => { if (this.playing && this.audible) this.audio?.beginVoice('PanFord') }}></pan-ford-studio>`
-    if (this.app === 'interface') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}></${tag}>`
+    if (this.app === 'interface') return html`<${tag} .editVisit=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}></${tag}>`
     if (definition.group !== 'Sound') return this.editor(tag, definition.needs)
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && this.audible}

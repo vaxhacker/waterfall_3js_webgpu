@@ -15,6 +15,7 @@ export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
 import { RotaryDrag } from './rotary'
+import { SceneGesture } from './scene-gesture'
 import { HeldValue } from './held-value'
 import dressedStyles from './styles/dressed-slider.css'
 import type { ControlStyle, LabelStyle, Wallpaper } from '../sim/macro-look'
@@ -53,9 +54,12 @@ export interface SliderDress {
 /** @fires hold-setting when a hand takes the slider and when it lets go */
 export class FlowSlider extends ParameterRoutes {
   static override properties: PropertyDeclarations = {
+    scene: {attribute:false},
     rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
     text: {}, live: {type:Number}, count: {type:Number}, hint: {},
   }
+  declare scene?: object | undefined
+  private readonly gestures = new SceneGesture(this)
   declare rotary: boolean
   declare dress?: SliderDress | undefined
   /** Shorter text for a narrow face. The full label stays the name. */
@@ -108,7 +112,7 @@ export class FlowSlider extends ParameterRoutes {
     // next scene's own, also when it is only one step away.
     const away = changed.has('value') && Math.abs(this.value - (this.hand.value ?? this.value)) > controls[this.param][3] / 2
     const other = changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes
-    if (changed.has('param') || (away && (other || onlyMovesWithScene(this.param)))) this.hand.end()
+    if (changed.has('scene') || changed.has('param') || (away && (other || onlyMovesWithScene(this.param)))) this.hand.end()
   }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
@@ -155,7 +159,12 @@ export class FlowSlider extends ParameterRoutes {
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
       : resets ? `${description} Double-click to center.` : description
     const start = (e: PointerEvent) => {
+      if (e.button || e.ctrlKey || !e.isPrimary) return
       this.hand.press(e, value)
+      if (this.scene) this.gestures.watch(e, () => {
+        this.hand.end()
+        this.drag?.end()
+      })
       if (!turning) return
       this.drag ??= new RotaryDrag()
       this.drag.start(e, (e.currentTarget as HTMLInputElement).valueAsNumber)
@@ -173,7 +182,7 @@ export class FlowSlider extends ParameterRoutes {
         step=${log ? 1 : step}
         .value=${String(log ? Math.round(pct * 1000) : value)}
         aria-label=${this.caption ? label : nothing}
-        aria-valuetext=${display}
+        aria-valuetext=${this.hand.value === undefined ? display : display + ' · Manual hold'}
         ?disabled=${!!this.idleHint}
         data-tip=${this.idleHint ?? hint}
         aria-description=${this.idleHint ?? hint}
@@ -181,6 +190,11 @@ export class FlowSlider extends ParameterRoutes {
         @input=${set}
         @pointerdown=${start}
         @keydown=${(e: KeyboardEvent) => {
+          // A held key can continue repeating after a scene handoff.
+          if (e.repeat && this.hand.value === undefined && this.scene) {
+            e.preventDefault()
+            return
+          }
           this.hand.key(e, value)
           if (log) this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0
         }}
@@ -290,10 +304,12 @@ customElements.define('flow-select', FlowSelect)
 export abstract class SettingsPanel extends LitElement {
   static override properties: PropertyDeclarations = {
     settings: { attribute: false },
+    editVisit: { attribute: false },
     pins: { attribute: false },
     compactSliders: { type: Boolean },
   }
   declare settings: Settings
+  declare editVisit?: object | undefined
   declare pins: readonly Field[] | undefined
   declare compactSliders?: boolean
 
@@ -369,10 +385,17 @@ export abstract class SettingsPanel extends LitElement {
 
   /** Off-state devices may audition defaults before the first committed edit. */
   protected get dialValues(): Settings { return this.settings }
+  protected get sliderVisit() { return this.editVisit }
+  /** Sound editors present a live scene and keep an authored snapshot.
+   * Only the latter is a safe starting point for a relative movement. */
+  protected get writtenDials(): Settings { return this.dialValues }
 
   protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false, idleHint?: string,
     dress?: SliderDress, live?: number) {
+    const saved = this.writtenDials[key]
+    const now = this.dialValues[key]
     return html`<flow-slider
+      .scene=${this.sliderVisit}
       .param=${key}
       .label=${label}
       .dress=${dress}
@@ -384,8 +407,8 @@ export abstract class SettingsPanel extends LitElement {
       .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}
       .sources=${this.settings}
-      .value=${this.dialValues[key]}
-      .live=${live}
+      .value=${saved}
+      .live=${live ?? (now !== saved ? now : undefined)}
       >${action}${this.pin(key, label)}</flow-slider
     >`
   }

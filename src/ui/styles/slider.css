@@ -277,3 +277,9 @@ input::-moz-range-thumb {
   }
   input:where(:hover)::-webkit-slider-thumb { background: var(--cap); transform: none; filter: brightness(1.25); }
 }
+
+/* Also works on themes that replace the native range thumb. */
+input[data-manual-hold] {
+  outline: 2px solid var(--hold-color, #f5b64b);
+  outline-offset: 2px;
+}

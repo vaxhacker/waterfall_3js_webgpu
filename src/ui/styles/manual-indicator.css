@@ -1,0 +1,33 @@
+:host {
+  position: fixed;
+  z-index: 99;
+  pointer-events: none;
+  top: calc(env(safe-area-inset-top, 0px) + 48px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(90vw, 34rem);
+  font: 12px/1.4 var(--desk-font, system-ui);
+  color: white;
+}
+output:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #101921f5;
+  box-shadow: 0 3px 14px #0004;
+  border: 1px solid #ffda804f;
+  border-radius: 8px;
+  padding: 5px 10px;
+}
+b { white-space: nowrap; color: #ffda80 }
+b::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: currentColor;
+  box-shadow: 0 0 7px #ffb43eab;
+}
+span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }

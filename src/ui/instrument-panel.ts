@@ -82,6 +82,8 @@ export abstract class InstrumentPanel extends SettingsPanel {
     return html`<div class="level" data-param=${key} ?data-idle=${!!idle}>${this.slider(key, name, moved && !inPlace
       ? html`<output aria-live="off" aria-label=${`Live ${name}`}>→ ${reading}</output>` : undefined, false, idle, undefined, moved && inPlace ? value : undefined)}</div>`
   }
+  protected override get sliderVisit() { return this.scene ?? this.editVisit }
+  protected override get writtenDials() { return this.base ?? this.dialValues }
   protected get own() { return this.base ?? this.settings }
   /** Change only what differs from the scene's own values. A pad holds two
    * settings, and the one that did not move must not take its value from an LFO. */

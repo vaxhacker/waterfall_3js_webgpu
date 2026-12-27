@@ -47,6 +47,8 @@ import type { ProbeRequest } from './sim/eyedropper'
 import './ui/scene-macros'
 import './ui/mixer'
 import './ui/volume-panel'
+import './ui/manual-indicator'
+import type { ManualIndicator } from './ui/manual-indicator'
 import './ui/color-console'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
 import type { SoundMixer } from './ui/mixer'
@@ -2021,7 +2023,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.chain.held = () => this.inHand
     this.addEventListener('hold-setting', (e) => {
       const { lab, editable } = this
-      this.drivers.take('hand', (e as CustomEvent<SettingHold>).detail, editable, modulate(editable, lab.sim.signalTime, lab.chain))
+      const detail = (e as CustomEvent<SettingHold>).detail
+      this.drivers.take('hand', detail, editable, modulate(editable, lab.sim.signalTime, lab.chain))
+      this.renderRoot?.querySelector<ManualIndicator>('manual-indicator')?.track(detail)
       lab.invalidate()
     })
     // A route editor in any window should name the connected input's lanes.
@@ -3622,6 +3626,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ></canvas>
       <title-overlay .titles=${this.titles} ?bare=${this.hiddenUI || this.presenting}></title-overlay>
       <studio-glass .watch=${lab.ready && !this.error && !clearView ? lab.watchGlass : undefined}></studio-glass>
+      <manual-indicator ?hidden=${this.hiddenUI || this.presenting}></manual-indicator>
       <volume-panel .broadcast=${this.broadcast} .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
       ${this.magnifying && !this.hiddenUI ? html`<scene-loupe .options=${this.loupeSettings}
         .watchVideo=${lab.watchVideo} .editing=${!!this.popup} .windows=${this.apps} .obstacles=${this.loupeObstacles}
