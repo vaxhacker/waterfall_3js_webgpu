@@ -56,6 +56,7 @@ export const laterDefaults = {
   ...strip('Wf2080'),
   ...strip('Wf33'),
   ...effects,
+  ...Object.fromEntries(studioAdditions),
   ...leakyPipe.defaults,
   ...strip('LeakyPipe'),
   ...scriptureRhythm.defaults,
@@ -78,5 +79,4 @@ export const laterDefaults = {
   ...videoDefaults,
   px24: null,
   ...beatDevil.defaults,
-  ...Object.fromEntries(studioAdditions),
 }
