@@ -21,11 +21,15 @@ fn foamColumn(column:f32,eddy:f32,run:f32,spread:f32)->f32{
 }
 // Thickness in doublings about the mean. Keep deliberate gaps and the
 // clear lanes in stained water, whose color depends on their depth.
-fn whiteMass(x:f32,run:f32,bulge:f32)->f32{
+fn whiteMass(x:f32,run:f32,bulge:f32,roll:f32)->f32{
   let drift=realDrift(x,run);
   let column=realColumn(x,run,drift).x;
   let spread=select(1.-g.realClump.x,0.,stained());
-  return foamColumn(column,drift.w,run,spread)+4.*bulge;
+  let wall=foamColumn(column,drift.w,run,spread);
+  // A long shadow across the roll reads as a hanging fold. Use the
+  // same drifting air for the surface, its lit flank and the far tap.
+  let mass=mix(wall,.6*column+2.6*drift.w,roll);
+  return mass+4.*bulge;
 }
 // Light bounced between white walls refills a crease. Fit to path tracing
 // for an albedo of 0.9 (Jimenez et al. 2016, equation 33).
@@ -36,7 +40,7 @@ fn whiteCrease(open:f32)->f32{
 // strands: strands and air cells, centred on zero. tall: thickness from the
 // pattern of a tall fall, in doublings. light: share of the sun that arrives.
 // bulge: the roll of the mesh here, from waterRidge. water: metres of it here.
-fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,tall:f32,gas:f32,light:f32,water:f32)->WhiteBody{
+fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,tall:f32,gas:f32,light:f32,water:f32,rolling:f32)->WhiteBody{
   let t=v.coords.z;
   let run=t+v.ledge.x;
   let velocity=vec2f(1.9*g.cascade.z,2.*g.jetSection.y*t); // metres per flight, out and down
@@ -48,11 +52,11 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   // The sheet gathers into heavier columns as it falls. One look towards
   // the light, .17 m on, finds the lit flank of a column and the shaded one.
   let fold=g.realBody.z*mix(.6,1.,t)*mix(.4,1.,realRoom());
-  let mass=whiteMass(v.source.y,run,bulge);
+  let mass=whiteMass(v.source.y,run,bulge,rolling);
   let key=normalize(vec3f(clamp(1.7*sun.x,-1.,1.),.62,.55));
   let along=.17*(key.z*velocity.x-key.y*velocity.y)/dot(velocity,velocity);
   let ahead=v.source.y+.17*key.x;
-  let tilt=.6*fold*(whiteMass(ahead,run+along,waterRidge(ahead,phase+along).x)-mass);
+  let tilt=.6*fold*(whiteMass(ahead,run+along,waterRidge(ahead,phase+along).x,rolling)-mass);
   // Thin and thick water both level off, so tones do not pile up at the ends.
   let broad=fold*mass+1.6*tall;
   let level=broad/sqrt(1.+.1*broad*broad);
@@ -108,7 +112,7 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
     let step=.43;
     let shift=step*(sun.z*velocity.x-sun.y*velocity.y)/max(.001,dot(velocity,velocity));
     let x=v.source.y+step*sun.x;
-    let high=whiteMass(x,run+shift,waterRidge(x,phase+shift).x);
+    let high=whiteMass(x,run+shift,waterRidge(x,phase+shift).x,rolling);
     let over=smoothstep(.1,2.8,high-mass-1.4*abs(dot(n,sun)));
     let shade=relief*over*(1.-straight)*light*smoothstep(0.,.12,t+shift);
     let bounce=paleLight(skyTint())*open*.09;
