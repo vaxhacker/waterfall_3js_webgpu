@@ -2,6 +2,7 @@ import { css, type PropertyDeclarations, type PropertyValues } from 'lit'
 import type { SettingHold } from '../sim/drivers'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { emit } from './events'
+import { retireWhenHidden } from './scene-gesture'
 import { ScenePart } from './scene-part'
 
 /** The console owner translates a reading into one or more settings. Keep the
@@ -100,6 +101,7 @@ export abstract class ConsoleControl extends ScenePart {
     } else {
       // A reopened number replaces the original target during the drag.
       target.setPointerCapture(event.pointerId)
+      retireWhenHidden(target, signal, () => this.retire())
       target.addEventListener('lostpointercapture', cancel, { signal })
       window.addEventListener('blur', () => this.stop(true), { signal })
     }
