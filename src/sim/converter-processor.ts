@@ -15,6 +15,10 @@ type Descriptor = {
 }
 declare function registerProcessor(name: string, processor: new (options: Options) => AudioWorkletProcessor): void
 
+// Only blocks with input advance the meter. Resetting elapsed to zero discards the
+// overshoot, so with B frames per block a report takes ceil(sampleRate / (24 B))
+// blocks. For B = 128 that gives 15 blocks at 44.1 kHz and 16 at 48 kHz, or 22.97
+// and 23.44 reports per second.
 function register(make: typeof converterKernel, name: string, descriptors: Descriptor[]) {
   class Converter extends AudioWorkletProcessor {
     static get parameterDescriptors() { return descriptors }

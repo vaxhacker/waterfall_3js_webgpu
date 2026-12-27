@@ -80,6 +80,9 @@ export function reverbInsert(destination: AudioNode, library?: SpaceLibrary) {
       else cancelIdle = afterFade(ctx, 0.22, retire)
     }
     if (room) {
+      // At a steady 25% mix the room sees the full input and returns a quarter of
+      // its response. Multiplying both gains by 0.25 would give only 1/16 for new
+      // sound, while a tail already in the room would still come back at 1/4.
       adjust(room.gate.gain, +(mix > 0))
       adjust(room.wet.gain, mix)
     }
@@ -112,6 +115,8 @@ export function reverbInsert(destination: AudioNode, library?: SpaceLibrary) {
     return {
       input, feed: send.gain, attach, update, silence,
       route(audible: boolean) {
+        // Each path owns its own dry copy. At 25% mix the selected one supplies
+        // 3/4 of the original alongside the shared room output.
         const value = audible ? 1 - mix : 0
         if (initial || ctx.currentTime === 0) nodes.initialize(dry.gain, value)
         else nodes.set(dry.gain, value, 0.009)

@@ -29,6 +29,9 @@ export function followEQ(
       let reader: ReturnType<EQScope['open']> | undefined
       function attach() {
         const next = select()
+        // The display keeps one reader across rack changes. Its analyser belongs
+        // to the path. Refreshing a stable rack leaves the analyser connected,
+        // while a replacement path takes over even if the display never closed.
         if (owner === next) return
         reader?.close()
         owner = next
@@ -60,6 +63,9 @@ function retainedDelays(path: Path, order: Order, restartRoom: boolean, restartE
     if (restartEcho && name === 'Dotted') return false
     if (!delay || !order.includes(name)) return false
     if (!(name === 'Dotted' ? unit.running : unit.processing)) return false
+    // If the old path contains A → B and the new one B → A, sharing both feeds A
+    // back into itself. With three active adjacent delays reversed in place, this
+    // scan keeps the first one's history and starts the other two fresh.
     for (const other of kept) {
       const from = path.order.indexOf(other), to = order.indexOf(other)
       if (from >= 0 && to >= 0 && (from < path.order.indexOf(name)) !== (to < order.indexOf(name))) return false
@@ -86,6 +92,10 @@ function flatSource(id: TrackId) {
   }
 }
 
+// At halfway, averaging a sine with a copy delayed by d seconds gives amplitude
+// |cos(π f d)|. At 500 Hz a 1 ms mismatch nulled the midpoint of this 16 ms fade
+// in a 48 kHz render. With 0 or 2 ms delay the amplitude stayed at unity. Even a
+// perfect gain ramp depends on the path delays.
 function crossfade(from: AudioParam, to: AudioParam, start: number, end: number) {
   from.setValueAtTime(1, start)
   from.linearRampToValueAtTime(0, end)

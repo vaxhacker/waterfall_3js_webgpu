@@ -102,6 +102,10 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
   function update(s: TapeDesign, amount: number) {
     if (closed) return
     frame = s
+    // Mix reaches the worklet after lead. From full scale its bypass fade falls as
+    // exp(−t / 12 ms) until the kernel zeros it below 10⁻⁶. That takes 12 ln(10⁶)
+    // ≈ 165.8 ms, or 7,958 frames at 48 kHz. The 180 ms grace period starts once,
+    // even if every update still reads zero.
     if (!amount && mix) release = ctx.currentTime + lead + 0.18
     mix = amount
     if (failure.lasts) return
