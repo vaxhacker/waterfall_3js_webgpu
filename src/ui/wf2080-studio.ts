@@ -72,10 +72,12 @@ export class Wf2080Studio extends InstrumentPanel {
 
   constructor() {
     super()
+    // Phone mode changes the rack's height. Observe only its available width
+    // so the layout switch cannot trigger a second resize in the same frame.
     observeSize(this, ([entry]) => {
       // Below this the VALUE wheel leaves the rack and the layer keys cover the screen.
       if (entry?.contentRect.width) this.phone = entry.contentRect.width < 618
-    }, 'article')
+    }, '.rack-width')
     this.chosen = this.mapped = 'audioWf2080Bright'
     this.page = 'Tone'
     this.layer = 0
@@ -230,7 +232,7 @@ export class Wf2080Studio extends InstrumentPanel {
         <div class="strip" role="group" aria-label=${`Mapping and pin for ${strip}`}><strong>${strip.replace(/^WF-2080 /, '')}</strong>${this.routing(mapped, strip)}</div>
       </section>
       ${ear('right', html`<maker-mark class="sticker blue"></maker-mark>`)}
-    </article>`
+    </article><div class="rack-width" aria-hidden="true"></div>`
   }
 }
 customElements.define('wf2080-studio', Wf2080Studio)
