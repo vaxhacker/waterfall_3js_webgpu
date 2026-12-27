@@ -220,6 +220,44 @@ test('a dial that moves leaves the chords and their timing alone', async t => {
   assert.deepEqual(await take(true), still)
 })
 
+test('a late refill restores the missed chord at the next pulse, once', async t => {
+  const c = context(t), deck = c.deck()
+  const s = { ...base, audioWf2080Sound: 1, audioWf2080Hold: 0.5 }
+  deck.update(s)
+  await deck.ready
+  c.play(2.04)
+  const processor = [...c.live][0]
+  deck.pulse(s, 17, 2.125, 0.125)
+  deck.pulse(s, 18, 2.25, 0.125)
+  assert.equal(deck.read().bar, 1)
+  assert.equal(processor.score.length, 1)
+  assert.deepEqual(processor.score[0].notes, m.wfSteps(m.soundOf(s), s, 1))
+  c.play(0.02)
+  assert.equal(processor.score.length, 0)
+  deck.close()
+})
+
+test('a Mood edit retunes the audible chord and restores the queued downbeat at its original time', async t => {
+  const c = context(t), deck = c.deck()
+  const s = { ...base, audioWf2080Sound: 1, audioWf2080Hold: 0.5, audioMood: 0 }
+  const warm = m.inMood({ ...s, audioMood: 2 })
+  deck.update(s)
+  await deck.ready
+  c.play(1.81)
+  const processor = [...c.live][0], { kernel } = processor.decks[0]
+  const { update } = kernel, changed = []
+  kernel.update = (frame, notes) => { changed.push(notes); update(frame, notes) }
+  deck.pulse(s, 16, 2, 0.125)
+  deck.update(warm)
+  assert.equal(deck.read().bar, 0)
+  assert.deepEqual(changed, [m.wfSteps(m.soundOf(warm), warm, 0)])
+  assert.deepEqual(processor.score, [{ when: 2, notes: m.wfSteps(m.soundOf(warm), warm, 1) }])
+  c.play(0.2)
+  assert.equal(deck.read().bar, 1)
+  assert.equal(processor.score.length, 0)
+  deck.close()
+})
+
 test('the chord that sounds is the one the Chord page marks, whatever Length does', async t => {
   const c = context(t), deck = c.deck(), step = 15 / 96, sound = m.wfSounds[1]
   let s = { ...base, audioWf2080Sound: 1 }, heard = ''

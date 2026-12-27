@@ -64,7 +64,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
           ${this.model('audioEchoMode', headMenu)}
           ${this.choice('audioEchoClock', echoClocks)}` : nothing}
       </div>
-      <space-pad .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
+      <space-pad .scene=${this.editVisit} .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
         .sample=${this.sample} .active=${this.active}></space-pad>
       <div class="bank" data-layout=${comb ? 'comb' : tape ? 'tape' : 'space'}>
         ${comb ? this.knobs('audioCombPitch', 'audioCombRing', 'audioCombDamp', 'audioCombSpread') : nothing}

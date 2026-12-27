@@ -52,6 +52,7 @@ export class GestureWatch {
   /** Counts what someone did. Arrow keys and the wheel nudge one value, so a
    * run of them counts once. */
   serial = 0
+  cancelled = false
 
   /** Called one frame after the last finger or button is up. */
   constructor(private readonly ended: () => void) {}
@@ -73,6 +74,7 @@ export class GestureWatch {
   }
   /** What comes next has nothing to do with this press. */
   forget() {
+    this.cancelled = false
     this.at = -memory
     this.serial++
   }
@@ -86,7 +88,9 @@ export class GestureWatch {
     window.addEventListener('pointercancel', this.up, quiet)
     window.addEventListener('keydown', this.key, quiet)
     window.addEventListener('wheel', this.wheel, quiet)
-    window.addEventListener('blur', this.release, quiet)
+    // Element focus also changes on pointerdown. Only losing the window
+    // can end a drag here.
+    window.addEventListener('blur', this.blur, { signal: this.listeners.signal })
   }
   disconnect() {
     this.listeners?.abort()
@@ -94,6 +98,7 @@ export class GestureWatch {
   }
 
   private start(event: Event, input: Origin['input'], nudge = false) {
+    this.cancelled = false
     const path = event.composedPath()
     if (!nudge || input !== this.input) this.serial++
     this.place = placeOf(path)
@@ -117,9 +122,19 @@ export class GestureWatch {
     if (Math.hypot(event.clientX - this.from.x, event.clientY - this.from.y) > 4) this.dragged = true
   }
   private readonly up = (event: PointerEvent) => {
+    if (event.type === 'pointercancel' && this.pointers.has(event.pointerId)) this.cancelled = true
     if (!this.pointers.delete(event.pointerId) || this.held) return
+    this.afterRelease()
+  }
+  private readonly blur = () => {
+    if (!this.held) return
+    this.cancelled = true
+    this.pointers.clear()
+    this.afterRelease()
+  }
+  private afterRelease() {
     this.at = performance.now()
-    // A click arrives after the release, and belongs to it.
+    // Allow a click after release, or a control's rollback on cancel or blur.
     requestAnimationFrame(() => { if (!this.held) this.ended() })
   }
   private readonly release = () => {
@@ -129,6 +144,7 @@ export class GestureWatch {
     this.ended()
   }
   private readonly key = (event: KeyboardEvent) => {
+    if (this.held && event.key === 'Escape') this.cancelled = true
     if (this.held || event.ctrlKey || event.metaKey || ['Shift', 'Alt', 'Tab'].includes(event.key)) return
     this.start(event, 'Keyboard', event.repeat || nudges.has(event.key))
     // Any other key on a focused button is a shortcut, not that button.

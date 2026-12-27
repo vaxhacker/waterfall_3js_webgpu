@@ -7,7 +7,9 @@ import type { Field } from './fields'
 import { icon } from './icons'
 import { overtaken } from './jump-line'
 import { lift } from './lift'
-import { blends, type MixBlend } from './mix-blend'
+import { blends } from './transition-tools'
+import type { MixBlend } from './mix-blend'
+import './mix-blend'
 import type { MixFader } from './mix-fader'
 import './mix-loop'
 import './video-transition'
@@ -16,7 +18,6 @@ import { copyVideoTransition, switcherFor, type VideoTransition } from '../sim/s
 import { MixPart } from './mix-part'
 import './mix-scene'
 import './mix-transport'
-import './mix-tools'
 import { revealSetting, type Landing } from './reveal'
 import { spotlight } from './setting-spotlight'
 import { revealFields } from './zone-sends'
@@ -39,7 +40,6 @@ export class SceneCrossfader extends MixPart {
   declare watchVideo?: VideoFeed
   declare black?: boolean
   declare private desk: 'preview' | 'live' | undefined
-  private opener: HTMLButtonElement | undefined
   private staged?: { a: object, b: object, look: unknown }
   declare private expanded: boolean
   declare notice?: string
@@ -69,7 +69,6 @@ export class SceneCrossfader extends MixPart {
    * that this blend leaves out, that is the choice of blend. */
   async reveal(field: Field): Promise<Landing> {
     lift(this)
-    this.opener = undefined
     this.desk = undefined
     this.expanded = true
     await this.updateComplete
@@ -81,19 +80,7 @@ export class SceneCrossfader extends MixPart {
     const names = (['through', 'zones'] as const).filter((mode) => revealFields(mode).includes(field)).map((mode) => blends[mode])
     return `Choose ${names.join(' or ')} to set ${settingLabel(field)}.`
   }
-  private get returnButton() {
-    return this.opener ?? this.renderRoot.querySelector<HTMLButtonElement>('.options')
-  }
-  private async showMorph(event: CustomEvent<HTMLButtonElement>) {
-    lift(this)
-    this.opener = event.detail
-    this.desk = undefined
-    this.expanded = true
-    await this.updateComplete
-    await this.blend?.focusEditor()
-  }
-  showToaster(preview = false, opener?: HTMLButtonElement) {
-    if (!preview) this.opener = opener
+  showToaster(preview = false) {
     lift(this)
     this.expanded = false
     const { mix } = this
@@ -105,7 +92,7 @@ export class SceneCrossfader extends MixPart {
     this.desk = undefined
     this.expanded = settings
     void this.updateComplete.then(() => {
-      const handle = settings ? this.blend?.choice : this.returnButton
+      const handle = settings ? this.blend?.choice : this.renderRoot.querySelector<HTMLButtonElement>('.toaster')
       if (handle) focusWindow(handle)
     })
   }
@@ -136,12 +123,11 @@ export class SceneCrossfader extends MixPart {
     }
     if (!this.expanded) return false
     this.expanded = false
-    if (this.returnButton) focusWindow(this.returnButton)
+    this.renderRoot.querySelector<HTMLButtonElement>('.options')?.focus({ preventScroll: true })
     return true
   }
   private async toggleOptions(event: MouseEvent) {
     if (this.expanded && this.closeOptions()) return
-    this.opener = event.currentTarget as HTMLButtonElement
     lift(this)
     this.desk = undefined
     this.expanded = true
@@ -152,7 +138,7 @@ export class SceneCrossfader extends MixPart {
     }
   }
   protected reads(mix: Crossfader) {
-    return [mix.mode, mix.coverage, mix.coverage && mix.active.settings, mix.switcher, mix.side, mix.slot('A'), mix.slot('B')]
+    return [mix.coverage, mix.coverage && mix.active.settings, mix.switcher, mix.side, mix.slot('A'), mix.slot('B')]
   }
   private optionsKey(event: KeyboardEvent) {
     if (!this.expanded || event.key !== 'Escape' || event.defaultPrevented) return
@@ -197,19 +183,16 @@ export class SceneCrossfader extends MixPart {
       <mix-scene side="B" .mix=${mix} @choose-endpoint=${this.choosing}></mix-scene>
       <footer>
         <mix-transport .mix=${mix}></mix-transport>
-        <mix-tools .mix=${mix} .settings=${this.expanded} .video=${!!this.desk}
-          @choose-morph=${this.showMorph}
-          @choose-video=${(e: CustomEvent<HTMLButtonElement>) => this.desk ? this.closeToaster() : this.showToaster(false, e.detail)}
-        ></mix-tools>
+        <button class="toaster" aria-expanded=${!!this.desk} title="Choose a wipe, move or layer for the A/B fader"
+          @click=${() => this.desk ? this.closeToaster() : this.showToaster()}>TOASTER</button>
         <button
-          class="options" aria-label="Settings"
+          class="options"
           aria-expanded=${!!this.expanded}
-          title="Choose a blend, align landmarks, reveal through surfaces or capture settings."
+          title="Shape the morph, adjust timing or capture the current settings."
           @click=${this.toggleOptions}
           @keydown=${this.optionsKey}
         >
-          ${!mix.switcher && (mix.coverage || mix.mode === 'Match')
-            ? html`<span>${mix.coverage ? blends[mix.coverage] : 'Match'}<small>Settings</small></span>` : 'Settings'}${icon(this.expanded ? 'down' : 'up', 13)}
+          Settings${icon(this.expanded ? 'down' : 'up', 13)}
         </button>
         <button
           class="cancel"

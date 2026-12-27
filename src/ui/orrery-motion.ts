@@ -1,6 +1,9 @@
-import { macroKeys } from '../sim/macro-dials'
-import { macros } from '../sim/macros'
+import { draftFrame } from '../sim/frames'
+import { macroKeys, type SceneMacro } from '../sim/macro-dials'
+import { routedMacros } from '../sim/macros'
 import { channels } from '../sim/modulation'
+import { pictureBlocked, readsPicture } from '../sim/octopus'
+import { pictureTarget } from '../sim/scene-detectors'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { type Body, heights } from '../sim/sky-edit'
 import { skyAt } from '../sim/sky-state'
@@ -38,6 +41,11 @@ function called(s: Settings, id: Body, key: Parameter) {
   return entries.find(entry => entry.key === key)?.label ?? settingLabel(key)
 }
 
+function sourcesOf(s: Settings, key: Parameter) {
+  const mask = s.routes[key] ?? 0
+  return readsPicture(s, key) && !pictureTarget(key) ? mask & 15 : mask
+}
+
 /** Find everything that moves one reading of a body and can be let go. */
 export function motionOf(s: Settings, id: Body, of: Place, seconds: number): Motion | undefined {
   const read = (sky: Settings) => skyAt(sky, seconds).bodies[id][of], now = read(s)
@@ -46,7 +54,9 @@ export function motionOf(s: Settings, id: Body, of: Place, seconds: number): Mot
   const reaches = (key: Parameter) => {
     if (!orreryKeys.includes(key)) return false
     const [, min, max] = controls[key]
-    return Math.abs(read({ ...s, [key]: s[key] + (max - min) * (s[key] > 0 ? -.01 : .01) }) - now) > 1e-4
+    const probe = draftFrame(s)
+    probe[key] = s[key] + (max - min) * (s[key] > 0 ? -.01 : .01)
+    return Math.abs(read(probe) - now) > 1e-4
   }
   const by: string[] = [], release: Partial<Settings> = {}
   const speed = s.orreryEnabled || of === 'altitude' ? undefined
@@ -60,21 +70,51 @@ export function motionOf(s: Settings, id: Body, of: Place, seconds: number): Mot
   if (direct & 16) by.push('Sidechain')
   if (direct) release.routes = Object.fromEntries(routes.filter(route => !mapped.includes(route)))
 
-  // A macro stands still until a mapping of its own turns it.
-  const bank = macros(s), masks = macroKeys.map(key => s.routes[key] ?? 0)
-  const turned = bank.filter(({ targets }, i) => masks[i] && targets.some(({ key }) => reaches(key)))
-  if (turned.length) {
-    by.push(...turned.map(({ label }) => label))
-    release.macroMap = bank.map(macro => turned.includes(macro) ? { ...macro, targets: macro.targets.filter(({ key }) => !reaches(key)) } : macro)
+  const keys = new Set(mapped.map(([key]) => key))
+  const { source, targets } = s.octopus
+  // A macro can move this reading directly, through Octopus, or both.
+  const bank = routedMacros(s)
+  let sources = direct, viaMacro = 0, remaining: SceneMacro[] | undefined
+  for (const [i, macro] of bank.entries()) {
+    const mask = sourcesOf(s, macroKeys[i]!)
+    if (!mask) continue
+    const kept = macro.targets.filter(({ key }) => {
+      if (key === source) viaMacro |= mask
+      if (!keys.has(key) && !reaches(key)) return true
+      keys.add(key)
+      return false
+    })
+    if (kept.length === macro.targets.length) continue
+    sources |= mask
+    by.push(macro.label)
+    remaining ??= bank.slice()
+    remaining[i] = { ...macro, targets: kept }
+  }
+  if (remaining) release.macroMap = remaining
+
+  // The lamp follows the input. Stop detaches only the arms reaching
+  // this reading, leaving that input available to every other arm.
+  const input = sourcesOf(s, source)
+  if (targets.length && (input || viaMacro)) {
+    const kept = targets.filter(({ key }) => {
+      const mask = viaMacro | (pictureBlocked(s, key) ? input & 15 : input)
+      if (!mask || (!keys.has(key) && !reaches(key))) return true
+      sources |= mask
+      keys.add(key)
+      return false
+    })
+    if (kept.length !== targets.length) {
+      by.push('Octopus')
+      release.octopus = { source, targets: kept }
+    }
   }
   if (!by.length && !carried) return
 
-  const keys = new Set([...mapped.map(([key]) => key), ...turned.flatMap(({ targets }) => targets.map(({ key }) => key).filter(reaches))])
   const movers = by.join(' + '), names = [...keys].map(key => called(s, id, key)).join(' + ')
   const own = of === 'azimuth' ? bearings[id] : heights[id], elsewhere = [...keys].some(key => key !== own)
   return {
     by: (carried ? movers ? `Drift + ${movers}` : 'Drifting' : movers) + (elsewhere ? ` on ${names}` : ''),
     freed: movers && `${movers} let go of ${names}.`,
-    carried, release, sources: turned.reduce((bits, macro) => bits | (masks[bank.indexOf(macro)] ?? 0), direct),
+    carried, release, sources,
   }
 }

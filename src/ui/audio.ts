@@ -1,6 +1,7 @@
 import { html } from 'lit'
 import { type Settings } from '../sim/settings'
 import type { CameraRig } from '../sim/camera'
+import type { SceneSlot } from '../sim/crossfader'
 import type { FallsAudio } from '../sim/sound'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Bus } from '../sim/mixer'
@@ -13,9 +14,11 @@ import './instrument-view'
  * parameters, returns and routing never belong to a source editor. */
 export class SoundStudio extends SettingsPanel {
   static override properties = {
-    scene:{attribute:false}, base:{attribute:false}, track:{}, enabled:{type:Boolean}, paused:{type:Boolean},
+    deck: { attribute: false },
+    base:{attribute:false}, scene:{attribute:false}, track:{}, enabled:{type:Boolean}, paused:{type:Boolean},
     audio:{attribute:false}, watchVideo:{attribute:false}, rig:{attribute:false},
   }
+  declare deck?: SceneSlot
   static override styles=[...super.styles,styles]
   declare scene?: object
   declare base?:Settings
@@ -30,7 +33,7 @@ export class SoundStudio extends SettingsPanel {
   protected override render(){
     const id=this.track, s=this.settings
     const app = instrumentOn(id)
-    return html`<instrument-view .owner=${this.scene} id=${app} .app=${app} .base=${this.base} .audio=${this.audio}
+    return html`<instrument-view .deck=${this.deck} .owner=${this.scene} id=${app} .app=${app} .base=${this.base} .audio=${this.audio}
       .settings=${s} .playing=${!this.paused} .audible=${this.enabled}
       .watchVideo=${this.watchVideo} .rig=${this.rig}></instrument-view>`
   }

@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       export { carrierDefaults, carrierControls, carrierPresets } from './src/sim/carrier'
       export { divinePresets } from './src/sim/audio-design'
       export { readShare, shareURL } from './src/sim/share'
-      export { applyPatch } from './src/sim/recipe'
+      export { applyPatch, isolatedAudioEdit } from './src/sim/recipe'
     `,
   },
   bundle: true, platform: 'node', target: 'es2022', write: false, format: 'esm', minify: true,
@@ -55,6 +55,13 @@ test('the original DMT scene link and saved tuning, silence and modulation round
   assert.equal(restored.preset, scene.preset)
   assert.deepEqual(pair(restored.settings), patch)
   assert.deepEqual(restored.settings.routes, scene.settings.routes)
+})
+
+test('editing a sparse carrier link keeps absent control assignments implicit', () => {
+  const settings = Object.freeze({ audioCarrierHz: 110, routes: {} })
+  const patch = { audioCarrierHz: 220 }
+  assert.ok(m.isolatedAudioEdit(settings, patch))
+  assert.deepEqual(m.applyPatch(settings, patch), { ...settings, ...patch })
 })
 
 test('pitch ribbon reaches each octave, preserves fine offsets and clamps drags past the edges', () => {

@@ -1,6 +1,10 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
+import { ScenePart } from './scene-part'
+import { HeldSettings } from './held-value'
 import { capsules, fieldMics, micKey, tracks, type FieldMix, type Stand } from '../sim/field-mic-design'
 import { emit } from './events'
+import { toggleButton } from './toggle-button'
 import { micDrawing, micInks } from './field-mic-drawings'
 import inputs from './styles/field-mic-inputs.css'
 import styles from './styles/field-stand-controls.css'
@@ -10,29 +14,39 @@ export const pattern = {
   omni: 'Omnidirectional', pair: 'Stereo', sphere: 'Rotating stereo', water: 'Submerged', rock: 'Contact',
 }
 
-export function micRange(mix: FieldMix, key: keyof FieldMix, label: string, edit: (patch: Partial<FieldMix>) => void) {
+export function micRange(mix: FieldMix, saved: FieldMix, ranges: HeldSettings, key: keyof FieldMix, label: string, edit: (patch: Partial<FieldMix>) => void) {
   const [name, min, max, step, unit] = fieldMics.controls[key]
-  const v = mix[key]
-  const read = key.endsWith('Level') && v <= -60 ? '−∞' : Math.round(v) + unit
-  return html`<label class="adjust" data-tip=${fieldMics.advice[key]}>
+  const v = ranges.value(key, saved[key])
+  const format = (value: number) => key.endsWith('Level') && value <= -60 ? '−∞' : Math.round(value) + unit
+  const read = format(v), live = format(mix[key])
+  return keyed(key, html`<label class="adjust" data-tip=${fieldMics.advice[key]}>
     <span>${label}</span>
     <input type="range" data-setting=${key} aria-label=${name} aria-description=${fieldMics.advice[key]}
-      aria-valuetext=${read} min=${min} max=${max}
+      aria-valuetext=${read === live ? read : `${read} · Live ${live}`} min=${min} max=${max}
       step=${step} .value=${String(v)} style=${`--value:${(v - min) / (max - min) * 100}%`}
       @dblclick=${() => edit({ [key]: fieldMics.defaults[key] })}
-      @input=${(e: Event) => edit({ [key]: (e.target as HTMLInputElement).valueAsNumber })}>
-    <output>${read}</output>
-  </label>`
+      @pointerdown=${(e: PointerEvent) => ranges.press(e, key, v)}
+      @keydown=${(e: KeyboardEvent) => ranges.key(e, key, v)}
+      @input=${(e: Event) => {
+        const value = (e.currentTarget as HTMLInputElement).valueAsNumber
+        ranges.move(key, value)
+        edit({ [key]: value })
+      }}>
+    <output>${live}</output>
+  </label>`)
 }
 
 /** The host owns the selected stand, editing history and the capsule picker. */
-class FieldStandControls extends LitElement {
+class FieldStandControls extends ScenePart {
   static override styles = [inputs, styles]
   static override properties = {
-    mix: { attribute: false }, selected: { type: Number }, cabinet: { type: Boolean },
+    take: { type: Number }, mix: { attribute: false }, saved: { attribute: false }, selected: { type: Number }, cabinet: { type: Boolean },
     page: { type: String }, routeKey: { attribute: false },
   }
   declare mix: FieldMix
+  declare take?: number
+  declare saved?: FieldMix
+  private readonly ranges = new HeldSettings(this, this.gestures)
   declare selected: Stand
   declare cabinet: boolean
   declare page: 'Position' | 'Channel'
@@ -45,14 +59,19 @@ class FieldStandControls extends LitElement {
     this.mix = fieldMics.defaults
   }
 
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has('take') || changes.has('selected') || changes.has('page')) this.gestures.retire()
+  }
+
   private edit = (patch: Partial<FieldMix>) => emit(this, 'tune', patch)
 
   private range(key: keyof FieldMix, label: string) {
-    return micRange(this.mix, key, label, this.edit)
+    return micRange(this.mix, this.saved ?? this.mix, this.ranges, key, label, this.edit)
   }
 
   protected override render() {
-    const s = this.mix, n = this.selected
+    // The strip reports what is audible. The inspector edits the saved stand.
+    const s = this.saved ?? this.mix, n = this.selected
     const id = Math.round(s[micKey(n, 'Model')])
     const m = capsules[id] ?? capsules[0]
     const rail = micKey(n, 'Rail')
@@ -68,14 +87,14 @@ class FieldStandControls extends LitElement {
         <strong>${this.cabinet ? '×' : '⌄'}</strong>
       </button>
       <div class="buttons">
-        ${(['Position','Channel'] as const).map(label => html`<button type="button" aria-pressed=${this.page === label}
-          @click=${() => { emit(this, 'stand-page', label) }}>${label}</button>`)}
+        ${(['Position', 'Channel'] as const).map(text =>
+          toggleButton({ text, pressed: this.page === text }, () => emit(this, 'stand-page', text)))}
         <button type="button" ?disabled=${!id} aria-label=${`Remove mic ${n}`} @click=${() => emit(this, 'remove-mic', n)}>Remove</button>
       </div>
       ${this.page === 'Position' ? html`<div class="buttons rails" role="group" aria-label="Placement rail">
-          ${tracks.map((track, i) => html`<button type="button" aria-pressed=${Math.round(s[rail]) === i}
-            aria-label=${track} aria-description=${fieldMics.advice[rail]}
-            data-setting=${rail} @click=${() => this.edit({ [rail]: i, [micKey(n, 'Depth')]: 0 })}>${track}</button>`)}
+          ${tracks.map((text, i) => toggleButton({
+            text, pressed: Math.round(s[rail]) === i, setting: rail, hint: fieldMics.advice[rail],
+          }, () => this.edit({ [rail]: i, [micKey(n, 'Depth')]: 0 })))}
         </div>
         ${this.range(micKey(n, 'Across'), 'Across')}
         ${this.range(micKey(n, 'Depth'), 'Reach')}
@@ -88,12 +107,14 @@ class FieldStandControls extends LitElement {
           ${this.range(micKey(n, 'Send'), 'Send')}
           ${this.range(micKey(n, 'Level'), 'Trim')}
           <div class="buttons">
-            <button type="button" ?disabled=${!id} data-setting=${mute} aria-label=${`Mute mic ${n}`} aria-pressed=${s[mute] >= .5}
-              aria-description=${fieldMics.advice[mute]}
-              @click=${() => this.edit({ [mute]: s[mute] >= .5 ? 0 : 1, ...(solo ? { audioFieldRigListen: 0 } : {}) })}>Mute</button>
-            <button type="button" ?disabled=${!id} data-setting="audioFieldRigListen" aria-label=${`Solo mic ${n}`} aria-pressed=${solo}
-              aria-description=${fieldMics.advice.audioFieldRigListen}
-              @click=${() => this.edit({ audioFieldRigListen: solo ? 0 : n })}>Solo</button>
+            ${toggleButton({
+              text: 'Mute', label: `Mute mic ${n}`, disabled: !id, setting: mute,
+              pressed: s[mute] >= .5, hint: fieldMics.advice[mute],
+            }, () => this.edit({ [mute]: s[mute] >= .5 ? 0 : 1, ...(solo ? { audioFieldRigListen: 0 } : {}) }))}
+            ${toggleButton({
+              text: 'Solo', label: `Solo mic ${n}`, disabled: !id, setting: 'audioFieldRigListen',
+              pressed: solo, hint: fieldMics.advice.audioFieldRigListen,
+            }, () => this.edit({ audioFieldRigListen: solo ? 0 : n }))}
           </div>`}
     </section>`
   }

@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { Euler } from 'three'
 import { PilotControls, actions, pilotMap, type PilotAction } from '../controls/pilot'
-import { sourceLabel } from '../controls/devices'
+import { type InputMonitor, sourceLabel } from '../controls/devices'
 import { response, shapes, type Shape } from '../controls/bindings'
 import type { CameraRig } from '../sim/camera'
 import { Flight, centered, duration, neutral, type Sticks, type Track } from '../sim/pathfinder'
@@ -21,6 +21,7 @@ export type PilotSession = {
   blocked?: string
   suspend: () => void
   flight: Flight
+  monitor: InputMonitor
   update: (dt: number, enabled: boolean, zone: number) => void
   key: (event: KeyboardEvent) => boolean
   release: (event: KeyboardEvent) => void
@@ -117,7 +118,9 @@ class PathfinderStudio extends LitElement {
     const e = new Euler().setFromQuaternion(camera.quaternion, 'YXZ')
     const flight = new Flight({ x, y, z, yaw: e.y, pitch: e.x, roll: e.z, fov: camera.fov, t: 0 }, this.track)
     flight.sticks = centered
-    const gate: PilotSession = { scene: this.scene, flight, update: this.updatePilot, key: this.key, suspend: this.suspend,
+    const { device, assignments } = this.pad
+    const gate: PilotSession = { scene: this.scene, flight, monitor: { device, assignments },
+      update: this.updatePilot, key: this.key, suspend: this.suspend,
       exit: () => this.exit(), release: e => this.pad.device.release(e) }
     emit(this, 'pilot-enter', gate)
     if (!gate.leave) {

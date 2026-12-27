@@ -12,7 +12,7 @@ The crosshair marks the source. Drag it in the trace or use **Pick source** in t
 
 In **Fluorescent Headwaters**, open **Apps → Chroma Flow**. The channel above the readout should say **Liminal corridor**. Press **Dye this river** to enable the current pigments and release a pulse. **Dose now** adds another. A paused scene holds the first drop until you press Space.
 
-**No upstream river** means the falls get water directly. A Liminal room alone can still have a waterfall and a pool. Chroma Flow injects dye into an upstream channel. If you want one, choose **Liminal corridor** in **Waterway**. Keep the entrance and basin as they are.
+**No upstream river** means the falls get water directly. A Liminal room alone can still have a waterfall and a pool. Chroma Flow injects dye into an upstream channel. In **Explorer → World**, turn on **River** and choose **Liminal corridor** under **Channel**. You can keep the current room, pool and entrance.
 
 If the roof blocks **Pick source**, move the crosshair in Chroma Flow instead. **Study** shows sample colors. **Live** follows the dye in your scene.
 

@@ -84,6 +84,80 @@ async function checkLayout(host) {
   assert.deepEqual(issues, [])
 }
 
+async function checkPhaseOwnership(host) {
+  const page = host.page()
+  const ring = host.getByRole('slider', { name: 'Ring 2 phase' })
+  await host.evaluate(el => {
+    el.original = el.settings
+    el.base = { ...el.original, audioRing2Rotation: 31, audioRing2Steps: 32 }
+    el.settings = { ...el.original, audioRing2Rotation: 5, audioRing2Steps: 16 }
+    el.holds = []
+    el.listen = ({ detail: { key, hold } }) => {
+      if (key === 'audioRing2Rotation') el.holds.push(hold.value ?? null)
+    }
+    el.addEventListener('hold-setting', el.listen)
+  })
+  try {
+    assert.equal(await ring.getAttribute('aria-valuenow'), '15')
+    assert.equal(await ring.getAttribute('aria-valuemax'), '15')
+    assert.match(await ring.getAttribute('aria-valuetext'), /Rotation 15.*saved 31.*live 5/)
+    const count = () => host.evaluate(el => el.writes.length)
+    const before = await count()
+    await ring.evaluate(group => {
+      const press = ctrlKey => group.dispatchEvent(new PointerEvent('pointerdown', {
+        pointerId: 1234, isPrimary: true, clientX: 125, clientY: 100, ctrlKey,
+      }))
+      press(true)
+      group.getScreenCTM = () => new DOMMatrix([0, 0, 0, 1, 0, 0])
+      try { press(false) } finally { delete group.getScreenCTM }
+    })
+    assert.equal(await count(), before)
+    assert.deepEqual(await host.evaluate(el => el.holds), [])
+
+    await ring.focus()
+    await page.keyboard.down('ArrowRight')
+    assert.equal(await host.evaluate(el => el.settings.audioRing2Rotation), 0)
+    await host.evaluate(el => { el.scene = {} })
+    await ring.evaluate(group => {
+      group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', repeat: true, cancelable: true }))
+    })
+    await page.keyboard.up('ArrowRight')
+    assert.equal(await count(), before + 1)
+    assert.deepEqual(await host.evaluate(el => el.holds), [31, null])
+
+    const plate = await host.locator('pulse-rings svg').boundingBox()
+    const cx = plate.x + plate.width / 2, cy = plate.y + plate.height / 2, r = plate.width * .305
+    await page.mouse.move(cx + r, cy)
+    await page.mouse.down()
+    await ring.evaluate(group => {
+      for (const type of ['pointerdown', 'pointermove', 'pointercancel', 'lostpointercapture'])
+        group.dispatchEvent(new PointerEvent(type, {
+          isPrimary: true, pointerId: 678, clientX: 0, clientY: 0, bubbles: true, composed: true,
+        }))
+    })
+    await page.keyboard.press('Home')
+    assert.equal(await count(), before + 2)
+    assert.equal(await host.evaluate(el => el.settings.audioRing2Rotation), 4)
+    await page.mouse.move(cx, cy + r)
+    assert.equal(await host.evaluate(el => el.settings.audioRing2Rotation), 8)
+    await host.evaluate(el => { el.scene = {} })
+    await page.mouse.move(cx - r, cy)
+    await page.mouse.up()
+    assert.equal(await host.evaluate(el => el.settings.audioRing2Rotation), 8)
+    assert.deepEqual(await host.evaluate(el => el.holds), [31, null, 31, null])
+    assert.equal(await ring.getAttribute('data-manual-hold'), null)
+  } finally {
+    await host.evaluate(el => {
+      el.removeEventListener('hold-setting', el.listen)
+      el.base = undefined
+      el.settings = el.original
+      delete el.original
+      delete el.listen
+      delete el.holds
+    })
+  }
+}
+
 async function checkDensePattern(host) {
   const result = await host.evaluate(async el => {
     const saved = el.settings
@@ -179,6 +253,7 @@ export async function checkAgate(page, pictures = false) {
     assert.equal(await read('audioRing2Rotation'), 0)
     await page.keyboard.press('End')
     assert.equal(await read('audioRing2Rotation'), 22)
+    await checkPhaseOwnership(host)
 
     const voice = host.getByRole('combobox', { name: 'Instrument on ring 2' })
     await voice.selectOption({ label: '3 · Rim' })
@@ -232,6 +307,22 @@ export async function checkAgate(page, pictures = false) {
     await host.evaluate(el => { el.running = true })
     await host.locator('.head[data-hit]').first().waitFor()
     assert.equal(await status(), 'Running')
+    await host.evaluate(el => { el.open = el.settings })
+    const dryOff = { audioMixRingsDry: -60, audioMixRingsTapeA: -60, audioMixRingsTapeB: -60 }
+    for (const [patch, reason] of [
+      [{ audioRing1Pulses: 0, audioRing2Pulses: 0, audioRing3Pulses: 0 }, 'No active hits'],
+      [{ audioLevel: 0 }, 'Master volume at zero'],
+      [{ audioMixFallsSolo: 1 }, 'Another strip soloed'],
+      [{ audioMixRingsSolo: 1 }, 'Running'],
+      [dryOff, 'Dry and sends off'],
+      [{ ...dryOff, audioTapeASolo: 1 }, 'Return soloed · A send off'],
+      [{ ...dryOff, audioMixRingsTapeB: -6, audioTapeBLevel: -3 }, 'Dry off · via B'],
+      [{ ...dryOff, audioMixRingsTapeB: -6, audioTapeBMute: 1 }, 'Return B off'],
+    ]) {
+      await host.evaluate((el, patch) => { el.settings = { ...el.open, ...patch } }, patch)
+      assert.equal(await status(), reason)
+    }
+    await host.evaluate(el => { el.settings = el.open })
     if (pictures) {
       await host.screenshot({ path: '.cache/agate/running.png' })
       await page.emulateMedia({ forcedColors: 'active' })

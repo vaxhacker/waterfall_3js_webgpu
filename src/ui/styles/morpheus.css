@@ -35,7 +35,7 @@ h3 {
 ::slotted(preset-picker) { flex: 0 1 46%; }
 .scope {
   position: relative;
-  height: clamp(54px, 9dvh, 83px);
+  height: var(--morph-scope, clamp(54px, 9dvh, 83px));
   margin-top: 6px;
   background: linear-gradient(150deg, #0c2434, #06111e 45%, #120f24);
   box-shadow: 0 1px #60738a, 0 -1px 2px #080a12;
@@ -107,12 +107,12 @@ time { margin-left: auto; color: #fff5d3; text-transform: lowercase; }
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 3px 14px;
 }
-/* Three visible cue columns share a 235px well on short laptops.
+/* Three visible cue columns share a compact row on short laptops.
    Stacked layouts have their own taller row. */
 @media (min-width: 785px) and (max-height: 755px) {
   article { padding-block: 4px; }
   .legend { padding-block: 2px; font-size: 9px; }
-  .scope { height: clamp(34px, 100dvh - 651px, 57px); margin-top: 4px; }
+  .scope { height: var(--morph-scope, clamp(34px, 100dvh - 651px, 57px)); margin-top: 4px; }
   .matrix { row-gap: 1px; }
 }
 @container morpheus (width < 310px) {

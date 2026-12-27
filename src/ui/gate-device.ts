@@ -35,7 +35,7 @@ export class GateDevice extends MeteredInsert<GateKey> {
     const s = this.settings, { status } = this
     return html`<section class="chassis" aria-label="Gate">
       ${this.strip('Gate', gatePresets)}
-      <gate-lane .track=${this.track} .settings=${this.base ?? s} .live=${s} .active=${this.active}
+      <gate-lane .scene=${this.editVisit} .track=${this.track} .settings=${this.base ?? s} .live=${s} .active=${this.active}
         .sample=${this.sampleGate} .tell=${this.tell}></gate-lane>
       <div class="dials">${this.knobs(...dials)}</div>
       <footer>

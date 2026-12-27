@@ -19,7 +19,7 @@ import lcd from './styles/route-display.css'
 import styles from './styles/bindings.css'
 
 const empty: readonly Route[] = []
-const count = (n: number) => n === 1 ? '1 output' : `${n} outputs`
+const count = (n: number, scene: boolean) => `${n} ${scene ? 'scene ' : ''}${n === 1 ? 'output' : 'outputs'}`
 const layoutName = (source: string) => source.startsWith('raw:') ? `Raw · ${sourceLabel(source)}` : sourceLabel(source)
 
 export class BindingsStudio extends LitElement {
@@ -30,6 +30,7 @@ export class BindingsStudio extends LitElement {
   declare live?: Settings
   private devices = new Devices(() => {})
   private selected = 'pad:b11'
+  private previousInput?: Devices
   private sequence = 0
   private follow = true
   private all = false
@@ -48,10 +49,11 @@ export class BindingsStudio extends LitElement {
     let previous = ''
     new VisibleMeter(this, 30, () => !this.preview, () => {
       const d = this.devices
-      if (this.sequence !== d.sequence && this.follow && !this.listening && !this.resetting && !this.editing &&
-          !this.moving && !this.all && this.keyboard === d.last.startsWith('key:')) this.selected = d.last
-      this.sequence = d.sequence
-      const next = JSON.stringify([d.revision, d.testing, d.status, d.last, ...d.levels, ...d.physical, ...this.routes.map(link => isCommand(link.target) ? d.signal(link) : d.envelope(link))])
+      const input = this.input
+      if (this.trackInput(input) && this.follow && !this.listening && !this.resetting && !this.editing &&
+          !this.moving && !this.all && this.keyboard === input.last.startsWith('key:')) this.selected = input.last
+      const next = JSON.stringify([d.revision, d.testing, d.monitor?.app, this.action, input.status, input.last, ...input.levels,
+        ...input.physical, ...this.routes.map(link => isCommand(link.target) ? d.signal(link) : d.envelope(link))])
       if (next !== previous) this.requestUpdate()
       previous = next
     }, () => this.stop())
@@ -61,12 +63,22 @@ export class BindingsStudio extends LitElement {
     super.connectedCallback()
     emit(this, 'get-bindings', (devices: Devices) => {
       this.devices = devices
-      this.sequence = devices.sequence
+      this.trackInput(this.input)
     })
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
     this.stop()
+  }
+  private get input() { return this.devices.monitor?.device ?? this.devices }
+  private get action() { return this.devices.monitor?.assignments.get(this.selected) }
+  // Each adapter counts its own presses. On a handoff, don't select its
+  // last key again unless the player is still holding it.
+  private trackInput(input: Devices) {
+    const changed = this.previousInput === input ? this.sequence !== input.sequence : input.levels.has(input.last)
+    this.previousInput = input
+    this.sequence = input.sequence
+    return changed
   }
   private get keyboard() { return this.selected.startsWith('key:') }
   private get routes() { return this.devices.routes[this.selected] ?? empty }
@@ -97,7 +109,7 @@ export class BindingsStudio extends LitElement {
   private pick = (id: string, follow = false) => {
     this.cancel()
     this.devices.tryInput('', 0)
-    this.sequence = this.devices.sequence
+    this.trackInput(this.input)
     this.selected = id
     this.follow = follow
     this.all = false
@@ -215,7 +227,7 @@ export class BindingsStudio extends LitElement {
     }
     if (this.all) return this.matrix()
     return html`<div class="rack-head">
-      <strong>${count(links.length)}</strong>
+      <strong>${count(links.length, !!d.monitor)}</strong>
       <button @click=${() => { this.all = true; this.requestUpdate() }}>All routes</button>
     </div>
     ${id === 'key:arrowleft' || id === 'key:arrowright' ? html`<small>In tours this key changes stops.
@@ -259,10 +271,11 @@ export class BindingsStudio extends LitElement {
   private mirror() {
     const d = this.devices
     const selected = this.selected
-    const level = d.level(selected)
-    const levels = d.snapshot()
-    for (const [id, value] of d.physical) levels.set(id, Math.max(levels.get(id) ?? 0, value))
-    const blocked = d.physical.has(selected) && !level
+    const input = this.input
+    const level = input.level(selected)
+    const levels = input.snapshot()
+    for (const [id, value] of input.physical) levels.set(id, Math.max(levels.get(id) ?? 0, value))
+    const blocked = input.physical.has(selected) && !level
     return html`<div class="monitor">
       <input-mirror .layout=${this.keyboard ? 'keyboard' : 'gamepad'}
         .selected=${selected} .levels=${levels} @mirror-input=${this.onMirror}></input-mirror>
@@ -274,7 +287,7 @@ export class BindingsStudio extends LitElement {
             ?disabled=${!!this.editing || !!this.listening || !!this.moving || this.resetting}
             @click=${() => {
               this.follow = !this.follow
-              if (this.follow && d.last && this.keyboard === d.last.startsWith('key:')) this.pick(d.last,true)
+              if (this.follow && input.last && this.keyboard === input.last.startsWith('key:')) this.pick(input.last,true)
               this.requestUpdate()
             }}>Follow</button>
           <b class="digits">${routeDigits(signalPercent(level))}<span>${signalPercent(level)}</span></b>
@@ -288,7 +301,8 @@ export class BindingsStudio extends LitElement {
               this.requestUpdate()
             } })}
           <button @click=${() => { d.tryInput('',0); this.requestUpdate() }}>Release</button></div>` :
-          html`<small>${this.keyboard ? 'Choose a key or use Learn for other keys.' :
+          html`<small>${d.monitor ? 'Scene outputs paused. Use Test to try them.' :
+            this.keyboard ? 'Choose a key or use Learn for other keys.' :
             'Select a control to see its outputs. Use Test to try it.'}</small>`}
       </div>
       ${this.keyboard ? nothing : html`<aside>
@@ -306,13 +320,15 @@ export class BindingsStudio extends LitElement {
 
   protected override render() {
     const d = this.devices
-    const status = this.keyboard ? 'Keyboard' : d.enabled ? d.status : 'Gamepads off'
+    const input = this.input
+    const label = this.keyboard ? 'Keyboard active' : d.enabled ? input.status : 'Gamepads off'
+    const status = d.monitor ? `${d.monitor.app} · ${this.action ?? 'Unassigned'} · ${label}` : label
     return html`<article ?inert=${this.preview}>
       <nav>
         <button aria-pressed=${!this.keyboard} @click=${() => this.pick('pad:b11', true)}>Gamepad</button>
         <button aria-pressed=${this.keyboard} @click=${() => this.pick('key:w', true)}>Keyboard</button>
-        <span class="status" title=${status} ?data-live=${this.keyboard || (d.enabled && d.hasPad)}>
-          ${this.monitoring ? 'Testing · Scene controls paused' : this.keyboard ? 'Keyboard active' : status}</span>
+        <span class="status" title=${status} ?data-live=${this.keyboard || (d.enabled && input.hasPad)}>
+          ${this.monitoring ? 'Testing · Scene controls paused' : status}</span>
         <button class="test" aria-pressed=${this.monitoring} @click=${this.monitor}>${this.monitoring ? 'End test' : 'Test'}</button>
         <button class="go" ?disabled=${this.preview || !!this.listening} @click=${() => this.learn()}>+ Learn</button>
       </nav>

@@ -13,7 +13,7 @@ import {
   type CurveAnchor,
 } from '../sim/print-curve'
 import type { Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
+import { ColorDrag, ColorPanel } from './color-panel'
 import './preset-picker'
 import shared from './styles/color-controls.css'
 import styles from './styles/print-curve.css'
@@ -32,36 +32,34 @@ const anchors = Object.keys(curveAnchors) as CurveAnchor[]
 
 /** Show the response to a neutral step wedge. The dashed preview and its
  * draggable nodes show the full curve even when the live mix is very low. */
-export class PrintCurve extends SettingsPanel {
-  static override properties = { base: { attribute: false } }
-  declare base?: Settings
-  static override styles = [...SettingsPanel.styles, shared, styles]
-  private drag?: { id: number; key: CurveAnchor; pad: HTMLElement; offset: number }
-  private adjust(key: CurveAnchor, value: number) {
+export class PrintCurve extends ColorPanel {
+  static override styles = [...super.styles, shared, styles]
+  private readonly drag = new ColorDrag<{ key: CurveAnchor; start: Settings; y: number; height: number }>(this)
+  private adjust(e: PointerEvent | KeyboardEvent, key: CurveAnchor, value: number) {
     const [, min, max] = printDials.controls[key]
-    const level = Math.max(min, Math.min(max, Number(value.toFixed(2))))
-    this.tune({ ...(this.settings.toneMix ? {} : { toneMix: 100 }), [key]: level })
+    const start = e instanceof PointerEvent ? this.drag.current(e)?.start[key] : undefined
+    const level = value === start ? value : Math.max(min, Math.min(max, Number(value.toFixed(2))))
+    const saved = this.writtenDials
+    if (this.drag.change(e, key, saved[key], level, start))
+      this.tune({ ...(!saved.toneMix && !saved.routes.toneMix ? { toneMix: 100 } : {}), [key]: level })
   }
   private down(e: PointerEvent, key: CurveAnchor) {
-    if (this.drag || e.button !== 0 || !e.isPrimary) return
     const pad = e.currentTarget as HTMLElement
-    const { top, height } = pad.getBoundingClientRect()
-    this.drag = { id: e.pointerId, key, pad, offset: e.clientY - top - height / 2 }
-    pad.setPointerCapture(e.pointerId)
-    pad.focus({ preventScroll: true })
+    const height = pad.parentElement!.getBoundingClientRect().height
+    if (height && this.drag.start(e, { key, start: this.writtenDials, y: e.clientY, height }))
+      pad.focus({ preventScroll: true })
   }
   private move(e: PointerEvent) {
-    if (!this.drag || this.drag.id !== e.pointerId) return
-    const { key, offset, pad } = this.drag
-    const { y, height } = pad.parentElement!.getBoundingClientRect()
-    this.adjust(key, fitBend(this.settings, key, 1 - (e.clientY - offset - y) / height))
-  }
-  private end(e: PointerEvent) {
-    if (this.drag?.id === e.pointerId) delete this.drag
+    const grip = this.drag.current(e)
+    if (!grip) return
+    const { key, start, y, height } = grip
+    const initial = exposedLight(start, 0.18 * 2 ** curveAnchors[key])
+    this.adjust(e, key, y === e.clientY ? start[key] : fitBend(start, key, initial + (y - e.clientY) / height))
+    if (e.type === 'pointerup') this.drag.end(e)
   }
   private keyboard(e: KeyboardEvent, key: CurveAnchor) {
     const [, min, max, step] = printDials.controls[key]
-    const value = this.settings[key]
+    const value = this.writtenDials[key]
     const unit = step * (e.shiftKey ? 10 : 1)
     const levels: Record<string, number> = {
       ArrowUp: value + unit,
@@ -75,7 +73,7 @@ export class PrintCurve extends SettingsPanel {
     if (next === undefined) return
     e.preventDefault()
     e.stopPropagation()
-    this.adjust(key, next)
+    this.adjust(e, key, next)
   }
   private node(key: CurveAnchor) {
     const s = this.settings
@@ -89,7 +87,7 @@ export class PrintCurve extends SettingsPanel {
       data-tip=${hint} aria-description=${hint}
       style=${`left:${x(ev)}%;top:${y(level)}%`}
       @pointerdown=${(e: PointerEvent) => this.down(e, key)} @pointermove=${this.move}
-      @lostpointercapture=${this.end} @pointercancel=${this.end} @pointerup=${this.end}
+      @lostpointercapture=${this.drag.end} @pointercancel=${this.drag.end} @pointerup=${this.move}
       @keydown=${(e: KeyboardEvent) => this.keyboard(e, key)}></button>`
   }
   private plot() {
@@ -126,7 +124,7 @@ export class PrintCurve extends SettingsPanel {
   protected override render() {
     const s = this.settings
     return html`<div class="tone-setup">
-      <preset-picker instant subject="Tone curve" .settings=${this.base ?? s} .recipes=${printLooks}></preset-picker>
+      <preset-picker instant .scene=${this.editVisit} subject="Tone curve" .settings=${this.base ?? s} .recipes=${printLooks}></preset-picker>
       <button @click=${() => this.tune(printDials.defaults)} data-tip="Return to the standard print and reset the curve alone.">Reset tone</button>
     </div>
     ${guard([s.gradeMix, s.gradeBypass, ...printKeys.map((key) => s[key])], () => this.plot())}

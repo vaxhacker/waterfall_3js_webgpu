@@ -2,14 +2,19 @@ import type { TekherDesign } from './tekher-design'
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 
+// Imported scenes can carry fractional dial values. Both clocks count
+// whole sixteenths, including the offset from the start of the score.
+function counters(s: TekherDesign) {
+  return { a: Math.round(s.audioTekherA), b: Math.round(s.audioTekherB), shift: Math.round(s.audioTekherShift) }
+}
+
 /** Both counters address absolute sixteenths. Seeking or re-opening a
  * voice mid-cue needs no random generator history and never resets A. */
 export function nextCollision(s: TekherDesign, from: number) {
-  const a = s.audioTekherA
-  const b = s.audioTekherB
+  const { a, b, shift } = counters(s)
   const end = from + a * b
   for (let k = Math.ceil(from / a) * a; k < end; k += a)
-    if ((k - s.audioTekherShift) % b === 0) return k
+    if ((k - shift) % b === 0) return k
   return undefined
 }
 
@@ -23,14 +28,15 @@ function draw(step: number, seed: number, lane: number) {
 }
 
 export function tekherStep(s: TekherDesign, step: number) {
-  const a = step % s.audioTekherA
-  const b = ((step - s.audioTekherShift) % s.audioTekherB + s.audioTekherB) % s.audioTekherB
+  const { a: periodA, b: periodB, shift } = counters(s)
+  const a = step % periodA
+  const b = ((step - shift) % periodB + periodB) % periodB
   const bass = a === 0
   const accent = b === 0
   const seed = s.audioTekherSeed
   // A changing fill density follows the two independent counter phases
   // and a slower, seeded contour over groups of four sixteenths.
-  const near = Math.max(a / s.audioTekherA, b / s.audioTekherB)
+  const near = Math.max(a / periodA, b / periodB)
   const density = (0.13 + 0.56 * near + 0.31 * draw(step >> 2, seed, 1)) * s.audioTekherFills
   const candidate = bass || accent || 100 * draw(step, seed, 2) < density
   const roll = 100 * draw(step, seed, 3) < s.audioTekherRoll

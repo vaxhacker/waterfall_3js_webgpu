@@ -6,6 +6,7 @@ import { advice } from './advice'
 import { type Field, lfoColors, SettingsPanel } from './fields'
 import { waveformChoices } from './waveform-choices'
 import './face-picker'
+import { dialNumber } from './setting-step'
 import { scope, envelopeScreen } from './lfo-scope'
 import './lfo-patch'
 import { revealSetting } from './reveal'
@@ -55,8 +56,10 @@ export class LfoRack extends SettingsPanel {
   protected override shouldUpdate(changed: PropertyValues<this>) {
     // With mappings, Lab is already providing a live frame. A folded window
     // has no display work, even when the rest of the scene is moving.
-    if (changed.size === 1 && changed.has('live') && this.running) {
-      if (!this.meter.shown || (this.motion.matches && performance.now() - this.lastFrame < 500)) return false
+    if (this.hasUpdated && changed.has('live') && this.running) {
+      if (!this.meter.shown && [...changed.keys()].every(k => k === 'live' || k === 'settings'))
+        return this.meter.deferUntilShown()
+      if (changed.size === 1 && this.motion.matches && performance.now() - this.lastFrame < 500) return false
     }
     this.lastFrame = performance.now()
     return true
@@ -82,14 +85,12 @@ export class LfoRack extends SettingsPanel {
   }
   private knob(key: LfoKey | 'tempo', short: string = controls[key][0]) {
     const live = this.live ?? this.settings
-    const [, min, max, step, unit] = controls[key]
+    const [, min, max, , unit] = controls[key]
     const mapped = this.settings.routes[key] || this.settings[key] !== live[key]
     const angle = 270 * (live[key] - min) / (max - min)
-    const digits = String(step).split('.')[1]?.length ?? 0
-    const value = live[key].toFixed(digits) + unit
     return html`<div class="knob" style=${mapped ? `--live-turn:${angle}deg` : nothing}>
-      ${guard([this.settings, this.pins, key], () => keyed(key, this.dial(key, short)))}
-      ${mapped ? html`<span class="live" aria-label=${'Live ' + short}>${value}</span>` : nothing}
+      ${this.guardControls([key, short], () => keyed(key, this.dial(key, short)))}
+      ${mapped ? html`<span class="live" aria-label=${'Live ' + short}>${dialNumber(key, live[key])}${unit}</span>` : nothing}
     </div>`
   }
   private head(id: Channel) {
@@ -121,7 +122,7 @@ export class LfoRack extends SettingsPanel {
   private voice(id: Channel, time: number) {
     const sync = this.settings[`sync${id}`]
     return html`<section class="voice" aria-label=${'LFO ' + id} data-voice=${id} ?data-selected=${this.channel === id} style=${'--signal:' + lfoColors[id]}>
-      ${guard([this.settings, this.pins], () => this.head(id))}
+      ${this.guardControls([id], () => this.head(id))}
       <div class="monitor">
         <button class="choose" aria-label=${'Edit LFO ' + id} aria-pressed=${this.channel === id}
           aria-description="Select this oscillator and its envelope for editing."

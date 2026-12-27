@@ -17,7 +17,7 @@ export class LfoPatch extends SettingsPanel {
       <slot></slot>
       <section class="patch" aria-label="LFO destinations">
         <strong>Destinations</strong>
-        ${guard([s], () => {
+        ${guard([s.routes, s.routeRanges, s.routeAmounts, s.macroMap], () => {
           const keys = Object.keys(s.routes) as Parameter[]
           if (!keys.some(k => s.routes[k]! & 15))
             return html`<p>Choose A–D beside a control to connect it. Drag the letter to adjust its amount.</p>`

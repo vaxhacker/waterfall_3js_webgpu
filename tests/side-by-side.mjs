@@ -1,6 +1,6 @@
-import './background.mjs'
+import { cpuBudget } from './background.mjs'
 import { launchChrome } from './launch-chrome.mjs'
-import { cpuLanes } from './cores.mjs'
+import { browserLanes, workerThreads } from './cores.mjs'
 
 /** Splits a list of checks into groups that can be parts of their own. */
 export const inGroups = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) =>
@@ -11,9 +11,9 @@ export const inGroups = (list, size) => Array.from({ length: Math.ceil(list.leng
  * rest follow side by side. Put the longest first, so that the short ones fill
  * the gaps at the end. A part ends at its first failure, but the others still
  * run. After the last one, the names of all that failed are thrown. */
-export async function runParts({ alone = {}, sideBySide = {}, vulkan = [] }) {
-  // More browsers than available cores can push each other past their time limits.
-  const lanes = cpuLanes()
+export async function runParts({ alone = {}, sideBySide = {}, vulkan = [] }, launch = launchChrome) {
+  const queue = Object.entries(sideBySide)
+  const lanes = Math.min(queue.length, browserLanes(undefined, cpuBudget))
   const failed = []
   const fail = (name, error) => {
     console.error(`Failed in “${name}”:`, error)
@@ -30,11 +30,14 @@ export async function runParts({ alone = {}, sideBySide = {}, vulkan = [] }) {
     args: ['--enable-gpu', '--use-angle=vulkan', '--use-vulkan=native', '--enable-features=Vulkan',
       '--disable-vulkan-surface', '--disable-software-rasterizer', '--disable-dev-shm-usage'],
   }
-  const run = async ([name, check]) => {
+  const run = async ([name, check], sessions = 1) => {
     const gpu = vulkan.includes(check)
     const start = performance.now()
-    const browser = await launchChrome({ channel: 'chrome', headless: true, ...(gpu && hardware) })
+    const env = { ...process.env }
+    workerThreads(cpuBudget, sessions, env)
+    let browser
     try {
+      browser = await launch({ channel: 'chrome', headless: true, env, ...(gpu && hardware) })
       if (gpu) {
         const probe = await browser.newPage()
         const renderer = await probe.evaluate(() => {
@@ -52,13 +55,12 @@ export async function runParts({ alone = {}, sideBySide = {}, vulkan = [] }) {
     } catch (error) {
       fail(name, error)
     } finally {
-      await browser.close()
+      if (browser) await browser.close().catch(error => fail(name, error))
     }
   }
   for (const part of Object.entries(alone)) await run(part)
-  const queue = Object.entries(sideBySide)
   await Promise.all(Array.from({ length: lanes }, async () => {
-    while (queue.length) await run(queue.shift())
+    while (queue.length) await run(queue.shift(), lanes)
   }))
   process.off('unhandledRejection', leftBehind)
   if (failed.length) throw new Error(`Failed: ${failed.join(', ')}`)

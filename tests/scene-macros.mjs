@@ -231,6 +231,19 @@ export async function exerciseMacros(page) {
       panel.scene = undefined
     })
   }
+  // Reloading the same named scene is also a new editing lifetime.
+  await button('Edit macro 1 · Flood tide').click()
+  await name.fill('Stale name on a second visit')
+  await rack.evaluate(async el => {
+    const row = el.shadowRoot.querySelector('macro-assignment')
+    const picker = el.shadowRoot.querySelector('parameter-picker')
+    el.editVisit = {}
+    await el.updateComplete
+    row.dispatchEvent(new CustomEvent('edit-assignment', { detail: null }))
+    picker.dispatchEvent(new CustomEvent('choose-parameter', { detail: 'audioPanFordRoot' }))
+  })
+  assert.deepEqual(await setting('macroMap'), savedMap)
+  assert.equal(await assignments.count(), 0)
   assert.equal(await setting('flow'), before.flow)
   await rack.screenshot({ path: '.cache/masters.png' })
   await button('Edit macro 1 · Flood tide').click()
@@ -251,13 +264,15 @@ export async function exerciseMacros(page) {
   const held = await setting('flow')
   assert.ok(held > before.flow)
   await assignments.last().locator('summary').press('Enter')
-  await button('Remove Flow rate').click()
+  await button('Remove Flow rate').press('Enter')
+  assert.ok(await assignments.last().locator('summary').evaluate(el => el.matches(':focus')))
   await shred.press('Home')
   assert.equal(await setting('flow'), held)
   // An empty slot can be assigned here, but it cannot move anything yet.
   for (let remaining = await assignments.count(); remaining > 0; remaining--) {
     await assignments.first().locator('summary').press('Enter')
     await assignments.first().getByRole('button', { name: /^Remove / }).click()
+    if (remaining > 1) assert.ok(await assignments.first().locator('summary').evaluate(el => el.matches(':focus')))
   }
   const empty = button('Assign slider to macro 2 · Shred')
   assert.equal(await shred.count(), 0)
@@ -272,6 +287,38 @@ export async function exerciseMacros(page) {
   assert.equal(await shred.count(), 1)
   await shred.press('End')
   assert.ok((await setting('flow')) > held)
+  // The sixteenth target replaces the search field. Until it does, the
+  // same keyboard can keep filling the slot without reaching for a mouse.
+  const dials = ['Root', 'Interval', 'Bars', 'Notes', 'Rest', 'Drift', 'Harmonics', 'Entry',
+    'Late', 'Length', 'Touch', 'Depth', 'Pulse', 'Rate', 'Space']
+  for (const dial of dials) {
+    await search.fill('audioPanFord' + dial)
+    await rack.locator('button.result:only-child').waitFor()
+    await search.press('Enter')
+  }
+  assert.equal(await assignments.count(), 16)
+  assert.equal(await search.count(), 0)
+  assert.ok(await assignments.last().locator('summary').evaluate(el => el.matches(':focus')))
+  // Focus moved before the redraw must win. A folded rack must not accept
+  // the previous editor's queued input or recover focus under the cover.
+  await assignments.last().locator('summary').press('Enter')
+  await rack.evaluate(el => {
+    el.addEventListener('tune', () => el.shadowRoot.querySelector('.done').focus(), { once: true })
+  })
+  await assignments.last().getByRole('button', { name: /^Remove / }).press('Enter')
+  assert.ok(await button('Done').evaluate(el => el.matches(':focus')))
+  await assignments.last().locator('summary').press('Enter')
+  await rack.evaluate(el => {
+    el.addEventListener('tune', () => el.setAttribute('folded', ''), { once: true })
+  })
+  await assignments.last().getByRole('button', { name: /^Remove / }).press('Enter')
+  assert.equal(await assignments.count(), 14)
+  assert.equal(await rack.evaluate(el => !!el.shadowRoot.activeElement), false)
+  await rack.evaluate(el => {
+    el.shadowRoot.querySelector('macro-assignment').dispatchEvent(new CustomEvent('edit-assignment', { detail: null }))
+    el.removeAttribute('folded')
+  })
+  assert.equal(await assignments.count(), 14)
   await presets.pick(recall)
   assert.equal(await setting('flow'), before.flow)
   await button('Edit value · Flood tide').click()

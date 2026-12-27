@@ -1,10 +1,11 @@
 import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
 import { synthAdvice, synthPatterns, synthReader, synthTrigger } from '../sim/sequencer'
 import { bassWaveIndex, bassWaves } from '../sim/bass-waves'
 import { HeldSettings } from './held-value'
+import { channelIndicator } from './channel-indicator'
+import { channelStatus } from './channel-status'
 import { InstrumentPanel } from './instrument-panel'
 import { RotaryDrag } from './rotary'
 import { VisibleMeter } from './visible-meter'
@@ -57,13 +58,8 @@ export class SynthStudio extends InstrumentPanel {
 
   private get blocked() {
     const s = this.settings
-    if (!this.running) return 'Audio off or paused'
-    if (!this.outputs.destination) return this.outputs.muteReason()
-    if (!busAudible(s, 'Synth')) return s.audioMixSynthMute >= 0.5 ? 'Synth muted' : 'Another strip soloed'
-    if (!s.audioSynth && !synthTrigger(s)) return 'Raise Synth level'
-    if (Math.max(s.audioMixSynthDry, s.audioMixSynthTapeA, s.audioMixSynthTapeB) <= -60)
-      return 'Dry and sends off'
-    return ''
+    const source = s.audioSynth || synthTrigger(s) ? '' : 'Raise Synth level'
+    return channelStatus(s, this.running, 'Synth', source, undefined, this.outputs)
   }
   private get live() {
     return !this.reduced.matches && !this.blocked &&
@@ -142,9 +138,9 @@ export class SynthStudio extends InstrumentPanel {
       <article class="shell" ?data-acid=${!!phrase.acid}>
         <header>
           <div class="mark">${mascot}<strong><em>Tiny</em> Acid</strong></div>
-          <span class="status" ?data-ready=${!blocked}>${blocked || (triggered ? 'Next impact advances bass' : 'Two-bar loop')}</span>
+          ${channelIndicator(s, 'Synth', blocked, triggered ? 'Next impact advances bass' : 'Two-bar loop')}
           <div class="program">
-            <preset-picker .scene=${this.scene} instant compact subject="Synth" .settings=${s} .bank=${appBanks.synth} .hint=${presetTip}></preset-picker>
+            <preset-picker .scene=${this.scene} instant compact subject="Synth" .settings=${this.own} .bank=${appBanks.synth} .hint=${presetTip}></preset-picker>
             <span class="purpose" data-tip=${presetTip}>Sound and notes · keeps wave and level</span>
           </div>
         </header>

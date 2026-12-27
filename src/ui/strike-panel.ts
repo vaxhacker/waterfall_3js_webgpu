@@ -25,7 +25,7 @@ export abstract class StrikePanel extends InstrumentPanel {
     return html`<div class="strike" role="group" data-setting=${key} aria-label=${label} aria-description=${hint}
       ?data-mapped=${!!this.settings.routes[key]} ?data-high=${high}>
       <span data-tip=${hint}>${title}</span>
-      ${text ? html`<precise-value .param=${key} .label=${label} .value=${this.own[key]} .text=${text}></precise-value>` : nothing}
+      ${text ? html`<precise-value .scene=${this.scene} .param=${key} .label=${label} .value=${this.own[key]} .text=${text}></precise-value>` : nothing}
       ${this.routing(key)}
     </div>`
   }

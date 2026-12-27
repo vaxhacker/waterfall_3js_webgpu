@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { isPictureLane, pictureTarget } from './scene-detectors'
 import type { Parameter, Settings } from './settings'
 
 const master = (index: number) =>
@@ -56,11 +57,33 @@ export function hasPatternRoute(s: Settings, matches: (key: Parameter) => boolea
   return !!s.px24?.on && s.px24.lanes.some(lane => !lane.muted && matches(lane.key))
 }
 
-// A routed master has a fixed map. Check its children when deciding which
-// resources must stay live, even at a momentary zero in the signal.
-export function hasMacroRoute(s: Settings, matches: (key: Parameter) => boolean, mask = 31) {
-  return s.macroMap.some(({ targets }, i) => {
-    const route = s.routes[macroKeys[i]!]
-    return route && (route & mask) !== 0 && targets.some(({ key }) => matches(key))
-  })
+// The page supplies factory assignments from the authored scene. A
+// standalone audio graph or terrain worker reads the supplied bank and
+// stays independent of the recipe library, scene catalog and Three.js.
+let bankFor = (s: Settings) => s.macroMap
+export function useMacroBanks(resolve: typeof bankFor) {
+  bankFor = resolve
 }
+
+export function bankMoves(s: Settings, matches: (key: Parameter) => boolean, mask = 31, resolve = bankFor) {
+  // Audio-only patches can omit the scene routing tables. A direct arm
+  // still works without a macro bank, and never needs a recipe lookup.
+  const { routes, octopus } = s
+  if (!routes) return false
+  if (hasPatternRoute(s, matches)) return true
+  const downstream = octopus?.targets.some(({ key }) => matches(key))
+  if (downstream) {
+    const { source, targets } = octopus
+    const feed = (routes[source] ?? 0) & mask
+    if (feed && (feed !== 16 || !isPictureLane(s.chainLanes?.[source] ?? 0) ||
+      targets.some(({ key }) => pictureTarget(key) && matches(key)))) return true
+  }
+  return resolve(s)?.some(({ targets }, i) => {
+    const route = routes[macroKeys[i]!]
+    return route && (route & mask) !== 0 && targets.some(({ key }) => matches(key) || (downstream && key === octopus.source))
+  }) ?? false
+}
+
+/** Whether a setting moves by itself, directly or through a macro or arm. */
+export const routedDial = (s: Settings, wanted: Parameter, resolve = bankFor) =>
+  !!s.routes?.[wanted] || bankMoves(s, key => key === wanted, 31, resolve)

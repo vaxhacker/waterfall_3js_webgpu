@@ -61,7 +61,7 @@ const { outputFiles, metafile } = await build({
 })
 test('the sound engine loads without the scene catalog or Three.js', () => {
   const inputs = Object.keys(Object.values(metafile.outputs)[0].inputs)
-  assert.deepEqual(inputs.filter(path => path === 'src/sim/settings.ts' || path.includes('/three/build/')), [])
+  assert.deepEqual(inputs.filter(path => path === 'src/sim/settings.ts' || path === 'src/sim/macros.ts' || path.includes('/three/build/')), [])
 })
 const source = outputFiles[0].text
 const model = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
@@ -656,6 +656,15 @@ test('vowels sweep smoothly and a quieter phrase always answers from the other b
         time = note.offset + note.length
       }
     }
+  }
+})
+
+test('distant calls follow a key change across the octave boundary at 117.5 Hz', () => {
+  for (const root of [110, 130]) {
+    const ratio = 2 ** ((root < 117.5 ? 3 : -3) / 12)
+    const original = callPhrase(root, () => 0.2)
+    const shifted = callPhrase(root * ratio, () => 0.2, root)
+    for (const [i, note] of shifted.entries()) assert.ok(Math.abs(note.start / original[i].start - ratio) < 1e-9)
   }
 })
 
@@ -1662,8 +1671,11 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           await checkConverterRender(page)
           const { checkEffectChains } = await import('./effect-chains-render.mjs')
           await checkEffectChains(page)
+          await (await import('./delay-eq-render.mjs')).checkDelayEQ(page)
+          await (await import('./moving-delays.mjs')).checkMovingDelays(page)
           await (await import('./rack-levels.mjs')).checkRackLevels(page, source)
           await checkEqualizer(page, source)
+          await (await import('./delay-bypass-render.mjs')).checkDelayBypass(page)
           await checkChannelTone(page, source, mixerBuses)
           await (await import('./analog-render.mjs')).checkAnalogRender(page, source)
           await checkProbeAudio(page,source)
