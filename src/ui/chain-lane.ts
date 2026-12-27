@@ -190,7 +190,7 @@ export class LaneMeters extends LitElement {
       return html`<div class="lane" data-tip=${tip}>
         <label for=${name}>${name}</label>
         <meter id=${name} min="0" max="1" .value=${value}
-          aria-description=${tip} aria-valuetext=${percent + ' · ' + reading}></meter>
+          aria-description=${tip} aria-valuetext="${percent} · ${reading}"></meter>
         <span>${percent}</span>
       </div>`
     })
@@ -261,7 +261,7 @@ class SceneMeters extends LitElement {
           <meter aria-label=${name + ' level'} .value=${level} data-tip=${info}
             aria-valuetext=${signalPercent(level)}></meter>
           <meter aria-label=${name + ' trigger'} .value=${pulse} class="trigger" data-tip=${info}
-            aria-valuetext=${(s?.count ?? 0) + ' hits · ' + signalPercent(pulse)}></meter>
+            aria-valuetext="${s?.count ?? 0} hits · ${signalPercent(pulse)}"></meter>
           <output data-tip=${info} aria-live="off" aria-label=${name + ' input in dB'}>
             ${s?.input && s.input > 1e-6 ? Math.round(20 * Math.log10(s.input)) : '−∞'}
           </output>`
