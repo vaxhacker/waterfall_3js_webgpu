@@ -142,6 +142,12 @@ State outside the settings has to be in four places that nothing compares: `scen
 
 ## Before the pull request
 
+When moving an existing editor, run `node build/compare-apps.mjs ../reference`
+from the changed checkout. Use two trusted checkouts with dependencies installed.
+The reference should be the same version before the move. Compare menu order,
+notes, keywords, search results, setting paths and the controls that must be
+enabled before a jump. Run the browser checks as well for focus and layout.
+
 - Open an old link and an old file.
 - Put an LFO on the new setting and edit the one beside it.
 - Try it in an A/B mix, in a tour and paused.
