@@ -255,6 +255,30 @@ export async function checkCarrier(page) {
     await page.mouse.up()
     assert.equal(await read('audioCarrierHz'), 3599.9)
     assert.equal(await read('audioCarrierOffset'), .1)
+    const saved = await host.evaluate(el => el.settings)
+    const ribbonState = el => [el.settings.audioCarrierHz, el.settings.audioCarrierOffset, el.writes.length]
+    for (const reload of [false, true]) {
+      if (reload) await host.evaluate(el => {
+        el.settings = { ...el.settings, ...el.shadowRoot.querySelector('preset-picker').recipes[0].patch }
+      })
+      const initial = await host.evaluate(ribbonState)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      let incoming
+      try {
+        await page.mouse.move(x + box.width * .5, y - 50)
+        assert.ok(await count() > initial[2])
+        await host.evaluate((el, restore) => {
+          el.scene = {}
+          el.settings = { ...el.settings, ...restore }
+        }, reload ? { audioCarrierHz: initial[0], audioCarrierOffset: initial[1] } : {})
+        incoming = await host.evaluate(ribbonState)
+        await page.keyboard.press('Escape')
+        await page.mouse.move(x + 40, y + 32)
+      } finally { await page.mouse.up() }
+      assert.deepEqual(await host.evaluate(ribbonState), incoming)
+      await host.evaluate((el, saved) => { el.settings = saved }, saved)
+    }
     if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
       await page.touchscreen.tap(x, y)
       assert.ok(await read('audioCarrierHz') < 200)

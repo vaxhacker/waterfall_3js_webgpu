@@ -121,7 +121,7 @@ export async function checkSynth(page) {
     el.writes = []
     el.actions = []
     el.reads = 0
-    el.beatClock = () => { el.reads++; return 45 }
+    el.beatClock = () => { el.reads++; return el.step ?? 45 }
     el.readVoice = () => ({ time: 0.4, note: 5 })
     el.addEventListener('tune', ({ detail }) => {
       el.writes.push(detail)
@@ -228,11 +228,26 @@ export async function checkSynth(page) {
     assert.deepEqual(await panel.evaluate(el => [el.settings.audioTempo, el.settings.audioRoot, el.settings.audioLevel, el.settings.routes]),
       [91, 82, 39, { audioSynthWidth: 4 }])
     assert.ok(await panel.evaluate(el => el.writes.every(patch => Object.keys(patch).every(key => key.startsWith('audioSynth')))))
-    await write({ audioTapeASolo: 1, audioMixSynthTapeA: -60, audioMixSynthTapeB: -60 })
-    assert.match(await status.innerText(), /Return soloed · A send off/)
-    await write({ audioMixSynthTapeA: -9 })
-    assert.doesNotMatch(await status.innerText(), /send off/)
-    await write({ audioTapeASolo: 0, audioMixSynthMute: 1 })
+    const dry = { audioMixSynthDry: 0, audioMixSynthTapeA: -60, audioMixSynthTapeB: -60,
+      audioTapeASolo: 0, audioTapeBSolo: 0, audioTapeALevel: -6, audioTapeBLevel: -6 }
+    for (const [side, other, step] of [['A', 'B', 0], ['B', 'A', 16]]) {
+      await panel.evaluate((el, step) => { el.step = step }, step)
+      const solo = { ['audioTape' + side + 'Solo']: 1 }
+      const send = { ['audioMixSynthTape' + side]: -9 }
+      for (const [patch, reason, ready] of [
+        [{}, 'Two-bar loop', true],
+        [{ ...solo, ['audioMixSynthTape' + other]: -9 }, 'Return soloed · ' + side + ' send off', false],
+        [{ ...solo, ...send }, 'Return soloed · ' + side, true],
+        [{ audioMixSynthDry: -60, ...send }, 'Dry off · via ' + side, true],
+      ]) {
+        await write({ ...dry, ...patch })
+        assert.equal(await status.innerText(), reason)
+        assert.equal(await status.evaluate(el => el.hasAttribute('data-ready')), ready)
+        assert.equal(await cursor.evaluate(el => el.hidden ? null : el.style.left), ready ? step * 100 / 32 + '%' : null)
+      }
+    }
+    await panel.evaluate(el => { delete el.step })
+    await write({ ...dry, audioMixSynthMute: 1 })
     assert.match(await status.innerText(), /muted/)
     await cursor.waitFor({ state: 'hidden' })
     await write({ audioMixSynthMute: 0, audioMixFallsSolo: 1 })
