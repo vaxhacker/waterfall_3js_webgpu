@@ -3,6 +3,8 @@
 // The pipeline is omitted entirely when format or strength is off.
 
 fn ordered4(cell:vec2f)->f32{
+  // The sixteen thresholds average 7.5. Subtract that mean to avoid a brightness bias,
+  // then scale to less than half a quantization step in either direction.
   let bayer=array<f32,16>(0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
   let ij=vec2u(cell)%4u;
   return (bayer[ij.y*4u+ij.x]-7.5)/16.;
@@ -42,6 +44,8 @@ fn ansiInk(color:vec3f,local:vec2f)->vec3f{
   let energy=sat(luma(color)*.75+.25*max(color.r,max(color.g,color.b)));
   let glyph=glyphs[u32(min(9.,floor(energy*10.6)))];
   let xy=vec2u(local*vec2f(5.,7.));
+  // Each 35-bit glyph spans two words. The first holds four rows and the second holds
+  // three. Within a row the least significant bit is the leftmost pixel.
   let bits=select(glyph.x,glyph.y,xy.y>=4u);
   let ink=f32((bits>>(xy.x+5u*(xy.y%4u)))&1u);
   let paper=egaInk(color*.50);
@@ -66,11 +70,18 @@ fn jpegPrint(c:vec3f,p:vec2f,size:f32)->vec3f{
   let lumaWeights=vec3f(.299,.587,.114);
   let mean=dot(block,lumaWeights);
   let chroma=round((block.br-mean)*vec2f(11.,13.))/vec2f(11.,13.);
+  // Chroma stores B−Y and R−Y. Solving Y=.299R+.587G+.114B for G gives
+  // G−Y=−(.114/.587)(B−Y)−(.299/.587)(R−Y), hence the two green coefficients.
   let uvMix=vec3f(chroma.y,-dot(chroma,vec2f(.1942,.5094)),chroma.x);
+  // Differences between the left and right halves and the top and bottom halves
+  // estimate the first two spatial modes. Their signs match cos(πx) and cos(πy), each
+  // positive at the start of a block.
   let gradients=.25*vec2f(dot(a-b+d-e,lumaWeights),dot(a+b-d-e,lumaWeights));
   let cosine=cos(PI*local);
   let base=round(mean*32.)/32.+dot(round(gradients*16.)/13.,cosine);
   let detail=dot(c,lumaWeights)-base;
+  // The fifth harmonic deliberately adds ringing near high-contrast edges. These are
+  // display artifacts synthesized from four taps, so no encoded JPEG data is involved.
   let ringing=dot(gradients,cos(PI*local*5.))*.12;
   return vec3f(base+round(detail*19.)/24.+ringing)+uvMix+.18*((c-dot(c,lumaWeights))-uvMix);
 }
@@ -107,6 +118,8 @@ fn tapeSignal(p:vec2f,size:f32)->vec3f{
   let source=uv+stepX*(flutter*.32+bending*.5+track*3.);
   let center=sampleHDR(source);
   let shadow=sampleHDR(source-stepX*.62);
+  // The four weights sum to one but favour samples to the left. Recombine their colour
+  // difference with sharper luma below to smear colour without equally blurring edges.
   let bleed=shadow*.39+.21*sampleHDR(source-stepX*1.65)+.17*sampleHDR(source-stepX*2.64)
     +.23*sampleHDR(source+stepX*.24);
   let noiseTime=noise(floor(p/vec2f(1.65,1.))+vec2f(13.,47.)*tick)-.5;
@@ -126,9 +139,16 @@ fn displayFormat(c:vec3f,p:vec2f)->vec3f{
     let pitch=vec2f(size);
     let block=floor(p/pitch);
     let tile=rasterCell((block+.5)*pitch,pitch);
+    // Three bits each for red and green, two for blue. The multipliers are the largest
+    // integer codes, giving 8 × 8 × 4 colours including zero.
     let palette=vec3f(7.,7.,3.);
+    // At grey .5, eight of the sixteen blocks round down to (3/7, 3/7, 1/3) and
+    // eight round up to (4/7, 4/7, 2/3). Only the average is grey.
     result=round(tile*palette+ordered4(block)*.86)/palette;
   }else if(mode==3.){
+    // Row parity flips at 59.94 fields per second. Approximate the missing field with
+    // neighbours from this frame, which also makes a paused redraw independent of
+    // playback history.
     let field=floor(g.eye.w*59.94);
     let stride=max(1.,floor(size*.5));
     let row=floor(p.y/stride);
@@ -159,6 +179,9 @@ fn displayFormat(c:vec3f,p:vec2f)->vec3f{
     let rotation=mat2x2f(.8660254,.5,-.5,.8660254);
     let pitch=1.12*size+1.;
     let screen=rotation*p/pitch;
+    // A rotation's transpose undoes the turn, putting the dot centre back in image
+    // pixels for sampling. The ±.5/pitch band below spans one pixel across the ink
+    // edge.
     let center=transpose(rotation)*((floor(screen)+.5)*pitch);
     let tile=rasterCell(center,vec2f(pitch));
     let radius=.735-pow(sat(luma(tile)),.81)*.735;

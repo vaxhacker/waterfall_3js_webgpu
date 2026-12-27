@@ -8,6 +8,9 @@ export type GlassFeed = (monitor: GlassMonitor) => () => void
 // Sample in display space, just like the CSS blur this replaces.
 function frost() {
   const ring = Array.from({ length: 32 }, (_, i) => {
+    // For a circular Gaussian with σ=2, the mass inside r is 1−exp(−r²/8).
+    // Inverting at the midpoints of 32 equal shares gives radii from .355 to 5.768
+    // output pixels. The golden angle spreads the pairs around the circle.
     const radius = 2 * Math.sqrt(-2 * Math.log(1 - (i + .5) / 32))
     const angle = Math.PI * (3 - Math.sqrt(5)) * i
     const x = (radius * Math.cos(angle)).toFixed(6)

@@ -33,6 +33,9 @@ fn sortRun(uv:vec2f)->vec3f {
   var wet=g.damage.x;
   if((u32(g.coverage.x)&32u)!=0u){wet*=zoneLevel(coverageAt(q.uv),5u);}
   if(wet<=0.){return dry;}
+  // A single hash per block and packet holds a fault steady across pixels and redraws.
+  // Use whole-film coordinates so a still assembled from several exposures has one
+  // continuous block grid.
   let clock=floor(g.packet.w)+g.signal.y;
   let pitch=max(vec2f(4.),vec2f(24.*g.bash.y,g.bash.x));
   let id=floor(q.pos.xy/pitch);
@@ -49,6 +52,9 @@ fn sortRun(uv:vec2f)->vec3f {
   var c=sampleHDR(uv);
   if(g.dataBus.x>0.){c=mix(c,sortRun(uv),g.dataBus.x);}
   if(g.dataBus.z>0.){
+    // A left rotate puts the bits lost at the top back in at the bottom. With one
+    // bit, adjacent greys 127 and 128 become 254 and 1. Four bits swap the two hex
+    // digits, leaving all sixteen repeated digits (00, 11, …, FF) unchanged.
     let n=vec3u(u32(g.dataBus.z));
     let bytes=vec3u(round(satColor(c)*255.));
     c=vec3f(((bytes<<n)|(bytes>>(vec3u(8u)-n)))&vec3u(255u))/255.;
@@ -68,6 +74,10 @@ fn sortRun(uv:vec2f)->vec3f {
       let grad=vec2f(luma(sampleHDR(center+dx)-sampleHDR(center-dx)),
                      luma(sampleHDR(center+dy)-sampleHDR(center-dy)));
       let delta=luma(sampleHDR(center)-videoReturn(center));
+      // Along a gradient of length s the unclamped displacement scales as
+      // s/(s²+.002). It peaks at s = √.002, away from both flat areas and sharp
+      // edges. With delta=.1 and full strength that's .559 blocks. The clamp
+      // limits each axis to a block.
       let v=clamp(grad*delta/(dot(grad,grad)+.002),vec2f(-2.),vec2f(2.));
       let other=videoReturn(q.uv+v*pitch*.5*g.packet.y/g.screen.xy);
       c=mix(c,other,.97*g.packet.y);
@@ -91,14 +101,22 @@ fn decodeWire(uv:vec2f,offset:vec2f,angle:f32,delay:f32,phase:f32)->vec3f {
   var iq=vec2f(0.);
   var y=0.;
   for(var k=-3;k<=3;k++){
+    // The weights 1, 2, 3, 4, 3, 2, 1 sum to 16. With a quarter turn per tap, opposite
+    // phases get equal weight. On a solid colour the carrier cancels, leaving the
+    // original luma in y.
     let tap=f32(4-abs(k))/16.;
     let pos=uv+offset*f32(k);
     let cv=encodeWire(sampleHDR(pos),axis);
     y+=tap*cv;
     let chroma=encodeWire(sampleHDR(pos-delay*offset),axis);
+    // Project the delayed signal back onto the carrier. Each squared carrier component
+    // averages to one half over a cycle, hence the factor of two.
     iq+=axis*chroma*(2.*tap);
     axis=vec2f(-axis.y,axis.x);
   }
+  // Grey stripes .5 + .25 cos(πk/2) sit on the carrier. At zero angle, delay and
+  // phase, Y=.5, I=.25 and Q=0. The next line reverses I, so even a monochrome
+  // input can show coloured fringes. One tap of delay rotates the detail into Q.
   iq=rot*iq;
   return y+vec3f(dot(iq,vec2f(.956,.621)),dot(iq,vec2f(-.272,-.647)),dot(iq,vec2f(-1.106,1.703)));
 }
@@ -178,6 +196,8 @@ fn videoLattice(p:vec2f,voice:f32,f:f32,t:f32,y:f32)->vec3f {
   let dx=vec2f(1./size.x,0.);
   var c=sampleHDR(uv);
   if(dec.x>0. || dec.y!=0.){
+    // A pixel advances the carrier by π/2. Two extra steps per row reverse the chroma
+    // phase on adjacent lines. The seed shifts the whole pattern together.
     let angle=(floor(q.pos.x)+row*2.)*1.57079633+fract(seed*.013)*6.2831853;
     let crawl=select(0.,sin(roll*120.+t*4.)*.17,wire==1.);
     let compositeSignal=decodeWire(uv,dx*(1.+dec.x*1.7),angle+crawl,dec.x*7.,dec.y);
@@ -215,12 +235,17 @@ fn videoLattice(p:vec2f,voice:f32,f:f32,t:f32,y:f32)->vec3f {
     }
   }else{gain=0.;}
   if(dec.w>0.){
+    // The centre minus the average of the two neighbours, doubled. Flat areas cancel,
+    // while either side of an edge gets a correction of opposite sign.
     let hi=2.*sampleHDR(uv)-sampleHDR(uv-dx*2.)-sampleHDR(uv+dx*2.);
     c+=hi*dec.w*1.8;
   }
   if(dec.z>0.){
     let bias=select(.0,2.*luma(c),wire==2.);
     let drive=1.+dec.z*(5.+bias);
+    // The fractional part repeats the ramp. Reflecting each period about its midpoint
+    // makes a triangle, so increasing drive adds reversals instead of clipping the
+    // highlights.
     let folded=1.-abs(fract((c-.5)*(.5*drive)+.25)*2.-1.);
     c=mix(c,folded,sat(dec.z*3.));
   }
@@ -247,12 +272,18 @@ struct Sweep {
   @location(2) colour:vec3f,
 }
 @vertex fn rescanVS(@builtin(vertex_index) point:u32, @builtin(instance_index) sweep:u32)->Sweep {
+  // Even and odd vertices alternate between adjacent scan lines. Each pair advances one
+  // column. The draw in renderer.ts includes both endpoints, so the last pair lands at
+  // u = 1.
   let row=f32(sweep+(point&1u));
   let uv=vec2f(f32(point>>1u)/g.rescan.w,row/g.rescan.y);
   let dx=vec2f(.76/g.rescan.w,0.);
   // Limited beam bandwidth smooths very bright single-pixel spikes.
   let rgb=(sampleHDR(uv-dx)+sampleHDR(uv)*2.+sampleHDR(uv+dx))*.25;
   let volts=sat(luma(rgb));
+  // 4y(1−y) pins the top and bottom. Halfway down at full lift, white rises .245 ×
+  // .64 = .1568 picture heights and black falls .245 × .36 = .0882. A voltage of
+  // .36 stays put.
   let frame=4.*uv.y*(1.-uv.y);
   let lift=.245*(volts-.36)*frame*g.rescan.x;
   let p=passUV(uv-vec2f(0.,lift));
@@ -262,6 +293,9 @@ struct Sweep {
 @fragment fn rescanFS(beam:Sweep)->@location(0) vec4f {
   let uv=filmUV(beam.pos.xy/vec2f(textureDimensions(hdr)));
   let dry=videoInput(beam.pos.xy);
+  // row is measured in scan lines. Divide distance to the nearest line by its change
+  // per screen pixel so the bright core and wider glow keep their apparent thickness as
+  // the mesh stretches.
   let width=max(.018,fwidth(beam.row));
   let d=abs(beam.row-round(beam.row))/width;
   let energy=exp(-d*d*2.7)+.23*exp(-d*d*.24);

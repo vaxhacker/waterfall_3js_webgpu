@@ -40,6 +40,8 @@ export class VideoMonitor {
   }
   paint(device: GPUDevice, texture: GPUTexture, force: boolean) {
     if (this.failed) return
+    // Wall milliseconds throttle only the viewfinder. Skipping its draw leaves
+    // scene time, recording and the feedback clocks running.
     this.deferred = !force && performance.now() - this.last < 1000 / 24
     if (this.deferred) return
     try {

@@ -34,6 +34,9 @@ fn crtPair(i:u32,t:f32)->vec4f{
  if(part.x==2.){
    let uv=(p.xy-vec2f(0.,.44))/vec2f(.428,.308);
    let amount=.048*g.crtStand.w;
+   // The faceplate height is proportional to (1-u²)(1-v²). Its negative partial
+   // derivatives give the normal's xy components. Divide by the half-sizes from
+   // pictureTube in monitor.ts to undo the UV scaling.
    let shape=1.-uv*uv;
    p.z+=amount*shape.x*shape.y;
    n=normalize(vec3f(2.*amount*uv*shape.yx/vec2f(.428,.308),1.));
@@ -66,6 +69,9 @@ fn crtPair(i:u32,t:f32)->vec4f{
 fn crtDistance(p:vec2f,a:vec2f,b:vec2f)->f32{
  let line=b-a;
  let offset=p-a;
+ // Project onto the edge and clamp to its endpoints. Keeping squared distance lets
+ // crtImage pick the nearest edge of each colour before paying for a square root. Two
+ // corners can project onto the same point.
  let gap=offset-line*sat(dot(offset,line)/max(1e-10,dot(line,line)));
  return dot(gap,gap);
 }
@@ -95,6 +101,9 @@ fn crtImage(v:MonitorVertex,px:f32)->vec3f{
  let sigma=.00575*g.projection4.w;
  let halo=g.soap.x;
  let aa=sqrt(px*px*.39+sigma*sigma);
+ // The area under exp(−(x/aa)²) is aa√π. Multiplying by σ/aa trades peak
+ // brightness for width as the pixel footprint grows, keeping the line integral
+ // fixed.
  let gain=sat(sigma/aa);
  if(g.crtScope.x<1.&&g.crtVideo.x*g.hyper.x>0.){
    let xy=min(min(crtQuad(p,v.a,v.b),crtQuad(p,v.c,v.d)),min(crtQuad(p,v.e,v.f),crtQuad(p,v.h,v.k)));
@@ -114,6 +123,8 @@ fn crtImage(v:MonitorVertex,px:f32)->vec3f{
    let phase=omega*p.x-2.*t*vec2f(1.,g.crtScope.z-.038)+vec2f(0.,1.21);
    let amplitude=g.crtScope.w*vec2f(1.,.74);
    let slope=omega*cos(phase)*amplitude;
+   // For the tangent y=mx+b, the unit normal is (−m,1)/√(1+m²). Projecting a
+   // vertical error onto it keeps steep traces as thin as level ones.
    let h=(p.y-amplitude*sin(phase))*inverseSqrt(1.+slope*slope)/aa;
    let band=1.-smoothstep(vec2f(1.),vec2f(3.1),omega*px);
    let lines=(exp(-h*h)+.14*halo*exp(-.39*abs(h)))*band;

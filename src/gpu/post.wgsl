@@ -445,6 +445,9 @@ fn transitionUV(point:vec2f,printed:bool)->Composite{
     let p=uv-.5;
     let spin=g.materials.w*vec2f(-p.y,p.x)*exp(-dot(p,p)*5.);
     let wave=vec2f(water,.24*sin(ripple.x*19.+motion*6.)+water)*select(.085,.21,cascade);
+    // 4w(1−w) peaks at equal contributions and vanishes at both endpoints. Scaling
+    // the exit offset by w and the arrival offset by −(1−w) moves the dominant
+    // image least. Before clamping, the offsets differ by exactly field.
     let lens=4.*blendWeight*(1.-blendWeight);
     let field=(spin+wave*g.materials.z*(1.+g.passage.w*lens*lens))*sin(PI*t);
     uv=clamp(uv+field*blendWeight,vec2f(.001),vec2f(.999));
@@ -493,6 +496,8 @@ fn composite(unprinted:vec3f,blend:Composite)->vec4f{
   let q=filmPixel(pixel);
   let c=sampleHDR(q.uv);
   if(g.filterFx.x<=0. || g.filterFx.y<=0.){return composite(c,transitionUV(q.uv,true));}
+  // Palette effects expect values up to reference white. Pass the excess around them on
+  // the dry path so a partial mix still carries highlights above white.
   let formatted=displayFormat(min(c,vec3f(1.)),q.pos.xy)+max(vec3f(0.),c-1.)*(1.-g.filterFx.y);
   return composite(formatted,transitionUV(q.uv,true));
 }
@@ -879,6 +884,9 @@ fn sampleObjective(film:vec2f)->vec3f{
     let highlights=smoothstep(.23,.95,y);
     c=shadows*gradeTarget(c,g.darkGrade)+(1.-shadows-highlights)*gradeTarget(c,g.midGrade)+highlights*gradeTarget(c,g.brightGrade);
   }
+  // The styles work on encoded display colours. lightRange holds the difference
+  // between two encoded highlights so it can be added back without applying the
+  // transfer curve twice.
   let paper=developPrint(c,select(1.,g.flags.w,g.flags.z>0.),g.printCurve,g.printColor);
   c=paper.base;
 
@@ -1012,6 +1020,9 @@ fn sampleObjective(film:vec2f)->vec3f{
   if(g.transition.x==2. && g.flags.z>0.){
     result=clamp(result,vec3f(0.),outputSRGB(vec3f(g.flags.w)));
   }
+  // When another pass follows, alpha transports the original water reveal weight
+  // through video-rack.wgsl. The display pass reads it at the output pixel even when a
+  // glitch has moved the RGB sample elsewhere.
   if(g.videoPass.x+g.videoPass.y>0. || (g.filterFx.x>0. && g.filterFx.y>0.)){return vec4f(result,blend.weight);}
   return composite(result,blend);
 }

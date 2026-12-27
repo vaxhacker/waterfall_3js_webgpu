@@ -28,6 +28,9 @@ fn inside(uv:vec2f)->bool{return all(uv>=vec2f(0.))&&all(uv<=vec2f(1.));}
 fn blend(a:vec3f,b:vec3f,k:f32)->vec3f{
   let x=max(a,vec3f(0.));
   let y=max(b,vec3f(0.));
+  // With a gamma of 2 the displayed mix is √((1−k)x² + ky²). Halfway from black to
+  // white that's √.5, about 180/255. The photo integrator uses the sRGB curve and
+  // gets 188/255 for the same pair.
   return sqrt(mix(x*x,y*y,k));
 }
 fn hash(n:f32)->f32{return fract(sin(n*127.1+31.7)*43758.547);}
@@ -53,6 +56,9 @@ fn wipeOrder(kind:u32,uv:vec2f)->f32{
     }
     case 7u {return (uv.x+.09*abs(2.*fract(uv.y*5.)-1.))/1.09;}
     case 8u {return max(abs(d.x)/corner.x,abs(d.y)/corner.y);}
+    // Half progress puts the edge halfway to the farthest corner. On a centred
+    // unit square the radius is √2/4, covering π/8 ≈ 39.3% of the picture. At 16:9
+    // the circle just clips the top and bottom and covers about 45.8%.
     case 9u {return length(d)/far;}
     case 10u {return (abs(d.x)+abs(d.y))/(corner.x+corner.y);}
     case 11u {
@@ -95,6 +101,8 @@ fn slice(p:vec2f)->f32{
 
 fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
   let wide=vec2f(desk.way.w,1.);
+  // The derivative 6p(1−p) is zero at both ends. A push starts and stops at rest
+  // even if the fader moves at constant speed.
   let ease=p*p*(3.-2.*p);
   let shade=sat(12.*p)*sat(12.*(1.-p)); // shadows come and go with the move
   switch kind {
@@ -132,6 +140,9 @@ fn moved(kind:u32,uv:vec2f,p:f32)->vec3f{
       var front=at;  // and its front
       if(reach>radius){front=-1.;}
       else if(reach>0.){
+        // The projected distance on the roll is radius * sin(angle). Two angles project
+        // to this pixel, one on each side of the cylinder. Arc length gives their
+        // source positions on the unrolled page.
         let lift=asin(reach/radius);
         back=fold-radius*(.5*TAU-lift);
         front=fold-radius*lift;
@@ -184,6 +195,10 @@ fn keyed(kind:u32,color:vec3f)->f32{
   }else{
     // The color wheel seen from its middle, red to the right.
     let wheel=vec2f(c.r-.5*(c.g+c.b),.8660254*(c.g-c.b));
+    // The dot product rewards colour along the key hue. The cross product
+    // penalizes colour across it. Adding the same grey to R, G and B cancels in
+    // wheel. With a red key, level 40% and zero softness, (.12,0,0) and
+    // (.92,.8,.8) both key out, while (.09,0,0) stays visible.
     let near=dot(wheel,desk.key.xy)-.6*abs(wheel.x*desk.key.y-wheel.y*desk.key.x);
     k=1.-smoothstep(.5*desk.shape.w*.5,.5*desk.shape.w*.5+blur,near);
   }
@@ -195,6 +210,8 @@ fn keyed(kind:u32,color:vec3f)->f32{
   let kind=u32(desk.way.x);
   let p=sat(desk.way.y);
   if(p<=0.){return vec4f(first(uv),1.);}
+  // Indices come from switches in sim/switcher.ts. A completed transition replaces the
+  // background. Keys and insets (22–24) still need the background at full progress.
   if(kind<=21u&&p>=1.){return vec4f(second(uv),1.);}
   if(kind==0u){return vec4f(blend(first(uv),second(uv),p),1.);}
   if(kind==22u||kind==23u){
