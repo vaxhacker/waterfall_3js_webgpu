@@ -145,12 +145,13 @@ export class InputTargets extends SettingsPanel {
     const { input, level } = reading(this.chain,lane,this.base)
     const trigger = isTrigger(lane)
     const showOwner = owner && !label.startsWith(owner)
-    const read = scoreSource(lane) ? 'Pattern' : measured(input) + ' → ' + (trigger ? 'Pulse' : 'Envelope')
+    const read = scoreSource(lane) ? level === undefined ? 'Follows pattern' : 'Pattern ' + measured(level)
+      : measured(input) + ' → ' + (trigger ? 'Pulse ' : 'Envelope ') + measured(level)
     const base = display(key,this.base[key]), live = display(key,this.settings[key])
     return html`<div class="connection" ?data-trigger=${trigger} ?data-open=${open}>
       <div class="source">
         <b>${signalName(lane,this.chain?.mode)}</b>
-        <small>${lane < firstSceneLane && !this.chain?.mode ? 'Saved mapping' : read + ' ' + measured(level)}</small>
+        <small>${lane < firstSceneLane && !this.chain?.mode ? 'Saved mapping' : read}</small>
         ${level === undefined ? nothing : html`<meter min="0" max="1" .value=${level} aria-label="Envelope level"></meter>`}
       </div>
       <route-amount compact .label=${'Sidechain amount · ' + label} .amount=${amount}
@@ -162,7 +163,7 @@ export class InputTargets extends SettingsPanel {
           <b>${label}</b>
           ${showOwner ? html`<small class="owner">${ownerIcon(key)}${owner}</small>` : nothing}
         </span>
-        <span class="values"><span><span class="compact-label">Base </span>${base}</span> →
+        <span class="values"><span><span class="compact-label">Base </span>${base}</span><span class="to">→</span>
           <strong><span class="compact-label">Live </span>${live}</strong></span>
         <span class="arrow" aria-hidden="true">${open ? '▴' : '▾'}</span>
         ${range || status ? html`<small class="status">${range ? 'Range ' + range.min + '–' + range.max : ''}

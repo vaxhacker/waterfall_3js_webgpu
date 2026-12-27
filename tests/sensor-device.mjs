@@ -263,6 +263,10 @@ export async function checkRoutingMatrix(page) {
     await aligned('.dial-head, .connection .destination')
     await aligned('.dial b')
     await aligned('.values strong, .dial-head .values span:last-child')
+    // A long live reading such as 17.53 m³/s must keep its unit together.
+    assert.ok(await row('flow').locator('.values').evaluate(el =>
+      el.scrollHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)) + 1
+    ), 'Flow rate units fit one desktop line')
     await targets.locator('.connections').evaluate(el => { el.scrollTop = 0 })
     await page.mouse.move(1,1)
     await page.locator('#sensor-test').screenshot({path:'.cache/modulation-matrix.png'})
