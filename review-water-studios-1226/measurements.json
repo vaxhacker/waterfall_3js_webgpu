@@ -1,0 +1,844 @@
+{
+  "scene": "Hidden Sanctuary",
+  "device": "Headless Chrome WebGPU on a shared NVIDIA Lovelace GPU",
+  "settings": "High quality, Auto resolution and rays, 60 FPS target, lens 0.8 m below the water, 48 pieces",
+  "measurement": "5 s warm-up, then 15 s per view. FPS counts submitted frames. GPU timings use available samples. Results depend on host load.",
+  "final": {
+    "revision": "1abc18a0ac4a57dbb71f706c80ccea68c1691c6c",
+    "conditions": "Reset before each interval. The current map animates in DEBRIS except in the reduced motion control.",
+    "intervals": [
+      {
+        "viewportPixels": [
+          1280,
+          720
+        ],
+        "view": "DEBRIS",
+        "submittedFrames": 867,
+        "elapsedMs": 15015.199999988079,
+        "averageFps": 57.74148862490598,
+        "animationCallbacksPerSecond": 57.74148862490598,
+        "p95IntervalMs": 18.80000001192093,
+        "gpuSamples": 72,
+        "medianGpuMs": 3.871744,
+        "p95GpuMs": 10.97728,
+        "renderSizes": [
+          "1280x720"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8077238185889865,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 427,
+        "chartCpuMsTotal": 368.2000008225441
+      },
+      {
+        "viewportPixels": [
+          1280,
+          720
+        ],
+        "view": "Panels closed",
+        "submittedFrames": 897,
+        "elapsedMs": 15016.5,
+        "averageFps": 59.734292278493655,
+        "animationCallbacksPerSecond": 59.93407252022775,
+        "p95IntervalMs": 17.100000023841858,
+        "gpuSamples": 75,
+        "medianGpuMs": 4.105216,
+        "p95GpuMs": 11.615232,
+        "renderSizes": [
+          "1280x720"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.7989957529910758,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 0,
+        "chartCpuMsTotal": 0
+      },
+      {
+        "viewportPixels": [
+          1280,
+          720
+        ],
+        "view": "UNDERWATER",
+        "submittedFrames": 870,
+        "elapsedMs": 15016.199999988079,
+        "averageFps": 57.93742757826152,
+        "animationCallbacksPerSecond": 59.9352699085464,
+        "p95IntervalMs": 17.69999998807907,
+        "gpuSamples": 72,
+        "medianGpuMs": 5.12512,
+        "p95GpuMs": 12.018688,
+        "renderSizes": [
+          "1280x720"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8108951424218466,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 0,
+        "chartCpuMsTotal": 0
+      },
+      {
+        "viewportPixels": [
+          1280,
+          720
+        ],
+        "view": "DEBRIS with reduced motion",
+        "submittedFrames": 895,
+        "elapsedMs": 15000.099999964237,
+        "averageFps": 59.666268891682975,
+        "animationCallbacksPerSecond": 59.93293378058436,
+        "p95IntervalMs": 17.80000001192093,
+        "gpuSamples": 75,
+        "medianGpuMs": 4.825088,
+        "p95GpuMs": 9.387008,
+        "renderSizes": [
+          "1280x720"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8006040265341257,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 0,
+        "chartCpuMsTotal": 0
+      },
+      {
+        "viewportPixels": [
+          1920,
+          1080
+        ],
+        "view": "DEBRIS",
+        "submittedFrames": 868,
+        "elapsedMs": 15009.5,
+        "averageFps": 57.830040974049766,
+        "animationCallbacksPerSecond": 57.830040974049766,
+        "p95IntervalMs": 19.19999998807907,
+        "gpuSamples": 72,
+        "medianGpuMs": 9.220096,
+        "p95GpuMs": 14.262272,
+        "renderSizes": [
+          "1920x1080"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8070034501437299,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 428,
+        "chartCpuMsTotal": 346.299999833107
+      },
+      {
+        "viewportPixels": [
+          1920,
+          1080
+        ],
+        "view": "Panels closed",
+        "submittedFrames": 894,
+        "elapsedMs": 15015.599999964237,
+        "averageFps": 59.53808039652956,
+        "animationCallbacksPerSecond": 59.93766482872103,
+        "p95IntervalMs": 17.399999976158142,
+        "gpuSamples": 74,
+        "medianGpuMs": 8.579072,
+        "p95GpuMs": 14.404608,
+        "renderSizes": [
+          "1920x1080"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.7989646145779399,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 0,
+        "chartCpuMsTotal": 0
+      },
+      {
+        "viewportPixels": [
+          1920,
+          1080
+        ],
+        "view": "UNDERWATER",
+        "submittedFrames": 895,
+        "elapsedMs": 15015.900000035763,
+        "averageFps": 59.60348697033601,
+        "animationCallbacksPerSecond": 60.00306341929915,
+        "p95IntervalMs": 18.19999998807907,
+        "gpuSamples": 74,
+        "medianGpuMs": 9.2928,
+        "p95GpuMs": 14.73024,
+        "renderSizes": [
+          "1728x972",
+          "1920x1080"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8121382656708779,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 0,
+        "chartCpuMsTotal": 0
+      },
+      {
+        "viewportPixels": [
+          1920,
+          1080
+        ],
+        "view": "DEBRIS with reduced motion",
+        "submittedFrames": 890,
+        "elapsedMs": 15016.800000011921,
+        "averageFps": 59.26695434442048,
+        "animationCallbacksPerSecond": 59.59991476208577,
+        "p95IntervalMs": 17.80000001192093,
+        "gpuSamples": 74,
+        "medianGpuMs": 7.640064,
+        "p95GpuMs": 14.410752,
+        "renderSizes": [
+          "1920x1080"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8017087936985442,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 0,
+        "chartCpuMsTotal": 0
+      }
+    ]
+  },
+  "early": {
+    "revision": "a3469dd7c",
+    "conditions": "Combined rehearsal on an earlier 1.16 candidate, sequential views with reduced motion and changing render sizes.",
+    "intervals": [
+      {
+        "viewportPixels": [
+          1920,
+          1080
+        ],
+        "view": "Panels closed",
+        "submittedFrames": 817,
+        "elapsedMs": 15010.600000023842,
+        "averageFps": 54.42820406903804,
+        "animationCallbacksPerSecond": 56.29355255610421,
+        "p95IntervalMs": 30.900000035762787,
+        "gpuSamples": 68,
+        "medianGpuMs": 5.61664,
+        "p95GpuMs": 6.846464,
+        "renderSizes": [
+          "1920x1080"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.7946635477005224,
+        "traced": true,
+        "valid": true
+      },
+      {
+        "viewportPixels": [
+          1920,
+          1080
+        ],
+        "view": "UNDERWATER",
+        "submittedFrames": 805,
+        "elapsedMs": 15016,
+        "averageFps": 53.60948321790091,
+        "animationCallbacksPerSecond": 53.74267448055407,
+        "p95IntervalMs": 28.30000001192093,
+        "gpuSamples": 67,
+        "medianGpuMs": 5.477376,
+        "p95GpuMs": 6.851584,
+        "renderSizes": [
+          "1920x1080"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.7983159335726134,
+        "traced": true,
+        "valid": true
+      },
+      {
+        "viewportPixels": [
+          1920,
+          1080
+        ],
+        "view": "DEBRIS",
+        "submittedFrames": 786,
+        "elapsedMs": 15003.699999988079,
+        "averageFps": 52.38707785417094,
+        "animationCallbacksPerSecond": 53.853382832277504,
+        "p95IntervalMs": 29.80000001192093,
+        "gpuSamples": 65,
+        "medianGpuMs": 5.788672,
+        "p95GpuMs": 8.131584,
+        "renderSizes": [
+          "1920x1080",
+          "1728x972"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.7994706468691425,
+        "traced": true,
+        "valid": true
+      },
+      {
+        "viewportPixels": [
+          1280,
+          720
+        ],
+        "view": "Panels closed",
+        "submittedFrames": 860,
+        "elapsedMs": 15000.399999976158,
+        "averageFps": 57.33180448530485,
+        "animationCallbacksPerSecond": 59.53174582020608,
+        "p95IntervalMs": 22.19999998807907,
+        "gpuSamples": 71,
+        "medianGpuMs": 3.131392,
+        "p95GpuMs": 6.745088,
+        "renderSizes": [
+          "1152x648"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8073167574171948,
+        "traced": true,
+        "valid": true
+      },
+      {
+        "viewportPixels": [
+          1280,
+          720
+        ],
+        "view": "UNDERWATER",
+        "submittedFrames": 861,
+        "elapsedMs": 15011.200000047684,
+        "averageFps": 57.357173310412556,
+        "animationCallbacksPerSecond": 59.28906416523482,
+        "p95IntervalMs": 24.30000001192093,
+        "gpuSamples": 72,
+        "medianGpuMs": 2.732032,
+        "p95GpuMs": 4.527104,
+        "renderSizes": [
+          "1152x648",
+          "1024x576",
+          "896x504"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.7994706468691425,
+        "traced": true,
+        "valid": true
+      },
+      {
+        "viewportPixels": [
+          1280,
+          720
+        ],
+        "view": "DEBRIS",
+        "submittedFrames": 622,
+        "elapsedMs": 15032.699999988079,
+        "averageFps": 41.376465970883025,
+        "animationCallbacksPerSecond": 41.4429876203539,
+        "p95IntervalMs": 47.19999998807907,
+        "gpuSamples": 52,
+        "medianGpuMs": 2.463744,
+        "p95GpuMs": 3.81952,
+        "renderSizes": [
+          "896x504"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.7971494437936288,
+        "traced": true,
+        "valid": true
+      }
+    ]
+  },
+  "pixelChecks": {
+    "revision": "74a7480f7",
+    "conditions": "NVIDIA Dawn, 768 × 432, fixed camera and neutral texture atlas. Compared actual rendered bytes on a combined 1.17 trial.",
+    "comparisons": {
+      "repeat water": {
+        "pass": true,
+        "changed": 0,
+        "maxDelta": 0,
+        "mean": 0
+      },
+      "legacy silent equals zero": {
+        "pass": true,
+        "changed": 0,
+        "maxDelta": 0,
+        "mean": 0
+      },
+      "particles with bubbles off": {
+        "pass": true,
+        "changed": 33350,
+        "maxDelta": 487,
+        "mean": 2.331713
+      },
+      "particle size": {
+        "pass": true,
+        "changed": 33290,
+        "maxDelta": 450,
+        "mean": 2.211575
+      },
+      "drift": {
+        "pass": true,
+        "changed": 64594,
+        "maxDelta": 487,
+        "mean": 4.465513
+      },
+      "shafts with caustics off": {
+        "pass": true,
+        "changed": 324332,
+        "maxDelta": 187,
+        "mean": 10.870342
+      },
+      "shaft width": {
+        "pass": true,
+        "changed": 324111,
+        "maxDelta": 178,
+        "mean": 10.401606
+      },
+      "penetration": {
+        "pass": true,
+        "changed": 316015,
+        "maxDelta": 156,
+        "mean": 8.353654
+      },
+      "bubbles with particles off": {
+        "pass": true,
+        "changed": 56581,
+        "maxDelta": 241,
+        "mean": 0.777489
+      },
+      "bubble turbulence": {
+        "pass": true,
+        "changed": 49660,
+        "maxDelta": 267,
+        "mean": 0.612453
+      },
+      "old shafts equal explicit": {
+        "pass": true,
+        "changed": 0,
+        "maxDelta": 0,
+        "mean": 0
+      },
+      "diveScatter": {
+        "pass": true,
+        "changed": 331768,
+        "maxDelta": 186,
+        "mean": 33.628217
+      },
+      "diveFalloff": {
+        "pass": true,
+        "changed": 247704,
+        "maxDelta": 18,
+        "mean": 2.984153
+      },
+      "diveAbsorption": {
+        "pass": true,
+        "changed": 331763,
+        "maxDelta": 284,
+        "mean": 18.645671
+      },
+      "diveVisibility": {
+        "pass": true,
+        "changed": 331457,
+        "maxDelta": 480,
+        "mean": 38.844318
+      },
+      "diveAmbient": {
+        "pass": true,
+        "changed": 322190,
+        "maxDelta": 136,
+        "mean": 24.470105
+      },
+      "diveTint": {
+        "pass": true,
+        "changed": 306726,
+        "maxDelta": 51,
+        "mean": 9.570186
+      },
+      "underwater-only dials above surface": {
+        "pass": true,
+        "changed": 0,
+        "maxDelta": 0,
+        "mean": 0
+      },
+      "Crates": {
+        "pass": true,
+        "changed": 7429,
+        "maxDelta": 736,
+        "mean": 2.338062
+      },
+      "Logs": {
+        "pass": true,
+        "changed": 10807,
+        "maxDelta": 717,
+        "mean": 3.644867
+      },
+      "Branches": {
+        "pass": true,
+        "changed": 3623,
+        "maxDelta": 642,
+        "mean": 0.649476
+      },
+      "Leaves": {
+        "pass": true,
+        "changed": 1658,
+        "maxDelta": 501,
+        "mean": 0.265798
+      },
+      "Driftwood": {
+        "pass": true,
+        "changed": 5202,
+        "maxDelta": 573,
+        "mean": 1.092319
+      },
+      "Trash": {
+        "pass": true,
+        "changed": 4349,
+        "maxDelta": 572,
+        "mean": 0.920051
+      }
+    }
+  },
+  "paired": {
+    "revision": "61db2279d1b76511c0b69d46347b6fa580c153e8",
+    "conditions": "Reset before each interval. The current map animates in DEBRIS except in the reduced motion control.",
+    "intervals": [
+      {
+        "viewportPixels": [
+          1280,
+          720
+        ],
+        "view": "DEBRIS",
+        "submittedFrames": 888,
+        "elapsedMs": 15015.100000023842,
+        "averageFps": 59.140465264872695,
+        "animationCallbacksPerSecond": 59.20706488791872,
+        "p95IntervalMs": 19.100000023841858,
+        "gpuSamples": 74,
+        "medianGpuMs": 6.796288,
+        "p95GpuMs": 11.81184,
+        "renderSizes": [
+          "1280x720"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8043079157725359,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 441,
+        "chartCpuMsTotal": 379.09999936819077
+      },
+      {
+        "viewportPixels": [
+          1280,
+          720
+        ],
+        "view": "Panels closed",
+        "submittedFrames": 897,
+        "elapsedMs": 15016.399999976158,
+        "averageFps": 59.73469007228258,
+        "animationCallbacksPerSecond": 59.93447164443069,
+        "p95IntervalMs": 17.19999998807907,
+        "gpuSamples": 75,
+        "medianGpuMs": 4.1216,
+        "p95GpuMs": 11.602944,
+        "renderSizes": [
+          "1280x720"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.7990588437522497,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 0,
+        "chartCpuMsTotal": 0
+      },
+      {
+        "viewportPixels": [
+          1280,
+          720
+        ],
+        "view": "UNDERWATER",
+        "submittedFrames": 899,
+        "elapsedMs": 15003.199999988079,
+        "averageFps": 59.920550282653984,
+        "animationCallbacksPerSecond": 59.98720273013191,
+        "p95IntervalMs": 19.80000001192093,
+        "gpuSamples": 75,
+        "medianGpuMs": 4.100096,
+        "p95GpuMs": 8.712192,
+        "renderSizes": [
+          "1280x720"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8017995264831365,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 0,
+        "chartCpuMsTotal": 0
+      },
+      {
+        "viewportPixels": [
+          1280,
+          720
+        ],
+        "view": "DEBRIS with reduced motion",
+        "submittedFrames": 898,
+        "elapsedMs": 15016.599999964237,
+        "averageFps": 59.800487460686085,
+        "animationCallbacksPerSecond": 60.000266372024676,
+        "p95IntervalMs": 18.100000023841858,
+        "gpuSamples": 75,
+        "medianGpuMs": 3.503104,
+        "p95GpuMs": 7.62368,
+        "renderSizes": [
+          "1280x720"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8006040265341257,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 0,
+        "chartCpuMsTotal": 0
+      },
+      {
+        "viewportPixels": [
+          1920,
+          1080
+        ],
+        "view": "DEBRIS",
+        "submittedFrames": 869,
+        "elapsedMs": 15015.899999976158,
+        "averageFps": 57.87198902505876,
+        "animationCallbacksPerSecond": 57.87198902505876,
+        "p95IntervalMs": 19.200000047683716,
+        "gpuSamples": 72,
+        "medianGpuMs": 6.385664,
+        "p95GpuMs": 14.150656,
+        "renderSizes": [
+          "1920x1080"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8086169607133596,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 429,
+        "chartCpuMsTotal": 360.9999997019768
+      },
+      {
+        "viewportPixels": [
+          1920,
+          1080
+        ],
+        "view": "Panels closed",
+        "submittedFrames": 900,
+        "elapsedMs": 15016.099999964237,
+        "averageFps": 59.9356690486973,
+        "animationCallbacksPerSecond": 60.00226423652918,
+        "p95IntervalMs": 17.5,
+        "gpuSamples": 75,
+        "medianGpuMs": 6.268928,
+        "p95GpuMs": 14.109696,
+        "renderSizes": [
+          "1920x1080"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.7988087631875034,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 0,
+        "chartCpuMsTotal": 0
+      },
+      {
+        "viewportPixels": [
+          1920,
+          1080
+        ],
+        "view": "UNDERWATER",
+        "submittedFrames": 894,
+        "elapsedMs": 15016.5,
+        "averageFps": 59.534512036759565,
+        "animationCallbacksPerSecond": 59.86747910631639,
+        "p95IntervalMs": 19.700000047683716,
+        "gpuSamples": 75,
+        "medianGpuMs": 8.983552,
+        "p95GpuMs": 14.011392,
+        "renderSizes": [
+          "1920x1080"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8008770489709115,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 0,
+        "chartCpuMsTotal": 0
+      },
+      {
+        "viewportPixels": [
+          1920,
+          1080
+        ],
+        "view": "DEBRIS with reduced motion",
+        "submittedFrames": 898,
+        "elapsedMs": 15000.5,
+        "averageFps": 59.864671177627415,
+        "animationCallbacksPerSecond": 59.93133562214593,
+        "p95IntervalMs": 19.80000001192093,
+        "gpuSamples": 75,
+        "medianGpuMs": 9.228288,
+        "p95GpuMs": 14.2592,
+        "renderSizes": [
+          "1920x1080"
+        ],
+        "finalBodyCount": 48,
+        "lensDepthMetres": 0.8006040265341257,
+        "traced": true,
+        "valid": true,
+        "chartPaints": 0,
+        "chartCpuMsTotal": 0
+      }
+    ]
+  },
+  "finalPixelChecks": {
+    "revision": "1abc18a0ac4a57dbb71f706c80ccea68c1691c6c",
+    "conditions": "NVIDIA Dawn, 768 × 432, fixed camera and neutral texture atlas on the corrected stack.",
+    "comparisons": {
+      "repeat water": {
+        "pass": true,
+        "changed": 0,
+        "maxDelta": 0,
+        "mean": 0
+      },
+      "legacy silent equals zero": {
+        "pass": true,
+        "changed": 0,
+        "maxDelta": 0,
+        "mean": 0
+      },
+      "particles with bubbles off": {
+        "pass": true,
+        "changed": 37073,
+        "maxDelta": 484,
+        "mean": 3.208871
+      },
+      "particle size": {
+        "pass": true,
+        "changed": 37036,
+        "maxDelta": 442,
+        "mean": 3.04669
+      },
+      "drift": {
+        "pass": true,
+        "changed": 69145,
+        "maxDelta": 484,
+        "mean": 6.191059
+      },
+      "shafts with caustics off": {
+        "pass": true,
+        "changed": 322870,
+        "maxDelta": 147,
+        "mean": 11.295256
+      },
+      "shaft width": {
+        "pass": true,
+        "changed": 322597,
+        "maxDelta": 144,
+        "mean": 10.805357
+      },
+      "penetration": {
+        "pass": true,
+        "changed": 312639,
+        "maxDelta": 100,
+        "mean": 8.262878
+      },
+      "bubbles with particles off": {
+        "pass": true,
+        "changed": 57022,
+        "maxDelta": 240,
+        "mean": 0.784153
+      },
+      "bubble turbulence": {
+        "pass": true,
+        "changed": 50289,
+        "maxDelta": 266,
+        "mean": 0.617761
+      },
+      "old shafts equal explicit": {
+        "pass": true,
+        "changed": 0,
+        "maxDelta": 0,
+        "mean": 0
+      },
+      "diveScatter": {
+        "pass": true,
+        "changed": 331712,
+        "maxDelta": 185,
+        "mean": 33.30471
+      },
+      "diveFalloff": {
+        "pass": true,
+        "changed": 247467,
+        "maxDelta": 18,
+        "mean": 3.005226
+      },
+      "diveAbsorption": {
+        "pass": true,
+        "changed": 331591,
+        "maxDelta": 261,
+        "mean": 17.52733
+      },
+      "diveVisibility": {
+        "pass": true,
+        "changed": 331660,
+        "maxDelta": 469,
+        "mean": 41.205775
+      },
+      "diveAmbient": {
+        "pass": true,
+        "changed": 320243,
+        "maxDelta": 136,
+        "mean": 24.908835
+      },
+      "diveTint": {
+        "pass": true,
+        "changed": 292931,
+        "maxDelta": 29,
+        "mean": 5.290148
+      },
+      "underwater-only dials above surface": {
+        "pass": true,
+        "changed": 0,
+        "maxDelta": 0,
+        "mean": 0
+      },
+      "Crates": {
+        "pass": true,
+        "changed": 7472,
+        "maxDelta": 742,
+        "mean": 2.217884
+      },
+      "Logs": {
+        "pass": true,
+        "changed": 10894,
+        "maxDelta": 719,
+        "mean": 3.627487
+      },
+      "Branches": {
+        "pass": true,
+        "changed": 3699,
+        "maxDelta": 653,
+        "mean": 0.668445
+      },
+      "Leaves": {
+        "pass": true,
+        "changed": 1684,
+        "maxDelta": 483,
+        "mean": 0.239595
+      },
+      "Driftwood": {
+        "pass": true,
+        "changed": 5322,
+        "maxDelta": 582,
+        "mean": 1.116388
+      },
+      "Trash": {
+        "pass": true,
+        "changed": 4401,
+        "maxDelta": 586,
+        "mean": 0.946683
+      }
+    }
+  }
+}
