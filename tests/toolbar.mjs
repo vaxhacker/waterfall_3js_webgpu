@@ -189,7 +189,10 @@ const header = bench(async (fixture, page) => {
     await credits.getByText('Nuknuk X. Lollersons').waitFor()
     assert.equal(await credits.locator('dt').count(),11)
     assert.deepEqual(await credits.locator('aside a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
-      ['./LICENSE.txt','./THIRD-PARTY-NOTICES.txt'])
+      ['https://www.legowelt.org/samples/', './LICENSE.txt', './THIRD-PARTY-NOTICES.txt'])
+    const samples = credits.getByRole('link', { name: 'Legowelt', exact: true })
+    assert.equal(await samples.getAttribute('target'), '_blank')
+    assert.match(await samples.getAttribute('rel'), /\bnoopener\b/)
     const seal = credits.getByRole('img',{name:'The Waterfall Co.',exact:true})
     assert.ok(await seal.isVisible())
     assert.equal(await fixture.locator('company-seal').count(),1)
