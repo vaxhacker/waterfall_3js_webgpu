@@ -73,7 +73,8 @@ preset-picker::part(select) {
   background: #fffcf1;
   font: 700 16px var(--serif);
 }
-preset-picker::part(select):is(:hover, :focus-visible) { border-color: var(--ink); background: #eee9d4; }
+preset-picker::part(select):hover { border-color: var(--ink); background: #eee9d4; }
+preset-picker::part(select):focus-visible { color: var(--sheet); background: var(--ink); }
 
 .plate { position: relative; margin: 0; height: clamp(332px, 73.2cqw, 520px); container-type: inline-size; overflow: clip; }
 river-block, river-cutaway, .cutaway { display: block; width: 100%; height: 100%; }

@@ -14,7 +14,7 @@ const { outputFiles } = await build({
       export { Simulation } from './src/sim/dynamics'
       export { readShare, shareURL } from './src/sim/share'
       export { guidance } from './src/ui/setting-guidance'
-      export { readRecent } from './src/ui/recent-settings'
+      export { manualField, readRecent } from './src/ui/recent-settings'
       export { legacyColorKey } from './src/sim/material-edits'
       export { applyPatch, sceneRecipe } from './src/sim/recipe'
       export { controls, defaults, preset, presets } from './src/sim/settings'
@@ -603,6 +603,12 @@ test('the inspector can trace both sides of an Octopus arm and open it in its ow
   from.addEventListener('open-instrument', event => { jump = event.detail })
   m.jumpTo(from, 'mist', 'octopus')
   assert.deepEqual(jump, { app: 'octopus', field: 'mist' })
+})
+
+test('an edit without an originating control leaves Recent alone', () => {
+  const detail = { mist: 35 }
+  assert.equal(m.manualField({ detail }), undefined)
+  assert.equal(m.manualField(new CustomEvent('tune', { detail })), undefined)
 })
 
 test('recent controls are bounded, known, unique and safe to read after storage damage', () => {
