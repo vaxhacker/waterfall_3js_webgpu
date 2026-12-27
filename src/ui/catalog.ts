@@ -446,6 +446,8 @@ const startingControls: Partial<Record<Field, string[]>> = {
   chainGain: ['mic', 'microphone', 'microphone input'],
   audioFieldRigEnable: ['mics', 'field mics', 'microphones', 'parabolic dish', 'dynamic mic', 'ribbon mic', 'shotgun mic', 'hydrophone', 'glass rain', '4d', 'quad recording', 'microphonezz', 'm1crophonezz'],
   audioFieldRigSpace: ['field reverb', 'field recorder reverb', 'scene ir', 'impulse response'],
+  audioNightBank: ['legowelt', 'marsh radio', 'robot grains', 'electric eel'],
+  audioBreakKit: ['legowelt', 'punch', 'mutant', 'drum samples', 'drumnibus'],
   audioNightGlass: ['legowelt', 'night glass fm', 'instrument samples'],
   audioFieldMic1Model: ['360 mic', 'shotgun mic', 'vintage mic', 'hydrophone'],
   audioConverterBypass: ['converter', 'bitcrusher', 'bit crush', 'resampler', 'sampler'],

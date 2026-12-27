@@ -38,6 +38,30 @@ const mixes = [
       ['DRUMS-NoiseSplash', -17, [3, 11.7, 19.4]],
     ],
   },
+  {
+    file: 'bog', bed: 'forest',
+    layers: [
+      ['DRONE-MarshBirds', -8, [0, 14.8]],
+      ['FX-AlienInsectLife', -10, [4, 15.7]],
+      ['FX Spacevogels2', -13, [1.8, 10.4, 18]],
+    ],
+  },
+  {
+    file: 'ghost-shore', bed: 'shore',
+    layers: [
+      ['FX-GhostShore', -7, [.3, 13.5]],
+      ['atmos-HauntedSeaCucumber 2', -9, [3.8, 11, 17]],
+      ['FX-IndustroDrip', -13, [0, 14.2]],
+    ],
+  },
+  {
+    file: 'relay', bed: 'canopy',
+    layers: [
+      ['FX-SatelliteDump', -8, [.5, 12.7]],
+      ['WEIRD-RadioSalamander', -11, [4.4]],
+      ['FX_Quarkulator2', -14, [2, 15.7, 19.8]],
+    ],
+  },
 ]
 
 function ffmpeg(args, input) {
@@ -105,17 +129,35 @@ const colours = [
   [8, 3.98, 'pad-PoseidonVoice 3', 'Synth-12BitsChoirHigher2', 261.7 / 252.84],
   [12, 6, 'Icepalace', 'FX-UnderwaterWharf', .68],
 ]
-function printColours(files) {
+// Marsh radio keeps the instrument offsets and replaces the shaker with two Rivet kits.
+// Keep the last six seconds of the instrument section clear for Grains.
+const marsh = [
+  [0, .20, 'TOM-ER-MetallioTom', 'SCRT-dx200-Scratch2', .65],
+  [.5, .12, 'SD_808A1200', 'FX_Quarkulator', 1.6],
+  [.75, .23, 'PSS795-ElectroTomHigh', 'WEIRD-BlubbyChomper', .73],
+  [1, .96, 'SYNTH-Frogger', 'Synth Electric Eelio 1', 259.8 / 262],
+  [2, 1.98, 'Synth-MysteryBell', 'Synth-SpookOrgelOneNote', 2],
+  [4, 3.98, 'Synth Electric Eelio 2', 'atmos-HauntedSeaCucumber 2', 65.41 / 66.49],
+  [8, 3.98, 'Synth-SpookOrgelOneNote', 'Pad-ThickDigitalCrystalClouds', 1],
+  [12, 6, 'WEIRD-GrindWorm', 'FX Robotjunk', 1.35],
+  [18, .58, 'BD_Punchtron', 'BD-dx200-SP1200esqueKick', 1.2],
+  [18.625, .48, 'SD-dx200-SP1200ishSnare', 'Drums-ShortElectroSnare', .92],
+  [19.125, .21, 'HAT-dx200-909HatClosed', 'HH-ER-ShortyHat', .92],
+  [19.5, .58, 'BD-ER1-Hotmix95laser', 'WEIRD-BlubbyChomper', .54],
+  [20.125, .48, 'SD-ER-MetallicSnarezzz', 'FXAlienSnare', 1.12],
+  [20.625, .21, 'HH-ER1-TunaMelt2', 'SCRT-dx200-Scratch2', 1.47],
+]
+function printColours(files, regions, seconds, name) {
   const bed = decode('public/audio/field/shore.mp3')
   const side = decode('public/audio/field/canopy.mp3')
-  const tape = new Float32Array(18 * rate * 2)
-  for (const [start, length, a, b, speed] of colours) {
+  const tape = new Float32Array(seconds * rate * 2)
+  for (const [start, length, a, b, speed] of regions) {
     const first = decode(files.get(a)), second = decode(files.get(b))
     const count = Math.round(length * rate), at = Math.round(start * rate)
     const unit = (x) => .105 / levels(x.subarray(0, 2 * count)).rms
     const main = unit(first), other = unit(second)
     for (let i = 0; i < count; i++) {
-      const rise = start >= 4 ? .25 : .001
+      const rise = length >= 3 ? .25 : .001
       const weight = Math.min(1, i / (rate * rise), (count - i) / (rate * Math.min(length * .2, .4)))
       const shift = Math.sin(2 * Math.PI * i / count)
       for (let ear = 0; ear < 2; ear++) {
@@ -128,14 +170,16 @@ function printColours(files) {
       }
     }
   }
-  ffmpeg([...pcm, '-i', '-', '-c:a', 'libmp3lame', '-b:a', '192k', 'public/audio/night-glass.mp3'], Buffer.from(tape.buffer))
+  ffmpeg([...pcm, '-i', '-', '-c:a', 'libmp3lame', '-b:a', '192k', `public/audio/${name}.mp3`], Buffer.from(tape.buffer))
 }
 
 async function localWater(folder) {
   if (!folder) throw Error('Usage: node build/local-water.mjs <local instrument folder>')
   const files = new Map()
-  const wanted = new Set(mixes.flatMap(mix => mix.layers.map(([stem]) => stem)))
-  for (const [, , a, b] of colours) { wanted.add(a); wanted.add(b) }
+  const extension = process.argv.includes('--marsh-only')
+  const takes = extension ? mixes.slice(3) : mixes
+  const wanted = new Set(takes.flatMap(mix => mix.layers.map(([stem]) => stem)))
+  for (const [, , a, b] of extension ? marsh : [...colours, ...marsh]) { wanted.add(a); wanted.add(b) }
   for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
     const stem = entry.name.replace(/\.wav$/i, '')
     if (!entry.isFile() || stem === entry.name || !wanted.has(stem)) continue
@@ -145,8 +189,9 @@ async function localWater(folder) {
   const missing = [...wanted].filter(stem => !files.has(stem))
   if (missing.length) throw Error(`Missing local WAVs: ${missing.join(', ')}`)
 
-  printColours(files)
-  for (const mix of mixes) render(mix, files, `public/audio/field/${mix.file}.mp3`)
+  if (!extension) printColours(files, colours, 18, 'night-glass')
+  printColours(files, marsh, 21, 'marsh-radio')
+  for (const mix of takes) render(mix, files, `public/audio/field/${mix.file}.mp3`)
   execFileSync(process.execPath, ['build/field-recordings.mjs', '--previews'], { stdio: 'inherit' })
 }
 

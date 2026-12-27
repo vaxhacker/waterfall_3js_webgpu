@@ -139,7 +139,7 @@ async function checkOpening(page) {
   const opened = await page.evaluate(async () => {
     const { defaults } = window.model
     const cases = []
-    for (const [rig, take, key] of [[0, 0], [1, 0], [0, 5], [1, 0, 'audioFieldIn'], [0, 0, 'audioFieldMic3Aim']]) {
+    for (const [rig, take, key] of [[0, 0], [1, 0], [0, 5], [1, 0, 'audioFieldIn'], [1, 0, 'audioNightBank'], [0, 0, 'audioFieldMic3Aim']]) {
       const el = document.createElement('field-recorder')
       el.pins = []
       el.settings = { ...defaults, audioFieldRigEnable: rig, audioFieldTake: take }
@@ -151,6 +151,7 @@ async function checkOpening(page) {
       try {
         await el.updateComplete
         const tab = () => el.shadowRoot.querySelector('nav [aria-pressed=true]').textContent
+        if (key === 'audioNightBank' && !el.shadowRoot.querySelector('details').open) throw Error('Hidden bank selector')
         const first = tab()
         el.shadowRoot.querySelector('nav [aria-pressed=false]').click()
         el.settings = { ...el.settings, audioFieldRigEnable: 1 - rig }
@@ -161,7 +162,7 @@ async function checkOpening(page) {
     return cases
   })
   const tape = ['Tape', 'Microphones', []], mics = ['Microphones', 'Tape', []]
-  assert.deepEqual(opened, [tape, mics, mics, tape, mics])
+  assert.deepEqual(opened, [tape, mics, mics, tape, tape, mics])
 }
 
 export async function checkFieldRecorder(page) {
@@ -295,6 +296,8 @@ export async function checkFieldRecorder(page) {
     assert.deepEqual(await params(), [10,90,25,15])
     const open = host.locator('details > summary')
     await open.click()
+    await host.getByRole('combobox', { name: 'Night glass bank' }).selectOption('1')
+    assert.equal(await host.evaluate(el => el.settings.audioNightBank), 1)
     await host.getByRole('slider', {name:'Night glass',exact:true}).press('ArrowUp')
     assert.equal(await host.evaluate(el => el.settings.audioNightGlass), 1)
     await host.getByRole('slider', {name:'Loop in',exact:true}).press('ArrowRight')

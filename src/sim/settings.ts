@@ -152,8 +152,8 @@ const lfoControls = Object.fromEntries(
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
 // Keep the original field recorder and pool controls at their saved indices.
-const { audioNightGlass, ...audio } = audioDefaults
-const { audioNightGlass: glassControl, ...dials } = audioControls
+const { audioNightGlass, audioNightBank, audioBreakKit, ...audio } = audioDefaults
+const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, ...dials } = audioControls
 // A new strip extends several generated tables. Keep the released positions
 // of every other dial and append the entire strip after the Monolith controls.
 function splitPipe<T extends object>(table: T) {
@@ -1085,6 +1085,8 @@ export const controls = {
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
   ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }, pipeControls),
+  audioNightBank: bankControl,
+  audioBreakKit: kitControl,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1300,6 +1302,8 @@ export const defaults: Settings = {
   ...surgeShape.defaults,
   ...repeatDefaults,
   ...orderedGroups('defaults', { resortReplace, audioNightGlass }, pipeDefaults),
+  audioNightBank,
+  audioBreakKit,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

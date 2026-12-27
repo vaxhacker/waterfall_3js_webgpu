@@ -237,6 +237,14 @@ summary::before {
 details[open] summary::before { transform: rotate(45deg); }
 summary::-webkit-details-marker { display: none; }
 .swell { margin-left: auto; color: #31312e; font: 600 12px ui-monospace, monospace; white-space: nowrap; }
+.glass-bank { margin: 6px 0 9px; padding-inline: 4px; }
+.glass-bank .device-choice { grid-template-columns: minmax(0,1fr) 145px; gap: 8px; }
+.glass-bank label { display: flex; flex-wrap: wrap; gap: 5px 10px; align-items: center; font-weight: 700; }
+.glass-bank select { flex: 1 1 135px; min-width: 0; min-height: 32px; color-scheme: dark; }
+.glass-bank span { display: block; margin-top: 4px; }
+@container (width < 430px) {
+  .glass-bank .device-choice { grid-template-columns: minmax(0,1fr); gap: 5px; }
+}
 .trim {
   display: grid;
   grid-template-columns: repeat(5,minmax(0,1fr));

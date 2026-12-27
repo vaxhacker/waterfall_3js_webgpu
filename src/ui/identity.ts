@@ -41,7 +41,9 @@ export class CompanyCredits extends LitElement {
         ${staff.map(([name, role]) => html`<dt>${name}</dt><dd>${role}</dd>`)}
       </dl>
       <small>Every drop inspected individually.</small>
-      <aside aria-label="Software licenses">
+      <aside aria-label="Samples and software licenses">
+        <span>Instrument and drum samples by <a href="https://www.legowelt.org/samples/" target="_blank" rel="noopener">Legowelt</a>.
+          Roland JV-2080 samples by Legowelt and Elektrovolt.</span>
         <a href="./LICENSE.txt" target="_blank" rel="noopener">WaterfallSim · AGPL v3</a>
         <a href="./THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">Three.js, Lit and asset licenses</a>
       </aside>`

@@ -7,6 +7,7 @@ import './break-roll'
 import './break-velocity'
 import styles from './styles/break-editor.css'
 
+const preserveSound = ['audioBreakKit'] as const
 const patterns = drumScores.map(({ name }) => name)
 const emblem = html`<svg class="mark" viewBox="0 0 42 40" fill="currentColor" aria-hidden="true">
   <path fill-rule="evenodd" d="M0 11L21 0l21 11v18L21 40 0 29zm8 5v8h6v-8zm10-7v22h6V9zm10 4v14h6V13z"/>
@@ -48,8 +49,12 @@ export class BreakEditor extends InstrumentPanel {
           <span class="status" role="status" ?data-ready=${!block}>${block || 'Clock running'}</span>
         </div>
         <preset-picker instant compact subject="Drum kit" level="audioBeat" .settings=${this.base ?? s}
-          .recipes=${drumLooks} .base=${drumDials.defaults}></preset-picker>
+          .recipes=${drumLooks} .base=${drumDials.defaults} .preserve=${preserveSound}></preset-picker>
         ${this.indexed('audioBreakPattern', 'Pattern', patterns)}
+        <div class="sounds">
+          ${this.indexed('audioBreakKit', 'Drum sound', ['Synth', 'Legowelt · Punch', 'Legowelt · Mutant'])}
+          <span>${['Follows Night glass in Field recorder', 'Punchtron kick · sampled snare · tight hats', 'Laser kick · alien snare · scratched hats'][Math.round(s.audioBreakKit)]}</span>
+        </div>
       </header>
       <break-roll .settings=${s} .clock=${this.running ? this.beatClock : undefined}
         .readTick=${this.readTick}></break-roll>
