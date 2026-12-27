@@ -960,6 +960,13 @@ export async function checkCustomFolders(root, page) {
   await editor.getByLabel('Folder name').fill('Late night')
   await editor.getByLabel('Find apps and presets').fill('Agate')
   await editor.getByRole('button', { name: 'Agate', exact: true }).click()
+  // Refreshing the Apps list must keep both the typed name and the selection.
+  await tree.evaluate(async folders => {
+    folders.requestUpdate()
+    await folders.updateComplete
+  })
+  assert.equal(await editor.getByLabel('Folder name').inputValue(), 'Late night')
+  assert.equal(await editor.getByRole('button', { name: 'Agate', exact: true }).getAttribute('aria-pressed'), 'true')
   await editor.getByRole('button', { name: 'Agate presets' }).click()
   await editor.getByRole('button', { name: 'Four floor' }).click()
   await editor.getByRole('button', { name: 'Save · 2' }).click()
