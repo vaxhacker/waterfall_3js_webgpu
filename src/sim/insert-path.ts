@@ -17,7 +17,7 @@ import { gate, gateFields, type GateKey } from './gate-design'
 import { colorInsert } from './color-insert'
 import { isColor } from './color-design'
 import { gateInsert } from './gate'
-import { bands, createEqualizer, eqKey, filterChoices, hasGain, outputEQDefaults } from './equalizer'
+import { bands, createEqualizer, eqKey, filterChoices, hasGain, outputEQDefaults, type EQSolo } from './equalizer'
 import { glue } from './glue-design'
 import {
   deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
@@ -103,11 +103,28 @@ export function insertPath(
   const tone = id === 'Master' ? undefined : analogStage(nodes, id, entry ?? source)
   let end: AudioNode = tone?.output ?? entry ?? source
   // Retain the real summing nodes, including each device's dry blend.
-  // No analyser or extra serial node is needed to build a strip.
   const taps: Partial<Record<InsertStage, AudioNode>> = { Source: source, Channel: end }
-  const readEQ = order.includes('EQ') ? reader(eqFields, outputEQDefaults, keys) : undefined
+  // A fresh delay line can take much longer to fill than a rack crossfade.
+  // Leave unity wires for EQ on either side of each delay. Only the selected
+  // position gets filters or readers. No live audio edges change on a move.
+  const initialEQ = order.indexOf('EQ')
+  const series = initialEQ < 0 ? order : order.filter(name => name !== 'EQ')
+  const positions = new Set<number>()
+  if (initialEQ >= 0) positions.add(initialEQ)
+  for (const [i, name] of series.entries()) {
+    if (name === 'Dotted' || name === 'Trails' || name === 'Spectrum' || name === 'TURBULENCE') {
+      positions.add(i)
+      positions.add(i + 1)
+    }
+  }
+  const readEQ = positions.size ? reader(eqFields, outputEQDefaults, keys) : undefined
   let deferred: InsertFrame | undefined
-  const eq = readEQ && createEqualizer(ctx, 'audio', () => deferred && readEQ(deferred))
+  const slots: ReturnType<typeof createEqualizer<'audio'>>[] = []
+  if (readEQ) for (const i of positions) {
+    slots[i] = createEqualizer(ctx, 'audio', () => deferred && readEQ(deferred))
+  }
+  let eq = slots[initialEQ]
+  if (eq) taps.EQ = eq.output
   let deck: ReturnType<typeof tapeStage> | undefined
   let bypass: GainNode | undefined
   let compressor: ReturnType<typeof glueInsert> | undefined
@@ -118,17 +135,17 @@ export function insertPath(
   let warmth: ReturnType<typeof audiowarmerInsert> | undefined
   const colors: ReturnType<typeof colorInsert>[] = []
   let door: ReturnType<typeof gateInsert> | undefined
-  for (const [i, name] of order.entries()) {
-    if (name === 'EQ' && eq) {
-      if (end !== eq.input) connect(end, eq.input)
-      end = eq.output
-      taps[name] = end
-      continue
+  for (let i = 0; i <= series.length; i++) {
+    const position = slots[i]
+    if (position) {
+      if (end !== position.input) connect(end, position.input)
+      end = position.output
     }
+    const name = series[i]
+    if (!name) break
     // Reuse an adjacent input or the final fader for summation. The
     // standard Tape → EQ → Glue strip needs no intermediate unity gains.
-    const next = eq && order[i + 1] === 'EQ' ? eq.input
-      : name === 'Glue' && i === order.length - 1 ? output : gain(1)
+    const next = slots[i + 1]?.input ?? (name === 'Glue' && i === series.length - 1 ? output : gain(1))
     if (name === 'Tape') {
       deck = tapeStage(end, next, aux ? id : 'Tape')
       if (aux) {
@@ -165,7 +182,29 @@ export function insertPath(
   if (end !== output) connect(alignment?.output ?? end, output)
   output.connect(destination)
 
-  const needsEQ = eq && eqProbe(keys)
+  const needsEQ = readEQ && eqProbe(keys)
+  let bypassed = false
+  function moveEQ(next: readonly RackEffect[], s: InsertFrame, solo?: EQSolo) {
+    if (positions.size < 2 || !readEQ || (eq && !bypassed) || (s[keys.audioEqBypass] ?? 0) < .5) return false
+    const index = next.indexOf('EQ')
+    if (index >= 0 && !slots[index]) return false
+    const rest = index < 0 ? next : next.filter(name => name !== 'EQ')
+    if (rest.length !== series.length || rest.some((name, i) => name !== series[i])) return false
+    if (eq) {
+      releaseTap?.(eq.output)
+      eq.scope.monitor()
+      delete taps.EQ
+    }
+    deferred = undefined
+    order = next
+    eq = slots[index]
+    if (eq) {
+      taps.EQ = eq.output
+      eq.update(readEQ(s))
+      eq.scope.monitor(solo)
+    }
+    return true
+  }
   const readGlue = compressor && reader(glueFields, glue.defaults, keys)
   const readTape = deck && (aux
     ? reader(headKeys.map(name => tapeKey(id, name)), tape.defaults)
@@ -252,6 +291,7 @@ export function insertPath(
     alignment?.move(ctx.audioWorklet ? wait ?? 0 : 0)
     tone?.update(s)
     if (eq && readEQ && needsEQ) {
+      bypassed = (s[keys.audioEqBypass] ?? 0) >= .5
       deferred = first || eq.processing || eq.observed || needsEQ(s) ? undefined : s
       if (!deferred) eq.update(readEQ(s))
     }
@@ -345,13 +385,15 @@ export function insertPath(
     for (const { unit } of colors) unit.close()
     door?.close()
     alignment?.close()
-    eq?.disconnect()
+    for (const slot of slots) slot?.disconnect()
     tone?.close()
     entry?.disconnect()
     output.disconnect()
   }
   return {
-    order, tap, update, align, close, processing, eq, deck, compressor, sampler, reverb, hole, vent, warmth, gate: door, colors,
+    get order() { return order },
+    get eq() { return eq },
+    moveEQ, tap, update, align, close, processing, deck, compressor, sampler, reverb, hole, vent, warmth, gate: door, colors,
     level: output.gain,
   }
 }
