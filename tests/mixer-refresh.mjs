@@ -279,8 +279,9 @@ async function checkRackOwnership(app) {
     const bank = name => {
       const scope = { name, sampleRate: 48000, monitor() {}, open: () => ({ read() {}, close() {} }) }
       const tape = { name }
+      const glue = { state: 'active', input: .4, reduction: name === 'A' ? 3 : 7, match: 0 }
       return {
-        insert: () => ({ scope, tape }), readVoice() {}, meterLevels: () => [0, 0],
+        insert: () => ({ scope, tape, glue }), readVoice() {}, meterLevels: () => [0, 0],
         readStep: () => -1, readTick() {},
       }
     }
@@ -329,6 +330,17 @@ async function checkRackOwnership(app) {
       const tape = face('tape-studio').querySelector('tape-meters')
       const observed = () => [plot.scope?.name, tape.reader('Tape')?.name]
       const firstBank = observed()
+      // Opening A/B can carry a visit to a new physical slot. The rack
+      // stays mounted with identical dials. Only the meter should redraw.
+      const gauge = face('master-compressor').querySelector('glue-gauge')
+      const measure = async deck => {
+        view.deck = deck
+        await view.updateComplete
+        gauge.requestUpdate()
+        await gauge.updateComplete
+        return gauge.shadowRoot.querySelector('[role=meter]').getAttribute('aria-valuenow')
+      }
+      const reductions = [await measure(b), await measure(a), await measure(b), gauge.isConnected]
       const point = plot.shadowRoot.querySelectorAll('button')[2]
       const nudge = repeat => point.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', repeat }))
       nudge(false)
@@ -368,12 +380,13 @@ async function checkRackOwnership(app) {
       const solo = reasons()
       await frame({}, { audioTapeBSolo: 1 })
       return { copy: copy.audioFxSynthEqSideCGain, undo: undo.audioFxSynthEqSideCGain, canRedo, canUndo,
-        step, retired, masked, restore, empty, muted, solo, firstBank, secondBank: observed(), reopened: reasons() }
+        step, retired, masked, restore, empty, muted, solo, reductions, firstBank, secondBank: observed(), reopened: reasons() }
     } finally {
       view.remove()
     }
   })
   assert.deepEqual([result.copy, result.undo, result.canRedo, result.canUndo, result.retired], [4, -2, true, true, true])
+  assert.deepEqual(result.reductions, ['7.0', '3.0', '7.0', true])
   assert.deepEqual(result.firstBank, ['B', 'B'])
   assert.deepEqual(result.secondBank, ['A', 'A'])
   assert.equal(result.step.audioMixSynthMid, 5)

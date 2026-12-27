@@ -4,7 +4,6 @@ import { detectorLanes, firstSceneLane, isPictureLane, sensorLabel } from '../si
 import type { Sidechain } from '../sim/sidechain'
 import type { Settings } from '../sim/settings'
 import { RackConnection } from './rack-audio'
-import type { FallsAudio } from '../sim/sound'
 import { SettingsPanel, emit } from './fields'
 import { foundation } from './foundation'
 import {deviceKeys, localPatch, trackName, type TrackId} from '../sim/insert-design'
@@ -32,17 +31,20 @@ const marks = [0, 1, 2, 4, 8, 12, 20, 36].map((db) => {
 // A compressed scale keeps the first two decibels legible alongside the
 // large reductions of a ducking test. Update only this small meter.
 class GlueGauge extends LitElement {
-  static override properties = { audio: { attribute: false }, track:{}, enabled: { type: Boolean } }
-  declare audio?: Pick<FallsAudio, 'glue' | 'insert'>
+  static override properties = { running: { type: Boolean }, track: {}, enabled: { type: Boolean } }
+  declare running: boolean
+  // A carried visit can change physical decks without any dial changing.
+  private readonly port = new RackConnection(this)
   declare enabled: boolean
   declare track: TrackId
   static override styles = [...foundation, meterStyles]
   constructor(){
     super()
-    new VisibleMeter(this,50,()=>this.enabled && !!this.audio)
+    new VisibleMeter(this, 50, () => this.enabled && this.running)
   }
   protected override render() {
-    const meter = !this.enabled? undefined : this.track === 'Master' ? this.audio?.glue : this.audio?.insert(this.track)?.glue
+    const audio = this.enabled && this.running ? this.port.current : undefined
+    const meter = this.track === 'Master' ? audio?.glue : audio?.insert(this.track)?.glue
     const gr = meter?.reduction ?? 0
     const db = gr.toFixed(1)
     const input = meter?.input ? Math.round(20 * Math.log10(meter.input)) : '−∞'
@@ -80,7 +82,6 @@ export class MasterCompressor extends SettingsPanel {
   protected override get writtenDials() { return this.base ?? super.writtenDials }
   declare track:TrackId
   declare running?:boolean
-  private readonly port = new RackConnection(this)
   private chain?:Sidechain
   private presets=programs('Master')
   private refresh=()=>this.requestUpdate()
@@ -142,7 +143,7 @@ export class MasterCompressor extends SettingsPanel {
             ${this.dial(k.audioGlueRange,'Limit')}
           </div>
           <div class="meter">
-            <glue-gauge .track=${this.track} .audio=${this.running===false?undefined:this.port.current} .enabled=${active}></glue-gauge>
+            <glue-gauge .track=${this.track} .running=${this.running !== false} .enabled=${active}></glue-gauge>
             <div class="legend">${this.describe(source)}
               <button class="open-input" aria-description="Open ${app} without changing the Glue key."
                 @click=${() => emit(this, 'open-input', field)}>Open ${app} ↗</button>
