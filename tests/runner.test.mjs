@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { resolve } from 'node:path'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -9,7 +10,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
-import { cpuLanes } from './cores.mjs'
+import { cpuLanes, testCpus } from './cores.mjs'
 import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
@@ -161,7 +162,7 @@ test('the CPU suite budget respects the assigned cores and its own override', ()
 // Keep the CLI fixtures separate from the parent test process.
 function fixtureEnv(cwd) {
   const env = { ...process.env, XDG_CONFIG_HOME: resolve(cwd, 'config'), CASCADE_TEST_WORKERS: '1' }
-  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN', 'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
+  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_BROWSER_CPUS', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN', 'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
     delete env[key]
   return env
 }
@@ -176,24 +177,68 @@ async function temporaryRunner(t) {
 
 const runner = fileURLToPath(new URL('./parallel.mjs', import.meta.url))
 
+test('one browser may use up to sixteen assigned CPUs independently of the Node pool', () => {
+  for (const bad of ['', '0', '17', '-1', 'all', '2.5', '04', ' 8', '16x']) {
+    assert.throws(() => testCpus(bad), /CASCADE_BROWSER_CPUS/)
+  }
+  for (let requested = 1; requested <= 16; requested++) {
+    for (const available of [1, 3, 8, 12, 16, 32]) {
+      assert.equal(testCpus(String(requested), available), Math.min(requested, available))
+    }
+  }
+  assert.equal(testCpus(undefined, 32), cpuLanes(undefined, 32))
+  assert.equal(testCpus(undefined, 1), 1)
+  assert.equal(cpuLanes('8', 32), 8)
+})
+
+const measureBudget = `
+  const { availableParallelism } = require('node:os')
+  const { execFileSync } = require('node:child_process')
+  const inner = execFileSync(process.execPath, ['-p', "require('node:os').availableParallelism()"])
+  console.log(JSON.stringify([availableParallelism(), Number(inner), process.env.CASCADE_TEST_WORKERS, process.env.GOMAXPROCS]))
+`
+
+test('the browser CPU override respects background limits and leaves standalone checks alone', async t => {
+  const env = { ...fixtureEnv(await temporaryRunner(t)), CASCADE_BROWSER_CPUS: '16' }
+  const launch = (args, settings = env) => spawnSync(process.execPath,
+    ['--import', './tests/background.mjs', '-e', measureBudget, '--', 'build.mjs', ...args],
+    { encoding: 'utf8', env: settings })
+  const before = availableParallelism()
+  for (const [args, maximum] of [
+    [[], 1],
+    [['--test'], 16],
+    [['--test', '--background'], Math.min(16, Math.ceil(before / 2))],
+    [['--test', '--background', '--two-cores'], 2],
+  ]) {
+    const result = launch(args)
+    assert.equal(result.status, 0, result.stderr)
+    const [own, inherited, workers] = JSON.parse(result.stdout.trim().split('\n').at(-1))
+    if (process.platform === 'linux' && !result.stderr.includes('Could not limit CPU affinity')) {
+      assert.equal(own, Math.min(maximum, before))
+    }
+    assert.equal(own, inherited)
+    assert.equal(workers, '1')
+    assert.equal(availableParallelism(), before)
+  }
+  for (const [name, value] of [['CASCADE_BROWSER_CPUS', '17'], ['CASCADE_TEST_WORKERS', '9']]) {
+    const result = launch(['--test'], { ...env, [name]: value })
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, new RegExp(name))
+  }
+})
+
 test('the browser budget applies to child processes without changing the parent', async t => {
-  const child = `
-    const { availableParallelism } = require('node:os')
-    const { execFileSync } = require('node:child_process')
-    const inner = execFileSync(process.execPath, ['-p', "require('node:os').availableParallelism()"])
-    console.log(JSON.stringify([availableParallelism(), Number(inner), process.env.GOMAXPROCS]))
-  `
   const { GOMAXPROCS, ...env } = fixtureEnv(await temporaryRunner(t))
   const before = cpuLanes('8')
   // Import each standalone check in its own process. Importing the module
   // must constrain the browser it will launch without opening one here.
   for (const name of ['background', 'side-by-side', 'achievements-device', 'explorer', 'setting-jumps']) {
     const entry = './tests/' + name + '.mjs'
-    const result = spawnSync(process.execPath, ['--import', entry, '-e', child], {
+    const result = spawnSync(process.execPath, ['--import', entry, '-e', measureBudget], {
       encoding: 'utf8', env,
     })
     assert.equal(result.status, 0, result.stderr)
-    const [own, inherited, bundler] = JSON.parse(result.stdout)
+    const [own, inherited, , bundler] = JSON.parse(result.stdout)
     if (process.platform === 'linux' && !result.stderr.includes('Could not limit CPU affinity')) assert.equal(own, 1)
     assert.equal(own, inherited)
     assert.equal(bundler, '1')

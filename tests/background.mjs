@@ -1,12 +1,15 @@
 import { availableParallelism, constants, getPriority, setPriority } from 'node:os'
 import { limitTestCores } from './cores.mjs'
 
-// All test browsers share a CPU budget. Only --background also changes
-// scheduling priority. Development and production builds skip this module.
+// Only the browser test runner accepts a separate affinity budget. Picture
+// exports and standalone checks still use the standard worker cap.
+const browserCpus = process.argv.includes('--test') ? process.env.CASCADE_BROWSER_CPUS : undefined
 if (process.argv.includes('--background')) {
   setPriority(0, Math.max(getPriority(), constants.priority.PRIORITY_BELOW_NORMAL))
-  limitTestCores(process.argv.includes('--two-cores') ? 2 : Math.ceil(availableParallelism() / 2))
+  const maximum = process.argv.includes('--two-cores') ? 2 : Math.ceil(availableParallelism() / 2)
+  limitTestCores(maximum, browserCpus)
   console.log('Background test budget', availableParallelism(), 'available logical CPUs')
 } else {
-  limitTestCores()
+  limitTestCores(undefined, browserCpus)
+  if (browserCpus !== undefined) console.log('Browser test budget', availableParallelism(), 'available logical CPUs')
 }
