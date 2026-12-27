@@ -138,7 +138,7 @@ export async function checkColorConsole(page) {
     console.inspectGrade = (preview) => (window.inspecting = preview)
     console.addEventListener('tune', ({ detail }) => {
       window.changes = Object.keys(detail)
-      console.base = console.settings = applyPatch(console.settings, detail)
+      console.base = console.settings = applyPatch(console.base, detail)
     })
     console.addEventListener('edit-zones', ({ detail }) => console.reveal(detail))
     console.addEventListener('pick-color', ({ detail }) => (window.pickFor = detail))
@@ -445,10 +445,129 @@ export async function checkColorConsole(page) {
     await checkWidth(theme, 1440)
   }
   await checkColorUpdates(desk)
+  await checkColorOwnership(page, desk)
   await checkMaterialPreparation(page)
   await win.evaluate((el) => el.remove())
   await page.setViewportSize({ width: 1200, height: 800 })
   console.log('Color console, scopes, EQ, palettes, tints, zone sends, previews and compact layouts passed')
+}
+
+async function checkColorOwnership(page, desk) {
+  const load = (section, saved, live = {}) => desk.evaluate(async (editor, { section, saved, live }) => {
+    editor.editVisit = {}
+    editor.page = section
+    editor.base = { ...window.model.defaults, ...saved }
+    editor.settings = { ...editor.base, ...live }
+    await editor.updateComplete
+    await new Promise(requestAnimationFrame)
+  }, { section, saved, live })
+  const reload = () => desk.evaluate(async editor => {
+    editor.editVisit = {}
+    editor.base = { ...editor.base }
+    editor.settings = { ...editor.settings }
+    await editor.updateComplete
+    await new Promise(requestAnimationFrame)
+  })
+  const press = async control => {
+    await control.scrollIntoViewIfNeeded()
+    const rect = await control.boundingBox()
+    const x = Math.round(rect.x + rect.width / 2), y = Math.round(rect.y + rect.height / 2)
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    return { x, y }
+  }
+  await desk.evaluate(editor => {
+    editor.sceneKey = 'A:1'
+    editor.band = 5
+    editor.neutral = false
+    editor.axis = 'Saturation'
+    editor.stop = 3
+    editor.heldChannels = new Set()
+    editor.addEventListener('hold-setting', ({ detail: { key, hold } }) => {
+      if (hold.value === undefined) editor.heldChannels.delete(key)
+      else editor.heldChannels.add(key)
+    })
+  })
+  const held = () => desk.evaluate(editor => [...editor.heldChannels].sort())
+  const values = (...keys) => desk.evaluate((editor, keys) => keys.map(key => editor.base[key]), keys)
+  const undo = desk.getByRole('button', { name: 'Undo', exact: true })
+  const routes = { eq5Center: 3, eq5Saturation: 5, palette3Position: 9, toneMix: 2, toneGrey: 3 }
+
+  // A pointer may take two axes at different times. A horizontal drag must
+  // leave the other axis alone, even when its saved value is between steps.
+  await load('Color EQ', { routes, eq5Center: 130, eq5Saturation: -12.34 }, { eq5Center: 200, eq5Saturation: 34 })
+  const node = desk.locator('color-plot .node[data-band="5"]')
+  const band = await press(node)
+  await page.mouse.move(band.x + 16, band.y)
+  assert.deepEqual(await held(), ['eq5Center'])
+  const [center, saturation] = await values('eq5Center', 'eq5Saturation')
+  assert.ok(center > 130 && center < 160)
+  assert.equal(saturation, -12.34)
+  await page.mouse.move(band.x + 16, band.y - 7)
+  assert.deepEqual(await held(), ['eq5Center', 'eq5Saturation'])
+  await page.mouse.up()
+  assert.deepEqual(await held(), [])
+  await desk.evaluate(editor => { editor.base = { ...editor.base } })
+  await undo.click()
+  assert.deepEqual(await values('eq5Center', 'eq5Saturation'), [130, -12.34])
+
+  await load('Palette', { routes, palette3Position: 20, paletteAmount: 70 }, { palette3Position: 65 })
+  const stop = desk.locator('[data-stop="3"]')
+  const handle = await press(stop)
+  await page.mouse.move(handle.x + 10, handle.y)
+  const [position] = await values('palette3Position')
+  assert.ok(position > 20 && position < 25)
+  assert.deepEqual(await held(), ['palette3Position'])
+  await stop.dispatchEvent('lostpointercapture', { pointerId: 999 })
+  assert.deepEqual(await held(), ['palette3Position'])
+  assert.ok(await undo.isEnabled())
+  await reload()
+  assert.deepEqual(await held(), [])
+  assert.ok(await undo.isDisabled())
+  await page.mouse.move(handle.x + 30, handle.y)
+  await page.mouse.up()
+  assert.deepEqual(await values('palette3Position', 'routes'), [position, routes])
+
+  await load('Tone', { routes, toneMix: 0, toneGrey: 25 }, { toneGrey: 40 })
+  const knot = desk.getByRole('slider', { name: 'Curve point · Middle gray' })
+  await knot.focus()
+  await page.keyboard.down('ArrowUp')
+  assert.deepEqual(await values('toneGrey', 'toneMix'), [25.1, 0])
+  assert.deepEqual(await held(), ['toneGrey'])
+  await reload()
+  await page.keyboard.down('ArrowUp')
+  await page.keyboard.up('ArrowUp')
+  assert.deepEqual(await values('toneGrey', 'toneMix', 'routes'), [25.1, 0, routes])
+  assert.deepEqual(await held(), [])
+  assert.ok(await undo.isDisabled())
+
+  // Changing stop reuses the same plane. Neither a native tail event nor
+  // a repeated key from its old binding may paint the newly selected stop.
+  await load('Palette', { paletteAmount: 70 })
+  const strip = desk.locator('color-plane .hues')
+  await press(strip)
+  assert.deepEqual(await held(), ['palette3Hue', 'palette3Lightness', 'palette3Saturation'])
+  const before = await values('palette2Hue', 'palette2Lightness', 'palette2Saturation')
+  await desk.evaluate(async editor => {
+    editor.stop = 2
+    await editor.updateComplete
+    await new Promise(requestAnimationFrame)
+  })
+  assert.deepEqual(await held(), [])
+  await strip.evaluate(input => {
+    input.value = '129'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await page.mouse.up()
+  assert.deepEqual(await values('palette2Hue', 'palette2Lightness', 'palette2Saturation'), before)
+
+  const meter = desk.locator('color-measurements')
+  await meter.scrollIntoViewIfNeeded()
+  await meter.getByRole('button', { name: 'Hold image readings' }).click()
+  await desk.evaluate(editor => { editor.reader = undefined })
+  await reload()
+  assert.equal(await meter.getByRole('button').getAttribute('aria-pressed'), 'false')
+  assert.ok(await meter.evaluate(element => !element.reading && !element.feed.reading))
 }
 
 // Exercise the actual Copy PNG path without touching a desktop clipboard.

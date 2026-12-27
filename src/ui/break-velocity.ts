@@ -11,6 +11,7 @@ type Levels = Partial<Record<DrumVelocity, number>>
 type Change = { before: Levels; after: Levels }
 type Stroke = Change & {
   id: number
+  superseded: Set<DrumVelocity>
   input: HTMLInputElement
   bank: DOMRect
   offset: number
@@ -37,44 +38,79 @@ class BreakVelocity extends SettingsPanel {
   declare private selected: number
   private stroke?: Stroke
   private undo?: Change
+  private navigation?: string
 
   constructor() {
     super()
     this.selected = 0
   }
 
+  protected override get sliderVisit() { return this.scene ?? this.editVisit }
   private get authored() { return this.base ?? this.settings }
   private readonly cancel = () => this.finish(true)
 
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('scene')) delete this.undo
+    if (changed.has('scene')) {
+      delete this.navigation
+      delete this.undo
+      this.discard()
+    } else if (changed.has('base') || (!this.base && changed.has('settings'))) {
+      // Only the authored values can supersede a stroke. An oscillator
+      // moving the live marker leaves both the stroke and Undo intact.
+      if (this.stroke) this.reconcile(this.stroke)
+      if (this.undo && !this.stroke && !this.reconcile(this.undo)) delete this.undo
+    }
   }
+
+  private supersede(change: Change, key: DrumVelocity) {
+    if (this.stroke && change === this.stroke) {
+      this.stroke.superseded.add(key)
+      this.hands.end(key)
+    }
+    delete change.before[key]
+    delete change.after[key]
+  }
+
+  private reconcile(change: Change) {
+    for (const key of keys)
+      if (change.after[key] !== undefined && change.after[key] !== this.authored[key]) this.supersede(change, key)
+    return Object.keys(change.after).length > 0
+  }
+
   private readonly discard = () => {
-    window.removeEventListener('blur', this.cancel)
+    const stroke = this.stroke
+    if (!stroke) return
     delete this.stroke
+    window.removeEventListener('blur', this.cancel)
+    for (const key of keys) if (stroke.before[key] !== undefined) this.hands.end(key)
+    if (stroke.input.hasPointerCapture(stroke.id)) stroke.input.releasePointerCapture(stroke.id)
   }
 
   private commit(patch: Levels) {
     const before: Levels = {}, after: Levels = {}
     for (const key of keys) {
       const value = patch[key]
-      if (value === undefined || value === this.authored[key]) continue
+      if (value === undefined || !Number.isFinite(value) || value === this.authored[key]) continue
+      if (this.stroke?.after[key] !== undefined) this.supersede(this.stroke, key)
       this.hands.move(key, value)
       before[key] = this.authored[key]
       after[key] = value
     }
     if (!Object.keys(after).length) return
-    this.undo = { before, after }
+    // The local undo can later lose a superseded beat. Keep the patch
+    // already sent to the scene independent of that bookkeeping.
+    this.undo = { before, after: { ...after } }
     this.tune(after)
   }
 
   private down(event: PointerEvent, index: number) {
-    if (!event.isPrimary || event.button !== 0 || this.stroke) return
     event.preventDefault()
+    if (!event.isPrimary || event.button !== 0 || event.ctrlKey || this.stroke) return
     const input = event.currentTarget as HTMLInputElement
     const bank = this.renderRoot.querySelector('.bank')?.getBoundingClientRect()
     const key = keys[index]
-    if (!key || !bank?.width) return
+    if (!key || !bank || bank.width <= 0 || bank.height <= 16 ||
+      ![bank.left, bank.bottom, bank.width, bank.height, event.clientX, event.clientY].every(Number.isFinite)) return
     input.focus({ preventScroll: true })
     input.setPointerCapture(event.pointerId)
     const value = this.authored[key]
@@ -83,15 +119,22 @@ class BreakVelocity extends SettingsPanel {
     // the empty track instead sets the level immediately.
     const grab = Math.abs(cap - event.clientY) <= 8
     const offset = grab ? event.clientY - cap : 0
-    this.stroke = { id: event.pointerId, input, bank, index, value, offset, before: {}, after: {} }
+    const stroke: Stroke = { id: event.pointerId, input, bank, index, value, offset, before: {}, after: {}, superseded: new Set() }
+    this.stroke = stroke
     window.addEventListener('blur', this.cancel)
-    this.gestures.watch(event, this.discard)
+    this.gestures.watch(event, () => { if (this.stroke === stroke) this.discard() })
+    this.requestUpdate()
     if (!grab) this.move(event)
   }
 
-  private move(event: PointerEvent) {
+  private owned(event: PointerEvent) {
     const stroke = this.stroke
-    if (!stroke || stroke.id !== event.pointerId) return
+    return stroke && stroke.input === event.currentTarget && stroke.id === event.pointerId ? stroke : undefined
+  }
+
+  private move(event: PointerEvent) {
+    const stroke = this.owned(event)
+    if (!stroke || !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) return
     const { bank, index, value, before, after } = stroke
     const x = Math.floor((event.clientX - bank.left) * keys.length / bank.width)
     const end = Math.max(0, Math.min(keys.length - 1, x))
@@ -101,11 +144,12 @@ class BreakVelocity extends SettingsPanel {
     const delta: Levels = {}
     for (let i = 1; i <= count; i++) {
       const key = keys[index + Math.sign(end - index) * i]
-      if (!key) continue
+      if (!key || stroke.superseded.has(key)) continue
       const next = bounded(value + (level - value) * i / count)
       if (next === (after[key] ?? this.authored[key])) continue
-      const start = before[key] ??= this.authored[key]
-      this.hands.begin(event, key, start)
+      const start = before[key] ?? this.authored[key]
+      if (!this.hands.begin(event, key, start)) continue
+      before[key] = start
       this.hands.move(key, next)
       after[key] = delta[key] = next
     }
@@ -117,11 +161,13 @@ class BreakVelocity extends SettingsPanel {
 
   private finish(cancel: boolean) {
     if (!this.stroke) return
-    const { id, input, index, before, after } = this.stroke
-    delete this.stroke
-    window.removeEventListener('blur', this.cancel)
-    for (const key of keys) if (before[key] !== undefined) this.hands.end(key)
-    if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
+    const { index, before, after } = this.stroke
+    this.reconcile(this.stroke)
+    this.discard()
+    for (const key of keys) if (before[key] === after[key]) {
+      delete before[key]
+      delete after[key]
+    }
     if (Object.keys(after).length) {
       if (cancel) this.tune(before)
       else this.undo = { before, after }
@@ -139,19 +185,27 @@ class BreakVelocity extends SettingsPanel {
       event.preventDefault()
       event.stopPropagation()
       this.finish(true)
+    } else if (this.stroke) {
+      if (/^(Arrow|Page|Home$|End$)/.test(event.key)) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault()
       event.stopPropagation()
+      if (event.repeat && event.key !== this.navigation) return
+      this.navigation = event.key
       this.focusBeat((index + (event.key === 'ArrowLeft' ? -1 : 1) + keys.length) % keys.length)
     } else if (['ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) {
       const key = keys[index]!
-      this.hands.begin(event, key, this.authored[key])
+      if (!this.hands.begin(event, key, this.authored[key])) event.preventDefault()
       event.stopPropagation()
     }
   }
 
   override disconnectedCallback() {
     this.discard()
+    delete this.navigation
     delete this.undo
     super.disconnectedCallback()
   }
@@ -169,6 +223,7 @@ class BreakVelocity extends SettingsPanel {
         aria-label=${label} data-tip=${tip} aria-description=${`${drumDials.advice[key]} ${tip}`}
         @focus=${() => { this.selected = index }}
         @keydown=${(e: KeyboardEvent) => this.keys(e, index)}
+        @keyup=${(e: KeyboardEvent) => { if (this.navigation === e.key) delete this.navigation }}
         @input=${(e: Event) => {
           const input = e.currentTarget as HTMLInputElement
           // Chrome also moves a native range to wherever a finger lands.
@@ -177,10 +232,10 @@ class BreakVelocity extends SettingsPanel {
         }}
         @pointerdown=${(e: PointerEvent) => this.down(e, index)}
         @pointermove=${this.move}
-        @pointerup=${(e: PointerEvent) => { if (this.stroke?.id === e.pointerId) this.finish(false) }}
-        @pointercancel=${(e: PointerEvent) => { if (this.stroke?.id === e.pointerId) this.finish(true) }}
-        @lostpointercapture=${(e: PointerEvent) => { if (this.stroke?.id === e.pointerId) this.finish(false) }}
-        @dblclick=${() => this.commit({ [key]: flat[key] })}/>
+        @pointerup=${(e: PointerEvent) => { if (this.owned(e)) this.finish(false) }}
+        @pointercancel=${(e: PointerEvent) => { if (this.owned(e)) this.finish(true) }}
+        @lostpointercapture=${(e: PointerEvent) => { if (this.owned(e)) this.finish(false) }}
+        @dblclick=${(e: MouseEvent) => { if (!this.stroke && !e.ctrlKey) this.commit({ [key]: flat[key] }) }}/>
     </div>`
   }
 
@@ -216,8 +271,10 @@ class BreakVelocity extends SettingsPanel {
         <div class="actions">
           <button type="button" aria-label="Undo velocity change" data-tip="Restore the last velocity stroke or reset."
             ?disabled=${!undoable} @click=${() => {
-              if (this.undo && undoable) this.tune(this.undo.before)
+              if (!this.undo || this.stroke) return
+              if (this.reconcile(this.undo)) this.tune(this.undo.before)
               delete this.undo
+              this.requestUpdate()
             }}>Undo</button>
           <button type="button" data-tip="Reset all eight kit velocities to 100%. Keep trims and mappings."
             ?disabled=${keys.every(k => s[k] === flat[k])} @click=${() => this.commit(flat)}>Reset velocity</button>

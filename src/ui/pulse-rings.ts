@@ -73,6 +73,7 @@ export class PulseRings extends ScenePart {
   declare patterns: readonly Pattern[]
   declare selected: Lane
   declare clock?: () => number
+  private readonly pointers = new Map<Lane, number>()
   private last = -1
   private heads: SVGGElement[] = []
   private readonly meter = new VisibleMeter(this, 24, () => !!this.clock, () => this.refresh())
@@ -97,55 +98,84 @@ export class PulseRings extends ScenePart {
     })
   }
 
+  private saved(part: Pattern) {
+    return this.written?.[part.id - 1] ?? part.rotation
+  }
+
   private turn(part: Pattern, position: number) {
     const rotation = (position + part.steps) % part.steps
+    if (!Number.isFinite(rotation)) return
     this.hands.move(laneKey(part.id, 'Rotation'), rotation)
     emit<Turn>(this, 'turn-ring', { id: part.id, rotation })
   }
+  private release(id: Lane, pointer: number) {
+    if (this.pointers.get(id) !== pointer) return
+    this.pointers.delete(id)
+    this.hands.end(laneKey(id, 'Rotation'))
+  }
+
   private drag(event: PointerEvent, part: Pattern) {
     const group = event.currentTarget as SVGGElement
-    if (event.type === 'pointerdown') {
-      if (!event.isPrimary || event.button !== 0) return
-      group.focus({ preventScroll: true })
-      const key = laneKey(part.id, 'Rotation')
-      this.hands.begin(event, key, part.rotation)
-      this.gestures.capture(event, () => this.hands.end(key))
-    }
-    if (!group.hasPointerCapture(event.pointerId)) return
+    const { pointerId } = event
+    const down = event.type === 'pointerdown'
+    if (down) {
+      if (!event.isPrimary || event.button !== 0 || event.ctrlKey || this.pointers.has(part.id)) return
+    } else if (this.pointers.get(part.id) !== pointerId || !group.hasPointerCapture(pointerId)) return
+    // A folded or resizing plate can have no inverse. Neither it nor the
+    // centre of the plate defines an angle, so leave the phase alone.
     const matrix = group.getScreenCTM()
-    if (!matrix) return
+    if (!matrix || !part.steps) return
+    const determinant = matrix.a * matrix.d - matrix.b * matrix.c
+    if (!determinant || !Number.isFinite(determinant)) return
     const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
-    const angle = Math.atan2(p.x - 100, 100 - p.y)
-    this.turn(part, Math.round((angle * part.steps) / (2 * Math.PI)))
+    const x = p.x - 100, y = 100 - p.y
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x, y) < 1e-6) return
+    if (down) {
+      if (!this.hands.begin(event, laneKey(part.id, 'Rotation'), this.saved(part))) return
+      this.pointers.set(part.id, pointerId)
+      this.gestures.capture(event, () => this.release(part.id, pointerId))
+      group.focus({ preventScroll: true })
+    }
+    this.turn(part, Math.round(Math.atan2(x, y) * part.steps / (2 * Math.PI)))
   }
+
   private key(event: KeyboardEvent, part: Pattern) {
     const { key } = event
-    const start = this.written?.[part.id - 1] ?? part.rotation
+    const start = this.saved(part)
     let rotation = Math.round(start) % part.steps
     if (key === 'ArrowRight' || key === 'ArrowUp') rotation++
     else if (key === 'ArrowLeft' || key === 'ArrowDown') rotation--
     else if (key === 'Home') rotation = 0
     else if (key === 'End') rotation = part.steps - 1
     else return
-    if (!this.hands.begin(event, laneKey(part.id, 'Rotation'), start)) return
     event.preventDefault()
     event.stopPropagation()
+    if (!this.hands.begin(event, laneKey(part.id, 'Rotation'), start)) return
     this.turn(part, rotation)
   }
 
   private lane(part: Pattern) {
     const { id, steps, pulses, rotation } = part
     const radius = radii[id]
+    // The sounding grid sets the range. A routed phase moves the gold
+    // marker without changing the saved starting point of a keyboard edit.
+    const saved = this.saved(part)
+    const phase = Math.round(saved) % steps
+    const value = `Rotation ${phase}` + (saved !== phase ? ` (saved ${saved})` : '')
+      + (rotation !== phase ? `, live ${rotation}` : '')
     const scale = Math.min(1, radius * .39 / steps)
     const hint = `Ring ${id} · ${part.instrument}. Drag to rotate or use the arrow keys. Home resets rotation.`
     return svg`<g role="slider" tabindex="0" aria-label=${`Ring ${id} phase`}
-        aria-valuemin="0" aria-valuemax=${steps - 1} aria-valuenow=${rotation}
-        aria-valuetext=${`Rotation ${rotation}, ${pulses} hits in ${steps} steps`}
+        aria-valuemin="0" aria-valuemax=${steps - 1} aria-valuenow=${phase}
+        aria-valuetext=${`${value}, ${pulses} hits in ${steps} steps`}
         aria-description=${hint} data-tip=${hint}
         ?data-active=${id === this.selected} style=${`color:${ringColors[id - 1]}`}
         @keydown=${(e: KeyboardEvent) => this.key(e, part)}
         @pointerdown=${(e: PointerEvent) => this.drag(e, part)}
         @pointermove=${(e: PointerEvent) => this.drag(e, part)}
+        @pointerup=${(e: PointerEvent) => this.release(id, e.pointerId)}
+        @pointercancel=${(e: PointerEvent) => this.release(id, e.pointerId)}
+        @lostpointercapture=${(e: PointerEvent) => this.release(id, e.pointerId)}
         @focus=${() => emit(this, 'focus-ring', id)}>
       <circle class="lane" cx="100" cy="100" r=${radius + 9.6}/>
       ${guard([steps, pulses, rotation], () => stepsOf(part, radius, scale))}
