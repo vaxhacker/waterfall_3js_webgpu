@@ -60,6 +60,7 @@ export class AudioFader extends LitElement {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if ((['scene', 'master', 'strip', 'returnId', 'mode'] as const).some(name => changed.has(name))) {
+      this.gestures.retire()
       this.hand.end()
     }
   }
@@ -97,7 +98,7 @@ export class AudioFader extends LitElement {
         <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>
         <input type="range" data-setting=${this.key} min=${min} max=${max} step=${step} .value=${String(value)}
           aria-label=${label} aria-valuetext=${pan ? spoken + (live ? ' · Live ' + live : '') : spokenLevel} aria-description=${tip}
-          @input=${input} @dblclick=${reset} @keydown=${key} @blur=${this.hand.end}
+          @input=${input} @dblclick=${reset} @keydown=${key}
           @pointerdown=${press}
           @pointermove=${(e: PointerEvent) => this.hand.turn(e)}
           @lostpointercapture=${this.hand.end} />
@@ -106,7 +107,7 @@ export class AudioFader extends LitElement {
     if (this.horizontal) return html`<input type="range" data-setting=${this.key}
       min=${min} max=${max} step=${step} .value=${String(value)}
       aria-label=${label} aria-valuetext=${spokenLevel} @input=${input} @dblclick=${reset}
-      @pointerdown=${press} @keydown=${key} @blur=${this.hand.end} />
+      @pointerdown=${press} @keydown=${key} />
       <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>`
     return html`
       <div class="track" style=${`--interval:${100 * (this.master ? 25 : 12) / (max - min)}%`}>
@@ -122,7 +123,7 @@ export class AudioFader extends LitElement {
           aria-description=${this.destination === 'stream' ? 'Volume for viewers. Double-click to reset.'
             : this.master ? 'Master volume for playback and recording. Double-click to reset.' : this.returnId ? 'Set the wet return level. Double-click for −9 dB. Home silences the return.'
             : 'Set the direct sound. Double-click for 0 dB. Home turns it off and leaves both sends unchanged.'}
-          @input=${input} @dblclick=${reset} @pointerdown=${press} @keydown=${key} @blur=${this.hand.end} />
+          @input=${input} @dblclick=${reset} @pointerdown=${press} @keydown=${key} />
       </div>
       <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>`
   }

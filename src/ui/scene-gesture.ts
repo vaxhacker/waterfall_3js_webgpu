@@ -2,6 +2,47 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit'
 
 type Host = ReactiveControllerHost & { scene?: object | undefined }
 
+// Folded windows and tab panels stay connected. Follow only the ancestors
+// of an active control, including the slot that actually displays it. An
+// X/Y pad and its pointer capture share this one observer until release.
+const active = new WeakMap<Element, { stops: Set<() => void>; close(): void }>()
+export function retireWhenHidden(target: EventTarget | null, signal: AbortSignal, stop: () => void) {
+  if (signal.aborted || typeof MutationObserver === 'undefined' || typeof Element === 'undefined' || !(target instanceof Element)) return
+  let watch = active.get(target)
+  if (!watch) {
+    const stops = new Set<() => void>()
+    const retire = () => { for (const end of [...stops]) end() }
+    const page = target.ownerDocument
+    const visible = () => { if (page.hidden) retire() }
+    const changes = new MutationObserver(records => {
+      if (records.some(({ target, attributeName }) => {
+        const element = target as Element
+        return attributeName === 'open' ? element.localName === 'details' && !element.hasAttribute('open')
+          : !!attributeName && element.hasAttribute(attributeName)
+      })) retire()
+    })
+    const attributeFilter = ['hidden', 'inert', 'disabled', 'folded', 'open']
+    for (let node: Element | null = target; node;) {
+      changes.observe(node, { attributes: true, attributeFilter })
+      const root = node.getRootNode()
+      node = node.assignedSlot ?? node.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+    }
+    page.addEventListener('visibilitychange', visible)
+    watch = { stops, close() {
+      changes.disconnect()
+      page.removeEventListener('visibilitychange', visible)
+      active.delete(target)
+    } }
+    active.set(target, watch)
+  }
+  const entry = watch
+  entry.stops.add(stop)
+  signal.addEventListener('abort', () => {
+    entry.stops.delete(stop)
+    if (!entry.stops.size) entry.close()
+  }, { once: true })
+}
+
 /** A captured pointer belongs to the loaded scene, even when the editor
  * survives a cut. Finish without rolling its old value into the new scene. */
 export class SceneGesture implements ReactiveController {
@@ -76,9 +117,16 @@ export class SceneGesture implements ReactiveController {
     const retire = () => {
       if (stale) return
       stale = true
+      if (input) shown = input.value
       if (!released) finish()
       if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId)
       if (!input) return clear()
+      // A background tab can miss pointerup altogether. Keep the last
+      // input guard only for this turn in that case.
+      if (!released && input.ownerDocument?.hidden) {
+        released = true
+        setTimeout(clear, 0)
+      }
       const ignore = (e: Event) => {
         e.stopImmediatePropagation()
         input.value = shown
@@ -101,6 +149,7 @@ export class SceneGesture implements ReactiveController {
       end(e)
     }, { signal })
     this.active.set(pointerId, { event, stops, owner: this.host.scene, clear, stop: retire, refresh })
+    retireWhenHidden(target, signal, retire)
   }
 
   /** Lit can reuse the same range for a different parameter in this visit. */

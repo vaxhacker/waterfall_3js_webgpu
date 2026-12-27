@@ -11,6 +11,7 @@ const { outputFiles } = await build({
       export { SceneGesture } from './src/ui/scene-gesture'
       export { ControlScene } from './src/ui/control-scene'
       export { RotaryDrag } from './src/ui/rotary'
+      export { MixerDial } from './src/ui/mixer-dial'
       export const range = () => new HTMLInputElement()
       export const surface = window
     `,
@@ -38,7 +39,7 @@ const { outputFiles } = await build({
   ` },
   write: false, bundle: true, platform: 'node', format: 'esm',
 })
-const { HeldValue, SceneGesture, ControlScene, RotaryDrag, range, surface } =
+const { HeldValue, SceneGesture, ControlScene, RotaryDrag, MixerDial, range, surface } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const host = () => ({ addController() {}, requestUpdate() {}, scene: {} })
 const fire = (type, detail) => surface.dispatchEvent(Object.assign(new Event(type), detail))
@@ -187,6 +188,31 @@ test('a rotary drag accepts a second touch on its own knob and ignores unrelated
   drag.end(point)
   drag.move({ ...point, clientX: 26 })
   assert.equal(input.valueAsNumber, 30)
+})
+
+test('two mixer dials accept separate touches and release the original keys', () => {
+  const panel = Object.assign(new EventTarget(), host())
+  const gestures = new SceneGesture(panel), holds = []
+  let first = 'audioMixDronePan'
+  const a = new MixerDial(panel, gestures, () => first)
+  const b = new MixerDial(panel, gestures, () => 'audioToneDroneHigh')
+  panel.addEventListener('hold-setting', ({ detail }) => holds.push([detail.key, detail.hold.value]))
+  const point = pointerId => ({ type: 'pointerdown', currentTarget: range(), button: 0, pointerId, isPrimary: pointerId === 1,
+    clientX: 0, clientY: 0, preventDefault() {} })
+  const left = point(1), right = point(2)
+  a.press(left, 20, 20)
+  b.press(right, 20, 20)
+  left.currentTarget.dispatchEvent(new Event('blur'))
+  a.turn({ ...left, clientX: 13 })
+  b.turn({ ...right, clientX: 26 })
+  assert.deepEqual([left.currentTarget.valueAsNumber, right.currentTarget.valueAsNumber], [30, 40])
+  fire('pointerup', { pointerId: 2 })
+  assert.deepEqual([a.value, b.value], [20, undefined])
+  first = 'audioMixDroneTapeA'
+  gestures.retire()
+  assert.deepEqual(holds, [['audioMixDronePan', 20], ['audioToneDroneHigh', 20],
+    ['audioToneDroneHigh', undefined], ['audioMixDronePan', undefined]])
+  gestures.hostDisconnected()
 })
 
 test('the shell pairs only its own live samples and hands unchanged controls to the next visit', () => {

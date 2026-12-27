@@ -39,7 +39,10 @@ export class StripTone extends LitElement {
     analogFace(id, this.low, this.mid, this.hz, this.high, this.sampleRate)
 
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('track') || changed.has('scene')) for (const hand of Object.values(this.hands)) hand.end()
+    if (changed.has('track') || changed.has('scene')) {
+      this.gestures.retire()
+      for (const hand of Object.values(this.hands)) hand.end()
+    }
   }
   private dial(name: ToneKnob, live: number) {
     const key = analogKeys(this.track)[name], hand = this.hands[name], value = hand.value ?? this.saved?.[name] ?? live
@@ -63,12 +66,12 @@ export class StripTone extends LitElement {
         aria-valuetext=${display+' '+unit+(reading ? ' · Live '+reading+' '+unit : '')} min=${log?0:min} max=${log?1000:max} step=${step}
         .value=${String(log?Math.round(position*1000):hand.value ?? live)} @input=${input}
         @keydown=${(event: KeyboardEvent) => {
-          hand.key(event, value)
+          if (!hand.key(event, value)) return
           if (event.currentTarget && hand.value !== undefined && value !== live) {
             const range = event.currentTarget as HTMLInputElement
             range.valueAsNumber = log ? Math.round(tonePosition(name, value) * 1000) : value
           }
-        }} @blur=${hand.end}
+        }}
         @pointerdown=${(event:PointerEvent)=>hand.press(event,value,log?tonePosition(name,value)*1000:value)}
         @pointermove=${(event:PointerEvent)=>hand.turn(event)}
         @lostpointercapture=${hand.end} @dblclick=${()=>set(analog.defaults[key])}/>

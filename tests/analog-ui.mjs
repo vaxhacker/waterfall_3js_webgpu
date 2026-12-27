@@ -49,6 +49,27 @@ export async function checkAnalogUI(page) {
     assert.equal(await horizontal.locator('stereo-meter').count(),1)
     assert.equal(await horizontal.getByRole('meter').first().getAttribute('aria-valuenow'),'-60.0')
     assert.equal(await horizontal.locator('audio-fader').count(),4)
+    const interrupted = await horizontal.evaluate(async strip => {
+      const range = mode => strip.shadowRoot.querySelector('audio-fader[mode="' + mode + '"]').shadowRoot.querySelector('input[type=range]')
+      const dry = range('Dry'), live = () => dry.hasAttribute('data-manual-hold')
+      const start = dry.value
+      dry.focus({ preventScroll: true })
+      dry.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, pointerId: 51 }))
+      range('Pan').focus({ preventScroll: true })
+      const afterFocus = live()
+      strip.inert = true
+      try {
+        await Promise.resolve()
+        const afterInert = live()
+        window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 51 }))
+        dry.value = start === '0' ? '-9' : '0'
+        dry.dispatchEvent(new Event('input', { bubbles: true }))
+        return [afterFocus, afterInert, dry.value === start]
+      } finally {
+        strip.inert = false
+      }
+    })
+    assert.deepEqual(interrupted, [true, false, true], 'another finger may take focus, an inert strip must relinquish the fader')
     const picker = dial(strip,'Model')
     await picker.click()
     const options = strip.getByRole('option')
