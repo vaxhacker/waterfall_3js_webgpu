@@ -16,11 +16,12 @@ const MIST_CLIMB = .7769;
 const MIST_PAST = 1.2;
 
 // The sheet's outline at one height, and the share of the fall time the water
-// took to get there.
+// took to get there. The local veil weight occupies padding in the 48-byte row.
 struct MistRow {
   left: vec3f,
   travel: f32,
   middle: vec3f,
+  veil: f32,
   right: vec3f,
 }
 
@@ -244,8 +245,20 @@ fn mistOutline(y: f32, flow: f32) -> MistRow {
     }
   }
   let t = .5 * (a + b);
+  // Only the free sheet follows the local discharge. Slides and intercepted
+  // jets keep their impact source. Rising air uses mistFeed.
+  var supply = flow;
+  if (g.impactAxis.w != 0. && max(g.rockLand[0].z, max(g.rockLand[1].z, g.rockLand[2].z)) == 0.) {
+    supply = sqrt(max(0., arrivalFlow(t) * flowPulse(-t * g.fallPace.z)) / 10.5);
+  }
   return
-    MistRow(mistRelease(0u, -.5, t, flow), t, mistRelease(0u, 0., t, flow), mistRelease(0u, .5, t, flow));
+    MistRow(
+      mistRelease(0u, -.5, t, flow),
+      t,
+      mistRelease(0u, 0., t, flow),
+      smoothstep(.03, .4, supply),
+      mistRelease(0u, .5, t, flow),
+    );
 }
 
 @compute @workgroup_size(1)
@@ -418,16 +431,7 @@ fn mistVeil(p: vec3f) -> f32 {
   let n = textureSampleLevel(mistNoise, mistRepeat, cell, 0.);
   let wisp = smoothstep(.25, .8, .68 * n.r + .32 * n.g + .1 * ramp);
   let lump = mix(1., .45 + 1.1 * n.b, g.realMist.x);
-  return
-    3.
-      * g.realLand.z
-      * mistStrength()
-      * smoothstep(.03, .4, mistField.plume.flow)
-      * sqrt(ramp)
-      * ramp
-      * near
-      * wisp
-      * lump;
+  return 3. * g.realLand.z * mistStrength() * mix(a.veil, b.veil, f) * sqrt(ramp) * ramp * near * wisp * lump;
 }
 
 fn mistFlow(age: f32) -> f32 {

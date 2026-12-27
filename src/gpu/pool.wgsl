@@ -49,6 +49,7 @@ struct Pool {
   @location(8) riseSpeed: f32,
   @location(9) foamVelocity: vec2f,
   @location(10) film: f32,
+  @location(11) shelter: f32,
 }
 
 fn cell(p: vec2i) -> vec4f {
@@ -295,6 +296,7 @@ fn poolVS(@builtin(vertex_index) id: u32) -> Pool {
   var o = waveVertex(id);
   if (atLake()) {
     o.film = lakeDepth(id);
+    o.shelter = lakeShelter(id);
   }
   return o;
 }
@@ -518,6 +520,7 @@ fn waveVertex(id: u32) -> Pool {
       data.y * scale,
       foamVelocity,
       film,
+      0.,
     );
 }
 
@@ -872,6 +875,10 @@ fn poolFS(v: Pool) -> ZonePixel {
   // Seen from low down a pixel is long and narrow. The lace keeps detail that
   // still shows across it.
   let narrow = max(.4 * pixel, sqrt(length(dpdx(p)) * length(dpdy(p))) * g.sampling.x);
+  // Take derivatives before the foam coverage branch and any discard.
+  let raft = vec4f(p.xz, v.foamVelocity);
+  let raftX = dpdx(raft) * g.sampling.x;
+  let raftY = dpdy(raft) * g.sampling.x;
   let dx = dpdx(ground);
   let dy = dpdy(ground);
   let hard = g.checkTone.y > 0.;
@@ -1034,7 +1041,7 @@ fn poolFS(v: Pool) -> ZonePixel {
   }
   var open = vec3f(0.);
   if (atLake()) {
-    open = lakeWaves(p.xz, pixel) * vec3f(vec2f(scale), scale * scale);
+    open = lakeWaves(p.xz, pixel, v.shelter) * vec3f(vec2f(scale), scale * scale);
     // The swell goes on where the grid no longer carries it.
     let swellSlope =
       poolSwell(p.xz).yz * (1. - lakeCalm(p.xz)) * (1. - smoothstep(.1, .5, pixel)) * g.waves.x;
@@ -1500,6 +1507,8 @@ fn poolFS(v: Pool) -> ZonePixel {
           micro,
           v.foamVelocity,
           pixel,
+          raftX,
+          raftY,
           1. - moisture,
           l,
           coverage,
