@@ -30,4 +30,16 @@ b::before {
   background: currentColor;
   box-shadow: 0 0 7px #ffb43eab;
 }
-span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+small {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: #ffda80;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+  padding-inline: .4em;
+}
+@media (forced-colors: active) {
+  output:not(:empty) { border-color: CanvasText; }
+  b::before { background: Highlight; forced-color-adjust: none; }
+}

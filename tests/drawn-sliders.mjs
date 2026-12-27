@@ -39,6 +39,7 @@ export async function checkDrawnSliders(page) {
   const viewport = page.viewportSize()
   await page.setViewportSize({ width: 1200, height: 900 })
   try {
+    await checkManualStatus(page)
     await checkEditorFrames(page)
     await checkRouteGestures(page)
     await checkScriptureKeys(page)
@@ -50,6 +51,37 @@ export async function checkDrawnSliders(page) {
     await page.setViewportSize(viewport)
   }
   console.log('Drawn sliders under a finger, under automation and with Escape passed')
+}
+
+async function checkManualStatus(page) {
+  const states = await page.evaluate(async () => {
+    const lamp = document.createElement('manual-indicator')
+    document.body.append(lamp)
+    try {
+      const read = async () => {
+        await lamp.updateComplete
+        const status = lamp.shadowRoot.querySelector('[role=status]')
+        return [status.querySelector('span')?.textContent ?? '', status.querySelector('small')?.textContent ?? '']
+      }
+      const hold = key => {
+        const controller = new AbortController()
+        lamp.track({ key, hold: { value: 1, moved: false, signal: controller.signal } })
+        return controller
+      }
+      const one = hold('mist'), duplicate = hold('mist'), two = hold('wind')
+      const result = [await read()]
+      duplicate.abort()
+      result.push(await read())
+      one.abort()
+      result.push(await read())
+      two.abort()
+      result.push(await read())
+      return result
+    } finally { lamp.remove() }
+  })
+  assert.deepEqual(states, [
+    ['Mist density, Crosswind', '2'], ['Mist density, Crosswind', '2'], ['Crosswind', ''], ['', ''],
+  ])
 }
 
 async function checkEditorFrames(page) {
