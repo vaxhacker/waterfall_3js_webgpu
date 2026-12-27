@@ -47,7 +47,8 @@ export function arrival(s: Settings, key: Source, sound = '') {
   const known = levels[key], strip = mixerBuses.find(({ sources }) => (sources as readonly Source[]).includes(key))
   if (!known || !strip) return 50
   // Without a name it could be the loudest of them. A strip that is turned up must not add to it.
-  const most = ((sound && known[sound]) || Math.max(...Object.values(known))) + Math.max(0, s[mixKey(strip.id, 'Dry')])
+  const presetLevel = sound ? known[sound] : undefined
+  const most = (presetLevel ?? Math.max(...Object.values(known))) + Math.max(0, s[mixKey(strip.id, 'Dry')])
   const rest = playing(s, key)
   const target = Math.min(loudest, Math.max(quietest, rest - under)) + (lift[key] ?? 0)
   const ideal = 100 * 10 ** ((target - most) / 20)
@@ -55,7 +56,13 @@ export function arrival(s: Settings, key: Source, sound = '') {
   // the others. Round the same target up by at most one fader step.
   const nearest = Math.round(ideal)
   const level = most + 20 * Math.log10(nearest / 100) <= rest - 14 ? Math.ceil(ideal) : nearest
-  return Math.min(top, Math.max(1, level))
+  const start = Math.min(top, Math.max(1, level))
+  // Without a measured preset we cannot predict how the attacks will stack.
+  // Above the usual water (about −17 LUFS), ease only the incoming part
+  // down by up to 3 dB. Keep the full starting level for a named preset.
+  if (presetLevel !== undefined || rest <= -17) return start
+  const reserve = Math.min(3, 2 * (rest + 17))
+  return Math.max(1, Math.round(start * 10 ** (-reserve / 20)))
 }
 
 // A visit can outlive its window and move to either A/B side. An equal

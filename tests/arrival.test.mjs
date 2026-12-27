@@ -123,6 +123,17 @@ test('the level follows what already plays, and the strip that is muted does not
   assert.equal(arrival({ ...defaults, audioSynth: 90 }, 'audioSynth'), arrival(defaults, 'audioSynth'), 'its own old level does not count')
 })
 
+test('only unmeasured arrivals reserve extra headroom over a loud scene', () => {
+  const key = 'audioSynth'
+  const loudest = Object.keys(measured[key]).sort((a, b) => measured[key][b] - measured[key][a])[0]
+  const full = applyPatch(defaults, { audioMixFallsDry: 3, audioMixFieldDry: 3 })
+  const named = arrival(defaults, key, loudest)
+  assert.equal(arrival(defaults, key), named)
+  assert.equal(arrival(full, key, loudest), named)
+  assert.equal(arrival(full, key), Math.round(named * 10 ** (-3 / 20)))
+  assert.equal(arrival(full, key, 'custom'), arrival(full, key))
+})
+
 test('at the edge of a full mix the next fader step keeps the new part audible', () => {
   const full = applyPatch(defaults, { audioRoar: 89, audioSpray: 100, audioMixFallsDry: 3 })
   const key = 'audioPad', name = 'Blue hour', level = arrival(full, key, name)
