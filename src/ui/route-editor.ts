@@ -65,8 +65,8 @@ export abstract class RouteEditor extends SettingsPanel {
   // A deck can keep showing its old scene while the chosen one loads.
   // Sens0R's displayed frame can also lag a synchronous edit by one render.
   private get historyBase() { return this.owner?.settings ?? this.chain?.base?.() ?? this.base }
-  private get visit() { return this.owner?.token ?? this.owner ?? this }
-  private get stale() { return this.editing && this.editing !== this.visit }
+  private get visit(): object { return this.owner?.token ?? this.owner ?? this }
+  private get stale(): boolean { return this.editing !== undefined && this.editing !== this.visit }
   private release = () => this.editor.history.end()
   protected connection = () => this.refresh()
   protected refresh = () => { this.version++ }
