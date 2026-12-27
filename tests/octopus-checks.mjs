@@ -234,6 +234,36 @@ export function octopusChecks(m) {
     assert.equal(m.morphFlashes(still, { ...s, depthA: 60 }), true)
   })
 
+  test('a quiet route cannot round a fractional input into lightning or a restricted score arm', () => {
+    const arm = { key: 'lightning', at: .5, low: 100, high: 0, home: 0, curve: 1 }
+    const to = { ...plain(), mist: 0, lightning: 0, depthA: 0, phaseA: 0, shapeA: 'Square', envelopeA: false }
+    const from = { ...to, mist: 1, routes: { mist: 1 }, octopus: { source: 'mist', targets: [arm] } }
+    assert.equal(m.morphFlashes(from, to), false)
+    const frame = m.morph(from, to, .75, false)
+    assert.equal(frame.mist, .15625)
+    const range = (min, max) => ({ min, max, scale: 1, curve: 1 })
+    const fixed = range(frame.mist, frame.mist)
+    for (const s of [
+      frame,
+      { ...frame, depthA: 100, routeAmounts: { mist: { 1: 0 } } },
+      { ...frame, routes: { mist: 3 }, routeRanges: { mist: { 1: fixed, 2: fixed } },
+        routeAmounts: { mist: { 1: .4, 2: .8 } } },
+    ]) {
+      assert.equal(m.sceneFlashes(s), false)
+      const live = modulate(s, 0)
+      assert.deepEqual([live.mist, live.lightning], [frame.mist, 0])
+    }
+    // At zero depth an absolute range still selects its midpoint.
+    assert.equal(modulate({ ...frame, routeRanges: { mist: { 1: range(0, 5) } } }, 0).mist, 3)
+    assert.equal(modulate({ ...frame, depthA: 100, routeAmounts: { mist: { 1: .01 } } }, 0).mist, 2)
+    const picture = {
+      ...frame, audioBreakKick: 0, routes: { mist: 16 }, chainLanes: { mist: 33 },
+      octopus: { source: 'mist', targets: [{ ...arm, key: 'audioBreakKick' }] },
+    }
+    const live = modulate(picture, 0, 1)
+    assert.deepEqual([live.mist, live.audioBreakKick], [200, 0])
+  })
+
   test('a shared A/B mix keeps both devices and modulation starts at the blended arm value', async () => {
     const a = driven('wind')
     const b = connect({ ...plain(), wind: 2, octopusInput: 80 }, 'mist')
@@ -352,6 +382,38 @@ export function octopusChecks(m) {
         routeAmounts: { audioGrainFigure: { 16: .12 }, audioBreakKick: { 16: -.5 } },
       }, 0)
       assert.deepEqual([live.audioGrainFigure, live.audioBreakKick], [1, 70])
+    }
+  })
+
+  test('a score dial on Octopus only closes a feedback loop when the score feeds it', () => {
+    const base = {
+      ...scores(), audioPitch: 0, macro1: 50,
+      macroMap: bank([{ ...dial, key: 'audioPitch', low: -24, home: 0, high: 24 }]),
+      octopus: { source: 'audioPitch', targets: [{ ...dial, key: 'audioBreakKick', home: 100, high: 0 }] },
+      chainLanes: { audioGrainFigure: 30 },
+      routeAmounts: { audioGrainFigure: { 16: .2 }, audioBreakKick: { 1: -1 } },
+    }
+    // An idle Transpose leaves the kick to its own LFO. A moving
+    // Transpose can close the kick through the arm instead.
+    for (const key of ['audioBreakKick', 'audioPitch', 'macro1']) {
+      for (const routes of [{ [key]: 1, audioGrainFigure: 16 }, { audioGrainFigure: 16, [key]: 1 }]) {
+        const live = modulate({ ...base, routes }, 0)
+        assert.deepEqual([live.audioBreakKick, live.audioGrainFigure], [0, 0], key)
+      }
+    }
+    for (const key of ['audioPitch', 'macro1']) {
+      // A zeroed sidechain on the same dial leaves the LFO in charge.
+      const quiet = modulate({
+        ...base, routes: { [key]: 17, audioGrainFigure: 16 }, chainLanes: { ...base.chainLanes, [key]: 30 },
+        routeAmounts: { ...base.routeAmounts, [key]: { 16: 0 } },
+      }, 0)
+      assert.deepEqual([quiet.audioPitch, quiet.audioBreakKick, quiet.audioGrainFigure], [24, 0, 0], key)
+      // Now the kick itself drives Transpose, directly or via the fader.
+      // That return edge hears the written strike. Mist hears the closed kit.
+      const live = modulate({
+        ...base, routes: { [key]: 16, mist: 16 }, chainLanes: { [key]: 30, mist: 30 },
+      }, 0)
+      assert.deepEqual([live.audioPitch, live.audioBreakKick, live.mist], [24, 0, 0], key)
     }
   })
 

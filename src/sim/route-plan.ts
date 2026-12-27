@@ -19,7 +19,7 @@ const family = (key: Parameter) => key === 'audioTempo' ? grain | drums
   : grainControls.has(key) ? grain : scoreInputs.has(key) ? drums : 0
 export function listensTo(base: Settings, key: Parameter) {
   const lane = base.chainLanes[key]
-  if (!lane || !(base.routes[key]! & 16) || !scoreSource(lane)) return 0
+  if (!lane || !(base.routes[key]! & 16) || base.routeAmounts[key]?.[16] === 0 || !scoreSource(lane)) return 0
   return grainSource(lane) ? grain : drums
 }
 const crossing = (from: number, into: number) => into && !(from & into) ? from : 0
@@ -144,10 +144,11 @@ export function routesFor(base: Settings, keys: readonly Parameter[]) {
     } else if (arms && key === source) arms.input.push(key)
     else direct.push(key)
   }
-  if (upstream && arms) {
-    // A score can reach the other one directly and come back through
-    // an arm. Only its return path must read the written score. The
-    // input and the one macro driving it can listen to different lanes.
+  // An idle or LFO-driven score dial cannot close a loop just by
+  // belonging to the other score. A score must feed the dial itself.
+  if (upstream && arms && feedsInput) {
+    // Only the return path must read the written score. The input
+    // and the one macro driving it can listen to different lanes.
     const back = arms.figure.reduce((mask, t) => mask | family(t.key), 0) & upstream
     const reverse = (back & grain ? drums : 0) | (back & drums ? grain : 0)
     const returns = (key: Parameter) => !!(listensTo(base, key) & reverse)

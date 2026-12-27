@@ -156,11 +156,13 @@ export function rangePosition(range: RouteRange, signal: number, mic: boolean, r
 
 // Absolute mappings share the destination proportionally. Keep the
 // original value for any unused weight, then add relative modulation.
-function combined(key: Parameter, source: number, mapped: number, weight: number, delta: number) {
+function combined(key: Parameter, source: number, mapped: number, weight: number, delta: number, rangeMoves: boolean) {
   const [, min, max, step] = controls[key]
-  const origin = weight > 1 ? mapped / weight : source * (1 - weight) + mapped
+  // A morph can be between slider steps. Rounding a neutral route would
+  // move an arm even at zero depth or before a blocked picture detector.
+  const origin = !rangeMoves ? source : weight > 1 ? mapped / weight : source * (1 - weight) + mapped
   const x = logarithmicDial(key) ? origin * (max / min) ** delta : origin + (max - min) * delta
-  return Math.max(min, Math.min(max, step === 1 ? Math.round(x) : x))
+  return Math.max(min, Math.min(max, step === 1 && x !== source ? Math.round(x) : x))
 }
 
 function apply(
@@ -182,7 +184,8 @@ function apply(
     const source = linked?.has(key) ? out[key] : base[key]
     let delta = 0,
       mapped = 0,
-      weight = 0
+      weight = 0,
+      rangeMoves = false
     for (let i = 0; i <= channels.length; i++) {
       const bit = 1 << i
       if (!(mask & bit)) continue
@@ -192,7 +195,7 @@ function apply(
         if (!pictureTarget(key)) continue
         // The detector is the last bit. Keep the unhindered LFO and macro
         // result for arms that cannot listen to a picture, even at a clip.
-        if (key === base.octopus.source) beforePicture = combined(key, source, mapped, weight, delta)
+        if (key === base.octopus.source) beforePicture = combined(key, source, mapped, weight, delta, rangeMoves)
       }
       const signal = mic ? signalFor(base, key, input, t, score, tick) : signals[i]!
       const range = ranges?.[bit]
@@ -206,10 +209,12 @@ function apply(
       const target = logarithmicDial(key)
         ? range.min * (range.max / range.min) ** u
         : range.min + (range.max - range.min) * u
+      // Even several ranges parked on the input must preserve it exactly.
+      rangeMoves ||= amount !== 0 && target !== source
       mapped += target * Math.abs(amount)
       weight += Math.abs(amount)
     }
-    out[key] = combined(key, source, mapped, weight, delta)
+    out[key] = combined(key, source, mapped, weight, delta, rangeMoves)
   }
   return beforePicture
 }
