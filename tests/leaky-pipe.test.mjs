@@ -39,8 +39,10 @@ test('the silent valve and its whole strip come after the released settings', ()
     assert.deepEqual(keys.slice(start, start + added.length), added)
     const tape = keys.indexOf('audioNightBank')
     assert.ok(tape >= start + added.length)
-    assert.deepEqual(keys.slice(tape, tape + 2), ['audioNightBank', 'audioBreakKit'])
-    assert.deepEqual(new Set(keys.slice(tape + 2, tape + 2 + effects.length)), extra)
+    const instruments = ['audioNightBank', 'audioBreakKit', 'audioSynthWave']
+    const inserts = tape + instruments.length
+    assert.deepEqual(keys.slice(tape, inserts), instruments)
+    assert.deepEqual(new Set(keys.slice(inserts, inserts + effects.length)), extra)
     for (const key of [...added, ...effects]) {
       assert.ok(Object.hasOwn(defaults, key), key)
       assert.equal(laterDefaults[key], defaults[key], key)
