@@ -120,6 +120,10 @@ test('Skybox search has one owner per control and preserves existing World keywo
 test('Search focuses live prerequisites without activating the effect or replacing the manual sky', () => {
   const initial = Object.freeze({ ...m.defaults, sky: 'Moonlight' })
   assert.equal(m.skyboxEntry('gravity', initial), undefined)
+  for (const sunCPower of [0, 1]) {
+    const lit = { ...initial, sunlight: 1, sunCPower }
+    assert.equal(m.instrumentEntry('sunColumns', lit).focus, 'sunColumns')
+  }
   for (const [key, fallback, options] of [
     ['codeArc', 'backdrop'], ['codeTrail', 'backdrop', { backdrop: 'ASCII sky' }],
     ['codeSpeed', 'codeGlow', { backdrop: 'Matrix rain', codeGlow: 0 }],
