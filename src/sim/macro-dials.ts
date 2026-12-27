@@ -51,11 +51,23 @@ export interface SceneMacro {
   readonly targets: readonly MacroTarget[]
 }
 
+// A standalone sound graph can read a concrete bank without loading
+// scene recipes, the settings catalog or any renderer dependencies.
+let bankFor = (s: Settings) => s.macroMap
+export function useMacroBanks(resolve: typeof bankFor) {
+  bankFor = resolve
+}
+
 // A routed master has a fixed map. Check its children when deciding which
 // resources must stay live, even at a momentary zero in the signal.
 export function hasMacroRoute(s: Settings, matches: (key: Parameter) => boolean, mask = 31) {
-  return s.macroMap.some(({ targets }, i) => {
+  if (!s.routes) return false
+  return bankFor(s)?.some(({ targets }, i) => {
     const route = s.routes[macroKeys[i]!]
     return route && (route & mask) !== 0 && targets.some(({ key }) => matches(key))
-  })
+  }) ?? false
 }
+
+// Preset selection and power agree, even at an automated zero.
+export const routedDial = (s: Settings, wanted: Parameter) =>
+  !!s.routes?.[wanted] || hasMacroRoute(s, key => key === wanted)

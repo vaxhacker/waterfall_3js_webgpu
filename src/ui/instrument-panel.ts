@@ -1,6 +1,6 @@
 import { html, type PropertyDeclarations } from 'lit'
 import { arrive, setSavedSwitch, savedSwitch, type Source } from '../sim/arrival'
-import { automated as mapped } from '../sim/macros'
+import { routedDial as mapped } from '../sim/macro-dials'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { VoiceReading } from '../sim/voice'
 import { SceneHands } from './scene-part'
