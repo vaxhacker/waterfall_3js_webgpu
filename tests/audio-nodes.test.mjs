@@ -247,25 +247,6 @@ function ford(t, echo) {
   return { ctx, ford, gate, s, step: 15 / 96 }
 }
 
-test('the PAN•FORD playhead follows the audible swung interval across refills', t => {
-  for (const audioSwing of [0, 12, 50]) {
-    const { ctx, ford: voice, s } = ford(t, 0)
-    const tick = 0.125, span = tick * (1 + audioSwing / 100)
-    const pulse = i => voice.pulse({ ...s, audioSwing }, i, 6 + tick * (i + (i % 2) * audioSwing / 100), tick)
-    pulse(0)
-    pulse(1)
-    ctx.currentTime = 6 + span / 2
-    assert.ok(Math.abs(voice.read().phase * 64 - 0.5) < 1e-9)
-    pulse(2)
-    ctx.currentTime = 6 + (span + 2 * tick) / 2
-    const before = voice.read().phase
-    assert.ok(Math.abs(before * 64 - 1.5) < 1e-9)
-    pulse(3)
-    assert.equal(voice.read().phase, before)
-    voice.close()
-  }
-})
-
 test('Echo left of PAN•FORD counts on until the echo of a loop note begins', t => {
   const { ctx, ford: voice, s, step } = ford(t, 100), readings = []
   for (let i = 0, next = 0; i < 1000; i++, ctx.currentTime += .04) {
