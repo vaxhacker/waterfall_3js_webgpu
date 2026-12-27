@@ -16,6 +16,7 @@ const { values } = parseArgs({
     'both-orders': { type: 'boolean' },
     only: { type: 'string' },
     slides: { type: 'boolean' },
+    scaled: { type: 'boolean' },
     rounds: { type: 'string', default: '1' },
     hardware: { type: 'boolean' },
   },
@@ -32,10 +33,11 @@ const all = [...sliders, ...slideSliders]
 const keys = values.only?.split(',') ?? (values.slides ? all : sliders)
 for (const key of keys) assert.ok(all.includes(key), `Unknown slider ${key}`)
 
-function observe(app) {
+function observe(app, scaled) {
   const { lab } = app
   const { device } = lab
-  const state = { frame: 0, errors: [] }
+  if (scaled) lab.budget.limits = { ...lab.budget.limits, renderScale: 67 }
+  const state = { frame: 0, reconstructed: 0, errors: [] }
   window.dragStudy = state
   device.addEventListener('uncapturederror', event => state.errors.push(event.error.message))
   device.lost.then(info => state.errors.push(`Device lost ${info.message}`))
@@ -50,6 +52,7 @@ function observe(app) {
   // Copy two small patches after release, outside the timed gesture. A
   // changing clock or command count alone cannot detect a frozen picture.
   async function sample(output) {
+    if (!(output.usage & GPUTextureUsage.COPY_SRC)) throw Error('The presentation texture cannot be read')
     const size = 64 * 32 * (output.format === 'rgba16float' ? 8 : 4)
     const buffer = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ })
     try {
@@ -83,37 +86,43 @@ function observe(app) {
       state.frame++
       const gesture = state.drag
       if (gesture) {
-        const now = performance.now()
         gesture.seen = args[3][gesture.key]
-        if (gesture.pressed && !gesture.settled) {
-          gesture.maxRenderMs = Math.max(gesture.maxRenderMs, now - before)
-          // SlideDrag deliberately paces rebuilds. Count the frames drawn
-          // with the old mesh while waiting for the final edit to arrive.
-          gesture.times.push(now)
-          if (!gesture.released) gesture.values.push(gesture.seen)
-        }
-        if (gesture.released && gesture.seen === gesture.tunes.at(-1)) {
-          gesture.settled++
-          if (gesture.settled === 1) {
-            gesture.first = now
-            device.queue.onSubmittedWorkDone().then(
-              () => {
-                gesture.done = performance.now()
-              },
-              error => state.errors.push(error.message),
-            )
-            first = sample(args[0])
-          }
-          if (gesture.settled === 5)
-            Promise.all([first, sample(args[0])]).then(
-              ([a, b]) => {
-                gesture.moved = a.length === b.length && a.some((word, i) => word !== b[i])
-              },
-              error => state.errors.push(error.message),
-            )
-        }
+        if (gesture.pressed && !gesture.settled)
+          gesture.maxRenderMs = Math.max(gesture.maxRenderMs, performance.now() - before)
       }
     }
+    return result
+  }
+  // At reduced scale the renderer draws into a private texture. Only
+  // Stage.draw receives the final, copyable image at presentation size.
+  const draw = lab.stage.draw
+  lab.stage.draw = function (output, ...args) {
+    const frame = state.frame
+    const result = draw.call(this, output, ...args)
+    const gesture = state.drag
+    if (state.frame === frame || !gesture?.pressed) return result
+    if (args[5]?.image) state.reconstructed++
+    const now = performance.now()
+    if (!gesture.settled) {
+      // SlideDrag deliberately paces rebuilds. Count the frames drawn
+      // with the old mesh while waiting for the final edit to arrive.
+      gesture.times.push(now)
+      if (!gesture.released) gesture.values.push(gesture.seen)
+    }
+    if (!gesture.released || gesture.seen !== gesture.tunes.at(-1)) return result
+    gesture.settled++
+    const failed = error => state.errors.push(error.message)
+    if (gesture.settled === 1) {
+      gesture.first = now
+      device.queue.onSubmittedWorkDone().then(() => {
+        gesture.done = performance.now()
+      }, failed)
+      first = sample(output).catch(failed)
+    }
+    if (gesture.settled === 5)
+      Promise.all([first, sample(output)]).then(([a, b]) => {
+        if (a) gesture.moved = a.length === b.length && a.some((word, i) => word !== b[i])
+      }, failed)
     return result
   }
   return {
@@ -207,8 +216,8 @@ async function drag(page, explorer, key, round) {
     errors,
     actual,
   } = await page.locator('cascade-lab').evaluate(async app => {
-    await app.lab.device.queue.onSubmittedWorkDone()
     const { drag, errors } = window.dragStudy
+    if (!errors.length) await app.lab.device.queue.onSubmittedWorkDone()
     window.dragStudy.drag = undefined
     return { drag, errors, actual: app.lab.settings[drag.key] }
   })
@@ -270,7 +279,7 @@ async function run(file, label, order) {
       .locator('.stats')
       .getByText(/WebGPU/)
       .waitFor({ timeout: 120000 })
-    const start = await app.evaluate(observe)
+    const start = await app.evaluate(observe, !!values.scaled)
     console.log(JSON.stringify({ label, order, ...start }))
     if (values.hardware)
       assert.equal(start.fallback, false, 'Expected a hardware adapter, check the Vulkan driver and browser')
@@ -293,7 +302,12 @@ async function run(file, label, order) {
         }
       }
     }
-    const end = await app.evaluate(app => ({ frames: window.dragStudy.frame, time: app.lab.sim.time }))
+    const end = await app.evaluate(app => ({
+      frames: window.dragStudy.frame,
+      reconstructed: window.dragStudy.reconstructed,
+      time: app.lab.sim.time,
+    }))
+    if (values.scaled) assert.ok(end.reconstructed > 0, 'No scaled frames reached the display')
     assert.ok(end.time > start.time, 'The clock did not advance')
     assert.deepEqual(errors, [])
     console.log(
