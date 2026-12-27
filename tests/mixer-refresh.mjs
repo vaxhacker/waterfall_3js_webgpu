@@ -210,11 +210,12 @@ async function checkScopeHandoff(app) {
     }
     const calls = []
     const scope = name => ({
-      sampleRate: 48000, monitor: solo => calls.push([name, !!solo]),
+      sampleRate: 48000, monitor: solo => calls.push([name, solo?.band ?? (solo ? 'curve' : 'off')]),
       open: () => ({ read: () => false, close() {} }),
     })
     let current
     const rack = { insert: id => id === 'Synth' && current ? { scope: current } : undefined }
+    const peer = document.createElement('eq-studio')
     eq.addEventListener('get-rack-audio', event => event.detail(() => rack))
     document.body.append(eq)
     try {
@@ -237,15 +238,34 @@ async function checkScopeHandoff(app) {
       solo.click()
       await eq.updateComplete
       const listening = solo.checked
+      // The same channel is open in another window. Switching ownership
+      // clears the old checkbox without briefly restoring the full mix.
+      peer.style.cssText = eq.style.cssText
+      peer.track = eq.track
+      peer.running = true
+      peer.settings = peer.authored = eq.settings
+      peer.addEventListener('get-rack-audio', event => event.detail(() => rack))
+      document.body.append(peer)
+      await peer.updateComplete
+      const band = peer.shadowRoot.querySelector('[aria-label="Solo band 1"]')
+      band.click()
+      await Promise.all([peer.updateComplete, eq.updateComplete])
+      const handedOff = !solo.checked && band.checked
+      solo.click()
+      await Promise.all([peer.updateComplete, eq.updateComplete])
+      const reclaimed = solo.checked && !band.checked
+      peer.remove()
       current = undefined
       await waitForScope()
-      return { missing, ready, ignored, listening, stopped: solo.disabled && !solo.checked, calls }
+      return { missing, ready, ignored, listening, handedOff, reclaimed, stopped: solo.disabled && !solo.checked, calls }
     } finally {
+      peer.remove()
       eq.remove()
     }
   })
   assert.deepEqual(result, {
-    missing: true, ready: true, ignored: true, listening: true, stopped: true, calls: [['second', true], ['second', false]],
+    missing: true, ready: true, ignored: true, listening: true, handedOff: true, reclaimed: true, stopped: true,
+    calls: [['second', 'curve'], ['second', 0], ['second', 'curve'], ['second', 'off']],
   })
 }
 

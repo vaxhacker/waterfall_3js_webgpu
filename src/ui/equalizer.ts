@@ -83,6 +83,7 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
 type Patch = Partial<Settings>
 type History = { before: Patch; after: Patch }
 const modeNames = [['Stereo'], ['Mid', 'Side'], ['Left', 'Right']] as const
+const auditions = new WeakMap<EQScope, Equalizer>()
 
 export class Equalizer extends SettingsPanel {
   static override properties = {
@@ -215,7 +216,10 @@ export class Equalizer extends SettingsPanel {
   private stopMonitoring() {
     if (this.monitor) {
       this.monitor = undefined
-      this.view?.monitor()
+      if (this.view && auditions.get(this.view) === this) {
+        auditions.delete(this.view)
+        this.view.monitor()
+      }
       this.requestUpdate()
     }
   }
@@ -232,6 +236,11 @@ export class Equalizer extends SettingsPanel {
     const active = this.monitor && (this.monitor.band !== undefined) === band
     if (active) return this.stop()
     if (!this.view || this.bypass) return
+    // The Mixer and instrument window may share this processor. Hand
+    // over before retiring the previous editor so Solo never drops out.
+    const previous = auditions.get(this.view)
+    auditions.set(this.view, this)
+    if (previous && previous !== this) previous.stopMonitoring()
     this.monitor = band ? { lane: this.lane, band: this.selected } : { lane: this.lane }
     this.view.monitor(this.monitor)
     this.requestUpdate()
