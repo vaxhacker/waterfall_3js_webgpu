@@ -21,7 +21,7 @@ export class BreakEditor extends InstrumentPanel {
   private status() {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (s.audioMixDrumsMute >= 0.5) return 'Drums muted'
     if (!busAudible(s, 'Drums')) return 'Another strip soloed'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'

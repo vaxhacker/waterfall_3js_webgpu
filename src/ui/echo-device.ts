@@ -4,6 +4,7 @@ import { echoPresets, echoTime, returnEcho, stereoEcho } from '../sim/return-des
 import { hasTaps, multitap, tapFields, tapGrids, tapKey, tapNumbers, type TapField, type TapNumber } from '../sim/multitap-design'
 import type { Settings } from '../sim/settings'
 import { OutputDevice } from './output-device'
+import { PanelOutput } from './panel-output'
 import { returnStatus } from './return-status'
 import './stereo-meter'
 import './tap-ruler'
@@ -18,6 +19,7 @@ export class EchoDevice extends OutputDevice {
   static override styles = [...super.styles, styles]
   static override properties = { ...super.properties, live: { attribute: false } }
   declare live?: Settings
+  private readonly outputs = new PanelOutput(this, () => this.live ?? this.settings)
   private tap: TapNumber = 3
   private lane: TapField = 'Level'
   private inspecting: boolean | undefined
@@ -78,7 +80,9 @@ export class EchoDevice extends OutputDevice {
     if (multi && !hasTaps(s)) return 'All taps down'
     const reason = returnStatus(s, 'TapeA')
     if (reason === 'No open sends') return 'Open a send to A'
-    return reason || (!this.running ? 'Playback stopped' : !s.audioLevel ? 'Master level 0' : 'Wet only')
+    if (reason) return reason
+    if (!this.running) return 'Playback stopped'
+    return this.outputs.destination ? 'Wet only' : this.outputs.muteReason('Master level 0')
   }
 
   private signal(multi: boolean) {

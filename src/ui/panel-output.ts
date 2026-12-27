@@ -1,5 +1,4 @@
 import type { ReactiveController } from 'lit'
-import type { FallsAudio } from '../sim/sound'
 import { BroadcastWatch, type Broadcast } from './broadcast'
 import { emit } from './events'
 import type { SettingsPanel } from './fields'
@@ -13,7 +12,7 @@ export class PanelOutput implements ReactiveController {
   private shown: Destination
   constructor(
     private readonly panel: SettingsPanel & { running?: boolean },
-    private readonly attach?: (audio: FallsAudio) => void,
+    private readonly read = () => panel.settings,
   ) {
     panel.addController(this)
     new BroadcastWatch(panel, () => panel.running === false ? undefined : this.air, () => {
@@ -22,21 +21,22 @@ export class PanelOutput implements ReactiveController {
     })
   }
   hostConnected() {
-    this.air = undefined
-    // A passive instrument panel never asks for the audio engine.
-    if (this.attach) emit(this.panel, 'get-audio', this.attach)
     emit(this.panel, 'get-broadcast', (air: Broadcast) => { this.air = air })
-    if (this.destination !== this.shown) this.panel.requestUpdate()
+    // The first read can be inside render, after hostUpdate has run.
+    const previous = this.shown
+    this.shown = this.destination
+    if (this.shown !== previous) this.panel.requestUpdate()
   }
+  hostDisconnected() { this.air = undefined }
   hostUpdate() { this.shown = this.destination }
   get destination(): Destination {
     const air = this.air
     const split = air?.active && air.streamLevel !== undefined
-    if (this.panel.settings?.audioLevel && !(split && air.speakersMuted)) return 'speakers'
+    if (this.read()?.audioLevel && !(split && air.speakersMuted)) return 'speakers'
     return split && air.sound && air.streamLevel ? 'stream' : undefined
   }
   muteReason(label = 'Master level at zero') {
-    return this.panel.settings.audioLevel ? 'Outputs muted' : label
+    return this.read().audioLevel ? 'Outputs muted' : label
   }
   get notice() {
     if (!this.destination) return this.muteReason('Master at zero')

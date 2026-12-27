@@ -81,7 +81,7 @@ export class MetalStudio extends InstrumentPanel {
   private get status() {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (s.audioMixMetalMute >= .5) return 'Metal strip muted'
     if (!busAudible(s, 'Metal')) return 'Another strip soloed'
     if (!s.audioNoise) return 'Raise Metal level'

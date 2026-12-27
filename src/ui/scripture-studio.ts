@@ -199,7 +199,7 @@ export class ScriptureStudio extends InstrumentPanel {
           <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path fill="currentColor" d="M0 0L10 6L0 12Z"/></svg>
           Play selected
         </button>
-        <span>${!this.lock && this.outputs.destination === 'stream' ? 'Stream only' : rows.length + ' readings'}</span>
+        <span>${!this.lock && this.outputs.destination === 'stream' ? 'Stream only' : `${rows.length} readings`}</span>
       </div>
     </section>`
   }

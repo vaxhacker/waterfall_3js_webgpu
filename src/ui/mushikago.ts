@@ -33,7 +33,7 @@ export class MushikagoStudio extends InstrumentPanel {
   private blocker() {
     const s = this.settings
     if (!this.running) return s.audioCrickets ? 'Audio off or paused' : 'Audio off or paused · Level 0%'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (s.audioMixCricketsMute >= .5) return 'Crickets strip muted'
     if (!busAudible(s, 'Crickets')) return 'Another strip soloed'
     if (!s.audioCrickets) return 'Raise Level to hear crickets'

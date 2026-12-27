@@ -106,7 +106,7 @@ export class GrainStudio extends InstrumentPanel {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
     if (!s.audioGrains) return 'Raise Grain level'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (!busAudible(s, 'Grains')) return s.audioMixGrainsMute >= 0.5 ? 'Grains muted' : 'Another strip soloed'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5) return 'Return soloed'
     if (s.audioMixGrainsDry <= -60) return 'Dry off · check sends'

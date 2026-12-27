@@ -853,7 +853,7 @@ async function testMixer(page, context) {
     } catch (error) {
       // A busy page can also time out while capturing the failure.
       // Keep the original interaction or audio assertion in the report.
-      await screenshot('failure-' + name.split(' ')[0]).catch(failure => context.diagnostic(String(failure)))
+      await screenshot(`failure-${name.split(' ')[0]}`).catch(failure => context.diagnostic(String(failure)))
       throw error
     } finally {
       await page.evaluate(() => sessionStorage.removeItem('console'))
@@ -1717,7 +1717,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             const until = ctx.currentTime + duration / 1000
             const deadline = performance.now() + 5000
             while (ctx.currentTime < until) {
-              if (performance.now() >= deadline) throw Error('Audio clock stopped during ' + key)
+              if (performance.now() >= deadline) throw Error(`Audio clock stopped during ${key}`)
               await new Promise(resolve => setTimeout(resolve, Math.max(5, (until - ctx.currentTime) * 1000)))
             }
             analyser.getFloatTimeDomainData(samples)

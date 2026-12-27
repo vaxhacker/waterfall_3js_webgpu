@@ -164,7 +164,7 @@ export class PanFordStudio extends InstrumentPanel {
         <maker-plate></maker-plate>
         <key-rack class="presets" label="Preset" .keys=${presetKeys} .chosen=${recipes.find(({ matches }) => matches(s))?.name ?? ''} @pick=${this.load}></key-rack>
         <button type="button" class="trigger" ?disabled=${!canPlay}
-          aria-label=${streamOnly ? 'Play ' + note + ' on the stream only' : 'Play ' + note}
+          aria-label=${streamOnly ? `Play ${note} on the stream only` : `Play ${note}`}
           data-tip=${status || this.outputs.notice || 'Play one note now. The loop carries on.'}
           @click=${() => !this.status && this.outputs.destination && this.playNote(0, 1)}>
           ${streamOnly ? html`<small>Stream only</small>` : pulse}<span>Play ${note}</span></button>

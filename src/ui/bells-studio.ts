@@ -62,7 +62,7 @@ export class BellsStudio extends InstrumentPanel {
   private get block() {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (s.audioMixBellsMute >= .5) return 'Bells strip muted'
     if (!busAudible(s, 'Bells')) return 'Another strip soloed'
     if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'

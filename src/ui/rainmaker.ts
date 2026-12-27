@@ -173,9 +173,9 @@ export class RainmakerStudio extends InstrumentPanel {
     const digits = Number.isInteger(angle * 2) ? 1 : 2
     const cycle = (60 * s.audioRainmakerCycle / s.audioTempo).toFixed(1)
     const arc = (max - Math.abs(angle)) * s.audioRainmakerRock / 100
-    const playing = this.live && busAudible(s, 'Rainmaker') && s.audioLevel > 0
+    const playing = this.live && busAudible(s, 'Rainmaker') && !!this.outputs.destination
     const status = !this.running ? 'Audio idle' : !this.live ? 'Raise Level to play'
-      : s.audioMixRainmakerMute >= 0.5 ? 'Strip muted' : !s.audioLevel ? 'Master at zero'
+      : s.audioMixRainmakerMute >= 0.5 ? 'Strip muted' : !this.outputs.destination ? this.outputs.notice
       : !playing ? 'Other strip soloed'
       : arc <= Math.abs(angle) ? 'Hand pour' : 'Rocking'
     return html`<div class="case">

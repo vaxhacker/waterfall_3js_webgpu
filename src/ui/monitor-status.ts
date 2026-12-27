@@ -13,7 +13,7 @@ export function stripStatus(s: Settings, running: boolean, bus: Bus, name: strin
   return ''
 }
 
-export function monitorStatus(s: Settings, running: boolean, bus: Bus, name: string, output?: PanelOutput) {
-  if (running && (output ? !output.destination : !s.audioLevel)) return output?.notice ?? 'Master at zero'
+export function monitorStatus(s: Settings, running: boolean, bus: Bus, name: string, output: PanelOutput) {
+  if (running && !output.destination) return output.notice
   return stripStatus(s, running, bus, name)
 }

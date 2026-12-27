@@ -5,6 +5,7 @@ import type { Settings } from '../sim/settings'
 import { busAudible, mixKey } from '../sim/mixer'
 import './hole-lens'
 import { OutputDevice } from './output-device'
+import { PanelOutput } from './panel-output'
 import { returnStatus } from './return-status'
 import style from './styles/blkhole-device.css'
 
@@ -27,6 +28,7 @@ export class BlkholeDevice extends OutputDevice {
   static override styles = [...super.styles, style]
   static override properties = { ...super.properties, track: {} }
   declare track: TrackId
+  private readonly outputs = new PanelOutput(this)
   private reduction: HTMLElement | null = null
   private wet: HTMLElement | null = null
   private status = ''

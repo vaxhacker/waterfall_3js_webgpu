@@ -1,7 +1,6 @@
 import type { Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
-import { PanelOutput } from './panel-output'
-import { SettingsPanel } from './fields'
+import { emit, SettingsPanel } from './fields'
 import './device-strip'
 import face from './styles/output-device.css'
 
@@ -13,5 +12,9 @@ export abstract class OutputDevice extends SettingsPanel {
   declare running?: boolean
   declare base?: Settings
   protected audio?: FallsAudio
-  protected readonly outputs = new PanelOutput(this, audio => { this.audio = audio })
+
+  override connectedCallback() {
+    super.connectedCallback()
+    emit(this, 'get-audio', (audio: FallsAudio) => { this.audio = audio })
+  }
 }

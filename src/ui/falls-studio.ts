@@ -120,7 +120,7 @@ export class FallsStudio extends InstrumentPanel {
   private get block() {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (s.audioMixFallsMute >= .5) return 'Falls muted'
     if (!busAudible(s, 'Falls')) return 'Another strip soloed'
     if (!layers.some(key => s[key] || s.routes[key])) return 'Raise a Falls fader'

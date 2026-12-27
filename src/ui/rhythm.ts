@@ -33,7 +33,7 @@ export class RhythmStudio extends InstrumentPanel {
     const s = this.settings
     if (!s.audioEuclid) return 'Mix level at zero'
     if (!clock) return 'Audio off or paused'
-    if (!this.outputs.destination) return s.audioLevel ? 'Outputs muted' : 'Master volume at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason('Master volume at zero')
     if (!busAudible(s, 'Rings')) return s.audioMixRingsMute >= .5 ? 'Rings muted' : 'Another strip soloed'
     if (!patterns.some(p => p.level && p.pulses)) return 'No active hits'
     return this.outputs.notice || 'Running'

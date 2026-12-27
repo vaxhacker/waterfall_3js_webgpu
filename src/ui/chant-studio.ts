@@ -59,7 +59,7 @@ export class ChantStudio extends InstrumentPanel {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
     if (!s.audioChant) return 'Raise Level to sing'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (!busAudible(s, 'Chant')) return s.audioMixChantMute >= 0.5 ? 'Chant muted' : 'Another strip soloed'
     return ''
   }

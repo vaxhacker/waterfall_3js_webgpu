@@ -32,7 +32,12 @@ export abstract class InstrumentPanel extends SettingsPanel {
   declare running:boolean
   declare readVoice?:()=>VoiceReading|undefined
   declare beatClock?:()=>number
-  protected readonly outputs = new PanelOutput(this)
+  // Visual editors share this base. Only audio panels follow the broadcast.
+  private routeMonitor?: PanelOutput
+  protected get outputs() {
+    this.routeMonitor ??= new PanelOutput(this)
+    return this.routeMonitor
+  }
   private volume = 0
   /** Forget the kept volume once anything has turned the instrument on. */
   protected followVolume(key: Parameter, volume: number) {

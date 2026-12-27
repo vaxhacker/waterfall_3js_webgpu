@@ -69,7 +69,7 @@ test('splitting the stream or loading B at 100% cannot cause a burst on a quiet 
       const t = frame / 48000, mix = glide(studio, t) * glide(levels.trims[0].gain, t)
       peak = Math.max(peak, mix * glide(levels.speakers.gain, t), mix * glide(levels.stream.gain, t))
     }
-    assert.ok(peak <= speaker + 1e-6, mode + ' at ' + level + '% became ' + (peak * 100).toFixed(2) + '%')
+    assert.ok(peak <= speaker + 1e-6, `${mode} at ${level}% became ${(peak * 100).toFixed(2)}%`)
   }
 })
 
