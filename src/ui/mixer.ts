@@ -322,7 +322,7 @@ export class SoundMixer extends AudioPanel {
     const muted=mixerBuses.some(({id})=>s[mixKey(id,'Mute')]>=.5)||s.audioTapeAMute>=.5||s.audioTapeBMute>=.5
     return html`<header>
       <div class="choices">
-        <preset-picker instant compact subject="Sound" .recipes=${soundPrograms} .settings=${s}></preset-picker>
+        <preset-picker instant compact subject="Sound" .scene=${this.scene} .recipes=${soundPrograms} .settings=${s}></preset-picker>
         <label class="source-filter" data-tip=${sourceHint}>Sources
           <select aria-label="Mixer sources" aria-description=${sourceHint}
             @change=${(e: Event) => { this.showAll = (e.currentTarget as HTMLSelectElement).value === 'All' }}>

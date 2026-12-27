@@ -115,9 +115,86 @@ export async function checkMixerRefresh(app) {
   assert.ok(changes.mounted)
   await checkRackOwnership(app)
   await checkScopeHandoff(app)
+  await checkEQControls(app)
+  await checkHeaderVisit(app)
   await checkSourceBindings(app)
   await checkIndependentSources(app)
   await checkStereoClock(app)
+}
+
+async function checkEQControls(app) {
+  const result = await app.evaluate(async el => {
+    const eq = document.createElement('eq-studio')
+    eq.style.display = 'none'
+    eq.authored = { ...el.lab.settings, audioEqMode: 1, audioEqAType: 0, audioEqAOn: 1 }
+    eq.settings = { ...eq.authored, audioEqMode: 2, audioEqAType: 3, audioEqAOn: 0 }
+    const edits = []
+    eq.addEventListener('tune', event => {
+      edits.push(event.detail)
+      eq.authored = { ...eq.authored, ...event.detail }
+    })
+    document.body.append(eq)
+    try {
+      await eq.updateComplete
+      const find = label => eq.shadowRoot.querySelector('[aria-label="' + label + '"]')
+      const mute = find('Mute band 1')
+      const select = (label, value) => {
+        const input = find(label)
+        input.value = value
+        input.dispatchEvent(new Event('change'))
+      }
+      const written = [find('EQ mode').value, find('Band 1 filter').value, mute.checked]
+      const point = eq.shadowRoot.querySelector('eq-plot').points[0]
+      const playing = [point.type, point.active, eq.shadowRoot.querySelector('.legend span').textContent]
+      mute.click()
+      select('Band 1 filter', '1')
+      select('EQ mode', '2')
+      await eq.updateComplete
+      select('Edit curve', '1')
+      await eq.updateComplete
+      eq.settings = { ...eq.settings, audioEqMode: 0 }
+      await eq.updateComplete
+      return { written, playing, edits, lane: find('Edit curve').value, solo: !!find('Solo curve') }
+    } finally {
+      eq.remove()
+    }
+  })
+  assert.deepEqual(result, {
+    written: ['1', '0', false], playing: ['notch', false, 'Left'],
+    edits: [{ audioEqAOn: 0 }, { audioEqAType: 1 }, { audioEqMode: 2 }], lane: '1', solo: false,
+  })
+}
+
+async function checkHeaderVisit(app) {
+  const result = await app.evaluate(async el => {
+    const mixer = document.createElement('sound-mixer')
+    mixer.style.display = 'none'
+    mixer.preview = true
+    mixer.scene = {}
+    mixer.base = mixer.settings = { ...el.lab.settings, audioMixSynthMute: 1 }
+    mixer.addEventListener('tune', event => { mixer.base = mixer.settings = { ...mixer.base, ...event.detail } })
+    document.body.append(mixer)
+    try {
+      await mixer.updateComplete
+      const picker = mixer.shadowRoot.querySelector('header preset-picker')
+      await picker.updateComplete
+      const select = picker.shadowRoot.querySelector('select')
+      const utility = 'Reset strips and returns'
+      select.value = utility
+      select.dispatchEvent(new Event('change'))
+      await mixer.updateComplete
+      await picker.updateComplete
+      const applied = select.value === utility && mixer.base.audioMixSynthMute === 0
+      // Matching strip levels in another scene don't mean this utility was used there.
+      mixer.scene = {}
+      await mixer.updateComplete
+      await picker.updateComplete
+      return [applied, select.value === utility]
+    } finally {
+      mixer.remove()
+    }
+  })
+  assert.deepEqual(result, [true, false])
 }
 
 // Crossfading a deck into the mix can change its processor while its
