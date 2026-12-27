@@ -8,6 +8,9 @@ export function dryDSP(nodes: ReturnType<typeof audioNodes>) {
   const { ctx, gain, filter, set } = nodes
   function saturate() {
     const limiter = ctx.createWaveShaper()
+    // The WaveShaper spans [-1, 1], placing zero at entry 2048. In .5 * tanh(2x) the
+    // factors cancel near zero, so quiet signals keep their gain while large peaks
+    // flatten.
     limiter.curve = Float32Array.from({ length: 4097 }, (_, i) => Math.tanh((i / 2048 - 1) * 2) * 0.5)
     return limiter
   }
@@ -43,12 +46,18 @@ export function dryDSP(nodes: ReturnType<typeof audioNodes>) {
     select(filtered.gain, low)
     select(drive.gain, 1 + 9 * (s.audioDrive / 100) ** 2)
     select(tone.frequency, Math.min(s.audioCutoff, ctx.sampleRate * 0.47))
+    // A dotted eighth is ¾ beat, so T = ¾ × 60/BPM seconds. At 120 BPM and 48 kHz
+    // the first repeat began 18000 frames late in Chrome. Later trips took 18128
+    // frames each, including one 128-frame feedback block.
     select(delay.delayTime, 45 / s.audioTempo)
     // Closing only the return lets a note played in bypass come out
     // later, after the return reopens. Fade the record head as well.
     const bypass = s.audioEchoOff >= .5
     select(record.gain, bypass ? 0 : 1, 0.006)
     set(echo.gain, bypass ? 0 : s.audioEcho * 0.008)
+    // The echo fader is inside the loop. At Echo 50 it passes .4 and each trip
+    // keeps .4 × .77 = .308 at DC. Summing the samples of successive filtered
+    // pulses gave .4, .1232 and .03795 times the dry impulse.
     set(feedback.gain, 0.77)
     if (s.audioOrbit && (s.audioOrbitOff ?? 0) < .5) trails ??= createTrails(nodes, send, output)
     trails?.(s)

@@ -113,6 +113,8 @@ export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
     // Only the first frame after a blend needs its final loss reading.
     if (!both && wall === undefined) return false
     const lost = playbackStats(ctx)?.underrunDuration, time = ctx.currentTime
+    // One gap can register twice. A 150 ms underrun and 150 ms of clock lag still
+    // count as 150 ms when judging a finished blend.
     const gone = Math.max((lost ?? 0) - (before ?? lost ?? 0), behind)
     if (!both) {
       if (wall !== undefined && wall - from > 1000 && gone < 0.05) rest = Math.max(300_000, rest / 2)
@@ -131,6 +133,9 @@ export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
     before ??= lost
     wall = now
     clock = time
+    // A reported 205 ms loss triggers a rest. The same lag inferred from the
+    // clocks alone gets another 45 ms of slack. Only wall intervals shorter than
+    // 250 ms contribute to that estimate.
     if ((lost ?? 0) - (before ?? 0) < 0.2 && behind < 0.25) return false
     until = now + rest
     rest *= 4

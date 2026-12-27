@@ -1809,6 +1809,9 @@ export class Lab {
         settings = renderSettings(scene, this.sim, this.chain)
       let audible = settings
       this.chain.syncWater(this.sim, settings)
+      // The pilot follows elapsed wall seconds even after a missed frame. Navigation
+      // and live physics use dt, capped at 100 ms so a long stall cannot produce a
+      // single huge movement. The scene clock then advances in fixed steps.
       const elapsed = Math.max(0, (now - this.before) / 1000)
       const dt = Math.min(0.1, elapsed)
       this.before = now
@@ -1973,6 +1976,10 @@ export class Lab {
       this.heard = undefined
       if (this.audio.enabled) {
         const { audio, crossfader, camera: { radius, dive }, chain: { area }, sim: { time, forge } } = this
+        // Capture the pose and scene time that belong to this sound. During a scene
+        // change tendSound can call this closure again after the live camera and
+        // simulation have moved on. The audio engine schedules samples on its own
+        // context clock.
         const play = (paused: boolean, settings: Settings, waiting?: boolean) => {
           // A fault in the sound does not stop the picture, nor the next try.
           try {

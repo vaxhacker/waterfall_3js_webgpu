@@ -97,6 +97,9 @@ export class OutputLevels {
   }
   blend(position: number, from: number, to: number, port: 0 | 1) {
     if (from === to && !this.individual) return this.listen(from)
+    // An effective level combines the two squared fader gains. Halfway from 20 to
+    // 80 the result is √((20² + 80²)/2) ≈ 58.31. This describes the controls. Two
+    // correlated sounds can add or cancel at the speakers.
     const angle = position * Math.PI / 2
     const level = from === to || !position ? from : position === 1 ? to : Math.hypot(from * Math.cos(angle), to * Math.sin(angle))
     this.update(level, port ? to : from, port ? from : to)
@@ -136,6 +139,9 @@ export class OutputLevels {
     if (first) this.reference = undefined
     const reset = !!this.individual && level !== undefined
     if (reset) this.individual = undefined
+    // Relinking immediately shares the speaker gain with the stream. At speaker 20
+    // and stream 60 this takes (.2,.6) to (.2,.2) while the mix still runs at 100.
+    // Only retirement can drop that full-scale reference.
     this.split ||= first
     this.separate = level
     this.muted = muted
@@ -156,6 +162,9 @@ export class OutputLevels {
   private apply(starting = false, first = false) {
     const drive = this.master
     const silent = this.muted || (this.individual && this.local === 0)
+    // Fader levels are on a 0–100 scale. With a linked drive of 80 and a requested 20,
+    // the output gain is 20/80. With individual trims the attenuation already happened
+    // upstream, so applying that ratio again would turn the mix down twice.
     const speakers = silent ? 0 : drive === undefined || this.individual ? 1 : this.local / drive
     const stream = this.separate === undefined ? speakers : this.separate / 100
     const now = this.speakers.context.currentTime

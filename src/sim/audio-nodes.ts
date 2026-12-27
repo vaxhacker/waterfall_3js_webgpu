@@ -61,6 +61,9 @@ export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
     // boundaries only when the display asks for a different resolution.
     if (edges?.length !== bins.length + 1) {
       edges = new Uint32Array(bins.length + 1)
+      // Bin j represents j·sampleRate/fftSize Hz. A 20–20000 Hz scale covers a
+      // ratio of 1000 in equal log steps. Bin 0 is DC. At 48 kHz with 2048 samples
+      // the first six of 64 columns all read bin 1 (23.4375 Hz).
       const k = samples.length / ctx.sampleRate
       for (let i = 0; i <= bins.length; i++)
         edges[i] = Math.max(1, Math.round(k * 20 * 1000 ** (i / bins.length)))
@@ -72,6 +75,8 @@ export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
       for (let i = 0; i < bins.length; i++) {
         const first = edges[i]!
         const last = Math.min(count, Math.max(first + 1, edges[i + 1]!))
+        // Take the strongest bin across both ears. The midpoint of this display is
+        // −42 dB, or 10^(−42/20) ≈ .008 of full amplitude.
         let db = -84
         for (let j = first; j < last; j++) db = Math.max(db, samples[j]!)
         if (Number.isFinite(db)) bins[i] = Math.max(bins[i]!, Math.min(1, (db + 84) / 84))
@@ -97,6 +102,8 @@ export function hold(param: AudioParam, now: number) {
  * value and clicks. This glide starts from the value of the moment. */
 export function fadeOut(param: AudioParam, now: number) {
   hold(param, now)
+  // A 4 ms time constant leaves exp(−30/4) ≈ .000553 of the old gain at the stop
+  // time, about −65 dB. The envelope can still be nonzero when the voice stops.
   param.setTargetAtTime(0, now, 0.004)
   return now + 0.03
 }
@@ -157,6 +164,9 @@ export function audioNodes(ctx: BaseAudioContext) {
     targets.set(param, value)
   }
   function set(param: AudioParam, value: number, transition = 0.035) {
+    // Cache the requested target because param.value may still be partway through its
+    // glide on the next UI frame. transition is an exponential time constant in
+    // seconds. One time constant closes about 63% of the gap.
     const last = targets.get(param)
     if (last === value) return
     targets.set(param, value)
@@ -222,11 +232,17 @@ export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {
     let brown = 0
     for (let i = 0; i < data.length; i++) {
       const white = Math.random() * 2 - 1
+      // A unit pulse with silence behind it gives .14·.974ⁿ in brown. Its memory
+      // falls to 1/e in −1/ln(.974) ≈ 38 samples at any rate. The direct .28 adds
+      // to the same pulse, so the ordinary buffer starts at .42 in that test.
       brown = brown * 0.974 + white * 0.14
       data[i] = impulse ? (brown + white) * Math.exp((-7 * i) / data.length) * 0.06 : brown + white * 0.28
     }
     if (impulse) {
       // Early wall reflections, offset a little between the two ears.
+      // The envelope has nearly 61 dB of decay over two seconds (20 log10(e⁻⁷)).
+      // These taps replace individual samples after the decay. The first is .599
+      // in both ears, at frames 1296 and 1392 at 48 kHz.
       for (const t of [0.027, 0.058, 0.094, 0.163])
         data[Math.round((t + 0.002 * c) * ctx.sampleRate)] = 0.68 - t * 3
     }

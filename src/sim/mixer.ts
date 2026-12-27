@@ -296,10 +296,16 @@ export function createMixer(
     const entry = gain(1)
     // The previous master upmixed mono voices to both ears at full level.
     // Keep that behaviour at centre pan, including a solo mono instrument.
+    // With an empty rack a mono sample x reaches the stereo panner as (x,x).
+    // Centre yields (x,x) and hard left yields (2x,0). For a .125 input that gave
+    // .25 in the left ear, a 6.02 dB rise on that channel.
     entry.channelCountMode = 'explicit'
     entry.channelCount = 2
     inputs[id] = entry
     const balance = pan(0)
+    // Both sends branch off after pan and before Dry. At Dry −60 dB and B 0 dB the
+    // strip meter sees silence while B still gets the full panned signal. Mute
+    // closes all three.
     const insert = createInsert(id, entry, balance, readKey, undefined, tape?.library)
     const dry = gain(1)
     balance.connect(dry).connect(drySum)
@@ -348,6 +354,9 @@ export function createMixer(
   function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate), area?: AreaResponse) {
     listener = area
     timing = ctx.audioWorklet ? plan : immediate
+    // Both sends have already waited timing.sources. The dry sum bypasses both
+    // return racks, so a single extra wait of timing.returns lines it up with the
+    // processed sends.
     dryTime.move(timing.returns)
     latest = s
     const solo = anySolo(s)

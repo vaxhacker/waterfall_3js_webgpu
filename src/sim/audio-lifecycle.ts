@@ -72,6 +72,10 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
     log.warn('The sound broke down and was started again')
     studio.retire()
   }
+  // A silent buffer of zeros can have a healthy clock. Two unchanged readings on
+  // the 2 s timer trigger clock recovery. A nonfinite buffer or a flat signal
+  // above .01 in magnitude has to fail a second sample check 100 ms later before
+  // the decks are retired.
   function checkClock() {
     if (!away && ctx.state === 'suspended' && outputFailed(ctx)) return reopen()
     if (!visible() || ctx.state !== 'running') return

@@ -147,6 +147,9 @@ export function moveFader(position: AudioParam, now: number, last: number, targe
   // jump to the far scene for an instant, which clicked. The closing move is
   // given more time constants, so the old deck is silent on release.
   if (duration < 0.1) {
+    // With τ = duration/k the remaining fraction at the deadline is exp(−k). A 50
+    // ms move covers 98.17% of the distance and a 60 ms move covers 99.91%. At 100
+    // ms the linear branch reaches the endpoint exactly.
     position.setTargetAtTime(target, now, duration / (duration > 0.05 ? 7 : 4))
     return
   }
@@ -181,10 +184,17 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   function side(reverse: boolean) {
     const curve = ctx.createWaveShaper()
     curve.curve = Float32Array.from({ length: 2049 }, (_, i) => {
+      // The two gains cos(πp/2) and sin(πp/2) have squares summing to one. Halfway
+      // across, the mix is (A+B)/√2. Squaring it leaves a cross term, so
+      // equal-level decks with correlation r give √(1+r) times one deck's RMS. In
+      // phase that's +3 dB before Master, a quarter cycle apart it's 0 dB, and
+      // opposite phases cancel.
       const p = Math.max(0, i / 1024 - 1)
       return Math.sin(((reverse ? 1 - p : p) * Math.PI) / 2)
     })
     const gain = ctx.createGain()
+    // Web Audio adds a connected control signal to the parameter's own value. A
+    // unity base here would keep even the closed deck audible.
     gain.gain.value = 0
     position.connect(curve).connect(gain.gain)
     gain.connect(levels.trims[reverse ? 0 : 1]).connect(monitor)
@@ -627,6 +637,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // Only commit a new level once a port can take it. Between skips
     // a second fader gesture still needs to attenuate the old drive.
     if (going?.brief) this.takeOver(going)
+    // from and to identify the two sounds throughout the transition. entered
+    // tracks which simulation the renderer has promoted. In A/B both stay live, so
+    // after the picture switches sides the first deck still needs the opposite
+    // stage.
     const live = going && !going.late && (!going.entered || going.kind === 'ab')
     const first = live ? this.sample?.(going.from, going.entered, true) : undefined
     const second = going && (!going.brief || going.late)
@@ -682,6 +696,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // Opening the second voice for the first time must leave the first
     // editor playing. Compare the physical deck after both ports exist.
     this.releaseDetachedPads()
+    // At 48 kHz, 10 ms of Glue on A's Falls strip costs 480 frames. A 12 kHz
+    // Converter on B's return costs 436. Both decks need 480 + 436 = 916 frames
+    // before Master even though neither needs that much alone. A retiring deck can
+    // still have samples in flight.
     const floor = live ? mixTiming(first?.settings ?? p.from, undefined, this.ctx.sampleRate) : active.timing
     const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor, this.ctx.sampleRate)
     if (!live) active.align(timing)
