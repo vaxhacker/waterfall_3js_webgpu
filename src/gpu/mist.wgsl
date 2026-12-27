@@ -179,10 +179,10 @@ fn mistOutline(y:f32,flow:f32)->MistRow{
     if(mistRelease(0u,0.,t,flow).y>y){a=t;}else{b=t;}
   }
   let t=.5*(a+b);
-  // Only the free sheet follows the local discharge. Slides, intercepted
-  // jets and steam keep their impact source. Rising air uses mistFeed.
+  // Only the free sheet follows the local discharge. Slides and intercepted
+  // jets keep their impact source. Rising air uses mistFeed.
   var supply=flow;
-  if(g.impactAxis.w!=0.&&g.boil.x==0.&&max(g.rockLand[0].z,max(g.rockLand[1].z,g.rockLand[2].z))==0.){
+  if(g.impactAxis.w!=0.&&max(g.rockLand[0].z,max(g.rockLand[1].z,g.rockLand[2].z))==0.){
     supply=sqrt(max(0.,arrivalFlow(t)*flowPulse(-t*g.fallPace.z))/10.5);
   }
   return MistRow(mistRelease(0u,-.5,t,flow),t,mistRelease(0u,0.,t,flow),

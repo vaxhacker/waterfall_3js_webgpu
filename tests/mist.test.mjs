@@ -134,6 +134,8 @@ test('settling mist and its receivers share the sunlight gate and delayed supply
     assert.equal(water.match(gate)?.[0], enabled)
     for (const fog of [false, true]) {
       const plan = p.mist('clear', fog)
+      const place = plan.step('place').compute.module.code
+      assert.equal(place.includes('mistField.rows[i].veil=veil'), fog)
       const settle = plan.step('settle').compute.module.code
       const march = plan.step('march').compute.module.code
       assert.equal(settle.match(gate)?.[0], enabled)
