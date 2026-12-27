@@ -115,18 +115,20 @@ export async function checkDeviceLimits(page) {
   await cinema.check()
   await option('Displacement').fill('42')
   await option('Plant mesh detail').fill('63')
+  await option('Light detail').fill('76')
   await option('Dense waterfall').uncheck()
   await limits.getByRole('combobox', { name: 'Rock surface' }).selectOption({ label: 'Red cliff' })
   await limits.getByRole('combobox', { name: 'Rock texture' }).selectOption({ index: 0 })
   await settle()
   assert.deepEqual(await app.evaluate(({ lab }) => lab.geometry.options.cinematic), {
-    displacement: 42, vegetation: 63, denseWater: false, surface: 'Red cliff', resolution: 2048,
+    displacement: 42, vegetation: 63, light: 76, denseWater: false, surface: 'Red cliff', resolution: 2048,
   })
   assert.match(await limits.getByRole('status').filter({ hasText: 'Compact textures' }).innerText(), /original rock/)
   await cinema.uncheck()
   await cinema.check()
   assert.equal(await option('Plant mesh detail').inputValue(), '63')
   assert.equal(await option('Displacement').inputValue(), '42')
+  assert.equal(await option('Light detail').inputValue(), '76')
   assert.equal(await option('Dense waterfall').isChecked(), false)
   const compare = name => meter.getByRole('button', { name, exact: true }).click()
   const original = await app.evaluate(() => localStorage.getItem('cascade.geometry.v1'))

@@ -93,3 +93,44 @@ test('the coat of the stone comes and goes with the coat of the scene', async ()
   assert.equal(w.monitor.coat, undefined)
   w.end()
 })
+
+test('the PELT preview binds the visible bank textures before drawing its stone', async () => {
+  const w = window()
+  const encode = w.device.createCommandEncoder
+  let drawn = 0
+  w.device.createCommandEncoder = spec => {
+    const cmd = encode(spec)
+    if (spec?.label !== 'A window with moss') return cmd
+    const begin = cmd.beginRenderPass
+    cmd.beginRenderPass = desc => {
+      const pass = begin(desc)
+      let pipeline, bank
+      return {
+        ...pass,
+        setPipeline(value) {
+          pipeline = value
+          pass.setPipeline(value)
+        },
+        setBindGroup(i, group) {
+          if (i === 1) bank = group
+          pass.setBindGroup(i, group)
+        },
+        drawIndexed(...args) {
+          if (pipeline.fragment?.entryPoint === 'placedStoneFS') {
+            assert.equal(bank, w.renderer.assets.bankPasses[0])
+            assert.ok(bank)
+            drawn++
+          }
+          pass.drawIndexed(...args)
+        },
+      }
+    }
+    return cmd
+  }
+  try {
+    assert.ok(await w.frames(9) > 0)
+    assert.ok(drawn > 0)
+  } finally {
+    w.end()
+  }
+})

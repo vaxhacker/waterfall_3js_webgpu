@@ -37,6 +37,7 @@ async function bundle() {
       contents: `
       export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap } from './src/gpu/materials'
       export { reliefZoom } from './src/sim/reliefs'
+      export { GeometryBudget, standardGeometry, cinematicDefaults } from './src/sim/geometry-detail'
       export { stocks, demos } from './src/sim/settings'
       export { demoPrograms, juliaPrograms } from './src/sim/post-programs'
       export { blends, syrups } from './src/ui/liquid-programs'
@@ -296,6 +297,24 @@ async function expose(m, device, renderer, output, readback, base, label, compar
 async function review(m, device, indices, variations) {
   const { atlas, sky } = await materials(m, device)
   const renderer = new m.Renderer(device, 'rgba8unorm', atlas, m.preset(0))
+  let mineral
+  if (process.argv.includes('--cinematic')) {
+    const light = Number(opt('light', '100'))
+    assert.ok(Number.isFinite(light) && light >= 0 && light <= 100)
+    const cinematic = { ...m.cinematicDefaults, light }
+    renderer.geometryScale = new m.GeometryBudget({ ...m.standardGeometry, enabled: true, cinematic }).scale(true)
+    const source = m.streams.get(atlas)
+    const side = cinematic.resolution
+    assert.equal(cinematic.surface, 'Fractured slabs')
+    mineral = device.createTexture({
+      size: [side, side], format: 'rgba8unorm', mipLevelCount: Math.log2(side) + 1,
+      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
+    })
+    device.queue.writeTexture({ texture: mineral }, await pixels('src/materials/geology/rock_face_04.webp', side, side),
+      { bytesPerRow: side * 4 }, [side, side])
+    source.mipmaps(0, 1, 0, mineral)
+    source.surfaceView = mineral.createView()
+  }
   const output = device.createTexture({
     size: [width, height],
     format: 'rgba8unorm',
@@ -437,6 +456,7 @@ async function review(m, device, indices, variations) {
     readback.destroy()
     output.destroy()
     renderer.destroy()
+    mineral?.destroy()
     m.streams.get(atlas).stop()
     atlas.destroy()
     sky.destroy()

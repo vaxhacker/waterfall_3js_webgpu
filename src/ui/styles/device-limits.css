@@ -87,6 +87,7 @@ fieldset > small { margin-top: 4px; display: block; }
   gap: 5px 10px;
 }
 .geometry { margin-top: 6px; }
+.geometry > label:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .geometry label:has(:disabled) { opacity: .6; }
 @container (max-width: 330px) {
   .geometry { grid-template-columns: minmax(0, 1fr); }

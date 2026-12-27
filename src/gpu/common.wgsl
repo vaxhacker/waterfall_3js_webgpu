@@ -321,7 +321,7 @@ struct Globals {
   shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
   previousWater:mat4x4f,
   paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
-  transport:vec4f, // volumetric sunlight, falling veil, rock scan strength, reserved
+  transport:vec4f, // volumetric sunlight, falling veil, rock scan strength, photographic light detail
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 struct SprayDepth {
@@ -1115,7 +1115,11 @@ fn leafGlint(n:vec3f,eye:vec3f)->vec3f {
   let angle=sat(dot(-eye,g.sun.xyz));
   let lobe=mix(pow(angle,13.),pow(angle,2.),g.ridge.w);
   let transmission=.21*sat(dot(-n,g.sun.xyz))+.37*lobe;
-  return g.ridge.z*transmission*vec3f(1.,.91,.52);
+  // As a leaf turns toward the sun, shift the transmitted light toward
+  // green. Retain the scene’s transmission gain and angular spread.
+  let back=sat(dot(-n,g.sun.xyz));
+  let filtered=vec3f(.79,1.,.62)*(.32*back+.49*lobe*(.46+.54*back));
+  return g.ridge.z*mix(transmission*vec3f(1.,.91,.52),filtered,g.transport.w);
 }
 fn sky(dir:vec3f)->vec3f {return environment(dir,0.);}
 // Shade the full sky once for a filtered, linear-light reflection

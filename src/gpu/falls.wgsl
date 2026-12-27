@@ -1430,6 +1430,19 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:
           let heaps=.36*form.z*(water.mass-.5)+.22*form.z*water.front;
           color=foldLight(color,sat(folds+select(0.,heaps,shaped)),relief);
         }
+        // An aerated rib and the clear water beside it see different
+        // amounts of sky. Reuse the travelling strand fields so the pockets
+        // stretch with the fall, pause with it and filter out at distance.
+        if(g.transport.w>0.){
+          let veil=g.transport.w*sat(entrained+.4*air)*smoothstep(.01,.23,t);
+          let pocket=smoothstep(.25,.71,.45*clump+.32*strands+.23*front);
+          let fibers=(fine-.5)*.72+(strands-.5)*.49;
+          let core=1.-exp(-max(0.,opticalDepth)*(.5+.87*pocket));
+          let hollow=vec3f(.62,.77,.83)+vec3f(.38,.23,.17)*pocket;
+          let rim=lightColor()*s*g.whitewater.x*pow(sat(dot(-v,g.sun.xyz)),4.);
+          let scattered=rim*core*(1.-core)*smoothstep(.37,.83,air)*.32;
+          color=mix(color,color*hollow*max(.4,.88+.23*pocket+fibers)+scattered,veil);
+        }
         // The main sheet writes depth. A clear part would hide the skins
         // behind it. Water that thins out between surges or turns to dust fades
         // instead. Cutting it would draw a line, as mist shows behind each cut.

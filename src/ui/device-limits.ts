@@ -51,6 +51,7 @@ export class DeviceLimitsPanel extends LitElement {
     surfaceStatus: {},
     sheetSize: { type: Number },
     liveQuality: {},
+    lightAvailable: { type: Boolean },
     reduced: { type: Boolean },
     dense: { type: Boolean },
     rayMode: { attribute: false },
@@ -75,6 +76,7 @@ export class DeviceLimitsPanel extends LitElement {
   declare surfaceStatus?: string
   declare sheetSize?: number
   declare liveQuality?: string
+  declare lightAvailable: boolean
   declare reduced: boolean
   declare dense: boolean
   declare rayMode: RayMode
@@ -226,10 +228,10 @@ export class DeviceLimitsPanel extends LitElement {
     }
     const cinema = value.cinematic
     const tune = (patch: Partial<Cinematic>) => change({ cinematic: { ...cinematicDefaults, ...cinema, ...patch } })
-    const slider = (key: 'detail' | 'micro' | 'displacement' | 'vegetation', label: string, hint: string) => {
+    const slider = (key: 'detail' | 'micro' | 'displacement' | 'vegetation' | 'light', label: string, hint: string) => {
       const amount = key === 'detail' || key === 'micro' ? value[key] : cinema![key]
       return html`
-      <label class="sharpness" title=${hint}>
+      <label class="sharpness" title=${key === 'light' ? nothing : hint}>
         <span>${label}<b>${amount}%</b></span>
         <input type="range" min="0" max="100" step="1" aria-label=${label} aria-description=${hint}
           .value=${String(amount)} ?disabled=${!value.enabled}
@@ -260,9 +262,9 @@ export class DeviceLimitsPanel extends LitElement {
       <div class="effects">
         <label title="Add close-up meshes, rock scans and a denser Ultra waterfall. Enables Virtualized Geometry."><input id="cinematic" type="checkbox" .checked=${!!cinema && value.enabled}
           @change=${(e: Event) => emit(this, 'geometry-change', toggleCinematic(value, (e.currentTarget as HTMLInputElement).checked))}>Cinematic</label>
-        ${cinema && value.enabled ? html`<label><input type="checkbox" .checked=${cinema.denseWater}
+        ${cinema && value.enabled ? html`<label><input type="checkbox" aria-label="Dense waterfall" aria-description="Requires Ultra quality" .checked=${cinema.denseWater}
           @change=${(e: Event) => tune({ denseWater: (e.currentTarget as HTMLInputElement).checked })}>
-          Dense waterfall</label>` : nothing}
+          Dense waterfall · Ultra</label>` : nothing}
       </div>
       ${cinema && value.enabled ? html`
         <div class="geometry">
@@ -280,6 +282,7 @@ export class DeviceLimitsPanel extends LitElement {
           </label>
           ${slider('displacement', 'Displacement', 'Change the relief of bank and boulder silhouettes.')}
           ${slider('vegetation', 'Plant mesh detail', 'Increase the triangle budget for nearby plants.')}
+          ${slider('light', 'Light detail', 'Shape contact shadows, wet stone, leaves, water, mist and highlights in both photorealistic looks.')}
         </div>
         <div class="cinema">
           <small role="status">
@@ -287,6 +290,7 @@ export class DeviceLimitsPanel extends LitElement {
             ${this.sheetSize ? `Sheet ${this.sheetSize} × ${this.sheetSize} · ${this.liveQuality}.` : ''}
             ${this.reduced ? 'Adaptive detail reduced.' : ''}
             ${this.waterfallStatus}
+            ${this.lightAvailable || !cinema.light ? '' : 'Light detail needs a photorealistic look and the Physical view.'}
           </small>
           <div class="actions">
             <button class="command" @click=${() => emit(this, 'compare-detail', undefined)}>Compare</button>

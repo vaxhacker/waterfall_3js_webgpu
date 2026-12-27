@@ -262,7 +262,11 @@ fn mistRadiance(p:vec3f,sun:f32,above:f32,visible:f32,thick:f32,scatter:vec2f)->
   // Skylight still reaches the top of a sun-shadowed plume. Lower down,
   // attenuate it along the upward path and let bounced pool light through.
   let shelter=cascadeDetail()*(1.-open)*(.6+.4*(1.-visible));
-  return pale*(.34+.3*open+.46*body)*(1.-.53*shelter)+pool+beam*mix(single,many,thick);
+  // Recesses under the plume see less sky and more of the pool.
+  // Keep the sun-facing fringe distinct from the diffuse core.
+  let depth=g.transport.w*body*(1.-open);
+  let fill=pale*(.34+.3*open+.46*body)*(1.-.53*shelter);
+  return fill*(1.-.38*depth)+pool*(1.+.86*depth)+beam*mix(single,many,thick)*(1.-.21*depth);
 }
 
 // A point against the sheet, from the outline at two heights around it: x

@@ -422,6 +422,8 @@ export class ScorePanel extends LitElement {
       .surfaceStatus=${this.lab.surfaceStatus}
       .sheetSize=${this.lab.sheetSize}
       .liveQuality=${budget.render(settings).quality}
+      .lightAvailable=${settings.model === 'Physical' &&
+        (settings.look === 'Photorealistic' || settings.look === 'Ultra photorealistic')}
       .reduced=${this.lab.geometry.reduced}
       .dense=${this.lab.geometry.scale().cinematic?.denseWater}
       @compare-detail=${() => this.compare(true)}

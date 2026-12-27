@@ -7,10 +7,11 @@ export interface Cinematic {
   resolution: 2048 | 4096
   displacement: number
   vegetation: number
+  light: number
   denseWater: boolean
 }
 export const cinematicDefaults: Cinematic = {
-  surface: 'Fractured slabs', resolution: 4096, displacement: 70, vegetation: 100, denseWater: true,
+  surface: 'Fractured slabs', resolution: 4096, displacement: 70, vegetation: 100, light: 100, denseWater: true,
 }
 
 export interface GeometryOptions {
@@ -44,6 +45,7 @@ export function loadGeometry(): GeometryOptions {
           resolution: c.resolution === 4096 ? 4096 : 2048,
           displacement: percent(c.displacement, cinematicDefaults.displacement),
           vegetation: percent(c.vegetation, cinematicDefaults.vegetation),
+          light: percent(c.light, cinematicDefaults.light),
           denseWater: c.denseWater === true,
         },
       },
@@ -76,6 +78,7 @@ export interface GeometryScale {
   cinematic?: {
     displacement: number
     vegetation: number
+    light: number
     denseWater: boolean
     rocks: boolean
   }
@@ -89,8 +92,11 @@ export class GeometryBudget {
   private streak = 0
   constructor(public options = standardGeometry) {}
   configure(options: GeometryOptions) {
+    // A lighting adjustment must leave the current mesh budget intact.
+    if (this.options.enabled !== options.enabled || this.options.adaptive !== options.adaptive) {
+      this.pressure = this.streak = 0
+    }
     this.options = options
-    this.pressure = this.streak = 0
   }
   sample(fps: number, target: number, cap: number) {
     if (!this.options.enabled || !this.options.adaptive || fps <= 0) return
@@ -114,6 +120,7 @@ export class GeometryBudget {
     if (cinematic && !before) scale.cinematic = {
       displacement: cinematic.displacement / 100,
       vegetation: cinematic.vegetation / 100 * share,
+      light: cinematic.light / 100,
       denseWater: cinematic.denseWater && share >= .8,
       rocks: share >= .6,
     }

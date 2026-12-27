@@ -243,6 +243,34 @@ fn mineral(p:vec3f,normal:vec3f,footprint:f32,base:vec3f)->vec3f{
   return mix(base,replacement,.64*g.transport.z*(1.-smoothstep(.025,.12,footprint)));
 }
 
+// The optional scan carries colour only. Estimate small-scale relief from
+// neighbouring grain, using the same planar projections and mip as its dye.
+// A bounded slope prevents a dark stripe becoming a deep crack.
+fn mineralGradient(uv:vec2f,lod:f32,d:f32)->vec2f{
+  let x=vec2f(d,0.);
+  let y=vec2f(0.,d);
+  let dx=textureSampleLevel(geologyMap,linear,uv+x,lod).rgb-textureSampleLevel(geologyMap,linear,uv-x,lod).rgb;
+  let dy=textureSampleLevel(geologyMap,linear,uv+y,lod).rgb-textureSampleLevel(geologyMap,linear,uv-y,lod).rgb;
+  let value=vec3f(.24,.67,.09);
+  return clamp(vec2f(dot(dx,value),dot(dy,value)),vec2f(-.24),vec2f(.24));
+}
+fn mineralNormal(p:vec3f,face:vec3f,n:vec3f,footprint:f32,wet:f32)->vec3f{
+  let gain=g.transport.w*g.transport.z*g.finishDetail.x*(1.-smoothstep(.006,.042,footprint));
+  if(gain<=0.){return n;}
+  let scale=.38*g.style.z;
+  let q=p*vec3f(scale,-scale,scale);
+  let a=face*face;
+  let w=a*a/max(.0001,dot(a,a));
+  let side=f32(textureDimensions(geologyMap).x);
+  let d=max(1./side,footprint*scale);
+  let lod=log2(d*side);
+  let x=mineralGradient(q.zy,lod,d)*w.x;
+  let y=mineralGradient(q.xz,lod,d)*w.y;
+  let z=mineralGradient(q.xy,lod,d)*w.z;
+  let slope=vec3f(y.x+z.x,-x.y-z.y,x.x+y.y);
+  let tangent=slope-n*dot(n,slope);
+  return normalize(n-tangent*(1.52-.76*sat(wet))*gain);
+}
 fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
   return material(p.zy,layer,lod).rgb*w.x+
     material(p.xz,layer,lod).rgb*w.y+
@@ -334,7 +362,7 @@ fn waterwayPoint(p:vec3f,bank:bool)->vec3f {
 }
 // A continuous world-space offset keeps coincident UV seams together.
 // Each axis stays within the scan culler's 2 cm allowance. Taper at the
-// waterline where simulation contacts still use the original surface.
+// nominal waterline (y=0). Floods and tides move independently of the rock.
 fn weathered(p:vec3f)->vec3f{
   if(g.geometry.z==0.){return p;}
   let beds=dot(p,vec3f(2.7,18.3,-3.8))+sin(p.x*5.1+p.z*4.3);
@@ -1146,6 +1174,7 @@ fn bankSkyFill(p:vec3f)->f32 {
       }
       tangent-=n*dot(n,tangent);
       n=normalize(n+tangent*.84*g.finishDetail.x*(1.-.52*smoothstep(3.,6.,lod)));
+      if(kind==0&&g.geometry.w>0.){n=mineralNormal(p,v.normal,n,footprint,wet);}
       let reflectance=base*(bedColor()*5.6+0.21)*mix(vec3f(1.),color/max(.025,dot(color,vec3f(.333))),.11);
       let growth=mossTint*vec3f(.71,.88,.62)*smoothstep(0.18,0.65,base.g+0.21);
       color=mix(color,mix(reflectance,growth,moss*0.83)*arm.r*(1.-wet*0.48),0.8);
@@ -1863,6 +1892,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     let microRelief=1.+.55*g.geometry.y*(1.-smoothstep(.001,.014,footprint));
     let bump=vec3f(tangent.xy*g.finishDetail.x*microRelief*(1.-.58*smoothstep(3.,6.,lod)),tangent.z);
     n=surfaceNormal(dx,dy,ds,dt,normalize(v.n),bump);
+    if(g.geometry.w>0.){n=mineralNormal(p,v.n,n,footprint,wet);}
     if(sillRock){lipWet=sillFilm(p,broad,fine,footprint).x;}
     wet=max(wet,max(lipWet,shelfFilm(p,fine,footprint)));
     rough=mix(.76,.23,wet);
@@ -2030,6 +2060,16 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
       let dir=reflect(-view,n);
       let fresnel=schlick(.04,sat(dot(n,view)));
       c+=environment(dir,rough)*fresnel*(.035+.63*wet+.33*film)*sat(dir.y+.25);
+      // The dark side of a wet boulder faces the pool. Its broad lower
+      // reflection falls away with height and breaks over bare grains.
+      if(g.transport.w>0.&&g.scene.x==0.&&p.y>poolStage()){
+        let height=p.y-poolStage();
+        let coat=sat(max(wet,film))*(1.-snow)*exp(-1.4*height);
+        let facing=smoothstep(-.04,.72,-dir.y);
+        let water=poolTint(poolPigment(finishTint()));
+        let radiance=water*(skyLight+.09*shade*lightColor());
+        c+=g.transport.w*coat*facing*min(.47,fresnel)*radiance*(.42+.87*fine);
+      }
       // Below the horizon the wet flanks reflect the moving whitewater.
       // Use the same source as the sheet, and leave dry faces alone.
       if(lipWet>0.){

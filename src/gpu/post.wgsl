@@ -49,6 +49,67 @@ fn sampleZ(uv:vec2f)->f32 {
   return textureLoad(sceneDepth,passPixel(uv),0);
 }
 fn luma(c:vec3f)->f32 {return dot(c,vec3f(0.2126,0.7152,0.0722));}
+// Work on the actual pass lattice, including interleaved Photo exposures.
+// Reconstruct at texel centers so a tilted plane cannot shadow itself.
+fn contactPosition(pixel:vec2i,size:vec2f,z:f32)->vec3f{
+  let uv=(vec2f(pixel)+.5)/size;
+  let p=g.inv*vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),z,1.);
+  return p.xyz/max(.000001,p.w);
+}
+fn contactStep(center:vec3f,at:vec2i,step:vec2i,size:vec2i)->vec3f{
+  let a=clamp(at-step,vec2i(0),size-1);
+  let b=clamp(at+step,vec2i(0),size-1);
+  let left=center-contactPosition(a,vec2f(size),textureLoad(sceneDepth,a,0));
+  let right=contactPosition(b,vec2f(size),textureLoad(sceneDepth,b,0))-center;
+  return select(right,left,any(a!=at)&&(all(at==b)||dot(left,left)<dot(right,right)));
+}
+// The highest nearby obstruction along each spoke blocks ambient light.
+// Return some of its visible colour to the receiver, bounded so a bright
+// reflection or a backlit gap cannot illuminate an entire bank.
+fn contactLight(at:vec2i,z:f32,base:vec3f)->vec3f{
+  let size=vec2i(textureDimensions(sceneDepth));
+  let p=contactPosition(at,vec2f(size),z);
+  // The depth attachment under the pool belongs to the bed or a submerged
+  // curtain. Their silhouettes must not shade the reflection above them.
+  let waterline=poolStage();
+  let exposed=smoothstep(-.02,.16,p.y-waterline);
+  if(exposed<=0.){return base;}
+  let dx=contactStep(p,at,vec2i(1,0),size);
+  let dy=contactStep(p,at,vec2i(0,1),size);
+  let face=cross(dy,dx);
+  let n=face*inverseSqrt(max(1e-24,dot(face,face)));
+  let pitch=max(.0001,min(length(dx),length(dy)));
+  let range=min(56.,.34/pitch);
+  var occlusion=0.;
+  var bounce=vec3f(0.);
+  for(var i=0;i<8;i++){
+    let angle=f32(i)*2.399963;
+    let axis=vec2f(cos(angle),sin(angle));
+    var horizon=0.;
+    var reflected=vec3f(0.);
+    for(var j=0;j<3;j++){
+      let k=(f32(j)+1.)/3.;
+      let radius=1.+max(0.,range-1.)*k*k*k;
+      let q=at+vec2i(round(axis*radius));
+      if(any(q<vec2i(0))||any(q>=size)){continue;}
+      let depth=textureLoad(sceneDepth,q,0);
+      if(depth>=1.){continue;}
+      let delta=contactPosition(q,vec2f(size),depth)-p;
+      let d2=dot(delta,delta);
+      let elevation=dot(n,delta)*inverseSqrt(max(1e-10,d2));
+      let weight=sat((elevation-.09)*1.1)*(1.-smoothstep(.008,.18,d2));
+      if(weight>horizon){
+        horizon=weight;
+        reflected=clamp(textureLoad(hdr,q,0).rgb,vec3f(0.),vec3f(.55));
+      }
+    }
+    occlusion+=horizon;
+    bounce+=horizon*reflected;
+  }
+  let shaded=base*(1.-.091*occlusion);
+  let returnLight=bounce*.058*sqrt(clamp(base,vec3f(0.),vec3f(.45)));
+  return mix(base,shaded+returnLight,exposed);
+}
 fn antialias(uv:vec2f,c:vec3f)->vec3f {
   let px=1./g.screen.xy;
   let a=luma(sampleHDR(uv+vec2f(-px.x,-px.y)));
@@ -631,7 +692,7 @@ fn sampleObjective(film:vec2f)->vec3f{
     let z=sampleZ(uv);
     // The sky keeps the farthest depth and takes no shadow. From forty meters on
     // its depth is so close to a tree's that it was darkened all around the tree.
-    for(var i=0;i<8&&z<1.;i++){
+    for(var i=0;i<8&&z<1.&&g.transport.w<1.;i++){
       let a=f32(i)*2.4;
       let dz=z-sampleZ(uv+vec2f(cos(a),sin(a))*0.002*(f32(i)+1.));
       ao+=smoothstep(0.000007,0.0002,dz)*(1.-smoothstep(0.0003,0.0014,dz));
@@ -646,7 +707,12 @@ fn sampleObjective(film:vec2f)->vec3f{
     let grove=select(smoothstep(.9969,.9989,z),1.,tag==121.);
     let foam=select(0.,4.*(tag-1.),tag>1.&&tag<=1.25);
     let cover=max(foam,select(0.,grove,g.redwoods.x>0.));
-    c*=1.-ao*.055*(1.-cover);
+    var shaded=c*(1.-ao*.055);
+    if(g.transport.w>0.&&z<1.&&cover<1.){
+      shaded=mix(shaded,contactLight(passPixel(uv),z,c),g.transport.w);
+    }
+    if(g.transport.w>0.){c=mix(shaded,c,cover);}
+    else{c*=1.-ao*.055*(1.-cover);}
   }
   if(g.prismSource.w>0.){c=mistPrism(c,uv);}
   if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.optics.z>0.){
@@ -697,6 +763,19 @@ fn sampleObjective(film:vec2f)->vec3f{
   c*=g.filterGlass.rgb;
   c*=g.film.y/100.*exp2(g.sun.w);
   c=max(vec3f(0.),mix(vec3f(luma(c)),c,g.optics.x));
+  // Recover dark texture lost to the fixed black subtraction, then
+  // reserve highlight headroom. Leave authored curves and HDR peaks alone.
+  let finish=g.transport.w*(1.-g.printCurve.x);
+  if(finish>0.){
+    let peak=max(c.r,max(c.g,c.b));
+    let toe=1.-smoothstep(.0,.105,peak);
+    c+=min(c*.66,vec3f(.009))*toe*finish;
+    if(g.flags.z==0.&&peak>.56){
+      let over=peak-.56;
+      let shoulder=.56+over/(1.+.19*over);
+      c*=mix(1.,shoulder/peak,finish);
+    }
+  }
   c=max(vec3f(0.),c-.012*(1.-g.printCurve.x));
   if(g.darkGrade.w+g.midGrade.w+g.brightGrade.w>0.){
     let y=luma(c);

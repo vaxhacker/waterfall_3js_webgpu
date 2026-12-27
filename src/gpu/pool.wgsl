@@ -840,6 +840,11 @@ fn poolExtras()->bool{return true;}
   }
   let detailSlope=slope+ring.xy+pads.xy+silver+open.xy-capillarySlope;
   let n=normalize(v.normal+vec3f(detailSlope.x,0.,detailSlope.y));
+  // Integrate the sun over the unresolved spread of water normals before
+  // the underwater branch. Photo subframes cover a smaller footprint.
+  let nx=dpdx(n)*g.sampling.x;
+  let ny=dpdy(n)*g.sampling.x;
+  let slopeVariance=(dot(nx,nx)+dot(ny,ny))*.08333333;
   // The procedural grid uses fwidth. Filter it before the per-pixel
   // upper/lower interface split, while this branch is still uniform.
   var board=vec3f(0.);
@@ -1019,7 +1024,11 @@ fn poolExtras()->bool{return true;}
   // rather than letting a single facet become a flickering pin of light.
   let footprint=smoothstep(.003,.048,pixel)*water*sat(scale*1.6);
   let rough=sqrt(.015876+.029*contact+.045*footprint+2.*open.z);
-  let spec=ggx(n,view,rough,f0)*l;
+  // GGX uses perceptual roughness to the fourth power. Fold slope
+  // variance into that distribution, leaving a still pool perfectly sharp.
+  let spread=min(.004,slopeVariance*.54)*g.transport.w*water;
+  let lobe=sqrt(sqrt(rough*rough*rough*rough+spread));
+  let spec=ggx(n,view,select(rough,lobe,spread>0.),f0)*l;
   let analyzer=poolAnalyzer(view,n,mu,water,footprint);
   // The pool reflects a little more sky than water does. Over dark water that
   // would lie as flat gray patches.

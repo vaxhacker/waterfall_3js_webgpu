@@ -1372,7 +1372,7 @@ export class Renderer {
     const stone = this.looks.shows('stone window', true, '', false, () => p.ready(() => p.warm('placedStone')))
     // Never the stone without what grows on it. The last picture stays until then.
     screen.deferred = !stone || (coatPlants(s).length > 0 && !coat?.scene.complete(s))
-    if (!screen.deferred) screen.paint(this.device, { ...frame, stone: p.placedStone, coat }, force)
+    if (!screen.deferred) screen.paint(this.device, { ...frame, stone: p.placedStone, bank: this.assets.bankPasses[0]!, coat }, force)
   }
   /** What a window needs to grow moss and lichen on a stone of its own. Every
    * pass gets ready as the window opens, so that no kind has to wait for it. */
@@ -2857,7 +2857,8 @@ export class Renderer {
       const priorReflection = this.waterHistory?.advance(cmd, camera.vp, camera.pictureTime,
         `${this.area} ${s.basin} ${q} ${rays} ${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${this.stones?.revision} ${slide?.revision}`, opening)
       real.push(...(priorReflection ?? [...camera.vp.elements, 0, 1]), survey, film?.plan.bounces ?? 1,
-        +(misty && rays >= 2 && s.shadows), +!fog, surface ? s.rockScan / 100 : 0, 0)
+        +(misty && rays >= 2 && s.shadows), +!fog, surface ? s.rockScan / 100 : 0,
+        photoreal && s.model === 'Physical' ? cinema?.light ?? 0 : 0)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)

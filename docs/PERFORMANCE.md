@@ -117,12 +117,18 @@ The original offline test page could omit processors that need a secure context.
 
 ## Cinematic close-ups
 
-**Performance → Graphics → Cinematic** starts off. It adds detail to the main view without changing the scene file, water simulation, plant placement or collision surfaces. The comparisons below use Ultra at 1280 × 720 with the same camera and three simulation frames in each pair. The right column uses Fractured slabs at 4K, 70% displacement, 100% vegetation and Dense waterfall. Open either image to inspect the edges at full size.
+**Performance → Graphics → Cinematic** starts off. It adds detail to the main view without changing the scene file, water simulation, plant placement or collision surfaces. The comparisons below use Ultra at 1280 × 720 with the same camera and three simulation frames in each pair. The right column uses Fractured slabs at 4K, 70% displacement, 100% vegetation, Dense waterfall and Light detail at zero. Open either image to inspect the edges at full size.
 
 | Ultra | Ultra with Cinematic |
 | --- | --- |
 | ![Hidden Sanctuary before](reviews/cinematic/sanctuary-before.webp) | ![Hidden Sanctuary with Cinematic](reviews/cinematic/sanctuary-after.webp) |
 | ![Through the Ferns before](reviews/cinematic/ferns-before.webp) | ![Through the Ferns with Cinematic](reviews/cinematic/ferns-after.webp) |
+
+**Light detail** starts at 100% when Cinematic is enabled. See the [shot guide and GPU measurements](reviews/PHOTOGRAPHIC-LIGHT.md). Both photographic looks use it in the Physical view. A value of zero keeps the earlier lighting, including the eight-sample ambient occlusion. It leaves the geometry and selected scan in place. The main image and Photo use the chosen lighting. Miniatures and benchmark runs bypass it.
+
+With ambient occlusion on, the full setting measures a surface normal from four neighbours and tests three distances along eight directions in the depth buffer. Each direction contributes its strongest nearby obstruction and a bounded amount of reflected colour. It costs more than the original screen-space shading. Intermediate slider values evaluate both versions. Turn off ambient occlusion to skip both and keep the other lighting changes. Offscreen objects cannot contribute to this effect.
+
+Displacement fades at the nominal waterline. Floods and tides move past this fixed band, and collisions use the original rock. The scan supplies colour. The shader estimates local relief from its brightness, which can also pick up changes in pigment. The shader filters the grain at distance and softens it on wet surfaces. The pool uses the variation in the wave normals across a pixel to soften unresolved highlights. The existing colour controls still apply after this lighting.
 
 The site requests only the chosen rock scan. Both resolutions use the same 4096 × 4096 source. The 2K option downsamples before upload. With mipmaps, a single RGBA texture adds about 21 MiB at 2K or 85 MiB at 4K, excluding decode buffers. Switching scans releases the previous texture. Compact atlases and failed loads keep the original stone. The offline edition embeds all three files, adding about 8.7 MiB to the HTML.
 
