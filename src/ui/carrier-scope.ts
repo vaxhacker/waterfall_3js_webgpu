@@ -1,15 +1,16 @@
-import { html, LitElement, svg } from 'lit'
+import { html, svg } from 'lit'
 import { carrierDepth, type Carrier } from '../sim/carrier'
 import type { MeterReader } from '../sim/mixer'
 import { optics, sector } from './carrier-optics'
 import { emit } from './events'
+import { GestureAxis } from './gesture-axis'
+import { ScenePart } from './scene-part'
 import { harmonicDrag } from './harmonic-drag'
 import { position, noteName } from './carrier-tuning'
-import { VisibleMeter } from './visible-meter'
+import { peakDb as db, VisibleMeter } from './visible-meter'
 import styles from './styles/carrier-scope.css'
 
 const beatPeriod = (hz: number) => !hz ? 'Unison' : hz > 1 ? `${Math.round(1000 / hz)} ms` : `${Number((1 / hz).toFixed(2))} s`
-const db = (peak: number) => Math.max(-60, Math.min(6, 20 * Math.log10(peak)))
 
 const ticks = Array.from({ length: 12 }, (_, i) => svg`<path transform=${`rotate(${51.6 - 103.2 * i / 11})`}
   d=${i === 10 ? 'M114 0h7' : 'M114 0h3'}/>`)
@@ -32,12 +33,15 @@ const pairTip = 'Target frequencies before glide and sweep. The beat period is t
 
 /** Animation is a preview of the beat and sweep rates, never an audio
  * clock. Only the outer meters use measured samples from the Carrier bus. */
-class CarrierScope extends LitElement {
+class CarrierScope extends ScenePart {
   static override properties = {
+    base: { attribute: false },
     pair: { attribute: false }, root: { type: Number }, status: {}, reader: { attribute: false },
   }
   static override styles = styles
   declare pair: Carrier
+  declare base?: Carrier
+  private get written() { return this.base ?? this.pair }
   declare root?: number
   declare status: string
   declare reader?: MeterReader
@@ -58,13 +62,20 @@ class CarrierScope extends LitElement {
     span: number
     fine: number
     pitch: (step:number)=>number
-    start: Pick<Carrier,'audioCarrierHz'|'audioCarrierBlend'>
+    hz: GestureAxis
+    blend: GestureAxis
   } | undefined
 
-  private change(pitch:number, blend:number) {
+  private change(pitch:number, blend:number, event?:PointerEvent|KeyboardEvent) {
     const patch: Partial<Carrier> = {}
-    if (pitch !== this.pair.audioCarrierHz) patch.audioCarrierHz = pitch
-    if (blend !== this.pair.audioCarrierBlend) patch.audioCarrierBlend = blend
+    if (pitch !== this.written.audioCarrierHz) patch.audioCarrierHz = pitch
+    if (blend !== this.written.audioCarrierBlend) patch.audioCarrierBlend = blend
+    for (const key of ['audioCarrierHz', 'audioCarrierBlend'] as const) {
+      const value = patch[key]
+      if (value === undefined) continue
+      if (event && !this.hands.begin(event, key, this.written[key])) return
+      this.hands.move(key, value)
+    }
     if (Object.keys(patch).length) emit(this,'tune',patch)
   }
 
@@ -74,13 +85,13 @@ class CarrierScope extends LitElement {
     const rect = target.getBoundingClientRect()
     const span = Math.min(rect.width, rect.height * 256/232)
     if (span <= 0) return
-    const { audioCarrierHz, audioCarrierBlend } = this.pair
+    const { audioCarrierHz, audioCarrierBlend } = this.written
     this.gesture = {
       target, span, id:event.pointerId, x:event.clientX, y:event.clientY, fine:event.shiftKey ? .12 : 1,
-      start: {audioCarrierHz, audioCarrierBlend}, pitch:harmonicDrag(audioCarrierHz,this.root ?? 110),
+      hz: new GestureAxis(audioCarrierHz), blend: new GestureAxis(audioCarrierBlend), pitch:harmonicDrag(audioCarrierHz,this.root ?? 110),
     }
     target.focus({preventScroll:true})
-    target.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => this.finish())
     event.preventDefault()
     window.addEventListener('blur',this.finish)
     this.requestUpdate()
@@ -92,32 +103,34 @@ class CarrierScope extends LitElement {
     const x=event.clientX-drag.x, y=drag.y-event.clientY
     const scale=drag.fine/drag.span
     const hz = drag.pitch((Math.abs(x)<2 ? 0 : x) * scale * 24)
-    const blend=drag.start.audioCarrierBlend+(Math.abs(y)<2 ? 0 : Math.round(y*scale*172))
-    this.change(hz, Math.min(100, Math.max(0,blend)))
+    const blend=drag.blend.start+(Math.abs(y)<2 ? 0 : Math.round(y*scale*172))
+    this.change(drag.hz.move(hz, this.written.audioCarrierHz),
+      drag.blend.move(Math.min(100, Math.max(0, blend)), this.written.audioCarrierBlend), event)
   }
 
   private readonly finish = (event?: Event) => {
     const drag=this.gesture
     if (!drag || (event instanceof PointerEvent && event.pointerId !== drag.id)) return
+    this.hands.end('audioCarrierHz')
+    this.hands.end('audioCarrierBlend')
     this.gesture=undefined
     window.removeEventListener('blur', this.finish)
     if (drag.target.hasPointerCapture(drag.id)) drag.target.releasePointerCapture(drag.id)
-    if (event?.type === 'pointercancel') this.change(drag.start.audioCarrierHz,drag.start.audioCarrierBlend)
+    if (event?.type === 'pointercancel' || event instanceof KeyboardEvent)
+      this.change(drag.hz.cancel(this.written.audioCarrierHz), drag.blend.cancel(this.written.audioCarrierBlend))
     this.requestUpdate()
   }
 
   private key(event: KeyboardEvent) {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     if (this.gesture && event.key === 'Escape') {
-      const {start}=this.gesture
-      this.finish()
-      this.change(start.audioCarrierHz,start.audioCarrierBlend)
+      this.finish(event)
     } else if (!this.gesture && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
       const sign = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 1 : -1
-      const {audioCarrierHz: hz, audioCarrierBlend: blend} = this.pair
+      const {audioCarrierHz: hz, audioCarrierBlend: blend} = this.written
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-        this.change(hz,Math.max(0,Math.min(100,blend+sign*(event.shiftKey?1:5))))
-      else this.change(harmonicDrag(hz,this.root ?? 110)(sign*(event.shiftKey?.1:1)), blend)
+        this.change(hz,Math.max(0,Math.min(100,blend+sign*(event.shiftKey?1:5))), event)
+      else this.change(harmonicDrag(hz,this.root ?? 110)(sign*(event.shiftKey?.1:1)), blend, event)
     } else return
     event.stopPropagation()
     event.preventDefault()
@@ -164,7 +177,7 @@ class CarrierScope extends LitElement {
     const turn = (peaks ? this.beat : Math.sqrt(offset / 32) * .78) * sector
     const energy = peaks ? (db(Math.max(...peaks)) + 60) / 66 : 0
     const state = this.status || (this.motion.matches ? 'Reduced motion'
-      : !peaks ? 'Preview' : Math.max(...peaks) < .001 ? 'Dry below −60 dB' : 'Dry · dBFS')
+      : !peaks ? 'Preview' : db(Math.max(...peaks)) <= -60 ? 'Dry below −60 dB' : 'Dry · dBFS')
     return html`
       <div class="pair" data-tip=${pairTip}>
         <span class="first">Tone I<b>${hz.toFixed(1)} <i>Hz</i></b></span>

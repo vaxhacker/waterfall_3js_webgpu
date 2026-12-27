@@ -21,6 +21,17 @@ import type { SlideFrame } from './slides'
 import type { Crossfader, SceneSlot, Side } from './crossfader'
 export { createStudio, grainPitch, grainShape, joinLoop } from './sound-studio'
 
+// A source window can inspect and play its own instrument. Output,
+// capture, device startup and master routing stay with the application.
+export type RackAudio = Pick<FallsAudio,
+  'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
+  'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail' |
+  'insert' | 'tapeMeter' | 'tapMeter' | 'ping' | 'hole' | 'glue' | 'eqScope' |
+  'sampleRate' | 'limiter' | 'converter' | 'vent' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
+    /** A scoped deck can see a different scene and listener from the main view. */
+    readonly area?: AreaResponse | undefined
+  }
+
 export class FallsAudio {
   private studio: SoundMixer<AudioContext> | undefined
   constructor(
@@ -43,6 +54,46 @@ export class FallsAudio {
   /** Sound is on, but its output has failed. It is asked for again until it returns. */
   get lost() {
     return this.enabled && !!this.studio && outputFailed(this.studio.ctx)
+  }
+  private readonly instruments = new WeakMap<SceneSlot, RackAudio>()
+  /** The same stable callbacks serve the window and the strip. Resolve the
+   * voice on use so a swap, pause or audio restart never retains a deck. */
+  forSlot(slot?: SceneSlot): RackAudio {
+    if (!slot) return this
+    const saved = this.instruments.get(slot)
+    if (saved) return saved
+    const deck = () => this.state === 'running' ? this.studio?.instrument(slot) : undefined
+    const output = this
+    const audio: RackAudio = {
+      get sampleRate() { return output.sampleRate },
+      get area() { return deck()?.area },
+      get limiter() { return output.limiter },
+      get converter() { return output.converter },
+      get glue() { return output.glue },
+      get eqScope() { return output.eqScope },
+      insert: id => deck()?.insert(id),
+      dub: id => id === 'Master' ? this.dub(id) : deck()?.insert(id)?.dub,
+      resonator: id => id === 'Master' ? this.resonator(id) : deck()?.insert(id)?.resonator,
+      hole: id => id === 'Master' ? this.hole(id) : deck()?.insert(id)?.hole,
+      vent: id => id === 'Master' ? this.vent(id) : deck()?.insert(id)?.vent,
+      warmth: id => id === 'Master' ? this.warmth(id) : deck()?.insert(id)?.warmth,
+      gate: id => id === 'Master' ? this.gate(id) : deck()?.insert(id)?.gate,
+      ping: test => test.track === 'Master' ? this.ping(test) : !!deck()?.ping(test),
+      tapeMeter: id => id === 'Tape' ? this.tapeMeter(id) : deck()?.tapeMeter(id),
+      tapMeter: () => deck()?.tapMeter(),
+      readTick: () => deck()?.readTick(),
+      readStep: () => deck()?.readStep() ?? -1,
+      readVoice: id => deck()?.readVoice(id),
+      playVoice: (id, note, velocity) => deck()?.playVoice(id, note, velocity),
+      beginVoice: id => this.beginVoice(id, slot),
+      holdGrain: pitch => this.state === 'running' ? this.studio?.holdGrain(pitch, slot) : undefined,
+      grainMeter: () => deck()?.grainMeter(),
+      readField: () => deck()?.readField(),
+      meterLevels: (id, stage) => id === 'Master' ? this.meterLevels(id, stage) : deck()?.meterLevels(id, stage) ?? noSignal,
+      clearTail: () => this.studio?.instrument(slot)?.clearTail(),
+    }
+    this.instruments.set(slot, audio)
+    return audio
   }
   readonly readVoice = (id: MonitoredVoice) => this.state === 'running' ? this.studio?.readVoice(id) : undefined
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
@@ -120,7 +171,8 @@ export class FallsAudio {
     return this.studio?.ctx.sampleRate ?? 48000
   }
   readonly readBeat = () => this.state === 'running' ? this.studio?.readBeat() : undefined
-  readonly readTick = () => this.state === 'running' ? this.studio?.readTick() : undefined
+  readonly readTick = (surface?: Settings) => this.state === 'running' ? this.studio?.readTick(surface) : undefined
+  readonly readPulse = (surface?: Settings) => this.state === 'running' ? this.studio?.readPulse(surface) : undefined
   readonly readStep = () => (this.state === 'running' ? (this.studio?.readStep() ?? -1) : -1)
   get output() {
     return this.studio?.output

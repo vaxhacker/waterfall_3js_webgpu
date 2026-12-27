@@ -76,7 +76,8 @@ async function checkDroneAudio(page) {
 
     // Two half-strength gestures should share one breath. Compare the
     // indicator during the attack while both envelopes are still rising.
-    for (const strength of [0.5, 1]) {
+    let single
+    for (const [strength, tap] of [[1, false], [.5, true], [1, true]]) {
       const clock = new OfflineAudioContext(2, 24000, 48000)
       const join = clock.createChannelMerger(2)
       join.connect(clock.destination)
@@ -92,11 +93,11 @@ async function checkDroneAudio(page) {
       const drone = createDidgeridoo(nodes, join)
       const s = { ...base, audioDidgeridooAccents: strength * 100 }
       drone.update(s, 0)
-      const hit = clock.suspend(0.2), sample = clock.suspend(0.21)
+      const hit = clock.suspend(0.2), sample = clock.suspend(0.212)
       const work = clock.startRendering()
       await hit
       drone.pulse(s, 0, clock.currentTime, 0.17)
-      drone.play(0, strength)
+      if (tap) drone.play(0, strength)
       await clock.resume()
       await sample
       const phase = drone.read().phase
@@ -104,7 +105,12 @@ async function checkDroneAudio(page) {
       const pressure = peak((await work).getChannelData(1)) / 0.29
       drone.close()
       check(Math.abs(pressure - phase) < 0.055 && pressure <= 1.0001, 'meter and attack pressure disagree')
-      check(strength === 1 ? phase > 0.98 && phase <= 1 : phase > 0.68 && phase < 0.76, 'overlapping attacks')
+      if (!tap) single = { phase, pressure }
+      else if (strength === 1) {
+        check(phase > 0.98 && phase <= 1, 'full attack')
+        check(Math.abs(pressure - single.pressure) < .02 && Math.abs(phase - single.phase) < .055,
+          'a downbeat tap shares the pressure of one full attack')
+      } else check(phase > 0.68 && phase < 0.76, 'overlapping attacks')
     }
 
     const rate = 48000
@@ -174,7 +180,7 @@ export async function checkDidgeridoo(page) {
     el.events = []
     el.reads = 0
     el.readVoice = () => ({ level: 0.08, phase: 0.4, time: ++el.reads / 20 })
-    el.beatClock = () => 6
+    el.beatClock = () => el.tick ?? 6
     el.addEventListener('tune', ({ detail }) => {
       el.settings = { ...el.settings, ...detail }
       el.writes.push(detail)
@@ -196,6 +202,15 @@ export async function checkDidgeridoo(page) {
     assert.equal(await count(), 0)
     assert.ok(await accent.isDisabled())
     assert.match(await status.innerText(), /off or paused/)
+    const bright = await host.evaluate(async el => {
+      const saved = el.settings
+      el.settings = { ...saved, audioRoot: 110, audioMood: 1, audioDidgeridooTune: 0, audioSynth: 0, audioWf2080: 0 }
+      await el.updateComplete
+      const displayed = el.shadowRoot.querySelector('.frequency span').textContent
+      el.settings = saved
+      return displayed
+    })
+    assert.equal(bright, '61.7 Hz')
     assert.equal(await host.getByRole('slider').count(), 10)
     assert.equal(await preset.inputValue(), '', 'no sound is chosen while silent')
     await preset.focus()
@@ -272,7 +287,23 @@ export async function checkDidgeridoo(page) {
     ])
     assert.ok(await host.evaluate(el => el.writes.every(p => Object.keys(p).every(k => k.startsWith('audioDidgeridoo')))))
     assert.deepEqual(await host.evaluate(el => [el.settings.audioLevel, el.settings.audioTempo, el.settings.routes]), [26, 83, { audioDidgeridooLips: 2 }])
-    await host.evaluate(el => { el.settings = { ...el.settings, audioMixDidgeridooMute: 1 } })
+    // At +2 the first Slate dub chord excludes the root, the second contains it.
+    // Advance only the clock, so settings updates cannot mask a stale readout.
+    await host.evaluate(el => {
+      el.saved = el.settings
+      el.tick = 0
+      el.settings = { ...el.settings, ...window.model.synthPresets['Slate dub'], audioRoot: 110, audioMood: 1,
+        audioDidgeridooTune: 0, audioSynth: 50, audioSynthKeys: 0, audioSynthTune: 2, audioMixSynthDry: 0, audioWf2080: 0 }
+    })
+    const hz = value => host.locator('.frequency span').filter({ hasText: value + ' Hz' }).waitFor()
+    await hz('69.3')
+    await host.evaluate(el => { el.tick = 16 })
+    await hz('61.7')
+    await host.evaluate(el => { el.tick = 32 })
+    await hz('69.3')
+    await host.evaluate(el => { el.settings = { ...el.settings, audioMood: 0 } })
+    await hz('55.0')
+    await host.evaluate(el => { el.settings = { ...el.saved, audioMixDidgeridooMute: 1 } })
     assert.match(await status.innerText(), /muted/)
     await host.evaluate(el => { el.settings = { ...el.settings, audioMixDidgeridooMute: 0, audioMixFallsSolo: 1 } })
     assert.match(await status.innerText(), /soloed/)

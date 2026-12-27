@@ -1,3 +1,4 @@
+import { chordStep } from './mood-design'
 import { draw } from './note'
 import type { City } from './city-design'
 
@@ -93,4 +94,28 @@ export function streetClock(now: number) {
 export function voicing(index: number) {
   const choose = (lane: number, options: number[]) => options[Math.floor(draw(2815, index, lane) * options.length)]!
   return [0, choose(12, [5, 7]), choose(13, [10, 12]), 15, choose(14, [19, 22, 26])]
+}
+
+// Two different parts can snap to the same chord tone. Try the closest
+// alternative within a minor third of the written note, leaving room for
+// its neighbours. Keep the bass and every note that already fits.
+export function citySteps(s: Parameters<typeof chordStep>[0], written: readonly number[]) {
+  const steps = written.map(step => chordStep(s, step))
+  for (const [i, upper] of written.entries()) {
+    const lower = written[i - 1], shared = steps[i]
+    if (lower === undefined || lower === upper || shared === undefined || shared !== steps[i - 1]) continue
+    const next = steps[i + 1] ?? Infinity, previous = steps[i - 2] ?? -Infinity
+    for (let distance = 1; distance <= 3; distance++) {
+      const up = upper + distance, down = lower - distance
+      if (upper !== shared && up >= shared + 2 && up <= next - 2 && chordStep(s, up) === up) {
+        steps[i] = up
+        break
+      }
+      if (i > 1 && lower !== shared && down <= shared - 2 && down >= previous + 2 && chordStep(s, down) === down) {
+        steps[i - 1] = down
+        break
+      }
+    }
+  }
+  return steps
 }

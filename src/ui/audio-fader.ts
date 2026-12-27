@@ -4,8 +4,8 @@ import { mixKey, type Strip } from '../sim/mixer'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
 import { controls, defaults } from '../sim/settings'
 import './precise-value'
-import { HeldValue } from './held-value'
-import { RotaryDrag } from './rotary'
+import { DialGesture } from './dial-gesture'
+import { SceneGesture } from './scene-gesture'
 import { foundation } from './foundation'
 import style from './styles/audio-fader.css'
 
@@ -27,22 +27,25 @@ function format(value: number, mode: FaderMode) {
 export class AudioFader extends LitElement {
   static override styles = [...foundation, style]
   static override properties = {
+    scene: { attribute: false },
     master: {type:Boolean},
     destination: {},
     strip: { attribute: false },
     returnId: {},
     horizontal: {type:Boolean, reflect:true}, mode: { reflect: true },
-    value: { type: Number },
+    value: { type: Number }, saved: { type: Number },
   }
   declare horizontal?:boolean
+  declare scene?: object | undefined
   declare master?: boolean
   declare destination?: 'speakers' | 'stream'
   declare strip?: Strip
   declare returnId?: TapeReturn
   declare mode: FaderMode
   declare value: number
-  private readonly drag = new RotaryDrag()
-  private readonly hand = new HeldValue(this)
+  declare saved?: number
+  private readonly gestures = new SceneGesture(this)
+  private readonly hand = new DialGesture(this, this.gestures, () => this.master ? undefined : this.key)
 
   get key() {
     if (this.master) return 'audioLevel'
@@ -56,21 +59,27 @@ export class AudioFader extends LitElement {
     emit(this, 'tune', { [this.key]: value })
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if ((['master', 'strip', 'returnId', 'mode'] as const).some(name => changed.has(name))) this.hand.end()
+    if ((['scene', 'master', 'strip', 'returnId', 'mode'] as const).some(name => changed.has(name))) {
+      this.gestures.retire()
+      this.hand.end()
+    }
   }
   protected override render() {
-    const mode = this.mode, value = this.hand.value ?? this.value
+    const mode = this.mode, value = this.hand.value ?? this.saved ?? this.value
     const [name, min, max, step, unit] = controls[this.key]
     const label = this.destination === 'stream' ? 'Stream volume' : this.destination === 'speakers' ? 'Speaker volume' : name
     const reset = () => this.tune(defaults[this.key])
     const text = this.master ? Math.round(value) + '%' : format(value, mode)
     const decibels = this.master ? text : value <= -60 ? 'Off' : text + ' ' + unit
+    const live = !this.master && this.hand.value === undefined && this.value !== value
+      ? format(this.value, mode) : undefined
+    const spokenLevel = live === undefined ? decibels : decibels + ' · Live ' + live + ' ' + unit
     const input = (e: Event) => {
       const next = Number((e.currentTarget as HTMLInputElement).valueAsNumber.toFixed(1))
       this.hand.move(next)
       this.tune(next)
     }
-    const press = (e: PointerEvent) => this.hand.press(e, value)
+    const press = (e: PointerEvent) => this.hand.press(e, value, mode === 'Dry' ? undefined : value)
     const key = (e: KeyboardEvent) => this.hand.key(e, value)
     if (mode !== 'Dry') {
       const pan = mode === 'Pan'
@@ -86,20 +95,20 @@ export class AudioFader extends LitElement {
       return html`<div class="rotary" data-tip=${tip} style=${'--turn:' + turn + 'deg'}>
         <span class="dial" aria-hidden="true"><i></i></span>
         <span class="caption">${caption}</span>
-        <precise-value .param=${this.key} .value=${value} .label=${label} .text=${text}></precise-value>
+        <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>
         <input type="range" data-setting=${this.key} min=${min} max=${max} step=${step} .value=${String(value)}
-          aria-label=${label} aria-valuetext=${pan ? spoken : decibels} aria-description=${tip}
-          @input=${input} @dblclick=${reset} @keydown=${key} @blur=${this.hand.end}
-          @pointerdown=${(e: PointerEvent) => { press(e); this.drag.start(e, value) }}
-          @pointermove=${(e: PointerEvent) => this.drag.move(e)}
-          @lostpointercapture=${() => this.drag.end()} />
+          aria-label=${label} aria-valuetext=${pan ? spoken + (live ? ' · Live ' + live : '') : spokenLevel} aria-description=${tip}
+          @input=${input} @dblclick=${reset} @keydown=${key}
+          @pointerdown=${press}
+          @pointermove=${(e: PointerEvent) => this.hand.turn(e)}
+          @lostpointercapture=${this.hand.end} />
         </div>`
     }
     if (this.horizontal) return html`<input type="range" data-setting=${this.key}
       min=${min} max=${max} step=${step} .value=${String(value)}
-      aria-label=${label} aria-valuetext=${decibels} @input=${input} @dblclick=${reset}
-      @pointerdown=${press} @keydown=${key} @blur=${this.hand.end} />
-      <precise-value .param=${this.key} .value=${value} .label=${label} .text=${text}></precise-value>`
+      aria-label=${label} aria-valuetext=${spokenLevel} @input=${input} @dblclick=${reset}
+      @pointerdown=${press} @keydown=${key} />
+      <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>`
     return html`
       <div class="track" style=${`--interval:${100 * (this.master ? 25 : 12) / (max - min)}%`}>
         <div class="marks" ?data-percent=${this.master} aria-hidden="true">
@@ -110,13 +119,13 @@ export class AudioFader extends LitElement {
         </div>
         <input
           type="range" data-setting=${this.destination === 'stream' ? nothing : this.key} min=${min} max=${max} step=${step} .value=${String(value)}
-          aria-label=${label} aria-orientation="vertical" aria-valuetext=${decibels}
+          aria-label=${label} aria-orientation="vertical" aria-valuetext=${spokenLevel}
           aria-description=${this.destination === 'stream' ? 'Volume for viewers. Double-click to reset.'
             : this.master ? 'Master volume for playback and recording. Double-click to reset.' : this.returnId ? 'Set the wet return level. Double-click for −9 dB. Home silences the return.'
             : 'Set the direct sound. Double-click for 0 dB. Home turns it off and leaves both sends unchanged.'}
-          @input=${input} @dblclick=${reset} @pointerdown=${press} @keydown=${key} @blur=${this.hand.end} />
+          @input=${input} @dblclick=${reset} @pointerdown=${press} @keydown=${key} />
       </div>
-      <precise-value .param=${this.key} .value=${value} .label=${label} .text=${text}></precise-value>`
+      <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>`
   }
 }
 customElements.define('audio-fader', AudioFader)

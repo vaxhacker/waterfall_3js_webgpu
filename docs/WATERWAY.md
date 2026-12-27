@@ -1,24 +1,35 @@
-# Waterway
+# Add a room, pool or river to a scene
 
-Open **Apps → Water → WATERWAY**. Read the drawing from left to right. The check marks show what is in the scene. The illustration follows a basin preview before the scene changes.
+Open **Explorer → World**. On a phone expand **World → All controls together**. The drawing below **Landscape** shows the active room, pool and banks. Each switch edits the open scene immediately. Use global **Undo** to step back.
 
-## Add an arch without adding a river
+## Start with the land
 
-Choose **Roman arch** in the middle column. If **No river** was selected it stays selected. **Scene intake** brings back a direct feed's own entrance. With a river, use **Rock ledge** for a natural lip.
+Try **Golden Hour**. The landscape is **Open highlands** and the space is **Gorge**. You can keep both while you add a building. The camera stays where you put it.
 
-## Take the river indoors
+| Liminal | Riveria | What you see | What controls the land |
+| --- | --- | --- | --- |
+| Off | Off | The original landscape | Landscape |
+| Off | On | Outdoor pool and terrace | Pool placement |
+| On | Off | Room with its own water | Room placement |
+| On | On | Pool inside the room | Room placement |
 
-1. Under **Upstream**, choose **Liminal corridor**. Choose **River view** to move the camera above the falls.
-2. Under **Basin**, choose **Liminal Spaces**. Review the drawing, then choose **Apply Liminal Spaces** or **Cancel**. The entrance and channel keep their current styles.
-3. Open **Chroma Flow** to color the water. **Upstream River** controls the bend, bed and current.
+Turn on **Riveria**, choose **Fit to banks**, then turn on **Liminal**. Set **Room placement** to **Replace land**. Your pool is indoors. Turn **Liminal** off and the pool returns to the banks. Turn **Riveria** off to uncover the original site.
 
-## Get back to the forest
+- **Replace land** hides the landscape while the structure is on.
+- **Fit to banks** clears space for the structure and keeps the outer terrain.
+- **Share banks** lets the land pass through the room. A pool still needs space for its walls and deck.
 
-Choose **Restore original** to see the waterway as it opened, then apply it. This restores the river switch, channel, entrance, region, city basin and sluice, and the pool and gallery settings used by Waterway. Lighting, sound, camera and river shape stay as they are. **Undo** takes back the last scene edit. **Apps → History** can return to an earlier step with all its edits.
+**When outdoors** sets the pool placement to use once the room is off. You can change it while the pool is inside. Open **Liminal Spaces** for the building and **Riveria** for the pool and deck.
 
-For a new natural waterway choose **Forest river**, **Rock ledge**, then **Gorge → Apply Gorge**. Gorge selects Cedar ravine. Forest river alone leaves the basin in place. When a forest river already runs through a landscape, Waterway fits a new pool or gallery to its banks. For an older scene with a forest river on built banks, choose **Fit to banks** and review the preview before applying.
+## Choose how the water arrives
 
-Older scenes that match the basin still open with those settings. If you previously saved combinations on this device, **Earlier combinations** lets you preview and apply one. Save the scene to keep your edits.
+- Leave **River** off for direct feed. Try **Roman arch** under **Entrance**. The arch appears at the lip without starting a river. Choose **Auto** to restore the scene intake.
+- Turn **River** on for an upstream channel. **Auto** follows the site. A named style stays fixed through room and pool changes. Turning the river off keeps that choice for next time.
+- **Forest river** uses built banks when a structure replaces the land. Choose **Fit to banks** on the active structure to keep natural banks.
+
+**Upstream River** also has the channel style beside its flow controls. **Waterfall Designer** has the entrance beside the nozzle. Save the scene to keep the whole combination.
+
+If this device has old Waterway combinations, **Saved layouts** recalls the channel, entrance and destination together. Lake, Cavern and Flooded ruins select their named landscape. Gorge uncovers the land you already have.
 
 ## Follow the Water
 

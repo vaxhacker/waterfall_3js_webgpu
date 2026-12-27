@@ -83,7 +83,7 @@ export class JuliaFracter extends PostPanel {
         ${this.program('JUL1A FRACTER', juliaPrograms, programs)}${this.power()}
       </header>
       <div class="matrix">
-        <orbit-display .base=${this.settings} .source=${live} .running=${this.running} .readTime=${this.readTime}>
+        <orbit-display .scene=${this.sliderVisit} .base=${this.settings} .source=${live} .running=${this.running} .readTime=${this.readTime}>
           <output aria-live="off">${state}</output>
         </orbit-display>
         ${this.group(live.orbitPlane === 1 ? 'Orbit · seed inactive' : 'Orbit', ['julia', 'juliaX', 'juliaY', 'orbitPlane'])}

@@ -142,6 +142,19 @@ test('a second finger on the same setting does not free it when it lifts', () =>
   first.release()
 })
 
+test('removing a held range releases its setting even without pointerup', () => {
+  const app = launch(m, { tour: trial(m, { more: { routes: { mist: 1 }, depthA: 20 } }) })
+  app.run(1)
+  const hand = app.grab('mist').move(50)
+  assert.ok(hand.held)
+  near(app.live.mist, 50, 'held until the window closes')
+  hand.remove()
+  assert.equal(hand.held, false)
+  app.run(0.3)
+  assert.notEqual(app.live.mist, 50)
+  assert.equal(app.base.routes.mist, 1)
+})
+
 test('an edited rock is built first, and then the next one again if that lost its place', async (t) => {
   const { landscapes } = m, { worker } = landscapes
   const mesh = {

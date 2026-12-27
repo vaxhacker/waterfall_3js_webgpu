@@ -1,4 +1,6 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
+import type { Parameter } from '../sim/settings'
+import { ScenePart } from './scene-part'
 import { emit } from './events'
 import { oneWay, PressDrag, snap, wheelStep } from './press-drag'
 import styles from './styles/trim-wheel.css'
@@ -10,12 +12,13 @@ import styles from './styles/trim-wheel.css'
  * Colors come from --wheel-mark and --wheel-ink.
  * @fires adjust with the new value
  * @fires press */
-export class TrimWheel extends LitElement {
+export class TrimWheel extends ScenePart {
   static override styles = styles
   static override properties = {
     label: {}, value: { type: Number }, min: { type: Number }, max: { type: Number }, step: { type: Number }, text: {}, hint: {},
-    low: {}, high: {},
+    low: {}, high: {}, param: {},
   }
+  declare param?: Parameter
   declare label: string
   declare value: number
   declare min: number
@@ -35,16 +38,33 @@ export class TrimWheel extends LitElement {
     this.max = 1
     this.step = .01
   }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    // The strip reuses one wheel for every trim, including trims with
+    // identical ranges. A captured press belongs to the original setting.
+    if (this.hasUpdated && (changed.has('param') || changed.has('min') || changed.has('max') || changed.has('step'))) {
+      this.gestures.retire()
+      this.hands.endAll()
+    }
+  }
   private set(value: number) {
     const next = snap(value, this.min, this.max, this.step)
-    if (next !== this.value) emit(this, 'adjust', next)
+    if (next === this.value) return
+    if (this.param) this.hands.move(this.param, next)
+    emit(this, 'adjust', next)
   }
   private readonly start = (event: PointerEvent) => {
+    if (this.gesture.active || event.button || event.ctrlKey || !event.isPrimary) return
+    const width = (event.currentTarget as HTMLElement).getBoundingClientRect().width
+    const { param, value: from } = this, travel = oneWay()
+    if (!width || (param && !this.hands.begin(event, param, from))) return
     this.toggleAttribute('data-pointer', true)
-    const from = this.value, width = (event.currentTarget as HTMLElement).getBoundingClientRect().width || 1, travel = oneWay()
     this.gesture.start(event, {
       press: () => emit(this, 'press', undefined),
       move: (across, down) => this.set(from + travel(across, down) / width * (this.max - this.min)),
+    })
+    this.gestures.watch(event, () => {
+      this.gesture.drop()
+      if (param) this.hands.end(param)
     })
   }
   private readonly wheel = (event: WheelEvent) => {
@@ -62,10 +82,11 @@ export class TrimWheel extends LitElement {
         @input=${(e: Event) => this.set((e.currentTarget as HTMLInputElement).valueAsNumber)}
         @keydown=${(e: KeyboardEvent) => {
           this.removeAttribute('data-pointer')
-          if (e.key === 'Enter') emit(this, 'press', undefined)
+          if (this.param) this.hands.begin(e, this.param, this.value)
+          if (e.key === 'Enter' && !e.repeat) emit(this, 'press', undefined)
         }}
         @wheel=${this.wheel} @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${this.start} @pointermove=${this.gesture.move} @pointerup=${this.gesture.end}
-        @pointercancel=${this.gesture.cancel} />`
+        @pointercancel=${this.gesture.cancel} @lostpointercapture=${this.gesture.cancel} />`
   }
 }
 customElements.define('trim-wheel', TrimWheel)

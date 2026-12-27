@@ -1,3 +1,4 @@
+import { observeSize } from './observe-size'
 import { html, LitElement } from 'lit'
 import { controls } from '../sim/settings'
 import { valueScale } from '../sim/value-scale'
@@ -19,15 +20,13 @@ export class HeightScale extends LitElement {
   declare value: number
   /** The length of the scale in pixels, to leave out numbers that would touch. */
   declare private room: number
-  private readonly resize = new ResizeObserver(([entry]) => { if (entry) this.room = entry.contentRect.height })
 
   constructor() {
     super()
     this.room = 330
-  }
-  protected override firstUpdated() {
-    const scale = this.renderRoot.querySelector('drawn-slider')
-    if (scale) this.resize.observe(scale)
+    observeSize(this, ([entry]) => {
+      if (entry) this.room = entry.contentRect.height
+    }, 'drawn-slider')
   }
 
   protected override render() {

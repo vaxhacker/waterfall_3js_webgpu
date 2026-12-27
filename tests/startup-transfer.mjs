@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
+import { startupOutcome, startupRequests } from './startup-requests.mjs'
 import { gzipSync } from 'node:zlib'
 import { launchChrome } from './launch-chrome.mjs'
 
@@ -143,6 +144,13 @@ async function throttle(page, mbps) {
   })
 }
 
+async function waitForStartup(page, issues, visit) {
+  const result = await page.waitForFunction(startupOutcome, undefined, { timeout: 180000 })
+  const outcome = await result.jsonValue()
+  await result.dispose()
+  issues.check(visit, outcome.error)
+}
+
 export async function transferTest(root = 'dist', mbps = 24) {
   const starter = (path) => path.startsWith('/assets/start-')
   let interrupt = false
@@ -166,19 +174,16 @@ export async function transferTest(root = 'dist', mbps = 24) {
     const viewport = card ? { width: 1280, height: 720 } : { width: 384, height: 216 }
     const page = await browser.newPage({ viewport })
     const errors = []
+    const networkIssues = startupRequests(page, url)
     page.on('pageerror', (e) => errors.push(e.message))
     await page.addInitScript(measure)
     if (mbps) await throttle(page, mbps)
     console.log('Chrome', browser.version(), card ? 'Vulkan 1280×720' : 'SwiftShader 384×216', mbps || 'local', 'Mbit/s')
     for (const visit of ['cold', 'repeat']) {
       requests.length = 0
+      networkIssues.reset()
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 })
-      await page.waitForFunction(
-        () =>
-          (window.boot.frames[3]?.done && window.boot.reveal) || document.querySelector('cascade-lab')?.error,
-        null,
-        { timeout: 180000 },
-      )
+      await waitForStartup(page, networkIssues, visit)
       const data = await page.evaluate(() => {
         const el = document.querySelector('cascade-lab')
         const at = (name) => Math.round(performance.getEntriesByName(name)[0]?.startTime ?? 0)
@@ -195,8 +200,8 @@ export async function transferTest(root = 'dist', mbps = 24) {
           ...window.boot,
           paint: at('first-contentful-paint'),
           terrain: at('landscape-opening'),
-          adapter: el.lab.adapterLabel,
-          active: el.lab.ready && !el.lab.sim.paused,
+          adapter: el.lab?.adapterLabel,
+          active: el.lab?.ready && !el.lab.sim.paused,
           tour: !!el.tour,
           error: el.error,
           resources,
@@ -204,6 +209,9 @@ export async function transferTest(root = 'dist', mbps = 24) {
       })
       const terrainRequests = requests.filter((r) => r.path.startsWith('/terrain-'))
       console.log(visit, JSON.stringify({ ...data, terrainRequests }))
+      // A failed download can tear down the device before the first frame.
+      // Report the cause before trying to drain a missing GPU queue.
+      networkIssues.check(visit, data.error)
       await page.evaluate(async () => {
         const { lab } = document.querySelector('cascade-lab')
         lab.sim.paused = true
@@ -211,7 +219,6 @@ export async function transferTest(root = 'dist', mbps = 24) {
         await lab.device.queue.onSubmittedWorkDone()
       })
       assert.deepEqual(errors, [])
-      assert.ok(!data.error, data.error)
       if (card) assert.match(data.adapter, /^WebGPU/, 'The hardware test requires a hardware adapter')
       assert.ok(data.active && !data.tour)
       assert.ok(data.frames.at(-1).clock > data.frames[0].clock)
@@ -243,6 +250,7 @@ export async function transferTest(root = 'dist', mbps = 24) {
     // A fresh context needs both the mesh and the starter atlas. With two
     // preloads, Chrome could receive a 200 on retry and still lose the body.
     const retry = await browser.newPage({ viewport })
+    const retryIssues = startupRequests(retry, url)
     retry.on('pageerror', (e) => errors.push(e.message))
     await retry.addInitScript(measure)
     await throttle(retry, 6)
@@ -255,23 +263,20 @@ export async function transferTest(root = 'dist', mbps = 24) {
     assert.ok(requests.some(({ path }) => starter(path)), 'Expected a dropped starter request')
     requests.length = 0
     interrupt = false
+    retryIssues.reset() // Exclude the deliberately broken download.
     await Promise.all([retry.waitForEvent('domcontentloaded'), button.click()])
-    await retry.waitForFunction(
-      () => (window.boot.frames[3]?.done && window.boot.reveal) || document.querySelector('cascade-lab')?.error,
-      null,
-      { timeout: 180000 },
-    )
+    await waitForStartup(retry, retryIssues, 'retry')
     const recovered = await retry.evaluate(() => {
       const el = document.querySelector('cascade-lab')
       const frames = window.boot.frames
       return {
-        error: el.error,
-        scene: location.hash,
+        hash: location.hash,
+        scene: el.agentHost.scene,
         moving: el.lab?.ready && frames[3]?.clock > frames[0]?.clock,
       }
     })
-    assert.ok(!recovered.error, recovered.error)
-    assert.equal(recovered.scene, scene)
+    assert.equal(recovered.hash, scene)
+    assert.equal(recovered.scene, 'Carmine Returns')
     assert.ok(recovered.moving, 'The retried scene should be running')
     assert.equal(requests.filter(({ path }) => starter(path)).length, 1)
     assert.deepEqual(errors, [])

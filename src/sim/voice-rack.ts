@@ -98,6 +98,9 @@ export function createVoiceRack(
     pulse(s: AudioDesign, step: number, when: number, duration: number) {
       if (!paused) for (const [id, voice] of live) parts.run(id, () => voice.pulse?.(s, step, when, duration))
     },
+    recover(s: AudioDesign, step: number, when: number, duration: number, clock: number) {
+      if (!paused) for (const [id, voice] of live) parts.run(id, () => voice.recover?.(s, step, when, duration, clock))
+    },
     schedule(s: AudioDesign, now: number, horizon: number) {
       if (!paused) for (const [id, voice] of live) parts.run(id, () => voice.schedule?.(s, now, horizon))
     },

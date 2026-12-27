@@ -23,7 +23,7 @@ class OrbitControls extends ToolControls {
   }
   protected override render() {
     return html`<tool-face instrument="Orbit" heading="Orbit">
-      <shot-scope slot="scope" .settings=${this.settings} .rig=${this.rig}></shot-scope>
+      <shot-scope slot="scope" .scene=${this.editVisit} .settings=${this.settings} .rig=${this.rig}></shot-scope>
       <div @tune=${this.position}>${this.toolDials('frameYaw', 'framePitch', 'frameRadius')}</div>
       ${this.slider('smoothing')}
       <button class="replay" @click=${() => emit(this, 'reset-orbit', null)}>Recenter camera</button>

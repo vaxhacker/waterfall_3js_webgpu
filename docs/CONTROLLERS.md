@@ -18,6 +18,8 @@ Choose **Test**. Push a stick, squeeze a trigger or click a control on the drawi
 
 Try **R3**, the right stick click. Hold it until the three meters settle, then release. Spray rises fastest and Mist lingers longest. With no controller connected, hold the R3 cap on the drawing or move **Test level** and choose **Release**. Test shows the signal at every output while blocking camera movement, commands and slider changes. **End test** resumes control of the scene. Folding or closing the window where you began Test does the same.
 
+During a [PATHFINDER flight](PATHFINDER.md#pilot-controls), the mirror follows your hands. Select RT to see **PATHFINDER · Climb** with the default pilot layout. The rows show the scene outputs for RT. They stay idle while you fly. Choose **Test** to try those settings safely. Release the buttons and center the sticks before returning to flight.
+
 In WaterfallLISP, enter `(embed "KEYBINDINGZZZZZ")` to see the same signals and edit the same layout in a panel. Both views share Test mode.
 
 ![The standard controller with three independent outputs on R3](studio/bindings-gamepad.png)

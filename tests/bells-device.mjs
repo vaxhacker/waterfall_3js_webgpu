@@ -170,6 +170,25 @@ export async function checkBells(page) {
     assert.equal(await current('audioBells'), 37)
     assert.equal(await current('audioHammer'), 63)
 
+    // Cancellation belongs to this stroke, never to a later mixer edit or visit.
+    for (const end of ['cancel', 'blur', 'mixer', 'reload']) {
+      await glass.evaluate(el => el.addEventListener('pointerdown', e => { el.finger = e.pointerId }, { once: true }))
+      await page.mouse.move(x, box.y + box.height - 22)
+      await page.mouse.down()
+      await page.mouse.move(x, box.y + 20)
+      const raised = await current('audioBells')
+      assert.ok(raised > 90)
+      assert.equal(await glass.evaluate(el => el.hasAttribute('data-manual-hold')), true)
+      if (end === 'mixer') await patch({ audioBells: 52 })
+      if (end === 'reload') await host.evaluate(el => { el.scene = {} })
+      if (end === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+      else await glass.evaluate(el => el.dispatchEvent(new PointerEvent('pointercancel', { pointerId: el.finger, bubbles: true })))
+      await page.mouse.up()
+      assert.equal(await current('audioBells'), end === 'reload' ? raised : end === 'mixer' ? 52 : 37)
+      assert.equal(await glass.evaluate(el => el.hasAttribute('data-manual-hold')), false)
+      await patch({ audioBells: 37 })
+    }
+
     const arc = await transform('.right')
     const span = await host.locator('.spread .rail').boundingBox()
     const y = span.y - 52
@@ -222,7 +241,7 @@ export async function checkBells(page) {
     await host.locator('.right .glow[opacity="0.00"]').waitFor({ state: 'attached' })
     for (const [data, reason] of [
       [{ audioMixBellsMute: 1 }, /muted/], [{ audioMixBellsMute: 0, audioMixFallsSolo: 1 }, /soloed/],
-      [{ audioMixFallsSolo: 0, audioMixBellsDry: -60 }, /check sends/],
+      [{ audioMixFallsSolo: 0, audioMixBellsDry: -60 }, /Dry off · via B/],
       [{ audioMixBellsTapeB: -60 }, /Dry and sends off/],
       [{ audioMixBellsDry: -8, audioBells: 0 }, /Raise Glass bells/],
       [{ audioHammer: 52 }, /Water forge/], [{ oreForge: 1 }, /Tide wheel/],

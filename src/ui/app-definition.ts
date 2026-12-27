@@ -34,6 +34,8 @@ export type AppNeed =
   | 'readWasteTurn'
   | 'readDebris'
   | 'rig'
+  | 'camera'
+  | 'readField'
   /** Some previews must stay still or leave the live camera alone. */
   | 'windowLive'
   | 'windowRig'
@@ -51,6 +53,8 @@ export interface AppDefinition extends InstrumentSpec {
   id: string
   /** The name of its element. */
   element: `${string}-${string}`
+  /** A paged editor may need the control that unlocks a setting first. */
+  revealFocus?: boolean
   /** The heading in the Apps menu that it stands under. */
   heading: string
   /** Everyday words that should find it. */
@@ -62,7 +66,7 @@ export interface AppDefinition extends InstrumentSpec {
   use: string
   /** A line from the world of the Waterfall Co. */
   lore: string
-  /** Apps without a source strip declare their inputs here. Source editors get transport and meters. */
+  /** A channel already gets its deck's transport, meters, scene and voice. */
   needs: readonly AppNeed[]
   /** What it does in this scene, for the light in the menu. Empty is off. */
   active?: (s: Settings) => string

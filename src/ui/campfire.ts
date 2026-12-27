@@ -1,6 +1,5 @@
 import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
-import { guard } from 'lit/directives/guard.js'
 import { fireDynamics } from '../sim/environment'
 import { fireBend } from '../sim/fire'
 import { controls, shelters, type Parameter, type Settings } from '../sim/settings'
@@ -12,7 +11,9 @@ import { campScene } from './campfire-scene'
 import './device-power'
 import { emit, SettingsPanel } from './fields'
 import { icon } from './icons'
+import { PadControl } from './pad-control'
 import './preset-picker'
+import { travel } from './setting-step'
 import styles from './styles/campfire.css'
 
 const main = new Set<Parameter>(['flame', 'fireDraft', 'fuelLoad', 'flameRadius', 'warmth', 'firePower'])
@@ -24,16 +25,45 @@ const groups = [
   ['Sparks', 'Set the flight of sparks and the shape of the smoke column.', [...fireGroups.sparks, ...fireGroups.smoke]],
   ['Steam', 'Set water cooling, wood drying and the steam released on contact.', ['steam', ...steamKeys]],
 ] as const satisfies readonly [string, string, readonly Parameter[]][]
-const dragHint = 'Drag up to raise the flame or sideways to change the local draft. Use the Flame height and Local draft sliders for keyboard or exact edits.'
+const dragHint = 'Drag up to raise the flame or sideways to change the local draft. Arrow keys move one step, Shift moves ten. Use the Flame height and Local draft sliders for exact edits.'
 const observed = [...campfireKeys, 'region', 'gravity', 'wind', 'airTemp', 'boilingPoint', 'temperature', 'freeze'] as const
 
-function adjust(key: 'fireDraft' | 'flame', start: number, travel: number) {
-  const [, min, max, step] = controls[key]
-  const delta = travel * (max - min)
-  if (Math.abs(delta) < step / 2) return start
-  const ticks = Math.round((start - min + delta) / step)
-  return Math.max(min, Math.min(max, Number((min + ticks * step).toFixed(2))))
+/** The print can follow the wind while the pad keeps the two saved
+ * coordinates from the start of the drag. */
+class CampfirePad extends PadControl {
+  static override properties = { settings: { attribute: false }, preview: { type: Boolean } }
+  declare settings: Settings
+  declare preview: boolean
+
+  constructor() {
+    super()
+    this.addEventListener('pointerdown', e => { if (!this.preview) this.start(e) })
+    this.addEventListener('pointermove', this.move)
+    this.addEventListener('pointerup', this.stop)
+    this.addEventListener('pointercancel', this.stop)
+    this.addEventListener('keydown', e => { if (!this.preview) this.key(e) })
+  }
+  protected get padSettings() { return this.settings }
+  protected override get padMode() { return this.preview }
+  protected override get fineStep() { return 10 }
+  protected nudge(dx: number, dy: number) {
+    return dx ? { fireDraft: travel('fireDraft', this.settings.fireDraft, dx * controls.fireDraft[3]) }
+      : { flame: travel('flame', this.settings.flame, dy * controls.flame[3]) }
+  }
+  protected project(event: PointerEvent) {
+    const { width, height } = this.getBoundingClientRect()
+    if (!width || !height) return () => undefined
+    const { fireDraft, flame } = this.settings
+    const across = (controls.fireDraft[2] - controls.fireDraft[1]) / (width * .64)
+    const up = (controls.flame[2] - controls.flame[1]) / (height * .72)
+    return (e: PointerEvent) => ({
+      fireDraft: travel('fireDraft', fireDraft, (e.clientX - event.clientX) * across),
+      flame: travel('flame', flame, (event.clientY - e.clientY) * up),
+    })
+  }
+  protected override render() { return html`<slot></slot>` }
 }
+customElements.define('campfire-pad', CampfirePad)
 
 export class CampfireStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
@@ -58,37 +88,6 @@ export class CampfireStudio extends SettingsPanel {
       if (this.preview || (before && after && !observed.some(key => before[key] !== after[key]))) return false
     }
     return super.shouldUpdate(changes)
-  }
-
-  private capture?: AbortController
-
-  override disconnectedCallback() {
-    this.capture?.abort()
-    super.disconnectedCallback()
-  }
-
-  // Drag relative to the authored values. A gust or modulation may bend
-  // the drawing during the same gesture without pulling either control.
-  private drag(event: PointerEvent) {
-    if (this.preview || event.button !== 0 || !event.isPrimary) return
-    const field = event.currentTarget as HTMLElement
-    const { width, height } = field.getBoundingClientRect()
-    const { fireDraft, flame } = this.settings
-    const move = (e: PointerEvent) => {
-      if (e.pointerId !== event.pointerId) return
-      const x = adjust('fireDraft', fireDraft, (e.clientX - event.clientX) / (width * .64))
-      const y = adjust('flame', flame, (event.clientY - e.clientY) / (height * .72))
-      const patch: Partial<Settings> = {}
-      if (x !== this.settings.fireDraft) patch.fireDraft = x
-      if (y !== this.settings.flame) patch.flame = y
-      if (patch.flame !== undefined || patch.fireDraft !== undefined) this.tune(patch)
-    }
-    field.setPointerCapture(event.pointerId)
-    this.capture?.abort()
-    const capture = new AbortController()
-    this.capture = capture
-    field.addEventListener('pointermove', move, { signal: capture.signal })
-    field.addEventListener('lostpointercapture', () => capture.abort(), { signal: capture.signal })
   }
 
   private header() {
@@ -149,15 +148,15 @@ export class CampfireStudio extends SettingsPanel {
     const out = !!(s.fire && this.doused)
     const status = !s.fire ? 'Preview' : out ? 'Doused' : 'Burning'
     return html`<article aria-label="Campfire" ?inert=${this.preview}>
-      ${guard([s, this.pins], () => this.header())}
-      <div class="print" role="img" aria-label=${`Campfire at dusk · ${status}`}
-        aria-description=${dragHint} data-tip=${dragHint}
-        @pointerdown=${this.drag}>
-        ${campScene(sample, out)}
+      ${this.guardControls([], () => this.header())}
+      <campfire-pad class="print" role="group" tabindex="0" aria-label="Flame height and local draft"
+        .settings=${this.writtenDials} .scene=${this.sliderVisit} ?preview=${this.preview}
+        aria-description=${dragHint} data-tip=${dragHint}>
+        <div role="img" aria-label=${`Campfire at dusk · ${status}`}>${campScene(sample, out)}</div>
         <span class="status" data-state=${status}>${status}</span>
         <span class="gesture">↕ Height &nbsp; ↔ Draft</span>
-      </div>
-      ${guard([s, this.pins], () => this.tuning())}
+      </campfire-pad>
+      ${this.guardControls([], () => this.tuning())}
       ${this.readings(sample)}
       <div class="actions">
         <button type="button" ?disabled=${!s.fire || out} aria-label="Douse fire"
@@ -166,7 +165,7 @@ export class CampfireStudio extends SettingsPanel {
         <button type="button" ?disabled=${!s.fire} aria-description="Dry the logs and restore the full flame."
           @click=${() => emit(this, 'hearth-action', 'relight')}>${fireIcon} Relight</button>
       </div>
-      ${guard([s, this.pins, this.preview], () => this.banks())}
+      ${this.guardControls([this.preview], () => this.banks())}
     </article>`
   }
 }

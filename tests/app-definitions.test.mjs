@@ -17,6 +17,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { definedApps } from './src/ui/apps'
+      export { revealInstrument } from './src/ui/instrument-jump'
       export { appDirectory, appGlyph, findApps } from './src/ui/app-directory'
       export { appNotes } from './src/ui/app-notes'
       export { sceneActivity } from './src/ui/app-activity'
@@ -31,6 +32,9 @@ const { outputFiles } = await build({
     {
       name: 'trial app',
       setup(b) {
+        // Use the same lazy boundary as a window whose editors have arrived.
+        b.onLoad({ filter: /ui\/studio-loader\.ts$/ }, () => ({ contents: 'export const studiosReady = () => true' }))
+        b.onLoad({ filter: /ui\/reveal\.ts$/ }, () => ({ contents: 'export const revealSetting = (view, key) => view.find(key)' }))
         b.onLoad({ filter: /ui\/apps\.ts$/ }, async ({ path }) => ({
           loader: 'ts',
           contents: (await readFile(path, 'utf8')).replace(
@@ -67,6 +71,40 @@ test('a new app is in the catalog, the menu, search and the notes', () => {
   assert.deepEqual(m.findApps('zeppelin').ids, ['trial'])
 })
 
+test('Octopus owns its dial and wiring, and only lights up with an assigned arm', () => {
+  assert.equal(m.findApps('octopus').ids[0], 'octopus')
+  assert.ok(m.findApps('parameter router').ids.includes('octopus'))
+  assert.equal(m.instrumentFor('octopusInput'), 'octopus')
+  assert.equal(m.instrumentFor('octopus'), 'octopus')
+  assert.equal(m.sceneActivity('octopus', m.defaults), '')
+  const octopus = { source: 'octopusInput', targets: [{ key: 'mist' }] }
+  assert.equal(m.sceneActivity('octopus', { ...m.defaults, octopus }), '1 destination')
+})
+
+test('a registered face can handle its own jumps without a branch in the app shell', async () => {
+  const calls = []
+  let current = true
+  const face = { async reveal(field) { calls.push(field); return field === 'trialSpray' } }
+  const view = {
+    isConnected: true, updateComplete: Promise.resolve(true),
+    shadowRoot: { querySelector(tag) { calls.push(tag); return face } },
+    find(key) { calls.push('fallback ' + key); return true },
+  }
+  const jump = (id, field) => m.revealInstrument(view, id, field, () => ({ ...m.defaults, syncD: false }), () => current)
+  assert.equal(await jump('trial', 'trialSpray'), true)
+  assert.deepEqual(calls.splice(0), ['trial-studio', 'trialSpray'])
+  assert.equal(await jump('trial', 'mist'), true)
+  assert.deepEqual(calls.splice(0), ['trial-studio', 'mist', 'fallback mist'])
+  face.reveal = async key => { calls.push(key); return true }
+  assert.match(await jump('lfo', 'divisionD'), /Switch on Sync/)
+  assert.deepEqual(calls.splice(0), ['lfo-rack', 'syncD'])
+  face.reveal = async () => { current = false; return false }
+  assert.equal(await jump('trial', 'mist'), undefined)
+  assert.deepEqual(calls.splice(0), ['trial-studio'])
+  assert.equal(await jump('trial', 'trialSpray'), undefined)
+  assert.deepEqual(calls, [])
+})
+
 test('its light and its settings lead to it', () => {
   assert.equal(m.sceneActivity('trial', m.defaults), '')
   assert.equal(m.sceneActivity('trial', { ...m.defaults, trialSpray: 1 }), 'On trial')
@@ -99,8 +137,9 @@ test('setting and bus ownership is independent of launcher order', () => {
 
 test('an editor never asks for two sources for the same input', () => {
   const aliases = { windowLive: 'live', windowRig: 'rig', windowRunning: 'running' }
-  for (const { id, needs } of m.definedApps) {
+  for (const { id, needs, bus } of m.definedApps) {
     const inputs = needs.map(need => aliases[need] ?? need)
+    if (bus) inputs.push('running', 'scene', 'readTime', 'readTick', 'beatClock', 'meterLevels', 'readVoice')
     assert.equal(new Set(inputs).size, inputs.length, id)
   }
 })
@@ -166,5 +205,23 @@ test('each cliff grip reaches the full slider range and clamps beyond the drawin
       assert.equal(m.moved(key, s, -20 * a.dx, -20 * a.dy), min)
       assert.equal(m.moved(key, s, 20 * a.dx, 20 * a.dy), max)
     }
+  }
+})
+
+test('instrument ownership does not construct the Explorer search index or import navigation', async () => {
+  const { metafile } = await build({
+    entryPoints: ['src/ui/instrument-catalog.ts'], bundle: true, write: false, metafile: true,
+    format: 'esm', packages: 'external',
+    loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty', '.svg': 'empty' },
+  })
+  for (const name of ['catalog', 'paths', 'mixer-address', 'instrument-entry'])
+    assert.ok(!metafile.inputs['src/ui/' + name + '.ts'], name)
+})
+
+test('the channel and entrance can be found from their own editors even with the river off', () => {
+  assert.equal(m.isInstrument('waterway'), false)
+  for (const [key, app] of [['waterwaySource', 'river'], ['waterwayEntry', 'designer']]) {
+    assert.equal(m.instrumentFor(key, { ...m.defaults, riverEnabled: false }), app)
+    assert.ok(m.findApps('waterway').ids.includes(app))
   }
 })

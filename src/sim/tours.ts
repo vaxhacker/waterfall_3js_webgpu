@@ -4,6 +4,7 @@ import { readShape, transitionDuration } from './transition'
 import { electronica } from './electronica'
 import { environments } from './ambient-tour'
 import { macroTour } from './macro-sessions'
+import { routedMacros } from './macros'
 import { musicTour } from './music-tour'
 import { deerDay } from './deer-day'
 import { nightTour } from './night-tour'
@@ -21,7 +22,7 @@ import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
 import { readVideoTransition } from './switcher'
 import { minHold, transitions, type SlideOptions, type Transition } from './slides'
-import { readIntro, type Intro } from './tour-intro'
+import { readIntro, tourTitle, type Intro } from './tour-intro'
 
 export interface Cue extends SlideOptions {
   scene: string
@@ -36,8 +37,7 @@ export interface Tour {
   /** A random tour follows, and another after that. `loop` is off then, so a
    * version that does not know this opens the tour and rests at its end. */
   after?: AfterTour | undefined
-  /** Its title, if someone wrote one. The built-in tours have none, by the
-   * owner's wish. Versions that do not know this open the tour without one. */
+  /** Optional opening title. Built-in tours have none. */
   intro?: Intro | undefined
   /** Picture fades over the first and last holds. Audio and exit timing stay unchanged. */
   fadeIn?: number
@@ -60,6 +60,10 @@ export const followAction = ({ loop, after }: Follow): FollowAction =>
   after ? 'Random' : loop ? 'Loop' : 'Stop'
 export const withFollow = ({ after: old, ...tour }: Tour, { loop, after }: Follow): Tour => ({ ...tour, loop, ...(after && { after }) })
 export const withIntro = ({ intro: old, cues, ...tour }: Tour, intro: Intro | undefined): Tour => ({ ...tour, ...(intro && { intro }), cues })
+/** Keep the opening title in step with the name, including during a draft rename. */
+export function renameTour(tour: Tour, name: string): Tour {
+  return tour.intro ? { ...tour, name, intro: tourTitle(name, tour.intro) } : { ...tour, name }
+}
 /** A tour as it is saved or sent. */
 export const plainTour = ({ shared, ...tour }: Tour): Tour => tour
 export const maxAccentWindow = 5
@@ -1042,8 +1046,12 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
   // Tours match when their names and their stops do. Reading a tour in full is
   // slow, so do it once each, and only when its name is on both sides.
   const numbers = new Map<string, number>()
+  // Compare a title derived from the name without a possible copy number.
+  // Older, separately authored titles still distinguish different tours.
+  const followsName = ({ name, intro }: Tour) => intro && intro.text === tourTitle(name).text
   const contents = (tour: Tour) => {
-    const text = JSON.stringify({ ...tourEntry(readTourEntry(tourEntry(tour))), name: '' })
+    const clean = readTourEntry(tourEntry(tour))
+    const text = JSON.stringify({ ...tourEntry(followsName(clean) ? renameTour(clean, '') : clean), name: '' })
     const number = numbers.get(text) ?? numbers.size
     numbers.set(text, number)
     return number
@@ -1066,7 +1074,7 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
     if (copy) continue
     taken.add(name)
     learn(name, number)
-    added.push(name === tour.name ? tour : { ...tour, name })
+    added.push(name === tour.name ? tour : followsName(tour) ? renameTour(tour, name) : { ...tour, name })
   }
   return { added, text: JSON.stringify([...added.map(tourEntry), ...entries]) }
 }
@@ -1088,6 +1096,7 @@ export function cueSettings(c: Cue, display: Settings): Settings {
   const base = c.settings ?? preset(sceneIndex(c.scene), display)
   return {
     ...base,
+    macroMap: routedMacros(base),
     lfoClock: initialClock,
     px24: base.px24 ? { ...base.px24, start: 0, offset: 0 } : null,
     audioLevel: c.keepVolume ? display.audioLevel : base.audioLevel,

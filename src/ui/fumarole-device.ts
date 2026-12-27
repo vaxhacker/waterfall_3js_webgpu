@@ -43,7 +43,7 @@ export class FumaroleDevice extends MeteredInsert<VentKey> {
   private vent(letter: 'A' | 'B') {
     const number = letter === 'A' ? 1 : 2
     const shape = `audioVentShape${letter}` as const, hz = `audioVentHz${letter}` as const, peak = `audioVentPeak${letter}` as const
-    const field = this.keys[shape], code = Math.round(this.settings[field])
+    const field = this.keys[shape], code = Math.round(this.writtenDials[field])
     const kind = kinds.find(({ codes }) => (codes as readonly number[]).includes(code)) ?? kinds[0]
     const slopes = kind.codes.length > 1, steep = slopes && code === kind.codes[1]
     const choose = (id: string) => {
@@ -68,7 +68,7 @@ export class FumaroleDevice extends MeteredInsert<VentKey> {
     return html`<section class="chassis" aria-label="FUMAR0LE moving filter">
       ${this.strip('FUMAR0LE', ventPresets)}
       <div class="night">
-        <vent-lens .track=${this.track} .settings=${this.base ?? s} .live=${s} .rate=${this.audio?.sampleRate ?? 48000}
+        <vent-lens .scene=${this.editVisit} .track=${this.track} .settings=${this.base ?? s} .live=${s} .rate=${this.audio?.sampleRate ?? 48000}
           .sample=${this.sample} .hear=${this.hear} .active=${this.active}></vent-lens>
         <strong>FUMAR<b>0</b>LE</strong>
         ${status ? html`<em role="status">${status}</em>` : nothing}

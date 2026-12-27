@@ -27,6 +27,7 @@ const inset = 11, caption = 26
 class ShroomPad extends MotionPad {
   static override properties = { page: { attribute: false } }
   declare page: Page
+  protected override get padMode() { return this.page }
   protected get label() { return `${this.page} pad` }
   protected get help() {
     const [, , x, y] = axes[this.page]

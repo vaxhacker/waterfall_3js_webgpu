@@ -15,6 +15,10 @@ const parts = {
   'src/ui/tag-shelf.ts': 700,
   'src/ui/tree-view.ts': 800,
   'src/ui/row-table.ts': 500,
+  'src/ui/duration-input.ts': 50,
+  'src/ui/select-field.ts': 60,
+  'src/ui/toggle-button.ts': 50,
+  'src/ui/range-field.ts': 60,
 }
 for (const [part, limit] of Object.entries(parts))
   test(`${part} brings no scenes along`, async () => {
@@ -44,3 +48,28 @@ for (const [part, limit] of Object.entries(parts))
     const total = lines.reduce((sum, n) => sum + n, 0)
     assert.ok(total <= limit, `${total} lines in ${files.length} files`)
   })
+
+test('a cleared hold keeps its value, a cleared fade turns off, and edits clamp once', async () => {
+  const { outputFiles } = await build({
+    entryPoints: ['src/ui/duration-input.ts'], bundle: true, write: false,
+    platform: 'node', format: 'esm',
+  })
+  const { durationInput } = await import(
+    'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
+  )
+  function edit(valueAsNumber, options = {}) {
+    const changes = []
+    const field = durationInput({ label: 'Seconds', seconds: 3, ...options }, value => changes.push(value))
+    const index = field.strings.findIndex(part => part.endsWith('@change='))
+    const currentTarget = { valueAsNumber }
+    field.values[index]({ currentTarget })
+    return [currentTarget.value, changes]
+  }
+  assert.deepEqual(edit(NaN), ['3', []])
+  assert.deepEqual(edit(NaN, { empty: 0 }), ['0', [0]])
+  assert.deepEqual(edit(0, { min: 0.25 }), ['0.25', [0.25]])
+  assert.deepEqual(edit(200, { max: 180 }), ['180', [180]])
+  assert.deepEqual(edit(3), ['3', []])
+  assert.deepEqual(edit(2.75), ['2.75', [2.75]])
+  assert.deepEqual(edit(5, { disabled: true }), ['5', []])
+})

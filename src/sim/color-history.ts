@@ -1,4 +1,6 @@
 import { colorDefaults, type ColorSettings } from './color'
+import { EditLinks } from './edit-links'
+import type { Settings } from './settings'
 import { isGradeKey, type GradeSettings } from './zones'
 
 type Values = GradeSettings & ColorSettings & { dyeMask?: number }
@@ -12,7 +14,9 @@ const keys = (patch: Patch) => Object.keys(patch) as Key[]
 export class ColorHistory {
   private before: Patch = {}
   private after: Patch = {}
+  private links = new EditLinks()
   private continuing = false
+  private gesture: object | undefined
   private available = false
   get canUndo() {
     return this.available
@@ -20,29 +24,38 @@ export class ColorHistory {
   clear() {
     this.before = {}
     this.after = {}
+    this.links = new EditLinks()
+    this.gesture = undefined
     this.continuing = this.available = false
   }
   separate() {
     this.continuing = false
   }
-  reconcile(values: Values) {
-    if (this.available && keys(this.after).some((k) => this.after[k] !== values[k])) this.clear()
+  reconcile(values: Partial<Settings>) {
+    if (this.available && !this.links.current(values, this.after)) this.clear()
   }
-  remember(values: Values, patch: Patch) {
+  remember(values: Partial<Settings>, patch: Partial<Settings>, gesture?: object) {
     const changed = keys(patch).filter((k) =>
       (k === 'dyeMask' || isGradeKey(k) || Object.hasOwn(colorDefaults, k)) && values[k] !== patch[k])
     if (!changed.length) return
-    if (!this.continuing || !changed.some((k) => k in this.after)) this.clear()
+    // A horizontal movement followed by a vertical one can touch disjoint
+    // fields. Keep both in one Undo without writing back the idle axis.
+    const same = gesture ? this.gesture === gesture : !this.gesture && changed.some((k) => k in this.after)
+    if (!this.continuing || !same) this.clear()
+    this.gesture = gesture
+    const direct: Patch = {}
     for (const k of changed) {
       if (!(k in this.before)) Object.assign(this.before, { [k]: values[k] })
-      Object.assign(this.after, { [k]: patch[k] })
+      Object.assign(direct, { [k]: patch[k] })
     }
+    Object.assign(this.after, direct)
+    this.links.record(values, direct)
     this.continuing = true
     this.available = keys(this.after).some((k) => this.before[k] !== this.after[k])
   }
-  undo(values: Values) {
+  undo(values: Partial<Settings>) {
     this.reconcile(values)
-    const restore = this.available ? this.before : undefined
+    const restore = this.available ? this.links.include(this.before) : undefined
     this.clear()
     return restore
   }

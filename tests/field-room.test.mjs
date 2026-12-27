@@ -279,10 +279,10 @@ test('Scene IR places the early image at the sounding stands and before the diff
 })
 
 for (const rate of [32000, 44100, 48000, 96000]) {
-  test(`${rate} Hz · a moving Scene IR tap keeps a continuous tone between control updates`, () => {
+  for (const gain of [.8, .001]) test(`${rate} Hz · moving Scene IR tap at gain ${gain} stays continuous`, () => {
     const s = { ...clean, audioFieldRigSpace: api.sceneIR, audioFieldRigWet: 100 }
     const area = { decay: .75, cutoff: 8200, scatter: .7, predelay: .14,
-      atMic: () => [{ delay: .006, gain: .8, pan: -1 }] }
+      atMic: () => [{ delay: .006, gain, pan: -1 }] }
     const { work } = processor(rate, s)
     work.apply(fieldFrame(s, area), true)
     // Move the reflection 3 ms farther away. Only the early return is
@@ -294,7 +294,7 @@ for (const rate of [32000, 44100, 48000, 96000]) {
     let level = 0, jump = 0, last = 0
     for (let block = 0; block < 2 * start; block++) {
       if (block === start) {
-        area.atMic = () => [{ delay: .009, gain: .8, pan: -1 }]
+        area.atMic = () => [{ delay: .009, gain, pan: -1 }]
         work.port.onmessage({ data: fieldFrame(s, area) })
       }
       for (let i = 0; i < input.length; i++) input[i] = .25 * Math.sin(angle * (block * 128 + i))
@@ -309,7 +309,7 @@ for (const rate of [32000, 44100, 48000, 96000]) {
     }
     // Increasing delay slows this tone. A skipped chunk would briefly
     // exceed the source's steepest slope.
-    assert.ok(level > .001)
+    assert.ok(level > .001 * gain / .8)
     assert.ok(jump < 1.1 * angle * level, `jump ${jump} at level ${level}`)
   })
 }
@@ -432,4 +432,61 @@ for (const rate of [32000, 44100, 48000, 96000]) test(`idle and observed mic met
   assert.equal(live.levels.length, reports + 1)
   live.tune(null)
   assert.equal(live.work.process([], []), false)
+})
+
+test('Headphone pair sends delayed lows to the far ear and leaves the mono sum intact', () => {
+  for (const rate of [32000, 44100, 48000, 96000]) {
+    const s = { ...clean, audioFieldMic1Model: 12 }
+    const rig = processor(rate, s)
+    // Sphere uses the same rotation without the ear path. Preserve the
+    // pair's polar response, width and tonal settings for the reference.
+    const reference = processor(rate, s)
+    const frame = fieldFrame(s)
+    frame.mics[0].model = { ...frame.mics[0].model, pattern: 'sphere' }
+    reference.work.apply(frame, true)
+    for (const ch of [0, 1, 2, 3, 4, 5]) {
+      const pair = rig.play(ch)
+      const flat = reference.play(ch)
+      const near = pair[ch % 2], far = pair[1 - ch % 2]
+      assert.ok(near[0] > 0)
+      const onset = far.findIndex(v => v > 1e-6)
+      assert.equal(onset, Math.round(rate * .00018))
+      assert.ok(energy(far) > 1e-5 * energy(near) && energy(far) < .1 * energy(near))
+      for (let i = 0; i < near.length; i++) {
+        assert.ok(Math.abs(near[i] + far[i] - flat[0][i] - flat[1][i]) < 1e-7)
+      }
+    }
+    const [left, right] = processor(rate, s).play(0)
+    function gain(track, hz) {
+      let x = 0, y = 0
+      for (const [i, v] of track.entries()) {
+        x += v * Math.cos(2 * Math.PI * i * hz / rate)
+        y += v * Math.sin(2 * Math.PI * i * hz / rate)
+      }
+      return Math.hypot(x, y)
+    }
+    const spill = hz => gain(right, hz) / gain(left, hz)
+    assert.ok(spill(200) > .15 && spill(8000) < .04)
+    const [l, r] = processor(rate, { ...s, audioFieldMic1Width: 0 }).play(0)
+    assert.deepEqual(l, r)
+    assert.equal(energy(processor(rate, { ...s, audioFieldMic1Pan: -100 }).play(1)[1]), 0)
+    assert.equal(energy(processor(rate, { ...s, audioFieldMic1Model: 8 }).play(0)[1]), 0)
+  }
+})
+
+test('A capsule swap cannot bring old headphone audio back into a silent take', () => {
+  const s = { ...clean, audioFieldMic1Model: 12 }
+  const rig = processor(48000, s)
+  rig.play(0)
+  rig.tune({ ...s, audioFieldMic1Model: 8 })
+  // Play a left-only signal while the previous model fades to zero.
+  const tone = [new Float32Array(128), new Float32Array(128)]
+  const out = tone.map(() => new Float32Array(128))
+  for (let i = 0; i < 100; i++) {
+    for (let j = 0; j < 128; j++) tone[0][j] = .4 * Math.sin((i * 128 + j) / 23)
+    rig.work.process([tone, []], [out])
+  }
+  rig.play(-1, 24064)
+  rig.tune(s)
+  assert.ok(total(rig.play(-1)) < 1e-16)
 })

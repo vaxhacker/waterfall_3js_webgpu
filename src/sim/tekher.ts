@@ -1,5 +1,6 @@
 import type { AudioDesign } from './audio-design'
 import { stereoAnalysers } from './audio-nodes'
+import { swungSpan } from './pulse-clock'
 import { returnLimit } from './tekher-design'
 import { tekherStep, tekherTone, writeBurst } from './tekher-pattern'
 import type { VoiceBuilder } from './voice'
@@ -57,7 +58,7 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
     if (delay && !clear) set(delay.delayTime, 22.5 / s.audioTempo, 0.06)
   }
 
-  function pulse(s: AudioDesign, step: number, when: number, duration: number) {
+  function pulse(s: AudioDesign, step: number, when: number, duration: number, clock = when) {
     if (closed || !running || !s.audioTekher) return
     // Replace a cut delay on demand to prevent old echoes on fast restarts.
     if (clear && delay) {
@@ -78,8 +79,14 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
     if (event.count <= 0) return
     const tone = tekherTone(s, event)
     const rate = ctx.sampleRate
-    const swung = duration * (1 + (step % 2 ? -1 : 1) * s.audioSwing / 100)
+    const swung = swungSpan(step, duration, s.audioSwing)
     const gap = Math.round(rate * swung / event.count)
+    // Skip entire strikes, preserving the pitch, decay and noise of each
+    // remaining hit by starting partway through the original buffer.
+    let first = 0
+    while (first < event.count && when + first * gap / rate < clock) first++
+    if (first === event.count) return
+    const offset = first * gap / rate
     const length = (event.count - 1) * gap + Math.round(rate * tone.length)
     const buffer = ctx.createBuffer(1, length, rate)
     writeBurst(buffer.getChannelData(0), rate, tone, event.count, gap)
@@ -87,13 +94,13 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
     source.buffer = buffer
     const pan = nodes.pan(tone.pan)
     source.connect(pan).connect(mix)
-    active.set(source, when)
+    active.set(source, when + offset)
     source.onended = () => {
       active.delete(source)
       source.disconnect()
       pan.disconnect()
     }
-    source.start(when)
+    source.start(when + offset, offset)
   }
 
   function read() {
@@ -130,5 +137,5 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
     mix.disconnect()
   }
 
-  return { pulse, update, read, silence, close }
+  return { pulse, recover: pulse, update, read, silence, close }
 }

@@ -17,7 +17,7 @@ export const imageApps = [
     heading: 'Image',
     element: 'lens-controls',
     keys: lensKeys,
-    needs: ['live', 'running', 'readTime', 'readTargetDistance', 'watchVideo'],
+    needs: ['scene', 'live', 'running', 'readTime', 'readTargetDistance', 'watchVideo'],
     active: (s) =>
       activeProfile(s) !== 'Original' ||
       activeFilter(s) !== 'None' ||
@@ -56,7 +56,7 @@ export const imageApps = [
     heading: 'Image',
     element: 'texture-studio',
     keys: textureKeys,
-    needs: ['live', 'running', 'readTime', 'watchVideo'],
+    needs: ['scene', 'live', 'running', 'readTime', 'watchVideo'],
     active: (s) => s.look,
     words:
       'texture mode materials finish roughness relief comic ink anime cartoon oils sgi vrml cgi ega dos playstation ps1 n64 voxel medieval guild pulse elden ring retro film photorealistic art style painting drawing pixels',

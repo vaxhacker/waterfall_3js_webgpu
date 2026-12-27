@@ -152,6 +152,29 @@ export async function checkChoir(page) {
     await level.focus()
     await page.mouse.up()
     assert.equal(await vowel.inputValue(), '100')
+    for (const cut of [false, true]) {
+      await page.mouse.move(x(70), y)
+      await page.mouse.down()
+      try {
+        assert.equal(await vowel.inputValue(), '70')
+        await host.evaluate((el, cut) => {
+          if (cut) el.scene = {}
+          el.base = el.settings = { ...el.base, audioVowel: cut ? 70 : 73 }
+        }, cut)
+        await page.keyboard.press('Escape')
+        if (cut) await vowel.evaluate(input => {
+          for (const type of ['input', 'change']) {
+            input.value = '99'
+            input.dispatchEvent(new Event(type, { bubbles: true, composed: true }))
+          }
+        })
+      } finally { await page.mouse.up() }
+      assert.equal(await host.evaluate(el => el.base.audioVowel), cut ? 70 : 73)
+      assert.equal(await vowel.inputValue(), cut ? '70' : '73')
+    }
+    await level.press('ArrowRight')
+    assert.equal(await level.inputValue(), '68', 'the new visit immediately accepts a different gesture')
+    await level.press('ArrowLeft')
     await vowel.dblclick()
     assert.equal(await vowel.inputValue(), '34')
     await vowel.press('ArrowLeft')
@@ -197,7 +220,7 @@ export async function checkChoir(page) {
     await patch({ audioMixDroneSolo: 0, audioMixChoirDry: -60, audioMixChoirTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
     await patch({ audioMixChoirTapeB: -6 })
-    assert.match(await status(), /check sends/)
+    assert.match(await status(), /Dry off · via B/)
     await patch({ audioLevel: 0 })
     assert.match(await status(), /Master/)
     await host.evaluate(el => { el.style.display = 'none' })

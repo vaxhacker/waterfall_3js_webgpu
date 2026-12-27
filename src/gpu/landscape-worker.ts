@@ -2,6 +2,7 @@ import { Buildings, builtSpace } from '../sim/built-space'
 import { logger } from '../sim/event-log'
 import { takeTerrainWorker } from './first-device'
 import { materializeFrame } from '../sim/frames'
+import { landscapeBank } from '../sim/macros'
 import type { Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
 import { fieldKey, fieldScans, hasScans, loadScans } from './field'
@@ -104,7 +105,10 @@ export class LandscapeWorker {
           })
         }
       })
-      worker.postMessage({ id, settings: land, miniature, compact })
+      // Resolve an implicit bank on the page, without baking it into the
+      // original scene. The terrain key and worker then see the same arms.
+      const macroMap = landscapeBank(settings)
+      worker.postMessage({ id, settings: macroMap === land.macroMap ? land : { ...land, macroMap }, miniature, compact })
       // Failed workers report an error. A hung job must also yield to the
       // normal CPU fallback, including in the single-file edition. One slow
       // job ends only this worker. The next landscape starts another.

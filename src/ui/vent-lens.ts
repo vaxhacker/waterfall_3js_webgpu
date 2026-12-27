@@ -1,6 +1,7 @@
 /** The curve of FUMAR0LE with a handle for each vent. Sideways moves the
  * frequency, up and down the peak. */
-import { html } from 'lit'
+import { html, type PropertyValues } from 'lit'
+import { VisibleMeter } from './visible-meter'
 import { ventCurve, ventHz, ventPlace, type CurveDials, type VentFrame } from '../sim/fumarole-design'
 import type { Settings } from '../sim/settings'
 import { InsertPad } from './insert-pad'
@@ -38,13 +39,29 @@ class VentLens extends InsertPad {
   }
   private picked: Vent = 0
 
+  private source: Float32Array | undefined
+
+  constructor() {
+    super()
+    // Keep the device status current without animating or opening the spectrum analyser.
+    new VisibleMeter(this, 200, () => this.active && this.reduced.matches, () => this.sample())
+  }
+
+  private resetHeat(source?: Float32Array) {
+    this.source = source
+    this.steam.clear()
+    this.warmth.fill(0)
+    this.view.heat.fill(0)
+    // A new live source has already supplied its first spectrum.
+    if (!source) this.bins.fill(0)
+  }
   override connectedCallback() {
     super.connectedCallback()
     this.reduced.addEventListener('change', this.repaint)
   }
   override disconnectedCallback() {
     this.reduced.removeEventListener('change', this.repaint)
-    this.steam.clear()
+    this.resetHeat()
     super.disconnectedCallback()
   }
   private keysOf(vent: Vent) {
@@ -61,11 +78,17 @@ class VentLens extends InsertPad {
     } satisfies CurveDials & Partial<VentFrame>
   }
 
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    if (changed.has('scene') || changed.has('track') || (this.source && (!this.active || this.reduced.matches))) this.resetHeat()
+  }
+  protected override watch() { return this.active && !this.reduced.matches }
   protected override draw(c: CanvasRenderingContext2D, w: number, h: number, dirty: boolean) {
     const calm = this.reduced.matches
     if (!dirty && calm) return
     const frame = this.frame, { view } = this
-    const values = calm ? undefined : this.values
+    const reading = this.active && !calm ? this.sample() : undefined
+    const values = reading?.state === 'active' ? reading.values : undefined
     const moving = !!values?.[0]
     // Left and right of each vent, from the sound itself while it runs.
     const spread = 2 ** (frame.audioVentSpread / 2)
@@ -80,6 +103,8 @@ class VentLens extends InsertPad {
     }
 
     const heard = moving && this.hear(this.bins)
+    const source = heard ? values : undefined
+    if (source !== this.source) this.resetHeat(source)
     for (let i = 0; i < count; i++) {
       let goal = 0
       if (heard) {
@@ -110,6 +135,7 @@ class VentLens extends InsertPad {
   private get handles() { return this.renderRoot.querySelectorAll<HTMLButtonElement>('button') }
 
   private grab(vent: Vent, event: PointerEvent) {
+    if (this.dragging || !event.isPrimary || event.button || event.ctrlKey) return
     this.picked = vent
     this.start(event)
     this.handles[vent]?.focus({ preventScroll: true })
@@ -151,6 +177,8 @@ class VentLens extends InsertPad {
           aria-roledescription="XY control" aria-label=${`Vent ${vent + 1}, ${hertz(s[hz])}, peak ${Math.round(s[peak])}%`}
           aria-description=${this.help} data-tip=${this.help}
           @pointerdown=${(event: PointerEvent) => this.grab(vent, event)}
+          @pointermove=${this.move} @pointerup=${this.stop}
+          @pointercancel=${this.stop} @lostpointercapture=${this.stop}
           @focus=${() => { this.picked = vent }}
           @keydown=${this.key}>${vent + 1}</button>`
       })}

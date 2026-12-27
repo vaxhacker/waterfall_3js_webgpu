@@ -1,11 +1,11 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { analog, analogKeys, analogModel, analogModels, type AnalogModel } from '../sim/analog-design'
+import { analog, analogKeys, analogModel, analogModels, type AnalogField, type AnalogModel } from '../sim/analog-design'
 import type { TrackId } from '../sim/insert-design'
 import { analogChoices, analogFace, tonePosition, toneText, type ToneKnob } from './analog-face'
 import { emit } from './events'
 import { foundation } from './foundation'
-import { HeldValue } from './held-value'
-import { RotaryDrag } from './rotary'
+import { DialGesture } from './dial-gesture'
+import { SceneGesture } from './scene-gesture'
 import './precise-value'
 import './face-picker'
 import styles from './styles/strip-tone.css'
@@ -15,9 +15,11 @@ import styles from './styles/strip-tone.css'
 export class StripTone extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = {
-    track: {}, model: {type:Number}, bypass: {type:Boolean}, sampleRate: {type:Number},
+    scene: {attribute:false}, saved: {attribute:false}, track: {}, model: {type:Number}, bypass: {type:Boolean}, sampleRate: {type:Number},
     low: {type:Number}, mid: {type:Number}, hz: {type:Number}, high: {type:Number},
   }
+  declare scene?: object | undefined
+  declare saved?: Record<AnalogField, number>
   declare track: TrackId
   declare model: number
   declare bypass: boolean
@@ -26,22 +28,28 @@ export class StripTone extends LitElement {
   declare mid: number
   declare hz: number
   declare high: number
-  private readonly drag = new RotaryDrag()
-  /** One for each knob, since two fingers can hold two. */
-  private readonly hands: Record<ToneKnob, HeldValue> = {
-    Low: new HeldValue(this), Mid: new HeldValue(this), Hz: new HeldValue(this), High: new HeldValue(this),
+  private readonly gestures = new SceneGesture(this)
+  private control(name: ToneKnob) {
+    return new DialGesture(this, this.gestures, () => analogKeys(this.track)[name])
+  }
+  private readonly hands = {
+    Low: this.control('Low'), Mid: this.control('Mid'), Hz: this.control('Hz'), High: this.control('High'),
   }
   private readonly preview = (id: AnalogModel) =>
     analogFace(id, this.low, this.mid, this.hz, this.high, this.sampleRate)
 
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('track')) for (const hand of Object.values(this.hands)) hand.end()
+    if (changed.has('track') || changed.has('scene')) {
+      this.gestures.retire()
+      for (const hand of Object.values(this.hands)) hand.end()
+    }
   }
   private dial(name: ToneKnob, live: number) {
-    const key = analogKeys(this.track)[name], hand = this.hands[name], value = hand.value ?? live
+    const key = analogKeys(this.track)[name], hand = this.hands[name], value = hand.value ?? this.saved?.[name] ?? live
     const [label,min,max,step,unit] = analog.controls[key]
     const display = toneText(name,value)
-    const position = tonePosition(name,value)
+    const reading = hand.value === undefined && live !== value ? toneText(name, live) : undefined
+    const position = tonePosition(name, hand.value ?? live)
     const log = name === 'Hz'
     const hint = analog.advice[key] + ' Drag up or right. Shift for fine changes. Double-click to reset.'
     const set = (v: number) => emit(this, 'tune', { [key]: v })
@@ -55,31 +63,39 @@ export class StripTone extends LitElement {
         @focusin=${()=>emit(this,'focus-mix',key)}>
       <i aria-hidden="true"></i><span>${name}</span>
       <input type="range" data-setting=${key} aria-label=${label} aria-description=${hint}
-        aria-valuetext=${display+' '+unit} min=${log?0:min} max=${log?1000:max} step=${step}
-        .value=${String(log?Math.round(position*1000):value)} @input=${input}
-        @keydown=${(event:KeyboardEvent)=>hand.key(event,value)} @blur=${hand.end}
-        @pointerdown=${(event:PointerEvent)=>{hand.press(event,value); this.drag.start(event,log?position*1000:value)}}
-        @pointermove=${(event:PointerEvent)=>this.drag.move(event)}
-        @lostpointercapture=${()=>this.drag.end()} @dblclick=${()=>set(analog.defaults[key])}/>
-      <precise-value .param=${key} .value=${value} .label=${label} .text=${display}></precise-value>
+        aria-valuetext=${display+' '+unit+(reading ? ' · Live '+reading+' '+unit : '')} min=${log?0:min} max=${log?1000:max} step=${step}
+        .value=${String(log?Math.round(position*1000):hand.value ?? live)} @input=${input}
+        @keydown=${(event: KeyboardEvent) => {
+          if (!hand.key(event, value)) return
+          if (event.currentTarget && hand.value !== undefined && value !== live) {
+            const range = event.currentTarget as HTMLInputElement
+            range.valueAsNumber = log ? Math.round(tonePosition(name, value) * 1000) : value
+          }
+        }}
+        @pointerdown=${(event:PointerEvent)=>hand.press(event,value,log?(v:number)=>tonePosition(name,v)*1000:value)}
+        @pointermove=${(event:PointerEvent)=>hand.turn(event)}
+        @lostpointercapture=${hand.end} @dblclick=${()=>set(analog.defaults[key])}/>
+      <precise-value .scene=${this.scene} .live=${reading} .param=${key} .value=${value} .label=${label} .text=${display}></precise-value>
     </div>`
   }
 
   private choose(event: CustomEvent<AnalogModel>) {
     event.stopPropagation()
     const index = analogModels.indexOf(event.detail)
-    if (index !== -1 && index !== this.model) emit(this, 'tune', { [analogKeys(this.track).Model]: index })
+    if (index !== -1 && index !== (this.saved?.Model ?? this.model)) emit(this, 'tune', { [analogKeys(this.track).Model]: index })
   }
   protected override render() {
     const { Model, Bypass } = analogKeys(this.track)
-    const model = analogModel(this.model)
-    return html`<div class="plate" data-model=${model} ?data-bypassed=${this.bypass}>
+    const model = analogModel(this.saved?.Model ?? this.model)
+    const bypass = this.saved ? this.saved.Bypass >= .5 : this.bypass
+    // Keep the plate on the sounding circuit while the controls edit the saved one.
+    return html`<div class="plate" data-model=${analogModel(this.model)} ?data-bypassed=${this.bypass}>
       <div class="selector">
-        <button type="button" data-setting=${Bypass} aria-pressed=${!this.bypass}
+        <button type="button" data-setting=${Bypass} aria-pressed=${!bypass}
           aria-label=${analog.controls[Bypass][0].replace('bypass','on')}
-          aria-description=${this.bypass?'Enable strip tone.':'Bypass strip tone and keep the insert rack.'}
+          aria-description=${bypass?'Enable strip tone.':'Bypass strip tone and keep the insert rack.'}
           @focus=${()=>emit(this,'focus-mix',Bypass)}
-          @click=${()=>emit(this,'tune',{[Bypass]:this.bypass?0:1})}>Tone</button>
+          @click=${()=>emit(this,'tune',{[Bypass]:bypass?0:1})}>Tone</button>
         <face-picker .label=${analog.controls[Model][0]} .setting=${Model} .hint=${analog.advice[Model]}
           .value=${model} .options=${analogChoices} .preview=${this.preview}
           @focusin=${()=>emit(this,'focus-mix',Model)} @choose=${this.choose}></face-picker>

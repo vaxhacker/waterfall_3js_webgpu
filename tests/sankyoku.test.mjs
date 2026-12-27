@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: ['sankyoku-rhythm', 'sankyoku-design', 'sankyoku-kernel', 'sankyoku-phrase', 'modulation', 'settings', 'config', 'mixer']
+    contents: ['pulse-clock', 'sankyoku-rhythm', 'sankyoku-design', 'sankyoku-kernel', 'sankyoku-phrase', 'modulation', 'settings', 'config', 'mixer']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },

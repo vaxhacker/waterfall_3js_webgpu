@@ -12,9 +12,9 @@ const pictures = process.env.PICTURES ?? '.cache/webmcp'
 /** Chrome never answers a request for sound before the first click, so the
  * tool has to. A call from Playwright counts as a click. Here a timer in the
  * page makes the call and the console brings the answer. */
-async function checkSoundBeforeClick(context) {
+async function checkSoundBeforeClick(context, textInput) {
   const page = await context.newPage()
-  await page.addInitScript(() => {
+  await page.addInitScript((textInput) => {
     Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: () => new Promise(() => {}) } })
     const timer = setInterval(async () => {
       const shell = document.querySelector('cascade-lab')
@@ -22,12 +22,14 @@ async function checkSoundBeforeClick(context) {
       if (!tool || shell.lab.ready) return
       clearInterval(timer)
       shell.lab.ready = true
+      const input = { action: 'sound_on' }
       const answer = await Promise.race([
-        document.modelContext.executeTool(tool, '{"action":"sound_on"}'), new Promise((done) => setTimeout(done, 4000, 'no answer')),
+        document.modelContext.executeTool(tool, textInput ? JSON.stringify(input) : input),
+        new Promise((done) => setTimeout(done, 4000, 'no answer')),
       ])
       console.log(`sound_on: ${JSON.stringify({ clicked: navigator.userActivation.hasBeenActive, enabled: shell.lab.audio.enabled, answer })}`)
     }, 100)
-  })
+  }, textInput)
   const [said] = await Promise.all([
     page.waitForEvent('console', { predicate: (message) => message.text().startsWith('sound_on: '), timeout: 20_000 }), page.goto(site),
   ])
@@ -65,16 +67,30 @@ try {
       return null
     }
   })
-  if (!card) await checkSoundBeforeClick(context)
   await page.goto(site)
   assert.ok(await page.evaluate(() => 'modelContext' in document), 'this Chrome has WebMCP')
   const count = () => page.evaluate(async () => (await document.modelContext.getTools()).length)
   await page.waitForFunction(async () => (await document.modelContext.getTools()).length >= 53)
 
-  const ask = (name, input = {}) => page.evaluate(async ([name, input]) => {
+  // Chrome 154 takes JSON text, while 159 takes an object. Probe a read
+  // so we know the format before sending any action, including sound_on.
+  const textInput = await page.evaluate(async () => {
+    const status = (await document.modelContext.getTools()).find(tool => tool.name === 'get_status')
+    try {
+      await document.modelContext.executeTool(status, {})
+      return false
+    } catch (error) {
+      if (error.name !== 'UnknownError' || !error.message.includes('Failed to parse input arguments')) throw error
+      return true
+    }
+  })
+  if (!card) await checkSoundBeforeClick(context, textInput)
+
+  const ask = (name, input = {}) => page.evaluate(async ([name, input, textInput]) => {
     const tool = (await document.modelContext.getTools()).find((tool) => tool.name === name)
-    return JSON.parse(await document.modelContext.executeTool(tool, JSON.stringify(input)))
-  }, [name, input])
+    const result = await document.modelContext.executeTool(tool, textInput ? JSON.stringify(input) : input)
+    return typeof result === 'string' ? JSON.parse(result) : result
+  }, [name, input, textInput])
   const use = async (name, input) => {
     if (process.env.TRACE) console.log(Math.round(performance.now() / 1000), name, JSON.stringify(input ?? {}).slice(0, 90))
     const answer = await ask(name, input)

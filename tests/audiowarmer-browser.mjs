@@ -69,6 +69,33 @@ export async function checkWarmth(page) {
     await trigger.press('End')
     await trigger.press('Enter')
     assert.equal(await read('Model'), 4)
+    await face.evaluate(el => {
+      el.settings = el.base = { ...el.base, audioLevel: 55 }
+      el.running = true
+      el.reading = { state: 'active', values: Float32Array.of(-7, 12, 0, 0, 0, .3, .4, 0) }
+      const unit = { read: () => el.reading }
+      el.audio = { warmth: id => id === 'Bells' && el.reading ? unit : undefined }
+    })
+    await face.locator('.read .back b').filter({ hasText: /^[1-9]/ }).waitFor()
+    const meters = await face.evaluate(async el => {
+      const pool = el.shadowRoot.querySelector('spring-pool'), hot = el.reading
+      const sample = async reading => {
+        el.reading = reading
+        pool.requestUpdate()
+        await pool.updateComplete
+        return [...Array.from(el.shadowRoot.querySelectorAll('.read b'), node => node.textContent), pool.heat]
+      }
+      const quiet = { state: 'active', values: Float32Array.of(-60, 0, 0, 0, 0, 0, 0, 0) }
+      const result = []
+      for (const reading of [undefined, quiet, { ...hot, state: 'loading' }, { state: 'active', values: new Float32Array(8) }]) {
+        await sample(hot)
+        result.push(await sample(reading))
+      }
+      el.running = false
+      el.audio = undefined
+      return result
+    })
+    for (const reading of meters) assert.deepEqual(reading, ['−∞', '0 dB', 0], 'the previous processor cannot leave a meter reading behind')
     await face.getByRole('switch', { name: 'AUDIOWARMER' }).click()
     assert.equal(await read('Bypass'), 1)
     assert.match(await face.locator('em[role=status]').innerText(), /Bypassed/)

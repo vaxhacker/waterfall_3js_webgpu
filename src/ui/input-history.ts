@@ -1,7 +1,9 @@
+import { EditLinks } from '../sim/edit-links'
 import type { Parameter, RouteRange, Settings } from '../sim/settings'
 
 type Patch = Partial<Settings>
-type Entry = { name: string; before: Patch; after: Patch }
+type Key = keyof Settings
+type Entry = { name: string; before: Patch; after: Patch; links: EditLinks }
 const routing = ['routes', 'chainLanes', 'routeAmounts', 'routeRanges'] as const
 const isRouting = (key: string) => routing.some((k) => k === key)
 
@@ -66,6 +68,7 @@ export class InputHistory {
   private readonly entries: Entry[] = []
   private cursor = 0
   private gesture: Entry | undefined
+  private pending: { entry: Entry; base: Settings } | undefined
   private pressed = false
   notice = ''
   get undo() { return this.entries[this.cursor - 1]?.name }
@@ -73,12 +76,27 @@ export class InputHistory {
   begin() { this.pressed = true }
   end() { this.pressed = false; this.gesture = undefined }
 
+  /** Accept the authored response to this gesture point. The display may
+   * still be showing its previous frame, or a different live LFO value. */
+  accept(applied: Settings) {
+    if (!this.pending || this.pending.base === applied) return
+    const { entry: { links, after } } = this.pending
+    this.pending = undefined
+    // SC connections and independent dials have their own conflict checks.
+    const direct = Object.fromEntries((Object.keys(after) as Key[])
+      .filter(key => !isRouting(key) && links.related(applied, key)).map(key => [key, after[key]]))
+    links.current(applied, direct)
+  }
+
   remember(name: string, base: Settings, patch: Patch) {
-    const entry = this.gesture ?? { name, before: {}, after: {} }
+    this.accept(base)
+    const entry: Entry = this.gesture ?? { name, before: {}, after: {}, links: new EditLinks() }
+    const direct: Patch = {}
     let changed = false
-    for (const field of Object.keys(patch) as (keyof Settings)[]) {
+    for (const field of Object.keys(patch) as Key[]) {
       if (patch[field] === base[field]) continue
-      if (isRouting(field) && !('routes' in entry.before)) {
+      if (!isRouting(field)) Object.assign(direct, { [field]: patch[field] })
+      else if (!('routes' in entry.before)) {
         for (const key of routing) {
           Object.assign(entry.before, { [key]: base[key] })
           Object.assign(entry.after, { [key]: base[key] })
@@ -88,7 +106,17 @@ export class InputHistory {
       Object.assign(entry.after, { [field]: patch[field] })
       changed = true
     }
-    if (!changed || this.gesture) return
+    if (!changed) return
+    const keys = Object.keys(direct) as Key[]
+    if (keys.length) {
+      entry.links.record(base, direct)
+      // With no links to move, a later assignment is a separate edit,
+      // even if it arrives before the panel paints again.
+      if (this.pending?.entry === entry || keys.some(key => entry.links.related(base, key)))
+        this.pending = { entry, base }
+      else entry.links.accept(base)
+    }
+    if (this.gesture) return
     this.notice = ''
     this.entries.splice(this.cursor)
     this.entries.push(entry)
@@ -99,16 +127,27 @@ export class InputHistory {
 
   restore(base: Settings, redo: boolean) {
     this.end()
+    this.accept(base)
     const index = redo ? this.cursor : this.cursor - 1
     const entry = this.entries[index]
     if (!entry) return
-    const from = redo ? entry.before : entry.after
-    const to = redo ? entry.after : entry.before
+    const { links } = entry
+    const origin = redo ? 'before' : 'after', destination = redo ? 'after' : 'before'
+    const from = links.include(entry[origin], origin), to = links.include(entry[destination], destination)
     const patch: Patch = {}
-    const conflicts = restoreRoutes(entry, base, patch, redo)
+    let conflicts = restoreRoutes(entry, base, patch, redo)
+    // Restore a linked group together, including unchanged assignments.
+    // Reversing just the source would drive a newer arm through the old edit.
+    const fields = (Object.keys(to) as Key[]).filter(key => !isRouting(key))
+    const linked = fields.filter(key => key === 'octopus' || key === 'macroMap' || links.related(base, key))
+    if (linked.length && !(links.matches(base, destination) && linked.every(key => base[key] === to[key]))) {
+      if (links.matches(base, origin) && linked.every(key => base[key] === from[key])) {
+        for (const key of linked) Object.assign(patch, { [key]: to[key] })
+      } else conflicts++
+    }
     let kept = conflicts
-    for (const field of Object.keys(to) as (keyof Settings)[]) {
-      if (isRouting(field)) continue
+    for (const field of fields) {
+      if (linked.includes(field)) continue
       if (from[field] !== base[field]) kept++
       else if (to[field] !== base[field]) Object.assign(patch, { [field]: to[field] })
     }

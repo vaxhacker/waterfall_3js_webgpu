@@ -11,8 +11,8 @@ import styles from './styles/wind-vane.css'
  * the figure show the wind as it is felt. Dragging sideways moves `param`,
  * and a click sends `open-vane`. */
 export class WindVane extends SettingHandle {
-  static override properties = { param: {}, value: { type: Number }, wind: { type: Number } }
-  static override styles = [focus, styles]
+  static override properties = { wind: { type: Number } }
+  static override styles = [focus, styles, ...super.styles]
   /** Meters per second to the right. */
   declare wind: number
   protected override readonly press = () => { emit(this, 'open-vane', this.param) }
@@ -20,12 +20,7 @@ export class WindVane extends SettingHandle {
     const [, min, max] = controls[this.param], { value } = this
     // Pull the arrowhead the way it points for more.
     const way = this.wind < 0 ? -1 : 1
-    this.drag.start(event, {
-      axis: 'x',
-      press: this.press,
-      move: across => this.set(travel(this.param, value, way * across * (max - min) / 170)),
-      undo: () => this.set(value),
-    })
+    this.pull(event, across => travel(this.param, value, way * across * (max - min) / 170), 'x')
   }
   protected override render() {
     const { wind } = this, [name] = controls[this.param], x = 52 + Math.max(-1, Math.min(1, wind / 4)) * 41

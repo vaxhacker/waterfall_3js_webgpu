@@ -2,6 +2,7 @@
 :host { position: absolute; width: var(--grip-size, 46px); height: var(--grip-size, 46px); margin: calc(var(--grip-size, 46px) / -2); }
 button { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; background: none; cursor: move; touch-action: none; }
 :host([ways='side']) button { cursor: ew-resize; }
+:host([data-manual-hold]) button { box-shadow: inset 0 0 0 2px var(--hold-color, #f5b64b); }
 svg { width: 42px; height: 42px; overflow: visible; filter: drop-shadow(0 1px 2px #08050ae0); transition: transform .2s, filter .2s; }
 button:hover svg, button:focus-visible svg, button:active svg { transform: scale(1.14); filter: brightness(1.18) drop-shadow(0 1px 3px #0c050f); }
 .arrows { filter: drop-shadow(0 1px 1px #1e0d29); }

@@ -1009,6 +1009,77 @@ test('an obsolete redo leaves the neighboring Input edits in order', () => {
   assert.equal(history.undo, undefined)
 })
 
+function linkedDetector() {
+  const target = (key, home, low, high) => ({ key, home, low, high, at: 50, curve: 1 })
+  return { ...defaults, sceneGain: 0, mist: 40, sceneDepth: 60, macro1: 50,
+    routes: { spray: 1 }, chainLanes: {}, routeAmounts: {}, routeRanges: {},
+    octopus: { source: 'sceneGain', targets: [target('mist', 40, 0, 120), target('sceneDepth', 60, 20, 100)] },
+    macroMap: [{ label: 'Trim', targets: [target('sceneGain', 0, -24, 24)] }] }
+}
+
+test('Sens0R remembers the authored arms and pivots, including an arm held throughout a trim edit', () => {
+  const history = new InputHistory(), base = linkedDetector(), patch = { sceneGain: 12 }
+  history.remember('Trim', base, patch)
+  const applied = applyPatch(base, patch, new Map([['sceneDepth', {}]]))
+  history.accept(applied)
+  assert.equal(applied.mist, 80)
+  assert.equal(applied.sceneDepth, 60)
+  assert.equal(applied.octopus.targets[1].at, 75)
+  assert.equal(applied.macroMap[0].targets[0].home, 12)
+  const undo = history.restore(applied, false)
+  assert.deepEqual(undo, { sceneGain: 0, mist: 40, octopus: base.octopus, macroMap: base.macroMap })
+  const restored = applyPatch(applied, undo)
+  assert.deepEqual(restored, base)
+  const redo = history.restore(restored, true)
+  assert.equal(redo.sceneDepth, undefined)
+  assert.deepEqual(applyPatch(restored, redo), applied)
+  assert.equal(history.restore(base, false), undefined, 'the toolbar already undid the complete group')
+})
+
+test('one Input gesture can edit an arm and then move it with the source', () => {
+  const history = new InputHistory(), base = linkedDetector()
+  let scene = base
+  history.begin()
+  for (const detail of [{ sceneDepth: 36 }, { sceneGain: 6 }, { sceneGain: 12 }]) {
+    history.remember('Detector', scene, detail)
+    scene = applyPatch(scene, detail)
+    history.accept(scene)
+  }
+  history.end()
+  assert.notEqual(scene.sceneDepth, 36)
+  const restored = applyPatch(scene, history.restore(scene, false))
+  assert.deepEqual(restored, base)
+  assert.equal(history.undo, undefined)
+  assert.deepEqual(applyPatch(restored, history.restore(restored, true)), scene)
+})
+
+test('a stale arm skips its group in both directions while independent fields and SC masks still travel', () => {
+  const base = linkedDetector(), history = new InputHistory()
+  const patch = { sceneGain: 12, sceneAttack: 45, sceneRelease: 900, routes: { spray: 17, mist: 16 } }
+  history.remember('Response', base, patch)
+  const applied = applyPatch(base, patch)
+  history.accept(applied)
+  const later = applyPatch(applied, { mist: 73, sceneRelease: 777, routes: { spray: 19, mist: 18 }, chainLanes: { spray: 7 } })
+  const undo = history.restore(later, false)
+  assert.deepEqual(undo, { sceneAttack: base.sceneAttack, routes: { spray: 19, mist: 2 } })
+  assert.match(history.notice, /Kept 3 later edits/)
+  const restored = applyPatch(later, undo)
+  assert.deepEqual(history.restore(restored, true), { sceneAttack: 45, routes: later.routes })
+})
+
+test('a new assignment or revised pivot protects the dial even at the same value', () => {
+  const linked = linkedDetector()
+  for (const base of [linked, { ...linked, octopus: defaults.octopus, macroMap: [] }]) {
+    const history = new InputHistory(), patch = { sceneGain: 12 }
+    history.remember('Trim', base, patch)
+    const applied = applyPatch(base, patch)
+    history.accept(applied)
+    const changed = { ...applied, macroMap: linked.macroMap }
+    assert.deepEqual(history.restore(changed, false), {})
+    assert.deepEqual(history.restore(changed, true), {})
+  }
+})
+
 test('an older SC undo keeps a newer lane, depth or span as one connection', () => {
   const start = { ...defaults, routes: { flow: 1 }, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
   const add = editRoute(start, { key: 'flow', bit: 16, lane: 5, amount: .65 })

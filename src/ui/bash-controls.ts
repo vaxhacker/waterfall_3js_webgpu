@@ -1,5 +1,9 @@
 import { html, LitElement } from 'lit'
-import { controls, defaults } from '../sim/settings'
+import { controls, defaults, type Settings } from '../sim/settings'
+import { ControlScene } from './control-scene'
+import { DialGesture } from './dial-gesture'
+import { PadControl } from './pad-control'
+import { SceneGesture } from './scene-gesture'
 import { emit } from './events'
 import { foundation } from './foundation'
 import joystickStyles from './styles/bash-joystick.css'
@@ -29,69 +33,53 @@ function snap(key: 'tear' | 'split', value: number) {
 
 /** Grab the cap without jumping or touch anywhere in the gate to set
  * both axes. Pointer capture keeps the edit local outside the gate. */
-class VideoJoystick extends LitElement {
+class VideoJoystick extends PadControl {
   static override styles = [...foundation, joystickStyles]
-  static override properties = { tear: { type: Number }, split: { type: Number } }
-  declare tear: number
-  declare split: number
-  private grab?: { id: number; dx: number; dy: number }
+  static override properties = { settings: { attribute: false } }
+  declare settings: Settings
 
-  private change(tear: number, split: number) {
-    if (tear !== this.tear || split !== this.split) emit(this, 'tune', { tear, split })
-  }
-
-  private down(e: PointerEvent) {
-    if (e.button !== 0 || !e.isPrimary) return
-    const gate = e.currentTarget as HTMLElement
-    gate.focus({ preventScroll: true })
-    gate.setPointerCapture(e.pointerId)
-    const cap = (e.target as Element).closest('.cap')?.getBoundingClientRect()
-    this.grab = {
-      id: e.pointerId,
-      dx: cap ? e.clientX - cap.left - cap.width / 2 : 0,
-      dy: cap ? e.clientY - cap.top - cap.height / 2 : 0,
+  protected get padSettings() { return this.settings }
+  protected override get fineStep() { return 10 }
+  protected project(e: PointerEvent) {
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const cap = (e.target as Element).closest('.cap')
+    const { tear, split } = this.settings
+    // Measure travel relative to the saved point when grabbing the cap.
+    // A purely vertical drag preserves even a fractional horizontal edit.
+    return (next: PointerEvent) => {
+      if (!box.width || !box.height) return
+      const x = cap ? normalize('tear', tear) + (next.clientX - e.clientX) / (box.width * travel)
+        : ((next.clientX - box.left) / box.width - radius) / travel
+      const y = cap ? normalize('split', split) + (e.clientY - next.clientY) / (box.height * travel)
+        : ((box.bottom - next.clientY) / box.height - radius) / travel
+      return {
+        tear: cap && next.clientX === e.clientX ? tear : valueAt('tear', x),
+        split: cap && next.clientY === e.clientY ? split : valueAt('split', y),
+      }
     }
-    if (!cap) this.move(e)
   }
-
-  private move(e: PointerEvent) {
-    const gate = e.currentTarget as HTMLElement
-    if (!gate.hasPointerCapture(e.pointerId) || this.grab?.id !== e.pointerId) return
-    const box = gate.getBoundingClientRect()
-    const x = ((e.clientX - this.grab.dx - box.left) / box.width - radius) / travel
-    const y = ((box.bottom - e.clientY + this.grab.dy) / box.height - radius) / travel
-    this.change(valueAt('tear', x), valueAt('split', y))
+  protected nudge(dx: number, dy: number) {
+    return {
+      ...(dx ? { tear: snap('tear', this.settings.tear + dx * controls.tear[3]) } : {}),
+      ...(dy ? { split: snap('split', this.settings.split + dy * controls.split[3]) } : {}),
+    }
   }
-
-  private end(e: PointerEvent) {
-    if (this.grab?.id === e.pointerId) delete this.grab
-  }
-
   private keys(e: KeyboardEvent) {
-    const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
-    const dy = Number(e.key === 'ArrowUp') - Number(e.key === 'ArrowDown')
-    if (!dx && !dy && e.key !== 'Home') return
-    e.preventDefault()
-    e.stopPropagation()
-    if (e.key === 'Home') return this.change(defaults.tear, defaults.split)
-    const n = e.shiftKey ? 10 : 1
-    this.change(
-      dx ? snap('tear', this.tear + dx * n * controls.tear[3]) : this.tear,
-      dy ? snap('split', this.split + dy * n * controls.split[3]) : this.split,
-    )
+    this.key(e, e.key === 'Home' ? { tear: defaults.tear, split: defaults.split } : undefined)
   }
 
   protected override render() {
-    const x = (normalize('tear', this.tear) - .5) * travel * 100
-    const y = (.5 - normalize('split', this.split)) * travel * 100
+    const { tear, split } = this.settings
+    const x = (normalize('tear', tear) - .5) * travel * 100
+    const y = (.5 - normalize('split', split)) * travel * 100
     const tilt = Math.atan2(y, x)
     const length = Math.hypot(x, y)
-    const values = `Horizontal tear ${this.tear.toFixed(2)}, channel split ${this.split} px.`
+    const values = `Horizontal tear ${tear.toFixed(2)}, channel split ${split} px.`
     return html`<div class="gate" role="group" tabindex="0" aria-label="Distortion joystick"
         aria-description=${`${values} ${joystickHint}`} data-tip=${joystickHint}
         aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"
-        @keydown=${this.keys} @pointerdown=${this.down} @pointermove=${this.move}
-        @lostpointercapture=${this.end} @pointercancel=${this.end}>
+        @keydown=${this.keys} @pointerdown=${this.start} @pointermove=${this.move}
+        @pointerup=${this.stop} @lostpointercapture=${this.stop} @pointercancel=${this.stop}>
         <span class="socket" aria-hidden="true"></span>
         <span class="shaft" aria-hidden="true" style=${`width:${length}%;transform:translateY(-50%) rotate(${tilt}rad)`}></span>
         <span class="cap" aria-hidden="true" style=${`width:${200 * radius}%;left:${50 + x}%;top:${50 + y}%`}></span>
@@ -104,22 +92,33 @@ customElements.define('video-joystick', VideoJoystick)
  * behavior. The sleeve and machined handle follow its thumb. */
 class VideoTBar extends LitElement {
   static override styles = [...foundation, tbarStyles]
-  static override properties = { mix: { type: Number } }
+  static override properties = { mix: { type: Number }, scene: { attribute: false } }
   declare mix: number
+  declare scene?: object
+  private readonly gestures = new SceneGesture(this)
+  private readonly hand = new DialGesture(this, this.gestures, () => 'glitch')
 
+  constructor() {
+    super()
+    ControlScene.connect(this)
+  }
   private change(glitch: number) {
+    this.hand.move(glitch)
     if (glitch !== this.mix) emit(this, 'tune', { glitch })
   }
 
   protected override render() {
-    const value = Math.round(this.mix * 100)
+    const mix = this.hand.value ?? this.mix
+    const value = Math.round(mix * 100)
     return html`<b>Glitch</b>
-      <div class="travel" style=${`--mix:${this.mix}`}>
+      <div class="travel" style=${`--mix:${mix}`}>
         <div class="sleeve" aria-hidden="true"></div>
         <div class="lever" aria-hidden="true"></div>
-        <input type="range" min=${min} max=${max} step=${step} .value=${String(this.mix)}
+        <input type="range" min=${min} max=${max} step=${step} .value=${String(mix)}
           aria-label="T-bar mix" aria-orientation="vertical" aria-valuetext=${`${value}% glitched`}
           data-tip=${tbarHint} aria-description=${tbarHint}
+          @pointerdown=${(e: PointerEvent) => this.hand.press(e, mix)}
+          @keydown=${(e: KeyboardEvent) => this.hand.key(e, mix)}
           @input=${(e: Event) => this.change((e.currentTarget as HTMLInputElement).valueAsNumber)}
           @dblclick=${() => this.change(defaults.glitch)} />
       </div>

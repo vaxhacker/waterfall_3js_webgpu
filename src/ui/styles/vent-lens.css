@@ -44,3 +44,4 @@ span {
 @media (forced-colors: active) {
   button { border-color: ButtonText; color: ButtonText; }
 }
+:is(canvas, button)[data-manual-hold] { outline: 2px solid var(--hold-color, #f5b64b); outline-offset: -3px; }

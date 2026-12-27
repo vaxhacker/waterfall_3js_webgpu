@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { readFile } from 'node:fs/promises'
-import { trackGraph } from './playback-soak.mjs'
+import { followSteadyPlayback, trackGraph } from './playback-soak.mjs'
 
 // Exercise the shipped patch and Web Audio graph in a fresh browser profile.
 // Headless Chrome disables timer throttling. Hold interval callbacks back for
@@ -52,7 +52,7 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
       if (reported) assert.equal(await page.evaluate(() => navigator.hardwareConcurrency), reported)
       await page.addScriptTag({ content: outputFiles[0].text })
       if (duration && !steady) await trackGraph(page)
-      const result = await page.evaluate(async ({ seconds, steady }) => {
+      const readPlayback = () => page.evaluate(async ({ seconds, steady }) => {
         const { FallsAudio, PulseClock, named, liveSettings, riverFlow } = window.fixture
         const patch = named('Into K-Space')
         const next = named('Broken Orbit Club')
@@ -187,6 +187,9 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         return { soak, initial, background, count, missed, interruptions, stable, quiet,
           dormant, contexts, permissions, untouched, state: audio.state, tempo: patch.audioTempo }
       }, { seconds: duration, steady })
+      const result = steady && duration
+        ? await followSteadyPlayback(page, duration, readPlayback)
+        : await readPlayback()
       const { soak, ...summary } = result
       console.log('Into K-Space playback', JSON.stringify(summary))
       const last = soak?.at(-1)

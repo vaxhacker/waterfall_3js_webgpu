@@ -2,10 +2,8 @@ import { spawnSync } from 'node:child_process'
 import { access, readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { limitTestCores, requireTestSlot } from '../tests/cores.mjs'
+import { limitTestCores } from '../tests/cores.mjs'
 import { gpuLanes } from '../tests/test-plan.mjs'
-
-requireTestSlot()
 
 // The native driver owns device and pipeline caches for the lifetime of a
 // process. Release them between suites so small machines can run the lot.
