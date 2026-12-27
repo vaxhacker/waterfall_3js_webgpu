@@ -1559,6 +1559,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private startMorph(index: number, settings: Settings, options?: SlideOptions) {
     this.resetTrack()
+    // A new destination ends the old scene's moves even if another edit
+    // cancels the morph before its first frame. A master fade follows the listener.
+    if (this.glides.targets.size && !masterFade(this.glides.targets)) this.glides.stop()
     this.manualOptions = options
     this.heading = { to: settings, from: this.lab.settings }
     this.waitingForMorph = this.waitFor(settings, this.morphOptions)
