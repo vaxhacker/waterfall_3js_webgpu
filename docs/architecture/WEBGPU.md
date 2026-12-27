@@ -15,10 +15,15 @@ The first picture can start compiling before the rest of the app loads. Keep the
 | Which passes does a feature need? | [Scene hints](../../src/gpu/scene-hints.ts) plan ahead for live edits, cuts and incoming scenes. [Looks](../../src/gpu/looks.ts) keeps the previous look visible while the next one compiles. |
 | Which buffers and textures does a pass read? | [Scene layouts](../../src/gpu/scene-layouts.ts) define slots. [Scene bindings](../../src/gpu/scene-bindings.ts) connect them to this view. Include every resource that may change when reusing a group. |
 | Which depth and blend rules does it use? | [Scene passes](../../src/gpu/scene-passes.ts) declare these alongside the entry points. [Render descriptors](../../src/gpu/render-descriptors.ts) turn them into WebGPU descriptors. |
-| When does it compile? | [Pipelines](../../src/gpu/pipelines.ts) starts the opening set and exposes optional passes by name. The [cache](../../src/gpu/pipeline-cache.ts) shares work across views. A failed request can retry. A late hint keeps the pipeline a draw already installed. |
+| When does it compile? | [Pipelines](../../src/gpu/pipelines.ts) starts the opening set and exposes optional passes by name. The [cache](../../src/gpu/pipeline-cache.ts) shares work across views. A failed request can retry. A late hint leaves the pipeline chosen by the first draw in place. |
+| What happens when a map arrives? | [Scene maps](../../src/gpu/scene-maps.ts) sample the stream once for the lights, probes and uniform writer. Each view tracks its own transition to the new sky. |
+| Which view draws the ground? | [Terrain](../../src/gpu/terrain-draw.ts) prepares the shared meshes. The camera, mirror and probe have different visibility budgets. [Quality levels](../../src/gpu/render-quality.ts) keep mesh and target sizes in step with the shaders. |
+| How does the water keep time? | [Water timing](../../src/gpu/frame/timing.ts) takes one sample for the solver, moving materials and both camera passes. |
 | Why did the image change? | Check the [camera rows](../../src/gpu/frame/view.ts), [lighting](../../src/gpu/frame/lighting.ts), [water](../../src/gpu/frame/water.ts) and [post-processing](../../src/gpu/post-processing.ts). [Frame tests](../../tests/frame-room.test.mjs) check field offsets, order and total size. |
 
 [RenderAssets](../../src/gpu/render-assets.ts) holds the device resources shared by related views. Each renderer owns its [objects](../../src/gpu/scene-objects.ts), [terrain buffers](../../src/gpu/terrain-buffers.ts) and [render targets](../../src/gpu/render-targets.ts). The caller owns the material atlas and output. Use [allocateTogether](../../src/gpu/resources.ts) when a group of resources must succeed or fail together. Change the reuse key after all new bindings are ready. Exercise failure and retry in [renderer-lifetime.test.mjs](../../tests/renderer-lifetime.test.mjs).
+
+[Scene attachments](../../src/gpu/scene-attachments.ts) define the clear and load operations for each view. Finish the mirror before the camera samples it. The camera borrows the final target for the scene behind the sheet until the pool needs it. When reopening a pass, preserve the coverage as well as the color. [Pass tests](../../tests/scene-attachments.test.mjs) check the order and the attachments.
 
 [Scenery](../../src/gpu/scenery-draw.ts) is visible from the sun, local probes, the mirror and the camera. [Pool draws](../../src/gpu/pool-draw.ts) follow the opaque copy. [Overlays](../../src/gpu/overlay-draw.ts) keep adjacent depth writes together and split at a depth read. A shader that samples an attachment needs a separate pass from the pass writing that attachment.
 
@@ -57,7 +62,7 @@ npm run test:sliders -- --only flow,reflection,exposure
 npm run test:sliders -- --hardware --rounds 3 --both-orders --slides --against ../before/dist/offline.html
 TRACE=0 TIMESTAMPS=1 npm run test:render-stress -- ../before 0 134 0
 TIMESTAMPS=1 WRAP=1 SLIDE=1 ROUNDS=2 npm run test:render-stress -- . 0 134 0
-REPORT_PIXELS=1 WIDTH=768 FRAMES=24 WARMUP=0 node tests/render-pairs.mjs . 0 134 333
+REPORT_PIXELS=1 WIDTH=768 FRAMES=24 WARMUP=0 STEP=2 node tests/render-pairs.mjs . 0 134 333 486
 ```
 
 The Chrome test uses fresh profiles and real Explorer range inputs. Add `--slides` to follow the 20 regular sliders with all eight rock controls. To test only the rock, start with `--only slideRun,slideSteps,slideLedge` so Rock slope enables the remaining controls. Each drag overshoots both ends, reverses direction and stops inside the track. After each release it checks the stored value, the value seen by the renderer and two samples of the moving picture. `--hardware` selects native Vulkan on Linux and rejects a fallback adapter. Each trusted input must emit a setting change. Across builds the test compares both complete sequences, including the intermediate values of logarithmic sliders. A change to the theme, preset or track width can change the value at the same mouse position.
