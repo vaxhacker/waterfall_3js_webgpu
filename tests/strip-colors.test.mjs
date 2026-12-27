@@ -90,14 +90,18 @@ test('Drive gain moves smoothly on a held signal and lands on the saved sound', 
     const x = new Float32Array(128).fill(.4), y = new Float32Array(128).fill(-.23)
     const l = new Float32Array(128), r = new Float32Array(128)
     const a = new Float32Array(128), b = new Float32Array(128)
-    let previous = 0, jump = 0
+    let previous = 0, jump = 0, initialLevel = 0
     for (let block = 0; block < 84; block++) {
       if (block === 20 || block === 23) moving.update(frame(max))
       if (block === 21) moving.update(frame(0))
       if (block > 23) moving.update(frame(max))
       moving.process(block * 128 / rate, x, y, l, r)
       saved.process(block * 128 / rate, x, y, a, b)
-      if (block === 19) assert.ok(l[127] - a[127] > .1)
+      if (block === 19) {
+        initialLevel = l[127]
+        assert.ok(initialLevel - a[127] > .1)
+      }
+      if (block >= 20) assert.ok(Math.max(...l) <= initialLevel + 1e-4, 'gain change swelled above both endpoints')
       for (const v of l) {
         if (block >= 20) jump = Math.max(jump, Math.abs(v - previous))
         previous = v
