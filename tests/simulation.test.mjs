@@ -13,7 +13,7 @@ const { outputFiles } = await build({
     export * from './src/sim/recipe'
     export {legacyColorKey} from './src/sim/material-edits'
     export { macroKeys } from './src/sim/macro-dials'
-    export { makeTarget, readMacros } from './src/sim/macros'
+    export { macros, makeTarget, readMacros } from './src/sim/macros'
     export * from './src/sim/liquid-mix'
     export * from './src/sim/cascade'
     export {liquids} from './src/sim/liquids'
@@ -88,6 +88,7 @@ const {
   readTrees,
   legacyColorKey,
   macroKeys,
+  macros,
   makeTarget,
   readMacros,
   applyPatch,
@@ -1014,7 +1015,12 @@ test('each shipped tour resolves every scene and respects its loop setting', () 
     const player = new TourPlayer(parseTour(JSON.stringify(tour)))
     for (const cue of tour.cues) {
       assert.deepEqual(player.current, cue)
-      assert.deepEqual(cueSettings(player.current, s), cue.settings ?? preset(sceneIndex(cue.scene)))
+      const saved = cue.settings ?? preset(sceneIndex(cue.scene))
+      // A signal needs stable targets during playback, even when the scene
+      // leaves its assignments to the automatic bank.
+      const routed = macroKeys.some(key => saved.routes[key])
+      const expected = routed ? { ...saved, macroMap: macros(saved) } : saved
+      assert.deepEqual(cueSettings(player.current, s), expected)
       player.advance()
     }
     assert.deepEqual(player.current, tour.loop ? tour.cues[0] : tour.cues.at(-1))
@@ -1047,6 +1053,18 @@ test('Electronica pulses on the beat without widening the plunge or pumping the 
     }
     assert.ok(pulse > 0, c.scene)
   }
+})
+
+test('tour playback resolves automatic macro targets without writing them into the cue', () => {
+  const settings = { ...preset(0), macroMap: [], routes: { macro1: 1 } }
+  const cue = { ...tours[0].cues[0], settings }
+  const original = JSON.stringify(cue)
+  const replay = cueSettings(cue, s)
+  assert.ok(replay.macroMap[0].targets.length)
+  assert.deepEqual(replay.macroMap, macros(settings))
+  assert.equal(JSON.stringify(cue), original)
+  const silent = { ...settings, routes: { flow: 1 } }
+  assert.deepEqual(cueSettings({ ...cue, settings: silent }, s).macroMap, [])
 })
 
 test('tour playback starts fresh LFOs and envelopes while keeping the saved controls and routes', () => {
