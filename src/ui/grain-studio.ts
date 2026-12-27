@@ -1,3 +1,4 @@
+import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { grainFigures } from '../sim/grain-score'
 import { grainStudies } from '../sim/grain-studies'
@@ -148,7 +149,7 @@ export class GrainStudio extends InstrumentPanel {
       <header>
         <h2 aria-label="Grains">${plate}</h2>
         <span class="scope">Sets Grains, Falls, recording level, tempo, root and effects.</span>
-        <preset-picker instant compact subject="Live waterfall studies" .settings=${s} .recipes=${grainStudies}></preset-picker>
+        <preset-picker instant compact subject="Live waterfall studies" .settings=${s} .bank=${appBanks.grains}></preset-picker>
       </header>
       <div class="monitor">
         ${this.dial('audioGrains', 'Grain level')}

@@ -1,7 +1,8 @@
+import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { fireDynamics } from '../sim/environment'
-import { fireBend, fireRecipes } from '../sim/fire'
+import { fireBend } from '../sim/fire'
 import { controls, shelters, type Parameter, type Settings } from '../sim/settings'
 import { steamKeys } from '../sim/steam'
 import { quenchEnergy } from '../sim/thermal'
@@ -95,7 +96,7 @@ export class CampfireStudio extends SettingsPanel {
     return html`<header>
       <h1 aria-label="Campfire">${campMark}</h1>
       <div class="recipes">
-        <preset-picker subject="Campfire" instant compact .recipes=${fireRecipes} .base=${fireBase}
+        <preset-picker subject="Campfire" instant compact .bank=${appBanks.campfire}
           .settings=${s}></preset-picker>
         <button type="button" aria-label="Reset fire sliders" class="reset"
           aria-description="Restore the fire sliders. Keep power, tint, shelter and water settings."

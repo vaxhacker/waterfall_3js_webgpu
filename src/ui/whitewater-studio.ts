@@ -1,10 +1,10 @@
 import { emit } from './events'
 import { observeSize } from './observe-size'
+import { appBanks } from './app-banks'
 import { html, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { DesignTransit } from '../sim/designer-flow'
 import { controls, type Parameter } from '../sim/settings'
-import { curtainRecipes } from '../sim/whitewater'
 import { sliderLabel } from './catalog'
 import { cobaltFace, limit, mix, type CobaltFace } from './cobalt-face'
 import { SettingsPanel, type Field } from './fields'
@@ -147,7 +147,7 @@ export class WhitewaterStudio extends SettingsPanel {
         .readTime=${this.readTime} .readTransit=${this.readTransit}></curtain-section>
       <div class="flag" style=${box(flag, lerp(13, 21), W - flag - lerp(16, 23), Math.round(lerp(44, 45)))}>
         <div class="plate" aria-hidden="true"><i>PRESET</i><svg viewBox="0 0 32 22"><path d="M10 8l6 6 6-6"/></svg></div>
-        <preset-picker instant compact subject="Whitewater" .recipes=${curtainRecipes} .settings=${this.settings}
+        <preset-picker instant compact subject="Whitewater" .bank=${appBanks.whitewater} .settings=${this.settings}
           hint="Sets the falling sheet, the impact and its spray. Pool foam stays as it is."></preset-picker>
       </div>
       ${this.bank('sheet', face)}${this.bank('impact', face)}

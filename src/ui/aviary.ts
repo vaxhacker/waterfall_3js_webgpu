@@ -1,6 +1,6 @@
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { aviaryPresets } from '../sim/aviary'
+import { appBanks } from './app-banks'
 import { arrive, silent } from '../sim/arrival'
 import { birdRecordings, firstRecording, recordedPhrase, songNames, songPhrase, wildlife } from '../sim/wildlife'
 import { busAudible } from '../sim/mixer'
@@ -82,7 +82,7 @@ export class AviaryStudio extends InstrumentPanel {
           if (value === phrase) return
           const patch = { audioSongType: value }
           this.tune(value >= firstRecording && silent(this.own, 'audioBirdsong')
-            ? arrive(this.own, 'audioBirdsong', '', patch) : patch)
+            ? arrive(this.own, 'audioBirdsong', '', patch, undefined, this.scene) : patch)
         }}>
         <optgroup label="Synth phrases">
           ${songNames.map((name, i) => html`<option value=${i + 1} .selected=${i + 1 === phrase}>${name}</option>`)}
@@ -120,7 +120,7 @@ export class AviaryStudio extends InstrumentPanel {
       <header>
         <h2>${plumage}<strong>Aviary</strong></h2>
         <span class="status" role="status" ?data-ready=${!block}>${block || `${layers} ${layers === 1 ? 'layer' : 'layers'} enabled`}</span>
-        <preset-picker .scene=${this.scene} instant compact subject="Birds" .level=${layers > Number(s.audioBirdsong > 0) ? undefined : 'audioBirdsong'} .settings=${s} .recipes=${aviaryPresets}
+        <preset-picker .scene=${this.scene} instant compact subject="Birds" .bank=${appBanks.birds} .level=${layers > Number(s.audioBirdsong > 0) ? undefined : 'audioBirdsong'} .settings=${s}
           hint="Keep levels you set, Distance, Seed and scene birds."></preset-picker>
       </header>
       <aviary-pair .pan=${s.audioSongPan} .spread=${s.audioSongWidth}></aviary-pair>

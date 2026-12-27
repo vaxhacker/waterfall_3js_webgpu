@@ -1,10 +1,11 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import type { AppPresetLibrary } from './app-presets'
 import { silent, type Source } from '../sim/arrival'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { presetHint } from './parameter-help'
-import { asList, matchesRecipe, prepareRecipe, recallRecipe, type Recipe, type Recipes } from './recipes'
+import { asList, matchesRecipe, prepareRecipe, recallRecipe, type RecipeBank, type Recipe, type Recipes } from './recipes'
 import samples from './styles/selection-swatches.css'
 import styles from './styles/preset-picker.css'
 
@@ -23,12 +24,59 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     hint: {},
     level: {},
     scene: { attribute: false },
-    pending: { state: true },
+    pending: { state: true }, saved: { state: true },
     compact: { type: Boolean, reflect: true },
     instant: { type: Boolean, reflect: true },
   }
   static override styles = [...foundation, styles, samples]
   declare swatches?: Readonly<Record<string, string>>
+  /** An app picker and the global library can consume the same bank,
+   * including its base, preserved controls and audio arrival policy. */
+  private currentBank: RecipeBank<T> | undefined
+  private library: AppPresetLibrary | undefined
+  declare private saved: Recipe<T>[] | undefined
+
+  set bank(bank: RecipeBank<T>) {
+    const { recipes, base, preserve, level } = bank
+    Object.assign(this, { recipes, base, preserve, level })
+    this.currentBank = bank
+    if (this.isConnected) void this.connectLibrary(bank)
+  }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    if (this.currentBank) void this.connectLibrary(this.currentBank)
+  }
+
+  override disconnectedCallback() {
+    this.disconnectLibrary()
+    super.disconnectedCallback()
+  }
+
+  private disconnectLibrary() {
+    this.library = undefined
+    window.removeEventListener('app-presets-changed', this.reload)
+    window.removeEventListener('storage', this.reload)
+  }
+
+  private async connectLibrary(bank: RecipeBank<T>) {
+    this.disconnectLibrary()
+    this.saved = undefined
+    // Standalone pickers keep working even if the optional library chunk fails.
+    const module = await import('./app-presets').catch(() => undefined)
+    if (!this.isConnected || this.currentBank !== bank) return
+    this.library = module?.libraryFor(bank)
+    if (!this.library) return
+    window.addEventListener('app-presets-changed', this.reload)
+    window.addEventListener('storage', this.reload)
+    this.reload()
+  }
+
+  private reload = (event?: Event) => {
+    if (!this.library || (event instanceof CustomEvent && event.detail !== this.library.app) ||
+      (event instanceof StorageEvent && event.key && event.key !== this.library.storageKey)) return
+    this.saved = this.library.saved().map(({ name, patch }) => ({ name, patch: patch as Partial<T> }))
+  }
   declare recipes: Recipes<T>
   declare base?: Partial<T>
   declare preserve?: readonly (keyof T)[]
@@ -46,7 +94,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   private groups = new Map<string, Recipe<T>[]>()
   protected override willUpdate(changes: PropertyValues<this>) {
     if (changes.has('subject') || changes.has('instant') || changes.has('scene')) this.pending = this.applied = undefined
-    if (!changes.has('recipes') && !changes.has('base') && !changes.has('preserve') && !changes.has('hint'))
+    if (!changes.has('saved') && !changes.has('recipes') && !changes.has('base') && !changes.has('preserve') && !changes.has('hint'))
       return
     this.groups.clear()
     this.items = asList(this.recipes).map((entry) => {
@@ -59,6 +107,10 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
       this.groups.set(group, list)
       return item
     })
+    if (this.saved?.length) {
+      this.groups.set('My presets', this.saved)
+      this.items.push(...this.saved)
+    }
     if (!this.items.some((item) => item.name === this.pending)) this.pending = undefined
   }
   private preview(name?: string) {
@@ -71,7 +123,9 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   private apply(item: Recipe<T>) {
     this.applied = item.name
     if (!this.instant) this.preview()
-    emit(this, 'tune', recallRecipe(item, this.settings, this.preserve, this.level, this.scene))
+    // A user snapshot already has its own mix, levels and exact settings.
+    emit(this, 'tune', this.saved?.includes(item) ? structuredClone(item.patch)
+      : recallRecipe(item, this.settings, this.preserve, this.level, this.scene))
     emit(this, 'recipe-applied', item.name)
   }
   private get sound() { return this.settings as unknown as Settings }
@@ -79,7 +133,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     const s = this.settings
     // No sound is chosen while the instrument is silent, so each can start it.
     const off = !!s && !!this.level && silent(this.sound, this.level)
-    const matches=(item:Recipe<T>)=>!!s && !off && (item.matches?.(s) ?? matchesRecipe(s,item.patch))
+    const matches=(item:Recipe<T>)=>!!s && (!off || this.saved?.includes(item)) && (item.matches?.(s) ?? matchesRecipe(s,item.patch))
     // Sound programs and balances affect different fields, so both can
     // match at once. Keep the choice just applied visible until it diverges.
     const recent = this.applied && this.items.find((item) => item.name === this.applied)

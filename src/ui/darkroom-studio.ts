@@ -1,7 +1,8 @@
 import { videoPreview } from './video-preview'
+import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
-import { darkroomPrograms, loadStock, type DarkroomDial } from '../sim/darkroom-programs'
+import { loadStock, type DarkroomDial } from '../sim/darkroom-programs'
 import { lensExposure } from '../sim/lens'
 import { controls, type Settings } from '../sim/settings'
 import { sendKey } from '../sim/zone-effects'
@@ -81,7 +82,7 @@ export class DarkroomStudio extends InstrumentPanel {
       <header>
         <h2>${aperture}Darkroom</h2>
         <div class="programs">
-          <preset-picker instant compact subject="Darkroom" .recipes=${darkroomPrograms}
+          <preset-picker instant compact subject="Darkroom" .bank=${appBanks.darkroom}
             .settings=${s} .hint=${presetHint}></preset-picker>
         </div>
         <div class="power">

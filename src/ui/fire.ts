@@ -1,7 +1,8 @@
+import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { Color } from 'three'
 import { fireDynamics } from '../sim/environment'
-import { coalKelvin, fireBend, fireChroma, fireRecipes } from '../sim/fire'
+import { coalKelvin, fireBend, fireChroma } from '../sim/fire'
 import { shelters } from '../sim/settings'
 import { quenchEnergy } from '../sim/thermal'
 import { fireBase, fireGroups as controls, fireTint } from './campfire-design'
@@ -44,7 +45,7 @@ export class FireControls extends SettingsPanel {
           : nothing
       }
       <small>Recipes light the fire. The estimates below assume dry logs.</small>
-      <preset-picker subject="Campfire recipes" .recipes=${fireRecipes} .base=${fireBase} .settings=${s}>
+      <preset-picker subject="Campfire recipes" .bank=${appBanks.campfire} .settings=${s}>
         <button
           type="button"
           aria-label="Reset fire sliders"

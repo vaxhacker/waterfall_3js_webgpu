@@ -1,10 +1,11 @@
 import { emit } from './events'
 import { videoPreview } from './video-preview'
+import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { controls, type Parameter, type Settings } from '../sim/settings'
-import { textureDials, texturePrograms } from '../sim/texture-programs'
+import { textureDials } from '../sim/texture-programs'
 import { InstrumentPanel } from './instrument-panel'
 import { displayValue } from './parameter-help'
 import { surfaces } from './mode-samples'
@@ -110,7 +111,7 @@ export class TextureStudio extends InstrumentPanel {
                 if (e.detail !== s.look) this.tune({ look: e.detail })
               }}></face-picker>
           </div>
-          <preset-picker instant compact subject="Texture" .settings=${s} .recipes=${texturePrograms}></preset-picker>
+          <preset-picker instant compact subject="Texture" .settings=${s} .bank=${appBanks.textures}></preset-picker>
           ${materialStrip(live)}
           <button class="cinematic" type="button" title="Open Cinematic in Performance"
             @click=${() => emit(this, 'open-cinematic', undefined)}>Cinematic ↗</button>

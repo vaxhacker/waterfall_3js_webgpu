@@ -1,6 +1,7 @@
+import { appBanks } from './app-banks'
 import { watchMeter } from './window-stack'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { metalCenter, metalDials, metalTones } from '../sim/metal-design'
+import { metalCenter, metalDials } from '../sim/metal-design'
 import { busAudible, type MeterReader } from '../sim/mixer'
 import { controls, type Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
@@ -198,7 +199,7 @@ export class MetalStudio extends InstrumentPanel {
       <header>
         <h2 aria-label="Metal">${logo}</h2>
         <span>Ring-modulated noise</span>
-        <preset-picker .scene=${this.scene} instant compact subject="Metal tone" level="audioNoise" .recipes=${metalTones}
+        <preset-picker .scene=${this.scene} instant compact subject="Metal tone" .bank=${appBanks.metal}
           .settings=${this.authored} .hint=${presetTip}></preset-picker>
       </header>
       <div class="body">

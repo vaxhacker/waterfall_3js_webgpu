@@ -1,5 +1,6 @@
+import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
-import { splashDefaults, splashRecipes } from '../sim/splash'
+import { splashDefaults } from '../sim/splash'
 import { emit } from './events'
 import './preset-picker'
 import { ToolControls } from './tool-face'
@@ -11,8 +12,7 @@ class SplashControls extends ToolControls {
       <preset-picker slot=${this.inline ? nothing : 'primary'} ?instant=${!this.inline}
         subject="Splash patterns"
         hint="Load this splash pattern. Use Test burst to try it in the pool."
-        .recipes=${splashRecipes}
-        .base=${splashDefaults}
+        .bank=${appBanks.splash}
         .settings=${this.settings}
       ></preset-picker>
       ${this.toolDials('burstPower', 'burstLift', 'burstReach')}

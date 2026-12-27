@@ -1,3 +1,4 @@
+import { appBanks, extraBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { blendFractions, blendVolume, ingredient, mixtureDefaults } from '../sim/liquid-mix'
@@ -43,7 +44,7 @@ export class LiquidMixer extends PourPanel {
     return html`<div class="finish">
       <span class="foil" data-tip=${liquidGate('filmNm', s)?.hint ?? 'Oil film across the inlet'} aria-hidden="true"
         style=${`background:linear-gradient(117deg,${colors.join(',')})`}></span>
-      <preset-picker instant compact .swatches=${filmSwatches()} .recipes=${oilRecipes} .settings=${s}
+      <preset-picker instant compact .swatches=${filmSwatches()} .bank=${extraBanks.liquid[0]} .settings=${s}
         subject="Oil finish"></preset-picker>
     </div>`
   }
@@ -79,7 +80,7 @@ export class LiquidMixer extends PourPanel {
     return html`<article class="device love" aria-label="Liquid Love">
       <header>
         <h2>${logo}Liquid <span>Love</span></h2>
-        <preset-picker instant compact .swatches=${samples} subject="Blend" .recipes=${blends} .settings=${s}></preset-picker>
+        <preset-picker instant compact .swatches=${samples} subject="Blend" .bank=${appBanks.liquid} .settings=${s}></preset-picker>
         <button type="button" ?disabled=${!mixed}
           aria-description="Keep A, its properties and the oil finish. Reset B, C, D and the blend controls."
           @click=${() => this.tune({ ...mixtureDefaults })}>Reset blend</button>

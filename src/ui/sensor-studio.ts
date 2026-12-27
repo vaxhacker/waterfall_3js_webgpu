@@ -1,7 +1,7 @@
+import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { toneAmount } from '../sim/water-response'
-import { waterfallPresets } from '../sim/environmental-design'
 import { sensors } from '../sim/environmental-water'
 import { impactPresets } from '../sim/sidechain-design'
 import { isPictureLane, isTrigger, pictureSensors, sceneMask, sensorIndex, type SceneLane } from '../sim/scene-signals'
@@ -234,7 +234,7 @@ export class SensorStudio extends RouteEditor {
     <small>Changes the brightness of the falls and recording. Both responses work without Input.</small>
     <h3>Water pickup</h3>
     <div class="line">
-      <preset-picker instant compact subject="Water pickup" .recipes=${waterfallPresets} .settings=${this.base}></preset-picker>
+      <preset-picker instant compact subject="Water pickup" .bank=${appBanks.sensor} .settings=${this.base}></preset-picker>
       <button aria-label="Continuous waterfall" aria-pressed=${!!saved}
         data-tip="Switch between the saved continuous mix and impacts only. Keeps Input connected to its current source."
         @click=${() => {

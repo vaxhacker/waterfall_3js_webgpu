@@ -3,7 +3,7 @@ import { html, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls, type Settings } from '../sim/settings'
-import { droneTones } from '../sim/slow-tones'
+import { appBanks } from './app-banks'
 import { paintFjord } from './drone-fjord'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
@@ -254,7 +254,7 @@ export class DroneStudio extends InstrumentPanel {
       </section>
       ${this.sky()}
       <section class="shared" aria-label="Shared with Choir">
-        <preset-picker .scene=${this.scene} instant compact subject="Drone + Choir" .level=${this.written.audioChoir ? undefined : 'audioPad'} .settings=${this.written} .recipes=${droneTones} hint=${programTip}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Drone + Choir" .bank=${appBanks.drone} .level=${this.written.audioChoir ? undefined : 'audioPad'} .settings=${this.written} hint=${programTip}></preset-picker>
         <div class="controls">
           ${this.dial('audioDetune', 'Detune')}
           ${this.dial('audioDrift', 'Drift period')}

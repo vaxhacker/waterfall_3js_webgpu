@@ -1,7 +1,8 @@
+import { appBanks } from './app-banks'
 import { html, type PropertyValues } from 'lit'
 import { brand } from '../brand'
 import { RainBed, type Bead } from '../sim/rainmaker-bed'
-import { rainmaker, rainmakerPresets } from '../sim/rainmaker-design'
+import { rainmaker } from '../sim/rainmaker-design'
 import type { VoiceReading } from '../sim/voice'
 import { busAudible } from '../sim/mixer'
 import { HeldSettings } from './held-value'
@@ -187,7 +188,7 @@ export class RainmakerStudio extends InstrumentPanel {
           </svg>
           <div><span>${brand.wordmark}</span><strong>Rainmaker</strong></div>
         </div>
-        <preset-picker .scene=${this.scene} instant compact subject="Rainmaker" level="audioRainmaker" .recipes=${rainmakerPresets} .settings=${s}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Rainmaker" .bank=${appBanks.rainmaker} .settings=${s}></preset-picker>
       </header>
       <div class="stage">
         <canvas class="plate" aria-hidden="true"></canvas>

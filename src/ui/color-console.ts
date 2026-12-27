@@ -1,3 +1,4 @@
+import { appBanks } from './app-banks'
 import './print-curve'
 import { isPrintKey } from '../sim/print-curve'
 import { isInkKey, type ReadInk } from '../sim/paint-cycle'
@@ -10,7 +11,7 @@ import type { ColorStudio } from './color'
 import { ScopeFeed } from './color-scope'
 import type { ColorPoint } from './color-plane'
 import type { ScopeReader } from '../gpu/color-scope'
-import { bandLooks, paletteEdit, probeHue, probePalette } from '../sim/color-recipes'
+import { paletteEdit, probeHue, probePalette } from '../sim/color-recipes'
 import {
   bands,
   gradeKeys,
@@ -561,7 +562,7 @@ export class ColorConsole extends SettingsPanel {
             ${axes.map((axis) => html`<option .selected=${axis === this.axis} value=${axis}>${channels[axis]}</option>`)}
           </select>
         </label>
-        <preset-picker instant subject="Color EQ" .recipes=${bandLooks} .settings=${this.base ?? s}></preset-picker>
+        <preset-picker instant subject="Color EQ" .bank=${appBanks.color} .settings=${this.base ?? s}></preset-picker>
         ${this.slider('eqMix')}
       </div>
       <color-plot .settings=${s} .selected=${this.neutral ? 0 : id}

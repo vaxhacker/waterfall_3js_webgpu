@@ -1,28 +1,14 @@
+import { appBanks } from './app-banks'
 import { channelStatus } from './channel-status'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { noSignal, type MeterReader } from '../sim/mixer'
-import { fireSound, fireTakes } from '../sim/fire-sound'
+import { fireSound } from '../sim/fire-sound'
 import { FireHistory } from './fire-history'
 import { badge, panes } from './fire-glass'
 import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import './stereo-meter'
 import styles from './styles/fire-studio.css'
-
-const programs = {
-  ...fireTakes,
-  'Gas lantern': { audioFlame: 33, audioTimber: 0, audioEmbers: 0, audioFireRate: .55, audioFireWidth: 0 },
-  'Split oak': { audioFlame: 8, audioTimber: 78, audioEmbers: 12, audioFireRate: 1.3, audioFireWidth: 16 },
-  'Spark shower': { audioFlame: 5, audioTimber: 0, audioEmbers: 75, audioFireRate: 2.35, audioFireWidth: 96 },
-} satisfies Record<string, typeof fireSound.defaults>
-
-const fields = Object.keys(fireSound.controls) as (keyof typeof fireSound.controls)[]
-const recipes = Object.entries(programs).map(([name, patch]) => ({
-  name, patch, description: fields.map(key => {
-    const [label, , , , unit] = fireSound.controls[key]
-    return `${label} ${patch[key]}${unit}`
-  }).join(' · '),
-}))
 
 const meterTip = 'Dry FireSound peaks after effects, pan and dry gain. Sends and Master are separate.'
 const trailTip = 'Three seconds of dry peaks. Left is above the line and right is below. Gaps can be silence or missed readings.'
@@ -148,7 +134,7 @@ export class FireStudio extends InstrumentPanel {
     return html`<section class="case" aria-label="Fire sounds">
       <header>
         <h2>${badge}Fire<em>Sound</em></h2>
-        <preset-picker instant compact subject="Fire sounds" .recipes=${recipes} .settings=${s}></preset-picker>
+        <preset-picker instant compact subject="Fire sounds" .bank=${appBanks.fire} .settings=${s}></preset-picker>
       </header>
       <div class="body">
         <div class="layers" role="group" aria-label="Fire layers">

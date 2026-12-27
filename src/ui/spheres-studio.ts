@@ -1,4 +1,5 @@
 import { observeSize } from './observe-size'
+import { appBanks } from './app-banks'
 import './placement/map'
 import { VisibleMeter } from './visible-meter'
 import { sphereBoard, type Lift } from './placement/spheres'
@@ -424,7 +425,7 @@ export class SpheresStudio extends SettingsPanel {
     </article>`
   }
   private presets() {
-    return html`<div class="presets"><span>Preset</span><preset-picker instant .recipes=${sphereBank.recipes!} .base=${sphereBank.base} .settings=${this.settings} subject=${sphereBank.title}></preset-picker></div>`
+    return html`<div class="presets"><span>Preset</span><preset-picker instant .bank=${appBanks.spheres} .settings=${this.settings} subject=${sphereBank.title}></preset-picker></div>`
   }
 }
 customElements.define('spheres-studio', SpheresStudio)

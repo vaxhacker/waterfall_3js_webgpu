@@ -1,7 +1,8 @@
+import { appBanks, extraBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
-import { entryBays, hallPrograms, tubePrograms, type hallKeys } from '../sim/hall-programs'
+import { entryBays, type hallKeys } from '../sim/hall-programs'
 import { controls, type Settings } from '../sim/settings'
 import { emit } from './events'
 import { icon } from './icons'
@@ -164,7 +165,7 @@ export class HallStudio extends InstrumentPanel {
               name === 'Fluorescents'
                 ? html`<div class="lights">
               <preset-picker instant compact subject="Tube" .settings=${this.settings}
-                .recipes=${tubePrograms} .hint=${lightTip}></preset-picker>
+                .bank=${extraBanks.hall[0]} .hint=${lightTip}></preset-picker>
               <small>Lights only · Keeps gallery power</small>
             </div>`
                 : nothing
@@ -201,7 +202,7 @@ export class HallStudio extends InstrumentPanel {
         <h2>${emblem}<span>Liminal <b>Spaces</b></span></h2>
         <div class="program">
           <preset-picker instant compact subject="Gallery" .settings=${s}
-            .recipes=${hallPrograms} .hint=${roomTip}></preset-picker>
+            .bank=${appBanks.hall} .hint=${roomTip}></preset-picker>
           <small>Choosing a room turns it on</small>
         </div>
         <div class="power">

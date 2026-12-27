@@ -1,8 +1,8 @@
+import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { resortKeys, resortLadders, resortPlan, type ResortKey, type ResortPlan } from '../sim/resort'
-import { resortPrograms } from '../sim/resort-programs'
 import { controls, type Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
 import { displayValue } from './parameter-help'
@@ -174,7 +174,7 @@ export class ResortStudio extends InstrumentPanel {
       ${resortMasthead}
       <header>
         <preset-picker instant compact subject="Pool" .settings=${this.settings}
-          .recipes=${resortPrograms} .hint=${presetTip}></preset-picker>
+          .bank=${appBanks.resort} .hint=${presetTip}></preset-picker>
         <small>${s.resortEnabled ? 'Presets keep the camera and water settings.' : 'Choosing a preset turns the pool on.'}</small>
         <div class="power">
           <device-power field="resortEnabled" label="Pool" accessible="Swimming pool"

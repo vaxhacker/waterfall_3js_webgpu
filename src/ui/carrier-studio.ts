@@ -1,10 +1,11 @@
+import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { brand } from '../brand'
 import { carrierControls, carrierDepth, carrierPartials, type Carrier } from '../sim/carrier'
 import { busAudible, type MeterReader } from '../sim/mixer'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
-import { carrierRecipes, marks, noteName, position, ribbonBeat, ribbonKey, ribbonPitch } from './carrier-tuning'
+import { marks, noteName, position, ribbonBeat, ribbonKey, ribbonPitch } from './carrier-tuning'
 import { emblem, inlay } from './carrier-optics'
 import './carrier-scope'
 import styles from './styles/carrier.css'
@@ -142,7 +143,7 @@ export class CarrierStudio extends InstrumentPanel {
           <span>${brand.wordmark}</span>
           <h3>Divine Moment <em>of Truth</em></h3>
         </div></div>
-        <preset-picker .scene=${this.scene} instant compact subject="Carrier" level="audioCarrier" .recipes=${carrierRecipes} .settings=${this.settings}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Carrier" .bank=${appBanks.carrier} .settings=${this.settings}></preset-picker>
       </header>
       <div class="console">
         <carrier-scope .root=${this.settings.audioRoot} .pair=${this.settings} .status=${this.status} .reader=${this.reader}></carrier-scope>

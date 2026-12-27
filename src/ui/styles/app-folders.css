@@ -29,11 +29,10 @@ button {
   font-size: 13px;
   text-align: start;
 }
-button:hover, button[aria-pressed='true'] {
+button:is(:hover, :focus-visible), button[aria-pressed='true'] {
   color: var(--desk-pick-text, inherit);
   background: var(--desk-pick, color-mix(in srgb, var(--family, var(--aqua)) 16%, transparent));
 }
-button:focus-visible { outline-offset: -2px; }
 .all { width: 100%; padding-left: 27px; margin-bottom: 4px; }
 svg { flex: none; color: var(--desk-text, var(--family)); }
 .folder { grid-column: 1 / -1; padding-inline-start: 5px; font-weight: 600; }
@@ -49,3 +48,19 @@ span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   button, [data-preset] { min-height: 44px; }
   .bank { min-width: 60px; }
 }
+.manage { font-size: 12px; color: var(--desk-text, var(--family)); }
+[data-preset][data-saved]::before { border-radius: 0; transform: rotate(45deg); }
+.bank { font-size: 11px; gap: 4px; padding-inline: 5px; white-space: nowrap; }
+.bank[aria-expanded=true] { color: var(--desk-text, var(--family)); opacity: 1; }
+.preset, .pin, .manage { grid-column: 1 / -1; }
+.preset span, .app span, .personal .folder span { white-space: normal; overflow-wrap: anywhere; }
+.pin small { display: block; opacity: .72; }
+.personal { --family: var(--aqua); }
+.personal > .folder { grid-column: 1; }
+.personal > .folder > * { pointer-events: none; }
+.personal [data-drop] { background: var(--desk-pick, var(--aqua)); color: var(--desk-pick-text, #062222); }
+.edit { justify-content: center; opacity: .8; }
+.new { font-size: 12px; padding-left: 26px; color: var(--desk-text, var(--aqua)); width: 100%; margin: 2px 0 8px; }
+.app { gap: 3px; }
+.app, .personal > .folder { padding-block: 5px; }
+@media (hover: none) { .edit { min-width: 44px; } .bank { font-size: 12px; } }

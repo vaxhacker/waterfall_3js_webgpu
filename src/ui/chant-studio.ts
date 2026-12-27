@@ -1,6 +1,7 @@
 import { observeSize } from './observe-size'
+import { appBanks } from './app-banks'
 import { html, type PropertyValues } from 'lit'
-import { chantPresets, chantStyle, chantStyles } from '../sim/chant-score'
+import { chantStyle, chantStyles } from '../sim/chant-score'
 import type { ChantReading } from '../sim/chant'
 import { monitorStatus } from './monitor-status'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -15,7 +16,6 @@ import styles from './styles/chant-studio.css'
 
 const moonrise = 'data:image/svg+xml,' + encodeURIComponent(still)
 const melodies = chantStyles.map(style => style.name)
-const preserve = ['audioChant'] as const
 const vowels = ['oo', 'oh', 'ah', 'eh', 'ee']
 const help = 'Slide across to change the vowel. Drag up or down on the waterfall or lips to transpose. The lower rail changes only the vowel. Use arrows for small steps or Escape to cancel a drag.'
 const pitchNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
@@ -235,8 +235,7 @@ export class ChantStudio extends InstrumentPanel {
             <strong>Chant</strong>
           </div>
           <span class="status" ?data-ready=${!blocked}>${blocked || `Tempo · ${Math.round(s.audioTempo)} BPM`}</span>
-          <preset-picker .scene=${this.scene} instant compact subject="Chant" level="audioChant" .recipes=${chantPresets}
-            .preserve=${preserve} .settings=${this.own}></preset-picker>
+          <preset-picker .scene=${this.scene} instant compact subject="Chant" .bank=${appBanks.chant} .settings=${this.own}></preset-picker>
         </header>
         <section class="performance" aria-label="Vocal performance">
           <div class="source">

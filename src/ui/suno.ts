@@ -1,5 +1,6 @@
+import { appBanks, extraBanks } from './app-banks'
 import { html, type PropertyValues } from 'lit'
-import { icePrograms, skyboxEntry, sunlightPrograms, sunoKeys } from '../sim/skybox-programs'
+import { skyboxEntry, sunoKeys } from '../sim/skybox-programs'
 import { skies, type Parameter } from '../sim/settings'
 import { LivePanel } from './live-panel'
 import { orreryKeys } from './sky-bodies'
@@ -30,9 +31,9 @@ class SunoStudio extends LivePanel {
     return html`<article>
       <header>
         <h2 aria-label="SunO)))"><suno-mark faceplate></suno-mark></h2>
-        <preset-picker instant compact subject="Sunlight" .settings=${this.settings} .recipes=${sunlightPrograms}
+        <preset-picker instant compact subject="Sunlight" .settings=${this.settings} .bank=${appBanks.suno}
           hint="Set the sky lighting, intensity and corona. Position and size stay with Orrery."></preset-picker>
-        <preset-picker instant compact subject="Ice" .settings=${this.settings} .recipes=${icePrograms}
+        <preset-picker instant compact subject="Ice" .settings=${this.settings} .bank=${extraBanks.suno[0]}
           hint="Shape the halo rings, sundogs and pillars formed by ice crystals in the air."></preset-picker>
       </header>
       <div class="desk">

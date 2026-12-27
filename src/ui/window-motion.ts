@@ -139,6 +139,10 @@ export class WindowMotion implements ReactiveController {
     }
     this.fit()
   }
+  restorePosition(x: number, y: number) {
+    const panel = this.panel
+    if (panel) this.float(x * (innerWidth - panel.offsetWidth), y * (innerHeight - panel.offsetHeight))
+  }
   private float(x: number, y: number) {
     const host = this.panel
     if (!host) return

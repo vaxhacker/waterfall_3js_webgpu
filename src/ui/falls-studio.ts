@@ -1,3 +1,4 @@
+import { appBanks } from './app-banks'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { busAudible, noSignal, type MeterReader } from '../sim/mixer'
@@ -13,15 +14,6 @@ const layers = ['audioRoar', 'audioSpray', 'audioDrops'] as const
 type Layer = typeof layers[number]
 
 // A mix never changes the shared tide or the level of the recording.
-const mix = (audioRoar: number, audioSpray: number, audioDrops: number) => ({ audioRoar, audioSpray, audioDrops })
-const mixes = {
-  'Ravine at dusk': mix(defaults.audioRoar, defaults.audioSpray, defaults.audioDrops),
-  'Tumpak Sewu': mix(47, 63, 37),
-  'Angel mist': mix(9, 78, 3),
-  'Gorge springs': mix(4, 9, 76),
-  'Basalt plunge': mix(91, 17, 0),
-  'Still pool': mix(0, 0, 16),
-}
 const dryTip = 'Stereo peaks on Falls after inserts, pan and Dry gain. The meter excludes sends, Recording and Master processing.'
 const tideTip = 'Level preview over 30 seconds. The same tide changes brightness on Falls and Recording. The curve starts at a crest.'
 const logo = html`<svg width="45" height="45" viewBox="0 0 46 46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -204,7 +196,7 @@ export class FallsStudio extends InstrumentPanel {
     return html`<div class="case">
       <header>
         <h2>${logo}Falls</h2>
-        <preset-picker instant compact subject="Falls mix" .recipes=${mixes} .settings=${s}
+        <preset-picker instant compact subject="Falls mix" .bank=${appBanks.falls} .settings=${s}
           hint="Sets Low roar, Fine spray and Bubble density. Keeps the shared tide."></preset-picker>
         <span class="status" ?data-ready=${!block} role="status">${block || 'Audio running'}</span>
       </header>

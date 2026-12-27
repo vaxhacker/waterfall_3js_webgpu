@@ -1,5 +1,6 @@
+import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
-import { apollo, apolloGenesis, apolloPresets, apolloReels, apolloTapes, genesisReel, startingReel } from '../sim/apollo-design'
+import { apollo, apolloReels, apolloTapes, genesisReel, startingReel } from '../sim/apollo-design'
 import type { ApolloFrame } from '../sim/apollo'
 import { monitorStatus } from './monitor-status'
 import { InstrumentPanel } from './instrument-panel'
@@ -9,7 +10,6 @@ import { clock, readout, setClock, traces, two } from './apollo-display'
 import styles from './styles/apollo.css'
 
 const labels = ['Flight', 'Scan']
-const programs = [...apolloPresets, apolloGenesis]
 const hints = [
   'Play whole reels in order, including the original pauses. Gap sets the wait between reels.',
   'Hear six shorter exchanges per reel in order. Gap sets the wait between exchanges.',
@@ -235,7 +235,7 @@ export class ApolloStudio extends InstrumentPanel {
             <path d="M13 12l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="white"/>
           </svg>
           <h3>APOLLO</h3><b>${mission}</b><span>Air / Ground receiver</span></div>
-        <preset-picker .scene=${this.scene} instant compact subject="APOLLO" level="audioApollo" .settings=${this.settings} .recipes=${programs}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="APOLLO" .settings=${this.settings} .bank=${appBanks.apollo}></preset-picker>
       </header>
       <div class="glass">
         <section class="flight">
