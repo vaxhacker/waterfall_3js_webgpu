@@ -3,6 +3,7 @@ import { fullSweep, mirrorSweep, validSweep, SweepClock, type Sweep } from './sw
 import type { Coverage } from './zone-effects'
 import { carryFeedback, snapshotLfo } from './modulation'
 import { presetIndex, presetPatch, restorePatch, validateSettings } from './config'
+import type { LinkScenes } from './link-releases'
 import { keepBlend } from './frames'
 import { initialClock, preset, presets, type Settings } from './settings'
 import { isLayer, readSwitcher, saveSwitcher, switcherDefaults, switchSeconds, type Switcher } from './switcher'
@@ -45,9 +46,9 @@ function saveSlot({ index, settings }: SceneSlot): SavedSlot {
   return { preset: scene.name, patch: structuredClone(presetPatch(index, settings)) }
 }
 
-function readSlot(slot: SavedSlot): SceneSlot {
+function readSlot(slot: SavedSlot, scenes?: LinkScenes): SceneSlot {
   const index = presetIndex(slot?.preset)
-  return { index, settings: validateSettings(restorePatch(index, slot?.patch, invalid, slot?.preset)) }
+  return { index, settings: validateSettings(restorePatch(index, slot?.patch, invalid, slot?.preset, scenes)) }
 }
 
 // The two slots have fixed identities in the renderer. Swap only mirrors the
@@ -508,7 +509,7 @@ export class Crossfader {
     }
   }
 
-  static restore(value: unknown) {
+  static restore(value: unknown, scenes?: LinkScenes) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid()
     const { a, b, position, mode, coverage, switcher, holdBaseAudio, swapped, seconds, glideMs, loop, sweep, shape } =
       value as CrossfaderState
@@ -532,8 +533,8 @@ export class Crossfader {
       Object.keys(shape).some((key) => !Object.hasOwn(transitionDefaults, key))
     )
       throw invalid()
-    const left = readSlot(swapped ? b : a)
-    const right = readSlot(swapped ? a : b)
+    const left = readSlot(swapped ? b : a, scenes)
+    const right = readSlot(swapped ? a : b, scenes)
     const mix = new Crossfader(left, right.index)
     mix.right = right
     mix.mode = mode

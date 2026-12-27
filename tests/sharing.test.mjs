@@ -1068,3 +1068,56 @@ test('VRML edits restore the old model, while new links preserve independent fin
     assert.deepEqual(await open(new URL(await shareURL(file, 'https://example.org/')).hash), edited)
   }
 })
+
+test('a known release recovers omitted values in scenes, both A/B slots and tour stops', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const site = 'https://example.com/'
+  const open = async hash => JSON.parse(await readShare(hash))
+  const patch = { $mix: 1, bloom: 41 }
+  const a = { preset: 'The Sunken Forum', patch: { ...patch, contactShade: 0 } }
+  const b = { preset: 'River Glass', patch }
+  const mix = { a, b, position: .25, swapped: true, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+  const hash = wire('scene', ['The Only Warm Thing', patch, camera, 7, 6, 12, true, mix])
+  const depth = s => [s.bloomReach, s.sunRelief, s.contactShade, s.localContrast, s.bloom]
+  assert.deepEqual(depth((await open(hash)).settings), [0, 0, 0, 0, 41])
+  for (const version of ['1.8.0', '1.9.0', '1.10.2']) {
+    const saved = await open(hash + '&from=' + version)
+    const shared = await open(new URL(await shareURL(JSON.stringify(saved), site)).hash)
+    for (const file of [saved, shared]) {
+      const deck = Crossfader.restore(file.crossfader)
+      assert.deepEqual(depth(file.settings), [60, 60, 100, 100, 41])
+      assert.deepEqual(depth(deck.slot('A').settings), [60, 100, 0, 100, 41])
+      assert.deepEqual(depth(deck.slot('B').settings), [50, 70, 70, 50, 41])
+    }
+  }
+
+  const stop = (scene, edits) => ({ scene, hold: 8, mode: 'Cut', in: 1, out: 1, patch: edits })
+  const tour = wire('tour', { name: 'Older', loop: false, cues: [
+    stop('Porcelain Eddy', { ...patch, focus: 3.2 }),
+    stop('Ribbon Candy, Still Warm', { ...patch, dyeCrisp: 65 }),
+    stop('Ribbon Candy, Still Warm', { ...patch, dyeCrisp: 80 }),
+    stop('River Glass', undefined),
+  ] })
+  for (const [version, speed, width] of [['1.11.1', .2, 1.45], ['1.12.0', .2, 1.6], ['1.12.1', .2, 1.6]]) {
+    const loaded = await readTour(tour + '&from=' + version)
+    for (const result of [loaded, await readTour(new URL(await tourURL(loaded, site)).hash)]) {
+      const [eddy, first, second, plain] = result.cues
+      assert.deepEqual([eddy.settings.timeScale, eddy.settings.focus], [speed, 3.2])
+      assert.deepEqual([first.settings.dyeWidth, second.settings.dyeWidth], [width, width])
+      assert.deepEqual([first.settings.dyeCrisp, second.settings.dyeCrisp], [65, 80])
+      assert.equal(plain.settings, undefined)
+    }
+  }
+})
+
+test('release hints use one exact version and still validate the original edits', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const link = patch => wire('scene', ['Inside the Plume', patch, camera, 7, 6, 12, true])
+  const hash = link({ $mix: 1, spray: 82 })
+  const before = JSON.parse(await readShare(hash + '&from=1.7.0')).settings
+  assert.deepEqual([before.framePitch, before.lensMm, before.spray], [7, 85, 82])
+  for (const extra of ['&from=', '&from=1.8', '&from=1.8.0&from=1.9.0', '&from=1.8.9', '&from=constructor'])
+    await assert.rejects(readShare(hash + extra))
+  for (const bad of [null, [], { $mix: 2 }, { $mix: 1, wrong: 1 }, { $mix: 1, spray: -50 }])
+    await assert.rejects(readShare(link(bad) + '&from=1.7.0'))
+})

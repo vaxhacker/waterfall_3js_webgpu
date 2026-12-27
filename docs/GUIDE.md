@@ -926,6 +926,8 @@ The chain icon in the scene library copies a short **preset** link. The icon nex
 
 **J → Copy URL** compresses a patch against the named preset and encodes it as Base64url in the fragment. It includes camera and scene clocks, custom colors, LFOs, envelopes and settings. Links depend on the corresponding preset remaining available. Edited scenes may have longer URLs. Use JSON or an original PNG to preserve active objects and the stick.
 
+If an edited scene or tour from 1.7.0 through 1.12.1 looks different and you know the exact release, append `&from=1.10.2` to the end of its `#scene=1.` or `#tour=1.` link, replacing the example version with the original one. Open the link and copy a fresh link to keep the recovered values. This also covers both A/B scenes. Older links can be identical across releases, so leave the suffix off if you are unsure.
+
 Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a clean PNG with that scene in the EXIF ImageDescription field. To restore a scene, press **J → Open PNG / JSON → Apply**, or paste JSON and apply. Keep the original PNG since image optimizers and sharing services can strip metadata. The file records the settings, camera, playback clock, interactive bodies and stick. The computed wave grid, pending input, particle generator state and transient wet marks restart. An imported scene can change resolution. You can edit that value before applying it.
 
 ### Trade scenes and tours
@@ -1123,6 +1125,8 @@ For a slider, add its default and range to [settings](../src/sim/settings.ts), g
 ## Verification
 
 [Run an offscreen review](GALLERY-REVIEW.md) · [Check studio controls](UI-QA-13.md) · [Measure a musical tour](LIVING-SCORE.md#how-to-check-it)
+
+Run `node tests/check-link-release.mjs ../previous-checkout` with a trusted earlier checkout to compare every preset after a Bloom edit. The check uses that release’s writer and reader, applies any known release corrections, and reports settings that still differ.
 
 Run `node tests/shader-modules.mjs` and open `.cache/shaders.html` in Firefox to check the generated shaders with its WebGPU compiler. The file is self-contained. A failed shader lists its name, line and column when available. After a water shader change, also open Jade Monsoon and Miners Falls and check that the water moves.
 
