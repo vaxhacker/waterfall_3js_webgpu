@@ -93,7 +93,8 @@ export class PeltStudio extends InstrumentPanel {
         .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
       <div class="stage">
         <moss-glass .watchVideo=${this.watchVideo}></moss-glass>
-        <arc-slider bare max="100" ticks="20" .arc=${spreadArc} .marks=${marks} .value=${s.mossSpread} .hint=${advice.mossSpread} .text=${spread}
+        <arc-slider bare tabindex="-1" param="mossSpread" .scene=${this.sliderVisit} max="100" ticks="20"
+          .arc=${spreadArc} .marks=${marks} .value=${s.mossSpread} .hint=${advice.mossSpread} .text=${spread}
           ?disabled=${!!peltIdle('mossSpread', s)} @arc-input=${(event: CustomEvent<number>) => this.tune({ mossSpread: event.detail })}></arc-slider>
         <div class="spread">${this.level('mossSpread')}</div>
         ${this.kind('mossKind', 'Kind of moss')}

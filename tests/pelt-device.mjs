@@ -78,6 +78,38 @@ export async function checkPelt(page) {
     await page.keyboard.press('Tab')
     assert.equal(await knob(), '15px')
 
+    // The ring and Spread address the same setting. Escape belongs to the
+    // pressed ring, but a cut ends its claim without undoing the new scene.
+    const hit = panel.locator('arc-slider .hit')
+    const holding = () => hit.evaluate(el => el.hasAttribute('data-manual-hold'))
+    const pullSpread = async () => {
+      await page.mouse.move(...at(180))
+      await page.mouse.down()
+      await page.mouse.move(...at(160))
+      assert.ok((await asked()).at(-1)?.mossSpread > 51)
+      assert.equal(await holding(), true)
+    }
+    await pullSpread()
+    await hit.evaluate(el => el.dispatchEvent(new PointerEvent('pointercancel', {
+      bubbles: true, composed: true, pointerId: 98765,
+    })))
+    assert.equal(await holding(), true, 'another finger cannot interrupt the ring')
+    assert.deepEqual(await asked(), [])
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await holding(), false)
+    assert.deepEqual(await asked(), [{ mossSpread: 51 }])
+    await pullSpread()
+    await host.evaluate(el => {
+      el.owner = {}
+      el.base = el.settings = { ...el.base, mossSpread: 27 }
+    })
+    await wait()
+    assert.equal(await holding(), false)
+    await page.mouse.move(...at(151))
+    await page.mouse.up()
+    assert.deepEqual(await asked(), [], 'the ring lets go when its scene changes')
+
     // One point sets both amounts: moss to the left, lichen to the right, bare stone at the foot.
     const pad = await panel.locator('balance-pad').boundingBox()
     await page.mouse.click(pad.x + pad.width * .3, pad.y + pad.height * .5)
