@@ -503,3 +503,12 @@ test('favorites and pinned settings from another tab are kept', (t) => {
   panel.pin('gravity')
   assert.deepEqual(list('cascade.pins.v1'), ['flow'])
 })
+
+test('Afterimages has its own searchable shelf for the twelve picture experiments', () => {
+  const tour = tours.find(t => t.name === 'Afterimages')
+  const titles = tour.cues.map(cue => cue.scene)
+  assert.equal(titles.length, 12)
+  assert.deepEqual(names('#afterimages'), titles)
+  assert.deepEqual(names('#trippy #picture-sensor'), titles)
+  assert.ok(shows('#psychedelic').includes('Afterimages'))
+})

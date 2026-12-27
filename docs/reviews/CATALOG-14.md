@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-498 scenes across 91 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+510 scenes across 92 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -15,7 +15,7 @@
 | [07 · Electronic performance](#group-07) | 35 | 35 |
 | [08 · Showpieces and suspension](#group-08) | 38 | 38 |
 | [09 · Nocturnes and story worlds](#group-09) | 53 | 53 |
-| [10 · Ambient and experimental records](#group-10) | 46 | 32 |
+| [10 · Ambient and experimental records](#group-10) | 58 | 32 |
 | [11 · Cities and synthetic landscapes](#group-11) | 41 | 41 |
 | [12 · Print, paint and living scores](#group-12) | 44 | 44 |
 | [13 · Water that looks like something else](#group-13) | 9 | 9 |
@@ -670,6 +670,21 @@
 - [ ] 496 · [The Pressure Door](https://thewaterfall.co/#p=c78grt) — A low drone gives way to a rougher layer as the plunge loads up. Drop a stone into the pool. Compare the short pressure change with a slow push on Flow.
 - [ ] 497 · [Two Aisles of Water](https://thewaterfall.co/#p=18blfco) — Deep calls to deep. The two walls answer at different distances. The crest changes the width and weight of the river underneath the reading. Try doubling the right delay.
 - [ ] 498 · [Hatch Open to the Sea](https://thewaterfall.co/#p=qdaiy4) — The crew opens the hatch. A thin carrier hangs over the water between exchanges. Lift the view above the horizon to hear the moon open the room.
+
+### Afterimages
+
+- [ ] 499 · [The Mouth of Ultraviolet](https://thewaterfall.co/#p=ouz44t) — Park the box on one eye. When the iris turns cyan, the spray comes forward and the deep water fades. Slide down to listen to the mouth.
+- [ ] 500 · [Saturn Has a Loose Thread](https://thewaterfall.co/#p=1s8mqtp) — Follow the kink in the mirror. Moving reflections narrow the room and kick up a fine hiss. Try slowing the ribbon to a crawl.
+- [ ] 501 · [The Medusa Parasol](https://thewaterfall.co/#p=yo8zbt) — Touch the glowing school with the sample box. Saturated color opens the room and pulls the low wash back. Move the box into the pupil.
+- [ ] 502 · [Pollen in the Projector](https://thewaterfall.co/#p=1tqe6p5) — Listen for the long echo when the turquoise petals pass the box. Move it to the black sky and listen to the echo run out.
+- [ ] 503 · [Cold Storage for Suns](https://thewaterfall.co/#p=1c173hk) — The lamp shifts from violet to red. The closer it gets to red, the bigger the room sounds. Listen to one icicle instead.
+- [ ] 504 · [The River Printed Twice](https://thewaterfall.co/#p=1dsk58g) — Aim at an edge where the grid buckles. Movement thins out the wash and brings the spray forward. Try a corner of the sky.
+- [ ] 505 · [A Clock That Lays Eggs](https://thewaterfall.co/#p=1xnomn8) — Keep the box at ten o’clock. Each passing highlight stretches the reverb and pushes the hiss aside. Open the ring into a cloud.
+- [ ] 506 · [Mycelium in Stereo](https://thewaterfall.co/#p=17tz4qb) — Listen to the edge of the colony. Red patches open the stereo image and quiet the droplets. Drag the box over the blue water to close it.
+- [ ] 507 · [Six Ovens for the Moon](https://thewaterfall.co/#p=1rltn6p) — Listen at the vanishing point. As the gold breaks into white, the spray fades and the roar comes back. Move a little way out along one tooth.
+- [ ] 508 · [Bend the Negative](https://thewaterfall.co/#p=1gwxmrc) — Put the box across a torn edge. Movement stretches the echoes and softens the low wash. Push it past the rip until you hear a steady bed.
+- [ ] 509 · [Gravity Forgets Its Lines](https://thewaterfall.co/#p=1jwwzvy) — Point at the gap above the jet. More light makes the water sound wider and thinner. Invert the fall to listen to the space it leaves.
+- [ ] 510 · [The Last Disc in the Pool](https://thewaterfall.co/#p=xt9pen) — The blue ring is the pickup. Its color makes the echo bloom and the deep wash fall away. Move the box into the black center for a quieter echo.
 
 <a id="group-11"></a>
 

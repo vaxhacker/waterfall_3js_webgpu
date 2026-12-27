@@ -97,6 +97,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Follow the Water](https://thewaterfall.co/#t=14rfqxo) | 1 min 17 s | 4 | Check In at the Weir | First Shift at the Baths |
 | [The River Is the Pickup](https://thewaterfall.co/#t=rk7zln) | 9 min | 13 | The Windows Hum in Fifths | Two Aisles of Water |
 | [APOLLO · Open Channel](https://thewaterfall.co/#t=1vd8g52) | 4 min 33 s | 8 | Five by Five | Blue Sky, Moon Still Up |
+| [Afterimages](https://thewaterfall.co/#t=1qokanb) | 7 min 48 s | 12 | The Mouth of Ultraviolet | The Last Disc in the Pool |
 | [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
 | [Bring a Coat](https://thewaterfall.co/#t=bn54dj) | 2 min 13 s | 8 | The Mountain Clears Its Throat | Make a Wish |
 | [Eight Ways to Say No](https://thewaterfall.co/#t=u2al79) | 1 min 36 s | 8 | The Stone Says No | The Stone Says No |
@@ -107,7 +108,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 
 ## Scenes
 
-Use Find in your browser to search 498 scenes across 91 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 510 scenes across 92 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -1061,3 +1062,20 @@ Use Find in your browser to search 498 scenes across 91 collections. Numbers mat
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
 | 498 | [Hatch Open to the Sea](https://thewaterfall.co/#p=qdaiy4) | Water | Ultra photorealistic | The crew opens the hatch. A thin carrier hangs over the water between exchanges. Lift the view above the horizon to hear the moon open the room. |
+
+### Afterimages
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 499 | [The Mouth of Ultraviolet](https://thewaterfall.co/#p=ouz44t) | Water | 80s cartoon | Park the box on one eye. When the iris turns cyan, the spray comes forward and the deep water fades. Slide down to listen to the mouth. |
+| 500 | [Saturn Has a Loose Thread](https://thewaterfall.co/#p=1s8mqtp) | Water | Ultra photorealistic | Follow the kink in the mirror. Moving reflections narrow the room and kick up a fine hiss. Try slowing the ribbon to a crawl. |
+| 501 | [The Medusa Parasol](https://thewaterfall.co/#p=yo8zbt) | Water | Ultra photorealistic | Touch the glowing school with the sample box. Saturated color opens the room and pulls the low wash back. Move the box into the pupil. |
+| 502 | [Pollen in the Projector](https://thewaterfall.co/#p=1tqe6p5) | Water | Pulse | Listen for the long echo when the turquoise petals pass the box. Move it to the black sky and listen to the echo run out. |
+| 503 | [Cold Storage for Suns](https://thewaterfall.co/#p=1c173hk) | Water | Ultra photorealistic | The lamp shifts from violet to red. The closer it gets to red, the bigger the room sounds. Listen to one icicle instead. |
+| 504 | [The River Printed Twice](https://thewaterfall.co/#p=1dsk58g) | Plasma | Ultra photorealistic | Aim at an edge where the grid buckles. Movement thins out the wash and brings the spray forward. Try a corner of the sky. |
+| 505 | [A Clock That Lays Eggs](https://thewaterfall.co/#p=1xnomn8) | Liquid metal | Ultra photorealistic | Keep the box at ten o’clock. Each passing highlight stretches the reverb and pushes the hiss aside. Open the ring into a cloud. |
+| 506 | [Mycelium in Stereo](https://thewaterfall.co/#p=17tz4qb) | Water | Ultra photorealistic | Listen to the edge of the colony. Red patches open the stereo image and quiet the droplets. Drag the box over the blue water to close it. |
+| 507 | [Six Ovens for the Moon](https://thewaterfall.co/#p=1rltn6p) | Magma | Retro | Listen at the vanishing point. As the gold breaks into white, the spray fades and the roar comes back. Move a little way out along one tooth. |
+| 508 | [Bend the Negative](https://thewaterfall.co/#p=1gwxmrc) | Water | Ultra photorealistic | Put the box across a torn edge. Movement stretches the echoes and softens the low wash. Push it past the rip until you hear a steady bed. |
+| 509 | [Gravity Forgets Its Lines](https://thewaterfall.co/#p=1jwwzvy) | Water | Ultra photorealistic | Point at the gap above the jet. More light makes the water sound wider and thinner. Invert the fall to listen to the space it leaves. |
+| 510 | [The Last Disc in the Pool](https://thewaterfall.co/#p=xt9pen) | Water | Ultra photorealistic | The blue ring is the pickup. Its color makes the echo bloom and the deep wash fall away. Move the box into the black center for a quieter echo. |

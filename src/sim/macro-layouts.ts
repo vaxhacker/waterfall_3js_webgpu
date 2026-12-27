@@ -2571,4 +2571,52 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['spillway', 'disc', 'coin', 'lunar', 'film', 'heatgold', 'wave', 'stars'],
     'breath', { coin: 'hall', lunar: 'drone', spillway: 'surge' },
   ),
+  'The Mouth of Ultraviolet': cast(
+    ['eyes', 'mask', 'neonRush', 'cel', 'chute', 'key', 'fill', 'pencil'],
+    'duet', { eyes: 'phrases', neonRush: 'scatter', chute: 'surge', key: 'hall' },
+  ),
+  'Saturn Has a Loose Thread': cast(
+    ['neonSunset', 'orbsize', 'skin', 'neonColors', 'neonPeaks', 'twist', 'glassorb', 'grade'],
+    'orbit', { neonSunset: 'drone', skin: 'scatter', neonColors: 'trails', twist: 'surge' },
+  ),
+  'The Medusa Parasol': cast(
+    ['reef', 'shoal', 'whirl', 'colour', 'mist', 'flow', 'sun', 'glow'],
+    'breath', { reef: 'bells', shoal: 'scatter', whirl: 'bubbles', flow: 'surge' },
+  ),
+  'Pollen in the Projector': cast(
+    ['facets', 'demo', 'patternlight', 'pulse', 'caps', 'pinch', 'stars', 'grade'],
+    'orbit', { facets: 'trails', demo: 'choir', patternlight: 'transpose', caps: 'scatter' },
+  ),
+  'Cold Storage for Suns': cast(
+    ['lampcolour', 'lampsize', 'lampglass', 'livingpigment', 'ice', 'icesignal', 'fill', 'glow'],
+    'nocturne', { lampcolour: 'phrases', lampsize: 'hall', lampglass: 'drone', icesignal: 'reverse' },
+  ),
+  'The River Printed Twice': cast(
+    ['glyphs', 'code', 'twist', 'pattern', 'warp', 'mix', 'neonRush', 'shade'],
+    'negative', { glyphs: 'transpose', code: 'trails', twist: 'surge', warp: 'choir' },
+  ),
+  'A Clock That Lays Eggs': cast(
+    ['ring', 'orbitdrop', 'orbsize', 'gloworb', 'mirror', 'lunar', 'prismorb', 'twist'],
+    'orbit', { ring: 'bells', orbitdrop: 'phrases', gloworb: 'bubbles', mirror: 'scatter' },
+  ),
+  'Mycelium in Stereo': cast(
+    ['livingpigment', 'cellwall', 'seedwash', 'caps', 'colour', 'kick', 'key', 'night'],
+    'nocturne', { livingpigment: 'drone', cellwall: 'scatter', seedwash: 'surge', caps: 'bubbles' },
+  ),
+  'Six Ovens for the Moon': cast(
+    ['demo', 'lavaSeams', 'spillway', 'threads', 'lunar', 'stone', 'stars', 'heatgold'],
+    'syncopation', { demo: 'reverse', lavaSeams: 'drone', spillway: 'surge', lunar: 'phrases' },
+  ),
+  'Bend the Negative': cast(
+    ['cubic', 'trap', 'fractal', 'inkshift', 'inkpool', 'orbitpan', 'airfall', 'lens'],
+    'negative', { cubic: 'choir', trap: 'scatter', inkshift: 'trails', airfall: 'surge' },
+  ),
+  'Gravity Forgets Its Lines': cast(
+    ['twist', 'neonInk', 'key', 'wave', 'cosmic', 'head', 'neonRush', 'glow'],
+    'surge', { twist: 'transpose', key: 'phrases', cosmic: 'drone', head: 'surge' },
+  ),
+  'The Last Disc in the Pool': cast(
+    ['eyecolor', 'lids', 'fibers', 'glance', 'neonGrid', 'disc', 'longlight', 'glow'],
+    'breath', { eyecolor: 'drone', lids: 'trails', fibers: 'surge', glance: 'reverse' },
+  ),
 }

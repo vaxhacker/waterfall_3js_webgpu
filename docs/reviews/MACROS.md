@@ -547,7 +547,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>451–498</strong> · Hot Tap, Cold Tap to Hatch Open to the Sea</summary>
+<summary><strong>451–500</strong> · Hot Tap, Cold Tap to Saturn Has a Loose Thread</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -589,7 +589,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 486 · [The Pond Is a Ceiling](https://thewaterfall.co/#p=h8iqmh) | Let the light in + Close the flowers | **2 Close the flowers** · ↑ Bubble density, ↑ Diffusion | **Tangerine shoal** · Shrink the pads and open the gaps between them. Let the pads grow small and the light go green. |
 | 487 · [Hail on Carbon Paper](https://thewaterfall.co/#p=1mllncj) | Hoarfrost + Over the edge | **3 Squall** · ↑ Tidal swell, ↓ Wave period | **Cold print** · Frost the outside of the frozen sheet. Cut bright veins into the ice. |
 | 488 · [Ash That Remembers Green](https://thewaterfall.co/#p=gh67xn) | Smoke curl + Brush pen | **1 Smoke curl** · ↑ Detune, ↓ Drift period | **Coal dust** · Lift curling smoke away from the fire. Lift the flame and warm the near rock. |
-| 489 · [Air Held in Amber](https://thewaterfall.co/#p=32yqae) | Spun sugar + Maple grade | **1 Spun sugar** · ↑ Detune, ↓ Drift period | **Folded light** · Draw the syrup into beaded threads. Slow the pour and narrow the lip. |
+| 489 · [Air Held in Amber](https://thewaterfall.co/#p=32yqae) | Spun sugar + Maple grade | **1 Spun sugar** · ↑ Detune, ↓ Drift period | **Folded light** · Draw the syrup into beaded threads. Sharpen the glints at the rolling edge. |
 | 490 · [Indigo Takes the Stairs](https://thewaterfall.co/#p=shm8vq) | Sluice gate + Spray trails | **1 Sluice gate** · ↑ Tidal swell, ↓ Wave period | **Four landings** · Force a broad wave across the landing. Pick out wet relief on the steps. |
 | 491 · [A Fault in the Baths](https://thewaterfall.co/#p=17ka9wy) | Fan out + Shoot the gap | **2 Shoot the gap** · ↑ Tidal swell, ↓ Wave period | **Last tube** · Spread the water across the landing. Shade the hall with deeper mist. |
 | 492 · [A Tide of Solder](https://thewaterfall.co/#p=12xdj6m) | Mirror polish + Silver links | **1 Mirror polish** · ↓ Grain attack, ↑ Tuned grains, ↑ Grain Q | **Split horizon** · Polish the stream into a mirror. Lift the second sun across the sky. |
@@ -599,6 +599,26 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 496 · [The Pressure Door](https://thewaterfall.co/#p=c78grt) | Grout lines + Short circuit | **2 Short circuit** · ↓ Grain length, ↑ Grain scatter | **Head of water** · Widen the grout and the painted stripe. Colour the bright ceiling lights. |
 | 497 · [Two Aisles of Water](https://thewaterfall.co/#p=18blfco) | Thread the gaps + Over the edge | **2 Over the edge** · ↑ Tidal swell, ↓ Wave period | **Far transept** · Leave fine strings across the open gaps. Brighten the coloured grains in the air. |
 | 498 · [Hatch Open to the Sea](https://thewaterfall.co/#p=qdaiy4) | Sluice gate + Moon relief | **1 Sluice gate** · ↑ Tidal swell, ↓ Wave period | **Open circuit** · Force a broad wave across the landing. Turn the moon and everything it spills to green. |
+| 499 · [The Mouth of Ultraviolet](https://thewaterfall.co/#p=ouz44t) | Painted eyes + Weathered bone | **1 Painted eyes** · ↑ Brïn Éo brightness, ↑ Brïn Éo drift | **Lime tongue** · Recolour and brighten the staring eyes. Send a bright pulse down each filament. |
+| 500 · [Saturn Has a Loose Thread](https://thewaterfall.co/#p=1s8mqtp) | Solar dial + Big drops | **1 Solar dial** · ↑ Detune, ↓ Drift period | **Thread the sun** · Enlarge the suspended drops. Cross the colors at the foot of the falls. |
+
+</details>
+
+<details>
+<summary><strong>501–510</strong> · The Medusa Parasol to The Last Disc in the Pool</summary>
+
+| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
+| --- | --- | --- | --- |
+| 501 · [The Medusa Parasol](https://thewaterfall.co/#p=yo8zbt) | Reef light + School turn | **1 Reef light** · ↑ Bell spread, ↑ Swing | **Parasol turn** · Colour the swimmers with brighter light. Speed up the turn and spread the school. |
+| 502 · [Pollen in the Projector](https://thewaterfall.co/#p=1tqe6p5) | Star points + Phase shift | **1 Star points** · ↑ Stereo trails, ↑ Reverb width | **The pollen count** · Turn the centre into a sharply lit star. Brighten the light inside the caps. |
+| 503 · [Cold Storage for Suns](https://thewaterfall.co/#p=1c173hk) | Lamp colour + Lamp size | **1 Lamp colour** · ↑ Brïn Éo brightness, ↑ Brïn Éo drift | **A captive sun** · Warm the lamp from amber to gold. Lengthen the fringe of white ice. |
+| 504 · [The River Printed Twice](https://thewaterfall.co/#p=1dsk58g) | Glyph size + Code rain | **1 Glyph size** · ↑ Transpose, ↑ Reverse grains | **Inside the type** · Draw long trails behind the moving columns. Fold the landscape through a tighter turn. |
+| 505 · [A Clock That Lays Eggs](https://thewaterfall.co/#p=1xnomn8) | Ring to cloud + Orbit | **1 Ring to cloud** · ↑ Bell spread, ↑ Swing | **Bead by bead** · Tilt the orbit into a faster turn. Soften the metallic reflections. |
+| 506 · [Mycelium in Stereo](https://thewaterfall.co/#p=17tz4qb) | Living velvet + Cell walls | **1 Living velvet** · ↑ Detune, ↓ Drift period | **The red threads** · Trace fine thread around the growing cells. Grow broad luminous ridges on the wall. |
+| 507 · [Six Ovens for the Moon](https://thewaterfall.co/#p=1rltn6p) | Phase shift + Open seams | **1 Phase shift** · ↑ Grain attack, ↓ Sample position, ↑ Reverse grains | **Six teeth** · Carry the picture through a stronger phase. Force a broad wave across the landing. |
+| 508 · [Bend the Negative](https://thewaterfall.co/#p=1gwxmrc) | Three arms + Orbit trap | **1 Three arms** · ↑ Vowel color, ↓ Drift period | **Bite the edge** · Draw wider bands around the orbit. Carry the blues into violet. |
+| 509 · [Gravity Forgets Its Lines](https://thewaterfall.co/#p=1jwwzvy) | Wind up + Arc lamps | **1 Wind up** · ↑ Transpose, ↑ Reverse grains | **Reverse plumb** · Twist the sheet into a long helix. Lift the colour and contrast in the sky. |
+| 510 · [The Last Disc in the Pool](https://thewaterfall.co/#p=xt9pen) | Pick an eye color + Open it wide | **1 Pick an eye color** · ↑ Detune, ↓ Drift period | **Return to black** · Turn the iris past yellow to green. Let the iris slide to the right of the pupil. |
 
 </details>
 
@@ -608,9 +628,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in the archived **Channel 85** the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 498 scenes have 5,331 macro slots linking to 1,186 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 3,984 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 24,033 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,275,310 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 3,984 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 510 scenes have 5,451 macro slots linking to 1,186 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,080 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 24,547 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,291,546 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,080 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.

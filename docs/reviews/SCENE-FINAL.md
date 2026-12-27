@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 498** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 510** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -795,3 +795,18 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 ### APOLLO · Open Channel
 
 - [ ] 498 · [Hatch Open to the Sea](https://thewaterfall.co/#p=qdaiy4) · 1 tour — Pending
+
+### Afterimages
+
+- [ ] 499 · [The Mouth of Ultraviolet](https://thewaterfall.co/#p=ouz44t) · 1 tour — Pending
+- [ ] 500 · [Saturn Has a Loose Thread](https://thewaterfall.co/#p=1s8mqtp) · 1 tour — Pending
+- [ ] 501 · [The Medusa Parasol](https://thewaterfall.co/#p=yo8zbt) · 1 tour — Pending
+- [ ] 502 · [Pollen in the Projector](https://thewaterfall.co/#p=1tqe6p5) · 1 tour — Pending
+- [ ] 503 · [Cold Storage for Suns](https://thewaterfall.co/#p=1c173hk) · 1 tour — Pending
+- [ ] 504 · [The River Printed Twice](https://thewaterfall.co/#p=1dsk58g) · 1 tour — Pending
+- [ ] 505 · [A Clock That Lays Eggs](https://thewaterfall.co/#p=1xnomn8) · 1 tour — Pending
+- [ ] 506 · [Mycelium in Stereo](https://thewaterfall.co/#p=17tz4qb) · 1 tour — Pending
+- [ ] 507 · [Six Ovens for the Moon](https://thewaterfall.co/#p=1rltn6p) · 1 tour — Pending
+- [ ] 508 · [Bend the Negative](https://thewaterfall.co/#p=1gwxmrc) · 1 tour — Pending
+- [ ] 509 · [Gravity Forgets Its Lines](https://thewaterfall.co/#p=1jwwzvy) · 1 tour — Pending
+- [ ] 510 · [The Last Disc in the Pool](https://thewaterfall.co/#p=xt9pen) · 1 tour — Pending

@@ -795,6 +795,10 @@ const loans: Record<string, Record<string, Partial<Settings>>> = {
     'Exit Through Europa': { ...jupiter, moonType: 'Ember' },
     'In the Shadow of Io': { demoRate: 0.56 },
   },
+  Afterimages: {
+    'Cold Storage for Suns': { demoRate: 0.09, pulseRate: -0.09 },
+    'Bend the Negative': { demoRate: -0.15 },
+  },
   'Hotline Broward County': {
     'Sawgrass Wiretap': { pulseRate: 0.25 },
     'Dial Tone at Sunrise': { pulseRate: 0.25 },

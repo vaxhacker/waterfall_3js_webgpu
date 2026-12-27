@@ -7,7 +7,7 @@ import { measureHandoffs } from './studio-tours.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { presetIndex, formerScene } from './src/sim/config'
+      export { presetIndex, formerScene, validateSettings } from './src/sim/config'
       export * from './src/sim/tours'
       export * from './src/sim/tour-timing'
       export * from './src/sim/tour-scrub'
@@ -18,7 +18,7 @@ const { outputFiles } = await build({
       export { Simulation } from './src/sim/dynamics'
       export { Sidechain } from './src/sim/sidechain'
       export { modulate } from './src/sim/modulation'
-      export { sceneSensors, pictureSensors } from './src/sim/scene-detectors'
+      export { sceneSensors, pictureSensors, pictureTarget } from './src/sim/scene-detectors'
       export * from './src/sim/shot'
       export { inOneBreath } from './src/sim/in-one-breath'
       export { CameraRig } from './src/sim/camera'
@@ -43,7 +43,7 @@ const { outputFiles } = await build({
 })
 const {
   Simulation, Sidechain, modulate,
-  apolloReels, sceneSensors, pictureSensors,
+  apolloReels, sceneSensors, pictureSensors, pictureTarget, validateSettings,
   shots, ShotPath, waterMark, CameraRig, inOneBreath,
   positionShot, TourCursor, reels, videoTransitions, tourURL, readTour,
   sessionPresets,
@@ -1004,4 +1004,53 @@ test('Open Channel features a different complete APOLLO call at every stop', () 
     calls.add(`${s.audioApolloReel}/${s.audioApolloCall}`)
   }
   assert.equal(calls.size, tour.cues.length)
+})
+
+test('Afterimages hears the picture through all five continuous detectors', () => {
+  const shots = reels.find(r => r.name === 'Afterimages').scenes
+  const tour = tours.find(t => t.name === 'Afterimages')
+  const levels = new Set()
+  assert.equal(new Set(shots.map(s => s.name)).size, 12)
+  assert.deepEqual(tour.cues.map(cue => cue.scene), shots.map(s => s.name))
+  for (const { name } of shots) {
+    const s = preset(sceneIndex(name))
+    const saved = validateSettings(s)
+    assert.deepEqual(saved.routes, s.routes, name)
+    assert.deepEqual(saved.chainLanes, s.chainLanes, name)
+    assert.deepEqual(saved.routeAmounts, s.routeAmounts, name)
+    assert.ok(s.pictureSize > 0 && s.pictureSize < 50, name)
+    const drivers = Object.keys(s.routes).filter(key => !key.startsWith('audio'))
+    assert.ok(drivers.length && drivers.every(key => s.routes[key] === 1 && s.routeAmounts[key][1]), name)
+    const returns = Object.keys(s.routes).filter(key => key.startsWith('audio'))
+    assert.equal(returns.length, 2, name)
+    const [a, b] = returns
+    assert.ok(returns.every(key => pictureTarget(key) && s.routes[key] === 16), name)
+    assert.equal(s.chainLanes[a], s.chainLanes[b], name)
+    assert.ok(s.routeAmounts[a][16] * s.routeAmounts[b][16] < 0, name)
+    levels.add(s.chainLanes[a])
+
+    // Change just the sampled pixels. Neither a microphone nor a note event
+    // is needed to hear the two sides of this patch trade places.
+    const chain = new Sidechain(() => assert.fail('No microphone needed'), () => saved)
+    const sim = new Simulation()
+    chain.syncWater(sim, saved)
+    function listen(rgb) {
+      const pixels = new Uint8Array(64 * 36 * 4)
+      for (let i = 0; i < pixels.length; i += 4) pixels.set([...rgb, 255], i)
+      chain.scene.picture.receive(pixels, saved)
+      for (let i = 0; i < 12; i++) sim.tick(saved)
+      return modulate(saved, sim.signalTime, chain)
+    }
+    const rest = listen([0, 0, 0])
+    const color = pictureSensors.find(sensor => sensor.level === s.chainLanes[a]).name === 'Hue'
+      ? s.pictureHue < 75 ? [255, 210, 0] : s.pictureHue < 150 ? [64, 255, 0] : [0, 236, 255]
+      : [255, 52, 0]
+    const heard = listen(color)
+    for (const key of returns) {
+      assert.equal(rest[key], s[key], name)
+      assert.ok((heard[key] - rest[key]) * s.routeAmounts[key][16] > 0, `${name} ${key}`)
+    }
+    chain.disconnect()
+  }
+  assert.deepEqual(levels, new Set(pictureSensors.map(s => s.level)))
 })
