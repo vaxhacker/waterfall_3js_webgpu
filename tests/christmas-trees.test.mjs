@@ -226,14 +226,23 @@ test('a tree that goes and comes back while others grow does no harm', async () 
   assert.equal(drawnBy(trees), drawnBy(whole))
 })
 
-test('the first picture after a cut shows the trees of the new scene, whatever was growing', () => {
+test('the first picture after a cut shows the trees of the new scene, whatever was growing', (t) => {
   const trees = new r.ChristmasTrees(device, {}), next = { ...two, xmasKind: 'Blue spruce', xmasSnow: .9 }
   trees.plant(two, floor, 'here')
   trees.update(two, 0)
   const s = moved({ xmasFull: .3 })
   trees.plant(s, floor, 'here')
-  trees.update(s, .02)
+  // Both firs can finish in one fast frame. Spend the two-millisecond
+  // budget after the first fir so the cut interrupts real work.
+  let tick = 0
+  const clock = t.mock.method(performance, 'now', () => tick++)
+  try {
+    trees.update(s, .02)
+  } finally {
+    clock.mock.restore()
+  }
   assert.ok(trees.growing)
+  assert.ok(trees.job.done.size && trees.job.steps.length)
   trees.plant(next, floor, 'there')
   trees.update(next, 0, true)
   assert.ok(!trees.growing)
