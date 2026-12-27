@@ -520,7 +520,7 @@ export function differsFromPreset(index: number, settings: Settings) {
  * lanes are numbers under the same names, and always stay. */
 export const skipUnused = (key: string, value: unknown) =>
   key === 'settings' && value
-    ? Object.fromEntries(Object.entries(record(value)).filter(([name, setting]) => !isLater(name) || setting !== laterDefaults[name]))
+    ? Object.fromEntries(Object.entries(record(value)).filter(([name, setting]) => !isLater(name) || !same(setting, laterDefaults[name])))
     : value
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
