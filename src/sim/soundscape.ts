@@ -16,9 +16,14 @@ export function macawPosition(s: SoundScene, id: number, time: number) {
   const spacing = s.spacing ?? 1
   const span = 24 + (s.birds ?? 0) * spacing
   const fract = (x: number) => x - Math.floor(x)
+  // Eight birds at spacing 1 give a span of 32. At flight 1 each bird wraps every
+  // eight seconds. Taking the fractional part with floor keeps the same position
+  // for a negative time one lap earlier.
   const x = fract((time * 4 * (s.flight ?? 1) + 9.2 - id * 1.27 * spacing) / span) * span - 11
   const lane = fract(0.618034 * id + 0.18) - 0.5
   const z = 3.74 + lane * 3.34 * Math.min(2.3, s.flockWidth ?? 1) + 0.94 * Math.sin(0.31 * x + 1.57 * id)
+  // Near the middle, pan ≈ x/4.8. At x = ±4.8 it reaches ±.762 and then approaches
+  // the edges gradually.
   return { x, pan: Math.tanh(x / 4.8), level: 0.54 + z * 0.063 }
 }
 
@@ -149,6 +154,9 @@ export function createSoundscape(
       for (let id = 0; id < count; id++) {
         const { x } = macawPosition(s, id, time)
         if (x < -5 || x > 5) continue
+        // On a forward pass a bird already inside the window has had its chance.
+        // Drawing again on each frame would turn probability p into 1−(1−p)^N for
+        // N frames near the listener.
         if (lastFlight !== undefined && lastFlight <= time && macawPosition(s, id, lastFlight).x >= -5)
           continue
         if (Math.random() * 100 < s.audioMacawChance) {

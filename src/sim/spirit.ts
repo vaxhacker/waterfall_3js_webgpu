@@ -16,6 +16,9 @@ function noiseBuffer(ctx: BaseAudioContext, crackle: boolean) {
   // change can start this voice while the rest of the mix is playing.
   const made = recordings.get(crackle)
   if (made) return made
+  // The two source lengths have no common factor. At their native rate they first
+  // return together to their starting positions after 161423 × 97157 / 44100
+  // seconds, about 98.8 hours.
   const buffer = ctx.createBuffer(2, crackle ? 161423 : 97157, 44100)
   let seed = crackle ? 131 : 260
   const random = () => {
@@ -28,6 +31,9 @@ function noiseBuffer(ctx: BaseAudioContext, crackle: boolean) {
     for (let i = 0; i < data.length; i++) {
       const white = 2 * random() - 1
       if (crackle) {
+        // Between new strikes a multiplier a takes −1/ln(a) samples to fall to
+        // 1/e. At 44.1 kHz the cluster lasts about 64.8 ms by that measure, each
+        // spark about 1.5 ms.
         cluster = random() < 0.000091 ? 1 : cluster * 0.99965
         spark = random() < 0.00015 + cluster * 0.014 ? 1 : spark * 0.985
         data[i] = spark * white
@@ -209,11 +215,17 @@ export const createSpirit: VoiceBuilder = (nodes, destination) => {
       const low = Math.min(next[0], reach?.[0] ?? Infinity), high = Math.max(next[1], reach?.[1] ?? -Infinity)
       reach = next
       for (const signal of signals) {
+        // A dial near an edge can hear the same beacon twice, once on the way out
+        // and once after reflection. A 6550 kHz beacon also needs to be awake near
+        // 2 × 6600 − 6550 = 6650 kHz on the unfolded scale.
         const near = [signal.khz, 2 * bandStart - signal.khz, 2 * bandEnd - signal.khz]
           .some(khz => khz > low - s.audioSpiritWidth && khz < high + s.audioSpiritWidth)
         signal.hush(near && s.audioSpiritStatic > 0)
         signal.whistle(near && s.audioSpiritWhistle > 0)
         adjust(signal.frequency, s.audioRoot * signal.ratio)
+        // The same offset drives pitch in Hz and reception in widths. Dividing out
+        // the station's slope converts Hz back to kHz, so a steeper whistle spans
+        // the same part of the dial.
         adjust(signal.width, 1 / (signal.slope * s.audioSpiritWidth))
       }
       adjust(floor.gain, s.audioSpiritStatic * 0.0022)
