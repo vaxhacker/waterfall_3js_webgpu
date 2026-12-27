@@ -2,27 +2,31 @@
 
 **Apps → Sens0R** turns motion in the scene into control signals. You can make a splash raise the spray or have the light change with each lightning strike. This works with sound off. A microphone or song connected to [Input](INPUT.md) can keep driving its own settings.
 
-![Rain hits driving Spray at a positive amount of 40%](../studio/sc-rain.png)
+![Wind level at 9% raises Spray from 75% to 83% with a positive amount of 40%.](../studio/sc-wind.png)
 
 ## Route a signal to several controls
 
-Open **Matrix** to see every sidechain, including shared audio, scene signals, picture signals and patterns. Choose **Scene → Level → Wind**, press **Map**, then click the **Spray** slider in Explorer. Press **Map** again and click **Mist density**. Drag one amount below zero so the spray falls as the mist rises. Click a percentage for exact entry. Enter saves it and Escape cancels the draft.
+Open **Matrix** to see every sidechain, including shared audio, scene signals, picture signals and patterns. If the keys are folded, press **Choose reading**. Select **Scene → Wind → Level**. Press **Map Wind level**, open Explorer and click the **Spray** slider. This earns **Point to Point**. Press **Map Wind level** again and click **Mist density**. Drag one amount below zero so the spray falls as the mist rises. Click a percentage for exact entry. Enter saves it and Escape cancels the draft.
 
-[![Sens0R matrix with seven destinations, including two driven by Wind](../studio/sc-matrix.png)](../studio/sc-matrix-phone.png)
+[![The source, reading and response keys above the live Wind level meter and Map button](../studio/sc-matrix.png)](../studio/sc-matrix-phone.png)
 
 Each row shows the incoming reading, the envelope or trigger, the signed amount, and the dial’s saved and live values. The live value includes all modulation. Click the destination to change its source or edit its range. The amount, range and curve belong to this route. Envelope timing is shared across scene and color readings, with separate settings for audio input. Patterns follow their own clocks.
+
+![Spray and the live connection in its SC panel](../studio/sc-dial.png)
+
+Sens0R follows the scene on screen. If the mixer shows the other scene, bring that scene forward before mapping one of its dials. You can also leave Map armed and pick a dial on the current scene.
 
 Press Escape or **Cancel** to leave mapping mode. If another sidechain already drives the dial, **Replace** switches the source and keeps the amount and range. Use **×** to remove just that sidechain. Undo restores it.
 
 For a ready-made set of mappings, expand **Route presets** on the Signals tab. Click a preset name to review the changes, then choose **Apply response**. You can skip presets entirely when mapping a dial.
 
-**SC** beside a control shows its connection right there. An empty socket stays empty until you click a source. To connect a microphone or file, use **Input ↗**.
+**SC** beside a control shows its connection right there. An empty socket stays empty until you click a source. To connect a microphone or file, open **Apps → [Input](INPUT.md)**.
 
 ## Make rain throw spray
 
 1. Choose a rainy preset in [Local Forecast](../REGIONAL-WEATHER.md). Resume the simulation. Open **Apps → Sens0R** and select **Rain**.
 2. Watch the two traces. **Level** follows the strength of the rain over time. **Trigger** jumps on individual hits and falls away. Try **Trigger**.
-3. Press **Map** beside **Rain trigger**. Open Explorer and click **Spray**. The connection opens beside the slider.
+3. Press **Map Rain trigger**. Open Explorer and click **Spray**. The connection opens beside the slider.
 4. Watch the Spray row. The first value is the setting you made. The other is what you get with all current modulation. Adjust the amount on this connection if it hardly moves or is pinned at the maximum.
 5. Change **Trigger decay** for a shorter burst or longer tail. Use **Retrigger delay** to space the bursts apart. To hear the weather in an instrument, try the same route to a sound parameter with audio already enabled.
 
@@ -39,7 +43,7 @@ Closing the window leaves the connection working. Remove a route from its target
 | Feed the combined Water signal to existing Input connections | **Connect Water** in Sens0R | Replace the current shared source. If a device or tab is active the replacement names it and shows how many shared connections change. |
 | Follow a song, microphone or mixer | **Input** | Choose a source, test it, then connect. Incoming EQ and compression are available for external sound. |
 
-Water uses the same four lanes as the main input. It changes their meaning to Combined, Crest, Impact and Spray. Replacing a tab or mic releases its capture. Reconnecting it can require browser permission again. The ten physical signals and five picture signals are independent of that switch.
+Water uses the same four lanes as the main input. It changes their meaning to Water mix, Crest, Impact and Spray. Replacing a tab or mic releases its capture. Reconnecting it can require browser permission again. The ten physical signals and five picture signals are independent of that switch.
 
 ## When the trace is flat
 

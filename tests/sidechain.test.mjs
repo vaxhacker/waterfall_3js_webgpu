@@ -6,6 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/sidechain'
+      export { sidechainBankReady } from './src/ui/events'
       export { InputHistory } from './src/ui/input-history'
       export { editRoute, setConnection, sidechainConnection } from './src/sim/routing'
       export * from './src/sim/sidechain-presets'
@@ -39,7 +40,7 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  InputHistory, editRoute, setConnection, sidechainConnection,
+  InputHistory, sidechainBankReady, editRoute, setConnection, sidechainConnection,
   CameraRig,
   logarithmicDial,
   predict, newConnection, projectRoute, signalName,
@@ -1154,4 +1155,18 @@ test('routing labels pair the three detector bands with the water lanes in the s
   assert.deepEqual([1,2,3].map(i => signalName(i)), ['Input · Bass or Crest', 'Input · Midrange or Impact', 'Input · Treble or Spray'])
   assert.deepEqual([1,2,3].map(i => signalName(i, 'Water')), ['Water · Crest', 'Water · Impact', 'Water · Spray'])
   assert.deepEqual([1,2,3].map(i => signalName(i, 'Mic')), ['Bass', 'Midrange', 'Treble'])
+})
+
+test('a mixer bank can decline a sidechain without blocking the next dial', () => {
+  const socket = new EventTarget()
+  socket.isConnected = true
+  socket.addEventListener('check-sidechain-bank', event => {
+    assert.equal(event.bubbles, true)
+    assert.equal(event.composed, true)
+    event.preventDefault()
+  }, { once:true })
+  assert.equal(sidechainBankReady(socket), false)
+  assert.equal(sidechainBankReady(socket), true)
+  socket.isConnected = false
+  assert.equal(sidechainBankReady(socket), false)
 })

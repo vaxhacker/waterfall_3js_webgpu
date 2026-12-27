@@ -122,7 +122,13 @@ export function toneFile() {
 }
 
 export async function checkFile(page, side) {
-  const file = side.locator('input[type=file]')
+  // An earlier preview can leave the native picker in test mode. Exercise
+  // the same explicit Choose file gesture a player uses for a live source.
+  const chooseFile = async file => {
+    const [picker] = await Promise.all([page.waitForEvent('filechooser'),
+      side.getByRole('button', { name:'Choose file', exact:true }).click()])
+    await picker.setFiles(file)
+  }
   const tune = (patch) =>
     side.evaluate((panel, detail) => panel.dispatchEvent(new CustomEvent('tune', { detail })), patch)
   await tune(
@@ -139,7 +145,7 @@ export async function checkFile(page, side) {
       chainCompTrim: -18,
     })),
   )
-  await file.setInputFiles({ name: 'tone.wav', mimeType: 'audio/wav', buffer: toneFile() })
+  await chooseFile({ name: 'tone.wav', mimeType: 'audio/wav', buffer: toneFile() })
   await page.waitForFunction(() => window.source.mode === 'File' && window.source.stage === 'Sustain')
   const rms = () => page.waitForFunction(() => Math.abs(window.source.input - Math.sqrt(1 / 8)) < 0.005)
   await rms()
@@ -162,7 +168,7 @@ export async function checkFile(page, side) {
   await tune({ chainPeak: 0 })
   await rms()
   await side.getByRole('button', { name: 'Disconnect input' }).click()
-  await file.setInputFiles({ name: 'invalid.wav', mimeType: 'audio/wav', buffer: Buffer.from('not a WAV') })
+  await chooseFile({ name: 'invalid.wav', mimeType: 'audio/wav', buffer: Buffer.from('not a WAV') })
   await page.waitForFunction(() => !window.source.mode && window.source.message.includes('Could not open'))
 }
 
@@ -268,7 +274,11 @@ export async function checkInputWorkflow(page, side) {
   await layout(900,810,'add')
   await targets.locator('.matrix-case').screenshot({path:'.cache/sc-file.png'})
   // The same File level choice is available in Sens0R while connected.
-  await button('Sens0R matrix ↗').click()
+  assert.equal(await side.getByRole('button',{name:/Sens0R/i}).count(),0)
+  await page.evaluate(async () => {
+    document.body.append(window.sensor)
+    await window.sensor.openTarget()
+  })
   const sensor = page.locator('sensor-studio')
   const choices = sensor.locator('.matrix-case > route-sources')
   const input = choices.getByRole('button',{name:'Input',exact:true})
@@ -308,7 +318,7 @@ export async function checkInputWorkflow(page, side) {
   const edited = await scene()
   assert.deepEqual(changed(linked,edited),['routeAmounts'])
   assert.equal(edited.routeAmounts.spray[16],-0.31)
-  await changeSource(targets, 3, 'Input')
+  await changeSource(targets, 3)
   await side.getByRole('checkbox',{name:/Map range/}).check()
   await side.locator('route-range summary').click()
   await select('Scale ×').fill('2')
@@ -360,7 +370,7 @@ export async function checkInputWorkflow(page, side) {
   await page.waitForFunction(()=>window.contexts.some(c=>c.state==='running'))
   // Selecting an undecodable replacement retains the original player and
   // the same file position. No partial edit or clock change.
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('Replace · Choose file').press('Enter')])
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('Replace file').press('Enter')])
   await chooser.setFiles({name:'bad.wav',mimeType:'audio/wav',buffer:Buffer.from('bad')})
   await page.waitForFunction(()=>!!window.source.error)
   assert.equal(await page.evaluate(()=>window.source.label),'check.wav')

@@ -5,7 +5,7 @@ import { isPictureLane, pictureTarget } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type Settings } from '../sim/settings'
 import { editRoute, setConnection, sidechainConnection } from '../sim/routing'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
-import { controlField } from './events'
+import { controlField, sidechainBankReady } from './events'
 import { newConnection, signalName, targetLabel } from './input-routing'
 import { ParameterRoutes } from './parameter-routes'
 
@@ -32,7 +32,8 @@ export class ClickMapping implements ReactiveController {
   private ignoreClick = false
   private listening?: AbortController
   constructor(private host: LitElement, private owner: () => object, private base: () => Settings,
-    private commit: (patch: Partial<Settings>) => void, private inputMode: () => Request | undefined) {
+    private commit: (patch: Partial<Settings>) => void, private inputMode: () => Request | undefined,
+    private mapped: () => void) {
     host.addController(this)
     host.addEventListener('map-sidechain', e => {
       const origin = e.composedPath()[0] as HTMLElement
@@ -141,6 +142,10 @@ export class ClickMapping implements ReactiveController {
     const previous = base.chainLanes[key] ?? 0
     delete this.replace
     this.host.requestUpdate()
+    if (!sidechainBankReady(control)) {
+      this.message = 'Choose a dial on the active scene.'
+      return
+    }
     if (!assignable(key) || slideHolds(key,base) || slideIdles(key,base)) {
       this.message = label + ' cannot move here. Choose another control.'
       return
@@ -161,6 +166,9 @@ export class ClickMapping implements ReactiveController {
         const { lane,amount,range } = newConnection(base,key,source.lane)
         this.commit(editRoute(base,{ key,bit:16,lane,amount,range:range ?? null }))
       }
+      const current = this.base()
+      if (this.owner() === source.owner && ((current.routes[key] ?? 0) & 16) &&
+          (current.chainLanes[key] ?? 0) === source.lane) this.mapped()
     }
     // Allow Lit to propagate the new mask through nested instrument panels.
     requestAnimationFrame(() => {

@@ -4,7 +4,7 @@ import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { editRoute, setConnection, sidechainConnection } from '../sim/routing'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
-import { scoreSource, sensorIndex, isTrigger } from '../sim/scene-signals'
+import { firstSceneLane, scoreSource, sensorIndex, isTrigger } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { emit, SettingsPanel } from './fields'
@@ -56,7 +56,7 @@ export class InputTargets extends SettingsPanel {
     const lane = this.origin ?? this.selected ?? this.initial ?? 0
     // The external input can disappear while Sens0R is open. Only the
     // pending choice falls back. Stored connections retain their source.
-    return !this.inputOnly && !this.chain?.mode && lane < 4 ? this.initial ?? 4 : lane
+    return !this.inputOnly && !this.chain?.mode && lane < firstSceneLane ? this.initial ?? 4 : lane
   }
   get editing() { return !!this.expanded }
   private focusRow(key?: Parameter) {
@@ -88,19 +88,25 @@ export class InputTargets extends SettingsPanel {
   }
   private arm() {
     const lane = this.lane
-    if (lane < 4 && !this.chain?.mode) return
+    if (lane < firstSceneLane && !this.chain?.mode) return
     this.choosing = false
     emit(this,'map-sidechain',{
       lane, name:signalName(lane,this.chain?.mode),
-      valid: lane < 4 ? this.inputGuard() : undefined,
+      valid: lane < firstSceneLane ? this.inputGuard() : undefined,
       connect:(key:Parameter) => {
         this.write(key,newConnection(this.base,key,lane))
         this.expanded = key
       },
     })
   }
+  // Disconnecting keeps saved input routes. A scene, picture or sequencer
+  // route belongs in the full matrix, even when it drives the same dial.
+  private keys() {
+    const keys = routeKeys(this.base)
+    return this.inputOnly ? keys.filter(key => (this.base.chainLanes[key] ?? 0) < firstSceneLane) : keys
+  }
   private unmap(key: Parameter) {
-    const keys = routeKeys(this.base), i = keys.indexOf(key)
+    const keys = this.keys(), i = keys.indexOf(key)
     this.commit('Remove ' + targetLabel(this.base,key),setConnection(this.base,key,16,false))
     void this.back(keys[i+1] ?? keys[i-1])
   }
@@ -145,7 +151,7 @@ export class InputTargets extends SettingsPanel {
     return html`<div class="connection" ?data-trigger=${trigger} ?data-open=${open}>
       <div class="source">
         <b>${signalName(lane,this.chain?.mode)}</b>
-        <small>${lane < 4 && !this.chain?.mode ? 'Saved mapping' : read}</small>
+        <small>${lane < firstSceneLane && !this.chain?.mode ? 'Saved mapping' : read}</small>
         ${level === undefined ? nothing : html`<meter min="0" max="1" .value=${level} aria-label="Envelope level"></meter>`}
       </div>
       <route-amount compact .label=${'Sidechain amount · ' + label} .amount=${amount}
@@ -165,14 +171,14 @@ export class InputTargets extends SettingsPanel {
       </button>
       <button class="remove route-key" aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>×</button>
       ${open ? html`<div class="edit">
-        <sidechain-fields active inline .label=${label} .base=${this.base} .param=${key} .value=${route}
+        <sidechain-fields active inline .inputOnly=${this.inputOnly} .label=${label} .base=${this.base} .param=${key} .value=${route}
           @sc-edit=${(e: CustomEvent<SidechainValue>) => this.write(key,e.detail)}></sidechain-fields>
         <control-path link .field=${key}></control-path>
       </div>` : nothing}
     </div>`
   }
   protected override render() {
-    const keys = routeKeys(this.base)
+    const keys = this.keys()
     const name = signalName(this.lane,this.chain?.mode)
     const { level } = reading(this.chain,this.lane,this.base)
     this.shownLevel = Math.round((level ?? -1) * 100)
@@ -188,13 +194,21 @@ export class InputTargets extends SettingsPanel {
             emit(this,'select-signal',e.detail)
           }}></route-sources>` : nothing}
         <div class="matrix-head">
-          <div class="current">
-            <strong>${name}</strong> <span>${measured(level)}</span>
+          <div class="current" ?data-trigger=${isTrigger(this.lane)}>
+            <strong>${name}</strong>
+            <i aria-hidden="true" style=${'--level:' + Math.min(100, Math.max(0, (level ?? 0) * 100)) + '%'}></i>
+            <span>${measured(level)}</span>
           </div>
           ${canChoose ? html`<button class="choose route-key" aria-expanded=${choosing}
             @click=${() => { this.choosing = !choosing }}>${choosing ? 'Hide choices' : 'Choose reading'}</button>` : nothing}
           <button id="add" class="primary route-key" aria-label=${'Map ' + name}
-            aria-description="Then click a dial or slider in any app. Escape cancels." @click=${this.arm}>Map ${name}</button>
+            aria-description="Then click a dial or slider in any app. Escape cancels." @click=${this.arm}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="7.5"></circle>
+              <path d="M12 1v6m0 10v6M1 12h6m10 0h6"></path>
+              <circle cx="12" cy="12" r="1.25" fill="currentColor"></circle>
+            </svg>Map ${name}
+          </button>
         </div>
       ` : nothing}
       ${keys.length ? html`<div class="connections" role="group" aria-label="Sidechain mappings">
@@ -203,7 +217,7 @@ export class InputTargets extends SettingsPanel {
           <span class="dial-head">Dial<span class="values"><span>Base</span> → <span>Live</span></span></span>
         </div>
         ${repeat(keys, key => key, key => this.row(key))}
-      </div>` : html`<small>Press Map, then click the dial or slider you want to move.</small>`}
+      </div>` : html`<small class="hint">Press Map, then click a dial or slider in any app.</small>`}
     </div>`
   }
 }

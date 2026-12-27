@@ -42,14 +42,6 @@ export async function checkTabInput() {
         sensor.addEventListener('get-chain', ({detail})=>detail(c))
         sensor.addEventListener('tune', ({detail})=>window.externalEdit(detail))
         sensor.settings = settings
-        panel.addEventListener('open-input', ({detail})=>{
-          document.body.append(sensor)
-          sensor.openTarget(detail.target)
-        })
-        panel.addEventListener('open-apps', ({detail})=>{
-          document.body.append(sensor)
-          sensor.reveal(detail)
-        })
         window.externalEdit = detail => { sensor.settings = panel.settings = settings = { ...settings, ...detail } }
         panel.addEventListener('tune', ({ detail }) => {
           window.changes.push(Object.keys(detail))
@@ -148,6 +140,10 @@ export async function checkTabInput() {
     await page.addScriptTag({ content: outputFiles[0].text })
     const side = page.locator('side-chain')
     const sensor = page.locator('sensor-studio')
+    const openWater = () => page.evaluate(async () => {
+      document.body.append(window.sensor)
+      await window.sensor.reveal('senseFalls')
+    })
     const sensorButton = name => sensor.getByRole('button', {name,exact:true})
     const closeSensor = () => sensor.evaluate(el => el.remove())
     const button = (name) => side.getByRole('button', { name, exact: true })
@@ -263,12 +259,12 @@ export async function checkTabInput() {
       assert.equal(state.live, 0)
     }
     await request('delay')
-    await button('Water pickup · Sens0R ↗').click()
+    await openWater()
     assert.ok(await sensorButton('Connect Water').isDisabled())
     assert.equal(await page.evaluate(() => window.source.pending),'Tab')
     await closeSensor()
     await button('Cancel request').click()
-    await button('Water pickup · Sens0R ↗').click()
+    await openWater()
     await sensorButton('Connect Water').click()
     await closeSensor()
     await page.evaluate(() => {
@@ -325,7 +321,7 @@ export async function checkTabInput() {
     await page.waitForFunction(() => window.source.mode === 'Tab' && window.source.level > 0)
     assert.equal((await status()).live,1)
     const afterAudio = await settings()
-    await button('Water pickup · Sens0R ↗').click()
+    await openWater()
     await sensor.getByText(/disconnects Tab input/).waitFor()
     assert.equal((await status()).audio,'live')
     assert.equal(await settings(),afterAudio)

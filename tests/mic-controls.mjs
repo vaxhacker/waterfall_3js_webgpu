@@ -66,7 +66,8 @@ export async function checkMicControls(page) {
   await button('Connect Mix').click()
   assert.deepEqual(await source(), ['Mix', true])
   await button('Disconnect input').click()
-  await button('Water pickup · Sens0R ↗').click()
+  await launcher(app).choose('sensor')
+  await app.locator('#sensor').getByRole('tab',{ name:'Water pickup' }).click()
   const sensor = app.locator('#sensor sensor-studio')
   await button('Connect Water').click()
   assert.deepEqual(await source(), ['Water', true])
@@ -135,13 +136,11 @@ export async function checkMicControls(page) {
     await app.evaluate(({ lab: { settings: s } }) => [s.routeAmounts.flow[16], s.routeAmounts.mist[16]]),
     [0.74, -0.24],
   )
-  await side.getByRole('button', { name: /Sens0R matrix/ }).click()
-  const matrix = app.locator('studio-window#sensor input-targets[matrix]')
+  const matrix = side.locator('input-targets[input-only]')
   for (const field of ['Flow rate', 'Mist density', 'Spray'])
     await matrix.getByRole('button', { name: `Remove ${field} connection`, exact: true }).click()
   assert.deepEqual(await app.evaluate(({ lab: { settings: s } }) =>
     ['flow', 'mist', 'spray'].map(key => s.routes[key] & 16)), [0, 0, 0])
-  await button('Close Sens0R').click()
   await tab('Detector')
   await button('Reset detector').click()
   await tab('Input EQ')
