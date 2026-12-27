@@ -4739,13 +4739,22 @@ test('WaterfallLISP and native windows share the editor and scene, with one edit
   assert.equal(bound(host.render('mixer'), '?preview'), false)
 })
 
-test('a fader of the Mixer stays under the hand while an LFO moves it', () => {
+function pressMixer() {
+  const currentTarget = Object.assign(new EventTarget(), {
+    focus() {}, setPointerCapture(id) { this.pointer = id }, hasPointerCapture(id) { return this.pointer === id },
+    releasePointerCapture() { delete this.pointer },
+  })
+  return { currentTarget, type: 'pointerdown', button: 0, pointerId: 7, clientX: 0, clientY: 0, preventDefault() {} }
+}
+
+test('a fader of the Mixer stays under the hand while an LFO moves it', t => {
+  elements(t)
   const strip = { id: 'Falls' }
   for (const kind of [{ master: true, mode: 'Dry' }, { strip, mode: 'Dry' }, { strip, mode: 'Dry', horizontal: true }, { strip, mode: 'Pan' }]) {
     const fader = Object.assign(new AudioFader(), kind, { value: -20 }), tuned = [], name = JSON.stringify(kind)
     fader.addEventListener('tune', ({ detail }) => tuned.push(detail[fader.key]))
     const input = (key) => bound(fader.render(), key), held = () => Number(input('.value'))
-    input('@pointerdown')?.({ button: 0, pointerId: 7 })
+    input('@pointerdown')(pressMixer())
     fader.value = -11
     assert.equal(held(), -20, `${name} runs away`)
     input('@input')({ currentTarget: { valueAsNumber: -18 } })
@@ -4761,7 +4770,8 @@ test('a fader of the Mixer stays under the hand while an LFO moves it', () => {
   }
 })
 
-test('a tone knob of the Mixer stays under the hand while an LFO moves it', () => {
+test('a tone knob of the Mixer stays under the hand while an LFO moves it', t => {
+  elements(t)
   const tone = Object.assign(new StripTone(), { track: 'Falls', low: 0, mid: 0, hz: 1000, high: 0 }), tuned = []
   tone.addEventListener('tune', ({ detail }) => tuned.push(detail))
   const knobs = { Low: 'low', Mid: 'mid', Hz: 'hz', High: 'high' }
@@ -4771,7 +4781,7 @@ test('a tone knob of the Mixer stays under the hand while an LFO moves it', () =
     const [start, away, set, slider] = name === 'Hz' ? [1000, 3000, 2000, 1000 * Math.log(2000 / 120) / Math.log(8000 / 120)] : [0, 6, -4, -4]
     tone[field] = start
     const still = shown(name), others = Object.keys(knobs).filter((other) => other !== name).map(shown)
-    input(name, '@pointerdown')({ button: 0, pointerId: 7 })
+    input(name, '@pointerdown')(pressMixer())
     tone[field] = away
     assert.deepEqual(shown(name), still, `${name} runs away`)
     assert.deepEqual(Object.keys(knobs).filter((other) => other !== name).map(shown), others, `${name} moves another knob`)

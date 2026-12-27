@@ -24,7 +24,6 @@ export interface WindowView {
   frame: () => Settings
   scene: string | number
   owner: SceneOwner
-  visit: object
   sceneName: string | undefined
 }
 
@@ -38,6 +37,7 @@ interface Inputs {
 
 type Handler<T> = (event: CustomEvent<T>) => void
 interface Frame {
+  visit: object
   mixerSide: Side | undefined
   mixerFrame: (slot: SceneSlot) => Settings
   seen: WindowView
@@ -99,7 +99,7 @@ export class AppHost {
         const other = side && mix?.slot(opposite(side))
         return html`<sound-mixer .deck=${bank ?? lab.crossfader?.active} ?preview=${!frame} .mix=${mix} .side=${side}
         .otherSettings=${other && frame?.mixerFrame(other)}
-        .base=${bank?.settings ?? base} .scene=${bank ? sceneToken(bank) : seen?.visit}
+        .base=${bank?.settings ?? base} .scene=${bank ? sceneToken(bank) : frame?.visit}
         .settings=${bank && frame ? frame.mixerFrame(bank) : settings()}
         .audioState=${lab.audio.state} .paused=${sim.paused}
         .watchVideo=${frame && !error ? lab.watchVideo : undefined} .rig=${frame ? lab.camera : undefined}
@@ -143,7 +143,7 @@ export class AppHost {
     const live = frame?.live
     return html`<instrument-view .deck=${lab.crossfader?.active} ?standalone=${!!frame} .lispHost=${listener} .app=${id}
       .doused=${needs.includes('doused') && sim.quench.out}
-      .owner=${seen && instrumentOwner(id, seen.owner)} .editVisit=${seen?.visit}
+      .owner=${seen && instrumentOwner(id, seen.owner)} .editVisit=${frame?.visit}
       .origin=${origin ? frame?.loaded : undefined}
       .sceneName=${seen ? seen.sceneName : presets[lab.crossfader?.active.index ?? index]?.name}
       .audio=${lab.audio} .playing=${!sim.paused} .audible=${lab.audio.state === 'running'}

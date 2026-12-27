@@ -3642,12 +3642,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const separate = lab.crossfader || hasMixture(lab.settings) || hasMixture(live)
     const now: WindowView = { get live() { whole ??= controlScene.sample(lab.live, editable); return whole }, base: editable, frame: editFrame,
       scene: lab.crossfader ? lab.crossfader.side + ':' + lab.crossfader.active.index : this.index,
-      owner: sceneOwner, visit, sceneName: presets[lab.crossfader?.active.index ?? this.index]?.name }
+      owner: sceneOwner, sceneName: presets[lab.crossfader?.active.index ?? this.index]?.name }
     // A window that nobody can see keeps what it had. A morph brings new
     // settings with every picture, and each would draw every hidden window.
-    if (away) {
-      if (this.held?.visit !== visit) this.held = now
-    } else this.held = undefined
+    if (away) this.held ??= now
+    else this.held = undefined
+    // Invalidate input on a cut. Keep the visible owner, name and saved
+    // settings together until the windows come back on screen.
     const seen = this.held ?? now
     const mix = lab.crossfader
     // Both audio decks keep their own LFO pace while the picture blends
@@ -3662,7 +3663,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const inputs = this.appInputs
     const shell = this
     const frame = {
-      seen, away, cover, loaded, live, separate: !!separate, mixerSide: this.mixerSide, mixerFrame,
+      seen, visit, away, cover, loaded, live, separate: !!separate, mixerSide: this.mixerSide, mixerFrame,
       get reviewing() { return !!shell.replay?.reviewing },
       inputScene: this.inputScene, tour: this.tour, sample: this.lastColor, ramp: this.lastRamp,
       concealed: away || !!this.colorPicking || (this.probing && small()),
