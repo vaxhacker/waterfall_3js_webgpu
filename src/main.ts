@@ -89,6 +89,7 @@ import { padSource } from './controls/input-names'
 import { AchievementWatch } from './achievements/watch'
 import type { AchievementsBrowser } from './ui/achievements-browser'
 import './ui/achievement-toasts'
+import './ui/achievement-sticky'
 import './ui/objects'
 import { holdAction } from './ui/hold-action'
 import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
@@ -4166,6 +4167,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
             .floodMonitor=${sim} .paused=${sim.paused}
             @restart-recipe=${this.restartRecipe} @reset-patterns=${this.resetPatterns}
             @play-tour=${this.startTour}></settings-explorer>`, cover) : nothing)}
+      <achievement-sticky ?reading=${this.apps.has('achievements')}
+        ?hidden=${away || !lab.ready || clearView || !!this.popup || this.photo?.busy ||
+          this.recorder?.busy || this.replay?.reviewing || this.score?.busy || this.dialogOpen}
+        @read-achievement=${(event: CustomEvent<string>) => void this.showAchievement(event.detail)}></achievement-sticky>
       <achievement-toasts label="Achievements" .limit=${small() ? 1 : 3}
         .held=${away || !lab.ready || clearView || this.photo?.busy || this.recorder?.busy ||
           this.replay?.reviewing || this.score?.busy || this.dialogOpen}
