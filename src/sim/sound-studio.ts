@@ -1,4 +1,4 @@
-import { atDrive } from './output-levels'
+import { atDrive, levelDrop } from './output-levels'
 import { glassTape, nightGlass } from './night-glass'
 import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
@@ -574,7 +574,7 @@ export function createStudio(
     const most = mix ?? ceiling?.() ?? Infinity
     const level = mix ?? Math.min(s.audioLevel, most)
     const loudness = 0.014 * level * response
-    const drop = (param: AudioParam) => param.value > 0.014 * most * response ? 0.004 : undefined
+    const drop = (param: AudioParam) => param.value > 0.014 * most * response ? levelDrop : undefined
     set(output.gain, loudness, drop(output.gain))
     // The voice closes itself when sound stops, so this stays at its level.
     if (bassFirst) nodes.initialize(bass.gain, loudness)

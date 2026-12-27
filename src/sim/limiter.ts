@@ -93,6 +93,8 @@ export function masterLimiter(source: AudioNode, guard: AudioNode) {
     get meter() { return active ? reading : undefined },
     /** How late the limited sound plays. */
     get seconds() { return active && node ? limiterAhead : 0 },
+    // A bypassed limiter can still be fading out its delayed signal.
+    get tail() { return node ? limiterAhead : 0 },
     retire,
     close() {
       if (closed) return

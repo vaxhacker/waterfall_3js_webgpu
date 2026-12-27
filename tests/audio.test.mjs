@@ -1646,6 +1646,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const blends = await import('./brief-blend-render.mjs')
           await blends.checkBriefBlend(page, source)
           await blends.checkHiddenBlend(page, source)
+          await blends.checkRestoredLevels(page, source)
           await (await import('./sankyoku-damp-render.mjs')).checkSankyokuDamping(page, source)
           await (await import('./tone-pools-render.mjs')).checkTonePools(page)
           await (await import('./bar-entry-render.mjs')).checkBarEntry(page, source)
@@ -1709,7 +1710,14 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const samples = new Float32Array(analyser.fftSize)
           const levels = {}
           const measure = async (key, duration) => {
-            await new Promise((resolve) => setTimeout(resolve, duration))
+            // A device resume can leave the audio clock behind the page.
+            // Measure the full fade, but fail if playback never catches up.
+            const until = ctx.currentTime + duration / 1000
+            const deadline = performance.now() + 5000
+            while (ctx.currentTime < until) {
+              if (performance.now() >= deadline) throw Error('Audio clock stopped during ' + key)
+              await new Promise(resolve => setTimeout(resolve, Math.max(5, (until - ctx.currentTime) * 1000)))
+            }
             analyser.getFloatTimeDomainData(samples)
             levels[key] = Math.max(...samples.map(Math.abs))
           }
