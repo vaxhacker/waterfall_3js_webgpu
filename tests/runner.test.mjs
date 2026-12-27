@@ -402,3 +402,12 @@ test('nested failures appear with their locations before the parent finishes', a
   assert.equal(await readTap(followTap(output(), (...args) => preview.push(args))), lines)
   assert.deepEqual(preview.at(-1), [1, 'not ok 1 - parent'])
 })
+
+test('a Node 20 stack supplies a missing failure location only once', async () => {
+  const preview = []
+  const path = 'file:///work/some%20dir/first.test.mjs:4:32'
+  const trace = '  stack: |-\n    process.nextTick (node:internal:1:2)\n    at check (' + path + ')\n    file:///work/more.mjs:1:2\n  ...\n'
+  const body = Buffer.from('not ok 1 - old\n' + trace + 'not ok 2 - new\n  location: fn.mjs:1:2\n' + trace)
+  assert.equal(await readTap(followTap([body], (n, line) => preview.push([n, line]))), body.toString())
+  assert.deepEqual(preview, [[1, 'not ok 1 - old'], [1, 'location: ' + path], [2, 'not ok 2 - new'], [2, 'location: fn.mjs:1:2']])
+})

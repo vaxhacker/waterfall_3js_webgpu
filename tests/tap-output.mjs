@@ -65,18 +65,30 @@ export function* tapResults({ path }) {
 // the next chunk is part of a many-megabyte diagnostic with no newline.
 export async function* followTap(stream, report) {
   const line = Buffer.alloc(512)
-  let length = 0, count = 0, failed = false
+  let length = 0, count = 0, failed = false, located = false, stack = false
   function finish() {
     const text = line.toString('utf8', 0, length)
     length = 0
     // Include the source location immediately. The rest of a long worker
     // can take minutes, and many suites have similarly named assertions.
+    if (/^ *not ok \d+\b/.test(text)) located = stack = false
     if (/^ +not ok \d+\b/.test(text)) {
       failed = true
       report(count, text.trim())
       return
     }
     if (failed && /^ +(?:location|failureType|code): /.test(text)) report(count, text.trim())
+    if (failed && /^ +location: /.test(text)) located = true
+    // Node 20 reports the call site only in the stack. Keep the first
+    // local source frame, without duplicating a newer reporter's location.
+    if (failed && !located) {
+      if (/^ +stack: /.test(text)) stack = true
+      const frame = stack && text.match(/file:\/\/\/[^()\n]+?\.[cm]?[jt]s:\d+:\d+/)
+      if (frame) {
+        report(count, 'location: ' + frame[0])
+        located = true
+      }
+    }
     if (/^ +\.\.\.$/.test(text)) failed = false
     if (!/^(?:not )?ok \d+\b/.test(text) || text.endsWith(' # SKIP test name does not match pattern')) return
     count++
