@@ -84,6 +84,54 @@ test('saved Dry bypass passes both channels unchanged from the first sample', as
   for (const row of measurements) assert.ok(row.error < 1e-6, JSON.stringify(row))
 })
 
+test('Dry uses the saved tone on attack and keeps bypassed notes out of Dotted echo', async (t) => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const rows = await page.evaluate(async (source) => {
+    const { audioNodes, defaults, dryDSP } =
+      await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+    const rows = []
+    for (const rate of [32000, 44100, 48000, 96000]) {
+      const ctx = new OfflineAudioContext(2, rate, rate)
+      const nodes = audioNodes(ctx)
+      const bus = dryDSP(nodes)
+      const signal = ctx.createBuffer(2, rate, rate)
+      const player = ctx.createBufferSource()
+      player.buffer = signal
+      player.connect(bus.input)
+      bus.output.connect(ctx.destination)
+      const settings = { ...defaults, audioDriveOff: 1, audioCutoff: 500, audioCutoffOff: 0,
+        audioOrbitOff: 1, audioEchoOff: 1, audioEcho: 100, audioTempo: 120 }
+      bus.update(settings)
+      // The two pulses are one dotted eighth (375 ms) away from
+      // each corresponding repeat. The right ear checks the low pass.
+      const left = signal.getChannelData(0), right = signal.getChannelData(1)
+      for (const at of [.06, .30]) {
+        for (let i = 0; i < .04 * rate; i++)
+          left[Math.round(at * rate) + i] = .2 * Math.sin(2 * Math.PI * 200 * i / rate)
+      }
+      for (let i = 0; i < .04 * rate; i++)
+        right[i] = .2 * Math.sin(2 * Math.PI * 5000 * i / rate)
+      player.start()
+      const change = ctx.suspend(.2).then(() => {
+        bus.update({ ...settings, audioEchoOff: 0 })
+        return ctx.resume()
+      })
+      const [out] = await Promise.all([ctx.startRendering(), change])
+      const peak = (ear, a, b) => out.getChannelData(ear).subarray(Math.round(rate * a), Math.round(rate * b))
+        .reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)
+      rows.push({ rate, high: peak(1, .008, .03), direct: peak(0, .06, .10),
+        ghost: peak(0, .43, .49), repeat: peak(0, .67, .73) })
+    }
+    return rows
+  }, source)
+  for (const row of rows) {
+    assert.ok(row.high < .005, JSON.stringify(row))
+    assert.ok(row.direct > .15 && row.repeat > .1, JSON.stringify(row))
+    assert.ok(row.ghost < 1e-6, JSON.stringify(row))
+  }
+})
+
 test('whole scenes play without a hole or a bad sample, at their level, and stop with their scene', async (t) => {
   const { page, source } = await soundPage(t) ?? {}
   if (!page) return
