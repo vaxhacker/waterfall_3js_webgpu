@@ -20,7 +20,7 @@ class ClockStudio extends SettingsPanel {
   protected override get writtenDials() { return this.base ?? this.settings }
   declare enabled:boolean
   declare paused:boolean
-  declare audio?:FallsAudio
+  declare audio?:Pick<FallsAudio, 'readStep'>
   protected override render() {
     const s = this.settings
     const heard = inMood(s)

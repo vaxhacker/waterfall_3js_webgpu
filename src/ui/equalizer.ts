@@ -84,6 +84,8 @@ const modeNames = [['Stereo'], ['Mid', 'Side'], ['Left', 'Right']] as const
 
 export class Equalizer extends SettingsPanel {
   static override properties = {
+    authored: { attribute: false },
+    scene: { attribute: false },
     linked: { type: Boolean },
     bus: {},
     track: {},
@@ -98,6 +100,8 @@ export class Equalizer extends SettingsPanel {
     frozen: { state: true },
     expanded: { type: Boolean, reflect: true },
   }
+  declare authored?: Settings
+  declare scene?: object
   declare linked?: boolean
   declare bus: EQBus
   declare track:TrackId
@@ -123,7 +127,7 @@ export class Equalizer extends SettingsPanel {
   private cursor = 0
   private changing = false
   private gesture: History | undefined
-  private pressed = false
+  private pointer: number | undefined
 
   constructor() {
     super()
@@ -137,11 +141,12 @@ export class Equalizer extends SettingsPanel {
     this.addEventListener('tune', this.remember)
     this.addEventListener(
       'pointerdown',
-      () => {
-        this.pressed = true
+      event => {
+        if (this.pointer === undefined && event.isPrimary && !event.button && !event.ctrlKey) this.pointer = event.pointerId
       },
       { capture: true },
     )
+    this.addEventListener('lostpointercapture', this.release)
     this.addEventListener('keydown', this.keys)
   }
   override connectedCallback() {
@@ -174,8 +179,14 @@ export class Equalizer extends SettingsPanel {
   }
   private refresh = () => this.requestUpdate()
   private get base() {
-    return this.chain?.base?.() ?? this.settings
+    // Input EQ follows the detector. A rack can be editing a different
+    // bank from the picture, including while a route masks its saved gain.
+    return this.authored ?? (this.bus === 'chain' ? this.chain?.base?.() : undefined) ?? this.writtenFor(this.settings)
   }
+  protected override get writtenDials() { return this.base }
+  protected override get sliderVisit() { return this.scene ?? this.editVisit }
+
+  private readonly editPoints = () => eqPoints(this.bus, this.book.snapshot(this.base).data, this.lane)
   private get book(){return equalizerAddress(this.bus,this.track)}
   private get mode() {
     return Math.round(this.settings[this.book.at('Mode')])
@@ -183,8 +194,9 @@ export class Equalizer extends SettingsPanel {
   private get bypass() {
     return this.settings[this.book.at('Bypass')] >= 0.5 || !this.settings[this.book.at('Mix')]
   }
-  private release = () => {
-    this.pressed = false
+  private release = (event?: PointerEvent) => {
+    if (event && event.pointerId !== this.pointer) return
+    this.pointer = undefined
     this.gesture = undefined
   }
   private stop = () => {
@@ -206,15 +218,16 @@ export class Equalizer extends SettingsPanel {
   protected override willUpdate(changes: PropertyValues<this>) {
     // A different scene can replace the active curve from outside this
     // editor. Do not undo the old scene into the new one.
-    if(changes.has('bus') || changes.has('track')){
+    if (changes.has('bus') || changes.has('track') || changes.has('scene')) {
       this.stop()
+      this.frozen = false
       this.lane=0
       this.history.length=0
       this.cursor=0
       this.plot=undefined
     }
     const expected = this.cursor ? this.history[this.cursor - 1]?.after : this.history[0]?.before
-    if (changes.has('settings') && expected && !matchesRecipe(this.base, expected)) {
+    if ((changes.has('settings') || changes.has('authored')) && expected && !matchesRecipe(this.base, expected)) {
       this.history.length = 0
       this.cursor = 0
       this.release()
@@ -253,7 +266,7 @@ export class Equalizer extends SettingsPanel {
     this.history.push(entry)
     if (this.history.length > 32) this.history.shift()
     this.cursor = this.history.length
-    if (this.pressed) this.gesture = entry
+    if (this.pointer !== undefined) this.gesture = entry
     this.requestUpdate()
   }
   private restore(redo: boolean) {
@@ -319,9 +332,9 @@ export class Equalizer extends SettingsPanel {
     const patch: Patch = { [this.book.at(`${id}On`)]: 1 }
     const frequency = this.book.at(`${id}Hz`)
     const level = this.book.at(`${id}Gain`)
-    if (hz !== Math.round(this.settings[frequency])) patch[frequency] = hz
+    if (hz !== Math.round(this.base[frequency])) patch[frequency] = hz
     if (q !== undefined) patch[this.book.at(`${id}Q`)] = q
-    else if (gain !== Math.round(this.settings[level] * 10) / 10) patch[level] = gain
+    else if (gain !== Math.round(this.base[level] * 10) / 10) patch[level] = gain
     this.tune(patch)
   }
   private change(field: EQField, value: number) {
@@ -368,11 +381,11 @@ export class Equalizer extends SettingsPanel {
           hint="Compare the filtered signal with the dry signal. Turning on a zero blend restores a full blend."
           @power-change=${(e:CustomEvent<boolean>)=>{
             if (!e.detail) this.stop()
-            this.tune({[at('Bypass')]:e.detail?0:1,...(e.detail&&!this.settings[at('Mix')]?{[at('Mix')]:100}:{})})
+            this.tune({[at('Bypass')]:e.detail?0:1,...(e.detail&&!this.base[at('Mix')]?{[at('Mix')]:100}:{})})
           }}></device-power>
         ${this.routing(at('Bypass'),'EQ bypass')}
       </div>
-      <preset-picker instant compact .subject=${this.name} .recipes=${presets} .settings=${this.base}
+      <preset-picker instant compact .scene=${this.sliderVisit} .subject=${this.name} .recipes=${presets} .settings=${this.base}
         @recipe-applied=${()=>this.chooseLane(0)}></preset-picker>
       <div class="field mode">
         <label for="mode">Mode</label>
@@ -469,6 +482,7 @@ export class Equalizer extends SettingsPanel {
     const { points, frequencies, curve, other } = plot
     return html`<div class="plot">
       <eq-plot studio ?secondary=${this.lane === 1} .points=${points} .selected=${this.selected}
+        .scene=${this.sliderVisit} .lane=${this.lane} .editPoints=${this.editPoints}
         .frequencies=${frequencies} .curve=${curve} .other=${other} .sampleRate=${this.view?.sampleRate ?? this.sampleRate ?? 48000}
         .scope=${this.view} .wave=${this.wave} .fft=${this.fft} .pre=${this.pre} .frozen=${this.frozen}
         .bypass=${this.bypass} .label=${this.name}

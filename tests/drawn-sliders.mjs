@@ -40,6 +40,8 @@ export async function checkDrawnSliders(page) {
   await page.setViewportSize({ width: 1200, height: 900 })
   try {
     await checkEditorFrames(page)
+    await checkRouteGestures(page)
+    await checkScriptureKeys(page)
     await checkFingers(page)
     await checkHeld(page)
     await checkEscape(page)
@@ -108,6 +110,82 @@ async function checkEditorFrames(page) {
   assert.deepEqual(events, [['mist', 'mist'], [], 8, false], 'a reused control releases its old parameter and ignores a late input')
 }
 
+// Another editor can remove this connection or change its amount in the same visit.
+async function checkRouteGestures(page) {
+  await page.evaluate(() => {
+    document.getElementById('drawn-test')?.remove()
+    const row = document.createElement('parameter-routes')
+    row.id = 'drawn-test'
+    row.style.cssText = 'display:block;position:fixed;top:60px;left:40px;width:320px;z-index:9999'
+    Object.assign(row, { scene: {}, param: 'flow', mask: 3, amounts: { 1: .4, 2: .15 }, edits: [] })
+    row.addEventListener('route-amount', ({ detail }) => {
+      row.edits.push(detail.amount)
+      row.mask |= detail.bit
+      row.amounts = { ...row.amounts, [detail.bit]: detail.amount }
+    })
+    row.addEventListener('map-lfo', ({ detail }) => { row.mask ^= detail.bit })
+    document.body.append(row)
+  })
+  const row = page.locator('#drawn-test')
+  const socket = row.locator('[data-bit="1"]')
+  await socket.waitFor()
+  const { x, y, width, height } = await socket.boundingBox()
+  const move = dx => page.mouse.move(x + width / 2 + dx, y + height / 2)
+  for (const action of ['cancel', 'override', 'disconnect', 'hide']) {
+    await row.evaluate(el => {
+      el.mask = 3
+      el.amounts = { 1: .4, 2: .15 }
+      el.edits = []
+    })
+    await move(0)
+    await page.mouse.down()
+    try {
+      await move(16)
+      await settle(page)
+      assert.deepEqual(await row.evaluate(el => el.edits), [.56])
+      await row.evaluate((el, action) => {
+        if (action === 'override') el.amounts = { 1: .81, 2: .15 }
+        if (action === 'disconnect') el.mask = 2
+        if (action === 'hide') el.inert = true
+      }, action)
+      await settle(page)
+      if (action === 'hide' || action === 'disconnect') await move(26)
+      await page.keyboard.press('Escape')
+    } finally {
+      await page.mouse.up()
+      await row.evaluate(el => { el.inert = false })
+    }
+    await settle(page)
+    const expected = action === 'cancel' ? .4 : action === 'override' ? .81 : .56
+    assert.deepEqual(await row.evaluate(el => [el.mask, el.amounts, el.edits]),
+      [action === 'disconnect' ? 2 : 3, { 1: expected, 2: .15 }, action === 'cancel' ? [.56, .4] : [.56]], action)
+    assert.equal(await row.locator('.amount').count(), 0)
+  }
+  // A disconnected socket still has a long-press timer, with no pointer capture.
+  await row.locator('[data-bit="4"]').hover()
+  await page.mouse.down()
+  await row.evaluate(el => { el.inert = true })
+  await page.waitForTimeout(500)
+  await page.mouse.up()
+  assert.equal(await row.locator('.amount').count(), 0, 'hiding a pending press prevents its popover')
+}
+
+async function checkScriptureKeys(page) {
+  const view = await mount(page, 'scripture', { audioScripturePan: -50, audioScriptureWidth: 40, audioScriptureWet: 40 })
+  await automate(page, view, { audioScripturePan: 80, audioScriptureWidth: 150 })
+  const pan = view.getByLabel('Voice position', { exact: true })
+  const left = view.getByLabel('Echo width · left', { exact: true })
+  const right = view.getByLabel('Echo width · right', { exact: true })
+  await pan.press('ArrowRight')
+  await right.press('ArrowRight')
+  await settle(page)
+  assert.deepEqual(await writes(view), [{ audioScripturePan: -49 }, { audioScriptureWidth: 41 }])
+  assert.deepEqual([await shown(pan), await shown(left), await shown(right)], [-49, 41, 41])
+  assert.match(await pan.getAttribute('aria-valuetext'), /Live 80% R/)
+  assert.match(await left.getAttribute('aria-valuetext'), /Live 150%/)
+  assert.equal(await view.locator('scripture-studio .width .span').evaluate(el => el.style.width), '93.75%')
+}
+
 // Chrome moves a native range to wherever a finger lands, also when the page
 // has taken the press. Each of these drags from the value it has.
 async function checkFingers(page) {
@@ -116,6 +194,27 @@ async function checkFingers(page) {
   const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
   const middle = share => box => [box.x + box.width * share, box.y + box.height / 2]
   try {
+    const looper = await mount(page, 'infinity', { audioInfinity: 60, audioInfinitySoften: 40 })
+    const knobs = looper.locator('infinity-looper .knob input')
+    await knobs.first().scrollIntoViewIfNeeded()
+    const [soften, level] = await knobs.evaluateAll(inputs => inputs.map((input, id) => {
+      const { x, y, width, height } = input.getBoundingClientRect()
+      return { id, x: x + width / 2, y: y + height / 2 }
+    }))
+    await send('touchStart', soften, level)
+    try {
+      await settle(page)
+      assert.equal(await looper.locator('infinity-looper .knob input[data-manual-hold]').count(), 2, 'focus may move while the first finger edits')
+      await send('touchMove', { ...soften, x: soften.x + 18 }, { ...level, x: level.x - 18 })
+      await settle(page)
+      assert.ok(await looper.evaluate(el => el.base.audioInfinitySoften > 40 && el.base.audioInfinity < 60))
+    } finally {
+      await send('touchEnd')
+    }
+    await settle(page)
+    assert.equal(await looper.locator('infinity-looper .knob input[data-manual-hold]').count(), 0)
+    assert.deepEqual(await looper.evaluate(el => el.holds.toSorted()), ['audioInfinity', 'audioInfinity', 'audioInfinitySoften', 'audioInfinitySoften'])
+
     for (const [app, css, scene, at, dx, dy] of [
       ['lens', 'input[data-setting=fStop]', { fStop: 4 }, middle(.9), 60, 0],
       ['skybox', '[aria-label="Move panorama"]', { skyYaw: 20 }, middle(.85), -60, 0],
@@ -170,7 +269,7 @@ async function checkFingers(page) {
 // An LFO goes on while a hand is on the slider. The slider stays in the hand,
 // and the app hears that the setting is held.
 async function checkHeld(page) {
-  for (const [app, css, key, base, live] of [
+  for (const [app, css, key, base, live, source = 'base'] of [
     ['tekher', '[data-setting=audioTekherA]', 'audioTekherA'],
     ['sankyoku', '#audioSankyokuKotoMix', 'audioSankyokuKotoMix'],
     ['fire', '#audioFlame', 'audioFlame', 40, 90],
@@ -181,10 +280,10 @@ async function checkHeld(page) {
     ['rainmaker', '[data-setting=audioRainmakerTilt]', 'audioRainmakerTilt', -8, 10],
     ['scripture', '[aria-label="Voice position"]', 'audioScripturePan', -50, 80],
     ['scripture', '[aria-label="Echo width · left"]', 'audioScriptureWidth', 40, 150],
-    ['sensor', '[aria-label="Graph trigger threshold"]', 'sceneThreshold', -50, -5],
-    ['liquid', '[aria-label="B setting on viscosity curve"]', 'liquidMix', 20, 90],
-    ['liquid', '[aria-label="Beaker dose C"]', 'mixDoseC', 20, 180],
-    ['walker', '[aria-label="Ropes in sight glass"]', 'syrupWidth', 2, 11],
+    ['sensor', '[aria-label="Graph trigger threshold"]', 'sceneThreshold', -50, -5, 'settings'],
+    ['liquid', '[aria-label="B setting on viscosity curve"]', 'liquidMix', 20, 90, 'settings'],
+    ['liquid', '[aria-label="Beaker dose C"]', 'mixDoseC', 20, 180, 'settings'],
+    ['walker', '[aria-label="Ropes in sight glass"]', 'syrupWidth', 2, 11, 'settings'],
   ]) {
     const [min, max] = await page.evaluate(key => window.model.controls[key].slice(1, 3), key)
     const own = base ?? min, moved = live ?? max
@@ -204,7 +303,7 @@ async function checkHeld(page) {
     assert.deepEqual(await view.evaluate(el => el.holds), [key], `${key} is held`)
     await page.mouse.up()
     await settle(page)
-    assert.equal(await shown(input), await view.evaluate((el, key) => el.settings[key], key), `${key} follows again`)
+    assert.equal(await shown(input), await view.evaluate((el, [source, key]) => el[source][key], [source, key]), `${key} returns to its ${source} reading`)
     assert.deepEqual(await view.evaluate(el => el.holds), [key, key], `${key} is let go`)
     // A key steps on from the value it took.
     await automate(page, view, { [key]: own })
@@ -243,7 +342,8 @@ async function checkEscape(page) {
       await page.mouse.up()
       await settle(page)
       assert.equal(await view.evaluate((el, key) => el.base[key], key), own, `${key} after Escape`)
-      assert.equal(await shown(input), live, `${key} shows the LFO again`)
+      assert.equal(await shown(input), own, `${key} edits the saved value after Escape`)
+      assert.ok((await input.getAttribute('aria-valuetext')).includes(' · Live ' + live), `${key} reports the LFO separately`)
     }
   }
 }

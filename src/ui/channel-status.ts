@@ -1,3 +1,4 @@
+import { isReturn, type TrackId } from '../sim/insert-design'
 import { busAudible, mixKey, type Bus } from '../sim/mixer'
 import type { Settings } from '../sim/settings'
 import { returnGate, returnsOnly } from './return-status'
@@ -22,6 +23,15 @@ export function outputPath(s: Settings, bus: Bus) {
     return { via: '', blocked: 'Return soloed · ' + solo + (sent ? ' off' : ' send off'), path: '' }
   }
   return { via: '', blocked: !a && !b ? 'Dry and sends off' : a && b ? 'Both returns off' : a ? 'Return A off' : 'Return B off', path: '' }
+}
+
+/** An insert sits before the split into dry and wet paths. The master
+ * and the two returns have their own gates and no sends of their own. */
+export function insertBlock(s: Settings, id: TrackId) {
+  if (id === 'Master' || isReturn(id)) return ''
+  if (s[mixKey(id, 'Mute')] >= .5) return 'Strip muted'
+  if (!busAudible(s, id)) return 'Other strip soloed'
+  return outputPath(s, id).blocked
 }
 
 /** A nonempty reason means this source cannot reach the master. */

@@ -5,7 +5,9 @@ import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slid
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import { emit } from './events'
 import { ControlScene } from './control-scene'
+import { GestureAxis } from './gesture-axis'
 import { icon } from './icons'
+import { retireWhenHidden } from './scene-gesture'
 import './route-range'
 import focus from './styles/focus.css'
 import slider from './styles/slider.css'
@@ -51,7 +53,6 @@ export class ParameterRoutes extends LitElement {
   protected get docked() { return false }
   private stopPositioning?: () => void
   private hold = 0
-  private holdPointer: number | undefined
   private held = false
 
   private readonly dismiss = (event: Event) => {
@@ -67,7 +68,7 @@ export class ParameterRoutes extends LitElement {
     }
   }
   private cancelHold(event?: PointerEvent) {
-    if (event && this.holdPointer !== event.pointerId) return
+    if (event && this.scrub?.id !== event.pointerId) return
     clearTimeout(this.hold)
   }
   protected override shouldUpdate(changed: PropertyValues<this>) {
@@ -88,11 +89,15 @@ export class ParameterRoutes extends LitElement {
     // Lit can reuse this slider for another LFO channel or EQ band.
     // Close the previous destination's editor before displaying the new one.
     if (changed.get('param') || (this.hasUpdated && changed.has('scene'))) {
-      this.held = true
-      this.cancelHold()
-      this.releaseDrag()
+      this.retireSocket()
       this.mapping = false
       this.editing = 0
+    } else if (changed.has('mask')) {
+      // Writing an amount also connects the route. A scrub must not
+      // resurrect a cable another editor has just disconnected.
+      const removed = (changed.get('mask') ?? 0) & ~this.mask
+      if (this.scrub && (removed & this.scrub.bit)) this.retireSocket()
+      if (removed & this.editing) this.editing = 0
     }
     if (!this.editing || this.docked) this.stopPositioning?.()
     this.listenOutside(!!this.editing)
@@ -104,8 +109,7 @@ export class ParameterRoutes extends LitElement {
   override disconnectedCallback() {
     this.leaveScene?.()
     this.leaveScene = undefined
-    this.cancelHold()
-    this.releaseDrag()
+    this.retireSocket()
     this.listenOutside(false)
     this.stopPositioning?.()
     this.editing = 0
@@ -154,18 +158,23 @@ export class ParameterRoutes extends LitElement {
     this.renderRoot.querySelector<HTMLButtonElement>(`[data-bit="${this.editing}"]`)?.focus({ preventScroll: true })
     this.editing = 0
   }
-  private scrub?: { id: number; button: HTMLElement; bit: number; x: number; start: number; moved: boolean }
+  private scrub?: {
+    id: number; button: HTMLElement; bit: number; x: number
+    axis: GestureAxis | undefined; moved: boolean; watch: AbortController
+  }
+  private readonly retireSocket = () => {
+    this.held = true
+    if (this.editing === this.scrub?.bit) this.editing = 0
+    this.releaseDrag()
+  }
   private releaseDrag(event?: PointerEvent) {
-    if (event && this.holdPointer !== event.pointerId) return
-    this.holdPointer = undefined
     const drag = this.scrub
+    if (!drag || (event && drag.id !== event.pointerId)) return
     delete this.scrub
+    drag.watch.abort()
     this.cancelHold()
-    if (!drag) return
     if (drag.moved) this.editing = 0
     if (drag.button.hasPointerCapture(drag.id)) drag.button.releasePointerCapture(drag.id)
-    window.removeEventListener('blur', this.interrupt)
-    window.removeEventListener('keydown', this.escapeDrag, true)
   }
   private readonly escapeDrag = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !this.scrub?.moved) return
@@ -175,23 +184,29 @@ export class ParameterRoutes extends LitElement {
   }
   private readonly interrupt = () => {
     const drag = this.scrub
-    this.releaseDrag()
-    if (drag?.moved && this.mask & drag.bit) this.setAmount(drag.bit, drag.start)
+    this.retireSocket()
+    if (!drag?.moved || !drag.axis || !(this.mask & drag.bit)) return
+    const current = this.amounts?.[drag.bit] ?? 1
+    const before = drag.axis.cancel(current)
+    if (before !== current) this.setAmount(drag.bit, before)
   }
   private setAmount(bit: number, amount: number) {
     emit(this, 'route-amount', { key: this.param, bit, amount })
   }
   private move = (e: PointerEvent) => {
     const drag = this.scrub
-    if (!drag || drag.id !== e.pointerId) return
+    if (!drag?.axis || drag.id !== e.pointerId) return
+    if (!(this.mask & drag.bit)) return this.retireSocket()
     const distance = e.clientX - drag.x
     if (!drag.moved) {
       if (Math.abs(distance) < 6) return
       drag.moved = this.held = true
       void this.openAmount(drag.bit)
     }
-    const amount = Math.max(-100, Math.min(100, Math.round(drag.start * 100 + distance))) / 100
-    if (amount !== this.amounts?.[drag.bit]) this.setAmount(drag.bit, amount)
+    const current = this.amounts?.[drag.bit] ?? 1
+    const amount = Math.max(-100, Math.min(100, Math.round(drag.axis.start * 100 + distance))) / 100
+    const next = drag.axis.move(amount, current)
+    if (next !== current) this.setAmount(drag.bit, next)
   }
 
   protected routeButton(label: string, bit: number, channel?: Channel) {
@@ -215,17 +230,24 @@ export class ParameterRoutes extends LitElement {
       ?data-idle=${!!this.rests}
       aria-description=${help}
       @pointerdown=${(e: PointerEvent) => {
-        if (e.button !== 0 || !e.isPrimary || idle) return
+        if (e.button !== 0 || !e.isPrimary || idle || (this.scrub && this.scrub.id !== e.pointerId)) return
         this.held = false
         if (!channel) return
         this.releaseDrag()
-        this.holdPointer = e.pointerId
+        const button = e.currentTarget as HTMLElement
+        const watch = new AbortController()
+        const { signal } = watch
+        const axis = active ? new GestureAxis(this.amounts?.[bit] ?? 1) : undefined
+        this.scrub = { id: e.pointerId, button, bit, x: e.clientX, axis, moved: false, watch }
+        retireWhenHidden(button, signal, this.retireSocket)
+        window.addEventListener('blur', this.interrupt, { signal })
+        window.addEventListener('pointerup', up => this.releaseDrag(up), { capture: true, signal })
+        window.addEventListener('pointercancel', cancel => {
+          if (cancel.pointerId === e.pointerId) this.interrupt()
+        }, { capture: true, signal })
         if (active) {
-          const button = e.currentTarget as HTMLElement
           button.setPointerCapture(e.pointerId)
-          this.scrub = { id: e.pointerId, button, bit, x: e.clientX, start: this.amounts?.[bit] ?? 1, moved: false }
-          window.addEventListener('blur', this.interrupt)
-          window.addEventListener('keydown', this.escapeDrag, true)
+          window.addEventListener('keydown', this.escapeDrag, { capture: true, signal })
         }
         this.hold = window.setTimeout(() => {
           this.held = true
@@ -233,9 +255,7 @@ export class ParameterRoutes extends LitElement {
         }, 440)
       }}
       @pointermove=${this.move}
-      @pointerup=${this.releaseDrag}
       @pointerleave=${this.cancelHold}
-      @pointercancel=${(e: PointerEvent) => { if (e.pointerId === this.holdPointer) this.interrupt() }}
       @lostpointercapture=${this.releaseDrag}
       @contextmenu=${(e: Event) => {
         e.preventDefault()

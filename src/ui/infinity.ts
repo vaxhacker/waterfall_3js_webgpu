@@ -104,7 +104,7 @@ class InfinityLooper extends InstrumentPanel {
           @pointerdown=${(e: PointerEvent) => drag.press(e, value, value)}
           @keydown=${(e: KeyboardEvent) => drag.key(e, value)}
           @pointermove=${(e: PointerEvent) => drag.turn(e)}
-          @lostpointercapture=${drag.end} @blur=${drag.end}
+          @lostpointercapture=${drag.end}
           @dblclick=${()=>this.tune({[key]:0})}
           @input=${(e:Event)=>{
             const next = (e.target as HTMLInputElement).valueAsNumber

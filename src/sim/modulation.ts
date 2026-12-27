@@ -1,5 +1,7 @@
 import { playOctopus } from './octopus'
 import { modulationClocks as internal } from './setting-options'
+import { controlOwner } from './control-owner'
+export { sameControls, carryFeedback } from './control-owner'
 import { grainSource, type GrainScore } from './grain-score'
 import { drumVelocityKeys } from './break-score'
 import { bindWorks } from './headworks'
@@ -107,7 +109,7 @@ export function selectLane(current: Settings['chainLanes'], key: Parameter, lane
 export interface ChainDetector {
   readonly value: number
   lane?(id: ChainLane): number
-  readTick?(): number | undefined
+  readTick?(surface?: Settings): number | undefined
   /** Settings under someone's hand. LFOs and sound wait. */
   held?(surface?: Settings): ReadonlyMap<Parameter, Held> | undefined
 }
@@ -367,19 +369,6 @@ function feedsBack(base: Settings, key: string) {
 const samples = 120
 const checkpointSeconds = 30
 const cache = new WeakMap<Settings, LfoClock>()
-// A morph emits a new settings object per frame. Its discrete controls (and
-// feedback network) still belong to one endpoint. Keep the two clocks separate,
-// including when both sides were loaded from the same preset.
-const owners = new WeakMap<Settings, Settings>()
-/** Editor samples, temporary rock views and blended frames keep the
- * routing and control ownership of the endpoint that produced them. */
-export function sameControls(a: Settings, b: Settings) {
-  return a === b || (owners.get(a) ?? a) === (owners.get(b) ?? b)
-}
-export function carryFeedback(surface: Settings, frame: Settings) {
-  if (Object.keys(surface.routes).length) owners.set(frame, owners.get(surface) ?? surface)
-  return frame
-}
 // A morph also moves the speeds of the oscillators. The new speed times the
 // whole time of the scene is another place in the wave, and in an old scene
 // whole rounds away. So a scene that changes on its way keeps, for each of
@@ -394,7 +383,7 @@ const runs = new WeakMap<Settings, Run>()
 const shifted = (clock: LfoClock, ahead: number[]) =>
   ahead.some(Boolean) ? { ...clock, cycles: clock.cycles.map((cycles, i) => cycles + ahead[i]!) } : clock
 function running(base: Settings, clock: LfoClock, t: number): LfoClock {
-  const owner = owners.get(base) ?? base, before = runs.get(owner)
+  const owner = controlOwner(base), before = runs.get(owner)
   let run = before
   // The water runs on the control grid, whose last tick lies just behind the picture.
   if (!before || before.clock !== clock || before.time > t + 1 / samples + 1e-10)
@@ -412,7 +401,7 @@ const aheadOf = ({ ahead, speeds: before, clock }: Run, speeds: number[], t: num
 /** The picture of a mix blends the speeds of both scenes. The sound of each
  * goes on at its own, from the phase in which the mix found it. */
 export function ownPace(base: Settings, clock: LfoClock, t: number): LfoClock {
-  const run = runs.get(owners.get(base) ?? base)
+  const run = runs.get(controlOwner(base))
   if (run?.clock !== clock) return clock
   if (!run.sound || Math.abs(t - run.sound.time) > .5)
     run.sound = { time: t, ahead: aheadOf(run, channels.map((id) => frequency(base, id)), t) }
@@ -437,7 +426,7 @@ function sample(
   }
   // Every follower in one sample hears the same transport position.
   const timed = clockOnly ? plan.timedClock : plan.timed
-  const current = timed && transportOffset === undefined && typeof input !== 'number' ? input.readTick?.() : undefined
+  const current = timed && transportOffset === undefined && typeof input !== 'number' ? input.readTick?.(base) : undefined
   const step = typeof transportOffset === 'number' ? transportOffset + t * base.audioTempo / 15
     : Number.isFinite(current) ? current : undefined
   const run = (group: ReturnType<typeof masters>, signals: number[], time: number, tick: number | undefined, scene = base) => {
@@ -460,7 +449,7 @@ function sample(
   const origin = t + 1e-10 < base.lfoClock.time ? initialClock : base.lfoClock
   let clock = origin
   if (feedback.length || clocks.keys.length) {
-    const owner = owners.get(base) ?? base
+    const owner = controlOwner(base)
     const prior = cache.get(owner)
     if (prior && prior.time <= t + 1e-10 && prior.time >= origin.time) clock = prior
     const tick = Math.floor((t - origin.time) * samples + 1e-8)
@@ -547,9 +536,9 @@ export function snapshotLfo(base: Settings, t: number) {
   }
   // External input and time spent between A/B endpoints cannot be
   // reconstructed from a static scene, even during the first bar.
-  if (!cache.has(owners.get(base) ?? base) && t - base.lfoClock.time < checkpointSeconds) return base
+  if (!cache.has(controlOwner(base)) && t - base.lfoClock.time < checkpointSeconds) return base
   sample(base, t, routesFor(base, keys), 0, draftFrame(base), running, true)
-  return { ...base, lfoClock: cache.get(owners.get(base) ?? base)! }
+  return { ...base, lfoClock: cache.get(controlOwner(base))! }
 }
 // Anchor phase at the edit so changing speed never multiplies the new rate by
 // the entire scene age. Envelope triggers share the same pause-aware clock.
@@ -572,7 +561,7 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
   next.macroMap = routedMacros(next)
   next.lfoClock = { ...clock, triggers }
   // In a mix the sound of the scene is in another phase, and stays in it.
-  const { sound, ahead } = runs.get(owners.get(base) ?? base) ?? {}
+  const { sound, ahead } = runs.get(controlOwner(base)) ?? {}
   if (sound) runs.set(next, { frame: next, clock: next.lfoClock, time: t, speeds: channels.map((id) => frequency(next, id)), ahead: [0, 0, 0, 0],
     sound: { ...sound, ahead: sound.ahead.map((cycles, i) => cycles - ahead![i]!) } })
   return next
@@ -633,7 +622,7 @@ export function advanceLive(
   // The rendered preview samples the live audio clock at the end of the
   // frame. Reconstruct the earlier score positions, including interval
   // zero. Read once even when the sound clock is currently unavailable.
-  const now = detector?.readTick && keys.some(key => listensTo(base, key)) ? detector.readTick() : undefined
+  const now = detector?.readTick && keys.some(key => listensTo(base, key)) ? detector.readTick(base) : undefined
   const offset = now !== undefined && Number.isFinite(now) ? now - end * base.audioTempo / 15 : null
   const start = sim.signalTime
   while (end - sim.signalTime > 1e-12) {

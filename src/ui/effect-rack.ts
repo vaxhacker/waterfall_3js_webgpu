@@ -5,7 +5,8 @@ import { availableEffects, type RackEffect } from '../sim/effect-chains'
 import { deckFields, deviceKeys, eqFields, glueFields, isReturn, reverbFields, trackName, type TrackId } from '../sim/insert-design'
 import { converterKeys } from '../sim/converter-design'
 import { holeFields } from '../sim/blkhole-design'
-import { busAudible, mixKey, type MeterReader } from '../sim/mixer'
+import type { MeterReader } from '../sim/mixer'
+import { insertBlock } from './channel-status'
 import { sourceIcon } from './app-activity'
 import './mix-strip'
 import { returnStatus } from './return-status'
@@ -26,6 +27,8 @@ const fields = { EQ: eqFields, Tape: deckFields, Glue: glueFields, Reverb: rever
 
 interface RackHost extends SettingsPanel {
   base?: Settings
+  scene?: object
+  owner?: object
 }
 
 /** Shared, keyed device templates preserve live scopes, focus and folding
@@ -35,6 +38,10 @@ export class EffectRack {
   private pending: RackEffect | undefined
   private readonly collapsedStrips = new Set<TrackId>()
   constructor(private readonly host: RackHost) {}
+
+  // An independently selected mixer bank can differ from the scene
+  // supplying a standalone app, even when their EQ numbers match.
+  private get visit() { return this.host.scene ?? this.host.editVisit ?? this.host.owner }
 
   private order(track: TrackId) {
     return rackOrder(this.host.base ?? this.host.settings, track)
@@ -122,16 +129,13 @@ export class EffectRack {
     const source = device === 'Converter' ? base : s
     const path = device === 'Tape' || device === 'Reverb' || device === 'BLKH0LE'
     return guard([
-      track, device, enabled, rate, paused, pins, folded,
+      track, device, enabled, rate, paused, pins, folded, this.visit,
       source.routes, source.routeAmounts, source.routeRanges, source.chainLanes,
       source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
       device === 'Glue' && s.senseFalls,
       device === 'Reverb' && s.audioTempo,
-      (device === 'BLKH0LE' || device === 'Reverb') && !!s.audioLevel,
-      path && track !== 'Master' && (isReturn(track) ? returnStatus(s, track) : busAudible(s, track)),
-      device === 'BLKH0LE' && track !== 'Master' && !isReturn(track) && s[mixKey(track, 'Mute')] >= .5,
-      device === 'BLKH0LE' && track !== 'Master' && !isReturn(track) &&
-        Math.max(s[mixKey(track, 'Dry')], s[mixKey(track, 'TapeA')], s[mixKey(track, 'TapeB')]) <= -60,
+      path && !!s.audioLevel,
+      path && (isReturn(track) ? returnStatus(s, track) : insertBlock(s, track)),
       ...dials.map(key => s[key]), ...dials.map(key => base[key]),
     ], render)
   }
@@ -141,12 +145,12 @@ export class EffectRack {
     const { settings: s, base } = this.host
     switch (device) {
       case 'EQ':
-        return html`<eq-studio bus="audio" floating .settings=${s} .track=${track}
+        return html`<eq-studio bus="audio" floating .settings=${s} .authored=${base} .scene=${this.visit} .track=${track}
         .pins=${pins} .sampleRate=${sampleRate} .running=${running}></eq-studio>`
       case 'Glue':
-        return html`<master-compressor .track=${track} .settings=${s} .running=${running} .pins=${pins}></master-compressor>`
+        return html`<master-compressor .track=${track} .base=${base} .settings=${s} .running=${running} .pins=${pins}></master-compressor>`
       case 'Tape':
-        return html`<tape-studio .settings=${s} .track=${track} .pins=${pins} .running=${running}></tape-studio>`
+        return html`<tape-studio .base=${base} .settings=${s} .track=${track} .pins=${pins} .running=${running}></tape-studio>`
       case 'BLKH0LE':
         return html`<blkhole-device .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></blkhole-device>`

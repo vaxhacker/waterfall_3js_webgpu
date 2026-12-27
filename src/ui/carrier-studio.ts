@@ -37,7 +37,7 @@ export class CarrierStudio extends InstrumentPanel {
 
   override connectedCallback() {
     super.connectedCallback()
-    emit(this, 'get-audio', (audio: { meterLevels: MeterReader }) => {
+    if (!this.instrumentAudio) emit(this, 'get-audio', (audio: { meterLevels: MeterReader }) => {
       this.reader = audio.meterLevels
       this.requestUpdate()
     })
@@ -158,7 +158,7 @@ export class CarrierStudio extends InstrumentPanel {
         <preset-picker .scene=${this.scene} instant compact subject="Carrier" level="audioCarrier" .recipes=${carrierRecipes} .settings=${this.own}></preset-picker>
       </header>
       <div class="console">
-        <carrier-scope .scene=${this.scene} .base=${this.own} .root=${this.own.audioRoot} .pair=${this.heard()} .status=${this.status} .reader=${this.reader}></carrier-scope>
+        <carrier-scope .scene=${this.scene} .base=${this.own} .root=${this.own.audioRoot} .pair=${this.heard()} .status=${this.status} .reader=${this.instrumentAudio?.meterLevels ?? this.reader}></carrier-scope>
         <div class="bank tuning">
           ${inlay}
           <h4>Tuning</h4>
