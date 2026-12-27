@@ -631,6 +631,17 @@ h3 .stars {
   line-height: 1.4;
   font-size: 13px;
 }
+.summary.contents { grid-row: 1 / 4; gap: 12px; }
+.contents ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  width: 100%;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+}
+.contents li { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.contents svg { flex: none; color: var(--desk-text, var(--aqua)); }
 .summary strong { font-size: 16px; }
 .summary button { min-height: 29px; }
 .browser:has(.preview) .preview { grid-row: 2; }
