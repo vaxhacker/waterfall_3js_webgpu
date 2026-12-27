@@ -38,7 +38,7 @@ export class MaterialMonitor extends LitElement {
     if (!canvas) return
     const image = this.current?.reading?.image
     if (!image) {
-      if (!this.current?.reading) canvas.hidden = true
+      canvas.hidden = true
       return
     }
     const context = canvas.getContext('2d', { alpha: false })

@@ -147,7 +147,7 @@ export class ChromaFlow extends SettingsPanel {
       </header>
       <div class="body">
         <div class="work">
-          <dye-print .settings=${this.settings} .live=${s} .dye=${this.dye}
+          <dye-print .scene=${this.editVisit} .settings=${this.settings} .live=${s} .dye=${this.dye}
             .running=${this.running} .traceRevision=${this.traceRevision}></dye-print>
           <div class="deck">
             ${this.control('dyeFeed')}

@@ -3,6 +3,7 @@
  * older links and files get for them.
  */
 import { emptyFolders } from './control-folders'
+import { emptyOctopus } from './octopus-design'
 import { colorNames } from './color-design'
 import { videoDefaults } from './video-rack'
 import { analog } from './analog-design'
@@ -12,6 +13,7 @@ import { floorDials } from './hard-floor'
 import { insertDefaults, insertOwners, isSpaceInsert, type Processor } from './insert-design'
 import { mixerDefaults } from './mixer'
 import { sceneryDefaults } from './scenery'
+import { beatDevil } from './beat-devil-design'
 import { mood } from './mood-design'
 import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
@@ -46,6 +48,7 @@ const effects = Object.fromEntries(Object.entries(insertDefaults)
  * tours leave one out only when it is off, whatever their scene uses today. */
 export const laterDefaults = {
   explorerFolders: emptyFolders,
+  octopus: emptyOctopus,
   bankLightmap: 0,
   ...groupDefaults,
   ...wf2080.defaults,
@@ -75,4 +78,5 @@ export const laterDefaults = {
   sunColumns: 0,
   ...videoDefaults,
   px24: null,
+  ...beatDevil.defaults,
 }

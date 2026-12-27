@@ -16,6 +16,7 @@ export const rhythmApps = [
     group: 'Modulation',
     heading: 'Rhythm',
     element: 'lfo-rack',
+    revealFocus: true,
     keys: [
       'tempo',
       ...channels.flatMap((id) =>
@@ -30,6 +31,25 @@ export const rhythmApps = [
     tags: ['modulation', 'motion', 'rhythm'],
     use: 'Shape four oscillators and their envelopes to move assigned controls over time.',
     lore: 'Four clocks on the same wall. None of them agree.',
+  }),
+  defineApp({
+    id: 'octopus',
+    title: 'Octopus',
+    group: 'Modulation',
+    heading: 'Rhythm',
+    element: 'octopus-studio',
+    keys: ['octopusInput', 'octopus'],
+    needs: ['live', 'scene'],
+    active: (s) => {
+      const count = s.octopus.targets.length
+      if (!count) return ''
+      return count === 1 ? '1 destination' : count + ' destinations'
+    },
+    words: 'meta device macro controller parameter router link fan out automation one to many eight arms hydra',
+    glyph: 'M6 12V8a6 6 0 0 1 12 0v4m-9-3h.5m5 0h.5M6 12c-1 3-4 2-4 0m6 1c-2 7-6 6-6 5m8-4c0 4-1 7-4 7M11 14l-1 8m3-8 1 8M14 14c0 4 1 7 4 7m-2-8c2 7 6 6 6 5m-4-6c1 3 4 2 4 0',
+    tags: ['modulation', 'routing', 'macro'],
+    use: 'Drive eight controls from one dial or scene parameter. Set each arm’s range and direction.',
+    lore: 'The two-spot octopus requested a ninth knob. It wanted to turn the lights down.',
   }),
   defineApp({
     id: 'sensor',

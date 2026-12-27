@@ -108,6 +108,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   explorerFolders: 'Organize shortcuts saved with this scene. Personal folders stay on this device.',
   effectChains: 'Choose the effects in each signal chain and drag their headers to change the processing order.',
   macroLibrary: 'Save named macro positions for this scene. Picking a preset moves the faders while keeping their assignments.',
+  octopus: 'Connect one input to up to eight settings. Reverse an arm or give it a separate range.',
   macroMap: 'Rename a master slider, choose its targets and shape each range.',
   macroLook: 'Choose the wallpaper, controls and labels of the Macros panel for this scene.',
   ...lamps,

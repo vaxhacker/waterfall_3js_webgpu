@@ -2,7 +2,8 @@ import { html, LitElement, nothing, svg } from 'lit'
 import { gluePresets, lookaheads } from '../sim/glue-design'
 import { detectorLanes, firstSceneLane, isPictureLane, sensorLabel } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'
-import type { FallsAudio } from '../sim/sound'
+import type { Settings } from '../sim/settings'
+import { RackConnection } from './rack-audio'
 import { SettingsPanel, emit } from './fields'
 import { foundation } from './foundation'
 import {deviceKeys, localPatch, trackName, type TrackId} from '../sim/insert-design'
@@ -30,17 +31,20 @@ const marks = [0, 1, 2, 4, 8, 12, 20, 36].map((db) => {
 // A compressed scale keeps the first two decibels legible alongside the
 // large reductions of a ducking test. Update only this small meter.
 class GlueGauge extends LitElement {
-  static override properties = { audio: { attribute: false }, track:{}, enabled: { type: Boolean } }
-  declare audio?: FallsAudio
+  static override properties = { running: { type: Boolean }, track: {}, enabled: { type: Boolean } }
+  declare running: boolean
+  // A carried visit can change physical decks without any dial changing.
+  private readonly port = new RackConnection(this)
   declare enabled: boolean
   declare track: TrackId
   static override styles = [...foundation, meterStyles]
   constructor(){
     super()
-    new VisibleMeter(this,50,()=>this.enabled && !!this.audio)
+    new VisibleMeter(this, 50, () => this.enabled && this.running)
   }
   protected override render() {
-    const meter = !this.enabled? undefined : this.track === 'Master' ? this.audio?.glue : this.audio?.insert(this.track)?.glue
+    const audio = this.enabled && this.running ? this.port.current : undefined
+    const meter = this.track === 'Master' ? audio?.glue : audio?.insert(this.track)?.glue
     const gr = meter?.reduction ?? 0
     const db = gr.toFixed(1)
     const input = meter?.input ? Math.round(20 * Math.log10(meter.input)) : '−∞'
@@ -72,11 +76,12 @@ const programs=(track:TrackId)=>gluePresets.map(({patch,...info})=>({...info,pat
 /** Master, instruments and returns use the same knobs. The detector only
  * supplies an envelope, never the raw input track. */
 export class MasterCompressor extends SettingsPanel {
-  static override properties={track:{},running:{type:Boolean}}
+  static override properties={track:{},running:{type:Boolean},base:{attribute:false}}
   static override styles=[...super.styles,styles]
+  declare base?: Settings
+  protected override get writtenDials() { return this.base ?? super.writtenDials }
   declare track:TrackId
   declare running?:boolean
-  private audio?:FallsAudio
   private chain?:Sidechain
   private presets=programs('Master')
   private refresh=()=>this.requestUpdate()
@@ -90,17 +95,12 @@ export class MasterCompressor extends SettingsPanel {
   }
   override connectedCallback(){
     super.connectedCallback()
-    emit(this,'get-audio',(a:FallsAudio)=>{this.audio=a})
     emit(this,'get-chain',(c:Sidechain)=>{this.chain=c})
     this.chain?.addEventListener('status',this.refresh)
   }
   override disconnectedCallback(){
     this.chain?.removeEventListener('status',this.refresh)
     super.disconnectedCallback()
-  }
-  private power(enabled:boolean){
-    const {audioGlueMix:mix,audioGlueBypass:bypass}=deviceKeys(this.track)
-    this.tune({[bypass]:enabled?0:1,...(enabled&&!this.settings[mix]?{[mix]:100}:{})})
   }
   private describe(key:number){
     const mode=this.chain?.mode
@@ -116,17 +116,17 @@ export class MasterCompressor extends SettingsPanel {
     const s=this.settings, k=deviceKeys(this.track)
     const active=s[k.audioGlueMix]>0 && s[k.audioGlueBypass]<0.5
     const source=detectorLanes[Math.round(s[k.audioGlueSource])]??-1
+    const savedSource=detectorLanes[Math.round(this.writtenDials[k.audioGlueSource])]??-1
     const field = isPictureLane(source) ? { picture: source }
       : source >= firstSceneLane ? 'sceneGain' : source >= 0 && this.chain?.mode === 'Water' ? 'senseFalls' : null
     const app = field ? 'Sens0R' : 'Input'
     return html`
-      <device-strip label="Glue" .field=${k.audioGlueBypass} .enabled=${active} .subject=${trackName(this.track)+' Glue'}
+      <device-strip label="Glue" .field=${k.audioGlueBypass} .mix=${k.audioGlueMix} .subject=${trackName(this.track)+' Glue'}
         hint="Compress this strip. Off keeps the settings and passes the original through. Turning on at zero mix restores 100%."
-        .settings=${s} .recipes=${this.presets}
-        @power-change=${(e:CustomEvent<boolean>)=>this.power(e.detail)}>
+        .settings=${this.writtenDials} .recipes=${this.presets}>
         <div slot="modulation">${this.routing(k.audioGlueBypass,'Glue bypass')}</div>
         <div class="sidechain">
-          <chain-lane .field=${k.audioGlueSource} .lane=${source}
+          <chain-lane .field=${k.audioGlueSource} detector .lane=${savedSource}
             @lane-change=${(e:CustomEvent<number>)=>{
               const step=detectorLanes.indexOf(e.detail)
               if(step>=0)this.tune({[k.audioGlueSource]:step})
@@ -143,7 +143,7 @@ export class MasterCompressor extends SettingsPanel {
             ${this.dial(k.audioGlueRange,'Limit')}
           </div>
           <div class="meter">
-            <glue-gauge .track=${this.track} .audio=${this.running===false?undefined:this.audio} .enabled=${active}></glue-gauge>
+            <glue-gauge .track=${this.track} .running=${this.running !== false} .enabled=${active}></glue-gauge>
             <div class="legend">${this.describe(source)}
               <button class="open-input" aria-description="Open ${app} without changing the Glue key."
                 @click=${() => emit(this, 'open-input', field)}>Open ${app} ↗</button>

@@ -1,9 +1,10 @@
-import { html, nothing, type PropertyValues, type SVGTemplateResult } from 'lit'
+import { html, nothing, type SVGTemplateResult } from 'lit'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { settingScale } from '../sim/value-scale'
 import { advice } from './advice'
 import { choices, isChoice, isSwitch } from './catalog'
 import './choice-list'
+import type { ConsoleControl } from './console-control'
 import { glyph } from './console-glyphs'
 import './drag-value'
 import { emit } from './events'
@@ -48,7 +49,7 @@ export function reading(key: Parameter, value: number) {
  * nothing. Edits arrive as `tune`. */
 export class SettingBank extends SettingsPanel {
   static override properties = {
-    ...super.properties, live: { attribute: false }, banks: { attribute: false }, bank: { type: Number }, chosen: {}, used: {},
+    ...super.properties, scene: { attribute: false }, live: { attribute: false }, banks: { attribute: false }, bank: { type: Number }, chosen: {}, used: {},
     size: { type: Number }, subject: {}, wide: { type: Boolean, reflect: true },
   }
   static override styles = [part, styles]
@@ -64,7 +65,7 @@ export class SettingBank extends SettingsPanel {
   /** What the settings belong to, for their full names. */
   declare subject: string
   declare wide?: boolean
-  private saved: Partial<Settings> | undefined
+  declare scene?: object | undefined
 
   constructor() {
     super()
@@ -84,12 +85,6 @@ export class SettingBank extends SettingsPanel {
   private use(key: Field | undefined) {
     if (key !== this.used) emit(this, 'use-setting', key)
   }
-  private set(key: Parameter, value: number) {
-    const now = this.settings[key]
-    if (value === now) return
-    if (this.saved) this.saved[key] ??= now
-    this.tune({ [key]: value })
-  }
   private apply(recipe: Recipe) {
     const { base, preserve } = this.current
     const patch = recipe.resolve ? recipe.resolve(this.settings) : { ...base, ...recipe.patch }
@@ -99,24 +94,24 @@ export class SettingBank extends SettingsPanel {
   }
   /** The dial and its number report through this element alone. */
   private hear(key: Parameter) {
-    const own = <T>(act: (detail: T) => void) => (e: CustomEvent<T>) => {
+    const own = <T>(act: (part: ConsoleControl, detail: T) => void) => (e: CustomEvent<T>) => {
       e.stopPropagation()
-      act(e.detail)
+      const part = e.currentTarget as ConsoleControl
+      if (part.isConnected && part.scene === this.scene && part.binding === key && this.entry?.key === key) act(part, e.detail)
     }
     return {
-      input: own<number>(value => this.set(key, value)),
+      input: own<number>((part, value) => {
+        const edit = { [key]: value }
+        if (value !== this.settings[key] && part.record(this.settings, edit)) this.tune(edit)
+      }),
       use: own(() => this.use(key)),
       done: own(() => this.use(undefined)),
-      start: own(() => { this.saved = {} }),
-      end: own(() => { this.saved = undefined }),
-      cancel: own(() => {
-        if (this.saved && Object.keys(this.saved).length) this.tune(this.saved)
-        this.saved = undefined
+      quiet: (e: Event) => e.stopPropagation(),
+      cancel: own(part => {
+        const patch = part.rollback(this.settings)
+        if (Object.keys(patch).length) this.tune(patch)
       }),
     }
-  }
-  protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('chosen') || changed.has('bank')) this.saved = undefined
   }
 
   private number(key: Parameter, { label, face }: Entry) {
@@ -124,12 +119,12 @@ export class SettingBank extends SettingsPanel {
     const name = `${this.subject} ${label.toLowerCase()}`.trim(), text = reading(key, value)
     const live = this.live?.[key] ?? value
     return html`<div class="gauge" data-setting=${key}>
-        <drag-value .label=${name} .value=${value} .text=${text} .unit=${/^[°×%]$/.test(unit) || !unit ? unit : ' ' + unit} .scale=${scale}
+        <drag-value .scene=${this.scene} .binding=${key} .label=${name} .value=${value} .text=${text} .unit=${/^[°×%]$/.test(unit) || !unit ? unit : ' ' + unit} .scale=${scale}
           .active=${this.used === key} .whole=${controls[key][3] === 1} .help=${advice[key]}
-          @value-input=${on.input} @value-use=${on.use} @value-done=${on.done} @drag-start=${on.start} @drag-end=${on.end} @drag-cancel=${on.cancel}></drag-value>
-        <round-meter .label=${name} .value=${value} .text=${text} .scale=${scale} .face=${face?.(value, scale.to(value))}
+          @value-input=${on.input} @value-use=${on.use} @value-done=${on.done} @drag-start=${on.quiet} @drag-end=${on.quiet} @drag-cancel=${on.cancel}></drag-value>
+        <round-meter .scene=${this.scene} .binding=${key} .label=${name} .value=${value} .text=${text} .scale=${scale} .face=${face?.(value, scale.to(value))}
           .active=${this.used === key} .help=${advice[key]}
-          @value-input=${on.input} @value-use=${on.use} @value-done=${on.done} @drag-start=${on.start} @drag-end=${on.end} @drag-cancel=${on.cancel}></round-meter>
+          @value-input=${on.input} @value-use=${on.use} @value-done=${on.done} @drag-start=${on.quiet} @drag-end=${on.quiet} @drag-cancel=${on.cancel}></round-meter>
         ${Math.abs(live - value) > 1e-9 ? html`<output class="live" aria-live="off">→ ${reading(key, live)}</output>` : nothing}
       </div>`
   }

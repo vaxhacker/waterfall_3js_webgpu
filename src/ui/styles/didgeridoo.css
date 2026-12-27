@@ -75,7 +75,7 @@ header {
   margin-inline-end: 6px;
   background: #8a7f77;
 }
-.status[data-on]::before {
+.status[data-ready]::before {
   background: var(--aqua);
   box-shadow: 0 0 9px var(--aqua);
 }
@@ -237,6 +237,7 @@ h3::after {
 }
 @container (width < 360px) { .drag { display: none; } }
 @container (width < 328px) {
+  .pitch { gap: 8px; }
   .frequency { display: grid; }
   .pitch strong { font-size: 26px; }
   .scales { font-size: 11px; padding-inline: 8px; }

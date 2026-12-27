@@ -39,6 +39,7 @@ export function openBodies<T extends TreeNode>(nodes: readonly T[], expanded: Re
 export interface TreeAnchor {
   readonly id: string
   readonly top: number
+  readonly parents: readonly string[]
 }
 
 interface Row {
@@ -146,14 +147,25 @@ export class TreeView extends LitElement {
     for (const row of this.renderRoot.querySelectorAll('.row')) {
       const box = row.getBoundingClientRect()
       const id = row.closest<HTMLElement>('[role=treeitem]')?.dataset.id
-      if (id !== undefined && box.top + box.height / 2 > top) return { id, top: box.top - top }
+      if (id !== undefined && box.top + box.height / 2 > top) {
+        const parents = treeTrail(this.nodes, id).slice(0, -1).reverse().map(node => node.id)
+        return { id, top: box.top - top, parents }
+      }
     }
     return
   }
   /** Scroll a row back to where it was. */
-  async restore(area: Element, { id, top }: TreeAnchor) {
-    const at = this.rows().findIndex(({ node }) => node.id === id)
+  async restore(area: Element, { id, top, parents }: TreeAnchor) {
+    // An inline control can move to a separate pane as a phone turns.
+    // Keep its closest visible folder at the same height in the tree.
+    const rows = this.rows()
+    let at = rows.findIndex(({ node }) => node.id === id)
+    for (const parent of parents) {
+      if (at >= 0) break
+      at = rows.findIndex(({ node }) => node.id === parent)
+    }
     if (at < 0) return
+    id = rows[at]!.node.id
     this.growing.reach(at)
     await this.updateComplete
     // Bodies above the row draw themselves after it.

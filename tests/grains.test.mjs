@@ -424,14 +424,25 @@ test('asymmetric windows trim to the selected history and the tuned filter passe
   assert.ok(energy(660) > 20 * energy(330))
 })
 
-test('a forward grain trimmed to an exact fractional pitch stays inside a new freeze', () => {
+test('fractional pitch stays inside a fresh 100 ms freeze in both directions and on later notes', () => {
   // 2,240 steps barely exceed the 4,799 frames between the two endpoints.
-  const rate = 48000, speed = 4799 / 2240
-  const note = { frame: 8192, length: 4800, speed, position: 0.5, hz: 440 * speed }
-  const wave = i => Math.sin(2 * Math.PI * 440 * i / rate)
-  const { left, right } = render(rate, 0.3, [note], wave, () => true, 100)
-  assert.ok(left.every(Number.isFinite) && right.every(Number.isFinite))
-  assert.ok(peak(left) > 0.5 && peak(right) > 0.5)
+  const rate = 48000, exact = 4799 / 2240, pitch = 12 * Math.log2(exact)
+  const speeds = new Set([exact, ...[-1e-7, 0, 1e-7].map(delta => 2 ** ((pitch + delta) / 12))])
+  const wave = i => i < 4800 ? Math.sin(2 * Math.PI * 440 * i / rate) : 0
+  for (const speed of speeds) for (const sign of [-1, 1]) for (const position of [0, .5, 1]) {
+    const notes = [
+      { frame: 8192, length: 4800, speed: sign * speed, position, hz: 440 * speed },
+      { frame: 14336, length: 4800, speed: -sign * speed, position: 1 - position, hz: 440 * speed },
+      { frame: 20480, length: 4800, speed: 1, position, hz: 440 },
+    ]
+    const { left, right } = render(rate, .56, notes, wave, () => true, 100)
+    const label = 'speed ' + sign * speed + ' at ' + position
+    for (const ear of [left, right]) {
+      assert.ok(ear.every(Number.isFinite), label)
+      for (const { frame } of notes) assert.ok(peak(ear.subarray(frame, frame + 4800)) > .5, label + ' at ' + frame)
+    }
+    assert.ok(left.every((sample, i) => Math.abs(sample + right[i]) < 1e-5), label)
+  }
 })
 
 test('a reversed grain that ends on the first sample of the ring never reads past its end', () => {

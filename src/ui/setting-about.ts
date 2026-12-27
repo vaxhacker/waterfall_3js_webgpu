@@ -60,7 +60,8 @@ export class SettingAbout extends SettingsPanel {
     const { field, settings, label } = this
     if (isText(field) || isChoice(field) || isSwitch(field)) return this.control(field)
     const key = field as Parameter
-    return html`<flow-slider .param=${key} .label=${label} .value=${settings[key]} .sources=${settings}
+    return html`<flow-slider .param=${key} .label=${label} .value=${this.base[key]} .sources=${settings}
+      .live=${settings[key] !== this.base[key] ? settings[key] : undefined}
       .mask=${settings.routes[key] ?? 0} .amounts=${settings.routeAmounts?.[key]}
       .ranges=${settings.routeRanges?.[key]}></flow-slider>`
   }
@@ -70,6 +71,7 @@ export class SettingAbout extends SettingsPanel {
   }
   private edit(mover: Mover) {
     if (mover.kind === 'px24') emit(this, 'open-instrument', 'px24')
+    else if (mover.kind === 'octopus') jumpTo(this, this.field, 'octopus')
     else if (mover.kind === 'macro') jumpTo(this, mover.key)
     else void this.renderRoot.querySelector<FlowSlider>('flow-slider')?.openAmount(mover.bit)
   }
@@ -77,13 +79,13 @@ export class SettingAbout extends SettingsPanel {
     const { kind, name, detail } = mover
     const color = kind === 'lfo' ? lfoColors[mover.channel] : kind === 'sidechain' ? '#fa91bc' : 'var(--aqua)'
     return html`<li><button type="button" class="mover" data-kind=${kind} style=${`--signal:${color}`}
-      aria-description=${kind === 'px24' ? 'Open the step sequencer.' : kind === 'macro' ? 'Open this macro.' : 'Edit its amount and range.'}
-      @click=${() => this.edit(mover)}><b>${name}</b><small>${detail}</small>${icon(kind === 'macro' || kind === 'px24' ? 'open' : 'math', 14)}</button></li>`
+      aria-description=${kind === 'px24' ? 'Open the step sequencer.' : kind === 'octopus' ? 'Edit this arm in Octopus.' : kind === 'macro' ? 'Open this macro.' : 'Edit its amount and range.'}
+      @click=${() => this.edit(mover)}><b>${name}</b><small>${detail}</small>${icon(kind === 'macro' || kind === 'px24' || kind === 'octopus' ? 'open' : 'math', 14)}</button></li>`
   }
-  private choices(title: string, fields: readonly Field[]) {
+  private choices(title: string, fields: readonly Field[], limit = nearby) {
     if (!fields.length) return nothing
-    const more = fields.length - nearby
-    return html`<h4>${title}</h4><div class="near">${fields.slice(0, nearby).map((key) => html`<button type="button"
+    const more = fields.length - limit
+    return html`<h4>${title}</h4><div class="near">${fields.slice(0, limit).map((key) => html`<button type="button"
         aria-label=${settingLabel(key)} @click=${() => emit(this, 'choose-setting', key)}>${shortLabel(key)}</button>`)}
       ${more > 0 ? html`<small>and ${more} more</small>` : nothing}</div>`
   }
@@ -102,7 +104,7 @@ export class SettingAbout extends SettingsPanel {
       ${change ? html`<button type="button" class="back" @click=${this.reset}>${icon('reset', 14)}
         ${change.was === change.now ? 'Restore its automation' : `Back to ${change.was}`}</button>` : nothing}
       ${movers.length ? html`<h4>Moved by</h4><ul>${movers.map((mover) => this.mover(mover))}</ul>` : nothing}
-      ${this.choices('Moves', movedBy(base, field))}
+      ${this.choices('Moves', movedBy(base, field), Infinity)}
       ${tags.length ? html`<h4>Tags</h4><tag-chips verb="Show settings tagged" .tags=${tags}></tag-chips>` : nothing}
       ${this.choices('In the same folder', besideSetting(field))}`
   }

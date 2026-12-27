@@ -28,6 +28,7 @@ import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
 import { rackOrder } from '../sim/rack-edit'
 import { availableEffects, type RackEffect } from '../sim/effect-chains'
+import { canUndoMix, mixerUndo, type MixerUndo } from './mixer-undo'
 import './audio'
 import './preset-picker'
 import './master-compressor'
@@ -37,7 +38,8 @@ import './reverb-device'
 import './echo-device'
 import './converter-device'
 import './limiter-device'
-import { MixStrip, copyParkedLevels } from './mix-strip'
+import { copyParkedLevels, levelUndo } from '../sim/arrival'
+import { MixStrip } from './mix-strip'
 import './rack-device'
 import './device-power'
 import rackStyles from './styles/app-rack.css'
@@ -61,7 +63,7 @@ const sourceHint = 'Active shows sources above zero and keeps any you select, ed
  * change signal routing, source power or any device setting. */
 export class SoundMixer extends AudioPanel {
   static override properties = {
-    mix: { attribute: false }, side: {}, otherSettings: { attribute: false },
+    deck: { attribute: false }, mix: { attribute: false }, side: {}, otherSettings: { attribute: false },
     reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
     sampleRate: { type: Number }, watchVideo: { attribute: false }, rig: { attribute: false },
     scene: {attribute:false}, base:{attribute:false},
@@ -85,10 +87,11 @@ export class SoundMixer extends AudioPanel {
   declare preview?: boolean
   declare private track: TrackId
   declare private mapping: Parameter
-  declare private restore: Partial<Settings> | undefined
+  declare private restore: MixerUndo | undefined
+  private pendingUndo: { base: Settings; patch: Partial<Settings>; levels: MixerUndo['levels'] } | undefined
+  private undoVisit: object | undefined
   private readonly effects = new EffectRack(this)
   declare private short?: boolean
-  private audio?:FallsAudio
   // Separate reader identities reset the channel meters' peak holds on a flip.
   private readonly bankReaders: Record<Side, MeterReader> = {
     A: (id, stage) => this.mix ? this.audio?.deckLevels(this.mix, 'A', false, id, stage) ?? noSignal : noSignal,
@@ -103,27 +106,36 @@ export class SoundMixer extends AudioPanel {
     const index = this.mix?.slot(side).index
     return side + ' · ' + (index === undefined ? '' : presets[index]?.name ?? 'Scene')
   }
-  private turn?: Animation
+  private turn: Animation | undefined
+  private cancelTurn() {
+    const turn = this.turn
+    this.turn = undefined
+    turn?.cancel()
+  }
   private flip(side: Side, track = this.track) {
     const { mix } = this
-    if (!mix || this.side === side) return
+    this.cancelTurn()
+    if (!mix || !this.isConnected) return
     const target = mix.slot(side)
     const select = () => {
       if (track !== this.track) void this.show(track)
       emit(this, 'edit-mix-side', side)
     }
+    // Even the highlighted bank is a choice: pin it before the picture
+    // crosses over, or undo a pending flip without animating another one.
+    if (this.side === side) return select()
     const panel = this.renderRoot.querySelector('.console')
-    this.turn?.cancel()
     if (!panel || matchMedia('(prefers-reduced-motion: reduce)').matches) return select()
     // The selected bank changes edge-on. Never mirror text or build a
     // second copy of the rack, its analysers or the audio graph.
     const angle = side === 'B' ? 88 : -88
     const tilt = (degrees: number) => ({ transform: `perspective(1200px) rotateX(${degrees}deg)` })
-    this.turn = panel.animate([tilt(0), tilt(angle)], {duration: 120, easing: 'ease-in'})
-    this.turn.onfinish = () => {
-      if (!this.isConnected || this.mix !== mix || mix.slot(side) !== target) return
-      select()
+    const turn = panel.animate([tilt(0), tilt(angle)], {duration: 120, easing: 'ease-in'})
+    this.turn = turn
+    turn.onfinish = () => {
+      if (this.turn !== turn || !this.isConnected || this.mix !== mix || mix.slot(side) !== target) return
       this.turn = panel.animate([tilt(-angle), tilt(0)], {duration: 120, easing: 'ease-out'})
+      select()
     }
   }
   private width = 0
@@ -175,9 +187,10 @@ export class SoundMixer extends AudioPanel {
   }
 
   override disconnectedCallback(){
-    this.turn?.cancel()
+    this.cancelTurn()
     this.bankSize.disconnect()
     this.removeEventListener('tune',this.beforeEdit)
+    this.pendingUndo = this.restore = undefined
     this.selectionId++
     super.disconnectedCallback()
   }
@@ -191,8 +204,18 @@ export class SoundMixer extends AudioPanel {
       this.activeSources.clear()
       this.retain(this.track)
     }
-    if(changed.has('scene'))this.restore=undefined
-    else if (this.base && changed.has('base')) copyParkedLevels(changed.get('base'), this.base)
+    if (changed.has('scene')) {
+      this.undoVisit = this.scene
+      this.pendingUndo = this.restore = undefined
+    } else if (this.base ? changed.has('base') : changed.has('settings')) {
+      if (this.base) copyParkedLevels(changed.get('base'), this.base, this.scene)
+      const now = this.base ?? this.settings
+      if (this.pendingUndo) {
+        const { base, patch, levels } = this.pendingUndo
+        this.pendingUndo = undefined
+        this.restore = mixerUndo(base, patch, now, levels)
+      } else if (this.restore && !canUndoMix(this.restore, now)) this.restore = undefined
+    }
 
     // Source controls establish membership, independently of dry gain,
     // mute, solo or transport. A routed level can wake up from zero. Keep
@@ -218,23 +241,23 @@ export class SoundMixer extends AudioPanel {
     if (changed.has('showAll') || this.holdReturn) this.revealStrip()
   }
 
-  // Preset application has one scoped undo. Don't copy a modulated reading
-  // into the underlying scene or overwrite unrelated manual edits.
-  private readonly beforeEdit=(event:Event)=>{
-    const patch=(event as CustomEvent<Partial<Settings>>).detail
+  private remember(patch: Partial<Settings>) {
+    this.pendingUndo = { base: this.base ?? this.settings, patch, levels: levelUndo(this.scene, patch) }
+    this.restore = undefined
+  }
+  private readonly beforeEdit = (event: Event) => {
+    const patch = (event as CustomEvent<Partial<Settings>>).detail
     const path = event.composedPath()
     const strip = path.find(node => node instanceof MixStrip)
     if (strip) this.retain(strip.track)
-    if(path.some(el=>el instanceof HTMLElement && el.localName==='preset-picker')){
-      const base=this.base??this.settings
-      this.restore=Object.fromEntries((Object.keys(patch) as (keyof Settings)[])
-        .filter(key=>patch[key]!==base[key]).map(key=>[key,base[key]]))
-    }else if(this.restore){
-      for(const key of Object.keys(patch)) if(Object.hasOwn(this.restore,key)){
-        this.restore=undefined
-        break
-      }
-    }
+    const edit = this.restore
+    if (path.some(el => el instanceof HTMLElement && el.localName === 'preset-picker')) this.remember(patch)
+    else if (edit && Object.keys(patch).some(key => Object.hasOwn(edit.before, key))) this.restore = undefined
+  }
+  private undoChange() {
+    const edit = this.restore
+    this.restore = undefined
+    if (edit && this.scene === this.undoVisit && canUndoMix(edit, this.base ?? this.settings)) this.tune(edit.levels(edit.links.include(edit.before)))
   }
 
   private stripPosition() {
@@ -338,12 +361,9 @@ export class SoundMixer extends AudioPanel {
     this.tune({...clearSwitches(field),...patch})
   }
 
-  private utility(patch:Partial<Settings>){
-    const base=this.base??this.settings
-    const before=Object.fromEntries((Object.keys(patch) as (keyof Settings)[])
-      .filter(key=>patch[key]!==base[key]).map(key=>[key,base[key]]))
+  private utility(patch: Partial<Settings>) {
+    this.remember(patch)
     this.tune(patch)
-    this.restore=before
   }
   private restoreChannel(){
     const id=this.track
@@ -357,9 +377,10 @@ export class SoundMixer extends AudioPanel {
     const id=this.track
     if(id==='Master')return nothing
     const name=trackName(id)
-    const sends=isReturn(id)?mixerBuses.map(bus=>mixKey(bus.id,id)):[]
+    const sends=isReturn(id)?mixerBuses.map(bus=>mixKey(bus.id,id)) : []
+    const saved = this.base ?? this.settings
     return html`<div class="strip-tools">
-      ${sends.some(key=>this.settings[key]>-60)?html`<button
+      ${sends.some(key=>saved[key]>-60)?html`<button
         aria-description=${'Turn off every send to '+name+'. Keep other sends and faders.'}
         @click=${()=>this.utility(Object.fromEntries(sends.map(key=>[key,-60])))}>Clear sends to ${name}</button>`:nothing}
       <button @click=${this.restoreChannel} aria-label=${'Reset '+name+' strip'}
@@ -368,12 +389,12 @@ export class SoundMixer extends AudioPanel {
     </div>`
   }
   private header(empty: boolean){
-    const s=this.settings
+    const s = this.base ?? this.settings
     const solo=anySolo(s)||s.audioTapeASolo>=.5||s.audioTapeBSolo>=.5
     const muted=mixerBuses.some(({id})=>s[mixKey(id,'Mute')]>=.5)||s.audioTapeAMute>=.5||s.audioTapeBMute>=.5
     return html`<header>
       <div class="choices">
-        <preset-picker instant compact subject="Sound" .bank=${appBanks.mixer} .settings=${this.base??s}></preset-picker>
+        <preset-picker instant compact .scene=${this.scene} subject="Sound" .bank=${appBanks.mixer} .settings=${this.base??s}></preset-picker>
         <label class="source-filter" data-tip=${sourceHint}>Sources
           <select aria-label="Mixer sources" aria-description=${sourceHint}
             @change=${(e: Event) => { this.showAll = (e.currentTarget as HTMLSelectElement).value === 'All' }}>
@@ -389,12 +410,12 @@ export class SoundMixer extends AudioPanel {
             aria-label=${'Edit mixer '+this.bankName(side)} @click=${()=>this.flip(side)}>${side}</button>`)}
         </div>` : nothing}
         ${empty ? html`<span class="empty-hint">No active sources</span>` : nothing}
-        ${this.restore?html`<button type="button" @click=${()=>{if(this.restore)this.tune(this.restore);this.restore=undefined}}>Undo change</button>`:nothing}
+        ${this.restore?html`<button type="button" @click=${this.undoChange}>Undo change</button>`:nothing}
         <button type="button" class="solo" ?disabled=${!solo}
-          aria-description="Clear all source and return solos. Muted channels stay muted."
+          aria-description="Clear saved source and return solos. Keep mutes and automation."
           @click=${()=>this.resetSwitches('Solo')}>Clear solos</button>
         <button type="button" ?disabled=${!muted}
-          aria-description="Unmute all sources and returns. Keep solos and levels."
+          aria-description="Clear saved source and return mutes. Keep solos, levels and automation."
           @click=${()=>this.resetSwitches('Mute')}>Clear mutes</button>
       </div>
       <div class="routing" role="group" aria-label=${controls[this.mapping][0]} title=${controls[this.mapping][0]}>
@@ -427,24 +448,25 @@ export class SoundMixer extends AudioPanel {
     const track=this.track,s=this.settings,enabled=this.audioState==='running',running=enabled&&!this.paused
     switch(device){
       case 'Echo':return html`<echo-device .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
-        @echo-stroke=${(event:CustomEvent<Partial<Settings>>)=>{this.restore=event.detail}}></echo-device>`
+        @echo-stroke=${(event:CustomEvent<MixerUndo>)=>{this.restore=event.detail}}></echo-device>`
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
-      case 'ReturnReverb':return html`<reverb-device .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
+      case 'ReturnReverb':return html`<reverb-device .editVisit=${this.scene} .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
       case 'Dry':return html`<div class="dry-fx">
         ${(['audioDrive','audioCutoff','audioEcho','audioOrbit'] as const).map(key=>{
           const power = `${key}Off` as const
+          const on = (this.base ?? s)[power] < .5
           const label = controls[key][0]
           return html`<section aria-label=${label}>
             <button type="button" data-setting=${power} aria-label=${label + ' enabled'}
-              aria-pressed=${s[power] < .5} aria-description=${advice[power]}
+              aria-pressed=${on} aria-description=${advice[power]}
               @focus=${() => { this.mapping = power }}
-              @click=${()=>this.tune({ [power]: +(s[power] < .5) })}>${s[power] < .5 ? 'On' : 'Off'}</button>
+              @click=${()=>this.tune({ [power]: +on })}>${on ? 'On' : 'Off'}</button>
             ${this.dial(key, label)}
           </section>`
         })}
         <small>Dry mix only · Drive → low pass → parallel echo and trails · Returns join after these effects</small>
       </div>`
-      case 'Source':return html`<sound-studio .scene=${this.scene} .watchVideo=${this.watchVideo} .rig=${this.rig} .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
+      case 'Source':return html`<sound-studio .deck=${this.deck} .scene=${this.scene} .watchVideo=${this.watchVideo} .rig=${this.rig} .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
         .enabled=${enabled} .paused=${this.paused} .audio=${this.audio}></sound-studio>`
     }
   }
@@ -472,6 +494,7 @@ export class SoundMixer extends AudioPanel {
       ${id==='Master' ? this.fixed('Limiter',rackOrder(this.base??this.settings,id).length + 2) : nothing}`
   }
   protected override render(){
+    this.presentControls(this.scene)
     const sources = this.showAll ? sourceIds : this.activeSources
     const empty = !this.showAll && !this.activeSources.size
     return html`${this.header(empty)}

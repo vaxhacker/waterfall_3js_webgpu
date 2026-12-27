@@ -1,4 +1,6 @@
-import { html, LitElement, type PropertyValues } from 'lit'
+import { GestureAxis } from './gesture-axis'
+import { ScenePart } from './scene-part'
+import { html, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { controls, defaults, type Settings } from '../sim/settings'
 import type { DesignPreview } from './designer-diagram'
@@ -62,13 +64,11 @@ type Drag = {
   id: number
   x: number
   y: number
-  across: number
-  up: number
+  axes: Map<DesignerDial, { history: GestureAxis; position: number }>
   grip: Grip
   width: number
   height: number
   reverse: boolean
-  start: Partial<Settings>
 }
 
 function clamp(key: DesignerDial, value: number) {
@@ -86,7 +86,7 @@ function extent(key: DesignerDial) {
 
 /** Only this child repaints on transport ticks. Grip coordinates are
  * authored values, so an oscillator never pulls them under a finger. */
-export class DesignerScreen extends LitElement {
+export class DesignerScreen extends ScenePart {
   static override properties = {
     settings: { attribute: false },
     live: { attribute: false },
@@ -164,7 +164,14 @@ export class DesignerScreen extends LitElement {
     super.disconnectedCallback()
   }
   protected override updated(changes: PropertyValues<this>) {
-    if (changes.has('bank')) this.finish()
+    if (changes.has('bank')) {
+      this.finish()
+      const previous = changes.get('bank')
+      if (previous) for (const [key, , vertical] of grips[previous]) {
+        this.hands.end(key)
+        if (vertical) this.hands.end(vertical)
+      }
+    }
     // The meter owns playback refresh. A fresh frame of automation alone
     // should never start a second animation loop or unfreeze reduced motion.
     if (this.running && changes.size === 1 && changes.has('live')) return
@@ -225,14 +232,11 @@ export class DesignerScreen extends LitElement {
   }
 
   private begin(e: PointerEvent, grip: Grip, reverse: boolean) {
-    if (this.drag || e.button !== 0 || !e.isPrimary) return
+    if (this.drag || e.ctrlKey || e.button !== 0 || !e.isPrimary || !this.width || !this.height) return
     e.preventDefault()
-    const [key, , yKey] = grip
     const target = e.currentTarget as HTMLElement
     target.focus({ preventScroll: true })
-    target.setPointerCapture(e.pointerId)
-    const start: Partial<Settings> = { [key]: this.settings[key] }
-    if (yKey) start[yKey] = this.settings[yKey]
+    this.gestures.capture(e, this.finish)
     this.drag = {
       target,
       id: e.pointerId,
@@ -240,9 +244,7 @@ export class DesignerScreen extends LitElement {
       x: e.clientX,
       y: e.clientY,
       reverse,
-      start,
-      across: this.settings[key],
-      up: yKey ? this.settings[yKey] : 0,
+      axes: new Map(),
       width: Math.max(1, this.width * 0.14),
       height: Math.max(1, this.height * 0.7),
     }
@@ -258,26 +260,42 @@ export class DesignerScreen extends LitElement {
     d.y = e.clientY
     const factor = e.shiftKey ? 0.12 : 1
     const patch: Partial<Settings> = {}
-    if (dx || (!yKey && dy)) {
-      d.across = clamp(key, d.across + ((dx + (yKey ? 0 : dy)) / d.width) * extent(key) * factor)
-      patch[key] = snap(key, d.across)
+    const slide = (field: DesignerDial, distance: number) => {
+      if (!distance) return
+      const now = this.settings[field]
+      let axis = d.axes.get(field)
+      // An independent edit becomes the new starting point on this axis.
+      if (!axis?.history.tracks(now)) {
+        axis = { history: new GestureAxis(now), position: now }
+        d.axes.set(field, axis)
+      }
+      axis.position = clamp(field, axis.position + distance * factor)
+      const value = snap(field, axis.position)
+      if (value === now || !this.hands.begin(e, field, now)) return
+      patch[field] = axis.history.move(value, now)
     }
-    if (yKey && dy) {
-      d.up = clamp(yKey, d.up + (dy / d.height) * (yKey === 'fallFocus' ? 100 : extent(yKey)) * factor)
-      patch[yKey] = snap(yKey, d.up)
-    }
+    slide(key, ((dx + (yKey ? 0 : dy)) / d.width) * extent(key))
+    if (yKey) slide(yKey, (dy / d.height) * (yKey === 'fallFocus' ? 100 : extent(yKey)))
     this.edit(patch)
   }
   private readonly finish = (e?: Event) => {
     const d = this.drag
     if (!d || (e instanceof PointerEvent && d.id !== e.pointerId)) return
+    const undo: Partial<Settings> = {}
+    for (const [key, axis] of d.axes) {
+      this.hands.end(key)
+      const now = this.settings[key], restored = axis.history.cancel(now)
+      if (restored !== now) undo[key] = restored
+    }
     delete this.drag
     window.removeEventListener('blur', this.finish)
     if (d.target.hasPointerCapture(d.id)) d.target.releasePointerCapture(d.id)
-    if (e?.type === 'pointercancel' || e?.type === 'keydown') this.edit(d.start)
+    if (e?.type === 'pointercancel' || e?.type === 'keydown') this.edit(undo)
   }
   private edit(patch: Partial<Settings>) {
-    if ((Object.keys(patch) as DesignerDial[]).some((key) => patch[key] !== this.settings[key]))
+    const keys = Object.keys(patch) as DesignerDial[]
+    for (const key of keys) this.hands.move(key, patch[key]!)
+    if (keys.some((key) => patch[key] !== this.settings[key]))
       emit(this, 'tune', patch)
   }
   private keyboard(e: KeyboardEvent, grip: Grip) {
@@ -286,6 +304,8 @@ export class DesignerScreen extends LitElement {
       const [key, , yKey] = grip
       const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
       const target = vertical && yKey ? yKey : key
+      if (!vertical && !['Home', 'End', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
+      if (!this.hands.begin(e, target, this.settings[target])) return
       const sign = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1
       if (e.key === 'Home' || e.key === 'End') this.edit({ [key]: controls[key][e.key === 'Home' ? 1 : 2] })
       else if (vertical || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {

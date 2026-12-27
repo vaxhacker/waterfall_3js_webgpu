@@ -1,6 +1,5 @@
-import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { holds, maxIntro, places, plainLook, readIntro, sizeNames, styleIds, type Intro, type StyleId } from '../sim/tour-intro'
-import type { Tour } from '../sim/tours'
+import { html, LitElement, nothing } from 'lit'
+import { holds, places, sizeNames, styleIds, type Intro, type StyleId } from '../sim/tour-intro'
 import './choice-list'
 import type { Choice } from './choice-list'
 import { emit } from './events'
@@ -13,44 +12,25 @@ import styles from './styles/tour-intro.css'
 interface Option {
   readonly name: string
   readonly on: boolean
-  readonly change: Partial<Intro>
+  readonly change: Partial<Omit<Intro, 'text'>>
 }
 
-/** The title that shows once when a tour starts. Its look folds away.
- *
- * @fires intro-change the new title, or null for none
- * @fires intro-typed when the text field is left. Focus that moves on within
- *   this element sends nothing out by itself.
- * @fires show-intro to play the title over the scene that is on
- */
+/** Style and preview for the tour name when Lead-in is on. */
 export class TourIntro extends LitElement {
   static override styles = [...foundation, styles]
-  static override properties = { tour: { attribute: false }, open: { type: Boolean, reflect: true } }
-  declare tour: Tour
-  /** Its look is unfolded. */
+  static override properties = { intro: { attribute: false }, open: { type: Boolean, reflect: true } }
+  declare intro: Intro
   declare open: boolean
-  /** The look of the last title here. A text that was cleared comes back in it. */
-  private look = plainLook
 
   constructor() {
     super()
     this.open = false
   }
-  /** Show now, or the text while there is none to show. */
   override focus(options?: FocusOptions) {
-    const { renderRoot } = this;
-    (renderRoot.querySelector('button') ?? renderRoot.querySelector('input'))?.focus(options)
+    this.renderRoot.querySelector<HTMLButtonElement>('.preview')?.focus(options)
   }
-  protected override willUpdate(changes: PropertyValues<this>) {
-    if (!changes.has('tour')) return
-    const { intro, cues } = this.tour
-    if (intro) this.look = intro
-    // Other scenes are another tour, which does not take the look of the last one.
-    else if (changes.get('tour')?.cues !== cues) this.look = plainLook
-  }
-  private change(change: Partial<Intro>) {
-    const intro: Intro = { text: '', ...this.look, ...change }
-    emit(this, 'intro-change', intro.text.trim() ? intro : null)
+  private change(change: Option['change']) {
+    emit(this, 'intro-change', { ...this.intro, ...change })
   }
   private pick(label: string, options: readonly Option[]) {
     return html`<label>${label}<select @change=${(e: Event) => {
@@ -74,17 +54,14 @@ export class TourIntro extends LitElement {
     </div>`
   }
   protected override render() {
-    // As viewers will see it, while the field keeps what is typed.
-    const intro = readIntro(this.tour.intro)
-    return html`<label class="text" data-tip="Shows once when the tour starts. Leave it empty for none.">Intro text
-        <input type="text" maxlength=${maxIntro} placeholder="None" autocomplete="off" .value=${this.tour.intro?.text ?? ''}
-          @input=${(e: Event) => this.change({ text: (e.currentTarget as HTMLInputElement).value })}
-          @blur=${() => emit(this, 'intro-typed', null)}></label>
-      ${intro ? html`<button type="button" @click=${() => emit(this, 'show-intro', intro)}>${icon('eye', 15)}Show now</button>
-        <details ?open=${this.open} @toggle=${(e: Event) => { this.open = (e.currentTarget as HTMLDetailsElement).open }}>
-          <summary aria-label=${`Title style: ${titleStyles[intro.style].name}`}>${titleStyles[intro.style].name}</summary>
-          ${this.open ? this.looks(intro) : nothing}
-        </details>` : nothing}`
+    const { intro } = this
+    return html`<details ?open=${this.open} @toggle=${(e: Event) => { this.open = (e.currentTarget as HTMLDetailsElement).open }}>
+      <summary aria-label=${`Title style: ${titleStyles[intro.style].name}`}>Style · <strong>${titleStyles[intro.style].name}</strong></summary>
+      ${this.open ? html`
+        <button class="preview" type="button" ?disabled=${!intro.text}
+          @click=${() => emit(this, 'show-intro', intro)}>${icon('eye', 15)}Show now</button>
+        ${this.looks(intro)}` : nothing}
+    </details>`
   }
 }
 customElements.define('tour-intro', TourIntro)

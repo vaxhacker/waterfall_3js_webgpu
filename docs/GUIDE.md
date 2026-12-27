@@ -251,11 +251,11 @@ Each destination has its own response. **Auto** gives viscosity a logarithmic cu
 
 ### Mix two scenes by hand
 
-Press **/** or choose **A/B mix**. Choose a scene for each side. A drag changes compatible numeric controls continuously while each landscape keeps its own geometry and simulation. The nearer side receives tool input. Swap reverses the fader without reversing the physics clock. The checkmark shows which transition is active.
+Press **/** or choose **A/B mix**. Choose a scene for each side. A drag changes compatible numeric controls continuously while each landscape keeps its own geometry and simulation. The nearer side receives tool input. Swap reverses the fader without reversing the physics clock.
 
-Choose **Morph** to open **Morpheus**. Pick Soft or Cascade, then try a shape preset and adjust Warp. The fader controls the blend. Choose **Wipes & moves** to open **Toaster**. Picking a wipe, move or layer changes the live picture. Choose **Morph** again to return to your shape at the same fader position. The mix keeps these settings separately from tour cues.
+Open **Settings → Blend** and choose **Soft morph** or **Cascade morph**. Pick a preset in **Morpheus**, adjust Warp and move the fader. Use the same menu for Match, Through water or Material zones. Capture saves the current controls to A or B.
 
-Use **Settings → Blend** for Match, Through water and Material zones. Capture saves the current controls to A or B.
+Press **TOASTER** on the fader to switch live. Choose a wipe, move or layer to change the picture. Return to your morph in **Settings → Blend** to pick up the same shape at the current fader position.
 
 In **Settings**, **Glide** shapes how a drag responds. At 110 ms the picture covers 95% of a sudden move in just over a tenth of a second. Set zero for direct control. Use the arrow keys to step by 1%, Shift with an arrow for 10%, or Home and End for exact endpoints. **Sweep** starts a pass.
 
@@ -324,9 +324,11 @@ The links above open the first shots. Choose a tour by name in **Choose a tour**
 
 ### Build a tour
 
-For a moving blend, select the outgoing cue and choose **Morph** under **Timing**. Choose **Soft morph** or **Cascade morph** in the menu. The same menu groups cuts and fades, scene effects and video transitions. **Morpheus** recalls a shape immediately. Drag the plot to move the editor playhead, then choose **Play tour** to play from there. **Balance** sets where the two halves meet. Choosing a shape keeps the cue timing, lens delay and other cues intact.
+Select the outgoing cue. The menu above the transition controls lets you choose a morph, TOASTER, a cut, a fade or a scene effect. **Timing** sets the duration. **Balance** sets where the two halves meet.
 
-For a wipe or move, choose **Wipes & moves** under **Timing** to open **Toaster**. In the picker, try **Moves → Page peel**. Press **Preview** to watch the exit once, or drag the slider between A and B. The timer starts when both scenes are ready. Expand **Adjust** to fine-tune the effect. **Stop** restores your picture and keeps the picker open. **Apply to cue** saves this exit. **Cancel** or Escape leaves it alone. Reopen the picker with **Wipes & moves** or the named exit on the timeline.
+Choose **Soft morph** or **Cascade morph** to use **Morpheus**. Pick a shape and drag the plot to move the playhead. Choose **Play tour** to play from there.
+
+Choose **TOASTER** in the same menu to try **Moves → Page peel**. Expand **Adjust** to fine-tune the effect. Drag the tour playhead across the exit to watch the change. Each edit updates the selected cue in the draft. Use **Undo** to go back.
 
 **Out** and **In** set the two halves of the move in seconds. Sound crossfades as both scenes play. If a live A/B wipe or move is set up, **Copy from live** copies its appearance. Later live changes leave the cue alone. [Live switching](VIDEO.md#toaster) also offers layers, which can stay on screen indefinitely.
 
@@ -336,7 +338,7 @@ Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Edi
 
 1. Select **New** and give your tour a name. The first cue starts with the current preset. Add a **+ Scene** for each additional stop, then select the scene name to open the same scene library used on the main screen. **Use in cue** replaces that scene in the draft. Escape returns without changes. Use the arrows to reorder cues and × to remove one.
 2. **+ Current settings** adds a snapshot of your tuned scene, including lens settings, interface theme and LFO routes. Each cue starts with a fresh camera frame and physics state. Resolution, HDR and quality follow the playback device.
-3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. **Intro text** is the [title](#open-a-tour-with-a-title) that shows at the start. **Follow action** sets what comes after the last scene.
+3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. **Lead-in** sets an optional [opening title](#open-a-tour-with-a-title). **Follow action** sets what comes after the last scene.
 4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON → Download JSON** writes a portable file. On a different device use **Edit tour → JSON → Open JSON** and select that file. It opens a draft. Choose **Save** to keep it on that device. For text transfer, **Copy JSON**, paste into the text area and choose **Import tour**. A named scene cue uses the local catalog entry. A **Current settings** cue in browser storage keeps your changes relative to the named scene. An update to the underlying preset can change inherited settings. For a permanent record of custom settings, download the JSON file. Older full browser snapshots stay intact until you replace them.
 
 ![A timeline of proportional holds with striped outgoing transitions](studio/timeline-25.png)
@@ -358,15 +360,16 @@ Drag the right edge of a clip to trim it and drag the grip to reorder. The solid
 
 ### Open a tour with a title
 
-A tour can show a title once, when its first scene has arrived. Later stops and a new lap show none. No built-in tour has one, so nothing appears until you write it.
+In **Tours**, choose a tour and select **Edit tour**. The **Lead-in** button beside the tour name shows that name once when the first scene arrives. It starts off for built-in tours. Later stops and new laps skip the title.
 
 | To | Do this in the Tour Editor |
 | --- | --- |
-| Set the title | Type it into **Intro text**. Leave it empty for none |
-| Change the look | Click the name of the style beside it, then pick one of eight. Point at one to see it arrive |
+| Set the title | Turn **Lead-in** on. Edit the tour name to change the title |
+| Skip the title | Turn **Lead-in** off. The saved tour and links will omit the title |
+| Change the look | Open **Style** and pick one of eight. Point at one to see it arrive |
 | Move it | **Position**. Every style has a place it was designed for |
 | Change how large it is, or how long it stays | **Size** and **Time** |
-| See it over the scene | **Show now**. The windows step aside until it is gone, or until you press anywhere or **Escape** |
+| See it over the scene | Open **Style** and choose **Show now**. The windows step aside until it is gone, or until you press anywhere or **Escape** |
 
 | Style | Looks like |
 | --- | --- |
@@ -380,11 +383,11 @@ A tour can show a title once, when its first scene has arrived. Later stops and 
 | Trailhead | A wooden sign with the text cut into it. At the top it hangs on chains |
 
 - The title belongs to the tour. It is in your saved copy, in links, files, gists and packs.
-- To give a built-in tour a title, choose **Edit tour**, write it and **Save**. The built-in one stays in the list, without a title.
+- To give a built-in tour a title, choose **Edit tour**, turn on **Lead-in** and **Save**. The built-in one stays in the list, without a title.
 - [ON AIR](TWITCH.md) shows it to your viewers, with **Scene only** and with **With the UI**. Photos, videos and replays have none.
 - With the toolbars visible, titles keep clear of them. If your system asks for less motion, titles only fade.
 
-In a tour file it is one field. Only the text is needed, and a value that this version does not know falls back.
+The editor writes the tour name and style to `intro` so earlier players can display the title. Existing files with their own title text still play as saved.
 
 ```json
 "intro": { "text": "From Dusk to Dark", "style": "film", "place": "Bottom", "size": "Medium", "hold": 8 }
@@ -424,7 +427,7 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 
 Press **N** or **Y** to open or close [Explorer](PARAMETERS.md#explorer). **This scene** lists the settings that make this scene different, including mapped controls. **Changed** compares the current values with the scene you loaded. Search by setting name or option across every folder. Pin the controls you use to keep them in **Favorites** across scenes, or add your own tags. Choose a folder to see its controls beside the tree. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
 
-Click a numeric readout for exact entry. Enter commits a valid value. Escape cancels. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Master → Clock & tuning** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
+Click a numeric readout to hold the saved value while you type. Press Enter or move to another control to apply a valid entry. Escape cancels. Drag the matching dial to adjust the number you just typed. Switching scenes or folding the editor discards an unfinished entry. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Master → Clock & tuning** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
 
 ## Move a slider automatically
 
@@ -441,6 +444,7 @@ In **Dials**, drag up or down to turn one step. The red lights show each loop’
 If the movement still looks abrupt, bring **From** and **To** closer together. Changing **Rate** from 1/16 to 1/8 gives every lane twice as long per step. Mosaic and Paint can still show distinct changes as the picture breaks into tiles or bands.
 
 Try **Length** 7 on low roar and 12 on mist. Shortening a loop keeps the steps beyond its end. **Audio BPM** changes the scene’s audio tempo. **Sync** locks to the playing audio clock or follows scene time with sound off. Leave it off to start on step one when you press **Run**. Each lane takes over its control while playing. **M** releases one control, and **Stop** releases both. Saving the scene keeps your patterns. Scenes from the four-track preview import tracks A and B only.
+**Take manual control.** Press a slider or hold an arrow key. The amber **Manual hold** light names the setting. Its automatic motion pauses under your hand. Release the pointer or the last arrow key and the existing connections resume. You can hold several controls at once. In an A/B mix the hold stays with the deck you touched, even when you swap sides.
 
 **Design an LFO** in **Apps → LFO Studio**. A, B, C and D are shared. Changing A’s shape or depth affects every destination listed for A. Select a destination to visit its control.
 
@@ -472,6 +476,19 @@ Three figures change the scene when you drag them:
 | Space → **Map of every Julia set** | The Julia constant. It shows in the lens once **Julia mix** is above 0. |
 
 The same settings have sliders under **Tune waves**, **Tune the glow** and **Tune the Julia set**. The wave figures evaluate the four directional swells. The GPU adds the simulated waves, foam and impact rings separately.
+
+### Move several controls with Octopus
+
+Open **Apps → Rhythm → Octopus**. One input can move up to eight settings. Try moving mist and wind in opposite directions.
+
+1. Under **Destinations**, choose **Mist density** and **Crosswind**. The numbered rings on the octopus show their current levels.
+2. Select ring **2** to open Crosswind. Press **Reverse** to swap the values at **0%** and **100%**. You can type either endpoint in metres per second.
+3. Turn **Octopus input**. For repeating motion, connect LFO A on the input. For motion that follows a pattern, choose **SC** and use a score source such as **Kick**.
+4. Choose **Change input → Flow rate**. Move Flow rate in another window. Even with Octopus closed, both destinations follow it. Select **Use the Octopus dial** to return to the dedicated input.
+
+Adding an arm keeps the scene where it is. If you adjust one destination by hand, that value becomes the point the curve passes through at the current input position. While you hold that destination, the other arms keep moving. Holding the input pauses the movement it sends to all arms. Each destination can still have its own LFOs.
+
+To trace a link, open the setting in Explorer and choose **Octopus** under **Moved by**. **Remove** disconnects just that arm and keeps the saved value. Save the scene to keep the links. For volume changes, choose an instrument level. Master volume stays under the listener's control.
 
 ## Score a scene
 
@@ -880,7 +897,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | World → Macaw flock | Choose Lo-fi, Hi-fi or Ultra hi-fi geometry and set flight speed, wings, spacing and feather glow. |
 | World → Campfire & steam | Choose an open bank, rock shelter or deep cave. Change convection speed, spark drag, coal glow, light, curl and smoke lift. |
 | World → Key light / Fill light / Rim light | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight under **Celestial light**. |
-| Apps → [WATERWAY](WATERWAY.md) | Pick a destination, then choose **Match destination** for the river and entrance. Lock the parts you like and shuffle the rest. **Follow the Water** takes you through six combinations. |
+| [Explorer → World](WATERWAY.md) | Switch **Liminal** and **Riveria** on together for an indoor pool. Turn off the room for an outdoor pool, or both to see your original landscape. Choose the channel and entrance independently. |
 | Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → Stacks | Tap along the lip of the live falls and a heavy surge comes down there. Drag to lay several. Pick one of seven kinds by its picture, or a real fall by its name beside the height scale. Pull the edge in the big letters for how many come by themselves. Nine drawn sliders set their size, pace, width, edge and tail, the water between them, how they break up and sway, and the time the water takes to fall. **Repeat** hangs pushes over the lip that come round again: start from Zigzag, Across or Together, tap to place one, drag it to move it and tap it to take it away. **Surprise me** picks another kind and shape, and **Start over** brings the scene back. A small window keeps the other sliders under **Shape** and the names under **Falls**. In a scene without surges, **Start the surges** sets the look of a tall fall in one step. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
@@ -1177,15 +1194,21 @@ npm run catalog -- --check
 npm run test:browser
 ```
 
-`npm test` shares up to four Node workers across Studio, World and Simulation. Each worker loads files from one group. A failure leaves the other tests running and makes the final command fail. The Gist sharing timing suite runs after all other workers finish. Progress comments appear every 50 results from each worker. Failures and their source locations appear as soon as the worker reports them. The three TAP reports remain in Studio, World and Simulation order. Read the exit status for the overall result and the CPU wall time for the elapsed time. The group durations overlap. On Linux with `taskset`, the three groups, all `npm run test:*` commands and `npm run pictures` share the same set of up to four logical CPUs. Their child processes inherit this limit. Use `CASCADE_TEST_WORKERS=2 npm test` to leave more room for other work. The limit accepts 1 through 8 and respects a smaller CPU allocation. The GPU worker setting controls how many native processes can use those CPUs.
+`npm test` shares up to 16 Node workers across Studio, World and Simulation. The Redwood survey counts its own workers toward this total. Each worker loads files from one group. A failure leaves the other tests running and makes the final command fail. The Gist sharing timing suite runs after all other workers finish. Progress comments appear every 50 results from each worker. Failures and their source locations appear as soon as the worker reports them. The three TAP reports remain in Studio, World and Simulation order. Read the exit status for the overall result and the CPU wall time for the elapsed time. The group durations overlap.
 
-On a shared workstation, the release owner can opt into a queue for broad runs by setting `WATERFALL_REQUIRE_QUEUE=1` for the session or creating the empty file `$XDG_CONFIG_HOME/waterfallsim/require-test-queue` (default root `~/.config`). Use this only where a shared launcher is installed. The launcher supplies `WATERFALL_CHECK_RUNNING` to its children. To opt out, unset the variable and remove the file. Regular builds and focused CPU unit tests remain available. The opt-in check runs before Chrome launches, Dawn loads or a redwood survey starts extra workers. A native gallery listing with --list still works. The marker is a scheduling convention. It cannot constrain an older checkout, stop a raw Node discovery run from forking or choose the right lane for a custom script. Route all full suites and browser, GPU and rendering commands through the release lane.
+The default CPU budget is 16 logical CPUs, or fewer when the process has a smaller allocation. On Linux with `taskset`, the CPU suites, `npm run test:*` and `npm run pictures` pass the selected CPU set to their children. The production bundler also uses up to 16 CPUs by default. An explicit `GOMAXPROCS` still controls the production bundler. Simultaneous test workers divide the available CPU budget between their child tools so 16 workers do not each start a 16-thread pool. The GPU worker setting controls the number of native devices independently.
 
-Before reserving long checks, run `npm run catalog -- --check` and `node --test --test-concurrency=1 tests/pictures.test.mjs` on the candidate. On the shared workstation, prefix each short command with `waterfall-check focus --share`. The second check reads the gallery, recomputes drawing signatures and checks the shipped file hashes. A renderer change can invalidate every signature even when the scene settings stayed the same. If pictures need refreshing, run `npm run pictures` through the release lane, inspect the image changes and commit the result before starting full verification. The complete suite still checks the gallery.
+Run `npm run test:browser -- --smoke-only --textures` to check software rendering with the default budget. Use `CASCADE_TEST_WORKERS=2 npm test` for a smaller worker pool. Browser checks follow `CASCADE_TEST_WORKERS` unless you set `CASCADE_BROWSER_CPUS` separately. Both settings accept integers from 1 through 16 and respect the CPU set assigned by the shell. `--background` also limits the run to half the available CPUs rounded up, or two with `--two-cores`. Keep the same allocation when comparing playback timings.
 
-Submit the combined release through the shared launcher once, for example `waterfall-check release --share npm test`. Keep the candidate fixed, give CPU checks and the renderer separate cores, and leave timing-sensitive browser checks alone on their assigned cores. Run focused checks for feature branches. To investigate an individual group, the entry points remain `tests/studio-suites.mjs`, `tests/world-suites.mjs` and `tests/simulation.test.mjs`.
+The interface, toolbar and sharing suites open up to four Chrome sessions at once by default. Each session inherits the CPU set. Parallel checks divide the thread settings for Go, Rayon and software GPU rendering across those sessions. A solo check gets the full budget. Use `CASCADE_BROWSER_WORKERS=2` to reduce concurrent sessions on a small GPU. A value up to 16 is available for independent checks when memory permits. The worker count stays within both the Node and browser budgets.
 
-Keep the original submission, start and finish times for each attempt. Queue time ends at process start. Test durations can overlap and include waits on other processes. Compare wall time on the same CPU allocation. Preserve a failed run when a retry passes and match every conditional graphics test to a passing native result on the same revision. Record the tested revision, build ID, deployed revision and public version separately.
+Run tests directly from the project root. The test commands start their workers immediately and honor the worker count and the CPU affinity inherited from the shell. Use a separate checkout for each concurrent build so its output and browser captures stay independent.
+
+Before long checks, run `npm run catalog -- --check` and `node --test --test-concurrency=1 tests/pictures.test.mjs` on the candidate. The second check reads the gallery, recomputes drawing signatures and checks the shipped file hashes. A renderer change can invalidate every signature even when the scene settings stayed the same. If pictures need refreshing, run `npm run pictures` through the release lane, inspect the image changes and commit the result before starting full verification. The complete suite still checks the gallery.
+
+Run the complete CPU suite with `npm test`. Keep the candidate fixed, give CPU checks and the renderer separate cores, and leave timing-sensitive browser checks alone on their assigned cores. Run focused checks for feature branches. To investigate an individual group, the entry points remain `tests/studio-suites.mjs`, `tests/world-suites.mjs` and `tests/simulation.test.mjs`.
+
+Keep the original submission, start and finish times for each attempt. Measure launch delay separately from execution. Test durations can overlap and include waits on other processes. Compare wall time on the same CPU allocation. Preserve a failed run when a retry passes and match every conditional graphics test to a passing native result on the same revision. Record the tested revision, build ID, deployed revision and public version separately.
 
 To change how tests run, start with the [runner tests](../tests/runner.test.mjs). The [test plan](../tests/test-plan.mjs) owns file groups, name filters, timings and estimated costs. The [parallel runner](../tests/parallel.mjs) starts processes, reports progress and combines the TAP summaries. The [TAP reader](../tests/tap-output.mjs) retains long failure reports in `.cache`. When changing grouping, run the complete suite with the same worker budget and compare test names including repeats, conditional cases and totals. A passing single file can hide a leaked clock or other state from an earlier file in the same process.
 
@@ -1203,11 +1226,40 @@ Run `npm run play -- --test --tab-audio` to exercise the browser picker with sim
 
 For a focused Chrome test, run `npm run play -- --test --desktop`. Replace `--desktop` with `--interface` for every slider and routing target, `--compact` for a small drawing surface, `--tour` for presentation and slides, `--capture` for media export and replay, `--studio` for a simulated microphone and sidechain, `--audio` for audio, `--benchmark` for the unscored benchmark, `--startup` for cold start or `--optics` for the optical effects.
 
+For a quick check of a controller change, run one of these commands before the complete browser suites.
+
+| Command | What it exercises |
+| --- | --- |
+| `npm run test:browser -- --interface --sidechain` | SENS0R device controls |
+| `npm run test:browser -- --toolbar --sidechain` | Click, mixer and input mapping, including the route curve |
+| `npm run test:browser -- --toolbar --window-titles` | Overlap and visibility of phone window titles |
+
+Use the selectors in separate commands. An incompatible pair fails before the build starts.
+
 The browser test requires a locally installed Google Chrome. It launches an isolated headless profile with SwiftShader, tests the built application, and saves desktop and mobile screenshots in `.cache/`. Software Vulkan can take several minutes. The app itself doesn't require a running Node process after a production build.
 
 The [test audit](TEST-AUDIT.md) lists the edge cases that escaped earlier runs and the newly added checks. Use `npm run play -- --test --quality --gallery --scenes=0,97,232,328,407` for five paused WebGPU views. Indices here are zero-based. Omit `--scenes` to run the full gallery. The test checks the selected scene, detail, pixel range and errors, then writes screenshots into `.cache/gallery-review`. Inspect the screenshots for composition. On a software renderer a full run can take a long time.
 
 Run `npm run play -- --test --links --smoke-only` for a focused share, clipboard, river-view and playback check. `--crossfader` covers the live mix, `--studio` covers the audio and sidechain workflow, and `--skins` tests the desktop themes. `npm run play -- --test --interface --write-paths` rebuilds the search path index from the actual Lit controls. `npm run catalog` regenerates the GitHub catalog from the same registry and URL encoder the app uses.
+
+### Check the same package in several browser suites
+
+Use a dedicated clean checkout with an empty `dist` and keep the same revision for the entire run. Keep every other build and generator out of that checkout until the browser process exits. A regular `npm run test:browser` still builds the application first. To build once and run multiple browser suites against those exact files, record the production build.
+
+```sh
+WATERFALL_RECORD_PACKAGE=1 npm run build
+```
+
+Keep the printed `WATERFALL_CHECK_INPUT=package-…` value with the build log. Set it on each test command together with the path to its receipt. The example below assumes the value is in the shell variable `pin`, including the `package-` prefix.
+
+```sh
+WATERFALL_CHECK_INPUT="$pin" WATERFALL_TEST_PACKAGE=.cache/test-package.json npm run test:browser -- --startup
+WATERFALL_CHECK_INPUT="$pin" WATERFALL_TEST_PACKAGE=.cache/test-package.json npm run test:browser -- --webmcp
+```
+
+For parallel checks, give each browser process its own clean checkout of the same commit. Copy the entire `dist` directory and the receipt into each one before testing. Do not share a writable output directory. The commands above run directly. If you use the optional `waterfall-check release` log wrapper, put the environment assignments before it. Omit `--share` so each command runs its own verification.
+
+Keep the expected digest from the original build. Each process verifies the receipt, commit, tree, version, build stamp, file list and all SHA-256 digests, including the offline file. Changes fail before Chrome starts. Use the ordinary command for sound balance, the quality baseline, artwork and path generation. These read separate inputs or write source files. Fixture tests such as PX-24 still compile their own test harness from the checked source. This option changes preparation only. Run every required suite with its usual browser and device settings.
 
 ### Check the sound
 
@@ -1228,6 +1280,8 @@ For sound that breaks up after a while, play one scene for several minutes and c
 ```sh
 npm run play -- --test --background --audio-soak --seconds=320 --steady='Into K-Space'
 ```
+
+During `--steady`, each completed sample reports audio time, scheduled and missed pulses, and device losses when Chrome provides them. Expect a line about every 30 seconds. If audio time stops advancing for 90 seconds, the test fails and prints the last position. A passing test still plays the entire requested interval and records the full set of readings.
 
 `--two-cores` limits the processors. `--reported-cpus=2` changes only the number the player is told.
 

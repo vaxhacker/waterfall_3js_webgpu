@@ -49,6 +49,27 @@ export async function checkAnalogUI(page) {
     assert.equal(await horizontal.locator('stereo-meter').count(),1)
     assert.equal(await horizontal.getByRole('meter').first().getAttribute('aria-valuenow'),'-60.0')
     assert.equal(await horizontal.locator('audio-fader').count(),4)
+    const interrupted = await horizontal.evaluate(async strip => {
+      const range = mode => strip.shadowRoot.querySelector('audio-fader[mode="' + mode + '"]').shadowRoot.querySelector('input[type=range]')
+      const dry = range('Dry'), live = () => dry.hasAttribute('data-manual-hold')
+      const start = dry.value
+      dry.focus({ preventScroll: true })
+      dry.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, pointerId: 51 }))
+      range('Pan').focus({ preventScroll: true })
+      const afterFocus = live()
+      strip.inert = true
+      try {
+        await Promise.resolve()
+        const afterInert = live()
+        window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 51 }))
+        dry.value = start === '0' ? '-9' : '0'
+        dry.dispatchEvent(new Event('input', { bubbles: true }))
+        return [afterFocus, afterInert, dry.value === start]
+      } finally {
+        strip.inert = false
+      }
+    })
+    assert.deepEqual(interrupted, [true, false, true], 'another finger may take focus, an inert strip must relinquish the fader')
     const picker = dial(strip,'Model')
     await picker.click()
     const options = strip.getByRole('option')
@@ -109,6 +130,45 @@ export async function checkAnalogUI(page) {
     await mixer.evaluate(el=>el.settings={...el.base,audioToneDroneHigh:-2.3})
     assert.equal(await dial(strip,'High').inputValue(),'-2.3')
     assert.equal(await mixer.evaluate(el=>el.base.audioToneDroneHigh),0.1)
+    const high = strip.locator('[data-knob="High"] precise-value')
+    await high.locator('button').click()
+    assert.equal(await high.locator('input').inputValue(), '0.1')
+    await high.locator('input').press('Escape')
+    // A coalesced drag can end before the dial sees a pointermove. Keep
+    // the saved +0.1 dB as the origin even with a live reading of -2.3.
+    const rotary = dial(strip, 'High'), beforeRelease = await writes()
+    await rotary.evaluate(input => {
+      input.addEventListener('pointerdown', event => {
+        const release = (pointerId, dx) => window.dispatchEvent(new PointerEvent('pointerup', {
+          pointerId, clientX: event.clientX + dx, clientY: event.clientY,
+        }))
+        release(event.pointerId + 1, 39)
+        release(event.pointerId, 13)
+      }, { once: true })
+    })
+    await rotary.click()
+    assert.equal(await writes(), beforeRelease + 1)
+    assert.equal(await rotary.inputValue(), '1.9')
+    assert.equal(await dial(horizontal,'High').inputValue(), '1.9')
+    assert.equal(await rotary.evaluate(input => input.hasAttribute('data-manual-hold')), false)
+    const routing = await strip.evaluate(async el => {
+      const original = el.settings
+      const snapshots = []
+      const set = async patch => {
+        el.settings = { ...el.settings, ...patch }
+        await el.updateComplete
+        snapshots.push(el.shadowRoot.querySelector('.status').textContent)
+      }
+      await set({ audioPad: 42, audioMixDroneMute: 0, audioMixDroneSolo: 1,
+        audioMixDroneDry: -60, audioMixDroneTapeA: -60, audioMixDroneTapeB: -7,
+        audioTapeBLevel: -9, audioTapeBMute: 0, audioTapeASolo: 0, audioTapeBSolo: 0 })
+      await set({ audioTapeASolo: 1 })
+      await set({ audioTapeBSolo: 1 })
+      await set({ audioTapeBMute: 1 })
+      el.settings = original
+      return snapshots
+    })
+    assert.deepEqual(routing, ['Via B', 'No output', 'Via B', 'No output'])
     await mixer.getByRole('button',{name:'Reset Drone strip'}).click()
     assert.equal(await dial(horizontal,'Low').inputValue(),'0')
     assert.equal(await brin.locator('[data-setting="audioToneBrinLow"]').inputValue(),'-9')
@@ -117,6 +177,65 @@ export async function checkAnalogUI(page) {
     await mixer.getByRole('button',{name:'Undo change'}).click()
     assert.equal(await dial(horizontal,'Model').innerText(),'Passive')
 
+    const tools = await mixer.evaluate(async el => {
+      const { track, base, settings } = el
+      const clean = { ...base, audioTapeAMute: 0, audioTapeASolo: 0, audioTapeBMute: 0, audioTapeBSolo: 0 }
+      for (const { id } of window.model.mixerBuses) {
+        clean['audioMix' + id + 'Mute'] = clean['audioMix' + id + 'Solo'] = 0
+        clean['audioMix' + id + 'TapeB'] = -60
+      }
+      const changed = { ...clean, audioTapeBMute: 1, audioMixDroneSolo: 1, audioMixDroneTapeB: -6 }
+      const read = async (written, live) => {
+        el.base = written
+        el.settings = live
+        await el.updateComplete
+        const buttons = [...el.shadowRoot.querySelectorAll('button')]
+        return ['Clear solos', 'Clear mutes', 'Clear sends to'].map(text =>
+          buttons.some(button => button.textContent.trim().startsWith(text) && !button.disabled))
+      }
+      try {
+        el.track = 'TapeB'
+        return [await read(clean, changed), await read(changed, clean)]
+      } finally {
+        Object.assign(el, { track, base, settings })
+        await el.updateComplete
+      }
+    })
+    assert.deepEqual(tools, [[false, false, false], [true, true, true]])
+
+    // Live switches can disagree with the saved ones on either side of the rack.
+    const saved = { audioMixDroneMute: 0, audioMixDroneSolo: 0, audioTapeBMute: 0, audioTapeBSolo: 0,
+      audioToneDroneModel: 1, audioToneDroneBypass: 0 }
+    const automate = async () => {
+      await bench.evaluate((host, patch) => host.apply(patch), saved)
+      await mixer.evaluate(el => {
+        el.settings = { ...el.base, audioMixDroneMute: 1, audioMixDroneSolo: 1, audioTapeBMute: 1,
+          audioTapeBSolo: 1, audioToneDroneModel: 0, audioToneDroneBypass: 1 }
+      })
+    }
+    const wet = mixer.locator('.console mix-strip[track="TapeB"]')
+    for (const [target, key] of [[bank, 'audioMixDroneMute'], [strip, 'audioMixDroneSolo'],
+      [wet, 'audioTapeBMute'], [wet, 'audioTapeBSolo']]) {
+      await automate()
+      const gate = target.locator('button[data-setting="' + key + '"]')
+      assert.equal(await gate.getAttribute('aria-pressed'), 'false')
+      assert.equal(await target.locator('.status').textContent(), 'Muted')
+      await gate.click()
+      assert.deepEqual(await mixer.evaluate((el, keys) =>
+        Object.fromEntries(keys.map(k => [k, el.base[k]])), Object.keys(saved)), { ...saved, [key]: 1 })
+    }
+    await automate()
+    assert.equal(await dial(strip, 'Bypass').getAttribute('aria-pressed'), 'true')
+    assert.equal(await strip.locator('strip-tone .plate[data-bypassed][data-model=Clean]').count(), 1)
+    await dial(strip, 'Bypass').click()
+    assert.equal(await mixer.evaluate(el => el.base.audioToneDroneBypass), 1)
+    await automate()
+    assert.equal(await picker.innerText(), 'Passive')
+    await picker.click()
+    await strip.getByRole('option', { name: 'Clean', exact: true }).click()
+    assert.equal(await mixer.evaluate(el => el.base.audioToneDroneModel), 0, 'the playing model can become the saved choice')
+
+    await bench.evaluate((el, patch) => el.apply(patch), saved)
     await bench.evaluate(el => el.apply({
       audioMixDroneSolo:0,audioMixDroneMute:0,audioMixDroneDry:-3.2,audioMixDronePan:18,
       audioToneDroneLow:3.5,audioToneDroneMid:-2.6,audioToneDroneHigh:1.7,audioMixDroneTapeA:-18,

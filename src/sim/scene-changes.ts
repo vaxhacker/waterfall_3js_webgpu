@@ -1,5 +1,6 @@
 import { legacyColorKey } from './material-edits'
 import { macros } from './macros'
+import type { MacroTarget } from './macro-dials'
 import { applyPatch, type EditableKey } from './recipe'
 import { linkMoves } from './river-link'
 import { defaults, type Settings } from './settings'
@@ -36,11 +37,26 @@ export function sceneChanges(from: Settings, to: Settings, touched?: readonly st
 
 // A slider move can recenter a target (home and at). Compare the actual
 // assignment controls, with the same defaults as targetValue.
+function ranges(targets: readonly MacroTarget[]) {
+  return targets.map(({ key, low, high, curve, scale, steps }) => [key, low, high, curve, scale ?? 'Auto', steps ?? 8])
+}
 function assignments(s: Settings) {
   return macros(s).map(({ label, section, targets }) => [
     label, section ?? '',
-    targets.map(({ key, low, high, curve, scale, steps }) => [key, low, high, curve, scale ?? 'Auto', steps ?? 8]),
+    ranges(targets),
   ])
+}
+
+function octopusChanged(from: Settings, to: Settings) {
+  const before = from.octopus, after = to.octopus
+  if (before === after) return false
+  if (before.source !== after.source || !same(ranges(before.targets), ranges(after.targets))) return true
+  // Moving a dial already has its own row. Once both dials are back,
+  // a new pivot can still change the curve on the next sweep.
+  return from[before.source] === to[before.source] && before.targets.some(({ key, at, home }, i) => {
+    const next = after.targets[i]!
+    return from[key] === to[key] && (at !== next.at || home !== next.home)
+  })
 }
 
 /** Edits that belong to no single setting. Only a full reset undoes them. */
@@ -51,6 +67,7 @@ export function structureChanges(from: Settings, to: Settings) {
   if (from.macroMap !== to.macroMap && (from.macroMap.length || to.macroMap.length) &&
     !same(assignments(from), assignments(to))) changed.push('macro assignments')
   if (!same(from.explorerFolders, to.explorerFolders)) changed.push('Explorer folders')
+  if (octopusChanged(from, to)) changed.push('Octopus assignments')
   if (!same(from.macroLibrary, to.macroLibrary)) changed.push('macro presets')
   if (!same(from.macroLook, to.macroLook)) changed.push('the look of the Macros panel')
   return changed

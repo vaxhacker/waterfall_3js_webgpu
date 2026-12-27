@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
+import { octopusChecks } from './octopus-checks.mjs'
 import { macroMatrix } from './macro-matrix.mjs'
 import { macroAudit } from './macro-audit.mjs'
 import { musicMacroChecks } from './music-macros.mjs'
@@ -12,6 +13,11 @@ const { outputFiles } = await build({
     contents: [
       'settings',
       'macros',
+      'octopus',
+      'edit-links',
+      'flashes',
+      'arrival',
+      'rack-edit',
       'macro-dials',
       'material-edits',
       'macro-recipes',
@@ -58,6 +64,49 @@ const m = await import(
 )
 const { macroKeys, macros, applyPatch, preset, modulate, validateSettings } = m
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} vs ${b}`)
+
+octopusChecks(m)
+
+test('audio-only patches can omit Octopus, its lanes and the scene bank independently', () => {
+  const carrier = key => key === 'audioCarrier'
+  const deck = { audioArea: 0, macroMap: [], routes: {} }
+  assert.equal(m.hasMacroRoute(deck, carrier), false)
+  assert.equal(m.hasMacroRoute({ routes: { macro1: 1 } }, carrier), false)
+  assert.equal(m.routedDial({}, 'audioCarrier'), false)
+  assert.equal(m.automated({ routes: { audioCarrier: 1 } }, 'audioCarrier'), true)
+  const targets = [{ key: 'audioCarrier' }]
+  const macro = { macroMap: [{ targets }], routes: { macro1: 1 } }
+  assert.equal(m.hasMacroRoute(macro, carrier), true)
+  const arm = { octopus: { source: 'flow', targets }, routes: { flow: 16 } }
+  assert.equal(m.hasMacroRoute(arm, carrier), true)
+  assert.equal(m.routedDial(arm, 'audioCarrier'), true)
+  assert.equal(m.hasMacroRoute({ ...arm, chainLanes: { flow: 33 } }, carrier), false)
+})
+
+test('direct routes and arms skip factory lookup for both page and terrain queries', () => {
+  const s = {
+    routes: { flow: 1, macro1: 1 },
+    octopus: { source: 'flow', targets: [{ key: 'mossSpread' }] },
+    get macroMap() { throw Error('already driven directly') },
+  }
+  assert.equal(m.automated(s, 'flow'), true)
+  assert.equal(m.hasMacroRoute(s, key => key === 'mossSpread'), true)
+  assert.equal(m.routedDial(s, 'mossSpread'), true)
+})
+
+test('a routed automatic bank reports indirect destinations without changing the saved scene', () => {
+  const s = { ...preset(0), macroMap: [], routes: { macro1: 1 } }
+  const source = macros(s)[0].targets[0].key
+  const key = source === 'audioCity' ? 'mist' : 'audioCity'
+  const at = applyPatch(s, m.setSource(s, source))
+  const linked = applyPatch(at, m.addArm(at, key))
+  assert.equal(m.automated(linked, source), true)
+  assert.equal(m.automated(linked, key), true)
+  assert.equal(m.hasMacroRoute(linked, k => k === key, 1), true)
+  assert.equal(m.hasMacroRoute(linked, k => k === key, 16), false)
+  assert.equal(linked.macroMap.length, 0)
+  assert.equal(m.automated({ ...linked, routes: {} }, key), false)
+})
 
 macroMatrix(m)
 macroAudit(m)

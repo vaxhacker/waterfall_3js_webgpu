@@ -95,7 +95,7 @@ export class BlkholeDevice extends InsertDevice<HoleKey> {
           hint="Freeze while pressed. Release to return to the latched Freeze and Infinite settings."></performance-pad>
       </div>
       <div class="void">
-        <hole-lens .track=${this.track} .settings=${this.base ?? s} .live=${s}
+        <hole-lens .scene=${this.editVisit} .track=${this.track} .settings=${this.base ?? s} .live=${s}
           .sample=${this.sample} .active=${this.active}></hole-lens>
         <div class="brand">BLKH<span>0</span>LE</div>
         <div class="caption">${trackName(this.track)} · Stereo reverb</div>

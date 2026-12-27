@@ -1,5 +1,6 @@
 :host { display: block; min-width: 0; }
 button { display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; background: none; cursor: move; touch-action: none; }
+button[data-manual-hold] { box-shadow: 0 0 0 2px var(--hold-color, #f5b64b); }
 svg { display: block; width: 100%; height: var(--plan-height, 88px); }
 text { font-size: 14px; fill: #ffe1ad; }
 [hidden] { display: none; }

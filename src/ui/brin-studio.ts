@@ -5,6 +5,7 @@ import { phrases } from '../sim/brin-score'
 import { pitchName } from '../sim/note'
 import type { BrinFrame } from '../sim/brin'
 import { monitorStatus } from './monitor-status'
+import { GestureAxis } from './gesture-axis'
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'
 import { cover, mark, nearest } from './brin-print'
@@ -44,7 +45,7 @@ export class BrinStudio extends InstrumentPanel {
     | {
         id: number
         part: BrinPart
-        origin: { x: number; y: number; mix: number; cycle: number }
+        origin: { x: number; y: number; mix: GestureAxis; cycle: GestureAxis }
         rect: DOMRect
       }
 
@@ -64,6 +65,7 @@ export class BrinStudio extends InstrumentPanel {
     const target = e.currentTarget as HTMLElement
     if (!this.drag) {
       const rect = target.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
       const x = (e.clientX - rect.left) / rect.width
       const y = (e.clientY - rect.top) / rect.height
       const part = nearest(this.settings, x, y)
@@ -74,7 +76,7 @@ export class BrinStudio extends InstrumentPanel {
       this.gestures.capture(e, () => { this.drag = undefined; target.classList.remove('dragging'); this.indicate(target) })
       const mix = this.own[`audioBrin${part}`]
       const cycle = this.own[`audioBrin${part}Cycle`]
-      this.drag = { id: e.pointerId, part, rect, origin: { x: e.clientX, y: e.clientY, mix, cycle } }
+      this.drag = { id: e.pointerId, part, rect, origin: { x: e.clientX, y: e.clientY, mix: new GestureAxis(mix), cycle: new GestureAxis(cycle) } }
       target.classList.add('dragging')
       return
     }
@@ -86,20 +88,33 @@ export class BrinStudio extends InstrumentPanel {
     const fine = e.shiftKey ? 0.25 : 1
     const mix = Math.min(
       100,
-      Math.max(0, Math.round(origin.mix + ((origin.y - e.clientY) * 165 * fine) / rect.height)),
+      Math.max(0, Math.round(origin.mix.start + ((origin.y - e.clientY) * 165 * fine) / rect.height)),
     )
     const cycle = Math.min(
       max,
-      Math.max(min, Math.round(origin.cycle + ((e.clientX - origin.x) * 235 * fine) / rect.width)),
+      Math.max(min, Math.round(origin.cycle.start + ((e.clientX - origin.x) * 235 * fine) / rect.width)),
     )
-    this.editOwn({ [level]: mix, [time]: cycle })
+    const next = origin.mix.move(mix, this.own[level])
+    const duration = origin.cycle.move(cycle, this.own[time])
+    if (next !== this.own[level]) {
+      this.manual.begin(e, level, this.own[level])
+      this.manual.move(level, next)
+    }
+    if (duration !== this.own[time]) {
+      this.manual.begin(e, time, this.own[time])
+      this.manual.move(time, duration)
+    }
+    this.editOwn({ [level]: next, [time]: duration })
   }
   private release(e: PointerEvent) {
     if (this.drag && (e.pointerId !== this.drag.id || e.type === 'pointerleave')) return
     const target = e.currentTarget as HTMLElement
     if (e.type === 'pointercancel' && this.drag) {
       const { part, origin } = this.drag
-      this.editOwn({ [`audioBrin${part}`]: origin.mix, [`audioBrin${part}Cycle`]: origin.cycle })
+      this.editOwn({
+        [`audioBrin${part}`]: origin.mix.cancel(this.own[`audioBrin${part}`]),
+        [`audioBrin${part}Cycle`]: origin.cycle.cancel(this.own[`audioBrin${part}Cycle`]),
+      })
     }
     this.drag = undefined
     target.classList.remove('dragging')
@@ -210,7 +225,7 @@ export class BrinStudio extends InstrumentPanel {
               <b>${pitchName(s.audioRoot)}</b>${s.audioRoot.toFixed(0)} Hz
             </span>
           </div>
-          <preset-picker .scene=${this.scene} instant compact subject="Brïn Éo" .bank=${appBanks.brin} .settings=${s}></preset-picker>
+          <preset-picker .scene=${this.scene} instant compact subject="Brïn Éo" .bank=${appBanks.brin} .settings=${this.own}></preset-picker>
           ${this.indexed('audioBrinScale', 'Scale', scales)}
           ${this.indexed('audioBrinEnter', 'Enter', ['Now', 'Next bar'])}
           <div class="status" role="status">${this.status || (this.waiting ? 'Waiting for bar' : 'Playing on Brïn Éo')}</div>

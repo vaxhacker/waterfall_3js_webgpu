@@ -8,9 +8,12 @@ export async function checkWf33(page) {
     view.style.cssText = 'position:fixed;left:0;top:0;width:820px;z-index:900'
     view.tuned = []
     view.woken = []
+    view.holds = []
+    view.addEventListener('hold-setting', ({ detail }) => view.holds.push(detail.key))
     view.addEventListener('wake-voice', (e) => view.woken.push(e.detail))
     view.addEventListener('tune', (e) => {
       view.tuned.push(e.detail)
+      if (view.base) view.base = { ...view.base, ...e.detail }
       view.settings = { ...view.settings, ...e.detail }
     })
     Object.assign(view, { app: 'wf33', settings: window.model.defaults, playing: true, audible: true })
@@ -20,6 +23,7 @@ export async function checkWf33(page) {
   const synth = view.locator('wf33-studio')
   const key = (name) => synth.getByRole('button', { name, exact: true })
   const tuned = () => view.evaluate((el) => el.tuned.splice(0))
+  const holds = () => view.evaluate(el => el.holds.splice(0))
   try {
     const [chimes, engine] = await view.evaluate((el) =>
       ['Chimes', 'Engine'].map((name) => window.model.arrival(el.settings, 'audioWf33', name)))
@@ -86,13 +90,71 @@ export async function checkWf33(page) {
       el.base = { ...el.settings, audioWf33X: 0, audioWf33Y: 0 }
       el.settings = { ...el.base, audioWf33X: 60 }
       el.tuned.length = 0
+      el.holds.length = 0
     })
+    const stick = synth.getByRole('group', { name: 'Vector control' })
+    const cut = async () => {
+      await view.evaluate(el => { el.owner = {} })
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(done)))
+    }
     await page.mouse.move(field.x + field.width / 2, field.y + field.height / 2)
     await page.mouse.down()
     await page.mouse.move(field.x + field.width / 2, field.y + field.height / 4, { steps: 3 })
+    assert.deepEqual(await holds(), ['audioWf33Y'])
+    assert.equal(await stick.getAttribute('data-manual-hold'), '')
     await page.mouse.up()
+    assert.deepEqual(await holds(), ['audioWf33Y'])
+    assert.equal(await stick.getAttribute('data-manual-hold'), null)
     const moves = await tuned()
     assert.ok(moves.length && moves.every((patch) => !('audioWf33X' in patch)), JSON.stringify(moves))
+
+    await stick.focus()
+    await page.keyboard.down('ArrowRight')
+    try {
+      assert.deepEqual(await tuned(), [{ audioWf33X: 1 }], 'step from the saved X')
+      assert.deepEqual(await holds(), ['audioWf33X'])
+      await cut()
+      assert.deepEqual(await holds(), ['audioWf33X'])
+      await page.keyboard.down('ArrowRight')
+      assert.deepEqual(await tuned(), [], 'an old key repeat cannot edit this visit')
+    } finally { await page.keyboard.up('ArrowRight') }
+
+    // A tap is deferred until release. A cut must discard it even before
+    // the stick has moved far enough to hold a dial.
+    const center = () => page.mouse.move(field.x + field.width / 2, field.y + field.height / 2)
+    const corner = () => page.mouse.move(field.x + field.width * .75, field.y + field.height * .75)
+    await corner()
+    await page.mouse.down()
+    await cut()
+    await page.mouse.up()
+    assert.deepEqual(await tuned(), [])
+    await page.mouse.click(field.x + field.width * .25, field.y + field.height * .75)
+    const [tap] = await tuned()
+    assert.ok(Math.abs(tap.audioWf33X + 50) <= 1 && Math.abs(tap.audioWf33Y + 50) <= 1)
+
+    await center()
+    await page.mouse.down()
+    await corner()
+    assert.deepEqual(await holds(), ['audioWf33X', 'audioWf33Y'])
+    await view.evaluate(el => {
+      el.base = el.settings = { ...el.base, audioWf33X: -23 }
+      el.tuned.length = 0
+    })
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.deepEqual(await tuned(), [{ audioWf33Y: tap.audioWf33Y }], 'Escape leaves the other editor’s X alone')
+    assert.deepEqual(await holds(), ['audioWf33X', 'audioWf33Y'])
+
+    await center()
+    await page.mouse.down()
+    await corner()
+    assert.deepEqual(await holds(), ['audioWf33X', 'audioWf33Y'])
+    await tuned()
+    await cut()
+    assert.deepEqual(await holds(), ['audioWf33X', 'audioWf33Y'])
+    await center()
+    await page.mouse.up()
+    assert.deepEqual(await tuned(), [], 'an old drag cannot edit this visit')
     await view.evaluate((el) => { el.base = undefined })
 
     // With the app's sound off, a press asks for it once.
@@ -184,6 +246,25 @@ async function checkFaders(page, view, synth, key) {
   assert.equal(await setting('audioWf33'), 0)
   await level.press('ArrowUp')
   assert.equal(await setting('audioWf33'), 1)
+
+  // The visible reading can be moving while the user's value is still 21.
+  await view.evaluate(el => {
+    el.base = { ...el.settings, audioWf33: 21 }
+    el.settings = { ...el.base, audioWf33: 82 }
+    el.holds.length = 0
+  })
+  await level.focus()
+  await page.keyboard.down('ArrowUp')
+  try {
+    assert.equal(await setting('audioWf33'), 22)
+    await view.evaluate(el => { el.owner = {} })
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(done)))
+    assert.equal(await level.getAttribute('data-manual-hold'), null)
+    assert.deepEqual(await view.evaluate(el => el.holds), ['audioWf33', 'audioWf33'])
+    await page.keyboard.down('ArrowUp')
+    assert.equal(await setting('audioWf33'), 22)
+  } finally { await page.keyboard.up('ArrowUp') }
+  await view.evaluate(el => { el.base = undefined })
 
   await fader('Length').press('End')
   assert.equal(await setting('audioWf33Bars'), 16)

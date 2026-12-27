@@ -1,6 +1,10 @@
 import type { PropertyValues } from 'lit'
+import type { FallsAudio } from '../sim/sound'
+import type { SceneSlot } from '../sim/crossfader'
+import { RackConnection } from './rack-audio'
 import { SettingsPanel } from './fields'
-import { copyParkedLevels } from './mix-strip'
+import { ControlScene } from './control-scene'
+import { copyParkedLevels } from '../sim/arrival'
 import { instruments, type InstrumentSpec } from './instrument-catalog'
 import { analogKeys } from '../sim/analog-design'
 import { mixerOwners } from '../sim/mixer'
@@ -39,6 +43,20 @@ for (const { bus, keys } of Object.values<InstrumentSpec>(instruments)) {
   for (const key of keys)
     if (bus === 'Drums' || key.startsWith(prefix)) local.set(key, bus)
 }
+const trackFor = (key: string) => local.get(key) ?? insertOwners.get(key)?.id ?? mixerOwners.get(key)
+
+// A visual input or another strip can invalidate a local Undo even
+// when this channel's dials stay still on a flat section of a curve.
+// Only compare authored changes. A moving live frame has no history.
+function linkedEdit(before: Settings, after: Settings, view: TrackId | 'Mixer') {
+  const arms = after.octopus
+  if (!arms?.targets.length) return false
+  const { source, targets } = arms
+  if (before[source] === after[source] && targets.every(t => before[t.key] === after[t.key])) return false
+  const owns = (key: string) => view === 'Mixer' ? key.startsWith('audio') : trackFor(key) === view
+  return owns(source) || targets.some(t => owns(t.key))
+}
+
 function affected(before: Settings, after: Settings) {
   const tracks = new Set<TrackId>()
   for (const key of inputs) {
@@ -49,9 +67,18 @@ function affected(before: Settings, after: Settings) {
       tracks.add('Master')
       continue
     }
-    const owner = local.get(key) ?? insertOwners.get(key)?.id ?? mixerOwners.get(key)
+    // Return controls gate every wet-only source. Only crossing the
+    // threshold changes the path, but the return itself still needs updates.
+    if ((key === 'audioTapeALevel' || key === 'audioTapeBLevel') && (before[key] > -60) !== (after[key] > -60)) return undefined
+    if ((key === 'audioTapeAMute' || key === 'audioTapeBMute') && (before[key] >= .5) !== (after[key] >= .5)) return undefined
+    const owner = trackFor(key)
     if (!owner || key.endsWith('Solo')) return undefined
     tracks.add(owner)
+    // PUREMOODS reads these two strips to choose the accompaniment chord.
+    if (after.audioMood && (owner === 'Synth' || owner === 'Wf2080')) {
+      tracks.add('Didgeridoo')
+      tracks.add('Carrier')
+    }
   }
   return tracks
 }
@@ -74,7 +101,24 @@ function soundChanged(before: Settings | undefined, after: Settings, view: Track
 
 export abstract class AudioPanel extends SettingsPanel {
   declare base?: Settings
+  declare audio?: FallsAudio
+  declare deck?: SceneSlot
+  constructor() {
+    super()
+    RackConnection.provide(this, () => this.sourceAudio)
+  }
+  protected get sourceAudio() {
+    return this.audio?.forSlot?.(this.deck) ?? this.audio
+  }
+
   private deferred = false
+  private readonly rackScene = new ControlScene(this)
+
+  /** An app may also run outside the shell or inside another rack. */
+  protected presentControls(visit: object | undefined) {
+    this.rackScene.load(visit)
+    this.rackScene.sample(this.settings, this.base ?? this.settings)
+  }
 
   protected get audioView(): TrackId | 'Mixer' | undefined {
     return 'Mixer'
@@ -98,8 +142,8 @@ export abstract class AudioPanel extends SettingsPanel {
     if (changed.size !== 2 || !changed.has('base')) return true
     if (soundChanged(before, this.settings, this.audioView)) return true
     const old = changed.get('base')
-    if (soundChanged(old, this.base, this.audioView)) return true
-    copyParkedLevels(old, this.base)
+    if (soundChanged(old, this.base, this.audioView) || (old && linkedEdit(old, this.base, this.audioView))) return true
+    copyParkedLevels(old, this.base, this.rackScene.current)
     return false
   }
 }

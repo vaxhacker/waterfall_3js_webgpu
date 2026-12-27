@@ -1,8 +1,12 @@
+import { channelIndicator } from './channel-indicator'
+import { monitorStatus } from './monitor-status'
 import { observeSize } from './observe-size'
 import { appBanks } from './app-banks'
 import { html, svg, type PropertyValues } from 'lit'
 import { dronePitch, tongueAttack, tongueBand } from '../sim/didgeridoo-design'
-import { busAudible } from '../sim/mixer'
+import { chordStep, writtenRoot } from '../sim/mood-design'
+import { HeldSettings } from './held-value'
+import { playingScore } from './playing-score'
 import { StrikePanel } from './strike-panel'
 import { VisibleMeter } from './visible-meter'
 import { drawMouth, mouthBounds } from './didgeridoo-mouth'
@@ -15,16 +19,14 @@ const mouthHint = 'Drag left or right for Vowel and up or down for Breath. Use t
 
 class WindDrone extends StrikePanel {
   static override styles = [...super.styles, styles]
+  private readonly held = new HeldSettings(this, this.gestures)
+  private readonly heard = playingScore(this)
   private drag: { id: number; vowel: number; breath: number } | undefined
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private get blocked() {
     const s = this.settings
-    if (!this.running || !s) return 'Audio off or paused'
-    if (!s.audioDidgeridoo) return 'Raise Level to play'
-    if (!this.outputs.destination) return this.outputs.notice
-    if (s.audioMixDidgeridooMute >= 0.5) return 'Strip muted'
-    if (!busAudible(s, 'Didgeridoo')) return 'Other strip soloed'
-    return ''
+    if (!s) return 'Audio off or paused'
+    return monitorStatus(s, this.running, 'Didgeridoo', 'Strip', this.outputs) || (s.audioDidgeridoo ? '' : 'Raise Level to play')
   }
 
   constructor() {
@@ -51,7 +53,7 @@ class WindDrone extends StrikePanel {
     const s = this.settings
     if (!before || changes.has('running') || s.audioDidgeridoo !== before.audioDidgeridoo
       || s.audioDidgeridooAccents !== before.audioDidgeridooAccents
-      || s.audioLevel !== before.audioLevel || busAudible(s, 'Didgeridoo') !== busAudible(before, 'Didgeridoo')
+      || monitorStatus(s, this.running, 'Didgeridoo', 'Strip', this.outputs) !== monitorStatus(before, this.running, 'Didgeridoo', 'Strip', this.outputs)
       || s.audioDidgeridooBreath !== before.audioDidgeridooBreath || s.audioDidgeridooVowel !== before.audioDidgeridooVowel
       || s.audioDidgeridooBore !== before.audioDidgeridooBore || s.audioDidgeridooVoice !== before.audioDidgeridooVoice
       || s.audioDidgeridooLips !== before.audioDidgeridooLips) this.paint()
@@ -76,8 +78,9 @@ class WindDrone extends StrikePanel {
   }
   private down(event: PointerEvent) {
     if (event.button !== 0 || this.drag || !event.isPrimary) return
-    const target = event.currentTarget as HTMLElement
-    target.setPointerCapture(event.pointerId)
+    this.held.press(event, 'audioDidgeridooVowel', this.own.audioDidgeridooVowel)
+    this.held.press(event, 'audioDidgeridooBreath', this.own.audioDidgeridooBreath)
+    this.gestures.capture(event, () => { this.drag = undefined })
     this.drag = { id: event.pointerId, vowel: this.own.audioDidgeridooVowel, breath: this.own.audioDidgeridooBreath }
     this.move(event)
   }
@@ -98,14 +101,21 @@ class WindDrone extends StrikePanel {
         vowel = this.drag.vowel
         breath = this.drag.breath
         this.drag = undefined
+        this.held.end('audioDidgeridooVowel')
+        this.held.end('audioDidgeridooBreath')
         break
       default: return
     }
+    const key = ['ArrowLeft', 'ArrowRight'].includes(event.key) ? 'audioDidgeridooVowel' : 'audioDidgeridooBreath'
+    this.held.key(event, key, this.own[key])
+    if (event.defaultPrevented) return
     event.stopPropagation()
     event.preventDefault()
     this.changeMouth(percent(vowel), percent(breath))
   }
   private changeMouth(vowel: number, breath: number) {
+    this.held.move('audioDidgeridooVowel', vowel)
+    this.held.move('audioDidgeridooBreath', breath)
     this.editOwn({ audioDidgeridooVowel: vowel, audioDidgeridooBreath: breath })
   }
   private hit(event: PointerEvent) {
@@ -116,7 +126,8 @@ class WindDrone extends StrikePanel {
 
   protected override render() {
     const s = this.settings
-    const hz = dronePitch(s.audioRoot, s.audioDidgeridooTune)
+    const heard = this.heard()
+    const hz = dronePitch(heard.audioRoot, chordStep(heard, s.audioDidgeridooTune), writtenRoot(heard))
     const midi = Math.round(69 + 12 * Math.log2(hz / 440))
     const blocked = this.blocked
     const accentTip = blocked || 'Tap the left end for a soft tongue attack or the right for a strong one. Space or Enter plays a firm accent.'
@@ -129,10 +140,10 @@ class WindDrone extends StrikePanel {
           <strong>${names[midi % 12]}${Math.floor(midi / 12) - 1}</strong>
           <div class="frequency">
             <span>${hz.toFixed(1)} Hz</span>
-            <span class="status" ?data-on=${!blocked}>${blocked || this.outputs.notice || 'Sustaining'}</span>
+            ${channelIndicator(s, 'Didgeridoo', blocked, this.outputs.notice || 'Sustaining')}
           </div>
         </div>
-        <preset-picker .scene=${this.scene} instant compact subject="Didgeridoo" .bank=${appBanks.didgeridoo} .settings=${s}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Didgeridoo" .bank=${appBanks.didgeridoo} .settings=${this.own}></preset-picker>
       </header>
       <div class="body">
         <div class="source">

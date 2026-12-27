@@ -46,8 +46,13 @@ export function settingPlace(key: Field, scene?: Settings): SettingPlace {
   return { window: 'explorer', name: 'Explorer' }
 }
 
+export type InstrumentJump = InstrumentId | { app: InstrumentId; field: Field }
+
 /** The one way to go to a setting. Its window opens in front with the control
  * in focus and a ring around it. */
-export function jumpTo(from: Element, key: Field) {
+export function jumpTo(from: Element, key: Field, app?: InstrumentId) {
+  // An assignment belongs to the routing editor even when a different
+  // app owns the parameter itself.
+  if (app) return emit<InstrumentJump>(from, 'open-instrument', { app, field: key })
   emit(from, `open-${settingPlace(key).window}`, key)
 }

@@ -39,6 +39,7 @@ function response(s: ConverterDesign, host: number) {
 }
 
 export class ConverterDevice extends OutputDevice {
+  private readonly readAudio = () => this.audio
   static override properties = { ...super.properties, track: {}, live: { attribute: false } }
   static override styles = [...super.styles, styles]
   declare live?: typeof this.settings
@@ -81,9 +82,8 @@ export class ConverterDevice extends OutputDevice {
     const flat = s.audioConverterFilter < 0.5 ? 'Filter off' : ''
     return html`
       <device-strip label="Bitcrusher" .subject=${trackName(this.bus) + ' bitcrusher'} .field=${this.ports.audioConverterBypass}
-        .enabled=${this.settings[this.ports.audioConverterBypass] < 0.5} .hint=${converter.advice.audioConverterBypass}
-        .settings=${this.settings} .recipes=${converterPresets.map(item => ({ ...item, patch: localPatch(this.bus, item.patch) }))}
-        @power-change=${(event: CustomEvent<boolean>) => this.tune({ [this.ports.audioConverterBypass]: +!event.detail })}>
+        .hint=${converter.advice.audioConverterBypass}
+        .settings=${this.writtenDials} .recipes=${converterPresets.map(item => ({ ...item, patch: localPatch(this.bus, item.patch) }))}>
         <div slot="modulation">${this.routing(this.ports.audioConverterBypass, 'Bitcrusher bypass')}</div>
         <small class="scope">${this.summary(s)}</small>
       </device-strip>
@@ -94,7 +94,7 @@ export class ConverterDevice extends OutputDevice {
             ${this.knob(s, 'audioConverterRate', 'Rate', idle)}
             ${this.indexed(this.ports.audioConverterClock, 'Clock', clocks)}
           </div>
-          <converter-scope .track=${this.bus} class="screen" .audio=${this.running ? this.audio : undefined}
+          <converter-scope .track=${this.bus} class="screen" .readAudio=${this.running ? this.readAudio : undefined}
             .enabled=${s.audioConverterBypass < 0.5} .dry=${s.audioConverterMix === 0}
             .rate=${native ? host : s.audioConverterRate} .bits=${Math.round(s.audioConverterBits)}
             .quantizer=${Math.round(s.audioConverterQuantizer)}></converter-scope>

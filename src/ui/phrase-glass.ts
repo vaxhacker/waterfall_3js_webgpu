@@ -1,5 +1,5 @@
 import { observeSize } from './observe-size'
-import { html, LitElement, nothing } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import { pitchName } from '../sim/note'
 import type { PanFordReading } from '../sim/pan-ford'
 import { returnSeconds } from '../sim/pan-ford-design'
@@ -8,10 +8,11 @@ import { fallsCrop, type PictureCamera } from '../sim/scene-crop'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { settingScale } from '../sim/value-scale'
 import type { VideoFeed } from '../gpu/video-monitor'
-import type { Pull } from './drag-target'
+import type { DragTarget, Pull } from './drag-target'
 import { emit } from './events'
 import { drawCurves, phraseCurves, traceColors, traceHeight, type Curves, type TraceName } from './pan-ford-trace'
 import { PressDrag } from './press-drag'
+import { ScenePart } from './scene-part'
 import { reading } from './setting-text'
 import { VisibleMeter } from './visible-meter'
 import './drag-target'
@@ -35,7 +36,7 @@ const two = (x: number) => String(x).padStart(2, '0')
 
 /** The display of PAN•FORD: its phrase drawn over the running waterfall. The
  * amber handle moves the first note and its depth, the mint one the tail. */
-export class PhraseGlass extends LitElement {
+export class PhraseGlass extends ScenePart {
   static override styles = styles
   static override properties = {
     settings: { attribute: false }, base: { attribute: false }, running: { type: Boolean },
@@ -76,6 +77,10 @@ export class PhraseGlass extends LitElement {
       this.paint()
     })
   }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    const previous = changed.get('picked')
+    if (previous && pickups.has(previous)) this.hands.end(previous)
+  }
   protected override updated() {
     this.paint()
   }
@@ -105,45 +110,61 @@ export class PhraseGlass extends LitElement {
     return fordPhrase(this.settings).steps * 15 / this.settings.audioTempo
   }
 
-  private tune(key: Parameter, value: number) {
+  private tune(key: Parameter, value: number, input?: PointerEvent | KeyboardEvent) {
     const [, min, max, step] = controls[key], digits = String(step).split('.')[1]?.length ?? 0
     const next = Number(clamp(min + Math.round((value - min) / step) * step, min, max).toFixed(digits))
-    if (next !== this.base[key]) emit(this, 'tune', { [key]: next })
+    // Repeating the same coordinate must never reclaim an untouched axis
+    // from another editor, even when its saved value changed mid-drag.
+    const pull = this.pull
+    if (input instanceof PointerEvent && pull) {
+      if (next === (pull.sent.get(key) ?? pull.base[key])) return
+      pull.sent.set(key, next)
+    }
+    if (next === this.base[key] || (input && !this.hands.begin(input, key, this.base[key]))) return
+    this.hands.move(key, next)
+    emit(this, 'tune', { [key]: next })
   }
-  private pull: { entry: number; depth: number; tail: number; value: number } | undefined
+  private pull: { base: Settings; sent: Map<Parameter, number>; entry: number; picked: Parameter | undefined } | undefined
   private grab(which: string, at?: number) {
     const { base, place } = this
     this.held = which
     this.pull = {
       entry: at === undefined ? base.audioPanFordEntry : 100 * clamp((at - place.left) / (place.right - place.left)),
-      depth: base.audioPanFordDepth, tail: base.audioPanFordTailDecay, value: this.picked ? settingScale(this.picked).to(base[this.picked]) : 0,
+      base, sent: new Map(), picked: this.picked,
     }
     if (which === 'anchor') emit(this, 'use-setting', 'audioPanFordEntry')
     if (which === 'tail') emit(this, 'use-setting', 'audioPanFordTailDecay')
   }
-  private drag(across: number, up: number) {
-    const { pull, held, place, picked } = this
-    if (!pull) return
+  private drag(across: number, up: number, input?: PointerEvent | KeyboardEvent) {
+    const { pull, held, place } = this
+    if (!pull || place.right <= place.left || !place.tall) return
+    const { base, picked } = pull
     const share = across / (place.right - place.left)
     if (held === 'anchor') {
-      this.tune('audioPanFordEntry', pull.entry + 100 * share)
-      this.tune('audioPanFordDepth', pull.depth + up / (place.tall * .0088))
-    } else if (held === 'tail') this.tune('audioPanFordTailDecay', pull.tail + share * this.seconds + up * .09)
-    else if (picked) this.tune(picked, settingScale(picked).from(pull.value + up / 150))
+      this.tune('audioPanFordEntry', pull.entry + 100 * share, input)
+      this.tune('audioPanFordDepth', base.audioPanFordDepth + up / (place.tall * .0088), input)
+    } else if (held === 'tail') this.tune('audioPanFordTailDecay', base.audioPanFordTailDecay + share * this.seconds + up * .09, input)
+    else if (picked && picked === this.picked) {
+      const scale = settingScale(picked)
+      this.tune(picked, scale.from(scale.to(base[picked]) + up / 150), input)
+    }
   }
   private readonly drop = () => {
+    if (this.pull) for (const key of this.pull.sent.keys()) this.hands.end(key)
     this.held = ''
     this.pull = undefined
     this.paint()
   }
   /** Open water: a drag takes the nearest handle. */
   private readonly water = (event: PointerEvent) => {
+    if (this.gesture.active || !event.isPrimary || event.button || event.ctrlKey || this.place.right <= this.place.left || !this.height) return
     const box = (event.currentTarget as Element).getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top
     const tail = y > this.place.edge - 32 && Math.abs(x - this.tailX) < 80
     this.gesture.start(event, {
       begin: () => this.grab(tail ? 'tail' : 'anchor', tail ? undefined : x),
-      move: (across, down) => this.drag(across, -down), end: this.drop,
+      move: (across, down, move) => this.drag(across, -down, move), end: this.drop,
     })
+    this.gestures.watch(event, () => this.gesture.drop())
   }
   private get first() {
     const { steps, notes } = fordPhrase(this.settings)
@@ -153,15 +174,15 @@ export class PhraseGlass extends LitElement {
     const { left, right } = this.place
     return left + (right - left) * ((this.first + this.settings.audioPanFordTailDecay / this.seconds) % 1)
   }
-  private step(which: string, { across, up }: Pull) {
+  private step(which: string, { across, up }: Pull, input?: PointerEvent | KeyboardEvent) {
     const { base, picked } = this
     if (which === 'anchor') {
       emit(this, 'use-setting', across ? 'audioPanFordEntry' : 'audioPanFordDepth')
-      if (across) this.tune('audioPanFordEntry', base.audioPanFordEntry + across)
-      else this.tune('audioPanFordDepth', base.audioPanFordDepth + up)
+      if (across) this.tune('audioPanFordEntry', base.audioPanFordEntry + across, input)
+      else this.tune('audioPanFordDepth', base.audioPanFordDepth + up, input)
     } else {
       const key = which === 'tail' ? 'audioPanFordTailDecay' : picked
-      if (key) this.tune(key, base[key] + (across || up) * controls[key][3])
+      if (key) this.tune(key, base[key] + (across || up) * controls[key][3], input)
     }
   }
 
@@ -351,10 +372,12 @@ export class PhraseGlass extends LitElement {
   protected override render() {
     const { settings: s, base, picked } = this, { notes } = fordPhrase(s)
     const target = (id: string, label: string, key: FordKey | Parameter, hint: string, value = reading(key, s)) => html`<drag-target id=${id} hidden
+      .scene=${this.scene} .binding=${key} .gesture=${this.gesture}
       .label=${label} .value=${base[key]} .min=${controls[key][1]} .max=${controls[key][2]} .text=${value} .hint=${hint} .expanded=${picked === key}
       @press=${() => emit(this, 'pick-setting', key)} @pull-start=${() => this.grab(id)}
-      @pull=${({ detail }: CustomEvent<Pull>) => this.drag(detail.across, detail.up)} @pull-end=${this.drop}
-      @step=${({ detail }: CustomEvent<Pull>) => this.step(id, detail)}></drag-target>`
+      @pull=${({ detail, currentTarget }: CustomEvent<Pull>) => this.drag(detail.across, detail.up, (currentTarget as DragTarget).input)}
+      @pull-end=${this.drop}
+      @step=${({ detail, currentTarget }: CustomEvent<Pull>) => this.step(id, detail, (currentTarget as DragTarget).input)}></drag-target>`
     return html`<svg width="0" height="0" aria-hidden="true"><filter id="phosphor" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
         <feColorMatrix values=".09 .48 .422 0 0 .09 .48 .422 0 0 .09 .48 .422 0 0 0 0 0 1 0"/>
         <feComponentTransfer>

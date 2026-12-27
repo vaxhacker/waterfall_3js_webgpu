@@ -68,6 +68,7 @@ export function ringSteel(samples: Float32Array, rate: number, hz: number, veloc
   }
 }
 
+const soundingNote = (s: AudioDesign, note: number) => Math.min(24, moodStep(s, note))
 const position = (note: number) => -Math.sin(steelAngle(note) * tau / 360) * (note < 12 ? 0.6 : 0.33)
 
 // Every pitch in this pentatonic scale lies on or to the right of the
@@ -79,8 +80,9 @@ function phraseCentre(s: AudioDesign, start: number) {
   for (let step = start; step < start + 64; step++) {
     const hit = steelStroke(s, step)
     if (!hit) continue
-    const angle = position(hit.note) * Math.PI / 2
-    const energy = hit.velocity ** 2 * 2 ** (-hit.note / 36)
+    const note = soundingNote(s, hit.note)
+    const angle = position(note) * Math.PI / 2
+    const energy = hit.velocity ** 2 * 2 ** (-note / 36)
     across += energy * Math.sin(angle)
     forward += energy * Math.cos(angle)
   }
@@ -109,7 +111,7 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
   let current: AudioDesign | undefined
   let closed = false
   let rhythmic = false
-  let phrase = -1, hits = -1, reach = -1, centre = 0
+  let phrase = -1, hits = -1, reach = -1, mood = -1, centre = 0
 
   /** The first moment from then on when a stroke that rings can start to fade. */
   const fadeFrom = (time: number) => Math.max(time, ctx.currentTime + nodes.lead)
@@ -140,7 +142,7 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
       }
       if (count >= 10 && oldest) damp(oldest, at)
     }
-    note = Math.min(24, moodStep(s, note))
+    note = soundingNote(s, note)
     const hz = steelPitch(s.audioRoot, note)
     const life = s.audioSteelRing * 2 ** (-note / 36)
     const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * life), ctx.sampleRate)
@@ -178,10 +180,11 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
       const start = step - step % 64
       const count = Math.round(s.audioSteelHits)
       const span = Math.round(s.audioSteelReach)
-      if (phrase !== start || hits !== count || reach !== span) {
+      if (phrase !== start || hits !== count || reach !== span || mood !== s.audioMood) {
         phrase = start
         hits = count
         reach = span
+        mood = s.audioMood
         centre = phraseCentre(s, start)
       }
       strike(s, hit.note, hit.velocity, when, true)

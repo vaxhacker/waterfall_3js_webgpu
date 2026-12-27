@@ -1,4 +1,5 @@
-import { ownerIcon } from './app-activity'
+import { guard as stable } from 'lit/directives/guard.js'
+import './parameter-picker'
 import type { MacroAssignment } from './macro-target'
 import './macro-target'
 import type { MacroLookPicker } from './macro-look-picker'
@@ -25,11 +26,11 @@ import {
 import type { Parameter, Settings } from '../sim/settings'
 import type { Wearing } from '../sim/slides'
 import { ActionMenu, type Action } from './action-menu'
-import { searchSettings, sliderLabel } from './catalog'
+import { sliderLabel } from './catalog'
+import { controlAvailable, keepsFocus } from './concealed'
 import { isKnob } from './control-face'
 import { SettingsPanel, type SliderDress } from './fields'
 import { icon } from './icons'
-import { pathFor } from './paths'
 import styles from './styles/scene-macros.css'
 
 // The browser sends storage events only to other documents. The floating
@@ -43,7 +44,6 @@ export class SceneMacros extends SettingsPanel {
     wearing: { attribute: false },
     tourName: {},
     editing: { state: true },
-    query: { state: true },
     notice: { state: true },
     saved: { state: true },
   }
@@ -55,9 +55,10 @@ export class SceneMacros extends SettingsPanel {
   /** The tour that opened this panel, while it plays. */
   declare tourName?: string | undefined
   declare private editing: number | undefined
-  declare private query?: string
   declare private notice?: string
   declare private saved: string | undefined
+
+  protected override get writtenDials() { return this.base }
 
   private get storage() {
     return 'cascade.macros.v1.' + (this.scene ?? 'current')
@@ -98,12 +99,35 @@ export class SceneMacros extends SettingsPanel {
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues) {
-    if (!this.hasUpdated || changed.has('scene')) {
-      this.query = ''
+    if (!this.hasUpdated || changed.has('scene') || changed.has('editVisit')) {
       this.say()
       this.editing = undefined
       this.refreshBank()
+    } else if (this.editing !== undefined && changed.has('base')) {
+      const focused = this.shadowRoot?.activeElement
+      if (focused?.matches('macro-assignment, parameter-picker')) void this.followAssignment(focused)
     }
+  }
+
+  /** The parent may return an edit later. Follow the control that actually
+   * loses focus on this redraw, and leave any newer focus alone. */
+  private async followAssignment(focused: Element) {
+    const editor = focused.closest('section')
+    if (!editor) return
+    const { scene, editVisit } = this
+    const rows = () => [...editor.querySelectorAll<MacroAssignment>('macro-assignment')]
+    const index = focused.localName === 'parameter-picker' ? -1 : rows().findIndex(row => row === focused)
+    await this.updateComplete
+    if (focused.isConnected || !editor.isConnected) return
+    const remaining = rows()
+    // A full slot replaces the picker with the final assignment. A
+    // removal leaves its neighbour, or the picker when the slot is empty.
+    const row = index < 0 ? remaining.at(-1) : remaining[Math.min(index, remaining.length - 1)]
+    if (row) await row.updateComplete
+    if (scene !== this.scene || editVisit !== this.editVisit || !controlAvailable(editor) ||
+        this.ownerDocument.activeElement !== this.ownerDocument.body) return
+    if (row) row.shadowRoot?.querySelector('summary')?.focus()
+    else editor.querySelector<HTMLElement>('parameter-picker')?.focus()
   }
 
   private quiet: ReturnType<typeof setTimeout> | undefined
@@ -152,19 +176,19 @@ export class SceneMacros extends SettingsPanel {
     const targets = slot.targets.flatMap((t) => (t.key !== key ? [t] : next ? [next] : []))
     const value = next && targetValue(next, this.base[macroKeys[i]!])
     this.replace(i, { ...slot, targets }, value == null ? {} : { [key]: value })
-    if (!targets.length) this.focusSearch()
   }
   /** The editor opens under its row, which can be the last one in view. */
   private async showEditor(search: boolean) {
+    const { editing, scene, editVisit } = this
+    const current = keepsFocus(this)
     await this.updateComplete
     const editor = this.renderRoot.querySelector('section')
-    if (!editor) return
-    if (search) this.focusSearch()
+    if (!editor || editing !== this.editing || scene !== this.scene || editVisit !== this.editVisit ||
+        !current() || !controlAvailable(editor)) return
+    if (search) editor.querySelector<HTMLElement>('parameter-picker')?.focus({ preventScroll: true })
     await Promise.all([...editor.querySelectorAll<MacroAssignment>('macro-assignment')].map(row => row.updateComplete))
-    editor.scrollIntoView({ block: 'nearest' })
-  }
-  private focusSearch() {
-    this.renderRoot.querySelector<HTMLInputElement>('section input[type=search]')?.focus({ preventScroll: true })
+    if (controlAvailable(editor) && (current() || this.shadowRoot?.activeElement?.closest('section') === editor))
+      editor.scrollIntoView({ block: 'nearest' })
   }
   private add(i: number, key: Parameter) {
     const target = makeTarget(this.base, macroKeys[i]!, key)
@@ -176,16 +200,14 @@ export class SceneMacros extends SettingsPanel {
       return { ...slot, targets }
     })
     this.tune({ macroMap })
-    this.query = ''
   }
   private editor(i: number, slot: SceneMacro) {
-    const scene = this.scene
+    const scene = this.scene, visit = this.editVisit
+    const current = (event: Event) => scene === this.scene && visit === this.editVisit &&
+      this.editing === i && macros(this.base)[i] === slot &&
+      event.currentTarget instanceof Element && controlAvailable(event.currentTarget)
     const map = macros(this.base)
-    const matches = this.query?.trim()
-      ? searchSettings(this.query)
-          .filter((key): key is Parameter => availableTarget(key) && !slot.targets.some((t) => t.key === key))
-          .slice(0, 8)
-      : []
+    const allow = (key: string): key is Parameter => availableTarget(key) && !slot.targets.some(t => t.key === key)
     return html`<section aria-label=${'Assignments for ' + slot.label}>
       <label
         >Name
@@ -195,7 +217,7 @@ export class SceneMacros extends SettingsPanel {
           maxlength=${macroLabelLimit}
           .value=${slot.label}
           @keydown=${(e: KeyboardEvent) => {
-            if (e.key !== 'Enter' && e.key !== 'Escape') return
+            if (e.isComposing || e.keyCode === 229 || (e.key !== 'Enter' && e.key !== 'Escape')) return
             e.stopPropagation()
             e.preventDefault()
             const input = e.currentTarget as HTMLInputElement
@@ -204,9 +226,9 @@ export class SceneMacros extends SettingsPanel {
           }}
           @change=${(e: Event) => {
             const input = e.currentTarget as HTMLInputElement
-            const label = input.value.trim() || slot.label
+            const label = current(e) ? input.value.trim() || slot.label : slot.label
             input.value = label
-            if (scene === this.scene && label !== slot.label) this.replace(i, { ...slot, label })
+            if (label !== slot.label) this.replace(i, { ...slot, label })
           }}
       /></label>
       <label>Section
@@ -214,7 +236,7 @@ export class SceneMacros extends SettingsPanel {
           aria-description="Group consecutive faders under one heading. Leave blank for Scene."
           maxlength=${macroLabelLimit} .value=${slot.section ?? ''}
           @keydown=${(event: KeyboardEvent) => {
-            if (event.key !== 'Enter' && event.key !== 'Escape') return
+            if (event.isComposing || event.keyCode === 229 || (event.key !== 'Enter' && event.key !== 'Escape')) return
             event.stopPropagation()
             event.preventDefault()
             const input = event.currentTarget as HTMLInputElement
@@ -223,8 +245,8 @@ export class SceneMacros extends SettingsPanel {
           }}
           @change=${(event: Event) => {
             const input = event.currentTarget as HTMLInputElement
-            input.value = input.value.trim()
-            if (scene !== this.scene || input.value === (slot.section ?? '')) return
+            input.value = current(event) ? input.value.trim() : slot.section ?? ''
+            if (input.value === (slot.section ?? '')) return
             const { label, targets } = slot
             this.replace(i, input.value ? { label, targets, section: input.value } : { label, targets })
           }}/>
@@ -235,38 +257,23 @@ export class SceneMacros extends SettingsPanel {
         (t) =>
           html`<macro-assignment
             .target=${t}
+            .written=${this.base[t.key]}
             .value=${this.settings[t.key]}
             @edit-assignment=${(event: CustomEvent<MacroTarget | null>) => {
-              if (scene === this.scene) this.assignment(i, slot, t.key, event.detail)
+              if (current(event)) this.assignment(i, slot, t.key, event.detail)
             }}
           ></macro-assignment>`,
       )}
       ${
         slot.targets.length >= maxMacroTargets
           ? html`<small>Remove a slider to assign another.</small>`
-          : html`<input
-                type="search"
-                aria-label="Add slider"
-                aria-description="Search by slider name or section. Choosing an assigned slider moves it here from its previous macro."
-                placeholder="Add a slider…"
-                .value=${this.query ?? ''}
-                @input=${(event: Event) => {
-                  this.query = (event.target as HTMLInputElement).value
-                }}
-              />
-              ${matches.map((key) => {
-                const owner = map.find((other) => other.targets.some((t) => t.key === key))
-                return html`<button type="button" class="result"
-                  aria-description=${owner
-                    ? `Move this slider from ${owner.label} to ${slot.label}.`
-                    : `Assign this slider to ${slot.label}.`}
-                  @click=${() => this.add(i, key)}>
-                  ${sliderLabel(key)}<small
-                    >${ownerIcon(key, pathFor(key))}${owner ? 'Move from ' + owner.label + ' · ' : ''}${pathFor(key)}</small
-                  >
-                </button>`
-              })}
-              ${this.query?.trim() && !matches.length ? html`<small>No other matching sliders.</small>` : nothing}`
+          : stable([scene, visit, map, i], () => html`<parameter-picker label="Add slider"
+              hint="Search by slider name or section. Choosing an assigned slider moves it here from its previous macro."
+              .allow=${allow}
+              .from=${(key: Parameter) => map.find(other => other.targets.some(t => t.key === key))?.label}
+              @choose-parameter=${(e: CustomEvent<Parameter>) => {
+                if (current(e) && slot.targets.length < maxMacroTargets && allow(e.detail)) this.add(i, e.detail)
+              }}></parameter-picker>`)
       }
       <button
         class="done"
@@ -284,9 +291,9 @@ export class SceneMacros extends SettingsPanel {
     const slots = macros(this.base)
     // Removing a focused exact-value editor can commit it on blur. Ignore
     // that final event if its slider belonged to the previous scene.
-    const scene = this.scene
+    const scene = this.scene, visit = this.editVisit
     const guard = (event: Event) => {
-      if (scene !== this.scene) event.stopPropagation()
+      if (scene !== this.scene || visit !== this.editVisit || !this.isConnected) event.stopPropagation()
     }
     const hasSections = slots.some(slot => slot.section)
     const heading = (i: number) => slots[i]?.section ?? 'Scene'
@@ -308,7 +315,6 @@ export class SceneMacros extends SettingsPanel {
         aria-description=${assigned ? `Edit ${slot.targets.map((t) => sliderLabel(t.key)).join(', ')}` : 'Assign sliders to this macro.'}
         @click=${() => {
           this.editing = open ? undefined : i
-          this.query = ''
           this.say()
           if (!open) void this.showEditor(!assigned)
         }}>
@@ -334,7 +340,7 @@ export class SceneMacros extends SettingsPanel {
     ]
     const title = (i: number) => hasSections ? html`<h3>${heading(i)}</h3>` : nothing
     return html`<panel-surface .kind=${look.wallpaper} data-shape=${plain ? 'plain' : isKnob(look.control) ? 'knob' : 'slider'}>
-      <div class="deck" slot="bar">${keyed(scene, html`<macro-preset-picker .base=${this.base} .scene=${scene}
+      <div class="deck" slot="bar">${keyed(visit ?? scene, html`<macro-preset-picker .base=${this.base} .scene=${scene}
         .playing=${this.tourName} .notice=${this.notice}
         .actions=${rows} @tune=${guard} @choose=${() => this.say()}
         @act=${this.act}></macro-preset-picker>`)}</div>
@@ -342,8 +348,8 @@ export class SceneMacros extends SettingsPanel {
         ${title(from)}${repeat(all.slice(from, starts[n + 1]), key, row)}
       </div>`)}
     </panel-surface>
-    <macro-look-picker .look=${this.base.macroLook} .scene=${scene} @tune=${guard}
-      .names=${slots.slice(0, 2).map(slot => slot.label)}></macro-look-picker>`
+    ${keyed(visit ?? scene, html`<macro-look-picker .look=${this.base.macroLook} .scene=${scene} @tune=${guard}
+      .names=${slots.slice(0, 2).map(slot => slot.label)}></macro-look-picker>`)}`
   }
 }
 customElements.define('scene-macros', SceneMacros)
