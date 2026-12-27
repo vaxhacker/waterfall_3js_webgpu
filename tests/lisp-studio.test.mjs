@@ -101,6 +101,22 @@ test('native tours are data, unsupported scripts and failed lines do nothing', (
   assert.equal(lisp.run("(play 'weather) (flow 99)", defaults).playback, undefined)
 })
 
+test('saved tours remember full titles and keep their source when a scene leaves', () => {
+  const lisp = new SceneLisp(), say = talk(lisp)
+  const old = '(deftour old-trip (cue "the bronze meridian" :hold 7))'
+  const missing = '(deftour fix-me (cue "Unavailable scene 0000"))'
+  lisp.restore([old, missing])
+  assert.equal(say("(source 'old-trip)").lines[0].fill, old)
+  assert.equal(say("(play 'old-trip)").playback.tour.cues[0].scene, 'The Fourteenth Mark')
+  assert.equal(say("(source 'fix-me)").lines[0].fill, missing)
+  assert.equal(lisp.run("(play 'fix-me)", defaults).playback, undefined)
+  assert.equal(lisp.run(missing, defaults).lines[0].wrong, true)
+  say('(deftour fix-me (cue "Lamp Street" :hold 7))')
+  const copy = new SceneLisp()
+  copy.restore(lisp.sources.values())
+  assert.equal(talk(copy)("(source 'fix-me)").lines[0].fill, '(deftour fix-me (cue "High Water on Lamp Street" :hold 7))')
+})
+
 test('tail calls preserve a panel through 12000 mutual calls and the step budget still applies', () => {
   const lisp = new SceneLisp(), say = talk(lisp)
   say('(defun ping (n) (if (= n 0) (embed "History") (pong (1- n))))')
