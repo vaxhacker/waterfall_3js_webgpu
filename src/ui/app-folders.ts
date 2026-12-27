@@ -73,7 +73,7 @@ export class AppFolders extends LitElement {
       this.raw = readCollections(localStorage)
       this.personal = collections(this.raw)
     } catch {
-      this.personal = collections(null)
+      this.personal = []
       this.message = 'Could not read your folders.'
     }
   }

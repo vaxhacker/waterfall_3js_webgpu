@@ -11,8 +11,13 @@ export const nameLimit = 48
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>
 
 function apps(...ids: AppId[]): AppLink[] { return ids.map(app => ({ app })) }
-function themedFolders(): Collection[] {
+function starters(): Collection[] {
   return [
+    { name: 'Newbies', links: apps('designer', 'boulder', 'forecast', 'drop', 'pour', 'speed', 'lens', 'campfire') },
+    { name: musicFolder, links: [
+      ...apps('agate', 'drums', 'synth', 'tekher', 'wf33', 'wf2080', 'grains', 'lfo', 'mixer'),
+      { app: 'agate', preset: 'Lunar dub' },
+    ] },
     { name: 'Glitchnerds', links: [
       ...apps('bash', 'videofx', 'demo', 'julia', 'textures', 'darkroom', 'philter', 'saver', 'sensor'),
       { app: 'bash', preset: 'Packet rain' },
@@ -28,30 +33,10 @@ function themedFolders(): Collection[] {
   ]
 }
 
-function starters(): Collection[] {
-  return [
-    { name: 'Newbies', links: apps('designer', 'boulder', 'forecast', 'drop', 'pour', 'speed', 'lens', 'campfire') },
-    { name: musicFolder, links: [
-      ...apps('agate', 'drums', 'synth', 'tekher', 'wf33', 'wf2080', 'grains', 'lfo', 'mixer'),
-      { app: 'agate', preset: 'Lunar dub' },
-    ] },
-    ...themedFolders(),
-  ]
-}
-
-/** Only offer new starters to older libraries. Once saved, a rename or
- * deletion is permanent. Leave an intentionally empty library empty. */
+/** A saved list, including an empty one, belongs to its owner. Only a new
+ * library starts with the example folders. */
 export function readCollections(storage: StoragePort) {
-  const current = storage.getItem(collectionKey)
-  if (current !== null) return current
-  const previous = storage.getItem(previousKey)
-  if (previous === null) return null
-  const folders = collections(previous)
-  if (!folders.length) return previous
-  const names = new Set(folders.map(folder => folder.name.trim().toLowerCase()))
-  const additions = themedFolders().filter(folder => !names.has(folder.name.toLowerCase()))
-  folders.splice(2, 0, ...additions)
-  return JSON.stringify(folders)
+  return storage.getItem(collectionKey) ?? storage.getItem(previousKey)
 }
 
 export function collections(raw: string | null): Collection[] {

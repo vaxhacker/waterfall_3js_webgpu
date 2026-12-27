@@ -351,14 +351,20 @@ test('personal folders resolve current presets and follow a rename or delete wit
 })
 
 
-test('new starter folders preserve existing choices and stay deleted after an edit', () => {
+test('starter folders never get inserted into an existing or upgraded list', () => {
   const old = [{ name: 'My tools', links: [{ app: 'pour' }] }, { name: 'GlitchNerds', links: [{ app: 'lfo' }] }]
   const data = new Map([['waterfallsim.app-folders.v1', JSON.stringify(old)]])
   const storage = { getItem: key => data.get(key) ?? null }
   const read = () => m.collections(m.readCollections(storage))
-  assert.deepEqual(read(), [...old, m.collections(null).find(row => row.name === 'Waterfallheadz')])
-  data.set(m.collectionKey, JSON.stringify(old))
   assert.deepEqual(read(), old)
+  assert.equal(data.has(m.collectionKey), false)
+  data.set('waterfallsim.app-folders.v1', '[]')
+  assert.deepEqual(read(), [])
+  data.clear()
+  assert.deepEqual(read().map(row => row.name), ['Newbies', 'Chinstroking Electronigenssia', 'Glitchnerds', 'Waterfallheadz'])
+  data.set('waterfallsim.app-folders.v1', JSON.stringify(old))
+  data.set(m.collectionKey, JSON.stringify([old[1]]))
+  assert.deepEqual(read(), [old[1]])
   data.set(m.collectionKey, '[]')
   assert.deepEqual(read(), [])
 })
