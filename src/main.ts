@@ -2757,7 +2757,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
   }
   private readonly clickMapping = new ClickMapping(this, () => this.sceneOwner, () => this.editable,
-    patch => this.change(new CustomEvent('tune',{detail:patch})), () => this.lab.chain.mode)
+    patch => this.change(new CustomEvent('tune',{detail:patch})), () => this.lab.chain.mode,
+    () => this.achievements.did('map-dial'))
   private routeAmount = (event: CustomEvent<MappingEdit>) => {
     this.change(new CustomEvent('tune', { detail: editRoute(this.editable, event.detail) }))
   }

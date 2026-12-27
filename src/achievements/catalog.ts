@@ -7,7 +7,7 @@ import { craftNames } from './crafts'
  * app carries it out, never from a scene, a tour or automation. */
 export const deeds = [
   'splash', 'skip', 'good-stone', 'quench', 'picture', 'photo', 'clip', 'mix', 'tour-end', 'route', 'sound', 'minute',
-  'late', 'still', 'dry', 'all-ice', 'ceiling', 'duck-dive',
+  'late', 'still', 'dry', 'all-ice', 'ceiling', 'duck-dive', 'map-dial',
 ] as const
 export type Deed = (typeof deeds)[number]
 
@@ -89,6 +89,9 @@ export const achievements: readonly Achievement[] = [
   { id: 'quench', title: 'Hiss', category: 'Water', level: 'Medium', tags: ['fire', 'objects'], art: 'campfire',
     goal: once('quench'), task: 'Heat the stick in the campfire until it glows, then put it in the pool.',
     lore: 'The stick has been in the fire and in the pool more times than anyone. It prefers not to compare them.' },
+  { id: 'map-dial', title: 'Point to Point', category: 'Motion', level: 'Medium', tags: ['playtest', 'sidechain', 'sens0r', 'input'], art: 'sensor',
+    goal: once('map-dial'), task: 'Press Map in Sens0R or Input. Click a dial or slider to connect it.',
+    lore: 'The first patch cable across the gorge was a fishing line.' },
   { id: 'route', title: 'Hands Free', category: 'Motion', level: 'Medium', tags: ['modulation'], art: 'lfo',
     goal: once('route'), task: 'Connect an LFO or the sidechain to a setting.',
     lore: 'The first patch cable at the works was a length of garden hose. It carried the signal, eventually.' },

@@ -191,10 +191,9 @@ export class SideChain extends RouteEditor {
       ${mode && !c.test ? html`<small>${water ? s.senseFalls ? 'Crest, Impact and Spray include continuous flow.' : 'Only Water mix and Impact respond to contacts.'
         : 'Bass below 190 Hz · Midrange · Treble above 2.4 kHz. Detector settings affect all bands.'}</small>` : nothing}
     </section>
-    <section id="targets">
+    <section id="targets" ?hidden=${!c.mode && !targets.length && !glue.length}>
       ${!water && targets.length && !s.chainDepth ? html`<div class="line"><span>Depth zero · ${targets.length} input targets</span>
         <button class="link" @click=${() => this.reveal('chainDepth')}>Adjust shared depth ↗</button></div>` : nothing}
-      <button class="primary" @click=${() => emit(this,'open-input',{ matrix:true })}>Sens0R matrix ↗</button>
       ${this.preview ? nothing : html`<input-targets matrix input-only .version=${this.version}
         .base=${this.base} .settings=${this.settings} .chain=${c} .paused=${this.paused} .playing=${this.playing}></input-targets>`}
       ${water ? nothing : glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>${g.name} · ${c.mode ? 'Input key' : 'Waiting for input'} ↗</button>`)}

@@ -35,7 +35,7 @@ export const measured = (v?: number) => v === undefined ? '—' : Math.round(v *
 export class SidechainFields extends LitElement {
   static override properties = {
     param: {}, label: {}, base: { attribute: false }, value: { attribute: false }, inline: { type: Boolean },
-    active: { type: Boolean }, changing: { state: true },
+    active: { type: Boolean }, inputOnly: { type: Boolean }, changing: { state: true },
   }
   declare param: Parameter
   declare label: string
@@ -43,6 +43,7 @@ export class SidechainFields extends LitElement {
   declare value: SidechainValue
   declare active: boolean
   declare inline: boolean
+  declare inputOnly: boolean
   declare private changing: boolean
   private chain?: Sidechain
   private readLive?: (key: Parameter) => number
@@ -58,11 +59,26 @@ export class SidechainFields extends LitElement {
     label span { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:3px; }
     label strong { font-variant-numeric:tabular-nums; color:#ffd89a; }
     input { width:100%; min-width:0; accent-color:#80edd7; margin:0; }
+    details { border-block:1px solid #ffffff21; }
+    details[open] { padding-bottom:8px; }
+    .envelope { margin-top:7px; }
+    .envelope label { padding:5px 8px; border:1px solid #10181c; border-radius:4px; background:#17282d; }
+    .envelope label strong { font:600 12px ui-monospace,monospace; }
+    .envelope input { min-height:22px; cursor:ew-resize; }
     .travel { height:7px; position:relative; margin:6px 3px 2px; background:#273b41; border-radius:2px; }
     .travel span { position:absolute; height:100%; background:#32736d; }
     .travel i { position:absolute; width:2px; background:#dae3ef; height:11px; top:-2px; }
     .travel i:last-child { width:5px; background:#ffc367; border-radius:2px; margin-left:-2px; }
-    .readout { background:#0b1115; padding:6px; border-radius:4px; font-variant-numeric:tabular-nums; }
+    .readout {
+      background:repeating-linear-gradient(transparent 0 2px,#0002 2px 3px),linear-gradient(#102e34,#0c1a20);
+      color:#a6fff1;
+      border:1px solid #050b10;
+      padding:8px 9px;
+      border-radius:5px;
+      box-shadow:inset 0 2px 5px #0009,0 1px #ffffff24;
+      font:600 12px/1.5 ui-monospace,monospace;
+      overflow-wrap:anywhere;
+    }
   `]
   constructor() {
     super()
@@ -122,13 +138,14 @@ export class SidechainFields extends LitElement {
     const { input, level } = reading(chain,lane,base)
     const live = this.readLive?.(key)
     const moved = children(base,key)
+    const canChange = !this.inputOnly || !!chain?.mode
     const saved = base.chainLanes[key] || range || base.routeAmounts[key]?.[16] !== undefined
     return html`${this.active ? html`<div class="source-info"><b>${source}</b>
-      <button class="route-key" aria-expanded=${!!this.changing} @click=${() => { this.changing = !this.changing }}>Change source</button></div>`
+      ${canChange ? html`<button class="route-key" aria-expanded=${!!this.changing} @click=${() => { this.changing = !this.changing }}>Change source</button>` : nothing}</div>`
       : html`<b>No sidechain attached</b>
         ${saved && (lane >= 4 || chain?.mode) ? html`<button class="route-key" @click=${() => this.change({})}>Reconnect ${source} · ${Math.round(amount*100)}%</button>` : nothing}
         <small>Choose a response, then click a reading to connect it to ${label}.</small>`}
-      ${!this.active || this.changing ? html`<route-sources .mode=${chain?.mode} .destination=${key}
+      ${!this.active || (canChange && this.changing) ? html`<route-sources .inputOnly=${this.inputOnly} .mode=${chain?.mode} .destination=${key}
         .lane=${this.active ? lane : undefined} @lane-change=${(e: CustomEvent<ChainLane | 0>) => {
           this.changing = false
           this.change(newConnection(base,key,e.detail))
@@ -144,7 +161,7 @@ export class SidechainFields extends LitElement {
           @edit-amount=${(e: CustomEvent<number>) => this.change({ amount: e.detail })}></route-amount>`}
         <output>Quiet ${display(key,quiet)} → peak ${display(key,peak)}</output>
         ${depth === 100 || !depth ? nothing : html`<small>Shared depth ${depth}%</small>`}
-        ${!scoreSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Input disconnected. Connect a source in Input or choose a different reading.</small>` : nothing}
+        ${!scoreSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Input disconnected. Connect a source to resume this mapping.</small>` : nothing}
         ${quiet === peak ? html`<small>${!depth ? 'Shared depth is zero.' : !amount ? 'Amount is zero.' : 'No travel. Reverse the amount or widen the range.'}</small>` : nothing}
         ${moved.length ? html`<small>Macro moves ${moved.map(k => targetLabel(base,k)).join(', ')}.</small>` : nothing}
         ${this.envelope(lane)}

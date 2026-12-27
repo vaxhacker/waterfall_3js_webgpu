@@ -105,7 +105,7 @@ studio-tabs { --tab-basis:auto; }
   overflow:hidden;
   white-space:nowrap;
 }
-.connection .link, .connection small { flex:none; }
+.connection small { flex:none; }
 .connection small { font-size:11px; color:#d1e1db; }
 .plate button.connect:not(.toggle) {
   background:linear-gradient(#4e6573,#2a424f);

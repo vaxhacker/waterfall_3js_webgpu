@@ -151,8 +151,6 @@ export class SensorStudio extends RouteEditor {
       ${picture ? html`<div class="connection"><span class="spectrum"></span>
         <strong>Scene picture</strong></div>` : html`
       <div class="connection">
-        <button class="link" aria-description="Open Input. Keep all sources and connections."
-          @click=${() => emit(this, 'open-input', null)}>Open Input ↗</button>
         ${pickup || mode ? html`<strong role="status" data-tip=${label}>${label}</strong>` : nothing}
         ${shared && pickup ? html`<small>${mode ? count : shared + ' waiting'}</small>` : nothing}
       </div>

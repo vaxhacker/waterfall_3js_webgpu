@@ -1,3 +1,51 @@
+/* Source selection is local to this panel. The amber action is reserved for Map. */
+:host {
+  padding:10px;
+  border:1px solid #0b1518;
+  border-radius:8px;
+  background:linear-gradient(150deg,#293940,#18282f);
+  box-shadow:inset 0 1px #ffffff21,0 1px #ffffff1a;
+  color:#e9f1ef;
+  color-scheme:dark;
+  --ui-muted:#c7d4d6;
+  --aqua:#92e5d7;
+}
+label { font:600 11px/1.35 ui-monospace,monospace; letter-spacing:.07em; text-transform:uppercase; }
+.select select {
+  min-height:39px;
+  padding:6px 31px 6px 10px;
+  appearance:none;
+  border-radius:5px;
+  border:1px solid #030b0e;
+  background:
+    linear-gradient(45deg, transparent 49%,#91f5e3 50%) right 16px center / 6px 6px no-repeat,
+    linear-gradient(135deg, #91f5e3 49%,transparent 50%) right 10px center / 6px 6px no-repeat,
+    repeating-linear-gradient(transparent 0 2px,#0002 2px 3px),#10272e;
+  color:#a6fff0;
+  box-shadow:inset 0 2px 5px #0009,0 1px #ffffff26;
+  font:600 14px/1.4 ui-monospace,monospace;
+  text-transform:none;
+  letter-spacing:normal;
+}
+.select option { color:#e9f8f7; background:#15282e; }
+button:not(.pin,.toggle,.link) {
+  min-height:39px;
+  font:650 13px/1.2 system-ui,sans-serif;
+  border:1px solid #091116;
+  border-radius:5px;
+  background:linear-gradient(#47565e,#2e3a43);
+  color:#f4f4e9;
+  box-shadow:inset 0 1px #ffffff42,inset 0 -3px #1a252b,0 1px 1px #0009;
+}
+button.primary:not(.pin,.toggle,.link) {
+  color:#0b2621;
+  background:linear-gradient(#a1ffdf,#66d1be);
+  box-shadow:inset 0 1px #effefb,inset 0 -3px #3c9687,0 1px 2px #0007;
+}
+button:focus-visible, .select select:focus-visible { outline:2px solid #ffda85; outline-offset:2px; }
+@media (forced-colors:active) {
+  .select select { appearance:auto; }
+}
 .select { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: end; }
 @container (width < 385px) {
   .select { grid-template-columns: minmax(0,1fr); gap: 5px; }

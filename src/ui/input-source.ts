@@ -97,7 +97,6 @@ export class InputSourcePicker extends SettingsPanel {
     </div>
     ${mode === 'Mic' ? this.devices() : nothing}
     <small>${text}
-      <button class="link" aria-description="Open Sens0R without switching the connected input." @click=${() => emit(this, 'open-apps', 'senseFalls')}>Water pickup · Sens0R ↗</button>
       ${silent || micConflict ? html`${micConflict ? 'Mute playback before an isolated mic test.' : ''}
         <button class="link" @click=${() => emit(this, 'open-mixer', null)}>Open Mixer ↗</button>` : nothing}
     </small>
