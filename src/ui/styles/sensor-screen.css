@@ -166,6 +166,7 @@ output { pointer-events:none; position:absolute; right:0; transform:translateY(-
   .trace:focus-within .grid { outline:2px solid #fff; }
 }
 .trace:hover .limit { stroke:#ffe294; stroke-width:2; }
+.trace:has(input[data-manual-hold]) .limit { stroke:var(--hold-color, #f5b64b); stroke-width:2; }
 @container (width < 700px) {
   :host { gap:6px; }
   .matrix { gap:3px; padding:5px; }

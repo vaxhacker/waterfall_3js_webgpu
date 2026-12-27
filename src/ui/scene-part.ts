@@ -35,6 +35,7 @@ export class SceneHands implements ReactiveController {
     if (taken) this.touched.add(key)
     return taken
   }
+  value(key: Parameter, now: number) { return this.holds.value(key, now) }
   move(key: Parameter, value: number) { this.holds.move(key, value) }
   end(key: Parameter) {
     this.touched.delete(key)
