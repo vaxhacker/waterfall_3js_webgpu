@@ -15,7 +15,7 @@ import type { StepEdit, StepValues } from './step-values'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/px24.css'
 
-const labels = ['A', 'B', 'C', 'D']
+const labels = ['A', 'B']
 const rates = ['1/4', '1/8', '1/8 T', '1/16', '1/16 T', '1/32']
 const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioCutoff', 'audioEcho', 'audioRoom', 'audioWidth',
   'mist', 'bloom', 'flow', 'spray', 'tintWaterHue', 'exposure',
@@ -61,7 +61,11 @@ class PX24Studio extends LitElement {
     emit(this, 'tune', { px24: { ...this.pattern, ...changes } })
   }
   private laneEdit(i: number, patch: Partial<Lane>) {
-    this.patch({ lanes: this.pattern.lanes.map((lane, j) => i === j ? { ...lane, ...patch } : lane) })
+    const lanes: [Lane, Lane] = [...this.pattern.lanes]
+    const lane = lanes[i]
+    if (!lane) return
+    lanes[i] = { ...lane, ...patch }
+    this.patch({ lanes })
   }
 
   // The moving readouts never replace a step under the pointer or a focused field.

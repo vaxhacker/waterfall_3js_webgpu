@@ -167,7 +167,7 @@ preset-strip {
   .bank preset-strip { --print-width: calc((100% - 16px) / 3); }
   .bank span { order: 1; flex: 1 0 100%; font-size: 11px; }
 }
-.matrix { --w: clamp(160px, 23cqi, 220px); border-block: 1px solid var(--ink); }
+.matrix { --w: clamp(180px, 20cqi, 205px); border-block: 1px solid var(--ink); }
 .lane, .ruler { display: grid; grid-template-columns: var(--w) minmax(0, 1fr) 108px; gap: 6px; }
 .ruler { align-items: center; }
 .ruler strong { padding-left: 5px; font-size: 11px; letter-spacing: .04em; }

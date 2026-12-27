@@ -25,7 +25,7 @@ export class StepValues extends LitElement {
   declare values: readonly number[]
   declare length: number
   declare selected: number
-  private drag: { id: number; last: number; values: number[]; dial?: { y: number; value: number; level: number } } | undefined
+  private drag: { id: number; last: number; values: number[]; dial?: { x: number; y: number; value: number; level: number } } | undefined
   private current = -1
 
   constructor() {
@@ -60,7 +60,7 @@ export class StepValues extends LitElement {
     if (e.type === 'pointermove' && this.drag?.id !== e.pointerId) return
     const bars = e.currentTarget as HTMLElement
     const rect = bars.getBoundingClientRect()
-    const index = Math.max(0, Math.min(this.values.length - 1,
+    let index = Math.max(0, Math.min(this.values.length - 1,
       Math.floor((e.clientX - rect.left) * this.values.length / rect.width)))
     let value = Math.max(0, Math.min(100, Math.round(100 * (rect.bottom - e.clientY) / rect.height)))
     if (e.type === 'pointerdown') {
@@ -71,13 +71,17 @@ export class StepValues extends LitElement {
       // A single dial turns relative to where it was grabbed. Once the
       // pointer crosses a step, draw the entire stroke in absolute levels.
       if (this.hasAttribute('dials')) {
-        this.drag.dial = { y: e.clientY, value: this.values[index]!, level: value }
+        this.drag.dial = { x: e.clientX, y: e.clientY, value: this.values[index]!, level: value }
         return
       }
     }
     const d = this.drag
     if (!d || d.id !== e.pointerId) return
     if (d.dial) {
+      // Keep an off-centre vertical turn on its original step through small
+      // sideways movements. A deliberate sweep still paints across the row.
+      const slop = Math.min(rect.width / this.values.length * .75, e.pointerType === 'touch' ? 10 : 5)
+      if (Math.abs(e.clientX - d.dial.x) < slop) index = d.last
       if (index === d.last) {
         value = Math.max(0, Math.min(100, Math.round(d.dial.value + (d.dial.y - e.clientY) * 100 / rect.height)))
         d.dial.level = value
