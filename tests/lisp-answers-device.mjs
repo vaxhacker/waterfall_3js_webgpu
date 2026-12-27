@@ -101,6 +101,33 @@ async function starter(page) {
   await fits()
 }
 
+async function retirePanel(page) {
+  await start(page, 320)
+  const lisp = page.locator('lisp-listener')
+  const input = lisp.getByLabel('Lisp', { exact: true })
+  const make = async () => {
+    await input.fill('(column (flow) (button "Surge" (flow 17)))')
+    await input.press('Enter')
+    await lisp.getByRole('button', { name: 'Surge', exact: true }).waitFor()
+  }
+  await make()
+  await page.evaluate(() => {
+    const { app } = window, scene = {}
+    app.lisp.readOpened = () => scene
+    app.show({ ...app.base, flow: 12 })
+    return app.settle()
+  })
+  const notice = lisp.getByText('Scene changed', { exact: true })
+  await notice.waitFor()
+  assert.equal(await lisp.locator('lisp-panel').count(), 0)
+  await make()
+  // Close it while a second panel is live, then open on another scene.
+  await page.evaluate(() => { window.app.open(); return window.app.settle() })
+  assert.equal(await notice.count(), 2)
+  assert.equal(await lisp.locator('lisp-panel').count(), 0)
+  assert.equal(await lisp.evaluate(el => el.feed.panels.size), 0)
+}
+
 /** One of each kind, by hand and by keyboard. */
 async function eachKind(page) {
   await start(page, 640)
@@ -365,7 +392,7 @@ export async function checkLispAnswers(browser) {
     page.on('pageerror', (error) => errors.push(error.message))
     // A real origin, so that the page has storage.
     await page.route('http://lisp.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="--aqua:#62eed8;background:#123">' }))
-    for (const check of [dismissStarter, starter, eachKind, longSession, narrow]) {
+    for (const check of [dismissStarter, starter, retirePanel, eachKind, longSession, narrow]) {
       await page.goto('http://lisp.test/')
       await page.addScriptTag({ content: code })
       cost = await check(page) ?? cost

@@ -45,6 +45,8 @@ Use `(help "topics")` to browse the built-in guide. Try `(help "layouts")`, `(he
 
 Embedded apps share the current scene with the other windows. Use `(open "Mixer")` for a separate native window. Saved layouts always appear inline. The listener itself and Widget open only in their own windows. `(instances)` lists mounted panels. Use the number in the heading with `(focus-app 1)`. Scrolling far away from a panel can unmount its editors. The panel keeps its Lisp variables while its answer is in the log.
 
+Opening a scene, starting or stopping a tour, or reaching another cue closes the panels in earlier answers. The log shows **Scene changed** in their place. Run the line again to create a fresh panel. Saved layouts stay available. Adjusting a setting in the same scene keeps the panel open.
+
 ### Make a reusable app
 
 ```lisp

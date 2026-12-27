@@ -55,7 +55,7 @@ import type { VolumePanel } from './ui/volume-panel'
 import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
 import { settingLabel } from './ui/catalog'
-import { LoadedScenes, type SceneOwner } from './ui/loaded-scenes'
+import { LoadedScenes, sceneToken, type SceneOwner } from './ui/loaded-scenes'
 import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell, type Opened, type Reopening } from './ui/edit-history-controller'
 import { difference } from './sim/edit-history'
 import { eventLog, type Level } from './sim/event-log'
@@ -662,7 +662,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (tour && this.ruler?.tour !== tour) this.ruler = { tour, timing: tourTiming(tour) }
     const item = player && this.ruler?.timing.intervals[player.position]
     const offset = item && player ? liveOffset(player, item) : 0
-    return { tour, owner: player ? this.inputScene : undefined, cue: player && !player.entering ? player.position : -1,
+    return { tour, scene: sceneToken(this.sceneOwner), owner: player ? this.inputScene : undefined, cue: player && !player.entering ? player.position : -1,
       time: item ? item.start + offset : 0 }
   }
   private readonly lispPlayback: StudioHost['playback'] = ({ action, tour, seconds }) => {
@@ -677,7 +677,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const paused = this.tour.manual
       this.jumpToCue(item.index, time - item.start)
       if (paused && !this.tour.held) this.holdTour()
-    } else if (this.tour && this.tour.held !== (action === 'pause')) this.holdTour()
+    } else if (this.tour) {
+      // A paused editor drag stops the simulation, independently of a cue hold.
+      if (action === 'resume' && this.lab.sim.paused) this.pause()
+      if (this.tour.held !== (action === 'pause')) this.holdTour()
+    }
   }
   private pinned = false
   private pinnedScene = -1

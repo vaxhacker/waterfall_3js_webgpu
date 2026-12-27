@@ -80,6 +80,7 @@ let typed: readonly string[] = []
 /** The scene or tour that the local names belong to. */
 let opened: object | undefined
 let cueOwner: object | undefined
+let scene: object | undefined
 function language() {
   if (lisp) return lisp
   lisp = new SceneLisp(store)
@@ -185,30 +186,53 @@ class LispListener extends LitElement {
 
   protected override shouldUpdate(changed: PropertyValues<this>) {
     const { settings: base, live: settings = base, pins, sceneName, running, readTime, meters, sampleRate } = this
+    // Check before publishing a new scene to the controls in older answers.
+    const retired = !this.preview && this.catchUp()
     this.feed.hostApp = this.hostApp
     this.feed.publish({ base, settings, pins, sceneName, running, readTime, meters, sampleRate })
-    return [...changed.keys()].some((key) => !(key in followed))
+    return retired || [...changed.keys()].some((key) => !(key in followed))
   }
-  protected override willUpdate() {
-    this.catchUp()
+  /** Replace the answer itself. Sleeping panels and closed windows can then
+   * never remount an old button or an editor against the next scene. */
+  private retirePanels() {
+    this.feed.panels.clear()
+    entries = entries.map(entry => {
+      if (!entry.lines.some(line => line.shown?.kind === 'panel')) return entry
+      return { ...entry, lines: entry.lines.map(line => line.shown?.kind === 'panel'
+        ? { text: 'Scene changed' } : line) }
+    })
+    this.answers = entries
   }
   /** Local names go when something else was opened, also while this window was
    * closed. So look before every use, and don't wait to be told. */
   private catchUp() {
     const now = this.readOpened?.()
-    const cue = this.hostApp?.clock().owner
+    const clock = this.hostApp?.clock()
+    const cue = clock?.owner
+    const moved = scene !== clock?.scene
+    const changed = now !== opened || cue !== cueOwner || moved
     if (now && now !== opened) language().leave()
-    else if (cueOwner && !cue) language().endTour()
-    else if (cue && cue !== cueOwner) language().nextCue()
+    else if (cueOwner && !cue) {
+      // We may have missed a cue change while this window was closed.
+      if (moved) language().nextCue()
+      language().endTour()
+    } else if (cue && cue !== cueOwner) language().nextCue()
+    if (changed) this.retirePanels()
     cueOwner = cue
+    scene = clock?.scene
     opened = now
+    return changed
   }
 
   private async enter(input: string, instance?: Action['state']) {
     this.catchUp()
+    // A click can arrive before Lit removes a retired panel.
+    if (instance && !entries.some(entry => entry.lines.some(({ shown }) =>
+      shown?.kind === 'panel' && shown.state === instance))) return
     if (!instance && typed.at(-1) !== input) typed = [...typed, input]
     const running = language()
     const answer = running.run(input, this.settings, { ...this.app, instance })
+    if (answer.visit !== undefined) this.retirePanels()
     entries = [...entries, { input, closers: closers(input), lines: answer.lines }].slice(-kept)
     this.answers = entries
     this.carryOut(answer)
@@ -224,6 +248,7 @@ class LispListener extends LitElement {
       emit<SceneVisit>(this, 'visit-scene', { index: visit })
       // The line left the old names behind itself. Those it has now are for this scene.
       opened = this.readOpened?.()
+      scene = this.hostApp?.clock().scene
       cueOwner = undefined
     }
     const keys = Object.keys(patch)
