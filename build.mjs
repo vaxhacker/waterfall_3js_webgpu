@@ -1,3 +1,4 @@
+import { shaderText } from './build/shader-text.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
 import { brand, brandPage } from './build/identity.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
@@ -25,18 +26,6 @@ const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'd
 await mkdir(destination, { recursive: true })
 await cp('public', destination, { recursive: true })
 await cp('LICENSE', destination + '/LICENSE.txt')
-// ShaderSource discards comments before assembling a pass. Drop them
-// before shipping the same files to the browser. Keep indentation because
-// some monitors extract functions by their top-level closing brace.
-const shaderText = {
-  name: 'shader-text',
-  setup(build) {
-    build.onLoad({ filter: /\.wgsl$/ }, async ({ path }) => ({
-      contents: (await readFile(path, 'utf8')).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' '),
-      loader: 'text',
-    }))
-  },
-}
 const options = {
   define: develop ? {} : await designerWorker(),
   plugins: develop ? [litStyles] : [stylesForEditions(), shaderText],

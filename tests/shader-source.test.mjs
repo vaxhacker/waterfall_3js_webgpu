@@ -427,3 +427,14 @@ test('the falls and the spray hold one copy of their largest parts', () => {
     for (const part of parts) assert.equal(count[part], 1, `${part} in ${entry}`)
   }
 })
+
+test('the packaged shader files go through the same linker as the source files', async () => {
+  const paths = await readdir('src/gpu', { recursive: true })
+  const shaders = paths.filter(path => path.endsWith('.wgsl'))
+  assert.ok(shaders.length > 150)
+  for (const path of shaders) {
+    const raw = await readFile(join('src/gpu', path), 'utf8')
+    const shipped = compactShader(raw)
+    assert.equal(compactShader(shipped), shipped, path)
+  }
+})
