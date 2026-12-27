@@ -6,7 +6,7 @@ import type { FallsAudio } from '../sim/sound'
 import { decibels, openSpectra, type SpectraFrame } from '../sim/spectra'
 import { foundation } from './foundation'
 import { paintGorge } from './spectra-gorge'
-import { paletteKey, palettes, type Probe, type SpectraPalette, SpectraPlot, type SpectraView, views } from './spectra-plot'
+import { paletteKey, palettes, plotArea, type Probe, type SpectraPalette, SpectraPlot, type SpectraView, views } from './spectra-plot'
 import { sourceStatus } from './app-activity'
 import { menuMeter, MenuMeters } from './menu-meters'
 import { choiceIcon } from './spectra-choice'
@@ -181,7 +181,9 @@ export class SpectraScope extends LitElement {
     if (!canvas || !this.status || !this.isConnected) return
     const text = this.held ? 'Held' : frame ? 'Live' : this.idleLabel()
     const state = frame ? text.toUpperCase() + ' · ' + frame.rate / 1000 + ' kHz · ' + frame.left.length + ' FFT' : text
-    const value = this.plot.draw(canvas, this.view, this.palette, frame, this.probe, this.reduced.matches)
+    const area = plotArea(canvas)
+    if (!area.visible) this.probe = undefined
+    const value = this.plot.draw(canvas, area, this.view, this.palette, frame, this.probe, this.reduced.matches)
     if (this.status.textContent !== state) this.status.textContent = state
     if (this.holdButton) this.holdButton.disabled = !frame
     this.toggleAttribute('signal', !!frame)
@@ -207,15 +209,17 @@ export class SpectraScope extends LitElement {
   private get cartesian() { return this.view !== 'Stereo field' && this.view !== 'Sunburst' }
   private inspect(e: PointerEvent) {
     if (!this.cartesian || !this.frame) return
-    const box = this.trace!.getBoundingClientRect()
-    if (box.width <= 59 || box.height <= 41) {
+    const canvas = this.trace!
+    const box = canvas.getBoundingClientRect()
+    const area = plotArea(canvas)
+    if (!area.visible || box.width <= 0 || box.height <= 0) {
       this.leave(e)
       return
     }
     const unit = (n: number) => Math.min(1, Math.max(0, n))
     this.probe = {
-      x: unit((e.clientX - box.left - 40) / (box.width - 59)),
-      y: unit((e.clientY - box.top - 12) / (box.height - 41)),
+      x: unit(((e.clientX - box.left) * area.width / box.width - area.x0) / area.w),
+      y: unit(((e.clientY - box.top) * area.height / box.height - area.y0) / area.h),
     }
     this.paint()
   }
