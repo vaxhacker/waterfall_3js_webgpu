@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 export async function checkOctopus(studio, page) {
   await studio.evaluate((editor) => {
     const panel = document.createElement('octopus-studio')
-    const settings = { ...editor.settings, octopusInput: 50, octopus: { source: 'octopusInput', targets: [] } }
+    const settings = { ...editor.settings, wind: 0.3, octopusInput: 50, octopus: { source: 'octopusInput', targets: [] } }
     Object.assign(panel, { settings, scene: {}, id: 'octopus-test' })
     panel.style.cssText = 'position:fixed;left:0;top:0;width:min(880px,100%);z-index:99999;max-height:100dvh;overflow:auto'
     panel.addEventListener('tune', e => {
@@ -46,6 +46,21 @@ export async function checkOctopus(studio, page) {
     await button('Mist density').click()
     await button('Crosswind').click()
     assert.deepEqual((await routing()).targets.map(t => t.key), ['mist', 'wind'])
+    // A generated edge such as 0.3 - 2.56 should fit the field. A visit or
+    // cancelled edit must not commit the shorter display text to the scene.
+    await button('Edit arm 2 · Crosswind').click()
+    const rows = panel.locator('macro-assignment')
+    const wind = rows.nth(1)
+    const edge = wind.getByLabel('At 0%', { exact: true })
+    const attached = await routing()
+    assert.equal(await edge.inputValue(), '-2.26')
+    await edge.focus()
+    await edge.press('Tab')
+    await edge.fill('0.987')
+    await edge.press('Escape')
+    assert.equal(await edge.inputValue(), '-2.26')
+    assert.deepEqual(await routing(), attached)
+    await wind.locator('summary').click()
     await button('Change input').click()
     const source = panel.locator('.source parameter-picker')
     const search = source.locator('input[type=search]')
@@ -101,21 +116,20 @@ export async function checkOctopus(studio, page) {
     const reversed = (await routing()).targets[0]
     assert.deepEqual([reversed.low, reversed.high], [high, low])
     // An incoming jump identifies the target even though its source is Flow.
-    const rows = panel.locator('macro-assignment')
     await rows.first().locator('summary').click()
     assert.equal(await panel.evaluate(el => el.reveal('wind')), true)
     assert.equal(await panel.evaluate(el => el.reveal('flow')), false)
-    assert.ok(await rows.nth(1).locator('summary').evaluate(el => el.matches(':focus')))
-    assert.equal(await rows.nth(1).locator('details[open]').count(), 1)
+    assert.ok(await wind.locator('summary').evaluate(el => el.matches(':focus')))
+    assert.equal(await wind.locator('details[open]').count(), 1)
     await panel.evaluate(el => {
       el.live = { ...el.settings, wind: el.settings.wind === 0 ? 1 : 0 }
     })
-    assert.match(await rows.nth(1).locator('output').innerText(), /→/)
+    assert.match(await wind.locator('output').innerText(), /→/)
     assert.doesNotMatch(await rows.first().locator('output').innerText(), /→/)
     for (const width of [880, 320]) {
       await panel.evaluate((element, size) => { element.style.width = size + 'px' }, width)
       assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Octopus at ' + width)
-      const labelLines = await rows.nth(1).locator('.scale label').first().evaluate(el => {
+      const labelLines = await wind.locator('.scale label').first().evaluate(el => {
         const range = document.createRange()
         range.selectNodeContents(el.firstChild)
         return range.getClientRects().length
@@ -123,8 +137,12 @@ export async function checkOctopus(studio, page) {
       assert.equal(labelLines, 1, 'Scale fits on one line at ' + width)
       await panel.screenshot({ path: '.cache/octopus-' + width + '.png' })
     }
-    await rows.nth(1).getByLabel('Scale', { exact: true }).selectOption('Stairs')
-    await rows.nth(1).getByLabel('Steps').waitFor()
+    await edge.fill('1.12345678901234')
+    await edge.press('Enter')
+    assert.equal((await routing()).targets[1].low, 1.12345678901234)
+    assert.equal(await edge.inputValue(), '1.12345678901234')
+    await wind.getByLabel('Scale', { exact: true }).selectOption('Stairs')
+    await wind.getByLabel('Steps').waitFor()
     assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Octopus with steps at 320px')
     // Delayed commit after a same-value scene handoff must be harmless.
     const before = await routing()
