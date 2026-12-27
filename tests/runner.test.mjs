@@ -163,7 +163,7 @@ test('the CPU suite budget respects the assigned cores and its own override', ()
 // Keep the CLI fixtures separate from the parent test process.
 function fixtureEnv(cwd) {
   const env = { ...process.env, XDG_CONFIG_HOME: resolve(cwd, 'config'), CASCADE_TEST_WORKERS: '1' }
-  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_BROWSER_CPUS', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN', 'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
+  for (const key of ['NODE_TEST_CONTEXT', 'CASCADE_BROWSER_CPUS', 'CASCADE_BROWSER_WORKERS', 'CASCADE_AUDIO_BROWSER', 'CASCADE_DAWN', 'WATERFALL_REQUIRE_QUEUE', 'WATERFALL_CHECK_RUNNING'])
     delete env[key]
   return env
 }
@@ -184,6 +184,49 @@ test('child tool pools share the CPU allocation across simultaneous Node workers
     workerThreads(cpus, workers, env)
     assert.deepEqual(env, { GOMAXPROCS: String(share), RAYON_NUM_THREADS: String(share), LP_NUM_THREADS: '1' })
   }
+})
+
+test('parallel Chrome sessions share child thread budgets and finish even if one cannot launch', async t => {
+  const env = { ...fixtureEnv(await temporaryRunner(t)), CASCADE_TEST_WORKERS: '16', GOMAXPROCS: '16',
+    RAYON_NUM_THREADS: '16', LP_NUM_THREADS: '1' }
+  // The child owns the Playwright stub and the available CPU set.
+  const probe = `
+    import assert from 'node:assert/strict'
+    import { cpuBudget } from './tests/background.mjs'
+    import { runParts } from './tests/side-by-side.mjs'
+    const entries = n => Object.fromEntries(Array.from({ length: n }, (_, i) => ['view' + i, async () => new Promise(setImmediate)]))
+    for (const [requested, count, failed] of [[4, 9, false], [16, 17, false], [2, 1, false], [2, 5, true]]) {
+      if (requested !== 4) process.env.CASCADE_BROWSER_WORKERS = String(requested)
+      const lanes = Math.min(cpuBudget, requested, count)
+      const shares = []
+      let active = 0, peak = 0
+      const launch = async ({env}) => {
+        shares.push([env.GOMAXPROCS, env.RAYON_NUM_THREADS, env.LP_NUM_THREADS])
+        if (failed && shares.length === 2) throw new Error('simulated launch failure')
+        peak = Math.max(peak, ++active)
+        return { close: async () => { active-- } }
+      }
+      const result = runParts({ alone: entries(1), sideBySide: entries(count) }, launch)
+      if (failed) await assert.rejects(result, /Failed: view0/)
+      else await result
+      assert.equal(peak, lanes)
+      assert.equal(active, 0)
+      assert.equal(shares.length, count + 1)
+      for (const [i, actual] of shares.entries()) {
+        const share = String(i === 0 ? cpuBudget : Math.floor(cpuBudget / lanes))
+        assert.deepEqual(actual, [share, share, '1'])
+      }
+      assert.equal(process.env.GOMAXPROCS, '16')
+    }
+    process.env.CASCADE_BROWSER_WORKERS = '17'
+    await assert.rejects(runParts({ sideBySide: entries(1) }, () => assert.fail('unexpected launch')), /CASCADE_BROWSER_WORKERS/)
+    process.env.CASCADE_BROWSER_WORKERS = '16'
+    process.env.CASCADE_TEST_WORKERS = '1'
+    const { browserLanes } = await import('./tests/cores.mjs')
+    assert.equal(browserLanes(), 1)
+  `
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', probe], { env, encoding: 'utf8', timeout: 20000 })
+  assert.equal(result.status, 0, result.stderr + result.stdout)
 })
 
 test('one browser may use up to sixteen assigned CPUs independently of the Node pool', () => {

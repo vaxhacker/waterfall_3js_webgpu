@@ -28,6 +28,12 @@ export function cpuLanes(value = process.env.CASCADE_TEST_WORKERS ?? '16', avail
   return requestedCpus('CASCADE_TEST_WORKERS', value, available)
 }
 
+// Browser sessions each own a renderer and potentially a graphics device.
+// Keep their concurrency separate from the CPU budget available to Chrome.
+export function browserLanes(value = process.env.CASCADE_BROWSER_WORKERS ?? '4', available = availableParallelism()) {
+  return requestedCpus('CASCADE_BROWSER_WORKERS', value, cpuLanes(undefined, available))
+}
+
 // A single browser can render across more CPUs than the Node test pool.
 // Always validate the worker setting, even when the browser has its own cap.
 export function testCpus(browserCpus, available = availableParallelism()) {
