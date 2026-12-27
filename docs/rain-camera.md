@@ -21,7 +21,7 @@ The meadow opens the tour. The remaining times mark the start of each dissolve. 
 
 ## Play the keys on another scene
 
-In **Mixer → Synth**, choose a preset to load its sound and notes together. To keep the current timbre, change just **Synth pattern**. Open **Shared root and tempo** at the bottom of the same panel. Set **Audio tempo** to 64 BPM and choose the **Root pitch** from the table. These settings affect the whole ensemble. **Synth register** transposes just the bass and upper keys.
+In **Mixer → Synth**, choose a preset to load its sound and notes together. Tap **Surprise me** to try other notes with the same dial settings. Use **Back** to return to the previous groove. Open **Shared root and tempo** at the bottom of the same panel. Set **Audio tempo** to 64 BPM and choose the **Root pitch** from the table. These settings affect the whole ensemble. **Synth register** transposes just the bass and upper keys.
 
 | Synth preset | Root pitch | Synth register | Figure |
 | --- | --- | --- | --- |

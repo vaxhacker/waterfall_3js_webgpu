@@ -312,7 +312,7 @@ export const synthControls = {
 } as const
 export const synthAdvice: Record<keyof Synth, string> = {
   audioSynth: 'Blend bass and keys. A positive scene trigger route steps the bass score on each hit. A level route keeps the tempo grid.',
-  audioSynthPattern: 'Change the notes while keeping your tone settings. An Acid pattern generates a two-bar bass line. Synth preset recalls the matching sound and notes.',
+  audioSynthPattern: 'Each Tiny Acid preset pairs a sound with a groove. Surprise me changes the notes and keeps the tone settings.',
   audioSynthTune: 'Move both parts in semitones. The bass follows the shared root pitch.',
   audioSynthKeys: 'Balance the chords and high notes against the bass line.',
   audioSynthTone: 'Set the brightest point in each note’s filter envelope. This also reaches a held Acid bass note.',
