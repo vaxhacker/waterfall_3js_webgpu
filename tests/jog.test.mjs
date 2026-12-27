@@ -117,3 +117,86 @@ test('moving forward reaches the live edge and never adds noise to silence', () 
   for (let n = 0; n < 10; n++) step(-.02)
   assert.ok(tape.position().behind > .2)
 })
+
+test('torque changes pickup speed and the centre keeps the original motor response', () => {
+  const turn = torque => {
+    const d = desk()
+    d.render(rate, true)
+    d.command({ type: 'turn', seconds: -.08, torque })
+    d.render(48)
+    return d.position()
+  }
+  const soft = turn(0), studio = turn(.5), direct = turn(1)
+  assert.ok(direct.speed < studio.speed && studio.speed < soft.speed)
+  assert.ok(direct.behind > studio.behind && studio.behind > soft.behind)
+  assert.deepEqual(studio, turn(undefined))
+  assert.deepEqual(studio, turn(NaN))
+  assert.deepEqual(soft, turn(-20))
+  assert.deepEqual(direct, turn(20))
+})
+
+test('inertia changes only the coast after the hand leaves the wheel', () => {
+  const coast = inertia => {
+    const d = desk()
+    d.render(rate, true)
+    for (let i = 0; i < 15; i++) {
+      d.command({ type: 'turn', seconds: -.025, torque: .5 })
+      d.render(80)
+    }
+    const atRelease = d.position()
+    d.command({ type: 'release', inertia })
+    d.render(rate / 4)
+    return [atRelease, d.position()]
+  }
+  const [a, short] = coast(.02), [b, long] = coast(.8)
+  assert.deepEqual(a, b)
+  assert.ok(long.behind > short.behind + .2)
+  assert.ok(long.speed < short.speed)
+})
+
+test('SCRUBZ remembers only three bounded controls, even with a damaged preference', async () => {
+  const { outputFiles } = await build({ entryPoints: ['src/ui/tape-feel.ts'], bundle: true, format: 'esm', write: false, target: 'es2022' })
+  const { readFeel, studioFeel } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+  assert.equal(readFeel(null), studioFeel)
+  assert.deepEqual(readFeel({ torque: NaN, inertia: '90' }), studioFeel)
+  assert.deepEqual(readFeel({ torque: 104, inertia: 42.8, brake: -5, samples: [0, 1] }),
+    { torque: 100, inertia: 43, brake: 0 })
+})
+
+test('one rewind survives a change of view and a tap counts only once', async () => {
+  const module = await build({
+    entryPoints: ['src/sim/speaker-jog.ts'], bundle: true, format: 'esm', write: false, target: 'es2022',
+    banner: { js: 'class AudioWorkletNode { port = { postMessage() {}, close() {} }; connect() {}; disconnect() {} }' },
+  })
+  const { SpeakerJog } = await import(`data:text/javascript;base64,${Buffer.from(module.outputFiles[0].contents).toString('base64')}`)
+  let port
+  const jog = new SpeakerJog({
+    context: { audioWorklet: { async addModule() {} } },
+    connect(node) { port = node.port },
+    disconnect() {},
+  })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(jog.state, 'ready')
+  const report = (behind, speed) => port.onmessage({ data: { behind, speed, available: 20 } })
+  const seen = []
+  const closeVolume = jog.watch(pos => seen.push(pos.behind))
+  report(4, 1)
+  assert.equal(jog.returnLive(), false, 'no reverse motion')
+  report(2, -3)
+  report(2.8, 1)
+  assert.equal(jog.returnLive(), false, 'less than three seconds')
+  report(4, -2)
+  report(4.5, 1)
+  closeVolume()
+  const closeScrubz = jog.watch(pos => seen.push(-pos.behind))
+  report(4.5, .5)
+  assert.equal(jog.returnLive(), true, 'the tap brakes before returning')
+  assert.equal(jog.returnLive(), false)
+  assert.deepEqual(seen, [4, 2, 2.8, 4, 4.5, -4.5])
+  report(5, -1)
+  report(5, 1)
+  jog.move({ type: 'sleep' })
+  assert.equal(jog.returnLive(), false, 'mute cancels the gesture')
+  closeScrubz()
+  jog.close()
+})

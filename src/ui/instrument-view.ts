@@ -376,6 +376,8 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'moonbeamz') return html`<moonbeamz-studio .settings=${this.base ?? this.settings}
       .live=${this.settings} .rig=${this.standalone ? this.rig : undefined} .pins=${this.pins}
       .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></moonbeamz-studio>`
+    if (this.app === 'scrubz') return html`<scrubz-studio .jog=${this.standalone ? this.audio?.jog : undefined}
+      .muted=${!this.audible} .paused=${!this.playing} .preview=${!this.standalone}></scrubz-studio>`
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}

@@ -431,7 +431,9 @@ The same settings have sliders under **Tune waves**, **Tune the glow** and **Tun
 
 While streaming, **Stream** appears beside **Volume**. Set the outgoing level there. [Viewers and recordings stay live](TWITCH.md#speaker-and-stream-volume) while you scrub the sound in your speakers.
 
-The wheel remembers up to two minutes. Hold it still to brake. Tap **Jog** for Inertia and Brake. Use ← and → to move a second, Shift for finer control and End for live. A small amber cassette marks the speaker while you listen behind live.
+The wheel remembers up to two minutes. Hold it still to brake. Select **SCRUBZ** there or in **Apps → Sound design** to adjust the wheel. Use ← and → to move a second, Shift for finer control and End for live. A small amber cassette marks the speaker while you listen behind live.
+
+**SCRUBZ** has a second view of the same tape. Flick its wheel and switch between **Direct** for a quick stop, **Studio** for the original feel, and **Glide** for a long coast. **Torque** sets how quickly the tape reaches your hand speed. **Inertia** sets how far it coasts after release. **Brake** sets how quickly a steady finger stops it. Drag a knob up or right, hold Shift for fine changes, or double-click to restore that knob. The three settings stay in this browser when local storage is available. The audio stays in memory and disappears when the sound engine closes.
 
 Press **L** for **Mixer** and enable **Audio** on Master. Start at low volume. Open **Apps → Орбита** for the clock. Beats, Euclidean patterns and the BAD MATH patch share that clock. Water and wildlife respond to the scene in their own time.
 

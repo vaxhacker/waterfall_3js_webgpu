@@ -145,3 +145,12 @@ test('each cliff grip reaches the full slider range and clamps beyond the drawin
     }
   }
 })
+
+test('SCRUBZ is a Sound design app with device controls outside the scene', () => {
+  const app = m.definedApps.find(x => x.id === 'scrubz')
+  assert.equal(app.title, 'SCRUBZ')
+  assert.equal(app.heading, 'Sound design')
+  assert.deepEqual(app.keys, [])
+  for (const term of ['scrubz', 'torque', 'tape jog', 'rewind', 'inertia'])
+    assert.ok(m.findApps(term).ids.includes('scrubz'), term)
+})

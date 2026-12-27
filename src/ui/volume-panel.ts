@@ -63,7 +63,7 @@ export class VolumePanel extends LitElement {
     window.addEventListener('blur', this.release, { signal })
     this.slide = { y: NaN, value: this.value, moved: false }
     this.panel.showPopover()
-    // The tape trims can be opened on either side of the toolbar. Keep
+    // The stream can start or stop while the drawer is open. Keep
     // the fader under the button when the panel changes height.
     const resize = new ResizeObserver(() => this.place(anchor))
     resize.observe(this.panel)
@@ -169,7 +169,7 @@ export class VolumePanel extends LitElement {
         <meter aria-label="Outgoing audio level" min="-60" max="0" .value=${db}
           aria-valuetext=${db === -60 ? 'Silent' : db + ' dBFS'} ?data-unknown=${peak === undefined}></meter>
       ` : nothing}
-      <tape-jog .jog=${this.jog} .muted=${muted} .paused=${this.paused} .shown=${this.opened}></tape-jog>
+      <tape-jog @open-scrubz=${this.close} .jog=${this.jog} .muted=${muted} .paused=${this.paused} .shown=${this.opened}></tape-jog>
     </div>`
   }
 }

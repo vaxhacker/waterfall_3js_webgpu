@@ -1,5 +1,5 @@
 export type JogMove =
-  | { type: 'turn'; seconds: number }
+  | { type: 'turn'; seconds: number; torque?: number }
   | { type: 'release'; inertia: number }
   | { type: 'brake'; strength: number }
   | { type: 'level'; value: number }
@@ -23,7 +23,8 @@ export function jogKernel(rate: number, seconds = 120) {
   const follow = 1 - Math.exp(-1 / (.035 * rate))
   const chase = 1 - Math.exp(-1 / (.025 * rate))
   const fade = 1 / (.012 * rate)
-  let coast = 0, brake = ease, contact = 0
+  let drive = ease, coast = 0, brake = ease, contact = 0
+  let torque = .5
 
   function command(move: JogMove) {
     switch (move.type) {
@@ -40,19 +41,27 @@ export function jogKernel(rate: number, seconds = 120) {
       case 'live':
         mode = 'live'
         break
-      case 'turn':
-        if (!awake || !writer) return
+      case 'turn': {
+        if (!awake || !writer || !Number.isFinite(move.seconds)) return
         // Forward travel is spent at the live edge. A later reverse
         // gesture can leave it immediately, even during the crossfade.
         if (mode === 'live' && move.seconds >= 0) return
         if (mode === 'live' && !blend) head = writer
         if (mode !== 'turn') pending = 0
+        // Torque changes the motor's rise time, never the distance requested.
+        // The middle setting preserves the original 6 ms response.
+        const setting = move.torque ?? .5
+        if (setting !== torque && Number.isFinite(setting)) {
+          torque = Math.max(0, Math.min(1, setting))
+          drive = 1 - Math.exp(-1 / (.006 * 16 ** (.5 - torque) * rate))
+        }
         // Distribute each pointer delta over audio frames, keeping slow
         // moves continuous even at a modest pointer event rate.
         contact = Math.ceil(.05 * rate)
         pending += move.seconds * rate
         mode = 'turn'
         return
+      }
       case 'release':
         if (mode === 'live' || mode === 'play') return
         // A flick carries the speed at lift-off. Keep a final unrendered
@@ -106,7 +115,7 @@ export function jogKernel(rate: number, seconds = 120) {
       if (mode === 'turn' || mode === 'coast') {
         const step = Math.max(-48, Math.min(48, pending * chase))
         pending -= step
-        if (mode === 'turn' || Math.abs(step) > .08) speed += (step - speed) * ease
+        if (mode === 'turn' || Math.abs(step) > .08) speed += (step - speed) * (mode === 'turn' ? drive : ease)
         else {
           speed += (1 - speed) * coast
           if (Math.abs(speed - 1) < .001) {
