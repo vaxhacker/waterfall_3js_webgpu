@@ -1,7 +1,8 @@
-import type { Action } from './lisp-panel'
+import { type Action, LispPanel } from './lisp-panel'
 import type { StudioHost } from './lisp-studio'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import releases from '../releases.json' with { type: 'json' }
+import type { SettingHold } from '../sim/drivers'
 import type { EditHistory } from '../sim/edit-history'
 import { eventLog } from '../sim/event-log'
 import { outline } from '../sim/lisp'
@@ -150,6 +151,17 @@ class LispListener extends LitElement {
     this.pins = []
     this.text = ''
     this.answers = entries
+    for (const name of ['tune', 'map-lfo', 'route-amount', 'hold-setting', 'pin-setting', 'visit-scene'])
+      this.addEventListener(name, this.checkPanel, { capture: true })
+  }
+  /** A native control can still send an edit after the shell changes scenes
+   * but before Lit removes its panel. Plain setting answers keep following. */
+  private readonly checkPanel = (event: Event) => {
+    const panel = event.composedPath().find(node => node instanceof LispPanel)
+    if (!panel) return
+    // A slider releasing its hold must still be able to let go.
+    if (event.type === 'hold-setting' && (event as CustomEvent<SettingHold>).detail.hold.value === undefined) return
+    if (!panel.isConnected || this.feed.panels.get(panel.number) !== panel || this.catchUp()) event.stopPropagation()
   }
   private get app(): AppView {
     const { noHdr, history, moving } = this
@@ -196,9 +208,10 @@ class LispListener extends LitElement {
   }
   /** Replace the answer itself. Sleeping panels and closed windows can then
    * never remount an old button or an editor against the next scene. */
-  private retirePanels() {
+  private retirePanels(reason = 'Scene changed') {
     const last = entries.findLast(entry => entry.lines.some(panelLine))
     if (!last) return false
+    const focused = [...this.feed.panels.values()].some(panel => panel.matches(':focus-within'))
     this.feed.panels.clear()
     // Leave the commands in place. One quiet line at the last panel covers
     // all the panels closed together. Subsequent cues add nothing to the log.
@@ -207,11 +220,14 @@ class LispListener extends LitElement {
       if (!entry.lines.some(panelLine)) return entry
       const lines = entry.lines.filter(line => !panelLine(line))
       closed += entry.lines.length - lines.length
-      if (entry === last) lines.push({ text: closed === 1 ? 'Scene changed' : `Scene changed · ${closed} panels closed`, quiet: true })
+      if (entry === last) lines.push({ text: closed === 1 ? reason : `${reason} · ${closed} panels closed`, quiet: true })
       return { ...entry, lines }
     })
     this.renderRoot?.querySelector<CommandLog>('command-log')?.keepPlace()
     this.answers = entries
+    // Keep the keyboard in Lisp only if the disappearing control had it.
+    // On a phone this would summon the on-screen keyboard.
+    if (focused && !matchMedia('(pointer: coarse)').matches) this.prompt?.focus({ preventScroll: true })
     return true
   }
   /** Local names go when something else was opened, also while this window was
@@ -221,6 +237,7 @@ class LispListener extends LitElement {
     const clock = this.hostApp?.clock()
     const cue = clock?.owner
     const moved = scene !== clock?.scene
+    const stayedAfterTour = cueOwner && !cue && !moved && now === opened
     const changed = now !== opened || cue !== cueOwner || moved || panelVisit !== clock?.visit
     if (now && now !== opened) language().leave()
     else if (cueOwner && !cue) {
@@ -232,7 +249,7 @@ class LispListener extends LitElement {
     scene = clock?.scene
     panelVisit = clock?.visit
     opened = now
-    return changed && this.retirePanels()
+    return changed && this.retirePanels(stayedAfterTour ? 'Tour ended' : 'Scene changed')
   }
 
   private async enter(input: string, instance?: Action['state']) {

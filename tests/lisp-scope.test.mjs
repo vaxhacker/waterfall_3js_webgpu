@@ -33,6 +33,13 @@ const { outputFiles } = await build({
       const $elements = new Map
       const customElements = { define: (name, element) => $elements.set(name, element) }
       const location = { protocol: 'file:', hash: '' }
+      // Saved layouts use the page's storage even when the listener is closed.
+      const $storage = new Map
+      const localStorage = {
+        getItem: key => $storage.get(key) ?? null,
+        setItem: (key, value) => $storage.set(key, value),
+        removeItem: key => $storage.delete(key),
+      }
     `,
   },
 })
@@ -165,7 +172,7 @@ test('scene and tour changes retire mounted and sleeping Lisp panels', () => {
     check(() => load(away), 'Scene changed · 2 panels closed')
     check(() => shell.openTour(tour()))
     check(() => run(2.1))
-    check(() => shell.stopTour())
+    check(() => shell.stopTour(), 'Tour ended')
     check(() => shell.openTour(other))
     panel()
     say('(scene "lamp street")')
@@ -219,7 +226,7 @@ test('Stop on the same scene folds only the panels, once for the whole group', (
     assert.equal(first.input, '(embed "Mixer")')
     assert.deepEqual(first.lines, [])
     assert.equal(control.lines[0].shown.kind, 'setting')
-    assert.deepEqual(last.lines, [{ text: 'Scene changed · 2 panels closed', quiet: true }])
+    assert.deepEqual(last.lines, [{ text: 'Tour ended · 2 panels closed', quiet: true }])
     const before = app.tunes
     app.click(state)
     assert.equal(app.tunes, before)
