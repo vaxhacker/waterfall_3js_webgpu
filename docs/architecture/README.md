@@ -4,6 +4,8 @@
 
 Next: [add a feature](EXTENDING.md) · [what to improve, and which parts could be libraries](LIBRARIES.md)
 
+See the [architecture roadmap](ROADMAP.md) for review order and acceptance checks.
+
 ## Application layers
 
 ![The shell uses the interface, the renderer and the simulation. Interface and renderer both import the simulation, which imports neither.](layers.svg)
