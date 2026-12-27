@@ -38,6 +38,7 @@ export async function checkConsoleParts(page) {
     await checkChoices(page)
     await checkButtons(page)
     await checkMapping(page)
+    await checkCompactMap(page)
     await checkRouteRetirement(page)
     await checkMover(page)
     await checkBank(page)
@@ -333,6 +334,39 @@ async function checkMapping(page) {
   await p.host.locator('.depth').click()
   await p.host.locator('.amount').waitFor({ state: 'detached' })
   assert.deepEqual(await p.heard(), [['amount-open', false]])
+}
+
+async function checkCompactMap(page) {
+  // Map starts from the main slider. The SC socket is absent until the
+  // first render, and the same control can change hands during that render.
+  for (const action of ['open', 'param', 'visit', 'unlink', 'fold', 'detach', 'close', 'newer']) {
+    const p = await mount(page, 'flow-slider', { param: 'spray', value: 1, compact: true, mask: 16, scene: {}, sources: {} }, 260)
+    assert.equal(await p.host.locator('[data-bit="16"]').count(), 0)
+    const result = await p.host.evaluate(async (row, action) => {
+      let requests = 0
+      row.addEventListener('get-chain', e => {
+        if (e.composedPath()[0] === row) requests++
+      })
+      const pending = row.openAmount(16)
+      if (action === 'param') row.param = 'mist'
+      if (action === 'visit') row.scene = {}
+      if (action === 'unlink') row.mask = 0
+      if (action === 'fold') row.setAttribute('folded', '')
+      if (action === 'detach') {
+        row.remove()
+        document.body.append(row)
+      }
+      if (action === 'close') row.mapping = false
+      if (action === 'newer') await row.openAmount(16)
+      await pending
+      await row.updateComplete
+      return [row.shadowRoot.querySelectorAll('sidechain-fields').length, requests]
+    }, action)
+    const open = action === 'open' || action === 'newer'
+    assert.deepEqual(result, open ? [1, 1] : [0, 0], action)
+    if (open) await p.host.getByRole('slider', { name: 'Sidechain amount · Spray' }).waitFor()
+    assert.deepEqual(await p.heard(), [], action)
+  }
 }
 
 async function checkRouteRetirement(page) {

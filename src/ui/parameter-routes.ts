@@ -68,6 +68,7 @@ export class ParameterRoutes extends LitElement {
   protected get docked() { return false }
   private chain?: Sidechain
   private editor?: Socket
+  private opening?: object
   private hold = 0
   private held = false
 
@@ -80,6 +81,7 @@ export class ParameterRoutes extends LitElement {
       (!socket.connected || !!(this.mask & socket.bit)) && controlAvailable(socket.button)
   }
   private readonly retireEditor = () => {
+    delete this.opening
     this.editing = 0
     delete this.chain
     this.editor?.watch.abort()
@@ -137,11 +139,22 @@ export class ParameterRoutes extends LitElement {
     this.retireEditor()
     if (bit === 16) {
       if (!sidechainBankReady(this)) return
-      if (this.compact && !this.hasAttribute('rotary')) this.mapping = true
-      emit(this, 'get-chain', (chain: Sidechain) => { this.chain = chain })
+      if (this.compact && !this.hasAttribute('rotary')) {
+        // Map can target a collapsed slider. Its SC socket exists only after
+        // the strip renders. A new visit, unlink or second request wins.
+        const { scene, param, mask } = this
+        const opening = {}
+        this.opening = opening
+        this.mapping = true
+        await this.updateComplete
+        if (this.opening !== opening) return
+        delete this.opening
+        if (!this.mapping || this.scene !== scene || this.param !== param || ((mask & bit) && !(this.mask & bit))) return
+      }
     }
     const target = this.renderRoot.querySelector<HTMLElement>(`[data-bit="${bit}"]`)
     if (!target || !controlAvailable(target)) return
+    if (bit === 16) emit(this, 'get-chain', (chain: Sidechain) => { this.chain = chain })
     const editor = this.socket(target, bit)
     this.editor = editor
     const { signal } = editor.watch
