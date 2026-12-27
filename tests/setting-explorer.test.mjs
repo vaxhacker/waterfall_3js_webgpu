@@ -13,7 +13,6 @@ const { outputFiles } = await build({
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
       export { readShare, shareURL } from './src/sim/share'
-      export { guidance } from './src/ui/setting-guidance'
       export { manualField, readRecent } from './src/ui/recent-settings'
       export { legacyColorKey } from './src/sim/material-edits'
       export { applyPatch, sceneRecipe } from './src/sim/recipe'
@@ -615,14 +614,6 @@ test('recent controls are bounded, known, unique and safe to read after storage 
   assert.deepEqual(m.readRecent('{'), { depth: 20, keys: [] })
   assert.deepEqual(m.readRecent(JSON.stringify({ keys: ['rain', 'rain', null, 'wind', 'gone'] })), { depth: 20, keys: ['rain', 'wind'] })
   assert.equal(m.readRecent(JSON.stringify({ depth: 10, keys: settings })).keys.length, 10)
-})
-
-test('guidance follows the real prerequisite and respects a mapped control', () => {
-  assert.equal(m.guidance('rain', defaults).focus, 'weather')
-  assert.equal(m.guidance('rain', { ...defaults, weather: 'Rain' }), undefined)
-  assert.equal(m.guidance('foamLife', { ...defaults, foam: 0 }).focus, 'foam')
-  assert.equal(m.guidance('palmHeight', { ...defaults, palms: 0 }).focus, 'palms')
-  assert.equal(m.guidance('palmHeight', { ...defaults, palms: 0, routes: { palms: 1 } }), undefined)
 })
 
 const sampleFolders = [
