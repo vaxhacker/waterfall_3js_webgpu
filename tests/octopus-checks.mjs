@@ -470,6 +470,16 @@ export function octopusChecks(m) {
     assert.ok(!dials.includes('octopus'))
   })
 
+  test('exporting a tour treats a fresh copy of the empty Octopus like the default', () => {
+    const exportSettings = octopus => JSON.parse(JSON.stringify({ settings: { octopus } }, m.skipUnused)).settings
+    const empty = structuredClone(m.defaults.octopus)
+    assert.deepEqual(exportSettings(empty), exportSettings(m.defaults.octopus))
+    assert.deepEqual(exportSettings(empty), {})
+    for (const octopus of [{ ...empty, source: 'flow' }, connect(plain(), 'mist', 'wind').octopus]) {
+      assert.deepEqual(exportSettings(octopus), { octopus })
+    }
+  })
+
   test('scene and tour settings round-trip the input and all assignments, old scenes get an empty device', () => {
     const s = applyPatch(connect(plain(), 'mist', 'wind'), { octopusInput: 74 })
     const json = value => JSON.parse(JSON.stringify(value))
