@@ -19,6 +19,8 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
   const meter = new Float32Array(1)
   const ease = 1 - Math.exp(-1 / (.004 * rate))
   const roll = 1 - Math.exp(-2 * Math.PI * 3400 / rate)
+  const gainFrames = Math.round(.008 * rate)
+  let currentGain = 0, gainRatio = 1, gainLeft = 0
   let head = 0, level = 1, gate = 1, blend = 0, wet = 0
   let firstStep = true
   let steps = 0, phase = 0, speed = 0, depth = 0, echoes = 0, feedback = 0, width = 0
@@ -39,6 +41,7 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
       taps[0] = taps[1] = .75 * beat * rate
     }
     if (flight || drive) {
+      const previous = gain
       gain = 10 ** ((s.audioFlightDrive ?? s.audioBurnDrive ?? 0) / 20)
       const next = Math.tan(Math.PI * Math.min(.44, (s.audioFlightCutoff ?? s.audioBurnCutoff!) / rate))
       // Start at the saved cutoff. Glide live changes in octaves from the
@@ -55,6 +58,13 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
       depth = (s.audioFlightDepth ?? 0) / 100
       steps = Math.round(s.audioFlightPattern ?? 0)
       echoes = (s.audioFlightEcho ?? 0) / 100
+      // Preserve the opening attack. Live edits move in dB from the
+      // current gain, including reversals during an unfinished ramp.
+      if (!currentGain) currentGain = gain
+      else if (gain !== previous) {
+        gainRatio = (gain / currentGain) ** (1 / gainFrames)
+        gainLeft = gainFrames
+      }
     }
     if (peak) {
       ceiling = 10 ** (s.audioPeakCeiling! / 20)
@@ -77,6 +87,7 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
     for (let i=0; i<outL.length; i++) {
       const l = left?.[i] || 0, r = right ? (right[i] || 0) : l
       blend += (wet - blend) * ease
+      if (gainLeft) currentGain = --gainLeft ? currentGain * gainRatio : gain
       if (peak) {
         const target = Math.min(1, ceiling / Math.max(1e-10, Math.abs(l), Math.abs(r)))
         level = target < level ? target : level + (target - level) * release
@@ -119,7 +130,7 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
           let signal = ear ? r : l
           if (flight || drive) {
             const g = corner
-            const x = Math.tanh(signal * gain) / Math.sqrt(gain)
+            const x = Math.tanh(signal * currentGain) / Math.sqrt(currentGain)
             const v = (band[ear]! + g * (x - filters[ear]!)) * h
             const low = filters[ear]! + g * v
             band[ear] = 2 * v - band[ear]!

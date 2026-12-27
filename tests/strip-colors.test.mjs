@@ -79,6 +79,36 @@ test('complementary delay bands reconstruct exactly and dotted repeats land at 3
   const [dotted] = render('Dotted', { audioDottedMix:100 }, impulse)
   assert.equal(dotted.findIndex(x=>Math.abs(x)>1e-6),18000)
 })
+test('Drive gain moves smoothly on a held signal and lands on the saved sound', () => {
+  const factory = Function('return (' + m.colorKernel.toString() + ')')()
+  for (const rate of [32000, 44100, 48000, 96000, 192000]) for (const name of ['Drive', 'TURBULENCE']) {
+    const max = name === 'Drive' ? 30 : 24
+    const frame = db => name === 'Drive'
+      ? { audioTempo: 120, audioBurnMix: 100, audioBurnCutoff: 8200, audioBurnDrive: db }
+      : { audioTempo: 120, audioFlightMix: 100, audioFlightCutoff: 4600, audioFlightDrive: db, audioFlightDepth: 0 }
+    const moving = factory(rate, frame(0), name), saved = factory(rate, frame(max), name)
+    const x = new Float32Array(128).fill(.4), y = new Float32Array(128).fill(-.23)
+    const l = new Float32Array(128), r = new Float32Array(128)
+    const a = new Float32Array(128), b = new Float32Array(128)
+    let previous = 0, jump = 0
+    for (let block = 0; block < 84; block++) {
+      if (block === 20 || block === 23) moving.update(frame(max))
+      if (block === 21) moving.update(frame(0))
+      if (block > 23) moving.update(frame(max))
+      moving.process(block * 128 / rate, x, y, l, r)
+      saved.process(block * 128 / rate, x, y, a, b)
+      if (block === 19) assert.ok(l[127] - a[127] > .1)
+      for (const v of l) {
+        if (block >= 20) jump = Math.max(jump, Math.abs(v - previous))
+        previous = v
+      }
+    }
+    assert.ok(jump < .006 * 48000 / rate, name + ' at ' + rate + ' Hz jumped ' + jump)
+    assert.deepEqual(l, a)
+    assert.deepEqual(r, b)
+  }
+})
+
 test('gate steps mute and reopen the signal, and peak limit stays linked', () => {
   const x = new Float32Array(24000).fill(.7)
   const [y] = render('TURBULENCE',{audioFlightMix:100,audioFlightEcho:0,audioFlightDepth:100,audioFlightPattern:5},x)
