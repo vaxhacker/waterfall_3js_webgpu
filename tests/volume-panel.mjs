@@ -209,7 +209,10 @@ async function checkRepeatedHolds(page, fixture, listen, mobile) {
 export async function checkInstrumentMaster(fixture) {
   const results = await fixture.evaluate(el => {
     const results = []
-    for (const [tag, bus] of [['wf33-studio', 'Wf33'], ['wf2080-studio', 'Wf2080'], ['pan-ford-studio', 'PanFord']]) {
+    for (const [tag, bus] of [
+      ['wf33-studio', 'Wf33'], ['wf2080-studio', 'Wf2080'],
+      ['pan-ford-studio', 'PanFord'], ['leakypipe-studio', 'LeakyPipe'],
+    ]) {
       const panel = document.createElement(tag)
       const key = `audio${bus}`, mute = `audioMix${bus}Mute`, dry = `audioMix${bus}Dry`
       const settings = { ...el.lab.settings, audioLevel: 0, [key]: 0, [mute]: 1, [dry]: -60 }
@@ -220,6 +223,7 @@ export async function checkInstrumentMaster(fixture) {
       const press = () => {
         panel.startedAt = -Infinity // Two separate gestures outside the double-click guard.
         if (bus === 'PanFord') panel.power()
+        else if (bus === 'LeakyPipe') panel.toggleValve()
         else panel.press(1, 1)
         panel.settings = { ...panel.settings, ...patch }
       }
@@ -324,11 +328,12 @@ export async function checkStreamInstruments(fixture) {
 /** The local fader alone must not freeze the readouts of audible sources. */
 export async function checkStreamMeters(fixture) {
   const checks = await fixture.evaluate(async el => {
+    const inserts = ['gate-device', 'audiowarmer-device', 'fumarole-device']
     const tags = [
       'brin-studio', 'infinity-looper', 'city-studio', 'synth-studio', 'chant-studio', 'carrier-studio',
       'grain-studio', 'rainmaker-studio', 'drone-studio', 'bells-studio', 'fire-studio', 'field-recorder',
       'metal-studio', 'falls-studio', 'aviary-studio', 'choir-studio', 'mushikago-studio', 'break-editor', 'spirit-studio',
-      'reverb-device', 'echo-device',
+      'leakypipe-studio', 'reverb-device', 'echo-device', ...inserts,
     ]
     const samples = []
     // Attach through a real studio window so the app must supply the
@@ -343,7 +348,9 @@ export async function checkStreamMeters(fixture) {
       editor.pins = []
       editor.running = true
       if (tag === 'reverb-device') editor.enabled = true
-      editor.settings = { ...el.lab.settings, audioLevel: 0, audioCarrier: 40, audioGrains: 40,
+      const insert = inserts.includes(tag)
+      if (insert) editor.track = 'Master'
+      editor.settings = { ...el.lab.settings, audioLevel: 0, audioLeakyPipe: 40, audioCarrier: 40, audioGrains: 40,
         audioSpirit: 40, audioChant: 40, audioRainmaker: 40, audioSynth: 40, audioBrin: 40, audioCity: 40 }
       if (tag === 'echo-device') {
         // The controls can show the authored level while the live mix
@@ -353,21 +360,35 @@ export async function checkStreamMeters(fixture) {
         editor.settings = { ...editor.live, audioLevel: 50 }
       }
       frame.append(editor)
-      const blocked = async level => {
-        air.streamLevel = level
+      const blocked = async (level, { sound = true, speakersMuted = false } = {}) => {
+        Object.assign(air, { streamLevel: level, sound, speakersMuted })
         air.dispatchEvent(new Event('change'))
         await editor.updateComplete
         const root = editor.shadowRoot
         const display = root.querySelector('carrier-scope,grain-display')
-        return /Master (?:level )?(?:at )?(?:zero|0)|Raise Master level/i.test(display?.status ?? root.textContent)
+        const silent = /Master (?:level )?(?:at )?(?:zero|0)|Raise Master level|Outputs muted/i
+          .test(display?.status ?? root.textContent)
+        if (insert) {
+          const meter = root.querySelector('gate-lane,spring-pool,vent-lens')
+          if (meter?.active !== !silent) throw Error(tag + ' meter disagrees with its label at stream level ' + level)
+        }
+        return silent
       }
       try {
         samples.push({ tag, quiet: await blocked(0), stream: await blocked(45), back: await blocked(0) })
+        if (insert) {
+          // Neither fader alone tells whether its destination is muted.
+          const quiet = await blocked(45, { sound: false })
+          editor.settings = { ...editor.settings, audioLevel: 50 }
+          const stream = await blocked(45, { speakersMuted: true })
+          const back = await blocked(0, { speakersMuted: true })
+          samples.push({ tag: tag + ' muted outputs', quiet, stream, back })
+        }
       } finally {
         editor.remove()
       }
     }
-    Object.assign(air, { state: 'idle', streamLevel: undefined })
+    Object.assign(air, { state: 'idle', streamLevel: undefined, sound: true, speakersMuted: false })
     return samples
   })
   for (const { tag, ...levels } of checks)

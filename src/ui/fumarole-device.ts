@@ -8,6 +8,7 @@ import type { StripReading } from '../sim/strip-worklet'
 import { insertStatus } from './insert-status'
 import './maker-mark'
 import { OutputDevice } from './output-device'
+import { PanelOutput } from './panel-output'
 import './picture-choice'
 import type { PictureOption } from './picture-choice'
 import style from './styles/fumarole-device.css'
@@ -53,6 +54,7 @@ export class FumaroleDevice extends OutputDevice {
   static override styles = [...super.styles, style]
   static override properties = { ...super.properties, track: {}, state: { state: true } }
   declare track: TrackId
+  private readonly outputs = new PanelOutput(this)
   /** What the running filter last said of itself. */
   declare private state: StripReading['state'] | undefined
 
@@ -60,7 +62,7 @@ export class FumaroleDevice extends OutputDevice {
   private get unit() { return this.audio?.vent?.(this.track) }
   private get bypassed() { return this.settings[this.keys.audioVentBypass] >= .5 }
   private get active() {
-    return !!this.running && !this.bypassed && !!this.settings[this.keys.audioVentMix] && !!this.settings.audioLevel
+    return !!this.running && !this.bypassed && !!this.settings[this.keys.audioVentMix] && !!this.outputs.destination
   }
   private readonly sample = () => {
     const reading = this.unit?.read()
@@ -112,7 +114,7 @@ export class FumaroleDevice extends OutputDevice {
   }
   protected override render() {
     const s = this.settings, k = this.keys
-    const status = insertStatus(s, this.track, {
+    const status = insertStatus(s, this.track, this.outputs, {
       bypassed: this.bypassed, mix: s[k.audioVentMix], running: !!this.running,
       state: this.active ? this.state : undefined,
     })

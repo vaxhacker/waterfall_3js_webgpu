@@ -8,6 +8,7 @@ import './gate-lane'
 import { insertStatus } from './insert-status'
 import './maker-mark'
 import { OutputDevice } from './output-device'
+import { PanelOutput } from './panel-output'
 import style from './styles/gate-device.css'
 
 const recipes = new Map<TrackId, Record<string, Partial<Settings>>>()
@@ -25,6 +26,7 @@ export class GateDevice extends OutputDevice {
   static override styles = [...super.styles, style]
   static override properties = { ...super.properties, track: {}, state: { state: true }, open: { state: true } }
   declare track: TrackId
+  private readonly outputs = new PanelOutput(this)
   /** What the running gate last said of itself. */
   declare private state: StripReading['state'] | undefined
   declare private open: boolean | undefined
@@ -33,7 +35,7 @@ export class GateDevice extends OutputDevice {
   private get bypassed() { return this.settings[this.keys.audioGateBypass] >= .5 }
   private get active() {
     const s = this.settings, k = this.keys
-    return !!this.running && gateWorks(s[k.audioGateBypass], s[k.audioGateFloor]) && !!s.audioLevel
+    return !!this.running && gateWorks(s[k.audioGateBypass], s[k.audioGateFloor]) && !!this.outputs.destination
   }
   private readonly sample = () => {
     const reading = this.audio?.gate?.(this.track)?.read()
@@ -47,7 +49,7 @@ export class GateDevice extends OutputDevice {
     const s = this.settings, k = this.keys
     // At a floor of 0 dB a closed gate is as loud as an open one.
     if (!this.bypassed && s[k.audioGateFloor] >= 0) return 'Floor at 0 dB, nothing closes'
-    return insertStatus(s, this.track, {
+    return insertStatus(s, this.track, this.outputs, {
       bypassed: this.bypassed, mix: 100, running: !!this.running, state: this.active ? this.state : undefined,
     })
   }

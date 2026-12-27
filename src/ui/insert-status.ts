@@ -3,9 +3,10 @@ import { isReturn, type TrackId } from '../sim/insert-design'
 import { busAudible, mixKey } from '../sim/mixer'
 import type { Settings } from '../sim/settings'
 import type { StripReading } from '../sim/strip-worklet'
+import type { PanelOutput } from './panel-output'
 import { returnStatus } from './return-status'
 
-export function insertStatus(s: Settings, id: TrackId, effect: {
+export function insertStatus(s: Settings, id: TrackId, output: PanelOutput, effect: {
   bypassed: boolean
   /** Its Mix, 0 to 100. */
   mix: number
@@ -15,7 +16,7 @@ export function insertStatus(s: Settings, id: TrackId, effect: {
 }) {
   if (effect.bypassed) return 'Bypassed'
   if (!effect.mix) return 'Dry only'
-  if (!s.audioLevel) return 'Master level 0'
+  if (!output.destination) return output.muteReason('Master level 0')
   if (!effect.running) return 'Playback stopped'
   if (isReturn(id)) {
     const blocked = returnStatus(s, id)

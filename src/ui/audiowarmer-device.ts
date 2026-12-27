@@ -11,6 +11,7 @@ import './face-picker'
 import { insertStatus } from './insert-status'
 import './maker-mark'
 import { OutputDevice } from './output-device'
+import { PanelOutput } from './panel-output'
 import './picture-choice'
 import type { PictureOption } from './picture-choice'
 import './spring-pool'
@@ -38,13 +39,14 @@ export class AudiowarmerDevice extends OutputDevice {
   static override styles = [...super.styles, style]
   static override properties = { ...super.properties, track: {}, state: { state: true } }
   declare track: TrackId
+  private readonly outputs = new PanelOutput(this)
   /** What the running warmer last said of itself. */
   declare private state: StripReading['state'] | undefined
 
   private get keys() { return deviceKeys(this.track) }
   private get bypassed() { return this.settings[this.keys.audioWarmBypass] >= .5 }
   private get active() {
-    return !!this.running && !this.bypassed && !!this.settings[this.keys.audioWarmMix] && !!this.settings.audioLevel
+    return !!this.running && !this.bypassed && !!this.settings[this.keys.audioWarmMix] && !!this.outputs.destination
   }
   private readonly preview = (id: WarmModel) => warmthFace(id, this.settings[this.keys.audioWarmDrive])
   private choose(event: CustomEvent<WarmModel>) {
@@ -72,7 +74,7 @@ export class AudiowarmerDevice extends OutputDevice {
   protected override render() {
     const s = this.settings, k = this.keys, [, , hottest] = audiowarmer.controls.audioWarmDrive
     const model = warmModel(s[k.audioWarmModel])
-    const status = insertStatus(s, this.track, {
+    const status = insertStatus(s, this.track, this.outputs, {
       bypassed: this.bypassed, mix: s[k.audioWarmMix], running: !!this.running, state: this.active ? this.state : undefined,
     })
     return html`<section class="chassis" aria-label="AUDIOWARMER warmer">
