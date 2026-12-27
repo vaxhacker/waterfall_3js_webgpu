@@ -27,6 +27,7 @@ import { createCarrier } from './carrier'
 import { createTail } from './pan-ford-tail'
 import { bassHeadroom } from './bass-headroom'
 import { createSequencer } from './sequencer'
+import { beatMix } from './beat-devil'
 import { moodScore } from './mood-score'
 import { chordPitch, overlay } from './mood-design'
 import { echoPlayer } from './echo'
@@ -511,7 +512,7 @@ export function createStudio(
     glass.select(s.audioNightBank, s.audioBeat ? s.audioBreakKit : 0)
     glass.update(s.audioNightGlass)
     if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
-    mixer.update(s, timing, area)
+    mixer.update(s.audioBeatDevil ? beatMix(s, timeline.at(ctx.currentTime)) : s, timing, area)
     dryBus.update(s)
     tone.update(s)
     const standalone = s.effectChains?.Master

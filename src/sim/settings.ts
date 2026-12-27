@@ -155,8 +155,8 @@ const lfoControls = Object.fromEntries(
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
 // Keep the original field recorder and pool controls at their saved indices.
-const { audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, ...audio } = audioDefaults
-const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, audioSynthWave: waveControl, ...dials } = audioControls
+const { audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, audioBeatDevil, ...audio } = audioDefaults
+const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, audioSynthWave: waveControl, audioBeatDevil: beatControl, ...dials } = audioControls
 // Preserve the released 1.16 strip immediately after Monolith. Later
 // processors extend every strip, including this one, at the end of the file.
 function splitAudio<T extends object>(table: T) {
@@ -1116,6 +1116,7 @@ export const controls = {
     bashDither: ['Dither crush', 0, 1, .01, ''],
     bashHold: ['Packet hold', 0, 1, .01, ''],
     bashMosh: ['Vector smear', 0, 1, .01, ''],
+    audioBeatDevil: beatControl,
   } as const),
 } as const
 export type Parameter = keyof typeof controls
@@ -1349,6 +1350,7 @@ export const defaults: Settings = {
     ...spaceDefaults,
     ...videoDefaults,
     px24: null,
+    audioBeatDevil,
   }),
 }
 

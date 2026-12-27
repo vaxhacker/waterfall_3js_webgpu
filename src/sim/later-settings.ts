@@ -11,6 +11,7 @@ import { floorDials } from './hard-floor'
 import { insertDefaults, insertOwners, isSpaceInsert, type Processor } from './insert-design'
 import { mixerDefaults } from './mixer'
 import { sceneryDefaults } from './scenery'
+import { beatDevil } from './beat-devil-design'
 import { mood } from './mood-design'
 import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
@@ -73,4 +74,5 @@ export const laterDefaults = {
   sunColumns: 0,
   ...videoDefaults,
   px24: null,
+  ...beatDevil.defaults,
 }

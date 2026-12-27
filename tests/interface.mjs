@@ -473,6 +473,7 @@ const city = bench(async page => {
 })
 
 const synths = bench(async page => {
+  await (await import('./beat-devil-device.mjs')).checkBeatDevil(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
