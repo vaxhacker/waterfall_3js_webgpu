@@ -256,6 +256,27 @@ test('undo on the other bank follows a paired Master change only while both line
   assert.equal(edits.history.line.at, at)
 })
 
+test('a Master drag stays separate from the prior edit on either deck', async () => {
+  for (const undoFrom of ['A', 'B']) {
+    const { edits, mix, a, b, look } = await mixerHistory()
+    edits.gesture.serial++
+    b.settings = { ...b.settings, audioLevel: 52, audioMixFallsPan: -7 }
+    look()
+    const before = edits.history.size
+    edits.gesture.serial++
+    for (const value of [39, 25, 0]) {
+      mix.display(a.settings, value)
+      look()
+    }
+    assert.equal(edits.history.size, before + 2, 'one Master step per deck')
+    const slot = mix.slot(undoFrom)
+    edits.undo(false, slot)
+    assert.deepEqual([a.settings.audioLevel, b.settings.audioLevel, b.settings.audioMixFallsPan], [23, 52, -7])
+    edits.redo(false, slot)
+    assert.deepEqual([a.settings.audioLevel, b.settings.audioLevel, b.settings.audioMixFallsPan], [0, 0, -7])
+  }
+})
+
 test('Mixer history ignores a stale bank and held keys stop before opening scenes', async () => {
   const { shell, edits, mix, a, b, pan, arrivals } = await mixerHistory()
   pan(a, -12)
