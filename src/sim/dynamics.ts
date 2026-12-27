@@ -51,11 +51,10 @@ import { Quench } from './steam'
 import { SkipSchedule } from './skipping'
 import { skipLift, skipSpin, skipTurn, stoneAtRelease, stoneProfiles, type Stone } from './stone'
 
-import { STEP } from './wave-step'
-export { STEP, solverSteps, waveSpeed } from './wave-step'
+import { MAX_IMPACTS, STEP } from './wave-step'
+export { MAX_IMPACTS, STEP, solverSteps, waveSpeed } from './wave-step'
 
 export const MAX_BODIES = 4096
-export const MAX_IMPACTS = 32
 
 export function fresnel(ior: number) {
   return ((ior - 1) / (ior + 1)) ** 2

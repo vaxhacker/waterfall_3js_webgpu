@@ -1,6 +1,7 @@
 import type { Settings } from './settings'
 
 export const STEP = 1 / 120
+export const MAX_IMPACTS = 32
 
 export function waveSpeed(s: Settings) {
   return Math.sqrt(s.gravity * 1.15) * s.travel
