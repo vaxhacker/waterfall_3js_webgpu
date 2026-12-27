@@ -62,6 +62,19 @@ export class AchievementsBrowser extends LitElement {
     this.group = 'all'
     this.order = 'catalog'
   }
+  /** A toast can point outside the current search or category. */
+  async reveal(id: string) {
+    if (!achievementById.has(id)) return
+    this.query = this.chapter = ''
+    this.selected = id
+    await this.updateComplete
+    const list = this.renderRoot.querySelector<RecordList>('record-list')
+    await list?.updateComplete
+    list?.focus({ preventScroll: true })
+    const reader = this.renderRoot.querySelector('.reader')
+    if (reader) reader.scrollTop = 0
+    await this.turnTo()
+  }
   override focus(options?: FocusOptions) {
     this.renderRoot.querySelector<SearchField>('search-field')?.focus(options)
   }
@@ -142,6 +155,8 @@ export class AchievementsBrowser extends LitElement {
   private options(selected: string) {
     const { progress } = this.watched
     return html`<footer>
+      <label><input type="checkbox" .checked=${progress.toasts}
+        @change=${(event: Event) => { progress.toasts = (event.currentTarget as HTMLInputElement).checked }}>Show toasts</label>
       <small role="status" class=${this.leaving ? 'leaving' : ''}>${this.leaving ? 'This locks every achievement again.' : 'Kept in this browser only.'}</small>
       <button type="button" ?disabled=${!selected} @click=${() => this.report(achievementById.get(selected))}>Report a problem</button>
       <button type="button" @blur=${() => (this.leaving = false)} @click=${() => {
