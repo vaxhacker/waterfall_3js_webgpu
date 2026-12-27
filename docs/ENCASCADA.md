@@ -25,6 +25,10 @@ Links in the text lead to another article, a scene, an app or a control. **Optio
 
 Under **Rivers and cascades**, start with **Gauging a river on a bend**. Trace a pulse of dye to a shoal, compare a standing wave with a hydraulic jump and work out how far the water leaves the cliff in **Drawdown at the brink**. The last five articles follow the sheet into ribbons, spray, foam and the wet mark on a rock. Each has worked numbers and sources.
 
+## Calculate a waterfall
+
+Open **Waterfall calculator** below the title of **Drawdown at the brink**, **A thinner sheet and a wider veil** or **Niagara Falls**. The [worksheet](WATERFALL-CALCULATOR.md) starts with a different example in each. A place marked **height only** supplies the drop. Its other values are illustrative. The same calculator opens on its own under **Apps → Educational**.
+
 ## Work a diagram
 
 ![The original eight working diagrams in Encascada](reviews/studio-35/diagrams.png)
