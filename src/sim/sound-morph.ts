@@ -8,6 +8,7 @@ import type { EQScope, EQSolo } from './equalizer'
 import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
 import { createInsert, followEQ, sameOrder } from './insert'
 import { blkhole } from './blkhole-design'
+import { dub, comb } from './space-design'
 import { fumarole } from './fumarole-design'
 import { audiowarmer } from './audiowarmer-design'
 import { colorPower, colorMix, isColor } from './color-design'
@@ -103,6 +104,10 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
     else if (name === 'Converter') common ||= worklets && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
     else if (name === 'BLKH0LE') common ||= worklets && (s.audioFxMasterHoleBypass ?? 0) < .5 &&
       (s.audioFxMasterHoleMix ?? blkhole.defaults.audioHoleMix) > 0
+    else if (name === 'Comb') common ||= worklets && (s.audioFxMasterCombBypass ?? 0) < .5 &&
+      (s.audioFxMasterCombMix ?? comb.defaults.audioCombMix) > 0
+    else if (name === 'SPACEDUB') common ||= worklets && (s.audioFxMasterDubBypass ?? 0) < .5 &&
+      (s.audioFxMasterDubMix ?? dub.defaults.audioDubMix) > 0
     else if (name === 'FUMAR0LE') common ||= worklets && (s.audioFxMasterVentBypass ?? 0) < .5 &&
       (s.audioFxMasterVentMix ?? fumarole.defaults.audioVentMix) > 0
     else if (name === 'AUDIOWARMER') common ||= worklets && (s.audioFxMasterWarmBypass ?? 0) < .5 &&
@@ -259,6 +264,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     return this.view
   }
   get hole() { return this.quiet ? undefined : this.fade.master.hole }
+  get resonator() { return this.quiet ? undefined : this.fade.master.resonator }
+  get dub() { return this.quiet ? undefined : this.fade.master.dub }
   get vent() { return this.quiet ? undefined : this.fade.master.vent }
   get warmth() { return this.quiet ? undefined : this.fade.master.warmth }
   get gate() { return this.quiet ? undefined : this.fade.master.gate }
