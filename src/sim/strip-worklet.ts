@@ -50,6 +50,53 @@ function register(name: string, make: (rate: number, first: object) => StripKern
 /** The text of a worklet. `make` is the source of a function of rate and first frame. */
 export const stripProcessor = (name: string, make: string) => `(${register.toString()})('${name}', ${make})`
 
+type VolumeFrame = { loudness?: number }
+
+/** Compensate a level-sensitive kernel for the gain ahead of the Master.
+ * Keep its feedback buffers at the reference level. Turning Master down
+ * also fades echoes already in memory. Other strips take the unity path. */
+function followMaster(rate: number, first: VolumeFrame, kernel: StripKernel<VolumeFrame>): StripKernel<VolumeFrame> {
+  const volume = (frame: VolumeFrame) => Math.max(.001, frame.loudness ?? 1)
+  let target = volume(first), current = target
+  let l = new Float32Array(128), r = new Float32Array(128)
+  return {
+    meter: kernel.meter,
+    update(frame) {
+      target = volume(frame)
+      kernel.update(frame)
+    },
+    process(t, left, right, outL, outR) {
+      if (target === 1 && current === 1) return kernel.process(t, left, right, outL, outR)
+      const count = outL.length
+      if (count !== l.length) {
+        l = new Float32Array(count)
+        r = new Float32Array(count)
+      }
+      // Follow the fader over 22 ms. Undo and restore the same ramp so
+      // that any dry component remains continuous while the fader moves.
+      const distance = current - target
+      const next = Math.abs(distance) < 1e-6 ? target : target + distance * Math.exp(-count / (.022 * rate))
+      const step = (next - current) / count
+      for (let i = 0; i < count; i++) {
+        const gain = current + step * i
+        if (left) l[i] = left[i]! / gain
+        if (right) r[i] = right[i]! / gain
+      }
+      kernel.process(t, left && l, right && r, outL, outR)
+      for (let i = 0; i < count; i++) {
+        const gain = current + step * i
+        outL[i] = outL[i]! * gain
+        outR[i] = outR[i]! * gain
+      }
+      current = next
+    },
+  }
+}
+
+/** For processors with drive, envelopes or stored tails on Master. */
+export const volumeStripProcessor = (name: string, make: string) =>
+  stripProcessor(name, `(rate,frame)=>(${followMaster.toString()})(rate,frame,(${make})(rate,frame))`)
+
 interface StripEffect<Frame extends object> {
   processor: string
   source: () => string

@@ -2,7 +2,7 @@ import { combChords, echoTime, echoTransport, type SpaceFrame } from './space-de
 import { combKernel } from './comb-filter'
 import { cloudKernel } from './spacedub'
 import { echoKernel } from './space-echo'
-import { stripProcessor, stripWorklet } from './strip-worklet'
+import { stripWorklet, volumeStripProcessor } from './strip-worklet'
 
 /** Crossfade only wet returns. Keep one dry path and suspend the other
  * engine outside the transition. Reset its history without clearing a tape
@@ -49,9 +49,9 @@ export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloud
   return { process, update, meter }
 }
 const dubName = 'cascade-spacedub', combName = 'cascade-comb'
-export const dubSource = () => stripProcessor(dubName, `(r,s)=>(${dubKernel.toString()})(r,s,
+export const dubSource = () => volumeStripProcessor(dubName, `(r,s)=>(${dubKernel.toString()})(r,s,
   ${cloudKernel.toString()},${echoKernel.toString()},${echoTime.toString()},(${echoTransport.toString()})())`)
-export const combSource = () => stripProcessor(combName, `(r,s)=>(${combKernel.toString()})(r,s,${JSON.stringify(combChords)})`)
+export const combSource = () => volumeStripProcessor(combName, `(r,s)=>(${combKernel.toString()})(r,s,${JSON.stringify(combChords)})`)
 export const dubInsert = stripWorklet<SpaceFrame>({
   processor: dubName, source: dubSource, readings: 1,
   heard: s => s.audioDubBypass < .5 && s.audioDubMix > 0,

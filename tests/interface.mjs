@@ -431,6 +431,7 @@ const glass = bench(async (page, browser) => {
   await (await import('./fumarole-browser.mjs')).checkVents(page)
   await (await import('./audiowarmer-browser.mjs')).checkWarmth(page)
   await (await import('./gate-browser.mjs')).checkGate(page)
+  await (await import('./spacedub-browser.mjs')).checkSpaceAudio(page)
   await (await import('./face-picker.mjs')).checkFacePicker(page)
   await (await import('./rack-ui.mjs')).checkRack(page)
 })
