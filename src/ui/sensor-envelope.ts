@@ -11,7 +11,7 @@ import styles from './styles/sensor-envelope.css'
 const stages = ['attack','decay','sustain','hold','release'] as const
 type Stage = typeof stages[number]
 const names = { attack:'Attack', decay:'Decay', sustain:'Sustain', hold:'Hold', release:'Release' }
-const seconds = (value: number) => value < 1 ? Math.round(value*1000) + 'ms' : Number(value.toFixed(2)) + 's'
+const seconds = (value: number) => value < 1 ? `${Math.round(value*1000)}ms` : `${Number(value.toFixed(2))}s`
 const keyFor = (stage: Stage, id: Channel) => `${stage}${id}` as const
 
 // Keep the same time scale for every point. The empty space after release
@@ -24,7 +24,8 @@ function shape(s: Settings, id: Channel, time: number, scale?: number) {
     ['attack',x(attack),0], ['decay',x(attack+decay),100-100*sustain],
     ['hold',x(duration-release),100-100*sustain], ['release',x(duration),100],
   ] as const
-  const line = 'M0 100 ' + nodes.map(([,a,b]) => `L${a} ${b}`).join(' ')
+  const segments = nodes.map(([,a,b]) => `L${a} ${b}`).join(' ')
+  const line = `M0 100 ${segments}`
   const phase = position < attack ? 'Attack' : position < attack+decay ? 'Decay'
     : position < duration-release ? 'Sustain' : position < duration ? 'Release' : 'Idle'
   return { nodes, line, span, duration, phase, x:x(position), level:envelopeLevel(s,id,time) }
@@ -94,7 +95,9 @@ class SensorEnvelope extends ScenePart {
     if (this.drag.active || !event.isPrimary || event.button || event.ctrlKey) return
     const { base:s, channel:id } = this
     const key = keyFor(stage,id)
-    const { width,height } = this.renderRoot.querySelector('.plot')!.getBoundingClientRect()
+    const plot = this.renderRoot.querySelector('.plot')?.getBoundingClientRect()
+    if (!plot?.width || !plot.height) return
+    const { width,height } = plot
     const span = shape(s,id,this.time).span
     const sustain = s[`sustain${id}`]
     const travel = oneWay()
@@ -145,16 +148,16 @@ class SensorEnvelope extends ScenePart {
       <div class="screen">
         <header><b>ADSR ${id}</b><span>${status}</span><strong>${duration.toFixed(2)} s</strong></header>
         <div class="plot">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label=${'ADSR '+id+' output'}
-            aria-description=${stages.map(stage => names[stage]+' '+s[keyFor(stage,id)]+(stage==='sustain'?'%':'s')).join(', ')}>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label=${`ADSR ${id} output`}
+            aria-description=${stages.map(stage => `${names[stage]} ${s[keyFor(stage,id)]}${stage==='sustain'?'%':'s'}`).join(', ')}>
             <defs><linearGradient id="wash" x2="0" y2="1">
               <stop stop-color="currentColor" stop-opacity=".4"/><stop offset="1" stop-color="currentColor" stop-opacity=".04"/>
             </linearGradient></defs>
-            <path class="area" d=${line+' Z'}/>
+            <path class="area" d=${`${line} Z`}/>
             ${nodes.map(([,x]) => svg`<path class="guide" d=${`M${x} 0V100`}/>`)}
             <path class="curve" d=${line}/>
           </svg>
-          ${this.motion.matches ? nothing : html`<i class="playhead" style=${'left:'+x+'%'}><i style=${'top:'+(100-level*100)+'%'}></i>`}
+          ${this.motion.matches ? nothing : html`<i class="playhead" style=${`left:${x}%`}><i style=${`top:${100-level*100}%`}></i>`}
           ${nodes.map(([stage,a,b]) => html`<span class="node" data-node=${stage} aria-hidden="true"
             style=${`left:${a}%;top:${b}%`} @touchstart=${(e:TouchEvent) => e.preventDefault()}
             @pointerdown=${(e:PointerEvent) => this.start(e,stage,true)}></span>`)}
@@ -162,7 +165,7 @@ class SensorEnvelope extends ScenePart {
       </div>
       <div class="values">${stages.map(stage => {
         const key = keyFor(stage,id), [,min,max] = controls[key]
-        const value = s[key], text = stage === 'sustain' ? value+'%' : seconds(value)
+        const value = s[key], text = stage === 'sustain' ? `${value}%` : seconds(value)
         return html`<button role="slider" type="button" aria-label=${names[stage]} aria-valuenow=${value}
           aria-valuemin=${min} aria-valuemax=${max} aria-valuetext=${text} data-stage=${stage}
           @touchstart=${(e:TouchEvent) => e.preventDefault()}
