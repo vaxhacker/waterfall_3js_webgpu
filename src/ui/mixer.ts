@@ -370,7 +370,7 @@ export class SoundMixer extends AudioPanel {
       case 'Echo':return html`<echo-device .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
         @echo-stroke=${(event:CustomEvent<Partial<Settings>>)=>{this.restore=event.detail}}></echo-device>`
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
-      case 'ReturnReverb':return html`<reverb-device .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
+      case 'ReturnReverb':return html`<reverb-device .editVisit=${this.scene} .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
       case 'Source':
       case 'Sound':return html`<sound-studio .deck=${this.deck} .scene=${this.scene} .watchVideo=${this.watchVideo} .rig=${this.rig} .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
         .enabled=${enabled} .paused=${this.paused} .audio=${this.audio}></sound-studio>`

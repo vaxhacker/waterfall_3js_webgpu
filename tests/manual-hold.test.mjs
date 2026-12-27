@@ -56,6 +56,28 @@ test('a manual hold survives modifier release and retires on the matching keyup'
   assert.equal(light.aborted, true)
 })
 
+test('an exact draft stays held through typing and releases its own signal on close or interruption', () => {
+  const input = range(), hand = new HeldValue(host())
+  const first = hand.draft(input, 23)
+  fire('keyup', { key: 'Enter' })
+  fire('pointerup', { pointerId: 1 })
+  input.dispatchEvent(new Event('blur'))
+  assert.equal(hand.value, 23, 'the numeric editor finishes validating the blur')
+  assert.equal(input.hasAttribute('data-manual-hold'), true)
+  hand.move(36)
+  hand.end()
+  assert.equal(first.aborted, true)
+  assert.equal(input.hasAttribute('data-manual-hold'), false)
+  const next = hand.draft(input, 36)
+  fire('blur', {})
+  assert.equal(next.aborted, true)
+  const final = hand.draft(input, 36)
+  hand.hostDisconnected()
+  assert.equal(final.aborted, true)
+  assert.equal(hand.value, undefined)
+  assert.equal(input.hasAttribute('data-manual-hold'), false)
+})
+
 test('a held edit belongs to one loaded visit and ends on a same-value reload', () => {
   const panel = host(), gestures = new SceneGesture(panel), hand = new HeldValue(panel)
   hand.key({ key: 'Home' }, 50)

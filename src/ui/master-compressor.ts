@@ -101,10 +101,6 @@ export class MasterCompressor extends SettingsPanel {
     this.chain?.removeEventListener('status',this.refresh)
     super.disconnectedCallback()
   }
-  private power(enabled:boolean){
-    const {audioGlueMix:mix,audioGlueBypass:bypass}=deviceKeys(this.track)
-    this.tune({[bypass]:enabled?0:1,...(enabled&&!this.writtenDials[mix]?{[mix]:100}:{})})
-  }
   private describe(key:number){
     const mode=this.chain?.mode
     if(key===-1)return 'Self listens to this strip before compression. Low cut filters the detector only.'
@@ -119,17 +115,17 @@ export class MasterCompressor extends SettingsPanel {
     const s=this.settings, k=deviceKeys(this.track)
     const active=s[k.audioGlueMix]>0 && s[k.audioGlueBypass]<0.5
     const source=detectorLanes[Math.round(s[k.audioGlueSource])]??-1
+    const savedSource=detectorLanes[Math.round(this.writtenDials[k.audioGlueSource])]??-1
     const field = isPictureLane(source) ? { picture: source }
       : source >= firstSceneLane ? 'sceneGain' : source >= 0 && this.chain?.mode === 'Water' ? 'senseFalls' : null
     const app = field ? 'Sens0R' : 'Input'
     return html`
-      <device-strip label="Glue" .field=${k.audioGlueBypass} .enabled=${active} .subject=${trackName(this.track)+' Glue'}
+      <device-strip label="Glue" .field=${k.audioGlueBypass} .mix=${k.audioGlueMix} .subject=${trackName(this.track)+' Glue'}
         hint="Compress this strip. Off keeps the settings and passes the original through. Turning on at zero mix restores 100%."
-        .settings=${this.writtenDials} .recipes=${this.presets}
-        @power-change=${(e:CustomEvent<boolean>)=>this.power(e.detail)}>
+        .settings=${this.writtenDials} .recipes=${this.presets}>
         <div slot="modulation">${this.routing(k.audioGlueBypass,'Glue bypass')}</div>
         <div class="sidechain">
-          <chain-lane .field=${k.audioGlueSource} detector .lane=${source}
+          <chain-lane .field=${k.audioGlueSource} detector .lane=${savedSource}
             @lane-change=${(e:CustomEvent<number>)=>{
               const step=detectorLanes.indexOf(e.detail)
               if(step>=0)this.tune({[k.audioGlueSource]:step})

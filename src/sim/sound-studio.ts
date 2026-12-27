@@ -400,6 +400,7 @@ export function createStudio(
     if (snare) strike(drums, time, 232*pitch, 164*pitch, .105*design.audioBreakDecay, .29*level/.85)
   }
   const harmony = moodScore()
+  let room: AreaResponse | undefined
   let written: SoundScene = audioDefaults
   let currentBar = 0
   let design = audioDefaults
@@ -503,6 +504,7 @@ export function createStudio(
     parts.end('PanFord', tail.clear)
     parts.end('Drone', () => padEntry.pause(ctx.currentTime))
     instruments.silence()
+    room = undefined
     parts.end('Echo', ping.stop)
     master.scope.monitor()
     if (!playing) return
@@ -529,6 +531,7 @@ export function createStudio(
     design = s
     glass.update(s.audioNightGlass)
     if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
+    room = area
     mixer.update(s, timing, area)
     dryBus.update(s)
     tone.update(s)
@@ -641,6 +644,7 @@ export function createStudio(
   return {
     get ready() { return Promise.all([ready, glass.ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
     get timing(){return mixer.timing},
+    get area() { return room },
     align: mixer.align,
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
       if (id === 'Strata') {

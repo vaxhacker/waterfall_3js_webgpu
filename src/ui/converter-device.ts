@@ -73,9 +73,8 @@ export class ConverterDevice extends OutputDevice {
     const flat = s.audioConverterFilter < 0.5 ? 'Filter off' : ''
     return html`
       <device-strip label="Converter" subject="Master converter" field="audioConverterBypass"
-        .enabled=${this.settings.audioConverterBypass < 0.5} .hint=${converter.advice.audioConverterBypass}
-        .settings=${this.settings} .recipes=${converterPresets}
-        @power-change=${(event: CustomEvent<boolean>) => this.tune({ audioConverterBypass: +!event.detail })}>
+        .hint=${converter.advice.audioConverterBypass}
+        .settings=${this.writtenDials} .recipes=${converterPresets}>
         <div slot="modulation">${this.routing('audioConverterBypass', 'Converter bypass')}</div>
         <small class="scope">${this.summary(s)}</small>
       </device-strip>

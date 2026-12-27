@@ -24,7 +24,7 @@ import { RackConnection } from './rack-audio'
 import { SettingsPanel, emit } from './fields'
 import { equalizerAddress, eqScope } from './eq-address'
 import { trackName, type TrackId } from '../sim/insert-design'
-import './device-power'
+import { effectPower } from './device-power'
 import './preset-picker'
 import { plotFrequencies, type PointEdit } from './eq-plot'
 import { matchesRecipe } from './preset-picker'
@@ -374,12 +374,10 @@ export class Equalizer extends SettingsPanel {
         <div>Equalizer<span>Spectrum</span></div>
       </div>
       <div class="power">
-        <device-power ?data-on=${!this.bypass} label="EQ" .field=${at('Bypass')} .enabled=${!this.bypass}
-          hint="Compare the filtered signal with the dry signal. Turning on a zero blend restores a full blend."
-          @power-change=${(e:CustomEvent<boolean>)=>{
-            if (!e.detail) this.stop()
-            this.tune({[at('Bypass')]:e.detail?0:1,...(e.detail&&!this.base[at('Mix')]?{[at('Mix')]:100}:{})})
-          }}></device-power>
+        ${effectPower({
+          settings: this.base, field: at('Bypass'), mix: at('Mix'), label: 'EQ', onBypass: () => this.stop(),
+          hint: 'Compare the filtered signal with the dry signal. Turning on a zero blend restores a full blend.',
+        })}
         ${this.routing(at('Bypass'),'EQ bypass')}
       </div>
       <preset-picker instant compact .scene=${this.sliderVisit} .subject=${this.name} .recipes=${presets} .settings=${this.base}

@@ -504,22 +504,110 @@ async function checkManualIndicator(page) {
       const exact = slider.shadowRoot.querySelector('precise-value')
       await exact.edit()
       const draft = exact.shadowRoot.querySelector('input')
+      await lamp.updateComplete
+      const typing = lamp.shadowRoot.textContent.includes('Manual hold') && draft.hasAttribute('data-manual-hold') &&
+        getComputedStyle(draft).boxShadow !== 'none'
       draft.value = '82'
       slider.scene = {}
       await slider.updateComplete
       await exact.updateComplete
       draft.dispatchEvent(new FocusEvent('blur'))
-      return { lit, retired, editing: exact.editing, changes }
+      await lamp.updateComplete
+      const closed = !lamp.shadowRoot.textContent.includes('Manual hold') && !draft.hasAttribute('data-manual-hold')
+      return { lit, retired, typing, closed, editing: exact.editing, changes }
     } finally {
       slider.remove()
       lamp.remove()
     }
   })
-  assert.deepEqual(result, { lit: true, retired: true, editing: false, changes: [] })
+  assert.deepEqual(result, { lit: true, retired: true, typing: true, closed: true, editing: false, changes: [] })
+}
+
+async function checkExactDraft(app) {
+  const result = await app.evaluate(async el => {
+    const row = document.createElement('div'), guide = document.createElement('button')
+    guide.textContent = 'Guide'
+    // A standalone number without an explicit scene follows the nearest editor.
+    const visits = new el.controlScene.constructor(row), first = {}
+    visits.load(first)
+    const field = Object.assign(document.createElement('precise-value'), { param: 'mist', label: 'Mist', value: 20, text: '20%', live: '80%' })
+    const holds = [], changes = [], signals = []
+    row.addEventListener('hold-setting', ({ detail: { key, hold } }) => {
+      holds.push([key, hold.value ?? null])
+      if (hold.signal) signals.push(hold.signal)
+    })
+    row.addEventListener('tune', e => {
+      changes.push(e.detail)
+      // A consumer can synchronously move focus in response to Enter.
+      if (changes.length === 1) guide.focus()
+    })
+    row.append(field, guide)
+    document.body.append(row)
+    const open = async () => {
+      await field.edit()
+      return field.shadowRoot.querySelector('input')
+    }
+    const press = (input, key, options) => input.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true, ...options }))
+    try {
+      const old = await open()
+      const start = [field.scene === first, old.value]
+      old.value = '73'
+      visits.load({})
+      await field.updateComplete
+      const current = await open()
+      current.value = '37'
+      field.live = '45%'
+      await field.updateComplete
+      old.dispatchEvent(new FocusEvent('blur'))
+      press(old, 'Enter')
+      press(old, 'Escape')
+      const fresh = current !== old && current.value === '37' && field.editing && !signals.at(-1).aborted
+      current.dispatchEvent(new CompositionEvent('compositionstart'))
+      const composing = press(current, 'Enter') && press(current, 'Escape', { isComposing: true }) && field.editing
+      current.dispatchEvent(new CompositionEvent('compositionend'))
+      current.value = '999'
+      press(current, 'Enter')
+      const invalid = field.shadowRoot.activeElement === current && current.validity.customError && current.hasAttribute('data-manual-hold')
+      current.value = '38'
+      current.dispatchEvent(new Event('input'))
+      press(current, 'Enter')
+      await field.updateComplete
+      const followed = document.activeElement === guide
+      const blur = await open()
+      blur.value = '42'
+      guide.focus()
+      await field.updateComplete
+      const left = document.activeElement === guide
+      const cancel = await open()
+      cancel.value = '81'
+      press(cancel, 'Escape')
+      await field.updateComplete
+      const hidden = await open()
+      hidden.value = '82'
+      row.inert = true
+      hidden.dispatchEvent(new FocusEvent('blur'))
+      await field.updateComplete
+      row.inert = false
+      const swapped = await open()
+      swapped.value = '83'
+      field.param = 'wind'
+      await field.updateComplete
+      field.value = 1
+      const detached = await open()
+      detached.value = '2'
+      field.remove()
+      detached.dispatchEvent(new FocusEvent('blur'))
+      return { start, fresh, composing, invalid, followed, left, changes, holds, released: signals.every(signal => signal.aborted) }
+    } finally { row.remove() }
+  })
+  const mist = [['mist', 20], ['mist', null]]
+  assert.deepEqual(result, { start: [true, '20'], fresh: true, composing: true, invalid: true, followed: true, left: true,
+    changes: [{ mist: 38 }, { mist: 42 }], holds: [...mist, ...mist, ...mist, ...mist, ...mist, ...mist, ['wind', 1]], released: true })
 }
 
 export async function checkHandoffs(app, page) {
   await checkManualIndicator(page)
+  await checkExactDraft(app)
   await checkParkedLevels(app)
   await checkVisualUndo(app)
   await checkCoveredWindows(app)

@@ -27,7 +27,10 @@ export type RackAudio = Pick<FallsAudio,
   'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
   'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail' |
   'insert' | 'tapeMeter' | 'tapMeter' | 'ping' | 'hole' | 'glue' | 'eqScope' |
-  'sampleRate' | 'limiter' | 'converter'>
+  'sampleRate' | 'limiter' | 'converter'> & {
+    /** A scoped deck can see a different scene and listener from the main view. */
+    readonly area?: AreaResponse | undefined
+  }
 
 export class FallsAudio {
   private studio: SoundMixer<AudioContext> | undefined
@@ -64,6 +67,7 @@ export class FallsAudio {
     const output = this
     const audio: RackAudio = {
       get sampleRate() { return output.sampleRate },
+      get area() { return deck()?.area },
       get limiter() { return output.limiter },
       get converter() { return output.converter },
       get glue() { return output.glue },

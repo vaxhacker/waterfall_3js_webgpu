@@ -16,6 +16,7 @@ const { outputFiles } = await build({
       export { createTekher } from './src/sim/tekher'
       export { liveGrains } from './src/sim/live-grains'
       export { FallsAudio } from './src/sim/sound'
+      export { areaResponse } from './src/sim/environmental-acoustics'
       export { SoundMixer } from './src/sim/sound-morph'
       export { Crossfader } from './src/sim/crossfader'
       export { renderSettings, carryFeedback, modulate } from './src/sim/modulation'
@@ -715,6 +716,36 @@ test('a scene is heard at its own pace beside another one, and the arriving one 
   mixer.transition(a, { settings: a, target: b, mode: 'Soft morph', progress: .4, incoming: false, complete: false, swap: false })
   run(.1, a)
   assert.deepEqual([asked.get(a), asked.get(b)], [true, false])
+})
+
+test('the room view follows the physical deck through the midpoint, swap and replacement', t => {
+  const first = { ...m.defaults, ...silent, audioArea: 100, airTemp: 2 }
+  const second = { ...first, airTemp: 30 }
+  const areas = new Map([[first, m.areaResponse(first)], [second, m.areaResponse(second)]])
+  const { mixer, run } = desk(t, settings => ({ settings, area: areas.get(settings), time: 1, distance: 8 }))
+  const mix = new m.Crossfader({ index: 0, settings: first }, 1)
+  mix.slot('B').settings = second
+  const audio = new m.FallsAudio()
+  audio.studio = mixer
+  audio.enabled = true
+  const a = audio.forSlot(mix.slot('A')), b = audio.forSlot(mix.slot('B'))
+  for (const position of [.25, .75]) {
+    mix.seek(position)
+    run(.08, first, mix)
+    assert.equal(a.area, areas.get(first))
+    assert.equal(b.area, areas.get(second))
+  }
+  mix.swap()
+  areas.set(second, m.areaResponse({ ...second, airTemp: 10 }))
+  run(.08, first, mix)
+  assert.equal(audio.forSlot(mix.slot('A')).area, areas.get(second))
+  assert.equal(b.area, areas.get(second), 'the same instrument sees the new survey')
+  mix.choose('A', 2, true)
+  assert.equal(b.area, undefined, 'a retired slot no longer owns an acoustic response')
+  assert.equal(audio.forSlot(mix.slot('A')).area, undefined)
+  assert.equal(a.area, areas.get(first))
+  mixer.silence()
+  assert.equal(a.area, undefined)
 })
 
 test('Strata comes back on the bar even when its fall still waits', () => {

@@ -155,7 +155,7 @@ export class EffectRack {
         return html`<blkhole-device .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></blkhole-device>`
       case 'Reverb':
-        return html`<reverb-device .track=${track} .settings=${s} .authored=${base}
+        return html`<reverb-device .editVisit=${this.visit} .track=${track} .settings=${s} .authored=${base}
           .enabled=${enabled} .paused=${paused} .pins=${pins}></reverb-device>`
       case 'Converter':
         return html`<converter-device .settings=${base ?? s} .live=${s} .running=${running} .pins=${pins}></converter-device>`

@@ -189,7 +189,7 @@ async function checkRackOwnership(app) {
       await new Promise(requestAnimationFrame)
       nudge(true)
       const retired = point.isConnected && undoButton.disabled && redo.disabled && edits.length === count
-      const power = () => ['eq-studio', 'master-compressor', 'tape-studio'].map(name => {
+      const power = () => ['eq-studio', 'master-compressor', 'tape-studio', 'blkhole-device', 'reverb-device'].map(name => {
         const root = face(name)
         const controls = root.querySelector('device-strip')?.shadowRoot ?? root
         controls.querySelector('device-power').shadowRoot.querySelector('button').click()
@@ -198,7 +198,12 @@ async function checkRackOwnership(app) {
       const zero = { audioFxSynthEqMix: 0, audioFxSynthGlueMix: 0, audioFxSynthTapeMix: 0 }
       await frame({}, zero)
       const masked = power()
-      await frame(zero)
+      const bypass = ['audioMixSynthBypass', 'audioFxSynthGlueBypass', 'audioFxSynthTapeBypass',
+        'audioFxSynthHoleBypass', 'audioFxSynthReverbBypass']
+      const set = value => Object.fromEntries(bypass.map(key => [key, value]))
+      await frame(set(1), set(0))
+      const restore = power()
+      await frame({ ...zero, ...set(0) })
       const empty = power()
       const reasons = () => [
         face('blkhole-device').querySelector('.notes span').textContent,
@@ -211,7 +216,7 @@ async function checkRackOwnership(app) {
       const solo = reasons()
       await frame({}, { audioTapeBSolo: 1 })
       return { copy: copy.audioFxSynthEqSideCGain, undo: undo.audioFxSynthEqSideCGain, canRedo, canUndo,
-        step, retired, masked, empty, muted, solo, firstBank, secondBank: observed(), reopened: reasons() }
+        step, retired, masked, restore, empty, muted, solo, firstBank, secondBank: observed(), reopened: reasons() }
     } finally {
       view.remove()
     }
@@ -221,10 +226,11 @@ async function checkRackOwnership(app) {
   assert.deepEqual(result.secondBank, ['A', 'A'])
   assert.equal(result.step.audioMixSynthMid, 5)
   assert.ok(!Object.hasOwn(result.step, 'audioMixSynthMidHz'))
-  for (const [i, name] of ['Eq', 'Glue', 'Tape'].entries()) {
+  for (const [i, name] of ['Eq', 'Glue', 'Tape', 'Hole', 'Reverb'].entries()) {
     const bypass = i ? 'audioFxSynth' + name + 'Bypass' : 'audioMixSynthBypass'
-    assert.deepEqual(result.masked[i], { [bypass]: 0 })
-    assert.deepEqual(result.empty[i], { [bypass]: 0, ['audioFxSynth' + name + 'Mix']: 100 })
+    assert.deepEqual(result.masked[i], { [bypass]: 1 }, 'live Mix cannot reverse the switch')
+    assert.deepEqual(result.restore[i], { [bypass]: 0 }, 'live bypass cannot reverse the switch')
+    if (i < 3) assert.deepEqual(result.empty[i], { [bypass]: 0, ['audioFxSynth' + name + 'Mix']: 100 })
   }
   assert.deepEqual(result.muted, Array(3).fill('Return B off'))
   assert.deepEqual(result.solo, Array(3).fill('Return soloed · A send off'))

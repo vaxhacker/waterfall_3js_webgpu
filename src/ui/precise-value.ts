@@ -1,10 +1,33 @@
 import { LitElement, html } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
+import type { SettingHold } from '../sim/drivers'
 import { exactValue } from '../sim/recipe'
 import { displayValue } from './parameter-help'
 import { controls, type Parameter } from '../sim/settings'
+import { ControlScene } from './control-scene'
+import { emit } from './events'
+import { HeldValue } from './held-value'
 import { endsOf, shareOf, timeAt, type TimeSpan } from './time-span'
 import focus from './styles/focus.css'
 import styles from './styles/precise-value.css'
+
+interface Draft {
+  field: Parameter
+  visit: object | undefined
+  text: string
+  composing: boolean
+}
+
+// A blur can arrive before the observer sees a folded or inert ancestor.
+function available(input: HTMLInputElement) {
+  if (!input.isConnected || input.ownerDocument.hidden || !input.checkVisibility({ visibilityProperty: true })) return false
+  for (let node: Element | null = input; node;) {
+    if (node.matches('[inert], [hidden], [folded], :disabled, [aria-disabled="true"]')) return false
+    const root = node.getRootNode()
+    node = node.assignedSlot ?? node.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+  }
+  return true
+}
 
 /** Keep the input isolated from live slider text while a value is typed. */
 export class PreciseValue extends LitElement {
@@ -34,34 +57,56 @@ export class PreciseValue extends LitElement {
   /** The seconds that 0 and 1 stand for. Then seconds are typed. */
   declare span?: TimeSpan | undefined
   declare editing: boolean
-  private draft = ''
-  private visit: object | undefined
-  private field: Parameter | undefined
-  private get current() { return this.scene === this.visit && this.param === this.field }
+  private draft: Draft | undefined
+  private readonly hand = new HeldValue(this, () => {
+    const key = this.draft?.field
+    if (this.hand.value === undefined) this.clear()
+    if (key) emit<SettingHold>(this, 'hold-setting', { key, hold: this.hand })
+  })
+
+  constructor() {
+    super()
+    ControlScene.connect(this)
+  }
+  private current({ visit, field }: Draft) {
+    return this.isConnected && this.scene === visit && this.param === field
+  }
+  private clear() {
+    this.draft = undefined
+    this.editing = false
+  }
+  private close() {
+    if (this.hand.signal) this.hand.end()
+    else this.clear()
+  }
 
   protected override willUpdate() {
-    if (this.editing && !this.current) this.editing = false
+    if (this.draft && (!this.editing || !this.current(this.draft))) this.close()
   }
   override disconnectedCallback() {
-    this.editing = false
+    this.close()
     super.disconnectedCallback()
   }
   /** Turn the figure into a text field. */
   async edit() {
-    this.visit = this.scene
-    this.field = this.param
+    if (this.draft || !this.isConnected) return
     const { count, span, value } = this
-    this.draft = span ? timeAt(span, value).toFixed(1) : String(count ? Math.round(value * count) : value)
+    const text = span ? timeAt(span, value).toFixed(1) : String(count ? Math.round(value * count) : value)
+    const draft = this.draft = { visit: this.scene, field: this.param, text, composing: false }
     this.editing = true
     await this.updateComplete
+    if (this.draft !== draft) return
     const input = this.renderRoot.querySelector('input')
-    input?.focus()
-    input?.select()
+    if (!input || !this.current(draft) || !available(input)) return this.close()
+    input.focus()
+    if (this.draft !== draft) return
+    if (!this.current(draft) || this.shadowRoot?.activeElement !== input) return this.close()
+    if (!this.hand.draft(input, value).aborted) input.select()
   }
-  private async finish(commit: boolean, focus = false) {
-    if (!this.editing) return
-    const input = this.renderRoot.querySelector('input')
-    if (commit && input && this.current && this.isConnected) {
+  private async finish(draft: Draft, input: HTMLInputElement, commit: boolean, focus = false) {
+    if (!this.editing || this.draft !== draft) return
+    if (!this.current(draft) || !available(input) || draft.composing) return this.close()
+    if (commit) {
       const typed = this.count && input.value.trim() ? String(Number(input.value) / this.count) : input.value
       const value = this.span ? shareOf(this.span, input.value) : exactValue(this.param, typed)
       if (value === undefined) {
@@ -72,23 +117,27 @@ export class PreciseValue extends LitElement {
           input.reportValidity()
           return
         }
-      } else if (input.value !== this.draft) {
-        this.dispatchEvent(
-          new CustomEvent('tune', { bubbles: true, composed: true, detail: { [this.param]: value } }),
-        )
+      } else if (input.value !== draft.text) {
+        // Applying the edit can itself move focus and send a second blur.
+        this.editing = false
+        this.hand.move(value)
+        emit(this, 'tune', { [draft.field]: value })
       }
     }
-    this.editing = false
+    if (this.draft === draft) this.close()
     if (focus) {
       await this.updateComplete
-      this.renderRoot.querySelector('button')?.focus({ preventScroll: true })
+      // A guide or another field may already have taken focus during tune.
+      if (!this.draft && this.current(draft) && this.ownerDocument.activeElement === this.ownerDocument.body)
+        this.renderRoot.querySelector('button')?.focus({ preventScroll: true })
     }
   }
   protected override render() {
     const [, min, max] = controls[this.param]
     const range = this.span ? `${endsOf(this.span).map(end => end.toFixed(1)).join(' to ')} s`
       : this.count ? `${min * this.count} to ${max * this.count}` : `${min} to ${displayValue(this.param, max)}`
-    if (!this.editing) {
+    const { draft } = this
+    if (!draft || !this.editing) {
       return html`<button
         part="value"
         type="button"
@@ -99,24 +148,27 @@ export class PreciseValue extends LitElement {
         <output aria-live="off">${this.live ?? this.text}</output>
       </button>`
     }
-    return html`<input
+    return keyed(draft, html`<input
       part="value"
       aria-label=${'Exact value · ' + this.label}
-      aria-description=${`From ${range}. Enter applies and Escape cancels.`}
+      aria-description=${`Manual hold. From ${range}. Enter applies and Escape cancels.`}
       type="text"
       inputmode="decimal"
       autocomplete="off"
-      .value=${this.draft}
+      .value=${draft.text}
+      @compositionstart=${() => { draft.composing = true }}
+      @compositionend=${() => { draft.composing = false }}
       @input=${(e: Event) => (e.currentTarget as HTMLInputElement).setCustomValidity('')}
-      @blur=${() => this.finish(true)}
+      @blur=${(e: FocusEvent) => this.finish(draft, e.currentTarget as HTMLInputElement, true)}
       @keydown=${(event: KeyboardEvent) => {
         event.stopPropagation()
+        if (event.isComposing || draft.composing || event.keyCode === 229) return
         if (event.key === 'Escape' || event.key === 'Enter') {
           event.preventDefault()
-          void this.finish(event.key === 'Enter', true)
+          void this.finish(draft, event.currentTarget as HTMLInputElement, event.key === 'Enter', true)
         }
       }}
-    />`
+    />`)
   }
 }
 customElements.define('precise-value', PreciseValue)

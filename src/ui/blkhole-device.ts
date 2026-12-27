@@ -92,8 +92,9 @@ export class BlkholeDevice extends OutputDevice {
   private knobs(...fields: HoleKey[]) {
     return fields.map(key => this.dial(this.keys[key], blkhole.controls[key][0]))
   }
-  private sustain(key: 'audioHoleHold' | 'audioHoleInfinite', active: boolean) {
+  private sustain(key: 'audioHoleHold' | 'audioHoleInfinite') {
     const field = this.keys[key], name = blkhole.controls[key][0]
+    const active = this.writtenDials[field] >= .5
     return html`<div class="hold"><button type="button" aria-label=${name} aria-pressed=${active}
       aria-description=${blkhole.advice[key]} data-tip=${blkhole.advice[key]} data-setting=${field}
       @click=${() => this.tune({ [field]: +!active })}>
@@ -110,13 +111,12 @@ export class BlkholeDevice extends OutputDevice {
     const pre = s[k.audioHolePre]
     const predelay = pre >= 1000 ? `${+(pre / 1000).toFixed(3)} s` : `${Math.round(pre)} ms`
     return html`<section class="chassis" aria-label="BLKH0LE stereo reverb">
-      <device-strip label="BLKH0LE" .field=${k.audioHoleBypass} .enabled=${!this.bypassed}
-        .hint=${blkhole.advice.audioHoleBypass} .settings=${this.base ?? s} .recipes=${programs(this.track)}
-        @power-change=${(e: CustomEvent<boolean>) => this.tune({ [k.audioHoleBypass]: +!e.detail })}>
+      <device-strip label="BLKH0LE" .field=${k.audioHoleBypass}
+        .hint=${blkhole.advice.audioHoleBypass} .settings=${this.base ?? s} .recipes=${programs(this.track)}>
         <div slot="modulation">${this.routing(k.audioHoleBypass, 'BLKH0LE bypass')}</div>
         <div class="sustain">
-          ${this.sustain('audioHoleInfinite', this.infinite)}
-          ${this.sustain('audioHoleHold', this.held)}
+          ${this.sustain('audioHoleInfinite')}
+          ${this.sustain('audioHoleHold')}
         </div>
       </device-strip>
       <div class="void">

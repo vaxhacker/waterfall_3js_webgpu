@@ -429,7 +429,7 @@ export abstract class SettingsPanel extends LitElement {
   /** A stepped numeric setting, with the same mapping and pin controls as
    * its continuous counterpart. Selection applies the setting immediately. */
   protected indexed(key: Parameter, label: string, options: readonly string[], idle?: string) {
-    const selected = Math.round(this.settings[key])
+    const selected = Math.round(this.writtenDials[key])
     return html`<div class="device-choice">
       <label data-tip=${idle ?? advice[key]}>${label}
         <select aria-label=${label} aria-description=${idle ?? advice[key]} data-setting=${key}

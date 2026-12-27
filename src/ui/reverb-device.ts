@@ -10,6 +10,7 @@ import { emit, type Field, SettingsPanel } from './fields'
 import type { Recipe } from './preset-picker'
 import './device-strip'
 import { returnStatus } from './return-status'
+import { RackConnection } from './rack-audio'
 import './reverb-scope'
 import styles from './styles/reverb-device.css'
 
@@ -58,6 +59,10 @@ const numerals = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111].map((mask) =>
   segments.map((d, i) => svg`<path d=${d} opacity=${mask & (1 << i) ? 1 : 0.09}/>`),
 )
 
+// The return and inserts can share a visit, and the same rack element can
+// follow several visits. Remember the last blend at each authored address.
+const blends = new WeakMap<object, Map<Field, number>>()
+
 export class ReverbDevice extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
@@ -72,8 +77,15 @@ export class ReverbDevice extends SettingsPanel {
   declare track?: TrackId
   declare authored?: Settings
   declare private inspecting: Field | undefined
-  private previousArea = 100
   private chain?: Sidechain
+  // Only a rack can override the silent scene preview. Like ping, Master
+  // follows the shared output while returns and inserts follow their deck.
+  private readonly rack = new RackConnection(this, RackConnection.nearest)
+  private readonly readArea = (local?: Frame) => {
+    const deck = this.track === 'Master' ? undefined : this.rack.current
+    const world = deck?.area ?? this.chain?.area
+    return local ? world?.forReverb(local) : world
+  }
 
   override connectedCallback() {
     super.connectedCallback()
@@ -85,6 +97,7 @@ export class ReverbDevice extends SettingsPanel {
   private get base() {
     return this.authored ?? this.chain?.base?.() ?? this.settings
   }
+  protected override get writtenDials() { return this.base }
   private key(key: RoomKey) {
     return this.track ? deviceKeys(this.track)[key] : key
   }
@@ -115,13 +128,18 @@ export class ReverbDevice extends SettingsPanel {
   private toggleArea() {
     const key = this.key('audioArea')
     const amount = this.base[key]
-    if (amount > 0) this.previousArea = amount
-    this.tune({ [key]: amount > 0 ? 0 : this.previousArea })
+    const visit = this.editVisit ?? this
+    if (amount > 0) {
+      const saved = blends.get(visit) ?? new Map<Field, number>()
+      saved.set(key, amount)
+      blends.set(visit, saved)
+    }
+    this.tune({ [key]: amount > 0 ? 0 : blends.get(visit)?.get(key) ?? 100 })
   }
 
-  private space(s: Frame) {
+  private space() {
     const key = this.key('audioRoom')
-    const index = Math.round(s.audioRoom)
+    const index = Math.round(this.base[key])
     const room = rooms[index]
     const show = this.base[this.key('audioArea')] < 100 || this.inspecting === key
     return html`<div class="programs">
@@ -282,7 +300,7 @@ export class ReverbDevice extends SettingsPanel {
       <div class="geometry">
         ${
           active
-            ? html`<environmental-meter room .track=${this.track} .local=${this.track ? s : undefined}
+            ? html`<environmental-meter .readArea=${this.readArea} .visit=${this.editVisit} .track=${this.track} .local=${this.track ? s : undefined}
           .enabled=${this.enabled}></environmental-meter>`
             : nothing
         }
@@ -322,15 +340,14 @@ export class ReverbDevice extends SettingsPanel {
         </b>
         <span>${owner} · ${this.track ? 'Insert' : 'Wet return'}</span>
       </div>
-      <device-strip .label=${title} .field=${this.bypass} .enabled=${this.settings[this.bypass] < 0.5}
+      <device-strip .label=${title} .field=${this.bypass}
         .hint=${`Turn ${title} on or off for ${owner}.`}
-        .subject=${title} .recipes=${programs(this.track)} .settings=${this.base}
-        @power-change=${(e: CustomEvent<boolean>) => this.tune({ [this.bypass]: +!e.detail })}>
+        .subject=${title} .recipes=${programs(this.track)} .settings=${this.base}>
         <div slot="modulation">${this.routing(this.bypass, 'Reverb bypass')}</div>
       </device-strip>
       <div class="console">
-        ${this.space(s)}
-        <reverb-scope .settings=${s} .local=${!!this.track} .chain=${this.chain}></reverb-scope>
+        ${this.space()}
+        <reverb-scope .settings=${s} .local=${!!this.track} .readArea=${this.readArea}></reverb-scope>
         ${this.output()}
       </div>
       ${this.feedback(s)}
