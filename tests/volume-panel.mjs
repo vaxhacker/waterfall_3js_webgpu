@@ -98,13 +98,25 @@ export async function checkVolumePlayback(fixture, page, mode) {
       }
       await new Promise(resolve => setTimeout(resolve, 20))
     } while (ctx.currentTime < start + 1.2)
-    return { rings, falls, master, step: audio.readStep(), volume: el.editable.audioLevel,
+    const decks = lab.crossfader && ['A', 'B'].map(side => lab.crossfader.slot(side).settings.audioLevel)
+    return { rings, falls, master, step: audio.readStep(), volume: el.editable.audioLevel, decks,
       moving: lab.crossfader?.moving ?? el.track.active }
   })
   try {
     await page.locator('.utilities .volume').press('ArrowDown')
     const slider = page.locator('volume-panel').getByRole('slider', { name: 'Master volume' })
     let previous = -1
+    const verify = async (key, volume) => {
+      const result = await listen()
+      const detail = JSON.stringify({ mode, key, ...result })
+      assert.equal(result.volume, volume, detail)
+      if (mode === 'A/B') assert.deepEqual(result.decks, [volume, volume], detail)
+      assert.ok(result.rings > .001 && result.falls > .001, detail)
+      assert.ok(result.moving && result.step > previous, detail)
+      if (volume) assert.ok(result.master > .001, detail)
+      else assert.ok(result.master < .001, detail)
+      previous = result.step
+    }
     for (const [key, volume] of [[null, 55], ['ArrowDown', 54], ['Home', 0], ['PageUp', 10]]) {
       if (key) await slider.press(key)
       if (key === 'Home' || key === 'PageUp') {
@@ -122,14 +134,24 @@ export async function checkVolumePlayback(fixture, page, mode) {
         })
         assert.ok(volume ? peak > .001 : peak < .001, JSON.stringify({ mode, key, peak }))
       }
-      const result = await listen()
-      const detail = JSON.stringify({ mode, key, ...result })
-      assert.equal(result.volume, volume, detail)
-      assert.ok(result.rings > .001 && result.falls > .001, detail)
-      assert.ok(result.moving && result.step > previous, detail)
-      if (volume) assert.ok(result.master > .001, detail)
-      else assert.ok(result.master < .001, detail)
-      previous = result.step
+      await verify(key, volume)
+    }
+    if (mode === 'A/B') {
+      // The pinned Master in Mixer must silence both studios, even when
+      // editing B. A can still be audible with both displays reading 0%.
+      await slider.press('Escape')
+      await fixture.evaluate(el => {
+        el.explorerOpen = false
+        el.mixerOpen = true
+        el.requestUpdate()
+        return el.updateComplete
+      })
+      const strip = page.locator('#mixer .console mix-strip[track=Master]')
+      const master = strip.getByRole('slider', { name: 'Master volume' })
+      for (const [key, volume] of [['Home', 0], ['PageUp', 10]]) {
+        await master.press(key)
+        await verify('Mixer ' + key, volume)
+      }
     }
     await fixture.evaluate(el => {
       if (el.lab.crossfader) {
