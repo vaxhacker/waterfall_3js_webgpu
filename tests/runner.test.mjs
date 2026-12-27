@@ -19,8 +19,8 @@ import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testP
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
   'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loupe-gpu',
-  'orrery-performance', 'performance-study', 'render-pairs', 'routing-matrix', 'scene-clipping', 'scene-performance', 'sphere-motion',
-  'strip-isolation', 'studio-levels', 'studio-score', 'webgpu-study',
+  'orrery-performance', 'performance-study', 'render-pairs', 'render-stress', 'routing-matrix', 'scene-clipping', 'scene-performance',
+  'slider-stress', 'sphere-motion', 'strip-isolation', 'studio-levels', 'studio-score', 'webgpu-study',
 ].map(name => `tests/${name}.mjs`)
 
 test('an oversized diagnostic keeps every worker result and the original bytes', async t => {
