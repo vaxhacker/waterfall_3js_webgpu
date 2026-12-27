@@ -197,7 +197,12 @@ export function createInsert(
       return
     }
     if (latestFlat) expand()
-    const path = active && sameOrder(active.order, order) ? active : change(order, stagger)
+    let path = active
+    if (!path) path = change(order, stagger)
+    else if (!sameOrder(path.order, order)) {
+      if (path.moveEQ(order, s, solo)) scope.refresh()
+      else path = change(order, stagger)
+    }
     if (fading.size) {
       for (const fade of fading) {
         if (ctx.currentTime >= fade.end) finish(fade)
