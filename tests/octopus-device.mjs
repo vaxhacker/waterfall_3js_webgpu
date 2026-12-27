@@ -46,6 +46,22 @@ export async function checkOctopus(studio, page) {
     await search.fill('audioPanFordRoot')
     assert.equal(await next.count(), 0)
     assert.equal((await results()).length, 1)
+    const original = await routing()
+    const composing = key => search.evaluate((input, key) => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key, isComposing: true, bubbles: true, composed: true }))
+    }, key)
+    await composing('Enter')
+    await composing('Escape')
+    assert.equal(await search.inputValue(), 'audioPanFordRoot')
+    await search.press('Tab')
+    const clear = source.getByRole('button', { name: 'Clear search' })
+    assert.ok(await clear.evaluate(el => el.matches(':focus')))
+    await clear.press('Enter')
+    assert.deepEqual(await routing(), original)
+    assert.equal(await search.inputValue(), '')
+    assert.ok(await search.evaluate(el => el.matches(':focus')))
+    await composing('Escape')
+    assert.equal(await source.count(), 1)
     await search.fill('Audio')
     assert.deepEqual(await results(), firstPage)
     await search.fill('unmatched parameter')
@@ -81,6 +97,9 @@ export async function checkOctopus(studio, page) {
       assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Octopus at ' + width)
       await panel.screenshot({ path: '.cache/octopus-' + width + '.png' })
     }
+    await rows.nth(1).getByLabel('Scale', { exact: true }).selectOption('Stairs')
+    await rows.nth(1).getByLabel('Steps').waitFor()
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Octopus with steps at 320px')
     // Delayed commit after a same-value scene handoff must be harmless.
     const before = await routing()
     await panel.evaluate(async el => {

@@ -27,6 +27,7 @@ import type { Parameter, Settings } from '../sim/settings'
 import type { Wearing } from '../sim/slides'
 import { ActionMenu, type Action } from './action-menu'
 import { sliderLabel } from './catalog'
+import { controlAvailable } from './concealed'
 import { isKnob } from './control-face'
 import { SettingsPanel, type SliderDress } from './fields'
 import { icon } from './icons'
@@ -102,7 +103,31 @@ export class SceneMacros extends SettingsPanel {
       this.say()
       this.editing = undefined
       this.refreshBank()
+    } else if (this.editing !== undefined && changed.has('base')) {
+      const focused = this.shadowRoot?.activeElement
+      if (focused?.matches('macro-assignment, parameter-picker')) void this.followAssignment(focused)
     }
+  }
+
+  /** The parent may return an edit later. Follow the control that actually
+   * loses focus on this redraw, and leave any newer focus alone. */
+  private async followAssignment(focused: Element) {
+    const editor = focused.closest('section')
+    if (!editor) return
+    const { scene, editVisit } = this
+    const rows = () => [...editor.querySelectorAll<MacroAssignment>('macro-assignment')]
+    const index = focused.localName === 'parameter-picker' ? -1 : rows().findIndex(row => row === focused)
+    await this.updateComplete
+    if (focused.isConnected || !editor.isConnected) return
+    const remaining = rows()
+    // A full slot replaces the picker with the final assignment. A
+    // removal leaves its neighbour, or the picker when the slot is empty.
+    const row = index < 0 ? remaining.at(-1) : remaining[Math.min(index, remaining.length - 1)]
+    if (row) await row.updateComplete
+    if (scene !== this.scene || editVisit !== this.editVisit || !controlAvailable(editor) ||
+        this.ownerDocument.activeElement !== this.ownerDocument.body) return
+    if (row) row.shadowRoot?.querySelector('summary')?.focus()
+    else editor.querySelector<HTMLElement>('parameter-picker')?.focus()
   }
 
   private quiet: ReturnType<typeof setTimeout> | undefined
@@ -151,19 +176,18 @@ export class SceneMacros extends SettingsPanel {
     const targets = slot.targets.flatMap((t) => (t.key !== key ? [t] : next ? [next] : []))
     const value = next && targetValue(next, this.base[macroKeys[i]!])
     this.replace(i, { ...slot, targets }, value == null ? {} : { [key]: value })
-    if (!targets.length) this.focusSearch()
   }
   /** The editor opens under its row, which can be the last one in view. */
   private async showEditor(search: boolean) {
+    const { editing, scene, editVisit } = this
+    const focused = this.shadowRoot?.activeElement
     await this.updateComplete
     const editor = this.renderRoot.querySelector('section')
-    if (!editor) return
-    if (search) this.focusSearch()
+    if (!editor || editing !== this.editing || scene !== this.scene || editVisit !== this.editVisit ||
+        focused !== this.shadowRoot?.activeElement || !controlAvailable(editor)) return
+    if (search) editor.querySelector<HTMLElement>('parameter-picker')?.focus({ preventScroll: true })
     await Promise.all([...editor.querySelectorAll<MacroAssignment>('macro-assignment')].map(row => row.updateComplete))
-    editor.scrollIntoView({ block: 'nearest' })
-  }
-  private focusSearch() {
-    this.renderRoot.querySelector<HTMLElement>('section parameter-picker')?.focus({ preventScroll: true })
+    if (controlAvailable(editor)) editor.scrollIntoView({ block: 'nearest' })
   }
   private add(i: number, key: Parameter) {
     const target = makeTarget(this.base, macroKeys[i]!, key)
@@ -178,8 +202,9 @@ export class SceneMacros extends SettingsPanel {
   }
   private editor(i: number, slot: SceneMacro) {
     const scene = this.scene, visit = this.editVisit
-    const current = () => this.isConnected && scene === this.scene && visit === this.editVisit &&
-      this.editing === i && macros(this.base)[i] === slot
+    const current = (event: Event) => scene === this.scene && visit === this.editVisit &&
+      this.editing === i && macros(this.base)[i] === slot &&
+      event.currentTarget instanceof Element && controlAvailable(event.currentTarget)
     const map = macros(this.base)
     const allow = (key: string): key is Parameter => availableTarget(key) && !slot.targets.some(t => t.key === key)
     return html`<section aria-label=${'Assignments for ' + slot.label}>
@@ -191,7 +216,7 @@ export class SceneMacros extends SettingsPanel {
           maxlength=${macroLabelLimit}
           .value=${slot.label}
           @keydown=${(e: KeyboardEvent) => {
-            if (e.key !== 'Enter' && e.key !== 'Escape') return
+            if (e.isComposing || e.keyCode === 229 || (e.key !== 'Enter' && e.key !== 'Escape')) return
             e.stopPropagation()
             e.preventDefault()
             const input = e.currentTarget as HTMLInputElement
@@ -200,9 +225,9 @@ export class SceneMacros extends SettingsPanel {
           }}
           @change=${(e: Event) => {
             const input = e.currentTarget as HTMLInputElement
-            const label = input.value.trim() || slot.label
+            const label = current(e) ? input.value.trim() || slot.label : slot.label
             input.value = label
-            if (current() && label !== slot.label) this.replace(i, { ...slot, label })
+            if (label !== slot.label) this.replace(i, { ...slot, label })
           }}
       /></label>
       <label>Section
@@ -210,7 +235,7 @@ export class SceneMacros extends SettingsPanel {
           aria-description="Group consecutive faders under one heading. Leave blank for Scene."
           maxlength=${macroLabelLimit} .value=${slot.section ?? ''}
           @keydown=${(event: KeyboardEvent) => {
-            if (event.key !== 'Enter' && event.key !== 'Escape') return
+            if (event.isComposing || event.keyCode === 229 || (event.key !== 'Enter' && event.key !== 'Escape')) return
             event.stopPropagation()
             event.preventDefault()
             const input = event.currentTarget as HTMLInputElement
@@ -219,8 +244,8 @@ export class SceneMacros extends SettingsPanel {
           }}
           @change=${(event: Event) => {
             const input = event.currentTarget as HTMLInputElement
-            input.value = input.value.trim()
-            if (!current() || input.value === (slot.section ?? '')) return
+            input.value = current(event) ? input.value.trim() : slot.section ?? ''
+            if (input.value === (slot.section ?? '')) return
             const { label, targets } = slot
             this.replace(i, input.value ? { label, targets, section: input.value } : { label, targets })
           }}/>
@@ -234,7 +259,7 @@ export class SceneMacros extends SettingsPanel {
             .written=${this.base[t.key]}
             .value=${this.settings[t.key]}
             @edit-assignment=${(event: CustomEvent<MacroTarget | null>) => {
-              if (current()) this.assignment(i, slot, t.key, event.detail)
+              if (current(event)) this.assignment(i, slot, t.key, event.detail)
             }}
           ></macro-assignment>`,
       )}
@@ -246,7 +271,7 @@ export class SceneMacros extends SettingsPanel {
               .allow=${allow}
               .from=${(key: Parameter) => map.find(other => other.targets.some(t => t.key === key))?.label}
               @choose-parameter=${(e: CustomEvent<Parameter>) => {
-                if (current() && slot.targets.length < maxMacroTargets && allow(e.detail)) this.add(i, e.detail)
+                if (current(e) && slot.targets.length < maxMacroTargets && allow(e.detail)) this.add(i, e.detail)
               }}></parameter-picker>`)
       }
       <button

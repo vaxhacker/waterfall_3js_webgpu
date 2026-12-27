@@ -29,6 +29,7 @@ small {
 }
 .scale {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-bottom: 6px;
@@ -49,6 +50,7 @@ input,select {
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
+.scale input { width: 5em; }
 footer {
   display: flex;
   justify-content: space-between;
@@ -58,4 +60,14 @@ button {
   color: var(--aqua);
   min-height: 26px;
   padding: 4px;
+}
+summary:focus-visible, button:focus-visible {
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 16%, transparent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:is(input, select):focus-visible {
+  border-color: var(--aqua);
+  box-shadow: inset 0 0 0 1px var(--aqua);
 }

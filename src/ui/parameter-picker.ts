@@ -3,6 +3,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import type { Parameter } from '../sim/settings'
 import { ownerIcon } from './app-activity'
 import { searchSettings, sliderLabel } from './catalog'
+import { controlAvailable } from './concealed'
 import { emit } from './events'
 import type { Field } from './fields'
 import { foundation } from './foundation'
@@ -44,22 +45,28 @@ export class ParameterPicker extends LitElement {
   override focus(options?: FocusOptions) {
     if (!this.isConnected) return
     const field = this.renderRoot?.querySelector<LitElement>('search-field')
-    if (field?.hasUpdated) field.focus(options)
-    else void this.focusWhenReady(options)
+    if (!field?.hasUpdated) void this.focusWhenReady(options)
+    else if (controlAvailable(field)) field.focus(options)
   }
 
   private async focusWhenReady(options?: FocusOptions) {
     // Wait once for each Lit boundary. A removed or empty picker must
     // not keep retrying focus on an already resolved update promise.
+    const focused = () => {
+      let current = this.ownerDocument.activeElement
+      while (current?.shadowRoot?.activeElement) current = current.shadowRoot.activeElement
+      return current
+    }
+    const before = focused()
     await this.updateComplete
     const field = this.renderRoot.querySelector<LitElement>('search-field')
     if (!field) return
     await field.updateComplete
-    if (field.isConnected && this.renderRoot.contains(field)) field.focus(options)
+    if (before === focused() && this.renderRoot.contains(field) && controlAvailable(field)) field.focus(options)
   }
 
   private choose(key: Parameter) {
-    if (!this.isConnected || !this.allow(key)) return
+    if (!this.allow(key) || !controlAvailable(this)) return
     this.search('')
     this.focus({ preventScroll: true })
     emit(this, 'choose-parameter', key)
@@ -76,7 +83,10 @@ export class ParameterPicker extends LitElement {
     return html`<search-field .label=${this.label} .hint=${this.hint} .value=${this.query ?? ''}
       @search-change=${(e: CustomEvent<string>) => this.search(e.detail)}
       @keydown=${(e: KeyboardEvent) => {
-        if (e.key === 'Enter' && !e.isComposing && query && eligible.length === 1) {
+        // Enter on the neighbouring Clear button must still click it.
+        const [input] = e.composedPath()
+        if (e.key === 'Enter' && !e.defaultPrevented && !e.isComposing && input instanceof HTMLInputElement &&
+            query && input.value.trim() === query && eligible.length === 1) {
           e.preventDefault()
           e.stopPropagation()
           this.choose(choices[0]!)
