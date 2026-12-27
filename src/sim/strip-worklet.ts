@@ -107,6 +107,8 @@ interface StripEffect<Frame extends object> {
   /** Keep working while a strip fades out. For an effect that holds sound
    * back, or the dry wire would let it out for that moment. */
   lasts?: boolean
+  /** Seconds of history to keep for a brief bypass on an open strip. */
+  bypassHold?(frame: Frame): number
 }
 
 /** Get the wiring for one kind of effect. The module loads once per audio context. */
@@ -206,7 +208,10 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       sync()
       if (!ready || cancelRelease) return
       if (ctx.currentTime === 0) finish()
-      else cancelRelease = afterFade(ctx, .22, finish)
+      else {
+        const hold = !fading && node && effect.bypassHold ? effect.bypassHold(sent) : 0
+        cancelRelease = afterFade(ctx, Math.max(.22, hold), finish)
+      }
     }
 
     return {
