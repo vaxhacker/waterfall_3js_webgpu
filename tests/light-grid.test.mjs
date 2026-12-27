@@ -96,6 +96,19 @@ test('pool lighting follows ray quality, camera cuts and the mist shadow switch'
   assert.equal(log.live, 0)
 })
 
+test('Waterway templates leave the open pool clear for placement', () => {
+  const pool = { ...m.defaults, riverEnabled: true, resortEnabled: true, resortReplace: 1, waterwaySource: 'Liminal corridor' }
+  const gate = m.prepare({ ...pool, waterwayEntry: 'Steel floodgate' }).terrain
+  const open = m.prepare({ ...pool, waterwayEntry: 'Open air' }).terrain
+  const cell = gate.cell(0, -.48)
+  assert.ok(gate.heights[cell] < -1)
+  assert.equal(gate.solid?.[cell] ?? 0, 0)
+  assert.equal(gate.buildings.space[cell], 0)
+  assert.ok(gate.buildings.space.some(Boolean), 'fixed pool walls still occupy space')
+  assert.deepEqual(gate.solid, open.solid)
+  assert.deepEqual(gate.buildings.space, open.buildings.space)
+})
+
 test('a world ray hits a translated indexed wall with no camera depth bound', { skip: !process.env.CASCADE_DAWN }, async () => {
   const { gpu, globals } = nativeGpu()
   const device = await (await gpu.requestAdapter()).requestDevice()
@@ -117,6 +130,10 @@ test('a world ray hits a translated indexed wall with no camera depth bound', { 
       0,  0,  2, 1, 0, 0, 0, 0,
     ]), B.STORAGE)
     const indices = { buffer: buffer(new Uint16Array([0, 1, 2, 0]), B.STORAGE), format: 'uint16' }
+    // Two channel and entrance templates lie between the ray and the
+    // wall in local coordinates. Their final positions belong upstream.
+    const templates = buffer(new Float32Array([5.15625, 5.1875].flatMap((kind, i) =>
+      [[-2, -2], [2, -2], [0, 2]].flatMap(([y, z]) => [1 + i, y, z, 1, 0, 0, kind, 101]))), B.STORAGE)
     const u = new Float32Array(globalsLength)
     globalSpan(u, 'pool')[0] = 24
     globalSpan(u, 'paths')[2] = grid.side
@@ -137,7 +154,7 @@ test('a world ray hits a translated indexed wall with no camera depth bound', { 
       const cmd = device.createCommandEncoder()
       grid.build(cmd, String(x), 24, () => [{
         vertices, indices, triangles: 1, place: [1, 0, 0, x, 0, 1, 0, 0, 0, 0, 1, 0],
-      }])
+      }, { vertices: templates, triangles: 2 }])
       const pass = cmd.beginComputePass()
       pass.setPipeline(pipeline)
       pass.setBindGroup(0, device.createBindGroup({
