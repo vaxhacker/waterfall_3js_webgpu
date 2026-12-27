@@ -57,7 +57,7 @@ The [main surface shader](../../src/gpu/scene.wgsl) adds colored diffuse and glo
 
 Pause **Hidden Sanctuary** and open **Apps → SunO)))**. Leave **Sky fill** above zero and move **Bank lightmap** from 0% to 100%. Watch the low plants and the rocks beside the pool. Sheltered areas receive less sky light. The slider starts at 0% so older scenes keep their lighting.
 
-The renderer estimates how much sky the surrounding terrain blocks in eight directions. Each renderer bakes a 256 × 256 map on first use and updates it when its terrain changes, including when you place a rock. The map uses 128 KiB of texture data. Moving the camera, changing the sun or adjusting the slider reuses it. Sky color and intensity stay live.
+The renderer estimates how much sky the surrounding terrain blocks in eight directions. Each renderer bakes a 256 × 256 map on first use and updates it when its terrain changes, including when you place a rock. The map uses 256 KiB of texture data. It stores height, the blocked fraction of sky and two components that describe where the obstruction lies. A face turned toward an opening receives more sky fill than a face turned toward a wall. Horizontal surfaces retain the previous average. Opposite walls cancel the directional change. Moving the camera, changing the sun or adjusting the slider reuses it. Sky color and intensity stay live.
 
 The map stores one surface height per cell. Shading fades away from that surface, so the map cannot resolve stacked ledges or the underside of a cave. It affects diffuse sky fill on bank stone and foliage. Direct light, spray and water keep their own lighting. Reflections already show the shaded banks.
 

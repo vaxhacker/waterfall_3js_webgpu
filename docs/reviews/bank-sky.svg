@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 320" width="840" height="320" role="img" aria-labelledby="title desc">
+  <title id="title">Sky fill beside one high eastern obstruction</title>
+  <desc id="desc">Shader calculation at full strength · one texel, three surface normals The previous map gave all three faces the same 87.45% fill.</desc>
+  <rect width="840" height="320" rx="14" fill="#102530"/>
+  <g font-family="system-ui,sans-serif" fill="#f3fafb">
+    <text x="30" y="44" font-size="25" font-weight="700">Sky fill beside one high eastern obstruction</text>
+    <text x="30" y="76" font-size="16" fill="#b3d1db">Shader calculation at full strength · one texel, three surface normals</text>
+    <text x="30" y="127" font-size="18">Toward the wall</text>
+    <rect x="238" y="109" width="435" height="22" rx="4" fill="#2b4956"/>
+    <rect x="238" y="109" width="326.04" height="22" rx="4" fill="#67dbcb"/>
+    <path d="M618.41 104v32" stroke="#ffcd84" stroke-width="4"/>
+    <text x="697" y="127" font-size="18" font-weight="600">74.95%</text>
+    <text x="30" y="182" font-size="18">Level</text>
+    <rect x="238" y="164" width="435" height="22" rx="4" fill="#2b4956"/>
+    <rect x="238" y="164" width="380.41" height="22" rx="4" fill="#67dbcb"/>
+    <path d="M618.41 159v32" stroke="#ffcd84" stroke-width="4"/>
+    <text x="697" y="182" font-size="18" font-weight="600">87.45%</text>
+    <text x="30" y="237" font-size="18">Away from the wall</text>
+    <rect x="238" y="219" width="435" height="22" rx="4" fill="#2b4956"/>
+    <rect x="238" y="219" width="434.79" height="22" rx="4" fill="#67dbcb"/>
+    <path d="M618.41 214v32" stroke="#ffcd84" stroke-width="4"/>
+    <text x="697" y="237" font-size="18" font-weight="600">99.95%</text>
+    <path d="M32 274v20" stroke="#ffcd84" stroke-width="4"/>
+    <text x="46" y="290" font-size="16" fill="#ffcd84">Previous</text>
+    <text x="159" y="290" font-size="16" fill="#b3d1db">The previous map gave all three faces the same 87.45% fill.</text>
+  </g>
+</svg>
