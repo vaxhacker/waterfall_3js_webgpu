@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 
@@ -14,13 +14,12 @@ const pairs = [
 ]
 const rate = 48000, half = 2.5
 
-/** A page with the sound of the app, or nothing: the unit tests stay usable without Chrome. */
-async function soundPage(t) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] }).catch((error) => {
-    if (!/is not found|Executable doesn't exist/.test(error.message)) throw error
-  })
-  if (!browser) return void t.skip('Chrome is not installed')
-  t.after(() => browser.close())
+// Load the same app bundle and browser once for this file. Give each test
+// a fresh context so routes, audio worklets and patched globals stay local.
+let browser, source
+after(async () => { await browser?.close() })
+
+async function soundSource() {
   const { outputFiles } = await build({
     stdin: {
       contents: `
@@ -39,14 +38,25 @@ async function soundPage(t) {
     },
     bundle: true, target: 'es2022', write: false, format: 'esm',
   })
-  const page = await browser.newPage()
+  return outputFiles[0].text
+}
+
+async function soundPage(t) {
+  browser ??= await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] }).catch((error) => {
+    if (!/is not found|Executable doesn't exist/.test(error.message)) throw error
+  })
+  if (!browser) return void t.skip('Chrome is not installed')
+  source ??= await soundSource()
+  const context = await browser.newContext()
+  t.after(() => context.close())
+  const page = await context.newPage()
   await page.route('https://cascade.test/**', async (route) => {
     const file = new URL(route.request().url()).pathname
     if (file === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Sound</title>' })
     return route.fulfill({ contentType: 'audio/wav', body: await readFile(`public${file}`) })
   })
   await page.goto('https://cascade.test/')
-  return { page, source: outputFiles[0].text }
+  return { page, source }
 }
 
 test('saved Dry bypass passes both channels unchanged from the first sample', async (t) => {

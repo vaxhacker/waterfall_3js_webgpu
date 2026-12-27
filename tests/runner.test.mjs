@@ -78,6 +78,14 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   }
   // An entry hands its files to several processes. Together they must run
   // every suite it registers, and every test of a divided file, only once.
+  // A common helper can be reachable from hundreds of suites. Read and
+  // scan its source once per audit. Still check every owner and every title.
+  const titles = new Map()
+  function titlesOf(file) {
+    if (!titles.has(file)) titles.set(file, readFile(file, 'utf8').then(source =>
+      Array.from(source.matchAll(/^ *test\((['"`])(.+?)\1, /gm), ([, , title]) => title)))
+    return titles.get(file)
+  }
   for (const [i, entry] of entries.entries()) {
     const { together, alone } = await testPlan(entry, 8)
     const jobs = [...together, ...alone]
@@ -93,10 +101,9 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
       if (modules.has('tests/driven-app.mjs')) {
         for (const job of parts) assert.deepEqual(job.files, [file], `${file} must load the app in its own process`)
       }
-      const sources = await Promise.all([...modules].map((module) => readFile(module, 'utf8')))
-      const titles = sources.flatMap((source) => Array.from(source.matchAll(/^ *test\((['"`])(.+?)\1, /gm), ([, , title]) => title))
-      for (const title of titles) {
-        const runs = parts.filter(({ pattern = '' }) => new RegExp(pattern).test(title))
+      const patterns = parts.map(({ pattern = '' }) => new RegExp(pattern))
+      for (const title of (await Promise.all([...modules].map(titlesOf))).flat()) {
+        const runs = patterns.filter(pattern => pattern.test(title))
         assert.equal(runs.length, 1, `${file} runs “${title}” ${runs.length} times`)
       }
     }
