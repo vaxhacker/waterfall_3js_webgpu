@@ -2,7 +2,7 @@ import type { PilotSession } from './ui/pathfinder'
 import type { StudioHost } from './ui/lisp-studio'
 import { atTime, liveOffset, tourTiming } from './sim/tour-timing'
 import './ui/event-capture'
-import { Devices, sourceLabel } from './controls/devices'
+import { Devices, keySource, sourceLabel } from './controls/devices'
 import { defaults as factoryRoutes, label as targetName, type Command } from './controls/bindings'
 import { toolPointer } from './ui/tool-pointer'
 import { waitPointer } from './ui/wait-pointer'
@@ -641,6 +641,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.lab.invalidate()
     }
   }
+  private get controlsBlocked() {
+    // A recording or armed replay needs steering. Only the setup and
+    // review dialogs own the controls.
+    return !this.lab.ready || document.hidden || !document.hasFocus() || this.popup || this.photo.busy ||
+      this.score.busy || this.dialogOpen || this.recorder.shadowRoot?.querySelector('dialog[open]') ||
+      this.replay.shadowRoot?.querySelector('dialog[open]')
+  }
   private readControls = (now: number) => {
     const dt = Math.min(.1, Math.max(0, (now - this.lastInput) / 1000))
     this.lastInput = now
@@ -652,8 +659,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     const pads = devices.enabled ? devices.gamepads() : undefined
     if (!devices.busy && !lab.controlFrame.active && !lab.keys.size && !devices.hasPad && !pads?.some(Boolean)) return
-    if (!lab.ready || document.hidden || !document.hasFocus() || this.popup || this.photo.busy || this.score.busy ||
-        this.dialogOpen || this.replay.reviewing) {
+    if (this.controlsBlocked) {
       this.clearKeys()
       return
     }
@@ -3204,6 +3210,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     if (command) return this.historyKey(e, target)
     if (target instanceof HTMLElement && target.isContentEditable) return
+    // Test owns unassigned inputs too, including T over a running tour.
+    if (this.devices.testing && !this.popup && keySource(e) && !(target instanceof HTMLInputElement) &&
+        !(target instanceof HTMLSelectElement) && !(target instanceof HTMLTextAreaElement) &&
+        !(target instanceof HTMLButtonElement && e.key === ' ')) {
+      this.devices.press(e)
+      e.preventDefault()
+      return
+    }
     if (this.probing && !this.popup && target === this.canvas) {
       this.probe?.key(e, this.canvas)
       if (e.defaultPrevented) return
@@ -3215,14 +3229,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
       }
     }
     const navigationKey = e.key.startsWith('Arrow')
-    if (this.devices.testing && !this.popup && !(target instanceof HTMLInputElement) &&
-        !(target instanceof HTMLSelectElement) && !(target instanceof HTMLTextAreaElement) &&
-        !(target instanceof HTMLButtonElement && e.key === ' ')) {
-      if (this.devices.press(e) || navigationKey) {
-        e.preventDefault()
-        return
-      }
-    }
     if (!this.popup && !(target instanceof HTMLInputElement) &&
         !(target instanceof HTMLSelectElement) && !(target instanceof HTMLTextAreaElement) &&
         !(target instanceof HTMLElement && target.isContentEditable) &&
@@ -3248,7 +3254,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         end: () => this.jumpToCue(this.tour!.tour.cues.length - 1),
         t: this.holdTour,
       }
-      const command = this.tour && Object.hasOwn(commands, key) ? commands[key] : undefined
+      const command = this.tour && !this.devices.testing && Object.hasOwn(commands, key) ? commands[key] : undefined
       if (command) {
         e.preventDefault()
         if (!e.repeat) command()
