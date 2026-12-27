@@ -28,7 +28,7 @@ export const bindingTools: readonly AgentTool[] = [
   {
     name: 'find_binding_controls',
     title: 'Find controller inputs and outputs',
-    description: 'Search KEYBINDINGZZZZZ by name or ID. Inputs include standard buttons and stick directions, channels on connected pads and keyboard keys. Outputs include commands, camera motion and signed sliders. Use these IDs with get_bindings and edit_bindings.',
+    description: 'Search KEYBINDINGZ by name or ID. Inputs include standard buttons and stick directions, channels on connected pads and keyboard keys. Outputs include commands, camera motion and signed sliders. Use these IDs with get_bindings and edit_bindings.',
     inputSchema: object({
       kind: { type: 'string', enum: ['inputs', 'outputs'] }, query: query('For example R3, key:j, zoom or spray.'), ...pagination,
     }, ['kind']),
@@ -70,7 +70,7 @@ export const bindingTools: readonly AgentTool[] = [
   {
     name: 'show_binding',
     title: 'Show an input on the controller or keyboard',
-    description: 'Open KEYBINDINGZZZZZ and select a source. Optionally start Test with a percentage on the mirror. Test suspends live controls until endTest, closing or folding the window. Use get_binding_preview for an isolated calculation.',
+    description: 'Open KEYBINDINGZ and select a source. Optionally start Test with a percentage on the mirror. Test suspends live controls until endTest, closing or folding the window. Use get_binding_preview for an isolated calculation.',
     inputSchema: object({ source, level: percent, endTest: { type: 'boolean' } }, ['source']),
     annotations: {},
     async run({ bindings }, args) {
@@ -96,7 +96,7 @@ export const bindingTools: readonly AgentTool[] = [
       const state = bindings.read()
       const revision = whole(args, 'revision', 0, Number.MAX_SAFE_INTEGER)
       if (revision !== undefined && revision !== state.revision) throw Error('The bindings changed. Read get_bindings again.')
-      if (state.learning) throw Error('Finish Learn in KEYBINDINGZZZZZ before changing the bindings.')
+      if (state.learning) throw Error('Finish Learn in KEYBINDINGZ before changing the bindings.')
       if (!Array.isArray(args.edits) || !args.edits.length || args.edits.length > batchLimit)
         throw Error(`Supply 1–${batchLimit} edits.`)
       let profile: Profile = state

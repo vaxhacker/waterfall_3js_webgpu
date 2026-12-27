@@ -588,7 +588,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (!this.devices.saved) this.hint('Bindings changed for this session only. Browser storage is unavailable.')
     },
     show: async view => {
-      let error: string | undefined = 'Could not open KEYBINDINGZZZZZ.'
+      let error: string | undefined = 'Could not open KEYBINDINGZ.'
       await this.runJump('bindings', async current => {
         await this.showInstrumentAt('bindings', undefined, current)
         const panel = this.renderRoot.querySelector<LitElement>('#bindings instrument-view')

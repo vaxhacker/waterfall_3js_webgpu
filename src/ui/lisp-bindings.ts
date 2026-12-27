@@ -80,7 +80,7 @@ export class BindingLine {
       if (args.length > count) throw Error(`Too many arguments to (${name}).`)
     }
     const change = (edit: object) => {
-      if (this.initial.learning) throw Error('Finish Learn in KEYBINDINGZZZZZ first.')
+      if (this.initial.learning) throw Error('Finish Learn in KEYBINDINGZ first.')
       if (++this.edits > batchLimit) throw Error(`Use at most ${batchLimit} binding edits per line.`)
       this.profile = editProfile(profile, edit)
       return this.profile

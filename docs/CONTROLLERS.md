@@ -1,6 +1,6 @@
-# KEYBINDINGZZZZZ
+# KEYBINDINGZ
 
-Open **Apps → System → KEYBINDINGZZZZZ** or press **?** and choose **Edit keyboard and gamepad bindings**. With a gamepad, press and release a button to connect, center the sticks and press **Start**.
+Open **Apps → System → KEYBINDINGZ** or press **?** and choose **Edit keyboard and gamepad bindings**. With a gamepad, press and release a button to connect, center the sticks and press **Start**.
 
 ## Connect in Chrome
 
@@ -20,7 +20,7 @@ Try **R3**, the right stick click. Hold it until the three meters settle, then r
 
 During a [PATHFINDER flight](PATHFINDER.md#pilot-controls), the mirror follows your hands. Select RT to see **PATHFINDER · Climb** with the default pilot layout. The rows show the scene outputs for RT. They stay idle while you fly. Choose **Test** to try those settings safely. Release the buttons and center the sticks before returning to flight.
 
-In WaterfallLISP, enter `(embed "KEYBINDINGZZZZZ")` to see the same signals and edit the same layout in a panel. Both views share Test mode.
+In WaterfallLISP, enter `(embed "KEYBINDINGZ")` to see the same signals and edit the same layout in a panel. Both views share Test mode.
 
 ![The standard controller with three independent outputs on R3](studio/bindings-gamepad.png)
 
@@ -90,7 +90,7 @@ Choose **All routes** to filter the current layout by input or destination. Sele
 | X / Square | Freeze and orbit |
 | Y / Triangle | Hide or show the controls |
 | D-pad left / right | Previous / next scene |
-| Start | Open KEYBINDINGZZZZZ |
+| Start | Open KEYBINDINGZ |
 
 With one output, the graph plots the response from zero to full input. The dot follows the actual output through attack and release.
 
