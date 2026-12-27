@@ -1283,16 +1283,37 @@ async function panelControls(page) {
   const x = page.locator('settings-explorer')
   await page.evaluate(async () => {
     localStorage.clear()
+    localStorage.setItem('cascade.recentSettings.v1', JSON.stringify({keys:['flow']}))
     const scene = { ...model.preset(0), explorerFolders: [
       { id:'water', name:'Water study', parent:'', note:'', links:[{key:'flow'},{key:'lip'},{key:'rain'}] },
       { id:'weather', name:'Weather', parent:'', note:'', links:[{key:'weather'},{key:'wind'}] }
     ] }
     const el = explore(scene,scene,'Hidden Sanctuary',900)
     mountPanels()
-    await place(el, '~shared › water', ['~shared','~shared › water'])
+    el.pins = ['flow']
+    el.tagged.tags.add('flow', 'river')
+    el.folders.keys.assign('panel','F6')
+    el.folders.keys.assign('window','F7')
+    await place(el, '~recent', ['~recent'])
   })
   const panel = page.locator('studio-window.folder-window').first()
   const panelButton = x.getByRole('button',{name:'Open as compact panel',exact:true})
+  for (const path of ['~recent', '~favorites', '~tags › river']) {
+    await x.evaluate((el,path) => place(el,path,['~tags',path]),path)
+    const entry = x.locator('[role=treeitem][data-id="' + path + '"]')
+    if (path === '~recent') await panelButton.click()
+    else if (path === '~favorites') await entry.press('F6')
+    else {
+      await entry.locator('> .row').click({button:'right'})
+      await x.locator('.folder-menu').getByRole('button',{name:/Open as compact panel/}).click()
+    }
+    await x.waitFor({state:'hidden'})
+    await panel.getByRole('slider',{name:'Flow rate', exact:true}).waitFor()
+    await panel.getByRole('button',{name:'Back to Explorer'}).click()
+    await panel.waitFor({state:'detached'})
+    assert.equal(await x.evaluate(el => el.current), path)
+  }
+  await x.evaluate(el => place(el,'~shared › water',['~shared','~shared › water']))
   await panelButton.click()
   await panel.waitFor()
   await x.waitFor({state:'hidden'})
@@ -1301,12 +1322,14 @@ async function panelControls(page) {
   await flow.press('ArrowRight')
   assert.ok((await x.evaluate(el=>el.base.flow))>before)
   await panel.getByRole('button',{name:'Horizontal',exact:true}).click()
+  await panel.getByRole('button',{name:'Next controls'}).click()
+  assert.ok(await panel.locator('.bank').evaluate(bank => bank.scrollLeft > 0))
+  await panel.getByRole('button',{name:'Previous controls'}).click()
   await panel.getByRole('button',{name:'Vertical',exact:true}).click()
   await panel.getByRole('button',{name:'Back to Explorer'}).click()
   await panel.waitFor({state:'detached'})
   assert.equal(await x.evaluate(el=>el.current),'~shared › water')
-  await x.getByRole('button',{name:'Folder actions'}).click()
-  await x.getByRole('button',{name:'Open in new window'}).click()
+  await x.locator('[role=treeitem][data-id="~shared › water"]').press('F7')
   await panel.waitFor()
   await x.evaluate(el => place(el,'~shared › weather',['~shared']))
   await panelButton.click()
