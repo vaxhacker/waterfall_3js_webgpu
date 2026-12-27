@@ -415,6 +415,9 @@ async function expose(m, device, renderer, output, readback, base, label, compar
 async function review(m, device, indices, variations) {
   const { atlas, sky } = await materials(m, device)
   const renderer = new m.Renderer(device, 'rgba8unorm', atlas, m.preset(0))
+  // Use the same complete effects as a recording. In a sequence of scenes
+  // a cold pipeline can otherwise leave out fire for the whole measurement.
+  if (watchFall) renderer.finishTrees = true
   let mineral
   if (cinematic) {
     const options = { ...m.cinematicDefaults, light }
