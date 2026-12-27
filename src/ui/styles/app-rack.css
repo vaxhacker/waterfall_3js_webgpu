@@ -5,9 +5,10 @@
   --rack-peak-width: clamp(64px, 21cqi, 108px);
   --rack-compact-width: clamp(48px, 100cqi - 143px, 128px);
 }
-.app-chain, .console-face { container: studio-chain / inline-size; }
+/* The standalone console needs the shortcut, but only a signal chain has rack rails. */
+.console-face { container-type: inline-size; }
 .channel-jump { display: none; }
-@container studio-chain (width < 600px) {
+@container (width < 600px) {
   .channel-jump {
     display: flex;
     align-items: center;
@@ -27,6 +28,7 @@
   .console-face .channel-jump { margin-bottom: 6px; }
 }
 .app-chain {
+  container: studio-chain / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
