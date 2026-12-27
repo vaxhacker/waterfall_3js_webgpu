@@ -45,7 +45,7 @@ Use `(help "topics")` to browse the built-in guide. Try `(help "layouts")`, `(he
 
 Embedded apps share the current scene with the other windows. Use `(open "Mixer")` for a separate native window. Saved layouts always appear inline. The listener itself and Widget open only in their own windows. `(instances)` lists mounted panels. Use the number in the heading with `(focus-app 1)`. Scrolling far away from a panel can unmount its editors. The panel keeps its Lisp variables while its answer is in the log.
 
-Opening a scene, changing the active side of an A/B mix, starting or leaving a tour, or moving to another cue closes the current panels. This includes stopping a tour on the same scene. The last panel folds into one **Scene changed** line for the whole group. The commands stay in place. Further scene changes add nothing until you make another panel.
+Opening a scene, changing the active side of an A/B mix, starting or leaving a tour, or moving to another cue closes the current panels. The last panel folds into one **Scene changed** line for the whole group. If a tour ends on the same scene, the line says **Tour ended**. The commands stay in place. Further scene changes add nothing until you make another panel.
 
 Scrolling back, reopening the listener or returning to the scene leaves those panels closed. Run a command again for a fresh panel. Saved layouts stay available. Adjusting a setting in the same scene keeps the panel open.
 

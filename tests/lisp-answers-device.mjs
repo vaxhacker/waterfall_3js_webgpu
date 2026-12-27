@@ -205,6 +205,66 @@ async function quietCollapse(page) {
   assert.deepEqual(await page.evaluate(() => window.app.events), [])
 }
 
+/** A held slider can send its last event before the listener redraws. */
+async function leavingTour(page) {
+  await start(page, 320)
+  const lisp = page.locator('lisp-listener')
+  const input = lisp.getByLabel('Lisp', { exact: true })
+  const say = async (text) => { await input.fill(text); await input.press('Enter'); await page.evaluate(() => window.app.settle()) }
+  await page.evaluate(() => {
+    const { app } = window
+    app.clock = { owner: {}, scene: {}, visit: 1, cue: 0, time: 0 }
+    app.slider = Object.assign(document.createElement('flow-slider'), { param: 'flow', compact: true })
+    app.lisp.hostApp = {
+      clock: () => app.clock, tours: () => [],
+      render: () => Object.assign(app.slider, { value: app.base.flow, sources: app.base }),
+    }
+    app.holds = []
+    app.host.addEventListener('hold-setting', ({ detail }) => app.holds.push(detail.hold.value !== undefined))
+    app.host.addEventListener('route-amount', () => app.events.push(['route-amount']))
+  })
+  await say('(embed "Mixer")')
+  await input.fill('(mist 5')
+  const slider = lisp.locator('lisp-panel').getByRole('slider', { name: 'Flow rate', exact: true })
+  await slider.focus()
+  await page.keyboard.down('ArrowRight')
+  const [[kind, patch]] = await page.evaluate(() => window.app.events.splice(0))
+  assert.ok(kind === 'tune' && patch.flow > 10.5, 'a live slider edits the scene')
+  const connected = await page.evaluate(() => {
+    const { app } = window, control = app.slider.renderRoot.querySelector('input[type=range]')
+    const send = (type, detail) => app.slider.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }))
+    // Stop on the current scene, without publishing another frame.
+    app.clock.owner = undefined
+    control.value = '17'
+    control.dispatchEvent(new Event('input'))
+    send('map-lfo', { key: 'flow', bit: 1 })
+    send('route-amount', { key: 'flow', bit: 1, amount: .5 })
+    send('hold-setting', { key: 'flow', hold: { value: 17, moved: true } })
+    send('pin-setting', 'flow')
+    send('visit-scene', { index: 1 })
+    return app.slider.isConnected
+  })
+  await page.keyboard.up('ArrowRight')
+  assert.ok(connected, 'the events preceded removal')
+  await lisp.getByText('Tour ended', { exact: true }).waitFor()
+  assert.equal(await lisp.locator('lisp-panel').count(), 0)
+  assert.deepEqual(await page.evaluate(() => [window.app.events, window.app.holds]), [[], [true, false]], 'only release got through')
+  assert.deepEqual(await input.evaluate(el => [el.value, el.matches(':focus')]), ['(mist 5', true])
+
+  // The same scene has returned after a missed A → B → A. No intervening render.
+  await say('(embed "Mixer")')
+  await page.evaluate(() => {
+    const { app } = window
+    app.clock.visit += 2
+    app.slider.dispatchEvent(new CustomEvent('tune', { detail: { flow: 19 }, bubbles: true, composed: true }))
+  })
+  await lisp.getByText('Scene changed', { exact: true }).waitFor()
+  assert.deepEqual(await page.evaluate(() => window.app.events), [])
+  await say('(flow)')
+  await lisp.getByRole('slider', { name: 'Flow rate', exact: true }).press('ArrowRight')
+  assert.equal(await page.evaluate(() => window.app.events[0][0]), 'tune', 'plain setting answers stay live')
+}
+
 /** One of each kind, by hand and by keyboard. */
 async function eachKind(page) {
   await start(page, 640)
@@ -469,7 +529,7 @@ export async function checkLispAnswers(browser) {
     page.on('pageerror', (error) => errors.push(error.message))
     // A real origin, so that the page has storage.
     await page.route('http://lisp.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="--aqua:#62eed8;background:#123">' }))
-    for (const check of [dismissStarter, starter, retirePanel, quietCollapse, eachKind, longSession, narrow]) {
+    for (const check of [dismissStarter, starter, retirePanel, quietCollapse, leavingTour, eachKind, longSession, narrow]) {
       await page.goto('http://lisp.test/')
       await page.addScriptTag({ content: code })
       cost = await check(page) ?? cost
