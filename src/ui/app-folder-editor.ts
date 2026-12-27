@@ -51,7 +51,7 @@ export class AppFolderEditor extends LitElement {
         <button class="primary" ?disabled=${!this.draft.name.trim()} @click=${() => done(this.draft)}>Save · ${this.draft.links.length}</button>
       </div>
       ${this.message ? html`<small role="alert">${this.message}</small>` : nothing}
-      ${this.editing ? html`<button class="delete" @click=${() => this.deleting ? done(null) : this.deleting = true}>
+      ${this.editing ? html`<button class="delete" @click=${() => { if (this.deleting) done(null); else this.deleting = true }}>
         ${this.deleting ? 'Confirm delete folder' : 'Delete folder'}</button>` : nothing}
       <input type="search" aria-label="Find apps and presets" placeholder="Find apps and presets"
         @input=${(e: InputEvent) => { this.query = (e.target as HTMLInputElement).value }}>
