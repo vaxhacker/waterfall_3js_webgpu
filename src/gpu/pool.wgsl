@@ -946,7 +946,7 @@ fn poolExtras()->bool{return true;}
     let fadeDepth=exp(-dist*.19)*smoothstep(.0,.16,dist);
     color+=(bed+.061)*trans*min(flux,vec3f(4.))*fadeDepth*l*g.focusRays.x*(1.-g.ice.x)*max(.0,g.sun.y);
   }
-  if(g.transport.z>0.&&water>0.&&dist>.02&&end.y<p.y&&dir.y<0.){
+  if(g.cinemaSurface.y>0.&&water>0.&&dist>.02&&end.y<p.y&&dir.y<0.){
     let litWater=submergedColumns(p,dir,dist);
     color+=litWater*(1.-trans)*(1.-sat(v.foam.x))*(1.-contact);
   }
@@ -1024,7 +1024,7 @@ fn poolExtras()->bool{return true;}
   let footprint=smoothstep(.003,.048,pixel)*water*sat(scale*1.6);
   let rough=sqrt(.015876+.029*contact+.045*footprint+2.*open.z);
   var spec=ggx(n,view,rough,f0)*l;
-  if(g.transport.z>0.&&water>0.){
+  if(g.cinemaSurface.y>0.&&water>0.){
     // A sunlit facet flashes only when its slope points at the eye.
     // Gradually spread unresolved capillary waves over the pixel.
     let clear=water*(1.-contact)*(1.-sat(v.foam.x));
@@ -1566,9 +1566,9 @@ fn prepareRays(@builtin(global_invocation_id) gid:vec3u){
  // Filter the incident energy before the ray footprint lands. The
  // receiver already applies its local shadow, so blend the two estimates.
  var aperture=1.;
- if(g.transport.z>0.){
+ if(g.cinemaSurface.y>0.){
    let sunlit=openingAt(v.entry)*sprayLight(v.entry);
-   aperture=mix(1.,.55+.9*sunlit,sat(g.transport.z)*openWater());
+   aperture=mix(1.,.55+.9*sunlit,sat(g.cinemaSurface.y)*openWater());
  }
  return vec4f(min(6.,pow(min(8.,flux),g.expose.x)*aperture)*v.spectrum*v.strength,1.);
 }

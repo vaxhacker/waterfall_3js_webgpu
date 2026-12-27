@@ -208,7 +208,7 @@ fn columnIntegral(origin:vec3f,dir:vec3f,first:f32,stop:f32)->vec3f{
   }
   let forward=sat(dot(dir,g.sun.xyz));
   let phase=.078+.088*forward*forward;
-  let scatter=phase*g.transport.z*density;
+  let scatter=phase*g.cinemaSurface.y*density;
   return solarColor()*scatter/(1.+1.45*scatter);
 }
 // The mirror renders Y-reflected geometry. Unproject its depth, undo
@@ -259,7 +259,7 @@ fn columnIntegral(origin:vec3f,dir:vec3f,first:f32,stop:f32)->vec3f{
   var jitter=0.;
   if(g.optics.z+g.beams.x+g.bounce.z>0.){jitter=noise(uv*g.screen.xy*.25);}
   if(g.optics.z>0.){rays=shaftField(uv,g.screen.zw-uv,jitter);}
-  if(g.transport.z>0.){light+=sunColumns(uv);}
+  if(g.cinemaSurface.y>0.){light+=sunColumns(uv);}
   if(g.beams.x>0.){light+=lampHaze(uv,jitter);}
   // One shared glow pass. Project the same infinite direction used to
   // draw the lunar disc, including the offset for each Photo subframe.
@@ -743,7 +743,7 @@ fn sampleObjective(film:vec2f)->vec3f{
     c*=1.-ao*.055*(1.-cover);
   }
   if(g.prismSource.w>0.){c=mistPrism(c,uv);}
-  if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.optics.z+g.transport.z>0.){
+  if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.optics.z+g.cinemaSurface.y>0.){
     // Light shafts and haze still need their own reconstruction filter.
     var b=vec4f(0.);
     if(g.beams.x+g.bounce.z+g.optics.z>0.){
@@ -756,7 +756,7 @@ fn sampleObjective(film:vec2f)->vec3f{
       let edge=.5/vec2f(textureDimensions(glow));
       b=textureSampleLevel(glow,linear,clamp(passUV(uv),edge,1.-edge),0.);
     }
-    if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.transport.z>0.){c+=b.rgb;}
+    if(g.optics.y+g.emulsion.z+g.beams.x+g.bounce.z+g.cinemaSurface.y>0.){c+=b.rgb;}
     c+=lightColor()*b.a*g.optics.z*.35;
   }
   if(g.flare.x+g.lensLight.x>0.){c+=cameraFlare(uv);}

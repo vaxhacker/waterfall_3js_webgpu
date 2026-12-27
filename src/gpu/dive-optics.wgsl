@@ -126,7 +126,7 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
       lightColor()*vec3f(.19,.77,.99)*floor;
     if(stainedPool()){shafts=mix(shafts,stainDeep()*shafts.g*stainClear(.5*max(0.,level-g.eye.y)),stainPool());}
   }
-  if(g.transport.z>0.&&path>.02){
+  if(g.cinemaSurface.y>0.&&path>.02){
     shafts+=submergedColumns(g.eye.xyz,direction,path);
   }
   let color=c*trans+(1.-trans)*(scatter*light+shafts);

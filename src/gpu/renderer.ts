@@ -2854,9 +2854,11 @@ export class Renderer {
         ...capillaryUniforms(s, sim.rings, sim.time + exposureStep, capillarity.diffusivity),
         ...shroomUniforms(s))
       const priorReflection = this.waterHistory?.advance(cmd, camera.vp, camera.pictureTime,
-        `${this.area} ${s.basin} ${q} ${rays} ${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${s.sunColumns} ${this.stones?.revision} ${slide?.revision}`, opening)
+        `${this.area} ${s.basin} ${q} ${rays} ${rt.mirror.width} ${rt.mirror.height} ` +
+        `${s.sky} ${s.look} ${s.liquid} ${s.shadows} ${s.sunColumns} ${this.stones?.revision} ${slide?.revision}`, opening)
       real.push(...(priorReflection ?? [...camera.vp.elements, 0, 1]), survey, film?.plan.bounces ?? 1,
-        +(misty && rays >= 2 && s.shadows), +!fog, columns, 0)
+        +(misty && rays >= 2 && s.shadows), +!fog, 0, 0,
+        0, columns, rt.mirror.height, 0)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
@@ -2872,8 +2874,6 @@ export class Renderer {
         const detailOffset = 3 * 16 + 8 * 4
         u[detailOffset + 1] = subdivisions[1]!
         u[detailOffset + 2] = 1
-        // Actual target height for the reflected particle footprint.
-        u[uniformLength - 1] = rt.mirror.height
         device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, uniformLength)
       }
     }

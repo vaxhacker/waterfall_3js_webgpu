@@ -47,6 +47,12 @@ test('sunlit air enters the full mirror before pool shading and stays out of com
   const small = device.createTexture({ size: [640, 360], format: output.format })
   try {
     assert.deepEqual(draw(), ['reflectedColumnsFS', 'addColumnsFS', 'poolFS', 'bloomFS'])
+    const frames = device.log.uniforms.filter(data => data.length === globalsLength)
+    const mirror = frames.find(data => globalSpan(data, 'detail')[2] === 1)
+    assert.ok(mirror, 'the full mirror has a separate camera')
+    const parameters = globalSpan(mirror, 'cinemaSurface')
+    assert.ok(parameters[1] > 0)
+    assert.equal(parameters[2], renderer.images.mirror.height)
     assert.deepEqual(draw({ reflection: 0 }), ['poolFS', 'bloomFS'])
     assert.deepEqual(draw({ sunColumns: 0 }), ['poolFS'])
     assert.deepEqual(draw({ quality: 'Low', trace: false }, small), ['poolFS', 'bloomFS'])
@@ -150,7 +156,7 @@ test('the glow pass spreads tiny highlights evenly and clips sun columns to visi
       // The blank depth texture returns zero. Translate the corresponding
       // plane from behind the pillars to just in front of the eye.
       globalSpan(values, 'optics')[1] = 0
-      globalSpan(values, 'transport')[2] = 1
+      globalSpan(values, 'cinemaSurface')[1] = 1
       globalSpan(values, 'eye').set([0, 2.4, 10])
       globalSpan(values, 'sun')[1] = 1
       const inv = globalSpan(values, 'inv')

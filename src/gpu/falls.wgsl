@@ -2203,7 +2203,7 @@ fn sprayPixel(v:SprayParticle)->ZonePixel {
 }
 fn spraySunlight(p:vec3f)->vec3f{
   var sun=lightColor();
-  if(g.transport.z>0.){sun+=solarColor()*columnWeight(p);}
+  if(g.cinemaSurface.y>0.){sun+=solarColor()*columnWeight(p);}
   return sun;
 }
 fn sprayTone(v:SprayParticle,footprint:f32)->SprayTone {

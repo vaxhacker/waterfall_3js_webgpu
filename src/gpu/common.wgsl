@@ -321,7 +321,8 @@ struct Globals {
   shroomFlow:vec4f, // spiral, pattern speed, hue speed, glow wave
   previousWater:mat4x4f,
   paths:vec4f, // frame stamp, pixel stride, survey side, bounce limit
-  transport:vec4f, // volumetric sunlight, falling veil, sun columns, mirror height in pixels
+  transport:vec4f, // volumetric sunlight, falling veil, reserved
+  cinemaSurface:vec4f, // reserved, solar columns, mirror height in pixels, reserved
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 struct SprayDepth {
@@ -624,7 +625,7 @@ fn columnWeight(p:vec3f)->f32{
     let gap=SUN_GAPS[i];
     total+=gapWeight(gapOffset(p,gap),gap);
   }
-  return total*g.transport.z;
+  return total*g.cinemaSurface.y;
 }
 // A wave crest can be just below the mean plane. Project its position
 // back onto that plane along the sun without shifting the light pattern.

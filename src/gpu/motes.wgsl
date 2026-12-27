@@ -251,16 +251,16 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   }
   if(family!=8u){p+=fanVelocity(p)*(.045+.037*r.y);}
   let world=warp(p);
-  let eye=select(g.eye.xyz,scenePoint(g.eye.xyz),g.transport.z>0.);
+  let eye=select(g.eye.xyz,scenePoint(g.eye.xyz),g.cinemaSurface.y>0.);
   let d=distance(world,eye);
-  if(family==3u && g.transport.z>0.){
+  if(family==3u && g.cinemaSurface.y>0.){
     // A bright grain can be smaller than one pixel. Spread its light
     // over the pixel filter and preserve its projected area as it drifts.
     let scale=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
-    let height=select(g.screen.y,g.transport.w,g.detail.z>0.);
+    let height=select(g.screen.y,g.cinemaSurface.z,g.detail.z>0.);
     let pixel=2.*max(.0001,clip(world).w)/(max(1.,height)*scale);
     let area=size.x*size.x;
-    let filtered=area+2.8*pixel*pixel*sat(g.transport.z);
+    let filtered=area+2.8*pixel*pixel*sat(g.cinemaSurface.y);
     alpha*=area/filtered;
     size=vec2f(sqrt(filtered));
   }
@@ -279,7 +279,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
   let r=dot(uv,uv);
   if(r>=1.||v.attrs.y<.0001){discard;}
   let family=u32(v.attrs.x+.5);
-  let eye=select(g.eye.xyz,scenePoint(g.eye.xyz),g.transport.z>0.);
+  let eye=select(g.eye.xyz,scenePoint(g.eye.xyz),g.cinemaSurface.y>0.);
   let detail=v.attrs.z;
   var alpha=v.attrs.y;
   var color=vec3f(0.);
@@ -319,13 +319,13 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let phase=pow(sat(dot(normalize(v.world-eye),g.sun.xyz)),6.);
     let glint=.61+.39*cos(g.eye.w*1.31+detail*16.);
     color=tint*(.42+g.pollenFlow.z*glint*(1.4+phase*2.));
-    if(g.transport.z>0.){
+    if(g.cinemaSurface.y>0.){
       let beam=columnWeight(v.world)*sprayLight(v.world);
       // Let grains fall almost out of sight between shafts. A compact
       // white-hot core sits inside the wider, tinted diffraction halo.
       let core=exp(-12.*r);
       let catchLight=beam*g.pollenFlow.z*(.35+glint)*(.52+phase);
-      color=color*mix(1.,.085,sat(g.transport.z))+solarColor()*mix(tint,vec3f(1.),core)*catchLight;
+      color=color*mix(1.,.085,sat(g.cinemaSurface.y))+solarColor()*mix(tint,vec3f(1.),core)*catchLight;
     }
     alpha*=.92*exp(-6.*r)+.16*(1.-r);
   } else if(family==5u){
@@ -355,7 +355,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     color=vec3f(.036,.031,.019)+wings*.48+vec3f(.66,1.,.072)*(halo+body*pulse*3.);
     alpha*=body+wings+halo;
   }
-  if(g.transport.z>0. && (family==2u || family==4u || family==7u)){
+  if(g.cinemaSurface.y>0. && (family==2u || family==4u || family==7u)){
     color+=solarColor()*.41*columnWeight(v.world)*sprayLight(v.world);
   }
   let mist=family==1u || family==8u;

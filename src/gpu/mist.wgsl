@@ -254,7 +254,7 @@ fn mistRadiance(p:vec3f,sun:f32,above:f32,visible:f32,thick:f32,scatter:vec2f)->
   let single=exp(-sun)*scatter.x;
   let many=.85/(1.+.3*sun)*scatter.y;
   var beam=lightColor()*g.whitewater.x*g.jetSpray.w*visible;
-  if(g.transport.z>0.){
+  if(g.cinemaSurface.y>0.){
     beam*=1.+.8*sat(columnWeight(p));
   }
   let pool=poolTint(poolPigment(finishTint()))*(.17*exp(-.7*max(0.,p.y-poolStage())));
