@@ -9,7 +9,7 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   // Pre-1.11 edits also omitted spray. Real falls values come from laterDefaults.
   'Hidden Sanctuary': {
     spray: 129, jetBulk: 1.31, crestClarity: .89, jetRibs: .96, jetFold: .93, crestRoll: .86,
-    fallGap: -35, fallIrregularity: 0, fallNotch: 0, fallFray: 0, fallTrickle: 0,
+    fallGap: -35, fallPleat: .1, fallIrregularity: 0, fallNotch: 0, fallFray: 0, fallTrickle: 0,
     sun: 25, elevation: 31, shadowFloor: .12, penumbra: 1.22, skyPower: .5, shafts: 76,
     vibrance: 114, leafTransmission: 1.76, reflection: 116, zonePoolSaturation: 0,
     frameX: -.21, frameY: 2.05,
