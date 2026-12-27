@@ -136,7 +136,7 @@ const header = bench(async (fixture, page) => {
   await fixture.evaluate(el => el.setTour('idle'))
   await page.setViewportSize({width:1440,height:820})
   const source = fixture.getByRole('link', {name:'WaterfallSim source on GitHub'})
-  assert.equal(await source.innerText(), 'WɐtèrfɐllSim')
+  assert.equal(await source.innerText(), 'WɐtérfɐllSim')
   assert.equal(await source.locator('img').evaluate(img => img.complete && img.naturalWidth > 0),true)
   await page.screenshot({path:'.cache/brand-head.png',clip:{x:0,y:0,width:1440,height:85}})
   await fixture.evaluate(el=>el.help())

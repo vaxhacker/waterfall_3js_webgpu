@@ -320,7 +320,7 @@ Looks to try in scenes of real falls:
 
 [Interaction rules](UX-PRINCIPLES.md) · [Architecture](architecture/README.md) · [Test audit](TEST-AUDIT.md)
 
-- P01 | Local | Use a central WaterfallSim identity, WɐtèrfɐllSim wordmark, new waterfall mark and Waterfall Co. byline wherever the product is identified.
+- P01 | Local | Use a central WaterfallSim identity, WɐtérfɐllSim wordmark, new waterfall mark and Waterfall Co. byline wherever the product is identified.
 - P02 | Local | A small Credits link in Help with an intentionally fictional roster of researchers, royalty and Waterfall Co. executives. Keep real licenses separate.
 - P03 | Local | Move, hide, show and dock Explorer like the other windows. Double-click a title bar to fold it. Remove duplicate performance and reload actions.
 - P04 | Local | Put the current scene’s useful controls in Quick. Give every setting a clear home, shortcut, typed range, help text and search path.

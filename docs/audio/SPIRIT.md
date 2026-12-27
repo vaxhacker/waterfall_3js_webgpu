@@ -1,4 +1,4 @@
-# WɐtèrfɐllSim SP1R1TB0X
+# WɐtérfɐllSim SP1R1TB0X
 
 **Find a whistle in the static.** With audio and the simulation running, raise **Level** gently. In **Night watch**, the receiver wanders across the amber peaks. Switch **Hold** on, drag the solid needle to **6218 kHz** and pull a bracket inward. Turn up **Whistle**. Moving a few kHz in either direction raises the tone. Switch Hold off to resume the drift.
 
