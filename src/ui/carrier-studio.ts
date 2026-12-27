@@ -1,4 +1,4 @@
-import { SceneHands } from './scene-part'
+import { SoundAxis } from './sound-axis'
 import { playingScore } from './playing-score'
 import { monitorStatus } from './monitor-status'
 import { html, nothing } from 'lit'
@@ -27,12 +27,11 @@ function overtones(hz: number, blend: number) {
 }
 
 type Pitch = Pick<Carrier, 'audioCarrierHz' | 'audioCarrierOffset'>
-type Drag = { id: number, target: HTMLElement, start: Pitch, x: number, y: number, grabbed: boolean }
+type Drag = { id: number, target: HTMLElement, hz: SoundAxis, beat: SoundAxis, x: number, y: number, grabbed: boolean }
 
 export class CarrierStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   private readonly heard = playingScore(this)
-  private readonly hands = new SceneHands(this)
   private reader?: MeterReader
   private drag?: Drag
 
@@ -59,9 +58,13 @@ export class CarrierStudio extends InstrumentPanel {
   private finish = (e?: Event) => {
     const drag = this.drag
     if (!drag || (e instanceof PointerEvent && drag.id !== e.pointerId)) return
-    this.hands.end('audioCarrierHz')
-    this.hands.end('audioCarrierOffset')
+    this.manual.end('audioCarrierHz')
+    this.manual.end('audioCarrierOffset')
     delete this.drag
+    if (e?.type === 'pointercancel' || e instanceof KeyboardEvent) this.editOwn({
+      audioCarrierHz: drag.hz.cancel(this.own.audioCarrierHz),
+      audioCarrierOffset: drag.beat.cancel(this.own.audioCarrierOffset),
+    })
     if (drag.target.hasPointerCapture(drag.id)) drag.target.releasePointerCapture(drag.id)
     window.removeEventListener('blur', this.finish)
   }
@@ -75,20 +78,19 @@ export class CarrierStudio extends InstrumentPanel {
       const { audioCarrierHz, audioCarrierOffset } = this.own
       const { left, width } = target.getBoundingClientRect()
       const grabbed = Math.abs(e.clientX - left - width * position(this.settings.audioCarrierHz)) <= 6
-      const start = { audioCarrierHz, audioCarrierOffset }
-      this.drag = { id: e.pointerId, target, start, x: e.clientX, y: e.clientY, grabbed }
+      this.drag = { id: e.pointerId, target, hz: new SoundAxis(audioCarrierHz), beat: new SoundAxis(audioCarrierOffset), x: e.clientX, y: e.clientY, grabbed }
       window.addEventListener('blur', this.finish)
     }
     const drag = this.drag
     if (!drag || drag.id !== e.pointerId) return
     const rect = drag.target.getBoundingClientRect()
     if (!rect.width) return
-    const hz = drag.start.audioCarrierHz
+    const hz = drag.hz.start
     const delta = e.clientX - drag.x
     const x = drag.grabbed ? position(hz) + delta / rect.width : (e.clientX - rect.left) / rect.width
     this.editRibbon(e, {
-      audioCarrierHz: drag.grabbed && !delta ? hz : ribbonPitch(x),
-      audioCarrierOffset: ribbonBeat(drag.start.audioCarrierOffset, drag.y - e.clientY),
+      audioCarrierHz: drag.hz.move(drag.grabbed && !delta ? hz : ribbonPitch(x), this.own.audioCarrierHz),
+      audioCarrierOffset: drag.beat.move(ribbonBeat(drag.beat.start, drag.y - e.clientY), this.own.audioCarrierOffset),
     })
   }
 
@@ -96,17 +98,15 @@ export class CarrierStudio extends InstrumentPanel {
     for (const key of ['audioCarrierHz', 'audioCarrierOffset'] as const) {
       const next = patch[key]
       if (next === undefined || next === this.own[key]) continue
-      if (!this.hands.begin(event, key, this.own[key])) return
-      this.hands.move(key, next)
+      if (!this.manual.begin(event, key, this.own[key])) return
+      this.manual.move(key, next)
     }
     this.editOwn(patch)
   }
 
   private key(e: KeyboardEvent) {
     if (e.key === 'Escape' && this.drag) {
-      const { start } = this.drag
-      this.finish()
-      this.editOwn(start)
+      this.finish(e)
     } else {
       if (e.altKey || e.ctrlKey || e.metaKey) return
       const patch = ribbonKey(this.own, e.key, e.shiftKey)
@@ -155,7 +155,7 @@ export class CarrierStudio extends InstrumentPanel {
           <span>${brand.wordmark}</span>
           <h3>Divine Moment <em>of Truth</em></h3>
         </div></div>
-        <preset-picker .scene=${this.scene} instant compact subject="Carrier" level="audioCarrier" .recipes=${carrierRecipes} .settings=${this.settings}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Carrier" level="audioCarrier" .recipes=${carrierRecipes} .settings=${this.own}></preset-picker>
       </header>
       <div class="console">
         <carrier-scope .scene=${this.scene} .base=${this.own} .root=${this.own.audioRoot} .pair=${this.heard()} .status=${this.status} .reader=${this.reader}></carrier-scope>

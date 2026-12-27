@@ -6,7 +6,10 @@ import { VisibleMeter } from './visible-meter'
  * on a downbeat even when none of the instrument's own settings changed. */
 export function playingScore(panel: InstrumentPanel) {
   const harmony = moodScore()
-  const bar = () => Math.max(0, Math.floor((panel.beatClock?.() ?? 0) / 16))
+  const bar = () => {
+    const tick = panel.running && panel.settings.audioMood ? panel.beatClock?.() : undefined
+    return tick !== undefined && Number.isFinite(tick) ? Math.max(0, Math.floor(tick / 16)) : 0
+  }
   let shown = -1
   new VisibleMeter(panel, 80,
     () => !!(panel.running && panel.beatClock && panel.settings?.audioMood),

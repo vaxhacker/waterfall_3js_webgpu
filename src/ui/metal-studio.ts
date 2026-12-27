@@ -88,6 +88,7 @@ export class MetalStudio extends InstrumentPanel {
 
   private get authored() { return this.base ?? this.settings }
   private depth(value: number) {
+    this.manual.move('audioMetalDepth', value)
     if (value !== this.authored.audioMetalDepth) this.tune({ audioMetalDepth: value })
   }
   private begin(e: PointerEvent) {
@@ -98,6 +99,7 @@ export class MetalStudio extends InstrumentPanel {
     this.gestures.capture(e, () => this.release())
     const start = this.authored.audioMetalDepth
     const { height, bottom, right } = target.getBoundingClientRect()
+    this.manual.begin(e, 'audioMetalDepth', start)
     this.grip = { id: e.pointerId, target, start, value: start, y: e.clientY, travel: height }
     window.addEventListener('blur', this.release)
     // The scale accepts direct taps. A grab on the slider cap or on the
@@ -124,6 +126,7 @@ export class MetalStudio extends InstrumentPanel {
       e.preventDefault()
       e.stopPropagation()
     }
+    this.manual.end('audioMetalDepth')
     delete this.grip
     if (g.target.hasPointerCapture(g.id)) g.target.releasePointerCapture(g.id)
     window.removeEventListener('blur', this.release)
@@ -151,7 +154,7 @@ export class MetalStudio extends InstrumentPanel {
             @touchstart=${(e: TouchEvent) => e.preventDefault()}
             @pointerdown=${this.begin} @pointermove=${this.move} @pointerup=${this.release}
             @pointercancel=${this.release} @lostpointercapture=${this.release} @blur=${this.release}
-            @keydown=${this.release} @dblclick=${() => this.depth(metalDials.defaults.audioMetalDepth)}
+            @keydown=${(e: KeyboardEvent) => { this.manual.begin(e, 'audioMetalDepth', base); this.release(e) }} @dblclick=${() => this.depth(metalDials.defaults.audioMetalDepth)}
             @input=${(e: Event) => this.depth((e.target as HTMLInputElement).valueAsNumber)}/>
         </div>
         <div class="ticks" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3 s</span></div>

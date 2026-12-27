@@ -4,6 +4,7 @@ import { macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { VoiceReading } from '../sim/voice'
+import { SceneHands } from './scene-part'
 import { SceneGesture } from './scene-gesture'
 import { SettingsPanel, emit } from './fields'
 import { displayValue } from './parameter-help'
@@ -32,11 +33,14 @@ export abstract class InstrumentPanel extends SettingsPanel {
   declare base?: Settings
   declare scene?: object | undefined
   protected readonly gestures = new SceneGesture(this)
+  protected readonly manual = new SceneHands(this)
   declare running:boolean
   declare readVoice?:()=>VoiceReading|undefined
   declare beatClock?:()=>number
   // A preview without a loaded scene has only its own local memory.
   private get switchOwner(): object { return this.scene ?? this }
+
+  protected modulated(key: Parameter) { return mapped(this.own, key) }
 
   protected followVolume(key: Parameter, volume: number) {
     if (volume) switches.get(this.switchOwner)?.delete(key)
@@ -81,6 +85,13 @@ export abstract class InstrumentPanel extends SettingsPanel {
     const reading = displayValue(key, Number(value.toFixed(String(step).split('.')[1]?.length ?? 0)))
     return html`<div class="level" data-param=${key} ?data-idle=${!!idle}>${this.slider(key, name, moved && !inPlace
       ? html`<output aria-live="off" aria-label=${`Live ${name}`}>→ ${reading}</output>` : undefined, false, idle, undefined, moved && inPlace ? value : undefined)}</div>`
+  }
+  /** Compact ranges have room for a single reading. Keep the edit target
+   * on the written value, just like a normal FlowSlider. */
+  protected rangeReading(key: Parameter, label: string, value: number, format: (value: number) => string) {
+    const live = this.settings[key]
+    return html`<precise-value .scene=${this.scene} .param=${key} .label=${label}
+      .value=${value} .text=${format(value)} .live=${value === live ? undefined : format(live)}></precise-value>`
   }
   protected override get sliderVisit() { return this.scene ?? this.editVisit }
   protected override get writtenDials() { return this.base ?? this.dialValues }

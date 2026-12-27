@@ -109,6 +109,28 @@ export async function checkAnalogUI(page) {
     await mixer.evaluate(el=>el.settings={...el.base,audioToneDroneHigh:-2.3})
     assert.equal(await dial(strip,'High').inputValue(),'-2.3')
     assert.equal(await mixer.evaluate(el=>el.base.audioToneDroneHigh),0.1)
+    const high = strip.locator('[data-knob="High"] precise-value')
+    await high.locator('button').click()
+    assert.equal(await high.locator('input').inputValue(), '0.1')
+    await high.locator('input').press('Escape')
+    const routing = await strip.evaluate(async el => {
+      const original = el.settings
+      const snapshots = []
+      const set = async patch => {
+        el.settings = { ...el.settings, ...patch }
+        await el.updateComplete
+        snapshots.push(el.shadowRoot.querySelector('.status').textContent)
+      }
+      await set({ audioPad: 42, audioMixDroneMute: 0, audioMixDroneSolo: 1,
+        audioMixDroneDry: -60, audioMixDroneTapeA: -60, audioMixDroneTapeB: -7,
+        audioTapeBLevel: -9, audioTapeBMute: 0, audioTapeASolo: 0, audioTapeBSolo: 0 })
+      await set({ audioTapeASolo: 1 })
+      await set({ audioTapeBSolo: 1 })
+      await set({ audioTapeBMute: 1 })
+      el.settings = original
+      return snapshots
+    })
+    assert.deepEqual(routing, ['Via B', 'No output', 'Via B', 'No output'])
     await mixer.getByRole('button',{name:'Reset Drone strip'}).click()
     assert.equal(await dial(horizontal,'Low').inputValue(),'0')
     assert.equal(await brin.locator('[data-setting="audioToneBrinLow"]').inputValue(),'-9')

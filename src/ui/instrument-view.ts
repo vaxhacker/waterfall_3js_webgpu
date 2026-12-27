@@ -230,7 +230,7 @@ export class InstrumentView extends AudioPanel {
       .sceneName=${this.sceneName} .running=${this.playing} .readTime=${this.readTime}
       .meters=${this.audible ? this.audio?.meterLevels : undefined} .sampleRate=${this.audio?.sampleRate} .readOpened=${this.readOpened} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
-    if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
+    if (this.app === 'orbita') return html`<clock-studio .editVisit=${this.owner} .base=${this.base} .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`

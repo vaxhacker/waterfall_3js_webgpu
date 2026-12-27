@@ -41,7 +41,7 @@ export class MushikagoStudio extends InstrumentPanel {
   // The silk knot rides on the same scale as the transparent thumb.
   private cord(key: Pull, label: string) {
     const [, min, max, step] = wildlife.controls[key]
-    const n = Math.round(this.held.value(key, this.settings[key]))
+    const n = Math.round(this.held.value(key, this.own[key]))
     const tip = `Drag the tassel up to add ${label.toLowerCase()} or down to remove them. ${wildlife.advice[key]}`
     const name = n === 1 ? label.slice(0, -1) : label
     return html`<div class="cord" data-tip=${tip}>
@@ -124,7 +124,7 @@ export class MushikagoStudio extends InstrumentPanel {
       <header>
         <h2>${seal}Mushikago</h2>
         ${channelIndicator(s, 'Crickets', block, 'Edits shape upcoming chirps')}
-        <preset-picker .scene=${this.scene} compact instant subject="Crickets" level="audioCrickets" .recipes=${mushikagoPresets} .settings=${s}
+        <preset-picker .scene=${this.scene} compact instant subject="Crickets" level="audioCrickets" .recipes=${mushikagoPresets} .settings=${this.own}
           hint="Recalls Voices, Spread, Variation, Wing tone, Chirp rate, Pulses and Spacing. Keeps a level you set, Distance, Seed and mixer settings."></preset-picker>
       </header>
       <div class="garden">

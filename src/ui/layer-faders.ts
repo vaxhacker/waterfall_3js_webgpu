@@ -17,11 +17,13 @@ export class LayerFaders {
     this.held = new HeldSettings(panel, gestures)
   }
   value(key: Parameter) {
-    return this.held.value(key, this.panel.settings[key])
+    return this.held.value(key, (this.panel.base ?? this.panel.settings)[key])
   }
   private press(event: PointerEvent, key: Parameter, value: number) {
     if (event.button || event.ctrlKey) return
     const input = event.currentTarget as HTMLInputElement
+    const previous = this.grips.get(input)
+    if (previous && !previous.released) return event.preventDefault()
     const start = (this.panel.base ?? this.panel.settings)[key]
     const grip = { id: event.pointerId, start }
     this.grips.set(input, grip)
@@ -69,10 +71,11 @@ export class LayerFaders {
   draw(key: Parameter, hint: string, reset = false) {
     const [label, min, max, step, unit] = controls[key]
     const value = this.value(key)
+    const live = this.panel.settings[key]
     const release = (event: Event) => this.release(event, key)
     return html`<input type="range" min=${min} max=${max} step=${step}
       id=${key} data-setting=${key} .value=${String(value)}
-      aria-label=${label} aria-valuetext=${Math.round(value) + unit} aria-orientation="vertical"
+      aria-label=${label} aria-valuetext=${Math.round(value) + unit + (value === live ? '' : ' · Live ' + Math.round(live) + unit)} aria-orientation="vertical"
       aria-description=${hint} data-tip=${hint}
       @pointerdown=${(e: PointerEvent) => this.press(e, key, value)}
       @pointerup=${release} @pointercancel=${release} @lostpointercapture=${release} @blur=${release}

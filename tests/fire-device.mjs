@@ -206,6 +206,27 @@ export async function checkFire(page) {
       return [el.writes.length - count, flame.valueAsNumber, el.settings.audioFlame]
     })
     assert.deepEqual(delayed, [0, 0, 0])
+    const authored = await host.evaluate(async el => {
+      const original = el.settings
+      el.base = { ...original, audioFlame: 33, routes: { audioFlame: 3 } }
+      el.settings = { ...el.base, audioFlame: 79 }
+      await el.updateComplete
+      const range = el.shadowRoot.getElementById('audioFlame')
+      const exact = range.closest('.layer').querySelector('precise-value')
+      const before = el.writes.length
+      await exact.edit()
+      const draft = exact.shadowRoot.querySelector('input')
+      const values = [range.valueAsNumber, draft.value, exact.live]
+      draft.value = '82'
+      el.scene = {}
+      await el.updateComplete
+      await exact.updateComplete
+      draft.dispatchEvent(new FocusEvent('blur'))
+      el.base = undefined
+      el.settings = original
+      return [...values, el.writes.length - before]
+    })
+    assert.deepEqual(authored, [33, '33', '79%', 0])
     await host.evaluate(el => { el.running = true })
     assert.match(await status.innerText(), /raise a layer/i)
     await preset.selectOption({ label: 'Pine logs' })

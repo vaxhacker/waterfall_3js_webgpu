@@ -122,6 +122,7 @@ export class SteelPan extends StrikePanel {
     if (down ? event.button !== 0 : !hand) return
     const pan = event.currentTarget as SVGSVGElement
     const bounds = pan.getBoundingClientRect()
+    if (!bounds.width || !bounds.height) return
     const x = (event.clientX - bounds.left) * 480 / bounds.width - 240
     const y = (event.clientY - bounds.top) * 480 / bounds.height - 240
     if (down) {
@@ -179,20 +180,21 @@ export class SteelPan extends StrikePanel {
       this.segments = strength
       this.ticks.forEach((tick, i) => { tick.toggleAttribute('data-ring', i < strength) })
     }
-    if (this.reach !== reach || this.hits !== hits || this.scaleMood !== s.audioMood) {
+    const scaleChanged = this.scaleMood !== s.audioMood
+    if (this.reach !== reach || this.hits !== hits || scaleChanged) {
       this.scaleMood = s.audioMood
       for (const field of this.fields) field.removeAttribute('data-scale')
       if (hits) {
         for (let i = 0; i <= reach; i++) this.fields[Math.min(24, moodStep(s, steelDegree(i)))]?.setAttribute('data-scale', '')
       }
     }
-    if (this.bar !== bar || this.hits !== hits || this.reach !== reach) {
+    if (scaleChanged || this.bar !== bar || this.hits !== hits || this.reach !== reach) {
       this.bar = bar
       this.hits = hits
       this.reach = reach
       this.ticks.forEach((tick, i) => {
         const hit = steelStroke(s, bar * 16 + i)
-        tick.style.setProperty('--height', hit ? `${28 + hit.note * 3}%` : '3px')
+        tick.style.setProperty('--height', hit ? `${28 + Math.min(24, moodStep(s, hit.note)) * 3}%` : '3px')
         tick.toggleAttribute('data-hit', !!hit)
       })
     }
@@ -276,7 +278,7 @@ export class SteelPan extends StrikePanel {
           </svg>
           <strong>Tenor</strong><i></i><span>${low} – ${high}</span>
         </div>
-        <preset-picker .scene=${this.scene} instant compact .recipes=${steelPresets} .settings=${s} subject="Steel pan" level="audioSteel"></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact .recipes=${steelPresets} .settings=${this.own} subject="Steel pan" level="audioSteel"></preset-picker>
         <div class="display">
           <div class="last" data-tip="Pitch and target frequency of the last strike or the selected note. Each inner ring sounds an octave higher.">
             <b class="pitch"></b><span class="hz"></span>

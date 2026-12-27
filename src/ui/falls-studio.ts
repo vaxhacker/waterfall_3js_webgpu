@@ -128,7 +128,7 @@ export class FallsStudio extends InstrumentPanel {
     const amount = this.faders.value(key)
     return html`<div class="caption">
       <label for=${key} data-tip=${advice[key]}>${name}</label>
-      <precise-value .scene=${this.scene} .param=${key} .label=${name} .value=${amount} .text=${Math.round(amount) + unit}></precise-value>
+      ${this.rangeReading(key, name, amount, n => Math.round(n) + unit)}
       ${this.routing(key)}
     </div>`
   }
@@ -142,7 +142,7 @@ export class FallsStudio extends InstrumentPanel {
     return html`<div class="case">
       <header>
         <h2>${logo}Falls</h2>
-        <preset-picker instant compact subject="Falls mix" .recipes=${mixes} .settings=${s}
+        <preset-picker .scene=${this.scene} instant compact subject="Falls mix" .recipes=${mixes} .settings=${this.own}
           hint="Sets Low roar, Fine spray and Bubble density. Keeps the shared tide."></preset-picker>
         ${channelIndicator(s, 'Falls', block)}
       </header>

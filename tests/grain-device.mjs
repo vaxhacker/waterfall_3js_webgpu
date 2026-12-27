@@ -80,6 +80,21 @@ async function checkScrub(host) {
   await page.mouse.up()
   assert.equal(await position(), 20.25)
   assert.deepEqual(await host.evaluate(el => el.holds), [true, false])
+  await sample.press('ArrowRight')
+  assert.equal(await position(), 21, 'arrows step from the saved position')
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await host.evaluate(async el => {
+    el.scene = {}
+    el.settings = el.base = { ...el.settings, audioPlayhead: 37 }
+    await el.updateComplete
+    await el.shadowRoot.querySelector('grain-display').updateComplete
+  })
+  await page.mouse.move(x + 100, y)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.equal(await position(), 37, 'retire a scrub when another visit takes over')
+  assert.deepEqual(await host.evaluate(el => el.holds.slice(-2)), [true, false])
   await host.evaluate(el => { el.base = undefined })
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
     await page.touchscreen.tap(x, y)

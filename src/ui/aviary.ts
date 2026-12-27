@@ -65,8 +65,8 @@ export class AviaryStudio extends InstrumentPanel {
       aria-label="Add three calling macaws to scene" aria-description=${addHint}
       @click=${() => this.editOwn({
         birds: 3,
-        ...(!this.own.audioMacaw && !this.own.routes.audioMacaw ? { audioMacaw: 44 } : {}),
-        ...(!this.own.audioMacawChance && !this.own.routes.audioMacawChance ? { audioMacawChance: 65 } : {}),
+        ...(!this.own.audioMacaw && !this.modulated('audioMacaw') ? { audioMacaw: 44 } : {}),
+        ...(!this.own.audioMacawChance && !this.modulated('audioMacawChance') ? { audioMacawChance: 65 } : {}),
       })}>
       Add 3 to scene</button>`
     const state = !s.audioMacaw ? 'Raise Macaws' : !s.audioMacawChance ? 'Raise Chance'
@@ -79,11 +79,13 @@ export class AviaryStudio extends InstrumentPanel {
     const layers = Number(s.audioBirdsong > 0) + Number(s.audioCalls > 0)
       + Number(!!(Math.round(s.birds) && s.flight && s.audioMacaw && s.audioMacawChance))
     const block = this.status(layers)
+    const own = this.own
+    const other = own.audioCalls || (Math.round(own.birds) && own.flight && own.audioMacaw && own.audioMacawChance)
     return html`<div class="case">
       <header>
         <h2>${plumage}<strong>Aviary</strong></h2>
         ${channelIndicator(s, 'Birds', block, `${layers} ${layers === 1 ? 'layer' : 'layers'} enabled`)}
-        <preset-picker .scene=${this.scene} instant compact subject="Birds" .level=${layers > Number(s.audioBirdsong > 0) ? undefined : 'audioBirdsong'} .settings=${s} .recipes=${aviaryPresets}
+        <preset-picker .scene=${this.scene} instant compact subject="Birds" .level=${other ? undefined : 'audioBirdsong'} .settings=${this.own} .recipes=${aviaryPresets}
           hint="Keep levels you set, Distance, Seed and scene birds."></preset-picker>
       </header>
       <aviary-pair .scene=${this.scene} .base=${this.own} .pan=${s.audioSongPan} .spread=${s.audioSongWidth}></aviary-pair>

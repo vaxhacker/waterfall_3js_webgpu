@@ -1,5 +1,5 @@
 import { channelStatus } from './channel-status'
-import { html } from 'lit'
+import { html, type PropertyValues } from 'lit'
 import { grainFigures } from '../sim/grain-score'
 import { grainStudies } from '../sim/grain-studies'
 import { addChainRoutes, suggestedRoutes } from '../sim/sidechain-presets'
@@ -47,8 +47,8 @@ export class GrainStudio extends InstrumentPanel {
   private get playable() {
     return this.running && this.settings.audioGrains > 0 && !!this.audio?.holdGrain
   }
-  protected override willUpdate() {
-    if (!this.playable) this.stop()
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('scene') || !this.playable) this.stop()
   }
   private stop = () => {
     clearTimeout(this.tap)
@@ -114,7 +114,7 @@ export class GrainStudio extends InstrumentPanel {
   }
 
   private freeze() {
-    const on = this.settings.audioGrainFreeze >= 0.5
+    const on = this.own.audioGrainFreeze >= 0.5
     const tip = 'Hold the live Falls buffer. Switch off to record again. With Live waterfall at zero, turning this on arms the next capture.'
     return html`<div class="freeze">
       <button type="button" role="switch" aria-checked=${on} aria-label="Freeze capture"
@@ -134,7 +134,7 @@ export class GrainStudio extends InstrumentPanel {
         const tip = `${name} · ${links.description} Existing sidechains stay connected.`
         const free = suggestedRoutes(s, links).length
         return html`<button type="button" class="link" aria-description=${tip} data-tip=${tip}
-          ?disabled=${!free} @click=${() => this.tune(addChainRoutes(this.settings, links))}>
+          ?disabled=${!free} @click=${() => this.tune(addChainRoutes(this.own, links))}>
           ${links.title}
         </button>`
       })}
@@ -148,12 +148,12 @@ export class GrainStudio extends InstrumentPanel {
       <header>
         <h2 aria-label="Grains">${plate}</h2>
         <span class="scope">Sets Grains, Falls, recording level, tempo, root and effects.</span>
-        <preset-picker instant compact subject="Live waterfall studies" .settings=${s} .recipes=${grainStudies}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Live waterfall studies" .settings=${this.own} .recipes=${grainStudies}></preset-picker>
       </header>
       <div class="monitor">
         ${this.dial('audioGrains', 'Grain level')}
         ${this.dial('audioGrainLive', 'Live waterfall')}
-        <grain-display .score=${s} .authored=${this.own.audioPlayhead} .running=${this.running} .status=${this.status}
+        <grain-display .scene=${this.scene} .score=${s} .authored=${this.own.audioPlayhead} .running=${this.running} .status=${this.status}
           .reader=${this.audio?.grainMeter} .levels=${this.audio?.meterLevels}></grain-display>
       </div>
       <div class="banks">

@@ -142,7 +142,7 @@ class WindDrone extends StrikePanel {
             ${channelIndicator(s, 'Didgeridoo', blocked, 'Sustaining')}
           </div>
         </div>
-        <preset-picker .scene=${this.scene} instant compact subject="Didgeridoo" level="audioDidgeridoo" .recipes=${dronePresets} .settings=${s}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Didgeridoo" level="audioDidgeridoo" .recipes=${dronePresets} .settings=${this.own}></preset-picker>
       </header>
       <div class="body">
         <div class="source">

@@ -1,3 +1,5 @@
+import { keyed } from 'lit/directives/keyed.js'
+import { HeldSettings } from './held-value'
 import { toggleButton } from './toggle-button'
 import { indexedSelect, selectField } from './select-field'
 import { html, nothing, type PropertyDeclarations } from 'lit'
@@ -26,13 +28,13 @@ const mode = (s: FieldMix) => s.audioFieldRigEnable >= .5 && s.audioFieldRigMix 
 class FieldMicDesk extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties: PropertyDeclarations = {
-    active: { type: Boolean }, scene: { attribute: false }, readField: { attribute: false }, selected: { state: true },
+    active: { type: Boolean }, readField: { attribute: false }, selected: { state: true },
     cabinet: { state: true }, source: { attribute: false }, room: { state: true }, impulse: { state: true }, routeKey: { state: true },
     unavailable: { state: true }, page: { state: true },
   }
   declare active: boolean
-  declare scene?: object
   declare readField?: FieldReader
+  private readonly ranges = new HeldSettings(this, this.gestures)
   private declare selected: Stand
   private declare cabinet: boolean
   private declare source: FieldSource | undefined
@@ -200,17 +202,24 @@ class FieldMicDesk extends InstrumentPanel {
 
   private range(key: keyof FieldMix, label: string) {
     const [name, min, max, step, unit] = controls[key]
-    const v = this.settings[key]
-    const read = key.endsWith('Level') && v <= -60 ? '−∞' : Math.round(v) + unit
-    return html`<label class="adjust" data-tip=${fieldMics.advice[key]}>
+    const v = this.ranges.value(key, this.own[key])
+    const format = (value: number) => key.endsWith('Level') && value <= -60 ? '−∞' : Math.round(value) + unit
+    const read = format(v), live = format(this.settings[key])
+    return keyed(key, html`<label class="adjust" data-tip=${fieldMics.advice[key]}>
       <span>${label}</span>
       <input type="range" data-setting=${key} aria-label=${name} aria-description=${fieldMics.advice[key]}
-        aria-valuetext=${read} min=${min} max=${max}
+        aria-valuetext=${read === live ? read : `${read} · Live ${live}`} min=${min} max=${max}
         step=${step} .value=${String(v)} style=${`--value:${(v - min) / (max - min) * 100}%`}
         @dblclick=${() => this.edit({ [key]: fieldMics.defaults[key] })}
-        @input=${(e: Event) => this.edit({ [key]: (e.target as HTMLInputElement).valueAsNumber })}>
-      <output>${read}</output>
-    </label>`
+        @pointerdown=${(e: PointerEvent) => this.ranges.press(e, key, v)}
+        @keydown=${(e: KeyboardEvent) => this.ranges.key(e, key, v)}
+        @input=${(e: Event) => {
+          const value = (e.currentTarget as HTMLInputElement).valueAsNumber
+          this.ranges.move(key, value)
+          this.edit({ [key]: value })
+        }}>
+      <output>${live}</output>
+    </label>`)
   }
 
   private locker() {
@@ -296,7 +305,7 @@ class FieldMicDesk extends InstrumentPanel {
       ${this.toolbar()}
       <div class="console">
         ${this.cabinet ? this.locker() : html`<field-stand-map .scene=${this.scene} .take=${Math.round(this.own.audioFieldTake)}
-          .impulse=${this.running && this.impulse && this.room === 'active' && !!mode(this.settings)} .mix=${this.settings} .selected=${this.selected}
+          .impulse=${this.running && this.impulse && this.room === 'active' && !!mode(this.settings)} .mix=${this.settings} .saved=${this.own} .selected=${this.selected}
           @choose-mic=${(e: CustomEvent<Stand>) => this.choose(e.detail)}
           @remove-mic=${(e: CustomEvent<Stand>) => this.fit(e.detail, 0)}
           @tune=${this.apply}></field-stand-map>`}

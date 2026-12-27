@@ -1,6 +1,8 @@
-import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
+import { html, nothing, svg, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { capsules, centre, micKey, moveMic, nudgeMic, placement, stands, tracks, wrapAim, type FieldMix, type Stand } from '../sim/field-mic-design'
+import { ScenePart } from './scene-part'
+import { SoundAxis } from './sound-axis'
 import { emit } from './events'
 import { micDrawing, micInks } from './field-mic-drawings'
 import backdrop from './field-stage.webp'
@@ -16,15 +18,15 @@ const rails = tracks.map((_, i) => Array.from({ length: 73 }, (_, j) => {
 
 /** One illustrated recording stage. Positions on the three bands describe
  * acoustic perspective, not a raycast onto whichever scene is playing. */
-class FieldStandMap extends LitElement {
+class FieldStandMap extends ScenePart {
   static override styles = styles
   static override properties = {
-    scene: { attribute: false }, take: { type: Number },
-    mix: { attribute: false }, impulse: { type: Boolean }, selected: { type: Number }, moving: { state: true },
+    take: { type: Number },
+    mix: { attribute: false }, saved: { attribute: false }, impulse: { type: Boolean }, selected: { type: Number }, moving: { state: true },
   }
-  declare scene?: object
   declare take: number
   declare mix: FieldMix
+  declare saved?: FieldMix
   declare impulse: boolean
   declare selected: Stand
   private declare moving: boolean
@@ -45,31 +47,55 @@ class FieldStandMap extends LitElement {
     emit(this, 'tune', moveMic(n, across, reach, rail))
   }
 
+  private get written() { return this.saved ?? this.mix }
+
   private pick(e: PointerEvent, n: Stand, rotation: boolean) {
-    if (e.button !== 0 || !e.isPrimary) return
+    if (this.hand.active || e.button !== 0 || e.ctrlKey || !e.isPrimary) return
     emit(this, 'choose-mic', n)
     const box = this.getBoundingClientRect()
-    const start = placement(this.mix, n)
+    if (!box.width || !box.height) return
+    const start = placement(this.written, n)
     const key = micKey(n, 'Aim')
-    const angle = this.mix[key]
-    const wasOn = this.mix.audioFieldRigEnable
-    const undo = rotation ? { [key]: angle } : Object.fromEntries((['Rail', 'Across', 'Depth'] as const).map(part => {
-      const k = micKey(n, part)
-      return [k, this.mix[k]]
-    }))
+    const angle = this.written[key]
+    const wasOn = this.written.audioFieldRigEnable
+    const fields = rotation ? [key] : [micKey(n, 'Rail'), micKey(n, 'Across'), micKey(n, 'Depth')]
+    const axes = fields.map(field => ({ field, axis: new SoundAxis(this.written[field]) }))
+    const apply = (positions: Partial<FieldMix>) => {
+      const patch: Partial<FieldMix> = {}
+      for (const { field, axis } of axes) {
+        const now = this.written[field]
+        const value = axis.move(positions[field] ?? now, now)
+        if (value === now) continue
+        this.hands.begin(e, field, now)
+        this.hands.move(field, value)
+        patch[field] = value
+      }
+      if (Object.keys(patch).length) emit(this, 'tune', patch)
+    }
+    this.gestures.watch(e, () => this.hand.drop())
     this.hand.start(e, {
       begin: () => { this.moving = true },
       move: (dx, dy) => {
         if (rotation) {
           const a = angle * Math.PI / 180
           const turn = Math.atan2(Math.sin(a) * 41 + dx, Math.cos(a) * 41 - dy)
-          emit(this, 'tune', { [key]: wrapAim(turn * 180 / Math.PI) })
+          apply({ [key]: wrapAim(turn * 180 / Math.PI) })
         } else {
-          this.put(n, start.x + dx / (.81 * box.width), start.depth - dy / (.69 * box.height), placement(this.mix, n).rail)
+          apply(moveMic(n, start.x + dx / (.81 * box.width), start.depth - dy / (.69 * box.height), placement(this.written, n).rail))
         }
       },
-      undo: () => emit(this, 'tune', { ...undo, audioFieldRigEnable: wasOn }),
-      end: () => { this.moving = false },
+      undo: () => {
+        const patch: Partial<FieldMix> = {}
+        for (const { field, axis } of axes) {
+          const now = this.written[field], value = axis.cancel(now)
+          if (value !== now) patch[field] = value
+        }
+        if (Object.keys(patch).length) emit(this, 'tune', { audioFieldRigEnable: wasOn, ...patch })
+      },
+      end: () => {
+        this.moving = false
+        for (const field of fields) this.hands.end(field)
+      },
     })
   }
 
@@ -79,8 +105,8 @@ class FieldStandMap extends LitElement {
     if (step) {
       if (rotate) {
         const k = micKey(n, 'Aim')
-        emit(this, 'tune', { [k]: wrapAim(this.mix[k] + (step[0] || step[1]) * 3) })
-      } else emit(this, 'tune', nudgeMic(this.mix, n, step[0], step[1]))
+        emit(this, 'tune', { [k]: wrapAim(this.written[k] + (step[0] || step[1]) * 3) })
+      } else emit(this, 'tune', nudgeMic(this.written, n, step[0], step[1]))
     } else if (e.key === 'Delete' || e.key === 'Backspace') emit(this, 'remove-mic', n)
     else return
     e.preventDefault()
@@ -127,10 +153,11 @@ class FieldStandMap extends LitElement {
   }
 
   private readonly drop = (e: MouseEvent) => {
-    if (e.target !== e.currentTarget || !this.mix[micKey(this.selected, 'Model')]) return
+    if (e.target !== e.currentTarget || !this.written[micKey(this.selected, 'Model')]) return
     const b = this.getBoundingClientRect()
+    if (!b.width || !b.height) return
     this.put(this.selected, ((e.clientX - b.left) / b.width - .095) / .81, (.925 - (e.clientY - b.top) / b.height) / .69,
-      placement(this.mix, this.selected).rail)
+      placement(this.written, this.selected).rail)
   }
 
   protected override render() {

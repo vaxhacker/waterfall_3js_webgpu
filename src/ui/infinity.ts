@@ -6,7 +6,7 @@ import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
 import { infinitySticker, raySticker } from './infinity-stickers'
 import { monitorStatus } from './monitor-status'
-import { RotaryDrag } from './rotary'
+import { MixerDial } from './mixer-dial'
 import { VisibleMeter } from './visible-meter'
 import current from './infinity-current.webp'
 import styles from './styles/infinity.css'
@@ -28,7 +28,10 @@ class InfinityLooper extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = { readTick: { attribute: false } }
   declare readTick?: () => number | undefined
-  private readonly drag = new RotaryDrag()
+  private readonly knobs = {
+    audioInfinity: new MixerDial(this, this.gestures, () => 'audioInfinity'),
+    audioInfinitySoften: new MixerDial(this, this.gestures, () => 'audioInfinitySoften'),
+  }
   private readonly held = new HeldSettings(this, this.gestures)
   private cursor: HTMLElement | undefined
   /** How far beside the flag's own place a drag took it. */
@@ -40,7 +43,7 @@ class InfinityLooper extends InstrumentPanel {
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('scene')) {
       this.grip = undefined
-      this.drag.end()
+      for (const dial of Object.values(this.knobs)) dial.end()
     }
   }
 
@@ -87,7 +90,8 @@ class InfinityLooper extends InstrumentPanel {
   }
 
   private knob(key: 'audioInfinity' | 'audioInfinitySoften', label: string) {
-    const value = this.held.value(key, this.settings[key])
+    const drag = this.knobs[key]
+    const value = drag.value ?? this.own[key]
     const text = `${Math.round(value)}%`
     const name = infinity.controls[key][0]
     const help = `${infinity.advice[key]} Drag up or right. Hold Shift for fine changes. Double-click to reset.`
@@ -97,18 +101,18 @@ class InfinityLooper extends InstrumentPanel {
         <i></i><input type="range" min="0" max="100" step="1" aria-label=${name}
           data-setting=${key} aria-description=${help} data-tip=${help}
           .value=${String(value)} aria-valuetext=${text}
-          @pointerdown=${(e:PointerEvent)=>{ this.held.press(e,key,value); this.drag.start(e,this.own[key]) }}
-          @keydown=${(e:KeyboardEvent)=>this.held.key(e,key,value)}
-          @pointermove=${(e:PointerEvent)=>this.drag.move(e)}
-          @lostpointercapture=${()=>this.drag.end()}
+          @pointerdown=${(e: PointerEvent) => drag.press(e, value, value)}
+          @keydown=${(e: KeyboardEvent) => drag.key(e, value)}
+          @pointermove=${(e: PointerEvent) => drag.turn(e)}
+          @lostpointercapture=${drag.end} @blur=${drag.end}
           @dblclick=${()=>this.tune({[key]:0})}
           @input=${(e:Event)=>{
             const next = (e.target as HTMLInputElement).valueAsNumber
-            this.held.move(key,next)
+            drag.move(next)
             this.tune({[key]:next})
           }}>
       </div>
-      <precise-value .scene=${this.scene} param=${key} label=${name} .value=${value} .text=${text}></precise-value>
+      ${this.rangeReading(key, name, value, n => `${Math.round(n)}%`)}
     </div>`
   }
 
@@ -118,7 +122,7 @@ class InfinityLooper extends InstrumentPanel {
     const selected = loopIndex(s.audioInfinityLoop)
     const rate = loopRate(s.audioInfinitySpeed)
     const speed = Math.round(s.audioInfinitySpeed)
-    const start = loopStart(this.held.value('audioInfinityStart', s.audioInfinityStart))
+    const start = loopStart(this.held.value('audioInfinityStart', this.own.audioInfinityStart))
     const status = monitorStatus(s, this.running, 'Infinity', '∞') || (s.audioInfinity ? 'Sync' : 'Level 0')
     return html`<article aria-label="Infinity break looper">
       <header>

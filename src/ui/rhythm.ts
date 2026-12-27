@@ -85,7 +85,7 @@ export class RhythmStudio extends InstrumentPanel {
         <span data-tip=${rhythmTip}>Euclidean beats</span>
       </header>
       <div class="transport">
-        <preset-picker instant compact subject="Beat presets" .recipes=${beatPresets} .settings=${s}
+        <preset-picker .scene=${this.scene} instant compact subject="Beat presets" .recipes=${beatPresets} .settings=${this.own}
           hint="Load three rings, tempo, swing and the drum pattern and level. Keep other instruments and effects."
         ></preset-picker>
         ${channelIndicator(s, 'Rings', status, 'Running')}
