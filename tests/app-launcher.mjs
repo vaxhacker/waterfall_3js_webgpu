@@ -933,6 +933,8 @@ export async function checkCustomFolders(root, page) {
   await editor.getByRole('button', { name: 'Agate', exact: true }).click()
   await editor.getByRole('button', { name: 'Agate presets' }).click()
   await editor.getByRole('button', { name: 'Four floor' }).click()
+  await tree.evaluate(el => { el.requestUpdate(); return el.updateComplete })
+  assert.equal(await editor.getByLabel('Folder name').inputValue(), 'Late night')
   await editor.getByRole('button', { name: 'Save · 2' }).click()
   await named('Late night').waitFor()
   await dialog.locator('[data-app=agate]').dragTo(named('Newbies'))
