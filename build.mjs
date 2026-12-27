@@ -131,6 +131,7 @@ if (balanceTest) {
     }))
   }
   const archive = (await Promise.all([
+    recordings('aviary', 'aviary-recordings.json'),
     recordings('apollo', 'apollo-tapes.json'),
     recordings('field', 'field-recordings.json'),
     recordings('scripture', 'scripture-cuts.json'),

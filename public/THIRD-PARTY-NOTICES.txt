@@ -452,3 +452,39 @@ Redistributions in binary form must reproduce the above copyright notice, this l
 Neither the names of the Web3D Consortium nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+AVIARY · audio/aviary/
+Field recordings from iNaturalist, CC0 1.0. Two excerpts per file,
+filtered, faded, level matched and encoded for WaterfallSim.
+https://creativecommons.org/publicdomain/zero/1.0/
+keel.mp3 · Keel-billed Toucan (Ramphastos sulfuratus) · manuelvargas
+https://www.inaturalist.org/observations/18077130 · sound 27606
+throat.mp3 · White-throated Toucan (Ramphastos tucanus) · rogerio-gribel
+https://www.inaturalist.org/observations/419847355 · sound 2258803
+kiskadee.mp3 · Great Kiskadee (Pitangus sulphuratus) · paularomano
+https://www.inaturalist.org/observations/146422053 · sound 584093
+hermit.mp3 · Long-billed Hermit (Phaethornis longirostris) · kalvinchan
+https://www.inaturalist.org/observations/201760921 · sound 922685
+oropendola.mp3 · Montezuma Oropendola (Psarocolius montezuma) · ellyne
+https://www.inaturalist.org/observations/192666629 · sound 853973
+koel.mp3 · Asian Koel (Eudynamys scolopaceus) · stephenmatthews
+https://www.inaturalist.org/observations/343458880 · sound 1810003
+robin.mp3 · Oriental Magpie-Robin (Copsychus saularis) · gavin_n
+https://www.inaturalist.org/observations/85593620 · sound 267779
+whistler.mp3 · Australian Golden Whistler (Pachycephala pectoralis) · dixiesommers
+https://www.inaturalist.org/observations/421361243 · sound 2268147
+catbird.mp3 · Green Catbird (Ailuroedus crassirostris) · kemslie
+https://www.inaturalist.org/observations/92325131 · sound 295895
+lyrebird.mp3 · Superb Lyrebird (Menura novaehollandiae) · mulgara
+https://www.inaturalist.org/observations/163192107 · sound 708695
+thrush.mp3 · Wood Thrush (Hylocichla mustelina) · w_mark_c
+https://www.inaturalist.org/observations/220492782 · sound 1077799
+cardinal.mp3 · Northern Cardinal (Cardinalis cardinalis) · l3erdnik
+https://www.inaturalist.org/observations/71577658 · sound 174312
+owl.mp3 · Barred Owl (Strix varia) · vlatassa
+https://www.inaturalist.org/observations/110923370 · sound 388977
+
+neon.mp3 · Neon Canopy
+Original sound design using Legowelt's Alpha Juno, Jupiter-8,
+Korg Mono/Poly and Electribe ER-1 effects. Only the mix is included.
+https://www.legowelt.org/samples/

@@ -153,7 +153,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | WF-33 | Press one of four sounds and drag the stick. |
 | WF-2080 | Press one of three lit buttons: Drone, Strings or Both. |
 | ∞ | Drag the starting slice on the waveform. Soften rounds off sharp attacks. |
-| Birds | Apps → Birds · Aviary. Set birdsong, calls, reply and macaw flybys. |
+| Birds | Apps → Birds · [Aviary](audio/AVIARY.md). Choose field recordings or synth calls, replies and macaw flybys. |
 | Crickets | Apps → Crickets · Mushikago. Move the two cords for voices and pulses. Shape pitch, spacing and stereo width by ear. |
 | Grains | [Set the grain window](audio/GRAINS.md), freeze the source or change its size, pitch and playhead. |
 | Drone | Pad level, drift and detune |

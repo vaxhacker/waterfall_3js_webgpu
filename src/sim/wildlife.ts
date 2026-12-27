@@ -1,6 +1,13 @@
+import recordings from './aviary-recordings.json'
+import { recordingShelf } from './recording-shelf'
 import { noteOutputs, playableAt } from './note-output'
 import { defineDials } from './dials'
 import type { audioNodes } from './audio-nodes'
+
+// Existing scenes store synthetic phrases as 1–5. Append new recordings in catalog order.
+export const firstRecording = 6
+export const birdRecordings = recordings
+export const birdShelf = () => recordingShelf('aviary', recordings, 44100)
 
 export const wildlife = defineDials({
   audioBirdsong: [
@@ -16,10 +23,10 @@ export const wildlife = defineDials({
     1,
     'Bird phrase',
     1,
-    5,
+    firstRecording + recordings.length - 1,
     1,
     '',
-    'Choose a whistle, trill, coo, warble or descending flute. Each phrase has its own timing and pitch contour.',
+    'Choose a synthesized phrase, a field recording or a Legowelt mix. Recorded birds alternate between two takes.',
   ],
   audioSongPitch: [
     0,
@@ -28,7 +35,7 @@ export const wildlife = defineDials({
     12,
     0.1,
     'st',
-    'Transpose the pair without speeding up their phrases.',
+    'Transpose the pair. Recordings play faster at higher pitches and slower at lower pitches.',
   ],
   audioSongGap: [
     6.2,
@@ -46,7 +53,7 @@ export const wildlife = defineDials({
     2.5,
     0.01,
     '×',
-    'Stretch or compress the syllables. Pitch stays independent.',
+    'Set the pace of synthesized syllables. For recordings, change the spacing of calls and replies without changing pitch.',
   ],
   audioSongReply: [56, 'Answer chance', 0, 100, 1, '%', 'Chance of a softer answer from the other bank.'],
   audioSongPan: [
@@ -314,11 +321,33 @@ export function songPhrase(s: Nature, index: number) {
   })
 }
 
+// The response uses the other take. Keep a natural pitch at the center of
+// the dial and vary the pause, so a call never has to be cut to fit a reply.
+export function recordedPhrase(s: Nature, index: number, bird: typeof recordings[number]) {
+  const u = (n: number) => variation(s.audioNatureSeed, -1, index * 13 + n)
+  const side = u(1) < 0.5 ? -1 : 1
+  const center = s.audioSongPan * 0.01
+  const spread = (1 - Math.abs(center)) * s.audioSongWidth * 0.01
+  const lead = (index + (variation(s.audioNatureSeed, -3, 0) < 0.5 ? 1 : 0)) % 2
+  const rate = 2 ** (s.audioSongPitch / 12)
+  function call(take: number, when: number, sign: number, level: number) {
+    const clip = bird.takes[take]!
+    return { when, length: clip.duration / rate, rate, clip, pan: center + sign * spread, level }
+  }
+  const first = call(lead, 0, side, 1)
+  const notes = [first]
+  if (u(5) * 100 < s.audioSongReply) {
+    const delay = (0.29 + 0.74 * u(4)) / s.audioSongPace
+    notes.push(call(1 - lead, first.length + delay, -side, 0.66))
+  }
+  return notes
+}
+
 type Nodes = ReturnType<typeof audioNodes>
 const contour = (n: number, sample: (x: number) => number) =>
   Float32Array.from({ length: n }, (_, i) => sample(i / (n - 1)))
 const taper = contour(65, (x) => Math.sin(Math.PI * x) ** 1.24)
-export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Crickets: AudioNode }) {
+export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Crickets: AudioNode }, shelf = birdShelf()) {
   const { ctx, filter, gain, set } = nodes
   const voice = noteOutputs(nodes)
   function group(bus: AudioNode) {
@@ -333,7 +362,63 @@ export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Cricket
   let nextSong = -1,
     verse = 0,
     seed = -1
-  let pending: ReturnType<typeof songPhrase> = []
+  type Sample = ReturnType<typeof recordedPhrase>[number] & { buffer: AudioBuffer }
+  let pending: (ReturnType<typeof songPhrase>[number] | Sample)[] = []
+  let choice = -1
+  let settleAt = -1
+  let playingUntil = 0
+  let selected = -1
+  let loan: ReturnType<typeof shelf.borrow> | undefined
+  let ready: Promise<void> | undefined
+  let tape: AudioBuffer | null | undefined
+  let selecting = false
+  function select(index: number) {
+    if (selected === index) return
+    loan?.release()
+    selected = index
+    loan = undefined
+    ready = undefined
+    tape = undefined
+    selecting = false
+    if (!recordings[index]) return
+    const request = shelf.borrow(index)
+    loan = request
+    tape = request.buffer
+    selecting = !tape
+    ready = request.ready.then(
+      buffer => { if (loan === request) tape = buffer },
+      () => { if (loan === request) tape = null },
+    )
+  }
+  // Sample the selector at phrase boundaries. Sweeping it with an LFO
+  // should not start a new network request on every frame.
+  function startPhrase(s: Nature, start: number) {
+    const requested = Math.round(s.audioSongType) - firstRecording
+    // Finish a loan even during a fast sweep. A settled selection takes priority.
+    const index = selecting && settleAt >= 0 ? selected : requested
+    const bird = recordings[index]
+    select(bird ? index : -1)
+    if (bird && tape === undefined) return
+    const buffer = tape
+    // A missing clip falls back to the first synthetic whistle for this phrase.
+    pending = bird && buffer
+      ? recordedPhrase(s, verse, bird).map(note => ({ ...note, buffer }))
+      : songPhrase(s, verse)
+    selecting = false
+    for (const note of pending) note.when += start
+    const last = pending.at(-1)!
+    const gap = bird ? s.audioSongGap / s.audioSongPace : s.audioSongGap
+    nextSong = Math.max(
+      last.when + last.length + 0.15,
+      start + gap * (0.74 + 0.52 * variation(seed, -2, verse++)),
+    )
+  }
+  function close() {
+    select(-1)
+    nextSong = -1
+    settleAt = -1
+    pending.length = 0
+  }
   function update(s: Nature) {
     const far = s.audioNatureDistance * 0.01
     const cutoff = Math.min(ctx.sampleRate * 0.44, 12600 * 2 ** (-2.7 * far))
@@ -348,9 +433,10 @@ export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Cricket
       verse = 0
       for (const lane of lanes) lane.index = 0
     }
-    if (!s.audioBirdsong) {
-      nextSong = -1
-      pending.length = 0
+    if (!s.audioBirdsong) close()
+    else if (nextSong < 0) {
+      choice = Math.round(s.audioSongType)
+      select(Math.max(-1, choice - firstRecording))
     }
     const count = s.audioCrickets ? Math.round(s.audioCricketCount) : 0
     lanes.forEach((lane, i) => {
@@ -369,21 +455,41 @@ export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Cricket
     // Let the waterfall rise first. Give each habitat a different pickup
     // so short calls survive the opening fade and the next tour handoff.
     if (s.audioBirdsong && nextSong < 0) nextSong = now + 0.36 + 0.58 * variation(seed, -2, -1)
-    if (s.audioBirdsong && nextSong < horizon) {
-      const start = Math.max(now, nextSong)
-      pending = songPhrase(s, verse)
-      for (const note of pending) note.when += start
-      const last = pending.at(-1)!
-      nextSong = Math.max(
-        last.when + last.length + 0.15,
-        start + s.audioSongGap * (0.74 + 0.52 * variation(seed, -2, verse++)),
-      )
+    // A deliberate change need not wait out a long interval. Let the
+    // current note decay, then drop any unsent reply from the old pair.
+    if (s.audioBirdsong && Math.round(s.audioSongType) !== choice) {
+      const wasRecording = choice >= firstRecording
+      choice = Math.round(s.audioSongType)
+      settleAt = wasRecording || choice >= firstRecording ? now + 0.22 : -1
     }
+    if (settleAt >= 0 && settleAt <= now) {
+      settleAt = -1
+      const index = Math.max(-1, choice - firstRecording)
+      if (index !== selected) {
+        select(index)
+        pending.length = 0
+        verse = 0
+        nextSong = Math.max(now + 0.06, playingUntil + 0.09)
+      }
+    }
+    if (s.audioBirdsong && nextSong < horizon) startPhrase(s, Math.max(now, nextSong))
     while (pending.length && pending[0]!.when < horizon) {
       const note = pending.shift()!
       if (note.when < now - 0.035) continue
       const t = Math.max(now, note.when),
         d = note.length
+      playingUntil = playableAt(ctx, t) + d
+      if ('buffer' in note) {
+        const source = ctx.createBufferSource()
+        source.buffer = note.buffer
+        source.playbackRate.value = note.rate
+        const start = playableAt(ctx, t)
+        const gate = voice(source, song.volume, start + d, note.pan)
+        gate.setValueAtTime(note.level, start)
+        source.start(start, note.clip.offset, note.clip.duration)
+        source.stop(start + d)
+        continue
+      }
       const { frequency, level, start } = tone(song.volume, t, d, note.pan, note.level)
       const sweep = contour(65, (x) => {
         const f = (1 - x) ** 2 * note.from + 2 * x * (1 - x) * note.turn + x * x * note.to
@@ -414,5 +520,5 @@ export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Cricket
       lane.index++
     }
   }
-  return { update, schedule }
+  return { update, schedule, close, get ready() { return ready } }
 }

@@ -39,7 +39,7 @@ import { flowIntensity, mixResponse } from './deck-level'
 import { waterTone } from './water-response'
 import { PulseClock } from './pulse-clock'
 import { createPercussion } from './percussion'
-import { wildlifeVoices } from './wildlife'
+import { birdShelf, wildlifeVoices } from './wildlife'
 import { createFire } from './fire-sound'
 import { metalCenter, metalDials } from './metal-design'
 import { createSoundscape, type SoundScene } from './soundscape'
@@ -111,6 +111,7 @@ export function soundLibrary(ctx: BaseAudioContext) {
       })
     return water
   }
+  const birds = birdShelf()
   const fields = fieldLibrary(ctx, recording, joinLoop)
   const reversed = new WeakMap<AudioBuffer, AudioBuffer>()
   function backwards(source: AudioBuffer) {
@@ -122,8 +123,8 @@ export function soundLibrary(ctx: BaseAudioContext) {
     return result
   }
   const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, onRefill: refillClock(ctx), glass: glassTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
-    close() { fields.close(); pending.abort() } }
+  return { read, birds, onRefill: refillClock(ctx), glass: glassTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
+    close() { birds.clear(); fields.close(); pending.abort() } }
 }
 
 type Sources = ReturnType<typeof audioNodes>
@@ -537,7 +538,7 @@ export function createStudio(
     if (s.audioChoir || s.audioCalls || s.audioPulse || s.audioMacaw)
       soundscape ??= parts.build('Choir and birds', () => createSoundscape(nodes, inputs, wind, glass))
     parts.run('Choir and birds', () => soundscape?.update(s, sceneTime))
-    if (s.audioCrickets || s.audioBirdsong) wildlife ??= parts.build('Wildlife', () => wildlifeVoices(nodes, inputs))
+    if (s.audioCrickets || s.audioBirdsong) wildlife ??= parts.build('Wildlife', () => wildlifeVoices(nodes, inputs, library.birds))
     parts.run('Wildlife', () => wildlife?.update(s))
     if (s.audioFlame || s.audioTimber || s.audioEmbers)
       fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
@@ -597,6 +598,7 @@ export function createStudio(
     pending.abort()
     parts.end('Chant', () => chant?.stop())
     parts.end('Carrier', () => carrierPair?.stop())
+    parts.end('Wildlife', () => wildlife?.close())
     parts.end('Field', waterPlayer.close)
     instruments.close()
     parts.end('Drone', padBank.close)
@@ -619,7 +621,7 @@ export function createStudio(
     return mixer.readTap(stage === 'Source' ? sum : master.tap(stage, mixer.releaseTap))
   }
   return {
-    get ready() { return Promise.all([ready, glass.ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
+    get ready() { return Promise.all([ready, wildlife?.ready, glass.ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
     get timing(){return mixer.timing},
     align: mixer.align,
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
