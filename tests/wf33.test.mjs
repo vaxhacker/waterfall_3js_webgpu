@@ -211,6 +211,44 @@ test('the stick changes the sound', () => {
   }
 })
 
+test('a corner brought back with the stick keeps both ears in phase with a continuous take', () => {
+  // Compare the upper wavetable and bent wave after the stick and filters settle.
+  for (const x of [-100, 100]) {
+    const reveal = (from) => {
+      const p = player()
+      const s = { ...base, audioWf33Path: 0, audioWf33X: x, audioWf33Y: 100, audioWf33Chorus: 0 }
+      p.start({ ...s, audioWf33X: from }, [{ ...p.beat(s, 0, 0, [[12, 1, 64]]), pace: 0 }])
+      p.play(s, 1.5, false)
+      p.set(s)
+      p.play(s, 1, false)
+      return p.play(s, 0.2, false)
+    }
+    const steady = reveal(x), moved = reveal(-x)
+    for (const ear of ['l', 'r']) {
+      const error = rms(moved[ear].map((v, i) => v - steady[ear][i]))
+      assert.ok(error < 0.001 * rms(steady[ear]), `${x} ${ear}: ${error}`)
+    }
+  }
+})
+
+test('a tiny Root sweep through a table boundary keeps the vowel continuous', () => {
+  for (const sampleRate of [44100, 48000]) {
+    const boundary = Math.min(0.43 * sampleRate, 20640) / m.tableHarmonics[1]
+    const s = { ...base, audioRoot: boundary - 0.000001, audioWf33Path: 0,
+      audioWf33X: -100, audioWf33Y: 100, audioWf33Chorus: 0 }
+    const take = (root) => {
+      const p = player(sampleRate)
+      p.start(s, [p.beat(s, 0, 0, [[0, 1, 64]])])
+      p.play(s, 1, false)
+      p.set({ ...s, audioRoot: root })
+      return p.play(s, 0.2, false).l
+    }
+    const steady = take(s.audioRoot), crossed = take(boundary + 0.000001)
+    assert.ok(rms(steady) > 0.01)
+    assert.ok(rms(crossed.map((v, i) => v - steady[i])) < 0.001 * rms(steady), String(sampleRate))
+  }
+})
+
 test('dials, sounds, keys and pauses never click', () => {
   const s = { ...base, audioWf33Path: 1, audioWf33Bars: 1 }
   const step = (x) => x.reduce((most, v, i) => (i ? Math.max(most, Math.abs(v - x[i - 1])) : 0), 0)

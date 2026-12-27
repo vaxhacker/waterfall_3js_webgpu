@@ -210,8 +210,11 @@ export function wf33Kernel(
     const ratio = elements[at + 7]!
     if (from < 1e-5 && to < 1e-5) {
       // Silent, but its waves keep time.
-      const turn = (note * chunk) / rate
-      for (let place = 8 * v + 2 * corner; place < 8 * v + 2 * corner + 2; place++) {
+      // Keep each ear's detune too. Otherwise the stereo beat freezes
+      // whenever a path holds the opposite edge of the square.
+      for (let ear = 0; ear < 2; ear++) {
+        const place = 8 * v + 2 * corner + ear
+        const turn = (note * (ear ? spread : 1 / spread) * chunk) / rate
         wave[place] = (wave[place]! + turn) % 1
         bender[place] = (bender[place]! + turn * ratio) % 1
       }
@@ -224,6 +227,11 @@ export function wf33Kernel(
       let richest = 0
       while (richest < harmonics.length - 1 && harmonics[richest]! * note > highest) richest++
       const cycle = copies[richest]!
+      // The Voices wave has different formants in adjacent copies.
+      // Glide to the leaner one over the last 4% before the upper limit.
+      // Both use the same phases, so a linear blend keeps common partials.
+      const mix = 1 - (1 - (harmonics[richest]! * note) / highest) / 0.04
+      const lean = mix > 0 ? copies[richest + 1] : undefined
       for (let ear = 0; ear < 2; ear++) {
         const out = dry[ear as 0 | 1]
         const move = (note * (ear ? spread : 1 / spread)) / rate
@@ -233,8 +241,14 @@ export function wf33Kernel(
           const position = turn * size
           const index = position | 0
           const a = cycle[index]!
+          const fraction = position - index
+          let sample = a + (cycle[index + 1]! - a) * fraction
+          if (lean) {
+            const b = lean[index]!
+            sample += (b + (lean[index + 1]! - b) * fraction - sample) * mix
+          }
           gain += strength
-          out[n] = out[n]! + gain * (a + (cycle[index + 1]! - a) * (position - index))
+          out[n] = out[n]! + gain * sample
           turn += move
           if (turn >= 1) turn -= 1
         }
