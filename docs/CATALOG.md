@@ -630,10 +630,10 @@ Use Find in your browser to search 510 scenes across 92 collections. Numbers mat
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 267 | [Annex D](https://thewaterfall.co/#p=10oyxih) | Water | SGI VRML | A blue box and a red sphere turn in front of the falls. Watch their reflections trade places. |
-| 268 | [Temple of the Glowing Orb](https://thewaterfall.co/#p=153v32c) | Water | SGI VRML | A ring of columns repeats around one point of light. The narrow bands above the water turn with the orb. |
-| 269 | [Towers on 28.8](https://thewaterfall.co/#p=1lofh1c) | Water | SGI VRML | Four matching pairs of towers line the spillway. Each floor steps back a little farther from the water. |
-| 270 | [Space Two](https://thewaterfall.co/#p=eg8fev) | Water | SGI VRML | Four saucers bank over the crest as Jupiter rises above the valley. |
+| 267 | [Annex D](https://thewaterfall.co/#p=10oyxih) | Water | SGI VRML | Four floating steps lead to a door. Watch the little sunset inside it turn away from the waterfall. |
+| 268 | [Temple of the Glowing Orb](https://thewaterfall.co/#p=153v32c) | Water | SGI VRML | A blue orb turns under the tall marble vault. Two smaller arches frame its light on the pool. |
+| 269 | [Towers on 28.8](https://thewaterfall.co/#p=1lofh1c) | Water | SGI VRML | Two pairs of jade towers mark the channel. A single arch repeats around each floor. |
+| 270 | [Space Two](https://thewaterfall.co/#p=eg8fev) | Water | SGI VRML | Three swept-wing craft circle the falls. Watch the wings tilt as they turn past Jupiter. |
 
 ### Idle Time
 
