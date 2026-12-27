@@ -278,6 +278,41 @@ async function checkFingers(page) {
     assert.equal(await looper.locator('infinity-looper .knob input[data-manual-hold]').count(), 0)
     assert.deepEqual(await looper.evaluate(el => el.holds.toSorted()), ['audioInfinity', 'audioInfinity', 'audioInfinitySoften', 'audioInfinitySoften'])
 
+    // A focus pen can turn its ring and leave Follow while a finger is
+    // on the aperture. Cancelling one drag must leave the other usable.
+    const lens = await mount(page, 'lens', { fStop: 4, focus: .5, followFocus: true, macroRatio: 0 })
+    await lens.evaluate(el => { el.readTargetDistance = () => 11.25 })
+    const iris = lens.locator('.ring input[data-setting=fStop]')
+    const focus = lens.locator('.ring input[data-setting=focus]')
+    const optics = () => lens.evaluate(el => [el.base.fStop, el.base.focus, el.base.followFocus])
+    await iris.scrollIntoViewIfNeeded()
+    await settle(page)
+    const [ix, iy] = middle(.5)(await iris.boundingBox())
+    const [fx, fy] = middle(.5)(await focus.boundingBox())
+    const pen = (type, dx) => cdp.send('Input.dispatchMouseEvent', {
+      type, x: fx + dx, y: fy, pointerType: 'pen', button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1,
+    })
+    await send('touchStart', { x: ix, y: iy })
+    await send('touchMove', { x: ix + 32, y: iy })
+    await pen('mousePressed', 0)
+    try {
+      await pen('mouseMoved', 19)
+      await settle(page)
+      const [aperture, manual, follows] = await optics()
+      assert.ok(aperture > 4 && manual > 11.25 && !follows)
+      assert.equal(await lens.locator('.ring input[data-manual-hold]').count(), 2)
+      await send('touchCancel')
+      assert.deepEqual(await optics(), [4, manual, false])
+      assert.equal(await focus.getAttribute('data-manual-hold'), '')
+      await pen('mouseMoved', 34)
+      assert.ok((await optics())[1] > manual)
+      await page.keyboard.press('Escape')
+      assert.deepEqual(await optics(), [4, .5, true])
+      assert.equal(await lens.locator('.ring input[data-manual-hold]').count(), 0)
+    } finally {
+      await pen('mouseReleased', 34)
+    }
+
     for (const [app, css, scene, at, dx, dy] of [
       ['lens', 'input[data-setting=fStop]', { fStop: 4 }, middle(.9), 60, 0],
       ['skybox', '[aria-label="Move panorama"]', { skyYaw: 20 }, middle(.85), -60, 0],
@@ -400,6 +435,33 @@ async function checkHeld(page) {
     await automate(page, view, { [key]: moved })
     assert.equal(await shown(input), stepped, `${key} stays at the key`)
     await page.keyboard.up('ArrowRight')
+  }
+
+  // A counter repeat belongs to the arrow, even after Shift comes up
+  // or the route supplies another frame. Blur also ends it.
+  const math = await mount(page, 'tekher', { audioTekherA: 3, routes: { audioTekherA: 1 } })
+  const counter = math.locator('#audioTekherA')
+  for (const blur of [false, true]) {
+    const start = await math.evaluate(el => el.base.audioTekherA)
+    await automate(page, math, { audioTekherA: 11 })
+    await counter.focus()
+    await page.keyboard.down('Shift')
+    await page.keyboard.down('ArrowRight')
+    await page.keyboard.down('ArrowRight')
+    await page.keyboard.up('Shift')
+    try {
+      await automate(page, math, { audioTekherA: 14 })
+      assert.equal(await shown(counter), start + 2)
+      assert.deepEqual(await writes(math), [{ audioTekherA: start + 1 }, { audioTekherA: start + 2 }])
+      assert.equal(await counter.getAttribute('data-manual-hold'), '')
+      if (blur) {
+        await counter.blur()
+        assert.equal(await counter.getAttribute('data-manual-hold'), null)
+      }
+    } finally {
+      await page.keyboard.up('ArrowRight')
+    }
+    assert.equal(await counter.getAttribute('data-manual-hold'), null)
   }
 }
 
