@@ -30,3 +30,20 @@ export function controlAvailable(input: Element) {
   }
   return true
 }
+
+/** Leave the keyboard where the user put it while waiting for a Lit render.
+ * A disappearing control sends focus back to the document. Its replacement
+ * can take focus then, unless a different control has taken it first. */
+export function keepsFocus(host: Element) {
+  const doc = host.ownerDocument
+  const focused = () => {
+    let current = doc.activeElement
+    while (current?.shadowRoot?.activeElement) current = current.shadowRoot.activeElement
+    return current
+  }
+  const before = focused()
+  return () => {
+    const now = focused()
+    return now === before || (!before?.isConnected && now === doc.body)
+  }
+}

@@ -3,7 +3,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import type { Parameter } from '../sim/settings'
 import { ownerIcon } from './app-activity'
 import { searchSettings, sliderLabel } from './catalog'
-import { controlAvailable } from './concealed'
+import { controlAvailable, keepsFocus } from './concealed'
 import { emit } from './events'
 import type { Field } from './fields'
 import { foundation } from './foundation'
@@ -52,17 +52,12 @@ export class ParameterPicker extends LitElement {
   private async focusWhenReady(options?: FocusOptions) {
     // Wait once for each Lit boundary. A removed or empty picker must
     // not keep retrying focus on an already resolved update promise.
-    const focused = () => {
-      let current = this.ownerDocument.activeElement
-      while (current?.shadowRoot?.activeElement) current = current.shadowRoot.activeElement
-      return current
-    }
-    const before = focused()
+    const current = keepsFocus(this)
     await this.updateComplete
     const field = this.renderRoot.querySelector<LitElement>('search-field')
     if (!field) return
     await field.updateComplete
-    if (before === focused() && this.renderRoot.contains(field) && controlAvailable(field)) field.focus(options)
+    if (current() && this.renderRoot.contains(field) && controlAvailable(field)) field.focus(options)
   }
 
   private choose(key: Parameter) {

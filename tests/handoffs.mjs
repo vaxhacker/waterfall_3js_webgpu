@@ -144,6 +144,22 @@ async function checkInterruptedTyping(app, page) {
   await settle(app)
 }
 
+async function checkSearchCut(app, page) {
+  await app.evaluate(el => el.openInstrument('octopus'))
+  try {
+    const panel = app.locator('octopus-studio')
+    await panel.getByRole('button', { name: 'Change input' }).click()
+    const field = await panel.locator('.source input[type=search]').elementHandle()
+    await app.evaluate((el, input) => input.addEventListener('input', () => el.stepScene(1), { once: true }), field)
+    await page.keyboard.type('mh')
+    await settle(app)
+    assert.equal(await field.evaluate(el => el.isConnected), false)
+    assert.equal(await app.evaluate(el => el.hiddenUI), false, 'the next character in a search cannot hide the entire UI')
+  } finally {
+    await app.evaluate(el => el.toggleStudio('octopus'))
+  }
+}
+
 /** A newline leaves the user typing, even when a scene change replaces the note. */
 async function checkNoteCut(app, page) {
   await app.evaluate(el => el.openInstrument('ditto'))
@@ -626,6 +642,7 @@ export async function checkHandoffs(app, page) {
     await checkInterruptedTyping(app, page)
     await checkFaderCut(app, page)
     await checkNoteCut(app, page)
+    await checkSearchCut(app, page)
     await checkPadCut(app, page)
     await checkSwitchMemory(app)
   } finally {

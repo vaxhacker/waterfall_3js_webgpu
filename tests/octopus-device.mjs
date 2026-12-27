@@ -102,6 +102,13 @@ export async function checkOctopus(studio, page) {
     assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Octopus with steps at 320px')
     // Delayed commit after a same-value scene handoff must be harmless.
     const before = await routing()
+    await panel.evaluate(el => {
+      const row = el.shadowRoot.querySelector('macro-assignment')
+      el.inert = true
+      row.dispatchEvent(new CustomEvent('edit-assignment', { detail: null }))
+      el.inert = false
+    })
+    assert.deepEqual(await routing(), before)
     await panel.evaluate(async el => {
       const row = el.shadowRoot.querySelector('macro-assignment')
       el.scene = {}
@@ -137,6 +144,16 @@ export async function checkOctopus(studio, page) {
       const p = el.getBoundingClientRect(), frame = el.getRootNode().host.getBoundingClientRect()
       return el.matches(':focus') && p.top >= frame.top && p.bottom <= frame.bottom + 1
     }), 'the newly free port is visible on the narrow layout')
+    // A user can move to another control before the host returns the edit.
+    await panel.evaluate(el => {
+      const row = [...el.shadowRoot.querySelectorAll('macro-assignment')].at(-1)
+      row.reveal()
+      el.addEventListener('tune', () => el.shadowRoot.querySelector('.change').focus(), { once: true })
+      row.shadowRoot.querySelector('button[aria-label^="Remove"]').click()
+      return el.updateComplete
+    })
+    assert.equal((await routing()).targets.length, 6)
+    assert.ok(await button('Change input').evaluate(el => el.matches(':focus')), 'keep the newer focus')
   } finally {
     await panel.evaluate(el => el.remove())
   }

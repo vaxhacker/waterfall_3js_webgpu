@@ -27,7 +27,7 @@ import type { Parameter, Settings } from '../sim/settings'
 import type { Wearing } from '../sim/slides'
 import { ActionMenu, type Action } from './action-menu'
 import { sliderLabel } from './catalog'
-import { controlAvailable } from './concealed'
+import { controlAvailable, keepsFocus } from './concealed'
 import { isKnob } from './control-face'
 import { SettingsPanel, type SliderDress } from './fields'
 import { icon } from './icons'
@@ -180,14 +180,15 @@ export class SceneMacros extends SettingsPanel {
   /** The editor opens under its row, which can be the last one in view. */
   private async showEditor(search: boolean) {
     const { editing, scene, editVisit } = this
-    const focused = this.shadowRoot?.activeElement
+    const current = keepsFocus(this)
     await this.updateComplete
     const editor = this.renderRoot.querySelector('section')
     if (!editor || editing !== this.editing || scene !== this.scene || editVisit !== this.editVisit ||
-        focused !== this.shadowRoot?.activeElement || !controlAvailable(editor)) return
+        !current() || !controlAvailable(editor)) return
     if (search) editor.querySelector<HTMLElement>('parameter-picker')?.focus({ preventScroll: true })
     await Promise.all([...editor.querySelectorAll<MacroAssignment>('macro-assignment')].map(row => row.updateComplete))
-    if (controlAvailable(editor)) editor.scrollIntoView({ block: 'nearest' })
+    if (controlAvailable(editor) && (current() || this.shadowRoot?.activeElement?.closest('section') === editor))
+      editor.scrollIntoView({ block: 'nearest' })
   }
   private add(i: number, key: Parameter) {
     const target = makeTarget(this.base, macroKeys[i]!, key)
