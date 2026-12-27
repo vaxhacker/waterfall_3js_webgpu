@@ -1,0 +1,124 @@
+import type { Settings } from '../sim/settings'
+import { precipitationCount } from '../sim/weather-input'
+import type { Variant } from './coverage'
+import type { prepareHeat } from './heat-draw'
+import { type FireMap, nearFire } from './lava-fire'
+import type { prepareParticles } from './particle-draw'
+import type { RainContacts } from './rain-contacts'
+import type { RenderAssets } from './render-assets'
+import type { SceneBindings } from './scene-bindings'
+import type { SpherePass } from './suspended'
+
+interface Overlays {
+  s: Settings
+  quality: number
+  assets: RenderAssets
+  bindings: SceneBindings
+  frame: GPUBindGroup
+  primary: Variant
+  spheres: SpherePass | undefined
+  fire: FireMap | undefined
+  strands: boolean
+  combustion: ReturnType<typeof prepareHeat>
+  particles: ReturnType<typeof prepareParticles>
+  rain: RainContacts
+  contacts: number
+  vents: boolean
+  drops: number
+  solidCount: number
+}
+
+/** Transparent draws stay in scene order. Only the middle layer reads
+ * the depth it is tested against. Skip it entirely on a clear day. */
+export function encodeOverlays(cmd: GPUCommandEncoder, layers: Overlays) {
+  const {
+    s,
+    quality,
+    assets,
+    bindings,
+    frame,
+    primary,
+    spheres,
+    fire,
+    strands,
+    combustion,
+    particles,
+    rain,
+    contacts,
+    vents,
+    drops,
+    solidCount,
+  } = layers
+  const { pipelines: p } = assets
+  const { attachments } = bindings
+  const { flames, drawHeat } = combustion
+  const leaves = s.foliage && s.leafFall > 0
+  const precipitation = precipitationCount(s)
+
+  function overlay(depth: GPURenderPassDepthStencilAttachment) {
+    const pass = cmd.beginRenderPass({ colorAttachments: attachments.pool, depthStencilAttachment: depth })
+    pass.setBindGroup(0, frame)
+    return pass
+  }
+
+  fire?.draw(cmd, frame)
+  let pass: GPURenderPassEncoder | undefined
+  if (spheres || flames) {
+    pass = overlay(attachments.loadDepth)
+    spheres?.draw(pass, p, primary)
+    if (flames) drawHeat(pass, primary)
+  }
+
+  // The refraction source has already been overwritten at the waterline.
+  // Draw the air in front of it using the depth of the completed scene.
+  const air = fire || contacts || particles.active
+  if (air) {
+    pass?.end()
+    pass = overlay(attachments.readDepth)
+    if (fire) {
+      if (strands) {
+        pass.setPipeline(primary(p.lavaStrands))
+        pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
+      }
+      pass.setPipeline(primary(p.lavaBlaze))
+      pass.setBindGroup(1, fire.inputs(attachments.readDepth.view))
+      pass.draw(nearFire.boxVertices, nearFire.boxes)
+    }
+    if (contacts) {
+      pass.setPipeline(primary(p.rainContacts))
+      rain.draw(pass, contacts, quality > 0)
+    }
+    particles.drawSpray(pass, primary, false)
+    particles.drawMotes(pass, primary, false)
+  }
+
+  if (vents || drops) {
+    // With no intervening particles, reuse the first writable pass.
+    if (air) {
+      pass?.end()
+      pass = undefined
+    }
+    pass ??= overlay(attachments.loadDepth)
+    if (vents) {
+      pass.setPipeline(primary(p.bubble))
+      pass.draw(quality === 0 ? 12 * 6 * 6 : 24 * 10 * 6, s.ventCount)
+      pass.setPipeline(primary(p.vapor))
+      pass.draw(6, s.ventCount * 10)
+    }
+    if (drops) {
+      pass.setPipeline(primary(p.glass))
+      pass.setBindGroup(1, bindings.lens)
+      pass.draw(6, drops, 0, solidCount)
+    }
+  }
+  if (leaves || precipitation) {
+    pass ??= overlay(attachments.readDepth)
+    pass.setPipeline(primary(p.weather))
+    if (leaves) pass.draw(6, 860)
+    if (precipitation) {
+      pass.setIndexBuffer(assets.sprite, 'uint16')
+      pass.drawIndexed(6, precipitation, 0, 0, 860)
+    }
+  }
+  pass?.end()
+}

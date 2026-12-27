@@ -114,24 +114,24 @@ test('a video exit promotes B with its own camera, physics and feedback, even wh
       stage.transition(track.advance(1, 0, s, exit, 0, b))
       stage.draw(output, s, 0, 1 / 60, 0)
       const { renderer: second, camera, sim: water } = stage.arriving
-      const effects = second.videoEffects
+      const effects = second.post.effects
       const copies = effects?.images.copies
       const held = effects?.images.still
-      const first = renderer.videoEffects.images.still
+      const first = renderer.post.effects.images.still
       assert.notEqual(camera, rig)
       assert.ok(first && !first.disposed)
       assert.equal(!!copies, !!feedback)
       assert.equal(!!held, !!feedback)
-      assert.notEqual(effects, renderer.videoEffects)
+      assert.notEqual(effects, renderer.post.effects)
       stage.transition(track.advance(1, 0, s, exit, 0, b))
       assert.equal(stage.camera, camera)
       assert.equal(stage.sim, water)
       assert.equal(stage.renderer, second)
-      assert.equal(second.videoEffects, effects)
+      assert.equal(second.post.effects, effects)
       assert.ok(first.disposed)
       stage.draw(output, b, 0, 1 / 60, 0)
-      assert.equal(second.videoEffects?.images.still, held)
-      assert.equal(second.videoEffects?.images.copies?.[0], copies?.[0])
+      assert.equal(second.post.effects?.images.still, held)
+      assert.equal(second.post.effects?.images.copies?.[0], copies?.[0])
     } finally {
       stage.destroy()
       output.destroy()

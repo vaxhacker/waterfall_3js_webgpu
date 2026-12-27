@@ -1,8 +1,10 @@
-import { lichenGrows, lichenKinds, mossGrows, mossKinds, type LichenKind, type MossKind } from '../sim/moss'
+import { type LichenKind, lichenGrows, lichenKinds, type MossKind, mossGrows, mossKinds } from '../sim/moss'
 import { slides } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import { hasTreeRoots } from '../sim/tree-roots'
-import { MossStrands, type StrandPlan, type Support } from './moss-strands'
+import type { Support } from './mesh-survey'
+import type { StrandPlan } from './moss-plan'
+import { MossStrands } from './moss-strands'
 import { MossTiles } from './moss-tiles'
 
 /** Layers of the sheet that each kind is made of. See moss-tiles.wgsl. */
@@ -198,8 +200,6 @@ export class MossCoat {
   ) {
     this.strands ??= new MossStrands(this.device, plan, drawing, this.buffers, this.tiles.view)
     if (rock !== this.rock || views.some((buffer, i) => buffer !== this.cameras[i])) {
-      this.rock = rock
-      this.cameras = views
       this.scenes = views.map(buffer =>
         this.device.createBindGroup({
           layout: plan.frame,
@@ -211,6 +211,8 @@ export class MossCoat {
           ],
         }),
       )
+      this.rock = rock
+      this.cameras = views
     }
     this.strands.survey(cmd, key, supports, this.scenes[0]!)
     views.forEach((_, i) => {

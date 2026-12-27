@@ -53,8 +53,7 @@ export class SpherePass {
     const enabled = !preview && s.orbLocal > 0
     const resolution = enabled ? (s.quality === 'Ultra' ? 256 : s.quality === 'High' ? 128 : 64) : 0
     if (resolution !== (this.capture?.side ?? 0)) {
-      this.capture?.destroy()
-      this.capture = resolution ? new LocalReflection(device, resolution) : undefined
+      this.capture = LocalReflection.resize(device, this.capture, resolution)
       this.bindings = new WeakMap()
     }
     if (this.capture) {

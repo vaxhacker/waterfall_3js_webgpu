@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -13,7 +12,7 @@ const { outputFiles } = await build({
       export { libraries } from './src/ui/app-presets'
       export { shroomDrawings } from './src/ui/shroom-shapes'
       export { shroomGrids, shroomIndices } from './src/gpu/shroom-grid'
-      export { ShroomMonitor, shroomNumbers } from './src/gpu/shroom-monitor'
+      export { ShroomMonitor } from './src/gpu/shroom-monitor'
       export { rootedPatches } from './src/gpu/planting'
       export { cliffGround } from './src/gpu/lake-cliff'
       export { Terrain } from './src/sim/terrain'
@@ -26,7 +25,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
 const {
-  shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomDrawings, shroomNumbers, mushrooms, controls, defaults, rootedPatches, cliffGround, Terrain,
+  shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomDrawings, mushrooms, controls, defaults, rootedPatches, cliffGround, Terrain,
   ShroomMonitor, shroomGrids, shroomIndices, otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
   shroomSnapshot, shuffleShrooms, varyShrooms, libraries,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -185,18 +184,6 @@ test('the picker draws each kind in ink while preserving the scene species numbe
   assert.equal(shapes.size, 8)
 })
 
-test('the example changes the numbers of the shader that it means to', async () => {
-  const code = await readFile('src/gpu/common.wgsl', 'utf8'), start = code.indexOf('struct Globals {')
-  const fields = code.slice(start, code.indexOf('\n}', start)).replace(/\/\/.*$/gm, '')
-  const places = {}
-  let at = 0
-  for (const [, name, type, count] of fields.matchAll(/(\w+)\s*:\s*(mat4x4f|vec4f|array<vec4f,\s*(\d+)>)/g)) {
-    places[name] = at
-    at += type === 'mat4x4f' ? 16 : 4 * (count ?? 1)
-  }
-  for (const [name, place] of Object.entries(shroomNumbers)) assert.equal(place, places[name], name)
-})
-
 test('all quality levels preserve the seam, veil, rolled rim and crown on the same surface', () => {
   for (const [name, [sides, rows]] of Object.entries(shroomGrids)) {
     const faces = shroomIndices(name), vertices = new Set(faces)
@@ -219,7 +206,7 @@ test('all quality levels preserve the seam, veil, rolled rim and crown on the sa
 })
 
 test('scene, grove and Inspect share one shader, switch grids and leave scene lighting alone', async () => {
-  const { setup } = await import('./gpu-commands.mjs')
+  const { readGlobal, setup } = await import('./gpu-commands.mjs')
   const { s, device, renderer, output, rig, sim, maps } = setup({ ...shroomLooks.Honeycomb, spores: 5, tendrils: 10 })
   const browser = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } } })
@@ -258,10 +245,10 @@ test('scene, grove and Inspect share one shader, switch grids and leave scene li
       if (!flora().length) renderer.paintShrooms(monitor, true)
       const [own] = writes
       assert.equal(own.length, before.length)
-      assert.equal(own[shroomNumbers.mycelium + 3], detail)
-      assert.equal(own[shroomNumbers.ambient + 3], 0)
-      assert.equal(own[shroomNumbers.orrery], 1)
-      assert.equal(own[shroomNumbers.orrery + 2], 0)
+      assert.equal(readGlobal(own, 'mycelium')[3], detail)
+      assert.equal(readGlobal(own, 'ambient')[3], 0)
+      assert.equal(readGlobal(own, 'orrery')[0], 1)
+      assert.equal(readGlobal(own, 'orrery')[2], 0)
       assert.deepEqual(source, before)
       return own.slice(0, 16)
     }

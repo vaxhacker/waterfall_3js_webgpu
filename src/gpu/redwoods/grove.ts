@@ -24,7 +24,7 @@ import {
 import { farLand } from './shore'
 import { floorBelow, landHeight, redwoodStand, surveyed, type Land, type Redwood, type Wood } from './sites'
 import { trunk } from './trunk'
-import { drawings, redwoodPasses } from './passes'
+import { type drawings, redwoodPasses } from './passes'
 
 const parts: Readonly<Record<keyof typeof drawings, RedwoodPart>> = { trunk, foot, crown, floor }
 

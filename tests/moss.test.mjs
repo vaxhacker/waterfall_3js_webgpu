@@ -13,7 +13,8 @@ const { outputFiles } = await build({
       export { mossDials, mossDefaults, mossGrows, lichenGrows, mossPlacements } from './src/sim/moss'
       export { growthUniforms } from './src/sim/growth'
       export { mossUniforms, strandsGrow } from './src/gpu/moss-coat'
-      export { MossStrands, siteRoom, strandLists, strandPlan, strandStarts } from './src/gpu/moss-strands'
+      export { MossStrands } from './src/gpu/moss-strands'
+      export { siteRoom, strandLists, strandPlan, strandStarts } from './src/gpu/moss-plan'
       export { MossTiles, warmMossTiles } from './src/gpu/moss-tiles'
       export { pyramids } from './src/gpu/pyramids'
       export { slideFront } from './src/sim/rock-slide'
@@ -317,12 +318,12 @@ test('nothing is stored, computed or drawn for the flat kinds, and leaving a new
   /** Frames until every sheet of close detail is there. */
   const settled = (patch) => {
     let last = frame(patch)
-    for (let i = 0; i < 9 && renderer.moss.growing; i++) last = frame(patch)
+    for (let i = 0; i < 9 && renderer.objects.moss.growing; i++) last = frame(patch)
     return last
   }
   const none = { draws: new Set(), steps: new Set() }
   assert.deepEqual(frame({ mossDepth: 3, mossStalks: 1 }), none)
-  assert.equal(renderer.moss, undefined)
+  assert.equal(renderer.objects.moss, undefined)
   const before = device.log.live
   const wild = { mossKind: 'Wild mix', lichenKind: 'Wild mix', mossCover: 1, lichen: .5 }
   assert.deepEqual(frame(wild), none, 'nothing is drawn while its passes compile')
@@ -334,7 +335,7 @@ test('nothing is stored, computed or drawn for the flat kinds, and leaving a new
   assert.deepEqual([...frame(wild).steps], picking, 'the stone is searched once')
   assert.equal(frame({ ...wild, mossStalks: 0, mossHang: 0, lichenKind: 'Map' }).steps.size, 0)
   assert.deepEqual(frame({}), none)
-  assert.equal(renderer.moss, undefined)
+  assert.equal(renderer.objects.moss, undefined)
   assert.equal(device.log.live, before)
   renderer.destroy()
 })
@@ -411,14 +412,14 @@ test('a new kind waits for its sheets while the one before it stays', async () =
   const write = device.queue.writeBuffer.bind(device.queue)
   let kind
   device.queue.writeBuffer = (buffer, at, data, ...rest) => {
-    if (buffer === renderer.moss?.buffers[0]) kind = data[0]
+    if (buffer === renderer.objects.moss?.buffers[0]) kind = data[0]
     return write(buffer, at, data, ...rest)
   }
   const kinds = { Cushion: 0, 'Wild mix': 5 }
   const frame = (mossKind) => {
     device.log.draws.length = 0
     renderer.render(output, rig, sim, { ...s, mossCover: 1, mossStalks: 0, mossHang: 0, mossKind }, 0)
-    return { sheets: renderer.moss?.tiles.drawn.size, kind, drawn: device.log.draws.some(([vertex]) => vertex === 'mossBankVS') }
+    return { sheets: renderer.objects.moss?.tiles.drawn.size, kind, drawn: device.log.draws.some(([vertex]) => vertex === 'mossBankVS') }
   }
   frame('Carpet')
   frame('Cushion')
@@ -427,8 +428,8 @@ test('a new kind waits for its sheets while the one before it stays', async () =
   for (const sheets of [2, 3, 4]) assert.deepEqual(frame('Wild mix'), { sheets, kind: kinds.Cushion, drawn: true })
   assert.deepEqual(frame('Wild mix'), { sheets: 5, kind: kinds['Wild mix'], drawn: true })
   // The first frame of a scene has nothing to hold on to.
-  renderer.moss.destroy()
-  delete renderer.moss
+  renderer.objects.moss.destroy()
+  delete renderer.objects.moss
   renderer.clear()
   assert.deepEqual(frame('Wild mix'), { sheets: 5, kind: kinds['Wild mix'], drawn: true })
   renderer.destroy()
@@ -445,16 +446,16 @@ test('automation takes the cover through zero without building anything again', 
   frame({})
   await renderer.looks.pending
   for (let i = 0; i < 4; i++) frame({})
-  const coat = renderer.moss, { live } = device.log
+  const coat = renderer.objects.moss, { live } = device.log
   assert.ok(coat && frame({}))
   assert.equal(frame({ mossCover: 0 }), false)
   assert.equal(frame({}), true)
-  assert.equal(renderer.moss, coat)
+  assert.equal(renderer.objects.moss, coat)
   assert.equal(device.log.live, live)
   assert.ok(!device.log.dispatches.some(([step]) => step === 'mossSurvey'), 'the stone is not searched again')
   // By hand it is gone, and so is all that it held.
   assert.equal(frame({ mossCover: 0, routes: {} }), false)
-  assert.equal(renderer.moss, undefined)
+  assert.equal(renderer.objects.moss, undefined)
   renderer.destroy()
 })
 

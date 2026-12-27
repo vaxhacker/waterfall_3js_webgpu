@@ -1,5 +1,5 @@
 import source from './relief.wgsl'
-import type { CoverageMaps } from './coverage'
+import type { CoverageTextures } from './coverage'
 import { FLOAT } from './vertex-layouts'
 
 /** The glow reaches as far across a small picture as across a large one. At this height it takes six steps. */
@@ -52,7 +52,7 @@ export interface ReliefAmounts {
 }
 /** Where each material shows, and Bloom's eight numbers for them from `coverageUniforms`. */
 export interface GlowZones {
-  maps: CoverageMaps
+  maps: CoverageTextures
   levels: Float32Array<ArrayBuffer>
 }
 
@@ -109,7 +109,13 @@ export class Relief {
     }
     return pipeline
   }
-  private build(color: GPUTexture, depth: GPUTexture, creases: boolean, chain: boolean, maps?: CoverageMaps) {
+  private build(
+    color: GPUTexture,
+    depth: GPUTexture,
+    creases: boolean,
+    chain: boolean,
+    maps?: CoverageTextures,
+  ) {
     const { device } = this
     const image = (label: string, divisor: number) =>
       device.createTexture({

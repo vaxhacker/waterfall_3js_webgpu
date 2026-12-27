@@ -1,34 +1,34 @@
-import { sceneBase } from '../sim/scene-base'
-import { refineSurface } from './scan-detail'
-import { slabShape } from '../sim/monolith'
-import { placedBoxes, scanBoxes, ScanView, linearProjection, type ScanBatch } from './scan-visibility'
-import { reflectionRocks } from './reflection-rocks'
-import { hasVines } from './creepers'
-import { hasBranches } from '../sim/branches'
-import { bankPosition, patchDensity, plantSite } from './planting'
 import { Euler, Matrix4, Vector3 } from 'three'
-import type { Support } from './moss-strands'
-import { formation } from './outcrops'
 import geometry from '../materials/field.bin'
-import { PIT } from '../sim/hearth'
-import { foundryTerrain } from '../sim/foundry'
-import { hallTerrain } from '../sim/liminal'
-import { poolSite } from './pool-site'
-import { poolAxis, resortTerrain } from '../sim/resort'
-import { machineTerrain, machineExcavated } from '../sim/machines'
-import { maskTerrain } from '../sim/mask'
-import { palaceTerrain } from '../sim/palace'
-import { terraceTerrain } from '../sim/terraces'
-import { relicTerrain } from '../sim/relics'
-import { slides, slideSettles } from '../sim/rock-slide'
+import { hasBranches } from '../sim/branches'
 import { forgePit } from '../sim/forge'
-import { waterfrontTerrain } from '../sim/waterfront'
-import { hasLakeCliff, lakeCliffTerrain } from '../sim/lake-cliff'
-import { slideShape } from '../sim/rock-slide'
-import { cliffKey } from './lake-cliff'
+import { foundryTerrain } from '../sim/foundry'
+import { PIT } from '../sim/hearth'
 import { frontLand } from '../sim/ice-front'
+import { hasLakeCliff, lakeCliffTerrain } from '../sim/lake-cliff'
+import { hallTerrain } from '../sim/liminal'
+import { machineExcavated, machineTerrain } from '../sim/machines'
+import { maskTerrain } from '../sim/mask'
+import { slabShape } from '../sim/monolith'
+import { palaceTerrain } from '../sim/palace'
+import { relicTerrain } from '../sim/relics'
+import { poolAxis, resortTerrain } from '../sim/resort'
+import { slideSettles, slideShape, slides } from '../sim/rock-slide'
+import { sceneBase } from '../sim/scene-base'
 import type { Settings } from '../sim/settings'
+import { terraceTerrain } from '../sim/terraces'
 import type { Terrain } from '../sim/terrain'
+import { waterfrontTerrain } from '../sim/waterfront'
+import { hasVines } from './creepers'
+import { cliffKey } from './lake-cliff'
+import type { Support } from './mesh-survey'
+import { formation } from './outcrops'
+import { bankPosition, patchDensity, plantSite } from './planting'
+import { poolSite } from './pool-site'
+import { reflectionRocks } from './reflection-rocks'
+import { allocateTogether, type ResourceGroup } from './resources'
+import { refineSurface } from './scan-detail'
+import { linearProjection, placedBoxes, type ScanBatch, ScanView, scanBoxes } from './scan-visibility'
 
 export const fieldKey = (s: Settings) => {
   const base = sceneBase(s)
@@ -499,8 +499,10 @@ export function populate(s: Settings, terrain: Terrain) {
 
 // All stages use the same scans. Only instance placements change per scene.
 export function uploadScans(device: GPUDevice) {
-  const upload = (data: Float32Array | Uint16Array | Uint32Array, usage: number) => {
-    const buffer = device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST })
+  const upload = (group: ResourceGroup, data: Float32Array | Uint16Array | Uint32Array, usage: number) => {
+    const buffer = group.add(
+      device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST }),
+    )
     device.queue.writeBuffer(buffer, 0, data)
     return buffer
   }
@@ -513,16 +515,20 @@ export function uploadScans(device: GPUDevice) {
   const refined = new Map<number, { vertices: GPUBuffer; indices: GPUBuffer; length: number }>()
   const createReflection = () => {
     const { data, ranges } = reflectionRocks(scans, boxes)
-    return { indices: upload(data, GPUBufferUsage.INDEX), ranges }
+    return allocateTogether(group => ({ indices: upload(group, data, GPUBufferUsage.INDEX), ranges }))
   }
   // Shared by both stages of a transition, lazily on the first Low mirror.
   let reflection: ReturnType<typeof createReflection> | undefined
-  return {
-    vertices: upload(scans.vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE),
+  const shared = allocateTogether(group => ({
+    vertices: upload(group, scans.vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE),
     indices: upload(
+      group,
       narrow ? new Uint16Array(scans.indices) : scans.indices,
       GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE,
     ),
+  }))
+  return {
+    ...shared,
     indexFormat,
     boxes,
     fine(mesh: ScanBatch) {
@@ -531,11 +537,11 @@ export function uploadScans(device: GPUDevice) {
       let buffers = refined.get(key)
       if (!buffers) {
         const { vertices, indices } = refineSurface(scans, mesh, boxes.get(mesh.start)!, macro)
-        buffers = {
-          vertices: upload(vertices, GPUBufferUsage.VERTEX),
-          indices: upload(indices, GPUBufferUsage.INDEX),
+        buffers = allocateTogether(group => ({
+          vertices: upload(group, vertices, GPUBufferUsage.VERTEX),
+          indices: upload(group, indices, GPUBufferUsage.INDEX),
           length: indices.length,
-        }
+        }))
         refined.set(key, buffers)
       }
       return buffers

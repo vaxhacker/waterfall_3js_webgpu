@@ -463,7 +463,7 @@ test('a direct cut prepares only the incoming water, including when its rocks ar
     const s = m.preset(index)
     const { renderer, device, rig, sim, maps, output } = setup(m.preset(0))
     try {
-      renderer.sheet = 'Real'
+      renderer.waterLook.sheet = 'Real'
       const falls = [], drawn = []
       const compile = device.createRenderPipelineAsync
       device.createRenderPipelineAsync = d => {

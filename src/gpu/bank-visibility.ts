@@ -1,4 +1,4 @@
-import { Box3, Frustum, Matrix4, Vector3, WebGPUCoordinateSystem } from 'three'
+import { Box3, Frustum, type Matrix4, Vector3, WebGPUCoordinateSystem } from 'three'
 import type { Settings } from '../sim/settings'
 import { overhangs } from './lake-cliff'
 import { linearProjection, mirrorExtent } from './scan-visibility'

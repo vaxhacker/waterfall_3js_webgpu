@@ -1,4 +1,4 @@
-import type { CoverageMaps } from './coverage'
+import type { CoverageTextures } from './coverage'
 import { stops, type Zone } from '../sim/zones'
 import {
   alongRamp,
@@ -56,7 +56,7 @@ export class PixelProbe {
     rig: CameraRig,
     s: Settings,
     sim: Simulation,
-    masks?: CoverageMaps,
+    masks?: CoverageTextures,
     slide?: RockSlide,
   ): Promise<Reading> {
     this.busy = true

@@ -28,7 +28,7 @@ import {
 import type { ChristmasTree } from './shape'
 import { growTree, standsOf, type Stand } from './sites'
 import { topper, topperReach } from './topper'
-import { drawings, xmasPasses } from './passes'
+import { type drawings, xmasPasses } from './passes'
 
 const parts: Readonly<Record<keyof typeof drawings, XmasPart>> = {
   fir,

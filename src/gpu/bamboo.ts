@@ -1,4 +1,18 @@
+import type { Settings } from '../sim/settings'
 import type { Finish, Point, Triangle } from './architecture'
+
+// Game looks keep hard pixels. The two workstation looks draw the edges of every triangle instead.
+const hardEdged: ReadonlySet<Settings['look']> = new Set([
+  'PlayStation',
+  'N64',
+  'Voxel',
+  'Guild classic',
+  'SGI VRML',
+  '80s CGI',
+])
+export function softBamboo(s: Settings) {
+  return s.foliage && s.foliageFilter > 0 && !hardEdged.has(s.look)
+}
 
 const { sin, cos, min, max, round, PI } = Math
 // The thickest culm that its six bits hold.

@@ -493,7 +493,7 @@ test('palms that are added beside the rock of a slope keep out of it too', () =>
     const { s, output, rig, sim, renderer } = setup({ ...regressionScene(m, name), slideRun: 3, palms: 4 })
     renderer.render(output, rig, sim, s, 0)
     renderer.render(output, rig, sim, { ...s, palms: 12 }, 0)
-    const { land, ground, roots } = renderer
+    const { land, ground, objects: { roots } } = renderer
     for (let i = 0; i < 12; i++) if (roots[4 * i + 1] > -50) assert.ok(ground.at(roots[4 * i], roots[4 * i + 2]) <= land.at(roots[4 * i], roots[4 * i + 2]) + .05, `${name}, palm ${i + 1}`)
     renderer.destroy()
   }

@@ -574,6 +574,31 @@ test('shutter curves repeat exact time strata and bound every integration interv
     assert.throws(()=>m.photoPlan(640,480,{...settings,...invalid}))
 })
 
+test('a new moving exposure follows a changed live wave resolution', () => {
+  const { s, device, sim, rig, output, maps, renderer } = setup({ quality: 'High' })
+  const plan = m.photoPlan(97, 85, { ...settings, samples: 2, shutter: '1/4 s' }, small)
+  const image = device.createTexture({ size: [plan.passWidth, plan.passHeight], format: 'rgba16float' })
+  try {
+    for (const quality of ['High', 'Low', 'Ultra']) {
+      const current = { ...s, quality }
+      renderer.render(output, rig, sim, current, 0)
+      const live = renderer.grid
+      const film = rig.exposure(plan, { ...m.photoSample(plan, 0, 0), batch: Symbol(quality) })
+      assert.ok(film.film.offset.motion.first)
+      renderer.render(image, film, sim, current, 0, undefined, output.format)
+      assert.equal(renderer.grid, live)
+      assert.equal(renderer.darkroom.grid.n, live.n)
+      assert.notEqual(renderer.darkroom.grid, live)
+    }
+  } finally {
+    renderer.destroy()
+    image.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
 test('motion integrates a disposable private trajectory for each layer and both sides of A/B',()=>{
   const { s,device,sim,rig,output,maps,renderer }=setup({
     quality:'High',shutter:.3,checkerBall:.48,autoSkip:true,skipInterval:1,gravity:25,travel:2,basin:24,fallDirection:1,

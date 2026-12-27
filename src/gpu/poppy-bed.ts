@@ -1,4 +1,4 @@
-import { Frustum, Sphere, Vector3, Vector4, WebGPUCoordinateSystem, type Matrix4 } from 'three'
+import { Frustum, Sphere, type Vector3, Vector4, WebGPUCoordinateSystem, type Matrix4 } from 'three'
 import { poppyKinds, poppyLife, stemStage, type PoppyKind } from '../sim/poppies'
 import { slideBuries, slideShape } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'

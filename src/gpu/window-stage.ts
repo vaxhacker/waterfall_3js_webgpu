@@ -1,21 +1,18 @@
 import type { Camera } from 'three'
 import { Matrix4, Vector3 } from 'three'
 import type { Settings } from '../sim/settings'
-import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
-import samplePrint from './monitors/sampling.wgsl'
+import { frameRoom, globalOffset as offset } from './frame/globals'
 import resolve from './monitors/print.wgsl'
+import samplePrint from './monitors/sampling.wgsl'
+import { DEPTH, FLOAT } from './vertex-layouts'
 
 /** The frame the scene has just drawn, as a second camera needs it. */
 export interface WindowFrame {
   s: Settings
   /** Seconds the scene has run. */
   time: number
-  /** The numbers every shader reads, and where those of a print, the two
-   * amounts of rising mist and the shade of the redwoods begin. */
+  /** A complete copy of Globals as laid out in common.wgsl. */
   globals: Float32Array
-  photo: number
-  mist: number
-  canopy: number
   /** Cells along one side of the falling sheet. */
   mesh: number
   /** `shade` is a sun's map to use in place of the one of the scene. */
@@ -51,24 +48,6 @@ export const plainPrint = samplePrint + resolve
 export const fastest = 24
 /** Far above the scene, clear of its shadows and its air. */
 export const aloft = 60
-// Where the shaders keep each number that a second picture changes. Those near
-// the end move with every number that is put in before them, so they count from the print.
-const lightAt = 32,
-  eyeAt = 48,
-  sunAt = 52,
-  skyAt = 69,
-  bendAt = 70,
-  detailAt = 80,
-  screenAt = 92,
-  dayAt = 111,
-  barsAt = 154,
-  patternAt = 180,
-  hazeAt = 271,
-  blendAt = 299,
-  softAt = 573,
-  blurAt = 782,
-  placementAt = 1315
-const smoothFrom = 11
 
 /** Draws a few things of a scene for a window, with the passes of the scene
  * and a camera of its own, always in the same light. It never reads a picture back. */
@@ -102,37 +81,37 @@ export class WindowStage {
     camera.updateMatrixWorld()
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     values.set(frame.globals)
-    values.set(vp.elements)
-    values.set(this.inverse.copy(vp).invert().elements, 16)
-    values.set(this.eye.setFromMatrixPosition(camera.matrixWorld).toArray(), eyeAt)
-    if (still) values[eyeAt + 3] = 0
-    values.set(sun, sunAt)
-    values[skyAt] = 0
+    values.set(vp.elements, offset.vp)
+    values.set(this.inverse.copy(vp).invert().elements, offset.inv)
+    this.eye.setFromMatrixPosition(camera.matrixWorld).toArray(values, offset.eye)
+    if (still) values[offset.eye + 3] = 0
+    values.set(sun, offset.sun)
+    values[offset.scene + 1] = 0
     // The space of the scene can be bent or folded. These things stand in a straight one.
-    values[bendAt] = 0
-    values[patternAt] = 0
+    values[offset.scene + 2] = 0
+    values[offset.pattern] = 0
     // Sample stones sit above the world, away from its tideline and spray.
-    values[placementAt] = 0
-    values[dayAt] = day
-    values[detailAt + 1] = frame.mesh
-    values[detailAt + 2] = 0
-    values[detailAt + 3] = 0
-    values[screenAt] = width
-    values[screenAt + 1] = height
+    values[offset.support + 3] = 0
+    values[offset.droplet + 3] = day
+    values[offset.detail + 1] = frame.mesh
+    values[offset.detail + 2] = 0
+    values[offset.detail + 3] = 0
+    values[offset.screen] = width
+    values[offset.screen + 1] = height
     // Where the light stands in the picture of the scene. Nothing here asks.
-    values.fill(0, screenAt + 2, screenAt + 4)
+    values.fill(0, offset.screen + 2, offset.screen + 4)
     // One whole print, without the bars of a wide film, a scene blending in, its mist, its haze or its trees.
-    values.set([1, 1, 0, 0, 1, 1], frame.photo)
-    values.fill(0, frame.mist, frame.mist + 2)
-    values.set([forest, 0, 0, 0], frame.canopy)
-    values[hazeAt] = 0
-    values[barsAt] = 0
-    values[blendAt] = 0
+    values.set([1, 1, 0, 0, 1, 1], offset.photoUV)
+    values.fill(0, offset.realLand + 2, offset.realLand + 4)
+    values.set([forest, 0, 0, 0], offset.redwoods)
+    values[offset.air + 3] = 0
+    values[offset.lens + 2] = 0
+    values[offset.signal + 3] = 0
     this.shade = shade
     if (shade) {
-      values.set(shade.view.elements, lightAt)
-      values[detailAt + 3] = values[blurAt] = values[frame.photo + smoothFrom] = 1
-      values[softAt] = 0
+      values.set(shade.view.elements, offset.light)
+      values[offset.detail + 3] = values[offset.finishDetail + 2] = values[offset.stability + 3] = 1
+      values[offset.ambient + 1] = 0
     }
     return this.bound?.from !== frame.bind || !values.every((value, i) => value === this.shown[i])
   }

@@ -87,6 +87,33 @@ test('a slider that leaves 0 keeps the old picture until its passes are compiled
   scene.end()
 })
 
+test('a live edit lets the GPU queue advance between a new shadow and its flowers', async () => {
+  const scene = await running({ poppies: 0, shadows: true })
+  let resume, notify
+  const pause = new Promise(resolve => { resume = resolve })
+  const waiting = new Promise(resolve => { notify = resolve })
+  const built = () => scene.built.map(pass => pass.vertex?.entryPoint)
+  try {
+    assert.equal(scene.frame().poppies, false)
+    scene.built.length = 0
+    scene.device.queue.onSubmittedWorkDone = () => {
+      notify()
+      return pause
+    }
+    assert.equal(scene.frame({ poppies: 60 }).poppies, false)
+    await Promise.race([waiting, scene.renderer.looks.pending])
+    assert.deepEqual(built(), ['poppySun'])
+    assert.equal(scene.frame().poppies, false)
+    resume()
+    assert.equal((await scene.ready()).poppies, true)
+    assert.deepEqual(built(), ['poppySun', 'poppyVS'])
+    assert.deepEqual(scene.late, [])
+  } finally {
+    resume()
+    scene.end()
+  }
+})
+
 test('mist waits for its spray where Rock spray is on but the falls touch no rock', async () => {
   for (const name of ['Lantern Hollow', 'Silver Meadow']) {
     const scene = await running({ ...regressionScene(m, name), rockSpray: 1, realPlume: 0 })
@@ -977,4 +1004,36 @@ test('the land of a first slide arrives while its passes still compile, and neit
   frame(s)
   assert.equal(wiped, 1)
   scene.end()
+})
+
+test('a rejected look stays unready and its next live frame can try again', async () => {
+  const { renderer, output, maps } = setup()
+  const { looks } = renderer
+  const failure = Error('interrupted look')
+  let rejectFirst
+  const first = new Promise((_, reject) => { rejectFirst = reject })
+  let attempts = 0
+  const request = (on) => looks.shows('poppies', on, 'trial', false, () => {
+    attempts++
+    return attempts === 1 ? first : Promise.resolve()
+  })
+  try {
+    request(false)
+    assert.equal(request(true), false)
+    assert.equal(request(true), false)
+    assert.equal(attempts, 1)
+    const pending = looks.pending
+    rejectFirst(failure)
+    await assert.rejects(pending, failure)
+    assert.equal(renderer.compiling, false)
+    assert.equal(request(true), false)
+    await looks.pending
+    assert.equal(attempts, 2)
+    assert.equal(request(true), true)
+    assert.equal(renderer.compiling, false)
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
 })

@@ -154,6 +154,37 @@ test('spray shares four corners across six indices and keeps its winding in both
   assert.equal(device.log.live, 0)
 })
 
+test('spray reuses the empty depth view in the mirror and tracks the main depth across resizes', () => {
+  const { s, device, maps, output, rig, sim, renderer } = setup({
+    quality: 'High', model: 'Physical', reflection: 100, spray: 100, mist: 0,
+  })
+  const sampled = []
+  const bind = device.createBindGroup
+  device.createBindGroup = spec => {
+    if (spec.layout === renderer.p.airDepth) sampled.push(spec.entries[0].resource)
+    return bind(spec)
+  }
+  try {
+    const draw = () => renderer.render(output, rig, sim, s, 0)
+    draw()
+    assert.equal(sampled.length, 2)
+    assert.equal(sampled[0], renderer.assets.fallbackDepth)
+    assert.equal(sampled[1].texture, renderer.images.depth)
+    draw()
+    assert.equal(sampled.length, 2)
+    output.width /= 2
+    draw()
+    assert.equal(sampled.length, 3)
+    assert.equal(sampled[2].texture, renderer.images.depth)
+    assert.ok(sampled[1].texture.disposed)
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
 test('the upper teeth shed paired drops in both views, independent of whitewater spray', () => {
   const scene = m.preset(m.presets.findIndex((p) => p.name === 'The Big Drip'))
   const { s, device, maps, output, rig, sim, renderer } = setup({

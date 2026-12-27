@@ -1,34 +1,66 @@
+import { allocateTogether } from './resources'
+
 // Use two scene-sized RGB masks. The seventh category is whatever remains
 // after source-over blending. The alphas carry fragment coverage only and
 // never have to share the ID/foam channel in the radiance attachment.
 const format: GPUTextureFormat = 'rgba8unorm'
-export class CoverageMaps {
+export interface CoverageTextures {
   readonly dry: GPUTexture
   readonly wet: GPUTexture
-  readonly matte?: GPUTexture
+  readonly matte: GPUTexture | undefined
+}
+
+/** Keep the two zone textures across mask edits. Both scene passes and
+ * relief cache their bindings by the identity of the texture set. */
+export class CoverageMaps {
+  private current: CoverageTextures
+
   constructor(
-    device: GPUDevice,
+    private readonly device: GPUDevice,
     readonly width: number,
     readonly height: number,
     masked = false,
   ) {
-    const make = (label: string, format: GPUTextureFormat = 'rgba8unorm') =>
-      device.createTexture({
-        label,
-        format,
-        size: [width, height],
-        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
-      })
-    this.dry = make('Sky, stone, vegetation')
-    this.wet = make('Pool, falls, spray')
-    if (masked) this.matte = make('Height, moisture and motion', 'r8unorm')
+    this.current = allocateTogether(group => ({
+      dry: group.add(this.texture('Sky, stone, vegetation')),
+      wet: group.add(this.texture('Pool, falls, spray')),
+      matte: masked ? group.add(this.makeMatte()) : undefined,
+    }))
   }
+
+  private texture(label: string, target: GPUTextureFormat = format) {
+    return this.device.createTexture({
+      label,
+      format: target,
+      size: [this.width, this.height],
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC,
+    })
+  }
+
+  private makeMatte() {
+    return this.texture('Height, moisture and motion', 'r8unorm')
+  }
+
+  get textures() {
+    return this.current
+  }
+
+  select(masked: boolean) {
+    const { dry, wet, matte } = this.current
+    if (masked !== !!matte) {
+      this.current = { dry, wet, matte: masked ? this.makeMatte() : undefined }
+      matte?.destroy()
+    }
+    return this.current
+  }
+
   destroy() {
-    this.dry.destroy()
-    this.wet.destroy()
-    this.matte?.destroy()
+    this.current.dry.destroy()
+    this.current.wet.destroy()
+    this.current.matte?.destroy()
   }
 }
+
 export type Variant = (pipeline: GPURenderPipeline) => GPURenderPipeline
 export const ordinary: Variant = pipeline => pipeline
 
@@ -140,8 +172,8 @@ export class CoveragePipelines {
   }
   /** Give the hints of a look that a live scene waits for, and wait for just
    * those. What is being prepared for another scene has no part in it. */
-  async ready(hints: () => void) {
-    const jobs = this.gather(hints)
+  async ready(hints: () => void, paced = false) {
+    const jobs = this.gather(hints, paced)
     await (this.turn ? this.settled() : jobs)
   }
   /** Start one effect of a scene that nobody has asked for yet. Resolves when

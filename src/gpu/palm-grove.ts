@@ -1,4 +1,4 @@
-import { Frustum, Sphere, Vector3, WebGPUCoordinateSystem, type Matrix4 } from 'three'
+import { Frustum, Sphere, type Vector3, WebGPUCoordinateSystem, type Matrix4 } from 'three'
 import { framingKeys } from '../sim/framing'
 import { palmKinds, palmTerrain } from '../sim/palms'
 import { redwoodGround } from '../sim/redwoods'

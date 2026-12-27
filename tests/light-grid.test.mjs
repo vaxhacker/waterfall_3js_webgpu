@@ -64,7 +64,7 @@ test('water redraws clear only the writing bank, including at reduced pitch and 
   }
   const render = (step, expected) => {
     const sample = history.advance(commands, camera, step / 60, 'scene', false)
-    assert.equal(sample[16], expected)
+    assert.equal(sample.frame, expected)
     assert.deepEqual(clears.splice(0), [[(expected % 2) * bank, bank]])
     return sample
   }

@@ -1,10 +1,11 @@
 import { Matrix4, Vector3 } from 'three'
-import type { Settings } from '../sim/settings'
 import { riverPoint } from '../sim/channel'
 import { jetReach } from '../sim/nappe'
+import type { Settings } from '../sim/settings'
 import { sphereAnchor } from '../sim/suspended'
-import { frameRoom } from './vertex-layouts'
+import { frameRoom, globalOffset as offset } from './frame/globals'
 import shader from './probe-radiance.wgsl'
+import { allocateTogether } from './resources'
 
 // Native WebGPU cube order. Each triple gives signed axes for increasing
 // texture U, upward image Y, and distance in front of the camera.
@@ -83,6 +84,77 @@ export function emptyCube(device: GPUDevice) {
   })
 }
 
+/** The six face cameras share one color and depth attachment. Keep each
+ * mip's output with the pipeline and group that read the preceding level. */
+function createFaces(device: GPUDevice, side: number, passes: Filters) {
+  return allocateTogether(resources => {
+    const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+    const texture = (spec: Omit<GPUTextureDescriptor, 'usage'>) =>
+      resources.add(device.createTexture({ ...spec, usage }))
+    const color = texture({ label: 'Mirror face', size: [side, side], format: colorFormat }).createView()
+    const depth = texture({
+      label: 'Mirror visibility',
+      size: [side, side],
+      format: 'depth32float',
+    }).createView()
+    const cube = texture({
+      label: 'Local scene radiance and inverse distance',
+      size: [side, side, 6],
+      format: colorFormat,
+      mipLevelCount: levels,
+    })
+    const view = cube.createView({ dimension: 'cube' })
+    const scene: GPURenderPassDescriptor = {
+      label: 'Local surroundings',
+      colorAttachments: [{ view: color, loadOp: 'clear', storeOp: 'store' }],
+      depthStencilAttachment: {
+        view: depth,
+        depthClearValue: 1,
+        depthLoadOp: 'clear',
+        depthStoreOp: 'store',
+      },
+    }
+    const record = device.createBindGroup({
+      layout: passes.record.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: color },
+        { binding: 1, resource: depth },
+      ],
+    })
+    const filter = passes.filter.getBindGroupLayout(0)
+    const faces = Array.from({ length: 6 }, (_, face) => {
+      const camera = resources.add(
+        device.createBuffer({
+          label: 'Reflection viewpoint',
+          size: frameRoom * Float32Array.BYTES_PER_ELEMENT,
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        }),
+      )
+      let last: GPUTextureView | undefined
+      const mips = Array.from({ length: levels }, (_, level) => {
+        const next = cube.createView({
+          dimension: '2d',
+          baseArrayLayer: face,
+          arrayLayerCount: 1,
+          baseMipLevel: level,
+          mipLevelCount: 1,
+        })
+        const target: GPURenderPassDescriptor = {
+          label: level ? 'Filter local highlights' : 'Record surroundings',
+          colorAttachments: [{ view: next, loadOp: 'clear', storeOp: 'store' }],
+        }
+        const group = last
+          ? device.createBindGroup({ layout: filter, entries: [{ binding: 0, resource: last }] })
+          : record
+        last = next
+        return { target, group, pipeline: level ? passes.filter : passes.record }
+      })
+      return { camera, mips }
+    })
+    return { resources, scene, view, faces }
+  })
+}
+
 /** One local capture per world. The six faces share a scratch color image
  * and depth attachment. Do not draw the reflective forms into their own
  * capture. Reuse every view and camera across simulation frames. */
@@ -105,15 +177,20 @@ export class LocalReflection {
     preparing.set(device, job)
     return job
   }
-  private readonly color: GPUTexture
-  private readonly depth: GPUTexture
-  private readonly cube: GPUTexture
-  readonly view: GPUTextureView
-  private readonly cameras: GPUBuffer[]
-  private readonly filters: Filters
-  private readonly targets: GPURenderPassDescriptor[] = []
-  private readonly mipGroups: GPUBindGroup[] = []
-  private readonly scene: GPURenderPassDescriptor
+  /** Finish all six faces before releasing the previous resolution. */
+  static resize(device: GPUDevice, current: LocalReflection | undefined, side: number) {
+    if (side === (current?.side ?? 0)) return current
+    const next = side ? new LocalReflection(device, side) : undefined
+    current?.destroy()
+    return next
+  }
+
+  private readonly cube: ReturnType<typeof createFaces>
+
+  get view() {
+    return this.cube.view
+  }
+
   readonly position = new Vector3()
   private readonly projection = new Matrix4()
   private readonly inverse = new Matrix4()
@@ -134,79 +211,7 @@ export class LocalReflection {
       passes = filters(device, spec => device.createRenderPipeline(spec))
       pipelineCache.set(device, passes)
     }
-    this.filters = passes
-    const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
-    this.color = device.createTexture({
-      label: 'Mirror face',
-      size: [side, side],
-      format: colorFormat,
-      usage,
-    })
-    this.depth = device.createTexture({
-      label: 'Mirror visibility',
-      size: [side, side],
-      format: 'depth32float',
-      usage,
-    })
-    this.cube = device.createTexture({
-      label: 'Local scene radiance and inverse distance',
-      size: [side, side, 6],
-      format: colorFormat,
-      mipLevelCount: levels,
-      usage,
-    })
-    this.view = this.cube.createView({ dimension: 'cube' })
-    const color = this.color.createView(),
-      depth = this.depth.createView()
-    this.scene = {
-      label: 'Local surroundings',
-      colorAttachments: [{ view: color, loadOp: 'clear', storeOp: 'store' }],
-      depthStencilAttachment: {
-        view: depth,
-        depthClearValue: 1,
-        depthLoadOp: 'clear',
-        depthStoreOp: 'store',
-      },
-    }
-    this.cameras = Array.from({ length: 6 }, () =>
-      device.createBuffer({
-        label: 'Reflection viewpoint',
-        size: this.frame.byteLength,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      }),
-    )
-    const record = device.createBindGroup({
-      layout: passes.record.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: color },
-        { binding: 1, resource: depth },
-      ],
-    })
-    for (let face = 0; face < 6; face++) {
-      let last: GPUTextureView | undefined
-      for (let level = 0; level < levels; level++) {
-        const view = this.cube.createView({
-          dimension: '2d',
-          baseArrayLayer: face,
-          arrayLayerCount: 1,
-          baseMipLevel: level,
-          mipLevelCount: 1,
-        })
-        this.targets.push({
-          label: level ? 'Filter local highlights' : 'Record surroundings',
-          colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }],
-        })
-        this.mipGroups.push(
-          last
-            ? device.createBindGroup({
-                layout: passes.filter.getBindGroupLayout(0),
-                entries: [{ binding: 0, resource: last }],
-              })
-            : record,
-        )
-        last = view
-      }
-    }
+    this.cube = createFaces(device, side, passes)
   }
 
   prepare(s: Settings, travel: number, time: number, stream: number, photo?: symbol, curtain = false) {
@@ -245,8 +250,6 @@ export class LocalReflection {
     cmd: GPUCommandEncoder,
     bind: SceneBinding,
     frame: Float32Array,
-    length: number,
-    photoOffset: number,
     grid: number,
     draw: DrawFace,
     compactRocks = false,
@@ -258,35 +261,35 @@ export class LocalReflection {
     if (!this.captured) return
     let groups = this.connections.get(bind)
     if (!groups) {
-      groups = this.cameras.map(bind)
+      groups = this.cube.faces.map(({ camera }) => bind(camera))
       this.connections.set(bind, groups)
     }
     const f = this.frame,
       c = this.position
-    f.set(frame.subarray(0, length))
-    f[48] = c.x
-    f[49] = -c.y
-    f[50] = c.z
-    f[81] = grid
-    f[82] = 1
-    f[92] = f[93] = this.side
-    f.set([1, 1, 0, 0, 1, 1, 0, 0], photoOffset)
+    f.set(frame)
+    f[offset.eye] = c.x
+    f[offset.eye + 1] = -c.y
+    f[offset.eye + 2] = c.z
+    f[offset.detail + 1] = grid
+    f[offset.detail + 2] = 1
+    f[offset.screen] = f[offset.screen + 1] = this.side
+    f.set([1, 1, 0, 0, 1, 1, 0, 0], offset.photoUV)
     for (let n = 0; n < this.captured; n++) {
       const face = this.cursor
       this.cursor = (face + 1) % 6
       const vp = faceProjection(face, c, this.projection)
-      f.set(vp.elements)
-      f.set(this.inverse.copy(vp).invert().elements, 16)
-      this.device.queue.writeBuffer(this.cameras[face]!, 0, f, 0, length)
-      const scene = cmd.beginRenderPass(this.scene)
+      f.set(vp.elements, offset.vp)
+      f.set(this.inverse.copy(vp).invert().elements, offset.inv)
+      const { camera, mips } = this.cube.faces[face]!
+      this.device.queue.writeBuffer(camera, 0, f)
+      const scene = cmd.beginRenderPass(this.cube.scene)
       scene.setBindGroup(0, groups[face]!)
       draw(scene, vp, face)
       scene.end()
-      for (let level = 0; level < levels; level++) {
-        const index = face * levels + level
-        const pass = cmd.beginRenderPass(this.targets[index]!)
-        pass.setPipeline(level ? this.filters.filter : this.filters.record)
-        pass.setBindGroup(0, this.mipGroups[index]!)
+      for (const { target, pipeline, group } of mips) {
+        const pass = cmd.beginRenderPass(target)
+        pass.setPipeline(pipeline)
+        pass.setBindGroup(0, group)
         pass.draw(3)
         pass.end()
       }
@@ -294,9 +297,6 @@ export class LocalReflection {
   }
 
   destroy() {
-    this.color.destroy()
-    this.depth.destroy()
-    this.cube.destroy()
-    for (const camera of this.cameras) camera.destroy()
+    this.cube.resources.destroy()
   }
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { build } from 'esbuild'
-import { m, setup } from './gpu-commands.mjs'
+import { m, readGlobal, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: { contents: `export { PoppyMonitor } from './src/gpu/poppy-monitor'`, resolveDir: process.cwd() },
@@ -113,9 +113,12 @@ test('the example stands in a straight space, however the scene is bent', async 
   const straight = await window(), bent = await window({ space: 'Klein bottle', pattern: 'Kaleidoscope' })
   await straight.pictures(4)
   await bent.pictures(4)
-  const { frameData } = bent.renderer, differ = [...frameData.keys()].filter((i) => frameData[i] !== straight.renderer.frameData[i])
-  assert.ok(differ.includes(70) && differ.includes(180), 'where the shaders keep the space and the pattern')
-  assert.deepEqual([70, 180].map((i) => bent.monitor.stage.shown[i]), [0, 0])
+  for (const [name, i] of [['scene', 2], ['pattern', 0]]) {
+    assert.notEqual(readGlobal(bent.renderer.frameData, name)[i], readGlobal(straight.renderer.frameData, name)[i])
+  }
+  const { shown } = bent.monitor.stage
+  assert.equal(readGlobal(shown, 'scene')[2], 0)
+  assert.equal(readGlobal(shown, 'pattern')[0], 0)
   straight.end()
   bent.end()
 })
@@ -123,7 +126,7 @@ test('the example stands in a straight space, however the scene is bent', async 
 test('the window clears the rising mist, and nothing that was added behind it', async () => {
   const scene = await window({ realHeight: 25 })
   await scene.pictures(2)
-  const { latest, frameData } = scene.renderer
-  assert.equal(frameData[latest.mist - 1], 25, 'the suggested height comes right before the two amounts of mist')
+  const { frameData } = scene.renderer
+  assert.equal(readGlobal(frameData, 'realLand')[1], 25, 'the suggested height comes right before the two amounts of mist')
   scene.end()
 })

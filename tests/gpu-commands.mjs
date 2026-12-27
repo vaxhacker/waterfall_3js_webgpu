@@ -87,9 +87,18 @@ const { outputFiles } = await build({
       'sim/macros',
       'sim/macro-presets',
       'gpu/renderer',
+      'gpu/coverage',
+      'gpu/render-targets',
       'gpu/light-grid',
+      'gpu/mist',
+      'gpu/moss-strands',
+      'gpu/moss-plan',
+      'gpu/lava-fire',
+      'gpu/tree-root-draw',
       'gpu/timer',
       'gpu/vertex-layouts',
+      'gpu/frame/globals',
+      'gpu/frame/writer',
       'gpu/pipelines',
       'gpu/shader-source',
       'gpu/probe',
@@ -215,26 +224,28 @@ for (const name of ['GPUBufferUsage', 'GPUTextureUsage', 'GPUShaderStage', 'GPUM
 }
 const wgsl = fs
   .readFileSync('src/gpu/common.wgsl', 'utf-8')
-  .split('struct Globals {')[1]
+  .split(/\bstruct\s+Globals\s*\{/)[1]
   .split('}')[0]
   .replace(/\/\/[^\n]*/g, '')
 const fields = Array.from(wgsl.matchAll(/(\w+):\s*(mat4x4f|vec4f|array<vec4f,\s*(\d+)>)/g))
-export const globalsLength = fields.reduce(
-  (a, [, name, type, n]) => a + (n ? Number(n) * 4 : type === 'mat4x4f' ? 16 : 4),
-  0,
-)
+// Deliberately independent of the build generator so we can verify every
+// offset used by the renderer, window cameras and local reflections.
+const spans = new Map()
+let end = 0
+for (const [, name, type, count] of fields) {
+  const start = end
+  end += count ? Number(count) * 4 : type === 'mat4x4f' ? 16 : 4
+  spans.set(name, { start, end })
+}
+export const globalsLength = end
 export function readGlobal(data, field) {
   return Array.from(globalSpan(data, field))
 }
 export function globalSpan(data, field) {
   assert.equal(data.length, globalsLength, 'wrong GPU structure')
-  let offset = 0
-  for (const [, name, type, n] of fields) {
-    const width = n ? Number(n) * 4 : type === 'mat4x4f' ? 16 : 4
-    if (name === field) return data.subarray(offset, offset + width)
-    offset += width
-  }
-  assert.fail('Missing global ' + field)
+  const span = spans.get(field)
+  assert.ok(span, 'Missing global ' + field)
+  return data.subarray(span.start, span.end)
 }
 const noop = () => {}
 function resource(spec) {
@@ -294,6 +305,7 @@ export function deviceForAudit(onDraw) {
   return {
     log,
     features: new Set(),
+    limits: { minUniformBufferOffsetAlignment: 256 },
     createBindGroupLayout: (p) => p,
     createShaderModule: (p) => p,
     createPipelineLayout: (p) => p,
@@ -326,7 +338,11 @@ export function deviceForAudit(onDraw) {
     },
     createCommandEncoder() {
       return {
-        beginRenderPass: pass,
+        beginRenderPass({ colorAttachments, depthStencilAttachment }) {
+          for (const color of colorAttachments) color?.view.texture?.use()
+          depthStencilAttachment?.view.texture?.use()
+          return pass()
+        },
         beginComputePass: pass,
         copyTextureToTexture: noop,
         copyBufferToTexture({ buffer }, { texture, origin = [0, 0] }, size) {

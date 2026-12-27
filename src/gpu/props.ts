@@ -1,17 +1,25 @@
 import type { Simulation } from '../sim/dynamics'
-import { stationRoof } from '../sim/station'
-import { stationConductors } from './station'
-import { roofAccess, roofWorker } from './roof-shift'
-import { monitor } from './monitor'
-import { fixtures } from '../sim/lighting'
 import { vectorCount } from '../sim/idle'
-import type { Settings } from '../sim/settings'
-import { toaster, bread } from './breakfast'
-import { mill, pavilion, saucer, tower, study } from './web-worlds'
-import { macaw } from './macaw'
+import { fixtures } from '../sim/lighting'
+import { plumageLevels, type Settings } from '../sim/settings'
+import { stationRoof } from '../sim/station'
+import { bread, toaster } from './breakfast'
 import { frog } from './frog'
+import { macaw } from './macaw'
+import { monitor } from './monitor'
+import { blossomGrid, padGrid, pondDetail } from './pond'
+import { allocateTogether } from './resources'
+import { roofAccess, roofWorker } from './roof-shift'
 import { shroomIndices } from './shroom-grid'
-import { padGrid, blossomGrid, pondDetail } from './pond'
+import { stationConductors } from './station'
+import { mill, pavilion, saucer, study, tower } from './web-worlds'
+
+export function birdPlumage(s: Settings, miniature: boolean, photo = false) {
+  // Each silhouette on Low still has the articulated Hi-fi beak and flight
+  // feathers. Keep the selected plumage for stills and the other two tiers.
+  const compact = miniature || (!photo && s.quality === 'Low')
+  return Math.min(compact ? 1 : 2, plumageLevels.indexOf(s.birdDetail))
+}
 
 // A grid can derive positions from the vertex index alone. Generated
 // meshes can either be expanded triangles or retain their index list.
@@ -342,10 +350,10 @@ export class PropPass {
       const count = indices?.length ?? (vertices?.length ?? 0) / 8
       if (!count || count % 3 !== 0 || (vertices && vertices.length % 8 !== 0))
         throw Error(`Invalid triangle data for ${item.id}`)
-      mesh = {
-        vertices: vertices && this.upload(vertices),
-        indices: indices && this.upload(indices),
-      }
+      mesh = allocateTogether(group => ({
+        vertices: vertices && group.add(this.upload(vertices)),
+        indices: indices && group.add(this.upload(indices)),
+      }))
       this.meshes.set(key, mesh)
     }
     return mesh
