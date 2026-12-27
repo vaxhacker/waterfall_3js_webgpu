@@ -173,23 +173,37 @@ test('scenes and the sound engine know nothing of it', async () => {
   assert.ok(presets.length > 500 && preset(0))
 })
 
-test('two decks with equal levels keep separate automatic and manual histories', () => {
-  const a = {}, b = {}, key = 'audioNoise'
+// Pick two different automatic levels in a quiet mix. The same number
+// entered by hand on another deck must remain independent in each app.
+const quiet = { ...defaults, ...Object.fromEntries(mixerBuses.flatMap(({ sources }) => sources.map(key => [key, 0]))) }
+for (const [key, current, later] of [
+  ['audioTekher', 'Fault line', 'Iron teeth'],
+  ['audioBrin', 'Perihelion', 'In the reeds'],
+  ['audioDidgeridoo', 'Long tube', 'High tongue'],
+  ['audioNoise', 'Wire whistle', 'Sheet brass'],
+  ['audioSpirit', 'Fixed star', 'Whiteout'],
+  ['audioRainmaker', 'Glass seeds', 'Monsoon'],
+  ['audioSankyoku', 'Silk fan', 'Herons'],
+  ['audioSteel', 'Sea breeze', 'By hand'],
+  ['audioInfinity', 'Slipstream', 'Night Swim'],
+]) test(`${key} keeps automatic and manual levels separate across equal decks`, () => {
+  const a = {}, b = {}
   const pick = (owner, settings, sound) => {
+    assert.ok(measured[key][sound], sound)
     const patch = arrive(settings, key, sound, {}, undefined, owner)
     levelsTaken(patch, owner)
     return applyPatch(settings, patch)
   }
-  const first = pick(a, defaults, 'Wire whistle')
+  const first = pick(a, quiet, current)
   const second = { ...first }
-  const next = arrival(first, key, 'Sheet brass')
+  const next = arrival(first, key, later)
   assert.notEqual(next, first[key])
-  assert.equal(pick(b, second, 'Sheet brass')[key], second[key], 'B brought this level with it')
+  assert.equal(pick(b, second, later)[key], second[key], 'B brought this level with it')
   levelsTaken({ [key]: first[key] }, b)
-  assert.equal(pick(a, first, 'Sheet brass')[key], next, 'A still has its automatic level')
+  assert.equal(pick(a, first, later)[key], next, 'A still has its automatic level')
   const resumed = {}
   carryArrivals(a, resumed)
-  assert.equal(pick(resumed, first, 'Sheet brass')[key], next, 'Undo can resume A with a new token')
+  assert.equal(pick(resumed, first, later)[key], next, 'Undo can resume A with a new token')
   levelsTaken({ [key]: next }, resumed)
-  assert.equal(pick(resumed, { ...first, [key]: next }, 'Wire whistle')[key], next, 'a deliberate edit sticks')
+  assert.equal(pick(resumed, { ...first, [key]: next }, current)[key], next, 'a deliberate edit sticks')
 })
