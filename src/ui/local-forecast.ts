@@ -1,5 +1,4 @@
 import { html } from 'lit'
-import { guard } from 'lit/directives/guard.js'
 import { forecastAt, forecastDials, forecastPatterns } from '../sim/forecast-cycle'
 import { forecastKeys, regionalWeather } from '../sim/regional-weather'
 import type { PatternClocks } from '../sim/pace-clocks'
@@ -52,7 +51,7 @@ export class LocalForecast extends SettingsPanel {
         <forecast-timeline .settings=${s} .live=${this.live ?? s} .running=${this.running}
           .readTime=${this.readTime} .pins=${this.pins}></forecast-timeline>
       </forecast-screen>
-      ${guard([this.settings, this.pins], () => this.controls())}
+      ${this.guardControls([], () => this.controls())}
     </div>`
   }
 

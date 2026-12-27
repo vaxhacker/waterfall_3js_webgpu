@@ -1,5 +1,4 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { guard } from 'lit/directives/guard.js'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { displayValue } from './parameter-help'
 import { SettingsPanel } from './fields'
@@ -52,7 +51,7 @@ export abstract class PourPanel extends SettingsPanel {
   protected bank(title: string, fields: readonly Parameter[], rotary = true) {
     // The live scope samples the current scene. The authoring controls
     // follow the selected side and keep their focus as the signal changes.
-    return guard([this.settings, this.pins, title, rotary, ...fields.map(key => this.live?.[key])], () => html`<section aria-label=${title} class="bank">
+    return this.guardControls([title, rotary, ...fields, ...fields.map(key => this.live?.[key])], () => html`<section aria-label=${title} class="bank">
       <h3>${title}</h3>
       <div class="knobs" style=${'--count:' + fields.length}>
         ${fields.map(key => {

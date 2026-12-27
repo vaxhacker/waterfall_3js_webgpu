@@ -232,7 +232,7 @@ export class SaverStudio extends InstrumentPanel {
     const [label, , , step] = controls[key]
     const digits = String(step).split('.')[1]?.length ?? 0
     return html`<div class="field" ?data-live=${!!mapped}>
-      ${guard([this.settings, this.pins], () => this.slider(key))}
+      ${this.guardControls([key], () => this.slider(key))}
       ${mapped ? html`<output aria-live="off" aria-label=${`Live ${label}`}
         data-tip="Current value after modulation. Edit the number above to set the starting value.">→ ${displayValue(key, Number(value.toFixed(digits)))}</output>` : nothing}
     </div>`

@@ -88,7 +88,7 @@ export class LfoRack extends SettingsPanel {
     const digits = String(step).split('.')[1]?.length ?? 0
     const value = live[key].toFixed(digits) + unit
     return html`<div class="knob" style=${mapped ? `--live-turn:${angle}deg` : nothing}>
-      ${guard([this.settings, this.pins, key], () => keyed(key, this.dial(key, short)))}
+      ${this.guardControls([key, short], () => keyed(key, this.dial(key, short)))}
       ${mapped ? html`<span class="live" aria-label=${'Live ' + short}>${value}</span>` : nothing}
     </div>`
   }
@@ -121,7 +121,7 @@ export class LfoRack extends SettingsPanel {
   private voice(id: Channel, time: number) {
     const sync = this.settings[`sync${id}`]
     return html`<section class="voice" aria-label=${'LFO ' + id} data-voice=${id} ?data-selected=${this.channel === id} style=${'--signal:' + lfoColors[id]}>
-      ${guard([this.settings, this.pins], () => this.head(id))}
+      ${this.guardControls([id], () => this.head(id))}
       <div class="monitor">
         <button class="choose" aria-label=${'Edit LFO ' + id} aria-pressed=${this.channel === id}
           aria-description="Select this oscillator and its envelope for editing."

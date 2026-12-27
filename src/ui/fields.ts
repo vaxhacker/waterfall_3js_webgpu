@@ -1,3 +1,4 @@
+import { guard } from 'lit/directives/guard.js'
 import { selectField } from './select-field'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
@@ -396,6 +397,12 @@ export abstract class SettingsPanel extends LitElement {
    * Only the latter is a safe starting point for a relative movement. */
   protected writtenFor(settings: Settings) { return this.controlScene?.base(settings) ?? settings }
   protected get writtenDials(): Settings { return this.writtenFor(this.settings) }
+
+  /** Cache a bank of controls between live frames. A new visit must reach
+   * the controls even if it reused the same settings and pins. */
+  protected guardControls(inputs: readonly unknown[], draw: () => unknown) {
+    return guard([this.sliderVisit, this.settings, this.writtenDials, this.pins, this.compactSliders, ...inputs], draw)
+  }
 
   protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false, idleHint?: string,
     dress?: SliderDress, live?: number) {

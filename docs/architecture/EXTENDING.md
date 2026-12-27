@@ -70,6 +70,7 @@ Things to know:
 - Use a Lit template for controls that share their owner's labels, focus order, styles and event handlers. [Select fields](../../src/ui/select-field.ts), [toggle buttons](../../src/ui/toggle-button.ts), [sequence controls](../../src/ui/sequence-controls.ts) and the [sortable grid](../../src/ui/record-grid.ts) keep native elements in that shadow root. Pass current values and callbacks. The editor decides what an edit changes.
 - Use a controller when the same behavior needs to follow different elements. Install [observeSize](../../src/ui/observe-size.ts) or [videoPreview](../../src/ui/video-preview.ts) once in the constructor. Both follow a replaced target and reconnect when Lit restores a cached window.
 - Use a Lit element when a control owns state, interaction or a drawing of its own. For a drawn slider, extend [SettingHandle](../../src/ui/setting-handle.ts) and supply the artwork and gesture mapping. The base handles keyboard steps, accessible values and pointer events.
+- Cache sliders and dial banks with `SettingsPanel.guardControls`. Pass the extra inputs the bank reads, such as a tab or selected keys. The helper already watches the visit, displayed and written settings, pins and compact layout. Reloading a scene can reuse the exact same settings object.
 - Test shared behavior in [shared-controls.test.mjs](../../tests/shared-controls.test.mjs) and the actual interaction in a browser. Include a narrow window and a return to a cached editor.
 
 ## An instrument
