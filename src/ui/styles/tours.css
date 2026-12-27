@@ -312,7 +312,8 @@ button:active:enabled { box-shadow: var(--sunken); }
   tour-intro:not([open]), follow-action { order: 1; }
   follow-action { flex: auto; justify-content: flex-end; }
 }
-@container editor (480px <= width < 720px) {
+@container editor (width < 720px) {
+  /* Keep Style with the follow choices when all four controls cannot fit. */
   .meta:has(tour-intro:not([open])) .tour-status { flex-basis: calc(100% - 160px); }
 }
 @container editor (width < 480px) {

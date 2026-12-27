@@ -131,6 +131,17 @@ export async function checkTourEditing(page) {
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('cascade.tours.v1'))[0])
       assert.equal(saved.intro.text, 'After rain')
     })
+    await check('a phone fits Style and the follow choices side by side', async () => {
+      await el.evaluate(e => { e.style.width = '360px' })
+      const timeline = async () => (await strip.boundingBox()).y
+      const before = await timeline()
+      await button('Lead-in').click()
+      assert.equal(await timeline(), before)
+      const style = await el.locator('tour-intro summary').boundingBox()
+      const choices = await el.getByRole('group', { name: 'Follow action' }).boundingBox()
+      assert.ok(style.x + style.width <= choices.x)
+      assert.ok(Math.abs(style.y + style.height / 2 - choices.y - choices.height / 2) < 1)
+    })
     await check('switching off drops the title and switching back on reuses the style with the current name', async () => {
       const toggle = button('Lead-in'), fields = el.locator('tour-intro')
       await toggle.click()
