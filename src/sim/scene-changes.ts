@@ -47,14 +47,25 @@ function assignments(s: Settings) {
   ])
 }
 
+function octopusChanged(from: Settings, to: Settings) {
+  const before = from.octopus, after = to.octopus
+  if (before === after) return false
+  if (before.source !== after.source || !same(ranges(before.targets), ranges(after.targets))) return true
+  // Moving a dial already has its own row. Once both dials are back,
+  // a new pivot can still change the curve on the next sweep.
+  return from[before.source] === to[before.source] && before.targets.some(({ key, at, home }, i) => {
+    const next = after.targets[i]!
+    return from[key] === to[key] && (at !== next.at || home !== next.home)
+  })
+}
+
 /** Edits that belong to no single setting. Only a full reset undoes them. */
 export function structureChanges(from: Settings, to: Settings) {
   const changed: string[] = []
   if (!same(from.effectChains, to.effectChains)) changed.push('the order of mixer effects')
   if (from.macroMap !== to.macroMap && (from.macroMap.length || to.macroMap.length) &&
     !same(assignments(from), assignments(to))) changed.push('macro assignments')
-  if (from.octopus !== to.octopus && (from.octopus.source !== to.octopus.source ||
-    !same(ranges(from.octopus.targets), ranges(to.octopus.targets)))) changed.push('Octopus assignments')
+  if (octopusChanged(from, to)) changed.push('Octopus assignments')
   if (!same(from.macroLibrary, to.macroLibrary)) changed.push('macro presets')
   if (!same(from.macroLook, to.macroLook)) changed.push('the look of the Macros panel')
   return changed

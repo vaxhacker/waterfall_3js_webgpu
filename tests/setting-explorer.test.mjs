@@ -328,6 +328,26 @@ test('Changed tracks authored macro mappings in both directions and ignores auto
   assert.deepEqual(m.structureChanges(s, applyPatch(edit({}), { flow: 7.2 })), [])
 })
 
+test('Changed keeps Reset all available when only an Octopus pivot has moved', () => {
+  const arm = { key: 'mist', low: 0, high: 124, at: 50, home: 60, curve: 2 }
+  const start = { ...preset(0), octopusInput: 50, mist: 60, macroMap: [],
+    octopus: { source: 'octopusInput', targets: [arm] } }
+  const loaded = applyPatch(start, { octopusInput: 75 })
+  assert.equal(loaded.mist, 76)
+  const moved = applyPatch(loaded, { mist: 90 })
+  assert.deepEqual(m.sceneChanges(loaded, moved), ['mist'])
+  assert.deepEqual(m.structureChanges(loaded, moved), [])
+  const back = applyPatch(moved, { mist: loaded.mist })
+  assert.deepEqual(m.sceneChanges(loaded, back), [])
+  assert.deepEqual(m.structureChanges(loaded, back), ['Octopus assignments'])
+  assert.deepEqual(m.structureChanges(back, loaded), ['Octopus assignments'])
+  assert.equal(applyPatch(back, { octopusInput: 50 }).mist, 68)
+  const reset = applyPatch(back, m.resetScene(loaded, back))
+  assert.deepEqual(m.structureChanges(loaded, reset), [])
+  assert.deepEqual(reset.octopus, loaded.octopus)
+  assert.equal(applyPatch(reset, { octopusInput: 50 }).mist, 60)
+})
+
 test('automation is a change of its own', () => {
   const scene = preset(0)
   const mapped = { ...scene, routes: { ...scene.routes, flow: 1 }, routeAmounts: { ...scene.routeAmounts, flow: { 1: 0.5 } } }
