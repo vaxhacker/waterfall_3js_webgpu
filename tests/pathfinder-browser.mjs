@@ -92,9 +92,12 @@ try {
     return el.flight.time
   })
   await sample('Folded recording')
-  const yaw = await ui.evaluate(el => el.flight.eye.yaw)
+  const [yaw, turning] = await ui.evaluate(el => [el.flight.eye.yaw, el.flight.time])
   await page.evaluate(() => { window.pad.axes[2] = .78 })
-  await page.waitForFunction(yaw => document.querySelector('cascade-lab').lab.pilot.eye.yaw < yaw - .13, yaw)
+  await page.waitForFunction(([yaw, start]) => {
+    const f = document.querySelector('cascade-lab').lab.pilot
+    return f.eye.yaw < yaw - .13 && f.time >= start + .45
+  }, [yaw, turning])
   await page.evaluate(() => { window.pad.axes[2] = 0 })
   await shot('folded')
   assert.equal(await page.evaluate(() => {
@@ -117,9 +120,12 @@ try {
   await shell.locator('#content').waitFor({ state: 'hidden' })
   await page.keyboard.press('h')
   await shell.locator('#content').waitFor({ state: 'visible' })
-  await ui.locator('.sticks[data-replay] .left[data-active]').waitFor()
-  await shot('replay')
-  await ui.locator('.sticks[data-replay] .right[data-active]').waitFor()
+  // A full viewport capture can take longer than a recorded turn.
+  // Watch both controls while it runs so neither movement can go unseen.
+  await Promise.all([
+    ui.locator('.sticks[data-replay] .left[data-active]').waitFor().then(() => shot('replay')),
+    ui.locator('.sticks[data-replay] .right[data-active]').waitFor(),
+  ])
   await pilot(el => !el.flight.playing)
   assert.deepEqual(await ui.evaluate(el => el.flight.eye), saved.at(-1))
   await button('Pilot controls').click()
