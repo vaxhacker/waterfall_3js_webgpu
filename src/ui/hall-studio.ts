@@ -159,7 +159,7 @@ export class HallStudio extends InstrumentPanel {
         ? 'Hide the building, its lights and room reflections. Keeps your gallery settings.'
         : 'Restore this gallery, its lights and room reflections in the scene.'
     return html`<div class="housing" @tune=${this.undo.remember} @pointerdown=${this.undo.begin}
-      @focusout=${this.undo.finish} @pointerup=${this.undo.finish} @pointercancel=${this.undo.finish} @lostpointercapture=${this.undo.finish}>
+      @pointerup=${this.undo.finish} @pointercancel=${this.undo.finish} @lostpointercapture=${this.undo.finish}>
       <header>
         <h2>${emblem}<span>Liminal <b>Spaces</b></span></h2>
         <div class="program">

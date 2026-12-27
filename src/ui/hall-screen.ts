@@ -1,4 +1,5 @@
 import { ScenePart } from './scene-part'
+import { GestureAxis } from './gesture-axis'
 import { observeSize } from './observe-size'
 import { watchMeter } from './window-stack'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -72,7 +73,7 @@ export class HallScreen extends ScenePart {
   private stopWatching?: () => void
   private look: { id: number; start: number; x: number } | undefined
   private readonly drag = new RotaryDrag()
-  private gesture: { id: number; input: HTMLInputElement; key: Handle; start: number; last: number } | undefined
+  private gesture: { id: number; input: HTMLInputElement; key: Handle; axis: GestureAxis } | undefined
 
   private get result() {
     return this.live ?? this.settings
@@ -266,13 +267,13 @@ export class HallScreen extends ScenePart {
   }
 
   private begin(e: PointerEvent, key: Handle) {
-    if (this.gesture || !e.isPrimary || e.button !== 0) return
+    if (this.gesture || !e.isPrimary || e.button !== 0 || e.ctrlKey) return e.preventDefault()
     const input = e.currentTarget as HTMLInputElement
     const start = this.settings[key]
+    if (!this.hands.begin(e, key, start)) return e.preventDefault()
     this.drag.start(e, start)
-    this.hands.begin(e, key, start)
     this.gestures.watch(e, () => this.finish())
-    this.gesture = { id: e.pointerId, input, key, start, last: start }
+    this.gesture = { id: e.pointerId, input, key, axis: new GestureAxis(start) }
   }
   private finish(cancel = false, event?: PointerEvent) {
     if (event && event.pointerId !== this.gesture?.id) return
@@ -281,9 +282,11 @@ export class HallScreen extends ScenePart {
     this.gesture = undefined
     this.hands.end(grab.key)
     this.drag.end()
-    if (cancel && grab.last !== grab.start) {
-      grab.input.valueAsNumber = grab.start
-      emit(this, 'tune', { [grab.key]: grab.start })
+    if (cancel) {
+      const current = this.settings[grab.key]
+      const restored = grab.axis.cancel(current)
+      grab.input.valueAsNumber = restored
+      if (restored !== current) emit(this, 'tune', { [grab.key]: restored })
     }
   }
   private handle(key: Handle) {
@@ -297,12 +300,17 @@ export class HallScreen extends ScenePart {
         <path d="M10 2V18M5 7L10 2L15 7M5 13L10 18L15 13" stroke-width="1.8" />
       </svg>
       <span>${label}</span><b>${formatted}</b>
-      <input type="range" min=${min} max=${max} step=${step} .value=${String(value)}
+      <input type="range" data-undo-field=${key} min=${min} max=${max} step=${step} .value=${String(value)}
         aria-label=${`Preview · ${name}`} aria-valuetext=${formatted} aria-description=${tip}
         @input=${(e: Event) => {
-          const next = (e.target as HTMLInputElement).valueAsNumber
+          const input = e.currentTarget as HTMLInputElement
+          const current = this.settings[key]
+          const next = this.gesture?.input === input ? this.gesture.axis.move(input.valueAsNumber, current) : input.valueAsNumber
+          if (next === current) {
+            input.valueAsNumber = current
+            return
+          }
           this.hands.move(key, next)
-          if (this.gesture?.key === key) this.gesture.last = next
           emit(this, 'tune', { [key]: next })
         }}
         @pointerdown=${(e: PointerEvent) => this.begin(e, key)}
@@ -310,13 +318,12 @@ export class HallScreen extends ScenePart {
         @pointerup=${(e: PointerEvent) => this.finish(false, e)}
         @pointercancel=${(e: PointerEvent) => this.finish(true, e)}
         @lostpointercapture=${(e: PointerEvent) => this.finish(true, e)}
-        @blur=${() => this.finish(true)}
         @keydown=${(e: KeyboardEvent) => {
-          this.hands.begin(e, key, value)
-          if (e.key === 'Escape' && this.gesture) {
+          if (e.key === 'Escape' && this.gesture?.input === e.currentTarget) {
+            e.preventDefault()
             e.stopPropagation()
             this.finish(true)
-          }
+          } else this.hands.begin(e, key, value)
         }}>
     </label>`
   }

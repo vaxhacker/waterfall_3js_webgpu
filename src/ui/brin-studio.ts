@@ -4,7 +4,7 @@ import { phrases } from '../sim/brin-score'
 import { pitchName } from '../sim/note'
 import type { BrinFrame } from '../sim/brin'
 import { monitorStatus } from './monitor-status'
-import { SoundAxis } from './sound-axis'
+import { GestureAxis } from './gesture-axis'
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'
 import { cover, mark, nearest } from './brin-print'
@@ -44,7 +44,7 @@ export class BrinStudio extends InstrumentPanel {
     | {
         id: number
         part: BrinPart
-        origin: { x: number; y: number; mix: SoundAxis; cycle: SoundAxis }
+        origin: { x: number; y: number; mix: GestureAxis; cycle: GestureAxis }
         rect: DOMRect
       }
 
@@ -75,7 +75,7 @@ export class BrinStudio extends InstrumentPanel {
       this.gestures.capture(e, () => { this.drag = undefined; target.classList.remove('dragging'); this.indicate(target) })
       const mix = this.own[`audioBrin${part}`]
       const cycle = this.own[`audioBrin${part}Cycle`]
-      this.drag = { id: e.pointerId, part, rect, origin: { x: e.clientX, y: e.clientY, mix: new SoundAxis(mix), cycle: new SoundAxis(cycle) } }
+      this.drag = { id: e.pointerId, part, rect, origin: { x: e.clientX, y: e.clientY, mix: new GestureAxis(mix), cycle: new GestureAxis(cycle) } }
       target.classList.add('dragging')
       return
     }

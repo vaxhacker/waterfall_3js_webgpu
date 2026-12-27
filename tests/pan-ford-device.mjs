@@ -25,7 +25,7 @@ export async function checkPanFord(page) {
     const el = document.createElement('pan-ford-studio')
     el.id = 'pan-ford-test'
     el.style.cssText = 'position:fixed;inset:0 auto auto 0;width:min(1280px,100vw);max-height:100dvh;overflow:auto;z-index:500'
-    Object.assign(el, { settings: { ...defaults, audioTempo: 96 }, running: false, pins: [], changes: [], heard: [], reads: 0 })
+    Object.assign(el, { settings: { ...defaults, audioTempo: 96 }, running: false, pins: [], changes: [], holds: [], heard: [], reads: 0, scene: {} })
     updateWindowStyle(el.style, { ...defaults, ...palette('Lagoon'), theme: 'Lagoon' })
     el.addEventListener('tune', ({ detail }) => {
       el.changes.push(detail)
@@ -36,6 +36,7 @@ export async function checkPanFord(page) {
       el.settings = { ...s, routes: { ...s.routes, [key]: (s.routes[key] ?? 0) ^ bit } }
     })
     el.addEventListener('pin-setting', ({ detail }) => { el.pins = [...el.pins, detail] })
+    el.addEventListener('hold-setting', ({ detail: { key, hold } }) => el.holds.push([key, hold.value ?? null]))
     for (const name of ['instrument-note', 'begin-voice', 'wake-voice', 'clear-tail', 'recipe-applied', 'map-lfo', 'route-amount']) {
       el.addEventListener(name, ({ detail }) => el.heard.push([name, detail?.name ?? detail ?? null]))
     }
@@ -186,6 +187,38 @@ export async function checkPanFord(page) {
       assert.equal(await line.evaluate(el => el.param), key)
     }
     assert.equal(await places(), before, 'the controls keep their places')
+
+    // A cut can keep all the same numbers and an echo mode can make
+    // the same cell inert. In both cases drop the captured drag.
+    for (const [group, label, key, saved, live] of [
+      ['Tone', 'Depth', 'audioPanFordDepth', 20, 75],
+      ['Echo', 'Repeat in seconds', 'audioPanFordTime', 1, 3],
+    ]) {
+      await host.evaluate((el, { key, saved, live }) => {
+        el.base = { ...el.settings, audioPanFordTail: 1, audioPanFordSync: 0, [key]: saved }
+        el.settings = { ...el.base, [key]: live }
+        el.holds.length = el.changes.length = 0
+        return el.updateComplete
+      }, { key, saved, live })
+      const area = await knob(group, label).boundingBox()
+      const x = area.x + area.width / 2, y = area.y + area.height / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      try {
+        assert.deepEqual(await host.evaluate(el => el.holds), [[key, saved]], 'a knob starts at the written value')
+        await host.evaluate((el, key) => {
+          if (key === 'audioPanFordDepth') el.scene = {}
+          else el.settings = { ...el.settings, audioPanFordSync: 1 }
+          return el.updateComplete
+        }, key)
+        assert.deepEqual(await host.evaluate(el => el.holds), [[key, saved], [key, null]], 'release before the finger rises')
+        await page.mouse.move(x, y - 40, { steps: 4 })
+      } finally {
+        await page.mouse.up()
+      }
+      assert.deepEqual(await host.evaluate(el => el.changes), [], 'no stale turn after a mode or visit change')
+      await host.evaluate(el => { el.base = undefined })
+    }
 
     // Choices step or press in place. What does not apply is dimmed in place.
     await put({ audioPanFordInterval: 3, audioPanFordTail: 0 })

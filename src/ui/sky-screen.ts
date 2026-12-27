@@ -1,4 +1,5 @@
 import { ScenePart } from './scene-part'
+import { GestureAxis } from './gesture-axis'
 import { watchMeter } from './window-stack'
 import { html, nothing } from 'lit'
 import { skySpan, SkyMonitor, type SkyFeed, type SkyFrame } from '../gpu/sky-monitor'
@@ -17,7 +18,8 @@ type Grab = {
   width: number
   height: number
   original: Settings
-  start: Partial<Settings>
+  yaw: GestureAxis
+  rise: GestureAxis
   angle: number
   heightValue: number
 }
@@ -125,7 +127,7 @@ class SkyScreen extends ScenePart {
     return original.backdrop === this.settings.backdrop && this.movable
   }
   private start(e: PointerEvent) {
-    if (this.grab || !e.isPrimary || e.button !== 0) return
+    if (this.grab || !e.isPrimary || e.button !== 0 || e.ctrlKey) return e.preventDefault()
     const input = e.currentTarget as HTMLInputElement
     const picture = this.renderRoot.querySelector('.picture')?.getBoundingClientRect()
     if (!picture?.width || !picture.height) return
@@ -142,7 +144,8 @@ class SkyScreen extends ScenePart {
       width,
       height,
       original: s,
-      start: {},
+      yaw: new GestureAxis(s.skyYaw),
+      rise: new GestureAxis(s.skyRise),
       angle: s.skyYaw,
       heightValue: s.skyRise,
     }
@@ -158,26 +161,29 @@ class SkyScreen extends ScenePart {
     // The texture samples world bearing + yaw, so the photograph follows
     // the hand when moving right subtracts from the texture offset.
     const change: Partial<Settings> = {}
-    if (dx) {
-      if (g.start.skyYaw === undefined) g.angle = g.start.skyYaw = this.settings.skyYaw
-      this.hands.begin(e, 'skyYaw', this.settings.skyYaw)
+    const { skyYaw, skyRise } = this.settings
+    if (dx && this.hands.begin(e, 'skyYaw', skyYaw)) {
+      if (!g.yaw.tracks(skyYaw)) g.angle = skyYaw
       g.angle = wrapDegrees(g.angle - dx)
-      change.skyYaw = Number(g.angle.toFixed(1))
+      change.skyYaw = g.yaw.move(Number(g.angle.toFixed(1)), skyYaw)
     }
-    if (dy) {
-      if (g.start.skyRise === undefined) g.heightValue = g.start.skyRise = this.settings.skyRise
-      this.hands.begin(e, 'skyRise', this.settings.skyRise)
+    if (dy && this.hands.begin(e, 'skyRise', skyRise)) {
+      if (!g.rise.tracks(skyRise)) g.heightValue = skyRise
       const [, low, high] = controls.skyRise
       g.heightValue = clamp(g.heightValue + dy / 180, low, high)
-      change.skyRise = Number(g.heightValue.toFixed(2))
+      change.skyRise = g.rise.move(Number(g.heightValue.toFixed(2)), skyRise)
     }
     this.edit(change)
   }
   private edit(change: Partial<Settings>) {
-    if (change.skyYaw !== undefined) this.hands.move('skyYaw', change.skyYaw)
-    if (change.skyRise !== undefined) this.hands.move('skyRise', change.skyRise)
-    const keys = Object.keys(change) as (keyof Settings)[]
-    if (keys.some((key) => this.settings[key] !== change[key])) emit(this, 'tune', change)
+    const patch: Partial<Settings> = {}
+    for (const key of ['skyYaw', 'skyRise'] as const) {
+      const value = change[key]
+      if (value === undefined || value === this.settings[key]) continue
+      this.hands.move(key, value)
+      patch[key] = value
+    }
+    if (patch.skyYaw !== undefined || patch.skyRise !== undefined) emit(this, 'tune', patch)
   }
   private readonly release = (event?: Event) => {
     if (event instanceof PointerEvent && event.pointerId !== this.grab?.id) return
@@ -192,7 +198,7 @@ class SkyScreen extends ScenePart {
     const g = this.grab
     this.release()
     if (!g || !this.valid(g)) return
-    this.edit(g.start)
+    this.edit({ skyYaw: g.yaw.cancel(this.settings.skyYaw), skyRise: g.rise.cancel(this.settings.skyRise) })
   }
   private keydown(e: KeyboardEvent) {
     if (e.key === 'Escape' && this.grab) {

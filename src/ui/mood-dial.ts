@@ -2,14 +2,16 @@
  * One very big dial with a name at each stop. It knows nothing about sound:
  * names go in, and `choose` comes out with the number of the stop.
  */
-import { html, LitElement } from 'lit'
+import { html, type PropertyValues } from 'lit'
+import type { Parameter } from '../sim/settings'
+import { ScenePart } from './scene-part'
 import styles from './styles/mood-dial.css'
 import { disc } from './mood-art'
 
 /** Inside this part of the radius a hand turns the knob. Outside it, it points at a name. */
 const knob = 0.67
 
-export class MoodDial extends LitElement {
+export class MoodDial extends ScenePart {
   static override styles = styles
   static override properties = {
     stops: { attribute: false }, value: { type: Number }, live: { type: Number }, label: {}, tip: {}, setting: {},
@@ -23,12 +25,17 @@ export class MoodDial extends LitElement {
   declare label: string
   declare tip: string
   /** The setting it shows, so that a jump from Explorer can find it. */
-  declare setting: string
+  declare setting: Parameter
   private grab: { id: number; from: number | undefined; stop: number; start: number; last: number; turns: boolean } | undefined
 
   private get gap() { return 360 / this.stops.length }
   private rotation = 0
-  protected override willUpdate() {
+  protected override willUpdate(changed: PropertyValues<this>) {
+    const previous = changed.get('setting')
+    if (previous) {
+      this.gestures.retire()
+      this.hands.end(previous)
+    }
     // Keep the disc moving the short way across the last/first stop.
     const delta = this.value * this.gap - this.rotation
     this.rotation += delta - Math.round(delta / 360) * 360
@@ -44,14 +51,19 @@ export class MoodDial extends LitElement {
     // A pointer may move and cancel before Lit has received the first edit.
     if (next === (this.grab?.last ?? this.value)) return
     if (this.grab) this.grab.last = next
+    this.hands.move(this.setting, next)
     this.dispatchEvent(new CustomEvent('choose', { detail: next, bubbles: true, composed: true }))
   }
   private readonly press = (event: PointerEvent) => {
-    if (this.grab || event.button !== 0 || !event.isPrimary) return
+    const { setting } = this
+    if (this.grab || !event.isPrimary || !this.hands.begin(event, setting, this.value)) return
     event.preventDefault()
     const input = event.currentTarget as HTMLInputElement
     input.focus({ preventScroll: true })
-    input.setPointerCapture(event.pointerId)
+    this.gestures.capture(event, () => {
+      this.grab = undefined
+      this.hands.end(setting)
+    })
     const { degrees, reach } = this.angle(event)
     this.grab = { id: event.pointerId, from: reach < .1 ? undefined : degrees, stop: this.value, start: this.value, last: this.value, turns: reach < knob }
     if (!this.grab.turns) this.choose(degrees / this.gap)
@@ -69,30 +81,34 @@ export class MoodDial extends LitElement {
     grab.from = degrees
     this.choose(grab.stop)
   }
-  private readonly letGo = (event: PointerEvent) => {
-    if (this.grab?.id !== event.pointerId) return
-    if (event.type !== 'pointerup') this.choose(this.grab.start)
+  private finish(cancel: boolean) {
+    const grab = this.grab
+    if (!grab) return
+    // Restore an interrupted turn even before the parent echoes the first
+    // choice. Leave a newer edit from another control alone.
+    if (cancel && (this.value === grab.start || this.value === grab.last)) this.choose(grab.start)
     this.grab = undefined
+    this.hands.end(this.setting)
+    if (cancel) this.gestures.retire()
+  }
+  private readonly letGo = (event: PointerEvent) => {
+    if (this.grab?.id === event.pointerId) this.finish(event.type !== 'pointerup')
   }
 
-  private readonly escape = (event: KeyboardEvent) => {
-    if (!this.grab || event.key !== 'Escape') return
+  private readonly key = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') {
+      this.hands.begin(event, this.setting, this.value)
+      return
+    }
+    if (!this.grab) return
     event.preventDefault()
     event.stopPropagation()
-    const { id, start } = this.grab
-    this.choose(start)
-    this.grab = undefined
-    const input = event.currentTarget as HTMLInputElement
-    if (input.hasPointerCapture(id)) input.releasePointerCapture(id)
+    this.finish(true)
   }
 
   // Chrome moves a range to the finger on touchstart, whatever pointerdown said.
   private readonly hold = (event: TouchEvent) => event.preventDefault()
   private readonly reset = (event: MouseEvent) => { if (this.angle(event).reach < knob) this.choose(0) }
-  override disconnectedCallback() {
-    this.grab = undefined
-    super.disconnectedCallback()
-  }
 
   protected override render() {
     const { stops, value, live = value } = this
@@ -111,7 +127,7 @@ export class MoodDial extends LitElement {
         aria-description=${this.tip} data-tip=${this.tip}
         @input=${(e: Event) => this.choose((e.currentTarget as HTMLInputElement).valueAsNumber)}
         @pointerdown=${this.press} @pointermove=${this.turn} @pointerup=${this.letGo} @pointercancel=${this.letGo}
-        @lostpointercapture=${this.letGo} @keydown=${this.escape} @touchstart=${this.hold} @dblclick=${this.reset}>
+        @lostpointercapture=${this.letGo} @keydown=${this.key} @touchstart=${this.hold} @dblclick=${this.reset}>
     </div>`
   }
 }
