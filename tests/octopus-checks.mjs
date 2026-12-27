@@ -130,6 +130,47 @@ export function octopusChecks(m) {
       invalid('flow', [{ ...targets[0], ...change }])
   })
 
+  test('every eligible dial survives attachment, source changes and travel in both directions', () => {
+    const base = plain()
+    const mist = addArm(base, 'mist').octopus
+    const wind = addArm(base, 'wind').octopus
+    let sources = 0, arms = 0
+    for (const [key, [, low, high]] of Object.entries(m.controls)) {
+      if (key !== 'octopusInput' && m.octopusSource(key)) {
+        sources++
+        // Provide only the fields the source change reads. Re-anchor at
+        // both ends as well as the actual position of this dial.
+        for (const value of [low, base[key], high]) {
+          const scene = { mist: base.mist, wind: base.wind, [key]: value, octopus: key === 'mist' ? wind : mist }
+          const wiring = readOctopus(setSource(scene, key).octopus)
+          const [arm] = wiring.targets
+          assert.equal(wiring.source, key)
+          assert.equal(arm.home, scene[arm.key], key)
+          assert.ok(Number.isFinite(arm.at) && arm.at >= 0 && arm.at <= 100, key)
+        }
+      }
+      if (!m.octopusTarget(key, 'octopusInput')) continue
+      arms++
+      const [arm] = readOctopus(addArm(base, key).octopus).targets
+      assert.equal(arm.home, base[key], key)
+      for (const scale of m.macroScales) {
+        const reversed = { ...arm, low: high, high: low, scale }
+        const scene = { [key]: arm.home, octopusInput: 50, octopus: { source: 'octopusInput', targets: [reversed] } }
+        for (const octopusInput of [0, 17, 50, 83, 100]) {
+          const frame = { ...scene, octopusInput }
+          m.playOctopus(scene, frame)
+          const written = m.editOctopus(scene, { ...scene, octopusInput }, { octopusInput })
+          const v = frame[key]
+          assert.ok(Number.isFinite(v) && v >= low && v <= high, key + ' ' + scale)
+          assert.equal(written[key], v, key + ' ' + scale)
+          if (octopusInput === 50) assert.equal(v, arm.home, key)
+        }
+      }
+    }
+    assert.ok(sources > 0 && arms > 0)
+    console.log('Octopus coverage', sources, 'scene inputs and', arms, 'destinations')
+  })
+
   test('Octopus leaves listener volume alone in editors, files, deck patches and tour stops', () => {
     const s = plain()
     const master = { ...dial, key: 'audioLevel' }
