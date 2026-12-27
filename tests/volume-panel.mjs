@@ -141,8 +141,44 @@ export async function checkVolumePlayback(fixture, page, mode) {
     assert.equal(end.moving, false)
     assert.equal(end.volume, 10)
     assert.ok(end.rings > .001 && end.step > previous, JSON.stringify(end))
+    await checkRepeatedHolds(page, fixture, listen, mode === 'A/B')
   } finally {
     await fixture.evaluate(el => el.lab.audio.close())
+  }
+}
+
+/** The panel stays open between presses. Touch moves can arrive together
+ * in one event, so the first movement of the next hold must count. */
+async function checkRepeatedHolds(page, fixture, listen, mobile) {
+  await page.keyboard.press('Escape')
+  if (mobile) {
+    await page.setViewportSize({ width: 390, height: 780 })
+    await fixture.evaluate(el => { el.explorerOpen = false; el.help(); return el.updateComplete })
+  }
+  const selector = mobile ? '.mobile-options .volume' : '.utilities .volume'
+  const button = page.locator(selector)
+  const dialog = page.getByRole('dialog', { name: 'Volume', exact: true })
+  await button.scrollIntoViewIfNeeded()
+  const box = await button.boundingBox()
+  const x = box.x + box.width / 2, y = box.y + box.height / 2
+  const client = await page.context().newCDPSession(page)
+  const touch = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const hold = async moves => {
+    await touch('touchStart', { x, y })
+    await page.locator(`${selector}[data-holding]`).waitFor({ state: 'detached' })
+    await dialog.waitFor()
+    for (const dy of moves) await touch('touchMove', { x, y: y + dy })
+    await touch('touchEnd')
+    assert.ok(await dialog.isVisible())
+    return listen()
+  }
+  try {
+    const quiet = await hold([6, 18, 36])
+    assert.ok(quiet.volume === 0 && quiet.master < .001 && quiet.rings > .001, JSON.stringify(quiet))
+    const back = await hold([-19])
+    assert.ok(back.volume > 0 && back.master > .001 && back.rings > .001 && back.step > quiet.step, JSON.stringify(back))
+  } finally {
+    await client.detach()
   }
 }
 

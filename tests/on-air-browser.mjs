@@ -64,7 +64,7 @@ const fixture = await build({
         const panel = Object.assign(document.createElement('volume-panel'), { broadcast, value: 55 })
         panel.addEventListener('tune', e => { panel.value = design.audioLevel = e.detail.audioLevel })
         const tools = document.createElement('div')
-        const open = () => panel.open(tools.querySelector('button'))
+        const open = pointer => panel.open(tools.querySelector('button'), pointer)
         render(html\`<button \${holdAction(open)} @click=\${() => broadcast.toggleSpeakers()}>Speaker</button>\`, tools)
         document.body.prepend(tools, panel)
         await panel.updateComplete
