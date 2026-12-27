@@ -4,9 +4,14 @@ fn internalInterface(cosine:f32,ior:f32)->vec2f{
   let ci=clamp(cosine,0.,1.);
   let ratio=max(1.,ior);
   if(ratio==1.){return vec2f(0.,ci);}
+  // Snell gives sin(exit) = ratio × sin(incidence). Subtract its square from 1 to
+  // get cos²(exit). A negative value leaves no direction in air.
   let transmitted=1.-ratio*ratio*(1.-ci*ci);
   if(transmitted<=0.){return vec2f(1.,0.);}
   let ct=sqrt(transmitted);
+  // The two polarizations reflect different amplitudes. Square each before
+  // averaging power. With Water (1.333) the reflected share is 2.04% head-on,
+  // 91.4% at 48.60° and 100% at 48.61°.
   let rs=(ratio*ci-ct)/(ratio*ci+ct);
   let rp=(ci-ratio*ct)/(ci+ratio*ct);
   return vec2f(.5*(rs*rs+rp*rp),ct);
@@ -20,6 +25,9 @@ fn interfaceScene(origin:vec3f,direction:vec3f,above:bool,fallback:vec3f)->vec3f
   var travel=.055;
   // Stop at comparable world distances on both budgets. Six coarse
   // steps stopped at 6.5 m, losing the crest and tall arches on Low.
+  // After n increments, tₙ = aⁿ t₀ + b(aⁿ−1)/(a−1) for t ← a t + b. The last
+  // samples land at 15.44 and 16.51 m. Four bisections narrow those last intervals
+  // to 56 and 44 cm respectively.
   let steps=select(7,10,g.post.w>0.);
   for(var j=0;j<steps;j++){
     let q=origin+direction*travel;
@@ -67,6 +75,8 @@ fn belowSurface(v:Pool,n:vec3f,view:vec3f,pixel:f32)->ZonePixel{
   let bounced=interfaceScene(p,reflected,false,bed);
   var color=bounced;
   if(optical.x<1.){
+    // Scaling the whole ray gets the tangential component right. Remove the scaled
+    // normal component and put back the transmitted cosine to restore unit length.
     let exit=incident*g.fluid.w+normal*(optical.y-g.fluid.w*cosine);
     let outside=interfaceScene(p,exit,true,sky(exit));
     color=mix(outside,bounced,optical.x);
