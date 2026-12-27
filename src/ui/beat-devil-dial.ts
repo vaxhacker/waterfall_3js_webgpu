@@ -17,7 +17,7 @@ const marks = [
 ]
 
 // The inherited dial keeps pointer capture, cancellation, touch and the
-// accessible range input. Only the pointer rotates, keeping the crest upright.
+// accessible range input. Only the pointer rotates.
 class BeatDevilDial extends MoodDial {
   static override styles = [...super.styles, ...styles]
   protected override face(live: number) {
@@ -53,23 +53,10 @@ class BeatDevilDial extends MoodDial {
         stroke=${i % 8 ? '#846143' : '#f4cc8b'} transform="rotate(${i * 5})"/>`)}
       <circle r="81" fill="url(#coal)" stroke="#95603d"/>
       <circle r="77" fill="none" stroke="#462a20"/>
-      <g fill="none" stroke="#7d3826" stroke-width=".9">
-        <path d="M0-73 63 36H-63Z M0 73 63-36H-63Z"/>
-        <circle r="52"/>
+      <g fill="none" stroke="url(#brass)" stroke-width="2.4" stroke-linejoin="round">
+        <path d="M0-68 59 34H-59Z M0 68 59-34H-59Z"/>
+        <circle r="51" stroke-width="1.6"/>
       </g>
-      <g fill="url(#brass)" stroke="#120d0e" stroke-width="2" stroke-linejoin="round">
-        ${[1, -1].map(side => svg`<g transform="scale(${side} 1)">
-          <path d="M11-26C43-26 51-46 47-62Q71-37 40-7L29-10Z"/>
-          <path d="M25 1L62-14Q56 9 34 19Z"/>
-        </g>`)}
-        <path d="M0-32L16-27 30-31 39-11 31 8 33 22 16 33 10 50 0 61-10 50-16 33-33 22-31 8-39-11-30-31-16-27Z"/>
-      </g>
-      <g fill="#200f0d">
-        <path d="M0-21L14-8 0-13-14-8ZM-34-10L-3 5-8 16-24 11ZM34-10L3 5 8 16 24 11Z"/>
-        <path d="M0 3L7 23 0 20-7 23ZM-18 22Q0 33 18 22L6 39 0 51-6 39Z"/>
-        <path d="M-30 15L-16 18-12 25ZM30 15L16 18 12 25Z"/>
-      </g>
-      <path class="eyes" d="M-25 0L-8 7Q-18 13-25 0M25 0L8 7Q18 13 25 0"/>
       <g transform="rotate(${360 * this.value / marks.length})">
         <path d="M0 118L-9 89 0 73 9 89Z" fill="#ff592c" stroke="#ffdc98" stroke-width="2"/>
         <path d="M0 112V85" stroke="#fff4c9" stroke-width="2"/>
