@@ -1,7 +1,12 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { Color, SRGBColorSpace } from 'three'
 import { parseHex } from '../sim/color'
+import type { Parameter, Settings } from '../sim/settings'
 import { emit } from './events'
+import { colorHold } from './color-panel'
+import { HeldSettings } from './held-value'
+import { SceneGesture } from './scene-gesture'
 import { foundation } from './foundation'
 import {
   fromHsl, hueGuide, hueSlice, paintSlice, toHsl, toOKLCH, type OKLCH,
@@ -20,8 +25,11 @@ const coordinates = {
 /** A single editable color. Only the display uses OKLCH. The same three
  * scene controls receive all edits, so existing routes stay attached. */
 export class ColorPlane extends LitElement {
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, styles, colorHold]
   static override properties = {
+    scene: { attribute: false },
+    channels: { attribute: false },
+    base: { attribute: false },
     subject: {},
     hue: { type: Number },
     saturation: { type: Number },
@@ -30,6 +38,9 @@ export class ColorPlane extends LitElement {
     folded: { type: Boolean, reflect: true },
     notice: { state: true },
   }
+  declare scene?: object | undefined
+  declare channels?: readonly [Parameter, Parameter, Parameter]
+  declare base?: Settings
   declare subject: string
   declare hue: number
   declare saturation: number
@@ -44,11 +55,41 @@ export class ColorPlane extends LitElement {
   private draft: string | undefined
   private frame?: ImageData
   private drawn = -1
+  private readonly gestures = new SceneGesture(this)
+  private readonly hands = new HeldSettings(this, this.gestures)
+  private binding = {}
+
+  private get saved() {
+    if (!this.base || !this.channels) return this
+    const [h, s, l] = this.channels
+    return { hue: this.base[h], saturation: this.base[s], lightness: this.base[l] }
+  }
+  // Keep the cursor live. Relative input, hue rotation and locked coordinates
+  // use the written color, including its last chosen hue on a neutral.
+  private writtenPoint() {
+    const color = this.saved
+    if (color.hue === this.hue && color.saturation === this.saturation && color.lightness === this.lightness)
+      return { point: this.point, ratio: this.ratio }
+    const fallback = toOKLCH(fromHsl({ hue: color.hue, saturation: 100, lightness: 50 })).h
+    const point = toOKLCH(fromHsl(color), fallback)
+    const max = hueSlice(point.h).extent(point.l)
+    return { point, ratio: max ? limit(point.c / max) : color.saturation / 100 }
+  }
+
+  // The three HSL channels are one color in perceptual coordinates.
+  private begin(event: PointerEvent | KeyboardEvent) {
+    if (!this.channels || !this.base) return true
+    const base = this.base
+    return this.channels.every(key => event instanceof KeyboardEvent
+      ? this.hands.key(event, key, base[key]) : this.hands.press(event, key, base[key]))
+  }
 
   protected override willUpdate(changes: PropertyValues<this>) {
     const rgb = fromHsl(this)
     this.active = '#' + rgb.getHexString(SRGBColorSpace)
-    if (changes.has('subject')) {
+    if (changes.has('subject') || changes.has('scene')) {
+      this.gestures.retire()
+      this.binding = {}
       this.draft = this.notice = undefined
       this.ratio = 0
       this.point.h = toOKLCH(fromHsl({hue: this.hue, saturation: 100, lightness: 50})).h
@@ -80,7 +121,13 @@ export class ColorPlane extends LitElement {
     }
     // Store the existing scene hue on achromatic colors. Rounding the
     // displayed RGB to 8 bits here would cause drift during a long drag.
-    if (next.saturation < 0.00001) next.hue = this.hue
+    if (next.saturation < 0.00001) next.hue = this.saved.hue
+    if (this.channels) {
+      const [h, s, l] = this.channels
+      this.hands.move(h, next.hue)
+      this.hands.move(s, next.saturation)
+      this.hands.move(l, next.lightness)
+    }
     emit(this, 'edit-color', next)
   }
   private move(l: number, fraction: number, h = this.point.h) {
@@ -95,15 +142,17 @@ export class ColorPlane extends LitElement {
   private paint(event: PointerEvent) {
     const field = event.currentTarget as HTMLElement
     if (event.type === 'pointerdown') {
-      if (event.button !== 0 || !event.isPrimary) return
+      if (event.button !== 0 || event.ctrlKey || !this.begin(event)) return event.preventDefault()
       field.setPointerCapture(event.pointerId)
       field.focus({ preventScroll: true })
     }
     if (!field.hasPointerCapture(event.pointerId)) return
     const rect = field.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
     const x = (event.clientX - rect.left) / rect.width
     const y = (rect.bottom - event.clientY) / rect.height
-    this.move(event.altKey ? this.point.l : y, event.shiftKey ? this.ratio : x)
+    const { point, ratio } = this.writtenPoint()
+    this.move(event.altKey ? point.l : y, event.shiftKey ? ratio : x, point.h)
   }
   private nudge(e: KeyboardEvent) {
     const delta = e.shiftKey ? 0.001 : 0.01
@@ -112,7 +161,9 @@ export class ColorPlane extends LitElement {
     if (!vertical && !horizontal && e.key !== 'Home' && e.key !== 'End') return
     e.preventDefault()
     e.stopPropagation()
-    this.move(this.point.l + vertical * delta, e.key === 'Home' ? 0 : e.key === 'End' ? 1 : this.ratio + horizontal * delta)
+    if (!this.begin(e)) return
+    const { point, ratio } = this.writtenPoint()
+    this.move(point.l + vertical * delta, e.key === 'Home' ? 0 : e.key === 'End' ? 1 : ratio + horizontal * delta, point.h)
   }
 
   private coordinate(key: keyof OKLCH) {
@@ -124,9 +175,10 @@ export class ColorPlane extends LitElement {
       @keydown=${(e: KeyboardEvent) => this.key(e, value)}
       @change=${(e: Event) => {
         const input = e.currentTarget as HTMLInputElement
+        if (!input.isConnected) return
         const n = input.valueAsNumber
         if (Number.isFinite(n) && n >= 0 && n <= max) {
-          const point = { ...this.point, [key]: key === 'l' ? n / 100 : n }
+          const point = { ...this.writtenPoint().point, [key]: key === 'l' ? n / 100 : n }
           const slice = hueSlice(point.h)
           const cap = slice.extent(point.l)
           this.notice = point.c > cap + 0.00001 ? 'Chroma limited to ' + cap.toFixed(4) : undefined
@@ -149,6 +201,7 @@ export class ColorPlane extends LitElement {
   }
   private hex(e: Event) {
     const input = e.currentTarget as HTMLInputElement
+    if (!input.isConnected) return
     this.notice = undefined
     this.draft = input.value
     const hex = parseHex(input.value)
@@ -163,10 +216,11 @@ export class ColorPlane extends LitElement {
   }
   private swatch() {
     const hint = this.hueOnly ? 'Only hue is used.' : 'The color updates immediately.'
-    return html`<div class="swatch">
+    return keyed(this.binding, html`<div class="swatch">
       <input type="color" aria-label=${this.subject + ' color picker'} .value=${this.active}
         aria-description=${'Choose a color in the system picker. ' + hint}
         @input=${(e: Event) => {
+          if (!(e.currentTarget as HTMLInputElement).isConnected) return
           this.notice = this.draft = undefined
           this.select(new Color((e.currentTarget as HTMLInputElement).value))
         }} />
@@ -174,7 +228,7 @@ export class ColorPlane extends LitElement {
         aria-label=${this.subject + ' HEX'} .value=${this.draft ?? this.active}
         aria-description=${'Type six HEX digits or press Enter for three. Escape cancels incomplete input. ' + hint}
         @input=${this.hex} @change=${this.hex} @keydown=${(e: KeyboardEvent) => this.key(e, this.active)} />
-    </div>`
+    </div>`)
   }
   protected override render() {
     if (this.hueOnly || this.folded) return html`${this.swatch()}${this.notice ? html`<small role="status">${this.notice}</small>` : nothing}`
@@ -194,11 +248,19 @@ export class ColorPlane extends LitElement {
           style=${'--spectrum:linear-gradient(90deg,' + hueGuide + ')'}
           aria-label=${this.subject + ' hue strip'} aria-valuetext=${h.toFixed(1) + '°'}
           aria-description="Rotate the hue while keeping the current lightness and relative chroma."
-          @input=${(e: Event) => this.move(l, this.ratio, (e.currentTarget as HTMLInputElement).valueAsNumber)}/>
+          @pointerdown=${(e: PointerEvent) => { if (!this.begin(e)) e.preventDefault() }}
+          @keydown=${(e: KeyboardEvent) => {
+            if (/^(Arrow|Home|End|Page)/.test(e.key) && this.begin(e))
+              (e.currentTarget as HTMLInputElement).valueAsNumber = this.writtenPoint().point.h
+          }}
+          @input=${(e: Event) => {
+            const { point, ratio } = this.writtenPoint()
+            this.move(point.l, ratio, (e.currentTarget as HTMLInputElement).valueAsNumber)
+          }}/>
       </div>
       <div class="values">
         ${this.swatch()}
-        <div class="numbers">${this.coordinate('l')}${this.coordinate('c')}${this.coordinate('h')}</div>
+        ${keyed(this.binding, html`<div class="numbers">${this.coordinate('l')}${this.coordinate('c')}${this.coordinate('h')}</div>`)}
         <small role="status" data-tip="The field runs from gray to the most vivid sRGB color at this lightness and hue.">
           ${this.notice ?? ('OKLCH · sRGB · C ≤ ' + cap.toFixed(4))}
         </small>

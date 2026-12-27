@@ -13,6 +13,7 @@ export class ColorHistory {
   private before: Patch = {}
   private after: Patch = {}
   private continuing = false
+  private gesture: object | undefined
   private available = false
   get canUndo() {
     return this.available
@@ -20,6 +21,7 @@ export class ColorHistory {
   clear() {
     this.before = {}
     this.after = {}
+    this.gesture = undefined
     this.continuing = this.available = false
   }
   separate() {
@@ -28,11 +30,15 @@ export class ColorHistory {
   reconcile(values: Values) {
     if (this.available && keys(this.after).some((k) => this.after[k] !== values[k])) this.clear()
   }
-  remember(values: Values, patch: Patch) {
+  remember(values: Values, patch: Patch, gesture?: object) {
     const changed = keys(patch).filter((k) =>
       (k === 'dyeMask' || isGradeKey(k) || Object.hasOwn(colorDefaults, k)) && values[k] !== patch[k])
     if (!changed.length) return
-    if (!this.continuing || !changed.some((k) => k in this.after)) this.clear()
+    // A horizontal movement followed by a vertical one can touch disjoint
+    // fields. Keep both in one Undo without writing back the idle axis.
+    const same = gesture ? this.gesture === gesture : !this.gesture && changed.some((k) => k in this.after)
+    if (!this.continuing || !same) this.clear()
+    this.gesture = gesture
     for (const k of changed) {
       if (!(k in this.before)) Object.assign(this.before, { [k]: values[k] })
       Object.assign(this.after, { [k]: patch[k] })

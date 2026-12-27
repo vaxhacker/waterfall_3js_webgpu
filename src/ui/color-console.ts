@@ -28,10 +28,12 @@ import {
 } from '../sim/zones'
 import type { Settings } from '../sim/settings'
 import { advice } from './advice'
-import { axes, type Axis } from './color-plot'
+import { axes, ColorPlot, type Axis } from './color-plot'
+import { ColorPanel } from './color-panel'
+import { retireWhenHidden, SceneGesture } from './scene-gesture'
 import { colorRoutes } from './color-routes'
 import './color-zones'
-import { emit, SettingsPanel, type Field } from './fields'
+import { emit, type Field } from './fields'
 import { icon } from './icons'
 import './palette-editor'
 import { paintMark } from './paint-mark'
@@ -117,10 +119,9 @@ export function colorLocation(key: string) {
 
 /** A single nonmodal editor owns the selected band, stop and material.
  * Every lasting edit goes through the same settings path as Explorer. */
-export class ColorConsole extends SettingsPanel {
+export class ColorConsole extends ColorPanel {
   static override styles = [...super.styles, shared, styles]
   static override properties = {
-    base: { attribute: false },
     sample: {},
     ramp: {attribute:false},
     reader: { attribute: false },
@@ -139,7 +140,6 @@ export class ColorConsole extends SettingsPanel {
     comparing: { type: Boolean, reflect: true },
     notice: { state: true },
   }
-  declare base?: Settings
   declare ramp?: readonly string[]
   declare sample?: string
   declare reader?: ScopeReader
@@ -158,7 +158,9 @@ export class ColorConsole extends SettingsPanel {
   declare private comparing: boolean
   declare private notice?: string
   private readonly feed = new ScopeFeed()
-  private comparePointer = -1
+  private readonly previews = new SceneGesture(this)
+  private previewPointer = -1
+  private previewPress?: { key: string; watch: AbortController }
   private previewKey = ''
   private noticeTimer = 0
   private previewTimer = 0
@@ -187,7 +189,8 @@ export class ColorConsole extends SettingsPanel {
       if (limits.length) Object.assign(patch, resetGrade(limits))
       if (base.dyeMask) patch.dyeMask = 0
     }
-    this.history.remember(base, patch)
+    const source = e.composedPath()[0]
+    this.history.remember(base, patch, source instanceof ColorPlot ? source.pointerEdit : undefined)
     this.clearPreview()
     this.notice = ''
     this.requestUpdate()
@@ -234,7 +237,9 @@ export class ColorConsole extends SettingsPanel {
   private readonly clearPreview = () => {
     clearTimeout(this.previewTimer)
     this.watching = this.comparing = false
-    this.comparePointer = -1
+    this.previewPointer = -1
+    this.previewPress?.watch.abort()
+    delete this.previewPress
     if (this.previewKey) this.inspectGrade?.()
     this.previewKey = ''
   }
@@ -258,7 +263,8 @@ export class ColorConsole extends SettingsPanel {
     )
   }
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('sceneKey')) {
+    if (changes.has('editVisit') || (!this.editVisit && changes.has('sceneKey'))) {
+      this.feed.publish()
       this.clearPreview()
       this.history.clear()
       this.notice = ''
@@ -358,12 +364,15 @@ export class ColorConsole extends SettingsPanel {
   }
   private async sendSwatch(hex: string, target: Exclude<ColorPick, 'zone'>) {
     this.show(target === 'band' ? 'Color EQ' : target === 'stop' ? 'Palette' : 'Tints')
-    if (target === 'tint') {
+    const visit = this.editVisit, destination = this.destination
+    if (target !== 'band') {
       await this.updateComplete
+      if (!this.isConnected || this.editVisit !== visit || this.destination !== destination) return
+    }
+    if (target === 'tint') {
       this.renderRoot.querySelector<ColorStudio>('color-studio')?.setColor(hex)
       this.message(this.tint + ' · ' + hex.toUpperCase())
     } else if (target === 'stop') {
-      await this.updateComplete
       this.renderRoot.querySelector<PaletteEditor>('palette-editor')?.setColor(hex)
       this.message('Stop ' + this.stop + ' · ' + hex.toUpperCase())
     } else {
@@ -379,7 +388,8 @@ export class ColorConsole extends SettingsPanel {
   }
 
   private sources() {
-    return html`<color-studio .settings=${this.settings} .pins=${this.pins} .target=${this.tint}
+    return html`<color-studio .settings=${this.settings} .base=${this.base} .editVisit=${this.editVisit}
+      .pins=${this.pins} .target=${this.tint}
       @select-tint=${(e: CustomEvent<ColorTarget>) => (this.tint = e.detail)}>${this.pick('tint')}</color-studio>`
   }
   private flag(key: Flag, label: string) {
@@ -393,46 +403,41 @@ export class ColorConsole extends SettingsPanel {
 
   private locate() {
     const help = 'Hold to highlight ' + zoneLabels[this.zone] + ' in amber. Release to return to your colors.'
-    const start = () => {
-      clearTimeout(this.previewTimer)
-      this.watching = true
-    }
     return html`<button slot="preview" type="button" class="preview" aria-pressed=${this.watching}
       aria-description=${help} data-tip=${help}
-      @keydown=${(e: KeyboardEvent) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return
-        e.preventDefault()
-        e.stopPropagation()
-        start()
-      }}
-      @keyup=${(e: KeyboardEvent) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return
-        e.preventDefault()
-        this.clearPreview()
-      }}
-      @pointerdown=${(e: PointerEvent) => {
-        if (e.button !== 0 || !e.isPrimary) return
-        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-        start()
-      }}
-      @lostpointercapture=${this.clearPreview}
+      @keydown=${this.beginPreview} @keyup=${this.endPreview}
+      @pointerdown=${this.beginPreview} @lostpointercapture=${this.endPreview}
       @blur=${this.clearPreview}
       @click=${(e: MouseEvent) => { if (!e.detail) this.flashSelection() }}>
       ${icon('eye', 15)} Locate
     </button>`
   }
 
-  private beginCompare(e: PointerEvent) {
-    if (e.button !== 0 || !e.isPrimary) return
-    this.comparePointer = e.pointerId
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-    this.comparing = true
+  private beginPreview(e: PointerEvent | KeyboardEvent) {
+    if (e instanceof KeyboardEvent) {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.repeat || this.previewPress || this.previewPointer !== -1) return
+      const watch = new AbortController()
+      this.previewPress = { key: e.key, watch }
+      retireWhenHidden(e.currentTarget, watch.signal, this.clearPreview)
+    } else {
+      if (e.button || e.ctrlKey || this.previewPress || this.previewPointer !== -1) return
+      this.previewPointer = e.pointerId
+      this.previews.capture(e, this.clearPreview)
+    }
+    clearTimeout(this.previewTimer)
+    if (this.page === 'Materials') this.watching = true
+    else this.comparing = true
   }
-  private keyCompare(e: KeyboardEvent) {
-    if (e.key !== 'Enter' && e.key !== ' ') return
-    e.preventDefault()
-    e.stopPropagation()
-    this.comparing = e.type === 'keydown'
+  private endPreview(e: PointerEvent | KeyboardEvent) {
+    if (e instanceof KeyboardEvent) {
+      if (e.key !== this.previewPress?.key) return
+      e.preventDefault()
+      e.stopPropagation()
+    } else if (e.pointerId !== this.previewPointer) return
+    this.clearPreview()
   }
   get destination() {
     if (this.page === 'Materials') return zoneLabels[this.zone]
@@ -487,7 +492,7 @@ export class ColorConsole extends SettingsPanel {
       @click=${this.restore}>Undo</button>`
     if (this.local) return html`<div class="actions">
       ${this.page === 'Materials' && this.reader ? html`<color-measurements picture .feed=${this.feed}
-        .reader=${this.concealed || this.preview ? undefined : this.reader} .sceneKey=${this.sceneKey}></color-measurements>` : nothing}
+        .reader=${this.concealed || this.preview ? undefined : this.reader} .sceneKey=${this.editVisit ?? this.sceneKey}></color-measurements>` : nothing}
       <small role="status">${this.status}</small>
       ${undo}
     </div>`
@@ -497,12 +502,10 @@ export class ColorConsole extends SettingsPanel {
         aria-label="Hold to compare grade"
         data-tip="Hold for the scene without EQ, Palette or Tone."
         aria-description="Hold with a pointer or space to compare without the shared grade. Materials and Tints stay on."
-        @pointerdown=${this.beginCompare}
-        @lostpointercapture=${(e: PointerEvent) => {
-          if (e.pointerId === this.comparePointer) this.comparing = false
-        }}
-        @keydown=${this.keyCompare} @keyup=${this.keyCompare}
-        @blur=${() => (this.comparing = false)}>Hold to compare</button>
+        @pointerdown=${this.beginPreview}
+        @lostpointercapture=${this.endPreview}
+        @keydown=${this.beginPreview} @keyup=${this.endPreview}
+        @blur=${this.clearPreview}>Hold to compare</button>
       ${undo}
       <small role="status">${this.status}</small>
     </div>`
@@ -561,10 +564,10 @@ export class ColorConsole extends SettingsPanel {
             ${axes.map((axis) => html`<option .selected=${axis === this.axis} value=${axis}>${channels[axis]}</option>`)}
           </select>
         </label>
-        <preset-picker instant subject="Color EQ" .recipes=${bandLooks} .settings=${this.base ?? s}></preset-picker>
+        <preset-picker instant .scene=${this.editVisit} subject="Color EQ" .recipes=${bandLooks} .settings=${this.base ?? s}></preset-picker>
         ${this.slider('eqMix')}
       </div>
-      <color-plot .settings=${s} .selected=${this.neutral ? 0 : id}
+      <color-plot .settings=${s} .base=${this.base} .scene=${this.editVisit} .selected=${this.neutral ? 0 : id}
           .sampleHue=${this.sample ? probeHue(this.sample, s.neutralCut) : undefined}
           .feed=${this.feed} .axis=${this.axis}
           @select-band=${(e: CustomEvent<Band>) => this.selectBand(e.detail)}>
@@ -573,14 +576,11 @@ export class ColorConsole extends SettingsPanel {
           ${this.selectBandControl()}
           ${!this.neutral ? html`${this.flag(`eq${id}Solo`, 'Solo')}${this.flag(`eq${id}Bypass`, 'Bypass')}` : nothing}
           <label class="source-hue">${this.neutral ? 'Tint hue' : 'Source'}
-            <color-plane hue-only .subject=${this.neutral ? 'Neutral hue' : 'Band ' + id + ' source'}
+            <color-plane hue-only .scene=${this.editVisit} .subject=${this.neutral ? 'Neutral hue' : 'Band ' + id + ' source'}
               .hue=${this.neutral ? s.neutralHue : s[`eq${id}Center`]} .saturation=${100} .lightness=${50}
               @edit-color=${(e: CustomEvent<ColorPoint>) => {
                 const { hue } = e.detail
-                this.tune(this.neutral ? {
-                  neutralHue: hue,
-                  ...(!s.neutralTint && !s.routes.neutralTint ? { neutralTint: 25 } : {}),
-                } : { [`eq${id}Center`]: hue })
+                this.tune(this.neutral ? { neutralHue: hue } : { [`eq${id}Center`]: hue })
               }}>
             </color-plane>
           </label>
@@ -597,17 +597,17 @@ export class ColorConsole extends SettingsPanel {
   private view() {
     const s = this.settings
     if (this.page === 'Tints') return this.sources()
-    if (this.page === 'Tone') return html`<print-curve .base=${this.base} .settings=${s} .pins=${this.pins}></print-curve>`
+    if (this.page === 'Tone') return html`<print-curve .editVisit=${this.editVisit} .base=${this.base} .settings=${s} .pins=${this.pins}></print-curve>`
     if (this.page === 'Color EQ') return this.equalizer()
     if (this.page === 'Palette')
       return html`<palette-editor
-        .settings=${s} .pins=${this.pins} .base=${this.base} .stop=${this.stop}
+        .settings=${s} .pins=${this.pins} .base=${this.base} .editVisit=${this.editVisit} .stop=${this.stop}
         .inkReader=${this.concealed || this.preview ? undefined : this.inkReader}
         .feed=${this.feed}
         @select-stop=${(e: CustomEvent<Stop>) => (this.stop = e.detail)}>
         ${this.pick('stop')}
       </palette-editor>`
-    return html`<color-zones .settings=${s} .pins=${this.pins} .zone=${this.zone}
+    return html`<color-zones .settings=${s} .pins=${this.pins} .zone=${this.zone} .editVisit=${this.editVisit}
         .base=${this.base}
         @select-zone=${(e: CustomEvent<Zone>) => (this.zone = e.detail)}>
         ${this.locate()}
@@ -621,7 +621,7 @@ export class ColorConsole extends SettingsPanel {
       ${this.view()}
     </studio-tabs>
     ${this.local ? nothing : html`<color-measurements .reader=${this.concealed || this.preview ? undefined : this.reader}
-      .feed=${this.feed} .sceneKey=${this.sceneKey}></color-measurements>`}
+      .feed=${this.feed} .sceneKey=${this.editVisit ?? this.sceneKey}></color-measurements>`}
     <footer>
       <div class="global" data-page=${this.page}>
         ${this.actions()}
