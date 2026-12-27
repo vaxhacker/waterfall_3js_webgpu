@@ -851,7 +851,9 @@ async function testMixer(page, context) {
     try {
       await run()
     } catch (error) {
-      await screenshot('failure-' + name.split(' ')[0])
+      // A busy page can also time out while capturing the failure.
+      // Keep the original interaction or audio assertion in the report.
+      await screenshot('failure-' + name.split(' ')[0]).catch(failure => context.diagnostic(String(failure)))
       throw error
     } finally {
       await page.evaluate(() => sessionStorage.removeItem('console'))
