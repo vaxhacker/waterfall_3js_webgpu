@@ -23,6 +23,9 @@ export const infinity = defineDials({
 export function loopPosition(tick: number, swing: number, value: number, start = 0) {
   const rate = loopRate(value)
   const pair = Math.floor(tick / 2) * 2
+  // At 25% swing the two intervals last 1.25 and .75 straight ticks. Dividing each
+  // elapsed fraction by its own length maps both to one step. Half speed only uses
+  // the pair boundaries and stays linear through the middle.
   const split = 1 + swing / 100
   const offset = tick - pair
   const step = rate === .5 ? tick

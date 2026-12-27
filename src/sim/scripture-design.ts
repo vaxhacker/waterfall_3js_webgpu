@@ -115,6 +115,9 @@ export type ScriptureEchoes = Pick<ScriptureDesign, 'audioScriptureWet' | 'audio
 export function timedEchoes(s: ScriptureDesign & { audioTempo: number }): ScriptureEchoes {
   if (!inTime(s)) return s
   const length = (note: number, ms: number) => {
+    // One sixteenth lasts 15,000/BPM ms. Halving the delay preserves its relation
+    // to the beat. A half note folds from 1818 to 909 ms at 66 BPM, then fits at
+    // 1791 ms at 67 BPM. The faster tempo gives a longer echo.
     let time = (scriptureNotes[Math.round(note)]?.[1] ?? 0) * 15000 / s.audioTempo
     while (time > longest) time /= 2
     return time || ms
