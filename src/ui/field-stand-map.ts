@@ -80,7 +80,8 @@ export class FieldStandMap extends ScenePart {
     const box = this.getBoundingClientRect()
     if (!box.width || !box.height) return
     this.releaseKeys()
-    const picked = this.picked = { n }
+    this.picked = { n }
+    const picked = this.picked
     emit(this, 'choose-mic', n)
     const original = this.written, listening = this.listening
     const start = placement(original, n)

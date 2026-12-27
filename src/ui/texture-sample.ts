@@ -159,7 +159,8 @@ class TextureSample extends ScenePart {
     target.focus({ preventScroll: true })
     const axis = (value: number, origin: number, pixels: number): Travel =>
       ({ axis: new GestureAxis(value), origin, last: origin, pixels, moved: false })
-    const grab = this.grab = { id: e.pointerId, target, x: axis(this.scale, e.clientX, width), y: axis(this.relief, -e.clientY, height) }
+    this.grab = { id: e.pointerId, target, x: axis(this.scale, e.clientX, width), y: axis(this.relief, -e.clientY, height) }
+    const grab = this.grab
     this.gestures.capture(e, () => { if (this.grab === grab) this.finish(false) })
   }
 

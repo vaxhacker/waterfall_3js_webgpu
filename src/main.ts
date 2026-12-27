@@ -3656,9 +3656,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     let firstFrame: Settings | undefined, secondFrame: Settings | undefined
     const sample = (slot: SceneSlot) => controlScene.sample(this.mixerSample(slot), slot.settings)
     const mixerFrame = (slot: SceneSlot) => {
-      if (slot !== mix?.active) return secondFrame ??= sample(slot)
+      if (slot !== mix?.active) {
+        secondFrame ??= sample(slot)
+        return secondFrame
+      }
       if (away) return seen.frame()
-      return firstFrame ??= sample(slot)
+      firstFrame ??= sample(slot)
+      return firstFrame
     }
     const inputs = this.appInputs
     const shell = this

@@ -67,7 +67,8 @@ class FieldScreen extends ScenePart {
       if (value === undefined) continue
       const now = this.region[key]
       if (this.drag) {
-        const axis = this.drag.axes[key] ??= new GestureAxis(this.drag.saved[key])
+        this.drag.axes[key] ??= new GestureAxis(this.drag.saved[key])
+        const axis = this.drag.axes[key]
         value = axis.move(value, now)
       }
       if (value === now) continue
@@ -138,7 +139,8 @@ class FieldScreen extends ScenePart {
       e.preventDefault()
       const handle = key === 'cut' ? 'start' : key
       target.querySelector<HTMLElement>(`.${handle}`)?.focus({ preventScroll: true })
-      const drag = this.drag = { id: e.pointerId, key, saved: this.region, box, shift, axes: {} }
+      this.drag = { id: e.pointerId, key, saved: this.region, box, shift, axes: {} }
+      const drag = this.drag
       this.gestures.capture(e, () => { if (this.drag === drag) this.finish() })
     }
     if (e.pointerId !== this.drag?.id) return

@@ -104,7 +104,8 @@ export class ArcSlider extends ScenePart {
     const focus = this.renderRoot.querySelector('input') ?? this
     focus.focus({ preventScroll: true })
     if (this.param && !this.hands.begin(event, this.param, this.value)) return
-    const drag = this.drag = { id: event.pointerId, target: event.currentTarget as Element, axis: new GestureAxis(this.value) }
+    this.drag = { id: event.pointerId, target: event.currentTarget as Element, axis: new GestureAxis(this.value) }
+    const drag = this.drag
     this.gestures.capture(event, () => { if (this.drag === drag) this.release() })
     this.move(event)
   }
