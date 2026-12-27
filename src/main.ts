@@ -11,7 +11,6 @@ import { waitPointer } from './ui/wait-pointer'
 import { ClickMapping } from './ui/click-mapping'
 import { focusWindow } from './ui/events'
 import { analyticsCatalog, popularity, report } from './analytics'
-import { studiosReady } from './ui/studio-loader'
 import { revealInstrument } from './ui/instrument-jump'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { carryArrivals, followParkedLevels, levelsTaken } from './sim/arrival'
@@ -1734,11 +1733,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const empty = !Object.keys(patch).length
       if (empty || listenerEdit(patch)) {
         if (patch.audioLevel !== undefined || otherLevel !== undefined) this.glides.stop(['audioLevel'])
-        if (!empty || otherLevel !== undefined) this.applyListener(patch, otherLevel)
+        if (bank && mix && bank !== mix.active && (otherLevel !== undefined || patch.audioLevel !== undefined)) {
+          this.applyListener({ ...patch, audioLevel: otherLevel ?? mix.active.settings.audioLevel }, patch.audioLevel ?? base.audioLevel)
+        } else if (!empty || otherLevel !== undefined) this.applyListener(patch, otherLevel)
       } else {
         if (!bank || bank === mix?.active) this.glides.stop()
         this.editVolume(base, next, false)
-        if (bank && mix) this.setMixer(mix, bank, next, patch)
+        if (bank && mix) this.setMixer(mix, bank, next)
         else this.applyEdit(base, next, patch)
       }
       // Taking a camera move back in a pause does not start the one before.
@@ -2956,24 +2957,18 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const next = applyPatch(before, patch, held)
     this.editVolume(before, next, false)
     this.spareHeld(held, before, next, patch)
-    this.setMixer(mix, slot, next, patch)
+    this.setMixer(mix, slot, next)
     this.achievements.tuned(patch, before, this.loadedScenes.known(slot), slot.settings)
   }
   /** A Mixer edit and its Undo keep Auto running. The video's active
    * deck can be the other half of a paired master-level change. */
-  private setMixer(mix: Crossfader, slot: SceneSlot, next: Settings, patch: Partial<Settings>, otherLevel?: number) {
+  private setMixer(mix: Crossfader, slot: SceneSlot, next: Settings) {
     const { lab } = this
     const before = slot.settings
-    if (listenerEdit(patch)) {
-      this.noteEdit(before, next, slot)
-      if (slot === mix.active) mix.display(next, patch.audioLevel, otherLevel)
-      else mix.display(next, otherLevel ?? patch.audioLevel, patch.audioLevel)
-    } else {
-      const after = retuneEdit(before, next, this.mixerTime(slot), lab.chain)
-      this.noteEdit(before, after, slot)
-      slot.settings = after
-      mix.display(after)
-    }
+    const after = retuneEdit(before, next, this.mixerTime(slot), lab.chain)
+    this.noteEdit(before, after, slot)
+    slot.settings = after
+    mix.display(after)
     this.syncMix()
     lab.invalidate()
     this.requestUpdate()
@@ -3289,7 +3284,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // The tour plays these faders with LFOs. They stop for one that is taken.
     const performed = this.macrosPlay ? performMacros(base, patch, this.lab.sim.signalTime, this.lab.chain, held) : undefined
     const next = performed ?? applyPatch(base, patch, held)
-    this.editVolume(base, next, patch.audioLevel !== undefined && listenerEdit(patch))
+    this.editVolume(base, next, false)
     if (performed) {
       this.setEdited(next, set)
       this.drivers.stopped(base, next)
@@ -3946,7 +3941,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         else tune(e)
       } : tune}
       @map-lfo=${(e: CustomEvent<{ key: Parameter; bit: number }>) => this.mapLFO(e, this.mixerBank(e))}
-      @route-amount=${this.routeAmount}>
+      @route-amount=${(e: CustomEvent<MappingEdit>) => this.routeAmount(e, this.mixerBank(e))}>
       ${id === 'color' ? html`<kolors-mark slot="wordmark"></kolors-mark>` : nothing}
       ${content}
     </studio-window>`

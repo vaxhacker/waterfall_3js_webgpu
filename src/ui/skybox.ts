@@ -1,5 +1,5 @@
 import { appBanks, extraBanks } from './app-banks'
-import { html, nothing, type PropertyValues } from 'lit'
+import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { skyboxEntry } from '../sim/skybox-programs'

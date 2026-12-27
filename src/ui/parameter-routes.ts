@@ -66,7 +66,6 @@ export class ParameterRoutes extends LitElement {
   declare protected editing: number
   /** The amount editor opens in the row's own place instead of above the page. */
   protected get docked() { return false }
-  private stopPositioning?: () => void
   private chain?: Sidechain
   private editor?: Socket
   private hold = 0
@@ -329,14 +328,14 @@ export class ParameterRoutes extends LitElement {
       </div>
       ${sc ? html`<sidechain-fields .base=${base} .param=${this.param} .label=${label}
         .active=${!!(this.mask & bit)} .value=${sidechainConnection(base, this.param)}
-        @tune=${(event: Event) => { if (!sidechainBankReady(this)) event.stopPropagation() }}
+        @tune=${(event: Event) => { if (!active() || !sidechainBankReady(this)) event.stopPropagation() }}
         @sc-edit=${({ detail }: CustomEvent<SidechainValue>) => {
           if (active() && sidechainBankReady(this)) emit(this, 'route-amount', {
             key: this.param, bit, lane: detail.lane, amount: detail.amount, range: detail.range ?? null,
           })
         }}></sidechain-fields>
         ${this.mask & bit ? html`<div class="row links"><button class="route-key remove" @click=${() => {
-          if (!sidechainBankReady(this)) return
+          if (!active() || !sidechainBankReady(this)) return
           this.closeAmount()
           emit(this, 'tune', setConnection(base, this.param, bit, false))
         }}>Disconnect</button></div>` : nothing}` : html`

@@ -669,7 +669,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const active = this.open(this.active)
     if (!p) {
       this.releaseDetachedPads()
-      this.fade.dive.update(listener)
       // A cut keeps the old cue audible for the remainder of its fade.
       // Release the common delay floor only once its port is silent.
       const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined

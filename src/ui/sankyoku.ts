@@ -4,7 +4,7 @@ import { inMood, moodPitch } from '../sim/mood-design'
 import type { Settings } from '../sim/settings'
 import { monitorStatus } from './monitor-status'
 import { html } from 'lit'
-import { partKey, players, playerName, sankyoku, sankyokuPresets, tunings, type Player, type Sankyoku } from '../sim/sankyoku-design'
+import { partKey, players, playerName, sankyoku, tunings, type Player, type Sankyoku } from '../sim/sankyoku-design'
 import { kotoPitch, kotoSemitones, pitchName, sankyokuPattern, sounds } from '../sim/sankyoku-rhythm'
 import type { SankyokuFrame } from '../sim/sankyoku'
 import { HeldSettings } from './held-value'
@@ -282,7 +282,7 @@ export class SankyokuStudio extends StrikePanel {
           ${strings.map(i => this.key(i, heard))}
         </div>
         <div class="performance">
-          <div class="guide">${channelIndicator(s, 'Sankyoku', this.blocked, status)}
+          <div class="guide">${channelIndicator(s, 'Sankyoku', this.blocked, this.outputs.notice || status)}
             <span class="move">${s.audioSankyokuKotoMix ? 'Drag paths to offset' : 'Koto mix at zero'}</span>
             <span class="legend">✦ Accent   ● Note   ○ Rest</span></div>
           <div class="hint">${this.strike('audioSankyokuStrike', ['audioSankyokuString', `${string} · ${koto}`])}</div>

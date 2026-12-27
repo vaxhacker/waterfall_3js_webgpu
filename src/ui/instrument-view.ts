@@ -239,7 +239,7 @@ export class InstrumentView extends AudioPanel {
     }
     // Both a standalone instrument and the selected Mixer strip receive
     // the same transport. Extra inputs stay with the app definition.
-    if (this.spec.bus) {
+    if (this.spec.bus || this.app === 'beatdevil') {
       const audio = this.sourceAudio
       return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}
         .scene=${this.owner} .running=${this.playing && this.audible} .readTime=${this.readTime}

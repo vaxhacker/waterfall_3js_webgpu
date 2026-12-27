@@ -1,7 +1,6 @@
 import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { busAudible } from '../sim/mixer'
 import { synthAdvice, synthPatterns, synthReader, synthTrigger } from '../sim/sequencer'
 import { bassWaveIndex, bassWaves } from '../sim/bass-waves'
 import { HeldSettings } from './held-value'

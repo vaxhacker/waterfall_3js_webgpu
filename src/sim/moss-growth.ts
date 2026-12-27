@@ -1,7 +1,6 @@
 import { routedDial as automated } from './macro-dials'
 export { automated }
 import type { Parameter, Settings } from './settings'
-export { automated }
 
 type Pace = 'mossSpread' | 'mossSpeed'
 

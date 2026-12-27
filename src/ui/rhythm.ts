@@ -3,7 +3,7 @@ import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { beatPresets, lanes, laneKey, laneSettings, percussion, type Lane, type Pattern } from '../sim/rhythm'
+import { lanes, laneKey, laneSettings, percussion, type Lane, type Pattern } from '../sim/rhythm'
 import { InstrumentPanel } from './instrument-panel'
 import { ringColors, type Turn } from './pulse-rings'
 import slate from './agate-slate.webp'
@@ -34,6 +34,7 @@ export class RhythmStudio extends InstrumentPanel {
   private status(patterns: Pattern[], clock?: () => number) {
     const s = this.settings
     if (!s.audioEuclid) return 'Mix level at zero'
+    if (clock && !this.outputs.destination) return this.outputs.muteReason('Master volume at zero')
     const source = patterns.some(p => p.level && p.pulses) ? '' : 'No active hits'
     return channelStatus(s, !!clock, 'Rings', source, undefined, this.outputs)
   }
@@ -89,7 +90,7 @@ export class RhythmStudio extends InstrumentPanel {
         <preset-picker .scene=${this.scene} instant compact subject="Beat presets" .bank=${appBanks.agate} .settings=${this.own}
           hint="Load three rings, tempo, swing and the drum pattern and level. Keep other instruments and effects."
         ></preset-picker>
-        ${channelIndicator(s, 'Rings', status, 'Running')}
+        ${channelIndicator(s, 'Rings', status, this.outputs.notice || 'Running')}
       </div>
       <div class="stage">
         <pulse-rings .scene=${this.scene} .written=${guard(written, () => written)}

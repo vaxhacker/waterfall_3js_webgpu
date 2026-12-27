@@ -27,7 +27,7 @@ export type RackAudio = Pick<FallsAudio,
   'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
   'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail' |
   'insert' | 'tapeMeter' | 'tapMeter' | 'ping' | 'hole' | 'glue' | 'eqScope' |
-  'sampleRate' | 'limiter' | 'converter' | 'vent' | 'warmth' | 'gate'> & {
+  'sampleRate' | 'limiter' | 'converter' | 'vent' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
     /** A scoped deck can see a different scene and listener from the main view. */
     readonly area?: AreaResponse | undefined
   }
@@ -72,6 +72,8 @@ export class FallsAudio {
       get glue() { return output.glue },
       get eqScope() { return output.eqScope },
       insert: id => deck()?.insert(id),
+      dub: id => id === 'Master' ? this.dub(id) : deck()?.insert(id)?.dub,
+      resonator: id => id === 'Master' ? this.resonator(id) : deck()?.insert(id)?.resonator,
       hole: id => id === 'Master' ? this.hole(id) : deck()?.insert(id)?.hole,
       vent: id => id === 'Master' ? this.vent(id) : deck()?.insert(id)?.vent,
       warmth: id => id === 'Master' ? this.warmth(id) : deck()?.insert(id)?.warmth,

@@ -3,7 +3,7 @@ import { monitorStatus } from './monitor-status'
 import { observeSize } from './observe-size'
 import { appBanks } from './app-banks'
 import { html, svg, type PropertyValues } from 'lit'
-import { dronePitch, dronePresets, tongueAttack, tongueBand } from '../sim/didgeridoo-design'
+import { dronePitch, tongueAttack, tongueBand } from '../sim/didgeridoo-design'
 import { chordStep, writtenRoot } from '../sim/mood-design'
 import { HeldSettings } from './held-value'
 import { playingScore } from './playing-score'
@@ -53,7 +53,7 @@ class WindDrone extends StrikePanel {
     const s = this.settings
     if (!before || changes.has('running') || s.audioDidgeridoo !== before.audioDidgeridoo
       || s.audioDidgeridooAccents !== before.audioDidgeridooAccents
-      || monitorStatus(s, this.running, 'Didgeridoo', 'Strip', this.outputs) !== monitorStatus(before, this.running, 'Didgeridoo', 'Strip')
+      || monitorStatus(s, this.running, 'Didgeridoo', 'Strip', this.outputs) !== monitorStatus(before, this.running, 'Didgeridoo', 'Strip', this.outputs)
       || s.audioDidgeridooBreath !== before.audioDidgeridooBreath || s.audioDidgeridooVowel !== before.audioDidgeridooVowel
       || s.audioDidgeridooBore !== before.audioDidgeridooBore || s.audioDidgeridooVoice !== before.audioDidgeridooVoice
       || s.audioDidgeridooLips !== before.audioDidgeridooLips) this.paint()
@@ -140,7 +140,7 @@ class WindDrone extends StrikePanel {
           <strong>${names[midi % 12]}${Math.floor(midi / 12) - 1}</strong>
           <div class="frequency">
             <span>${hz.toFixed(1)} Hz</span>
-            ${channelIndicator(s, 'Didgeridoo', blocked, 'Sustaining')}
+            ${channelIndicator(s, 'Didgeridoo', blocked, this.outputs.notice || 'Sustaining')}
           </div>
         </div>
         <preset-picker .scene=${this.scene} instant compact subject="Didgeridoo" .bank=${appBanks.didgeridoo} .settings=${this.own}></preset-picker>

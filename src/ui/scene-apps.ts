@@ -1,6 +1,5 @@
 import { slabKeys } from '../sim/monolith'
 import { altarKeys } from '../sim/altar'
-import { slabKeys } from '../sim/monolith'
 import { hallKeys } from '../sim/hall-programs'
 import { moonbeamKeys } from '../sim/moonlight'
 import { lichenGrows, mossGrows } from '../sim/moss'

@@ -7,7 +7,6 @@ import { mushikagoKeys } from '../sim/mushikago'
 import { scripture } from '../sim/scripture-design'
 import { leakyPipeApp } from './leaky-pipe-app'
 import { defineApp } from './app-definition'
-import { leakyPipeApp } from './leaky-pipe-app'
 
 export const soundscapeApps = [
   leakyPipeApp,
@@ -122,5 +121,4 @@ export const soundscapeApps = [
     use: 'Space spoken passages through the mix, or read them on its beat.',
     lore: 'Someone slipped a punched card between the pages of Amos.',
   }),
-  leakyPipeApp,
 ] as const
