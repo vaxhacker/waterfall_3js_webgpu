@@ -29,6 +29,8 @@ Play a recording in **APOLLO** with Master audio on. Add **BLKH0LE** on the APOL
 3. Try the five pads with the source turned down and the strip still audible. They inject notes directly into the network, bypassing **Predelay**. **Root** transposes the set. **Resonance** emphasizes open fifths and octaves.
 4. Press **Freeze** to close the input and sustain the tail. Release it to let new sounds in and resume decay. **Mix** at zero returns the unprocessed signal and retires the tail.
 
+With [separate speaker and stream volumes](../TWITCH.md#speaker-and-stream-volume), **Stream only** means the audience can hear the pads while your speakers are silent. Muting both outputs disables the pads.
+
 | Sound | Starting point | What to listen for |
 | --- | --- | --- |
 | Distant passing traffic | 2815, Deep lens, Mix 15% | The street widens as the tires pass. Keep Sirens low. |

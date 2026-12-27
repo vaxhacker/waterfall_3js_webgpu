@@ -59,7 +59,7 @@ export class SynthStudio extends InstrumentPanel {
   private get blocked() {
     const s = this.settings
     if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master level at zero'
+    if (!this.outputs.destination) return this.outputs.muteReason()
     if (!busAudible(s, 'Synth')) return s.audioMixSynthMute >= 0.5 ? 'Synth muted' : 'Another strip soloed'
     if (!s.audioSynth && !synthTrigger(s)) return 'Raise Synth level'
     if (Math.max(s.audioMixSynthDry, s.audioMixSynthTapeA, s.audioMixSynthTapeB) <= -60)

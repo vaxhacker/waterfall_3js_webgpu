@@ -47,7 +47,7 @@ class SpiritStudio extends InstrumentPanel {
     const s = this.settings
     if (s.audioSpirit <= 0) return 'Raise Level'
     if (!this.running) return 'Audio stopped'
-    if (!s.audioLevel) return 'Master at 0'
+    if (!this.outputs.destination) return this.outputs.muteReason('Master at 0')
     if (s.audioMixSpiritMute >= 0.5) return 'Strip muted'
     if (!busAudible(s, 'Spirit')) return 'Solo elsewhere'
     if (!s.audioSpiritStatic && !s.audioSpiritWash && !s.audioSpiritInterference && !s.audioSpiritWhistle)

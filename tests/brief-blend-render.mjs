@@ -165,3 +165,110 @@ export async function checkHiddenBlend(page, source) {
   }
   console.log('Hidden blends', result.map(({ at, away, decks, jump }) => ({ at, away, decks, jump })))
 }
+
+/** Undo or opening a saved mix can restore B's louder fader while only
+ * A is playing. Check every sample, including the first limiter block.
+ * Move towards an empty B first so a tail from A cannot hide behind B. */
+export async function checkRestoredLevels(page, source) {
+  const result = await page.evaluate(async source => {
+    const { SoundMixer, audioDefaults } = await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+    const rate = 48000, out = []
+    const cases = [
+      { level: 0 }, { level: 1 }, { level: 1, low: true }, { level: 0, effect: 'Reverb' }, { level: 1, effect: 'Reverb' },
+      { level: 1, effect: 'BLKH0LE' }, { level: 0, effect: 'Reverb', dive: true }, { level: 1, effect: 'Reverb', dive: true },
+      { level: 0, exit: 'apply' }, { level: 0, exit: 'hide' },
+      { level: 0, bypass: 'Limiter' }, { level: 0, bypass: 'Reverb', effect: 'Reverb' },
+      { level: 0, bypass: 'BLKH0LE', effect: 'BLKH0LE' }, { level: 0, bypass: 'Rack', effect: 'Reverb' },
+    ]
+    for (const { level, low, effect, dive, exit, bypass } of cases) {
+      const ctx = new OfflineAudioContext(2, 3.3 * rate, rate), engine = new SoundMixer(ctx)
+      const base = {
+        ...audioDefaults, audioResponse: 0, audioLevel: low ? 1 : 60, audioCarrier: 100, audioCarrierHz: 110,
+        audioMixCarrierSolo: 1, audioMixCarrierTapeB: -60, routes: {}, macroMap: [], flow: 12, freeze: 0,
+        audioLimiterBypass: 0, effectChains: { Master: effect ? [effect] : [] },
+        audioFxMasterRoom: 5, audioFxMasterPredelay: 80, audioFxMasterReverbMix: 100,
+        audioFxMasterReverbBypass: 0, audioFxMasterHoleMix: 90,
+      }
+      const a = { ...base, audioLevel: level }
+      const b = { ...a, audioLevel: low ? 100 : 40, audioCarrier: 0, audioCarrierHz: 170 }
+      const mix = { side: 'A', reverse: false, audioProgress: 0, shown: side => ({ settings: side === 'A' ? a : b }) }
+      const ear = dive ? { mix: 1, cutoff: 90 } : undefined
+      const draw = (settings, pair) => engine.update(12, 6, settings, ctx.currentTime, undefined, pair, undefined, ear)
+      draw(base)
+      await engine.ready
+      const frames = [
+        [0.5, () => {
+          engine.levels.adjust(level)
+          if (!level || effect) draw(a) // Also try two gestures with no intervening picture.
+        }],
+        [0.84, () => {
+          // The previous insert can still be fading when the mix opens.
+          if (!bypass) return
+          if (bypass === 'Limiter') a.audioLimiterBypass = 1
+          if (bypass === 'Reverb') a.audioFxMasterReverbBypass = 1
+          if (bypass === 'BLKH0LE') a.audioFxMasterHoleMix = 0
+          if (bypass === 'Rack') a.effectChains = { Master: [] }
+          draw(a)
+        }],
+        [0.85, () => {
+          engine.levels.adjust(level)
+          if (dive || bypass) mix.audioProgress = 0.25 // Cross in the very first block.
+          draw(a, mix)
+        }],
+        [1.5, () => {
+          if (exit === 'hide') {
+            engine.transition(a, { mode: 'Match', target: b, progress: 0.6, incoming: true, complete: false, settings: b })
+            draw(b)
+          } else {
+            mix.audioProgress = exit ? 0.6 : 0.5
+            draw(a, mix)
+          }
+        }],
+        [2.1, () => {
+          if (exit === 'apply') draw(b)
+          if (exit === 'hide') engine.settleBlend()
+        }],
+        [2.3, () => {
+          b.audioCarrier = 100
+          mix.audioProgress = 1
+          if (exit) engine.cancelTransition()
+          draw(b, exit ? undefined : mix)
+        }],
+      ].map(([at, move]) => ctx.suspend(at).then(async () => {
+        move()
+        await engine.ready
+        return ctx.resume()
+      }))
+      const [pcm] = await Promise.all([ctx.startRendering(), ...frames])
+      const peak = (from, to) => {
+        let max = 0
+        for (let channel = 0; channel < pcm.numberOfChannels; channel++) {
+          const x = pcm.getChannelData(channel)
+          for (let i = Math.round(rate * from); i < rate * to; i++) max = Math.max(max, Math.abs(x[i]))
+        }
+        return max
+      }
+      out.push({
+        effect, level, low, dive, exit, bypass, before: peak(0.25, 0.49), quiet: peak(0.72, 0.84),
+        early: peak(0.855, 0.875), restored: peak(0.84, 1.5), crossing: peak(1.505, 1.525),
+        empty: peak(1.5, 2.28), after: peak(2.85, 3.25),
+      })
+      engine.close()
+    }
+    return out
+  }, source)
+  for (const row of result) {
+    const { level, low, before, quiet, restored, empty, after } = row, info = JSON.stringify(row)
+    assert.ok(before > (low ? 0.001 : 0.003) && after > 0.001, info)
+    if (level) {
+      assert.ok(quiet > 1e-5 && restored > 1e-5, info)
+      // Just loading a silent B at full level must leave quiet A alone.
+      if (!row.effect) assert.ok(row.early > 0.95 * quiet, info)
+      if (low) assert.ok(row.crossing > 0.68 * quiet, info)
+      assert.ok(Math.max(restored, empty) < (low ? 1.05 : 3) * quiet, info)
+    } else assert.ok(Math.max(quiet, restored, empty) < 1e-5, info)
+  }
+  const muted = result.filter(row => !row.level)
+  console.log('Restored mix levels', result.length, 'cases, largest muted sample',
+    Math.max(...muted.map(({ quiet, restored, empty }) => Math.max(quiet, restored, empty))))
+}

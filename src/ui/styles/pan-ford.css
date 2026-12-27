@@ -173,6 +173,7 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
   text-shadow: 0 1px #ffbb81;
 }
 .trigger svg { width: 34px; height: 14px; }
+.trigger small { font-size: 10px; line-height: 14px; letter-spacing: .02em; }
 .trigger:hover:enabled { filter: brightness(1.1); }
 .trigger:active:enabled { translate: 0 2px; background: #ffd19b; box-shadow: 0 0 20px #ff9b4355, 0 0 0 3px #151c23, 0 1px 0 4px #61707b, inset 0 2px 6px #c36931; }
 .trigger:disabled { opacity: 1; filter: saturate(.45) brightness(.72); }

@@ -393,3 +393,95 @@ test('undo on an unchanged deck cannot interrupt a pass after an edit on the oth
   assert.equal(mix.slot('B').settings.audioEuclid, 65)
   assert.ok(mix.moving)
 })
+
+for (const level of [0, 6]) {
+  test(`Cancel restores the original scene while keeping the listener at ${level}%`, () => {
+    const app = listening(50)
+    const { lab, shell } = app
+    const start = lab.index
+    shell.openMix(1)
+    const mix = lab.crossfader
+    app.update()
+    app.tune({ audioEuclid: 68 })
+    app.tune({ audioLevel: level, size: '4K', quality: 'Low' })
+    mix.seek(1)
+    mix.swap()
+    shell.syncMix()
+    app.update()
+    shell.finishMix('cancel')
+    app.update()
+    assert.equal(lab.crossfader, undefined)
+    assert.deepEqual([lab.index, app.base.audioEuclid], [start, 0])
+    assert.deepEqual([app.base.audioLevel, app.base.size, app.base.quality], [level, '4K', 'Low'])
+    app.undo()
+    assert.deepEqual([app.base.audioLevel, app.base.audioEuclid], [50, 0])
+    app.redo()
+    assert.deepEqual([app.base.audioLevel, app.base.audioEuclid], [level, 0])
+  })
+}
+
+test('a display change cannot promote the waiting scene’s volume to the deck still playing', () => {
+  const app = listening(0)
+  app.shell.openMix(1)
+  const mix = app.lab.crossfader
+  mix.choose('A', 2, true)
+  mix.slot('A').settings = { ...mix.slot('A').settings, audioLevel: 40 }
+  app.tune({ quality: 'Low' })
+  assert.deepEqual([mix.shown('A').settings.audioLevel, mix.slot('A').settings.audioLevel], [0, 40])
+  assert.equal(mix.shown('A').settings.quality, 'Low')
+  app.tune({ audioLevel: 3 })
+  assert.deepEqual([mix.shown('A').settings.audioLevel, mix.slot('A').settings.audioLevel], [3, 3])
+})
+
+test('muting the app before Cancel cannot lose a deliberate master change', () => {
+  for (const reload of [false, true]) {
+    const app = listening(50)
+    app.shell.openMix(1)
+    app.update()
+    app.tune({ audioLevel: 0 })
+    app.lab.audio.enabled = false
+    const back = reload ? launch(m) : app
+    if (reload) back.shell.restoreSession(app.shell.session())
+    back.shell.finishMix('cancel')
+    back.update()
+    assert.equal(back.base.audioLevel, 0, reload ? 'after a reload' : 'in the same session')
+  }
+})
+
+test('visiting another deck with sound off keeps the original level on Cancel', () => {
+  const app = launch(m)
+  app.tune({ audioLevel: 0 })
+  app.shell.openMix(1)
+  const mix = app.lab.crossfader
+  mix.seek(1)
+  app.shell.syncMix()
+  app.update()
+  assert.ok(app.base.audioLevel > 0)
+  app.shell.finishMix('cancel')
+  app.update()
+  assert.equal(app.base.audioLevel, 0)
+})
+
+test('Undo after Cancel cannot raise the master to the level in a muted shared scene', () => {
+  const sender = listening(100)
+  for (const sound of [true, false]) {
+    const app = launch(m)
+    const { lab, shell } = app
+    app.tune({ audioLevel: 12 })
+    shell.applyShared(sender.lab.json())
+    app.update()
+    assert.deepEqual([app.base.audioLevel, lab.ownLevel], [100, 12])
+    shell.openMix(1)
+    app.update()
+    lab.audio.enabled = sound
+    lab.holdVolume()
+    app.tune({ audioLevel: 0 })
+    shell.finishMix('cancel')
+    app.update()
+    assert.equal(lab.ownLevel, 0)
+    app.undo()
+    assert.deepEqual([app.base.audioLevel, lab.ownLevel], [12, 12])
+    app.redo()
+    assert.deepEqual([app.base.audioLevel, lab.ownLevel], [0, 0])
+  }
+})

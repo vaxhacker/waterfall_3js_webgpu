@@ -12,6 +12,9 @@ export async function checkHole(page) {
     const panel = document.createElement('blkhole-device')
     panel.track = 'Master'
     panel.pins = []
+    const air = Object.assign(new EventTarget(), { active: false, sound: true })
+    panel.testAir = air
+    panel.addEventListener('get-broadcast', event => event.detail(air))
     panel.style.width = '890px'
     const tune = patch => { panel.settings = panel.base = { ...panel.base, ...patch } }
     panel.addEventListener('tune', e => tune(e.detail))
@@ -258,6 +261,33 @@ async function checkLive(face, page) {
     assert.ok(await pad.isEnabled())
     assert.equal(await infinite.getAttribute('aria-pressed'), 'true')
     await pad.press('Enter')
+
+    // The shared processor is still live when only the speaker fader
+    // reaches zero. Changes to ON AIR need no further instrument edit.
+    const route = patch => face.evaluate(async (el, patch) => {
+      Object.assign(el.testAir, patch).dispatchEvent(new Event('change'))
+      await el.updateComplete
+    }, patch)
+    await route({ active: true, streamLevel: 45, speakersMuted: true })
+    assert.equal(await face.locator('.notes span').innerText(), 'Stream only')
+    await route({ speakersMuted: false })
+    assert.equal(await face.locator('.notes span').innerText(), 'Play a note')
+    await face.evaluate(async el => {
+      el.settings = { ...el.settings, audioLevel: 0 }
+      await el.updateComplete
+    })
+    assert.ok(await pad.isEnabled())
+    assert.equal(await face.locator('.notes span').innerText(), 'Stream only')
+    assert.match(await pad.getAttribute('aria-description'), /stream only/)
+    for (const patch of [{ sound: false }, { sound: true, streamLevel: 0 }, { active: false, streamLevel: 45 }]) {
+      await route(patch)
+      assert.ok(await pad.isDisabled())
+    }
+    await route({ active: true })
+    await face.getByText('Stream only', { exact: true }).waitFor()
+    assert.ok(await pad.isEnabled())
+    await route({ streamLevel: undefined })
+    assert.ok(await pad.isDisabled())
     const released = await face.evaluate(async el => {
       const { rack } = el.liveTest
       rack.update({ ...el.settings, audioLevel: 0 })

@@ -66,7 +66,7 @@ export class ChantStudio extends InstrumentPanel {
 
   private get blocked() {
     const s = this.settings
-    return monitorStatus(s, this.running, 'Chant', 'Chant') || (s.audioChant ? '' : 'Raise Level to sing')
+    return monitorStatus(s, this.running, 'Chant', 'Chant', this.outputs) || (s.audioChant ? '' : 'Raise Level to sing')
   }
   private get live() {
     return !!this.readVoice && !this.reduced.matches && !this.blocked

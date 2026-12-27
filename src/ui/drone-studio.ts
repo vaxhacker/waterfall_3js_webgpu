@@ -113,7 +113,7 @@ export class DroneStudio extends InstrumentPanel {
 
   private status() {
     const s = this.settings
-    const status = channelStatus(s, this.running, 'Drone', s.audioPad ? '' : 'Raise Drone level')
+    const status = channelStatus(s, this.running, 'Drone', s.audioPad ? '' : 'Raise Drone level', 'Drone', this.outputs)
     if (status) return status
     return s.audioPadEnter >= .5 && this.waiting ? 'Waiting for bar' : ''
   }

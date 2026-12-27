@@ -1319,8 +1319,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
       // removing either deck, just as we would for an imported scene.
       this.edits.paused = true
       try {
+        const { quality, size, hdr } = this.editable
+        const audioLevel = lab.audio.enabled ? lab.ownLevel : mix.listenerLevel
         lab.applyScene(originalScene, () => this.resetTrack(), original.shared ? lab.ownLevel : undefined)
         this.inputScene = original
+        // Cancel restores the scene, including its instruments. The
+        // display and any deliberate volume change belong to the listener.
+        this.applyListener({ quality, size, hdr, ...(audioLevel !== undefined && { audioLevel }) })
         // The original may differ from both decks after a swap or a
         // replacement. Only use its preset once the snapshot has validated.
         this.loadedScenes.usePresetIfMissing(original, lab.index, lab.settings)
@@ -2096,6 +2101,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ceiling: this.lab.audio.ceiling,
       owners: arrived ? [{ shared: tour.tour.shared, edited: !!authored }] : this.sceneOwners.map(({ shared, edited }) => ({ shared, edited })),
       originalScene: this.originalScene,
+      listenerLevel: this.lab.crossfader?.listenerLevel,
       originalGiven: this.originalGiven,
       mixCollapsed: this.mixCollapsed,
       macrosOpen: this.macrosOpen,
@@ -2149,6 +2155,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (mix) {
       this.originalScene = typeof state.originalScene === 'string' ? state.originalScene : undefined
       this.originalGiven = state.originalGiven
+      if (Number.isFinite(state.listenerLevel) && state.listenerLevel >= 0 && state.listenerLevel <= 100)
+        mix.listenerLevel = state.listenerLevel
       this.mixCollapsed = state.mixCollapsed === true
       for (const slot of [mix.slot('A'), mix.slot('B')]) {
         this.loadedScenes.usePresetIfMissing(slot, slot.index, slot.settings)
@@ -3357,8 +3365,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const separate = broadcast.active && broadcast.streamLevel !== undefined && this.lab.audio.enabled
     const name = separate ? broadcast.speakersMuted ? 'Unmute speakers' : 'Mute speakers' : label
     const button = createRef<HTMLButtonElement>()
-    const open = () => {
-      if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value)
+    const open = (pointer?: PointerEvent) => {
+      if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value, pointer)
     }
     return html`<button class="square volume" aria-label=${name} data-tip=${`${name} · Hold for volume`}
       aria-description=${separate ? 'Only the speakers change. Hold or press ↓ for both volumes.' : 'Hold or press ↓ to set the volume.'}
@@ -3775,9 +3783,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       @pick-lens=${this.beginLensPick}
       @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
+      @get-broadcast=${(e: CustomEvent<(air: Broadcast) => void>) => e.detail(this.broadcast)}
       @tune=${editsBank ? (e: CustomEvent<Partial<Settings>>) => {
         // The pinned Master belongs to the listener whichever bank is open.
-        const bank = personalEdit(e.detail) ? undefined : this.mixerBank(e)
+        const bank = listenerEdit(e.detail) ? undefined : this.mixerBank(e)
         if (bank) this.tuneMixer(bank, e.detail)
         else tune(e)
       } : tune}

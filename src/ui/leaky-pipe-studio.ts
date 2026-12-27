@@ -50,7 +50,7 @@ class LeakyPipeStudio extends InstrumentPanel {
   }
 
   private get blocked() {
-    return monitorStatus(this.settings, this.running, 'LeakyPipe', 'Strip')
+    return monitorStatus(this.settings, this.running, 'LeakyPipe', 'Strip', this.outputs)
   }
   private get open() { return !!this.settings.audioLeakyPipe && !this.blocked }
   private toggleValve(name?: string) {

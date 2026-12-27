@@ -112,7 +112,7 @@ class InfinityLooper extends InstrumentPanel {
     const rate = loopRate(s.audioInfinitySpeed)
     const speed = Math.round(s.audioInfinitySpeed)
     const start = loopStart(this.held.value('audioInfinityStart', s.audioInfinityStart))
-    const status = monitorStatus(s, this.running, 'Infinity', '∞') || (s.audioInfinity ? 'Sync' : 'Level 0')
+    const status = monitorStatus(s, this.running, 'Infinity', '∞', this.outputs) || (s.audioInfinity ? 'Sync' : 'Level 0')
     return html`<article aria-label="Infinity break looper">
       <header>
         ${infinitySticker}<h2>Break Looper</h2>

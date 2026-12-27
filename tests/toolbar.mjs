@@ -247,11 +247,13 @@ const clickMapping = bench(checkClickMapping, { hasTouch:true })
 if (process.argv.includes('--sidechain')) {
   await runParts({alone:{clickMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
 } else {
-  const { checkInstrumentMaster, checkVolumePlayback } = await import('./volume-panel.mjs')
+  const { checkInstrumentMaster, checkStreamInstruments, checkStreamMeters, checkVolumePlayback } = await import('./volume-panel.mjs')
   const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
     'master volume during ' + mode, bench((fixture, page) => checkVolumePlayback(fixture, page, mode)),
   ]))
   playback['instrument switches respect master silence'] = bench(checkInstrumentMaster)
+  playback['instrument controls follow separate stream volume'] = bench(checkStreamInstruments)
+  playback['instrument readouts follow separate stream volume'] = bench(checkStreamMeters)
   // Run just the Web Audio regressions with node tests/toolbar.mjs --volume.
   const sharing = process.argv.includes('--volume') ? undefined : await (await import('./sharing-window.mjs')).sharingChecks()
   await runParts(!sharing ? { alone: playback } : {

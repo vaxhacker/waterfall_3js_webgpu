@@ -69,7 +69,7 @@ export class ChoirStudio extends InstrumentPanel {
   }
   private status() {
     const s = this.settings
-    return channelStatus(s, this.running, 'Choir', s.audioChoir ? '' : 'Raise Breath choir')
+    return channelStatus(s, this.running, 'Choir', s.audioChoir ? '' : 'Raise Breath choir', 'Choir', this.outputs)
   }
 
   // Reuse the meter's visibility-gated read. The side panes respond to

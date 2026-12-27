@@ -67,7 +67,7 @@ export class FireStudio extends InstrumentPanel {
 
   private status() {
     const s = this.settings
-    const status = channelStatus(s, this.running, 'Fire', levels.some(key => s[key]) ? '' : 'Raise a layer', 'FireSound strip')
+    const status = channelStatus(s, this.running, 'Fire', levels.some(key => s[key]) ? '' : 'Raise a layer', 'FireSound strip', this.outputs)
     if (status) return status
     return this.meterLevels ? '' : 'Meter unavailable'
   }

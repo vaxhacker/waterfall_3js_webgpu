@@ -472,7 +472,9 @@ export class EditHistoryController implements ReactiveController {
     if (!this.sides) {
       if (!this.place) return
       const { line, owner } = this.place
-      this.before = { owner, line: history.follow({ ...line }) }
+      // A muted scene can show its sender's full volume. Undo after
+      // Cancel can only return to the listener's original level.
+      this.before = { owner, line: history.follow({ ...line, seen: audible(line.seen, this.volume) }) }
       this.compare(history, this.place, a, a)
       this.sides = {
         A: this.place,
@@ -524,6 +526,10 @@ export class EditHistoryController implements ReactiveController {
     history.follow(line)
     if (kept) {
       kept.owner = edited.owner
+      // Only the listener can differ from the original scene here.
+      // Keep that gesture reversible without reopening the cancelled mix.
+      if (kept === before && history.edit(line, audible(edited.settings, edited.heldVolume), { origin: this.gesture.origin }))
+        this.given.set(line.at, this.shell.given(edited.owner))
       line.seen = edited.settings
     }
     history.select(line)

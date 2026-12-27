@@ -80,7 +80,7 @@ export async function checkVolumePlayback(fixture, page, mode) {
     const { lab } = el, { audio } = lab
     const ctx = audio.output.context, start = ctx.currentTime
     let rings = 0, falls = 0, master = 0
-    const deadline = performance.now() + 5000
+    const wall = performance.now(), before = audio.timing?.underruns
     do {
       audio.update(17, 1, lab.sim.paused, lab.settings, ctx.currentTime, undefined, lab.crossfader)
       if (ctx.currentTime > start + .45) {
@@ -88,7 +88,14 @@ export async function checkVolumePlayback(fixture, page, mode) {
         falls = Math.max(falls, ...audio.meterLevels('Falls', 'Source'))
         master = Math.max(master, ...audio.meterLevels('Master'))
       }
-      if (performance.now() > deadline) throw Error('Playback clock stopped')
+      if (performance.now() - wall > 5000) {
+        // Distinguish a stopped clock from slow output or a busy tab.
+        const after = audio.timing?.underruns
+        throw Error(`Playback sampling timed out ${JSON.stringify({
+          state: ctx.state, wallMs: Math.round(performance.now() - wall), audioMs: Math.round((ctx.currentTime - start) * 1000),
+          underruns: before === undefined || after === undefined ? null : after - before, volume: el.editable.audioLevel,
+        })}`)
+      }
       await new Promise(resolve => setTimeout(resolve, 20))
     } while (ctx.currentTime < start + 1.2)
     const decks = lab.crossfader && ['A', 'B'].map(side => lab.crossfader.slot(side).settings.audioLevel)
@@ -156,8 +163,44 @@ export async function checkVolumePlayback(fixture, page, mode) {
     assert.equal(end.moving, false)
     assert.equal(end.volume, 10)
     assert.ok(end.rings > .001 && end.step > previous, JSON.stringify(end))
+    await checkRepeatedHolds(page, fixture, listen, mode === 'A/B')
   } finally {
     await fixture.evaluate(el => el.lab.audio.close())
+  }
+}
+
+/** The panel stays open between presses. Touch moves can arrive together
+ * in one event, so the first movement of the next hold must count. */
+async function checkRepeatedHolds(page, fixture, listen, mobile) {
+  await page.keyboard.press('Escape')
+  if (mobile) {
+    await page.setViewportSize({ width: 390, height: 780 })
+    await fixture.evaluate(el => { el.explorerOpen = false; el.help(); return el.updateComplete })
+  }
+  const selector = mobile ? '.mobile-options .volume' : '.utilities .volume'
+  const button = page.locator(selector)
+  const dialog = page.getByRole('dialog', { name: 'Volume', exact: true })
+  await button.scrollIntoViewIfNeeded()
+  const box = await button.boundingBox()
+  const x = box.x + box.width / 2, y = box.y + box.height / 2
+  const client = await page.context().newCDPSession(page)
+  const touch = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const hold = async moves => {
+    await touch('touchStart', { x, y })
+    await page.locator(`${selector}[data-holding]`).waitFor({ state: 'detached' })
+    await dialog.waitFor()
+    for (const dy of moves) await touch('touchMove', { x, y: y + dy })
+    await touch('touchEnd')
+    assert.ok(await dialog.isVisible())
+    return listen()
+  }
+  try {
+    const quiet = await hold([6, 18, 36])
+    assert.ok(quiet.volume === 0 && quiet.master < .001 && quiet.rings > .001, JSON.stringify(quiet))
+    const back = await hold([-19])
+    assert.ok(back.volume > 0 && back.master > .001 && back.rings > .001 && back.step > quiet.step, JSON.stringify(back))
+  } finally {
+    await client.detach()
   }
 }
 
@@ -168,15 +211,22 @@ export async function checkInstrumentMaster(fixture) {
     const results = []
     for (const [tag, bus] of [['wf33-studio', 'Wf33'], ['wf2080-studio', 'Wf2080'], ['pan-ford-studio', 'PanFord']]) {
       const panel = document.createElement(tag)
-      const key = 'audio' + bus, mute = 'audioMix' + bus + 'Mute', dry = 'audioMix' + bus + 'Dry'
+      const key = `audio${bus}`, mute = `audioMix${bus}Mute`, dry = `audioMix${bus}Dry`
       const settings = { ...el.lab.settings, audioLevel: 0, [key]: 0, [mute]: 1, [dry]: -60 }
       panel.settings = settings
       panel.running = true
       const patch = {}
       panel.addEventListener('tune', event => Object.assign(patch, event.detail))
-      if (bus === 'PanFord') panel.power()
-      else panel.press(1, 1)
-      results.push({ tag, level: patch.audioLevel ?? settings.audioLevel, voice: patch[key], mute: patch[mute], dry: patch[dry] })
+      const press = () => {
+        panel.startedAt = -Infinity // Two separate gestures outside the double-click guard.
+        if (bus === 'PanFord') panel.power()
+        else panel.press(1, 1)
+        panel.settings = { ...panel.settings, ...patch }
+      }
+      press()
+      const state = { tag, level: panel.settings.audioLevel, voice: patch[key], mute: patch[mute], dry: patch[dry] }
+      press()
+      results.push({ ...state, off: panel.settings[key], after: panel.settings.audioLevel })
     }
     return results
   })
@@ -184,5 +234,142 @@ export async function checkInstrumentMaster(fixture) {
     const detail = JSON.stringify(results)
     assert.ok(state.voice > 0 && state.mute === 0 && state.dry === 0, detail)
     assert.equal(state.level, 0, detail)
+    assert.equal(state.off, 0, detail)
+    assert.equal(state.after, 0, detail)
   }
+}
+
+/** An open stream and the local speaker can hear different things. Use
+ * the live controls without starting a stream or requesting any input. */
+export async function checkStreamInstruments(fixture) {
+  const reports = await fixture.evaluate(async el => {
+    const reports = []
+    const air = Object.assign(new EventTarget(), { active: false, sound: true, streamLevel: 45 })
+    for (const [tag, bus, key, button] of [
+      ['wind-drone', 'Didgeridoo', 'audioDidgeridoo', '.accent'],
+      ['sankyoku-studio', 'Sankyoku', 'audioSankyoku', '[data-string="0"]'],
+      ['scripture-studio', 'Scripture', 'audioScripture', '.play'],
+      ['pan-ford-studio', 'PanFord', 'audioPanFord', '.trigger'],
+      ['rhythm-studio', 'Rings', 'audioEuclid'],
+    ]) {
+      const panel = document.createElement(tag)
+      const mute = `audioMix${bus}Mute`
+      panel.settings = { ...el.lab.settings, [key]: 30, audioSankyokuKotoMix: 80,
+        audioLevel: 0, [mute]: 0, [`audioMix${bus}Dry`]: 0 }
+      panel.running = true
+      panel.beatClock = () => 5
+      panel.pins = []
+      let notes = 0
+      panel.addEventListener('get-broadcast', e => e.detail(air))
+      panel.addEventListener('instrument-note', () => notes++)
+      document.body.append(panel)
+      const play = async patch => {
+        Object.assign(air, patch).dispatchEvent(new Event('change'))
+        await panel.updateComplete
+        if (!button) return panel.shadowRoot.querySelector('.status').textContent
+        const before = notes
+        panel.shadowRoot.querySelector(button).click()
+        return notes - before
+      }
+      try {
+        const preview = await play({ active: false, streamLevel: 45, speakersMuted: false })
+        const live = await play({ active: true })
+        const label = panel.shadowRoot.textContent.includes('Stream only')
+        const videoOnly = await play({ sound: false })
+        const linked = await play({ sound: true, streamLevel: undefined })
+        const silent = await play({ streamLevel: 0 })
+        panel.settings = { ...panel.settings, audioLevel: 60 }
+        const localOff = await play({ speakersMuted: true })
+        const remote = await play({ streamLevel: 45 })
+        panel.settings = { ...panel.settings, [mute]: 1 }
+        const blocked = await play({})
+        panel.settings = { ...panel.settings, [mute]: 0 }
+        panel.running = false
+        const paused = await play({})
+        panel.running = true
+        const resumed = await play({})
+        // A cached window can miss changes while away.
+        panel.remove()
+        air.streamLevel = 0
+        document.body.append(panel)
+        const reopened = await play({})
+        reports.push({ bus, preview, live, label, videoOnly, linked, silent, localOff, remote, blocked,
+          paused, resumed, reopened })
+      } finally {
+        panel.remove()
+      }
+    }
+    return reports
+  })
+  for (const { bus, ...r } of reports) {
+    if (bus === 'Rings') {
+      assert.equal(r.preview, 'Master volume at zero')
+      assert.equal(r.live, 'Stream only')
+      assert.equal(r.videoOnly, 'Master volume at zero')
+      assert.equal(r.linked, 'Master volume at zero')
+      assert.equal(r.silent, 'Master volume at zero')
+      assert.equal(r.localOff, 'Outputs muted')
+      assert.equal(r.remote, 'Stream only')
+      assert.equal(r.blocked, 'Rings muted')
+      assert.equal(r.paused, 'Audio off or paused')
+      assert.equal(r.resumed, 'Stream only')
+      assert.equal(r.reopened, 'Outputs muted')
+    } else assert.deepEqual(r, {
+      preview: 0, live: 1, label: true, videoOnly: 0, linked: 0, silent: 0, localOff: 0, remote: 1,
+      blocked: 0, paused: 0, resumed: 1, reopened: 0,
+    }, bus)
+  }
+}
+
+/** The local fader alone must not freeze the readouts of audible sources. */
+export async function checkStreamMeters(fixture) {
+  const checks = await fixture.evaluate(async el => {
+    const tags = [
+      'brin-studio', 'infinity-looper', 'city-studio', 'synth-studio', 'chant-studio', 'carrier-studio',
+      'grain-studio', 'rainmaker-studio', 'drone-studio', 'bells-studio', 'fire-studio', 'field-recorder',
+      'metal-studio', 'falls-studio', 'aviary-studio', 'choir-studio', 'mushikago-studio', 'break-editor', 'spirit-studio',
+      'reverb-device', 'echo-device',
+    ]
+    const samples = []
+    // Attach through a real studio window so the app must supply the
+    // listener route. No broadcast is started and no peer is created.
+    el.mixerOpen = true
+    el.requestUpdate()
+    await el.updateComplete
+    const frame = el.shadowRoot.getElementById('mixer')
+    const air = Object.assign(el.broadcast, { state: 'live', streamLevel: 0 })
+    for (const tag of tags) {
+      const editor = document.createElement(tag)
+      editor.pins = []
+      editor.running = true
+      if (tag === 'reverb-device') editor.enabled = true
+      editor.settings = { ...el.lab.settings, audioLevel: 0, audioCarrier: 40, audioGrains: 40,
+        audioSpirit: 40, audioChant: 40, audioRainmaker: 40, audioSynth: 40, audioBrin: 40, audioCity: 40 }
+      if (tag === 'echo-device') {
+        // The controls can show the authored level while the live mix
+        // has already moved. Read the destination of the live mix.
+        editor.live = { ...editor.settings, audioRoar: 30, audioMixFallsTapeA: -6,
+          audioTapeALevel: -8, audioReturnEchoMode: 0, audioReturnEchoBypass: 0 }
+        editor.settings = { ...editor.live, audioLevel: 50 }
+      }
+      frame.append(editor)
+      const blocked = async level => {
+        air.streamLevel = level
+        air.dispatchEvent(new Event('change'))
+        await editor.updateComplete
+        const root = editor.shadowRoot
+        const display = root.querySelector('carrier-scope,grain-display')
+        return /Master (?:level )?(?:at )?(?:zero|0)|Raise Master level/i.test(display?.status ?? root.textContent)
+      }
+      try {
+        samples.push({ tag, quiet: await blocked(0), stream: await blocked(45), back: await blocked(0) })
+      } finally {
+        editor.remove()
+      }
+    }
+    Object.assign(air, { state: 'idle', streamLevel: undefined })
+    return samples
+  })
+  for (const { tag, ...levels } of checks)
+    assert.deepEqual(levels, { quiet: true, stream: false, back: true }, tag)
 }

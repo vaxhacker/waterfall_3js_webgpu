@@ -20,7 +20,7 @@ class WindDrone extends StrikePanel {
     const s = this.settings
     if (!this.running || !s) return 'Audio off or paused'
     if (!s.audioDidgeridoo) return 'Raise Level to play'
-    if (!s.audioLevel) return 'Master at zero'
+    if (!this.outputs.destination) return this.outputs.notice
     if (s.audioMixDidgeridooMute >= 0.5) return 'Strip muted'
     if (!busAudible(s, 'Didgeridoo')) return 'Other strip soloed'
     return ''
@@ -128,7 +128,7 @@ class WindDrone extends StrikePanel {
           <strong>${names[midi % 12]}${Math.floor(midi / 12) - 1}</strong>
           <div class="frequency">
             <span>${hz.toFixed(1)} Hz</span>
-            <span class="status" ?data-on=${!blocked}>${blocked || 'Sustaining'}</span>
+            <span class="status" ?data-on=${!blocked}>${blocked || this.outputs.notice || 'Sustaining'}</span>
           </div>
         </div>
         <preset-picker instant compact subject="Didgeridoo" level="audioDidgeridoo" .recipes=${dronePresets} .settings=${s}></preset-picker>

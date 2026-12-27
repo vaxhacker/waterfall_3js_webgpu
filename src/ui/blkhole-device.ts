@@ -77,7 +77,7 @@ export class BlkholeDevice extends InsertDevice<HoleKey> {
   }
   protected override render() {
     const s = this.settings, k = this.keys, root = Math.round(s[k.audioHoleRoot])
-    const message = this.message
+    const message = this.message, streamOnly = message === 'Play a note' && this.outputs.destination === 'stream'
     const gravity = s[k.audioHoleGravity] < 0 ? 'Inverse swell' : 'Forward'
     const sustain = this.holding ? 'Hold · input closed' : this.held ? 'Freeze · input closed' : this.infinite ?
       (message === 'Play a note' ? 'Infinite · input open' : 'Infinite selected') : ''
@@ -107,11 +107,12 @@ export class BlkholeDevice extends InsertDevice<HoleKey> {
         </div>
       </div>
       <div class="notes" role="group" aria-label="Excite the tail">
-        <span>${message}</span>
+        <span>${streamOnly ? 'Stream only' : message}</span>
         ${chord.map(n => html`<button type="button" ?disabled=${message !== 'Play a note'}
           aria-label=${'Excite ' + nameOf(root + n)}
-          aria-description="Play one brief tone directly into the tail, skipping predelay. No change to the source or transport."
-          @click=${() => this.audio?.hole?.(this.track)?.excite(n)}>${nameOf(root + n)}</button>`)}
+          aria-description=${streamOnly ? 'Play one brief tone on the stream only.' :
+            'Play one brief tone directly into the tail, skipping predelay. No change to the source or transport.'}
+          @click=${() => this.message === 'Play a note' && this.audio?.hole?.(this.track)?.excite(n)}>${nameOf(root + n)}</button>`)}
       </div>
       <div class="bank">
         ${this.knobs('audioHolePre', 'audioHoleSize', 'audioHoleGravity', 'audioHoleDecay', 'audioHoleMix')}

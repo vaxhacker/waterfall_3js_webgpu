@@ -107,7 +107,7 @@ export class BrinStudio extends InstrumentPanel {
 
   private get status() {
     const s = this.settings
-    const blocked = monitorStatus(s, this.running, 'Brin', 'Brïn Éo')
+    const blocked = monitorStatus(s, this.running, 'Brin', 'Brïn Éo', this.outputs)
     if (blocked) return blocked
     if (!s.audioBrin) return s.routes.audioBrin ? 'Level at zero' : 'Raise Level to play'
     if (!brinParts.some((part) => s[`audioBrin${part}`])) return 'Raise a part level'

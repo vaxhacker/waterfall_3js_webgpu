@@ -21,7 +21,7 @@ export class BreakEditor extends InstrumentPanel {
 
   private status() {
     const s = this.settings
-    const status = channelStatus(s, this.running, 'Drums')
+    const status = channelStatus(s, this.running, 'Drums', '', 'Drums', this.outputs)
     if (status) return status
     if (!s.audioBeat) return s.audioPulse ? 'Wood only · kit off' : 'Raise Drum level'
     if (!s.audioBreakHats && !s.audioBreakKick && !s.audioBreakSnare) return 'Kit trims at zero'

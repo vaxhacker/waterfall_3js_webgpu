@@ -852,7 +852,9 @@ async function testMixer(page, context) {
     try {
       await run()
     } catch (error) {
-      await screenshot('failure-' + name.split(' ')[0])
+      // A busy page can also time out while capturing the failure.
+      // Keep the original interaction or audio assertion in the report.
+      await screenshot(`failure-${name.split(' ')[0]}`).catch(failure => context.diagnostic(String(failure)))
       throw error
     } finally {
       await page.evaluate(() => sessionStorage.removeItem('console'))
@@ -1647,6 +1649,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const blends = await import('./brief-blend-render.mjs')
           await blends.checkBriefBlend(page, source)
           await blends.checkHiddenBlend(page, source)
+          await blends.checkRestoredLevels(page, source)
           await (await import('./sankyoku-damp-render.mjs')).checkSankyokuDamping(page, source)
           await (await import('./tone-pools-render.mjs')).checkTonePools(page)
           await (await import('./bar-entry-render.mjs')).checkBarEntry(page, source)
@@ -1708,12 +1711,23 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const analyser = ctx.createAnalyser()
           audio.output.connect(analyser)
           const samples = new Float32Array(analyser.fftSize)
-          const levels = {}, silenceClocks = {}
+          const levels = {}, wallLevels = {}, silenceClocks = {}
           const measure = async (key, duration) => {
             const wall = performance.now(), clock = ctx.currentTime
             const lost = ctx.playbackStats?.underrunDuration
             await new Promise((resolve) => setTimeout(resolve, duration))
             analyser.getFloatTimeDomainData(samples)
+            const wallPeak = Math.max(...samples.map(Math.abs))
+            // A device resume can leave the audio clock behind the page.
+            // Measure the full fade, but fail if playback never catches up.
+            const until = clock + duration / 1000
+            const deadline = wall + 5000
+            while (ctx.currentTime < until) {
+              if (performance.now() >= deadline) throw Error(`Audio clock stopped during ${key}`)
+              await new Promise(resolve => setTimeout(resolve, Math.max(5, (until - ctx.currentTime) * 1000)))
+            }
+            analyser.getFloatTimeDomainData(samples)
+            wallLevels[key] = wallPeak
             levels[key] = Math.max(...samples.map(Math.abs))
             // Keep wall-clock assertions strict. Record how much of the
             // fade the device could actually render during the wait.
@@ -2094,7 +2108,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           }
           const decay = [...(await tailAt(44100)), ...(await tailAt(48000))]
           return {
-            silenceClocks,
+            silenceClocks, wallLevels,
             levels,
             tones,
             decay,
@@ -2150,7 +2164,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
         assert.ok(report.eqError < 0.03, 'EQ preview must agree with the rendered impulse')
         const [first, second, third, leak] = report.trails
         assert.ok(first > second && second > third && third > 1e-5 && leak < 1e-6)
-        for (const [key, peak] of Object.entries(report.levels)) {
+        for (const [key, peak] of [...Object.entries(report.wallLevels), ...Object.entries(report.levels)]) {
           if (['muted', 'muted solo', 'paused', 'ring · rest', 'cold'].includes(key)) assert.ok(peak < 1e-5, key)
           else assert.ok(peak > 0.001 && peak < 0.8, key)
         }

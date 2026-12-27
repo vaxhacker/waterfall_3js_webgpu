@@ -50,7 +50,7 @@ export class CarrierStudio extends InstrumentPanel {
     if (!s.audioCarrier) return 'Level at zero'
     if (!this.running) return 'Audio off or paused'
     if (!busAudible(s, 'Carrier')) return s.audioMixCarrierMute >= .5 ? 'Carrier muted' : 'Other strip solo'
-    if (!s.audioLevel) return 'Master at zero'
+    if (!this.outputs.destination) return this.outputs.notice
     if (s.audioMixCarrierDry <= -60) return 'Dry off'
     return ''
   }

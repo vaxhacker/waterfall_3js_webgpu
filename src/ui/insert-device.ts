@@ -1,3 +1,4 @@
+import { PanelOutput } from './panel-output'
 import { html, nothing, type TemplateResult } from 'lit'
 import { deviceKeys, isReturn, localPatch, type DeviceKey, type TrackId } from '../sim/insert-design'
 import { busAudible, mixKey } from '../sim/mixer'
@@ -35,6 +36,7 @@ function programsFor(track: TrackId, presets: Programs) {
 export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
   static override properties = { ...super.properties, track: {} }
   declare track: TrackId
+  protected readonly outputs = new PanelOutput(this)
   protected abstract readonly design: {
     controls: Record<Key, readonly [string, ...unknown[]]>
     advice: Record<Key, string>
@@ -43,13 +45,13 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
   protected get keys() { return deviceKeys(this.track) }
   protected get bypassed() { return this.settings[this.keys[this.powerKey]] >= .5 }
   protected get mix(): number { return 100 }
-  protected get active() { return !!this.running && !this.bypassed && !!this.mix && !!this.settings.audioLevel }
+  protected get active() { return !!this.running && !this.bypassed && !!this.mix && !!this.outputs.destination }
 
   protected get blocked() {
     const id = this.track, s = this.settings
     if (this.bypassed) return 'Bypassed'
     if (!this.mix) return 'Dry only'
-    if (!s.audioLevel) return 'Master level 0'
+    if (!this.outputs.destination) return this.outputs.muteReason('Master level 0')
     if (!this.running) return 'Playback stopped'
     if (isReturn(id)) {
       const reason = returnStatus(s, id)
