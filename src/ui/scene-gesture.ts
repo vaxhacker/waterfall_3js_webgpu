@@ -10,7 +10,7 @@ export class SceneGesture implements ReactiveController {
     stop: () => void
     refresh: () => void
     event: PointerEvent
-    stops: Set<() => void>
+    stops: Map<() => void, () => void>
     clear: () => void
   }>()
 
@@ -26,25 +26,34 @@ export class SceneGesture implements ReactiveController {
     host.addController(this)
   }
 
-  capture(event: PointerEvent, stop: () => void) {
+  /** A window blur can cancel a drag in its own scene. A cut or detach
+   * only retires the hand. Using separate window listeners for these two
+   * paths makes rollback depend on which listener happened to run first. */
+  capture(event: PointerEvent, stop: () => void, onBlur = stop) {
     const target = event.currentTarget as HTMLElement
     target.setPointerCapture(event.pointerId)
-    this.watch(event, stop)
+    this.watch(event, stop, onBlur)
   }
 
-  watch(event: PointerEvent, stop: () => void) {
+  watch(event: PointerEvent, stop: () => void, onBlur = stop) {
     const { pointerId } = event
     const target = event.currentTarget as HTMLElement
     const previous = this.active.get(pointerId)
     // Some drawn axes first move well after pointerdown. Add their
     // releases to the original capture instead of losing its cleanup.
     if (previous && (previous.event === event || event.type === 'pointermove')) {
-      previous.stops.add(stop)
+      previous.stops.set(stop, onBlur)
       return
     }
     previous?.clear()
-    const stops = new Set([stop])
-    const finish = () => { for (const release of stops) release() }
+    const owner = this.host.scene
+    const stops = new Map([[stop, onBlur]])
+    const finish = (blur = false) => {
+      for (const [release, cancel] of stops) {
+        if (blur && owner === this.host.scene) cancel()
+        else release()
+      }
+    }
     const watch = new AbortController()
     const { signal } = watch
     let stale = false
@@ -67,8 +76,9 @@ export class SceneGesture implements ReactiveController {
     window.addEventListener('pointerup', end, { signal, capture: true })
     window.addEventListener('pointercancel', end, { signal, capture: true })
     window.addEventListener('blur', () => {
-      if (!stale && !released) finish()
+      const active = !stale && !released
       clear()
+      if (active) finish(true)
     }, { signal })
     const refresh = () => {
       if (stale && input) shown = input.value
@@ -100,7 +110,7 @@ export class SceneGesture implements ReactiveController {
       finish()
       end(e)
     }, { signal })
-    this.active.set(pointerId, { event, stops, owner: this.host.scene, clear, stop: retire, refresh })
+    this.active.set(pointerId, { event, stops, owner, clear, stop: retire, refresh })
   }
 
   /** Lit can reuse the same range for a different parameter in this visit. */

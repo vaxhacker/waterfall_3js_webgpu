@@ -167,6 +167,24 @@ test('a native drag retires on a cut or a new parameter, including a late mouseu
   }
 })
 
+test('only a blur within the same visit cancels a stroke, including axes acquired later', () => {
+  for (const ending of ['blur', 'pending', 'loaded', 'retired', 'up']) {
+    const panel = host(), gestures = new SceneGesture(panel), input = range()
+    const down = { currentTarget: input, pointerId: 5 }
+    const events = []
+    gestures.capture(down, () => events.push('drop'), () => events.push('undo'))
+    gestures.watch({ ...down, type: 'pointermove' }, () => events.push('axis'))
+    if (ending === 'pending' || ending === 'loaded') panel.scene = {}
+    if (ending === 'loaded') gestures.hostUpdate()
+    if (ending === 'retired') gestures.retire()
+    if (ending === 'up') fire('pointerup', { pointerId: 5 })
+    fire('blur', {})
+    fire('blur', {})
+    gestures.hostDisconnected()
+    assert.deepEqual(events, ending === 'up' ? [] : [ending === 'blur' ? 'undo' : 'drop', 'axis'], ending)
+  }
+})
+
 test('a disconnected editor releases capture and leaves no stale input filter on return', () => {
   const panel = host(), gestures = new SceneGesture(panel), input = range()
   let retired = 0

@@ -151,8 +151,7 @@ export class DroneStudio extends InstrumentPanel {
       offsetX: grab ? x(start) : 0, offsetY: grab ? y(start) : 0,
     }
     target.focus({ preventScroll: true })
-    this.gestures.capture(event, () => this.release())
-    window.addEventListener('blur', this.cancel)
+    this.gestures.capture(event, () => this.release(), this.cancel)
     if (!grab) this.move(event)
   }
   private move(event: PointerEvent) {
@@ -170,7 +169,6 @@ export class DroneStudio extends InstrumentPanel {
   private release() {
     const drag = this.drag
     delete this.drag
-    window.removeEventListener('blur', this.cancel)
     if (drag?.target.hasPointerCapture(drag.id)) drag.target.releasePointerCapture(drag.id)
   }
   private readonly cancel = () => {
