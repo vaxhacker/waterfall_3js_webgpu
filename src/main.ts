@@ -3786,7 +3786,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
       @tune=${editsBank ? (e: CustomEvent<Partial<Settings>>) => {
-        const bank = this.mixerBank(e)
+        // The pinned Master belongs to the listener whichever bank is open.
+        const bank = personalEdit(e.detail) ? undefined : this.mixerBank(e)
         if (bank) this.tuneMixer(bank, e.detail)
         else tune(e)
       } : tune}

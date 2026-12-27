@@ -94,6 +94,15 @@ export async function checkMixBanks(page, app) {
     return ['A','B'].map(side=>el.mix.slot(side).settings.routes.audioMixFallsDry ?? 0)
   })
   assert.deepEqual(mapped, [0, 0], 'only B loses its mapping')
+  // The embedded desk is editing B while A leads. Only the master
+  // fader is shared. Channel mutes and mappings above still belong to B.
+  const master = embedded.locator('.console mix-strip[track=Master]').getByRole('slider', { name: 'Master volume' })
+  for (const [key, volume] of [['Home', 0], ['PageUp', 10]]) {
+    await master.press(key)
+    const levels = await app.evaluate(el => ['A', 'B'].map(side => el.lab.crossfader.slot(side).settings.audioLevel))
+    assert.deepEqual(levels, [volume, volume])
+    assert.deepEqual(await state(), before)
+  }
   await embedded.locator('.banks button').getByText('A',{ exact: true }).click()
   await chosen(mixer, 'A')
   await embedded.locator('.banks button').getByText('B',{ exact: true }).click()
