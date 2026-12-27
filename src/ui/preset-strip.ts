@@ -10,6 +10,8 @@ export interface StripPreset {
   /** The number printed on the card. */
   number?: number
   patch: Partial<Settings>
+  /** For structured settings whose transport can advance independently. */
+  matches?: (settings: Settings) => boolean
 }
 /** Draws one preset at the size of the canvas. */
 export type PresetPainter = (canvas: HTMLCanvasElement, patch: Partial<Settings>) => void
@@ -86,7 +88,7 @@ export class PresetStrip extends LitElement {
     const turn = (way: -1 | 1) => rail ? html`<button type="button" class="turn" aria-label=${way < 0 ? 'Earlier presets' : 'More presets'}
       ?disabled=${!more[way < 0 ? 0 : 1]} @click=${() => this.turn(way)}>${icon(way < 0 ? 'left' : 'right', 16)}</button>` : nothing
     return html`${turn(-1)}<div role="group" aria-label=${this.label} @scroll=${this.measure}>${this.presets.map(preset => html`<button type="button"
-      aria-label=${`${preset.name} preset`} aria-pressed=${!!this.settings && matchesRecipe(this.settings, preset.patch)}
+      aria-label=${`${preset.name} preset`} aria-pressed=${!!this.settings && (preset.matches?.(this.settings) ?? matchesRecipe(this.settings, preset.patch))}
       @click=${() => this.apply(preset)}>${this.paint ? html`<canvas width="156" height="106" aria-hidden="true"></canvas>` : nothing}
       <span>${preset.number === undefined ? nothing : html`<small>${String(preset.number).padStart(2, '0')}</small>`}${preset.name}</span></button>`)}</div>${turn(1)}`
   }

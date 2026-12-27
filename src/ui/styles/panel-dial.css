@@ -1,24 +1,21 @@
 :host {
   display: grid;
   position: relative;
-  width: var(--dial-size, 54px);
+  width: var(--dial-size, 75px);
   aspect-ratio: 1;
   place-items: center;
   border-radius: 50%;
 }
-:host::before {
-  content: '';
+svg {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background:
-    radial-gradient(closest-side, transparent 81%, currentColor 82% 85%, transparent 86%),
-    repeating-conic-gradient(from -141.5deg, currentColor 0 3deg, transparent 3.5deg 28deg);
-  mask: radial-gradient(closest-side, transparent 80%, black 81%),
-    conic-gradient(from -142deg, black 0 284deg, transparent 284deg);
-  mask-composite: intersect;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  font: 8px Arial, sans-serif;
+  fill: currentColor;
 }
-.dial-face { width: 69%; }
+.dial-face { width: 65%; }
 input {
   position: absolute;
   inset: 0;
@@ -32,5 +29,5 @@ input {
 :host(:focus-within) { box-shadow: 0 0 0 2px #005fba; }
 @media (forced-colors: active) {
   input { opacity: 1; }
-  .dial-face, :host::before { visibility: hidden; }
+  .dial-face, svg { visibility: hidden; }
 }

@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/sim/px24'
+    export * from './src/sim/px24-presets'
     export { defaults, controls, preset } from './src/sim/settings'
     export { advanceLive, modulate, renderSettings, retune } from './src/sim/modulation'
     export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
@@ -27,6 +28,27 @@ test('PX-24 is in Rhythm and does nothing before Run', () => {
   const s = { ...m.defaults, px24: m.initialPattern() }
   assert.equal(m.modulate(s, 2), s)
   assert.equal(m.validateSettings(s).px24.on, false)
+})
+
+test('all eight programs round-trip, keep transport and mutes, and start their visual lanes smooth', () => {
+  const p = { ...m.initialPattern(), on: true, sync: true, start: 1.25, offset: 4 }
+  p.lanes[1].muted = true
+  assert.equal(m.px24Presets.length, 8)
+  assert.equal(new Set(m.px24Presets.map(item => item.name)).size, 8)
+  for (const program of m.px24Presets) {
+    const loaded = m.loadProgram(p, program)
+    const saved = m.readPattern(loaded)
+    assert.deepEqual(saved, loaded)
+    assert.deepEqual([saved.on, saved.sync, saved.start, saved.offset], [true, true, 1.25, 4])
+    assert.equal(saved.lanes[1].muted, true)
+    assert.deepEqual(m.px24Presets.filter(item => m.matchesProgram(saved, item)), [program])
+    for (const lane of saved.lanes) {
+      if (!lane.key.startsWith('audio')) assert.equal(lane.glide, 100)
+    }
+    loaded.lanes[0].values[0] = (loaded.lanes[0].values[0] + 1) % 101
+    assert.equal(m.matchesProgram(loaded, program), false)
+    assert.deepEqual(m.loadProgram(loaded, p), p)
+  }
 })
 
 test('audio and picture share a downbeat, wrap independently and release to the scene', () => {

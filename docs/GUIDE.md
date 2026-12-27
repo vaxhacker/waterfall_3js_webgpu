@@ -396,6 +396,10 @@ Click a numeric readout for exact entry. Enter commits a valid value. Escape can
 
 **Draw a pattern** in **Apps → Rhythm → PX-24**. Press **Run** to pulse the low roar and fine spray while mist and bloom rise and fall. Turn on sound to hear the **AUD** lanes. The **VIS** lanes work with sound off. Choose a lane’s jack or name and filter by **Audio** or **Visual** to map a parameter. PX-24 leaves notes, pitches, strikes and scores alone.
 
+**Try a preset** above the lanes. Each miniature shows the four shapes, amber for sound and teal for picture. **Long Swell** moves slowly. **Seven Falls** layers loops of different lengths. **Prism Drift** moves only the picture, and **Tape Bloom** pairs echo with video feedback. The arrows reveal more presets on narrow screens.
+
+A preset changes the destinations, step values, ranges, lengths, Glide, Rate and Swing. Playback, Sync, Audio BPM and lane mutes stay as you left them. **Restore pattern** returns to the pattern you had before auditioning presets. If you edit a preset and then pick another, Restore brings back that edit. Save the scene to keep a pattern after closing the panel.
+
 In **Dials**, drag up or down to turn one step. The red lights show each loop’s position. Narrow rows use faders so all 24 steps fit. Switch to **Bars** to see the shape in amber for audio and teal for visuals. Both views let you drag across a row to draw. Type exact values below the knobs. Use ← and → to select a step, ↑ and ↓ to change it, or Shift with ↑ and ↓ to move by ten. The **From** and **To** values set the range in the control’s own units. Swap them to reverse the motion. **Glide** at zero jumps to each value. At 100% it takes the whole step to get there.
 
 **Smooth a jump in the picture.** Drag the lane’s **Glide** slider all the way right, or select its letter and choose **Smooth**. This sets **Glide** to 100%, including the return to step one. **Cut** switches instantly. For a quick move and a pause, try 40%. The panel shows how long the move takes. Swing alternates between the two times shown. New visual mappings start smooth. Opening a saved scene keeps its own glide values.
