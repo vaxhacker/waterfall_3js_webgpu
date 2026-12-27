@@ -109,7 +109,9 @@ export class PlacedStones {
         GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE,
       )
       const instances = make('Placed rocks', 8 * 64, GPUBufferUsage.VERTEX)
-      meshes.forEach((mesh, i) => device.queue.writeBuffer(vertices, i * this.count * 32, mesh.vertices))
+      for (const [i, mesh] of meshes.entries()) {
+        device.queue.writeBuffer(vertices, i * this.count * 32, mesh.vertices)
+      }
       device.queue.writeBuffer(indices, 0, meshes[0]!.indices)
       return { vertices, indices, instances }
     })
