@@ -4,12 +4,13 @@ import { once } from 'node:events'
 import { existsSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { resolve } from 'node:path'
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { startupOutcome, startupRequests } from './startup-requests.mjs'
 import { build } from 'esbuild'
 import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
+import { packageMode, recordPackage, verifyPackage } from '../build/test-package.mjs'
 import { checkTestSelection } from '../build/test-selection.mjs'
 import { cpuLanes, testCpus, workerThreads } from './cores.mjs'
 import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testPlan } from './test-plan.mjs'
@@ -47,6 +48,92 @@ test('an oversized diagnostic keeps every worker result and the original bytes',
   const truncated = await readTap([Buffer.from(header + 'diagnostic'.repeat(8000))], folder, 100)
   assert.deepEqual([...tapResults(truncated)].slice(1), ['ok 1 - clean'])
   assert.notEqual(report.path, truncated.path)
+})
+
+test('a package pin can never silently select a rebuild or a different target', () => {
+  const proof = '.cache/test-package.json'
+  const input = 'package-' + 'a'.repeat(64)
+  const record = { WATERFALL_RECORD_PACKAGE: '1' }
+  const manifest = { WATERFALL_TEST_PACKAGE: proof }
+  const pinned = { WATERFALL_CHECK_INPUT: input }
+  const both = { ...pinned, ...manifest }
+  const browser = (env, args = []) => packageMode(true, false, args, env)
+  assert.deepEqual(browser(both), { proof, input, record: false })
+  assert.equal(browser({ WATERFALL_CHECK_INPUT: 'some-other-check' }).proof, undefined)
+  assert.equal(packageMode(false, false, [], record).record, true)
+  assert.throws(() => browser(pinned), /requires WATERFALL_TEST_PACKAGE/)
+  assert.throws(() => browser(manifest), /WATERFALL_CHECK_INPUT/)
+  assert.throws(() => browser({ ...manifest, WATERFALL_CHECK_INPUT: 'package-short' }), /WATERFALL_CHECK_INPUT/)
+  assert.throws(() => browser(both, ['--balance']), /packaged browser/)
+  assert.throws(() => browser(both, ['--interface', '--write-paths']), /packaged browser/)
+  assert.throws(() => browser(both, ['--artwork']), /packaged browser/)
+  assert.throws(() => browser(both, ['--quality', '--baseline']), /packaged browser/)
+  assert.throws(() => browser(record), /production build/)
+  assert.throws(() => packageMode(false, true, [], record), /production build/)
+  assert.throws(() => packageMode(false, false, [], both), /packaged browser/)
+  assert.throws(() => packageMode(true, false, [], both, 'tests'), /same checkout/)
+  assert.throws(() => packageMode(false, false, [], record, 'tests'), /same checkout/)
+})
+
+test('browser checks require both complete editions on the recorded revision', async t => {
+  await mkdir('.cache', { recursive: true })
+  const root = await mkdtemp('.cache/browser-check-')
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const dist = root + '/dist'
+  const site = ['index.html', 'version.json', 'audio/water.wav', 'audio/field/shore.mp3', 'audio/song.mp3']
+  const audio = ['audio/water.wav', 'audio/song.mp3']
+  const stamp = 'feedface01234567'
+  const head = '1'.repeat(40), tree = '2'.repeat(40)
+  const snapshot = () => ({ head, tree })
+  const proof = root + '/.cache/test-package.json'
+  const write = (name, contents) => writeFile(dist + '/' + name, contents)
+  await mkdir(dist + '/audio/field', { recursive: true })
+  await writeFile(root + '/package.json', JSON.stringify({ version: '1.2.3' }))
+  await write('version.json', JSON.stringify(stamp))
+  await write('site.json', JSON.stringify(site))
+  for (const file of ['offline.html', ...site.filter(name => !name.endsWith('.json'))]) await write(file, file)
+
+  const record = (files = audio, before = snapshot()) => recordPackage(before, '1.2.3', files, root, snapshot)
+  await assert.rejects(record([...audio, site[3]]), /soak files/)
+  await assert.rejects(record(audio, { head: tree, tree }), /checkout changed/)
+  const pin = 'package-' + await record()
+  const verify = (input = pin, inspect = snapshot) => verifyPackage(proof, input, root, inspect)
+  assert.deepEqual(await verify(), audio)
+  await assert.rejects(verify('wrong'), /WATERFALL_CHECK_INPUT/)
+  await assert.rejects(verify(pin, () => ({ head: tree, tree })), /wrong commit/)
+  await assert.rejects(verify(pin, () => ({ head, tree: head })), /wrong commit/)
+  let calls = 0
+  await assert.rejects(verify(pin, () => ({ head, tree: calls++ ? head : tree })), /checkout changed/)
+  const body = await readFile(proof, 'utf8')
+  await writeFile(proof, body + '\n')
+  await assert.rejects(verify(), /WATERFALL_CHECK_INPUT/)
+  await writeFile(proof, body)
+  for (const file of ['index.html', 'audio/field/shore.mp3', 'offline.html']) {
+    await write(file, 'modified')
+    await assert.rejects(verify(), /changed /)
+    await rm(dist + '/' + file)
+    await assert.rejects(verify(), /missing package files/)
+    await write(file, file)
+  }
+  await write('extra.js', 'stale')
+  await assert.rejects(verify(), /unexpected/)
+  await assert.rejects(record(), /unexpected/)
+  await rm(dist + '/extra.js')
+  await write('version.json', JSON.stringify('1000000000000000'))
+  await assert.rejects(verify(), /wrong version/)
+  await write('version.json', JSON.stringify(stamp))
+  await write('site.json', JSON.stringify([...site, 'index.html']))
+  await assert.rejects(verify(), /missing package files/)
+  await write('site.json', JSON.stringify(site))
+  if (process.platform !== 'win32') {
+    await symlink('index.html', dist + '/alias.html')
+    await assert.rejects(verify(), /regular file/)
+    await rm(dist + '/alias.html')
+    await symlink('audio', dist + '/nested')
+    await assert.rejects(verify(), /regular file/)
+    await rm(dist + '/nested')
+  }
+  assert.deepEqual(await verify(), audio)
 })
 
 test('every Node suite runs from one npm test entry and browser helpers have a test entry point', async t => {
