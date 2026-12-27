@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkSourceBindings } from './source-bindings.mjs'
 
 // Count real Lit commits on the same mounted faces. A routed value can
 // stay fixed while the author changes the underlying knob.
@@ -113,6 +114,7 @@ export async function checkMixerRefresh(app) {
   assert.deepEqual(changes.levels, [0, 43, changes.fresh])
   assert.ok(changes.mounted)
   await checkRackOwnership(app)
+  await checkSourceBindings(app)
   await checkIndependentSources(app)
   await checkStereoClock(app)
 }

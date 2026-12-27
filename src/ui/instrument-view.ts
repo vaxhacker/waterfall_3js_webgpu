@@ -153,10 +153,23 @@ export class InstrumentView extends AudioPanel {
     const voice = this.spec.monitor ?? this.spec.voice
     return voice && this.sourceAudio?.readVoice(voice)
   }
+  /** An editor can finish a gesture after a bank or channel switch. */
+  private currentSource(event: Event) {
+    const face = event.currentTarget
+    return face instanceof HTMLElement && face.isConnected &&
+      face.localName === definitions[this.app].element && 'scene' in face && face.scene === this.owner
+  }
   private play(event: CustomEvent<{ note: number; velocity: number }>) {
     const voice = this.spec.voice
-    if (this.playing && this.audible && voice)
+    if (this.playing && this.audible && voice && this.currentSource(event))
       this.sourceAudio?.playVoice(voice, event.detail.note, event.detail.velocity)
+  }
+  private beginVoice(event: Event) {
+    const { voice } = this.spec
+    if (this.playing && this.audible && voice && this.currentSource(event)) this.sourceAudio?.beginVoice(voice)
+  }
+  private clearTail(event: Event) {
+    if (this.currentSource(event)) this.sourceAudio?.clearTail()
   }
   protected override get audioView() {
     return this.spec.bus
@@ -189,12 +202,24 @@ export class InstrumentView extends AudioPanel {
         case 'running': inputs.running = this.playing; break
         case 'scene': inputs.scene = this.owner; break
         case 'readClock': inputs.readClock = this.readBeamClock; break
+        case 'camera': inputs.camera = this.rig?.camera; break
+        case 'readField': inputs.readField = this.sourceAudio?.readField; break
         case 'doused': inputs.doused = !!this.doused; break
         case 'windowLive': inputs.live = this.standalone ? this.settings : undefined; break
         case 'windowRig': inputs.rig = this.standalone ? this.rig : undefined; break
         case 'windowRunning': inputs.running = this.standalone && this.playing; break
         default: inputs[need] = this[need]
       }
+    }
+    // Both a standalone instrument and the selected Mixer strip receive
+    // the same transport. Extra inputs stay with the app definition.
+    if (this.spec.bus) {
+      const audio = this.sourceAudio
+      return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}
+        .scene=${this.owner} .running=${this.playing && this.audible} .readTime=${this.readTime}
+        .beatClock=${audio?.readStep} .readTick=${audio?.readTick} .meterLevels=${audio?.meterLevels}
+        .readVoice=${this.readVoice} @instrument-note=${this.play} @begin-voice=${this.beginVoice}
+        @clear-tail=${this.clearTail} ?preview=${preview} ${properties(inputs)}></${tag}>`
     }
     return html`<${tag} .settings=${this.base ?? this.settings} .editVisit=${this.owner} .pins=${this.pins}
       ?preview=${preview} ${properties(inputs)}></${tag}>`
@@ -235,26 +260,8 @@ export class InstrumentView extends AudioPanel {
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
-    if (this.app === 'field') return html`<${tag} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}
-      .scene=${this.owner} .running=${this.playing && this.audible} .readField=${this.sourceAudio?.readField}
-      .meterLevels=${this.sourceAudio?.meterLevels}></${tag}>`
-    if (this.app === 'chant') return html`<chant-studio .scene=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings}
-      .pins=${this.pins} .running=${this.playing && this.audible} .readVoice=${this.readVoice}
-      .watchVideo=${this.watchVideo} .camera=${this.rig?.camera}></chant-studio>`
-    if (this.app === 'panford') return html`<pan-ford-studio .scene=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings}
-      .pins=${this.pins} .running=${this.playing && this.audible}
-      .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.sourceAudio?.meterLevels}
-      .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.sourceAudio?.clearTail()}
-      @begin-voice=${() => { if (this.playing && this.audible) this.sourceAudio?.beginVoice('PanFord') }}></pan-ford-studio>`
     if (this.app === 'interface') return html`<${tag} .editVisit=${this.owner} .settings=${this.settings} .base=${this.base ?? this.settings} .pins=${this.pins}></${tag}>`
-    // Scene-wide sound controls (PUREMOODS) request live readings in
-    // the registry. Only a channel source uses the strip's live settings.
-    if (definition.group !== 'Sound' || !definition.bus) return this.editor(tag, definition.needs)
-    return html`<${tag} .settings=${this.settings} .pins=${this.pins}
-      .running=${this.playing && this.audible}
-      .readTime=${this.readTime} .beatClock=${this.sourceAudio?.readStep} .readTick=${this.sourceAudio?.readTick}
-      .meterLevels=${this.sourceAudio?.meterLevels} .base=${this.base ?? this.settings} .scene=${this.owner}
-      .readVoice=${this.readVoice} @instrument-note=${this.play}></${tag}>`
+    return this.editor(tag, definition.needs)
   }
 }
 customElements.define('instrument-view', InstrumentView)

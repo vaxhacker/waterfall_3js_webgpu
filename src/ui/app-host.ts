@@ -80,10 +80,6 @@ export class AppHost {
   private readonly readPaces = () => this.lab.sim.paces
   private readonly readSpheres = () => this.lab.sim
   private readonly liveSwitch = () => this.lab.crossfader?.switcher
-  private readonly rhythmClock = (e: CustomEvent<(read: () => number) => void>) => {
-    const { lab } = this
-    e.detail(() => lab.audio.readTick() ?? lab.sim.signalTime * lab.live.audioTempo / 15)
-  }
 
   render(id: EditorId, inputs: Inputs, frame?: Frame, listener?: StudioHost): TemplateResult {
     const { lab } = this, { sim } = lab
@@ -98,7 +94,7 @@ export class AppHost {
         .watchVideo=${frame && !error ? lab.watchVideo : undefined} .rig=${frame ? lab.camera : undefined}
         .reader=${lab.audio.enabled && !frame?.away ? lab.audio.meterLevels : undefined}
         .sampleRate=${lab.audio.sampleRate}
-        @rhythm-clock=${this.rhythmClock} @toggle-audio=${frame?.sound}></sound-mixer>`
+        @toggle-audio=${frame?.sound}></sound-mixer>`
       case 'color': return html`<color-console .base=${base} .editVisit=${seen?.visit} .sceneKey=${seen?.scene ?? index}
         .settings=${settings()} .reader=${frame || lab.ready ? lab.readColorScope : undefined}
         .inkReader=${frame ? lab.readInk : undefined} .inspectGrade=${frame ? lab.previewGrade : undefined}
@@ -122,7 +118,7 @@ export class AppHost {
     }
 
     const { needs } = definitions[id]
-    const rig = needs.includes('rig') || (frame && needs.includes('windowRig'))
+    const rig = needs.includes('rig') || needs.includes('camera') || (frame && needs.includes('windowRig'))
     const origin = needs.includes('origin')
     const material = id === 'liquid' || id === 'walker'
     // Sample before the material blend so previews apply it only once.
