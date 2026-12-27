@@ -337,7 +337,7 @@ test('Glass and Sonar fit after the lane shift, leaving the glass transient and 
     const { nodes, node, starts } = players()
     const s = score(scene({ audioRoot: 98, audioMood: mood, audioRing1Voice: voice, audioRing1Pitch: pitch,
       audioRing2Level: 0, audioRing3Level: 0 }), 0)
-    m.createPercussion(nodes, {}, node()).pulse(s, 0, 0)
+    m.createPercussion(nodes, { duration: 4 }, node()).pulse(s, 0, 0)
     return { s, starts }
   }
   for (const shift of [-12, -5, 0, 7, 12]) {
