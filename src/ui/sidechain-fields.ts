@@ -4,7 +4,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import { logarithmicDial } from '../sim/dials'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import { envelopeLevel } from '../sim/modulation'
-import { envelopeScreen } from './lfo-scope'
+import { envelopeIcon } from './sensor-envelope'
 import { envelopeOutputs, envelopeSource, isPictureLane, isTrigger, pictureTarget, scoreSource, sensorIndex } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'
 import { children, depthFor, display, newConnection, projectRoute, signalName, targetLabel } from './input-routing'
@@ -75,23 +75,13 @@ export class SidechainFields extends LitElement {
     .envelope label { padding:5px 8px; border:1px solid #10181c; border-radius:4px; background:#17282d; }
     .envelope label strong { font:600 12px ui-monospace,monospace; }
     .envelope input { min-height:22px; cursor:ew-resize; }
-    .outputs, .gates { margin-top:7px; display:flex; align-items:center; gap:5px; }
-    .outputs button.route-key, .gates button.route-key { flex:1; padding-inline:3px; min-width:0; }
-    .outputs button.route-key[aria-pressed=true], .gates button.route-key[aria-pressed=true] { background:#82e2d5; color:#102427; }
+    .outputs { margin-top:7px; display:flex; align-items:center; gap:5px; }
+    .outputs button.route-key { flex:1; padding-inline:3px; min-width:0; }
+    .outputs button.route-key[aria-pressed=true] { background:#82e2d5; color:#102427; }
     .source-info .outputs { margin-top:0; flex:1 0 145px; }
-    .direct { display:grid; gap:5px; }
-    .direct .envelope-screen, .direct .envelope, .direct .gates { margin:0; }
-    .direct .envelope label { padding-block:3px; }
+    details .outputs button.route-key:not(.toggle,.pin) { flex-direction:column; gap:4px; padding:6px; }
+    .outputs svg { width:100%; max-width:88px; height:22px; color:#98f5e9; pointer-events:none; }
     .outputs b { font:700 11px ui-monospace,monospace; letter-spacing:.06em; }
-    .envelope-screen {
-      background:#0a1a22; border-radius:4px; padding:6px; display:flex; align-items:center;
-      color:#87e7d9; gap:8px; margin:8px 0; font:600 11px/1.5 ui-monospace,monospace;
-    }
-    .envelope-screen svg { min-width:0; height:48px; flex:1; }
-    .envelope-screen div { flex:none; text-align:right; }
-    .trace { fill:none; stroke:currentColor; stroke-width:1.5; vector-effect:non-scaling-stroke; }
-    .ticks { stroke:#ffd087; stroke-dasharray:2 2; }
-    .envelope-screen circle { fill:#ffd087; }
     .travel { height:7px; position:relative; margin:6px 3px 2px; background:#273b41; border-radius:2px; }
     .travel span { position:absolute; height:100%; background:#32736d; }
     .travel i { position:absolute; width:2px; background:#dae3ef; height:11px; top:-2px; }
@@ -148,26 +138,13 @@ export class SidechainFields extends LitElement {
       <button class="route-key" aria-label=${'Use ADSR ' + channel} aria-pressed=${lane === id}
         @click=${() => {
           if (lane !== id) this.change(newConnection(this.base,this.param,id))
-        }}>${channel}</button>`)}</div>`
+        }}>${channel}${envelopeSource(lane) ? nothing : envelopeIcon(this.base,channel)}</button>`)}</div>`
   }
   private envelope(lane: number) {
     const id = envelopeSource(lane)
     if (id) {
-      const s = this.base
-      const now = () => this.chain?.readSignalTime?.() ?? s.lfoClock.time
-      const loop = `loop${id}` as const
-      const editor = html`<div class="direct">
-        <small>Timing and retrigger shared with LFO ${id}</small>
-        ${envelopeScreen(s,id,now(),matchMedia('(prefers-reduced-motion: reduce)').matches,true)}
-        ${this.stages([`attack${id}`,`decay${id}`,`sustain${id}`,`hold${id}`,`release${id}`])}
-        <div class="gates">
-          <button class="route-key" aria-pressed=${s[loop]} @click=${() => emit(this,'tune',{ [loop]:!s[loop] })}>Loop</button>
-          <button class="route-key" @click=${() => {
-            const triggers = s.lfoClock.triggers.slice()
-            triggers[envelopeOutputs.findIndex(o => o.channel === id)] = now()
-            emit(this,'tune',{ lfoClock:{ ...s.lfoClock,triggers } })
-          }}>Retrigger</button>
-        </div></div>`
+      const editor = html`<sensor-envelope ?inline=${this.inline} .base=${this.base} .channel=${id}
+        .clock=${this.chain?.readSignalTime}></sensor-envelope>`
       return this.inline ? editor : html`<details><summary>Envelope · ADSR ${id}</summary>${editor}</details>`
     }
     if (scoreSource(lane)) return this.inline

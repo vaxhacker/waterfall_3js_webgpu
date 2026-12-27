@@ -298,7 +298,7 @@ const tinselFit = bench(async (fixture, page) => {
 })
 
 const { checkEnvelopeOutput, checkQuickSource, checkDestinationPicker, checkClickMapping, checkInputWindow, checkMixerMapping } = await import('./input-window.mjs')
-const envelopeOutput = bench(checkEnvelopeOutput)
+const envelopeOutput = bench(checkEnvelopeOutput, { hasTouch:true })
 const quickSource = bench(checkQuickSource)
 const destinationPicker = bench(checkDestinationPicker)
 const clickMapping = bench(checkClickMapping, { hasTouch:true })

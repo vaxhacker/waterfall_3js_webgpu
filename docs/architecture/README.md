@@ -171,7 +171,9 @@ Worklet code runs on the audio thread in a separate scope. Include every helper 
 
 [`Sidechain`](../../src/sim/sidechain.ts) listens to one source at a time. Mic, Tab and File feed analysis only. Water uses physics contacts and an optional [waterfall pickup](../../src/sim/environmental-water.ts), so it works with sound off. Both paths scale the follower level by depth. [Modulation](../../src/sim/modulation.ts) reads `chain.value` on routes with bit `16` set. A route can also follow a frequency lane, a sensor in the scene, a score lane or an envelope.
 
-In Sens0R, open Signals → Level and trigger settings → ADSR to select an envelope for Matrix. The A–D outputs occupy saved lane IDs 44–47. Each reads the authored attack, decay, sustain level, sustain time and release on the scene signal clock. Timing, loop and retrigger are shared with that oscillator. Waveform, oscillator depth, ADSR enable, scene depth and audio input have no effect on the direct output. A finished one-shot stays at zero until retriggered. The existing SC amount and range apply independently per destination.
+In Sens0R, open Signals → Level and trigger settings → ADSR to select an envelope for Matrix. Drag a point horizontally to change the stage time. Drag either middle point vertically to change the sustain level. The five values below the graph also accept dragging and arrow keys. The same editor opens on an assigned destination.
+
+The A–D outputs occupy saved lane IDs 44–47. Each reads the authored attack, decay, sustain level, sustain time and release on the scene signal clock. Timing, loop and retrigger are shared with that oscillator. Waveform, oscillator depth, ADSR enable, scene depth and audio input have no effect on the direct output. A finished one-shot stays at zero until retriggered. The existing SC amount and range apply independently per destination.
 
 These lanes stay outside the sensor mask, Glue detector list and Source shortcuts. The saved scene and share-link round trip is covered in tests/scene-sensors.test.mjs. Older builds reject the new IDs, including a remembered lane after disconnect.
 

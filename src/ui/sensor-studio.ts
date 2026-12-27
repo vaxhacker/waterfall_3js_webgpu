@@ -13,6 +13,7 @@ import { consumers, signalName } from './input-routing'
 import { RouteEditor } from './route-editor'
 import { contactKeys, sensorKeys } from './sensor-layout'
 import { revealSetting } from './reveal'
+import { envelopeIcon } from './sensor-envelope'
 import { VisibleMeter } from './visible-meter'
 import './environmental'
 import './sensor-screen'
@@ -173,7 +174,7 @@ export class SensorStudio extends RouteEditor {
           this.selectView('Matrix')
           await this.updateComplete
           await this.targets?.prepareEnvelope(id)
-        }}>${channel} ↗</button>`)}</div>`
+        }}><span>${channel} ↗</span>${envelopeIcon(this.base,channel)}</button>`)}</div>`
   }
   private signals() {
     return html`<h3>Level <span>Shared by scene and picture readings</span></h3>

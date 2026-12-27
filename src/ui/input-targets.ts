@@ -226,6 +226,8 @@ export class InputTargets extends SettingsPanel {
     const canMap = !this.savedOnly && (!this.inputOnly || !!this.chain?.mode)
     const canChoose = this.origin === undefined && !this.inputOnly
     const choosing = canChoose && (this.choosing ?? !keys.length)
+    const preview = canChoose && canMap && !choosing && !this.cancelMapping &&
+      !(this.expanded && this.connected(this.expanded)) && envelopeSource(this.lane)
     if (!canMap && !keys.length) return nothing
     return html`<div class="route-panel matrix-case">
       ${canMap ? html`
@@ -261,6 +263,8 @@ export class InputTargets extends SettingsPanel {
           </div>
         </div>
       ` : nothing}
+      ${preview ? html`<sensor-envelope class="preview" .base=${this.base} .channel=${preview}
+          .clock=${this.chain?.readSignalTime}></sensor-envelope>` : nothing}
       ${keys.length ? html`<div class="connections" role="group" aria-label="Sidechain mappings">
         <div class="headings" aria-hidden="true">
           <span>Source → Envelope</span><span>Amount</span>
