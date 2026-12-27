@@ -21,6 +21,26 @@ export async function checkOctopus(studio, page) {
     await panel.locator('.tank img').evaluate(el => el.decode())
     assert.equal(await panel.locator('.port').count(), 8)
     await panel.getByText(/Master volume belongs to the listener/).waitFor()
+    // Equal visits keep the same instrument under the keyboard. A held
+    // key cannot write into the new visit until it comes up and is pressed again.
+    const dial = panel.locator('.source flow-slider input[type="range"]')
+    await dial.focus()
+    const node = await dial.elementHandle()
+    await page.keyboard.down('ArrowUp')
+    try {
+      await panel.evaluate(el => { el.scene = {} })
+      const stale = await node.evaluate(input => {
+        const event = new KeyboardEvent('keydown', { key: 'ArrowUp', repeat: true, cancelable: true, bubbles: true })
+        input.dispatchEvent(event)
+        return [input.isConnected, input.matches(':focus'), input.hasAttribute('data-manual-hold'), event.defaultPrevented]
+      })
+      assert.deepEqual(stale, [true, true, false, true])
+    } finally {
+      await page.keyboard.up('ArrowUp')
+      await node.dispose()
+    }
+    await page.keyboard.press('ArrowDown')
+    assert.equal(await panel.evaluate(el => el.settings.octopusInput), 50)
     const destinations = panel.locator('.destinations parameter-picker')
     assert.equal(await destinations.evaluate(el => el.allow('audioLevel')), false)
     await button('Mist density').click()

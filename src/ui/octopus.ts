@@ -5,6 +5,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import type { MacroTarget } from '../sim/macro-dials'
 import { addArm, editArm, octopusLimit, octopusSource, octopusTarget, pictureBlocked, setSource } from '../sim/octopus'
 import type { Parameter, Settings } from '../sim/settings'
+import { slideHolds, slideRests } from '../sim/rock-slide'
 import { settingScale } from '../sim/value-scale'
 import { sliderLabel } from './catalog'
 import { controlAvailable, keepsFocus } from './concealed'
@@ -175,8 +176,10 @@ export class OctopusStudio extends SettingsPanel {
     const { source, targets } = s.octopus
     const master = source === 'octopusInput'
     const reading = live[source] !== s[source] ? live[source] : undefined
-    // A replaced visit must not receive a late change from an open numeric editor.
-    return keyed(owner, html`<article>
+    // An unchanged input keeps its DOM and focus across visits. The slider
+    // retires its own key and pointer gestures. Replace the assignment forms
+    // so a late change from a numeric editor cannot rewire another scene.
+    return html`<article>
       <header>
         <h2>Octopus</h2>
         <span>${targets.length} / ${octopusLimit} arms</span>
@@ -192,21 +195,23 @@ export class OctopusStudio extends SettingsPanel {
             </div>
             ${this.choosing ? this.pick(true) : nothing}
             ${keyed(source, this.slider(source, sliderLabel(source), undefined, true, undefined, undefined, reading))}
-            ${master ? nothing : html`<button type="button" class="restore" data-setting="octopusInput"
+            ${master ? nothing : keyed(owner, html`<button type="button" class="restore" data-setting="octopusInput"
               @click=${() => {
                 if (owner !== this.sliderVisit || source !== this.settings.octopus.source || !controlAvailable(this)) return
                 this.choosing = false
                 this.wire(setSource(this.settings, 'octopusInput'), 'input')
-              }}>Use the Octopus dial</button>`}
+              }}>Use the Octopus dial</button>`)}
             <p>${master ? 'Turn the dial or map a signal to it. Change input to follow a scene control.'
               : 'This dial edits the scene control. Its movements here or elsewhere drive every arm.'}</p>
             <p>Master volume belongs to the listener. Use a channel level for volume changes in Octopus.</p>
           </div>
         </section>
-        <section class="destinations" aria-label="Destinations">
+        ${keyed(owner, html`<section class="destinations" aria-label="Destinations">
           <h3>Destinations</h3>
           <p>${targets.length ? 'Open an arm to set its range, reverse it or shape its curve.'
             : 'Choose a control below. Try Mist density and Crosswind together, then turn the input.'}</p>
+          ${slideHolds(source, s) || targets.some(t => slideHolds(t.key, s))
+            ? html`<p role="status">${sliderLabel('lip')} · ${slideRests}</p>` : nothing}
           ${targets.some(t => pictureBlocked(s, t.key)) ? html`<p role="status">Picture input skips
             ${targets.filter(t => pictureBlocked(s, t.key)).map(t => sliderLabel(t.key)).join(', ')}. Manual edits still work.</p>` : nothing}
           ${keyed(source, repeat(targets, t => t.key, (t, i) => html`<div class="arm">
@@ -223,9 +228,9 @@ export class OctopusStudio extends SettingsPanel {
           </div>`))}
           ${targets.length < octopusLimit ? this.pick(false)
             : html`<p role="status">All eight arms are connected. Remove a destination to add another.</p>`}
-        </section>
+        </section>`)}
       </div>
-    </article>`)
+    </article>`
   }
 }
 
