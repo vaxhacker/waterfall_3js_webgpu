@@ -106,6 +106,7 @@ import type { GrainLane } from './grain-score'
 import type { SceneLane } from './scene-signals'
 import { studioAdditions, studioBanks, withStudioEffects } from './studio-additions'
 import { insertDefaults, insertControls, isSpaceInsert, masteringKeys, type SpaceInsertKey } from './insert-design'
+import { stereoizer } from './stereoizer-design'
 import { audioDefaults, audioControls } from './audio-design'
 import { effectDefaults, effectControls } from './zone-effects'
 import { gradeDefaults, gradeControls, type GradeSettings } from './zones'
@@ -171,12 +172,12 @@ function splitAudio<T extends object>(table: T) {
   type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space>
   const original = {}, pipe = {}, space = {}
   for (const [key, value] of Object.entries(table)) {
-    if (studioAdditions.has(key) || masteringKeys.has(key)) continue
+    if (studioAdditions.has(key) || masteringKeys.has(key) || Object.hasOwn(stereoizer.controls, key)) continue
     const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
   const mastering = Object.fromEntries(Array.from(masteringKeys, key => [key, Reflect.get(table, key)]))
-  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, ...studioBanks(table), mastering as object] as const
+  return [original as Omit<T, Pipe | Space | keyof typeof stereoizer.controls>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, ...studioBanks(table), mastering as object] as const
 }
 const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults, studioFXDefaults, masteringDefaults] = splitAudio({ ...audio, ...insertDefaults })
 const [originalAudioControls, pipeControls, spaceControls, studioControls, studioFXControls, masteringControls] = splitAudio({ ...dials, ...insertControls })
@@ -556,6 +557,7 @@ export const controls = {
     ...core.packets.controls,
     audioBeatDevil: beatControl,
   } as const),
+  ...stereoizer.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = {
@@ -715,6 +717,7 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
+  ...stereoizer.defaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

@@ -1,4 +1,5 @@
 import { dryDSP } from './dry-dsp'
+import { isOutputStage } from './master-output'
 import { glassTape, nightGlass } from './night-glass'
 import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
@@ -650,7 +651,7 @@ export function createStudio(
   const meterLevels: MeterReader = (id, stage) => {
     if (stopRefill === undefined) return noSignal
     if (id !== 'Master' || !stage) return mixer.meterLevels(id, stage)
-    if (stage === 'Limiter') return noSignal
+    if (isOutputStage(stage)) return noSignal
     // Master tone is upstream of the deck's movable insert path.
     return mixer.readTap(stage === 'Source' ? sum : master.tap(stage, mixer.releaseTap))
   }

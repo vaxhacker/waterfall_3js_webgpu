@@ -4,7 +4,7 @@ import { insertDefaults, channelIds } from '../sim/insert-design'
 import { mixerDefaults, mixerKeys, mixerPresets } from '../sim/mixer'
 import { resetTape, tapeKeys } from '../sim/tape-design'
 import { converterKeys } from '../sim/converter-design'
-import { limiter } from '../sim/limiter-design'
+import { outputOwners } from '../sim/master-output'
 import { resetReturn } from '../sim/return-design'
 import { glueKeys } from '../sim/glue-design'
 import { outputEQDefaults } from '../sim/equalizer'
@@ -27,7 +27,7 @@ const notes: Record<keyof typeof environmentPresets, string> = {
 // downstream processing, channel routing and the listener's volume.
 const returns = { ...resetReturn('TapeA'), ...resetReturn('TapeB') }
 const keep = new Set(['audioLevel', ...mixerKeys, ...Object.keys(analog.defaults), ...tapeKeys, ...glueKeys, ...converterKeys,
-  ...Object.keys(outputEQDefaults), ...Object.keys(limiter.defaults), ...Object.keys(returns)])
+  ...Object.keys(outputEQDefaults), ...outputOwners.keys(), ...Object.keys(returns)])
 const arrangements=(group:string, bank:Record<string,AudioDesign>, details?:Record<string,string>):Recipe[] =>
   Object.entries(bank).map(([name,values])=>({name,group,
     patch:Object.fromEntries(Object.entries(values).filter(([key])=>!keep.has(key))),

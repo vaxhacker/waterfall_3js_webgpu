@@ -20,6 +20,8 @@ import type { TapeId } from './tape-design'
 import type { EchoTest } from './echo'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
+import { stereoImage } from '../audio/stereo-image'
+import { outputOwners } from './master-output'
 import { masterLimiter, outputGuardCurve } from './limiter'
 import type { KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
@@ -73,10 +75,10 @@ type Passage = {
   /** In a brief one: the second scene has taken over. */
   late: boolean
 }
-// Master reverb, Glue, Converter and Limiter share one bus. An edit there never
+// Master reverb, Glue, Converter, Stereoizer and Limiter share one bus. An edit there never
 // requires duplicating the sequencers or restarting a room tail.
 const onDeck = (key: string) => !key.startsWith('audioGlue') && !key.startsWith('audioConverter') &&
-  !key.startsWith('audioLimiter') && !key.startsWith('audioFxMaster')
+  !outputOwners.has(key) && !key.startsWith('audioFxMaster')
 const dials = (Object.keys(audioDefaults) as (keyof typeof audioDefaults)[]).filter(onDeck)
 const deckInserts = insertKeys.filter(onDeck)
 const audioDial = (key: Parameter) => onDeck(key) && (Object.hasOwn(audioDefaults, key) || isInsert(key))
@@ -188,13 +190,17 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   const monitor = ctx.createGain()
   const processed = ctx.createGain()
   const master = createInsert('Master', monitor, processed, key, undefined, library)
-  const limiter = masterLimiter(processed, limit)
+  // Both decks feed one image. Keep the detector ahead of it and the
+  // linked limiter and fixed guard after it, including on a capture.
+  const image = stereoImage(processed, (at, run) => atAudioTime(ctx, at, run))
+  const limiter = masterLimiter(image.output, limit)
   limit.connect(output)
   const dive = createDiveFilter(limit, output)
   const levels = new OutputLevels(ctx, output, () => {
     // A bypass or a rack change can still have its old path fading
     // out, even when the new path has no active processors.
     master.clear()
+    image.clear()
     return limiter.tail + dive.tail
   })
   function side(reverse: boolean) {
@@ -228,13 +234,14 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   function close() {
     dive.close()
     position.stop()
-    master.close()
     limiter.close()
+    image.close()
+    master.close()
     monitor.disconnect()
     levels.close()
     output.disconnect()
   }
-  return { move, lead, levels, monitor, master, limiter, limit, ports, dive, close }
+  return { move, lead, levels, monitor, master, image, limiter, limit, ports, dive, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -320,6 +327,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get converter() {
     return this.quiet ? undefined : this.fade.master.converter
   }
+  readImage() {
+    if (!this.quiet) return this.meters.get(this.fade.image.output).image()
+  }
   get limiter() {
     return this.quiet ? undefined : this.fade.limiter.meter
   }
@@ -401,6 +411,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   /** Let PAN•FORD's echo go now, in every deck or in one end of an A/B mix. */
   readonly clearTail = (end?: 'from' | 'to') => {
     const { voices, active, other } = this
+    if (!end) this.fade.image.clear()
     if (end !== 'to') voices[active]?.clearTail()
     if (end !== 'from') voices[other]?.clearTail()
   }
@@ -491,6 +502,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (this.quiet) return noSignal
     if (id === 'Master') {
       if (!stage) return this.meters.get(this.output).peaks()
+      if (stage === 'Stereoizer') return this.meters.get(this.fade.image.output).peaks()
       if (stage === 'Limiter') return this.meters.get(this.fade.limit).peaks()
       // Tape and EQ can move across the crossfader. Follow their owner
       // just as the EQ scope follows the current master route.
@@ -715,6 +727,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const bus = atDrive(design, this.levels.bus)
     const loudness = deckLoudness(bus, flow, distance, this.levels.bus ?? ceiling) / 0.77
     this.fade.master.updateMaster(bus, this.route.shared, toShared, area, loudness)
+    if (design.audioImageBypass < .5)
+      this.fade.image.update(design.audioImageWidth / 100, design.audioImageCreate / 100, 10 ** (design.audioImageTrim / 20))
+    else this.fade.image.update(1, 0, 1)
     this.fade.limiter.update(design)
     if (going?.brief) {
       this.handOver(going, first ?? second, distance, time)
@@ -833,6 +848,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     for (const voice of this.voices) voice?.silence()
     if (!('startRendering' in this.ctx)) {
       this.idle = afterFade(this.ctx, 0.18, () => {
+        this.fade.image.retire()
         this.fade.master.silence()
         this.fade.limiter.retire()
         this.idle = undefined
@@ -851,6 +867,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.idle?.()
     this.idle = undefined
     this.fade.dive.close()
+    this.fade.image.retire()
     this.fade.master.silence()
     this.fade.limiter.retire()
     for (const voice of this.voices) voice?.close()

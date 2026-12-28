@@ -26,13 +26,13 @@ A [`Stage`](../../src/gpu/stage.ts) keeps a [Three.js camera](../../src/sim/came
 
 | Owner | Owns | Lives until |
 | --- | --- | --- |
-| `Lab` | WebGPU device, materials, `Stage`, `FallsAudio`, `Sidechain`, previews | the page closes, or the device is lost |
+| `Lab` | WebGPU device, materials, `Stage`, `FallsAudio`, `Sidechain`, previews | the page closes. Device resources are replaced after a loss |
 | `Stage` | one camera, simulation and renderer, and an incoming set during a blend | the blend swaps them |
 | [`Renderer`](../../src/gpu/renderer.ts) | its buffers, shadow map, wave grid and display-size images | its stage ends |
 | [`RenderAssets`](../../src/gpu/render-assets.ts) | pipelines, fallback textures, scans and meshes shared by related views | the last renderer lets go |
 | [`landscapes`](../../src/gpu/cache.ts) | finished ground meshes and one [worker](../../src/gpu/landscape-worker.ts). There is one for the whole page | the page closes |
 
-A lost device is final. The picture stops, a message appears, and a reload brings it back.
+On device loss, Lab retires the old GPU resources and tries to attach the live stages to a replacement device. The camera, CPU simulation and both sides of a paused mix survive. A late fence from the old device cannot publish a frame. If recovery runs out of attempts, the page offers a reload.
 
 ## One frame
 
@@ -192,6 +192,8 @@ An instrument can be on while both outputs are silent. Use [strip status](../../
 Enabling sound starts [`FallsAudio`](../../src/sim/sound.ts). [`SoundMixer`](../../src/sim/sound-morph.ts) can crossfade two [studios](../../src/sim/sound-studio.ts) while recording, instant replay and streaming stay connected to one stereo output. Two scenes with the same sound share one studio, so the music does not restart.
 
 A strip passes its [effects](../../src/sim/insert.ts), balance and sends, then a shared bus, the Master and the crossfader. PAN•FORD is the exception. It has its own road to the crossfader, so nothing may assume that all sound passes the bus.
+
+The [fixed output stages](../../src/sim/master-output.ts) follow the shared inserts. The [Stereoizer](../audio/STEREOIZER.md) measures its own result before the linked limiter and the fixed output guard. The two decks share these stages. Recall a sound program without replacing their controls.
 
 Worklet code runs on the audio thread in a separate scope. Include every helper in the generated source, as the [mic processor](../../src/audio/field/room-processor.ts) does. Exercise the bundled version in Chrome.
 

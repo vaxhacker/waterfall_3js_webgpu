@@ -1,5 +1,7 @@
 import type { RackAudio } from '../sim/sound'
-import type { Settings } from '../sim/settings'
+import { html } from 'lit'
+import type { Parameter, Settings } from '../sim/settings'
+import { effectPower } from './device-power'
 import { RackConnection } from './rack-audio'
 import { SettingsPanel } from './fields'
 import './device-strip'
@@ -13,6 +15,14 @@ export abstract class OutputDevice extends SettingsPanel {
   declare running?: boolean
   declare base?: Settings
   protected override get writtenDials() { return this.base ?? super.writtenDials }
+  // The switch restores the saved state. The adjacent routing button
+  // always edits the same parameter, even during live automation.
+  protected bypassSwitch(field: Parameter, label: string, hint: string) {
+    return html`
+      ${effectPower({ settings: this.writtenDials, field, label, hint })}
+      ${this.routing(field, `${label} bypass`)}
+    `
+  }
   private readonly port = new RackConnection(this)
   // An isolated device can receive a live insert directly, including
   // after it mounts. A normal rack follows its panel's selected bank.

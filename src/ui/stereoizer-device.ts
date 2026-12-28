@@ -1,0 +1,31 @@
+import { html } from 'lit'
+import { stereoizer } from '../sim/stereoizer-design'
+import { OutputDevice } from './output-device'
+import './stereo-image-meter'
+import styles from './styles/stereoizer-device.css'
+
+export class StereoizerDevice extends OutputDevice {
+  static override styles = [...super.styles, styles]
+  protected override render() {
+    return html`
+      <section class="chassis" aria-label="Master Stereoizer">
+        <header>
+          ${this.bypassSwitch('audioImageBypass', 'Stereoizer', stereoizer.advice.audioImageBypass)}
+          <small>Before limiter</small>
+        </header>
+        <stereo-image-meter class="screen"
+          .read=${this.running ? this.audio?.readImage : undefined}></stereo-image-meter>
+        <div class="controls">
+          <div class="bank">
+            ${this.dial('audioImageWidth', 'Width')}
+            ${this.dial('audioImageCreate', 'Create')}
+            ${this.dial('audioImageTrim', 'Trim')}
+          </div>
+          <small>0% mono · 100% original Side · 200% double Side</small>
+          <small>Create spreads mono sources. Trim peaks before limiting.</small>
+        </div>
+      </section>
+    `
+  }
+}
+customElements.define('stereoizer-device', StereoizerDevice)

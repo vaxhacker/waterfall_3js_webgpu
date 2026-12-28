@@ -8,8 +8,9 @@ import type { Field } from './fields'
 import { reverbDefaults } from '../sim/reverb-design'
 import { areaReverb } from '../sim/environmental-design'
 import { tapeLane } from '../sim/tape-design'
+import { outputOwners, type OutputStage } from '../sim/master-output'
 
-export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | 'Limiter' | 'Dry'
+export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | OutputStage | 'Dry'
 export interface MixerAddress {
   track:TrackId
   device?:Editor
@@ -32,7 +33,8 @@ export function mixerAddress(key:string):MixerAddress | undefined {
   if(key==='audioTapeAHeadBypass'||key==='audioTapeBHeadBypass')
     return{track:key==='audioTapeAHeadBypass'?'TapeA':'TapeB',device:'Tape'}
   if(key.startsWith('audioConverter'))return{track:'Master',device:'Converter'}
-  if(key.startsWith('audioLimiter'))return{track:'Master',device:'Limiter'}
+  const output = outputOwners.get(key)
+  if(output)return{track:'Master',device:output}
   if(key.startsWith('audioGlue'))return{track:'Master',device:'Glue'}
   if(key.startsWith('audioEq'))return{track:'Master',device:'EQ'}
   const tape = tapeLane(key)

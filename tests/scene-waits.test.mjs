@@ -6,6 +6,33 @@ import { test } from 'node:test'
 import { launch, load, trial } from './driven-app.mjs'
 
 const m = await load()
+test('only the latest navigation can open a link or post its warning', async () => {
+  const { shell } = launch(m)
+  const { location } = m.page
+  const link = new URL(m.presetURL(3)).hash
+  const opened = [], warnings = []
+  Object.defineProperty(shell, 'isConnected', { value: true, writable: true })
+  Object.defineProperty(shell, 'sharing', { value: { follow: () => false, open: scene => opened.push(scene) } })
+  shell.hint = message => warnings.push(message)
+  const follow = hash => {
+    location.hash = hash
+    return shell.readLink(new Event('hashchange'))
+  }
+  // All three reads start before the first promise can resume. The hash
+  // has come back to the very same text by the time its old result arrives.
+  await Promise.all([follow(link), follow('#elsewhere'), follow(link)])
+  assert.equal(opened.length, 1)
+  await Promise.all([follow('#p=missing'), follow('#elsewhere'), follow('#p=missing')])
+  assert.equal(warnings.length, 1)
+  const pending = follow(link)
+  shell.load(4)
+  await pending
+  assert.equal(opened.length, 1)
+  shell.isConnected = false
+  await follow('#p=missing')
+  assert.equal(warnings.length, 1)
+})
+
 const step = 1 / 30
 const land = (i) => m.fieldKey(m.preset(i))
 /** Effects that take this long, only for the land of these scenes. */

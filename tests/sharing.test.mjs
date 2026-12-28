@@ -5,7 +5,21 @@ import { sanctuary115 } from './fixtures/sanctuary-115.mjs'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { build } from 'esbuild'
 import { fallScene } from './fall-profile.mjs'
+import { changedSettings, firstShift } from './release-compat.mjs'
 import { savedControls } from './fixtures/scene.mjs'
+
+test('a previous writer keeps every key, including zero and explicit blanks', () => {
+  const saved = { flow: 0, choice: undefined, extra: { shown: false } }
+  const loaded = { extra: { shown: false }, choice: undefined, flow: 0, added: 1 }
+  assert.deepEqual(changedSettings(saved, loaded), [])
+  assert.deepEqual(firstShift(Object.keys(saved), Object.keys(loaded)), { index: 0, expected: 'flow', actual: 'extra' })
+  assert.equal(firstShift(['a', 'b'], ['a', 'b', 'c']), undefined)
+  delete loaded.flow
+  assert.deepEqual(changedSettings(saved, loaded), ['flow'])
+  assert.deepEqual(changedSettings(saved, Object.assign(Object.create(saved), loaded), () => true), ['flow'])
+  delete loaded.choice
+  assert.deepEqual(changedSettings(saved, loaded), ['flow', 'choice'])
+})
 
 const { outputFiles } = await build({
   stdin: {

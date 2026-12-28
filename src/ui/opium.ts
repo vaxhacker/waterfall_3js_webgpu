@@ -7,7 +7,7 @@ import { advice } from './advice'
 import type { FaceChoice } from './face-picker'
 import { InstrumentPanel } from './instrument-panel'
 import { opiumMark } from './opium-mark'
-import { field, opiumIdle, opiumKeys, petals, pods, stems } from './opium-settings'
+import { field, opiumIdle, opiumKeys, petals, pods, raised, stems } from './opium-settings'
 import { poppySamples } from './poppy-samples'
 import './face-picker'
 import './opium-picture'
@@ -36,7 +36,7 @@ export class OpiumStudio extends InstrumentPanel {
   private group(name: string, keys: readonly Parameter[]) {
     return html`<section aria-label=${name} data-group=${name}><h3>${name}</h3>${keys.map(key => this.level(key))}</section>`
   }
-  /** Mixing in another poppy starts with a third of the stems. None also takes off whatever moves that share. */
+  /** Mixing in another poppy starts with a third of the stems. None clears the direct route and leaves shared automation alone. */
   private mix(kind: PoppyKind | typeof none) {
     const { poppyShare, routes: { poppyShare: moved, ...routes } } = this.settings
     if (kind === none) this.tune({ poppyShare: 0, ...(moved ? { routes } : {}) })
@@ -64,7 +64,7 @@ export class OpiumStudio extends InstrumentPanel {
           @choose=${(e: CustomEvent<PoppyKind>) => this.tune({ poppyKind: e.detail })}></face-picker>
         ${this.pin('poppyKind', 'Kind of poppy')}
       </header>
-      <opium-picture .watchVideo=${this.watchVideo} .planted=${!!s.poppies || !!s.routes.poppies}
+      <opium-picture .watchVideo=${this.watchVideo} .planted=${raised(s, 'poppies')}
         @plant=${this.plant}></opium-picture>
       <section class="life" aria-label="Life of the poppy" @focusin=${this.showFocus} @focusout=${this.showFocus}>
         ${this.level('poppyStage')}${this.level('poppyAges')}
@@ -76,7 +76,7 @@ export class OpiumStudio extends InstrumentPanel {
         <section aria-label="Field"><h3>Field</h3>
           ${this.level('poppies')}
           <div class="second"><span>Second poppy</span>${this.pin('poppyOther', 'Second poppy')}
-            <face-picker frames setting="poppyOther" label="Second poppy" .hint=${advice.poppyOther} .value=${s.poppyShare || s.routes.poppyShare ? s.poppyOther : none}
+            <face-picker frames setting="poppyOther" label="Second poppy" .hint=${advice.poppyOther} .value=${raised(s, 'poppyShare') ? s.poppyOther : none}
               .options=${second} @choose=${(e: CustomEvent<PoppyKind | typeof none>) => this.mix(e.detail)}></face-picker></div>
           ${field.map(key => this.level(key))}
         </section>

@@ -822,7 +822,7 @@ async function testMixer(page, context, ownershipOnly = false) {
     // The EQ, Glue and Tape inserts each have a second child for their
     // vintage stage. An editor left over from the last channel can look
     // right and still write the other strip, so check both addresses.
-    const fixed = { Source: 'sound-studio', Echo: 'echo-device', ReturnReverb: 'reverb-device', Dry: 'div', Limiter: 'limiter-device' }
+    const fixed = { Source: 'sound-studio', Echo: 'echo-device', ReturnReverb: 'reverb-device', Dry: 'div', Stereoizer: 'stereoizer-device', Limiter: 'limiter-device' }
     const primary = { EQ: 'eq-studio', Glue: 'master-compressor', Tape: 'tape-studio' }[device]
     const mounted = await editor.evaluate(el => ({
       owner: el.track,
@@ -987,8 +987,15 @@ async function testMixer(page, context, ownershipOnly = false) {
     await power('Reverb').click()
     assert.equal(await read('audioReturnReverbBypass'),1)
     assert.equal(await read('audioTapeBHeadBypass'),1)
+    await visit('Master','Stereoizer')
+    assert.equal(await read('audioImageBypass'), 1)
+    await power('Stereoizer').click()
+    await exact('Width', 200)
+    assert.equal(await read('audioImageWidth'), 200)
+    await power('Stereoizer').click()
+    assert.equal(await read('audioImageBypass'), 1)
     await visit('Master','Limiter')
-    assert.deepEqual(await order(),['Dry','Tape','EQ','Glue','Converter','Limiter'])
+    assert.deepEqual(await order(),['Dry','Tape','EQ','Glue','Converter','Stereoizer','Limiter'])
     await apply('Master limiter','Peak guard')
     assert.equal(await read('audioLimiterCeiling'),-6)
     assert.equal(await read('audioLimiterBypass'),0)

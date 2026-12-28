@@ -4,8 +4,17 @@
  * below it, or a sound that sits on the line would make it flutter. It adds
  * no delay. Nothing here makes an object while it plays.
  */
-import type { GateFrame } from './gate-design'
+interface GateFrame {
+  audioGateThreshold: number // dB
+  audioGateFloor: number // dB, with −80 for silence
+  audioGateAttack: number // ms
+  audioGateHold: number // ms
+  audioGateRelease: number // ms
+  audioGateLowCut: number // Hz
+  loudness: number // linear gain ahead of the detector
+}
 
+// The worklet receives this function as source. Keep every helper inside it.
 export function gateKernel(rate: number, initial: GateFrame) {
   const near = 10 ** (-4 / 20), silent = -80
   const ease = (seconds: number) => -Math.expm1(-1 / (seconds * rate))

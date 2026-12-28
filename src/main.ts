@@ -2114,27 +2114,32 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
     this.requestUpdate()
   }
+  private navigation = 0
   private readLink = async (change?: Event) => {
+    // Two visits can have the very same URL. Even a hash we don't handle
+    // ends the previous read. A local open can replace it without a hash change.
+    const visit = ++this.navigation, opened = this.opened
     // For a day there were greeting cards. Their links open as the tour they hold.
     if (location.hash.startsWith('#card=')) history.replaceState(history.state, '', location.hash.replace('#card=', '#tour='))
     const hash = location.hash
+    const current = () => this.isConnected && visit === this.navigation && opened === this.opened && location.hash === hash
     if (this.sharing.follow(hash)) return
     if (!/^#(?:scene|p|t|tour)=/.test(hash)) return
     try {
       if (hash.startsWith('#t=') || hash.startsWith('#tour=')) {
         const selected = await readTour(hash)
-        if (location.hash !== hash || !this.isConnected) return
+        if (!current()) return
         // A link followed later on replaces a scene, so keep the way back.
         if (change) this.sharing.open({ title: selected.name, tour: selected }, true)
         else this.sharingHost.openTour(selected)
         return
       }
       const json = await readShare(hash)
-      if (location.hash !== hash || !this.isConnected) return
+      if (!current()) return
       if (change) this.sharing.open({ title: readCredit(JSON.parse(json).title, undefined).title ?? '', scene: json }, true)
       else this.applyShared(json)
     } catch (error) {
-      if (location.hash === hash) this.hint('This link is invalid or out of date.', 'Warning', error)
+      if (current()) this.hint('This link is invalid or out of date.', 'Warning', error)
     }
   }
   /** The text leaves out how each scene loaded, which is long. It says what was changed by hand. */
@@ -2513,6 +2518,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.broadcast.removeEventListener('change', this.keepScene)
     window.removeEventListener('pagehide', this.checkpoint.clear)
     this.resetTrack()
+    this.navigation++
     window.removeEventListener('hashchange', this.readLink)
     this.removeEventListener('scene-picture', this.requestPicture)
     this.pictures.dispose()

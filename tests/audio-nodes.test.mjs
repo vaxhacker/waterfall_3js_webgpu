@@ -506,6 +506,43 @@ test('stream meters stay connected between one-second reports, sleep with the mi
   assert.equal(analysers.length, 2)
 })
 
+test('the Master image shares a tap and both decks keep their clocks when width moves', t => {
+  const { ctx, mixer, run } = desk(t)
+  const a = { ...m.defaults, ...silent, audioLevel: 60, audioBeat: 80 }
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = { ...a, audioLevel: 40 }
+  mix.seek(.42)
+  const scene = mix.frame().settings
+  run(.1, scene, mix)
+  const decks = mixer.voices.slice()
+  assert.ok(decks[0] && decks[1])
+  let reads = 0, analysers = 0
+  const make = ctx.createAnalyser
+  ctx.createAnalyser = () => {
+    const meter = make(), value = ++analysers === 1 ? .25 : -.25
+    meter.getFloatTimeDomainData = data => { reads++; data.fill(value) }
+    return meter
+  }
+  assert.equal(mixer.readImage().sideRms, .25)
+  assert.deepEqual(mixer.meterLevels('Master', 'Stereoizer'), [.25, .25])
+  assert.equal(reads, 2)
+  for (const width of [200, 0, 100]) {
+    run(.02, { ...scene, audioImageBypass: 0, audioImageWidth: width, audioImageCreate: 30 }, mix)
+    assert.deepEqual(mixer.meterLevels('Master', 'Stereoizer'), [.25, .25])
+    assert.equal(mixer.readImage().correlation, -1)
+    assert.equal(mixer.readImage().midRms, 0)
+    assert.ok(mixer.voices.every((voice, i) => voice === decks[i]))
+  }
+  assert.equal(analysers, 2)
+  assert.equal(reads, 8)
+  mixer.retire()
+  assert.equal(mixer.readImage(), undefined)
+  run(.02, scene)
+  assert.equal(mixer.readImage().sideRms, .25)
+  assert.equal(analysers, 2)
+  mixer.close()
+})
+
 test('the master drives the final outputs without another picture or a deck restart', t => {
   const { mixer, run } = desk(t)
   const audio = new m.FallsAudio()

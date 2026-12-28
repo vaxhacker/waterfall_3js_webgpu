@@ -145,6 +145,18 @@ test('lost graphics in a hidden stream keep both sides of a mix and ignore the o
   lab.invalidate()
   await frame()
   const { sim, camera, audio, settings } = lab, other = lab.stage.arriving.sim
+  // The two stages can survive while their private histories are lost.
+  // Use different values on each side so a swap would also show up.
+  const coat = { ...settings, mossKind: 'Cushion', mossSpeed: 2, mossSpread: 22 }
+  const decks = [sim, other]
+  for (const [index, deck] of decks.entries()) {
+    deck.mossGrowth.restore(8 + index, coat)
+    deck.floodMemory.restore(Float32Array.from(deck.floodMemory.bands, (_, i) => (i + index + 1) / 100))
+  }
+  const histories = () => decks.map(deck => [deck.mossGrowth.snapshot(coat, deck.time), deck.floodMemory.snapshot()])
+  const expected = histories()
+  assert.deepEqual(expected.map(([growth]) => growth), [8, 9])
+  assert.notDeepEqual(expected[0][1], expected[1][1])
   const time = sim.time, before = pictures.length
   let reject
   first.queue.onSubmittedWorkDone = () => new Promise((_, fail) => { reject = fail })
@@ -165,6 +177,7 @@ test('lost graphics in a hidden stream keep both sides of a mix and ignore the o
   }
   assert.deepEqual([lab.ready, lab.recovering, changes, errors], [true, false, [1, 0], []])
   assert.equal(pictures.length, before, 'the replacement must finish a frame before it goes on air')
+  assert.deepEqual(histories(), expected)
   reject(Error('Old frame failed'))
   first.uncapturederror({ error: Error('Old pipeline failed') })
   page.now += 50
@@ -178,6 +191,7 @@ test('lost graphics in a hidden stream keep both sides of a mix and ignore the o
   assert.equal(lab.audio, audio)
   assert.equal(lab.stage.arriving.sim, other)
   assert.equal(lab.stage.progress, .42)
+  assert.deepEqual(histories(), expected)
   assert.deepEqual([lab.pacer.pending, changes, errors, devices.length], [0, [1, 0], [], 2])
 })
 

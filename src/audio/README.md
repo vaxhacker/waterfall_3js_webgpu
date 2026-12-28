@@ -11,6 +11,7 @@ Start with the symptom. Paths below are relative to `src/`. For a live directory
 | A mic freezes or a drag leaks into a preset | `ui/instrument-owner.ts`, `ui/field-stand-map.ts`, `ui/field-mic-desk.ts`, `sim/field-room.ts` | `npm run test:audio-layout` and after a build, `node tests/field-desk-live.mjs` |
 | Add a playable voice | `sim/voice.ts`, `sim/voice-rack.ts`, `sim/strip-catalog.ts`, `ui/wf33-app.ts`. Follow the [instrument checklist](../../docs/architecture/EXTENDING.md#an-instrument) | `node --test tests/voice-rack.test.mjs tests/strip-migration.test.mjs tests/app-definitions.test.mjs` |
 | Change mastering EQ, delay or analysis | [TIDEGLASS controls and signal path](../../docs/architecture/TIDEGLASS.md) | `node --test tests/mastering*.test.mjs tests/third-octave.test.mjs` |
+| Inspect the stereo image or a mono sum | [Master Stereoizer](../../docs/audio/STEREOIZER.md), [stereo-image.ts](stereo-image.ts), [stereo-stats.ts](stereo-stats.ts) | `node --test tests/spectra.test.mjs tests/return-chains.test.mjs` |
 | Change send, return or insert order | `sim/insert-path.ts`, `sim/effect-chains.ts`, `sim/audio-timing.ts`, `crossesFader` in `sim/sound-morph.ts` | `npm run test:routing` and `npm run test:browser -- --audio` |
 | Change the instrument or Mixer layout | `ui/instrument-view.ts`, `ui/audio.ts`, `ui/effect-rack.ts`, `ui/mix-strip.ts` | `npm run test:audio-layout` |
 | Trace external input or Sens0R | `sim/input-source.ts`, `sim/input-detector.ts`, `sim/sidechain.ts`, `sim/scene-sensors.ts` | `node --test tests/voice-rack.test.mjs` for trigger handling |
@@ -21,6 +22,8 @@ Start with the symptom. Paths below are relative to `src/`. For a live directory
 - **sim/** owns the scene, persisted controls, terrain, water events, tours and adapters. Most existing Web Audio code still lives here. Keep simulation lookups outside new processors. Preserve fallback calculations for offline renders without a live stage.
 - **ui/** owns Lit views, pointer capture, accessibility and meter presentation. A view reads an existing audio graph. Opening, hiding or closing it must leave playback and scheduling alone.
 - **lab.ts** connects scene time, listener, flow, impacts and acoustic data to playback. **main.ts** connects windows to their session and edited scene.
+
+The [Gate kernel](gate-kernel.ts) takes channel buffers and a frame of dB, milliseconds, Hz and linear input gain. Each strip owns its detector and hold history. Keep its helpers inside the function so the same code runs in isolation and in the minified worklet.
 
 ## Reuse the tape deck
 
@@ -62,11 +65,27 @@ The selected take feeds the mic array. Quad has four independent inputs and a st
 
 ## Shared behavior, individual faces
 
-The 29 source strips use one catalog. Thirteen currently use `InstrumentVoice`. The remaining sources include environmental sounds, loops and sequencers. Keep strip order and persisted setting keys stable. Read level names from `strip-catalog.ts` because a displayed name can differ from its ID. For example, Strata owns Drone with level `audioPad`.
+The source strips share the catalog in `sim/strip-catalog.ts`. Thirteen currently use `InstrumentVoice`. The remaining sources include environmental sounds, loops and sequencers. Keep strip order and persisted setting keys stable. Read level names from `strip-catalog.ts` because a displayed name can differ from its ID. For example, Strata owns Drone with level `audioPad`.
 
 The standard standalone window presents the instrument, channel and effects. Below 600 px the shortcut focuses the existing channel. WF-33, WF-2080 and PAN•FORD own their consoles and jump to the matching Mixer strip. The embedded view supplies only the face. Mixer owns the channel and rack there. PUREMOODS changes the scene and SPECTRASCOPE observes it. Neither owns a strip.
 
 Preserve the distinction between an authored value and a live automated reading. A mute keeps source levels. The Source switch remembers those levels. A performance control may deliberately wake a voice. Navigation must do none of those things. Use a stable scene token through both hosts for held gestures. A settings object changes on ordinary edits, and even a preset name plus take can repeat across loads.
+
+## Measuring startup in Chrome
+
+The optional onset probe runs in the playback test only. In a complete checkout, run the same case in separate browser sessions with each hint. Keep the device, output route, workload and reported CPU count fixed. Rotate the order across repeats.
+
+```sh
+WATERFALL_AUDIO_PROBE=current npm run test:browser -- --audio-soak --steady="Into K-Space" --seconds=60
+WATERFALL_AUDIO_PROBE=interactive npm run test:browser -- --audio-soak --steady="Into K-Space" --seconds=60
+WATERFALL_AUDIO_PROBE=12ms npm run test:browser -- --audio-soak --steady="Into K-Space" --seconds=60
+```
+
+Read `startup` in the playback summary. The gesture here is the fixture calling toggle. Activation includes opening the output. Setup measures installing the probe. The first scheduled pulse has an audio time in seconds. A silent worklet observes the first sample over 0.000001 in each ear at the Master output. Frame −1 means that ear did not arrive within the observation window. A timeout means the worklet failed to report.
+
+`graphMs` starts when the probe is armed just before the first play call. `estimatedMs` uses the browser's paired output timestamp from the same clock origin. A missing or stale reading stays null. The base and output latency estimates are informational. Adding them to the projected timestamp would double count delay.
+
+Use the steady interval to check skipped pulses and delivery counters separately. Repeat with the usual 600-second duration before deciding on a change. Test warm manual notes, two decks and a loaded renderer separately. Use wired loopback for physical latency. An output timestamp cannot measure the speaker or a Bluetooth codec.
 
 ## Next extractions
 

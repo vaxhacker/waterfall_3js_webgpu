@@ -2,6 +2,7 @@
  * Settings that came after scenes were being shared, with the values that
  * older links and files get for them.
  */
+import { stereoizer } from './stereoizer-design'
 import { emptyFolders } from './control-folders'
 import { emptyOctopus } from './octopus-design'
 import { colorNames } from './color-design'
@@ -48,6 +49,7 @@ const effects = Object.fromEntries(Object.entries(insertDefaults)
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
 export const laterDefaults = {
+  ...stereoizer.defaults,
   explorerFolders: emptyFolders,
   octopus: emptyOctopus,
   bankLightmap: 0,

@@ -27,6 +27,7 @@ import { mixerAddress, type Editor } from './mixer-address'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
 import { rackOrder } from '../sim/rack-edit'
+import { isOutputStage, outputStages } from '../sim/master-output'
 import { availableEffects, type RackEffect } from '../sim/effect-chains'
 import { canUndoMix, mixerUndo, type MixerUndo } from './mixer-undo'
 import './audio'
@@ -37,6 +38,7 @@ import './equalizer'
 import './reverb-device'
 import './echo-device'
 import './converter-device'
+import './stereoizer-device'
 import './limiter-device'
 import { copyParkedLevels, levelUndo } from '../sim/arrival'
 import { MixStrip } from './mix-strip'
@@ -48,7 +50,7 @@ import mixerSkin from './styles/mixer.css'
 // Only fixed rows use this table. Inserts get their names from the rack.
 const titles = {
   Source:'Source', Tape:'Tape', EQ:'Equalizer', Glue:'Glue compressor',
-  BLKH0LE:'BLKH0LE', Dry:'Dry DSP · Before returns', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
+  BLKH0LE:'BLKH0LE', Dry:'Dry DSP · Before returns', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Stereoizer:'Stereoizer', Limiter:'Limiter'
 }
 const maker = html`<div class="maker" aria-hidden="true">
   <div class="plate"><svg viewBox="0 0 42 26" width="40" height="25" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
@@ -458,6 +460,7 @@ export class SoundMixer extends AudioPanel {
       // grid gestures belong to one visit, even on identical settings.
       case 'Echo':return html`<echo-device .editVisit=${this.scene} .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
         @echo-stroke=${(event:CustomEvent<MixerUndo>)=>{this.restore=event.detail}}></echo-device>`
+      case 'Stereoizer':return html`<stereoizer-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></stereoizer-device>`
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
       case 'ReturnReverb':return html`<reverb-device .editVisit=${this.scene} .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
       case 'Dry':return html`<div class="dry-fx">
@@ -485,7 +488,7 @@ export class SoundMixer extends AudioPanel {
     const folded=this.folded.has(this.track+device)
     return html`<rack-device role="region" data-device=${device}
       aria-label=${name+' · '+titles[device]} .heading=${title} .number=${number} .folded=${folded}
-      .track=${this.track} .stage=${device === 'Limiter' ? 'Limiter' : 'Source'}
+      .track=${this.track} .stage=${isOutputStage(device) ? device : 'Source'}
       .reader=${this.audioState === 'running' && !this.paused ? this.channelReader : undefined}
       @fold-device=${(e:CustomEvent<boolean>)=>this.fold(device,e.detail)}>
       ${this.editor(device)}
@@ -494,13 +497,14 @@ export class SoundMixer extends AudioPanel {
   private rack() {
     const id = this.track
     const first = id==='Master' ? 'Dry' : id==='TapeA' ? 'Echo' : id==='TapeB' ? 'ReturnReverb' : 'Source'
+    const afterInserts = id === 'Master' ? rackOrder(this.base??this.settings,id).length + 2 : 0
     return html`${this.fixed(first,1)}
       ${this.effects.channel(id, {
         scene: this.scene, sampleRate: this.sampleRate, reader: this.channelReader,
         enabled: this.audioState === 'running', paused: !!this.paused,
       })}
       ${this.effects.render(id, this.audioState==='running', this.sampleRate, this.paused, this.channelReader)}
-      ${id==='Master' ? this.fixed('Limiter',rackOrder(this.base??this.settings,id).length + 2) : nothing}`
+      ${id==='Master' ? outputStages.map((device, index) => this.fixed(device, afterInserts + index)) : nothing}`
   }
   protected override render(){
     this.presentControls(this.scene)

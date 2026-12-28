@@ -5,6 +5,7 @@ import { analog } from './analog-design'
 import { outputEQDefaults, outputEQControls, outputEQAdvice } from './equalizer'
 import { mixerDefaults, mixerControls, mixerAdvice } from './mixer'
 import { converter } from './converter-design'
+import { stereoizer } from './stereoizer-design'
 import { limiter } from './limiter-design'
 import { returnEcho, returnHeads, returnReverb } from './return-design'
 import { glue } from './glue-design'
@@ -45,6 +46,7 @@ export const audioDefaults = {
   ...glue.defaults,
   ...converter.defaults,
   ...limiter.defaults,
+  ...stereoizer.defaults,
   ...returnEcho.defaults,
   ...returnHeads.defaults,
   ...returnReverb.defaults,
@@ -133,6 +135,7 @@ export const audioControls = {
   ...glue.controls,
   ...converter.controls,
   ...limiter.controls,
+  ...stereoizer.controls,
   ...returnEcho.controls,
   ...returnHeads.controls,
   ...returnReverb.controls,
@@ -222,6 +225,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...glue.advice,
   ...converter.advice,
   ...limiter.advice,
+  ...stereoizer.advice,
   audioLimiterCeiling: 'Set the maximum sample peak for both channels. The final guard softens peaks above −4.76 dBFS.',
   ...returnEcho.advice,
   ...returnHeads.advice,

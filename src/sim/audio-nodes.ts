@@ -1,3 +1,8 @@
+import { hold } from '../audio/envelope'
+import { stereoStats } from '../audio/stereo-stats'
+
+export { hold }
+
 // Chrome never frees an analyser that has had an input, and each keeps 0.3 MB.
 // Those that a scene or a meter is done with serve the next one.
 const spare = new WeakMap<BaseAudioContext, AnalyserNode[]>()
@@ -40,17 +45,40 @@ export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
   const levels: [number, number] = [0, 0]
   // Several displays can ask for the same tap within one audio block.
   let measured = -1
+  // Peak-only strips reuse a single scratch array. A stereo display keeps
+  // each ear after the read so the order in which meters paint is immaterial.
+  let right: Float32Array<ArrayBuffer> | undefined
+  let paired = -1
   function peaks() {
     const now = ctx.currentTime
     if (now === measured) return levels
     for (let ear = 0; ear < 2; ear++) {
-      meters[ear]!.getFloatTimeDomainData(samples)
+      const data = ear && right ? right : samples
+      meters[ear]!.getFloatTimeDomainData(data)
       let peak = 0
-      for (let i = start; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]!))
+      for (let i = start; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]!))
       levels[ear] = Number.isFinite(peak) ? peak : 0
     }
     measured = now
+    if (right) paired = now
     return levels
+  }
+  let stats: ReturnType<typeof stereoStats> | undefined, at = -1
+  function image() {
+    const now = ctx.currentTime
+    if (stats && at === now) return stats
+    right ??= new Float32Array(samples.length)
+    if (paired !== now) {
+      meters[0]!.getFloatTimeDomainData(samples)
+      meters[1]!.getFloatTimeDomainData(right)
+      paired = now
+    }
+    stats = stereoStats(samples, right, start)
+    levels[0] = Number.isFinite(stats.peakL) ? stats.peakL : 0
+    levels[1] = Number.isFinite(stats.peakR) ? stats.peakR : 0
+    measured = now
+    at = now
+    return stats
   }
   // Stereo peak hold for each logarithmic interval. Reading the two ears
   // separately keeps antiphase material visible. Only open EQs request FFTs.
@@ -68,6 +96,7 @@ export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
       for (let i = 0; i <= bins.length; i++)
         edges[i] = Math.max(1, Math.round(k * 20 * 1000 ** (i / bins.length)))
     }
+    paired = -1 // The FFT borrows the left buffer.
     bins.fill(0)
     for (const analyser of meters) {
       analyser.getFloatFrequencyData(samples)
@@ -84,17 +113,7 @@ export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
     }
     return true
   }
-  return { peaks, spectrum, disconnect }
-}
-
-/** Stop an envelope where it is. Firefox has no cancelAndHoldAtTime. */
-export function hold(param: AudioParam, now: number) {
-  if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now)
-  else {
-    const value = param.value
-    param.cancelScheduledValues(now)
-    param.setValueAtTime(value, now)
-  }
+  return { peaks, image, spectrum, disconnect }
 }
 
 /** Fade a voice out from wherever its envelope is, and get the time to stop it.

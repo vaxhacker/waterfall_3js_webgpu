@@ -836,6 +836,9 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     pour: number(wet.pour, 0, 1),
   }
   if (floor && !Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
+  // The floor and the weather share a partial strike. A whole strike
+  // has already fallen and cannot be carried into the next saved frame.
+  if (floor?.rain === 1) throw Error('Invalid weather history')
   const airMotion = readAirMotion(physics.airMotion)
   const feed = physics.debrisFeed == null ? undefined : record(physics.debrisFeed)
   // Before the feed had its own clock, time times the rate determined
