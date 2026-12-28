@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { memoryNumbers, readBank } from '../sim/router-bank'
@@ -53,7 +54,7 @@ class VideoRouter extends InstrumentPanel {
         <div class="ruler" aria-hidden="true">${[10,8,6,4,2,0].map(n=>html`<span>${n}</span>`)}</div>
         <input type="range" aria-label=${name} aria-orientation="vertical" min=${min} max=${max} step=${step}
           .value=${String(value)} aria-valuetext=${percent(value)+'%'} title=${name}
-          @pointerdown=${(e:PointerEvent) => hand.press(e,value)} @keydown=${(e:KeyboardEvent) => hand.key(e,value)}
+          @pointerdown=${(e:PointerEvent) => hand.press(e,value)} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => hand.key(e, value))}
           @input=${(e:Event) => {
             const next = (e.currentTarget as HTMLInputElement).valueAsNumber
             hand.move(next)
@@ -155,7 +156,7 @@ class VideoRouter extends InstrumentPanel {
           aria-description="Push to the opposite stop to exchange Program and Preview."
           aria-valuetext=${Math.round(mix)+'% preview'} .value=${String(this.reversed ? 100 - mix : mix)}
           @pointerdown=${(e:PointerEvent) => { this.stopAuto(); this.lever.press(e,mix) }}
-          @keydown=${(e:KeyboardEvent) => { this.stopAuto(); this.lever.key(e,mix) }}
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => { this.stopAuto(); this.lever.key(e, mix) })}
           @input=${(e:Event) => {
             this.stopAuto()
             const raw = (e.currentTarget as HTMLInputElement).valueAsNumber
