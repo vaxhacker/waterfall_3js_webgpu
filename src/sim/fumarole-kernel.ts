@@ -4,6 +4,7 @@
  * thread and in the measurements. Nothing here makes an object while it plays.
  */
 import type { VentFrame, shapeVent, emptyVent } from './fumarole-design'
+import type { filterCircuit } from '../audio/filter-circuit'
 import type { halfBand } from './half-band'
 
 /** The dials and the beat to sweep by: at `beatTime` seconds of the audio
@@ -18,7 +19,7 @@ type Lengths = readonly number[]
 
 export function ventKernel(
   rate: number, initial: VentMessage, lengths: Lengths,
-  shape: typeof shapeVent, empty: typeof emptyVent, half: typeof halfBand, weights: Float64Array,
+  shape: typeof shapeVent, empty: typeof emptyVent, half: typeof halfBand, weights: Float64Array, circuit: typeof filterCircuit,
 ) {
   // Frequencies and levels are worked out once for so many frames, and glide between.
   const span = 16
@@ -34,6 +35,8 @@ export function ventKernel(
   const sound = [new Float64Array(times * span), new Float64Array(times * span)] as const
   const clean = [new Float64Array(times * span), new Float64Array(times * span)] as const
   const second = new Float64Array(times * span), whole = new Float64Array(times * span)
+  const voices = Array.from({ length: 4 }, () => circuit(fast))
+  const transition = new Float64Array(times * span)
   const held = Array.from({ length: 8 }, () => ({ one: 0, two: 0, last: 0 }))
   const parts = [empty(), empty()] as const
   const count = 5 // numbers for each filter: damping, through, band, resist, low
@@ -183,7 +186,7 @@ export function ventKernel(
     return idle(was, at) && idle(now, at)
   }
   const skipped = [false, false, false, false]
-  function vents(from: Float64Array, to: Float64Array, frames: number, ear: number, vent: number) {
+  function reference(from: Float64Array, to: Float64Array, frames: number, ear: number, vent: number) {
     let source = from
     for (let part = 0; part < 2; part++) {
       if (skipped[2 * vent + part]) {
@@ -195,6 +198,36 @@ export function ventKernel(
       source = to
     }
     if (source === from && from !== to) for (let i = 0; i < frames; i++) to[i] = from[i]!
+  }
+
+  // Preserve the original transfer and its inexpensive idle path. Only
+  // compute both responses while entering or leaving Original. The vents
+  // run in place, so a single scratch buffer can serve all four fades.
+  function vents(samples: Float64Array, frames: number, ear: number, vent: number) {
+    const side = 2 * ear + vent, voice = voices[side]!
+    const id = Math.round(s.audioVentMachine ?? 0)
+    const kind = Math.round(vent ? s.audioVentShapeB : s.audioVentShapeA)
+    const peak = (vent ? s.audioVentPeakB : s.audioVentPeakA) / 100
+    // Peak also travels through the Z-Plane bank. A two-octave excursion
+    // in either direction can scan halfway to the other end of that bank.
+    const morph = Math.min(1, Math.max(0, peak + .25 * moved[side]!))
+    voice.prepare(id, kind, peak, morph)
+    if (voice.onlyReference) return reference(samples, samples, frames, ear, vent)
+    const both = voice.needsReference
+    if (both) reference(samples, transition, frames, ear, vent)
+    else {
+      // Do not replay a previous ring when a scene recalls Original.
+      for (let i = 0; i < 2; i++) {
+        const cell = held[2 * side + i]!
+        cell.one = cell.two = cell.last = 0
+      }
+    }
+    let g = cornerWas[side]!
+    const step = (corner[side]! - g) / frames
+    for (let i = 0; i < frames; i++) {
+      g += step
+      samples[i] = voice.tick(samples[i]!, both ? transition[i]! : 0, g, peak, morph)
+    }
   }
 
   /** Move the vents one step toward where the dials, the hits and the sweep want them. */
@@ -213,7 +246,9 @@ export function ventKernel(
         // frequency. Opposite half-spreads keep the geometric mean fixed until either
         // ear hits a frequency limit.
         const octave = home[vent]! + moved[side]! + (ear ? .5 : -.5) * levels.spread
-        const hz = Math.min(20000, Math.max(20, 2 ** octave))
+        // A low-rate offline render can put the dial above Nyquist of
+        // even the oversampled stream. Keep the prewarp on its first branch.
+        const hz = Math.min(20000, .48 * fast, Math.max(20, 2 ** octave))
         corner[side] = Math.tan(Math.PI * hz / fast)
         // High notes are held back earlier. They are the ones that hurt.
         curb[side] = (.16 + .5 * ring) * Math.min(8, Math.sqrt(1 + (hz / 1600) ** 2))
@@ -227,6 +262,7 @@ export function ventKernel(
   function clear() {
     for (const cell of held) cell.one = cell.two = cell.last = 0
     for (const way of ways) way.clear()
+    for (const voice of voices) voice.clear()
     before.fill(0)
     pressed.fill(1)
     quiet = true
@@ -341,13 +377,13 @@ export function ventKernel(
         if (beside) {
           // The second vent hears the first one, the whole sound, or both on the way.
           for (let i = 0; i < many; i++) second[i] = whole[i] = wet[i]!
-          vents(wet, wet, many, ear, 0)
+          vents(wet, many, ear, 0)
           let share = besideWas
           for (let i = 0; i < many; i++) {
             share += dBeside
             second[i] = wet[i]! + share * (whole[i]! - wet[i]!)
           }
-          vents(second, second, many, ear, 1)
+          vents(second, many, ear, 1)
           share = besideWas
           let twice = twiceWas
           for (let i = 0; i < many; i++) {
@@ -356,8 +392,8 @@ export function ventKernel(
             wet[i] = second[i]! + share * wet[i]! - twice * whole[i]!
           }
         } else {
-          vents(wet, wet, many, ear, 0)
-          vents(wet, wet, many, ear, 1)
+          vents(wet, many, ear, 0)
+          vents(wet, many, ear, 1)
         }
 
         let mix = mixWas, volume = volumeWas

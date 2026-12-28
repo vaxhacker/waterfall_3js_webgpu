@@ -1,3 +1,4 @@
+import { machine } from './hardware'
 import { valveBias, valveModel, valveSag, gridDrive } from './valve-design'
 import { defineDials } from './dials'
 
@@ -75,6 +76,9 @@ export const converter = defineDials({
     'Blend the converted sound with its time-aligned original. At zero the mix passes straight through.'],
   ...legacyFilter,
   ...converterStation,
+  audioConverterMachine: machine('audioConverterMachine', 'Sampler', 'Choose the input headroom, bandwidth and reconstruction circuit. Use a matching preset to load its clock and bit depth.'),
+  audioConverterPitch: [0, 'Playback pitch', -12, 12, .1, 'st', 'Transpose the coded stream with two overlapping read heads. Zero uses the aligned path.'],
+  audioConverterReplay: [0, 'Interpolation', 0, 3, 1, '', 'Auto follows the sampler. Choose how to read between samples when transposing.'],
 })
 export type ConverterDesign = typeof converter.defaults
 export const savedConverterKeys = Object.keys(converter.defaults) as (keyof ConverterDesign)[]
@@ -138,4 +142,18 @@ export const converterPresets = [
     audioConverterClock: 1, audioConverterQuantizer: 0, audioConverterDrive: 0, audioConverterTrim: 0,
     audioConverterValve: 1, audioConverterGrid: 30, audioConverterMix: 100,
   }),
+  ...([
+    [1, 'S950 · Chopped air', 12, 19200, 26, 34, 2],
+    [2, 'S1000 · Glass keys', 16, 44100, 2, 4, 1],
+    [3, 'S3000XL · Polished', 16, 44100, 0, 0, 0],
+    [4, 'SP-1200 · Dust', 12, 26040, 63, 85, 4],
+    [5, 'E6400 · Velvet', 16, 32000, 8, 9, 2],
+    [6, 'S-760 · Mist', 16, 22050, 15, 24, 2],
+  ] as const).map(([id, name, bits, hz, fold, images, gain]) => program(name, 'Load the sampler circuit and its capture and playback settings.', {
+    audioConverterMachine: id, audioConverterBits: bits, audioConverterDrive: gain,
+    audioConverterTrim: -gain, audioConverterBank: +(hz > 32000),
+    audioConverterWideHz: hz, audioConverterRate: Math.min(32000, hz),
+    audioConverterFold: fold, audioConverterImages: images,
+    audioConverterDither: 0, audioConverterJitter: 0, audioConverterMix: 100,
+  })),
 ]

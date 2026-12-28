@@ -71,6 +71,11 @@ export class ConverterDevice extends OutputDevice {
       </device-strip>
       <section class="chassis" aria-label="Stereo sampler and bitcrusher">
         <header class="badge"><b>BITCRUSHER</b><i></i><span>WF 16 &nbsp; / &nbsp; VALVE SAMPLER</span></header>
+        <div class="sampler">
+          ${this.indexed(this.ports.audioConverterMachine, 'Sampler')}
+          ${this.indexed(this.ports.audioConverterReplay, 'Interpolation')}
+          ${this.slider(this.ports.audioConverterPitch, 'Playback pitch')}
+        </div>
         <div class="capture">
           <div class="primary">
             ${wide ? this.knob(s, 'audioConverterWideHz', 'Wide Hz', idle) : this.knob(s, 'audioConverterRate', 'Rate', idle)}

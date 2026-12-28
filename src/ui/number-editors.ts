@@ -1,3 +1,4 @@
+import { hardware, interpolation, datRates } from '../sim/hardware'
 import { analogKeys, analogModels } from '../sim/analog-design'
 import { apolloReels } from '../sim/apollo-design'
 import { warmModels } from '../sim/audiowarmer-color'
@@ -69,6 +70,8 @@ const names: Partial<Record<Port, readonly string[]>> = {
   audioFlightValve: valveModels,
   audioFlightLeft: echoTimes,
   audioFlightRight: echoTimes,
+  ...hardware,
+  audioConverterReplay: interpolation,
   audioConverterBank: converterBanks,
   audioConverterNoise: noiseTypes,
   audioConverterCapture: converterFilters,
@@ -138,6 +141,8 @@ for (const n of stands) {
 for (const deck of tapeIds) {
   names[tapeKey(deck, 'RecordValve')] = valveModels
   names[tapeKey(deck, 'PlayValve')] = valveModels
+  names[tapeKey(deck, 'Machine')] = hardware.audioTapeMachine
+  names[tapeKey(deck, 'Digital')] = datRates
   names[tapeKey(deck, 'Stock')] = tapeStocks
 }
 for (const lane of lanes) names[laneKey(lane, 'Voice')] = percussion

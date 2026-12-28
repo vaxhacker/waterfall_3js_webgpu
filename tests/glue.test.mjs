@@ -193,7 +193,7 @@ test('matched power respects the 6 dB cap, and missing or silent keys cannot inj
   const deep = processor({ audioGlueMatch: 100 })(2)
   near(deep.match, 6, 0.01)
   assert.ok(deep.l < 0.15)
-  const duck = processor({ ...m.gluePresets.at(-1).patch, audioGlueMakeup: 12 })
+  const duck = processor({ ...m.gluePresets.find(preset => preset.name === 'Duck test').patch, audioGlueMakeup: 12 })
   near(duck(0.2, 1, 0).l, 0)
   near(duck(0.2, 1).reduction, 30)
   near(duck(0.2).l, 0.5)

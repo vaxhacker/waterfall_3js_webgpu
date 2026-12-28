@@ -1,7 +1,8 @@
+import { workletBindings } from './worklet-bindings'
 import { triode } from '../audio/triode'
 import { oxide } from '../audio/oxide'
 import { headDials, headKeys } from './tape-design'
-import { tapeKernel, type TapeFrame } from './tape-kernel'
+import { recorderParts, tapeKernel, type TapeFrame } from './tape-kernel'
 import { meterFeed } from './worklet-meter'
 
 // AudioWorkletGlobalScope is separate from the DOM and has no imports.
@@ -23,7 +24,7 @@ type Descriptor = {
 // With continuous input, the first live watch after idle reports on the next
 // block. At 48 kHz a single 400 ms watch spans 150 blocks of 128 frames. Blocks 1,
 // 17, …, 145 post readings. The tape keeps moving after those ten reports stop.
-function register(valve: typeof triode, coating: typeof oxide, make: typeof tapeKernel, feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
+function register(valve: typeof triode, coating: typeof oxide, parts: typeof recorderParts, make: typeof tapeKernel, feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
   class Tape extends AudioWorkletProcessor {
     static get parameterDescriptors() {
       return descriptors
@@ -35,7 +36,7 @@ function register(valve: typeof triode, coating: typeof oxide, make: typeof tape
 
     constructor({ processorOptions }: Options) {
       super()
-      this.dsp = make(sampleRate, processorOptions.insert, processorOptions.seed, valve, coating)
+      this.dsp = make(sampleRate, processorOptions.insert, processorOptions.seed, valve, coating, parts)
       this.meter = feed(this.port, sampleRate, 24, processorOptions.live)
     }
 
@@ -65,5 +66,5 @@ export function tapeSource() {
     automationRate: 'k-rate',
   }))
   descriptors.push({ name: 'Mix', minValue: 0, maxValue: 100, defaultValue: 0, automationRate: 'k-rate' })
-  return `(${register.toString()})(${triode.toString()}, ${oxide.toString()}, ${tapeKernel.toString()}, ${meterFeed.toString()}, '${tapeProcessor}', ${JSON.stringify(descriptors)})`
+  return `(${register.toString()})(${triode.toString()}, ${oxide.toString()}, ${workletBindings(recorderParts)}, ${tapeKernel.toString()}, ${meterFeed.toString()}, '${tapeProcessor}', ${JSON.stringify(descriptors)})`
 }

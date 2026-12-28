@@ -1,3 +1,4 @@
+import { machine } from './hardware'
 import { defineDials } from './dials'
 import { detectorLanes } from './scene-detectors'
 
@@ -32,6 +33,8 @@ export const glue = defineDials({
     'Estimate lost power over one second and compensate by up to 6 dB before makeup. Toggle bypass to compare.'],
   audioGlueBypass: [0, 'Glue bypass', 0, 1, 1, '',
     'Pass through the original signal. Preserve the amount of compression, dry blend and detector.'],
+  audioGlueMachine: machine('audioGlueMachine', 'Circuit', 'Switch the level detector, timing, feedback law and amplifier. Clean keeps the original stereo compressor.'),
+  audioGlueColor: [0, 'Circuit color', 0, 100, 1, '%', 'Drive the selected compressor amplifier. Clean stays linear.'],
 })
 export type GlueDesign = typeof glue.defaults
 export const glueKeys = Object.keys(glue.defaults) as (keyof GlueDesign)[]
@@ -76,4 +79,17 @@ export const gluePresets = [
     description: 'Audible 30 dB dips from the full external detector. Connect Water impacts and try Splash.',
     patch: duck,
   },
+  ...([
+    ['160A · Breaks', 4, 10, 105, 6, 18, 20],
+    ['3630 · Pump', 8, 3, 190, 12, 42, 0],
+    ['DL241 · Even', 2.5, 16, 330, 5, 9, 85],
+    ['1176 · Smack', 8, .5, 85, 8, 40, 25],
+    ['G Bus · Bind', 2, 30, 300, 3, 12, 100],
+    ['Distressor · Crush', 10, 2, 125, 14, 68, 45],
+  ] as const).map(([name, ratio, attack, release, range, color, auto], i) => ({
+    name, description: 'Stereo linked, with the detector and amplifier of the selected circuit.',
+    patch: { ...gentle, audioGlueMachine: i + 1, audioGlueColor: color, audioGlueThreshold: -19,
+      audioGlueRatio: ratio, audioGlueAttack: attack, audioGlueRelease: release, audioGlueAuto: auto,
+      audioGlueRange: range, audioGlueMix: i === 5 ? 62 : 100, audioGlueMatch: 65 },
+  })),
 ] satisfies { name: string; description: string; patch: GlueDesign }[]

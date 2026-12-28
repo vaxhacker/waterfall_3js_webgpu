@@ -1,5 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { guard } from 'lit/directives/guard.js'
+import { cycleMs, cycleName, cycleTime } from './lfo-clock'
 import { clockRatio, dialNumber } from './setting-step'
 import { indexedSelect, selectField } from './select-field'
 import { logarithmicDial } from '../sim/dials'
@@ -91,6 +92,10 @@ export class FlowSlider extends ParameterRoutes {
   }
 
   private sliderHint() {
+    if (this.sources && controls[this.param] === lfoDials.division) {
+      const ms = cycleMs(this.param, this.sources)
+      if (ms !== undefined) return `${cycleName(this.sources[this.param])} · ${cycleTime(ms)} per cycle. ${advice[this.param]}`
+    }
     if (!this.sources || !isMacro(this.param)) return advice[this.param]
     const targets = macros(this.sources)[macroKeys.indexOf(this.param)]?.targets ?? []
     const labels = targets.slice(0, 3).map(({ key }) => sliderLabel(key))
@@ -100,9 +105,10 @@ export class FlowSlider extends ParameterRoutes {
   }
   static override styles = [...super.styles, rotaryStyles, dressedStyles]
   private told?: string
-  /** The hint of a macro names what it moves. A scene that only moves on keeps the same words. */
+  /** The hint follows a macro’s targets or a clock’s effective tempo. */
   protected override shouldUpdate(changed: PropertyValues<this>) {
-    return super.shouldUpdate(changed) || (isMacro(this.param) && this.sliderHint() !== this.told)
+    return super.shouldUpdate(changed) ||
+      ((isMacro(this.param) || controls[this.param] === lfoDials.division) && this.sliderHint() !== this.told)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
@@ -177,7 +183,7 @@ export class FlowSlider extends ParameterRoutes {
         step=${logSteps ? 1 : step}
         .value=${String(logSteps ? Math.round(pct * logSteps) : value)}
         aria-label=${this.caption ? label : nothing}
-        aria-valuetext=${division ? value + (value === 1 ? ' beat' : ' beats') + ' per cycle' :
+        aria-valuetext=${division ? cycleName(value) :
           this.hand.value === undefined ? display : display + ' · Manual hold'}
         ?disabled=${!!this.idleHint}
         data-tip=${this.idleHint ?? hint}

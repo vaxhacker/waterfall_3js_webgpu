@@ -56,7 +56,9 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
       const value = key==='audioGlueMix' ? blend(s) : s[key]
       if (!initial && value === last[key]) continue
       const param = params.get(key)!
-      if (initial || key === 'audioGlueSource') param.setValueAtTime(value, now)
+      // A ramp through model numbers would briefly select every circuit
+      // in between. The worklet glides the output of a single selection.
+      if (initial || key === 'audioGlueSource' || key === 'audioGlueMachine') param.setValueAtTime(value, now)
       else param.setTargetAtTime(value, now + lead, 0.008)
       last[key] = value
     }

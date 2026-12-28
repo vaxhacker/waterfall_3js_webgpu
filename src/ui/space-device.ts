@@ -41,15 +41,20 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     }
     const model = Math.round(s[k.audioDubModel])
     if (model !== 2) return dubModels[model]
-    const ms = echoTime(s[k.audioEchoTime], s[k.audioEchoClock], s.audioTempo)
+    const circuit = Math.round(s[k.audioEchoMachine])
+    const ms = echoTime(s[k.audioEchoTime], s[k.audioEchoClock], s.audioTempo, circuit)
     const mode = Math.round(s[k.audioEchoMode])
-    return mode === 11 ? 'Spring only' : echoHeads(mode).map(n => Math.round(ms * n)).join(' / ') + ' ms' + (mode >= 4 ? ' + spring' : '')
+    if (mode === 11) return 'Spring only'
+    const scale = circuit >= 5 && !Math.round(s[k.audioEchoClock]) ? (circuit === 5 ? '½ × ' : '¼ × ') : ''
+    const readout = echoHeads(mode).map(n => scale ? Math.round(ms * n * 100) / 100 : Math.round(ms * n)).join(' / ')
+    return (scale ? scale + 'Free · ' : '') + readout + ' ms' + (mode >= 4 ? ' + spring' : '')
   }
   protected override render() {
     const s = this.settings, k = this.keys, id = this.effect
     const label = spaceLabels[id], comb = id === 'Comb'
     const tape = !comb && Math.round(s[k.audioDubModel]) === 2
     const both = !comb && this.inspectBoth
+    const chorus = !comb && Math.round(s[k.audioEchoMachine]) >= 5
     const status = this.status
     return html`<section class="chassis" aria-label=${label} data-effect=${id}>
       ${this.strip(label, spacePresets[id], comb ? nothing : this.latch('audioDubCut'))}
@@ -62,6 +67,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
       <div class="selectors" ?data-tape=${tape || both}>
         ${comb ? this.model('audioCombVoice', chordMenu) : this.model('audioDubModel', dubMenu)}
         ${tape || both ? html`
+          ${this.choice('audioEchoMachine', 'Delay circuit')}
           ${this.model('audioEchoModel', deckMenu)}
           ${this.model('audioEchoMode', headMenu)}
           ${this.choice('audioEchoClock')}` : nothing}
@@ -70,9 +76,11 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
         .sample=${this.sample} .active=${this.active}></space-pad>
       <div class="bank" data-layout=${comb ? 'comb' : tape ? 'tape' : 'space'}>
         ${comb ? this.knobs('audioCombPitch', 'audioCombRing', 'audioCombDamp', 'audioCombSpread') : nothing}
-        ${tape || both ?
-          this.knobs('audioEchoTime', 'audioEchoFeedback', 'audioEchoDrive', 'audioEchoAge', 'audioEchoBass',
-            'audioEchoTreble', 'audioEchoCross', 'audioEchoSpring', 'audioEchoDuck') : nothing}
+        ${tape || both ? html`
+          ${this.knobs('audioEchoTime', 'audioEchoFeedback', 'audioEchoDrive')}
+          ${this.knob('audioEchoAge', chorus ? 'Depth' : 'Age')}
+          ${this.knobs('audioEchoBass', 'audioEchoTreble', 'audioEchoCross', 'audioEchoSpring', 'audioEchoDuck',
+            'audioEchoPitch', 'audioEchoFlutter')}` : nothing}
         ${!comb && (!tape || both) ?
           this.knobs('audioDubSize', 'audioDubDecay', 'audioDubCenter', 'audioDubDrift', 'audioDubRegen', 'audioDubSwing') : nothing}
         ${this.knob(spaceMix[id])}

@@ -1,3 +1,4 @@
+import { hardwareChoice } from './hardware'
 import { authoredSettings } from './authored-settings'
 import { logarithmicDial } from './dials'
 import { legacyControlKey } from './legacy-controls'
@@ -139,7 +140,7 @@ export function readTarget(item: unknown, used: Set<string>): MacroTarget {
     key,
     low: finite(low, min, max),
     high: finite(high, min, max),
-    home: key.endsWith('GlueSource') ? Math.round(pivot) : pivot,
+    home: hardwareChoice(key) || key.endsWith('GlueSource') ? Math.round(pivot) : pivot,
     at: finite(at, 0, 100),
     curve: finite(curve, 0.1, 5),
     ...(scale !== undefined ? { scale: scale as MacroScale } : {}),

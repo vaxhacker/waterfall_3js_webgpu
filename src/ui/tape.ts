@@ -82,6 +82,12 @@ export class TapeStudio extends SettingsPanel {
         </label>
       </device-strip>
       <section class="deck" aria-label=${trackName(id)+' stereo tape'}>
+        <div class="recorder">
+          ${this.indexed(this.key('Machine'), 'Recorder')}
+          ${this.indexed(this.key('Digital'), 'DAT clock')}
+        </div>
+        ${Math.round(this.writtenDials[this.key('Machine')]) === 6 ? html`
+          <div class="dat-note">DAT uses its own clock and Trim. The speed, valves and tape settings stay saved for analog playback.</div>` : nothing}
         <tape-meters .lane=${lane} .running=${this.running} .status=${this.status()} .reader=${this.reader}
           .speed=${s[key]} .pre=${s[this.key('TubePre')]} .post=${s[this.key('TubePost')]}></tape-meters>
         <div class="row tone">

@@ -2,6 +2,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { isMacro } from '../sim/macro-dials'
 import type { Parameter, Settings } from '../sim/settings'
+import { cycleChanged } from './lfo-clock'
 import { settingLabel } from './catalog'
 import { emit, SettingsPanel, type Field } from './fields'
 import { inactiveSetting } from './setting-availability'
@@ -23,7 +24,7 @@ export interface SettingChange {
 const wiring = ['routes', 'routeAmounts', 'routeRanges'] as const
 /** Whether a control of this setting would look different. */
 export function moved(a: Settings, b: Settings, field: Field) {
-  if (a[field] !== b[field] || isMacro(field)) return true
+  if (a[field] !== b[field] || isMacro(field) || cycleChanged(field, a, b)) return true
   const key = field as Parameter
   return wiring.some((part) => a[part] !== b[part] && a[part]?.[key] !== b[part]?.[key])
 }

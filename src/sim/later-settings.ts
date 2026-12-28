@@ -2,6 +2,8 @@
  * Settings that came after scenes were being shared, with the values that
  * older links and files get for them.
  */
+import { audioDefaults } from './audio-design'
+import { hardwareField } from './hardware'
 import { emptyFolders } from './control-folders'
 import { emptyOctopus } from './octopus-design'
 import { colorNames } from './color-design'
@@ -82,6 +84,7 @@ export const laterDefaults = {
   ...videoDefaults,
   px24: null,
   ...irDials.defaults,
+  ...Object.fromEntries(Object.entries({ ...audioDefaults, ...insertDefaults }).filter(([k]) => hardwareField(k))),
   audioTekherLoop: '', audioTekherLength: 16, audioTekherMemory: 0,
   chanceA: 50, chanceB: 50, chanceC: 50, chanceD: 50,
   ...beatDevil.defaults,

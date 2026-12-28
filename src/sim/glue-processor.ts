@@ -21,6 +21,23 @@ export function glueKernel(rate: number) {
   const relax = coefficient(690)
   let lowL = 0, lowR = 0, peak = 0, reduction = 0, sustained = 0
   let dryPower = 0, wetPower = 0, matched = 0, blend = 0, trim = 1
+  // Level-sensing and amplifier memory belong to this linked stereo pair.
+  let meanSquare = 0, longRelease = 0, previousL = 0, previousR = 0
+  let amp = 0, color = 0
+  const switchStep = 1 / (.004 * rate)
+  function transfer(x: number, id: number) {
+    const u = x * color
+    const bent = x / Math.sqrt(1 + u * u)
+    if (id === 1) return bent
+    if (id === 2) return bent * (1 - .28 * Math.abs(u) / (1 + Math.abs(u)))
+    if (id === 3) return x / Math.sqrt(1 + .25 * u * u)
+    // The asymmetry is bounded even when makeup drives the stage hard.
+    if (id === 4) return bent * (1 + .19 * color * bent)
+    if (id === 5) return Math.tanh(u) / color
+    return bent * (1 + .32 * color * bent - .13 * (color * bent) ** 2)
+  }
+  let dcL = 0, dcR = 0
+  const blockDC = coefficient(25)
   let range: number | undefined
   const meter: GlueMeter = { reduction: 0, match: 0, input: 0 }
 
@@ -37,13 +54,21 @@ export function glueKernel(rate: number) {
     const self = s.audioGlueSource === 0
     const mix = !(s.audioGlueBypass >= .5) && (self || external >= 0) ? s.audioGlueMix / 100 : 0
     const lowPass = -Math.expm1((-2 * Math.PI * s.audioGlueHPF) / rate)
-    const attack = coefficient(s.audioGlueAttack)
+    const circuit = Math.round(s.audioGlueMachine ?? 0)
+    const rms = coefficient(circuit === 1 ? 7 : circuit === 2 ? 2 : circuit === 3 ? 12 : 4)
+    const sense = circuit === 1 ? 1 : circuit === 2 ? .32 : circuit === 3 ? .7 : circuit === 5 ? .46 : circuit === 6 ? .18 : 0
+    const attackMs = circuit === 4 ? Math.min(.8, Math.max(.02, s.audioGlueAttack * .2))
+      : circuit === 6 ? .07 + s.audioGlueAttack * .48 : s.audioGlueAttack
+    const attack = coefficient(attackMs)
+    const memory = coefficient(1000)
+    const drive = (s.audioGlueColor ?? 0) * .01 * (circuit === 6 ? 2.4 : circuit === 4 ? 1.7 : .95)
+    const releasePeak = circuit === 4 || circuit === 6 ? 1 - coefficient(1.1) : peakFall
     const release = coefficient(s.audioGlueRelease)
     const fast = coefficient(0.28 * s.audioGlueRelease)
     const slow = coefficient(3 * s.audioGlueRelease)
     const auto = s.audioGlueAuto / 100
     const slope = 1 - 1 / s.audioGlueRatio
-    const knee = s.audioGlueKnee
+    const knee = s.audioGlueKnee * (circuit === 1 ? 1.6 : circuit === 2 ? .35 : circuit === 6 ? 1 / Math.sqrt(s.audioGlueRatio) : 1)
     const half = knee * 0.5
     const match = matched * (s.audioGlueMatch / 100)
     const makeup = Math.exp(db * (s.audioGlueMakeup + match))
@@ -57,35 +82,80 @@ export function glueKernel(rate: number) {
       const keyL = detectorL[i]!, keyR = detectorR[i]!
       lowL += lowPass * (keyL - lowL)
       lowR += lowPass * (keyR - lowR)
-      peak = self
-        ? Math.max(peak * peakFall, Math.abs(lowPass ? keyL - lowL : keyL), Math.abs(lowPass ? keyR - lowR : keyR))
-        : Math.max(0, external)
-      const over = Math.log(Math.max(1e-8, peak)) / db - s.audioGlueThreshold
+      const instant = self ? Math.max(Math.abs(lowPass ? keyL - lowL : keyL), Math.abs(lowPass ? keyR - lowR : keyR)) : Math.max(0, external)
+      peak = self ? Math.max(peak * releasePeak, instant) : instant
+      meanSquare += rms * (instant * instant - meanSquare)
+      const detector = sense ? peak + sense * (Math.sqrt(meanSquare) - peak) : peak
+      const over = Math.log(Math.max(1e-8, detector)) / db - s.audioGlueThreshold
       // For knee width W, (over + W/2)²/(2W) has slope 0 at −W/2 and 1 at +W/2. It
       // joins both lines smoothly. Right at threshold the excess is W/8, so an 8
       // dB knee at 4:1 already takes off .75 dB once settled. The outer cases also
       // handle W=0.
       const excess = over <= -half ? 0 : over >= half ? over : (over + half) ** 2 / (2 * knee)
       range += (s.audioGlueRange - range) * smooth
-      const target = Math.min(range, slope * excess)
+      // A feedback detector sees the already attenuated signal. Integrate
+      // the error in dB so the equilibrium ratio still matches the dial.
+      const feedback = self && circuit === 4
+      const target = Math.min(range, feedback
+        ? Math.max(0, (s.audioGlueRatio - 1) * (excess - reduction)) : slope * excess)
       // A brief drum strike sees the fast return. Sustained pressure
       // charges a second memory that gradually favours the slow return.
       const load = Math.min(1, target / 1.5)
       sustained += (load - sustained) * (load > sustained ? build : relax)
-      const recovery = release + auto * (fast + (slow - fast) * sustained - release)
-      reduction += (target - reduction) * (target > reduction ? attack : recovery)
+      let recovery = release + auto * (fast + (slow - fast) * sustained - release)
+      let rise = attack
+      if (circuit === 1) rise = Math.min(1, attack * (1 + Math.max(0, excess - reduction) * .19))
+      if (circuit === 2) recovery = release * (1.7 - .9 * sustained)
+      if (circuit === 3) rise = attack + (1 - attack) * Math.min(.3, Math.max(0, instant - detector) * .45)
+      if (circuit === 5) {
+        longRelease += (target - longRelease) * (target > longRelease ? build : memory)
+        recovery = release + auto * (fast + (slow - fast) * Math.min(1, longRelease / Math.max(.1, reduction)) - release)
+      }
+      if (circuit === 6) recovery *= .65 + .75 * reduction / (reduction + 4)
+      if (feedback) rise = Math.min(rise, 1 / s.audioGlueRatio)
+      reduction += (target - reduction) * (target > reduction ? rise : recovery)
       reduction = Math.min(reduction, range)
       const compressed = Math.exp(-db * reduction)
       const energy = l * l + r * r
       before += energy
-      after += energy * compressed * compressed
       trim += (makeup - trim) * smooth
       blend += (mix - blend) * smooth
       // The dry conductor remains connected through the final safety
       // limiter. Send only the difference, aligned to the same sample.
-      const delta = blend * (compressed * trim - 1)
-      deltaL[i] = l * delta
-      deltaR[i] = r * delta
+      if (amp !== circuit) {
+        color = Math.max(0, color - switchStep * 2.4)
+        if (!color) amp = circuit
+      } else color += smooth * ((amp ? drive : 0) - color)
+      if (color > 1e-5) {
+        // Midpoint evaluation softens the high-order products of the
+        // line amplifier. Keep the dry signal at its original sample.
+        const a = l * compressed, b = r * compressed
+        const x = (a + previousL) / 2, y = (b + previousR) / 2
+        const u = .5 * (transfer(a, amp) + transfer(x, amp) + a - x)
+        const v = .5 * (transfer(b, amp) + transfer(y, amp) + b - y)
+        dcL += blockDC * (u - a - dcL)
+        dcR += blockDC * (v - b - dcR)
+        after += (u - dcL) ** 2 + (v - dcR) ** 2
+        deltaL[i] = blend * ((u - dcL) * trim - l)
+        deltaR[i] = blend * ((v - dcR) * trim - r)
+      } else if (Math.abs(dcL) + Math.abs(dcR) > 1e-9) {
+        // The color fade can finish well before the 25 ms DC blocker.
+        // Continue its natural release until it is below the noise floor.
+        dcL -= blockDC * dcL
+        dcR -= blockDC * dcR
+        const u = l * compressed - dcL, v = r * compressed - dcR
+        after += u * u + v * v
+        deltaL[i] = blend * (u * trim - l)
+        deltaR[i] = blend * (v * trim - r)
+      } else {
+        dcL = dcR = 0
+        after += energy * compressed * compressed
+        const delta = blend * (compressed * trim - 1)
+        deltaL[i] = l * delta
+        deltaR[i] = r * delta
+      }
+      previousL = l * compressed
+      previousR = r * compressed
     }
     const alpha = -Math.expm1(-left.length / rate)
     dryPower += (before / left.length - dryPower) * alpha

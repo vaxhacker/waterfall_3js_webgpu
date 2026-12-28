@@ -150,3 +150,5 @@ small.scope { min-height: 3.1em; }
   .clock-rail,.switches,.trims {grid-template-columns:minmax(0,1fr)}
   .trims .knob {border:0}
 }
+
+.sampler { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 8px 14px; align-items: center; min-width: 0; }

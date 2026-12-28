@@ -38,7 +38,79 @@ export function warmKernel(
 
   // The corners of the three bands. Two filters each, in a form that adds up to the whole again.
   const cross = [Math.tan(Math.PI * 170 / rate), Math.tan(Math.PI * 2800 / rate)] as const
-  const ears = [0, 1].map(() => ({
+  // The desk is upstream of the existing output color and limiter. Each
+  // channel has its own feedback, transformer flux and slew history.
+  let desk = 0, hp = 0, bleed = 0, floor = 0
+  const ampSpeed = pole(55, fast), reset = pole(12, fast)
+  const bite = Math.tan(Math.PI * 2700 / fast)
+  function consoleChannel(seed: number) {
+    let machine = 0, blend = 0, base = 0, leak = 0, dc = 0, hum = 0
+    let iron = 0, magnet = 0, last = 0, band = 0, bottom = 0
+    const step = 1 / (.005 * fast), discharge = pole(40, rate)
+    function clear() {
+      base = leak = dc = hum = iron = magnet = last = band = bottom = 0
+      machine = desk
+      blend = +!!machine
+    }
+    function input(x: number, opposite: number) {
+      if (!desk && !machine) return x
+      // At zero cutoff the pole would freeze. Discharge the estimate over
+      // about 4 ms so bypass releases the low end without a discontinuity.
+      if (hp) base += hp * (x - base)
+      else if (base) base = Math.abs(base) < 1e-10 ? 0 : base * (1 - discharge)
+      leak += .25 * (opposite - leak)
+      if (floor) {
+        seed ^= seed << 13
+        seed ^= seed >>> 17
+        seed ^= seed << 5
+        hum += .44 * (seed / 2147483648 - hum)
+      }
+      return x + blend * (bleed * leak - base + floor * hum * Math.min(1, Math.abs(x) * 800))
+    }
+    function tick(x: number, tone: number) {
+      if (machine !== desk) {
+        blend = Math.max(0, blend - step)
+        if (!blend) { clear(); blend = 0 }
+      } else if (machine) blend = Math.min(1, blend + step)
+      if (!machine) return x
+      let y = x
+      if (machine === 1) {
+        // Compact IC summing amp. A narrow soft knee meets hard rails.
+        const a = Math.abs(x)
+        y = a <= .32 ? x : Math.sign(x) * (.32 + .12 * Math.tanh((a - .32) / .12))
+      } else if (machine === 2) {
+        // Smooth input pair, mild high frequency slew limiting.
+        const a = Math.tanh(1.1 * x) / 1.1
+        y = last + Math.max(-.13, Math.min(.13, a - last))
+      } else if (machine === 3) {
+        const a = x / Math.sqrt(1 + 2.4 * x * x)
+        y = a * (1 + .12 * a) - .09 * (a - last)
+      } else if (machine === 4) {
+        // The transformer sees the long excursions at low frequencies.
+        iron += ampSpeed * (x - iron)
+        magnet += ampSpeed * (Math.tanh(3.8 * iron) - magnet)
+        const a = Math.tanh(1.7 * x + .38 * (iron - magnet / 3.8)) / 1.7
+        y = a * (1 + .26 * a)
+      } else if (machine === 5) {
+        const a = x + .19 * (x - last)
+        y = a / Math.sqrt(1 + .88 * a * a)
+      } else {
+        // Discrete stage with a presence band that narrows with boost.
+        const k = 1 / (.7 + Math.min(3, Math.abs(tone) * 2.5))
+        const v = (band + bite * (x - bottom)) / (1 + bite * (bite + k))
+        band = 2 * v - band
+        bottom += 2 * bite * v
+        const a = x + k * v * (.18 + .25 * tone)
+        y = Math.tanh(1.45 * a) / 1.45
+      }
+      last = y
+      dc += reset * (y - x - dc)
+      return x + blend * (y - x - dc)
+    }
+    return { clear, input, tick }
+  }
+  const ears = [0, 1].map(id => ({
+    line: consoleChannel(0x194a2b1 ^ (id * 0x72ef1)),
     low: 0, high: 0, weight: 0, weightWet: 0, rest: 0, colour: stage(fast, pair),
     split: new Float64Array(6), turn: new Float64Array(2),
     tone: new Float64Array(span), plain: new Float64Array(span),
@@ -62,6 +134,10 @@ export function warmKernel(
   const meter = new Float32Array(8)
 
   function take(s: WarmFrame) {
+    desk = Math.round(s.audioWarmMachine ?? 0)
+    hp = pole(s.audioWarmHP ?? 0, rate)
+    bleed = (s.audioWarmBleed ?? 0) * .00035
+    floor = ((s.audioWarmNoise ?? 0) * .01) ** 2 * .0012
     const id = Math.round(s.audioWarmModel ?? 0)
     requested = id >= 0 && id <= 4 ? id : 0
     if (quiet) model = to = requested
@@ -161,6 +237,7 @@ export function warmKernel(
   function clear() {
     for (const ear of ears) {
       ear.low = ear.high = ear.weight = ear.weightWet = ear.rest = 0
+      ear.line.clear()
       ear.colour.clear()
       ear.split.fill(0)
       ear.turn.fill(0)
@@ -241,7 +318,9 @@ export function warmKernel(
         let low = +ear.low, high = +ear.high, weight = +ear.weight, raise = raiseWas
         for (let i = 0; i < some; i++) {
           raise += dRaise
-          const x = input ? input[start + i]! * raise : 0
+          const direct = input ? input[start + i]! * raise : 0
+          const other = n ? left : right ?? left
+          const x = ear.line.input(direct, bleed && other ? other[start + i]! * raise : 0)
           weight += weigh * (x - weight)
           power += (x - weight) * (x - weight)
           low += lowPole * (x - low)
@@ -339,6 +418,7 @@ export function warmKernel(
         let volume = outputWas, mix = +was.mix, ceiling = +was.ceiling
         const dVolume = (outputNow - outputWas) / many, dMix = (levels.mix - was.mix) / many
         const dCeiling = (levels.ceiling - was.ceiling) / many
+        for (let i = 0; i < many; i++) wet[i] = ear.line.tick(wet[i]!, highTone)
         ear.colour.render(model, wet, colored, many)
         if (switching) ear.colour.render(to, wet, incoming, many)
         for (let i = 0; i < many; i++) {

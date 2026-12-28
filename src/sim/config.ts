@@ -1,3 +1,4 @@
+import { hardwareChoice } from './hardware'
 import { rackSwitches } from './video-rack'
 /**
  * Scene files: settings, camera and the running simulation as JSON, and back.
@@ -410,7 +411,7 @@ export function readTourPatch(patch: unknown, title?: string): Partial<Settings>
 }
 
 const dials = once(() => new Map(Object.entries(controls).map(([key, [, min, max]]) =>
-  [key, { min, max, detector: key.endsWith('GlueSource') }])))
+  [key, { min, max, hardware: hardwareChoice(key), detector: key.endsWith('GlueSource') }])))
 
 // App presets contain only fields owned by their app. No scene defaults or
 // inherited mixer fields are filled in when reading a partial snapshot.
@@ -433,6 +434,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
   for (const key of keys) {
     const dial = ranges.get(key)
     if (dial) {
+      if (dial.hardware && !Number.isInteger(o[key])) throw Error('Invalid hardware selection')
       if (dial.detector && !Number.isInteger(o[key])) throw Error('Invalid glue detector')
       result[key] = number(o[key], dial.min, dial.max)
       continue

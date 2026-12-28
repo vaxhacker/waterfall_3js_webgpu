@@ -120,6 +120,10 @@ export class MasterCompressor extends SettingsPanel {
         </div>
       </device-strip>
       <section class="chassis" aria-label=${trackName(this.track)+' compressor'}>
+        <div class="amp">
+          ${this.indexed(k.audioGlueMachine, 'Circuit')}
+          ${this.slider(k.audioGlueColor, 'Circuit color')}
+        </div>
         <div class="instruments">
           <div class="bank detector">
             ${this.dial(k.audioGlueThreshold,'Threshold')}

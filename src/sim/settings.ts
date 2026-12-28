@@ -1,3 +1,4 @@
+import { hardwareField } from './hardware'
 /**
  * Every setting of a scene: where it starts, its range, and the scenes that
  * come with the app. Whoever imports a value from here gets all of them along.
@@ -170,19 +171,19 @@ function splitAudio<T extends object>(table: T) {
   type Space = Extract<keyof T, SpaceInsertKey>
   type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space | Added>
   type New = Extract<keyof T, 'audioTekherLength' | 'audioTekherMemory' | `audio${string}IR${string}`>
-  const original = {}, pipe = {}, space = {}, added = {}, recent = {}
+  const original = {}, pipe = {}, space = {}, added = {}, recent = {}, hardware = {}
   for (const [key, value] of Object.entries(table)) {
     if (studioAdditions.has(key)) continue
-    const group = key === 'audioTekherLength' || key === 'audioTekherMemory' || /^audio(?:Fx.+)?IR/.test(key)
+    const group = hardwareField(key) ? hardware : key === 'audioTekherLength' || key === 'audioTekherMemory' || /^audio(?:Fx.+)?IR/.test(key)
       ? recent : isAddedInsert(key) ? added
       : isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
   const additions = Object.fromEntries(Array.from(studioAdditions.keys(), key => [key, Reflect.get(table, key)]))
-  return [original as Omit<T, Pipe | Space | Added | New>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, added as Pick<T, Added>, recent as Pick<T, New>, additions as object] as const
+  return [original as Omit<T, Pipe | Space | Added | New>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, added as Pick<T, Added>, recent as Pick<T, New>, additions as object, hardware] as const
 }
-const [originalAudio, pipeDefaults, spaceDefaults, addedDefaults, newAudio, studioDefaults] = splitAudio({ ...audio, ...insertDefaults })
-const [originalAudioControls, pipeControls, spaceControls, addedControls, newDials, studioControls] = splitAudio({ ...dials, ...insertControls })
+const [originalAudio, pipeDefaults, spaceDefaults, addedDefaults, newAudio, studioDefaults, hardwareDefaults] = splitAudio({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls, spaceControls, addedControls, newDials, studioControls, hardwareControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // Keep the audio extensions after the Octopus and folder metadata.
@@ -555,6 +556,7 @@ export const controls = {
   ...addedControls,
   chanceA, chanceB, chanceC, chanceD,
   ...newDials,
+  ...hardwareControls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = {
@@ -720,6 +722,7 @@ export const defaults: Settings = {
   ...initial('chanceA', 'chanceB', 'chanceC', 'chanceD'),
   ...newAudio,
   audioTekherLoop: '',
+  ...hardwareDefaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

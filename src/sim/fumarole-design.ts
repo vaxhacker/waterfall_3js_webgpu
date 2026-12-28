@@ -1,3 +1,5 @@
+import { extendDials } from './dials'
+import { machine } from './hardware'
 /**
  * FUMAR0LE, a moving filter for any strip: its dials, its starting sounds and
  * the shape of its two vents. The curve on the face and the sound use the same
@@ -21,7 +23,7 @@ export const sweepLengths = [
 ] as const satisfies readonly (readonly [string, number])[]
 export const sweepWaves = ['Swell', 'Rise', 'Drop', 'Steps', 'Drift'] as const
 
-export const fumarole = configuredDials(fumaroleDials, [
+export const fumarole = extendDials(configuredDials<keyof typeof fumaroleDials>(fumaroleDials, [
   'audioVentShapeA', 'audioVentHzA', 'audioVentPeakA', 'audioVentShapeB', 'audioVentHzB',
   'audioVentPeakB', 'audioVentRoute', 'audioVentSpread', 'audioVentDrive', 'audioVentFollow',
   'audioVentFall', 'audioVentSweep', 'audioVentLength', 'audioVentWave', 'audioVentSecond',
@@ -31,6 +33,8 @@ export const fumarole = configuredDials(fumaroleDials, [
   audioVentShapeB: ventShapes.length - 1,
   audioVentLength: sweepLengths.length - 1,
   audioVentWave: sweepWaves.length - 1,
+}), {
+  audioVentMachine: machine('audioVentMachine', 'Circuit', 'Choose the filter topology. A and B retain their pitch, peak, motion and routing. The original response is the reference curve.'),
 })
 export type VentFrame = typeof fumarole.defaults
 export type VentKey = keyof VentFrame
@@ -43,28 +47,39 @@ export const ventPresets = {
   'Warm breath': start,
   // For water, wind and noise: two voices that pass each other, one in each ear.
   'Two voices': {
-    audioVentShapeA: 4, audioVentHzA: 430, audioVentPeakA: 66, audioVentShapeB: 4, audioVentHzB: 1250, audioVentPeakB: 60,
+    ...start, audioVentShapeA: 4, audioVentHzA: 430, audioVentPeakA: 66, audioVentShapeB: 4, audioVentHzB: 1250, audioVentPeakB: 60,
     audioVentRoute: 1, audioVentSpread: .9, audioVentDrive: 9, audioVentFollow: 0, audioVentFall: 400,
     audioVentSweep: 1.1, audioVentLength: 1, audioVentWave: 0, audioVentSecond: -70,
   },
   // For drums: closed between the hits, open on them.
   'Hits open it': {
-    audioVentShapeA: 2, audioVentHzA: 210, audioVentPeakA: 58, audioVentShapeB: 0, audioVentHzB: 3000, audioVentPeakB: 30,
+    ...start, audioVentShapeA: 2, audioVentHzA: 210, audioVentPeakA: 58, audioVentShapeB: 0, audioVentHzB: 3000, audioVentPeakB: 30,
     audioVentRoute: 0, audioVentSpread: 0, audioVentDrive: 14, audioVentFollow: 4.2, audioVentFall: 170,
     audioVentSweep: 0, audioVentLength: 3, audioVentWave: 0, audioVentSecond: 100,
   },
   // For drones and pads: a window that opens and closes over eight bars.
   'Slow window': {
-    audioVentShapeA: 5, audioVentHzA: 170, audioVentPeakA: 34, audioVentShapeB: 2, audioVentHzB: 1500, audioVentPeakB: 56,
+    ...start, audioVentShapeA: 5, audioVentHzA: 170, audioVentPeakA: 34, audioVentShapeB: 2, audioVentHzB: 1500, audioVentPeakB: 56,
     audioVentRoute: 0, audioVentSpread: .35, audioVentDrive: 5, audioVentFollow: .6, audioVentFall: 1400,
     audioVentSweep: -.7, audioVentLength: 0, audioVentWave: 0, audioVentSecond: -100,
   },
   // For drums and bass: the same eight steps in every bar.
   'Pressure steps': {
-    audioVentShapeA: 2, audioVentHzA: 820, audioVentPeakA: 64, audioVentShapeB: 7, audioVentHzB: 1900, audioVentPeakB: 20,
+    ...start, audioVentShapeA: 2, audioVentHzA: 820, audioVentPeakA: 64, audioVentShapeB: 7, audioVentHzB: 1900, audioVentPeakB: 20,
     audioVentRoute: 0, audioVentSpread: 0, audioVentDrive: 12, audioVentFollow: .8, audioVentFall: 120,
     audioVentSweep: 1.6, audioVentLength: 3, audioVentWave: 3, audioVentSecond: -40,
   },
+  ...Object.fromEntries(([
+    ['S950 · Band limit', 2, 7400, 21, 0, 3000, 0],
+    ['Z-Plane · Vowels', 3, 760, 72, 3, 2140, 64],
+    ['Ladder · Sub swell', 2, 360, 63, 0, 3000, 0],
+    ['TB-303 · Snap', 2, 420, 79, 0, 3000, 0],
+    ['MS-20 · Bite', 5, 190, 48, 1, 2500, 65],
+    ['Filterbank · Growl', 3, 530, 70, 2, 1500, 48],
+  ] as const).map(([name, a, hz, q, b, hzB, qB], i) => [name, { ...start, audioVentMachine: i + 1,
+    audioVentShapeA: a, audioVentHzA: hz, audioVentPeakA: q, audioVentShapeB: b, audioVentHzB: hzB,
+    audioVentPeakB: qB, audioVentRoute: i === 1 ? 1 : 0, audioVentDrive: [2, 3, 9, 8, 10, 13][i]!,
+    audioVentFollow: i === 3 ? 3.8 : 0, audioVentFall: 165, audioVentSweep: i === 1 ? 1.2 : 0 }])),
 } satisfies Record<string, typeof start>
 
 /** What one vent is made of: two filters in a row, of which the second has the

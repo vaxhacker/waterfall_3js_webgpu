@@ -46,6 +46,9 @@ export class FumaroleDevice extends MeteredInsert<VentKey> {
     const field = this.keys[shape], code = Math.round(this.writtenDials[field])
     const kind = kinds.find(({ codes }) => (codes as readonly number[]).includes(code)) ?? kinds[0]
     const slopes = kind.codes.length > 1, steep = slopes && code === kind.codes[1]
+    const slopeTip = Math.round(this.settings[this.keys.audioVentMachine]) === 1
+      ? 'Use all six poles. Low pass then falls by 36 dB per octave.'
+      : 'Fall by 24 dB per octave in place of 12.'
     const choose = (id: string) => {
       const { codes } = kinds.find(one => one.id === id) ?? kinds[0]
       // A new kind keeps the slope that was chosen.
@@ -54,8 +57,7 @@ export class FumaroleDevice extends MeteredInsert<VentKey> {
     return html`<section class=${'vent v' + number} aria-label=${'Vent ' + number}>
       <h3><i>${number}</i> Vent</h3>
       <button type="button" class="steep" aria-pressed=${steep} ?disabled=${!slopes} aria-label=${`Vent ${number} steep`}
-        data-tip="Fall by 24 dB per octave in place of 12."
-        aria-description="Fall by 24 dB per octave in place of 12."
+        data-tip=${slopeTip} aria-description=${slopeTip}
         @click=${() => this.pick(shape, kind.codes[steep ? 0 : 1] ?? code)}>Steep</button>
       ${this.pictures(shape, kinds, kind.id, choose)}
       ${this.knob(hz, 'Frequency')}
@@ -64,15 +66,20 @@ export class FumaroleDevice extends MeteredInsert<VentKey> {
   }
   protected override render() {
     const s = this.settings
-    const status = this.status
+    // The lens draws the original linear response. For nonlinear circuits
+    // the live spectrum shows the sound while the curve guides the dials.
+    const reference = s[this.keys.audioVentMachine] >= .5 ? 'Original reference curve' : ''
+    const status = this.status || reference
     return html`<section class="chassis" aria-label="FUMAR0LE moving filter">
       ${this.strip('FUMAR0LE', ventPresets)}
       <div class="night">
-        <vent-lens .scene=${this.editVisit} .track=${this.track} .settings=${this.base ?? s} .live=${s} .rate=${this.audio?.sampleRate ?? 48000}
+        <vent-lens aria-label=${reference || 'FUMAR0LE curve'}
+          .scene=${this.editVisit} .track=${this.track} .settings=${this.base ?? s} .live=${s} .rate=${this.audio?.sampleRate ?? 48000}
           .sample=${this.sample} .hear=${this.hear} .active=${this.active}></vent-lens>
         <strong>FUMAR<b>0</b>LE</strong>
         ${status ? html`<em role="status">${status}</em>` : nothing}
       </div>
+      ${this.choice('audioVentMachine', 'Circuit')}
       <div class="vents">${this.vent('A')}${this.vent('B')}</div>
       <section class="motion" aria-label="Movement">
         <h3>Movement</h3>

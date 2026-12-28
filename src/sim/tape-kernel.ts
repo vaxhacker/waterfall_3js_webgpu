@@ -1,3 +1,6 @@
+import { digitalTape } from '../audio/digital-tape'
+import { recorderProfiles } from '../audio/recorder'
+import { tapeCompander } from '../audio/tape-compander'
 import { triode } from '../audio/triode'
 import { oxide } from '../audio/oxide'
 import type { TapeHead } from './tape-design'
@@ -13,11 +16,18 @@ export interface TapeMeter {
   cents: number
 }
 
-// Pass both factories explicitly when building the processor in the
+export const recorderParts = { digitalTape, recorderProfiles, tapeCompander }
+
+// Pass the factories explicitly when building the processor in the
 // worklet Blob, in the single-file edition and in offline measurement tests.
 // The state lives in local variables while a block is processed. Shared
 // closure variables gave the same samples at more than twice the cost.
-export function tapeKernel(rate: number, insert: boolean, seed: number, valve = triode, coating = oxide) {
+export function tapeKernel(rate: number, insert: boolean, seed: number, valve = triode, coating = oxide, parts = recorderParts) {
+  const profiles = parts.recorderProfiles()
+  const digital = parts.digitalTape(rate)
+  let profile = profiles[0]!, machine = 0
+  const transition = 1 / (.008 * rate)
+
   const pi = Math.PI
   const db = Math.LN10 / 20
   const gain = (value: number) => Math.exp(value * db)
@@ -67,16 +77,26 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
     const inputValve = valve(rate * 2), outputValve = valve(rate * 2), stock = coating(rate * 2)
     const up = new Float64Array(8), even = new Float64Array(8), odd = new Float64Array(8)
     const tape = new Float32Array(period), original = new Float32Array(period)
+    const encode = parts.tapeCompander(rate * 2), decode = parts.tapeCompander(rate * 2)
+    const dat = digital()
+    let digitalMix = -1, cassette = -1
     const held = {
       mag: 0, low: 0, high: 0, head1: 0, head2: 0, gap1: 0, gap2: 0, valveDC: 0, outputDC: 0,
       lowNoise: 0, smoothNoise: 0, oxide: 0, activity: 0, random: random | 1,
     }
 
     return (s: TapeFrame, input: Float32Array, output: Float32Array) => {
+      const digitalTarget = +(machine === 6)
+      const mode = Math.round(s.Digital ?? 0)
+      const cassetteTarget = +!!profile.compander
+      if (digitalMix < 0) digitalMix = digitalTarget
+      if (cassette < 0) cassette = cassetteTarget
+      dat.set(mode)
+      const wasDigital = digitalMix, wasCassette = cassette
       const resistance = (s.ValveBias ?? 100) / 100, reservoir = (s.ValveSag ?? 60) / 100
       inputValve.set(s.TubePre > 0 ? s.RecordValve : 0, s.TubePre, resistance, reservoir)
       outputValve.set(s.TubePost > 0 ? s.PlayValve : 0, s.TubePost, resistance, reservoir)
-      stock.set(s.Stock ?? 0, s.Bias / 100, s.Saturation / 100)
+      stock.set(s.Stock ?? 0, s.Bias / 100, Math.min(1, profile.flux * s.Saturation / 100))
       const recordTube = inputValve.active, playTube = outputValve.active, magnetic = stock.active
       let {
         mag, low, high, head1, head2, gap1, gap2, valveDC, outputDC,
@@ -91,6 +111,8 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
         const fade = frames[at + 9]!, delay = frames[at + 10]!, center = frames[at + 11]!
         const coercion = memory * 0.048
         const dry = input[j]!
+        digitalMix += Math.max(-transition, Math.min(transition, digitalTarget - digitalMix))
+        cassette += Math.max(-transition, Math.min(transition, cassetteTarget - cassette))
         const gate = Math.min(1, 12000 * Math.abs(dry))
         activity += (gate - activity) * (gate > activity ? rise : fall)
         const i = p & 7
@@ -108,7 +130,10 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
           const originalPre = bent * (1 + 0.24 * pre * bent)
           const tube = recordTube ? inputValve.tick(sample, originalPre) : originalPre
           valveDC += dc * (tube - valveDC)
-          const signal = tube - valveDC
+          // The cassette compresses quiet details before the coating.
+          // Decode from the *played* signal, including head loss and noise.
+          let signal = tube - valveDC
+          if (cassette) signal += cassette * (encode.tick(signal, 5, .22, false) - signal)
           // Complementary one-pole shelves put more treble onto the coating
           // than comes off it. Hot transients lose brilliance before the bass.
           low += record * (signal - low)
@@ -146,7 +171,14 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
           const white = x / 2147483648
           lowNoise += noiseHigh * (white - lowNoise)
           smoothNoise += noiseLow * (white - lowNoise - smoothNoise)
-          const played = playback + hiss * activity * smoothNoise
+          let played = playback + hiss * activity * smoothNoise
+          if (cassette) {
+            // A fast bias/speed sweep can momentarily mismatch the two
+            // envelopes. Let the cassette output amplifier round that peak.
+            const expanded = decode.tick(played, 5, .22, true)
+            const line = expanded / Math.sqrt(1 + expanded * expanded)
+            played += cassette * (line - played)
+          }
           const warm = post * played, soft = played / Math.sqrt(1 + warm * warm)
           const originalPost = soft * (1 + 0.24 * post * soft)
           const out = playTube ? outputValve.tick(played, originalPost) : originalPost
@@ -159,7 +191,11 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
           - 0.06866899989 * (even[(i - 2) & 7]! + even[(i + 3) & 7]!)
           + 0.30609409691 * (even[(i - 3) & 7]! + even[(i + 4) & 7]!)
           + 0.5 * odd[(i - 4) & 7]!
-        const wet = trim * read(tape, p, delay + 1)
+        let wet = trim * read(tape, p, delay + 1)
+        if (digitalMix) {
+          const pcm = trim * dat.tick(dry)
+          wet = digitalMix === 1 ? pcm : wet + digitalMix * (pcm - wet)
+        }
         if (!insert) {
           output[j] = fade * wet
           continue
@@ -171,8 +207,14 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
         // one for the tape read. At 48 kHz and 15 ips with motion, noise and drive
         // off, twice a settled 50% insert render minus a 100% render isolates the
         // dry impulse at +8. The filtered wet pulse peaked at +9.
-        const aligned = read(original, p, center + 8)
+        let aligned = read(original, p, center + 8)
+        if (digitalMix) aligned += digitalMix * (dat.dry(original, p, mask) - aligned)
         output[j] = fade * (aligned + blend * (wet - aligned) - dry)
+      }
+      if (!digitalMix && wasDigital) dat.clear()
+      if (!cassette && wasCassette) {
+        encode.clear()
+        decode.clear()
       }
       held.mag = mag
       held.low = low
@@ -204,33 +246,35 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
   function advance(s: TapeFrame, length: number) {
     let { ips, bias, wow, flutter, warble, wowPhase, flutterPhase, drift, slip, slipStart, slipEnd, slipRate, delay, lag } = motor
     let { fade, blend, trim, pre, post, flux, memory, bump, hiss, wear, patch, dropout, remaining } = level
+    machine = Math.round(s.Machine ?? 0)
+    profile = profiles[machine] ?? profiles[0]!
     const track = first ? 1 : -Math.expm1(-length / (rate * 0.038))
     ips += track * (s.Speed - ips)
     bias += track * (s.Bias / 100 - bias)
     // Tape speeds are in inches per second. Four doublings take 1.875 to 30, so this
     // maps that range to 0–1 with equal spacing for each doubling.
     const speed = Math.log2(ips / 1.875) / 4
-    const hz = 29 + 88 * (ips / 30) ** 0.88
-    const cutoff = Math.min(0.46 * rate, (4700 + 16000 * speed ** 1.26) * 2 ** (-0.36 * bias))
+    const hz = (29 + 88 * (ips / 30) ** 0.88) * profile.bump
+    const cutoff = Math.min(0.46 * rate, (4700 + 16000 * speed ** 1.26) * 2 ** (-0.36 * bias) * profile.gap)
     tone.bass = Math.tan(pi * hz / (2 * rate))
     tone.bassNorm = 1 / (1 + tone.bass * (1.15 + tone.bass))
     tone.air = Math.tan(pi * cutoff / (2 * rate))
     tone.airNorm = 1 / (1 + tone.air * (1.48 + tone.air))
     tone.noiseLow = pole(cutoff * 0.86)
-    tone.shelf = 1.25 - 0.62 * speed
+    tone.shelf = (1.25 - 0.62 * speed) * profile.emphasis
     tone.record = pole(2900 + speed * 2400)
     // Inverse of the discrete recording shelf at normal bias.
     tone.replay = tone.record / (1 + tone.shelf * (1 - tone.record))
     tone.undo = (1 - tone.shelf * bias * 0.29) / (1 + tone.shelf)
     const drive = s.Saturation / 100
     const gainIn = (gain(s.TubePre) - 1) * 0.76, gainOut = (gain(s.TubePost) - 1) * 0.76
-    const compress = drive * (0.75 + 11 * drive) * (1 - 0.16 * bias)
-    const residual = drive * 0.19 * (1 - 0.65 * bias)
+    const compress = drive * (0.75 + 11 * drive) * (1 - 0.16 * bias) * profile.flux
+    const residual = drive * 0.19 * (1 - 0.65 * bias) * profile.remanence
     const gainLow = gain(s.Bump) - 1, gainTape = gain(s.Trim)
     const noiseGain = 0.037 * (s.Hiss / 100) ** 2.5 * Math.sqrt(rate / 48000)
-    const slow = 0.0029 * (s.Wow / 100) ** 1.6
-    const fast = 0.00019 * (s.Flutter / 100) ** 1.5
-    const wander = 0.005 * (s.Warble / 100) ** 1.55
+    const slow = 0.0029 * (s.Wow / 100) ** 1.6 * profile.motion
+    const fast = 0.00019 * (s.Flutter / 100) ** 1.5 * profile.motion
+    const wander = 0.005 * (s.Warble / 100) ** 1.55 * profile.motion
     const worn = s.Wear / 100
     const wowStep = (2 * pi * (0.38 + speed * 0.57)) / rate
     const flutterStep = (2 * pi * (5.2 + speed * 5.7)) / rate
@@ -363,7 +407,7 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
     // The read position is n − delay[n]. Increasing the delay by lag each frame
     // makes playback run at 1 − lag. The ±.09 limits give −163.27 and +149.19
     // cents because equal pitch intervals are ratios of speeds.
-    meter.cents = 1200 * Math.log2(1 - motor.lag)
+    meter.cents = machine === 6 ? 0 : 1200 * Math.log2(1 - motor.lag)
   }
   return { process, meter }
 }
