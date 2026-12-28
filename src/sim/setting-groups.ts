@@ -25,7 +25,7 @@ import { xmasSettings } from './placed-trees'
 import { poppySettings } from './poppies'
 import { realFallsSettings } from './real-falls'
 import { redwoodSettings } from './redwoods'
-import { slideSettings } from './rock-slide'
+import { courseSettings, slideSettings } from './rock-slide'
 import { rockSpraySettings } from './rock-spray'
 import type { Lock } from './setting-group'
 import { surgeSettings } from './surge-kinds'
@@ -71,6 +71,7 @@ export const settingGroups = [
   debrisSettings,
   octopusSettings,
   gorgeSettings,
+  courseSettings,
 ] as const
 
 type Groups = typeof settingGroups
