@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { copyFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { install } from './sdk-install.mjs'
 import { packSDK } from './sdk.mjs'
 import { examples, hostFiles, packStudio } from './sdk-studio.mjs'
@@ -33,6 +33,19 @@ try {
   await install(folder, [core, studio], ['lit', 'three', 'esbuild', 'typescript', '@types/three', '@webgpu/types'], {
     version, scripts: { build: 'node build.mjs', check: 'tsc --noEmit' },
   })
+  // esbuild removes type-only imports. Check the compiler's own file list
+  // as well, including the compiler libraries, before the optional full check.
+  const tsc = join(folder, 'node_modules/typescript/bin/tsc')
+  const listed = execFileSync(process.execPath, [tsc, '--listFilesOnly'], {
+    cwd: folder, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
+  })
+  const sourceFiles = new Set()
+  for (const line of listed.trim().split(/\r?\n/)) {
+    const file = relative(folder, await realpath(resolve(folder, line))).split(sep).join('/')
+    if (!file.startsWith('node_modules/')) sourceFiles.add(file)
+  }
+  assert.deepEqual(sourceFiles, new Set([...hostFiles, ...examples.map(id => 'examples/' + id + '/main.ts')]))
+  console.log('Verified isolated TypeScript inputs for the product and examples')
   const run = (...args) => execFileSync('npm', ['run', ...args], { cwd: folder, stdio: 'inherit' })
   run('build', ...(keep || browser ? [] : ['--', '--verify']))
   if (process.argv.includes('--check')) run('check')
