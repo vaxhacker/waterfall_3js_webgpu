@@ -1,4 +1,5 @@
 import type { Entry } from './script-shown'
+import type { Appearance, ColorScheme } from './command-appearance'
 import type { PromptPosition } from './command-prompt'
 import type { Action } from './script-panel'
 import { SceneScript, type Answer, type AppView } from './scene-script'
@@ -6,6 +7,12 @@ import type { Settings } from '../sim/settings'
 import { TabGroup } from './tab-group'
 
 const kept = 200
+export const schemes = [
+  { name: 'Ocean', background: '#081d33', accent: '#80f0d9' },
+  { name: 'Phosphor', background: '#06190f', accent: '#8dff92' },
+  { name: 'Amber', background: '#241609', accent: '#ffca66' },
+  { name: 'Orchid', background: '#211332', accent: '#f1a6ff' },
+] as const satisfies readonly ColorScheme[]
 
 /** Only data survives a switch. A background terminal owns no DOM, timers,
  * editor subscriptions or simulator references. */
@@ -16,6 +23,7 @@ export class ScriptTerminal {
   readonly shortLabel: string
   entries: readonly Entry[] = []
   typed: readonly string[] = []
+  appearance: Appearance = { scheme: schemes[0].name, opacity: 100 }
   draft = ''
   position?: PromptPosition | undefined
   scroll?: number | undefined

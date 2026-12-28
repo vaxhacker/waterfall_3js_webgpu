@@ -7,7 +7,7 @@
   cursor: default;
   /* The prompt has its own colours in every window theme, and so have the
    * controls in it. */
-  --aqua: #7ff0de;
+  --aqua: var(--command-accent, #7ff0de);
   --silver-ink: #fff;
   --ui-muted: var(--command-soft, currentcolor);
   --ui-stroke: 1px solid #ffffff59;
@@ -19,10 +19,10 @@
   --desk-style: dark;
   --desk-face: #fff;
   --desk-text: #fff;
-  --desk-mid: #b7d3f5;
-  --desk-inverse: #00264d;
-  --desk-paper: #00397a;
-  --desk-field-bg: #00397a;
+  --desk-mid: var(--command-soft, #b7d3f5);
+  --desk-inverse: var(--command-on-accent, #00264d);
+  --desk-paper: var(--terminal-selection, #00397a);
+  --desk-field-bg: var(--terminal-selection, #00397a);
   --desk-field-ink: #fff;
   --desk-field: none;
   --desk-bevel: none;

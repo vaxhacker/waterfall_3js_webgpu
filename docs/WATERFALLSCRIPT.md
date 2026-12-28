@@ -28,15 +28,21 @@ Each terminal keeps up to 200 recent inputs and 200 transcript entries. Close an
 
 ## Multiple terminals
 
-Use **+** above the waterfall to open another terminal. Each tab has its own prompt, draft, recall history, transcript, variables, closures, panels and last value (`_`). You can have up to eight open. All edit the same running simulation. For example, leave `flow()` open in Terminal 1, run `flow(17)` in Terminal 2 and return to Terminal 1 to see the slider move.
+Start with one terminal above the waterfall. Use **+** on any tab to open a new terminal immediately to its right. Each tab has its own prompt, draft, recall history, transcript, variables, closures, panels and last value (`_`). You can have up to eight open. All edit the same running simulation. For example, leave `flow()` open in Terminal 1, run `flow(17)` in Terminal 2 and return to Terminal 1 to see the slider move.
 
 - Click a tab to resume typing. With a tab focused, use **←** and **→** to switch, **Home** and **End** to jump, and **Enter** to focus its prompt.
 - Drag a tab sideways to reorder it. With the keyboard, hold **Shift** and use those navigation keys. On a phone, drag the selected tab or swipe over the others to scroll.
 - Use the arrow at the end of the bar to dock it at the bottom or return it to the top. You can also drag that button across the window.
-- **×** or **Delete** on a tab closes the current terminal. **Reopen Terminal** near the waterfall restores the last one closed. The last open tab stays available.
+- **−** closes that tab. Closing a background tab leaves the active one in place. **Delete** closes the focused tab. **Reopen Terminal** near the waterfall restores the last one closed. At one tab **−** is disabled. At eight tabs **+** is disabled.
 - `clear()` and `reset()` affect just the active terminal. `undo()` affects the shared scene. Closing and reopening WaterfallScript keeps the tab order and bar position for the page.
 
 The `tabs(...)` layout in a script groups controls inside one answer. The terminal bar manages whole sessions.
+
+## Colors and transparency
+
+Open the palette beside the docking arrow. Choose **Ocean**, **Phosphor**, **Amber** or **Orchid**. Slide **Opacity** from 100% down to 20% to see the waterfall through the transcript. Text and controls stay solid. When the system requests reduced transparency or forced colors, the background stays opaque.
+
+Each terminal starts in Ocean at 100%. **Reset** in the palette restores that look without changing your code. **Done** or **Escape** closes the controls. Reopening a terminal brings its colors back. Reloading the page clears the sessions.
 
 ## Make a reusable control
 

@@ -87,7 +87,7 @@ export function documentation(query: string): Line[] {
     { text: 'flow(17, 4)', fill: 'flow(17, 4)', note: 'Reach 17 in four seconds.' },
     ...['find','undo','column','embed','vars'].map(key => line(entries.find(([name]) => name === key)!)),
     line(language[0]!), index,
-    { text: 'Use + for a new terminal. Drag tabs to reorder. Use the arrow on the bar to move it above or below the prompt.' },
+    { text: 'Each tab has + to open a neighbor and − to close it. Drag tabs to reorder. The arrow moves the bar. The palette changes this terminal’s colors and opacity.' },
     { text: 'Tab completes · ↑ / ↓ recall · Shift+Enter adds a line · Ctrl+C cancels' },
   ]
   if (term === 'topics') return [index]

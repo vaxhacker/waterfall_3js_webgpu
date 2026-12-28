@@ -11,8 +11,8 @@ import styles from './styles/movable-tabs.css'
  * Drag a tab to reorder it or use Shift with the navigation keys. The dock
  * button takes a click, a key or a vertical drag across the panel.
  *
- * Set add-label to show the add button. Set closable to enable the close
- * button and Delete key. The owner always supplies at least one page.
+ * Set add-label and closable for per-tab controls. The tools slot stays in
+ * view next to the dock button. The owner always supplies at least one page.
  *
  * @fires tabs-request the operation for the owner to apply
  */
@@ -55,7 +55,7 @@ export class MovableTabs extends LitElement {
   }
   protected override updated(changed: PropertyValues<this>) {
     if (changed.has('selected') || changed.has('tabs')) {
-      const tab = this.renderRoot.querySelector<HTMLButtonElement>('[aria-selected=true]')
+      const tab = this.renderRoot.querySelector<HTMLElement>('.item.active')
       const list = tab?.parentElement
       if (!list || !tab) return
       const start = tab.offsetLeft, end = start + tab.offsetWidth
@@ -74,8 +74,10 @@ export class MovableTabs extends LitElement {
       if (!item) return
       if (event.shiftKey) this.request({ action: 'move', id: item.id, to: index })
       else this.request({ action: 'select', id: item.id })
-    } else if (event.key === 'Delete' && this.closable && this.tabs.length > 1) this.request({ action: 'close' })
-    else return
+    } else if (event.key === 'Delete' && this.closable && this.tabs.length > 1) {
+      const item = this.tabs[at]
+      if (item) this.request({ action: 'close', id: item.id })
+    } else return
     event.preventDefault()
     event.stopPropagation()
     // The owner applies the request synchronously. Wait for the reordered DOM.
@@ -107,7 +109,7 @@ export class MovableTabs extends LitElement {
         const from = this.tabs.findIndex(tab => tab.id === id)
         let to = from
         for (const [i, button] of this.buttons.entries()) {
-          const { left, width } = button.getBoundingClientRect()
+          const { left, width } = (button.parentElement ?? button).getBoundingClientRect()
           if (i < from && pointer.clientX < left + width / 2) { to = i; break }
           if (i > from && pointer.clientX > left + width / 2) to = i
         }
@@ -126,6 +128,11 @@ export class MovableTabs extends LitElement {
     this.drag.drop()
     super.disconnectedCallback()
   }
+  private close(id: string) {
+    this.request({ action: 'close', id })
+    // The focused button leaves the DOM, even for a background tab.
+    void this.refocus()
+  }
   private activate(event: MouseEvent, change: TabRequest) {
     if (!event.detail || !this.dragged) this.request(change)
   }
@@ -134,7 +141,6 @@ export class MovableTabs extends LitElement {
     const index = tabs.findIndex(tab => tab.id === selected)
     const other = edge === 'top' ? 'bottom' : 'top'
     const dock = `Move tabs to ${other}`
-    const close = `Close ${tabs[index]?.label ?? 'tab'}`
     const canClose = this.closable && tabs.length > 1
     const keys = 'Drag to reorder or hold Shift with the arrow keys.'
     const moving = target?.action === 'move' ? tabs.findIndex(tab => tab.id === target.id) : -1
@@ -147,20 +153,27 @@ export class MovableTabs extends LitElement {
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h14M4 10l6 6 6-6M10 6v10"/></svg>
       </button>
       <nav role="tablist" aria-label=${this.label}>
-        ${repeat(tabs, tab => tab.id, ({ id, label, shortLabel }, at) => html`
-          <button type="button" part="tab" id=${`tab-${at}`} role="tab" aria-controls="view"
-            aria-label=${label} aria-selected=${id === selected} tabindex=${id === selected ? 0 : -1}
-            aria-description=${canClose ? `${keys} Delete closes the active tab.` : keys}
-            data-drop=${target?.action === 'move' && at === target.to ? (moving > at ? 'before' : 'after') : nothing}
-            @pointerdown=${(e: PointerEvent) => this.start(e, id)}
-            @click=${(e: MouseEvent) => this.activate(e, { action: 'select', id, activate: true })}>
-            <span>${label}</span><span class="short">${shortLabel ?? label}</span>
-          </button>`)}
+        ${repeat(tabs, tab => tab.id, ({ id, label, shortLabel }, at) => {
+          const active = id === selected
+          const add = `${this.addLabel} after ${label}`
+          const close = `Close ${label}`
+          return html`<div class=${active ? 'item active' : 'item'} role="presentation"
+            data-drop=${target?.action === 'move' && at === target.to ? (moving > at ? 'before' : 'after') : nothing}>
+            <button type="button" part="tab" id=${`tab-${at}`} role="tab" aria-controls="view"
+              aria-label=${label} aria-selected=${active} tabindex=${active ? 0 : -1}
+              aria-description=${canClose ? `${keys} Delete closes this tab.` : keys}
+              @pointerdown=${(e: PointerEvent) => this.start(e, id)}
+              @click=${(e: MouseEvent) => this.activate(e, { action: 'select', id, activate: true })}>
+              <span>${label}</span><span class="short">${shortLabel ?? label}</span>
+            </button>
+            ${this.addLabel ? html`<button type="button" class="add" part="add" aria-label=${add} title=${add}
+              tabindex=${active ? 0 : -1} ?disabled=${this.full} @click=${() => this.request({ action: 'add', id })}>+</button>` : nothing}
+            ${this.closable ? html`<button type="button" class="close" part="close" aria-label=${close} title=${close}
+              tabindex=${active ? 0 : -1} ?disabled=${!canClose} @click=${() => this.close(id)}>−</button>` : nothing}
+          </div>`
+        })}
       </nav>
-      ${this.addLabel ? html`<button type="button" class="add" aria-label=${this.addLabel} title=${this.addLabel}
-        ?disabled=${this.full} @click=${() => this.request({ action: 'add' })}>+</button>` : nothing}
-      ${canClose ? html`<button type="button" aria-label=${close} title=${close}
-        @click=${() => this.request({ action: 'close' })}>×</button>` : nothing}
+      <slot name="tools"></slot>
     </div>
     <div id="view" part="panel" role="tabpanel" aria-labelledby=${index < 0 ? nothing : `tab-${index}`}><slot></slot></div>
     ${target?.action === 'dock' ? html`<div class=${`drop ${target.edge}`}></div>` : nothing}`

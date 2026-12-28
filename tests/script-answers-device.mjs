@@ -13,6 +13,7 @@ async function bundle() {
       resolveDir: process.cwd(),
       contents: `
         import './src/ui/script-listener'
+        import './src/ui/studio-window'
         import { SettingGlides } from './src/ui/setting-glides'
         import { applyPatch } from './src/sim/recipe'
         import { defaults, preset, presets } from './src/sim/settings'
@@ -399,7 +400,7 @@ async function terminals(page) {
   await input.press('ArrowUp')
   assert.equal(await input.inputValue(), layout)
   await input.evaluate(el => el.setSelectionRange(3, 8))
-  await button('New terminal').click()
+  await button('New terminal after Terminal 1').click()
   assert.equal(await tab(2).getAttribute('aria-selected'), 'true')
   assert.equal(await log.locator('.entry').count(), 0)
   assert.equal(await input.inputValue(), '')
@@ -466,11 +467,74 @@ async function terminals(page) {
   assert.equal(await latest(), '5')
   await tab(1).press('Delete')
   assert.equal(await tab(1).count(), 0)
-  assert.equal(await button('Close Terminal 2').count(), 0)
+  assert.ok(await button('Close Terminal 2').isDisabled())
   assert.equal(await page.evaluate(() => window.app.events.filter(([name]) => name === 'tune').length), 3)
   console.log('WaterfallScript · independent terminals, shared settings, reordering, reopening and panel retirement passed')
 }
 
+
+async function appearance(page) {
+  await start(page, 640)
+  const repl = page.locator('script-listener')
+  const input = repl.getByLabel('WaterfallScript', { exact: true })
+  const button = name => repl.getByRole('button', { name, exact: true })
+  const palette = button('Terminal appearance')
+  const opacity = repl.getByRole('slider', { name: 'Background opacity' })
+  const face = repl.locator('.face')
+  const look = () => face.evaluate(el => {
+    const style = getComputedStyle(el)
+    const pixel = document.createElement('canvas').getContext('2d')
+    pixel.fillStyle = style.backgroundColor
+    pixel.fillRect(0, 0, 1, 1)
+    return [el.dataset.scheme, Math.round(pixel.getImageData(0, 0, 1, 1).data[3] * 100 / 255), style.opacity]
+  })
+  const order = () => repl.getByRole('tab').evaluateAll(tabs => tabs.map(tab => tab.ariaLabel))
+  assert.deepEqual(await look(), ['Ocean', 100, '1'])
+  assert.ok(await button('Close Terminal 1').isDisabled())
+  await input.fill('flow(3)')
+  await palette.click()
+  await button('Amber').click()
+  await opacity.press('ArrowLeft')
+  assert.deepEqual(await look(), ['Amber', 95, '1'])
+  await opacity.fill('60')
+  await opacity.press('Escape')
+  assert.equal(await palette.getAttribute('aria-expanded'), 'false')
+  assert.deepEqual(await look(), ['Amber', 60, '1'])
+  await button('New terminal after Terminal 1').click()
+  assert.deepEqual(await look(), ['Ocean', 100, '1'])
+  await input.fill('flow(9)')
+  await button('New terminal after Terminal 1').click()
+  assert.deepEqual(await order(), ['Terminal 1', 'Terminal 3', 'Terminal 2'])
+  await input.fill('flow(4)')
+  await button('Close Terminal 1').click()
+  assert.equal(await input.inputValue(), 'flow(4)')
+  assert.deepEqual(await order(), ['Terminal 3', 'Terminal 2'])
+  await button('Reopen Terminal 1').click()
+  await page.evaluate(() => window.app.open())
+  assert.deepEqual(await look(), ['Amber', 60, '1'])
+  assert.equal(await input.inputValue(), 'flow(3)')
+  await palette.click()
+  await button('Phosphor').click()
+  assert.deepEqual(await look(), ['Phosphor', 60, '1'])
+  await button('Reset appearance').click()
+  await button('Done').click()
+  assert.deepEqual(await look(), ['Ocean', 100, '1'])
+  assert.deepEqual(await page.evaluate(() => window.app.events), [], 'changing tabs and appearance never edits a scene')
+  const surface = await page.evaluate(async () => {
+    const pane = document.createElement('studio-window')
+    pane.id = 'waterfallscript'
+    pane.heading = 'WaterfallScript'
+    pane.style.setProperty('--desk-panel', '#fcfcfc')
+    document.body.append(pane)
+    await pane.updateComplete
+    const glass = getComputedStyle(pane.renderRoot.querySelector('section.glass'))
+    const result = [glass.backgroundImage, glass.backgroundColor]
+    pane.remove()
+    return result
+  })
+  assert.deepEqual(surface, ['none', 'rgba(0, 0, 0, 0)'], 'the desktop theme must not hide the waterfall')
+  console.log('WaterfallScript · per-tab add and close, schemes, translucent background, recovery and reset passed')
+}
 
 /** A real coarse pointer, without a desktop Tab key. */
 async function touchSession(browser, code, errors) {
@@ -518,7 +582,7 @@ async function touchSession(browser, code, errors) {
     assert.deepEqual(await page.evaluate(() => window.app.events), [['tune', { flow: 12 }]])
     assert.ok(await repl.locator('.screen').evaluate(el => el.scrollWidth <= el.clientWidth))
     await input.fill('flow(4)')
-    await button('New terminal').tap()
+    await button('New terminal after Terminal 1').tap()
     assert.equal(await input.inputValue(), '')
     await button('Move tabs to bottom').tap()
     const dock = await button('Move tabs to top').boundingBox()
@@ -527,17 +591,23 @@ async function touchSession(browser, code, errors) {
     await repl.getByRole('tab', { name: 'Terminal 1' }).tap()
     assert.equal(await input.inputValue(), 'flow(4)')
     await button('Move tabs to top').tap()
-    for (let i = 3; i <= 8; i++) await button('New terminal').tap()
-    assert.ok(await button('New terminal').isDisabled())
+    await button('Terminal appearance').tap()
+    await button('Orchid').tap()
+    assert.ok(await repl.locator('command-appearance').evaluate(el => el.scrollWidth <= el.clientWidth))
+    await button('Done').tap()
+    for (let i = 3; i <= 8; i++) await button(`New terminal after Terminal ${i - 1}`).tap()
+    const adds = repl.getByRole('button', { name: /^New terminal after/ })
+    assert.equal(await adds.count(), 8)
+    assert.ok(await adds.evaluateAll(buttons => buttons.every(button => button.disabled)))
     const active = repl.getByRole('tab', { name: 'Terminal 8' })
     assert.equal(await active.getAttribute('aria-selected'), 'true')
     assert.ok(await active.evaluate(el => {
-      const box = el.getBoundingClientRect(), area = el.parentElement.getBoundingClientRect()
+      const box = el.parentElement.getBoundingClientRect(), area = el.closest('nav').getBoundingClientRect()
       return box.left >= area.left - 1 && box.right <= area.right + 1
     }), 'the new tab stays visible in a narrow window')
     assert.ok(await repl.evaluate(el => el.scrollWidth <= el.clientWidth))
     await button('Close Terminal 8').tap()
-    assert.ok(await button('New terminal').isEnabled())
+    assert.ok(await adds.evaluateAll(buttons => buttons.every(button => !button.disabled)))
   } finally {
     await context.close()
   }
@@ -554,7 +624,7 @@ export async function checkScriptAnswers(browser, withPrompt = false) {
     page.on('pageerror', (error) => errors.push(error.message))
     // A real origin, so that the page has storage.
     await page.route('http://repl.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="--aqua:#62eed8;background:#123">' }))
-    const checks = [checkMovableTabs, terminals, dismissStarter, starter, eachKind, longSession, narrow]
+    const checks = [checkMovableTabs, appearance, terminals, dismissStarter, starter, eachKind, longSession, narrow]
     if (withPrompt) checks.unshift((await import('./script-device.mjs')).checkScript, (await import('./script-prompt-device.mjs')).checkScriptPrompt)
     for (const check of checks) {
       await page.goto('http://repl.test/')

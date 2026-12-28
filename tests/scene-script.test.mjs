@@ -377,6 +377,33 @@ test('a reusable tab group keeps stable items, order and one recoverable close',
   assert.deepEqual(ids(), ['1', '3', '4'])
 })
 
+test('each tab adds a neighbor and closes by ID without borrowing the current selection', () => {
+  const group = new m.ScriptTerminals()
+  const ids = () => group.items.map(item => item.id)
+  group.apply({ action: 'add', id: '1' })
+  const second = group.selected
+  second.draft = 'flow(3)'
+  second.appearance = { scheme: 'Amber', opacity: 60 }
+  group.apply({ action: 'add', id: '1' })
+  assert.deepEqual(ids(), ['1', '3', '2'])
+  const third = group.selected
+  assert.equal(third.appearance.opacity, 100)
+  group.apply({ action: 'close', id: '2' })
+  assert.equal(group.selected, third)
+  assert.equal(group.closed, second)
+  group.apply({ action: 'add', id: 'missing' })
+  group.apply({ action: 'close', id: 'missing' })
+  assert.deepEqual(ids(), ['1', '3'])
+  group.apply({ action: 'reopen' })
+  assert.equal(group.selected, second)
+  assert.deepEqual(ids(), ['1', '3', '2'])
+  assert.deepEqual(second.appearance, { scheme: 'Amber', opacity: 60 })
+  assert.equal(second.draft, 'flow(3)')
+  while (group.canAdd) group.apply({ action: 'add', id: '1' })
+  group.apply({ action: 'add', id: '2' })
+  assert.equal(group.items.length, 8)
+})
+
 test('terminal variables, completions, last values, drafts and 200-entry limits are local', () => {
   const sessions = new m.ScriptTerminals()
   const enter = text => sessions.enter(text, m.defaults, {})

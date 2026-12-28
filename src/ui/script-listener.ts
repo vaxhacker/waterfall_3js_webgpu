@@ -10,10 +10,13 @@ import type { Settings } from '../sim/settings'
 import type { AppId } from './app-directory'
 import './ascii-picture'
 import './command-log'
+import './command-appearance'
+import type { Appearance } from './command-appearance'
+import { styleMap } from 'lit/directives/style-map.js'
 import type { Line } from './script-shown'
 import './movable-tabs'
 import type { TabRequest } from './tab-group'
-import { type ScriptSession, ScriptTerminals } from './script-terminals'
+import { schemes, type ScriptSession, ScriptTerminals } from './script-terminals'
 import { inputLimit, type CommandPrompt } from './command-prompt'
 import type { SceneVisit } from './encascada/scene-visit'
 import { emit } from './events'
@@ -49,7 +52,7 @@ const followed = {
 export class WaterfallScriptListener extends LitElement {
   static override styles = styles
   static override properties = {
-    ...followed, session: { attribute: false }, settings: { attribute: false }, readOpened: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, revision: { state: true },
+    ...followed, session: { attribute: false }, settings: { attribute: false }, readOpened: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, revision: { state: true }, editing: { state: true },
   }
   /** Supply the same object before mounting a replacement view to reopen its
    * terminals. Standalone listeners and previews start with private state. */
@@ -82,6 +85,7 @@ export class WaterfallScriptListener extends LitElement {
   /** Why HDR can't be turned on here, when it can't. */
   declare noHdr: string | undefined
   declare preview: boolean
+  private declare editing: boolean
   private declare revision: number
   private readonly sight = new KeepInView(this, '.screen', 'command-prompt')
   private readonly feed = new AnswerFeed()
@@ -90,6 +94,7 @@ export class WaterfallScriptListener extends LitElement {
     super()
     this.preview = this.running = false
     this.pins = []
+    this.editing = false
     this.revision = 0
   }
   private get app(): AppView {
@@ -157,6 +162,7 @@ export class WaterfallScriptListener extends LitElement {
       if (activate) this.prompt?.focus({ preventScroll: true })
       return
     }
+    this.editing = false
     // Keep one prompt and transcript mounted. Leaving a terminal disconnects
     // its embedded editors and releases any meter or panel subscriptions.
     await this.prompt?.restore(active.draft, active.position)
@@ -236,6 +242,10 @@ export class WaterfallScriptListener extends LitElement {
   private readonly draw = (lines: readonly Line[], last: boolean) =>
     html`<script-answer .lines=${lines} .feed=${this.feed} .fresh=${last}></script-answer>`
 
+  private readonly finishAppearance = () => {
+    this.editing = false
+    this.renderRoot.querySelector<HTMLButtonElement>('.palette')?.focus({ preventScroll: true })
+  }
   private async fill(code: string) {
     await this.prompt?.put(code)
     this.sight.follow()
@@ -273,11 +283,29 @@ export class WaterfallScriptListener extends LitElement {
         @prompt-enter=${(e: CustomEvent<string>) => this.enter(e.detail)}
         @prompt-stop=${() => emit(this, 'stop-glides', null)}></command-prompt>
     </div>`
-    if (this.preview) return screen
-    return html`<movable-tabs closable label="Terminals" add-label="New terminal" .tabs=${terminals.items}
-      .selected=${active.id} .edge=${terminals.edge} .full=${!terminals.canAdd} @tabs-request=${this.tabs}>
-      ${screen}
-    </movable-tabs><size-grip></size-grip>`
+    const { scheme, opacity } = active.appearance
+    const colors = schemes.find(item => item.name === scheme) ?? schemes[0]
+    const surface = styleMap({
+      '--terminal-paper': colors.background, '--command-accent': colors.accent,
+      '--terminal-alpha': `${opacity}%`,
+    })
+    if (this.preview) return html`<div class="face" style=${surface}>${screen}</div>`
+    return html`<div class="face" data-scheme=${colors.name} ?data-glass=${opacity < 100} style=${surface}>
+      <movable-tabs closable label="Terminals" add-label="New terminal" .tabs=${terminals.items}
+        .selected=${active.id} .edge=${terminals.edge} .full=${!terminals.canAdd} @tabs-request=${this.tabs}>
+        <button slot="tools" type="button" class="palette" aria-label="Terminal appearance" title="Terminal appearance"
+          aria-expanded=${this.editing} @click=${() => { this.editing = !this.editing }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3a9 9 0 1 0 0 18c3 0 0-4 2-5.5 1.5-1 7 1.5 7-4.5 0-4-4-8-9-8Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <circle cx="7.5" cy="12" r="1.4"/><circle cx="11" cy="8" r="1.4"/><circle cx="16" cy="9" r="1.4"/>
+          </svg>
+        </button>
+        ${this.editing ? html`<command-appearance .schemes=${schemes} .scheme=${scheme} .opacity=${opacity}
+          @appearance-change=${(e: CustomEvent<Appearance>) => { active.appearance = e.detail; this.revision++ }}
+          @appearance-done=${this.finishAppearance}></command-appearance>` : nothing}
+        ${screen}
+      </movable-tabs><size-grip></size-grip>
+    </div>`
   }
 }
 customElements.define('script-listener', WaterfallScriptListener)

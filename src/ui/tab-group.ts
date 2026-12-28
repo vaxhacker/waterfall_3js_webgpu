@@ -7,7 +7,8 @@ export interface TabItem {
 }
 export type TabEdge = 'top' | 'bottom'
 export type TabRequest =
-  | { action: 'add' | 'close' | 'reopen' }
+  | { action: 'add' | 'close'; id?: string }
+  | { action: 'reopen' }
   | { action: 'select'; id: string; activate?: boolean }
   | { action: 'move'; id: string; to: number }
   | { action: 'dock'; edge: TabEdge }
@@ -35,11 +36,14 @@ export class TabGroup<T extends TabItem> {
       case 'dock':
         this.edge = request.edge
         return
-      case 'add':
+      case 'add': {
         if (!this.canAdd) return
+        const index = request.id === undefined ? items.length - 1 : items.findIndex(item => item.id === request.id)
+        if (index < 0) return
         this.selected = this.create(++this.serial)
-        items.push(this.selected)
+        items.splice(index + 1, 0, this.selected)
         break
+      }
       case 'move': {
         const index = items.findIndex(item => item.id === request.id)
         const item = items[index]
@@ -50,10 +54,13 @@ export class TabGroup<T extends TabItem> {
       }
       case 'close': {
         if (items.length === 1) return
-        const index = items.indexOf(this.selected)
-        this.last = { item: this.selected, index }
+        const id = request.id ?? this.selected.id
+        const index = items.findIndex(item => item.id === id)
+        const item = items[index]
+        if (!item) return
+        this.last = { item, index }
         items.splice(index, 1)
-        this.selected = items[index] ?? items[index - 1] ?? this.selected
+        if (item === this.selected) this.selected = items[index] ?? items[index - 1] ?? this.selected
         break
       }
       case 'reopen':

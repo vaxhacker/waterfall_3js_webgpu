@@ -431,6 +431,13 @@ small {
   --window-width: min(540px, 100vw - 16px);
   left: clamp(8px, 1vw, 18px);
 }
+/* This terminal supplies its own background alpha. An opaque desktop
+   theme under the transcript would hide the scene at every setting. */
+:host(#waterfallscript) section.glass { background: transparent; backdrop-filter: none; }
+:host(#waterfallscript) section.glass > header { background: var(--desk-panel, var(--glass-surface)); }
+@media (prefers-reduced-transparency: reduce) {
+  :host(#waterfallscript) section.glass > header { background: var(--desk-paper, #081d33); }
+}
 @media (width < 780px) and (orientation: portrait) {
   :host(#waterfallscript) {
     --usual-height: min(480px, 56dvh);
