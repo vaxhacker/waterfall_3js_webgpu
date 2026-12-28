@@ -26,13 +26,13 @@ A [`Stage`](../../src/gpu/stage.ts) keeps a [Three.js camera](../../src/sim/came
 
 | Owner | Owns | Lives until |
 | --- | --- | --- |
-| `Lab` | WebGPU device, materials, `Stage`, `FallsAudio`, `Sidechain`, previews | the page closes, or the device is lost |
+| `Lab` | WebGPU device, materials, `Stage`, `FallsAudio`, `Sidechain`, previews | the page closes. Device resources are replaced after a loss |
 | `Stage` | one camera, simulation and renderer, and an incoming set during a blend | the blend swaps them |
 | [`Renderer`](../../src/gpu/renderer.ts) | its buffers, shadow map, wave grid and display-size images | its stage ends |
 | `RenderAssets`, in the same file | what all renderers of a device share: pipelines, scans, meshes | the last renderer lets go |
 | [`landscapes`](../../src/gpu/cache.ts) | finished ground meshes and one [worker](../../src/gpu/landscape-worker.ts). There is one for the whole page | the page closes |
 
-A lost device is final. The picture stops, a message appears, and a reload brings it back.
+On device loss, Lab retires the old GPU resources and tries to attach the live stages to a replacement device. The camera, CPU simulation and both sides of a paused mix survive. A late fence from the old device cannot publish a frame. If recovery runs out of attempts, the page offers a reload.
 
 ## One frame
 
