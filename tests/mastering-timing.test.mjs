@@ -139,9 +139,16 @@ test('long alignment taps finish filling before their fade, including a shorter 
   bank.close()
 })
 
-test('alignment retires unused delay taps after interrupted fades and returns to a direct wire', () => {
+test('alignment retires unused delay taps after interrupted fades and keeps one path at zero', () => {
   const { ctx, delays, node, advance } = graph(48000)
-  const bank = delayBank(node())
+  const connected = new Set()
+  const source = {
+    ...node(),
+    connect(next) { connected.add(next); return next },
+    disconnect(next) { assert.ok(connected.delete(next)) },
+  }
+  const bank = delayBank(source)
+  assert.deepEqual([...connected], [bank.output])
   const live = () => delays.filter(line => !line.disconnected).map(line => line.delayTime.value)
   bank.move(.04)
   advance(1)
@@ -154,13 +161,17 @@ test('alignment retires unused delay taps after interrupted fades and returns to
   assert.deepEqual(live(), [.12])
   for (const wait of [0, .025, .04, .05, 0]) {
     bank.move(wait)
+    const direct = wait ? undefined : [...connected].find(tap => tap.gain)
     advance(ctx.currentTime + .2)
     assert.deepEqual(live(), wait ? [wait] : [])
+    assert.equal(connected.size, 1)
+    if (!wait) assert.ok(direct && connected.has(direct), 'keep the tap that just faded in')
   }
   bank.move(.12)
   bank.close()
   advance(5)
   assert.deepEqual(live(), [])
+  assert.equal(connected.size, 0)
 })
 
 test('a warming rack follows a shorter sibling deadline through updates and alignment alone', () => {
