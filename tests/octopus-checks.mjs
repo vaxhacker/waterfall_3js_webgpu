@@ -120,6 +120,42 @@ export function octopusChecks(m) {
     assert.equal(links.matches({ ...changed, macroMap: bank([{ ...dial, key: 'mist' }]) }), false)
   })
 
+  test('Octopus shares a trigger while an arm keeps a separate sidechain through input changes and removal', () => {
+    const scene = {
+      ...connect(plain(), 'mist', 'wind'),
+      routes: { octopusInput: 16, mist: 16 },
+      routeAmounts: { octopusInput: { 16: .4 }, mist: { 16: -.1 } },
+      chainLanes: { octopusInput: 12, mist: 8 },
+    }
+    const sample = { value: 0, lane: id => id === 12 ? 1 : id === 8 ? .5 : 0 }
+    const frame = modulate(scene, 0, sample)
+    const shared = modulate({ ...scene, routes: { octopusInput: 16 } }, 0, sample)
+    const [, low, high] = m.controls.mist
+    const offset = (high - low) * .05
+    assert.equal(frame.octopusInput, 90)
+    assert.equal(frame.wind, shared.wind)
+    assert.notEqual(shared.wind, scene.wind)
+    assert.equal(frame.mist, shared.mist - offset)
+
+    // A full-weight direct range replaces the arm movement at this target.
+    const range = { min: 20, max: 60, scale: 1, curve: 1 }
+    const absolute = modulate({ ...scene, routeRanges: { mist: { 16: range } },
+      routeAmounts: { ...scene.routeAmounts, mist: { 16: 1 } } }, 0, sample)
+    assert.equal(absolute.mist, 40)
+    assert.equal(absolute.wind, shared.wind)
+
+    const following = applyPatch(scene, setSource(scene, 'flow'))
+    const removed = applyPatch(following, editArm(following, 'mist', null))
+    for (const next of [following, removed]) {
+      const live = modulate(next, 0, sample)
+      assert.equal(live.octopusInput, 90)
+      assert.equal(live.wind, scene.wind)
+      assert.equal(live.mist, scene.mist - offset)
+      assert.deepEqual(next.chainLanes, scene.chainLanes)
+    }
+  })
+
+
   test('Octopus wires eight unique arms without changing their current values', () => {
     const before = plain()
     const keys = ['mist', 'wind', 'gravity', 'elevation', 'flow', 'ambient', 'spray', 'viscosity']

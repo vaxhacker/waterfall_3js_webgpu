@@ -2,6 +2,8 @@
 
 A gust, a splash or a flash happens in the world. **Sens0R** measures it. You decide which dial that reading moves. An instrument can turn the movement into sound. A visual control can use the same reading with sound off.
 
+To move up to eight controls from one reading, see [Playing Octopus with a sidechain](OCTOPUS-SC.md).
+
 ## Map a dial
 
 1. Open **Apps → Sens0R → Signals**. Select **Wind** and **Level**. A check mark shows each selection.
