@@ -2,6 +2,7 @@ import { checkConfig } from './build/check-config.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
 import { brand, brandPage } from './build/identity.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
+import { recordStyles } from './build/style-report.mjs'
 import { beforeBuild, packageMode, recordPackage, verifyPackage } from './build/test-package.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
 import { build, context, transform } from 'esbuild'
@@ -110,6 +111,7 @@ if (verified) {
   const workerCode = worker.outputFiles[0].text
   const workerName = 'terrain-' + createHash('sha256').update(workerCode).digest('hex').slice(0, 12) + '.js'
   await writeFile(destination + '/' + workerName, workerCode)
+  await recordStyles(site.metafile, cover.code, process.argv.includes('--css-report'))
   const outputs = Object.keys(site.metafile.outputs).map((file) => file.slice(destination.length + 1))
   const script = outputs.find((file) => file.startsWith('app-') && file.endsWith('.js'))
   // Match the source, since field-stage.webp also produces an assets/field- URL.
