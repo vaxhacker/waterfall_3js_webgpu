@@ -6,6 +6,7 @@ import {
   burstOrder,
   burstSummary,
   checkReplay,
+  checkScale,
   dragPath,
   drawIntervals,
   edits,
@@ -179,6 +180,22 @@ test('two draws cross a cold effect boundary together when one compilation finis
       maps.destroy()
     }
   }
+})
+
+test('a fixed render scale checks every observed draw and its reconstruction', () => {
+  const mixed = { scales: { 67: 1, 100: 4 }, reconstructed: 1 }
+  checkScale(mixed)
+  for (const scale of [67, 100]) {
+    assert.throws(() => checkScale(mixed, scale), /Expected only/)
+    assert.throws(() => checkScale({ scales: {}, reconstructed: 0 }, scale), /Expected only/)
+    const scales = { [scale]: 5 }
+    checkScale({ scales, reconstructed: scale < 100 ? 5 : 0 }, scale)
+    assert.throws(() => checkScale({ scales, reconstructed: 1 }, scale), /reconstruction count/)
+  }
+  const a = { start: { limits: { edge: 1920, renderScale: 100 } }, results: [] }
+  const b = structuredClone(a)
+  b.start.limits.edge = 640
+  assert.throws(() => checkReplay(a, b), /Different device limits/)
 })
 
 test('a replay catches a missing event even when the released setting matches', () => {

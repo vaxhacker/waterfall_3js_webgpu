@@ -71,6 +71,7 @@ npm run test:sliders -- --only flow,reflection,exposure
 npm run test:sliders -- --hardware --burst --both-orders --against ../before/dist/offline.html
 npm run test:sliders -- --hardware --only orbCount --dwell 800 --against ../before/dist/offline.html
 npm run test:sliders -- --hardware --scaled --only slideRun,slideSteps
+npm run test:sliders -- --hardware --full-scale --slides --both-orders --rounds 10 --against ../before/dist/offline.html
 npm run test:sliders -- --hardware --rounds 3 --both-orders --slides --against ../before/dist/offline.html
 TRACE=0 TIMESTAMPS=1 npm run test:render-stress -- ../before 0 134 0
 TIMESTAMPS=1 WRAP=1 SLIDE=1 ROUNDS=2 npm run test:render-stress -- . 0 134 0
@@ -79,7 +80,9 @@ REPORT_PIXELS=1 WIDTH=768 FRAMES=24 WARMUP=0 STEP=2 node tests/render-pairs.mjs 
 
 The rock rebuild comparison needs only the source and dependencies in both checkouts. It sweeps the eight rock sliders in both directions at six terrain seeds. It compares every byte of the mesh, collision data and water table. The first seed warms up the two builds. The timings cover CPU work only. Pass `.` as the reference to compare two copies of the same code.
 
-The Chrome test uses fresh profiles and real Explorer range inputs. Add `--slides` to follow the 20 regular sliders with all eight rock controls. To test only the rock, start with `--only slideRun,slideSteps,slideLedge` so Rock slope enables the remaining controls. Each drag overshoots both ends, reverses direction and stops inside the track. After each release it checks the stored value, the value seen by the renderer and two samples of the moving picture. These come from the presentation texture after any spatial reconstruction. Use `--scaled` to start at 67% and check that reconstruction runs during the test. `--hardware` selects native Vulkan on Linux and rejects a fallback adapter. Each trusted input must emit a setting change. Across builds the test compares both complete sequences, including the intermediate values of logarithmic sliders. A change to the theme, preset or track width can change the value at the same mouse position.
+The Chrome test uses fresh profiles and real Explorer range inputs. Add `--slides` to follow the 20 regular sliders with all eight rock controls. To test only the rock, start with `--only slideRun,slideSteps,slideLedge` so Rock slope enables the remaining controls. Each drag overshoots both ends, reverses direction and stops inside the track. After each release it checks the stored value, the value seen by the renderer and two samples of the moving picture. These come from the presentation texture after any spatial reconstruction. `--hardware` selects native Vulkan on Linux and rejects a fallback adapter. Each trusted input must emit a setting change. Across builds the test compares both complete sequences, including the intermediate values of logarithmic sliders. A change to the theme, preset or track width can change the value at the same mouse position.
+
+By default Auto fit can change the render scale. Each visit reports `scales`, a count of observed draws at each percentage. For timing comparisons, `--full-scale` holds 100% and `--scaled` holds 67%. These modes check that both builds start with the same device limits, that every observed draw uses the requested scale and that only the reduced scale needs reconstruction. The setting belongs to the fresh browser profile.
 
 [SlideDrag](../../src/sim/slide-drag.ts) rebuilds a moving slope at most once every 300 ms while a hand drags it. Releasing a changed control lets that shape through on the next draw. The camera, water and monitors keep using the same rock until then. If another edit changes the shape before that draw, it follows the usual timing.
 

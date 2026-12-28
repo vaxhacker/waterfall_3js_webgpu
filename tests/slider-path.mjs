@@ -168,12 +168,22 @@ export function timings(drags) {
   }
 }
 
+// A fixed-scale run must present every observed draw at the requested
+// scale. In the default run keep the histogram and let Auto fit work.
+export function checkScale({ scales, reconstructed }, renderScale) {
+  if (renderScale === undefined) return
+  const count = scales[renderScale]
+  assert.ok(count > 0 && Object.keys(scales).length === 1, `Expected only ${renderScale}% draws`)
+  assert.equal(reconstructed, renderScale < 100 ? count : 0, 'Unexpected reconstruction count')
+}
+
 // A shared release point can hide a missed event halfway through a drag.
 // Compare the raw track values and the settings emitted by the UI separately.
 // A logarithmic control has different units for these two sequences.
 export function checkReplay(before, after) {
   for (const key of ['scene', 'adapter', 'architecture', 'fallback'])
     assert.equal(after.start[key], before.start[key], `Different ${key} across the two runs`)
+  assert.deepEqual(after.start.limits, before.start.limits, 'Different device limits across the two runs')
   assert.equal(after.results.length, before.results.length, 'Different number of gestures')
   for (const [index, expected] of before.results.entries()) {
     const actual = after.results[index]

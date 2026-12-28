@@ -12,6 +12,7 @@ import {
   burstSummary,
   checkedInput,
   checkReplay,
+  checkScale,
   dragPath,
   drawIntervals,
   sliders,
@@ -28,6 +29,7 @@ const { values } = parseArgs({
     only: { type: 'string' },
     slides: { type: 'boolean' },
     scaled: { type: 'boolean' },
+    'full-scale': { type: 'boolean' },
     rounds: { type: 'string' },
     burst: { type: 'boolean' },
     dwell: { type: 'string', default: '0' },
@@ -36,6 +38,8 @@ const { values } = parseArgs({
 })
 if (values['after-first'] || values['both-orders']) assert.ok(values.against, 'An order needs --against')
 assert.ok(!(values['after-first'] && values['both-orders']), 'Choose one order option')
+assert.ok(!(values.scaled && values['full-scale']), 'Choose either --scaled or --full-scale')
+const renderScale = values['full-scale'] ? 100 : values.scaled ? 67 : undefined
 const rounds = Number(values.rounds ?? (values.burst ? 4 : 1))
 const dwell = Number(values.dwell)
 assert.ok(
@@ -172,7 +176,7 @@ async function run(file, label, order) {
       .getByText(/WebGPU/)
       .waitFor({ timeout: 120000 })
     const start = await app.evaluate(observe, {
-      scaled: values.scaled,
+      renderScale,
       burstKeys: values.burst ? burstOrder(0) : undefined,
     })
     console.log(JSON.stringify({ label, order, ...start }))
@@ -182,9 +186,10 @@ async function run(file, label, order) {
     const end = await app.evaluate(app => ({
       frames: window.dragStudy.frame,
       reconstructed: window.dragStudy.reconstructed,
+      scales: window.dragStudy.scales,
       time: app.lab.sim.time,
     }))
-    if (values.scaled) assert.ok(end.reconstructed > 0, 'No scaled frames reached the display')
+    checkScale(end, renderScale)
     assert.ok(end.time > start.time, 'The clock did not advance')
     assert.deepEqual(errors, [])
     console.log(

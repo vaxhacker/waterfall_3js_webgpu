@@ -1,10 +1,12 @@
 // Playwright runs each of these functions in the page. Only the active
 // camera writes the observations shared between gestures.
-export function observe(app, { scaled, burstKeys }) {
+export function observe(app, { renderScale, burstKeys }) {
   const { lab } = app
   const { device } = lab
-  if (scaled) lab.budget.limits = { ...lab.budget.limits, renderScale: 67 }
-  const state = { frame: 0, reconstructed: 0, errors: [] }
+  // The same path as choosing a device profile. Otherwise Auto fit can
+  // change the requested scale partway through a long run.
+  if (renderScale !== undefined) lab.setLimits({ ...lab.budget.limits, renderScale })
+  const state = { frame: 0, reconstructed: 0, scales: {}, errors: [] }
   if (burstKeys) {
     state.batch = { keys: burstKeys, drags: [], seen: {}, gaps: [], settled: 0, pendingAtNextPress: 0 }
   }
@@ -103,6 +105,8 @@ export function observe(app, { scaled, burstKeys }) {
     const result = draw.call(this, output, ...args)
     const gesture = state.drag
     if (state.frame === frame || !(batch ?? gesture)?.pressed) return result
+    const scale = lab.budget.limits.renderScale
+    state.scales[scale] = (state.scales[scale] ?? 0) + 1
     if (args[5]?.image) state.reconstructed++
     const now = performance.now()
     if (batch) {
@@ -122,6 +126,7 @@ export function observe(app, { scaled, burstKeys }) {
     architecture: device.adapterInfo?.architecture,
     fallback: device.adapterInfo?.isFallbackAdapter,
     scene: lab.index,
+    limits: renderScale === undefined ? undefined : lab.budget.limits,
     time: lab.sim.time,
   }
 }
