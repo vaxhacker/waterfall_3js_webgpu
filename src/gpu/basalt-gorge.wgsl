@@ -297,6 +297,12 @@ fn gorgeSample(p: vec3f, n: vec3f, quadrant: vec2f, scale: f32, pixel: f32) -> v
       + w.z * gorgePatch(q.xy, quadrant, lod, inset);
 }
 
+// Fine detail controls the close grain and its slope. Surface relief scales
+// just the slope. Keep the grain at 1× in looks without a Fine detail dial.
+fn gorgeDetail() -> f32 {
+  return select(1., g.finishDetail.y, g.style.x == 4. || g.style.x == FANTASY);
+}
+
 // Relief from local luminance differences in the tangent plane. The map
 // contains reflected light, so constrain the slope and fade at a distance.
 fn gorgeRelief(p: vec3f, n: vec3f, quadrant: vec2f, scale: f32, pixel: f32, rgb: vec3f) -> vec3f {
@@ -394,16 +400,18 @@ fn gorgeStone(p: vec3f, rest: vec3f, shade: f32, surface: vec3f, rain: f32, pixe
       clamp(exp2((4.1 + 1.35 * resolved) * (grainRGB - mid - .45 * chroma)), vec3f(.22), vec3f(2.45));
     base = mix(base, vec3f(dot(base, vec3f(.24, .66, .1))), .27) * gain;
     lean *= .59;
-    if (resolved > 0. && g.finishDetail.x > 0.) {
+    let detail = gorgeDetail();
+    if (resolved > 0. && detail > 0.) {
       // A second orientation of the wet rock sample breaks the mirror
       // pattern. Keep the chips and pore shadows at close range only.
       let chips =
         gorgeSample(GORGE_DETAIL_TURN * rest, GORGE_DETAIL_TURN * face, vec2f(1.), 1.55, pixel * .75);
       let speck = clamp(dot(chips, vec3f(.24, .66, .1)) - .396, -.21, .22);
       let mineral = 1. - cover;
-      let cuts = 1. - .68 * jointDepth * mineral;
-      base *= mix(1., exp2(3.35 * speck) * cuts, resolved * sat(g.finishDetail.x * 1.45));
-      base *= mix(vec3f(1.), vec3f(.82, .92, 1.), mineral * resolved * smoothstep(.28, .57, cliff.g));
+      let cuts = 1. - .68 * jointDepth * mineral * sat(detail);
+      base *= mix(1., exp2(3.35 * speck * detail) * cuts, resolved);
+      base *=
+        mix(vec3f(1.), vec3f(.82, .92, 1.), mineral * resolved * sat(detail) * smoothstep(.28, .57, cliff.g));
       // Match the relief to the visible material. Fade the less visible
       // layers out before skipping their texture reads.
       let weights = smoothstep(vec3f(.06), vec3f(.94), vec3f((1. - cover) * vec2f(1. - damp, damp), cover));
@@ -417,7 +425,7 @@ fn gorgeStone(p: vec3f, rest: vec3f, shade: f32, surface: vec3f, rain: f32, pixe
       if (weights.z > 0.) {
         relief += weights.z * gorgeRelief(rest, face, vec2f(1., 0.), 2.1, pixel * .7, mat);
       }
-      lean += relief * g.finishDetail.x * resolved * (1. + cover * g.carpet.w);
+      lean += relief * g.finishDetail.x * detail * resolved * (1. + cover * g.carpet.w);
     }
     if (part == 2) {
       // Dark fractured flow tops and the thin ledges left by softer beds.

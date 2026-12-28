@@ -70,13 +70,14 @@ fn bridgeConcrete(
   base *= exp2((2.3 + .7 * near) * aggregate) * (.92 + .16 * sand);
   var normal = face;
   let pits = smoothstep(.02, .23, -aggregate.g);
-  if (near > 0. && g.geometry.w < 0. && !masonry) {
+  let detail = gorgeDetail();
+  if (near > 0. && detail > 0. && g.geometry.w < 0. && !masonry) {
     // Keep the fine aggregate off the casting's vertical axis. Use the
     // same survey tile at a second angle so the two periods do not align.
     let grit = gorgeSample(GORGE_DETAIL_TURN * q, GORGE_DETAIL_TURN * face, vec2f(0., 1.), 25., pixel).g;
-    base *= exp2(near * sat(g.finishDetail.x * 1.45) * clamp(3.55 * (grit - .63), -.6, .45));
+    base *= exp2(near * detail * clamp(3.55 * (grit - .63), -.6, .45));
     let relief = gorgeRelief(q, face, vec2f(0., 1.), 14., pixel, photo);
-    normal = normalize(face + near * (.76 + .42 * pits) * relief * g.finishDetail.x);
+    normal = normalize(face + near * (.76 + .42 * pits) * relief * g.finishDetail.x * detail);
   }
   // Streaks begin under the edge of the deck and thin out on the way down.
   let run = mix(.55, noise(vec2f(along * 95., q.y * 5. + 2. * cloud + 9.)), mid);
@@ -111,7 +112,9 @@ fn bridgeConcrete(
     let film = smoothstep(.36, .67, .65 * grain.g + .35 * cloud) * sat(g.carpet.x);
     base = mix(base, vec3f(.046, .061, .022) * tone, film);
     normal =
-      normalize(face + near * gorgeRelief(q, face, vec2f(0.), 5., pixel, stone) * (1.8 * g.finishDetail.x));
+      normalize(
+        face + near * gorgeRelief(q, face, vec2f(0.), 5., pixel, stone) * (1.8 * g.finishDetail.x * detail),
+      );
   }
   // Darker runoff on the approach and the buried ends of the arch.
   let foot = smoothstep(.34, .55, abs(q.x) + .035 * (cloud - .5)) * smoothstep(-.02, -.16, q.y);
