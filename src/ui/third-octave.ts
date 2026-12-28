@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import {
   octaveCentres, octaveLabels, octaveName, octaveSource, octaveWeight, type OctaveOptions,
@@ -262,7 +263,7 @@ class ThirdOctave extends LitElement {
         }
       }}>
         <div class="db"><span>0</span><span>−24</span><span>−48</span><span>−72</span></div>
-        <div class="bands" role="group" aria-label="Third-octave levels. Use the arrow keys to move between bands." @keydown=${this.move}>
+        <div class="bands" role="group" aria-label="Third-octave levels. Use the arrow keys to move between bands." @keydown=${inputDispatcher.focused(this.move)}>
           ${octaveCentres.map((hz, i) => {
             const select = () => this.select(i)
             return html`<button type="button" class="bar" ?data-muted=${hz * 10 ** .05 >= rate / 2}

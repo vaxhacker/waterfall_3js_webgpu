@@ -124,7 +124,8 @@ class EqPlot extends LitElement {
     document.removeEventListener('visibilitychange', this.follow)
     this.gestures.retire()
     this.endKeyHunt()
-    window.removeEventListener('keyup', this.releaseModifier)
+    this.stopModifier?.()
+    delete this.stopModifier
     this.pointer = undefined
     this.nudging.clear()
     this.visible = false
@@ -324,7 +325,10 @@ class EqPlot extends LitElement {
         // A focused key hunt hands release ownership to the captured pointer.
         this.keyHunt = false
         emit(this, 'hunt-band', index)
-        if (modifier && !event.button) window.addEventListener('keyup', this.releaseModifier)
+        if (modifier && !event.button && this.pointer) {
+          this.stopModifier?.()
+          this.stopModifier = inputDispatcher.register('release', this.releaseModifier)
+        }
       }
       if (!absolute) return
     }
@@ -362,6 +366,7 @@ class EqPlot extends LitElement {
       this.adjustQ(index, point, 2 ** (height / 4.5), hz)
     else if (!locked || (drag.vertical && hasGain(point.type))) this.updatePoint(index, hz, gain)
   }
+  private stopModifier?: () => void
   private releaseModifier = (event: KeyboardEvent) => {
     if (this.pointer?.temporary && huntKey(event.key) && !event.ctrlKey && !event.metaKey) this.gestures.retire()
   }
@@ -376,7 +381,8 @@ class EqPlot extends LitElement {
   private finishDrag() {
     const temporary = this.pointer?.temporary
     this.pointer = undefined
-    window.removeEventListener('keyup', this.releaseModifier)
+    this.stopModifier?.()
+    delete this.stopModifier
     if (temporary) emit(this, 'hunt-band', -1)
     if (!this.mastering || !this.zoomDb) this.requestUpdate()
     this.uninspect()
