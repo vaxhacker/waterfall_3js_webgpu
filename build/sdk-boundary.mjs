@@ -4,6 +4,10 @@ const entries = {
   dom: { modules: ['src/ui/required-element.ts'], external: [] },
   parameters: { modules: ['src/sim/dials.ts'], external: [] },
   history: { modules: ['src/sim/history-tree.ts'], external: [] },
+  input: {
+    modules: ['src/controls/input-names.ts', 'src/controls/focused-key.ts', 'src/controls/gamepads.ts'],
+    external: [],
+  },
   controls: {
     modules: [
       'src/ui/range-field.ts',

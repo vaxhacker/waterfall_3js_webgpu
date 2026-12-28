@@ -1,6 +1,6 @@
 # WaterfallSim SDK
 
-Local development preview for ES module projects. Each of the five imports
+Local development preview for ES module projects. Each of the six imports
 works independently. Only the controls use Lit.
 This package is private. Install the archive built by `npm run sdk:pack` in the
 WaterfallSim checkout. The command prints its path. Install from your app
@@ -82,6 +82,34 @@ reopened.redo() // reopened.value is 'Draft'
 The host owns persistence and should use JSON-safe values for JSON files.
 A snapshot retains the entire history. Restoration checks every revision,
 including the redo path, before returning a replacement document.
+
+## Controller input
+
+```ts
+import { GamepadSampler, type PadSnapshot } from '@waterfallsim/sdk/input'
+
+const sampler = new GamepadSampler()
+function update(pads: readonly (PadSnapshot | null)[]) {
+  const frame = sampler.sample(pads, { deadZone: 0.16 })
+  return {
+    horizontal: (frame.levels.get('pad:a0+') ?? 0) - (frame.levels.get('pad:a0-') ?? 0),
+    pressure: frame.levels.get('pad:b0') ?? 0,
+    released: frame.released,
+  }
+}
+```
+
+Call `update` with the result of `navigator.getGamepads()` or your own snapshots.
+A source held when connecting must return to neutral before dispatch. Show
+`sampler.physical` for feedback, including blocked controls. Pass `preview: true`
+to sample without dispatch. Use `rearm()` when changing targets. On blur,
+stop polling and clear held actions using the IDs returned by `reset()`.
+`dispose()` permanently ends sampling. The host chooses when to poll and
+how to handle unavailable hardware.
+
+For keyboard input, `focusedKey` respects a child that has already handled a
+press and still delivers key releases. `keySource` and `sourceLabel` map
+keys and controller IDs to the studio's common input names.
 
 ## Standard output EQ
 

@@ -1,40 +1,14 @@
 import { ExplorerKeys } from './explorer-keys'
 import { AppBindings, type FocusedApp } from './app-bindings'
 import { Router, type Route, type Target } from './bindings'
-import { keySource, padChannels, sourceLabel } from './input-names'
+import { keySource, sourceLabel } from './input-names'
+import { GamepadSampler } from './gamepads'
 import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from './profiles'
 export { keySource, sourceLabel } from './input-names'
+export { padLevels } from './gamepads'
 
 const storageKey = 'waterfallsim.bindings.v2'
 const legacyKey = 'waterfallsim.bindings.v1'
-
-export function padLevels(pad: Gamepad, deadZone: number) {
-  const prefix = pad.mapping === 'standard' ? 'pad:' : 'raw:'
-  const values = new Map<string, number>()
-  pad.buttons.forEach(({ value, pressed }, i) => {
-    const amount = value || Number(pressed)
-    if (amount > 0) values.set(`${prefix}b${i}`, amount)
-  })
-  // A standard stick is a single vector. Keep its angle across the dead
-  // zone and cap diagonal travel at the same speed as straight travel.
-  pad.axes.forEach((value, i) => {
-    if (!value) return
-    const size = pad.mapping === 'standard' && i < 4 ? Math.hypot(value, pad.axes[i ^ 1] ?? 0) : Math.abs(value)
-    if (size <= deadZone) return
-    const amount = Math.abs(value) / size * (Math.min(1, size) - deadZone) / (1 - deadZone)
-    values.set(`${prefix}a${i}${value < 0 ? '-' : '+'}`, amount)
-  })
-  return values
-}
-
-// A stick can roll from X to Y without passing through neutral. Arm the
-// whole stick together, and both signs of each unpaired axis together.
-function controlFor(id: string) {
-  if (id[4] !== 'a') return id
-  const axis = Number(id.slice(5, -1))
-  if (id.startsWith('pad:') && axis < 4) return axis < 2 ? 'left' : 'right'
-  return id.slice(0, -1)
-}
 
 export interface InputMonitor {
   readonly device: Devices
@@ -65,10 +39,8 @@ export class Devices extends Router {
   revision = 0
   learn: ((source: string) => void) | undefined
   private readonly down = new Map<string, string>()
-  private readonly seen = new Map<number, { name: string; channels: string[]; blocked: Set<string>; held: Map<string,number> }>()
-  private padSources = new Set<string>()
-  // Show the actual position even while a held control waits for neutral.
-  readonly physical = new Map<string, number>()
+  private readonly pads = new GamepadSampler()
+  readonly physical = this.pads.physical
 
   // Only the instrument in control polls the pad. Displays can borrow its
   // readings without feeding its buttons to the scene router a second time.
@@ -162,10 +134,10 @@ export class Devices extends Router {
   }
   state(): BindingState {
     const { routes, deadZone, enabled, revision, saved, testing, monitor } = this
-    const { seen, unavailable } = enabled && monitor ? monitor.device : this
+    const { pads, unavailable } = enabled && monitor ? monitor.device : this
     const routing = monitor && { app: monitor.app, assignments: new Map(monitor.assignments) }
     return { routes, deadZone, enabled, revision, saved, testing, unavailable, ...(routing && { routing }),
-      learning: !!this.learn, connected: seen.size, channels: [...seen.values()].flatMap(pad => pad.channels) }
+      learning: !!this.learn, connected: pads.connected, channels: pads.channels }
   }
   install({ routes, deadZone, enabled }: Profile) {
     this.routes = routes
@@ -183,11 +155,9 @@ export class Devices extends Router {
   override clear() {
     super.clear()
     this.down.clear()
-    this.seen.clear()
-    this.padSources.clear()
+    this.pads.reset()
     this.triggered.clear()
     this.focused = undefined
-    this.physical.clear()
     if (!this.unavailable) this.status = 'Press a button to connect a gamepad'
   }
   press(e: KeyboardEvent) {
@@ -218,7 +188,7 @@ export class Devices extends Router {
     this.down.clear()
   }
 
-  get hasPad() { return this.seen.size > 0 }
+  get hasPad() { return this.pads.connected > 0 }
   private unavailable = false
   gamepads() {
     if (this.unavailable) return
@@ -238,59 +208,22 @@ export class Devices extends Router {
     if (this.focused !== focused) {
       // A held button cannot change meaning mid-press. Leave unrelated
       // channels alone, including the other stick and keyboard movement.
-      for (const connection of this.seen.values()) for (const id of connection.held.keys()) {
-        if ((this.focused && this.apps.lookup(this.focused.scope, id)) || (focused && this.apps.lookup(focused.scope, id)))
-          connection.blocked.add(controlFor(id))
-      }
+      this.pads.rearm(id => !!((this.focused && this.apps.lookup(this.focused.scope, id)) ||
+        (focused && this.apps.lookup(focused.scope, id))))
       this.triggered.clear()
       this.focused = focused
     }
-    if (!this.seen.size && !pads.some(pad => pad?.connected)) {
+    if (!this.hasPad && !pads.some(pad => pad?.connected)) {
       this.status = 'Press a button to connect a gamepad'
       return
     }
-    this.physical.clear()
-    // Remember which held channels belonged to a lost pad. Another pad
-    // still playing the same channel keeps it alive.
-    const unplugged = new Set<string>()
-    for (const [i, connection] of this.seen) {
-      if (pads.some(pad => pad?.connected && pad.index === i && pad.id === connection.name)) continue
-      this.seen.delete(i)
-      for (const id of connection.held.keys()) unplugged.add(id)
-    }
-    const next = new Map<string, number>()
-    const names = []
-    for (const pad of pads) {
-      if (!pad?.connected) continue
-      names.push(pad.id)
-      const values = padLevels(pad, this.deadZone)
-      let connection = this.seen.get(pad.index)
-      if (!connection) {
-        connection = {
-          name: pad.id, channels: padChannels(pad.mapping === 'standard', pad.buttons.length, pad.axes.length),
-          blocked: new Set([...values.keys()].map(controlFor)), held: values,
-        }
-        this.seen.set(pad.index, connection)
-      }
-      connection.held = values
-      const { blocked } = connection
-      if (blocked.size) {
-        const held = new Set([...values.keys()].map(controlFor))
-        for (const control of blocked) if (!held.has(control)) blocked.delete(control)
-      }
-      for (const [id, level] of values) {
-        this.physical.set(id, Math.max(this.physical.get(id) ?? 0, level))
-        if (!blocked.size || !blocked.has(controlFor(id))) next.set(id, Math.max(next.get(id) ?? 0, level))
-      }
-    }
+    const { names, levels: next, released } = this.pads.sample(pads, { deadZone: this.deadZone })
     this.status = names.join(' · ') || 'Press a button to connect a gamepad'
-    // Release only this adapter's channels. Other devices can keep playing.
-    for (const id of this.padSources) if (!next.has(id)) {
+    for (const [id, reason] of released) {
       this.triggered.delete(id)
-      if (unplugged.has(id)) this.disconnect(id)
+      if (reason === 'disconnect') this.disconnect(id)
       else this.sample(id, 0)
     }
-    this.padSources = new Set(next.keys())
     if (this.learn) {
       let strongest = ''
       for (const [id, level] of next) if (level >= .6 && level > (next.get(strongest) ?? 0)) strongest = id
@@ -298,7 +231,7 @@ export class Devices extends Router {
       return
     }
     for (const [id, level] of next) {
-      if (!this.padSources.has(id)) break // A command cleared the controls, e.g. a dialog opened.
+      if (!this.pads.levels.has(id)) break // A command cleared the controls, e.g. a dialog opened.
       const action = focused && this.apps.lookup(focused.scope, id)
       if (!action || !focused) this.sample(id, level)
       else if (level < .3) this.triggered.delete(id)

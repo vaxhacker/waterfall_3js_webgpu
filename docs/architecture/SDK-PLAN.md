@@ -12,7 +12,7 @@ The SDK builds independently of the site.
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
 
 The [package guide](../../packages/sdk/README.md) shows how to use the
-controls, DOM helpers, parameters, document history and standard EQ.
+controls, DOM helpers, parameters, document history, input and standard EQ.
 The build copies the small host apps into separate projects and installs
 the SDK archive. Only UI templates need the additional Lit peer.
 
@@ -20,7 +20,11 @@ the SDK archive. Only UI templates need the additional Lit peer.
   six original controls and a host-defined dial bank. Open `controls.html`.
 - [Daybook](../../examples/notes/main.ts) keeps three independent documents
   with local autosave, a revision slider and JSON backups. Open `notes.html`.
-- [Duet](../../examples/mixer/main.ts) combines all five imports. Open
+- [Pad Check](../../examples/input/main.ts) shows the physical reading
+  beside the values the host receives. Open `input.html` and step through
+  a connection, neutral position, diagonal and disconnect. Try the arrow
+  keys or choose Use gamepad.
+- [Duet](../../examples/mixer/main.ts) combines five imports. Open
   `mixer.html`, put one local clip on each track, select an EQ preset and
   change the trim. Each track has its own undo history, response graph,
   mute and saved EQ. Export WAV uses the same connections as playback.

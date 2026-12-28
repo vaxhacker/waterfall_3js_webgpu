@@ -113,6 +113,7 @@ try {
   await consume(join(work, 'audio'), null, ['audio/eq'])
   await consume(join(work, 'controls'), 'controls', ['controls', 'parameters', 'dom'])
   await consume(join(work, 'notes'), 'notes', ['history', 'dom'])
+  await consume(join(work, 'input'), 'input', ['input', 'dom'])
   await consume(join(work, 'mixer'), 'mixer', ['audio/eq', 'controls', 'parameters', 'history', 'dom'], ['transport.ts'])
   if (process.argv.includes('--browser')) {
     const { checkBrowser } = await import('./sdk-browser.mjs')

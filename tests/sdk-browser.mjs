@@ -241,6 +241,50 @@ async function mixer(page, mobile, work) {
   assert.deepEqual(errors, [])
 }
 
+async function input(page, mobile) {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  // No hardware access. A denied request is one of the supported host paths.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'getGamepads', { value() { throw Error('Unavailable') } })
+  })
+  await page.goto(pathToFileURL(resolve('.cache/sdk/input.html')).href)
+  const physical = page.locator('#physical')
+  const active = page.locator('#active')
+  const demo = page.locator('#step')
+  const advance = () => mobile ? demo.tap() : demo.click()
+  const reading = panel => panel.locator('.channels').innerText()
+  await advance()
+  assert.match(await reading(physical), /Cross/)
+  assert.equal(await reading(active), 'Idle')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  if (process.env.SDK_PICTURES) {
+    const file = mobile ? 'input-phone.png' : 'input-desktop.png'
+    await page.screenshot({ path: resolve(process.env.SDK_PICTURES, file), fullPage: true })
+  }
+  await advance()
+  assert.equal(await reading(physical), 'Idle')
+  await advance()
+  assert.equal(await reading(physical), await reading(active))
+  assert.match(await active.locator('output').innerText(), /0.71.*-0.71/)
+  await advance()
+  assert.equal(await reading(active), 'Idle')
+  await page.keyboard.down('ArrowLeft')
+  assert.match(await reading(active), /Left stick/)
+  await page.keyboard.down('Control')
+  await page.keyboard.up('ArrowLeft')
+  await page.keyboard.up('Control')
+  assert.equal(await reading(active), 'Idle')
+  await page.keyboard.down('ArrowRight')
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  assert.equal(await reading(active), 'Idle')
+  await page.keyboard.up('ArrowRight')
+  await page.locator('#connect').click()
+  assert.match(await page.locator('#status').innerText(), /unavailable/)
+  assert.equal(await page.locator('#connect').getAttribute('aria-pressed'), 'false')
+  assert.deepEqual(errors, [])
+}
+
 export async function checkBrowser(installedSource, work) {
   const reference = await build({
     entryPoints: ['src/sim/equalizer.ts'], bundle: true, write: false, format: 'esm',
@@ -261,6 +305,8 @@ export async function checkBrowser(installedSource, work) {
       console.log('Passed installed history on', mobile ? 'phone' : 'desktop')
       await mixer(page, mobile, work)
       console.log('Passed EQ exchange and WAV export on', mobile ? 'phone' : 'desktop')
+      await input(page, mobile)
+      console.log('Passed controller demo and keyboard release on', mobile ? 'phone' : 'desktop')
       await page.close()
     }
     const page = await browser.newPage({ offline: true })
