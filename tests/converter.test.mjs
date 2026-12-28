@@ -7,7 +7,11 @@ const { outputFiles } = await build({
     contents: [
       'converter-design', 'converter-kernel', 'converter', 'audio-design', 'settings',
       'config', 'share', 'camera', 'dynamics', 'crossfader', 'modulation',
-    ].map(name => "export * from './src/sim/" + name + "'").join('\n') + "\nexport * from './src/ui/mix-programs'",
+    ].map(name => "export * from './src/sim/" + name + "'").concat(
+      "export * from './src/ui/mix-programs'",
+      "export { quadValve, valveTable } from './src/audio/quad-valve'",
+      "export { triode } from './src/audio/triode'",
+    ).join('\n'),
     resolveDir: process.cwd(),
   },
   platform: 'node', format: 'esm', target: 'es2022', bundle: true, minify: true, write: false,
@@ -274,6 +278,38 @@ test('Wide capture and playback filters independently admit aliases and images a
     assert.ok(read(2000, 10000, {}) < image * .006)
     assert.ok(read(2000, 10000, { audioConverterImages: 100 }) > image * .99)
     assert.ok(read(1000, 1000, {}) > .98)
+  }
+})
+
+test('each valve phase matches direct interpolation, four circuit solves and direct decimation across ring wraps', () => {
+  for (const rate of [8000, 16000, 22050, 44100, 96000]) {
+    const phases = m.valveTable(rate), n = phases.length / 3
+    const h = new Float64Array(4 * n)
+    h[2 * n] = 1
+    for (let i = 0; i < n; i++) {
+      for (let p = 1; p < 4; p++) h[4 * i + p] = phases[(p - 1) * n + i]
+    }
+    const fir = (x, t) => {
+      let sum = 0
+      for (let i = 0; i <= t && i < h.length; i++) sum += h[i] * x[t - i]
+      return sum
+    }
+    for (const model of [1, 2]) {
+      const socket = m.quadValve(rate, phases, m.triode)
+      const stage = m.triode(4 * rate)
+      socket.set(model, 18, 1.1, .7)
+      stage.set(model, 18, 1.1, .7)
+      const x = new Float64Array(4 * 512), y = new Float64Array(x.length)
+      let error = 0
+      for (let t = 0; t < x.length; t += 4) {
+        x[t] = t === 0 ? .63 : .1 * Math.sin(t * .18) + .06 * Math.cos(t * .41)
+        for (let k = t; k < t + 4; k++) y[k] = stage.tick(fir(x, k))
+        error = Math.max(error, Math.abs(socket.tick(x[t]) - fir(y, t) / 4))
+      }
+      assert.ok(error < 1e-12, [rate, model, error])
+      assert.deepEqual(socket.meter, stage.meter)
+      assert.equal(stage.meter.faults, 0)
+    }
   }
 })
 
