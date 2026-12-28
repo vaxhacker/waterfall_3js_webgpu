@@ -1,6 +1,7 @@
 import { boils } from '../sim/boil-away'
 import type { CameraRig } from '../sim/camera'
 import { shareOf } from '../sim/liquid-mix'
+import { lowAutoEdge } from '../sim/scene-size'
 import type { Settings } from '../sim/settings'
 import type { QualityLevel } from './render-quality'
 
@@ -23,10 +24,11 @@ export function reflectionPlan(s: Settings, view: View) {
   const needsReflection =
     shareOf(s, 'Blood') > 0 ||
     (s.model === 'Physical' && (s.reflection > 0 || shareOf(s, 'Magma') > 0 || shareOf(s, 'Mud') > 0))
+  // Keep the same pool pass as a Low view scales back up to its automatic ceiling.
   const compactReflection =
     needsReflection &&
     quality === 0 &&
-    Math.max(width, height) <= 960 &&
+    Math.max(width, height) <= lowAutoEdge &&
     !film &&
     !rays &&
     !boils(s) &&
