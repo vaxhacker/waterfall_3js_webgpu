@@ -11,8 +11,13 @@ import { PanelOutput } from './panel-output'
 import type { Recipe } from './preset-picker'
 import './device-strip'
 import { returnStatus } from './return-status'
+import { thirtySeconds } from './beat-dial'
 import { RackConnection } from './rack-audio'
 import './reverb-scope'
+import { tankNames, tankNotes } from '../sim/vintage-room-design'
+import { valveBank } from './valve-bank'
+import chassis from './styles/valve-bank.css'
+import { tankDrawing, visibleTank } from './tank-drawing'
 import styles from './styles/reverb-device.css'
 
 type RoomKey = keyof ReverbSettings
@@ -40,8 +45,9 @@ function programs(track?: TrackId) {
     ...Object.entries(reverbPresets).map(([name, patch]) => ({
       name,
       patch: recall(patch),
-      group: rooms[patch.audioRoom]?.group === '1980s digital' ? '1980s digital' : 'Impulse responses',
-      description: `Powers on ${rooms[patch.audioRoom]?.name ?? 'Impulse'} with ${patch.audioTail} s tail extension. Resets scene reflections.`,
+      group: patch.audioTankModel ? 'Vintage spaces' : rooms[patch.audioRoom]?.group === '1980s digital' ? '1980s digital' : 'Impulse responses',
+      description: patch.audioTankModel ? tankNotes[patch.audioTankModel]!
+        : `Powers on ${rooms[patch.audioRoom]?.name ?? 'Impulse'} with ${patch.audioTail} s tail extension. Resets scene reflections.`,
     })),
     ...Object.entries(areaPresets).map(([name, patch]) => ({
       name,
@@ -64,8 +70,10 @@ const numerals = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111].map((mask) =>
 // follow several visits. Remember the last blend at each authored address.
 const blends = new WeakMap<object, Map<Field, number>>()
 
+const preDelayNotes = thirtySeconds.slice(0, 9)
+
 export class ReverbDevice extends SettingsPanel {
-  static override styles = [...super.styles, styles]
+  static override styles = [...super.styles, styles, chassis]
   static override properties = {
     enabled: { type: Boolean },
     paused: { type: Boolean },
@@ -83,6 +91,7 @@ export class ReverbDevice extends SettingsPanel {
   // Only a rack can override the silent scene preview. Like ping, Master
   // follows the shared output while returns and inserts follow their deck.
   private readonly rack = new RackConnection(this, RackConnection.nearest)
+  private readonly readValves = () => this.rack.current?.roomValves?.(this.track)
   private readonly readArea = (local?: Frame) => {
     const deck = this.track === 'Master' ? undefined : this.rack.current
     const world = deck?.area ?? this.chain?.area
@@ -139,10 +148,11 @@ export class ReverbDevice extends SettingsPanel {
     this.tune({ [key]: amount > 0 ? 0 : blends.get(visit)?.get(key) ?? 100 })
   }
 
-  private space() {
+  private space(s: Frame) {
     const key = this.key('audioRoom')
     const index = Math.round(this.base[key])
     const room = rooms[index]
+    const parked = !!visibleTank(s) && s.audioTankBlend === 100
     const show = this.base[this.key('audioArea')] < 100 || this.inspecting === key
     return html`<div class="programs">
       <div class="register">
@@ -150,14 +160,14 @@ export class ReverbDevice extends SettingsPanel {
           ${numerals[Math.floor(index / 10)]}
           <g transform="translate(18)">${numerals[index % 10]}</g>
         </svg>
-        <div><strong>${show ? 'Reverb space' : 'Saved impulse'}</strong>
-        <small>${room?.group}</small></div>
+        <div><strong>${show && !parked ? 'Reverb space' : 'Saved impulse'}</strong>
+        <small>${parked ? 'Lower Tank blend' : room?.group}</small></div>
       </div>
       ${
         show
           ? html`
         <select id="space" data-setting=${key} aria-label="Reverb space"
-          aria-description=${`Change the impulse immediately. Spaces ${digitalBank} are 1980s digital programs. ${reverbAdvice.audioRoom}`}
+          aria-description=${`Choose an impulse. At 100% tank, lower Tank blend to hear it. Spaces ${digitalBank} are 1980s digital programs. ${reverbAdvice.audioRoom}`}
           @change=${(event: Event) => {
             const audioRoom = Number((event.currentTarget as HTMLSelectElement).value)
             if (audioRoom !== this.base[key]) this.tune({ [key]: audioRoom })
@@ -193,7 +203,7 @@ export class ReverbDevice extends SettingsPanel {
       </div>
       <button type="button" class="toggle" aria-label="Use scene reflections"
         aria-pressed=${on} @click=${this.toggleArea}
-        aria-description="Switch to the scene acoustics below or restore the impulse alone. Keeps the last active area blend.">
+        aria-description="Switch to the scene acoustics below or restore the selected space. Keeps the last active area blend.">
         Scene reflections <b>${on ? 'On' : 'Off'}</b>
       </button>
     </div>`
@@ -226,7 +236,9 @@ export class ReverbDevice extends SettingsPanel {
           ? this.inspecting === this.key('audioRoom')
             ? 'Scene only. Lower Area blend to hear the selected impulse.'
             : 'Scene only · use the echo map below to hear each reflection.'
-          : `${s.audioArea > 0 ? 'Impulse + scene' : room?.file ? 'Measured' : 'Synthesized'} · ${room?.description ?? 'Select a reverb space.'}`
+          : visibleTank(s)
+            ? `${tankNames[Math.round(s.audioTankModel)]} · ${Math.round(s.audioTankBlend)}% tank${s.audioTankBlend < 100 ? ' + ' + room?.name : ''}${s.audioArea ? ' + scene' : ''}`
+            : `${s.audioArea > 0 ? 'Impulse + scene' : room?.file ? 'Measured' : 'Synthesized'} · ${room?.description ?? 'Select a reverb space.'}`
       }</span>
     </div>`
   }
@@ -236,6 +248,31 @@ export class ReverbDevice extends SettingsPanel {
     const [, low, high] = controls[field]
     const position = (this.settings[field] - low) / (high - low)
     return html`<div class="rail" style=${`--position:${position}`}>${this.dial(field, label)}</div>`
+  }
+
+  private tank(s: Frame) {
+    const model = Math.round(s.audioTankModel)
+    const status = s.audioArea >= 100 ? 'Scene only · lower Area blend to hear the tank.'
+      : model && !s.audioTankBlend ? 'Raise Tank blend to hear this vintage space.'
+      : model && typeof AudioWorkletNode === 'undefined' ? 'AudioWorklet unavailable · playing the selected impulse.'
+      : tankNotes[model]
+    return html`<section class="tanks" aria-label="Vintage spaces">
+      <h3>Vintage spaces <span>${status}</span></h3>
+      <div class="selection">
+        <div class="diagram">${tankDrawing(model)}<b>${tankNames[model]}</b></div>
+        ${this.indexed(this.key('audioTankModel'), 'Vintage space')}
+        <div class="four">
+          ${this.knob('audioTankBlend', 'Tank blend')}
+          ${this.knob('audioTankDecay', 'Tank decay')}
+          ${this.knob('audioTankDark', 'Darkness')}
+          ${this.knob('audioTankMotion', 'Motion')}
+        </div>
+      </div>
+      ${valveBank([{ label: 'SEND', model: s.audioTankValve, drive: s.audioTankGrid }], s.audioTankCathode, s.audioTankSag,
+        this.enabled && !this.paused && this.settings[this.bypass] < .5 && visibleTank(s) ? this.readValves : undefined,
+        this.indexed(this.key('audioTankValve'), 'Valve'),
+        this.knob('audioTankGrid', 'Grid'), this.knob('audioTankCathode', 'Cathode'), this.knob('audioTankSag', 'Sag'))}
+    </section>`
   }
 
   private controls() {
@@ -261,7 +298,8 @@ export class ReverbDevice extends SettingsPanel {
         <h3>Pre-delay <span>1/32 at ${Math.round(this.settings.audioTempo)} BPM</span></h3>
         <div class="pair">
           ${this.knob('audioPredelay', 'Pre-delay')}
-          ${this.knob('audioDelayBeats', '32nd notes')}
+          ${this.beatDial(this.key('audioDelayBeats'), '32nd notes', preDelayNotes,
+            7500 * this.settings[this.key('audioDelayBeats')] / this.settings.audioTempo)}
         </div>
       </section>
       <section aria-label="Tone">
@@ -336,7 +374,7 @@ export class ReverbDevice extends SettingsPanel {
           <path fill="currentColor" d="M0 16 7 0H13L6 16ZM9 16 16 0H22L15 16ZM18 16 25 0H31L24 16Z"/>
         </svg>
         Stereo reverb
-        <b class="family" ?data-active=${s.audioArea < 100 && rooms[Math.round(s.audioRoom)]?.group === '1980s digital'}
+        <b class="family" ?data-active=${s.audioArea < 100 && (!visibleTank(s) || s.audioTankBlend < 100) && rooms[Math.round(s.audioRoom)]?.group === '1980s digital'}
           data-tip=${`Reverb space · ${digital.map(room => room.index + ' ' + room.name).join(' · ')}`}>
           1980s digital · ${digitalBank}
         </b>
@@ -348,11 +386,12 @@ export class ReverbDevice extends SettingsPanel {
         <div slot="modulation">${this.routing(this.bypass, 'Reverb bypass')}</div>
       </device-strip>
       <div class="console">
-        ${this.space()}
+        ${this.space(s)}
         <reverb-scope .settings=${s} .local=${!!this.track} .readArea=${this.readArea}></reverb-scope>
         ${this.output()}
       </div>
       ${this.feedback(s)}
+      ${this.tank(s)}
       ${this.controls()}
       ${this.scene(s)}
     </div>`

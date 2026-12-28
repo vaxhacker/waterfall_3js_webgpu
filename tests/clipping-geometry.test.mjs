@@ -175,11 +175,11 @@ test('the clipping probe reads ordinary, gorge and slide shaders with either str
   }
 })
 
-test('the Cinematic curtain clears the ledge in First Snow and the stones around the copper well', {
+test('the Cinematic falls clear the Sanctuary bank, the First Snow ledge and the copper well', {
   skip: !process.env.CASCADE_DAWN,
 }, async () => {
   const { m } = await import('./gpu-commands.mjs')
-  const scenes = ['First Snow', 'Where the Pennies Went']
+  const scenes = ['Hidden Sanctuary', 'First Snow', 'Where the Pennies Went']
   const indices = scenes.map(name => m.presets.findIndex(p => p.name === name))
   const tag = 'landings-' + process.pid
   const file = `.cache/clipping-${tag}.json`
@@ -193,12 +193,14 @@ test('the Cinematic curtain clears the ledge in First Snow and the stones around
   for (const { name, index, checks } of report.scenes) {
     const grid = m.sheetGrid({ ...m.preset(index), quality: 'Ultra' }, false, true)
     assert.equal(checks.length, 3)
+    const source = name === 'Hidden Sanctuary' ? 'left' : 'curtain'
     for (const { frame, water } of checks) {
-      const curtain = water.find(w => w.source === 'curtain')
-      assert.ok(curtain?.samples, name)
-      assert.equal(curtain.cols, grid, name)
-      assert.equal(curtain.buried, 0, name + ' frame ' + frame)
-      assert.equal(curtain.bentLanes, 0, name + ' frame ' + frame)
+      const stream = water.find(w => w.source === source)
+      const label = `${name} ${source} frame ${frame}`
+      assert.ok(stream?.samples, label)
+      assert.equal(stream.cols, grid, label)
+      assert.equal(stream.buried, 0, label)
+      assert.equal(stream.bentLanes, 0, label)
     }
   }
   await unlink(file)

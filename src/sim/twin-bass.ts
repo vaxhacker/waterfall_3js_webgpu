@@ -13,6 +13,7 @@ export function twinBass(
   tone: number,
   sweep: number,
   peak: number,
+  sources?: AudioScheduledSourceNode[],
 ) {
   const ctx = carrier.context
   const voice = ctx.createOscillator(),
@@ -39,6 +40,9 @@ export function twinBass(
   lfo.connect(depth).connect(pwm)
   lfo.start(time)
   lfo.stop(end)
+  // A monophonic gate may give the note a shorter life later. Its
+  // two control signals belong to the same voice as the audible saws.
+  sources?.push(drift, lfo)
   pwm.curve = pair
   line.curve = buffer
   pwm.oversample = line.oversample = '2x'

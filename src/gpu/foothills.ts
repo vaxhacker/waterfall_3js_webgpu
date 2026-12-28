@@ -1,4 +1,4 @@
-import { poolAxis } from '../sim/resort'
+import { covers } from './bank-space'
 import { regions } from '../sim/setting-options'
 import { frontLand } from '../sim/ice-front'
 import type { Settings } from '../sim/settings'
@@ -10,18 +10,15 @@ export const hillRows = 27
 const reach = (s: Settings, j: number) => s.basin * 0.5 * (0.73 + j * 0.064) + Math.max(0, j - 6) ** 1.34
 
 /** The sloping ground and distant ridge that close the basin. */
-export function foothills(s: Settings) {
+export function foothills(s: Settings, site = poolSite(s)) {
   const area = regions.indexOf(s.region)
-  const site = poolSite(s)
   const shore = frontLand(s)
   const phase = Math.round(s.terrainSeed) * Math.PI * (3 - Math.sqrt(5))
   return function ridge(angle: number, j: number): Point {
     const rx = reach(s, j)
     const x = Math.sin(angle) * rx,
       z = Math.cos(angle) * rx + (s.basin - 24) * 0.5
-    if (site && Math.abs(x - poolAxis) < site.width + 1.2 &&
-        z > site.start - 1.2 && z < site.end + 1.2)
-      return [x, -s.depth - 0.02, z]
+    if (site && covers(site, x, z, 1.2)) return [x, -s.depth - 0.02, z]
     const fold =
       Math.sin(0.43 * x + 0.19 * z + phase) +
       Math.cos(0.52 * z - 0.17 * x) +
@@ -45,7 +42,8 @@ export function foothills(s: Settings) {
     if (shore && j > 4) {
       // The land is a low island in front of the ice, a little higher behind
       // the falls than on the side toward us.
-      const back = Math.max(0, -Math.cos(angle)), out = Math.min(1, Math.max(0, (j - 8 - 4 * back) / 5))
+      const back = Math.max(0, -Math.cos(angle)),
+        out = Math.min(1, Math.max(0, (j - 8 - 4 * back) / 5))
       const low = Math.min(y, 1 + 0.4 * fold + rise * 0.55 * back)
       return [x, low + (-1.6 - low) * out * out * (3 - 2 * out), z]
     }
@@ -58,7 +56,8 @@ export function hillHeights(s: Settings) {
   const ridge = foothills(s)
   return (x: number, z: number) => {
     const depth = z - (s.basin - 24) * 0.5
-    const angle = Math.atan2(x, depth), far = Math.hypot(x, depth)
+    const angle = Math.atan2(x, depth),
+      far = Math.hypot(x, depth)
     let j = 0
     while (j < hillRows - 2 && reach(s, j + 1) < far) j++
     const t = Math.min(1, Math.max(0, (far - reach(s, j)) / (reach(s, j + 1) - reach(s, j))))

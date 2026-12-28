@@ -72,10 +72,13 @@ export function slideRows(p: RockProfile) {
 function measureBed(p: RockProfile): Bed {
   const { rows, wet: count } = slideRows(p), columns = 129, reach = p.half + .2, left = p.x - reach, step = 2 * reach / (columns - 1)
   const y = new Float32Array(count * columns), z = new Float32Array(count * columns)
-  for (let r = 0; r < count; r++) for (let c = 0; c < columns; c++) {
-    const x = left + c * step
-    y[r * columns + c] = rows.height(r, x)
-    z[r * columns + c] = rockOut(p, x, y[r * columns + c]!)
+  for (let c = 0; c < columns; c++) {
+    const column = rows.column(left + c * step)
+    for (let r = 0, k = c; r < count; r++, k += columns) {
+      y[k] = column.height(r)
+      // The flow samples at the stored float32 height, the stone at full precision.
+      z[k] = column.out(y[k]!)
+    }
   }
   const middle = new Float32Array(count), half = new Float32Array(count), level = new Float32Array(count), fan = new Float32Array(count), dry = new Float32Array(count)
   const parted = bossLedge(p), stone = p.boss

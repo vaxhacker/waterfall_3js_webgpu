@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
 import { color, colorFields, colorPower, type ColorEffect, type ColorKey } from '../sim/color-catalog'
-import { flightPresets } from '../sim/flight-design'
+import { echoBeats, echoTimes, flightPresets } from '../sim/flight-design'
 import { MeteredInsert } from './insert-status'
 import { valveBank } from './valve-bank'
 import { keyed } from 'lit/directives/keyed.js'
@@ -28,6 +28,11 @@ class ColorDevice extends MeteredInsert<ColorKey> {
   private flight() {
     const keys = this.keys, s = this.settings
     const studio = s[keys.audioFlightBank] >= .5
+    const time = (key: 'audioFlightLeft' | 'audioFlightRight') => {
+      const ms = 60000 * echoBeats[Math.round(s[keys[key]])]! / s.audioTempo
+      return this.beatDial(keys[key], color.controls[key][0], echoTimes, ms, s,
+        studio ? undefined : 'Switch to Studio to use independent echo times.')
+    }
     const a = s[keys.audioFlightValve], drive = s[keys.audioFlightGrid]
     return html`<div class="cockpit">
         <div class="window"><img src=${sky} alt="A twin-engine plane banks over a waterfall">
@@ -36,7 +41,7 @@ class ColorDevice extends MeteredInsert<ColorKey> {
           .sample=${this.sample} .active=${this.active} .indicate=${this.light} .status=${this.status}></flight-radar>
       </div>
       <div class="guide" ?data-studio=${studio}>
-        ${this.choice('audioFlightBank')}
+        ${this.indexed(keys.audioFlightBank, color.controls.audioFlightBank[0])}
         <span>${studio ? 'Drag the plane for cutoff and echo. Set each open step with its fader.'
           : 'Switch to Studio for step levels, color, movement, twin echoes and valves.'}</span>
       </div>
@@ -52,12 +57,12 @@ class ColorDevice extends MeteredInsert<ColorKey> {
         <div class="knobs">${this.knobs('audioFlightAttack', 'audioFlightRelease', 'audioFlightShuffle',
           'audioFlightPan', 'audioFlightSweep', 'audioFlightFollow', 'audioFlightFlange')}</div>
         <div class="timing">
-          ${this.choice('audioFlightLeft')}
-          ${this.choice('audioFlightRight')}
+          ${time('audioFlightLeft')}
+          ${time('audioFlightRight')}
           ${this.knob('audioFlightTone')}
         </div>
-        ${valveBank([{ label: 'PRE', model: studio ? a : 0, drive }], s[keys.audioFlightCathode], s[keys.audioFlightSag],
-          this.choice('audioFlightValve'), ...this.knobs('audioFlightGrid', 'audioFlightCathode', 'audioFlightSag'))}
+        ${valveBank([{ label: 'PRE', model: studio ? a : 0, drive }], s[keys.audioFlightCathode], s[keys.audioFlightSag], this.valveReader,
+          this.indexed(keys.audioFlightValve, color.controls.audioFlightValve[0]), ...this.knobs('audioFlightGrid', 'audioFlightCathode', 'audioFlightSag'))}
       </div>`
   }
 

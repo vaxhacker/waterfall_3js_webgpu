@@ -40,6 +40,179 @@ const at = r.presets.findIndex(({ name }) => name === 'Hidden Sanctuary')
 const doe = { role: 'female', stance: 'Standing', x: 3.1, z: 2.6, heading: 90 }
 const flat = (stance = 'Standing', route = []) => ({ animal: { kind: 'White-tailed deer', role: 'female' }, stance, seed: .5, size: 1, x: 0, y: 0, z: 0, heading: 0, ground: () => 0, route })
 
+const coarseBody = { part: 'body', animal: flat().animal, level: 3 }
+
+function breakCall(object, name, at, run) {
+  const original = object[name]
+  let calls = 0
+  object[name] = function (...args) {
+    if (++calls === at) throw Error(`interrupted ${name}`)
+    return original.apply(this, args)
+  }
+  try {
+    assert.throws(run, new RegExp(`interrupted ${name}`))
+  } finally {
+    object[name] = original
+  }
+}
+
+test('a failed herd cannot pin the last window’s skins or keep its own uniform', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const method of ['createBuffer', 'createBindGroup']) {
+    const device = deviceForAudit()
+    const herd = new r.DeerHerd(device, {})
+    const mesh = herd.skins.get(coarseBody, true)
+    const live = device.log.live
+    breakCall(device, method, 1, () => new r.DeerHerd(device, {}))
+    assert.equal(device.log.live, live)
+    herd.destroy()
+    t.mock.timers.tick(3499)
+    assert.equal(mesh.vertices.disposed, false)
+    t.mock.timers.tick(1)
+    assert.equal(device.log.live, 0, method)
+  }
+})
+
+test('interrupted deer uploads preserve a coarse skin and release every unfinished buffer', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const device = deviceForAudit()
+  const herd = new r.DeerHerd(device, {})
+  const { skins } = herd
+  const coarse = skins.get(coarseBody, true)
+  const fine = { ...coarseBody, level: 1 }
+  const live = device.log.live
+  for (const [owner, name] of [[device, 'createBuffer'], [device.queue, 'writeBuffer']]) {
+    for (const at of [1, 2, 3]) {
+      breakCall(owner, name, at, () => skins.get(fine, true))
+      assert.equal(device.log.live, live, `${name} call ${at}`)
+      assert.equal(skins.get(coarseBody, true), coarse)
+      assert.equal(coarse.indices.disposed, false)
+    }
+  }
+  const complete = skins.get(fine, true)
+  assert.ok(complete.hairs && complete.strands)
+  assert.equal(skins.get(fine, true), complete)
+  herd.destroy()
+  t.mock.timers.tick(3500)
+  assert.equal(device.log.live, 0)
+})
+
+// The last reply must settle every waiter before the next turn. A stuck
+// request should fail the test here instead of hanging the whole suite.
+async function expectSettled(pending) {
+  assert.ok(pending)
+  const nextTurn = new Promise(resolve => setImmediate(resolve, false))
+  assert.equal(await Promise.race([pending.then(() => true), nextTurn]), true)
+}
+
+test('a failed deer upload without a worker clears the pending request and permits a retry', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const device = deviceForAudit()
+  const herd = new r.DeerHerd(device, {})
+  const { skins } = herd
+  breakCall(device, 'createBuffer', 1, () => skins.ready([coarseBody]))
+  assert.equal(herd.building, undefined)
+  await expectSettled(skins.ready([coarseBody]))
+  assert.equal(skins.ready([coarseBody]), undefined)
+  herd.destroy()
+  t.mock.timers.tick(3500)
+  assert.equal(device.log.live, 0)
+})
+
+test('releasing the same herd twice keeps a neighbour’s skins until the last window closes', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const device = deviceForAudit()
+  const first = new r.DeerHerd(device, {})
+  const other = new r.DeerHerd(device, {})
+  const empty = { ...coarseBody, part: 'antlers', age: 0 }
+  const mesh = first.skins.get(empty, true)
+  assert.deepEqual([mesh.count, mesh.vertices.size, mesh.indices.size], [0, 4, 4])
+  first.destroy()
+  first.destroy()
+  t.mock.timers.tick(3500)
+  assert.equal(other.skins.get(empty, true), mesh)
+  assert.equal(mesh.vertices.disposed, false)
+  other.destroy()
+  t.mock.timers.tick(3500)
+  assert.equal(device.log.live, 0)
+})
+
+function skinWorkers(t) {
+  const workers = []
+  const old = ['Worker', 'document'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)])
+  t.after(() => {
+    for (const [name, value] of old) value ? Object.defineProperty(globalThis, name, value) : delete globalThis[name]
+  })
+  globalThis.document = { getElementById: () => ({ textContent: '0' }) }
+  globalThis.Worker = class {
+    orders = []
+    constructor() { workers.push(this) }
+    postMessage(order) { this.orders.push(order) }
+    terminate() { this.closed = true }
+    deliver(i) {
+      const { key, deer } = this.orders[i]
+      this.onmessage({ data: { key, skin: r.makeSkin(deer) } })
+    }
+  }
+  return workers
+}
+
+test('a failed background deer upload releases its request, continues the queue and ignores late replies', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const workers = skinWorkers(t)
+  const device = deviceForAudit()
+  const herd = new r.DeerHerd(device, {})
+  const { skins } = herd
+  const head = { ...coarseBody, part: 'head' }
+  const fine = { ...coarseBody, level: 2 }
+  const coarse = skins.get(coarseBody, true)
+  const live = device.log.live
+  const ready = skins.ready([fine, head])
+  const [first] = workers
+  assert.equal(first.orders.length, 1)
+  const failure = t.mock.method(device.queue, 'writeBuffer', () => { throw Error('interrupted upload') })
+  first.deliver(0)
+  failure.mock.restore()
+  assert.equal(device.log.live, live)
+  assert.equal(first.orders[1].deer, head)
+  first.deliver(1)
+  await expectSettled(ready)
+  assert.equal(first.closed, true)
+  assert.equal(herd.building, undefined)
+  assert.equal(skins.ready([head]), undefined)
+  assert.equal(skins.get(fine, false), coarse)
+  const retry = herd.building
+  assert.ok(retry)
+  first.deliver(0)
+  first.onerror({ message: 'late' })
+  assert.ok(herd.building)
+  workers[1].deliver(0)
+  await expectSettled(retry)
+  assert.equal(skins.ready([fine]), undefined)
+  herd.destroy()
+  t.mock.timers.tick(3500)
+  assert.equal(device.log.live, 0)
+})
+
+test('when the helper cannot accept a deer mesh the remaining jobs finish here', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const workers = skinWorkers(t)
+  const device = deviceForAudit()
+  const herd = new r.DeerHerd(device, {})
+  const jobs = [coarseBody, { ...coarseBody, part: 'head' }, { ...coarseBody, part: 'antlers' }]
+  const pending = herd.skins.ready(jobs)
+  const [worker] = workers
+  worker.postMessage = () => { throw Error('worker closed') }
+  worker.deliver(0)
+  await expectSettled(pending)
+  assert.equal(worker.closed, true)
+  assert.equal(herd.skins.ready(jobs), undefined)
+  assert.equal(herd.building, undefined)
+  herd.destroy()
+  t.mock.timers.tick(3500)
+  assert.equal(device.log.live, 0)
+})
+
 test('scenes start without deer, but for a few, and links carry deer only when they are there', () => {
   assert.deepEqual(r.presets.filter((_, i) => r.preset(i).deer).map(({ name }) => name),
     ['The Ceiling Needs Watering', 'Small Under Tall Trees', 'First Down to the Water', 'Somebody Upholstered the Rocks', 'Still Deciding About You'])

@@ -43,8 +43,8 @@ export const warmPresets = {
 // with zero slope at −26 dB and reaches 8 dB of reduction with slope 2/3 at −2 dB.
 // Subtracting that reduction leaves 1 dB more output per 3 dB more input.
 /** By how many dB a sound is held back that would peak at `level` dB. It begins
- * softly near -26 dB and becomes 3 to 1. Sent to the audio thread as text. */
-export function squeeze(level: number) {
-  const over = level + 14, knee = 24
+ * softly near -26 dB at the default knee and becomes 3 to 1. Sent to the audio thread as text. */
+export function squeeze(level: number, knee = 24) {
+  const over = level + 14
   return over <= -knee / 2 ? 0 : over >= knee / 2 ? over * 2 / 3 : (over + knee / 2) ** 2 / (3 * knee)
 }

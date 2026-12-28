@@ -566,6 +566,9 @@ export class SettingsExplorer extends SettingsPanel {
     this.renderRoot.querySelector('.settings')?.scrollTo(0, 0)
   }
   private search(text: string) {
+    // A previous setting's details can cover the first result below the search.
+    // The separate third column still follows the selected control.
+    if (text.trim()) this.opened = undefined
     this.query = text
     this.picked = new Set()
     this.scoped = false

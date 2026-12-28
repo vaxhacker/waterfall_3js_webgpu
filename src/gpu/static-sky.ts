@@ -1,5 +1,10 @@
 import type { Settings } from '../sim/settings'
 import { stormCover } from '../sim/weather-input'
+import type { Variant } from './coverage'
+import type { ScenePipelines } from './pipelines'
+import type { SceneBindings } from './scene-bindings'
+import type { SkyFrame } from './sky-monitor'
+import type { RenderTimer } from './timer'
 
 // Only camera-independent panoramas in scene.wgsl:skyRadiance. Treat
 // new backdrops as animated until their shader inputs have been checked.
@@ -78,6 +83,51 @@ export function staticSkyKey(s: Settings, height: number, mask: number, flash: n
     s.nebula,
     s.eclipse,
   ].join('/')
+}
+
+interface SkySample {
+  s: Settings
+  time: number
+  height: number
+  mask: number
+  flash: number
+  fallback: number
+  azimuth: number
+  altitude: number
+  p: Pick<ScenePipelines, 'captureSky' | 'filterSky'>
+  variant: Variant
+  timer: RenderTimer | undefined
+}
+
+/** Project the panorama once, then filter each preceding level. The return
+ * value tells the timer whether this was the first pass of the frame. */
+export function encodeSky(
+  cmd: GPUCommandEncoder,
+  sky: SceneBindings['sky'],
+  frame: SkyFrame,
+  sample: SkySample,
+) {
+  const { s, height, mask, flash, fallback, p, timer, variant } = sample
+  const key = fallback ? '' : staticSkyKey(s, height, mask, flash)
+  if (key && key === sky.key) return false
+  for (const [level, { view, inputs }] of sky.levels.entries()) {
+    const pass = cmd.beginRenderPass({
+      label: level ? 'Filter sky' : 'Capture sky',
+      ...(level === 0 && timer?.start()),
+      colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+    })
+    pass.setBindGroup(0, inputs)
+    pass.setBindGroup(1, sky.panorama)
+    pass.setPipeline(level === 0 ? variant(p.captureSky) : p.filterSky)
+    pass.draw(3)
+    pass.end()
+  }
+  sky.key = key
+  frame.revision++
+  frame.azimuth = sample.azimuth
+  frame.elevation = sample.altitude
+  frame.rotation = s.skyYaw + s.skyDrift * sample.time
+  return true
 }
 
 /** Only a view that actually showed procedural stars needs to dissolve

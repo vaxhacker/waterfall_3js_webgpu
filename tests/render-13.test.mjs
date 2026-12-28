@@ -360,6 +360,36 @@ test('half reflections shrink only the live Ultra image and follow resizes, devi
   }
 })
 
+test('video groups follow the input and return texture, while the shutter reads its own history', () => {
+  const state = setup({ shutter: 0.3 })
+  const { device, renderer, output, rig, sim, s } = state
+  const memory = () => device.createTexture({ size: [32, 32], format: 'rgba16float' })
+  const one = memory()
+  const two = memory()
+  try {
+    renderer.render(output, rig, sim, s, 0)
+    const { processor, shutter, rt } = renderer.bindings
+    const texture = (group, binding) => group.entries.find(e => e.binding === binding).resource.texture
+    const pool = processor(true, one)
+    const opaque = processor(false, one)
+    assert.equal(texture(pool, 0), rt.color)
+    assert.equal(texture(opaque, 0), rt.opaque)
+    assert.equal(texture(opaque, 4), one)
+    assert.equal(texture(processor(false, two), 4), two)
+    assert.equal(texture(processor(false), 4), rt.glow)
+    assert.equal(processor(false, one), opaque)
+    assert.equal(processor(true, one), pool)
+    assert.ok(renderer.history)
+    assert.equal(texture(shutter, 3), renderer.history)
+    assert.equal(texture(shutter, 4), rt.glow)
+    assert.equal(texture(renderer.bindings.finish, 4), renderer.history)
+  } finally {
+    one.destroy()
+    two.destroy()
+    close(state)
+  }
+})
+
 test('sky and post reuse one group per view or level and leave four fragment texture slots free', () => {
   const state = setup({ maskBloom: 83, gradeFloor: 1, bloom: 55, shutter: 0.3, patternMix: 80,
     riverEnabled: true, dyeEnabled: true, dyePaper: 50 })
@@ -389,17 +419,18 @@ test('sky and post reuse one group per view or level and leave four fragment tex
     assert.equal(slots(p.captureSky), 4)
     assert.equal(slots(p.filterSky), 4)
     const ids = (group) => group.entries.map((e) => e.binding)
-    assert.deepEqual(ids(renderer.assets.bankPasses[0]), [0, 13, 14, 15, 16])
+    assert.deepEqual(ids(renderer.assets.bankPass()), [0, 13, 14, 15, 16])
     assert.deepEqual(ids(bindings.post), [0, 1, 2, 3, 4, 9, 10])
     assert.equal(slots(p.sky), 9)
-    assert.deepEqual(ids(bindings.panorama), [8])
-    assert.equal(bindings.panorama.entries[0].resource, bindings.galaxy)
+    assert.deepEqual(ids(bindings.sky.panorama), [8])
+    assert.equal(bindings.sky.panorama.entries[0].resource, bindings.inputs.galaxy)
     for (const sky of [p.sky, p.captureSky, p.filterSky])
       assert.equal(sky.layout.bindGroupLayouts[1], p.panorama)
-    for (const [level, group] of bindings.skyInputs.entries()) {
+    for (const [level, { view, inputs: group }] of bindings.sky.levels.entries()) {
       assert.deepEqual(ids(group), [0, 1, 2, 7, 9])
       const previous = group.entries.at(-1).resource
-      assert.equal(previous, level ? bindings.levels[level - 1] : bindings.galaxy)
+      assert.notEqual(previous, view)
+      assert.equal(previous, level ? bindings.sky.levels[level - 1].view : bindings.inputs.galaxy)
     }
     const first = bindings.forGrid(grid.current)
     assert.ok(first.globals.every(group => !ids(group).includes(8)))
@@ -412,6 +443,88 @@ test('sky and post reuse one group per view or level and leave four fragment tex
     renderer.render(output, rig, sim, s, 1)
     assert.equal(renderer.bindings, bindings)
     assert.notEqual(bindings.forGrid(grid.current), first)
+  } finally {
+    close(state)
+  }
+})
+
+test('each camera pass resumes the same coverage until a mask or the image size changes', () => {
+  const state = setup()
+  const { renderer, rig, sim, device, output, s } = state
+  const smaller = device.createTexture({ size: [128, 72], format: output.format })
+  function draw(settings, target = output) {
+    renderer.render(target, rig, sim, settings, 0)
+    return renderer.bindings.attachments
+  }
+  try {
+    const plain = draw(s)
+    assert.equal(plain.camera.length, 1)
+    assert.equal(draw(s), plain)
+    const masked = { ...s, maskBloom: 83, gradeFloor: 1, bloom: 55 }
+    const first = draw(masked)
+    const { dry, wet, matte } = renderer.masks
+    assert.ok(matte)
+    for (const pass of [first.camera, first.resumeCamera, first.pool]) {
+      assert.equal(pass.length, 4)
+      assert.deepEqual(pass.slice(1).map(a => a.view.texture), [dry, wet, matte])
+      assert.ok(pass.every(a => a.loadOp === (pass === first.camera ? 'clear' : 'load')))
+    }
+    assert.equal(first.mirror.length, 1)
+    assert.equal(first.mirrorDepth.depthStoreOp, 'store')
+    assert.equal(first.transientDepth.depthStoreOp, 'discard')
+    assert.equal(first.readDepth.depthReadOnly, true)
+    assert.equal(draw(masked), first)
+    const resized = draw(masked, smaller)
+    assert.notEqual(resized, first)
+    assert.ok([dry, wet, matte].every(image => image.disposed))
+    assert.equal(resized.pool[0].view.texture.width, smaller.width)
+    assert.equal(draw(s, smaller).pool.length, 1)
+  } finally {
+    smaller.destroy()
+    close(state)
+  }
+})
+
+test('overlays reopen the pool only when a draw needs a different depth mode', () => {
+  const state = setup({
+    realPlume: 0, shadows: false, foliage: false, leafFall: 0, diveEnabled: false,
+    spray: 0, jetSpray: 0,
+  })
+  const { device, renderer, rig, output, sim, s } = state
+  const encoder = device.createCommandEncoder
+  const layers = []
+  device.createCommandEncoder = () => {
+    const cmd = encoder()
+    const begin = cmd.beginRenderPass
+    cmd.beginRenderPass = (spec) => {
+      const pass = begin(spec)
+      const depth = spec.depthStencilAttachment
+      if (depth && spec.colorAttachments[0]?.view.texture === renderer.images.color) {
+        const layer = [depth.depthReadOnly ? 'sample' : 'write']
+        layers.push(layer)
+        const set = pass.setPipeline
+        pass.setPipeline = (pipeline) => {
+          layer.push(pipeline.fragment.entryPoint)
+          set(pipeline)
+        }
+      }
+      return pass
+    }
+    return cmd
+  }
+  function draw(patch) {
+    layers.length = 0
+    renderer.render(output, rig, sim, { ...s, ...patch }, 0)
+    return layers
+  }
+  try {
+    assert.deepEqual(draw({ orbCount: 1 }), [['write', 'sphereFS']])
+    assert.deepEqual(draw({ temperature: 140 }), [['write', 'bubbleFS', 'plumeFS']])
+    assert.deepEqual(draw({ orbCount: 1, temperature: 140 }), [['write', 'sphereFS', 'bubbleFS', 'plumeFS']])
+    assert.deepEqual(draw({ weather: 'Rain', rain: 20 }), [['sample', 'weatherFS']])
+    const spray = draw({ orbCount: 1, spray: 80, temperature: 140 })
+    assert.deepEqual(spray.map(([mode]) => mode), ['write', 'sample', 'write'])
+    assert.ok(spray[1].length > 1)
   } finally {
     close(state)
   }
@@ -449,6 +562,75 @@ test('preparing a masked scene queues the selected effects once and leaves no sy
     renderer.render(output, rig, sim, s, 0)
     assert.equal(async.length, count)
     assert.deepEqual(sync, [])
+  } finally {
+    close(state)
+  }
+})
+
+test('a live edit gives the GPU queue a turn between new pipeline requests', async () => {
+  const device = deviceForAudit()
+  const begun = []
+  const create = device.createRenderPipelineAsync
+  device.createRenderPipelineAsync = spec => {
+    begun.push(spec.fragment.entryPoint)
+    return create(spec)
+  }
+  const { library } = m.pipelinePlan(device, 'bgra8unorm')
+  let resume
+  const pause = new Promise(resolve => { resume = resolve })
+  let notify
+  const waiting = new Promise(resolve => { notify = resolve })
+  device.queue.onSubmittedWorkDone = () => {
+    notify()
+    return pause
+  }
+  const both = library.readyForEdit(() => {
+    library.warm('motes')
+    library.warm('bubble')
+  })
+  try {
+    await Promise.race([waiting, both])
+    assert.deepEqual(begun, ['moteFS'])
+  } finally {
+    resume()
+    await both
+  }
+  assert.deepEqual(begun, ['moteFS', 'bubbleFS'])
+})
+
+test('a synchronous pipeline error releases the pending hint and a later request can retry', async () => {
+  const state = setup()
+  const { device, renderer: { p } } = state
+  try {
+    let attempts = 0
+    const compile = device.createRenderPipeline
+    device.createRenderPipelineAsync = spec => {
+      if (++attempts === 1) throw Error('no descriptor accepted')
+      return Promise.resolve(compile(spec))
+    }
+    assert.equal(await p.gather(() => p.warm('motes')), true)
+    assert.equal(await p.gather(() => p.warm('motes')), false)
+    assert.equal(attempts, 2)
+    assert.equal(p.motes.fragment.entryPoint, 'moteFS')
+    await p.settled()
+    assert.equal(p.compiling, false)
+  } finally {
+    close(state)
+  }
+})
+
+test('a rejected hint cannot mark a successful immediate cut as broken', async () => {
+  const state = setup()
+  const { device, renderer: { p } } = state
+  try {
+    let fail
+    device.createRenderPipelineAsync = () => new Promise((_, reject) => { fail = reject })
+    const hint = p.gather(() => p.warm('motes'))
+    const cut = p.motes
+    fail(Error('late rejection'))
+    assert.equal(await hint, false)
+    assert.equal(p.motes, cut)
+    assert.equal(p.gather(() => p.warm('motes')), undefined)
   } finally {
     close(state)
   }
@@ -497,15 +679,15 @@ test('growing branches and wind remain in the live shadow pass when stone is cac
     }
     draw(0)
     draw(0.1)
-    const cached = renderer.fixedShadow
+    const cached = renderer.shadows.fixed
     const pieces = (shown) => ['wood', 'leaf', 'fill', 'bloom'].reduce((sum, key) =>
       sum + shown.reduce((n, on, i) => on ? n + spans[key][i + 1] - spans[key][i] : n, 0), 0)
     const seen = new Set()
     for (const [time, cover] of [[1.4, 1], [2.3, 0.35], [3.4, 1], [4.2, 0.5]]) {
       const count = draw(time, cover)
-      const shown = Array.from({ length: spans.wood.length - 1 }, (_, i) => renderer.branches.frame[2 * i] > 0)
+      const shown = Array.from({ length: spans.wood.length - 1 }, (_, i) => renderer.objects.branches.frame[2 * i] > 0)
       assert.equal(count, pieces(shown))
-      assert.equal(renderer.fixedShadow, cached)
+      assert.equal(renderer.shadows.fixed, cached)
       seen.add(count)
     }
     assert.ok(seen.size > 1 && Math.max(...seen) > 0)
@@ -613,6 +795,30 @@ test('starting shader creation ahead of terrain holds no textures or meshes and 
   assert.equal(device.log.live, 0)
 })
 
+test('listing named passes needs no shader and reading a warmed pass never recompiles it', async () => {
+  const device = deviceForAudit()
+  const built = []
+  const create = device.createRenderPipeline
+  device.createRenderPipeline = spec => {
+    built.push(spec)
+    return create(spec)
+  }
+  device.createRenderPipelineAsync = async spec => device.createRenderPipeline(spec)
+  const plan = m.pipelinePlan(device, 'bgra8unorm')
+  const { library } = plan
+  const keys = Object.keys(library)
+  assert.ok(keys.includes('displayHDR') && keys.includes('groveShadow'))
+  assert.equal(built.length, 0)
+  await library.ready(() => library.warm('displayHDR'))
+  assert.equal(built.length, 1)
+  assert.equal(library.displayHDR, library.displayHDR)
+  assert.equal(built.length, 1)
+  const grove = library.groveShadow
+  assert.equal(grove, library.groveShadow)
+  assert.equal(built.length, 2)
+  assert.equal(plan.now().groveShadow, grove)
+})
+
 test('parallel opening awaits every pass before exposing a reusable renderer and keeps optional effects cold', async () => {
   const device = deviceForAudit()
   const create = device.createRenderPipeline
@@ -660,6 +866,44 @@ test('parallel opening awaits every pass before exposing a reusable renderer and
     maps.destroy()
   }
   assert.equal(device.log.live, 0)
+})
+
+test('a transition moves the larger attachments once and keeps each scene’s own lights and waves', () => {
+  const state = setup({ quality: 'High', reflection: 1, shadows: true, bloom: 1 })
+  const { renderer, device, output, rig, sim, s } = state
+  const tiny = device.createTexture({ size: [256, 144], format: output.format })
+  const incoming = renderer.partner(s)
+  try {
+    renderer.render(output, rig, sim, s, 0)
+    incoming.render(tiny, rig, sim, s, 0)
+    const full = renderer.images
+    const small = incoming.images
+    const grid = incoming.grid
+    const shadow = incoming.shadow
+    renderer.takeTargets(incoming)
+    assert.equal(incoming.images, small, 'a smaller partner keeps its own set')
+    incoming.takeTargets(renderer)
+    assert.equal(incoming.images, full)
+    assert.equal(renderer.images, undefined)
+    assert.equal(renderer.width, 0)
+    assert.equal(incoming.width, output.width)
+    assert.ok(Object.values(small).every(image => image.disposed))
+    assert.equal(incoming.bindings, undefined)
+    assert.equal(renderer.bindings, undefined)
+    renderer.destroy()
+    incoming.render(output, rig, sim, s, 0)
+    assert.equal(incoming.grid, grid)
+    assert.equal(incoming.shadow, shadow)
+    assert.equal(incoming.images.color, full.color)
+    assert.ok(Object.values(full).every(image => !image.disposed))
+    incoming.releaseTargets()
+    assert.ok(Object.values(full).every(image => image.disposed))
+    incoming.releaseTargets()
+  } finally {
+    tiny.destroy()
+    incoming.destroy()
+    close(state)
+  }
 })
 
 test('a desktop opening draws its first frame without building a pipeline in it', async () => {
@@ -753,8 +997,8 @@ test('a plain visit can switch materials, lights and sky and return without comp
   }
   device.createCommandEncoder = () => {
     const cmd = encoder(), begin = cmd.beginRenderPass
-    cmd.beginRenderPass = () => {
-      const pass = begin(), set = pass.setPipeline
+    cmd.beginRenderPass = (spec) => {
+      const pass = begin(spec), set = pass.setPipeline
       pass.setPipeline = (pipeline) => {
         if (pipeline.fragment) used.set(pipeline.fragment.entryPoint, pipeline)
         set(pipeline)
@@ -895,7 +1139,7 @@ test('a shadow cap skips both caster pipelines until the first enabled view', ()
     const draw = (shadows) => renderer.render(output, rig, sim, { ...s, shadows }, 0)
     draw(false)
     assert.equal(renderer.bindings.scan, undefined)
-    assert.equal(renderer.sunGroup, undefined)
+    assert.equal(renderer.shadows.sunGroup, undefined)
     assert.deepEqual(casters, [])
     draw(true)
     draw(false)

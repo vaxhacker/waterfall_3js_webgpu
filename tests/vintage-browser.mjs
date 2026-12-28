@@ -11,6 +11,9 @@ const bundle = await build({
     resolveDir: process.cwd(),
     contents: [
       'audio-nodes',
+      'multitap',
+      'multitap-design',
+      'return-design',
       'audio-design',
       'analog',
       'analog-design',
@@ -42,6 +45,67 @@ try {
   })
   await page.goto(pathToFileURL('.cache/Vintage.html').href)
   await page.addScriptTag({ content: bundle.outputFiles[0].text })
+  // Keep sending audio after the pads go dark. With a short impulse a
+  // disconnected mute control can pass simply because the echoes died.
+  const taps = await page.evaluate(async () => {
+    const { returnEcho, multitap, tapKey, tapNumbers, createMultitap } = window.eq
+    const rate = 48000
+    const ctx = new OfflineAudioContext(2, 2 * rate, rate)
+    const src = ctx.createBufferSource()
+    src.buffer = ctx.createBuffer(2, ctx.length, rate)
+    for (const ear of [0, 1]) {
+      const x = src.buffer.getChannelData(ear)
+      for (let i = 0; i < x.length; i++) x[i] = 0.3 * Math.sin(2 * Math.PI * (317 + 42 * ear) * i / rate)
+    }
+    const frame = { ...returnEcho.defaults, ...multitap.defaults, audioReturnEchoMode: 1,
+      audioTempo: 200, audioReturnEchoGrid: 0, audioReturnEchoRegen: 85 }
+    for (const n of tapNumbers) frame[tapKey(n, 'Level')] = 100
+    const bank = createMultitap(src, ctx.destination, frame)
+    await bank.ready
+    try {
+      let port
+      bank.ping(node => { port = node.port; return false })
+      if (!port) throw Error('Return A did not open')
+      src.start()
+      const edit = ctx.suspend(.33), mute = ctx.suspend(.75)
+      const rendering = ctx.startRendering()
+      async function change(next) {
+        bank.update(next)
+        // Offline rendering can finish before a posted control arrives.
+        // A meter read goes through the same port, in order. Wait for its
+        // reply with the audio clock stopped before we count samples.
+        await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(Error('Return A did not answer')), 5000)
+          port.addEventListener('message', () => {
+            clearTimeout(timeout)
+            resolve()
+          }, { once: true })
+          port.postMessage('read')
+        })
+        await ctx.resume()
+      }
+      await edit
+      const changed = { ...frame, audioTempo: 92, audioReturnEchoGrid: 1 }
+      await change(changed)
+      await mute
+      const off = { ...changed, audioReturnEchoRegen: 0 }
+      for (const n of tapNumbers) off[tapKey(n, 'Level')] = 0
+      await change(off)
+      const result = await rendering
+      return [0, 1].map(ear => {
+        const x = result.getChannelData(ear)
+        const peak = a => a.reduce((p, y) => Math.max(p, Math.abs(y)), 0)
+        return [peak(x.subarray(0, rate * .3)), peak(x.subarray(rate * .6, rate * .74)),
+          peak(x.subarray(rate * 1.5)), peak(x)]
+      })
+    } finally {
+      bank.close()
+    }
+  })
+  for (const [before, after, muted, peak] of taps) {
+    assert.ok(before > .001 && after > .001, 'both ears must play through a grid edit')
+    assert.ok(muted < 1e-7 && peak <= 1, 'the wet return must fall silent with all sixteen pads down')
+  }
   const report = await page.evaluate(async () => {
     const { audioNodes, analogStage, vintagePlan, vintageUnits, makeVintage, starting, createInsert } = window.eq
     let worst = 0,
@@ -332,6 +396,34 @@ try {
       }
     }
   }
+  // At this Q the peak can sit entirely between two points of the
+  // logarithmic plot. Check both the line itself and the pointer reading
+  // at the grip. A screen pixel is wider than this peak on the phone.
+  await select.selectOption('master')
+  const panel = page.locator('vintage-panel')
+  for (const width of [1120, 360]) for (const c of [24, -24]) {
+    await page.setViewportSize({ width, height: width > 400 ? 878 : 740 })
+    const reading = await panel.evaluate(async (el, c) => {
+      const model = window.eq.vintageUnits.find(u => u.id === 'master')
+      const values = { ...window.eq.starting(model), color: 0, cHz: 14900, cQ: 20, c }
+      el.rack = { [el.track]: { id: 'master', on: true, values } }
+      await el.updateComplete
+      const root = el.shadowRoot
+      const grip = root.querySelector('[data-band=cHz]')
+      const graph = grip.ownerSVGElement
+      const { e: x, f: y } = grip.parentNode.transform.baseVal.getItem(0).matrix
+      const box = graph.getBoundingClientRect()
+      graph.dispatchEvent(new PointerEvent('pointermove', { clientX: box.left + box.width * x / 780 }))
+      const path = graph.querySelector('polyline').points
+      let distance = Infinity
+      for (const point of path) distance = Math.min(distance, Math.hypot(point.x - x, point.y - y))
+      return { distance, label: root.querySelector('output').textContent }
+    }, c)
+    assert.ok(reading.distance < .01, JSON.stringify(reading))
+    assert.ok(reading.label.includes('14900 Hz') && reading.label.includes(c.toFixed(2) + ' dB'), reading.label)
+    await page.locator('dialog').evaluate(el => { el.scrollTop = 0 })
+    await page.screenshot({ path: `.cache/bell-${c}-${width}.png` })
+  }
   await touchEQ(page)
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 890, height: 945 })
@@ -497,6 +589,27 @@ try {
     ['classic', true, 43, 9, 4, 'mid', null],
   )
   await page.screenshot({ path: '.cache/mixer-vintage.png', fullPage: true })
+  // The return stays open when both banks show the same rack. Give A
+  // a recognisable level and let B start empty. Neither the stored swap
+  // nor the level behind a mute should get through the bank change.
+  await pick('TapeA')
+  const visit = level => mixer.evaluate(async (el, level) => {
+    el.scene = {}
+    el.settings = el.base = { ...el.base, audioReturnEchoMode: 1, audioReturnEchoBypass: 0, audioReturnEchoTap1Level: level }
+    await el.updateComplete
+  }, level)
+  await visit(95)
+  const pads = mixer.locator('echo-device tap-play')
+  const pad = name => pads.getByRole('button', { name, exact: true })
+  await pad('Keep').click()
+  assert.ok(await pad('Swap').isEnabled())
+  await pad('Echo 1').click()
+  assert.equal(await mixer.evaluate(el => el.base.audioReturnEchoTap1Level), 0)
+  await visit(0)
+  assert.ok(await pad('Swap').isDisabled())
+  await pad('Echo 1').click()
+  assert.equal(await mixer.evaluate(el => el.base.audioReturnEchoTap1Level), 61)
+
   // Keep the many offline rack contexts out of the live drag measurement.
   await page.goto(pathToFileURL('.cache/Vintage.html').href)
   await page.addScriptTag({ content: bundle.outputFiles[0].text })

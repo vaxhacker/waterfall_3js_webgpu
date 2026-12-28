@@ -124,6 +124,66 @@ test('nothing is built when off, and a drag grows one tree a frame behind the ol
   assert.equal(draw.active, false)
 })
 
+test('one tree mesh supplies shadows, probes, covered views and coats until its renderer closes', () => {
+  const { s, terrain, palms } = grow('Hidden Sanctuary')
+  const device = deviceForAudit()
+  const pass = device.createCommandEncoder().beginRenderPass({ colorAttachments: [] })
+  const roots = new TreeRootDraw((data, usage) => device.createBuffer({ size: data.byteLength, usage }))
+  const pipeline = entryPoint => device.createRenderPipeline({ vertex: { entryPoint } })
+  const p = {
+    prop: item => pipeline(item.vertex),
+    treeShadow: pipeline('treeSun'),
+    coat: (plant, support) => pipeline(plant + support),
+  }
+  const plain = item => item
+  const covered = item => pipeline(`${item.vertex.entryPoint} covered`)
+  const bound = []
+  const create = device.createBindGroup
+  device.createBindGroup = spec => {
+    bound.push(spec.entries[0].resource.buffer)
+    return create(spec)
+  }
+  const uniform = () => device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM })
+  const uniforms = [uniform(), uniform()]
+  const context = { device, p, uniforms }
+  roots.drawShadow(pass, context)
+  roots.draw(pass, p, plain)
+  roots.drawCoat(pass, p, 'moss', covered)
+  assert.deepEqual([bound.length, device.log.draws.length], [0, 0])
+
+  roots.update(s, terrain, 'here', palms, 1)
+  const { vertices, indices, count } = roots.mesh
+  assert.equal(vertices.usage, GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX)
+  assert.equal(indices.usage, GPUBufferUsage.STORAGE | GPUBufferUsage.INDEX)
+  roots.drawShadow(pass, context)
+  roots.draw(pass, p, plain)
+  roots.draw(pass, p, covered)
+  roots.draw(pass, p, covered)
+  roots.drawCoat(pass, p, 'moss', covered)
+  roots.drawCoat(pass, p, 'lichen', plain)
+  roots.drawShadow(pass, context)
+  assert.deepEqual(device.log.draws.map(([entry]) => entry),
+    ['treeSun', 'treeVS', 'treeVS covered', 'treeVS covered', 'mossRoot covered', 'lichenRoot', 'treeSun'])
+  assert.ok(device.log.draws.every(([, , n]) => n === count))
+  assert.equal(bound.length, 1)
+  assert.equal(bound[0], uniforms[0])
+  assert.deepEqual([device.log.live, device.log.peak], [4, 4])
+  roots.destroy()
+  uniforms[0].destroy()
+  assert.equal(device.log.live, 1)
+
+  // The previous shadow binding points at a destroyed camera buffer.
+  uniforms[0] = uniform()
+  roots.update(s, terrain, 'again', palms, 1)
+  roots.drawShadow(pass, context)
+  assert.equal(bound.length, 2)
+  assert.equal(bound[1], uniforms[0])
+  roots.destroy()
+  pass.end()
+  for (const buffer of uniforms) buffer.destroy()
+  assert.equal(device.log.live, 0)
+})
+
 test('a routed scene grows the same trees', () => {
   const { s, terrain, palms } = grow('Hidden Sanctuary')
   const built = (settings) => {
@@ -263,8 +323,8 @@ test('a scene opens with the trees it had when rocks were placed or its slope wa
     const start = { mangroves: 6, foliage: false, ...before }
     const trees = (scene, s) => {
       do scene.renderer.render(scene.output, scene.rig, scene.sim, s, 0)
-      while (scene.renderer.growing && scene.renderer.treeRoots.growing)
-      const { vertices, indices } = scene.renderer.treeRoots.mesh
+      while (scene.renderer.growing && scene.renderer.objects.treeRoots.growing)
+      const { vertices, indices } = scene.renderer.objects.treeRoots.mesh
       return [vertices.size, indices.size]
     }
     const live = setup(start), opened = setup({ ...start, ...after })

@@ -102,7 +102,9 @@ export class TourScrub {
   }
 
   constructor(
-    private readonly budget: DeviceBudget, display: Settings, reducedMotion: boolean,
+    private readonly budget: DeviceBudget,
+    display: Settings,
+    reducedMotion: boolean,
     readonly screen?: HTMLCanvasElement,
     worker?: TerrainSource,
   ) {
@@ -124,7 +126,8 @@ export class TourScrub {
       return false
     }
     const { frame, base } = sample
-    if (pathPending(sample.cue.scene) || (frame && sample.next && pathPending(sample.next.scene))) return false
+    if (pathPending(sample.cue.scene) || (frame && sample.next && pathPending(sample.next.scene)))
+      return false
     if (landscapes.shaders(frame?.settings ?? base)) return false
     // Pick up a cached B while A builds. Once A finishes, it replaces
     // B in the worker’s only slot.
@@ -163,7 +166,7 @@ export class TourScrub {
     stage.draw(output, live, 0, 0, 0, 1, display)
     // A large editor can cover most of the shot. Reuse its final pixels in
     // the inspector without another scene render, CPU readback or frame loop.
-    const program = sample.blackout || liveBlackout ? output : display?.image ?? output
+    const program = sample.blackout || liveBlackout ? output : (display?.image ?? output)
     if (this.screen && this.monitor?.paint(device, program, true)) this.screen.hidden = false
     return frame
   }

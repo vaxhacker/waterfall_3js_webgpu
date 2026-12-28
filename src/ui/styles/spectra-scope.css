@@ -341,3 +341,9 @@ dd b {
   .ramp, .plot-key { forced-color-adjust: none; }
   option:checked { outline: 1px solid Highlight; }
 }
+
+article[hidden] { display: none; }
+.suite { order: 1; margin-inline-start: auto; background: #082320ed; border-color: var(--brass); }
+@container (width < 460px) {
+  .suite { position: absolute; top: 7px; right: 9px; font-size: 12px; height: 29px; }
+}

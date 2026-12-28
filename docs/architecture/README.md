@@ -29,7 +29,7 @@ A [`Stage`](../../src/gpu/stage.ts) keeps a [Three.js camera](../../src/sim/came
 | `Lab` | WebGPU device, materials, `Stage`, `FallsAudio`, `Sidechain`, previews | the page closes, or the device is lost |
 | `Stage` | one camera, simulation and renderer, and an incoming set during a blend | the blend swaps them |
 | [`Renderer`](../../src/gpu/renderer.ts) | its buffers, shadow map, wave grid and display-size images | its stage ends |
-| `RenderAssets`, in the same file | what all renderers of a device share: pipelines, scans, meshes | the last renderer lets go |
+| [`RenderAssets`](../../src/gpu/render-assets.ts) | pipelines, fallback textures, scans and meshes shared by related views | the last renderer lets go |
 | [`landscapes`](../../src/gpu/cache.ts) | finished ground meshes and one [worker](../../src/gpu/landscape-worker.ts). There is one for the whole page | the page closes |
 
 A lost device is final. The picture stops, a message appears, and a reload brings it back.
@@ -46,7 +46,7 @@ Press **4** and drag across the pool. [`Lab.up`](../../src/lab.ts) launches a st
 
 4. At lower [render scales](../../src/sim/device-budget.ts), a single [spatial display pass](../../src/gpu/reconstruction.ts) follows the final blend. The [shader](../../src/gpu/reconstruction.wgsl) gathers twelve samples per output pixel. Native frames skip the pass.
 
-`Globals` in [common.wgsl](../../src/gpu/common.wgsl) is the one block of numbers that nearly every shader reads: more than 500 fields. `Renderer.render` packs them in the same order, and only the total length is checked. See [adding a shader number](EXTENDING.md#a-number-for-a-shader). [Render tests](../../tests/rendering.test.mjs) show how to inspect uploads and draw calls.
+The `Globals` declaration in [common.wgsl](../../src/gpu/common.wgsl) determines the [offsets and size](../../src/gpu/frame/globals.ts) used by cameras, monitors and local reflections. The [frame writer](../../src/gpu/frame/writer.ts) checks the start of each named row or block, then the end of the frame. See [adding a shader number](EXTENDING.md#a-number-for-a-shader) and the [upload tests](../../tests/frame-room.test.mjs).
 
 Follow a pixel through the [WebGPU code](WEBGPU.md) for shader families, pipeline variants and compiler checks.
 
@@ -63,7 +63,11 @@ A frame counts at most 0.1 s, so after a stall the first two fall behind the sou
 
 ## Changing scenes
 
-The ground takes long enough to build that it must be ready before it is drawn.
+Presets are data. The catalog resolves authored layers and supplies the category for a default theme. Only a gallery card uses its optional `previewAt` time. When an edited scene opens, its settings and clocks own the picture. The engine can use a title or index to identify a selection in a diagnostic. It must never use that identity to choose physics, rendering, sound, controller behavior, shader variants or cache policy.
+
+With the same resolved settings, state, input and device, a renamed copy and a custom scene must behave like the original. Different cache contents and preparation opportunities can still change the wait. [The neutrality tests](../../tests/preset-neutrality.test.mjs) compare catalog copies and check the commands and uniforms sent to the renderer.
+
+The ground takes long enough to build that it must be ready before it is drawn. See [Bank placement](banks/README.md) for how stone, buildings and planting share space while the landscape is built.
 
 - [`fieldKey`](../../src/gpu/field.ts) names a landscape. Equal keys mean equal meshes, and the cache, the worker and the previews all go by it.
 - `landscapes.request` builds one ahead in the worker, for cuts, edits, tours and previews alike. If the worker fails, the page builds the mesh itself and that change stutters.
@@ -178,3 +182,23 @@ Worklet code runs on the audio thread in a separate scope. Include every helper 
 [`Sidechain`](../../src/sim/sidechain.ts) listens to one source at a time. Mic, Tab and File feed analysis only. Water uses physics contacts and an optional [waterfall pickup](../../src/sim/environmental-water.ts), so it works with sound off. Both paths scale the follower level by depth. [Modulation](../../src/sim/modulation.ts) reads `chain.value` on routes with bit `16` set. A route can also follow a frequency lane, a sensor in the scene or a score lane.
 
 To trace a silent response, start with [the detector tests](../../tests/sidechain.test.mjs). They cover input isolation, simulated contacts and signed routing.
+
+### Meter suite
+
+Open **SPECTRASCOPE** from Apps and choose **Meter suite**. Choose Master to see the final speaker feed through A/B fades, a return for wet audio or a source for the leading deck’s dry strip. Start sound separately. A silent strip stays silent. A changed source or replacement tap starts a new measurement.
+
+Choose a workspace or toggle individual panels in the order you want them. **Focus** isolates one panel. The arrow opens it in a separate browser window and **Dock** brings it back. **Freeze** holds the display while the meters keep counting. **Process** pauses just the loudness pass. Use Reset for a new pass, Reset LU for loudness alone or Reset levels for the RMS history. Setup → Presets can save, star, import or export layouts and colors locally. “Measure after closing” keeps an existing session alive until sound turns off. This option is cleared on import.
+
+- **Levels and Minimal** show the outer peak indicators and the wider average bars. The inner bars show crest factor or the span of recent averages. Choose Loudness for M, S, I and TP. Change integration, fall speed, hold time, reference and color thresholds under Setup → Levels. The K workspaces set reference, RMS convention and weighting. These are meter references only.
+- **History** places a waveform envelope over the corresponding traces. The left histogram covers the visible averages. **Loudness** uses the gated short-term distribution of the whole pass. Drag the left scale for range, Shift-drag the graph for offset, drag the bottom axis for duration, or drag a colored value to adjust its limit. Inspect with the pointer or arrow keys. Double-click to restore the scale. Setup has numeric controls for the same adjustments.
+- **RMS values** reports per-channel levels and combined energy. A full-scale sine measures −3.01 dBFS RMS or 0 dB with AES17 selected. Mid and Side use half the sum and half the difference. The attenuated Mid modes multiply Mid by 1/√2 or ½. Mono measures a single channel from the half sum. The VU option is a sine-calibrated rectifier with a two-pole response. The two PPM options simulate fast and slow programme-meter ballistics.
+- **Goniometer** places mono on the vertical axis and opposite polarity on the horizontal axis. Lissajous plots left against right. Log preserves angle. Infinity holds a dim trace, with an optional fade. Clear restarts the trace.
+- **LU values** compares live and maximum loudness with the chosen target. The gate indicator refers to the current 400 ms block. Relative LU subtracts the target. Peak values stay in dBTP. On the Loudness chart the upper strip marks overshoots, the second strip marks speech. D shows the peak used for PSR above the short-term trace. Manual speech marks include blocks with at least half their duration marked. The optional estimate looks for periodic energy in the vocal pitch range and can mistake instruments for speech. It is independent of Dolby Dialogue Intelligence.
+
+[The audio observer](../../src/sim/meter-tap.ts) has no outputs and uses the same module loader as the inserts. Only **Listen · Master** temporarily routes the speaker connection through the selected A, C or K filter with 6 dB of attenuation. It ends on losing focus or leaving setup. Recording, broadcast and analysis keep the original signal.
+
+[The processor](../../src/audio/meter-kernel.ts) follows the actual context rate and sends 50 ms blocks with peak-preserving stereo points. [Session statistics](../../src/audio/meter-session.ts) use K-weighted 400 ms blocks at 100 ms intervals for integrated loudness, a −70 LUFS absolute floor and a default −10 LU relative gate. Short-term loudness uses 3 seconds. Range uses the 10th and 95th percentiles with its own −20 LU gate. Energy sums use doubles, with 0.01 LU bins at gate and percentile boundaries. The last 120 seconds of display data are retained separately. Fourfold interpolation uses a windowed sinc. Delivery profiles are editable monitoring references. The implementation has no formal conformance certification.
+
+Run `node tests/meter-suite-device.mjs` for the muted Chrome check. It exercises the real worklet, keyboard controls, narrow layouts and a detached meter.
+
+Design references include the [PSP Metra manual](https://www.pspaudioware.net/UserArea/media/manuals/PSP%20Metra%20Operation%20Manual.pdf), [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770/en) and [EBU Tech 3342](https://tech.ebu.ch/docs/tech/tech3342.pdf). Run `node --test tests/meter-suite.test.mjs` for deterministic signals and `node tests/meter-suite-device.mjs` for the muted Chrome component check.

@@ -1,8 +1,9 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
 import type { Settings } from '../sim/settings'
+import { frameRoom, globalOffset as offset } from './frame/globals'
 import { InstrumentDisplay } from './instrument-display'
+import fragment from './monitors/tank.wgsl'
 import { seaCorners } from './props'
-import { frameRoom } from './vertex-layouts'
 import {
   daylight,
   fastest,
@@ -11,7 +12,6 @@ import {
   type WindowLight,
   WindowStage,
 } from './window-stage'
-import fragment from './monitors/tank.wgsl'
 
 /** What a window asks for with every picture of its tank. */
 export interface TankShot {
@@ -31,9 +31,6 @@ export interface TankFrame extends WindowFrame {
 // Every fragment of an animal leaves its number in alpha, 44 or more. All
 // around them is the water of the tank, lit from above.
 const shader = samplePrint + fragment
-/** Where common.wgsl keeps the numbers that the tank sets for itself.
- * tests/fathomz.test.mjs compares them with the shader. */
-export const tankNumbers = { flash: 280, game: 300, school: 952 } as const
 /** What swims in the tank while the pool of the scene is empty. */
 export const tankGuests = { fish: 16, rays: 1, jellies: 5 } as const
 /** How far an animal of the largest seed reaches from its middle, to the sides
@@ -90,9 +87,9 @@ export class TankMonitor {
         { fish, rays, jellies } = animals
       const { numbers } = this
       numbers.set(frame.globals)
-      numbers.set([fish, rays, jellies], tankNumbers.school)
+      numbers.set([fish, rays, jellies], offset.school)
       // The haze over the ground and the lightning of the scene stay outside.
-      numbers[tankNumbers.flash] = numbers[tankNumbers.game + 3] = 0
+      numbers[offset.flash] = numbers[offset.game + 3] = 0
       this.aim(frame.s, animals, across / down)
       const own = { ...frame, globals: numbers }
       if (!this.stage.light(own, this.camera, width, height, light) && !force) return

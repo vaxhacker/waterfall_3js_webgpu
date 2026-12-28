@@ -453,7 +453,10 @@ export class SoundMixer extends AudioPanel {
   private editor(device:Exclude<Editor,RackEffect>){
     const track=this.track,s=this.settings,enabled=this.audioState==='running',running=enabled&&!this.paused
     switch(device){
-      case 'Echo':return html`<echo-device .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
+      // The Return A editor stays mounted when A and B have the same
+      // rack. A kept pattern, a muted pad's old level and unfinished
+      // grid gestures belong to one visit, even on identical settings.
+      case 'Echo':return html`<echo-device .editVisit=${this.scene} .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
         @echo-stroke=${(event:CustomEvent<MixerUndo>)=>{this.restore=event.detail}}></echo-device>`
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
       case 'ReturnReverb':return html`<reverb-device .editVisit=${this.scene} .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`

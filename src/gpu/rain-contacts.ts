@@ -5,15 +5,20 @@ import { shareOf } from '../sim/liquid-mix'
 // A little over half a second of the Cloudburst preset. Keep the newest
 // strikes at extreme rates without taking any of the eight object wakes.
 const capacity = 128
-const lifetime = .56
+const lifetime = 0.56
 
 function hasDrops(mode: Impact['weather']) {
   return mode === 'Rain' || mode === 'Sideways rain' || mode === 'Drizzle' || mode === 'Hail'
 }
 
 export function rainOnWater(s: Settings) {
-  return hasDrops(s.weather) && s.rain > 0 && s.freeze < 94 &&
-    ((s.ripple > 0 && s.rippleSize > 0) || s.spray > 0) && shareOf(s, 'Water') > 0
+  return (
+    hasDrops(s.weather) &&
+    s.rain > 0 &&
+    s.freeze < 94 &&
+    ((s.ripple > 0 && s.rippleSize > 0) || s.spray > 0) &&
+    shareOf(s, 'Water') > 0
+  )
 }
 
 /** Fine rings belong to the capillary grid. Keep the actual solver
@@ -54,7 +59,7 @@ export class RainContacts {
       data[at + 1] = hit.z
       data[at + 2] = age / lifetime
       // Negative radius distinguishes hard hail from a liquid drop.
-      data[at + 3] = hit.radius * (hit.weather === 'Hail' ? -1 : hit.weather === 'Drizzle' ? .66 : 1)
+      data[at + 3] = hit.radius * (hit.weather === 'Hail' ? -1 : hit.weather === 'Drizzle' ? 0.66 : 1)
     }
     if (count && this.rows) {
       this.buffer ??= device.createBuffer({

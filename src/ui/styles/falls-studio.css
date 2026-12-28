@@ -52,6 +52,11 @@ header {
   gap: 9px;
   padding: 0 6px;
 }
+.power {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
 h2 {
   gap: 11px;
   color: #fff1db;
@@ -309,7 +314,7 @@ strong { color: var(--silver-ink); font-weight: 600; }
     grid-template-columns: minmax(0, 1fr);
   }
   .mix { grid-template-rows: clamp(184px, 44cqw, 280px) auto auto; }
-  header { grid-template-columns: 1fr 1.9fr 1fr; }
+  header { grid-template-columns: 1fr minmax(0, 1.9fr) minmax(155px, 1fr); }
   .tide {
     grid-template-columns: 1fr minmax(216px, 45%);
     gap: 9px 14px;

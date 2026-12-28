@@ -40,13 +40,11 @@ Every instrument in [apps.ts](../../src/ui/apps.ts) has a [`defineApp`](../../sr
 
 ### 3. One table for the shader numbers
 
-A list of named blocks in TypeScript, from which the `Globals` text, the positions and the packed array all follow. A block can move at a time, and the bytes stay the same, which the present tests can prove.
-
-**Saves:** swapped fields, fixed positions, and a conflict for any two branches that each add a number. It also lets a shader package bring its own block.
+[`Globals`](../../src/gpu/common.wgsl) now supplies the offsets and size for every view. The [writer](../../src/gpu/frame/writer.ts) checks each named block as it packs the frame. The next step for a new feature is to group its rows with the scene data that produces them. See [adding a shader number](EXTENDING.md#a-number-for-a-shader).
 
 ### 4. One description per scene object, instrument and effect
 
-- **Scene object:** extend `SceneProp` with shadow, key, create and destroy, so the renderer loops over a list. Move tree roots first, then poppies, then placed rocks.
+- [SceneObjects](../../src/gpu/scene-objects.ts) owns tree roots, poppies and other growing meshes. Look for shared placement and shadow rules there before adding another kind.
 - **Instrument:** 13 of 29 strips use the [voice rack](../../src/sim/voice-rack.ts). The other sources have specialized paths in [sound-studio.ts](../../src/sim/sound-studio.ts).
 - **Effect:** the rack builder now checks every effect at compile time. Keep the effect menu, routing and defaults in sync.
 - **Simulation state:** give each part the same four methods, `clear`, `copy`, `snapshot` and `read`, and one list to loop over.
@@ -90,7 +88,7 @@ Both tables count every line a part brings along, Three.js and Lit not included.
 
 ### Needs real work first
 
-- **The renderer.** It reads 466 settings and 25 members of the simulation directly, and its shaders share one block of numbers. The table in step 3 comes first. Then pass in the landscape cache, the scans and the worker.
+- **The renderer.** It reads 466 settings and 25 members of the simulation directly, and its shaders share one block of numbers. The generated layout in step 3 lets us change how each block receives those inputs independently. Then pass in the landscape cache, the scans and the worker.
 - **The interface controls.** The slider, menu and value fields look up their own range and label by the setting's name. Split each into a plain control and a thin wrapper that fills those in.
 - **Scene files.** The reader knows every setting and preset. The newer groups now bring their own readers, see step 1. The older ones do not yet.
 - **The audio input analyser.** It is one class with the water sensors. Split those first.

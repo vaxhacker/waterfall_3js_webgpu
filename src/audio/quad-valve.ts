@@ -45,26 +45,26 @@ export function quadValve(host: number, h: Float64Array, circuit: typeof triode)
     tail--
     output[4 * (j & 127)] = stage.tick(input[(j - half) & 127]!)
     let a = 0, b = 0, c = 0
+    // The decimator uses only older frames. Read the phase coefficients
+    // once for both directions, keeping both sums in their original order.
+    let sum = output[4 * ((j - half) & 127)]!
     for (let k = 0; k < n; k++) {
-      const v = input[(j - k) & 127]!
-      a += h[k]! * v
-      b += h[n + k]! * v
-      c += h[2 * n + k]! * v
+      const v = input[(j - k) & 127]!, at = 4 * ((j - 1 - k) & 127)
+      const p = h[k]!, q = h[n + k]!, r = h[2 * n + k]!
+      a += p * v
+      b += q * v
+      c += r * v
+      sum += p * output[at + 3]! + q * output[at + 2]! + r * output[at + 1]!
     }
     const base = (j & 127) * 4
     output[base + 1] = stage.tick(a)
     output[base + 2] = stage.tick(b)
     output[base + 3] = stage.tick(c)
-    let sum = output[4 * ((j - half) & 127)]!
-    for (let k = 0; k < n; k++) {
-      const at = 4 * ((j - 1 - k) & 127)
-      sum += h[k]! * output[at + 3]! + h[n + k]! * output[at + 2]! + h[2 * n + k]! * output[at + 1]!
-    }
     if (refill) {
       const dry = input[(j - n) & 127]!
       return dry + Math.max(0, 1 - --refill / n) * (.25 * sum - dry)
     }
     return .25 * sum
   }
-  return { tick, set: stage.set, meter: stage.meter }
+  return { tick, set: stage.set, meter: stage.meter, probe: stage.probe, get active() { return stage.active } }
 }

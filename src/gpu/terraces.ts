@@ -32,7 +32,14 @@ const footing = 0,
   dark = 6 + 20 / 256,
   lime = 6 + 24 / 256
 
-function site(tri: Triangle, s: Pick<Settings, 'depth' | 'terraceRelief'>, cx: number, cz: number, scale: number, yaw = 0) {
+function site(
+  tri: Triangle,
+  s: Pick<Settings, 'depth' | 'terraceRelief'>,
+  cx: number,
+  cz: number,
+  scale: number,
+  yaw = 0,
+) {
   const c = Math.cos(yaw),
     d = Math.sin(yaw)
   const world = ([x, y, z]: Point): Point => [
@@ -255,7 +262,16 @@ function site(tri: Triangle, s: Pick<Settings, 'depth' | 'terraceRelief'>, cx: n
   }
   // A stepped fret. Alternating returns give the band a continuous
   // rhythm with a clean shadow below the outermost stones.
-  function frieze(x: number, z: number, w: number, y: number, h: number, count: number, tint: number, brow = false) {
+  function frieze(
+    x: number,
+    z: number,
+    w: number,
+    y: number,
+    h: number,
+    count: number,
+    tint: number,
+    brow = false,
+  ) {
     const u = w / count
     for (let i = -count + 1; i < count; i += 2) {
       const center = x + i * u
@@ -1095,7 +1111,7 @@ function figure({ turn, world, draw, plaque }: Site, tri: Triangle, preview: boo
         ],
         1,
         preview ? 8 : 12,
-        (u) => -sign * 1.69 * (u - 0.016) ** 2,
+        u => -sign * 1.69 * (u - 0.016) ** 2,
       )
     }
     carve(
@@ -1361,8 +1377,7 @@ export function terraceArchitecture(s: Settings, tri: Triangle, preview: boolean
       const x = -0.72 + sign * 4.75 * s.terraceSpread
       const gallery = site(tri, s, x, 5.03, s.courtWalls, (-sign * tau) / 4)
       court(gallery, preview, sign, s.courtRing)
-      if (sign === 1)
-        insetRelief(tri, 'brow', (u, v, d) => gallery.world([-4.51 + u, 7.194 + v, 0.086 + d]))
+      if (sign === 1) insetRelief(tri, 'brow', (u, v, d) => gallery.world([-4.51 + u, 7.194 + v, 0.086 + d]))
     }
   if (s.chacMool)
     sculpture(site(tri, s, -0.72, 3.31, s.chacMool, (s.chacYaw * tau) / 360), tri, preview, s.chacWater)

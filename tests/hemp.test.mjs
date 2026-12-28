@@ -339,12 +339,20 @@ test('the optional scan loads once, shares its mips and casts a cutout shadow on
     assert.deepEqual(mips.at(-1).slice(1), [1, 1, 2])
     assert.deepEqual(draw({}), [1, true])
     assert.deepEqual(draw({ hempTint: 75, hempResin: 0 }), [1, false])
+    // A replacement view changes the cutout binding even at the same detail level.
+    const previous = renderer.shadows.fanSun.group
+    stream.hempView = scan.createView()
+    assert.deepEqual(draw({}), [1, true])
+    const current = renderer.shadows.fanSun.group
+    assert.notEqual(current, previous)
+    assert.equal(current.entries.find(entry => entry.binding === 7).resource, stream.hempView)
+    assert.deepEqual(draw({}), [1, false])
     assert.deepEqual(draw({ hempWidth: 1.44 }), [1, true])
     assert.deepEqual(draw({ hemp: 0 }), [0, false])
     assert.deepEqual(draw({ hemp: 32 }), [1, true])
     await settle()
     assert.equal(decoded.length, 1)
-    assert.equal(renderer.assets.bankPasses[0].entries.find((entry) => entry.binding === 15).resource.texture, scan)
+    assert.equal(renderer.assets.bankPass().entries.find((entry) => entry.binding === 15).resource.texture, scan)
   } finally {
     renderer.destroy()
     output.destroy()

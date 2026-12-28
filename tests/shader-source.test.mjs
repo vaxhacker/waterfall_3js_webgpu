@@ -300,11 +300,32 @@ test('the plain stone goes without nothing but the objects', async () => {
   ].sort())
 })
 
+test('each dry and wet slide pass covers plain ground, lakes and gorges with or without objects', () => {
+  const dry = [], wet = []
+  for (const { label, vertex, fragment } of everyModule().made) {
+    if (vertex.entryPoint !== 'slideStoneVS') continue
+    const flooding = fragment.constants.flooding === 1
+    assert.equal(/fn floodStain\(/.test(fragment.module.code), flooding)
+    assert.equal(/override flooding\b/.test(fragment.module.code), flooding)
+    const passes = flooding ? wet : dry
+    passes.push({ label, module: fragment.module })
+  }
+  const labels = ['rockFS', 'rockFS at a lake', 'rockFS in a gorge']
+    .flatMap(name => [name, name + ' with objects']).sort()
+  for (const passes of [dry, wet]) {
+    assert.deepEqual(passes.map(pass => pass.label).sort(), labels)
+    assert.equal(new Set(passes.map(pass => pass.module)).size, labels.length)
+  }
+})
+
 test('only the coat on the rock of a slide compiles the code for its water', () => {
   const found = []
   for (const { vertex, fragment } of everyModule().made) if (/^(moss|lichen)FS$/.test(fragment?.entryPoint)) {
     const own = /SlideVS$/.test(vertex.entryPoint)
     found.push(vertex.entryPoint)
+    const steps = vertex.buffers.map(layout => layout.stepMode ?? 'vertex')
+    const expected = /ScanVS$/.test(vertex.entryPoint) ? ['vertex', 'instance'] : ['vertex']
+    assert.deepEqual(steps, expected, vertex.entryPoint)
     assert.equal(/if\(bySlide\(|fn wetSkin\(/.test(fragment.module.code), own && fragment.entryPoint === 'mossFS', vertex.entryPoint)
     assert.equal(/fn slideWets\(/.test(vertex.module.code), /BesideVS$/.test(vertex.entryPoint), vertex.entryPoint)
   }

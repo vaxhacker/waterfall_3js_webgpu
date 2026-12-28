@@ -63,12 +63,15 @@ export function circuitChannel(rate: number, s: Electronics) {
   const b = s.board
   const drift = s.wear,
     tolerance = s.spread
-  let part = 0
-  const error = () => tolerance * Math.sin(++part * 23.789)
-  const arm = ({ r, l, c }: Arm) => {
-    const resistance = r * (1 + 0.013 * error() + 0.016 * drift)
-    const zl = l ? 2 * rate * l * (1 + 0.042 * error() - 0.03 * drift) : 0
-    const zc = c ? 1 / (2 * rate * c * (1 + 0.05 * error() - 0.12 * drift)) : 0
+  // Reserve three offsets per socket, including the empty L or C position.
+  // If we counted only the connected parts, switching in a 35 Hz coil
+  // would also retune a 10 kHz coil and move the output stage's bias.
+  const error = (part: number) => tolerance * Math.sin(part * 23.789)
+  const stage = s.ladder ? 24 : 0
+  const arm = ({ slot, r, l, c }: Arm) => {
+    const resistance = r * (1 + 0.013 * error(3 * slot + 1) + 0.016 * drift)
+    const zl = l ? 2 * rate * l * (1 + 0.042 * error(3 * slot + 2) - 0.03 * drift) : 0
+    const zc = c ? 1 / (2 * rate * c * (1 + 0.05 * error(3 * slot + 3) - 0.12 * drift)) : 0
     const copper = l ? (5 + 18 * drift) * s.core : 0
     return { r: resistance + copper, zl, zc, z: zl, g: 1 / (resistance + copper + zl + zc), h: 0, vc: 0, vl: 0, i: 0 }
   }
@@ -135,7 +138,7 @@ export function circuitChannel(rate: number, s: Electronics) {
     return y * makeup
   }
   const pole = (hz: number) => -Math.expm1((-2 * Math.PI * hz) / rate)
-  const magnet = pole(84 * (1 + 0.08 * error())),
+  const magnet = pole(84 * (1 + 0.08 * error(stage + 1))),
     leak = pole(26500 * (1 - 0.24 * drift)),
     dc = pole(6)
   const iron = b.iron * s.core * (1 + 0.28 * drift)
@@ -154,8 +157,8 @@ export function circuitChannel(rate: number, s: Electronics) {
     eddy += leak * (v - eddy)
     return v + (0.21 + 0.31 * drift) * Math.min(1, iron) * (eddy - v)
   }
-  const knee = b.headroom * (1 + 0.023 * error() - 0.12 * drift)
-  const bias = s.bias * 0.38 + 0.016 * error() - 0.07 * drift
+  const knee = b.headroom * (1 + 0.023 * error(stage + 2) - 0.12 * drift)
+  const bias = s.bias * 0.38 + 0.016 * error(stage + 3) - 0.07 * drift
   const slew = ((b.slew * 1000) / rate) * (1 - 0.28 * drift)
   const attack = pole(47),
     release = -Math.expm1(-1000 / (rate * b.recovery * (1 + 0.5 * drift))),

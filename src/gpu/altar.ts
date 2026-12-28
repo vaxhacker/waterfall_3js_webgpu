@@ -102,7 +102,12 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'> & Slab, tri: 
   }
 
   function lance(post: number, foot: number, z: number, w: number, h: number) {
-    const course = (v: number, scale: number, tone: number): Course => [foot + v * h, w * scale, w * scale, tone]
+    const course = (v: number, scale: number, tone: number): Course => [
+      foot + v * h,
+      w * scale,
+      w * scale,
+      tone,
+    ]
     moulding(post, z, w * 0.52, [
       course(0, 0.85, 0.55),
       course(0.076, 0.85, 0.6),
@@ -137,16 +142,26 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'> & Slab, tri: 
   }
 
   if (s.altarForm === 'Monolith') {
-    const a = s.slabYaw * Math.PI / 180, c = Math.cos(a), t = Math.sin(a)
-    const turn = ([x, y, z]: Vertex): Vertex =>
-      [cx + (x - cx)*c - (z - cz)*t, y, cz + (x - cx)*t + (z - cz)*c]
-    const w = s.slabWidth / 2, d = s.slabDepth / 2, b = s.slabBevel
-    const low = .24 + s.slabLift, high = low + s.slabHeight
-    const kit = sculpt((p,q,r,m,shade) => tri(turn(p),turn(q),turn(r),m,shade))
-    const cut = Math.min(b, d * .35)
+    const a = (s.slabYaw * Math.PI) / 180,
+      c = Math.cos(a),
+      t = Math.sin(a)
+    const turn = ([x, y, z]: Vertex): Vertex => [
+      cx + (x - cx) * c - (z - cz) * t,
+      y,
+      cz + (x - cx) * t + (z - cz) * c,
+    ]
+    const w = s.slabWidth / 2,
+      d = s.slabDepth / 2,
+      b = s.slabBevel
+    const low = 0.24 + s.slabLift,
+      high = low + s.slabHeight
+    const kit = sculpt((p, q, r, m, shade) => tri(turn(p), turn(q), turn(r), m, shade))
+    const cut = Math.min(b, d * 0.35)
     kit.pier(0, 0, cut, [
-      [low,w-cut,d-cut,.94], [low+cut,w,d,.9],
-      [high-cut,w,d,.65], [high,w-cut,d-cut,.94],
+      [low, w - cut, d - cut, 0.94],
+      [low + cut, w, d, 0.9],
+      [high - cut, w, d, 0.65],
+      [high, w - cut, d - cut, 0.94],
     ])
     return
   }
@@ -275,7 +290,11 @@ export function altarMesh(s: Pick<Settings, 'altarForm' | 'depth'> & Slab, tri: 
     outer = arch ? 1.268 : 0.465
   const count = arch ? 19 : 24
   const step = (Math.PI * (arch ? 1 : 2)) / count
-  const radial = (a: number, r: number, z: number): Vertex => [cx + Math.cos(a) * r, center + Math.sin(a) * r, z]
+  const radial = (a: number, r: number, z: number): Vertex => [
+    cx + Math.cos(a) * r,
+    center + Math.sin(a) * r,
+    z,
+  ]
   for (let i = 0; i < count; i++) {
     const u = step * (arch ? i : i + 0.5),
       v = u + step

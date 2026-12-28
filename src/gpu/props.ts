@@ -1,17 +1,25 @@
 import type { Simulation } from '../sim/dynamics'
-import { stationRoof } from '../sim/station'
-import { stationConductors } from './station'
-import { roofAccess, roofWorker } from './roof-shift'
-import {monitor} from './monitor'
-import { fixtures } from '../sim/lighting'
 import { vectorCount } from '../sim/idle'
-import type { Settings } from '../sim/settings'
-import { toaster, bread } from './breakfast'
-import { mill, pavilion, saucer, tower, study } from './web-worlds'
-import { macaw } from './macaw'
+import { fixtures } from '../sim/lighting'
+import { plumageLevels, type Settings } from '../sim/settings'
+import { stationRoof } from '../sim/station'
+import { bread, toaster } from './breakfast'
 import { frog } from './frog'
+import { macaw } from './macaw'
+import { monitor } from './monitor'
+import { blossomGrid, padGrid, pondDetail } from './pond'
+import { allocateTogether } from './resources'
+import { roofAccess, roofWorker } from './roof-shift'
 import { shroomIndices } from './shroom-grid'
-import { padGrid, blossomGrid, pondDetail } from './pond'
+import { stationConductors } from './station'
+import { mill, pavilion, saucer, study, tower } from './web-worlds'
+
+export function birdPlumage(s: Settings, miniature: boolean, photo = false) {
+  // Each silhouette on Low still has the articulated Hi-fi beak and flight
+  // feathers. Keep the selected plumage for stills and the other two tiers.
+  const compact = miniature || (!photo && s.quality === 'Low')
+  return Math.min(compact ? 1 : 2, plumageLevels.indexOf(s.birdDetail))
+}
 
 // A grid can derive positions from the vertex index alone. Generated
 // meshes can either be expanded triangles or retain their index list.
@@ -33,7 +41,12 @@ export type SceneProp = {
   geometry: Geometry
 }
 
-function archive(id: string, generate: (edition: number) => Float32Array, form: keyof Settings, instances: SceneProp['instances']): SceneProp {
+function archive(
+  id: string,
+  generate: (edition: number) => Float32Array,
+  form: keyof Settings,
+  instances: SceneProp['instances'],
+): SceneProp {
   return {
     id,
     module: 'archive',
@@ -63,19 +76,19 @@ export const seaCorners = 6 * 16 * 18
 // Order is also draw order. Opaque props write depth before emissive particles.
 const propCatalog: readonly SceneProp[] = [
   {
-    id:'fluorescent',
-    module:'cascade',
-    vertex:'practicalVS',
-    fragment:'practicalFS',
-    instances: (s) => fixtures.some(id=>s[`${id}Bar`]>0&&s[`${id}Housing`]>0) ? 3:0,
-    geometry:{vertices:7*12*6},
+    id: 'fluorescent',
+    module: 'cascade',
+    vertex: 'practicalVS',
+    fragment: 'practicalFS',
+    instances: s => (fixtures.some(id => s[`${id}Bar`] > 0 && s[`${id}Housing`] > 0) ? 3 : 0),
+    geometry: { vertices: 7 * 12 * 6 },
   },
   {
     id: 'roof-access',
     module: 'landscape',
     vertex: 'shiftVS',
     fragment: 'shiftFS',
-    instances: s => s.roofWorkers && stationRoof(s) ? 1 : 0,
+    instances: s => (s.roofWorkers && stationRoof(s) ? 1 : 0),
     geometry: { generate: roofAccess },
   },
   {
@@ -83,8 +96,8 @@ const propCatalog: readonly SceneProp[] = [
     module: 'landscape',
     vertex: 'shiftVS',
     fragment: 'shiftFS',
-    instances: (s, sim) => s.roofWorkers && stationRoof(s) && (!sim || sim.roofAge < 13)
-      ? Math.round(s.roofWorkers) : 0,
+    instances: (s, sim) =>
+      s.roofWorkers && stationRoof(s) && (!sim || sim.roofAge < 13) ? Math.round(s.roofWorkers) : 0,
     geometry: { generate: roofWorker },
   },
   {
@@ -92,7 +105,7 @@ const propCatalog: readonly SceneProp[] = [
     module: 'landscape',
     vertex: 'birdVS',
     fragment: 'birdFS',
-    instances: (s) => s.birds,
+    instances: s => s.birds,
     meshLevel: (_s, level) => level,
     geometry: { generate: macaw },
   },
@@ -101,7 +114,7 @@ const propCatalog: readonly SceneProp[] = [
     module: 'cascade',
     vertex: 'batVS',
     fragment: 'batFS',
-    instances: (s) => s.bats,
+    instances: s => s.bats,
     geometry: { vertices: 3 * 144 },
   },
   {
@@ -109,7 +122,7 @@ const propCatalog: readonly SceneProp[] = [
     module: 'cascade',
     vertex: 'pineVS',
     fragment: 'pineFS',
-    instances: (s) => (s.foliage ? Math.max(0, Math.min(16 - s.palms, s.pines)) : 0),
+    instances: s => (s.foliage ? Math.max(0, Math.min(16 - s.palms, s.pines)) : 0),
     geometry: { vertices: 6 * (8 * 8 + 8 * 84) },
   },
   {
@@ -117,25 +130,28 @@ const propCatalog: readonly SceneProp[] = [
     module: 'cascade',
     vertex: 'palmVS',
     fragment: 'palmFS',
-    instances: (s) => s.palms,
+    instances: s => s.palms,
     // A trunk, then a midrib and pairs of leaflets for every frond.
-    geometry: { vertices: (s) => 1152 + Math.floor(s.palmFronds) * (144 + 24 * Math.floor(s.palmRibs)) },
+    geometry: { vertices: s => 1152 + Math.floor(s.palmFronds) * (144 + 24 * Math.floor(s.palmRibs)) },
   },
   {
     id: 'grove',
     module: 'cascade',
     vertex: 'floraVS',
     fragment: 'floraFS',
-    instances: (s) => s.fungi + s.tendrils,
+    instances: s => s.fungi + s.tendrils,
     meshLevel: pondDetail,
-    geometry: { indices: level => shroomIndices(level === 3 ? 'grove' : level === 2 ? 'ultra' : level === 1 ? 'high' : 'low') },
+    geometry: {
+      indices: level =>
+        shroomIndices(level === 3 ? 'grove' : level === 2 ? 'ultra' : level === 1 ? 'high' : 'low'),
+    },
   },
   {
     id: 'lilies',
     module: 'pond',
     vertex: 'padVS',
     fragment: 'padFS',
-    instances: (s) => s.hardFloor ? 0 : Math.round(s.lilyPads),
+    instances: s => (s.hardFloor ? 0 : Math.round(s.lilyPads)),
     meshLevel: pondDetail,
     geometry: { indices: padGrid },
   },
@@ -144,7 +160,7 @@ const propCatalog: readonly SceneProp[] = [
     module: 'pond',
     vertex: 'blossomVS',
     fragment: 'blossomFS',
-    instances: (s) => s.hardFloor ? 0 : Math.round(s.lilyBlooms),
+    instances: s => (s.hardFloor ? 0 : Math.round(s.lilyBlooms)),
     meshLevel: pondDetail,
     geometry: { indices: blossomGrid },
   },
@@ -153,7 +169,7 @@ const propCatalog: readonly SceneProp[] = [
     module: 'pond',
     vertex: 'frogVS',
     fragment: 'frogFS',
-    instances: (s) => s.hardFloor ? 0 : Math.round(s.frogs),
+    instances: s => (s.hardFloor ? 0 : Math.round(s.frogs)),
     meshLevel: pondDetail,
     geometry: { generate: frog },
   },
@@ -163,28 +179,28 @@ const propCatalog: readonly SceneProp[] = [
     module: 'cascade',
     vertex: 'marineVS',
     fragment: 'marineFS',
-    instances: (s) => s.fish + s.rays + s.jellies,
+    instances: s => s.fish + s.rays + s.jellies,
     geometry: { vertices: seaCorners },
   },
-  archive('pavilion', pavilion, 'vrTempleForm', (s) => +(s.vrTemple > 0)),
-  archive('mill', mill, 'vrMillForm', (s) => +(s.vrMill > 0)),
-  archive('saucer', saucer, 'vrShipForm', (s) => Math.round(s.vrShips)),
-  archive('tower', tower, 'vrTowerForm', (s) => Math.round(s.vrTowers) * 2),
-  archive('study', study, 'vrStudyForm', (s) => +(s.vrShapes > 0)),
+  archive('pavilion', pavilion, 'vrTempleForm', s => +(s.vrTemple > 0)),
+  archive('mill', mill, 'vrMillForm', s => +(s.vrMill > 0)),
+  archive('saucer', saucer, 'vrShipForm', s => Math.round(s.vrShips)),
+  archive('tower', tower, 'vrTowerForm', s => Math.round(s.vrTowers) * 2),
+  archive('study', study, 'vrStudyForm', s => +(s.vrShapes > 0)),
   {
-    id:'monitor',
+    id: 'monitor',
     module: 'saver',
-    vertex:'monitorVS',
-    fragment:'monitorFS',
-    instances:(s)=>Math.round(s.crtCount),
-    geometry:{generate:monitor},
+    vertex: 'monitorVS',
+    fragment: 'monitorFS',
+    instances: s => Math.round(s.crtCount),
+    geometry: { generate: monitor },
   },
   {
     id: 'checkerball',
     module: 'saver',
     vertex: 'checkerVS',
     fragment: 'checkerFS',
-    instances: (s) => (s.checkerBall > 0 ? 1 : 0),
+    instances: s => (s.checkerBall > 0 ? 1 : 0),
     geometry: { vertices: 64 * 32 * 6 },
   },
   {
@@ -192,7 +208,7 @@ const propCatalog: readonly SceneProp[] = [
     module: 'saver',
     vertex: 'skylineVS',
     fragment: 'skylineFS',
-    instances: (s) => (s.saverCity > 0 ? 3 * 22 : 0),
+    instances: s => (s.saverCity > 0 ? 3 * 22 : 0),
     geometry: { vertices: 36 * 4 },
   },
   {
@@ -200,7 +216,7 @@ const propCatalog: readonly SceneProp[] = [
     module: 'saver',
     vertex: 'breakfastVS',
     fragment: 'breakfastFS',
-    instances: (s) => s.toasters,
+    instances: s => s.toasters,
     geometry: { generate: toaster },
   },
   {
@@ -208,7 +224,7 @@ const propCatalog: readonly SceneProp[] = [
     module: 'saver',
     vertex: 'breakfastVS',
     fragment: 'breakfastFS',
-    instances: (s) => s.toastSlices,
+    instances: s => s.toastSlices,
     geometry: { generate: bread },
   },
   {
@@ -217,7 +233,7 @@ const propCatalog: readonly SceneProp[] = [
     vertex: 'shoalVS',
     fragment: 'shoalFS',
     submerged: true,
-    instances: (s) => (s.aquarium > 0 ? 3 * Math.round(s.tankShoals) : 0),
+    instances: s => (s.aquarium > 0 ? 3 * Math.round(s.tankShoals) : 0),
     geometry: { vertices: 6 * 20 * (20 + 5 * 3) },
   },
   {
@@ -226,7 +242,7 @@ const propCatalog: readonly SceneProp[] = [
     vertex: 'conductorVS',
     fragment: 'conductorFS',
     transparent: true,
-    instances: s => stationRoof(s) ? 1 : 0,
+    instances: s => (stationRoof(s) ? 1 : 0),
     geometry: { generate: stationConductors },
   },
   {
@@ -236,37 +252,38 @@ const propCatalog: readonly SceneProp[] = [
     fragment: 'aeratorFS',
     transparent: true,
     submerged: true,
-    instances: (s) => (s.aquarium > 0 && s.tankBubbles > 0 ? 18 * Math.round(s.tankShoals) : 0),
+    instances: s => (s.aquarium > 0 && s.tankBubbles > 0 ? 18 * Math.round(s.tankShoals) : 0),
     geometry: { vertices: 6 },
   },
   line('hyper', 1, vectorCount),
-  line('star', 1, (s) => (s.saverStars > 0 ? 960 : 0)),
-  line('ring', 112, (s) => (s.lattice > 0 ? Math.round(s.tunnelDepth) : 0)),
-  line('spoke', 48, (s) => (s.lattice > 0 ? Math.round(s.tunnelSides) : 0)),
-  line('ribbon', 192, (s) => (s.ribbons > 0 ? Math.round(s.ribbonBands) : 0)),
-  line('rose', 384, (s) => (s.saverRose > 0 ? 7 : 0)),
+  line('star', 1, s => (s.saverStars > 0 ? 960 : 0)),
+  line('ring', 112, s => (s.lattice > 0 ? Math.round(s.tunnelDepth) : 0)),
+  line('spoke', 48, s => (s.lattice > 0 ? Math.round(s.tunnelSides) : 0)),
+  line('ribbon', 192, s => (s.ribbons > 0 ? Math.round(s.ribbonBands) : 0)),
+  line('rose', 384, s => (s.saverRose > 0 ? 7 : 0)),
   {
     id: 'spore',
     module: 'cascade',
     vertex: 'sporeVS',
     fragment: 'sporeFS',
     transparent: true,
-    instances: (s) => s.spores * 6,
+    instances: s => s.spores * 6,
     geometry: { vertices: 6 },
   },
 ]
 
 // The checkered ball shares a pipeline module with the retro effects but
 // belongs to the physics world. Its collisions and reflection stay intact.
-export const sceneProps: readonly SceneProp[] = propCatalog.map((prop) =>
+export const sceneProps: readonly SceneProp[] = propCatalog.map(prop =>
   prop.module === 'saver' && prop.id !== 'checkerball'
-    ? { ...prop, instances: (s: Settings) => s.saverBypass ? 0 : prop.instances(s) }
+    ? { ...prop, instances: (s: Settings) => (s.saverBypass ? 0 : prop.instances(s)) }
     : prop,
 )
 
-const propNamed = (id: string) => sceneProps.find((prop) => prop.id === id)!
+const propNamed = (id: string) => sceneProps.find(prop => prop.id === id)!
 /** The passes that a window with its own mushrooms borrows. */
-export const mushroomProp = propNamed('grove'), sporeProp = propNamed('spore')
+export const mushroomProp = propNamed('grove'),
+  sporeProp = propNamed('spore')
 /** The pass that a window with its own tank borrows. */
 export const seaProp = propNamed('reef')
 
@@ -278,18 +295,25 @@ interface PlantView {
 
 // Pines encode density in firstVertex. Fungi share the indexed SHROOMZ
 // lattice. Both use firstInstance so their placement and species stay fixed.
-function plantGrid(pass: GPURenderPassEncoder, s: Settings, view: PlantView, pine: boolean, count: number,
-  drawGrove: (detail: number, start: number, count: number) => void) {
+function plantGrid(
+  pass: GPURenderPassEncoder,
+  s: Settings,
+  view: PlantView,
+  pine: boolean,
+  count: number,
+  drawGrove: (detail: number, start: number, count: number) => void,
+) {
   const { roots, eye, pixels } = view
   const levelAt = (i: number) => {
-    const site = pine ? s.palms + (i + s.pineSeed) % Math.max(1, 16 - s.palms) : 16 + i % 16
+    const site = pine ? s.palms + ((i + s.pineSeed) % Math.max(1, 16 - s.palms)) : 16 + (i % 16)
     const k = 4 * Math.floor(site)
     const h = pine ? s.pineHeight : s.fungusSize
-    const distance = Math.hypot(eye.x - roots[k]!, eye.y - roots[k + 1]! - .5 * h, eye.z - roots[k + 2]!)
-    const size = h * pixels / Math.max(.15, distance)
+    const distance = Math.hypot(eye.x - roots[k]!, eye.y - roots[k + 1]! - 0.5 * h, eye.z - roots[k + 2]!)
+    const size = (h * pixels) / Math.max(0.15, distance)
     return pine ? (size > 420 ? 2 : 1) : size > 320 ? 3 : size > 85 ? 2 : 1
   }
-  let first = 0, previous = 0
+  let first = 0,
+    previous = 0
   for (let i = 0; i <= count; i++) {
     const level = i === count ? 0 : levelAt(i)
     if (level === previous) continue
@@ -303,7 +327,10 @@ function plantGrid(pass: GPURenderPassEncoder, s: Settings, view: PlantView, pin
 }
 
 export class PropPass {
-  private readonly meshes = new Map<string, { vertices: GPUBuffer | undefined; indices: GPUBuffer | undefined }>()
+  private readonly meshes = new Map<
+    string,
+    { vertices: GPUBuffer | undefined; indices: GPUBuffer | undefined }
+  >()
   constructor(
     private readonly pipeline: (prop: SceneProp) => GPURenderPipeline,
     private readonly upload: (data: Float32Array | Uint32Array) => GPUBuffer,
@@ -316,17 +343,17 @@ export class PropPass {
     const key = `${item.id}:${level}`
     let mesh = this.meshes.get(key)
     if (!mesh) {
-      const shape: Float32Array | IndexedMesh = 'generate' in geometry
-        ? geometry.generate(level) : { indices: geometry.indices(level) }
+      const shape: Float32Array | IndexedMesh =
+        'generate' in geometry ? geometry.generate(level) : { indices: geometry.indices(level) }
       const vertices = shape instanceof Float32Array ? shape : shape.vertices
       const indices = shape instanceof Float32Array ? undefined : shape.indices
       const count = indices?.length ?? (vertices?.length ?? 0) / 8
-      if (!count || count % 3 !== 0 || vertices && vertices.length % 8 !== 0)
+      if (!count || count % 3 !== 0 || (vertices && vertices.length % 8 !== 0))
         throw Error(`Invalid triangle data for ${item.id}`)
-      mesh = {
-        vertices: vertices && this.upload(vertices),
-        indices: indices && this.upload(indices),
-      }
+      mesh = allocateTogether(group => ({
+        vertices: vertices && group.add(this.upload(vertices)),
+        indices: indices && group.add(this.upload(indices)),
+      }))
       this.meshes.set(key, mesh)
     }
     return mesh
@@ -338,25 +365,40 @@ export class PropPass {
       this.mesh(item, settings, item.meshLevel?.(settings, level) ?? 0)
     }
   }
-  draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false, variant?: import('./coverage').Variant, sim?: Simulation,
-    without?: string, plants?: PlantView) {
+  draw(
+    pass: GPURenderPassEncoder,
+    settings: Settings,
+    level: number,
+    mirror = false,
+    variant?: import('./coverage').Variant,
+    sim?: Simulation,
+    without?: string,
+    plants?: PlantView,
+  ) {
     for (const item of this.catalog) {
-      if (mirror && item.submerged || item.id === without) continue
+      if ((mirror && item.submerged) || item.id === without) continue
       const count = item.instances(settings, sim)
       if (count <= 0) continue
       const pipeline = this.pipeline(item)
       pass.setPipeline(variant ? variant(pipeline) : pipeline)
       if (plants && (item.id === 'grove' || item.id === 'evergreen')) {
         const base = item.meshLevel?.(settings, level) ?? 0
-        plantGrid(pass, settings, plants, item.id === 'evergreen', Math.floor(count), (detail, first, instances) => {
-          const grid = this.mesh(item, settings, Math.max(base, detail === 1 ? 0 : detail))
-          if (typeof grid === 'number' || !grid.indices) throw Error('Missing indexed mushroom grid')
-          pass.setIndexBuffer(grid.indices, 'uint32')
-          pass.drawIndexed(grid.indices.size / 4, instances, 0, 0, first)
-        })
+        plantGrid(
+          pass,
+          settings,
+          plants,
+          item.id === 'evergreen',
+          Math.floor(count),
+          (detail, first, instances) => {
+            const grid = this.mesh(item, settings, Math.max(base, detail === 1 ? 0 : detail))
+            if (typeof grid === 'number' || !grid.indices) throw Error('Missing indexed mushroom grid')
+            pass.setIndexBuffer(grid.indices, 'uint32')
+            pass.drawIndexed(grid.indices.size / 4, instances, 0, 0, first)
+          },
+        )
         continue
       }
-      const mesh = this.mesh(item, settings, item.meshLevel?.(settings,level) ?? 0)
+      const mesh = this.mesh(item, settings, item.meshLevel?.(settings, level) ?? 0)
       if (typeof mesh === 'number') pass.draw(mesh, count)
       else {
         if (mesh.vertices) pass.setVertexBuffer(0, mesh.vertices)

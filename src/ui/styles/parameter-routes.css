@@ -86,6 +86,10 @@
   gap: 1px;
   min-width: 0;
 }
+/* Keep the final socket available until focus leaves it after disconnecting. */
+.channels[data-unused]:not(:focus-within) {
+  display: var(--rack-context, var(--unused-routes, flex));
+}
 .letters button {
   flex: 0 1 22px;
   width: 20px;

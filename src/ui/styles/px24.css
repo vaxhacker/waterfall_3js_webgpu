@@ -124,6 +124,8 @@ choice-keys { --silver-ink: var(--ink); --desk-face: #080709; background: #dad9d
 .dial-field, label { display: grid; justify-items: center; gap: 3px; }
 label { width: 100%; font-size: 12px; font-weight: bold; }
 header label { width: 70px; }
+.rate { width: 148px; max-width: 100%; --ring: #ffc489; }
+.rate::part(readout) { color: var(--ink); }
 header .dial-field { --dial-size: 66px; }
 @container px (width >= 880px) {
   header .dial-field { grid-template-columns: auto 72px; align-items: center; gap: 6px; }
@@ -342,7 +344,7 @@ preset-strip {
 footer { border-top: 1px solid var(--ink); font-size: 11px; }
 footer b { font: bold italic 13px var(--mono); letter-spacing: .12em; }
 @container px (width < 725px) {
-  header { display: grid; grid-template-columns: repeat(3, 1fr); padding-inline: 12px; }
+  header { display: grid; grid-template-columns: minmax(0,1fr) minmax(0, min(148px, 43cqi)) minmax(0,1fr); padding-inline: 6px; }
   .model { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; }
   .model span { font-size: 12px; }
   h2 { font-size: 22px; margin: 0; }
@@ -354,7 +356,9 @@ footer b { font: bold italic 13px var(--mono); letter-spacing: .12em; }
   .bank preset-strip { --print-width: calc((100% - 8px) / 2); }
 }
 @container px (width < 345px) {
-  header choice-keys { grid-column: 1 / -1; grid-row: 4; justify-self: center; }
+  header {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rate {grid-column:1/-1;grid-row:4}
+  header choice-keys { grid-column: 1 / -1; grid-row: 5; justify-self: center; }
   .clock { grid-column: 1 / -1; justify-self: center; }
 }
 @container px (width < 685px) {

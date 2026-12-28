@@ -107,6 +107,7 @@ export async function checkFalls(page) {
   const patch = update => host.evaluate((el, data) => { el.settings = { ...el.settings, ...data } }, update)
   const writes = () => host.evaluate(el => el.writes.length)
   const status = () => host.locator('.status').textContent()
+  const power = host.getByRole('switch', { name: 'Falls', exact: true })
   const picker = host.getByRole('combobox', { name: 'Falls mix preset' })
   const image = () => host.locator('.surface').evaluate(el => el.toDataURL())
   try {
@@ -114,6 +115,7 @@ export async function checkFalls(page) {
     assert.equal(await host.getByRole('slider').count(), 5)
     assert.match(await status(), /off or paused/)
     assert.equal(await writes(), 0)
+    assert.equal(await power.getAttribute('aria-checked'), 'true')
     assert.equal(await picker.inputValue(), 'Ravine at dusk')
     await picker.selectOption('Still pool')
     await picker.selectOption('Still pool')
@@ -192,8 +194,23 @@ export async function checkFalls(page) {
     const parked = await image()
     await page.waitForTimeout(120)
     assert.ok(parked === await image())
+    const start = await writes()
+    await power.click()
+    assert.equal(await power.getAttribute('aria-checked'), 'false')
+    assert.match(await status(), /Raise a Falls fader/)
+    // Editing the shared tide while off keeps the three source levels in memory.
+    await patch({ audioSwell: 37 })
+    await power.press('Space')
+    assert.equal(await power.getAttribute('aria-checked'), 'true')
+    assert.deepEqual(await host.evaluate((el, n) => el.writes.slice(n), start), [
+      { audioRoar: 0, audioSpray: 0, audioDrops: 0 },
+      { audioRoar: 23, audioSpray: 1, audioDrops: 100 },
+    ])
+    assert.equal(await get('audioSwell'), 37)
+    assert.equal(await get('audioField'), 51)
     await patch({ audioMixFallsMute: 1 })
     assert.match(await status(), /muted/)
+    assert.equal(await power.getAttribute('aria-checked'), 'true')
     await patch({ audioMixFallsMute: 0, audioMixFieldSolo: 1 })
     assert.match(await status(), /soloed/)
     await patch({ audioMixFieldSolo: 0, audioMixFallsDry: -60, audioMixFallsTapeB: -60 })
@@ -202,6 +219,10 @@ export async function checkFalls(page) {
     assert.match(await status(), /Dry off · via B/)
     await patch({ audioRoar: 0, audioSpray: 0, audioDrops: 0 })
     assert.match(await status(), /Raise a Falls fader/)
+    assert.equal(await power.getAttribute('aria-checked'), 'false')
+    await power.click()
+    assert.ok(await get('audioRoar') > 0)
+    assert.equal(await get('audioMixFallsDry'), -60)
     await patch({ audioLevel: 0 })
     assert.match(await status(), /Master/)
     await host.evaluate(el => { el.style.display = 'none' })
@@ -236,7 +257,7 @@ async function checkLayout(host) {
             audioSwell: value, audioCycle: value ? 30 : 1, audioLevel: 55, audioMixFieldSolo: value ? 1 : 0 }
           await el.updateComplete
           await Promise.all(dials.map(dial => dial.updateComplete))
-          for (const target of [el, ...root.querySelectorAll('.case,header,.stage,.caption,.monitor,.scope,.tide,flow-slider,parameter-routes')]) {
+          for (const target of [el, ...root.querySelectorAll('.case,header,.power,device-power,.stage,.caption,.monitor,.scope,.tide,flow-slider,parameter-routes')]) {
             if (target.scrollWidth > target.clientWidth + 1)
               errors.push([theme, width, target.className || target.localName, 'overflow'])
           }

@@ -51,7 +51,7 @@ text { fill: var(--aqua); font-size: 15px; }
 text:last-child { fill: var(--sun); }
 .signal strong { color: var(--aqua); }
 .bank { --columns: 6; }
-.bank flow-slider:nth-child(-n + 2) { --ring: var(--sun); }
+.bank :is(beat-dial, flow-slider):nth-child(-n + 2) { --ring: var(--sun); }
 .bank flow-slider:nth-child(n + 5) { --ring: #aad3ff; }
 @container (width < 712px) {
   .bank { --columns: 3; }
@@ -67,6 +67,9 @@ text:last-child { fill: var(--sun); }
     border-top: 1px solid var(--edge);
     padding-top: 5px;
   }
+}
+@container (354px <= width < 445px) {
+  .chassis:not(.multi) .bank { grid-template-columns: minmax(138px,1.3fr) repeat(2,minmax(0,1fr)); }
 }
 @container (width < 409px) {
   .screen { grid-template-columns: minmax(0, 1fr); }

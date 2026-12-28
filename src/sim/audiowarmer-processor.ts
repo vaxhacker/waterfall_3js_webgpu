@@ -1,16 +1,20 @@
 /** AUDIOWARMER on the audio thread, and the text that brings it there. */
+import { triode } from '../audio/triode'
+import { oxide } from '../audio/oxide'
+import { bandBend } from './audiowarmer-bands'
 import { halfBand, baseHalfBand as narrow, upperHalfBand as wide } from './half-band'
-import { squeeze, type WarmFrame } from './audiowarmer-design'
+import { squeeze, type WarmFrame } from './audiowarmer-catalog'
 import { diodePair, warmStage } from './audiowarmer-color'
 import { warmKernel } from './audiowarmer-kernel'
 import { stripProcessor } from './strip-worklet'
 
 /** The kernel with all it needs, for a test or a measurement. */
-export const makeWarmth = (rate: number, first: WarmFrame) => warmKernel(rate, first, squeeze, halfBand, narrow, wide, warmStage, diodePair())
+export const makeWarmth = (rate: number, first: WarmFrame) => warmKernel(rate, first, squeeze, halfBand, narrow, wide, warmStage, diodePair(), bandBend, triode, oxide)
 
 export const warmProcessor = 'cascade-audiowarmer'
 // Bind the table once when the browser registers the module, shared by every strip.
 export const warmSource = () => stripProcessor(warmProcessor, `((stage, pair) => (rate, first) => (${warmKernel.toString()})(rate, first,
   ${squeeze.toString()}, ${halfBand.toString()},
-  new Float64Array(${JSON.stringify([...narrow])}), new Float64Array(${JSON.stringify([...wide])}), stage, pair))(
+  new Float64Array(${JSON.stringify([...narrow])}), new Float64Array(${JSON.stringify([...wide])}), stage, pair,
+  ${bandBend.toString()}, ${triode.toString()}, ${oxide.toString()}))(
   ${warmStage.toString()}, new Float64Array(${JSON.stringify([...diodePair()])}))`)
