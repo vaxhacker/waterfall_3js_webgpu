@@ -130,6 +130,11 @@ try {
   await button('Float Goniometer').click()
   const win = await popup
   await win.locator('canvas').waitFor()
+  const serialized = await win.locator('head style').allTextContents()
+  const shared = serialized.join('')
+  assert.equal(shared.split('--cursor-grabbing:initial!important').length - 1, 1, 'one pointer reset in the detached window')
+  assert.equal(shared.split(':focus-visible{outline:none!important}').length - 1, 1, 'one ordinary focus reset')
+  assert.match(shared, /forced-colors:\s*active/)
   assert.equal(await win.locator('canvas').evaluate(el => el.width > 300),true)
   await button('Dock',win).click()
   await suite.locator('[data-panel="Goniometer"]').waitFor()
