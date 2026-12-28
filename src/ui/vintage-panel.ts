@@ -1,5 +1,6 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { focusedKey } from '../controls/focused-key'
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { guard } from 'lit/directives/guard.js'
 import type { VintageFX } from '../sim/vintage-effects'
 import type { RackEffect } from '../sim/effect-chains'
@@ -349,7 +350,7 @@ export class VintagePanel extends LitElement {
       data-active=${String(!!v?.on)} @click=${async () => {
         this.opened = true
         await this.updateComplete
-        this.dialog.showModal()
+        if (this.isConnected) inputDispatcher.showModal(this.dialog)
       }}>${this.effect ? (v?.on ? 'Vintage · ' + unitFor(v).name : 'Vintage') : 'EQ+'}</button>
       <dialog aria-label="Vintage equalizers" @close=${() => {
         this.opened = false
