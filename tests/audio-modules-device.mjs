@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 
 /** Everything that runs as an audio module, switched on in the app's mixer. */
 const effects = ['Glue', 'Converter', 'Limiter', 'Tape', 'BLKH0LE', 'Comb', 'SPACEDUB', 'FUMAR0LE', 'AUDIOWARMER', 'Gate',
-  'TURBULENCE', 'Spectrum', 'Trails', 'Dotted', 'Drive', 'Peak', 'RIPTIDE', 'MISTBANK', 'UNDERTOW', 'Strip sampler', 'Multitap', 'Live grains']
+  'ROT0R', 'TURBULENCE', 'Spectrum', 'Trails', 'Dotted', 'Drive', 'Peak', 'RIPTIDE', 'MISTBANK', 'UNDERTOW', 'Strip sampler', 'Multitap', 'Live grains']
 
 /** Render each effect twice with the same settings and the same noise: as it
  * is, and with audio modules refused. Any difference is the module's work. */
@@ -32,6 +32,7 @@ export async function renderModules(page) {
       RIPTIDE: { effectChains: { Master: ['RIPTIDE'] } },
       UNDERTOW: { effectChains: { Master: ['UNDERTOW'] } },
       MISTBANK: { effectChains: { Master: ['MISTBANK'] } },
+      ROT0R: { audioFxMasterRotorHold: 0, effectChains: { Master: ['ROT0R'] } },
       TURBULENCE: { effectChains: { Master: ['TURBULENCE'] } },
       Spectrum: { effectChains: { Master: ['Spectrum'] } },
       Trails: { effectChains: { Master: ['Trails'] } },
