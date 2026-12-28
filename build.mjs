@@ -1,3 +1,4 @@
+import { checkConfig } from './build/check-config.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
 import { brand, brandPage } from './build/identity.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
@@ -20,6 +21,8 @@ const verified = proof && await verifyPackage(proof, input)
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 // Set the Go runtime budget before the first esbuild service starts.
 if (!test && !develop) process.env.GOMAXPROCS ??= String(Math.min(16, availableParallelism()))
+// Loading the WGSL helper starts esbuild, so import it after setting the CPU budget.
+const { shaderText } = await import('./build/shader-text.mjs')
 // Inline the opening artwork once. It can move before the bundle or
 // poster arrives and stays in place when Lit takes over the status.
 const cover = await transform(await readFile('src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
@@ -30,21 +33,10 @@ const pageHTML = brandPage(await readFile('public/index.html', 'utf8'))
   .replace('<head>', `<head><meta name="app-version" content="${version}">`)
 const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'dist'
 if (!verified) {
+  await checkConfig()
   await mkdir(destination, { recursive: true })
   await cp('public', destination, { recursive: true })
   await cp('LICENSE', destination + '/LICENSE.txt')
-}
-// ShaderSource discards comments before assembling a pass. Drop them
-// before shipping the same files to the browser. Keep indentation because
-// some monitors extract functions by their top-level closing brace.
-const shaderText = {
-  name: 'shader-text',
-  setup(build) {
-    build.onLoad({ filter: /\.wgsl$/ }, async ({ path }) => ({
-      contents: (await readFile(path, 'utf8')).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ' '),
-      loader: 'text',
-    }))
-  },
 }
 const options = {
   define: develop || verified ? {} : await designerWorker(),
@@ -189,6 +181,8 @@ if (verified) {
   }))
   const branding = ['icon.svg', 'icon-180.png', 'social.jpg']
   const identity = await Promise.all(branding.map((file) => readFile('public/' + file)))
+  const intro = await readFile('public/intro.webm')
+  const preview = await readFile('public/preview.webp')
   // Hash the same serialized recordings and images we embed in offline.html.
   const audioJSON = JSON.stringify(audio)
   const archiveHTML = [...archive, ...minerals].map(item => item.tag).join('')
@@ -203,8 +197,8 @@ if (verified) {
     .update(museumJSON)
     .update(await readFile('LICENSE'))
     .update(await readFile('public/THIRD-PARTY-NOTICES.txt'))
-    .update(await readFile('public/intro.webm'))
-    .update(await readFile('public/preview.webp'))
+    .update(intro)
+    .update(preview)
     .digest('hex')
     .slice(0, 16)
   await writeFile('dist/version.json', JSON.stringify(release))
@@ -213,12 +207,21 @@ if (verified) {
     `<head><meta name="terrain-worker" content="${workerName}"><meta name="cascade-version" content="${release}">`,
   )
   await writeFile('dist/index.html', siteHTML.replace(marker, () => startup))
+  // The cover and two Lit stylesheets use the same poster. Give the
+  // standalone page one copy that also reaches the shadow roots.
+  const poster = (text) => text.replaceAll('url(preview.webp)', 'var(--offline-preview)')
+  const standalone = poster(html)
+    .replace('<style>', `<style>:root{--offline-preview:url(data:image/webp;base64,${preview.toString('base64')})}`)
+    .replace('href="icon.svg"', `href="data:image/svg+xml;base64,${identity[0].toString('base64')}"`)
+    .replace('href="icon-180.png"', `href="data:image/png;base64,${identity[1].toString('base64')}"`)
+  const app = poster(offline.outputFiles[0].text)
+    .replace('src="intro.webm"', `src="data:video/webm;base64,${intro.toString('base64')}"`)
   await writeFile(
     'dist/offline.html',
-    html.replace(
+    standalone.replace(
       marker,
       () =>
-        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}<script type="application/json" id="cascade-audio">${audioJSON}</script><script type="application/json" id="cascade-museum">${museumJSON}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
+        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archiveHTML}<script type="application/json" id="cascade-audio">${audioJSON}</script><script type="application/json" id="cascade-museum">${museumJSON}</script><script>${app.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
   await writeFile(

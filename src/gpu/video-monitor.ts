@@ -13,30 +13,42 @@ import type { FaceShot } from './face-monitor'
 import type { ShroomShot } from './shroom-monitor'
 import type { TankShot } from './tank-monitor'
 import { InstrumentDisplay } from './instrument-display'
+import shader from './monitors/video.wgsl'
 
-export type VideoFeed = (canvas: HTMLCanvasElement, view?: LoupeFeed | SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot | ShroomShot | TankShot | MudShot | OutfallShot) => () => void
+export type VideoFeed = (
+  canvas: HTMLCanvasElement,
+  view?:
+    | LoupeFeed
+    | SceneView
+    | PoppyShot
+    | PalmShot
+    | MossShot
+    | DeerShot
+    | RedwoodShot
+    | TreeShot
+    | MoonfallShot
+    | FaceShot
+    | ShroomShot
+    | TankShot
+    | MudShot
+    | OutfallShot,
+) => () => void
 
 // The input has already gone through the camera, grade, sensor and film.
 // Wide scopes letterbox internally. A responsive viewfinder keeps the
 // texture's own aspect ratio so CSS can fit it to the panel in one step.
-const shader = (shape: 'wide' | 'source') => `
-@fragment fn fragment(p:Point)->@location(0) vec4f {
-  let size=vec2f(textureDimensions(picture));
-  let aspect=${shape === 'wide' ? '(size.x/size.y)*(9./16.)' : '1.'};
-  let scale=max(vec2f(1.),vec2f(1./aspect,aspect));
-  let uv=(p.uv-.5)*scale+.5;
-  if(any(uv<vec2f(0.)) || any(uv>vec2f(1.))){return vec4f(.008,.011,.014,1.);}
-  let c=textureSampleLevel(picture,linear,uv,0.).rgb;
-  return vec4f(clamp(c,vec3f(0.),vec3f(1.)),1.);
-}
-`
 export class VideoMonitor {
   private readonly display: InstrumentDisplay
   private last = -Infinity
   private failed = false
   deferred = false
-  constructor(canvas: HTMLCanvasElement, private readonly shape: 'wide' | 'source' = 'wide') {
-    this.display = new InstrumentDisplay(canvas, 'Stage video', shader(shape))
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly shape: 'wide' | 'source' = 'wide',
+  ) {
+    this.display = new InstrumentDisplay(canvas, 'Stage video', shader, {
+      constants: { wide: +(shape === 'wide') },
+    })
   }
   paint(device: GPUDevice, texture: GPUTexture, force: boolean) {
     if (this.failed) return

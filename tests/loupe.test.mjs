@@ -23,7 +23,7 @@ const frame = () => {
 const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: { resolveDir: process.cwd(), contents: "export { SceneLoupe, loupeDefaults } from './src/ui/loupe'" },
-  bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.webp': 'dataurl' },
+  bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.wgsl': 'text', '.webp': 'dataurl' },
 })
 const { SceneLoupe, loupeDefaults } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 

@@ -58,6 +58,32 @@ export async function checkEncascada(page) {
     await page.waitForFunction(() => document.querySelector('#book-test').signals.some(([type]) => type === 'scene-picture'))
     assert.deepEqual(await requests(), [], 'opening the book asks the simulator for nothing but a picture')
 
+    // The worksheet is a page in this book with its own history and focus.
+    await book.evaluate(el => {
+      el.renderer = () => {
+        el.playing = true
+        return () => { el.playing = false }
+      }
+    })
+    const cover = book.locator('featured-fall')
+    await cover.getByRole('button', { name: 'Play', exact: true }).click()
+    assert.equal(await book.evaluate(el => el.playing), true)
+    await key('Calculator').press('Enter')
+    await book.locator('title-band h2:focus').waitFor()
+    assert.equal(await focused(), 'Waterfall calculator')
+    assert.equal(await book.evaluate(el => el.playing), false, 'Calculator releases the live picture')
+    assert.equal(await key('Calculator').getAttribute('aria-current'), 'page')
+    await book.getByRole('spinbutton', { name: /Vertical drop/ }).fill('18')
+    await page.keyboard.press('Alt+ArrowLeft')
+    await list.waitFor()
+    await cover.getByRole('button', { name: 'Play', exact: true }).waitFor()
+    await book.evaluate(el => { el.renderer = undefined })
+    await key('Forward').click()
+    assert.equal(await book.getByRole('spinbutton', { name: /Vertical drop/ }).inputValue(), '18')
+    await key('Back').click()
+    await list.waitFor()
+    assert.deepEqual(await requests(), [], 'opening the calculator stays in Encascada')
+
     // Find by a local name, with the keyboard alone, and come back to it.
     await key('Contents').click()
     const field = book.getByRole('searchbox', { name: 'Search articles' })
@@ -206,6 +232,8 @@ export async function checkEncascada(page) {
     }))), [[1280, 720], [1280, 720]])
     await checkModels(page, book, open)
     assert.deepEqual((await requests()).filter(([type]) => type === 'tune'), [], 'no diagram writes to the scene')
+    await checkCalculator(book, open)
+    assert.deepEqual(await requests(), [], 'the worksheet does not change the scene')
     await checkOptions(book, key)
     await checkRetreat(page, book, open)
     await checkQuickBack(page, book, open)
@@ -216,7 +244,7 @@ export async function checkEncascada(page) {
     await page.emulateMedia({ reducedMotion: null })
     await page.setViewportSize(size)
   }
-  console.log('Encascada · search, history, articles, atlas, scale, timeline, ten diagrams, options and 320 px width passed')
+  console.log('Encascada · search, history, articles, atlas, scale, timeline, ten diagrams, calculator, options and 320 px width passed')
 }
 
 /** The atlas, the scale chart and the timeline, by pointer and by key. */
@@ -306,6 +334,7 @@ async function checkScreens(page, book, key, heading) {
 async function checkModels(page, book, open) {
   await key(book, 'Diagrams').click()
   assert.equal(await book.locator('diagrams-page picture-key').count(), Object.keys(models).length)
+  await scrollDiagrams(page, book)
   for (const [tag, id] of Object.entries(models)) {
     await open(id)
     const model = book.locator(tag)
@@ -510,6 +539,24 @@ async function checkRest(page, book, open) {
   }
 }
 
+// The list used to grow beyond the book. Counting keys alone misses this.
+async function scrollDiagrams(page, book) {
+  const frame = book.locator('diagrams-page page-frame')
+  const last = frame.getByRole('button').last()
+  const { width, height } = page.viewportSize()
+  await page.mouse.move(width / 2, height / 2)
+  await page.mouse.wheel(0, 5000)
+  await page.waitForFunction(el => el.place > 0 && el.shadowRoot.querySelector('.page').scrollHeight - el.clientHeight - el.place < 2,
+    await frame.elementHandle())
+  const at = await frame.evaluate(el => el.place)
+  const box = await last.boundingBox()
+  assert.ok(box.y >= 0 && box.y + box.height <= height, 'last diagram fits inside the book')
+  await last.click()
+  await book.locator('haze-model').waitFor()
+  await key(book, 'Back').click()
+  await page.waitForFunction(([el, top]) => Math.abs(el.place - top) < 2, [await frame.elementHandle(), at])
+}
+
 /** Each screen on the smallest phone: nothing sticks out sideways. */
 async function checkPhone(page, book, open) {
   await page.setViewportSize({ width: 320, height: 568 })
@@ -553,6 +600,19 @@ async function checkPhone(page, book, open) {
     await key(book, name).click()
     await fits(name)
   }
+  await scrollDiagrams(page, book)
+  await key(book, 'Calculator').click()
+  await book.locator('waterfall-calculator summary').click()
+  await fits('calculator page')
+  await page.setViewportSize({ width: 410, height: 780 })
+  await key(book, 'Back').click()
+  const picture = book.locator('diagrams-page picture-key canvas').first()
+  await page.waitForFunction(el => el.width === Math.round(el.clientWidth * Math.min(2, devicePixelRatio)), await picture.elementHandle())
+  await page.setViewportSize({ width: 320, height: 568 })
+  await open('yosemite')
+  await book.locator('details.calculator > summary').click()
+  await book.locator('waterfall-calculator summary').click()
+  await fits('embedded calculator')
   for (const id of ['kaieteur', ...Object.values(models)]) {
     await open(id)
     await fits(id)
@@ -569,4 +629,56 @@ async function checkPhone(page, book, open) {
     const [{ y, height }, caption] = [await note.boundingBox(), await book.locator('plate-frame [slot="caption"]').boundingBox()]
     assert.ok(y + height <= caption.y + 1, `${id}: the words under the picture run into its caption`)
   }
+}
+
+async function checkCalculator(book, open) {
+  await open('brink')
+  const summary = book.locator('details.calculator > summary')
+  const calc = book.locator('waterfall-calculator')
+  assert.equal(await calc.count(), 0, 'closed articles do not start a calculator')
+  await summary.press('Enter')
+  const field = name => calc.getByRole('spinbutton', { name })
+  const results = calc.getByRole('status', { name: 'Waterfall results' })
+  assert.match(await results.innerText(), /251\.1 kW/)
+  await field(/Vertical drop/).fill('12.8')
+  assert.match(await results.innerText(), /502\.3 kW/)
+  await key(book, 'Calculator').click()
+  assert.equal(await calc.count(), 1, 'only one worksheet is visible')
+  assert.equal(await field(/Vertical drop/).inputValue(), '18', 'the toolbar keeps its own edits')
+  await key(book, 'Calculator').click()
+  await key(book, 'Back').click()
+  await summary.waitFor()
+  assert.equal(await field(/Vertical drop/).inputValue(), '12.8', 'Back restores the article example')
+  await field(/Wet crest width/).fill('')
+  await calc.getByRole('alert').waitFor()
+  assert.equal(await results.count(), 0, 'invalid input must not leave stale results')
+  await calc.getByRole('button', { name: 'Reset' }).click()
+  assert.equal(await field(/Vertical drop/).inputValue(), '6.4')
+  const method = calc.getByRole('combobox', { name: 'Calculate from' })
+  await method.selectOption('landing')
+  await field(/Downward angle/).fill('85')
+  assert.match(await calc.getByRole('alert').innerText(), /below the landing point/)
+  await method.selectOption('brink')
+  await field(/Brink depth/).fill('0.34')
+  await results.waitFor()
+  await calc.getByRole('combobox', { name: 'Starting example' }).selectOption({ label: 'Laboratory sheet' })
+  assert.equal(await field(/Launch speed/).inputValue(), '2.25')
+  const track = calc.locator('track-bar input')
+  await track.press('Home')
+  assert.match(await calc.getByRole('img').getAttribute('aria-label'), /At 0 m down/)
+  await calc.locator('graph-plot [role=slider]').press('End')
+  assert.equal(await track.inputValue(), '100')
+  await calc.getByRole('button', { name: 'Table' }).click()
+  assert.equal(await calc.locator('graph-plot tbody tr').count(), 101)
+  await calc.locator('summary').click()
+  assert.ok(await calc.getByRole('link').count() >= 12)
+  await summary.click()
+  await summary.click()
+  assert.equal(await field(/Launch speed/).inputValue(), '2.25', 'closing the worksheet keeps edits')
+  await open('niagara')
+  assert.equal(await calc.count(), 0)
+  await summary.click()
+  assert.equal(await field(/Discharge/).inputValue(), '2548.8')
+  await open('dry-falls')
+  assert.equal(await summary.count(), 0)
 }

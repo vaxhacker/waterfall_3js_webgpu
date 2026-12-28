@@ -1,7 +1,8 @@
 import { logger } from '../sim/event-log'
-import common from './common.wgsl'
+import effluent from './effluent.wgsl'
 import { type OutfallView, outfallView, pipe } from './outfall-view'
 import code from './outfall.wgsl'
+import frame from './monitors/outfall.wgsl'
 
 /** What the liquid of the example is like. The numbers are those of the settings. */
 export interface OutfallLiquid {
@@ -32,7 +33,7 @@ export interface OutfallDrift {
 export interface OutfallShot {
   readonly outfall: 'example'
   /** The canvas in device pixels. Nothing is drawn without a size. */
-  size(): { across: number, down: number }
+  size(): { across: number; down: number }
   liquid(): OutfallLiquid
   drift: OutfallDrift
   failed(): void
@@ -44,7 +45,7 @@ export interface OutfallShot {
 
 const fastest = 30
 /** Seconds in which the light follows its settings. LFOs run at up to 12 Hz, and nothing may flash. */
-const ease = .4
+const ease = 0.4
 const longest = 1280
 const grains = 256
 /** Meters after which the drift starts over, before its fractions get coarse. */
@@ -52,33 +53,10 @@ const lap = 4096
 /** Clumps grow around this spot of the basin, or around a hand. */
 const middle = [0, 1.2] as const
 /** Meters that scum drifts in a second at 1×, as in pool.wgsl. */
-const pace = .37
+const pace = 0.37
 
-/** One function out of the shaders of the scene. */
-export function shaderFunction(source: string, name: string) {
-  const start = source.indexOf(`fn ${name}(`), end = source.indexOf('\n}\n', start)
-  if (start < 0 || end < 0) throw Error(`The scene has no shader function ${name}`)
-  return source.slice(start, end + 3)
-}
 /** The names that `contaminated` reads, and those of the picture. */
-export const outfallShader = () => `
-const PI = 3.14159265;
-struct Frame {
-  eye: vec4f, sludge: vec4f, fluorescence: vec4f,
-  eyeAt: vec4f, right: vec4f, up: vec4f, ahead: vec4f,
-  pipe: vec4f, pour: vec4f, push: vec4f,
-}
-@group(0) @binding(0) var<uniform> g: Frame;
-@group(0) @binding(1) var linear: sampler;
-@group(0) @binding(2) var grain: texture_2d<f32>;
-@group(0) @binding(3) var still: texture_2d<f32>;
-struct Point { @builtin(position) position: vec4f, @location(0) uv: vec2f }
-@vertex fn vertex(@builtin(vertex_index) i: u32) -> Point {
-  let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
-  return Point(vec4f(uv * vec2f(2., -2.) + vec2f(-1., 1.), 0., 1.), uv);
-}
-fn sat(x: f32) -> f32 { return clamp(x, 0., 1.); }
-${shaderFunction(common, 'contaminated')}${code}`
+export const outfallShader = () => frame + effluent + code
 
 interface Kit {
   readonly device: GPUDevice
@@ -112,7 +90,7 @@ export class OutfallMonitor {
   private readonly numbers = new Float32Array(40)
   private kit: Kit | undefined
   /** The wall as it was painted for this size. */
-  private still: { texture: GPUTexture, group: GPUBindGroup, view: OutfallView } | undefined
+  private still: { texture: GPUTexture; group: GPUBindGroup; view: OutfallView } | undefined
   private stopped = false
   private last = -Infinity
   private clump: number | undefined
@@ -121,7 +99,10 @@ export class OutfallMonitor {
   /** A resting scene owes this window its final picture. */
   deferred = false
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly shot: OutfallShot) {}
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly shot: OutfallShot,
+  ) {}
 
   /** `time` is the clock of the scene, and `turn` how far its waste is in the pulse, from 0 to 1. So both pulse together. */
   paint(device: GPUDevice, force: boolean, paused: boolean, time: number, turn: number) {
@@ -133,21 +114,57 @@ export class OutfallMonitor {
     if (!(across > 0 && down > 0)) return
     try {
       const scale = Math.min(1, longest / Math.max(across, down))
-      const kit = this.ready(device), width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
+      const kit = this.ready(device),
+        width = Math.max(1, Math.round(across * scale)),
+        height = Math.max(1, Math.round(down * scale))
       const cmd = device.createCommandEncoder({ label: 'Outfall' })
       const { sewage, toxic, scum, clump, sludge, glow, flecks, pulse, travel } = this.shot.liquid()
       // A window that was away goes on where it stopped.
-      this.carry(paused ? 0 : Math.min(.1, Math.max(0, (now - this.last) / 1000)) * travel, clump)
-      const { drift } = this.shot, near = paused ? 1 : 1 - Math.exp(-(now - this.last) / 1000 / ease)
-      this.light = [glow, flecks, pulse].map((value, i) => value + ((this.light[i] ?? value) - value) * (1 - near))
-      const view = this.still && this.canvas.width === width && this.canvas.height === height ? this.still.view : outfallView(width / height)
+      this.carry(paused ? 0 : Math.min(0.1, Math.max(0, (now - this.last) / 1000)) * travel, clump)
+      const { drift } = this.shot,
+        near = paused ? 1 : 1 - Math.exp(-(now - this.last) / 1000 / ease)
+      this.light = [glow, flecks, pulse].map(
+        (value, i) => value + ((this.light[i] ?? value) - value) * (1 - near),
+      )
+      const view =
+        this.still && this.canvas.width === width && this.canvas.height === height
+          ? this.still.view
+          : outfallView(width / height)
       this.numbers.set([
-        0, 0, 0, time, scum, clump, travel, sludge, ...this.light, time > 0 ? turn / time : 0,
-        ...view.eye, 0, ...view.right, view.wide, ...view.up, view.high, ...view.ahead, 0,
-        pipe.aside, pipe.height, pipe.radius, pipe.reach, sewage, toxic, 0, 0, drift.x, drift.z, 0, 0,
+        0,
+        0,
+        0,
+        time,
+        scum,
+        clump,
+        travel,
+        sludge,
+        ...this.light,
+        time > 0 ? turn / time : 0,
+        ...view.eye,
+        0,
+        ...view.right,
+        view.wide,
+        ...view.up,
+        view.high,
+        ...view.ahead,
+        0,
+        pipe.aside,
+        pipe.height,
+        pipe.radius,
+        pipe.reach,
+        sewage,
+        toxic,
+        0,
+        0,
+        drift.x,
+        drift.z,
+        0,
+        0,
       ])
       device.queue.writeBuffer(kit.frame, 0, this.numbers)
-      const still = this.still && this.still.view === view ? this.still : this.wall(kit, cmd, width, height, view)
+      const still =
+        this.still && this.still.view === view ? this.still : this.wall(kit, cmd, width, height, view)
       this.pass(cmd, kit.context.getCurrentTexture().createView(), kit.liquid, still.group)
       device.queue.submit([cmd.finish()])
       this.last = now
@@ -161,13 +178,20 @@ export class OutfallMonitor {
 
   /** Moves the scum on, and keeps one spot of it in place while its clumps change size. */
   private carry(seconds: number, clump: number) {
-    const { drift } = this.shot, [x, z] = drift.hand ?? middle, grown = clump / (this.clump ?? clump)
+    const { drift } = this.shot,
+      [x, z] = drift.hand ?? middle,
+      grown = clump / (this.clump ?? clump)
     drift.x = x - (x - drift.x) * grown
     drift.z = z - (z - drift.z) * grown
     if (!drift.hand) drift.z = (drift.z + seconds * pace) % lap
     this.clump = clump
   }
-  private pass(cmd: GPUCommandEncoder, view: GPUTextureView, pipeline: GPURenderPipeline, group: GPUBindGroup) {
+  private pass(
+    cmd: GPUCommandEncoder,
+    view: GPUTextureView,
+    pipeline: GPURenderPipeline,
+    group: GPUBindGroup,
+  ) {
     const pass = cmd.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }] })
     pass.setPipeline(pipeline)
     pass.setBindGroup(0, group)
@@ -179,35 +203,76 @@ export class OutfallMonitor {
     this.close()
     const context = this.canvas.getContext('webgpu')
     if (!context) throw Error('The outfall needs a WebGPU canvas')
-    const format = navigator.gpu.getPreferredCanvasFormat(), module = device.createShaderModule({ label: 'Outfall', code: outfallShader() })
-    const make = (entryPoint: string, target: GPUTextureFormat) => device.createRenderPipeline({
-      label: `Outfall ${entryPoint}`, layout: 'auto', vertex: { module, entryPoint: 'vertex' }, fragment: { module, entryPoint, targets: [{ format: target }] },
-    })
+    const format = navigator.gpu.getPreferredCanvasFormat(),
+      module = device.createShaderModule({ label: 'Outfall', code: outfallShader() })
+    const make = (entryPoint: string, target: GPUTextureFormat) =>
+      device.createRenderPipeline({
+        label: `Outfall ${entryPoint}`,
+        layout: 'auto',
+        vertex: { module, entryPoint: 'vertex' },
+        fragment: { module, entryPoint, targets: [{ format: target }] },
+      })
     const grain = device.createTexture({
-      label: 'Outfall noise', size: [grains, grains], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      label: 'Outfall noise',
+      size: [grains, grains],
+      format: 'r8unorm',
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     })
     device.queue.writeTexture({ texture: grain }, noise(), { bytesPerRow: grains }, [grains, grains])
     const kit: Kit = {
-      device, context, format, grain,
-      wall: make('plate', 'rgba16float'), liquid: make('liquid', format),
-      frame: device.createBuffer({ size: this.numbers.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
-      linear: device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat' }),
+      device,
+      context,
+      format,
+      grain,
+      wall: make('plate', 'rgba16float'),
+      liquid: make('liquid', format),
+      frame: device.createBuffer({
+        size: this.numbers.byteLength,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      }),
+      linear: device.createSampler({
+        magFilter: 'linear',
+        minFilter: 'linear',
+        addressModeU: 'repeat',
+        addressModeV: 'repeat',
+      }),
     }
     context.configure({ device, format, alphaMode: 'opaque' })
     this.kit = kit
     return kit
   }
   /** Paints what stands still, once for each size. */
-  private wall({ device, wall, liquid, frame, grain, linear }: Kit, cmd: GPUCommandEncoder, width: number, height: number, view: OutfallView) {
+  private wall(
+    { device, wall, liquid, frame, grain, linear }: Kit,
+    cmd: GPUCommandEncoder,
+    width: number,
+    height: number,
+    view: OutfallView,
+  ) {
     this.canvas.width = width
     this.canvas.height = height
     this.still?.texture.destroy()
     const texture = device.createTexture({
-      label: 'Outfall wall', size: [width, height], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+      label: 'Outfall wall',
+      size: [width, height],
+      format: 'rgba16float',
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
     })
-    const shared = [{ binding: 0, resource: { buffer: frame } }, { binding: 1, resource: linear }, { binding: 2, resource: grain.createView() }]
-    this.pass(cmd, texture.createView(), wall, device.createBindGroup({ layout: wall.getBindGroupLayout(0), entries: shared }))
-    const group = device.createBindGroup({ layout: liquid.getBindGroupLayout(0), entries: [...shared, { binding: 3, resource: texture.createView() }] })
+    const shared = [
+      { binding: 0, resource: { buffer: frame } },
+      { binding: 1, resource: linear },
+      { binding: 2, resource: grain.createView() },
+    ]
+    this.pass(
+      cmd,
+      texture.createView(),
+      wall,
+      device.createBindGroup({ layout: wall.getBindGroupLayout(0), entries: shared }),
+    )
+    const group = device.createBindGroup({
+      layout: liquid.getBindGroupLayout(0),
+      entries: [...shared, { binding: 3, resource: texture.createView() }],
+    })
     this.still = { texture, group, view }
     return this.still
   }

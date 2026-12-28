@@ -3,7 +3,7 @@ import { isList, isName, Name, show, sourceText, type Value } from '../sim/lisp'
 import { previousTitles } from '../sim/config'
 import { sceneCatalog } from '../sim/scene-search'
 import type { Tour, Cue } from '../sim/tours'
-import { appDirectory, findApps, canEmbed, type AppId, type EmbeddedApp } from './app-directory'
+import { appCatalog, appDirectory, findApps, canEmbed, type AppId, type EmbeddedApp } from './app-directory'
 import { isChoice } from './catalog'
 import type { Field } from './fields'
 import { fieldNamed, isNumber, isToggle } from './lisp-names'
@@ -34,8 +34,10 @@ export function studioSyntax(name: string, args: readonly Value[], library: Map<
   if (!isName(first) || !/^[a-z][a-z0-9-]*$/.test(first.text) || !second || (name === 'defapp' && args.length !== 2))
     throw Error(`Use a name and a definition. Try (help "${name}").`)
   const app = name === 'defapp'
-  if (app && nativeApp(first.text, true)) throw Error('That name belongs to a built-in app.')
   const key = name + ' ' + first.text
+  // A published title can change after someone has saved a layout by that name.
+  if (app && (Object.hasOwn(appDirectory, first.text) || (!restoring && !library.has(key) && nativeApp(first.text, true))))
+    throw Error('That name belongs to a built-in app.')
   // Keep a saved tour available to (source) even when a cue no longer
   // resolves. Playback and editing still check every cue before starting.
   let definition: Value = app ? second : args.slice(1)
@@ -65,9 +67,11 @@ export function called<T>(all: readonly T[], title: (item: T) => string, wanted:
   const whole = all.filter((item) => ` ${title(item).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${name} `))
   return whole.length ? whole : all.filter((item) => title(item).toLowerCase().includes(name))
 }
+const byTitle = new Map<string, AppId>(appCatalog.map(({ name, id }) => [name.toLowerCase(), id]))
 export function nativeApp(name: string, exact = false) {
   const lower = name.trim().toLowerCase()
-  const match = (Object.keys(appDirectory) as AppId[]).find(id => id === lower || appDirectory[id].title.toLowerCase() === lower)
+  if (Object.hasOwn(appDirectory, lower)) return lower as AppId
+  const match = byTitle.get(lower)
   if (match || exact) return match
   const found = findApps(name).ids
   if (found.length !== 1) throw Error(`Choose one app with (apps ${show(name)}).`)
@@ -88,7 +92,7 @@ export function makePanel(root: Value, custom: (name: string) => Value | undefin
       // Keep older saved layouts usable without mounting another draft or preview.
       if (id === 'timeline' || id === 'onair') {
         const name = appDirectory[id].title
-        return { kind: 'button', title: 'Open ' + name, action: '(open ' + show(name) + ')' }
+        return { kind: 'button', title: 'Open ' + name, action: '(open ' + show(id) + ')' }
       }
       if (!id || !canEmbed(id)) throw Error(`Use (open ${show(title)}) for that app.`)
       return { kind: 'native', id, title: appDirectory[id].title }

@@ -74,6 +74,7 @@ const fixedNames = () => spelled ??= [...Object.keys(commands), ...Object.keys(t
 
 const commands: Record<string, string> = Object.fromEntries(Object.entries(examples).filter(([key]) =>
   !words.includes(key) && !Object.hasOwn(things, key) && !['lists', 'loops', 'conditions'].includes(key)))
+const openEvents = { text: `(open ${show(appDirectory.events.title)})`, fill: '(open "events")' }
 const help: readonly Line[] = [
   { fill: '(flow)', text: '(flow)', note: 'Read a setting' },
   { fill: '(flow 18)', text: '(flow 18)', note: 'Change it' },
@@ -84,7 +85,7 @@ const help: readonly Line[] = [
   { fill: '(scenes "rain")', text: '(scenes "rain")', note: 'Look for scenes' },
   { fill: '(scene "lamp street")', text: '(scene "lamp street")', note: 'Load a scene' },
   { fill: '(help "topics")', text: '(help "topics")', note: 'Browse apps, layouts, controllers, scopes, tours, sound and language. Try (help "embed").' },
-  { fill: '(open "Event Viewer")', text: '(open "Event Viewer")', note: 'Open an app. Also (close), (events), (history), (undo) and (redo)' },
+  { ...openEvents, note: 'Open an app. Also (close), (events), (history), (undo) and (redo)' },
   { fill: '(defun storm () (rain 90) (wind 3))', text: '(defun storm () (rain 90) (wind 3))', note: `Your own. (storm) runs it, (describe 'storm) shows it` },
 ]
 const most = 12
@@ -532,7 +533,7 @@ export class SceneLisp {
         const ids = name === 'apps' ? findApps(query).ids : this.library.has('defapp ' + query.toLowerCase()) ? [] : [nativeApp(query)!]
         const lines = ids.map(id => () => {
           const action = canEmbed(id) ? 'embed' : 'open'
-          return { text: titleOf(id), note: appNotes[id].use, fill: '(' + action + ' ' + show(titleOf(id)) + ')' }
+          return { text: titleOf(id), note: appNotes[id].use, fill: '(' + action + ' ' + show(id) + ')' }
         })
         const custom = this.definitions('defapp ', query)
         this.list([...custom.map(title => () => ({ text: title, fill: '(embed ' + show(title) + ')' })), ...lines], 'apps')
@@ -629,7 +630,7 @@ export class SceneLisp {
     }
     if (this.leaving) openApps.delete('lisp')
     const all = name === 'close' ? [...openApps] : findApps().ids
-    const line = (id: AppId): Line => ({ text: titleOf(id), note: appDirectory[id].group, fill: `(${name} ${show(titleOf(id))})` })
+    const line = (id: AppId): Line => ({ text: titleOf(id), note: appDirectory[id].group, fill: `(${name} ${show(id)})` })
     if (wanted === undefined) {
       this.list(all.map((id) => () => line(id)), 'apps')
       return all.map(titleOf)
@@ -654,7 +655,7 @@ export class SceneLisp {
     const source = sources.find((name) => name.toLowerCase() === wanted.trim().toLowerCase())
     const found = findEvents(events, source ? { source, query: '' } : { source: '', query: wanted }).reverse()
     this.list(found.map(({ at, level, source: from, message }) => () => ({ text: `${clockTime(at)}  ${message}`, note: level === 'Information' ? from : `${from}, ${level}` })), 'events')
-    if (found.length) this.listing.push({ text: '(open "Event Viewer")', note: 'See them with their details', fill: '(open "Event Viewer")' })
+    if (found.length) this.listing.push({ ...openEvents, note: 'See them with their details' })
     return found.map(({ at, level, source: from, message }) => [clockTime(at), level, from, message])
   }
   private get past() {
@@ -733,7 +734,18 @@ export class SceneLisp {
       }
     }
     const texts = args.length || own ? [] : this.texts(head ?? '', key, app)
-    const found = completion(place, texts, text ? '' : '"', close)
+    const open = text ? '' : '"'
+    const found = completion(place, texts, open, close)
+    if (found.options.length && (head === 'embed' || head === 'describe-app' || head === 'open' || head === 'close')) {
+      // Match and display titles. Only a chosen native app puts its permanent ID
+      // in the program. A shared prefix still completes part of a title.
+      const ids = new Map(texts.map(item => [item.text, item.id]))
+      const options = found.options.map(option => {
+        const id = ids.get(option.text)
+        return id ? { ...option, insert: open + id + close } : option
+      })
+      return { ...found, options, agreed: found.agreed && options.length === 1 ? options[0]!.insert : found.agreed }
+    }
     // A variable can stand anywhere, but only once someone starts to type it.
     return text || found.options.length || !typed ? found : completion(place, this.own().filter(({ text }) => this.lisp.holds(text)), '', space)
   }
@@ -752,16 +764,19 @@ export class SceneLisp {
     })
   }
   /** What goes in quotes after a name. */
-  private texts(head: string, key: Field | undefined, { openApps, tours }: AppView): Candidate[] {
+  private texts(head: string, key: Field | undefined, { openApps, tours }: AppView): (Candidate & { id?: AppId })[] {
     if (key) return isChoice(key) ? choices[key][1].map((text) => ({ text })) : []
     if (head === 'events') return sources.map((text) => ({ text }))
     if (head === 'help') return [...topics, ...allFields().map(lispName)].map(text => ({ text }))
     if (head === 'tour' || head === 'play' || head === 'edit-tour') return [...this.definitions('deftour ', ''), ...(tours?.() ?? []).map(t => t.name)].map(text => ({ text }))
     if (head === 'source') return [...this.definitions('defapp ', ''), ...this.definitions('deftour ', '')].map(text => ({ text }))
-    if (head === 'embed' || head === 'describe-app') return [...this.definitions('defapp ', ''), ...findApps().ids.filter(canEmbed).map(titleOf)].map(text => ({ text }))
+    if (head === 'embed' || head === 'describe-app') return [
+      ...this.definitions('defapp ', '').map(text => ({ text })),
+      ...findApps().ids.filter(id => head === 'describe-app' || canEmbed(id)).map(id => ({ id, text: titleOf(id), words: id })),
+    ]
     if (head === 'open' || head === 'close') {
       const ids = head === 'close' ? [...openApps ?? []] : findApps().ids
-      return ids.map(id => ({ text: titleOf(id), note: () => appDirectory[id].group, words: `${id} ${appDirectory[id].group}` }))
+      return ids.map(id => ({ id, text: titleOf(id), note: () => appDirectory[id].group, words: `${id} ${appDirectory[id].group}` }))
     }
     if (head !== 'scene') return []
     return sceneCatalog().map(({ name, description }) => ({ text: show(name).slice(1, -1), note: () => description, words: description }))

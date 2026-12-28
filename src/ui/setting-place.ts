@@ -1,10 +1,11 @@
+import { appTitles } from '../app-titles'
 import type { Settings } from '../sim/settings'
 import type { AppId } from './app-directory'
 import { emit } from './events'
 import type { Field } from './fields'
-import { instrumentFor, instrumentIds, instruments, type InstrumentId } from './instrument-catalog'
+import { instrumentFor, type InstrumentId } from './instrument-catalog'
 import { pathFor, pathWindow } from './paths'
-import { otherLocations } from './setting-locations'
+import { fallbackApps } from './setting-locations'
 import { heldInExplorer, takenOver } from './setting-entry'
 
 /** The window a setting has a control in, by the name on that window. */
@@ -16,19 +17,12 @@ export interface SettingPlace {
   readonly app?: AppId
 }
 
-const titled = new Map<string, InstrumentId>(instrumentIds.map((id) => [`Apps › ${instruments[id].title}`, id]))
 /** The app with a control for a setting. The owner comes first. Without one,
  * another app can still show the control, as Pour does with the nozzle. None
  * is the way in while a switch in Explorer keeps the setting idle. */
 export function appFor(key: Field, scene?: Settings): InstrumentId | undefined {
   if (scene && heldInExplorer(key, scene)) return
-  const own = instrumentFor(key, scene)
-  if (own) return own
-  for (const path of otherLocations[key] ?? []) {
-    const app = titled.get(path)
-    if (app) return app
-  }
-  return
+  return instrumentFor(key, scene) ?? fallbackApps.get(key)
 }
 
 /** Where a jump to this setting goes. Explorer has the ones without a window
@@ -36,13 +30,12 @@ export function appFor(key: Field, scene?: Settings): InstrumentId | undefined {
 export function settingPlace(key: Field, scene?: Settings): SettingPlace {
   const path = pathFor(key)
   const window = pathWindow(path)
-  if (window === 'color') return { window, name: 'K0LORS', app: 'color' }
-  if (window === 'mixer') return { window, name: 'Mixer', app: 'mixer' }
-  if (window === 'input') return { window, name: 'Input', app: 'input' }
+  if (window === 'color' || window === 'mixer' || window === 'input')
+    return { window, name: appTitles[window], app: window }
   if (window === 'macros') return { window, name: 'Scene macros' }
   if (path.startsWith('A/B')) return { window: 'mix', name: 'A/B mix' }
   const app = (scene && takenOver(key, scene)) ?? appFor(key, scene)
-  if (app) return { window: 'apps', name: instruments[app].title, app }
+  if (app) return { window: 'apps', name: appTitles[app], app }
   return { window: 'explorer', name: 'Explorer' }
 }
 

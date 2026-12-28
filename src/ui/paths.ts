@@ -1,8 +1,10 @@
+import { appTitles } from '../app-titles'
 import { mixerPath } from './mixer-address'
 import type { Settings } from '../sim/settings'
-import { instrumentFor, instruments } from './instrument-catalog'
+import { instrumentFor } from './instrument-catalog'
 import { sendFor } from '../sim/zone-effects'
 import type { Field } from './fields'
+import { appLocation } from './setting-paths'
 import { otherLocations, settingLocations } from './setting-locations'
 
 const index = new Map<string, string>()
@@ -21,7 +23,7 @@ const primary: Partial<Record<Field, string>> = {
 export const inExplorer = (key: Field) => /^(Fluid|World|Motion|Render)\b/.test(index.get(key) ?? '')
 export function pathFor(key: Field, scene?: Settings) {
   const app = instrumentFor(key, scene)
-  if (app) return `Apps › ${instruments[app].title}`
+  if (app) return appLocation(app)
   const effect = sendFor(key)
   if (effect === 'reveal') return 'A/B › Second scene'
   if (effect) return index.get(effect) ?? 'Render'
@@ -37,7 +39,12 @@ export function pathWindow(path: string) {
   return windows.includes(panel) ? panel.toLowerCase() as 'input' | 'mixer' | 'color' | 'macros' | 'apps' : undefined
 }
 /** The app a setting belongs to, as its window names itself. */
-export const appPath = (path: string) => path.replace(/^Color\b/, 'Apps › K0LORS')
+export function appPath(path: string) {
+  const id = pathWindow(path)
+  if (id === 'color') return appLocation(id) + path.slice(id.length)
+  if (id === 'input' || id === 'mixer') return appTitles[id] + path.slice(id.length)
+  return path
+}
 
 /** A linked river shares these with the falls, which always use them. */
 export const sharedWater: readonly Field[] = ['turbulence', 'chop', 'foam']
@@ -46,7 +53,7 @@ export const sharedWater: readonly Field[] = ['turbulence', 'chop', 'foam']
 // change the scene to make a control available.
 export function inspectorPath(key: Field, linked: boolean, river = true) {
   const home = pathFor(key)
-  if (home !== 'Fluid › Upstream river' && home !== 'Apps › Upstream River') return home
+  if (home !== 'Fluid › Upstream river' && home !== appLocation('river')) return home
   if (linked && ['riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam'].includes(key))
     return `${home} › Turn off Link to waterfall`
   if (!linked && key === 'riverSpeed') return `${home} › Turn on Link to waterfall`

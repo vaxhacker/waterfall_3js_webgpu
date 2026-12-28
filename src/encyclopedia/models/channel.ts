@@ -9,8 +9,11 @@ export const froude = (speed: number, depth: number) => speed / Math.sqrt(gravit
 /** Depth at which a flow per meter of width carries the least energy. A
  * calm river passes through it just before the edge: (q²/g)^⅓. */
 export const criticalDepth = (perMeter: number) => Math.cbrt(perMeter ** 2 / gravity)
-/** Depth at the edge itself, after Rouse (1936). */
-export const brinkDepth = (perMeter: number) => 0.715 * criticalDepth(perMeter)
+/** End-depth ratio for a rectangular free overfall, after Rouse (1936). */
+const endDepthRatio = 0.715
+export const brinkDepth = (perMeter: number) => endDepthRatio * criticalDepth(perMeter)
+/** Inverse of brinkDepth, flow per meter of wet width. */
+export const brinkFlow = (depth: number) => Math.sqrt(gravity * (depth / endDepthRatio) ** 3)
 export const brinkSpeed = (perMeter: number) => perMeter / brinkDepth(perMeter)
 /** How far out the sheet lands, leaving level and falling freely. */
 export const reach = (speed: number, height: number) => speed * Math.sqrt((2 * height) / gravity)

@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { nativeGpu } from './native-gpu.mjs'
-import { withParts } from './wgsl-parts.mjs'
+import { readShader, withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   // A monitor in this process can remove its temporary WebGPU flags
@@ -284,7 +283,7 @@ test('in a morph ice is built once, and melts before its water leaves it', () =>
 
 test('a drop from an icicle goes on from where it is when its pace moves, whatever the age of the scene', async () => {
   // The sum that the shader does with the numbers it gets, the share of the seed rounded as there.
-  const text = await readFile('src/gpu/ice-cone.wgsl', 'utf8')
+  const text = readShader('ice-cone')
   const sum = text.slice(text.indexOf('let rate=ice.skin.w'), text.indexOf('let since=')).replace(/\blet\b/g, 'const').replace('fract(s.form.z*7.31)', 'share(s.form.z)').replace(/\w+Seconds\(/, 'seconds(')
   const place = new Function('share', 'ice', 's', 'mix', 'max', 'fract', 'sqrt', 'seconds', 'clockRounds', `${sum} return [t/(hang+fall),1./(hang+fall)]`)
   const drops = ({ icicles, frame }, time) => new Map(Array.from({ length: icicles.length / 16 }, (_, k) => icicles.slice(16 * k, 16 * k + 16)).filter((d) => d[13] === 1).map((d) => [d[10],
@@ -438,7 +437,7 @@ test('no plant of the pond sticks out of the snow on it', () => {
 })
 
 test('the pool knows the ice that floats on it by its mark', async () => {
-  const [pool, floe] = await Promise.all(['pool', 'ice-cone'].map((name) => readFile(`src/gpu/${name}.wgsl`, 'utf8')))
+  const [pool, floe] = ['pool', 'ice-cone'].map(readShader)
   const mark = pool.match(/const FLOE=(\d+\.);/)?.[1]
   assert.ok(mark && floe.slice(floe.indexOf('fn iceGroundFS')).includes(`atmospheric(p,color),${mark})`))
 })

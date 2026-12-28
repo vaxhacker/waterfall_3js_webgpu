@@ -55,8 +55,8 @@ export function paintLeaders({ c, shape, line, segment }: Brush, { stops, cutY, 
   const lead = (name: Stop, side: -1 | 0 | 1, bend: number) => {
     const box = label(name), point = place(stops[name]), middle = box.top + box.height * .5
     // A far stop on another line gets a straight slant, clear of the other leaders.
-    const slant = (name === 'riverWidth' || name === 'meander') && Math.abs(point[0] - box.left - box.width / 2) > 200
-    const d = slant ? 999 : bend * (narrow ? .65 : 1)
+    const reach = Math.abs(point[0] - box.left - box.width / 2)
+    const d = bend * (narrow ? .65 : 1) + (name === 'riverWidth' || name === 'meander' ? Math.max(0, reach - 200) : 0)
     if (!side) {
       const x = (box.left + box.right) / 2
       return leader([[x, box.top - 2], [point[0], box.top - 2 - d], point])
