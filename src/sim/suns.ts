@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { distantStar, type OrreryFrame } from './orrery'
 import type { Settings } from './settings'
 import { bowSource } from './water-light'

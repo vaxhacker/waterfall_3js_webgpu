@@ -3,7 +3,7 @@
  * does to the look of each liquid.
  */
 import { hasGorge } from './basalt-gorge'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { hasLakeCliff } from './lake-cliff'
 import { shareOf } from './liquid-mix'
 import { liquids, type Liquid } from './liquids'

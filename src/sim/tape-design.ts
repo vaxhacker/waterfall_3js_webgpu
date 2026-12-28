@@ -1,7 +1,7 @@
 import { tapeSaturation, tapeBias, tapeStock } from './coating-design'
 import { toneFields, toneInitial, toneKeys, type ToneField } from './strip-eq'
 import { valveBias, valveSag } from './valve-design'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 
 export const tapeReturns = ['TapeA', 'TapeB'] as const
 export type TapeReturn = (typeof tapeReturns)[number]

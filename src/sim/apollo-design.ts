@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import archive from './apollo-tapes.json'
 
 export const apolloTapes = archive.map(({ file, day, title, from, to, calls, mission = 11 }) => ({

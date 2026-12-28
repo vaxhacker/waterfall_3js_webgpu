@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import type { TonePoint } from './equalizer'
+import { defineDials } from '@waterfallsim/sdk/parameters'
+import type { TonePoint } from '@waterfallsim/sdk/audio/eq'
 import { channelIds, trackName, type TrackId } from './insert-design'
 
 // The index travels with scene links and modulation. Append new voicings.

@@ -7,7 +7,7 @@
  * waits below reads it: waves, foam, wet rock, splash, dye and sound. The look
  * is in boil-falls.wgsl and boil-fog.wgsl.
  */
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { slides, type SlideWorld } from './rock-slide'
 import { settingGroup } from './setting-group'
 import type { Settings } from './settings'

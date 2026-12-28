@@ -3,7 +3,7 @@
  * the existing notes in its scale and leaves the instruments and rhythm alone.
  * Mood 0 is Off and changes nothing.
  */
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import type { AudioDesign } from './audio-design'
 
 // ── Moods ───────────────────────────────────────────────────────────────

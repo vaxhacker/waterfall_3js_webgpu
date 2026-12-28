@@ -1,5 +1,5 @@
 import { html, type LitElement } from 'lit'
-import { peakReader } from '../sim/audio-nodes'
+import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { anySolo, type MeterId } from '../sim/mixer'
 import type { Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'

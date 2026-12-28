@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import { LivePicture, showPicture, type Sheet } from './live-picture'
 import type { RedwoodLook } from './redwood-drawing'
-import { requiredElements } from './required-element'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import { sheetOf } from './sheet-helper'
 import styles from './styles/foot-drawing.css'
 

@@ -1,5 +1,5 @@
-import type { audioNodes } from './audio-nodes'
-import { defineDials } from './dials'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 
 export const fireSound = defineDials({
   audioFlame: [

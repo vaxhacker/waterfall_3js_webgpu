@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { excavated } from './liminal'
 import { machineExcavated } from './machines'
 import type { Settings } from './settings'

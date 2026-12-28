@@ -4,7 +4,7 @@ import { dripMoment, dripPace, dripPlaces, dripThickness, hangingDrop, maxDripPl
 import { RibbonProfile, beadNoise, formDials, maxFlyingBeads } from './liquid-forms'
 import { riverAt, riverPoint, riverYaw } from './channel'
 import type { OrbResponse } from './sphere-contacts'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { shareOf } from './liquid-mix'
 import type { Settings } from './settings'
 

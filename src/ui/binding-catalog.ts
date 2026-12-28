@@ -1,5 +1,5 @@
 import { adjustable, commands, isCommand, label, movement, slider, type Target } from '../controls/bindings'
-import { keyRows, padChannels, sourceLabel } from '../controls/input-names'
+import { keyRows, padChannels, sourceLabel } from '@waterfallsim/sdk/input'
 import type { BindingState } from '../controls/profiles'
 import { once } from '../sim/once'
 import { controls, type Settings } from '../sim/settings'

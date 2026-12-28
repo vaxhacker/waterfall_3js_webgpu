@@ -33,7 +33,7 @@ import { repeatSettings } from './surge-pattern'
 import { tensionSettings } from './tension'
 import { underwaterSettings } from './underwater'
 import { treeRootSettings } from './tree-roots'
-import { videoEffectSettings } from './video-effects'
+import { videoEffectSettings } from '@waterfallsim/studio/scene/video-effects'
 import { stainSettings } from './water-stain'
 
 /** Groups of settings that came after scenes were being shared. Add a new one

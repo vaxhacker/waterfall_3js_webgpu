@@ -1,5 +1,5 @@
 import { audioModule, sceneFailure } from './audio-module'
-import { glideLead } from './audio-nodes'
+import { glideLead } from '@waterfallsim/sdk/audio/nodes'
 import { delayBank } from './audio-timing'
 import { watchMeter } from './worklet-meter'
 import { aheadSeconds, glueKeys, type GlueDesign } from './glue-design'

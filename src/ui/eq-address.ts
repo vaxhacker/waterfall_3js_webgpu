@@ -1,4 +1,4 @@
-import { eqKey, eqPresets, type EQBus, type EQField, type Tuning } from '../sim/equalizer'
+import { eqKey, eqPresets, type EQBus, type EQField, type Tuning } from '@waterfallsim/sdk/audio/eq'
 import { deviceKeys, type TrackId, type Binding } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'

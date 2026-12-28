@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { forgeDials, forgeWheel } from './forge'
 import type { Settings } from './settings'
 

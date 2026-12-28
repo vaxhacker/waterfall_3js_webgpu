@@ -2,7 +2,7 @@ import { html, svg } from 'lit'
 import { forecastAt, forecastDials, stormOffset } from '../sim/forecast-cycle'
 import type { Settings } from '../sim/settings'
 import { SettingsPanel } from './fields'
-import { requiredElements } from './required-element'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/forecast-timeline.css'
 

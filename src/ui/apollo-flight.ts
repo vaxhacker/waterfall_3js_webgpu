@@ -5,7 +5,7 @@ import { emit } from './events'
 import { craft } from './apollo-craft'
 import { paintMoon } from './apollo-moon'
 import { two } from './apollo-display'
-import { requiredElements } from './required-element'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import style from './styles/apollo-flight.css'
 
 const phases: Record<number, string> = {

@@ -1,5 +1,5 @@
 import type { Settings } from './settings'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { audioPresets } from './audio-design'
 
 export const saver = defineDials({

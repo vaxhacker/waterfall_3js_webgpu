@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { redwoodsGrow } from './redwoods'
 import { settingGroup } from './setting-group'
 import { automated } from './moss-growth'

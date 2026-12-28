@@ -8,6 +8,12 @@ export {
   bandID,
   createEqualizer,
   eqCurve,
+  eqPlan,
+  eqRecipes,
+  inputEQDefaults,
+  inputEQControls,
+  inputEQAdvice,
+  toneCurve,
   eqKey,
   eqModes,
   eqPoints,
@@ -25,7 +31,7 @@ export {
   type TonePoint,
 } from '../../../src/sim/equalizer'
 export { outputEQControls, type Tuning }
-export { plotCurve, plotFrequencies } from '../../../src/sim/eq-plot'
+export { plotCurve, plotFrequencies, plotX, plotY, plotPoints } from '../../../src/sim/eq-plot'
 
 export type OutputEQSettings = Tuning<'audio'>
 export interface EQSetup {

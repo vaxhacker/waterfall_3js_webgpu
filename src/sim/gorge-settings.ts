@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { settingGroup } from './setting-group'
 
 /** These controls belong to the formation. The deck meets the same two banks

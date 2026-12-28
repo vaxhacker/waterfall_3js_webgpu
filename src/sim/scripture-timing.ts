@@ -1,4 +1,4 @@
-import { fadeOut } from './audio-nodes'
+import { fadeOut } from '@waterfallsim/sdk/audio/nodes'
 import { playableAt } from './note-output'
 import type { PulseClock } from './pulse-clock'
 import type { recordingShelf } from './recording-shelf'

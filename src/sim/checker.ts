@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { FLOOR_SIDE } from './hard-floor'
 import type { Body } from './dynamics'
 import type { Settings } from './settings'

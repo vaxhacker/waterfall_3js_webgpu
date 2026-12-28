@@ -1,7 +1,9 @@
 # WaterfallSim SDK
 
-Local development preview for ES module projects. Each of the six imports
-works independently. Only the controls use Lit.
+Local development preview for ES module projects. The seven entry points ship
+as JavaScript with declarations. Only the controls use Lit. The EQ uses
+the public audio nodes entry internally. Larger systems, including the
+scene runtime and render passes, live in the optional Studio package.
 This package is private. Install the archive built by `npm run sdk:pack` in the
 WaterfallSim checkout. The command prints its path. Install from your app
 with `npm install /path/to/waterfallsim-sdk-0.1.0-dev.0.tgz`. Add `lit@^3.3.3`
@@ -158,3 +160,10 @@ right in split modes. The plot covers 20 Hz to 20 kHz and clamps the display
 to ±18 dB. Plotting requires no audio device.
 
 Licensed under AGPL-3.0-only. See LICENSE in this archive.
+
+## Shared audio nodes
+
+Use `@waterfallsim/sdk/audio/nodes` for the Web Audio helpers used by
+the studio mixer and EQ. `audioNodes(context)` creates a set of factories
+bound to a host context. `hold` and `fadeOut` schedule parameter changes.
+The host owns its context, connections and transport.

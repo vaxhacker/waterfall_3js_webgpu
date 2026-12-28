@@ -1,7 +1,7 @@
 // Run against a real tarball. The fixture can see only what a caller installs.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { install } from '../build/sdk-install.mjs'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -13,40 +13,12 @@ const { archive, manifest, files } = await packSDK()
 const root = process.cwd()
 const tsc = join(dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin/tsc')
 const output = join(root, '.cache/sdk')
-const lock = JSON.parse(await readFile('package-lock.json', 'utf8'))
-const integrity = 'sha512-' + createHash('sha512').update(await readFile(archive)).digest('base64')
 const name = manifest.name
 const installed = 'node_modules/' + name
 const text = (folder, path) => readFile(join(folder, path), 'utf8')
 assert.equal(name, '@waterfallsim/sdk')
 assert.ok(files.includes('LICENSE') && files.includes('README.md'))
 assert.ok(files.every(path => !path.endsWith('.ts') || path.endsWith('.d.ts')), 'Source leaked into archive')
-
-// Reuse the exact Lit versions and integrity records already locked by npm ci.
-// No registry metadata lookup, local packages, aliases or workspace links.
-async function install(folder, controls) {
-  await copyFile(archive, join(folder, 'sdk.tgz'))
-  const dependencies = { [name]: 'file:sdk.tgz' }
-  const packages = { '': { dependencies }, [installed]: {
-    version: manifest.version, integrity, resolved: 'file:sdk.tgz',
-    peerDependencies: manifest.peerDependencies, peerDependenciesMeta: manifest.peerDependenciesMeta,
-  } }
-  function include(peer) {
-    const key = 'node_modules/' + peer
-    if (packages[key]) return
-    const item = lock.packages[key]
-    assert.ok(item?.integrity, 'Missing locked package ' + peer)
-    packages[key] = item
-    for (const child of Object.keys(item.dependencies ?? {})) include(child)
-  }
-  if (controls) {
-    dependencies.lit = lock.packages['node_modules/lit'].version
-    include('lit')
-  }
-  await writeFile(join(folder, 'package.json'), JSON.stringify({ private: true, type: 'module', dependencies }))
-  await writeFile(join(folder, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages }))
-  execFileSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: folder, stdio: 'inherit' })
-}
 
 async function checkTypes(folder, file, controls) {
   await writeFile(join(folder, 'tsconfig.json'), JSON.stringify({
@@ -78,7 +50,7 @@ if (!curve.every(n => Math.abs(n + 4.5) < 1e-6)) throw Error('Unexpected EQ resp
 async function consume(folder, example, modules, helpers = []) {
   const controls = modules.includes('controls')
   await mkdir(folder)
-  await install(folder, controls)
+  await install(folder, [{ archive, manifest }], controls ? ['lit'] : [])
   const file = example ? 'main.ts' : 'eq.ts'
   if (example) await copyFile(join('examples', example, 'main.ts'), join(folder, file))
   else await writeFile(join(folder, file), eqCheck)
@@ -110,14 +82,18 @@ async function consume(folder, example, modules, helpers = []) {
 
 const work = await mkdtemp(join(tmpdir(), 'waterfallsim-consumer-'))
 try {
-  await consume(join(work, 'audio'), null, ['audio/eq'])
+  await consume(join(work, 'audio'), null, ['audio/eq', 'audio/nodes'])
   await consume(join(work, 'controls'), 'controls', ['controls', 'parameters', 'dom'])
   await consume(join(work, 'notes'), 'notes', ['history', 'dom'])
   await consume(join(work, 'input'), 'input', ['input', 'dom'])
-  await consume(join(work, 'mixer'), 'mixer', ['audio/eq', 'controls', 'parameters', 'history', 'dom'], ['transport.ts'])
+  await consume(join(work, 'mixer'), 'mixer', ['audio/eq', 'audio/nodes', 'controls', 'parameters', 'history', 'dom'], ['transport.ts'])
   if (process.argv.includes('--browser')) {
     const { checkBrowser } = await import('./sdk-browser.mjs')
-    await checkBrowser(await text(join(work, 'audio'), installed + '/audio/eq.js'), work)
+    const { outputFiles } = await build({
+      absWorkingDir: join(work, 'audio'), entryPoints: ['@waterfallsim/sdk/audio/eq'],
+      bundle: true, format: 'esm', target: 'es2022', write: false,
+    })
+    await checkBrowser(outputFiles[0].text, work)
   }
 } finally {
   await rm(work, { recursive: true, force: true })

@@ -1,5 +1,5 @@
 import type { AudioDesign } from './audio-design'
-import { stereoAnalysers } from './audio-nodes'
+import { stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
 import { swungSpan } from './pulse-clock'
 import { returnLimit } from './tekher-design'
 import { tekherStep, tekherTone, writeBurst } from './tekher-pattern'

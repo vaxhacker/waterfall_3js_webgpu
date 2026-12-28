@@ -1,7 +1,7 @@
 import { printDials } from './print-curve'
 import { Color, SRGBColorSpace } from 'three'
 import { parseHex } from './color'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { inkAdvice, inkDefaults, inks, inkSwitches } from './paint-cycle'
 
 // Stable material order, shared with the fragment entry points in zones.wgsl.

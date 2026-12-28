@@ -1,7 +1,7 @@
 import { chordPitch, moodPitch, writtenRoot } from './mood-design'
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { grainTrim } from './audio-water'
 import { grainNotes, grainRate, grainRoll, grainWindow } from './grain-score'
 import type { LiveGrain } from './grain-kernel'

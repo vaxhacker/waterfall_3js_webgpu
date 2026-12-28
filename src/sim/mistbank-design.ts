@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { gridDrive, valveBias, valveModel, valveModels, valveSag } from './valve-design'
 
 const shapes = ['Low shelf', 'Bell', 'High shelf'] as const

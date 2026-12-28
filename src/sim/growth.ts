@@ -1,5 +1,5 @@
 import { lichenGrows, mossGrows, mossPlacements } from './moss'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { machinePresent } from './machines'
 import type { Settings } from './settings'
 

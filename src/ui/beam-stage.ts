@@ -11,7 +11,7 @@ import type { CameraRig } from '../sim/camera'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { DesignTransit } from '../sim/designer-flow'
 import { curtain, diagram, swatch, target } from './beam-diagram'
-import { requiredElements } from './required-element'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/beam-stage.css'
 

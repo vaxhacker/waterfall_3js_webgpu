@@ -1,4 +1,4 @@
-import { HistoryTree, type HistoryCursor, type HistoryStep } from './history-tree'
+import { HistoryTree, type HistoryCursor, type HistoryStep } from '@waterfallsim/sdk/history'
 import { isMacro } from './macro-dials'
 import { macroLabel } from './macros'
 import { formerScene, presetIndex } from './config'

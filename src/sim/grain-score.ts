@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 
 // The figures are indexed by saved scenes. Intervals are semitones above
 // Transpose. A rest leaves the previous window and room tail to decay.

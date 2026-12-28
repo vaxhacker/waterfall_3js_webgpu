@@ -3,7 +3,7 @@
  * in the way of something else, and the shape of the rock.
  */
 import { hasGorge } from './basalt-gorge'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { shareOf } from './liquid-mix'
 import { rockLedges, rockNoise, rockOut, type RockProfile, type RockStep } from './rock-profile'
 import { settingGroup } from './setting-group'

@@ -3,7 +3,7 @@ import { maxAccentWindow } from '../sim/tours'
 import type { SlideOptions } from '../sim/slides'
 import { foundation } from './foundation'
 import { emit } from './events'
-import { rangeField } from './range-field'
+import { rangeField } from '@waterfallsim/sdk/controls'
 import styles from './styles/cue-rhythm.css'
 
 /** Each cue uses the same bounded listening window. */

@@ -1,7 +1,7 @@
 import meterStyles from './styles/stereo-meter.css'
 import { html, LitElement, nothing } from 'lit'
 import type { MeterId, MeterReader, MeterStage } from '../sim/mixer'
-import { requiredElements } from './required-element'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import { peakDb, VisibleMeter } from './visible-meter'
 
 const floor = -60

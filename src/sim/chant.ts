@@ -1,5 +1,5 @@
 import { moodOf, moodStep } from './mood-design'
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { chantLine, chantVowel, type ChantSettings } from './chant-score'
 import type { VoiceReading } from './voice'
 

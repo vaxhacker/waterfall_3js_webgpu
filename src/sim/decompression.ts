@@ -1,5 +1,5 @@
 import { hasGorge } from './basalt-gorge'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { shareOf } from './liquid-mix'
 import { slides, type SlideWorld } from './rock-slide'
 import type { Settings } from './settings'

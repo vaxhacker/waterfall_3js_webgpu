@@ -1,4 +1,4 @@
-import { videoEffectKeys, videoEffectsActive } from '../sim/video-effects'
+import { videoEffectKeys, videoEffectsActive } from '@waterfallsim/studio/scene/video-effects'
 import { defineApp } from './app-definition'
 
 export const videoEffectsApp = defineApp({

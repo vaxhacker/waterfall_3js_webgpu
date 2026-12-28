@@ -1,7 +1,7 @@
 /**
  * The kinds of moss and lichen, and the settings of how they grow.
  */
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
 

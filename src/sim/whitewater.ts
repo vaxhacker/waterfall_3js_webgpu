@@ -1,5 +1,5 @@
 import { hasGorge } from './basalt-gorge'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { gorgeImpact } from './gorge-flow'
 import { slides } from './rock-slide'
 import { slideLanding } from './slide-flow'

@@ -1,7 +1,6 @@
 import type { AppHandlers, FocusedApp, Scope } from './app-bindings'
 import type { Devices } from './devices'
-import { claimed, focusedKey, type KeyHandler as Handler } from './focused-key'
-import { keySource } from './input-names'
+import { claimed, focusedKey, keySource, type KeyHandler as Handler } from '@waterfallsim/sdk/input'
 
 export interface InputHost {
   devices: Devices

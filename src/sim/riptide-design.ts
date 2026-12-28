@@ -1,5 +1,5 @@
 import { tapeBias, tapeStock, tapeStocks } from './coating-design'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { gridDrive, valveBias, valveModel, valveModels, valveSag } from './valve-design'
 
 /** Each group is a sum. The parallel group taps the compressor output. */

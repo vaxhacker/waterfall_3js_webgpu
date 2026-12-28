@@ -1,7 +1,7 @@
 import { atAudioTime, delayBank, immediate, mixTiming, type MixTiming } from './audio-timing'
-import { type audioNodes, peakReader } from './audio-nodes'
+import { type audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
 import type { EffectChains } from './effect-chains'
-import type { TonePoint } from './equalizer'
+import type { TonePoint } from '@waterfallsim/sdk/audio/eq'
 import type { AreaResponse } from './environmental-acoustics'
 import type { tapeRack } from './tape'
 import type { ReturnFrame } from './return-stage'
@@ -14,7 +14,7 @@ import { toneFields, toneInitial, toneKeys, type ToneField, channelBands } from 
 import { auxKey, tape as tapeDesign, type TapeDesign, type TapeReturn } from './tape-design'
 
 import { mixerBuses, splitStrips, type Bus } from './strip-catalog'
-export { peakReader } from './audio-nodes'
+export { peakReader } from '@waterfallsim/sdk/audio/nodes'
 export { mixerBuses, type Bus, type Strip } from './strip-catalog'
 
 export type MeterId = Bus | TapeReturn | 'Master'

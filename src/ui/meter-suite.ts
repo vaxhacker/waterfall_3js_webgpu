@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, render, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { focusedKey } from '../controls/focused-key'
+import { focusedKey } from '@waterfallsim/sdk/input'
 import type { MeterId } from '../sim/mixer'
 import { setup, toggle } from './meter-controls'
 import { type MeterMonitor, type MonitorAudio, resumeMonitor } from './meter-monitor'

@@ -1,7 +1,7 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
-import { logarithmicDial } from '../sim/dials'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters'
 import { controls, defaults, type Parameter } from '../sim/settings'
 import { settingScale } from '../sim/value-scale'
 import { advice } from './advice'

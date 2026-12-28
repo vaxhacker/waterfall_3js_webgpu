@@ -11,7 +11,11 @@ import { alignShots, cleanMix } from '../sim/match-cut'
 import { morph, isBlend, type SlideFrame, type Transition } from '../sim/slides'
 import { draftFrame } from '../sim/frames'
 import type { Settings } from '../sim/settings'
-import { videoEffectDials, videoEffectsActive, videoEffectsBetween } from '../sim/video-effects'
+import {
+  videoEffectDials,
+  videoEffectsActive,
+  videoEffectsBetween,
+} from '@waterfallsim/studio/scene/video-effects'
 import { stainActive } from '../sim/water-stain'
 import { halfway, landscapes } from './cache'
 import { fieldKey } from './field'

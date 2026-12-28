@@ -1,7 +1,7 @@
 import { compressor, compressorDefaults } from './input-compressor'
 import { waterfallInput } from './environmental-design'
 import { sceneDials } from './scene-signals'
-import { inputEQAdvice, inputEQControls, inputEQDefaults } from './equalizer'
+import { inputEQAdvice, inputEQControls, inputEQDefaults } from '@waterfallsim/sdk/audio/eq'
 
 import { manualSensitivity } from './music-follow'
 export const detectorDefaults = {

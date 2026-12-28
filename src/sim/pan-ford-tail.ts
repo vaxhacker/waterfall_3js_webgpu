@@ -1,4 +1,4 @@
-import { afterFade } from './audio-nodes'
+import { afterFade } from '@waterfallsim/sdk/audio/nodes'
 import { audioModule } from './audio-module'
 import { tailProcessor, tailSource, type TailShape } from './pan-ford-kernel'
 import { longestReturn, returnSeconds, type PanFordDesign } from './pan-ford-design'

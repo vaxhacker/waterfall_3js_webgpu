@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 
 export const city = defineDials({
   audioCityTraffic: [9, '2815 traffic', 0, 30, 1, '/min',

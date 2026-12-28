@@ -1,6 +1,6 @@
 import { drumLanes, drumSignal } from './break-score'
 import { grainLanes, grainSignal } from './grain-score'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import type { Parameter, Settings } from './settings'
 
 import { detectorLanes, firstSceneLane, sceneSensors, sensorIndex } from './scene-detectors'

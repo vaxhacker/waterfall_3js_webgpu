@@ -4,6 +4,15 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "paths": {
+      "@waterfallsim/sdk/controls": ["./packages/sdk/controls.ts"],
+      "@waterfallsim/sdk/dom": ["./packages/sdk/dom.ts"],
+      "@waterfallsim/sdk/input": ["./packages/sdk/input.ts"],
+      "@waterfallsim/sdk/parameters": ["./packages/sdk/parameters.ts"],
+      "@waterfallsim/sdk/history": ["./packages/sdk/history.ts"],
+      "@waterfallsim/sdk/audio/eq": ["./packages/sdk/audio/eq.ts"],
+      "@waterfallsim/sdk/audio/nodes": ["./packages/sdk/audio/nodes.ts"]
+    },
     "resolveJsonModule": true,
     "types": ["@webgpu/types"],
     "strict": true,

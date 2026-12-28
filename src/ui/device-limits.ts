@@ -1,5 +1,5 @@
 import { checkField, percentInput } from './preference-fields'
-import { selectField } from './select-field'
+import { selectField } from '@waterfallsim/sdk/controls'
 import { html, LitElement, nothing } from 'lit'
 import {
   type DeviceLimits,

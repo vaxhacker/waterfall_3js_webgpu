@@ -1,5 +1,5 @@
 import type { VintageBanks } from './vintage-effects'
-import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from './equalizer'
+import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from '@waterfallsim/sdk/audio/eq'
 import { isSpace, spaceLabels, spaceFields, spaceNames, spaceDefaults, spaceAdvice, spaceControls, type SpaceKey, type SpaceEffect } from './space-design'
 import { blkhole, holeFields, type HoleKey } from './blkhole-design'
 import { configuredDials } from './configured-dials'

@@ -5,7 +5,7 @@ import dialogStyles from './styles/dialog.css'
 import recorderStyles from './styles/recorder.css'
 import { foundation } from './foundation'
 import { LitElement, html, nothing } from 'lit'
-import type { Lab } from '../lab'
+import type { Lab } from '@waterfallsim/studio/runtime'
 import { action } from './shared'
 import { type MediaExport, MediaFile } from './media-export'
 

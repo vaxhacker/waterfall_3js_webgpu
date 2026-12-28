@@ -1,7 +1,7 @@
 import { horizonStyles, plantLayouts } from './scenery'
 import { waterfallShapes } from './designer'
 import { readDial } from './configured-dials'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { liquids, withLiquid, type Liquid } from './liquids'
 import { videoDefaults } from './video-rack'
 import {

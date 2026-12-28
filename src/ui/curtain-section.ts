@@ -8,7 +8,7 @@ import { cobaltWater, waterComes, wetSteps, type WaterLevels, type WaterPass } f
 import { emit } from './events'
 import { hasJapanese } from './japanese-type'
 import { displayValue } from './parameter-help'
-import { requiredElements } from './required-element'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import { VisibleMeter } from './visible-meter'
 import focus from './styles/focus.css'
 import styles from './styles/curtain-section.css'

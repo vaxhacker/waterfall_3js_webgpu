@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { glueModels } from './glue-models'
 import { detectorLanes } from './scene-detectors'
 

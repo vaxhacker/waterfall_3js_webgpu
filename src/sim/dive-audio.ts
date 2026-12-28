@@ -1,4 +1,4 @@
-import { afterFade, audioNodes } from './audio-nodes'
+import { afterFade, audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import type { DiveTrack } from './dive'
 import type { Settings } from './settings'
 

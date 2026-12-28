@@ -1,5 +1,5 @@
 import { channelZ, lipRun } from './channel'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { readLipPlan, type LipRock } from './lip-plan'
 import { crestReach, riverSection, shaped, shift } from './river-line'
 import type { RockShape } from './rock-shapes'

@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import type { Settings } from './settings'
 
 export const altarForms = ['Stepped', 'Sun gate', 'Twin spires', 'Moon arch',

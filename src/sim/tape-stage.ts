@@ -1,5 +1,5 @@
 import { audioModule, sceneFailure } from './audio-module'
-import { glideLead } from './audio-nodes'
+import { glideLead } from '@waterfallsim/sdk/audio/nodes'
 import { logger } from './event-log'
 import {headKeys, tapeKey, type TapeDesign, type TapeId} from './tape-design'
 import type { TapeFrame, TapeMeter } from './tape-kernel'

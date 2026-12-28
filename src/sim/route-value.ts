@@ -1,4 +1,4 @@
-import { logarithmicDial } from './dials'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters'
 import { controls, type Parameter, type RouteRange } from './settings'
 
 const unit = (v: number) => Math.min(1, Math.max(0, v))

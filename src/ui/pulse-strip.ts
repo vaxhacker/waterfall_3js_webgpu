@@ -3,7 +3,7 @@ import { controls } from '../sim/settings'
 import { DrawingDrag } from './drawing-drag'
 import { emit } from './events'
 import { snap } from './press-drag'
-import { requiredElements } from './required-element'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import styles from './styles/pulse-strip.css'
 
 const [, slowest, fastest, rateStep] = controls.wasteRate

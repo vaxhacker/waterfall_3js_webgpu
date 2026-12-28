@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { settingGroup } from './setting-group'
 import { airTime, clockSpeed, LIP } from './nappe'
 import type { Settings } from './settings'

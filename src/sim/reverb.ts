@@ -1,5 +1,5 @@
 import { roomResponses } from './vintage-room'
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { sceneFailure } from './audio-module'
 import { afterFade } from './audio-timing'
 import type { AreaResponse } from './environmental-acoustics'

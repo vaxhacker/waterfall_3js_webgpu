@@ -1,6 +1,6 @@
 import { Color, SRGBColorSpace } from 'three'
 import { parseHex } from './color'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import type { Settings } from './settings'
 import { paletteHex, sortedStops } from './zones'
 

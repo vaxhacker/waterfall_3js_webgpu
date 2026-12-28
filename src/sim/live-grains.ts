@@ -1,5 +1,5 @@
 import { audioModule } from './audio-module'
-import { atAudioTime, type audioNodes } from './audio-nodes'
+import { atAudioTime, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { grainKernel, type GrainMeter, type LiveGrain } from './grain-kernel'
 import type { GrainScore } from './grain-score'
 

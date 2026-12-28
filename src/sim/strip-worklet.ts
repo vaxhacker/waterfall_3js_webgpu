@@ -6,7 +6,7 @@
  */
 import { workletInput } from './worklet-input'
 import { audioModule, sceneFailure } from './audio-module'
-import { audioNodes, peakReader } from './audio-nodes'
+import { audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from './audio-timing'
 
 /** What a kernel offers. `meter` holds its latest readings. */

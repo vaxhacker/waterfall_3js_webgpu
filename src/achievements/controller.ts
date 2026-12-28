@@ -1,6 +1,6 @@
 import { slider } from '../controls/bindings'
 import type { Devices } from '../controls/devices'
-import { padSource } from '../controls/input-names'
+import { padSource } from '@waterfallsim/sdk/input'
 import type { Settings } from '../sim/settings'
 import type { AchievementProgress } from './progress'
 

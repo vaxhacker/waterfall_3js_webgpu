@@ -1,4 +1,4 @@
-import { audioNodes, noiseBuffer } from './audio-nodes'
+import { audioNodes, noiseBuffer } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from './audio-timing'
 import type { AreaResponse } from './environmental-acoustics'
 import type { insertReverbDefaults } from './insert-design'

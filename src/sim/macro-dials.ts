@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { isPictureLane, pictureTarget } from './scene-detectors'
 import type { Parameter, Settings } from './settings'
 

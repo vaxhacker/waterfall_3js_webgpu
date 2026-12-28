@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { lunarGain } from './illumination'
 import { orbitalIrradiance } from './lighting'
 import { liquidState, shareOf } from './liquid-mix'

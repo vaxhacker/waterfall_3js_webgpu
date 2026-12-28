@@ -6,7 +6,7 @@ import { atTime, hundredths, limit, liveOffset, trimHold, type Interval, type To
 import { foundation } from './foundation'
 import { emit } from './events'
 import { icon } from './icons'
-import { requiredElements } from './required-element'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import { VisibleMeter } from './visible-meter'
 import sequence from './styles/tour-sequence.css'
 import './thumbnail'

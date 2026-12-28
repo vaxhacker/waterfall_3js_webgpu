@@ -2,7 +2,7 @@ import { sameVintage, type Vintage, type VintageRack } from './vintage-design'
 import { vintagePlan } from './vintage-filter'
 import { vintageInsert } from './vintage-kernel'
 import { analogBands, analogKeys, analogModel, type AnalogState } from './analog-design'
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from './audio-timing'
 import type { TrackId } from './insert-design'
 

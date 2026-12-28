@@ -1,5 +1,5 @@
 import { airLoad } from './decompression'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { riverFlow } from './discharge'
 import { shareOf } from './liquid-mix'
 import type { Settings } from './settings'

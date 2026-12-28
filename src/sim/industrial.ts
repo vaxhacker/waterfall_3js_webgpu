@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import type { Settings } from './settings'
 
 // Append only. Material indices are shared with the terrain shader.

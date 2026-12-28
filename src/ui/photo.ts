@@ -4,7 +4,7 @@ import { exportName } from '../brand'
 import { html, LitElement, nothing } from 'lit'
 import './photo-proof'
 import type { PhotoProof } from '../sim/photo-proof'
-import type { Lab } from '../lab'
+import type { Lab } from '@waterfallsim/studio/runtime'
 import {
   photoEdges,
   photoSamples,

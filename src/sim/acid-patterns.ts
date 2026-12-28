@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import type { Hit, Sequence } from './sequencer'
 
 export const acid = defineDials({

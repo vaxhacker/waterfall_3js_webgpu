@@ -1,5 +1,5 @@
 import { appTitles } from '../app-titles'
-import { focusedKey } from '../controls/focused-key'
+import { focusedKey } from '@waterfallsim/sdk/input'
 import { observeSize } from './observe-size'
 import { appBanks } from './app-banks'
 import './placement/map'

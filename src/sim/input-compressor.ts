@@ -1,5 +1,5 @@
-import { audioNodes } from './audio-nodes'
-import { defineDials } from './dials'
+import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 
 export const compressor = defineDials({
   chainCompThreshold: [

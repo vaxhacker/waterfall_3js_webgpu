@@ -1,5 +1,5 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
-import { requiredElements } from './required-element'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { iceThickness } from '../sim/environment'

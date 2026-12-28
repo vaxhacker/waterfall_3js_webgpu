@@ -2,7 +2,7 @@
 import { audiowarmer as base, warmPresets as factory, type WarmFrame as Basic } from './audiowarmer-design'
 import { tapeBias, tapeStock } from './coating-design'
 import { gridDrive, valveBias, valveModel, valveSag } from './valve-design'
-import { extendDials } from './dials'
+import { extendDials } from '@waterfallsim/sdk/parameters'
 
 export { squeeze } from './audiowarmer-design'
 

@@ -17,15 +17,15 @@ const entries = {
     ],
     external: ['lit'],
   },
+  'audio/nodes': { modules: ['src/sim/audio-nodes.ts'], external: [] },
   'audio/eq': {
     modules: [
       'src/sim/equalizer.ts',
       'src/sim/eq-graph.ts',
       'src/sim/eq-plot.ts',
       'src/sim/eq-presets.ts',
-      'src/sim/audio-nodes.ts',
     ],
-    external: [],
+    external: ['@waterfallsim/sdk/audio/nodes'],
   },
 }
 
@@ -67,4 +67,13 @@ export function checkEntry(entry, { inputs, outputs }) {
     assets,
     bytes: Object.values(assets).reduce((sum, size) => sum + size, 0),
   }
+}
+
+// Core files belong to the small SDK even while their sources live in src/.
+// Studio and the product are both consumers and cannot reach around its exports.
+const owners = new Map(Object.entries(entries).flatMap(([entry, policy]) =>
+  policy.modules.map(file => [file, '@waterfallsim/sdk/' + entry])))
+
+export function coreOwner(path) {
+  return owners.get(path)
 }

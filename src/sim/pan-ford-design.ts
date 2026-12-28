@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 
 /** Original figures. A note is its semitone above the root, the share of the
  * phrase it keeps to itself, how hard it is played and how long it rings.

@@ -1,5 +1,5 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
-import { indexedSelect } from './select-field'
+import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { editButtons } from './edit-buttons'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
@@ -19,7 +19,7 @@ import {
   type EQLane,
   type EQScope,
   type EQSolo,
-} from '../sim/equalizer'
+} from '@waterfallsim/sdk/audio/eq'
 import { EditLinks } from '../sim/edit-links'
 import type { Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'

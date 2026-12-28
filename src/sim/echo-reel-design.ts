@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { tapeHeadDials as head } from './tape-design'
 
 /** Keep the record and playback controls identical to the main Tape panel.

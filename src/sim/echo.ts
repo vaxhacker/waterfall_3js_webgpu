@@ -1,4 +1,4 @@
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import type { TrackId } from './insert-design'
 import type { AreaResponse } from './environmental-acoustics'
 

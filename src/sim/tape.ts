@@ -1,4 +1,4 @@
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from './audio-timing'
 import { busGain } from './mixer'
 import type { AreaResponse } from './environmental-acoustics'

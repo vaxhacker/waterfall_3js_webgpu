@@ -3,7 +3,7 @@ import { guard } from 'lit/directives/guard.js'
 import type { Settings } from '../sim/settings'
 import { entrances, match, rivers, route, waterwaySettings } from '../sim/waterway'
 import { icon } from './icons'
-import { selectField } from './select-field'
+import { selectField } from '@waterfallsim/sdk/controls'
 
 type Style = 'waterwaySource' | 'waterwayEntry'
 const drawings = {

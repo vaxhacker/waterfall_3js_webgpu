@@ -1,5 +1,5 @@
 import { converterLatency } from './converter-kernel'
-import { glideLead } from './audio-nodes'
+import { glideLead } from '@waterfallsim/sdk/audio/nodes'
 import { channelIds, deviceKeys, isReturn, type Binding } from './insert-design'
 import { effectOrder, type EffectChains } from './effect-chains'
 import { aheadSeconds } from './glue-design'
@@ -30,7 +30,7 @@ export function mixTiming(s: TimingState, floor = immediate, rate = 48000): MixT
   return sources === floor.sources && returns === floor.returns ? floor : { sources, returns }
 }
 
-export { afterFade, atAudioTime } from './audio-nodes'
+export { afterFade, atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 
 interface DelayTap {
   line: DelayNode | undefined

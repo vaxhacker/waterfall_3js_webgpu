@@ -1,5 +1,5 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
-import { focusedKey } from '../controls/focused-key'
+import { focusedKey } from '@waterfallsim/sdk/input'
 import { guard } from 'lit/directives/guard.js'
 import type { VintageFX } from '../sim/vintage-effects'
 import type { RackEffect } from '../sim/effect-chains'

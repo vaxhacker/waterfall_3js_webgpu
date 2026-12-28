@@ -3,7 +3,7 @@ import { commands, isCommand, movement, output, route, shapes, slider, type Rout
 import type { Parameter, Settings } from '../sim/settings'
 import { curve, outputName } from './binding-output'
 import { emit } from './events'
-import { rangeInput } from './range-field'
+import { rangeInput } from '@waterfallsim/sdk/controls'
 import { routeReading, routeSearch } from './route-fields'
 import { signalPercent } from './signal-meter'
 import './control-path'

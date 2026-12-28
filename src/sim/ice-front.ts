@@ -7,7 +7,7 @@
  * terrain, because only real depth lets one cape hide the next and lets a fall
  * stand in front of its wall.
  */
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { rockNoise } from './rock-profile'
 import { settingGroup } from './setting-group'
 import type { Settings } from './settings'

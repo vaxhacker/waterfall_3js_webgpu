@@ -30,12 +30,18 @@
     "./audio/eq": {
       "types": "./types/audio/eq.d.ts",
       "import": "./audio/eq.js"
+    },
+    "./audio/nodes": {
+      "types": "./types/audio/nodes.d.ts",
+      "import": "./audio/nodes.js"
     }
   },
   "peerDependencies": {
     "lit": "^3.3.3"
   },
   "peerDependenciesMeta": {
-    "lit": { "optional": true }
+    "lit": {
+      "optional": true
+    }
   }
 }

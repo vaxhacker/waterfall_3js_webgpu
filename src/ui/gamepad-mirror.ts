@@ -1,6 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, svg } from 'lit'
-import { keyRows, sourceLabel } from '../controls/input-names'
+import { keyRows, sourceLabel } from '@waterfallsim/sdk/input'
 import { shell } from './gamepad-shell'
 
 export interface Mirror {

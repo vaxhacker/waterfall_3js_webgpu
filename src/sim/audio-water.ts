@@ -1,6 +1,6 @@
 import { waterTone } from './water-response'
 import type { AudioDesign } from './audio-design'
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 
 // Leave space between short spray bursts. The three phases never reset at
 // a scene boundary. A larger discharge brings more of the turbulent layer

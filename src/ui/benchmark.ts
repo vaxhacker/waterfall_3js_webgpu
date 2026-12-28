@@ -8,7 +8,7 @@ import dialogStyles from './styles/dialog.css'
 import benchmarkStyles from './styles/benchmark.css'
 import { foundation } from './foundation'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import type { Lab } from '../lab'
+import type { Lab } from '@waterfallsim/studio/runtime'
 import {
   courses,
   benchmarkScenes,

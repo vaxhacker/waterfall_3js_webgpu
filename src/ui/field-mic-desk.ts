@@ -1,6 +1,5 @@
 import { HeldSettings } from './held-value'
-import { toggleButton } from './toggle-button'
-import { indexedSelect, selectField } from './select-field'
+import { indexedSelect, selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import { html, nothing, type PropertyDeclarations } from 'lit'
 import { fieldRecordings } from '../sim/field-design'
 import { arrange, capsules, fieldMics, fitMic, layouts, micKey, micKeys, rooms, stands, standMic,

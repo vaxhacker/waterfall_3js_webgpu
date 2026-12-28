@@ -1,4 +1,4 @@
-import { logarithmicDial } from './dials'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters'
 import { controls, type Parameter } from './settings'
 
 /** How a value lies along the travel of a dial, from zero to one. */

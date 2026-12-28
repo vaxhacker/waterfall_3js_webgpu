@@ -1,7 +1,8 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
-import { plotFrequencies, plotPoints, plotX as x, plotY as y } from '../sim/eq-plot'
+import {
+  hasGain, hasQ, toneCurve, type EQScope, type TonePoint, plotFrequencies, plotPoints, plotX as x, plotY as y,
+} from '@waterfallsim/sdk/audio/eq'
 import type { MeterId, SpectrumReader } from '../sim/mixer'
 import { emit } from './events'
 import { SceneGesture } from './scene-gesture'

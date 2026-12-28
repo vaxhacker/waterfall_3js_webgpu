@@ -3,7 +3,7 @@ import { converterKeys, type ConverterDesign } from './converter-design'
 import { converterLatency, converterTables, type ConverterMeter } from './converter-kernel'
 import { converterName, converterSource } from './converter-processor'
 import { watchMeter } from './worklet-meter'
-import { peakReader } from './audio-nodes'
+import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 
 const install = audioModule(converterSource)
 

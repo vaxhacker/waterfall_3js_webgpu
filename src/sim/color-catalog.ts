@@ -1,5 +1,5 @@
 import { color as base, colorFields as fields } from './color-design'
-import { extendDials } from './dials'
+import { extendDials } from '@waterfallsim/sdk/parameters'
 import { flightStation } from './flight-design'
 
 export { colorNames, colorMix, colorPower, colorLabels, isColor, type ColorEffect } from './color-design'

@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { shareOf } from './liquid-mix'
 import type { Settings } from './settings'
 

@@ -67,7 +67,8 @@ export async function packSDK() {
         entryPoints: [`packages/sdk/${entry}.ts`],
         outfile: join(target, spec.import),
         bundle: true, format: 'esm', platform: 'neutral', target: 'es2022',
-        packages: 'external', metafile: true,
+        // Preserve cross-entry imports for the installed package.
+        tsconfigRaw: {}, packages: 'external', metafile: true,
       })
       report[key] = {
         ...checkEntry(entry, metafile),

@@ -1,5 +1,5 @@
 import { authoredSettings } from './authored-settings'
-import { logarithmicDial } from './dials'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters'
 import { legacyColorKey } from './material-edits'
 import { retiredSetting } from './legacy'
 import { assignable } from './destinations'

@@ -1,5 +1,5 @@
 import { distantStar, type OrreryFrame } from './orrery'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import type { Settings } from './settings'
 
 // All three layers can stand alone. A zero radius, opacity or instance

@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { readLetters, writeLetters } from './letters'
 import { settingGroup } from './setting-group'
 

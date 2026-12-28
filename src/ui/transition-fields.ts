@@ -1,4 +1,4 @@
-import { durationInput } from './duration-input'
+import { durationInput } from '@waterfallsim/sdk/controls'
 import { LitElement, html, nothing } from 'lit'
 import { transitions, type SlideOptions, type Transition } from '../sim/slides'
 import { emit } from './events'

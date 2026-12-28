@@ -1,11 +1,9 @@
 import { ExplorerKeys } from './explorer-keys'
 import { AppBindings, type FocusedApp } from './app-bindings'
 import { Router, type Route, type Target } from './bindings'
-import { keySource, sourceLabel } from './input-names'
-import { GamepadSampler } from './gamepads'
+import { GamepadSampler, keySource, sourceLabel } from '@waterfallsim/sdk/input'
 import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from './profiles'
-export { keySource, sourceLabel } from './input-names'
-export { padLevels } from './gamepads'
+export { keySource, padLevels, sourceLabel } from '@waterfallsim/sdk/input'
 
 const storageKey = 'waterfallsim.bindings.v2'
 const legacyKey = 'waterfallsim.bindings.v1'

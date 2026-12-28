@@ -1,6 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { arrangeItem, sequenceSteps } from './sequence-controls'
-import { durationInput } from './duration-input'
+import { durationInput } from '@waterfallsim/sdk/controls'
 import { editButtons } from './edit-buttons'
 import { pathChanges, recordedScenes, scenePath } from '../path-store'
 import { duration } from '../sim/pathfinder'

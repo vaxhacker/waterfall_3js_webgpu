@@ -1,5 +1,5 @@
 import type { PulseClock } from './pulse-clock'
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import type { AudioDesign } from './audio-design'
 
 /** A generative voice belongs to a scene deck, never to a window. The

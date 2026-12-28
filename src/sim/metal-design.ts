@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 
 // The sweep and carrier stay above DC even at maximum depth and minimum
 // Root (55 Hz × 2, with the existing 84 Hz vibrato).

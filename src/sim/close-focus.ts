@@ -1,5 +1,5 @@
 import { activeProfile, focalLength } from './lens-profiles'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import type { Settings } from './settings'
 
 export const closeFocus = defineDials({

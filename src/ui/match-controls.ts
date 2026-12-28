@@ -8,7 +8,7 @@ import {
   type TransitionKey,
 } from '../sim/transition'
 import { emit } from './events'
-import { rangeField } from './range-field'
+import { rangeField } from '@waterfallsim/sdk/controls'
 import { foundation } from './foundation'
 import controls from './styles/morph.css'
 import styles from './styles/match.css'

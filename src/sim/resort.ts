@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { galleryOn, sceneBase } from './scene-base'
 import { skyService } from './foundry'
 import type { Settings } from './settings'

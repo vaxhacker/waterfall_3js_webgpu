@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 
 export const players = ['Koto', 'Shamisen', 'Flute', 'Drum'] as const
 export type Player = (typeof players)[number]

@@ -1,8 +1,8 @@
 import recordings from './aviary-recordings.json'
 import { recordingShelf } from './recording-shelf'
 import { noteOutputs, playableAt } from './note-output'
-import { defineDials } from './dials'
-import type { audioNodes } from './audio-nodes'
+import { defineDials } from '@waterfallsim/sdk/parameters'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 
 // Existing scenes store synthetic phrases as 1–5. Append new recordings in catalog order.
 export const firstRecording = 6

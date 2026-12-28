@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import type { MacroTarget } from './macro-dials'
 import type { Parameter } from './settings'
 import { settingGroup } from './setting-group'

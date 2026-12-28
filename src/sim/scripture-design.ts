@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import cuts from './scripture-cuts.json'
 
 export const scriptureCuts = cuts

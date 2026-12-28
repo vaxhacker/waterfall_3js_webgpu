@@ -1,7 +1,7 @@
 import { exportName } from '../brand'
 import './progress'
 import { LitElement, html, nothing } from 'lit'
-import type { Lab } from '../lab'
+import type { Lab } from '@waterfallsim/studio/runtime'
 import { logger } from '../sim/event-log'
 import { ReplayBuffer, ReplayClock, replayFps, replaySeconds } from '../sim/replay'
 import { startReplayAudio } from '../sim/replay-audio'

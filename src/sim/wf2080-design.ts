@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import type { waveNames } from './wf2080-waves'
 
 type Wave = (typeof waveNames)[number]

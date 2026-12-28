@@ -1,4 +1,4 @@
-import { logarithmicDial } from '../sim/dials'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters'
 import { fittingScale } from '../sim/modulation'
 import { numberField } from './number-field'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'

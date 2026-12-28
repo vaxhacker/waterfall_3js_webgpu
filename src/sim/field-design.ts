@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import extra from './field-recordings.json'
 
 // Stored indexes are stable. The original WAV remains the Grains source.

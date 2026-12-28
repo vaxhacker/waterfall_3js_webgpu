@@ -1,4 +1,4 @@
-import { audioNodes } from './audio-nodes'
+import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import type { AreaResponse } from './environmental-acoustics'
 import { createReturnEcho } from './return-echo'
 import { createMultitap } from './multitap'

@@ -1,4 +1,4 @@
-import { atAudioTime, fadeOut, hold } from './audio-nodes'
+import { atAudioTime, fadeOut, hold } from '@waterfallsim/sdk/audio/nodes'
 import type { ScriptureEchoes } from './scripture-design'
 import type { VoiceNodes } from './voice'
 

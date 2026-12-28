@@ -1,7 +1,7 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { ScenePart } from './scene-part'
 import { observeSize } from './observe-size'
-import { requiredElements } from './required-element'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import { html, svg, type PropertyValues } from 'lit'
 import { beadShape, dropSample, shapeAt } from '../sim/drop-profile'
 import { dropletKeys } from '../sim/drop-programs'

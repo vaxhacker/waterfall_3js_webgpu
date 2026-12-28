@@ -1,7 +1,7 @@
 import { appTitles } from '../app-titles'
 import { previewBinding } from '../controls/binding-preview'
 import { isCommand, shapes, slider } from '../controls/bindings'
-import { sourceLabel } from '../controls/input-names'
+import { sourceLabel } from '@waterfallsim/sdk/input'
 import { batchLimit, editProfile, integer, sourceId, type BindingState, type BindingView, type Profile } from '../controls/profiles'
 import { isName, show, type Value } from '../sim/lisp'
 import type { Settings } from '../sim/settings'

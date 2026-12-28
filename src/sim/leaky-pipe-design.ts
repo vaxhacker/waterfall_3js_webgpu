@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 
 export const leakyPipe = defineDials({
   audioLeakyPipe: [0, 'Leak volume', 0, 100, 1, '%', 'Level of the dripping water before its mixer strip.'],

@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 import { multitap, tapPresets } from './multitap-design'
 import type { TapeReturn } from './tape-design'
 

@@ -1,4 +1,4 @@
-import { logarithmicDial } from '../sim/dials'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters'
 import { draftFrame } from '../sim/frames'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros, writeMaster } from '../sim/macros'

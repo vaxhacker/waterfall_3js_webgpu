@@ -1,6 +1,6 @@
 import { watchMeter } from './worklet-meter'
 import { audioModule, sceneFailure } from './audio-module'
-import { afterFade } from './audio-nodes'
+import { afterFade } from '@waterfallsim/sdk/audio/nodes'
 import { fieldFrame, followsScene, sceneIR, micKeys, type FieldArea, type FieldMix } from './field-mic-design'
 import { fieldRoomProcessor, fieldRoomSource } from '../audio/field/room-processor'
 import type { VoiceNodes } from './voice'

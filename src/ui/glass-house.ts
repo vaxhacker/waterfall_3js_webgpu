@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import { glasshouse, plate } from './growroom-glass'
 import { LivePicture, showPicture, type Sheet } from './live-picture'
-import { requiredElements } from './required-element'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import styles from './styles/growroom-layer.css'
 
 /** The empty glasshouse around the falls. It changes with its size and its lamps. */

@@ -1,5 +1,5 @@
 import type { AudioDesign } from './audio-design'
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { createTrails } from './soundscape'
 
 // Preserve the authored routing. Echo and trails are parallel taps of the

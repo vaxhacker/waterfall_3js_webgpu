@@ -1,6 +1,6 @@
 import type { AudioDesign } from './audio-design'
 import { chantPresets } from './chant-score'
-import { eqRecipes } from './equalizer'
+import { eqRecipes } from '@waterfallsim/sdk/audio/eq'
 import { reverbPresets } from './reverb-design'
 import { beatPresets } from './rhythm'
 import { synthPresets } from './sequencer'

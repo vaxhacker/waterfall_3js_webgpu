@@ -1,4 +1,4 @@
-import type { audioNodes } from './audio-nodes'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import type { PulseClock } from './pulse-clock'
 import { loopCut, printRate } from './infinity-cut'
 import { type infinity, loopIndex, loopRate, loopStart } from './infinity-design'

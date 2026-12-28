@@ -1,5 +1,5 @@
 import { audioModule, sceneFailure } from './audio-module'
-import { audioNodes } from './audio-nodes'
+import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from './audio-timing'
 import { holeFields, type HoleFrame } from './blkhole-design'
 import { holeProcessor, holeSource } from './blkhole-processor'

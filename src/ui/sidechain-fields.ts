@@ -1,7 +1,7 @@
 import { guard } from 'lit/directives/guard.js'
 import lcd from './styles/route-display.css'
 import { css, html, LitElement, nothing } from 'lit'
-import { logarithmicDial } from '../sim/dials'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import { isPictureLane, isTrigger, pictureTarget, scoreSource, sensorIndex } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'

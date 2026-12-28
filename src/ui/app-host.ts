@@ -1,6 +1,6 @@
 import { html, type TemplateResult } from 'lit'
 import type { DebrisMark } from '../sim/debris'
-import type { Lab } from '../lab'
+import type { Lab } from '@waterfallsim/studio/runtime'
 import { opposite, type SceneSlot, type Side } from '../sim/crossfader'
 import { airState } from '../sim/environment'
 import { modulate } from '../sim/modulation'

@@ -3,7 +3,7 @@ import type { Settings } from '../sim/settings'
 import { details } from './growroom-settings'
 import { paintStudy } from './growroom-study'
 import { LivePicture, showPicture, type Sheet } from './live-picture'
-import { requiredElements } from './required-element'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import './clay-pot'
 import styles from './styles/flower-study.css'
 

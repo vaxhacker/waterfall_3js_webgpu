@@ -1,5 +1,5 @@
 import { valveBias, valveModel, valveSag, gridDrive } from './valve-design'
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters'
 
 export const converterBanks = ['Original', 'Wide']
 export const noiseTypes = ['Triangular', 'Rectangular']
