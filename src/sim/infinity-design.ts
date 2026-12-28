@@ -21,6 +21,9 @@ export const infinity = defineDials({
 // Convert the straight transport to swung sixteenths. Half speed takes only
 // even pulses. At double speed each interval is split in two on the deck.
 export function loopPosition(tick: number, swing: number, value: number, start = 0) {
+  // At 25% swing the intervals last 1.25 and .75 straight ticks. Each maps
+  // to one step by dividing elapsed time by its own length. At half speed
+  // only the pair boundaries matter, so the position stays linear.
   const rate = loopRate(value)
   const pair = Math.floor(tick / 2) * 2
   const split = 1 + swing / 100

@@ -52,6 +52,9 @@ export function following({ reel, call, scan }: Selection) {
 // the beat. There is no clock input to playbackRate or the recorded gaps.
 export function nudge(at: number, ms: number, beat: number, period: number) {
   if (!ms || !period) return at
+  // At 120 BPM the beats are 500 ms apart. A start 100 ms late moves back 20 ms if
+  // the budget allows. Exactly halfway, round picks the later beat. A 24 ms budget
+  // moves 250 ms to 274 ms.
   const target = beat + Math.round((at - beat) / period) * period
   return at + Math.max(-ms / 1000, Math.min(ms / 1000, .2 * (target - at)))
 }
@@ -114,6 +117,9 @@ export function apolloRadio(): VoiceBuilder {
       // This is an integer number of samples at 16, 24, 44.1, 48 and 96 kHz.
       // Fractional decoded offsets otherwise round differently across decks.
       if (!active || active.at >= now) return resume(now)
+      // The ceiling buys 20 to 30 ms of lead. Rounding the distance from active.at
+      // keeps the second deck on the first deck's sample grid even when the
+      // original start falls between absolute 10 ms marks.
       const at = active.at + Math.ceil((now + .02 - active.at) * 100) / 100
       const cue = resume(at)
       cue.delay += at - now
@@ -167,6 +173,8 @@ export function apolloRadio(): VoiceBuilder {
       const until = when + duration
       const source = nodes.track(ctx.createBufferSource())
       const envelope = nodes.gain(0)
+      // Each ramp takes at most a third of the cut. A 90 ms fragment therefore
+      // spends 30 ms at full gain between two 30 ms fades.
       const ramp = Math.min(.045, duration / 3)
       envelope.gain.setValueAtTime(0, when)
       envelope.gain.linearRampToValueAtTime(1, when + ramp)
@@ -236,6 +244,8 @@ export function apolloRadio(): VoiceBuilder {
       schedule(_s, now, horizon) { schedule(now, horizon) },
       pulse(_s, step, when, duration) {
         if (step % 2 === 0) {
+          // Even steps stay on the straight grid. Step 2 is two sixteenths past
+          // the beat at any swing setting.
           beat = when - step % 4 * duration
           period = 4 * duration
         }
