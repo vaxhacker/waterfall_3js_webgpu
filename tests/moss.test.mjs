@@ -35,6 +35,7 @@ const { mossPlacements, MossStrands, siteRoom, strandLists, strandPlan, strandSt
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
 const strandShader = readShader('moss-strands')
+const common = readShader('common'), growth = readShader('growth'), coatShader = readShader('moss')
 
 test('scenes keep the flat moss and lichen they had, but for those made for the new kinds', () => {
   const grown = m.presets.filter((_, i) => mossGrows(m.preset(i))).map(({ name }) => name)
@@ -811,5 +812,123 @@ test('the close detail of every kind repeats without a cut at the edge of its ti
   } finally {
     device.destroy()
     Object.assign(globalThis, saved)
+  }
+})
+
+test('Carpet reads colour and relief from the full moss scan only when ready', { skip: !process.env.CASCADE_DAWN }, async () => {
+  const { gpu, globals: { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } } = nativeGpu([])
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  try {
+    const module = new m.ShaderSource(device, 'Carpet', common, growth, `
+      @group(1) @binding(0) var<storage,read_write> result:vec4f;
+      @compute @workgroup_size(1) fn sampleCarpet(){
+        result=carpetPile(vec3f(0.),vec3f(0.,1.,0.),.001,.5,.5);
+      }
+    `).module('sampleCarpet')
+    const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'sampleCarpet' } })
+    const frame = new Float32Array(globalsLength)
+    globalSpan(frame, 'style')[0] = 4
+    const look = device.createBuffer({ size: frame.byteLength, usage: B.UNIFORM | B.COPY_DST })
+    const result = device.createBuffer({ size: 16, usage: B.STORAGE | B.COPY_SRC })
+    const read = device.createBuffer({ size: 16, usage: B.MAP_READ | B.COPY_DST })
+    const sampler = device.createSampler()
+    async function sample(blue, ready, pile = 1, side = 512) {
+      globalSpan(frame, 'materials')[0] = ready ? 4 : 0
+      globalSpan(frame, 'carpet').set([1, 1, Math.PI / 2, pile])
+      device.queue.writeBuffer(look, 0, frame)
+      const maps = device.createTexture({ size: [side, side, 3], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST })
+      // Only the spare blue channel of the basalt ARM layer varies.
+      device.queue.writeTexture({ texture: maps, origin: [0, 0, 2] }, new Uint32Array(side * side).fill(blue << 16),
+        { bytesPerRow: 4 * side }, [side, side])
+      const cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+        { binding: 0, resource: { buffer: look } }, { binding: 2, resource: sampler }, { binding: 7, resource: maps.createView() },
+      ] }))
+      pass.setBindGroup(1, device.createBindGroup({ layout: pipeline.getBindGroupLayout(1), entries: [{ binding: 0, resource: { buffer: result } }] }))
+      pass.dispatchWorkgroups(1)
+      pass.end()
+      cmd.copyBufferToBuffer(result, 0, read, 0, 16)
+      device.queue.submit([cmd.finish()])
+      await read.mapAsync(GPUMapMode.READ)
+      const rgba = [...new Float32Array(read.getMappedRange())]
+      read.unmap()
+      maps.destroy()
+      return rgba
+    }
+    // The streaming flag and the atlas size can change on separate frames.
+    // Changing blue should be invisible until both describe a full scan.
+    const waiting = await sample(70, false)
+    assert.deepEqual(waiting, await sample(190, false))
+    assert.deepEqual(waiting, await sample(190, true, 1, 256), 'the starter sheet has no moss scan')
+    const dark = await sample(70, true), tip = await sample(190, true)
+    for (const i of [1, 3]) assert.ok(dark[i] < waiting[i] && waiting[i] < tip[i], 'tips are brighter and higher')
+    assert.deepEqual(await sample(190, true, 0), [...tip.slice(0, 3), 0], 'zero pile keeps the colour and removes relief')
+  } finally {
+    device.destroy()
+  }
+})
+
+test('shoots turn smoothly around a bend and drying peat keeps its red heads', { skip: !process.env.CASCADE_DAWN }, async () => {
+  const { gpu, globals: { GPUBufferUsage: B, GPUMapMode } } = nativeGpu([])
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  try {
+    const module = new m.ShaderSource(device, 'Wet and dry heads', common, growth, coatShader, `
+      @group(0) @binding(0) var<storage,read_write> samples:array<vec4f>;
+      @compute @workgroup_size(64) fn probeHeads(@builtin(global_invocation_id) id:vec3u){
+        let t=f32(id.x)/511.;
+        let n=vec3f(sin(1.57*t),0.,cos(1.57*t));
+        // Turn from Z toward X, then repeat halfway between X and Y.
+        // Only the diagonal sweep passes through a three-plane blend.
+        let diagonal=vec3f(n.xx*sqrt(.5),n.z);
+        samples[id.x]=vec4f(shootWeights(n,n),0.);
+        samples[512u+id.x]=vec4f(shootWeights(diagonal,diagonal),0.);
+        if(id.x<4u){
+          let red=f32(id.x/2u);
+          let dry=f32(id.x%2u);
+          samples[1024u+id.x]=vec4f(peatHead(.8,.8,.8,.4,.4,red,dry),0.);
+        }
+      }
+    `).module('probeHeads')
+    const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'probeHeads' } })
+    // Two arcs of 512 normals followed by the four red and dry endpoints.
+    const size = (2 * 512 + 4) * 16
+    const result = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
+    const read = device.createBuffer({ size, usage: B.COPY_DST | B.MAP_READ })
+    const cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
+    pass.setPipeline(pipeline)
+    pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: result } }] }))
+    pass.dispatchWorkgroups(8)
+    pass.end()
+    cmd.copyBufferToBuffer(result, 0, read, 0, size)
+    device.queue.submit([cmd.finish()])
+    await read.mapAsync(GPUMapMode.READ)
+    const data = new Float32Array(read.getMappedRange())
+    for (const start of [0, 512]) {
+      let overlap = false
+      for (let i = 0; i < 512; i++) {
+        const at = (start + i) * 4
+        const [x, y, z] = data.subarray(at, at + 3)
+        near(x + y + z, 1)
+        near(y, start ? x : 0)
+        assert.ok(Math.min(x, y, z) >= 0)
+        if (Math.min(x, y, z) > .2) overlap = true
+        // A hard plane switch keeps the sum at one but replaces the whole
+        // leaf in a single step. Check continuity as well as normalization.
+        if (i) assert.ok(Math.abs(x - data[at - 4]) < .05, 'a small turn should never replace a whole leaf')
+      }
+      assert.equal(overlap, start === 512)
+      near(data[start * 4 + 2], 1)
+      near(data[(start + 511) * 4], start ? .5 : 1)
+    }
+    // Compare like-for-like tips under the same light. Green heads should
+    // pale more strongly, and a dry red head must still be identifiable.
+    const [green, pale, red, russet] = [1024, 1025, 1026, 1027].map((i) => data.subarray(i * 4, i * 4 + 3))
+    assert.ok(green[1] > green[0] && pale[1] > green[1])
+    assert.ok(red[0] > red[1] && russet[0] > russet[1])
+    assert.ok(russet[1] - red[1] < pale[1] - green[1])
+    read.unmap()
+  } finally {
+    device.destroy()
   }
 })
