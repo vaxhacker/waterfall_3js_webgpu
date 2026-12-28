@@ -68,6 +68,9 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
     }
     if (!delay && s.audioTekherFeedback > 0) {
       delay = ctx.createDelay(1)
+      // 22.5/BPM seconds is one and a half straight sixteenths. At 120 BPM the
+      // delay setting is 187.5 ms. Swapping channels each trip sends an off-centre
+      // strike back on the opposite side.
       delay.delayTime.value = 22.5 / s.audioTempo
       limit.connect(delay).connect(high)
       clear = false
@@ -80,12 +83,17 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
     const tone = tekherTone(s, event)
     const rate = ctx.sampleRate
     const swung = swungSpan(step, duration, s.audioSwing)
+    // Four hits in 125 ms at 48 kHz start 1,500 frames apart. With a 100 ms last
+    // tail the buffer takes 3 × 1500 + 4800 = 9300 frames.
     const gap = Math.round(rate * swung / event.count)
     // Skip entire strikes, preserving the pitch, decay and noise of each
     // remaining hit by starting partway through the original buffer.
     let first = 0
     while (first < event.count && when + first * gap / rate < clock) first++
     if (first === event.count) return
+    // At exactly 31.25 ms in that four-hit roll, frame 1500 is still due. Even an
+    // instant later the next playable attack is at frame 3000. The offset advances
+    // both the start time and the read position.
     const offset = first * gap / rate
     const length = (event.count - 1) * gap + Math.round(rate * tone.length)
     const buffer = ctx.createBuffer(1, length, rate)

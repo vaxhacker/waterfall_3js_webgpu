@@ -56,6 +56,9 @@ export class BarEntry {
     if (this.due !== Infinity) return
     this.due = time
     // Never before a fall that still waits, or that fall would come last.
+    // A fade requested at 1.95 s with 100 ms of lead can already have a zero
+    // target queued at 2.05. Booking a 2.00 s entry earlier than that would mute
+    // the new voice 50 ms after the downbeat.
     this.gain?.setTargetAtTime(this.level, Math.max(time, this.sent), this.fade)
     return time
   }
