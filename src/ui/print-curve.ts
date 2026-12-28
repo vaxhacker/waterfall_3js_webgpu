@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import {
@@ -93,7 +94,7 @@ export class PrintCurve extends ColorPanel {
       style=${`left:${x(ev)}%;top:${y(level)}%`}
       @pointerdown=${(e: PointerEvent) => this.down(e, key)} @pointermove=${this.move}
       @lostpointercapture=${this.drag.end} @pointercancel=${this.drag.end} @pointerup=${this.move}
-      @keydown=${(e: KeyboardEvent) => this.keyboard(e, key)}></button>`
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.keyboard(e, key))}></button>`
   }
   private plot() {
     const s = this.settings

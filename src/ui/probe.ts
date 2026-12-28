@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { stops, zoneLabels } from '../sim/zones'
 import { areas, measure, sources, type Area, type Source } from '../sim/eyedropper'
 import { ProbeAim, pinOffset, placeProbe } from './probe-aim'
@@ -319,7 +320,7 @@ export class SceneProbe extends LitElement {
         <section
           class=${'glass pinned' + (p.y > 0.5 ? ' upper' : '')}
           style="--room:${100 * Math.max(p.y, 1 - p.y)}dvh"
-          aria-label="Pinned scene probe" @keydown=${this.pinKey}
+          aria-label="Pinned scene probe" @keydown=${inputDispatcher.focused(this.pinKey)}
         >
           <header @dblclick=${this.motion.toggle}>
             <h2>${this.motion.handle('Probe',html`<span class="subject">${ramp ? 'Sampled ramp' : p.label}</span><i class="compact-swatch" style="background:${hex}"></i>`)}</h2>

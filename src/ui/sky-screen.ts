@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { ScenePart } from './scene-part'
 import { GestureAxis } from './gesture-axis'
 import { watchMeter } from './window-stack'
@@ -230,7 +231,7 @@ class SkyScreen extends ScenePart {
       aria-valuetext=${text} data-tip=${help} aria-description=${help}
       @pointerdown=${this.start} @pointermove=${this.move}
       @pointercancel=${this.cancel} @pointerup=${this.release} @lostpointercapture=${this.release}
-      @keydown=${this.keydown}
+      @keydown=${inputDispatcher.focused(this.keydown)}
       @input=${(e: Event) => {
         const input = e.currentTarget as HTMLInputElement
         // Chrome also moves a native range to wherever a finger lands.

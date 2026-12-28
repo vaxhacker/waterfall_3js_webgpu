@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
@@ -227,7 +228,7 @@ export class DroneStudio extends InstrumentPanel {
       <div class="sky" tabindex="0" role="group" aria-label="Drone and Choir twin suns"
         data-tip=${gesture} aria-description=${help} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.end}
-        @pointercancel=${this.end} @lostpointercapture=${this.end} @keydown=${this.key} @blur=${this.cancel}>
+        @pointercancel=${this.end} @lostpointercapture=${this.end} @keydown=${inputDispatcher.focused(this.key)} @blur=${this.cancel}>
         <canvas aria-hidden="true"></canvas>
         <div class="glow"></div>
         <div class="plot" aria-hidden="true">

@@ -1,5 +1,6 @@
 /** The sound of the last seconds as running water, with the line of Gate laid
  * across it. Drag the line up or down. At the right stands the gate itself. */
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
 import { gate } from '../sim/gate-design'
 import { InsertPad } from './insert-pad'
@@ -141,7 +142,7 @@ export class GateLane extends InsertPad {
         aria-valuemin=${lowest} aria-valuemax=${highest} aria-valuenow=${db} aria-valuetext=${`${db} dB`}
         aria-description=${this.help} data-tip=${this.help}
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop}
-        @pointercancel=${this.stop} @lostpointercapture=${this.stop} @keydown=${this.key}></canvas>
+        @pointercancel=${this.stop} @lostpointercapture=${this.stop} @keydown=${inputDispatcher.focused(this.key)}></canvas>
       <span hidden></span>`
   }
 }

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { ControlScene } from './control-scene'
 import { emit } from './events'
@@ -94,7 +95,7 @@ export class DragTarget extends LitElement {
     return html`<div part="target" ?data-entry=${!this.quiet} role=${this.quiet ? nothing : 'slider'} tabindex=${this.quiet ? nothing : 0} aria-hidden=${this.quiet || nothing}
       aria-label=${this.label} aria-valuenow=${this.value} aria-valuemin=${this.min} aria-valuemax=${this.max}
       aria-valuetext=${this.text} aria-description=${this.hint || nothing} aria-expanded=${this.expanded} data-tip=${this.hint || nothing}
-      @click=${(e: MouseEvent) => { if (!e.detail) this.press() }} @keydown=${this.key} @wheel=${this.wheel}
+      @click=${(e: MouseEvent) => { if (!e.detail) this.press() }} @keydown=${inputDispatcher.focused(this.key)} @wheel=${this.wheel}
       @pointerdown=${this.start} @pointermove=${this.gesture.move} @pointerup=${this.gesture.end} @pointercancel=${this.gesture.cancel}
       @lostpointercapture=${this.gesture.cancel}
     ><slot></slot></div>`

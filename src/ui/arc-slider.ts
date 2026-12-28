@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { Parameter } from '../sim/settings'
 import { GestureAxis } from './gesture-axis'
@@ -80,7 +81,7 @@ export class ArcSlider extends ScenePart {
     this.ticks = 0
     this.label = ''
     this.bare = this.disabled = false
-    this.addEventListener('keydown', this.key)
+    this.addEventListener('keydown', inputDispatcher.focused(this.key))
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!this.hasUpdated) return

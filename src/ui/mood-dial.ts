@@ -2,6 +2,7 @@
  * One very big dial with a name at each stop. It knows nothing about sound:
  * names go in, and `choose` comes out with the number of the stop.
  */
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
 import type { Parameter } from '../sim/settings'
 import { ScenePart } from './scene-part'
@@ -131,7 +132,7 @@ export class MoodDial extends ScenePart {
         aria-description=${this.tip} data-tip=${this.tip}
         @input=${(e: Event) => this.choose((e.currentTarget as HTMLInputElement).valueAsNumber)}
         @pointerdown=${this.press} @pointermove=${this.turn} @pointerup=${this.letGo} @pointercancel=${this.letGo}
-        @lostpointercapture=${this.letGo} @keydown=${this.key} @touchstart=${this.hold} @dblclick=${this.reset}>
+        @lostpointercapture=${this.letGo} @keydown=${inputDispatcher.focused(this.key)} @touchstart=${this.hold} @dblclick=${this.reset}>
     </div>`
   }
 }

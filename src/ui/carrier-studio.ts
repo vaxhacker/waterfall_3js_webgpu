@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { accentTitle } from './accent-title'
 import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
@@ -130,7 +131,7 @@ export class CarrierStudio extends InstrumentPanel {
           aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
           @pointerdown=${this.pointer} @pointermove=${this.pointer}
           @pointerup=${this.finish} @pointercancel=${this.finish} @lostpointercapture=${this.finish}
-          @keydown=${this.key} @blur=${this.finish}>
+          @keydown=${inputDispatcher.focused(this.key)} @blur=${this.finish}>
           <div class="ruler" aria-hidden="true">${scale}</div>
           <div class="span" style=${`left:${100 * position(low)}%;right:${100 * (1 - position(high))}%`}></div>
           <div class="partials first" aria-hidden="true">${overtones(hz, s.audioCarrierBlend)}</div>

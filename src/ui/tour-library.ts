@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import type { Preview } from './browser'
 import { LitElement, html, type PropertyValues } from 'lit'
 import { sameTour, withFollow, type Follow, type Tour } from '../sim/tours'
@@ -75,7 +76,7 @@ export class TourLibrary extends LitElement {
           ${tourActions(this.selected, mode => emit(this, mode, structuredClone(this.selected)))}
           <follow-action .tour=${this.selected} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}
             @pointerdown=${this.hold} @pointerup=${this.release} @pointercancel=${this.release}
-            @keydown=${this.hold} @keyup=${this.release} @focusout=${this.release}></follow-action>
+            @keydown=${inputDispatcher.focused(this.hold)} @keyup=${inputDispatcher.focused(this.release)} @focusout=${this.release}></follow-action>
           <button class="edit" aria-label="Edit tour" aria-description="Open a copy in the Tour Editor. Keep the current scene and playback."
             @click=${() => emit(this, 'edit-tour', this.selected)}>
             ${icon('sliders', 16)}Edit tour ${icon('right', 16)}

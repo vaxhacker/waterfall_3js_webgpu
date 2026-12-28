@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { tabIndexFor } from './tab-keys'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { emit } from './events'
@@ -58,7 +59,7 @@ export class StudioTabs<T extends string = string> extends LitElement {
         ({ id, label, help }, i) => html`<button type="button" id=${'tab-' + i}
         data-tab=${id} role="tab" tabindex=${i === selected ? '0' : '-1'}
         aria-selected=${i === selected} aria-controls="view" aria-description=${help} data-tip=${help}
-        @click=${() => this.activate(id)} @keydown=${(e: KeyboardEvent) => this.keys(e, i)}>${label ?? id}</button>`,
+        @click=${() => this.activate(id)} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.keys(e, i))}>${label ?? id}</button>`,
       )}
     <slot name="artwork"></slot>
     </nav>

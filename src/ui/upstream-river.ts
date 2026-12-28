@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
@@ -106,13 +107,13 @@ export class UpstreamRiver extends SettingsPanel {
     const linked = this.settings.riverLinked
     const feedHint = linked ? undefined : 'This feeds a linked river. Link it first.'
     const waterHint = linked ? 'The river shares the waterfall’s water. Unlink it first.' : undefined
-    return html`<details class="index" @keydown=${(e: KeyboardEvent) => {
+    return html`<details class="index" @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
       const leaf = e.currentTarget as HTMLDetailsElement
       if (e.key !== 'Escape' || !leaf.open || e.defaultPrevented) return
       e.stopPropagation()
       leaf.open = false
       leaf.querySelector('summary')?.focus()
-    }}>
+    })}>
       <summary aria-label="Index of signals and pins" data-tip="LFOs, sidechain, pins and the river's own water">Index</summary>
       <div class="leaf" role="region" aria-label="River controls">
         <ul class="current" aria-label="Feed and independent current">

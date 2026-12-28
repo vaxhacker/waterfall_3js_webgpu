@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html } from 'lit'
 
 /** Native validation and identical keyboard behaviour for numeric mapping
@@ -40,7 +41,7 @@ export function numberField(
         }
         if (input.valueAsNumber !== shown) change(input.valueAsNumber)
       }}
-      @keydown=${(e: KeyboardEvent) => {
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
         if (e.key === 'Enter' || e.key === 'Escape') {
           e.stopPropagation()
           e.preventDefault()
@@ -48,7 +49,7 @@ export function numberField(
           if (e.key === 'Escape') input.value = text
           input.blur()
         }
-      }}
+      })}
     />
   </label>`
 }

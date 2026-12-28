@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { Color, SRGBColorSpace } from 'three'
@@ -172,7 +173,7 @@ export class ColorPlane extends LitElement {
     const value = ((key === 'l' ? 100 : 1) * this.point[key]).toFixed(digits)
     return html`<label>${unit}<input type="number" min="0" max=${max} step=${step}
       aria-label=${this.subject + ' OKLCH ' + name.toLowerCase()} .value=${value}
-      @keydown=${(e: KeyboardEvent) => this.key(e, value)}
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e, value))}
       @change=${(e: Event) => {
         const input = e.currentTarget as HTMLInputElement
         if (!input.isConnected) return
@@ -227,7 +228,7 @@ export class ColorPlane extends LitElement {
       <input type="text" autocomplete="off" spellcheck="false" maxlength="7"
         aria-label=${this.subject + ' HEX'} .value=${this.draft ?? this.active}
         aria-description=${'Type six HEX digits or press Enter for three. Escape cancels incomplete input. ' + hint}
-        @input=${this.hex} @change=${this.hex} @keydown=${(e: KeyboardEvent) => this.key(e, this.active)} />
+        @input=${this.hex} @change=${this.hex} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e, this.active))} />
     </div>`)
   }
   protected override render() {
@@ -241,7 +242,7 @@ export class ColorPlane extends LitElement {
           aria-valuetext=${'Chroma ' + c.toFixed(4) + ', lightness ' + (100 * l).toFixed(1) + '%'}
           data-tip=${guide} aria-description=${guide}
           style=${'--x:' + this.ratio * 100 + '%;--y:' + l * 100 + '%;--ink:' + this.active}
-          @pointerdown=${this.paint} @pointermove=${this.paint} @keydown=${this.nudge}>
+          @pointerdown=${this.paint} @pointermove=${this.paint} @keydown=${inputDispatcher.focused(this.nudge)}>
           <canvas width="384" height="192" aria-hidden="true"></canvas>
         </div>
         <input class="hues" type="range" min="0" max="360" step="0.1" .value=${String(h)}
@@ -249,10 +250,10 @@ export class ColorPlane extends LitElement {
           aria-label=${this.subject + ' hue strip'} aria-valuetext=${h.toFixed(1) + '°'}
           aria-description="Rotate the hue while keeping the current lightness and relative chroma."
           @pointerdown=${(e: PointerEvent) => { if (!this.begin(e)) e.preventDefault() }}
-          @keydown=${(e: KeyboardEvent) => {
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
             if (/^(Arrow|Home|End|Page)/.test(e.key) && this.begin(e))
               (e.currentTarget as HTMLInputElement).valueAsNumber = this.writtenPoint().point.h
-          }}
+          })}
           @input=${(e: Event) => {
             const { point, ratio } = this.writtenPoint()
             this.move(point.l, ratio, (e.currentTarget as HTMLInputElement).valueAsNumber)

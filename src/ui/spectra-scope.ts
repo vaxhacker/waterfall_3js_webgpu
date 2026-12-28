@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { watchMeter } from './window-stack'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
@@ -262,12 +263,12 @@ export class SpectraScope extends LitElement {
       <span>${label}</span>
       <select aria-label=${label} aria-description=${hint} data-tip=${hint} ?data-bus=${source}
         @pointerdown=${source ? this.meters.wake : nothing}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           // Customizable select dispatches keys from the focused option.
           // Escape and type-to-find belong to this picker, even in a window.
           e.stopPropagation()
           if (source) this.meters.wake()
-        }}
+        })}
         @change=${(e: Event) => change((e.currentTarget as HTMLSelectElement).value as T)}>
         ${Array.from(items, ([id, name]) => {
           const status = source ? sourceStatus(this.settings, id as MeterId) : ''
@@ -319,7 +320,7 @@ export class SpectraScope extends LitElement {
         <span hidden id="plot-help">${description}</span>
         <canvas class="trace" role=${this.cartesian ? 'slider' : 'img'} tabindex=${this.cartesian ? 0 : nothing}
           aria-label=${sourceNames.get(this.source) + ' ' + this.view} aria-describedby="plot-help"
-          @focus=${this.focusPlot} @keydown=${this.move} @pointermove=${this.inspect} @pointerdown=${this.inspect}
+          @focus=${this.focusPlot} @keydown=${inputDispatcher.focused(this.move)} @pointermove=${this.inspect} @pointerdown=${this.inspect}
           @pointerleave=${this.leave} @pointercancel=${this.leave} @blur=${this.leave}></canvas>
       </div>
       <dl>

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, type PropertyValues } from 'lit'
 import { mosaicHeight as rows, mosaicWidth as cols, pickedHue, pictureBounds, type PictureSignals } from '../sim/picture-signals'
 import type { Settings } from '../sim/settings'
@@ -166,7 +167,7 @@ class PictureSampler extends PadControl {
       <div class="monitor">
         <button type="button" class="image" style=${'--ratio:' + this.aspect} aria-label="Sample area"
           aria-description=${hint + ' Use arrows to move. Press Enter to select.'}
-          @keydown=${this.pressKey} @pointerdown=${this.start}
+          @keydown=${inputDispatcher.focused(this.pressKey)} @pointerdown=${this.start}
           @pointermove=${(e: PointerEvent) => {
             if (this.pick && !this.dragging && e.pointerType === 'mouse' && !e.buttons) this.coordinate(e)
             else this.move(e)

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { ScenePart } from './scene-part'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -170,7 +171,7 @@ export class PulseRings extends ScenePart {
         aria-valuetext=${`${value}, ${pulses} hits in ${steps} steps`}
         aria-description=${hint} data-tip=${hint}
         ?data-active=${id === this.selected} style=${`color:${ringColors[id - 1]}`}
-        @keydown=${(e: KeyboardEvent) => this.key(e, part)}
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e, part))}
         @pointerdown=${(e: PointerEvent) => this.drag(e, part)}
         @pointermove=${(e: PointerEvent) => this.drag(e, part)}
         @pointerup=${(e: PointerEvent) => this.release(id, e.pointerId)}

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { EditLinks, reconcileStroke } from '../sim/edit-links'
 import { SceneHands } from './scene-part'
 import { SceneGesture } from './scene-gesture'
@@ -240,8 +241,8 @@ export abstract class LevelBank extends SettingsPanel {
         .value=${String(value)} aria-orientation="vertical" aria-valuetext=${text}
         aria-label=${label} data-tip=${tip} aria-description=${`${this.tipAt(index)} ${tip}`}
         @focus=${() => { this.selected = index }}
-        @keydown=${(e: KeyboardEvent) => this.navigate(e, index)}
-        @keyup=${(e: KeyboardEvent) => { if (this.navigation === e.key) delete this.navigation }}
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.navigate(e, index))}
+        @keyup=${inputDispatcher.focused((e: KeyboardEvent) => { if (this.navigation === e.key) delete this.navigation })}
         @input=${(e: Event) => {
           const input = e.currentTarget as HTMLInputElement
           // Chrome also moves a native range to wherever a finger lands.

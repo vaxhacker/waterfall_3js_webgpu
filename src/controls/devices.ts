@@ -1,18 +1,11 @@
 import { ExplorerKeys } from './explorer-keys'
 import { Router, type Route, type Target } from './bindings'
-import { padChannels, shiftedKeys, sourceLabel, validSource } from './input-names'
+import { keySource, padChannels, sourceLabel } from './input-names'
 import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from './profiles'
-export { sourceLabel } from './input-names'
+export { keySource, sourceLabel } from './input-names'
 
 const storageKey = 'waterfallsim.bindings.v2'
 const legacyKey = 'waterfallsim.bindings.v1'
-export function keySource(e: KeyboardEvent) {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
-  const key = e.key.toLowerCase()
-  const shifted = `shift+${key}`
-  const id = `key:${e.shiftKey && shiftedKeys.includes(shifted) ? shifted : key}`
-  return validSource(id) ? id : undefined
-}
 
 export function padLevels(pad: Gamepad, deadZone: number) {
   const prefix = pad.mapping === 'standard' ? 'pad:' : 'raw:'
@@ -176,6 +169,11 @@ export class Devices extends Router {
     if (!id) return
     this.down.delete(code)
     if (![...this.down.values()].includes(id)) this.sample(id, 0)
+  }
+
+  releaseKeys() {
+    for (const source of new Set(this.down.values())) this.sample(source, 0)
+    this.down.clear()
   }
 
   get hasPad() { return this.seen.size > 0 }

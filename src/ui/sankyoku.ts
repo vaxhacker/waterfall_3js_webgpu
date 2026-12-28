@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
@@ -202,7 +203,7 @@ export class SankyokuStudio extends StrikePanel {
       tabindex=${this.focusIndex === index ? 0 : -1} style=${`--bridge:${position * 100}%`}
       @pointerdown=${this.fingerDown} @pointermove=${this.sweep}
       @lostpointercapture=${this.fingerUp} @pointercancel=${this.fingerUp}
-      @keydown=${this.navigate}
+      @keydown=${inputDispatcher.focused(this.navigate)}
       @click=${(event: MouseEvent) => { if (!event.detail) this.pluck(index, event.shiftKey) }}>
       <i class="bridge"></i><span>${pitch}</span>
     </button>`
@@ -222,7 +223,7 @@ export class SankyokuStudio extends StrikePanel {
       <input id=${key} data-setting=${key} type="range" min=${lo} max=${hi} step=${step}
         aria-label=${label} aria-valuetext=${format(value)} aria-description=${help} data-tip=${help}
         .value=${String(value)} style=${`--amount:${100 * (value - lo) / (hi - lo)}%`}
-        @pointerdown=${(e: PointerEvent) => this.held.press(e, key, value)} @keydown=${(e: KeyboardEvent) => this.held.key(e, key, value)}
+        @pointerdown=${(e: PointerEvent) => this.held.press(e, key, value)} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.held.key(e, key, value))}
         @input=${(e: Event) => {
           const next = (e.currentTarget as HTMLInputElement).valueAsNumber
           this.held.move(key, next)

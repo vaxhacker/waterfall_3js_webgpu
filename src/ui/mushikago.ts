@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
@@ -51,7 +52,7 @@ export class MushikagoStudio extends InstrumentPanel {
         <input type="range" min=${min} max=${max} step=${step} .value=${String(n)}
           aria-label=${`${label} cord`} aria-description=${tip} aria-orientation="vertical"
           aria-valuetext=${`${n} ${name.toLowerCase()}`} data-tip=${tip}
-          @pointerdown=${(e: PointerEvent) => this.held.press(e, key, n)} @keydown=${(e: KeyboardEvent) => this.held.key(e, key, n)}
+          @pointerdown=${(e: PointerEvent) => this.held.press(e, key, n)} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.held.key(e, key, n))}
           @input=${(e: Event) => {
             const next = (e.currentTarget as HTMLInputElement).valueAsNumber
             this.held.move(key, next)

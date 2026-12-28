@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import type { Intro } from '../../sim/tour-intro'
 import { TitleFrames, type TourTitles } from './tour-titles'
@@ -11,7 +12,8 @@ function swallowClick() {
     done.abort()
   }, { capture: true, signal })
   // A press that turned into a drag has no click, so do not wait past the next one.
-  for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => done.abort(), { capture: true, signal })
+  window.addEventListener('pointerdown', () => done.abort(), { capture: true, signal })
+  inputDispatcher.register('observe', () => done.abort(), signal)
 }
 
 /** Plays a title while the windows stand aside, so that it is seen over the
@@ -39,7 +41,7 @@ export class TitlePreview implements ReactiveController {
     this.presses = new AbortController()
     const quiet = { capture: true, signal: this.presses.signal }
     window.addEventListener('pointerdown', this.press, quiet)
-    window.addEventListener('keydown', this.key, quiet)
+    inputDispatcher.register('preview', this.key, quiet.signal)
     this.frames.follow(this.titles)
     this.host.requestUpdate()
   }

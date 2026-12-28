@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import type { LitElement, ReactiveController } from 'lit'
 
 const frames = 3
@@ -48,7 +49,8 @@ export class KeepFocus implements ReactiveController {
   }
   hostConnected() {
     this.host.addEventListener('focusin', this.note)
-    for (const type of ['focusout', 'keydown', 'click']) this.host.addEventListener(type, this.watch)
+    for (const type of ['focusout', 'click']) this.host.addEventListener(type, this.watch)
+    this.host.addEventListener('keydown', inputDispatcher.focused(this.watch))
   }
   // Before the redraw that may take the control away.
   hostUpdate() {
@@ -63,6 +65,7 @@ export class KeepFocus implements ReactiveController {
     this.last = undefined
     this.left = 0
     this.host.removeEventListener('focusin', this.note)
-    for (const type of ['focusout', 'keydown', 'click']) this.host.removeEventListener(type, this.watch)
+    for (const type of ['focusout', 'click']) this.host.removeEventListener(type, this.watch)
+    this.host.removeEventListener('keydown', inputDispatcher.focused(this.watch))
   }
 }

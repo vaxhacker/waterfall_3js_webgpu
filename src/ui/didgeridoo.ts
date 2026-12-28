@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { channelIndicator } from './channel-indicator'
 import { monitorStatus } from './monitor-status'
@@ -162,7 +163,7 @@ class WindDrone extends StrikePanel {
           <div class="pad"><canvas tabindex="0" role="group" aria-label="Mouth pad"
             aria-description=${`${mouthHint} Vowel ${s.audioDidgeridooVowel}%, breath ${s.audioDidgeridooBreath}%.`}
             data-tip=${mouthHint} @pointerdown=${this.down} @pointermove=${this.move}
-            @lostpointercapture=${this.up} @pointerup=${this.up} @pointercancel=${this.up} @keydown=${this.key}></canvas></div>
+            @lostpointercapture=${this.up} @pointerup=${this.up} @pointercancel=${this.up} @keydown=${inputDispatcher.focused(this.key)}></canvas></div>
           <button class="accent" ?disabled=${blocked} aria-label="Tap accent"
             aria-description=${accentTip} data-tip=${accentTip} @pointerdown=${this.hit}
             @click=${(e: MouseEvent) => { if (!e.detail && !this.blocked) this.playNote(0, 0.86) }}>

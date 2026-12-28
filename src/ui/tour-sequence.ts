@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { sceneIndex, type TourPlayer } from '../sim/tours'
@@ -378,7 +379,7 @@ export class TourSequence extends LitElement {
         <span>${icon('camera', 15)}Camera</span>
         <span>${icon('layers', 15)}Exit</span>
       </div>
-      <nav aria-label="Tour scenes" @keydown=${this.key} @pointermove=${this.drag}
+      <nav aria-label="Tour scenes" @keydown=${inputDispatcher.focused(this.key)} @pointermove=${this.drag}
         @pointerup=${this.end} @pointercancel=${this.cancel} @lostpointercapture=${this.cancel}>
         <div class="channel" style=${`width:${this.pixels}px;border-right-width:${this.room}px;--tick:${scale(this.pixels, this.length) * this.pixels / this.length}px`}>
           <div class="ruler" aria-hidden="true">${this.tickMarks()}</div>

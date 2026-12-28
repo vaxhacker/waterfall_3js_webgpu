@@ -674,7 +674,7 @@ export async function checkHandoffs(app, page) {
   await checkWorksSettings(app)
   // The fixture leaves out start-up, which is where the app begins to listen.
   await app.evaluate(el => {
-    window.addEventListener('keydown', el.key)
+    el.connectInputs()
     el.canvas ??= el.shadowRoot.querySelector('canvas')
   })
   try {
@@ -690,7 +690,7 @@ export async function checkHandoffs(app, page) {
     await (await import('./color-browser.mjs')).checkColorRequesters(app, page)
     await checkSwitchMemory(app)
   } finally {
-    await app.evaluate(el => window.removeEventListener('keydown', el.key))
+    await app.evaluate(el => el.disconnectInputs())
   }
   console.log('Covered windows, settings beside HEADWORKS, held keys, the hourglass and the Probe handoff passed')
 }

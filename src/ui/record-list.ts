@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from './events'
@@ -57,7 +58,7 @@ export class RecordList extends LitElement {
     const { records, selected } = this
     const active = records.findIndex(({ id }) => id === selected)
     return html`<ul role="listbox" tabindex="0" aria-label=${this.label} aria-activedescendant=${active < 0 ? '' : `record-${active}`}
-      @keydown=${this.keys}>${repeat(records, ({ id }) => id, ({ id, name, badge, action, mark, state, facts, dim }, i) => html`
+      @keydown=${inputDispatcher.focused(this.keys)}>${repeat(records, ({ id }) => id, ({ id, name, badge, action, mark, state, facts, dim }, i) => html`
       <li role="option" id=${`record-${i}`} data-id=${id} aria-selected=${id === selected} ?data-dim=${dim}
         aria-label=${[name, state, ...facts.filter(Boolean)].join(', ')} @click=${() => emit(this, 'select-record', id)}>
         <i>${mark}</i><span>${badge}${name}</span>${facts.map((fact) => html`<small>${fact}</small>`)}${action}</li>`)}</ul>`

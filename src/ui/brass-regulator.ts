@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing } from 'lit'
 import { controls, defaults } from '../sim/settings'
 import { emit } from './events'
@@ -60,7 +61,7 @@ export class BrassRegulator extends SettingHandle {
         <span>${this.label}</span>
       `)}
       <div class="value" data-setting=${this.bare ? this.param : nothing} @pointerdown=${this.figure} @pointermove=${drag.move} @pointerup=${this.release}
-        @pointercancel=${drag.cancel} @keydown=${this.keys} @focusin=${this.beforeStep}
+        @pointercancel=${drag.cancel} @keydown=${inputDispatcher.focused(this.keys)} @focusin=${this.beforeStep}
         @focusout=${() => { if (!drag.active) this.hands.end(this.param) }}>
         ${this.bare ? html`<b>${this.label}</b>` : ''}
         <precise-value .scene=${this.scene} .param=${this.param} .value=${this.value} .text=${text} .label=${name}></precise-value>

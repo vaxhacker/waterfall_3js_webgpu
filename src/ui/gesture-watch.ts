@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import type { Origin } from '../sim/edit-history'
 
 const places: Readonly<Record<string, string>> = {
@@ -86,7 +87,7 @@ export class GestureWatch {
     window.addEventListener('pointermove', this.move, quiet)
     window.addEventListener('pointerup', this.up, quiet)
     window.addEventListener('pointercancel', this.up, quiet)
-    window.addEventListener('keydown', this.key, quiet)
+    inputDispatcher.register('observe', this.key, quiet.signal)
     window.addEventListener('wheel', this.wheel, quiet)
     // Element focus also changes on pointerdown. Only losing the window
     // can end a drag here.

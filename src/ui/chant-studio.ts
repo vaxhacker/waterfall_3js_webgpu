@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { GestureAxis } from './gesture-axis'
 import { observeSize } from './observe-size'
@@ -212,7 +213,7 @@ export class ChantStudio extends InstrumentPanel {
     return html`
       <div class="pad" tabindex="0" role="group" aria-label="Vowel and register"
         aria-description=${`${help} Vowel centre ${centre}%, register ${this.own.audioChantRegister} semitones.`}
-        data-tip=${help} @keydown=${this.key} @pointerdown=${this.start} @pointermove=${this.move}
+        data-tip=${help} @keydown=${inputDispatcher.focused(this.key)} @pointerdown=${this.start} @pointermove=${this.move}
         @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}>
         <div class="hints">
           <span><b>↔</b> Drag vowel</span>

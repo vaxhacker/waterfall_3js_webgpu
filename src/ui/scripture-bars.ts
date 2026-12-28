@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { observeSize } from './observe-size'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { composeLine, scoreBars, type Part, type Score } from '../sim/scripture-cadence'
@@ -202,7 +203,7 @@ export class ScriptureBars extends LitElement {
     return html`<div class="bars" ?data-idle=${idle} style=${`--rows:${rows};--beats:${bars * 4};--margin:${margin}px`}>
       <div class="count" aria-hidden="true">${Array.from({ length: bars * 4 }, (_, i) => html`<span>${i % 4 + 1}</span>`)}</div>
       <div class="sheet" role="group" aria-label="Words over the bars" data-tip=${hint}
-        @click=${this.point} @keydown=${this.key}>
+        @click=${this.point} @keydown=${inputDispatcher.focused(this.key)}>
         ${this.print().map(({ word: i, row, x, end, left, room, kind, beat, quiet }) => {
           const place = `top:${100 * row / rows}%;`
           const rule = kind === 'rest' ? nothing : html`<i class=${beat ? 'rule on' : 'rule'} ?data-quiet=${quiet}

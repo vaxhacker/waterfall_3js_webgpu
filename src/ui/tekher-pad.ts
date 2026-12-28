@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { ScenePart } from './scene-part'
 import { html, svg } from 'lit'
 import { tekher } from '../sim/tekher-design'
@@ -91,7 +92,7 @@ export class TekherPad extends ScenePart {
         this.gestures.capture(e, () => { this.pointer = undefined })
         this.point(e)
       }} @pointermove=${this.point} @pointerup=${this.release} @pointercancel=${this.release}
-      @lostpointercapture=${this.release} @keydown=${this.keys}>
+      @lostpointercapture=${this.release} @keydown=${inputDispatcher.focused(this.keys)}>
       <svg viewBox="0 0 234 169" preserveAspectRatio="none" aria-hidden="true">
         ${Array.from({ length: 18 }, (_, i) => this.ribbon(i, x, y))}
       </svg>

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { appIcon } from './app-activity'
@@ -257,7 +258,7 @@ export class AppFolders extends LitElement {
     if (draft) return html`<app-folder-editor .draft=${guard([draft], () => draft)} .editing=${!!this.original}
       .message=${this.message} .banks=${this.banks} @cancel-folder=${() => { this.draft = undefined; this.message = undefined }}
       @save-folder=${(e: CustomEvent<Collection | null>) => this.save(this.original, e.detail)}></app-folder-editor>`
-    return html`<nav data-no-tips aria-label="App folders" @keydown=${this.navigate}>
+    return html`<nav data-no-tips aria-label="App folders" @keydown=${inputDispatcher.focused(this.navigate)}>
       <button class="all" aria-pressed=${!this.selected} @click=${() => emit(this, 'all-apps', undefined)}>
         ${icon('gallery', 16)} All apps</button>
       <ul>${this.personal.map(row => this.folder(this.personalFolder(row), undefined, row))}</ul>

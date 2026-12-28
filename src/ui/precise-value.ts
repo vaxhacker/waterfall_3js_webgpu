@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { LitElement, html, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { live } from 'lit/directives/live.js'
@@ -196,7 +197,7 @@ export class PreciseValue extends LitElement {
         input.setCustomValidity('')
         if (draft) afterInputBlur(e, el => this.finish(draft, el, true))
       }}
-      @keydown=${(event: KeyboardEvent) => {
+      @keydown=${inputDispatcher.focused((event: KeyboardEvent) => {
         event.stopPropagation()
         if (!draft || event.isComposing || draft.composing || event.keyCode === 229) return
         const action = draft.keys ? draft.keys(event)
@@ -205,7 +206,7 @@ export class PreciseValue extends LitElement {
           event.preventDefault()
           this.finish(draft, event.currentTarget as HTMLInputElement, action === 'accept', true)
         }
-      }}
+      })}
     />`
     return this.entry ? keyed(this.scene, keyed(this.param, input)) : keyed(draft, input)
   }

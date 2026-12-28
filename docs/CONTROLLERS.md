@@ -104,6 +104,15 @@ Choose **Keyboard** to edit a key just like a gamepad button. Use **+ Learn** fo
 
 ![Keyboard mirror showing two keys held together](studio/bindings-keyboard.png)
 
+### Which control receives a press?
+
+- **Learn** listens first. Escape cancels it. Tab or moving into a field leaves Learn. A Shift press is learned on release so you can still play a chord.
+- **Temporary controls** get the next chance in this order — drag, connection mapping, volume panel, then title preview. Among two active drags, the newest gets the first chance to handle Escape.
+- **Focus** goes from the innermost control out through its app. An app can take a key for its own controls or history. Text entry, selected text, native picker keys and slider navigation stay with the browser. Space activates a button reached by Tab. An open dialog or library keeps shortcuts away from the scene.
+- **Test** reads assignable inputs, including unbound keys, without firing their outputs. During flight, Test and Learn in KEYBINDINGZZZZZ suspend steering. The PATHFINDER Pad page also lets you try pilot keys safely. Press Escape to cancel pilot learning, then again to leave Pad.
+- **Flight, Probe and tours** take their own keys before a scene binding. For example, R records in flight and T holds a tour. An unclaimed arrow on the waterfall checks your binding before browsing scenes.
+- **Release** reaches the controls even if an app takes the keyup. Moving focus releases the previous control’s keyboard holds. Leaving the page releases both the keyboard and gamepad. Center sticks and release buttons before using them again.
+
 ## Local preferences
 
 Bindings work with the app closed. The layout and dead zone stay in this browser, separately from scenes and recordings. Earlier single-output layouts load automatically. Existing slider bindings retain full-speed Adjust. No controller name is saved. If storage is unavailable, the editor reports session-only changes. If gamepad access is unavailable, try opening the simulator directly over HTTPS or localhost. Keyboard controls keep working.

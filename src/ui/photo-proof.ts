@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { cropAt, type PhotoCrop, type PhotoProof, type Picture } from '../sim/photo-proof'
 import { foundation } from './foundation'
@@ -206,7 +207,7 @@ export class PhotoViewer extends LitElement {
         ?data-zoomed=${!!this.zoom}
         @pointerdown=${this.down} @pointermove=${this.move}
         @lostpointercapture=${this.up} @pointercancel=${this.up} @pointerup=${this.up}
-        @keydown=${this.key}></canvas>
+        @keydown=${inputDispatcher.focused(this.key)}></canvas>
     </div>
     <div class="toolbar" role="group" aria-label="Photo zoom">
       ${[0, 1, 2, 4].map((z) => html`<button aria-pressed=${this.zoom === z} @click=${() => this.scale(z)}>${z ? z * 100 + '%' : 'Fit'}</button>`)}

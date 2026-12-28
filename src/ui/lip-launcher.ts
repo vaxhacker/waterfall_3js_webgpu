@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { placeOnLip, type LipLine } from '../sim/surge-view'
 import { emit } from './events'
@@ -71,7 +72,7 @@ export class LipLauncher extends LitElement {
     const where = Math.abs(place) < .05 ? 'Middle' : `${Math.round(100 * Math.abs(place))}% ${place < 0 ? 'left' : 'right'}`
     return html`<input type="range" min="-1" max="1" step=".05" .value=${String(place)} aria-label="Place on the lip" aria-valuetext=${where}
         aria-description="Press Enter to send a surge down from here."
-        @input=${(e: Event) => { this.place = (e.target as HTMLInputElement).valueAsNumber }} @keydown=${this.key}
+        @input=${(e: Event) => { this.place = (e.target as HTMLInputElement).valueAsNumber }} @keydown=${inputDispatcher.focused(this.key)}
         @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${this.start} @pointermove=${this.move} @lostpointercapture=${() => { this.hand = undefined }}/>
       <p>${this.words}</p>
       <i style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${wide.toFixed(1)}px"></i>`

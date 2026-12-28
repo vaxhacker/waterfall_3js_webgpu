@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { observeSize } from './observe-size'
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { cache } from 'lit/directives/cache.js'
@@ -237,9 +238,9 @@ export class SettingsExplorer extends SettingsPanel {
     this.paused = this.ready = this.scoped = false
     // Let controls handle arrows first. No arrow in this window, including
     // the tag editor outside the tree, should change the scene.
-    this.addEventListener('keydown', (event) => {
+    this.addEventListener('keydown', inputDispatcher.focused((event) => {
       if (event.key.startsWith('Arrow') && !event.altKey && !event.ctrlKey && !event.metaKey) event.stopPropagation()
-    })
+    }))
   }
 
   /** The browser does not tell this element when focus moves from one of its
@@ -863,7 +864,7 @@ export class SettingsExplorer extends SettingsPanel {
       ${one && place && owner(place.id) ? this.folders.header(place.id)
         : one && place && isBranch(place.id) && !place.count ? html`<div class="note">${this.heading(empty)}</div>`
         : one && (place?.id === branches.changed || place?.id === branches.favorites || place?.id?.startsWith(branches.tags) || place?.id === branches.recent) ? html`<div class="note">${this.heading(fieldsIn(place))}</div>` : nothing}
-      <div class="scroll" @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}>
+      <div class="scroll" @focusin=${this.follow} @keyup=${inputDispatcher.focused(this.follow)} @input=${this.follow} @click=${this.follow}>
         ${nodes.length ? html`<tree-view label="Settings" ?picks=${!one} .nodes=${nodes} .expanded=${this.open} .selected=${this.searching && !this.scoped ? '' : selected}
           .decorate=${this.folders.decorate} .symbol=${nodeIcon} .detail=${this.detail} .action=${this.jump} @toggle-node=${this.openRow} @choose-node=${this.chooseRow}>
           ${repeat(this.bodies, ({ id }) => id, (node) => this.body(node))}
@@ -892,7 +893,7 @@ export class SettingsExplorer extends SettingsPanel {
     const { shape, treeless, crumbs } = this
     const trail = html`<crumb-trail label="Folder path" .crumbs=${crumbs} @choose-crumb=${this.visit}></crumb-trail>`
     const settings = () => html`<section class="settings" role="region" tabindex="0" aria-label=${crumbs.at(-1)?.label ?? 'Settings'}
-      @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}><div class="view">${cache(this.content())}
+      @focusin=${this.follow} @keyup=${inputDispatcher.focused(this.follow)} @input=${this.follow} @click=${this.follow}><div class="view">${cache(this.content())}
         <setting-frame .field=${this.detailed} .used=${this.used} .view=${this.list ?? this.trail.at(-1)?.id}></setting-frame></div></section>`
     if (shape === 'one') return html`${trail}${treeless ? settings() : this.navigation()}${this.details()}`
     const { tree, mostTree, about, mostAbout } = this.sizes

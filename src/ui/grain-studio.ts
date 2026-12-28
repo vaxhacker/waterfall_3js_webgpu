@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelStatus } from './channel-status'
@@ -77,7 +78,7 @@ export class GrainStudio extends InstrumentPanel {
         this.start(pitch, e.pointerId)
       }}
       @pointerup=${pointerUp} @pointercancel=${pointerUp} @lostpointercapture=${pointerUp} @blur=${release}
-      @keydown=${(e: KeyboardEvent) => {
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
         if (e.key === 'Escape' && this.pressed === pitch) {
           e.stopPropagation()
           release()
@@ -87,14 +88,14 @@ export class GrainStudio extends InstrumentPanel {
         e.preventDefault()
         e.stopPropagation()
         if (!e.repeat) this.start(pitch, e.code || e.key)
-      }}
-      @keyup=${(e: KeyboardEvent) => {
+      })}
+      @keyup=${inputDispatcher.focused((e: KeyboardEvent) => {
         if (e.key === ' ' || e.key === 'Enter') {
           e.preventDefault()
           e.stopPropagation()
           if (this.owner === (e.code || e.key)) release()
         }
-      }}
+      })}
       @click=${(e: MouseEvent) => {
         // Assistive activation can arrive without key or pointer events.
         if (e.detail || this.release || !this.playable) return

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import { controls, type Settings } from '../sim/settings'
@@ -141,7 +142,7 @@ export class CliffzStudio extends SettingsPanel {
       @pointerdown=${(e: PointerEvent) => this.start(e, key)}
       @pointermove=${this.move} @pointerup=${this.finish}
       @lostpointercapture=${this.lost} @pointercancel=${this.lost}
-      @keydown=${(e: KeyboardEvent) => this.keydown(e, key)}>
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.keydown(e, key))}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M9 8l-4 4 4 4m6-8 4 4-4 4"/></svg>
       <span>${captions[key]} ${displayValue(key, value)}</span>
     </button>`

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { accentTitle } from './accent-title'
 import { appTitles } from '../app-titles'
 import { html, type PropertyValues } from 'lit'
@@ -119,7 +120,7 @@ class LeakyPipeStudio extends InstrumentPanel {
         <button type="button" class="valve" aria-label=${caption} aria-description=${hint} data-tip=${hint}
           aria-pressed=${open} @pointerdown=${(e: PointerEvent) => this.grab(e, selected?.name)}
           @pointermove=${turn.move} @pointerup=${turn.end} @pointercancel=${turn.cancel}
-          @lostpointercapture=${turn.cancel} @keydown=${this.keyTurn}
+          @lostpointercapture=${turn.cancel} @keydown=${inputDispatcher.focused(this.keyTurn)}
           @click=${(e: MouseEvent) => { if (!e.detail) this.toggleValve(selected?.name) }}>
           <span>${caption}</span></button>
         <span class="legend">↕ Rate</span>

@@ -4,7 +4,8 @@ import type { PilotSession } from './ui/pathfinder'
 import type { StudioHost } from './ui/lisp-studio'
 import { atTime, liveOffset, tourTiming } from './sim/tour-timing'
 import './ui/event-capture'
-import { Devices, keySource, sourceLabel } from './controls/devices'
+import { Devices, sourceLabel } from './controls/devices'
+import { inputDispatcher, type InputHost } from './controls/input-dispatcher'
 import type { BindingHost } from './controls/profiles'
 import { defaults as factoryRoutes, label as targetName, type Command } from './controls/bindings'
 import { ProbeSession } from './ui/probe-session'
@@ -558,10 +559,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private readonly devices = new Devices(action => this.perform(action))
-  private release = (event: KeyboardEvent) => {
-    this.pilotControls?.release(event)
-    this.devices.release(event)
-  }
   private clearKeys = () => {
     // A hidden tab can stop producing frames before the next readControls.
     this.pilotControls?.suspend()
@@ -615,7 +612,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.paths.release(this.inputScene)
     this.lab.pilot = event.detail.flight
     this.pilotControls = event.detail
-    this.devices.delegate = { app: appDirectory.pathfinder.title, ...event.detail.monitor }
+    const { device, assignments } = event.detail.controls
+    this.devices.delegate = { app: appDirectory.pathfinder.title, device, assignments }
     this.pilotOwner = this.inputScene
     event.detail.panel = event.currentTarget as StudioWindow
     event.detail.trials = new FlightTrials(this.achievements.progress)
@@ -642,45 +640,58 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     return pilot
   }
-  private get editingBindings() {
-    return this.devices.testing || !!this.devices.learn
+  // A recording or armed replay needs steering. Only the setup and
+  // review dialogs own the controls.
+  private get modalInput() {
+    return this.photo.busy || this.score.busy || this.dialogOpen ||
+      !!this.recorder.shadowRoot?.querySelector('dialog[open]') || !!this.replay.shadowRoot?.querySelector('dialog[open]')
   }
-  private get controlsBlocked() {
-    // A recording or armed replay needs steering. Only the setup and
-    // review dialogs own the controls.
-    return !this.lab.ready || document.hidden || !document.hasFocus() || this.popup ||
-      this.renderRoot.querySelector('instrument-menu[expanded]') || this.photo.busy ||
-      this.score.busy || this.dialogOpen || this.recorder.shadowRoot?.querySelector('dialog[open]') ||
-      this.replay.shadowRoot?.querySelector('dialog[open]')
+  private readonly inputs: InputHost = {
+    devices: this.devices,
+    pilot: () => this.currentPilot,
+    clear: this.clearKeys,
+    blocked: () => !this.lab.ready || document.hidden || !document.hasFocus() || !!this.popup ||
+      !!this.renderRoot.querySelector('instrument-menu[expanded]') || this.modalInput,
+    busy: () => this.lab.controlFrame.active || !!this.lab.keys.size,
+    advance: dt => this.advanceControls(dt),
+    modal: () => this.modalInput || !!this.renderRoot.querySelector('instrument-menu[expanded]'),
+    popup: () => this.popup,
+    copy: () => {
+      if (!this.lab.ready) return false
+      void this.lab.snapshot(true)
+      return true
+    },
+    history: (event, target) => this.historyKey(event, target),
+    escape: () => this.escape(),
+    help: () => {
+      this.hiddenUI = false
+      this.menu('help')
+    },
+    probe: () => this.probing ? { canvas: this.canvas, panel: this.probe, key: e => this.probe?.key(e, this.canvas) } : undefined,
+    cues: () => this.tour?.tour.cues.length,
+    hold: () => this.holdTour(),
+    jump: index => this.jumpToCue(index),
+    step: direction => this.stepCue(direction),
+    browse: direction => {
+      if (this.lab.crossfader) return false
+      this.load(this.index + direction, 'browse')
+      return true
+    },
   }
+  private connectInputs() { inputDispatcher.connect(this.inputs) }
+  private disconnectInputs() { inputDispatcher.disconnect(this.inputs) }
   private readControls = (now: number) => {
     const dt = Math.min(.1, Math.max(0, (now - this.lastInput) / 1000))
     this.lastInput = now
+    inputDispatcher.frame(this.inputs, dt)
+  }
+  private advanceControls(dt: number) {
     const { devices, lab } = this
-    const pilot = this.currentPilot
-    if (pilot) {
-      if (this.controlsBlocked) return this.clearKeys()
-      // In Test and Learn, the bindings editor gets the input and the pilot stays neutral.
-      if (!this.editingBindings) {
-        pilot.update(dt, devices.enabled, devices.deadZone)
-        return
-      }
-      pilot.suspend()
-    }
-    const pads = devices.enabled ? devices.gamepads() : undefined
-    if (!devices.busy && !lab.controlFrame.active && !lab.keys.size && !devices.hasPad && !pads?.some(Boolean)) return
-    if (this.controlsBlocked) {
-      this.clearKeys()
-      return
-    }
-    if (pads) devices.poll(pads)
     const detail = devices.advance(dt, this.editable, lab.keys)
     controllerFrame(this.achievements.progress, devices, lab.keys, detail)
     this.syncControls()
     if (detail) this.change(new CustomEvent('tune', { detail }))
   }
-  /** The text field last typed in, and when. */
-  private typing: { field: Element; at: number } | undefined
   private popup: Popup = null
   private magnifying = false
   private loupeSettings = { ...loupeDefaults }
@@ -916,9 +927,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private inspectPoint = (e: CustomEvent<ProbeRequest | undefined>) => {
     this.probeSession.inspect(e.detail)
   }
-  /** The button last pressed with a pointer. Any key turns :focus-visible on
-   * in Chrome, so that cannot tell a clicked button from one reached by Tab. */
-  private clicked: EventTarget | undefined
   private hiddenUI = false
   private error = ''
   private message = ''
@@ -2276,13 +2284,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.addEventListener('explain-setting', e => this.guide((e as CustomEvent<string>).detail))
     this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputJump>).detail))
-    this.addEventListener('pointerdown', (e) => {
-      const path = e.composedPath()
-      this.clicked = path.find(node => node instanceof HTMLButtonElement)
-      // Closing a panel with the pointer deliberately leaves its editor.
-      // Only an interrupted word needs protection from shortcut keys.
-      if (e.isPrimary && e.button === 0 && this.typing && !path.includes(this.typing.field)) this.typing = undefined
-    }, { capture: true })
     this.addEventListener('tour-saved', (e) => this.tourSaved((e as CustomEvent<Tour>).detail))
     this.addEventListener('read-destination', e => {
       const receive = (e as CustomEvent<(read: (key: Parameter) => number) => void>).detail
@@ -2477,10 +2478,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     void startup().catch((error) => this.lab.onError(String(error), error))
     if (!handheldScreen()) prepareBehindOpening()
-    window.addEventListener('keydown', this.key)
-    window.addEventListener('keyup', this.release)
-    window.addEventListener('blur', this.clearKeys)
-    document.addEventListener('visibilitychange', this.clearKeys)
+    this.connectInputs()
     window.addEventListener('resize', this.updateLayout)
     document.addEventListener('fullscreenchange', this.updateLayout)
   }
@@ -2496,11 +2494,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.pictures.dispose()
     this.lab.dispose()
     clearTimeout(this.timer)
-    window.removeEventListener('keydown', this.key)
-    window.removeEventListener('keyup', this.release)
-    window.removeEventListener('blur', this.clearKeys)
-    document.removeEventListener('visibilitychange', this.clearKeys)
-    this.clearKeys()
+    this.disconnectInputs()
     window.removeEventListener('resize', this.updateLayout)
     document.removeEventListener('fullscreenchange', this.updateLayout)
   }
@@ -3468,155 +3462,20 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (audio.state !== 'running' && audio.state !== 'starting' && !audio.lost) await this.sound()
     if (detail) audio.beginVoice(detail, slot)
   }
-  private key = (e: KeyboardEvent) => {
-    // Tab chooses the button that Space presses, even the one clicked last.
-    if (e.key === 'Tab') this.clicked = undefined
-    if (e.defaultPrevented || e.altKey || e.isComposing || this.imagePreview.opened || this.photo.busy || this.score.busy) return
-    const path = e.composedPath()
-    const [field] = path
-    const pilot = this.currentPilot
-    if (pilot && !this.editingBindings && !this.controlsBlocked && !e.ctrlKey && !e.metaKey &&
-        !(e.key === ' ' && field instanceof HTMLButtonElement && field !== this.clicked) &&
-        !(field instanceof HTMLInputElement || field instanceof HTMLSelectElement ||
-          field instanceof HTMLTextAreaElement || (field instanceof HTMLElement && field.isContentEditable))) {
-      if (pilot.key(e)) return
-    }
-    if (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && (field.type === 'text' || field.type === 'search'))) {
-      // Enter finishes a name. In a note it just starts another line.
-      this.typing = field instanceof HTMLInputElement && e.key === 'Enter' ? undefined : { field, at: e.timeStamp }
-    } else if (this.typing?.field.isConnected) {
-      // Focus left a live field. A shortcut like H can now hide that field
-      // without making the next key look like an interrupted word.
-      this.typing = undefined
-    } else if (this.typing && e.timeStamp - this.typing.at < 1000 && e.key.length === 1) {
-      // A tour that moved on took the field away in the middle of a word.
-      // The rest of the word is not a row of shortcuts.
-      this.typing.at = e.timeStamp
-      return
-    }
-    const target = path.find(node => node instanceof HTMLSelectElement) ?? path[0]
-    const command = e.ctrlKey || e.metaKey
-    const copy = e.key.toLowerCase() === 'c' && command && !e.shiftKey
-    if (copy && this.lab.ready) {
-      // Preserve native copy in fields, editors and any selected text. Ctrl+Shift+C
-      // remains available to browser developer tools.
-      if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement ||
-          (target instanceof HTMLInputElement && target.type !== 'range') ||
-          (target instanceof HTMLElement && target.isContentEditable) ||
-          document.getSelection()?.isCollapsed === false) return
-      e.preventDefault()
-      if (!e.repeat) void this.lab.snapshot(true)
-      return
-    }
-    if (command) return this.historyKey(e, target)
-    if (target instanceof HTMLElement && target.isContentEditable) return
-    // Test owns unassigned inputs too, including T over a running tour.
-    if (this.devices.testing && !this.popup && keySource(e) && !(target instanceof HTMLInputElement) &&
-        !(target instanceof HTMLSelectElement) && !(target instanceof HTMLTextAreaElement) &&
-        !(target instanceof HTMLButtonElement && e.key === ' ')) {
-      this.devices.press(e)
-      e.preventDefault()
-      return
-    }
-    if (this.probing && !this.popup && target === this.canvas) {
-      this.probe?.key(e, this.canvas)
-      if (e.defaultPrevented) return
-      if (e.key.startsWith('Arrow') || e.key === 'Home') {
-        // A held pointer or pin can own the canvas without accepting
-        // keyboard motion. Don't navigate away from the user's sample.
-        e.preventDefault()
-        return
-      }
-    }
-    const navigationKey = e.key.startsWith('Arrow')
-    if (!this.popup && !(target instanceof HTMLInputElement) &&
-        !(target instanceof HTMLSelectElement) && !(target instanceof HTMLTextAreaElement) &&
-        !(target instanceof HTMLElement && target.isContentEditable) &&
-        !path.some((el) => el instanceof HTMLElement &&
-          (el === this.studio || el === this.recorder || el === this.replay ||
-           el.matches('studio-window, scene-probe, [role="slider"], [role="listbox"], [role="tablist"], [role="spinbutton"]')))) {
-      const key = e.key.toLowerCase()
-      if (!this.tour && navigationKey && this.devices.press(e)) {
-        e.preventDefault()
-        return
-      }
-      if (!this.tour && !this.lab.crossfader && (key === 'arrowleft' || key === 'arrowright')) {
-        e.preventDefault()
-        if (!e.repeat) this.load(this.index + (key === 'arrowleft' ? -1 : 1), 'browse')
-        return
-      }
-      const commands: Record<string, () => void> = {
-        arrowleft: () => this.stepCue(-1),
-        arrowright: () => this.stepCue(1),
-        pageup: () => this.stepCue(-1),
-        pagedown: () => this.stepCue(1),
-        home: () => this.jumpToCue(0),
-        end: () => this.jumpToCue(this.tour!.tour.cues.length - 1),
-        t: this.holdTour,
-      }
-      const command = this.tour && !this.devices.testing && Object.hasOwn(commands, key) ? commands[key] : undefined
-      if (command) {
-        e.preventDefault()
-        if (!e.repeat) command()
-        return
-      }
-    }
-    if ((this.popup === 'presets' || this.popup === 'tours') && e.key === 'Escape') {
-      e.preventDefault()
-      this.menu(null)
-      return
-    }
-    if (this.popup === 'presets' || this.popup === 'tours') return
-    // Escape on an open native picker belongs to the browser. A subsequent
-    // Escape in the closed picker should release the pin, just like the canvas.
-    if (e.key==='Escape' && this.probing && target instanceof HTMLSelectElement &&
-      this.probe && e.composedPath().includes(this.probe)) {
-      if (!target.matches(':open')) {
-        e.preventDefault()
-        if(this.probeSession.pinned)this.unpin()
-        else this.toggleProbe()
-      }
-      return
-    }
-    if (
-      e.composedPath().includes(this.studio) ||
-      e.composedPath().includes(this.recorder) ||
-      e.composedPath().includes(this.replay) ||
-      target instanceof HTMLTextAreaElement ||
-      target instanceof HTMLSelectElement ||
-      (target instanceof HTMLInputElement && (target.type !== 'range' || e.key.startsWith('Arrow')))
-    )
-      return
-    if (e.key === 'Escape') {
-      if (this.popup === 'help' && this.helpSection !== 'Controls') {
-        this.readHelp('Controls')
-        return
-      }
-      if (this.probeSession.pinned) this.unpin()
-      else if (this.probing) this.toggleProbe()
-      else if (!this.popup && !this.hiddenUI && !this.presenting && this.apps.has('loupe') && this.foreground === 'loupe') this.toggleStudio('loupe')
-      else if (this.magnifying && !this.popup) this.toggleLoupe()
-      else if (this.hiddenUI) this.hide()
-      else if (this.presenting && !this.popup) this.exitPresentation()
-      else if (!this.popup && this.folderWindows.raised) return
-      else if (!this.popup && this.closable) this.toggleStudio(this.closable)
-      else if (!this.popup && this.fader) {
-        if (!this.fader.closeOptions()) this.finishMix('cancel')
-      } else if (!this.popup && this.math) void this.showMath()
-      else this.menu(null)
-      return
-    }
-    if (this.popup === 'help' && e.key !== '?') return
-    if (e.key === '?') {
-      if (!e.repeat) {
-        this.hiddenUI = false
-        this.menu('help')
-      }
-      e.preventDefault()
-      return
-    }
-    if (e.key === ' ' && target instanceof HTMLButtonElement && target !== this.clicked) return
-    if (!navigationKey && this.devices.press(e)) e.preventDefault()
+  private escape() {
+    if (this.popup === 'help' && this.helpSection !== 'Controls') this.readHelp('Controls')
+    else if (this.popup) this.menu(null)
+    else if (this.probeSession.pinned) this.unpin()
+    else if (this.probing) this.toggleProbe()
+    else if (!this.hiddenUI && !this.presenting && this.apps.has('loupe') && this.foreground === 'loupe') this.toggleStudio('loupe')
+    else if (this.magnifying) this.toggleLoupe()
+    else if (this.hiddenUI) this.hide()
+    else if (this.presenting) this.exitPresentation()
+    else if (this.folderWindows.raised) return
+    else if (this.closable) this.toggleStudio(this.closable)
+    else if (this.fader) {
+      if (!this.fader.closeOptions()) this.finishMix('cancel')
+    } else if (this.math) void this.showMath()
   }
   private perform(action: Command) {
     switch (action) {

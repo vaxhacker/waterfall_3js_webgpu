@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -42,7 +43,7 @@ class CampfirePad extends PadControl {
     this.addEventListener('pointermove', this.move)
     this.addEventListener('pointerup', this.stop)
     this.addEventListener('pointercancel', this.stop)
-    this.addEventListener('keydown', e => { if (!this.preview) this.key(e) })
+    this.addEventListener('keydown', inputDispatcher.focused(e => { if (!this.preview) this.key(e) }))
   }
   protected get padSettings() { return this.settings }
   protected override get padMode() { return this.preview }

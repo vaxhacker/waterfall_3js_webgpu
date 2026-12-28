@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { GestureAxis } from './gesture-axis'
 import { ScenePart } from './scene-part'
 import { html, type PropertyValues } from 'lit'
@@ -339,7 +340,7 @@ export class DesignerScreen extends ScenePart {
       @pointerdown=${(e: PointerEvent) => this.begin(e, grip, width)}
       @pointermove=${this.move} @pointerup=${this.finish} @blur=${this.finish}
       @pointercancel=${this.finish} @lostpointercapture=${this.finish}
-      @keydown=${(e: KeyboardEvent) => this.keyboard(e, grip)}
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.keyboard(e, grip))}
       @dblclick=${() => this.edit({ [key]: defaults[key], ...(yKey ? { [yKey]: defaults[yKey] } : {}) })}>
       <i aria-hidden="true" class=${yKey ? 'xy' : ''}></i><span>${label}<em>${dialText(key, s[key])}</em></span>
     </div>`
@@ -351,7 +352,7 @@ export class DesignerScreen extends ScenePart {
       @pointerdown=${view.down} @pointermove=${view.move} @pointerleave=${view.leave}
       @pointerup=${view.release} @lostpointercapture=${view.release} @pointercancel=${view.release}
       @contextrestored=${this.repaint}
-      @blur=${view.clear} @wheel=${view.wheel} @keydown=${view.keyboard}
+      @blur=${view.clear} @wheel=${view.wheel} @keydown=${inputDispatcher.focused(view.keyboard)}
       @contextmenu=${(event: Event) => event.preventDefault()} @dblclick=${view.reset}></canvas>
       <div id="guide" class="guide">${navigate}</div>
       ${this.preview ? html`<output>Preview · ${this.preview.name}</output>` : null}

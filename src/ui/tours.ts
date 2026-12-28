@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { arrangeItem, sequenceSteps } from './sequence-controls'
 import { durationInput } from './duration-input'
 import { editButtons } from './edit-buttons'
@@ -842,8 +843,8 @@ export class TourEditor extends LitElement {
   protected override render() {
     const { draft } = this
     const count = draft.cues.length
-    return html`<div class="desk" tabindex="-1" @keydown=${this.key}
-      @keyup=${(e: KeyboardEvent) => { if (!this.sliding && isRange(e.composedPath()[0])) this.finish() }}
+    return html`<div class="desk" tabindex="-1" @keydown=${inputDispatcher.focused(this.key)}
+      @keyup=${inputDispatcher.focused((e: KeyboardEvent) => { if (!this.sliding && isRange(e.composedPath()[0])) this.finish() })}
       @pointerdown=${this.press}
       @pointerup=${() => this.release()} @pointercancel=${() => this.release(true)}
       @focusout=${() => this.release()}>

@@ -95,6 +95,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { CascadeLab } from './src/main'
+      export { inputDispatcher } from './src/controls/input-dispatcher'
       export { landscapes } from './src/gpu/cache'
       export { findTour, TourEditor } from './src/ui/tours'
       export { TourLibrary } from './src/ui/tour-library'
@@ -152,7 +153,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, difference, SideChain } = await import(
+const { CascadeLab, inputDispatcher, landscapes, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, difference, SideChain } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -4518,8 +4519,9 @@ test('Escape brings hidden controls back and leaves the Loupe window open', (t) 
   for (const name of elements) globalThis[name] = class {}
   t.after(() => { for (const name of elements) delete globalThis[name] })
   const { shell } = controller()
+  shell.renderRoot.querySelector = selector => selector === 'instrument-menu[expanded]' ? null : {}
   const press = () => {
-    shell.key({ key: 'Escape', composedPath: () => [{}], preventDefault() {} })
+    inputDispatcher.dispatch(shell.inputs, { key: 'Escape', composedPath: () => [{}], preventDefault() {} })
     return [shell.apps.has('loupe'), shell.hiddenUI, shell.presenting]
   }
   shell.apps = new Set(['loupe'])

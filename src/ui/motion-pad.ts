@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import type { Settings } from '../sim/settings'
 import { PadControl } from './pad-control'
@@ -104,7 +105,7 @@ export abstract class MotionPad extends PadControl {
     return html`<canvas tabindex="0" role="group" aria-roledescription="XY control" aria-label=${this.label}
       aria-description=${this.help} data-tip=${this.help} aria-describedby="feedback"
       @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop}
-      @pointercancel=${this.stop} @lostpointercapture=${this.stop} @keydown=${this.key}></canvas>
+      @pointercancel=${this.stop} @lostpointercapture=${this.stop} @keydown=${inputDispatcher.focused(this.key)}></canvas>
       <span id="feedback"></span>`
   }
 }

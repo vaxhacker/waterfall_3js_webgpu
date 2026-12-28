@@ -19,7 +19,7 @@ const fixture = await build({
           this.explorerOpen = false
           this.lab.ready = true
           this.requestUpdate()
-          addEventListener('keydown',this.key)
+          this.connectInputs()
         }
       }
       customElements.define('loupe-fixture',LoupeFixture)

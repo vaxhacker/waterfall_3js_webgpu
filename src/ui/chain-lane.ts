@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { css, html, LitElement, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { bassEdge, trebleEdge } from '../sim/music-bands'
@@ -84,7 +85,7 @@ class LaneSelector extends LitElement {
     return html`<label>Key
       <select data-setting=${this.field??nothing} class=${this.lane ? 'split' : ''} aria-label="Bus glue key"
         aria-description=${hint} data-tip=${hint}
-        @keydown=${(e: KeyboardEvent) => { if (e.key !== 'Escape') e.stopPropagation() }}
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => { if (e.key !== 'Escape') e.stopPropagation() })}
         @change=${(e: Event) => {
           this.dispatchEvent(new CustomEvent('lane-change', {
             detail: Number((e.currentTarget as HTMLSelectElement).value),

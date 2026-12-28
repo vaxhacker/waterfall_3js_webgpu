@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
@@ -186,7 +187,7 @@ export class BellsStudio extends InstrumentPanel {
           @touchstart=${this.touch}
           @pointerdown=${(event: PointerEvent) => this.down(event, key)} @pointermove=${this.move}
           @pointerup=${this.release} @pointercancel=${this.release} @lostpointercapture=${this.release}
-          @keydown=${(e: KeyboardEvent) => this.keys(e, key)} @blur=${this.cancel}
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.keys(e, key))} @blur=${this.cancel}
           @input=${(event: Event) => this.set(key, (event.currentTarget as HTMLInputElement).valueAsNumber)}
           @dblclick=${() => this.set(key, defaults[key])}/>
       </div>

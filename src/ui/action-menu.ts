@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { emit, focusWindow, watchScroll } from './events'
 import { foundation } from './foundation'
@@ -131,14 +132,14 @@ export class ActionMenu extends LitElement {
     const { label, open } = this
     return html`${this.point ? nothing : html`<button type="button" class="key" part="key" popovertarget="menu" aria-haspopup="menu"
         aria-label=${label} aria-expanded=${!!open} data-tip=${open ? nothing : label}
-        @keydown=${open ? this.walk : nothing}
+        @keydown=${inputDispatcher.focused(open ? this.walk : nothing)}
         @click=${(event: Event) => {
           // The native target keeps a second press from reopening the menu.
           event.preventDefault()
           if (this.open) this.close()
           else void this.show()
         }}>${icon('more', 18)}</button>`}
-      <div id="menu" popover=${this.point ? 'manual' : 'auto'} role="menu" aria-label=${label} @keydown=${this.walk}
+      <div id="menu" popover=${this.point ? 'manual' : 'auto'} role="menu" aria-label=${label} @keydown=${inputDispatcher.focused(this.walk)}
         @beforetoggle=${(event: ToggleEvent) => {
           if (event.newState !== 'closed') return
           // Dismissal belongs to the menu. A studio window also listens

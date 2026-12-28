@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { indexedSelect } from './select-field'
 import { editButtons } from './edit-buttons'
 import { html, nothing, svg, type PropertyValues } from 'lit'
@@ -161,7 +162,7 @@ export class Equalizer extends SettingsPanel {
       { capture: true },
     )
     this.addEventListener('lostpointercapture', this.release)
-    this.addEventListener('keydown', this.keys)
+    this.addEventListener('keydown', inputDispatcher.focused(this.keys))
   }
   override connectedCallback() {
     super.connectedCallback()

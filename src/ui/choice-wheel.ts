@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { emit } from './events'
 import { icon } from './icons'
@@ -43,7 +44,7 @@ export class ChoiceWheel extends LitElement {
     const { label } = this
     return html`<button type="button" aria-label=${`Previous ${label}`} @click=${() => this.step(-1)}>${icon('left', 16)}</button>
       <button type="button" class="name" data-setting=${this.setting} aria-label=${`${label}: ${this.options[this.value]}`}
-        aria-description=${this.hint} data-tip=${this.hint} @keydown=${this.keys}
+        aria-description=${this.hint} data-tip=${this.hint} @keydown=${inputDispatcher.focused(this.keys)}
         @click=${() => emit(this, 'pick-setting', this.setting)}>${this.options[this.value]}</button>
       <button type="button" aria-label=${`Next ${label}`} @click=${() => this.step(1)}>${icon('right', 16)}</button>`
   }

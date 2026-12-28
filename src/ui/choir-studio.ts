@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
@@ -172,7 +173,7 @@ export class ChoirStudio extends InstrumentPanel {
           @input=${this.input}
           @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.end}
           @pointercancel=${this.end} @lostpointercapture=${this.end} @blur=${this.cancel}
-          @keydown=${this.key} @dblclick=${() => this.write(defaults.audioVowel)}>
+          @keydown=${inputDispatcher.focused(this.key)} @dblclick=${() => this.write(defaults.audioVowel)}>
       </div>
       <div class="control">
         <label for="vowel" data-tip=${gesture}>${vowelLabel}</label>

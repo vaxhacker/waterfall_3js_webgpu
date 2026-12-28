@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -168,7 +169,7 @@ export class ApolloStudio extends InstrumentPanel {
         @pointermove=${(e: PointerEvent) => { if (e.pointerType === 'mouse') { this.preview = this.nearest(e); this.refresh() } }}
         @pointerleave=${() => { this.preview = -1; this.refresh() }}
         @click=${(e: MouseEvent) => this.tuneCall(e.detail ? this.nearest(e) : this.call)}
-        @keydown=${this.scrub}>
+        @keydown=${inputDispatcher.focused(this.scrub)}>
         <svg viewBox="0 0 768 76" preserveAspectRatio="none" aria-hidden="true"><path d=${traces[reel]}/></svg>
         ${tape.calls.map(mark => html`<i style=${`left:${mark.start * 100 / tape.duration}%;width:${(mark.stop - mark.start) * 100 / tape.duration}%`}></i>`)}
         <span class="head"></span>

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { GestureAxis } from './gesture-axis'
 import { LitElement, html, nothing, svg, type PropertyValues } from 'lit'
 import { grainFigure, grainRate } from '../sim/grain-score'
@@ -204,7 +205,7 @@ class GrainDisplay extends LitElement {
         aria-disabled=${!!blocked} aria-description=${tip} data-tip=${tip}
         @pointerdown=${blocked ? nothing : scrub} @pointermove=${scrub}
         @pointerup=${this.finish} @pointercancel=${this.finish} @lostpointercapture=${this.finish}
-        @keydown=${(e: KeyboardEvent) => this.key(e, !!blocked)} @blur=${this.finish}>
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e, !!blocked))} @blur=${this.finish}>
         <svg viewBox="0 0 600 32" preserveAspectRatio="none" role="img" aria-label=${label}>
           <path d="M0 16H600" stroke="currentColor" opacity=".5" />
           <rect x=${600 * from} width=${600 * (to - from)} height="32" fill="url(#spread)" />

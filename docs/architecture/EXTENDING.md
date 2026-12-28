@@ -77,6 +77,15 @@ Things to know:
 - Draw meters through [`VisibleMeter`](../../src/ui/visible-meter.ts). It stops while the window is folded, covered or hidden.
 - Import `emit` from [events.ts](../../src/ui/events.ts), not from `fields`, which brings the whole settings catalog.
 
+### Keyboard and gamepad input
+
+The [input dispatcher](../../src/controls/input-dispatcher.ts) owns the page listeners and chooses one gamepad adapter per frame. The [focus and conflict rules](../CONTROLLERS.md#which-control-receives-a-press) apply to every window, including embedded versions of apps.
+
+- Use `@keydown=${inputDispatcher.focused(this.key)}` on the element that owns the interaction. This keeps Lit's receiver, the original event and the composed path through shadow roots. Handle only keys the control uses. Calling `preventDefault()` or `stopPropagation()` claims a press. Leave the event untouched for the parent or simulator to handle it.
+- For a temporary operation outside the focused tree, use `inputDispatcher.register('drag', this.escape, signal)`. Abort on completion, cancellation and disconnect, or call the returned removal function. Use `observe` for bookkeeping and `release` for cleanup that must survive a focus change.
+- Add scene targets to the [bindings router](../../src/controls/bindings.ts). The dispatcher sends the keyboard and pad to the same Devices instance that KEYBINDINGZZZZZ edits. During a flight, the editor can read the pilot adapter through its monitor. Keep hardware reads out of views.
+- Check precedence in `tests/input-dispatcher.test.mjs` and exercise the real editors with `node tests/toolbar.mjs --input-dispatch`.
+
 ### Reusing controls
 
 - Use a Lit template for controls that share their owner's labels, focus order, styles and event handlers. [Select fields](../../src/ui/select-field.ts), [toggle buttons](../../src/ui/toggle-button.ts), [sequence controls](../../src/ui/sequence-controls.ts) and the [sortable grid](../../src/ui/record-grid.ts) keep native elements in that shadow root. Pass current values and callbacks. The editor decides what an edit changes.

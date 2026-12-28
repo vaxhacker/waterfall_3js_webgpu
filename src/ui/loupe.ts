@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, svg } from 'lit'
 import type { LoupeFeed, LoupeMode } from '../gpu/loupe'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -409,7 +410,7 @@ export class SceneLoupe extends LitElement {
       aria-describedby="loupe-help"
       @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.end}
       @pointercancel=${this.end} @lostpointercapture=${this.end}
-      @wheel=${this.wheel} @keydown=${this.key} @contextmenu=${(e: Event) => e.preventDefault()}>
+      @wheel=${this.wheel} @keydown=${inputDispatcher.focused(this.key)} @contextmenu=${(e: Event) => e.preventDefault()}>
       <span id="loupe-help" hidden>Move to aim. Click to pin or release. Arrows move one pixel, Shift moves ten. Plus and minus zoom. Home centres. Escape closes.</span>
       <div class="glass-body" ?data-square=${square} ?data-pin=${pinned} aria-hidden="true">
         <div class="lens"><canvas ?data-pixels=${pixels}></canvas></div>

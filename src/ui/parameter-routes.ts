@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { assignable, channels, type Channel } from '../sim/modulation'
@@ -282,7 +283,7 @@ export class ParameterRoutes extends LitElement {
         }, { capture: true, signal })
         if (axis) {
           button.setPointerCapture(e.pointerId)
-          window.addEventListener('keydown', this.escapeDrag, { capture: true, signal })
+          inputDispatcher.register('drag', this.escapeDrag, signal)
         }
         this.hold = window.setTimeout(() => {
           this.held = true
@@ -298,12 +299,12 @@ export class ParameterRoutes extends LitElement {
         this.held = true
         void this.openAmount(bit)
       }}
-      @keydown=${(e: KeyboardEvent) => {
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
         if (e.key !== 'ArrowDown') return
         e.preventDefault()
         e.stopPropagation()
         if (!idle) void this.openAmount(bit)
-      }}
+      })}
       @click=${(e: MouseEvent) => {
         if (idle || (this.held && e.detail)) return
         if (!channel || active) void this.openAmount(bit)
@@ -327,13 +328,13 @@ export class ParameterRoutes extends LitElement {
     const depth = channel ? this.sources?.[`depth${channel}`] : undefined
     return keyed(editor, html`<div class="amount route-panel" popover=${this.docked ? nothing : 'manual'} role="group"
       aria-label=${name + ' mapping · ' + label}
-      @keydown=${(e: KeyboardEvent) => {
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
         e.stopPropagation()
         if (e.key === 'Escape' || (e.key === 'Enter' && e.composedPath()[0] instanceof HTMLInputElement)) {
           e.preventDefault()
           if (active()) this.closeAmount()
         }
-      }}>
+      })}>
       <div class="row route-title">
         <b style=${'--signal:' + (channel ? lfoColors[channel] : '#fa91bc')}>${name}</b>
         <strong>${label}</strong>

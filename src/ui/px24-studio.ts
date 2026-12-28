@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { html, LitElement } from 'lit'
 import { controls, type Parameter, type Settings } from '../sim/settings'
@@ -135,12 +136,12 @@ class PX24Studio extends LitElement {
       <div><strong>Map ${labels[this.selected]}</strong>
         <search-field label="Search controls" .value=${query}
           @search-change=${(e: CustomEvent<string>) => { this.query = e.detail }}
-          @keydown=${(e: KeyboardEvent) => {
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
             if (e.key === 'Escape') {
               e.stopPropagation()
               if (!e.defaultPrevented) this.query = undefined
             }
-          }}></search-field>
+          })}></search-field>
         <choice-keys name="Destination type" .keys=${kinds} .chosen=${this.kind}
           @choice=${(e: CustomEvent<string>) => { this.kind = e.detail }}></choice-keys>
         <button @click=${() => { this.query = undefined }}>Cancel</button>

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, svg } from 'lit'
 import { carrierDepth, type Carrier } from '../sim/carrier'
 import type { MeterReader } from '../sim/mixer'
@@ -192,7 +193,7 @@ class CarrierScope extends ScenePart {
       <svg viewBox="-128 -116 256 232" role="group" aria-label="Two-tone preview and dry peaks"
         tabindex="0" aria-description=${scopeTip} data-tip=${scopeTip}
         @pointerdown=${this.press} @pointermove=${this.move} @pointerup=${this.finish}
-        @lostpointercapture=${this.finish} @pointercancel=${this.finish} @keydown=${this.key}
+        @lostpointercapture=${this.finish} @pointercancel=${this.finish} @keydown=${inputDispatcher.focused(this.key)}
         ?data-grabbed=${!!this.gesture}>
         <rect x="-128" y="-116" width="256" height="232" fill="transparent" stroke="none"/>
         ${optics}

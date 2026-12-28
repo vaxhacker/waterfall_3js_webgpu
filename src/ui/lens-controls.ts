@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { videoPreview } from './video-preview'
 import { appBanks, extraBanks } from './app-banks'
@@ -190,7 +191,7 @@ export class LensControls extends InstrumentPanel {
             }
             this.gesturesFor(key).watch(e, () => this.manual.end(key))
           }}
-          @keydown=${(e: KeyboardEvent) => this.manual.begin(e, key, value)}
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.manual.begin(e, key, value))}
           @input=${(e: Event) => {
             const next = (e.currentTarget as HTMLInputElement).valueAsNumber
             this.manual.move(key, next)
