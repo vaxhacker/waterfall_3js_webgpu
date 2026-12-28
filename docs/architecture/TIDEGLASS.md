@@ -9,11 +9,13 @@ Open **Mixer** with **L**, select **Master**, then open **Equalizer**. If the ra
 ## Find a resonance
 
 1. Enable sound and switch the EQ on. Choose **Tideglass · Hollow rock** and select band 2. The preset puts a narrow cut at 84 Hz and a second cut at 168 Hz.
-2. Press **Hunt** and drag the point sideways. You hear a narrow band around the chosen frequency. The drag moves the band's frequency and keeps its gain and Q. For a momentary hunt, Ctrl-drag, Command-drag or right-drag a point.
+2. Press **Hunt** and drag the point sideways. You hear a narrow band around the chosen frequency. Move vertically to adjust a bell or shelf's gain at the same time. For a momentary hunt, Ctrl-drag, Command-drag or right-drag a point.
 3. While hunting, hold **Shift** or turn on **Overtones** to snap to multiples of the starting frequency, through the ninth overtone or 20 kHz. With the point focused, use the left and right arrows. **Home** returns to the fundamental.
-4. Press **Escape** to hear the mix with your edit. **Lock Hz** keeps graph edits at that frequency. Adjust the depth vertically or Alt-drag vertically to change Q. **Undo** restores an earlier edit.
+4. Press **Escape** to hear the mix with your edit. **Lock Hz** or holding Alt keeps graph edits at that frequency. Drag up or down to adjust depth. Shift-drag horizontally or scroll on a handle to adjust Q. **Undo** restores an earlier edit.
 
-Solo and Hunt change what reaches the output, including recordings. **Mute** skips one band. **Reset** restores the selected band or one row of controls across the edited curve.
+The numbered **Filter solo** buttons let you hear the response of one or more enabled filters together. **Solo** beside Mute isolates the source region, even for a notch. Right-click a channel name to listen to that channel. These auditions affect the output, including recordings. Escape ends them.
+
+**Mute** skips one band. **Reset** restores the selected band or one row of controls across the edited curve. **Disable all bands** keeps every shape and value for later. Global cuts, mix and trim remain active.
 
 ## Pick an engine
 
@@ -28,21 +30,22 @@ Solo and Hunt change what reaches the output, including recordings. **Mute** ski
 
 The readout shows this EQ's delay at the mix rate. Other effects and the device can add more. Even a flat linear EQ reserves its delay until bypassed or mixed to zero. Parallel channels wait for the slowest path. For responsive keys, choose minimum phase with oversampling off. Longer linear filters resolve finer bass detail, cost more to update and can ring before sharp attacks. During fast edits the graph can lead playback while a new filter fills.
 
-**Oversample** designs the response at twice the mix rate to refine the high end. Linear modes retain the same delay either way. [Playback](../../src/sim/audio-playback.ts) follows the device up to 48 kHz. The 2× option leaves that clock unchanged.
+**Oversample** designs the response at twice the mix rate to refine the high end. Linear modes retain the same delay either way. [Playback](../../src/sim/audio-playback.ts) follows the device up to 48 kHz. The 2× option leaves that clock unchanged. Below about 43.48 kHz the converter uses a longer filter to protect the highest usable frequencies. That adds 256 frames in minimum phase, versus 64 frames at 44.1 and 48 kHz.
 
 ## Shape and inspect the mix
 
-Each curve has eight bands. **Stereo** shares a curve. **Mid/Side** and **Left/Right** let you edit each component independently. Try **Open shore**, select **Side** and toggle **Solo Side** to hear the reflections. **Link edits** applies each control you change to both curves. The other controls keep their independent values. Use **Copy** to match the whole curve or **Swap** to exchange the two curves.
+Each curve has eight bands. **Stereo** shares a curve. **Mid/Side** and **Left/Right** let you edit each component independently. Try **Open shore**, select **Side** and toggle **Solo Side** to hear the reflections. **Link edits** applies each control you change to both curves. Editing a muted band wakes it locally. A linked frequency change leaves the other curve’s mute and gain alone. Use **Copy** to match the whole curve or **Swap** to exchange the two curves.
 
-- Type `6k8` or `6.8k` into a band's frequency field for 6,800 Hz. Shift-drag outside Hunt for finer edits. **Zoom** ranges from ±3 to ±24 dB, with an automatic setting.
+- Type `6k8` or `6.8k` into a band's frequency field for 6,800 Hz. Double-click a dial for exact entry. Scroll on the plot background to zoom. **Zoom** ranges from ±3 to ±24 dB, with an automatic setting.
 - Bells allow Q from 0.05 to 20. Shelves and 24 dB/octave cuts use 0.35 to 1.41. The 12 dB/octave cuts have fixed Q in TIDEGLASS. Allow headroom with **Trim** when boosting.
-- Choose **Display → Third octave** and switch between **Pre EQ** and **Post EQ**. Each bar reports the stronger channel. **Hold** freezes the view. **Analyzer settings** offers responsive second-order or selective sixth-order filters, RMS or peak level, speed, peak hold, weighting and appearance. **Save defaults** stores analyzer preferences in this browser. Weighting and analyzer gain affect only the display.
+- Choose **Display → Third octave** and switch between **Pre EQ** and **Post EQ**. Each bar reports the stronger channel. **Hold** freezes the view. **Analyzer settings** offers responsive second-order or selective sixth-order filters, RMS or peak level, speed, peak hold, weighting and appearance. Choose **Analyzer only** to hide the response graph. Right-click the bars to open settings. Click either peak meter to clear held peaks. **Save defaults** stores the graph zoom and analyzer settings except gain in this browser. Weighting and analyzer gain affect only the display.
 
 ## Take a curve to another track
 
 1. Choose **My EQs**, enter a name and choose **Save**. The browser stores the authored settings for both curves, including the engine, mix, trim and bypass.
 2. Open another track's Equalizer, choose **My EQs**, select the saved name and press **Recall**. Faders, sends, routing and automation stay on their own tracks. **Undo** reverses a recall.
-3. To update a saved preset, select it and choose **Replace** twice. Editing the name first also renames it. **Delete** asks for confirmation too. The personal bank stays in this browser. For another machine use a Waterfall scene file or share link with the curve applied.
+3. To update a saved preset, select it and choose **Replace** twice. Editing the name first also renames it. **Delete** asks for confirmation too.
+4. Use **Export bank** and **Import bank** to transfer a Waterfall EQ bank between browsers. Import validates the entire file before writing. If a local name already exists, it keeps the local version. Import leaves playback alone. Scene links carry the applied settings only.
 
 ## Sample rate study
 
@@ -65,10 +68,10 @@ A higher playback rate would require a new audio context. At 96 kHz the browser 
 | Add a shape or mode | [Equalizer](../../src/sim/equalizer.ts) builds one plan for playback and preview. Append numeric codes, preserve [strip addresses](../../src/sim/insert-design.ts) and supply [older scene defaults](../../src/sim/later-settings.ts). |
 | Add a portable processor bank | [InsertLibrary](../../src/ui/insert-library.ts) uses [AppPresetLibrary](../../src/ui/app-presets.ts) with its own storage key. Supply the device fields to `insertPatch` so old strip aliases and canonical Master names map in either direction. |
 | Design a response | [Mastering DSP](../../src/audio/mastering.ts) takes sections in Hz, Q and dB. It shares [Fourier transforms](../../src/audio/fourier.ts) with reverb. Each linear lane combines its sections, takes the magnitude and applies a Hamming window. A leading zero before the symmetric coefficients gives an integer delay. |
-| Render and align | [Lane construction](../../src/sim/mastering-path.ts) uses native recursive filters for minimum phase at 1× and unnormalized convolution otherwise. Keep `masterDelay` consistent with the [dry blend](../../src/sim/eq-graph.ts), [parallel compensation](../../src/sim/audio-timing.ts) and [shared Master](../../src/sim/sound-morph.ts) through deck fades. |
+| Render and align | [Lane construction](../../src/sim/mastering-path.ts) uses the [recursive worklet](../../src/audio/mastering-worklet.ts) for subsequent minimum-phase edits after loading. The first edit and fallback use native IIR filters. A symmetric FIR recombines the two phases at 2×. Linear modes use unnormalized convolution. Keep `masterDelay` consistent with the [dry blend](../../src/sim/eq-graph.ts), [parallel compensation](../../src/sim/audio-timing.ts) and [shared Master](../../src/sim/sound-morph.ts) through deck fades. |
 | Add a meter | Follow [third-octave analysis](../../src/audio/third-octave.ts) and its [panel](../../src/ui/third-octave.ts). Close the `EQScope.tap` subscription when the view stops reading. The meter worklet has no output. |
 
-[PSP Neon HR](https://www.pspaudioware.com/products/psp-neon-hr) and its [operation manual](https://www.bhphotovideo.com/lit_files/1074733.pdf#page=5) informed the design. TIDEGLASS uses independent coefficients and rate conversion. At 2× the minimum-phase response uses a tapered, finite approximation that can differ from a recursive filter on long bass tails. No sample-for-sample match to PSP or its proprietary FAT processing has been established.
+See the [Neon manual comparison](TIDEGLASS-PARITY.md) for source pages, algorithm choices, rate limits and differences from the plug-in.
 
 ## Verify a change
 
