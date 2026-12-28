@@ -1,5 +1,5 @@
-/** One volume law for the audio path and the level-sensitive effects
- * after it. A missing bypass is the original water pickup. */
+/** Water volume sets how far Falls and Field follow their input.
+ * Bypass sets that fraction to zero and keeps the stored amount. */
 type Pickup = { audioResponse: number; audioWaterMuteLevel?: number }
 export const waterLevel = (s: Pickup) => (s.audioWaterMuteLevel ?? 0) >= .5 ? 0 : s.audioResponse / 100
 // The raw Sens0R Flow reading halves at a quarter of the reference discharge

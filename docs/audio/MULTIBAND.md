@@ -7,7 +7,7 @@
 3. Open **Apps → Sens0R** and open **Signals → Route presets**, choose **Water keys** and press **Apply response**. Turn on sound, then try **Splash**. Impacts now play bass notes, the crest opens the synth filter and airborne spray changes reverb. The track keeps driving the picture.
 4. In **Mixer**, open **Bus glue**. Start with **Light touch**. Adjust the threshold for 1–2 dB of reduction on peaks. Give Match level a few seconds to settle, then toggle Bypass at the same listening volume.
 
-The selected input, ten scene readings and five picture readings run independently. Scene sensors work in silence. Connecting a microphone mutes generated playback. Choosing Mic, Tab or a file never routes its audio to the speakers or the recording bus.
+The selected input, scene readings and picture readings run independently. Scene sensors work in silence. Connecting a microphone mutes generated playback. Choosing Mic, Tab or a file never routes its audio to the speakers or the recording bus.
 
 ## Edit a connection
 

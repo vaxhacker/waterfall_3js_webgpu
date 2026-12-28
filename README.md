@@ -46,7 +46,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 | Try a controller | Open [KEYBINDINGZZZZZ](docs/CONTROLLERS.md) in **Apps → System**. Use **Test** to check the sticks without moving the camera. |
 | Watch a spring thaw | In **Explorer → Fluid → Pool & shoreline**, set **Seasonal runoff** to 100% and **Year length** to 60 seconds. [Follow the water through a full year](docs/GUIDE.md#run-a-seasonal-catchment). |
 | Give a channel a rhythm | In [Channel mixer](docs/audio/EFFECT-CHAINS.md), add **TURBULENCE** to a strip and click the 16 steps. Try **Bitcrusher** before and after it. |
-| Follow the falls | In **Sens0R → Water pickup**, switch off **Mix volume** and leave **Water tone** on. Fly away from the falls and listen for the change in tone. |
+| Follow the falls | Map **Flow level** to **Water signal** in **Sens0R → Water pickup**. Switch off **Water volume** and leave **Water tone** on. Fly away from the falls and listen for the change in tone. |
 | Set an exact modulation depth | Open an LFO or sidechain control. Click the digits to type a percentage. Use **Map range** to set the limits. |
 | Design a river | In [Explorer → World](docs/WATERWAY.md), add a room or pool, then set the channel and entrance independently. [Follow the Water](https://thewaterfall.co/#t=14rfqxo) takes you through six scenes. |
 | Place a microphone | Open [Field Recorder](docs/FIELD-RECORDER.md), choose **Glass rain** and open **Microphones**. Aim a stand and watch the four pickup bars change. |
@@ -186,7 +186,7 @@ Play music in another tab. Open **Input → Source**, choose **Tab audio → Sha
 
 Use **Depth** for more or less motion. Auto sensitivity follows changes in volume without changing what you hear. [Music controls and examples](docs/GUIDE.md#play-music-from-another-tab) · [Open Hot Master](https://thewaterfall.co/#p=1xqr6i)
 
-**Let the rain play.** Open [**Apps → Sens0R**](docs/audio/SENSOR.md) and map a rain hit to Spray. The ten scene signals work with a song playing or in silence.
+**Let the rain play.** Open [**Apps → Sens0R**](docs/audio/SENSOR.md) and map a rain hit to Spray. Sens0R measures the rain even in silence.
 
 ## Get close to the water
 
@@ -198,7 +198,7 @@ Use **Loupe** or **7** to magnify a detail without moving the camera. Click to p
 
 [![A view of the ibis gate and waterfall from below the pool](docs/studio/dive-gate-23.webp)](https://thewaterfall.co/#scene=1.eJxNUE1rAjEQ_Ssy57hEq22Zo2DpRSil0A_xMLuOm2C6CZPEIuJ_L5tVW-YwvDdfb94a3gyPnnyWxNwlM1qR7EGdYGsPvOyodrwFTJJZFeqZbWsS4HhSzQZmSZEB9QAWua4dR8CJ1gp2Qt_8SlubI-Csml-YT_opAwW82NSYP_gBONbV_O7aCnid-iqVBwWNY5J3SiyA014F1dFLSNZ3gLqa3isIlAwgrKjL5ECB2BAcA84eFcQgdATUZ3WCRNJyAlwPN-eqv7BRcLwoDDdx8v8LyskD7shF7uX4Zl96SMQeyN3MADxBEN8KxzisM1evqB1y8rkxvcNl2fmsdImCNr8_hX-a)
 
-[Go underwater](https://thewaterfall.co/#scene=1.eJxNkD1rxDAMhv9K0awY58t2PBYKN3QotNDhuMGXuImpiYM_Uo6Q_17idCgapOdBvAhd4WKGQc9P72ruY1L-AbjBYFb9Mqu71QPI6JPGrF6dW_7zRZtxiiCLkjTtqd60N24AWTYnf3i1aguyIjU7zXO6360OIPmf-NTxgB03iMqPB10LSqoSK0JbPMK7G8JD_YAsKClbTnnH6orxrhEdYwiLif0EkhLKBGVcNFRUnHMhWgSvBpMCyLImDEGl6EB-KRs0Qm9d_w2SIijvzapsno-TQG6weDd6HUKWy6SCPlfHs0eX-ul4Tw7bd6S5Mt1-AceDZz0) in Hidden Sanctuary or [look up through the arch](https://thewaterfall.co/#scene=1.eJxNUE1rAjEQ_Ssy57hEq22Zo2DpRSil0A_xMLuOm2C6CZPEIuJ_L5tVW-YwvDdfb94a3gyPnnyWxNwlM1qR7EGdYGsPvOyodrwFTJJZFeqZbWsS4HhSzQZmSZEB9QAWua4dR8CJ1gp2Qt_8SlubI-Csml-YT_opAwW82NSYP_gBONbV_O7aCnid-iqVBwWNY5J3SiyA014F1dFLSNZ3gLqa3isIlAwgrKjL5ECB2BAcA84eFcQgdATUZ3WCRNJyAlwPN-eqv7BRcLwoDDdx8v8LyskD7shF7uX4Zl96SMQeyN3MADxBEN8KxzisM1evqB1y8rkxvcNl2fmsdImCNr8_hX-a). Open **Apps → GR1PH4ND → Dive** to adjust height, timing and what the listener hears. [See the camera controls](docs/reviews/WATERLINE-23.md).
+[Go underwater](https://thewaterfall.co/#scene=1.eJxNkD1rxDAMhv9K0awY58t2PBYKN3QotNDhuMGXuImpiYM_Uo6Q_17idCgapOdBvAhd4WKGQc9P72ruY1L-AbjBYFb9Mqu71QPI6JPGrF6dW_7zRZtxiiCLkjTtqd60N24AWTYnf3i1aguyIjU7zXO6360OIPmf-NTxgB03iMqPB10LSqoSK0JbPMK7G8JD_YAsKClbTnnH6orxrhEdYwiLif0EkhLKBGVcNFRUnHMhWgSvBpMCyLImDEGl6EB-KRs0Qm9d_w2SIijvzapsno-TQG6weDd6HUKWy6SCPlfHs0eX-ul4Tw7bd6S5Mt1-AceDZz0) in Hidden Sanctuary or [look up through the arch](https://thewaterfall.co/#scene=1.eJxNUE1rAjEQ_Ssy57hEq22Zo2DpRSil0A_xMLuOm2C6CZPEIuJ_L5tVW-YwvDdfb94a3gyPnnyWxNwlM1qR7EGdYGsPvOyodrwFTJJZFeqZbWsS4HhSzQZmSZEB9QAWua4dR8CJ1gp2Qt_8SlubI-Csml-YT_opAwW82NSYP_gBONbV_O7aCnid-iqVBwWNY5J3SiyA014F1dFLSNZ3gLqa3isIlAwgrKjL5ECB2BAcA84eFcQgdATUZ3WCRNJyAlwPN-eqv7BRcLwoDDdx8v8LyskD7shF7uX4Zl96SMQeyN3MADxBEN8KxzisM1evqB1y8rkxvcNl2fmsdImCNr8_hX-a). Set height and timing in **Apps → GR1PH4ND → Dive**. For underwater sound, map **Dive level** to **Immersion signal** in **Sens0R → Water pickup**. [See the camera controls](docs/reviews/WATERLINE-23.md).
 
 ## Play the scene with Macros
 

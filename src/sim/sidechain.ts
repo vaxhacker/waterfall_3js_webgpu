@@ -160,6 +160,9 @@ export class Sidechain extends EventTarget implements WaterInput {
   }
 
   observeListener(distance: number, dive: DiveTrack) {
+    // At the surface the lens is half covered, so Dive reads .5 × .68 = .34.
+    // The last .32 comes from depth and saturates at 75 cm. Trim and smoothing
+    // apply later, when Sens0R samples the reading.
     const immersion = dive.active ? dive.immersion * (.68 + .32 * Math.min(1, Math.max(0, dive.depth / .75))) : 0
     for (const bank of [this.scene, this.monitor?.bank]) {
       if (!bank) continue

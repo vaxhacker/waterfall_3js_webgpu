@@ -23,7 +23,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls and lava. Browse Contents by topic or region, search by local name or sort by title. Look up 98 real falls by map, size or date, and read 29 articles on how waterfalls form and work and 19 on magma and lava. Ten diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
 
-- [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
+- [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries as the camera rises. To hear the crossing, map Dive level to Immersion signal in Sens0R.
 
 - [x] Browse [named tours](CATALOG.md#tours) and hold an opening before playing or editing it. Visits without a tour link start on a single scene.
 - [x] Adjust an instrument and its linked mixer strip in one window. Add and reorder optional EQ, Glue, Tape, digital reverb, [BLKH0LE](audio/BLKH0LE.md), the moving filter [FUMAR0LE](audio/FUMAR0LE.md), the warmer [AUDIOWARMER](audio/AUDIOWARMER.md) and a [Gate](audio/GATE.md). [Check the signal path](STUDIO-MAP.md).

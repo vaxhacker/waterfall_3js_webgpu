@@ -3,7 +3,8 @@ import type { SoundScene } from './soundscape'
 
 export type DiveAudio = { mix: number, cutoff: number }
 
-/** Read only the authored or routed signal. The camera has no audio path. */
+/** At 50% Immersion signal and 80% muffle the wet mix is .5 × .8 = .4.
+ * The two percentage scales account for the factor 1/100². */
 export function diveAudio(s: SoundScene): DiveAudio | undefined {
   if (!s.audioDiveInput || !s.diveMuffle || !s.diveCutoff) return
   return { mix: s.audioDiveInput * s.diveMuffle * .0001, cutoff: s.diveCutoff }
