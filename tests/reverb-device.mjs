@@ -95,6 +95,12 @@ export async function checkReverbDevice(page) {
       assert.deepEqual(await read('routes'), { audioTail: 4 })
     }
 
+    const beats = dial('32nd notes')
+    await beats.press('End')
+    assert.equal(await read('audioDelayBeats'), 8)
+    assert.equal(await beats.getAttribute('aria-valuetext'), '1/4 · 500 ms')
+    await host.getByRole('button', { name: '32nd notes · 3/16', exact: true }).click()
+    assert.equal(await read('audioDelayBeats'), 6)
     await load('Spring runoff')
     assert.equal(await read('audioTankModel'), 3)
     assert.equal(await read('audioTankValve'), 1)
@@ -102,7 +108,8 @@ export async function checkReverbDevice(page) {
     assert.equal(await scope.locator('.outline').count(), 0)
     assert.match(await scope.locator('header').innerText(), /Decay\s+2.1 s/)
     const vintage = field('Vintage space')
-    await vintage.selectOption({ label: 'Gated bloom' })
+    await vintage.click()
+    await host.getByRole('option', { name: 'Gated bloom', exact: true }).click()
     assert.match(await scope.locator('header').innerText(), /Gate\s+206 ms/)
     await dial('Tank blend').press('Home')
     assert.equal(await read('audioTankBlend'), 0)

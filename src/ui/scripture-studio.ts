@@ -312,6 +312,7 @@ export class ScriptureStudio extends InstrumentPanel {
 
   private rhythm() {
     const s = this.settings, idle = this.untimed
+    const times = timedEchoes(s)
     const list = (key: Parameter, label: string, options: readonly string[], rest = idle) => this.indexed(key,label,options,rest)
     const knob = (key: Parameter, label: string, rest = idle) => this.slider(key,label,undefined,true,rest)
     return html`<div class="bank rhythm">
@@ -321,8 +322,12 @@ export class ScriptureStudio extends InstrumentPanel {
           ${this.indexed('audioScriptureTiming','Timing',scriptureTimings)}
           ${list('audioScriptureCadence','Cadence',scriptureCadences)}
           ${list('audioScriptureLand','Landing word',scriptureLandings)}
-          ${list('audioScriptureLeftNote','Left echo',scriptureNoteNames, idle ?? this.idle)}
-          ${list('audioScriptureRightNote','Right echo',scriptureNoteNames, idle ?? this.idle)}
+          <div class="note-times">
+            ${this.beatDial('audioScriptureLeftNote', 'Left echo', scriptureNoteNames,
+              idle ? undefined : times.audioScriptureLeft, s, idle ?? this.idle)}
+            ${this.beatDial('audioScriptureRightNote', 'Right echo', scriptureNoteNames,
+              idle ? undefined : times.audioScriptureRight, s, idle ?? this.idle)}
+          </div>
         </div>
         ${knob('audioScripturePull','Cadence amount')}
         ${knob('audioScriptureTurns','Word changes')}

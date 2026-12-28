@@ -4,6 +4,7 @@
   container-type: inline-size;
 }
 device-strip { --silver-ink: var(--ink); }
+.time beat-dial { --stop-ink: #fff6e7; --needle: #ffae86; }
 .rack {
   --ink: #292925;
   --rust: #8d251d;

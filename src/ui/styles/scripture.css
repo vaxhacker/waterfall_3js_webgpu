@@ -319,7 +319,16 @@ flow-slider::part(label) { color:#ffefcd; font-size:12px }
 [data-free] .rhythm flow-slider::part(knob),
 [data-single] .rhythm flow-slider:last-child::part(knob) { opacity:.52 }
 [data-free] .lists .device-choice:not(:first-child) select,
-[data-dry] .lists .device-choice:nth-child(n+4) select { opacity:.52 }
+[data-free] .lists face-picker::part(trigger) { opacity:.52 }
+.note-times {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: var(--gap);
+}
+@container (width < 288px) {
+  .note-times { grid-template-columns: minmax(0,1fr) }
+}
 .voice flow-slider:last-child::part(knob)::after {
   content:'';
   position:absolute;

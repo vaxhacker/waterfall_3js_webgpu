@@ -1,6 +1,6 @@
 import { guard } from 'lit/directives/guard.js'
 import { dialNumber } from './setting-step'
-import { studioOptions } from './studio-options'
+import { isBeatList, studioOptions } from './studio-options'
 import { selectField } from './select-field'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
@@ -18,6 +18,9 @@ export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
 import { DialGesture } from './dial-gesture'
+import './beat-dial'
+import './face-picker'
+import { studioDiagrams } from './studio-diagrams'
 import { SceneGesture } from './scene-gesture'
 import dressedStyles from './styles/dressed-slider.css'
 import type { ControlStyle, LabelStyle, Wallpaper } from '../sim/macro-look'
@@ -423,7 +426,23 @@ export abstract class SettingsPanel extends LitElement {
    * its continuous counterpart. Selection applies the setting immediately. */
   protected indexed(key: Parameter, label: string, options = studioOptions(key), idle?: string) {
     if (!options) return this.slider(key, label)
+    if (isBeatList(options)) return this.beatDial(key, label, options)
     const selected = Math.round(this.writtenDials[key])
+    const pictures = studioDiagrams(options)
+    if (pictures) {
+      const choose = (event: CustomEvent<string>) => {
+        event.stopPropagation()
+        const index = options.indexOf(event.detail)
+        if (index >= 0 && index !== selected) this.tune({ [key]: index })
+      }
+      return html`<div class="device-choice">
+        <div class="sketched" data-tip=${idle ?? advice[key]}>${label}
+          <face-picker .label=${label} .setting=${key} .value=${options[selected]}
+            .hint=${idle ?? advice[key]} .options=${pictures} @choose=${choose}></face-picker>
+        </div>
+        ${this.routing(key, label)}
+      </div>`
+    }
     return html`<div class="device-choice">
       <label data-tip=${idle ?? advice[key]}>${label}
         <select aria-label=${label} aria-description=${idle ?? advice[key]} data-setting=${key}
@@ -436,6 +455,13 @@ export abstract class SettingsPanel extends LitElement {
   }
   protected dial(key: Parameter, label: string) {
     return this.slider(key, label, undefined, true)
+  }
+
+  protected beatDial(key: Parameter, label: string, names: readonly string[], ms?: number,
+    live = this.settings, idle?: string) {
+    return html`<beat-dial .scene=${this.sliderVisit} .param=${key} .label=${label}
+      .value=${this.writtenDials[key]} .live=${live[key]} .names=${names} .ms=${ms}
+      .hint=${advice[key]} .idle=${idle}>${this.routing(key, label)}</beat-dial>`
   }
 
   protected sliders(...keys: Parameter[]) {

@@ -1,7 +1,8 @@
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { echoPresets, echoTime, returnEcho, stereoEcho } from '../sim/return-design'
-import { hasTaps, multitap, tapFields, tapGrids, tapKey, tapNumbers, type TapField, type TapNumber } from '../sim/multitap-design'
+import { thirtySeconds } from './beat-dial'
+import { gridSeconds, hasTaps, multitap, tapFields, tapGrids, tapKey, tapNumbers, type TapField, type TapNumber } from '../sim/multitap-design'
 import type { Settings } from '../sim/settings'
 import { OutputDevice } from './output-device'
 import { PanelOutput } from './panel-output'
@@ -108,7 +109,7 @@ export class EchoDevice extends OutputDevice {
           ${this.signal(true)}
         </div>
         <div class="transport" role="group" aria-label="All taps">
-          ${this.indexed('audioReturnEchoGrid', 'Grid', tapGrids)}
+          ${this.beatDial('audioReturnEchoGrid', 'Grid', tapGrids, gridSeconds(live) * 1000, live)}
           ${this.indexed('audioReturnEchoPingPong', 'Ping-pong', ['Off', 'On'])}
           ${this.dial('audioReturnEchoSwing', 'Swing')}
           ${this.dial('audioReturnEchoRegen', 'Feedback')}
@@ -136,7 +137,7 @@ export class EchoDevice extends OutputDevice {
           ${this.signal(false)}
         </div>
         <div class="bank">
-          ${this.dial('audioReturnEchoBeats', '32nd notes')}
+          ${this.beatDial('audioReturnEchoBeats', '32nd notes', thirtySeconds, delay * 1000, s)}
           ${this.dial('audioReturnEchoMs', 'Offset')}
           ${this.dial('audioReturnEchoFeedback', 'Feedback')}
           ${this.dial('audioReturnEchoCross', 'Bounce')}

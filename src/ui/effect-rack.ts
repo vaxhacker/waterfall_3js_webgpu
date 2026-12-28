@@ -156,7 +156,7 @@ export class EffectRack {
       source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
       ...(device === 'EQ' ? linkDependencies(base, equalizerAddress('audio', track).members) : []),
       device === 'Glue' && s.senseFalls,
-      (device === 'Reverb' || device === 'SPACEDUB') && s.audioTempo,
+      (device === 'Reverb' || device === 'SPACEDUB' || device === 'TURBULENCE' || device === 'FUMAR0LE') && s.audioTempo,
       path && !!s.audioLevel,
       path && (isReturn(track) ? returnStatus(s, track) : insertBlock(s, track)),
       ...dials.map(key => s[key]), ...dials.map(key => base[key]),

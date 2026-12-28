@@ -7,6 +7,7 @@ import './preset-strip'
 import { searchSettings, sliderLabel } from './catalog'
 import { emit } from './events'
 import { dialField } from './panel-dial'
+import './beat-dial'
 import { rangeField } from './range-field'
 import './search-field'
 import './choice-keys'
@@ -262,9 +263,9 @@ class PX24Studio extends LitElement {
             @click=${() => this.patch({ sync: !p.sync, start: this.time, offset: 0 })}>Sync</button>
         </div>
         ${dialField('Audio BPM', this.settings.audioTempo, 40, 200, 'Tempo shared with the audio transport.', audioTempo => emit(this, 'tune', { audioTempo }))}
-        <label class="rate">Rate<select @change=${(e: Event) => this.patch({ division: Number((e.target as HTMLSelectElement).value) })}>
-          ${divisions.map((n, i) => html`<option value=${n} .selected=${p.division === n}>${rates[i]}</option>`)}
-        </select></label>
+        <beat-dial class="rate" label="Rate" .names=${rates} .value=${divisions.findIndex(n => n === p.division)}
+          .ms=${60000 / this.settings.audioTempo / p.division} hint="Base step duration before swing."
+          @dial-input=${(e: CustomEvent<number>) => this.patch({ division: divisions[e.detail]! })}></beat-dial>
         ${dialField('Swing %', p.swing, 0, 75, 'Delay alternate steps without changing the pair length.', swing => this.patch({ swing }))}
         <choice-keys name="Step display" .keys=${views} .chosen=${this.view}
           @choice=${(e: CustomEvent<string>) => { this.view = e.detail }}></choice-keys>

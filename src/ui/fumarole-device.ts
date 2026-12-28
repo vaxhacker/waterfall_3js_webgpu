@@ -3,6 +3,7 @@
 import { html, nothing } from 'lit'
 import { fumarole, sweepLengths, sweepWaves, ventPresets, ventRoutes, type VentKey } from '../sim/fumarole-design'
 import { MeteredInsert } from './insert-status'
+import { turnNames } from './studio-options'
 import './maker-mark'
 import { choicePath, type PictureOption } from './picture-choice'
 import style from './styles/fumarole-device.css'
@@ -79,7 +80,8 @@ export class FumaroleDevice extends MeteredInsert<VentKey> {
         <div class="group big">${this.knob('audioVentSweep')}</div>
         <div class="sweep">
           ${this.pictures('audioVentWave', waves)}
-          ${this.choice('audioVentLength', sweepLengths.map(([name]) => name), 'One turn')}
+          ${this.beatDial(this.keys.audioVentLength, 'One turn', turnNames,
+            sweepLengths[Math.round(s[this.keys.audioVentLength])]![1] * 15000 / s.audioTempo)}
         </div>
         <div class="group big">${this.knob('audioVentFollow')}</div>
         <div class="group">${this.knobs('audioVentFall', 'audioVentSecond')}</div>

@@ -62,7 +62,7 @@
   gap: 8px 4px;
 }
 .valve-controls .device-choice {display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:7px;min-width:0}
-.valve-controls .device-choice label {display:grid;gap:6px;justify-items:center;font:600 12px/1.2 system-ui;color:#f9e6cc;width:100%;min-width:0}
+.valve-controls .device-choice :is(label,.sketched) {display:grid;gap:6px;justify-items:center;font:600 12px/1.2 system-ui;color:#f9e6cc;width:100%;min-width:0}
 .valve-controls .device-choice select {
   max-width:138px;
   min-width:0;

@@ -95,6 +95,31 @@ small {
   font-size:var(--ui-detail);
   gap:5px;
 }
+.device-choice .sketched {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  font: 600 12px/1.25 system-ui, sans-serif;
+}
+.sketched face-picker {
+  flex: 1 0 min(88px,100%);
+  min-width: 0;
+  max-width: 100%;
+  --desk-field-bg: #152224;
+  --desk-field-ink: #ffefd7;
+  --ui-label: 12px;
+}
+.sketched face-picker::part(trigger) {
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font: 12px/1.25 ui-monospace, monospace;
+}
 .device-choice select {
   appearance:auto;
   font:inherit;

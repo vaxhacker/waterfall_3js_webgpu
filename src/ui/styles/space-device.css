@@ -26,8 +26,8 @@
 }
 .plate span { color:#ff9d63; }
 .plate small { display:var(--rack-context, block); color:#ebddc1; margin-top:4px; font-size:12px; }
-.selectors { display:grid; gap:10px; grid-template-columns:repeat(4,minmax(0,1fr)); }
-.selectors .device-choice, .latch, .device-choice :is(label,.model) {
+.selectors { display:grid; gap:10px; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:center; }
+.selectors .device-choice, .latch, .device-choice :is(label,.model,.sketched) {
   min-width:0;
   display:grid;
   grid-template-columns:minmax(0,1fr);
