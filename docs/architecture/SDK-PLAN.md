@@ -7,6 +7,8 @@ The SDK builds independently of the site release process.
 
 | Command | Result |
 | --- | --- |
+| `npm run check:sdk` | Fail on new private dependencies and write the full inventory to `.cache/sdk/architecture.json` |
+| `npm run check:sdk -- --strict` | Treat every remaining private dependency in the inventory as a failure |
 | `npm run sdk:pack` | Local `@waterfallsim/sdk` archive and import report in `.cache/sdk/` |
 | `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and standalone examples in `.cache/sdk/` |
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
@@ -78,6 +80,45 @@ The [consumer build](../../examples/waterfallsim/build.mjs) checks actual
 bundle inputs and outputs. Browser checks exercise startup without hardware.
 Hardware rendering, live camera behavior, production compression and the
 offline distribution require separate verification.
+
+## Keep new code on public interfaces
+
+`npm run check` runs the [import audit](../../build/sdk-check.mjs) before
+TypeScript. The audit scans source files in `src/`, `packages/sdk/` and
+`examples/`, including untracked files and files outside the current bundle.
+It reads TypeScript syntax so re-exports, type references, side effects and
+lazy imports are visible before bundling.
+
+- **Always fail** if a product entry point reaches private source, a consumer
+  reaches into Core, a Core module crosses its declared dependency list, or
+  an example reaches outside its own app through a relative import. The
+  simulation cannot load UI or renderer code directly. Computed imports,
+  path references and CommonJS calls also fail.
+- **Fail on new uses** of private paths to public Studio modules or private
+  imports across source layers. A layer is a top-level directory under
+  `src/`, such as `sim`, `ui` or `gpu`. A private helper within one layer
+  may stay private. The comparison matches caller, resolved module and
+  type-only or runtime use against the base commit. Moving a dependency
+  to a different file or turning a type into a runtime import needs review.
+  Replacing a runtime dependency with a type is allowed.
+- **Fix a failure** by using the suggested package import. For example,
+  replace `../sim/settings` with `@waterfallsim/studio/scene/settings`.
+  If no public export exists, keep the helper in its layer or design a
+  narrow interface for the caller. The JSON report contains paths, lines,
+  import kinds and available replacements. A strict run intentionally
+  fails while any of these private imports remain.
+
+Local comparisons use the merge base of HEAD and `origin/main`, falling
+back to HEAD if the tracking branch is absent. Use
+`npm run check:sdk -- --base <commit>` for a specific Git revision.
+Without a Git checkout only the permanent rules run. An explicit missing
+revision fails. No command updates a baseline file.
+
+The [PR workflow](../../.github/workflows/sdk.yml) compares the proposed
+merge with the exact GitHub base commit. It also tests the boundary rules,
+installs the Core archive in clean projects and builds and type-checks the
+simulator and graphics examples from installed packages. This check has
+read-only repository permissions. Branch protection is a separate setting.
 
 ### Move a saved EQ between apps
 

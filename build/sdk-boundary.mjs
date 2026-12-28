@@ -72,8 +72,14 @@ export function checkEntry(entry, { inputs, outputs }) {
 // Core files belong to the small SDK even while their sources live in src/.
 // Studio and the product are both consumers and cannot reach around its exports.
 const owners = new Map(Object.entries(entries).flatMap(([entry, policy]) =>
-  policy.modules.map(file => [file, '@waterfallsim/sdk/' + entry])))
+  [`packages/sdk/${entry}.ts`, ...policy.modules].map(file => [file, '@waterfallsim/sdk/' + entry])))
 
 export function coreOwner(path) {
   return owners.get(path)
+}
+
+// Include type-only imports in the same policy as the runtime bundle.
+export function coreAllows(owner, target) {
+  const policy = entries[owner.slice('@waterfallsim/sdk/'.length)]
+  return policy.external.includes(target) || coreOwner(target) === owner
 }

@@ -22,18 +22,23 @@ export function publicNames(manifest) {
   }))
 }
 
+// Resolve the same TypeScript files for package staging and for the import audit.
+// A .js specifier in a TypeScript program can refer to a .ts source file.
+export function localTarget(file, id, exists = path => existsSync(join(root, path))) {
+  const target = posix.join(posix.dirname(file), id)
+  if (target.endsWith('.js') && exists(target.slice(0, -3) + '.ts')) return target.slice(0, -3) + '.ts'
+  if (posix.extname(target)) return target
+  return exists(target + '.ts') ? target + '.ts' : target + '/index.ts'
+}
+
 // Check before bundling. Type-only and dynamic imports count even if unused.
 export function dependency(file, id, allowed) {
   if (allowed.has(id)) return
   if (/^(?:lit|three)(?:\/[\w.-]+)*$/.test(id) && !id.includes('..')) return
   if (hostFiles.includes(file) || file.startsWith('examples/') || !/^\.{1,2}\//.test(id)) throw Error(file + ' must use a public import: ' + id)
-  const target = posix.join(posix.dirname(file), id)
-  if (target === 'public/icon.svg') return target
-  if (!target.startsWith('src/')) throw Error(file + ' leaves the Studio package: ' + id)
-  let path = target
-  if (!posix.extname(target)) {
-    path += existsSync(join(root, target + '.ts')) ? '.ts' : '/index.ts'
-  }
+  const path = localTarget(file, id)
+  if (path === 'public/icon.svg') return path
+  if (!path.startsWith('src/')) throw Error(file + ' leaves the Studio package: ' + id)
   if (hostFiles.includes(path)) throw Error('Studio cannot import the host: ' + file + ' -> ' + path)
   const owner = coreOwner(path)
   if (owner) throw Error(file + ' must import ' + owner + ' instead of ' + id)
