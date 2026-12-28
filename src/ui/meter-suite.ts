@@ -2,6 +2,7 @@ import { html, LitElement, nothing, render, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { focusedKey } from '../controls/focused-key'
 import type { MeterId } from '../sim/mixer'
+import { emit } from './events'
 import { setup, toggle } from './meter-controls'
 import { type MeterMonitor, type MonitorAudio, resumeMonitor } from './meter-monitor'
 import { bars, chartGeometry, clamp, duration, fmt, snapshot, StereoTrace, surface, timeline, type Reading } from './meter-plots'
@@ -198,6 +199,9 @@ export class MeterSuite extends LitElement {
   }
   private freeze() {
     this.frozen = this.frozen ? undefined : snapshot(this.monitor.session,true)
+    const reading = this.frozen?.loud.at(-1)
+    if (this.source === 'Master' && reading && Number.isFinite(reading.integrated))
+      emit(this, 'master-reading-frozen', Math.floor(reading.time))
     this.requestUpdate()
   }
   private togglePanel(name: Panel) {
