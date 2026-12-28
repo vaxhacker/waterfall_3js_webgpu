@@ -33,7 +33,10 @@ export class PictureReader {
       },
     })
   }
-  constructor(readonly device: GPUDevice, private readonly pipeline: GPURenderPipeline) {
+  constructor(
+    readonly device: GPUDevice,
+    private readonly pipeline: GPURenderPipeline,
+  ) {
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' })
     this.mosaic = device.createTexture({
       label: 'Picture mosaic',

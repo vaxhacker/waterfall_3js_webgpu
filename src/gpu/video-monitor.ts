@@ -81,7 +81,9 @@ export class VideoMonitor {
  * GPU while recording without replacing the MediaRecorder or audio track. */
 export class VideoRecorderFeed {
   readonly canvas = document.createElement('canvas')
-  private readonly display = new InstrumentDisplay(this.canvas, 'VR-85 recorder', shader, { constants: { wide: 0 } })
+  private readonly display = new InstrumentDisplay(this.canvas, 'VR-85 recorder', shader, {
+    constants: { wide: 0 },
+  })
 
   constructor(width: number, height: number) {
     this.canvas.width = width
@@ -90,5 +92,7 @@ export class VideoRecorderFeed {
   paint(device: GPUDevice, source: GPUTexture) {
     this.display.draw(device, source, this.canvas.width, this.canvas.height, false)
   }
-  close() { this.display.close() }
+  close() {
+    this.display.close()
+  }
 }

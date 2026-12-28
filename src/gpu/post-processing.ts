@@ -29,8 +29,14 @@ function filters(s: Settings) {
 }
 
 function usesBus(route: VideoRoute, echo: boolean, preview: boolean, recorder: boolean) {
-  return preview || route.program !== 5 || route.mix > 0 || route.fx !== 4 ||
-    (recorder && route.record < 6) || (echo && route.tape >= 3)
+  return (
+    preview ||
+    route.program !== 5 ||
+    route.mix > 0 ||
+    route.fx !== 4 ||
+    (recorder && route.record < 6) ||
+    (echo && route.tape >= 3)
+  )
 }
 
 export function warmPost(p: ScenePipelines, s: Settings, morph: boolean) {
@@ -114,8 +120,12 @@ export class PostProcessing {
   private picturePasses?: PicturePasses
   private bus?: VideoBus
   private activeBus: VideoBus | undefined
-  get previewTexture() { return this.activeBus?.preview }
-  get recordingTexture() { return this.activeBus?.recorder }
+  get previewTexture() {
+    return this.activeBus?.preview
+  }
+  get recordingTexture() {
+    return this.activeBus?.recorder
+  }
 
   private releasePicture() {
     this.picturePasses?.release()
@@ -172,7 +182,16 @@ export class PostProcessing {
     if (plan.switching) this.bus ??= new VideoBus(device)
     this.activeBus = plan.switching ? this.bus : undefined
     if (this.activeBus)
-      this.activeBus.prepare(plan.route, width, height, signalTime, plan.previewMonitor, plan.recordingMonitor, plan.echo, plan.effects)
+      this.activeBus.prepare(
+        plan.route,
+        width,
+        height,
+        signalTime,
+        plan.previewMonitor,
+        plan.recordingMonitor,
+        plan.echo,
+        plan.effects,
+      )
     else if (recording) this.bus?.release()
     const { history } = this
     if (!film && history && (!s.shutter || history.width !== width || history.height !== height)) {
@@ -262,7 +281,7 @@ export class PostProcessing {
       if (plan.recording) this.packets.capture(cmd, output, sim.time)
     }
     const bus = this.activeBus
-    const picture = () => fromColor ? rt.color : rt.opaque
+    const picture = () => (fromColor ? rt.color : rt.opaque)
     bus?.tap(cmd, 1, picture())
     if (plan.echo && Math.round(s.routerSource) === 1) this.picturePasses!.pickup(cmd, picture(), false)
     if (plan.analog) {
@@ -273,7 +292,13 @@ export class PostProcessing {
     bus?.tap(cmd, 2, picture())
     let writeReturn: ((feed: GPUTexture) => void) | undefined
     if (plan.echo) {
-      writeReturn = this.picturePasses!.echo(cmd, picture(), fromColor ? rt.opaque : rt.color, s, sim.signalTime)
+      writeReturn = this.picturePasses!.echo(
+        cmd,
+        picture(),
+        fromColor ? rt.opaque : rt.color,
+        s,
+        sim.signalTime,
+      )
       fromColor = !fromColor
     }
     bus?.tap(cmd, 3, picture())
