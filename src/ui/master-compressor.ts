@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { appTitles } from '../app-titles'
 import { html, LitElement, nothing, svg } from 'lit'
 import { gluePresets } from '../sim/glue-design'
@@ -56,7 +57,7 @@ class GlueGauge extends LitElement {
     const meter = this.track === 'Master' ? audio?.glue : audio?.insert(this.track)?.glue
     const gr = meter?.reduction ?? 0
     const db = gr.toFixed(1)
-    const input = meter?.input ? Math.round(20 * Math.log10(meter.input)) : '−∞'
+    const input = meter?.input ? Math.round(amplitudeDb(meter.input)) : '−∞'
     const state = !this.enabled ? 'Bypassed'
       : !meter ? 'Playback stopped'
       : meter.state === 'loading' ? 'Starting'

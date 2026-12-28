@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { html, LitElement } from 'lit'
 import type { stereoStats } from '../audio/stereo-stats'
 import { foundation } from './foundation'
@@ -17,7 +18,7 @@ export class StereoImageMeter extends LitElement {
 
   private rail(name: string, label: string, value?: number) {
     const available = value !== undefined && Number.isFinite(value)
-    const db = available && value > 0 ? 20 * Math.log10(value) : -Infinity
+    const db = available && value > 0 ? amplitudeDb(value) : -Infinity
     const text = !available ? '—' : Number.isFinite(db) ? db.toFixed(1) : '−∞'
     return html`<div class="rail" ?data-high=${db > 0}>
       <span>${label}</span>

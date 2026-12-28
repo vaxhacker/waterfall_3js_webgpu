@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { deviceKeys, localPatch, trackName, type TrackId } from '../sim/insert-design'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -33,7 +34,7 @@ function response(s: ConverterDesign, host: number) {
     // dB) there. Band pass gives unity and the notch gives zero.
     const denominator = Math.hypot(1 - x*x, width)
     const numerator = mode === 1 ? 1 : mode === 2 ? x*x : mode === 3 ? width : Math.abs(1 - x*x)
-    const db = mode ? 20 * Math.log10(numerator / denominator) : 0
+    const db = mode ? amplitudeDb(numerator / denominator) : 0
     curve += `${i ? 'L' : 'M'}${(i * end / 144).toFixed(1)} ${Math.min(75, 25 - db * 1.4).toFixed(1)}`
   }
   const caption = !mode ? 'Filter off' : filterTypes[mode] + ' · ' + filterPositions[Math.round(s.audioConverterPosition)]

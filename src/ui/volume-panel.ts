@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { type Broadcast, BroadcastWatch } from './broadcast'
@@ -131,7 +132,8 @@ export class VolumePanel extends LitElement {
     const split = level !== undefined
     const muted = air ? !air.speakersOn : this.muted
     const peak = air?.audioLevel
-    const db = peak && peak > .001 ? Math.round(20 * Math.log10(peak)) : -60
+    const db = peak && peak > 0 ? Math.round(amplitudeDb(peak)) : -Infinity
+    const readout = peak === undefined ? 'Unavailable' : db === -Infinity ? 'Silent' : db + ' dBFS'
     return html`<div class="panel" ?data-air=${show} ?data-split=${split} popover="manual" role="dialog" aria-label="Volume">
       <audio-fader master mode="Dry" .destination=${split ? 'speakers' : undefined} .value=${this.value}></audio-fader>
       <span class="state" role="status">${split ? muted ? 'Speakers muted' : 'Speakers' : muted ? 'Muted' : 'Volume'}</span>
@@ -144,8 +146,8 @@ export class VolumePanel extends LitElement {
           @change=${(e: Event) => air.setStreamLevel((e.target as HTMLInputElement).checked ? undefined : muted ? 0 : this.value)}>Link stream volume</label>
         <label><input type="checkbox" .checked=${!air.sound}
           @change=${(e: Event) => air.setSound(!(e.target as HTMLInputElement).checked)}>Mute stream</label>
-        ${air.active ? html`<meter aria-label="Outgoing audio level" min="-60" max="0" .value=${db}
-          aria-valuetext=${db === -60 ? 'Silent' : db + ' dBFS'} ?data-unknown=${peak === undefined}></meter>` : nothing}
+        ${air.active ? html`<meter aria-label="Outgoing audio level" min="-60" max="0" .value=${Math.max(-60, db)}
+          aria-valuetext=${readout} ?data-unknown=${peak === undefined}></meter>` : nothing}
       </div>` : nothing}
     </div>`
   }

@@ -1,3 +1,5 @@
+import { dbPosition } from '../audio/decibels'
+import { stereoLines } from '../audio/spectrum'
 import { hold } from '../audio/envelope'
 import { stereoStats } from '../audio/stereo-stats'
 
@@ -20,7 +22,6 @@ export function stereoAnalysers(ctx: BaseAudioContext, tap: AudioNode, history =
   const meters = [0, 1].map((ear) => {
     const meter = idle.pop() ?? ctx.createAnalyser()
     meter.fftSize = size
-    meter.smoothingTimeConstant = 0.8
     splitter.connect(meter, ear)
     return meter
   })
@@ -36,6 +37,35 @@ export function stereoAnalysers(ctx: BaseAudioContext, tap: AudioNode, history =
     splitter.disconnect()
     idle.push(...meters)
   } }
+}
+
+// Both EQs use the same dBFS scale. Only open plots need a transform.
+export function stereoSpectrum(sampleRate: number, size: number) {
+  let edges: Uint32Array | undefined, lines: ReturnType<typeof stereoLines> | undefined
+  return (left: Float32Array, right: Float32Array, bins: Float32Array) => {
+    if (!bins.length) return true
+    lines ??= stereoLines(size)
+    lines.read(left, right)
+    // The sample rate and FFT size are fixed for this reader. Rebuild the
+    // boundaries only when the display asks for a different resolution.
+    if (edges?.length !== bins.length + 1) {
+      edges = new Uint32Array(bins.length + 1)
+      // Bin j represents j·sampleRate/fftSize Hz. A 20–20000 Hz scale covers a
+      // ratio of 1000 in equal log steps. Bin 0 is DC. At 48 kHz with 2048 samples
+      // the first six of 64 columns all read bin 1 (23.4375 Hz).
+      const k = size / sampleRate
+      for (let i = 0; i <= bins.length; i++)
+        edges[i] = Math.max(1, Math.round(k * 20 * 1000 ** (i / bins.length)))
+    }
+    for (let i = 0; i < bins.length; i++) {
+      const first = edges[i]!
+      const last = Math.min(lines.left.length, Math.max(first + 1, edges[i + 1]!))
+      let peak = -Infinity
+      for (let j = first; j < last; j++) peak = Math.max(peak, lines.left[j]!, lines.right[j]!)
+      bins[i] = dbPosition(peak)
+    }
+    return true
+  }
 }
 
 // Install the taps only on first inspection. Read one peak per ear without
@@ -64,54 +94,28 @@ export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
     return levels
   }
   let stats: ReturnType<typeof stereoStats> | undefined, at = -1
-  function image() {
-    const now = ctx.currentTime
-    if (stats && at === now) return stats
+  function pair(now: number) {
     right ??= new Float32Array(samples.length)
     if (paired !== now) {
       meters[0]!.getFloatTimeDomainData(samples)
       meters[1]!.getFloatTimeDomainData(right)
       paired = now
     }
-    stats = stereoStats(samples, right, start)
+    return right
+  }
+  function image() {
+    const now = ctx.currentTime
+    if (stats && at === now) return stats
+    stats = stereoStats(samples, pair(now), start)
     levels[0] = Number.isFinite(stats.peakL) ? stats.peakL : 0
     levels[1] = Number.isFinite(stats.peakR) ? stats.peakR : 0
     measured = now
     at = now
     return stats
   }
-  // Stereo peak hold for each logarithmic interval. Reading the two ears
-  // separately keeps antiphase material visible. Only open EQs request FFTs.
-  let edges: Uint32Array | undefined
+  const readBins = stereoSpectrum(ctx.sampleRate, samples.length)
   function spectrum(bins: Float32Array) {
-    if (!bins.length) return true
-    // The sample rate and FFT size are fixed for this reader. Rebuild the
-    // boundaries only when the display asks for a different resolution.
-    if (edges?.length !== bins.length + 1) {
-      edges = new Uint32Array(bins.length + 1)
-      // Bin j represents j·sampleRate/fftSize Hz. A 20–20000 Hz scale covers a
-      // ratio of 1000 in equal log steps. Bin 0 is DC. At 48 kHz with 2048 samples
-      // the first six of 64 columns all read bin 1 (23.4375 Hz).
-      const k = samples.length / ctx.sampleRate
-      for (let i = 0; i <= bins.length; i++)
-        edges[i] = Math.max(1, Math.round(k * 20 * 1000 ** (i / bins.length)))
-    }
-    paired = -1 // The FFT borrows the left buffer.
-    bins.fill(0)
-    for (const analyser of meters) {
-      analyser.getFloatFrequencyData(samples)
-      const count = analyser.frequencyBinCount
-      for (let i = 0; i < bins.length; i++) {
-        const first = edges[i]!
-        const last = Math.min(count, Math.max(first + 1, edges[i + 1]!))
-        // Take the strongest bin across both ears. The midpoint of this display is
-        // −42 dB, or 10^(−42/20) ≈ .008 of full amplitude.
-        let db = -84
-        for (let j = first; j < last; j++) db = Math.max(db, samples[j]!)
-        if (Number.isFinite(db)) bins[i] = Math.max(bins[i]!, Math.min(1, (db + 84) / 84))
-      }
-    }
-    return true
+    return !bins.length || readBins(samples, pair(ctx.currentTime), bins)
   }
   return { peaks, image, spectrum, disconnect }
 }

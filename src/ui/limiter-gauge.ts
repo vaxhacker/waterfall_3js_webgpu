@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { LitElement, html, svg } from 'lit'
 import type { FallsAudio } from '../sim/sound'
 import { foundation } from './foundation'
@@ -49,7 +50,7 @@ class LimiterGauge extends LitElement {
   private peak(name: string, label: string, level = 0) {
     // The rails stop at −48 and +18 dBFS. An input of .001 and silence both draw
     // an empty bar, but their text still distinguishes −60 dBFS from −∞.
-    const raw = 20 * Math.log10(level)
+    const raw = amplitudeDb(level)
     const db = Math.min(top, Math.max(floor, raw))
     const text = level > 0 ? raw.toFixed(1) : '−∞'
     return html`<div class="row">

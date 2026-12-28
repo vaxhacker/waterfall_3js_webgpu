@@ -30,6 +30,8 @@ if (existsSync('tests/mastering-settings.test.mjs')) {
   files.push('tests/mastering-settings.test.mjs')
   titles.push('relative EQ routes keep their old travel', 'a mapped EQ can reach the new stops')
 }
+files.push('tests/spectra.test.mjs')
+titles.push('production spectra always', 'internal stereo FFT reports', 'gain, power, full scale')
 select(files, titles)
 const menu = run(['tests/toolbar.mjs', '--release-preflight'])
 assert.deepEqual([...menu.matchAll(/^Passed “(.+?)” in \d+ s$/gm)].map(m => m[1]), ['directory'])

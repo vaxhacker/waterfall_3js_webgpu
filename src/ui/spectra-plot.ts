@@ -1,3 +1,4 @@
+import { formatDb } from './level-reading'
 import type { SpectraReading } from '../sim/meter-tap'
 import { bands, decibels, hzAt, hzPosition, intensity, type SpectraFrame } from '../sim/spectra'
 import type { Display } from './spectra-display'
@@ -51,7 +52,6 @@ export function paletteKey(palette: SpectraPalette) {
 const pi = Math.PI
 const clamp = (v: number) => Math.max(0, Math.min(1, v))
 const formatHz = (hz: number) => hz >= 1000 ? hz / 1000 + 'k' : String(hz)
-const formatDb = (db: number) => Number.isFinite(db) ? db.toFixed(1) : '−∞'
 const axis = '#c6dbd2'
 const grid = '#b0ddd02e'
 const chooseTicks = (size: number) => size < 252 ? [20, 100, 1000, 20000] :
@@ -257,7 +257,7 @@ export class SpectraPlot {
           }
         }
         const row = rows[index]
-        if (row) readout = age(index) + hz + ' Hz  ' + formatDb(row.bins[bin]!) + ' dB'
+        if (row) readout = age(index) + hz + ' Hz  ' + formatDb(row.bins[bin]!) + ' dBFS'
       }
     } else if (view === 'Curtains') {
       frequency()
@@ -286,7 +286,7 @@ export class SpectraPlot {
         c.restore()
         const fill = wash(c, 0, h, ink[4] + '88', ink[3] + '42', ink[2] + '12', ink[1] + '24', ink[3] + '98')
         contour(c, bands, w, crest, h, ink[5], fill, 1.45)
-        if (probe) readout = hz + ' Hz  ' + formatDb(bins[bin]!) + ' dB'
+        if (probe) readout = hz + ' Hz  ' + formatDb(bins[bin]!) + ' dBFS'
       }
     } else if (view === 'Spectrogram') {
       if (rows) {
@@ -304,7 +304,7 @@ export class SpectraPlot {
         const row = rows[index]
         const k = Math.min(bands - 1, Math.floor((1 - b) * bands))
         if (probe && row)
-          readout = age(index) + Math.round(hzAt((k + .5) / bands)) + ' Hz  ' + formatDb(row.bins[k]!) + ' dB'
+          readout = age(index) + Math.round(hzAt((k + .5) / bands)) + ' Hz  ' + formatDb(row.bins[k]!) + ' dBFS'
       }
       for (const f of chooseTicks(h)) tick(h * (1 - hzPosition(f)), formatHz(f))
       label(c, -19, h + 16, 'Hz', 'right')
@@ -341,7 +341,7 @@ export class SpectraPlot {
       if (probe && frame) {
         const i = Math.floor(bin / 10) * 10
         const db = (values: Float32Array) => formatDb(split ? Math.max(...values.subarray(i, i + 10)) : values[bin]!)
-        readout = (split ? Math.round(hzAt((i + 5) / bands)) : hz) + ' Hz   L ' + db(frame.l) + '  R ' + db(frame.r)
+        readout = (split ? Math.round(hzAt((i + 5) / bands)) : hz) + ' Hz   L ' + db(frame.l) + '  R ' + db(frame.r) + ' dBFS'
       }
     } else if (view === 'Levels') {
       levels(c, ink, w, h, depth, meters?.levels)
@@ -378,7 +378,7 @@ export class SpectraPlot {
         }
         const row = rows[Math.round((1 - a) * (steps - 1))]
         if (probe && row)
-          readout = 'L ' + formatDb(decibels(row.peakL)) + '  R ' + formatDb(decibels(row.peakR)) + ' dB'
+          readout = 'L ' + formatDb(decibels(row.peakL)) + '  R ' + formatDb(decibels(row.peakR)) + ' dBFS'
       }
     } else if (view === 'Sunburst' || view === 'Stereo field') {
       c.translate(w / 2 - 10, h / 2 + 7)

@@ -305,7 +305,7 @@ function desk(t, sample, ceiling) {
   const ctx = Object.assign(new EventTarget(), { currentTime: 5, sampleRate: 48000, state: 'running', createPeriodicWave: () => ({}) })
   const node = () => Object.assign(new EventTarget(), Object.fromEntries(params.map(name => [name, param()])), {
     context: ctx, fftSize: 2048, frequencyBinCount: 1024, connect: to => to, start() { begun++ },
-    ...move(['disconnect', 'stop', 'setPeriodicWave', 'getFloatTimeDomainData', 'getFloatFrequencyData', 'getFrequencyResponse']),
+    ...move(['disconnect', 'stop', 'setPeriodicWave', 'getFloatTimeDomainData', 'getFrequencyResponse']),
   })
   ctx.destination = node()
   ctx.createBuffer = (count, length, sampleRate) => {
@@ -1252,16 +1252,15 @@ test('a scene reads its levels with the analysers of one that has gone', () => {
   const made = [], cord = () => ({ connect() {}, disconnect() {} })
   const ctx = {
     sampleRate: 48000, createChannelSplitter: cord,
-    createAnalyser: () => { const meter = { smoothingTimeConstant: 0.8 }; made.push(meter); return meter },
+    createAnalyser: () => { const meter = {}; made.push(meter); return meter },
   }
   const first = stereoAnalysers(ctx, cord()), second = stereoAnalysers(ctx, cord(), 0.16)
   assert.equal(new Set([...first.meters, ...second.meters]).size, 4, 'nobody shares one that is in use')
-  second.meters[0].smoothingTimeConstant = 0
   second.disconnect()
   second.disconnect()
   const third = stereoAnalysers(ctx, cord()), fourth = stereoAnalysers(ctx, cord())
   assert.equal(new Set([...first.meters, ...third.meters, ...fourth.meters]).size, 6)
-  assert.ok(third.meters.every(meter => meter.fftSize === 2048 && meter.smoothingTimeConstant === 0.8))
+  assert.ok(third.meters.every(meter => meter.fftSize === 2048))
   assert.equal(made.length, 6)
 })
 
@@ -1292,15 +1291,21 @@ test('EQ frequency boundaries match the stereo reference across rates and displa
   for (const sampleRate of [16000, 32000, 44100, 48000, 96000]) {
     let ear = 0
     const tap = { connect() {}, disconnect() {} }
-    const sample = (i, side) => -95 + (i * 13 + side * 37) % 100
+    // Bin-centred cosines under a periodic Blackman have just two neighbours
+    // per side. Compute the expected line heights without calling the FFT.
+    const sample = (i, side) => {
+      const distance = Math.abs(i - (side ? 24 : 8))
+      const gain = [1, .25 / .42, .04 / .42][distance] ?? 0
+      return 20 * Math.log10(gain * (side ? .25 : .5))
+    }
     const ctx = {
-      sampleRate, createChannelSplitter: () => tap,
+      currentTime: 0, sampleRate, createChannelSplitter: () => tap,
       createAnalyser() {
         const side = ear++
         return {
-          get frequencyBinCount() { return this.fftSize / 2 },
-          getFloatFrequencyData(data) {
-            for (let i = 0; i < this.frequencyBinCount; i++) data[i] = sample(i, side)
+          getFloatTimeDomainData(data) {
+            for (let i = 0; i < data.length; i++)
+              data[i] = (side ? .25 : .5) * Math.cos(2 * Math.PI * i * (side ? 24 : 8) / data.length)
           },
         }
       },
@@ -1313,9 +1318,10 @@ test('EQ frequency boundaries match the stereo reference across rates and displa
       const edge = i => Math.round(size / sampleRate * 20 * 1000 ** (i / length))
       for (let i = 0; i < length; i++) {
         const first = Math.max(1, edge(i)), end = Math.min(size / 2, Math.max(first + 1, edge(i + 1)))
-        let peak = -84
+        let peak = -Infinity
         for (let j = first; j < end; j++) peak = Math.max(peak, sample(j, 0), sample(j, 1))
-        assert.equal(bins[i], Math.fround(Math.min(1, (peak + 84) / 84)))
+        const expected = Math.max(0, Math.min(1, 1 + peak / 96))
+        assert.ok(Math.abs(bins[i] - expected) < 1e-5, [sampleRate, length, i, bins[i], expected].join(' '))
       }
     }
     reader.disconnect()

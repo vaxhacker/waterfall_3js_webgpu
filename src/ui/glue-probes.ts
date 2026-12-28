@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { glueCell } from '../sim/glue-cell'
 import { glue, type GlueDesign } from '../sim/glue-design'
 import { glueAttack, glueRelease } from '../sim/glue-models'
@@ -80,7 +81,7 @@ export function measureTone(dials: ProbeDials, model: number, probe: Extract<Pro
   // the display floor as an actual reading or divide two silent bins.
   const harmonics = Array.from({ length: 8 }, (_, i) => {
     const ratio = fundamental ? magnitude(wave, i + 2) / fundamental : 0
-    return Math.max(harmonicFloor, 20 * Math.log10(ratio))
+    return Math.max(harmonicFloor, amplitudeDb(ratio))
   })
   return { wave, harmonics }
 }

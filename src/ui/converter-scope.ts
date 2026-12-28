@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { html, LitElement, svg } from 'lit'
 import type { TrackId } from '../sim/insert-design'
 import type { FallsAudio } from '../sim/sound'
@@ -69,7 +70,7 @@ class ConverterScope extends LitElement {
   })
 
   private reading(label: string, value = 0) {
-    const db = Math.max(-72, Math.min(18, 20 * Math.log10(value)))
+    const db = Math.max(-72, Math.min(18, amplitudeDb(value)))
     const text = db <= -72 ? '−∞' : db.toFixed(1)
     return html`<div class="level" role="meter" aria-label=${'Bitcrusher ' + label}
       aria-valuemin="-72" aria-valuemax="18" aria-valuenow=${db.toFixed(1)}

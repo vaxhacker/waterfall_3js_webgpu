@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { returnSeconds, type PanFordDesign } from '../sim/pan-ford-design'
 import { fordFade, fordPhrase, touchOf } from '../sim/pan-ford-score'
 
@@ -106,4 +107,4 @@ export function drawCurves(
 const quietest = -57
 /** Height of a level from 0 to 1, on a decibel scale. */
 export const traceHeight = (rms: number) =>
-  rms > 0 ? clamp(1 - 20 * Math.log10(rms * Math.SQRT2) / quietest) : 0
+  rms > 0 ? clamp(1 - amplitudeDb(rms * Math.SQRT2) / quietest) : 0

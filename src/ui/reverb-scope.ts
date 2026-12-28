@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { visibleTank } from './tank-drawing'
 import { tankDuration, tankNames } from '../sim/vintage-room-design'
 import { html, LitElement, nothing, svg } from 'lit'
@@ -82,7 +83,7 @@ function preview(s: Timing, delay: number, area?: AreaResponse) {
           <path d=${shape} stroke-width="2"/>
         </g>` : nothing}
         ${taps.map((tap) => svg`<path class="reflection"
-          d=${`M${x(delay + tap.delay)} 60V${Math.min(60, -20 * Math.log10(tap.gain))}`}/>`)}
+          d=${`M${x(delay + tap.delay)} 60V${Math.min(60, -amplitudeDb(tap.gain))}`}/>`)}
         ${tail ? svg`<g class="extension">
           <path class="fill" d=${`${guide}H${start}Z`}/>
           <path class="guide" d=${guide}/>

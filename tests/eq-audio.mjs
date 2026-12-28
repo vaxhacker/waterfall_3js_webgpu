@@ -65,7 +65,6 @@ export async function checkEqAudio({ mixer, visit, power, click, slider, select,
     desk.dispatchEvent(new CustomEvent('get-audio', { detail: (engine) => { output = engine.output } }))
     const analyser = output.context.createAnalyser()
     analyser.fftSize = 8192
-    analyser.smoothingTimeConstant = 0
     output.connect(analyser)
     return analyser
   })
@@ -73,14 +72,24 @@ export async function checkEqAudio({ mixer, visit, power, click, slider, select,
   async function read(name) {
     const db = await meter.evaluate(async (analyser) => {
       const ctx = analyser.context
-      // Wait for smoothing, topology crossfades and a complete fresh FFT.
+      // Wait for smoothing, topology crossfades and a fresh block of samples.
       const end = ctx.currentTime + 0.35 + analyser.fftSize / ctx.sampleRate
       const deadline = performance.now() + 4000
       while (ctx.currentTime < end && performance.now() < deadline)
         await new Promise((done) => setTimeout(done, 30))
-      const bins = new Float32Array(analyser.frequencyBinCount)
-      analyser.getFloatFrequencyData(bins)
-      return bins[Math.round((220 * analyser.fftSize) / ctx.sampleRate)]
+      // Independent reference at the carrier's exact frequency, even
+      // when 220 Hz is between lines on the production spectrum.
+      const samples = new Float32Array(analyser.fftSize)
+      analyser.getFloatTimeDomainData(samples)
+      let re = 0, im = 0, total = 0
+      for (let i = 0; i < samples.length; i++) {
+        const w = .5 - .5 * Math.cos(2 * Math.PI * i / samples.length)
+        const phase = 2 * Math.PI * i * 220 / ctx.sampleRate
+        re += samples[i] * w * Math.cos(phase)
+        im += samples[i] * w * Math.sin(phase)
+        total += w
+      }
+      return 20 * Math.log10(2 * Math.hypot(re, im) / total)
     })
     levels[name] = db
     return db

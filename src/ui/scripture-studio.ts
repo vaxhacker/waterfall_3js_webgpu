@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
@@ -161,7 +162,7 @@ export class ScriptureStudio extends InstrumentPanel {
     d.cursor.hidden = !tail
     if (tail) d.cursor.style.left = 100 * elapsed / end + '%'
     write(d.gate, f && this.settings.audioScriptureWet ? Math.round(100 * f.bloom) + '%' : '—')
-    const db = f?.peak ? Math.round(20 * Math.log10(f.peak)) : -Infinity
+    const db = f?.peak ? Math.round(amplitudeDb(f.peak)) : -Infinity
     write(d.peak, (db > -100 ? db : '−∞') + ' dBFS')
     const trace = moving && db > -100 ? f : undefined
     if (trace !== this.drawn) scope(d.canvas, trace?.samples, trace?.peak)

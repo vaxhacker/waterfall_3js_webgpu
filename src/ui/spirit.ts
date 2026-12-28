@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
@@ -68,7 +69,7 @@ class SpiritStudio extends InstrumentPanel {
     const measurement: SpiritReading | undefined = live ? this.readVoice?.() : undefined
     const point = measurement?.points?.[0]
     const actual = point?.[0] ?? this.settings.audioSpiritTune
-    const level = 20 * Math.log10(measurement?.level || 0)
+    const level = amplitudeDb(measurement?.level || 0)
     const previous = this.previous
     if (point && previous !== undefined && previous !== actual) {
       const low = Math.min(previous, actual), high = Math.max(previous, actual)

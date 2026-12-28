@@ -1,7 +1,7 @@
+import { amplitudeDb, powerDb } from './decibels'
 import type { EarBlock, MeterBlock } from './meter-kernel'
 
-export const amplitudeDb = (value: number) => value > 0 ? 20 * Math.log10(value) : -Infinity
-const powerDb = (power: number) => power > 0 ? 10 * Math.log10(power) : -Infinity
+export { amplitudeDb }
 const loudness = (power: number) => powerDb(power) - .691
 const over = (peak: number, level: number) => Number.isFinite(peak - level) ? peak - level : NaN
 const channels = [0, 1] as const

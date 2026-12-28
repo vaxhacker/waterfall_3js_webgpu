@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { html, LitElement } from 'lit'
 import styles from './styles/field-pickup.css'
 
@@ -18,8 +19,8 @@ export class FieldPickup extends LitElement {
 
   protected override render() {
     const labels = this.weights?.length === 4 ? quad : stereo
-    const peak = !this.state && this.level > 0 ? 20 * Math.log10(this.level) : -Infinity
-    const read = this.state || (peak < -60 ? '−∞ dB' : `${Math.round(peak)} dB`)
+    const peak = !this.state && this.level > 0 ? amplitudeDb(this.level) : -Infinity
+    const read = this.state || (peak === -Infinity ? '−∞ dBFS' : `${Math.round(peak)} dBFS`)
     const value = Math.max(-60, Math.min(0, peak))
     const description = 'Modeled sensitivity to each recorded direction at neutral trim. The level meter shows the actual mic signal before room effects.'
     return html`<section aria-label="Mic ${this.stand} pickup" title=${description}>

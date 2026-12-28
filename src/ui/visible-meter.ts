@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { watchMeter } from './window-stack'
 import type { LitElement, ReactiveController } from 'lit'
 
@@ -5,7 +6,7 @@ import type { LitElement, ReactiveController } from 'lit'
 // peak-hold state. Otherwise Math.max propagates NaN even after a scene cut.
 export function peakDb(amplitude = 0) {
   return amplitude > 0 && Number.isFinite(amplitude)
-    ? Math.min(6, Math.max(-60, 20 * Math.log10(amplitude))) : -60
+    ? Math.min(6, Math.max(-60, amplitudeDb(amplitude))) : -60
 }
 
 // A strip scrolled into view or a newly selected rack should paint on

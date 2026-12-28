@@ -1,3 +1,4 @@
+import { formatDb } from './level-reading'
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { watchMeter } from './window-stack'
@@ -52,13 +53,6 @@ const loudMetrics = [
   ['Average', 'LUFS', 'Gated loudness since this measurement started.'],
   ['True peak', 'dBTP', 'Highest true peak across both channels for this pass.'],
 ]
-function reading(value: number | undefined) {
-  return value === -Infinity ? '−∞' : value !== undefined && Number.isFinite(value) ? value.toFixed(1) : '—'
-}
-function db(level: number) {
-  return level > 0 ? decibels(level).toFixed(1) : '−∞'
-}
-
 /** A read-only monitor. All choices stay local to this window. */
 export class SpectraScope extends LitElement {
   static override properties = {
@@ -236,12 +230,12 @@ export class SpectraScope extends LitElement {
     const ears = meters?.levels?.ears, loud = meters?.loud.at(-1)
     const values = this.view === 'Levels' ? [
       ears?.[0].tp, ears?.[1].tp, ears?.[0].rms, ears?.[1].rms,
-    ].map(reading) : this.view === 'Loudness' ? [
+    ].map(formatDb) : this.view === 'Loudness' ? [
       loud && loud.time >= .4 ? loud.momentary : undefined,
       loud && loud.time >= 3 ? loud.short : undefined,
       loud && loud.time >= .4 ? loud.integrated : undefined, loud?.maxTP,
-    ].map(reading) : [
-      level ? db(level.peak) : '−∞', level ? db(level.rms) : '−∞',
+    ].map(formatDb) : [
+      formatDb(level && decibels(level.peak)), formatDb(level && decibels(level.rms)),
       frame?.strongest ? String(Math.round(frame.strongest)) : '—',
       phase === undefined ? '—' : (phase > 0 ? '+' : '') + phase.toFixed(2),
     ]
