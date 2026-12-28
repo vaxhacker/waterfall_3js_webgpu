@@ -121,6 +121,9 @@ export function inputCompressor(source: AudioNode, sink: AudioNode) {
         trim.disconnect(sink)
       }
       enabled = s.chainCompress
+      // Even a quiet impulse changes timing. At 48 kHz in Chrome it reached this
+      // analysis bus immediately in bypass and 288 frames later with compression
+      // on. The direct edge avoids that 6 ms lookahead.
       if (!enabled) source.connect(sink)
     }
     if (!enabled) return
@@ -138,6 +141,9 @@ export function inputCompressor(source: AudioNode, sink: AudioNode) {
     apply(dynamics.knee, s.chainCompKnee)
     apply(dynamics.attack, s.chainCompAttack / 1000)
     apply(dynamics.release, s.chainCompRelease / 1000)
+    // Trim follows the compressor's own makeup. At +6 dB it multiplies the
+    // compressed samples by 10^(6/20) ≈ 1.995, even for a transient too small to
+    // move the reduction meter.
     apply(trim.gain, 10 ** (s.chainCompTrim / 20))
     if (switching) source.connect(dynamics).connect(trim).connect(sink)
   }

@@ -26,6 +26,9 @@ export class GateEnvelope {
       return 0
     }
     let ms = seconds * 1000
+    // At a −20 dB threshold with 6 dB hysteresis and the gate below −26 dB, .07
+    // cannot start an attack but can sustain one. It falls between 10^(−26/20) ≈
+    // .050 and 10^(−20/20) = .1.
     const threshold = s.chainThreshold - (this.open ? s.chainHysteresis : 0)
     if (input >= 10 ** (Math.max(threshold, s.chainGate) / 20)) {
       // Retrigger from the current level if another hit arrives during release.
@@ -34,6 +37,9 @@ export class GateEnvelope {
     } else if (this.open) {
       this.hold = Math.min(this.hold, s.chainHold)
       const held = Math.min(this.hold, ms)
+      // Hold keeps the gate open while the envelope advances. Suppose the input
+      // drops 10 ms into a 40 ms attack from rest. A 30 ms update with 10 ms of
+      // hold reaches .5, then spends 20 ms of a 100 ms linear release reaching .4.
       this.advance(s, held)
       this.hold -= held
       ms -= held

@@ -18,11 +18,17 @@ export function whitewater(
     return f
   }
 
+  // Three nested low-frequency oscillators vary the timing of the bursts. Connections
+  // to frequency add hertz to the base rates. The separate connections to crest mix
+  // their instantaneous positions into a spray envelope.
   const slow = oscillator(0.073)
   const swell = slowly(oscillator(0.239), 'frequency')
   const ripples = slowly(oscillator(0.817), 'frequency')
   slow.connect(gain(0.091)).connect(swell.frequency)
   swell.connect(gain(0.38)).connect(ripples.frequency)
+  // At table points i = 64(x + 1), the extra spray is max(0, .8x + .2)². It first
+  // rises above zero at x > −.25. Balanced oscillators give .04 at x = 0 and a
+  // coincident peak can reach 1.
   const crest = shaper(Float32Array.from({ length: 129 }, (_, i) => Math.max(0, (i - 48) / 80) ** 2))
   slow.connect(gain(0.16)).connect(crest)
   swell.connect(gain(0.41)).connect(crest)
@@ -53,6 +59,9 @@ export function whitewater(
   function update(s: AudioDesign, intensity: number, landing = 1) {
     low(s.audioRoar > 0 && landing > 0)
     high(s.audioSpray > 0 && landing > 0)
+    // Tone scales the distance from .65. At exactly that intensity every tone
+    // setting gives the same base targets of 558.5 Hz for bottom, 3503 Hz for hiss
+    // and 1.2355 Hz for the ripples.
     const energy = 0.65 + (intensity - 0.65) * waterTone(s)
     set(bottom.frequency, 370 + 290 * energy, 0.21)
     set(hiss.frequency, 2450 + 1620 * energy, 0.21)
@@ -66,5 +75,8 @@ export function whitewater(
 // Broad high-frequency bands collect more noise at the same Q. Reduce
 // their make-up gain as the played harmonic rises to avoid piercing notes.
 export function grainTrim(hz: number) {
+  // White noise power is roughly proportional to bandwidth f/Q, so RMS grows as √f
+  // at fixed Q. At 48 kHz and Q = 6, moving from 620 to 2480 Hz took a ten-second
+  // noise render to 1.95 times the RMS. The half-gain trim brought it to .98.
   return 4.35 * Math.min(1, Math.sqrt(620 / hz))
 }

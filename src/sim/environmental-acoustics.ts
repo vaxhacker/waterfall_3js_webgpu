@@ -164,7 +164,11 @@ function reflections(s: Settings, room: Room, ground?: Ground, camera?: AreaList
   const wet = room.audioImmersion / 100
   const size = room.audioSize / 100
   const surface = (1 - materialLoss(s)) * (1 - (0.82 * room.audioAbsorb) / 100)
+  // Approximate sound speed in m/s relative to 343 m/s at 20 °C. The square-root law
+  // uses absolute temperature, so convert both sides of the ratio to kelvin.
   const air = 343 * Math.sqrt((273.15 + s.airTemp) / 293.15)
+  // Time adds along the path. With half the distance in each medium, 1/v = .5/343
+  // + .5/1480 at 20 °C, giving about 557 m/s.
   const slowness = mix(1 / air, 1 / 1480, wet)
   const [, , , stepped, , , , reach] = landingShape(s)
   const landing = mix(reach * (1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5)), 3.02, stepped)
@@ -188,6 +192,9 @@ function reflections(s: Settings, room: Room, ground?: Ground, camera?: AreaList
   const footprint = length * width
   const areas = [length * height, length * height, width * height, width * height, footprint, footprint]
   const total = 2 * (footprint + (length + width) * height)
+  // The face dials scale amplitude. Halving all six quarters the area-weighted
+  // energy retention while halving the early tap gains. Decay depends on
+  // log(retention), so it need not halve.
   const returns = [
     ...g.coverage.map((fraction) => surface * mix(fraction, 0.91, wet)),
     mix(g.cover * surface, 0.86, wet),
@@ -208,6 +215,9 @@ function reflections(s: Settings, room: Room, ground?: Ground, camera?: AreaList
     const plane = (high ? b : a)[axis]
     const from = Math.abs(plane - source[axis])
     const to = (plane - listener[axis]) * (high ? 1 : -1)
+    // For a source and listener inside the room, mirror the listener through the plane.
+    // The straight path to that image crosses the plane at fraction t. Clamp the other
+    // coordinates to keep the bounce on the finite wall.
     const t = from / Math.max(0.001, from + Math.abs(to))
     const point = (j: 0 | 1 | 2) => (j === axis ? plane : limit(mix(source[j], listener[j], t), a[j], b[j]))
     const dx = point(0) - lx,
@@ -215,8 +225,14 @@ function reflections(s: Settings, room: Room, ground?: Ground, camera?: AreaList
       dz = point(2) - lz
     const last = Math.hypot(dx, dy, dz)
     const path = Math.hypot(point(0) - x, point(1) - y, point(2) - z) + last
+    // The dot product measures the final leg along the listener’s right axis.
+    // Reversing that axis negates the pan coordinate. Path length and gain
+    // stay the same because neither depends on orientation.
     const facing = dx * (right?.[0] ?? 1) + dy * (right?.[1] ?? 0) + dz * (right?.[2] ?? 0)
     const pan = limit(facing / Math.max(0.25, last), -1, 1)
+    // The direct sound sets time zero. Only the extra distance travelled by the
+    // reflection adds delay. The field worklet accepts seconds here and converts each
+    // tap to samples at the device rate.
     const delay = limit((path - distance) * slowness * size, 0.0005, 0.48)
     const gain = (0.62 * Math.sqrt(power)) / (1 + 0.073 * path + Math.max(0, -to) * 0.46)
     return { delay, gain, pan, path, point: [point(0), point(1), point(2)] as const }
