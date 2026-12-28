@@ -953,6 +953,10 @@ export class Renderer {
     const sends = edit ? undefined : coverageUniforms(s)
     const shaped = edit ? edit === 'mask' : sends?.[0] ? !!sends[1] : undefined
     const prepare = (item: SceneProp) => p.warmProp(item, shaped)
+    if (s.pourLocked) {
+      p.warm('glass', shaped)
+      if (s.crown && !s.hardFloor) p.warm('crown', shaped)
+    }
     if (target === 'staged') this.assets.props.warm(s, this.birdLevel(s), prepare)
     else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
     if (hasTreeRoots(s)) prepare(treeRootProp)
@@ -3194,6 +3198,9 @@ export class Renderer {
     const primary = masks ? p.forView(details, masks.matte ? p.shaped : p.masked) : base
     const crown =
       s.crown > 0 && sim.rings.some((v, j) => j % 4 === 3 && v > 0 && sim.time - sim.rings[j - 1]! < 1)
+    // A submerged eye sees the rim through the refracting pool. Above
+    // water the opaque metal surface would paint over it in that pass.
+    const overPool = crown && !(camera.dive.active && camera.dive.immersion > 0)
     const sampleTime = layer?.source || film ? undefined : this.gpuSample
     let timer: RenderTimer | undefined
     if (sampleTime && device.features.has('timestamp-query') && !this.timer?.busy) {
@@ -3656,7 +3663,7 @@ export class Renderer {
         pass.setPipeline(variant(p.barrels))
         pass.draw(6, Math.round(s.barrelCount))
       }
-      if (crown) {
+      if (crown && (i || !overPool)) {
         pass.setPipeline(variant(p.crown))
         pass.draw(96 * 6, 8)
       }
@@ -3781,7 +3788,7 @@ export class Renderer {
     const leaves = s.foliage && s.leafFall > 0
     const rain = precipitationCount(s)
     const contacts = !this.miniature && rainOnWater(s) ? grid.rain.prepare(device, camera.pictureTime) : 0
-    if (spheres || flames || heat.heat || drops || leaves || rain || contacts || sprayCount || slideSpray || drips || jets || air || clouds.length) {
+    if (spheres || flames || heat.heat || drops || leaves || rain || contacts || overPool || sprayCount || slideSpray || drips || jets || air || clouds.length) {
       const overlay = (depth: GPURenderPassDepthStencilAttachment) => {
         const pass = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color), depthStencilAttachment: depth })
         pass.setBindGroup(0, globals[0]!)
@@ -3811,6 +3818,10 @@ export class Renderer {
       }
       // Composite airborne particles over the pool. In the refraction
       // source their transparent pixels were overwritten at the waterline.
+      if (overPool) {
+        pass.setPipeline(primary(p.crown))
+        pass.draw(96 * 6, 8)
+      }
       if (contacts) {
         pass.setPipeline(primary(p.rainContacts))
         grid.rain.draw(pass, contacts, q > 0)
