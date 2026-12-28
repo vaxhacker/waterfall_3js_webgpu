@@ -173,6 +173,8 @@ export const cases = [
   { key: 'waterwayEntry', scene: { riverEnabled: false }, found: 'waterwayEntry', name: 'Waterfall Designer' },
   { key: 'riverSpeed', scene: { riverEnabled: true, riverLinked: false }, found: 'riverLinked', hint: /Turn on Link to waterfall/ },
   { key: 'riverDepth', scene: { riverEnabled: true }, found: 'riverDepth', name: 'Upstream River' },
+  // The sound buttons move to the upper rack on the first phone layout.
+  { key: 'audioWf2080Sound', size: [390, 844], found: 'audioWf2080Sound' },
   { key: 'chainEqAGain', scene: { chainEqAType: 3 }, found: 'chainEqAType', hint: /bell or a shelf/ },
   { key: 'audioEqAGain', scene: { audioEqAType: 3, effectChains: { Master: ['EQ'] } }, found: 'audioEqAType', hint: /bell or a shelf/ },
   { key: 'floorDrain', scene: { hardFloor: false }, found: 'hardFloor', hint: /Turn on Hard floor/ },
