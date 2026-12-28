@@ -611,7 +611,6 @@ export async function checkDesigner(page) {
       await host.evaluate(el => {
         const { preset, presets } = window.model
         el.settings = preset(presets.findIndex(scene => scene.name === 'Carmine Returns'))
-        el.addEventListener('open-instrument', e => { el.destination = e.detail }, { once: true })
       })
       const count = await writes()
       const tab = control('tab', 'Rock')
@@ -624,9 +623,8 @@ export async function checkDesigner(page) {
       assert.ok(await host.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `blocked Rock fits at ${width}`)
       assert.match(await host.evaluate(el => el.reveal('slideSteps')), /Upstream river is on/)
       await dial('slideSteps').dispatchEvent('dblclick')
-      await control('button', 'Upstream River').click()
-      assert.deepEqual(await host.evaluate(el => el.destination), { app: 'river', field: 'riverEnabled' })
-      assert.equal(await writes(), count, 'opening the river leaves the feed and dye alone')
+      assert.equal(await host.locator('.rock-note :is(button, a, setting-jump)').count(), 0)
+      assert.equal(await writes(), count, 'inspecting Rock leaves the feed and dye alone')
       await host.evaluate(el => { el.settings = { ...el.settings, riverEnabled: false } })
       assert.match(await host.locator('.rock-note').innerText(), /Raise Slope/)
       assert.equal(await dial('slideRun').isEnabled(), true)

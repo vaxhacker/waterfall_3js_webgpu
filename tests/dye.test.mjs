@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { sites } from './fixtures/water-sites.mjs'
 import assert from 'node:assert/strict'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
@@ -559,7 +560,10 @@ test('Chroma Flow can pick and dose every Waterway channel without changing the 
   for (const destination of m.destinations) for (const entry of m.entrances) {
     for (const source of [...m.rivers, 'Hidden']) {
       const choices = { destination, entry, source }
-      const s = m.sceneFrame(m.applyPatch(scene, m.routePatch(scene, choices)))
+      const s = m.sceneFrame(m.applyPatch(scene, {
+        ...sites[destination], waterwayEntry: entry, riverEnabled: source !== 'Hidden',
+        waterwaySource: source === 'Hidden' ? 'Match' : source,
+      }))
       const ink = new m.DyeFlow()
       const p = m.riverPoint(s, 2, 0.1)
       const nozzle = m.dyeSource(s, p.x, p.z)

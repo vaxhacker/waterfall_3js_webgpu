@@ -546,25 +546,8 @@ nav button[data-blocked][aria-selected='true'] {
 .rock-note {
   grid-column: 1 / -1;
   grid-row: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
   text-align: center;
-  gap: 4px 12px;
   padding: 3px 6px 6px;
   color: var(--amber);
   font-size: 12px;
-}
-#bank .rock-note button {
-  min-height: 28px;
-  padding: 2px 7px;
-  border: 1px solid #79c8c799;
-  border-radius: 4px;
-  background: #0b282e;
-  font-weight: 600;
-  color: var(--trim);
-}
-#bank .rock-note button:hover {
-  background: #184048;
 }

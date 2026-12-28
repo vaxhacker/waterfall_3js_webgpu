@@ -9,9 +9,6 @@ setting-marks {
   --jump-mark: none;
   --unselected-marks: visible;
 }
-setting-jump {
-  justify-self: start;
-}
 .place {
   color: var(--ui-muted);
   font-size: 11px;

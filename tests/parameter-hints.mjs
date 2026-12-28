@@ -6,24 +6,23 @@ import { checkStudioDiscovery } from './studio-discovery.mjs'
 export async function checkParameterHints(page) {
   const { el: panel, search: find, open: folder, button } = explorerRows(page)
   const tooltip = page.getByRole('tooltip')
-  const open = button('Open audio input & sidechain')
-  await folder('Input')
-  // The folder comes to the top, which can bring the button under the pointer.
+  const open = button('Input › Detector · Input trim')
+  await folder('~favorites')
+  await find.fill('mic')
   await page.mouse.move(900, 20)
   await open.hover()
   await tooltip.waitFor()
-  assert.match(await tooltip.innerText(), /microphone/)
+  assert.match(await tooltip.innerText(), /Open Input trim in Input/)
   await open.press('Escape')
   await tooltip.waitFor({ state: 'hidden' })
 
-  await folder('~favorites')
   for (const text of ['mic', 'Tab audio', 'Audio visualizer']) {
     await find.fill(text)
     await open.waitFor()
   }
   await panel.evaluate(el=>el.addEventListener('open-input',e=>{window.inputRequest = e.detail},{once:true}))
   await open.press('Enter')
-  assert.equal(await page.evaluate(()=>window.inputRequest), null)
+  assert.equal(await page.evaluate(()=>window.inputRequest), 'chainGain')
   assert.equal(await find.inputValue(), 'Audio visualizer')
   assert.ok(await open.evaluate(el=>el.matches(':focus')))
 

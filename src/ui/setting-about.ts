@@ -11,9 +11,8 @@ import { displayValue } from './parameter-help'
 import { lfoColors, type ParameterRoutes } from './parameter-routes'
 import { appPath, inspectorPath } from './paths'
 import { besideSetting, movedBy, moversOf, shortLabel, type Mover } from './setting-facts'
-import { jumpTo, settingPlace } from './setting-place'
+import { jumpTo } from './setting-place'
 import type { SettingChange } from './setting-row'
-import './setting-jump'
 import './tag-chips'
 import styles from './styles/setting-about.css'
 
@@ -27,7 +26,6 @@ const nearby = 6
  * @fires reset-setting the field
  * @fires choose-setting another field
  * @fires pick-tag a tag
- * @fires the open events of setting-jump
  */
 export class SettingAbout extends SettingsPanel {
   static override properties: PropertyDeclarations = {
@@ -90,7 +88,6 @@ export class SettingAbout extends SettingsPanel {
     const live = reading !== base[field] && typeof reading === 'number' ? studioValue(field, Math.round(reading)) : undefined
     return html`<small class="place" dir="auto">${appPath(inspectorPath(field, base.riverLinked, base.riverEnabled))}</small>
       <header><h3 tabindex="-1">${label}</h3>${super.pin(field, label)}</header>
-      ${settingPlace(field, base).window === 'explorer' ? nothing : html`<setting-jump .field=${field} .scene=${base} .label=${label}></setting-jump>`}
       <p>${advice[field]}</p>
       ${this.control(field, label)}
       <dl>${live ? html`<dt>Live</dt><dd>${live}</dd>` : nothing}

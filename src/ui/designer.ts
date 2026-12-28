@@ -31,7 +31,6 @@ import { SettingsPanel, emit, type Field } from './fields'
 import { icon } from './icons'
 import { matchesRecipe } from './preset-picker'
 import { revealSetting } from './reveal'
-import { jumpTo } from './setting-place'
 import styles from './styles/designer.css'
 import menuStyles from './styles/designer-menu.css'
 
@@ -301,8 +300,6 @@ export class WaterfallDesigner extends SettingsPanel {
         )}
         ${this.bank === 'Rock' && note ? html`<div class="rock-note" role="status">
           <span>${note}${river && s.dyeEnabled ? ' Direct feed stops the dye.' : ''}</span>
-          ${river ? html`<button type="button" @click=${() => jumpTo(this, 'riverEnabled', 'river')}>
-            Upstream River ${icon('open', 15)}</button>` : nothing}
         </div>` : nothing}
       </section>
       <footer>

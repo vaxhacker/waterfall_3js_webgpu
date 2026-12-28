@@ -75,9 +75,9 @@ const nameOf = (scene: Settings, key: Field, name: (key: Field) => string) => is
 
 /** The row with the controls that a folder has besides its settings. */
 export const wholeId = (folder: string) => `${folder}#`
-function wholeLabel({ label, pieces }: Folder) {
+function wholeLabel({ pieces }: Folder) {
   const place = pieces[0]?.place
-  return place === 'Sound' ? `Open ${label}` : place === 'Mix' ? 'Mix controls' : 'All controls together'
+  return place === 'Mix' ? 'Mix controls' : 'All controls together'
 }
 
 /** Thousands of settings have a row, but few are ever opened. A folder makes
