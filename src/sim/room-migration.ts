@@ -1,3 +1,4 @@
+import { routeTables as tables } from './route-tables'
 import { mixerBuses } from './strip-catalog'
 
 type Saved = Record<string, unknown>
@@ -68,7 +69,6 @@ function macros(value: unknown) {
   })
 }
 
-const tables = ['routes', 'routeRanges', 'routeAmounts', 'chainLanes'] as const
 const historical = (key: unknown) => typeof key === 'string' && (destinations.has(key) || obsolete.has(key))
 
 /** Whether settings hold any name that migrateRoom would replace. Most don't,

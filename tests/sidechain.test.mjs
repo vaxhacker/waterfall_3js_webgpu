@@ -8,7 +8,13 @@ const { outputFiles } = await build({
       export * from './src/sim/sidechain'
       export { sidechainBankReady } from './src/ui/events'
       export { InputHistory } from './src/ui/input-history'
-      export { editRoute, setConnection, sidechainConnection } from './src/sim/routing'
+      export { advanceEnvelope, initialFollower } from './src/sim/route-envelope'
+      export { followerReading } from './src/sim/route-followers'
+      export { sceneChanges, resetSetting } from './src/sim/scene-changes'
+      export { readShare, shareURL } from './src/sim/share'
+      export { carryFeedback, advanceLive } from './src/sim/modulation'
+      export { scoreSource } from './src/sim/scene-signals'
+      export { editFollower, editRoute, setConnection, sidechainConnection } from './src/sim/routing'
       export * from './src/sim/sidechain-presets'
       export { InputCheck } from './src/sim/input-detector'
       export * from './src/sim/music-motion'
@@ -40,6 +46,8 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
+  advanceEnvelope, initialFollower, followerReading, editFollower, sceneChanges, resetSetting,
+  readShare, shareURL, carryFeedback, advanceLive, scoreSource,
   InputHistory, sidechainBankReady, editRoute, setConnection, sidechainConnection,
   CameraRig,
   logarithmicDial,
@@ -1289,4 +1297,226 @@ test('a mixer bank can decline a sidechain without blocking the next dial', () =
   assert.equal(sidechainBankReady(socket), true)
   socket.isConnected = false
   assert.equal(sidechainBankReady(socket), false)
+})
+
+const timing = { enabled: true, attack: 100, hold: 50, release: 200 }
+function followed(response = timing, lane = 8, key = 'spray') {
+  const scene = { ...defaults, sceneDepth: 100, chainDepth: 100, routes: { [key]: 16 },
+    routeAmounts: { [key]: { 16: .4 } }, chainLanes: lane ? { [key]: lane } : {} }
+  return { ...scene, ...editFollower(scene, key, response) }
+}
+
+test('destination follower time constants include only the post-hold fraction of a falling step', () => {
+  for (const count of [1, 3, 7, 12, 24, 120, 144, 1000]) {
+    const state = { level: 0, time: 0, lastRise: 0 }
+    for (let i = 1; i <= count; ++i) advanceEnvelope(state, timing, 1, .1 * i / count)
+    close(state.level, 1 - Math.exp(-1))
+    const peak = state.level
+    for (let i = 1; i <= count; ++i) advanceEnvelope(state, timing, 0, .1 + .25 * i / count)
+    close(state.level, peak / Math.E)
+  }
+})
+
+test('instant edges, renewed holds and a paused clock handle short peaks', () => {
+  const state = { level: 0, time: 0, lastRise: 0 }
+  const step = (t, x) => advanceEnvelope(state, { ...timing, attack: 0, release: 0 }, x, t)
+  close(step(.01, .6), .6)
+  close(step(.04, 0), .6)
+  close(step(.045, 1), 1)
+  close(step(.09, .2), 1)
+  close(step(.096, .2), .2)
+  close(step(.096, .8), .2)
+})
+
+test('one reading can drive independent fast and slow destinations without changing the shared detector', () => {
+  const base = followed(), connection = editRoute(base, { key: 'mist', bit: 16, lane: 8, amount: -.4 })
+  const pair = { ...base, ...connection }
+  const both = { ...pair, ...editFollower(pair, 'mist', { ...timing, attack: 500 }) }
+  modulate(both, 0, 0)
+  const actual = modulate(both, .1, 1)
+  for (const [key, ms, amount] of [['spray', 100, .4], ['mist', 500, -.4]]) {
+    const sample = followerReading(both, key)
+    close(sample.input, 1)
+    close(sample.level, 1 - Math.exp(-100 / ms))
+    close(sample.value, actual[key])
+    close(actual[key], projectRoute(both, key, 8, amount)(sample.level))
+  }
+  assert.equal(both.sceneAttack, defaults.sceneAttack)
+  assert.deepEqual(base.chainFollowers, { spray: timing })
+})
+
+test('scene, picture, trigger, audio and band signals use the same normalized response', () => {
+  for (const lane of [0, 1, 2, 3, 8, 15, 33, 38]) {
+    const base = followed(timing, lane)
+    const detector = { value: 0, lane(id) { assert.equal(id, lane); return this.value } }
+    modulate(base, 0, detector)
+    detector.value = .8
+    modulate(base, .1, detector)
+    close(followerReading(base, 'spray').level, .8 * (1 - Math.exp(-1)))
+  }
+})
+
+test('written music lanes use the transport position and their own signal, independent of the input device', () => {
+  for (const lane of [22, 23, 31]) {
+    const s = followed(timing, lane), part = scoreSource(lane)
+    const detector = { value: .937, readTick: () => 3.25 }
+    modulate(s, .1, detector)
+    close(followerReading(s, 'spray').input, part.signal(s, 3.25, lane))
+  }
+})
+
+test('source span, signed depth, amount, curve and logarithmic endpoints are applied once after following', () => {
+  const key = 'viscosity', range = { min: 500, max: 3200, scale: 2, curve: 1.5, sourceMin: 40, sourceMax: 60 }
+  assert.ok(logarithmicDial(key))
+  for (const depth of [-50, 50]) for (const amount of [-1, -.25, 0, .25, 1]) {
+    const s = { ...followed(timing, 0, key), chainDepth: depth, routeAmounts: { [key]: { 16: amount } },
+      routeRanges: { [key]: { 16: range } } }
+    modulate(s, 0, 0)
+    const actual = modulate(s, Math.log(2) / 10, depth / 100)
+    close(followerReading(s, key).level, .5)
+    close(actual[key], projectRoute(s, key, 0, amount, range)(.5), 1e-8)
+  }
+})
+
+test('bypass, zero depth and simultaneous A–D agree with the existing mixer and leave base values alone', () => {
+  for (const depth of [0, 100]) {
+    const base = { ...followed({ ...timing, enabled: false }), sceneDepth: depth, routes: { spray: 31 } }
+    const plain = { ...base, chainFollowers: {} }
+    const instant = { ...base, ...editFollower(base, 'spray', { enabled: true, attack: 0, hold: 0, release: 0 }) }
+    for (let i = 0; i < 32; i++) {
+      const t = i / 60, signal = i % 3 * .44 * depth / 100
+      const original = renderSettings(plain, { signalTime: t, time: t }, signal).spray
+      close(modulate(base, t, signal).spray, original)
+      close(modulate(instant, t, signal).spray, original)
+      close(followerReading(instant, 'spray').value, original)
+    }
+    assert.equal(followerReading(base, 'spray'), undefined)
+    assert.equal(instant.spray, defaults.spray)
+  }
+})
+
+test('meter reads, repeated frames and partial control ticks never spend the same time twice', () => {
+  const s = followed()
+  modulate(s, 0, 0)
+  const first = modulate(s, .1, 1)
+  for (let i = 0; i < 50; i++) {
+    const t = i % 2 ? .1 : .098
+    close(renderSettings(carryFeedback(s, { ...s }), { signalTime: t, time: t }, 0).spray, first.spray)
+    close(followerReading(s, 'spray').time, .1)
+  }
+  modulate(s, .02, .3)
+  close(followerReading(s, 'spray').level, .3)
+})
+
+test('full simulation steps and split draws agree across 30, 60 and 144 Hz playback', () => {
+  for (const rate of [30, 60, 144]) {
+    const s = followed(), sim = new Simulation()
+    const source = { value: 0 }
+    renderSettings(s, sim, source)
+    source.value = 1
+    for (let i = 0; i < rate; ++i) {
+      advanceLive(sim, 1 / rate, s, undefined, source)
+      renderSettings(s, sim, source)
+    }
+    close(sim.signalTime, 1)
+    close(followerReading(s, 'spray').level, 1 - Math.exp(-10))
+    sim.paused = true
+    advanceLive(sim, .1, s, undefined, source)
+    close(followerReading(s, 'spray').time, 1)
+  }
+})
+
+test('editing a release continues the current tail, while remapping, disconnect and deck changes start fresh', () => {
+  const s = followed()
+  modulate(s, 0, 1)
+  modulate(s, .25, 0)
+  const next = retune(s, { ...s, ...editFollower(s, 'spray', { ...timing, release: 500 }) }, .25)
+  modulate(next, .75, 0)
+  close(followerReading(next, 'spray').level, Math.exp(-2))
+  close(followerReading(s, 'spray').level, Math.exp(-1))
+  for (const patch of [{ routes: {} }, { chainLanes: { spray: 15 } }, { chainFollowers: {} }]) {
+    const fresh = retune(next, { ...next, ...patch }, .75)
+    assert.equal(followerReading(fresh, 'spray'), undefined)
+  }
+  const other = { ...next }
+  modulate(other, .75, .8)
+  close(followerReading(other, 'spray').level, .8)
+  close(followerReading(next, 'spray').level, Math.exp(-2))
+})
+
+test('device identity clears an input tail but leaves the scene follower intact', () => {
+  for (const lane of [0, 8]) {
+    const s = followed(timing, lane)
+    modulate(s, 0, { identity: {}, value: 1 })
+    modulate(s, .25, { identity: {}, value: 0 })
+    close(followerReading(s, 'spray').level, lane ? Math.exp(-1) : 0)
+  }
+})
+
+test('exporting a running feedback route cannot look like a new input or alter its state', () => {
+  const s = followed(timing, 0, 'rateA')
+  const source = { value: 0, identity: {} }
+  modulate(s, 0, source)
+  source.value = 1
+  modulate(s, .1, source)
+  const before = { ...followerReading(s, 'rateA') }
+  close(before.level, 1 - Math.exp(-1))
+  const sim = new Simulation()
+  sim.signalTime = .1
+  sceneJSON(s, new CameraRig(), sim, 0)
+  assert.deepEqual(followerReading(s, 'rateA'), before)
+  source.value = 0
+  modulate(s, .15, source)
+  close(followerReading(s, 'rateA').level, before.level)
+})
+
+test('destination timing survives scene and share round trips with no saved history or changes to older scenes', async () => {
+  const s = followed(), camera = new CameraRig(), sim = new Simulation()
+  const legacy = JSON.parse(sceneJSON(defaults, camera, sim, 0))
+  assert.ok(!Object.hasOwn(legacy.settings, 'chainFollowers'))
+  assert.deepEqual(restoreScene(JSON.stringify(legacy), camera, sim).settings.chainFollowers, {})
+  modulate(s, .1, .65)
+  const saved = sceneJSON(s, camera, sim, 0)
+  const url = await shareURL(saved, 'https://cascade.test/')
+  for (const data of [saved, await readShare(new URL(url).hash)]) {
+    const loaded = restoreScene(data, camera, sim).settings
+    assert.deepEqual(loaded.chainFollowers, { spray: timing })
+    assert.equal(followerReading(loaded, 'spray'), undefined)
+  }
+})
+
+test('live and file edits reject malformed responses and destinations that rebuild terrain', () => {
+  const s = followed()
+  for (const invalid of [{}, ...[{ attack: NaN }, { hold: -1 }, { release: 5001 }, { release: .1 },
+    { attack: '50' }, { enabled: 1 }, { extra: true }].map(v => ({ ...timing, ...v }))]) {
+    assert.throws(() => editFollower(s, 'spray', invalid), /follower/)
+    assert.throws(() => validateSettings({ ...s, chainFollowers: { spray: invalid } }), /follower/)
+  }
+  for (const key of ['noSuchDial', 'terrainSeed', 'constructor']) {
+    assert.throws(() => validateSettings({ ...s, chainFollowers: { [key]: timing } }), /destination/)
+    assert.throws(() => editFollower(s, key, timing), /destination/)
+  }
+  assert.throws(() => editFollower(s, 'mist', timing), /Connect/)
+})
+
+test('undo coalesces one gesture, preserves other sliders and LFOs and detects a newer local timing edit', () => {
+  const s = followed(), history = new InputHistory()
+  let current = s
+  history.begin()
+  for (const attack of [50, 100, 150]) {
+    const patch = editFollower(current, 'spray', { ...timing, attack })
+    history.remember('Follower', current, patch)
+    current = { ...current, ...patch }
+  }
+  history.end()
+  assert.deepEqual(sceneChanges(s, current, ['chainFollowers']), ['spray'])
+  const newer = { ...current, routes: { spray: 17, mist: 16 }, chainFollowers: { ...current.chainFollowers, mist: initialFollower } }
+  const undo = { ...newer, ...history.restore(newer, false) }
+  assert.deepEqual(undo.chainFollowers, { spray: timing, mist: initialFollower })
+  assert.deepEqual(undo.routes, newer.routes)
+  assert.deepEqual(history.restore(undo, true).chainFollowers, newer.chainFollowers)
+  const later = { ...newer, ...editFollower(newer, 'spray', { ...timing, release: 99 }) }
+  assert.deepEqual(history.restore(later, false), {})
+  assert.match(history.notice, /Kept 1 later edit/)
+  assert.deepEqual(resetSetting(s, later, 'spray').chainFollowers, undo.chainFollowers)
 })

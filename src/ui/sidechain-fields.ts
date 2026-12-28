@@ -1,3 +1,5 @@
+import { followerReading } from '../sim/route-followers'
+import './route-follower'
 import { guard } from 'lit/directives/guard.js'
 import lcd from './styles/route-display.css'
 import { css, html, LitElement, nothing } from 'lit'
@@ -125,7 +127,7 @@ export class SidechainFields extends LitElement {
       ? ['sceneThreshold','sceneCooldown','sceneDecay'] : ['sceneAttack','sceneRelease']
       : ['chainAttack','chainHold','chainRelease','chainAdsr',...(this.base.chainAdsr
         ? ['chainThreshold','chainDecay','chainSustain'] as const : [])]
-    return html`<details><summary>Envelope · ${scene ? 'scene and picture' : 'input'} timing</summary>
+    return html`<details><summary>Envelope · shared ${scene ? 'scene & picture' : 'input'}</summary>
       <small>Changes affect all ${scene ? isTrigger(lane) ? 'scene and picture triggers' : 'scene and picture levels' : 'input readings'}.</small>
       <div class="envelope">${keys.map(key => {
         const [name,min,max,step] = controls[key]
@@ -143,7 +145,9 @@ export class SidechainFields extends LitElement {
     const project = projectRoute(base,key,lane,amount,range)
     const quiet = project(0), peak = project(1)
     const { input, level } = reading(chain,lane,base)
-    const live = this.readLive?.(key)
+    const following = base.chainFollowers[key]?.enabled
+    const response = following ? followerReading(base, key) : undefined
+    const live = following ? response?.value : this.readLive?.(key)
     const linked = children(base,key)
     const moved = isPictureLane(lane) ? linked.filter(pictureTarget) : linked
     const canChange = !this.inputOnly || !!chain?.mode
@@ -161,8 +165,8 @@ export class SidechainFields extends LitElement {
         }}></route-sources>` : nothing}
       ${this.active ? html`
         ${this.inline ? nothing : html`<div class="readout">
-          ${scoreSource(lane) ? 'Pattern' : 'Reading ' + measured(input) + ' → ' + (isTrigger(lane) ? 'Trigger' : 'Envelope')} ${measured(level)}
-          <br>Base ${display(key,base[key])}${live === undefined ? '' : ' → Live ' + display(key,live)}
+          ${following ? nothing : html`${scoreSource(lane) ? 'Pattern' : 'Reading ' + measured(input) + ' → ' + (isTrigger(lane) ? 'Trigger' : 'Envelope')} ${measured(level)}<br>`}
+          Base ${display(key,base[key])}${live === undefined ? '' : ' → Live ' + display(key,live)}
           ${live === undefined ? nothing : this.travel(quiet,peak,live)}
         </div>
         <route-amount .label=${'Sidechain amount · ' + label} .amount=${amount}
@@ -172,8 +176,9 @@ export class SidechainFields extends LitElement {
         ${!scoreSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Input disconnected. Connect a source to resume this mapping.</small>` : nothing}
         ${quiet === peak ? html`<small>${!depth ? 'Shared depth is zero.' : !amount ? 'Amount is zero.' : 'No travel. Reverse the amount or widen the range.'}</small>` : nothing}
         ${moved.length ? html`<small>${key === base.octopus.source ? 'Octopus' : 'Macro'} moves ${moved.map(k => targetLabel(base,k)).join(', ')}.</small>` : nothing}
-        ${this.envelope(lane)}
-        <route-range mic .param=${key} .range=${range} .depth=${depth} .level=${level} .source=${source}
+        <route-follower .param=${key} .base=${base} .label=${label} .source=${source}></route-follower>
+        <route-range mic .param=${key} .range=${range} .depth=${depth}
+          .level=${following && level !== undefined ? response?.level : level} .source=${source} .following=${!!following}
           @edit-range=${(e: CustomEvent<RouteRange | null>) => this.change({ range: e.detail ?? undefined })}>
             ${range ? guard([key, label, base[key], amount, depth, range.min, range.max, range.scale, range.curve, range.sourceMin, range.sourceMax], () => {
               const [, min, max] = controls[key]
@@ -187,6 +192,7 @@ export class SidechainFields extends LitElement {
             }) : nothing}
         </route-range>
         ${range ? html`<small>${Math.abs(amount) < 1 ? 'Use ±100% amount for full travel. ' : ''}Silence can hold an endpoint.</small>` : nothing}
+        ${this.envelope(lane)}
       ` : nothing}`
   }
 }

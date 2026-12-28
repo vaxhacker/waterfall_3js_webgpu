@@ -1,17 +1,20 @@
+import { routeTables as routing } from '../sim/route-tables'
 import { EditLinks } from '../sim/edit-links'
 import type { Parameter, RouteRange, Settings } from '../sim/settings'
 
 type Patch = Partial<Settings>
 type Key = keyof Settings
 type Entry = { name: string; before: Patch; after: Patch; links: EditLinks }
-const routing = ['routes', 'chainLanes', 'routeAmounts', 'routeRanges'] as const
 const isRouting = (key: string) => routing.some((k) => k === key)
 
 // A detector, its depth and its destination span belong to one connection.
 // Compare values because a restored scene may own a fresh range object.
 function sameConnection(a: Patch, b: Patch, key: Parameter) {
+  const left = a.chainFollowers?.[key], right = b.chainFollowers?.[key]
   const x = a.routeRanges?.[key]?.[16], y = b.routeRanges?.[key]?.[16]
   return (((a.routes?.[key] ?? 0) ^ (b.routes?.[key] ?? 0)) & 16) === 0
+    && left?.enabled === right?.enabled && left?.attack === right?.attack
+    && left?.hold === right?.hold && left?.release === right?.release
     && a.chainLanes?.[key] === b.chainLanes?.[key]
     && a.routeAmounts?.[key]?.[16] === b.routeAmounts?.[key]?.[16]
     && x?.min === y?.min && x?.max === y?.max && x?.curve === y?.curve && x?.scale === y?.scale
@@ -32,6 +35,7 @@ function restoreRoutes(entry: Entry, base: Settings, patch: Patch, redo: boolean
       const read = (s: Patch) => {
         if (field === 'routes') return (s.routes?.[key] ?? 0) & 16
         if (field === 'chainLanes') return s.chainLanes?.[key]
+        if (field === 'chainFollowers') return s.chainFollowers?.[key]
         return s[field]?.[key]?.[16]
       }
       const expected = read(from), desired = read(to)
@@ -45,6 +49,10 @@ function restoreRoutes(entry: Entry, base: Settings, patch: Patch, redo: boolean
         const mask = ((base.routes[key] ?? 0) & ~16) | ((to.routes![key] ?? 0) & 16)
         if (mask) next[key] = mask
         else delete next[key]
+      } else if (field === 'chainFollowers') {
+        const response = to.chainFollowers![key]
+        if (response) next[key] = response
+        else delete next[key]
       } else if (field === 'chainLanes') {
         const lane = to.chainLanes![key]
         if (lane) next[key] = lane
@@ -52,7 +60,7 @@ function restoreRoutes(entry: Entry, base: Settings, patch: Patch, redo: boolean
       } else {
         const values: Record<number, number | RouteRange | undefined> = { ...base[field][key] }
         if (desired === undefined) delete values[16]
-        else values[16] = desired
+        else values[16] = to[field]![key]![16]
         if (Object.keys(values).length || right[key]) Object.assign(next, { [key]: values })
         else delete next[key]
       }

@@ -1,3 +1,4 @@
+import { followerReading } from '../sim/route-followers'
 import { instrumentFor, instruments } from './instrument-catalog'
 import { ownerIcon } from './app-activity'
 import { html, nothing } from 'lit'
@@ -138,7 +139,8 @@ export class InputTargets extends SettingsPanel {
     const route = this.connection(key)
     const { lane, amount, range } = route
     const label = targetLabel(this.base,key)
-    const status = this.status(key)
+    const following = this.base.chainFollowers[key]?.enabled
+    const status = [following && 'Follower', this.status(key)].filter(Boolean).join(' · ')
     const app = instrumentFor(key,this.base)
     const owner = app ? instruments[app].title : ''
     const open = this.expanded === key
@@ -147,7 +149,8 @@ export class InputTargets extends SettingsPanel {
     const showOwner = owner && !label.startsWith(owner)
     const read = scoreSource(lane) ? level === undefined ? 'Follows pattern' : 'Pattern ' + measured(level)
       : measured(input) + ' → ' + (trigger ? 'Pulse ' : 'Envelope ') + measured(level)
-    const base = display(key,this.base[key]), live = display(key,this.settings[key])
+    const value = following ? followerReading(this.base, key)?.value : undefined
+    const base = display(key,this.base[key]), live = display(key,value ?? this.settings[key])
     return html`<div class="connection" ?data-trigger=${trigger} ?data-open=${open}>
       <div class="source">
         <b>${signalName(lane,this.chain?.mode)}</b>

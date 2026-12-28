@@ -1,3 +1,4 @@
+import { withoutRoutes } from '../sim/route-tables'
 import { assignable } from '../sim/modulation'
 import { editRoute } from '../sim/routing'
 import { isMacro, macroKeys } from '../sim/macro-dials'
@@ -26,11 +27,6 @@ function freeChannel(settings: Settings, key: Parameter) {
   const id = free.find((id) => (settings.routes[key] ?? 0) & bitOf(id)) ?? free[0]
   if (!id) throw Error(`All four LFOs are in use: ${channels.map((id) => `${id} moves ${movedBy(settings, id).join(', ')}`).join('. ')}. Name one as source to share it, or end one with stop_automation.`)
   return id
-}
-/** No route to it from anything, so that the new one is all that moves it. */
-function without(settings: Settings, keys: readonly Parameter[]): Pick<Settings, 'routes' | 'routeAmounts' | 'routeRanges' | 'chainLanes'> {
-  const drop = <T extends object>(map: T) => Object.fromEntries(Object.entries(map).filter(([key]) => !keys.includes(key as Parameter))) as T
-  return { routes: drop(settings.routes), routeAmounts: drop(settings.routeAmounts), routeRanges: drop(settings.routeRanges), chainLanes: drop(settings.chainLanes) }
 }
 
 function automate(host: AgentHost, args: Record<string, unknown>) {
@@ -66,9 +62,10 @@ function automate(host: AgentHost, args: Record<string, unknown>) {
   const strength = id ? next[`depth${id}`] : lane && lane > 3 ? next.sceneDepth : next.chainDepth
   const down = from > to !== strength < 0
   const bit = id ? bitOf(id) : chainBit
+  const cleared = withoutRoutes(settings, id && !shared.length ? [key, ...dialsOf(id)] : [key])
   host.change({
-    ...wave,
-    ...editRoute({ ...next, ...without(settings, id && !shared.length ? [key, ...dialsOf(id)] : [key]) }, {
+    ...wave, ...cleared,
+    ...editRoute(cleared, {
       key, bit, amount: down ? -1 : 1,
       // The source may be turned down. Stretch it, so that it reaches both ends.
       range: { min: Math.min(from, to), max: Math.max(from, to), scale: Math.min(100, 100 / (Math.abs(strength) || 100)), curve: 1 },
@@ -114,7 +111,7 @@ export const automationTools: readonly AgentTool[] = [
       const wanted = keys.map(movable)
       const still = wanted.filter((key) => !host.settings.routes[key])
       if (still.length) throw Error(`${still.join(', ')} is not automated. Nothing was changed.`)
-      host.change(without(host.settings, wanted))
+      host.change(withoutRoutes(host.settings, wanted))
       return { values: Object.fromEntries(wanted.map((key) => [key, host.settings[key]])) }
     },
   },

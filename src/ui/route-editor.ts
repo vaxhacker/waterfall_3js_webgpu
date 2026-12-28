@@ -56,7 +56,7 @@ export abstract class RouteEditor extends SettingsPanel {
       if (this.stale) return event.stopPropagation()
       const patch = (event as CustomEvent<Partial<Settings>>).detail
       const keys = Object.keys(patch)
-      const label = keys.length === 1 ? settingLabel(keys[0] as Field) : this.editName
+      const label = patch.chainFollowers ? 'Slider follower' : keys.length === 1 ? settingLabel(keys[0] as Field) : this.editName
       this.editor.history.remember(label, this.historyBase, patch)
       this.requestUpdate()
     })

@@ -1,3 +1,4 @@
+import { routeTables } from './route-tables'
 import { analogKeys } from './analog-design'
 import { deviceKeys } from './insert-design'
 import { maxMacroTargets } from './macros'
@@ -49,7 +50,7 @@ export function inheritStrips(settings: Saved, supplied: Saved) {
       if (!Object.hasOwn(supplied, to)) settings[to] = settings[from]
   }
 
-  for (const key of ['routes', 'routeAmounts', 'routeRanges', 'chainLanes', 'effectChains']) {
+  for (const key of [...routeTables, 'effectChains']) {
     const source = settings[key]
     if (!record(source)) continue
     const result = { ...source }

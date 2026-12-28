@@ -152,7 +152,7 @@ export class EffectRack {
     const path = device === 'Tape' || device === 'Reverb' || tells
     return guard([
       track, device, enabled, rate, paused, pins, folded, this.visit,
-      source.routes, source.routeAmounts, source.routeRanges, source.chainLanes,
+      source.routes, source.routeAmounts, source.routeRanges, source.chainLanes, source.chainFollowers,
       source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
       ...(device === 'EQ' ? linkDependencies(base, equalizerAddress('audio', track).members) : []),
       device === 'Glue' && s.senseFalls,

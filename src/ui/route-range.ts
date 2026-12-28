@@ -19,6 +19,7 @@ export class RouteRangeEditor extends LitElement {
     mic: { type: Boolean },
     level: { type: Number },
     source: {},
+    following: { type: Boolean },
     learning: { state: true },
   }
   static override styles = [focus, panel, display, styles]
@@ -28,6 +29,7 @@ export class RouteRangeEditor extends LitElement {
   declare mic: boolean
   declare level?: number
   declare source?: string
+  declare following: boolean
   declare private learning: { low: number; high: number } | undefined
 
   private get percent() {
@@ -37,7 +39,7 @@ export class RouteRangeEditor extends LitElement {
   protected override willUpdate(changes: PropertyValues<this>) {
     if (!this.learning) return
     const level = this.percent
-    if (level === undefined || changes.has('source') || changes.has('param') || changes.has('range')) {
+    if (level === undefined || changes.has('source') || changes.has('following') || changes.has('param') || changes.has('range')) {
       this.learning = undefined
       return
     }
@@ -81,7 +83,7 @@ export class RouteRangeEditor extends LitElement {
     // when a focused control disappears, which dismisses the SC popover.
     const waiting = level === undefined || !!seen && seen.low === seen.high
     return html`<div class="source-range">
-      <div class="bar"><b>Source range</b><span class="level">${level === undefined ? 'No signal' : Number(level.toFixed(6)) + '%'}</span></div>
+      <div class="bar"><b>${this.following ? 'Follower range' : 'Source range'}</b><span class="level">${level === undefined ? 'No signal' : Number(level.toFixed(6)) + '%'}</span></div>
       <fieldset class="source-fields" ?disabled=${!!seen}>
         ${numberField('Source low %', seen?.low ?? low, 0, seen ? 100 : high, tip, v => set(v, high), false,
           v => v < high ? '' : 'Low must be below high.')}

@@ -51,7 +51,11 @@ Press **Map Wind level** again and click **Mist density**. Give Spray and Mist d
 
 Each dial has room for one sidechain and four LFOs. If you map over another sidechain, **Replace** keeps the amount and range. **Cancel** leaves it alone.
 
-Open **Envelope** on a connection to change how fast the response rises and falls. For the full set of scene controls, expand **Level and trigger settings** below the matrix on Signals or Synesthesia. Scene and picture levels share attack and release. Their triggers share threshold, retrigger delay and decay. Input has its own timing. Patterns follow their sequencers. To change how much one dial moves, use the amount on its row.
+**Shape one slider.** Open its **SC** panel or expand its row in **Matrix**. Turn on **Follower**. The dashed line shows the source and the solid line shows what reaches the mapping. **Attack** slows a rise, **Hold** waits before a fall and **Release** eases the fall. Set them in milliseconds by dragging or typing. Turning the follower off keeps your times.
+
+Try a short release on Spray and a long one on Mist density. **Map range** sets the destination limits. With the follower on, **Learn range** watches the smoothed level. The live number includes the other mappings on that slider.
+
+Open **Envelope** to change the shared timing. For the full set of scene controls, expand **Level and trigger settings** below the matrix on Signals or Synesthesia. Scene and picture levels share attack and release. Their triggers share threshold, retrigger delay and decay. Input has its own timing. Patterns follow their sequencers. To change how much one dial moves, use the amount on its row.
 
 The small **A**, **B**, **C** and **D** buttons on an instrument assign its four oscillators. The pin saves a shortcut to the dial. You can leave those buttons alone when mapping a sensor.
 

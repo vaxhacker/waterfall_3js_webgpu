@@ -2,6 +2,7 @@
  * Shuffling: what belongs to which lock, what a shuffle may change, and the
  * recipes that new scenes are made from.
  */
+import { routeTables } from './route-tables'
 import { rackKeys, rackSwitches } from './video-rack'
 import { cycleKeys } from './forecast-cycle'
 import { altarDefaults, altarKeys } from './altar'
@@ -632,7 +633,7 @@ export const lockGroups = {
     'frequency',
     'pattern',
   ],
-  Modulation: [...lockedBy('Modulation'), 'octopus', ...lfo, ...macroKeys, 'macroMap', 'macroLibrary', 'timeScale', 'tempo', 'routes', 'routeAmounts', 'routeRanges', 'chainLanes', 'lfoClock', 'px24'],
+  Modulation: [...lockedBy('Modulation'), 'octopus', ...lfo, ...macroKeys, 'macroMap', 'macroLibrary', 'timeScale', 'tempo', ...routeTables, 'lfoClock', 'px24'],
   Tools: [
     ...lockedBy('Tools'),
     ...keys(pourDefaults),
@@ -1204,6 +1205,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
     // Never add a microphone feed or modulation to a protected destination.
     // Preserve an existing sidechain, including signed per-route depths.
     s.chainLanes = { ...current.chainLanes }
+    s.chainFollowers = { ...current.chainFollowers }
     const targets = new Set([
       ...keys(current.routes),
       ...keys(s.routes),

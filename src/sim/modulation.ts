@@ -1,6 +1,7 @@
 import { applyPattern, retimePattern } from './px24'
 import { playOctopus } from './octopus'
 import { modulationClocks as internal } from './setting-options'
+import { followerReading, followRoute, publishFollowers, retuneFollowers } from './route-followers'
 import { controlOwner } from './control-owner'
 export { sameControls, carryFeedback } from './control-owner'
 import { feedsBack, listensTo, routesFor, type MasterGroup, type RoutePlan } from './route-plan'
@@ -108,6 +109,7 @@ export function selectLane(current: Settings['chainLanes'], key: Parameter, lane
  * supply a different sample for each destination, including macro faders. */
 export interface ChainDetector {
   readonly value: number
+  readonly identity?: object | undefined
   lane?(id: ChainLane): number
   readTick?(surface?: Settings): number | undefined
   /** Recent straight beats with the audio clock frozen at this read. */
@@ -117,12 +119,21 @@ export interface ChainDetector {
 }
 export type ChainSignal = number | ChainDetector
 
+// A save can revisit oscillator feedback without access to the device.
+// Read the last envelope in that case. Saving must never look like unplugging.
+const checkpointInput: ChainDetector = { value: 0 }
+
 function signalFor(base: Settings, key: Parameter, input: ChainSignal, t: number, scene: Settings, tick?: number) {
-  const lane = base.chainLanes[key]
+  const lane = base.chainLanes[key] ?? 0
   const score = lane && scoreSource(lane)
-  if (score) return score.signal(scene, tick ?? (t * scene.audioTempo) / 15, score.id)
-  if (typeof input === 'number') return input
-  return lane && input.lane ? input.lane(lane) : input.value
+  const signal = score ? score.signal(scene, tick ?? (t * scene.audioTempo) / 15, score.id)
+    : typeof input === 'number' ? input : lane && input.lane ? input.lane(lane) : input.value
+  const response = base.chainFollowers?.[key]
+  if (!response?.enabled) return signal
+  const depth = depthFor(base, lane) / 100
+  if (input === checkpointInput) return (followerReading(base, key)?.level ?? 0) * depth
+  const identity = lane < firstSceneLane && typeof input !== 'number' ? input.identity : undefined
+  return followRoute(base, key, response, signal, depth, identity, t, 1 / samples)
 }
 
 /** The scale at which a source of this depth reaches both ends of a range. */
@@ -375,6 +386,7 @@ function sample(
     keepHeld()
   }
   if (slideHolds('lip', base)) out.lip = base.lip
+  publishFollowers(base, out)
   return out
 }
 
@@ -392,7 +404,7 @@ export function snapshotLfo(base: Settings, t: number) {
   // External input and time spent between A/B endpoints cannot be
   // reconstructed from a static scene, even during the first bar.
   if (!cache.has(controlOwner(base)) && t - base.lfoClock.time < checkpointSeconds) return base
-  sample(base, t, routesFor(base, keys), 0, draftFrame(base), running, true)
+  sample(base, t, routesFor(base, keys), checkpointInput, draftFrame(base), running, true)
   return { ...base, lfoClock: cache.get(controlOwner(base))! }
 }
 // Anchor phase at the edit so changing speed never multiplies the new rate by
@@ -416,6 +428,7 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
   next.macroMap = routedMacros(next)
   retimePattern(base, next, t)
   next.lfoClock = { ...clock, triggers }
+  retuneFollowers(base, next)
   // In a mix the sound of the scene is in another phase, and stays in it.
   const { sound, ahead } = runs.get(controlOwner(base)) ?? {}
   if (sound) runs.set(next, { frame: next, clock: next.lfoClock, time: t, speeds: channels.map((id) => frequency(next, id)), ahead: [0, 0, 0, 0],

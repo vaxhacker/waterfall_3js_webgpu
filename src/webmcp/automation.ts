@@ -48,6 +48,7 @@ export function automationOf(settings: Settings, key: string, input?: string) {
       ...(id ? { source: id, shape: settings[`shape${id}`], seconds: short(1 / frequency(settings, id)) } : waterInput ? { source: pickup[lane]! } : laneSource(lane)),
       // The detector can be set to hear only a part of it, such as the bass.
       ...(!id && !lane && !waterInput ? { hears: `${settings.chainLow} to ${settings.chainHigh} Hz` } : {}),
+      ...(!id && settings.chainFollowers[target]?.enabled ? { follower: settings.chainFollowers[target] } : {}),
       ...(range ? { low: range.min, high: range.max } : {}),
       ...(range && Math.abs(amount) === 1 ? {} : { amount: `${short(amount * 100)}%` }),
       ...(range && down ? { reversed: true } : {}),
