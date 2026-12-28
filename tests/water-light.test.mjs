@@ -136,6 +136,43 @@ test('refracting surface hints compile once and a late hint cannot replace a liv
   assert.equal(device.log.live, 0)
 })
 
+test('an interrupted sunlight allocation releases the ray field and can retry', () => {
+  const { renderer, device, output, rig, sim, maps, s } = setup({ rayFocus: 1 })
+  const buffer = device.createBuffer
+  const texture = device.createTexture
+  let field
+  device.createBuffer = descriptor => {
+    const result = buffer(descriptor)
+    if (descriptor.label === 'Refracting surface') field = result
+    return result
+  }
+  device.createTexture = descriptor => {
+    if (descriptor.label === 'Refracted sunlight') throw Error('sunlight allocation failed')
+    return texture(descriptor)
+  }
+  try {
+    const draw = () => renderer.render(output, rig, sim, s, 0)
+    assert.throws(draw, /sunlight allocation failed/)
+    assert.ok(field.disposed)
+    assert.equal(renderer.sunMap, undefined)
+    device.createTexture = texture
+    draw()
+    assert.equal(renderer.sunMap.width, renderer.grid.n * 2)
+    assert.ok(!field.disposed)
+    const map = renderer.sunMap
+    renderer.releaseTargets()
+    assert.ok(map.disposed && field.disposed)
+    assert.equal(renderer.sunMap, undefined)
+    draw()
+    assert.ok(renderer.sunMap && renderer.sunMap !== map)
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
 test('solar focusing casts three refracted grids, one for achromatic or Low, none when off', () => {
   const { device, output, rig, renderer, sim, maps, s } = setup()
   try {
@@ -146,16 +183,16 @@ test('solar focusing casts three refracted grids, one for achromatic or Low, non
       ['Ultra', 2, 2, 3],
       ['High', 2, 0, 0],
     ]) {
-      const previous = renderer.rayField
+      const previous = renderer.caustics?.field
       device.log.dispatches.length = device.log.draws.length = device.log.uniforms.length = 0
       renderer.render(output, rig, sim, { ...s, quality, rayPrism, rayFocus }, 0)
       const n = renderer.grid.n
       const corners = (n + 1) ** 2
       const prepared = device.log.dispatches.filter(([name]) => name === 'prepareRays')
       assert.deepEqual(prepared, count ? [['prepareRays', Math.ceil(corners / 64)]] : [])
-      assert.equal(renderer.rayField?.size, count ? corners * 16 : undefined)
+      assert.equal(renderer.caustics?.field?.size, count ? corners * 16 : undefined)
       if (previous) {
-        if (count && previous.size === corners * 16) assert.equal(renderer.rayField, previous)
+        if (count && previous.size === corners * 16) assert.equal(renderer.caustics?.field, previous)
         else assert.ok(previous.disposed)
       }
       const beams = device.log.draws.filter(([name]) => name === 'rayVS')

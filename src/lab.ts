@@ -77,7 +77,8 @@ import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
-import { copySettings, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
+import { copySettings, draftFrame, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Parameter, type Settings, type Tool } from './sim/settings'
+import { stillTime } from './sim/still-time'
 
 const log = logger('Sound')
 const pictures = logger('Graphics')
@@ -651,23 +652,36 @@ export class Lab {
   prepareFlood() {
     if (this.ready && !this.disposed) void this.renderer?.prepareFlood(this.budget.render(this.live))
   }
+  private get canPrepareEdit() {
+    return this.ready && !this.disposed && !this.photoOpen && !this.capture && !this.recordSize
+  }
   prepareZones(key: string) {
-    if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
+    if (!this.canPrepareEdit) return
     this.renderer?.prepareZones(this.budget.render(this.live), key)
     // The other deck of a mix takes the zones too, on stone of its own.
     const { arriving, arrivingSettings } = this.stage
     if (arrivingSettings) arriving?.renderer?.prepareZones(this.budget.render(arrivingSettings), key)
   }
   prepareRocks() {
-    if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
+    if (!this.canPrepareEdit) return
     this.renderer?.prepareRocks(this.budget.render(this.live))
   }
+  /** The first sphere can add a reflection probe. Compile its passes while the
+   * controls open, without placing a sphere or allocating the probe. */
+  prepareSpheres() {
+    if (!this.canPrepareEdit) return
+    const live = this.glance
+    if (live.orbCount >= 0.5) return
+    const preview = draftFrame(live)
+    preview.orbCount = 1
+    void this.renderer?.compileScene(this.budget.render(preview))
+  }
   prepareSurges(patch: Partial<Settings>) {
-    if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
+    if (!this.canPrepareEdit) return
     this.renderer?.prepareSurges(this.budget.render(this.live), patch)
   }
   prepareFire() {
-    if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
+    if (!this.canPrepareEdit) return
     void this.renderer?.prepareFire(this.budget.render(this.live))
   }
   readonly readColorScope: ScopeReader = async (picture = false) => {
@@ -930,7 +944,7 @@ export class Lab {
     stage.camera.frame(base)
     stage.camera.reducedMotion = this.camera.reducedMotion
     stage.camera.arrival = 6
-    stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : presets[index]?.name === 'Scarlet in Profile' ? 0.05 : 3.17
+    stage.sim.time = stage.sim.signalTime = stillTime(base, publicOpening ? presets[index]?.previewAt : undefined)
     const thumbnail = canvas.hasAttribute('data-tile')
     // The library holds the main picture still during a live preview. Use
     // that time to prepare the full-size passes that a Low preview skips.
@@ -1216,6 +1230,9 @@ export class Lab {
       asked = true
       return !!waiting?.()
     }
+  }
+  finishDrag(key: Parameter) {
+    this.rock.release(this.settings, key)
   }
   /** After an edit, show each new landscape as soon as the worker has built
    * it. Until then the frame keeps the last settings that have one, so the

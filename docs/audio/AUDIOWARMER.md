@@ -25,7 +25,7 @@ Open the selector above **Low**, **High** and **Speed**. Each strip remembers it
 | Line Iron | A transformer core saturates low notes earlier than high ones | A bass line |
 | Germanium | An opposed diode pair with a firm knee and rounded highs | A parallel drum return |
 
-The dashed trace is a 240 Hz test tone. The solid trace shows the color stage at the current Heat setting. The display normalizes both peaks so the shape is easy to compare. It runs silently and uses no audio input.
+The dashed trace is a 240 Hz test tone. The solid trace shows the color stage at the current Heat setting, including any Studio 15 stock. It isolates that stage from the band settings and optional input valve. The display normalizes both peaks so the shape is easy to compare. It runs silently and uses no audio input.
 
 ## Controls
 
@@ -36,9 +36,23 @@ The dashed trace is a 240 Hz test tone. The solid trace shows the color stage at
 - On **Master** the volume of the whole scene comes first. Turning it down makes the sound quieter and keeps it as warm.
 - **Mix** blends in the original. A preset leaves the model, Mix and power as they are.
 
+## Three-band mastering
+
+Start with **Steady current** on a field recording or the Falls strip. Use Mix around 70%. Listen for the splash to stay clear over a deep surge. Switch to **Basin fog** at 37% on a slow drone. For percussion, select **Studio 15**, then **Ember press** to hear the Ferric recording path.
+
+- **Knee** changes the transition to a 3:1 slope. At zero it starts abruptly at −14 dB. At the original 24 dB it starts near −26 dB. **Release** scales both the short and sustained recovery times. Increasing Speed still makes recovery faster.
+- In **Three bands**, set **Low split** just above the rumble, then set **High split** just below the spray. The two crossovers follow the dry path as well. The high split stops at 44% of the sample rate on low-rate devices.
+- Each **Limit** offsets the threshold in dB. Try −3 dB in the highs, with **High release** at 0.65× and **Low release** at 1.6×. Each band links the two ears. The graph shows the steady gain law and the bars show measured reduction. **Warmth** bends only that band after gain reduction. Zero skips this bend.
+- Choose the independent **12AX7** or **12AU7** circuit to drive the selected color model. Its display shows the idle plate voltage and current. The original **Triode** color remains a separate option. Selecting both places the two stages in series.
+- **Studio 15** accepts the same Ferric or High output coating as Tape. Bias adjusts how readily magnetization follows the field. Saturation sets the field strength. Original stock or zero Saturation restores the old Studio 15 response. Other models leave the stock settings parked.
+
+Changes to the valve, coating and band controls are saved per strip. Applying a preset recalls these controls while leaving the color model, power and Mix in place. Each earlier preset starts with clean band controls, the extra valve off and Original stock.
+
+The two crossover frequencies default to 170 Hz and 2.8 kHz. Band saturation adds the nonlinear difference at 4× below 80 kHz and 2× at higher rates. The shared [valve and magnetic models](VALVES.md) and the sample ceiling run at that same internal rate. The ceiling bounds output samples. Reconstructed peaks can still be higher. Budget extra CPU for valves, coating and active band warmth.
+
 ## Next to Glue and Tape
 
-**Glue** holds a mix together and adds no color of its own. **Tape** adds the color and the wobble of a machine, and has no compressor. AUDIOWARMER presses and colors at once from one dial, without wobble, and keeps the loudness level.
+[Glue](GLUE.md) can keep a mix transparent with Clean or add harmonics with its six vintage circuits. **Tape** adds the color and the wobble of a machine, and has no compressor. AUDIOWARMER presses and colors at once from one dial, without wobble, and keeps the loudness level.
 
 ## Engineering notes
 

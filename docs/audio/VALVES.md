@@ -2,7 +2,7 @@
 
 Try **Tape → Valve reel** on a steady Falls strip. Turn Tube post to zero, then move Tube pre from 4 to 18 dB. Listen for the first edge of each drop and for the softer sounds that follow. Then swap the two valve types and match Trim by ear. The 12AU7 has more room before the grid starts to draw appreciable current. **Headroom** is a gentler starting point for a full mix.
 
-Each socket reads the idle plate voltage and current. These values come from the same DC solve that starts the audio processor. They describe the operating point with no input, even during playback. The VU meters show the actual audio level. Cathode scales the cathode resistor. Sag scales the feed resistance between the 275 V supply and its reservoir. Both change the idle reading. On Tape the two sockets share these control settings. Their capacitor histories remain independent.
+Each socket shows idle plate voltage and current until it has a live reading of supply voltage and grid current. Idle values come from the same DC solve that starts the audio processor. The VU meters show the actual audio level. Cathode scales the cathode resistor. Sag scales the feed resistance between the 275 V supply and its reservoir. Both change the idle reading. On Tape the two sockets share these control settings. Their capacitor histories remain independent.
 
 ## Model and calibration
 
@@ -34,6 +34,16 @@ At 96 kHz internally the 12AX7 stage now comes within 0.06 dB of the small-signa
 Try a short hot note over a quiet held tone. In the reference a 1 kHz pilot at 75 mV peak jumps to 7.5 V from 5 to 40 ms and returns to 75 mV. The 12AX7 plate's 1 kHz component drops from 4.18 V to 0.34 V in the first 20 ms after the burst. The 12AU7 goes from 0.91 V to 0.71 V. This difference comes from capacitor charge and grid conduction. The amount of recovery on a musical source depends on its amplitude and frequency.
 
 The automated checks in `tests/tape.test.mjs` use reference values from ngspice 42 and run without a SPICE installation. To reproduce them, run `ngspice -n -b /path/to/tests/fixtures/valves.cir` in an empty scratch directory. Files ending in 0 measure 12AX7 and those ending in 1 measure 12AU7. Subtract the 1 kHz reading from the other `response-` values. In the `recovery-` data take the mean and twice the magnitude of the mean complex 1 kHz Fourier coefficient of the plate voltage in each test window. Include the first sample and exclude the endpoint.
+
+## Reading a valve
+
+Stopped audio shows **Idle**, the calculated plate voltage and current. A live socket shows **B+**, the mean supply voltage of its left and right stages, and **Grid**, the higher of the two grid current peaks in milliamps with a 120 ms exponential release. Point at the socket to check the supply change relative to its DC level. Plate and supply are different voltages.
+
+Start with a 12AX7. Play a few separated hits, increase Grid until the current pulses, then increase Sag and listen to the recovery after a hit. Compare against a 12AU7 at the same output level. On Tape and SPACEDUB, bring the corresponding record or playback drive above zero to engage its socket. On Bitcrusher set the socket position to Both to see the signals entering and leaving the converter.
+
+Each meter observes the selected circuit and discards unavailable, invalid or mismatched readings. The display returns to Idle on bypass or stop. The original path has no valve. A hidden strip stops asking for readings. Tape and Bitcrusher stop live reports within 400 ms of their last request. Offline measurement keeps its continuous reports.
+
+Run `node --test tests/valve-meters.test.mjs` to compare identical input with and without readers on all eight processors, including [RIPTIDE and MISTBANK](RIPTIDE-MISTBANK.md).
 
 ## Magnetic recording
 

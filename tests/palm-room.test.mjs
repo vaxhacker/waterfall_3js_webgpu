@@ -87,7 +87,7 @@ test('no palm of a scene grows into a column or a step', () => {
   for (const { name, s, faces } of scenes) if (s.region !== 'Sea arch') {
     const renderer = drawn(s)
     for (let i = 0; i < Math.floor(s.palms); i++) {
-      const root = renderer.roots.subarray(4 * i, 4 * i + 4)
+      const root = renderer.objects.roots.subarray(4 * i, 4 * i + 4)
       assert.ok(root[1] > -50, `${name}: palm ${i + 1} has a place`)
       assert.ok(!plainPalm(s, root, i).some((line) => strikes(line, faces)), `${name}: palm ${i + 1} is clear of what is built`)
     }
@@ -101,7 +101,7 @@ test('under a sea arch no trunk grows into the rock, no more fronds do than befo
     const renderer = drawn(s), fronds = [0, 0]
     rootedPatches(s, renderer.terrain, rooted)
     for (let i = 0; i < Math.floor(s.palms); i++) {
-      const [old, own] = [rooted, renderer.roots].map((all) => all.subarray(4 * i, 4 * i + 4)), moved = Math.hypot(own[0] - old[0], own[2] - old[2])
+      const [old, own] = [rooted, renderer.objects.roots].map((all) => all.subarray(4 * i, 4 * i + 4)), moved = Math.hypot(own[0] - old[0], own[2] - old[2])
       // A palm may grow at the foot of the rock, so a trunk counts from half a meter up.
       const [before, now] = [old, own].map((root) => plainPalm(s, root, i).map((line, k) => strikes(k < 4 ? line.slice(1) : line, faces)))
       assert.ok(own[1] > -50 && !now.slice(0, 4).includes(true), `${name}: palm ${i + 1} has a place with its trunk clear of the rock`)
@@ -121,7 +121,7 @@ test('an upright picture of the ruins has a palm in it', () => {
     rig.frame(s)
     rig.update(390 / 844, s.fov, 0, s)
     rig.camera.updateMatrixWorld()
-    const crowns = [0, 1, 2, 3].map((i) => new Vector3(...plainPalm(s, renderer.roots.subarray(4 * i, 4 * i + 4), i)[0].at(-1)).project(rig.camera))
+    const crowns = [0, 1, 2, 3].map((i) => new Vector3(...plainPalm(s, renderer.objects.roots.subarray(4 * i, 4 * i + 4), i)[0].at(-1)).project(rig.camera))
     assert.ok(crowns.some(({ x, y, z }) => Math.abs(x) < .8 && Math.abs(y) < .9 && z < 1), name)
     renderer.destroy()
   }
@@ -211,7 +211,7 @@ test('a palm that was clear already keeps its place', () => {
   for (const { name, s } of scenes) if (!['Ancient ruins', 'Sea arch'].includes(s.region) && !/Ibis|Mark/.test(name)) {
     const renderer = drawn(s)
     rootedPatches(s, renderer.terrain, rooted)
-    assert.deepEqual(places(renderer.roots, s), places(rooted, s), name)
+    assert.deepEqual(places(renderer.objects.roots, s), places(rooted, s), name)
     renderer.destroy()
   }
 })

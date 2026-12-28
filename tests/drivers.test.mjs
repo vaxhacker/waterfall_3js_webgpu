@@ -105,6 +105,30 @@ class CustomEvent extends Event {
   constructor(name, { detail }) { super(name); this.detail = detail }
 }
 
+test('releasing the rock slider shows the final shape on the next draw', () => {
+  const app = start(), { rock } = app.lab
+  app.tune({ slideRun: 3 })
+  rock.next(app.base, 1)
+  const hand = app.grab('slideRun')
+  hand.move(4)
+  assert.equal(rock.next(app.base, 1.01).slideRun, 3, 'pace edits while dragging')
+  const other = app.grab('mist')
+  other.move(44)
+  other.release()
+  assert.equal(rock.next(app.base, 1.02).slideRun, 3, 'a different control cannot flush the drag')
+  hand.move(5)
+  hand.release()
+  assert.equal(rock.view(app.base).slideRun, 3, 'readers wait for the camera')
+  assert.equal(rock.next(app.base, 1.03).slideRun, 5)
+  assert.equal(rock.view(app.base).slideRun, 5)
+  assert.equal(rock.view(app.base).mist, 44)
+  const next = app.grab('slideRun')
+  next.move(6)
+  assert.equal(rock.next(app.base, 1.04).slideRun, 5, 'the next drag is still paced')
+  next.release()
+  assert.equal(rock.next(app.base, 1.05).slideRun, 6)
+})
+
 test('the strongest driver wins, and a hold ends with its value', () => {
   const drivers = new m.Drivers()
   const hand = { value: 30, moved: false }, glide = { value: 5, moved: true }

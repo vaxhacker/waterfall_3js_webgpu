@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkSidechain } from './sidechain-controls.mjs'
 
 // Real controls from the Drone strip and the independent Brïn Éo strip. Never open an
 // AudioContext here. All navigation and model previews must be silent.
@@ -49,6 +50,29 @@ export async function checkAnalogUI(page) {
     assert.equal(await horizontal.locator('stereo-meter').count(),1)
     assert.equal(await horizontal.getByRole('meter').first().getAttribute('aria-valuenow'),'-60.0')
     assert.equal(await horizontal.locator('audio-fader').count(),4)
+    // The console has one header. Standalone channels have their own row
+    // and following focus must never change the sound or the other app.
+    assert.equal(await strip.locator('.strip-routing').count(),0)
+    const routes = horizontal.locator('.strip-routing parameter-routes')
+    const selected = row => row.evaluate(el => el.param)
+    assert.equal(await selected(routes),'audioMixDroneDry')
+    for (const key of ['Model','Bypass','Low','Mid','Hz','High','Pan','TapeA','TapeB','Dry','Mute','Solo']) {
+      const tone = ['Model','Bypass','Low','Mid','Hz','High'].includes(key)
+      await (tone ? dial : mix)(horizontal,key).focus()
+      assert.equal(await selected(routes), `audio${tone ? 'Tone' : 'Mix'}Drone${key}`)
+      assert.deepEqual(await routes.locator('button[data-bit]:visible').evaluateAll(nodes => nodes.map(b => +b.dataset.bit)), [1,2,4,8,16])
+    }
+    assert.equal(await selected(brin.locator('.strip-routing parameter-routes')),'audioMixBrinDry')
+    await mix(horizontal,'Pan').focus()
+    await horizontal.evaluate(el => el.addEventListener('map-lfo', e => { el.mappingEvent = e.detail }, {once:true}))
+    await routes.locator('[data-bit="2"]').click()
+    assert.deepEqual(await horizontal.evaluate(el => el.mappingEvent), {key:'audioMixDronePan',bit:2})
+    await checkSidechain(routes.locator('[data-bit="16"]'),'audioMixDronePan')
+    await bench.evaluate(el => el.apply({ routes: { audioMixDronePan: 2 } }))
+    assert.equal(await routes.locator('[data-bit="2"]').getAttribute('aria-pressed'),'true')
+    await bench.evaluate(el => el.apply({ routes: {} }))
+    assert.equal(await routes.locator('[data-bit="2"]').getAttribute('aria-pressed'),'false')
+    assert.equal(await writes(),0)
     const interrupted = await horizontal.evaluate(async strip => {
       const range = mode => strip.shadowRoot.querySelector('audio-fader[mode="' + mode + '"]').shadowRoot.querySelector('input[type=range]')
       const dry = range('Dry'), live = () => dry.hasAttribute('data-manual-hold')

@@ -190,7 +190,7 @@ export class LayerClocks {
     return { shifts, places: [...places, clumps, (come.whirl ?? 0) % (2 * Math.PI)], pool: [...pool, .5 * come.pool! % 1, come.plunge! % (2 * Math.PI)],
       submerged: [withoutRounds(.33 * come.grainAcross!) / 8, (-.028 * come.grainFall!) % 64,
         withoutRounds(-come.grainAlong!) / 8, come.caustic!],
-      weight: [weight.scene, fallen, ...inBlocks(fallen)] }
+      weight: [weight.scene, fallen, ...inBlocks(fallen)] as const }
   }
   fork() {
     return Object.assign(new LayerClocks(), this)

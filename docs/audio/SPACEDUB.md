@@ -49,7 +49,17 @@ Head clock sets the first tap in milliseconds or a division of scene tempo. The 
 
 The **Playback heads** menu compares the twelve routings at 50% feedback. The pad follows the current Feedback and Spring settings. H1 to H3 mark the three head positions. Amber bars include a direct tap. Green bars show later feedback. Each column is one clock interval. The blue trace represents the spring. This timing diagram leaves out saturation, tape motion and filtering.
 
-The settings follow the [Roland mode table and head spacing](https://cdn.roland.com/assets/media/pdf/RE-20_OM.pdf#page=18). In Spring only the vertical pad axis controls Spring. The Space Echo deck rolls off the top, Dub desk leaves more treble and Worn tape sums the tape input to mono, with stronger wow and saturation. Crossfeed only recirculates the tape. The parallel spring has its own decay and stereo path.
+The settings follow the [Roland mode table and head spacing](https://cdn.roland.com/assets/media/pdf/RE-20_OM.pdf#page=18). In **Spring only**, drag right to increase **Duck** and up to raise **Spring**. Try a few short drum hits. More Duck clears room for each attack and lets the tank rise between hits. The tank takes its signal before the record amplifier, so Drive waits for a tape head. The Space Echo deck rolls off the top, Dub desk leaves more treble and Worn tape sums the tape input to mono, with stronger wow and saturation. Crossfeed only recirculates the tape. The parallel spring has its own decay and stereo path.
+
+## Recording the feedback through Tape
+
+Choose **Reel · Crossing** for stereo triplet repeats. The two lit sockets show the calculated idle voltage and current. Leave one note hanging and close the input. Raise Tube pre for a harder first edge, then compare Ferric and High output at the same Saturation. Open the input again to hear how the next note lands. For softer, slower returns try **Reel · Distant bank**. **Reel · Amber slap** folds the input to mono before the first head.
+
+Selecting a stock or either valve inserts the [Tape machine](VALVES.md) in the record loop. Reset all three selectors to Original to restore the old record curve. Grid drive follows Tube pre and Tube post. Zero bypasses the corresponding valve. Saturation, speed, head bump and bias affect the tape, including its recording and playback filters. Drive still pushes the input and each returning echo. Changes to the recording circuit affect the next write. Material already recorded keeps the sound it had when written.
+
+SPACEDUB owns the head times and the modulation of those times. Speed in IPS changes head response. Age sets wow, flutter and high-frequency loss. Tape’s separate motor modulation, dropouts and hiss are off inside this loop. The record/playback pass runs at twice the sample rate. It places each result eight frames back in the ring to compensate for the filters and head delay. Even the earliest head at 8 kHz has enough distance for a full 128-frame worklet block and this alignment.
+
+Select **Three springs** in modes 5 through 12 to use the [same dispersive paths as Reverb](VINTAGE-ROOMS.md). Spring controls the return level, Spring decay controls the feedback losses and Age increases the damping and motion. The spring receives the gated input in parallel. It stays out of the tape feedback. In mode 12 only the spring is heard.
 
 ## Comb filter
 

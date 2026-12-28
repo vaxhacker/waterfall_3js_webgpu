@@ -45,21 +45,20 @@ export async function checkTensionScene(browser) {
     await other.waitFor()
     const fromMixer = await other.locator('flow-slider').evaluateAll(dials => dials.find(dial => dial.param === 'tension')?.value)
     assert.equal(fromMixer, 200)
-    // A modulation tick changes only the live frame. Both mixer previews
-    // must resample the blend even though Explorer opens this dial in TENSION.
+    // A modulation tick changes only the live frame. The beaker must
+    // resample the blend even though Explorer opens this dial in TENSION.
     const blend = await other.evaluate(async mixer => {
       const current = mixer.live
       const scope = mixer.shadowRoot.querySelector('pour-scope')
-      const response = mixer.shadowRoot.querySelector('pour-response')
       const read = async live => {
         mixer.live = live
         await mixer.updateComplete
-        await Promise.all([scope.updateComplete, response.updateComplete])
-        return [scope.model.s.tension, response.sample.s.tension]
+        await scope.updateComplete
+        return scope.model.s.tension
       }
       return [await read({ ...current, tension: 72 }), await read(current)]
     })
-    assert.deepEqual(blend, [[52, 52], [116, 116]])
+    assert.deepEqual(blend, [52, 116])
     assert.deepEqual(errors, [])
   } finally {
     await page.close()

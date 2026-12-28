@@ -32,12 +32,11 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
   const pending = new AbortController()
   let response: Promise<void> | undefined
   const taps = kind === 'multitap' ? createMultitap(gate, level, s) : undefined
-  const effect = taps?.update ?? (kind === 'reverb'
-    ? roomProcessor(nodes, gate, level, pending.signal, library)
-    : createReturnEcho(nodes, gate, level, s))
+  const room = kind === 'reverb' ? roomProcessor(nodes, gate, level, pending.signal, library) : undefined
+  const effect = taps?.update ?? room ?? createReturnEcho(nodes, gate, level, s)
   let retire: number | undefined
   return {
-    kind, taps,
+    kind, taps, room,
     get ready() { return taps?.ready ?? response },
     play(settings: Frame, area?: AreaResponse) {
       retire = undefined
@@ -78,6 +77,7 @@ export function returnStage(id: TapeReturn, input: AudioNode, target: AudioNode,
     get ready() { return wet?.ready },
     get ping() { return wet?.taps?.ping },
     readTaps: () => wet?.taps?.read(),
+    readValves: () => wet?.room?.readValves(),
     update(s: ReturnFrame, open: boolean, area?: AreaResponse) {
       if (fading?.fade()) {
         fading.close()

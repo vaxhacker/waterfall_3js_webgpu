@@ -147,6 +147,79 @@ for (const [name, go] of Object.entries(ways)) test(`${name} compiles nothing in
   }
 })
 
+test('picking a scene with skipping stones prepares the first throw and splash before drawing', async () => {
+  const app = await started()
+  const { shell, lab, ahead, late } = app
+  const to = scene('The Ferryman’s Toll')
+  try {
+    ahead.length = 0
+    shell.load(to)
+    await app.until(() => lab.index === to && !lab.switching, 'the cut to automatic skips')
+    // The opening can be empty. Keep drawing through the first landing.
+    let moving = false
+    for (let i = 0; i < 46; i++) {
+      await app.frame()
+      moving ||= lab.sim.bodies.length > 0
+    }
+    assert.ok(moving, 'the scene never threw a stone')
+    assert.deepEqual(late, [])
+    for (const name of ['solidFS', 'crownFS', 'lensFS']) assert.ok(ahead.includes(name), name)
+  } finally {
+    app.end()
+  }
+})
+
+test('preparing the first sphere shares its passes and leaves the live picture alone', async () => {
+  const app = await started(0)
+  const { lab, ahead, late } = app
+  try {
+    const before = lab.settings
+    assert.equal(before.orbCount, 0)
+    ahead.length = 0
+    lab.prepareSpheres()
+    const requested = [...ahead]
+    for (const key of ['sphereFS', 'dripFS', 'probePoolFS', 'recordFace', 'filterFace'])
+      assert.ok(requested.includes(key), key)
+    lab.prepareSpheres()
+    assert.deepEqual(ahead, requested)
+    await app.frame()
+    assert.equal(lab.settings, before)
+    assert.equal(lab.live.orbCount, 0)
+
+    lab.settings = { ...before, orbCount: 3 }
+    lab.follow(before)
+    await app.frame()
+    assert.equal(lab.live.orbCount, 3)
+    assert.deepEqual(late, [])
+  } finally {
+    app.end()
+  }
+})
+
+test('sphere hints skip captures and leave unused reflection passes cold', async () => {
+  const app = await started(0)
+  const { lab, ahead } = app
+  try {
+    lab.settings = { ...lab.settings, orbLocal: 0 }
+    await app.frame()
+    ahead.length = 0
+    const blocked = { ready: false, disposed: true, photoOpen: true, capture: {}, recordSize: { width: 640, height: 360 } }
+    for (const [key, value] of Object.entries(blocked)) {
+      const saved = lab[key]
+      lab[key] = value
+      lab.prepareSpheres()
+      lab[key] = saved
+      assert.deepEqual(ahead, [], key)
+    }
+    lab.prepareSpheres()
+    assert.ok(ahead.includes('sphereFS'))
+    for (const name of ['probePoolFS', 'recordFace', 'filterFace']) assert.ok(!ahead.includes(name), name)
+    await app.frame()
+  } finally {
+    app.end()
+  }
+})
+
 test('the patterns that water leaves on stone, and stones that skip by themselves, are compiled beside the pictures too', async () => {
   const app = await started(), { shell, lab } = app
   const settings = { ...preset(plain), patternMix: 80, wetness: 1, patternStone: 100, dyeEnabled: true, riverEnabled: true, dyeOpacity: 1, dyeMask: true, autoSkip: true }
@@ -346,6 +419,35 @@ test('until a pick has its scene, the hand and the patterns belong to the one on
   assert.equal(lab.sim.impacts.length, 0, 'no splash waits in the scene that comes')
   assert.deepEqual(place(camera), next)
   app.end()
+})
+
+test('preview framing follows the card data through a rename and never leaks into an edited scene', async t => {
+  const app = await started()
+  const { lab } = app
+  const canvas = { hasAttribute: () => true, getContext: () => ({ configure() {}, unconfigure() {} }) }
+  // Inspect the actual preview clock before the first asynchronous mesh arrives.
+  t.mock.method(lab.previewPacer, 'open', () => {})
+  const start = (index, opening) => {
+    const stop = lab.preview(canvas, index, undefined, undefined, opening)
+    try { return lab.previewStage.sim.time } finally { stop() }
+  }
+  const index = scene('Scarlet in Profile')
+  const card = presets[index]
+  const copy = presets.length
+  presets.push({ ...card, name:'Renamed portrait' })
+  try {
+    assert.equal(start(index), .05)
+    assert.equal(start(copy), .05)
+    presets[index] = { ...presets[plain], name:card.name }
+    assert.equal(start(index), start(plain))
+    assert.equal(start(copy, { ...preset(plain), lightning:0 }), 3.17)
+    assert.equal(start(copy, { ...preset(plain), lightning:1 }), .032)
+  } finally {
+    presets[index] = card
+    presets.pop()
+    lab.previewStage?.destroy()
+    app.end()
+  }
 })
 
 test('an effect that fails twice leaves the scene and the graphics alone', async () => {

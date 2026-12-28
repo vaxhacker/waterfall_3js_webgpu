@@ -7,8 +7,14 @@ import { converterKeys } from '../sim/converter-design'
 import { holeFields } from '../sim/blkhole-design'
 import { isSpace, spaceFields } from '../sim/space-design'
 import { ventFields } from '../sim/fumarole-design'
-import { warmFields } from '../sim/audiowarmer-design'
+import { warmFields } from '../sim/audiowarmer-catalog'
 import { colorFields } from '../sim/color-catalog'
+import { riptideFields } from '../sim/riptide-design'
+import { mistbankFields } from '../sim/mistbank-design'
+import './riptide-device'
+import './mistbank-device'
+import { undertowFields } from '../sim/undertow-design'
+import './undertow-device'
 import './color-device'
 import { gateFields } from '../sim/gate-design'
 import type { MeterReader } from '../sim/mixer'
@@ -37,7 +43,7 @@ import './audiowarmer-device'
 import './gate-device'
 
 const fields = {
-  ...colorFields, ...spaceFields,
+  ...colorFields, ...spaceFields, RIPTIDE: riptideFields, MISTBANK: mistbankFields, UNDERTOW: undertowFields,
   EQ: eqFields, Tape: deckFields, Glue: glueFields, Reverb: reverbFields, BLKH0LE: holeFields, FUMAR0LE: ventFields, AUDIOWARMER: warmFields, Gate: gateFields,
 }
 
@@ -53,6 +59,7 @@ export class EffectRack {
   private readonly folded = new Set<string>()
   private pending: RackEffect | undefined
   private readonly collapsedStrips = new Set<TrackId>()
+  private readonly usedOnly = new Set<TrackId>()
   constructor(private readonly host: RackHost) {}
 
   // Other editors can retune a child or pivot without moving a single
@@ -94,6 +101,7 @@ export class EffectRack {
   /** Both hosts render this same strip between their instrument and inserts.
    * Local folding state never changes the audio graph or another view. */
   channel(track: TrackId, options: {
+    localRoutes?: boolean
     scene?: unknown
     enabled: boolean
     paused: boolean
@@ -102,16 +110,31 @@ export class EffectRack {
   }) {
     const expanded = !this.collapsedStrips.has(track)
     const name = trackName(track)
+    const used = this.usedOnly.has(track)
+    const help = used
+      ? 'Show the A–D and sidechain buttons on every assignable control in this channel.'
+      : 'Hide unused A–D and sidechain rows in this channel. Keep controls with connections visible.'
     const toggle = () => {
       if (expanded) this.collapsedStrips.add(track)
       else this.collapsedStrips.delete(track)
       this.host.requestUpdate()
     }
-    return html`<div class="channel-heading" title="Fixed channel strip and Tone. Add effects below in playback order.">
+    return html`<div class="channel-heading" ?data-used-only=${used} title="Fixed channel strip and Tone. Add effects below in playback order.">
       <div class="channel-name">
         <button type="button" aria-controls="strip" aria-expanded=${expanded} @click=${toggle}>
           <span aria-hidden="true">${expanded ? '▾' : '▸'}</span>
           ${sourceIcon(track, 16)}${name} · Channel
+        </button>
+        <button class="used-routes" type="button" aria-pressed=${used} aria-label=${`Used routes only · ${name}`}
+          title=${help} aria-description=${help} @click=${() => {
+            if (used) this.usedOnly.delete(track)
+            else this.usedOnly.add(track)
+            this.host.requestUpdate()
+          }}>
+          <svg aria-hidden="true" width="17" height="16" viewBox="0 0 17 16" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M4 4H7C11 4 6 12 11 12H13"/><circle cx="2.5" cy="4" r="1.7"/><circle cx="14.5" cy="12" r="1.7"/>
+            <path d="M1 12H5M12 4H16" opacity=".55"/>
+          </svg>Used routes
         </button>
         <stereo-meter compact .bus=${track} stage="Channel" .label=${`${name} after tone`}
           title="After tone, before inserts · L/R peak in dBFS"
@@ -120,6 +143,7 @@ export class EffectRack {
       ${this.add(track)}
     </div>
     <mix-strip horizontal id="strip" role="group" aria-label=${name + ' channel controls'}
+      .localRoutes=${options.localRoutes} .pins=${options.localRoutes ? this.host.pins : undefined}
       .scene=${options.scene} .sampleRate=${options.sampleRate}
       ?hidden=${!expanded} .settings=${this.host.settings} .base=${this.host.base}
       .track=${track} .reader=${expanded && options.enabled ? options.reader : undefined}
@@ -149,7 +173,7 @@ export class EffectRack {
     // separate live readouts. Other effects bind their controls directly.
     const source = device === 'Converter' ? base : s
     // These say on their face why nothing comes through.
-    const tells = isSpace(device) || device === 'BLKH0LE' || device === 'FUMAR0LE' || device === 'AUDIOWARMER' || device === 'Gate'
+    const tells = device === 'UNDERTOW' || device === 'RIPTIDE' || device === 'MISTBANK' || isSpace(device) || device === 'BLKH0LE' || device === 'FUMAR0LE' || device === 'AUDIOWARMER' || device === 'Gate'
     const path = device === 'Tape' || device === 'Reverb' || tells
     return guard([
       track, device, enabled, rate, paused, pins, folded, this.visit,
@@ -157,7 +181,7 @@ export class EffectRack {
       source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
       ...(device === 'EQ' ? linkDependencies(base, equalizerAddress('audio', track).members) : []),
       device === 'Glue' && s.senseFalls,
-      (device === 'Reverb' || device === 'SPACEDUB') && s.audioTempo,
+      (device === 'Reverb' || device === 'SPACEDUB' || device === 'TURBULENCE' || device === 'FUMAR0LE' || device === 'MISTBANK') && s.audioTempo,
       path && !!s.audioLevel,
       path && (isReturn(track) ? returnStatus(s, track) : insertBlock(s, track)),
       ...dials.map(key => s[key]), ...dials.map(key => base[key]),
@@ -188,6 +212,15 @@ export class EffectRack {
       case 'AUDIOWARMER':
         return html`<audiowarmer-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></audiowarmer-device>`
+      case 'RIPTIDE':
+        return html`<riptide-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></riptide-device>`
+      case 'UNDERTOW':
+        return html`<undertow-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></undertow-device>`
+      case 'MISTBANK':
+        return html`<mistbank-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></mistbank-device>`
       case 'Gate':
         return html`<gate-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></gate-device>`

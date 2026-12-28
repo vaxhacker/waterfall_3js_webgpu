@@ -170,10 +170,54 @@ test('bounded stereo storage preserves bursts and wraparound, zeroes dropouts an
   assert.equal(buffer.durationMs, 66)
 })
 
+test('extra encoder input is silent even when the ring holds sound past the last picture', () => {
+  const samples = new ReplaySamples(44100)
+  samples.push(0, {
+    numberOfFrames: 4410, sampleRate: 44100, numberOfChannels: 2,
+    copyTo(out) { out.fill(1234) },
+  })
+  const end = samples.read(439, 2, 960)
+  assert.equal(end.length, (2 + 960) * 2)
+  assert.deepEqual([...end.subarray(0, 4)], [1234, 1234, 1234, 1234])
+  assert.ok(end.subarray(4).every(value => value === 0))
+  assert.deepEqual([...samples.read(441, 1)], [1234, 1234])
+})
+
+function opusHead(skip) {
+  const head = new Uint8Array([79, 112, 117, 115, 72, 101, 97, 100, 1, 2, 0, 0, 128, 187, 0, 0, 0, 0, 0])
+  new DataView(head.buffer).setUint16(10, skip, true)
+  return head
+}
+
+test('the Opus pre-skip decides which packet reaches the last picture', async () => {
+  const buffer = new ReplayBuffer()
+  buffer.push(frame(3500, true))
+  buffer.push(frame(3521, false))
+  assert.equal(buffer.durationMs, 54)
+  // Adding 6 ms lands exactly at 60 ms. Another half millisecond needs a
+  // fourth packet even though its timestamp exceeds the video duration.
+  for (const [skip, keep, trim] of [[0, 3, 6e6], [288, 3, 0], [312, 4, 19.5e6]]) {
+    const written = []
+    const packets = Array.from({ length: 5 }, (_, i) => ({
+      ...frame(i * 20 - 6.5, true),
+      duration: i % 2 ? null : 20000,
+      copyTo() { written.push(i) },
+    }))
+    const { file } = buffer.clip(320, 180, { head: opusHead(skip), packets })
+    assert.deepEqual(written, [0, 1, 2, 3].slice(0, keep))
+    const bytes = Buffer.from(await file.arrayBuffer())
+    const padding = bytes.indexOf(Buffer.from('75a210000004', 'hex'))
+    if (trim) {
+      assert.ok(padding > 0)
+      assert.equal(bytes.readInt32BE(padding + 6), trim)
+    } else assert.equal(padding, -1)
+  }
+})
+
 test('muxing interleaves Opus on retained video time and keeps every cluster seekable', async () => {
   const buffer = new ReplayBuffer()
   for (let i = 0; i <= 8; i++) buffer.push(frame(12340 + 40 * i, i % 4 === 0))
-  const head = new Uint8Array([79, 112, 117, 115, 72, 101, 97, 100, 1, 2, 56, 1, 128, 187, 0, 0, 0, 0, 0])
+  const head = opusHead(312)
   const packets = Array.from({ length: 18 }, (_, i) => ({ ...frame(i * 20, true), duration: 20000 }))
   const { file } = buffer.clip(320, 180, { head, packets })
   const bytes = Buffer.from(await file.arrayBuffer())

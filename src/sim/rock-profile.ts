@@ -94,16 +94,31 @@ function bossOut({ across, y: at, size }: NonNullable<RockProfile['boss']>, u: n
   return d < 1 ? .95 * size * Math.min(1, 1 - d) ** .6 : 0
 }
 
+const ledgeHeight = (p: RockProfile, i: number, u: number) => p.steps[i]!.y + wander(p, i, u)
+const ledgeDepth = (p: RockProfile, i: number, u: number) =>
+  p.steps[i]!.depth * (i ? 1 + (.4 + 2 * p.wander) * (rockNoise(1.17 * u, 9.5 + i, p.seed) - .5) : 1)
+const bedOffset = (p: RockProfile, u: number) => .5 * p.bed * rockNoise(.6 * u, 21.5, p.seed)
+
+interface Column {
+  heights: number[]
+  depths: number[]
+  offset: number
+}
+
 /** How far the stone stands out in z, at x and a height over the pool. */
 export function rockOut(p: RockProfile, x: number, y: number) {
-  const u = x - p.x, { steps } = p, d = Math.min(p.top - p.foot, Math.max(0, p.top - y)) / p.top
+  return faceAt(p, x - p.x, y)
+}
+
+function faceAt(p: RockProfile, u: number, y: number, column?: Column) {
+  const { steps } = p, d = Math.min(p.top - p.foot, Math.max(0, p.top - y)) / p.top
   let z = p.run * d + 4 * p.bulge * d * Math.max(0, 1 - d)
   let middle = steps[0]!.middle, half = steps[0]!.half
   for (let i = 0; i < steps.length; i++) {
-    const step = steps[i]!, drop = step.y + wander(p, i, u) - y
+    const step = steps[i]!, drop = (column?.heights[i] ?? ledgeHeight(p, i, u)) - y
     if (drop <= 0) break
     const s = share(step, drop)
-    z += step.depth * (i ? 1 + (.4 + 2 * p.wander) * (rockNoise(1.17 * u, 9.5 + i, p.seed) - .5) : 1) * s
+    z += (column?.depths[i] ?? ledgeDepth(p, i, u)) * s
     // The face below the nose, down to the next ledge.
     const r = (drop - step.nose) / Math.max(.05, step.y - step.nose - (steps[i + 1]?.y ?? p.foot))
     middle = mix(middle, step.middle, s)
@@ -112,7 +127,7 @@ export function rockOut(p: RockProfile, x: number, y: number) {
   }
   const beside = Math.max(0, Math.abs(u - middle) - half)
   z += p.notch * (1 - Math.exp(-beside * beside / .2))
-  const k = (y + .5 * p.bed * rockNoise(.6 * u, 21.5, p.seed)) / p.bed, bed = Math.floor(k)
+  const k = (y + (column?.offset ?? bedOffset(p, u))) / p.bed, bed = Math.floor(k)
   const beds = mix(lattice(bed, 5, p.seed), lattice(bed + 1, 5, p.seed), smooth(.72, 1, k - bed)) - .5
   z += p.beds * beds * (.3 + 1.4 * rockNoise(.9 * u, .7 * bed, p.seed))
   z += p.lumps * (rockNoise(.71 * u + 40, .93 * y, p.seed) + .4 * rockNoise(2.3 * u, 2.9 * y + 20, p.seed) - .7)
@@ -132,7 +147,7 @@ export function rockFacing(p: RockProfile, x: number, y: number, r = .02): [numb
 /** Where each ledge lies at this place across: its back and its nose. */
 export function rockLedges(p: RockProfile, x: number) {
   return p.steps.map((step, i) => {
-    const y = step.y + wander(p, i, x - p.x), nose = y - step.nose
+    const y = ledgeHeight(p, i, x - p.x), nose = y - step.nose
     return { y, back: rockOut(p, x, y), nose, brink: rockOut(p, x, nose) }
   })
 }
@@ -160,6 +175,13 @@ export function rockRows(p: RockProfile, cell: number) {
     for (let n = 0; n < down; n++) rows.push({ step: i, nose: 1, below: n / down })
   })
   rows.push({ step: p.steps.length - 1, nose: 1, below: 1 })
+  function rowHeight(row: number, u: number, column?: Column) {
+    const { step: i, nose, below } = rows[row]!
+    const from = (column?.heights[i] ?? ledgeHeight(p, i, u)) - nose * p.steps[i]!.nose
+    if (!below) return from
+    const next = i + 1 < p.steps.length ? (column?.heights[i + 1] ?? ledgeHeight(p, i + 1, u)) : p.foot
+    return mix(from, next, below)
+  }
   return {
     count: rows.length,
     /** The ledge a row belongs to, how far over its nose it lies, and how far
@@ -168,10 +190,20 @@ export function rockRows(p: RockProfile, cell: number) {
       const { step, nose, below } = rows[row]!
       return { step, out: share(p.steps[step]!, nose * p.steps[step]!.nose), below }
     },
-    height(row: number, x: number) {
-      const { step: i, nose, below } = rows[row]!, step = p.steps[i]!, next = p.steps[i + 1]
-      const from = step.y + wander(p, i, x - p.x) - nose * step.nose
-      return below ? mix(from, next ? next.y + wander(p, i + 1, x - p.x) : p.foot, below) : from
+    height: (row: number, x: number) => rowHeight(row, x - p.x),
+    /** Each column of the mesh and water table samples the same ledges
+     * at many heights. Measure the noise that depends on x only once. */
+    column(x: number) {
+      const u = x - p.x
+      const column = {
+        heights: p.steps.map((_, i) => ledgeHeight(p, i, u)),
+        depths: p.steps.map((_, i) => ledgeDepth(p, i, u)),
+        offset: bedOffset(p, u),
+      }
+      return {
+        height: (row: number) => rowHeight(row, u, column),
+        out: (y: number) => faceAt(p, u, y, column),
+      }
     },
   }
 }

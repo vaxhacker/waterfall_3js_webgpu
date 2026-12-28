@@ -43,7 +43,7 @@ export function vintagePlan(v: Vintage, rate: number) {
       drive: amp(p.drive!),
       pre: !!p.pre,
       ...(passive ? { ladder: network(id, p, over) } : {}),
-      sections: passive ? [] : linearPlan({ ...v, values: q }, over).sections,
+      sections: passive ? [] : linearPlan({ ...v, values: q }, over, p.aHz).sections,
     }
   }
   const left = ear(1)
@@ -60,7 +60,7 @@ export function vintagePlan(v: Vintage, rate: number) {
   return plan
 }
 
-function linearPlan({ id, values: p }: Vintage, rate: number): Plan {
+function linearPlan({ id, values: p }: Vintage, rate: number, bassStop = p.aHz): Plan {
   const sections: Section[] = []
   const plan: Plan = { sections, makeup: 1, color: p.color!, pre: !!p.pre, drive: amp(p.drive!), trim: amp(p.trim!) }
   if (vintageUnits.find((u) => u.id === id)?.family === 'Passive network') {
@@ -130,7 +130,10 @@ function linearPlan({ id, values: p }: Vintage, rate: number): Plan {
     shelf(p.dHz!, d, true, p.dMode ? 1.1 : 0.64)
   } else if (id === 'tracking') {
     if (p.aIn) {
-      if (a < 0 && p.aHz! <= 120) shelf(p.aHz!, a, false)
+      // The contact selects shelf or bell. Part tolerances shift the corner
+      // on either side of that contact, never the position of the switch.
+      // At 120 Hz even a tiny mismatch used to switch just one ear to bell.
+      if (a < 0 && bassStop! <= 120) shelf(p.aHz!, a, false)
       else bell(p.aHz!, a + 0.45, a < 0 ? 1.45 : 0.72)
     }
     if (p.bIn) bell(p.bHz!, b, b < 0 ? 1.7 + Math.abs(b) * 0.25 : 0.83)

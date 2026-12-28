@@ -216,6 +216,17 @@ strong, .gates { grid-area: switches; }
   cursor: default;
 }
 :host([horizontal])::after { display:none; }
+.strip-routing {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  padding: 5px 0 2px;
+  border-top: 1px solid #fff2;
+  color: var(--label);
+}
 :host([horizontal]) .level { padding:0; align-self:end; }
 :host([horizontal]) .head { align-self:end; }
 :host([horizontal]) .status { align-self:start; padding-top:4px; }

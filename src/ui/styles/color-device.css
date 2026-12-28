@@ -45,8 +45,8 @@
   font:12px/1.4 system-ui;
 }
 .guide[data-studio] {border-inline-start-color:#f69438}
-.guide .device-choice,.timing .device-choice {display:grid;justify-items:center;min-width:0;gap:4px}
-.guide .device-choice label,.timing label {display:flex;width:100%;gap:7px;align-items:center;justify-content:center}
+.guide .device-choice {display:grid;justify-items:center;min-width:0;gap:4px}
+.guide .device-choice label {display:flex;width:100%;gap:7px;align-items:center;justify-content:center}
 .panel .device-choice select {
   min-width:0;max-width:100px;flex:1 1 auto;
   color:#ffefc9;
@@ -73,7 +73,7 @@
   color:#ffd9a1;font:700 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.075em
 }
 .engine .label::after {content:"";flex:1;height:1px;background:#c2944a7a}
-.engine .timing {grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #c2944a7a;padding-top:10px}
+.engine .timing {grid-template-columns:repeat(2,minmax(0,1.25fr)) minmax(0,1fr);border-top:1px solid #c2944a7a;padding-top:10px}
 @container (width < 825px) {
   .panel[data-effect=TURBULENCE] .knobs {grid-template-columns:repeat(4,minmax(0,1fr))}
 }
@@ -82,8 +82,6 @@
   .cockpit .window {min-height:clamp(109px,29cqi,166px)}
   .cockpit .window img {min-height:0}
   .panel[data-effect=TURBULENCE] .knobs {grid-template-columns:repeat(3,minmax(0,1fr))}
-  .timing .device-choice label {flex-direction:column}
-  .timing label select {width:100%;flex:none}
 }
 @container (width < 440px) {
   .panel[data-effect=TURBULENCE] .knobs {grid-template-columns:repeat(2,minmax(0,1fr))}

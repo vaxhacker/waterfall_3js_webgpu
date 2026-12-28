@@ -65,9 +65,13 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t
 /** Catmull-Rom through evenly spaced rows. */
 function along(rows: readonly Row[], t: number, field = 0) {
   const x = clamp(t) * (rows.length - 1)
-  const i = Math.min(rows.length - 2, Math.floor(x)), f = x - i
+  const i = Math.min(rows.length - 2, Math.floor(x)),
+    f = x - i
   const at = (k: number) => rows[Math.min(rows.length - 1, Math.max(0, i + k))]![field]!
-  const a = at(-1), b = at(0), c = at(1), d = at(2)
+  const a = at(-1),
+    b = at(0),
+    c = at(1),
+    d = at(2)
   return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))
 }
 
@@ -109,7 +113,16 @@ const lowerBill: readonly Row[] = [
 // Vane lengths from the wrist to the fingertip, from the elbow to the wrist
 // and from the middle of the tail outward.
 const primaries: readonly Row[] = [
-  [0.288], [0.296], [0.308], [0.326], [0.35], [0.38], [0.406], [0.42], [0.411], [0.355],
+  [0.288],
+  [0.296],
+  [0.308],
+  [0.326],
+  [0.35],
+  [0.38],
+  [0.406],
+  [0.42],
+  [0.411],
+  [0.355],
 ]
 const secondaries: readonly Row[] = [[0.232], [0.244], [0.256], [0.267], [0.277], [0.285]]
 const rectrices: readonly Row[] = [[0.58], [0.555], [0.485], [0.4], [0.325], [0.262]]
@@ -120,11 +133,13 @@ const rectrices: readonly Row[] = [[0.58], [0.555], [0.485], [0.4], [0.325], [0.
 export function macaw(quality = 2): { vertices: Float32Array; indices: Uint32Array } {
   const level = quality >= 2 ? 2 : quality >= 1 ? 1 : 0
   const detail = (low: number, high: number, ultra: number) => [low, high, ultra][level]!
-  const vertices: number[] = [], indices: number[] = []
+  const vertices: number[] = [],
+    indices: number[] = []
 
   function surface(cols: number, rows: number, ink: number, point: Patch, placed: Placed = {}) {
     const { layer = 0, side = 1, station = () => 0, vane = (u, v) => [u, v], shape = point } = placed
-    const base = vertices.length / 8, e = 0.002
+    const base = vertices.length / 8,
+      e = 0.002
     // The rig mirrors a wing. Mirror contour feathers here.
     const mirror = layer === contour ? side : 1
     for (let i = 0; i <= cols; i++) {
@@ -133,13 +148,17 @@ export function macaw(quality = 2): { vertices: Float32Array; indices: Uint32Arr
         const v = j / rows
         const p = point(u, v)
         const lengthwise = shape(Math.min(1, u + e), v).sub(shape(Math.max(0, u - e), v))
-        const n = shape(u, v + e).sub(shape(u, v - e)).cross(lengthwise).normalize()
+        const n = shape(u, v + e)
+          .sub(shape(u, v - e))
+          .cross(lengthwise)
+          .normalize()
         const [s, t] = vane(u, v)
         const tag = layer * 65536 + Math.round(255 * s) * 256 + Math.round(255 * t)
         const place = 8 * Math.round(1023 * station(u))
         vertices.push(p.x, p.y, mirror * p.z, n.x, n.y, mirror * n.z, ink + place, layer ? side * tag : 0)
         if (i === cols || j === rows) continue
-        const k = base + i * (rows + 1) + j, next = k + rows + 1
+        const k = base + i * (rows + 1) + j,
+          next = k + rows + 1
         indices.push(k, next, k + 1, k + 1, next, next + 1)
       }
     }
@@ -161,7 +180,8 @@ export function macaw(quality = 2): { vertices: Float32Array; indices: Uint32Arr
 
   // A vane bows around its shaft. The narrow outer web leads and the broad
   // inner web trails, under the neighbour nearer the body.
-  const shaft = 0.38, webs = detail(1, 2, 2)
+  const shaft = 0.38,
+    webs = detail(1, 2, 2)
   function vane(cols: number, o: Vane) {
     const { length, width, start = 0, droop = 0, sabre = 0, slot = 0, round = 0.24, root, aim } = o
     const [rise, fall] = o.lift ?? [0, 0]
@@ -171,28 +191,38 @@ export function macaw(quality = 2): { vertices: Float32Array; indices: Uint32Arr
     const flat = (s: number, t: number) => {
       const u = reach(s)
       const end = Math.max(0, (u - 1 + round) / round)
-      const across = width * (web(t) - shaft) * (0.44 + 0.56 * smooth(u / 0.36))
-        * (1 - slot * smooth((u - 0.4) / 0.32)) * Math.max(0.05, Math.sqrt(Math.max(0, 1 - end * end)))
-      const lift = mix(rise, fall, u) - droop * length * u * u - 0.07 * across - 0.08 * across * across / width
+      const across =
+        width *
+        (web(t) - shaft) *
+        (0.44 + 0.56 * smooth(u / 0.36)) *
+        (1 - slot * smooth((u - 0.4) / 0.32)) *
+        Math.max(0.05, Math.sqrt(Math.max(0, 1 - end * end)))
+      const lift =
+        mix(rise, fall, u) - droop * length * u * u - 0.07 * across - (0.08 * across * across) / width
       return new Vector3(start + (length - start) * u, lift, across + sabre * length * u * u)
     }
     let point: Patch = flat
     if (root && aim) {
       const x = aim.clone().normalize()
-      const z = new Vector3(0, 0, -1).addScaledVector(x, x.z).normalize(), y = z.clone().cross(x)
+      const z = new Vector3(0, 0, -1).addScaledVector(x, x.z).normalize(),
+        y = z.clone().cross(x)
       point = (u, v) => {
         const p = flat(u, v)
         return root.clone().addScaledVector(x, p.x).addScaledVector(y, p.y).addScaledVector(z, p.z)
       }
     }
     surface(cols, webs, o.ink, point, {
-      layer: o.layer, side: o.side, station: () => o.station ?? 0, vane: (u, v) => [reach(u), web(v)],
+      layer: o.layer,
+      side: o.side,
+      station: () => o.station ?? 0,
+      vane: (u, v) => [reach(u), web(v)],
     })
   }
 
   // Airfoil around the bones. It thins towards the fingertip.
   function arm(u: number, v: number, scale: boolean) {
-    const turn = Math.sin(2 * pi * v), chord = 0.5 - 0.5 * Math.cos(2 * pi * v)
+    const turn = Math.sin(2 * pi * v),
+      chord = 0.5 - 0.5 * Math.cos(2 * pi * v)
     const thick = along([[0.02], [0.028], [0.0235], [0.0175], [0.0115], [0.0065], [0.0025]], u)
     const h = thick * turn * (turn > 0 ? 0.86 : 0.5) * (1.24 - 0.62 * chord) + 0.004 * (1 - chord)
     return scale ? new Vector3(0.37 * u, h, 0.1 * chord * (1.4 - u)) : new Vector3(chord, h, u)
@@ -200,7 +230,10 @@ export function macaw(quality = 2): { vertices: Float32Array; indices: Uint32Arr
 
   for (const side of [-1, 1]) {
     surface(detail(5, 10, 14), detail(6, 10, 12), scarlet, (u, v) => arm(u, v, false), {
-      layer: sleeve, side, station: (u) => u, shape: (u, v) => arm(u, v, true),
+      layer: sleeve,
+      side,
+      station: u => u,
+      shape: (u, v) => arm(u, v, true),
       vane: (u, v) => [u, 0.5 - 0.5 * Math.cos(2 * pi * v)],
     })
     // Six graduated tail feathers a side. The long scarlet pair lies on top.
@@ -208,9 +241,15 @@ export function macaw(quality = 2): { vertices: Float32Array; indices: Uint32Arr
     for (let i = 0; i < tail; i++) {
       const f = i / (tail - 1)
       vane(detail(4, 7, 12), {
-        layer: rectrix, side, station: 0.542 + 0.417 * f, ink: f > 0.55 ? cobalt : scarlet,
-        length: along(rectrices, f), width: 0.047 * (6 / tail) ** 0.7,
-        lift: [-0.006 * f, -0.006 * f], sabre: -0.02, round: 0.55,
+        layer: rectrix,
+        side,
+        station: 0.542 + 0.417 * f,
+        ink: f > 0.55 ? cobalt : scarlet,
+        length: along(rectrices, f),
+        width: 0.047 * (6 / tail) ** 0.7,
+        lift: [-0.006 * f, -0.006 * f],
+        sabre: -0.02,
+        round: 0.55,
       })
     }
     // Ten primaries on the hand and the secondaries on the forearm. Fewer,
@@ -219,19 +258,34 @@ export function macaw(quality = 2): { vertices: Float32Array; indices: Uint32Arr
     for (let i = 0; i < hand; i++) {
       const f = i / (hand - 1)
       vane(detail(4, 7, 13), {
-        layer: flight, side, ink: cobalt, station: 0.52 + 0.48 * f,
-        length: along(primaries, f), width: (0.056 - 0.011 * f) * (10 / hand) ** 0.8,
-        start: 0.012, droop: 0.04, sabre: 0.035 + 0.05 * f,
-        slot: 0.4 * smooth((f - 0.3) / 0.5), round: 0.2 + 0.16 * f,
+        layer: flight,
+        side,
+        ink: cobalt,
+        station: 0.52 + 0.48 * f,
+        length: along(primaries, f),
+        width: (0.056 - 0.011 * f) * (10 / hand) ** 0.8,
+        start: 0.012,
+        droop: 0.04,
+        sabre: 0.035 + 0.05 * f,
+        slot: 0.4 * smooth((f - 0.3) / 0.5),
+        round: 0.2 + 0.16 * f,
       })
     }
-    const forearm = detail(5, 9, 12), inner = detail(2, 3, 4)
+    const forearm = detail(5, 9, 12),
+      inner = detail(2, 3, 4)
     for (let i = 0; i < forearm + inner; i++) {
-      const f = i / (forearm - 1), g = Math.max(0, i - forearm + 1) / inner
+      const f = i / (forearm - 1),
+        g = Math.max(0, i - forearm + 1) / inner
       vane(detail(3, 5, 10), {
-        layer: flight, side, ink: cobalt, station: g ? 0.25 - 0.19 * g : 0.498 - 0.248 * f,
-        length: g ? 0.222 - 0.06 * g : along(secondaries, 1 - f), width: 0.054 * (12 / forearm) ** 0.8,
-        start: 0.01, droop: 0.06, round: 0.17,
+        layer: flight,
+        side,
+        ink: cobalt,
+        station: g ? 0.25 - 0.19 * g : 0.498 - 0.248 * f,
+        length: g ? 0.222 - 0.06 * g : along(secondaries, 1 - f),
+        width: 0.054 * (12 / forearm) ** 0.8,
+        start: 0.01,
+        droop: 0.06,
+        round: 0.17,
       })
     }
     // Covert rows over the wing: feathers per level, first and last station,
@@ -247,34 +301,66 @@ export function macaw(quality = 2): { vertices: Float32Array; indices: Uint32Arr
       for (let i = 0; i < count; i++) {
         const station = mix(from, to, i / (count - 1))
         vane(detail(2, 3, 6), {
-          layer: covert, side, station, ink: bright === 1 ? scarlet : station < bright ? gold : cobalt,
-          length, width: width * (counts[2] / count) ** 0.9, start, lift: [level ? rise : rise + 0.005, fall], droop: 0.04, round: 0.42,
+          layer: covert,
+          side,
+          station,
+          ink: bright === 1 ? scarlet : station < bright ? gold : cobalt,
+          length,
+          width: width * (counts[2] / count) ** 0.9,
+          start,
+          lift: [level ? rise : rise + 0.005, fall],
+          droop: 0.04,
+          round: 0.42,
         })
       }
     }
     if (!level) continue
     // Red lining under the wing, scapulars from the back over the shoulder
     // joint, and pale blue coverts above and below the root of the tail.
-    const linings = detail(0, 7, 15), scapulars = detail(0, 4, 7)
+    const linings = detail(0, 7, 15),
+      scapulars = detail(0, 4, 7)
     for (let i = 0; i < linings; i++)
       vane(detail(0, 2, 5), {
-        layer: lining, side, ink: scarlet, station: mix(0.94, 0.08, i / (linings - 1)),
-        length: 0.112, width: 0.54 / linings, start: -0.008, lift: [-0.0085, -0.0095], round: 0.42,
+        layer: lining,
+        side,
+        ink: scarlet,
+        station: mix(0.94, 0.08, i / (linings - 1)),
+        length: 0.112,
+        width: 0.54 / linings,
+        start: -0.008,
+        lift: [-0.0085, -0.0095],
+        round: 0.42,
       })
     for (let i = 0; i < scapulars; i++) {
       const f = i / (scapulars - 1)
       vane(detail(0, 3, 6), {
-        layer: contour, side, station: 1, ink: scarlet, length: mix(0.075, 0.115, f), width: 0.042,
+        layer: contour,
+        side,
+        station: 1,
+        ink: scarlet,
+        length: mix(0.075, 0.115, f),
+        width: 0.042,
         root: new Vector3(mix(0.15, 0.02, f), 0.059 - 0.006 * f, mix(0.042, 0.056, f)),
-        aim: new Vector3(-1, -0.02 - 0.06 * f, mix(0.42, 0.1, f)), droop: 0.05, round: 0.45,
+        aim: new Vector3(-1, -0.02 - 0.06 * f, mix(0.42, 0.1, f)),
+        droop: 0.05,
+        round: 0.45,
       })
     }
     for (let i = 0; i < detail(0, 2, 3); i++)
-      for (const [x, y, length, slope] of [[-0.088, 0.0315, 0.125, -0.21], [-0.112, -0.072, 0.15, 0.32]] as const)
+      for (const [x, y, length, slope] of [
+        [-0.088, 0.0315, 0.125, -0.21],
+        [-0.112, -0.072, 0.15, 0.32],
+      ] as const)
         vane(detail(0, 3, 6), {
-          layer: contour, side, ink: azure, length: length - 0.02 * i, width: 0.036,
+          layer: contour,
+          side,
+          ink: azure,
+          length: length - 0.02 * i,
+          width: 0.036,
           root: new Vector3(x + 0.017 * i, y - 0.002 * i * Math.sign(y), 0.008 + 0.015 * i),
-          aim: new Vector3(-1, slope, 0.02 + 0.05 * i), droop: 0.05, round: 0.45,
+          aim: new Vector3(-1, slope, 0.02 + 0.05 * i),
+          droop: 0.05,
+          round: 0.45,
         })
   }
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices) }

@@ -87,7 +87,7 @@ test('the coat of the stone comes and goes with the coat of the scene', async ()
   assert.equal(w.monitor.coat, undefined)
   w.tune({ mossKind: 'Curtain', mossHang: .5 })
   await w.frames(9)
-  assert.equal(w.monitor.coat.scene, w.renderer.moss)
+  assert.equal(w.monitor.coat.scene, w.renderer.objects.moss)
   w.tune({ mossKind: 'Carpet' })
   await w.frames(6)
   assert.equal(w.monitor.coat, undefined)
@@ -117,7 +117,7 @@ test('the PELT preview binds the visible bank textures before drawing its stone'
         },
         drawIndexed(...args) {
           if (pipeline.fragment?.entryPoint === 'placedStoneFS') {
-            assert.equal(bank, w.renderer.assets.bankPasses[0])
+            assert.equal(bank, w.renderer.assets.bankPass())
             assert.ok(bank)
             drawn++
           }

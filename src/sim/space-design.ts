@@ -3,6 +3,8 @@ import echoDials from './config/inserts/echo.json'
 import combDials from './config/inserts/comb.json'
 import dubDials from './config/inserts/dub.json'
 
+import { echoReel, reelPresets } from './echo-reel-design'
+
 export const echoModels = ['Space Echo · 201', 'Dub desk · Stereo', 'Worn tape · Mono'] as const
 export const combVoices = ['Single', 'Open fifths', 'Minor ninth', 'Steel cluster'] as const
 export const combChords = [[0], [0, 7, 12, 19, 24, 31], [0, 3, 7, 10, 14, 19], [0, 1, 6, 11, 16, 23]] as const
@@ -90,17 +92,17 @@ export const spaceLabels = { Comb: 'Comb filter', SPACEDUB: 'SPACEDUB' } as cons
 export type SpaceEffect = keyof typeof spaceLabels
 export const spaceNames = Object.keys(spaceLabels) as SpaceEffect[]
 export const isSpace = (id: string): id is SpaceEffect => Object.hasOwn(spaceLabels, id)
-export const spaceDefaults = { ...echo.defaults, ...comb.defaults, ...dub.defaults }
+export const spaceDefaults = { ...echo.defaults, ...comb.defaults, ...dub.defaults, ...echoReel.defaults }
 export type SpaceKey = keyof typeof spaceDefaults
 export const spaceFields = {
   Comb: Object.keys(comb.defaults) as (keyof typeof comb.defaults)[],
-  SPACEDUB: Object.keys({ ...dub.defaults, ...echo.defaults }) as (EchoKey | keyof typeof dub.defaults)[],
+  SPACEDUB: Object.keys({ ...dub.defaults, ...echo.defaults, ...echoReel.defaults }) as (keyof Omit<SpaceFrame, 'audioTempo'>)[],
 }
 export const spacePower = { Comb: 'audioCombBypass', SPACEDUB: 'audioDubBypass' } as const
 export const spaceMix = { Comb: 'audioCombMix', SPACEDUB: 'audioDubMix' } as const
-export const spaceControls = { ...echo.controls, ...comb.controls, ...dub.controls }
-export const spaceAdvice = { ...echo.advice, ...comb.advice, ...dub.advice }
-export type SpaceFrame = typeof dub.defaults & EchoSettings & { audioTempo: number }
+export const spaceControls = { ...echo.controls, ...comb.controls, ...dub.controls, ...echoReel.controls }
+export const spaceAdvice = { ...echo.advice, ...comb.advice, ...dub.advice, ...echoReel.advice }
+export type SpaceFrame = typeof dub.defaults & EchoSettings & typeof echoReel.defaults & { audioTempo: number }
 export const spacePresets = {
   Comb: Object.fromEntries(Object.entries(combPresets).map(([label, [audioCombVoice, audioCombPitch, audioCombRing, audioCombDamp, audioCombSpread]]) =>
     [label, { audioCombVoice, audioCombPitch, audioCombRing, audioCombDamp, audioCombSpread }])),
@@ -110,6 +112,7 @@ export const spacePresets = {
     'Machine · Night flight': { audioDubModel: 1, audioDubSize: 87, audioDubDecay: 90, audioDubCenter: 330, audioDubDrift: 19, audioDubRegen: 53, audioDubSwing: 39 },
     'Machine · Ion wake': { audioDubModel: 1, audioDubSize: 46, audioDubDecay: 76, audioDubCenter: 990, audioDubDrift: 72, audioDubRegen: 58, audioDubSwing: 61 },
     'Machine · All engines': { audioDubModel: 1, audioDubSize: 78, audioDubDecay: 95, audioDubCenter: 180, audioDubDrift: 43, audioDubRegen: 83, audioDubSwing: 75 },
-    ...Object.fromEntries(Object.entries(echoPresets).map(([label, patch]) => [label, { audioDubModel: 2, ...patch }])),
+    ...Object.fromEntries(Object.entries({ ...echoPresets, ...reelPresets }).map(([label, patch]) =>
+      [label, { audioDubModel: 2, ...echo.defaults, ...echoReel.defaults, ...patch }])),
   } as Record<string, Partial<SpaceFrame>>,
 }

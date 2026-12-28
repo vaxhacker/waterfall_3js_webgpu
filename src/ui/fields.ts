@@ -2,6 +2,7 @@ import { inputDispatcher } from '../controls/input-dispatcher'
 import { guard } from 'lit/directives/guard.js'
 import { dialNumber } from './setting-step'
 import { indexedSelect, selectField } from './select-field'
+import { isBeatList } from './studio-options'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
 import { ControlScene } from './control-scene'
@@ -20,6 +21,9 @@ export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
 import { DialGesture } from './dial-gesture'
+import './beat-dial'
+import './face-picker'
+import { studioDiagrams } from './studio-diagrams'
 import { SceneGesture } from './scene-gesture'
 import dressedStyles from './styles/dressed-slider.css'
 import type { ControlStyle, LabelStyle, Wallpaper } from '../sim/macro-look'
@@ -76,8 +80,7 @@ export class FlowSlider extends ParameterRoutes {
   declare count?: number
   /** Says what this control does when the setting's own help would mislead. */
   declare hint?: string
-  /** The same value in a second, point-of-use editor. Show existing routes,
-   * keep creation of new routes in the full parameter editor. */
+  /** A painted control can share the panel’s routing strip with its neighbors. */
   declare direct?: boolean
   private readonly hand = new DialGesture(this, this.gestures, () => this.param)
   /** The way an arrow key that is down moves the value. */
@@ -365,6 +368,7 @@ export abstract class SettingsPanel extends LitElement {
     </button>`
   }
 
+  /** Summarize structured values here. Numeric controls always offer their first connection. */
   protected get directEdits(): boolean { return false }
 
   /** Off-state devices may audition defaults before the first committed edit. */
@@ -414,7 +418,6 @@ export abstract class SettingsPanel extends LitElement {
       .dress=${dress}
       .rotary=${rotary}
       .idleHint=${idleHint}
-      .direct=${this.directEdits}
       .compact=${rotary || compact}
       .mask=${this.settings.routes[key] ?? 0}
       .amounts=${this.settings.routeAmounts?.[key]}
@@ -427,7 +430,6 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   protected routing(key: Parameter, label = controls[key][0], compact = false) {
-    if (this.directEdits && !this.settings.routes[key]) return this.pin(key, label)
     return html`<parameter-routes .compact=${compact} .scene=${this.sliderVisit} .param=${key} .label=${label} .sources=${this.settings}
       .mask=${this.settings.routes[key] ?? 0} .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}>${this.pin(key,label)}</parameter-routes>`
@@ -437,7 +439,24 @@ export abstract class SettingsPanel extends LitElement {
   protected indexed(key: Parameter, label: string, idle?: string) {
     const editor = numberEditor(key)
     if (editor.kind !== 'indexed') return this.control(key, label)
+    const { options } = editor
+    if (isBeatList(options)) return this.beatDial(key, label, options, undefined, this.settings, idle)
     const selected = Math.round(this.writtenDials[key])
+    const pictures = studioDiagrams(options)
+    if (pictures) {
+      const choose = (event: CustomEvent<string>) => {
+        event.stopPropagation()
+        const index = options.indexOf(event.detail)
+        if (index >= 0 && index !== selected) this.tune({ [key]: index })
+      }
+      return html`<div class="device-choice">
+        <div class="sketched" data-tip=${idle ?? advice[key]}>${label}
+          <face-picker .label=${label} .setting=${key} .value=${options[selected]}
+            .hint=${idle ?? advice[key]} .options=${pictures} @choose=${choose}></face-picker>
+        </div>
+        ${this.routing(key, label)}
+      </div>`
+    }
     return html`<div class="device-choice">
       <label data-tip=${idle ?? advice[key]}>${label}
         ${indexedSelect({ label, hint: idle ?? advice[key], setting: key }, editor.options, selected,
@@ -448,6 +467,13 @@ export abstract class SettingsPanel extends LitElement {
   }
   protected dial(key: Parameter, label: string) {
     return this.slider(key, label, undefined, true)
+  }
+
+  protected beatDial(key: Parameter, label: string, names: readonly string[], ms?: number,
+    live = this.settings, idle?: string) {
+    return html`<beat-dial .scene=${this.sliderVisit} .param=${key} .label=${label}
+      .value=${this.writtenDials[key]} .live=${live[key]} .names=${names} .ms=${ms}
+      .hint=${advice[key]} .idle=${idle}>${this.routing(key, label)}</beat-dial>`
   }
 
   protected sliders(...keys: Parameter[]) {

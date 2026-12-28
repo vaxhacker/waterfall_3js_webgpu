@@ -839,9 +839,10 @@ test('withdrawn tools and cancelled calls leave the scene alone, including a pen
   assert.deepEqual(calls,[])
 })
 
-test('Glue macro endpoints must be valid detector IDs even when the macro starts in the middle', async () => {
-  const keys = Object.keys(controls).filter(key => key.endsWith('GlueSource') && availableTarget(key))
+test('Glue macro endpoints must be valid detector or circuit IDs even when the macro starts in the middle', async () => {
+  const keys = Object.keys(controls).filter(key => /Glue(Source|Model)$/.test(key) && availableTarget(key))
   assert.ok(keys.includes('audioGlueSource'))
+  assert.ok(keys.includes('audioGlueModel'))
   for (const key of keys) {
     const { use, host, calls } = shell()
     const edit = (from, to, position) => use('edit_macro', { number: 1, targets: [{ key, from, to }], position })

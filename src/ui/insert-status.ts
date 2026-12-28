@@ -15,6 +15,9 @@ export abstract class MeteredInsert<Key extends DeviceKey> extends InsertDevice<
     return reading
   }
 
+  private readonly readValves = () => this.sample()?.valves
+  protected get valveReader() { return this.active ? this.readValves : undefined }
+
   protected get status(): string {
     const reason = this.blocked
     if (reason) return reason

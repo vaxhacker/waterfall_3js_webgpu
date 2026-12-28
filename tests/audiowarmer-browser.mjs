@@ -23,7 +23,7 @@ export async function checkWarmth(page) {
   const read = key => face.evaluate((el, name) => el.settings['audioFxBellsWarm' + name], key)
   try {
     await face.locator('spring-pool canvas').waitFor()
-    assert.equal(await face.locator('flow-slider').count(), 7)
+    assert.equal(await face.locator('flow-slider').count(), 25)
     // The painted pool lets the hand through to the dial below it.
     const heat = face.getByRole('slider', { name: 'Heat', exact: true }), box = await heat.boundingBox()
     const before = await read('Drive'), x = box.x + box.width / 2, y = box.y + box.height / 2
@@ -69,14 +69,29 @@ export async function checkWarmth(page) {
     await trigger.press('End')
     await trigger.press('Enter')
     assert.equal(await read('Model'), 4)
+    await face.getByRole('combobox', { name: 'AUDIOWARMER preset' }).selectOption({ label: 'Steady current' })
+    assert.deepEqual([await read('Model'), await read('Valve'), await read('Knee'), await read('HighHz')], [4, 2, 19.8, 3650])
+    await face.getByRole('combobox', { name: 'Tape stock' }).click()
+    await face.getByRole('option', { name: 'Ferric', exact: true }).click()
+    assert.equal(await read('Stock'), 1)
+    await face.getByRole('combobox', { name: 'Valve', exact: true }).click()
+    await face.getByRole('option', { name: '12AX7', exact: true }).click()
+    assert.equal(await read('Valve'), 1)
+    await face.locator('.socket[data-hot]').filter({ hasText: /12AX7.*Idle.*V/s }).waitFor()
+    assert.equal(await face.locator('.window polyline').count(), 3)
+    await face.locator('spring-pool').scrollIntoViewIfNeeded()
     await face.evaluate(el => {
       el.settings = el.base = { ...el.base, audioLevel: 55 }
       el.running = true
-      el.reading = { state: 'active', values: Float32Array.of(-7, 12, 0, 0, 0, .3, .4, 0) }
+      el.reading = { state: 'active', values: Float32Array.of(-7, 12, 11, 7, 3, .3, .4, 0) }
       const unit = { read: () => el.reading }
       el.audio = { warmth: id => id === 'Bells' && el.reading ? unit : undefined }
     })
     await face.locator('.read .back b').filter({ hasText: /^[1-9]/ }).waitFor()
+    await face.locator('reduction-meter').scrollIntoViewIfNeeded()
+    await face.locator('meter[aria-valuetext="11.0 dB"]').waitFor()
+    assert.deepEqual(await face.locator('reduction-meter meter').evaluateAll(bars => bars.map(bar => bar.value)), [11, 7, 3])
+    await face.locator('spring-pool').scrollIntoViewIfNeeded()
     const meters = await face.evaluate(async el => {
       const pool = el.shadowRoot.querySelector('spring-pool'), hot = el.reading
       const sample = async reading => {
@@ -103,12 +118,12 @@ export async function checkWarmth(page) {
     // to the axes. Its corners widened the scroll area on a phone.
     await heat.press('Home')
     assert.equal(await read('Drive'), 0)
-    for (const width of [890, 720, 700, 640, 480, 404, 390, 360, 320, 295, 250]) {
+    for (const width of [890, 852, 832, 720, 700, 640, 480, 455, 404, 390, 360, 344, 322, 320, 295, 250, 242]) {
       const report = await face.evaluate(async (el, width) => {
         el.style.width = width + 'px'
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         const r = el.getBoundingClientRect()
-        const clipped = [...el.shadowRoot.querySelectorAll('flow-slider, spring-pool, device-strip, picture-choice, face-picker, maker-mark')].filter(node => {
+        const clipped = [...el.shadowRoot.querySelectorAll('flow-slider, spring-pool, device-strip, picture-choice, face-picker, maker-mark, .window, .device-choice, .valve-bank, reduction-meter, .bands')].filter(node => {
           const b = node.getBoundingClientRect()
           return b.left < r.left - 1 || b.right > r.right + 1
         })
@@ -136,6 +151,7 @@ async function checkSound(page) {
       ['Bells', 48000, 'before'], ['Bells', 48000, 'after'], ['Master', 48000, 'before'], ['Master', 48000, 'after'],
       ['Bells', 48000, 'alone', 'vintage', 1], ['TapeA', 48000, 'alone', 'vintage', 2],
       ['TapeB', 48000, 'alone', 'vintage', 3], ['Master', 48000, 'alone', 'vintage', 4],
+      ['Bells', 48000, 'alone', 'valve', 1], ['TapeB', 96000, 'alone', 'valve', 1], ['Master', 44100, 'alone', 'valve', 0],
       ['Bells', 48000, 'absent'], ['Bells', 48000, 'alone', 'bypass'], ['Bells', 48000, 'alone', 'noWorklet'], ['Bells', 48000, 'alone', 'swap'],
     ]) {
       const ctx = new OfflineAudioContext(2, rate, rate), source = ctx.createBufferSource(), input = ctx.createBuffer(2, rate, rate)
@@ -147,6 +163,10 @@ async function checkSound(page) {
       const chain = createInsert(id, source, ctx.destination), key = name => 'audioFx' + id + name
       const s = { ...defaults, effectChains: { [id]: orders[order] }, [key('WarmDrive')]: 24, [key('WarmModel')]: model, [key('WarmBypass')]: +(state === 'bypass'),
         [key('VentShapeA')]: 2, [key('VentHzA')]: 420, [key('VentPeakA')]: 0, [key('VentShapeB')]: 0, [key('VentSweep')]: 0, [key('VentSpread')]: 0, [key('VentDrive')]: 0 }
+      if (state === 'valve') Object.assign(s, {
+        [key('WarmValve')]: 2, [key('WarmGrid')]: 14, [key('WarmBands')]: 1, [key('WarmStock')]: 1, [key('WarmFlux')]: 47,
+        [key('WarmLowHz')]: 105, [key('WarmKnee')]: 12, [key('WarmMidBend')]: 9, [key('WarmHighRelease')]: .6,
+      })
       chain.update(s)
       await chain.ready
       if (state === 'swap') ctx.suspend(.3).then(async () => {

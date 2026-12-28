@@ -28,9 +28,13 @@ const crossSections = [
 
 // Interpolate the same contour at each detail level.
 function contour(u: number, field: 0 | 1 | 2 | 3) {
-  const i = Math.floor(u), t = u - i
+  const i = Math.floor(u),
+    t = u - i
   const sample = (k: number) => (crossSections[Math.max(0, i + k)] ?? snout)[field]
-  const a = sample(-1), b = sample(0), c = sample(1), d = sample(2)
+  const a = sample(-1),
+    b = sample(0),
+    c = sample(1),
+    d = sample(2)
   return b + t * 0.5 * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
 }
 
@@ -46,13 +50,17 @@ const eyeUp = eyeAxis.clone().cross(eyeRight)
 
 function trunk(t: number, a: number) {
   const u = t * (crossSections.length - 1)
-  const z = contour(u, 0), width = contour(u, 1)
-  const bottom = contour(u, 2), top = contour(u, 3)
+  const z = contour(u, 0),
+    width = contour(u, 1)
+  const bottom = contour(u, 2),
+    top = contour(u, 3)
   if (t === 0 || t === 1) return new Vector3(0, (bottom + top) / 2, z)
   const head = clamp((z - 0.02) / 0.102)
-  const c = Math.cos(a), s = -Math.sin(a)
+  const c = Math.cos(a),
+    s = -Math.sin(a)
   // Full, flat jaw with the widest ring at the lip and a softer chin.
-  const lip = 0.224 + 0.068 * z + 0.048 * z * z + 0.021 * bell((z - 0.127) / 0.084) - 0.006 * bell((z - 0.338) / 0.105)
+  const lip =
+    0.224 + 0.068 * z + 0.048 * z * z + 0.021 * bell((z - 0.127) / 0.084) - 0.006 * bell((z - 0.338) / 0.105)
   const center = (top + bottom) * 0.5 * (1 - head) + lip * head
   const h = c * (1 + 0.226 * s * s * head)
   let y = center + h * (h > 0 ? top - center : center - bottom)
@@ -95,9 +103,15 @@ export function frog(level: number) {
 
   // Shared vertices across the seam. A shaft includes its round ends
   // in the same surface so the highlights follow the muscle into a joint.
-  function loft(ink: number, rows: number, around: number,
-    point: (t: number, a: number, row: number) => Vector3, cap: 'both' | 'front' | 'open' = 'both') {
-    const positions: number[] = [], faces: number[] = []
+  function loft(
+    ink: number,
+    rows: number,
+    around: number,
+    point: (t: number, a: number, row: number) => Vector3,
+    cap: 'both' | 'front' | 'open' = 'both',
+  ) {
+    const positions: number[] = [],
+      faces: number[] = []
     // Use one vertex at each pole instead of collapsing an entire ring
     // into near-zero area triangles. The eyelid has two open boundaries.
     let previous = 0
@@ -106,13 +120,15 @@ export function frog(level: number) {
       const count = pole ? 1 : around
       const base = positions.length / 3
       for (let k = 0; k < count; k++) {
-        positions.push(...point(j / rows, k * 2 * Math.PI / around, j).toArray())
+        positions.push(...point(j / rows, (k * 2 * Math.PI) / around, j).toArray())
       }
       if (j === 0) continue
       const last = base - previous
       for (let k = 0; k < around; k++) {
-        const a = previous + k % last, b = previous + (k + 1) % last
-        const c = base + k % count, d = base + (k + 1) % count
+        const a = previous + (k % last),
+          b = previous + ((k + 1) % last)
+        const c = base + (k % count),
+          d = base + ((k + 1) % count)
         if (a !== b) faces.push(a, b, c)
         if (c !== d) faces.push(b, d, c)
       }
@@ -132,36 +148,66 @@ export function frog(level: number) {
     // The skin rolls down into an almond-shaped opening. The transparent
     // dome and the folded lids share its perimeter and look out laterally.
     const rim = (a: number, [w, h, depth]: Point3) => {
-      const u = Math.cos(a) * side, v = Math.sin(a)
+      const u = Math.cos(a) * side,
+        v = Math.sin(a)
       const curve = v * (1 - 0.203 * u * u) + 0.047 * u
-      const p = eyeCenter.clone().addScaledVector(eyeAxis, depth)
-        .addScaledVector(eyeRight, w * u).addScaledVector(eyeUp, h * curve)
+      const p = eyeCenter
+        .clone()
+        .addScaledVector(eyeAxis, depth)
+        .addScaledVector(eyeRight, w * u)
+        .addScaledVector(eyeUp, h * curve)
       p.y -= 4.9 * Math.min(0, depth) ** 2
       p.x *= side
       return p
     }
     const lid = [
-      [0.078, 0.061, -0.125], [0.111, 0.095, -0.078], [0.114, 0.096, -0.044],
-      [0.103, 0.081, -0.013], [0.091, 0.069, 0.011],
-      [0.08, 0.061, 0.019], [0.072, 0.054, 0.01],
+      [0.078, 0.061, -0.125],
+      [0.111, 0.095, -0.078],
+      [0.114, 0.096, -0.044],
+      [0.103, 0.081, -0.013],
+      [0.091, 0.069, 0.011],
+      [0.08, 0.061, 0.019],
+      [0.072, 0.054, 0.01],
     ] as const
     const segments = 12 + 12 * level
-    loft(1, lid.length - 1, segments, (_, a, i) => {
-      const p = rim(a, lid[i] ?? lid[0])
-      // A raised upper rim shades the cornea, but its inner edge is
-      // welded to the dome at every detail level.
-      if (i === 3 || i === 4) p.y += 0.009 * Math.max(0, Math.sin(a))
-      return p
-    }, 'open')
-    loft(2, 3 + 2 * level, segments, (t, a) => {
-      const r = 1 - t
-      return rim(a, [r * 0.072, r * 0.054, 0.01 + 0.026 * (1 - r * r)])
-    }, 'front')
+    loft(
+      1,
+      lid.length - 1,
+      segments,
+      (_, a, i) => {
+        const p = rim(a, lid[i] ?? lid[0])
+        // A raised upper rim shades the cornea, but its inner edge is
+        // welded to the dome at every detail level.
+        if (i === 3 || i === 4) p.y += 0.009 * Math.max(0, Math.sin(a))
+        return p
+      },
+      'open',
+    )
+    loft(
+      2,
+      3 + 2 * level,
+      segments,
+      (t, a) => {
+        const r = 1 - t
+        return rim(a, [r * 0.072, r * 0.054, 0.01 + 0.026 * (1 - r * r)])
+      },
+      'front',
+    )
 
     // The joint centers double as pivots during a hop (frogVS).
-    function limb(ink: number, start: Point3, end: Point3, r0: number, r1: number,
-      muscle: number, arch: number, splay: number, height = 1) {
-      const a = at(start), b = at(end)
+    function limb(
+      ink: number,
+      start: Point3,
+      end: Point3,
+      r0: number,
+      r1: number,
+      muscle: number,
+      arch: number,
+      splay: number,
+      height = 1,
+    ) {
+      const a = at(start),
+        b = at(end)
       const axis = b.clone().sub(a).normalize()
       const x = up.clone().cross(axis).normalize()
       const y = axis.clone().cross(x)
@@ -177,8 +223,10 @@ export function frog(level: number) {
         p.x += side * splay * swell
         p.y += arch * swell
         const r = radius * Math.cos(angleAtEnd)
-        return p.addScaledVector(axis, radius * Math.sin(angleAtEnd))
-          .addScaledVector(x, r * Math.cos(angle)).addScaledVector(y, height * r * Math.sin(angle))
+        return p
+          .addScaledVector(axis, radius * Math.sin(angleAtEnd))
+          .addScaledVector(x, r * Math.cos(angle))
+          .addScaledVector(y, height * r * Math.sin(angle))
       })
     }
     const hip: Point3 = [0.126, 0.157, -0.337]
@@ -196,12 +244,26 @@ export function frog(level: number) {
       const palm = fore ? wrist : ankle
       const ink = fore ? 9 : 6
       const digits = fore
-        ? [[0.107, -0.92], [0.146, -0.17], [0.178, 0.45], [0.13, 1.21]] as const
-        : [[0.104, -0.39], [0.145, -0.025], [0.19, 0.35], [0.209, 0.81], [0.132, 1.36]] as const
+        ? ([
+            [0.107, -0.92],
+            [0.146, -0.17],
+            [0.178, 0.45],
+            [0.13, 1.21],
+          ] as const)
+        : ([
+            [0.104, -0.39],
+            [0.145, -0.025],
+            [0.19, 0.35],
+            [0.209, 0.81],
+            [0.132, 1.36],
+          ] as const)
       loft(ink, 4 + level, sides, (t, a) => {
         const angle = (t - 0.5) * Math.PI
-        return new Vector3(side * palm[0] + 0.044 * Math.cos(angle) * Math.cos(a),
-          0.023 + 0.021 * Math.cos(angle) * Math.sin(a), palm[2] + 0.049 * Math.sin(angle))
+        return new Vector3(
+          side * palm[0] + 0.044 * Math.cos(angle) * Math.cos(a),
+          0.023 + 0.021 * Math.cos(angle) * Math.sin(a),
+          palm[2] + 0.049 * Math.sin(angle),
+        )
       })
       let previous: Vector3 | undefined
       for (const [i, [length, turn]] of digits.entries()) {
@@ -216,13 +278,23 @@ export function frog(level: number) {
         }
         // Taper from the knuckle, then widen again to a flattened tip.
         const rows = 5 + 2 * level
-        loft(ink, rows, 4 + level * 2, (_, a, j) => {
-          const t = j <= rows - 3 ? 0.777 * j / (rows - 3)
-            : j === rows - 2 ? 0.884 : j === rows - 1 ? 0.951 : 1
-          const r = j === rows ? 0 : 0.0145 - 0.009 * t + 0.0025 * bell((t - 0.39) / 0.084)
-            + 0.0072 * bell((t - 0.919) / 0.073)
-          return finger(t).addScaledVector(transverse, r * Math.cos(a)).addScaledVector(up, r * 0.675 * Math.sin(a))
-        }, 'front')
+        loft(
+          ink,
+          rows,
+          4 + level * 2,
+          (_, a, j) => {
+            const t =
+              j <= rows - 3 ? (0.777 * j) / (rows - 3) : j === rows - 2 ? 0.884 : j === rows - 1 ? 0.951 : 1
+            const r =
+              j === rows
+                ? 0
+                : 0.0145 - 0.009 * t + 0.0025 * bell((t - 0.39) / 0.084) + 0.0072 * bell((t - 0.919) / 0.073)
+            return finger(t)
+              .addScaledVector(transverse, r * Math.cos(a))
+              .addScaledVector(up, r * 0.675 * Math.sin(a))
+          },
+          'front',
+        )
         if (!fore) {
           const tip = finger(0.68)
           if (previous) {

@@ -145,15 +145,16 @@ Take the first that fits:
 
 1. **A prop.** One entry in `propCatalog` in [props.ts](../../src/gpu/props.ts), a mesh and two shader functions. Compiling, drawing, the mirror and cleaning up come with it. It has no shadow.
 2. **Part of the ground.** A call in [landscape.ts](../../src/gpu/landscape.ts) and a list of its keys, so the ground is rebuilt when they change.
-3. **An object with its own buffers**, such as [poppies](../../src/gpu/poppy-bed.ts). By hand in [renderer.ts](../../src/gpu/renderer.ts): create, `destroy`, `hint`, `shadowKey`, the shadow pass, the main pass and the reflection. By hand in [pipelines.ts](../../src/gpu/pipelines.ts): import, module, entry and getter.
+3. **An object with its own buffers**, such as [poppies](../../src/gpu/poppy-bed.ts). Create, update and release the mesh in [SceneObjects](../../src/gpu/scene-objects.ts). Describe its pipeline in [scene-passes.ts](../../src/gpu/scene-passes.ts) and its warm-up in [scene-hints.ts](../../src/gpu/scene-hints.ts). Use the same prepared mesh for [camera draws](../../src/gpu/scenery-draw.ts) and [shadows](../../src/gpu/shadows.ts).
 
 Every one needs its own **material number**, which the shader writes for the Probe. Take the next free one and name it in `identify` and `zoneForTag` in [probe.ts](../../src/gpu/probe.ts). A test refuses a number that two shaders share.
 
 ## A number for a shader
 
-1. Add the field at the end of `Globals` in [common.wgsl](../../src/gpu/common.wgsl).
-2. Add the value at the same place in the array in `Renderer.render`. Three pieces follow the array: phase, real falls and surges.
-3. Look for fixed positions. [poppy-monitor.ts](../../src/gpu/poppy-monitor.ts) and [local-reflection.ts](../../src/gpu/local-reflection.ts) read some fields by number, and a field inserted before them moves those **quietly**.
+1. Add a field in declaration order in `Globals` in [common.wgsl](../../src/gpu/common.wgsl). Use `vec4f`, `mat4x4f` or a fixed array of `vec4f`. Other layouts need explicit support in the [generator](../../build/global-layout.mjs).
+2. Run `npm run generate:globals`. Commit the generated [float offsets](../../src/gpu/frame/globals.ts) with the shader. Use `globalOffset` to access a field from a monitor or another camera.
+3. Add the data to the corresponding [frame writer](../../src/gpu/frame). Use `row` for four scalars, `vector` for a 3D vector and a scalar, or `block` for consecutive data. A block has one named start, so test the meaning and order of its contents separately.
+4. Run `npm run format:gpu`, `npm run check:gpu` and `node --test tests/frame-room.test.mjs`. Compare a real scene using [the paired tests](WEBGPU.md#stress-live-edits).
 
 A length check misses two swapped values of the same size. Before reorganizing the writer, run
 `node build/compare-shader-numbers.mjs ../reference` from the project root. Use a trusted checkout
@@ -162,7 +163,7 @@ types and byte offsets in Globals, then compares each upload for a live frame, a
 with four orbs and a photo of each preset. To split the work four ways, append `0/4`, `1/4`,
 `2/4` or `3/4` and run all four. The audit records commands. Use the native suite for pixels.
 
-If the number can move a shadow, change the sky or switch on a pipeline, it also belongs in `shadowKey`, in `staticSkyKey` in [static-sky.ts](../../src/gpu/static-sky.ts), or in `hint`. Without it the picture is stale, or freezes once. Both are **quiet**.
+If the number moves a shadow, include it in `casterKey` in [shadows.ts](../../src/gpu/shadows.ts). If it changes a cached sky, update `staticSkyKey` in [static-sky.ts](../../src/gpu/static-sky.ts). If it enables another pipeline, teach [scene-hints.ts](../../src/gpu/scene-hints.ts) when to start compilation.
 
 ## Simulation state
 

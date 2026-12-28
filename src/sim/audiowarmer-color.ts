@@ -1,3 +1,5 @@
+import type { oxide } from '../audio/oxide'
+
 /**
  * AUDIOWARMER colour stages. These are original approximations of four
  * circuit families. Both the silent transfer display and the oversampled
@@ -31,7 +33,7 @@ export function diodePair() {
 }
 
 // Self-contained for serialization to AudioWorkletGlobalScope.
-export function warmStage(rate: number, pair: Float64Array) {
+export function warmStage(rate: number, pair: Float64Array, stock?: ReturnType<typeof oxide>) {
   const pole = (hz: number) => -Math.expm1(-2 * Math.PI * hz / rate)
   const original = pole(3200), lift = 1.1, bite = 1.5
   const lean = .13, leaned = lean / Math.sqrt(1 + lean * lean), even = (1 + lean * lean) ** 1.5
@@ -52,6 +54,7 @@ export function warmStage(rate: number, pair: Float64Array) {
   const state = [2, 6, 2, 2, 2].map(size => new Float64Array(size))
 
   function clear(model?: number) {
+    if (model === undefined || model === 1) stock?.clear()
     if (model === undefined) {
       for (let i = 0; i < state.length; i++) state[i]!.fill(0)
     } else state[model]?.fill(0)
@@ -60,6 +63,7 @@ export function warmStage(rate: number, pair: Float64Array) {
   function render(model: number, input: Float64Array, out: Float64Array, count: number) {
     const z = state[model] ?? state[0]!
     if (model === 1) {
+      const tape = stock?.active ? stock : undefined
       let band = z[0]!, low = z[1]!, pre = z[2]!, magnet = z[3]!, playback = z[4]!, top = z[5]!
       for (let i = 0; i < count; i++) {
         const x = input[i]!
@@ -71,7 +75,8 @@ export function warmStage(rate: number, pair: Float64Array) {
         // Part of the previous magnetisation remains in the record path.
         const field = 1.65 * (signal + .86 * (signal - pre)) + .14 * magnet
         magnet += erase * (field / Math.sqrt(1 + field * field) - magnet)
-        const y = (.86 * magnet / 1.65 + .86 * (1 - bias) * playback) / (1 + .86 * (1 - bias))
+        const recorded = tape ? .86 * tape.tick(signal + .86 * (signal - pre), magnet / 1.65) : .86 * magnet / 1.65
+        const y = (recorded + .86 * (1 - bias) * playback) / (1 + .86 * (1 - bias))
         playback += bias * (y - playback)
         top += gap * (y - top)
         out[i] = top

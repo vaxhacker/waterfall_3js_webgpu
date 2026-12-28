@@ -23,7 +23,6 @@ export class MaterialEdit extends ColorPanel {
   declare endpoint?: string
   declare coverage?: number
   declare full?: boolean
-  protected override get directEdits() { return !this.full }
   constructor() {
     super()
     this.compactSliders = true

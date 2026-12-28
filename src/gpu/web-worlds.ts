@@ -53,12 +53,13 @@ function surface(points: number[], indices?: number[]) {
 // out to the pier, then run the moulding back along the same curve.
 function arch(m: ModelKit) {
   const z = 1.6 * Math.cos(tau / 12)
-  const trim: number[] = [], wall: number[] = []
+  const trim: number[] = [],
+    wall: number[] = []
   const face = (p: number[], a: Point3, b: Point3, c: Point3, d: Point3) =>
     p.push(...a, ...b, ...c, ...c, ...d, ...a)
   function section(i: number, inset: number, depth: number) {
     const t = Math.abs(i / 8)
-    const x = Math.sign(i) * (0.69 + inset) * Math.sin(t * tau / 4)
+    const x = Math.sign(i) * (0.69 + inset) * Math.sin((t * tau) / 4)
     const y = 2.56 + (0.765 + inset) * (1 - 0.54 * t - 0.46 * t * t)
     return {
       front: [x, y, z + depth],
@@ -68,8 +69,10 @@ function arch(m: ModelKit) {
     } as const
   }
   for (let i = -8; i < 8; i++) {
-    const a = section(i, 0, 0.12), b = section(i + 1, 0, 0.12)
-    const c = section(i, 0.067, 0.087), d = section(i + 1, 0.067, 0.087)
+    const a = section(i, 0, 0.12),
+      b = section(i + 1, 0, 0.12)
+    const c = section(i, 0.067, 0.087),
+      d = section(i + 1, 0.067, 0.087)
     face(trim, a.front, b.front, d.front, c.front)
     face(trim, b.back, a.back, c.back, d.back)
     face(trim, a.back, b.back, b.front, a.front)
@@ -94,7 +97,7 @@ function arcade(m: ModelKit) {
   m.column([0, 0.718, z], 0.127, 0.196, 0.104, brass, 0, 8)
   m.column([0, 1.57, z], 0.088, 0.12, 1.63, limestone)
   for (let j = 0; j < 6; j++) {
-    const a = j * tau / 6
+    const a = (j * tau) / 6
     const flute = (y: number, r: number): Point3 => [r * Math.sin(a), y, z + r * Math.cos(a)]
     beam(m, flute(0.81, 0.114), flute(2.29, 0.085), 0.021, alloy, 0)
   }
@@ -121,16 +124,20 @@ function canopy(m: ModelKit) {
   m.column([0, 3.771, 0], 1.55, 2.065, 0.097, copper, 0, 6)
   m.column([0, 3.835, 0], 1.51, 1.58, 0.063, brass, 0, 24)
   const profile = (i: number, j: number): Point3 => {
-    const a = i * tau / 24, t = j * 1.39 / 6
+    const a = (i * tau) / 24,
+      t = (j * 1.39) / 6
     const r = 1.49 * Math.cos(t)
     return [r * Math.sin(a), 3.86 + 0.93 * Math.sin(t), r * Math.cos(a)]
   }
-  const dark: number[] = [], bright: number[] = []
+  const dark: number[] = [],
+    bright: number[] = []
   for (let i = 0; i < 24; i++) {
     const panel = i % 4 === 0 || i % 4 === 3 ? dark : bright
     for (let j = 0; j < 6; j++) {
-      const a = profile(i, j), b = profile(i + 1, j)
-      const c = profile(i + 1, j + 1), d = profile(i, j + 1)
+      const a = profile(i, j),
+        b = profile(i + 1, j)
+      const c = profile(i + 1, j + 1),
+        d = profile(i, j + 1)
       panel.push(...a, ...b, ...c, ...a, ...c, ...d)
       if (i % 2 === 0) beam(m, a, d, 0.037, brass, 0)
     }
@@ -156,19 +163,22 @@ function courseFace({ points, indices }: { points: readonly number[]; indices: r
 function vaulted(m: ModelKit, edition: number) {
   function post(x: number, z: number, height: number) {
     const [base, shaft, cap, lip, top] = w.layers
-    m.group(move(x, 0, z).scale(new Vector3(w.scale[0] * girth, w.scale[1] * height, w.scale[2] * girth)), () => {
-      m.box(base, w.sizes[0], slate)
-      m.column(shaft, w.radius, w.radius, w.height, limestone, 0, 20)
-      m.group(move(...cap), () => m.add(courseFace(w.capital), brass))
-      m.box(lip, w.sizes[1], brass)
-      m.box(top, w.sizes[2], slate)
-    })
+    m.group(
+      move(x, 0, z).scale(new Vector3(w.scale[0] * girth, w.scale[1] * height, w.scale[2] * girth)),
+      () => {
+        m.box(base, w.sizes[0], slate)
+        m.column(shaft, w.radius, w.radius, w.height, limestone, 0, 20)
+        m.group(move(...cap), () => m.add(courseFace(w.capital), brass))
+        m.box(lip, w.sizes[1], brass)
+        m.box(top, w.sizes[2], slate)
+      },
+    )
   }
 
   function bay(x: number, y: number, z: number, span = 1, alongZ = false) {
     m.group(move(x, y, z).scale(new Vector3(alongZ ? 1 : span, span, alongZ ? span : 1)), () => {
       for (let i = 0; i < 4; i++) {
-        m.group(turn(i * tau / 4), () => {
+        m.group(turn((i * tau) / 4), () => {
           m.add(courseFace(w.vault), lapis)
           m.group(move(...w.inset), () => m.add(courseFace(w.rib), brass))
         })
@@ -181,37 +191,37 @@ function vaulted(m: ModelKit, edition: number) {
   const wings = edition !== 1
   const cross = edition === 3
   // Leave a clear radius of 1.38 around the rotating rings at full size.
-  const girth = wings ? .7 : 1
-  const span = cross ? .27 : .38
-  const scale = new Vector3(cross ? 1.12 : wings ? .94 : 1.23, .97, cross ? 1.12 : 1.23)
+  const girth = wings ? 0.7 : 1
+  const span = cross ? 0.27 : 0.38
+  const scale = new Vector3(cross ? 1.12 : wings ? 0.94 : 1.23, 0.97, cross ? 1.12 : 1.23)
   const reach = cross ? 1.75 : 1.4
   const width = cross ? 1.75 : wings ? 2.08 : 1.4
-  m.group(move(0, .46, 0).scale(scale), () => {
-    m.box([0, -.8, 0], [width * 2, 1.6, reach * 2], slate)
-    m.box([0, -.105, 0], [width * 2 + .018, .035, reach * 2 + .018], brass)
+  m.group(move(0, 0.46, 0).scale(scale), () => {
+    m.box([0, -0.8, 0], [width * 2, 1.6, reach * 2], slate)
+    m.box([0, -0.105, 0], [width * 2 + 0.018, 0.035, reach * 2 + 0.018], brass)
     for (const [x, y, z] of w.bays) {
       if (!x && !z) bay(x, y, z)
       else if ((wings && x) || (cross && z)) {
-        bay(Math.sign(x) * (1 + span), y * .72, Math.sign(z) * (1 + span), span, !!z)
+        bay(Math.sign(x) * (1 + span), y * 0.72, Math.sign(z) * (1 + span), span, !!z)
       }
     }
     for (const [x, , z] of w.posts) {
       if (Math.abs(x) === 1 && Math.abs(z) === 1) post(x, z, 1)
-      else if (wings && Math.abs(x) === 3) post(Math.sign(x) * (1 + 2 * span), z, .72)
-      else if (cross && Math.abs(z) === 3) post(x, Math.sign(z) * (1 + 2 * span), .72)
+      else if (wings && Math.abs(x) === 3) post(Math.sign(x) * (1 + 2 * span), z, 0.72)
+      else if (cross && Math.abs(z) === 3) post(x, Math.sign(z) * (1 + 2 * span), 0.72)
     }
     for (const side of [-1, 1]) {
-      const x = side * width * .94
-      m.box([x, .026, 0], [.064, .05, 2.02], brass)
+      const x = side * width * 0.94
+      m.box([x, 0.026, 0], [0.064, 0.05, 2.02], brass)
     }
   })
   for (let i = 0; i < 4; i++) {
-    const edge = reach * scale.z + .11 + i * .22
-    const width = 1.46 + i * .14
-    const y = .37 - .103 * i
-    m.box([0, y - .45, edge], [width, .9, .22], slate)
-    m.box([0, y, edge], [width + .015, .029, .22], plaster)
-    m.box([0, y - .017, edge + .11], [width, .025, .018], brass)
+    const edge = reach * scale.z + 0.11 + i * 0.22
+    const width = 1.46 + i * 0.14
+    const y = 0.37 - 0.103 * i
+    m.box([0, y - 0.45, edge], [width, 0.9, 0.22], slate)
+    m.box([0, y, edge], [width + 0.015, 0.029, 0.22], plaster)
+    m.box([0, y - 0.017, edge + 0.11], [width, 0.025, 0.018], brass)
   }
 }
 
@@ -229,7 +239,9 @@ function dome(m: ModelKit) {
   // A splayed flight with light along the nosings and a pair of little
   // planets on the newels. The lowest riser continues below the pool.
   for (let i = 0; i < 5; i++) {
-    const y = 0.483 - 0.107 * i, z = 1.69 + 0.204 * i, w = 1.18 + i * 0.12
+    const y = 0.483 - 0.107 * i,
+      z = 1.69 + 0.204 * i,
+      w = 1.18 + i * 0.12
     m.box([0, y / 2 - 0.15, z], [w, y + 0.3, 0.212], lapis)
     m.box([0, y - 0.013, z], [w + 0.024, 0.044, 0.224], limestone)
     m.box([0, y - 0.047, z + 0.105], [w, 0.025, 0.018], brass)
@@ -474,22 +486,23 @@ export function mill(edition = 0) {
   if (edition) {
     // Windmill.wrl's cylindrical mill and projecting door, with the
     // articulated sails and jetty anchored at the existing shaft.
-    m.column([0, 1.53, 0], .93, .93, 3.08, plaster, house, 20)
+    m.column([0, 1.53, 0], 0.93, 0.93, 3.08, plaster, house, 20)
     // The projecting rim stays behind the back of the inclined sail stock.
-    m.column([0, 3.68, 0], .045, .99, 1.24, clay, 13, 20)
-    m.column([0, 3.07, 0], 1.01, 1.01, .074, brass, house, 20)
-    m.ball([0, 4.34, 0], [.088, .088, .088], brass, house)
-    m.group(turn(tau / 8).multiply(move(0, .24, .934)), () => {
-      m.add(courseFace(w.millDoor).scale(.43, .46, .42), teak, house)
-      m.box([0, .95, .073], [.285, .36, .02], lamp, house)
-      m.box([0, .95, .09], [.025, .36, .03], brass, house)
-      m.box([0, .95, .09], [.28, .025, .03], brass, house)
+    m.column([0, 3.68, 0], 0.045, 0.99, 1.24, clay, 13, 20)
+    m.column([0, 3.07, 0], 1.01, 1.01, 0.074, brass, house, 20)
+    m.ball([0, 4.34, 0], [0.088, 0.088, 0.088], brass, house)
+    m.group(turn(tau / 8).multiply(move(0, 0.24, 0.934)), () => {
+      m.add(courseFace(w.millDoor).scale(0.43, 0.46, 0.42), teak, house)
+      m.box([0, 0.95, 0.073], [0.285, 0.36, 0.02], lamp, house)
+      m.box([0, 0.95, 0.09], [0.025, 0.36, 0.03], brass, house)
+      m.box([0, 0.95, 0.09], [0.28, 0.025, 0.03], brass, house)
     })
-    for (let i = 0; i < 10; i++) m.group(turn(i * tau / 10), () => {
-      m.box([0, 2.38, .93], [.255, .63, .051], lapis, house)
-      m.box([0, 2.37, .962], [.16, .5, .018], lamp, house)
-      m.box([0, 2.38, .98], [.2, .038, .026], brass, house)
-    })
+    for (let i = 0; i < 10; i++)
+      m.group(turn((i * tau) / 10), () => {
+        m.box([0, 2.38, 0.93], [0.255, 0.63, 0.051], lapis, house)
+        m.box([0, 2.37, 0.962], [0.16, 0.5, 0.018], lamp, house)
+        m.box([0, 2.38, 0.98], [0.2, 0.038, 0.026], brass, house)
+      })
   } else millTower(m)
   m.group(turn(tau / 8), () => jetty(m))
   if (!edition) millCap(m)
@@ -518,14 +531,18 @@ export function saucer(edition = 0) {
         const matrix = parent.clone().multiply(transform)
         // The tail reuses the two wings and fuselage at 40 percent.
         if (i === 6) hull(matrix, 3)
-        else m.add(new SphereGeometry(1, 20, 12).applyMatrix4(matrix),
-          [blue, blue, alloy, lapis, brass, brass, 0, copper][i]!, 20)
+        else
+          m.add(
+            new SphereGeometry(1, 20, 12).applyMatrix4(matrix),
+            [blue, blue, alloy, lapis, brass, brass, 0, copper][i]!,
+            20,
+          )
       }
     }
-    hull(new Matrix4().makeScale(.46, .46, .46), w.plane.length)
+    hull(new Matrix4().makeScale(0.46, 0.46, 0.46), w.plane.length)
     for (const sign of [-1, 1]) {
-      m.ball([-.55, 0, sign * .69], [.07, .04, .045], lamp, 20)
-      m.ball([-.34, .005, sign * .69], [.26, .045, .075], alloy, 20)
+      m.ball([-0.55, 0, sign * 0.69], [0.07, 0.04, 0.045], lamp, 20)
+      m.ball([-0.34, 0.005, sign * 0.69], [0.26, 0.045, 0.075], alloy, 20)
     }
     return m.mesh()
   }
@@ -554,18 +571,19 @@ export function tower(edition = 0) {
     const floor = 31 + i
     if (edition) {
       // Eight repeated TowerPart bays per floor around a lit core.
-      const radius = r * .49
-      m.group(move(0, .19 + i * .683, 0), () => {
-        m.column([0, .34, 0], radius * .5, radius * .5, .68, lapis, floor, 16)
-        m.column([0, .345, 0], radius * .52, radius * .52, .206, lamp, floor, 16)
-        m.column([0, .65, 0], radius * 1.12, radius * 1.12, .073, brass, floor, 8)
-        for (let j = 0; j < 8; j++) m.group(turn((j + .5) * tau / 8), () => {
-          const half = radius * Math.sin(tau / 16)
-          const z = radius * Math.cos(tau / 16)
-          m.add(courseFace(w.arch).scale(half, .26, 1).translate(0, .32, z), limestone, floor)
-          m.add(courseFace(w.pier).scale(.09, .095, .09).translate(-half, .3325, z), brass, floor)
-          m.column([-half, .31, z], .035, .041, .62, limestone, floor, 6)
-        })
+      const radius = r * 0.49
+      m.group(move(0, 0.19 + i * 0.683, 0), () => {
+        m.column([0, 0.34, 0], radius * 0.5, radius * 0.5, 0.68, lapis, floor, 16)
+        m.column([0, 0.345, 0], radius * 0.52, radius * 0.52, 0.206, lamp, floor, 16)
+        m.column([0, 0.65, 0], radius * 1.12, radius * 1.12, 0.073, brass, floor, 8)
+        for (let j = 0; j < 8; j++)
+          m.group(turn(((j + 0.5) * tau) / 8), () => {
+            const half = radius * Math.sin(tau / 16)
+            const z = radius * Math.cos(tau / 16)
+            m.add(courseFace(w.arch).scale(half, 0.26, 1).translate(0, 0.32, z), limestone, floor)
+            m.add(courseFace(w.pier).scale(0.09, 0.095, 0.09).translate(-half, 0.3325, z), brass, floor)
+            m.column([-half, 0.31, z], 0.035, 0.041, 0.62, limestone, floor, 6)
+          })
       })
       continue
     }
@@ -593,20 +611,21 @@ export function study(edition = 0) {
   const m = new ModelKit()
   if (edition) {
     // GlowDoor and the floating Tread from the Doorway example.
-    m.group(move(0, -.55, -.4).scale(new Vector3(.215, .215, .215)), () => {
+    m.group(move(0, -0.55, -0.4).scale(new Vector3(0.215, 0.215, 0.215)), () => {
       m.add(courseFace(w.door).scale(1.17, 1.09, 1.1), brass, 50)
-      m.add(courseFace(w.door).translate(0, 0, .04), lamp, 50)
-      m.add(courseFace(w.handle).translate(0, 0, .055), slate, 50)
-      m.add(courseFace(w.door).scale(.96, .98, 1).translate(0, 0, -.09), lamp, 50)
+      m.add(courseFace(w.door).translate(0, 0, 0.04), lamp, 50)
+      m.add(courseFace(w.handle).translate(0, 0, 0.055), slate, 50)
+      m.add(courseFace(w.door).scale(0.96, 0.98, 1).translate(0, 0, -0.09), lamp, 50)
     })
     for (let i = 0; i < 4; i++) {
-      m.group(move(0, -.56 - i * .125, -.31 + i * .29).scale(new Vector3(.146, .146, .146)), () => {
+      m.group(move(0, -0.56 - i * 0.125, -0.31 + i * 0.29).scale(new Vector3(0.146, 0.146, 0.146)), () => {
         m.box([0, 0, 0], w.tread, slate, 50)
-        m.box([0, 0, 1], [10, .12, .08], brass, 50)
-        if (i === 0 || i === 3) for (const [x, y, z] of w.finials) {
-          if (y === 1) m.ball([x, y, z], [1, 1, 1], alloy, 50, 12)
-          else m.add(courseFace(w.pyramid).scale(1, .52, 1).translate(x, y, z), brass, 50)
-        }
+        m.box([0, 0, 1], [10, 0.12, 0.08], brass, 50)
+        if (i === 0 || i === 3)
+          for (const [x, y, z] of w.finials) {
+            if (y === 1) m.ball([x, y, z], [1, 1, 1], alloy, 50, 12)
+            else m.add(courseFace(w.pyramid).scale(1, 0.52, 1).translate(x, y, z), brass, 50)
+          }
       })
     }
     return m.mesh()

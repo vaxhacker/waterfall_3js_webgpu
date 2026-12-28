@@ -32,12 +32,17 @@ const buildingsOf = (terrain: Terrain, vertices: Float32Array, buildings: Landsc
 /** A scene picked while the page loads can ask before the scans are here.
  * False if they fail or take too long. */
 function scansLoaded() {
-  return new Promise<boolean>((resolve) => {
+  return new Promise<boolean>(resolve => {
     const late = setTimeout(() => resolve(false), patience)
-    void loadScans().then(() => true, () => false).then((loaded) => {
-      clearTimeout(late)
-      resolve(loaded)
-    })
+    void loadScans()
+      .then(
+        () => true,
+        () => false,
+      )
+      .then(loaded => {
+        clearTimeout(late)
+        resolve(loaded)
+      })
   })
 }
 
@@ -68,7 +73,7 @@ export class LandscapeWorker {
       // Missing scans are no fault of the worker. The next landscape tries again.
       // Of several that waited, the first has the worker, as always.
       const { released } = this
-      if (!await scansLoaded() || released !== this.released || this.pending || this.failed) return
+      if (!(await scansLoaded()) || released !== this.released || this.pending || this.failed) return
     }
     try {
       if (!this.worker) {
@@ -79,8 +84,9 @@ export class LandscapeWorker {
         this.worker.postMessage({ scans: fieldScans() })
       }
       const worker = this.worker
-      const id = ++this.sequence, land = landSettings(materializeFrame(settings))
-      const reply = new Promise<LandscapeData | undefined>((resolve) => {
+      const id = ++this.sequence,
+        land = landSettings(materializeFrame(settings))
+      const reply = new Promise<LandscapeData | undefined>(resolve => {
         this.pending = resolve
         worker.onmessage = ({ data }: MessageEvent<Result>) => {
           if (id !== data.id || worker !== this.worker) return
@@ -92,7 +98,11 @@ export class LandscapeWorker {
           terrain.channelSolid = data.channelSolid
           terrain.channelRocks = data.channelRocks
           const { built, vertices, buildings } = data
-          terrain.buildings = built ? new Buildings(buildings, built) : compact ? buildingsAgain(land, miniature, terrain, buildings) : buildingsOf(terrain, vertices, buildings)
+          terrain.buildings = built
+            ? new Buildings(buildings, built)
+            : compact
+              ? buildingsAgain(land, miniature, terrain, buildings)
+              : buildingsOf(terrain, vertices, buildings)
           terrain.plants = data.plants
           terrain.branches = data.branches
           terrain.vines = data.vines
@@ -112,7 +122,12 @@ export class LandscapeWorker {
       // Resolve an implicit bank on the page, without baking it into the
       // original scene. The terrain key and worker then see the same arms.
       const macroMap = landscapeBank(settings)
-      worker.postMessage({ id, settings: macroMap === land.macroMap ? land : { ...land, macroMap }, miniature, compact })
+      worker.postMessage({
+        id,
+        settings: macroMap === land.macroMap ? land : { ...land, macroMap },
+        miniature,
+        compact,
+      })
       // Failed workers report an error. A hung job must also yield to the
       // normal CPU fallback, including in the single-file edition. One slow
       // job ends only this worker. The next landscape starts another.
@@ -127,7 +142,10 @@ export class LandscapeWorker {
     }
   }
   private fail(cause?: unknown) {
-    logger('Performance').warn('Landscapes are built without the helper, so opening a scene can stutter', cause)
+    logger('Performance').warn(
+      'Landscapes are built without the helper, so opening a scene can stutter',
+      cause,
+    )
     this.failed = true
     this.release()
   }
