@@ -4,6 +4,7 @@ import emblem from '../../public/icon.svg' with { type: 'text' }
 
 const symbols = {
   ...toolGlyphs,
+  calculator: 'M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2ZM8 6h8v3H8zM8 13h.2m3.8 0h.2m3.8 0h.2M8 17h.2m3.8 0h.2m3.8 0h.2',
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 6v6l4 2',
   layers: 'M2 8l10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5',
   star: 'M12 2 15 8.4 22 9.3 16.9 14.2 18.2 21 12 17.7 5.8 21 7.1 14.2 2 9.3 9 8.4Z',

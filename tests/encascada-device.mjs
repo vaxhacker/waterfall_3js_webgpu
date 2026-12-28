@@ -58,6 +58,32 @@ export async function checkEncascada(page) {
     await page.waitForFunction(() => document.querySelector('#book-test').signals.some(([type]) => type === 'scene-picture'))
     assert.deepEqual(await requests(), [], 'opening the book asks the simulator for nothing but a picture')
 
+    // The worksheet is a page in this book with its own history and focus.
+    await book.evaluate(el => {
+      el.renderer = () => {
+        el.playing = true
+        return () => { el.playing = false }
+      }
+    })
+    const cover = book.locator('featured-fall')
+    await cover.getByRole('button', { name: 'Play', exact: true }).click()
+    assert.equal(await book.evaluate(el => el.playing), true)
+    await key('Calculator').press('Enter')
+    await book.locator('title-band h2:focus').waitFor()
+    assert.equal(await focused(), 'Waterfall calculator')
+    assert.equal(await book.evaluate(el => el.playing), false, 'Calculator releases the live picture')
+    assert.equal(await key('Calculator').getAttribute('aria-current'), 'page')
+    await book.getByRole('spinbutton', { name: /Vertical drop/ }).fill('18')
+    await page.keyboard.press('Alt+ArrowLeft')
+    await list.waitFor()
+    await cover.getByRole('button', { name: 'Play', exact: true }).waitFor()
+    await book.evaluate(el => { el.renderer = undefined })
+    await key('Forward').click()
+    assert.equal(await book.getByRole('spinbutton', { name: /Vertical drop/ }).inputValue(), '18')
+    await key('Back').click()
+    await list.waitFor()
+    assert.deepEqual(await requests(), [], 'opening the calculator stays in Encascada')
+
     // Find by a local name, with the keyboard alone, and come back to it.
     await key('Contents').click()
     const field = book.getByRole('searchbox', { name: 'Search articles' })
@@ -218,7 +244,7 @@ export async function checkEncascada(page) {
     await page.emulateMedia({ reducedMotion: null })
     await page.setViewportSize(size)
   }
-  console.log('Encascada · search, history, articles, atlas, scale, timeline, ten diagrams, options and 320 px width passed')
+  console.log('Encascada · search, history, articles, atlas, scale, timeline, ten diagrams, calculator, options and 320 px width passed')
 }
 
 /** The atlas, the scale chart and the timeline, by pointer and by key. */
@@ -575,6 +601,14 @@ async function checkPhone(page, book, open) {
     await fits(name)
   }
   await scrollDiagrams(page, book)
+  await key(book, 'Calculator').click()
+  await book.locator('waterfall-calculator summary').click()
+  await fits('calculator page')
+  await page.setViewportSize({ width: 410, height: 780 })
+  await key(book, 'Back').click()
+  const picture = book.locator('diagrams-page picture-key canvas').first()
+  await page.waitForFunction(el => el.width === Math.round(el.clientWidth * Math.min(2, devicePixelRatio)), await picture.elementHandle())
+  await page.setViewportSize({ width: 320, height: 568 })
   await open('yosemite')
   await book.locator('details.calculator > summary').click()
   await book.locator('waterfall-calculator summary').click()
@@ -608,6 +642,13 @@ async function checkCalculator(book, open) {
   assert.match(await results.innerText(), /251\.1 kW/)
   await field(/Vertical drop/).fill('12.8')
   assert.match(await results.innerText(), /502\.3 kW/)
+  await key(book, 'Calculator').click()
+  assert.equal(await calc.count(), 1, 'only one worksheet is visible')
+  assert.equal(await field(/Vertical drop/).inputValue(), '18', 'the toolbar keeps its own edits')
+  await key(book, 'Calculator').click()
+  await key(book, 'Back').click()
+  await summary.waitFor()
+  assert.equal(await field(/Vertical drop/).inputValue(), '12.8', 'Back restores the article example')
   await field(/Wet crest width/).fill('')
   await calc.getByRole('alert').waitFor()
   assert.equal(await results.count(), 0, 'invalid input must not leave stale results')

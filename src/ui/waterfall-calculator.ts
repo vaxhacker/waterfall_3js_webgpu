@@ -32,7 +32,7 @@ const sources = [s.stream, s.critical, s.endDepth, s.flight, s.nappe, s.air, s.r
   { title: 'Niagara Falls facts and history', publisher: 'Niagara Falls Tourism', url: 'https://www.niagarafallstourism.com/sites/default/files/2024-06/general-_facts_and_history_2023.pdf' },
 ]
 
-/** The same worksheet in a window, its preview and a book article.
+/** One worksheet for the book toolbar and the worked examples in articles.
  * All state belongs to this instance. No scene settings or animation loop. */
 export class WaterfallCalculator extends LitElement {
   static override styles = styles
@@ -188,7 +188,6 @@ export class WaterfallCalculator extends LitElement {
       message = e.message
     }
     return html`<div class="sheet">
-      <header><h2>Waterfall calculator</h2><span>SI units</span></header>
       <div class="body">
         <div class="work">
           ${this.controls()}

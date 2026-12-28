@@ -741,8 +741,7 @@ small {
   --window-width: min(1200px, 100vw - 16px);
   left: clamp(8px, 1vw, 18px);
 }
-:host(#calculator) #content:not([hidden]) { padding: 0; }
-:host(#calculator), :host(#encascada) {
+:host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
 }
