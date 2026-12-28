@@ -63,7 +63,7 @@ export async function checkPanFord(page) {
       const root = el.shadowRoot, found = [], box = e => e.getBoundingClientRect()
       const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1
       const words = [...root.querySelectorAll('.cell')].flatMap(cell => {
-        const inside = [...cell.querySelectorAll('setting-face,.read span,precise-value,.tag,key-rack,choice-wheel,button')]
+        const inside = [...cell.querySelectorAll('beat-strip,setting-face,.read span,precise-value,.tag,key-rack,choice-wheel,button')]
         return inside.map(e => ({ cell: cell.dataset.cell ?? 'stop', box: box(e), group: box(cell.closest('section')) }))
       })
       for (const { cell, box: a, group } of words) if (a.left < group.left - 1 || a.right > group.right + 1 || a.bottom > group.bottom + 1) found.push(`${cell} leaves its group`)
@@ -182,7 +182,8 @@ export async function checkPanFord(page) {
       await control.press(was > (await control.evaluate(el => (Number(el.min) + Number(el.max)) / 2)) ? 'Home' : 'End')
       assert.notEqual(await read(key), was, `${label} by keyboard`)
       const turned = await read(key), low = await control.evaluate(el => el.valueAsNumber <= Number(el.min))
-      await drag(control, 0, low ? -60 : 60)
+      if (key === 'audioPanFordBeats') await drag(control, low ? 40 : -40, 0)
+      else await drag(control, 0, low ? -60 : 60)
       assert.notEqual(await read(key), turned, `${label} by dragging`)
       assert.equal(await line.evaluate(el => el.param), key)
     }

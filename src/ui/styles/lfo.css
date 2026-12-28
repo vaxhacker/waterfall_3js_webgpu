@@ -128,6 +128,7 @@ header face-picker {
   mask-composite: intersect;
 }
 .rate .knob { z-index: 1; }
+.rate beat-strip { --accent: var(--signal); z-index: 1; }
 .pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -2,7 +2,7 @@ import { inputDispatcher } from '../controls/input-dispatcher'
 import { guard } from 'lit/directives/guard.js'
 import { dialNumber } from './setting-step'
 import { indexedSelect, selectField } from './select-field'
-import { isBeatList } from './studio-options'
+import { beatTime, studioBeats } from './studio-options'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
 import { ControlScene } from './control-scene'
@@ -21,9 +21,10 @@ export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
 import { DialGesture } from './dial-gesture'
-import './beat-dial'
+import './beat-strip'
 import './face-picker'
-import { studioDiagrams } from './studio-diagrams'
+import './picture-choice'
+import { rhythmChoices, studioDiagrams } from './studio-diagrams'
 import { SceneGesture } from './scene-gesture'
 import dressedStyles from './styles/dressed-slider.css'
 import type { ControlStyle, LabelStyle, Wallpaper } from '../sim/macro-look'
@@ -393,6 +394,7 @@ export abstract class SettingsPanel extends LitElement {
   private numeric(editor: ReturnType<typeof numberEditor>, label: string, action?: TemplateResult,
     rotary = false, idleHint?: string, dress?: SliderDress, live?: number) {
     const { key } = editor
+    if (studioBeats(key)) return this.beatStrip(key, label, this.settings, idleHint)
     if (editor.kind === 'indexed') return this.select(label, key, editor.options)
     if (editor.kind === 'switch') return this.toggle(label, key)
     const dials = this.dialValues
@@ -440,15 +442,22 @@ export abstract class SettingsPanel extends LitElement {
     const editor = numberEditor(key)
     if (editor.kind !== 'indexed') return this.control(key, label)
     const { options } = editor
-    if (isBeatList(options)) return this.beatDial(key, label, options, undefined, this.settings, idle)
+    if (studioBeats(key)) return this.beatStrip(key, label, this.settings, idle)
     const selected = Math.round(this.writtenDials[key])
-    const pictures = studioDiagrams(options)
-    if (pictures) {
+    const rhythm = rhythmChoices(options)
+    const pictures = rhythm ? undefined : studioDiagrams(options)
+    if (rhythm || pictures) {
       const choose = (event: CustomEvent<string>) => {
         event.stopPropagation()
         const index = options.indexOf(event.detail)
         if (index >= 0 && index !== selected) this.tune({ [key]: index })
       }
+      if (rhythm) return html`<div class="device-choice rhythm-choice" data-choices=${rhythm.length}>
+        <span data-tip=${idle ?? advice[key]}>${label}</span>
+        <picture-choice style=${`--columns:${rhythm.length}`} .label=${label} .setting=${key} .value=${options[selected]}
+          .hint=${idle ?? advice[key]} .options=${rhythm} @choose=${choose}></picture-choice>
+        ${this.routing(key, label)}
+      </div>`
       return html`<div class="device-choice">
         <div class="sketched" data-tip=${idle ?? advice[key]}>${label}
           <face-picker .label=${label} .setting=${key} .value=${options[selected]}
@@ -469,11 +478,12 @@ export abstract class SettingsPanel extends LitElement {
     return this.slider(key, label, undefined, true)
   }
 
-  protected beatDial(key: Parameter, label: string, names: readonly string[], ms?: number,
-    live = this.settings, idle?: string) {
-    return html`<beat-dial .scene=${this.sliderVisit} .param=${key} .label=${label}
-      .value=${this.writtenDials[key]} .live=${live[key]} .names=${names} .ms=${ms}
-      .hint=${advice[key]} .idle=${idle}>${this.routing(key, label)}</beat-dial>`
+  protected beatStrip(key: Parameter, label: string, live = this.settings, idle?: string) {
+    const scale = studioBeats(key)
+    if (!scale) return this.slider(key, label)
+    return html`<beat-strip .scene=${this.sliderVisit} .param=${key} .label=${label}
+      .value=${this.writtenDials[key]} .live=${live[key]} .scale=${scale} .ms=${beatTime(key, scale, live)}
+      .hint=${advice[key]} .idle=${idle}>${this.routing(key, label)}</beat-strip>`
   }
 
   protected sliders(...keys: Parameter[]) {

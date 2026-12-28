@@ -3,6 +3,7 @@ import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'l
 import { isMacro } from '../sim/macro-dials'
 import type { Parameter, Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
+import { beatTime, studioBeats } from './studio-options'
 import { emit, SettingsPanel, type Field } from './fields'
 import { inactiveSetting } from './setting-availability'
 import { readFeed, type SettingFeed } from './setting-feed'
@@ -25,6 +26,9 @@ const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
 export function moved(a: Settings, b: Settings, field: Field) {
   if (a[field] !== b[field] || isMacro(field)) return true
   const key = field as Parameter
+  // The sounding gap can change when only tempo, offset or sync changes.
+  const scale = studioBeats(key)
+  if (scale && beatTime(key, scale, a) !== beatTime(key, scale, b)) return true
   return wiring.some((part) => a[part] !== b[part] && a[part]?.[key] !== b[part]?.[key])
 }
 
@@ -126,7 +130,7 @@ export class SettingRow extends SettingsPanel {
   }
   private readonly reset = () => {
     // This button goes away with the change. Keep the keyboard on the row.
-    const control = this.renderRoot.querySelector('flow-slider, flow-select, precise-value, gate-steps')
+    const control = this.renderRoot.querySelector('flow-slider, flow-select, beat-strip, precise-value, gate-steps')
     const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select, [data-entry]') ?? this.markedInput()
     target?.focus({ preventScroll: true })
     emit(this, 'reset-setting', this.field)

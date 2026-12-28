@@ -9,7 +9,8 @@ import './preset-strip'
 import { searchSettings, sliderLabel } from './catalog'
 import { emit } from './events'
 import { dialField } from './panel-dial'
-import './beat-dial'
+import { beatScale } from './beat-scale'
+import './beat-strip'
 import { rangeField } from './range-field'
 import './search-field'
 import './choice-keys'
@@ -19,7 +20,7 @@ import { VisibleMeter } from './visible-meter'
 import styles from './styles/px24.css'
 
 const labels = ['A', 'B']
-const rates = ['1/4', '1/8', '1/8 T', '1/16', '1/16 T', '1/32']
+const rates = beatScale(divisions.map(n => 1 / n))
 const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioCutoff', 'audioEcho', 'audioRoom', 'audioWidth',
   'mist', 'bloom', 'flow', 'spray', 'tintWaterHue', 'exposure',
   'vtHue', 'vtChroma', 'vtMosaic', 'vtFeedback', 'vtPaint', 'vtVideo']
@@ -269,9 +270,9 @@ class PX24Studio extends LitElement {
             @click=${() => this.patch({ sync: !p.sync, start: this.time, offset: 0 })}>Sync</button>
         </div>
         ${dialField('Audio BPM', this.settings.audioTempo, 40, 200, 'Tempo shared with the audio transport.', audioTempo => emit(this, 'tune', { audioTempo }))}
-        <beat-dial class="rate" label="Rate" .scene=${this.editVisit} .names=${rates} .value=${divisions.findIndex(n => n === p.division)}
+        <beat-strip class="rate" label="Rate" .scene=${this.editVisit} .scale=${rates} .value=${divisions.findIndex(n => n === p.division)}
           .ms=${60000 / this.settings.audioTempo / p.division} hint="Base step duration before swing."
-          @dial-input=${(e: CustomEvent<number>) => this.patch({ division: divisions[e.detail]! })}></beat-dial>
+          @beat-input=${(e: CustomEvent<number>) => this.patch({ division: divisions[e.detail]! })}></beat-strip>
         ${dialField('Swing %', p.swing, 0, 75, 'Delay alternate steps without changing the pair length.', swing => this.patch({ swing }))}
         <choice-keys name="Step display" .keys=${views} .chosen=${this.view}
           @choice=${(e: CustomEvent<string>) => { this.view = e.detail }}></choice-keys>

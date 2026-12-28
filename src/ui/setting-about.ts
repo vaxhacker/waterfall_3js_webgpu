@@ -1,12 +1,12 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
 import { isMacro } from '../sim/macro-dials'
 import { macroLabel } from '../sim/macros'
-import { defaults, type Settings } from '../sim/settings'
+import { defaults, type Parameter, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { settingLabel } from './catalog'
 import { emit, SettingsPanel, type Field } from './fields'
 import { icon } from './icons'
-import { studioValue } from './studio-options'
+import { studioBeats, studioValue } from './studio-options'
 import { displayValue } from './parameter-help'
 import { lfoColors, type ParameterRoutes } from './parameter-routes'
 import { appPath, inspectorPath } from './paths'
@@ -87,7 +87,9 @@ export class SettingAbout extends SettingsPanel {
     const { field, base, origin, tags, change, label } = this
     const movers = moversOf(base, field)
     const reading = this.settings[field]
-    const live = reading !== base[field] && typeof reading === 'number' ? studioValue(field, Math.round(reading)) : undefined
+    const scale = studioBeats(field as Parameter)
+    const live = reading !== base[field] && typeof reading === 'number'
+      ? studioValue(field, scale?.stepsPerBeat ? reading : Math.round(reading)) : undefined
     return html`<small class="place" dir="auto">${appPath(inspectorPath(field, base.riverLinked, base.riverEnabled))}</small>
       <header><h3 tabindex="-1">${label}</h3>${super.pin(field, label)}</header>
       ${settingPlace(field, base).window === 'explorer' ? nothing : html`<setting-jump .field=${field} .scene=${base} .label=${label}></setting-jump>`}
