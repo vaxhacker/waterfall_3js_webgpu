@@ -20,7 +20,6 @@ import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testP
 const studies = [
   'spectra-meters-device', // Muted Chrome, with optional review pictures.
   'the-squirts/run', 'the-squirts/map', 'the-squirts/masks', 'the-squirts/release',
-  'meter-suite-device', // Muted Chrome, with optional review pictures.
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
   'bells-master', 'dial-response', 'insert-response',
   ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),

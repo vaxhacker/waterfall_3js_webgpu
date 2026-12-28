@@ -22,6 +22,7 @@ const { outputFiles } = await build({
       'rack-edit',
       'macro-dials',
       'material-edits',
+      'legacy-controls',
       'macro-recipes',
       'rock-slide',
       'macro-library',
