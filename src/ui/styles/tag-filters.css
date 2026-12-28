@@ -1,5 +1,6 @@
 :host {
   display: block;
+  container-type: inline-size;
   min-width: 0;
   background: color-mix(in srgb, var(--aqua) 3%, transparent);
   padding: 0 var(--space, 14px) 9px;
@@ -25,7 +26,7 @@ button,
   scrollbar-width: thin;
 }
 [role='tablist'] {
-  gap: clamp(6px, 1vw, 18px);
+  gap: clamp(6px, 1cqi, 18px);
 }
 button {
   color: var(--ui-muted);
@@ -42,7 +43,7 @@ button {
   border-radius: 0;
   border-bottom: 2px solid transparent;
 }
-button:is([aria-selected='true'],:hover,:focus-visible):enabled { color: var(--aqua); }
+button:is([aria-selected='true'],:hover):enabled:where(:not(:focus-visible)) { color: var(--aqua); }
 button:is([aria-selected='true'], :hover):enabled { border-color: currentColor; }
 button[aria-pressed='true']:enabled {
   color: var(--ui-on-accent);

@@ -2,13 +2,13 @@ import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import './span-slider'
 import { emit } from './events'
-import { foundation } from './foundation'
+import { keyStyles } from './control-styles'
 import slider from './styles/ab-slider.css'
 
 // A normalized A/B control. Native range dragging works with touch, mouse and
 // assistive technology. Arrow keys move in whole percentages for fast cueing.
 export class ABSlider extends LitElement {
-  static override styles = [...foundation, slider]
+  static override styles = [...keyStyles, slider]
   static override properties = { position: { type: Number }, a: {}, b: {}, range: { attribute: false } }
   declare range?: import('./span-slider').Span
   declare position: number

@@ -3,7 +3,7 @@ import { tabIndexFor } from './tab-keys'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from './events'
-import { foundation } from './foundation'
+import { keyStyles } from './control-styles'
 import filterStyles from './styles/tag-filters.css'
 import { icon } from './icons'
 
@@ -23,7 +23,7 @@ export class TagFilters extends LitElement {
     noun: { attribute: false },
     section: { state: true },
   }
-  static override styles = [...foundation, filterStyles]
+  static override styles = [...keyStyles, filterStyles]
   declare sections: readonly TagGroup[]
   declare selected: ReadonlySet<string>
   declare counts: ReadonlyMap<string, number>

@@ -18,7 +18,7 @@ const own = `:where(:any-link){${pointer('pointer')}}:where(input,textarea){${po
   // of a slider on a wallpaper, which sets the theme's values again.
   `@media (forced-colors:active){:host,.amount{${kinds.map((kind) => `--cursor-${kind}:initial!important`).join(';')}}}`
 
-// Each local CSS file becomes one reusable Lit stylesheet. Keep the sheets in
+// Each local CSS file exports the shared rules and its own Lit sheet. Keep the sheets in
 // the bundle so shadow roots work identically in hosted and file:// builds.
 export const litStyles = plugin()
 
@@ -36,9 +36,9 @@ function plugin(cache) {
       // Lit keeps one copy of a sheet that comes up twice in an element's list,
       // and every element shares it. In each file, the same rules would be there
       // once for every sheet of the element.
-      build.onResolve({ filter: /^shared-pointers$/ }, ({ path }) => ({ path, namespace: 'lit-styles' }))
-      build.onLoad({ filter: /^shared-pointers$/, namespace: 'lit-styles' }, () => ({
-        contents: `import { unsafeCSS } from 'lit'; export default unsafeCSS(${JSON.stringify(own)})`,
+      build.onResolve({ filter: /^shared-interaction$/ }, ({ path }) => ({ path, namespace: 'lit-styles' }))
+      build.onLoad({ filter: /^shared-interaction$/, namespace: 'lit-styles' }, () => ({
+        contents: `import { unsafeCSS } from 'lit'; export default unsafeCSS(${JSON.stringify(own + plain)})`,
         resolveDir: import.meta.dirname,
       }))
       build.onLoad({ filter: /\.css$/ }, ({ path }) => {
@@ -60,7 +60,7 @@ async function stylesheet(path, minify) {
   return {
     // Only the compiled local stylesheet enters unsafeCSS. Scene values
     // are set separately as custom properties on the component host.
-    contents: `import { unsafeCSS } from 'lit'; import shared from 'shared-pointers'; export default [shared, unsafeCSS(${JSON.stringify(code.replace(pointers, (rule, kind) => kinds.includes(kind) ? pointer(kind) : rule) + plain)})]`,
+    contents: `import { unsafeCSS } from 'lit'; import shared from 'shared-interaction'; export default [shared, unsafeCSS(${JSON.stringify(code.replace(pointers, (rule, kind) => kinds.includes(kind) ? pointer(kind) : rule))})]`,
     resolveDir: dirname(path),
     warnings,
   }

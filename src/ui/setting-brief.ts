@@ -2,7 +2,7 @@ import { html, nothing, type PropertyDeclarations } from 'lit'
 import { channels } from '../sim/modulation'
 import type { Parameter } from '../sim/settings'
 import type { Field } from './fields'
-import { foundation } from './foundation'
+import { controlStyles } from './control-styles'
 import { icon } from './icons'
 import { valueText } from './setting-changes'
 import { FeedReader } from './setting-feed'
@@ -13,7 +13,7 @@ const sidechain = 16
 /** One setting in a line: its value now, and small marks if it was changed,
  * pinned, or is moved by an LFO or the sidechain. It only shows. */
 export class SettingBrief extends FeedReader {
-  static override styles = [...foundation, styles]
+  static override styles = [...controlStyles, styles]
   static override properties: PropertyDeclarations = { field: {}, valueless: { type: Boolean }, shown: { state: true } }
   declare field: Field
   /** Leave the value out, for example beside a control that has it. */
@@ -63,7 +63,7 @@ customElements.define('setting-brief', SettingBrief)
 
 /** How many settings changed inside a folder. Nothing if none did. */
 export class FolderBrief extends FeedReader {
-  static override styles = [...foundation, styles]
+  static override styles = [...controlStyles, styles]
   static override properties: PropertyDeclarations = { folder: {}, total: { state: true } }
   declare folder: string
   declare private total: number

@@ -11,8 +11,8 @@ import { watchMeter } from './window-stack'
 import focus from './styles/focus.css'
 import meters from './styles/meter-suite.css'
 
-// Share the same keyboard feedback with detached panels.
-const styles = [...focus, ...meters]
+// The detached panel needs the same shared rules just once, like Lit.
+const styles = [...new Set([...focus, ...meters])]
 
 const pages = ['Levels','Loudness','Scope','Colors','Presets'] as const
 type Page = typeof pages[number]

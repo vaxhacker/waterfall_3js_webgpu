@@ -1,13 +1,13 @@
 import { html, LitElement } from 'lit'
 import type { Parameter } from '../sim/settings'
 import { emit } from './events'
-import { foundation } from './foundation'
+import { keyStyles } from './control-styles'
 import styles from './styles/gate-steps.css'
 
 /** Each button changes one bit of the saved pattern, even during playback. */
 export class GateSteps extends LitElement {
   static override properties = { field: {}, label: {}, value: { type: Number } }
-  static override styles = [...foundation, styles]
+  static override styles = [...keyStyles, styles]
   declare field: Parameter
   declare label: string
   declare value: number

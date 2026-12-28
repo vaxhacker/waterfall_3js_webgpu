@@ -1,7 +1,7 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
-import { foundation } from './foundation'
+import { keyStyles } from './control-styles'
 import { action } from './shared'
 import './tag-chips'
 import styles from './styles/tag-editor.css'
@@ -23,7 +23,7 @@ export class TagEditor extends LitElement {
     limit: { type: Number },
     text: { state: true },
   }
-  static override styles = [...foundation, styles]
+  static override styles = [...keyStyles, styles]
   /** What is being tagged, by name. */
   declare subject: string
   declare tags: readonly string[]
