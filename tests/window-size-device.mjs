@@ -40,6 +40,19 @@ export async function checkWindowSize(page, { app: id, heading, element }, holds
     await open()
     await grip.waitFor()
     const usual = await size()
+    // The view can detach before the browser delivers capture loss.
+    // Reusing that same grip must not resume the interrupted resize.
+    const corner = await grip.boundingBox()
+    await page.mouse.move(corner.x + 8, corner.y + 8)
+    await page.mouse.down()
+    await grip.evaluate(el => {
+      const { parentNode, nextSibling } = el
+      el.remove()
+      parentNode.insertBefore(el, nextSibling)
+    })
+    await page.mouse.move(corner.x + 5, corner.y + 5)
+    await page.mouse.up()
+    assert.deepEqual(await size(), usual, 'a reattached grip waits for a new press')
     await drag(-40, -60, true)
     assert.deepEqual(await size(), [usual[0] - 40, usual[1] - 60], 'the mouse still owns the resize')
     await drag(120, 50)
