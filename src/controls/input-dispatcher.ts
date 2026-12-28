@@ -24,9 +24,6 @@ export interface InputHost {
 }
 
 const priority = ['learn', 'drag', 'mapping', 'popover', 'preview'] as const
-// Use explicit capture options on both paths. Node's EventTarget can
-// leave captured handlers attached when removal uses the boolean shorthand.
-const capturePhase = { capture: true }
 type Mode = typeof priority[number] | 'observe' | 'release'
 type Entry = { mode: Mode; run: Handler }
 
@@ -57,7 +54,7 @@ export class InputDispatcher {
     if (this.host) this.disconnect(this.host)
     this.host = host
     this.listen()
-    window.addEventListener('pointerdown', this.pointer, capturePhase)
+    window.addEventListener('pointerdown', this.pointer, true)
     window.addEventListener('blur', this.reset)
     document.addEventListener('visibilitychange', this.reset)
   }
@@ -65,7 +62,7 @@ export class InputDispatcher {
     if (this.host !== host) return
     this.reset()
     this.host = undefined
-    window.removeEventListener('pointerdown', this.pointer, capturePhase)
+    window.removeEventListener('pointerdown', this.pointer, { capture: true })
     window.removeEventListener('blur', this.reset)
     document.removeEventListener('visibilitychange', this.reset)
     this.listen()
@@ -75,13 +72,13 @@ export class InputDispatcher {
     if (this.listening === active) return
     this.listening = active
     if (active) {
-      window.addEventListener('keydown', this.capture, capturePhase)
+      window.addEventListener('keydown', this.capture, true)
       window.addEventListener('keydown', this.bubble)
-      window.addEventListener('keyup', this.release, capturePhase)
+      window.addEventListener('keyup', this.release, true)
     } else {
-      window.removeEventListener('keydown', this.capture, capturePhase)
+      window.removeEventListener('keydown', this.capture, { capture: true })
       window.removeEventListener('keydown', this.bubble)
-      window.removeEventListener('keyup', this.release, capturePhase)
+      window.removeEventListener('keyup', this.release, { capture: true })
     }
   }
 
@@ -90,6 +87,7 @@ export class InputDispatcher {
   register(mode: Mode, run: Handler, signal?: AbortSignal) {
     const entry = { mode, run }
     const remove = () => {
+      signal?.removeEventListener('abort', remove)
       this.entries.delete(entry)
       this.listen()
     }

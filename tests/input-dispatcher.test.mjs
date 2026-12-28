@@ -48,24 +48,6 @@ function fixture(t) {
   return { dispatcher, actions, host, devices, event, press, up, canvas }
 }
 
-test('the last input owner releases capture and bubble listeners on disconnect', t => {
-  const listeners = () => [
-    ...['pointerdown', 'keydown', 'keyup', 'blur'].map(type => getEventListeners(window, type)),
-    getEventListeners(document, 'visibilitychange'),
-  ]
-  const before = listeners()
-  const { dispatcher, host } = fixture(t)
-  const keys = getEventListeners(window, 'keydown')
-  const leave = dispatcher.register('drag', () => {})
-  dispatcher.disconnect(host)
-  assert.deepEqual(getEventListeners(window, 'keydown'), keys, 'the gesture still owns keys')
-  leave()
-  assert.deepEqual(listeners(), before)
-  dispatcher.connect(host)
-  dispatcher.disconnect(host)
-  assert.deepEqual(listeners(), before)
-})
-
 test('one dispatch per press, priority across modes and newest first within a mode, with immediate teardown', t => {
   const { dispatcher, actions, host, press } = fixture(t)
   dispatcher.connect(host)
@@ -88,6 +70,29 @@ test('one dispatch per press, priority across modes and newest first within a mo
   dispatcher.disconnect(host)
   press('Escape')
   assert.deepEqual(actions, ['recent', 'old', 'mapping', 'popover', 'escape'])
+})
+
+test('a drag can outlive the host and release its listeners before the view aborts', t => {
+  const view = new AbortController()
+  const listeners = () => [
+    ...['pointerdown', 'keydown', 'keyup', 'blur'].map(type => getEventListeners(window, type)),
+    getEventListeners(document, 'visibilitychange'),
+    getEventListeners(view.signal, 'abort'),
+  ]
+  const before = listeners()
+  const { dispatcher, host, actions, press } = fixture(t)
+  const leave = dispatcher.register('drag', e => actions.push(e.key), view.signal)
+  dispatcher.disconnect(host)
+  press('Escape')
+  assert.deepEqual(actions, ['Escape'])
+  leave()
+  assert.deepEqual(listeners(), before)
+  dispatcher.connect(host)
+  view.abort()
+  press('Escape')
+  assert.deepEqual(actions, ['Escape', 'escape'])
+  dispatcher.disconnect(host)
+  assert.deepEqual(listeners(), before)
 })
 
 test('a focused child claims once, keeps its receiver and leaves composition and keyup alone', t => {
