@@ -18,6 +18,8 @@ import { pingLine, showPing, tapWarning } from './tap-meter'
 import { choicePath } from './picture-choice'
 import styles from './styles/tap-play.css'
 
+// Like Tail and Bounce, this is a shortcut. Explorer opens Edit taps,
+// where the grid control owns the setting even while the pads stay mounted.
 const grids = gridBeats.map((beat, i) => ({
   id: String(i),
   label: tapGrids[i] ?? '',
@@ -141,7 +143,7 @@ class TapPlay extends LitElement {
       <div class="tools">
         <div class="grid">
           Grid · ${Math.round(1000 * gridSeconds(s))} ms${grid === written ? '' : ` · Live ${tapGrids[grid]}`}
-          <picture-choice label="Echo grid" setting="audioReturnEchoGrid" .options=${grids} .value=${String(written)}
+          <picture-choice label="Echo grid" .options=${grids} .value=${String(written)}
             hint="Choose the number of equal spaces in each beat. Each pad can span several spaces."
             @choose=${(e: CustomEvent<string>) => {
               e.stopPropagation()

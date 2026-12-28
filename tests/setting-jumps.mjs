@@ -172,6 +172,10 @@ export const cases = [
   { key: 'audioFieldMic2Mute', scene: { audioFieldMic2Model: 0 }, found: 'audioFieldMic2Model', hint: /Choose mic 2/ },
   { key: 'audioFieldMic2Mute', scene: { audioFieldMic2Model: 1 }, found: 'audioFieldMic2Mute' },
   { key: 'audioMixFallsMute', size: [700, 900], found: 'audioMixFallsMute' },
+  // Inspect the dormant bank and the active one. The hidden pad shortcut
+  // must never take the ring or the keyboard from the grid editor.
+  { key: 'audioReturnEchoGrid', scene: { audioReturnEchoMode: 0 }, found: 'audioReturnEchoGrid' },
+  { key: 'audioReturnEchoGrid', scene: { audioReturnEchoMode: 1 }, size: [390, 844], found: 'audioReturnEchoGrid' },
   // An empty slot leads to the named Add effect picker. It has no setting of its own.
   { key: 'audioFxWf2080ConverterQuantizer', size: [390, 844], found: '', option: 'Add effect to WF-2080', hint: /Add Bitcrusher to WF-2080/ },
   // The Add effect list a jump opens must not stay over the next one.
