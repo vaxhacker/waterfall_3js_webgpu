@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { channels, destination } from '../sim/modulation'
@@ -44,7 +45,7 @@ export class RouteList extends LitElement {
         ({ name, key, bit, color }) => {
           const slot = isMacro(key) && this.macroMap?.[macroKeys.indexOf(key)]
           const label = slot ? destination(key) + ' · ' + slot.label : destination(key)
-          const action = (this.sidechain ? 'Open Sens0R for ' : 'Unmap ' + name + ' from ') + label
+          const action = (this.sidechain ? `Open ${appTitles.sensor} for ` : 'Unmap ' + name + ' from ') + label
           const percent = Math.round((this.amounts?.[key]?.[bit] ?? 1) * 100)
           const amount = (percent > 0 ? '+' : '') + percent + '%'
           const [, , , step, unit] = controls[key]

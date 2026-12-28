@@ -11,24 +11,27 @@ const shapes = altarMarks.map((mark, id) => {
   const { lines, rings } = inscriptions[mark]
   const carve = (distance: string) => `d=min(d,${distance});`
   return `case ${id}: {
-    ${rings.slice(1).map(([x, y, r]) => carve(`abs(length(p-${point(x,y)})-${r})`)).join('\n')}
-    ${lines.map(([a,b]) => carve(`altarLine(p-${point(...a)},${point(b[0]-a[0],b[1]-a[1])})`)).join('\n')}
+    ${rings
+      .slice(1)
+      .map(([x, y, r]) => carve(`abs(length(p-${point(x, y)})-${r})`))
+      .join('\n')}
+    ${lines.map(([a, b]) => carve(`altarLine(p-${point(...a)},${point(b[0] - a[0], b[1] - a[1])})`)).join('\n')}
   }`
 })
 
 export const altarShader = `
-const ALTAR_RADIUS=${outerRadius};
-const ALTAR_PENTAGRAM=${inverted};
+const ALTAR_RADIUS = ${outerRadius};
+const ALTAR_PENTAGRAM = ${inverted};
 
-fn altarLine(q:vec2f,line:vec2f)->f32{
-  return length(q-line*sat(dot(q,line)/dot(line,line)));
+fn altarLine(q: vec2f, line: vec2f) -> f32 {
+  return length(q - line * sat(dot(q, line) / dot(line, line)));
 }
 
-fn altarDistance(q:vec2f)->f32{
-  let flip=i32(g.altarCut.x)==ALTAR_PENTAGRAM;
-  let p=select(q,-q,flip);
-  var d=select(abs(length(p)-ALTAR_RADIUS),1e4,flip);
-  switch select(i32(g.altarCut.x),0,flip) {
+fn altarDistance(q: vec2f) -> f32 {
+  let flip = i32(g.altarCut.x) == ALTAR_PENTAGRAM;
+  let p = select(q, -q, flip);
+  var d = select(abs(length(p) - ALTAR_RADIUS), 1e4, flip);
+  switch select(i32(g.altarCut.x), 0, flip) {
     ${shapes.join('\n')}
     default: {}
   }

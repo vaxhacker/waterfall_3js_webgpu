@@ -1,3 +1,4 @@
+import { appInfo } from './app-info'
 import { pathfinderApp } from './pathfinder-app'
 import { bindingsApp } from './bindings-app'
 import type { InstrumentSpec } from './instrument-catalog'
@@ -14,7 +15,7 @@ import { systemApps } from './system-apps'
 import { soundscapeApps } from './soundscape-apps'
 import { soundApps } from './sound-apps'
 
-/** Order within each heading is the order in the launcher. */
+// Registration determines setting ownership, independently of the Apps menu.
 export const definedApps = [
   ...waterApps,
   ...toolApps,
@@ -50,7 +51,12 @@ export const definedSpecs = each(
     ...(console && { console }),
   }),
 )
-export const definedEntries = each((app): [string, string] => [app.words, app.glyph])
-export const definedNotes = each(({ tags, use, lore }) => ({ tags, use, lore }))
+
+// These five windows use the shell directly. They still participate in the
+// same search, menu and field guide as instruments.
+const shell = ['color', 'mixer', 'input', 'timeline', 'widget'] as const
+const windows = shell.map(id => ({ id, ...appInfo(id) }))
+export const launcherApps = [...definedApps, ...windows]
+
 export const under = (heading: string) =>
-  definedApps.filter((app: AppDefinition) => app.heading === heading).map((app) => app.id)
+  launcherApps.filter(app => app.heading === heading).map(app => app.id)

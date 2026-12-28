@@ -21,6 +21,7 @@ export const screens = {
   scale: { title: 'To scale', hint: 'Stands the falls side by side at one scale' },
   timeline: { title: 'Timeline', hint: 'Puts the story of falls and lava in order' },
   diagrams: { title: 'Diagrams', hint: 'Opens the working diagrams' },
+  calculator: { title: 'Calculator', hint: 'Opens the waterfall calculator in this book' },
 } as const satisfies Record<string, { title: string; hint: string }>
 export type Screen = keyof typeof screens
 

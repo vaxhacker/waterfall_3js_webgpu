@@ -1,17 +1,19 @@
+import { appTitles, sortTitles } from '../app-titles'
 import { savedChoices } from '../sim/library-choices'
 import { mostStars } from '../sim/star-ratings'
 import { searchEntry, searchQuery } from '../sim/library-search'
 import { appNotes } from './app-notes'
-import { definedEntries, under } from './apps'
+import menu from './config/menu.json'
+import { launcherApps, under } from './apps'
 import { instruments } from './instrument-catalog'
 
 export const appDirectory = {
   ...instruments,
-  color: { title: 'K0LORS', group: 'Image' },
-  widget: { title: 'Widget', group: 'System' },
-  timeline: { title: 'Tour Editor', group: 'Editors' },
-  mixer: { title: 'Mixer', group: 'Sound' },
-  input: { title: 'Input', group: 'Sound' },
+  color: { title: appTitles.color, group: 'Image' },
+  widget: { title: appTitles.widget, group: 'System' },
+  timeline: { title: appTitles.timeline, group: 'Editors' },
+  mixer: { title: appTitles.mixer, group: 'Sound' },
+  input: { title: appTitles.input, group: 'Sound' },
 } as const
 export type AppId = keyof typeof appDirectory
 // Tour Editor owns this tab's recovery draft. ON AIR owns one preview canvas.
@@ -20,80 +22,38 @@ export type EmbeddedApp = Exclude<AppId, typeof windowOnly[number]>
 export const canEmbed = (id: AppId): id is EmbeddedApp => !windowOnly.some(own => own === id)
 const appIds = Object.keys(appDirectory) as AppId[]
 
-/** Search aliases and compact line drawings belong to the launcher. Device
- * titles, ports and editor ownership always come from the instrument catalog. */
-const entries = {
-  ...definedEntries,
-  mixer: [
-    'channel mixer desk console master fader volume pan mute solo sends returns echo reverb eq strips equalizer loud quiet',
-    'M5 3v18m7-18v18m7-18v18M2.5 8h5v3h-5zM9.5 14h5v3h-5zM16.5 6h5v3h-5z',
-  ],
-  input: [
-    'input sidechain side chain microphone mic tab file audio in source detector compressor response automation reactive',
-    'M2 12h4l2-6 4 12 2-6h6m-3-3 3 3-3 3M22 3v18',
-  ],
-  timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation animation story intro text title card', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
-  widget: ['performance statistics telemetry fps gpu monitor system audio load cpu latency lag framerate stats', 'M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2'],
-  color:['kolors color colors colour grading palette tints hue eq materials wax crayon crayons tone curves paint brightness contrast saturation', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
-} satisfies Record<AppId, [string, string]>
+// build/compare-apps.mjs also reads these pairs to compare search aliases.
+const entries = Object.fromEntries(
+  launcherApps.map(({ id, words, glyph }) => [id, [words, glyph]]),
+) as Record<AppId, [string, string]>
+export const families = menu.families
+export type Family = keyof typeof families
 
-const system: AppId[] = under('System')
-system.splice(system.indexOf('onair') + 1, 0, 'widget')
+if (menu.columns.length !== 4 || menu.columns.some(column => !column.length))
+  throw Error('Apps menu needs four nonempty columns')
+for (const [family, color] of Object.entries(families))
+  if (!/^#[0-9a-f]{6}$/i.test(color)) throw Error(`Invalid Apps menu color: ${family}`)
 
-/** Four columns of about the same height, so the wide menu shows every app at once. */
-const columns = [
-  [
-    ['Water', under('Water')],
-    ['Tools', under('Tools')],
-  ],
-  [
-    ['Scene', under('Scene')],
-    ['Image', ['color', ...under('Image')]],
-  ],
-  [
-    ['Video', under('Video')],
-    ['Rhythm', under('Rhythm')],
-    ['Instruments', under('Instruments')],
-    ['Voices & drones', under('Voices & drones')],
-  ],
-  [
-    ['Editors', ['timeline', ...under('Editors')]],
-    ['Timekeeping', under('Timekeeping')],
-    ['Soundscape', under('Soundscape')],
-    ['Sound design', ['mixer', 'input', ...under('Sound design')]],
-    ['Educational', under('Educational')],
-    ['System', system],
-  ],
-] satisfies [string, AppId[]][][]
+const groupFamilies = new Map<string, Family>()
+const columns = menu.columns.map(column => column.map(({ heading, family, ids: order }): [string, AppId[]] => {
+  if (!Object.hasOwn(families, family) || groupFamilies.has(heading))
+    throw Error(`Invalid or repeated Apps menu group: ${heading} (${family})`)
+  groupFamilies.set(heading, family as Family)
+  const ids = under(heading).sort((a, b) => order.indexOf(a) - order.indexOf(b))
+  if (!ids.length) throw Error(`Empty Apps menu group: ${heading}`)
+  return [heading, ids]
+}))
+
+const appFamilies = new Map<AppId, Family>()
+for (const { id, heading } of launcherApps) {
+  const family = groupFamilies.get(heading)
+  if (!family) throw Error(`Unknown Apps menu group for ${id}: ${heading}`)
+  appFamilies.set(id, family)
+}
 
 /** Every app with the name and the group of the menu. */
 export const appCatalog = columns.flat().flatMap(([group, ids]) => ids.map((id) => ({ id, name: appDirectory[id].title, group })))
 
-/** Six families over the smaller groups, with the color of their icons and headings. */
-export const families = {
-  Water: '#7fe3c4',
-  Scene: '#f7c385',
-  Picture: '#f7a69a',
-  Music: '#c4bdff',
-  Sound: '#8fcdf9',
-  Tools: '#b1f072',
-} as const
-export type Family = keyof typeof families
-
-const groupFamilies: Readonly<Record<string, Family>> = {
-  Water: 'Water',
-  Scene: 'Scene',
-  Image: 'Picture',
-  Video: 'Picture',
-  Rhythm: 'Music',
-  Instruments: 'Music',
-  'Voices & drones': 'Music',
-  Soundscape: 'Sound',
-  'Sound design': 'Sound',
-}
-// Every other group is a tool of some kind.
-const appFamilies = new Map(columns.flat().flatMap(([group, ids]) =>
-  ids.map((id) => [id, groupFamilies[group] ?? 'Tools'] as const)))
 export const familyOf = (id: AppId): Family => appFamilies.get(id) ?? 'Tools'
 
 export const appOrders = ['Groups', 'A–Z', 'Recent first'] as const
@@ -101,7 +61,7 @@ export type AppOrder = (typeof appOrders)[number]
 
 const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
 // Орбита is filed under the letter it sounds like.
-const filedAs = (id: AppId) => (id === 'orbita' ? 'Orbita' : appDirectory[id].title)
+const filedAs = (id: AppId) => sortTitles[id] ?? appDirectory[id].title
 const byName = [...appIds].sort((a, b) => collator.compare(filedAs(a), filedAs(b)))
 
 /** One run of names, down each of the four columns in turn. */
@@ -147,7 +107,7 @@ export function findApps(query = '', favorites?: ReadonlySet<AppId>, order: AppO
   if (order === 'Groups') {
     // Keep every prefix match, in place. A unique whole keyword can lead
     // the preview even if an earlier group contains a longer word.
-    const whole = words && !words.includes(' ') ? ids.filter(id => index.get(id)?.terms.includes(' ' + words + ' ')) : []
+    const whole = words && !words.includes(' ') ? ids.filter(id => index.get(id)?.terms.includes(` ${words} `)) : []
     // Keep the original Eurorack shortcut to LFO Studio when VideoRack also matches.
     if (words === 'eurorack' && ids.includes('lfo')) return { groups, ids, keyword: 'lfo' as const }
     return whole.length === 1 ? { groups, ids, keyword: whole[0] } : { groups, ids }

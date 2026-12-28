@@ -28,7 +28,8 @@ export function wholeControl(found: HTMLElement, field: Field): HTMLElement {
     const box = up.getBoundingClientRect()
     if (box.height > 180 || box.width > Math.max(260, width * 1.6)) break
     if ([...up.querySelectorAll(others)].some((el) => el !== item && !item.contains(el))) break
-    whole = up
+    // A display: contents wrapper has no box for the ring.
+    if (box.width && box.height) whole = up
   }
   return whole
 }
@@ -129,7 +130,7 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
   // Its tooltip would cover the control. It comes back on the next move.
   if (target) focusWindow(target)
   // A slider spread over a painted face says which part of it is the control.
-  spotlight(native(slider) ? wholeControl(slider, field) : slider.parentElement?.querySelector(':scope > [data-ring]') ?? slider)
+  spotlight(native(slider) || slider.hasAttribute('data-entry') ? wholeControl(slider, field) : slider.parentElement?.querySelector(':scope > [data-ring]') ?? slider)
   const idle = 'idleHint' in slider ? slider.idleHint : echoIdle(field, (panel as LitElement & { settings?: Settings }).settings)
   return idle ? `${settingLabel(field)} is idle here · ${idle.replace(/\.$/, '')}.` : true
 }

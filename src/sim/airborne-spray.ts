@@ -24,6 +24,8 @@ export class AirborneSpray {
   launch(s: Settings, x: number, z: number, ax: number, az: number, feed: number, speed: number, phase: number) {
     if (!feed || !s.spray || !s.toeLift || !s.sensePlunge) return
     const restitution = 0.098 + 0.284 * square(0.5 + 0.5 * Math.cos(phase * 1.73))
+    // The launch cap is sqrt(2 g h) for a ballistic rise of 3.4 m. The shader in
+    // falls.wgsl and the peak return reading in equations.ts use the same height.
     const up = Math.min(Math.sqrt(6.8 * s.gravity), speed * restitution * s.toeLift * Math.sqrt(feed))
     const side = Math.cos(phase) * 0.44 * up * s.toeReach
     const forward = (Math.sin(phase) + 0.64) * 0.44 * up * s.toeReach
@@ -46,6 +48,9 @@ export class AirborneSpray {
     const beta = airLoad(s) * s.jetDrag * (0.7 + 2.3 * s.sprayGrain)
     const attenuation = Math.exp(-beta * STEP)
     const travel = dragTravel(beta, STEP)
+    // travel integrates the decaying velocity once, in seconds. Gravity needs its
+    // second integral, in seconds squared. As drag vanishes, STEP - travel loses
+    // precision and the integral tends to STEP² / 2.
     const fall = beta > 1e-6 ? (STEP - travel) / beta : square(STEP) / 2
     let power = 0
     for (let i = this.count - 1; i >= 0; i--) {

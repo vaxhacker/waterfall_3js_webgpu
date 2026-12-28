@@ -144,3 +144,13 @@ binding-outputs + .actions { justify-content:space-between; }
   nav button { font-size:12px; padding-inline:4px; }
   .rack { padding-inline:8px; }
 }
+.folder-keys {
+  padding: 8px 16px;
+  max-height: 38dvh;
+  overflow: auto;
+  border-bottom: 1px solid var(--rim);
+}
+.folder-keys summary { color: var(--mint); cursor: pointer; }
+.folder-keys div { display: flex; gap: 6px; align-items: center; margin-block: 4px; }
+.folder-keys span { flex: 1; }
+.folder-keys button { padding: 4px 7px; font-size: 12px; }

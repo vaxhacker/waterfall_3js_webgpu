@@ -28,6 +28,23 @@ test('the drawing bends only when the river does, and to the same side', () => {
   assert.ok(x(2.5) > x(0) && x(0) > x(-2.5))
 })
 
+test('moving the banks leaves the fixed front of the cutaway in place', () => {
+  const { end } = layBlock(river())
+  for (const riverWidth of [1, 4.2, 8]) for (const meander of [-3, 0, 3]) {
+    assert.equal(layBlock(river({ riverWidth, meander })).end, end)
+  }
+})
+
+test('the narrowest lip keeps the channel and its handles on the sheet', () => {
+  for (const riverWidth of [1, 8]) for (const riverLength of [4, 12, 20]) for (const meander of [-3, 3]) {
+    const block = layBlock(river({ riverWidth, riverLength, meander, lip: controls.lip[1] }))
+    assert.ok(block.end > 46, 'the near bank cut through the side of the block')
+    for (const [stop, [x, y]] of Object.entries(block.stops)) {
+      assert.ok(x > 30 && x < 598 && y > 30 && y < 430, `${stop} at ${x}, ${y}`)
+    }
+  }
+})
+
 test('every stop moves one way over the whole range of its setting', () => {
   const axes = { riverLength: 1, meander: 0, riverWidth: 0, far: 0, riverGrade: 1, riverDepth: 1 }
   for (const riverWidth of [1, 8]) for (const riverLength of [4, 20]) for (const meander of [-3, 0, 3]) {

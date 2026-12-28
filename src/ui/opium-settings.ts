@@ -1,14 +1,17 @@
 import type { PoppyKind } from '../sim/poppies'
 import type { Settings } from '../sim/settings'
 import type { Field } from './fields'
+import { sliderGroups } from './slider-groups'
 
-export const field = ['poppyShare', 'poppySide'] as const
-export const petals = ['poppySize', 'poppyGlow', 'poppySatin', 'poppyCrumple', 'poppyFringe'] as const
-export const pods = ['poppyWax', 'poppyDew', 'poppyCuts', 'poppyCutShare', 'poppyBeads'] as const
-export const stems = ['poppyHeight', 'poppySway', 'poppyNod'] as const
 export const opiumKeys = [
-  'poppies', ...field, 'poppyKind', 'poppyOther', 'poppyStage', 'poppyAges', ...petals, ...pods, ...stems,
+  'poppies', 'poppyShare', 'poppySide', 'poppyKind', 'poppyOther', 'poppyStage', 'poppyAges',
+  'poppySize', 'poppyGlow', 'poppySatin', 'poppyCrumple', 'poppyFringe', 'poppyWax', 'poppyDew',
+  'poppyCuts', 'poppyCutShare', 'poppyBeads', 'poppyHeight', 'poppySway', 'poppyNod',
 ] as const satisfies readonly Field[]
+export const { field, petals, pods, stems } = sliderGroups(
+  'opium', opiumKeys, ['field', 'petals', 'pods', 'stems'],
+  ['poppies', 'poppyKind', 'poppyOther', 'poppyStage', 'poppyAges'],
+)
 
 const fringed: readonly PoppyKind[] = ['Scarlet fringe', 'Danish flag']
 const opium: readonly PoppyKind[] = ['Lilac', 'Peony form', ...fringed]

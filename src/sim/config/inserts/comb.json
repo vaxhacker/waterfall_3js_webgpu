@@ -1,0 +1,9 @@
+{
+  "audioCombBypass": {"default": 0, "label": "Bypass", "min": 0, "max": 1, "step": 1, "unit": "", "help": "Pass the original signal."},
+  "audioCombVoice": {"default": 0, "label": "Voicing", "min": 0, "max": 3, "step": 1, "unit": "", "help": "Play one tuned delay or six parallel resonators."},
+  "audioCombPitch": {"default": 57, "label": "Note", "min": 24, "max": 96, "step": 1, "unit": "MIDI", "help": "Tune the feedback period. A4 is MIDI 69."},
+  "audioCombRing": {"default": 92, "label": "Resonance", "min": -99, "max": 99, "step": 1, "unit": "%", "help": "Negative feedback moves the peaks to odd multiples of half the tuned frequency."},
+  "audioCombDamp": {"default": 12, "label": "Damping", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Absorb higher harmonics inside each resonator."},
+  "audioCombSpread": {"default": 22, "label": "Spread", "min": 0, "max": 100, "step": 1, "unit": "ct", "help": "Detune the left and right banks in opposite directions."},
+  "audioCombMix": {"default": 39, "label": "Mix", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Blend the resonators with the dry signal."}
+}

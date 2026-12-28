@@ -1,4 +1,5 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { cache } from 'lit/directives/cache.js'
 import { entryOf, titleOf } from '../../encyclopedia/index'
 import type { Preview } from '../browser'
 import { emit } from '../events'
@@ -10,6 +11,7 @@ import type { BookPage } from './book-page'
 import { sizes, type OptionsPanel, type Preferences } from './options-panel'
 import { screens, type Screen, type Stop } from './stops'
 import type { Diagram } from '../../encyclopedia/entry'
+import type { PageFrame } from '../reference/page-frame'
 import type { ToolKey } from '../reference/tool-key'
 import type { ArticleView } from './article-view'
 import './article-view'
@@ -21,16 +23,18 @@ import './scale-page'
 import './timeline-page'
 import '../reference/history-buttons'
 import '../reference/tool-key'
+import '../reference/page-frame'
+import '../waterfall-calculator'
 
 // A closed window leaves nothing running, but the reader's place stays here
 // until the simulator itself is closed.
 const trail = new Trail<Stop>({ screen: 'contents' })
 let preferences: Preferences = { size: 'normal', moving: true }
 
-const sections = Object.keys(screens) as Screen[]
+const sections = (Object.keys(screens) as Screen[]).filter(id => id !== 'calculator')
 const nameOf = ({ screen, id }: Stop) => screen === 'article' ? titleOf(id ?? '') : screens[screen].title
 
-/** History and simulator handoff are shared by all five reading views. */
+/** History and simulator handoff are shared by the reading views and the worksheet. */
 export class EncascadaBook extends LitElement {
   static override styles = styles
   static override properties = { renderer: { attribute: false }, preview: { type: Boolean, reflect: true }, stop: { state: true }, options: { state: true }, preferences: { state: true } }
@@ -57,7 +61,7 @@ export class EncascadaBook extends LitElement {
     event.stopPropagation()
     if (!this.preview) trail.mark(event.detail)
   }
-  private get page() { return this.renderRoot.querySelector<BookPage | ArticleView>('.stage > :not(options-panel)') }
+  private get page() { return this.renderRoot.querySelector<BookPage | ArticleView | PageFrame>('.stage > :not(options-panel)') }
   /** Set while a page waits for its scroll position. */
   private settling: object | undefined
   private leave() {
@@ -161,8 +165,13 @@ export class EncascadaBook extends LitElement {
       case 'article': return html`<article-view .stop=${stop} .renderer=${renderer} .moving=${moving}></article-view>`
     }
   }
+  private navigate(id: Screen) {
+    if (this.stop.screen !== id) this.go({ screen: id }, id === 'contents' || id === 'calculator')
+    else this.page?.focus()
+  }
   protected override render() {
     const { stop, preferences: { size } } = this
+    const calculating = !this.preview && stop.screen === 'calculator'
     const [back, forward] = this.preview ? [] : [trail.behind, trail.ahead]
     return html`<div
       class="book" tabindex="-1" style=${`--reading:${sizes[size].scale}`}
@@ -175,16 +184,18 @@ export class EncascadaBook extends LitElement {
         <div class="sections">
           ${sections.map((id) => html`<tool-key section
             label=${screens[id].title} hint=${screens[id].hint} .current=${this.preview ? id === 'contents' : stop.screen === id}
-            @click=${() => {
-              if (stop.screen !== id) this.go({ screen: id }, id === 'contents')
-              else this.page?.focus()
-            }}
+            @click=${() => this.navigate(id)}
           ></tool-key>`)}
         </div>
+        <tool-key class="calculator" icon="calculator" label=${screens.calculator.title} hint=${screens.calculator.hint}
+          .current=${calculating} @click=${() => this.navigate('calculator')}></tool-key>
         <tool-key class="options" toggle icon="options" label="Options" hint="Text size and motion in diagrams" .pressed=${this.options} @click=${() => void this.toggleOptions(!this.options)}></tool-key>
       </nav>
       <div class="stage">
-        ${this.screen()}
+        ${/* Keep the worksheet and the current reading page, including any open article example, while comparing them. */
+          cache(calculating ? html`<page-frame paper heading="Waterfall calculator">
+            <waterfall-calculator></waterfall-calculator>
+          </page-frame>` : html`${this.screen()}`)}
         ${this.options ? html`<options-panel .preferences=${this.preferences} @prefer=${this.prefer} @done=${() => void this.toggleOptions(false)}></options-panel>` : nothing}
       </div>
     </div>`

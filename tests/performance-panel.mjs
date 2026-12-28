@@ -222,6 +222,7 @@ export async function checkPerformancePanel(fixture, page, proof = false) {
   await button('Show monitor').click()
   const overlay = meter.locator('article.monitor')
   await overlay.waitFor()
+  assert.equal(await overlay.locator('header button').count(), 1, 'only Close belongs in the monitor header')
   const clocks = await meter.evaluate(async el => {
     const { lab } = el, before = lab.settings
     const readings = []

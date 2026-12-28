@@ -1,6 +1,7 @@
 import { html, LitElement } from 'lit'
 import { controls, defaults, type Parameter } from '../sim/settings'
 import { emit } from './events'
+import { SceneGesture } from './scene-gesture'
 import focus from './styles/focus.css'
 import styles from './styles/figure-grip.css'
 
@@ -11,9 +12,11 @@ import styles from './styles/figure-grip.css'
  * a part of the width or height. */
 export class FigureGrip extends LitElement {
   static override properties = {
-    param: {}, label: {}, hint: {}, value: { type: Number }, live: { type: Number }, span: { type: Number }, track: { attribute: false }, axis: { reflect: true },
+    scene: { attribute: false }, param: {}, label: {}, hint: {}, value: { type: Number }, live: { type: Number }, span: { type: Number }, track: { attribute: false }, axis: { reflect: true },
   }
   static override styles = [focus, styles]
+  declare scene?: object
+  private readonly gestures = new SceneGesture(this)
   declare param: Parameter
   declare label: string
   declare hint: string
@@ -25,18 +28,21 @@ export class FigureGrip extends LitElement {
   declare axis: 'x' | 'y'
   private held: { id: number; from: number; value: number } | undefined
 
-  private set(raw: number) {
+  private set(raw: number, dragging = false) {
     const [, min, max, step] = controls[this.param]
     const digits = String(step).split('.')[1]?.length ?? 0
-    const value = Number(Math.min(max, Math.max(min, raw)).toFixed(digits))
+    // On a long throw, keyboard ticks can be several pixels apart.
+    const precision = dragging && this.track ? Math.max(digits, 2) : digits
+    const value = Number(Math.min(max, Math.max(min, raw)).toFixed(precision))
     if (value !== this.value) emit(this, 'tune', { [this.param]: value })
   }
   /** The value whose handle would stand `moved` further along the figure. */
   private find(from: number, moved: number) {
     if (!this.track) return from + moved * this.span
     const [, min, max] = controls[this.param]
-    const goal = this.track(from) + moved, up = this.track(max) > this.track(min)
+    const goal = this.track(from) + moved
     let low = min, high = max, a = this.track(min) - goal, b = this.track(max) - goal
+    const up = b > a
     if (a < 0 !== up) return low
     if (b > 0 !== up) return high
     // False position with the Illinois rule. The curve is smooth, so a few looks find it.
@@ -51,33 +57,55 @@ export class FigureGrip extends LitElement {
     return high
   }
   private at(e: PointerEvent) { return this.axis === 'x' ? e.clientX : e.clientY }
-  private down = (e: PointerEvent) => {
-    if (e.button || !e.isPrimary) return
+  /** Two wide touch targets can overlap on a phone. Use the nearest pin,
+   * even if the other one has focus and is stacked above it. */
+  private nearest(e: MouseEvent) {
+    let hit: FigureGrip = this, distance = Infinity
+    for (const grip of this.parentNode?.querySelectorAll<FigureGrip>('figure-grip') ?? []) {
+      const { x, y } = grip.getBoundingClientRect()
+      const d = Math.hypot(x - e.clientX, y - e.clientY)
+      if (d < distance) { hit = grip; distance = d }
+    }
+    return hit
+  }
+  /** The illustrated part itself can lend a press to its handle. */
+  grab(e: PointerEvent) {
+    if (e.button || !e.isPrimary || this.held) return
+    const target = this.renderRoot.querySelector<HTMLElement>('[role=slider]')
+    if (!target) return
     e.preventDefault()
-    const target = e.currentTarget as HTMLElement
     target.focus({ preventScroll: true })
     target.setPointerCapture(e.pointerId)
+    this.gestures.watch(e, this.release)
+    this.toggleAttribute('dragging', true)
     this.held = { id: e.pointerId, from: this.at(e), value: this.value }
   }
   private move = (e: PointerEvent) => {
     const { held } = this
+    if (held?.id !== e.pointerId) return
     const box = this.offsetParent?.getBoundingClientRect()
-    if (held?.id !== e.pointerId || !box?.width || !box.height) return
+    if (!box?.width || !box.height) return
     const moved = this.at(e) - held.from
     // A press, or a drag back to where it began, keeps an exact typed value.
     if (!moved) {
       if (this.value !== held.value) emit(this, 'tune', { [this.param]: held.value })
-    } else this.set(this.find(held.value, moved / (this.axis === 'x' ? box.width : box.height)))
+    } else this.set(this.find(held.value, moved / (this.axis === 'x' ? box.width : box.height)), true)
+  }
+  private release = () => {
+    const target = this.renderRoot.querySelector('[role=slider]')
+    if (this.held && target?.hasPointerCapture(this.held.id)) target.releasePointerCapture(this.held.id)
+    this.held = undefined
+    this.removeAttribute('dragging')
   }
   private up = (e: PointerEvent) => {
-    if (this.held?.id === e.pointerId) this.held = undefined
+    if (this.held?.id === e.pointerId) this.release()
   }
   private key = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     const { held } = this
     if (e.key === 'Escape') {
       if (!held) return
-      this.held = undefined
+      this.release()
       emit(this, 'tune', { [this.param]: held.value })
     } else {
       const [, min, max, step] = controls[this.param]
@@ -95,7 +123,7 @@ export class FigureGrip extends LitElement {
   }
   protected override render() {
     const [, min, max, step, unit] = controls[this.param]
-    const digits = String(step).split('.')[1]?.length ?? 0
+    const digits = Math.max(this.track ? 2 : 0, String(step).split('.')[1]?.length ?? 0)
     const text = `${this.value.toFixed(digits)} ${unit}`.trim()
     const now = this.live?.toFixed(digits)
     const moved = now !== undefined && now !== this.value.toFixed(digits)
@@ -103,9 +131,9 @@ export class FigureGrip extends LitElement {
     return html`<div part="handle" role="slider" tabindex="0" aria-label=${this.label} aria-description=${help}
       aria-orientation=${this.axis === 'x' ? 'horizontal' : 'vertical'}
       aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${this.value} aria-valuetext=${text}
-      @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up}
+      @pointerdown=${(e: PointerEvent) => this.nearest(e).grab(e)} @pointermove=${this.move} @pointerup=${this.up}
       @pointercancel=${this.up} @lostpointercapture=${this.up} @keydown=${this.key}
-      @dblclick=${() => this.set(defaults[this.param])}>
+      @dblclick=${(e: MouseEvent) => { const hit = this.nearest(e); hit.set(defaults[hit.param]) }}>
       <svg part="mark" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="9.5"/>
         <path transform=${this.axis === 'x' ? 'rotate(90)' : ''} d="M0-6.5V6.5M-3-3.5 0-6.5 3-3.5M-3 3.5 0 6.5 3 3.5"/></svg>
       <span part="name">${this.label} <b>${text}</b>${moved ? html`<i>now ${now}</i>` : null}</span>

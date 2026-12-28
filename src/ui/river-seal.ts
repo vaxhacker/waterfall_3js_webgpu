@@ -2,7 +2,7 @@ import { LitElement, svg } from 'lit'
 import { dice, type Point } from './plate-brush'
 import styles from './styles/river-seal.css'
 
-const blue = '#17384c', paper = '#fff9e9'
+const blue = '#143e34', paper = '#fff9e9'
 const d = (points: readonly Point[]) => 'M' + points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')
 /** The woodcut lines come from the same dice every time. */
 const cut = (() => {
@@ -33,8 +33,8 @@ export class RiverSeal extends LitElement {
       <ellipse cx="26.5" cy="21.5" rx="25.8" ry="20.2" fill=${paper} stroke=${blue} stroke-width=".75"/>
       <ellipse cx="26.5" cy="21.5" rx="24.4" ry="18.85" stroke=${blue} stroke-width="1.1"/>
       <g clip-path="url(#oval)">
-        <path stroke="#597182" stroke-width=".28" d=${Array.from({ length: 8 }, (_, i) => `M1 ${4 + i * 1.86}H53`).join('')}/>
-        <circle cx="34" cy="10.7" r="4.4" fill="#b45132" stroke=${paper}/>
+        <path stroke="#4d7164" stroke-width=".28" d=${Array.from({ length: 8 }, (_, i) => `M1 ${4 + i * 1.86}H53`).join('')}/>
+        <circle cx="34" cy="10.7" r="4.4" fill="#bc4726" stroke=${paper}/>
         <path fill=${blue} d="M1 18 9 10 13 14 23 6 29 13 32 12 37 17 40 15 52 19 54 29 1 30Z"/>
         <path fill=${paper} d="M11 17.8 23 6 21 12 14 19 19 16 9 22ZM23 6 27 11 26 12.3 24 10.5 23.5 13.4 22.4 11 24 9.9ZM26 16 32.5 11.3 34.5 13.5 32 12.7 31 16 29 14Z"/>
         ${cut.mountain}

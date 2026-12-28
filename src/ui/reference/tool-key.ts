@@ -4,7 +4,7 @@ import styles from '../styles/tool-key.css'
 import { icon, type Icon } from '../icons'
 
 const glyphs = {
-  back: 'left', forward: 'right', play: 'play', pause: 'pause', enlarge: 'expand',
+  calculator: 'calculator', back: 'left', forward: 'right', play: 'play', pause: 'pause', enlarge: 'expand',
   stepback: 'left', step: 'right',
   scene: 'open', diagrams: 'sliders', atlas: 'pin', scale: 'layers', page: 'right',
 } as const satisfies Record<string, Icon>
