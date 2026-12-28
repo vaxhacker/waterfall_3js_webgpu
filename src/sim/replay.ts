@@ -3,6 +3,8 @@ import type { ReplayOpus } from './replay-audio'
 
 export const replaySeconds = 6
 export const replayFps = 30
+export const opusClockRate = 48_000
+export const opusFrameUs = 20_000 // WebCodecs default packet duration
 const byteLimit = 12 * 1024 * 1024
 
 /**
@@ -147,7 +149,7 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
   // OpusHead pre-skip is always measured at 48 kHz. Matroska stores
   // CodecDelay, SeekPreRoll and final DiscardPadding in nanoseconds.
   const skip = sound ? new DataView(sound.head.buffer, sound.head.byteOffset).getUint16(10, true) : 0
-  const delay = Math.round(skip * 1e9 / 48000)
+  const delay = Math.round(skip * 1e9 / opusClockRate)
   const audio = sound ? element(
     0xae,
     element(0xd7, uint(2)),
@@ -157,7 +159,7 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
     element(0x63a2, sound.head),
     element(0x56aa, uint(delay)),
     element(0x56bb, uint(80_000_000)),
-    element(0xe1, element(0xb5, float(48000)), element(0x9f, uint(2))),
+    element(0xe1, element(0xb5, float(opusClockRate)), element(0x9f, uint(2))),
   ) : new Blob()
   const tracks = element(
     0x1654ae6b,
@@ -179,10 +181,14 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
   // At offset zero a reader sees Info, then Tracks, so both sizes count before the
   // first keyframe.
   let offset = info.size + tracks.size
-  const packets = sound?.packets ?? []
+  const encoded = sound?.packets ?? []
+  const origin = encoded[0]?.timestamp ?? 0
+  // DiscardPadding can shorten the last packet. Drop whole packets of
+  // encoder padding first, counting the decoder pre-skip in the track length.
+  const endNs = duration * 1e6 + delay
+  const packets = encoded.filter(chunk => (chunk.timestamp - origin) * 1000 < endNs)
   let packet = 0
   let pending = packets[0]
-  const origin = pending?.timestamp ?? 0
   const clusters = groups.map((group, index) => {
     const base = tick(group[0]!)
     const nextKey = groups[index + 1]?.[0]
@@ -200,7 +206,7 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
         // s, the decoded audio lasts 1013.5 ms. DiscardPadding then removes
         // 13,500,000 ns. Packet times enter in µs and duration in ms.
         const padding = packet === packets.length - 1
-          ? Math.max(0, (elapsed + (pending.duration ?? 0)) * 1000 - delay - duration * 1e6)
+          ? Math.max(0, (elapsed + (pending.duration ?? opusFrameUs)) * 1000 - endNs)
           : 0
         blocks.push(block(pending, 2, time - base, padding))
         pending = packets[++packet]
