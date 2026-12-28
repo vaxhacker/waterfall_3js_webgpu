@@ -31,11 +31,11 @@ function keycap(m: Mirror, id: string, style = '', text = '') {
     @click=${(e: MouseEvent) => { if (!e.detail) m.pick(id) }}>${text}</button>`
 }
 
-const legends: Record<string, string> = {arrowleft:'←', arrowright:'→', arrowup:'↑', arrowdown:'↓',
-  'shift+r':'⇧ R','shift+p':'⇧ P','shift+c':'⇧ C',' ':'SPACE','shift':'⇧'}
+const legends: Record<string, string> = {arrowleft:'←', arrowright:'→', arrowup:'↑', arrowdown:'↓', ' ':'SPACE', shift:'⇧'}
+const legend = (key: string) => legends[key] ?? key.toUpperCase().replace('SHIFT+', '⇧ ')
 export function keyboard(m: Mirror) {
   return html`<div class="keyboard" role="group" aria-label="Keyboard mirror">
-    ${keyRows.map(row => html`<div>${row.map(key => keycap(m, `key:${key}`, '', legends[key] ?? key.toUpperCase()))}</div>`)}
+    ${keyRows.map(row => html`<div>${row.map(key => keycap(m, `key:${key}`, '', legend(key)))}</div>`)}
   </div>`
 }
 

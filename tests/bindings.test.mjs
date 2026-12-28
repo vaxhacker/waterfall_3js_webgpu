@@ -97,6 +97,18 @@ test('release follows the physical key even when the modifier changes', () => {
   assert.equal(d.levels.size, 0)
 })
 
+test('M and L toggle Mixer, Shift+M opens Live math and / keeps the A/B crossfader', () => {
+  const actions = [], d = new Devices(action => actions.push(action))
+  for (const key of [{key:'m', code:'KeyM'}, {key:'l'}, {key:'M', code:'KeyM', shiftKey:true}, {key:'/'}]) {
+    assert.ok(d.press(key))
+    d.press({...key, repeat:true})
+    d.release(key)
+  }
+  assert.deepEqual(actions, ['mixer', 'mixer', 'math', 'mix'])
+  assert.equal(d.shortcut('mixer'), 'M')
+  assert.equal(d.shortcut('math'), 'Shift+M')
+})
+
 test('analog flight, orbit and zoom work on a held shot, keyboard and pad release independently', () => {
   const d = new Router(() => assert.fail()), motion = new Map(), camera = new CameraRig()
   const {yaw, radius} = camera
@@ -260,11 +272,14 @@ test('a stored layout validates every route before replacing the defaults', t =>
   d.poll([pad(5, 0, 0)])
   d.deadZone = .31
   d.enabled = false
+  d.bind('key:m', [route('pause')])
   d.bind('raw:a5+', [route('-spray', {shape:'Late', amount:45, attack:40, release:140}), route('forward')])
   assert.doesNotMatch(stored, /Pad 5/)
   const restored = new Devices(() => assert.fail())
   restored.restore()
   assert.deepEqual(restored.routes, d.routes)
+  assert.equal(restored.shortcut('mixer'), 'L')
+  assert.equal(restored.shortcut('math'), 'Shift+M')
   assert.equal(restored.deadZone, .31)
   assert.equal(restored.enabled, false)
   stored = undefined

@@ -492,7 +492,7 @@ To trace a link, open the setting in Explorer and choose **Octopus** under **Mov
 
 ## Score a scene
 
-Press **L** for **Mixer** and enable **Audio** on Master. Start at low volume. Open **Apps → Орбита** for the clock. Beats, Euclidean patterns and the BAD MATH patch share that clock. Water and wildlife respond to the scene in their own time.
+Press **M** for **Mixer** and enable **Audio** on Master. Start at low volume. Open **Apps → Орбита** for the clock. Beats, Euclidean patterns and the BAD MATH patch share that clock. Water and wildlife respond to the scene in their own time.
 
 Choose a synthetic gorge or convolution with measured impulse responses from Wheldrake Wood, Central Hall in York, R1 Reactor Hall or First Baptist in Nashville. The [audio credits](../public/THIRD-PARTY-NOTICES.txt) identify each recording, license and conversion.
 
@@ -581,7 +581,7 @@ See [PAN•FORD](audio/PAN-FORD.md) for every control.
 
 ### Mix the channels
 
-Press **L** or choose **Apps → Mixer**. Drag its title bar to keep the desk open while you change the view. Start the scene and enable sound. On a small screen, swipe horizontally to reach the end of the desk.
+Press **M** or **L**, or choose **Apps → Mixer**. Drag its title bar to keep the desk open while you change the view. Start the scene and enable sound. On a small screen, swipe horizontally to reach the end of the desk.
 
 [![Mixer with a strip for each source, two returns and a pinned Master](studio/mixer-25.png)](https://thewaterfall.co/#t=1vpbx2w)
 
@@ -686,7 +686,7 @@ Start with [A Pocket of Air](https://thewaterfall.co/#p=1ooz897). Pause with **S
 Start with [Double Rainbow All the Way](https://thewaterfall.co/#p=1u6axdp). Keep the sun behind you. The primary arc is about 42° from the direction of your shadow. The second sits near 51° and reverses the colors.
 
 - **Mist placement** moves the illuminated volume. Give the cloud a narrow span and move it sideways to reveal one end of the arc. Raise **Rainbow mist** to see the whole curve. Moving the camera changes how much illuminated air you look through.
-- **Arc geometry** moves both arcs or adjusts their separation and the dark region between them. Leave the radius at 1 and the offsets at zero for the refraction angles. Press **M → Optics** for the numbers.
+- **Arc geometry** moves both arcs or adjusts their separation and the dark region between them. Leave the radius at 1 and the offsets at zero for the refraction angles. Press **Shift+M** and choose **Optics** for the numbers.
 - In [The Third Red Edge](https://thewaterfall.co/#p=1qqr717), increase **Mist drop diameter** to draw the narrow inner arcs closer together. A wide range of sizes blurs the interference. [The White Bow](https://thewaterfall.co/#p=1s1jft5) uses very fine droplets to wash out the color.
 - Turn the polarizer through 90° to compare opposing parts of the arc. For [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq), change lunar position in **Orrery** and moonlight in **Moonbeamz** instead of the sun.
 
@@ -1049,13 +1049,14 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | [ / ] | Previous / next preset |
 | P | Toggle the pixel and surface probe |
 | K | Open or close Scene macros |
-| L | Open or close the channel mixer |
+| M or L | Open or close the channel mixer |
 | / | Open the A/B scene crossfader |
 | Shift + P | Freeze and render a high-resolution photo |
 | Shift + C or Ctrl/⌘ + C | Copy the current picture for chat |
 | F / U / V | Tours / instant replay / video recorder |
 | T / Page Up / Page Down | Hold or resume a tour / previous cue / next cue |
-| M / H / C | Live math / toggle controls / save a PNG |
+| Shift + M | Open or close Live math |
+| H / C | Toggle controls / save a PNG |
 | ? / Escape | Open / close shortcuts |
 
 Hover or keyboard-focus a control for a short explanation. On narrow screens, tap the WaterfallSim symbol for randomization, scene files, inversion, camera, sound, fullscreen and visibility controls. Tap **Explorer** for the settings. To change material properties independently, select a liquid first and then adjust the sliders.

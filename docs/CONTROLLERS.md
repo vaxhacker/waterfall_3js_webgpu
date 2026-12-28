@@ -100,7 +100,7 @@ The picture follows the browser’s standard gamepad layout. Pads without a stan
 
 ## Keyboard
 
-Choose **Keyboard** to edit a key just like a gamepad button. Use **+ Learn** for keys missing from the drawing. Printable keys, Space, Shift, the arrows and Shift+C, Shift+P and Shift+R are supported. Bindings use the character produced by the current keyboard layout. Browser commands, typing, Tab, Escape and **?** keep their usual roles. Tour navigation, the Probe and focused controls keep their own keys. Click the waterfall to return keyboard focus there.
+Choose **Keyboard** to edit a key just like a gamepad button. Use **+ Learn** for keys missing from the drawing. You can bind printable keys, Space, Shift, the arrows, Shift+C, Shift+M, Shift+P and Shift+R. Bindings use the character produced by the current keyboard layout. Browser commands, typing, Tab, Escape and **?** keep their usual roles. Tour navigation, the Probe and focused controls keep their own keys. Click the waterfall to return keyboard focus there.
 
 ![Keyboard mirror showing two keys held together](studio/bindings-keyboard.png)
 
