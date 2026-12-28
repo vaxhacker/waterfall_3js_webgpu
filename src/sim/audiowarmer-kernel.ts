@@ -40,7 +40,7 @@ export function warmKernel(
   let model = 0, to = 0, requested = 0, faded = 0
 
   // The corners of the three bands. Two filters each, in a form that adds up to the whole again.
-  const cross = new Float64Array(2), nextCross = new Float64Array(2)
+  const cross: [number, number] = [0, 0], nextCross: [number, number] = [0, 0]
   const threshold = new Float64Array(4), nextThreshold = new Float64Array(4)
   const makeBend = () => bend(rate, times, span, half, narrow, wide)
   function earParts() {
@@ -61,7 +61,7 @@ export function warmKernel(
   const quickHold = new Float64Array(4), longHold = new Float64Array(4), gain = new Float64Array(4).fill(1), gainWas = new Float64Array(4).fill(1)
   // The loudest sample of each in this span, and how far it is held back in dB
   const peaks = new Float64Array(4), backs = new Float64Array(4)
-  const quickFall = new Float64Array(4), longFall = new Float64Array(4)
+  const quickRelease = new Float64Array(4), longRelease = new Float64Array(4)
   // Loudness of the original, now and over the last second or two, and of the warm sound, the gain that makes them equal and the usual level in dB,
   // then the two needles and the share of harmonics. In one object, which is written in place.
   const calm = { power: 0, dry: 0, wet: 0, match: 1, usual: -30, needle: -60, held: 0, heat: 0 }
@@ -89,7 +89,8 @@ export function warmKernel(
     nextThreshold[1] = s.audioWarmMidLimit ?? 0
     nextThreshold[2] = s.audioWarmHighLimit ?? 0
     if (quiet) {
-      cross.set(nextCross)
+      cross[0] = nextCross[0]
+      cross[1] = nextCross[1]
       threshold.set(nextThreshold)
       levels.knee = goals.knee
     }
@@ -97,8 +98,8 @@ export function warmKernel(
     for (let band = 0; band < 4; band++) {
       const scale = band === 0 ? s.audioWarmLowRelease : band === 1 ? s.audioWarmMidRelease : band === 2 ? s.audioWarmHighRelease : 1
       const length = release * (scale ?? 1)
-      quickFall[band] = ease(.3 * .1 ** speed * length)
-      longFall[band] = ease(2.6 * .13 ** speed * length)
+      quickRelease[band] = ease(.3 * .1 ** speed * length)
+      longRelease[band] = ease(2.6 * .13 ** speed * length)
     }
     for (const ear of ears) {
       ear.bends[0]!.set(s.audioWarmLowBend ?? 0, quiet)
@@ -116,7 +117,7 @@ export function warmKernel(
   /** Split a tuned ear into three bands that add up to the whole again, only turned in phase. */
   function split(ear: typeof ears[number], frames: number) {
     const { tone, lows, middles, highs, split: z } = ear
-    const g = cross[0]!, h = cross[1]!, g1 = 1 / (1 + g * (g + 2)), h1 = 1 / (1 + h * (h + 2))
+    const g = cross[0], h = cross[1], g1 = 1 / (1 + g * (g + 2)), h1 = 1 / (1 + h * (h + 2))
     let a = z[0]!, b = z[1]!, c = z[2]!, d = z[3]!, e = z[4]!, f = z[5]!
     for (let i = 0; i < frames; i++) {
       const x = tone[i]!
@@ -149,7 +150,7 @@ export function warmKernel(
   /** The original, turned in phase like the three bands, so that a blend of both has no holes. */
   function turned(ear: typeof ears[number], input: Float32Array | undefined, start: number, frames: number) {
     const { plain, turn } = ear
-    const g = cross[0]! / (1 + cross[0]!), h = cross[1]! / (1 + cross[1]!)
+    const g = cross[0] / (1 + cross[0]), h = cross[1] / (1 + cross[1])
     const slope = (levels.three - was.three) / frames
     let a = turn[0]!, b = turn[1]!, share = +was.three
     for (let i = 0; i < frames; i++) {
@@ -171,9 +172,10 @@ export function warmKernel(
   /** Work out the gain of one band from its loudest sample. */
   function hold(band: number) {
     const target = curve(decibels(peaks[band]! * levels.push) - threshold[band]!, levels.knee)
+    const quickFall = quickRelease[band]!, longFall = longRelease[band]!
     const quick = quickHold[band]!, long = longHold[band]!
-    quickHold[band] = quick + (target - quick) * (target > quick ? grips[band]! : quickFall[band]!)
-    longHold[band] = long + (.8 * target - long) * (.8 * target > long ? slowUp : longFall[band]!)
+    quickHold[band] = quick + (target - quick) * (target > quick ? grips[band]! : quickFall)
+    longHold[band] = long + (.8 * target - long) * (.8 * target > long ? slowUp : longFall)
     const back = Math.max(quickHold[band]!, longHold[band]!)
     gain[band] = levels.push * 10 ** (-back / 20)
     backs[band] = back
@@ -217,8 +219,8 @@ export function warmKernel(
       // Let go as if the time had been played, so that nothing jumps when sound returns.
       const spans = frames / span
       for (let band = 0; band < 4; band++) {
-        quickHold[band] = quickHold[band]! * (1 - quickFall[band]!) ** spans
-        longHold[band] = longHold[band]! * (1 - longFall[band]!) ** spans
+        quickHold[band] = quickHold[band]! * (1 - quickRelease[band]!) ** spans
+        longHold[band] = longHold[band]! * (1 - longRelease[band]!) ** spans
       }
       now.needle = Math.max(-60, now.needle - .6)
       now.held *= .96

@@ -54,8 +54,8 @@ export const warmPresets = {
   },
 } satisfies Record<string, typeof start>
 
-/** By how many dB a sound is held back that would peak at `level` dB. The default begins
- * softly near -26 dB and becomes 3 to 1. Sent to the audio thread as text. */
+/** By how many dB a sound is held back that would peak at `level` dB. It begins
+ * softly near -26 dB at the default knee and becomes 3 to 1. Sent to the audio thread as text. */
 export function squeeze(level: number, knee = 24) {
   const over = level + 14
   return over <= -knee / 2 ? 0 : over >= knee / 2 ? over * 2 / 3 : (over + knee / 2) ** 2 / (3 * knee)
