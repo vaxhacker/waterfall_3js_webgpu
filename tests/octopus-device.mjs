@@ -41,11 +41,13 @@ export async function checkOctopus(studio, page) {
     }
     await page.keyboard.press('ArrowDown')
     assert.equal(await panel.evaluate(el => el.settings.octopusInput), 50)
+    await checkStarter(panel)
     const destinations = panel.locator('.destinations parameter-picker')
     assert.equal(await destinations.evaluate(el => el.allow('audioLevel')), false)
     await button('Mist density').click()
     await button('Crosswind').click()
     assert.deepEqual((await routing()).targets.map(t => t.key), ['mist', 'wind'])
+    await checkSignals(panel)
     // A generated edge such as 0.3 - 2.56 should fit the field. A visit or
     // cancelled edit must not commit the shorter display text to the scene.
     await button('Edit arm 2 · Crosswind').click()
@@ -230,4 +232,96 @@ export async function checkOctopus(studio, page) {
   } finally {
     await panel.evaluate(el => el.remove())
   }
+}
+
+// This panel has no app host. Inspect outgoing commands and supply saved
+// wiring explicitly so this check never changes the scene in the window.
+async function checkSignals(panel) {
+  const sc = panel.locator('.sidechain')
+  const button = name => sc.getByRole('button', { name, exact: true })
+  const commands = () => panel.evaluate(el => el.commands)
+  await panel.evaluate(el => {
+    el.commands = []
+    for (const name of ['route-amount', 'open-input']) el.addEventListener(name, e => {
+      e.stopPropagation()
+      el.commands.push(e.detail)
+    })
+    el.settings = { ...el.settings, routes: { octopusInput: 1 }, chainLanes: {}, routeAmounts: {}, routeRanges: {}, sceneDepth: 100 }
+  })
+  await button('All sources').click()
+  await button('Drums & grains').click()
+  assert.deepEqual(await commands(), [], 'browsing never rewires the input')
+  await button('Close editor').click()
+  await panel.evaluate(el => el.addEventListener('check-sidechain-bank', e => e.preventDefault(), { once: true }))
+  await button('Kick').click()
+  assert.deepEqual(await commands(), [], 'a different mixer bank cannot take this edit')
+  await button('Impact trigger').click()
+  const edit = { key: 'octopusInput', bit: 16, lane: 12, amount: .4, range: null }
+  assert.deepEqual(await commands(), [edit])
+  await panel.evaluate(el => {
+    el.settings = { ...el.settings, routes: { octopusInput: 17, wind: 16 }, chainLanes: { octopusInput: 12, wind: 8 },
+      routeAmounts: { octopusInput: { 16: .4 } } }
+    el.live = { ...el.settings, octopusInput: 70 }
+  })
+  assert.deepEqual(await sc.locator('.travel b').allTextContents(), ['50%', '70%', '90%'])
+  const direct = panel.getByRole('button', { name: 'Sidechain for Crosswind', exact: true })
+  assert.match(await direct.innerText(), /Wind level/)
+  await direct.click()
+  const arm = panel.locator('.arm-editor')
+  await arm.getByRole('button', { name: 'Change source' }).waitFor()
+  await direct.click()
+  const empty = panel.getByRole('button', { name: 'Sidechain for Mist density', exact: true })
+  await empty.click()
+  await arm.getByRole('button', { name: 'Wind level', exact: true }).click()
+  assert.deepEqual((await commands()).at(-1), { ...edit, lane: 8, key: 'mist' })
+  await empty.click()
+  await button('Edit mapping').click()
+  await button('Change source').click()
+  await button('Drums & grains').click()
+  await button('Kick').click()
+  assert.deepEqual((await commands()).at(-1), { ...edit, lane: 30 })
+  await panel.evaluate(async el => {
+    const fields = el.shadowRoot.querySelector('sidechain-fields')
+    el.scene = {}
+    await el.updateComplete
+    fields.dispatchEvent(new CustomEvent('sc-edit', { detail: { amount: 1, lane: 8 } }))
+  })
+  assert.equal((await commands()).length, 3, 'a retired editor cannot rewire the new visit')
+  await button('Disconnect').click()
+  assert.deepEqual(await panel.evaluate(el => el.settings.routes), { octopusInput: 1, wind: 16 })
+  await button('Reconnect Impact trigger · +40%').click()
+  assert.deepEqual((await commands()).at(-1), edit)
+  await panel.evaluate(el => {
+    el.live = undefined
+    el.settings = { ...el.settings, routes: {}, chainLanes: {}, routeAmounts: {} }
+  })
+}
+
+// The starter uses a single tune event so both arm assignments and the
+// route are one undoable gesture. Don't wake or replace a saved mapping.
+async function checkStarter(panel) {
+  const starter = panel.getByRole('button', { name: 'Try Kick → Mist + Crosswind' })
+  await panel.evaluate(el => {
+    el.original = el.settings
+    el.settings = { ...el.settings, routes: { mist: 2, wind: 16 }, chainLanes: { wind: 8 },
+      routeAmounts: { octopusInput: { 16: -.3 }, wind: { 16: .2 } }, routeRanges: {} }
+  })
+  assert.equal(await starter.count(), 0)
+  await panel.evaluate(el => {
+    el.settings = { ...el.settings, routeAmounts: { wind: { 16: .2 } } }
+    el.edits = 0
+    el.countEdit = () => el.edits++
+    el.addEventListener('tune', el.countEdit)
+  })
+  await starter.click()
+  const result = await panel.evaluate(el => {
+    el.removeEventListener('tune', el.countEdit)
+    const { routes, chainLanes, routeAmounts, octopus } = el.settings
+    const keys = octopus.targets.map(t => t.key)
+    el.settings = el.original
+    return { edits: el.edits, routes, chainLanes, routeAmounts, keys }
+  })
+  assert.deepEqual(result, { edits: 1, routes: { mist: 2, wind: 16, octopusInput: 16 },
+    chainLanes: { wind: 8, octopusInput: 30 }, routeAmounts: { wind: { 16: .2 }, octopusInput: { 16: .4 } },
+    keys: ['mist', 'wind'] })
 }
