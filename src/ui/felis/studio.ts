@@ -66,7 +66,7 @@ export class FelisStudio extends LitElement {
     canvas.getContext('2d')?.putImageData(new ImageData(this.plate.pixels, width, height), 0, 0)
   }
   private redraw() { this.requestUpdate() }
-  private focus(target: Target) {
+  private framePart(target: Target) {
     this.camera = { ...pose(target), pixel: this.camera.pixel }
     this.redraw()
   }
@@ -121,7 +121,7 @@ export class FelisStudio extends LitElement {
     <main>
       <section>
         <div class="bar">
-          ${this.select('Focus', targets, camera.target, v => this.focus(v))}
+          ${this.select('Focus', targets, camera.target, v => this.framePart(v))}
           ${this.select('View', views, s.view, v => { s.view = v })}
           <button aria-pressed=${camera.pixel} @click=${() => { camera.pixel = !camera.pixel; this.redraw() }}>8-bit</button>
         </div>

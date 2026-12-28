@@ -42,7 +42,7 @@ function paw(s: Skin, leg: Leg) {
   const coat = s.color(point(front ? 11 : -14.5, 1, side * 2))
   const width = (front ? 1.39 : 1.25) + load * .1
   s.oval(foot, 1.42, .95, width, coat, .075, 18, down)
-  // A single broad pad with a narrowed leading lobe and three heel lobes.
+  // A broad continuous heel tapering to a narrower leading lobe.
   s.loft([
     [shift(foot, -.93, -.68), .02, .06],
     [shift(foot, -.81, -.75), .25, width * .52],
