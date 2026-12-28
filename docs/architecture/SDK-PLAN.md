@@ -8,12 +8,19 @@ The SDK builds independently of the site.
 | Command | Result |
 | --- | --- |
 | `npm run sdk:pack` | Local `@waterfallsim/sdk` archive and import report in `.cache/sdk/` |
-| `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and `.cache/sdk/controls.html` |
+| `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and standalone examples in `.cache/sdk/` |
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
 
 The [package guide](../../packages/sdk/README.md) shows how to use the
-controls and standard EQ. [Gradient Press](../../examples/controls/main.ts)
-uses the installed controls. Open the generated HTML file directly.
+controls, parameters, document history and standard EQ. Each example
+imports exclusively from the installed package and declared peers.
+
+- [Gradient Press](../../examples/controls/main.ts) edits CSS gradients with
+  six original controls and a host-defined dial bank. Open `controls.html`.
+- [Daybook](../../examples/notes/main.ts) keeps three independent documents
+  with local autosave, a revision slider and JSON backups. Open `notes.html`.
+
+Open the generated HTML files directly, including offline.
 The archive is for local testing. The full EQ editor, app host, video
 pipeline and scene renderer remain planned work.
 

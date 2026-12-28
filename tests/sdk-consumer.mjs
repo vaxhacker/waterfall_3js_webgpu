@@ -48,7 +48,7 @@ async function install(folder, controls) {
   execFileSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: folder, stdio: 'inherit' })
 }
 
-async function checkTypes(folder, file) {
+async function checkTypes(folder, file, controls) {
   await writeFile(join(folder, 'tsconfig.json'), JSON.stringify({
     compilerOptions: {
       strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true,
@@ -63,7 +63,7 @@ async function checkTypes(folder, file) {
     if (/[\\/]typescript(?:-[\w-]+)?[\\/]lib[\\/]lib\..*\.d\.ts$/.test(line)) continue
     const path = relative(folder, resolve(folder, line))
     assert.ok(!path.startsWith('..' + sep), 'Declaration outside consumer: ' + line)
-    if (file === 'eq.ts') assert.ok(path === file || path.startsWith(installed + '/'), path)
+    if (!controls) assert.ok(path === file || path.split(sep).join('/').startsWith(installed + '/'), path)
   }
 }
 
@@ -75,41 +75,43 @@ const curve = eqCurve('audio', values, [100, 1000, 5000])
 if (!curve.every(n => Math.abs(n + 4.5) < 1e-6)) throw Error('Unexpected EQ response')
 `
 
-async function consume(folder, controls) {
+async function consume(folder, example, modules) {
+  const controls = modules.includes('controls')
   await mkdir(folder)
   await install(folder, controls)
-  const file = controls ? 'main.ts' : 'eq.ts'
-  if (controls) await copyFile('examples/controls/main.ts', join(folder, file))
+  const file = example ? 'main.ts' : 'eq.ts'
+  if (example) await copyFile(join('examples', example, 'main.ts'), join(folder, file))
   else await writeFile(join(folder, file), eqCheck)
-  await checkTypes(folder, file)
+  await checkTypes(folder, file, controls)
   const { metafile, outputFiles } = await build({
     absWorkingDir: folder, entryPoints: [file], write: false, bundle: true,
     platform: 'browser', format: 'esm', metafile: true, target: 'es2022',
   })
   const inputs = Object.keys(metafile.inputs)
-  const entry = installed + (controls ? '/controls.js' : '/audio/eq.js')
-  assert.ok(inputs.includes(entry))
+  const entries = modules.map(id => installed + '/' + id + '.js')
+  for (const entry of entries) assert.ok(inputs.includes(entry), entry)
   for (const dep of inputs) {
-    if (dep === file || dep === entry) continue
+    if (dep === file || entries.includes(dep)) continue
     assert.ok(controls && /^node_modules\/(?:lit|lit-html|lit-element|@lit\/reactive-element)\//.test(dep), dep)
   }
-  if (controls) {
-    const html = await readFile('examples/controls/index.html', 'utf8')
+  if (example) {
+    const html = await readFile(join('examples', example, 'index.html'), 'utf8')
     const script = '<script type="module" src="./main.js"></script>'
     assert.ok(html.includes(script))
     const code = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-    await writeFile(join(output, 'controls.html'), html.replace(script, () => `<script type="module">${code}</script>`))
+    await writeFile(join(output, example + '.html'), html.replace(script, () => `<script type="module">${code}</script>`))
   } else {
     execFileSync(process.execPath, ['--input-type=module'], { cwd: folder, input: outputFiles[0].text })
-    assert.ok((await text(folder, entry)).includes('createEqualizer'))
+    assert.ok((await text(folder, entries[0])).includes('createEqualizer'))
   }
-  console.log(`Passed clean install, strict types and isolated bundle for ${entry}`)
+  console.log(`Passed clean install, strict types and isolated bundle for ${modules.join(', ')}`)
 }
 
 const work = await mkdtemp(join(tmpdir(), 'waterfallsim-consumer-'))
 try {
-  await consume(join(work, 'audio'), false)
-  await consume(join(work, 'controls'), true)
+  await consume(join(work, 'audio'), null, ['audio/eq'])
+  await consume(join(work, 'controls'), 'controls', ['controls', 'parameters', 'dom'])
+  await consume(join(work, 'notes'), 'notes', ['history', 'dom'])
   if (process.argv.includes('--browser')) {
     const { checkBrowser } = await import('./sdk-browser.mjs')
     await checkBrowser(await text(join(work, 'audio'), installed + '/audio/eq.js'))

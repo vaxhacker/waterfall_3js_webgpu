@@ -1,9 +1,11 @@
 # WaterfallSim SDK
 
-Local development preview. Use the original WaterfallSim controls and audio
-processor from a separate ES module project. The two entry points are independent.
+Local development preview for ES module projects. Each of the five imports
+works independently. Only the controls use Lit.
 This package is private. Install the archive built by `npm run sdk:pack` in the
-WaterfallSim checkout. The command prints its path.
+WaterfallSim checkout. The command prints its path. Install from your app
+with `npm install /path/to/waterfallsim-sdk-0.1.0-dev.0.tgz`. Add `lit@^3.3.3`
+if you use the controls. Bundle the app with an ES2022-compatible bundler.
 
 ## Controls
 
@@ -28,6 +30,58 @@ Use `rangeInput` for a custom label, `indexedSelect` for numbered choices,
 `selectField` for custom options, `durationInput` for seconds and
 `toggleButton` for a pressed state. The optional peer Lit is required for
 this entry. Importing the templates registers no elements or shortcuts.
+
+## DOM lookup
+
+Use `requiredElements` from `@waterfallsim/sdk/dom` in plain DOM or Lit
+projects. `const find = requiredElements(document)` binds the search root.
+`find<HTMLTextAreaElement>('#editor')` returns the element or throws with the
+missing selector. You can pass a shadow root or component instead of the document.
+
+## Parameters
+
+Declare a dial once for the UI, initial value and bounds check. The host
+decides where to store the result. `readDialPatch` checks all supplied
+values before returning a partial update. It preserves values between
+slider steps and rejects unknown keys, non-finite numbers and out-of-range
+values. Use `extendDials` to add controls to a bank.
+
+```ts
+import { defineDials, dialOptions, readDialPatch } from '@waterfallsim/sdk/parameters'
+
+const bank = defineDials({ angle: [90, 'Angle', 0, 360, 1, '°', 'Degrees clockwise'] })
+let state = bank.defaults
+const field = dialOptions(bank, 'angle', state.angle, angle => {
+  state = { ...state, ...readDialPatch(bank, { angle }) }
+})
+// Pass field to rangeField or rangeInput. Recompute it when state changes.
+```
+
+## Document history
+
+Use one history per document. Supply immutable values. Each group of
+consecutive edits with the same key forms one step. Commit at the end of
+a gesture. Editing after undo replaces the remaining redo path.
+
+```ts
+import { DocumentHistory } from '@waterfallsim/sdk/history'
+
+const note = new DocumentHistory<string>('')
+note.edit('D', 'typing')
+note.edit('Draft', 'typing')
+note.commit()
+note.undo()
+const saved = JSON.stringify(note.snapshot())
+const reopened = DocumentHistory.restore(JSON.parse(saved), value => {
+  if (typeof value !== 'string') throw Error('Invalid text')
+  return value
+})
+reopened.redo() // reopened.value is 'Draft'
+```
+
+The host owns persistence and should use JSON-safe values for JSON files.
+A snapshot retains the entire history. Restoration checks every revision,
+including the redo path, before returning a replacement document.
 
 ## Standard output EQ
 

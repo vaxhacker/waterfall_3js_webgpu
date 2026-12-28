@@ -1,4 +1,6 @@
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import { html, render } from 'lit'
+import { defineDials, dialOptions } from '@waterfallsim/sdk/parameters'
 import {
   durationInput, indexedSelect, rangeField, rangeInput, selectField, toggleButton
 } from '@waterfallsim/sdk/controls'
@@ -9,14 +11,13 @@ const palette = {
 }
 const names = Object.keys(palette)
 const colors = Object.values(palette)
-const defaults = { start: 0, end: 2, angle: 135, midpoint: 46, moving: false, seconds: 8 }
+const dials = defineDials({
+  angle: [135, 'Angle', 0, 360, 1, 'degrees', 'Turn clockwise from the top'],
+  midpoint: [46, 'Midpoint', 1, 99, 1, '%', 'Position of the equal blend between colors'],
+})
+const defaults = { start: 0, end: 2, ...dials.defaults, moving: false, seconds: 8 }
 let design = defaults
-function container() {
-  const element = document.querySelector('main')
-  if (!element) throw Error('Missing controls host')
-  return element
-}
-const host = container()
+const host = requiredElements(document)('main')
 
 function edit(patch: Partial<typeof defaults>) {
   design = { ...design, ...patch }
@@ -71,12 +72,10 @@ function draw(message = '') {
         </div>
         <div class="sliders">
           <label>Angle
-            ${rangeInput({ label: 'Angle', value: angle, min: 0, max: 360, step: 1, unit: 'degrees',
-              tip: 'Turn clockwise from the top', change: angle => edit({ angle }) })}
+            ${rangeInput(dialOptions(dials, 'angle', angle, angle => edit({ angle })))}
             <output>${angle}°</output>
           </label>
-          ${rangeField({ label: 'Midpoint', value: midpoint, min: 1, max: 99, step: 1, unit: '%',
-            tip: 'Position of the equal blend between colors', change: midpoint => edit({ midpoint }) })}
+          ${rangeField(dialOptions(dials, 'midpoint', midpoint, midpoint => edit({ midpoint })))}
         </div>
         <div class="motion">
           ${toggleButton({ text: 'Animate preview', pressed: moving }, () => edit({ moving: !moving }))}
