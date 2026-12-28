@@ -2,6 +2,7 @@ import type { Camera } from 'three'
 import { Matrix4, Vector3 } from 'three'
 import type { Settings } from '../sim/settings'
 import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
+import { cameraAt } from './camera-block'
 import samplePrint from './monitors/sampling.wgsl'
 import resolve from './monitors/print.wgsl'
 
@@ -53,10 +54,7 @@ export const fastest = 24
 export const aloft = 60
 // Where the shaders keep each number that a second picture changes. Those near
 // the end move with every number that is put in before them, so they count from the print.
-const lightAt = 32,
-  eyeAt = 48,
-  sunAt = 52,
-  skyAt = 69,
+const skyAt = 69,
   bendAt = 70,
   detailAt = 80,
   screenAt = 92,
@@ -102,11 +100,11 @@ export class WindowStage {
     camera.updateMatrixWorld()
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     values.set(frame.globals)
-    values.set(vp.elements)
-    values.set(this.inverse.copy(vp).invert().elements, 16)
-    values.set(this.eye.setFromMatrixPosition(camera.matrixWorld).toArray(), eyeAt)
-    if (still) values[eyeAt + 3] = 0
-    values.set(sun, sunAt)
+    values.set(vp.elements, cameraAt.vp)
+    values.set(this.inverse.copy(vp).invert().elements, cameraAt.inv)
+    this.eye.setFromMatrixPosition(camera.matrixWorld).toArray(values, cameraAt.eye)
+    if (still) values[cameraAt.eye + 3] = 0
+    values.set(sun, cameraAt.sun)
     values[skyAt] = 0
     // The space of the scene can be bent or folded. These things stand in a straight one.
     values[bendAt] = 0
@@ -130,7 +128,7 @@ export class WindowStage {
     values[blendAt] = 0
     this.shade = shade
     if (shade) {
-      values.set(shade.view.elements, lightAt)
+      values.set(shade.view.elements, cameraAt.light)
       values[detailAt + 3] = values[blurAt] = values[frame.photo + smoothFrom] = 1
       values[softAt] = 0
     }

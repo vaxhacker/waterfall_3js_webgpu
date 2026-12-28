@@ -7,6 +7,7 @@ import { VideoMemory, videoUniforms, scanSegments } from './video-memory'
 import { altarUniforms } from '../sim/altar'
 import { displayActive } from '../sim/philter'
 import { emptyCube, LocalReflection } from './local-reflection'
+import { cameraAt, cameraFloats, writeCamera } from './camera-block'
 import { SpherePass } from './suspended'
 import { macroAmount } from '../sim/close-focus'
 import { activeFilter, activeProfile, glassUniforms, lensExposure } from '../sim/lens'
@@ -475,12 +476,11 @@ class RenderAssets {
 
 const noLegs = new Float32Array(4 * deerLimit)
 const waters = { '': 'plain falls', Real: 'real falls', Surge: 'surging falls', Kinds: 'kinds of surges' } as const satisfies Record<FallsLook, Look>
-/** Writes numbers and lists of numbers one after the other, and gives the part
- * that they fill. Spreading some 4,000 numbers into one list instead leaves
+/** Append to the camera block and return a view of the whole prefix so far.
+ * Spreading some 4,000 numbers into one list instead leaves
  * 200 kB of garbage in every frame. A list is read only after all of them were
  * made, so none may change one before it. */
-function pack(to: Float32Array, parts: readonly (number | ArrayLike<number>)[]) {
-  let at = 0
+function pack(to: Float32Array, at: number, parts: readonly (number | ArrayLike<number>)[]) {
   for (const part of parts) {
     if (typeof part === 'object') {
       to.set(part, at)
@@ -2375,14 +2375,8 @@ export class Renderer {
     const columns = sun.y > 0 ? s.sunColumns * .01 * daylight * (1 - cover) ** 2 : 0
     const reflectedColumns = columns > 0 && mirrorPass && !formsOnly
     {
-      const values = pack(this.frameData, [
-        camera.vp.elements,
-        camera.inverse.elements,
-        light.elements,
-        camera.camera.position.toArray(),
-        sim.time + exposureStep,
-        sun.toArray(),
-        lensExposure(s),
+      writeCamera(this.frameData, camera, light, sim.time + exposureStep, sun, lensExposure(s))
+      const values = pack(this.frameData, cameraFloats, [
         discharge,
         Math.log10(1 + s.viscosity),
         s.tension,
@@ -2925,12 +2919,12 @@ export class Renderer {
       if (mirrorPass) {
         // writeBuffer snapshots its input before we prepare the second camera.
         if (batch && film) {
-          u.set(film.reference.vp.elements,0)
-          u.set(film.reference.inverse.elements,16)
+          u.set(film.reference.vp.elements, cameraAt.vp)
+          u.set(film.reference.inverse.elements, cameraAt.inv)
           // This reference view has one sample per texel and no film shift.
           u.set([1,1,0,0,1,1,+leafEdges,0],photoOffset)
         }
-        const detailOffset = 3 * 16 + 8 * 4
+        const detailOffset = cameraFloats + 6 * 4
         u[detailOffset + 1] = subdivisions[1]!
         u[detailOffset + 2] = 1
         device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, uniformLength)

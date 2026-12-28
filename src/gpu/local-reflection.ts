@@ -4,6 +4,7 @@ import { riverPoint } from '../sim/channel'
 import { jetReach } from '../sim/nappe'
 import { sphereAnchor } from '../sim/suspended'
 import { frameRoom } from './vertex-layouts'
+import { cameraAt } from './camera-block'
 import shader from './probe-radiance.wgsl'
 
 // Native WebGPU cube order. Each triple gives signed axes for increasing
@@ -259,9 +260,9 @@ export class LocalReflection {
     const f = this.frame,
       c = this.position
     f.set(frame.subarray(0, length))
-    f[48] = c.x
-    f[49] = -c.y
-    f[50] = c.z
+    f[cameraAt.eye] = c.x
+    f[cameraAt.eye + 1] = -c.y
+    f[cameraAt.eye + 2] = c.z
     f[81] = grid
     f[82] = 1
     f[92] = f[93] = this.side
@@ -270,8 +271,8 @@ export class LocalReflection {
       const face = this.cursor
       this.cursor = (face + 1) % 6
       const vp = faceProjection(face, c, this.projection)
-      f.set(vp.elements)
-      f.set(this.inverse.copy(vp).invert().elements, 16)
+      f.set(vp.elements, cameraAt.vp)
+      f.set(this.inverse.copy(vp).invert().elements, cameraAt.inv)
       this.device.queue.writeBuffer(this.cameras[face]!, 0, f, 0, length)
       const scene = cmd.beginRenderPass(this.scene)
       scene.setBindGroup(0, groups[face]!)

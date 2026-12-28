@@ -140,6 +140,15 @@ Every one needs its own **material number**, which the shader writes for the Pro
 
 ## A number for a shader
 
+The camera block starts `Globals` and ends just before `fluid`. The five WGSL declarations
+determine the [camera writer and float offsets](../../src/gpu/camera-block.ts) used by the
+renderer, window previews and reflections. After changing those declarations, run
+`node build/camera-block.mjs`. The [generator](../../build/camera-block.mjs) associates
+each field with its source by name. It stops on an unknown field or type. Run
+`node build/camera-block.mjs --check` to detect a stale writer.
+
+For fields after the camera block, follow these steps.
+
 1. Add the field at the end of `Globals` in [common.wgsl](../../src/gpu/common.wgsl).
 2. Add the value at the same place in the array in `Renderer.render`. Three pieces follow the array: phase, real falls and surges.
 3. Look for fixed positions. [poppy-monitor.ts](../../src/gpu/poppy-monitor.ts) and [local-reflection.ts](../../src/gpu/local-reflection.ts) read some fields by number, and a field inserted before them moves those **quietly**.
