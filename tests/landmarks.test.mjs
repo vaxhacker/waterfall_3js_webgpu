@@ -125,6 +125,23 @@ test('natural banks, scanned rocks and basalt columns leave the ten plinths clea
   }
 })
 
+test('the lowest tread at the front of the court carries a level landing towards the pool', () => {
+  const s = scene('The Sunken Forum')
+  for (const preview of [true, false]) {
+    const land = landscape(s, preview)
+    const terrain = new Terrain(land.vertices, land.solidCount, s.basin, s.depth)
+    const front = plinths(land).filter(([, z]) => z > 2)
+    assert.equal(front.length, 4)
+    for (const [x, z] of front) {
+      // Sample along the last metre of the approach, clear of the riser.
+      const tread = distance => terrain.at(x - Math.sign(x) * distance, z - .2)
+      const y = tread(1.5)
+      assert.ok(y > 0 && y < .2)
+      for (const distance of [1.75, 2, 2.25, 2.5]) assert.equal(tread(distance), y, `gap at ${x}, ${z}`)
+    }
+  }
+})
+
 test('plantable ground beside the ruins stays green without roots through the plinths', () => {
   const s = scene('Temple of Tides')
   for (const [preview, compact] of [[true, false], [false, true], [false, false]]) {
