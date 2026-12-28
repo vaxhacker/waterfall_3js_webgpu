@@ -4,6 +4,7 @@ import { slideBuries, slideShape } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { ownSites, plantSite } from './planting'
+import { bankPlan } from './bank-plan'
 import { buildPoppies, type Shape } from './poppy-mesh'
 import { linearProjection, mirrorExtent } from './scan-visibility'
 
@@ -113,6 +114,7 @@ function shoreline(terrain: Terrain, side: number, z: number) {
  * Only the ground decides them, so no poppy setting ever moves a stem. */
 export function poppyRoots(s: Settings, terrain: Terrain) {
   const top = ownSites(s)
+  const plan = bankPlan(s)
   let state = 11846
   const random = () => {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0
@@ -156,7 +158,7 @@ export function poppyRoots(s: Settings, terrain: Terrain) {
           ? side * (3.4 + row)
           : shoreline(terrain, side, row) + side * (0.3 + 0.32 * (i % 6)) + 0.3 * lean[0]
       const z = !rows ? home.z + Math.sin(angle) * far : top ? 0.2 + 0.32 * (i % 6) : row + 0.3 * lean[1]
-      const site = top ? top(x, Math.max(0.08, z)) : plantSite(terrain, x, z, 'poppy', s, 6, roots)
+      const site = top ? top(x, Math.max(0.08, z)) : plantSite(terrain, x, z, 'poppy', s, 6, roots, plan)
       // Not on the wall beside the falls.
       if (!site || (!top && site.z < 0.4 && site.y > 0.9)) continue
       // Open flowers turn to the water, where the light and the scenes' cameras are.

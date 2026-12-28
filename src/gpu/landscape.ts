@@ -7,7 +7,9 @@ import { hasBranches, type BranchSite } from '../sim/branches'
 import { branchField } from './branch-field'
 import { branchMesh } from './branch-mesh'
 import { VineParts, type Strand, type Vines } from './vine-parts'
-import { bankPosition, bankScale, patchDensity, plantSite, riverGround, stalkSite } from './planting'
+import { bankPlan } from './bank-plan'
+import { bankPosition, bankScale, buriedBank, fitBank } from './bank-space'
+import { patchDensity, plantSite, riverGround, stalkSite } from './planting'
 import { bankBlades } from './blades'
 import { bamboo } from './bamboo'
 import { bensonBridge } from './benson-bridge'
@@ -29,9 +31,8 @@ import { floodedCity } from './relics'
 import { pyramids } from './pyramids'
 import { forgePit } from '../sim/forge'
 import { foundryArchitecture } from './foundry'
-import { machineExcavated } from '../sim/machines'
 import { poolAxis } from '../sim/resort'
-import { buriedBank, fitBank, poolGround, poolSite } from './pool-site'
+import { poolGround } from './pool-site'
 import { poolHall } from './liminal'
 import { machineSculpture } from './machines'
 import type { Finish } from './architecture'
@@ -80,10 +81,9 @@ export function groundPlants(
   terrain: Terrain,
   s?: Settings,
   places = terrain,
+  plan = s && bankPlan(s),
 ) {
   const stalks: Root[] = []
-  const siteBounds = s && poolSite(s)
-  const free = s && !s.riverEnabled && s.region !== 'Power station'
   let removed = 0,
     kept = 0,
     cursor = 0
@@ -92,8 +92,8 @@ export function groundPlants(
     const species = kind === 10 ? 'hemp' : kind === 11 ? 'bamboo' : 'grass'
     const site =
       species === 'grass'
-        ? plantSite(terrain, root.x, root.z, species, s, 1, undefined, siteBounds)
-        : stalkSite(terrain, places, root.x, root.z, species, s, stalks, siteBounds)
+        ? plantSite(terrain, root.x, root.z, species, s, 1, undefined, plan)
+        : stalkSite(terrain, places, root.x, root.z, species, s, stalks, plan)
     // Compact rejected blades out of the upload, including the shadow
     // pass. Preserve geometry between clumps and leave solid offsets intact.
     if (removed) data.copyWithin(cursor - removed, cursor, site ? root.end : root.start)
@@ -111,7 +111,7 @@ export function groundPlants(
     const dy = base - root.y
     root.x += dx
     root.z += dz
-    const scoured = free && kind === 8 && outletCrown(root.x, site.y, root.z)
+    const scoured = plan?.falls && kind === 8 && outletCrown(root.x, site.y, root.z)
     if (species !== 'grass') stalks.push(root)
     for (let i = root.start; i < root.end; i += 8) {
       const h = data[i + 1]! - root.y
@@ -229,7 +229,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   // for densely planted or highly tessellated scenes.
   // Keep two typical full meshes in the 160 MiB cache even on a browser
   // without workers. Packed worker replies only retain the used vertices.
-  const channel = s.cityBasin > 0 || s.citySluice > 0
+  const plan = bankPlan(s)
+  const { channel, cutBank, site } = plan
   // Reduce ground tessellation independently of scene content. Main views
   // still build the full collision ledges, architecture, roots and vegetation.
   const lightGround = preview || compact
@@ -240,9 +241,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   let onRiver = false
   let channelSurface: { start: number; end: number; rocks: Float32Array<ArrayBuffer> } | undefined
   const bankRocks: number[] = []
-  const site = poolSite(s)
   const resort = site?.pool
-  const cutBank = channel || machineExcavated(s)
+  let rigid = false
   // A cliff in open water takes the place of every bank stone and ridge.
   const lake = hasLakeCliff(s) && !cutBank
   // So does the gorge, which closes its own pool all around.
@@ -341,6 +341,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       solidCount,
       roots,
       channelSurface,
+      plan,
       stones: undefined,
       branches: undefined,
       vines: undefined,
@@ -386,15 +387,16 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     const shade = (0.56 + 0.72 * rand()) * (support === 'sill' || support === 'abutment' ? -1 : 1)
     // Still consume the random stream for any upstream rocks that follow.
     if (cutBank && !onRiver) return
-    const local = site && !onRiver
-    if (local && buriedBank(site, x, z, rx, ry, rz, tilt, scaleAt)) return
+    const cuts = rigid || mat !== 0 ? plan.fixed : plan.natural
+    const local = !onRiver && cuts.length > 0
+    if (local && site && buriedBank(site, x, z, rx, ry, rz, tilt, scaleAt)) return
     // The forge is cut into the banks. Keep the river shelf and lip
     // supports but clear loose stone from the wheel pit and furnace.
     if (forgeSize && !onRiver && forgePit(forgeSize, x, z)) return
     // Of all rocks only the basalt needles are this square.
     if (area === 4 && k === 0.28) {
       const bundle = needle(x, y, z, rx, ry, rz, tilt, s, shade, scaleAt, lightGround && !shapeOnly)
-      if (local && !fitBank(site, bundle.points, bundle.points.length, scaleAt)) return
+      if (local && !fitBank(cuts, bundle.points, bundle.points.length, scaleAt)) return
       if (shapeOnly) {
         for (const [a, b, c] of bundle.faces) shapeOnly([a, b, c], 3, oneFace)
         return
@@ -511,7 +513,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       }
       bankRocks.push(left, right, back, front, top)
     }
-    if (local && !fitBank(site, deformed, points.length, scaleAt)) return
+    if (local && !fitBank(cuts, deformed, points.length, scaleAt)) return
     if (shapeOnly) {
       shapeOnly(deformed, points.length, indices)
       return
@@ -543,7 +545,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     bensonBridge(s, tri, lightGround)
   }
   // Close the simulation perimeter with sloping ground and a distant ridge.
-  const ridge = foothills(s)
+  const ridge = foothills(s, site)
   const sectors = lightGround ? 156 : 336
   const ridgeColumn = (i: number) => Array.from({ length: hillRows }, (_, j) => ridge((TAU * i) / sectors, j))
   // Both city basins supply their own perimeter beyond the channel.
@@ -715,7 +717,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   }
   // The fixed cavern, bridge and cliff assemblies occupy the intake.
   if (!site && !cutBank) {
-    placeTerrain(s, tri, preview)
+    placeTerrain(s, tri, preview, plan.court?.piers)
     outcrops(s, tri, preview)
     cavern(s, tri, preview)
   }
@@ -764,6 +766,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   // the campfire used to leave one corner of a column fixed while the
   // other three moved several metres. Keep complete structures together.
   const rigidStart = cursor
+  rigid = true
   banks = false
   if (s.altar) {
     // The cut stone sits on a fractured outcrop. Bedrock continues below
@@ -805,7 +808,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     pyramids(s, tri, preview)
   }
   if (s.region === 'Ancient ruins') {
-    ruins(s, tri)
+    if (plan.court?.bays.length) ruins(s, tri, plan.court)
     // The first ruins drew this many numbers. Spend them, so that every
     // rock and plant placed after the ruins stays where it was.
     for (let i = 0; i < 4923; i++) rand()
@@ -941,8 +944,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     return {
       light: near,
       addFull(places: Terrain) {
-        let coords = new Float32Array(4096),
-          rigid = false
+        let coords = new Float32Array(4096)
         details = full
         shapeOnly = (points, count, indices) => {
           if (coords.length < 3 * count) coords = new Float32Array(3 * count)
@@ -968,6 +970,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     solidCount,
     channelSurface,
     roots,
+    plan,
     stones: stalkStones(),
     branches,
     vines,

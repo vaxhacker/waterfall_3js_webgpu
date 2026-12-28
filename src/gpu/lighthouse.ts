@@ -1,6 +1,6 @@
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { bankScale } from './planting'
+import { bankScale } from './bank-space'
 import { placed, sheet, tube, type Mesh, type Skin } from './joinery'
 import {
   box,

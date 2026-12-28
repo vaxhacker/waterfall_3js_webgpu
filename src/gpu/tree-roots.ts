@@ -3,7 +3,8 @@ import { PIT } from '../sim/hearth'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { hasMangroves, rootedPalms } from '../sim/tree-roots'
-import { poolSite } from './pool-site'
+import { bankPlan } from './bank-plan'
+import { covers } from './bank-space'
 import { poolAxis } from '../sim/resort'
 
 const TAU = 2 * Math.PI
@@ -217,7 +218,7 @@ function collar(joints: Joint[], swelling: number) {
 /** Footholds in the shallows beside a bank. One stable order lets the count
  * add a tree without moving the others. */
 export function mangroveSites(s: Settings, terrain: Terrain) {
-  const bounds = poolSite(s)
+  const { site, court } = bankPlan(s)
   const spots: { x: number; y: number; z: number; score: number }[] = []
   const rand = stream(9187 + Math.imul(Math.round(s.terrainSeed), 0x9e3779b1))
   // Leave the falls and the middle of the view open.
@@ -226,8 +227,8 @@ export function mangroveSites(s: Settings, terrain: Terrain) {
       const jitter = rand()
       const y = bedAt(terrain, x, z)
       if (y > 0.02 || y < deepest || Math.abs(x - poolAxis) < 1.75) continue
-      if (bounds && z > bounds.start - 1 && z < bounds.end + 1 && Math.abs(x - poolAxis) < bounds.width + 0.6)
-        continue
+      if (site && covers(site, x, z, 0.6, 1)) continue
+      if (court?.piers.some(p => covers(p, x, z, 0.6))) continue
       if (s.fire && Math.hypot(x - PIT.x, z - PIT.z) < 1.9) continue
       if (s.altar && Math.abs(x + 0.52) < 2.4 && Math.abs(z - 3.14) < 2) continue
       let firm = 0,

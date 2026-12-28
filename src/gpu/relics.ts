@@ -1,3 +1,5 @@
+import { galleryPost, gatePier } from './court-plan'
+import { poolAxis as axis } from '../sim/resort'
 import type { Settings } from '../sim/settings'
 import { box, face, globe, rod, tau, turn, type Point, type Surface, type Triangle } from './waterfront-parts'
 
@@ -20,7 +22,6 @@ const bronze = 26,
   turquoise = 27,
   gold = 126,
   amber = 127
-const axis = -0.72
 const sides = [-1, 1]
 
 function place(draw: Surface, [x, y, z]: Point, yaw = 0, size = 1): Surface {
@@ -137,8 +138,8 @@ function lamp(draw: Surface, p: Point, scale: number, preview: boolean) {
 function gate(draw: Surface, low: number, height: number, preview: boolean) {
   const spring = height * 4.37
   for (const sign of sides) {
-    const pier = place(draw, [sign * 4.42, 0, 0])
-    footing(pier, 1.29, 1.25, low, 0.36, slate)
+    const pier = place(draw, [sign * gatePier.offset, 0, 0])
+    footing(pier, gatePier.width, gatePier.depth, low, 0.36, slate)
     footing(pier, 1.19, 1.17, 0.36, 0.66, carving)
     footing(pier, 0.96, 0.89, 0.66, 0.66 + spring, masonry)
     const crown = place(pier, [0, 0.66 + spring, 0])
@@ -221,14 +222,14 @@ function gate(draw: Surface, low: number, height: number, preview: boolean) {
 
 function galleries(draw: Surface, low: number, bays: number, preview: boolean) {
   for (const sign of sides) {
-    const row = place(draw, [axis + sign * 5.83, 0, 0.29])
-    const span = 2.24
+    const row = place(draw, [axis + sign * galleryPost.offset, 0, galleryPost.z])
+    const { span } = galleryPost
     const ruinedEnd = sign > 0 || bays > 2
     for (let i = 0; i <= bays; i++) {
       const post = place(row, [0, 0, i * span])
       const broken = i === bays && ruinedEnd
       const h = broken ? 1.14 + 0.28 * sign : 3.97 + 0.44 * sign
-      footing(post, 0.72, 0.67, low, 0.26, slate)
+      footing(post, galleryPost.width, galleryPost.depth, low, 0.26, slate)
       footing(post, 0.57, 0.57, 0.26, 0.54, carving)
       footing(post, 0.374, 0.38, 0.54, h, masonry)
       if (broken) {
@@ -460,7 +461,7 @@ export function floodedCity(s: Settings, tri: Triangle, preview: boolean) {
     else tri(a, b, c, 6 + (m % 100) / 256, m === bronze || m === turquoise ? 0.38 : 1)
   }
   const low = -s.depth - 0.23
-  if (s.relicGate) gate(place(draw, [axis, 0, -1.034]), low, s.relicGate, preview)
+  if (s.relicGate) gate(place(draw, [axis, 0, gatePier.z]), low, s.relicGate, preview)
   if (s.relicBays) galleries(draw, low, s.relicBays, preview)
   if (s.relicIbis) for (const side of sides) ibis(draw, low, side, s.relicIbis, preview)
   // Keep the protected trailing vertex count so creepers may colonise

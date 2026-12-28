@@ -2,7 +2,8 @@ import { patchBits, readPatches, type Patch } from '../sim/placed-patches'
 import { floodLimit } from '../sim/flood-memory'
 import { PIT } from '../sim/hearth'
 import { poolAxis, poolHead } from '../sim/resort'
-import { poolSite } from './pool-site'
+import { bankPlan, type BankPlan } from './bank-plan'
+import { bankPosition, covers } from './bank-space'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { gorgeLand } from '../sim/basalt-gorge'
@@ -52,13 +53,6 @@ const directions = [0, 1, 2, 3, 4, 5, 6, 7].map(
 export const ownSites = (s: Settings) =>
   lakeLand(s) ? cliffSites(s) : gorgeLand(s) ? gorgeSites(s) : undefined
 
-export function bankScale(opening: number, start: number, z: number) {
-  return 1 + (opening - 1) * Math.min(1, Math.max(0, (z - start) / 6))
-}
-export function bankPosition(s: Settings, x: number, z: number) {
-  return x * bankScale(s.opening, s.bankStart, z)
-}
-
 // Place a root on a patch of supporting ground. A tall, narrow discontinuity
 // in the height raster generally means this is the edge of a rock or wall.
 // Nearby samples also distinguish a damp ledge from an isolated pinnacle.
@@ -70,9 +64,11 @@ export function plantSite(
   s?: Settings,
   attempts = 1,
   avoid?: Pick<Site, 'x' | 'z'>[],
-  bounds = s && poolSite(s),
+  plan = s && bankPlan(s),
   highest = siteLimit[species],
 ) {
+  const bounds = plan?.site
+  const piers = plan?.court?.piers
   const footprint = Math.max(terrain.spacing, radius[species])
   const minimum = species === 'fungus' && s ? mushroomLine(s) : shore
   const wet = species === 'fern' || species === 'fungus' || species === 'grass'
@@ -97,12 +93,10 @@ export function plantSite(
     if (y < minimum || y > highest) continue
     if (species === 'fungus' && terrain.solid?.[terrain.cell(px, pz)]) continue
     const foot = terrain.samplePosition(px, pz)
-    if (
-      bounds &&
-      foot.z > bounds.start - footprint &&
-      foot.z < bounds.end + footprint &&
-      Math.abs(foot.x - poolAxis) < bounds.width + footprint
-    ) {
+    // A plinth is flat enough to pass the slope test. Leave its top
+    // and exposed sides bare. Palms have their own 3D building test.
+    if (piers && species !== 'palm' && piers.some(p => covers(p, foot.x, foot.z, footprint))) continue
+    if (bounds && covers(bounds, foot.x, foot.z, footprint)) {
       // Landscape palms can stand along the outdoor terrace's outer
       // strip. Never seed a trunk through a chair, rail or gallery floor.
       const p = bounds.pool
@@ -167,15 +161,30 @@ export function stalkSite(
   species: 'hemp' | 'bamboo',
   s: Settings | undefined,
   taken: Pick<Site, 'x' | 'z'>[],
-  bounds: ReturnType<typeof poolSite> | undefined,
+  plan: BankPlan | undefined,
 ) {
-  const site = plantSite(places, x, z, species, s, 25, taken, bounds)
+  function find(ground: Terrain, x: number, z: number) {
+    const site = plantSite(ground, x, z, species, s, 25, taken, plan)
+    const falls = plan?.falls
+    if (!site || species !== 'bamboo' || !s || !falls || !covers(falls, site.x, site.z)) return site
+    // Look along the same bank, outwards first. Work in bank coordinates
+    // so widening the mouth does not send the search into open water.
+    const side = Math.sign(site.x - falls.axis) || 1
+    for (let step = 0; step < 9; step++) {
+      const along = step < 3 ? site.z + 0.55 * step : falls.end + 0.28 + (step - 3) * 0.64
+      const edge = step < 3 ? falls.width + 0.2 : 3.86
+      const across = bankPosition(s, falls.axis + side * edge, along)
+      const move = plantSite(ground, across, along, species, s, 25, taken, plan)
+      if (move && !covers(falls, move.x, move.z)) return move
+    }
+  }
+  const site = find(places, x, z)
   if (!site || places === terrain) return site
   const y = terrain.at(site.x, site.z)
   if (y >= shore && Math.abs(y - site.y) < 0.2) return { ...site, y }
   // The stone is smaller here and leaves the stalk in water or on another
   // level. It looks for its footing around that place instead.
-  return plantSite(terrain, site.x, site.z, species, s, 25, taken, bounds)
+  return find(terrain, site.x, site.z)
 }
 
 /** The ground on which the stalks of a light land choose their places: its own,
@@ -265,7 +274,7 @@ function planted(data: Float32Array, i: number) {
 export function automaticRoots(s: Settings, terrain: Terrain, data: Float32Array, keepTrees = false) {
   const minimum = mushroomLine(s)
   const used: Pick<Site, 'x' | 'z'>[] = []
-  const bounds = poolSite(s)
+  const plan = bankPlan(s)
   // Trees stand on top of land without a bank, and mushrooms at its edge.
   const top = ownSites(s)
   const ground = lakeLand(s) ? cliffGround(s) : gorgeLand(s) ? gorgeGround(s) : undefined
@@ -312,7 +321,7 @@ export function automaticRoots(s: Settings, terrain: Terrain, data: Float32Array
         s,
         25,
         used,
-        bounds,
+        plan,
       )
     }
     // If the shore is flooded or built over, try beside a patch or tree
@@ -320,7 +329,7 @@ export function automaticRoots(s: Settings, terrain: Terrain, data: Float32Array
     if (!site && !palm) {
       for (let j = i - 2; j >= 0 && !site; j -= 2) {
         const near = planted(data, j)
-        if (near) site = plantSite(terrain, near.x, near.z, 'fungus', s, 33, used, bounds)
+        if (near) site = plantSite(terrain, near.x, near.z, 'fungus', s, 33, used, plan)
       }
     }
     if (site) used.push(site)
@@ -337,11 +346,11 @@ export function automaticRoots(s: Settings, terrain: Terrain, data: Float32Array
  * A lake overhang uses its own ground function. */
 export function patchResolver(s: Settings, terrain: Terrain) {
   const cliff = lakeLand(s) ? cliffGround(s) : undefined,
-    bounds = poolSite(s)
+    plan = bankPlan(s)
   const minimum = mushroomLine(s)
   return (patch: Patch) => {
     const { x, z } = patch
-    const site = cliff ? cliff(x, z) : plantSite(terrain, x, z, 'fungus', s, 1, undefined, bounds)
+    const site = cliff ? cliff(x, z) : plantSite(terrain, x, z, 'fungus', s, 1, undefined, plan)
     if (!site) return
     const room = cliff ? cliffRoom(cliff, site, 1) : mushroomRoom(terrain, site, minimum)
     return { x: site.x, y: site.y - 0.068, z: site.z, bits: patchBits(patch, room) }

@@ -9,7 +9,7 @@ import { cliffGround, cliffPalms, lakeLand } from './lake-cliff'
 import { palmForms } from './palm-kinds'
 import { alongTrunk, fallsInView, openingView, type Spot } from './palm-view'
 import { ownSites, plantSite } from './planting'
-import { poolSite } from './pool-site'
+import { bankPlan } from './bank-plan'
 import { trunkGround } from './redwoods/sites'
 import { hash } from './tree-roots'
 
@@ -183,11 +183,11 @@ function settle(
   const { low = 0, high, steady } = wish,
     x = onLand(wish.x, wish.usual?.x),
     z = onLand(wish.z, wish.usual?.z),
-    bounds = poolSite(s),
+    plan = bankPlan(s),
     side = wish.home ?? (Math.sign(x - middle) || 1)
   let best: (Ground & { crowd: number }) | undefined
   const look = (dx: number, dz: number) => {
-    const site = plantSite(terrain, x + dx, z + dz, 'palm', s, 1, taken, bounds, high)
+    const site = plantSite(terrain, x + dx, z + dz, 'palm', s, 1, taken, plan, high)
     if (!site || site.y < low) return
     const inWay = crowd(site)
     if (inWay < (best?.crowd ?? most) && free(site, wish)) best = { ...site, crowd: inWay }
@@ -757,6 +757,7 @@ export function underPalms(
     homes = ground.filter(home => home !== undefined)
   if (!count || !homes.length) return shrubs
   const taken: Ground[] = homes.map(({ x, y, z }) => ({ x, y, z }))
+  const plan = bankPlan(s)
   const random = dice(90217),
     top = lakeLand(s) ? cliffGround(s) : gorgeLand(s) ? gorgeGround(s) : undefined
   for (let i = 0; i < 2 * shrubLimit && taken.length < homes.length + count; i++) {
@@ -775,6 +776,7 @@ export function underPalms(
           s,
           9,
           taken,
+          plan,
         )
     if (!site) continue
     taken.push(site)

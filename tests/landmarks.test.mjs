@@ -12,6 +12,8 @@ const { outputFiles } = await build({
       export { Terrain } from './src/sim/terrain'
       export { preset } from './src/sim/settings'
       export { landscape } from './src/gpu/landscape'
+      export { prepare } from './src/gpu/preparation'
+      export { bankPlan } from './src/gpu/bank-plan'
       export { populate, fieldKey } from './src/gpu/field'
       export { validateSettings } from './src/sim/config'
       export { mask, maskTerrain, maskRecipes, maskUniforms } from './src/sim/mask'
@@ -41,6 +43,8 @@ const {
   presetIndex,
   formerScene,
   landscape,
+  prepare,
+  bankPlan,
   populate,
   station,
   gargoyle,
@@ -87,6 +91,88 @@ test('Ancient ruins widen by moving whole bays. Fire never shears a capital or a
         assert.ok(walls > 100)
         assert.ok(forecourt.length > 300)
         assert.ok(Math.max(...forecourt) - Math.min(...forecourt) < 1.25, 'stacked drums stay concentric')
+      }
+    }
+  }
+})
+
+// Read the horizontal contacts under the carved bases independently of
+// the bank plan. Take the first triangle of each square exactly once.
+function plinths({ vertices, solidCount }) {
+  const feet = []
+  for (let k = 0; k < 8 * solidCount; k += 24) {
+    if (vertices[k + 6] !== 4 || Math.abs(vertices[k + 1] - 0.79) > 1e-5) continue
+    if (vertices[k + 8] - vertices[k] < 1.9 || vertices[k + 2] !== vertices[k + 10]) continue
+    feet.push([(vertices[k] + vertices[k + 8]) / 2, (vertices[k + 2] + vertices[k + 18]) / 2])
+  }
+  return feet
+}
+
+test('natural banks, scanned rocks and basalt columns leave the ten plinths clear and the sill intact', () => {
+  for (const name of ['Temple of Tides', 'Each Skip a Lantern']) for (const preview of [true, false]) {
+    const s = scene(name), land = landscape(s, preview)
+    const terrain = new Terrain(land.vertices, land.solidCount, s.basin, s.depth)
+    const feet = plinths(land)
+    assert.equal(feet.length, 10)
+    const check = () => {
+      for (const [x, z] of feet) for (const dx of [-0.8, 0, 0.8]) for (const dz of [-0.8, 0, 0.8])
+        assert.equal(terrain.at(x + dx, z + dz), Math.fround(0.79), `${name} buried plinth at ${x}, ${z}`)
+      assert.ok(terrain.at(-0.72, -3.7) > 6, 'retain the rock sill under the falls')
+    }
+    check()
+    populate(s, terrain)
+    check()
+  }
+})
+
+test('plantable ground beside the ruins stays green without roots through the plinths', () => {
+  const s = scene('Temple of Tides')
+  for (const [preview, compact] of [[true, false], [false, true], [false, false]]) {
+    const land = prepare(s, preview, undefined, compact)
+    const feet = plinths(land)
+    assert.equal(feet.length, 10)
+    const spots = land.terrain.plants
+    assert.ok(spots.some(p => p.kind === 'grass') && spots.some(p => p.kind === 'shrubs'))
+    for (const { x, z } of spots)
+      assert.ok(feet.every(([u, w]) => Math.abs(x - u) >= 1.025 || Math.abs(z - w) >= 1.025))
+  }
+})
+
+test('a built gate and galleries each replace only their own bays, including the contact surfaces', () => {
+  const s = scene('High Water on Lamp Street')
+  for (const [relicGate, relicBays, count] of [[0, 0, 10], [1, 0, 4], [0, 3, 6], [1, 3, 0]]) {
+    const land = landscape({ ...s, relicGate, relicBays }, true)
+    assert.equal(plinths(land).length, count)
+  }
+  // A fitted pool or gallery displaces the old court. A channel removes
+  // natural banks altogether. Neither should leave a stale cut behind.
+  const pool = bankPlan({ ...s, resortEnabled: true, resortReplace: 0 })
+  assert.equal(pool.court, undefined)
+  assert.deepEqual(pool.natural, [pool.site])
+  const channel = bankPlan({ ...s, citySluice: 1 })
+  assert.equal(channel.court, undefined)
+  assert.deepEqual(channel.natural, [])
+})
+
+test('rocks between adjacent gate and gallery piers stay clear in both regions', () => {
+  for (const name of ['The Ibis Gate', 'High Water on Lamp Street']) {
+    const s = scene(name)
+    for (const preview of [true, false]) {
+      const { vertices: v, solidCount, terrain } = prepare(s, preview)
+      const blocked = (x, z) => {
+        const u = Math.abs(x + 0.72)
+        if (Math.abs(u - 4.42) < 1.289 && Math.abs(z + 1.034) < 1.249) return true
+        if (Math.abs(u - 5.83) >= 0.719) return false
+        for (let i = 0; i <= s.relicBays; i++) if (Math.abs(z - 0.29 - i * 2.24) < 0.669) return true
+        return false
+      }
+      for (let k = 0; k < solidCount * 8; k += 8)
+        if (v[k + 6] === 0 && v[k + 1] > 0.15 && blocked(v[k], v[k + 2]))
+          assert.fail(`${name} rock at ${v[k]}, ${v[k + 2]}`)
+      for (const { x, z } of terrain.plants) assert.ok(!blocked(x, z), name)
+      for (const side of [-1, 1]) {
+        assert.ok(terrain.at(-0.72 + side * 4.42, -1.034) > 4)
+        assert.ok(terrain.at(-0.72 + side * 5.83, 2.53) > 3)
       }
     }
   }
