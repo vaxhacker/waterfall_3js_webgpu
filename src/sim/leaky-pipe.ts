@@ -10,11 +10,20 @@ export function droplet(samples: Float32Array, rate: number, pitch: number, ring
     const t = i / rate
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     const noise = seed / 2147483648 - 1
+    // Subtracting the previous noise sample gives a response magnitude
+    // |1−exp(−iω)| = 2|sin(ω/2)|. This cancels DC and favours a sharp splash. Its
+    // envelope falls to 1/e in 1/320 s.
     const splash = (noise - previous) * Math.exp(-320 * t)
     previous = noise
     const u = Math.max(0, t - 0.002) / size
+    // After the 2 ms onset, differentiating phase and dividing by 2π gives f =
+    // pitch·(1 − .48 exp(−120u))/size. A unit drop at 1160 Hz starts near 603 Hz
+    // and reaches 1159 Hz about 50 ms later.
     const phase = omega * (u - .004 * (1 - Math.exp(-120 * u)))
     const bubble = Math.sin(phase) * Math.min(1, u * 720) * Math.exp(-32 * u)
+    // The pipe uses t, so changing drop size leaves both modes fixed. Subtracting
+    // a ring-off drop made with the same seed isolates 336.4 and 1013.84 Hz at the
+    // 1160 Hz setting.
     const body = Math.sin(omega * .29 * t) + .42 * Math.sin(omega * .874 * t)
     const tail = body * ring * Math.exp(-t / (.025 + .085 * ring))
     const envelope = Math.min(1, i / 20, (samples.length - 1 - i) / (rate * .018))
@@ -71,6 +80,9 @@ export function createLeakyPipe({ ctx, gain, pan, set }: VoiceNodes, destination
     schedule(s, now, horizon) {
       if (!s.audioLeakyPipe || !s.audioLeakyPipeRate) return
       if (next < now || next === Infinity) next = now + .02
+      // The unfinished fraction of the interval is (next−now)·rate/60. Preserve it
+      // through a rate change. Doubling drips per minute halves the remaining
+      // wait.
       else if (rate !== s.audioLeakyPipeRate) next = now + (next - now) * rate / s.audioLeakyPipeRate
       rate = s.audioLeakyPipeRate
       while (next < horizon) {

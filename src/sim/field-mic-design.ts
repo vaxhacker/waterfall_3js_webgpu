@@ -75,6 +75,9 @@ export function moveMic(n: Stand, side: number, distance: number, was: number) {
   const d = unit(distance)
   let best = was
   for (let r = 0; r < tracks.length; r++) {
+    // Moving ε past the midpoint shortens one distance by ε and lengthens the
+    // other by ε. A .04 advantage requires .02 travel either way. At x = .5 the
+    // midpoint is .375. The pointer must pass .395 going out and .355 coming back.
     if (Math.abs(d - centre(r, x)) + .04 < Math.abs(d - centre(best, x))) best = r
   }
   return {
@@ -83,6 +86,8 @@ export function moveMic(n: Stand, side: number, distance: number, was: number) {
     [micKey(n, 'Depth')]: Math.round(100 * Math.max(-1, Math.min(1, (d - centre(best, x)) / .145))),
   }
 }
+// JS remainder follows the dividend. The second remainder after adding 360 keeps
+// −540° and +180° on the same −180° seam.
 export const wrapAim = (angle: number) => ((Math.round(angle) + 180) % 360 + 360) % 360 - 180
 
 /** Pointer motion can cross a gap between bands in a single gesture.
@@ -126,6 +131,9 @@ export function fieldFrame(s: FieldMix, area?: FieldArea) {
   if (Math.round(s.audioFieldRigSpace) === sceneIR && area?.atMic && s.audioFieldRigWet) {
     let total = 0, x = 0, depth = 0, height = 0
     for (const mic of mics) if (mic) {
+      // The room uses the centroid of the signals sent to it. Level is in
+      // amplitude dB. With equal sends at x = 0 and 1, levels 0 and −6 dB put the
+      // virtual mic at .501/(1+.501) ≈ .334.
       const weight = mic.send * 10 ** (mic.level / 20)
       total += weight
       x += weight * mic.x
