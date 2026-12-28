@@ -698,6 +698,8 @@ export interface Preset {
   name: string
   description: string
   options: Partial<Settings>
+  /** Opening time in seconds for this card's live preview only. */
+  previewAt?: number
   tags?: readonly string[]
 }
 
@@ -798,11 +800,13 @@ sources.push(
   ...reels.flatMap(({ scenes }) => scenes),
 )
 export const presets = sources.map((source) => {
-  const { name, description, tags } = source
+  const { name, description, tags, previewAt } = source
   const options = once(() => performances[name] ? { ...source.options, ...performances[name] } : source.options)
   return {
     name,
     description,
+    group: category(name),
+    previewAt,
     get options() {
       return options()
     },
@@ -826,8 +830,7 @@ function sceneTheme(group: string, s: Partial<Settings>): Settings['theme'] {
 }
 function populatePreset(target: Settings, index: number, current: Settings) {
   const item = presets[index]
-  const group = category(item?.name ?? '')
-  const theme = item?.options.theme ?? sceneTheme(group, item?.options ?? {})
+  const theme = item?.options.theme ?? sceneTheme(item?.group ?? 'Other', item?.options ?? {})
   return Object.assign(target, palette(theme), item?.options, {
     routes: { ...item?.options.routes },
     size: current.size,
