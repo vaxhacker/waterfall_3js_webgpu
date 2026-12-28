@@ -134,3 +134,19 @@ test('a labeled rest or ledge reach survives the solver as a separate posture', 
     assert.equal(m.pose(fit).travel, 0)
   }
 })
+
+test('a tailless fit omits the caudal chain in both comparisons', () => {
+  const source = { ...pose, action: 'Stand', phase: 0, build: { tailless: true } }
+  const marks = m.registered(source)
+  const row = {
+    id: 'short', group: 'Stand', stance: true, tailless: true,
+    flip: 1, marks, inferred: [], viewHint: [24, 36, 4], direction: [24, 52, 9],
+  }
+  for (const locked of [false, true]) {
+    const fit = m.search(row, locked)
+    assert.equal(m.pose(fit).tail.length, 1)
+    const projected = m.registered(fit)
+    assert.ok(projected.tailRoot)
+    assert.ok(!('tailTip' in projected))
+  }
+})

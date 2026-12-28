@@ -344,3 +344,65 @@ test('sole focus follows the plantar normal through swing and stance', () => {
     assert.ok(plate.facing(m.point(-Math.sin(roll), -Math.cos(roll))) > .99)
   }
 })
+
+test('standing wrists support the forearms even at the ends of the fit ranges', () => {
+  for (const limb of [-.16, 0, .16]) for (const offset of [-6, 6]) for (const flex of [-.86, .86]) {
+    const build = { limb, shoulder: -4, track: -2, legs: Array(4).fill({ offset, flex }) }
+    const cat = m.catPose(0, 'Stand', 0, 0, 0, 0, build)
+    for (const l of cat.legs.filter(l => l.front)) {
+      close(distance(l.joint, l.socket), 9.28 * (1 + limb))
+      close(distance(l.joint, l.ankle), 9.47 * (1 + limb))
+      assert.ok(l.planted && l.joint.y > l.ankle.y && l.ankle.y > l.foot.y)
+      assert.ok(Math.abs(l.joint.x - l.ankle.x) < 1.5)
+      assert.ok(Math.abs(l.ankle.x - l.foot.x) < .78)
+    }
+  }
+})
+
+test('a held kitten curls without ground contacts and the carpet search keeps four contacts', () => {
+  const held = m.catPose(.2, 'Cradle')
+  assert.ok(held.hip.y < held.rib.y && held.head.y > held.rib.y)
+  assert.ok(held.legs.every(l => !l.planted && !l.load && l.foot.y > 4))
+  assert.ok(held.legs.filter(l => l.front).every(l => l.foot.y > l.joint.y))
+  close(held.travel, 0)
+  const sniff = t => m.catPose(t, 'Sniff', 92, 0, 0, 0, { head: .18 })
+  const nose = cat => m.headPoint(cat, m.shift(cat.head, 5.28, -1.37))
+  const start = sniff(0)
+  assert.ok(nose(start).y > 0 && nose(start).y < .4)
+  assert.ok(distance(nose(sniff(1)), nose(start)) > .5)
+  for (let i = 0; i < 90; ++i) {
+    const cat = sniff(i * .05)
+    assert.ok(nose(cat).y > 0 && cat.rib.y < cat.hip.y)
+    cat.legs.forEach((leg, j) => {
+      assert.ok(leg.planted)
+      close(distance(leg.foot, start.legs[j].foot), 0)
+    })
+  }
+})
+
+test('a tailless photo build has only a sacral anchor in every study', () => {
+  const build = m.readBuild(JSON.stringify({ tailless: true, tail: Array(66).fill(1) }))
+  assert.deepEqual(build, { tailless: true })
+  assert.equal(m.readBuild('{"tailless":"true"}').tailless, undefined)
+  for (const action of m.actions) {
+    const cat = m.catPose(.3, action, 0, 0, 1, 0, build)
+    assert.equal(cat.tail.length, 1)
+    assert.equal(m.catPose(.3, action).tail.length, 23)
+  }
+})
+
+test('compact faces keep a rigid gaze pivot and correctly transformed normals', () => {
+  close(m.readBuild('{"faceDepth":-5}').faceDepth, .8)
+  close(m.readBuild('{"faceDepth":5}').faceDepth, 1.15)
+  assert.equal(m.readBuild('{"faceDepth":"1"}').faceDepth, undefined)
+  const build = { faceDepth: .825 }
+  for (const turn of [-95, -20, 0, 63, 109]) {
+    const cat = m.catPose(.1, 'Stand', turn, 0, 0, 16, build)
+    const origin = m.headPoint(cat, cat.head)
+    const eye = m.headPoint(cat, m.eyeCenter(cat.head, 1))
+    close(distance(eye, origin), cat.skull * Math.hypot(3.08 * build.faceDepth, .37, 1.7))
+    const t = m.headPoint(cat, m.shift(cat.head, 1, 1))
+    const n = m.headNormal(cat, m.point(1, -1))
+    close((t.x - origin.x) * n.x + (t.y - origin.y) * n.y + (t.z - origin.z) * n.z, 0)
+  }
+})

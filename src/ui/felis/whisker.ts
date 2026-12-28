@@ -48,14 +48,14 @@ export function drawWhisker(s: Skin, points: Point[], side: number, index: numbe
   const samples: Sample[] = points.map((p, i) => {
     const t = i / last
     const a = points[max(0, i - 1)]!, b = points[min(last, i + 1)]!
-    const tangent = unit(b.x - a.x, b.y - a.y, b.z - a.z)
     const frame = plate.headFrame
+    const tangent = unit((b.x - a.x) * (frame?.faceDepth ?? 1), b.y - a.y, b.z - a.z)
     const d = frame ? headDirection(frame, tangent.x, tangent.y, tangent.z) : tangent
     // The coat's key light reflected by a cylinder. The highlight travels
     // along the arc as the tangent turns through the light/view half-plane.
     const key = .51 * d.x + .81 * d.y + .29 * d.z
     const diffuse = sqrt(max(0, 1 - key * key))
-    const glint = exp(-(14 + 13 * wet) * (key + plate.facing(tangent)) ** 2)
+    const glint = exp(-(14 + 13 * wet) * (key + plate.worldFacing(d)) ** 2)
     const base = tint(root, ivory, clamp(t / (.08 + .19 * pigment)))
     const color = shade(tint(base, 0xffffff, glint * (.42 + .23 * wet)),
       (.62 + .55 * light) * (.83 + .17 * diffuse + .08 * glint - .055 * wet))

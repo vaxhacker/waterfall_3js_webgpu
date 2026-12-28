@@ -1,6 +1,6 @@
 import { guide } from '../../sim/felis/fibre'
 import { clamp, pigment, shade, tint, type Coat } from '../../sim/felis/coat'
-import { headDirection, point, shift, turn, type Point } from '../../sim/felis/pose'
+import { headDirection, headNormal, point, shift, turn, type Point } from '../../sim/felis/pose'
 import type { Plate, Vertex } from './plate'
 
 const { cos, sin, abs, max, min, hypot } = Math
@@ -62,7 +62,7 @@ export class Skin {
       return k < 112 ? tint(0x23154c, 0x25c7c2, k / 112) : tint(0x25c7c2, 0xffbb59, (k - 112) / 143)
     }
     const frame = this.plate.headFrame
-    const { x, y, z } = frame ? headDirection(frame, n.x, n.y, n.z) : n
+    const { x, y, z } = frame ? headNormal(frame, n) : n
     const key = max(0, x * .51 + y * .81 + z * .29)
     const rim = (1 - abs(this.plate.facing(n))) ** 3 * (.12 + .11 * y)
     if (view === 'Rig') {
@@ -231,7 +231,7 @@ export class Skin {
       // Broad cylindrical reflection on the outer hairs. The key and the
       // camera are in world space even when a cheek turns with the skull.
       if (guard || awn) {
-        const axis = plate.headFrame ? headDirection(plate.headFrame, dx, dy, dz) : point(dx, dy, dz)
+        const axis = plate.headFrame ? headDirection(plate.headFrame, dx * plate.headFrame.faceDepth, dy, dz) : point(dx, dy, dz)
         const key = axis.x * .51 + axis.y * .81 + axis.z * .29
         const half = (key * reach + (tip.z - r.z) / scale) / len
         const shine = clamp(1 - abs(half) * (1.66 + 1.1 * wet))

@@ -98,9 +98,17 @@ function claw(s: Skin, leg: Leg, toe: Point, yaw: number, size: number) {
   s.loft(curve, 'path', (u, a) => tint(0x9e7560, 0xfff4d6, clamp(.29 + .54 * u + .22 * cos(a))), 0, 12)
 }
 
-export function paw(s: Skin, leg: Leg) {
+export function paw(s: Skin, leg: Leg, detailed = true) {
+  if (!detailed && !s.study.claws) return
   const { foot, front, side, load, lift } = leg
   const { coat } = s.study
+  if (!detailed) {
+    for (let i = 0; i < 4; ++i) {
+      const f = (i - 1.5) / 1.5
+      claw(s, leg, toeAt(leg, i), .39 * f, 1 - .06 * abs(f))
+    }
+    return
+  }
   const raw = s.color(point(front ? 11 : -14.5, 1, side * 2))
   const far = clamp(-s.plate.facing(point(0, 0, side)))
   const shaded = coat.pattern === 'Solid' && coat.tone === 'Silver'
@@ -111,10 +119,10 @@ export function paw(s: Skin, leg: Leg) {
   const local = (x: number, y: number) => pawPoint(leg, x, y)
   // Raised knuckles share a low metacarpal bed. The toe dome compresses
   // under load, and the interdigital fringe grows out over the pads.
-  cushion(s, leg, foot, .13, .115, 0, 1.51, width, 1.015, 0, color, .29)
+  cushion(s, leg, foot, .13, .115, 0, 1.44, width, .911, 0, color, .29)
   s.loft([[between(leg.ankle, foot, .24), 1.03, width * .68],
     [between(leg.ankle, foot, .52), 1.13, width * .82],
-    [local(.24, .64), 1.12, width * .89], [local(.84, .37), .95, width * .92],
+    [local(.24, .49), 1.01, width * .89], [local(.84, .27), .91, width * .92],
     [local(1.35, .19), .72, width * .8], [local(1.76, -.06), .46, width * .64],
     [local(1.92, -.14), .13, .28]], 'path', color, .38, 24)
   cushion(s, leg, foot, -.11, -.79, 0, .802, width * .64, .36, 0, pad, 0, true)
@@ -124,7 +132,7 @@ export function paw(s: Skin, leg: Leg) {
     const tone = shade(color, 1 + .045 * sin(i * 4 + side))
     const padColor = coat.pattern === 'Tortie' && (i + Number(side < 0)) % 3 ? 0x543d41 : pad
     const w = (front ? .54 : .498) + .037 * load
-    cushion(s, leg, toe, -.014, .051 - .06 * abs(f), 0, .866, w, .947 - .048 * load - .053 * abs(f), angle, tone, .269)
+    cushion(s, leg, toe, -.014, .051 - .06 * abs(f), 0, .866, w, .883 - .048 * load - .053 * abs(f), angle, tone, .269)
     cushion(s, leg, toe, .063, -.598, 0, .52 - .029 * abs(f), w * .67,
       .28 - .029 * lift, angle, shade(padColor, 1.04 - .076 * abs(f)), 0)
     claw(s, leg, toe, .39 * f, 1 - .06 * abs(f))
@@ -132,8 +140,8 @@ export function paw(s: Skin, leg: Leg) {
   if (front) {
     const wrist = between(leg.ankle, foot, .16)
     const axis = unit(leg.ankle.x - foot.x, leg.ankle.y - foot.y, leg.ankle.z - foot.z)
-    const carpal = shift(wrist, -1.29 * axis.y, 1.29 * axis.x)
-    s.oval(carpal, .36, .49, .53, shade(pad, .86), 0, 18)
+    const carpal = shift(wrist, -1.15 * axis.y, 1.15 * axis.x)
+    s.oval(carpal, .29, .4, .44, shade(pad, .86), 0, 18)
     const thumb = shift(wrist, .34, .03, -side * 1.08)
     s.oval(thumb, .47, .6, .43, color, .19, 16)
     s.oval(shift(thumb, .11, -.18, -side * .335), .24, .29, .16, pad)

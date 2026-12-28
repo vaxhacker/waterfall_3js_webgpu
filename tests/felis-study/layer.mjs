@@ -30,7 +30,7 @@ export function layer(row, fit, view, detail = 1) {
   )
   plate.isolate()
   const shadows = []
-  if (view === 'Coat') {
+  if (view === 'Coat' && cat.action !== 'Cradle') {
     const place = (x, z, r, d, opacity) => {
       const p = plate.project({ x, y: 0, z })
       const angle = Math.abs(Math.sin((fit.tilt * Math.PI) / 180))

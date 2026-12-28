@@ -177,7 +177,7 @@ export class FelisStudio extends LitElement {
         </div>
         <div class="bar">
           <button class="play" aria-pressed=${this.playing} @click=${() => { this.playing = !this.playing; this.redraw() }}>${this.playing ? 'Pause' : 'Play'}</button>
-          ${this.select('Study', actions, this.action, v => { this.action = v; if (v === 'Fold' || v === 'Reach') { this.sniff = false; this.lower = 0 } this.seek(0) })}
+          ${this.select('Study', actions, this.action, v => { this.action = v; if (v === 'Fold' || v === 'Reach' || v === 'Sniff' || v === 'Cradle') { this.sniff = false; this.lower = 0 } this.seek(0) })}
           ${this.select('Speed', speeds, speeds.find(v => parseFloat(v) === this.speed) ?? '1×', v => { this.speed = parseFloat(v) })}
         </div>
         <div class="scrub">

@@ -1,3 +1,4 @@
+import { tint } from '../../sim/felis/coat'
 import { paw, pawPoint, toeAt } from './paws'
 export { pawPoint, toeAt } from './paws'
 import { between, headPoint, point, shift, type Cat } from '../../sim/felis/pose'
@@ -42,7 +43,7 @@ function camera(plate: Plate, cat: Cat, { target, yaw, pitch, zoom }: Camera) {
     Whiskers: [headPoint(cat, shift(head, 3.82, -1.44, 3.52)), 14.7],
     Fur: [shift(between(rib, cat.hip, .43), 0, .5, 5.17), 6.54],
     Hock: [legs[0]!.ankle, 14],
-    Tail: [tail[12]!, 32],
+    Tail: [tail[12] ?? cat.hip, 32],
     Chest: [shift(rib, -3, -1), 26],
     Pelvis: [cat.hip, 19],
     Flank: [between(rib, cat.hip, .5), 24],
@@ -59,7 +60,7 @@ export function drawCat(plate: Plate, cat: Cat, study: Study, view: Camera) {
   camera(plate, cat, view)
   const s = new Skin(plate, study)
   const { head, tail, legs, travel } = cat
-  if (view.pitch > 0 && (view.target === 'Body' || view.target === 'Hock')) {
+  if (cat.action !== 'Cradle' && view.pitch > 0 && (view.target === 'Body' || view.target === 'Hock')) {
     plate.shadow(point(0, 0), 31, 21, .66)
     for (const l of legs) {
       plate.shadow(point(l.foot.x + .4, 0, l.foot.z), 4.91, 5.44, .74 - l.lift * .61)
@@ -83,12 +84,18 @@ export function drawCat(plate: Plate, cat: Cat, study: Study, view: Camera) {
     })
     // Close inspection still uses the same occluding bone and skin
     // surfaces. Embed the tail base so a grazing angle sees no open ring.
-    if (view.target !== 'Portrait' && view.target !== 'Right eye') {
+    if (tail.length > 1 && view.target !== 'Portrait' && view.target !== 'Right eye') {
       rings.unshift([between(cat.hip, tail[0]!, .62), 1.91, 1.91])
-      s.loft(rings, 'path', (u, a) => s.color(point(-18 - u * 28, 22, sin(a))), .73, 16)
+      const plume = study.coat.pattern === 'Point' ? Math.max(0, study.length - 1.22) : 0
+      s.loft(rings, 'path', (u, a) => tint(s.color(point(-18 - u * 28, 22, sin(a))),
+        0xb1a9a3, plume * .94), .73 + .45 * plume, 16)
     }
-    torso(s, cat)
-    for (const leg of legs) paw(s, leg)
+    // Keep the toe mound and wrist on one surface at body scale.
+    // Reserve separate cushions for the paw studies and underside.
+    const detailed = view.target === 'Forepaw' || view.target === 'Sole' ||
+      view.target === 'Hind paw' || view.target === 'Hock' || view.pitch < -22
+    torso(s, cat, detailed)
+    for (const leg of legs) paw(s, leg, detailed)
     const face = new Skin(plate, study)
     plate.headFrame = cat
     portrait(face, head)

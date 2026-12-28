@@ -49,7 +49,9 @@ function eye(skin: Skin, head: Point, side: number) {
   if (center.x < -margin || center.x > plate.width + margin ||
     center.y < -margin || center.y > plate.height + margin) return
   const dark = 1 - study.light, rx = .017 + .54 * dark ** .87, ry = .339 + dark * .22
-  const halfWidth = .738
+  const longhair = study.coat.tone === 'Silver' && study.length > 1.35
+  const round = longhair || (plate.headFrame?.faceDepth ?? 1) < .89 || plate.headFrame?.action === 'Cradle'
+  const halfWidth = round ? .795 : .738
   const width = Math.min(218, max(18, Math.ceil(plate.scale * 2)))
   const rows = study.close === 1 ? 1 : Math.ceil(width * .82)
   const relax = .031 * sin(study.time * 1.83 + .25 * side) + .014 * side * study.gaze
@@ -76,8 +78,8 @@ function eye(skin: Skin, head: Point, side: number) {
       const u = columns[i]!, v = j / rows, z = halfWidth * u
       const opening = (1 - u * u) ** .64
       const seam = .141 * u - .126 * opening
-      const upper = (.524 + .023 * u + relax) * opening
-      const lower = (.37 - .056 * u) * opening
+      const upper = ((round ? .658 : .524) + .023 * u + relax) * opening
+      const lower = ((round ? .481 : .37) - .056 * u) * opening
       const y = seam + (v * (upper + lower) - lower) * (1 - study.close)
       const x = Math.sqrt(max(.001, 1 - z * z - y * y))
       const n = point(x * .94 - z * .341, y, side * (.341 * x + z * .94))
@@ -88,7 +90,7 @@ function eye(skin: Skin, head: Point, side: number) {
       const dist = max(abs(pupilX) - aperture, abs(pupilY) - ry)
       const iris = irisColor(study.eyes, side, pupilX, pupilY, clamp(width / 108 - .27))
       const shadow = .26 + .74 * clamp((1 - v) * opening * 2.86)
-      const base = shade(iris, (.87 - .34 * y) * (.66 + .39 * study.light) * shadow)
+      const base = shade(iris, (.87 - .34 * y) * (.66 + .39 * study.light) * shadow * (longhair && side > 0 ? .61 : 1))
       const pigment = tint(0x080911, base, clamp(.5 + dist * Math.min(60, plate.scale * .65)))
       // A broad, cool reflection with a soft-edged window and a narrow mullion.
       // Both eyes reflect the same light source, independent of gaze.
@@ -249,6 +251,11 @@ function faceColor(s: Skin, x: number, y: number, z: number) {
   if (silver) {
     const mantle = clamp((z + 1.3) * .21 + (1.98 - x) * .106)
     c = tint(c, coat.ink, mantle * .69)
+    const shadeLine = gauss((orbit - .66) / .26)
+    const bridge = gauss((side - .72 + jitter) / .32) * gauss((y + .14) / 1.37)
+    const ruff = clamp((side - 2.56) * .6) * clamp((1.64 - y) * .64)
+    c = tint(c, 0x261f1a, clamp(.92 * shadeLine + .83 * bridge + .31 * ruff) * front)
+    c = tint(c, 0xffecd1, clamp((-y - 1.2) * .68) * clamp((3.94 - side) * .7) * .46)
   }
   const mouth = gauss((y + 2.29 + .14 * side) / .13) * gauss(z / 1.25)
   const tear = gauss((side - .98 + jitter) / .21) * gauss((y + .55) / .46)
@@ -280,8 +287,9 @@ function face(s: Skin, head: Point) {
       const brow = clamp((y - .26) * 1.6)
       const bridge = gauss(z / .88) * clamp(y + 1.43)
       const jaw = clamp(-y - 1.6)
-      const hair = .155 + (.29 + .23 * clamp(s.study.length - 1)) * ruff + .096 * brow - .055 * bridge
-      const comb = point(-.48, -.4 + 1.31 * brow + 1.35 * bridge - .56 * jaw + .19 * sin(z * 3),
+      const plume = s.study.coat.tone === 'Silver' ? clamp((s.study.length - 1.31) * 2.15) : 0
+      const hair = .155 + plume * (.56 * ruff + .36 * jaw + .25 * brow) + (.29 + .23 * clamp(s.study.length - 1)) * ruff + .096 * brow - .055 * bridge
+      const comb = point(-.48, -.4 - .93 * plume * temple + 1.31 * brow + 1.35 * bridge - .56 * jaw + .19 * sin(z * 3),
         z * (.78 - .49 * jaw - .38 * brow))
       s.patch(last[i]!, row[i]!, row[k]!, last[k]!, comb, hair)
     }
@@ -303,7 +311,8 @@ function ear(s: Skin, h: Point, side: number) {
     const depth = 1.34 * cos(a) - 1.27 * cup ** 4 + fold
     const x = -.62 + (.62 + tip.x) * v + taper * (.9 * depth - .81 * sin(a))
     const z = 2.79 + (abs(tip.z) - 2.79) * v + taper * (.435 * depth + 1.67 * sin(a))
-    return shift(h, x, 1.49 + (tip.y - 1.49) * v - .39 * root + .18 * taper * sin(a), side * z)
+    const rim = side > 0 && s.plate.headFrame?.action === 'Cradle' ? -.98 * taper * sin(a) : 0
+    return shift(h, x, rim + 1.49 + (tip.y - 1.49) * v - .39 * root + .18 * taper * sin(a), side * z)
   }
   let last: SkinPoint[] = []
   for (let j = 0; j <= rows; ++j) {
@@ -392,7 +401,7 @@ function whiskers(s: Skin, head: Point, side: number) {
         }
         clearance -= Math.min(limit, down) * step
       }
-      p = shift(p, dx * step, dy * step, dz * step)
+      p = shift(p, dx * step / (cat?.faceDepth ?? 1), dy * step, dz * step)
       points.push(p)
     }
     drawWhisker(s, points, side, i, brow)
@@ -403,12 +412,14 @@ function whiskers(s: Skin, head: Point, side: number) {
 // each nostril and the central groove continues into the upper lip.
 function nose(s: Skin, head: Point) {
   const dark = s.study.coat.tone === 'Smoke' || s.study.coat.tone === 'Silver' || s.study.coat.pattern === 'Point'
-  const rose = s.study.coat.pattern === 'Point' ? 0x221f23 : dark ? 0x443639 : 0xe98773
+  const rose = s.study.coat.pattern === 'Point' ? 0x221f23 : dark ? 0x443639 :
+    (s.plate.headFrame?.faceDepth ?? 1) < .93 ? 0xa56554 : 0xe98773
+  const short = (s.study.coat.tone === 'Silver' && s.study.length > 1.35) || (s.plate.headFrame?.faceDepth ?? 1) < .93
   const rows = s.plate.scale > 20 ? 30 : 14, cols = rows * 2
   let last: SkinPoint[] = []
   for (let j = 0; j <= rows; ++j) {
-    const t = j / rows, y = -1.83 + .9 * t
-    const radius = .72 * sqrt(max(0, 1 - (2 * t - 1) ** 2)) * (.26 + .83 * clamp(t * 1.61))
+    const t = j / rows, y = short ? -1.8 + .72 * t : -1.83 + .9 * t
+    const radius = (short ? .56 : .72) * sqrt(max(0, 1 - (2 * t - 1) ** 2)) * (.26 + .83 * clamp(t * 1.61))
     const row: SkinPoint[] = []
     for (let i = 0; i <= cols; ++i) {
       const a = PI * (i / cols - .5), z = radius * sin(a), side = abs(z)

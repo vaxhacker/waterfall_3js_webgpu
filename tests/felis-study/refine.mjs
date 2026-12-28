@@ -82,6 +82,7 @@ function tune(rows, seed, rounds) {
     })
   function evaluate(v) {
     const build = { legs: [{}, {}, {}, {}] }
+    if (Number.isFinite(row.faceDepth)) build.faceDepth = clamp(row.faceDepth, 0.8, 1.15)
     const o = { ...seed, build, carry: 0 }
     const residual = []
     for (const [i, [key, unit, , , leg]] of params.entries()) {
@@ -94,6 +95,9 @@ function tune(rows, seed, rounds) {
     if (o.action === 'Fold') {
       residual.push((o.yaw - yaw) * 0.31, (build.head ?? 0) * 38, (o.tilt - tilt) * 0.52)
     }
+    if (row.headHint !== undefined) residual.push((build.head - row.headHint) * 36)
+    if (row.pitchHint !== undefined) residual.push((o.nod - row.pitchHint) * .51)
+    if (o.action === 'Stand') residual.push(Math.max(0, -build.head - .1) * 27)
     const a = o.yaw + o.turn
     residual.push(
       (a - clamp(a, lo, hi)) * 0.76,
@@ -138,6 +142,10 @@ function tune(rows, seed, rounds) {
       }
       for (const name of r.air ?? []) residual.push(Math.max(0, 3.1 - cat.legs[legIndex(name)].foot.y) * 4)
       for (const l of cat.legs) {
+        if (cat.action === 'Stand' && l.front) {
+          residual.push((l.socket.x - l.ankle.x - 3.25) * .82, (l.socket.y - cat.rib.y) * .94,
+            (l.ankle.z - l.socket.z) * .86)
+        }
         const base = l.front ? cat.rib : cat.hip
         residual.push(
           Math.max(0, Math.abs(l.socket.y - base.y) - 3) * 1.8,
@@ -331,7 +339,8 @@ export function refine(rows, initial) {
       build.legs[i].timing = clamp(build.legs[i].timing + d, -limbLimits.timing, limbLimits.timing)
     }
   }
-  const tail = tailShape(rows, fits)
+  if (r.tailless) build.tailless = true
+  const tail = r.tailless ? undefined : tailShape(rows, fits)
   if (tail) {
     build.tail = tail
     build.reference = pose(fits[0]).time

@@ -120,7 +120,11 @@ export function pigment(c: Coat, { x, y, z }: Point) {
     return tint(white, charcoal, tail ? 1 : cap)
   }
   if (marking === 'Piebald' && !tail && mask + .9 * sin(.3 * x - .5 * z) > .12) return white
-  if (marking !== 'Plain' && y < 3.8 + .9 * mask + .4 * sin(seed + z)) return white
+  if (marking !== 'Plain') {
+    const sock = marking === 'Bib' ? (x < -7 ? 11.4 : 1.72) : marking === 'Piebald' ? 6.9 : 2.1
+    const amount = clamp((sock - y + .45 * mask + .27 * sin(seed + z)) * 1.27 + .5)
+    if (amount) return tint(color, white, amount)
+  }
   if ((marking === 'Bib' || marking === 'Piebald') && !tail && ((y > 12 && y < 14.5 + mask) ||
     (x > 10 && y > 12 && y < 22 + .5 * mask && abs(z) < 3))) return white
   const belly = .08 + .33 * clamp((y - 10) * .29)

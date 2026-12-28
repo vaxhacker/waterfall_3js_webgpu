@@ -1,5 +1,5 @@
 import { clamp, tint } from '../../sim/felis/coat'
-import { headDirection, headPoint, point, type Cat, type Point } from '../../sim/felis/pose'
+import { headNormal, headPoint, point, type Cat, type Point } from '../../sim/felis/pose'
 
 export type Vertex = Point & { c: number }
 const { min, max, ceil, floor, abs, sin, cos, round } = Math
@@ -51,7 +51,9 @@ export class Plate {
       z: this.scale * (d * this.cp + y * this.sp), c }
   }
   facing(p: Point) {
-    if (this.headFrame) p = headDirection(this.headFrame, p.x, p.y, p.z)
+    return this.worldFacing(this.headFrame ? headNormal(this.headFrame, p) : p)
+  }
+  worldFacing(p: Point) {
     return (p.x * this.sy + p.z * this.cy) * this.cp + p.y * this.sp
   }
   dot(x: number, y: number, z: number, c: number, coverage = 1) {

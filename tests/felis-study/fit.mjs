@@ -66,6 +66,7 @@ export function search(row, locked = false) {
           carry: 0,
           flip,
           mount,
+          ...(row.tailless && { build: { tailless: true } }),
         }
         const points = landmarks(pose(o), mount)
         for (const yaw of [-24, 0, 24, 48])

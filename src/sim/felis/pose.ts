@@ -11,8 +11,8 @@ export const sides = [1, -1] as const
 export const turn = Math.PI * 2
 export const stride = 34.5
 export const cycle = .70
-export type Action = 'Stand' | 'Walk' | 'Stalk' | 'Fold' | 'Reach'
-export const actions: Action[] = ['Stand', 'Walk', 'Stalk', 'Fold', 'Reach']
+export type Action = 'Stand' | 'Walk' | 'Stalk' | 'Fold' | 'Reach' | 'Sniff' | 'Cradle'
+export const actions: Action[] = ['Stand', 'Walk', 'Stalk', 'Fold', 'Reach', 'Sniff', 'Cradle']
 
 // A sagittal hinge with a small change of track between the socket and ankle.
 // Solve in the plane spanned by the inclined vertical and the forward axis.
@@ -47,6 +47,7 @@ export function scentAt(time: number, period: number) {
 export function catPose(time: number, action: Action, look = 0, lower = 0, carry = 0, nod = 0, build: Build = {}) {
   const stalk = action === 'Stalk', moving = stalk || action === 'Walk'
   const folded = action === 'Fold', reaching = action === 'Reach'
+  const cradle = action === 'Cradle', sniff = action === 'Sniff'
   const period = stalk ? 1.22 : cycle
   const pace = moving ? time / period : 0, distance = moving ? (stalk ? 22 : stride) + (build.stride ?? 0) : 0
   const wave = (offset: number) => moving ? Math.sin(turn * (pace + offset)) : 0
@@ -60,6 +61,17 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
   const hipHeight = folded ? 10.8 + Math.max(-1, Math.min(.95, croup)) : (reaching ? 15.3 : 22.65) + croup
   const rib = point(7, 20.7 + shoulderHeight + bob - dip - yieldAtShoulder, .48 * wave(-.25))
   const hip = point((folded ? -8.65 : -13.74) - (build.length ?? 0), hipHeight - bob - (stalk ? dip * .76 : 0), .58 * wave(-.03))
+  if (cradle) {
+    // Reclining on the pelvis, with the lumbar spine rounded toward the back.
+    hip.x = -5.45 - .4 * (build.length ?? 0)
+    hip.y = 9 + .31 * croup
+    rib.x = 2.3
+    rib.y = 18.8 + .46 * shoulder
+  } else if (sniff) {
+    hip.x = -7.2 - .5 * (build.length ?? 0)
+    hip.y = 14.1 + .5 * croup
+    rib.y = 11.7 + .42 * shoulder
+  }
   const breath = Math.sin(time * 2.9) * .12
   // Sweep the atlas about the base of the neck. The head has its own
   // rotation here, independent of the lateral turn and the back's bob.
@@ -72,8 +84,27 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
   const settle = moving ? .47 * (.5 + .5 * Math.cos(turn * (2 * pace - .59))) ** 10 : 0
   const head = shift(rib, (folded ? 3.8 : 7.2) + (build.neck ?? 0) + 8.06 * Math.cos(neck),
     .4 + 8.06 * Math.sin(neck) + breath - settle + 1.01 * yieldAtShoulder, folded ? 4.15 : .31 * wave(-.17))
-  const pitch = nod * Math.PI / 180 + Math.max(0, lower) * (.23 + .39 * lower) +
+  if (cradle) {
+    head.x = rib.x + 7.52 + .48 * (build.neck ?? 0)
+    head.y = rib.y + 5.66 + breath - 2.4 * lower
+  }
+  if (sniff) {
+    head.x = rib.x + 6.75 + .58 * (build.neck ?? 0)
+    head.y = 6.6 + breath - 1.5 * lower
+    // Brief sweeps over the same patch while the feet stay put.
+    head.z = 2.92 + .47 * Math.sin(time * 2.3)
+    head.x += .41 * Math.sin(3.4 * time)
+  }
+  const faceDepth = build.faceDepth ?? 1
+  const pitch = sniff ? Math.min(1.13, (46 + nod) * Math.PI / 180 + lower * .31)
+    : nod * Math.PI / 180 + Math.max(0, lower) * (.23 + .39 * lower) +
     (moving ? -.025 * Math.cos(strideAngle - 2.58) - .009 * wave(.27) : 0)
+  if (sniff) {
+    const skull = headScale * (1 + (build.head ?? 0))
+    const floor = (x: number, y: number) => (3.8 + x * skull * faceDepth) * Math.sin(pitch) + y * skull * Math.cos(pitch)
+    head.y = Math.max(head.y, .13 + Math.max(floor(5.28, 1.37), floor(3.16, 3.54))) +
+      .64 * (1 - Math.cos(time * 2.3))
+  }
   if (folded) {
     // Leave enough clearance for the chin as the user lowers the head.
     const skull = headScale * (1 + (build.head ?? 0))
@@ -95,13 +126,13 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
     // The phalanges trail during recovery. Turn the heel over the toes
     // shortly after toe-off, then spread and extend before landing.
     const recovery = Math.sin(Math.PI * Math.min(1, s / (front ? .69 : .67))) ** 2
-    const roll = front ? fold + .69 * lift * s + 1.13 * recovery
+    const roll = cradle ? (front ? .54 : .22) : front ? fold + .69 * lift * s + 1.13 * recovery
       : fold + 1.33 * recovery - .15 * lift * s
     const step = distance * (duty / 2 - u + glide)
     // In a two-paw reach the far paw is just clearing the lip while
     // the near toes take weight. Keep the other three contacts fixed.
     const hovering = reaching && front && side < 0
-    const load = s || hovering ? 0 : moving ? Math.sin(Math.PI * u / duty) : .7
+    const load = s || hovering || cradle ? 0 : moving ? Math.sin(Math.PI * u / duty) : .7
     // A brief heel lift lets the hind toes clear the ground while the
     // hock is still behind the body. Zero velocity at either end.
     const release = front ? 0 : .48 * Math.sin(Math.PI * Math.min(1, s / .28)) ** 2
@@ -114,6 +145,14 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
     const offset = adjustment?.offset ?? 0
     const foot = point(contactX + step + (folded ? Math.min(front ? 3.5 : 2.92, offset) : offset),
       1.15 + height + (hovering ? 1.24 + .12 * Math.sin(2.9 * time) : 0), side * Math.max(1.32, track + (folded && !front ? 1.74 : 0)))
+    if (cradle) {
+      foot.x = (front ? 17.9 + .43 * side : .42) + (front ? .36 : .21) * offset
+      foot.y = front ? 15.1 + 1.06 * side + .28 * breath : 6.2
+      foot.z = side * (front ? 4.43 : 1.66)
+    } else if (sniff) {
+      foot.x = (front ? 9.3 : hip.x + 3.6) + .78 * offset
+      foot.z = side * (front ? 5.35 : 4) + (front ? -1.1 : 0)
+    }
     // The hock passes over the toes during push-off. The heel comes
     // forward, then folds back as the leg clears the ground.
     const push = moving && !front ? Math.max(0, 1 - ((u - duty + .026) / .166) ** 2) ** 2 : 0
@@ -124,7 +163,10 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
     const flex = adjustment?.flex ?? 0
     const toeOff = Math.max(0, 1 - ((u - duty + .019) / .17) ** 2) ** 2
     const trail = Math.min(0, flex) * recovery * (1 - s)
-    const angle = folded ? Math.min(1.39, Math.max(1.13, 1.28 + .21 * flex))
+    const angle = action === 'Stand' ? (front ? .11 + .16 * flex : .34 + .33 * flex)
+      : cradle ? (front ? 1.84 : 1.21) + .17 * flex
+      : sniff ? (front ? .42 : .82) + .28 * flex
+      : folded ? Math.min(1.39, Math.max(1.13, 1.28 + .21 * flex))
       : reaching && front ? Math.min(1.32, Math.max(.58, 1.06 + flex))
       : Math.max(front ? -1.05 : .035 - .91 * toeOff + trail, Math.min(1.26, swing + flex))
     const bone = 1 + (build.limb ?? 0)
@@ -134,6 +176,11 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
       ? shift(rib, (reaching ? 6.2 : 4.58) + step * .39, -.95 - load * .34 - .024 * step * step, side * 3.14)
       : shift(hip, -1 + step * .16, .55 - load * .32 - .012 * step * step, side * 3.05)
     socket.x += adjustment?.socket ?? 0
+    if (cradle && !front) socket.z = side * 2.24
+    if (cradle && front) {
+      socket.y += .82
+      socket.z = side * 4.18
+    }
     if (folded && front) socket.y -= 1.72 * side
     if (reaching && front) socket.y -= 1.23
     if (front && action === 'Walk') {
@@ -145,6 +192,15 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
     // over the ribs and the pelvis follows the load instead of pulling the
     // supporting paw off its fixed point on the ground.
     const upper = (front ? 9.28 : 9.8) * bone, lower = (front ? 9.47 : 11.1) * bone
+    if (action === 'Stand' && front) {
+      // A standing forearm carries weight almost vertically. Slide the
+      // scapula along the ribs to support the carpus, keeping both lengths.
+      const drift = 1.14 * bone
+      socket.x = Math.min(ankle.x + upper - drift, Math.max(ankle.x + .58 * bone, socket.x))
+      const rise = Math.sqrt(lower ** 2 - drift ** 2) +
+        Math.sqrt(Math.max(0, upper ** 2 - (socket.x - ankle.x + drift) ** 2))
+      socket.y = ankle.y + Math.sqrt(Math.max(0, rise ** 2 - (socket.z - ankle.z) ** 2))
+    }
     if (folded && front) {
       // Keep the elbow out of the floor at the longest horizontal reach.
       const span = Math.sqrt(Math.max(0, lower * lower - (ankle.y - 2.18) ** 2))
@@ -158,11 +214,11 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
     const dx = -2.8 - step * .15, dy = 4.9 + load * .52 - lift * .5 - Math.max(0, socket.y - rib.y + .48) * .74
     const k = 5.77 / Math.hypot(dx, dy, .4)
     const blade = shift(socket, dx * k, dy * k, side * .4 * k)
-    return { front, side, foot, ankle, joint, socket, blade, planted: !s && !hovering, load, lift: hovering ? .4 : lift, roll, phase: u }
+    return { front, side, foot, ankle, joint, socket, blade, planted: !s && !hovering && !cradle, load, lift: hovering ? .4 : lift, roll, phase: u }
   }))
   const tail = [shift(hip, -4, folded ? -3.81 : reaching ? .84 : 1.6)]
   let restHeight = 0, tailRise = 0
-  for (let i = 1; i <= 22; ++i) {
+  for (let i = 1; !build.tailless && i <= 22; ++i) {
     const u = i / 22
     if (build.tail) {
       const j = (i - 1) * 3, a = build.tail[j]!, b = build.tail[j + 1]!, c = build.tail[j + 2]!
@@ -197,9 +253,10 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
   const reachX = Math.max(legs[1]!.socket.x, legs[3]!.socket.x) - rib.x - 4.58
   const brisket = shift(rib, (reaching ? 10.3 : 7.98) + .34 * reachX + 1.42 * Math.sin(neck),
     (reaching ? -8.55 : -6.31) + 2.69 * Math.sin(neck))
-  const earSet = folded ? 1 : reaching ? .42 : 0
+  if (cradle) Object.assign(brisket, shift(rib, 7.3, -2))
+  const earSet = cradle ? 1 : sniff ? .58 : folded ? 1 : reaching ? .42 : 0
   const angle = look * Math.PI / 180
-  return { time, action, earSet, brisket, tailRise, skull: headScale * (1 + (build.head ?? 0)), belly: build.belly ?? 0, rib, hip, head, legs, tail, breath, travel: pace * distance,
+  return { time, action, earSet, faceDepth, brisket, tailRise, skull: headScale * (1 + (build.head ?? 0)), belly: build.belly ?? 0, rib, hip, head, legs, tail, breath, travel: pace * distance,
     carry, lower, pitch, nodCos: Math.cos(pitch), nodSin: Math.sin(pitch),
     turnCos: Math.cos(angle), turnSin: Math.sin(angle) }
 }
@@ -208,10 +265,15 @@ export type Cat = ReturnType<typeof catPose>
 // Pinnae rotate outward and fold against the skull at rest. This is
 // shared by the geometry and the photographic landmark projection.
 export function earTip(cat: Cat, side: number) {
+  if (cat.action === 'Cradle') {
+    // The near ear splays laterally against the support.
+    return side > 0 ? point(-3.36, 4.53, 5.91) : point(-.1, 6.79, -4.69)
+  }
+  if (cat.action === 'Sniff') return side > 0 ? point(-.56, 6.23, 4.59) : point(-.6, 5.39, -4.98)
   const fold = cat.earSet * (side > 0 ? 1 : .44)
   const flat = cat.action === 'Fold' && side < 0
-  return point(-1.01 + .24 * Math.sin(2.36 * cat.time + side) - (flat ? .1 : .76) * fold,
-    6.44 - 2.75 * fold, side * (4.53 + (flat ? 1.96 : cat.action === 'Reach' ? -1.96 : -.13) * fold))
+  return point(-1.01 + .24 * Math.sin(2.36 * cat.time + side) - (flat ? -.37 : .76) * fold,
+    6.44 - 2.75 * fold - 3.4 * Math.max(0, 1 - cat.faceDepth), side * (4.53 + (flat ? 3.12 : cat.action === 'Reach' ? -1.96 : -.13) * fold))
 }
 
 // One quick closure and a slower recovery. Use the specimen clock so a
@@ -229,9 +291,17 @@ export function headDirection(cat: Cat, x: number, y: number, z: number) {
   return point(forward * cat.turnCos - z * cat.turnSin, y * cat.nodCos - x * cat.nodSin,
     forward * cat.turnSin + z * cat.turnCos)
 }
+// A compact skull shortens the face along its own axis before rotation.
+// Use the inverse scale on normals to keep eyelids and fur lit together.
+export function headNormal(cat: Cat, n: Point) {
+  if (cat.faceDepth === 1) return headDirection(cat, n.x, n.y, n.z)
+  const x = n.x / cat.faceDepth
+  const k = Math.hypot(n.x, n.y, n.z) / (Math.hypot(x, n.y, n.z) || 1)
+  return headDirection(cat, x * k, n.y * k, n.z * k)
+}
 export function headPoint(cat: Cat, p: Point) {
   const { head, skull } = cat
-  const v = headDirection(cat, (p.x - head.x) * skull + 3.8, (p.y - head.y) * skull,
+  const v = headDirection(cat, (p.x - head.x) * skull * cat.faceDepth + 3.8, (p.y - head.y) * skull,
     (p.z - head.z) * skull)
   return shift(head, v.x - 3.8, v.y, v.z)
 }

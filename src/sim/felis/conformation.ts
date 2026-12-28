@@ -8,6 +8,8 @@ export const limbLimits = { offset: 6, flex: .86, socket: 2.6, timing: .065 }
 export type Adjustment = Partial<Record<keyof typeof limbLimits, number>>
 export type Build = Partial<Record<keyof typeof limits, number>> & {
   legs?: Adjustment[]
+  tailless?: boolean
+  faceDepth?: number
   // Tangents sampled along the fitted 3D caudal chain.
   tail?: number[]
   reference?: number
@@ -32,8 +34,11 @@ export function readBuild(raw: string | null): Build | undefined {
   try { data = JSON.parse(raw) } catch { return }
   if (!data || typeof data !== 'object') return
   const build: Build = bounded(data, limits)
+  if (typeof data.faceDepth === 'number' && Number.isFinite(data.faceDepth))
+    build.faceDepth = Math.max(.8, Math.min(1.15, data.faceDepth))
   if (Array.isArray(data.legs))
     build.legs = data.legs.slice(0, 4).map((leg: unknown) => bounded(leg, limbLimits))
+  if (data.tailless === true) return { ...build, tailless: true }
   if (Array.isArray(data.tail) && data.tail.length === 66 && data.tail.every(Number.isFinite)) {
     for (let i = 0; i < 66; i += 3) {
       const d = Math.hypot(data.tail[i], data.tail[i + 1], data.tail[i + 2])
