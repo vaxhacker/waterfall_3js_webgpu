@@ -273,6 +273,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get resonator() { return this.quiet ? undefined : this.fade.master.resonator }
   get dub() { return this.quiet ? undefined : this.fade.master.dub }
   get vent() { return this.quiet ? undefined : this.fade.master.vent }
+  get flight() { return this.quiet ? undefined : this.fade.master.flight }
   get warmth() { return this.quiet ? undefined : this.fade.master.warmth }
   get gate() { return this.quiet ? undefined : this.fade.master.gate }
   insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}

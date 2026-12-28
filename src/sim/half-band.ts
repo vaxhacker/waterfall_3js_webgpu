@@ -28,6 +28,11 @@ export function halfBandWeights(count: number, gap: number) {
   })
 }
 
+// Share immutable coefficient tables, never filter memories. The first
+// stage passes the audible band. The second has extra transition width.
+export const baseHalfBand = halfBandWeights(8, .025)
+export const upperHalfBand = halfBandWeights(4, .2)
+
 /** One channel. `up` fills twice as many samples as it takes, `down` the other
  * way round and uses up what it is given. The number of weights is a multiple
  * of four. Sent to the audio thread as text, so it uses nothing from outside. */

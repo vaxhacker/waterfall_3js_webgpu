@@ -1,3 +1,4 @@
+import { flightSource, flightReadings } from './flight-processor'
 import { color, colorFields, colorMix, colorPower, type ColorEffect } from './color-design'
 import { colorKernel, type ColorFrame } from './color-kernel'
 import { deviceKeys, type TrackId } from './insert-design'
@@ -12,11 +13,12 @@ function make(effect: ColorEffect) {
   // and fade repeats already on the delay line with the Master.
   const processorSource = effect === 'Peak' ? stripProcessor : volumeStripProcessor
   return stripWorklet<ColorFrame>({
-    processor, readings: 1, lasts: effect === 'Peak',
-    source: () => processorSource(processor, `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`),
+    processor, readings: effect === 'TURBULENCE' ? flightReadings : 1, lasts: effect === 'Peak',
+    source: () => effect === 'TURBULENCE' ? flightSource(processor) : processorSource(processor, `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`),
     // A quick comparison should leave at least one pass through the delay
     // in memory. Bypass still fades to dry immediately.
     bypassHold(s) {
+      if (effect === 'TURBULENCE') return 120 / Math.max(24, s.audioTempo)
       if (effect === 'Dotted') return 45 / Math.max(24, s.audioTempo)
       if (effect === 'Trails') return 1.37 * (s.audioTrailTime ?? 0) / 1000
       if (effect === 'Spectrum') {
