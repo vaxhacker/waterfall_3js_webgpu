@@ -290,6 +290,7 @@ function returnPasses(s: Settings, id: TapeReturn) {
       case 'RIPTIDE': return s[port.audioRipBypass] < .5 && s[port.audioRipMix] > 0
       case 'MISTBANK': return s[port.audioMistBypass] < .5 && s[port.audioMistMix] > 0
       case 'UNDERTOW': return s[port.audioTowBypass] < .5 && s[port.audioTowMix] > 0
+      case 'ROT0R': return s[port.audioRotorBypass] < .5 && s[port.audioRotorMix] > 0
       case 'Gate': return gateWorks(s[port.audioGateBypass], s[port.audioGateFloor])
       case 'Reverb': return s[port.audioReverbBypass] < .5 && s[port.audioReverbMix] > 0
       case 'EQ': {

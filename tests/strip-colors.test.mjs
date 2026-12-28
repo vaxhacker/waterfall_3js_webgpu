@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['color-catalog', 'color-kernel', 'insert-design', 'rack-edit', 'effect-chains',
+    contents: ['color-catalog', 'color-kernel', 'rotor-kernel', 'insert-design', 'rack-edit', 'effect-chains',
       'settings', 'config', 'audio-timing', 'converter-kernel', 'camera', 'dynamics', 'share', 'strip-worklet']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
@@ -55,7 +55,8 @@ test('sampler delay is paid by each parallel stage only once', () => {
 function render(effect, patch, signal, rate = 48000) {
   const keys = m.colorFields[effect]
   const s = { ...Object.fromEntries(keys.map(k => [k, m.color.defaults[k]])), audioTempo: 120, ...patch }
-  const factory = Function('return (' + m.colorKernel.toString() + ')')()
+  const source = effect === 'ROT0R' ? m.rotorFactory() : m.colorKernel.toString()
+  const factory = Function('return (' + source + ')')()
   const kernel = factory(rate, s, effect)
   const l = new Float32Array(signal.length), r = new Float32Array(signal.length)
   kernel.process(0, signal, signal, l, r)

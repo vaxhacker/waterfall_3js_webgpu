@@ -297,6 +297,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get dub() { return this.quiet ? undefined : this.fade.master.dub }
   get vent() { return this.quiet ? undefined : this.fade.master.vent }
   studioEffect(name: 'RIPTIDE' | 'MISTBANK' | 'UNDERTOW') { return this.quiet ? undefined : this.fade.master.studioEffect(name) }
+  get rotor() { return this.quiet ? undefined : this.fade.master.rotor }
   get flight() { return this.quiet ? undefined : this.fade.master.flight }
   get warmth() { return this.quiet ? undefined : this.fade.master.warmth }
   get gate() { return this.quiet ? undefined : this.fade.master.gate }

@@ -2,6 +2,7 @@ import { mistbankFields } from './mistbank-design'
 import { undertowFields } from './undertow-design'
 import { riptideFields } from './riptide-design'
 import { physicalHeads, serviceKeys } from './tape-service-design'
+import { rotorFields } from './rotor-design'
 import { echoReel } from './echo-reel-design'
 import { vintageRoom } from './vintage-room-design'
 import { warmStation } from './audiowarmer-catalog'
@@ -43,6 +44,7 @@ register(Object.keys(glueStation))
 // A separate pass preserves every existing per-strip address.
 register(tapeIds.flatMap(id => serviceKeys.map(key => tapeKey(id, key))))
 register(Object.keys(physicalHeads.defaults))
+register(rotorFields)
 
 /** Save the same two banks in the same order for controls and scene values. */
 export function studioBanks(table: object) {

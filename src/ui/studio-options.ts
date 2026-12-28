@@ -1,6 +1,7 @@
 import { mistbankOptions } from '../sim/mistbank-design'
 import { undertowButtons, undertowOptions } from '../sim/undertow-design'
 import { riptideOptions } from '../sim/riptide-design'
+import { rotorSpeeds } from '../sim/rotor-design'
 import { warmModels } from '../sim/audiowarmer-color'
 import { tapeStocks } from '../sim/coating-design'
 import {
@@ -75,6 +76,7 @@ export function beatTime(key: Parameter, scale: BeatScale, s: Settings) {
  * Resolve a local strip back to the same options as the device face. */
 const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
   ...riptideOptions, ...mistbankOptions, ...undertowOptions,
+  audioRotorSpeed: rotorSpeeds,
   audioConverterClock: clocks,
   audioConverterQuantizer: quantizers,
   audioConverterFilter: filterTypes,

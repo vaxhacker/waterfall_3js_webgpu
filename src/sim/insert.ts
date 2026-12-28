@@ -301,6 +301,7 @@ export function createInsert(
     get dub() { return active?.dub },
     get vent() { return active?.vent },
     studioEffect(name: 'RIPTIDE' | 'MISTBANK' | 'UNDERTOW') { return active?.colors.find(stage => stage.name === name)?.unit },
+    get rotor() { return active?.colors.find(stage => stage.name === 'ROT0R')?.unit },
     get flight() { return active?.colors.find(stage => stage.name === 'TURBULENCE')?.unit },
     get warmth() { return active?.warmth },
     get gate() { return active?.gate },
