@@ -1,5 +1,7 @@
 # Repository Guidelines
 
+Read [CREED.md](CREED.md) before changing an app, instrument or mapping.
+
 ## Project structure
 
 WaterfallSim uses TypeScript, Lit, Three.js and WebGPU. Read [CREDITS.md](CREDITS.md) and the [architecture guide](docs/architecture/README.md) before changing the simulator.
