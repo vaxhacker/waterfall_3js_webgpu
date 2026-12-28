@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import './background.mjs'
+import { toggleSidechain } from './sidechain-controls.mjs'
 import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 
@@ -17,6 +18,7 @@ const bundle = async () => (await build({
       import './src/ui/settings-explorer'
       import './src/ui/tag-filters'
       import './src/ui/bindings-studio'
+      import {editRoute,setConnection} from './src/sim/routing'
       import {FolderWindows} from './src/ui/folder-windows'
       import {html, LitElement} from 'lit'
       class PanelDesk extends LitElement {
@@ -27,12 +29,18 @@ const bundle = async () => (await build({
             x.style.display = ''
             await x.showFolder(path)
           },
-          tune: e => {
-            const x = explorer()
-            x.settings = x.base = applyPatch(x.base, e.detail)
-            this.requestUpdate()
+          tune: e => this.apply(e.detail),
+          map: ({detail:{key,bit}}) => {
+            const base = explorer().base
+            this.apply(setConnection(base,key,bit,!(base.routes[key] & bit)))
           },
+          amount: e => this.apply(editRoute(explorer().base,e.detail)),
         })
+        apply(patch) {
+          const x = explorer()
+          x.settings = x.base = applyPatch(x.base, patch)
+          this.requestUpdate()
+        }
         render(){
           const x = explorer()
           return this.windows.render(x.base, x.settings, x.origin, false)
@@ -1343,7 +1351,7 @@ async function panelControls(page) {
   await page.evaluate(async () => {
     localStorage.clear()
     localStorage.setItem('cascade.recentSettings.v1', JSON.stringify({keys:['flow']}))
-    const scene = { ...model.preset(0), explorerFolders: [
+    const scene = { ...model.preset(0), routes:{}, explorerFolders: [
       { id:'water', name:'Water study', parent:'', note:'', links:[{key:'flow'},{key:'lip', alias:'Crest width'},{key:'riverEnabled'},{key:'look'},{key:'rocks'},
         {key:'terrainSeed'}, {key:'audioNightBank'}, {key:'audioSpiritHold'}, {key:'audioSongType'}] },
       { id:'light', name:'Light', parent:'', note:'', links:[{key:'bloom'},{key:'exposure'}] }
@@ -1388,8 +1396,28 @@ async function panelControls(page) {
     await parent.getByRole('textbox', {name:'Terrain seed', exact:true}).waitFor()
     await parent.getByRole('slider', {name:'Crest width', exact:true}).waitFor()
     await parent.getByRole('slider', {name:'Flow rate', exact:true}).waitFor()
+    // A folder must be able to start a route, even if the full editor
+    // elsewhere on the page already offers all five sockets.
+    const mapped = await parent.locator('setting-row').evaluateAll(async rows => {
+      const result = {}
+      for (const row of rows) {
+        const control = row.shadowRoot.querySelector('flow-slider, parameter-routes')
+        if (!control) continue
+        const map = control.shadowRoot.querySelector('.map[aria-expanded=false]')
+        map?.click()
+        await control.updateComplete
+        const buttons = [...control.shadowRoot.querySelectorAll('.channels [data-bit]')]
+        if (buttons.length) result[control.param] = buttons.map(b => +b.dataset.bit)
+        map?.click()
+      }
+      return result
+    })
+    const keys = ['flow', 'lip', 'audioNightBank', 'audioSpiritHold', 'audioSongType']
+    assert.deepEqual(mapped, Object.fromEntries(keys.map(key => [key, [1, 2, 4, 8, 16]])))
   }
   await shared(list)
+  await list.getByRole('button', {name:'LFO A · Bird phrase', exact:true}).click()
+  assert.deepEqual(await x.evaluate(el => el.base.routes), {audioSongType:1})
   const seed = list.getByRole('textbox', {name:'Terrain seed'})
   await seed.fill('173')
   await seed.press('F9')
@@ -1447,6 +1475,15 @@ async function panelControls(page) {
   await x.waitFor({state:'hidden'})
   const flow = input(panel)
   await shared(panel.locator('setting-list'))
+  const map = panel.getByRole('button', {name:'Map LFO · Crest width', exact:true})
+  await map.click()
+  await panel.getByRole('button', {name:'LFO B · Crest width', exact:true}).click()
+  const sc = panel.getByRole('button', {name:'Sidechain · Crest width', exact:true})
+  await toggleSidechain(sc, 'lip')
+  assert.deepEqual(await x.evaluate(el => [el.base.routes, el.base.chainLanes.lip]), [{audioSongType:1,lip:18},8])
+  await toggleSidechain(sc, 'lip')
+  assert.deepEqual(await x.evaluate(el => el.base.routes), {audioSongType:1,lip:2})
+  await map.click()
   assert.equal(await panel.getByRole('combobox', {name:/Night glass bank/i}).inputValue(), '1')
   assert.equal(await panel.getByRole('combobox', {name:'Bird phrase'}).inputValue(), '6')
   assert.equal(await panel.getByRole('textbox', {name:'Terrain seed'}).inputValue(), '173')
@@ -1669,6 +1706,10 @@ async function recentControls(page) {
   const recent = x.locator('tree-view[fields]')
   await recent.getByRole('slider', { name: 'Intensity', exact: true }).waitFor()
   assert.equal(await recent.locator('input[type=text], setting-jump, control-path').count(), 0)
+  const map = recent.getByRole('button', {name:'Map LFO · Intensity', exact:true})
+  await map.click()
+  assert.equal(await recent.locator('.channels [data-bit]:visible').count(), 5)
+  await map.click()
   assert.equal(await extra.count(), 0)
   await recent.locator('.label').filter({ hasText: 'Intensity' }).click({ button: 'right' })
   await x.getByRole('menuitem', { name: /Remove from Recent/ }).click()
@@ -2148,6 +2189,19 @@ async function onPhones(browser, code, errors) {
       [row.querySelector('.label').offsetWidth, row.querySelector('setting-row[inline]').offsetWidth, row.offsetHeight]))
     assert.equal(sizes.length,8)
     assert.ok(sizes.every(([name, value, h]) => name >= 60 && value >= 110 && h >= 44), JSON.stringify(sizes))
+    const flow = rows.first().locator('flow-slider')
+    const map = flow.getByRole('button', { name: 'Map LFO · Flow rate', exact: true })
+    await map.tap()
+    const fits = await flow.evaluate(slider => {
+      const edge = slider.getBoundingClientRect()
+      const buttons = [...slider.shadowRoot.querySelectorAll('.channels button[data-bit]')]
+      return buttons.length === 5 && buttons.every(button => {
+        const rect = button.getBoundingClientRect()
+        return rect.width >= 17 && rect.left >= edge.left - 1 && rect.right <= edge.right + 1
+      })
+    })
+    assert.ok(fits, `all five sockets fit inside the nested phone row at ${width}`)
+    await map.tap()
     await x.getByRole('button',{name:'Open as compact panel'}).tap()
     const panel = page.locator('folder-panel')
     const [horizontal, vertical] = await panel.locator('setting-list').evaluate(el =>

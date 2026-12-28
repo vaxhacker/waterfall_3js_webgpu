@@ -7,6 +7,8 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
+      export { assignable } from './src/sim/destinations'
+      export { editRoute } from './src/sim/routing'
       export { readFolders } from './src/sim/control-folders'
       export { collect, paste, without } from './src/ui/folder-library'
       export { sceneJSON, restoreScene } from './src/sim/config'
@@ -57,6 +59,26 @@ const settings = Object.keys(defaults).filter((key) =>
 const places = ['Fluid', 'World', 'Motion', 'Render']
 const tree = () => new m.SettingTree(folderPieces)
 const flat = (nodes) => nodes.flatMap((node) => [node, ...flat(node.children)])
+
+test('every numeric setting is registered and each live destination accepts A–D and SC together', () => {
+  const numeric = Object.keys(defaults).filter(key => typeof defaults[key] === 'number')
+  assert.deepEqual(new Set(Object.keys(m.controls)), new Set(numeric))
+  for (const key of numeric) {
+    if (m.legacyColorKey(key)) continue // retained for old files only
+    const wire = { routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
+    if (!m.assignable(key)) {
+      for (const bit of [1, 16]) assert.throws(() => m.editRoute(wire, { key, bit, amount: 1 }), /Invalid route destination/, key)
+      continue
+    }
+    for (const bit of [1, 2, 4, 8, 16]) {
+      const edit = bit === 16 ? { key, bit, lane: 8, amount: -.25 } : { key, bit, amount: .5 }
+      Object.assign(wire, m.editRoute(wire, edit))
+    }
+    assert.equal(wire.routes[key], 31, key)
+    assert.equal(wire.chainLanes[key], 8, key)
+    assert.deepEqual(wire.routeAmounts[key], { 1: .5, 2: .5, 4: .5, 8: .5, 16: -.25 }, key)
+  }
+})
 
 test('every generic editor follows its parameter, including numeric choices and repeated insert ports', () => {
   const { settingEditor, displayValue, controls, choices, switches, textSettings } = m
