@@ -75,5 +75,12 @@ export function newConnection(base: Settings, key: Parameter, lane: ChainLane | 
   const saved = !!((base.routes[key] ?? 0) & 16) || base.routeAmounts[key]?.[16] !== undefined ||
     base.routeRanges[key]?.[16] || base.chainLanes[key]
   const amount = saved ? base.routeAmounts[key]?.[16] ?? 1 : upper !== (depthFor(base, lane) < 0) ? -.4 : .4
-  return { key, lane, amount, range: base.routeRanges[key]?.[16] }
+  let range = base.routeRanges[key]?.[16]
+  // The old reading's calibrated percentages could pin a different
+  // source to one endpoint. Keep the dial's own response on reassignment.
+  if (range?.sourceMin !== undefined && (base.chainLanes[key] ?? 0) !== lane) {
+    const { min, max, scale, curve } = range
+    range = { min, max, scale, curve }
+  }
+  return { key, lane, amount, range }
 }

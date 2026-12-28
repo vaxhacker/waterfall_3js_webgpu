@@ -991,6 +991,34 @@ test('the Sens0R response graph follows a reversed, curved and clipped sidechain
   }
 })
 
+test('switching sensors releases the old source span and keeps the destination response', () => {
+  const output = { min: 0, max: 200, scale: 1, curve: 1 }
+  const wind = { ...output, sourceMin: 40, sourceMax: 42 }
+  const base = { ...defaults, sceneDepth: 100, routes: { spray: 16, mist: 16 }, chainLanes: { spray: 8, mist: 8 },
+    routeAmounts: { spray: { 16: 1 } }, routeRanges: { spray: { 16: wind }, mist: { 16: wind } } }
+  const off = { ...base, ...setConnection(base, 'spray', 16, false) }
+  assert.deepEqual(newConnection(off, 'spray', 8).range, wind)
+  assert.deepEqual(newConnection(off, 'spray', 7).range, output)
+  assert.deepEqual(newConnection(base, 'spray', 0).range, output)
+  assert.deepEqual(newConnection({ ...base, chainLanes: {} }, 'spray', 0).range, wind)
+
+  const history = new InputHistory()
+  const patch = editRoute(base, { ...newConnection(base, 'spray', 7), bit: 16 })
+  history.remember('Rain level', base, patch)
+  const rain = { ...base, ...patch }
+  assert.deepEqual(rain.routeRanges, { spray: { 16: output }, mist: { 16: wind } })
+  assert.deepEqual(rain.routeAmounts, base.routeAmounts)
+  for (const level of [.05, .10, .15, .70, .75, .80]) {
+    const live = modulate(rain, 0, { value: 0, lane: id => id === 7 ? level : .41 })
+    close(live.spray, 200 * level)
+    close(live.mist, 100)
+  }
+  const undo = { ...rain, ...history.restore(rain, false) }
+  assert.deepEqual(sidechainConnection(undo, 'spray'), sidechainConnection(base, 'spray'))
+  const redo = { ...undo, ...history.restore(undo, true) }
+  assert.deepEqual(sidechainConnection(redo, 'spray'), sidechainConnection(rain, 'spray'))
+})
+
 test('a narrow SC envelope fills one destination without changing the source or its other routes', () => {
   const rig = new CameraRig(), sim = new Simulation()
   const range = { min: 2, max: 22, scale: 2, curve: 1, sourceMin: 40, sourceMax: 42 }

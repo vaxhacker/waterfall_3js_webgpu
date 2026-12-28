@@ -183,6 +183,17 @@ export async function checkInputWindow(app, page, curveOnly = false) {
     await button(local, 'Reset source').click()
     assert.deepEqual(await range(), before)
     assert.equal((await state()).spray,original.spray)
+    const low = local.getByRole('spinbutton', { name:'Source low %' })
+    await low.fill('40')
+    await low.press('Enter')
+    await high.fill('42')
+    await high.press('Enter')
+    assert.deepEqual(await range(), { ...before, sourceMin: 40, sourceMax: 42 })
+    await button(local, 'Change source').click()
+    await local.locator('[data-lane="7"]').click()
+    assert.equal((await state()).lanes.spray, 7)
+    assert.deepEqual(await range(), before)
+    assert.equal((await state()).amounts.spray[16], .4)
     await mapped.uncheck()
     return
   }
