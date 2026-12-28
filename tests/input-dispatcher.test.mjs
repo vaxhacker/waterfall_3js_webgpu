@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { build } from 'esbuild'
@@ -46,6 +47,15 @@ function fixture(t) {
   t.after(() => dispatcher.disconnect(host))
   return { dispatcher, actions, host, devices, event, press, up, canvas }
 }
+
+test('disconnecting the last host removes both keyboard phases and pointer capture', t => {
+  const counts = () => ['keydown', 'keyup', 'pointerdown'].map(type => getEventListeners(window, type).length)
+  const [down, up, pointer] = counts()
+  const { dispatcher, host } = fixture(t)
+  assert.deepEqual(counts(), [down + 2, up + 1, pointer + 1])
+  dispatcher.disconnect(host)
+  assert.deepEqual(counts(), [down, up, pointer])
+})
 
 test('one dispatch per press, priority across modes and newest first within a mode, with immediate teardown', t => {
   const { dispatcher, actions, host, press } = fixture(t)
