@@ -2269,11 +2269,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.chain.onStoneTrigger = stone => this.achievements.stoneTrigger(stone)
     this.addEventListener('scene-export', e => this.achievements.exported((e as CustomEvent<string>).detail))
     this.addEventListener('scene-file-applied', e => this.achievements.restored((e as CustomEvent<string>).detail, this.editable))
-    this.addEventListener('playtest-readout', e => {
-      const detail = (e as CustomEvent<{ gpu: string; fps: number }>).detail
-      detail.gpu = this.lab.adapterLabel
-      detail.fps = this.lab.fps
-    })
     this.addEventListener('hold-setting', this.holdSetting)
     this.devices.restore()
     this.addEventListener('get-bindings', event => {

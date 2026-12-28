@@ -26,7 +26,7 @@ In WaterfallLISP, enter `(embed "KEYBINDINGZ")` to see the same signals and edit
 
 ## Playtest the controller
 
-Open **Achievements** and search for **playtest controller**. You can earn the first two on the drawing.
+Open **Achievements → Playtesting** and search for **controller**. You can earn the first two on the drawing.
 
 | Achievement | What to try |
 | --- | --- |
