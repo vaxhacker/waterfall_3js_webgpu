@@ -1,8 +1,9 @@
 // node tests/audio-rack-stress.mjs
 // Use ALL=1 for every strip, VINTAGE=1 for a fitted circuit on each host,
 // STEPS=1 for one control at a time. RATES=8000,48000,192000 and EFFECTS=Comb,EQ
-// choose clocks and inserts. The default samples a channel, both returns and
-// Master at 48 kHz. Keep this out of the fast suite. Each group of eight
+// choose clocks and inserts. PAIRS=1 covers every min/max pair per insert,
+// then repeats with power on and a nonzero mix. The default samples a
+// channel, both returns and Master at 48 kHz. Keep this out of the fast suite. Each group of eight
 // strips owns a real OfflineAudioContext with a separate pair per strip.
 //
 // No speaker, no destination gain and no monitor mute in this measurement.
@@ -40,6 +41,7 @@ const settings = {
   vintage: process.env.VINTAGE === '1',
   frames: Number(process.env.FRAMES ?? 8192),
   steps: process.env.STEPS === '1',
+  pairs: process.env.PAIRS === '1',
 }
 // Use whole quanta so an edit can't be rounded onto the preceding
 // one by OfflineAudioContext.suspend. Leave a full impulse pair even
@@ -47,7 +49,30 @@ const settings = {
 assert.ok(Number.isSafeInteger(settings.frames) && settings.frames >= 2048 && settings.frames % 128 === 0)
 assert.ok(settings.rates.every((r) => Number.isInteger(r) && r >= 8000 && r <= 192000))
 
-async function render({ rate, all, effects, vintage, frames, steps }) {
+assert.ok(!(settings.steps && settings.pairs), 'Choose STEPS or PAIRS per run')
+
+async function render({ rate, all, effects, vintage, frames, steps, pairs }) {
+  // Two distinct dial indices differ in at least one bit. That bit's row
+  // and its inverse give low/high and high/low. Two uniform rows give the
+  // other two combinations.
+  function endpoints(count) {
+    const rows = [Array(count).fill(0), Array(count).fill(1)]
+    for (let bit = 1; bit < count; bit *= 2) {
+      const row = Array.from({ length: count }, (_, i) => (i & bit ? 1 : 0))
+      rows.push(row, row.map((x) => 1 - x))
+    }
+    return rows
+  }
+  function verifyPairs(rows, keys) {
+    for (let i = 0; i < keys.length; i++) {
+      for (let j = 0; j < i; j++) {
+        let seen = 0
+        for (const row of rows) seen |= 1 << (2 * row[i] + row[j])
+        if (seen !== 15) throw Error(`Incomplete pair ${keys[j]}, ${keys[i]}`)
+      }
+    }
+    return (keys.length * (keys.length - 1)) / 2
+  }
   const {
     availableEffects,
     audioControls,
@@ -73,7 +98,8 @@ async function render({ rate, all, effects, vintage, frames, steps }) {
     paths = 0,
     updates = 0,
     samples = 0,
-    nodes = 0
+    nodes = 0,
+    endpointPairs = 0
   const Worklet = window.AudioWorkletNode
   window.AudioWorkletNode = class extends Worklet {
     constructor(ctx, id, options) {
@@ -102,7 +128,8 @@ async function render({ rate, all, effects, vintage, frames, steps }) {
       after = 0
     for (let first = 0; first < tracks.length; first += 8) {
       const group = tracks.slice(first, first + 8)
-      const count = steps ? 4 + 2 * controls.length : 8
+      const pairRows = pairs ? endpoints(controls.length) : []
+      const count = pairs ? 3 + 2 * pairRows.length : steps ? 4 + 2 * controls.length : 8
       const length = count * frames
       const ctx = new OfflineAudioContext(group.length * 2, length, rate)
       const source = ctx.createBufferSource()
@@ -139,11 +166,28 @@ async function render({ rate, all, effects, vintage, frames, steps }) {
           effectChains: { [track]: [effect] },
           vintageFX: vintage ? { [track]: { [effect]: board } } : null,
         })
+        const applied = []
         let previous
         function update(turn) {
           // All-max often also means bypass. Include that exact frame, then
           // repeat with power forced on so it cannot hide a broken processor.
-          if (steps) {
+          if (pairs) {
+            const moving = turn > 0 && turn < count - 2
+            const row = moving && pairRows[(turn - 1) % pairRows.length]
+            for (const [i, k] of own.entries()) {
+              state[k] = moving ? catalogue[k][1 + row[i]] : base[k]
+              if (moving) keysMoved.add(k)
+            }
+            if (turn === 0 || turn > pairRows.length) {
+              state[bypass] = 0
+              if (wet) state[wet] = 65
+            } else {
+              // Count the actual settings, including return head aliases,
+              // only during the unmodified pass through the endpoints.
+              applied.push(own.map((k) => Number(state[k] === catalogue[k][2])))
+              if (turn === pairRows.length) endpointPairs += verifyPairs(applied, own)
+            }
+          } else if (steps) {
             // Restore the last field before the next one. For a power
             // or wet control the endpoint itself wins over the test's
             // usual active, part-wet setup. Otherwise a sweep could
@@ -173,7 +217,7 @@ async function render({ rate, all, effects, vintage, frames, steps }) {
               if (turn > 0) keysMoved.add(k)
             }
           }
-          if (!steps && turn !== 2) {
+          if (!steps && !pairs && turn !== 2) {
             state[bypass] = 0
             if (wet && (turn === 0 || turn === 4 || turn === 5 || turn === 6)) state[wet] = 65
             state.audioTempo = turn % 2 === 0 ? 200 : 40
@@ -239,7 +283,7 @@ async function render({ rate, all, effects, vintage, frames, steps }) {
     console.log(JSON.stringify(row))
     results.push(row)
   }
-  return { rate, paths, updates, renders, samples, nodes, keys: keysMoved.size, errors, failures, results }
+  return { rate, paths, updates, renders, samples, nodes, endpointPairs, keys: keysMoved.size, errors, failures, results }
 }
 await mkdir('.cache', { recursive: true })
 await writeFile('.cache/stress.html', '<!doctype html><title>Offline rack</title>')
