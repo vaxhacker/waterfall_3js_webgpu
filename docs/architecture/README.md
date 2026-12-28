@@ -5,6 +5,7 @@
 Next: [add a feature](EXTENDING.md) · [what to improve, and which parts could be libraries](LIBRARIES.md)
 
 See the [architecture roadmap](ROADMAP.md) for review order and acceptance checks.
+The [SDK implementation plan](SDK-PLAN.md) covers reuse in other applications and the checks for each stage.
 
 ## Application layers
 
