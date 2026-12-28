@@ -278,8 +278,85 @@ export async function checkJumpCases(browser, some) {
   assert.deepEqual(wrong, [])
 }
 
+/** A user can go back to an existing window while a new one unfolds. The
+ * earlier request must yield even if there was no second setting jump. */
+export async function checkWindowActivation(browser) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const { page, errors } = await openWindows(browser, { viewport })
+    try {
+      const problems = await page.evaluate(async () => {
+        const app = document.querySelector('window-fixture')
+        const explorer = app.shadowRoot.querySelector('#explorer')
+        const prototype = customElements.get('studio-window').prototype
+        const expand = prototype.expand
+        const wrong = []
+        const visits = [
+          ['designer', 'explorer'], ['mixer', 'explorer'], ['mixer', 'control'],
+          ['mixer', 'explorer', true], ['mixer', 'control', true], ['mixer', 'canvas', true],
+        ]
+        for (const [id, choice, queued] of visits) {
+          let release, paused = false, opened = false
+          const held = new Promise(resolve => { release = resolve })
+          prototype.expand = async function (...args) {
+            if (this.id === id) {
+              paused = true
+              await held
+            }
+            return expand.apply(this, args)
+          }
+          try {
+            const request = id === 'mixer' ? app.openStudio(id, () => { opened = true }) : app.openInstrument(id)
+            await app.updateComplete
+            await new Promise(requestAnimationFrame)
+            if (!paused) wrong.push(`${id} never began unfolding`)
+            // The same click must retire a second command still in the queue.
+            const next = queued ? app.openStudio(id, () => { opened = true }) : undefined
+            const target = choice === 'canvas' ? app : choice === 'control' ? app.shadowRoot.querySelector(`#${id}`) : explorer
+            const control = target.shadowRoot.querySelector(
+              choice === 'canvas' ? 'canvas' : choice === 'control' ? 'button[aria-label^="Close "]' : '.handle',
+            )
+            control.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+            control.focus()
+            if (target !== app && app.foreground !== target.id) wrong.push(`could not raise ${target.id}`)
+            release()
+            await Promise.all([request, next])
+            if ((target !== app && app.foreground !== target.id) || target.shadowRoot.activeElement !== control)
+              wrong.push(`${id} reclaimed the keyboard from ${choice}`)
+            if (opened) wrong.push(`${id} ran the old editor command`)
+          } finally {
+            release()
+            prototype.expand = expand
+          }
+        }
+        // A deeply nested editor can already be searching its pages.
+        // Going back by hand must stop that search without a second jump.
+        const orrery = customElements.get('orrery-studio').prototype
+        const turn = orrery.turnToKey
+        const handle = explorer.shadowRoot.querySelector('.handle')
+        handle.focus()
+        let pages = 0
+        orrery.turnToKey = function (field) {
+          if (!pages++) {
+            handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+            handle.focus()
+          }
+          return turn.call(this, field)
+        }
+        try { await app.openInstrument('orrery', 'orreryYear') }
+        finally { orrery.turnToKey = turn }
+        if (pages !== 1 || app.foreground !== 'explorer' || explorer.shadowRoot.activeElement !== handle ||
+          document.querySelector('setting-spotlight')) wrong.push('Orrery kept searching after a manual focus change')
+        return wrong
+      })
+      assert.deepEqual(problems, [], `window activation at ${viewport.width}px`)
+      assert.deepEqual(errors, [])
+    } finally { await page.close() }
+  }
+}
+
 /** A jump that waits for its window must not take over from a later one. */
 export async function checkJumpOrder(browser) {
+  await checkWindowActivation(browser)
   const { page } = await openWindows(browser)
   const wrong = await page.evaluate(async () => {
     const app = document.querySelector('window-fixture')
@@ -292,7 +369,7 @@ export async function checkJumpOrder(browser) {
       let release
       const held = new Promise((done) => (release = done))
       const own = customElements.get('studio-window').prototype.expand
-      customElements.get('studio-window').prototype.expand = async function () { if (this.id === id) await held; return own.call(this) }
+      customElements.get('studio-window').prototype.expand = async function (...args) { if (this.id === id) await held; return own.apply(this, args) }
       await press(slow)
       await wait(50)
       await press('dropTaper')
