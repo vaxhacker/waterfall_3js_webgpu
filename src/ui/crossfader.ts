@@ -25,12 +25,13 @@ import { revealFields } from './zone-sends'
 import crossfader from './styles/crossfader.css'
 import actions from './styles/mix-actions.css'
 import button from './styles/mix-button.css'
+import keys from './styles/key-focus.css'
 import layout from './styles/mix-layout.css'
 
 export type MixAction = 'cancel' | 'keep' | 'apply'
 
 export class SceneCrossfader extends MixPart {
-  static override styles = [...super.styles, layout, button, actions, crossfader]
+  static override styles = [...super.styles, layout, button, keys, actions, crossfader]
   static override properties = {
     expanded: { type: Boolean, reflect: true }, desk: { reflect: true },
     watchVideo: { attribute: false }, black: { type: Boolean },

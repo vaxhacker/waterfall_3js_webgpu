@@ -26,10 +26,6 @@ input {
   font: inherit;
   font-size: var(--ui-label);
 }
-/* Keep the system outline when forced colors take over the frame. */
-@media (forced-colors: none) {
-  input:focus-visible { outline: none; }
-}
 input::placeholder {
   color: var(--desk-mid, #b3c6c8);
 }
