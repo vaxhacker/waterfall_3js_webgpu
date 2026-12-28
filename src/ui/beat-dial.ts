@@ -77,7 +77,7 @@ class BeatDial extends LitElement {
       <div class="face">
         <div class="rotor" style=${angle(value)}>
           <input id="dial" type="range" min="0" max=${max} step="1" .value=${String(value)}
-            aria-valuetext=${reading} aria-description=${hint} data-tip=${hint}
+            aria-label=${this.label} aria-valuetext=${reading} aria-description=${hint} data-tip=${hint}
             data-setting=${key ?? nothing} data-entry
             @input=${(e: Event) => this.set((e.currentTarget as HTMLInputElement).valueAsNumber)}
             @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.hand.key(e, value))}
