@@ -177,6 +177,14 @@ const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults] = splitAudio(
 const [originalAudioControls, pipeControls, spaceControls, studioControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
+// Treat studio extensions as their own group, after Octopus and all of
+// its saved metadata. Later groups can follow without moving these keys.
+const afterOctopus = settingGroups.findIndex(group => group === octopusSettings) + 1
+const storedGroups = [
+  ...settingGroups.slice(0, afterOctopus),
+  { controls: studioControls, defaults: studioDefaults },
+  ...settingGroups.slice(afterOctopus),
+]
 // Extensions of older instruments follow the last group in their release.
 // Keep their saved positions when a later version adds another group.
 function orderedGroups<P extends 'controls' | 'defaults', T extends object, U extends object>(
@@ -185,17 +193,11 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
   pipe: P extends 'controls' ? typeof pipeControls : typeof pipeDefaults,
   studio: U,
 ) {
-  const groups = settingGroups.map(group => {
+  const groups = storedGroups.map(group => {
     if (group === placementSettings) return { ...group[part], ...extra }
     if (group === slabGroup) return { ...group[part], ...pipe }
     if (group === debrisSettings) return { ...group[part], ...studio }
-    if (group === octopusSettings) {
-      // The first circuit controls follow Octopus, including its structured
-      // value. New groups after this one must leave these addresses intact.
-      return part === 'defaults'
-        ? { ...group.defaults, octopus: emptyOctopus, ...studioDefaults }
-        : { ...group.controls, ...studioControls }
-    }
+    if (part === 'defaults' && group === octopusSettings) return { ...group.defaults, octopus: emptyOctopus }
     return group[part]
   })
   return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus }) & T & typeof pipe & U
