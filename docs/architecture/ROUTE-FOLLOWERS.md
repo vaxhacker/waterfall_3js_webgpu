@@ -22,7 +22,15 @@ Attack acts on rising levels. Hold delays a fall after the last rising or equal 
 
 [Runtime state](../../src/sim/route-followers.ts) belongs to the playback owner and destination. A fresh connection, replacement device, changed lane, scene reload or rewind starts at the current reading. A normal edit copies the current tail into a separate state for the edited scene. A render frame and its control owner share the same state. Independent A/B scenes keep separate states. The simulation clock handles repeated reads, pause and the partial tick between drawing and simulation. Saving a feedback path reads the existing level. No live device, previous level or trace goes into a file or share link.
 
-[The two editors](../../src/ui/sidechain-fields.ts) share [one control and scope](../../src/ui/route-follower.ts). The dashed source and solid follower lines share a level scale. Patterns and text distinguish the two even without hue ([W3C guidance on color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color)). The destination readout shows the result in the dial's units after other assignments and manual holds. Only a visible scope keeps recent points, up to 120 over three seconds. Reduced motion keeps the numbers and hides the scrolling trace.
+## One route on screen
+
+The [Max for Live Essentials pack](https://www.ableton.com/en/packs/max-live-essentials/) lists a follower, a function generator and an LFO. In the Live 12 manual, [Envelope Follower](https://www.ableton.com/en/live-manual/12/max-for-live-devices/#envelope-follower) follows the incoming amplitude, [Envelope MIDI](https://www.ableton.com/en/live-manual/12/max-for-live-devices/#envelope-midi) starts its own envelope from a note, [LFO](https://www.ableton.com/en/live-manual/12/max-for-live-devices/#lfo) repeats a waveform and [Shaper](https://www.ableton.com/en/live-manual/12/max-for-live-devices/#shaper) lets the user draw one. The useful common interaction is that the graph gives its space to the assignment list.
+
+[The Matrix](../../src/ui/input-targets.ts) opens on assignments. Selecting a destination swaps the list for one editor. Returning restores keyboard focus to the same row. The Signals and Input views keep their inline editing so switching readings stays quick. The quick Source picker in the separate mapping work remains a shortcut.
+
+[SC and Matrix](../../src/ui/sidechain-fields.ts) share [one timing control](../../src/ui/route-follower.ts) and [one live trace](../../src/ui/follower-trace.ts). The solid line is the final published slider position, including other assignments, rounding and manual holds. The axis uses the same linear or logarithmic scale as the dial. Dashed marks show the authored endpoints. A fixed range draws both at one position. The plot keeps the full scale even when partial Amount or a second modulation source moves the result beyond the chosen span. Line patterns and labels remain distinguishable without hue ([W3C guidance on color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color)).
+
+Only a visible scope keeps recent points, up to 120 over three seconds. Reads at the same simulation time update the last point. A rewind, gap over 300 ms or change of source clears the trace. Reduced motion keeps the numbers and hides the scrolling plot.
 
 ## New sources and new responses have different entry points
 

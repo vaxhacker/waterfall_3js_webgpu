@@ -39,21 +39,29 @@ The choices appear above an empty matrix. With saved rows, press **Choose readin
 
 Press **Map Wind level** again and click **Mist density**. Give Spray and Mist density opposite amounts. Reading across either row shows how the same gust moves two controls in different directions.
 
-[![Sens0R matrix with Wind driving Spray and Mist density in opposite directions](../studio/sc-matrix.png)](../studio/sc-matrix-phone.png)
+[![Seven connections in the Matrix](../reviews/sc-follower/movement/overview.png)](../reviews/sc-follower/movement/overview-phone.png)
 
 | Part of a row | How to read it |
 | --- | --- |
-| **Source → Envelope** | The first value is the reading. The second shows what gets through after smoothing or triggering. A quiet reading can leave a tail. |
+| **Source** | The meter shows the signal reaching the mapping. A trigger gives a short pulse. |
 | **Amount** | Sets how far and in which direction this one dial moves. The center is zero. |
-| **Dial** | Click the name to edit the source, range and curve. The location link in the open row takes you to the control. |
-| **Base → Live** | The value you set and the current result after all modulation and limits. An LFO can still move the dial when the sidechain is quiet. |
+| **Destination** | Click the name to work on that connection alone. The location link takes you to the control. |
+| **Live** | The current value after all mappings and limits. An LFO can still move the dial when the sidechain is quiet. |
 | **×** | Remove just that connection. **Undo** restores it. |
 
 Each dial has room for one sidechain and four LFOs. If you map over another sidechain, **Replace** keeps the amount and range. **Cancel** leaves it alone.
 
-**Shape one slider.** Open its **SC** panel or expand its row in **Matrix**. Turn on **Follower**. The dashed line shows the source and the solid line shows what reaches the mapping. **Attack** slows a rise, **Hold** waits before a fall and **Release** eases the fall. Set them in milliseconds by dragging or typing. Turning the follower off keeps your times.
+## Shape one slider
 
-Try a short release on Spray and a long one on Mist density. **Map range** sets the destination limits. With the follower on, **Learn range** watches the smoothed level. Choosing another reading clears the source percentages. Your timing and destination limits stay in place. Reconnecting the same reading keeps its percentages. The live number includes the other mappings on that slider.
+Open **SC** beside the slider or click its destination in **Matrix**. Turn on **Follower**. The gold line tracks the last three seconds of slider movement. **Live** shows where the line ends, in the same units as the slider. **Base** is the saved setting. Press **‹ Matrix** or Escape to return to the list.
+
+![Wind level moving Filter peak in Hz, with limits from 1100 to 7200 Hz](../reviews/sc-follower/movement/focused.png)
+
+- **Attack** slows a rise in the signal. **Hold** waits before a fall. **Release** eases the fall. Drag or type the time in milliseconds. Turning the follower off keeps your times.
+- **Map range** adds dashed lines for **Min** and **Max**. Type the endpoints below the graph. At +100% Amount a stronger signal moves toward Max. At −100% it moves toward Min. A smaller amount blends in the base, and other mappings can move the slider beyond these two lines.
+- **Range options** contains the endpoint sliders, scale, curve and **Learn range**. Learning measures the smoothed level. Changing the reading clears the learned source percentages and keeps the times and endpoints. Reconnecting the same reading keeps its percentages too.
+
+Try a short release on Spray and a long one on Mist density. Both can respond to the same gust and settle at different speeds.
 
 Open **Envelope** to change the shared timing. For the full set of scene controls, expand **Level and trigger settings** below the matrix on Signals or Synesthesia. Scene and picture levels share attack and release. Their triggers share threshold, retrigger delay and decay. Input has its own timing. Patterns follow their sequencers. To change how much one dial moves, use the amount on its row.
 
