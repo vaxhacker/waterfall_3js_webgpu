@@ -1,6 +1,6 @@
 import { guide } from '../../sim/felis/fibre'
 import { clamp, pigment, shade, tint, type Coat } from '../../sim/felis/coat'
-import { point, shift, turn, type Point } from '../../sim/felis/pose'
+import { headDirection, point, shift, turn, type Point } from '../../sim/felis/pose'
 import type { Plate, Vertex } from './plate'
 
 const { cos, sin, abs, max, min, hypot } = Math
@@ -45,16 +45,15 @@ export class Skin {
       return k < 112 ? tint(0x23154c, 0x25c7c2, k / 112) : tint(0x25c7c2, 0xffbb59, (k - 112) / 143)
     }
     const frame = this.plate.headFrame
-    const x = frame ? n.x * frame.turnCos - n.z * frame.turnSin : n.x
-    const z = frame ? n.x * frame.turnSin + n.z * frame.turnCos : n.z
-    const key = max(0, x * .51 + n.y * .81 + z * .29)
-    const rim = (1 - abs(this.plate.facing(n))) ** 3 * (.12 + .11 * n.y)
+    const { x, y, z } = frame ? headDirection(frame, n.x, n.y, n.z) : n
+    const key = max(0, x * .51 + y * .81 + z * .29)
+    const rim = (1 - abs(this.plate.facing(n))) ** 3 * (.12 + .11 * y)
     if (view === 'Rig') {
       const fill = .74 + .26 * clamp(.46 + v.z / (this.plate.scale * 8))
-      return shade(c, fill * (.62 + .42 * key + .12 * n.y + rim) * (.77 + .31 * light))
+      return shade(c, fill * (.62 + .42 * key + .12 * y + rim) * (.77 + .31 * light))
     }
     return shade(view === 'Clay' ? 0xb5ab98 : c,
-      (.6 + .11 * n.y + .46 * key + rim) * (.62 + .55 * light))
+      (.6 + .11 * y + .46 * key + rim) * (.62 + .55 * light))
   }
   stroke(a: Point, b: Point, color: number, width = 1, alpha = 1) {
     this.plate.line(this.plate.project(a), this.plate.project(b), color, alpha, width)
@@ -108,6 +107,16 @@ export class Skin {
         plate.facing(a.n) < -.52) return
     const area = hypot(a.p.x - b.p.x, a.p.y - b.p.y, a.p.z - b.p.z) *
       hypot(a.p.x - d.p.x, a.p.y - d.p.y, a.p.z - d.p.z)
+    if (patchId !== undefined) {
+      // Sweep over the shoulder, then fan down into the longer chest and belly hair.
+      const flank = clamp((fur - .29) * 1.9)
+      const ruff = clamp((a.p.x - 7) * .12) * flank
+      const skirt = clamp(-a.n.y * 1.4) * clamp((fur - .29) * 3)
+      const curl = .21 * sin(.52 * a.p.x - .65 * a.p.y + .3 * abs(a.p.z))
+      direction = shift(direction, .35 * ruff, curl * flank - .39 * ruff - .4 * skirt,
+        a.n.z * (.45 * ruff + .22 * flank))
+      fur *= 1 + .19 * ruff + .35 * skirt
+    }
     this.passes.push(() => this.fibres(a, b, c, d, direction, fur, area, seed))
   }
   private fibres(a: SkinPoint, b: SkinPoint, c: SkinPoint, d: SkinPoint, groom: Point, size: number, area: number, seed: number) {
@@ -121,35 +130,56 @@ export class Skin {
     }
     const light = guide(time, a.p.x, a.p.z, size * length, wet, wind)
     const heavy = guide(time, a.p.x, a.p.z, size * length * 2.3, wet, wind)
+    // Three nearby follicles share a lean and a shade. Mirror offsets at the
+    // patch boundary so the roots remain evenly distributed right to the edge.
+    const spread = min(.55, .21 * size / max(.01, Math.sqrt(area)))
+    const gather = (.29 + .59 * wet) * min(1, length)
+    const fall = length * .17 + .3 * wet
+    let centerU = 0, centerV = 0, lean = 0, tone = 0
     for (let i = 0; i < count; ++i) {
-      const u = rand(), v = rand(), kind = rand(), guard = kind > .93
+      if (i % 3 === 0) {
+        centerU = rand()
+        centerV = rand()
+        lean = (rand() - .5) * .34
+        tone = (rand() - .5) * .27
+      }
+      const u = 1 - abs(1 - abs(centerU + spread * (2 * rand() - 1)))
+      const v = 1 - abs(1 - abs(centerV + spread * (2 * rand() - 1)))
+      const kind = rand(), guard = kind > .93
       const gust = guard ? heavy : light
       const len = (guard ? 2.6 : kind > .81 ? 1.78 : 1.23) * size * length * (.65 + .47 * rand())
       const near = u + v <= 1
       const l = near ? a : c, wb = near ? u : 1 - v, wd = near ? v : 1 - u, wl = 1 - wb - wd
       const root = point(l.p.x * wl + b.p.x * wb + d.p.x * wd, l.p.y * wl + b.p.y * wb + d.p.y * wd,
         l.p.z * wl + b.p.z * wb + d.p.z * wd)
+      const r = plate.project(root)
+      r.z += .32
+      const scatter = lean + (rand() - .5) * (.29 - .24 * wet)
+      const gloss = rand()
+      const lift = (.19 + .17 * rand() + .26 * lean) * (1 - .7 * wet)
+      // Draw all random values before clipping. Panning past a follicle
+      // must not change the positions or brightness of its neighbours.
+      const margin = len * plate.scale * 1.67
+      if (root.y < .56 || r.x < -margin || r.y < -margin ||
+          r.x > plate.width + margin || r.y > plate.height + margin) continue
       const n = unit(l.n.x * wl + b.n.x * wb + d.n.x * wd, l.n.y * wl + b.n.y * wb + d.n.y * wd,
         l.n.z * wl + b.n.z * wb + d.n.z * wd)
       const dot = groom.x * n.x + groom.y * n.y + groom.z * n.z
       const t = unit(groom.x - dot * n.x, groom.y - dot * n.y, groom.z - dot * n.z)
-      const r = plate.project(root)
-      r.z += .32
-      const scatter = (rand() - .5) * (.42 - .31 * wet)
-      const gloss = rand()
-      const margin = len * plate.scale * 1.67
-      if (r.x < -margin || r.y < -margin || r.x > plate.width + margin || r.y > plate.height + margin) continue
-      const lift = (.18 + .18 * rand()) * (1 - .7 * wet)
-      const fall = length * .17 + .3 * wet
-      const end = shift(root, len * (.91 * t.x + lift * n.x - .42 * gust),
-        len * (.91 * t.y + lift * n.y + scatter - fall + .18 * gust),
-        len * (.91 * t.z + lift * n.z + scatter + .3 * gust))
+      // The normal and tangent are orthonormal, so their cross is already unit length.
+      const side = point(n.y * t.z - n.z * t.y, n.z * t.x - n.x * t.z, n.x * t.y - n.y * t.x)
+      const du = (centerU - u) * gather, dv = (centerV - v) * gather
+      const end = shift(root,
+        len * (.91 * t.x + lift * n.x + scatter * side.x - .42 * gust) + du * (b.p.x - a.p.x) + dv * (d.p.x - a.p.x),
+        len * (.91 * t.y + lift * n.y + scatter * side.y - fall + .18 * gust) + du * (b.p.y - a.p.y) + dv * (d.p.y - a.p.y),
+        len * (.91 * t.z + lift * n.z + scatter * side.z + .3 * gust) + du * (b.p.z - a.p.z) + dv * (d.p.z - a.p.z))
+      if (end.y < .07) continue
       const base = tint(tint(a.color, b.color, u), tint(d.color, c.color, u), v)
-      const color = shade(base, (.66 + .63 * gloss) * (1 - wet * .22))
-      if (root.y < .56 || end.y < .07) continue
+      const color = shade(base, (.75 + .48 * gloss + tone) * (1 - wet * .22))
       const tip = plate.project(end)
-      const bend = plate.project(shift(root, len * (.47 * t.x + lift * n.x), len * (.47 * t.y + lift * n.y),
-        len * (.47 * t.z + lift * n.z)))
+      const bow = .42 * lean
+      const bend = plate.project(shift(root, len * (.47 * t.x + lift * n.x + bow * side.x),
+        len * (.47 * t.y + lift * n.y + bow * side.y), len * (.47 * t.z + lift * n.z + bow * side.z)))
       const steps = plate.scale * len > 21 && plate.width >= 540 ? 4 : 2
       let last = r
       for (let k = 1; k <= steps; ++k) {
@@ -157,7 +187,9 @@ export class Skin {
         const next = { x: g * g * r.x + 2 * f * g * bend.x + f * f * tip.x,
           y: g * g * r.y + 2 * f * g * bend.y + f * f * tip.y,
           z: g * g * r.z + 2 * f * g * bend.z + f * f * tip.z, c: color }
-        plate.line(last, next, shade(color, 1 + (guard ? .2 : .06) * f), (guard ? .76 : .55) * (1 - .55 * f))
+        // A paler band below the dark tip of the longer guard hairs.
+        const band = guard ? .83 + 1.23 * g * f : .91 + .21 * f
+        plate.line(last, next, shade(color, band), (guard ? .69 : .56) * (1 - .59 * f))
         last = next
       }
     }

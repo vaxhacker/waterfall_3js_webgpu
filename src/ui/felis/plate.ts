@@ -1,5 +1,5 @@
 import { clamp, shade, tint } from '../../sim/felis/coat'
-import { headPoint, point, type Cat, type Point } from '../../sim/felis/pose'
+import { headDirection, headPoint, point, type Cat, type Point } from '../../sim/felis/pose'
 
 export type Vertex = Point & { c: number }
 const { min, max, ceil, floor, abs, sin, cos, round } = Math
@@ -51,10 +51,7 @@ export class Plate {
       z: this.scale * (d * this.cp + y * this.sp), c }
   }
   facing(p: Point) {
-    if (this.headFrame) {
-      const { turnCos: c, turnSin: s } = this.headFrame
-      p = point(p.x * c - p.z * s, p.y, p.x * s + p.z * c)
-    }
+    if (this.headFrame) p = headDirection(this.headFrame, p.x, p.y, p.z)
     return (p.x * this.sy + p.z * this.cy) * this.cp + p.y * this.sp
   }
   dot(x: number, y: number, z: number, c: number, coverage = 1) {
@@ -144,6 +141,12 @@ export class Plate {
         pixels[o + 1] = pixels[o + 1]! * a
         pixels[o + 2] = pixels[o + 2]! * a
       }
+    }
+  }
+  // Separate the subject from the matte and ground shadows for registration.
+  isolate() {
+    for (let i = 0; i < this.depth.length; i++) {
+      if (this.depth[i]! < -90000) this.pixels[4 * i + 3] = 0
     }
   }
   finish(pixel: boolean) {

@@ -21,12 +21,13 @@ function camera(plate: Plate, cat: Cat, { target, yaw, pitch, zoom }: Camera) {
   // Keep a stable framing through a complete stride. A standing animal
   // carries its tail upright, and at high pitch length can span the short axis.
   const standing = cat.action === 'Stand'
-  const rise = standing ? 24.9 : 18.25
+  const raised = Math.max(0, cat.carry)
+  const rise = standing ? 24.9 : 18.25 + 5.9 * raised
   const high = Math.abs(sin(yaw * PI / 180) * sin(pitch * PI / 180))
   const depth = Math.abs(cos(yaw * PI / 180) * sin(pitch * PI / 180))
   const height = Math.abs(cos(pitch * PI / 180))
-  const vertical = (standing ? 52 : 37) * height + (standing ? 58 : 76) * high + 18 * depth + 6
-  const bodySize = Math.max(standing ? 74 : 82, vertical * Math.min(1.78, plate.width / plate.height))
+  const vertical = (standing ? 52 : 37 + 13 * raised) * height + (standing ? 58 : 76) * high + 18 * depth + 6
+  const bodySize = Math.max(standing ? 74 + Math.max(0, -cat.carry) * 26 : 82, vertical * Math.min(1.78, plate.width / plate.height))
   const [center, size] = ({
     Body: [point(standing ? -1.4 : -6.75, rise), bodySize],
     Portrait: [headPoint(cat, shift(head, 1, 1.45)), 21.5],
@@ -44,9 +45,11 @@ function camera(plate: Plate, cat: Cat, { target, yaw, pitch, zoom }: Camera) {
 
 type Leg = Cat['legs'][number]
 const down = point(.1, -1)
-function toeAt(leg: Leg, i: number) {
+export function toeAt(leg: Leg, i: number) {
   const u = (i - 1.5) / 1.5
-  return shift(leg.foot, 1.67 - .44 * u * u, -.272 - .49 * leg.lift, (leg.front ? 1.15 : 1.04) * u * (1 + .08 * leg.load))
+  const x = 1.67 - .44 * u * u
+  return shift(leg.foot, x * cos(leg.roll), -.272 - x * sin(leg.roll),
+    (leg.front ? 1.15 : 1.04) * u * (1 + .08 * leg.load - .09 * leg.lift))
 }
 
 function paw(s: Skin, leg: Leg) {

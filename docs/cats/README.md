@@ -41,6 +41,8 @@ Give each note a checklist ID, revision, reference ID, preset and seed, scene, c
 
 Use Apps → Scene → FELIS. The local viewer starts on a paused walking tabby. Choose Portrait, Right eye or Forepaw from Focus, then drag across the specimen or adjust Orbit and Tilt. Lower Light to widen the pupils. Select an underside view for pads and claws. Choose Rig for the illustrative skeleton and amber support marks. Inspect the skull in Portrait, then switch to Chest or Pelvis. Head turn moves the face and skull about the same pivot. Dragging Lid closure switches off Natural blink for manual inspection. Portrait and Right eye exclude the tail from the coated view so it cannot cross the face. Pausing restores a 960 × 600 study after reduced-resolution playback. Stepping advances or rewinds 1/60 second. The 8-bit control selects a 320 × 200 image with a 3:3:2 indexed palette.
 
+Follow scent lets the head descend and recover across four strides. Move Neck drop to take manual control. Negative values lift the neck. Pitch trim rotates the skull around the neck joint and Head turn controls its lateral direction. Tail carriage changes the resting arc. The independent motion study links a fitted photograph to this same set of controls.
+
 The study clock and controls belong to the viewer. They reset when the element is destroyed. A new gait starts a separate paused study. The diagnostic views show a level moving ruler. It cannot yet visit the simulated river. The six display modes include an illustrative skeleton, a wire cage and an RGB brightness map. True spectral measurements, a complete anatomical skeleton, physical contact with water and free-moving cats in the waterfall scene remain open.
 
 The 288 procedural recipes combine 12 palettes, six pattern families and four white layouts. They are artistic variations. The pigment tests distinguish their sampled fields. Visual uniqueness and breed fidelity remain open. Wind uses damped guide responses at two frequencies. The wetness control changes shape, drag and value. It approximates a wet appearance without simulating water transport or individual hair collisions.
@@ -49,6 +51,7 @@ The 288 procedural recipes combine 12 palettes, six pattern families and four wh
 
 - [Production checks](CHECKLIST.md) contains 280 tests of references, body form, movement, eyes, behavior, the scene, product quality and the final shot.
 - [Hair checks](HAIR.md) contains 120 tests across twelve specializations.
+- [Measurement room](MEASUREMENTS.md) describes the 365 labeled subjects and frames, profile fits, contact judgments and sequence errors.
 - [Reference review](REFERENCE-REVIEW.md) records the later visual comparison and the measured gap under the belly.
 - [Photo study](PHOTO-STUDY.md) records the foreground analysis and its limitations.
 - [Model and motion evidence](MODELS.md) compares five approaches and records the rig and optical references.
@@ -62,7 +65,7 @@ The open boxes represent production acceptance. Numeric tests and the two still 
 Use Node and the checkout's installed dependencies. Run the focused tests first. Use separate directories when comparing revisions. Generate the earlier set on its own revision and retain the same camera fixtures. Replace the example revision name with the identity of the build actually reviewed.
 
 ```sh
-node --test --test-concurrency=1 tests/felis.test.mjs tests/felis-panel.test.mjs
+node --test --test-concurrency=1 tests/felis.test.mjs tests/felis-study.test.mjs tests/felis-panel.test.mjs
 node tests/felis-plates.mjs .cache/after
 node tests/felis-panel.mjs prepare .cache/before .cache/after .cache/round maker candidate-revision
 node tests/felis-panel.mjs tally .cache/round > .cache/verdict.json

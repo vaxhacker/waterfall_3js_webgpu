@@ -22,7 +22,8 @@ footer{padding:12px;text-align:center;color:#b3c5c4}
 </style>
 <main><felis-studio></felis-studio></main>
 <footer>WaterfallSim · Local study · Drag to orbit. Pause to inspect the full-resolution frame.</footer>
-<script>${viewer.outputFiles[0].text}</script></html>`
+<script>${viewer.outputFiles[0].text}</script>
+<script>if(location.hash.startsWith('#action='))document.querySelector('felis-studio').loadPose(new URLSearchParams(location.hash.slice(1)))</script></html>`
 await writeFile(join(output, 'FELIS.html'), page)
 
 const paths = ['ui/felis/plate', 'ui/felis/specimen', 'sim/felis/pose', 'sim/felis/coat', 'sim/png']
@@ -30,7 +31,7 @@ const { outputFiles: [module] } = await build({
   stdin: { contents: paths.map(p => `export * from './src/${p}'`).join('\n'), resolveDir: process.cwd() },
   write: false, bundle: true, platform: 'node', format: 'esm',
 })
-const { Plate, catPose, coats, home, drawCat, pngChunk, pngSignature } =
+const { Plate, catPose, coats, home, drawCat, scentAt, cycle, pngChunk, pngSignature } =
   await import('data:text/javascript;base64,' + Buffer.from(module.contents).toString('base64'))
 
 function image({ width, height, pixels }) {
@@ -62,7 +63,7 @@ const cases = [
 for (const [name, target, yaw, pitch, view = 'Coat', time = .2, coat = 4] of cases) {
   const pixel = name === 'pixel', welcome = name === 'welcome'
   const plate = new Plate(pixel ? 320 : welcome ? 960 : 720, pixel ? 192 : welcome ? 600 : 460)
-  drawCat(plate, catPose(time, 'Walk', welcome ? 32 : name === 'turned' ? 23 : 0), {
+  drawCat(plate, catPose(time, 'Walk', welcome ? 14 : name === 'turned' ? 23 : 0, welcome ? .16 + .76 * scentAt(time, cycle) : 0), {
     view, coat: coats[coat], time, wind: welcome ? .12 : .15, length: welcome ? .88 : 1, wet: 0,
     light: welcome ? .57 : name === 'shadow' ? .07 : .78,
     claws: welcome ? 0 : 1, close: name === 'shut' ? 1 : 0, gaze: 0, eyes: welcome ? 0xc2ae52 : 0x99b861,

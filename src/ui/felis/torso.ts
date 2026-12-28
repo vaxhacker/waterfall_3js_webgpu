@@ -1,5 +1,5 @@
 import { clamp, shade, tint } from '../../sim/felis/coat'
-import { between, point, shift, type Cat, type Point } from '../../sim/felis/pose'
+import { between, headPoint, point, shift, type Cat, type Point } from '../../sim/felis/pose'
 import { unit, type Skin, type SkinPoint } from './skin'
 
 const { min, max, floor, ceil, sqrt, abs } = Math
@@ -119,11 +119,11 @@ class Volume {
 export function torso(s: Skin, cat: Cat) {
   const { hip, rib, breath, head, legs } = cat
   const field = new Volume(s.plate.width < 540 ? .82 : .5)
-  const loin = shift(hip, -.28, -2.3), chest = shift(rib, .86, -1.88)
-  field.sweep(loin, chest, 6.23, 6.63 + breath, 1, 1.17, .857)
+  const loin = shift(hip, -.28, -2.3), chest = shift(rib, .86, -1.57)
+  field.sweep(loin, chest, 6.18, 6.46 + breath, 1, 1.17, .857)
   field.sweep(shift(hip, -.53, -.76), shift(hip, 3.15, -1.12), 5.78, 5.18, 2.57, 1.04, .9)
-  field.sweep(shift(rib, 1.67, -.63), shift(rib, 4.12, -.39), 5.79, 5.11, 2.26, 1.16, .82)
-  field.sweep(shift(rib, 4, -.48), shift(head, -.81, -.32), 5.19, 3.82, 2.3, 1.14, 1)
+  field.sweep(shift(rib, 1.67, -.14), shift(rib, 4.12, -.21), 5.82, 5.11, 2.26, 1.16, .82)
+  field.sweep(shift(rib, 4, -.48), headPoint(cat, shift(head, -1.54, -.38)), 5.19, 3.82, 2.3, 1.14, 1)
   for (const { socket, ankle, foot, joint, front, side, blade } of legs) {
     const high = shift(between(socket, joint, .21), front ? -.68 : -.93, .53, side * .26)
     const low = shift(joint, front ? .84 : -.99, .82, side * .13)

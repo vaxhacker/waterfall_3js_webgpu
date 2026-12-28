@@ -40,13 +40,18 @@ test('blade and limb lengths stay fixed and the hock does not invert', () => {
     const { legs, head, tail } = m.catPose(i * .0013, action)
     close(distance(m.eyeCenter(head, 1), m.eyeCenter(head, -1)), 3.4)
     for (let j = 1; j < tail.length; ++j) close(distance(tail[j], tail[j - 1]), 1.34)
-    for (const { socket, joint, ankle, foot, blade, front } of legs) {
+    for (const { socket, joint, ankle, foot, blade, front, phase } of legs) {
       close(distance(socket, joint), front ? 9.28 : 9.8)
       close(distance(joint, ankle), front ? 9.47 : 11.1)
       close(distance(ankle, foot), front ? 2.61 : 6)
       if (front) close(distance(socket, blade), 5.77)
       else {
-        assert.ok(ankle.x < foot.x && ankle.y > foot.y)
+        assert.ok(ankle.y > foot.y)
+        if (ankle.x >= foot.x) {
+          const end = action === 'Stalk' ? .69 : .60
+          assert.ok(phase > end - .20 && phase < end + .14)
+          assert.ok(ankle.x - foot.x < 1.8)
+        }
         assert.ok((joint.x - ankle.x) * (foot.y - ankle.y) < (joint.y - ankle.y) * (foot.x - ankle.x))
       }
     }
@@ -155,4 +160,49 @@ test('pose changes do not contaminate a later render of the same specimen', () =
   const first = render('Coat', 'Body')
   render('Rig', 'Portrait')
   assert.deepEqual(render('Coat', 'Body'), first)
+})
+
+test('the poll descends independently and the mandible turns with the skull', () => {
+  const time = .22
+  const high = m.catPose(time, 'Walk', 24, -.35)
+  const low = m.catPose(time, 'Walk', 24, .77)
+  const pitched = m.catPose(time, 'Walk', 24, .77, 0, 18)
+  const jaw = cat => m.headPoint(cat, m.shift(cat.head, 3, -3))
+  const bridge = cat => m.headPoint(cat, m.shift(cat.head, 5, -1))
+  assert.ok(high.head.y - low.head.y > 8)
+  assert.ok(jaw(high).y - jaw(low).y > 9)
+  assert.ok(bridge(pitched).y < bridge(low).y)
+  close(distance(jaw(low), bridge(low)), distance(jaw(pitched), bridge(pitched)))
+  close(distance(low.head, pitched.head), 0)
+  assert.deepEqual(high.legs, low.legs)
+  for (let i = 0; i < 240; i++) {
+    const t = i * .021
+    close(m.scentAt(t, m.cycle), m.scentAt(t + 4 * m.cycle, m.cycle))
+    const cat = m.catPose(t, 'Stalk', 0, 1, -1, 45)
+    assert.ok(jaw(cat).y > 0 && bridge(cat).y > 0)
+  }
+})
+
+test('stance stays flat while the wrist flexes and the trailing heel passes over the toes', () => {
+  const right = (phase, leg) => m.catPose(phase * m.cycle, 'Walk').legs[leg]
+  const push = right(.574, 0)
+  assert.ok(push.planted && push.ankle.x > push.foot.x)
+  assert.ok(right(.932, 1).roll > right(.18, 1).roll)
+  for (const action of m.actions) for (let i = 0; i < 500; ++i) {
+    for (const leg of m.catPose(.003 * i, action).legs) {
+      if (leg.planted) close(leg.roll, 0)
+      for (let toe = 0; toe < 4; ++toe) assert.ok(m.toeAt(leg, toe).y >= .77)
+    }
+  }
+})
+
+test('isolating the projected body removes the matte and leaves the subject', () => {
+  const plate = new m.Plate(10, 10)
+  plate.begin(m.point(0, 0), 0, 0, 1)
+  plate.dot(4, 5, 123, 0x123456)
+  plate.dot(1, 2, -1e5, 0x0f0f0f)
+  plate.isolate()
+  assert.equal(plate.pixels[4 * 54 + 3], 255)
+  assert.equal(plate.pixels[4 * 21 + 3], 0)
+  assert.equal(plate.pixels[3], 0)
 })

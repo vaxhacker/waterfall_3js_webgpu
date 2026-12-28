@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
 import { coats, markings, palettes, patterns, type Coat } from '../../sim/felis/coat'
-import { actions, blinkAt, catPose, cycle, type Action } from '../../sim/felis/pose'
+import { actions, blinkAt, catPose, cycle, scentAt, type Action } from '../../sim/felis/pose'
 import { VisibleMeter } from '../visible-meter'
 import { Plate } from './plate'
 import { eyeColors } from './portrait'
@@ -29,7 +29,11 @@ export class FelisStudio extends LitElement {
   private camera = pose('Body')
   private action: Action = 'Walk'
   private playing = false
-  private look = 32
+  private look = 14
+  private lower = .16
+  private sniff = true
+  private nod = 0
+  private carry = 0
   private blink = true
   private speed = 1
   private previous = 0
@@ -63,10 +67,29 @@ export class FelisStudio extends LitElement {
       canvas.width = width
       canvas.height = height
     }
-    const cat = catPose(this.study.time, this.action, this.look)
+    const dip = this.sniff ? this.lower + (.92 - this.lower) * scentAt(this.study.time, this.period) : this.lower
+    const cat = catPose(this.study.time, this.action, this.look, dip, this.carry, this.nod)
     const close = this.blink ? Math.max(this.study.close, blinkAt(this.study.time)) : this.study.close
     drawCat(this.plate, cat, { ...this.study, close }, this.camera)
     canvas.getContext('2d')?.putImageData(new ImageData(this.plate.pixels, width, height), 0, 0)
+  }
+  // Read only the numeric camera and posture controls supplied by a local
+  // plate. The simulator never reads the page location or the photo library.
+  loadPose(params: URLSearchParams) {
+    const read = (key: string, min: number, max: number) => {
+      const n = Number(params.get(key))
+      return Number.isFinite(n) ? range(n, min, max) : 0
+    }
+    this.playing = this.sniff = false
+    this.action = actions.find(a => a === params.get('action')) ?? 'Walk'
+    this.look = read('turn', -45, 45)
+    this.nod = read('nod', -20, 45)
+    this.lower = read('lower', -.75, 1)
+    this.carry = read('carry', -1, 1)
+    this.camera = { ...pose('Body'), yaw: read('yaw', -180, 180), pitch: read('tilt', -89, 89) }
+    this.study.view = views.find(v => v === params.get('view')) ?? 'Coat'
+    this.study.coat = coats[Math.floor(read('coat', 0, coats.length - 1))]!
+    this.seek(read('phase', 0, 1) * this.period)
   }
   private redraw() { this.requestUpdate() }
   private framePart(target: Target) {
@@ -120,7 +143,7 @@ export class FelisStudio extends LitElement {
     const phase = s.time / this.period % 1
     return html`
     <header><b>FELIS</b><span>Felis catus</span>
-      <button @click=${() => { this.playing = false; this.action = 'Walk'; this.study = initial(); this.look = 32; this.blink = true; this.speed = 1; this.camera = pose('Body'); this.redraw() }}>Reset</button>
+      <button @click=${() => { this.playing = false; this.action = 'Walk'; this.study = initial(); this.look = 14; this.lower = .16; this.sniff = true; this.nod = 0; this.carry = 0; this.blink = true; this.speed = 1; this.camera = pose('Body'); this.redraw() }}>Reset</button>
     </header>
     <main>
       <section>
@@ -147,8 +170,8 @@ export class FelisStudio extends LitElement {
           ${this.select('Speed', speeds, speeds.find(v => parseFloat(v) === this.speed) ?? '1×', v => { this.speed = parseFloat(v) })}
         </div>
         <div class="scrub">
-          <button aria-label="Previous frame" @click=${() => this.seek(s.time < 1 / 60 ? this.period - 1 / 60 : s.time - 1 / 60)}>−</button>
-          ${this.slider('Cycle', phase, v => this.seek((Math.floor(s.time / this.period) + Math.min(.99999, v)) * this.period), 0, 1, .001)}
+          <button aria-label="Previous frame" @click=${() => this.seek(s.time < 1 / 60 ? this.period * (this.sniff ? 4 : 1) - 1 / 60 : s.time - 1 / 60)}>−</button>
+          ${this.slider(this.sniff ? 'Search' : 'Cycle', this.sniff ? s.time / (this.period * 4) % 1 : phase, v => this.seek(this.sniff ? v * this.period * 4 : (Math.floor(s.time / this.period) + Math.min(.99999, v)) * this.period), 0, 1, .001)}
           <button aria-label="Next frame" @click=${() => this.seek(s.time + 1 / 60)}>+</button>
         </div>
       </section>
@@ -165,6 +188,12 @@ export class FelisStudio extends LitElement {
           ${this.select('White', markings, c.marking, v => this.coat('marking', v))}
           ${this.select('Iris', Object.keys(eyeColors) as (keyof typeof eyeColors)[], eye, v => { s.eyes = eyeColors[v] })}
         </div>
+        <h3>Posture</h3>
+        ${this.slider('Neck drop', this.lower, v => { this.lower = v; this.sniff = false }, -.75)}
+        ${this.slider('Pitch trim', this.nod, v => { this.nod = v }, -20, 45, 1, '°')}
+        ${this.slider('Tail carriage', this.carry, v => { this.carry = v }, -1)}
+        <label class="auto"><input type="checkbox" .checked=${this.sniff}
+          @change=${(e: Event) => { this.sniff = (e.target as HTMLInputElement).checked; this.redraw() }}>Follow scent · 4 cycles</label>
         <h3>Groom</h3>
         ${this.slider('Hair length', s.length, v => { s.length = v }, 0, 1.8)}
         ${this.slider('Wind', s.wind, v => { s.wind = v })}
