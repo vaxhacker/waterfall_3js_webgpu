@@ -12,6 +12,7 @@ import type { AppPreset, MenuPresets } from './app-presets'
 import './app-folders'
 import './app-preview'
 import { warmPreview } from './preview-picture'
+import { inSpareMoments } from './spare-moments'
 import { launcherFinish } from './waterfall-orb'
 import { appDirectory, appOrders, families, familyOf, findApps, rankApps, savedApps, type AppId, type AppOrder, type Family } from './app-directory'
 import { toggleTag } from '../sim/library-search'
@@ -337,6 +338,7 @@ export class InstrumentMenu extends LitElement {
     window.visualViewport?.[method]('scroll', this.place)
   }
   override disconnectedCallback() {
+    this.warming = undefined
     this.releaseRatings?.()
     this.listen(false)
     this.peek()
@@ -373,11 +375,34 @@ export class InstrumentMenu extends LitElement {
     style.top = `${y}px`
     style.setProperty('--room', `${Math.max(95, top + height - y - 9)}px`)
   }
+  private prepared = false
+  private warming: number | undefined
+
+  /** On the first approach to Apps, build one column at a time in the hidden
+   * popover. A click takes over immediately, even between columns. */
+  private prepare() {
+    if (this.prepared) return
+    this.prepared = true
+    this.warming = 0
+    inSpareMoments(() => {
+      if (this.warming === undefined || !this.isConnected) return false
+      if (!this.warming) this.results = this.find()
+      this.warming++
+      this.requestUpdate()
+      this.performUpdate()
+      if (this.warming < unfiltered.groups.length) return true
+      this.warming = undefined
+      this.requestUpdate()
+      return false
+    })
+  }
   private async show(event?: MouseEvent) {
     if (this.drawer.matches(':popover-open')) {
       this.dismiss()
       return
     }
+    this.prepared = true
+    this.warming = undefined
     this.starred = this.rated = false
     this.folder = undefined
     this.folders = this.showTree && this.wide.matches && !!this.preview
@@ -713,7 +738,7 @@ export class InstrumentMenu extends LitElement {
         ${ids.map(id => row(visible.has(id) ? id : undefined))}
       </div>`)
     }
-    const columns = this.rated ? groups : unfiltered.groups
+    const columns = this.warming ? unfiltered.groups.slice(0, this.warming) : this.rated ? groups : unfiltered.groups
     const column = (items: typeof columns[number], index: number) => {
       // A–Z and Recent redistribute results evenly across the columns.
       const list = flat ? groups[index]?.[0]?.ids : undefined
@@ -752,7 +777,7 @@ export class InstrumentMenu extends LitElement {
         @manage-presets=${this.dismiss} @peek-app=${this.peekApp} @all-apps=${this.allApps}
         @pick-folder=${(event: CustomEvent<Folder | undefined>) => this.pickFolder(event.detail)}
         @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail, true)} @apply-preset=${(event: CustomEvent<AppPreset>) => this.applyPreset(event.detail)}></app-folders>` : nothing}
-      ${cache(this.expanded && main ? this.choices(rated) : nothing)}
+      ${cache((this.expanded || this.warming) && main ? this.choices(rated) : nothing)}
       ${this.expanded && !main ? this.choices(rated) : nothing}
       ${
         this.expanded && this.preview
@@ -788,6 +813,7 @@ export class InstrumentMenu extends LitElement {
     const finish = launcherFinish(this.settings?.theme ?? '')
     return html`<button class="trigger" data-finish=${finish} type="button" aria-haspopup="dialog" aria-expanded=${this.expanded}
         aria-controls="launcher" aria-label="Apps" title="Apps · Open an app or bring its window forward" popovertarget="launcher"
+        @pointerenter=${this.prepare} @focus=${this.prepare}
         @click=${(e: MouseEvent) => {
           e.preventDefault()
           void this.show(e)
