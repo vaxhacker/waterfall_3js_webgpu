@@ -33,7 +33,8 @@ export async function checkSteadyBar(page) {
   assert.ok(sameWidth, 'The held bar takes the room the browser gives its own')
   assert.ok(held * 4 < own, `Ten changed numbers take ${held.toFixed(1)} ms with the bar held and ${own.toFixed(1)} ms without`)
 
-  await page.setViewportSize({ width: 1280, height: 1800 })
+  // The two echo strips put the full panel just beyond an 1800px viewport.
+  await page.setViewportSize({ width: 1280, height: 2048 })
   assert.deepEqual(await bar(), { held: false, shows: false, needed: false }, 'No bar once everything fits')
   // An open list hangs out of a panel that fits. Its bar goes when the list does,
   // even if the panel changed size in between.

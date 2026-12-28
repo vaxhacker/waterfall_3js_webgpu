@@ -523,7 +523,6 @@ parameter-routes {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .layouts { grid-column: 1 / -1; }
-  .layouts button { height: 50px; }
 }
 
 /* Keep the entrance beside the preset bank, outside preset recall. */

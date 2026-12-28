@@ -34,10 +34,14 @@ export async function checkPictureDevices(page, capture) {
       if (tag === 'video-router') {
         assert.equal(await el.locator('.strip input[type=range]').count(),5)
         const press = name => el.getByRole('button',{ name:new RegExp('^'+name+'$','i') }).click()
-        const remote = el.locator('.remote flow-slider')
-        assert.deepEqual(await remote.evaluateAll(rows => rows.map(row => row.param)),
+        const remote = el.locator('.remote .level[data-param]')
+        assert.deepEqual(await remote.evaluateAll(rows => rows.map(row => row.dataset.param)),
           ['routerSource','routerBypass','routerMute','routerFxMute','routerProgram','routerPreview',
             'routerLever','routerEffects','routerRecord','routerRecall'])
+        const remoteSwitches = ['routerBypass','routerMute','routerFxMute']
+        assert.deepEqual(await el.locator('.remote button.toggle').evaluateAll(rows => rows.map(row => row.dataset.setting)),remoteSwitches)
+        assert.deepEqual(await el.locator('.remote flow-slider').evaluateAll(rows => rows.map(row => row.param)),
+          ['routerSource','routerProgram','routerPreview','routerLever','routerEffects','routerRecord','routerRecall'])
         await press('Preview Rack')
         assert.equal(await read('routerProgram'),5)
         assert.equal(await read('routerPreview'),2)
@@ -97,7 +101,11 @@ export async function checkPictureDevices(page, capture) {
         await press('3')
         assert.equal(await el.locator('.wordmark').getAttribute('aria-label'),'WATERFALL CO')
       } else {
-        assert.equal(await el.locator('flow-slider').count(),tag==='video-dub' ? 15 : 26)
+        const dub = tag==='video-dub'
+        assert.equal(await el.locator('.level[data-param]').count(),dub ? 15 : 26)
+        assert.equal(await el.locator('flow-slider').count(),dub ? 12 : 26)
+        assert.deepEqual(await el.locator('.level button.toggle').evaluateAll(rows => rows.map(row => row.dataset.setting)),
+          dub ? ['dubSync','dubFreeze','dubReverse'] : [])
         if (tag==='light-writer') {
           const handle = el.locator('.plot circle').first()
           const point = await handle.boundingBox()

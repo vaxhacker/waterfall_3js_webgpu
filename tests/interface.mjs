@@ -737,6 +737,8 @@ const settings = bench(async (page) => {
         eq.settings = {
           ...previous,
           [at('Mode')]: 1,
+          // Oversampling appears only on an audio EQ with a Tideglass engine.
+          ...(eq.bus === 'audio' ? { [at('Engine')]: 1 } : {}),
           [at('AType')]: 0,
           [at('FType')]: 0,
           [at('SideAType')]: 0,
@@ -961,6 +963,22 @@ const settings = bench(async (page) => {
         const row = consoleRoot.querySelector('rack-device[data-device="' + device + '"]')
         if (!row || mixer.track !== track) issues.push('Wrong device ' + track + ' ' + device)
         else await collect(row)
+        // The tape deck mounts one service section at a time. Open every
+        // page on the master, both returns and each channel insert.
+        const deck = row?.querySelector('tape-studio')
+        if (deck) {
+          const toggle = deck.shadowRoot.querySelector('.service-toggle')
+          const closed = toggle.getAttribute('aria-expanded') === 'false'
+          if (closed) toggle.click()
+          await deck.updateComplete
+          for (const section of deck.shadowRoot.querySelectorAll('nav[aria-label="Service section"] button')) {
+            section.click()
+            await deck.updateComplete
+            await collect(deck.shadowRoot.querySelector('.service-grid'))
+          }
+          if (closed) toggle.click()
+          await deck.updateComplete
+        }
         if (device === 'SPACEDUB' && row) {
           const space = row.querySelector('space-device')
           space.openSetting(window.model.deviceKeys(track).audioEchoTime)
