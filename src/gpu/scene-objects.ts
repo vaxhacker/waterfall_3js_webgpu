@@ -9,7 +9,6 @@ import { palmGrove } from '../sim/palms'
 import { redwoodsGrow } from '../sim/redwoods'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { hasTreeRoots } from '../sim/tree-roots'
 import { BranchDraw } from './branch-draw'
 import { ChristmasTrees } from './christmas/trees'
 import { DeerHerd } from './deer-herd'
@@ -26,7 +25,7 @@ import type { RenderAssets } from './render-assets'
 import type { QualityLevel } from './render-quality'
 import { allocateTogether } from './resources'
 import { plantShadowRate } from './shadows'
-import { TreeRootDraw } from './tree-root-draw'
+import { TreeRootDraw, treeRootPasses } from './tree-root-draw'
 
 interface GrowthFrame {
   s: Settings
@@ -123,14 +122,8 @@ export class SceneObjects {
     const palms = 4 * Math.min(16, Math.floor(s.palms))
     if (palms && this.roots === this.rooted)
       this.roots = palmRoots(s, frame.ground.bare ? frame.ground : frame.terrain, this.rooted)
-    if (hasTreeRoots(s))
-      this.treeRoots ??= new TreeRootDraw(data =>
-        this.assets.upload(
-          data,
-          GPUBufferUsage.STORAGE |
-            (data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX),
-        ),
-      )
+    if (treeRootPasses(s))
+      this.treeRoots ??= new TreeRootDraw((data, usage) => this.assets.upload(data, usage))
     // They stay where they grow when someone places rocks, but stand on the rock of a slide.
     this.treeRoots?.update(s, frame.ground, frame.area, this.roots, quality && !this.miniature ? 1 : 0, wait)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined

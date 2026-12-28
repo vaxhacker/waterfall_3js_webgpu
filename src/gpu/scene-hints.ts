@@ -16,7 +16,6 @@ import { redwoodsGrow } from '../sim/redwoods'
 import { slides } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import { boiling } from '../sim/thermal'
-import { hasTreeRoots } from '../sim/tree-roots'
 import { stainActive } from '../sim/water-stain'
 import { localSheet } from '../sim/whitewater'
 import { coverageUniforms } from '../sim/zone-effects'
@@ -35,7 +34,7 @@ import { warmPost } from './post-processing'
 import { birdPlumage, type PropPass, type SceneProp, sceneProps } from './props'
 import { rainOnWater } from './rain-contacts'
 import { Relief } from './relief'
-import { treeRootProp } from './tree-root-draw'
+import { treeRootPasses } from './tree-root-draw'
 import { warmPatterns } from './wet-patterns'
 
 export interface HintOptions {
@@ -60,6 +59,7 @@ interface SceneView {
 
 interface HintPlan extends HintOptions {
   shaped: boolean | undefined
+  roots: ReturnType<typeof treeRootPasses>
   plain: boolean
   lake: boolean
   flooded: boolean
@@ -95,7 +95,8 @@ export function warmScene(s: Settings, view: SceneView, options: HintOptions) {
   const prepare = (item: SceneProp) => p.warmProp(item, shaped)
   if (target === 'staged') view.props.warm(s, birdPlumage(s, miniature), prepare)
   else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
-  if (hasTreeRoots(s)) prepare(treeRootProp)
+  const roots = treeRootPasses(s)
+  if (roots) prepare(roots.surface)
   const own = landParts(s)
   const lake = own.includes('lake')
   const plain = !own.length
@@ -116,7 +117,7 @@ export function warmScene(s: Settings, view: SceneView, options: HintOptions) {
   if (railVertices(s)) p.warm('bridgeRail', shaped)
   if (s.hardFloor && plain) p.warm('floor', shaped)
 
-  const plan = { ...options, shaped, plain, lake, flooded }
+  const plan = { ...options, shaped, roots, plain, lake, flooded }
   warmPlantsAndAnimals(s, view, plan)
   warmEffects(s, view, plan)
   warmWater(s, view, plan)
@@ -138,14 +139,14 @@ export function warmScene(s: Settings, view: SceneView, options: HintOptions) {
   warmPost(p, s, morph)
 }
 
-function warmPlantsAndAnimals(s: Settings, view: SceneView, { shaped, edit }: HintPlan) {
+function warmPlantsAndAnimals(s: Settings, view: SceneView, { shaped, edit, roots }: HintPlan) {
   const { pipelines: p, looks } = view
   const shadows = !edit && s.shadows
   if (shadows) {
     p.warm('shadow')
     p.warm('scanShadow')
     if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
-    if (hasTreeRoots(s)) p.warm('treeShadow')
+    if (roots) p.warm(roots.shadow)
     if (s.poppies > 0) p.warm('poppyShadow')
     if (palmGrove(s)) p.warm('groveShadow')
     if (s.foliage && (hasBranches(s) || hasVines(s))) p.warm('vineShadow')
