@@ -71,11 +71,11 @@ import { Looks, type ShowLook } from './looks'
 import { MistVolume, mistActive } from './mist'
 import { coatPlants } from './moss-coat'
 import type { MossMonitor } from './moss-monitor'
-import { openingDetails, openingSheet, photographic, plainOpening } from './opening'
+import { openingDetails, openingSheet, photographic, plainOpening, sheetLook } from './opening'
 import { encodeOverlays } from './overlay-draw'
 import type { PalmMonitor } from './palm-monitor'
 import { prepareParticles } from './particle-draw'
-import { pipelinePlan, type Rock, type ScenePipelines, startPlan } from './pipelines'
+import { fallsPass, pipelinePlan, type Rock, type ScenePipelines, startPlan } from './pipelines'
 import { PixelProbe } from './pixel-probe'
 import { PlacedStones, placeRocks } from './placed-rocks'
 import { emptyPond, PondLayout } from './pond'
@@ -485,7 +485,7 @@ export class Renderer {
   prefetch(s: Settings, compile: boolean | 'cut' = true, blends?: readonly Settings[]) {
     this.materials.prefetch(s)
     if (!compile) return
-    return this.p.gather(() => {
+    const required = this.p.gather(() => {
       if (compile === 'cut') {
         // A cut only needs the incoming sheet, even if the outgoing water was stained.
         this.hint(s, { target: 'cut' })
@@ -502,6 +502,21 @@ export class Renderer {
         if (s.checkerBall) this.warmSplash(s, ['bodies'])
       }
     }, !!blends)
+    // The worker may find a ledge only after the other shaders have finished.
+    // Start those alternatives now, outside the wait for a clear waterfall.
+    if (compile === 'cut' && !this.miniature && !this.p.oneByOne) this.anticipateContact(s)
+    return required
+  }
+  private anticipateContact(s: Settings) {
+    s = sceneFrame(s)
+    if (hasGorge(s) || !canStrikeRock(s) || s.rockSpray || stainActive(s) || boils(s) ||
+        !(s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled) ||
+        this.matches(s) || landscapes.terrain(s)) return
+    const [zones, masked] = coverageUniforms(s), shaped = zones ? !!masked : undefined
+    const sheet = sheetLook(s)
+    this.p.warm(fallsPass('Curtain', 'struck', sheet), shaped)
+    if (photographic(s) && shareOf(s, 'Water') > 0) this.p.warm(fallsPass('Glisten', 'struck', sheet), shaped)
+    this.p.warm('struckSpray', shaped)
   }
 
   /** What a splash is drawn with. It can come in any scene, whenever someone touches the pool. */
@@ -526,9 +541,10 @@ export class Renderer {
 
   /** Compile one effect that a scene lacks, while another plays. Gives nothing
    * once the scene has them all. */
-  compileAhead(s: Settings) {
+  compileAhead(s: Settings, includeContact = false) {
     return this.p.lookAhead(() => {
       this.hint(s)
+      if (includeContact) this.anticipateContact(s)
       this.warmSplash(s)
     })
   }

@@ -115,6 +115,48 @@ async function started(from = plain) {
   return app
 }
 const soft = { mode: 'Soft morph', hold: 0, out: 0.3, in: 0.3 }
+test('a single picker result prepares the full cut before selection and logs a slow frame once', async t => {
+  const app = await started(), { lab, shell, jobs, ahead, late } = app
+  t.after(app.end)
+  const name = 'Through the Spokes', to = scene(name)
+  lab.obscured = () => false
+  assert.equal(lab.preparePick(to), undefined)
+  lab.obscured = () => true
+  const destination = lab.preparePick(to)
+  assert.ok(destination)
+  assert.ok(jobs.length > 0)
+  await beat()
+  assert.ok(landscapes.terrain(destination))
+  await app.frame()
+  const timings = []
+  const pending = []
+  t.mock.method(console, 'info', (label, report) => {
+    if (label === 'Scene load') timings.push(report)
+    if (label === 'Scene load pending') pending.push(report)
+  })
+  lab.obscured = () => false
+  ahead.length = 0
+  shell.popup = 'presets'
+  shell.choosePreset(to)
+  lab.sceneLoad.start -= 1100
+  lab.awaitingCamera = () => true
+  await app.frame()
+  await app.frame()
+  assert.deepEqual(pending, [{ scene:name, source:'picker', terrain:'cached', pending:['camera path'] }])
+  lab.awaitingCamera = () => false
+  await app.until(() => !lab.switching, name)
+  await app.frame()
+  await app.frame()
+  assert.deepEqual(late, [])
+  assert.deepEqual(ahead, [])
+  assert.equal(timings.length, 1)
+  const [entry] = timings
+  assert.equal(entry.scene, name)
+  assert.equal(entry.source, 'picker')
+  assert.equal(entry.terrain, 'cached')
+  assert.equal(entry.terrainReadyMs, 0)
+  assert.ok(entry.firstFrameMs >= entry.submittedMs && entry.submittedMs >= entry.preparedMs && entry.preparedMs >= 500)
+})
 const tour = (mode, ...scenes) => ({ name: 'Trial', loop: false, cues: scenes.map((i) => ({ scene: presets[i].name, mode, hold: 1, out: 0.3, in: 0.3 })) })
 const ways = {
   'a pick': (app, to) => app.shell.load(to),

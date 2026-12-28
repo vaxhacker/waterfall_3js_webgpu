@@ -139,7 +139,7 @@ export class PilotControls {
   read(dt: number, pads: readonly (Gamepad | null)[], deadZone: number, command: (a: PilotAction) => void): PilotInput {
     this.device.deadZone = this.zone ? this.zone / 100 : deadZone
     const connected = this.device.hasPad
-    this.device.poll(pads)
+    this.device.poll(pads, undefined, this.assignments)
     if (connected && !this.device.hasPad) this.velocity = neutral()
     if (this.learning) return neutral()
     for (const a of actions) {
