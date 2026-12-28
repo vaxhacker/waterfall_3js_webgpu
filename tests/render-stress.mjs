@@ -213,7 +213,11 @@ async function visit(index, round, run) {
         stamp = next
       }
       buffers += compareBuffers(snapshots.map(s => s.buffers))
-      readbacks += compareTextures(snapshots.map(s => s.textures), name, frame)
+      readbacks += compareTextures(
+        snapshots.map(s => s.textures),
+        name,
+        frame,
+      )
       await waitForLooks(players)
       editsSent += Object.keys(patch).length
     } catch (error) {
