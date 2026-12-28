@@ -18,6 +18,9 @@ type Descriptor = {
   automationRate: 'k-rate'
 }
 
+// With continuous input, the first live watch after idle reports on the next
+// block. At 48 kHz a single 400 ms watch spans 150 blocks of 128 frames. Blocks 1,
+// 17, …, 145 post readings. The tape keeps moving after those ten reports stop.
 function register(make: typeof tapeKernel, feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
   class Tape extends AudioWorkletProcessor {
     static get parameterDescriptors() {

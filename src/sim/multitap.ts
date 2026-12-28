@@ -53,6 +53,9 @@ export function createMultitap(input: AudioNode, target: AudioNode, frame: TapFr
       })
       node.onprocessorerror = unavailable
       node.port.onmessage = (e: MessageEvent<Float32Array>) => {
+        // Only a reply from this processor frees its pending request. A late reply
+        // from an old port could otherwise overwrite the new peaks and let a
+        // second request through.
         if (e.target !== node?.port) return
         reading.peaks = e.data
         pending = false
@@ -73,6 +76,9 @@ export function createMultitap(input: AudioNode, target: AudioNode, frame: TapFr
         pending = true
         node.port.postMessage('read')
       }
+      // This call returns the last completed snapshot. Even a thousand reads
+      // before the reply share one request for the 16 line peaks and their
+      // pre-limiter sum.
       return reading
     },
     close() {

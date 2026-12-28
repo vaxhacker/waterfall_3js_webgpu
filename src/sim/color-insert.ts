@@ -17,6 +17,9 @@ function make(effect: ColorEffect) {
     // A quick comparison should leave at least one pass through the delay
     // in memory. Bypass still fades to dry immediately.
     bypassHold(s) {
+      // A dotted eighth lasts 3/4 of a quarter note, hence (3/4)(60/BPM) seconds.
+      // Trails uses the later stereo tap, so 400 ms on the dial needs 548 ms of
+      // history. Spectrum can have a different last echo on every band.
       if (effect === 'Dotted') return 45 / Math.max(24, s.audioTempo)
       if (effect === 'Trails') return 1.37 * (s.audioTrailTime ?? 0) / 1000
       if (effect === 'Spectrum') {
@@ -46,6 +49,9 @@ export function colorInsert(effect: ColorEffect, id: TrackId, output: AudioNode)
       const { step, time, seconds } = beatOf(output.context, frame.audioTempo)
       if (seconds > 0) {
         frame.audioTempo = 15 / seconds
+        // The processor counts sixteenths as phase + t / seconds. Solve at the
+        // clock reading to keep the same step when tempo changes. At 120 BPM, step
+        // 9 at 3 s and step 19 at 4.25 s both give phase = −15.
         const phase = step - time / seconds
         if (Math.abs(phase - (frame.phase ?? 0)) > .001) frame.phase = phase
       }

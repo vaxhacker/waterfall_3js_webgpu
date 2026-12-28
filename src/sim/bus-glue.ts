@@ -67,6 +67,9 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
       // Only a scalar crosses contexts. A hidden page or a disconnected
       // source must not pin the gain down indefinitely.
       const param = params.get('detector')!
+      // Zero is a valid silent key. A missing key (−1) passes dry audio. A reading
+      // at 0.4 s must cancel the expiry set at startup, or compression will drop
+      // out at 0.5 s even though the new reading is good until 0.9 s.
       param.cancelScheduledValues(now)
       param.setValueAtTime(level ?? -1, now)
       if (level !== undefined) param.setValueAtTime(-1, now + 0.5)
@@ -156,6 +159,9 @@ export function glueInsert(source: AudioNode, destination: AudioNode, read?: Key
     // the local detector lead without asking that cue to play new notes.
     // Round each dial independently for exact sample counts at 44.1 kHz.
     if (lookahead !== undefined) {
+      // At 22,050 Hz the 10 ms path peaks 221 frames late. To hear the attack 1 ms
+      // (22 frames) early, the key must wait 221 − 22 = 199 frames. Rounding 9 ms
+      // just once gives 198 and buys a spurious frame of lookahead.
       const excess = Math.round(total * ctx.sampleRate) - Math.round(lookahead * ctx.sampleRate)
       key?.move(Math.max(0, excess) / ctx.sampleRate)
     }
