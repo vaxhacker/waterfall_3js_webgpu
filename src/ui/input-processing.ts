@@ -32,10 +32,15 @@ export class InputProcessing extends SettingsPanel {
   private detector() {
     const s = this.settings
     const sustain = 47 - (39 * s.chainSustain) / 100
+    // From x = 8 to 232 there are 224 units. Attack, decay and release get 22
+    // each, sustain gets 55, and the remaining 103 split in proportion to the
+    // three times. Doubling all three leaves the drawing unchanged.
     const scale = 103 / (s.chainAttack + s.chainDecay + s.chainRelease)
     const attack = 30 + s.chainAttack * scale
     const decay = attack + 22 + s.chainDecay * scale
     const release = decay + 55
+    // Order the cutoffs before capping both at half the sample rate. Dialling 18
+    // kHz and 300 Hz at 32 kHz gives a displayed passband of 300 Hz to 16 kHz.
     const nyquist = (this.chain?.sampleRate ?? 48000) / 2
     const low = Math.min(s.chainLow, s.chainHigh, nyquist)
     const high = Math.min(Math.max(s.chainLow, s.chainHigh), nyquist)

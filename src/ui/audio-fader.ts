@@ -11,6 +11,9 @@ import style from './styles/audio-fader.css'
 
 type FaderMode = 'Dry' | 'Pan' | TapeReturn
 
+// Each 12 dB step down multiplies amplitude by 10^(−12/20) ≈ 0.251. The last mark
+// is a hard mute. One tenth up from it, −59.9 dB still passes about 0.1%
+// amplitude.
 const decibelMarks = [0, -12, -24, -36, -48, -60]
 const volumeMarks = [100, 75, 50, 25, 0]
 
@@ -69,6 +72,8 @@ export class AudioFader extends LitElement {
     const [name, min, max, step, unit] = controls[this.key]
     const label = this.destination === 'stream' ? 'Stream volume' : this.destination === 'speakers' ? 'Speaker volume' : name
     const reset = () => this.tune(defaults[this.key])
+    // Between drags the thumb can show the saved setting while automation moves
+    // the signal. A stored mute can therefore read “Off · Live -18.0 dB”.
     const text = this.master ? Math.round(value) + '%' : format(value, mode)
     const decibels = this.master ? text : value <= -60 ? 'Off' : text + ' ' + unit
     const live = !this.master && this.hand.value === undefined && this.value !== value
