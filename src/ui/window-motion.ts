@@ -177,7 +177,7 @@ export class WindowMotion implements ReactiveController {
     this.float(after ? Math.min(other.right + gap, innerWidth - width - gap) : Math.max(gap, other.left - width - gap), top)
   }
   private readonly begin = (event: PointerEvent) => {
-    if (!this.panel || !event.isPrimary || event.button !== 0) return
+    if (this.grab || !this.panel || !event.isPrimary || event.button !== 0) return
     const { left, top } = this.panel.getBoundingClientRect()
     const element = event.currentTarget as HTMLElement
     element.setPointerCapture(event.pointerId)
@@ -186,6 +186,9 @@ export class WindowMotion implements ReactiveController {
       x: event.clientX - left,
       y: event.clientY - top,
     }
+  }
+  private readonly end = (event: PointerEvent) => {
+    if (this.grab?.pointer === event.pointerId) this.grab = undefined
   }
   private readonly move = (event: PointerEvent) => {
     if (this.grab?.pointer !== event.pointerId) return
@@ -232,9 +235,8 @@ export class WindowMotion implements ReactiveController {
       'Drag or use arrow keys to move. Hold Shift for larger steps. Double-click the title to fold or expand. Home docks the window.'
     return html`<span class="handle" ${this.stripes} role="group" aria-label=${'Move ' + label} tabindex="0"
       aria-description=${hint} data-tip=${hint} @pointerdown=${this.begin} @pointermove=${this.move}
-      @lostpointercapture=${() => {
-        this.grab = undefined
-      }} @keydown=${inputDispatcher.focused(this.keys)}>
+      @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}
+      @keydown=${inputDispatcher.focused(this.keys)}>
       <span class="grip" aria-hidden="true"></span>${content}
     </span>`
   }

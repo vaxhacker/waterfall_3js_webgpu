@@ -22,13 +22,15 @@ const hint = 'Drag or use arrow keys to resize. Hold Shift for larger steps. Dou
  */
 export class SizeGrip extends LitElement {
   static override styles = styles
-  /** Where on the grip it is held. */
-  private held: CornerMove | undefined
+  /** Mouse and touch can both be primary. Only the first press owns the grip. */
+  private held: (CornerMove & { pointer: number }) | undefined
 
   constructor() {
     super()
     this.addEventListener('pointerdown', this.grab)
     this.addEventListener('pointermove', this.drag)
+    this.addEventListener('pointerup', this.drop)
+    this.addEventListener('pointercancel', this.drop)
     this.addEventListener('lostpointercapture', this.drop)
     this.addEventListener('dblclick', this.reset)
     this.addEventListener('keydown', inputDispatcher.focused(this.keys))
@@ -41,21 +43,26 @@ export class SizeGrip extends LitElement {
     this.dataset.tip = hint
     this.tabIndex = 0
   }
+  override disconnectedCallback() {
+    // A cached window may detach before capture loss reaches the grip.
+    this.held = undefined
+    super.disconnectedCallback()
+  }
   private readonly grab = (e: PointerEvent) => {
-    if (!e.isPrimary || e.button) return
+    if (this.held || !e.isPrimary || e.button) return
     const { left, top } = this.getBoundingClientRect()
     this.setPointerCapture(e.pointerId)
-    this.held = { x: e.clientX - left, y: e.clientY - top }
+    this.held = { pointer: e.pointerId, x: e.clientX - left, y: e.clientY - top }
   }
   // Measured from where the grip is now. At the smallest or largest size it
   // stays behind, and picks up again where the pointer comes back to it.
   private readonly drag = (e: PointerEvent) => {
-    if (!this.held || !e.isPrimary) return
+    if (this.held?.pointer !== e.pointerId) return
     const { left, top } = this.getBoundingClientRect()
     emit<CornerMove>(this, 'size-window', { x: e.clientX - this.held.x - left, y: e.clientY - this.held.y - top })
   }
-  private readonly drop = () => {
-    if (!this.held) return
+  private readonly drop = (event: PointerEvent) => {
+    if (this.held?.pointer !== event.pointerId) return
     this.held = undefined
     emit(this, 'size-window-end', null)
   }

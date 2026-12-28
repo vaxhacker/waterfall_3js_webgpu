@@ -21,10 +21,17 @@ export async function checkWindowSize(page, { app: id, heading, element }, holds
     const { width, height } = await pane.boundingBox()
     return [Math.round(width), Math.round(height)]
   }
-  const drag = async (x, y) => {
+  const drag = async (x, y, interrupt = false) => {
     const box = await grip.boundingBox()
     await page.mouse.move(box.x + 8, box.y + 8)
     await page.mouse.down()
+    if (interrupt) {
+      const before = await size()
+      const touch = { pointerId: 93, pointerType: 'touch', isPrimary: true }
+      await grip.dispatchEvent('pointermove', { ...touch, clientX: box.x - 60, clientY: box.y - 50 })
+      assert.deepEqual(await size(), before, 'another primary pointer cannot resize the window')
+      await grip.dispatchEvent('lostpointercapture', touch)
+    }
     await page.mouse.move(box.x + 8 + x / 2, box.y + 8 + y / 2)
     await page.mouse.move(box.x + 8 + x, box.y + 8 + y)
     await page.mouse.up()
@@ -33,7 +40,21 @@ export async function checkWindowSize(page, { app: id, heading, element }, holds
     await open()
     await grip.waitFor()
     const usual = await size()
-    await drag(-40, -60)
+    // The view can detach before the browser delivers capture loss.
+    // Reusing that same grip must not resume the interrupted resize.
+    const corner = await grip.boundingBox()
+    await page.mouse.move(corner.x + 8, corner.y + 8)
+    await page.mouse.down()
+    await grip.evaluate(el => {
+      const { parentNode, nextSibling } = el
+      el.remove()
+      parentNode.insertBefore(el, nextSibling)
+    })
+    await page.mouse.move(corner.x + 5, corner.y + 5)
+    await page.mouse.up()
+    assert.deepEqual(await size(), usual, 'a reattached grip waits for a new press')
+    await drag(-40, -60, true)
+    assert.deepEqual(await size(), [usual[0] - 40, usual[1] - 60], 'the mouse still owns the resize')
     await drag(120, 50)
     assert.deepEqual(await size(), [usual[0] + 80, usual[1] - 10], 'the corner follows the pointer')
     await drag(3000, 3000)
