@@ -49,6 +49,33 @@ test('series waits add, parallel waits take a maximum and a retiring deck sets t
   assert.deepEqual(mixTiming(score, immediate, rate, false), { sources: 4096 / rate, returns: 8192 / rate })
 })
 
+test('mastering, converter bank and both valve stages add their waits only once', () => {
+  for (const [rate, delayed] of [[44100, 402], [48000, 436]]) {
+    for (const bank of [0, 1]) for (const clock of [0, 1]) for (const valve of [0, 1, 2]) {
+      const wait = !clock && (!bank || rate > 44100) ? delayed : 0
+      const converter = wait + (valve ? 128 : 0)
+      for (const id of ['Falls', 'TapeB', 'Master']) {
+        const keys = deviceKeys(id)
+        const frame = localPatch(id, {
+          audioEqEngine: 4, audioEqMix: 100, audioEqBypass: 0,
+          audioConverterBypass: 0, audioConverterMix: 100, audioConverterRate: 12000,
+          audioConverterBank: bank, audioConverterClock: clock, audioConverterWideHz: 44100,
+          audioConverterValve: valve,
+        })
+        const chain = ['EQ', 'Converter']
+        const timing = (s, available = true) => Math.round(rackSeconds(s, keys, chain, rate, available) * rate)
+        assert.equal(timing(frame), 8192 + converter, [id, rate, bank, clock, valve].join('/'))
+        assert.equal(timing(frame, false), 8192)
+        assert.equal(timing({ ...frame, [keys.audioConverterBypass]: 1 }), 8192)
+        assert.equal(timing({ ...frame, [keys.audioEqBypass]: 1 }), converter)
+        const stage = mixTiming({ ...frame, effectChains: { [id]: chain } }, immediate, rate)
+        assert.equal(Math.round(stage.sources * rate), id === 'Falls' ? 8192 + converter : 0)
+        assert.equal(Math.round(stage.returns * rate), id === 'TapeB' ? 8192 + converter : 0)
+      }
+    }
+  }
+})
+
 // A small control-thread model. It checks actual tap requests, rack timing
 // and scheduled crossfades without interpreting audio samples in JavaScript.
 function graph(rate) {
