@@ -605,7 +605,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>501–520</strong> · Bellows Below the Falls to Closed Until the Thaw</summary>
+<summary><strong>501–547</strong> · Bellows Below the Falls to Window Falls</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -629,6 +629,33 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 518 · [Before the Footprints](https://thewaterfall.co/#p=ijw68j) | Grazing light + Fan out | **3 Discharge** · ↑ Tidal swell, ↓ Wave period | **First light on sand** · Let the sun climb across the back wall. Show wet detail across the stone. |
 | 519 · [Each Grain Casts a Shadow](https://thewaterfall.co/#p=1gzc7ss) | Grazing light + Clear crest | **2 Clear crest** · ↓ Low roar, ↑ Fine spray | **Edge of the shadow** · Show wet detail across the stone. Lift the sun back off the water. |
 | 520 · [Closed Until the Thaw](https://thewaterfall.co/#p=k5nvt2) | Over the edge + Whitewater | **1 Over the edge** · ↑ Tidal swell, ↓ Wave period | **Ice on both sides** · Open the lip and deepen its ridges. Cut bright veins into the ice. |
+| 521 · [Sliding Rock](https://thewaterfall.co/#p=1tlqaoa) | Discharge + Wet stone | **1 Discharge** · ↓ Tidal swell, ↑ Wave period | **Slide into the shade** · Open the lip and swell the falling sheet. Pick out wet glints on the rock. |
+| 522 · [Linville Falls](https://thewaterfall.co/#p=144nbre) | Over the edge + Grazing light | **1 Over the edge** · ↑ Tidal swell, ↓ Wave period | **Between two walls** · Drive spray high above the white landing. Break the reflection into little waves. |
+| 523 · [Rainbow Falls](https://thewaterfall.co/#p=1suvucz) | Cloudburst + Spray bow | **1 Cloudburst** · ↓ Tidal swell, ↑ Wave period | **The spray lights up** · Widen and brighten the spray bow. Let the sun climb across the back wall. |
+| 524 · [Looking Glass Falls](https://thewaterfall.co/#p=1dghb3s) | Discharge + Open shade | **1 Discharge** · ↑ Tidal swell, ↓ Wave period | **Curtain of glass** · Broaden the sunlight across the water. Break the reflection into little waves. |
+| 525 · [Moore Cove Falls](https://thewaterfall.co/#p=1djjm04) | Torn silk + Grazing light | **1 Torn silk** · ↓ Tidal swell, ↑ Wave period | **Drops in the hollow** · Close the holes in a thicker sheet. Break the reflection into little waves. |
+| 526 · [Courthouse Falls](https://thewaterfall.co/#p=1qsn5le) | Shoot the gap + Moss and lichen | **1 Shoot the gap** · ↓ Tidal swell, ↑ Wave period | **The deep green pool** · Look through the surface into the light. Cover the wall with moss and lichen. |
+| 527 · [Second Falls](https://thewaterfall.co/#p=1gmd8z3) | Over the edge + Autumn gold | **1 Over the edge** · ↑ Tidal swell, ↓ Wave period | **Daylight on shelves** · Warm the leaves to gold. Broaden the sunlight across the water. |
+| 528 · [Bridal Veil Falls](https://thewaterfall.co/#p=10j19w9) | Full frame + Wet stone | **1 Full frame** · ↓ Tidal swell, ↑ Wave period | **Water on the apron** · Let the narrow foam seams drain. Scatter the light on the pool. |
+| 529 · [High Falls](https://thewaterfall.co/#p=1l47fyn) | Heavy arc + Grazing light | **1 Heavy arc** · ↑ Tidal swell, ↓ Wave period | **Part at the wedge** · Throw a heavier sheet out from the lip. Show wet detail across the stone. |
+| 530 · [Triple Falls](https://thewaterfall.co/#p=1dtcjaf) | Discharge + Autumn gold | **1 Discharge** · ↓ Tidal swell, ↑ Wave period | **Three white landings** · Drive spray high above the white landing. Warm the leaves to gold. |
+| 531 · [Hooker Falls](https://thewaterfall.co/#p=mcagnj) | Over the edge + Ring out | **1 Over the edge** · ↓ Tidal swell, ↑ Wave period | **A low silver edge** · Draw out the reflections through the chop. Carry sharp rings across the water. |
+| 532 · [Turtleback Falls](https://thewaterfall.co/#p=10cql8m) | Discharge + Wet stone | **1 Discharge** · ↑ Tidal swell, ↓ Wave period | **Over the shell** · Pick out wet glints on the rock. Curl the chop back through the landing. |
+| 533 · [Upper Whitewater Falls](https://thewaterfall.co/#p=14cshuz) | Cloudburst + Autumn gold | **1 Cloudburst** · ↑ Tidal swell, ↓ Wave period | **Whitewater in the air** · Drive spray high above the white landing. Broaden the fall and backlight its foam. |
+| 534 · [Dry Falls](https://thewaterfall.co/#p=1b1v5p0) | Heavy arc + Open shade | **1 Heavy arc** · ↓ Tidal swell, ↑ Wave period | **Behind the curtain** · Bring detail back into the shadows. Show wet detail across the stone. |
+| 535 · [Cullasaja Falls](https://thewaterfall.co/#p=1uv9yzf) | Discharge + Grazing light | **1 Discharge** · ↑ Tidal swell, ↓ Wave period | **Down the switchbacks** · Warm the leaves to gold. Broaden the sunlight across the water. |
+| 536 · [Soco Falls](https://thewaterfall.co/#p=6eqlub) | Torn silk + Moss and lichen | **1 Torn silk** · ↓ Tidal swell, ↑ Wave period | **The two creeks meet** · Stretch the thin edges until they tear. Break the reflection into little waves. |
+| 537 · [Mingo Falls](https://thewaterfall.co/#p=kkpvdr) | Draw wire + Open shade | **1 Draw wire** · ↓ Tidal swell, ↑ Wave period | **Silver on the wall** · Bring detail back into the shadows. Pick out wet glints on the rock. |
+| 538 · [Juney Whank Falls](https://thewaterfall.co/#p=jp8sfv) | Full frame + Autumn gold | **1 Full frame** · ↑ Tidal swell, ↓ Wave period | **The short shelf** · Show wet detail across the stone. Warm the leaves to gold. |
+| 539 · [Elk River Falls](https://thewaterfall.co/#p=ghjst1) | Shoot the gap + Ring out | **1 Shoot the gap** · ↑ Tidal swell, ↓ Wave period | **The pool opens** · Drive a narrow jet out over the pool. Kick spray forward from the landing. |
+| 540 · [Crabtree Falls](https://thewaterfall.co/#p=h309nl) | Full frame + Moss and lichen | **1 Full frame** · ↓ Tidal swell, ↑ Wave period | **From a single thread** · Thicken the sheet inside the frame. Cover the wall with moss and lichen. |
+| 541 · [Roaring Fork Falls](https://thewaterfall.co/#p=1803urr) | Discharge + Moss and lichen | **1 Discharge** · ↓ Tidal swell, ↑ Wave period | **Turn among the moss** · Cover the wall with moss and lichen. Bring detail back into the shadows. |
+| 542 · [Catawba Falls](https://thewaterfall.co/#p=ahoto0) | Over the edge + Moss and lichen | **1 Over the edge** · ↑ Tidal swell, ↓ Wave period | **Seven little falls** · Show wet detail across the stone. Broaden the sunlight across the water. |
+| 543 · [Pearson’s Falls](https://thewaterfall.co/#p=1kwsim1) | Discharge + Open shade | **1 Discharge** · ↓ Tidal swell, ↑ Wave period | **Quiet on Colt Creek** · Shorten the paths of the fine droplets. Scatter the light on the pool. |
+| 544 · [Hickory Nut Falls](https://thewaterfall.co/#p=1dq36oh) | Draw wire + Wet stone | **1 Draw wire** · ↑ Tidal swell, ↓ Wave period | **The high dark track** · Pick out wet glints on the rock. Cover the wall with moss and lichen. |
+| 545 · [High Shoals Falls](https://thewaterfall.co/#p=tgppkf) | Shoot the gap + Autumn gold | **1 Shoot the gap** · ↑ Tidal swell, ↓ Wave period | **Down to Jacob Fork** · Kick spray forward from the landing. Drive a narrow jet out over the pool. |
+| 546 · [Stone Mountain Falls](https://thewaterfall.co/#p=1mbprvr) | Full frame + Wet stone | **1 Full frame** · ↓ Tidal swell, ↑ Wave period | **Inside the wet line** · Pick out wet glints on the rock. Carry sharp rings across the water. |
+| 547 · [Window Falls](https://thewaterfall.co/#p=6w8tdb) | Draw wire + Grazing light | **1 Draw wire** · ↓ Tidal swell, ↑ Wave period | **Light in the recess** · Cover the wall with moss and lichen. Show wet detail across the stone. |
 
 </details>
 
@@ -638,9 +665,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 520 scenes have 5,561 macro slots linking to 1,192 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,160 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 25,039 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,331,702 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,160 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 547 scenes have 5,804 macro slots linking to 1,192 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,376 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 26,186 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,349,900 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,376 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.
