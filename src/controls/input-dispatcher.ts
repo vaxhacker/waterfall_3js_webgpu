@@ -62,7 +62,7 @@ export class InputDispatcher {
     if (this.host !== host) return
     this.reset()
     this.host = undefined
-    window.removeEventListener('pointerdown', this.pointer, true)
+    window.removeEventListener('pointerdown', this.pointer, { capture: true })
     window.removeEventListener('blur', this.reset)
     document.removeEventListener('visibilitychange', this.reset)
     this.listen()
@@ -76,9 +76,9 @@ export class InputDispatcher {
       window.addEventListener('keydown', this.bubble)
       window.addEventListener('keyup', this.release, true)
     } else {
-      window.removeEventListener('keydown', this.capture, true)
+      window.removeEventListener('keydown', this.capture, { capture: true })
       window.removeEventListener('keydown', this.bubble)
-      window.removeEventListener('keyup', this.release, true)
+      window.removeEventListener('keyup', this.release, { capture: true })
     }
   }
 
