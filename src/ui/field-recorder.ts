@@ -111,7 +111,7 @@ export class FieldRecorder extends InstrumentPanel {
             <span class="swell" data-tip=${water}>${s.audioSwell ? `Swell ${s.audioSwell}% · ${s.audioCycle.toFixed(1)} s` : 'Swell off'}</span>
           </summary>
           <div class="glass-bank">
-            ${this.indexed('audioNightBank', 'Night glass bank', ['Original', 'Marsh radio'])}
+            ${this.indexed('audioNightBank', 'Night glass bank')}
             <span>Legowelt · ${s.audioNightBank >= .5 ? 'Frog plucks, mutant drums and robot grains' : 'Metal bells, harp and ice grains'}</span>
           </div>
           <div class="trim" @tune=${this.limit}>

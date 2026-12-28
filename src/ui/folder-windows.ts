@@ -45,6 +45,8 @@ export class FolderWindows implements ReactiveController {
     bindings: () => Devices
     show: (path: string) => void
     tune: (event: CustomEvent<Partial<Settings>>) => void
+    map: (event: CustomEvent) => void
+    amount: (event: CustomEvent) => void
   }) { host.addController(this) }
   private readonly actionFor = (event: KeyboardEvent) => {
     const device = this.actions.bindings()
@@ -163,7 +165,7 @@ export class FolderWindows implements ReactiveController {
         @dock-change=${(e: CustomEvent<boolean>) => { if (e.detail) { delete panel.x; delete panel.y; remember(panel) } }}
         @dismiss=${close} @return-folder=${show}
         @turn-folder=${() => { panel.across = !across; remember(panel); this.host.requestUpdate() }}
-        @tune=${this.actions.tune}>
+        @tune=${this.actions.tune} @map-lfo=${this.actions.map} @route-amount=${this.actions.amount}>
         <folder-panel .editKey=${this.actionFor} .links=${panel.links} .base=${base} .settings=${live} ?across=${across}></folder-panel>
       </studio-window>`
     })

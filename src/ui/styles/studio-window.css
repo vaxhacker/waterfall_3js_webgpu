@@ -904,6 +904,6 @@ header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; mi
     bottom: 8px;
     left: 8px;
     --window-width: calc(100vw - 16px);
-    --window-height: min(80dvh, max(60dvh, 280px));
+    --window-height: min(80dvh, max(65dvh, 280px));
   }
 }

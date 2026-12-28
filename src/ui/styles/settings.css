@@ -7,6 +7,16 @@
   justify-content: space-between;
   font-size: var(--ui-label);
 }
+.number-entry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--ui-label);
+}
+.field-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.toggle-row output { color: var(--ui-muted); overflow-wrap: anywhere; }
 .toggle-row {
   display: flex;
   align-items: center;

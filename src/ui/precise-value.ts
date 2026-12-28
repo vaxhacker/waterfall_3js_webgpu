@@ -13,7 +13,21 @@ import { endsOf, shareOf, timeAt, type TimeSpan } from './time-span'
 import focus from './styles/focus.css'
 import styles from './styles/precise-value.css'
 
+export type ValueKey = (event: KeyboardEvent) => string | undefined
+
+/** Resolve keys at the nearest owning window, including within nested Lit controls. */
+const requestKeys = 'get-value-keys'
+export function provideValueKeys(host: HTMLElement, bindings: () => ValueKey | undefined) {
+  host.addEventListener(requestKeys, event => {
+    const resolve = bindings()
+    if (!resolve) return
+    event.stopPropagation()
+    ;(event as CustomEvent<(resolve: ValueKey) => void>).detail(resolve)
+  })
+}
+
 interface Draft {
+  keys?: ValueKey
   field: Parameter
   visit: object | undefined
   text: string
@@ -31,7 +45,7 @@ export class PreciseValue extends LitElement {
     live: {},
     count: { type: Number },
     span: { attribute: false },
-    editKey: { attribute: false },
+    entry: { type: Boolean, reflect: true },
     editing: { type: Boolean, reflect: true },
   }
   static override styles = [focus, styles]
@@ -48,8 +62,8 @@ export class PreciseValue extends LitElement {
   declare count?: number
   /** The seconds that 0 and 1 stand for. Then seconds are typed. */
   declare span?: TimeSpan | undefined
-  /** Keep a text field in the tab order. Its owner supplies the editing shortcuts. */
-  declare editKey?: (event: KeyboardEvent) => string | undefined
+  /** A direct-entry parameter has no slider or separate readout. */
+  declare entry?: boolean
   declare editing: boolean
   private draft: Draft | undefined
   private readonly hand = new HeldValue(this, () => {
@@ -88,6 +102,7 @@ export class PreciseValue extends LitElement {
     const text = span ? timeAt(span, value).toFixed(1) : String(count ? Math.round(value * count) : value)
     this.draft = { visit: this.scene, field: this.param, text, composing: false }
     const draft = this.draft
+    emit(this, requestKeys, (keys: ValueKey) => { draft.keys = keys })
     this.editing = true
     await this.updateComplete
     if (this.draft !== draft) return
@@ -135,7 +150,7 @@ export class PreciseValue extends LitElement {
       }
     }
     if (this.draft === draft) this.close()
-    if (focus && this.editKey) {
+    if (focus && this.entry) {
       // Keep the next shortcut inside this window, even after a cancellation.
       if (this.shadowRoot?.activeElement === input) this.focus({ preventScroll: true })
     } else if (focus) void this.refocus(draft)
@@ -152,7 +167,7 @@ export class PreciseValue extends LitElement {
     const range = this.span ? `${endsOf(this.span).map(end => end.toFixed(1)).join(' to ')} s`
       : this.count ? `${min * this.count} to ${max * this.count}` : `${min} to ${displayValue(this.param, max)}`
     const { draft } = this
-    if (!this.editKey && (!draft || !this.editing)) {
+    if (!this.entry && (!draft || !this.editing)) {
       return html`<button
         part="value"
         type="button"
@@ -163,11 +178,11 @@ export class PreciseValue extends LitElement {
         <output aria-live="off">${this.live ?? this.text}</output>
       </button>`
     }
-    return keyed(this.editKey ? this.scene ?? this.param : draft, html`<input
+    const input = html`<input
       part="value"
-      aria-label=${this.editKey ? this.label : 'Exact value · ' + this.label}
-      aria-description=${this.editKey ? `From ${range}.` : `Manual hold. From ${range}. Enter applies and Escape cancels.`}
-      data-setting=${this.editKey ? this.param : nothing}
+      aria-label=${this.entry ? this.label : 'Exact value · ' + this.label}
+      aria-description=${this.entry ? `From ${range}.` : `Manual hold. From ${range}.`}
+      data-setting=${this.entry ? this.param : nothing}
       type="text"
       inputmode="decimal"
       autocomplete="off"
@@ -184,14 +199,15 @@ export class PreciseValue extends LitElement {
       @keydown=${(event: KeyboardEvent) => {
         event.stopPropagation()
         if (!draft || event.isComposing || draft.composing || event.keyCode === 229) return
-        const action = this.editKey ? this.editKey(event)
+        const action = draft.keys ? draft.keys(event)
           : event.key === 'Escape' ? 'cancel' : event.key === 'Enter' ? 'accept' : undefined
         if (action === 'cancel' || action === 'accept') {
           event.preventDefault()
           this.finish(draft, event.currentTarget as HTMLInputElement, action === 'accept', true)
         }
       }}
-    />`)
+    />`
+    return this.entry ? keyed(this.scene, keyed(this.param, input)) : keyed(draft, input)
   }
 }
 customElements.define('precise-value', PreciseValue)

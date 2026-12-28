@@ -1,0 +1,26 @@
+:host { display: block; min-width: 0; container-type: inline-size; }
+div { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 4px; }
+button {
+  min-height: 34px;
+  min-width: 0;
+  padding: 0;
+  font: 600 12px var(--desk-font, sans-serif);
+  border: var(--ui-stroke);
+}
+button[aria-pressed=true] { color: var(--aqua); background: var(--ui-hover); }
+@container (width < 600px) { div { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@container (width < 260px) { div { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (pointer: coarse) { button { min-height: 40px; } }
+
+:host([device]) div { padding: 6px; border-radius: 6px; background: #101817; }
+:host([device]) button {
+  border: 1px solid #101316;
+  box-shadow: inset 0 2px #fff4, 0 2px 2px #0008;
+  background: linear-gradient(#515755,#222925);
+  color: #e3dfcc;
+  border-radius: 5px;
+  font: bold 12px monospace;
+}
+:host([device]) button[aria-pressed=true] {background:linear-gradient(#ffdb81,#e77821);color:#281705;box-shadow:inset 0 2px #fff7,0 0 5px #ff8d3f6e}
+:host([device]) button:focus-visible {background:#8fffe2;color:#102e2b}
+:host([device]) button[aria-pressed=true]:focus-visible {background:linear-gradient(#8fffe2 60%,#ffab43 60%);color:#281705}

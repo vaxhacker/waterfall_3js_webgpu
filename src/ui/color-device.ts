@@ -23,14 +23,9 @@ class ColorDevice extends InsertDevice<ColorKey> {
 
   private flight() {
     const pattern = this.keys.audioFlightPattern
-    const mask = Math.round((this.base ?? this.settings)[pattern])
     return html`<div class="window"><img src=${sky} alt="A twin-engine plane banks over a waterfall">
       <strong>TURBULENCE</strong><span>WF · 16</span></div>
-      <div class="steps" role="group" aria-label="Gate pattern in sixteenth notes" data-setting=${pattern}>
-        ${Array.from({ length: 16 }, (_, i) => html`<button type="button"
-          aria-label=${'Gate step ' + (i + 1)} aria-pressed=${!!(mask & (1 << i))}
-          @click=${() => this.pick('audioFlightPattern', mask ^ (1 << i))}>${i + 1}</button>`)}
-      </div>
+      <gate-steps device label="Gate pattern in sixteenth notes" .field=${pattern} .value=${this.writtenDials[pattern]}></gate-steps>
       <div class="legend"><b>GATE · 1/16</b>${this.routing(pattern, 'Gate pattern')}</div>`
   }
 

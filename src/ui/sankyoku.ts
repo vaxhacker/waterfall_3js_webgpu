@@ -4,7 +4,7 @@ import { inMood, moodPitch } from '../sim/mood-design'
 import type { Settings } from '../sim/settings'
 import { monitorStatus } from './monitor-status'
 import { html } from 'lit'
-import { partKey, players, playerName, sankyoku, tunings, type Player, type Sankyoku } from '../sim/sankyoku-design'
+import { partKey, players, playerName, sankyoku, type Player, type Sankyoku } from '../sim/sankyoku-design'
 import { kotoPitch, kotoSemitones, pitchName, sankyokuPattern, sounds } from '../sim/sankyoku-rhythm'
 import type { SankyokuFrame } from '../sim/sankyoku'
 import { HeldSettings } from './held-value'
@@ -268,7 +268,7 @@ export class SankyokuStudio extends StrikePanel {
         </div>
         <div class="ratio"><span>Polyrhythm</span><output aria-live="off">${pattern || 'By hand'}</output></div>
         <preset-picker .scene=${this.scene} instant compact subject="Sankyoku" .bank=${appBanks.sankyoku} .settings=${this.own}></preset-picker>
-        ${this.indexed('audioSankyokuTuning', 'Tuning', tunings)}
+        ${this.indexed('audioSankyokuTuning', 'Tuning')}
       </header>
       <div class="inlay">
         <div class="score" role="img" aria-label=${players.map((id, i) => `${playerName[id]} ${counts[i]} pulses`).join(', ')}>

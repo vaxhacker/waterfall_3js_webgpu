@@ -2,7 +2,7 @@ import { GestureAxis } from './gesture-axis'
 import { observeSize } from './observe-size'
 import { appBanks } from './app-banks'
 import { html, type PropertyValues } from 'lit'
-import { chantStyle, chantStyles } from '../sim/chant-score'
+import { chantStyle } from '../sim/chant-score'
 import type { ChantReading } from '../sim/chant'
 import { monitorStatus } from './monitor-status'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -16,7 +16,6 @@ import { drawSinger } from './chant-mouth'
 import styles from './styles/chant-studio.css'
 
 const moonrise = 'data:image/svg+xml,' + encodeURIComponent(still)
-const melodies = chantStyles.map(style => style.name)
 const vowels = ['oo', 'oh', 'ah', 'eh', 'ee']
 const help = 'Slide across to change the vowel. Drag up or down on the waterfall or lips to transpose. The lower rail changes only the vowel. Use arrows for small steps or Escape to cancel a drag.'
 const pitchNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
@@ -265,7 +264,7 @@ export class ChantStudio extends InstrumentPanel {
         </section>
         <div class="console">
           <section class="phrase" aria-label="Phrase">
-            ${this.indexed('audioChantStyle', 'Chant melody', melodies)}
+            ${this.indexed('audioChantStyle', 'Chant melody')}
             <div class="music" data-tip="Pitch rises up the staff. Each bar lasts one note. The softer bars show the harmony.">
               ${this.score.graphic}
             </div>

@@ -72,10 +72,11 @@ const bundle = async () => (await build({
       import {unlinkRiver} from './src/sim/river-link'
       import {macros} from './src/sim/macros'
       import {editRack} from './src/sim/rack-edit'
+      import {deviceKeys} from './src/sim/insert-design'
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
       window.model={CameraRig,sceneJSON,restoreScene,readShare,Devices,recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
-      Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry,SettingFeed})
+      Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry,SettingFeed,deviceKeys})
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
@@ -1289,7 +1290,7 @@ const counting = () => {
 
 // A shared field can move to a new feed without carrying an edit or
 // subscribing twice. It also works outside either Explorer window.
-async function standaloneValue(page) {
+async function standaloneRow(page) {
   await page.evaluate(async () => {
     const feed = flow => {
       const data = new model.SettingFeed()
@@ -1297,21 +1298,21 @@ async function standaloneValue(page) {
       data.publish({ base, settings: base })
       return data
     }
-    const keys = new model.Devices(() => {}).explorer
-    const field = mount('setting-value', { field: 'flow', editKey: keys.actionFor }, ['tune'])
-    await settle(field)
-    field.feed = feed(3)
+    const field = mount('setting-row', { field: 'flow', feed: feed(3), inline: true }, ['tune'])
     field.nextFeed = feed(7)
     await settle(field)
   })
-  const row = page.locator('setting-value')
-  const input = row.getByRole('textbox',{name:'Flow rate'})
+  const row = page.locator('setting-row')
+  const readout = row.getByRole('button', { name: 'Edit value · Flow rate' })
+  const input = row.getByRole('textbox', { name: 'Exact value · Flow rate' })
+  await readout.click()
   await input.fill('2.75')
   await row.evaluate(async field => {
     field.feed = field.nextFeed
     await settle(field)
   })
-  assert.equal(await input.inputValue(), '7 m³/s')
+  assert.equal(await input.count(), 0)
+  assert.equal((await readout.innerText()).trim(), '7.0 m³/s')
   assert.deepEqual(await row.evaluate(field => field.heard), [])
   await row.evaluate(async field => {
     const feed = field.feed
@@ -1321,10 +1322,19 @@ async function standaloneValue(page) {
     document.querySelector('main').append(field)
     await settle(field)
   })
-  assert.equal(await input.inputValue(), '11 m³/s')
+  assert.equal((await readout.innerText()).trim(), '11.0 m³/s')
+  await readout.click()
   await input.fill('2.75')
   await input.press('Enter')
   assert.deepEqual(await row.evaluate(field => field.heard), [['tune',{flow:2.75}]])
+  const pattern = await page.evaluate(() => {
+    const field = model.deviceKeys('Master').audioFlightPattern
+    mount('setting-row', { field, settings: { ...model.defaults, [field]: 5 }, located: true }, ['tune'])
+    return field
+  })
+  assert.equal(await row.locator('gate-steps button').count(), 16)
+  await row.getByRole('button', { name: 'Gate step 2', exact: true }).click()
+  assert.deepEqual(await row.evaluate(field => field.heard), [['tune', { [pattern]: 7 }]])
   await row.evaluate(el => el.remove())
 }
 
@@ -1334,7 +1344,8 @@ async function panelControls(page) {
     localStorage.clear()
     localStorage.setItem('cascade.recentSettings.v1', JSON.stringify({keys:['flow']}))
     const scene = { ...model.preset(0), explorerFolders: [
-      { id:'water', name:'Water study', parent:'', note:'', links:[{key:'flow'},{key:'lip', alias:'Crest width'},{key:'riverEnabled'},{key:'look'},{key:'rocks'}] },
+      { id:'water', name:'Water study', parent:'', note:'', links:[{key:'flow'},{key:'lip', alias:'Crest width'},{key:'riverEnabled'},{key:'look'},{key:'rocks'},
+        {key:'terrainSeed'}, {key:'audioNightBank'}, {key:'audioSpiritHold'}] },
       { id:'light', name:'Light', parent:'', note:'', links:[{key:'bloom'},{key:'exposure'}] }
     ] }
     const el = explore(scene,scene,'Hidden Sanctuary',900)
@@ -1359,25 +1370,46 @@ async function panelControls(page) {
       await x.locator('.folder-menu').getByRole('menuitem',{name:/Open as compact panel/}).click()
     }
     await x.waitFor({state:'hidden'})
-    await panel.getByRole('textbox',{name:'Flow rate', exact:true}).waitFor()
+    await panel.getByRole('slider',{name:'Flow rate', exact:true}).waitFor()
     await panel.getByRole('button',{name:'Back to Explorer'}).click()
     await panel.waitFor({state:'detached'})
     assert.equal(await x.evaluate(el => el.current), path)
   }
   await x.evaluate(el => place(el,'~shared › water',['~shared','~shared › water']))
   const list = x.locator('tree-view[fields]')
-  const input = parent => parent.getByRole('textbox', {name:'Flow rate', exact:true})
+  const readout = parent => parent.getByRole('button', {name:'Edit value · Flow rate', exact:true})
+  const input = parent => parent.getByRole('textbox', {name:'Exact value · Flow rate', exact:true})
   const value = () => x.evaluate(el => el.base.flow)
-  const before = await value()
-  assert.equal(await list.locator('button, flow-slider, setting-jump, control-path').count(), 0)
-  await list.getByRole('textbox', {name:'Crest width'}).waitFor()
-  const toggle = list.getByRole('checkbox', {name:'Upstream river'})
-  const enabled = await toggle.isChecked()
+  const shared = async parent => {
+    assert.equal(await parent.locator('setting-jump, control-path, .link').count(), 0)
+    assert.equal(await parent.locator('setting-row flow-slider').count(), 2)
+    assert.equal(await parent.locator('setting-row flow-select').count(), 2)
+    assert.equal(await parent.getByRole('textbox').count(), 1)
+    await parent.getByRole('textbox', {name:'Terrain seed', exact:true}).waitFor()
+    await parent.getByRole('slider', {name:'Crest width', exact:true}).waitFor()
+    await parent.getByRole('slider', {name:'Flow rate', exact:true}).waitFor()
+  }
+  await shared(list)
+  const seed = list.getByRole('textbox', {name:'Terrain seed'})
+  await seed.fill('173')
+  await seed.press('F9')
+  assert.equal(await x.evaluate(el => el.base.terrainSeed), 173)
+  const bank = list.getByRole('combobox', {name:/Night glass bank/i})
+  await bank.selectOption({label:'Marsh radio'})
+  assert.equal(await x.evaluate(el => el.base.audioNightBank), 1)
+  const hold = list.locator('button[data-setting="audioSpiritHold"]')
+  const prior = await x.evaluate(el => el.base.audioSpiritHold)
+  await hold.click()
+  assert.equal(await x.evaluate(el => el.base.audioSpiritHold), Number(!prior))
+  const toggle = list.getByRole('button', {name:'Upstream river'})
+  const enabled = await toggle.getAttribute('aria-pressed') === 'true'
   await toggle.click()
   assert.equal(await x.evaluate(el => el.base.riverEnabled), !enabled)
   const mode = list.getByRole('combobox', {name:'Texture mode'})
   await mode.selectOption({index: (await mode.evaluate(el => el.selectedIndex)) ? 0 : 1})
   assert.equal(await x.evaluate(el => el.base.look), await mode.inputValue())
+  const before = await value()
+  await readout(list).click()
   await input(list).fill('12.75')
   await x.evaluate(async el => {
     el.settings = { ...el.base, flow: 2 }
@@ -1388,31 +1420,41 @@ async function panelControls(page) {
   assert.equal(await value(), before, 'unassigned Enter cannot write a value')
   await input(list).press('F8')
   assert.equal(await value(), before)
+  await readout(list).click()
   await input(list).fill('12.75')
   await input(list).press('F9')
   assert.equal(await value(), 12.75)
-  assert.equal(await input(list).evaluate(el => el.matches(':focus')), false)
-  assert.equal(await input(list).inputValue(), '12.75 m³/s')
+  assert.equal(await input(list).count(), 0)
+  assert.equal((await readout(list).innerText()).trim(), '12.75 m³/s')
+  await readout(list).click()
+  assert.equal(await input(list).inputValue(), '12.75', 'typed precision survives reopening the editor')
+  await input(list).press('F8')
   await x.evaluate(el => { el.style.width = '380px' })
   // Both layouts use the same row id. Wait for the resize observer to
   // replace the desktop tree before starting an edit in its mobile peer.
   const narrow = x.locator('[data-shape="one"] [data-id="~shared › water#flow"]')
+  await readout(narrow).click()
   await input(narrow).fill('9.5')
   await input(narrow).press('Tab')
   assert.equal(await value(), 9.5, 'a field in the tree commits on Tab')
-  assert.equal(await narrow.locator('setting-jump,button').count(),0)
+  assert.equal(await narrow.locator('setting-jump,control-path').count(),0)
   await x.evaluate(el => { el.style.width = '900px' })
   await panelButton.click()
   await panel.waitFor()
   await x.waitFor({state:'hidden'})
   const flow = input(panel)
-  assert.equal(await panel.locator('setting-value button, flow-slider, setting-jump, control-path').count(), 0)
+  await shared(panel.locator('setting-list'))
+  assert.equal(await panel.getByRole('combobox', {name:/Night glass bank/i}).inputValue(), '1')
+  assert.equal(await panel.getByRole('textbox', {name:'Terrain seed'}).inputValue(), '173')
+  await readout(panel).click()
   await flow.fill('1000')
   await flow.press('F9')
   assert.equal(await flow.evaluate(el => el.validity.valid), false)
   assert.equal(await value(), 9.5)
   await flow.press('F8')
   assert.ok(await panel.isVisible())
+  assert.equal(await flow.count(), 0)
+  await readout(panel).click()
   assert.equal(await flow.evaluate(el => el.validity.valid), true)
   await flow.fill('10,5')
   await flow.press('F9')
@@ -1606,10 +1648,10 @@ async function recentControls(page) {
   await page.evaluate(() => { explore(model.preset(1)) })
   await treeOf(x).click('~recent')
   const recent = x.locator('tree-view[fields]')
-  await recent.getByRole('textbox', { name: 'Intensity', exact: true }).waitFor()
-  assert.equal(await recent.locator('button, setting-jump, control-path').count(), 0)
+  await recent.getByRole('slider', { name: 'Intensity', exact: true }).waitFor()
+  assert.equal(await recent.locator('input[type=text], setting-jump, control-path').count(), 0)
   assert.equal(await extra.count(), 0)
-  await recent.getByText('Intensity', { exact: true }).click({ button: 'right' })
+  await recent.locator('.label').filter({ hasText: 'Intensity' }).click({ button: 'right' })
   await x.getByRole('menuitem', { name: /Remove from Recent/ }).click()
   assert.deepEqual(await page.evaluate(() => model.recentSettings.read().keys), [])
   await page.evaluate(() => { localStorage.clear(); explorer().remove() })
@@ -2082,21 +2124,21 @@ async function onPhones(browser, code, errors) {
       }
       await place(el,path,open)
     })
-    const rows = x.locator('.row:has(setting-value)')
+    const rows = x.locator('.row:has(setting-row[inline])')
     const sizes = await rows.evaluateAll(nodes => nodes.map(row =>
-      [row.querySelector('.label').offsetWidth, row.querySelector('setting-value').offsetWidth, row.offsetHeight]))
+      [row.querySelector('.label').offsetWidth, row.querySelector('setting-row[inline]').offsetWidth, row.offsetHeight]))
     assert.equal(sizes.length,8)
     assert.ok(sizes.every(([name, value, h]) => name >= 60 && value >= 110 && h >= 44), JSON.stringify(sizes))
     await x.getByRole('button',{name:'Open as compact panel'}).tap()
     const panel = page.locator('folder-panel')
-    const [horizontal, vertical] = await panel.locator('setting-entries').evaluate(el =>
+    const [horizontal, vertical] = await panel.locator('setting-list').evaluate(el =>
       [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])
     assert.ok(horizontal <= 1)
     if (height === 844) assert.ok(vertical <= 1, 'eight fields fit above the panel footer')
     const mode = panel.getByRole('combobox',{name:'Texture mode'})
     await mode.scrollIntoViewIfNeeded()
     assert.ok(await mode.evaluate(el => {
-      const bank = el.getRootNode().host.getRootNode().host
+      const bank = el.getRootNode().host.getRootNode().host.getRootNode().host
       return el.getBoundingClientRect().bottom <= bank.getBoundingClientRect().bottom + 1
     }))
     await page.close()
@@ -2243,11 +2285,14 @@ async function details(browser, code, errors) {
   await x.locator('[role=treeitem][data-id$="#rocks"]').last().locator('> .row').click()
   await about.getByRole('button', { name: 'Boulders, open Boulder' }).waitFor()
   assert.equal(await about.locator('flow-slider').count(), 0)
-  // BOULDER now edits individual stones. The nine bank sliders live in CLIFFZ.
+  // BOULDER now edits individual stones. CLIFFZ has eight sliders and a direct-entry seed.
   await x.evaluate((el) => el.reveal('terrainSeed'))
   await framed('terrainSeed')
+  await x.locator('.settings').getByRole('textbox', { name: 'Terrain seed', exact: true }).waitFor()
+  await about.getByRole('textbox', { name: 'Terrain seed', exact: true }).waitFor()
+  assert.equal(await about.getByRole('slider', { name: 'Terrain seed', exact: true }).count(), 0)
   assert.deepEqual(await x.locator('.settings flow-slider').evaluateAll((all) => all.map(el => el.param).sort()),
-    ['terrainSeed', 'rockHeight', 'rockWidth', 'rockTilt', 'strata', 'efflorescence', 'crystalScale', 'mineralHeight', 'mineralGlint'].sort())
+    ['rockHeight', 'rockWidth', 'rockTilt', 'strata', 'efflorescence', 'crystalScale', 'mineralHeight', 'mineralGlint'].sort())
   // Two columns: using a control opens nothing. Its name does.
   await x.evaluate((el) => (el.style.width = '560px'))
   await x.evaluate(async (el) => { el.opened = undefined; await settle(el) })
@@ -2308,7 +2353,7 @@ export async function checkExplorer(browser) {
   const code = await bundle()
   const errors = []
   const page = await open(browser, code, errors)
-  await standaloneValue(page)
+  await standaloneRow(page)
   await folderControls(page)
   await panelControls(page)
   await recentControls(page)
@@ -2346,7 +2391,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const errors = []
       const page = await open(browser, await bundle(), errors, { viewport: { width: 1000, height: 780 } })
       page.on('pageerror', e => console.error(e.message))
-      await standaloneValue(page)
+      await standaloneRow(page)
       await recentControls(page)
       await folderControls(page)
       await panelControls(page)

@@ -158,11 +158,11 @@ li[aria-selected='true'] > .row > .action {
 li[data-fields] > ul { padding-inline-start: clamp(3px, 100% - 265px, var(--step)); }
 :host([picks]) li[data-fields] > ul { padding-inline-start: clamp(2px, 100% - 180px, var(--step)); }
 :host(:not([picks])) li[data-fields] > .row > .detail {
-  flex: 0 0 min(55%, 13.25em);
-  --value-cell: 100%;
+  flex: 0 0 min(57%, 25em);
+  container-type: inline-size;
 }
 /* The value column reuses the tree's selection, rename, drag and keyboard handling. */
 :host([fields]) .row { padding-inline: 5px; font-weight: 400; }
 :host([fields]) .twist { display: none; }
 :host([fields]) .label { white-space: normal; }
-:host([fields]) .detail { flex: 0 0 min(45%, 14em); --value-cell: 100%; }
+:host([fields]) .detail { flex: 0 0 min(62%, 27em); container-type: inline-size; }

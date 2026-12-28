@@ -5,8 +5,7 @@ import { live } from 'lit/directives/live.js'
 import { monitorStatus } from './monitor-status'
 import { phraseBars, phraseGap, phrasePan, startingPhrase, type ScriptureFrame } from '../sim/scripture'
 import { composeLine } from '../sim/scripture-cadence'
-import { inTime, scripture, scriptureCadences, scriptureCollections, scriptureLandings, scriptureModes, scriptureNoteNames,
-  scripturePool, scriptureTimings, timedEchoes } from '../sim/scripture-design'
+import { inTime, scripture, scriptureCollections, scripturePool, timedEchoes } from '../sim/scripture-design'
 import type { Parameter, Settings } from '../sim/settings'
 import { scriptureDelayIdle, scriptureRhythmIdle, scriptureTimingIdle } from './instrument-entry'
 import { HeldSettings } from './held-value'
@@ -21,7 +20,6 @@ import { delayLength, overview, reading, reply, scope } from './scripture-traces
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/scripture.css'
 
-const collections = scriptureCollections.map((name, i) => i === 0 ? 'All books' : name)
 const reference = (i: number) => {
   const cut = reading(i)
   return cut.book + ' ' + cut.verse
@@ -173,8 +171,8 @@ export class ScriptureStudio extends InstrumentPanel {
     const rows = this.pool
     return html`<section class="library" aria-label="Readings">
       <div class="choices">
-        ${this.indexed('audioScriptureCollection','Collection',collections)}
-        ${this.indexed('audioScriptureMode','Playback',scriptureModes)}
+        ${this.indexed('audioScriptureCollection', 'Collection')}
+        ${this.indexed('audioScriptureMode', 'Playback')}
       </div>
       <div class="choice">
         <span data-tip=${scripture.advice.audioScriptureCut}>Starting phrase</span>
@@ -312,17 +310,17 @@ export class ScriptureStudio extends InstrumentPanel {
 
   private rhythm() {
     const s = this.settings, idle = this.untimed
-    const list = (key: Parameter, label: string, options: readonly string[], rest = idle) => this.indexed(key,label,options,rest)
+    const list = (key: Parameter, label: string, rest = idle) => this.indexed(key,label,rest)
     const knob = (key: Parameter, label: string, rest = idle) => this.slider(key,label,undefined,true,rest)
     return html`<div class="bank rhythm">
       <h4>Rhythm <span>${idle ? 'Free' : `${Math.round(s.audioTempo * 10) / 10} BPM`}</span></h4>
       <div class="steps">
         <div class="lists">
-          ${this.indexed('audioScriptureTiming','Timing',scriptureTimings)}
-          ${list('audioScriptureCadence','Cadence',scriptureCadences)}
-          ${list('audioScriptureLand','Landing word',scriptureLandings)}
-          ${list('audioScriptureLeftNote','Left echo',scriptureNoteNames, idle ?? this.idle)}
-          ${list('audioScriptureRightNote','Right echo',scriptureNoteNames, idle ?? this.idle)}
+          ${this.indexed('audioScriptureTiming', 'Timing')}
+          ${list('audioScriptureCadence','Cadence')}
+          ${list('audioScriptureLand','Landing word')}
+          ${list('audioScriptureLeftNote','Left echo', idle ?? this.idle)}
+          ${list('audioScriptureRightNote','Right echo', idle ?? this.idle)}
         </div>
         ${knob('audioScripturePull','Cadence amount')}
         ${knob('audioScriptureTurns','Word changes')}

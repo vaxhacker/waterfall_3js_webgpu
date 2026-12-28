@@ -9,6 +9,7 @@ import './action-menu'
 import { settingLabel } from './catalog'
 import type { Field } from './fields'
 import './parameter-picker'
+import { provideValueKeys } from './precise-value'
 import { controlField, emit } from './events'
 import { branches, fieldsIn, type ExplorerNode } from './explorer-nodes'
 import { collect, folderId, folderPath, folderTree, newId, owner, paste, personalFolders, pickedFields, shortcut, storage, uniqueName, without, type Clip, type Scope } from './folder-library'
@@ -67,6 +68,7 @@ export class ExplorerFolders implements ReactiveController {
   constructor(private host: Host, private current: () => string, private visit: (path: string, expand: boolean) => void,
     private lookup: (id: string) => ExplorerNode | undefined) {
     host.addController(this)
+    provideValueKeys(host, () => this.actionFor)
     host.addEventListener('keydown', this.keyboard, true)
     host.addEventListener('click', this.pick, true)
     host.addEventListener('contextmenu', this.context)
@@ -256,14 +258,18 @@ export class ExplorerFolders implements ReactiveController {
     return { fields: inlineFolder(node.id), marked: this.marked.includes(node.id), drag: !!node.field || (!!owner(node.id) && !!folderId(node.id)), editor }
   }
   private target(event: Event) {
+    let source = ''
     for (const el of event.composedPath()) {
       if (el === this.host) break
       if (!(el instanceof HTMLElement)) continue
-      if (treeElement(el)) return el.dataset.id ?? ''
-      const field = markedField(el)
-      if (field) return field
+      if (treeElement(el)) {
+        // A shortcut's context menu belongs to this occurrence in the folder.
+        const id = el.dataset.id ?? ''
+        return inlineFolder(id) ? id : source || id
+      }
+      source ||= markedField(el)
     }
-    return ''
+    return source
   }
   private group(at: string) {
     if (owner(at)) {

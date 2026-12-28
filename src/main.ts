@@ -705,6 +705,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       await explorer?.showFolder(path)
     },
     tune: event => this.change(event),
+    map: event => this.mapLFO(event),
+    amount: event => this.routeAmount(event),
   })
   private inputScene: SceneOwner = {}
   /** Stands for what was opened last: one scene, or a tour with all its stops.

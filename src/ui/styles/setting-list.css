@@ -1,20 +1,14 @@
-:host {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  gap: 6px;
-}
 :host([across]) {
   display: flex;
   align-items: center;
   gap: 14px;
   scroll-snap-type: x mandatory;
 }
-:host([across]) :is(setting-value, small) {
+:host([across]) :is(setting-row, small) {
   flex: 0 0 100%;
   scroll-snap-align: start;
 }
 @container (min-width: 630px) {
-  :host([across]) :is(setting-value, small) { flex-basis: calc(50% - 7px); }
+  :host([across]) :is(setting-row, small) { flex-basis: calc(50% - 7px); }
 }
 small { color: var(--ui-muted); overflow-wrap: anywhere; }

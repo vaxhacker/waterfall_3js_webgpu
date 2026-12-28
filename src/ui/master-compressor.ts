@@ -1,5 +1,5 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { gluePresets, lookaheads } from '../sim/glue-design'
+import { gluePresets } from '../sim/glue-design'
 import { detectorLanes, firstSceneLane, isPictureLane, sensorLabel } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'
 import type { Settings } from '../sim/settings'
@@ -70,7 +70,6 @@ class GlueGauge extends LitElement {
 }
 customElements.define('glue-gauge', GlueGauge)
 
-const times = lookaheads.map(ms => ms ? ms + ' ms' : 'Off')
 const programs=(track:TrackId)=>gluePresets.map(({patch,...info})=>({...info,patch:localPatch(track,patch)}))
 
 /** Master, instruments and returns use the same knobs. The detector only
@@ -154,7 +153,7 @@ export class MasterCompressor extends SettingsPanel {
             ${this.dial(k.audioGlueRelease,'Release')}
             ${this.dial(k.audioGlueAuto,'Auto release')}
             ${source===-1?this.dial(k.audioGlueHPF,'Key low cut'):nothing}
-            ${this.indexed(k.audioGlueLookahead,'Lookahead',times)}
+            ${this.indexed(k.audioGlueLookahead, 'Lookahead')}
           </div>
         </div>
         <div class="bank output">

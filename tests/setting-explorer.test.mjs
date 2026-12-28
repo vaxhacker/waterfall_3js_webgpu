@@ -17,11 +17,12 @@ const { outputFiles } = await build({
       export { legacyColorKey } from './src/sim/material-edits'
       export { applyPatch, sceneRecipe } from './src/sim/recipe'
       export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { choices, searchSettings } from './src/ui/catalog'
+      export { choices, searchSettings, settingEditor, switches, textSettings } from './src/ui/catalog'
+      export { displayValue } from './src/ui/parameter-help'
       export { macros, readMacros } from './src/sim/macros'
       export { macroKeys } from './src/sim/macro-dials'
       export { availableEffects } from './src/sim/effect-chains'
-      export { channelIds } from './src/sim/insert-design'
+      export { channelIds, deviceKeys } from './src/sim/insert-design'
       export { missingInsert, searchRows } from './src/ui/setting-availability'
       export { editRack } from './src/sim/rack-edit'
       export { resetScene, resetSetting, sceneChanges, structureChanges } from './src/sim/scene-changes'
@@ -56,6 +57,46 @@ const settings = Object.keys(defaults).filter((key) =>
 const places = ['Fluid', 'World', 'Motion', 'Render']
 const tree = () => new m.SettingTree(folderPieces)
 const flat = (nodes) => nodes.flatMap((node) => [node, ...flat(node.children)])
+
+test('every generic editor follows its parameter, including numeric choices and repeated insert ports', () => {
+  const { settingEditor, displayValue, controls, choices, switches, textSettings } = m
+  for (const key of Object.keys(controls)) {
+    const editor = settingEditor(key)
+    assert.equal(editor.key, key)
+    const [, min, max, step] = controls[key]
+    if (editor.kind === 'indexed') {
+      assert.deepEqual([min, max, step], [0, editor.options.length - 1, 1], key)
+      assert.ok(editor.options.every(name => typeof name === 'string' && name.trim()), key)
+      assert.equal(displayValue(key, max), editor.options[max], key)
+    } else if (editor.kind === 'steps') {
+      assert.deepEqual([min, max, step], [0, 65535, 1], key)
+      assert.equal(displayValue(key, 3), '2 of 16 steps')
+    } else if (editor.kind === 'switch') {
+      assert.deepEqual([min, max, step], [0, 1, 1], key)
+      assert.equal(displayValue(key, 0), 'off')
+      assert.equal(displayValue(key, 1), 'on')
+    } else assert.ok(editor.kind === 'slider' || editor.kind === 'number', key)
+    if (key.endsWith('Seed')) assert.equal(editor.kind, 'number', key)
+  }
+  for (const [key, [, options]] of Object.entries(choices)) {
+    assert.deepEqual(settingEditor(key), { key, kind: 'select', options })
+  }
+  for (const key of Object.keys(switches)) assert.equal(settingEditor(key).kind, 'switch', key)
+  for (const key of Object.keys(textSettings)) assert.equal(settingEditor(key).kind, 'structured', key)
+  for (const key of ['flow', 'lip', 'spray', 'foam', 'pines']) assert.equal(settingEditor(key).kind, 'slider', key)
+  assert.equal(settingEditor('audioSpiritHold').kind, 'switch')
+  assert.equal(settingEditor('terrainSeed').kind, 'number')
+  assert.equal(settingEditor('audioNightBank').kind, 'indexed')
+  assert.equal(displayValue('audioNightBank', 1), 'Marsh radio')
+  for (const track of m.channelIds) {
+    assert.equal(settingEditor(m.deviceKeys(track).audioFlightPattern).kind, 'steps')
+    for (const key of ['audioConverterClock', 'audioEqAType', 'audioGlueLookahead']) {
+      const editor = settingEditor(m.deviceKeys(track)[key])
+      assert.equal(editor.kind, 'indexed')
+      assert.equal(editor.options, settingEditor(key).options)
+    }
+  }
+})
 
 test('every setting has one place in the tree, and those of the scene keep their folder', () => {
   // Populate all twelve slots and every insert. The inventory still has to

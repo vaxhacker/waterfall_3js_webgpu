@@ -16,7 +16,9 @@ Explorer opens where you left it, with the same folder, open branches and column
 
 **My folders** saves shortcuts in this browser. **Scene folders** saves them with the scene in files, original PNGs and full scene links. Clear **Include scene folders** in Share to omit them from the outgoing scene. Personal folders, keyboard assignments, window positions and Recent stay on this device.
 
-In either branch and in **Recent**, choose a folder to edit its values directly. On a phone, expand the folder to see the fields in place. Type a number, choose a value from a list or tick a checkbox. Layouts and sequences show a summary. Edit those in their own designers. Enter applies a number, Escape cancels it and Tab applies it and moves on. You can reassign the finish and cancel keys in **KEYBINDINGZ**.
+In either branch and in **Recent**, choose a folder to edit its settings. On a phone, expand the folder. The same setting uses the same control in Explorer and in a panel. Drag **Flow rate** or click its value to type an exact number. **Terrain seed** takes a number directly. Choose named options from a dropdown and use switches for on and off. Layouts and sequences show a summary and open for editing in their own designers.
+
+By default, Enter applies a number, Escape cancels it and Tab applies it and moves on. You can reassign the apply and cancel keys in **KEYBINDINGZ**.
 
 Choose either branch and **New folder**, type a name and press Enter. Escape cancels. Use **Add settings** or drag settings from the tree. Each shortcut edits the same live setting wherever you open it. Deleting a shortcut leaves the value in place. Right-click for more actions or press the three dots in the folder. You can rename shortcuts, edit a description, choose the first folder to open in a scene, keep a copy on this device or copy a personal folder into a scene. **My folders** also imports and exports a JSON file.
 

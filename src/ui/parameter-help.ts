@@ -6,7 +6,7 @@ import { readPattern } from '../sim/surge-pattern'
 import { readWords } from '../sim/scripture-words'
 import { brand } from '../brand'
 import { controls, defaults } from '../sim/settings'
-import { isChoice, isField, isSwitch, settingLabel } from './catalog'
+import { isField, settingEditor, settingLabel } from './catalog'
 import type { Field } from './fields'
 import { settingLocations } from './setting-locations'
 
@@ -165,8 +165,12 @@ export function displayValue(key: Field, value: unknown) {
   if (key === 'deer') return deerCount(value)
   if (key === 'mushroomPatches') return value ? 'Custom' : 'Automatic'
   if (key === 'xmasTrees') return treeCount(value)
-  if (isChoice(key) || isSwitch(key)) return String(value)
-  const unit = controls[key][4]
+  const editor = settingEditor(key)
+  if (editor.kind === 'indexed') return editor.options[Math.round(Number(value))] ?? String(value)
+  if (editor.kind === 'steps') return Math.round(Number(value)).toString(2).replaceAll('0', '').length + ' of 16 steps'
+  if (editor.kind === 'switch') return Number(value) >= 0.5 ? 'on' : 'off'
+  if (editor.kind !== 'slider' && editor.kind !== 'number') return String(value)
+  const unit = controls[editor.key][4]
   return String(value) + (unit && !['%', '×', '°', ':1'].includes(unit) ? ' ' : '') + unit
 }
 

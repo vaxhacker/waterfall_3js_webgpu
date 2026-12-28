@@ -4,9 +4,9 @@ import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
-import type { SettingEntries } from './setting-entries'
+import { provideValueKeys, type ValueKey } from './precise-value'
 import { SettingFeed } from './setting-feed'
-import './setting-entries'
+import './setting-list'
 import './size-grip'
 import styles from './styles/folder-panel.css'
 
@@ -20,9 +20,14 @@ export class FolderPanel extends LitElement {
   declare base: Settings
   declare settings: Settings
   declare links: readonly Shortcut[]
-  declare editKey: SettingEntries['editKey']
+  declare editKey?: ValueKey
   declare across: boolean
   private readonly feed = new SettingFeed()
+
+  constructor() {
+    super()
+    provideValueKeys(this, () => this.editKey)
+  }
 
   protected override shouldUpdate(changed: PropertyValues<this>) {
     this.feed.publish({ base: this.base, settings: this.settings })
@@ -40,8 +45,8 @@ export class FolderPanel extends LitElement {
 
   protected override render() {
     const { links } = this
-    return html`${links.length ? html`<setting-entries class=${links.length === 2 ? 'bank pair' : 'bank'} .links=${links} .feed=${this.feed}
-      .editKey=${this.editKey} ?across=${this.across}></setting-entries>` : html`<small>Empty folder</small>`}
+    return html`${links.length ? html`<setting-list located class=${links.length === 2 ? 'bank pair' : 'bank'} .links=${links} .feed=${this.feed}
+      ?across=${this.across}></setting-list>` : html`<small>Empty folder</small>`}
     <footer><button @click=${() => emit(this, 'return-folder', null)}>Back to Explorer</button>
       <button @click=${() => emit(this, 'turn-folder', null)}>${this.across ? 'Vertical' : 'Horizontal'}</button>
       ${this.across && links.length > 1 ? html`<button aria-label="Previous controls" @click=${() => this.step(-1)}>${icon('left', 14)}</button>

@@ -1,7 +1,7 @@
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { echoPresets, echoTime, returnEcho, stereoEcho } from '../sim/return-design'
-import { hasTaps, multitap, tapFields, tapGrids, tapKey, tapNumbers, type TapField, type TapNumber } from '../sim/multitap-design'
+import { hasTaps, multitap, tapFields, tapKey, tapNumbers, type TapField, type TapNumber } from '../sim/multitap-design'
 import type { Settings } from '../sim/settings'
 import { OutputDevice } from './output-device'
 import { PanelOutput } from './panel-output'
@@ -108,8 +108,8 @@ export class EchoDevice extends OutputDevice {
           ${this.signal(true)}
         </div>
         <div class="transport" role="group" aria-label="All taps">
-          ${this.indexed('audioReturnEchoGrid', 'Grid', tapGrids)}
-          ${this.indexed('audioReturnEchoPingPong', 'Ping-pong', ['Off', 'On'])}
+          ${this.indexed('audioReturnEchoGrid', 'Grid')}
+          ${this.indexed('audioReturnEchoPingPong', 'Ping-pong')}
           ${this.dial('audioReturnEchoSwing', 'Swing')}
           ${this.dial('audioReturnEchoRegen', 'Feedback')}
         </div>
@@ -165,7 +165,7 @@ export class EchoDevice extends OutputDevice {
           this.requestUpdate()
         }}>
         <div slot="modulation">${this.routing('audioReturnEchoBypass', 'Echo bypass')}</div>
-        ${this.indexed('audioReturnEchoMode', 'Echo mode', ['Stereo', 'Multitap'])}
+        ${this.indexed('audioReturnEchoMode', 'Echo mode')}
       </device-strip>
       ${shown !== multi ? html`<div class="inspecting">
         <span>Stored ${shown ? 'Multitap' : 'Stereo'} settings. Change Echo mode to hear edits.</span>

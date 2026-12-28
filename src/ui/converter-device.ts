@@ -92,7 +92,7 @@ export class ConverterDevice extends OutputDevice {
         <div class="capture">
           <div class="primary">
             ${this.knob(s, 'audioConverterRate', 'Rate', idle)}
-            ${this.indexed(this.ports.audioConverterClock, 'Clock', clocks)}
+            ${this.indexed(this.ports.audioConverterClock, 'Clock')}
           </div>
           <converter-scope .track=${this.bus} class="screen" .readAudio=${this.running ? this.readAudio : undefined}
             .enabled=${s.audioConverterBypass < 0.5} .dry=${s.audioConverterMix === 0}
@@ -100,7 +100,7 @@ export class ConverterDevice extends OutputDevice {
             .quantizer=${Math.round(s.audioConverterQuantizer)}></converter-scope>
           <div class="primary word">
             ${this.knob(s, 'audioConverterBits', 'Bits', continuous)}
-            ${this.indexed(this.ports.audioConverterQuantizer, 'Quantizer', quantizers)}
+            ${this.indexed(this.ports.audioConverterQuantizer, 'Quantizer')}
           </div>
         </div>
         <div class="bank texture">
@@ -114,8 +114,8 @@ export class ConverterDevice extends OutputDevice {
         </div>
         <div class="filter">
           <div class="choices">
-            ${this.indexed(this.ports.audioConverterFilter, 'Filter', filterTypes)}
-            ${this.indexed(this.ports.audioConverterPosition, 'Position', filterPositions)}
+            ${this.indexed(this.ports.audioConverterFilter, 'Filter')}
+            ${this.indexed(this.ports.audioConverterPosition, 'Position')}
           </div>
           ${guard([s.audioConverterFilter, s.audioConverterPosition, s.audioConverterCutoff, s.audioConverterResonance, host],
             () => response(s, host))}

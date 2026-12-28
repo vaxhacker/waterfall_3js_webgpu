@@ -261,7 +261,7 @@ export class DroneStudio extends InstrumentPanel {
             <stereo-meter bus="Drone" label="Drone dry" .reader=${this.running && s.audioPad && this.meterLevels ? this.dry : undefined}></stereo-meter>
           </div>
         </div>
-        ${this.indexed('audioPadEnter', 'Enter', ['Now', 'Next bar'])}
+        ${this.indexed('audioPadEnter', 'Enter')}
       </section>
       ${this.sky()}
       <section class="shared" aria-label="Shared with Choir">

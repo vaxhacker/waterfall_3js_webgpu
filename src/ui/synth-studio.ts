@@ -1,7 +1,7 @@
 import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { synthAdvice, synthPatterns, synthReader, synthTrigger } from '../sim/sequencer'
+import { synthAdvice, synthReader, synthTrigger } from '../sim/sequencer'
 import { bassWaveIndex, bassWaves } from '../sim/bass-waves'
 import { HeldSettings } from './held-value'
 import { channelIndicator } from './channel-indicator'
@@ -13,7 +13,6 @@ import { phraseGraphic, stepLights } from './synth-phrase'
 import styles from './styles/synth-studio.css'
 
 const presetTip = 'Recall the Synth sound and matching notes together. Keep the bass wave, a level you set and the mixer settings. Use Synth pattern for notes alone.'
-const names = synthPatterns.map(({ name }, i) => `${i} · ${name}`)
 // The mascot watches the sounding step. Its eyes stay still when paused
 // and for users who prefer reduced motion.
 const mascot = html`<svg viewBox="0 0 88 68" aria-hidden="true" class="frog">
@@ -188,7 +187,7 @@ export class SynthStudio extends InstrumentPanel {
         <section class="variation" aria-label="Pattern and bass generator">
           ${this.waveDial(!!phrase.soft && !triggered)}
           <div class="phrase">
-            ${this.indexed('audioSynthPattern', 'Synth pattern', names)}
+            ${this.indexed('audioSynthPattern', 'Synth pattern')}
             <span class="purpose">Notes only · next ${triggered ? 'impact' : 'attack'}</span>
           </div>
           <div class="generator">

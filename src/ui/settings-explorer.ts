@@ -48,7 +48,6 @@ import './scene-folders'
 import './search-field'
 import './setting-about'
 import './setting-brief'
-import './setting-value'
 import './setting-folder'
 import './setting-frame'
 import './setting-list'
@@ -460,7 +459,7 @@ export class SettingsExplorer extends SettingsPanel {
   private get editing() {
     const active = this.shadowRoot?.activeElement
     return !!active?.matches('setting-list, setting-row, setting-folder, settings-folders, scene-recipe') ||
-      !!active?.shadowRoot?.activeElement?.matches('setting-value')
+      !!active?.shadowRoot?.activeElement?.matches('setting-row[inline]')
   }
   /** The keyboard is on the A/B mix. Crossing its middle hands over the other
    * scene, but its controls stay. */
@@ -837,9 +836,9 @@ export class SettingsExplorer extends SettingsPanel {
   }
   private readonly detail = (node: ExplorerNode, open: boolean) => {
     const { id, field, folder, unused } = node
-    if (field && !this.searching && inlineFolder(id)) return html`<setting-value bare .field=${field}
-      .alias=${node.label} .feed=${this.feed} .editKey=${this.folders.actionFor}
-      @click=${(event: Event) => event.stopPropagation()}></setting-value>`
+    if (field && !this.searching && inlineFolder(id)) return html`<setting-row inline compactSliders .field=${field}
+      .alias=${node.label} .feed=${this.feed}
+      @click=${(event: Event) => event.stopPropagation()}></setting-row>`
     if (field) return html`<setting-brief .feed=${this.feed} .field=${field} .valueless=${open}></setting-brief>`
     // While searching, the only number is that of the matches.
     return folder && !unused && !isBranch(id) && !this.searching ? html`<folder-brief .feed=${this.feed} .folder=${folder.id}></folder-brief>` : undefined

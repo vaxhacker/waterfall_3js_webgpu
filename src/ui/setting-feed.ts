@@ -27,33 +27,38 @@ export class SettingFeed {
   }
 }
 
-/** Reads a feed while it is on the page. */
+/** Follow a feed while a Lit host is connected. Reused rows can change
+ * source, and moving a row must never leave two subscriptions behind. */
+export function readFeed(host: LitElement & { feed?: SettingFeed },
+  read: (feed: SettingFeed) => void) {
+  let source: SettingFeed | undefined
+  let stop: (() => void) | undefined
+  const disconnect = () => {
+    stop?.()
+    source = stop = undefined
+  }
+  host.addController({
+    hostConnected() { if (host.hasUpdated && host.feed) host.requestUpdate() },
+    hostUpdate() {
+      if (!host.isConnected) return
+      const { feed } = host
+      if (source !== feed) {
+        disconnect()
+        source = feed
+        if (feed) stop = feed.read(() => read(feed))
+      }
+      if (feed) read(feed)
+    },
+    hostDisconnected: disconnect,
+  })
+}
+
 export abstract class FeedReader extends LitElement {
   static override properties: PropertyDeclarations = { feed: { attribute: false } }
   declare feed: SettingFeed
-  private source: SettingFeed | undefined
-  private stop: (() => void) | undefined
-
-  /** Look at the feed, and ask for an update only if something shows. */
+  constructor() {
+    super()
+    readFeed(this, () => this.read())
+  }
   protected abstract read(): void
-  override connectedCallback() {
-    super.connectedCallback()
-    if (this.hasUpdated) this.requestUpdate()
-  }
-  protected override willUpdate() {
-    if (!this.isConnected) return
-    // A list may reuse its DOM when its owner supplies another feed.
-    if (this.source !== this.feed) {
-      this.stop?.()
-      this.source = this.feed
-      this.stop = this.feed?.read(() => this.read())
-    }
-    if (this.feed) this.read()
-  }
-  override disconnectedCallback() {
-    this.stop?.()
-    this.source = undefined
-    this.stop = undefined
-    super.disconnectedCallback()
-  }
 }
