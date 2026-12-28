@@ -85,19 +85,19 @@ test('2× processing follows the high-rate response without changing the host cl
   const points = [{ ...bell, hz: 18000, q: 1 }]
   const frequencies = [9500, 16000, 18000, 20000]
   const expected = masterCurve(points, 2 * rate, 1, false, frequencies, 1, 0)
+  const live = masterCurve(points, rate, 1, true, frequencies, 1, 0)
+  for (const [i, value] of live.entries()) close(value, expected[i], .002)
   const base = masterCurve(points, rate, 1, false, frequencies, 1, 0)
   assert.ok(Math.abs(expected[0] - base[0]) > 1)
-  for (const engine of [1, 2]) {
-    const h = masterKernel(points, rate, engine, true)
-    const d = masterDelay(rate, engine, true)
-    for (const [i, hz] of frequencies.entries()) close(db(measure(h, hz / rate, d)), expected[i], 0.002)
-  }
+  const h = masterKernel(points, rate, 2, true)
+  const d = masterDelay(rate, 2, true)
+  for (const [i, hz] of frequencies.entries()) close(db(measure(h, hz / rate, d)), expected[i], 0.002)
 })
 
 test('the preview measures the actual mixed kernel, with and without phase cancellation', () => {
   const sections = [bell, { ...bell, type: 'highpass', hz: 75 }, { ...bell, type: 'highshelf', hz: 9200, gain: -8 }]
   const frequencies = [31.4, 67.3, 82, 103.7, 709, 1173, 3021, 7643, 19749]
-  for (const [engine, oversample] of [[1, true], [2, false], [3, true], [4, false]]) {
+  for (const [engine, oversample] of [[2, false], [3, true], [4, false]]) {
     const d = masterDelay(rate, engine, oversample)
     const h = masterKernel(sections, rate, engine, oversample)
     const curve = masterCurve(sections, rate, engine, oversample, frequencies, 0.62, 0.38)
@@ -116,6 +116,24 @@ test('the longest kernel remains stable at 192 kHz across the 16-bit FFT index b
 test('oversampled corners respect the original Nyquist limit on low-rate devices', () => {
   const saved = { ...bell, hz: 20000 }
   const limited = { ...bell, hz: 16000 * 0.49 }
-  assert.deepEqual(masterKernel([saved], 16000, 1, true), masterKernel([limited], 16000, 1, true))
+  assert.deepEqual(masterKernel([saved], 16000, 2, true), masterKernel([limited], 16000, 2, true))
+  for (const hz of [16000, 32000]) {
+    const corner = .49 * hz
+    const point = { ...saved, type: 'highpass', q: Math.SQRT1_2 }
+    const [value] = masterCurve([point], hz, 1, true, [corner], 1, 0)
+    close(value, db(Math.SQRT1_2), .001)
+    close(db(measure(masterKernel([point], hz, 4, true), .49, 8192)), db(Math.SQRT1_2), .01)
+  }
   assert.equal(saved.hz, 20000)
+})
+
+test('minimum phase resolves slow poles even with the 2× converter active', () => {
+  for (const hz of [20, 60, 240]) {
+    const peak = { ...bell, q: 20, hz, gain: 24 }
+    const notch = { ...peak, type: 'notch' }
+    close(masterCurve([peak], rate, 1, true, [hz], 1, 0)[0], 24, .001)
+    assert.ok(masterCurve([notch], rate, 1, true, [hz], 1, 0)[0] < -100)
+    const low = { ...peak, gain: -24 }
+    close(masterCurve([low, low], rate, 1, true, [hz], 1, 0)[0], -48, .001)
+  }
 })

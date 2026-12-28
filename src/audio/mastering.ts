@@ -33,12 +33,14 @@ export function masterCoefficients({ type, hz, q, gain }: MasterSection, rate: n
 }
 
 const scale = (rate: number) => rate <= 48000 ? 1 : rate <= 96000 ? 2 : 4
-const halfBandRadius = 128
+// Keep the entire 20 kHz dial (or the 0.49 × rate ceiling) inside the
+// passband, even on 16/32 kHz devices with a very narrow transition.
+const radius = (rate: number) => 20000 > rate * .46 ? 512 : 128
 
 /** One delay per lane regardless of band count. The resampling delay
  * disappears in linear mode when we take the aggregate magnitude. */
 export function masterDelay(rate: number, engine: number, oversample: boolean) {
-  if (engine < 2) return engine === 1 && oversample ? halfBandRadius / 2 : 0
+  if (engine < 2) return engine === 1 && oversample ? radius(rate) / 2 : 0
   return (2048 << (engine - 2)) * scale(rate)
 }
 
@@ -47,7 +49,8 @@ export function masterDelay(rate: number, engine: number, oversample: boolean) {
 // Fold both rate-conversion filters into this symmetric, gain-two halfband
 // (Kaiser β=14). Process its impulse at twice the rate and keep every other
 // sample. The even polyphase branch is exactly unity for a flat setting.
-export function doubleRateImpulse() {
+export function doubleRateImpulse(rate = 48000) {
+  const halfBandRadius = radius(rate)
   function i0(x: number) {
     let sum = 1, term = 1
     for (let j = 1; j <= 32; j++) {
@@ -67,19 +70,53 @@ export function doubleRateImpulse() {
   return h
 }
 
-let converter: Float64Array | undefined
+const converters = new Map<number, Float64Array>()
+function converter(rate: number) {
+  const width = radius(rate)
+  let taps = converters.get(width)
+  if (!taps) {
+    taps = doubleRateImpulse(rate)
+    converters.set(width, taps)
+  }
+  return taps
+}
+
+function corner(point: MasterSection, rate: number) {
+  return point.hz > rate * .49 ? { ...point, hz: rate * .49 } : point
+}
+
+// Exact two-phase form of a recursive section at twice the host rate.
+// Multiply B(z)/A(z) by A(-z)/A(-z). The denominator now has only
+// even powers. Group adjacent odd/even samples into one host frame.
+// The odd branch crosses back to even one frame later.
+export function doubleRateSection(point: MasterSection, rate: number) {
+  const [b0, b1, b2, , a1, a2] = masterCoefficients(corner(point, rate), 2 * rate)
+  return {
+    feedback: [1, 2 * a2 - a1 * a1, a2 * a2],
+    even: [b0, b2 - b1 * a1 + b0 * a2, b2 * a2],
+    odd: [b1 - b0 * a1, b1 * a2 - b2 * a1],
+  }
+}
+
+// K[2n] is a single unit tap. K[2n-1] starts with the one-frame
+// cross-phase delay and includes the complete interpolation filter.
+export function doubleRateOutput(rate: number) {
+  const h = converter(rate)
+  const even = new Float32Array(radius(rate) + 1)
+  even[radius(rate) / 2] = 1
+  const odd = Float32Array.from(even, (_, i) => i ? h[2 * i - 1]! : 0)
+  return { even, odd }
+}
+
 function impulse(sections: readonly MasterSection[], rate: number, length: number, doubled: boolean) {
   const factor = doubled ? 2 : 1
   const x = new Float64Array(length * factor)
-  if (doubled) {
-    converter ??= doubleRateImpulse()
-    x.set(converter)
-  } else x[0] = 1
-  let end = doubled ? 2 * halfBandRadius + 1 : 1
+  if (doubled) x.set(converter(rate))
+  else x[0] = 1
+  let end = doubled ? converter(rate).length : 1
   for (const point of sections) {
     // An internal higher rate cannot restore frequencies above host Nyquist.
-    const corner = point.hz > rate * 0.49 ? { ...point, hz: rate * 0.49 } : point
-    const [b0, b1, b2, , a1, a2] = masterCoefficients(corner, rate * factor)
+    const [b0, b1, b2, , a1, a2] = masterCoefficients(corner(point, rate), rate * factor)
     let u = 0, v = 0
     // Above the bass range a section can decay thousands of frames before
     // the window ends. Stop before subnormal arithmetic dominates a drag.
@@ -119,14 +156,13 @@ function transform(size: number) {
 
 function design(sections: readonly MasterSection[], rate: number, engine: number, doubled: boolean) {
   const delay = masterDelay(rate, engine, doubled)
-  const linear = engine >= 2
-  const length = linear ? 2 * delay : 16384 * scale(rate)
+  if (engine < 2) throw new RangeError('Only linear phase uses a finite EQ kernel')
+  const length = 2 * delay
   if (!sections.length) {
     const flat = new Float32Array(length)
     flat[delay] = 1
     return flat
   }
-  if (!linear) return new Float32Array(impulse(sections, rate, length, doubled))
 
   // Transform one cascade, removing its phase only after combining bands.
   // Use a longer analysis period to keep ringing away from the window edge.
@@ -199,7 +235,7 @@ export function masterCurve(
 ) {
   const db = (x: number, y: number) => 20 * Math.log10(Math.max(1e-6, Math.hypot(dry + wet * x, wet * y)))
   if (!wet || !sections.length) return frequencies.map(() => db(1, 0))
-  if (engine >= 2 || oversample) {
+  if (engine >= 2) {
     const item = kernel(sections, rate, engine, oversample)
     item.spectrum ??= analyze(item.taps, masterDelay(rate, engine, oversample))
     const { re, im } = item.spectrum
@@ -208,9 +244,8 @@ export function masterCurve(
       return db(interpolate(re, x), interpolate(im, x))
     })
   }
-  const cascade = sections.map(point => masterCoefficients(point, rate))
-  return frequencies.map(hz => {
-    const w = 2 * Math.PI * Math.min(0.5, hz / rate)
+  const cascade = sections.map(point => masterCoefficients(corner(point, rate), oversample ? 2 * rate : rate))
+  function response(w: number) {
     const c = Math.cos(w), s = Math.sin(w)
     let x = 1, y = 0
     for (const [b0, b1, b2, , a1, a2] of cascade) {
@@ -223,6 +258,20 @@ export function masterCurve(
       y = x * v + y * u
       x = next
     }
-    return db(x, y)
+    return { x, y }
+  }
+  return frequencies.map(hz => {
+    const w = 2 * Math.PI * Math.min(0.5, hz / rate)
+    if (!oversample) {
+      const { x, y } = response(w)
+      return db(x, y)
+    }
+    // Downsampling folds the filtered image into the baseband. The
+    // symmetric converter's two weights add to one after delay removal.
+    const h = converter(rate), center = radius(rate)
+    let k = .5
+    for (let i = 1; i < center; i += 2) k += h[center + i]! * Math.cos(w * i / 2)
+    const base = response(w / 2), image = response(w / 2 + Math.PI)
+    return db(k * base.x + (1 - k) * image.x, k * base.y + (1 - k) * image.y)
   })
 }

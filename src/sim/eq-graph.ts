@@ -1,5 +1,5 @@
 import { masterDelay } from '../audio/mastering'
-import { masteringLane } from './mastering-path'
+import { masteringLane, prepareMinimum } from './mastering-path'
 import { atAudioTime, audioNodes, stereoAnalysers } from './audio-nodes'
 import { eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from './equalizer'
 
@@ -54,7 +54,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
         }
       }
     }
-    return { end, update }
+    return { end, update, close: undefined }
   }
 
   // A mastering lane combines the two common cuts and its eight bands
@@ -151,6 +151,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
     level: level.gain,
     disconnect() {
       input.disconnect(entry)
+      for (const { bank } of paths) bank.close?.()
       for (const node of nodes) node.disconnect()
     },
   }
@@ -271,6 +272,7 @@ export function createEqualizer<B extends EQBus>(
   }
   let active: ReturnType<typeof wetPath> | undefined
   let latest: Tuning<B> | undefined
+  let ready: Promise<void> | undefined
   let processing = false
   let solo: EQSolo | undefined
   let closed = false
@@ -292,6 +294,7 @@ export function createEqualizer<B extends EQBus>(
     }
     if (!changed) return
     const plan = eqPlan(bus, s, solo)
+    if (plan.engine === 1 && plan.wet) ready ??= prepareMinimum(ctx)
     const wait = plan.wet ? masterDelay(ctx.sampleRate, plan.engine, plan.oversample) / ctx.sampleRate : 0
     // A knob drag can send dozens of kernel edits during one Max delay.
     // Finish the current handoff, then apply just the most recent frame.
@@ -307,9 +310,12 @@ export function createEqualizer<B extends EQBus>(
     }
     seconds = wait
     // Choosing a lane view alone must not allocate a stereo matrix.
-    const process = !!(plan.wet && (wait || plan.common.length ||
+    // Flat delayed audio still needs a clock, but it must not open a
+    // parallel return and add a second dry copy to the mix.
+    const shaped = !!(plan.wet && (plan.common.length ||
       plan.lanes.some(lane => lane.filters.length || (plan.mode && lane.level !== 1))))
-    processing = process || Math.abs(plan.dry + plan.wet - 1) > 1e-8
+    const process = !!wait || shaped
+    processing = shaped || Math.abs(plan.dry + plan.wet - 1) > 1e-8
     const replace = process && !active?.matches(plan)
     const fill = !first && replace ? wait : 0
     const start = now + lead + fill
@@ -408,6 +414,7 @@ export function createEqualizer<B extends EQBus>(
   }
   return {
     input, output, update, scope, disconnect,
+    get ready() { return ready },
     get seconds() { return seconds },
     get processing() { return processing },
     get observed() { return !!(solo || readers.size) },
