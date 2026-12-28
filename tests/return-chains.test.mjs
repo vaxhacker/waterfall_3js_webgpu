@@ -91,10 +91,11 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
   const s = {
     ...m.preset(0), effectChains: { Birds: ['Reverb'], TapeA: ['Reverb'], TapeB: ['Reverb'], Master: ['Reverb', 'Glue'] },
     ...m.localPatch('Birds', { ...m.areaPresets['Below the pool'], audioReverbMix: 76.5 }),
-    ...m.localPatch('TapeA', m.reverbPresets['Lake echo']),
+    ...m.localPatch('TapeA', { ...m.reverbPresets['Steel mist'], audioTankBlend: 66, audioTankSag: 42 }),
     ...m.localPatch('TapeB', { ...m.reverbPresets['Zero gravity'], audioReverbBypass: 1 }),
-    ...m.localPatch('Master', m.reverbPresets['Reverse hit']),
+    ...m.localPatch('Master', m.reverbPresets['Spring runoff']),
     audioArea: 0, audioRoom: 1, audioTail: 5.8, audioTapeBLevel: -60,
+    audioTankModel: 4, audioTankDecay: 2.8, audioTankDark: 18, audioTankMotion: 73, audioTankValve: 1,
   }
   assert.ok(m.needsArea(s))
   assert.equal(m.needsArea({ ...s, effectChains: {} }), false)
@@ -103,7 +104,8 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
   const expected = m.areaResponse({ ...s, ...m.areaPresets['Below the pool'] })
   assert.deepEqual(room.taps, expected.taps)
   assert.notDeepEqual(room.taps, world.taps)
-  for (const [key, bit] of [['audioFxBirdsReverbMix', 16], ['audioFxMasterPredelay', 1]]) {
+  for (const [key, bit] of [['audioFxBirdsReverbMix', 16], ['audioFxMasterPredelay', 1],
+    ['audioFxTapeATankBlend', 16], ['audioTankDark', 16], ['audioFxMasterTankGrid', 1]]) {
     Object.assign(s, m.editMapping(s, { key, bit, amount: -0.24, lane: 3 }))
   }
   const camera = new m.CameraRig(), sim = new m.Simulation()
@@ -116,9 +118,12 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
     assert.deepEqual(other.effectChains, s.effectChains)
     assert.deepEqual(other.routes, s.routes)
     assert.deepEqual(other.chainLanes, s.chainLanes)
-    for (const key of [...m.insertKeys, 'audioArea', 'audioTail', 'audioTapeBLevel']) assert.equal(other[key], s[key], key)
+    for (const key of [...m.insertKeys, ...Object.keys(m.reverbDefaults), 'audioTapeBLevel']) assert.equal(other[key], s[key], key)
     const live = m.modulate(other, 0, { value: 0, lane: () => 0.75 })
     assert.ok(live.audioFxBirdsReverbMix < s.audioFxBirdsReverbMix)
+    assert.ok(live.audioFxTapeATankBlend < s.audioFxTapeATankBlend)
+    assert.ok(live.audioTankDark < s.audioTankDark)
+    assert.equal(live.audioTankBlend, s.audioTankBlend)
     assert.equal(live.audioFxTapeAReverbMix, s.audioFxTapeAReverbMix)
   }
 })

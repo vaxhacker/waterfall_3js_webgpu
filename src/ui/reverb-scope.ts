@@ -1,3 +1,5 @@
+import { visibleTank } from './tank-drawing'
+import { tankDuration, tankNames } from '../sim/vintage-room-design'
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import type { AreaResponse } from '../sim/environmental-acoustics'
@@ -27,27 +29,35 @@ function preview(s: Timing, delay: number, area?: AreaResponse) {
   const stretch = ir.seconds * Math.round(s.audioSize) / 100
   const length = Math.min(stretch, Math.max(12, ir.seconds))
   const mix = s.audioArea / 100
+  const model = visibleTank(s)
+  const part = model ? s.audioTankBlend / 100 : 0
+  const tank = model ? tankDuration(s) : 0
   const taps = area?.taps.filter((tap) => tap.gain > 0) ?? []
   const tail = Math.max(s.audioTail, mix * (area?.decay ?? 0))
-  const end = delay + Math.max(0.1, mix === 1 ? 0 : length, tail, ...taps.map((tap) => tap.delay))
+  const end = delay + Math.max(0.1, mix === 1 || part === 1 ? 0 : length, tank, tail, ...taps.map((tap) => tap.delay))
   const scale = end <= 0.5 ? 0.01 : end <= 4 ? 0.05 : end <= 12 ? 0.25 : 1
   const step = Math.ceil(end / (4 * scale)) * scale
   const x = (time: number) => 100 * time / step
   const start = x(delay)
   const guide = `M${start} 0L${x(delay + tail)} 60`
-  const name = mix === 1 ? 'Scene' : rooms[index]?.name ?? 'Impulse'
+  const name = mix === 1 ? 'Scene' : model ? tankNames[model] : rooms[index]?.name ?? 'Impulse'
+  const tankLabel = model === 4 ? 'Gate' : 'Decay'
+  const rise = .035 + .0038 * s.audioTankMotion
+  const gate = `M${start} 60L${x(delay + tank * rise)} 0H${x(delay + tank * .882)}L${x(delay + tank)} 60`
+  const shape = model === 4 ? gate : `M${start} 0L${x(delay + tank)} 60`
   const readout = mix === 1
     ? area ? `${taps.length} paths` : 'waiting'
     : duration(length) + (length < stretch ? ' cap' : '')
   return html`
     <header>
-      <span class="impulse">${mix === 1 ? 'Scene' : 'Impulse'} <b>${readout}</b></span>
+      ${part < 1 ? html`<span class="impulse">${mix === 1 ? 'Scene' : 'Impulse'} <b>${readout}</b></span>` : nothing}
+      ${model ? html`<span class="tank">${tankLabel} <b>${duration(tank)}</b></span>` : nothing}
       <span class="extension">Tail <b>${tail ? duration(tail) : 'Off'}</b></span>
     </header>
     <div class="plot">
       <svg viewBox="0 0 400 60" preserveAspectRatio="none" role="img"
-        aria-label=${`Reverb preview · ${name}, ${readout}. Tail ${duration(tail)}.`}
-        aria-description="Relative energy over time from the first pre-delay. Spikes mark scene reflections. The dashed guide falls by 60 dB over the nominal decay.">
+        aria-label=${`Reverb preview · ${name}, ${model ? tankLabel + ' ' + duration(tank) : readout}. Tail ${duration(tail)}.`}
+        aria-description="Relative energy over time from the first pre-delay. Spikes mark scene reflections. The vintage guide shows the target decay or gate envelope. Dashes show the added tail.">
         <defs>
           <clipPath id="window"><rect width=${x(delay + length)} height="60"/></clipPath>
           <linearGradient id="shade" class="impulse" x2="0" y2="1">
@@ -55,11 +65,15 @@ function preview(s: Timing, delay: number, area?: AreaResponse) {
             <stop offset="1" stop-color="currentColor" stop-opacity=".08"/>
           </linearGradient>
         </defs>
-        ${mix < 1 ? svg`<g class="impulse" clip-path="url(#window)" opacity=${1 - mix * 0.75}>
+        ${mix < 1 && part < 1 ? svg`<g class="impulse" clip-path="url(#window)" opacity=${(1 - part) * (1 - mix * .75)}>
           <g transform=${`translate(${start} 0) scale(${x(stretch) / ir.bins} 1)`}>
             <path class="bars" d=${ir.bars}/>
             <path class="outline" d=${ir.outline}/>
           </g>
+        </g>` : nothing}
+        ${model ? svg`<g class="tank" opacity=${Math.sqrt(part * (1 - mix))}>
+          <path class="fill" d=${`${shape}H${start}Z`}/>
+          <path d=${shape} stroke-width="2"/>
         </g>` : nothing}
         ${taps.map((tap) => svg`<path class="reflection"
           d=${`M${x(delay + tap.delay)} 60V${Math.min(60, -20 * Math.log10(tap.gain))}`}/>`)}
@@ -99,7 +113,7 @@ class ReverbScope extends LitElement {
     const start = Math.min(left, right)
     const area = s.audioArea ? this.readArea?.(this.local ? s : undefined) : undefined
     return html`
-      ${guard([s.audioRoom, s.audioSize, start, s.audioTail, s.audioArea, area], () =>
+      ${guard([s.audioRoom, s.audioSize, start, s.audioTail, s.audioArea, s.audioTankModel, s.audioTankBlend, s.audioTankMotion, s.audioTankDecay, area], () =>
         preview(s, start, area))}
       <footer>
         <span>Pre-delay</span>

@@ -76,7 +76,9 @@ export async function checkReverbDevice(page) {
     // Every preset is a single scoped write. A scene program keeps both
     // the impulse and modulation rate from the last impulse program.
     const programs = await preset.locator('optgroup option').allTextContents()
-    assert.equal(programs.length, 18)
+    assert.equal(programs.length, 22)
+    assert.deepEqual(await preset.locator('optgroup[label="Vintage spaces"] option').allTextContents(),
+      ['Hall at dusk', 'Steel mist', 'Spring runoff', 'Flash flood'])
     const digital = 'optgroup[label="1980s digital"] option'
     assert.deepEqual(await preset.locator(digital).allTextContents(), ['’80s kit', 'Reverse hit', 'Stepped bloom', 'Neon hall'])
     assert.equal(await room.locator(digital).count(), 4)
@@ -93,7 +95,23 @@ export async function checkReverbDevice(page) {
       assert.deepEqual(await read('routes'), { audioTail: 4 })
     }
 
+    await load('Spring runoff')
+    assert.equal(await read('audioTankModel'), 3)
+    assert.equal(await read('audioTankValve'), 1)
+    await host.locator('.socket[data-hot]').filter({ hasText: '12AX7' }).waitFor()
+    assert.equal(await scope.locator('.outline').count(), 0)
+    assert.match(await scope.locator('header').innerText(), /Decay\s+2.1 s/)
+    const vintage = field('Vintage space')
+    await vintage.selectOption({ label: 'Gated bloom' })
+    assert.match(await scope.locator('header').innerText(), /Gate\s+206 ms/)
+    await dial('Tank blend').press('Home')
+    assert.equal(await read('audioTankBlend'), 0)
+    assert.equal(await scope.locator('.outline').count(), 1)
+    assert.equal(await scope.locator('g.tank').count(), 0)
+    await load('Flash flood')
+    assert.match(await scope.locator('header').innerText(), /Gate\s+141 ms/)
     await load('Stepped bloom')
+    assert.equal(await read('audioTankModel'), 0)
     assert.equal(await room.inputValue(), '13')
     assert.equal(await host.locator('.family[data-active]').count(), 1)
     assert.match(await scope.locator('header').innerText(), /1.15 s/)
@@ -262,6 +280,11 @@ export async function checkReverbDevice(page) {
     assert.equal(await writes(), start)
     const local = field('Reverb insert preset')
     assert.equal(await room.inputValue(), '5')
+    await local.selectOption({ label: 'Steel mist' })
+    assert.equal(await read('audioFxBirdsTankModel'), 2)
+    assert.equal(await read('audioFxBirdsTankValve'), 2)
+    assert.equal(await read('audioFxBirdsReverbMix'), 27)
+    assert.equal(await read('audioTankModel'), 0)
     await local.selectOption({ label: '’80s kit' })
     assert.match(await scope.locator('header').innerText(), /395 ms/)
     await button('Pin Reverb space').click()

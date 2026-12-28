@@ -29,7 +29,7 @@ export function roomProcessor(
   return createReverb(nodes, gate, wet, spaces.gorge, spaces.read, signal, spaces.rooms)
 }
 
-type Frame = typeof insertReverbDefaults & { audioTempo: number }
+type Frame = typeof insertReverbDefaults & { audioTempo: number; loudness?: number }
 
 // Preserve one room per insert across rack edits. Its wet history can be
 // seconds long. Only the dry route and the feed into the room need to move.

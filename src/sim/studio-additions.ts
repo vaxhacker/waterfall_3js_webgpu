@@ -1,3 +1,4 @@
+import { vintageRoom } from './vintage-room-design'
 import { warmStation } from './audiowarmer-catalog'
 import { flightStation } from './flight-design'
 import { converter, converterStation } from './converter-design'
@@ -13,8 +14,9 @@ const groups = [
   new Set<string>(Object.keys(converterStation)),
   new Set<string>(Object.keys(flightStation)),
   new Set<string>(Object.keys(warmStation)),
+  new Set<string>(Object.keys(vintageRoom.defaults)),
 ]
-const direct = { ...tape.defaults, ...converter.defaults }
+const direct = { ...tape.defaults, ...converter.defaults, ...vintageRoom.defaults }
 export const studioAdditions = new Map<string, number>()
 for (const fields of groups) {
   for (const [key, value] of Object.entries(direct)) if (fields.has(key)) studioAdditions.set(key, value)

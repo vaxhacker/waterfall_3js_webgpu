@@ -271,7 +271,7 @@ export function insertPath(
   const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1 }, keys)
   const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1 }, keys)
   const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1 }, keys)
-  const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96 }, keys)
+  const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96, loudness: 1 }, keys)
   const tapeBypass = aux ? (id === 'TapeA' ? 'audioTapeAHeadBypass' : 'audioTapeBHeadBypass') : keys.audioTapeBypass
   let first = true
   let parallel = false
@@ -417,6 +417,7 @@ export function insertPath(
     }
     if (reverb && readReverb) {
       const frame = readReverb(s)
+      frame.loudness = stepped(loudness)
       frame.audioTempo = s.audioTempo ?? 96
       reverbOn = reverb.update(frame, open, area)
     }

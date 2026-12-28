@@ -1,0 +1,167 @@
+import { valveTable } from '../audio/quad-valve'
+import { audioModule, sceneFailure } from './audio-module'
+import { afterFade, type audioNodes } from './audio-nodes'
+import { tankFields, vintageRoom, type TankFrame } from './vintage-room-design'
+import { tankName, tankSource } from './vintage-room-processor'
+
+const install = audioModule(tankSource)
+type Frame = TankFrame & { audioRoom: number; audioSize: number; loudness?: number }
+type Impulse = (target: GainNode, signal: AbortSignal) => (room: number, size: number) => Promise<void> | undefined
+
+/**
+ * One wet response before the existing early walls, diffusion and long tail.
+ * Keep at most two active tank algorithms. A fast sweep through all models
+ * plays the most recent request when the previous fade ends. Moving an
+ * ordinary dial never rebuilds a tank or posts the whole scene to the worklet.
+ */
+export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: AudioNode, sink: GainNode,
+  signal: AbortSignal, openImpulse: Impulse) {
+  const { ctx, gain } = nodes
+  const failure = sceneFailure(ctx)
+  const state = { ...vintageRoom.defaults, loudness: 1 }
+  let room = 0, stretch = 100, enabled = false, revision = 0
+  let registered = false, pending: Promise<void> | undefined
+  let filter: Float64Array | undefined
+
+  function adjust(level: GainNode, value: number) {
+    if (ctx.currentTime === 0) nodes.initialize(level.gain, value)
+    else nodes.set(level.gain, value, .019)
+  }
+  function impulse() {
+    const level = gain(playing || fading ? 0 : 1), stop = new AbortController()
+    const select = openImpulse(level, stop.signal)
+    level.connect(sink)
+    return {
+      level, select,
+      close() {
+        stop.abort()
+        level.disconnect()
+      },
+    }
+  }
+  function circuit(model: number) {
+    filter ??= valveTable(ctx.sampleRate)
+    const level = gain(0)
+    const processor = new AudioWorkletNode(ctx, tankName, {
+      channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],
+      processorOptions: { ...state, audioTankModel: model, filter },
+    })
+    processor.onprocessorerror = () => {
+      if (playing?.processor !== processor || signal.aborted) return
+      failure.note()
+      playing.close()
+      playing = undefined
+      sync()
+    }
+    source.connect(processor).connect(level).connect(sink)
+    return {
+      processor, level, model, revision,
+      close() {
+        processor.onprocessorerror = null
+        processor.port.postMessage('close')
+        processor.port.close()
+        source.disconnect(processor)
+        processor.disconnect()
+        level.disconnect()
+      },
+    }
+  }
+
+  let ir: ReturnType<typeof impulse> | undefined, park: (() => void) | undefined
+  let playing: ReturnType<typeof circuit> | undefined, fading: (() => void) | undefined
+  function releaseIR() {
+    ir?.close()
+    ir = undefined
+    park = undefined
+  }
+  function ordinary(amount: number) {
+    if (!amount) {
+      if (ir && !park) {
+        adjust(ir.level, 0)
+        if (!ctx.currentTime) releaseIR()
+        else park = afterFade(ctx, .22, releaseIR)
+      }
+      return
+    }
+    park?.()
+    park = undefined
+    ir ??= impulse()
+    adjust(ir.level, amount)
+    return ir.select(room, stretch)
+  }
+  function retire() {
+    const last = playing
+    if (!last) return
+    playing = undefined
+    if (!ctx.currentTime) return last.close()
+    adjust(last.level, 0)
+    const cancel = afterFade(ctx, .2, () => {
+      last.close()
+      fading = undefined
+      if (!signal.aborted) sync()
+    })
+    fading = () => {
+      cancel()
+      last.close()
+    }
+  }
+  function sync() {
+    if (signal.aborted) return
+    const chosen = enabled && state.audioTankBlend > 0 && registered && !failure.lasts ? Math.round(state.audioTankModel) : 0
+    if (!fading && playing?.model !== chosen) {
+      retire()
+      if (chosen) {
+        try {
+          playing = circuit(chosen)
+        } catch {
+          failure.note()
+        }
+      }
+    }
+    const part = playing && chosen ? state.audioTankBlend / 100 : 0
+    if (playing) {
+      adjust(playing.level, Math.sin(part * Math.PI / 2))
+      if (playing.model === chosen && playing.revision !== revision) {
+        playing.processor.port.postMessage(state)
+        playing.revision = revision
+      }
+    }
+    // On initial offline setup wait for installation instead of allocating
+    // a large, completely inaudible convolver. A failed module restores it.
+    if (pending && !ir && !ctx.currentTime && state.audioTankBlend === 100 && state.audioTankModel >= .5) return
+    return ordinary(enabled && part < 1 ? Math.cos(part * Math.PI / 2) : 0)
+  }
+  signal.addEventListener('abort', () => {
+    park?.()
+    releaseIR()
+    fading?.()
+    playing?.close()
+    playing = undefined
+  }, { once: true })
+
+  return (s: Frame, active: boolean) => {
+    if (signal.aborted) return
+    enabled = active
+    room = Math.round(s.audioRoom)
+    stretch = Math.round(s.audioSize)
+    if (state.loudness !== (s.loudness ?? 1)) {
+      state.loudness = s.loudness ?? 1
+      revision++
+    }
+    for (const key of tankFields) {
+      const value = s[key] ?? vintageRoom.defaults[key]
+      if (state[key] === value) continue
+      state[key] = value
+      if (key !== 'audioTankBlend') revision++
+    }
+    if (enabled && state.audioTankModel >= .5 && state.audioTankBlend > 0 && ctx.audioWorklet &&
+        !pending && !registered && !failure.lasts) {
+      pending = install(ctx).then(() => { registered = true }, () => failure.note()).then(() => {
+        pending = undefined
+        return sync()
+      })
+    }
+    const ready = sync()
+    return pending ?? ready
+  }
+}

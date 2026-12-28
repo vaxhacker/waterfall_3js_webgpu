@@ -1,3 +1,4 @@
+import { vintageRoom } from './vintage-room-design'
 import { brand } from '../brand'
 import { areaReverb } from './environmental-design'
 
@@ -197,6 +198,7 @@ export const reverbDefaults = {
   audioDamping: 5500,
   audioWander: 0,
   audioWanderRate: 0.31,
+  ...vintageRoom.defaults,
 }
 export type ReverbSettings = typeof reverbDefaults
 export function reverbDelay(s: ReverbSettings & { audioTempo: number }) {
@@ -217,9 +219,11 @@ export const reverbControls = {
   audioDamping: ['Reverb cutoff', 400, 16000, 10, 'Hz'],
   audioWander: ['Tail modulation', 0, 12, 0.1, 'ms'],
   audioWanderRate: ['Modulation rate', 0.05, 2, 0.01, 'Hz'],
+  ...vintageRoom.controls,
 } as const
 export const reverbAdvice: Record<keyof ReverbSettings, string> = {
   ...areaReverb.advice,
+  ...vintageRoom.advice,
   audioRoom:
     'Choose the sound of a recorded or simulated space. If a recording is missing, the simulated gorge plays.',
   audioPredelay: 'Wait up to one second before the reflections start. Adds to the beat pre-delay.',
@@ -331,5 +335,21 @@ export const reverbPresets = {
     audioWander: 3.4,
     audioWanderRate: 0.19,
     audioTail: 36.8,
+  }),
+  'Hall at dusk': patch(14, {
+    audioTankModel: 1, audioTankDecay: 5.8, audioTankDark: 52, audioTankMotion: 61,
+    audioPredelay: 34, audioWidth: 119, audioDamping: 10800, audioLowCut: 83,
+  }),
+  'Steel mist': patch(9, {
+    audioTankModel: 2, audioTankDecay: 3.2, audioTankDark: 28, audioTankMotion: 17,
+    audioTankValve: 2, audioTankGrid: 12, audioPredelay: 23, audioWidth: 111, audioDamping: 13200,
+  }),
+  'Spring runoff': patch(10, {
+    audioTankModel: 3, audioTankDecay: 2.1, audioTankDark: 16, audioTankMotion: 48,
+    audioTankValve: 1, audioTankGrid: 18, audioPredelay: 4, audioDamping: 9600, audioLowCut: 124,
+  }),
+  'Flash flood': patch(11, {
+    audioTankModel: 4, audioTankDecay: 1.2, audioTankDark: 35, audioTankMotion: 28,
+    audioPredelay: 16, audioDamping: 10000, audioLowCut: 91,
   }),
 }
