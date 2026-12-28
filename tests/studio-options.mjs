@@ -6,6 +6,39 @@ export async function checkStudioOptions(page) {
   const checks = await page.evaluate(async () => {
     const { defaults, deviceKeys, updateWindowStyle } = window.model
     const keys = deviceKeys('Falls')
+    async function choose(root, field, pick) {
+      // Explorer can wrap the native menu in flow-select. The band
+      // count also has a plain select on the device.
+      const choice = root.querySelector('flow-select')
+      if (choice || field === keys.audioWarmBands) {
+        await choice?.updateComplete
+        const menu = choice?.shadowRoot.querySelector('select') ?? root.querySelector('select')
+        if (!menu) throw new Error('Missing native menu for ' + field)
+        const start = menu.selectedIndex
+        const options = Array.from(menu.options, x => x.textContent.trim())
+        menu.selectedIndex = pick
+        menu.dispatchEvent(new Event('change', { bubbles: true }))
+        return { start, options }
+      }
+      // Illustrated options only exist while the picker is open.
+      const picker = root.querySelector('face-picker')
+      if (!picker) throw new Error('Missing illustrated menu for ' + field)
+      await picker.updateComplete
+      const trigger = picker.shadowRoot.querySelector('[role=combobox]')
+      if (trigger.dataset.setting !== field) throw new Error('Wrong menu for ' + field)
+      trigger.click()
+      await picker.updateComplete
+      const items = Array.from(picker.shadowRoot.querySelectorAll('[role=option]'))
+      const selected = items.filter(item => item.ariaSelected === 'true')
+      if (selected.length !== 1 || !items[pick]?.querySelector('svg'))
+        throw new Error('Missing selection or diagram for ' + field)
+      if (!items[pick].getClientRects().length || trigger.ariaExpanded !== 'true')
+        throw new Error('Closed menu for ' + field)
+      const options = items.map(item => item.textContent.trim())
+      if (items[pick].ariaLabel !== options[pick]) throw new Error('Wrong option label for ' + field)
+      items[pick].click()
+      return { start: items.indexOf(selected[0]), options }
+    }
     const results = []
     for (const [field, pick, expected] of [
       ['audioTapeRecordValve', 1, '12AX7'], ['audioTapeAStock', 2, 'High output'],
@@ -13,10 +46,12 @@ export async function checkStudioOptions(page) {
       [keys.audioEchoStock, 1, 'Ferric'], [keys.audioEchoCoils, 1, 'Three springs'],
       [keys.audioConverterSockets, 2, 'Both'], [keys.audioWarmValve, 2, '12AU7'],
       [keys.audioFlightBank, 1, 'Studio'], [keys.audioTankModel, 4, 'Gated bloom'],
+      [keys.audioWarmBands, 1, 'Three bands'],
     ]) {
       for (const name of ['setting-row', 'setting-about']) {
         const el = document.createElement(name)
-        el.style.cssText = 'display:block;width:300px'
+        // An offscreen trigger closes its popover. Keep the fixture above Explorer.
+        el.style.cssText = 'position:fixed;left:0;top:0;display:block;width:300px'
         const base = { ...defaults, [field]: 0, routes: { [field]: 1 } }
         updateWindowStyle(el.style, base)
         const settings = name === 'setting-about' ? { ...base, [field]: pick } : base
@@ -28,17 +63,11 @@ export async function checkStudioOptions(page) {
         try {
           await el.updateComplete
           const root = el.shadowRoot
-          const choice = root.querySelector('flow-select')
-          await choice?.updateComplete
-          const menu = choice?.shadowRoot.querySelector('select') ?? root.querySelector('select')
           const live = root.querySelector('dl dd')?.textContent
           const routes = root.querySelector('parameter-routes')
-          if (!menu || !routes) throw new Error(name + ' missing menu or routes for ' + field)
+          if (!routes) throw new Error(name + ' missing routes for ' + field)
           await routes.updateComplete
-          const start = menu.selectedIndex
-          menu.selectedIndex = pick
-          menu.dispatchEvent(new Event('change', { bubbles: true }))
-          const options = Array.from(menu.options, x => x.textContent.trim())
+          const { start, options } = await choose(root, field, pick)
           const pin = root.querySelectorAll('button.pin')
           pin[0]?.click()
           results.push({ name, field, expected, pick, options, start, live, pins, edits, pinCount: pin.length,
@@ -50,7 +79,7 @@ export async function checkStudioOptions(page) {
     }
     return results
   })
-  assert.equal(checks.length, 20)
+  assert.equal(checks.length, 22)
   for (const row of checks) {
     const info = JSON.stringify(row)
     assert.equal(row.options[row.pick], row.expected, info)
