@@ -384,3 +384,12 @@ test('the lowest, most divided slide fits the lane table and keeps a positive tr
     assert.ok(flow.data.every(Number.isFinite))
   }
 })
+
+test('a bend without a middle shelf leaves the stone and framing alone', () => {
+  for (const slideSteps of [1, 2]) {
+    const s = { ...falls['Sable steps'], slideSteps }
+    const idle = { ...s, slideBend: 1.5, slideFinish: slideSteps === 1 ? .8 : 0 }
+    assert.equal(m.customCourse(idle), false)
+    assert.deepEqual(m.slideFront(idle), m.slideFront(s))
+  }
+})

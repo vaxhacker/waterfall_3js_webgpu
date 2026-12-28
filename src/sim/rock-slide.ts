@@ -83,7 +83,10 @@ export const slideDrops = (s: Settings, quality: number) =>
   s.spray > 0 && s.freeze < 100 ? Math.round([900, 2800, 6500][quality]! * shareOf(s, 'Water')) : 0
 
 /** Keep framing of older scenes unless a course dial shapes the water. */
-export const customCourse = (s: Settings) => slides(s) && courseKeys.some(key => s[key] !== courseDials.defaults[key])
+export const customCourse = (s: Settings) => slides(s) && (
+  s.slideDrop !== slideTop || s.slideSplit > 0 || s.slideSteps > 1 && s.slideFinish > 0 ||
+  s.slideSteps > 2 && s.slideBend !== 0
+)
 const mix = (a: number, b: number, f: number) => a + (b - a) * f
 
 /** The rock these settings describe. The land's own seed varies the ledges. */
@@ -95,7 +98,7 @@ export function slideFront(s: Settings): RockProfile {
     return parts.map((v) => v / sum)
   }
   // No two ledges are alike.
-  const top = s.slideDrop, depths = share(2, .4, 1.4)
+  const top = s.slideDrop, bend = count > 2 ? s.slideBend : 0, depths = share(2, .4, 1.4)
   const drops = share(1, .3, 2.2).map((drop, i) =>
     count === 1 ? drop : mix(drop, i === count - 1 ? .75 : .25 / (count - 1), s.slideFinish))
   const level = count > 1 ? s.slideRun * s.slideLedge : 0, lip = 1.95 * s.lip, gather = s.slideGather
@@ -114,7 +117,7 @@ export function slideFront(s: Settings): RockProfile {
     const narrow = gather > 0 ? mix(1, 1 - .78 * gather, along ** 1.3) : mix(1, 1 - 1.5 * gather, along)
     const half = (gather < 0 && count === 1 ? lip : lip * narrow * (i ? .68 + .62 * vary(i, 4) : 1)) + .06
     return {
-      y: back, middle: i && i < count - 1 ? middle + s.slideBend * Math.sin(Math.PI * along) : middle, half,
+      y: back, middle: i && i < count - 1 ? middle + bend * Math.sin(Math.PI * along) : middle, half,
       nose: Math.min(.72 * height, .07 + s.slideRound * (i ? .5 : .32)),
       depth: i ? level * depths[i]! / rest : 2.55 + over,
       curve: i ? 4 : 5,
@@ -129,7 +132,7 @@ export function slideFront(s: Settings): RockProfile {
     run: s.slideRun - level, bulge: s.slideBulge, notch: .16 + .5 * Math.max(0, gather),
     beds: .02 + .22 * s.slideBeds, bed: .17 + .16 * vary(0, 5), lumps: .1 + .08 * s.slideBeds,
     // Flatten ledges at a turn so lanes crossing them do not have to climb.
-    wander: count > 1 ? Math.min(.42 / (1 + 16 * Math.abs(s.slideBend)), .45 * Math.min(...steps.map((v, i) => drops[i]! * top - v.nose))) : 0,
+    wander: count > 1 ? Math.min(.42 / (1 + 16 * Math.abs(bend)), .45 * Math.min(...steps.map((v, i) => drops[i]! * top - v.nose))) : 0,
     bow: .22, seed, steps,
   }
   const front = count > 2 ? unlike(plain) : plain
