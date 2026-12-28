@@ -4,6 +4,7 @@ import type { BeatScale } from './beat-scale'
 import { DialGesture } from './dial-gesture'
 import { emit } from './events'
 import { SceneGesture } from './scene-gesture'
+import './precise-value'
 import styles from './styles/beat-strip.css'
 
 const duration = (ms: number) => ms >= 10000 ? `${+(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`
@@ -70,9 +71,11 @@ class BeatStrip extends LitElement {
 
   protected override render() {
     const key = this.param
-    const { names, beats, position } = this.scale
+    const { names, beats, position, stepsPerBeat } = this.scale
     const max = names.length - 1
-    const stop = (v: number) => Math.max(0, Math.min(max, Math.round(v)))
+    const stop = (v: number) => Math.max(0, Math.min(max, Math.round(stepsPerBeat ? v * stepsPerBeat - 1 : v)))
+    const saved = (index: number) => stepsPerBeat ? (index + 1) / stepsPerBeat : index
+    const choose = (i: number) => this.set(saved(position(i)))
     const value = stop(this.hand.value ?? this.value)
     const live = this.hand.value === undefined && this.live !== undefined ? stop(this.live) : value
     const at = position(value)
@@ -80,7 +83,8 @@ class BeatStrip extends LitElement {
     const time = this.ms === undefined ? '' : duration(this.ms)
     const reading = [names[value], turning ? `Live ${names[live]}` : '', time].filter(Boolean).join(' · ')
     const interval = beats[live] ?? 0
-    const guide = interval >= 4 ? 'Each block shows a bar of four beats.'
+    const guide = stepsPerBeat ? 'Four steps make one beat. Tap the name to enter a step count.'
+      : interval >= 4 ? 'Each block shows a bar of four beats.'
       : interval ? 'Each block shows a beat, with eight ticks per beat.' : ''
     const hint = [this.idle, this.hint, 'Tap or slide right for longer gaps.', guide,
       key && 'Double-click the strip to reset.'].filter(Boolean).join(' ')
@@ -90,30 +94,35 @@ class BeatStrip extends LitElement {
       const action = delta > 0 ? 'Longer' : 'Shorter'
       const tip = off ? action : `${action} · ${names[position(next)]}`
       return html`<button type="button" aria-label=${`${action} · ${this.label}`}
-        aria-disabled=${off} data-tip=${tip} @click=${() => { if (!off) this.set(position(next)) }}>
+        aria-disabled=${off} data-tip=${tip} @click=${() => { if (!off) choose(next) }}>
         ${delta > 0 ? '+' : '−'}
       </button>`
     }
-    return html`<div class="instrument" ?data-idle=${!!this.idle}>
+    return html`<div class="instrument" ?data-length=${!!stepsPerBeat} ?data-idle=${!!this.idle}>
       <label for="time" data-tip=${hint}>${this.label}</label>
       <div class="screen" ?data-live=${turning} data-tip=${reading}>
-        <div class="reading" part="readout"><strong>${turning ? 'Live ' : ''}${names[live]}</strong>
-          <span>${time || 'Idle'}</span></div>
-        <svg viewBox="0 0 180 24" preserveAspectRatio="none" aria-hidden="true">${pattern(interval)}</svg>
+        <div class="reading" part="readout">${stepsPerBeat && key
+            ? html`<precise-value .scene=${this.scene} .param=${key} .label=${`${this.label} · steps, 4 per beat`}
+              .count=${stepsPerBeat} .value=${saved(value)} .text=${names[value]}
+              .live=${turning ? names[live] : undefined}></precise-value>`
+            : html`<strong>${turning ? 'Live ' : ''}${names[live]}</strong>`}
+          <span>${turning && stepsPerBeat ? 'Live ' : ''}${time || 'Idle'}</span></div>
+        ${stepsPerBeat ? nothing : svg`<svg viewBox="0 0 180 24" preserveAspectRatio="none" aria-hidden="true">${pattern(interval)}</svg>`}
       </div>
       <div class="adjust">
         ${step(-1)}
         <div class="strip" style=${`--count:${names.length}`}>
           <div class="stops" aria-hidden="true">
-            ${names.map((_, i) => html`<i style=${`--height:${5 + 12 * i / max}px`}
+            ${stepsPerBeat ? html`<div class="track" style=${`--written:${100 * at / max}%;--live:${100 * live / max}%`}
+              ?data-moving=${turning}></div>` : names.map((_, i) => html`<i style=${`--height:${5 + 12 * i / max}px`}
               ?data-set=${i === at} ?data-live=${turning && i === position(live)}></i>`)}
           </div>
           <input id="time" type="range" min="0" max=${max} step="1" .value=${String(at)}
             aria-valuetext=${reading} aria-description=${hint} data-tip=${hint}
             data-setting=${key ?? nothing} data-entry
-            @input=${(e: Event) => this.set(position((e.currentTarget as HTMLInputElement).valueAsNumber))}
-            @keydown=${(e: KeyboardEvent) => this.hand.key(e, value)}
-            @pointerdown=${(e: PointerEvent) => this.hand.press(e, value)}
+            @input=${(e: Event) => choose((e.currentTarget as HTMLInputElement).valueAsNumber)}
+            @keydown=${(e: KeyboardEvent) => this.hand.key(e, saved(value))}
+            @pointerdown=${(e: PointerEvent) => this.hand.press(e, saved(value))}
             @lostpointercapture=${this.hand.end}
             @wheel=${(e: WheelEvent) => this.hand.wheel(e)}
             @dblclick=${key ? () => this.set(defaults[key]) : nothing}>

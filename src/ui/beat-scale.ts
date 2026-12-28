@@ -18,4 +18,19 @@ export function beatScale(beats: readonly number[], free = 'Free') {
   const position = (i: number) => reversed ? beats.length - 1 - i : i
   return { beats, names, position }
 }
-export type BeatScale = ReturnType<typeof beatScale>
+export type BeatScale = ReturnType<typeof beatScale> & { stepsPerBeat?: number }
+
+/** Long clocks store the length itself, in steps of one quarter of a beat.
+ * Give the scrubber one stop per step. Keep the saved value in beats. */
+export function beatLengths(maxBeats: number): BeatScale {
+  const stepsPerBeat = 4
+  const beats = Array.from({ length: maxBeats * stepsPerBeat }, (_, i) => (i + 1) / stepsPerBeat)
+  const scale = beatScale(beats)
+  const names = beats.map(n => {
+    if (n < 1 || Number.isInteger(n)) return beatName(n)
+    const whole = Math.floor(n)
+    const steps = Math.round((n - whole) * stepsPerBeat)
+    return `${whole} beat${whole === 1 ? '' : 's'} + ${steps} step${steps === 1 ? '' : 's'}`
+  })
+  return { ...scale, names, stepsPerBeat }
+}

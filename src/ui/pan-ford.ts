@@ -1,5 +1,5 @@
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { panFordPresets } from '../sim/pan-ford-design'
+import { panFordPresets, returnSeconds } from '../sim/pan-ford-design'
 import type { PanFordReading } from '../sim/pan-ford'
 import type { MeterReader } from '../sim/mixer'
 import { openStrip } from './open-strip'
@@ -7,6 +7,7 @@ import type { PictureCamera } from '../sim/scene-crop'
 import type { Parameter, Settings } from '../sim/settings'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { advice } from './advice'
+import { studioBeats } from './studio-options'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
 import { latheKnob } from './lathe-knob'
@@ -134,6 +135,11 @@ export class PanFordStudio extends InstrumentPanel {
     if (cell.kind === 'stop') return html`<div class="cell choice"><button type="button" class="key stop" ?disabled=${!this.running}
       data-tip="Silence every echo that is still ringing. New notes start new ones." @click=${() => emit(this, 'clear-tail', undefined)}>Stop echo</button></div>`
     const { key } = cell, label = nameOf(key), at = Math.round(s[key]), off = !applies(key, s)
+    if (key === 'audioPanFordBeats') return html`<div class="cell pulse" data-cell=${key} ?data-off=${off} ?inert=${off}
+      @focusin=${() => { this.picked = key }} @pointerdown=${() => { this.picked = key }}>
+      <beat-strip .scene=${this.sliderVisit} .param=${key} .label=${label} .scale=${studioBeats(key)}
+        .value=${stored[key]} .live=${s[key]} .ms=${off ? undefined : 1000 * returnSeconds(s, s.audioTempo)}
+        .hint=${advice[key]}></beat-strip></div>`
     if (cell.kind === 'knob') {
       const text = reading(key, s)
       return html`<div class=${cell.big ? 'cell big' : 'cell'} data-cell=${key} ?data-off=${off} ?inert=${off}>

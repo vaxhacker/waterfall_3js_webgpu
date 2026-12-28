@@ -351,6 +351,7 @@ export abstract class SettingsPanel extends LitElement {
       <button class="link" data-setting=${key} aria-label=${`${settingLabel(key)}, open ${textSettings[key][1]}`} aria-description=${advice[key]} @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings[key])} · ${textSettings[key][1]} ↗</button></div>`
     if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
     if (isSwitch(key)) return this.toggle(switches[key], key)
+    if (studioBeats(key)) return this.beatStrip(key, sliderLabel(key))
     const options = studioOptions(key)
     if (options) return this.indexed(key, sliderLabel(key), options)
     return this.slider(key, isMacro(key) ? macroLabel(this.settings, key) : sliderLabel(key))

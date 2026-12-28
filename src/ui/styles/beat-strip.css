@@ -93,6 +93,35 @@ button:focus-visible,.strip:has(:focus-visible) { outline: 2px solid var(--lamp)
   .strip { grid-column: 1 / -1; grid-row: 1; }
   button { min-height: 24px; }
 }
+[data-length] {
+  font-size: 11px;
+  --value-size: 10px;
+  --value-line: 15px;
+  --value-pad: 0;
+  --value-align: center;
+}
+[data-length] precise-value { --aqua: var(--lamp); }
+[data-length] .screen { padding: 3px 1px; }
+[data-length] .reading { display: grid; gap: 0; justify-content: center; justify-items: center; }
+[data-length] .stops { display: block; inset: 0 3px; }
+.track {
+  position: absolute;
+  inset: 7px 0;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px), #1a2527 calc(12.5% - 1px) 12.5%),
+    linear-gradient(to right, var(--lamp) var(--written), #64767b var(--written));
+}
+.track::before, .track[data-moving]::after {
+  content: "";
+  position: absolute;
+  inset: -4px auto -4px var(--written);
+  width: 5px;
+  border-radius: 2px;
+  background: var(--lamp);
+  box-shadow: 0 0 0 1px #112127;
+  transform: translateX(-50%);
+}
+.track[data-moving]::after { left: var(--live); background: #ffd391; width: 3px; }
 @media (forced-colors: active) {
   .stops { display: none; }
   input { opacity: 1; appearance: auto; }

@@ -96,6 +96,8 @@ h3 { margin: 0 0 8px; color: #dce5e9; font: 600 13px/18px var(--face); letter-sp
 .cells { display: grid; grid-template-rows: 48px 48px; grid-auto-flow: column; grid-auto-columns: auto; justify-content: space-between; gap: 6px 10px; }
 .cell { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .cell .read { width: 82px; }
+.cell.pulse { grid-row: span 2; width: 134px; }
+.pulse beat-strip { --accent: #95f0e2; width: 100%; }
 .echo .cells { grid-template-rows: repeat(3, 48px); }
 .big { grid-row: 1 / -1; flex-direction: column; justify-content: center; gap: 2px; }
 .big .read { width: auto; justify-items: center; }
@@ -211,6 +213,7 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
   .cell.big { grid-row: auto; grid-column: span 2; }
   .cell.big:not(.big ~ .big):not(:has(~ .big)) { grid-column: span 6; }
   .cell .read { width: auto; }
+  .cell.pulse { grid-row: auto; width: auto; }
   .cell.choice, .cell.choice:has(choice-wheel) { width: auto; }
   .strike, .stop { width: 100%; height: 44px; }
   .lamps .key { height: 44px; }
@@ -222,6 +225,6 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
   .line { margin: 0 -6px; padding: 8px 13px; }
 }
 @container (width < 350px) {
-  .cell.choice:has(choice-wheel) { grid-column: span 6; }
+  .cell.choice:has(choice-wheel), .cell.pulse { grid-column: span 6; }
 }
 @media (forced-colors: active) { article { forced-color-adjust: none; } }

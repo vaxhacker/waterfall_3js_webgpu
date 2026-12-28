@@ -280,6 +280,18 @@ test('beat strips get longer to the right, without rewriting the stored order or
   for (const key of mapped) {
     const scale = m.studioBeats(key)
     check(scale)
+    if (scale.stepsPerBeat) {
+      const [, min, max, step] = m.controls[key]
+      assert.equal(m.studioOptions(key), undefined)
+      assert.equal(min, step)
+      assert.equal(1 / step, scale.stepsPerBeat)
+      assert.equal(scale.beats.length, max / step)
+      for (const [i, n] of scale.beats.entries()) {
+        assert.equal(n, (i + 1) * step)
+        assert.equal(m.valueText(key, n), scale.names[i])
+      }
+      continue
+    }
     assert.equal(m.studioOptions(key), scale.names)
     for (const [i, label] of scale.names.entries()) assert.equal(m.valueText(key, i), label)
   }
@@ -293,6 +305,24 @@ test('beat strips get longer to the right, without rewriting the stored order or
     for (const field of ['audioFlightLeft', 'audioFlightRight', 'audioVentLength', 'audioEchoClock'])
       assert.ok(mapped.includes(keys[field]), keys[field])
     assert.equal(m.studioBeats(keys.audioVentLength).position(0), 8)
+  }
+})
+
+test('long clocks count steps on the selected clock and respect inactive settings and repeat limits', () => {
+  const s = { ...m.defaults, tempo: 90, audioTempo: 120, audioPanFordTail: 1, audioPanFordSync: 1 }
+  const ms = (key, edit) => m.beatTime(key, m.studioBeats(key), { ...s, ...edit })
+  assert.equal(ms('audioPanFordBeats', { audioPanFordBeats: 1.5 }), 750)
+  assert.equal(ms('audioPanFordBeats', { audioPanFordBeats: 16, audioTempo: 40 }), 8000)
+  assert.equal(ms('audioPanFordBeats', { audioPanFordTail: 0 }), undefined)
+  assert.equal(ms('audioPanFordBeats', { audioPanFordSync: 0 }), undefined)
+  for (const id of 'ABCD') {
+    const key = `division${id}`, sync = `sync${id}`
+    assert.equal(ms(key, { [sync]: true, [key]: 1.5 }), 1000)
+    assert.equal(ms(key, { [sync]: false }), undefined)
+    assert.equal(m.studioValue(key, 1.5), '1 beat + 2 steps')
+    assert.equal(m.studioValue(key, 32), '8 bars')
+    assert.equal(m.studioValue(key, 0.5), '2 per beat')
+    assert.equal(m.studioValue(key, 0.1), undefined)
   }
 })
 
