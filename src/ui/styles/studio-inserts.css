@@ -99,7 +99,10 @@ small b {color:var(--drive)}
   display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap
 }
 .sub select,.section > .device-choice select {width:124px}
-.lock:hover,.lock:focus-visible,.device-choice select:focus-visible {box-shadow:0 0 0 2px var(--aqua)}
+.lock:hover {text-decoration:underline}
+.lock:focus-visible,.device-choice select:focus-visible {
+  background:var(--aqua);color:#0b1721;text-decoration:underline;
+}
 .drive {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:var(--gap)}
 picture-choice {
   width:100%;
