@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: `export * from './src/ui/app-directory'
       export { appTitles } from './src/app-titles'
       export { searchEntry } from './src/sim/library-search'
-      import { libraries, AppPresetLibrary, listAppPresets } from './src/ui/app-presets'
+      import { libraries, AppPresetLibrary, MenuPresets } from './src/ui/app-presets'
       export * from './src/ui/app-collections'
       export { appBanks, banksFor } from './src/ui/app-banks'
       export { libraryFor } from './src/ui/app-presets'
@@ -21,8 +21,8 @@ const { outputFiles } = await build({
       export { rackPerformance, rackVoices } from './src/sim/video-rack'
       export { forecastAt, forecastPatterns } from './src/sim/forecast-cycle'
       export { shroomSnapshot } from './src/ui/shroomz-play'
-      export { libraries, AppPresetLibrary }
-      export const appPresets = listAppPresets()
+      export { libraries, AppPresetLibrary, MenuPresets }
+      export const appPresets = new MenuPresets()
       export { defaults } from './src/sim/settings'`,
   },
   bundle: true,
@@ -102,9 +102,23 @@ test('the catalog for the export names every app once, with its group', () => {
   assert.deepEqual(m.appCatalog.find(({ id }) => id === 'infinity'), { id: 'infinity', name: '∞', group: 'Rhythm' })
 })
 
+test('Apps reads each requested preset list once per opening and leaves other apps alone', t => {
+  const agate = t.mock.method(m.libraries.get('agate'), 'list')
+  const lens = t.mock.method(m.libraries.get('lens'), 'list')
+  const banks = new m.MenuPresets()
+  assert.equal(agate.mock.callCount(), 0)
+  assert.ok(banks.get('agate').some(item => item.name === 'Four floor'))
+  assert.equal(banks.get('agate'), banks.get('agate'))
+  assert.equal(agate.mock.callCount(), 1)
+  assert.notEqual(new m.MenuPresets().get('agate'), banks.get('agate'))
+  assert.equal(agate.mock.callCount(), 2)
+  assert.equal(lens.mock.callCount(), 0)
+})
+
 test('app preset banks recall named patches without touching the input scene', () => {
   const before = structuredClone(m.defaults)
-  for (const [app, presets] of m.appPresets) {
+  for (const app of m.libraries.keys()) {
+    const presets = m.appPresets.get(app)
     assert.ok(all.includes(app), app)
     assert.equal(new Set(presets.map(preset => preset.name)).size, presets.length, app)
     for (const preset of presets) {
@@ -235,7 +249,7 @@ test('only apps with preset data have libraries, with no synthetic presets for u
     assert.equal(m.libraries.has(id), id === 'loupe' || library.keys.size > 0, id)
     assert.ok(library.factory.every(item => !('position' in item) && item.name !== 'Default settings'), id)
   }
-  for (const id of ['widget', 'history', 'timeline', 'events', 'achievements']) assert.ok(!m.appPresets.has(id))
+  for (const id of ['widget', 'history', 'timeline', 'events', 'achievements']) assert.equal(m.appPresets.get(id), undefined)
 })
 
 test('each library can round-trip a named preset without editing a factory entry', () => {
