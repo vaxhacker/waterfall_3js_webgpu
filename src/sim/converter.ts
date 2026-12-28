@@ -129,8 +129,10 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
     update,
     unwatch,
     get ready() { return opening },
-    get state() { return active ? meter.state : undefined },
-    get meter() {
+    // Routing inspects the meter every frame, even when the panel is closed.
+    // Only a display read should ask the worklet for more measurements.
+    get meter() { return active ? meter : undefined },
+    readMeter() {
       if (!active) return undefined
       watchMeter(node)
       return meter

@@ -292,7 +292,7 @@ export function createInsert(
     get flight() { return active?.colors.find(stage => stage.name === 'TURBULENCE')?.unit },
     get warmth() { return active?.warmth },
     get gate() { return active?.gate },
-    get converter() { return active?.sampler?.meter },
+    get converter() { return active?.sampler?.readMeter() },
     get roomValves() { return active?.reverb?.valves },
     get seconds() { return (active?.compressor?.seconds ?? 0) + (active?.sampler?.seconds ?? 0) },
     get ready() {

@@ -207,6 +207,43 @@ test('An unavailable worklet or zero mix preserves the permanent wire without re
 })
 
 
+test('Only a display read subscribes the active converter to short bursts of meter traffic', async t => {
+  const sent = []
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'AudioWorkletNode')
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'AudioWorkletNode', previous)
+    else delete globalThis.AudioWorkletNode
+  })
+  globalThis.AudioWorkletNode = class {
+    constructor(context) { this.context = context }
+    port = { postMessage: msg => sent.push(msg), close() {} }
+    parameters = { get() { return { setValueAtTime() {} } } }
+    connect() {}
+    disconnect() {}
+  }
+  const context = { sampleRate: 48000, currentTime: 0, audioWorklet: { async addModule() {} } }
+  const stage = m.masterConverter({ context, connect: target => target, disconnect() {} }, {})
+  stage.update(clean)
+  await stage.ready
+  for (let tick = 0; tick < 50; tick++) {
+    context.currentTime = tick / 30
+    stage.update(clean)
+    assert.equal(stage.meter.state, 'active')
+  }
+  assert.deepEqual(sent, [])
+  assert.equal(stage.readMeter(), stage.meter)
+  stage.readMeter()
+  assert.deepEqual(sent, ['watch'])
+  context.currentTime += .25
+  stage.readMeter()
+  assert.deepEqual(sent, ['watch', 'watch'])
+  stage.update({ ...clean, audioConverterMix: 0 })
+  context.currentTime += .25
+  assert.equal(stage.readMeter(), undefined)
+  stage.close()
+  assert.deepEqual(sent, ['watch', 'watch', 'close'])
+})
+
 const wide = { ...clean, audioConverterBank: 1 }
 test('Wide clock spans 44 Hz to 44.1 kHz with fractional timing, no silent-channel noise or block dependence', () => {
   for (const hz of [44, 150, 9800, 11025, 44100]) {
