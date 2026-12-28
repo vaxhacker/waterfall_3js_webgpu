@@ -12,6 +12,7 @@ import { poseFloats, solvePose, type DeerPose } from './deer-pose'
 import { jointIndex, rigOf, type Joint, type Point3 } from './deer-rig'
 import { herdOf, siteKey, type Deer } from './deer-sites'
 import { DeerSkins, type Drawn } from './deer-skins'
+import { allocateTogether } from './resources'
 
 /** Numbers of the shader's DeerLook and of its DeerPose. */
 const lookFloats = 32,
@@ -86,6 +87,7 @@ export class DeerHerd {
   /** What the shader has. */
   private readonly sent = new Float32Array(floats)
   private readonly skins: DeerSkins
+  private closed = false
   private key = ''
   private terrain: Terrain | undefined
   private antlers = 0
@@ -101,16 +103,20 @@ export class DeerHerd {
     private readonly device: GPUDevice,
     layout: GPUBindGroupLayout,
   ) {
+    const { buffer, group } = allocateTogether(resources => {
+      const buffer = resources.add(
+        device.createBuffer({
+          label: 'Deer',
+          size: 4 * floats,
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        }),
+      )
+      const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer } }] })
+      return { buffer, group }
+    })
+    this.buffer = buffer
+    this.group = group
     this.skins = DeerSkins.of(device)
-    this.buffer = device.createBuffer({
-      label: 'Deer',
-      size: 4 * floats,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
-    this.group = device.createBindGroup({
-      layout,
-      entries: [{ binding: 0, resource: { buffer: this.buffer } }],
-    })
   }
 
   /** Bring the deer of a scene. `place` names its ground. The old ones stay
@@ -326,6 +332,8 @@ export class DeerHerd {
     hairy(pipes.hair, heads)
   }
   destroy() {
+    if (this.closed) return
+    this.closed = true
     this.buffer.destroy()
     this.skins.leave()
   }

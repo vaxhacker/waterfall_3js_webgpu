@@ -18,7 +18,8 @@ export class ResourceGroup {
     const buffer = this.add(
       device.createBuffer({
         label,
-        size: data.byteLength,
+        // A part with no triangles can still occupy a vertex or index slot.
+        size: Math.max(4, data.byteLength),
         usage: usage | GPUBufferUsage.COPY_DST,
       }),
     )
