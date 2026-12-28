@@ -1,4 +1,5 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
+import { focusedKey } from '../controls/focused-key'
 import { guard } from 'lit/directives/guard.js'
 import type { VintageFX } from '../sim/vintage-effects'
 import type { RackEffect } from '../sim/effect-chains'
@@ -355,7 +356,7 @@ export class VintagePanel extends LitElement {
         this.drag.end()
         this.adjust = undefined
       }}
-        @keydown=${(e: KeyboardEvent) => e.stopPropagation()}>
+        @keydown=${focusedKey((e: KeyboardEvent) => e.stopPropagation())}>
         ${this.opened ? this.panel(this.current) : nothing}
       </dialog>`
   }

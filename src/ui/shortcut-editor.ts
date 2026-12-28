@@ -1,4 +1,5 @@
 import { html, LitElement, type PropertyDeclarations } from 'lit'
+import { focusedKey } from '../controls/focused-key'
 import { emit } from './events'
 import controls from './styles/binding-controls.css'
 import styles from './styles/shortcut-editor.css'
@@ -47,7 +48,7 @@ export class ShortcutEditor<Action extends string = string> extends LitElement {
               emit(this, 'learn-shortcut', action)
               this.learning = this.learning === action ? undefined : action
             }}
-            @keydown=${(e: KeyboardEvent) => this.capture(e, action)}
+            @keydown=${focusedKey((e: KeyboardEvent) => this.capture(e, action))}
           >${this.learning === action ? 'Press a key…' : this.layout[action] || 'Unbound'}</button>
           <button aria-label=${'Unbind ' + name} @click=${() => this.bind(action, '')}>Clear</button>
         </div>`

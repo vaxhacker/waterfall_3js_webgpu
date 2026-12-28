@@ -2,6 +2,7 @@ import { html, nothing, type ReactiveController, type ReactiveControllerHost } f
 import { createRef, ref } from 'lit/directives/ref.js'
 import type { Devices } from '../controls/devices'
 import { explorerCommands, ExplorerKeys, type ExplorerAction } from '../controls/explorer-keys'
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { folderText, readFolders, type ControlFolder, type Folders } from '../sim/control-folders'
 import type { Settings } from '../sim/settings'
 import type { Action } from './action-menu'
@@ -70,7 +71,7 @@ export class ExplorerFolders implements ReactiveController {
     private lookup: (id: string) => ExplorerNode | undefined) {
     host.addController(this)
     provideValueKeys(host, () => this.actionFor)
-    host.addEventListener('keydown', this.keyboard, true)
+    host.addEventListener('keydown', inputDispatcher.focused(this.keyboard), true)
     host.addEventListener('click', this.pick, true)
     host.addEventListener('contextmenu', this.context)
     host.addEventListener('dragstart', this.startDrag)

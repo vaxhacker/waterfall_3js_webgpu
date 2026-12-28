@@ -1,4 +1,5 @@
 import { appTitles } from '../app-titles'
+import { focusedKey } from '../controls/focused-key'
 import { observeSize } from './observe-size'
 import { appBanks } from './app-banks'
 import './placement/map'
@@ -440,9 +441,9 @@ export class SpheresStudio extends SettingsPanel {
         <input id=${key} type="range" min=${min} max=${max} step=${step} ?disabled=${disabled}
           aria-valuetext=${valueText(key, value)} .value=${String(value)} @input=${change}>
         <input type="number" aria-label=${label + ' value'} min=${min} max=${max} step=${step} ?disabled=${disabled}
-          .value=${String(value)} @change=${change} @keydown=${(e: KeyboardEvent) => {
+          .value=${String(value)} @change=${change} @keydown=${focusedKey((e: KeyboardEvent) => {
             if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-          }}><span>${unit}</span>
+          })}><span>${unit}</span>
       </div>`
     }
     return html`<div class="adjustments" role="group" aria-label="Adjust position">

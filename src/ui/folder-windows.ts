@@ -2,6 +2,7 @@ import { html, type LitElement, type ReactiveController } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { ref } from 'lit/directives/ref.js'
 import type { Devices } from '../controls/devices'
+import { focusedKey } from '../controls/focused-key'
 import type { Folders, Shortcut } from '../sim/control-folders'
 import type { Settings } from '../sim/settings'
 import { folderId, folderPath, owner, personalFolders, storage } from './folder-library'
@@ -148,7 +149,7 @@ export class FolderWindows implements ReactiveController {
             else if (index && innerWidth > 600) window.restorePosition(Math.max(.05, .96 - index * .14), .18 + index * .08)
           })
         })}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${focusedKey((e: KeyboardEvent) => {
           const target = e.composedPath()[0]
           if (e.defaultPrevented || !(target instanceof HTMLElement) || target.isContentEditable ||
             target.matches('input:not([type=range]),textarea,select')) return
@@ -156,7 +157,7 @@ export class FolderWindows implements ReactiveController {
           e.preventDefault()
           e.stopPropagation()
           if (!e.repeat) close()
-        }}
+        })}
         @pointerdown=${() => this.raise(id)} @focusin=${() => this.raise(id)}
         @pointerup=${(e: PointerEvent) => {
           if (e.composedPath().some(node => node instanceof HTMLElement && node.matches('.handle')))
