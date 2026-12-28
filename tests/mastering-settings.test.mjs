@@ -9,6 +9,8 @@ const { outputFiles } = await build({
     contents: `
       export { controls, defaults, preset, settingNames } from './src/sim/settings'
       export { laterDefaults } from './src/sim/later-settings'
+      export { combineRoutes, detectorValue } from './src/sim/route-value'
+      export { shifted } from './src/controls/control-frame'
       export { eqPlan, eqCurve, eqRecipes, outputEQDefaults } from './src/sim/equalizer'
       export { writeEQCurve, readEQCurve } from './src/sim/eq-exchange'
       export { channelIds, deviceKeys, eqFields, insertOwners, insertPatch, localPatch } from './src/sim/insert-design'
@@ -58,6 +60,51 @@ test('Tideglass preserves every 1.19 setting and control index, including legacy
       assert.deepEqual(m.insertOwners.get(key), { id, device: 'EQ', key: 'audioEq' + field })
     }
   }
+})
+
+test('relative EQ routes keep their old travel, including both returns and the input', () => {
+  const seen = new Set()
+  function verify(key, lo, hi) {
+    assert.ok(!seen.has(key), key)
+    seen.add(key)
+    const [, low, high, step] = m.controls[key]
+    assert.ok(low <= lo && high >= hi && (low < lo || high > hi), key)
+    for (const base of [lo, (lo + hi) / 2, hi]) {
+      for (const delta of [-1, -.2, 0, .2, 1]) {
+        const raw = base + delta * (hi - lo)
+        const expected = Math.max(lo, Math.min(hi, step === 1 ? Math.round(raw) : raw))
+        assert.equal(m.combineRoutes(key, base, 0, 0, delta, false), expected, key)
+        assert.equal(m.shifted(key, base, delta), expected, key)
+      }
+    }
+    const range = { min: low, max: high, scale: 1, curve: 1 }
+    assert.equal(m.detectorValue(key, lo, 0, 1, 1, range), low, key)
+    assert.equal(m.detectorValue(key, hi, 1, 1, 1, range), high, key)
+    assert.equal(m.shifted(key, high, 1), high, key)
+    assert.equal(m.shifted(key, low, -1), low, key)
+  }
+  for (const id of [...tracks, 'Input']) {
+    const { at } = id === 'Input' ? m.equalizerAddress('chain', 'Master') : m.equalizerAddress('audio', id)
+    if (id !== 'Input') verify(at('Trim'), -24, 6)
+    for (const side of ['', 'Side']) for (const band of 'ABCDEFGH') {
+      const stem = side + band
+      verify(at(stem + 'Gain'), -18, 18)
+      verify(at(stem + 'Type'), 0, 8)
+      const legacy = stem === 'C' && id !== 'Master' && id !== 'Input'
+      verify(at(stem + 'Q'), legacy ? .2 : .15, legacy ? 12 : 16)
+    }
+  }
+  assert.equal(seen.size, (tracks.length + 1) * 48 + tracks.length)
+})
+
+test('a mapped EQ can reach the new stops without rounding a resting morph', () => {
+  const key = 'audioMixFallsBass'
+  assert.equal(m.combineRoutes(key, 0, 12, .5, .1, true), 15.6)
+  assert.equal(m.combineRoutes(key, 0, 22, 1, .1, true), 24)
+  assert.equal(m.combineRoutes(key, 0, -22, 1, -.1, true), -24)
+  assert.equal(m.combineRoutes('audioEqBType', 7.5, 0, 0, 0, false), 7.5)
+  assert.equal(m.combineRoutes('audioEqBType', 7.5, 10, 1, 0, true), 10)
+  assert.equal(m.combineRoutes('chainEqTrim', 0, 0, 0, .1, false), 3)
 })
 
 test('output recipes cover every engine, and the detector stays independent', () => {

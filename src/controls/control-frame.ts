@@ -1,16 +1,14 @@
-import { logarithmicDial } from '../sim/dials'
 import { draftFrame } from '../sim/frames'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros, writeMaster } from '../sim/macros'
 import { carryFeedback } from '../sim/modulation'
 import { playOctopus } from '../sim/octopus'
 import { slideHolds } from '../sim/rock-slide'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { relativeValue } from '../sim/route-value'
+import type { Parameter, Settings } from '../sim/settings'
 
 export function shifted(key: Parameter, value: number, amount: number) {
-  const [, min, max, step] = controls[key]
-  const next = logarithmicDial(key) ? value * (max / min) ** amount : value + (max - min) * amount
-  return Math.min(max, Math.max(min, step === 1 ? Math.round(next) : next))
+  return relativeValue(key, value, amount)
 }
 
 /** Hold routes are sampled before normal scene modulation. Only Adjust writes
