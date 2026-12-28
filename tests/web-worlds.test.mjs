@@ -23,6 +23,7 @@ const { outputFiles } = await build({
       export { copiesOf } from './src/ui/world-gl'
     `,
   },
+  plugins: process.env.ORB_STUDY ? [(await import('../build/orb-study/study.mjs')).orbStudy(process.env.ORB_STUDY)] : [],
   bundle: true,
   platform: 'node',
   target: 'es2022',
