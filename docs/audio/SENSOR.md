@@ -16,6 +16,8 @@ Edit the amount on any row or click **×** to remove it. The plunk uses a positi
 
 To add the connections to another scene, choose **Signals → Route presets → Natural falls → Apply response**. This fills free destinations and keeps existing sidechains and mixer levels. The three readings work with Input disconnected.
 
+[![Hidden Sanctuary’s three sound connections in the Sens0R Matrix](../studio/sensor-falls-after.png)](../studio/sensor-falls-after-phone.png)
+
 ## Map a dial
 
 1. Open **Apps → Sens0R → Signals**. Select **Wind** and **Level**. A check mark shows each selection.
