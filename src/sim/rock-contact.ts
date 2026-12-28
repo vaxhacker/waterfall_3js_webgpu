@@ -182,6 +182,10 @@ export class RockContact {
           deepest = Math.max(deepest, depth)
           climb = Math.max(climb, y + depth - brow)
         } else if (clear && depth >= 0) {
+          // lo stays on the clear side. Seven halvings leave at most .8 / (46 ×
+          // 128) ≈ .000136 of a flight between the brackets. This bounds the
+          // search on the straight segment. The curved flight between rows is
+          // approximated separately.
           let lo = 0, hi = 1
           for (let j = 0; j < 7; j++) {
             const f = .5 * (lo + hi), qy = mix(py, y, f)
@@ -407,6 +411,9 @@ interface Arrival { lane: number; x: number; drop: number; w: number }
 interface Free { lane: number; x: number; z: number; w: number }
 
 /** Height of the falls at a fraction of their flight, as in falls.wgsl. */
+// Starting with zero vertical speed, distance fallen grows as time squared. At
+// half the flight the stream is still three quarters of the way up from the
+// current pool level.
 const heightAt = (t: number, level: number) => outlet.brink * (1 - t * t) + level * t * t
 const noLedges = new Float32Array(FACE * FACE).fill(-1)
 type Surface = ReturnType<typeof designSurface>

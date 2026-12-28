@@ -191,6 +191,9 @@ export class HardFloor {
     const v = (z + 12) / this.dx - 0.5
     const a = Math.floor(u)
     const b = Math.floor(v)
+    // Volume divided by cell area gives depth. A litre at the common corner of
+    // four half-metre cells adds 1 mm to each. At a basin corner only one of those
+    // weights survives, so the grid takes just 250 mL.
     const amount = volume / (this.dx * this.dx)
     let change = 0
     const c = this.cells
@@ -214,6 +217,9 @@ export class HardFloor {
         }
         const h = depth + added
         c[k + 1] = h
+        // In a 0.5 m square cell with 1 m of water, adding 10 µL at the centre
+        // rounds away in Float32. Adding 20 µL instead advances one step, about
+        // 29.8 µL. Subtracting after storage captures that difference.
         change += c[k + 1]! - depth
         const bound = h * maxSpeed
         c[k + 2] = Math.max(-bound, Math.min(bound, c[k + 2]! + added * (vx + spread * (i - u))))
@@ -305,15 +311,24 @@ export class HardFloor {
         const da = c[a + 1]!, db = c[b + 1]!
         if (da + db === 0 || this.wall[a / 4] || this.wall[b / 4]) continue
         const rise = c[b]! - c[a]!
+        // Two still columns can have different depths and the same surface. With
+        // beds at 0 and .25 and depths 1 and .75, both sides expose .75 above the
+        // step. The flux and pressure differences then vanish.
         const h = Math.max(0, da - Math.max(0, rise))
         const k = Math.max(0, db + Math.min(0, rise))
         if (h + k === 0) continue
         const u = h ? c[a + normal]! / da : 0
         const v = k ? c[b + normal]! / db : 0
         const speed = Math.max(Math.abs(u) + Math.sqrt(g * h), Math.abs(v) + Math.sqrt(g * k))
+        // For face speed a the depth transfer is Δt/(2 Δx) × [hu + kv + a(h − k)].
+        // The first two terms carry water with the flow. The last spreads a jump
+        // even if both columns start at rest.
         const left = (speed + u) * h * t
         const right = (speed - v) * k * t
         const momentum = left * u - right * v
+        // Hydrostatic pressure integrates to gh²/2 per unit density and width.
+        // Both cells feel the same pressure slope. For h > k this term is
+        // negative, so subtracting it accelerates both towards the shallower side.
         const pressure = 0.5 * g * t * (k * k - h * h)
         const cross = (h ? left * c[a + along]! / da : 0) - (k ? right * c[b + along]! / db : 0)
         dst[a + 1] = dst[a + 1]! - (left - right)
@@ -355,6 +370,8 @@ export class HardFloor {
     }
     this.halfStep = !this.halfStep
     if (this.halfStep) return
+    // At 120 Hz two ticks last 1/60 s. For the smallest cells (24/80 m) the
+    // largest travel per sweep is (6 + √(25 × 1.5)) / (60 × .3) ≈ .674 cells.
     const step = 2 * dt
     this.sweep(4, 2, 3, s.gravity, step)
     this.sweep(4 * N, 3, 2, s.gravity, step)
@@ -371,6 +388,9 @@ export class HardFloor {
         c[a + 1] = c[a + 2] = c[a + 3] = 0
         continue
       }
+      // A depth h loses a fraction A/(1+A) where A = opening/√(h + .014). The .014
+      // m offset limits fractional loss in a thin film. Dividing momentum by the
+      // new depth cancels remain, leaving only drag to slow the water.
       const remain = 1 / (1 + opening / Math.sqrt(h + 0.014))
       const damp = remain / (1 + drag * step * (1 + 0.024 / (h + 0.009)))
       c[a + 1] = h * remain
@@ -403,6 +423,9 @@ export class HardFloor {
       const suspended = load + lift
       grains[2 * i + 1] = suspended
       if (!suspended || (!u && !v)) continue
+      // The two outgoing shares add to at most .9 because both use |u| + |v|. For
+      // an equal diagonal at that limit each neighbour gets 45%. A blocked share
+      // stays here.
       const factor = suspended * Math.min(dt / this.dx, .9 / (Math.abs(u) + Math.abs(v)))
       const x = i + Math.sign(u), z = i + N * Math.sign(v)
       const across = Math.floor(x / N) === Math.floor(i / N) && !this.wall[x] ? Math.abs(u) * factor : 0

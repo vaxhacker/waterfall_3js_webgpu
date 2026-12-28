@@ -40,6 +40,9 @@ export function stoneAtRelease({ skipShape, skipColor, skipEnglish, spin }: Ston
 }
 
 export function skipLift(stone: Stone, speed: number, density: number) {
+  // This is a threshold on downward speed in m/s. Squaring the density factor
+  // gives ρ/997, so at a given throw speed four times the reference density
+  // doubles the allowed descent speed.
   return speed * (0.28 + 0.006 * stone.spin) * Math.sqrt(density / 997) * stoneProfiles[stone.skipShape].lift
 }
 
@@ -50,6 +53,9 @@ export function skipSpin(stone: Stone) {
 // Model a glancing water contact as a turn of the horizontal velocity.
 // Rim speed limits the sideways impulse. No spin means no steering.
 export function skipTurn(stone: Stone, radius: number, speed: number) {
+  // One revolution carries the rim 2πr metres. When rim and forward speeds match,
+  // the ratio is 1/2 and full English turns the path 9°. At much higher spin the
+  // turn approaches 18° without growing past it.
   const rim = 2 * Math.PI * radius * stone.spin
   return rim ? (18 * (stone.skipEnglish / 100) * rim) / (speed + rim) : 0
 }
