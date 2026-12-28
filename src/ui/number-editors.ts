@@ -43,9 +43,11 @@ export const placementOptions = {
 } as const
 export const eqEngines = ['Classic', 'Minimum phase', 'Linear · STD', 'Linear · High', 'Linear · Max'] as const
 export const eqOversampling = ['Off', '2×'] as const
+// Show the automation code beside its label in Explorer.
+const numbered = (values: readonly string[]) => values.map((name, i) => i + ' · ' + name)
 const names: Partial<Record<Port, readonly string[]>> = {
-  audioEqEngine: eqEngines,
-  audioEqOversample: eqOversampling,
+  audioEqEngine: numbered(eqEngines),
+  audioEqOversample: numbered(eqOversampling),
   ...placementOptions,
   rackVoice: rackVoices.map(([name]) => name),
   rackWire: rackWires.map(([name]) => name),

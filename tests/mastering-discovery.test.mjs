@@ -30,8 +30,17 @@ test('Tideglass search leads to Master and finds the same controls on every mixe
       assert.ok(found.has(key), key)
       assert.equal(pathFor(key), 'Mixer › ' + trackName(track) + ' › EQ')
     }
-    assert.deepEqual(numberEditor(audioEqEngine), { kind: 'indexed', key: audioEqEngine, options: eqEngines })
-    assert.deepEqual(numberEditor(audioEqOversample), { kind: 'indexed', key: audioEqOversample, options: eqOversampling })
+    for (const [key, labels] of [[audioEqEngine, eqEngines], [audioEqOversample, eqOversampling]]) {
+      const editor = numberEditor(key)
+      assert.equal(editor.key, key)
+      assert.equal(editor.kind, 'indexed')
+      assert.equal(editor.options.length, labels.length)
+      labels.forEach((label, code) => {
+        assert.equal(editor.options[code], code + ' · ' + label)
+        assert.equal(displayValue(key, code), editor.options[code])
+        assert.equal(literalValue(key, code), String(code))
+      })
+    }
     assert.equal(displayValue(audioEqEngine, 4), '4 · Linear · Max')
     assert.equal(displayValue(audioEqOversample, '1'), '1 · 2×')
     assert.equal(literalValue(audioEqEngine, 4), '4')

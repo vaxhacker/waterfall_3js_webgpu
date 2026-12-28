@@ -7,7 +7,7 @@ import { readPattern } from '../sim/surge-pattern'
 import { readWords } from '../sim/scripture-words'
 import { brand } from '../brand'
 import { controls, defaults } from '../sim/settings'
-import { isChoice, isField, isSwitch, isText, masteringLabels, settingEditor, settingLabel } from './catalog'
+import { isChoice, isField, isSwitch, isText, settingEditor, settingLabel } from './catalog'
 import type { Field } from './fields'
 import { settingLocations } from './setting-locations'
 
@@ -157,8 +157,6 @@ function treeCount(text: unknown) {
 
 /** The control can show a name or a pattern for a stored number. */
 export function displayValue(key: Field, value: unknown) {
-  const name = masteringLabels(key)?.[Number(value)]
-  if (name) return String(value) + ' · ' + name
   const editor = settingEditor(key)
   if (editor.kind === 'indexed') return editor.options[Math.round(Number(value)) - controls[editor.key][1]] ?? String(value)
   if (editor.kind === 'steps') return Math.round(Number(value)).toString(2).replaceAll('0', '').length + ' of 16 steps'
