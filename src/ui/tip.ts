@@ -20,7 +20,6 @@ customElements.define('tip-surface', TipSurface)
 
 export const hintTargets = 'button,select,summary,input,textarea,a[href],[data-tip],[title],[role=button],[tabindex][aria-description]'
 const guidance: Record<string, string> = {
-  'Live math': 'Inspect live equations and tune the waves while the scene runs. Press M to toggle.',
   'Splash settings': 'Shape a single burst, focus a jet or scatter droplets and wakes in every direction.',
   'Skip settings': 'Choose a rock, curve its path with English or start an automatic pattern.',
   'Object settings': 'Choose a floating object and tune how it lands.',

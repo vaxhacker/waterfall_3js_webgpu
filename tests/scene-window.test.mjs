@@ -7,10 +7,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `export * from './src/sim/scene-crop'
+      export {InstrumentDisplay} from './src/gpu/instrument-display'
       export {SceneMonitor} from './src/gpu/scene-monitor'
       export {PerspectiveCamera} from 'three'`,
   },
-  bundle: true, write: false, format: 'esm', platform: 'node',
+  loader: { '.wgsl': 'text' }, bundle: true, write: false, format: 'esm', platform: 'node',
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const browser = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
@@ -72,7 +73,7 @@ function stage(view) {
     cut: () => ({ x: .5, y: .5, width: .5, height: .5, across: 300, down: 200 }), rate: 10,
     drawn() { calls.drawn++ }, failed() { calls.failed++ }, ...view,
   })
-  return { calls, canvas, monitor, paint: (force = false, paused = false) => monitor.paint(device, texture, force, paused) }
+  return { calls, canvas, device, texture, monitor, paint: (force = false, paused = false) => monitor.paint(device, texture, force, paused) }
 }
 function clock(t) {
   let now = 1000
@@ -118,4 +119,30 @@ test('A window has a largest canvas, waits for a size and reports a failure once
   broken.paint(true)
   broken.paint(true)
   assert.equal(broken.calls.failed, 1)
+})
+
+test('a monitor reuses only a complete resident binding and releases its crop buffer', () => {
+  globalThis.GPUBufferUsage ??= { UNIFORM: 64, COPY_DST: 8 }
+  const { canvas, device, texture } = stage()
+  const display = new m.InstrumentDisplay(canvas, 'Compare', '')
+  const references = [], released = []
+  device.createBuffer = ({ size }) => ({ destroy() { released.push(size) } })
+  device.createBindGroup = ({ entries }) => {
+    references.push(entries.find(entry => entry.binding === 3)?.resource)
+    return {}
+  }
+  const draw = (reference, reusable = true, count = 8) => {
+    display.draw(device, texture, 40, 30, reusable, { reference, params: new Float32Array(count) })
+  }
+  const first = { createView: () => 'first' }, second = { createView: () => 'second' }
+  draw(first)
+  draw(first)
+  draw(second)
+  draw(second, false)
+  draw(second, false)
+  draw(second, true, 12)
+  display.close()
+  display.close()
+  assert.deepEqual(references, ['first', 'second', 'second', 'second', 'second'])
+  assert.deepEqual(released, [32, 48])
 })

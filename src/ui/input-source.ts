@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing } from 'lit'
 import type { Sidechain } from '../sim/sidechain'
 import type { Source } from '../sim/input-source'
@@ -99,7 +100,7 @@ export class InputSourcePicker extends SettingsPanel {
     ${mode === 'Mic' ? this.devices() : nothing}
     <small>${text}
       ${silent || micConflict ? html`${micConflict ? 'Mute playback before an isolated mic test.' : ''}
-        <button class="link" @click=${() => emit(this, 'open-mixer', null)}>Open Mixer ↗</button>` : nothing}
+        <button class="link" @click=${() => emit(this, 'open-mixer', null)}>Open ${appTitles.mixer} ↗</button>` : nothing}
     </small>
     ${impact.length && !existing ? html`<small>Connecting can immediately drive ${impact.join(', ')}.</small>` : nothing}
     ${!existing && (!c.mode || replacing) ? html`<div class="line">

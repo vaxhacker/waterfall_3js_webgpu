@@ -13,6 +13,7 @@ import './ink-button'
 import './kind-list'
 import './pattern-tools'
 import { layPattern, type PatternName } from './push-pattern'
+import { revealSetting } from './reveal'
 import './stacks-picture'
 import styles from './styles/stacks-studio.css'
 import './surge-bar'
@@ -126,6 +127,14 @@ export class StacksStudio extends SettingsPanel {
     if (ready && ready !== this.ready) emit(this, 'prepare-surges', stop ? stop.patch : { surgeKind: surgeKinds.find(kind => kind !== s.surgeKind) })
     this.ready = ready
   }
+  async reveal(field: Field) {
+    if (field !== 'surgePattern' && field !== 'surgeRound') return false
+    const stop = surgeStop(this.settings, this.live)
+    if (!stop) return false
+    const found = await revealSetting(this, 'surgePattern')
+    return found && `${stop.text} ${stop.label} to use Repeat.`
+  }
+
   /** Called by a jump that wants the control of a setting on show. A small
    * window keeps most of them folded away. */
   openSetting(field: Field) {
@@ -186,12 +195,12 @@ export class StacksStudio extends SettingsPanel {
     const fold = board && this.fold === 'falls' ? undefined : this.fold
     return html`<article aria-label="Stacks" ?data-stopped=${!!stop} data-fold=${fold ?? nothing} ?data-board=${board}>
       <stacks-picture data-no-tips .settings=${live} .running=${!!this.running} .shut=${!!stop} .board=${board} .rig=${this.rig} .watchVideo=${this.watchVideo} .readTurn=${this.readTurn}></stacks-picture>
-      <ink-button class="repeat" data-setting="surgePattern" label="Repeat" hint="Pushes that come round again and again." .pressed=${repeating} @click=${this.repeat}></ink-button>
+      <ink-button class="repeat" data-setting=${stop ? nothing : 'surgePattern'} label="Repeat" hint="Pushes that come round again and again." .pressed=${repeating} @click=${this.repeat}></ink-button>
       ${board ? html`<pattern-tools .round=${calmRepeat(s).round} @choose=${({ detail: name }: CustomEvent<PatternName | undefined>) => this.tune({ surgePattern: name ? this.pattern(name) : '' })}></pattern-tools>` : nothing}
       <height-scale .value=${s.realHeight}></height-scale>
       <falls-names .falls=${namedFalls} .value=${likeWhich(s, this.asked())} @choose=${this.make}></falls-names>
       ${stop ? html`<div class="stop" data-no-tips><output role="status">${stop.text}</output>
-        <ink-button .label=${stop.label} .hint=${stop.text} @click=${() => this.tune(stop.patch)}></ink-button></div>` : nothing}
+        <ink-button data-setting="surgePattern" .label=${stop.label} .hint=${stop.text} @click=${() => this.tune(stop.patch)}></ink-button></div>` : nothing}
       <kind-list .value=${s.surgeKind} @choose=${({ detail: kind }: CustomEvent<Settings['surgeKind']>) => this.tune(kindPatch(s, kind, live))}></kind-list>
       <surge-word .value=${s.realSurges}></surge-word>
       <div class="bars">

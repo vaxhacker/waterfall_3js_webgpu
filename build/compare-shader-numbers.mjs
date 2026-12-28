@@ -36,7 +36,8 @@ function layout() {
     const [, name, type] = match
     const span = globalSpan(data, name)
     assert.equal(span.byteOffset, offset, name)
-    fields.push({ name, type, offset, size: span.byteLength })
+    // Optional whitespace after an array comma does not affect its length or layout.
+    fields.push({ name, type: type.replace(/,\s+/g, ','), offset, size: span.byteLength })
     offset += span.byteLength
   }
   assert.ok(fields.length)

@@ -884,7 +884,3 @@ small {
 :host([sized]) section:has(#content:not([hidden])) {
   height: min(var(--own-height), var(--window-height)) !important;
 }
-header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; min-height: 29px; }
-@media (max-width: 700px) {
-  header .presets span { display: none; }
-}

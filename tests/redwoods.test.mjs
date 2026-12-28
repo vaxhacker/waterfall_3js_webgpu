@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { m, readGlobal, setup } from './gpu-commands.mjs'
 import { regressionScene } from './fixtures/scene.mjs'
+import { readShader, shaderFunction } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -18,7 +18,6 @@ const { outputFiles } = await build({
       export { Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem } from 'three'
       export { default as common } from './src/gpu/common.wgsl'
       export { default as mist } from './src/gpu/mist.wgsl'
-      export { default as air } from './src/gpu/redwoods/air.wgsl'
       export { foothills, hillHeights } from './src/gpu/foothills'
       export { assignable } from './src/sim/destinations'
       export { lockGroups, shuffleDefaults } from './src/sim/random'
@@ -32,7 +31,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { redwoods, redwoodChoices, redwoodTerrain, redwoodSites, landHeight, surveyed, trunkAt, redwoodPasses, redwoodShaders, Lens, foot, canopyRays, canopyUniforms, defaults, Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem, common, mist, air, foothills, hillHeights,
+const { redwoods, redwoodChoices, redwoodTerrain, redwoodSites, landHeight, surveyed, trunkAt, redwoodPasses, redwoodShaders, Lens, foot, canopyRays, canopyUniforms, defaults, Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem, common, mist, foothills, hillHeights,
   assignable, lockGroups, shuffleDefaults, randomScene, redwoodBank, searchSettings, settingLocations } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const off = { ...redwoods.defaults, ...redwoodChoices }
@@ -136,10 +135,10 @@ test('the ground beyond the basin is the ground that is drawn there', () => {
 })
 
 test('every pass that cuts holes says so, and is drawn after all that is solid', () => {
-  const text = [...redwoodShaders, '// The end.'].join('\n')
+  const text = redwoodShaders.join('\n')
   for (const [name, { fragment, cut }] of redwoodPasses) {
-    const from = text.indexOf(`fn ${fragment}(`), body = text.slice(from, from + text.slice(from).search(/\n(?=[^\s}])/))
-    assert.ok(from > 0 && body.length > 40, name)
+    const body = shaderFunction(text, fragment)
+    assert.ok(body.length > 40, name)
     assert.equal(!!cut, body.includes('discard'), name)
   }
 })
@@ -161,6 +160,7 @@ test('the surveyed ground is the ground, and no place is worked out twice', () =
   renderer.destroy()
 })
 
+const air = readShader('redwoods/air')
 test('no two files of the redwoods define the same name, which would silently replace one of them', () => {
   const names = [common, mist, ...redwoodShaders, air].flatMap((file) => [...file.matchAll(/^(?:fn|struct|const|override|alias)\s+(\w+)/gm)].map(([, name]) => name))
   assert.ok(names.length > 200)
@@ -187,7 +187,7 @@ test('drawn looks, which have no forest fog, keep the light shafts of clear air'
 })
 
 test('foam keeps clear of the dark in crevices behind it, with redwoods too', async () => {
-  const post = await readFile('src/gpu/post.wgsl', 'utf8'), [, foam, cover] = post.match(/let foam=([^;]+);\s+let cover=([^;]+);/)
+  const post = readShader('post'), [, foam, cover] = post.match(/let foam=([^;]+);\s+let cover=([^;]+);/)
   const covered = Function('tag', 'grove', 'g', 'select', 'max', `const foam=${foam};return ${cover}`)
   const at = (tag, grove, shade) => covered(tag, grove, { redwoods: { x: shade } }, (no, yes, when) => when ? yes : no, Math.max)
   for (const shade of [0, .9]) assert.deepEqual([at(1.25, 0, shade), at(1.125, 0, shade), at(12, 0, shade)], [1, .5, 0])
@@ -197,7 +197,7 @@ test('foam keeps clear of the dark in crevices behind it, with redwoods too', as
 test('images on the redwoods are as fine as the pixels of a large photo, not as those of one pass', async () => {
   const plain = []
   for (const part of ['trunk', 'crown', 'foot', 'floor']) {
-    const source = await readFile(`src/gpu/redwoods/${part}.wgsl`, 'utf8')
+    const source = readShader('redwoods/' + part)
     for (const body of source.split(/\n(?:@\w+ )?fn /).slice(1))
       if (/textureSample\(|textureSampleGrad\([^;]*dpd|=max\(length\(dpd|\*max\(length\(dpd/.test(body)) plain.push(body.match(/\w+/)[0])
   }
@@ -206,7 +206,7 @@ test('images on the redwoods are as fine as the pixels of a large photo, not as 
 })
 
 test('a photo in several passes reads the fog where its pixels lie', async () => {
-  const haze = await readFile('src/gpu/redwoods/haze.wgsl', 'utf8')
+  const haze = readShader('redwoods/haze')
   assert.match(haze, /windowUV\(at\.xy\)/)
   assert.doesNotMatch(haze, /g\.screen/)
 })

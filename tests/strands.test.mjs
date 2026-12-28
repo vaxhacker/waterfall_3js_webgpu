@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
-import { withParts } from './wgsl-parts.mjs'
+import { readShader, withParts } from './wgsl-parts.mjs'
 
 const label = 'Depth behind the falls'
 const traced = { quality: 'High', trace: true, look: 'Photorealistic', crestRefract: 1, crestClarity: 1, freeze: 0 }
@@ -81,7 +80,7 @@ if (process.env.CASCADE_DAWN)
     const { GPUBufferUsage: B, GPUMapMode: M, GPUTextureUsage: T } = globals
     const device = await (await gpu.requestAdapter()).requestDevice()
     const clip = (p) => [0, 1, 2, 3].map((r) => vp[r] * p[0] + vp[4 + r] * p[1] + vp[8 + r] * p[2] + vp[12 + r])
-    const falls = await readFile('src/gpu/falls.wgsl', 'utf8')
+    const falls = readShader('falls')
     assert.match(falls, /if\(!feeder&&r\.layer>\.5\)\{body\.alpha\*=skinLeft\(r,faceNormal\);\}/)
     const module = device.createShaderModule({ code: await withParts(`
       struct Globals{vp:mat4x4f,eye:vec4f}

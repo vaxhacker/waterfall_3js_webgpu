@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import {html, LitElement} from 'lit'
 import type {ScopeReader} from '../gpu/color-scope'
 import {VisibleMeter} from './visible-meter'
@@ -57,8 +58,8 @@ export class KolorsMark extends LitElement {
 
   protected override render(){
     const ink = this.scope && !this.motion.matches ? this.swatches : spectrum
-    return html`<span><em aria-hidden="true"><u></u><u></u><u></u></em>${[...'K0LORS'].map((letter,i) =>
-      html`<strong style=${'color:'+spectrum[i]}>${letter}</strong>`)}</span><i aria-hidden="true">${ink.map(shade=> html`<b style=${'--sample:'+shade}></b>`)}</i>`
+    return html`<span><em aria-hidden="true"><u></u><u></u><u></u></em>${[...appTitles.color].map((letter,i) =>
+      html`<strong style=${'color:'+spectrum[i % spectrum.length]}>${letter}</strong>`)}</span><i aria-hidden="true">${ink.map(shade=> html`<b style=${'--sample:'+shade}></b>`)}</i>`
   }
 }
 customElements.define('kolors-mark',KolorsMark)

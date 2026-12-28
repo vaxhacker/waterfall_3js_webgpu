@@ -1,15 +1,30 @@
-// A placed rock, cut from the stone it was given. The bank's own shader does
-// the work: pipelines.ts reads its stream bed from stoneBed here and renames
-// its entry point to stoneLook.
-var<private> stoneMoss:f32=0.;
-var<private> stoneDye:vec4f=vec4f(0.);
+// A placed rock uses the scan shader with its own bed, moss and pigment.
+// The bank defaults in scene.wgsl still apply to neighboring rocks.
+var<private> placedBed: f32;
+var<private> placedMoss: f32;
+var<private> placedDye: vec4f;
 
-@fragment fn placedStoneFS(v:Scan)->ZonePixel {
-  stoneBed=floor(v.data.y+.5);
-  if(stoneBed==0.){stoneMoss=g.carpet.x;}
-  if(stoneBed>90.){
-    stoneBed=13.;
-    stoneDye=vec4f(.55,.036,.018,.55);
+fn bankBed() -> f32 {
+  return placedBed;
+}
+
+fn bankMoss() -> f32 {
+  return placedMoss;
+}
+
+fn stoneDye() -> vec4f {
+  return placedDye;
+}
+
+@fragment
+fn placedStoneFS(v: Scan) -> ZonePixel {
+  placedBed = floor(v.data.y + .5);
+  if (placedBed == 0.) {
+    placedMoss = g.carpet.x;
+  }
+  if (placedBed > 90.) {
+    placedBed = 13.;
+    placedDye = vec4f(.55, .036, .018, .55);
   }
   return stoneLook(v);
 }

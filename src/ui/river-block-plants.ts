@@ -6,12 +6,12 @@ const dryStone = [
   ['#e7dfbb', '#b8b291', '#7b7755', '#48483a'], ['#fffad9', '#cea579', '#957953', '#484333'],
 ] as const
 const conifers = [
-  ['#142e24', '#1e4030', '#356039', '#769040', '#bfc55f'], ['#102e2d', '#163e38', '#255847', '#5b7e44', '#a3b462'],
-  ['#202f19', '#314623', '#546226', '#92a339', '#e1cf68'], ['#233f3b', '#315649', '#477657', '#7b9150', '#a9bb65'],
+  ['#092d2c', '#1e4030', '#356039', '#51916b', '#bfc55f'], ['#0b2424', '#163e38', '#255847', '#438366', '#a3b462'],
+  ['#202f19', '#314623', '#546226', '#7e954a', '#e1cf68'], ['#233f3b', '#315649', '#477657', '#7b9150', '#a9bb65'],
 ] as const
 const leaves = [
-  ['#25391c', '#445d24', '#768a2e', '#a9bb38', '#d7d757', '#ffea92'], ['#182f21', '#334d1b', '#506d27', '#87a336', '#b2c44e', '#dadc72'],
-  ['#403719', '#785022', '#ae6222', '#d69025', '#edb33d', '#ffdc7a'], ['#233d25', '#475d2e', '#738d39', '#9eb84a', '#c4ce5b', '#f7e27e'],
+  ['#25391c', '#445d24', '#768a2e', '#a2b051', '#d7d757', '#ffea92'], ['#182f21', '#334d1b', '#506d27', '#87a336', '#b2c44e', '#dadc72'],
+  ['#403719', '#785022', '#ac4723', '#d96d23', '#edb33d', '#ffdc7a'], ['#233d25', '#475d2e', '#738d39', '#9eb84a', '#c4ce5b', '#f7e27e'],
 ] as const
 
 /** Stones and plants, drawn at their foot. */
@@ -52,10 +52,10 @@ export function plants({ c, rnd, rand, choose, shape, line, segment, dot }: Brus
   }
   function fir(x: number, y: number, h: number, tint: number) {
     const green = conifers[tint] ?? conifers[0], hue = (i: number) => green[clamp(i, 0, 4)] ?? green[0]
-    const lean = rand(-.061, .06) * h, wide = rand(.143, .235)
+    const lean = rand(-.061, .06) * h, wide = rand(.185, .27)
     shape([[x - .021 * h, y], [x + lean, y - h], [x + .022 * h, y]], '#55381f', '#272d18', clamp(h * .01, .28, 1))
     segment(x - .01 * h, y, x + lean * .69 - .007 * h, y - .67 * h, '#d2a968', h * .013)
-    const n = Math.round(10 + h * .21), base = rand(.07, .23)
+    const n = Math.round(8 + h * .13), base = rand(.07, .23)
     const boughs: { X: number; Y: number; side: number; reach: number; drop: number; tone: number }[] = []
     for (let i = 0; i < n; i++) {
       const u = mix(1 - base, .018, (i + rand(-.3, .3)) / n)
@@ -75,7 +75,7 @@ export function plants({ c, rnd, rand, choose, shape, line, segment, dot }: Brus
     }
     for (const { X, Y, side, reach, drop, tone } of boughs) {
       segment(X + side * reach * .25, Y + drop * .44, X + side * reach, Y + drop, green[0], .39)
-      for (let j = 0; j < reach * .85 + 2; j++) {
+      for (let j = 0; j < reach * .55 + 2; j++) {
         const f = rnd() ** .75, a = X + side * reach * f, D = Y + drop * f
         const size = rand(.024, .071) * h * (1 - .49 * f), over = side * rand(.44, .99) * size
         const lit = side < 0 && rnd() < .38 || rnd() < .1
