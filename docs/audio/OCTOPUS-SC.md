@@ -2,7 +2,36 @@
 
 A sidechain (SC) is a signal that controls something else. In Octopus you can use one signal for an entire gesture, then give an individual arm a second response. For example, a kick can clear the mist and lift the spray together. A snare can add an extra burst of spray.
 
-## Try it with sound off
+## Mix envelopes
+
+On an empty Octopus, choose **Kick + Rain example**. This is one scene edit. The drums supply a pulse even with the speakers off. Rain level follows precipitation, so a dry scene can leave that trace at zero. Select its name to replace it with **Manual** and open **Shape** to set a steady level.
+
+![Kick and Rain level drive Mist density down and Spray up. The mint trace shows the combined envelope.](panels/octopus-mix/mix-880.jpg)
+
+1. **Sources** takes three signals. Choose a lettered source to replace it or **+ Add source** for another row. Browsing the Sens0R banks leaves the mix alone until you pick a reading. Internal sources include the four LFOs and a manual level. The weight accepts a slider drag or a typed percentage. **M** mutes, **S** isolates a row. Attack and release in **Shape** smooth the source before mixing. Both default to zero.
+2. **Result** shows four seconds of actual control samples. The heavy mint line is the combined envelope. Thin lines show the individual sources, even while muted. **Pause scope** freezes the display while your scene keeps running. **Bypass** releases all mixed destinations to their ordinary controls, including their own SC and LFO mappings.
+3. **Destinations** takes eight controls. Use **+ Map control**, search, and choose a control. Set its values at 0% and 100% signal, reverse the endpoints with **⇄**, or choose a scale. Press Enter to keep a typed endpoint or Escape to restore it. The number on the right is the final live value including other routes. A full direct SC range can replace the mix on that row.
+
+| Mode | What happens to audible rows |
+| --- | --- |
+| Mix | Divide the sum of weighted values by the sum of their weights. A single row with positive weight stays at its original level. |
+| Add | Sum the weighted values, capped at 100%. |
+| Subtract | Subtract the later weighted values from the first, down to 0%. |
+| Multiply | Multiply all weighted values. Any zero closes the gate. Muting a row removes it from the product. |
+
+For example, a 100% kick at weight 70 and 50% rain at weight 30 give an 85% mix. The example maps Mist density from 60 to 20 and Spray from 40 to 100. Their values are 26 and 91 before other mappings. For a sound destination try **FM depth** in Tekher or **FM attack** in Synth. The engine reads the envelope at control rate. The instrument generates its audio oscillators.
+
+![A Snare envelope joins Kick and Rain. Tekher FM depth receives the same result as both visual controls.](panels/octopus-mix/fm-880.jpg)
+
+The percentages under the graph are the relative shares in Mix mode. With weights 70, 30 and 100, that works out to 35%, 15% and 50%. See the [mixer gallery](OCTOPUS-MIX.md) for source selection, mapping and phone layouts.
+
+Save a scene to keep sources, weights, solo, mute, bypass, response times, curves and endpoints. Scope history stays local. If you add a picture signal, protected music destinations use a separate calculation that excludes it. When no usable rows remain, the original controls take over. A disconnected input reads zero.
+
+## Manual routing
+
+Existing one-input scenes retain the original dial and pivot behavior. Choose **Manual routing** in an empty mixer to start that way. **Mix sources** previews the new workflow. Adding a source makes the mixer drive the existing endpoints. Remove all sources and choose **Manual routing** to use the previous input again.
+
+### Try it with sound off
 
 For a one-click start, choose **Try Kick → Mist + Crosswind** on an empty Octopus. This adds both arms and connects Kick as one edit. It leaves existing routes on the arms intact. The shortcut disappears once the input has a mapping or a saved sidechain response.
 
@@ -10,7 +39,7 @@ For a one-click start, choose **Try Kick → Mist + Crosswind** on an empty Octo
 
 To build your own gesture, start on a fresh scene.
 
-1. Open **Apps → Octopus**. Leave **Octopus input** at 50%.
+1. Open **Apps → Octopus → Manual routing**. Leave **Octopus input** at 50%.
 2. In **Destinations**, choose **Mist density** and **Crosswind**. Move the input by hand. Select a numbered meter to open that arm. Use **Reverse** on the mist if the two movements should oppose each other.
 3. Choose **Impact trigger** under **Sidechain**. Drop a stone into a liquid pool. At the default scene depth, a new +40% connection takes the input from 50% to 90% on a full hit. Try **Edit mapping → Change source → Drums & grains → Kick** for a repeating gesture. The pattern clock runs with sound off.
 4. Choose **+ SC** on Crosswind to open its own mapping. Try **Wind level** with a small negative amount. Only Crosswind gets that extra movement.
