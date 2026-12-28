@@ -6,6 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'gpu/stage',
+      'controls/devices',
       'gpu/tour-scrub',
       'gpu/photo',
       'sim/video-rack',

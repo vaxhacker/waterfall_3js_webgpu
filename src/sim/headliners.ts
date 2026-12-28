@@ -1,10 +1,7 @@
 import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
+import type { Preset, Settings } from './settings'
 
-type Headliner = {
-  name: string
-  description: string
-  options: Partial<Settings>
+type Headliner = Preset & {
   category: string
   note: string
 }
@@ -215,6 +212,7 @@ export const headliners: Headliner[] = [
   },
   {
     name: 'Scarlet in Profile',
+    previewAt: 0.05,
     category: 'Headliners',
     description: 'Macaw portrait · Slow motion',
     note: 'Watch the blue flight feathers bend a fraction behind the red shoulder on each downstroke.',

@@ -421,6 +421,35 @@ test('until a pick has its scene, the hand and the patterns belong to the one on
   app.end()
 })
 
+test('preview framing follows the card data through a rename and never leaks into an edited scene', async t => {
+  const app = await started()
+  const { lab } = app
+  const canvas = { hasAttribute: () => true, getContext: () => ({ configure() {}, unconfigure() {} }) }
+  // Inspect the actual preview clock before the first asynchronous mesh arrives.
+  t.mock.method(lab.previewPacer, 'open', () => {})
+  const start = (index, opening) => {
+    const stop = lab.preview(canvas, index, undefined, undefined, opening)
+    try { return lab.previewStage.sim.time } finally { stop() }
+  }
+  const index = scene('Scarlet in Profile')
+  const card = presets[index]
+  const copy = presets.length
+  presets.push({ ...card, name:'Renamed portrait' })
+  try {
+    assert.equal(start(index), .05)
+    assert.equal(start(copy), .05)
+    presets[index] = { ...presets[plain], name:card.name }
+    assert.equal(start(index), start(plain))
+    assert.equal(start(copy, { ...preset(plain), lightning:0 }), 3.17)
+    assert.equal(start(copy, { ...preset(plain), lightning:1 }), .032)
+  } finally {
+    presets[index] = card
+    presets.pop()
+    lab.previewStage?.destroy()
+    app.end()
+  }
+})
+
 test('an effect that fails twice leaves the scene and the graphics alone', async () => {
   for (const way of ['a morph', 'the die', 'a tour that starts']) {
     const app = await started(), { shell, lab } = app, to = scene('Ember Grotto')

@@ -78,6 +78,7 @@ import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
 import { copySettings, draftFrame, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Parameter, type Settings, type Tool } from './sim/settings'
+import { stillTime } from './sim/still-time'
 
 const log = logger('Sound')
 const pictures = logger('Graphics')
@@ -943,7 +944,7 @@ export class Lab {
     stage.camera.frame(base)
     stage.camera.reducedMotion = this.camera.reducedMotion
     stage.camera.arrival = 6
-    stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : presets[index]?.name === 'Scarlet in Profile' ? 0.05 : 3.17
+    stage.sim.time = stage.sim.signalTime = stillTime(base, publicOpening ? presets[index]?.previewAt : undefined)
     const thumbnail = canvas.hasAttribute('data-tile')
     // The library holds the main picture still during a live preview. Use
     // that time to prepare the full-size passes that a Low preview skips.

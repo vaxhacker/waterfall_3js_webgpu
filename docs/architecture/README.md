@@ -63,6 +63,10 @@ A frame counts at most 0.1 s, so after a stall the first two fall behind the sou
 
 ## Changing scenes
 
+Presets are data. The catalog resolves authored layers and supplies the category for a default theme. Only a gallery card uses its optional `previewAt` time. When an edited scene opens, its settings and clocks own the picture. The engine can use a title or index to identify a selection in a diagnostic. It must never use that identity to choose physics, rendering, sound, controller behavior, shader variants or cache policy.
+
+With the same resolved settings, state, input and device, a renamed copy and a custom scene must behave like the original. Different cache contents and preparation opportunities can still change the wait. [The neutrality tests](../../tests/preset-neutrality.test.mjs) compare catalog copies and check the commands and uniforms sent to the renderer.
+
 The ground takes long enough to build that it must be ready before it is drawn. See [Bank placement](banks/README.md) for how stone, buildings and planting share space while the landscape is built.
 
 - [`fieldKey`](../../src/gpu/field.ts) names a landscape. Equal keys mean equal meshes, and the cache, the worker and the previews all go by it.
