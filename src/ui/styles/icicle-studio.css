@@ -23,7 +23,7 @@ article {
   --desk-highlight: none;
   --desk-control: none;
   --desk-corner: 4px;
-  --desk-thumb: 28px;
+  --slider-thumb-width: 28px;
   --control-scheme: ice;
   --control-chrome: ice;
   --value-size: 13px;

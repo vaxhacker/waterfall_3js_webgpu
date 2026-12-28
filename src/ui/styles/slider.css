@@ -28,7 +28,12 @@ output {
   font-weight: 550;
   font-variant-numeric: tabular-nums;
 }
+/* Resolve the panel's dimensions once at the input, after inheritance.
+   The native engines use different pseudo-elements for the same pieces. */
 input {
+  --track-height: var(--slider-track-height, var(--desk-track, 4px));
+  --thumb-width: var(--slider-thumb-width, var(--desk-thumb, 12px));
+  --thumb-height: var(--slider-thumb-height, var(--desk-thumb-height, 12px));
   --track:
     var(--desk-highlight, none), linear-gradient(90deg, var(--aqua) var(--fill), #ffffff29 var(--fill));
   appearance: none;
@@ -42,37 +47,37 @@ input {
 }
 input::-webkit-slider-runnable-track {
   background: var(--track);
-  height: var(--desk-track, 4px);
+  height: var(--track-height);
   border-radius: var(--desk-corner, 6px);
   box-shadow: var(--desk-field, none);
 }
 input::-moz-range-track {
   background: var(--track);
-  height: var(--desk-track, 4px);
+  height: var(--track-height);
   border-radius: var(--desk-corner, 6px);
   box-shadow: var(--desk-field, none);
 }
 input::-webkit-slider-thumb {
   appearance: none;
-  width: var(--desk-thumb, 12px);
-  height: var(--desk-thumb-height, 12px);
+  width: var(--thumb-width);
+  height: var(--thumb-height);
   border-radius: var(--desk-corner, 50%);
   background: var(--aqua);
-  margin-top: calc((var(--desk-track, 4px) - var(--desk-thumb-height, 12px)) / 2);
-  box-shadow: var(--thumb-shadow,
+  margin-top: calc((var(--track-height) - var(--thumb-height)) / 2);
+  box-shadow: var(--slider-thumb-shadow, var(--thumb-shadow,
     0 0 0 2px #142724,
-    0 0 10px color-mix(in srgb, var(--aqua) 44%, transparent));
+    0 0 10px color-mix(in srgb, var(--aqua) 44%, transparent)));
 }
 input::-moz-range-thumb {
-  width: var(--desk-thumb, 12px);
-  height: var(--desk-thumb-height, 12px);
+  width: var(--thumb-width);
+  height: var(--thumb-height);
   border-radius: var(--desk-corner, 50%);
   background: var(--aqua);
-  border: var(--thumb-border, 2px solid #142724);
-  box-shadow: var(--thumb-shadow, none);
+  border: var(--slider-thumb-border, var(--thumb-border, 2px solid #142724));
+  box-shadow: var(--slider-thumb-shadow, var(--thumb-shadow, none));
 }
 input:where(:hover)::-webkit-slider-thumb {
-  background-color: var(--thumb-lit, white);
+  background-color: var(--slider-thumb-hover, var(--thumb-lit, white));
   transform: scale(1.14);
 }
 input::-webkit-slider-thumb {
@@ -142,7 +147,7 @@ input::-moz-range-thumb {
   }
   input::-webkit-slider-thumb {
     height: 17px;
-    margin-top: calc((var(--desk-track) - 17px) / 2);
+    margin-top: calc((var(--track-height) - 17px) / 2);
     background: var(--grip);
     border: 0;
     box-shadow: var(--desk-bevel), 0 0 0 1px #0005;

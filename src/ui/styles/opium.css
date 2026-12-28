@@ -63,7 +63,7 @@ opium-picture { height: clamp(150px, 31cqi, 300px); }
   margin: 0;
   opacity: 0;
   cursor: ew-resize;
-  --desk-thumb: calc(2 * var(--life-inset));
+  --slider-thumb-width: calc(2 * var(--life-inset));
 }
 
 .groups {
@@ -80,8 +80,8 @@ h3 {
 }
 flow-slider {
   color: #e6d9e4;
-  --desk-track: 4px;
-  --desk-thumb: 13px;
+  --slider-track-height: 4px;
+  --slider-thumb-width: 13px;
 }
 .level + .level { margin-top: 4px; }
 .life .level + .level { margin-top: 0; }

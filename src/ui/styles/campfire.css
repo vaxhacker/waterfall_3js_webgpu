@@ -18,9 +18,9 @@ article {
   --desk-field-bg: #0d251f;
   --desk-field-ink: var(--cream);
   --desk-ruler: 1px solid #cfbc865e;
-  --desk-track: 5px;
+  --slider-track-height: 5px;
   --desk-corner: 5px;
-  --desk-thumb: 17px;
+  --slider-thumb-width: 17px;
   --desk-round: 3px;
   --desk-bevel: inset 0 1px 1px #fff6, inset 0 -1px 1px #0004;
   --desk-highlight: repeating-linear-gradient(90deg, transparent 0 7px, #0b180e6b 7px 8px);

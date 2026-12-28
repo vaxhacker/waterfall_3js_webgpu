@@ -16,8 +16,8 @@
   --desk-highlight: none;
   --desk-bevel: inset 0 1px 1px #ffffff1c;
   --desk-field: inset 0 1px 2px #0007;
-  --desk-thumb: 13px;
-  --desk-track: 4px;
+  --slider-thumb-width: 13px;
+  --slider-track-height: 4px;
   --ui-stroke: 1px solid #475370;
   --desk-ruler: var(--ui-stroke);
   --silver-ink: #eef5ff;
@@ -101,7 +101,7 @@ h1 svg { fill: none; width: 54px; stroke-width: 2.5; filter: drop-shadow(0 0 4px
   background: linear-gradient(#0d1423, #192238);
   border-radius: 7px;
   box-shadow: inset 0 1px 3px #01081480;
-  --desk-track: 7px;
+  --slider-track-height: 7px;
 }
 flow-slider { min-width: 0; font-size: 12px; }
 flow-slider::part(label) { font-size: 12px; line-height: 16px; }

@@ -160,7 +160,7 @@ flow-slider::part(label) { font-size: 12.5px; }
 .level output { color: var(--mark); font: 11px/1.2 var(--desk-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media not (forced-colors: active) {
   flow-slider::part(track) {
-    --desk-track: 2px;
+    --slider-track-height: 2px;
     --at: calc(var(--fill) * .905 + 10.5px);
     --track: linear-gradient(90deg, var(--mark) calc(var(--at) - 11px), #0000 0 calc(var(--at) + 11px), #2a1f1747 0);
   }

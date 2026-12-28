@@ -12,12 +12,12 @@
   --desk-round: 2px;
   --desk-font: Arial, sans-serif;
   --desk-mid: #a0afb9;
-  --desk-thumb: 12px;
+  --slider-thumb-width: 12px;
   --desk-highlight: none;
   --desk-field-ink: #f9f6ed;
   --desk-field-bg: #0c1115;
   --desk-control: linear-gradient(90deg, #fff3, #fff2 43%, #0008 47% 54%, #fff2 55%);
-  --desk-track: 5px;
+  --slider-track-height: 5px;
   --desk-field: inset 1px 1px 2px #050709, 0 1px #fbffff32;
   --desk-bevel: inset 1px 1px #ffffff4f, inset -1px -1px #0008;
   --ui-muted: #c4d4dd;
