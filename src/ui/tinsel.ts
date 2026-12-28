@@ -75,12 +75,19 @@ export class TinselStudio extends InstrumentPanel {
     this.survey.stop()
     super.disconnectedCallback()
   }
+  openSetting(field: string) {
+    if (field === 'xmasTrees' && !this.offer && !this.planting?.full) return this.survey.untilFirst()
+  }
   /** Another scene brings other land and other places. */
   private look() {
     this.terrain = this.readTerrain?.()
     this.land = this.readLand?.()
     const { settings: s, land } = this
-    if (!s || !land || this.preview) return
+    if (!s || !land || this.preview) {
+      this.survey.stop()
+      this.offer = undefined
+      return
+    }
     const screen = screenOf(innerWidth, innerHeight)
     this.offer = this.survey.read(treesKey(s, land, screen), land, () => treePlaces(s, land, screen))
   }

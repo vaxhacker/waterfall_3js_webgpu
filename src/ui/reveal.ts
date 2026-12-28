@@ -56,10 +56,11 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
   const native = (el: Element): el is Native => el instanceof HTMLButtonElement || el instanceof HTMLSelectElement || el instanceof HTMLInputElement
   const visit = async (host: LitElement): Promise<FlowSlider | FlowSelect | Native | undefined> => {
     await host.updateComplete
-    // A console that shows one page at a time turns to the right one first.
-    const console = host as LitElement & { openSetting?(field: Field): void }
+    // Turn to the right page, or wait for the first places on a new map.
+    const console = host as LitElement & { openSetting?(field: Field): void | Promise<void> }
     if (console.openSetting) {
-      console.openSetting(field)
+      const ready = console.openSetting(field)
+      if (ready) await ready
       await host.updateComplete
     }
     if (!host.isConnected || !host.shadowRoot) return
