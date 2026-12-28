@@ -1,6 +1,7 @@
 /** Normalized placement and capsule response. Angles are in degrees,
  * height in metres, pan in [-1, 1] and position in [0, 1]. */
 export interface PickupMic {
+  single: boolean
   model: { pattern: string, focus: number, width: number }
   x: number
   depth: number
@@ -25,6 +26,10 @@ export function channelWeights(t: Float64Array, mic: PickupMic, gain: number) {
   const rotation = m.pattern === 'sphere' || m.pattern === 'pair' ? aim * rad : 0
   const forward = m.focus ? aim * rad : 0
   const sharpness = m.pattern === 'dish' ? 12 : m.pattern === 'beam' ? 6 : 1.35
+  // A lone directional capsule already rejects the rear pair. Give it
+  // stereo headroom on quad takes too, without normalizing away aim or tilt.
+  const directional = m.pattern === 'heart' || m.pattern === 'dynamic' || m.pattern === 'beam' || m.pattern === 'dish'
+  const quad = mic.single && directional ? .94 : .59
   const elevation = tilt * rad
   const h = Math.cos(elevation)
   for (const count of [2, 4]) {
@@ -43,7 +48,7 @@ export function channelWeights(t: Float64Array, mic: PickupMic, gain: number) {
       const u = Math.sin(bearing - rotation) * Math.SQRT2
       const stereo = limit(u * widthScale * (1 - Math.abs(pan)) + pan, -1, 1)
       const near = limit(1.37 / Math.max(.82, distanceToChannel), .56, 1.38)
-      const scale = gain * polar * near * (count === 4 ? .59 : .94)
+      const scale = gain * polar * near * (count === 4 ? quad : .94)
       t[o + j] = scale * Math.sqrt((1 - stereo) * .5)
       t[o + count + j] = scale * Math.sqrt((1 + stereo) * .5)
     }

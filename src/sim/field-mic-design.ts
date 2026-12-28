@@ -104,6 +104,8 @@ export function standMic(s: FieldMix, n: Stand) {
   const model = capsules[Math.round(s[micKey(n, 'Model')])]
   if (!model || model.pattern === 'off') return null
   return {
+    // Solo and mute must leave the calibration of an installed array alone.
+    single: !stands.some(other => other !== n && Math.round(s[micKey(other, 'Model')])),
     model, ...placement(s, n), level: s[micKey(n, 'Level')],
     aim: s[micKey(n, 'Aim')], tilt: s[micKey(n, 'Tilt')],
     width: s[micKey(n, 'Width')] / 100, pan: s[micKey(n, 'Pan')] / 100, send: s[micKey(n, 'Send')] / 100,

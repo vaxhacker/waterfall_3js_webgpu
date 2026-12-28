@@ -396,6 +396,24 @@ test('stand pickup matches the audio worklet across every capsule, channel and p
   }
 })
 
+test('one directional mic keeps front sensitivity on quad without changing arrays or omni pickup', () => {
+  const weights = (model, patch = {}) => {
+    const mic = api.standMic({ ...clean, audioFieldMic1Model: model, ...patch }, 1)
+    return [api.pickupWeights(mic, 2), api.pickupWeights(mic, 4)]
+  }
+  for (const model of [2, 3, 4, 5, 6, 13]) {
+    const [stereo, quad] = weights(model)
+    assert.deepEqual(quad.slice(0, 2), stereo)
+    assert.ok(quad[2] < quad[0])
+    const [pair, array] = weights(model, { audioFieldMic2Model: 5 })
+    assert.deepEqual(pair, stereo)
+    close(array[0], quad[0] * .59 / .94)
+    assert.deepEqual(weights(model, { audioFieldMic2Model: 5, audioFieldRigListen: 1 })[1], array)
+  }
+  for (const model of [1, 7, 8, 9, 10, 11, 12])
+    assert.deepEqual(weights(model), weights(model, { audioFieldMic2Model: 5 }))
+})
+
 test('a silent or bypassed stand still previews direction and an empty stand has no pickup', () => {
   const s = { ...clean, audioFieldRigEnable: 0, audioFieldMic1Mute: 1, audioFieldMic1Level: -60, audioFieldMic1Model: 6 }
   for (const [corner, angle] of [-45, 45, -135, 135].entries()) {
