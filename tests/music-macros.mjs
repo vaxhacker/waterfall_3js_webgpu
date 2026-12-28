@@ -138,7 +138,7 @@ export function musicMacroChecks(m) {
     const open = scene('Golden Hour')
     const base = { ...open, audioTapeBLevel: -60 }
     const last = m.macros(base)[7].targets.map(t => t.key)
-    assert.ok(last.includes('audioCutoff'))
+    assert.ok(last.includes('audioToneMasterHigh'))
     assert.ok(!last.includes('audioTapeBLevel'))
     assert.ok(m.macros(open)[7].targets.some(t => t.key === 'audioTapeBLevel'))
     for (const { positions } of m.macroPresets(base)) {

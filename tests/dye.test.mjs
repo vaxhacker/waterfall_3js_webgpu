@@ -153,8 +153,8 @@ test('pulse arrivals arm the pigment follower and trigger without connecting an 
     dyeFeed: 'Pulse',
     dyeInterval: 2,
     dyeDuration: 0.2,
-    chainLanes: { audioSynthTone: 28, audioEcho: 29 },
-    routes: { audioSynthTone: 16, audioEcho: 16 },
+    chainLanes: { audioSynthTone: 28, audioEarly: 29 },
+    routes: { audioSynthTone: 16, audioEarly: 16 },
   }
   const chain = new m.Sidechain(
     () => assert.fail('no external audio'),

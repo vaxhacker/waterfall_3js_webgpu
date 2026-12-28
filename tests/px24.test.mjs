@@ -163,7 +163,7 @@ test('a lane takes over a video effect until muted, leaving other mappings intac
 })
 
 test('mapping and scene import accept processing parameters and refuse notes and triggers', () => {
-  for (const key of ['audioCutoff', 'audioMixFallsPan', 'audioSynthTone', 'audioEcho', 'audioRoom',
+  for (const key of ['audioToneFallsHigh', 'audioMixFallsPan', 'audioSynthTone', 'audioMixFallsTapeA', 'audioRoom',
     'audioSpray', 'vtFeedback', 'vtChroma', 'mist', 'exposure']) assert.ok(m.target(key), key)
   for (const key of ['audioRoot', 'audioPitch', 'audioDetune', 'audioSynthTune', 'audioSynthPattern',
     'audioSynthLength', 'audioSteelNote', 'audioSankyokuString', 'audioSteelStrike', 'audioDidgeridooStrike',
@@ -174,4 +174,25 @@ test('mapping and scene import accept processing parameters and refuse notes and
     assert.equal(m.target(key), false, key)
     assert.throws(() => m.readPattern(p), /PX-24/, key)
   }
+})
+
+test('PX-24 saves keep retired patterns muted until remapped, including four-lane files', () => {
+  const p = m.initialPattern()
+  const [a, b] = p.lanes
+  const gone = { ...a, key: 'audioCutoff', low: 300, high: 8800 }
+  const old = { ...p, on: true, lanes: [gone, a, b, { ...a, key: 'audioDrive' }] }
+  const loaded = m.readPattern(old)
+  const [silent, playing] = loaded.lanes
+  assert.equal(silent.muted, true)
+  assert.equal(silent.unassigned, true)
+  assert.notEqual(silent.key, playing.key)
+  assert.deepEqual(silent.values, gone.values)
+  assert.deepEqual(playing, a)
+  assert.deepEqual(m.readPattern(loaded), loaded)
+  assert.equal(m.loadProgram(p, loaded).lanes[0].muted, true)
+  const both = m.readPattern({ ...old, lanes: [gone, { ...b, key: 'audioEcho', high: 95 }] })
+  assert.ok(both.lanes.every(lane => lane.muted))
+  assert.notEqual(both.lanes[0].key, both.lanes[1].key)
+  assert.throws(() => m.readPattern({ ...old, lanes: [gone, gone] }))
+  assert.throws(() => m.readPattern({ ...old, lanes: [{ ...gone, key: 'audioCutof' }, b] }))
 })

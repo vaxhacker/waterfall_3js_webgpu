@@ -49,7 +49,7 @@ function track(
     sound,
     {
       ...patch,
-      routes: { audioOrbit: 1, audioPlayhead: 2, audioVowel: 8, ...patch.routes },
+      routes: { audioWidth: 1, audioPlayhead: 2, audioVowel: 8, ...patch.routes },
     },
     exit,
     tags,

@@ -22,7 +22,7 @@ export const wetStudies = [
     {
       audioRoot: 98, audioTempo: 78,
       audioSynth: 8, audioSynthPattern: 2, audioSynthKeys: 6, audioSynthTone: 1240, audioSynthLength: 0.75,
-      audioEcho: 21, audioTapeBLevel: -0.3,
+      audioMixSynthTapeA: -10, audioTapeBLevel: -0.3,
     },
     {
       suggestions: { patternGlow: 0.19, patternPulse: 0.51, audioSynthTone: 0.19, audioSynth: 0.42 },
@@ -40,11 +40,11 @@ export const wetStudies = [
     {
       audioRoot: 147, audioTempo: 105, audioGrains: 61, audioGrainBurst: 82, audioGrainFigure: 2,
       audioGrainRoll: 1, audioGrainStride: 2, audioGrainSize: 254, audioPlayhead: 19, audioSpread: 33,
-      audioPitch: 0, audioReverse: 96, audioResonance: 77, audioGrainQ: 43, audioEcho: 17, audioTapeBLevel: -2.7,
+      audioPitch: 0, audioReverse: 96, audioResonance: 77, audioGrainQ: 43, audioMixGrainsTapeA: -14, audioTapeBLevel: -2.7,
     },
     {
-      suggestions: { patternGlow: 0.26, patternFeed: 0.07, patternRim: 0.08, audioPlayhead: 0.71, audioEcho: 0.23 },
-      lanes: { patternGlow: 22, patternFeed: 22, patternRim: 23, audioPlayhead: 24, audioEcho: 25 },
+      suggestions: { patternGlow: 0.26, patternFeed: 0.07, patternRim: 0.08, audioPlayhead: 0.71, audioMixGrainsTapeA: 0.23 },
+      lanes: { patternGlow: 22, patternFeed: 22, patternRim: 23, audioPlayhead: 24, audioMixGrainsTapeA: 25 },
     },
   ),
   study(
@@ -56,7 +56,7 @@ export const wetStudies = [
       patternHue: 24, patternRim: 224, patternContour: 14, patternRelief: 91, patternGlow: 0.91, patternMasonry: 100,
     },
     {
-      audioRoot: 82, audioTempo: 122, audioEuclid: 46, audioRhythmDecay: 0.65, audioAccent: 63, audioEcho: 25,
+      audioRoot: 82, audioTempo: 122, audioEuclid: 46, audioRhythmDecay: 0.65, audioAccent: 63, audioMixRingsTapeA: -8,
       audioSynth: 6, audioSynthPattern: 3, audioSynthKeys: 21, audioSynthTone: 1780,
       audioSynthPeak: 6, audioSynthGlide: 40, audioSynthLength: 0.55, audioTapeBLevel: -7.2,
     },

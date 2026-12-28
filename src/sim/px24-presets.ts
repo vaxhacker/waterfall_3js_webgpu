@@ -27,10 +27,10 @@ export const px24Presets: readonly PX24Preset[] = [
     ],
   },
   {
-    name: 'Glass Rain', description: 'Quick spray accents with a dotted echo.', division: 4, swing: 26,
+    name: 'Glass Rain', description: 'Quick spray accents send the falls to Return A.', division: 4, swing: 26,
     lanes: [
       loop('audioSpray', 6, 55, 0, [95, 5, 15, 58, 8, 85, 20, 38, 72, 20, 19, 94, 34, 6, 60, 14]),
-      loop('audioEcho', 4, 32, 45, [12, 28, 62, 96, 52, 30]),
+      loop('audioMixFallsTapeA', -34, -10, 45, [12, 28, 62, 96, 52, 30]),
     ],
   },
   {
@@ -41,9 +41,9 @@ export const px24Presets: readonly PX24Preset[] = [
     ],
   },
   {
-    name: 'Tape Bloom', description: 'Dotted echoes and video feedback leave soft trails.', division: 2, swing: 14,
+    name: 'Tape Bloom', description: 'The falls feed Return A as the picture trails behind.', division: 2, swing: 14,
     lanes: [
-      loop('audioEcho', 3, 42, 30, [12, 18, 80, 45, 5, 63, 26, 35, 92, 16, 25, 40]),
+      loop('audioMixFallsTapeA', -29, -6, 30, [12, 18, 80, 45, 5, 63, 26, 35, 92, 16, 25, 40]),
       loop('vtFeedback', 8, 60, 100, [4, 18, 46, 76, 97, 72, 54, 28]),
     ],
   },
@@ -55,9 +55,9 @@ export const px24Presets: readonly PX24Preset[] = [
     ],
   },
   {
-    name: 'Night Fog', description: 'A muted filter sweep as the fog rolls in.', division: 1, swing: 0,
+    name: 'Night Fog', description: 'Soften the high end of the falls as the fog rolls in.', division: 1, swing: 0,
     lanes: [
-      loop('audioCutoff', 420, 3400, 100, [4, 10, 25, 56, 87, 96, 73, 48, 20]),
+      loop('audioToneFallsHigh', -8, -1, 100, [4, 10, 25, 56, 87, 96, 73, 48, 20]),
       loop('mist', 50, 160, 100, [25, 38, 61, 76, 93, 100, 86, 61, 45, 35, 22, 12, 5, 12]),
     ],
   },
@@ -66,7 +66,7 @@ export const px24Presets: readonly PX24Preset[] = [
 export function matchesProgram(p: Pattern, program: Program) {
   return p.division === program.division && p.swing === program.swing && p.lanes.every((lane, i) => {
     const ref = program.lanes[i]!
-    return lane.key === ref.key && lane.low === ref.low && lane.high === ref.high && lane.glide === ref.glide &&
+    return !lane.unassigned && lane.key === ref.key && lane.low === ref.low && lane.high === ref.high && lane.glide === ref.glide &&
       lane.length === ref.length && lane.values.every((v, j) => v === ref.values[j])
   })
 }
@@ -74,7 +74,7 @@ export function matchesProgram(p: Pattern, program: Program) {
 export function loadProgram(p: Pattern, program: Program): Pattern {
   const copy = (i: 0 | 1): Lane => {
     const lane = program.lanes[i]
-    return { ...lane, values: [...lane.values], muted: p.lanes[i].muted }
+    return { ...lane, values: [...lane.values], muted: lane.unassigned || p.lanes[i].muted }
   }
   return { ...p, division: program.division, swing: program.swing, lanes: [copy(0), copy(1)] }
 }

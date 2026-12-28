@@ -56,7 +56,7 @@ The echo listens after the strip's devices and pan. It follows the strip fader, 
 
 The strip's send to Return B starts closed, since PAN•FORD brings its own echo. Raise it to add the shared reverb.
 
-The notes and their echo skip the shared Overdrive, Tone cutoff and Dotted echo, and the soft peak guard behind them, which bends a sine and pulls it down when the water is loud. The window shows none of those three. Master Tape and EQ do apply. While PAN•FORD or its last echo sounds they work after Master volume, on the whole mix, so Tape at a high Saturation changes the level of the water by a few decibels until then. The strip's own effects in the Mixer apply too, and so does Swing.
+The notes and their echo skip Master Tone and the deck’s soft peak guard. That keeps the sine wave clear when the water gets loud. Master Tape and EQ do apply. While PAN•FORD or its last echo sounds they work after Master volume, on the whole mix, so Tape at a high Saturation changes the level of the water by a few decibels until then. The strip's own effects in the Mixer apply too, and so does Swing.
 
 Above Master 55 the notes and their echo come down where they would not fit in the output beside the rest of the scene. Nothing else is turned down. The bass is always 5 milliseconds late for this.
 

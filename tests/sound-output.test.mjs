@@ -27,8 +27,7 @@ async function soundSource() {
     stdin: {
       contents: `
         export { SoundMixer } from './src/sim/sound-morph'
-        export { audioNodes } from './src/sim/audio-nodes'
-        export { dryDSP } from './src/sim/dry-dsp'
+        export { createStudio } from './src/sim/sound-studio'
         export { SlideTrack } from './src/sim/slides'
         export { rooms as reverbRooms } from './src/sim/reverb-design'
         export { eventLog } from './src/sim/event-log'
@@ -62,86 +61,48 @@ async function soundPage(t) {
   return { page, source }
 }
 
-test('saved Dry bypass passes both channels unchanged from the first sample', async (t) => {
+test('a direct strip reaches Master unchanged with no extra filter or repeats', async (t) => {
   const { page, source } = await soundPage(t) ?? {}
   if (!page) return
-  const measurements = await page.evaluate(async (source) => {
-    const { audioNodes, defaults, dryDSP } =
-      await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+  const rows = await page.evaluate(async source => {
+    const { createStudio, defaults } = await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
     const rows = []
     for (const rate of [32000, 44100, 48000, 96000]) {
-      // Allow the echo and both trails enough time to come back if a tap leaks.
-      const ctx = new OfflineAudioContext(2, Math.round(1.6 * rate), rate)
-      const bus = dryDSP(audioNodes(ctx))
-      const input = ctx.createBuffer(2, ctx.length, rate)
-      const player = ctx.createBufferSource()
-      for (const ear of [0, 1]) {
-        const signal = input.getChannelData(ear)
-        for (let i = 0; i < .2 * rate; i++) signal[i] = (ear ? -.4 : .6) * Math.cos(i * (ear ? .21 : .037))
+      // Compare the same click at an empty source and at Master. Both go
+      // through the real output guard and gain ramp. Leave time for tails.
+      const ctx = new OfflineAudioContext(4, Math.round(1.6 * rate), rate)
+      const capture = ctx.createChannelMerger(4)
+      capture.connect(ctx.destination)
+      const settings = {
+        ...defaults, audioResponse: 0, audioMixBellsSolo: 1, audioBells: 0, audioHammer: 0,
+        audioMixBellsTapeA: -60, audioMixBellsTapeB: -60, effectChains: { Bells: [], Master: [] },
+        audioDrive: 98, audioCutoff: 250, audioEcho: 90, audioOrbit: 75,
       }
-      player.buffer = input
-      player.connect(bus.input)
-      bus.output.connect(ctx.destination)
-      bus.update({ ...defaults, audioDrive: 43, audioCutoff: 3310, audioOrbit: 65, audioEcho: 48, audioTempo: 119,
-        audioDriveOff: 1, audioCutoffOff: 1, audioOrbitOff: 1, audioEchoOff: 1 })
-      player.start()
-      const output = await ctx.startRendering()
-      for (const ear of [0, 1]) {
-        const reference = input.getChannelData(ear)
-        const error = output.getChannelData(ear).reduce((peak, x, i) => Math.max(peak, Math.abs(x - reference[i])), 0)
-        rows.push({ rate, ear, error })
-      }
-    }
-    return rows
-  }, source)
-  for (const row of measurements) assert.ok(row.error < 1e-6, JSON.stringify(row))
-})
-
-test('Dry uses the saved tone on attack and keeps bypassed notes out of Dotted echo', async (t) => {
-  const { page, source } = await soundPage(t) ?? {}
-  if (!page) return
-  const rows = await page.evaluate(async (source) => {
-    const { audioNodes, defaults, dryDSP } =
-      await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
-    const rows = []
-    for (const rate of [32000, 44100, 48000, 96000]) {
-      const ctx = new OfflineAudioContext(2, rate, rate)
-      const nodes = audioNodes(ctx)
-      const bus = dryDSP(nodes)
-      const signal = ctx.createBuffer(2, rate, rate)
-      const player = ctx.createBufferSource()
-      player.buffer = signal
-      player.connect(bus.input)
-      bus.output.connect(ctx.destination)
-      const settings = { ...defaults, audioDriveOff: 1, audioCutoff: 500, audioCutoffOff: 0,
-        audioOrbitOff: 1, audioEchoOff: 1, audioEcho: 100, audioTempo: 120 }
-      bus.update(settings)
-      // The two pulses are one dotted eighth (375 ms) away from
-      // each corresponding repeat. The right ear checks the low pass.
-      const left = signal.getChannelData(0), right = signal.getChannelData(1)
-      for (const at of [.06, .30]) {
-        for (let i = 0; i < .04 * rate; i++)
-          left[Math.round(at * rate) + i] = .2 * Math.sin(2 * Math.PI * 200 * i / rate)
-      }
-      for (let i = 0; i < .04 * rate; i++)
-        right[i] = .2 * Math.sin(2 * Math.PI * 5000 * i / rate)
-      player.start()
-      const change = ctx.suspend(.2).then(() => {
-        bus.update({ ...settings, audioEchoOff: 0 })
-        return ctx.resume()
+      const decks = ['Bells', 'Master'].map((track, i) => {
+        const pair = ctx.createChannelSplitter(2)
+        pair.connect(capture, 0, 2 * i)
+        pair.connect(capture, 1, 2 * i + 1)
+        const deck = createStudio(ctx, pair)
+        deck.update(0, 9, settings, 0)
+        if (!deck.ping({ mode: 'mix', track })) throw Error('Missing click on ' + track)
+        return deck
       })
-      const [out] = await Promise.all([ctx.startRendering(), change])
-      const peak = (ear, a, b) => out.getChannelData(ear).subarray(Math.round(rate * a), Math.round(rate * b))
-        .reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)
-      rows.push({ rate, high: peak(1, .008, .03), direct: peak(0, .06, .10),
-        ghost: peak(0, .43, .49), repeat: peak(0, .67, .73) })
+      await Promise.all(decks.map(deck => deck.ready))
+      const pcm = await ctx.startRendering()
+      for (const ear of [0, 1]) {
+        const direct = pcm.getChannelData(ear), reference = pcm.getChannelData(ear + 2)
+        const peak = direct.reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+        const error = direct.reduce((max, x, i) => Math.max(max, Math.abs(x - reference[i])), 0)
+        const tail = direct.subarray(Math.round(rate * .1)).reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+        rows.push({ rate, ear, peak, error, tail })
+      }
+      for (const deck of decks) deck.close()
     }
     return rows
   }, source)
   for (const row of rows) {
-    assert.ok(row.high < .005, JSON.stringify(row))
-    assert.ok(row.direct > .15 && row.repeat > .1, JSON.stringify(row))
-    assert.ok(row.ghost < 1e-6, JSON.stringify(row))
+    assert.ok(row.peak > .001, JSON.stringify(row))
+    assert.ok(row.error < 1e-6 && row.tail < 1e-6, JSON.stringify(row))
   }
 })
 

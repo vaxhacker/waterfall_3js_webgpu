@@ -21,7 +21,7 @@ function side(scene: string, mix: keyof typeof dubNotes): Cue {
       routes: {
         ...base.routes,
         audioPlayhead: 2,
-        audioOrbit: 4,
+        audioWidth: 4,
         audioSynthTone: 8,
       },
       routeAmounts: { ...base.routeAmounts, audioSynthTone: { 8: 0.22 } },

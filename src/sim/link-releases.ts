@@ -1,4 +1,5 @@
 import { earlierScenes } from './earlier-scenes'
+import { previousMixes } from './mix-120'
 import type { MacroLook } from './macro-look'
 import type { Settings } from './settings'
 
@@ -52,7 +53,12 @@ const porcelain: Scenes = {
 const ribbon = 'Ribbon Candy, Still Warm'
 const releases = new Map<string, LinkScenes>()
 function add(versions: string[], scenes: Scenes, panels?: Record<string, MacroLook>) {
-  const table = new Map(Object.entries(scenes))
+  // An explicitly dated edit omitted its original sends, tone and routes.
+  // Keep those values without bringing back the retired processor. Undated
+  // links use the current mix. Explicit edits win in restorePatch.
+  const table = new Map(Object.entries(previousMixes))
+  for (const [name, patch] of Object.entries(scenes))
+    table.set(name, { ...table.get(name), ...patch })
   // River Glass also has version-specific lighting. Keep both omissions.
   for (const [scene, macroLook] of Object.entries(panels ?? {}))
     table.set(scene, { ...table.get(scene), macroLook })
@@ -82,5 +88,8 @@ add(['1.12.0', '1.12.1'], {
     routeAmounts: { dyeSweep: { 1: .1 }, audioSteelBloom: { 4: .7 } },
   },
 })
+
+add(['1.13.0', '1.14.0', '1.14.1', '1.14.2', '1.14.3', '1.15.0',
+  '1.16.0', '1.17.0', '1.18.0', '1.19.0', '1.20.0'], {})
 
 export const linkScenes = (version: string) => releases.get(version)

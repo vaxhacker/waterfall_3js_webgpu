@@ -61,7 +61,7 @@ export async function checkMultitapRender(page) {
       const state = await apply({})
       let accepted
       async function press() {
-        const player = echoPlayer(nodes, sum, sum, rack.b.input, id => id === 'TapeA' ? rack.a.input : sum, mixer.pingEcho)
+        const player = echoPlayer(nodes, sum, rack.b.input, id => id === 'TapeA' ? rack.a.input : sum, mixer.pingEcho)
         const before = JSON.stringify(s)
         accepted = player.play({ mode: 'mix', track: 'TapeA', previewTaps: true })
         if (audition === 'cancel') player.stop()

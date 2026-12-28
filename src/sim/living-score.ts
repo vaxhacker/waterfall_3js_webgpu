@@ -315,7 +315,7 @@ export const livingScore: ReelScene[] = [
       audioDrops: 22,
       audioSynthTune: 0,
       audioSynthTone: 650,
-      audioEcho: 28,
+      audioMixSynthTapeA: -10,
       audioMixSynthDry: 1.6,
       sceneThreshold: -26,
       ...listen(
@@ -422,7 +422,7 @@ export const livingScore: ReelScene[] = [
         ['patternGlow', 22, 0.18],
         ['patternPulse', 23, 0.13],
         ['audioPlayhead', 24, 0.57],
-        ['audioEcho', 25, 0.17],
+        ['audioMixGrainsTapeA', 25, 0.17],
         ['rippleGlint', 22, 0.12],
       ),
     },
@@ -512,7 +512,7 @@ export const livingScore: ReelScene[] = [
       audioEqTrim: -3.7,
       audioRoar: 20,
       audioSpray: 9,
-      audioEcho: 37,
+      audioMixSynthTapeA: -6.5,
       ...listen(
         ['audioSynth', 27, 0.48],
         ['vineGlow', 27, 0.18],

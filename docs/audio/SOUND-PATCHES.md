@@ -2,7 +2,7 @@
 
 [Studio mixes](MIXES.md) · [Mixer guide](../GUIDE.md#mix-the-channels)
 
-**Falls** is still the starting sound. The other 35 arrangements and 15 instrument presets have new balances or timbres. They use the existing water recording, synthesized parts and space responses. Names, note sequences and controls are unchanged.
+**Falls** is still the starting sound. The other 35 arrangements and 15 instrument presets have new balances or timbres. They use the existing water recording, synthesized parts and space responses. The sound picker preserves each channel’s routing.
 
 ## What to listen for
 
@@ -11,9 +11,9 @@
 - In **Quay at dusk**, listen for the descending chord between the bass notes. **Offshore current** has a brighter, shorter chord, and the metal in **Oxide dust** leaves more room for the keys. The five dub sessions share 108 BPM and a 55 Hz bass note.
 - **Divine Moment of Truth** moves from a rising carrier and chant through the brighter, rhythmically active middle movements to water and birds in **Clear return**. In **Environments**, compare the gaps between chirps in **Dawn canopy** with the short reversed splashes in **Ice memory**.
 
-The picker keeps the listener’s strips, Master processing and return levels. A complete mix can set the level of reverb B. At the default console balance each source feeds B at −6 dB, the B fader starts at −6.1 dB and the sends to Echo A are off. Dotted echo in a patch can still repeat on the direct path.
+The picker keeps the listener’s strips, Master processing and return levels. A complete mix can set the level of reverb B. At the default console balance each source feeds B at −6 dB, the B fader starts at −6.1 dB and the sends to Echo A are off. For repeats, raise a source’s A send or add Dotted echo to that strip.
 
-## Render checks
+## Render checks before the direct mix changed
 
 Chrome rendered all 36 arrangements twice per rate, once as complete settings and once through the picker on a fresh console at 55% Master. Both paths use the app’s mixer, decoded water, selected impulse and 40 ms scheduling steps. The test fixes discharge at 13.6 and distance at 10. Each row covers 36 stereo files. The 48 kHz set combines a complete pass with fresh renders of the four arrangements revised afterward. The step is the largest change in integrated loudness between adjacent files in the picker’s order, measured without crossfades.
 

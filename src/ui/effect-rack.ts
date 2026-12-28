@@ -220,7 +220,7 @@ export class EffectRack {
         const title = device === 'Reverb' ? 'Reverb insert' : effectNames[device]
         const key = track + device
         return html`<rack-device role="region" data-device=${device}
-        aria-label=${trackName(track) + ' · ' + title} .heading=${title} .number=${i + 2}
+        aria-label=${trackName(track) + ' · ' + title} .heading=${title} .number=${i + (track === 'Master' ? 1 : 2)}
         .track=${track} .stage=${device} .reader=${enabled && !paused ? reader : undefined}
         .folded=${this.folded.has(key)} .offset=${i} .length=${order.length}
         @fold-device=${(e: CustomEvent<boolean>) => {

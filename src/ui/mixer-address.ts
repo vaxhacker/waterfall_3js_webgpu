@@ -9,7 +9,7 @@ import { reverbDefaults } from '../sim/reverb-design'
 import { areaReverb } from '../sim/environmental-design'
 import { tapeLane } from '../sim/tape-design'
 
-export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | 'Limiter' | 'Dry'
+export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | 'Limiter'
 export interface MixerAddress {
   track:TrackId
   device?:Editor
@@ -50,14 +50,12 @@ export function mixerAddress(key:string):MixerAddress | undefined {
   }
   const bus=otherSources.find(([pattern])=>pattern.test(key))?.[1]
   if(bus)return{track:bus,device:'Source'}
-  return {track:'Master',device:'Dry'}
 }
 
 export function mixerPath(key:string){
   const item=mixerAddress(key)
   if (!item) return
-  const title = item.device === 'Dry' ? 'Dry DSP'
-    : item.device === 'ReturnReverb' ? 'Reverb'
+  const title = item.device === 'ReturnReverb' ? 'Reverb'
     : item.device === 'Reverb' ? 'Reverb insert'
     : item.device === 'Converter' ? 'Bitcrusher'
     : item.device && isSpace(item.device) ? spaceLabels[item.device]

@@ -331,7 +331,7 @@ export function formerScene(title: string | undefined): Readonly<Partial<Setting
   const now = preset(presetIndex(title))
   // A retired scene may itself have changed. Older patches omitted the
   // original values, newer ones explicitly carry any changes to them.
-  const then = { ...defaults, ...formers[title], hardFloor: false, ...laterDefaults, ...earlierScenes[title] }
+  const then = { ...defaults, ...activeFields(record(formers[title])), hardFloor: false, ...laterDefaults, ...earlierScenes[title] }
   const former = Object.fromEntries(Object.entries(then).filter(([key, value]) => !same(value, now[key as keyof Settings])))
   formerScenes.set(title, former)
   return former
@@ -414,7 +414,7 @@ const dials = once(() => new Map(Object.entries(controls).map(([key, [, min, max
 // App presets contain only fields owned by their app. No scene defaults or
 // inherited mixer fields are filled in when reading a partial snapshot.
 export function readAppPatch(input: unknown, allowed: ReadonlySet<string>) {
-  const fields = record(input)
+  const fields = activeFields(record(input))
   const keys = Object.keys(fields)
   if (!keys.length || keys.some(key => !allowed.has(key) || !Object.hasOwn(defaults, key))) throw Error('Invalid app preset')
   return validateFields(fields, keys)

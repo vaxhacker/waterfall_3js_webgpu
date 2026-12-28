@@ -6,7 +6,7 @@ Press **L** for the mixer and choose one of these arrangements as its **Sound pr
 
 ## Dub at Low Water
 
-The [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) tour plays five original sessions at 108 BPM. Each cue runs for 16 bars including a two-bar dissolve. Try the two-bar parts separately in **Synth**, then use **Rhythm** to change the percussion. The tour adds movement to the playhead, stereo trails and synth tone.
+The [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) tour plays five original sessions at 108 BPM. Each cue runs for 16 bars including a two-bar dissolve. Try the two-bar parts separately in **Synth**, then use **Rhythm** to change the percussion. The tour adds movement to the playhead, reverb width and synth tone.
 
 | Session | Bass and keys | Drums | Space | Listen for |
 | --- | --- | --- | --- | --- |

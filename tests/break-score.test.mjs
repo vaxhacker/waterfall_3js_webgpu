@@ -204,7 +204,7 @@ test('Reverse Label couples the whole two-bar score to editable controls, even w
     const voices = bank.filter((slot) => slot.targets.some((t) => t.key.startsWith('audio')))
     assert.ok(voices.length >= 5, cue.scene)
     // Keep independent control of breaks, synth, tape and master tone.
-    const original = ['audioBreaks', 'audioSynthSweep', 'audioTapeAWow', 'audioCutoff']
+    const original = ['audioBreaks', 'audioSynthSweep', 'audioTapeAWow', 'audioToneMasterHigh']
     const owners = original.map((key) => bank.findIndex((slot) => slot.targets.some((t) => t.key === key)))
     assert.ok(!owners.includes(-1) && new Set(owners).size === original.length, cue.scene)
   }

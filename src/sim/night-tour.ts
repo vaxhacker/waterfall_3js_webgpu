@@ -18,7 +18,7 @@ function stop(scene: string, take: Take, model: number, rail: number, across: nu
       audioRoot: 98, audioRoar: 17, audioSpray: 11, audioDrops: 6,
       audioGrainLive: 0, audioGrainSize: 226, audioDensity: 11, audioSpread: 32,
       audioGrains: 0, audioBells: 0, audioBeat: 0, audioPad: 0, audioChoir: 0,
-      audioEuclid: 0, audioSynth: 0, audioHammer: 0, audioEcho: 24, audioSwing: 11,
+      audioEuclid: 0, audioSynth: 0, audioHammer: 0, audioMixGrainsTapeA: mix.audioGrains ? -11 : -60, audioSwing: 11,
       ...mix,
     },
   }
@@ -39,7 +39,7 @@ export const nightTour = {
     }),
     // The hammer is still clocked by the visible machine, never the sequencer.
     stop('The Drowned Forge', 'spillway', 1, 1, 36, {
-      audioHammer: 63, audioBellWidth: 78, audioPad: 17, audioBeat: 32, audioField: 35,
+      audioHammer: 63, audioBellWidth: 78, audioMixBellsTapeA: -9, audioPad: 17, audioBeat: 32, audioField: 35,
       audioEuclid: 29, audioRing1Voice: 3, audioRing1Steps: 16, audioRing1Pulses: 3, audioRing1Level: 71,
       audioRing2Voice: 6, audioRing2Steps: 13, audioRing2Pulses: 2, audioRing2Level: 60, audioRing3Level: 0,
     }),

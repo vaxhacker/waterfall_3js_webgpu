@@ -189,8 +189,8 @@ const relative: Partial<Record<Parameter, number>> = {
   patternMix:.79, patternRate:.76, dyeDose:.71, dyeWidth:.63, dyePeriod:.74, toneMix:.82,
   audioRoar: .38, audioSpray: .38,
   audioDrops: 0.59, audioDamping: 0.61, audioDensity: 0.53, audioSongGap: 0.45, audioCricketRate: 0.58,
-  audioOrbit: 0.52, audioSwell: 0.83,
-  audioCutoff: 0.72, audioTapeBLevel: 0.33, audioGrainSize: 0.59, audioCycle: 0.53,
+  audioSwell: 0.83,
+  audioTapeBLevel: 0.33, audioGrainSize: 0.59, audioCycle: 0.53,
 }
 
 // Speed is signed on these controls. Turn up a retrograde motion in
@@ -246,7 +246,7 @@ export function macroRecipes(s: Settings): readonly MacroRecipe[] {
       if (active(s)) strokes.push(...links)
     }
     if (index === 7) {
-      strokes.push(['audioCutoff', 6800, 1.16])
+      strokes.push(['audioToneMasterHigh', 3, 1.16])
       if (s.audioTapeBLevel > -60) strokes.push(['audioTapeBLevel', 5, 1.42])
     }
     const links = strokes.map(([key, amount, curve = 1]): Link => {

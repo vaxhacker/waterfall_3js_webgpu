@@ -19,7 +19,7 @@ const shift = shoot(
     audioDrift: 24,
     audioDetune: 4,
     audioHumanize: 4,
-    audioCutoff: 11800,
+    audioToneSteelHigh: -1.1,
     audioLowCut: 170,
     pulse: 0,
     drift: 0.1,

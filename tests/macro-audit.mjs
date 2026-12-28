@@ -119,8 +119,7 @@ function voiceControls(s) {
   const hammer = s.oreForge && s.tideWheel && s.tideDrive && s.audioHammer
   const parts = [
     [s.audioRoar || s.audioSpray || s.audioField, 'Swell Cycle'],
-    [s.audioTapeBLevel > -60 && s.audioReturnReverbBypass < 0.5, 'Width Damping Diffusion'],
-    [s.audioOrbit, 'Orbit'],
+    [s.audioTapeBLevel > -60 && s.audioReturnReverbBypass < 0.5, 'Width Damping Diffusion Early'],
     [s.audioDrops, 'Drops'],
     [s.audioSpray && s.audioRoar, 'Roar Spray'],
     [s.audioFlame || s.audioTimber || s.audioEmbers, 'FireRate FireWidth'],
@@ -200,7 +199,7 @@ export function macroAudit(m) {
         const visual = targets.filter((t) => !t.key.startsWith('audio'))
         const audio = targets.filter((t) => t.key.startsWith('audio'))
         if (slot === 7) {
-          assert.deepEqual(audio.map((t) => t.key), ['audioCutoff', 'audioTapeBLevel'], name)
+          assert.deepEqual(audio.map((t) => t.key), ['audioToneMasterHigh', 'audioTapeBLevel'], name)
         } else if (parts[id]) {
           const player = parts[id]
           players.add(player)

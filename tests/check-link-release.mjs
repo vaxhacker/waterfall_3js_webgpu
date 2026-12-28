@@ -12,9 +12,9 @@ async function bundle(root, current = false) {
       contents: `
         export { lookFor } from './src/sim/macro-schemes'
         export { sameLook } from './src/sim/macro-look'
-        export { presets, preset } from './src/sim/settings'
+        export { presets, preset, controls, defaults } from './src/sim/settings'
         export { presetPatch, restorePatch, presetIndex } from './src/sim/config'
-        ${current ? "export { linkScenes } from './src/sim/link-releases'" : ''}
+        ${current ? "export { linkScenes } from './src/sim/link-releases'; export { wasDryMix } from './src/sim/legacy'" : ''}
       `,
     },
     bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.bin': 'binary' },
@@ -31,6 +31,15 @@ for (const path of paths) {
   const { version } = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
   const previous = await bundle(root)
   const scenes = now.linkScenes(version)
+  // The direct processor retired eight settings. All other names in both
+  // banks must still be present, in order, ahead of any new dials.
+  const active = key => !now.wasDryMix(key)
+  for (const bank of ['controls', 'defaults']) {
+    const old = Object.keys(previous[bank]).filter(active)
+    const current = Object.keys(now[bank])
+    const moved = old.findIndex((key, i) => key !== current[i])
+    if (moved >= 0) throw Error(`${version} ${bank}[${moved}] expected ${old[moved]}, found ${current[moved]}`)
+  }
   let changes = 0
   for (const [i, { name }] of previous.presets.entries()) {
     const edited = previous.preset(i)
@@ -41,8 +50,11 @@ for (const path of paths) {
     const saved = previous.restorePatch(i, patch, invalid, name)
     const loaded = now.restorePatch(index, patch, invalid, name, scenes)
     // A retired scene stores the former automatic macro panel explicitly.
-    const keys = Object.keys(saved).filter(key => {
-      if (!(key in loaded) || isDeepStrictEqual(saved[key], loaded[key])) return false
+    for (const field of ['routes', 'routeAmounts', 'routeRanges', 'chainLanes']) {
+      if (saved[field]) saved[field] = Object.fromEntries(Object.entries(saved[field]).filter(([key]) => active(key)))
+    }
+    const keys = Object.keys(saved).filter(active).filter(key => {
+      if (Object.hasOwn(loaded, key) && isDeepStrictEqual(saved[key], loaded[key])) return false
       if (key === 'macroLook' && !saved.macroLook)
         return !now.sameLook(previous.lookFor(saved, name), loaded.macroLook)
       return true

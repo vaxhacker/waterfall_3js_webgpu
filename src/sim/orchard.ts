@@ -77,14 +77,14 @@ const gouache = {
   audioSwing: 16,
   audioBreaks: 8,
   audioBeat: 19,
-  audioEcho: 27,
-  audioCutoff: 5700,
+  audioMixBellsTapeA: -9,
+  audioToneBellsHigh: -2.2,
   audioTapeBLevel: 0.8,
   audioDamping: 4600,
 } as const satisfies Partial<Settings>
 
 // A three-beat lift under the drifting flecks of gold, one phrase per shot.
-const song = { pollenLight: 1, audioBells: 2, audioEcho: 4, audioPad: 8 }
+const song = { pollenLight: 1, audioBells: 2, audioMixBellsTapeA: 4, audioPad: 8 }
 const orchardBank = {
   ...gouache,
   region: 'Open highlands',
@@ -245,7 +245,7 @@ export const orchard: ReelScene[] = [
       audioBeat: 0,
       audioBells: 68,
       audioBellWidth: 73,
-      audioEcho: 36,
+      audioMixBellsTapeA: -6,
       routes: { ...song, bioGlow: 1, capWave: 2, mistDrift: 4, tintStoneHue: 8 },
     },
     exit: { hold: 10, mode: 'Iris', out: 0.7, in: 1.3, irisX: 38, irisY: 63, irisEdge: 32 },
@@ -398,7 +398,9 @@ export const orchard: ReelScene[] = [
       audioFlame: 23,
       audioRoot: 110,
       audioBeat: 29,
-      audioCutoff: 3200,
+      audioMixFireAirHz: 3100,
+      audioMixFireAir: -5,
+      audioToneBellsHigh: -4,
       audioTapeBLevel: -2.3,
       audioBreakPattern: 4,
       audioBreakHats: 37,

@@ -39,7 +39,7 @@ function movement(
     ...shot,
     routes: {
       audioPlayhead: 10,
-      audioOrbit: 4,
+      audioWidth: 4,
       audioVowel: 8,
       ...shot.routes,
     },
@@ -124,7 +124,7 @@ export const environments: Tour = {
         fireflies: 166,
         mist: 36,
         shafts: 43,
-        routes: { fallGap: 1, shafts: 4, groundFog: 8, audioPulse: 1, audioEcho: 4, audioChoir: 8 },
+        routes: { fallGap: 1, shafts: 4, groundFog: 8, audioPulse: 1, audioEarly: 4, audioChoir: 8 },
         routeAmounts: { groundFog: { 8: -0.58 } },
       },
     ),
@@ -143,8 +143,8 @@ export const environments: Tour = {
         skyDrift: -0.18,
         tintWaterHue: 187,
         tintWaterAmount: 28,
-        routes: { rain: 1, windows: 4, tintWaterAmount: 8, audioNoise: 1, audioBeat: 4, audioEcho: 8 },
-        routeAmounts: { audioNoise: { 1: 0.5 }, audioEcho: { 8: -0.7 } },
+        routes: { rain: 1, windows: 4, tintWaterAmount: 8, audioNoise: 1, audioBeat: 4, audioEarly: 8 },
+        routeAmounts: { audioNoise: { 1: 0.5 }, audioEarly: { 8: -0.7 } },
       },
     ),
     movement(
