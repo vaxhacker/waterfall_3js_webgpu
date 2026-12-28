@@ -26,10 +26,16 @@ export function triode(rate: number) {
   let scale = 1, target = 1, pad = 1
   let kind = 0, wanted = 0, amount = 0, first = true, quiet = true
   let bias = 1, sag = 0, newBias = 1, newSag = 0, until = 0
+  // Reuse the exact currents and derivatives at the previous solution.
+  // The next step usually starts at these same two voltages. A retune
+  // or an overload estimate changes them and needs a fresh evaluation.
+  let valid = false, heldGrid = 0, heldPlate = 0
+  let heldGr = 0, heldGm = 0, heldGa = 0
   let last = 0
   const meter = { plate: 0, current: 0, grid: 0, supply: B, residual: 0, iterations: 0, faults: 0 }
   const leak = Math.exp(-1 / (.12 * rate))
   function matrix(f: number) {
+    valid = false
     const au = kind === 2
     mu = au ? 21.5 : 100
     ex = au ? 1.3 : 1.4
@@ -67,6 +73,7 @@ export function triode(rate: number) {
     // side of the conduction knee. Start there with the passive circuit
     // and a piecewise-linear grid. Newton still solves both full laws.
     if (f && Math.abs(rhsG - bb * b - aa * a - Math.max(0, a) / 2000) > aa * .5) {
+      valid = false
       const passive = rhsG * dd - bb * rhsP
       a = passive / ((aa + (passive > 0 ? 1 / 2000 : 0)) * dd - bb * bb)
       const upper = (rhsP - bb * a) / dd
@@ -77,28 +84,35 @@ export function triode(rate: number) {
       a = (rhsG - bb * b) / (aa + (rhsG > bb * b ? 1 / 2000 : 0))
     }
     for (let i = 0; i < 24; i++) {
-      const z = a / .045
-      let ig = 0, gr = 0
-      if (z > 30) {
-        ig = a / 2000
-        gr = 1 / 2000
-      } else if (z >= -30) {
-        const e = Math.exp(z)
-        ig = .045 / 2000 * Math.log1p(e)
-        gr = e / (2000 * (1 + e))
-      }
-      let ip = 0, gm = 0, ga = 0
-      if (b > 0) {
-        const w = 1 / Math.sqrt(300 + b * b)
-        const t = kp * (1 / mu + a * w)
-        const e = t > 30 ? 0 : Math.exp(t)
-        const h = (t > 30 ? t : Math.log1p(e)) / kp
-        const sig = t > 30 ? 1 : e / (1 + e)
-        const field = b * h
-        ip = 2 / kg * field ** ex
-        const slope = field > 1e-30 ? ex * ip / field : 0
-        gm = slope * b * sig * w
-        ga = slope * (h - sig * a * b * b * w * w * w)
+      let ig = 0, gr = 0, ip = 0, gm = 0, ga = 0
+      if (!i && valid) {
+        ig = heldGrid
+        gr = heldGr
+        ip = heldPlate
+        gm = heldGm
+        ga = heldGa
+      } else {
+        const z = a / .045
+        if (z > 30) {
+          ig = a / 2000
+          gr = 1 / 2000
+        } else if (z >= -30) {
+          const e = Math.exp(z)
+          ig = .045 / 2000 * Math.log1p(e)
+          gr = e / (2000 * (1 + e))
+        }
+        if (b > 0) {
+          const w = 1 / Math.sqrt(300 + b * b)
+          const t = kp * (1 / mu + a * w)
+          const e = t > 30 ? 0 : Math.exp(t)
+          const h = (t > 30 ? t : Math.log1p(e)) / kp
+          const sig = t > 30 ? 1 : e / (1 + e)
+          const field = b * h
+          ip = 2 / kg * field ** ex
+          const slope = field > 1e-30 ? ex * ip / field : 0
+          gm = slope * b * sig * w
+          ga = slope * (h - sig * a * b * b * w * w * w)
+        }
       }
       const fg = aa * a + bb * b + ig - rhsG, fp = bb * a + dd * b + ip - rhsP
       const err = Math.max(Math.abs(fg), Math.abs(fp))
@@ -117,6 +131,12 @@ export function triode(rate: number) {
           gain = gm / (ga + 1 / rp + 1 / rl) * rg / (rg + rs)
           return 0
         }
+        valid = true
+        heldGrid = ig
+        heldGr = gr
+        heldPlate = ip
+        heldGm = gm
+        heldGa = ga
         meter.iterations = Math.max(meter.iterations, i)
         meter.residual = Math.max(meter.residual, err)
         meter.grid = Math.max(ig, meter.grid * leak)
