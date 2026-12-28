@@ -260,3 +260,79 @@ test('Tape resolves both physical stages independently without leaking a silent 
   }
   assert.ok(tail < 1e-6, 'Silence after worn magnetic tape ' + tail)
 })
+
+// Reference voltages come from tests/fixtures/valves.cir in ngspice 42.
+// The CI run needs only the minified processor and these measurements.
+function fundamental(signal, first, end, radians) {
+  let c = 0, s = 0
+  for (let i = first; i < end; i++) {
+    c += signal[i] * Math.cos(radians * i)
+    s += signal[i] * Math.sin(radians * i)
+  }
+  return 2 * Math.hypot(c, s) / (end - first)
+}
+
+test('both valves follow the small-signal SPICE response through the Miller roll-off', () => {
+  const rate = 96000, period = rate / 10
+  const frequencies = [20, 1000, 9700, 15000, 20000]
+  const radians = frequencies.map(hz => 2 * Math.PI * hz / rate)
+  const input = Float64Array.from({ length: period }, (_, i) =>
+    .0005 / 1.2 * radians.reduce((sum, a) => sum + Math.cos(a * i), 0))
+  for (const [model, reference] of [
+    [1, [-3.752703, 0, -.032994, -.082065, -.146821]],
+    [2, [-3.622728, 0, .000496, -.001935, -.005197]],
+  ]) {
+    const tube = m.triode(rate)
+    tube.set(model, 0, 1, .6)
+    const output = new Float64Array(period)
+    for (let p = 0; p < 6; p++) for (let i = 0; i < period; i++) output[i] = tube.tick(input[i])
+    const levels = radians.map(a => db(fundamental(output, 0, period, a)))
+    for (const [i, expected] of reference.entries()) {
+      near(levels[i] - levels[1], expected, [.005, .001, .008, .025, .065][i])
+    }
+    assert.equal(tube.meter.faults, 0)
+  }
+})
+
+test('a 75 mV pilot recovers from a 7.5 V burst like the independent SPICE circuit', () => {
+  const rate = 96000, radians = 2 * Math.PI / 96
+  const windows = [[1, 5], [5, 9], [10, 40], [40, 60], [70, 90], [140, 160]]
+  for (const [model, means, peaks] of [
+    [1, [180.52828, 198.92167, 217.89031, 259.38023, 205.82641, 182.46194],
+      [4.184252, 86.125033, 67.94191, .339764, 3.425525, 4.155939]],
+    [2, [160.94403, 163.39399, 167.53699, 168.79407, 162.6205, 161.05387],
+      [.910304, 83.479814, 82.093008, .707465, .881962, .909184]],
+  ]) {
+    const tube = m.triode(rate)
+    tube.set(model, 18, 1, .6)
+    const plate = Float64Array.from({ length: rate * .16 }, (_, i) => {
+      const ms = i / 96, envelope = Math.min(1, Math.max(0, Math.min(ms - 5, 40.05 - ms) * 20))
+      tube.tick((.075 + 7.425 * envelope) * Math.sin(i * radians) / (1.2 * 10 ** .9))
+      return tube.meter.plate
+    })
+    for (const [i, [start, stop]] of windows.entries()) {
+      const a = start * 96, b = stop * 96
+      near(plate.subarray(a, b).reduce((sum, x) => sum + x, 0) / (b - a), means[i], .005)
+      near(fundamental(plate, a, b, radians), peaks[i], .003)
+    }
+    assert.equal(tube.meter.faults, 0)
+  }
+})
+
+test('hard polarity changes and control edits leave no alternating tail at low rates', () => {
+  for (const rate of [16000, 32000, 44100, 96000]) for (const model of [1, 2]) {
+    const tube = m.triode(rate)
+    for (let b = 0; b < 64; b++) {
+      tube.set(model, 36, b & 2 ? .5 : 2, b & 1 ? 1 : 0)
+      for (let j = 0; j < 128; j++) {
+        const alternating = j & 1 ? -8 : 8
+        const isolated = j === 0 ? (b & 1 ? -8 : 8) : 0
+        assert.ok(Number.isFinite(tube.tick(b < 32 ? alternating : isolated)))
+      }
+    }
+    tube.set(model, 0, 1, .6)
+    for (let i = 0; i < rate; i++) tube.tick(0)
+    for (let i = 0; i < 256; i++) assert.ok(Math.abs(tube.tick(0)) < 1e-6)
+    assert.equal(tube.meter.faults, 0)
+  }
+})
