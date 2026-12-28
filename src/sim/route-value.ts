@@ -24,7 +24,13 @@ export function rangePosition(range: RouteRange, signal: number, mic: boolean, r
 // Absolute mappings share the destination proportionally. Keep the
 // original value for any unused weight, then add relative modulation.
 export function combineRoutes(key: Parameter, source: number, mapped: number, weight: number, delta: number, rangeMoves: boolean) {
-  const [, min, max, step] = controls[key]
+  const [, min, ceiling, step] = controls[key]
+  // Existing relative room routes were recorded over the 20 impulses.
+  // Keep both the excursion and upper stop. An explicit range or a
+  // network as the base selection can address the entire expanded bank.
+  const legacyRoom = !weight && source <= 19 && (key === 'audioRoom' ||
+    (key.startsWith('audioFx') && key.endsWith('Room')))
+  const max = legacyRoom ? 19 : ceiling
   // A morph can be between slider steps. Rounding a neutral route would
   // move an arm even at zero depth or before a blocked picture detector.
   // Mapped is a sum of weighted dial values, even for a log dial. Two .75 routes

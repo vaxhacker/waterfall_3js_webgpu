@@ -14,6 +14,7 @@ import { insertDefaults, insertOwners, isSpaceInsert, type Processor } from './i
 import { studioAdditions } from './studio-additions'
 import { mixerDefaults } from './mixer'
 import { sceneryDefaults } from './scenery'
+import { irDials } from './reverb-design'
 import { beatDevil } from './beat-devil-design'
 import { mood } from './mood-design'
 import { scriptureRhythm } from './scripture-design'
@@ -43,7 +44,7 @@ export const fittedLandscape = { resortReplace: 0, hallCut: 1 }
 /** Effects that came after scenes were being shared, on every strip. */
 const laterEffects: readonly Processor[] = ['FUMAR0LE', 'AUDIOWARMER', 'Gate', ...colorNames, 'Converter']
 const effects = Object.fromEntries(Object.entries(insertDefaults)
-  .filter(([key]) => isSpaceInsert(key) || laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
+  .filter(([key]) => isSpaceInsert(key) || insertOwners.get(key)?.key.startsWith('audioIR') || laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
 
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
@@ -80,6 +81,9 @@ export const laterDefaults = {
   sunColumns: 0,
   ...videoDefaults,
   px24: null,
+  ...irDials.defaults,
+  audioTekherLoop: '', audioTekherLength: 16, audioTekherMemory: 0,
+  chanceA: 50, chanceB: 50, chanceC: 50, chanceD: 50,
   ...beatDevil.defaults,
   audioReturnEchoLoopTone: 0,
   vintageEQ: null,

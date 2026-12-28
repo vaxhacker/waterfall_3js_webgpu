@@ -5,7 +5,7 @@ import { appBanks } from './app-banks'
 import { html, nothing, svg } from 'lit'
 import { brand } from '../brand'
 import { accentTargets, returnLimit, tekher } from '../sim/tekher-design'
-import { tekherAccent } from '../sim/tekher-pattern'
+import { freezeTekher, tekherAccent } from '../sim/tekher-pattern'
 import { channelStatus, outputPath } from './channel-status'
 import { HeldSettings } from './held-value'
 import { InstrumentPanel } from './instrument-panel'
@@ -99,6 +99,7 @@ export class TekherStudio extends InstrumentPanel {
     const s = this.settings
     if (!this.running) return 'Clock stopped'
     if (!s.audioTekher && !s.routes.audioTekher) return 'Raise Level'
+    if (s.audioTekherLoop) return 'Loop frozen'
     if (!s.audioTekherGate && !s.routes.audioTekherGate) return 'Gate closed'
     return channelStatus(s, this.running, 'Tekher') || outputPath(s, 'Tekher').path || 'Clock running'
   }
@@ -113,7 +114,7 @@ export class TekherStudio extends InstrumentPanel {
         </div>
         <div class="timing" data-tip="The clock follows simulation playback with audio enabled. Raising Level leaves the mixer and global audio settings alone.">
           <span role="status" class=${this.running ? 'running' : ''}>${this.status()}</span>
-          <span data-tip="Shared audio tempo and root pitch. Adjust these in the mixer.">${s.audioTempo} BPM · ${s.audioRoot} Hz</span>
+          <span data-tip="Shared audio tempo and root pitch. Adjust these in the mixer.">${s.audioTempo} BPM · ${+this.tunedHz(s.audioRoot).toFixed(1)} Hz</span>
         </div>
         <preset-picker .scene=${this.scene} instant compact subject=${appTitles.tekher} .settings=${this.own} .bank=${appBanks.tekher}></preset-picker>
       </div>
@@ -140,6 +141,18 @@ export class TekherStudio extends InstrumentPanel {
       </div>
       <tekher-monitor .settings=${s} .reader=${this.readVoice} .position=${this.position}
         .running=${this.running && !!(s.audioTekher || s.routes.audioTekher)}></tekher-monitor>
+      <section class="memory part" aria-label="Pattern memory">
+        <div>
+          <button data-setting="audioTekherLoop" aria-label="Freeze pattern" aria-pressed=${!!s.audioTekherLoop}
+            data-tip="Keep the last audible steps, or the opening pattern during preview. Release to let the pattern evolve."
+            @click=${() => this.tune({ audioTekherLoop: s.audioTekherLoop ? '' : freezeTekher(s, this.readVoice?.()?.memory) })}>
+            ${s.audioTekherLoop ? 'Release' : 'Freeze'}
+          </button>
+          <small>${s.audioTekherLoop ? s.audioTekherLoop.split(',').length + ' steps held' : '1/16 steps'}</small>
+        </div>
+        ${this.slider('audioTekherLength', 'Loop length')}
+        ${this.slider('audioTekherMemory', 'Memory')}
+      </section>
       <div class="bank">
         <section class="gate controls">
           <h3>Gate <small>1/16</small></h3>

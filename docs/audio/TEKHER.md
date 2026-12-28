@@ -10,6 +10,14 @@ Two counters drive a bass drum and a metallic accent. When they land together yo
 4. Move **B offset** from 0 to 1. The first meeting moves to step 15 counting from zero. A keeps its timing. **A+B in** counts down to the next joint trigger before the gate. **No overlap** means those two periods and that offset can never coincide.
 5. Raise **Fills** for high ticks. Lower **Chance** to leave holes, then raise **Burst** to squeeze two to four strikes into a single swung sixteenth. The two clock slides set spacing for the generator. Individual marks show its output.
 
+## Let a groove change a little at a time
+
+Apply **Split axle**. Set **Loop length** to 16 sixteenths and turn **Memory** to 80%. On the next pass each step independently has an 80% chance to reuse its previous decision. The other steps ask the two clocks, fills, gate and burst controls for a fresh result. A fresh result can sound the same. Zero keeps the original free-running pattern. At 100% every step repeats.
+
+Press **Freeze** when you hear a phrase you like. It holds the last 1–32 steps in time with the clock, including rests, accents, rolls and the random variations in tone and pan. If you have played fewer steps, the opening pattern supplies the missing positions. In preview you get the opening pattern. **Release** lets new choices through again according to Memory. Lower Memory if everything keeps repeating.
+
+While frozen you can still change the sound with **Snap**, **Bend**, **Voice** or the shared root. Changes to the loop length take effect on release. A saved scene or shared link keeps the frozen decisions.
+
 ## Shape an impact
 
 Drag the square in **Voice** right to increase FM depth and up to extend decay. The drawing models how the attack changes as the sound dies away. **Snap** adds a sharper noise attack. **Bend** deepens the initial pitch drop.

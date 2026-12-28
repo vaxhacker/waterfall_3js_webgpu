@@ -1,4 +1,4 @@
-import { legacyColorKey } from '../sim/material-edits'
+import { legacyControlKey } from '../sim/legacy-controls'
 import { sceneRecipe, type EditableKey } from '../sim/recipe'
 import type { Settings } from '../sim/settings'
 import { inactiveSetting } from './setting-availability'
@@ -10,7 +10,7 @@ const recipes = new WeakMap<Settings, readonly EditableKey[]>()
 export function recipeKeys(scene: Settings) {
   let keys = recipes.get(scene)
   if (!keys) {
-    keys = sceneRecipe(scene).filter((key) => !legacyColorKey(key) && !inactiveSetting(scene, key))
+    keys = sceneRecipe(scene).filter((key) => !legacyControlKey(key) && !inactiveSetting(scene, key))
     recipes.set(scene, keys)
   }
   return keys

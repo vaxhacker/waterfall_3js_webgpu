@@ -1,3 +1,4 @@
+import { watchTuning } from './concert-tuning'
 import { html, nothing } from 'lit'
 import { insertOwners } from '../sim/insert-design'
 import { combVoices, dubModels, echoHeads, echoTime,
@@ -12,6 +13,7 @@ import style from './styles/space-device.css'
 const space = { controls: spaceControls, advice: spaceAdvice }
 
 class SpaceDevice extends MeteredInsert<SpaceKey> {
+  private readonly tuning = watchTuning(this)
   static override styles = [...super.styles, style]
   static override properties = { ...super.properties, effect: {}, inspectBoth: { state: true } }
   declare effect: SpaceEffect
@@ -35,7 +37,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     const s = this.settings, k = this.keys
     if (this.effect === 'Comb') {
       const note = s[k.audioCombPitch]
-      return combVoices[Math.round(s[k.audioCombVoice])] + ' · ' + noteHz(note).toFixed(1) + ' Hz'
+      return combVoices[Math.round(s[k.audioCombVoice])] + ' · ' + (noteHz(note) * this.tuning() / 440).toFixed(1) + ' Hz'
     }
     const model = Math.round(s[k.audioDubModel])
     if (model !== 2) return dubModels[model]

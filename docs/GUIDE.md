@@ -450,6 +450,10 @@ Try **Length** 7 on low roar and 12 on mist. Shortening a loop keeps the steps b
 
 **Design an LFO** in **Apps → LFO Studio**. A, B, C and D are shared. Changing A’s shape or depth affects every destination listed for A. Select a destination to visit its control.
 
+For slow motion, choose **Brownian** for a random walk, **Lorenz** for a swirling curve or **Perlin noise** for smooth, irregular swells. **Logistic map** jumps to a new value each cycle. The paths repeat at the same channel and clock position. A, B, C and D have independent variations.
+
+For rhythm, choose **Clock pulse** for a short pulse every cycle or **Probability gate** for a half-cycle pulse with adjustable **Gate chance**. With **Sync** on, **×4** gives four cycles per beat and **÷8** gives one cycle every eight beats. LFO Studio has its own tempo. Match it to the audio BPM if you want the rates to agree.
+
 **Assign it at the control**. Reveal the letters with the waveform button if needed. Click A to connect. Drag the lit A sideways to adjust just this connection, or click it for a slider and **Disconnect**. Holding a letter or pressing ↓ also opens the editor. Changing the amount or range on an unlit letter connects it.
 
 **Assign a sidechain in Sens0R**. Choose a reading, press **Map**, then click a dial or slider in any app. The pink **SC** button beside a parameter shows its connection in place. It lights up when connected. One sidechain and all four LFOs can move the same control.
@@ -623,9 +627,19 @@ The same waveform button on a slider can listen to a level, a trigger, a breakbe
 
 ### Build the soundtrack
 
-Click a channel name in Mixer to edit its source. The **Apps** menu can open the same instrument beside the waterfall. Both views follow the same controls and clock. In **Chant**, drag across the waterfall or lips to sweep through vowels. Drag up or down to transpose. The lower rail changes only the vowel. Press **Escape** during a drag to restore your settings. The waterfall follows the scene even with audio off. Reduced motion replaces it with a still illustration. In **Agate**, turn the rings to shift a rhythm. **Sound preset** at the top of Mixer proposes a wider change to the mix. Review it and select **Apply**. Within a device, choosing a preset takes effect immediately.
+Hold the speaker button or focus it and press **↓** to open **Volume**. Set **Concert A** to tune the pitched instruments across all scenes. Try 432 Hz and press **Enter**. Choose **Reset 440** to return to standard tuning. This browser remembers the reference.
 
-**Reverb** has 20 spaces, including the four measured responses, synthetic outdoor locations, plates, gated and reverse-gate effects. Set pre-delay, early reflections, damping, diffusion, width and modulation. Tail extension reaches 60 seconds. Start with a low send and level for long decays. [Environments](https://thewaterfall.co/#t=avv74b) uses eight original mixes. Its tour cues change the soundtrack of existing scenes.
+Click a channel name in Mixer to edit its source. The **Apps** menu can open the same instrument beside the waterfall. Both views follow the same controls and clock. In **Chant**, drag across the lips to sweep through vowels. Drag up or down to transpose. The lower rail changes only the vowel. Press **Escape** during a drag to restore your settings. In **Agate**, turn the rings to shift a rhythm. **Sound preset** at the top of Mixer proposes a wider change to the mix. Review it and select **Apply**. Within a device, choosing a preset takes effect immediately.
+
+**BAD MATH** can keep a groove while changing individual hits. Start with **Split axle**, raise **Level** and set **Loop length** to 16 and **Memory** to 80%. Each sixteenth has an 80% chance to keep its last decision, including silence. Press **Freeze** to repeat the latest phrase, then **Release** to let it change again. Save the scene to keep the frozen steps. See [BAD MATH](audio/TEKHER.md) for the two clocks and voice controls.
+
+**Reverb** has 26 spaces. Twenty use convolution, including four recorded responses, outdoor locations, plates and gated effects. Six use a live feedback network. Try **Return B → Reverb → Vintage networks → Wandering hall** on the last accent of a phrase. Turn up a strip’s B send and keep **Area blend** below 100%. The hall keeps moving after the source falls silent. For a tighter snare, choose **Silk plate** and shorten **Decay** to 0.7 s. On an insert, use **Reverb mix** to blend in the room.
+
+In the same Reverb, set **Evolving IR** to **Second space**. Choose a **Second impulse** and turn **IR morph** from 0% to 100% to hear both ends. Leave it at 50%, then map a slow Brownian LFO to it. Try **IR position** to start later in the response and **IR granulation** to scatter fragments of it.
+
+**Live capture** uses half a second of audio entering this Reverb as the second impulse. **Hold capture** keeps that sound as a filter for new hits. **Spectral freeze** sustains the wet sound even after the input stops. The dry path keeps playing. Scenes remember these settings. The captured audio lasts only in this instance. See [Reverb](audio/REVERB-STUDY.md) for the signal path.
+
+Selecting a preset sets up the whole sound. Changing **Reverb space** keeps the other controls. On a network, zero **Decay** uses that room’s built-in time. Above zero it sets a target up to 60 seconds. With an impulse the same control adds **Tail extension**. Start with a low send and level for long decays. [Environments](https://thewaterfall.co/#t=avv74b) uses eight original mixes. Its tour cues change the soundtrack of existing scenes.
 
 ### Listen to the banks
 

@@ -15,7 +15,7 @@ export function scope(s: Settings, id: Channel, time: number, still: boolean) {
   const output = (t: number) => oscillator(s, id, t) * depth
   const current = output(time)
   const reading = (current > 0 ? '+' : '') + current.toFixed(1) + '%'
-  const span = s[`shape${id}`].endsWith('random') || s[`shape${id}`] === 'Hold' ? 6 : 2
+  const span = ['Sine', 'Square', 'Saw', 'Triangle', 'Clock pulse'].includes(s[`shape${id}`]) ? 2 : 6
   const y = (level: number) => 36 - 32 * level / scale
   let d = ''
   for (let x = 0; x <= 192; x++) {

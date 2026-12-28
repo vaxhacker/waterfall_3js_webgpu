@@ -519,3 +519,10 @@ header face-picker {
 @container rack (width < 845px) {
   .rate flow-slider::part(label) { font-size: 10px; letter-spacing: .01em; }
 }
+.gate-chance { display: grid; justify-items: center; }
+.ratios { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 4px; }
+.ratios button {
+  min-width: 0; background: #24292d; color: #edf1f2; font: bold 11px var(--mono);
+  border: 1px solid #16191d; border-radius: 3px; padding: 6px 0;
+}
+.ratios button[aria-pressed="true"] { background: var(--signal); color: #111; }

@@ -1,3 +1,5 @@
+import { evolvingIR } from './ir-lab'
+import { movingRoom } from './room-worklet'
 import type { audioNodes } from './audio-nodes'
 import { sceneFailure } from './audio-module'
 import { afterFade } from './audio-timing'
@@ -281,7 +283,7 @@ function spaces(
   function next() {
     if (changed && !resting && making !== room) select()
   }
-  return (index: number, stretch: number) => {
+  function choose(index: number, stretch: number) {
     const again = missing.size > 0 && !failure.lasts
     if (again) {
       for (const lost of missing) found.delete(lost)
@@ -295,6 +297,7 @@ function spaces(
     }
     return ready
   }
+  return Object.assign(choose, { find })
 }
 
 function diffuser(nodes: Rack, source: AudioNode, seconds: number, g: number) {
@@ -398,8 +401,10 @@ export function createReverb(
   const spread = gain(0),
     original = gain(1),
     sum = gain(1)
-  room.connect(original).connect(sum)
-  room.connect(spread)
+  const primary = gain(1), paths = gain(1)
+  room.connect(primary).connect(paths)
+  paths.connect(original).connect(sum)
+  paths.connect(spread)
   const scatter = gain(1)
   spread.connect(scatter)
   const a = diffuser(nodes, scatter, 0.0073, 0.67)
@@ -413,7 +418,7 @@ export function createReverb(
   // Keep the feedback delay in its own cycle. Nesting the three all-pass
   // cycles in this one can amplify the tail in some Web Audio graph orders.
   // Diffuse each return once on its way out instead.
-  room.connect(loop).connect(absorb).connect(returnLevel).connect(scatter)
+  paths.connect(loop).connect(absorb).connect(returnLevel).connect(scatter)
   returnLevel.connect(loop)
 
   const decoded = ctx.createChannelSplitter(2),
@@ -430,11 +435,31 @@ export function createReverb(
     other.connect(stereo, 0, 1 - i)
     return { same, other }
   })
-  stereo.connect(wet)
+  const direct = gain(1), moving = gain(1)
+  stereo.connect(direct).connect(wet)
+  moving.connect(decoded)
+  async function secondRoom(index: number) {
+    const buffer = await chooseRoom.find(index)
+    const normalize = buffer === gorge || !rooms[index]?.model
+    const volume = buffer === gorge ? 1 : shortenedLevel(rooms[index]?.recorded, 100, buffer.duration)
+    return { buffer, normalize, volume }
+  }
+  let evolve: ReturnType<typeof evolvingIR> | undefined
+  let network: ReturnType<typeof movingRoom> | undefined
   let first = true
   return (s: Mix, area?: AreaResponse) => {
     const blend = area ? s.audioArea / 100 : 0
-    const ready = blend < 1 ? chooseRoom(Math.round(s.audioRoom), Math.round(s.audioSize)) : undefined
+    const index = Math.round(s.audioRoom), space = rooms[index]
+    const program = blend < 1 ? space?.program : undefined
+    const amount = blend === 1 ? 0 : Math.cos(blend * Math.PI / 2)
+    // Keep the synthetic gorge as a wet fallback when AudioWorklet is absent.
+    const impulse = blend < 1 ? chooseRoom(program ? 0 : index, program ? 100 : Math.round(s.audioSize)) : undefined
+    if (program && amount) network ??= movingRoom(nodes, damping, moving, room, signal)
+    const live = network?.(s, program, s.audioTail || space?.seconds || 1, amount)
+    if (amount && Math.round(s.audioIRMode))
+      evolve ??= evolvingIR(nodes, damping, primary, moving, paths, stereo, direct, wet, secondRoom, signal)
+    const second = evolve?.(s, amount)
+    const ready = live && impulse ? Promise.all([live, impulse]).then(() => undefined) : live ?? impulse
     if (area && blend && !local) {
       local = createReflections(nodes, damping, area)
       local.out.connect(loop)
@@ -442,11 +467,11 @@ export function createReverb(
       local.out.connect(spread)
     }
     if (local) {
-      set(room.gain, blend === 1 ? 0 : Math.cos(blend * Math.PI / 2))
+      if (!network) set(room.gain, amount)
       local.update(area, Math.sin(blend * Math.PI / 2) * (0.83 + 0.0048 * s.audioEarly))
     }
     const times = delayTimes(s)
-    const seconds = Math.max(s.audioTail, blend * (area?.decay ?? 0))
+    const seconds = Math.max(program && !blend ? 0 : s.audioTail, blend * (area?.decay ?? 0))
     const diffusion = 1 - (1 - s.audioDiffusion / 100) * (1 - blend * (area?.scatter ?? 0))
     // Keep the original early return unchanged up to 12 s. Crossfade to
     // the denser network over the following 6 s, including during automation.
@@ -470,12 +495,12 @@ export function createReverb(
       if (first) delay.delayTime.value = times[i]!
       else set(delay.delayTime, times[i]!, 0.055)
       set(wave.frequency, s.audioWanderRate * (i ? 1.17 : 1))
-      set(depth.gain, s.audioWander / 1000, 0.055)
+      set(depth.gain, program ? 0 : s.audioWander / 1000, 0.055)
       set(early[i]!, (i ? 0.000271 : 0.000139) * s.audioSize)
       set(width[i]!.same.gain, (energy * (1 + balance)) / 2)
       set(width[i]!.other.gain, (energy * (1 - balance)) / 2)
     })
     first = false
-    return ready
+    return second && ready ? Promise.all([second, ready]).then(() => undefined) : second ?? ready
   }
 }

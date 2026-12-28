@@ -3,10 +3,12 @@
   position: fixed;
   inset: auto;
   margin: 0;
-  width: 92px;
+  width: min(130px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
   padding: 12px 10px 9px;
   border: 0;
-  --fader-length: clamp(96px, 32dvh, 168px);
+  --fader-length: clamp(72px, 30dvh, 168px);
   color: var(--desk-face, #f2f9fb);
   background-color: var(--desk-panel-color, #0b181ef5);
   box-shadow: var(--desk-rim, 0 18px 64px #010b1099, inset 0 1px #ffffff18);
@@ -19,12 +21,12 @@
   --fader-length: clamp(78px, 26dvh, 150px);
 }
 .panel[data-split] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.panel[data-air] audio-fader {
+.panel audio-fader {
   grid-row: 1;
   justify-self: center;
   width: min(82px, 100%);
 }
-.panel[data-air] .state { grid-row: 2; }
+.panel .state { grid-row: 2; }
 .panel[data-split] .send { grid-column: 2; }
 .panel[data-split] .state.send { color: var(--aqua); }
 .stream {
@@ -57,3 +59,26 @@
 @supports (color: rgb(from red r g b)) {
   .panel { background-color: rgb(from var(--desk-panel-color, #0b181e) r g b); }
 }
+.reference {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  border-top: var(--ui-stroke);
+  padding-top: 6px;
+  font-size: var(--ui-label, 12px);
+  text-align: center;
+}
+.reference span { display: block; margin-top: 4px; white-space: nowrap; }
+.reference input {
+  box-sizing: border-box;
+  width: 76px;
+  height: 32px;
+  font: 600 16px/1 ui-monospace, monospace;
+  text-align: center;
+  color: var(--desk-field-ink, inherit);
+  background: var(--desk-field-bg, #ffffff12);
+  border: 1px solid var(--ui-muted, #829398);
+  border-radius: 4px;
+}
+.reference button { cursor: pointer; min-height: 28px; padding: 2px 6px; font: inherit; color: inherit; }

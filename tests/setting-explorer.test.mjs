@@ -14,7 +14,7 @@ const { outputFiles } = await build({
       export { Simulation } from './src/sim/dynamics'
       export { readShare, shareURL } from './src/sim/share'
       export { manualField, readRecent } from './src/ui/recent-settings'
-      export { legacyColorKey } from './src/sim/material-edits'
+      export { legacyControlKey } from './src/sim/legacy-controls'
       export { applyPatch, sceneRecipe } from './src/sim/recipe'
       export { controls, defaults, preset, presets } from './src/sim/settings'
       export { choices, searchSettings, settingEditor, switches, textSettings } from './src/ui/catalog'
@@ -53,7 +53,7 @@ const { outputFiles } = await build({
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const { applyPatch, defaults, preset, presets, folderPieces, SettingTags } = m
 const settings = Object.keys(defaults).filter((key) =>
-  typeof defaults[key] !== 'object' && defaults[key] !== undefined && !m.legacyColorKey(key))
+  typeof defaults[key] !== 'object' && defaults[key] !== undefined && !m.legacyControlKey(key))
 const places = ['Fluid', 'World', 'Motion', 'Render']
 const tree = () => new m.SettingTree(folderPieces)
 const flat = (nodes) => nodes.flatMap((node) => [node, ...flat(node.children)])

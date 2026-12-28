@@ -1,5 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
+import { inMood } from '../sim/mood-design'
 import { GestureAxis } from './gesture-axis'
 import { observeSize } from './observe-size'
 import { appBanks } from './app-banks'
@@ -7,23 +8,18 @@ import { html, type PropertyValues } from 'lit'
 import { chantStyle } from '../sim/chant-score'
 import type { ChantReading } from '../sim/chant'
 import { monitorStatus } from './monitor-status'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { fallsCrop, wholeScene, type PictureCamera } from '../sim/scene-crop'
-import './scene-glass'
-import still from './chant-falls.svg' with { type: 'text' }
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'
 import { chantPreview } from './chant-preview'
 import { drawSinger } from './chant-mouth'
 import styles from './styles/chant-studio.css'
 
-const moonrise = 'data:image/svg+xml,' + encodeURIComponent(still)
 const vowels = ['oo', 'oh', 'ah', 'eh', 'ee']
-const help = 'Slide across to change the vowel. Drag up or down on the waterfall or lips to transpose. The lower rail changes only the vowel. Use arrows for small steps or Escape to cancel a drag.'
+const help = 'Slide across to change the vowel. Drag up or down on the lips to transpose. The lower rail changes only the vowel. Use arrows for small steps or Escape to cancel a drag.'
 const pitchNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
-function pitch(hz: number) {
+function pitch(hz: number, sounding: number) {
   const note = Math.round(69 + 12 * Math.log2(hz / 440))
-  return `${pitchNames[note % 12]}${Math.floor(note / 12) - 1} · ${Math.round(hz)} Hz`
+  return `${pitchNames[note % 12]}${Math.floor(note / 12) - 1} · ${+sounding.toFixed(1)} Hz`
 }
 
 interface Gesture {
@@ -36,11 +32,6 @@ interface Gesture {
 }
 
 export class ChantStudio extends InstrumentPanel {
-  static override properties = { watchVideo: { attribute: false }, camera: { attribute: false } }
-  declare watchVideo?: VideoFeed
-  declare camera?: PictureCamera
-  // The camera moves in place. Read it on each scene frame, independently of the voice meter.
-  private readonly cut = (shape: number) => this.camera ? fallsCrop(this.camera, shape, 1.3) : wholeScene
   static override styles = [...super.styles, styles]
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly meter: VisibleMeter
@@ -209,7 +200,7 @@ export class ChantStudio extends InstrumentPanel {
   private pad() {
     const s = this.settings
     const centre = this.own.audioChantMouth
-    const root = s.audioRoot * 2 ** (s.audioChantRegister / 12)
+    const root = inMood(s).audioRoot * 2 ** (s.audioChantRegister / 12)
     return html`
       <div class="pad" tabindex="0" role="group" aria-label="Vowel and register"
         aria-description=${`${help} Vowel centre ${centre}%, register ${this.own.audioChantRegister} semitones.`}
@@ -217,14 +208,10 @@ export class ChantStudio extends InstrumentPanel {
         @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}>
         <div class="hints">
           <span><b>↔</b> Drag vowel</span>
-          <span class="root" data-tip="Root pitch with the singers’ register applied.">${pitch(root)}</span>
+          <span class="root" data-tip="Root pitch with the singers’ register applied.">${pitch(root, this.tunedHz(root))}</span>
           <span><b>↕</b> Register</span>
         </div>
         <div class="art">
-          <scene-glass .watchVideo=${this.reduced.matches ? undefined : this.watchVideo} .cut=${this.cut}
-            rate="20" label="Waterfall from the scene camera">
-            <img slot="fallback" alt="Moonrise at the twin falls" draggable="false" src=${moonrise}>
-          </scene-glass>
           <canvas class="singer" aria-hidden="true"></canvas>
         </div>
         <div class="ruler" data-tip="Drag to set the vowel centre. The light follows each syllable. Set Vowel movement to zero to hold a steady vowel.">
@@ -244,9 +231,12 @@ export class ChantStudio extends InstrumentPanel {
       <div class="cabinet">
         <header>
           <div class="mark">
-            <svg viewBox="0 0 49 40" width="49" height="40" fill="none" stroke="currentColor" aria-hidden="true">
-              <path d="M2 22Q24.5 10 47 22Q24.5 34 2 22ZM7 17L12 10L18 13L24.5 3L31 13L37 10L42 17M8 27L17 32L24.5 37L32 32L41 27"></path>
-              <path d="M24.5 11V33M20 15V29M29 15V29M15.5 18V26M33.5 18V26" stroke-width="2"></path>
+            <svg viewBox="0 0 48 44" width="46" height="42" fill="none" stroke="currentColor"
+              stroke-linecap="round" role="img" aria-label="Waterfall logo">
+              <path d="M8 32a19 19 0 1 1 32 0M13 37q11 8 22 0" stroke-width="1.5" opacity=".75"/>
+              <path stroke-width="2.6" d="M11 9h5q12 0 12 12v6M7 14h9q7 0 7 7v8M4 19h10q4 0 4 5v3
+                M7 32q4-3 8 0t8 0 8 0 8 0M14 36q4 3 8 0t8 0"/>
+              <path fill="currentColor" stroke="none" d="M34 10q.5 5 5 6-4.5 1-5 6-.5-5-5-6 4.5-1 5-6"/>
             </svg>
             <strong>${appTitles.chant}</strong>
           </div>

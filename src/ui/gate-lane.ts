@@ -21,8 +21,10 @@ export class GateLane extends InsertPad {
   protected readonly help = 'Drag the line up or down. Sound that rises above it opens the gate. Arrow keys do the same. Hold Shift for fine steps.'
   protected override get interval() { return 33 }
   private readonly levels = new Float32Array(count).fill(lowest)
+  private readonly gains = new Float32Array(count)
   private readonly opens = new Uint8Array(count)
   private next = 0
+  private filled = 0
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   /** How far the board is up, 0 to 1. */
   private lift = 1
@@ -33,8 +35,9 @@ export class GateLane extends InsertPad {
   private resetTrace(source?: Float32Array) {
     this.source = source
     this.levels.fill(lowest)
+    this.gains.fill(0)
     this.opens.fill(0)
-    this.next = 0
+    this.next = this.filled = 0
     this.lift = 1
   }
   override disconnectedCallback() {
@@ -52,50 +55,93 @@ export class GateLane extends InsertPad {
     if (changed) this.resetTrace(values)
     if (values && (changed || !dirty)) {
       this.levels[this.next] = values[0]!
+      this.gains[this.next] = values[1]!
       this.opens[this.next] = values[2]! > 0 ? 1 : 0
       this.next = (this.next + 1) % count
+      if (this.filled < count) this.filled++
     }
     if (values) this.lift += (10 ** (values[1]! / 40) - this.lift) * .6
     else this.lift = 1
     this.tell(values ? values[2]! > 0 : undefined)
 
-    const lane = w - boardWidth, bed = h - 2
+    const edgeX = 33, lane = w - boardWidth, span = lane - edgeX
+    const s = this.shown, threshold = s[this.field], y = heightOf(threshold, h)
+    const shut = heightOf(Math.max(lowest, threshold - 4), h)
     c.clearRect(0, 0, w, h)
-    // The water: bright where it got through, dull where it was held back
-    for (const open of [0, 1]) {
-      c.beginPath()
-      for (let i = 0; i < count; i++) {
-        const x = lane - (i + 1) * column
-        if (x < -column) break
-        // With less motion the lane is one bar: the sound of now, which does not run.
-        const at = (this.next - 1 - (this.reduced.matches ? 0 : i) + count) % count
-        if (this.opens[at] !== open || this.levels[at]! <= lowest) continue
-        const top = heightOf(this.levels[at]!, h)
-        c.rect(x, top, column, bed - top)
+    c.font = '10px ui-monospace, monospace'
+    c.textBaseline = 'middle'
+    c.textAlign = 'right'
+    for (let db = 0; db >= lowest; db -= 5) {
+      const row = Math.round(heightOf(db, h))
+      c.fillStyle = db % 20 ? '#90e1c314' : '#90e1c341'
+      c.fillRect(edgeX, row, span, 1)
+      if (db % 20 === 0) {
+        c.fillStyle = '#b6d9c9'
+        c.fillText(String(db), edgeX - 6, row)
       }
-      c.fillStyle = open ? '#58c9b4' : '#48605f'
-      c.fill()
     }
+    c.fillStyle = '#90e1c327'
+    for (let i = 0; i <= 10; i++) c.fillRect(edgeX + Math.round(span * i / 10), edge, 1, h - edge * 2)
+    c.fillStyle = '#f2b55725'
+    c.fillRect(edgeX, y, span, shut - y)
+    c.save()
+    c.beginPath()
+    c.rect(edgeX, edge - 2, span, h - edge * 2 + 4)
+    c.clip()
+    if (values) {
+      const still = this.reduced.matches
+      const points = Math.min(still ? count : this.filled, Math.ceil(span / column))
+      c.beginPath()
+      for (let i = 0; i < points; i++) {
+        const at = (this.next - 1 - (still ? 0 : i) + count) % count
+        const x = lane - (i + 1) * column
+        const top = heightOf(this.levels[at]!, h)
+        c.fillStyle = this.opens[at] ? '#45cba386' : '#70998e69'
+        c.fillRect(x, top, column, h - edge - top)
+        c.fillStyle = this.opens[at] ? '#8affd6' : '#a6bdb7'
+        c.fillRect(x, top, column, 2)
+        c.lineTo(x + column / 2, heightOf(this.gains[at]!, h))
+      }
+      c.strokeStyle = '#ff986b'
+      c.lineWidth = 2
+      c.stroke()
+    } else {
+      // Show the gain response to one opening followed by hold and release.
+      // Match the kernel's exponential time constants. No invented input history.
+      const k = this.keys, attack = s[k.audioGateAttack], hold = s[k.audioGateHold]
+      const release = s[k.audioGateRelease], floor = s[k.audioGateFloor]
+      const base = floor <= lowest ? 0 : 10 ** (floor / 20)
+      const duration = attack + hold + release * 2
+      const peak = 1 - (1 - base) * Math.exp(-3 * (attack + hold) / attack)
+      c.beginPath()
+      for (let i = 0; i <= span; i++) {
+        const ms = duration * (i / span - .06) / .92
+        const gain = ms < 0 ? base : ms < attack + hold
+          ? 1 - (1 - base) * Math.exp(-3 * ms / attack)
+          : base + (peak - base) * Math.exp(-3 * (ms - attack - hold) / release)
+        c.lineTo(edgeX + i, heightOf(20 * Math.log10(Math.max(.0001, gain)), h))
+      }
+      c.lineWidth = 2
+      c.strokeStyle = '#ff986b'
+      c.stroke()
+    }
+    c.restore()
     this.board(c, lane, w, h)
-
-    const s = this.shown, y = heightOf(s[this.field], h)
-    c.fillStyle = '#0c1a1a'
-    c.fillRect(0, y - 3, lane, 6)
+    c.fillStyle = '#eeb362'
+    for (let i = edgeX; i < lane - 3; i += 7) c.fillRect(i, shut, 3, 1)
     c.fillStyle = '#ffd27a'
-    c.fillRect(0, y - 1.5, lane, 3)
+    c.fillRect(edgeX, y - 1, span, 2)
     c.beginPath()
-    c.roundRect(lane / 2 - 25, y - 9, 50, 18, 5)
+    const mid = edgeX + span / 2
+    c.roundRect(mid - 32, y - 10, 64, 20, 4)
     c.fill()
-    c.strokeStyle = '#0c1a1a'
-    c.lineWidth = 2
-    c.stroke()
-    c.beginPath()
-    for (const row of [-3, 0, 3]) {
-      c.moveTo(lane / 2 - 11, y + row)
-      c.lineTo(lane / 2 + 11, y + row)
-    }
-    c.lineWidth = 1.5
-    c.stroke()
+    c.fillStyle = '#172821'
+    c.textAlign = 'center'
+    c.font = 'bold 11px ui-monospace, monospace'
+    c.fillText(threshold.toFixed(1) + ' dB', mid, y + .5)
+    this.readout(values
+      ? 'Detector ' + values[0]!.toFixed(1) + ' dB   /   Gain ' + values[1]!.toFixed(1) + ' dB'
+      : 'Gain preview   /   Attack · Hold · Release')
   }
   /** Two posts and a red board that slides between them. */
   private board(c: CanvasRenderingContext2D, x: number, w: number, h: number) {
@@ -143,7 +189,7 @@ export class GateLane extends InsertPad {
         aria-description=${this.help} data-tip=${this.help}
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop}
         @pointercancel=${this.stop} @lostpointercapture=${this.stop} @keydown=${inputDispatcher.focused(this.key)}></canvas>
-      <span hidden></span>`
+      <span></span>`
   }
 }
 customElements.define('gate-lane', GateLane)

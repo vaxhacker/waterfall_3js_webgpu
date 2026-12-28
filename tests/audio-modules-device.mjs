@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 
 /** Everything that runs as an audio module, switched on in the app's mixer. */
 const effects = ['Glue', 'Converter', 'Limiter', 'Tape', 'BLKH0LE', 'Comb', 'SPACEDUB', 'FUMAR0LE', 'AUDIOWARMER', 'Gate',
-  'TURBULENCE', 'Spectrum', 'Trails', 'Dotted', 'Drive', 'Peak', 'Strip sampler', 'Multitap', 'Live grains']
+  'TURBULENCE', 'Spectrum', 'Trails', 'Dotted', 'Drive', 'Wavefolder', 'Vintage hall', 'Peak', 'Strip sampler', 'Multitap', 'Live grains']
 
 /** Render each effect twice with the same settings and the same noise: as it
  * is, and with audio modules refused. Any difference is the module's work. */
@@ -33,6 +33,9 @@ export async function renderModules(page) {
       Spectrum: { effectChains: { Master: ['Spectrum'] } },
       Trails: { effectChains: { Master: ['Trails'] } },
       Dotted: { effectChains: { Master: ['Dotted'] } },
+      'Vintage hall': { audioFxMasterRoom: 20, audioFxMasterTail: 4.8, audioFxMasterReverbMix: 100,
+        audioFxMasterWander: 3.7, effectChains: { Master: ['Reverb'] } },
+      Wavefolder: { effectChains: { Master: ['Wavefolder'] } },
       Drive: { effectChains: { Master: ['Drive'] } },
       Peak: { audioFxMasterPeakCeiling: -36, effectChains: { Master: ['Peak'] } },
       'Strip sampler': { audioFxFallsConverterBypass: 0, audioFxFallsConverterBits: 5, effectChains: { Falls: ['Converter'] } },

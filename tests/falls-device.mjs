@@ -122,6 +122,9 @@ export async function checkFalls(page) {
     for (const [key, value] of Object.entries({ audioSwell: 45, audioCycle: 9, audioField: 51, audioMixFallsDry: -7 }))
       assert.equal(await get(key), value)
 
+    const water = () => host.locator('.curtain').evaluate(el => Number(getComputedStyle(el).opacity))
+    const quiet = await water()
+    assert.ok(quiet >= .5 && quiet < 1, 'Still pool should show falling water at zero roar')
     const volume = slider('Low roar')
     const box = await volume.boundingBox()
     const x = box.x + box.width / 2
@@ -131,6 +134,7 @@ export async function checkFalls(page) {
     await page.mouse.move(x, box.y + 25, { steps: 7 })
     await page.mouse.up()
     assert.ok(await get('audioRoar') > 80)
+    assert.ok(await water() > quiet)
     assert.ok(await writes() >= before + 5)
     assert.ok(await host.evaluate((el, n) => el.writes.slice(n).every(w => Object.keys(w).join() === 'audioRoar'), before))
     assert.equal(await picker.inputValue(), '')

@@ -191,6 +191,27 @@ export async function checkSpaceInserts(mixer) {
   await bank.dispose()
 }
 
+export async function checkFoldAndTrails(mixer) {
+  await addEffect(mixer, 'Wavefolder')
+  const folder = mixer.locator('rack-device wavefolder-device')
+  const curve = folder.locator('path.shape')
+  const old = await curve.getAttribute('d')
+  await folder.getByRole('combobox', { name: 'Wavefolder preset' }).selectOption({ label: 'Bent wire' })
+  assert.notEqual(await curve.getAttribute('d'), old)
+  assert.deepEqual(await mixer.evaluate(el => [el.settings.audioFxFallsFoldMultiply, el.settings.audioFxBellsFoldMultiply]), [86, 48])
+  await folder.getByRole('switch', { name: 'Wavefolder' }).click()
+  assert.equal(await mixer.evaluate(el => el.settings.audioFxFallsFoldBypass), 1)
+  await mixer.getByRole('button', { name: 'Remove Wavefolder', exact: true }).click()
+  await addEffect(mixer, 'TURBULENCE')
+  const flight = mixer.locator('rack-device color-device')
+  const toggle = flight.getByRole('button', { name: 'Stereo trails', exact: true })
+  await toggle.click()
+  assert.equal(await mixer.evaluate(el => el.settings.audioFxFallsFlightTrails), 1)
+  await flight.getByRole('combobox', { name: 'TURBULENCE preset' }).selectOption({ label: 'Clear air' })
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+  await mixer.getByRole('button', { name: 'Remove TURBULENCE', exact: true }).click()
+}
+
 export async function checkRack(page) {
   await page.evaluate(() => {
     const { defaults } = window.model
@@ -306,6 +327,7 @@ export async function checkRack(page) {
       ['FUMAR0LE', 'fumarole-device'],
       ['AUDIOWARMER', 'audiowarmer-device'],
       ['Gate', 'gate-device'],
+      ['Wavefolder', 'wavefolder-device'],
       ['Converter', 'converter-device'],
       ['TURBULENCE', 'color-device'],
       ['Spectrum', 'color-device'],
@@ -361,6 +383,7 @@ export async function checkRack(page) {
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE'])
     await add('AUDIOWARMER')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER'])
+    await checkFoldAndTrails(mixer)
     await add('Gate')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER', 'Gate'])
     await add('Converter')

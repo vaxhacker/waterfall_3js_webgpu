@@ -352,3 +352,16 @@ environmental-meter {
   .signal::before { background: CanvasText; }
   flow-slider::part(connected), parameter-routes::part(connected) { border: 2px solid Highlight; }
 }
+.ir {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,200px),1fr));
+  align-items: center; gap: 8px var(--gap); padding: 9px;
+  background: #86603b12; border: var(--seam); border-radius: 4px;
+}
+.ir-menu, .ir-switch, .ir-menu label { display: grid; min-width: 0; gap: 4px; }
+.ir-menu label { font: bold 11px var(--desk-font); letter-spacing: .06em; text-transform: uppercase; }
+.ir select { width: 100%; min-width: 0; max-width: 100%; }
+.ir small { grid-column: 1 / -1; color: var(--desk-mid); line-height: 1.35; }
+.ir-controls {
+  display: grid; grid-column: 1 / -1; gap: 6px;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,120px),1fr));
+}

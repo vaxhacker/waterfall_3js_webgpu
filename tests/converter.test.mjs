@@ -140,7 +140,7 @@ test('Fold controls aliases, Images controls spectral copies and both filters pr
   }
 })
 
-test('A transient stays on the compensated dry frame and the resonant filter moves across conversion', () => {
+test('A transient stays on the compensated dry frame', () => {
   for (const rate of rates) {
     const x = new Float32Array(Math.floor(rate / 4))
     const at = 3000
@@ -152,14 +152,17 @@ test('A transient stays on the compensated dry frame and the resonant filter mov
     assert.ok(peak(wet) > 0.045)
     near(mix[center], (wet[center] + x[at]) / 2)
     near(peak(mix.subarray(center + m.converterDelay(rate))), 0)
-    const s = { ...clean, audioConverterFold: 100, audioConverterFilter: 1, audioConverterCutoff: 1700 }
-    const tone = wave(rate, 8000)
-    const [before] = render(kernel(rate), s, tone)
-    const [after] = render(kernel(rate), { ...s, audioConverterPosition: 1 }, tone)
-    assert.ok(bin(after, 4000) > 3 * bin(before, 4000))
-    for (const mode of [2, 3, 4]) {
-      const [filtered] = render(kernel(rate), { ...native, audioConverterCutoff: 8000, audioConverterFilter: mode }, tone)
-      near(bin(filtered, 8000), [0, 0, 0.7, 1, 0][mode], 0.001)
+  }
+})
+
+test('Old resonant filter values cannot color native or resampled audio', () => {
+  const tone = wave(48000, 8000).subarray(0, 4096)
+  for (const s of [native, { ...clean, audioConverterFold: 100 }]) {
+    const expected = render(kernel(48000), s, tone)
+    for (const position of [0, 1]) {
+      const old = { ...s, audioConverterPosition: position, audioConverterFilter: 1,
+        audioConverterCutoff: 1700, audioConverterResonance: 6 }
+      assert.deepEqual(render(kernel(48000), old, tone), expected)
     }
   }
 })

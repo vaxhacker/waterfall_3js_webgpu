@@ -72,23 +72,6 @@ export function converterKernel(
   let first = true, active = 0, reduced = 0, rate = 0
   let drive = 1, trim = 1, mix = 0, fold = 0, images = 0, jitter = 0, dither = 0
 
-  // A topology-preserving state variable filter per ear at both insertion
-  // points. Crossfade modes and position without switching filter history.
-  let g = 0, damping = 1, inverse = 1, post = 0
-  let low = 0, high = 0, band = 0, notch = 0
-  function filter() {
-    let memory1 = 0, memory2 = 0
-    return (x: number, gain: number) => {
-      const v1 = (memory1 + g * (x - memory2)) * inverse
-      const v2 = memory2 + g * v1
-      memory1 = 2 * v1 - memory1
-      memory2 = 2 * v2 - memory2
-      const b = damping * v1
-      return x + gain * (low * (v2 - x) - high * (v2 + b) + band * (b - x) - notch * b)
-    }
-  }
-  const beforeL = filter(), beforeR = filter(), afterL = filter(), afterR = filter()
-
   // Signed code counts encode mid-tread (+), mid-rise (−) and Off (0).
   // A short transition between quantizers avoids a hard bit-depth switch.
   let previous = 0, codes = 0, morph = 1, noiseSeed = 4932163, clockSeed = 972391
@@ -242,12 +225,9 @@ export function converterKernel(
     const next = (mode === 2 ? -1 : mode) * 2 ** (Math.round(s.audioConverterBits) - 1)
     const input = Math.exp((s.audioConverterDrive + s.audioConverterBoost) * db)
     const output = Math.exp(s.audioConverterTrim * db)
-    const type = Math.round(s.audioConverterFilter)
-    // Once neutral, remove even the residual of a previous filter tail.
-    const unity = !sample && !mode && !type && !kind &&
+    const unity = !sample && !mode && !kind &&
       s.audioConverterDrive + s.audioConverterBoost + s.audioConverterTrim === 0
     const on = !unity && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
-    const cutoff = Math.tan(Math.PI * Math.min(0.46, s.audioConverterCutoff / host))
     if (codes !== next) {
       if (morph >= 0.5) previous = codes
       codes = next
@@ -281,22 +261,13 @@ export function converterKernel(
       jitter += (s.audioConverterJitter * 0.0035 - jitter) * k
       dither += (s.audioConverterDither * 0.01 - dither) * k
       morph = Math.min(1, morph + change)
-      g += (cutoff - g) * k
-      damping += (1 / s.audioConverterResonance - damping) * k
-      inverse = 1 / (1 + g * (g + damping))
-      low += (+(type === 1) - low) * k
-      high += (+(type === 2) - high) * k
-      band += (+(type === 3) - band) * k
-      notch += (+(type === 4) - notch) * k
-      post += (Math.round(s.audioConverterPosition) - post) * k
-
       const index = frame & mask
       const l = left[i]!, r = right[i]!
       const subL = protectL(l, bass) * protection, subR = protectR(r, bass) * protection
       const a = (l - subL) * drive, b = (r - subR) * drive
       const recL = recordL.tick(a), recR = recordR.tick(b)
-      const beforeLeft = beforeL(a + sockets * (recL - a), 1 - post)
-      const beforeRight = beforeR(b + sockets * (recR - b), 1 - post)
+      const beforeLeft = a + sockets * (recL - a)
+      const beforeRight = b + sockets * (recR - b)
       dryL[index] = l
       dryR[index] = r
       lowL[index] = subL
@@ -356,8 +327,8 @@ export function converterKernel(
       const wetR = (outR[index]! * clean + images * holdR[index]!) * (1 - studio) + studio * wideR
       weight[index] = outL[index] = outR[index] = holdL[index] = holdR[index] = 0
       const refL = reference(dryL, l), refR = reference(dryR, r)
-      const u = afterL(codedL * (1 - reduced) + reduced * wetL, post)
-      const v = afterR(codedR * (1 - reduced) + reduced * wetR, post)
+      const u = codedL * (1 - reduced) + reduced * wetL
+      const v = codedR * (1 - reduced) + reduced * wetR
       let convertedL = (u + sockets * (playL.tick(u) - u)) * trim + reference(lowL, subL)
       let convertedR = (v + sockets * (playR.tick(v) - v)) * trim + reference(lowR, subR)
       if (guarded || sockets || studio || protection || drive > 16) {

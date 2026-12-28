@@ -74,7 +74,7 @@ export const rhythmApps = [
     element: 'tekher-studio',
     bus: 'Tekher',
     voice: 'Tekher',
-    keys: Object.keys(tekher.controls),
+    keys: [...Object.keys(tekher.controls), 'audioTekherLoop'],
     needs: [],
   }),
 ] as const

@@ -45,6 +45,7 @@ import { earlierScenes } from './earlier-scenes'
 import formerSettings from './removed-scenes.json'
 import {readVintageFX} from './vintage-effects'
 import { readVintage } from './vintage-design'
+import { readTekherLoop } from './tekher-pattern'
 import { readPattern } from './px24'
 import { fittedLandscape, laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
@@ -440,6 +441,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     const read = groupReaders.get(key)
     if (read) {
       read(value)
+      result[key] = value
+    } else if (key === 'audioTekherLoop') {
+      readTekherLoop(value)
       result[key] = value
     } else if (key === 'scriptureWords') {
       readWords(value)

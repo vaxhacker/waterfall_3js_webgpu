@@ -33,6 +33,20 @@ export const converterStation = {
   audioConverterCathode: label(valveBias),
   audioConverterSag: label(valveSag),
 } as const
+// Preserve the four historical slots on Master and every strip for files,
+// links and automation. The worklet, editor and programs use active keys only.
+const legacyFilter = {
+  audioConverterFilter: [0, 'Master · Bitcrusher filter', 0, 4, 1, '',
+    'Select a resonant low pass, high pass, band pass or notch. Off leaves the sampler filters independent.'],
+  audioConverterPosition: [0, 'Master · Bitcrusher filter position', 0, 1, 1, '',
+    'Before shapes the notes that reach the sampler. After shapes its harmonics and noise.'],
+  audioConverterCutoff: [5600, 'Master · Bitcrusher cutoff', 40, 18000, 1, 'Hz',
+    'Move the edge or center of the resonant filter. The upper limit follows the playback rate.'],
+  audioConverterResonance: [0.7, 'Master · Bitcrusher resonance', 0.5, 6, 0.1, 'Q',
+    'Emphasize the cutoff or narrow the band. High resonance can ring on drum hits.'],
+} as const
+export const legacyConverterKey = (key: string) =>
+  key.startsWith('audio') && /Converter(?:Filter|Position|Cutoff|Resonance)$/.test(key)
 
 export const converter = defineDials({
   audioConverterBypass: [1, 'Master · Bitcrusher bypass', 0, 1, 1, '',
@@ -46,7 +60,7 @@ export const converter = defineDials({
   audioConverterBits: [10, 'Master · Bitcrusher bit depth', 2, 16, 1, 'bit',
     'Lower the bit depth to hear larger steps in fading notes. Select a quantizer first.'],
   audioConverterFold: [35, 'Master · Bitcrusher fold', 0, 100, 1, '%',
-    'Fold high notes down. Open the filter before resampling to let frequencies above half the sample rate alias into the bass.'],
+    'Fold high notes down. Raise Fold to let frequencies above half the sampler rate alias into the bass.'],
   audioConverterImages: [42, 'Master · Bitcrusher images', 0, 100, 1, '%',
     'Keep upper copies. Original blends a held sample into the reconstruction. Wide opens the playback filter toward the host rate.'],
   audioConverterJitter: [4, 'Master · Bitcrusher jitter', 0, 100, 1, '%',
@@ -56,29 +70,20 @@ export const converter = defineDials({
   audioConverterDrive: [3, 'Master · Bitcrusher drive', -18, 24, 0.1, 'dB',
     'Boost the wet input to use more codes or push the quantizer into clipping. Trim sets the output separately.'],
   audioConverterTrim: [-3, 'Master · Bitcrusher trim', -24, 12, 0.1, 'dB',
-    'Level the converted sound after the filter. Listen at the same volume as bypass before judging its texture.'],
+    'Set the level of the converted sound. Listen at the same volume as bypass before judging its texture.'],
   audioConverterMix: [60, 'Master · Bitcrusher mix', 0, 100, 1, '%',
     'Blend the converted sound with its time-aligned original. At zero the mix passes straight through.'],
-  audioConverterFilter: [0, 'Master · Bitcrusher filter', 0, 4, 1, '',
-    'Select a resonant low pass, high pass, band pass or notch. Off leaves the sampler filters independent.'],
-  audioConverterPosition: [0, 'Master · Bitcrusher filter position', 0, 1, 1, '',
-    'Before shapes the notes that reach the sampler. After shapes its harmonics and noise.'],
-  audioConverterCutoff: [5600, 'Master · Bitcrusher cutoff', 40, 18000, 1, 'Hz',
-    'Move the edge or center of the resonant filter. The upper limit follows the playback rate.'],
-  audioConverterResonance: [0.7, 'Master · Bitcrusher resonance', 0.5, 6, 0.1, 'Q',
-    'Emphasize the cutoff or narrow the band. High resonance can ring on drum hits.'],
+  ...legacyFilter,
   ...converterStation,
 })
 export type ConverterDesign = typeof converter.defaults
-export const converterKeys = Object.keys(converter.defaults) as (keyof ConverterDesign)[]
+export const savedConverterKeys = Object.keys(converter.defaults) as (keyof ConverterDesign)[]
+export const converterKeys = savedConverterKeys.filter(key => !Object.hasOwn(legacyFilter, key))
 export const clocks = ['Sampler', 'Native']
 export const quantizers = ['Off', 'Mid-tread', 'Mid-rise']
-export const filterTypes = ['Off', 'Low pass', 'High pass', 'Band pass', 'Notch']
-export const filterPositions = ['Before', 'After']
 
-// Power is independent. Replace the full sound so an old filter or dither
-// setting cannot leak into recall.
-const { audioConverterBypass: _power, ...sound } = converter.defaults
+const sound = Object.fromEntries(converterKeys.filter(key => key !== 'audioConverterBypass')
+  .map(key => [key, converter.defaults[key]])) as Omit<ConverterDesign, 'audioConverterBypass' | keyof typeof legacyFilter>
 function program(name: string, description: string, values: Partial<typeof sound>) {
   return { name, description, patch: { ...sound, ...values } }
 }
@@ -103,13 +108,11 @@ export const converterPresets = [
   }),
   program('Broken pocket', 'Fold high notes into a wavering handheld radio sound.', {
     audioConverterRate: 6400, audioConverterBits: 6, audioConverterQuantizer: 2, audioConverterJitter: 48,
-    audioConverterFold: 78, audioConverterImages: 87, audioConverterFilter: 3, audioConverterCutoff: 1660,
-    audioConverterResonance: 1.2, audioConverterPosition: 1, audioConverterTrim: -5,
+    audioConverterFold: 78, audioConverterImages: 87, audioConverterTrim: -5,
   }),
-  program('Copper bells', 'Accent overtones before resampling and hold every bright step.', {
+  program('Copper bells', 'Drive a nine-bit sampler and hold each step for a bright edge.', {
     audioConverterRate: 15625, audioConverterBits: 9, audioConverterFold: 76, audioConverterImages: 100,
-    audioConverterDrive: 8, audioConverterTrim: -10, audioConverterFilter: 1, audioConverterCutoff: 7300,
-    audioConverterResonance: 2, audioConverterJitter: 15,
+    audioConverterDrive: 8, audioConverterTrim: -10, audioConverterJitter: 15,
   }),
   program('Square dust', 'Mix a driven four-bit edge under the original attack.', {
     audioConverterRate: 8200, audioConverterBits: 4, audioConverterDither: 6, audioConverterDrive: 15,
@@ -118,14 +121,13 @@ export const converterPresets = [
   program('Whitewater', 'Brass and glass. Push a 12AX7 into a wide nine-bit clock with a soft upper edge.', {
     audioConverterBank: 1, audioConverterBits: 9, audioConverterFold: 0, audioConverterDeviation: 18,
     audioConverterImages: 22, audioConverterValve: 1, audioConverterGrid: 23, audioConverterSag: 55,
-    audioConverterFilter: 1, audioConverterCutoff: 7200, audioConverterResonance: .8, audioConverterPosition: 1,
     audioConverterDrive: 0, audioConverterTrim: 0, audioConverterDither: 14, audioConverterMix: 76,
   }),
   program('Canopy', 'Eight-bit rain, a wavering clock and a 12AU7 on playback.', {
     audioConverterBank: 1, audioConverterWideHz: 9800, audioConverterBits: 8, audioConverterFold: 0,
     audioConverterDeviation: 18, audioConverterImages: 9, audioConverterJitter: 12, audioConverterValve: 2,
-    audioConverterSockets: 1, audioConverterGrid: 28, audioConverterSag: 55, audioConverterFilter: 1,
-    audioConverterCutoff: 7200, audioConverterPosition: 1, audioConverterMix: 76, audioConverterDrive: 0, audioConverterTrim: 0,
+    audioConverterSockets: 1, audioConverterGrid: 28, audioConverterSag: 55,
+    audioConverterMix: 76, audioConverterDrive: 0, audioConverterTrim: 0,
   }),
   program('Thunder steps', 'Keep the rumble. Catch brief pieces of the crack at 150 Hz with both sockets glowing.', {
     audioConverterBank: 1, audioConverterWideHz: 150, audioConverterCapture: 0, audioConverterRestore: 0,

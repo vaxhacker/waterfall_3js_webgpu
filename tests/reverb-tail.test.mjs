@@ -91,3 +91,123 @@ test('the source of the audio module stands on its own', () => {
   port.onmessage({ data: 'close' })
   assert.equal(node.process([[]], [out]), false)
 })
+
+// Instantiate the minified AudioWorklet source, with the browser's two
+// globals supplied locally. No files or recorded sound are used.
+const { outputFiles: [networkBundle] } = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export {roomSource} from './src/sim/room-worklet'
+    export {rooms, reverbPresets} from './src/sim/reverb-design'
+  ` },
+  bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
+})
+const net = await import('data:text/javascript;base64,' + Buffer.from(networkBundle.contents).toString('base64'))
+const networks = Object.entries(net.reverbPresets).filter(([, s]) => net.rooms[s.audioRoom].program)
+function renderRoom(name, rate, seconds, patch = {}, edit) {
+  let Processor
+  const s = { ...net.reverbPresets[name], ...patch }
+  const frame = { ...s, program: net.rooms[s.audioRoom].program, seconds: s.audioTail }
+  Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', net.roomSource())(
+    class { port = {} }, (name, factory) => { assert.equal(name, 'cascade-room-network'); Processor = factory }, rate, 0,
+  )
+  const proc = new Processor({ processorOptions: frame })
+  const length = Math.ceil(seconds * rate)
+  const dry = new Float32Array(length), l = new Float32Array(length), r = new Float32Array(length)
+  dry[0] = 1
+  for (let i = 0; i < length; i += 128) {
+    const change = edit?.(i, frame)
+    if (change) proc.port.onmessage({ data: { ...frame, ...change } })
+    proc.process([[dry.subarray(i, i+128), new Float32Array(128)]], [[l.subarray(i, i+128), r.subarray(i, i+128)]])
+  }
+  proc.port.onmessage({ data: 'close' })
+  assert.equal(proc.process([[]], [[l, r]]), false)
+  return [l, r]
+}
+const energy = x => x.reduce((s, v) => s + v*v, 0)
+test('six live rooms run as standalone worklets with distinct decaying stereo fields', () => {
+  assert.equal(networks.length, 6)
+  for (const rate of [32000, 48000, 96000]) {
+    const distinct = new Set()
+    for (const [name] of networks) {
+      const [l, r] = renderRoom(name, rate, 1.5)
+      const first = energy(l.subarray(0, rate/2)), late = energy(l.subarray(rate))
+      assert.ok(first > .001 && first < .5 && late > 0 && late < first * .1, name)
+      assert.ok(energy(r) > .0001 && energy(r) < .5 && worst([l], [r]) > .001, name)
+      distinct.add(first)
+    }
+    assert.equal(distinct.size, 6)
+  }
+})
+
+test('modulation changes the recirculating hall after the input has fallen silent', () => {
+  const options = ['Wandering hall', 48000, 1.5, { audioWander: 0 }]
+  const ref = renderRoom(...options)
+  const drift = renderRoom(...options, i => i === 24064 ? { audioWander: 6 } : undefined)
+  assert.deepEqual(ref[0].subarray(0, 24064), drift[0].subarray(0, 24064))
+  assert.ok(worst(ref, drift) > .0001)
+  const short = renderRoom(...options, i => i === 24064 ? { seconds: .4 } : undefined)
+  assert.ok(energy(short[0].subarray(48000)) < .001 * energy(ref[0].subarray(48000)))
+})
+
+test('moving between minimum and maximum size at long decay stays finite', () => {
+  const [l, r] = renderRoom('Wandering hall', 44100, 3, {
+    audioTail: 60, audioWander: 12, audioWanderRate: 2, audioDiffusion: 100, audioDamping: 16000,
+  }, i => i % 4096 === 0 ? { audioSize: i % 8192 === 0 ? 30 : 200 } : undefined)
+  for (const ear of [l, r]) assert.ok(energy(ear) > 0 && energy(ear) < 1)
+})
+
+test('a plate builds faster than the hall and damping progressively softens its return', () => {
+  const hall = renderRoom('Wandering hall', 48000, 1)[0]
+  const plate = renderRoom('Silk plate', 48000, 1)[0]
+  const attack = x => energy(x.subarray(0, 2400)) / energy(x)
+  assert.ok(attack(plate) > 2 * attack(hall))
+  const dark = renderRoom('Silk plate', 48000, 1, { audioDamping: 800 })[0]
+  // Compare the high-passed tail at equal excitation. Normalizing by the
+  // remaining bass would confound this with the independent bass loss.
+  const edge = x => energy(x.map((v, i) => i < 16000 ? 0 : v - x[i - 1]))
+  assert.ok(edge(dark) < .05 * edge(plate))
+  assert.ok(energy(dark.subarray(16000)) > 0)
+  assert.deepEqual(hall, renderRoom('Wandering hall', 48000, 1)[0])
+})
+
+// Approximate an octave band, then fit the -5 to -25 dB segment of the
+// reverse-integrated energy. The dial is a target rather than a measured RT.
+function decayAt(stereo, rate, hz) {
+  const w = 2 * Math.PI * hz / rate
+  const alpha = Math.sin(w) / (2 * Math.SQRT2)
+  const b = alpha / (1 + alpha), a1 = 2 * Math.cos(w) / (1 + alpha), a2 = (1 - alpha) / (1 + alpha)
+  const sum = new Float64Array(stereo[0].length)
+  for (const ear of stereo) {
+    let one = 0, two = 0
+    for (let i = 0; i < ear.length; i++) {
+      const v = b * (ear[i] - (ear[i - 2] ?? 0)) + a1 * one - a2 * two
+      two = one
+      one = v
+      sum[i] += v * v
+    }
+  }
+  for (let i = sum.length - 2; i >= 0; i--) sum[i] += sum[i + 1]
+  let x = 0, y = 0, xx = 0, xy = 0, n = 0
+  for (let i = 0; i < sum.length; i += 24) {
+    const db = 10 * Math.log10(sum[i] / sum[0])
+    if (db < -25) break
+    if (db > -5) continue
+    const t = i / rate
+    n++
+    x += t
+    y += db
+    xx += t * t
+    xy += t * db
+  }
+  return -60 * (n * xx - x * x) / (n * xy - x * y)
+}
+
+test('hall and plate have opposite bass contours and shorter treble decay', () => {
+  for (const name of ['Wandering hall', 'Silk plate']) {
+    const stereo = renderRoom(name, 48000, 8)
+    const [bass, mid, treble] = [125, 1000, 8000].map(hz => decayAt(stereo, 48000, hz))
+    assert.ok(treble > 0 && treble < .65 * mid)
+    assert.ok(Math.abs(mid / net.reverbPresets[name].audioTail - 1) < .15)
+    assert.ok(name === 'Wandering hall' ? bass > mid : bass < mid)
+  }
+})

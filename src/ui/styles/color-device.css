@@ -97,3 +97,36 @@
   .panel[data-effect=TURBULENCE] .knobs,.engine .timing {grid-template-columns:minmax(0,1fr)}
   .engine {padding:6px}
 }
+
+.trail-bank {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) repeat(2,minmax(90px,130px));
+  align-items:center;
+  gap:8px;
+  padding:9px;
+  background:#061d27;
+  color:#a3ced8;
+  font:12px/1.4 monospace;
+}
+@container (width < 555px) {
+  .trail-bank {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.trail-bank .latch { display:grid; min-width:0; gap:5px; }
+.trail-bank .latch > button {
+  border:1px solid #bdad8d;
+  background:linear-gradient(#364748,#1e2926);
+  color:#fee1ae;
+  border-radius:4px;
+  min-height:32px;
+  padding:4px 6px;
+  font:700 12px/1.2 system-ui;
+}
+.trail-bank .latch > button[aria-pressed=true] {
+  background:linear-gradient(#ffe29d,#ffab59);
+  color:#172524;
+  box-shadow:inset 0 1px #fff9,0 1px 3px #0006;
+}
+.trail-bank .latch > button:hover { outline:1px solid #f9db9e; }
+@container (width < 326px) {
+  .trail-bank .latch, .trail-bank > span { grid-column:1/-1; }
+}

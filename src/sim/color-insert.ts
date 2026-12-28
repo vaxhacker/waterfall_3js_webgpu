@@ -1,3 +1,4 @@
+import { wavefolderSource } from './wavefolder'
 import { flightSource, flightReadings } from './flight-processor'
 import { color, colorFields, colorMix, colorPower, type ColorEffect } from './color-catalog'
 import { colorKernel, type ColorFrame } from './color-kernel'
@@ -14,15 +15,16 @@ function make(effect: ColorEffect) {
   const processorSource = effect === 'Peak' ? stripProcessor : volumeStripProcessor
   return stripWorklet<ColorFrame>({
     processor, readings: effect === 'TURBULENCE' ? flightReadings : 1, lasts: effect === 'Peak',
-    source: () => effect === 'TURBULENCE' ? flightSource(processor) : processorSource(processor, `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`),
+    source: () => effect === 'TURBULENCE' ? flightSource(processor) : processorSource(processor, effect === 'Wavefolder' ? wavefolderSource() : `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`),
     // A quick comparison should leave at least one pass through the delay
     // in memory. Bypass still fades to dry immediately.
     bypassHold(s) {
-      if (effect === 'TURBULENCE') return 120 / Math.max(24, s.audioTempo)
       // A dotted eighth lasts 3/4 of a quarter note, hence (3/4)(60/BPM) seconds.
       // Trails uses the later stereo tap, so 400 ms on the dial needs 548 ms of
       // history. Spectrum can have a different last echo on every band.
       if (effect === 'Dotted') return 45 / Math.max(24, s.audioTempo)
+      if (effect === 'TURBULENCE') return Math.max(120 / Math.max(24, s.audioTempo),
+        s.audioFlightTrails! >= .5 ? 1.37 * s.audioFlightTrailTime! / 1000 : 0)
       if (effect === 'Trails') return 1.37 * (s.audioTrailTime ?? 0) / 1000
       if (effect === 'Spectrum') {
         let longest = 0

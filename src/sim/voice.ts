@@ -19,6 +19,7 @@ export interface VoiceReading {
   note?: number
   level?: number
   /** Optional coordinates in the voice's own units. */
+  memory?: readonly import('./tekher-pattern').MemoryCell[]
   points?: ReadonlyArray<readonly [number, number]>
 }
 export interface InstrumentVoice {

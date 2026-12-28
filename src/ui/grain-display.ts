@@ -1,4 +1,5 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
+import { watchTuning } from './concert-tuning'
 import { GestureAxis } from './gesture-axis'
 import { LitElement, html, nothing, svg, type PropertyValues } from 'lit'
 import { grainFigure, grainRate } from '../sim/grain-score'
@@ -224,6 +225,7 @@ class GrainDisplay extends LitElement {
 customElements.define('grain-display', GrainDisplay)
 
 class GrainFigure extends LitElement {
+  private readonly referenceHz = watchTuning(this)
   static override properties = {
     score: { attribute: false }, clock: { attribute: false }, running: { type: Boolean }, pressed: { attribute: false },
   }
@@ -248,7 +250,7 @@ class GrainFigure extends LitElement {
     return html`<div class="figure" ?data-idle=${idle} data-tip=${`${name} · ${tip}`}>
       <div class="readout">
         <b>${held ? `Pad +${this.pressed}` : s.audioGrainBurst ? `${steps.length} steps` : 'Burst mix off'}</b>
-        <span>${s.audioTempo} BPM · ${s.audioRoot} Hz</span>
+        <span>${s.audioTempo} BPM · ${+(s.audioRoot * this.referenceHz() / 440).toFixed(1)} Hz</span>
       </div>
       <svg viewBox="0 0 360 40" preserveAspectRatio="none" role="img" aria-label=${`${name} · ${steps.length} steps`}>
         ${steps.map((pitch, i) => svg`<g ?data-now=${i === step}>

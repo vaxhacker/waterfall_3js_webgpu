@@ -1,4 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
+import { highestA, lowestA, standardA } from '../sim/concert-pitch'
+import { saveTuning, watchTuning } from './concert-tuning'
 import { html, LitElement, nothing } from 'lit'
 import { type Broadcast, BroadcastWatch } from './broadcast'
 import './audio-fader'
@@ -13,6 +15,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 export class VolumePanel extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = { broadcast: { attribute: false }, value: { type: Number }, muted: { type: Boolean } }
+  private readonly tuning = watchTuning(this)
   declare value: number
   declare muted: boolean
   declare broadcast?: Broadcast
@@ -107,6 +110,13 @@ export class VolumePanel extends LitElement {
     // would blur its input and commit a value the listener meant to cancel.
     const [target] = e.composedPath()
     if (target instanceof HTMLInputElement && target.type === 'text') return
+    if (target instanceof HTMLInputElement && target.type === 'number') {
+      e.preventDefault()
+      e.stopPropagation()
+      target.value = String(this.tuning())
+      target.blur()
+      return
+    }
     e.preventDefault()
     e.stopPropagation()
     this.close()
@@ -117,6 +127,19 @@ export class VolumePanel extends LitElement {
     super.disconnectedCallback()
   }
 
+  private commitPitch(event: Event) {
+    const input = event.currentTarget as HTMLInputElement
+    if (input.validity.valid && input.valueAsNumber !== this.tuning()) saveTuning(input.valueAsNumber)
+    input.value = String(this.tuning())
+  }
+  private pitchKey(event: KeyboardEvent) {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      const input = event.currentTarget as HTMLInputElement
+      input.blur()
+    }
+    event.stopPropagation()
+  }
   private streamVolume(event: CustomEvent<{ audioLevel: number }>) {
     // Includes precise numeric entry as well as the slider. Neither should
     // also reach the scene's master-volume handler on the panel.
@@ -139,6 +162,14 @@ export class VolumePanel extends LitElement {
         <audio-fader class="send" master mode="Dry" destination="stream" .value=${level} @tune=${this.streamVolume}></audio-fader>
         <span class="state send">${air?.sound && level > 0 ? 'Stream' : 'Stream muted'}</span>
       ` : nothing}
+      <div class="reference" data-tip="Tune all pitched instruments together on this device. Saved scenes keep their original pitches.">
+        <label>Concert A
+          <span><input type="number" aria-label="Concert A in Hz" inputmode="decimal" required
+            min=${lowestA} max=${highestA} step="0.1" .value=${String(this.tuning())}
+            @change=${this.commitPitch} @blur=${this.commitPitch} @keydown=${this.pitchKey}> Hz</span>
+        </label>
+        <button type="button" aria-label="Reset concert A to 440 Hz" @click=${() => saveTuning(standardA)}>Reset 440</button>
+      </div>
       ${show ? html`<div class="stream">
         <label><input type="checkbox" .checked=${!split}
           @change=${(e: Event) => air.setStreamLevel((e.target as HTMLInputElement).checked ? undefined : muted ? 0 : this.value)}>Link stream volume</label>

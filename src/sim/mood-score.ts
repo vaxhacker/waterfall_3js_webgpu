@@ -1,3 +1,4 @@
+import { atConcertPitch } from './concert-pitch'
 import { busAudible } from './mixer'
 import { chordStep, inMood, moodOf, moodStep, overlay } from './mood-design'
 import { type Hit, synthReader, synthTrigger } from './sequencer'
@@ -50,7 +51,7 @@ export function moodScore() {
     return bit(base) | bit(moodStep(s, base + (scale.includes(3) ? 3 : 4))) | bit(moodStep(s, base + 7))
   }
 
-  return (scene: SoundScene, bar: number) => {
+  function arrange(scene: SoundScene, bar: number) {
     const mood = moodOf(scene)
     if (!mood) return scene
     const s = inMood(scene)
@@ -78,4 +79,5 @@ export function moodScore() {
     heard.audioCarrierHz = hz
     return heard
   }
+  return (scene: SoundScene, bar: number) => atConcertPitch(arrange(scene, bar))
 }

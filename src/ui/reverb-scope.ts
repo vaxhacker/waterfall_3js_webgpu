@@ -22,15 +22,16 @@ const silhouettes = profiles.map(({ db, seconds }) => ({
 
 function preview(s: Timing, delay: number, area?: AreaResponse) {
   const index = Math.round(s.audioRoom)
+  const room = rooms[index]
+  const network = !!room?.program
   const ir = silhouettes[index]
-  if (!ir) return html`<span>Impulse preview unavailable</span>`
-  const stretch = ir.seconds * Math.round(s.audioSize) / 100
-  // At 200% an 8 s response spans 16 s. Clipping that drawing at 12 s keeps a
-  // feature originally at 4 s at the correct 8 s mark.
-  const length = Math.min(stretch, Math.max(12, ir.seconds))
+  if (!ir && !network) return html`<span>Impulse preview unavailable</span>`
+  const seconds = network ? s.audioTail || room?.seconds || 1 : ir!.seconds
+  const stretch = network ? seconds : seconds * Math.round(s.audioSize) / 100
+  const length = Math.min(stretch, Math.max(12, seconds))
   const mix = s.audioArea / 100
   const taps = area?.taps.filter((tap) => tap.gain > 0) ?? []
-  const tail = Math.max(s.audioTail, mix * (area?.decay ?? 0))
+  const tail = Math.max(network && mix < 1 ? seconds : s.audioTail, mix * (area?.decay ?? 0))
   const end = delay + Math.max(0.1, mix === 1 ? 0 : length, tail, ...taps.map((tap) => tap.delay))
   const scale = end <= 0.5 ? 0.01 : end <= 4 ? 0.05 : end <= 12 ? 0.25 : 1
   // Round a quarter of the end time up to a multiple of scale. A 3.1 s end lands
@@ -38,17 +39,19 @@ function preview(s: Timing, delay: number, area?: AreaResponse) {
   const step = Math.ceil(end / (4 * scale)) * scale
   const x = (time: number) => 100 * time / step
   const start = x(delay)
-  // A straight 60 dB drop corresponds to amplitude 10^(−3t/tail) after the delay.
-  // Halfway down the guide the amplitude is about .0316 of the start.
-  const guide = `M${start} 0L${x(delay + tail)} 60`
+  const rise = Math.min(.25 * tail, s.audioSize * (room?.program === 'wander' ? .001 : .0005))
+  const guide = network && mix < 1 ? `M${start} 60Q${x(delay + .3 * rise)} 0 ${x(delay + rise)} 0L${x(delay + tail)} 60`
+    : `M${start} 0L${x(delay + tail)} 60`
   const name = mix === 1 ? 'Scene' : rooms[index]?.name ?? 'Impulse'
   const readout = mix === 1
     ? area ? `${taps.length} paths` : 'waiting'
     : duration(length) + (length < stretch ? ' cap' : '')
   return html`
     <header>
-      <span class="impulse">${mix === 1 ? 'Scene' : 'Impulse'} <b>${readout}</b></span>
-      <span class="extension">Tail <b>${tail ? duration(tail) : 'Off'}</b></span>
+      <span class="impulse">${mix === 1 ? 'Scene' : network ? 'Network' : 'Impulse'} <b>${readout}</b></span>
+      <span class="extension">${network && mix < 1
+        ? html`Motion <b>${s.audioWander ? s.audioWanderRate.toFixed(2) + ' Hz' : 'Off'}</b>`
+        : html`Tail <b>${tail ? duration(tail) : 'Off'}</b>`}</span>
     </header>
     <div class="plot">
       <svg viewBox="0 0 400 60" preserveAspectRatio="none" role="img"
@@ -61,7 +64,7 @@ function preview(s: Timing, delay: number, area?: AreaResponse) {
             <stop offset="1" stop-color="currentColor" stop-opacity=".08"/>
           </linearGradient>
         </defs>
-        ${mix < 1 ? svg`<g class="impulse" clip-path="url(#window)" opacity=${1 - mix * 0.75}>
+        ${mix < 1 && !network && ir ? svg`<g class="impulse" clip-path="url(#window)" opacity=${1 - mix * 0.75}>
           <g transform=${`translate(${start} 0) scale(${x(stretch) / ir.bins} 1)`}>
             <path class="bars" d=${ir.bars}/>
             <path class="outline" d=${ir.outline}/>
@@ -105,7 +108,7 @@ class ReverbScope extends LitElement {
     const start = Math.min(left, right)
     const area = s.audioArea ? this.readArea?.(this.local ? s : undefined) : undefined
     return html`
-      ${guard([s.audioRoom, s.audioSize, start, s.audioTail, s.audioArea, area], () =>
+      ${guard([s.audioRoom, s.audioSize, start, s.audioTail, s.audioArea, s.audioWander, s.audioWanderRate, area], () =>
         preview(s, start, area))}
       <footer>
         <span>Pre-delay</span>

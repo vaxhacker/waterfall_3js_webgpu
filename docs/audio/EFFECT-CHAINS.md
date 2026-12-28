@@ -2,6 +2,12 @@
 
 A bell boost before Tape drives that frequency into saturation. Move EQ after Tape and the same bell shapes the recorded sound, including the harmonics. Glue listens at its own position in the chain. Moving it ahead of EQ changes what reaches its detector.
 
+## Concert pitch
+
+Hold **Volume** or focus the speaker and press ↓. Enter **Concert A** in Hz and press Enter. Escape cancels the edit. **Reset 440** restores standard tuning. This browser remembers the reference from 400 to 480 Hz in 0.1 Hz steps.
+
+At A = 432 Hz, a scene with a 110 Hz root plays at 108 Hz. Both decks follow the reference, including pitched samples, Carrier, Comb and BLKH0LE. The scene keeps its written root. Tempo, Carrier beat offset, filter cutoffs and unpitched recordings stay as written.
+
 ## Routing
 
 Select a channel by name in Mixer. The rack reads from top to bottom. Opening an instrument from Apps gives you the same controls and order. The strip’s **Tone** controls stay attached when the list of effects is empty.
@@ -24,9 +30,10 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 | FUMAR0LE | Sweep two resonant filters in series or parallel. |
 | Gate | Close below the threshold. Use Hold and Release to let the end of the sound through. |
 | [AUDIOWARMER](AUDIOWARMER.md) | Choose a vintage model above Low, High and Speed. Compare tape, valve, transformer and diode saturation with the same Heat and bands. |
-| [TURBULENCE](TURBULENCE.md) | Gate a source on sixteen steps. Switch to Studio to draw levels, add valves and set the two repeat times. Drag the plane for cutoff and echo. |
+| [TURBULENCE](TURBULENCE.md) | Gate a source on sixteen steps. Choose Stereo trails in Original for free stereo timing. Switch to Studio to draw levels, add valves and set the two repeat times. Drag the plane for cutoff and echo. |
 | Spectral delay | Set eight delay times from bass to treble. Spread alternates the bands between ears. |
 | Dotted echo, Stereo trails | Use a dotted eighth repeat or unequal crossing delays on a single strip. |
+| Wavefolder | Start with Round trip on a sustained note. Multiply pushes peaks through more folds. Overtone shifts the bends to add even harmonics. Contour follows the attack. The gold curve shows the resting shape and the dashed curve shows a loud note. Trim sets the folded level before Mix. |
 | Overdrive | Saturate one channel and filter the new harmonics. |
 | Peak limiter | Limit sample peaks at this point in the chain. The final Master protection stays in place. |
 

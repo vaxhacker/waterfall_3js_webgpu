@@ -84,6 +84,7 @@ import { skipAdvice } from '../sim/skipping'
 import { fixtures, lampParts, lampHelp, type LampKey } from '../sim/lighting'
 import { channels, type Settings, type Channel } from '../sim/settings'
 const lfoHelp = {
+  chance: 'Chance of opening a probability gate for the first half of each cycle. Choose Probability gate in Waveform.',
   shape: 'Choose how sliders move each cycle. Sine is smooth. Hold picks a new random value.',
   sync: 'Use beats per cycle at the shared LFO tempo. Turn off for cycles per second.',
   rate: 'Set how many cycles play each second.',
@@ -172,6 +173,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...whitewater.advice,
   ...nappe.advice,
   ...groupAdvice,
+  audioTekherLoop: 'Lock the most recent BAD MATH steps, including rests, bursts and pitch choices. Release to resume evolution.',
   ...scriptureWordsAdvice,
   ...flightControls.advice,
   ...dyeAdvice,

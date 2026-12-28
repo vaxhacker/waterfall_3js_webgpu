@@ -44,6 +44,12 @@ class ColorDevice extends MeteredInsert<ColorKey> {
         .settings=${this.settings} .base=${this.writtenDials}></flight-levels>`)}
       <div class="knobs primary">${this.knobs('audioFlightDrive', 'audioFlightCutoff', 'audioFlightResonance',
         'audioFlightDepth', 'audioFlightEcho', 'audioFlightFeedback', 'audioFlightMix')}</div>
+      <div class="trail-bank">
+        ${this.latch('audioFlightTrails')}
+        <span>${studio ? 'Studio uses the two beat times below.' :
+          s[keys.audioFlightTrails] >= .5 ? 'Original · Stereo repeats' : 'Original · Dotted eighth'}</span>
+        ${this.knobs('audioFlightTrailTime', 'audioFlightTrailWidth')}
+      </div>
       <div class="engine" ?data-idle=${!studio}>
         <div class="label">${studio ? 'Studio' : 'Studio idle'} · Parallel color</div>
         <div class="knobs">${this.knobs('audioFlightLow', 'audioFlightHigh', 'audioFlightFold',

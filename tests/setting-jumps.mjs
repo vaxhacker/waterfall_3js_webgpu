@@ -20,7 +20,7 @@ const bundle = async () => bundled ??= (await build({
       import {loadStudios} from './src/ui/studio-loader'
       import {settingPlace} from './src/ui/setting-place'
       import {choices, isChoice, isField, isSwitch} from './src/ui/catalog'
-      import {legacyColorKey} from './src/sim/material-edits'
+      import {legacyControlKey} from './src/sim/legacy-controls'
       import {defaults, presets} from './src/sim/settings'
       import {landscapes} from './src/gpu/cache'
       class WindowFixture extends CascadeLab {
@@ -32,7 +32,7 @@ const bundle = async () => bundled ??= (await build({
         }
       }
       customElements.define('window-fixture',WindowFixture)
-      Object.assign(window,{choices,isChoice,isSwitch,loadStudios,presets,settingPlace,every:Object.keys(defaults).filter(key=>isField(key)&&!legacyColorKey(key))})
+      Object.assign(window,{choices,isChoice,isSwitch,loadStudios,presets,settingPlace,every:Object.keys(defaults).filter(key=>isField(key)&&!legacyControlKey(key))})
     `,
   },
   loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'binary' },

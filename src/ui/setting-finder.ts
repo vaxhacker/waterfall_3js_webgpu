@@ -1,11 +1,11 @@
-import { legacyColorKey } from '../sim/material-edits'
+import { legacyControlKey } from '../sim/legacy-controls'
 import type { Settings } from '../sim/settings'
 import { isField, searchSettings } from './catalog'
 import type { Field } from './fields'
 import type { SettingTags } from './setting-tags'
 
 /** Tags can outlive a setting. Show only the ones that still exist. */
-export const known = (key: string): key is Field => isField(key) && !legacyColorKey(key)
+export const known = (key: string): key is Field => isField(key) && !legacyControlKey(key)
 
 /** Settings with a tag that matches. Names arrive in lower case. */
 export function settingsTagged(tags: SettingTags, match: (name: string) => boolean): Field[] {

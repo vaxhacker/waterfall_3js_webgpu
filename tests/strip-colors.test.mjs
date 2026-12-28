@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['color-catalog', 'color-kernel', 'insert-design', 'rack-edit', 'effect-chains',
+    contents: ['color-catalog', 'color-kernel', 'wavefolder', 'insert-design', 'rack-edit', 'effect-chains',
       'settings', 'config', 'audio-timing', 'converter-kernel', 'camera', 'dynamics', 'share', 'strip-worklet']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
@@ -55,7 +55,8 @@ test('sampler delay is paid by each parallel stage only once', () => {
 function render(effect, patch, signal, rate = 48000) {
   const keys = m.colorFields[effect]
   const s = { ...Object.fromEntries(keys.map(k => [k, m.color.defaults[k]])), audioTempo: 120, ...patch }
-  const factory = Function('return (' + m.colorKernel.toString() + ')')()
+  const source = effect === 'Wavefolder' ? m.wavefolderSource() : m.colorKernel.toString()
+  const factory = Function('return (' + source + ')')()
   const kernel = factory(rate, s, effect)
   const l = new Float32Array(signal.length), r = new Float32Array(signal.length)
   kernel.process(0, signal, signal, l, r)
@@ -210,4 +211,64 @@ test('a live low pass sweep keeps a held tone continuous across worklet blocks',
     assert.deepEqual(left, right)
     assert.deepEqual(left, a)
   }
+})
+
+test('Wavefolder folds back, balances odd and even harmonics and leaves a silent ear silent', () => {
+  const n = 8192
+  const tone = Float32Array.from({ length: n }, (_, i) => .36 * Math.sin(2 * Math.PI * i / 64))
+  const zero = new Float32Array(n)
+  const patch = { audioFoldOvertone: 0, audioFoldContour: 0, audioFoldMultiply: 42, audioFoldTrim: -6, audioFoldMix: 100 }
+  const folded = render('Wavefolder', patch, tone)[0]
+  assert.ok(folded[16] < folded[8], 'a peak turns back instead of clipping')
+  function harmonic(x, k) {
+    let real = 0, imag = 0
+    for (let i = n / 2; i < n; i++) {
+      real += x[i] * Math.cos(2 * Math.PI * k * i / 64)
+      imag += x[i] * Math.sin(2 * Math.PI * k * i / 64)
+    }
+    return 4 * Math.hypot(real, imag) / n
+  }
+  assert.ok(harmonic(folded, 3) > .02 && harmonic(folded, 2) < .0001)
+  assert.ok(harmonic(render('Wavefolder', { ...patch, audioFoldOvertone: 65 }, tone)[0], 2) > .02)
+  assert.deepEqual(render('Wavefolder', { ...patch, audioFoldMix: 0 }, tone)[0], tone)
+  const factory = Function('return (' + m.wavefolderSource() + ')')()
+  for (const rate of [32000, 44100, 48000, 96000]) {
+    const dsp = factory(rate, patch)
+    const l = new Float32Array(n), r = new Float32Array(n)
+    dsp.update({ ...patch, audioFoldContour: -100, audioFoldMultiply: 100, audioFoldOvertone: 100 })
+    dsp.process(0, tone, zero, l, r)
+    assert.deepEqual(r, zero)
+    assert.ok(l.every(Number.isFinite))
+  }
+})
+
+test('TURBULENCE switches from dotted echo to staggered trails and only spreads the echoes', () => {
+  const impulse = new Float32Array(24000)
+  impulse[0] = .4
+  const settings = { audioFlightMix: 100, audioFlightEcho: 100, audioFlightFeedback: 0,
+    audioFlightDepth: 0, audioFlightTrailWidth: 100, audioFlightTrailTime: 100 }
+  const first = channel => channel.findIndex((v, i) => i > 100 && Math.abs(v) > .0001)
+  assert.deepEqual(render('TURBULENCE', settings, impulse).map(first), [18000, 18000])
+  const trails = { ...settings, audioFlightTrails: 1 }
+  const [l, r] = render('TURBULENCE', trails, impulse)
+  assert.deepEqual([first(l), first(r)], [4800, 6576])
+  const [mid, other] = render('TURBULENCE', { ...trails, audioFlightTrailWidth: 0 }, impulse)
+  assert.ok(mid.every((x, i) => Math.abs(x - other[i]) < 1e-7))
+  assert.ok(mid.slice(0, 4800).every((x, i) => x === l[i]))
+  assert.ok(Math.abs(mid[4801] - l[4801] / 2) < 1e-6)
+})
+
+test('an edited Wavefolder and both kinds of trails round-trip independently through a link', async () => {
+  const changes = {
+    audioFxFallsFoldMultiply: 86, audioFxFallsFoldContour: -42, audioFxFallsFoldTrim: -4.5,
+    audioFxFallsFlightTrails: 1, audioFxFallsFlightTrailTime: 185, audioFxFallsFlightTrailWidth: 67,
+    audioFxFallsTrailTime: 501, audioFxMasterFoldBypass: 1, audioFxTapeBFoldMix: 13,
+  }
+  const rig = new m.CameraRig(), simulation = new m.Simulation()
+  const effectChains = { Falls: ['Wavefolder', 'TURBULENCE', 'Trails'], Master: ['Wavefolder'], TapeB: ['Wavefolder'] }
+  const json = m.sceneJSON({ ...m.preset(0), ...changes, effectChains }, rig, simulation, 0)
+  const hash = new URL(await m.shareURL(json, 'https://example.org')).hash
+  const { settings } = m.restoreScene(await m.readShare(hash), rig, simulation)
+  assert.deepEqual(settings.effectChains, effectChains)
+  for (const [key, value] of Object.entries(changes)) assert.equal(settings[key], value, key)
 })

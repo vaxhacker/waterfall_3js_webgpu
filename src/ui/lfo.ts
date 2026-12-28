@@ -37,6 +37,7 @@ export class LfoRack extends SettingsPanel {
   private readonly meter = new VisibleMeter(this, 40,
     () => !!this.readTime && !!this.running && !this.motion.matches && !Object.keys(this.settings.routes).length)
   private lastFrame = 0
+  private shownChance?: Field | undefined
 
   constructor() {
     super()
@@ -67,6 +68,8 @@ export class LfoRack extends SettingsPanel {
   async reveal(field: Field) {
     const id = channels.find(letter => field.endsWith(letter))
     if (id) this.channel = id
+    this.shownChance = field
+    this.requestUpdate()
     return revealSetting(this, field)
   }
   private switch(field: `sync${Channel}` | `envelope${Channel}` | `loop${Channel}`, label: string, short: string) {
@@ -121,6 +124,8 @@ export class LfoRack extends SettingsPanel {
   }
   private voice(id: Channel, time: number) {
     const sync = this.settings[`sync${id}`]
+    const shape = this.settings[`shape${id}`]
+    const chance = `chance${id}` as const
     return html`<section class="voice" aria-label=${'LFO ' + id} data-voice=${id} ?data-selected=${this.channel === id} style=${'--signal:' + lfoColors[id]}>
       ${this.guardControls([id], () => this.head(id))}
       <div class="monitor">
@@ -138,6 +143,17 @@ export class LfoRack extends SettingsPanel {
         ${this.switch(`envelope${id}`, 'ADSR envelope', 'ADSR')}
       </div>
       <div class="pair">${this.knob(`depth${id}`)}${this.knob(`phase${id}`)}</div>
+      ${shape === 'Probability gate' || this.shownChance === chance
+        ? html`<div class="gate-chance">${this.knob(chance, 'Gate chance')}</div>` : nothing}
+      ${sync || shape === 'Clock pulse' || shape === 'Probability gate' ? html`
+        <div class="ratios" aria-label=${'LFO ' + id + ' clock ratios'}>
+          ${[.25, .5, 1, 2, 4, 8, 16, 32].map(beats => html`
+            <button aria-pressed=${sync && this.settings[`division${id}`] === beats}
+              aria-label=${'LFO ' + id + ' · ' + beats + ' beats per cycle'}
+              @click=${() => this.tune({ [`sync${id}`]: true, [`division${id}`]: beats })}>
+              ${beats < 1 ? '×' + 1 / beats : beats === 1 ? '1' : '÷' + beats}
+            </button>`)}
+        </div>` : nothing}
     </section>`
   }
   private trigger() {

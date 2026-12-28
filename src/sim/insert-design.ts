@@ -6,7 +6,7 @@ import { configuredDials } from './configured-dials'
 import blendDials from './config/inserts/reverb-blend.json'
 import { fumarole, ventFields, type VentKey } from './fumarole-design'
 import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-design'
-import { converter, converterKeys, type ConverterDesign } from './converter-design'
+import { converter, savedConverterKeys, type ConverterDesign } from './converter-design'
 import { color, colorFields, colorLabels, colorNames, isColor, type ColorEffect, type ColorKey } from './color-catalog'
 import { gate, gateFields, type GateKey } from './gate-design'
 import { glue, type GlueDesign } from './glue-design'
@@ -58,6 +58,12 @@ export const insertControls = {} as Record<InsertKey, Range>
 export const insertOwners = new Map<string, { id: TrackId; device: Processor; key: DeviceKey }>()
 // These controls arrived together after the original LEAKYPIPE strip.
 // The same set must be appended to control indices and omitted at default.
+type ExtraColorKey = typeof colorFields.Wavefolder[number] | Extract<ColorKey, `audioFlightTrail${string}`>
+export type AddedInsertKey = `audioFx${TrackId}${LocalName<ExtraColorKey>}`
+export function isAddedInsert(key: string): key is AddedInsertKey {
+  const owner = insertOwners.get(key)
+  return !!owner && (owner.device === 'Wavefolder' || owner.key.startsWith('audioFlightTrail'))
+}
 export type SpaceInsertKey = `audioFx${TrackId}${LocalName<SpaceKey | 'audioHoleModel'>}`
 export function isSpaceInsert(key: string): key is SpaceInsertKey {
   const owner = insertOwners.get(key)
@@ -114,7 +120,7 @@ const create = (id: TrackId) => {
   }
   for (const key of ventFields) bind(key, 'FUMAR0LE', fumarole.defaults[key], fumarole.controls[key], fumarole.advice[key])
   for (const key of warmFields) bind(key, 'AUDIOWARMER', audiowarmer.defaults[key], audiowarmer.controls[key], audiowarmer.advice[key])
-  for (const key of converterKeys) {
+  for (const key of savedConverterKeys) {
     const [, min, max, step, unit] = converter.controls[key]
     const name = converter.controls[key][0].replace('Master · Bitcrusher ', '')
     bind(key, 'Converter', converter.defaults[key], [name, min, max, step, unit], converter.advice[key])

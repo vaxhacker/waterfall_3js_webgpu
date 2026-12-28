@@ -14,7 +14,7 @@ import { filmKeys, liquidKeys, walkerKeys } from './liquid-programs'
 import { altarForms, altarMarks, altarStones } from '../sim/altar'
 import { demoKeys, juliaKeys, ridgeDials } from '../sim/post-programs'
 import { lensProfiles, opticalFilters } from '../sim/lens-profiles'
-import { legacyColorKey } from '../sim/material-edits'
+import { legacyControlKey } from '../sim/legacy-controls'
 import { inkDefaults, inkWeaves } from '../sim/paint-cycle'
 import { isPrintKey } from '../sim/print-curve'
 import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
@@ -223,7 +223,7 @@ const sourceNames = new Set([
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
 /** Settings kept as one short text, and the window that writes each of them. */
-export const textSettings = { mushroomPatches: ['Mushroom patches', 'SHROOMZ'], lipPlan: ['Lip layout', 'Waterfall Designer'], rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], xmasTrees: ['Christmas trees', 'TINSEL'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
+export const textSettings = { audioTekherLoop: ['Freeze pattern', 'BAD MATH'], mushroomPatches: ['Mushroom patches', 'SHROOMZ'], lipPlan: ['Lip layout', 'Waterfall Designer'], rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], xmasTrees: ['Christmas trees', 'TINSEL'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
 export type TextSetting = keyof typeof textSettings
 export const isText = (key: string): key is TextSetting => Object.hasOwn(textSettings, key)
 
@@ -506,7 +506,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   wind: ['wind gusts', 'wind'],
   shapeA: ['lfo', 'low frequency oscillator'],
 }
-const searchable = once(() => fields.filter(key => !legacyColorKey(key)))
+const searchable = once(() => fields.filter(key => !legacyControlKey(key)))
 function describe(key: Field) {
   const label = normalize(settingLabel(key))
   const options = isChoice(key) ? choices[key][1].join(' ') : ''
@@ -571,7 +571,7 @@ const storageKey = 'cascade.pins.v1'
 export function readPins(): Field[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    if (Array.isArray(saved)) return [...new Set(saved.filter((key): key is Field => typeof key === 'string' && isField(key) && !legacyColorKey(key)))]
+    if (Array.isArray(saved)) return [...new Set(saved.filter((key): key is Field => typeof key === 'string' && isField(key) && !legacyControlKey(key)))]
   } catch {
     // Storage can be unavailable in private windows and local files.
   }

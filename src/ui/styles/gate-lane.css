@@ -1,10 +1,23 @@
-/* Running water behind the line of Gate. */
 :host {
-  height: 168px;
-  border-radius: 6px;
-  background: linear-gradient(#142626, #0d1b1c);
+  height: 193px;
+  border: 3px solid #111a16;
+  border-radius: 7px;
+  background: repeating-linear-gradient(0deg, transparent 0 2px, #0002 2px 3px),
+    radial-gradient(ellipse at 47% 50%, #173632, #091c1b 85%);
+  box-shadow: inset 0 3px 12px #010908, 0 1px #ffffff54, 0 -1px #0e1513;
 }
-canvas { cursor: ns-resize; }
-canvas:active { cursor: ns-resize; }
+canvas, canvas:active { cursor: ns-resize; height: calc(100% - 25px); }
+span {
+  color: #e9edd4;
+  background: #0a1616;
+  border-top: 1px solid #538370;
+  white-space: pre-wrap;
+  font: 600 clamp(10px, 2cqi, 12px)/14px ui-monospace, monospace;
+  padding: 5px 0;
+}
+@container (width < 350px) {
+  :host { height: 207px; }
+  canvas, canvas:active { height: calc(100% - 39px); }
+}
 @media (forced-colors: active) { :host { border: 1px solid CanvasText; } }
 canvas[data-manual-hold] { outline: 2px solid var(--hold-color, #f5b64b); outline-offset: -3px; }

@@ -134,14 +134,14 @@ export async function checkLfoStudio(page) {
     await button('Pin Rate', voice('A')).click()
     assert.ok(await view.evaluate(el => el.pins.includes('rateA')))
     await button('Unpin Rate', voice('A')).click()
-    for (const [id, shape] of Object.entries({ A: 'Square', B: 'Smooth random', C: 'Hold', D: 'Saw' })) {
+    for (const [id, shape] of Object.entries({ A: 'Square', B: 'Clock pulse', C: 'Hold', D: 'Saw' })) {
       const picker = voice(id).getByRole('combobox', { name: 'LFO ' + id + ' · Waveform' })
       const location = await picker.boundingBox()
       const edits = await view.evaluate(el => el.edits.length)
       await picker.click()
       const list = voice(id).getByRole('listbox')
       const curves = await list.locator('.curve').evaluateAll(paths => paths.map(p => p.getAttribute('d')))
-      assert.equal(new Set(curves).size, 6)
+      assert.equal(new Set(curves).size, 12)
       const option = list.getByRole('option', { name: shape, exact: true })
       await option.hover()
       const curve = await option.locator('.curve').getAttribute('d')

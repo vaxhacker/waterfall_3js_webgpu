@@ -3,29 +3,31 @@ import colorDials from './config/inserts/color.json'
 
 export const color = configuredDials(colorDials, [
   'audioFlightDrive', 'audioFlightCutoff', 'audioFlightResonance', 'audioFlightDepth',
-  'audioFlightPattern', 'audioFlightEcho', 'audioFlightFeedback', 'audioFlightMix',
+  'audioFlightPattern', 'audioFlightEcho', 'audioFlightFeedback', 'audioFlightTrails', 'audioFlightTrailTime', 'audioFlightTrailWidth', 'audioFlightMix',
   'audioFlightBypass', 'audioPrismBand1', 'audioPrismBand2', 'audioPrismBand3', 'audioPrismBand4',
   'audioPrismBand5', 'audioPrismBand6', 'audioPrismBand7', 'audioPrismBand8', 'audioPrismFeedback',
   'audioPrismSpread', 'audioPrismMix', 'audioPrismBypass', 'audioTrailTime', 'audioTrailFeedback',
   'audioTrailWidth', 'audioTrailMix', 'audioTrailBypass', 'audioPeakCeiling', 'audioPeakRelease',
   'audioPeakBypass', 'audioDottedFeedback', 'audioDottedMix', 'audioDottedBypass', 'audioBurnDrive',
   'audioBurnCutoff', 'audioBurnMix', 'audioBurnBypass',
+  'audioFoldOvertone', 'audioFoldMultiply', 'audioFoldContour', 'audioFoldTrim', 'audioFoldMix', 'audioFoldBypass',
 ])
 export type ColorKey = keyof typeof color.defaults
 export const colorFields = {
-  TURBULENCE: ['audioFlightDrive', 'audioFlightCutoff', 'audioFlightResonance', 'audioFlightDepth', 'audioFlightPattern', 'audioFlightEcho', 'audioFlightFeedback', 'audioFlightMix', 'audioFlightBypass'],
+  TURBULENCE: ['audioFlightDrive', 'audioFlightCutoff', 'audioFlightResonance', 'audioFlightDepth', 'audioFlightPattern', 'audioFlightEcho', 'audioFlightFeedback', 'audioFlightTrails', 'audioFlightTrailTime', 'audioFlightTrailWidth', 'audioFlightMix', 'audioFlightBypass'],
   Spectrum: ['audioPrismBand1', 'audioPrismBand2', 'audioPrismBand3', 'audioPrismBand4', 'audioPrismBand5', 'audioPrismBand6', 'audioPrismBand7', 'audioPrismBand8', 'audioPrismFeedback', 'audioPrismSpread', 'audioPrismMix', 'audioPrismBypass'],
   Trails: ['audioTrailTime', 'audioTrailFeedback', 'audioTrailWidth', 'audioTrailMix', 'audioTrailBypass'],
   Peak: ['audioPeakCeiling', 'audioPeakRelease', 'audioPeakBypass'],
   Dotted: ['audioDottedFeedback', 'audioDottedMix', 'audioDottedBypass'],
   Drive: ['audioBurnDrive', 'audioBurnCutoff', 'audioBurnMix', 'audioBurnBypass'],
+  Wavefolder: ['audioFoldOvertone', 'audioFoldMultiply', 'audioFoldContour', 'audioFoldTrim', 'audioFoldMix', 'audioFoldBypass'],
 } as const satisfies Record<string, readonly ColorKey[]>
 export type ColorEffect = keyof typeof colorFields
 // IDs travel in saved rack orders. Everywhere a person looks up a device
 // (picker, rack, parameter search) should use the same display name.
 export const colorLabels = {
   TURBULENCE: 'TURBULENCE', Spectrum: 'Spectral delay', Trails: 'Stereo trails',
-  Peak: 'Peak limiter', Dotted: 'Dotted echo', Drive: 'Overdrive',
+  Peak: 'Peak limiter', Dotted: 'Dotted echo', Drive: 'Overdrive', Wavefolder: 'Wavefolder',
 } as const satisfies Record<ColorEffect, string>
 export const colorNames = Object.keys(colorFields) as ColorEffect[]
 export const colorPower = {
@@ -35,6 +37,7 @@ export const colorPower = {
   Peak: 'audioPeakBypass',
   Dotted: 'audioDottedBypass',
   Drive: 'audioBurnBypass',
+  Wavefolder: 'audioFoldBypass',
 } as const
 export const colorMix = {
   TURBULENCE: 'audioFlightMix',
@@ -43,5 +46,6 @@ export const colorMix = {
   Peak: undefined,
   Dotted: 'audioDottedMix',
   Drive: 'audioBurnMix',
+  Wavefolder: 'audioFoldMix',
 } as const
 export const isColor = (id: string): id is ColorEffect => Object.hasOwn(colorFields, id)

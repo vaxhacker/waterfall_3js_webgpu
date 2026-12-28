@@ -24,6 +24,9 @@ export async function checkGate(page) {
   try {
     const line = face.getByRole('slider', { name: 'Threshold line' }), box = await line.boundingBox()
     assert.equal(await face.locator('flow-slider').count(), 6)
+    assert.equal(await face.locator('maker-mark').count(), 1)
+    await face.getByText(/Gain preview/).waitFor()
+    assert.match(await face.locator('.limits').innerText(), /Open -42.0 · Close -46.0/)
     // A press alone changes nothing. A drag up raises the line.
     const x = box.x + box.width / 2, y = box.y + box.height / 2
     await page.mouse.move(x, y)
@@ -92,13 +95,13 @@ export async function checkGate(page) {
       draw(false)
       values[0] = -5
       draw(false)
-      const kept = lane.levels.includes(-8) && lane.levels.includes(-5)
+      const kept = lane.shadowRoot.querySelector('span').textContent.includes('-5.0 dB') && lane.levels.includes(-8) && lane.levels.includes(-5)
       values = Float32Array.of(-70, -60, -1)
       draw(true)
-      const replaced = lane.levels.includes(-70) && !lane.opens.some(Boolean) && !lane.levels.some(db => db > -70)
+      const replaced = lane.gains.includes(-60) && lane.levels.includes(-70) && !lane.opens.some(Boolean) && !lane.levels.some(db => db > -70)
       values = undefined
       draw(false)
-      return { kept, replaced, cleared: lane.levels.every(db => db === -80) && lane.lift === 1 && el.open === undefined }
+      return { kept, replaced, cleared: lane.levels.every(db => db === -80) && !lane.gains.some(Boolean) && lane.lift === 1 && el.open === undefined }
     })
     assert.deepEqual(trace, { kept: true, replaced: true, cleared: true }, 'Gate history belongs to one running processor')
   } finally {

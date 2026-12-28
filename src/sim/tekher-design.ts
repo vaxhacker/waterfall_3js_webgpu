@@ -32,11 +32,15 @@ export const tekher = defineDials({
     'Turn the modulator up for a brighter, rougher attack. The square in the voice plot moves this and Decay together.'],
   audioTekherDecay: [312, 'Body decay', 40, 640, 1, 'ms',
     'Length of a bass impact. Accents ring for less time. Fast repeats shorten the earlier strikes.'],
+  audioTekherLength: [16, 'Memory length', 1, 32, 1, 'steps',
+    'How many sixteenths to look back. Freeze keeps the length it captured until released.'],
+  audioTekherMemory: [0, 'Pattern memory', 0, 100, 1, '%',
+    'Chance of reusing the previous pass at each step, including rests, bursts and pitch choices. Zero lets every step change.'],
   audioTekherFeedback: [38, 'Delay feedback', 0, returnLimit, 1, '%',
     'Cross the delayed sound between ears every three 32nd notes. Each pass loses bass and treble. Cut feedback sets this to zero.'],
 })
 
-export type TekherDesign = typeof tekher.defaults
+export type TekherDesign = typeof tekher.defaults & { audioTekherLoop?: string }
 // Snapshots change only the patch. Preserve even a deliberately silent level.
 const { audioTekher: _level, ...initial } = tekher.defaults
 export const tekherPresets = [

@@ -15,7 +15,7 @@ const { outputFiles } = await build({
     contents: `${[
       'audio-design', 'limiter-design', 'limiter-processor', 'limiter', 'return-design', 'multitap-design', 'mixer',
       'insert-design', 'effect-chains', 'rack-edit', 'reverb-design', 'environmental-design', 'environmental-acoustics',
-      'analog-design', 'settings', 'tours', 'modulation', 'config', 'share', 'camera', 'dynamics', 'crossfader',
+      'analog-design', 'settings', 'tours', 'modulation', 'route-value', 'config', 'share', 'camera', 'dynamics', 'crossfader',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n')}\nexport * from './src/ui/mix-programs'`,
     resolveDir: process.cwd(),
   },
@@ -93,7 +93,7 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
     ...m.localPatch('Birds', { ...m.areaPresets['Below the pool'], audioReverbMix: 76.5 }),
     ...m.localPatch('TapeA', m.reverbPresets['Lake echo']),
     ...m.localPatch('TapeB', { ...m.reverbPresets['Zero gravity'], audioReverbBypass: 1 }),
-    ...m.localPatch('Master', m.reverbPresets['Reverse hit']),
+    ...m.localPatch('Master', m.reverbPresets['Steel room']),
     audioArea: 0, audioRoom: 1, audioTail: 5.8, audioTapeBLevel: -60,
   }
   assert.ok(m.needsArea(s))
@@ -419,4 +419,14 @@ test('vintage passive banks retain node order and model loaded coils and switche
   assert.equal(points('Cinema')[3].gain, 3.4)
   assert.ok(points('Program')[1].gain < 0)
   assert.equal(points('Air Coil')[4].hz, 14200)
+})
+
+
+test('relative room automation keeps the original bank while explicit ranges reach the new rooms', () => {
+  for (const key of ['audioRoom', 'audioFxMasterRoom', 'audioFxBirdsRoom']) {
+    assert.equal(m.combineRoutes(key, 2, 0, 0, .4, false), 10)
+    assert.equal(m.combineRoutes(key, 18, 0, 0, .9, false), 19)
+    assert.equal(m.combineRoutes(key, 20, 0, 0, .2, false), 25)
+    assert.equal(m.combineRoutes(key, 3, 25, 1, 0, true), 25)
+  }
 })

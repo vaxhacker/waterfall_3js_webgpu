@@ -368,3 +368,20 @@ footer {
   .unit { --knob: 42px; }
   tekher-monitor { padding-inline: 6px; }
 }
+.memory {
+  display: grid; grid-template-columns: auto 1fr 1fr; align-items: center;
+  margin: 7px 0; gap: 8px 14px; padding: 7px 12px;
+}
+.memory button {
+  padding: 6px 12px; border-radius: 4px; background: #142127; border: 1px solid #74858a;
+  color: var(--a); font: bold 12px var(--mono);
+}
+.memory button[aria-pressed=true] { background: var(--a); color: #13201a; }
+.memory small { display: block; margin-top: 4px; color: #bbcad0; font: 10px var(--mono); }
+@container (width < 700px) {
+  .memory { grid-template-columns: minmax(0,1fr); }
+  .memory small { display: inline-block; margin-left: 8px; }
+}
+.route .number-entry { column-gap: 3px; }
+.route .number-entry .field-name { white-space: nowrap; }
+.route .number-entry precise-value { max-width: 60px; }

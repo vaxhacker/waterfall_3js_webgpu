@@ -453,7 +453,7 @@ test('stereo reverb combines tempo and free delay within the delay lines and kee
       const [, lo, hi] = audioControls[key]
       assert.ok(value >= lo && value <= hi)
     }
-    assert.ok(rooms[patch.audioRoom].model)
+    assert.ok(rooms[patch.audioRoom].model || rooms[patch.audioRoom].program)
     assert.equal(patch.audioLevel, undefined)
   }
 })
@@ -533,14 +533,14 @@ test('a blend glides its crossfader and only a cut restarts it', () => {
 })
 
 test('synthetic stereo spaces have bounded energy and distinct plate, outdoor and nonlinear envelopes', async () => {
-  assert.equal(rooms.length, 20)
+  assert.equal(rooms.filter(room => !room.program).length, 20)
   assert.deepEqual(
     rooms.slice(0, 5).map((room) => room.file),
     ['', 'audio/forest.wav', 'audio/hall.wav', 'audio/reactor.wav', 'audio/church.wav'],
   )
   const power = (a) => a.reduce((sum, x) => sum + x * x, 0)
   const results = new Set()
-  for (const room of rooms.slice(5)) {
+  for (const room of rooms.slice(5).filter(room => !room.program)) {
     const [l, r] = await roomImpulse(room, 16000)
     assert.equal(l.length, Math.ceil(room.seconds * 16000))
     assert.ok(Math.abs(power(l) + power(r) - 2 * 0.68 ** 2) < 0.00001, room.name)
@@ -554,7 +554,7 @@ test('synthetic stereo spaces have bounded energy and distinct plate, outdoor an
     if (room.model === 'plate') assert.ok(front > rear && rear > 1e-8)
     if (room.group === 'Outdoors') assert.ok(l.slice(0, 220).every((x) => x === 0))
   }
-  assert.equal(results.size, rooms.length - 5)
+  assert.equal(results.size, 15)
 })
 
 test('Environments loops through eight complete mixes, keeping listener volume through every morph', async () => {

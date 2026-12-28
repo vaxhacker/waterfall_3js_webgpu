@@ -9,6 +9,10 @@ Feed this effect a moving sound. In Mixer, choose **Falls → Add effect → TUR
 - The numbers switch sixteenth notes on and off. In **Studio**, draw a shape across the faders. A closed step remembers its level. Select a fader to edit its exact percentage or route it to modulation. Left and right select another step. Up and down change the value. Escape cancels a stroke. **Undo** restores the last edit. On a phone, the second row starts at step nine.
 - **Shuffle** delays alternate steps but leaves every eighth note on the score. **Attack** and **Release** smooth the edges. At full **Depth**, a closed step suppresses the treated band. The two protected edges and repeats can still be heard.
 
+## Stereo trails
+
+Select **Stereo trails** in the preset menu for staggered left and right echoes. To keep a pattern you already like, choose **Original** and press **Stereo trails** beside the two trail dials. **Trail time** sets the left repeat in milliseconds. The right repeat follows 37% later. **Trail width** adjusts the stereo image. **Echo** sets the return level and **Feedback** the decay. Press **Stereo trails** again for the dotted eighth. The Studio circuit keeps its own two clock divisions.
+
 ## Four starting points
 
 | Preset | Source to try | Next move |

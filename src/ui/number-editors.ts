@@ -8,7 +8,7 @@ import { drumScores } from '../sim/break-score'
 import { brinScales } from '../sim/brin-design'
 import { chantStyles } from '../sim/chant-score'
 import {
-  clocks, converterBanks, converterFilters, filterPositions, filterTypes, noiseTypes, quantizers, valvePositions,
+  clocks, converterBanks, converterFilters, noiseTypes, quantizers, valvePositions,
 } from '../sim/converter-design'
 import { echoTimes, flightModes } from '../sim/flight-design'
 import { tapeIds, tapeKey, tapeStocks } from '../sim/tape-design'
@@ -24,7 +24,7 @@ import { channelIds, insertOwners, type DeviceKey } from '../sim/insert-design'
 import { moods } from '../sim/mood-design'
 import { tapGrids } from '../sim/multitap-design'
 import { figures, tails } from '../sim/pan-ford-design'
-import { rooms } from '../sim/reverb-design'
+import { irModes, rooms } from '../sim/reverb-design'
 import { laneKey, lanes, percussion } from '../sim/rhythm'
 import { tunings } from '../sim/sankyoku-design'
 import { detectorLanes, sensorLabel } from '../sim/scene-signals'
@@ -59,6 +59,8 @@ const names: Partial<Record<Port, readonly string[]>> = {
   audioFieldRigSpace: micSpaces,
   audioFieldTake: fieldRecordings.map(({ name }) => name),
   audioRoom: rooms.map(({ name }) => name),
+  audioIRMode: irModes,
+  audioIRTarget: rooms.slice(0, 20).map(({ name }) => name),
   audioReturnEchoMode: ['Stereo', 'Multitap'],
   audioReturnEchoPingPong: ['Off', 'On'],
   audioReturnEchoGrid: tapGrids,
@@ -75,8 +77,6 @@ const names: Partial<Record<Port, readonly string[]>> = {
   audioConverterSockets: valvePositions,
   audioConverterClock: clocks,
   audioConverterQuantizer: quantizers,
-  audioConverterFilter: filterTypes,
-  audioConverterPosition: filterPositions,
   audioGlueSource: detectorLanes.map(id => inputs[id + 1] ?? sensorLabel(id)),
   audioGlueLookahead: lookaheads.map(ms => ms ? ms + ' ms' : 'Off'),
   audioHoleModel: holeModels,

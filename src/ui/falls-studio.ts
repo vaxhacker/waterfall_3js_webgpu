@@ -129,6 +129,8 @@ export class FallsStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings
     const block = this.block
+    // Low roar controls the brightness of the falls. Keep the water visible in a silent mix.
+    const curtain = .58 + .42 * Math.sqrt(s.audioRoar / 100)
     // Bubble gaps are (0.25 + 1.5 * random) / rate, so this is the
     // long-run mean, not a count of notes the engine has just scheduled.
     const rate = s.audioDrops ? (.5 + .13 * s.audioDrops).toFixed(1) : '0'
@@ -142,7 +144,7 @@ export class FallsStudio extends InstrumentPanel {
       <section class="mix" aria-label="Falls mix">
         <div class="stage">
           <canvas class="basin" aria-hidden="true"></canvas>
-          <canvas class="curtain" aria-hidden="true" style=${`opacity:${Math.sqrt(s.audioRoar / 100)}`}></canvas>
+          <canvas class="curtain" aria-hidden="true" style=${`opacity:${curtain}`}></canvas>
           <canvas class="mist" aria-hidden="true" style=${`opacity:${s.audioSpray / 100}`}></canvas>
           <canvas class="surface" width="640" height="320" aria-hidden="true"></canvas>
           ${layers.map(key => this.fader(key))}

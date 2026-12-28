@@ -1,6 +1,6 @@
 import { authoredSettings } from './authored-settings'
 import { logarithmicDial } from './dials'
-import { legacyColorKey } from './material-edits'
+import { legacyControlKey } from './legacy-controls'
 import { retiredSetting } from './legacy'
 import { assignable } from './destinations'
 import { readLibrary } from './macro-library'
@@ -32,7 +32,7 @@ export function canMap(key: string): key is Parameter {
 // Saved mappings can reference retired controls. Keep them readable without
 // advertising them as a destination in the live editor.
 export function availableTarget(key: string): key is Parameter {
-  return canMap(key) && !legacyColorKey(key)
+  return canMap(key) && !legacyControlKey(key)
 }
 
 // A level deliberately set to silence stays there until the player raises
