@@ -9,7 +9,7 @@ import { musicTour } from './music-tour'
 import { deerDay } from './deer-day'
 import { nightTour } from './night-tour'
 import { dubTour } from './dub-tour'
-import { reels, type ReelCue } from './reels'
+import { laterReels, reelsThrough119, type Reel, type ReelCue } from './reels'
 import { tidyRoutes } from './shoot'
 import { questScenes } from './quest'
 import { saverScenes } from './saver'
@@ -191,6 +191,18 @@ export function cueView(c: Cue) {
 }
 
 type ProgramCue = Cue & Pick<ReelCue, 'patch'>
+function reelTours(group: readonly Reel[]) {
+  return group.filter(reel => !reel.tourRedirect).map(({ name, scenes, cues }) => ({
+    name,
+    loop: true,
+    cues: cues ?? scenes.map(({ name, exit }) => ({
+      scene: name,
+      keepVolume: true,
+      ...exit,
+    })),
+  }))
+}
+
 const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
   {
     name: 'Opening night',
@@ -710,15 +722,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       }),
     ],
   },
-  ...reels.filter(reel => !reel.tourRedirect).map(({ name, scenes, cues }) => ({
-    name,
-    loop: true,
-    cues: cues ?? scenes.map(({ name, exit }) => ({
-      scene: name,
-      keepVolume: true,
-      ...exit,
-    })),
-  })),
+  ...reelTours(reelsThrough119),
   deerDay,
   bringACoat,
   eightWaysToSayNo,
@@ -726,6 +730,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
   environments,
   dubTour,
   nightTour,
+  ...reelTours(laterReels),
 ]
 // In a blend every number moves in both scenes at once, and the kinds of things
 // stay with their scene. A scene without a planet still has a planet style, a
