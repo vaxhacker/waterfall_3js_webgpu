@@ -6,7 +6,7 @@ import { readPattern } from '../sim/surge-pattern'
 import { readWords } from '../sim/scripture-words'
 import { brand } from '../brand'
 import { controls, defaults } from '../sim/settings'
-import { isChoice, isField, isSwitch, isText, settingEditor, settingLabel } from './catalog'
+import { isChoice, isField, isSwitch, isText, masteringLabels, settingEditor, settingLabel } from './catalog'
 import type { Field } from './fields'
 import { settingLocations } from './setting-locations'
 
@@ -176,6 +176,8 @@ export function literalValue(key: Field, value: unknown) {
   if (key === 'mushroomPatches') return value ? 'Custom' : 'Automatic'
   if (key === 'xmasTrees') return treeCount(value)
   if (isChoice(key) || isSwitch(key) || isText(key)) return String(value)
+  const name = masteringLabels(key)?.[Number(value)]
+  if (name) return String(value) + ' · ' + name
   const unit = controls[key][4]
   return String(value) + (unit && !['%', '×', '°', ':1'].includes(unit) ? ' ' : '') + unit
 }

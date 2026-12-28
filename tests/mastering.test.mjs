@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  entryPoints: ['src/audio/mastering.ts'],
+  bundle: true, minify: true, format: 'esm', target: 'es2022', write: false,
+})
+const { doubleRateImpulse, masterCoefficients, masterCurve, masterDelay, masterKernel } =
+  await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+const bell = { type: 'peaking', hz: 1173, gain: 12, q: 2 }
+const rate = 48000
+const db = x => 20 * Math.log10(x)
+function close(actual, expected, tolerance = 1e-6) {
+  assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} should be within ${tolerance} of ${expected}`)
+}
+
+// Slow direct summation, independent of the plotting transform. Subtract the
+// dry delay in the angle before adding back any unprocessed signal.
+function measure(h, cycles, delay, wet = 1, dry = 0) {
+  let x = dry, y = 0
+  for (let i = 0; i < h.length; i++) {
+    const w = 2 * Math.PI * cycles * (i - delay)
+    x += wet * h[i] * Math.cos(w)
+    y -= wet * h[i] * Math.sin(w)
+  }
+  return Math.hypot(x, y)
+}
+
+test('TIDEGLASS places corners and reciprocal shelves at the prewarped frequency', () => {
+  for (const hz of [20, 1173, 19000]) {
+    for (const type of ['lowshelf', 'highshelf', 'peaking', 'lowpass', 'highpass']) {
+      const point = { ...bell, type, hz, q: Math.SQRT1_2 }
+      const curve = masterCurve([point], rate, 1, false, [hz], 1, 0)
+      close(curve[0], type.endsWith('pass') ? db(Math.SQRT1_2) : type === 'peaking' ? 12 : 6)
+      if (type.endsWith('pass')) continue
+      const pair = [point, { ...point, gain: -12 }]
+      for (const v of masterCurve(pair, rate, 1, false, [0, hz, 2411, 22000], 1, 0)) close(v, 0)
+    }
+  }
+  const low = { ...bell, type: 'lowshelf', q: 0.35 }
+  assert.notDeepEqual(masterCoefficients(low, rate), masterCoefficients({ ...low, q: 1.41 }, rate))
+  assert.equal(masterDelay(rate, 1, false), 0)
+})
+
+test('flat kernels null at an integer dry tap with delay scaled by rate and resolution', () => {
+  for (const [hz, scale] of [[44100, 1], [48000, 1], [96000, 2], [192000, 4]]) {
+    for (const engine of [2, 3, 4]) {
+      const h = masterKernel([], hz, engine, false)
+      assert.equal(h.length, scale * (4096 << (engine - 2)))
+      const delay = masterDelay(hz, engine, true)
+      assert.equal(delay, h.length / 2)
+      assert.equal(h[delay], 1)
+      assert.ok(h.every((v, i) => i === delay || !v))
+    }
+  }
+})
+
+test('linear kernels retain a centered symmetric impulse and increasingly resolve a narrow bass boost', () => {
+  let previous = -Infinity
+  for (const engine of [2, 3, 4]) {
+    const h = masterKernel([{ ...bell, hz: 65, q: 12 }], rate, engine, false)
+    const d = masterDelay(rate, engine, false)
+    assert.equal(h[0], 0)
+    assert.ok(h.every((v, i) => !i || v === h[2 * d - i]))
+    const gain = db(measure(h, 65 / rate, d))
+    assert.ok(gain > previous && gain <= 12.01, `${gain} follows ${previous}`)
+    previous = gain
+  }
+})
+
+test('the 2× halfband rejects images by over 120 dB and leaves the passband flat', () => {
+  const h = doubleRateImpulse()
+  // Frequencies in cycles per doubled-rate sample. At 44.1 kHz the test
+  // passband extends to 20.286 kHz and the stopband starts at 23.814 kHz.
+  for (let i = 0; i <= 460; i++) {
+    const f = i / 2000
+    close(measure(h, f, 128, 0.5), 1, 1e-6)
+    close(measure(h, 0.5 - f, 128, 0.5), 0, 1e-6)
+  }
+})
+
+test('2× processing follows the high-rate response without changing the host clock', () => {
+  const points = [{ ...bell, hz: 18000, q: 1 }]
+  const frequencies = [9500, 16000, 18000, 20000]
+  const expected = masterCurve(points, 2 * rate, 1, false, frequencies, 1, 0)
+  const live = masterCurve(points, rate, 1, true, frequencies, 1, 0)
+  for (const [i, value] of live.entries()) close(value, expected[i], .002)
+  const base = masterCurve(points, rate, 1, false, frequencies, 1, 0)
+  assert.ok(Math.abs(expected[0] - base[0]) > 1)
+  const h = masterKernel(points, rate, 2, true)
+  const d = masterDelay(rate, 2, true)
+  for (const [i, hz] of frequencies.entries()) close(db(measure(h, hz / rate, d)), expected[i], 0.002)
+})
+
+test('the preview measures the actual mixed kernel, with and without phase cancellation', () => {
+  const sections = [bell, { ...bell, type: 'highpass', hz: 75 }, { ...bell, type: 'highshelf', hz: 9200, gain: -8 }]
+  const frequencies = [0, .1, 31.4, 67.3, 82, 103.7, 709, 1173, 3021, 7643, 19749, rate / 2 - .1, rate / 2]
+  for (const [engine, oversample] of [[2, false], [3, true], [4, false]]) {
+    const d = masterDelay(rate, engine, oversample)
+    const h = masterKernel(sections, rate, engine, oversample)
+    const curve = masterCurve(sections, rate, engine, oversample, frequencies, 0.62, 0.38)
+    for (const [i, hz] of frequencies.entries()) close(curve[i], db(measure(h, hz / rate, d, 0.62, 0.38)), 0.005)
+    h.fill(0)
+    assert.ok(masterKernel(sections, rate, engine, oversample).some(Boolean))
+  }
+})
+
+test('the longest kernel remains stable at 192 kHz across the 16-bit FFT index boundary', () => {
+  const h = masterKernel([bell], 192000, 4, false)
+  assert.equal(h.length, 65536)
+  close(db(measure(h, bell.hz / 192000, h.length / 2)), bell.gain, 0.01)
+})
+
+test('oversampled corners respect the original Nyquist limit on low-rate devices', () => {
+  const saved = { ...bell, hz: 20000 }
+  const limited = { ...bell, hz: 16000 * 0.49 }
+  assert.deepEqual(masterKernel([saved], 16000, 2, true), masterKernel([limited], 16000, 2, true))
+  for (const hz of [16000, 32000]) {
+    const corner = .49 * hz
+    const point = { ...saved, type: 'highpass', q: Math.SQRT1_2 }
+    const [value] = masterCurve([point], hz, 1, true, [corner], 1, 0)
+    close(value, db(Math.SQRT1_2), .001)
+    close(db(measure(masterKernel([point], hz, 4, true), .49, 8192)), db(Math.SQRT1_2), .01)
+  }
+  assert.equal(saved.hz, 20000)
+})
+
+test('minimum phase resolves slow poles even with the 2× converter active', () => {
+  for (const hz of [20, 60, 240]) {
+    const peak = { ...bell, q: 20, hz, gain: 24 }
+    const notch = { ...peak, type: 'notch' }
+    close(masterCurve([peak], rate, 1, true, [hz], 1, 0)[0], 24, .001)
+    assert.ok(masterCurve([notch], rate, 1, true, [hz], 1, 0)[0] < -100)
+    const low = { ...peak, gain: -24 }
+    close(masterCurve([low, low], rate, 1, true, [hz], 1, 0)[0], -48, .001)
+  }
+})
+
+test('mutable automation frames cannot poison cached kernels or their signed previews', () => {
+  // Alternate more designs than the cache holds, using the same objects.
+  // Compare the mixed response directly with the actual tap sum so a
+  // stale spectrum cannot pass just because the new kernel is correct.
+  const bank = [{ type: 'highpass', q: .7, gain: 0, hz: 800 }]
+  const original = masterKernel(bank, rate, 2, true)
+  const probes = [0, .1, 17.9, 125, 799.8, 4001, 19400, rate / 2]
+  for (let i = 0; i < 10; i++) {
+    bank[0].hz = 800 + 17 * i
+    const engine = 2 + i % 3
+    const doubled = i % 2 === 0
+    const taps = masterKernel(bank, rate, engine, doubled)
+    const curve = masterCurve(bank, rate, engine, doubled, probes, .75, .25)
+    for (const [j, frequency] of probes.entries()) {
+      const expected = db(measure(taps, frequency / rate, taps.length / 2, .75, .25))
+      close(curve[j], expected, .0001)
+    }
+    taps.fill(NaN)
+    assert.deepEqual(masterCurve(bank, rate, engine, doubled, probes, .75, .25), curve)
+  }
+  bank[0].hz = 800
+  assert.deepEqual(masterKernel(bank, rate, 2, true), original)
+})
+
+test('every supported shape stays stable at the rate, Q and gain extremes', () => {
+  // For normalized z² + a1 z + a2, these strict inequalities put
+  // both poles inside the unit circle without a root finder.
+  for (const type of ['peaking', 'lowshelf', 'highshelf', 'notch', 'bandpass', 'highpass', 'lowpass']) {
+    for (const host of [16000, 44100, 48000, 96000, 192000]) {
+      for (const hz of [20, 20000]) for (const q of [.05, 20]) for (const gain of [-24, 24]) {
+        const terms = masterCoefficients({ type, hz, gain, q }, host)
+        const [, , , a0, a1, a2] = terms
+        const label = [type, host, hz, q, gain].join('/')
+        assert.ok(terms.every(Number.isFinite), label)
+        assert.equal(a0, 1, label)
+        assert.ok(Math.abs(a2) < 1 && 1 + a1 + a2 > 0 && 1 - a1 + a2 > 0, label)
+      }
+    }
+  }
+})

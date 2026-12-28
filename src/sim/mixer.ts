@@ -405,9 +405,9 @@ export function createMixer(
     // Respond even if the next graphics frame is still being rendered.
     refresh()
   }
-  function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate), area?: AreaResponse) {
+  function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate, !!ctx.audioWorklet), area?: AreaResponse) {
     listener = area
-    timing = ctx.audioWorklet ? plan : immediate
+    timing = plan
     // Both sends have already waited timing.sources. The dry sum bypasses both
     // return racks, so a single extra wait of timing.returns lines it up with the
     // processed sends.
@@ -450,7 +450,7 @@ export function createMixer(
     get ready(){return Promise.all(strips.map(strip=>strip.insert.ready))},
     get timing(){return timing},
     align(plan: MixTiming) {
-      if (!ctx.audioWorklet || plan === timing) return
+      if (plan === timing) return
       timing = plan
       dryTime.move(plan.returns)
       for (const strip of strips) strip.insert.align(plan.sources)
