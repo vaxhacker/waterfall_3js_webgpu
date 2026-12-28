@@ -309,6 +309,8 @@ Open [127.0.0.1:5173](http://127.0.0.1:5173/). For the self-contained edition, r
 
 Some browsers can lose track of the current History when you reload a local file. Look in [Earlier sessions](docs/HISTORY.md#earlier-sessions) for your edits. To keep a separate copy, [export the scene](docs/GUIDE.md#save-and-remix) before reloading.
 
+To tune the simulator, edit the [JSON configuration](src/sim/config/README.md). Change the starting flow in `water.json` or adjust spray for Hidden Sanctuary in `scenes.json`. See [Apps configuration](src/ui/config/README.md) to edit app names, search words, menu order and slider groups.
+
 ## Inside the engine
 
 A 120 Hz simulation drives contacts, droplets and transported flow. WebGPU compute evolves the pool height field. The renderer combines refracted light, Fresnel reflection, depth-dependent absorption, several scales of surface detail, and foam at the landing zone. Three.js supplies scene geometry and spatial math. Lit supplies reusable control panels.

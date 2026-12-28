@@ -1,0 +1,63 @@
+{
+  "julia": {"default": 0, "label": "Julia mix", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Bend the scene through a complex quadratic fractal. Zero skips the calculation."},
+  "juliaX": {"default": -0.745, "label": "Real part", "min": -1.6, "max": 1.6, "step": 0.001, "unit": "", "help": "Real coordinate of c in z² + c. Try −0.8 with a small positive imaginary part."},
+  "juliaY": {"default": 0.113, "label": "Imaginary part", "min": -1.2, "max": 1.2, "step": 0.001, "unit": "i", "help": "Imaginary coordinate of c. Small changes split spirals or reconnect islands."},
+  "juliaZoom": {"default": 1, "label": "Julia zoom", "min": 0.3, "max": 6, "step": 0.01, "unit": "×", "help": "Move closer to the centre of the Julia set. Fractal drift controls the rotation."},
+
+  "ink": {"default": 0.89, "label": "Ink strength", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Darken outlines at depth discontinuities."},
+  "hatching": {"default": 0.52, "label": "Line shading", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Add diagonal pen strokes in darker parts of the image."},
+  "inkLevels": {"default": 4, "label": "Color bands", "min": 2, "max": 12, "step": 1, "unit": "", "help": "Use fewer levels for stronger flat bands of color."},
+  "blockSize": {"default": 0.52, "label": "Block width", "min": 0.2, "max": 1.2, "step": 0.01, "unit": "m", "help": "Set the width of world-space blocks on the rock surface. Plants and collision surfaces stay in place."},
+
+  "demoMix": {"default": 0.7, "label": "Mix", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Fade the selected screen effect into the original picture."},
+  "demoRate": {"default": 0.4, "label": "Phase speed", "min": -3, "max": 3, "step": 0.01, "unit": "×", "help": "Reverse the animation with negative values, or hold the phase at zero."},
+  "demoScale": {"default": 1, "label": "Effect scale", "min": 0.3, "max": 4, "step": 0.01, "unit": "×", "help": "Resize the repeated pattern or distortion."},
+  "demoFolds": {"default": 6, "label": "Radial folds", "min": 2, "max": 16, "step": 1, "unit": "", "help": "Choose how many wedges surround the center."},
+
+  "timeScale": {"default": 1, "label": "Time scale", "min": 0.05, "max": 2, "step": 0.01, "unit": "×", "help": "Slow down or accelerate physics. The oscillators keep their own clock."},
+  "tempo": {"default": 120, "label": "Tempo", "min": 30, "max": 220, "step": 1, "unit": "BPM", "help": "Set beats per minute for synchronized LFOs. Use Audio tempo in Mixer to set the music speed."},
+
+  "glitch": {"default": 0, "label": "Data corruption", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Blend in digital damage across the enabled materials. Zero passes the picture through with all other settings intact."},
+  "tear": {"default": 0.37, "label": "Horizontal tear", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Shift selected scan lines sideways."},
+  "split": {"default": 11, "label": "Channel split", "min": 0, "max": 100, "step": 1, "unit": "px", "help": "Pull the red and blue channels apart."},
+  "blockLoss": {"default": 0.42, "label": "Block loss", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Displace patches of the image."},
+  "scramble": {"default": 6, "label": "Glitch speed", "min": 0, "max": 30, "step": 0.1, "unit": "Hz", "help": "Change the damage pattern more often."},
+
+  "rasterLines": {"default": 240, "label": "Raster height", "min": 120, "max": 540, "step": 1, "unit": "px", "help": "Choose the vertical resolution of the retro console image."},
+  "vertexSnap": {"default": 0.65, "label": "Vertex snap", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Pull projected vertices toward a coarse pixel grid."},
+  "dither": {"default": 1, "label": "Ordered dithering", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Break up color bands with an ordered pixel pattern."},
+  "gilding": {"default": 1, "label": "Weathered gold", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Highlight worn surfaces with gold accents."},
+  "veil": {"default": 1, "label": "Ground haze", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Thicken low mist around the rocks."},
+
+  "glitchSeed": {"default": 27, "label": "Bash seed", "min": 0, "max": 999, "step": 1, "unit": "", "help": "Pick a different repeatable damage pattern."},
+  "bashHeight": {"default": 19, "label": "Tear height", "min": 1, "max": 180, "step": 1, "unit": "px", "help": "Group adjacent scanlines into taller displaced strips. Raise Horizontal tear to see the slices."},
+  "bashWidth": {"default": 1, "label": "Block scale", "min": 0.1, "max": 6, "step": 0.01, "unit": "×", "help": "Scale damaged tiles relative to Pixel block in PHiLTER. Block loss controls how many break up."},
+  "bashBits": {"default": 8, "label": "Video bit depth", "min": 1, "max": 8, "step": 1, "unit": "bit", "help": "Quantize the video channels. Eight bits preserves the image, one bit reduces each channel to two values."},
+  "bashFlip": {"default": 0, "label": "Bit inversion", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Flip individual bits in each display channel. At full strength the entire signal becomes a negative."},
+  "bashTrail": {"default": 0, "label": "Line echo", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Echo the signal at two offsets along each scanline. Distant copies lose strength."},
+  "bashJitter": {"default": 0, "label": "Timebase error", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Bend horizontal sync with a rolling wave. Glitch speed advances the clock, zero holds one distortion."},
+
+  "detailGain": {"default": 0.16, "label": "Fractal strength", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Reveal repeating ridges in the surface texture."},
+  "detailScale": {"default": 1, "label": "Fractal scale", "min": 0.1, "max": 8, "step": 0.05, "unit": "×", "help": "Change the spacing of the fractal pattern."},
+  "detailDrift": {"default": 0.035, "label": "Fractal drift", "min": 0, "max": 1, "step": 0.005, "unit": "×", "help": "Animate the small ridge pattern over time."},
+  "detailLayers": {"default": 4, "label": "Octaves", "min": 1, "max": 7, "step": 1, "unit": "", "help": "Add progressively finer layers at extra rendering cost."},
+
+  "filterMix": {"default": 1, "label": "Filter strength", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Blend the selected display format into the image."},
+  "pixel": {"default": 4, "label": "Pixel block", "min": 1, "max": 18, "step": 1, "unit": "px", "help": "Set the sampling cell size for PHiLTER and the base tile size for Block loss in Glitch & Bash."},
+  "highlights": {"default": 2, "label": "HDR headroom", "min": 1, "max": 5, "step": 0.05, "unit": "×", "help": "Limit highlights relative to reference white in linear light. At 1× the image matches SDR. The display may impose a lower ceiling."},
+
+  "pi": {"default": 3.141592653589793, "label": "Experimental π", "min": 0, "max": 12, "step": 0.0001, "unit": "", "help": "Replace π in the experimental wave and motion phases. Restore π returns to normal timing."},
+  "folds": {"default": 5, "label": "Symmetry order", "min": 1, "max": 18, "step": 1, "unit": "", "help": "Choose how many times the selected symmetry repeats."},
+  "rate": {"default": 0.38, "label": "Cycle speed", "min": -3, "max": 3, "step": 0.01, "unit": "×", "help": "Reverse or accelerate the deformation cycle."},
+  "amplitude": {"default": 0.85, "label": "Deformation", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Increase the distance that the math pattern moves the scene."},
+  "frequency": {"default": 1, "label": "Frequency", "min": 0.1, "max": 6, "step": 0.01, "unit": "×", "help": "Pack more oscillations into the same space."},
+
+  "warp": {"default": 1, "label": "Space curvature", "min": 0, "max": 2, "step": 0.01, "unit": "", "help": "Bend the selected space more strongly. Choose Vortex to see the effect."},
+
+  "bashSort": {"label": "Pixel sort", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Order each eight-sample run by brightness. Block scale stretches the run."},
+  "bashBus": {"label": "Address slip", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Flip a memory address bit in selected blocks. Bash seed chooses the faults."},
+  "bashPlane": {"label": "Bit rotation", "min": 0, "max": 7, "step": 1, "unit": "bit", "help": "Rotate the eight bits of each colour channel by this many positions."},
+  "bashDither": {"label": "Dither crush", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Reduce the colour levels against an ordered four-by-four threshold pattern."},
+  "bashHold": {"label": "Packet hold", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Keep selected blocks of the previous frame. Glitch speed sets how often they change."},
+  "bashMosh": {"label": "Vector smear", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Drag the previous frame along estimated motion vectors during playback."}
+}

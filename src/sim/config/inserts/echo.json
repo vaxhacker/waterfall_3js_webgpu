@@ -1,0 +1,14 @@
+{
+  "audioEchoModel": {"default": 1, "label": "Vintage emulation", "min": 0, "max": 2, "step": 1, "unit": "", "help": "Choose the tape bandwidth, saturation, drift and stereo routing."},
+  "audioEchoMode": {"default": 10, "label": "Playback heads", "min": 0, "max": 11, "step": 1, "unit": "", "help": "Choose one of twelve tape and spring routings."},
+  "audioEchoClock": {"default": 1, "label": "Head clock", "min": 0, "max": 5, "step": 1, "unit": "", "help": "Follow the scene tempo or choose Free to set head one in milliseconds."},
+  "audioEchoTime": {"default": 185, "label": "Free time", "min": 25, "max": 750, "step": 1, "unit": "ms", "help": "In Free, drag to bend tape pitch. Heads two and three follow at double and triple time."},
+  "audioEchoFeedback": {"default": 63, "label": "Feedback", "min": 0, "max": 108, "step": 1, "unit": "%", "help": "Recycle the head mix. Above unity the tape can swell into saturation. Cut to zero to unwind."},
+  "audioEchoDrive": {"default": 31, "label": "Drive", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Push the record amplifier harder on every trip around the tape."},
+  "audioEchoAge": {"default": 22, "label": "Age", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Wear down the treble and increase slow wow and fast flutter."},
+  "audioEchoBass": {"default": 95, "label": "Low cut", "min": 20, "max": 900, "step": 1, "unit": "Hz", "help": "Keep low notes out of the feedback path."},
+  "audioEchoTreble": {"default": 5300, "label": "High cut", "min": 400, "max": 16000, "step": 1, "unit": "Hz", "help": "Roll the top off each successive echo."},
+  "audioEchoCross": {"default": 73, "label": "Crossfeed", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Send repeats to the opposite side. Mono tape sums both sides."},
+  "audioEchoSpring": {"default": 24, "label": "Spring", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Blend in the parallel dispersive spring tank on modes 5 through 12."},
+  "audioEchoDuck": {"default": 14, "label": "Duck", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Dip the wet return while the dry voice is present."}
+}

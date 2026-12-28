@@ -29,14 +29,13 @@ import { readDrums } from './drum-fires'
 import type { CrossfaderState } from './crossfader'
 import { inkWeaves } from './paint-cycle'
 import { paletteAxes } from './zones'
-import { hempForms, horizonStyles, plantLayouts } from './scenery'
+import { hempForms } from './scenery'
 import { mistStations } from './cascade'
 import { mushrooms } from './life'
 import { generateScene, type Shuffle } from './random'
 export type { Shuffle } from './random'
 import { readDye } from './dye-flow'
 import { dyeFeeds } from './dye'
-import { waterfallShapes } from './designer'
 import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
@@ -56,58 +55,29 @@ import type { CameraRig } from './camera'
 import { debrisForms, debrisLimit, type DebrisForm } from './debris-design'
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
 import { draftFrame } from './frames'
-import { shapes, channels, themes, planetTypes, moonTypes, boltTypes, stocks, dropObjects, filters, distortions, motionDefaults, beds, controls, defaults, detail, liquids, shelters, horizons, looks, demos, plumageLevels, lettering, models, paths, presets, preset, presetView, regions, settingNames, sizes, skies, spaces, weatherTypes, type Parameter, type Settings } from './settings'
+import { sceneChoices } from './core-settings'
+import { channels, motionDefaults, controls, defaults, liquids, presets, preset, presetView, settingNames, type Parameter, type Settings } from './settings'
 
 const choices = {
+  ...sceneChoices,
   lensProfile: lensProfiles,
   opticalFilter: opticalFilters,
   paletteAxis: paletteAxes,
   paletteWeave: inkWeaves,
   mushroom: mushrooms,
-  waterfallShape: waterfallShapes,
   dyeFeed: dyeFeeds,
   nozzle: nozzles,
-  shapeA: shapes,
-  shapeB: shapes,
-  shapeC: shapes,
-  shapeD: shapes,
-  theme: themes,
-  planetType: planetTypes,
-  moonType: moonTypes,
-  boltType: boltTypes,
-  stock: stocks,
   skipPattern: skipPatterns,
   skipShape: stoneShapes,
   skipColor: stoneColors,
-  pattern: distortions,
-  filter: filters,
-  ball: dropObjects,
-  bed: beds,
-  liquid: Object.keys(liquids),
   liquidB: Object.keys(liquids),
   liquidC: Object.keys(liquids),
   liquidD: Object.keys(liquids),
-  shelter: shelters,
-  backdrop: horizons,
-  horizonStyle: horizonStyles,
-  plantLayout: plantLayouts,
   hempForm: hempForms,
   ...groupOptions,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
-  look: looks,
-  demo: demos,
-  birdDetail: plumageLevels,
-  lettering,
-  model: models,
-  path: paths,
-  quality: detail,
-  region: regions,
-  size: sizes,
-  sky: skies,
-  space: spaces,
-  weather: weatherTypes,
 }
 type Choice = keyof typeof choices
 
