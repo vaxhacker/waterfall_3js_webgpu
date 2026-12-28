@@ -95,7 +95,8 @@ function columns(form: CliffForm, preview: boolean) {
  * and the step to the next one lies between them. */
 function heights(form: CliffForm, along: number, depth: number, preview: boolean) {
   const list = [-depth - 0.3, -1.3, -0.62, -0.28, -0.08, 0.02]
-  for (const y of preview ? [6.3, 6.42] : [6.3, 6.34, 6.375, 6.4, 6.42, 6.434, 6.44]) list.push(y + (form.bedTop - 6.44))
+  for (const y of preview ? [6.3, 6.42] : [6.3, 6.34, 6.375, 6.4, 6.42, 6.434, 6.44])
+    list.push(y + (form.bedTop - 6.44))
   if (!preview) {
     for (let i = -4; i < 3; i++) list.push(shelfTop + 0.03 * i)
     // The roofs of the caves.

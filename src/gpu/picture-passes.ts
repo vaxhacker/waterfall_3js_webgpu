@@ -18,7 +18,7 @@ export class PicturePasses {
   private readonly delay: GPUBuffer
   private readonly previous = new VideoMemory()
   private send: GPUTexture | undefined
-  private tape: { clock: VideoTape, texture: GPUTexture, w: number, h: number } | undefined
+  private tape: { clock: VideoTape; texture: GPUTexture; w: number; h: number } | undefined
 
   constructor(private readonly device: GPUDevice) {
     this.module = device.createShaderModule({ label: 'Picture passes', code: source })
@@ -28,14 +28,24 @@ export class PicturePasses {
     this.delay = device.createBuffer({ label: 'Video delay', size: 80, usage: flags })
   }
 
-  private draw(cmd: GPUCommandEncoder, op: Operation, input: GPUTexture, output: GPUTextureView, other?: GPUTextureView) {
+  private draw(
+    cmd: GPUCommandEncoder,
+    op: Operation,
+    input: GPUTexture,
+    output: GPUTextureView,
+    other?: GPUTextureView,
+  ) {
     let pipeline = this.pipelines.get(op)
     if (!pipeline) {
       pipeline = this.device.createRenderPipeline({
         label: op,
         layout: 'auto',
         vertex: { module: this.module, entryPoint: 'quad' },
-        fragment: { module: this.module, entryPoint: op, targets: [{ format: op === 'record' || op === 'camera' || op === 'pickup' ? format : FLOAT }] },
+        fragment: {
+          module: this.module,
+          entryPoint: op,
+          targets: [{ format: op === 'record' || op === 'camera' || op === 'pickup' ? format : FLOAT }],
+        },
       })
       this.pipelines.set(op, pipeline)
     }
@@ -62,10 +72,17 @@ export class PicturePasses {
     const { width, height } = src
     const ready = this.previous.prepare(this.device, width, height, time, !!s.lensMotion)
     const angle = s.lensBearing * radians
-    this.device.queue.writeBuffer(this.motion, 0, new Float32Array([
-      s.lensDrag * Math.cos(angle), s.lensDrag * Math.sin(angle), s.lensRush / 100, s.lensTwirl * radians,
-      ready ? s.lensMotion : 0,
-    ]))
+    this.device.queue.writeBuffer(
+      this.motion,
+      0,
+      new Float32Array([
+        s.lensDrag * Math.cos(angle),
+        s.lensDrag * Math.sin(angle),
+        s.lensRush / 100,
+        s.lensTwirl * radians,
+        ready ? s.lensMotion : 0,
+      ]),
+    )
     this.draw(cmd, 'streak', src, scratch.createView(), (this.previous.texture ?? src).createView())
     this.previous.capture(cmd, src, time)
     cmd.copyTextureToTexture({ texture: scratch }, { texture: src }, [width, height])
@@ -73,11 +90,16 @@ export class PicturePasses {
 
   pickup(cmd: GPUCommandEncoder, src: GPUTexture, raw: boolean) {
     const scale = Math.min(1, Math.sqrt(57600 / (src.width * src.height)))
-    const w = Math.max(1, Math.floor(src.width * scale)), h = Math.max(1, Math.floor(src.height * scale))
+    const w = Math.max(1, Math.floor(src.width * scale)),
+      h = Math.max(1, Math.floor(src.height * scale))
     if (this.send?.width !== w || this.send.height !== h) {
       this.send?.destroy()
-      this.send = this.device.createTexture({ label: 'Router send', format, size: [w,h],
-        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING })
+      this.send = this.device.createTexture({
+        label: 'Router send',
+        format,
+        size: [w, h],
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      })
     }
     this.draw(cmd, raw ? 'camera' : 'pickup', src, this.send.createView())
   }
@@ -89,7 +111,8 @@ export class PicturePasses {
       // 97 layers at up to 320 x 180 pixels worth of storage (~21 MiB).
       const scale = Math.min(1, Math.sqrt(57600 / (w * h)))
       const texture = this.device.createTexture({
-        label: 'VIDEODUB tape', format,
+        label: 'VIDEODUB tape',
+        format,
         size: [Math.max(1, Math.floor(w * scale)), Math.max(1, Math.floor(h * scale)), tapeFrames],
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
       })
@@ -97,10 +120,21 @@ export class PicturePasses {
     }
     const { clock, texture } = this.tape
     const { taps, write } = clock.frame(s, time)
-    this.device.queue.writeBuffer(this.delay, 0, new Float32Array([
-      Math.round(s.dubFolds), s.dubSpin * radians, w/h, 0,
-      s.dubMix / 100, s.dubFeedback / 100, 0, 0, ...taps,
-    ]))
+    this.device.queue.writeBuffer(
+      this.delay,
+      0,
+      new Float32Array([
+        Math.round(s.dubFolds),
+        s.dubSpin * radians,
+        w / h,
+        0,
+        s.dubMix / 100,
+        s.dubFeedback / 100,
+        0,
+        0,
+        ...taps,
+      ]),
+    )
     this.draw(cmd, 'echo', src, out.createView(), texture.createView({ dimension: '2d-array' }))
     if (write >= 0) {
       const slice = texture.createView({ dimension: '2d', baseArrayLayer: write, arrayLayerCount: 1 })

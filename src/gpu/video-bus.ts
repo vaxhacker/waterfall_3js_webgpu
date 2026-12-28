@@ -18,10 +18,23 @@ export class VideoBus {
   constructor(private readonly device: GPUDevice) {
     this.module = device.createShaderModule({ label: 'VR-85', code: source })
     this.sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' })
-    this.mix = device.createBuffer({ label: 'T-bar', size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+    this.mix = device.createBuffer({
+      label: 'T-bar',
+      size: 80,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    })
   }
 
-  prepare(route: VideoRoute, w: number, h: number, time: number, preview: boolean, recorder: boolean, tape: boolean, fx: boolean) {
+  prepare(
+    route: VideoRoute,
+    w: number,
+    h: number,
+    time: number,
+    preview: boolean,
+    recorder: boolean,
+    tape: boolean,
+    fx: boolean,
+  ) {
     this.route = route
     this.time = time
     this.output = undefined
@@ -34,27 +47,44 @@ export class VideoBus {
     else needed.delete(5)
     if (fx && route.fx === 5) needed.add(6)
     for (const [id, image] of this.plates) {
-      if (needed.has(id) && image.width === w && image.height === h && (id !== 6 || time >= this.returned)) continue
+      if (needed.has(id) && image.width === w && image.height === h && (id !== 6 || time >= this.returned))
+        continue
       image.destroy()
       this.plates.delete(id)
       if (id === 6) this.returned = -Infinity
     }
-    for (const id of needed) if (!this.plates.has(id)) {
-      this.plates.set(id, this.device.createTexture({
-        label: 'VR-85 tap ' + id, format: FLOAT, size: [w,h],
-        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING |
-          GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
-      }))
-    }
+    for (const id of needed)
+      if (!this.plates.has(id)) {
+        this.plates.set(
+          id,
+          this.device.createTexture({
+            label: 'VR-85 tap ' + id,
+            format: FLOAT,
+            size: [w, h],
+            usage:
+              GPUTextureUsage.RENDER_ATTACHMENT |
+              GPUTextureUsage.TEXTURE_BINDING |
+              GPUTextureUsage.COPY_SRC |
+              GPUTextureUsage.COPY_DST,
+          }),
+        )
+      }
   }
 
-  private draw(cmd: GPUCommandEncoder, target: GPUTexture, from: GPUTexture, to?: GPUTexture, ends: Partial<GPURenderPassDescriptor> = {}) {
+  private draw(
+    cmd: GPUCommandEncoder,
+    target: GPUTexture,
+    from: GPUTexture,
+    to?: GPUTexture,
+    ends: Partial<GPURenderPassDescriptor> = {},
+  ) {
     const entryPoint = to ? 'dissolve' : 'camera'
     const key = entryPoint + target.format
     let pipeline = this.pipelines.get(key)
     if (!pipeline) {
       pipeline = this.device.createRenderPipeline({
-        label: 'VR-85 ' + entryPoint, layout: 'auto',
+        label: 'VR-85 ' + entryPoint,
+        layout: 'auto',
         vertex: { module: this.module, entryPoint: 'quad' },
         fragment: { module: this.module, entryPoint, targets: [{ format: target.format }] },
       })
@@ -64,16 +94,21 @@ export class VideoBus {
       layout: pipeline.getBindGroupLayout(0),
       entries: [
         { binding: 1, resource: from.createView() },
-        ...(to ? [
-          { binding: 0, resource: { buffer: this.mix } },
-          { binding: 4, resource: to.createView() },
-        ] : [{ binding: 2, resource: this.sampler }]),
+        ...(to
+          ? [
+              { binding: 0, resource: { buffer: this.mix } },
+              { binding: 4, resource: to.createView() },
+            ]
+          : [{ binding: 2, resource: this.sampler }]),
       ],
     })
-    const pass = cmd.beginRenderPass({ ...ends, label: 'VR-85 ' + entryPoint,
-      colorAttachments: [{ view: target.createView(), loadOp: 'clear', storeOp: 'store' }] })
+    const pass = cmd.beginRenderPass({
+      ...ends,
+      label: 'VR-85 ' + entryPoint,
+      colorAttachments: [{ view: target.createView(), loadOp: 'clear', storeOp: 'store' }],
+    })
     pass.setPipeline(pipeline)
-    pass.setBindGroup(0,group)
+    pass.setBindGroup(0, group)
     pass.draw(3)
     pass.end()
   }
@@ -86,18 +121,28 @@ export class VideoBus {
   }
 
   private copy(cmd: GPUCommandEncoder, src: GPUTexture, dest: GPUTexture) {
-    cmd.copyTextureToTexture({ texture: src }, { texture: dest }, [src.width,src.height])
+    cmd.copyTextureToTexture({ texture: src }, { texture: dest }, [src.width, src.height])
   }
 
-  get filtered() { return this.plates.get(4)! }
+  get filtered() {
+    return this.plates.get(4)!
+  }
   get effectInput() {
     if (this.route.fx !== 5) return this.plates.get(this.route.fx)!
     return Number.isFinite(this.returned) ? this.plates.get(6)! : this.filtered
   }
-  get effectTarget() { return this.plates.get(5)! }
-  get preview() { return this.source(this.route.preview) }
-  get recorder() { return this.route.record < 6 ? this.source(this.route.record) : undefined }
-  get tape() { return this.source(this.route.tape) }
+  get effectTarget() {
+    return this.plates.get(5)!
+  }
+  get preview() {
+    return this.source(this.route.preview)
+  }
+  get recorder() {
+    return this.route.record < 6 ? this.source(this.route.record) : undefined
+  }
+  get tape() {
+    return this.source(this.route.tape)
+  }
 
   private source(id: number) {
     return id === 5 ? this.output! : this.plates.get(id)!
@@ -105,7 +150,12 @@ export class VideoBus {
   send(cmd: GPUCommandEncoder, target: GPUTexture) {
     this.copy(cmd, this.effectInput, target)
   }
-  finish(cmd: GPUCommandEncoder, target: GPUTexture, effects: boolean, ends?: Partial<GPURenderPassDescriptor>) {
+  finish(
+    cmd: GPUCommandEncoder,
+    target: GPUTexture,
+    effects: boolean,
+    ends?: Partial<GPURenderPassDescriptor>,
+  ) {
     this.output = effects ? this.effectTarget : this.effectInput
     const hold = this.plates.get(6)
     // Seed the first return from Filter. A paused repaint cannot advance it.
@@ -123,5 +173,8 @@ export class VideoBus {
     this.output = undefined
     this.returned = -Infinity
   }
-  destroy() { this.release(); this.mix.destroy() }
+  destroy() {
+    this.release()
+    this.mix.destroy()
+  }
 }

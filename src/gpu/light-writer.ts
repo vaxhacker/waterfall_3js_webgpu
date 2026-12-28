@@ -16,32 +16,67 @@ export class LightWriter {
       label: 'Lightwriter',
       layout: 'auto',
       vertex: { module, entryPoint: 'draw' },
-      fragment: { module, entryPoint: 'glow', targets: [{
-        format: FLOAT, blend: {
-          color: { srcFactor: 'one', dstFactor: 'one' },
-          alpha: { srcFactor: 'zero', dstFactor: 'one' },
-        },
-      }] },
+      fragment: {
+        module,
+        entryPoint: 'glow',
+        targets: [
+          {
+            format: FLOAT,
+            blend: {
+              color: { srcFactor: 'one', dstFactor: 'one' },
+              alpha: { srcFactor: 'zero', dstFactor: 'one' },
+            },
+          },
+        ],
+      },
       depthStencil: { format: DEPTH, depthCompare: 'less-equal', depthWriteEnabled: false },
     })
-    this.uniform = device.createBuffer({ label: 'Lightwriter', size: 288, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+    this.uniform = device.createBuffer({
+      label: 'Lightwriter',
+      size: 288,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    })
     this.group = device.createBindGroup({
       layout: this.pipeline.getBindGroupLayout(0),
       entries: [{ binding: 0, resource: { buffer: this.uniform } }],
     })
   }
 
-  draw(cmd: GPUCommandEncoder, image: GPUTexture, depth: GPUTexture, rig: CameraRig, s: Settings, time: number) {
+  draw(
+    cmd: GPUCommandEncoder,
+    image: GPUTexture,
+    depth: GPUTexture,
+    rig: CameraRig,
+    s: Settings,
+    time: number,
+  ) {
     const axes = rig.camera.matrixWorld.elements
     const data = new Float32Array([
-      ...rig.vp.elements, ...rig.camera.position.toArray(), time,
+      ...rig.vp.elements,
+      ...rig.camera.position.toArray(),
+      time,
       ...axes.slice(0, 8),
-      s.penLight, s.penHue / 360, s.penWidth, s.penTail / 100,
-      (s.penPhase + s.penRate * time) % 1, s.penRate, s.penLift, s.emitCurl,
-      s.emitX, s.emitY, s.emitZ, s.emitSize,
-      Math.round(s.emitShape), s.emitInner / 100, s.emitHue / 360, s.emitLife,
-      s.emitSpeed, s.emitCone, s.emitGravity, s.emitPull,
-      ...([1,2,3,4,5,6] as const).flatMap(n => [s[`penX${n}`], s[`penY${n}`], s[`penZ${n}`], 0]),
+      s.penLight,
+      s.penHue / 360,
+      s.penWidth,
+      s.penTail / 100,
+      (s.penPhase + s.penRate * time) % 1,
+      s.penRate,
+      s.penLift,
+      s.emitCurl,
+      s.emitX,
+      s.emitY,
+      s.emitZ,
+      s.emitSize,
+      Math.round(s.emitShape),
+      s.emitInner / 100,
+      s.emitHue / 360,
+      s.emitLife,
+      s.emitSpeed,
+      s.emitCone,
+      s.emitGravity,
+      s.emitPull,
+      ...([1, 2, 3, 4, 5, 6] as const).flatMap(n => [s[`penX${n}`], s[`penY${n}`], s[`penZ${n}`], 0]),
     ])
     this.device.queue.writeBuffer(this.uniform, 0, data)
     const pass = cmd.beginRenderPass({
@@ -55,5 +90,7 @@ export class LightWriter {
     if (s.emitCount) pass.draw(6, Math.round(s.emitCount), 0, 1040)
     pass.end()
   }
-  destroy() { this.uniform.destroy() }
+  destroy() {
+    this.uniform.destroy()
+  }
 }
