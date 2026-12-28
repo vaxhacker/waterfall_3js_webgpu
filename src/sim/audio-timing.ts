@@ -105,9 +105,10 @@ export function delayBank(source: AudioNode) {
   }
   function settle() {
     cancelCleanup = undefined
-    if (!last) source.connect(output)
+    // At zero delay the undelayed tap is already at unity. Reconnecting
+    // the original wire before removing that tap can double a render block.
     for (const [count, tap] of taps) {
-      if (last && count === last) continue
+      if (count === last) continue
       release(tap)
       taps.delete(count)
     }
