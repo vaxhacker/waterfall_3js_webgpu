@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { nativeGpu } from './native-gpu.mjs'
+import { shaderProof } from './shader-proof.mjs'
 import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
@@ -389,4 +390,48 @@ test('gorge photo grain stays anchored and filters within its tile as the camera
     } finally {
       device.destroy()
     }
+  })
+
+test('Fine detail adjusts gorge and bridge grain independently of Surface relief and fades with distance',
+  { skip: !process.env.CASCADE_DAWN }, async () => {
+    // Give both materials fixed photo samples and a slope. Hold weather, light
+    // and the mesh still so a change can only come from the two dials.
+    const code = await withParts(`
+      var<private> g: Globals;
+      fn noise(p: vec2f) -> f32 { return .5; }
+      fn gorgeTex(p: vec3f) -> vec3f { return vec3f(.5); }
+      fn gorgeSample(p: vec3f, n: vec3f, tile: vec2f, scale: f32, pixel: f32) -> vec3f { return vec3f(.54); }
+      fn gorgeRelief(p: vec3f, n: vec3f, tile: vec2f, scale: f32, pixel: f32, rgb: vec3f) -> vec3f {
+        return vec3f(.2, 0., 0.);
+      }
+      fn mineral(p: vec3f, face: vec3f, pixel: f32, base: vec3f) -> vec3f { return base; }
+      fn mineralNormal(p: vec3f, face: vec3f, n: vec3f, pixel: f32, wet: f32) -> vec3f { return n; }
+      fn unmelted(p: vec3f) -> f32 { return 0.; }
+      @group(0) @binding(0) var<storage, read_write> out: array<vec4f>;
+      @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) i: vec3u) {
+        if (i.x >= 4u) { return; }
+        g.geometry.w = -1.;
+        g.style.x = select(4., FANTASY, i.y == 2u);
+        g.finishDetail.x = select(1., 0., i.x == 2u);
+        g.finishDetail.y = array<f32, 4>(0., 1., 1., 2.)[i.x];
+        let pixel = select(.0001, .02, i.y == 1u);
+        let n = vec3f(0., 0., 1.);
+        let point = vec3f(.1, .28, .2);
+        let rock = gorgeStone(point, point, .3, n, .1, pixel);
+        let concrete = bridgeConcrete(BRIDGE + vec3f(.1, .04, .068), n, .5, .5, .1, pixel, false);
+        out[i.y * 4u + i.x] = vec4f(rock.base.r, rock.normal.x, concrete.base.r, concrete.normal.x);
+      }`, 'common', 'growth', 'basalt-gorge', 'benson-bridge')
+    const data = await shaderProof(process.env.CASCADE_DAWN, code, 4, 3)
+    assert.ok(data.every(Number.isFinite))
+    for (const offset of [0, 32]) {
+      for (const channel of [0, 2]) {
+        const i = offset + channel
+        assert.notEqual(data[i], data[i + 4], 'grain reacts to Fine detail')
+        assert.notEqual(data[i + 4], data[i + 12], 'grain responds above 1×')
+        assert.equal(data[i + 4], data[i + 8], 'Surface relief leaves grain unchanged')
+        assert.notEqual(data[i + 5], data[i + 9], 'Surface relief tilts the normal')
+        assert.equal(data[i + 1], data[i + 9], 'zeroing either dial removes the fine slope')
+      }
+    }
+    for (let i = 20; i < 32; i++) assert.equal(data[i], data[i - 4], 'distant detail has faded')
   })
