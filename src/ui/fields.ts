@@ -2,6 +2,8 @@ import { guard } from 'lit/directives/guard.js'
 import { dialNumber } from './setting-step'
 import { isBeatList, studioOptions } from './studio-options'
 import { selectField } from './select-field'
+import { mistbankOptions } from '../sim/mistbank-design'
+import { mistTiming } from './mistbank-timing'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
 import { ControlScene } from './control-scene'
@@ -426,6 +428,8 @@ export abstract class SettingsPanel extends LitElement {
    * its continuous counterpart. Selection applies the setting immediately. */
   protected indexed(key: Parameter, label: string, options = studioOptions(key), idle?: string) {
     if (!options) return this.slider(key, label)
+    if (options === mistbankOptions.audioMistClock || options === mistbankOptions.audioMistFeel)
+      return mistTiming(key, label, this.settings, this.writtenDials, this.sliderVisit, this.routing(key, label))
     if (isBeatList(options)) return this.beatDial(key, label, options)
     const selected = Math.round(this.writtenDials[key])
     const pictures = studioDiagrams(options)
