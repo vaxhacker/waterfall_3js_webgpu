@@ -6,6 +6,8 @@ import { emit } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import { overtaken } from './jump-line'
+import { RouteView } from './used-routes'
+import routeStyles from './styles/used-routes.css'
 import styles from './styles/studio-window.css'
 
 import { SteadyBar } from './steady-bar'
@@ -15,7 +17,8 @@ import { WindowSize } from './window-size'
 /** A nonmodal tool window. Pointer capture lets a drag cross the canvas
  * without handing the gesture to the camera or a water tool. */
 export class StudioWindow extends LitElement {
-  static override styles = [...foundation, WindowMotion.styles, styles]
+  static override styles = [...foundation, WindowMotion.styles, styles, routeStyles]
+  private readonly routeView = new RouteView(this)
   static override properties = {
     heading: {},
     subtitle: {},
@@ -101,6 +104,7 @@ export class StudioWindow extends LitElement {
             ${isInstrument(this.id) ? appIcon(this.id, 16) : null}
             ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : heading}</slot><small>${this.subtitle}</small>`)}
         </h2>
+        ${this.routeView.button(heading)}
         ${this.motion.foldControl(heading, 'content')}
         <button class="square" aria-label="Close ${heading}" aria-description="Close the window and keep the current settings."
           @click=${() => emit(this, 'dismiss', null)}>

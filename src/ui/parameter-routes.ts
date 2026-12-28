@@ -387,6 +387,14 @@ export class ParameterRoutes extends LitElement {
       ${icon('math', 17)}
     </button>`
   }
+  override connectedCallback() {
+    super.connectedCallback()
+    if (this.hasUpdated) this.announceRoutes()
+  }
+  protected override firstUpdated() { this.announceRoutes() }
+  private announceRoutes() {
+    if (this.renderRoot.querySelector('[part=sockets]')) emit(this, 'routes-available', null)
+  }
   protected routeRow(label: string, inline = false) {
     return html`<div part="sockets" ?data-unused=${!this.mask && !this.editing && !this.mapping}
       class="channels ${inline ? 'letters' : this.compact ? 'routing' : ''}" aria-label=${'Modulation · ' + label} role="group">

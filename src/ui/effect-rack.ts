@@ -59,7 +59,6 @@ export class EffectRack {
   private readonly folded = new Set<string>()
   private pending: RackEffect | undefined
   private readonly collapsedStrips = new Set<TrackId>()
-  private readonly usedOnly = new Set<TrackId>()
   constructor(private readonly host: RackHost) {}
 
   // Other editors can retune a child or pivot without moving a single
@@ -110,31 +109,16 @@ export class EffectRack {
   }) {
     const expanded = !this.collapsedStrips.has(track)
     const name = trackName(track)
-    const used = this.usedOnly.has(track)
-    const help = used
-      ? 'Show the A–D and sidechain buttons on every assignable control in this channel.'
-      : 'Hide unused A–D and sidechain rows in this channel. Keep controls with connections visible.'
     const toggle = () => {
       if (expanded) this.collapsedStrips.add(track)
       else this.collapsedStrips.delete(track)
       this.host.requestUpdate()
     }
-    return html`<div class="channel-heading" ?data-used-only=${used} title="Fixed channel strip and Tone. Add effects below in playback order.">
+    return html`<div class="channel-heading" title="Fixed channel strip and Tone. Add effects below in playback order.">
       <div class="channel-name">
         <button type="button" aria-controls="strip" aria-expanded=${expanded} @click=${toggle}>
           <span aria-hidden="true">${expanded ? '▾' : '▸'}</span>
           ${sourceIcon(track, 16)}${name} · Channel
-        </button>
-        <button class="used-routes" type="button" aria-pressed=${used} aria-label=${`Used routes only · ${name}`}
-          title=${help} aria-description=${help} @click=${() => {
-            if (used) this.usedOnly.delete(track)
-            else this.usedOnly.add(track)
-            this.host.requestUpdate()
-          }}>
-          <svg aria-hidden="true" width="17" height="16" viewBox="0 0 17 16" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M4 4H7C11 4 6 12 11 12H13"/><circle cx="2.5" cy="4" r="1.7"/><circle cx="14.5" cy="12" r="1.7"/>
-            <path d="M1 12H5M12 4H16" opacity=".55"/>
-          </svg>Used routes
         </button>
         <stereo-meter compact .bus=${track} stage="Channel" .label=${`${name} after tone`}
           title="After tone, before inserts · L/R peak in dBFS"

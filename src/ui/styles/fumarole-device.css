@@ -82,7 +82,7 @@ h3 i {
 .v1 { --ring: #ff9a68; --aqua: #ff9a68; }
 .v2 { --ring: #ecd873; --aqua: #ecd873; }
 .vent h3 { grid-area: 1 / 1; align-self: center; }
-.vent .pictures { grid-area: 2 / 1; }
+.vent .illustrated { grid-area: 2 / 1; }
 .vent flow-slider { grid-row: 1 / span 2; }
 .steep {
   grid-area: 1 / 1;
@@ -128,7 +128,11 @@ picture-choice {
 .big { --knob: 74px; }
 .group { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
 .sweep { display: grid; gap: 10px; min-width: 0; }
-.sweep picture-choice { --columns: 5; }
+.illustrated { display: grid; min-width: 0; gap: 5px; }
+.illustrated face-picker::part(trigger) { color: var(--ring); }
+.timing { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; color: var(--silver-ink); font: 600 13px var(--desk-font); }
+.timing span { color: var(--aqua); font-variant-numeric: tabular-nums; }
+.sweep { gap: 6px; }
 .out { grid-template-columns: minmax(170px, 1.5fr) repeat(3, minmax(74px, .8fr)) 1fr; }
 .out picture-choice { --columns: 2; }
 maker-mark {
@@ -171,7 +175,7 @@ flow-slider::part(wheel)::after {
 @container (width < 430px) {
   .vent { grid-template: auto auto auto / repeat(2, minmax(0, 1fr)); }
   .vent h3, .vent .steep { grid-column: 1 / -1; }
-  .vent .pictures { grid-column: 1 / -1; }
+  .vent .illustrated { grid-column: 1 / -1; }
   .vent flow-slider { grid-row: 3; }
   .night strong { font-size: 15px; letter-spacing: .16em; }
   .night em { top: 32px; font-size: 13px; }
@@ -181,6 +185,5 @@ flow-slider::part(wheel)::after {
   .night em { top: 32px; }
 }
 @container (width < 260px) {
-  .vent picture-choice { --columns: 3; }
-  .sweep picture-choice { --choice-size: 11px; }
+  .timing { font-size: 12px; }
 }

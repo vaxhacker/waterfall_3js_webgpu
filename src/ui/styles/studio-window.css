@@ -910,3 +910,7 @@ header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; mi
     --window-height: min(80dvh, max(65dvh, 280px));
   }
 }
+.glass > header { container: app-title / inline-size; gap: 4px; }
+@container app-title (width < 520px) {
+  button.used-routes span { display: none; }
+}
