@@ -12,6 +12,8 @@ import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
 import { choices, isChoice, isSwitch, isText, settingLabel, switches, sliderLabel, textSettings, type TextSetting } from './catalog'
 import './precise-value'
+import type { DialOptions, PreciseValue } from './precise-value'
+export type { DialOptions } from './precise-value'
 import { ParameterRoutes } from './parameter-routes'
 export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
@@ -55,11 +57,13 @@ export interface SliderDress {
 /** @fires hold-setting when a hand takes the slider and when it lets go */
 export class FlowSlider extends ParameterRoutes {
   static override properties: PropertyDeclarations = {
+    dialOptions: { attribute: false },
     rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
     text: {}, live: {type:Number}, count: {type:Number}, hint: {},
   }
   private readonly gestures = new SceneGesture(this)
   declare rotary: boolean
+  declare dialOptions?: DialOptions | undefined
   declare dress?: SliderDress | undefined
   /** Shorter text for a narrow face. The full label stays the name. */
   declare caption?: string
@@ -124,10 +128,15 @@ export class FlowSlider extends ParameterRoutes {
     } else for (const name of ['dressed', 'lettering']) this.removeAttribute(name)
   }
   protected override render() {
-    const [name, low, max, fine, unit] = controls[this.param], { count } = this
-    const step = count ? 1 / count : fine, min = count ? Math.ceil(low * count) / count : low
+    const [name, low, high, fine, unit] = controls[this.param], { count, dialOptions } = this
+    const bounds = dialOptions?.range
+    const [min, max, step] = bounds ?? [count ? Math.ceil(low * count) / count : low, high, count ? 1 / count : fine] as const
     const label = this.label ?? name
-    const value = this.hand.value ?? this.value
+    // A different mode can narrow the usable range. Leave saved values
+    // intact until edited, including exact values between rotary steps.
+    const bounded = (v: number) => Math.max(min, Math.min(max, v))
+    const saved = this.hand.value ?? this.value
+    const value = bounds ? bounded(saved) : saved
     const log = logarithmicDial(this.param)
     const fraction = (v: number) => log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
     const pct = fraction(value)
@@ -136,15 +145,18 @@ export class FlowSlider extends ParameterRoutes {
       ? 'Linked' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
     const display = this.text ?? words(value)
     const live = this.live === undefined || this.hand.value !== undefined ? undefined : words(this.live)
+    const tune = (amount: number) => {
+      const tuned = Number(bounded(amount).toFixed(digits))
+      this.hand.move(tuned)
+      emit(this, 'tune', { [this.param]: tuned })
+    }
     const set = (event: Event) => {
       const x = (event.target as HTMLInputElement).valueAsNumber
       const next = Number((log ? min * (max / min) ** (x / 1000) : x).toFixed(digits))
       // One notch of a logarithmic slider can be finer than its step. An
       // arrow key must still move it.
       const way = log && next === value ? this.arrow : 0
-      const tuned = Number(Math.max(min, Math.min(max, next + way * step)).toFixed(digits))
-      this.hand.move(tuned)
-      emit(this, 'tune', { [this.param]: tuned })
+      tune(next + way * step)
     }
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
     const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
@@ -157,11 +169,13 @@ export class FlowSlider extends ParameterRoutes {
     this.told = this.sliderHint()
     const description = this.idleHint ?? this.hint ?? this.told
     const resets = turning || isMacro(this.param)
+    const doubleClick = dialOptions?.exactOnDoubleClick ? 'enter an exact value' : isMacro(this.param) ? 'center' : 'reset'
     const hint = turning
-      ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
+      ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${doubleClick}.`
       : resets ? `${description} Double-click to center.` : description
     const start = (e: PointerEvent) => {
-      const position = log ? (v: number) => Math.round(fraction(v) * 1000) : (e.currentTarget as HTMLInputElement).valueAsNumber
+      const position = log ? (v: number) => Math.round(fraction(v) * 1000)
+        : bounds ? value : (e.currentTarget as HTMLInputElement).valueAsNumber
       this.hand.press(e, value, turning ? position : undefined)
     }
     const wheel = (e: WheelEvent) => this.hand.wheel(e)
@@ -183,7 +197,16 @@ export class FlowSlider extends ParameterRoutes {
         @pointerdown=${start}
         @keydown=${(e: KeyboardEvent) => {
           if (!this.hand.key(e, value)) return
-          if (log) this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0
+          const way = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key.startsWith('Arrow') ? -1 : 0
+          if (log) this.arrow = way
+          // Native ranges round their starting number to the coarser grid.
+          // Step from the exact value instead, e.g. 0.01 + 0.04 = 0.05.
+          else if (bounds && way && !e.defaultPrevented) {
+            e.preventDefault()
+            const origin = this.hand.value ?? value
+            const next = bounded(origin + way * step)
+            if (next !== origin) tune(next)
+          }
         }}
         @keyup=${log ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing}
         @focus=${this.focused}
@@ -191,12 +214,14 @@ export class FlowSlider extends ParameterRoutes {
         @pointermove=${turning ? (e: PointerEvent) => this.hand.turn(e) : nothing}
         @lostpointercapture=${turning ? this.hand.end : nothing}
         @wheel=${drawn ? wheel : nothing}
-        @dblclick=${resets ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
+        @dblclick=${dialOptions?.exactOnDoubleClick
+          ? () => this.renderRoot.querySelector<PreciseValue>('precise-value')?.edit()
+          : resets ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
     return html`<div class="row" part="row">
         <label part="label" data-tip=${description} for="v"><span>${this.caption ?? label}</span>${
           dress?.label === 'Masking tape' ? html`<tape-label .text=${label} .seed=${dress.seed}></tape-label>` : nothing}</label>
-        <precise-value .scene=${this.scene} part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .live=${live} .count=${count} .label=${label}></precise-value>
+        <precise-value .scene=${this.scene} .dialOptions=${dialOptions} part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .live=${live} .count=${count} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
             ? nothing
@@ -387,7 +412,7 @@ export abstract class SettingsPanel extends LitElement {
     return guard([this.sliderVisit, this.settings, this.writtenDials, this.pins, this.compactSliders, ...inputs], draw)
   }
 
-  protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false, idleHint?: string,
+  protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary: boolean | DialOptions = false, idleHint?: string,
     dress?: SliderDress, live?: number) {
     const dials = this.dialValues
     const now = dials[key]
@@ -397,10 +422,11 @@ export abstract class SettingsPanel extends LitElement {
       .param=${key}
       .label=${label}
       .dress=${dress}
-      .rotary=${rotary}
+      .rotary=${!!rotary}
+      .dialOptions=${typeof rotary === 'object' ? rotary : undefined}
       .idleHint=${idleHint}
       .direct=${this.directEdits}
-      .compact=${rotary || !!this.pins || !!this.compactSliders}
+      .compact=${!!rotary || !!this.pins || !!this.compactSliders}
       .mask=${this.settings.routes[key] ?? 0}
       .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}
@@ -430,8 +456,8 @@ export abstract class SettingsPanel extends LitElement {
       ${this.routing(key, label)}
     </div>`
   }
-  protected dial(key: Parameter, label: string) {
-    return this.slider(key, label, undefined, true)
+  protected dial(key: Parameter, label: string, options?: DialOptions) {
+    return this.slider(key, label, undefined, options ?? true)
   }
 
   protected sliders(...keys: Parameter[]) {

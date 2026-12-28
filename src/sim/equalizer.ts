@@ -4,7 +4,7 @@ export { eqRecipes, eqPresets } from './eq-presets'
 
 export type EQBus = 'audio' | 'chain'
 export type EQLane = 0 | 1
-export type EQSolo = { lane: EQLane; band?: number; hunt?: boolean }
+export type EQSolo = { lane: EQLane; band?: number; hunt?: boolean; filters?: readonly number[] }
 export const eqModes = ['Stereo', 'Mid/Side', 'Left/Right'] as const
 // Stable numeric codes are also available to pins, automation and scene links.
 export const filterChoices = [
@@ -215,7 +215,8 @@ export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
   const width = mode === 1 ? value('Width') / 100 : 1
   const monitor = mix && (mode || !solo?.lane) ? solo : undefined
   const isolate = monitor?.band
-  if (mix && isolate === undefined) {
+  const selected = monitor?.filters
+  if (mix && isolate === undefined && !selected) {
     const q = 10 ** (-3 / 20)
     if (value('LowCut') > 0) common.push({ type: 'highpass', hz: value('LowCut'), q, gain: 0 })
     if (value('HighCut') < 20000) common.push({ type: 'lowpass', hz: value('HighCut'), q, gain: 0 })
@@ -223,12 +224,15 @@ export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
   function lane(i: EQLane) {
     const active = mix && (!i || mode) && (!monitor || monitor.lane === i)
     const points = active ? eqPoints(bus, s, i) : []
+    // Filter solo keeps the selected transfer functions in series.
+    // Region audition and Hunt instead replace them with listening filters.
+    const subset = selected ? points.filter((_, index) => selected.includes(index)) : points
     const filters =
       active && isolate !== undefined
         ? [monitor?.hunt
           ? { type: 'bandpass' as const, hz: points[isolate]!.hz, q: 14, gain: 0 }
           : audition(points[isolate]!)]
-        : stages(points, value('Scale') / 100, value('Adaptive') >= 0.5, engine > 0)
+        : stages(subset, value('Scale') / 100, value('Adaptive') >= 0.5, engine > 0)
     const level = !active ? 0 : i && isolate === undefined ? width : 1
     return { filters, level }
   }

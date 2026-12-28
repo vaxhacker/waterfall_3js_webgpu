@@ -4,10 +4,12 @@ import {
 } from '../audio/third-octave'
 import { audioModule } from '../sim/audio-module'
 import type { EQScope } from '../sim/equalizer'
+import { zoomSteps } from './eq-plot'
 import { VisibleMeter } from './visible-meter'
 import style from './styles/third-octave.css'
 
 const install = audioModule(octaveSource)
+const sampleOffset = 2 * octaveCentres.length
 const preferences = 'cascade.eq.third-octave.v1'
 const choices = {
   Filters: ['Selective · 6th', 'Responsive · 2nd'],
@@ -22,16 +24,26 @@ const choices = {
 type Setting = keyof typeof choices
 type Preferences = Record<Setting, number>
 const keys = Object.keys(choices) as Setting[]
+// Each editor can switch traces without keeping the worklet or DOM alive.
+// Forget its unsaved choices when the editor itself goes away.
+const sessions = new WeakMap<Node, Preferences>()
 function recall() {
-  const defaults: Preferences = { Filters: 0, Mode: 0, Speed: 0, Hold: 0, Weight: 0, Gain: 0, Width: 0, Style: 0 }
+  const prefs: Preferences = { Filters: 0, Mode: 0, Speed: 0, Hold: 0, Weight: 0, Gain: 0, Width: 0, Style: 0 }
+  let zoomDb = 0
   try {
     const stored = JSON.parse(localStorage.getItem(preferences) ?? '{}')
+    if (zoomSteps.includes(stored?.zoomDb)) zoomDb = stored.zoomDb
     for (const key of keys) {
+      if (key === 'Gain') continue
       const value = stored?.[key]
-      if (Number.isInteger(value) && value >= 0 && value < choices[key].length) defaults[key] = value
+      if (Number.isInteger(value) && value >= 0 && value < choices[key].length) prefs[key] = value
     }
   } catch { /* Storage is optional in the standalone edition. */ }
-  return defaults
+  return { prefs, zoomDb }
+}
+
+export function readEQZoom() {
+  return recall().zoomDb
 }
 
 function options(p: Preferences): OctaveOptions {
@@ -44,13 +56,14 @@ function options(p: Preferences): OctaveOptions {
 
 class ThirdOctave extends LitElement {
   static override properties = {
-    scope: { attribute: false }, pre: { type: Boolean }, frozen: { type: Boolean },
+    scope: { attribute: false }, pre: { type: Boolean }, frozen: { type: Boolean }, zoomDb: { type: Number },
   }
   static override styles = style
   declare scope?: EQScope
   declare pre?: boolean
   declare frozen?: boolean
-  private readonly prefs = recall()
+  declare zoomDb?: number
+  private prefs = recall().prefs
   private message = ''
   private failed = false
   private band = 17
@@ -59,7 +72,9 @@ class ThirdOctave extends LitElement {
   private pending = false
   private discard = false
   private bars: HTMLElement[] = []
-  private readonly levels = new Float32Array(octaveCentres.length * 2)
+  private meters: HTMLButtonElement[] = []
+  private readonly peaks = new Float32Array(2)
+  private readonly levels = new Float32Array(sampleOffset + 2)
   private offsets = this.weights()
 
   constructor() {
@@ -67,15 +82,28 @@ class ThirdOctave extends LitElement {
     new VisibleMeter(this, 40, () => !!this.scope && !this.frozen && !this.failed,
       () => this.tick(), () => this.stop())
   }
+  override connectedCallback() {
+    const owner = this.getRootNode()
+    if (owner instanceof ShadowRoot) {
+      this.prefs = sessions.get(owner) ?? this.prefs
+      sessions.set(owner, this.prefs)
+      this.offsets = this.weights()
+    }
+    super.connectedCallback()
+  }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('scope') || changed.has('pre')) {
       this.stop()
       this.failed = false
       this.levels.fill(0)
+      this.peaks.fill(0)
     }
   }
   protected override updated() {
-    if (!this.bars.length) this.bars = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.bar'))
+    if (!this.bars.length) {
+      this.bars = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.bar'))
+      this.meters = Array.from(this.renderRoot.querySelectorAll<HTMLButtonElement>('.peak'))
+    }
     this.paint()
   }
   private stop() {
@@ -132,9 +160,11 @@ class ThirdOctave extends LitElement {
         // Scrolling away or freezing releases the worklet. Infinite peaks
         // belong to the displayed curve until a reset or a change of source.
         if (this.prefs.Hold === 2) {
-          for (let i = octaveCentres.length; i < data.length; i++)
+          for (let i = octaveCentres.length; i < sampleOffset; i++)
             data[i] = Math.max(data[i]!, this.levels[i]!)
         }
+        for (let ear = 0; ear < 2; ear++)
+          this.peaks[ear] = Math.max(this.peaks[ear]!, data[sampleOffset + ear]!)
         this.levels.set(data)
         this.paint()
       }
@@ -156,11 +186,22 @@ class ThirdOctave extends LitElement {
       bar.toggleAttribute('data-peak', peak > 0)
       bar.style.setProperty('--hold', peak ? `${100 * peak}%` : '-4px')
     }
+    // The bars follow the latest block group. Numeric maxima and clip
+    // indicators stay latched until reset, independent of display weighting.
+    for (const [ear, meter] of this.meters.entries()) {
+      const recent = this.levels[sampleOffset + ear]!
+      meter.style.setProperty('--sample', String(height(20 * Math.log10(recent))))
+      const peak = this.peaks[ear]!
+      const label = peak ? (20 * Math.log10(peak)).toFixed(1) : '−∞'
+      meter.toggleAttribute('data-clip', peak >= 1)
+      const text = (ear ? 'R ' : 'L ') + label + (peak >= 1 ? ' CLIP' : ' dBFS')
+      if (meter.textContent !== text) meter.textContent = text
+    }
     const out = this.renderRoot.querySelector('.reading')
     const value = db(this.band)
     const label = octaveLabels[this.band] + ' Hz · ' +
       (this.bars[this.band]?.hasAttribute('data-muted') ? 'Above range' : value < -72 ? '≤ −72 dB' : value.toFixed(1) + ' dB')
-    if (out) out.textContent = label
+    if (out && out.textContent !== label) out.textContent = label
     this.bars[this.band]?.setAttribute('aria-label', label)
   }
   private select(i: number) {
@@ -193,7 +234,7 @@ class ThirdOctave extends LitElement {
   }
   private save() {
     try {
-      localStorage.setItem(preferences, JSON.stringify(this.prefs))
+      localStorage.setItem(preferences, JSON.stringify({ ...this.prefs, Gain: undefined, zoomDb: this.zoomDb ?? 0 }))
       this.message = 'Saved for new analyzers'
     } catch { this.message = 'Storage unavailable' }
     this.requestUpdate()
@@ -202,6 +243,7 @@ class ThirdOctave extends LitElement {
     this.discard = this.pending
     this.node?.port.postMessage('clear')
     this.levels.fill(0, octaveCentres.length)
+    this.peaks.fill(0)
     this.paint()
   }
   protected override render() {
@@ -211,7 +253,14 @@ class ThirdOctave extends LitElement {
         <strong>⅓ octave · ${this.pre ? 'Pre' : 'Post'} EQ</strong>
         <span class="reading"></span>
       </div>
-      <div class="scale">
+      <div class="scale" @contextmenu=${(e: Event) => {
+        e.preventDefault()
+        const details = this.renderRoot.querySelector('details')
+        if (details) {
+          details.open = true
+          details.querySelector('summary')?.focus()
+        }
+      }}>
         <div class="db"><span>0</span><span>−24</span><span>−48</span><span>−72</span></div>
         <div class="bands" role="group" aria-label="Third-octave levels. Use the arrow keys to move between bands." @keydown=${this.move}>
           ${octaveCentres.map((hz, i) => {
@@ -224,18 +273,20 @@ class ThirdOctave extends LitElement {
           })}
         </div>
       </div>
-      <div class="line">
+      <div class="levels">
+        <button type="button" class="peak" aria-description="Left sample peak. Click to reset all peaks." @click=${this.clear}></button>
         <small>${this.failed ? 'AudioWorklet unavailable' : !this.scope ? 'Waiting for audio' : this.frozen ? 'Frozen' :
           choices.Mode[this.prefs.Mode] + ' · ' + choices.Weight[this.prefs.Weight] + ' · ' + choices.Gain[this.prefs.Gain]}</small>
         <button type="button" @click=${this.clear}>Reset peaks</button>
+        <button type="button" class="peak" aria-description="Right sample peak. Click to reset all peaks." @click=${this.clear}></button>
       </div>
       <details>
         <summary>Analyzer settings</summary>
         <div class="settings">${keys.map(key => html`<label>${key}
-          <select @change=${(e: Event) => this.change(key, e)}>
+          <select aria-label=${'Analyzer ' + key.toLowerCase()} @change=${(e: Event) => this.change(key, e)}>
             ${choices[key].map((value, i) => html`<option .selected=${this.prefs[key] === i}>${value}</option>`)}
           </select></label>`)}</div>
-        <div class="line"><button type="button" @click=${this.save}>Save defaults</button>
+        <div class="line"><button type="button" aria-description="Save analyzer settings and graph zoom in this browser. Gain stays local to this editor." @click=${this.save}>Save defaults</button>
           <small role="status">${this.message}</small></div>
       </details>
     </div>`

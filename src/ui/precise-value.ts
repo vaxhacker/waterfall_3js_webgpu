@@ -12,6 +12,21 @@ import { endsOf, shareOf, timeAt, type TimeSpan } from './time-span'
 import focus from './styles/focus.css'
 import styles from './styles/precise-value.css'
 
+/** Editor-local constraints. A coarser rotary step still allows exact entry. */
+export interface DialOptions {
+  range?: readonly [min: number, max: number, step: number]
+  kilohertz?: boolean
+  exactOnDoubleClick?: boolean
+}
+
+// Expand on commit, including a draft handed straight to a drag.
+function hertz(text: string) {
+  const match = /^(?:(\d+)k(\d{1,3})|(\d+(?:[.,]\d{1,3})?)\s*k(?:hz)?)$/i.exec(text.trim())
+  if (!match) return text
+  const number = match[3]?.replace(',', '.') ?? match[1] + '.' + match[2]
+  return String(Math.round(Number(number) * 1000))
+}
+
 interface Draft {
   field: Parameter
   visit: object | undefined
@@ -23,6 +38,7 @@ interface Draft {
 export class PreciseValue extends LitElement {
   static override properties = {
     scene: { attribute: false },
+    dialOptions: { attribute: false },
     param: {},
     label: {},
     value: { type: Number },
@@ -35,6 +51,7 @@ export class PreciseValue extends LitElement {
   static override styles = [focus, styles]
   declare scene?: object | undefined
   declare param: Parameter
+  declare dialOptions?: DialOptions | undefined
   declare label: string
   declare value: number
   declare text: string
@@ -112,11 +129,14 @@ export class PreciseValue extends LitElement {
     }
     let applied: number | undefined
     if (commit) {
-      const typed = this.count && input.value.trim() ? String(Number(input.value) / this.count) : input.value
+      const text = this.dialOptions?.kilohertz ? hertz(input.value) : input.value
+      const typed = this.count && text.trim() ? String(Number(text) / this.count) : text
       const value = this.span ? shareOf(this.span, input.value) : exactValue(this.param, typed)
-      if (value === undefined) {
+      const bounds = this.dialOptions?.range
+      if (value === undefined || (bounds && (value < bounds[0] || value > bounds[1]))) {
         if (focus) {
-          const [, lo, hi, step] = controls[this.param]
+          const [, min, max, step] = controls[this.param]
+          const [lo, hi] = bounds ?? [min, max] as const
           const per = this.count ?? 1, ends = this.span ? endsOf(this.span).map(end => end.toFixed(1)) : [lo * per, hi * per]
           input.setCustomValidity(`Enter ${step === 1 ? 'a whole number' : 'a number'} from ${ends.join(' to ')}.`)
           input.reportValidity()
@@ -141,7 +161,8 @@ export class PreciseValue extends LitElement {
       this.renderRoot.querySelector('button')?.focus({ preventScroll: true })
   }
   protected override render() {
-    const [, min, max] = controls[this.param]
+    const [, low, high] = controls[this.param]
+    const [min, max] = this.dialOptions?.range ?? [low, high] as const
     const range = this.span ? `${endsOf(this.span).map(end => end.toFixed(1)).join(' to ')} s`
       : this.count ? `${min * this.count} to ${max * this.count}` : `${min} to ${displayValue(this.param, max)}`
     const { draft } = this

@@ -77,10 +77,16 @@ test('Minified analyzer runs on its own without outputs and responds only when p
   for (let i = 0; i < 50; i++) assert.ok(processor.process([[input]], []))
   assert.equal(snapshot, undefined)
   processor.port.onmessage({ data: 'read' })
-  assert.equal(snapshot.length, 2 * octaveCentres.length)
+  assert.equal(snapshot.length, 2 * octaveCentres.length + 2)
   assert.ok(snapshot.every(Number.isFinite))
   near(db(snapshot[17]), -3.01, .04)
   assert.equal(snapshot[30], 0)
+  assert.deepEqual(Array.from(snapshot.slice(-2)), [1, 1])
+  // Polling starts a new full-band measurement interval without resetting
+  // the individual filter histories or the per-band hold.
+  processor.port.onmessage({ data: 'read' })
+  assert.deepEqual(Array.from(snapshot.slice(-2)), [0, 0])
+  assert.ok(snapshot[17 + octaveCentres.length] > 0)
   processor.port.onmessage({ data: 'clear' })
   processor.port.onmessage({ data: 'read' })
   assert.equal(snapshot[17 + octaveCentres.length], 0)
@@ -94,4 +100,20 @@ test('A bad input sample cannot poison a filter or the indefinite hold', () => {
   bank.process(tone(1000))
   near(db(bank.levels[0]), -3.01, .03)
   assert.ok(bank.levels.every(Number.isFinite))
+})
+
+test('Broadband sample peaks retain isolated stereo overloads and ignore invalid samples', () => {
+  for (const hold of [0, -1, 5]) {
+    const bank = octaveBank(rate, octaveCentres, { ...prefs, hold })
+    const peaks = () => Array.from(bank.levels.slice(-2))
+    bank.process(Float32Array.of(-1.25, Infinity, 0), Float32Array.of(NaN, -.5, .25))
+    bank.process(Float32Array.of(0, .125))
+    assert.deepEqual(peaks(), [1.25, .5])
+    bank.process(undefined, undefined, 128)
+    assert.deepEqual(peaks(), [1.25, .5])
+    bank.clear()
+    assert.deepEqual(peaks(), [0, 0])
+    bank.process(Float32Array.of(.125), Float32Array.of(-1.5))
+    assert.deepEqual(peaks(), [.125, 1.5])
+  }
 })

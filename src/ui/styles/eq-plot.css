@@ -89,7 +89,7 @@ polygon { fill: currentColor; opacity: .1; }
 button {
   background: #102027;
   border: 2px solid currentColor;
-  color: inherit;
+  color: var(--band, inherit);
   border-radius: 50%;
   padding: 0;
   width: 13px;
@@ -105,8 +105,8 @@ button {
 button.off { border-style: dashed; opacity: .65; }
 button[aria-pressed="true"] {
   z-index: 1;
-  background: var(--curve);
-  border-color: var(--curve);
+  background: var(--band, var(--curve));
+  border-color: var(--band, var(--curve));
   color: #05171d;
   box-shadow: 0 0 0 2px #07171e, 0 0 0 4px color-mix(in srgb, var(--curve) 35%, transparent);
   opacity: 1;

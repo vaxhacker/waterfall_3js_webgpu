@@ -60,6 +60,40 @@ label { display: grid; gap: 2px; min-width: 0; }
   .line { font-size: 11px; }
   .bar:nth-child(8) span, .bar:nth-child(18) span, .bar:nth-child(28) span { display: none; }
 }
-[data-color="1"] .bar::before { background: linear-gradient(#ffe490, var(--bars), #eb7846); }
-[data-color="2"] .bar::before { background: repeating-linear-gradient(to top, var(--bars) 0 6%, transparent 6% 8%); }
+/* Meter segments and copper warning thresholds stay on the dB grid
+   while the bar moves. Glacier is solid and Lilac uses a rounded trace. */
+[data-color="1"] .bar::before, [data-color="2"] .bar::before {
+  transform: none;
+  clip-path: inset(calc(100% - 100% * var(--level, 0)) 0 0);
+}
+[data-color="1"] .bar::before { background: linear-gradient(#ff6a46 0 8.33%, #ffdf87 8.33% 25%, var(--bars) 25%, #9f5344); }
+[data-color="2"] .bar::before { background: repeating-linear-gradient(to top, var(--bars) 0 3px, transparent 3px 4px); }
 [data-color="3"] .bar::before { background: linear-gradient(#f1dbff, var(--bars), #6351a0); border-radius: 8px 8px 0 0; }
+
+.levels {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  text-align: center;
+  gap: 5px 10px;
+}
+.peak {
+  min-width: 13ch;
+  position: relative;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.peak::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  transform-origin: left;
+  transform: scaleX(var(--sample, 0));
+  background: var(--bars);
+}
+button.peak[data-clip] { color: #fff4dc; background: #8c3527; border-color: #ffb591; }
+@container (width < 470px) {
+  .levels { grid-template-columns: repeat(2, minmax(0, 1fr)); font-size: 11px; }
+  .peak { grid-row: 1; min-width: 0; }
+}

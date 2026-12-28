@@ -31,7 +31,10 @@ export interface OctaveOptions {
  * prototype into two additional real biquads. Cascading three identical
  * bandpasses would move the −3 dB edges inwards. */
 export function octaveBank(rate: number, centres: readonly number[], options: OctaveOptions) {
-  const levels = new Float32Array(2 * centres.length)
+  // A single snapshot holds current bands, held bands, then unweighted
+  // L/R sample peaks. Keep even a one-frame transient until the next poll.
+  const stereo = 2 * centres.length
+  const levels = new Float32Array(stereo + 2)
   const edge = 10 ** .05
   function create(hz: number, index: number) {
     if (hz * edge >= rate / 2) return undefined
@@ -100,9 +103,18 @@ export function octaveBank(rate: number, centres: readonly number[], options: Oc
   return {
     levels,
     clear() {
+      levels.fill(0, stereo)
       for (const band of bands) band?.clear()
     },
     process(left: Float32Array | undefined, right = left, frames = left?.length ?? 0) {
+      let l = levels[stereo]!, r = levels[stereo + 1]!
+      for (let i = 0; i < frames; i++) {
+        const a = Math.abs(left?.[i] ?? 0), b = Math.abs(right?.[i] ?? 0)
+        if (Number.isFinite(a) && a > l) l = a
+        if (Number.isFinite(b) && b > r) r = b
+      }
+      levels[stereo] = l
+      levels[stereo + 1] = r
       for (let i = 0; i < bands.length; i++) bands[i]?.read(left, right, frames)
     },
   }
@@ -124,7 +136,10 @@ export function octaveSource() {
       this.bank = create(sampleRate, centres, processorOptions)
       this.lastFrame = currentFrame
       this.port.onmessage = ({data}) => {
-        if (data === 'read') this.port.postMessage(this.bank.levels)
+        if (data === 'read') {
+          this.port.postMessage(this.bank.levels)
+          this.bank.levels.fill(0, 2 * centres.length)
+        }
         if (data === 'clear') this.bank.clear()
         if (data === 'close') this.open = false
       }

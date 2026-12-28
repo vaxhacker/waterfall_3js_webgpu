@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { controls, defaults, preset, settingNames } from './src/sim/settings'
       export { laterDefaults } from './src/sim/later-settings'
-      export { eqCurve, eqRecipes, outputEQDefaults } from './src/sim/equalizer'
+      export { eqPlan, eqCurve, eqRecipes, outputEQDefaults } from './src/sim/equalizer'
       export { channelIds, deviceKeys, insertOwners, localPatch } from './src/sim/insert-design'
       export { equalizerAddress } from './src/ui/eq-address'
       export { presetPatch, restorePatch, sceneJSON, restoreScene, validateSettings } from './src/sim/config'
@@ -115,4 +115,15 @@ test('files, patches and share links preserve independent engines, both lanes an
   for (const [key, bad] of [['audioEqEngine', 5], ['audioFxTapeAEqOversample', 2], ['audioMixFallsBass', 25]]) {
     assert.throws(() => m.validateSettings({ ...current, [key]: bad }), key)
   }
+})
+
+test('Filter solo applies a subset of the authored curve independently of region audition and Hunt', () => {
+  const patch = { ...m.outputEQDefaults, audioEqEngine: 1, audioEqLowCut: 80, audioEqCGain: -5,
+    audioEqAGain: 3, audioEqDGain: 6, audioEqMode: 1 }
+  const plan = m.eqPlan('audio', patch, { lane: 0, filters: [3, 2] })
+  assert.deepEqual(plan.common, [])
+  assert.deepEqual(plan.lanes[0].filters.map(f => f.gain), [-5, 6])
+  assert.equal(plan.lanes[1].level, 0)
+  assert.equal(m.eqPlan('audio', patch, { lane: 0, band: 3 }).lanes[0].filters[0].type, 'bandpass')
+  assert.equal(m.eqPlan('audio', patch).common.length, 1)
 })
