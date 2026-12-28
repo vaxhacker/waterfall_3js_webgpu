@@ -10,16 +10,15 @@ const rowBytes = 4 * mosaicWidth
 const bytes = rowBytes * mosaicHeight
 
 export class PictureReader {
-  private readonly pipeline: GPURenderPipeline
   private readonly sampler: GPUSampler
   private readonly mosaic: GPUTexture
   private readonly result: GPUBuffer
   private busy = false
   private closed = false
 
-  constructor(readonly device: GPUDevice) {
+  static async prepare(device: GPUDevice) {
     const module = device.createShaderModule({ label: 'Picture mosaic', code: shader })
-    this.pipeline = device.createRenderPipeline({
+    return device.createRenderPipelineAsync({
       label: 'Picture mosaic',
       layout: 'auto',
       vertex: { module, entryPoint: 'vertex' },
@@ -30,6 +29,8 @@ export class PictureReader {
         targets: [{ format: 'rgba8unorm' }],
       },
     })
+  }
+  constructor(readonly device: GPUDevice, private readonly pipeline: GPURenderPipeline) {
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' })
     this.mosaic = device.createTexture({
       label: 'Picture mosaic',

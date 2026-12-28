@@ -456,6 +456,37 @@ test('a morph that stops over a lake cliff keeps its rock until the worker has c
   }
 })
 
+test('a pick starts the rock contact passes alongside the terrain and reuses them on arrival', async () => {
+  for (const name of ['Zebra, Very Close', 'Through the Spokes']) {
+    const s = m.preset(m.presets.findIndex(item => item.name === name))
+    const { renderer, device, rig, sim, maps, output } = setup(m.preset(0))
+    const { jobs, drawn } = gated(device)
+    try {
+      assert.equal(m.landscapes.terrain(s), undefined, name)
+      const cut = renderer.prefetch(s, 'cut')
+      const count = jobs.length
+      const spray = jobs.find(job => job.name.startsWith('particleFS'))
+      assert.ok(spray, name)
+      for (const job of jobs) if (job !== spray) job.finish()
+      assert.equal(await settled(cut), true, 'a possible strike must not hold an unobstructed cut')
+      m.landscapes.read(s)
+      const landing = renderer.prepareLand(s)
+      assert.equal(await settled(landing), false, 'the confirmed strike joins its earlier job')
+      spray.finish()
+      await landing
+      assert.equal(jobs.length, count, name)
+      renderer.clear()
+      rig.frame(s)
+      renderer.render(output, rig, sim, s, 0)
+      assert.deepEqual(drawn, [], name)
+    } finally {
+      renderer.destroy()
+      maps.destroy()
+      output.destroy()
+    }
+  }
+})
+
 test('a direct cut prepares only the incoming water, including when its rocks arrive later', async () => {
   for (const name of ['The Red Comes Back', 'Miners Falls']) {
     const index = m.presets.findIndex(item => item.name === name)

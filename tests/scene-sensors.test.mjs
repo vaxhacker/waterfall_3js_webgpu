@@ -646,7 +646,7 @@ if (process.env.CASCADE_DAWN) test('WebGPU picture sampling keeps orientation, s
       const picture = device.createTexture({
         size: [256, 144], format, usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
       })
-      const reader = new m.PictureReader(device)
+      const reader = new m.PictureReader(device, await m.PictureReader.prepare(device))
       const mosaic = chain.scene.picture
       mosaic.reset()
       const read = async (red) => {

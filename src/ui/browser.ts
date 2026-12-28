@@ -109,6 +109,7 @@ export type Preview = (
 export class PresetBrowser extends LitElement {
   static override properties = {
     preview: { attribute: false },
+    preparePick: { attribute: false },
     options: { attribute: false },
     index: { type: Number },
     endpoint: {},
@@ -160,6 +161,9 @@ export class PresetBrowser extends LitElement {
 
   private tiles: LiveTiles | undefined
   declare preview?: Preview
+  declare preparePick?: (index: number) => void
+  private single = -1
+  private prepareTimer = 0
   declare options?: SlideOptions
   private pending = 0
   private stop: (() => void) | undefined
@@ -204,6 +208,7 @@ export class PresetBrowser extends LitElement {
   }
   private releaseRatings: (() => void) | undefined
   override disconnectedCallback() {
+    clearTimeout(this.prepareTimer)
     this.releaseRatings?.()
     this.releaseNote?.()
     this.seenNote = ''
@@ -265,6 +270,16 @@ export class PresetBrowser extends LitElement {
     )
   }
   protected override updated(changes: Map<PropertyKey, unknown>) {
+    if (changes.has('query') || changes.has('preparePick') || changes.has('group') ||
+        changes.has('tags') || changes.has('starred') || changes.has('rated') || changes.has('seed')) {
+      clearTimeout(this.prepareTimer)
+      const index = this.single
+      if (this.preparePick && index >= 0 && this.query.trim()) {
+        this.prepareTimer = window.setTimeout(() => {
+          if (this.isConnected && index === this.single && !this.stop) this.preparePick?.(index)
+        }, 120)
+      }
+    }
     if (changes.has('rolling') || changes.has('preview')) {
       this.tiles?.destroy()
       this.tiles = undefined
@@ -707,6 +722,7 @@ export class PresetBrowser extends LitElement {
     const active = searchTags(this.query)
     const sections = this.candidates()
     const count = sections.reduce((n, g) => n + g.items.length, 0)
+    this.single = count === 1 ? sections[0]?.items[0]?.index ?? -1 : -1
     const scene =
       sceneCatalog()[this.inspected] ??
       sections.flatMap((g) => g.items).find((item) => item.index === this.index) ??

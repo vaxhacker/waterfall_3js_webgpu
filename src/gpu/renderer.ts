@@ -751,7 +751,7 @@ export class Renderer {
   prefetch(s: Settings, compile: boolean | 'cut' = true, blends?: readonly Settings[]) {
     streamedMaps(this.maps)?.request(s)
     if (!compile) return
-    return this.p.gather(() => {
+    const required = this.p.gather(() => {
       // A cut resets Looks before its first frame. It never interpolates from
       // the outgoing sheet or needs a clean copy of a stained waterfall.
       if (compile === 'cut') return this.hint(s, false, 'cut')
@@ -763,6 +763,21 @@ export class Renderer {
       else if (boiling(s).heat) this.warmSplash(s, ['glass'])
       else if (s.checkerBall) this.warmSplash(s, ['bodies'])
     }, !!blends)
+    // The worker may find a ledge only after the other shaders have finished.
+    // Start those alternatives now, outside the wait for a clear waterfall.
+    if (compile === 'cut' && !this.miniature && !this.p.oneByOne) this.anticipateContact(s)
+    return required
+  }
+  private anticipateContact(s: Settings) {
+    s = sceneFrame(s)
+    if (!canStrikeRock(s) || s.rockSpray || stainActive(s) || boils(s) ||
+        !(s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled) ||
+        this.matches(s) || landscapes.terrain(s)) return
+    const [zones, masked] = coverageUniforms(s), shaped = zones ? !!masked : undefined
+    const sheet = sheetLook(s)
+    this.p.warm(fallsPass('Curtain', 'struck', sheet), shaped)
+    if (photographic(s) && shareOf(s, 'Water') > 0) this.p.warm(fallsPass('Glisten', 'struck', sheet), shaped)
+    this.p.warm('struckSpray', shaped)
   }
   /** What a splash is drawn with. It can come in any scene, whenever someone touches the pool. */
   private warmSplash(s: Settings, parts: readonly ('bodies' | 'crown' | 'glass')[] = ['bodies', 'crown', 'glass']) {
@@ -780,9 +795,10 @@ export class Renderer {
   }
   /** Compile one effect that a scene lacks, while another plays. Gives nothing
    * once the scene has them all. */
-  compileAhead(s: Settings) {
+  compileAhead(s: Settings, includeContact = false) {
     return this.p.lookAhead(() => {
       this.hint(s, false)
+      if (includeContact) this.anticipateContact(s)
       this.warmSplash(s)
     })
   }

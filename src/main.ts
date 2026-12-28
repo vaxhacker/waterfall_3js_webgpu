@@ -3331,13 +3331,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.lab.camera.frame(this.editable, base.diveEnabled)
   }
   private load(index: number, kind: 'open' | 'browse' = 'open') {
+    const start = performance.now(), source = this.popup === 'presets' ? 'picker' : kind
     this.resetTrack()
     this.edits.expect = kind
     this.opened = {}
     this.newScene()
     this.lab.index = (index + presets.length) % presets.length
     this.lab.settings = this.keepVolume(preset(this.index, this.lab.settings))
-    this.lab.clear()
+    this.lab.clear(undefined, { start, source })
     this.achievements.switched(this.index)
     if (kind === 'browse') popularity('scene_browse', this.index)
     this.achievements.visited(presets[this.index]?.name, this.lab.settings)
@@ -3715,6 +3716,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         devices: this.devices,
         tour, live, index: this.index, popup: this.popup, presenting: this.presenting,
         mixing: !!this.lab.crossfader, mixCollapsed: this.mixCollapsed, ready: this.lab.ready,
+        loading: this.waiting && this.lab.switching,
         macrosOpen: this.macrosOpen, toggleMacros: this.toggleMacros, openMix: () => this.openMix(),
         random: this.presenting ? nothing : this.randomButton(),
         stepScene: direction => this.stepScene(direction), stepCue: this.stepCue, jumpToCue: this.jumpToCue,
@@ -4149,6 +4151,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                   this.popup === 'presets'
                     ? html`<preset-browser
                         .preview=${lab.ready ? lab.preview : undefined}
+                        .preparePick=${lab.ready && !this.tourPicker && !this.mixPicker ? lab.preparePick : undefined}
                         @dismiss=${() => this.menu(null)}
                         .index=${this.tourPicker?.scene ??
                           (lab.crossfader && this.mixPicker ? lab.crossfader.slot(this.mixPicker).index : this.index)}
