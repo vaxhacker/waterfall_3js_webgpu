@@ -74,7 +74,7 @@ import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
-import { copySettings, draftFrame, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
+import { copySettings, draftFrame, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Parameter, type Settings, type Tool } from './sim/settings'
 
 const log = logger('Sound')
 const pictures = logger('Graphics')
@@ -1213,6 +1213,9 @@ export class Lab {
       asked = true
       return !!waiting?.()
     }
+  }
+  finishDrag(key: Parameter) {
+    this.rock.release(this.settings, key)
   }
   /** After an edit, show each new landscape as soon as the worker has built
    * it. Until then the frame keeps the last settings that have one, so the

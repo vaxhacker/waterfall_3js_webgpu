@@ -123,6 +123,30 @@ test('a drag builds the rock a few times a second and ends on the last one, and 
   }
 })
 
+test('only the released rock skips the wait, even across edits before a draw', () => {
+  const base = falls['Sable steps']
+  for (const key of [...m.slideKeys, 'lip']) {
+    const drag = new m.SlideDrag()
+    drag.next(base, 1)
+    const changed = { ...base, [key]: base[key] + (key === 'slideSteps' ? 1 : .05) }
+    drag.edit(changed)
+    const drawn = drag.next(changed, 1.01)
+    assert.equal(drawn[key], base[key], key)
+    drag.release(changed, key)
+    const lighter = { ...changed, exposure: changed.exposure + 1 }
+    drag.edit(lighter)
+    assert.equal(drag.next(lighter, 1.02), lighter, key)
+
+    drag.edit(base)
+    drag.release(base, key)
+    const newer = { ...base, slideRun: base.slideRun + .1 }
+    drag.edit(newer)
+    drag.release(base, key)
+    assert.equal(m.slideShape(drag.next(newer, 1.03)), m.slideShape(lighter), key)
+    assert.equal(drag.next(newer, 1.34), newer, key)
+  }
+})
+
 test('the land knows of the slide: stones at its foot lie in the pool, and other land stays as it is', () => {
   const free = m.preset(m.presets.findIndex((p) => p.name === 'Emerald Falls')), slid = { ...free, slideRun: 3.4 }
   assert.notEqual(m.fieldKey(free), m.fieldKey(slid))

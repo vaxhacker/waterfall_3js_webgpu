@@ -2858,6 +2858,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const live = detail.hold.value === undefined ? editable
       : bank ? this.mixerSample(bank) : modulate(editable, lab.sim.signalTime, lab.chain)
     this.drivers.take('hand', detail, editable, live, sceneToken(bank ?? this.sceneOwner))
+    if (bank === undefined && detail.hold.value === undefined && detail.hold.moved) lab.finishDrag(detail.key)
     this.renderRoot?.querySelector<ManualIndicator>('manual-indicator')?.track?.(detail)
     lab.invalidate()
   }
