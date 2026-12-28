@@ -44,7 +44,6 @@ export function pourModel(source: Settings, walker: boolean, time: number) {
   const drag = syrupDrag(s)
   const flight = airTime(s)
   // The reservoir can release a different volume between control edits.
-  // Keep one discharge for the whole profile and any later probe moves.
   const flow = riverFlow(s)
   const monitorGate = worksRunning(s) && !!worksFrame(s)
   const section = jetSection(s, 1, flow)

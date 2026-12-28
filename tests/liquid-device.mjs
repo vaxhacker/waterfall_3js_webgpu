@@ -72,8 +72,6 @@ export async function checkLiquids(page, browser, code) {
     const info = await face.evaluate(el => {
       const scope = el.shadowRoot.querySelector('pour-scope')
       const roots = [el.shadowRoot, scope.shadowRoot, ...Array.from(el.shadowRoot.querySelectorAll('flow-slider, flow-select'), f => f.shadowRoot)]
-      const response = el.shadowRoot.querySelector('pour-response')
-      if (response) roots.push(response.shadowRoot)
       const over = roots.flatMap(root => Array.from(root.querySelectorAll('article, section, .knobs, .amount, .materials, .caption, dl, .row, .letters, label, precise-value'),
         node => [node.localName, node.className, node.scrollWidth - node.clientWidth, node.textContent.trim().slice(0, 17)])).filter(row => row[2] > 2)
       return { width: el.clientWidth, height: el.scrollHeight, spill: el.scrollWidth - el.clientWidth, over }
@@ -180,6 +178,9 @@ export async function checkLiquids(page, browser, code) {
   try {
     await scope.waitFor()
     await sheet('water', 900)
+    assert.equal(await face.locator('pour-response').count(), 0)
+    assert.ok(await slider('Viscosity').isEnabled())
+    assert.ok(await slider('Liquid B share').isEnabled())
     assert.ok(await slider('Marbling').isDisabled())
     assert.ok(await slider('Ratio bias').isDisabled())
     assert.equal(await finish.count(), 0)
@@ -228,18 +229,15 @@ export async function checkLiquids(page, browser, code) {
       const body = await change({ viscosity: 720 })
       const label = panel.shadowRoot.querySelector('.knob output')?.textContent
       const glass = panel.shadowRoot.querySelector('pour-scope').shadowRoot
-      const graph = panel.shadowRoot.querySelector('pour-response').shadowRoot
       const share = glass.querySelector('input').ariaValueText
       const amount = glass.querySelector('.axes span').textContent
-      const setting = graph.querySelector('.response input').valueAsNumber
-      const marker = graph.querySelector('.response .marker').style.left
       panel.removeController(watch)
       panel.live = original
       await panel.updateComplete
-      return { sound, ratio, body, label, share, amount, setting, marker }
+      return { sound, ratio, body, label, share, amount }
     })
     assert.deepEqual(live, { sound: 0, ratio: 1, body: 2, label: 'Live 720 mPa·s',
-      share: '37.0%', amount: '↔ B 45.0 mL', setting: 37, marker: '45%' })
+      share: '37.0%', amount: '↔ B 45.0 mL' })
     assert.equal(await writes(), 1)
     for (const width of [900, 650, 390, 270]) {
       await sheet('love', width)

@@ -30,9 +30,9 @@ The meter tracks bulk water before artistic pulsation, spray, ice, evaporation a
 
 ## Mix four liquids
 
-Open **Apps → Liquid Love** and select **Prism tide**. Drag across the beaker to change the proportion of B. Drag vertically for marbling. The outer rails add C and D. The inlet readings show millilitres and each ingredient’s share of the whole batch. The probe below the glass samples fall speed, core thickness and air at a chosen distance down the sheet.
+Open **Apps → Liquid Love** and select **Prism tide**. Drag across the beaker to change the proportion of B. Drag vertically for marbling. The outer rails add C and D. The inlet readings show millilitres and each ingredient’s share of the whole batch. Adjust **Viscosity** under **Liquid A** and watch the blended viscosity below the glass.
 
-![The 500 mL beaker, two additional dosing rails, viscosity graph and waterfall probe](studio-27/prism-tide-900.png)
+[Earlier layout of the Prism tide mixer](studio-27/prism-tide-900.png)
 
 | Prism tide | Maple cream | Ember glass |
 | --- | --- | --- |
