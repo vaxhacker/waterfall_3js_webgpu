@@ -1158,6 +1158,18 @@ fn arrivalFlow(travel: f32) -> f32 {
   return mix(g.fluid.x, flow, g.fallMotion.x);
 }
 
+// The second set of sixteen samples carries runoff beyond the first impact.
+fn runoffFlow(t: f32) -> f32 {
+  if (t <= 1.) {
+    return arrivalFlow(t);
+  }
+  let cell = min(15.9999, (t - 1.) * 15.);
+  let i = u32(cell);
+  let j = max(i, 1u) - 1u;
+  let a = select(g.runoff[j / 4u][j % 4u], g.discharge[3].w, i == 0u);
+  return mix(g.fluid.x, mix(a, g.runoff[i / 4u][i % 4u], fract(cell)), g.fallMotion.x);
+}
+
 // Velocity of a material point on the ballistic sheet. Reuse at the pool
 // seam so a speed mask doesn't cut off just above the foam.
 fn sheetSpeed(travel: f32, height: f32) -> f32 {

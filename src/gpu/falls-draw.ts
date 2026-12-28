@@ -34,13 +34,19 @@ export function prepareFalls(assets: RenderAssets, curtain: Curtain) {
     pass.setIndexBuffer(assets.grid(m), gridFormat(m))
   }
 
+  // The basin holds still water even after the last parcel has fallen.
+  function basin(pass: GPURenderPassEncoder, variant: Variant, behind?: GPUBindGroup) {
+    pass.setPipeline(variant(p.upperPool))
+    if (behind) pass.setBindGroup(1, behind)
+    pass.draw(upperPoolVertices)
+  }
+
   // Draw the far sheet first, then the water below it, then the near sheet.
   // Each drop owns three sheet instances, even with no glints.
   function opaqueSheets(pass: GPURenderPassEncoder, variant: Variant, m: number, count: number) {
     pass.drawIndexed(m * m * 6, count)
     if (rock !== 'courses') return
-    pass.setPipeline(variant(p.upperPool))
-    pass.draw(upperPoolVertices)
+    basin(pass, variant)
     pass.setPipeline(variant(p.falls('Curtain', rock, look, stain, boil)))
     pass.drawIndexed(m * m * 6, count, 0, 0, 3)
   }
@@ -85,5 +91,5 @@ export function prepareFalls(assets: RenderAssets, curtain: Curtain) {
     if (s.freeze > 0 && rock !== 'courses') ice(pass, variant(p.ice))
   }
 
-  return { draw, probe }
+  return { draw, probe, basin }
 }

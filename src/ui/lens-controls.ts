@@ -27,6 +27,9 @@ import { gorgeLand } from '../sim/basalt-gorge'
 import { multnomahViews } from '../sim/multnomah-views'
 import { matchesRecipe } from './recipes'
 import overlookPhoto from './samples/multnomah-overlook.webp'
+import tiersPhoto from './samples/multnomah-tiers.webp'
+import basinPhoto from './samples/multnomah-basin.webp'
+import outletPhoto from './samples/multnomah-outlet.webp'
 import upperPhoto from './samples/multnomah-upper.webp'
 import archPhoto from './samples/multnomah-arch.webp'
 import deckPhoto from './samples/multnomah-deck.webp'
@@ -34,7 +37,10 @@ import railPhoto from './samples/multnomah-rail.webp'
 import mossPhoto from './samples/multnomah-moss.webp'
 import poolPhoto from './samples/multnomah-pool.webp'
 
-const multnomahImages = { overlook: overlookPhoto, upper: upperPhoto, arch: archPhoto, deck: deckPhoto, rail: railPhoto, moss: mossPhoto, pool: poolPhoto } satisfies Record<keyof typeof multnomahViews, string>
+const multnomahImages = {
+  overlook: overlookPhoto, tiers: tiersPhoto, upper: upperPhoto, basin: basinPhoto, outlet: outletPhoto,
+  arch: archPhoto, deck: deckPhoto, rail: railPhoto, moss: mossPhoto, pool: poolPhoto,
+} satisfies Record<keyof typeof multnomahViews, string>
 
 type Dial = Extract<typeof lensKeys[number], keyof typeof controls>
 const manualHint = 'Use the saved focus distance and sweep. A focus ring adjustment also selects Manual.'
@@ -286,7 +292,7 @@ export class LensControls extends InstrumentPanel {
     return html`<section class="multnomah-strip" aria-label="Basalt gorge cameras">
       <strong>Basalt gorge</strong>
       <span>Choose a camera · keeps the water and weather</span>
-      <div>
+      <div class=${crossing ? 'crossing' : 'ravine'}>
         ${cameras.map(([id, { label, hint, patch }]) => html`
           <button type="button" data-tip=${hint} aria-description=${hint}
             aria-pressed=${matchesRecipe(this.settings, patch)}

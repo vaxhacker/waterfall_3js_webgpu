@@ -408,17 +408,6 @@ fn runoffPoint(route: Spill, station: u32) -> vec3f {
   return mix(g.rockTrace[n].xyz, g.rockTrace[n + 6u].xyz, route.f);
 }
 
-fn runoffFlow(t: f32) -> f32 {
-  if (t <= 1.) {
-    return arrivalFlow(t);
-  }
-  let cell = min(15.9999, (t - 1.) * 15.);
-  let i = u32(cell);
-  let j = max(i, 1u) - 1u;
-  let a = select(g.runoff[j / 4u][j % 4u], g.discharge[3].w, i == 0u);
-  return mix(g.fluid.x, mix(a, g.runoff[i / 4u][i % 4u], fract(cell)), g.fallMotion.x);
-}
-
 // Where the falls strike rock, rock-spray.wgsl replaces these six functions.
 // As written here they leave the water alone.
 struct RockThrow {
@@ -532,7 +521,11 @@ fn sheetWhole(instance: u32, x: f32, t: f32, history: f32, lag: f32) -> SheetPoi
   // with them. A part that left earlier is less far behind the water, by lag.
   let beadTime = laneTime - lag;
   let advected = sheetClock(beadSeconds(beadTime * g.physics.z), fallFlight(laneTime), MESH);
-  let feed = arrivalFlow(fall + history) * releasePulse(clock);
+  var rate = arrivalFlow(fall + history);
+  if (twoCourses) {
+    rate = runoffFlow(fall + history);
+  }
+  let feed = rate * releasePulse(clock);
   let flow = sqrt(feed / 10.5);
   let channel = noise(vec2f(x * 11. + s.x * 5., 13.));
   let overhang = (channel - 0.5) * g.cascade.w;
