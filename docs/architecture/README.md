@@ -185,7 +185,7 @@ To trace a silent response, start with [the detector tests](../../tests/sidechai
 
 ### Meter suite
 
-Open **Sound → SPECTRASCOPE → Meter suite**. Choose Master to see the final speaker feed through A/B fades, a return for wet audio or a source for the leading deck’s dry strip. Start sound separately. A silent strip stays silent. A changed source or replacement tap starts a new measurement.
+Open **SPECTRASCOPE** from Apps and choose **Meter suite**. Choose Master to see the final speaker feed through A/B fades, a return for wet audio or a source for the leading deck’s dry strip. Start sound separately. A silent strip stays silent. A changed source or replacement tap starts a new measurement.
 
 Choose a workspace or toggle individual panels in the order you want them. **Focus** isolates one panel. The arrow opens it in a separate browser window and **Dock** brings it back. **Freeze** holds the display while the meters keep counting. **Process** pauses just the loudness pass. Use Reset for a new pass, Reset LU for loudness alone or Reset levels for the RMS history. Setup → Presets can save, star, import or export layouts and colors locally. “Measure after closing” keeps an existing session alive until sound turns off. This option is cleared on import.
 
@@ -198,5 +198,7 @@ Choose a workspace or toggle individual panels in the order you want them. **Foc
 [The audio observer](../../src/sim/meter-tap.ts) has no outputs and uses the same module loader as the inserts. Only **Listen · Master** temporarily routes the speaker connection through the selected A, C or K filter with 6 dB of attenuation. It ends on losing focus or leaving setup. Recording, broadcast and analysis keep the original signal.
 
 [The processor](../../src/audio/meter-kernel.ts) follows the actual context rate and sends 50 ms blocks with peak-preserving stereo points. [Session statistics](../../src/audio/meter-session.ts) use K-weighted 400 ms blocks at 100 ms intervals for integrated loudness, a −70 LUFS absolute floor and a default −10 LU relative gate. Short-term loudness uses 3 seconds. Range uses the 10th and 95th percentiles with its own −20 LU gate. Energy sums use doubles, with 0.01 LU bins at gate and percentile boundaries. The last 120 seconds of display data are retained separately. Fourfold interpolation uses a windowed sinc. Delivery profiles are editable monitoring references. The implementation has no formal conformance certification.
+
+Run `node tests/meter-suite-device.mjs` for the muted Chrome check. It exercises the real worklet, keyboard controls, narrow layouts and a detached meter.
 
 Design references include the [PSP Metra manual](https://www.pspaudioware.net/UserArea/media/manuals/PSP%20Metra%20Operation%20Manual.pdf), [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770/en) and [EBU Tech 3342](https://tech.ebu.ch/docs/tech/tech3342.pdf). Run `node --test tests/meter-suite.test.mjs` for deterministic signals and `node tests/meter-suite-device.mjs` for the muted Chrome component check.

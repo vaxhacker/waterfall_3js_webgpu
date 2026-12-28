@@ -80,10 +80,6 @@ button, .file { cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
 button:hover:enabled, .file:hover, select:hover, input:hover { border-color: var(--left); }
 button[aria-pressed="true"] { background: var(--left); color: var(--glass); border-color: var(--left); }
-button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible, .file:focus-within {
-  box-shadow: 0 0 0 2px var(--glass), 0 0 0 4px var(--warm);
-  z-index: 1;
-}
 select, input { padding-inline: 5px; color-scheme: dark; }
 option { background: #102428; color: #f4faf6; }
 select { width: 100%; text-overflow: ellipsis; }
@@ -225,7 +221,14 @@ td:nth-child(3):not(:last-child) { color: var(--right); }
   .status { margin-left: 0; }
   footer label { max-width: none; }
 }
+/* A chart paints its entire surface. Highlight the reading under it. */
+button:focus-visible, nav button:focus-visible, input:focus-visible, select:focus-visible,
+.file:focus-within, canvas:focus-visible + output {
+  background: var(--warm);
+  color: var(--glass);
+}
 @media (forced-colors:active) {
+  .file:focus-within { outline: 2px solid Highlight; outline-offset: 2px; }
   canvas { forced-color-adjust: none; }
   button[aria-pressed="true"] { border: 2px solid Highlight; }
 }
