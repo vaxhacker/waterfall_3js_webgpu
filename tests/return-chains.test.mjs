@@ -459,6 +459,12 @@ test('landscape effects listen to the world on one source without starting instr
     const full = m.modulate(s, 0, { value: 0, lane: () => 1 })
     assert.equal(Object.keys(s.routes).length, 2)
     for (const [key, mask] of Object.entries(s.routes)) {
+      // Same destination and amount, different source travel. Keep
+      // the learned connection, but release the stock program name.
+      const range = { ...s.routeRanges[key][16], sourceMin: 65, sourceMax: 95 }
+      const custom = { ...s, routeRanges: { ...s.routeRanges, [key]: { 16: range } } }
+      assert.ok(!program.matches(custom), key)
+      assert.equal(({ ...custom, ...program.resolve(custom) }).routeRanges[key][16], range)
       const { min, max } = s.routeRanges[key][16]
       const direction = s.routeAmounts[key][16]
       assert.equal(mask, 16)

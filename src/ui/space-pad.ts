@@ -8,7 +8,10 @@ type Axis = readonly [SpaceKey, SpaceKey]
 const axes = {
   comb: ['audioCombPitch', 'audioCombRing'],
   tape: ['audioEchoTreble', 'audioEchoFeedback'],
-  spring: ['audioEchoDrive', 'audioEchoSpring'],
+  // Spring only takes its feed ahead of the record amplifier. With no
+  // tape head selected Drive has no sound. Duck controls the space left
+  // for the next attack on either tank, even with the reel parked.
+  spring: ['audioEchoDuck', 'audioEchoSpring'],
   cloud: ['audioDubCenter', 'audioDubRegen'],
 } as const satisfies Record<string, Axis>
 

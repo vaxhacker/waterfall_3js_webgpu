@@ -49,7 +49,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     const s = this.settings, k = this.keys
     const spring = Math.round(s[k.audioEchoMode]) >= 4
     const reel = s[k.audioEchoStock] >= .5 || s[k.audioEchoRecordValve] >= .5 || s[k.audioEchoPlayValve] >= .5
-    const label = Math.round(s[k.audioEchoMode]) === 11 ? 'Spring only · select a tape head to hear the reel'
+    const label = Math.round(s[k.audioEchoMode]) === 11 ? 'Spring only · drag right for Duck, up for Spring'
       : reel ? 'Each repeat passes through Tape' : 'Choose a valve or stock to engage Tape'
     return html`<section class="reel" aria-label="Echo tape and spring">
       <header><strong>Record loop</strong><span>${label}</span></header>

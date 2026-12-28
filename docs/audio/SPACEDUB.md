@@ -49,7 +49,7 @@ Head clock sets the first tap in milliseconds or a division of scene tempo. The 
 
 The **Playback heads** menu compares the twelve routings at 50% feedback. The pad follows the current Feedback and Spring settings. H1 to H3 mark the three head positions. Amber bars include a direct tap. Green bars show later feedback. Each column is one clock interval. The blue trace represents the spring. This timing diagram leaves out saturation, tape motion and filtering.
 
-The settings follow the [Roland mode table and head spacing](https://cdn.roland.com/assets/media/pdf/RE-20_OM.pdf#page=18). In Spring only the vertical pad axis controls Spring. The Space Echo deck rolls off the top, Dub desk leaves more treble and Worn tape sums the tape input to mono, with stronger wow and saturation. Crossfeed only recirculates the tape. The parallel spring has its own decay and stereo path.
+The settings follow the [Roland mode table and head spacing](https://cdn.roland.com/assets/media/pdf/RE-20_OM.pdf#page=18). In **Spring only**, drag right to increase **Duck** and up to raise **Spring**. Try a few short drum hits. More Duck clears room for each attack and lets the tank rise between hits. The tank takes its signal before the record amplifier, so Drive waits for a tape head. The Space Echo deck rolls off the top, Dub desk leaves more treble and Worn tape sums the tape input to mono, with stronger wow and saturation. Crossfeed only recirculates the tape. The parallel spring has its own decay and stereo path.
 
 ## Recording the feedback through Tape
 
