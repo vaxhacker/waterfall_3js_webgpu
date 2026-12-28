@@ -88,7 +88,7 @@ export class SidechainFields extends LitElement {
   `]
   constructor() {
     super()
-    new VisibleMeter(this, 100, () => this.active && !this.inline && !!this.chain)
+    new VisibleMeter(this, 100, () => this.active && !!this.chain && (!this.inline || !!this.value.range))
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -176,9 +176,9 @@ export class SidechainFields extends LitElement {
         ${quiet === peak ? html`<small>${!depth ? 'Shared depth is zero.' : !amount ? 'Amount is zero.' : 'No travel. Reverse the amount or widen the range.'}</small>` : nothing}
         ${moved.length ? html`<small>${key === base.octopus.source ? 'Octopus' : 'Macro'} moves ${moved.map(k => targetLabel(base,k)).join(', ')}.</small>` : nothing}
         ${this.envelope(lane)}
-        <route-range mic .param=${key} .range=${range} .depth=${depth}
+        <route-range mic .param=${key} .range=${range} .depth=${depth} .level=${level} .source=${source}
           @edit-range=${(e: CustomEvent<RouteRange | null>) => this.change({ range: e.detail ?? undefined })}>
-            ${range ? guard([key, label, base[key], amount, depth, range.min, range.max, range.scale, range.curve], () => {
+            ${range ? guard([key, label, base[key], amount, depth, range.min, range.max, range.scale, range.curve, range.sourceMin, range.sourceMax], () => {
               const [, min, max] = controls[key]
               const position = logarithmicDial(key)
                 ? (x: number) => Math.log(project(x) / min) / Math.log(max / min)
@@ -189,7 +189,7 @@ export class SidechainFields extends LitElement {
               </figure>`
             }) : nothing}
         </route-range>
-        ${range ? html`<small>Silence can hold an endpoint.</small>` : nothing}
+        ${range ? html`<small>${Math.abs(amount) < 1 ? 'Use ±100% amount for full travel. ' : ''}Silence can hold an endpoint.</small>` : nothing}
       ` : nothing}`
   }
 }

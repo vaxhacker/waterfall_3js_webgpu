@@ -10,6 +10,7 @@ export function numberField(
   tip: string,
   change: (value: number) => void,
   integer = false,
+  validate?: (value: number) => string,
 ) {
   // Generated ranges can land a couple of floating point steps away from
   // a short decimal. Keep the stored endpoint and any meaningful extra digits.
@@ -30,9 +31,11 @@ export function numberField(
       @input=${(e: Event) => (e.target as HTMLInputElement).setCustomValidity('')}
       @change=${(e: Event) => {
         const input = e.currentTarget as HTMLInputElement
+        if (validate && input.validity.valid) input.setCustomValidity(validate(input.valueAsNumber))
         if (!Number.isFinite(input.valueAsNumber) || !input.checkValidity()) {
           input.reportValidity()
           input.value = text
+          input.setCustomValidity('')
           return
         }
         if (input.valueAsNumber !== shown) change(input.valueAsNumber)

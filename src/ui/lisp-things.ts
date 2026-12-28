@@ -174,15 +174,18 @@ function several(bench: Bench, value: Value): readonly Value[] {
 }
 
 const rangeParts = ['min', 'max', 'curve', 'scale'] as const
+const sourceWords = [':source-min', ':source-max'] as const
 /** What can stand after a setting, and from where to where. */
-const linkWords = (key: Parameter): ReadonlyMap<string, readonly [number, number]> => {
+const linkWords = (key: Parameter, bit?: number): ReadonlyMap<string, readonly [number, number]> => {
   const [, low, high] = controls[key]
-  return new Map([[':amount', [-100, 100]], [':min', [low, high]], [':max', [low, high]], [':curve', [.1, 5]], [':scale', [0, 100]]])
+  const words = new Map<string, [number, number]>([[':amount', [-100, 100]], [':min', [low, high]], [':max', [low, high]], [':curve', [.1, 5]], [':scale', [0, 100]]])
+  if (bit === 16) for (const word of sourceWords) words.set(word, [0, 100])
+  return words
 }
 /** What these words make of a connection. A new range is as in the app: from
  * end to end, with the scale that fits the depth. */
-function linked(key: Parameter, given: readonly Value[], was: Link, depth: number): Link {
-  const words = linkWords(key), said = new Map<string, number>()
+function linked(key: Parameter, given: readonly Value[], was: Link, depth: number, bit: number): Link {
+  const words = linkWords(key, bit), said = new Map<string, number>()
   for (let i = 0; i < given.length; i += 2) {
     const word = show(given[i] ?? null), value = given[i + 1]
     const [low, high] = words.get(word) ?? []
@@ -191,15 +194,24 @@ function linked(key: Parameter, given: readonly Value[], was: Link, depth: numbe
     said.set(word, value)
   }
   const amount = said.get(':amount') ?? was.amount
-  if (!rangeParts.some((part) => said.has(`:${part}`))) return { amount, range: was.range }
+  if (!said.size || (said.size === 1 && said.has(':amount'))) return { amount, range: was.range }
   const [, low, high] = controls[key]
   const range = { ...was.range ?? { min: low, max: high, curve: 1, scale: fittingScale(depth) } }
   for (const part of rangeParts) range[part] = said.get(`:${part}`) ?? range[part]
+  if (sourceWords.some(word => said.has(word))) {
+    range.sourceMin = said.get(':source-min') ?? range.sourceMin ?? 0
+    range.sourceMax = said.get(':source-max') ?? range.sourceMax ?? 100
+    if (range.sourceMin >= range.sourceMax) throw refused(':source-min must be below :source-max.')
+  }
   if (range.min > range.max) throw refused(`:min can’t be above :max for ${lispName(key)}. A negative amount turns the direction round.`)
   return { amount, range }
 }
-const written = ({ amount, range }: Link): readonly Value[] => [amount, ...range ? rangeParts.flatMap((part) => [new Name(`:${part}`), range[part]]) : []]
-const sameLink = (a: Link, b: Link) => a.amount === b.amount && (a.range && b.range ? rangeParts.every((part) => a.range?.[part] === b.range?.[part]) : a.range === b.range)
+const written = ({ amount, range }: Link): readonly Value[] => [amount,
+  ...range ? rangeParts.flatMap((part) => [new Name(`:${part}`), range[part]]) : [],
+  ...range?.sourceMin === undefined ? [] : [new Name(':source-min'), range.sourceMin, new Name(':source-max'), range.sourceMax!]]
+const sameLink = (a: Link, b: Link) => a.amount === b.amount && (a.range && b.range ?
+  rangeParts.every((part) => a.range?.[part] === b.range?.[part]) && a.range.sourceMin === b.range.sourceMin &&
+  a.range.sourceMax === b.range.sourceMax : a.range === b.range)
 
 /** Makes connections of one source, and takes others away. The other sources
  * keep what they have, and the sidechain what it listens to. */
@@ -237,7 +249,7 @@ const connections = (from: Source): Part => ({
     const links = new Map(several(bench, value).map((entry) => {
       const [name = null, ...given] = isList(entry) ? entry : [entry]
       const key = target(from, name)
-      return [key, linked(key, given, fresh, from.depth(bench, key))] as const
+      return [key, linked(key, given, fresh, from.depth(bench, key), from.bit)] as const
     }))
     plug(bench, from, links, movedBy(from.bit, bench.scene()).filter((key) => !links.has(key)))
   },
@@ -273,12 +285,12 @@ function connect([who, what, ...given]: readonly Value[], bench: Bench): Value {
   if (what === undefined) return listLinks(bench, [from])
   const words = given.slice(counted ? 1 : 0).filter((_, i) => !(i % 2)).map(show)
   if (words.includes(':over')) throw refused('A connection can’t move gradually. Leave out :over.')
-  if (words.some((word) => !rangeParts.some((part) => word === `:${part}`)))
+  if (words.some((word) => !rangeParts.some((part) => word === `:${part}`) && !(from.bit === 16 && sourceWords.some(name => name === word))))
     throw refused("After the setting can come an amount and a range, as in (connect 'a 'flow 40 :min 2 :max 9). Several settings go in a list: '(flow mist).")
   const said = counted ? [new Name(':amount'), ...given] : given
   plug(bench, from, new Map(several(bench, what).map((name) => {
     const key = target(from, name)
-    return [key, linked(key, said, isLinked(from.bit, scene, key) ? linkOf(from.bit, scene, key) : fresh, from.depth(bench, key))] as const
+    return [key, linked(key, said, isLinked(from.bit, scene, key) ? linkOf(from.bit, scene, key) : fresh, from.depth(bench, key), from.bit)] as const
   })), [])
   return null
 }
@@ -501,9 +513,9 @@ function linkAt({ before, outer, typed }: Place, scene: Settings) {
   return { entry: [what, ':amount', ...skipped ? [''] : [], ...given], others: none, ends, from, hint }
 }
 /** The words that fit after a setting. */
-function wordsAfter(name: string) {
+function wordsAfter(name: string, bit?: number) {
   const key = fieldNamed(name)
-  return key && isNumber(key) && assignable(key) ? linkWords(key) : undefined
+  return key && isNumber(key) && assignable(key) ? linkWords(key, bit) : undefined
 }
 
 /** What can come next in the call of a thing, or in its list of connections.
@@ -533,7 +545,7 @@ function completeLink(place: Place, scene: Settings, space: string): Completion 
   const { entry: [name, ...given], others, ends } = link
   if (place.text || given.length % 2) return nothingNext
   if (name !== undefined) {
-    const words = [...wordsAfter(name) ?? []].filter(([word]) => !given.includes(word))
+    const words = [...wordsAfter(name, link.from?.bit) ?? []].filter(([word]) => !given.includes(word))
     return completion(place, words.map(([text, [low, high]]) => ({ text, note: () => `${low} to ${high}` })), '', space)
   }
   const free = ends.map((key): Candidate => ({ text: lispName(key), note: () => valueWords(key, scene[key]), words: settingLabel(key) }))
@@ -558,7 +570,7 @@ function hintLink(place: Place, scene: Settings): string {
   if (!link) return ''
   const { entry: [name, ...given], from, hint } = link
   if (name === undefined) return hint
-  const words = wordsAfter(name), word = given.at(-1) ?? '', key = fieldNamed(name)
+  const words = wordsAfter(name, from?.bit), word = given.at(-1) ?? '', key = fieldNamed(name)
   if (!given.length) return some([...words?.keys() ?? []], 5)
   const limits = given.length % 2 ? words?.get(word) ?? (word === ':amount' ? [-100, 100] : undefined) : undefined
   const now = from && word === ':amount' && key && isNumber(key) && isLinked(from.bit, scene, key) ? `${short(linkOf(from.bit, scene, key).amount)}% now, ` : ''

@@ -245,6 +245,15 @@ test('(connect) adds to what is there, and changes only what it says', () => {
   assert.deepEqual(run("(connect 'c '(flow mist)) (connect 'c 'mist -40 :min 1)").patch, run("(lfo 'c :moves '(flow (mist :amount -40 :min 1)))").patch)
   assert.deepEqual(run("connect 'd (list \"mist\")").patch, { routes: { mist: 8 } })
 })
+test('copying sidechain connections keeps narrow source ranges', () => {
+  const line = "(connect 'sidechain 'flow 100 :min 2 :max 20 :curve 1 :scale 1 :source-min 40 :source-max 40.03)"
+  const at = after(line)
+  assert.deepEqual(texts("(connect 'sidechain)", at), [line])
+  assert.equal(after("(connect 'sidechain 'flow :source-min 39)", at).routeRanges.flow[16].sourceMin, 39)
+  refuses("(connect 'sidechain 'flow :source-max 40)", /:source-min must be below/, at)
+  refuses("(connect 'a 'flow :source-min 40)", /After the setting/, at)
+})
+
 test('the sidechain connects the same way, and keeps what it listens to', () => {
   const at = { ...still, routes: { flow: 16, mist: 1 }, chainLanes: { flow: 2, rain: 3 }, routeAmounts: { rain: { 16: -0.2 } }, chainDepth: 40, sceneDepth: 25 }
   const next = after("(connect 'sidechain 'rain 60)", at)

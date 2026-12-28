@@ -478,7 +478,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
         for (const [bit, amount] of Object.entries(record(bits))) {
           if (!['1', '2', '4', '8', '16'].includes(bit)) throw Error('Invalid route input')
           if (key === 'routeAmounts') number(amount, -1, 1)
-          else checkRange(name as Parameter, record(amount))
+          else checkRange(name as Parameter, Number(bit), record(amount))
         }
       }
       result[key] = structuredClone(amounts)

@@ -44,7 +44,18 @@ input[type=checkbox]:checked {
 }
 .endpoint output { text-align: right; text-transform: none; font: var(--lcd-type); }
 .exact { display: flex; flex-wrap: wrap; gap: 0 8px; }
-.fields {
+.source-range {
+  border-block: 1px solid #ffffff21;
+  padding-bottom: 4px;
+  margin: 2px 0 7px;
+  overflow-wrap: anywhere;
+}
+.source-range b { color: #80edd7; }
+.source-range .level { color: #ffe0a3; font: 600 12px ui-monospace, monospace; }
+.source-range button[aria-disabled=true] { opacity: .55; cursor: default; }
+.source-fields { border: 0; margin: 0; padding: 0; }
+.source-fields:disabled input { color: var(--lcd-ink); opacity: 1; }
+.fields, .source-fields {
   flex: 1.35 1 178px;
   min-width: 0;
   display: grid;
@@ -52,8 +63,9 @@ input[type=checkbox]:checked {
   grid-template-columns: repeat(2,minmax(0,1fr));
   margin-bottom: 6px;
 }
-.fields label { display: grid; gap: 2px; color: #e4e8ec; }
-.fields input {
+.fields label, .source-fields label { display: grid; min-width: 0; gap: 2px; color: #e4e8ec; }
+.fields input, .source-fields input {
+  min-width: 0;
   box-sizing: border-box;
   border: 2px solid #050706;
   border-radius: 4px;
@@ -62,8 +74,8 @@ input[type=checkbox]:checked {
   box-shadow: var(--lcd-edge);
   padding: 5px;
 }
-.fields input:focus-visible { background: #e5eed2; }
-.fields input:invalid { border-color: #ff8569; }
+input[type=number]:focus-visible { background: #e5eed2; }
+input[type=number]:invalid { border-color: #ff8569; }
 small { display: block; font-size: 11px; color: #c1ccd0; }
 summary {
   list-style: none;

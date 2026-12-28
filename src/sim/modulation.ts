@@ -16,7 +16,7 @@ import { holdInput, type Held } from './drivers'
 import { hasMixture } from './liquid-mix'
 import { applyAir, airState } from './environment'
 import { hasIceCone } from './ice-cone'
-import { firstSceneLane, isPictureLane, pictureTarget, scoreSource } from './scene-signals'
+import { depthFor, firstSceneLane, isPictureLane, pictureTarget, scoreSource } from './scene-signals'
 import { copySettings, draftFrame } from './frames'
 import { channels, controls, initialClock, type ChainLane, type Channel, type LfoClock, type Parameter, type RouteRange, type Settings } from './settings'
 export { channels, type Channel }
@@ -192,7 +192,8 @@ function apply(
       }
       const scene = (base.chainLanes[key] ?? 0) >= firstSceneLane
       const flip = mic && (signal < 0 || (!scene && signal === 0 && base.chainDepth < 0))
-      const target = rangeValue(key, range, signal, mic, flip !== (amount < 0))
+      const depth = range.sourceMin === undefined ? 1 : depthFor(base, base.chainLanes[key] ?? 0) / 100
+      const target = rangeValue(key, range, signal, mic, flip !== (amount < 0), depth)
       // Even several ranges parked on the input must preserve it exactly.
       rangeMoves ||= amount !== 0 && target !== source
       mapped += target * Math.abs(amount)
