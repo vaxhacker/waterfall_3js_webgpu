@@ -153,7 +153,7 @@ const fault = ({ key, place, front, found, around, focused, hint, same, explorer
 const sample = [
   'flow', 'dropTaper', 'filter', 'skipShape', 'bankStart', 'whirlSpeed', 'orreryPhaseLock', 'tension', 'contactAngle', 'capillaryWaves',
   'floodPeriod', 'roofWorkers', 'celSteps', 'orreryYear', 'dropHertz', 'worksCrest', 'divisionA',
-  'stormClouds', 'airTemp',
+  'stormClouds', 'airTemp', 'audioBreakKit', 'audioBreakSeed',
   'chainEqAQ', 'chainEqWidth', 'chainEqSideFQ', 'chainEqAHz', 'audioLevel', 'tintFireHue', 'macro1', 'mixBias', 'audioMixFallsMute', 'audioWf2080Sound', 'revealLevel', 'pourX', 'crestGlint',
 ]
 
