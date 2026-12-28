@@ -28,6 +28,10 @@ The display combines the [impulse thumbnail](REVERB-STUDY.md), a nominal tank gu
 
 The algorithms use original tuning and component assumptions, with no calibration to a particular hardware unit. Only the selected live engine runs in steady state. During an edit the earlier voice fades for 200 ms. Later requests coalesce while the two voices overlap. If worklets are unavailable or a processor fails, Reverb plays the selected impulse. The next scene can retry.
 
+## Checking the plate by ear
+
+Try a low chime, then a hiss at the same level. With the plate at six seconds, Darkness at 35% and Motion at 32%, the chime should still ring after the high splash fades. A 48 kHz impulse through the isolated tank gave decay estimates of 5.74 s at 125 Hz, 5.29 s at 250 Hz and 1.89 s at 2 kHz. These are fits to the −5 to −35 dB portion of the integrated stereo energy in each analysis band. The room controls, scene reflections, live input and tail extension can change the result at the output.
+
 ## Checks
 
 `tests/vintage-room.test.mjs` exercises the models at six sample rates, block boundaries, early arrival, damping, silence and late edits. It drives a manual audio clock through loading, cancellation, failure and retirement. `tests/reverb-insert-render.mjs` compares the two ears of a real insert against the fixed return, checks the blended signal and exercises Master drive. `tests/return-chains.test.mjs` verifies the settings and modulation in scene files, links and A/B slots.

@@ -42,6 +42,46 @@ test('a plate has two different pickups and 331 low modes in the tensioned steel
   assert.notEqual(modes[2], modes[3])
 })
 
+// Use a steep analysis band so the upper tank cannot drown the pickups in
+// the measurement. Integrate stereo power from the end of the response.
+function ringBand({ left, right }, rate, hz) {
+  const w = 2 * Math.PI * hz / rate, alpha = Math.sin(w) * Math.SQRT1_2 / 2
+  const b = alpha / (1 + alpha), a1 = 2 * Math.cos(w) / (1 + alpha), a2 = (1 - alpha) / (1 + alpha)
+  const remaining = new Float64Array(left.length)
+  for (const samples of [left, right]) {
+    const data = Float64Array.from(samples)
+    for (let stage = 0; stage < 4; stage++) {
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0
+      for (let i = 0; i < data.length; i++) {
+        const x = data[i]
+        const y = b * (x - x2) + a1 * y1 - a2 * y2
+        data[i] = y
+        x2 = x1
+        x1 = x
+        y2 = y1
+        y1 = y
+      }
+    }
+    let sum = 0
+    for (let i = data.length - 1; i >= 0; i--) {
+      sum += data[i] * data[i]
+      remaining[i] += sum
+    }
+  }
+  const time = db => remaining.findIndex(p => p < remaining[0] * 10 ** (-db / 10)) / rate
+  return { seconds: 2 * (time(35) - time(5)), power: remaining[0] }
+}
+
+test('the physical plate modes carry the low ring after the upper tail fades', () => {
+  const rate = 48000
+  const wet = run(2, { audioTankDark: 35, audioTankDecay: 2.4 }, 3, rate)
+  const low = ringBand(wet, rate, 125), mid = ringBand(wet, rate, 250), high = ringBand(wet, rate, 2000)
+  assert.ok(low.seconds > 1.95 && low.seconds < 2.7, JSON.stringify(low))
+  assert.ok(mid.seconds > 1.8 && mid.seconds < 2.5, JSON.stringify(mid))
+  assert.ok(high.seconds < mid.seconds * .8, JSON.stringify(high))
+  assert.ok(mid.power > high.power * .12 && mid.power < high.power * .8, JSON.stringify({ mid, high }))
+})
+
 test('vintage arrivals have distinct timing, stereo energy, damping and finite decay', () => {
   const rate = 48000
   for (const [model, start, end] of [[1, 10, 13], [2, 2, 5], [3, 30, 36], [4, 4, 10]]) {

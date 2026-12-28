@@ -35,17 +35,22 @@ export function platePickup(host: number, modes: Float64Array, converter: typeof
   for (let i = 0; i < count; i++) {
     const hz = modes[4 * i]!
     base[i] = 2 * Math.cos(2 * Math.PI * hz / rate)
-    losses[i] = (hz / 620) ** 2
+    // Let the low ring follow the decay dial. Flexural loss increases
+    // with frequency and the upper diffusion tank has its own damping.
+    losses[i] = (hz / 1000) ** 2
     coeff[5 * i + 3] = modes[4 * i + 2]!
     coeff[5 * i + 4] = modes[4 * i + 3]!
   }
   function tune(decay: number, dark: number) {
+    // The pickup gain sets the balance with the upper tank. Normalize
+    // each pole pair so a long decay does not also amplify every strike.
+    const pickup = .12
     const time = -Math.log(1000) / (rate * decay)
     for (let i = 0; i < count; i++) {
-      const r = Math.exp(time * (1 + dark * .6 + losses[i]!))
+      const r = Math.exp(time * (1 + dark * .12 + losses[i]!))
       coeff[5 * i] = r * base[i]!
       coeff[5 * i + 1] = r * r
-      coeff[5 * i + 2] = modes[4 * i + 1]! * Math.sqrt(1 - r * r) * .012
+      coeff[5 * i + 2] = modes[4 * i + 1]! * Math.sqrt(1 - r * r) * pickup
     }
   }
   function strike(input: number) {
