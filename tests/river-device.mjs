@@ -288,6 +288,10 @@ export async function checkRiver(page) {
     const index = app.locator('.index'), tab = app.locator('summary')
     await tab.click()
     assert.ok(await app.getByRole('slider', { name: 'Feed velocity' }).isVisible())
+    // Direct rulers have no sockets. The Index must let a new scene make its first connection.
+    await view.evaluate(el => el.addEventListener('map-lfo', e => { el.mapping = e.detail }, { once: true }))
+    await index.getByRole('button', { name: 'LFO A · Width', exact: true }).click()
+    assert.deepEqual(await view.evaluate(el => el.mapping), { key: 'riverWidth', bit: 1 })
     await page.keyboard.press('Escape')
     assert.equal(await index.evaluate((el) => el.open), false)
 

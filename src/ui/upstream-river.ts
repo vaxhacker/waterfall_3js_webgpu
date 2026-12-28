@@ -40,7 +40,6 @@ export class UpstreamRiver extends SettingsPanel {
   static override properties = { preview: { type: Boolean }, live: { attribute: false } }
   static override styles = [...super.styles, stylePicker, styles]
   declare live?: Settings
-  protected override get directEdits() { return true }
 
   private header() {
     return html`<header class="mast">
