@@ -11,6 +11,7 @@ const bundle = await build({
       export { watchPlayback } from './src/sim/audio-lifecycle'
       export { atAudioTime } from './src/sim/audio-nodes'
       export { createAcidBass } from './src/sim/synth-tone'
+      export { acidPatterns } from './src/sim/acid-patterns'
       export { scheduleAhead, watchBlends, refillClock } from './src/sim/audio-playback'
       export { PulseClock } from './src/sim/pulse-clock'
     `,
@@ -356,11 +357,14 @@ test('Acid bass releases expired notes without animation frames', () => {
   class MeasuredSet extends Set {
     add(item) {
       super.add(item)
-      if (item.gate && item.shape) peak = Math.max(peak, this.size)
+      if (item.gate && item.shape) {
+        assert.ok(Number.isFinite(item.end), 'the gate closes at a finite audio time')
+        peak = Math.max(peak, this.size)
+      }
       return this
     }
   }
-  const { createAcidBass } = load({ Set: MeasuredSet })
+  const { createAcidBass, acidPatterns } = load({ Set: MeasuredSet })
   const param = {
     setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {},
     setValueCurveAtTime() {}, cancelScheduledValues() {},
@@ -372,11 +376,11 @@ test('Acid bass releases expired notes without animation frames', () => {
   const acid = createAcidBass({ ctx, gain: node, filter: node }, node())
   const patch = {
     audioRoot: 110, audioSynthLength: 1, audioSynthTone: 900, audioSynthPeak: 1, audioSynthSweep: 42,
-    audioSynthTune: 0, audioSynthWow: 0, audioSynthFM: 0,
+    audioSynthTune: 0, audioSynthWow: 0, audioSynthFM: 0, audioSynthWave: 0,
   }
   for (let i = 0; i < 4096; i++) {
     ctx.currentTime = i * 0.125
-    acid.strike(patch, [0, 0, 0.6, 1], ctx.currentTime + 0.2, 0.125)
+    acid.strike(patch, acidPatterns[0], [0, 0, 0.6, 1], ctx.currentTime + 0.2, 0.125)
   }
   assert.ok(peak >= 2 && peak <= 3, `retained ${peak} gates`)
 })
