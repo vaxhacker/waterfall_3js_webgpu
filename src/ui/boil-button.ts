@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
 import { emit } from './events'
-import { foundation } from './foundation'
+import { controlStyles } from './control-styles'
 import { boilWord } from './mudd-letters'
 import styles from './styles/boil-button.css'
 
@@ -9,7 +9,7 @@ import styles from './styles/boil-button.css'
  * @cssprop --boil-size how wide it is
  * @cssprop --boil-ink the lettering */
 export class BoilButton extends LitElement {
-  static override styles = [...foundation, styles]
+  static override styles = [...controlStyles, styles]
   static override properties = { label: {}, description: {}, heat: { type: Number }, ice: { type: Number } }
   declare label: string
   /** What a press changes, for screen readers. The window says it beside the button. */

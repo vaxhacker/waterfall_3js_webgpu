@@ -7,6 +7,7 @@ import { defineApp } from './app-definition'
 
 export const puremoodsApp = defineApp({
   id: 'puremoods',
+  windowLayout: 'flush',
   group: 'Sound',
   element: 'puremoods-studio',
   keys: Object.keys(mood.controls),

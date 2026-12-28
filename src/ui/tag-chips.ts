@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from './events'
-import { foundation } from './foundation'
+import { keyStyles } from './control-styles'
 import { icon } from './icons'
 import styles from './styles/tag-chips.css'
 
@@ -17,7 +17,7 @@ export class TagChips extends LitElement {
     label: {},
     verb: {},
   }
-  static override styles = [...foundation, styles]
+  static override styles = [...keyStyles, styles]
   declare tags: readonly string[]
   declare removable: boolean
   /** Names the group for assistive technology. */

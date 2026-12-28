@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
-import { foundation } from './foundation'
+import { keyStyles } from './control-styles'
 import type { TagCount } from './tag-manager'
 import './tag-filters'
 import './tag-manager'
@@ -23,7 +23,7 @@ export class TagShelf extends LitElement {
     hint: {},
     managing: { state: true },
   }
-  static override styles = [...foundation, styles]
+  static override styles = [...keyStyles, styles]
   declare tags: readonly TagCount[]
   declare picked: ReadonlySet<string>
   /** What a tag is on, one and many. */

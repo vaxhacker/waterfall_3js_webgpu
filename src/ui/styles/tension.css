@@ -16,10 +16,10 @@ article {
   --desk-field-bg: #fffdf7;
   --desk-field-ink: var(--ink);
   --desk-font: Inter, 'Segoe UI', system-ui, sans-serif;
-  --desk-track: 3px;
-  --desk-thumb: 12px;
-  --thumb-shadow: 0 0 0 2px var(--paper);
-  --thumb-border: 0;
+  --slider-track-height: 3px;
+  --slider-thumb-width: 12px;
+  --slider-thumb-shadow: 0 0 0 2px var(--paper);
+  --slider-thumb-border: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 328px;
   min-height: 100%;

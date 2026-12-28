@@ -17,11 +17,11 @@ article {
   --desk-field-ink: #f1f3ea;
   --desk-font: Inter, 'Segoe UI', Arial, sans-serif;
   --desk-corner: 6px;
-  --desk-track: 2px;
-  --desk-thumb: 11px;
-  --desk-thumb-height: 11px;
-  --thumb-shadow: 0 0 0 3px var(--stone-ground);
-  --thumb-border: 0;
+  --slider-track-height: 2px;
+  --slider-thumb-width: 11px;
+  --slider-thumb-height: 11px;
+  --slider-thumb-shadow: 0 0 0 3px var(--stone-ground);
+  --slider-thumb-border: 0;
   /* The window without the picture. */
   --rest: 424px;
   --ring: clamp(230px, min((100cqw - 158px) / 1.515, var(--window-height, 100dvh - 16px) - var(--rest)), 536px);
@@ -116,7 +116,7 @@ flow-slider::part(value) { margin-right: -2px; }
 flow-slider > .pin { margin-left: -3px; }
 flow-slider::part(track) { height: 16px; margin: 0; }
 /* The keyboard is here: a larger knob, without a line around anything. */
-flow-slider[data-focus] { --desk-thumb: 17px; --desk-thumb-height: 17px; }
+flow-slider[data-focus] { --slider-thumb-width: 17px; --slider-thumb-height: 17px; }
 /* The ring and the diamond are the tracks of these three. */
 :is(.spread, .amount) flow-slider::part(label) { flex: none; margin-right: 5px; color: #fff; font-weight: 650; }
 :is(.spread, .amount) flow-slider::part(track) { position: absolute; inset: 0; height: auto; opacity: 0; pointer-events: none; }

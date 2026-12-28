@@ -1,7 +1,8 @@
 import { html, LitElement } from 'lit'
 import { emit } from './events'
-import { foundation } from './foundation'
+import { keyStyles } from './control-styles'
 import { icon } from './icons'
+import group from './styles/choice-group.css'
 import styles from './styles/view-switch.css'
 
 export const views = ['grid', 'list'] as const
@@ -28,7 +29,7 @@ export function saveView(key: string, view: View) {
  * descriptions. The catalog owns the choice and hears `view-change`. */
 export class ViewSwitch extends LitElement {
   static override properties = { view: {} }
-  static override styles = [...foundation, styles]
+  static override styles = [...keyStyles, group, styles]
   declare view: View
   constructor() {
     super()

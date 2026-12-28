@@ -7,8 +7,8 @@ article {
   --silver-ink: var(--ink);
   --desk-field-bg: #20262e;
   --desk-field-ink: #eef2f6;
-  --desk-track: 4px;
-  --desk-thumb: 12px;
+  --slider-track-height: 4px;
+  --slider-thumb-width: 12px;
   --aqua: #1f3f86;
   --ui-muted: #333b45;
   --ui-stroke: 1px solid #5d656e;

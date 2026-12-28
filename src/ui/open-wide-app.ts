@@ -7,6 +7,7 @@ import { faceCarved, openWideKeys } from './open-wide-settings'
 
 export const openWideApp = defineApp({
   id: 'openwide',
+  windowLayout: 'illustrated',
   group: 'World',
   element: 'open-wide-studio',
   opaque: true,

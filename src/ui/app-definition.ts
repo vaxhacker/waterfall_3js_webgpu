@@ -50,6 +50,8 @@ export interface AppDefinition extends InstrumentSpec, AppInfo {
   id: string
   /** The name of its element. */
   element: `${string}-${string}`
+  /** Shared StudioWindow geometry, independent of whether the face is opaque. */
+  windowLayout?: 'illustrated' | 'side' | 'flush'
   /** A paged editor may need the control that unlocks a setting first. */
   revealFocus?: boolean
   /** A channel already gets its deck's transport, meters, scene and voice. */

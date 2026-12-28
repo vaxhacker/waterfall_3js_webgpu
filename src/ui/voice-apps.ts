@@ -62,6 +62,7 @@ export const voiceApps = [
   }),
   defineApp({
     id: 'wf2080',
+    windowLayout: 'flush',
     group: 'Sound',
     element: 'wf2080-studio',
     bus: 'Wf2080',

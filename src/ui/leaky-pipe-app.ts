@@ -3,6 +3,7 @@ import { defineApp } from './app-definition'
 
 export const leakyPipeApp = defineApp({
   id: 'leakypipe',
+  windowLayout: 'flush',
   group: 'Sound',
   element: 'leakypipe-studio',
   bus: 'LeakyPipe',

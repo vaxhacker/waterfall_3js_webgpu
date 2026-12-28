@@ -18,9 +18,9 @@
   --desk-field-bg: #120f15;
   --desk-field-ink: var(--ink);
   --desk-ruler: 1px solid #d7baa442;
-  --desk-track: 7px;
+  --slider-track-height: 7px;
   --desk-corner: 2px;
-  --desk-thumb: 14px;
+  --slider-thumb-width: 14px;
   --desk-round: 3px;
   --desk-bevel: inset 0 1px 2px #fff8;
   --desk-highlight: repeating-linear-gradient(90deg,#100e1399 0 1px, transparent 1px 5px);

@@ -22,8 +22,8 @@ article {
   --desk-field-bg: #111821;
   --desk-button-surface: linear-gradient(#485460, #242c39);
   --desk-font: system-ui, sans-serif;
-  --desk-track: 5px;
-  --desk-thumb: 13px;
+  --slider-track-height: 5px;
+  --slider-thumb-width: 13px;
   --desk-control: linear-gradient(115deg,#52616c,#e9f5ff 31%,#919ba8 59%,#c2d1dd 74%,#5d636a);
   --desk-highlight: none;
   --desk-bevel: inset 0 1px 1px #fff9, inset 0 -1px 1px #16252b;

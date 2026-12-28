@@ -55,6 +55,14 @@
   color: white;
   text-shadow: 0 1px 3px black;
 }
+@media (forced-colors: none) {
+  .slot:focus-visible span {
+    background: var(--desk-pick, var(--side));
+    color: inherit;
+    text-shadow: none;
+    text-decoration: underline;
+  }
+}
 .slot strong {
   flex: 1;
   font-size: var(--ui-detail);

@@ -5,7 +5,7 @@ import './action-menu'
 import { emit, focusWindow } from './events'
 import type { FaceChoice, FacePicker } from './face-picker'
 import './face-picker'
-import { foundation } from './foundation'
+import { controlStyles } from './control-styles'
 import { icon } from './icons'
 import styles from './styles/program-bar.css'
 
@@ -23,7 +23,7 @@ export interface NameRequest {
  * at either end to step through it, and one menu holds everything else.
  * Reports `choose` and `act` with an id. */
 export class ProgramBar extends LitElement {
-  static override styles = [...foundation, styles]
+  static override styles = [...controlStyles, styles]
   static override properties = {
     label: {},
     hint: {},

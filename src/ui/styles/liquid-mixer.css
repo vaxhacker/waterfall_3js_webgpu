@@ -11,8 +11,8 @@
   --desk-field: inset 0 2px 3px #07030a84, 0 1px #ffc68d49;
   --desk-button-surface: #4e231c;
   --desk-corner: 5px;
-  --desk-track: 6px;
-  --desk-thumb: 14px;
+  --slider-track-height: 6px;
+  --slider-thumb-width: 14px;
   --desk-control: none;
   --desk-highlight: none;
   --desk-ruler: 1px solid #ffd9974a;

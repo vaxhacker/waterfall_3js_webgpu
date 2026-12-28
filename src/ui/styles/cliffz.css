@@ -9,11 +9,11 @@
   --desk-field-ink: var(--ink);
   --desk-style: light;
   --desk-font: 'Noto Sans', 'Segoe UI', system-ui, sans-serif;
-  --desk-thumb: 11px;
-  --desk-thumb-height: 11px;
-  --desk-track: 3px;
-  --thumb-border: 0;
-  --thumb-shadow: 0 0 0 2px var(--paper);
+  --slider-thumb-width: 11px;
+  --slider-thumb-height: 11px;
+  --slider-track-height: 3px;
+  --slider-thumb-border: 0;
+  --slider-thumb-shadow: 0 0 0 2px var(--paper);
   --ui-hover: #23303a14;
   display: block;
   min-width: 0;

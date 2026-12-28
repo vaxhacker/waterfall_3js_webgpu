@@ -1,7 +1,7 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
-import { foundation } from './foundation'
+import { keyStyles } from './control-styles'
 import { icon } from './icons'
 import { action } from './shared'
 import styles from './styles/search-field.css'
@@ -13,7 +13,7 @@ import styles from './styles/search-field.css'
  */
 export class SearchField extends LitElement {
   static override properties = { value: {}, label: {}, hint: {} }
-  static override styles = [...foundation, styles]
+  static override styles = [...keyStyles, styles]
   declare value: string
   /** The name of the field, also shown while it is empty. */
   declare label: string

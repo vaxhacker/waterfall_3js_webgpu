@@ -8,7 +8,7 @@ article {
   --value-size: 13px;
   --value-weight: 650;
   --knob: 58px;
-  height: clamp(560px, 100dvh - var(--flood-top, 0px) - 62px, 756px);
+  height: clamp(560px, 100dvh - var(--case-top, 0px) - 62px, 756px);
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   overflow: hidden;
@@ -50,7 +50,7 @@ footer { display: flex; align-items: center; gap: 8px; min-height: 38px; margin-
 .strip parameter-routes::part(socket) { width: 26px; height: 24px; flex: none; }
 maker-mark { --maker-ink: #ff9dc0; --maker-font: var(--flood-font); --maker-weight: 500; --maker-size: 12px; }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
-  article { --knob: 50px; height: clamp(520px, 100dvh - var(--flood-top, 0px) - 58px, 640px); }
+  article { --knob: 50px; height: clamp(520px, 100dvh - var(--case-top, 0px) - 58px, 640px); }
   .panel { padding: 10px 10px 6px; }
   .dials { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; gap: 2px; }
   flow-slider::part(label) { min-height: 0; white-space: nowrap; font-size: 11px; letter-spacing: -.35px; }

@@ -30,7 +30,10 @@
   --desk-button: initial; --desk-button-surface: initial; --desk-control: initial; --desk-highlight: initial;
   --desk-select: var(--panel-slot); --desk-field: inset 0 1px 2px #000c, 0 1px 0 var(--panel-lip);
   --desk-field-bg: var(--panel-slot); --desk-field-ink: var(--panel-slot-ink); --desk-head-ink: var(--panel-ink);
-  --desk-head-fill: initial; --desk-title-size: initial; --desk-title-weight: initial; --desk-track: initial; --desk-thumb: initial;
+  --desk-head-fill: initial; --desk-title-size: initial; --desk-title-weight: initial; --desk-track: initial; --desk-thumb: initial; --desk-thumb-height: initial;
+  --thumb-shadow: initial; --thumb-lit: initial; --thumb-border: initial;
+  --slider-track-height: initial; --slider-thumb-width: initial; --slider-thumb-height: initial;
+  --slider-thumb-border: initial; --slider-thumb-shadow: initial; --slider-thumb-hover: initial;
   --desk-workstation: initial; --desk-name: initial; --desk-badge: initial; --desk-stripe: initial;
   --desk-stripe-height: initial; --desk-open: initial;
   --silver-ink: var(--panel-ink); --title-shadow: none; --display: var(--panel-type); --caps: normal;

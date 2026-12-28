@@ -44,6 +44,7 @@ export const waterApps = [
   }),
   defineApp({
     id: 'flood',
+    windowLayout: 'side',
     group: 'Water',
     element: 'flood-studio',
     opaque: true,
@@ -94,6 +95,7 @@ export const waterApps = [
   }),
   defineApp({
     id: 'spheres',
+    windowLayout: 'side',
     group: 'Water',
     element: 'spheres-studio',
     opaque: true,
@@ -103,6 +105,7 @@ export const waterApps = [
   }),
   defineApp({
     id: 'icicle',
+    windowLayout: 'side',
     group: 'Water',
     element: 'icicle-studio',
     opaque: true,

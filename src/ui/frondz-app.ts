@@ -6,6 +6,7 @@ import { frondzKeys } from './frondz-settings'
 
 export const frondzApp = defineApp({
   id: 'frondz',
+  windowLayout: 'illustrated',
   group: 'World',
   element: 'frondz-studio',
   keys: frondzKeys,

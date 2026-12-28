@@ -15,12 +15,12 @@ article {
   --desk-field-bg: var(--cream);
   --desk-field-ink: var(--ink);
   --desk-font: Inter, system-ui, sans-serif;
-  --desk-track: 6px;
-  --desk-thumb: 16px;
-  --desk-thumb-height: 16px;
-  --thumb-shadow: none;
-  --thumb-border: 0;
-  --thumb-lit: var(--rust);
+  --slider-track-height: 6px;
+  --slider-thumb-width: 16px;
+  --slider-thumb-height: 16px;
+  --slider-thumb-shadow: none;
+  --slider-thumb-border: 0;
+  --slider-thumb-hover: var(--rust);
   --desk-mid: var(--rust);
   --side: 22px;
   /* The three stripes together, and how far the button stands above them. */
@@ -111,7 +111,7 @@ flow-slider::part(track) { --track: linear-gradient(90deg, var(--ink) var(--fill
 flow-slider::part(label) { font-weight: 550; }
 /* Both temperatures stand on one scale. The part where it boils is orange. */
 .heat { grid-area: heat; }
-.heat flow-slider { --desk-track: 10px; }
+.heat flow-slider { --slider-track-height: 10px; }
 .heat [data-param=temperature] flow-slider::part(track) {
   --track: linear-gradient(90deg, var(--ink) var(--fill), #0000 0), linear-gradient(90deg, #a8731c var(--boils), var(--orange) 0);
 }

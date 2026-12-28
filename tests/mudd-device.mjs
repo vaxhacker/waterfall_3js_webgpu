@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkNarrowEditor } from './style-controls.mjs'
 import { checkMovedLevels } from './moved-levels.mjs'
 
 export async function checkMudd(page) {
@@ -147,6 +148,11 @@ export async function checkMudd(page) {
       })
       assert.ok(content <= room, `at ${width} × ${height} everything is on one page: ${content} px in ${room}`)
     }
+    const track = selector => panel.locator(selector).first().evaluate(el =>
+      getComputedStyle(el.shadowRoot.querySelector('input[type=range]')).getPropertyValue('--track-height').trim())
+    assert.equal(await track('.heat flow-slider'), '10px')
+    assert.equal(await track('.groups flow-slider'), '6px')
+    await checkNarrowEditor(page, shell, panel)
     for (const width of [768, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()

@@ -139,8 +139,8 @@ face-picker::part(trigger):hover { border-color: var(--aqua); }
 .level + .level { margin-top: 4px; }
 flow-slider {
   color: #ebf7eb;
-  --desk-track: 4px;
-  --desk-thumb: 13px;
+  --slider-track-height: 4px;
+  --slider-thumb-width: 13px;
 }
 flow-slider::part(label) {
   font-size: 12px;
