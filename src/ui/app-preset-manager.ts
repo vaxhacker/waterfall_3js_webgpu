@@ -32,7 +32,7 @@ export class AppPresetManager extends LitElement {
     this.apply = apply
     this.select(app)
     await this.updateComplete
-    if (this.isConnected) this.dialog.showModal()
+    if (this.isConnected) inputDispatcher.showModal(this.dialog)
   }
   private get dialog() { return this.renderRoot.querySelector('dialog')! }
   override disconnectedCallback() {

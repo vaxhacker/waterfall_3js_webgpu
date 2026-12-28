@@ -36,7 +36,7 @@ import type { SoundScene } from './soundscape'
 import { createStudio, soundLibrary } from './sound-studio'
 import { deckLoudness } from './deck-level'
 import { eqProbe } from './insert-path'
-import { sameBoards, sameVintageFX } from './vintage-effects'
+import { sameBoards, sameDeckFX } from './vintage-effects'
 
 // The renderer owns the two simulations. Read their clocks, listener
 // positions and terrain here without importing a renderer into audio.
@@ -92,7 +92,7 @@ function samePatch(a: Settings, b: Settings) {
       !bankMoves(b, audioDial) &&
       (a.effectChains === b.effectChains ||
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
-      sameVintageFX(a.vintageFX, b.vintageFX) &&
+      sameDeckFX(a.vintageFX, b.vintageFX) &&
       sameBoards(a.vintageEQ, b.vintageEQ) &&
       a.scriptureWords === b.scriptureWords &&
       deckInserts.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&

@@ -253,8 +253,12 @@ export class Renderer {
   private lightWriter?: LightWriter
   previewMonitor = false
   recordingMonitor = false
-  get previewTexture() { return this.post.previewTexture }
-  get recordingTexture() { return this.post.recordingTexture }
+  get previewTexture() {
+    return this.post.previewTexture
+  }
+  get recordingTexture() {
+    return this.post.recordingTexture
+  }
   get history() {
     return this.post.history
   }
@@ -516,10 +520,19 @@ export class Renderer {
   }
   private anticipateContact(s: Settings) {
     s = sceneFrame(s)
-    if (hasGorge(s) || !canStrikeRock(s) || s.rockSpray || stainActive(s) || boils(s) ||
-        !(s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled) ||
-        this.matches(s) || landscapes.terrain(s)) return
-    const [zones, masked] = coverageUniforms(s), shaped = zones ? !!masked : undefined
+    if (
+      hasGorge(s) ||
+      !canStrikeRock(s) ||
+      s.rockSpray ||
+      stainActive(s) ||
+      boils(s) ||
+      !(s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled) ||
+      this.matches(s) ||
+      landscapes.terrain(s)
+    )
+      return
+    const [zones, masked] = coverageUniforms(s),
+      shaped = zones ? !!masked : undefined
     const sheet = sheetLook(s)
     this.p.warm(fallsPass('Curtain', 'struck', sheet), shaped)
     if (photographic(s) && shareOf(s, 'Water') > 0) this.p.warm(fallsPass('Glisten', 'struck', sheet), shaped)
@@ -1290,7 +1303,14 @@ export class Renderer {
       film,
       rayLevel: this.rayLevel,
     })
-    const post = postPlan(s, film, this.gradePreview, layer?.source, this.previewMonitor, this.recordingMonitor)
+    const post = postPlan(
+      s,
+      film,
+      this.gradePreview,
+      layer?.source,
+      this.previewMonitor,
+      this.recordingMonitor,
+    )
     const { maskPreview, scatter } = post
     camera.inspectingMask = maskPreview
     // A print can use denser geometry but must keep the live wave buffers.
@@ -1381,7 +1401,14 @@ export class Renderer {
     }
     const darkroom = motion ? this.darkroom : undefined
     const grid = darkroom?.grid ?? live
-    const { packetReady, returnReady, resetExposure } = this.post.prepare(s, post, w, h, sim.time, sim.signalTime)
+    const { packetReady, returnReady, resetExposure } = this.post.prepare(
+      s,
+      post,
+      w,
+      h,
+      sim.time,
+      sim.signalTime,
+    )
     this.prepareSunlight(s, grid.n)
     const cmd = device.createCommandEncoder()
     if (darkroom && motion?.first) {
@@ -2165,6 +2192,7 @@ export class Renderer {
           draws.drawGrid(pass)
         },
         draws.mirrorScans === 'reflection',
+        world.maps.bankSurface,
       )
     }
   }

@@ -37,12 +37,14 @@ class PX24Studio extends LitElement {
   static override properties = {
     editVisit: { attribute: false },
     settings: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean }, readTick: { attribute: false },
+    editVisit: { attribute: false },
     view: { state: true }, kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
   }
   // The same editor can stay open through a bank cut. A pointer held
   // over Rate and a partly turned wheel belong to the outgoing pattern.
   declare editVisit?: object
   declare settings: Settings
+  declare editVisit?: object
   declare readTime?: () => number
   declare readTick?: () => number | undefined
   declare running?: boolean
@@ -51,7 +53,7 @@ class PX24Studio extends LitElement {
   declare private query: string | undefined
   declare private view: string
   declare private kind: string
-  private original: Program | undefined
+  private readonly originals = new WeakMap<object, Program>()
   private clipboard?: readonly number[]
 
   constructor() {
@@ -98,23 +100,25 @@ class PX24Studio extends LitElement {
 
   private presets() {
     const p = this.pattern
+    const visit = this.editVisit ?? this
+    const original = this.originals.get(visit)
     const current = px24Presets.find(program => matchesProgram(p, program))
     return html`<section class="bank" aria-label="Pattern presets">
       <div><strong>Presets</strong>
         <span>${current?.description ?? 'Custom pattern · Save the scene to keep your edits.'}</span>
-        <button ?disabled=${!this.original} title="Bring back the pattern from before you started trying presets."
+        <button ?disabled=${!original} title="Bring back the pattern from before you started trying presets."
           @click=${() => {
-            if (!this.original) return
-            this.patch(loadProgram(p, this.original))
-            this.original = undefined
+            if (!original || visit !== (this.editVisit ?? this)) return
+            this.originals.delete(visit)
+            this.patch(loadProgram(p, original))
           }}>Restore pattern</button>
       </div>
       <preset-strip rail label="PX-24 presets" .presets=${bank} .settings=${this.settings} .paint=${printPattern}
         @tune=${(e: CustomEvent<Partial<Settings>>) => {
           e.stopPropagation()
           const program = e.detail.px24
-          if (!program || matchesProgram(p, program)) return
-          if (!this.original || !current) this.original = p
+          if (!program || visit !== (this.editVisit ?? this) || matchesProgram(p, program)) return
+          if (!original || !current) this.originals.set(visit, p)
           this.query = undefined
           this.step = 0
           this.patch(loadProgram(p, program))

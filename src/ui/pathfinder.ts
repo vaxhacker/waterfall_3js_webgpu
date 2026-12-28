@@ -10,7 +10,7 @@ import { emit } from './events'
 import type { FlightTrials } from '../achievements/flight'
 import type { Terrain } from '../sim/terrain'
 import { FlightChart } from './flight-chart'
-import { scenePath } from '../path-store'
+import { openScenePath, scenePath } from '../path-store'
 import type { StudioWindow } from './studio-window'
 import panel from './samples/pilot.webp'
 import style from './styles/pathfinder.css'
@@ -73,7 +73,7 @@ class PathfinderStudio extends LitElement {
       this.status = ''
       const revision = ++this.revision
       if (!this.scene) return
-      scenePath(this.scene).then(track => {
+      openScenePath(this.scene).then(track => {
         if (revision !== this.revision) return
         this.track = track
         if (this.flight) this.flight.track = track

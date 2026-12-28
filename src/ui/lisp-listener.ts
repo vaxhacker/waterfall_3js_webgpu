@@ -198,6 +198,8 @@ class LispListener extends LitElement {
   /** Local names go when something else was opened, also while this window was
    * closed. So look before every use, and don't wait to be told. */
   private catchUp() {
+    // The launcher preview shares the language but owns no scene or cue.
+    if (this.preview) return
     const now = this.readOpened?.()
     const cue = this.hostApp?.clock().owner
     if (now && now !== opened) language().leave()

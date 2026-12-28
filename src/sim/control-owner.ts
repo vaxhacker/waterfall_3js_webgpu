@@ -13,6 +13,7 @@ export function sameControls(a: Settings, b: Settings) {
   return a === b || controlOwner(a) === controlOwner(b)
 }
 export function carryFeedback(surface: Settings, frame: Settings) {
-  if (Object.keys(surface.routes).length) owners.set(frame, controlOwner(surface))
+  if (surface.px24?.on || surface.octopus?.targets.length || Object.keys(surface.routes).length)
+    owners.set(frame, controlOwner(surface))
   return frame
 }

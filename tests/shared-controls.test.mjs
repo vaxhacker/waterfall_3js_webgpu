@@ -6,6 +6,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      import './src/ui/landscape-controls'
+      export const LandscapeControls = elements.get('landscape-controls')
       export { observeSize } from './src/ui/observe-size'
       export { videoPreview } from './src/ui/video-preview'
       export { tabIndexFor } from './src/ui/tab-keys'
@@ -15,10 +17,45 @@ const { outputFiles } = await build({
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
-  loader: { '.bin': 'empty', '.webp': 'empty' },
+  loader: { '.bin': 'empty', '.webp': 'empty', '.css': 'empty' },
+  banner: { js: `
+    const elements = new Map(), customElements = { define: (name, element) => elements.set(name, element) }
+    export const files = new Map()
+    const localStorage = { getItem: key => files.get(key) ?? null }
+  ` },
 })
-const { observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, GestureAxis, defaults } =
+const { observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, GestureAxis, defaults, files, LandscapeControls } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+test('World recalls Waterway app presets without applying a layout or switching on the river', t => {
+  t.after(() => files.clear())
+  const patch = { waterwaySource: 'Aqueduct', waterwayEntry: 'Roman arch' }
+  const legacy = JSON.stringify([{ name: 'Gate', route: { source: 'Hidden', entry: 'Steel floodgate', destination: 'Gorge' } }])
+  const presets = JSON.stringify([
+    null, { name: 'Invalid', data: { patch: { waterwaySource: 'Hidden' } } },
+    { name: 'Too much', data: { patch: { ...patch, resortEnabled: false } } },
+    { name: 'Aqueduct', data: { patch } },
+    { name: 'Entrance', data: { patch: { waterwayEntry: 'Open air' } } },
+  ])
+  files.set('waterfallsim.app-presets.v1.waterway', presets)
+  for (const layouts of [legacy, 'corrupt']) {
+    files.set('cascade.waterways.v1', layouts)
+    const controls = new LandscapeControls(), edits = []
+    controls.settings = { ...defaults, riverEnabled: false, resortEnabled: true }
+    controls.addEventListener('tune', e => edits.push(e.detail))
+    const first = layouts === legacy ? 2 : 1
+    const currentTarget = { selectedIndex: first }
+    controls.recall({ currentTarget })
+    assert.equal(currentTarget.selectedIndex, 0)
+    controls.recall({ currentTarget: { selectedIndex: first + 1 } })
+    assert.deepEqual(edits, [patch, { waterwayEntry: 'Open air' }])
+    if (layouts === legacy) {
+      controls.recall({ currentTarget: { selectedIndex: 1 } })
+      assert.equal(edits[2].waterwayEntry, 'Steel floodgate')
+      assert.equal(edits[2].resortEnabled, false)
+    }
+  }
+})
 
 test('a second editor can take an axis before or during a drag', () => {
   const axis = new GestureAxis(12)

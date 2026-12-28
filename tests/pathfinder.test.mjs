@@ -10,11 +10,15 @@ const { outputFiles } = await build({
     export { PathClock } from './src/sim/path-clock'
     export { PilotControls } from './src/controls/pilot'
     export { CameraRig } from './src/sim/camera'
+    export { Simulation } from './src/sim/dynamics'
+    export { sceneJSON, restoreScene } from './src/sim/config'
+    export { shareURL, readShare } from './src/sim/share'
     export { defaults } from './src/sim/settings'` },
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { keepPaths, pathPending, recordedScenes, savedPath, scenePath, PathClock, CameraRig, Flight, FlightTrials, pose, duration, defaults, validTrack, PilotControls } =
+const { keepPaths, pathPending, recordedScenes, savedPath, scenePath, PathClock, CameraRig, Flight, FlightTrials, pose, duration, defaults, validTrack, PilotControls,
+  Simulation, sceneJSON, restoreScene, shareURL, readShare } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const start = { t: 0, x: 0, y: 6, z: 10, yaw: 0, pitch: 0, roll: 0, fov: 55 }
@@ -407,6 +411,93 @@ test('taking over a steep banked eye preserves its optical axis, roll and field 
   assert.equal(rig.camera.fov, 45)
 })
 
+test('a PATHFINDER handoff keeps the same shot in scene files and shared links', async () => {
+  const rig = new CameraRig(), sim = new Simulation()
+  const settings = { ...defaults, path: 'Orbit', roll: 20, fov: 75 }
+  rig.frame(settings)
+  const check = async () => {
+    rig.update(1, settings.fov, 0, settings)
+    const json = sceneJSON(settings, rig, sim, 0)
+    const position = rig.camera.position.clone(), rotation = rig.camera.quaternion.clone()
+    const { fov } = rig.camera, { manualLens } = rig
+    const compare = (text, loaded, simulation) => {
+      const { settings: copy } = restoreScene(text, loaded, simulation)
+      loaded.update(1, copy.fov, 0, copy)
+      assert.deepEqual(loaded.manualLens, manualLens)
+      assert.ok(loaded.camera.position.distanceTo(position) < 1e-8)
+      assert.ok(loaded.camera.quaternion.angleTo(rotation) < 1e-6)
+      assert.equal(loaded.camera.fov, fov)
+    }
+    // A/B Cancel restores its saved file into the live rig after the mix.
+    rig.frame(defaults)
+    compare(json, rig, sim)
+    const link = await shareURL(json, 'https://example.test/')
+    compare(await readShare(new URL(link).hash), new CameraRig(), new Simulation())
+  }
+  for (const pitch of [1.1, -Math.PI / 2, Math.PI / 2, .2]) {
+    rig.takeOver({ ...start, pitch, roll: .5, fov: 16 })
+    rig.zoom(1)
+    await check()
+  }
+  rig.editHandoff({ fov: 75 })
+  await check()
+  rig.editHandoff({ roll: 20 })
+  await check()
+  rig.takeOver({ ...start, pitch: 1.1 })
+  rig.editHandoff({ path: 'Orbit' })
+  assert.equal(rig.manualLens, undefined)
+  await check()
+})
+
+test('legacy steep handoffs open and invalid camera data leaves the active shot intact', () => {
+  const rig = new CameraRig(), sim = new Simulation()
+  const scene = JSON.parse(sceneJSON(defaults, rig, sim, 0))
+  assert.ok(!('manualLens' in scene.camera))
+  for (const pitch of [-1.1, Math.PI / 2]) {
+    scene.camera.pitch = pitch
+    restoreScene(JSON.stringify(scene), rig, sim)
+    rig.update(1, defaults.fov, 0, defaults)
+    assert.equal(rig.camera.rotation.x, -pitch)
+  }
+  const original = sceneJSON(defaults, rig, sim, 0)
+  for (const patch of [{ pitch: -1.6 }, { pitch: 1.6 }, { manualLens: [] },
+    { manualLens: { roll: '0' } }, { manualLens: { fov: 180 } }, { manualLens: { fov: 0 } }]) {
+    const text = JSON.stringify({ ...scene, camera: { ...scene.camera, yaw: 2, ...patch } })
+    assert.throws(() => restoreScene(text, rig, sim))
+    assert.equal(sceneJSON(defaults, rig, sim, 0), original)
+  }
+})
+
+test('entering Fly during a manual dive observes the pilot and keeps the orbit descent for Off', () => {
+  const rig = new CameraRig(), sim = new Simulation()
+  const settings = { ...defaults, path: 'Manual', diveEnabled: false, depth: 3, intro: 0, breath: 0 }
+  rig.radius = 5
+  const draw = eye => rig.update(1, settings.fov, 0, settings, undefined, sim, eye, .1)
+  for (let i = 0; i < 12; i++) rig.advance(.1, settings, new Set(['q']), true)
+  draw()
+  const position = rig.camera.position.clone()
+  const { x, y, z } = position
+  assert.equal(rig.dive.immersion, 1)
+  draw({ ...start, x, y, z })
+  assert.equal(rig.dive.immersion, 1)
+  assert.equal(rig.camera.position.y, y)
+  draw(start)
+  assert.equal(rig.dive.immersion, 0)
+  assert.equal(rig.camera.position.y, start.y)
+  draw({ ...start, x: settings.basin, y, z })
+  assert.equal(rig.dive.active, false)
+  draw()
+  assert.equal(rig.dive.immersion, 1)
+  assert.ok(rig.camera.position.distanceTo(position) < 1e-8)
+  rig.takeOver({ ...start, x, y, z })
+  draw()
+  assert.equal(rig.dive.immersion, 1)
+  assert.ok(rig.camera.position.distanceTo(position) < 1e-8)
+  settings.hardFloor = true
+  draw({ ...start, x, y, z })
+  assert.equal(rig.dive.active, false)
+})
+
 test('editor browsing retains both live tracks and invalid takes cannot replace a good recording', async () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
   const path = [start, { ...start, t:2 }]
@@ -461,9 +552,11 @@ test('a stalled local read releases the tour and cannot take over when it finall
   try {
     const read = scenePath('Stalled')
     assert.equal(pathPending('Stalled'), true)
+    // Start the transaction before expiry. A database that opens only
+    // after the timeout no longer starts a transaction at all.
+    open.onsuccess()
     await assert.rejects(read, /timed out/)
     assert.equal(pathPending('Stalled'), false)
-    open.onsuccess()
     tx.oncomplete()
     await Promise.resolve()
     assert.equal(savedPath('Stalled'), undefined)

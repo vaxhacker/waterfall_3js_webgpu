@@ -83,6 +83,7 @@ function launch(watching) {
       prompt.willUpdate()
       void prompt.enter(line)
       app.update()
+      return prompt.answers.at(-1).lines[0]
     },
     get names() {
       tuned.length = 0
@@ -136,6 +137,21 @@ function check(ways, expected, prepare = () => {}) {
     assert.equal(app.names, expected, `${way}, window ${watching ? 'open' : 'closed'}`)
   }
 }
+
+test('a passive Apps preview leaves scene, tour and cue names with the live listener', () => {
+  const app = launch(true)
+  const preview = new (m.elements.get('lisp-listener'))
+  preview.preview = true
+  preview.willUpdate()
+  assert.equal(app.names, 'kept')
+  app.shell.openTour(tour())
+  app.say('(setq visits 4) (defvar turn 2 :scope :cue)')
+  preview.willUpdate()
+  assert.equal(app.say('(list visits turn)').text, '(4 2)')
+  app.until(() => app.shell.lispClock().cue === 1)
+  assert.equal(app.say('visits').text, '4')
+  assert.equal(app.say('turn').wrong, true)
+})
 
 test('Lisp seek keeps a manual pause and leaves a running tour running', () => {
   for (const watching of [true, false]) {
