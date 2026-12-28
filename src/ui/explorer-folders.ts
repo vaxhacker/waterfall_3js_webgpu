@@ -43,7 +43,10 @@ const markedField = (el: HTMLElement) => {
  * inline edit. Only the shared side ever emits a scene edit. */
 export class ExplorerFolders implements ReactiveController {
   private mine = personalFolders()
-  private memory = false
+  // Save the base of a run of session-only edits. A full disk does not
+  // give this tab permission to replace a newer library when space returns.
+  private saved = this.mine
+  private get memory() { return this.saved !== this.mine }
   private recent: Undo[] = []
   private clip: Clip | undefined
   private dragging: Clip | undefined
@@ -98,7 +101,7 @@ export class ExplorerFolders implements ReactiveController {
     emit(this.host, 'get-bindings', (device: Devices) => { this.devices = device; this.keys = device.explorer })
     window.addEventListener('storage', this.load)
     window.addEventListener('bindings-change', this.refreshRows)
-    if (!this.memory) this.mine = personalFolders()
+    if (!this.memory) this.saved = this.mine = personalFolders()
   }
   hostDisconnected() {
     clearTimeout(this.timer)
@@ -110,7 +113,7 @@ export class ExplorerFolders implements ReactiveController {
   }
   private readonly load = (e: StorageEvent) => {
     if ((e.key === storage || !e.key) && !this.memory) {
-      this.mine = personalFolders()
+      this.saved = this.mine = personalFolders()
       this.edit = undefined
       this.host.requestUpdate()
     }
@@ -172,19 +175,24 @@ export class ExplorerFolders implements ReactiveController {
   private save(scope: Scope, folders: Folders, path: string, undo = false) {
     const before = this.list(scope)
     const after = readFolders(folders)
+    let conflict = false
     if (scope === 'mine') {
+      let stored: Folders | undefined
       try {
-        const raw = localStorage.getItem(storage)
-        if (!this.memory && JSON.stringify(readFolders(JSON.parse(raw ?? '[]'))) !== JSON.stringify(before)) {
-          this.mine = personalFolders()
+        stored = readFolders(JSON.parse(localStorage.getItem(storage) ?? '[]'))
+      } catch { /* Keep unreadable data intact. */ }
+      if (stored && JSON.stringify(stored) !== JSON.stringify(this.saved)) {
+        if (!this.memory) {
+          this.saved = this.mine = stored
           this.host.requestUpdate()
           throw Error('Folders changed in another tab. Try again.')
         }
-        localStorage.setItem(storage, JSON.stringify(after))
-        this.memory = false
-      } catch (error) {
-        if (error instanceof Error && error.message.startsWith('Folders changed')) throw error
-        this.memory = true
+        conflict = true
+      } else if (stored) {
+        try {
+          localStorage.setItem(storage, JSON.stringify(after))
+          this.saved = after
+        } catch { /* The local copy stays editable and exportable. */ }
       }
       this.mine = after
       emit(this.host, 'personal-folders', after)
@@ -196,7 +204,8 @@ export class ExplorerFolders implements ReactiveController {
     this.edit = undefined
     this.adding = ''
     this.go(path, true)
-    if (undo) this.announce('Folder edit undone')
+    if (conflict) this.announce('Folders changed in another tab. Export your edits before reloading.')
+    else if (undo) this.announce('Folder edit undone')
     else {
       this.message = ''
       this.host.requestUpdate()

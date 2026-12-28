@@ -8,6 +8,12 @@ export { keySource, sourceLabel } from './input-names'
 const storageKey = 'waterfallsim.bindings.v2'
 const legacyKey = 'waterfallsim.bindings.v1'
 
+function storedProfile() {
+  const current = localStorage.getItem(storageKey)
+  const raw = current ?? localStorage.getItem(legacyKey) ?? null
+  return { raw, legacy: current == null && raw !== null }
+}
+
 export function padLevels(pad: Gamepad, deadZone: number) {
   const prefix = pad.mapping === 'standard' ? 'pad:' : 'raw:'
   const values = new Map<string, number>()
@@ -60,7 +66,8 @@ export class Devices extends Router {
   deadZone = defaultDeadZone
   enabled = true
   status = 'Press a button to connect a gamepad'
-  saveState: 'defaults' | 'saved' | 'unavailable' | 'unreadable' = 'defaults'
+  saveState: 'defaults' | 'saved' | 'unavailable' | 'unreadable' | 'changed' = 'defaults'
+  private baseline: ReturnType<typeof storedProfile> = { raw: null, legacy: false }
   get saved() { return this.saveState === 'saved' }
   revision = 0
   learn: ((source: string) => void) | undefined
@@ -119,18 +126,19 @@ export class Devices extends Router {
     return key ? ` · ${key} ${effect}` : ''
   }
   restore() {
-    let current: string | null, raw: string | null
+    let stored: ReturnType<typeof storedProfile>
     try {
-      current = localStorage.getItem(storageKey)
-      raw = current ?? localStorage.getItem(legacyKey)
+      stored = storedProfile()
     } catch {
       this.saveState = 'unavailable'
       return
     }
-    if (raw == null) return
+    const { raw, legacy } = stored
+    if (raw === null) return
+    this.baseline = stored
     try {
       const { routes, deadZone, enabled, explorer, apps } = JSON.parse(raw)
-      const valid = readRoutes(routes, current == null)
+      const valid = readRoutes(routes, legacy)
       if (!valid) throw Error('Invalid bindings')
       delete this.shortcuts
       this.explorer.restore(explorer)
@@ -150,7 +158,16 @@ export class Devices extends Router {
     if (this.saveState === 'unreadable') return
     const { routes, deadZone, enabled } = this
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout, apps: this.apps.layout }))
+      // A profile includes every shortcut. A stale tab (or one that had
+      // to start with defaults) cannot safely replace the whole layout.
+      const stored = storedProfile()
+      if (stored.raw !== this.baseline.raw || stored.legacy !== this.baseline.legacy) {
+        this.saveState = 'changed'
+        return
+      }
+      const raw = JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout, apps: this.apps.layout })
+      localStorage.setItem(storageKey, raw)
+      this.baseline = { raw, legacy: false }
       this.saveState = 'saved'
     } catch { this.saveState = 'unavailable' }
   }

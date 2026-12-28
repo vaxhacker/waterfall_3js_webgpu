@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { readFolders } from './src/sim/control-folders'
       export { collect, paste, without } from './src/ui/folder-library'
+      export { ExplorerFolders } from './src/ui/explorer-folders'
       export { sceneJSON, restoreScene } from './src/sim/config'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
@@ -530,6 +531,50 @@ test('damaged, foreign and blocked storage are tolerated', () => {
   full.data.clear()
   kept.receive(null)
   assert.deepEqual(kept.all(), [])
+})
+
+test('personal folder retries keep local edits without overwriting another tab', t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const folder = id => ({ id, parent: '', name: id, note: '', links: [] })
+  let data = JSON.stringify([folder('start')]), full = false
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: () => data,
+    setItem(_, value) {
+      if (full) throw Error('full')
+      data = value
+    },
+  } })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  const open = () => {
+    const host = Object.assign(new EventTarget(), { addController() {}, requestUpdate() {}, updateComplete: Promise.resolve() })
+    return new m.ExplorerFolders(host, () => '~mine', () => {}, () => {})
+  }
+  const add = (tab, id) => tab.save('mine', [...tab.mine, folder(id)], '~mine')
+  const here = open(), there = open(), clean = open()
+  t.after(() => clearTimeout(here.timer))
+  full = true
+  add(here, 'mine')
+  full = false
+  add(there, 'theirs')
+  assert.throws(() => add(clean, 'outdated'), /another tab/)
+  assert.deepEqual(clean.mine, there.mine, 'a tab without unsaved edits can refresh and retry')
+  here.load({ key: 'cascade.myFolders.v1' })
+  add(here, 'another')
+  assert.deepEqual(JSON.parse(data), [folder('start'), folder('theirs')])
+  assert.deepEqual(here.mine, [folder('start'), folder('mine'), folder('another')])
+  assert.match(here.message, /another tab/)
+  assert.equal(here.memory, true)
+  full = true
+  add(there, 'pending')
+  full = false
+  add(there, 'next')
+  assert.deepEqual(JSON.parse(data), ['start', 'theirs', 'pending', 'next'].map(folder))
+  assert.equal(there.memory, false)
+  add(here, 'last')
+  assert.deepEqual(JSON.parse(data), there.mine)
 })
 
 test('two tabs do not lose each other’s tags', () => {
