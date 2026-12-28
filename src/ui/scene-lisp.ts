@@ -3,7 +3,7 @@ import { bindingCommand, bindingChoices, BindingLine } from './lisp-bindings'
 import { placeAt } from './lisp-place'
 import { documentation, examples, topics } from './lisp-help'
 import { appNotes } from './app-notes'
-import { called, compileTour, components, librarySource, makePanel, nameOf, nativeApp, scenesCalled, studioSyntax, transport, type Clock, type Playback } from './lisp-studio'
+import { called, compileTour, components, customLayout, librarySource, makePanel, nameOf, nativeApp, scenesCalled, studioSyntax, transport, type Clock, type Playback } from './lisp-studio'
 import type { Tour } from '../sim/tours'
 import { readAppPatch } from '../sim/config'
 import type { EditHistory } from '../sim/edit-history'
@@ -530,13 +530,16 @@ export class SceneLisp {
       }
       case 'apps': case 'describe-app': {
         const query = first === undefined && name === 'apps' ? '' : words()
-        const ids = name === 'apps' ? findApps(query).ids : this.library.has('defapp ' + query.toLowerCase()) ? [] : [nativeApp(query)!]
+        const ids = name === 'apps' ? findApps(query).ids : customLayout(this.library, query.toLowerCase()) !== undefined ? [] : [nativeApp(query)!]
         const lines = ids.map(id => () => {
           const action = canEmbed(id) ? 'embed' : 'open'
           return { text: titleOf(id), note: appNotes[id].use, fill: '(' + action + ' ' + show(id) + ')' }
         })
-        const custom = this.definitions('defapp ', query)
-        this.list([...custom.map(title => () => ({ text: title, fill: '(embed ' + show(title) + ')' })), ...lines], 'apps')
+        const custom = name === 'describe-app' && Object.hasOwn(appDirectory, query.toLowerCase())
+          ? [] : this.definitions('defapp ', query)
+        this.list([...custom.map(title => () => Object.hasOwn(appDirectory, title)
+          ? { text: title, note: 'Rename this saved layout in its source', fill: "(source '" + title + ')' }
+          : { text: title, fill: '(embed ' + show(title) + ')' }), ...lines], 'apps')
         return [...custom, ...ids.map(titleOf)]
       }
       case 'embed': {
@@ -570,7 +573,7 @@ export class SceneLisp {
       }
       case 'scene': return this.scene(first === undefined ? undefined : words())
       case 'open': case 'close':
-        if (name === 'open' && first !== undefined && this.library.has('defapp ' + words().toLowerCase()))
+        if (name === 'open' && first !== undefined && customLayout(this.library, words().toLowerCase()) !== undefined)
           throw Error('Use (embed ' + show(words()) + ') for a saved layout.')
         return this.window(name, first === undefined ? undefined : words())
       case 'events': return this.events(first === undefined ? '' : words(), spend)
@@ -618,7 +621,7 @@ export class SceneLisp {
     return [...this.library.keys()].filter(n => n.startsWith(prefix)).map(n => n.slice(prefix.length)).filter(n => n.includes(query.toLowerCase()))
   }
   private displayPanel(value: Value) {
-    const panel = makePanel(value, name => this.library.get('defapp ' + name))
+    const panel = makePanel(value, name => customLayout(this.library, name))
     this.listing.push({ text: panel.title, shown: { kind: 'panel', panel, state: new Map() } })
     return value
   }
@@ -771,7 +774,7 @@ export class SceneLisp {
     if (head === 'tour' || head === 'play' || head === 'edit-tour') return [...this.definitions('deftour ', ''), ...(tours?.() ?? []).map(t => t.name)].map(text => ({ text }))
     if (head === 'source') return [...this.definitions('defapp ', ''), ...this.definitions('deftour ', '')].map(text => ({ text }))
     if (head === 'embed' || head === 'describe-app') return [
-      ...this.definitions('defapp ', '').map(text => ({ text })),
+      ...this.definitions('defapp ', '').filter(text => !Object.hasOwn(appDirectory, text)).map(text => ({ text })),
       ...findApps().ids.filter(id => head === 'describe-app' || canEmbed(id)).map(id => ({ id, text: titleOf(id), words: id })),
     ]
     if (head === 'open' || head === 'close') {

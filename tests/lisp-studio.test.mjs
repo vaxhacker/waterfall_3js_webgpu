@@ -70,6 +70,27 @@ test('a later built-in title does not take over an existing custom layout', () =
   assert.equal(lisp.run('(defapp bells (label "Other"))', defaults).lines[0].wrong, true)
 })
 
+test('a later built-in ID keeps its native commands and the saved layout can be renamed from source', () => {
+  const lisp = new SceneLisp(), say = talk(lisp)
+  const ids = ['underwater', 'debris', 'videorack', 'pathfinder', 'px24', 'octopus', 'leakypipe', 'beatdevil', 'bindings']
+  const layout = id => `(defapp ${id} (label "Mine"))`
+  const source = layout('octopus')
+  lisp.restore(ids.map(layout))
+  for (const id of ids) {
+    assert.equal(say("(source '" + id + ')').lines[0].fill, layout(id))
+    assert.deepEqual([...say(`(open "${id}")`).windows], [[id, true]])
+  }
+  assert.equal(say('(apps "octopus")').lines.find(line => line.text === 'octopus').fill, "(source 'octopus)")
+  assert.equal(say('(describe-app "octopus")').lines[0].fill, '(embed "octopus")')
+  assert.equal(say('(embed "octopus")').lines[0].shown.panel.id, 'octopus')
+  assert.equal(lisp.run('(defapp octopus (label "Other"))', defaults).lines[0].wrong, true)
+  say(source.replace('octopus', 'my-desk'))
+  assert.equal(lisp.sources.get('defapp octopus'), source)
+  say("(forget-app 'octopus)")
+  assert.equal(say('(embed "my-desk")').lines[0].shown.panel.children[0].title, 'Mine')
+  assert.equal(lisp.sources.has('defapp octopus'), false)
+})
+
 test('help is searchable, examples parse and no studio command steals a setting', () => {
   const say = talk()
   for (const topic of topics) {

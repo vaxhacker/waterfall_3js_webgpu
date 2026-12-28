@@ -35,8 +35,8 @@ export function studioSyntax(name: string, args: readonly Value[], library: Map<
     throw Error(`Use a name and a definition. Try (help "${name}").`)
   const app = name === 'defapp'
   const key = name + ' ' + first.text
-  // A published title can change after someone has saved a layout by that name.
-  if (app && (Object.hasOwn(appDirectory, first.text) || (!restoring && !library.has(key) && nativeApp(first.text, true))))
+  // A new app can claim a saved name. Keep the old source available to rename.
+  if (app && !restoring && (Object.hasOwn(appDirectory, first.text) || (!library.has(key) && nativeApp(first.text, true))))
     throw Error('That name belongs to a built-in app.')
   // Keep a saved tour available to (source) even when a cue no longer
   // resolves. Playback and editing still check every cue before starting.
@@ -48,9 +48,15 @@ export function studioSyntax(name: string, args: readonly Value[], library: Map<
       ? [new Name('cue'), cues[i]!.scene, ...form.slice(2)] : form)
   }
   library.set(key, definition)
-  if (app && !restoring) makePanel(definition, id => library.get('defapp ' + id))
+  if (app && !restoring) makePanel(definition, id => customLayout(library, id))
   written.add(key)
   return quote(first)
+}
+
+// Saved layouts can keep a display title, but generated commands and
+// embedded panels always use the exact ID to reach a native app.
+export function customLayout(library: ReadonlyMap<string, Value>, id: string) {
+  return Object.hasOwn(appDirectory, id) ? undefined : library.get('defapp ' + id)
 }
 
 export function librarySource(key: string, value: Value) {
