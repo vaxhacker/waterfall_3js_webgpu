@@ -163,7 +163,7 @@ button:enabled:hover { border-color: var(--aqua); }
 @container (width >= 786px) {
   .console { --count: 7; }
   .channels {
-    grid-template-columns: minmax(0, 1fr) repeat(2, var(--strip));
+    grid-template-columns: minmax(0, 1fr) repeat(3, var(--strip));
     overflow: visible;
   }
   .generators:has(.empty) { grid-template-columns: minmax(0,1fr); align-self: stretch; align-items: stretch; }
@@ -171,7 +171,7 @@ button:enabled:hover { border-color: var(--aqua); }
 @container (width < 786px) {
   .channels { display: flex; }
   .generators { display: contents; }
-  .channels mix-strip { flex: 0 0 var(--strip); }
+  .channels :is(mix-strip, haptic-strip) { flex: 0 0 var(--strip); }
   .channels > mix-strip:first-of-type { margin-inline-start: auto; }
   .empty { flex: 1 0 var(--strip); align-self: stretch; }
 }

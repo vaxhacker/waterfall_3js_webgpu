@@ -5,10 +5,11 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/controls/dualsense'
+    export { ControllerAudio } from './src/controls/dualsense-haptics'
     export { SenseReader } from './src/controls/dualsense-input'` },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })
-const { DualSenseTriggers, SenseReader, triggerReport } = await import(
+const { DualSenseTriggers, ControllerAudio, SenseReader, triggerReport } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -171,7 +172,7 @@ test('a stalled frame stops vibration without clearing the light or detents', as
   assert.deepEqual([...quiet.slice(44)], [11, 22, 33])
 })
 
-function hapticOutput(t, { channels = 4, sink = 'usb', label = 'DualSense Wireless Controller' } = {}) {
+function hapticOutput(t, { channels = 4, bufferChannels = 4, sink = 'usb', label = 'DualSense Wireless Controller' } = {}) {
   const outputs = [], sources = [], gains = []
   const device = { kind:'audiooutput', label, deviceId:'usb' }
   navigator.mediaDevices = { selectAudioOutput:async () => device, getUserMedia:assert.fail }
@@ -190,7 +191,7 @@ function hapticOutput(t, { channels = 4, sink = 'usb', label = 'DualSense Wirele
     async resume() { this.state = 'running' }
     async close() { this.state = 'closed' }
     createBuffer(count, length, sampleRate) {
-      assert.equal(count, 4)
+      assert.equal(count, bufferChannels)
       const data = Array.from({length:count}, () => new Float32Array(length))
       return { data, sampleRate, getChannelData:i => data[i] }
     }
@@ -208,6 +209,27 @@ function hapticOutput(t, { channels = 4, sink = 'usb', label = 'DualSense Wirele
   t.after(() => prior ? Object.defineProperty(globalThis,'AudioContext',prior) : Reflect.deleteProperty(globalThis,'AudioContext'))
   return { outputs, sources, gains }
 }
+
+test('speaker cues are opt-in stereo on their own sink and ignore the motor send', async t => {
+  const { ds } = await connect(t)
+  const { outputs, sources, gains } = hapticOutput(t, { channels:2, bufferChannels:2 })
+  const cues = new ControllerAudio(true)
+  assert.equal(cues.play({ left:0, right:0, impact:1 }), false)
+  assert.equal(outputs.length,0)
+  await cues.enable()
+  assert(cues.active)
+  assert.equal(outputs[0].destination.channelCount,2)
+  cues.play({ left:0, right:0, strong:1, impact:0, haptic:1 })
+  assert.equal(sources.length,0)
+  cues.play({ left:0, right:0, impact:.12, beat:.2, weak:.08 })
+  assert.deepEqual(gains.map(g => g.value),[.12,.2,.08])
+  assert(sources.every(s => s.buffer.data.every(buffer => buffer.some(Boolean))))
+  outputs[0].sinkId = 'speakers'
+  outputs[0].dispatchEvent(new Event('sinkchange'))
+  assert.equal(outputs[0].state,'closed')
+  assert(sources.every(source => source.stopped))
+  assert(!ds.haptics.active)
+})
 
 test('USB actuator pulses keep 1 and 2 silent, replace rumble and stop on blur or disconnect', async t => {
   const { ds, window, reports } = await connect(t)

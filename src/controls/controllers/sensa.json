@@ -1,0 +1,16 @@
+{
+  "title": "Cosmic Byte Sensa",
+  "match": "Cosmic Byte.*Sensa",
+  "family": "sony",
+  "accent": "#f89bd3",
+  "buttons": [
+    "×",
+    "○",
+    "□",
+    "△",
+    "L1",
+    "R1",
+    "L2",
+    "R2"
+  ]
+}

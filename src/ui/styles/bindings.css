@@ -178,3 +178,29 @@ binding-outputs + .actions { justify-content:space-between; }
   .sense button { padding-inline:8px; }
   nav { flex-wrap:wrap; }
 }
+
+.workspace { display:grid; grid-template-columns:clamp(113px,14cqw,144px) minmax(0,1fr); }
+.panel { min-width:0; }
+.panel main { grid-template-columns:minmax(0,1.25fr) minmax(354px,1fr); }
+.monitor > pad-controls { border-bottom:1px solid var(--rim); }
+.monitor > input-mirror { margin:0 auto; width:100%; max-width:530px; min-height:200px; }
+.monitor aside { padding-block:8px; gap:6px; }
+.monitor aside button { font-size:12px; font-weight:650; padding-inline:8px; }
+.rack:has(> pad-controls) { padding:0; }
+.rack { height:100%; min-height:440px; max-height:555px; }
+@container (width < 885px) {
+  .panel main { grid-template-columns:minmax(0,1.2fr) minmax(334px,1fr); }
+  .rack { padding-inline:10px; }
+  .signal { margin-inline:10px; }
+  .monitor aside { padding-inline:10px; }
+  .source { gap:5px; }
+  .source small { display:none; }
+  .source strong { font-size:15px; }
+}
+@container (width < 820px) {
+  .workspace { display:block; }
+}
+@container (width < 780px) {
+  .rack { height:auto; max-height:none; min-height:0; }
+  .monitor > input-mirror { min-height:0; }
+}

@@ -1,0 +1,16 @@
+{
+  "title": "8BitDo",
+  "match": "8bitdo|2dc8.*[0-9a-f]{4}",
+  "family": "standard",
+  "accent": "#ffba74",
+  "buttons": [
+    "A",
+    "B",
+    "X",
+    "Y",
+    "LB",
+    "RB",
+    "LT",
+    "RT"
+  ]
+}

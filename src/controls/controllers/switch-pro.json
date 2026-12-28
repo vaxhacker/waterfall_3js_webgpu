@@ -1,0 +1,16 @@
+{
+  "title": "Switch Pro",
+  "match": "Switch.*Pro|Nintendo.*Pro|057e.*2009",
+  "family": "switch",
+  "accent": "#6be7ec",
+  "buttons": [
+    "B",
+    "A",
+    "Y",
+    "X",
+    "L",
+    "R",
+    "ZL",
+    "ZR"
+  ]
+}

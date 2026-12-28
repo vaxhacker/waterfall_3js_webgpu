@@ -28,7 +28,8 @@ import { riverFlow } from './discharge'
 import { areaResponse, needsArea, type AreaResponse } from './environmental-acoustics'
 import type { SpaceLibrary } from './reverb-insert'
 import { bankMoves } from './macro-dials'
-import { type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
+import type { HapticSources } from './haptic-graph'
+import { busGain, type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
 import type { Parameter, Settings } from './settings'
 import type { SlideFrame } from './slides'
 import { isBlend } from './transition'
@@ -194,6 +195,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     master.clear()
     return limiter.tail + dive.tail
   })
+  const weights: WaveShaperNode[] = []
   function side(reverse: boolean) {
     const curve = ctx.createWaveShaper()
     curve.curve = Float32Array.from({ length: 2049 }, (_, i) => {
@@ -209,6 +211,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     // Web Audio adds a connected control signal to the parameter's own value. A
     // unity base here would keep even the closed deck audible.
     gain.gain.value = 0
+    weights.push(curve)
     position.connect(curve).connect(gain.gain)
     gain.connect(levels.trims[reverse ? 0 : 1]).connect(monitor)
     return gain
@@ -231,7 +234,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     levels.close()
     output.disconnect()
   }
-  return { move, lead, levels, monitor, master, limiter, limit, ports, dive, close }
+  return { move, lead, levels, monitor, master, limiter, limit, ports, weights, dive, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -480,6 +483,17 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (share === 1) return levels
     const gain = Math.sin(share * Math.PI / 2)
     return [levels[0] * gain, levels[1] * gain] as const
+  }
+  readonly hapticSources: HapticSources = (sends, connect) => {
+    if (this.quiet) return
+    for (const [index, voice] of this.voices.entries()) {
+      const weight = this.fade.weights[index]
+      if (!voice || !weight) continue
+      for (const [id, db] of sends) {
+        const strip = voice.hapticStrip(id)
+        if (strip.sendOpen) connect(strip.balance, weight, busGain(db))
+      }
+    }
   }
   readonly meterLevels: MeterReader = (id, stage) => {
     if (this.quiet) return noSignal

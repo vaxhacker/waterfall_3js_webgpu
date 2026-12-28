@@ -23,16 +23,16 @@ export class LimiterDevice extends OutputDevice {
     const s = this.settings
     const on = s.audioLimiterBypass < 0.5
     return html`
-      <section class="chassis" aria-label="Master stereo limiter">
+      <section class="chassis" aria-label=${this.localDials ? "Haptics stereo limiter" : "Master stereo limiter"}>
         <div class="face">
           <div class="power">
             ${stamp}
             <div class="switches">
               ${effectPower({
-                settings: this.writtenDials, field: 'audioLimiterBypass', label: 'Limiter', hint: limiter.advice.audioLimiterBypass,
+                settings: this.writtenDials, field: 'audioLimiterBypass', label: 'Limiter', hint: this.localDials ? "Bypass the Haptics limiter." : limiter.advice.audioLimiterBypass,
               })}
               ${this.routing('audioLimiterBypass', 'Limiter bypass')}
-              <small class="guard" data-tip="The fixed output guard protects playback and capture even when the limiter is bypassed.">
+              <small ?hidden=${this.localDials} class="guard" data-tip="The fixed output guard protects playback and capture even when the limiter is bypassed.">
                 Output guard on
               </small>
             </div>

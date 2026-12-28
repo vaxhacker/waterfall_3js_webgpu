@@ -7,12 +7,13 @@ import { copyParkedLevels, sourcePower } from '../sim/arrival'
 import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '../sim/mixer'
 import { isReturn, trackName, type TrackId } from '../sim/insert-design'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
 import { tapeLabel } from './track-lettering'
 import { returnStatus } from './return-status'
 import { emit, SettingsPanel } from './fields'
 import type { AudioFader } from './audio-fader'
 import './audio-fader'
+import './haptic-send'
 import './strip-tone'
 import './stereo-meter'
 import './device-power'
@@ -60,7 +61,7 @@ export class MixStrip extends SettingsPanel {
     this.addEventListener('click', event => {
       for (const item of event.composedPath()) {
         if (item === this) break
-        if (item instanceof Element && item.matches('button, input, select, a, audio-fader, strip-tone, device-power, [role="slider"]')) return
+        if (item instanceof Element && item.matches('button, input, select, a, pad-dial, haptic-send, audio-fader, strip-tone, device-power, [role="slider"]')) return
       }
       if(!this.horizontal) emit(this, 'select-track', this.track)
     })
@@ -102,6 +103,14 @@ export class MixStrip extends SettingsPanel {
       .scene=${id === 'Master' ? undefined : this.visit}
       .strip=${this.strip} .returnId=${isReturn(id)?id:undefined} .saved=${saved} .value=${this.settings[field]}
       @focusin=${(e:FocusEvent)=>this.route((e.currentTarget as AudioFader).key)}></audio-fader>`)
+  }
+  private send(strip: Strip, mode: TapeReturn) {
+    const key = mixKey(strip.id, mode)
+    return html`<pad-dial compact class=${mode} label=${controls[key][0]} caption=${mode.slice(-1)}
+      hint=${mode === 'TapeA' ? 'Return A · Echo' : 'Return B · Reverb'} unit=" dB"
+      .min=${-60} .max=${6} .step=${.1} .initial=${defaults[key]} .value=${(this.base ?? this.settings)[key]}
+      @focusin=${() => this.route(key)}
+      @dial-value=${(e: CustomEvent<number>) => this.tune({ [key]: e.detail })}></pad-dial>`
   }
   private sourcePower(strip: Strip, enabled: boolean) {
     this.tune(sourcePower(this.base ?? this.settings, strip, enabled, this.visit))
@@ -185,7 +194,10 @@ export class MixStrip extends SettingsPanel {
         .low=${s[tone.Low]} .mid=${s[tone.Mid]} .hz=${s[tone.Hz]} .high=${s[tone.High]}
         .sampleRate=${this.sampleRate}></strip-tone>`) : nothing}
       ${this.horizontal ? html`<div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
-        (strip?feeds:returns).map(mode=>this.fader(mode))}</div>` : nothing}
+        (strip?feeds:returns).map(mode=>this.fader(mode))}
+        ${strip ? html`<haptic-send .bus=${strip.id}></haptic-send>` : nothing}</div>`
+        : strip ? html`<div class="sends">${this.send(strip, 'TapeA')}${this.send(strip, 'TapeB')}
+          <haptic-send compact .bus=${strip.id}></haptic-send></div>` : nothing}
       ${this.horizontal || id!=='Master' ? html`<span class="status">${this.otherScene && status === 'Source off' ? 'Off here' : status}${this.light(name)}</span>` : nothing}
       <div class="level">${this.fader('Dry')}</div>
       <stereo-meter compact ?vertical=${!this.horizontal} .reader=${this.paused ? undefined : this.reader}

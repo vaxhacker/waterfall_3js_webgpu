@@ -1,0 +1,16 @@
+{
+  "title": "Xbox Elite",
+  "match": "Xbox.*Elite|045e.*(02e3|0b00|0b05|0b22)",
+  "family": "xbox",
+  "accent": "#c6ec8b",
+  "buttons": [
+    "A",
+    "B",
+    "X",
+    "Y",
+    "LB",
+    "RB",
+    "LT",
+    "RT"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "title": "Xbox Series",
+  "match": "Xbox.*Series|045e.*(0b12|0b13)",
+  "family": "xbox",
+  "accent": "#90ed92",
+  "buttons": [
+    "A",
+    "B",
+    "X",
+    "Y",
+    "LB",
+    "RB",
+    "LT",
+    "RT"
+  ]
+}

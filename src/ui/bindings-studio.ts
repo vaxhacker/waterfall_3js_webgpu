@@ -1,3 +1,11 @@
+import { keyed } from 'lit/directives/keyed.js'
+import { identify, legends } from '../controls/controllers/catalog'
+import { copyProgram, type Program } from '../controls/controllers/profiles'
+import { setDial } from './controllers/pad-controls'
+import type { PadRow } from './controllers/device-list'
+import './controllers/device-list'
+import './controllers/program-picker'
+import { plainInput } from '../controls/input-names'
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { explorerChord, explorerCommands, type ExplorerAction } from '../controls/explorer-keys'
@@ -55,6 +63,8 @@ export class BindingsStudio extends LitElement {
   private resetting = false
   private moving?: { source: string; routes: readonly Route[]; destination?: readonly Route[] }
   private filter = ''
+  private port: number | undefined
+  private feedbackOpen = false
   private senseOpen = false
   private speaker = ''
   private chooseSpeaker = (useDefault: boolean) => {
@@ -75,8 +85,11 @@ export class BindingsStudio extends LitElement {
       const d = this.devices
       const input = this.input
       if (this.trackInput(input) && this.follow && !this.listening && !this.resetting && !this.editing &&
-          !this.moving && !this.all && this.keyboard === input.last.startsWith('key:')) this.selected = input.last
-      const next = JSON.stringify([d.revision, d.testing, d.monitor?.app, this.action, input.status, input.last, ...input.levels,
+          !this.moving && !this.all && this.follows(input.last)) this.selected = plainInput(input.last)
+      const audio = this.port === undefined ? undefined : d.ports.sounds.get(this.port)
+      const next = JSON.stringify([d.revision, input.ports.revision, audio?.status, audio?.active, audio?.busy,
+        ...[...input.ports.connected].map(([i, output]) => [i, output.mode, input.padReadings(i)?.size]),
+        ...(this.port === undefined ? [] : input.padReadings(this.port) ?? []), d.testing, d.monitor?.app, this.action, input.status, input.last, ...input.levels,
         d.triggers.status, d.triggers.busy, d.triggers.connected, d.triggers.strength,
         this.senseOpen && [!!d.triggers.input, d.triggers.haptics.status, d.effects.recording, d.effects.playing, d.effects.duration.toFixed(1)],
         ...input.physical, ...this.routes.map(link => isCommand(link.target) ? d.signal(link) : d.envelope(link))])
@@ -107,7 +120,15 @@ export class BindingsStudio extends LitElement {
     return changed
   }
   private get keyboard() { return this.selected.startsWith('key:') }
-  private get routes() { return this.devices.routes[this.selected] ?? empty }
+  private get program() { return this.devices.program(this.port) }
+  private get routes() { return this.program.routes[this.selected] ?? empty }
+  private get hardware() { return this.port === undefined ? undefined : this.input.ports.connected.get(this.port) }
+  private source(id: string) { return this.input.inputId(id, this.port) }
+  private follows(id: string) {
+    const key = plainInput(id)
+    if (this.keyboard !== key.startsWith('key:') || this.source(key) !== id) return false
+    return this.port === undefined || this.input.padReadings(this.port)?.has(key)
+  }
   private stop() {
     if (this.listening) this.cancel()
     if (BindingsStudio.testers.get(this.devices) === this) this.monitor()
@@ -135,7 +156,9 @@ export class BindingsStudio extends LitElement {
     this.devices.tryInput('', 0)
     this.trackInput(this.input)
     this.senseOpen = false
+    if (id.startsWith('key:')) this.port = undefined
     this.selected = id
+    this.feedbackOpen = false
     this.follow = follow
     this.all = false
     this.filter = ''
@@ -149,6 +172,8 @@ export class BindingsStudio extends LitElement {
     if (d.testing && BindingsStudio.testers.get(d) !== this)
       return `End Test in the other ${appTitles.bindings} panel first.`
     this.scope = undefined
+    this.port = undefined
+    this.feedbackOpen = false
     this.pick(source)
     if (test !== undefined) {
       if (d.testing !== (test !== null)) this.monitor()
@@ -157,6 +182,13 @@ export class BindingsStudio extends LitElement {
     return undefined
   }
   private capture = (source: string) => {
+    if (!source.startsWith('key:') && source.includes('|')) {
+      const port = Number(source.split('|')[1])
+      if (port !== this.port && this.moving) return this.cancel()
+      this.port = port
+      source = plainInput(source)
+    }
+    if (this.port !== undefined && this.moving && source.startsWith('key:')) return this.cancel()
     const move = this.moving
     this.pick(source)
     if (source === move?.source) return
@@ -165,6 +197,7 @@ export class BindingsStudio extends LitElement {
   }
   private learn = (from = '') => {
     this.cancel()
+    this.feedbackOpen = false
     if (from) this.moving = { source: from, routes: this.routes }
     this.all = false
     this.listening = new AbortController()
@@ -173,7 +206,7 @@ export class BindingsStudio extends LitElement {
     window.addEventListener('pointerdown', e => {
       if (!e.composedPath().includes(this)) this.cancel()
     }, options)
-    inputDispatcher.learn(this.devices, () => this.checkVisibility(), this.capture, this.cancel, options.signal)
+    inputDispatcher.learn(this.devices, () => this.checkVisibility(), this.capture, this.cancel, options.signal, this.port)
   }
   private edit(index: number) {
     this.follow = false
@@ -185,7 +218,7 @@ export class BindingsStudio extends LitElement {
     emit(this, 'bindings-change', savedInput)
   }
   private get stale() {
-    if (this.moving) return this.moving.routes !== this.devices.routes[this.moving.source] || this.moving.destination !== this.routes
+    if (this.moving) return this.moving.routes !== this.program.routes[this.moving.source] || this.moving.destination !== this.routes
     return !!this.editing && this.editing.routes !== this.routes
   }
   private apply(links: readonly Route[]) {
@@ -194,7 +227,7 @@ export class BindingsStudio extends LitElement {
     const added = links.some(link => !this.routes.some(old =>
       old.target === link.target && old.amount === link.amount && old.shape === link.shape &&
       old.attack === link.attack && old.release === link.release && old.mode === link.mode))
-    this.devices.bind(this.selected, links, this.moving?.source)
+    this.devices.bind(this.selected, links, this.moving?.source, this.port)
     this.changed(added && this.devices.saved ? this.selected : null)
   }
   private instructions(title: string, detail: string, confirm = '', action?: () => void) {
@@ -210,11 +243,11 @@ export class BindingsStudio extends LitElement {
     const id = this.selected
     const live = this.live ?? this.settings
     const links = this.routes
-    const level = d.level(id)
+    const level = d.level(d.inputId(id, this.port))
     if (this.listening) return this.instructions(this.moving ? `Move ${layoutName(this.moving.source)}` : 'Listening for input…',
       d.enabled ? 'Press a key or button, move a stick, or choose a control on the mirror.' : 'Press a key or choose a control on the mirror.')
-    if (this.resetting) return this.instructions('Restore both layouts?', 'This clears app shortcuts, replaces custom routes restores the gamepad dead zone and DualSense settings, and clears the automation take.',
-      'Restore defaults', () => { d.reset(); this.scope = undefined; this.pick('pad:b11', true); this.changed() })
+    if (this.resetting) return this.instructions('Restore both layouts?', 'This resets all controller slots, bindings, shortcuts and DualSense settings, and clears the current take. Saved presets stay available.',
+      'Restore defaults', () => { d.reset(); this.chooseDevice('gamepad'); this.changed() })
     if (this.moving) {
       if (this.stale) return this.instructions('An input changed in another view.', 'Cancel and start the move again to review its current outputs.')
       const { source, routes: from } = this.moving
@@ -295,7 +328,7 @@ export class BindingsStudio extends LitElement {
   }
   private matrix() {
     const filter = this.filter.toLowerCase().trim()
-    const rows = Object.entries(this.devices.routes).filter(([id,links]) =>
+    const rows = Object.entries(this.program.routes).filter(([id,links]) =>
       this.keyboard === id.startsWith('key:') && (!filter ||
       [layoutName(id),...links.map(link => outputName(link.target, this.settings))].some(name => name.toLowerCase().includes(filter))))
     return html`<div class="rack-head"><strong>All routes</strong>
@@ -303,7 +336,7 @@ export class BindingsStudio extends LitElement {
       <input type="search" aria-label="Filter bindings" placeholder="Filter by input or destination" .value=${this.filter}
         @input=${(e: InputEvent) => { this.filter = (e.target as HTMLInputElement).value; this.requestUpdate() }}>
       <div class="matrix">
-        ${repeat(rows, ([source]) => source, ([source, links]) => html`<button class="route" ?data-live=${!!this.devices.level(source)}
+        ${repeat(rows, ([source]) => source, ([source, links]) => html`<button class="route" ?data-live=${!!this.devices.level(this.devices.inputId(source, this.port))}
           @click=${() => this.pick(source)}>
           <b>${layoutName(source)}</b><span>→</span>
           <span>${links.map(link => outputName(link.target, this.settings)).join(' · ')}</span>
@@ -317,7 +350,7 @@ export class BindingsStudio extends LitElement {
     else if (this.listening) return this.capture(source)
     else {
       if (phase === 'select' || source !== this.selected || !this.editing) this.pick(source)
-      if (phase === 'press') this.devices.tryInput(source, 1)
+      if (phase === 'press') this.devices.tryInput(this.source(source), 1)
     }
     this.requestUpdate()
   }
@@ -325,13 +358,15 @@ export class BindingsStudio extends LitElement {
     const d = this.devices
     const selected = this.selected
     const input = this.input
-    const level = input.level(selected)
-    const levels = input.snapshot()
-    for (const [id, value] of input.physical) levels.set(id, Math.max(levels.get(id) ?? 0, value))
-    const blocked = input.physical.has(selected) && !level
+    const readings = this.port === undefined ? input.physical : input.padReadings(this.port)
+    const level = this.port === undefined || this.monitoring || readings?.has(selected) ? input.level(this.source(selected)) : 0
+    const levels = this.port === undefined ? input.snapshot() : input.padSnapshot(this.port)
+    for (const [id, value] of readings ?? []) levels.set(id, Math.max(levels.get(id) ?? 0, value))
+    const blocked = readings?.has(selected) && !level
     return html`<div class="monitor">
+      ${this.keyboard ? nothing : this.controls(false)}
       <input-mirror .layout=${this.keyboard ? 'keyboard' : 'gamepad'}
-        .selected=${selected} .levels=${levels} @mirror-input=${this.onMirror}></input-mirror>
+        .buttons=${this.hardware?.model.buttons} .selected=${selected} .levels=${levels} @mirror-input=${this.onMirror}></input-mirror>
       <div class="signal" ?data-live=${!!level}>
         <div class="lcd display"><div class="source">
           <small>${blocked ? 'Release to arm' : this.monitoring ? 'Test input' : 'Input'}</small>
@@ -340,7 +375,7 @@ export class BindingsStudio extends LitElement {
             ?disabled=${!!this.editing || !!this.listening || !!this.moving || this.resetting}
             @click=${() => {
               this.follow = !this.follow
-              if (this.follow && input.last && this.keyboard === input.last.startsWith('key:')) this.pick(input.last,true)
+              if (this.follow && input.last && this.follows(input.last)) this.pick(plainInput(input.last),true)
               this.requestUpdate()
             }}>Follow</button>
           <b class="digits">${routeDigits(signalPercent(level))}<span>${signalPercent(level)}</span></b>
@@ -350,7 +385,7 @@ export class BindingsStudio extends LitElement {
           ${rangeInput({ label: 'Test level', value: Math.round(level * 100), min: 0, max: 100, step: 1, unit: '%',
             tip: 'Try this input without changing the scene.', change: value => {
               this.follow = false
-              d.tryInput(selected, value / 100)
+              d.tryInput(this.source(selected), value / 100)
               this.requestUpdate()
             } })}
           <button @click=${() => { d.tryInput('',0); this.requestUpdate() }}>Release</button></div>` :
@@ -362,11 +397,10 @@ export class BindingsStudio extends LitElement {
         <label><input type="checkbox" .checked=${d.enabled} @change=${() => {
           d.enabled = !d.enabled; d.save(); this.changed()
         }}> Enable gamepads</label>
-        <label @change=${() => { d.save(); this.requestUpdate() }}>Dead zone
-          ${rangeInput({ label: 'Dead zone', value: Math.round(d.deadZone * 100), min: 5, max: 50, step: 1, unit: '%',
-            tip: 'Ignore this much stick travel around the center.',
-            change: value => { d.deadZone = value / 100; this.requestUpdate() } })}
-          <b>${signalPercent(d.deadZone)}</b></label>
+        <button aria-pressed=${this.feedbackOpen} @click=${() => {
+          this.cancel()
+          this.feedbackOpen = !this.feedbackOpen
+        }}>${this.feedbackOpen ? 'Bindings' : 'Haptics & sound'}</button>
       </aside>`}
     </div>`
   }
@@ -381,20 +415,101 @@ export class BindingsStudio extends LitElement {
     this.changed()
   }
 
+  private chooseDevice = (choice: number | 'gamepad' | 'keyboard') => {
+    this.scope = undefined
+    this.port = typeof choice === 'number' ? choice : undefined
+    this.pick(choice === 'keyboard' ? 'key:w' : 'pad:b11', true)
+  }
+
+  private devicesList() {
+    const { book } = this.devices
+    const { connected } = this.input.ports
+    const ports = new Set([...book.slots.keys(), ...connected.keys()])
+    if (this.port !== undefined) ports.add(this.port)
+    const rows: PadRow[] = [...ports].sort((a,b) => a - b).map(port => ({
+      port, model:connected.get(port)?.model ?? identify(''), connected:connected.has(port),
+      active:!!this.input.padReadings(port)?.size, title:this.devices.program(port).title,
+    }))
+    return html`<controller-list .rows=${rows} .current=${this.keyboard ? 'keyboard' : this.port ?? 'gamepad'}
+      .removable=${this.port !== undefined && book.slots.has(this.port)}
+      @pick-device=${(e: CustomEvent) => this.chooseDevice(e.detail)}
+      @add-device=${() => {
+        let port = 0
+        while (ports.has(port)) port++
+        this.devices.setProgram(port, this.devices.program())
+        this.chooseDevice(port)
+        this.changed()
+      }}
+      @remove-device=${({ detail }: CustomEvent<number>) => {
+        this.devices.removeProgram(detail)
+        this.chooseDevice('gamepad')
+        this.changed()
+      }}></controller-list>`
+  }
+
+  private presets() {
+    const d = this.devices, p = this.program
+    const model = this.hardware?.model
+    return keyed(this.port, html`<controller-program .program=${p} .saved=${new Map(d.book.saved)}
+      .tip=${p.edited ? 'Edited layout · Save as a preset to keep a separate copy.' : model ? legends(model, p.tip) : p.tip}
+      .disabled=${!!this.editing || !!this.listening || this.resetting || !!this.moving}
+      @load-program=${({ detail }: CustomEvent<Program>) => {
+        d.setProgram(this.port, detail)
+        this.pick('pad:b7', true)
+        this.changed()
+      }}
+      @save-program=${({ detail }: CustomEvent<string>) => {
+        const preset = copyProgram({ ...this.program, title:detail, tip:'Saved controller layout', edited:false })
+        d.book.saved.set(detail, preset)
+        d.setProgram(this.port, preset)
+        this.changed()
+      }}
+      @delete-program=${({ detail }: CustomEvent<string>) => {
+        d.book.saved.delete(detail)
+        d.save(true)
+        this.changed()
+      }}></controller-program>`)
+  }
+
+  private controls(feedback: boolean) {
+    const d = this.devices, output = this.hardware, port = this.port
+    const audio = port === undefined ? undefined : d.ports.sounds.get(port)
+    const extended = !!output?.model.hid || port === undefined
+    const hid = d.triggers.connected && (port === undefined || d.ports.owns(port))
+    const status = hid ? d.triggers.haptics.active ? 'USB haptics' : 'DualSense feedback' :
+      output?.mode === 'trigger-rumble' ? 'Grip and trigger rumble' :
+      output?.mode ? 'Standard vibration' : output ? 'No rumble reported by this browser.' : 'Saved settings for gamepads'
+    return keyed(port, html`<pad-controls .program=${this.program} .feedback=${feedback}
+      .extended=${extended} .status=${status} .canChoose=${!!output && !this.monitoring && !d.learn}
+      .sound=${audio?.status} .soundOn=${!!audio?.active} .busy=${!!audio?.busy}
+      @pad-dial-change=${({ detail }: CustomEvent) => {
+        d.editProgram(port, p => setDial(p, detail.key, detail.value))
+        this.requestUpdate()
+      }}
+      @pad-beat=${({ detail }: CustomEvent<boolean>) => {
+        d.editProgram(port, p => { p.sense.beat = detail })
+        this.requestUpdate()
+      }}
+      @pad-sound=${() => {
+        if (port !== undefined) d.ports.toggleSound(port)
+        this.requestUpdate()
+      }}></pad-controls>`)
+  }
+
   protected override render() {
     const d = this.devices
     const input = this.input
-    const label = this.keyboard ? 'Keyboard active' : d.enabled ? input.status : 'Gamepads off'
+    const label = this.keyboard ? 'Keyboard active' : !d.enabled ? 'Gamepads off' : this.port === undefined ? input.status :
+      `Controller ${this.port + 1} · ${this.hardware?.id ?? 'Offline'}`
     const status = this.senseOpen ? (d.triggers.connected ? 'DualSense connected' : 'DualSense settings') :
       d.monitor ? `${d.monitor.app} · ${this.action ?? 'Unassigned'} · ${label}` : label
     const connected = this.senseOpen ? d.triggers.connected : this.keyboard || (d.enabled && input.hasPad)
     return html`<article ?inert=${this.preview}>
       <nav>
-        <button aria-pressed=${!this.senseOpen && !this.keyboard} @click=${() => this.pick('pad:b11', true)}>Gamepad</button>
-        <button aria-pressed=${!this.senseOpen && this.keyboard} @click=${() => this.pick('key:w', true)}>Keyboard</button>
         <button aria-pressed=${this.senseOpen} @click=${() => {
           this.cancel()
-          this.senseOpen = true
+          this.senseOpen = !this.senseOpen
+          if (this.senseOpen && this.keyboard) this.selected = 'pad:b11'
           this.requestUpdate()
         }}>DualSense</button>
         <span class="status" title=${status} ?data-live=${connected}>
@@ -403,16 +518,20 @@ export class BindingsStudio extends LitElement {
         ${this.senseOpen ? nothing : html`<button class="go" ?disabled=${this.preview || !!this.listening}
           @click=${() => this.learn()}>+ Learn</button>`}
       </nav>
-      ${this.senseOpen ? sensePanel(d, () => this.changed(), () => this.requestUpdate(), this.chooseSpeaker, this.speaker) :
+      <div class="workspace">${this.devicesList()}<div class="panel">
+      ${this.senseOpen ? sensePanel(d, () => this.changed(), () => this.requestUpdate(), this.chooseSpeaker, this.speaker,
+        this.hardware?.model.hid ? this.port : undefined) :
         html`${this.keyboard ? html`<shortcut-editor scope="Explorer" .commands=${explorerCommands} .layout=${d.explorer.layout}
         .chord=${explorerChord} .assign=${this.assignExplorer} @learn-shortcut=${this.cancel}
         @reset-shortcuts=${() => { d.explorer.reset(); this.saveExplorer() }}>
         <p>For Explorer and its panels. Use Command for Ctrl on a Mac.</p>
-      </shortcut-editor>` : nothing}
-      <main>${this.mirror()}<div class="rack">${this.rack()}</div></main>`}
+      </shortcut-editor>` : this.presets()}
+      <main>${this.mirror()}<div class="rack">${this.feedbackOpen && !this.keyboard ?
+        this.controls(true) : this.rack()}</div></main>`}
+      </div></div>
       <footer>
         <span>${saveLabels[d.saveState]}</span>
-        <button @click=${() => { this.cancel(); this.senseOpen = false; this.resetting = true }}>Reset</button>
+        <button @click=${() => { this.cancel(); this.feedbackOpen = this.senseOpen = false; this.resetting = true }}>Reset</button>
       </footer>
     </article>`
   }

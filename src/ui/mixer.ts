@@ -38,6 +38,8 @@ import './reverb-device'
 import './echo-device'
 import './converter-device'
 import './limiter-device'
+import './haptic-strip'
+import './haptic-chain'
 import { copyParkedLevels, levelUndo } from '../sim/arrival'
 import { MixStrip } from './mix-strip'
 import './rack-device'
@@ -67,7 +69,7 @@ export class SoundMixer extends AudioPanel {
     reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
     sampleRate: { type: Number }, watchVideo: { attribute: false }, rig: { attribute: false },
     scene: {attribute:false}, base:{attribute:false},
-    showAll: { state: true },
+    haptic: { state: true }, showAll: { state: true },
     preview: { type: Boolean },
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
@@ -82,6 +84,7 @@ export class SoundMixer extends AudioPanel {
   declare watchVideo?: VideoFeed
   declare rig?: CameraRig
   declare scene?: object
+  declare private haptic: boolean
   declare showAll: boolean
   /** The picture in the Apps menu: the desk alone, without the signal chain. */
   declare preview?: boolean
@@ -233,7 +236,7 @@ export class SoundMixer extends AudioPanel {
     }
     // A new source slides the returns to the right on phones. Keep the
     // selected one on screen unless the user already scrolled away.
-    this.holdReturn = !this.showAll && isReturn(this.track) &&
+    this.holdReturn = !this.showAll && (this.haptic || isReturn(this.track)) &&
       count !== this.activeSources.size && !!this.stripPosition()?.visible
   }
 
@@ -261,8 +264,8 @@ export class SoundMixer extends AudioPanel {
   }
 
   private stripPosition() {
-    if (this.track === 'Master') return
-    const strip = this.renderRoot.querySelector<HTMLElement>(`mix-strip[track="${this.track}"]`)
+    if (!this.haptic && this.track === 'Master') return
+    const strip = this.renderRoot.querySelector<HTMLElement>(this.haptic ? 'haptic-strip' : `mix-strip[track="${this.track}"]`)
     // On compact consoles the source group becomes display:contents.
     const row = strip?.parentElement?.clientWidth ? strip.parentElement : strip?.parentElement?.parentElement
     if (!row || !strip) return
@@ -286,12 +289,22 @@ export class SoundMixer extends AudioPanel {
     this.requestUpdate()
   }
 
+  private showHaptics() {
+    const current = this.renderRoot.querySelector('.editor')
+    if (!this.haptic && current) this.scrollByTrack.set(this.track, current.scrollTop)
+    this.selectionId++
+    this.haptic = true
+    this.short = false
+    current?.scrollTo(0, 0)
+    this.revealStrip()
+  }
   private async show(track:TrackId,device?:Editor){
     this.chooseInitial = false
     this.retain(track)
     const current=this.renderRoot.querySelector('.editor')
-    const changing=track!==this.track
-    if(changing && current) this.scrollByTrack.set(this.track,current.scrollTop)
+    const changing=this.haptic || track!==this.track
+    if(changing && current && !this.haptic) this.scrollByTrack.set(this.track,current.scrollTop)
+    this.haptic = false
     this.track=track
     this.short=false
     if(device) {
@@ -441,7 +454,7 @@ export class SoundMixer extends AudioPanel {
   private strip(id:TrackId,index=0){
     return html`<mix-strip role="group" aria-label=${trackName(id)+' channel'}
       data-channel=${id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0')}
-      .track=${id} .selected=${id===this.track}
+      .track=${id} .selected=${!this.haptic && id===this.track}
       .otherScene=${this.side && id !== 'Master' ? this.bankName(opposite(this.side)) : undefined}
       .otherReader=${this.side && this.reader ? this.otherReader : undefined}
       @flip-channel=${(e: CustomEvent<TrackId>) => { if (this.side) this.flip(opposite(this.side), e.detail) }}
@@ -517,6 +530,9 @@ export class SoundMixer extends AudioPanel {
             </div>` : nothing}
           </div>
           ${tapeReturns.map((id,i)=>this.strip(id,mixerBuses.length+i))}
+          <haptic-strip data-channel="H" role="group" aria-label="Haptics channel"
+            .mix=${this.audio?.haptics} .paused=${this.paused} .selected=${!!this.haptic}
+            @select-haptics=${this.showHaptics}></haptic-strip>
         </div>
         ${this.strip('Master')}
       </div>
@@ -525,16 +541,18 @@ export class SoundMixer extends AudioPanel {
 
   /** The devices of the selected strip, under the bar that folds them. */
   private chain() {
+    const name = this.haptic ? 'Haptics' : trackName(this.track)
     return html`<div class="rack">
         <button class="chain-title" aria-expanded=${!this.short} aria-controls="devices"
           title=${this.short?'Show devices':'Strips only'} @click=${()=>{this.short=!this.short}}>
-          <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${sourceIcon(this.track, 16)}${trackName(this.track)} · Signal chain
+          <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${this.haptic ? nothing : sourceIcon(this.track, 16)}${name} · Signal chain
         </button>
         ${maker}
-        ${this.short ? nothing : this.utilities()}
+        ${this.short || this.haptic ? nothing : this.utilities()}
       </div>
-      ${this.short ? nothing : html`<section id="devices" class="editor" @focus-mix=${(e: CustomEvent<Parameter>) => { this.mapping = e.detail }} aria-label=${trackName(this.track)+' signal chain'}>
-        ${keyed(this.track,this.rack())}
+      ${this.short ? nothing : html`<section id="devices" class="editor" @focus-mix=${(e: CustomEvent<Parameter>) => { this.mapping = e.detail }} aria-label=${name+' signal chain'}>
+        ${this.haptic ? html`<haptic-chain .audio=${this.audio}
+          .running=${this.audioState === 'running' && !this.paused}></haptic-chain>` : keyed(this.track,this.rack())}
       </section>`}`
   }
 }
