@@ -126,11 +126,17 @@ async function render({ rate, all, effects, vintage, frames, steps, pairs }) {
       n = 0,
       peakInput = 0,
       after = 0
+    // Pairs cover shared parameter addresses. Model-specific boards have
+    // their own layout and continue through the board sweep.
+    const pairRows = pairs && controls.length ? endpoints(controls.length) : null
     for (let first = 0; first < tracks.length; first += 8) {
       const group = tracks.slice(first, first + 8)
-      const pairRows = pairs ? endpoints(controls.length) : []
-      const count = pairs ? 3 + 2 * pairRows.length : steps ? 4 + 2 * controls.length : 8
+      const count = steps ? 4 + 2 * controls.length : 8
       const length = count * frames
+      await renderGroup(first, group, pairRows ? (3 + 2 * pairRows.length) * frames : length)
+    }
+    async function renderGroup(first, group, length) {
+      const count = length / frames
       const ctx = new OfflineAudioContext(group.length * 2, length, rate)
       const source = ctx.createBufferSource()
       source.buffer = ctx.createBuffer(2, length, rate)
@@ -168,26 +174,27 @@ async function render({ rate, all, effects, vintage, frames, steps, pairs }) {
         })
         const applied = []
         let previous
-        function update(turn) {
+        function setPair(turn) {
+          const moving = turn > 0 && turn < count - 2
+          const row = moving && pairRows[(turn - 1) % pairRows.length]
+          for (const [i, k] of own.entries()) {
+            state[k] = moving ? catalogue[k][1 + row[i]] : base[k]
+            if (moving) keysMoved.add(k)
+          }
+          if (turn === 0 || turn > pairRows.length) {
+            state[bypass] = 0
+            if (wet) state[wet] = 65
+          } else {
+            // Count the actual settings, including return head aliases,
+            // only during the unmodified pass through the endpoints.
+            applied.push(own.map((k) => Number(state[k] === catalogue[k][2])))
+            if (turn === pairRows.length) endpointPairs += verifyPairs(applied, own)
+          }
+        }
+        function setDials(turn) {
           // All-max often also means bypass. Include that exact frame, then
           // repeat with power forced on so it cannot hide a broken processor.
-          if (pairs) {
-            const moving = turn > 0 && turn < count - 2
-            const row = moving && pairRows[(turn - 1) % pairRows.length]
-            for (const [i, k] of own.entries()) {
-              state[k] = moving ? catalogue[k][1 + row[i]] : base[k]
-              if (moving) keysMoved.add(k)
-            }
-            if (turn === 0 || turn > pairRows.length) {
-              state[bypass] = 0
-              if (wet) state[wet] = 65
-            } else {
-              // Count the actual settings, including return head aliases,
-              // only during the unmodified pass through the endpoints.
-              applied.push(own.map((k) => Number(state[k] === catalogue[k][2])))
-              if (turn === pairRows.length) endpointPairs += verifyPairs(applied, own)
-            }
-          } else if (steps) {
+          if (steps) {
             // Restore the last field before the next one. For a power
             // or wet control the endpoint itself wins over the test's
             // usual active, part-wet setup. Otherwise a sweep could
@@ -217,11 +224,15 @@ async function render({ rate, all, effects, vintage, frames, steps, pairs }) {
               if (turn > 0) keysMoved.add(k)
             }
           }
-          if (!steps && !pairs && turn !== 2) {
+          if (!steps && turn !== 2) {
             state[bypass] = 0
             if (wet && (turn === 0 || turn === 4 || turn === 5 || turn === 6)) state[wet] = 65
             state.audioTempo = turn % 2 === 0 ? 200 : 40
           }
+        }
+        function update(turn) {
+          if (pairRows) setPair(turn)
+          else setDials(turn)
           if (track === 'Master') rack.updateMaster(state, [effect])
           else rack.update(state)
           updates++
