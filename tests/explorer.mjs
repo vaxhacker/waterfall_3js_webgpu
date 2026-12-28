@@ -16,6 +16,7 @@ const bundle = async () => (await build({
       import {recentSettings} from './src/ui/recent-settings'
       import './src/ui/tip'
       import './src/ui/settings-explorer'
+      import './src/ui/picture-choice'
       import './src/ui/tag-filters'
       import './src/ui/bindings-studio'
       import {editRoute,setConnection} from './src/sim/routing'
@@ -467,6 +468,50 @@ async function jumpAlone(page) {
   await show()
   await page.evaluate(() => document.querySelector('#it').remove())
   await page.waitForFunction(() => !document.querySelector('setting-spotlight'), null, { timeout: 1000 })
+}
+
+// Reset disappears before the next keypress. Focus stays on the row.
+async function studioResetFocus(page) {
+  for (const field of ['audioTapeRecordValve', 'audioScriptureCadence', 'audioScriptureLeftNote']) {
+    await page.evaluate(field => drive(mount('setting-row', {
+      field, located: true, change: { was: '0', now: '1', rewired: false },
+    }, ['reset-setting']), { ...model.defaults, [field]: 1 }), field)
+    const row = page.locator('setting-row')
+    const reset = row.getByRole('button', { name: 'Reset', exact: true })
+    await reset.press('Enter')
+    assert.deepEqual(await row.evaluate(el => el.heard), [['reset-setting', field]])
+    const state = await row.evaluate(async el => {
+      const key = input => input.dataset.setting ?? input.getRootNode().host?.field ?? input.getRootNode().host?.param
+      const started = key(focused().at(-1))
+      el.settings = el.base = { ...el.settings, [el.field]: 0 }
+      el.change = undefined
+      await settle(el)
+      const after = focused().at(-1)
+      return [started, key(after), after.tabIndex, el.edits]
+    })
+    assert.deepEqual(state, [field, field, 0, []], field)
+    assert.equal(await reset.count(), 0)
+  }
+  // Reset can also be followed by a delayed update of a diagram's only
+  // tab stop. Follow its selection only while the diagram has focus.
+  const state = await page.evaluate(async () => {
+    const options = ['One', 'Two'].map(id => ({ id, label: id }))
+    const choice = mount('picture-choice', { options, label: 'Count', value: 'Two' }, ['choose'])
+    await settle(choice)
+    choice.shadowRoot.querySelector('[aria-checked="true"]').focus()
+    choice.value = 'One'
+    await settle(choice)
+    const selected = focused().at(-1).dataset.id
+    const next = document.createElement('button')
+    choice.after(next)
+    next.focus()
+    choice.value = 'Two'
+    await settle(choice)
+    const kept = document.activeElement === next
+    next.remove()
+    return [selected, kept, choice.heard]
+  })
+  assert.deepEqual(state, ['One', true, []])
 }
 
 // These know settings, but nothing of the explorer.
@@ -2435,6 +2480,7 @@ export async function checkExplorer(browser) {
   await smallElementsAlone(page)
   await jumpAlone(page)
   await settingElementsAlone(page)
+  await studioResetFocus(page)
   await foldersAlone(page)
   await views(page)
   await tagRecovery(page)

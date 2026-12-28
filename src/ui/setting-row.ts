@@ -112,10 +112,22 @@ export class SettingRow extends SettingsPanel {
     return html`<span class="beside"><setting-marks .scene=${this.settings} .field=${field} .label=${label} .tags=${this.tags}
       ?selected=${this.selected}></setting-marks>${super.pin(field, label)}</span>`
   }
+  // A menu, dial or radio group can put the setting on its own active
+  // input. Look one shadow root down, only when someone presses Reset.
+  private markedInput() {
+    const selector = `[data-setting="${this.field}"]`
+    const direct = this.renderRoot.querySelector<HTMLElement>(selector)
+    if (direct) return direct
+    for (const child of this.renderRoot.querySelectorAll('*')) {
+      const input = child.shadowRoot?.querySelector<HTMLElement>(selector)
+      if (input) return input
+    }
+    return
+  }
   private readonly reset = () => {
     // This button goes away with the change. Keep the keyboard on the row.
     const control = this.renderRoot.querySelector('flow-slider, flow-select, precise-value, gate-steps')
-    const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select, [data-entry]') ?? this.renderRoot.querySelector<HTMLElement>('[data-setting]')
+    const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select, [data-entry]') ?? this.markedInput()
     target?.focus({ preventScroll: true })
     emit(this, 'reset-setting', this.field)
   }
