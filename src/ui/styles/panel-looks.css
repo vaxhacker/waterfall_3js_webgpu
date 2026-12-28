@@ -133,6 +133,7 @@
   --panel-key: #f3fafd; --panel-key-ink: #04263d;
   --panel-slot: #06263c; --panel-slot-ink: #e9f7fc;
   --panel-lamp: #6fe3ff;
+  --panel-cap: #e6f1f6;
   --panel-pointer: #06304d;
 }
 :host([kind='Lava']) {

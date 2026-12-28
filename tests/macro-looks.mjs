@@ -40,6 +40,7 @@ export async function checkMacroLooks(page) {
   try {
     await everyLook(page, rack)
     await comeBack(rack)
+    await dialFaces(rack)
     await everyControl(page, rack)
     // Buttons fade into another theme's colours, and are read at rest.
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -75,6 +76,46 @@ async function comeBack(rack) {
     return out
   })
   assert.deepEqual(blank, [])
+}
+
+/** Losing the canvas used to leave just the scale and pointer until a dial turned. */
+async function dialFaces(rack) {
+  const result = await rack.evaluate(async (panel) => {
+    const { scene } = panel
+    panel.scene = 'The Bell in the Leaf'
+    await dress(undefined)
+    const sliders = [...panel.shadowRoot.querySelectorAll('flow-slider')]
+    await Promise.all(sliders.map((slider) => slider.updateComplete))
+    const faces = sliders.map((slider) => slider.shadowRoot.querySelector('control-face'))
+    const canvas = (face) => face.shadowRoot.querySelector('canvas')
+    const solid = (face) => {
+      const c = canvas(face), half = Math.floor(c.width / 2)
+      return c.getContext('2d').getImageData(half, half, 1, 1).data[3] === 255
+    }
+    await Promise.all(faces.map((face) => face.updateComplete))
+    for (const face of faces) {
+      const c = canvas(face)
+      c.getContext('2d').clearRect(0, 0, c.width, c.height)
+      c.dispatchEvent(new Event('contextlost'))
+    }
+    const covered = faces.filter((face) => {
+      const cap = getComputedStyle(face, '::before')
+      return !solid(face) && cap.content !== 'none' && cap.backgroundImage !== 'none'
+    }).length
+    for (const face of faces) canvas(face).dispatchEvent(new Event('contextrestored'))
+    await Promise.all(faces.map((face) => face.updateComplete))
+    const restored = faces.filter(solid).length
+    const [face] = faces, { kind } = face
+    face.kind = 'Slider'
+    await face.updateComplete
+    face.kind = kind
+    await face.updateComplete
+    const replaced = solid(face)
+    panel.scene = scene
+    await dress(undefined)
+    return { covered, restored, replaced }
+  })
+  assert.deepEqual(result, { covered: 12, restored: 12, replaced: true })
 }
 
 async function everyLook(page, rack) {
