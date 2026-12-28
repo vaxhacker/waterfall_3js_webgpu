@@ -3467,7 +3467,7 @@ export class Renderer {
         pass.setBindGroup(1, probeInputs)
         pass.setIndexBuffer(this.indices!,gridFormat(grid.n))
         pass.drawIndexed(grid.n*grid.n*6)
-      }, mirrorScans === 'reflection')
+      }, mirrorScans === 'reflection', surface)
     }
     let seenLeaves: ReturnType<Field['project']>
     const foggy = photoreal && s.redwoodFog > 0

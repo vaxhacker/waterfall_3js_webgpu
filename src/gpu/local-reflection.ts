@@ -122,6 +122,7 @@ export class LocalReflection {
   private lastPhoto: symbol | undefined
   private captured = 0
   private compactRocks = false
+  private rockSurface: GPUTextureView | undefined
   constructor(
     private readonly device: GPUDevice,
     readonly side: number,
@@ -250,11 +251,14 @@ export class LocalReflection {
     grid: number,
     draw: DrawFace,
     compactRocks = false,
+    rockSurface?: GPUTextureView,
   ) {
     // A 64px probe can survive a quality switch or a single-tile photo.
-    // Replace all six faces before a full-detail frame samples the cube.
-    if (this.compactRocks && !compactRocks) this.captured = 6
+    // A streamed scan can also change while paused, with no further
+    // frames to refresh the remaining faces. Compare the bound view.
+    if ((this.compactRocks && !compactRocks) || this.rockSurface !== rockSurface) this.captured = 6
     this.compactRocks = compactRocks
+    this.rockSurface = rockSurface
     if (!this.captured) return
     let groups = this.connections.get(bind)
     if (!groups) {
