@@ -102,6 +102,7 @@ import { chainDefaults, chainControls } from './sidechain-design'
 import type { DrumLane } from './break-score'
 import type { GrainLane } from './grain-score'
 import type { SceneLane } from './scene-signals'
+import { studioAdditions } from './studio-additions'
 import { insertDefaults, insertControls, isSpaceInsert, type SpaceInsertKey } from './insert-design'
 import { audioDefaults, audioControls } from './audio-design'
 import { effectDefaults, effectControls } from './zone-effects'
@@ -168,15 +169,25 @@ function splitAudio<T extends object>(table: T) {
   type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space>
   const original = {}, pipe = {}, space = {}
   for (const [key, value] of Object.entries(table)) {
+    if (studioAdditions.has(key)) continue
     const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
-  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>] as const
+  const additions = Object.fromEntries(Array.from(studioAdditions.keys(), key => [key, Reflect.get(table, key)]))
+  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, additions as object] as const
 }
-const [originalAudio, pipeDefaults, spaceDefaults] = splitAudio({ ...audio, ...insertDefaults })
-const [originalAudioControls, pipeControls, spaceControls] = splitAudio({ ...dials, ...insertControls })
+const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults] = splitAudio({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls, spaceControls, studioControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
+// Treat studio extensions as their own group, after Octopus and all of
+// its saved metadata. Later groups can follow without moving these keys.
+const afterOctopus = settingGroups.findIndex(group => group === octopusSettings) + 1
+const storedGroups = [
+  ...settingGroups.slice(0, afterOctopus),
+  { controls: studioControls, defaults: studioDefaults },
+  ...settingGroups.slice(afterOctopus),
+]
 // Extensions of older instruments follow the last group in their release.
 // Keep their saved positions when a later version adds another group.
 function orderedGroups<P extends 'controls' | 'defaults', T extends object, U extends object>(
@@ -185,7 +196,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
   pipe: P extends 'controls' ? typeof pipeControls : typeof pipeDefaults,
   studio: U,
 ) {
-  const groups = settingGroups.map(group => {
+  const groups = storedGroups.map(group => {
     if (group === placementSettings) return { ...group[part], ...extra }
     if (group === slabGroup) return { ...group[part], ...pipe }
     if (group === debrisSettings) return { ...group[part], ...studio }

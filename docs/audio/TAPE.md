@@ -6,6 +6,7 @@ Open **Mixer** with **L**. Choose a strip by name. If the rack has no Tape, choo
 * For drums, raise send **A** to −12 dB on a playing **Drums** strip. On **Return A**, turn Echo off and choose **Drum crush** in Tape. Blend it with the Return A fader.
 * For a second layer, send a drone to **B**. Select **Return B**, try **Slow dub** on Tape and listen to the reverb tail. Turn off the return’s Reverb to hear just the tape.
 * **Sun faded** adds uneven pitch and worn spots. **Pocket tape** has the least treble and most noise.
+* **Valve reel** records through a 12AX7 onto ferric tape and plays through a 12AU7. **Headroom** uses two 12AU7 stages at 30 IPS. See [Valve circuits](VALVES.md) for setup, operating voltages and model limits.
 
 ## Routing
 
@@ -21,6 +22,9 @@ Drag a knob up or right, hold Shift for small moves, double-click to reset or cl
 | --- | --- |
 | Speed | Choose 1⅞, 3¾, 7½, 15 or 30 inches per second, or dial in between. Lower speeds darken the top end and lower the head resonance without transposing notes. |
 | Tube pre / post | Drive the input and output valves independently. Each adds even harmonics with small-signal gain compensation. Zero disables its coloration. |
+| Record valve / Playback valve | Select the original response, a 12AX7 or a 12AU7 independently on either side of the tape. Tube pre and Tube post at zero switch off the corresponding valve. |
+| Tape stock | Try Ferric for earlier breakup or High output to keep loud hits clearer. Saturation at zero gives linear recording. |
+| Cathode / Sag | Move the electrical bias point and the way the supply responds to peaks. The readouts show each circuit at idle. |
 | Saturation / Bias | Turn up Saturation to compress peaks into audible distortion. Lower Bias brightens the attack and increases grain. |
 | Head bump / Trim | Set the bass resonance and final wet gain. |
 | Wow / Flutter / Warble | Slow pitch bends, faster tremors and irregular slips. Both ears follow the same timing. |

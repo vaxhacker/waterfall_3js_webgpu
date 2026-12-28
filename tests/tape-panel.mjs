@@ -81,7 +81,17 @@ export async function checkTapePanel(page) {
   assert.equal(await read('audioTapeSpeed'), 30)
   await preset('Pocket tape')
   assert.equal(await read('audioTapeSpeed'), 1.875)
+  await preset('Valve reel')
+  assert.equal(await read('audioTapeRecordValve'), 1)
+  assert.equal(await read('audioTapePlayValve'), 2)
+  assert.equal(await read('audioTapeStock'), 1)
+  await page.waitForFunction(() => window.tapeCheck.rack.read('Tape')?.outputL > .0001)
+  await desk.getByRole('combobox', { name:'Playback valve' }).selectOption('1')
+  assert.equal(await read('audioTapePlayValve'), 1)
+  assert.equal(await read('audioTapeAPlayValve'), 0)
   await preset('Studio · 15')
+  assert.equal(await read('audioTapeRecordValve'), 0)
+  assert.equal(await read('audioTapeStock'), 0)
   const left = desk.getByRole('meter', { name: 'Left tape output' })
   await page.waitForFunction(() => window.tapeCheck.rack.read('Tape')?.outputL > 0.001)
   await desk.locator('.metering[data-on]').waitFor()
@@ -179,7 +189,7 @@ export async function checkTapePanel(page) {
   for (const width of [1088, 920, 785, 710, 592, 448, 390, 320, 278, 238]) {
     const overflow = await desk.evaluate((el, width) => {
       el.style.width = width + 'px'
-      return [el, ...el.shadowRoot.querySelectorAll('.deck, .head, .tabs, .speed, .row, flow-slider')]
+      return [el, ...el.shadowRoot.querySelectorAll('.deck, .head, .tabs, .speed, .row, .valve-bank, .valve-controls, .device-choice, flow-slider')]
         .filter((node) => node.scrollWidth > node.clientWidth + 1)
         .map((node) => [node.param || node.className || node.localName, node.clientWidth, node.scrollWidth])
     }, width)
