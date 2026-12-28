@@ -1,0 +1,40 @@
+Spillway EX, loaded passive section before recovery or valve
+* Run ngspice -n -b tests/fixtures/spillway-ex.cir from the project root.
+* Strip trailing spaces with sed -i 's/[[:space:]]*$//' tests/fixtures/spillway-ex.dat
+* Columns are analog frequency, real and imaginary load voltage. Test
+* the 96 kHz network in Clear and at a 48 kHz host with 2x oversampling.
+.func w(f) {192000*tan(3.141592653589793*f/96000)}
+Vin input 0 DC 0 AC 1
+Rs input series 150
+Chp series pad {1/(4950*w(35))}
+Rp pad out 3600
+Rload out 0 1200
+* Lift 7 and cut 5 at 60 Hz, offset +1/2 octave.
+Rlift pad l1 955.714285714286
+Llift l1 out {4200/w(60)}
+Rcut out l2 2020
+Lcut l2 0 {1280/w(168*sqrt(2))}
+* Middle cut 2, width 5.
+Rmid out m1 7715
+Lmid m1 m2 {1500/w(700)}
+Cmid m2 0 {1/(1500*w(700))}
+* Shelf cut 6 loads the output. Peak 7, width 3. Set the ganged
+* peak resistor from the positive root for the nominal voltage ratio.
+.param rc=1456.666666666667 xc={1150*w(7000)/w(10000)}
+.param g={1/1200+rc/(rc*rc+xc*xc)} b={xc/(rc*rc+xc*xc)}
+.param rt=1490.714285714286
+.param target={(1+(150+3600*rt/(3600+rt))/1200)^2-1}
+.param z={(-g+sqrt(g*g+(g*g+b*b)*target))/(g*g+b*b)-150}
+Rair pad a1 {1/(1/z-1/3600)}
+Lair a1 a2 {5254/w(10000)}
+Cair a2 out {1/(5254*w(10000))}
+Rhigh out h1 {rc}
+Chigh h1 0 {1/(1150*w(7000))}
+.control
+set wr_singlescale
+set numdgt=9
+ac dec 12 20 20000
+wrdata tests/fixtures/spillway-ex.dat v(out)
+quit
+.endc
+.end
