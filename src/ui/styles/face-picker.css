@@ -114,19 +114,14 @@ app-preview {
   border-radius:4px;
   overflow:clip;
 }
-@media(max-width:595px) and (min-height:360px) {
-  #picker.with-preview {
-    inline-size:min(432px,100dvw - 12px);
-    block-size:min(465px,calc(100dvh - 12px));
-    grid-template-columns:minmax(0,1fr);
-    grid-template-rows:minmax(0,1fr) min(40%,50vw);
-  }
+#picker.with-preview[data-stack] {
+  inline-size:min(432px,100dvw - 12px);
+  block-size:min(465px,calc(100dvh - 12px));
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) min(40%,50vw);
 }
-@media(max-height:359px) and (max-width:380px) {
-  #picker.with-preview {
-    grid-template-columns:minmax(0,1fr);
-    grid-template-rows:minmax(0,1fr) min(38%,42vw);
-  }
+#picker.with-preview[data-stack][data-short] {
+  grid-template-rows:minmax(0,1fr) min(38%,42vw);
 }
 @media(forced-colors:active){
   [role="option"][data-active] { outline:2px solid Highlight;outline-offset:-2px }
@@ -213,17 +208,15 @@ button[data-illustrated] svg:first-child {
   background: color-mix(in srgb, var(--aqua) 18%, transparent);
   box-shadow: inset 3px 0 var(--aqua);
 }
-@media (max-width: 595px) {
-  :host([frames]) #picker.with-preview {
-    inline-size: min(382px, 100dvw - 12px);
-    block-size: min(460px, 100dvh - 12px);
-    grid-template-columns: minmax(0,1fr);
-    grid-template-rows: minmax(0,1fr) min(40%, 52vw);
-  }
+:host([frames]) #picker.with-preview[data-stack] {
+  inline-size: min(382px, 100dvw - 12px);
+  block-size: min(460px, 100dvh - 12px);
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr) min(40%, 52vw);
 }
-@media (max-height: 302px) and (max-width: 595px) {
-  :host([frames]) #picker.with-preview { grid-template-rows: minmax(0,1fr); }
-  :host([frames]) app-preview { display: none; }
+:host([frames]) #picker.with-preview[data-stack][data-short] {
+  grid-template-rows: minmax(0,1fr);
+  app-preview { display: none; }
 }
 
 /* Recorded peaks belong in the row, leaving the closed trigger compact. */
