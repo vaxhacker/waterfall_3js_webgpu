@@ -20,6 +20,8 @@ Start with the symptom. Paths below are relative to `src/`. For a live directory
 - **ui/** owns Lit views, pointer capture, accessibility and meter presentation. A view reads an existing audio graph. Opening, hiding or closing it must leave playback and scheduling alone.
 - **lab.ts** connects scene time, listener, flow, impacts and acoustic data to playback. **main.ts** connects windows to their session and edited scene.
 
+The [Gate kernel](gate-kernel.ts) takes channel buffers and a frame of dB, milliseconds, Hz and linear input gain. Each strip owns its detector and hold history. Keep its helpers inside the function so the same code runs in isolation and in the minified worklet.
+
 ## Trace one signal
 
 ```text
@@ -36,7 +38,7 @@ The selected take feeds the mic array. Quad has four independent inputs and a st
 
 ## Shared behavior, individual faces
 
-The 29 source strips use one catalog. Thirteen currently use `InstrumentVoice`. The remaining sources include environmental sounds, loops and sequencers. Keep strip order and persisted setting keys stable. Read level names from `strip-catalog.ts` because a displayed name can differ from its ID. For example, Strata owns Drone with level `audioPad`.
+The source strips share the catalog in `sim/strip-catalog.ts`. Thirteen currently use `InstrumentVoice`. The remaining sources include environmental sounds, loops and sequencers. Keep strip order and persisted setting keys stable. Read level names from `strip-catalog.ts` because a displayed name can differ from its ID. For example, Strata owns Drone with level `audioPad`.
 
 The standard standalone window presents the instrument, channel and effects. Below 600 px the shortcut focuses the existing channel. WF-33, WF-2080 and PAN•FORD own their consoles and jump to the matching Mixer strip. The embedded view supplies only the face. Mixer owns the channel and rack there. PUREMOODS changes the scene and SPECTRASCOPE observes it. Neither owns a strip.
 
