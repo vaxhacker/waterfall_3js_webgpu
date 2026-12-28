@@ -11,7 +11,7 @@ const isStudio = (id: string): id is StudioId => studios.some(studio => studio =
 const listed = ['timeline', 'color', 'mixer', 'input'] as const satisfies readonly StudioId[]
 
 /** The shell binds these values directly to the menu and cached views. */
-type WindowHost = Pick<LitElement, 'renderRoot' | 'requestUpdate' | 'updateComplete'> & {
+type WindowHost = Pick<LitElement, 'addEventListener' | 'renderRoot' | 'requestUpdate' | 'updateComplete'> & {
   [K in StudioId as `${K}Open`]: boolean
 } & {
   apps: ReadonlySet<InstrumentId>
@@ -31,7 +31,11 @@ interface Actions {
 export class WindowController {
   private turn = 0
 
-  constructor(private readonly host: WindowHost, private readonly actions: Actions) {}
+  constructor(private readonly host: WindowHost, private readonly actions: Actions) {
+    // A press anywhere in the shell can choose a new control. Capture it
+    // before that control has a chance to start a fresh command.
+    host.addEventListener('pointerdown', () => { this.turn++ }, { capture: true })
+  }
 
   private isOpen(id: string): id is WindowId {
     const apps: ReadonlySet<string> = this.host.apps
@@ -57,12 +61,6 @@ export class WindowController {
   watchFocus() {
     const turn = this.turn
     return () => this.turn === turn
-  }
-
-  /** A press anywhere in the shell can choose a new control. This runs
-   * before the control itself has a chance to start a fresh command. */
-  pointerDown() {
-    this.turn++
   }
 
   /** Focusing the current window's own title completes its visit. */

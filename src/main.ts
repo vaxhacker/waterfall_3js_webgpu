@@ -2265,7 +2265,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputJump>).detail))
     this.addEventListener('pointerdown', (e) => {
-      this.windows.pointerDown()
       const path = e.composedPath()
       this.clicked = path.find(node => node instanceof HTMLButtonElement)
       // Closing a panel with the pointer deliberately leaves its editor.

@@ -12,7 +12,7 @@ function desk() {
   const events = [], panels = new Map()
   const button = name => ({ focus: () => events.push(`focus ${name}`), getClientRects: () => [1] })
   const launcher = button('launcher')
-  const host = {
+  const host = Object.assign(new EventTarget(), {
     apps: new Set(), foreground: 'macros',
     timelineOpen: false, inputOpen: false, colorOpen: false, mixerOpen: false, macrosOpen: false, explorerOpen: false,
     visible: true, requestUpdate() {}, updateComplete: Promise.resolve(true),
@@ -23,7 +23,7 @@ function desk() {
         return panels.get(selector.slice(1)) ?? null
       },
     },
-  }
+  })
   const windows = new WindowController(host, {
     opened: (id, first) => events.push((first ? 'open ' : 'again ') + id),
     closed: id => events.push(`leave ${id}`),
@@ -164,13 +164,13 @@ test('raising another window wins over a slow expansion even after returning to 
 })
 
 test('a queued command loses its turn to a pointer, but not to the title taking focus', async () => {
-  const { windows, panel } = desk()
+  const { windows, host, panel } = desk()
   panel('mixer')
   await windows.show('mixer')
   const unchanged = windows.watchFocus()
   windows.raise('mixer')
   assert.ok(unchanged())
-  windows.pointerDown()
+  host.dispatchEvent(new Event('pointerdown'))
   assert.equal(unchanged(), false)
   const again = windows.watchFocus()
   windows.toggle('mixer', false)
