@@ -90,6 +90,38 @@ test('Smart placement saves editable positions even when the channel changes bef
 // No current serializer or generated settings table supplies the input.
 const wire = (kind, data) => '#' + kind + '=1.' + deflateSync(JSON.stringify(data)).toString('base64url')
 
+test('Retired Bitcrusher filter slots remain readable in old links and tours', async () => {
+  const { preset: name, camera } = JSON.parse(await readShare('#p=lgc8c5'))
+  const old = {}
+  for (const prefix of ['audio', ...channelIds.map(id => 'audioFx' + id)]) {
+    for (const field of ['Filter', 'Position', 'Cutoff', 'Resonance']) {
+      const key = prefix + 'Converter' + field
+      assert.ok(key in controls)
+      old[key] = field === 'Cutoff' ? 1250 : 1
+    }
+  }
+  const arm = { low: 2, high: 12, home: 6, at: 50, curve: 1 }
+  const patch = {
+    ...old, audioConverterBits: 6, audioFxTapeAConverterRate: 9000,
+    routes: { audioFxFallsConverterFilter: 2, audioConverterBits: 1 },
+    routeAmounts: { audioConverterCutoff: { 1: .2 } },
+    octopus: { source: 'audioConverterRate', targets: [
+      { ...arm, low: 100, high: 4000, home: 1250, key: 'audioFxFallsConverterCutoff' }, { ...arm, key: 'audioConverterBits' },
+    ] },
+  }
+  const linked = JSON.parse(await readShare(wire('scene', [name, patch, camera, 0, 0, 0, false])))
+  for (const s of [linked.settings, readTourPatch({ ...patch, $mix: 1 }), validateSettings({ ...preset(0), ...patch })]) {
+    assert.equal(s.audioConverterBits, 6)
+    assert.equal(s.audioFxTapeAConverterRate, 9000)
+    for (const key in old) assert.equal(s[key], old[key], key)
+    assert.deepEqual(s.routes, patch.routes)
+    assert.deepEqual(s.routeAmounts, patch.routeAmounts)
+    assert.deepEqual(s.octopus, patch.octopus)
+  }
+  assert.equal(validateSettings({ ...preset(0), octopus: { ...patch.octopus, source: 'audioConverterFilter' } }).octopus.source, 'audioConverterFilter')
+  assert.throws(() => readTourPatch({ $mix: 1, audioFxTypoConverterFilter: 2 }))
+})
+
 test('pre-insert file, link, A/B and tour keep the old mix and automate the same EQ bands', async () => {
   const file = await readFile('tests/fixtures/mix-v1.json', 'utf8')
   const { preset: name, settings, camera } = JSON.parse(file)

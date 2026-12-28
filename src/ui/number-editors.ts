@@ -17,7 +17,7 @@ import { loops, loopSpeeds } from '../sim/infinity-design'
 import { channelIds, insertOwners, type DeviceKey } from '../sim/insert-design'
 import { moods } from '../sim/mood-design'
 import { figures, tails } from '../sim/pan-ford-design'
-import { rooms } from '../sim/reverb-design'
+import { irModes, rooms } from '../sim/reverb-design'
 import { laneKey, lanes, percussion } from '../sim/rhythm'
 import { tunings } from '../sim/sankyoku-design'
 import { detectorLanes, sensorLabel } from '../sim/scene-signals'
@@ -51,6 +51,8 @@ const names: Partial<Record<Port, readonly string[]>> = {
   audioFieldRigSpace: micSpaces,
   audioFieldTake: fieldRecordings.map(({ name }) => name),
   audioRoom: rooms.map(({ name }) => name),
+  audioIRMode: irModes,
+  audioIRTarget: rooms.slice(0, 20).map(({ name }) => name),
   audioReturnEchoMode: ['Stereo', 'Multitap'],
   audioReturnEchoPingPong: ['Off', 'On'],
   audioReturnEchoLoopTone: ['Output only', 'Each pass', 'Tape'],

@@ -1,4 +1,4 @@
-/* The painted iron of an old sluice. */
+/* Painted green steel, silver lettering and slotted mounting ears. */
 .chassis {
   --metal: #3c5b54;
   --aqua: #ffd27a;
@@ -7,24 +7,100 @@
   --desk-mid: #cddbd2;
   --ui-label: 14px;
   --ui-detail: 13px;
-  border-color: #14231f;
-  background: linear-gradient(176deg, var(--metal), #263c37 94%);
+  --knob: clamp(47px, 7cqi, 68px);
+  --ear: clamp(14px, 3.7cqi, 29px);
+  --gap: clamp(8px, 1.5cqi, 13px);
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: calc(var(--ear) + var(--gap));
+  border: 2px solid #14231f;
+  border-radius: 5px;
+  background:
+    repeating-linear-gradient(0deg, #ffffff05 0 1px, transparent 1px 3px),
+    linear-gradient(170deg, var(--metal), #243c35 94%);
+  box-shadow: inset 0 2px #ffffff45, inset 0 -3px #162722, 0 4px 8px #040b0ac7;
 }
+.chassis::before, .chassis::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: var(--ear);
+  --slot: radial-gradient(ellipse at center, #091210 36%, #111e1c 43%, #c8d3c580 48%, transparent 55%);
+  background: var(--slot) center 3% / 95% 15px no-repeat, var(--slot) center 97% / 95% 15px no-repeat,
+    linear-gradient(90deg, #101a17, #39413a 12%, #262c27 76%, #101412);
+  box-shadow: inset 0 1px #eae2cb77;
+}
+.chassis::before { left: 0; }
+.chassis::after { right: 0; transform: scaleX(-1); }
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: linear-gradient(120deg, #131f1c, #21352f);
+  border-block: 2px solid #b2cbb7;
+  padding: 5px 12px;
+  color: #e6ead0;
+}
+maker-mark {
+  --maker-ink: #dcead6;
+  --maker-weight: 900;
+  --maker-case: uppercase;
+  --maker-size: clamp(11px, 2.1cqi, 16px);
+  --maker-spacing: -.02em;
+  --maker-font: Arial, sans-serif;
+}
+header strong { font: italic 900 clamp(20px, 4cqi, 35px)/1 Georgia, serif; color: #74deae; }
+header span, .limits { font: bold 11px/1.4 ui-monospace, monospace; letter-spacing: .04em; }
 .dials {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px 8px;
+  gap: 10px 6px;
+  padding-block: 10px 4px;
+  border-block: 1px solid #a2c6ac91;
+  background: #05131030;
+}
+flow-slider { --cap: #444741; --rim: #0b1010; min-width: 0; }
+flow-slider:first-child { --cap: #ec704a; --rim: #79291b; }
+flow-slider::part(knob) {
+  background: radial-gradient(closest-side, #12251f 84%, transparent 87%),
+    repeating-conic-gradient(from -135deg, #edeaca 0 2deg, transparent 2deg 13.5deg);
+}
+flow-slider::part(knob)::before {
+  inset: 8%;
+  mask: none;
+  background: radial-gradient(circle at 40% 33%, var(--cap), var(--rim) 74%);
+  box-shadow: inset 0 2px #fff5, 1px 3px 4px #06130fcc;
+}
+flow-slider::part(knob)::after {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  transform: rotate(calc(var(--turn) - 135deg));
+  clip-path: polygon(50% 0, 68% 16%, 70% 89%, 50% 99%, 30% 89%, 32% 16%);
+  background: linear-gradient(#fff8d4,#fff8d4) center 5% / 7% 33% no-repeat,
+    linear-gradient(90deg, var(--rim) 28%, var(--cap) 43% 53%, var(--rim) 71%);
+  pointer-events: none;
 }
 footer {
   display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
   align-items: baseline;
   justify-content: space-between;
   min-height: 20px;
-  font-size: 15px;
+  font-size: 14px;
 }
+.limits { color: #e6ead0; }
 b { color: #ff9c80; }
 b[data-open] { color: #7fe6d0; }
 em { display: var(--rack-context, inline); font-style: normal; font-weight: 700; color: #ffd27a; }
 flow-slider::part(value) { font-family: var(--desk-font); font-variant-numeric: lining-nums tabular-nums; }
-maker-mark { margin-left: auto; --maker-ink: #a9bdb7; --maker-size: 13px; }
-@container (width < 620px) { .dials { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (width < 685px) { .dials { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (width < 460px) {
+  header span { display: none; }
+  .chassis { --ear: 10px; }
+}
+@container (width < 330px) {
+  .dials { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  header { padding-inline: 4px; flex-wrap: wrap; }
+}

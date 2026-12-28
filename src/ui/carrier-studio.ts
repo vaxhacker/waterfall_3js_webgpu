@@ -119,7 +119,7 @@ export class CarrierStudio extends InstrumentPanel {
     const second = hz + s.audioCarrierOffset
     const { centre, amount } = carrierDepth(s.audioCarrierSweep)
     const low = hz * (centre - amount), high = hz * (centre + amount)
-    const span = amount ? `Sweep ${low.toFixed(1)}–${high.toFixed(1)} Hz` : 'Raise Sweep to use Period'
+    const span = amount ? `Sweep ${this.tunedHz(low).toFixed(1)}–${this.tunedHz(high).toFixed(1)} Hz` : 'Raise Sweep to use Period'
     return html`<div class="ribbon">
       <div class="caption">
         <span>Drag <b>↔ Pitch</b> <b>↕ Beat offset</b></span>
@@ -140,7 +140,7 @@ export class CarrierStudio extends InstrumentPanel {
           <div class="cursor" style=${`left:${100 * position(hz)}%`}>${noteName(hz)}</div>
         </div>
       </div>
-      <span id="tones">${noteName(hz)} · ${hz.toFixed(1)} Hz · +${s.audioCarrierOffset.toFixed(1)} Hz. ${ribbonTip}</span>
+      <span id="tones">${noteName(hz)} · ${this.tunedHz(hz).toFixed(1)} Hz · +${s.audioCarrierOffset.toFixed(1)} Hz. ${ribbonTip}</span>
     </div>`
   }
 

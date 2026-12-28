@@ -31,6 +31,10 @@ export function glueCell(rate: number, attackTime: typeof glueAttack, releaseTim
   let threshold = 0, slope = 0, knee = 0, half = 0, auto = 0, feedback = 0
   let drive = 0, skew = 0
 
+  // Hardware voices share the same two cells, keyed detector, control
+  // smoothing and recall fade. Neither selector adds a serial compressor.
+  const reservoir = coefficient(1000), coupling = coefficient(25)
+  let circuit = 0, rms = 0, sense = 0, ratio = 1
   function configure(s: GlueDesign) {
     const id = cell.model
     const ms = releaseTime(id, s.audioGlueRelease)
@@ -54,6 +58,16 @@ export function glueCell(rate: number, attackTime: typeof glueAttack, releaseTim
     // Keep zero a genuinely hard knee. A low ratio on the console gives a
     // wider transition. The single-ended tube uses a rounder entrance.
     knee = s.audioGlueKnee * (id === 3 ? .55 + 1.6 / s.audioGlueRatio : id === 5 ? 1.6 : id === 2 ? .5 : 1)
+    circuit = Math.max(0, id - 6)
+    if (circuit) {
+      ratio = s.audioGlueRatio
+      rms = coefficient(circuit === 1 ? 7 : circuit === 2 ? 2 : circuit === 3 ? 12 : 4)
+      sense = circuit === 1 ? 1 : circuit === 2 ? .32 : circuit === 3 ? .7
+        : circuit === 5 ? .46 : circuit === 6 ? .18 : 0
+      if (circuit === 4 || circuit === 6) peakFall = 1 - coefficient(1.1)
+      knee *= circuit === 1 ? 1.6 : circuit === 2 ? .35 : circuit === 6 ? 1 / Math.sqrt(ratio) : 1
+      drive = circuit === 6 ? 2.4 : circuit === 4 ? 1.7 : .95
+    }
     half = knee * .5
   }
 
@@ -88,6 +102,12 @@ export function glueCell(rate: number, attackTime: typeof glueAttack, releaseTim
         sensed = level
         break
     }
+    // A spare cell can have served a hardware detector before it returns
+    // to Clean or Opto. Never feed its old RMS law into the new detector.
+    if (circuit && sense) {
+      level += rms * (sample * sample - level)
+      sensed += sense * (Math.sqrt(Math.max(0, level)) - sensed)
+    }
     cell.input = sensed
     // Above the knee, feeding part of the previous control voltage back in
     // dB is equivalent to detecting a partially attenuated copy of the key.
@@ -100,6 +120,29 @@ export function glueCell(rate: number, attackTime: typeof glueAttack, releaseTim
     // A remote-cutoff pair changes transconductance with bias. Small
     // overshoots see a fraction of the dial ratio. Deep ones approach it.
     if (id === 4) excess *= (4 + excess) / (12 + excess)
+    if (circuit) {
+      // 1176 hears the attenuated signal. Correct the loop gain in dB
+      // so a steady tone still sees the selected ratio. A remote key is
+      // independent of the program and must not enter this feedback path.
+      const linked = self && circuit === 4
+      const target = Math.min(limit, linked ? Math.max(0, (ratio - 1) * (excess - held)) : slope * excess)
+      const load = Math.min(1, target / 1.5)
+      sustained += (load - sustained) * (load > sustained ? build : relax)
+      let recovery = release + auto * (fast + (slow - fast) * sustained - release)
+      let rise = attack
+      if (circuit === 1) rise = Math.min(1, attack * (1 + Math.max(0, excess - held) * .19))
+      if (circuit === 2) recovery = release * (1.7 - .9 * sustained)
+      if (circuit === 3) rise = attack + (1 - attack) * Math.min(.3, Math.max(0, sample - sensed) * .45)
+      if (circuit === 5) {
+        memory += (target - memory) * (target > memory ? build : reservoir)
+        recovery = release + auto * (fast + (slow - fast) * Math.min(1, memory / Math.max(.1, held)) - release)
+      }
+      if (circuit === 6) recovery *= .65 + .75 * held / (held + 4)
+      if (linked) rise = Math.min(rise, 1 / ratio)
+      held += (target - held) * (target > held ? rise : recovery)
+      cell.reduction = held = Math.min(held, limit)
+      return Math.exp(-db * held)
+    }
     const target = Math.min(limit, slope * excess)
     if (id === 3) {
       // Console Auto uses two parallel release capacitors. Fast peaks
@@ -148,6 +191,15 @@ export function glueCell(rate: number, attackTime: typeof glueAttack, releaseTim
   function residue(x: number, amount: number) {
     if (amount < 1e-6) return 0
     const z = x * amount
+    if (circuit) {
+      const bent = x / Math.sqrt(1 + z * z)
+      if (circuit === 1) return bent - x
+      if (circuit === 2) return bent * (1 - .28 * Math.abs(z) / (1 + Math.abs(z))) - x
+      if (circuit === 3) return x / Math.sqrt(1 + .25 * z * z) - x
+      if (circuit === 4) return bent * (1 + .19 * amount * bent) - x
+      if (circuit === 5) return Math.tanh(z) / amount - x
+      return bent * (1 + .32 * amount * bent - .13 * (amount * bent) ** 2) - x
+    }
     switch (cell.model) {
       case 2: {
         // A voltage-dependent channel resistance adds a square-law term.
@@ -188,6 +240,14 @@ export function glueCell(rate: number, attackTime: typeof glueAttack, releaseTim
     let previous = 0, offset = 0, flux = 0
     function render(x: number, color: number) {
       let amount = drive * color
+      if (circuit) {
+        // Integrate only nonlinear error so parallel dry stays aligned.
+        const bend = .5 * (residue(x, amount) + residue(.5 * (previous + x), amount))
+        previous = x
+        if (amount < 1e-5) { offset = 0; return x }
+        offset += coupling * (bend - offset)
+        return x + bend - offset
+      }
       if (cell.model === 6) {
         // The iron sees more flux on slow waves. Keep that memory local
         // to one winding so the left channel cannot color a silent right.
@@ -212,6 +272,11 @@ export function glueCell(rate: number, attackTime: typeof glueAttack, releaseTim
   function process(l: number, r: number, sample: number, self: boolean, limit: number, color: number) {
     const gain = detect(sample, self, limit)
     cell.gain = gain
+    if (circuit) {
+      cell.left = left.render(l * gain, color)
+      cell.right = right.render(r * gain, color)
+      return
+    }
     if (cell.model === 0) {
       cell.left = l * gain
       cell.right = r * gain

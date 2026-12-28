@@ -1,4 +1,5 @@
-import { availableTarget, rangedTarget, readTarget, targetValue } from './macros'
+import { legacyConverterKey } from './converter-design'
+import { availableTarget, canMap, rangedTarget, readTarget, targetValue } from './macros'
 import type { Held } from './drivers'
 import type { MacroTarget } from './macro-dials'
 import { emptyOctopus, type Octopus } from './octopus-design'
@@ -22,13 +23,14 @@ export function readOctopus(value: unknown): Octopus {
   if (!value || typeof value !== 'object' || !('source' in value) || !('targets' in value))
     throw Error('Invalid Octopus assignments')
   const { source, targets } = value
-  if (typeof source !== 'string' || !octopusSource(source) || !Array.isArray(targets) || targets.length > octopusLimit)
+  // Keep old connections readable without offering the removed filter in the picker.
+  if (typeof source !== 'string' || !(octopusSource(source) || (legacyConverterKey(source) && canMap(source))) || !Array.isArray(targets) || targets.length > octopusLimit)
     throw Error('Invalid Octopus input or arm count')
   if (source === emptyOctopus.source && !targets.length) return emptyOctopus
   const used = new Set<string>()
   return { source, targets: Array.from(targets, item => {
     const target = readTarget(item, used)
-    if (!octopusTarget(target.key, source)) throw Error('Invalid Octopus destination')
+    if (!octopusTarget(target.key, source) && !(legacyConverterKey(target.key) && target.key !== source)) throw Error('Invalid Octopus destination')
     return target
   }) }
 }

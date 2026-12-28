@@ -15,7 +15,7 @@ export const voiceApps = [
     bus: 'Chant',
     monitor: 'Chant',
     keys: Object.keys(chantControls),
-    needs: ['watchVideo', 'camera'],
+    needs: [],
   }),
   defineApp({
     id: 'choir',

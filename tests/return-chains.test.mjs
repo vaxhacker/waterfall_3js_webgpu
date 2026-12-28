@@ -20,7 +20,7 @@ const { outputFiles } = await build({
     contents: `${[
       'audio-design', 'limiter-design', 'limiter-processor', 'limiter', 'return-design', 'multitap-design', 'mixer',
       'insert-design', 'effect-chains', 'rack-edit', 'reverb-design', 'environmental-design', 'environmental-acoustics',
-      'analog-design', 'settings', 'tours', 'modulation', 'config', 'share', 'camera', 'dynamics', 'crossfader',
+      'analog-design', 'settings', 'tours', 'modulation', 'route-value', 'config', 'share', 'camera', 'dynamics', 'crossfader',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n')}\nexport * from './src/ui/mix-programs'`,
     resolveDir: process.cwd(),
   },
@@ -98,7 +98,7 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
     ...m.localPatch('Birds', { ...m.areaPresets['Below the pool'], audioReverbMix: 76.5 }),
     ...m.localPatch('TapeA', { ...m.reverbPresets['Steel mist'], audioTankBlend: 66, audioTankSag: 42 }),
     ...m.localPatch('TapeB', { ...m.reverbPresets['Zero gravity'], audioReverbBypass: 1 }),
-    ...m.localPatch('Master', m.reverbPresets['Spring runoff']),
+    ...m.localPatch('Master', m.reverbPresets['Steel room']),
     audioArea: 0, audioRoom: 1, audioTail: 5.8, audioTapeBLevel: -60,
     audioTankModel: 4, audioTankDecay: 2.8, audioTankDark: 18, audioTankMotion: 73, audioTankValve: 1,
   }
@@ -596,5 +596,15 @@ test('eight landscape effects travel together in a named scene, a link and an A/
     assert.equal(Object.keys(copy.chainLanes).length, 16)
     assert.deepEqual(copy.routeRanges, s.routeRanges)
     for (const item of programs) assert.ok(item.matches(copy), item.name)
+  }
+})
+
+
+test('relative room automation keeps the original bank while explicit ranges reach the new rooms', () => {
+  for (const key of ['audioRoom', 'audioFxMasterRoom', 'audioFxBirdsRoom']) {
+    assert.equal(m.combineRoutes(key, 2, 0, 0, .4, false), 10)
+    assert.equal(m.combineRoutes(key, 18, 0, 0, .9, false), 19)
+    assert.equal(m.combineRoutes(key, 20, 0, 0, .2, false), 25)
+    assert.equal(m.combineRoutes(key, 3, 25, 1, 0, true), 25)
   }
 })

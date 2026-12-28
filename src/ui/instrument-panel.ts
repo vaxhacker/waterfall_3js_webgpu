@@ -1,3 +1,5 @@
+import { watchTuning } from './concert-tuning'
+import { standardA } from '../sim/concert-pitch'
 import { html, type PropertyDeclarations } from 'lit'
 import { arrive, setSavedSwitch, savedSwitch, type Source } from '../sim/arrival'
 import { routedDial as mapped } from '../sim/macro-dials'
@@ -13,6 +15,9 @@ import './preset-picker'
 /** The app supplies read-only transport and meter access. An instrument
  * cannot open an AudioContext or override the listener's mute switch. */
 export abstract class InstrumentPanel extends SettingsPanel {
+  private readonly referenceHz = watchTuning(this)
+  /** Keep note spellings and editable dials in the written key. */
+  protected tunedHz(hz: number) { return hz * (this.referenceHz() / standardA) }
   static override properties:PropertyDeclarations={
     scene:{attribute:false},
     base:{attribute:false},

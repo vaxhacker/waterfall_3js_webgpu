@@ -157,15 +157,15 @@ export class SteelPan extends StrikePanel {
 
   private pitch(note: number) {
     const s = this.settings
-    if (note === this.lastNote && this.root === s.audioRoot && this.mood === s.audioMood) return
-    this.root = s.audioRoot
+    if (note === this.lastNote && this.root === this.tunedHz(s.audioRoot) && this.mood === s.audioMood) return
+    this.root = this.tunedHz(s.audioRoot)
     this.mood = s.audioMood
     this.lastNote = note
     const hz = steelPitch(inMood(s).audioRoot, moodStep(s, note))
     const pitch = this.renderRoot.querySelector('.pitch')
     const frequency = this.renderRoot.querySelector('.hz')
     if (pitch) pitch.textContent = steelName(hz)
-    if (frequency) frequency.textContent = `${hz.toFixed(1)} Hz`
+    if (frequency) frequency.textContent = `${this.tunedHz(hz).toFixed(1)} Hz`
   }
 
   // The read head and the plate highlights come from the sounding clock.
@@ -228,7 +228,7 @@ export class SteelPan extends StrikePanel {
   }
 
   protected override updated() {
-    if (!this.running || !this.settings.audioSteel || this.root !== this.settings.audioRoot || this.mood !== this.settings.audioMood) this.pitch(this.cursor)
+    if (!this.running || !this.settings.audioSteel || this.root !== this.tunedHz(this.settings.audioRoot) || this.mood !== this.settings.audioMood) this.pitch(this.cursor)
     this.paint()
   }
 
@@ -263,7 +263,7 @@ export class SteelPan extends StrikePanel {
               if (el) this.play(Number(el.dataset.note), 0.92)
             }}>
             ${bowl}
-            ${guard([root, s.audioMood, selected], () => notes.map(note => noteField(root, note, this.cursor, selected, moodStep(s, note))))}
+            ${guard([root, this.tunedHz(root), s.audioMood, selected], () => notes.map(note => noteField(root, note, this.cursor, selected, moodStep(s, note), this.tunedHz(root))))}
           </svg>
         </div>
       </div>

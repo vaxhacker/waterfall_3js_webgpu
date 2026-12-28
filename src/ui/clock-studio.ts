@@ -1,4 +1,5 @@
 import { appTitles } from '../app-titles'
+import { watchTuning } from './concert-tuning'
 import { html } from 'lit'
 import { controls, type Parameter } from '../sim/settings'
 import type { Settings } from '../sim/settings'
@@ -13,6 +14,7 @@ import styles from './styles/audio.css'
 const time: Parameter[] = ['audioTempo', 'audioSwing', 'audioRoot']
 
 class ClockStudio extends SettingsPanel {
+  private readonly tuning = watchTuning(this)
   static override properties = {
     base:{attribute:false}, enabled:{type:Boolean}, paused:{type:Boolean}, audio:{attribute:false},
   }
@@ -25,6 +27,7 @@ class ClockStudio extends SettingsPanel {
   protected override render() {
     const s = this.settings
     const heard = inMood(s)
+    const a = this.tuning()
     return html`<section class="master" aria-label="Clock &amp; tuning">
       <div class="console">
         <div class="plate">
@@ -42,8 +45,8 @@ class ClockStudio extends SettingsPanel {
       </div>
       <div class="controls">
         <div class="time">
-          <h4>Reference${heard.audioRoot === s.audioRoot ? '' : html`
-            <output aria-label="Effective root">${moodOf(s)?.name} root · ${pitchName(heard.audioRoot)} · ${+heard.audioRoot.toFixed(2)} Hz</output>
+          <h4>Reference${heard.audioRoot === s.audioRoot && a === 440 ? '' : html`
+            <output aria-label="Effective root">${moodOf(s)?.name ?? 'Concert'} root · ${pitchName(heard.audioRoot)} · ${+(heard.audioRoot * a / 440).toFixed(2)} Hz${a === 440 ? '' : ` · A = ${a} Hz`}</output>
           `}</h4>
           ${time.map(key => this.dial(key, controls[key][0]))}
         </div>

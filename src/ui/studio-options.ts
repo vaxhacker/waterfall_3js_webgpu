@@ -1,3 +1,4 @@
+import { hardware, interpolation, datRates } from '../sim/hardware'
 import { mistbankOptions } from '../sim/mistbank-design'
 import { undertowButtons, undertowOptions } from '../sim/undertow-design'
 import { riptideOptions } from '../sim/riptide-design'
@@ -5,7 +6,7 @@ import { rotorSpeeds } from '../sim/rotor-design'
 import { warmModels } from '../sim/audiowarmer-color'
 import { tapeStocks } from '../sim/coating-design'
 import {
-  clocks, converterBanks, converterFilters, filterPositions, filterTypes, noiseTypes, quantizers, valvePositions,
+  clocks, converterBanks, converterFilters, noiseTypes, quantizers, valvePositions,
 } from '../sim/converter-design'
 import { glueModels } from '../sim/glue-models'
 import { coilNames } from '../sim/echo-reel-design'
@@ -68,7 +69,7 @@ export function beatTime(key: Parameter, scale: BeatScale, s: Settings) {
   }
   const owner = insertOwners.get(key)
   if (owner?.key === 'audioEchoClock')
-    return echoTime(s[deviceKeys(owner.id).audioEchoTime], s[key], s.audioTempo)
+    return echoTime(s[deviceKeys(owner.id).audioEchoTime], s[key], s.audioTempo, Math.round(s[deviceKeys(owner.id).audioEchoMachine]))
   return 60000 * (scale.beats[Math.round(s[key])] ?? 0) / s.audioTempo
 }
 
@@ -79,8 +80,6 @@ const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
   audioRotorSpeed: rotorSpeeds,
   audioConverterClock: clocks,
   audioConverterQuantizer: quantizers,
-  audioConverterFilter: filterTypes,
-  audioConverterPosition: filterPositions,
   audioConverterBank: converterBanks,
   audioConverterNoise: noiseTypes,
   audioConverterCapture: converterFilters,
@@ -89,6 +88,9 @@ const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
   audioConverterValve: valveModels,
   audioFlightBank: flightModes,
   audioFlightValve: valveModels,
+  ...hardware,
+  audioGlueMachine: ['Off', ...hardware.audioGlueMachine.slice(1)],
+  audioConverterReplay: interpolation,
   audioGlueModel: glueModels,
   audioWarmBands: ['One band', 'Three bands'],
   audioWarmModel: warmModels,
@@ -109,6 +111,8 @@ const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
 for (const lane of tapeIds) {
   names[tapeKey(lane, 'RecordValve')] = valveModels
   names[tapeKey(lane, 'PlayValve')] = valveModels
+  names[tapeKey(lane, 'Machine')] = hardware.audioTapeMachine
+  names[tapeKey(lane, 'Digital')] = datRates
   names[tapeKey(lane, 'Stock')] = tapeStocks
   for (const field of Object.keys(serviceChoices) as (keyof typeof serviceChoices)[]) {
     names[tapeKey(lane, field)] = serviceChoices[field]

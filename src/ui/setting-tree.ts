@@ -1,4 +1,4 @@
-import { legacyColorKey } from '../sim/material-edits'
+import { legacyControlKey } from '../sim/legacy-controls'
 import { channelIds, trackName } from '../sim/insert-design'
 import { macroKeys } from '../sim/macro-dials'
 import { macroLabel, unassignedMacro } from '../sim/macros'
@@ -67,7 +67,7 @@ function draft(): Draft {
   const root: Draft = { id: '', label: '', fields: [], children: new Map() }
   const homes = new Map<string, Field[]>()
   for (const key of Object.keys(defaults)) {
-    if (!isField(key) || legacyColorKey(key)) continue
+    if (!isField(key) || legacyControlKey(key)) continue
     const path = placeOf(key)
     const list = homes.get(path)
     if (list) list.push(key)
@@ -96,7 +96,7 @@ function draft(): Draft {
 // the liquid, which belongs to an app.
 const guests = new Map<string, Field[]>()
 function invite(key: string, path: string) {
-  if (!isField(key) || legacyColorKey(key) || placeOf(key) === path) return
+  if (!isField(key) || legacyControlKey(key) || placeOf(key) === path) return
   const list = guests.get(path)
   if (list) list.push(key)
   else guests.set(path, [key])

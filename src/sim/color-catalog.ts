@@ -13,4 +13,4 @@ export const colorFields = {
   TURBULENCE: [...fields.TURBULENCE, ...Object.keys(flightStation) as (keyof typeof flightStation)[]],
 } as const
 color.advice.audioFlightDrive += ' In Studio, drive the folding, crushing and exciter branches.'
-color.advice.audioFlightEcho = 'Blend the stereo repeats. Original uses a dotted eighth. Studio has independent score divisions.'
+color.advice.audioFlightEcho = 'Blend the stereo repeats. Original offers a dotted eighth or Stereo trails. Studio has independent score divisions.'

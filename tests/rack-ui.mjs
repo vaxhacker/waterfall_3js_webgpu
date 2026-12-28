@@ -237,6 +237,27 @@ async function checkUsedRoutes(mixer) {
   }
 }
 
+export async function checkFoldAndTrails(mixer) {
+  await addEffect(mixer, 'Wavefolder')
+  const folder = mixer.locator('rack-device wavefolder-device')
+  const curve = folder.locator('path.shape')
+  const old = await curve.getAttribute('d')
+  await folder.getByRole('combobox', { name: 'Wavefolder preset' }).selectOption({ label: 'Bent wire' })
+  assert.notEqual(await curve.getAttribute('d'), old)
+  assert.deepEqual(await mixer.evaluate(el => [el.settings.audioFxFallsFoldMultiply, el.settings.audioFxBellsFoldMultiply]), [86, 48])
+  await folder.getByRole('switch', { name: 'Wavefolder' }).click()
+  assert.equal(await mixer.evaluate(el => el.settings.audioFxFallsFoldBypass), 1)
+  await mixer.getByRole('button', { name: 'Remove Wavefolder', exact: true }).click()
+  await addEffect(mixer, 'TURBULENCE')
+  const flight = mixer.locator('rack-device color-device')
+  const toggle = flight.getByRole('button', { name: 'Stereo trails', exact: true })
+  await toggle.click()
+  assert.equal(await mixer.evaluate(el => el.settings.audioFxFallsFlightTrails), 1)
+  await flight.getByRole('combobox', { name: 'TURBULENCE preset' }).selectOption({ label: 'Clear air' })
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+  await mixer.getByRole('button', { name: 'Remove TURBULENCE', exact: true }).click()
+}
+
 export async function checkRack(page) {
   await page.evaluate(() => {
     const { defaults } = window.model
@@ -355,6 +376,7 @@ export async function checkRack(page) {
       ['MISTBANK', 'mistbank-device'],
       ['UNDERTOW', 'undertow-device'],
       ['Gate', 'gate-device'],
+      ['Wavefolder', 'wavefolder-device'],
       ['Converter', 'converter-device'],
       ['ROT0R', 'rotor-device'],
       ['TURBULENCE', 'color-device'],
@@ -422,6 +444,7 @@ export async function checkRack(page) {
     await rotor.getByRole('combobox', { name: 'ROT0R preset' }).selectOption({ label: 'Reservoir light' })
     assert.equal(await read('audioFxFallsRotorSpread'), 68)
     await mixer.getByRole('button', { name: 'Remove ROT0R', exact: true }).click()
+    await checkFoldAndTrails(mixer)
     await add('Gate')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER', 'Gate'])
     await add('Converter')

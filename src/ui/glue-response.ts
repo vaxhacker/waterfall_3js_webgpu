@@ -1,6 +1,6 @@
 import { glueCell } from '../sim/glue-cell'
 import { glue, type GlueDesign } from '../sim/glue-design'
-import { glueAttack, glueModels, glueRelease } from '../sim/glue-models'
+import { glueAttack, glueModels, glueRelease, glueVoice } from '../sim/glue-models'
 
 /**
  * A repeatable, silent test for the rack. Hit the detector with a 160 ms
@@ -18,7 +18,7 @@ export function glueResponse(patch: Pick<GlueDesign, 'audioGlueModel'> & Partial
   const s = { ...glue.defaults, ...patch }
   const rate = 12000
   const cell = glueCell(rate, glueAttack, glueRelease)
-  cell.reset(s.audioGlueModel, 0)
+  cell.reset(glueVoice(s.audioGlueModel, s.audioGlueMachine), 0)
   cell.configure(s)
   const pulse = 10 ** ((s.audioGlueThreshold + 12) / 20)
   // Each horizontal unit spans 10 ms. Sample the leading edge more often

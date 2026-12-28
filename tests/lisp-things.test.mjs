@@ -10,7 +10,7 @@ const { outputFiles } = await build({
       export { read } from './src/sim/lisp'
       export { SceneLisp, fieldNamed, lispName } from './src/ui/scene-lisp'
       export { things } from './src/ui/lisp-things'
-      export { legacyColorKey } from './src/sim/material-edits'
+      export { legacyControlKey } from './src/sim/legacy-controls'
       export { controls, defaults, preset, presets } from './src/sim/settings'
       export { applyPatch } from './src/sim/recipe'
       export { editMapping, liveSettings } from './src/sim/modulation'
@@ -529,7 +529,7 @@ test('the prompt says what a part is and what it takes', () => {
 })
 test('no short line about things holds the page for long', () => {
   const lisp = new m.SceneLisp()
-  for (const line of ["(dotimes (i 100000) (lfo 'a))", "(connect 'a '(flow mist wind) 40) (dotimes (i 100000) (connect))", "(dotimes (i 100000) (connect 'a '(flow mist)) (disconnect 'a 'flow))", "(dotimes (i 100000) (channel))", "(dotimes (i 100000) (lfo 'b (lfo 'a)))", "(dotimes (i 100000) (lfo 'a :moves '(flow mist)))", `(lfo 'a :moves '(${Object.keys(m.controls).filter((key) => !m.legacyColorKey(key)).map(m.lispName).join(' ')}))`,
+  for (const line of ["(dotimes (i 100000) (lfo 'a))", "(connect 'a '(flow mist wind) 40) (dotimes (i 100000) (connect))", "(dotimes (i 100000) (connect 'a '(flow mist)) (disconnect 'a 'flow))", "(dotimes (i 100000) (channel))", "(dotimes (i 100000) (lfo 'b (lfo 'a)))", "(dotimes (i 100000) (lfo 'a :moves '(flow mist)))", `(lfo 'a :moves '(${Object.keys(m.controls).filter((key) => !m.legacyControlKey(key)).map(m.lispName).join(' ')}))`,
     `(lfo 'a :moves (mapcar (lambda (x) (list x :amount 40)) '(${Array.from({ length: 4000 }, () => 'flow mist wind').join(' ')})))`]) {
     // The processor's time, because the clock also counts waiting for others.
     const start = process.cpuUsage()

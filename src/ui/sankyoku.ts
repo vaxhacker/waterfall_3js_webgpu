@@ -193,7 +193,7 @@ export class SankyokuStudio extends StrikePanel {
     const s = this.settings
     const hz = moodPitch(heard, kotoPitch(heard.audioRoot, s.audioSankyokuTuning, index))
     const pitch = pitchName(hz)
-    const label = `Koto string ${index + 1} · ${pitch} · ${hz.toFixed(1)} Hz`
+    const label = `Koto string ${index + 1} · ${pitch} · ${this.tunedHz(hz).toFixed(1)} Hz`
     const status = this.blocked || (!s.audioSankyokuKotoMix ? 'Koto mix at zero' : this.outputs.notice)
     const hint = status ? `${status}. ${touchHint}` : touchHint
     const position = 0.17 + 0.49 * (1 - 2 ** (-kotoSemitones(s.audioSankyokuTuning, index) / 13))
@@ -266,7 +266,7 @@ export class SankyokuStudio extends StrikePanel {
             <path stroke="#fff1cf" stroke-width="1.7" fill="none"
               d="M7 10L24 9M9 15L22 14M6 21L25 20M7 30H24V45H7ZM13 26V45M19 26V45M7 37H24"/>
           </svg>
-          <div><strong>${appTitles.sankyoku}</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(heard.audioRoot)} Hz</span></div>
+          <div><strong>${appTitles.sankyoku}</strong><span>${Math.round(s.audioTempo)} BPM · ${Math.round(this.tunedHz(heard.audioRoot))} Hz</span></div>
         </div>
         <div class="ratio"><span>Polyrhythm</span><output aria-live="off">${pattern || 'By hand'}</output></div>
         <preset-picker .scene=${this.scene} instant compact subject=${appTitles.sankyoku} .bank=${appBanks.sankyoku} .settings=${this.own}></preset-picker>

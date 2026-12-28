@@ -17,7 +17,7 @@ const { outputFiles } = await build({
       export { MoodDial } from './src/ui/mood-dial'
       export const input = () => new HTMLInputElement()
       export const key = repeat => Object.assign(new KeyboardEvent('keydown', { cancelable: true }), { key: 'ArrowRight', repeat })
-    ` + ['mood-design', 'audio-design', 'mood-score', 'percussion', 'steel-pan', 'grain-player',
+    ` + ['concert-pitch', 'mood-design', 'audio-design', 'mood-score', 'percussion', 'steel-pan', 'grain-player',
       'wf33-design', 'wf33-score', 'wf33-kernel', 'brin-score', 'didgeridoo-design', 'pan-ford-score', 'pan-ford', 'wf2080-score', 'wf2080-design']
       .map((name) => `export * from './src/sim/${name}'`).join('\n'),
   },
@@ -417,5 +417,36 @@ test('the carrier takes the closest playable chord tone when the dial runs out o
         assert.equal(base.audioCarrierHz, audioCarrierHz)
       }
     }
+  }
+})
+
+test('one concert A retunes both decks, carrier and sample pitches without changing the written score', () => {
+  const scores = [m.moodScore(), m.moodScore()]
+  const sources = [0, 5].map(audioMood => Object.freeze(scene({
+    audioMood, audioRoot: 120, audioCarrier: 40, audioCarrierHz: 440, audioCarrierOffset: 2,
+    audioWf2080: 52, audioWf2080Sound: 2, audioPanFordRoot: 3,
+  })))
+  const frequencies = s => [s.audioRoot, s.audioCarrierHz, m.wf33Frame(s).root, m.fordPitch(s, 5),
+    m.grainPitch(s.audioRoot, 1, .25, m.writtenRoot(s)), ...m.wfNotes(m.soundOf(s), s, 0).flat()]
+  const base = scores.map((score, i) => frequencies(score(sources[i], 0)))
+  assert.equal(scores[0](sources[0], 0), sources[0])
+  try {
+    for (const hz of [432, 415.3, 480, 400, 440]) {
+      m.setConcertA(hz)
+      for (const [i, score] of scores.entries()) {
+        const s = score(sources[i], 0)
+        assert.equal(m.writtenRoot(s), 120)
+        assert.equal(s.audioTempo, sources[i].audioTempo)
+        assert.equal(s.audioCarrierOffset, 2)
+        assert.equal(sources[i].audioRoot, 120)
+        for (const [j, f] of frequencies(s).entries()) assert.ok(Math.abs(f / base[i][j] - hz / 440) < 1e-10)
+      }
+      assert.ok(Math.abs(440 * 2 ** (m.pitchShift / 12) - hz) < 1e-10)
+    }
+    for (const bad of [NaN, 0, Infinity, 399, 481]) m.setConcertA(bad)
+    assert.equal(m.concertA, 440)
+    assert.equal(scores[0](sources[0], 0), sources[0])
+  } finally {
+    m.setConcertA(440)
   }
 })

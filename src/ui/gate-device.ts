@@ -34,6 +34,7 @@ export class GateDevice extends MeteredInsert<GateKey> {
   protected override render() {
     const s = this.settings, { status } = this
     return html`<section class="chassis" aria-label="Gate">
+      <header><maker-mark></maker-mark><strong>Gate</strong><span>STEREO &nbsp; / &nbsp; WG–6</span></header>
       ${this.strip('Gate', gatePresets)}
       <gate-lane .scene=${this.editVisit} .track=${this.track} .settings=${this.base ?? s} .live=${s} .active=${this.active}
         .sample=${this.sampleGate} .tell=${this.tell}></gate-lane>
@@ -41,7 +42,7 @@ export class GateDevice extends MeteredInsert<GateKey> {
       <footer>
         ${status ? html`<em role="status">${status}</em>`
           : this.open === undefined ? nothing : html`<b ?data-open=${this.open}>${this.open ? 'Open' : 'Closed'}</b>`}
-        <maker-mark></maker-mark>
+        <span class="limits">Open ${s[this.keys.audioGateThreshold].toFixed(1)} · Close ${(s[this.keys.audioGateThreshold] - 4).toFixed(1)} dB</span>
       </footer>
     </section>`
   }

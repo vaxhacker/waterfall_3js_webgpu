@@ -10,6 +10,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/glue-design'
+      export * from './src/sim/glue-cell'
       export * from './src/sim/glue-models'
       export * from './src/sim/glue-processor'
       export * from './src/ui/glue-response'
@@ -107,7 +108,7 @@ test('zero color leaves one linked gain, Limit caps every model and no key can c
 // settle. With ratio 1, all harmonics here come from the circuit itself.
 function harmonics(model, hz = 1000, color = 100) {
   const rate = 48000, dsp = m.glueKernel(rate)
-  const s = { ...patch, audioGlueModel: model, audioGlueRatio: 1, audioGlueColor: color }
+  const s = { ...patch, ...selectors(model), audioGlueRatio: 1, audioGlueColor: color }
   const x = block(rate / 2), zero = block(x.length), dl = block(x.length), dr = block(x.length)
   const phase = 2 * Math.PI * hz / rate
   for (let i = 0; i < x.length; i++) x[i] = .5 * Math.cos(i * phase)
@@ -237,14 +238,22 @@ test('the detector, color and circuit fade follow samples across arbitrary rende
   assert.deepEqual(run(128), run(1100))
 })
 
+function selectors(id) {
+  const s = id < models.length ? { audioGlueModel: id, audioGlueMachine: 0 }
+    : { audioGlueModel: 3, audioGlueMachine: id - models.length + 1 }
+  assert.equal(m.glueVoice(s.audioGlueModel, s.audioGlueMachine), id)
+  return s
+}
+
 // Independent of the preview's detector loop, drive the stereo processor
 // itself. Split exactly on the cursor samples and compare its meter to the
 // chart. This catches treating the held key as an external envelope, which
 // would lose the Self detector's crest decay at the start of release.
 test('comparison points agree with the linked processor at both edges on every circuit', () => {
   assert.equal(m.probeRate, 48000)
-  for (const id of models.keys()) {
-    const s = { ...patch, audioGlueModel: id, audioGlueSource: 0, audioGlueAuto: 100, audioGlueKnee: 5 }
+  for (const id of m.glueVoices.keys()) {
+    // Retain a different base choice while checking each hardware circuit.
+    const s = { ...patch, ...selectors(id), audioGlueSource: 0, audioGlueAuto: 100, audioGlueKnee: 5 }
     const attack = m.measureEnvelope(s, id, { kind: 'Attack', hold: 0, above: 12 })
     const key = amplitude(s.audioGlueThreshold + 12)
     const advance = probe(id, s)
@@ -282,8 +291,8 @@ test('the chart isolates control voltage from coloration, output gain and routin
 })
 
 test('the scope draws the actual wet cycle at both frequencies and reports harmonics relative to H1', () => {
-  for (const id of models.keys()) {
-    const s = { ...patch, audioGlueModel: id, audioGlueColor: 100, audioGlueRatio: 1, audioGlueSource: 0 }
+  for (const id of m.glueVoices.keys()) {
+    const s = { ...patch, ...selectors(id), audioGlueColor: 100, audioGlueRatio: 1, audioGlueSource: 0 }
     for (const frequency of [80, 1000]) {
       const tone = { kind: 'Tone', peak: .5, frequency }
       const { wave, harmonics: bins } = m.measureTone({ ...s, audioGlueRatio: 20 }, id, tone)
@@ -323,4 +332,23 @@ test('comparison cache follows only relevant edits and cannot leak between racks
   assert.equal(read({ ...patch, audioGlueColor: 20 }, 6, step), b)
   assert.notEqual(read({ ...patch, audioGlueAttack: 90 }, 6, step), b)
   assert.deepEqual(read(patch, 6, tone), a)
+})
+
+
+test('a hardware cell restored to the base bank detects exactly like a fresh copy', () => {
+  const make = () => m.glueCell(48000, m.glueAttack, m.glueRelease)
+  const run = (cell, id) => {
+    cell.reset(id, 0)
+    cell.configure({ ...patch, ...selectors(id) })
+    return Array.from({ length: 1200 }, (_, i) => {
+      const x = i > 191 ? 0 : .55 * Math.cos(i / 6)
+      cell.process(x, 0, Math.abs(x), true, 36, .8)
+      return [cell.input, cell.reduction, cell.left, cell.right]
+    })
+  }
+  const recycled = make()
+  for (const base of models.keys()) {
+    run(recycled, m.glueVoice(0, 1))
+    assert.deepEqual(run(recycled, base), run(make(), base), models[base])
+  }
 })

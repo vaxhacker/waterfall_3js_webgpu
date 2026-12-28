@@ -168,7 +168,7 @@ export class GrainStudio extends InstrumentPanel {
           ${this.dial('audioGrainHold', 'Grain plateau')}
         </section>
         <section class="bank pitch">
-          <h3>Pitch &amp; bursts <span>${s.audioResonance ? `Root ${s.audioRoot} Hz` : 'Q affects pads only'}</span></h3>
+          <h3>Pitch &amp; bursts <span>${s.audioResonance ? `Root ${+this.tunedHz(s.audioRoot).toFixed(1)} Hz` : 'Q affects pads only'}</span></h3>
           ${this.dial('audioPitch', 'Transpose')}
           ${this.dial('audioResonance', 'Tuned grains')}
           ${this.dial('audioGrainQ', 'Grain Q')}

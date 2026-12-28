@@ -1,35 +1,21 @@
-import { LitElement, html, svg } from 'lit'
+import { LitElement, html } from 'lit'
 import type { FallsAudio } from '../sim/sound'
 import { foundation } from './foundation'
 import { VisibleMeter } from './visible-meter'
+import { needleScale } from './needle-gauge'
+import './level-gauge'
 import styles from './styles/limiter-gauge.css'
 
 const floor = -48, top = 18
 const percent = (value: number) => 100 * (value - floor) / (top - floor)
 const marks = [-48, -36, -24, -12, 0, 12]
 
-// An off-scale pivot keeps the needle on a shallow arc. The logarithmic
-// scale reserves more travel for the first few dB of attenuation.
-function point(db: number, radius = 170) {
-  // The dial runs from log(1 + 0) to log(1 + 60). Its angular midpoint solves
-  // log(1 + d) = log(61)/2, or d = √61 − 1 ≈ 6.81 dB of reduction.
-  const angle = .64 * (1 - 2 * Math.log1p(db) / Math.log(61))
-  return [120 + radius * Math.sin(angle), 195 - radius * Math.cos(angle)] as const
-}
-const divisions = [60, 36, 20, 12, 8, 5, 3, 2, 1, 0]
-const face = svg`
-  <path class="arc" d=${`M${point(60)} A170 170 0 0 1 ${point(0)}`}/>
-  <path class="heavy" d=${`M${point(60)} A170 170 0 0 1 ${point(12)}`}/>
-  ${divisions.map((db, i) => {
-    const [x, y] = point(db, 183)
-    const next = divisions[i + 1]
-    const half = next === undefined ? '' : `M${point((db + next) / 2)}L${point((db + next) / 2,166)}`
-    return svg`<g class=${db >= 12 ? 'red' : 'black'}>
-      <path d=${`M${point(db,172)}L${point(db,163)}${half}`}/>
-      <text x=${x} y=${y+4}>${db}</text>
-    </g>`
-  })}
-`
+const scale = needleScale({
+  width: 240, height: 84, pivot: 195, radius: 170,
+  marks: [60, 36, 20, 12, 8, 5, 3, 2, 1, 0], warning: [60, 12],
+  // Off-scale pivot, with half the sweep at √61 − 1 ≈ 6.81 dB.
+  angle: db => .64 * (1 - 2 * Math.log1p(db) / Math.log(61)),
+})
 
 // No interval runs when the limiter is folded, bypassed or stopped.
 class LimiterGauge extends LitElement {
@@ -53,11 +39,10 @@ class LimiterGauge extends LitElement {
     const db = Math.min(top, Math.max(floor, raw))
     const text = level > 0 ? raw.toFixed(1) : '−∞'
     return html`<div class="row">
-      <span>${name}</span>
-      <div role="meter" aria-label=${label} aria-valuemin=${floor} aria-valuemax=${top}
-        aria-valuenow=${db.toFixed(1)} aria-valuetext=${`${text} dBFS`}
-        class="bar" style=${`--value:${percent(db)}%`}><i></i></div>
-      <span>${text}</span>
+      <span aria-hidden="true">${name}</span>
+      <level-gauge digits="1" class="bar" .label=${label} .min=${floor} .max=${top}
+        .value=${db} .marker=${this.ceiling} .text=${text + ' dBFS'}></level-gauge>
+      <span aria-hidden="true">${text}</span>
     </div>`
   }
 
@@ -70,22 +55,14 @@ class LimiterGauge extends LitElement {
       : meter.input < 0.00001 ? 'No input' : 'Stereo linked'
     const levels = active ? meter : undefined
     const reduction = levels?.reduction ?? 0
-    const reading = Math.min(60, reduction)
+    const amount = reduction.toFixed(1) + ' dB'
     return html`
-      <div class="window" ?data-enabled=${this.enabled && meter?.state !== 'unavailable'}>
-        <svg viewBox="0 0 240 84" role="meter" aria-label="Limiter gain reduction"
-          aria-valuemin="0" aria-valuemax="60" aria-valuenow=${reading.toFixed(1)}
-          aria-valuetext=${`${reduction.toFixed(1)} dB`}
-          data-tip="Peak attenuation in both channels. The first few dB occupy more of the scale.">
-          ${face}
-          <path class="needle" d=${`M120 195 L${point(reading,174)}`}/>
-          <text x="120" y="48" class="caption">GAIN REDUCTION</text>
-          <rect x="80" y="55" width="80" height="24" rx="3"/>
-          <text x="120" y="72" class="amount">${reduction.toFixed(1)} dB</text>
-        </svg>
-      </div>
+      <needle-gauge class="window" ?data-enabled=${this.enabled && meter?.state !== 'unavailable'}
+        .scale=${scale} .value=${reduction} label="Limiter gain reduction" .text=${amount}
+        caption="GAIN REDUCTION" readout .detail=${amount}
+        data-tip="Peak attenuation in both channels. The first few dB occupy more of the scale."></needle-gauge>
       <div class="status" role="status" ?data-live=${active && meter.input >= .00001}>${status}</div>
-      <div class="peaks" style=${`--ceiling:${percent(this.ceiling)}%`}
+      <div class="peaks"
         data-tip="Driven input and left and right sample peaks in dBFS. The amber lines mark the ceiling.">
         <div class="row scale" aria-hidden="true">
           <span>dBFS</span>

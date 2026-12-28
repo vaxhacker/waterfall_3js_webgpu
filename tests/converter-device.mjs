@@ -57,7 +57,7 @@ export async function checkConverter(page) {
       const face = el.firstElementChild
       const errors = []
       const nodes = [face, ...face.shadowRoot.querySelectorAll(
-        '.chassis, .primary, .filter, .bank, .knob, .device-choice, device-strip, converter-scope, flow-slider',
+        '.chassis, .primary, .bank, .knob, .device-choice, device-strip, converter-scope, flow-slider',
       )]
       for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
         el.paint(theme)
@@ -66,8 +66,7 @@ export async function checkConverter(page) {
           const y = () => face.shadowRoot.querySelector('.texture').getBoundingClientRect().top
           const top = y()
           for (const patch of [
-            { audioConverterRate: 32000, audioConverterTrim: -23.9, audioConverterFilter: 2,
-              audioConverterPosition: 1, audioConverterCutoff: 18000, audioConverterBits: 3 },
+            { audioConverterRate: 32000, audioConverterTrim: -23.9, audioConverterBits: 3 },
             { audioConverterClock: 1, audioConverterQuantizer: 0, audioConverterBypass: 0 },
             {},
           ]) {
@@ -87,6 +86,9 @@ export async function checkConverter(page) {
     assert.deepEqual(issues, [])
   }
   try {
+    assert.equal(await panel.locator('.filter, .response').count(), 0)
+    for (const name of ['Filter', 'Position', 'Cutoff', 'Resonance'])
+      assert.equal(await panel.getByRole(/Cutoff|Resonance/.test(name) ? 'slider' : 'combobox', { name, exact: true }).count(), 0)
     assert.equal((await writes()).length, 0)
     assert.equal(await power.getAttribute('aria-checked'), 'false')
     assert.equal(await picker.inputValue(), 'Glass cartridge')
@@ -135,15 +137,11 @@ export async function checkConverter(page) {
     await role('button', 'LFO C · Rate').click()
     await role('button', 'Pin Bits').click()
     await checkSidechain(role('button', 'Sidechain · Bitcrusher bypass'), 'audioConverterBypass')
-    await choose('Filter', 'Band pass')
-    await choose('Position', 'After')
-    assert.equal(await read('audioConverterFilter'), 3)
-    assert.equal(await read('audioConverterPosition'), 1)
     await panel.locator('converter-device').evaluate(el => { el.running = true })
     await panel.getByText('Spectrum', { exact: true }).waitFor()
     assert.equal(await role('meter', 'Bitcrusher Output').getAttribute('aria-valuenow'), '-6.0')
     await power.click()
-    assert.equal(await read('audioConverterFilter'), 3)
+    assert.equal(await read('audioConverterRate'), 13579)
     assert.equal(await read('audioConverterBypass'), 1)
     assert.equal(await read('audioLevel'), 41)
     assert.equal(await read('audioLimiterGain'), 11)
@@ -173,7 +171,7 @@ export async function checkConverter(page) {
       el.replaceChildren(mixer)
       await mixer.updateComplete
       const visited = []
-      for (const key of Object.keys(el.settings).filter(k => k.startsWith('audioConverter'))) {
+      for (const key of Object.keys(el.settings).filter(k => k.startsWith('audioConverter') && !window.model.legacyControlKey(k))) {
         const path = window.model.mixerPath(key)
         if (path !== 'Mixer › Master › Bitcrusher' || !await mixer.reveal(key)) throw Error('No route to ' + key)
         visited.push(key)
@@ -181,7 +179,7 @@ export async function checkConverter(page) {
       const rows = [...mixer.shadowRoot.querySelectorAll('rack-device')].map(row => row.dataset.device)
       return { visited, rows, track: mixer.track, state: mixer.audioState, writes: el.writes.length }
     })
-    assert.equal(result.visited.length, 29)
+    assert.equal(result.visited.length, 25)
     assert.equal(result.writes, before)
     assert.equal(result.track, 'Master')
     assert.equal(result.state, 'off')

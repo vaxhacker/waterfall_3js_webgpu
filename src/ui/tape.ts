@@ -132,7 +132,8 @@ export class TapeStudio extends SettingsPanel {
         <div class="service-grid" aria-label=${title}>
           ${fields.map(field => this.serviceField(field))}
         </div>
-        <p>${title === 'Heads' && model < .5 ? 'Choose Physical head or 911 reference in Alignment to hear the dimensions.'
+        <p>${Math.round(this.settings[this.key('Machine')]) === 6 ? 'DAT uses its own clock. Trim and Mix still apply. Analog settings are retained for the next reel.'
+          : title === 'Heads' && model < .5 ? 'Choose Physical head or 911 reference in Alignment to hear the dimensions.'
           : title === 'Flange' ? 'Manual follows pressure. Select Triggered and use Throw reel for a single pass.'
           : title === 'Noise' ? 'Raise Hiss on the deck for tape noise. Continuous keeps it between notes.'
           : model >= 1.5 ? '911 replaces the stock. Recall 911 · 15 for the 320 nWb/m NAB alignment.'
@@ -164,6 +165,10 @@ export class TapeStudio extends SettingsPanel {
         </label>
       </device-strip>
       <section class="deck" aria-label=${trackName(id)+' stereo tape'}>
+        <div class="recorder">
+          ${this.indexed(this.key('Machine'), 'Recorder')}
+          ${this.indexed(this.key('Digital'), 'DAT clock')}
+        </div>
         <tape-meters .reference=${s[this.key('Reference')]} .lane=${lane} .running=${this.running} .status=${this.status()} .reader=${this.reader}
           .speed=${s[key]} .pre=${s[this.key('TubePre')]} .post=${s[this.key('TubePost')]}></tape-meters>
         <div class="row tone">

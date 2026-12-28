@@ -2,7 +2,7 @@ import type { AudioDesign } from './audio-design'
 import { stereoAnalysers } from './audio-nodes'
 import { swungSpan } from './pulse-clock'
 import { returnLimit } from './tekher-design'
-import { tekherStep, tekherTone, writeBurst } from './tekher-pattern'
+import { type MemoryCell, tekherStep, tekherTone, writeBurst } from './tekher-pattern'
 import type { VoiceBuilder } from './voice'
 
 /** Each deck owns this graph. Only the shared sixteenth callback schedules
@@ -27,7 +27,7 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
   high.connect(low).connect(cross)
   swap.connect(send).connect(mix)
   const active = new Map<AudioBufferSourceNode, number>()
-  const history: { time: number; point: readonly [number, number] }[] = []
+  const history: (MemoryCell & { time: number; point: readonly [number, number] })[] = []
   let delay: DelayNode | undefined
   let running = false
   let closed = false
@@ -76,8 +76,10 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
       clear = false
       update(s)
     }
-    const event = tekherStep(s, step)
-    history.push({ time: when, point: [step, event.count] })
+    if (history.length && history.at(-1)!.at >= step) history.length = 0
+    const prior = history.at(-Math.round(s.audioTekherLength))
+    const event = tekherStep(s, step, prior)
+    history.push({ time: when, point: [step, event.count], at: step, event, seed: s.audioTekherSeed })
     if (history.length > 40) history.shift()
     if (event.count <= 0) return
     const tone = tekherTone(s, event)
@@ -114,18 +116,19 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
   function read() {
     if (closed || !running) return
     const time = ctx.currentTime
-    const points = []
+    const points = [], memory: MemoryCell[] = []
     let note = -1, peak = 0
     for (const event of history) {
       if (event.time > time) break
       points.push(event.point)
+      memory.push(event)
       if (event.point[1] > 0) note = event.point[0]
     }
     for (const meter of meters) {
       meter.getFloatTimeDomainData(samples)
       for (let i = start; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i] ?? 0))
     }
-    return { time, points, note, level: peak }
+    return { time, points, note, memory, level: peak }
   }
 
   function close() {
@@ -145,5 +148,5 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
     mix.disconnect()
   }
 
-  return { pulse, recover: pulse, update, read, silence, close }
+  return { pulse, recover: pulse, update, read, silence, close, get lastStep() { return history.at(-1) } }
 }

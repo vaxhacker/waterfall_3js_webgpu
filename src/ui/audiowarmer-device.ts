@@ -84,6 +84,7 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
             .sample=${this.sample} .tell=${this.tell}></spring-pool>
         </div>
         <div class="side">
+          ${this.choice('audioWarmMachine', 'Console')}
           <div class="circuit">
             <div class="caption">
               <span>Vintage model</span>
@@ -95,6 +96,7 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
           <div class="stones">${this.knobs('audioWarmLow', 'audioWarmHigh', 'audioWarmSpeed')}</div>
           ${this.pictures('audioWarmBands', bands)}
           <div class="way">
+            ${this.slider(k.audioWarmHP, 'Input low cut')}${this.slider(k.audioWarmBleed, 'Crosstalk')}${this.slider(k.audioWarmNoise, 'Desk noise')}
             ${this.slider(k.audioWarmCeiling, 'Ceiling')}${this.slider(k.audioWarmOutput, 'Output')}${this.slider(k.audioWarmMix, 'Mix')}
           </div>
         </div>

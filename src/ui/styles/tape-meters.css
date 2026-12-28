@@ -21,36 +21,12 @@
   gap: 12px;
 }
 .face {
-  position: relative;
-  border: 5px solid #121516;
-  background:
-    radial-gradient(ellipse at 52% 129%, #ffe6ac 10%, transparent 68%),
-    linear-gradient(100deg, #c8985d, #ffedc0 31% 72%, #e1b577);
-  border-radius: 9px;
-  box-shadow: 0 1px 2px #ffffff55, 0 -1px 3px #03080d, inset 1px 4px 10px 2px #462100a8;
-  overflow: hidden;
-}
-[data-on] .face {
-  box-shadow: 0 1px 2px #ffffff55, 0 -1px 3px #03080d, inset 1px 4px 9px #46210094, 0 0 22px #ffaf4321;
-  background-color: #ffdc90;
+  --gauge-paper: #ffedc0;
+  --gauge-edge: #d9a665;
+  --gauge-numerals: 10px;
+  --gauge-caption: 700 15px Georgia, serif;
 }
 .metering:not([data-on]) .face { filter: saturate(.74) brightness(.89); }
-.face::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(164deg, #fff3, transparent 45%, #fff1 59%, transparent 59.5%);
-  pointer-events: none;
-}
-.face svg { width: 100%; color: #221d18; display: block; }
-.face path { stroke: currentColor; fill: none; }
-.face text { font: 600 10px Arial, sans-serif; text-anchor: middle; fill: currentColor; }
-.face .red { color: #ac3421; }
-.face .unit { font: 600 15px Georgia, serif; letter-spacing: .06em; }
-.face .ear { font-size: 8px; letter-spacing: .14em; }
-.face .needle { stroke: #332514; stroke-width: 1.6; filter: drop-shadow(1.5px 2px 1px #5b331877); }
-.lamp, .hot { stroke: #523125; stroke-width: 2; fill: #672a1e; }
-.hot { fill: #ff483e; filter: drop-shadow(0 0 4px red); }
 .reel {
   width: 100%;
   filter: drop-shadow(0 4px 3px #0009);
@@ -140,7 +116,7 @@
 }
 @container (max-width: 364px) {
   .glass-pair { gap: 5px; }
-  .face { border-width: 3px; }
+  .face { --gauge-bezel: 3px; }
   .scale span { display: none; }
 }
 

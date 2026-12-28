@@ -64,7 +64,7 @@ const { outputFiles } = await build({
    import {colorTargets} from './src/sim/color'
    import {effects,effectKeys} from './src/sim/zone-effects'
    import {colorLocation} from './src/ui/color-console'
-   import {legacyColorKey} from './src/sim/material-edits'
+   import {legacyControlKey} from './src/sim/legacy-controls'
    import {bands, zones, stops, gradeKeys} from './src/sim/zones'
    import './src/ui/reverb-device'
    import {areaResponse} from './src/sim/environmental-acoustics'
@@ -92,7 +92,7 @@ const { outputFiles } = await build({
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
    import {moteLayers} from './src/sim/mote-layers'
-   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyControlKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -124,7 +124,7 @@ const { outputFiles } = await build({
    Object.assign(window.model,explorerFolders,{folderPieces})
    const explorer=document.querySelector('settings-explorer')
    if(explorer)explorerFolders.follow(explorer,{...defaults})
-   window.schema=Object.keys(controls).filter(key=>!legacyColorKey(key))
+   window.schema=Object.keys(controls).filter(key=>!legacyControlKey(key))
    window.mappable=window.schema.filter(assignable)
    import {loadStudios} from './src/ui/studio-loader'
    window.model.loadStudios=loadStudios
@@ -1395,12 +1395,12 @@ const settings = bench(async (page) => {
     for (const zone of zones) await collectColor({ page: 'Materials', zone })
     await collectColor({ page: 'Tone' })
     for (const key of window.model.effectKeys) {
-      if (window.model.legacyColorKey(key)) continue
+      if (window.model.legacyControlKey(key)) continue
       if (!locations[key]) issues.push('Missing local effect path for ' + key)
       if (await grade.reveal(key)) issues.push('Global color claimed effect ' + key)
     }
     for (const key of gradeKeys) {
-      if (window.model.legacyColorKey(key)) {
+      if (window.model.legacyControlKey(key)) {
         if (locations[key] || (await grade.reveal(key))) issues.push('Obsolete Color control ' + key)
         continue
       }

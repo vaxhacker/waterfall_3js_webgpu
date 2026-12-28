@@ -201,7 +201,7 @@ export class MetalStudio extends InstrumentPanel {
     const status = this.status
     const period = s.audioMetalDepth ? `${(1 / s.audioMetalRate).toFixed(2)} s cycle` : 'Raise depth'
     const focus = s.audioMetalFocus < 2 ? 'Broad hiss' : s.audioMetalFocus < 6 ? 'Focused' : 'Narrow band'
-    const carrier = `${Math.round(s.audioMetalRatio * s.audioRoot)} Hz`
+    const carrier = `${Math.round(s.audioMetalRatio * this.tunedHz(s.audioRoot))} Hz`
     return html`<article aria-label=${appTitles.metal}>
       <header>
         <h2 aria-label=${appTitles.metal}>${logo}</h2>
@@ -214,7 +214,7 @@ export class MetalStudio extends InstrumentPanel {
         <div class="bank">
           ${this.knob('audioMetalRate', 'Sweep rate', period)}
           ${this.knob('audioMetalFocus', 'Filter focus', focus)}
-          ${this.knob('audioMetalRatio', 'Ring ratio', carrier, `Root ${Math.round(s.audioRoot)} Hz. ${ratioTip}`)}
+          ${this.knob('audioMetalRatio', 'Ring ratio', carrier, `Root ${Math.round(this.tunedHz(s.audioRoot))} Hz. ${ratioTip}`)}
           ${this.knob('audioNoise', 'Metal level', s.audioNoise ? 'Into mixer' : 'Silent')}
         </div>
       </div>

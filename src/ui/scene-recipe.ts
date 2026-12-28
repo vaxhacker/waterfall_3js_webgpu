@@ -1,5 +1,5 @@
 import { unassignedMacro } from '../sim/macros'
-import { legacyColorKey } from '../sim/material-edits'
+import { legacyControlKey } from '../sim/legacy-controls'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
@@ -38,7 +38,7 @@ export class SceneRecipe extends SettingsPanel {
 
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has('settings') && !changed.has('scene')) return
-    const available = (key: EditableKey) => !legacyColorKey(key) &&
+    const available = (key: EditableKey) => !legacyControlKey(key) &&
       !unassignedMacro(this.settings, key) && !missingInsert(this.settings, key)
     const keys = [...recipeKeys(this.settings)]
     const previous = this.fields

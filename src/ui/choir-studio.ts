@@ -209,7 +209,7 @@ export class ChoirStudio extends InstrumentPanel {
       </aside>
       <footer>
         <div class="shared" data-tip="Master tunes the whole mix. Drift and Detune on Drone shape the pace and pitch spread of new voices.">
-          <span>Master root <b>${Math.round(s.audioRoot)} Hz</b></span>
+          <span>Master root <b>${Math.round(this.tunedHz(s.audioRoot))} Hz</b></span>
           <span>Drone <b>Drift ${Math.round(s.audioDrift)} s · Detune ${Math.round(s.audioDetune)} ct</b></span>
         </div>
         <div class="meter" data-tip=${meterHelp}>Dry peaks

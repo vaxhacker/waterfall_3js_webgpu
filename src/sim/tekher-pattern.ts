@@ -11,6 +11,14 @@ function counters(s: TekherDesign) {
 /** Both counters address absolute sixteenths. Seeking or re-opening a
  * voice mid-cue needs no random generator history and never resets A. */
 export function nextCollision(s: TekherDesign, from: number) {
+  if (s.audioTekherLoop) {
+    const loop = frozenSteps(s.audioTekherLoop)
+    for (let k = from; k < from + loop.length; k++) {
+      const hit = loop[k % loop.length]!
+      if (hit.bass && hit.accent && hit.count > 0) return k
+    }
+    return undefined
+  }
   const { a, b, shift } = counters(s)
   // A meeting requires ka = shift + jb for integers k and j. This is possible
   // exactly when gcd(a,b) divides shift. Periods 6 and 8 never meet with an odd
@@ -30,7 +38,7 @@ function draw(step: number, seed: number, lane: number) {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296
 }
 
-export function tekherStep(s: TekherDesign, step: number) {
+function freshStep(s: TekherDesign, step: number) {
   const { a: periodA, b: periodB, shift } = counters(s)
   const a = step % periodA
   const b = ((step - shift) % periodB + periodB) % periodB
@@ -50,7 +58,70 @@ export function tekherStep(s: TekherDesign, step: number) {
   return { step, bass, accent, count }
 }
 
-export type TekherStep = ReturnType<typeof tekherStep>
+export type TekherStep = ReturnType<typeof freshStep> & { seed?: number }
+const lengthOf = (s: TekherDesign) => Math.round(s.audioTekherLength)
+const reuse = (s: TekherDesign, step: number) =>
+  draw(step, s.audioTekherSeed, 9) * 100 < s.audioTekherMemory
+
+// One frozen cell stores the original random address plus the gate decision.
+// Index by absolute phase so pressing Freeze halfway through a bar continues
+// on the next cell. The sound controls and root can still be played live.
+export function readTekherLoop(text: unknown): TekherStep[] {
+  if (text === '') return []
+  if (typeof text !== 'string' || text.length > 800) throw Error('Invalid BAD MATH loop')
+  const cells = text.split(',')
+  if (cells.length > 32) throw Error('Invalid BAD MATH length')
+  return cells.map(cell => {
+    if (!/^[0-9]{1,10}:[0-9]{1,3}:[0-9]{1,2}$/.test(cell)) throw Error('Invalid BAD MATH step')
+    const [step, seed, bits] = cell.split(':').map(Number) as [number, number, number]
+    if (bits >= 24) throw Error('Invalid BAD MATH gate')
+    return { step, seed, bass: !!(bits & 1), accent: !!(bits & 2), count: (bits >> 2) - 1 }
+  })
+}
+
+// A held strip can be drawn every frame and used by multiple drum hits.
+// Keep just the last decoded pattern. Never mutate its cells.
+let lastLoop = ''
+let held: TekherStep[] = []
+function frozenSteps(text: string) {
+  if (text !== lastLoop) {
+    held = readTekherLoop(text).map(cell => Object.freeze(cell))
+    lastLoop = text
+  }
+  return held
+}
+
+export function tekherLoopLength(s: TekherDesign) {
+  return s.audioTekherLoop ? frozenSteps(s.audioTekherLoop).length : lengthOf(s)
+}
+
+export type MemoryCell = { at: number; event: TekherStep; seed: number }
+
+export function freezeTekher(s: TekherDesign, heard: readonly MemoryCell[] = []) {
+  const length = lengthOf(s)
+  const cells = Array.from({ length }, (_, at) =>
+    ({ at, event: tekherStep(s, at), seed: s.audioTekherSeed }))
+  for (const cell of heard.slice(-length)) cells[cell.at % length] = cell
+  return cells.map(({ event: e, seed }) =>
+    [e.step, Math.round(e.seed ?? seed), 4 * (e.count + 1) + Number(e.bass) + 2 * Number(e.accent)].join(':')
+  ).join(',')
+}
+
+export function tekherStep(s: TekherDesign, step: number, prior?: MemoryCell): TekherStep {
+  if (s.audioTekherLoop) {
+    const loop = frozenSteps(s.audioTekherLoop)
+    return loop[step % loop.length]!
+  }
+  if (!s.audioTekherMemory) return freshStep(s, step)
+  const length = lengthOf(s)
+  if (prior && prior.at === step - length && reuse(s, step))
+    return { ...prior.event, seed: prior.event.seed ?? prior.seed }
+  // Restore a seeded run on seek, also used by the silent preview. Cap
+  // the backwards search for nearly locked, very long running patches.
+  if (s.audioTekherMemory >= 100) step %= length
+  else for (let i = 0; i < 1024 && step >= length && reuse(s, step); i++) step -= length
+  return freshStep(s, step)
+}
 
 /** Physical target of the B modulator, shared by the patch and the synth.
  * FM and bend use percent, decay uses ms and pitch uses semitones. */
@@ -66,7 +137,7 @@ export function tekherAccent(s: TekherDesign) {
 
 export function tekherTone(s: TekherDesign & { audioRoot: number }, event: TekherStep) {
   const { step, bass, accent } = event
-  const seed = s.audioTekherSeed
+  const seed = event.seed ?? s.audioTekherSeed
   const route = accent ? s.audioTekherRoute : -1
   const target = accent ? tekherAccent(s) : 0
   const delta = draw(step, seed, 6)

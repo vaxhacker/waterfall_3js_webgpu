@@ -10,6 +10,7 @@
     "check:clean": "tsc --noEmit",
     "build": "npm run check && node build.mjs",
     "test": "node tests/parallel.mjs --cpu tests/studio-suites.mjs tests/world-suites.mjs tests/simulation.test.mjs",
+    "audio:release": "node tests/the-squirts/release.mjs",
     "test:audio-layout": "node tests/audio-layout.mjs",
     "test:routing": "node tests/routing-matrix.mjs && node tests/strip-isolation.mjs",
     "test:field-desk": "node tests/field-desk-live.mjs",
