@@ -48,7 +48,7 @@ struct Mistfall {
   lip: vec3f,
   wide: f32,
   ground: f32,
-  wind: f32,
+  drift: f32, // lateral offset at the landing, in metres
   bend: vec2f,
 }
 
@@ -244,20 +244,31 @@ fn mistBounds(m: MistPlume) {
 // Fit a bank of cold air to the brink at full width even if the river is dry.
 // Two end samples retain the sweep of a horseshoe or a sloping sill.
 fn placeMistfall() {
+  let offset = .5 * g.mistfallRoute.x;
   let a = mistRelease(0u, -.5, 0., 1.);
   let b = mistRelease(0u, .5, 0., 1.);
-  let lip = mistRelease(0u, 0., 0., 1.) + vec3f(0., .24, 0.);
+  let lip = mistRelease(0u, offset, 0., 1.) + vec3f(0., .24, 0.);
   let wide = max(.28, .5 * abs(b.x - a.x)) * g.mistfall.z;
-  let bend = vec2f(.5 * (b.z - a.z), .5 * (a.z + b.z) - lip.z);
-  let ground = mistGround(lip.xz + vec2f(0., 1.35));
+  // Sample either side of the chosen source. Keep the full width setting
+  // available even when the source sits right at an end of the lip.
+  let left = mistRelease(0u, max(-.5, offset - .5), 0., 1.).z;
+  let right = mistRelease(0u, min(.5, offset + .5), 0., 1.).z;
+  let bend = vec2f(.5 * (right - left), .5 * (left + right) - lip.z);
+  let landing = vec2f(g.mistfallRoute.y, g.mistfallRoute.z);
+  let directed = g.mistfallRoute.w >= .5;
+  let ground = mistGround(lip.xz + vec2f(select(0., landing.x, directed), landing.y));
   let flight = max(.1, lip.y - ground) / g.mistfall.y;
-  let wind = clamp(mistCarried(.35 * g.physics.y, flight), -4., 4.);
-  mistField.spill = Mistfall(lip, wide, ground, wind, bend);
+  let carried = clamp(mistCarried(.35 * g.physics.y, flight), -4., 4.);
+  let drift = select(carried, landing.x, directed);
+  mistField.spill = Mistfall(lip, wide, ground, drift, bend);
 
+  // The shared volume must cover the path through both turns, including a
+  // pool run that heads back across the direction of the falling curtain.
   let extent = wide + 1.7 + .36 * g.mistfall.w;
   let arc = abs(bend.x) + abs(bend.y);
-  let low = vec3f(lip.x - extent + min(0., wind), ground - .35, lip.z - arc - 2.8);
-  let high = lip + vec3f(extent + max(0., wind), 1.8, arc + 3.2 + g.mistfall.w);
+  let end = drift + g.mistfallPool.x * (.95 + g.mistfall.w);
+  let low = vec3f(lip.x - extent + min(0., min(end, drift)), ground - .35, lip.z - arc - 2.8);
+  let high = lip + vec3f(extent + max(0., max(end, drift)), 1.8, arc + landing.y + 1.85 + g.mistfall.w);
   if (g.realLand.z + g.realLand.w > 0.) {
     mistField.low = min(mistField.low, low);
     mistField.high = max(mistField.high, high);
@@ -274,16 +285,25 @@ fn mistfallPath(p: vec3f, m: Mistfall) -> vec3f {
   let drop = m.lip.y - p.y;
   let height = max(.3, m.lip.y - m.ground - .28);
   let t = sat(drop / height);
-  let x = p.x - m.lip.x - m.wind * t * t;
-  let u = clamp(x / m.wide, -1., 1.);
-  let z = p.z - m.lip.z - dot(m.bend, vec2f(u, u * u)) * (1. - .4 * t);
-  let r = min(1.35, .45 * height);
   let foot = min(.82, .4 * height);
+  let reach = g.mistfallRoute.z;
+  let r = min(reach, .45 * height);
+  // A shallow fall leaves less space for the upper bend. Complete the
+  // requested throw over the remaining descent before the lower bend.
+  let z = p.z - m.lip.z - (reach - r) * smoothstep(r, height - foot, drop);
+  // Invert the direction of travel over the pool. Heading is measured from
+  // straight out. Along the central path, one metre always costs one metre
+  // of runout, even when travelling almost parallel to the cliff.
+  let heading = g.mistfallPool.xy;
+  let run = max(0., z - r - foot) * smoothstep(.5 * height, height, drop) / max(.25, heading.y);
+  let x = p.x - m.lip.x - m.drift * t * t - run * heading.x;
+  let u = clamp(x / m.wide, -1., 1.);
+  let outward = z + run * (1. - heading.y) - dot(m.bend, vec2f(u, u * u)) * (1. - .4 * t);
   var along = drop + .571 * r;
-  var normal = z - r;
+  var normal = outward - r;
   if (drop < r) {
-    let q = vec2f(max(0., z), r - drop);
-    along = min(0., z) + r * atan2(q.x, q.y);
+    let q = vec2f(max(0., outward), r - drop);
+    along = min(0., outward) + r * atan2(q.x, q.y);
     normal = length(q) - r;
   } else if (drop > height - foot) {
     let q = vec2f(max(0., foot - normal), drop - height + foot);
@@ -294,7 +314,9 @@ fn mistfallPath(p: vec3f, m: Mistfall) -> vec3f {
 }
 
 fn mistfallBody(q: vec3f, m: Mistfall) -> f32 {
-  let end = m.lip.y - m.ground + .5;
+  // Compensate for the changing length of the upper quarter turn.
+  let limit = .45 * max(.3, m.lip.y - m.ground - .28);
+  let end = m.lip.y - m.ground + .5 + .571 * (min(g.mistfallRoute.z, limit) - min(1.35, limit));
   let run = max(0., q.y - end);
   let fade = smoothstep(-2.5, -.3, q.y) * (1. - smoothstep(.25 * g.mistfall.w, .95 + g.mistfall.w, run));
   let landing = smoothstep(end - 1.7, end + .7, q.y);
@@ -313,13 +335,13 @@ fn mistfallAir(p: vec3f) -> f32 {
   }
   let speed = vec3f(0., g.mistfall.y, 0.);
   let billow = mistEddy(q, speed, vec3f(.22, .16, .25)) - .5;
-  let fold = q + vec3f(.38, .48, .77) * billow.wyz;
+  let fold = q + vec3f(.38, .48, .77) * billow.wyz * g.mistfallPool.z;
   let body = mistfallBody(fold, m);
   if (body < .001) {
     return 0.;
   }
   let curl = mistEddy(fold, speed, vec3f(.56, .41, .6)) - .5;
-  let cloud = smoothstep(-.28, .32, billow.x + .47 * curl.y + .21 * curl.x);
+  let cloud = smoothstep(-.28, .32, (billow.x + .47 * curl.y + .21 * curl.x) * g.mistfallPool.z);
   return body * (.08 + 2.8 * cloud * cloud);
 }
 
@@ -924,8 +946,10 @@ fn mistFront(q: MistQuad, w: f32, transmission: f32) -> f32 {
 
 fn mistfallDetail(path: vec3f) -> vec4f {
   let velocity = vec3f(0., g.mistfall.y, 0.);
+  let curl = g.mistfallPool.z;
   let fold = mistEddy(path, velocity, vec3f(.57, .41, .65)) - .5;
-  return mistEddy(path + .25 * fold.wyz, velocity, vec3f(1.4, 1., 1.5)) + .44 * fold;
+  let fine = mistEddy(path + .25 * fold.wyz * curl, velocity, vec3f(1.4, 1., 1.5)) + .44 * fold;
+  return mix(vec4f(.5), fine, curl);
 }
 
 @fragment

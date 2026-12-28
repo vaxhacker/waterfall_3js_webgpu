@@ -1243,7 +1243,7 @@ const settings = bench(async (page) => {
           if (!locations[key]) await collect(view.shadowRoot)
         }
       }
-      if (app === 'whitewater' || app === 'wrlds') {
+      if (app === 'whitewater' || app === 'wrlds' || app === 'farbank') {
         // These show their settings a page at a time, and WHITEWATER lays
         // itself out by its size, a frame after it opens.
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))

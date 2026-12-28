@@ -26,7 +26,7 @@ const { outputFiles } = await build({
       export { missingInsert, searchRows } from './src/ui/setting-availability'
       export { editRack } from './src/sim/rack-edit'
       export { resetScene, resetSetting, sceneChanges, structureChanges } from './src/sim/scene-changes'
-      export { SceneFolder, folderPieces } from './src/ui/scene-folders'
+      export { folderPieces } from './src/ui/scene-folders'
       export { namesMix } from './src/ui/mix-controls'
       export { mixerAddress } from './src/ui/mixer-address'
       export { settingLocations } from './src/ui/setting-locations'
@@ -174,32 +174,14 @@ test('the tree has the folders of the scene, in their order', () => {
   }
 })
 
-test('Mistfall edits stay in Fluid and leave the active reservoir alone', () => {
-  const keys = ['mistfall', 'mistfallSpeed', 'mistfallWidth', 'mistfallSpread']
+test('Farbank is the only home of the mistfall settings', () => {
   const nodes = tree().nodes(defaults)
-  for (const key of keys) assert.equal(m.folderTrail(nodes, key).at(-1).id, 'Fluid › Mistfall')
-
-  const folder = m.SceneFolder.folders.Fluid.find(piece => piece.title === 'Mistfall')
-  for (const worksEnabled of [false, true]) {
-    const edits = [], shown = []
-    const view = folder.body({
-      settings: { ...defaults, worksEnabled, fallDirection: 1 },
-      tune: patch => edits.push(patch),
-      sliders: (...fields) => shown.push(...fields),
-      dispatchEvent: event => assert.fail('Unexpected navigation to ' + event.type),
-    })
-    function clickButtons(template) {
-      template.values.forEach((part, i) => {
-        if (template.strings[i].endsWith('@click=')) part()
-        else if (part?.strings) clickButtons(part)
-      })
-    }
-    clickButtons(view)
-    assert.deepEqual(shown, keys)
-    assert.equal(edits.length, worksEnabled ? 1 : 2)
-    assert.ok(edits.every(edit => edit.mistfall > 0 && Object.keys(edit).every(key => key === 'flow' || keys.includes(key))))
-    assert.equal(edits.some(edit => edit.flow === 0), !worksEnabled)
-  }
+  const keys = Object.keys(defaults).filter(key => key.startsWith('mistfall'))
+  for (const term of ['Farbank', 'mistfall', 'falling fog'])
+    assert.equal(m.searchSettings(term, defaults)[0], 'mistfall', term)
+  assert.deepEqual(new Set(m.settingLocations['Apps › Farbank'].split(' ')), new Set(keys))
+  for (const key of keys) assert.equal(m.folderTrail(nodes, key).at(-1).id, 'Apps › Farbank', key)
+  assert.ok(!folderPieces.get('Fluid').some(piece => piece.folder === 'Mistfall'))
 })
 
 test('a scene folder lists every control it draws, also those that belong to an app', () => {

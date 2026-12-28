@@ -93,6 +93,7 @@ export const apps = {
   flood: 'flood-studio',
   ripplez: 'ripplez-studio',
   stacks: 'stacks-studio',
+  farbank: 'farbank-studio',
   whitewater: 'whitewater-studio',
   foam: 'foam-studio',
   wrlds: 'wrlds-studio',

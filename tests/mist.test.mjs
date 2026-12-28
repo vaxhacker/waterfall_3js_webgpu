@@ -88,8 +88,39 @@ test('a mistfall and impact mist share the grid and keep separate strengths', ()
   }
 })
 
+test('Farbank sends a held landing and independent pool heading to dry and mixed scenes', () => {
+  const path = {
+    mistfallSource: -.72, mistfallAim: 2.2, mistfallThrow: .65, mistfallDirected: 1,
+    mistfallHeading: -45, mistfallCurl: .4, mistfall: .8,
+  }
+  const ctx = setup({ ...path, flow: 0, quality: 'High' })
+  const { s, sim, renderer, maps, output, device: { log } } = ctx
+  try {
+    for (const [mistfallSpeed, wind, flow] of [[.2, 4, 0], [2.5, -4, 7]]) {
+      const scene = { ...s, mistfallSpeed, wind, flow }
+      log.uniforms.length = 0
+      sim.tick(scene)
+      assert.ok(draw(ctx, scene).includes('mistMarch'))
+      const frame = log.uniforms.find(u => u.length === globalsLength)
+      assert.deepEqual(readGlobal(frame, 'mistfallRoute'), [-.72, 2.2, .65, 1].map(Math.fround))
+      assert.deepEqual(readGlobal(frame, 'mistfallPool'), [-Math.SQRT1_2, Math.SQRT1_2, .4, 0].map(Math.fround))
+      assert.equal(readGlobal(frame, 'mistfall')[1], Math.fround(mistfallSpeed))
+      assert.equal(scene.wind, wind)
+      assert.equal(scene.flow, flow)
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
 test('mistfall settings survive scene files and edited links, older scenes stay clear', async () => {
-  const patch = { mistfall: 1.35, mistfallSpeed: .75, mistfallWidth: 1.24, mistfallSpread: 4 }
+  const patch = {
+    mistfall: 1.35, mistfallSpeed: .75, mistfallWidth: 1.24, mistfallSpread: 4,
+    mistfallSource: .8, mistfallAim: -3.1, mistfallThrow: 2.5,
+    mistfallHeading: 75, mistfallDirected: 1, mistfallCurl: 1.2,
+  }
   const rig = new m.CameraRig(), sim = new m.Simulation()
   const saved = m.sceneJSON({ ...m.preset(0), ...patch, flow: 0 }, rig, sim, 0)
   const link = await m.shareURL(saved, 'https://example.org/')
@@ -99,6 +130,14 @@ test('mistfall settings survive scene files and edited links, older scenes stay 
     assert.equal(settings.flow, 0)
   }
   const legacy = JSON.parse(saved)
+  const initialPath = {
+    mistfallSource: 0, mistfallAim: 0, mistfallThrow: 1.35,
+    mistfallHeading: 0, mistfallDirected: 0, mistfallCurl: 1,
+  }
+  for (const key of Object.keys(initialPath)) delete legacy.settings[key]
+  const original = m.restoreScene(JSON.stringify(legacy), rig, sim).settings
+  assert.equal(original.mistfall, patch.mistfall)
+  for (const [key, value] of Object.entries(initialPath)) assert.equal(original[key], value, key)
   for (const key of Object.keys(patch)) delete legacy.settings[key]
   const old = m.restoreScene(JSON.stringify(legacy), rig, sim).settings
   assert.equal(old.mistfall, 0)

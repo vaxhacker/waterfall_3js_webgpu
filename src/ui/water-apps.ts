@@ -2,6 +2,7 @@ import { dropletKeys } from '../sim/drop-programs'
 import { headworksKeys } from '../sim/headworks-design'
 import { blendNames, shareOf } from '../sim/liquid-mix'
 import { calderaFireKeys, calderaKeys, galliumKeys } from '../sim/material-studio'
+import { mistfallDials } from '../sim/mistfall'
 import { fallsLook } from '../sim/real-falls'
 import { resortKeys } from '../sim/resort'
 import { ripplezKeys } from '../sim/ripples'
@@ -171,5 +172,14 @@ export const waterApps = [
     keys: resortKeys,
     needs: ['live', 'running', 'readTime', 'watchVideo'],
     active: (s) => (s.resortEnabled ? 'Swimming pool' : ''),
+  }),
+  defineApp({
+    id: 'farbank',
+    group: 'Water',
+    element: 'farbank-studio',
+    keys: Object.keys(mistfallDials.defaults),
+    needs: ['live'],
+    opaque: true,
+    active: (s) => (s.mistfall > 0 ? 'Mistfall' : ''),
   }),
 ] as const

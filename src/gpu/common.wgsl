@@ -567,6 +567,8 @@ struct Globals {
   subTone: vec4f, // underwater RGB and ambient gain
   subTravel: vec4f, // integrated grain displacement and caustic clock
   mistfall: vec4f, // density, descent speed, lip width multiplier, runout in metres
+  mistfallRoute: vec4f, // source across the lip, lateral aim, throw in metres, directed
+  mistfallPool: vec4f, // sine and cosine of the heading across the pool, curl, spare
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;

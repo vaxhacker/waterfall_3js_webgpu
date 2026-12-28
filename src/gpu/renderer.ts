@@ -2935,6 +2935,9 @@ export class Renderer {
       real.push(...videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime))
       real.push(...underwaterUniforms(s, diveSamples), ...submerged)
       real.push(misty && spill ? s.mistfall : 0, s.mistfallSpeed, s.mistfallWidth, s.mistfallSpread)
+      const heading = s.mistfallHeading * Math.PI / 180
+      real.push(s.mistfallSource, s.mistfallAim, s.mistfallThrow, s.mistfallDirected,
+        Math.sin(heading), Math.cos(heading), s.mistfallCurl, 0)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
