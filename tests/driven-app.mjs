@@ -6,6 +6,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { afterEach } from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import { build } from 'esbuild'
 
 const entry = `
@@ -159,6 +161,18 @@ function compiler(seconds, broken = () => false) {
   }
 }
 
+// Tests share one page per bundle. Listeners left there keep whole scenes
+// alive and send later drags to the old shells.
+const mounted = []
+afterEach(() => {
+  for (const { sliders, shell } of mounted.splice(0)) {
+    for (const slider of sliders) slider.disconnectedCallback()
+    shell.edits.hostDisconnected()
+  }
+  // Let Node finish the turn before the next case builds another set of scenes.
+  return setImmediate()
+})
+
 export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, effects, broken } = {}) {
   m.fresh(chance, !!worker)
   // Landscapes take this many seconds to build. None by default.
@@ -206,6 +220,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1, ef
   lab.beforeRender = shell.advanceTour
   lab.holdsCamera = shell.holdsCamera
   const sliders = []
+  mounted.push({ sliders, shell })
   const app = {
     m, shell, lab, sliders, page,
     /** The scenes whose effects were asked for. */

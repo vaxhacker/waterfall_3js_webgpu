@@ -1,12 +1,23 @@
 // Each test shows a fault that the rule about who drives a setting once had.
 // "Probed" says what happened then.
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
 import { launch, load, pointer, trial } from './driven-app.mjs'
 
 const m = await load()
 const near = (a, b, about) => assert.ok(Math.abs(a - b) < 1e-6, `${about}: ${a}, not ${b}`)
 const swinging = { routes: { mist: 1 }, rateA: 0.5, depthA: 20, shapeA: 'Sine' }
+
+test('the shared test page lets go of a scene even when a drag is left open', async t => {
+  const counts = () => ['pagehide', 'pointerdown', 'pointerup', 'blur'].map(type => getEventListeners(m.page, type).length)
+  const before = counts()
+  await t.test('leave an active slider on the page', () => {
+    assert.ok(launch(m).grab('mist').held)
+    assert.ok(counts().every((n, i) => n > before[i]))
+  })
+  assert.deepEqual(counts(), before)
+})
 
 // Probed for Next while paused: saved as 80, on screen 33, and 80 at release. The other two were not tried.
 test('a stop that is cut to shows what it saves while a slider is held', () => {
