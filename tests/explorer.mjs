@@ -18,9 +18,12 @@ const bundle = async () => (await build({
       import './src/ui/tag-filters'
       import './src/ui/bindings-studio'
       import {FolderWindows} from './src/ui/folder-windows'
+      import {WindowController} from './src/ui/window-controller'
       import {html, LitElement} from 'lit'
       class PanelDesk extends LitElement {
+        editors = new WindowController(this, {})
         windows = new FolderWindows(this, {
+          claimFocus: () => this.editors.claimFocus(),
           bindings: () => ({ explorer: explorer().folders.keys }),
           show: async path => {
             const x = explorer()

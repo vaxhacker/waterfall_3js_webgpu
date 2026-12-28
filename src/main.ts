@@ -702,6 +702,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   // Keep that physical scene selected across a fader pass or A/B label swap.
   private mixerSlot: SceneSlot | undefined
   private readonly folderWindows = new FolderWindows(this, {
+    claimFocus: () => this.windows.claimFocus(),
     bindings: () => this.devices,
     show: async path => {
       const panel = await this.showStudio('explorer')
@@ -3942,8 +3943,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
         ? this.appWindow('timeline', editor('timeline'), cover) : nothing)}
       ${cache(this.explorerOpen && !this.hiddenUI && !this.presenting ? this.appWindow('explorer', html`
           <settings-explorer @open-folder-panel=${(e: CustomEvent<OpenFolder>) => {
-            this.folderWindows.open(e.detail, this.loadedScene)
             if (!e.detail.keep && this.explorerOpen) this.toggleStudio('explorer', false)
+            this.folderWindows.open(e.detail, this.loadedScene)
           }} .base=${this.editable} .origin=${loaded} .passing=${this.track.passing} .mix=${lab.crossfader} .ready=${lab.ready}
             @show-toaster=${async (e: CustomEvent<boolean>) => {
               if (this.mixCollapsed) this.openMix()
