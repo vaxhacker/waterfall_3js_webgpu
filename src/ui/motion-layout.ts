@@ -1,3 +1,4 @@
+import { keysOf, shake } from '../sim/picture-devices'
 import { dyeDefaults } from '../sim/dye'
 import { diveKeys } from '../sim/dive-design'
 import { framingKeys } from '../sim/framing'
@@ -8,7 +9,7 @@ export const gripKeys = [
   'path', 'drift', 'panArc', 'tiltArc', 'push', 'crane', 'smoothing', 'zoomRise',
   ...diveKeys,
   ...framingKeys, 'roll', 'bars', 'inverted', 'intro', 'settle', 'breath', 'breathPeriod',
-  'rollArc', 'bankGuard', 'bankSpace', 'bankLookahead',
+  'rollArc', 'bankGuard', 'bankSpace', 'bankLookahead', ...keysOf(shake),
 ] as const satisfies readonly (keyof Settings)[]
 
 /** A shot reset deliberately leaves optics, performance assignments and

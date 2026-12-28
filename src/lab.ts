@@ -43,7 +43,7 @@ import { ShroomMonitor } from './gpu/shroom-monitor'
 import { TankMonitor } from './gpu/tank-monitor'
 import { RedwoodMonitor } from './gpu/redwood-monitor'
 import { SceneMonitor } from './gpu/scene-monitor'
-import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
+import { type VideoFeed, VideoMonitor, VideoRecorderFeed } from './gpu/video-monitor'
 import type { SkyFeed, SkyMonitor } from './gpu/sky-monitor'
 import type { PoolFeed, PoolMonitor } from './gpu/pool-monitor'
 import type { Reading } from './gpu/probe'
@@ -615,11 +615,23 @@ export class Lab {
   }
 
   private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor | TankMonitor | MudMonitor | OutfallMonitor>()
+  private recordingFeed: VideoRecorderFeed | undefined
+  recordPicture(canvas: HTMLCanvasElement) {
+    const feed = new VideoRecorderFeed(canvas.width, canvas.height)
+    this.recordingFeed = feed
+    return {
+      canvas: feed.canvas,
+      close: () => {
+        if (this.recordingFeed === feed) this.recordingFeed = undefined
+        feed.close()
+      },
+    }
+  }
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
     const scene = view && !('view' in view) ? view : undefined
-    const monitor = !view ? new VideoMonitor(canvas) : 'view' in view ? new LoupeMonitor(canvas, view) : 'moonfall' in view ? new MoonfallMonitor(canvas, view)
+    const monitor = !view ? new VideoMonitor(canvas, 'wide', canvas.hasAttribute('data-preview-bus')) : 'view' in view ? new LoupeMonitor(canvas, view) : 'moonfall' in view ? new MoonfallMonitor(canvas, view)
       : 'cut' in view ? new SceneMonitor(canvas, view) : 'face' in view ? view.open(canvas) : 'shrooms' in view ? new ShroomMonitor(canvas, view) : 'tank' in view ? new TankMonitor(canvas, view) : 'mud' in view ? view.open(canvas) : 'outfall' in view ? view.open(canvas)
       : 'palms' in view ? new PalmMonitor(canvas, view) : 'moss' in view ? new MossMonitor(canvas, view)
       : 'herd' in view ? new DeerMonitor(canvas, view) : 'redwood' in view ? new RedwoodMonitor(canvas, view) : 'tree' in view ? new TreeMonitor(canvas, view) : new PoppyMonitor(canvas, view)
@@ -1150,6 +1162,7 @@ export class Lab {
     this.glass?.close()
     this.skyMonitor?.close()
     this.poolMonitor?.close()
+    this.recordingFeed?.close()
     for (const monitor of this.videoMonitors) monitor.close()
     if (this.maps) {
       streamedMaps(this.maps)?.stop()
@@ -1625,6 +1638,8 @@ export class Lab {
     this.stage.fixedRays = !!this.capture || !!this.recordSize
     renderer.finishTrees = !!this.capture
     renderer.gradePreview = this.capture || this.recordSize ? undefined : this.gradePreview
+    renderer.previewMonitor = this.videoMonitors.size > 0 && Array.from(this.videoMonitors).some(m => m instanceof VideoMonitor && m.preview)
+    renderer.recordingMonitor = !!this.recordingFeed
     const growing = this.stage.draw(
       output,
       live,
@@ -1638,7 +1653,10 @@ export class Lab {
     renderer.gpuSample = undefined
     // The first picture on a replacement device is a trial. Wait for its
     // completion before replacing the picture held by ON AIR.
-    if (!this.capture && !this.recovering) this.onDrawn(this.canvas!)
+    if (!this.capture && !this.recovering) {
+      this.recordingFeed?.paint(this.device!, renderer.recordingTexture ?? output)
+      this.onDrawn(this.canvas!)
+    }
     return growing
   }
   /** The picture still shows the scene before. `onWait` tells it only once the wait is long. */
@@ -2041,6 +2059,7 @@ export class Lab {
           else if ('outfall' in monitor) monitor.paint(device, refreshMonitors, this.sim.paused, this.sim.time, renderer.wasteTurn)
           else if (monitor instanceof RedwoodMonitor) renderer.paintRedwood(monitor, refreshMonitors)
           else if (monitor instanceof TreeMonitor) renderer.paintTree(monitor, refreshMonitors)
+          else if (monitor instanceof VideoMonitor && monitor.preview) monitor.paint(device, renderer.previewTexture ?? output, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }
         if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshMonitors)

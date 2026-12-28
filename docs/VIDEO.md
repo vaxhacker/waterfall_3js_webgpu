@@ -78,7 +78,58 @@ Open **Apps → VideoRack** and choose **13 · Rift Valley**. Follow a bright pa
 
 Use **A–D** under any of the 16 dials to assign the studio’s shared LFOs. **SC** opens Sens0R for that dial. The rack never starts audio or changes shared oscillator settings.
 
-**Stack the devices.** Glitch & Bash feeds VideoRack, then PHiLTER formats the combined picture. Try Sorted silk into Infinite Return with CRT last. Packet hold and Vector smear share a digital frame memory. Reprise has its own return. A saved scene remembers the controls and routes. A fresh load starts with clear memories, even with Hold on. Photo exposures render the spatial effects without recording into the live returns.
+**Stack the devices.** Glitch & Bash feeds VideoRack. VIDEODUB mixes in the delayed picture before PHiLTER formats it. Try Sorted silk into Infinite Return with CRT last. Packet hold and Vector smear share a digital frame memory. Reprise has its own return. A saved scene remembers the controls and routes. A fresh load starts with clear memories, even with Hold on. Photo exposures render the spatial effects without recording into the live returns.
+
+## Video Router
+
+Open **Apps → Video → Video Router**. The VR-85 takes six pictures from the same scene. For a first cut, select **Mirror pool** in VIDEODUB, put **Camera** on the red PGM row, then cue **Dub** on the green PVW row. The left CRT shows the queued picture and the right one follows the main screen.
+
+- Press a red **PGM** key to change the picture immediately. The green **PVW** keys leave the main picture alone while the T-bar is at rest.
+- Press **CUT** beside Sync to exchange the two rows. **AUTO** dissolves over two studio beats. Press it again to stop partway.
+- Pull the **T-bar** to mix by hand. At the opposite stop the rows exchange and the next pull goes the other way. Leave it partway for a double exposure.
+
+![VR-85 with Camera in Preview and the Mirror pool sample on Program](architecture/video-router/after-700.png)
+
+The five lower faders adjust Bash damage, analog rack mix, delay mix, filter strength and final feedback. Each **On** key starts an effect on an empty strip. The **Cut** below it disconnects just that stage. **Bypass** takes all five stages out. **Program** brings the setup back. A cut can clear frame memory.
+
+### Routing matrix
+
+Open **Routing matrix**. Each row takes one source. The upper two rows repeat the Program and Preview buttons. The others patch the tape, the final video effects and the recorder independently. For example, choose **REC → Cam** to record the camera while cutting effects on the main screen. Select **REC → PGM** to record the performance again. The recorder row also feeds Instant replay.
+
+| Source | Picture |
+| --- | --- |
+| Cam | A reference print from the camera before film and damage |
+| Bash | Graded picture after Glitch & Bash |
+| Rack | Analog circuits and RIFT |
+| Dub | Mixed live and delayed pictures |
+| Filter | PHiLTER output |
+| FX | Video effects return |
+
+The default tape input is Rack. Switching it changes the next recording and leaves the old pictures on the tape. Amber keys mark returns from downstream. Tape records those sources after the mix and reads them on a later frame. **FX → FX** starts with Filter and returns the previous processed frame. Cut the loop by selecting **FX → Filter**. The frame memories reset on rewind or resize.
+
+### Eight memories
+
+Set the rows, faders, tape transport and effect controls. Press **Store** then **1**. Make another setup and press **Store** then **2**. A lit number recalls its setup. Storing on a lit number replaces it. Press **Store** again to cancel before choosing a slot. Each scene saves its eight setups, leaving its modulation assignments and recorded images out of the snapshots.
+
+Open **Remote** to map **Video memory** to an LFO or Sens0R. In **PX24**, choose the same control, set the lane range to 1–2 and glide to zero, then alternate low and high steps. The two setups take turns on the beat. Zero and empty slots play the underlying settings. Turn off the lane to go back to manual switching.
+
+## VIDEODUB
+
+Open **Apps → Video → VIDEODUB** and select **Skip a beat**. Tap 1 repeats the image at the chosen spacing. Tap 2 waits twice as long and Tap 3 waits three times as long. Switch **Sync** off for milliseconds. Raise **Regeneration** to record some of the delayed picture again. **Mirror pool** folds the returns into wedges. To isolate the color timing, choose **Three negatives**. All three tap levels are down and green and blue see older pictures than red.
+
+**Hold** stops recording. **Rev** runs backward in short sections while recording, or loops the recorded tape backward during Hold. Keep the picture moving while the tape fills. Each scene stores up to four seconds at 24 samples per second, with a pixel budget of 320 × 180 per sample. The live picture stays at the render resolution. Only the settings and modulation travel in a link. The tape starts empty.
+
+## LIGHTWRITER and DRYFT
+
+In **Apps → Scene → LIGHTWRITER**, choose **Infinity pool** and drag a numbered point in the front view. Move its Z slider to bring the stroke forward or push it behind the rocks. Turn **Pen speed** to zero and move **Pen position** to scrub the trace. Map the kick drum to **Wave height** with **SC** for a ribbon that jumps on the beat. Try **Molten comet** for sparks along the curve.
+
+In **DRYFT**, open **Particle emitter** under the vat. **Star fountain** launches five-pointed stars. Move the nozzle with the three source controls. Try **Orbit** and reduce Attraction to see the stream escape. Gravity, launch speed, curl and lifetime affect the flight. These lights leave the pool undisturbed.
+
+## Camera movement and slow motion
+
+In **GR1PH4ND → Shake**, choose Handheld or Vibration and set the response of each axis. Raise Impact and replay the entrance for a short jolt. Reduced motion holds the mount steady. **LENS → Motion & streaks** combines blur from local motion between live frames with directional, zoom and spin blur.
+
+Open **Instant replay** with **U**. Enable replay and record a moving scene. Press **U** again and select **Optical flow** at quarter or half speed. The preview estimates movement between frames at up to 384 pixels on its long edge. Fast movement can distort edges. Pause or seek to inspect the original frame. Saved media stays at the original speed.
 
 ## TOASTER
 

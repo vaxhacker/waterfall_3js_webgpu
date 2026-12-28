@@ -48,6 +48,7 @@ export function videoUniforms(
   analogHistory: boolean,
   sim?: Pick<Simulation, 'videoPaces'>,
   time = 0,
+  delayed = false,
 ) {
   const speed = videoPace(s)
   const shifts = sim?.videoPaces.apart(s, time)
@@ -62,7 +63,7 @@ export function videoUniforms(
   // its contribution while Settings keeps the dial values.
   return [
     +bashActive(s),
-    +rack,
+    +(rack || delayed),
     +digitalHistory,
     +analogHistory,
     s.bashSort,

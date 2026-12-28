@@ -1,3 +1,4 @@
+import { followReplay } from './replay-flow'
 import { exportName } from '../brand'
 import './progress'
 import { LitElement, html, nothing } from 'lit'
@@ -40,6 +41,13 @@ export class InstantReplay extends LitElement {
   private filled = 0
   private clip: MediaFile | undefined
   private speed = 0.5
+  private flow = false
+  private stopFlow: (() => void) | undefined
+  private updateFlow() {
+    this.stopFlow?.()
+    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>('.replay-flow')
+    this.stopFlow = this.flow && canvas && this.player && this.dialog.open ? followReplay(this.player,canvas) : undefined
+  }
   private hasSound = false
   private previewMuted = true
   private get dialog() {
@@ -72,6 +80,7 @@ export class InstantReplay extends LitElement {
     }
     this.requestUpdate()
     this.dialog.showModal()
+    void this.updateComplete.then(() => this.updateFlow())
   }
   private changed() {
     this.requestUpdate()
@@ -119,7 +128,9 @@ export class InstantReplay extends LitElement {
     const source = document.createElement('video')
     source.playsInline = source.muted = true
     let callback = 0
+    const feed = lab.recordPicture?.(canvas)
     const stop = () => {
+      feed?.close()
       audio?.stop()
       source.cancelVideoFrameCallback(callback)
       source.pause()
@@ -180,7 +191,7 @@ export class InstantReplay extends LitElement {
       const interrupted = () => {
         if (this.capture?.encoder === encoder && this.armed) this.fail()
       }
-      const stream = canvas.captureStream(replayFps)
+      const stream = (feed?.canvas ?? canvas).captureStream(replayFps)
       source.srcObject = stream
       stream.getVideoTracks()[0]?.addEventListener('ended', interrupted)
       callback = source.requestVideoFrameCallback(frame)
@@ -230,6 +241,7 @@ export class InstantReplay extends LitElement {
       await this.updateComplete
       if (this.dialog.open && this.player) {
         this.player.defaultPlaybackRate = this.player.playbackRate = this.speed
+        this.updateFlow()
         void this.player.play().catch(() => this.requestUpdate())
       }
     } catch (error) {
@@ -237,6 +249,8 @@ export class InstantReplay extends LitElement {
     }
   }
   private clearClip() {
+    this.stopFlow?.()
+    this.stopFlow = undefined
     this.player?.pause()
     this.clip?.dispose()
     this.clip = undefined
@@ -244,6 +258,8 @@ export class InstantReplay extends LitElement {
   private closePreview() {
     if (this.dialog.open) return
     if (this.finishing) this.disarm()
+    this.stopFlow?.()
+    this.stopFlow = undefined
     this.player?.pause()
     this.previewMuted = true
     this.requestUpdate()
@@ -265,6 +281,7 @@ export class InstantReplay extends LitElement {
     const paused = video?.paused ?? true
     const position = video?.currentTime ?? 0
     return html`
+      <div class="replay-image">
       <video
         playsinline
         .muted=${this.previewMuted}
@@ -278,6 +295,8 @@ export class InstantReplay extends LitElement {
           this.requestUpdate()
         }}
       ></video>
+      <canvas hidden class="replay-flow" aria-hidden="true"></canvas>
+      </div>
       <div class="transport">
         ${action(paused ? 'play' : 'pause', paused ? 'Play replay' : 'Pause replay', () => this.play())}
         <button
@@ -314,11 +333,17 @@ export class InstantReplay extends LitElement {
           @change=${(event: Event) => {
             this.speed = Number((event.target as HTMLSelectElement).value)
             this.player!.playbackRate = this.speed
+            this.requestUpdate()
           }}
         >
           ${[0.25, 0.5, 1].map((n) => html`<option .selected=${n === this.speed} value=${n}>${n}×</option>`)}
         </select>
       </div>
+      <label class="interpolate"><input type="checkbox" .checked=${this.flow} ?disabled=${this.speed >= 1}
+        @change=${(event:Event) => {
+          this.flow = (event.currentTarget as HTMLInputElement).checked
+          this.updateFlow()
+        }}/> Optical flow · smooth slow motion in preview</label>
       <small
         >${this.hasSound ? 'WebM with simulator sound' : 'Silent WebM'} · Saves at normal speed.
         GIF and animated PNG are silent. Your last replay stays here until you replace it or reload.</small

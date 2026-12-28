@@ -648,6 +648,17 @@
     "use": "Shape four oscillators and their envelopes to move assigned controls over time.",
     "lore": "Four clocks on the same wall. None of them agree."
   },
+  "lightwriter": {
+    "words": "lightwriter neon laser ribbon spline path spark drawing",
+    "glyph": "M2 16C5 1 10 1 12 12S20 23 22 8M5 5h6M8 2v6",
+    "tags": [
+      "light",
+      "drawing",
+      "neon"
+    ],
+    "use": "Draw a moving ribbon through the gorge and scatter sparks along its path.",
+    "lore": "The night crew used it to sign the mist."
+  },
   "liquid": {
     "words": "liquid mixer blend mixing water oil rainbow film iridescence slick prism storm petrol blue ratio marbling viscosity density fluidity refraction surface tension",
     "glyph": "M12 21S2 15 2 8.7a5.3 5.3 0 0 1 10-2.5 5.3 5.3 0 0 1 10 2.5C22 15 12 21 12 21ZM3 11q3-3 9 0t9 0M8 8h.2",
@@ -1121,6 +1132,17 @@
     "use": "Shape sunbeams and caustics, tint the depths and adjust bubbles and drifting particles.",
     "lore": "The window came from a diving bell. The glass still bears the marks of its last descent."
   },
+  "videodub": {
+    "words": "videodub video delay echo RGB reverse mirror freeze tap tempo",
+    "glyph": "M2 5h12v10H2zM6 15v3h12V8h-4M10 18v3h12V11h-4",
+    "tags": [
+      "video",
+      "time",
+      "delay"
+    ],
+    "use": "Repeat a splash on the beat or send each color through a different delay.",
+    "lore": "The third monitor always shows the previous shift."
+  },
   "videofx": {
     "words": "video effects fade to black blackout strobe mosaic paint posterize feedback howlround proc amp tbc vintage broadcast amiga vj",
     "glyph": "M3 10q0-3 3-3h12q3 0 3 3v9H3zM7 7V3h4v4M13 7V3h4v4M6 19v2M18 19v2M17 11v5M7 13h6",
@@ -1131,6 +1153,17 @@
     ],
     "use": "Adjust the picture, feedback and analog signal of the current scene.",
     "lore": "It came with a tape of a wedding, a county fair and one very long waterfall."
+  },
+  "router": {
+    "words": "video router switcher bus patch tape routing mixer lever send return program preview matrix T-bar cut dissolve memory",
+    "glyph": "M4 3v18M12 3v18M20 3v18M1 7h6v4H1zM9 13h6v4H9zM17 5h6v4h-6z",
+    "tags": [
+      "video",
+      "mixer",
+      "routing"
+    ],
+    "use": "Cue a shot, cut or dissolve to air, patch six stages and recall eight setups.",
+    "lore": "The amber lamps came from the station that televised the first drop."
   },
   "videorack": {
     "words": "analog analogue video eurorack modular synthesis feedback composite glitch circuit bending rescan scanlines RIFT",
