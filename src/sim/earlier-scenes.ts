@@ -1,10 +1,14 @@
 import type { Settings } from './settings'
 
+const springLedge = { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, frameRadius: 2.1, focus: 2.1 }
+
 /** What a scene was before it was done over, where an old link would no longer
  * make a picture. Links, tours and A/B slots leave a value out when it equals the
  * one here, so those made before the change open as they were sent. The camera
  * in them stands where it stood, and the new focus and plants do not fit it. */
 export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
+  'Pinholes in the Cream': springLedge,
+  'Pepper in the Pink': springLedge,
   // Older edits omitted the wider gaps between these streams.
   'The Sunken Forum': { fallGap: -26 },
   'Temple of Tides': { fallGap: 0 },
