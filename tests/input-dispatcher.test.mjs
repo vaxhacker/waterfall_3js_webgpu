@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { build } from 'esbuild'
@@ -46,6 +47,24 @@ function fixture(t) {
   t.after(() => dispatcher.disconnect(host))
   return { dispatcher, actions, host, devices, event, press, up, canvas }
 }
+
+test('the last input owner releases capture and bubble listeners on disconnect', t => {
+  const listeners = () => [
+    ...['pointerdown', 'keydown', 'keyup', 'blur'].map(type => getEventListeners(window, type)),
+    getEventListeners(document, 'visibilitychange'),
+  ]
+  const before = listeners()
+  const { dispatcher, host } = fixture(t)
+  const keys = getEventListeners(window, 'keydown')
+  const leave = dispatcher.register('drag', () => {})
+  dispatcher.disconnect(host)
+  assert.deepEqual(getEventListeners(window, 'keydown'), keys, 'the gesture still owns keys')
+  leave()
+  assert.deepEqual(listeners(), before)
+  dispatcher.connect(host)
+  dispatcher.disconnect(host)
+  assert.deepEqual(listeners(), before)
+})
 
 test('one dispatch per press, priority across modes and newest first within a mode, with immediate teardown', t => {
   const { dispatcher, actions, host, press } = fixture(t)
