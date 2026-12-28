@@ -46,6 +46,119 @@ async function checkInputPreview(app, page, input, menu) {
   }
 }
 
+// Exercise both editors on the very same click-mapped connection. Only
+// the fixture supplies the clock and sensor readings. Rendering is real.
+async function checkFollower(app, page, local, sensor, menu) {
+  const toggle = area => area.getByRole('checkbox', { name: 'Follower · Spray' })
+  const state = () => app.evaluate(el => el.editable.chainFollowers.spray)
+  const frame = level => app.evaluate((el, level) => {
+    const { chain, sim } = el.lab
+    chain.syncWater(sim, el.editable)
+    sim.advance(.05, el.editable)
+    chain.sensorReading(4).level = level
+    return el.lab.glance.spray
+  }, level)
+  const scope = local.locator('follower-trace')
+  assert.equal(await scope.count(), 0)
+  await frame(0)
+  await toggle(local).check()
+  const original = await state()
+  assert.deepEqual(original, { enabled: true, attack: 40, hold: 0, release: 280 })
+  const start = await frame(0)
+  const live = value => scope.getByText('Live ' + value + '%', { exact:true })
+  await live(start).waitFor()
+  const value = await frame(1)
+  await live(value).waitFor()
+  assert.notEqual(value, start)
+  assert.equal(await local.locator('.readout').count(), 0)
+  const path = scope.locator('path.response')
+  assert.match(await path.getAttribute('d'), /L/)
+  // Spray is a 0–200% slider. Check the last point against the actual
+  // live value, including amount, instead of the 71% detector response.
+  const y = value => Number((94 - 88 * value / 200).toFixed(2))
+  assert.ok((await path.getAttribute('d')).endsWith(' ' + y(value)))
+  assert.equal(await scope.locator('path.source').count(), 0)
+  await page.emulateMedia({ reducedMotion:'reduce' })
+  await scope.locator('svg').waitFor({ state:'detached' })
+  await live(value).waitFor()
+  await page.emulateMedia({ reducedMotion:'no-preference' })
+  await path.waitFor({ state:'attached' })
+  const range = local.getByRole('checkbox', { name:/Map range/ })
+  await range.check()
+  assert.equal(await local.getByRole('button', { name:'Learn range' }).count(), 0)
+  const endpoint = name => local.getByRole('spinbutton', { name, exact:true })
+  for (const [name, text] of [['Min','20'], ['Max','160']]) {
+    await endpoint(name).fill(text)
+    await endpoint(name).press('Enter')
+  }
+  assert.equal(await scope.locator('path.limits').getAttribute('d'), `M4 ${y(20)}H298M4 ${y(160)}H298`)
+  await live(await frame(.713495)).waitFor()
+  await local.getByText('Range options',{ exact:true }).click()
+  await local.getByText('Follower range', { exact:true }).waitFor()
+  assert.match(await local.locator('.source-range .level').innerText(), /^71\.34/)
+  const calibration = () => app.evaluate(el => el.editable.routeRanges.spray[16])
+  const endpoints = await calibration()
+  assert.deepEqual([endpoints.min, endpoints.max], [20,160])
+  // Bypassing the follower swaps the meter without rearranging the range
+  // editor, resetting the endpoints or closing the user's open options.
+  const limits = local.locator('route-range .bounds')
+  const min = await endpoint('Min').elementHandle()
+  for (const enabled of [false, true]) {
+    await toggle(local).setChecked(enabled)
+    await local.getByText(enabled ? 'Follower range' : 'Source range', { exact:true }).waitFor()
+    assert.ok(await min.evaluate(el => el.isConnected))
+    assert.equal(await limits.getByRole('spinbutton', { name:'Min' }).inputValue(), '20')
+    assert.equal(await limits.getByRole('spinbutton', { name:'Max' }).inputValue(), '160')
+    assert.equal(await local.locator('route-range details[open]').count(), 1)
+    assert.equal(await local.locator('signal-plot').count(), enabled ? 0 : 1)
+    assert.deepEqual(await calibration(), endpoints)
+  }
+  for (const [name, text] of [['Source low %','40'], ['Source high %','42']]) {
+    const field = local.getByRole('spinbutton', { name })
+    await field.fill(text)
+    await field.press('Enter')
+  }
+  assert.deepEqual(await calibration(), { ...endpoints, sourceMin:40, sourceMax:42 })
+  await local.getByRole('button', { name:'Change source' }).click()
+  await local.locator('[data-lane="7"]').click()
+  assert.deepEqual(await calibration(), endpoints)
+  assert.deepEqual(await state(), original)
+  await range.uncheck()
+  const hold = local.getByRole('spinbutton', { name:'Hold ms' })
+  await hold.fill('150')
+  await hold.press('Enter')
+  assert.equal((await state()).hold, 150)
+  await toggle(local).uncheck()
+  await scope.waitFor({ state:'detached' })
+  assert.deepEqual(await state(), { ...original, enabled:false, hold:150 })
+  await toggle(local).check()
+  await page.keyboard.press('Escape')
+  await menu.choose('sensor')
+  await sensor.getByRole('tab',{ name:'Matrix', exact:true }).click()
+  const row = sensor.locator('[data-edit=spray]')
+  if (await row.getAttribute('aria-expanded') !== 'true') await row.click()
+  assert.ok(await toggle(sensor).isChecked())
+  assert.equal(await sensor.locator('.matrix-head,.connections').count(),0)
+  assert.equal(await sensor.locator('route-amount').count(),1)
+  const change = sensor.getByRole('slider', { name:'Spray Release' })
+  await change.press('End')
+  assert.equal((await state()).release, 5000)
+  await sensor.getByRole('button', { name:/^Undo Slider follower/ }).click()
+  assert.deepEqual(await state(), { ...original, hold:150 })
+  await sensor.getByRole('button', { name:/^Redo Slider follower/ }).click()
+  assert.equal((await state()).release, 5000)
+  await page.setViewportSize({ width:320, height:640 })
+  const editor = sensor.locator('route-follower')
+  await editor.scrollIntoViewIfNeeded()
+  assert.ok(await editor.evaluate(el => el.scrollWidth <= el.clientWidth))
+  assert.equal(await page.locator('dialog:modal').count(), 0)
+  await sensor.locator('.detail-head [data-edit]').click()
+  await sensor.locator('.matrix-head').waitFor()
+  assert.ok(await row.evaluate(el => el.matches(':focus')))
+  assert.equal(await editor.count(), 0)
+  console.log('SC follower, slider trace, range, reduced motion, 320px Matrix, Back and Undo passed')
+}
+
 // Exercise production handoffs with the full application tree. The shell
 // fixture omits firstUpdated to avoid starting a GPU or an audio engine.
 export async function checkInputWindow(app, page, curveOnly = false) {
@@ -133,7 +246,7 @@ export async function checkInputWindow(app, page, curveOnly = false) {
     await local.locator('route-range summary').click()
     const preview = explorer.locator('.amount.route-panel:visible')
     await checkRouteDisplay(preview, '+40%')
-    const fields = await local.locator('route-range .fields').boundingBox()
+    const fields = await local.locator('route-range .exact .fields').boundingBox()
     const graph = await local.locator('figure.lcd').boundingBox()
     assert.ok(graph.width && graph.height && fields.width && fields.height)
     assert.ok(graph.x >= fields.x + fields.width - 1 || graph.y >= fields.y + fields.height - 1)
@@ -195,6 +308,7 @@ export async function checkInputWindow(app, page, curveOnly = false) {
     assert.deepEqual(await range(), before)
     assert.equal((await state()).amounts.spray[16], .4)
     await mapped.uncheck()
+    await checkFollower(app, page, local, sensor, menu)
     return
   }
   assert.equal(await sensor.getAttribute('front'),null)

@@ -1,7 +1,8 @@
+import { checkFollower, type Follower } from './route-envelope'
 import { assignable } from './destinations'
 import { editMapping, type MappingEdit, type Wiring } from './modulation'
 import { firstSceneLane, isPictureLane, pictureTarget, scoreSource, sensorIndex } from './scene-signals'
-import { controls, type Parameter } from './settings'
+import { controls, type Parameter, type Settings } from './settings'
 
 // The destination owns four independent oscillator weights and one SC lane.
 // A disabled route retains its last settings. No source-side copy to resync.
@@ -35,6 +36,14 @@ export function checkRange(key: Parameter, bit: number, range: Record<string, un
       ![min, max, scale, curve].every(Number.isFinite) || min < low || max > high || min > max ||
       scale < 0 || scale > 100 || curve < .1 || curve > 5)
     throw Error('Invalid mapping range')
+}
+
+/** Bypass keeps the last timing on this destination, just like its range. */
+export function editFollower(base: Pick<Settings, 'chainFollowers' | 'routes'>, key: Parameter, response: Follower) {
+  checkRoute(key, 16)
+  if (!((base.routes[key] ?? 0) & 16)) throw Error('Connect a sidechain first')
+  checkFollower(response)
+  return { chainFollowers: { ...base.chainFollowers, [key]: { ...response } } }
 }
 
 export function setConnection(base: Wiring, key: Parameter, bit: number, active: boolean) {

@@ -90,3 +90,8 @@ summary:is(:hover,:focus-visible) { color: #fff; text-decoration: underline; }
 @media (forced-colors:active) {
   input[type=checkbox] { appearance: auto; }
 }
+
+.bounds { display:flex; align-items:center; flex-wrap:wrap; gap:0 12px; }
+.bounds .fields { margin:5px 0 0; }
+.bounds .fields label { grid-template-columns:auto minmax(0,1fr); align-items:center; gap:5px; color:#80edd7; }
+.bounds + details summary { padding-block:4px; font-size:11px; color:#c2d4df; }

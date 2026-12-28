@@ -2,6 +2,7 @@
  * Every setting of a scene: where it starts, its range, and the scenes that
  * come with the app. Whoever imports a value from here gets all of them along.
  */
+import type { Follower } from './route-envelope'
 import { rackControls, videoDefaults } from './video-rack'
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
@@ -186,10 +187,11 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
     if (group === placementSettings) return { ...group[part], ...extra }
     if (group === slabGroup) return { ...group[part], ...pipe }
     if (group === debrisSettings) return { ...group[part], ...studio }
-    if (part === 'defaults' && group === octopusSettings) return { ...group.defaults, octopus: emptyOctopus }
+    if (part === 'defaults' && group === octopusSettings)
+      return { ...group.defaults, octopus: emptyOctopus, chainFollowers: {} }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus }) & T & typeof pipe & U
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; chainFollowers: Record<string, never> }) & T & typeof pipe & U
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -1144,6 +1146,7 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
     routeAmounts: Partial<Record<Parameter, Partial<Record<number, number>>>>
     routeRanges: Partial<Record<Parameter, Partial<Record<number, RouteRange>>>>
     chainLanes: Partial<Record<Parameter, ChainLane>>
+    chainFollowers: Partial<Record<Parameter, Follower>>
     routes: Partial<Record<Parameter, number>>
     theme: (typeof themes)[number]
     orreryEnabled: boolean

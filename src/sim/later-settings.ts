@@ -77,4 +77,5 @@ export const laterDefaults = {
   ...videoDefaults,
   px24: null,
   ...beatDevil.defaults,
+  chainFollowers: {},
 }

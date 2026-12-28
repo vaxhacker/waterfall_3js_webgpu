@@ -33,6 +33,9 @@ function tidy<T extends Patch>(s: T): T {
   const chainLanes = Object.fromEntries(
     Object.entries(s.chainLanes ?? {}).filter(([key]) => (routes[key] ?? 0) & 16),
   )
+  if (s.chainFollowers) s.chainFollowers = Object.fromEntries(
+    Object.entries(s.chainFollowers).filter(([key]) => (routes[key] ?? 0) & 16),
+  )
   return Object.assign(s, { routeRanges, routeAmounts, chainLanes })
 }
 

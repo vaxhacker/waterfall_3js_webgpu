@@ -194,6 +194,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...insertAdvice,
   routeRanges: 'Set each mapping’s minimum, maximum, input scale and response curve.',
   routeAmounts: 'Individual strength and direction of each mapping.',
+  chainFollowers: 'Shape the rise, hold and fall of a sidechain on this slider. Other sliders keep their own timing.',
   chainLanes: 'Choose an input band, scene follower or scene trigger for each sidechain destination. The full input follows the level of the connected source.',
   ...colorAdvice,
   ...gradeAdvice,

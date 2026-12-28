@@ -1,3 +1,4 @@
+import { routeTables as wiring } from './route-tables'
 import { legacyColorKey } from './material-edits'
 import { macros } from './macros'
 import type { MacroTarget } from './macro-dials'
@@ -5,8 +6,6 @@ import { applyPatch, type EditableKey } from './recipe'
 import { linkMoves } from './river-link'
 import { defaults, type Settings } from './settings'
 
-// A route, its amount, range and lane are stored beside the setting they move.
-const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
 type Wiring = (typeof wiring)[number]
 const all = Object.keys(defaults) as (keyof Settings)[]
 const keys = all.filter((key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !legacyColorKey(key))

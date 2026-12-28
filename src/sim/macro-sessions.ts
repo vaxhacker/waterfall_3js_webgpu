@@ -1,3 +1,4 @@
+import { withoutRoutes } from './route-tables'
 import { once } from './once'
 import { isMacro, macroKeys, type MacroKey } from './macro-dials'
 import { macros } from './macros'
@@ -117,16 +118,6 @@ export function performMacros(base: Settings, patch: Partial<Settings>, time: nu
 
 function takeMacros(base: Settings, keys: MacroKey[], patch: Partial<Settings>, time: number,
   input: ChainSignal, held?: ReadonlyMap<Parameter, Held>) {
-  const routes = { ...base.routes }
-  const routeAmounts = { ...base.routeAmounts }
-  const routeRanges = { ...base.routeRanges }
-  const chainLanes = { ...base.chainLanes }
-  for (const key of keys) {
-    delete routes[key]
-    delete routeAmounts[key]
-    delete routeRanges[key]
-    delete chainLanes[key]
-  }
   // Commit the press before any routes that will keep playing. Name the
   // affected controls in the same edit so their pivots settle there too.
   const positions = held?.size ? { ...patch } : patch
@@ -146,7 +137,7 @@ function takeMacros(base: Settings, keys: MacroKey[], patch: Partial<Settings>, 
     }
   }
   const next = applyPatch(base, positions, held)
-  return retune(base, { ...next, routes, routeAmounts, routeRanges, chainLanes }, time, input)
+  return retune(base, { ...next, ...withoutRoutes(base, keys) }, time, input)
 }
 
 // Stop at the current positions, including when the last non-looping

@@ -51,6 +51,7 @@ import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } f
 import { readQuench } from './steam'
 import { assignable, liveSettings, snapshotLfo } from './modulation'
 import { checkLane, checkRange } from './routing'
+import { checkFollower } from './route-envelope'
 import { Vector3 } from 'three'
 import type { CameraRig } from './camera'
 import { debrisForms, debrisLimit, type DebrisForm } from './debris-design'
@@ -458,6 +459,13 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
         signals: vector('signals', -1, 1),
         triggers: vector('triggers', 0, 1e6),
       }
+    } else if (key === 'chainFollowers') {
+      const followers = value === undefined ? {} : activeFields(record(value))
+      for (const [name, response] of Object.entries(followers)) {
+        if (!Object.hasOwn(controls, name) || !assignable(name as Parameter)) throw Error('Invalid follower destination')
+        checkFollower(record(response))
+      }
+      result[key] = structuredClone(followers)
     } else if (key === 'chainLanes') {
       const lanes = value === undefined ? {} : activeFields(record(value))
       for (const [name, lane] of Object.entries(lanes)) {
