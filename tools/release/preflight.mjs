@@ -31,6 +31,8 @@ if (existsSync('tests/mastering-settings.test.mjs')) {
   titles.push('relative EQ routes keep their old travel', 'a mapped EQ can reach the new stops')
 }
 select(files, titles)
+const menu = run(['tests/toolbar.mjs', '--release-preflight'])
+assert.deepEqual([...menu.matchAll(/^Passed “(.+?)” in \d+ s$/gm)].map(m => m[1]), ['directory'])
 const result = run(['tests/interface.mjs', '--release-preflight'])
 assert.deepEqual([...result.matchAll(/^Passed “(.+?)” in \d+ s$/gm)].map(m => m[1]), ['Explorer folders', 'macros', 'forest'])
 select(['tests/audio.test.mjs'], ['the mixer preflight checks insert ownership'], { CASCADE_MIXER_PREFLIGHT: '1' })

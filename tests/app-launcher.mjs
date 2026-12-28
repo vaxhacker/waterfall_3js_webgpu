@@ -439,6 +439,34 @@ async function checkCaptions(root, page) {
     })
 }
 
+async function checkDirectoryFit(dialog, page) {
+  // A long app name in Educational must not push System out of the four-column grid.
+  for (const [width, height] of [[1366, 900], [1920, 1080], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const fit = await dialog.locator('.directory').evaluate((el) => ({
+      across: el.scrollWidth - el.clientWidth,
+      down: el.scrollHeight - el.clientHeight,
+    }))
+    assert.ok(fit.down <= 1 && fit.across <= 1, JSON.stringify({ width, height, fit }))
+  }
+}
+
+// Exercise the same grid as the full launcher test before starting a long release run.
+export async function checkAppDirectory(root, page, apps) {
+  const { trigger, dialog } = launcher(root)
+  await trigger.click()
+  const folders = dialog.locator('.folders-key')
+  assert.equal(await folders.getAttribute('aria-pressed'), 'true')
+  await folders.click()
+  await dialog.locator('app-preview').waitFor()
+  const options = dialog.getByRole('option')
+  const expected = [...Object.keys(apps), 'color', 'widget', 'timeline', 'mixer', 'input'].sort()
+  await options.nth(expected.length - 1).waitFor({ state: 'attached' })
+  assert.deepEqual((await options.evaluateAll(rows => rows.map(el => el.dataset.app))).sort(), expected)
+  await checkDirectoryFit(dialog, page)
+}
+
 /** The caption, the face and the marked row belong together. */
 async function checkPreviewPane(root, page) {
   const { dialog, search, trigger } = launcher(root)
@@ -457,16 +485,7 @@ async function checkPreviewPane(root, page) {
     assert.ok(Math.abs(hit[side] - face[side]) < 1, JSON.stringify({ hit, face }))
   // The search field explains itself in place, so nothing covers the list.
   assert.equal(await search.evaluate((el) => !!el.closest('[data-no-tips]')), true)
-  // A long app name in Educational must not push System out of the four-column grid.
-  for (const [width, height] of [[1366, 900], [1920, 1080], [1440, 900]]) {
-    await page.setViewportSize({ width, height })
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-    const fit = await dialog.locator('.directory').evaluate((el) => ({
-      across: el.scrollWidth - el.clientWidth,
-      down: el.scrollHeight - el.clientHeight,
-    }))
-    assert.ok(fit.down <= 1 && fit.across <= 1, JSON.stringify({ width, height, fit }))
-  }
+  await checkDirectoryFit(dialog, page)
   const [picture, stars] = [await box(preview.locator('.screen + .hit')), await box(dialog.locator('rating-rows'))]
   assert.ok(stars.height > 0 && stars.top >= picture.bottom, JSON.stringify({ picture, stars }))
   // Left and right go to the same height in the next column, and stop at the edges.
