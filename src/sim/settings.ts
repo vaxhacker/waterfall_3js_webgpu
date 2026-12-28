@@ -6,7 +6,7 @@ import { rackControls, videoDefaults } from './video-rack'
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
 import { once } from './once'
-import { scorePerformance } from './collections/sensor-patches'
+import { scored, scoreWiring, sensorScores } from './collections/sensor-patches'
 import { performances } from './collections'
 import { suspension } from './suspended'
 import { sanctuaryOpening } from './studio-materials'
@@ -2851,9 +2851,25 @@ sources.push(
   ...impossiblePlaces,
   ...reels.flatMap(({ scenes }) => scenes),
 )
+
+function performanceOptions({ name, options }: Preset) {
+  return performances[name] ? { ...options, ...performances[name] } : options
+}
+
+// An edited link could omit any of the three routing tables independently.
+// Resolve each against the performance before its new sensor was connected.
+export function earlierSensorWiring(index: number) {
+  const source = sources[index]
+  if (source && sensorScores[source.name]) return scoreWiring(performanceOptions(source))
+}
+
 export const presets = sources.map((source) => {
   const { name, description, tags } = source
-  const options = once(() => scorePerformance(name, performances[name] ? { ...source.options, ...performances[name] } : source.options))
+  const options = once(() => {
+    const original = performanceOptions(source)
+    const score = sensorScores[name]
+    return score ? scored(original, score) : original
+  })
   return {
     name,
     description,

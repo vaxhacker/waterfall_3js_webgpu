@@ -9,7 +9,7 @@ export const calls: Suggestions = { suggestions: { audioMacawStrike: 1 }, lanes:
 export const dive: Suggestions = { suggestions: { audioDiveInput: 1 }, lanes: { audioDiveInput: depthSensor.level } }
 const flow: Suggestions = { suggestions: { audioWaterInput: 1 }, lanes: { audioWaterInput: flowSensor.level } }
 
-const scores: Readonly<Record<string, Suggestions>> = {
+export const sensorScores: Readonly<Record<string, Suggestions>> = {
   'The Drowned Forge': hammer,
   'Nine Tons on the One': hammer,
   'The Other Side of the Lilies': dive,
@@ -42,12 +42,10 @@ const scores: Readonly<Record<string, Suggestions>> = {
   'Steam in the Cedars': flow,
 }
 
-export function scored(options: Partial<Settings>, score: Suggestions) {
-  const wiring = { routes: options.routes ?? {}, routeAmounts: options.routeAmounts ?? {}, chainLanes: options.chainLanes ?? {} }
-  return { ...options, ...addChainRoutes(wiring, score) }
+export function scoreWiring(options: Partial<Settings>) {
+  return { routes: options.routes ?? {}, routeAmounts: options.routeAmounts ?? {}, chainLanes: options.chainLanes ?? {} }
 }
 
-export function scorePerformance(name: string, options: Partial<Settings>) {
-  const score = scores[name]
-  return score ? scored(options, score) : options
+export function scored(options: Partial<Settings>, score: Suggestions) {
+  return { ...options, ...addChainRoutes(scoreWiring(options), score) }
 }

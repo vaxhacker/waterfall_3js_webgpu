@@ -59,6 +59,37 @@ test('factory scenes store editable SC paths and never reconnect a removed route
   }
 })
 
+test('edited links and tour stops distinguish old wiring from the new factory score', () => {
+  const inputs = ['audioHammerStrike', 'audioMacawStrike', 'audioDiveInput', 'audioWaterInput']
+  const wiring = ({ routes, routeAmounts, chainLanes }) => ({ routes, routeAmounts, chainLanes })
+  let checked = 0
+  for (const [index, { name, options }] of m.presets.entries()) {
+    const input = inputs.find(key => options.routes?.[key] & 16)
+    if (!input) continue
+    checked++
+    const current = m.preset(index)
+    const prior = structuredClone(wiring(current))
+    for (const table of Object.values(prior)) delete table[input]
+    const restore = patch => m.restorePatch(index, patch, () => Error(name), name)
+    // Before these four inputs existed, a Spray-only edit omitted all three tables.
+    const edit = { $mix: 1, spray: 123 }
+    assert.deepEqual(wiring(restore(edit)), prior, name)
+    assert.deepEqual(wiring(m.readTourPatch(edit, name)), prior, name)
+    // Changes to just one table must not import the other two from the new preset.
+    const lanes = { ...prior.chainLanes, spray: 8 }
+    assert.deepEqual(wiring(restore({ ...edit, chainLanes: lanes })), { ...prior, chainLanes: lanes }, name)
+    for (const patch of [m.presetPatch(index, current), m.sparsePatch(index, { spray: 123 })]) {
+      assert.deepEqual(wiring(restore(patch)), wiring(current), name)
+      assert.deepEqual(wiring(m.readTourPatch(patch, name)), wiring(current), name)
+    }
+    const disconnected = { ...current, ...prior }
+    const reopened = restore(m.presetPatch(index, disconnected))
+    assert.deepEqual(wiring(reopened), prior, name)
+    assert.deepEqual(wiring(m.preset(index)), wiring(current), name)
+  }
+  assert.equal(checked, 30)
+})
+
 test('tour cues carry their own editable SC assignments', () => {
   for (const [tour, scene, key, lane] of [
     ['One Heat', 'Nine Tons on the One', 'audioHammerStrike', m.forgeSensor.trigger],

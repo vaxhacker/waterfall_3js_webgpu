@@ -56,7 +56,7 @@ import type { CameraRig } from './camera'
 import { debrisForms, debrisLimit, type DebrisForm } from './debris-design'
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
 import { draftFrame } from './frames'
-import { shapes, channels, themes, planetTypes, moonTypes, boltTypes, stocks, dropObjects, filters, distortions, motionDefaults, beds, controls, defaults, detail, liquids, shelters, horizons, looks, demos, plumageLevels, lettering, models, paths, presets, preset, presetView, regions, settingNames, sizes, skies, spaces, weatherTypes, type Parameter, type Settings } from './settings'
+import { shapes, channels, themes, planetTypes, moonTypes, boltTypes, stocks, dropObjects, filters, distortions, motionDefaults, beds, controls, defaults, detail, liquids, shelters, horizons, looks, demos, plumageLevels, lettering, models, paths, presets, preset, presetView, earlierSensorWiring, regions, settingNames, sizes, skies, spaces, weatherTypes, type Parameter, type Settings } from './settings'
 
 const choices = {
   lensProfile: lensProfiles,
@@ -275,7 +275,9 @@ function inheritGate(settings: Record<string, unknown>, supplied: Record<string,
 }
 
 /** Values that a patch leaves out although they are not those of its scene. */
-const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({ ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''] }))
+const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({
+  ...laterDefaults, ...earlierSensorWiring(index), ...earlierScenes[presets[index]?.name ?? ''],
+}))
 /** The settings of a scene that a patch always writes, edited or not. */
 const alwaysWritten = eachScene((index) => {
   const original = presetView(index), left = leftOut(index)
