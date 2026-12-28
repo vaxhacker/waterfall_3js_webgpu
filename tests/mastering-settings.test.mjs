@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { controls, defaults, preset, settingNames } from './src/sim/settings'
       export { laterDefaults } from './src/sim/later-settings'
+      export { wasDryMix } from './src/sim/legacy'
       export { combineRoutes, detectorValue } from './src/sim/route-value'
       export { shifted } from './src/controls/control-frame'
       export { eqPlan, eqCurve, eqRecipes, outputEQDefaults } from './src/sim/equalizer'
@@ -30,10 +31,22 @@ const mastering = tracks.flatMap(id => {
   return [keys.audioEqEngine, keys.audioEqOversample]
 })
 
-test('Tideglass preserves every 1.19 setting and control index, including legacy strip aliases', () => {
-  // Ordered names at a24b9edfb. Lock just the released prefix so future
-  // groups can append fields and labels and ranges can still evolve.
-  function prefix(keys, count, digest) {
+test('Tideglass preserves the order of surviving 1.19 settings and controls, including legacy strip aliases', () => {
+  // Reinsert only the eight retired Dry controls at their original positions
+  // in the test copy. Keep both released prefix digests from a24b9edfb intact.
+  function prefix(current, count, digest) {
+    const keys = [...current]
+    for (const [after, ...removed] of [
+      ['audioPulse', 'audioOrbit'],
+      ['audioNoise', 'audioDriveOff', 'audioCutoffOff', 'audioEchoOff', 'audioOrbitOff',
+        'audioDrive', 'audioCutoff', 'audioEcho'],
+    ]) {
+      for (const key of removed) {
+        assert.ok(m.wasDryMix(key), key)
+        assert.ok(!keys.includes(key), key)
+      }
+      keys.splice(keys.indexOf(after) + 1, 0, ...removed)
+    }
     assert.equal(createHash('sha256').update(keys.slice(0, count).join('\n')).digest('hex'), digest)
     const later = new Set(keys.slice(count))
     for (const key of mastering) assert.ok(later.has(key), key)
