@@ -395,7 +395,7 @@ test('EQ buses tune independently with a flat bypass and correctly centred param
   const frequencies = [30, 80, 300, 1000, 3600, 11000, 19000]
   for (const bus of ['chain', 'audio']) {
     const recipes = eqRecipes(bus)
-    assert.equal(Object.keys(recipes.Flat).length, 9 + 2 * model.bands.length * model.bandFields.length)
+    assert.equal(Object.keys(recipes.Flat).length, (bus === 'audio' ? 11 : 9) + 2 * model.bands.length * model.bandFields.length)
     for (const patch of Object.values(recipes)) {
       assert.ok(Object.keys(patch).every((k) => k.startsWith(bus + 'Eq')))
       assert.ok(eqCurve(bus, patch, frequencies).every(Number.isFinite))

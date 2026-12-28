@@ -42,7 +42,7 @@ export const fittedLandscape = { resortReplace: 0, hallCut: 1 }
 /** Effects that came after scenes were being shared, on every strip. */
 const laterEffects: readonly Processor[] = ['FUMAR0LE', 'AUDIOWARMER', 'Gate', ...colorNames, 'Converter']
 const effects = Object.fromEntries(Object.entries(insertDefaults)
-  .filter(([key]) => isSpaceInsert(key) || laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
+  .filter(([key]) => /Eq(Engine|Oversample)$/.test(key) || isSpaceInsert(key) || laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
 
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
@@ -79,4 +79,5 @@ export const laterDefaults = {
   ...videoDefaults,
   px24: null,
   ...beatDevil.defaults,
+  audioEqEngine: 0, audioEqOversample: 0,
 }

@@ -164,17 +164,18 @@ const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKi
 // Preserve the released 1.16 strip immediately after Monolith. Later
 // processors extend every strip, including this one, at the end of the file.
 function splitAudio<T extends object>(table: T) {
+  type Mastering = Extract<keyof T, `audio${string}Eq${'Engine' | 'Oversample'}`>
   type Space = Extract<keyof T, SpaceInsertKey>
-  type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space>
-  const original = {}, pipe = {}, space = {}
+  type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space | Mastering>
+  const original = {}, pipe = {}, space = {}, mastering = {}
   for (const [key, value] of Object.entries(table)) {
-    const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
+    const group = /Eq(Engine|Oversample)$/.test(key) ? mastering : isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
-  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>] as const
+  return [original as Omit<T, Pipe | Space | Mastering>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, mastering as Pick<T, Mastering>] as const
 }
-const [originalAudio, pipeDefaults, spaceDefaults] = splitAudio({ ...audio, ...insertDefaults })
-const [originalAudioControls, pipeControls, spaceControls] = splitAudio({ ...dials, ...insertControls })
+const [originalAudio, pipeDefaults, spaceDefaults, masteringDefaults] = splitAudio({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls, spaceControls, masteringControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // Extensions of older instruments follow the last group in their release.
@@ -531,6 +532,7 @@ export const controls = {
     ...core.packets.controls,
     audioBeatDevil: beatControl,
   } as const),
+  ...masteringControls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -686,6 +688,7 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
+  ...masteringDefaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

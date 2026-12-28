@@ -1,9 +1,10 @@
+import { masterCurve } from '../audio/mastering'
 export { createEqualizer, type EQScope } from './eq-graph'
 export { eqRecipes, eqPresets } from './eq-presets'
 
 export type EQBus = 'audio' | 'chain'
 export type EQLane = 0 | 1
-export type EQSolo = { lane: EQLane; band?: number }
+export type EQSolo = { lane: EQLane; band?: number; hunt?: boolean }
 export const eqModes = ['Stereo', 'Mid/Side', 'Left/Right'] as const
 // Stable numeric codes are also available to pins, automation and scene links.
 export const filterChoices = [
@@ -16,6 +17,8 @@ export const filterChoices = [
   ['High cut · 12 dB/oct', 'lowpass', 1],
   ['Low cut · 48 dB/oct', 'highpass', 4],
   ['High cut · 48 dB/oct', 'lowpass', 4],
+  ['Low cut · 24 dB/oct', 'highpass', 2],
+  ['High cut · 24 dB/oct', 'lowpass', 2],
 ] as const
 
 export const bands = [
@@ -34,11 +37,11 @@ type Filter = (typeof filterChoices)[number][1]
 export const bandFields = ['Hz', 'Gain', 'Q', 'Type', 'On'] as const
 type BandField = `${'' | 'Side'}${Band['id']}${(typeof bandFields)[number]}`
 export type EQField =
-  'Mix' | 'Trim' | 'LowCut' | 'HighCut' | 'Scale' | 'Width' | 'Mode' | 'Bypass' | 'Adaptive' | BandField
-type Key<B extends EQBus> = `${B}Eq${EQField}`
+  'Mix' | 'Trim' | 'LowCut' | 'HighCut' | 'Scale' | 'Width' | 'Mode' | 'Bypass' | 'Adaptive' | 'Engine' | 'Oversample' | BandField
+type Key<B extends EQBus> = Exclude<`${B}Eq${EQField}`, 'chainEqEngine' | 'chainEqOversample'>
 export type Tuning<B extends EQBus> = Record<Key<B>, number>
 type Dial = readonly [string, number, number, number, string]
-export const eqKey = <B extends EQBus>(bus: B, field: EQField): Key<B> => `${bus}Eq${field}`
+export const eqKey = <B extends EQBus>(bus: B, field: EQField): Key<B> => `${bus}Eq${field}` as Key<B>
 export const bandID = (lane: EQLane, id: Band['id']) => `${lane ? 'Side' : ''}${id}` as const
 export const hasGain = (type: Filter) => type === 'peaking' || type.endsWith('shelf')
 export const hasQ = (type: Filter) => !type.endsWith('shelf')
@@ -56,7 +59,7 @@ function schema<B extends EQBus>(bus: B) {
       hint + (bus === 'chain' ? ' Only the detector changes.' : ' Affects playback and recording.')
   }
   add('Mix', 100, ['Mix', 0, 100, 1, '%'], 'Blend the filtered signal with the original. Zero bypasses EQ.')
-  add('Trim', 0, ['Trim', -24, 6, 0.1, 'dB'], 'Lower the filtered level to leave room for boosts.')
+  add('Trim', 0, ['Trim', -24, bus === 'audio' ? 12 : 6, 0.1, 'dB'], 'Lower the filtered level to leave room for boosts.')
   add('LowCut', 0, ['Low cut', 0, 1200, 1, 'Hz'], 'Roll off rumble in both channels. Zero opens the low end.')
   add(
     'HighCut',
@@ -107,14 +110,15 @@ function schema<B extends EQBus>(bus: B) {
       add(
         `${key}Gain`,
         0,
-        [title + ' gain', -18, 18, 0.1, 'dB'],
+        // A hundredth preserves old tenths as well as 0.04 dB mastering steps.
+        [title + ' gain', -24, 24, 0.01, 'dB'],
         'Boost or cut a bell or shelf. Other shapes keep this value for later.',
       )
       add(
         `${key}Q`,
         1,
-        [title + ' Q', 0.15, 16, 0.05, ''],
-        'Raise Q for a tighter band or more resonance at a cut. Shelves use a fixed slope.',
+        [title + ' Q', 0.05, 20, 0.01, ''],
+        'Raise Q to narrow a bell. TIDEGLASS shelves and 24 dB cuts use Q from 0.35 to 1.41.',
       )
       add(
         `${key}Type`,
@@ -129,6 +133,12 @@ function schema<B extends EQBus>(bus: B) {
         `Set band ${id} to 0 to skip it or 1 to apply it. Your edits are kept.`,
       )
     }
+  }
+  if (bus === 'audio') {
+    add('Engine', 0, ['EQ engine', 0, 4, 1, ''],
+      '0 Classic, 1 TIDEGLASS minimum phase, 2–4 linear phase at standard, high or maximum resolution. Longer filters delay live notes.')
+    add('Oversample', 0, ['Oversampling', 0, 1, 1, ''],
+      'Design TIDEGLASS filters at twice the mix rate. The output device and recording rate stay the same.')
   }
   return { defaults, controls, advice }
 }
@@ -161,16 +171,23 @@ export function eqPoints<B extends EQBus>(bus: B, s: Tuning<B>, lane: EQLane): T
 // Cascade the four pole pairs of an eighth-order Butterworth cut. Move the
 // last pair with Q so the corner gain matches the 12 dB/oct version.
 const poles = [1, 3, 5, 7].map((k) => 0.5 / Math.cos((k * Math.PI) / 16))
-function stages(points: readonly TonePoint[], scale: number, adaptive: boolean) {
+function stages(points: readonly TonePoint[], scale: number, adaptive: boolean, mastering: boolean) {
   const result: Section[] = []
   for (const { active, type, hz, gain, q, passes } of points) {
     const db = gain * scale
     if (active === false || (hasGain(type) && !db)) continue
-    if (passes === 4) {
+    if (passes === 2) {
+      // Two second-order sections give a fourth-order Butterworth cut at
+      // Q = 1. Scale the second pole pair to vary resonance at the corner.
+      result.push({ type, hz, gain: 0, q: 0.5 / Math.cos(Math.PI / 8) },
+        { type, hz, gain: 0, q: Math.min(1.41, Math.max(.35, q)) * 0.5 / Math.cos(3 * Math.PI / 8) })
+    } else if (passes === 4) {
       for (const [i, pole] of poles.entries())
         result.push({ type, hz, gain: 0, q: i === 3 ? pole * q * Math.SQRT2 : pole })
     } else {
-      const width = adaptive && type === 'peaking' ? q * 2 ** (Math.abs(db) / 18) : q
+      const width = mastering && type.endsWith('shelf') ? Math.min(1.41, Math.max(.35, q))
+        : mastering && (type === 'highpass' || type === 'lowpass') ? Math.SQRT1_2
+        : adaptive && type === 'peaking' ? q * 2 ** (Math.abs(db) / 18) : q
       result.push({ type, hz, gain: hasGain(type) ? db : 0, q: width })
     }
   }
@@ -189,6 +206,8 @@ function audition({ type, hz, q }: TonePoint): Section {
 // are applied before decoding. The parallel dry signal always stays stereo.
 export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
   const value = (key: EQField) => s[eqKey(bus, key)]
+  const engine = bus === 'audio' ? Math.round(value('Engine') || 0) : 0
+  const oversample = engine > 0 && value('Oversample') >= .5
   const mode = Math.round(value('Mode'))
   const mix = value('Bypass') >= 0.5 ? 0 : value('Mix') / 100
   const trim = 10 ** (value('Trim') / 20)
@@ -206,13 +225,15 @@ export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
     const points = active ? eqPoints(bus, s, i) : []
     const filters =
       active && isolate !== undefined
-        ? [audition(points[isolate]!)]
-        : stages(points, value('Scale') / 100, value('Adaptive') >= 0.5)
+        ? [monitor?.hunt
+          ? { type: 'bandpass' as const, hz: points[isolate]!.hz, q: 14, gain: 0 }
+          : audition(points[isolate]!)]
+        : stages(points, value('Scale') / 100, value('Adaptive') >= 0.5, engine > 0)
     const level = !active ? 0 : i && isolate === undefined ? width : 1
     return { filters, level }
   }
   return {
-    common,
+    engine, oversample, common,
     mode: mix ? mode : 0,
     lanes: [lane(0), lane(1)] as const,
     dry: monitor ? 0 : 1 - mix,
@@ -259,6 +280,11 @@ export function eqCurve<B extends EQBus>(
 ) {
   const plan = eqPlan(bus, s, solo)
   const channel = plan.lanes[plan.mode ? lane : 0]
+  if (plan.engine) {
+    const wet = plan.wet * channel.level
+    if (!wet) return frequencies.map(() => 20 * Math.log10(Math.max(1e-6, plan.dry)))
+    return masterCurve([...plan.common, ...channel.filters], rate, plan.engine, plan.oversample, frequencies, wet, plan.dry)
+  }
   const angle = (hz: number) => Math.min(0.49, hz / rate) * 2 * Math.PI
   const sections = [...plan.common, ...channel.filters].map(({ hz, gain, type, q }) =>
     coefficients(type, angle(hz), gain, q),

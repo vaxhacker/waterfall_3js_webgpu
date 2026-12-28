@@ -1,3 +1,5 @@
+import { masterDelay } from '../audio/mastering'
+import { masteringLane } from './mastering-path'
 import { atAudioTime, audioNodes, stereoAnalysers } from './audio-nodes'
 import { eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from './equalizer'
 
@@ -6,8 +8,11 @@ type Bank = Plan['common']
 
 // Identical shapes keep their history on every knob movement. Topology
 // changes get a separate, short crossfade rather than a live type switch.
-function sameBank(a: Bank, b: Bank) {
-  return a.length === b.length && a.every(({ type }, i) => type === b[i]!.type)
+function sameBank(a: Bank, b: Bank, fixed: boolean) {
+  return a.length === b.length && a.every(({ type, hz, q, gain }, i) => {
+    const next = b[i]!
+    return type === next.type && (!fixed || (hz === next.hz && q === next.q && gain === next.gain))
+  })
 }
 
 function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
@@ -52,7 +57,9 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
     return { end, update }
   }
 
-  const common = cascade(entry, plan.common)
+  // A mastering lane combines the two common cuts and its eight bands
+  // before windowing. Cascading separate long kernels would add their delays.
+  const common = cascade(entry, plan.engine ? [] : plan.common)
   function split() {
     if (!plan.mode) return [common.end]
     const split = ctx.createChannelSplitter(2)
@@ -74,12 +81,28 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
     return [primary, secondary]
   }
   const paths = split().map((source, i) => {
-    const bank = cascade(source, plan.lanes[i]!.filters, plan.mode ? 1 : 2)
+    const filters = plan.lanes[i]!.filters
+    const channels = plan.mode ? 1 : 2
+    const bank = plan.engine
+      ? masteringLane(source, [...plan.common, ...filters], plan.engine, plan.oversample, channels, nodes)
+      : cascade(source, filters, channels)
     const fader = gain(plan.lanes[i]!.level)
     nodes.push(fader)
     bank.end.connect(fader)
     return { bank, fader }
   })
+  // Keep the delayed dry signal inside its owning path so an engine
+  // transition never mixes the new response with the previous dry tap.
+  const frames = masterDelay(ctx.sampleRate, plan.engine, plan.oversample)
+  const wet = frames ? gain(plan.wet) : level
+  const dry = frames ? gain(plan.dry) : undefined
+  if (dry) {
+    const delay = ctx.createDelay(frames / ctx.sampleRate + .001)
+    delay.delayTime.value = frames / ctx.sampleRate
+    entry.connect(delay).connect(dry).connect(level)
+    wet.connect(level)
+    nodes.push(delay, dry, wet)
+  }
   if (plan.mode) {
     const merge = ctx.createChannelMerger(2)
     nodes.push(merge)
@@ -94,18 +117,23 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
       b.connect(merge, 0, 0)
       b.connect(invert).connect(merge, 0, 1)
     } else b.connect(merge, 0, 1)
-    merge.connect(level)
-  } else paths[0]!.fader.connect(level)
+    merge.connect(wet)
+  } else paths[0]!.fader.connect(wet)
 
   return {
     matches(next: Plan) {
       return (
+        plan.engine === next.engine && plan.oversample === next.oversample &&
         plan.mode === next.mode &&
-        sameBank(plan.common, next.common) &&
-        paths.every((_, i) => sameBank(plan.lanes[i]!.filters, next.lanes[i]!.filters))
+        sameBank(plan.common, next.common, !!plan.engine) &&
+        paths.every((_, i) => sameBank(plan.lanes[i]!.filters, next.lanes[i]!.filters, !!plan.engine))
       )
     },
     update(next: Plan, initial: boolean) {
+      if (dry && !initial) {
+        set(dry.gain, next.dry, .004)
+        set(wet.gain, next.wet, .004)
+      }
       common.update(next.common, initial)
       for (let i = 0; i < paths.length; i++) {
         const { bank, fader } = paths[i]!
@@ -187,6 +215,7 @@ function plotReader(tap: AudioNode, release: () => void) {
 export interface EQScope {
   readonly sampleRate: number
   open(pre: boolean): ReturnType<typeof plotReader>
+  tap(pre: boolean): { node: AudioNode; close(): void }
   monitor(solo?: EQSolo): void
 }
 
@@ -195,7 +224,7 @@ export interface EQScope {
 export function createEqualizer<B extends EQBus>(
   ctx: BaseAudioContext, bus: B, deferred?: () => Tuning<B> | undefined,
 ) {
-  const { gain, set, initialize, lead } = audioNodes(ctx)
+  const { gain, initialize, lead } = audioNodes(ctx)
   const input = gain(1)
   const output = gain(1)
   const direct = gain(1)
@@ -203,7 +232,7 @@ export function createEqualizer<B extends EQBus>(
   input.channelCount = 2
   input.connect(direct).connect(output)
 
-  const readers = new Set<ReturnType<typeof plotReader>>()
+  const readers = new Set<{ close(): void }>()
   const keys = Object.keys(bus === 'audio' ? outputEQDefaults : inputEQDefaults) as (keyof Tuning<B>)[]
   const snapshot = new Float64Array(keys.length)
   const retiring: { at: number; path: ReturnType<typeof wetPath> }[] = []
@@ -225,6 +254,16 @@ export function createEqualizer<B extends EQBus>(
     }
   }
   let opened = -1
+  let seconds = 0
+  let pending: (() => void) | undefined
+  let queued = false
+  const targets = new WeakMap<AudioParam, number>()
+  function fade(param: AudioParam, value: number, start: number, first: boolean) {
+    if (!first && targets.get(param) === value) return
+    targets.set(param, value)
+    if (first) initialize(param, value)
+    else param.setTargetAtTime(value, start, .004)
+  }
   let active: ReturnType<typeof wetPath> | undefined
   let latest: Tuning<B> | undefined
   let processing = false
@@ -248,40 +287,94 @@ export function createEqualizer<B extends EQBus>(
     }
     if (!changed) return
     const plan = eqPlan(bus, s, solo)
+    const wait = plan.wet ? masterDelay(ctx.sampleRate, plan.engine, plan.oversample) / ctx.sampleRate : 0
+    // A knob drag can send dozens of kernel edits during one Max delay.
+    // Finish the current handoff, then apply just the most recent frame.
+    // A bypass or latency change must follow the mixer clock immediately.
+    if (pending && !first && wait === seconds && !force) {
+      queued = true
+      return
+    }
+    if (pending) {
+      pending()
+      pending = undefined
+      queued = false
+    }
+    seconds = wait
     // Choosing a lane view alone must not allocate a stereo matrix.
-    const process = !!(plan.wet && (plan.common.length ||
+    const process = !!(plan.wet && (wait || plan.common.length ||
       plan.lanes.some(lane => lane.filters.length || (plan.mode && lane.level !== 1))))
     processing = process || Math.abs(plan.dry + plan.wet - 1) > 1e-8
-    if (active && (!process || !active.matches(plan))) {
+    const replace = process && !active?.matches(plan)
+    const fill = !first && replace ? wait : 0
+    const start = now + lead + fill
+    if (fill) {
+      const previous = active
+      const before = targets.get(direct.gain)
+      const cancel = atAudioTime(ctx, start + .024, () => {
+        pending = undefined
+        if (queued && latest) {
+          queued = false
+          update(latest, true)
+        }
+      })
+      // A bypass, solo release or new resolution may supersede the edit
+      // before its kernel is ready. Revoke both halves of the future fade.
+      // Otherwise a stale mute can silence the dry wire well after bypass.
+      pending = () => {
+        cancel()
+        if (ctx.currentTime >= start) return
+        active?.disconnect()
+        active = previous
+        direct.gain.cancelScheduledValues(start)
+        if (before !== undefined) targets.set(direct.gain, before)
+        if (previous) {
+          previous.level.cancelScheduledValues(start)
+          targets.delete(previous.level)
+          if (retiring.at(-1)?.path === previous) retiring.pop()
+        }
+        opened = -1
+      }
+    }
+    if (active && (!process || replace)) {
       // A suspended clock can still receive edits. Discard an unplayed
       // replacement instead of queuing more fades at the same time.
-      if (first || opened === now) active.disconnect()
+      if (first || (!fill && opened === now)) active.disconnect()
       else {
-        set(active.level, 0, 0.004)
-        retiring.push({ path: active, at: now + lead + 0.064 })
+        fade(active.level, 0, start, false)
+        retiring.push({ path: active, at: start + .064 })
         // The last edit may be followed by no further updates.
         collect()
       }
       active = undefined
     }
-    const dry = plan.dry + (process ? 0 : plan.wet)
-    if (first) initialize(direct.gain, dry)
-    else set(direct.gain, dry, 0.004)
+    const dry = wait ? 0 : plan.dry + (process ? 0 : plan.wet)
+    fade(direct.gain, dry, start, first)
     if (process) {
       const created = !active
       if (created) opened = now
       active ??= wetPath(input, output, plan)
       active.update(plan, first || created)
-      if (first) initialize(active.level, plan.wet)
-      else {
-        // It crosses with the dry wire, so both must start at the same moment.
-        if (created) initialize(active.level, 0)
-        set(active.level, plan.wet, 0.004)
-      }
+      if (created && !first) initialize(active.level, 0)
+      fade(active.level, wait ? 1 : plan.wet, start, first)
     }
   }
   const scope: EQScope = {
     sampleRate: ctx.sampleRate,
+    tap(pre) {
+      const source = pre ? input : output
+      const node = ctx.createGain()
+      const tap = { node, close() {
+        if (!readers.delete(tap)) return
+        source.disconnect(node)
+        node.disconnect()
+      } }
+      if (!closed) {
+        source.connect(node)
+        readers.add(tap)
+      }
+      return tap
+    },
     open(pre) {
       const reader = plotReader(pre ? input : output, () => readers.delete(reader))
       if (closed) reader.close()
@@ -301,6 +394,7 @@ export function createEqualizer<B extends EQBus>(
     if (closed) return
     closed = true
     release?.()
+    pending?.()
     for (const reader of readers) reader.close()
     for (const { path } of retiring) path.disconnect()
     retiring.length = 0
@@ -309,6 +403,7 @@ export function createEqualizer<B extends EQBus>(
   }
   return {
     input, output, update, scope, disconnect,
+    get seconds() { return seconds },
     get processing() { return processing },
     get observed() { return !!(solo || readers.size) },
   }
