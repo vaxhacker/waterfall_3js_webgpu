@@ -131,19 +131,41 @@ export function plantSite(
   return best
 }
 
+// Tall canes rooted in the two side chutes cross the falls several metres
+// above their feet. Reserve the full run from the lip to the plunge, with
+// room for the crown to sway. Flow and wind can change without rebuilding
+// the bank, so the planting line stays fixed.
+function bambooChute(x: number, z: number) {
+  return z > -3.9 && z < 0.28 && Math.abs(x - poolAxis) < 4.45
+}
+
 /** The spot for a stalk of hemp or bamboo, chosen on `places` and with the
  * height of `terrain`, the land that is drawn. Both are one on a computer. */
 export function stalkSite(
   terrain: Terrain, places: Terrain, x: number, z: number, species: 'hemp' | 'bamboo', s: Settings | undefined,
   taken: Pick<Site, 'x' | 'z'>[], bounds: ReturnType<typeof poolSite> | undefined,
 ) {
-  const site = plantSite(places, x, z, species, s, 25, taken, bounds)
+  function find(ground: Terrain, x: number, z: number) {
+    const site = plantSite(ground, x, z, species, s, 25, taken, bounds)
+    if (!site || species !== 'bamboo' || !s || s.riverEnabled || !bambooChute(site.x, site.z)) return site
+    // Look along the same bank, outwards first. Work in bank coordinates
+    // so widening the mouth does not send the search into open water.
+    const side = Math.sign(site.x - poolAxis)
+    for (let step = 0; step < 9; step++) {
+      const along = step < 3 ? site.z + 0.55 * step : 0.56 + (step - 3) * 0.64
+      const edge = step < 3 ? 4.65 : 3.86
+      const across = bankPosition(s, poolAxis + side * edge, along)
+      const move = plantSite(ground, across, along, species, s, 25, taken, bounds)
+      if (move && !bambooChute(move.x, move.z)) return move
+    }
+  }
+  const site = find(places, x, z)
   if (!site || places === terrain) return site
   const y = terrain.at(site.x, site.z)
   if (y >= shore && Math.abs(y - site.y) < 0.2) return { ...site, y }
   // The stone is smaller here and leaves the stalk in water or on another
   // level. It looks for its footing around that place instead.
-  return plantSite(terrain, site.x, site.z, species, s, 25, taken, bounds)
+  return find(terrain, site.x, site.z)
 }
 
 /** The ground on which the stalks of a light land choose their places: its own,
