@@ -10,8 +10,12 @@ import { emit } from './events'
 import { RotaryDrag } from './rotary'
 import styles from './styles/vintage-panel.css'
 
-const format = (d: Dial, x: number) =>
-  d.titles?.[d.stops!.indexOf(x)] ?? (d.unit === 'Hz' && x === 0 ? 'Off' : x + (d.unit ? ' ' + d.unit : ''))
+const format = (d: Dial, x: number) => {
+  if (d.titles) return d.titles[d.stops!.indexOf(x)]
+  if (d.unit === 'Hz' && x === 0) return 'Off'
+  if (d.stops && x >= 1000 && (d.unit === 'Hz' || d.unit === 'Ω')) return x / 1000 + 'k' + d.unit
+  return x + (d.unit ? ' ' + d.unit : '')
+}
 // The plot shows the nominal filter and output trim. Electronics change
 // the audio, but do not change this trace. Circuit still changes its rate.
 const colorOnly = new Set(['pre', 'drive', 'bias', 'core', 'wear', 'spread'])
@@ -257,7 +261,8 @@ export class VintagePanel extends LitElement {
       const raw = Number((e.currentTarget as HTMLInputElement).value)
       set(d.log ? Math.round(d.min * (d.max / d.min) ** (raw / 2000)) : raw)
     }
-    return html`<div class="control" data-key=${d.key}>
+    const wide = d.unit === 'dB/oct' || d.titles?.some((t) => t.length > 6)
+    return html`<div class=${wide ? 'control wide' : 'control'} data-key=${d.key}>
       <span>${d.label}</span>
       ${
         d.stops

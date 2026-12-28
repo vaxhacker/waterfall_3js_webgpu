@@ -321,6 +321,11 @@ try {
         .locator('dialog')
         .evaluate((el) => [el.clientWidth, el.scrollWidth, el.querySelectorAll('.control').length])
       assert.ok(dims[1] <= dims[0] + 1 && dims[2] >= 9, id + ' ' + dims)
+      if (id === 'program') {
+        const air = page.locator('[data-key=air] option:checked')
+        assert.equal(await air.textContent(), '10kHz')
+        assert.equal(await air.getAttribute('value'), '10000')
+      }
       if (['program', 'master', 'tracking'].includes(id)) {
         await page.locator('dialog').evaluate((el) => (el.scrollTop = 0))
         await page.screenshot({ path: '.cache/' + id + '-' + width + '.png' })
