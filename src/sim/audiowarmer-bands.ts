@@ -17,7 +17,11 @@ export function bandBend(
     active = false
     first.clear()
     second.clear()
-    amount = db = 0
+    // Sleep empties the interpolators. The knobs are still where the
+    // player left them. No message arrives to set them again on wake.
+    // Start the next transient with the full bend, as for a new board.
+    db = goal
+    amount = power(goal)
   }
   function set(value: number, quiet: boolean) {
     goal = value

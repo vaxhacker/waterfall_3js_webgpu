@@ -82,6 +82,8 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       return weight * line[start < 0 ? start + line.length : start]!
     }
     if (at < 0) at += line.length
+    // A read just shy of zero can round to one whole turn on wrap.
+    if (at >= line.length) at = 0
     const i = Math.floor(at)
     return line[i]! + (at - i) * (line[i + 1 === line.length ? 0 : i + 1]! - line[i]!)
   }

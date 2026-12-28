@@ -4,6 +4,7 @@
  * both arrive together. Until it runs, and where worklets are missing, the dry
  * sound passes. BLKH0LE has its own wiring, because its tail outlives a move.
  */
+import { workletInput } from './worklet-input'
 import { audioModule, sceneFailure } from './audio-module'
 import { audioNodes, peakReader } from './audio-nodes'
 import { afterFade } from './audio-timing'
@@ -51,9 +52,11 @@ declare const currentTime: number
 declare class AudioWorkletProcessor { readonly port: MessagePort }
 declare function registerProcessor(name: string, processor: new (options: { processorOptions: object }) => AudioWorkletProcessor): void
 
-function register(name: string, make: (rate: number, first: object) => StripKernel<object>) {
+function register(name: string, channel: typeof workletInput, make: (rate: number, first: object) => StripKernel<object>) {
   class Strip extends AudioWorkletProcessor {
     private readonly dsp: StripKernel<object>
+    private readonly left = channel()
+    private readonly right = channel()
     private open = true
     constructor({ processorOptions }: { processorOptions: object }) {
       super()
@@ -68,14 +71,18 @@ function register(name: string, make: (rate: number, first: object) => StripKern
     }
     process([input]: Float32Array[][], [output]: [[Float32Array, Float32Array]]) {
       if (!this.open) return false
-      this.dsp.process(currentTime, input?.[0], input?.[1], output[0], output[1])
+      // Keep the distinction between a mono feed and a disconnected
+      // strip. Kernels use it to drain their tails or sleep. Remove a
+      // bad sample before it can reach either the dry tap or a loop.
+      const l = input?.[0], r = input?.[1]
+      this.dsp.process(currentTime, l && this.left(l), r && this.right(r), output[0], output[1])
       return true
     }
   }
   registerProcessor(name, Strip)
 }
 /** The text of a worklet. `make` is the source of a function of rate and first frame. */
-export const stripProcessor = (name: string, make: string) => `(${register.toString()})('${name}', ${make})`
+export const stripProcessor = (name: string, make: string) => `(${register.toString()})('${name}', ${workletInput.toString()}, ${make})`
 
 type VolumeFrame = { loudness?: number }
 

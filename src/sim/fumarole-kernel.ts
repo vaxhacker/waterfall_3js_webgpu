@@ -23,6 +23,11 @@ export function ventKernel(
   // Frequencies and levels are worked out once for so many frames, and glide between.
   const span = 16
   const times = rate < 80000 ? 2 : 1, fast = times * rate
+  // The two-pole section uses tan(π f / fast). On a 16 kHz export
+  // the internal clock runs at 32 kHz. A 20 kHz request would put
+  // the tangent on its negative branch and turn damping into gain.
+  // Leave the authored dial alone. Report the corner we actually use.
+  const top = Math.min(20000, .499 * fast)
   const ease = (seconds: number) => -Math.expm1(-span / (seconds * rate))
   const handEase = ease(.022) // for what a hand, a macro or an LFO moves, sent with each picture
   const moveEase = ease(.0025) // for hits and the sweep, which are worked out here
@@ -207,7 +212,7 @@ export function ventKernel(
         const side = 2 * ear + vent
         moved[side] = moved[side]! + (motion * along - moved[side]!) * move
         const octave = home[vent]! + moved[side]! + (ear ? .5 : -.5) * levels.spread
-        const hz = Math.min(20000, Math.max(20, 2 ** octave))
+        const hz = Math.min(top, Math.max(20, 2 ** octave))
         corner[side] = Math.tan(Math.PI * hz / fast)
         // High notes are held back earlier. They are the ones that hurt.
         curb[side] = (.16 + .5 * ring) * Math.min(8, Math.sqrt(1 + (hz / 1600) ** 2))

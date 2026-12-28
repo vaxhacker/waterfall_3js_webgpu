@@ -394,3 +394,46 @@ test('live mastering edits respect stereo silence and the sample ceiling from 8 
     }
   }
 })
+
+test('Three keeps its warmth after sleep even if the valve controls never send another frame', () => {
+  const hit = tone(700, .22, .04)
+  function recall(bend, edit) {
+    const s = { ...plain, audioWarmModel: 0, audioWarmValve: 0, audioWarmBands: 1,
+      audioWarmLowBend: bend, audioWarmMidBend: bend, audioWarmHighBend: bend, audioWarmGrid: 15 }
+    const dsp = m.makeWarmth(48000, s)
+    play(dsp, hit)
+    play(dsp, new Float32Array(blocks(2)))
+    // Grid is parked with Original. Its only effect here is delivering
+    // another settings frame. Both boards should wake up already warm.
+    if (edit) dsp.update({ ...s, audioWarmGrid: 21 })
+    return play(dsp, hit)
+  }
+  for (const db of [0, 6, 24]) assert.deepEqual(recall(db, false), recall(db, true))
+  assert.notDeepEqual(recall(0, false), recall(24, false))
+})
+
+test('a parked split or dry filter cannot store a strike for the next Mix or Bands edit', () => {
+  for (const change of [{ audioWarmBands: 0 }, { audioWarmMix: 100 }]) {
+    const s = { ...plain, audioWarmDrive: 24, audioWarmBands: 1, audioWarmMix: 37,
+      audioWarmLowBend: 13, audioWarmMidBend: 18, audioWarmHighBend: 17, audioWarmLowHz: 45 }
+    const dsp = m.makeWarmth(48000, s)
+    const a = tone(78, .42, .1).subarray(0, 128), b = tone(440, .075, .1).subarray(0, 128)
+    const l = new Float32Array(128), r = new Float32Array(128)
+    function run(count) {
+      let top = 0
+      while (count--) {
+        dsp.process(0, a, b, l, r)
+        top = Math.max(top, loudest(l))
+      }
+      assert.ok(loudest(r) > .001)
+      return top
+    }
+    assert.ok(run(26) > .001)
+    dsp.update({ ...s, ...change })
+    run(115) // Finish the 22 ms slew and park the branch with audio present.
+    a.fill(0)
+    run(750) // Two seconds of silence on just the left. The strip stays awake.
+    dsp.update(s)
+    assert.ok(run(34) < .00001, JSON.stringify(change))
+  }
+})
