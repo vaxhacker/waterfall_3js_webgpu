@@ -177,6 +177,35 @@ test('a queued command loses its turn to a pointer, but not to the title taking 
   assert.equal(again(), false)
 })
 
+test('a folder takes the keyboard without changing the editor to return to', async () => {
+  const { windows, events, panel } = desk()
+  panel('designer')
+  const editor = await windows.show('designer')
+  const queued = windows.watchFocus()
+  const folder = windows.claimFocus()
+  assert.equal(windows.closable, 'designer')
+  assert.equal(queued(), false)
+  assert.equal(editor.current(), false)
+  assert.equal(folder(), true)
+  await windows.show('designer')
+  assert.equal(folder(), false)
+  assert.deepEqual(events, ['open designer', 'focus designer', 'again designer', 'focus designer'])
+})
+
+test('a folder can supersede a pending keyboard return and another folder', async () => {
+  const { windows, host, events } = desk()
+  windows.toggle('explorer', false)
+  windows.toggle('explorer')
+  const first = windows.claimFocus()
+  const second = windows.claimFocus()
+  await host.updateComplete
+  assert.equal(first(), false)
+  assert.equal(second(), true)
+  assert.deepEqual(events, ['open explorer', 'leave explorer'])
+  host.dispatchEvent(new Event('pointerdown'))
+  assert.equal(second(), false)
+})
+
 test('tour and session changes keep Escape aligned without launching or taking focus', async () => {
   const { windows, events, host } = desk()
   windows.setVisible('input', true)
