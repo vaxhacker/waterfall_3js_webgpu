@@ -1,3 +1,4 @@
+import { dubLooks, penLooks } from '../sim/picture-devices'
 import { apolloGenesis, apolloPresets } from '../sim/apollo-design'
 import { aviaryPresets } from '../sim/aviary'
 import { bashPrograms } from '../sim/bash-programs'
@@ -187,6 +188,8 @@ export const appBanks = {
   wrlds: { recipes: webRecipes, base: webWorld.defaults },
   orrery: { recipes: orreryPrograms },
   moonbeamz: { recipes: moonbeamPrograms },
+  videodub: { recipes: dubLooks },
+  lightwriter: { recipes: penLooks },
   videofx: { recipes: videoEffectLooks },
   demo: { recipes: demoPrograms },
   julia: { recipes: juliaPrograms },

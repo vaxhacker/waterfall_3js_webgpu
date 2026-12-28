@@ -44,7 +44,8 @@ export function videoUniforms(
   digitalHistory: boolean,
   analogHistory: boolean,
   sim?: Pick<Simulation, 'videoPaces'>,
-  time = 0
+  time = 0,
+  delayed = false
 ) {
   const speed = videoPace(s)
   const shifts = sim?.videoPaces.apart(s, time)
@@ -53,7 +54,7 @@ export function videoUniforms(
   const rack = rackActive(s)
   return [
     +bashActive(s),
-    +rack,
+    +(rack || delayed),
     +digitalHistory,
     +analogHistory,
     s.bashSort,

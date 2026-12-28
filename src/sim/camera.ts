@@ -1,3 +1,4 @@
+import { shakeAngles } from './picture-devices'
 import { photoProjection, type FilmOffset, type PhotoPlan } from './photo'
 import { activeProfile, angleOfView, focalLength, lensCharacter, lensFrame, lensSource, magnifierSource } from './lens'
 import { airSource } from './optics'
@@ -283,7 +284,7 @@ export class CameraRig {
       this.target.add(new Vector3(x, y, z).multiplyScalar(speed).applyQuaternion(this.camera.quaternion)).clampScalar(-limit, limit)
     }
     if (held || this.manualLens) return moving || passing || !!flight || this.auto
-    const sway = !this.reducedMotion && (s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
+    const sway = !this.reducedMotion && (s.rigShake > 0 || s.rigBuzz > 0 || (s.rigKick > 0 && this.arrival < 1.5) || s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
     const diving = s.diveEnabled && this.dive.advance(dt, s, this.reducedMotion)
     return diving || sway || moving || passing || !!flight || this.auto || s.path !== 'Manual'
   }
@@ -457,6 +458,13 @@ export class CameraRig {
 
   private project(offset: number) {
     const { camera } = this
+    const s = this.picture
+    if (s && !this.reducedMotion && (s.rigShake || s.rigBuzz || s.rigKick)) {
+      const [pitch, yaw, roll] = shakeAngles(s, this.arrival)
+      camera.rotateX(pitch)
+      camera.rotateY(yaw)
+      camera.rotateZ(roll)
+    }
     camera.updateMatrixWorld()
     camera.updateProjectionMatrix()
     camera.projectionMatrix.elements[8] = offset

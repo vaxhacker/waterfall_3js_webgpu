@@ -1,3 +1,6 @@
+import { routedPicture } from '../sim/video-router'
+import { LightWriter } from './light-writer'
+import { PicturePasses } from './picture-passes'
 import { sceneFrame } from '../sim/scene-frame'
 import { originalScale, type GeometryScale } from '../sim/geometry-detail'
 import { linearProjection } from './scan-visibility'
@@ -610,6 +613,8 @@ export class Renderer {
   private boil = false
   private readonly looks: Looks
   private relief?: Relief
+  private lightWriter?: LightWriter
+  private picturePasses?: PicturePasses
   private videoEffects: VideoEffects | undefined
 
   // Queue shared shader work while the worker builds the opening scene.
@@ -1106,7 +1111,7 @@ export class Renderer {
     }
     if (s.shutter) p.warm('shutter')
     if (s.patternMix) p.warmOwn('wet patterns', (inTurn) => warmPatterns(this.device, inTurn))
-    const filtered = displayActive(s) || rackActive(s) || bashActive(s), passedOn = morph || videoEffectsActive(s)
+    const filtered = !!s.dubMix || displayActive(s) || rackActive(s) || bashActive(s), passedOn = morph || videoEffectsActive(s)
     if (bashActive(s)) p.warm('dataBus')
     if (rackActive(s)) p.warm('rack')
     if (riftActive(s)) p.warm('rescan')
@@ -1366,6 +1371,7 @@ export class Renderer {
   clear() {
     this.reset = true
     this.iceCone?.restart()
+    this.picturePasses?.release()
     this.videoEffects?.forget()
     this.returnLoop.destroy()
     this.packets.destroy()
@@ -1590,6 +1596,8 @@ export class Renderer {
     this.grid?.destroy()
     this.patterns?.destroy()
     this.relief?.destroy()
+    this.picturePasses?.destroy()
+    this.lightWriter?.destroy()
     this.videoEffects?.destroy()
     this.darkroom?.grid.destroy()
     delete this.darkroom
@@ -1616,6 +1624,7 @@ export class Renderer {
     this.releaseWaterLight()
     this.returnLoop.destroy()
     this.packets.destroy()
+    this.picturePasses?.release()
     this.relief?.release()
     this.videoEffects?.rest()
     this.releaseFixedShadow()
@@ -1860,7 +1869,7 @@ export class Renderer {
     display?: DisplayPass,
     layer?: { source: true; width: number; height: number } | (Reveal & { source: false; image: GPUTexture }),
   ) {
-    s = sceneFrame(weatherFrame(s, sim.time, sim.airMotion))
+    s = routedPicture(sceneFrame(weatherFrame(s, sim.time, sim.airMotion)))
     if (s.worksEnabled) s = sim.waterFrame(s)
     const world = layer?.source === false ? layer.image : undefined
     const q = detail.indexOf(s.quality)
@@ -1983,6 +1992,7 @@ export class Renderer {
       })
     }
     const recording = !film && !inspecting && !layer?.source
+    const echo = recording && !maskPreview && !!s.dubMix
     const packetReady = recording && this.packets.prepare(device, w, h, sim.time, digital && !!(s.bashHold || s.bashMosh))
     const returnReady = recording && this.returnLoop.prepare(device, w, h, sim.time, analog && !s.rackLoopOff && !!s.rackReturn, s.rackFreeze)
     const sunSide = shadowSide(s, this.miniature)
@@ -2916,7 +2926,7 @@ export class Renderer {
         +(misty && rays >= 2 && s.shadows), +!fog, +focused, this.rayScale,
         surface ? s.rockScan / 100 : 0, columns, rt.mirror.height,
         photoreal && s.model === 'Physical' ? cinema?.light ?? 0 : 0)
-      real.push(...videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime))
+      real.push(...videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime, echo))
       real.push(...underwaterUniforms(s, diveSamples), ...submerged)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
@@ -3809,6 +3819,10 @@ export class Renderer {
       }
       pass.end()
     }
+    if (!maskPreview && (s.penLight || s.emitCount)) {
+      this.lightWriter ??= new LightWriter(device)
+      this.lightWriter.draw(cmd, rt.color, rt.depth, camera, s, sim.time)
+    }
     // Glass has finished reading the opaque target. Shade and glow go on
     // before a second scene is handed over, so a transition shows them too.
     const relief = {
@@ -3836,7 +3850,11 @@ export class Renderer {
     }
     // Reuse the opaque target as the graded input to the optional pixel
     // format pass, even at 16K.
-    const filtered = !maskPreview && (displayActive(s) || digital || analog)
+    const blur = recording && !maskPreview && !!(s.lensMotion || s.lensDrag || s.lensTwirl || s.lensRush)
+    if (blur || echo) this.picturePasses ??= new PicturePasses(device)
+    if (recording && !maskPreview) this.picturePasses?.release(blur, echo)
+    if (blur) this.picturePasses!.blur(cmd, rt.color, rt.opaque, s, sim.signalTime)
+    const filtered = !maskPreview && (displayActive(s) || digital || analog || echo)
     const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup, vertices = 3, instances = 1) => {
       const pass = cmd.beginRenderPass({
         ...(timer && !display && target === output ? timer.end() : {}),
@@ -3871,6 +3889,8 @@ export class Renderer {
       : target.format === FLOAT
         ? p.extended
         : p.output
+    const pickup = echo ? Math.round(s.routerSource) : 0
+    if (pickup === 2) this.picturePasses!.pickup(cmd, rt.color, true)
     postPass(target, finalPass, bindings.finish)
     if (filtered) {
       // The scene and bed targets are free after grading. Alternate them so
@@ -3879,6 +3899,7 @@ export class Renderer {
         postPass(rt.color, p.dataBus, packetReady ? bindings.processor(false, this.packets.texture) : bindings.display)
         if (recording) this.packets.capture(cmd, rt.color, sim.time)
       }
+      if (pickup === 1) this.picturePasses!.pickup(cmd, digital ? rt.color : rt.opaque, false)
       if (analog) {
         const out = digital ? rt.opaque : rt.color
         const source = digital ? bindings.finish : bindings.display
@@ -3889,6 +3910,10 @@ export class Renderer {
       if (riftActive(s)) {
         postPass(fromColor ? rt.opaque : rt.color, p.rescan, fromColor ? bindings.finish : bindings.display,
           2 * (scanSegments + 1), Math.round(s.rackLines))
+        fromColor = !fromColor
+      }
+      if (echo) {
+        this.picturePasses!.echo(cmd, fromColor ? rt.color : rt.opaque, fromColor ? rt.opaque : rt.color, s, sim.signalTime)
         fromColor = !fromColor
       }
       postPass(finished, finished.format === FLOAT ? p.displayHDR : p.display, fromColor ? bindings.finish : bindings.display)

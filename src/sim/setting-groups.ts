@@ -1,3 +1,4 @@
+import { pictureGroups } from './picture-devices'
 /**
  * The list of all setting groups, and the tables that the rest of the app
  * reads from it. Add a new group at the end, because the order is part of
@@ -69,6 +70,7 @@ export const settingGroups = [
   underwaterSettings,
   debrisSettings,
   octopusSettings,
+  ...pictureGroups,
 ] as const
 
 type Groups = typeof settingGroups

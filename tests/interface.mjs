@@ -613,6 +613,7 @@ const darkroom = bench(async (page) => {
   await (await import('./darkroom-device.mjs')).checkDarkroom(page)
   await (await import('./lens-device.mjs')).checkLens(page)
   await (await import('./video-rack-device.mjs')).checkVideoRack(page)
+  await (await import('./video-router-device.mjs')).checkPictureDevices(page)
   await (await import('./bash-device.mjs')).checkBashDevice(page)
   await (await import('./philter-device.mjs')).checkPhilter(page)
   await (await import('./texture-device.mjs')).checkTextureDevice(page)

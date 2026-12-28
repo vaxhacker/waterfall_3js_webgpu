@@ -1,3 +1,4 @@
+import { keysOf, dub, router } from '../sim/picture-devices'
 import { bashKeys } from '../sim/bash-programs'
 import { demoKeys, juliaKeys } from '../sim/post-programs'
 import { saverKeys, hasSaver } from '../sim/saver-programs'
@@ -43,4 +44,20 @@ export const videoApps = [
   }),
   videoEffectsApp,
   videoRackApp,
+  defineApp({
+    id: 'router',
+    group: 'Video',
+    element: 'video-router',
+    keys: keysOf(router),
+    needs: ['live', 'scene', 'watchVideo'],
+    active: s => s.routerBypass ? 'Bypass' : s.dubMix && !s.routerMute ? 'Tape' : '',
+  }),
+  defineApp({
+    id: 'videodub',
+    group: 'Video',
+    element: 'video-dub',
+    keys: keysOf(dub),
+    needs: ['live', 'watchVideo'],
+    active: s => s.dubMix ? s.dubFreeze ? 'Frozen' : 'Delay' : '',
+  }),
 ] as const

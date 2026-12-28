@@ -1,3 +1,4 @@
+import { keysOf, motion } from '../sim/picture-devices'
 import { darkroomKeys } from '../sim/darkroom-programs'
 import { lensKeys } from '../sim/lens'
 import { activeProfile, activeFilter } from '../sim/lens-profiles'
@@ -14,9 +15,10 @@ export const imageApps = [
     id: 'lens',
     group: 'Video',
     element: 'lens-controls',
-    keys: lensKeys,
+    keys: [...lensKeys, ...keysOf(motion)],
     needs: ['scene', 'live', 'running', 'readTime', 'readTargetDistance', 'watchVideo'],
     active: (s) =>
+      s.lensMotion || s.lensDrag || s.lensRush || s.lensTwirl ||
       activeProfile(s) !== 'Original' ||
       activeFilter(s) !== 'None' ||
       s.lensMm ||
@@ -31,7 +33,7 @@ export const imageApps = [
     element: 'grip-hand',
     keys: gripKeys,
     needs: ['windowLive', 'windowRig'],
-    active: (s) => (s.diveEnabled ? 'Waterline' : s.path !== 'Manual' ? s.path : s.breath ? 'Sway' : ''),
+    active: (s) => (s.diveEnabled ? 'Waterline' : s.path !== 'Manual' ? s.path : s.rigShake || s.rigBuzz || s.rigKick ? 'Shake' : s.breath ? 'Sway' : ''),
   }),
   defineApp({
     id: 'textures',

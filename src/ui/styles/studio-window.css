@@ -884,3 +884,9 @@ small {
 :host([sized]) section:has(#content:not([hidden])) {
   height: min(var(--own-height), var(--window-height)) !important;
 }
+
+:host(:is(#router,#videodub,#lightwriter):not([sized])) {
+  --window-width: 704px;
+  top: max(8px, min(6vh, 100dvh - 760px));
+}
+:host(:is(#router,#videodub,#lightwriter)) #content { padding: 0; }

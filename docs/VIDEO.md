@@ -78,7 +78,35 @@ Open **Apps → VideoRack** and choose **13 · Rift Valley**. Follow a bright pa
 
 Use **A–D** under any of the 16 dials to assign the studio’s shared LFOs. **SC** opens Sens0R for that dial. The rack never starts audio or changes shared oscillator settings.
 
-**Stack the devices.** Glitch & Bash feeds VideoRack, then PHiLTER formats the combined picture. Try Sorted silk into Infinite Return with CRT last. Packet hold and Vector smear share a digital frame memory. Reprise has its own return. A saved scene remembers the controls and routes. A fresh load starts with clear memories, even with Hold on. Photo exposures render the spatial effects without recording into the live returns.
+**Stack the devices.** Glitch & Bash feeds VideoRack. VIDEODUB mixes in the delayed picture before PHiLTER formats it. Try Sorted silk into Infinite Return with CRT last. Packet hold and Vector smear share a digital frame memory. Reprise has its own return. A saved scene remembers the controls and routes. A fresh load starts with clear memories, even with Hold on. Photo exposures render the spatial effects without recording into the live returns.
+
+## Video Router
+
+Open **Apps → Video → Video Router**. Start a clean scene, press **On** under Dub and move its fader. The picture repeats after half a beat. Move the Bash fader up. Try each of the three amber keys while the water is running.
+
+- **Camera** sends the image to the tape before film and distortion. The live picture still goes through Bash. A clean echo can appear over a broken broadcast.
+- **Bash** records the digital damage before VideoRack.
+- **Rack** records the picture after the analog circuits and RIFT. This is the default.
+
+Changing the input affects the next recording. Images already on the tape play out. The green and red keys connect or cut each stage. The meters show the five control levels. From left to right the faders adjust damage, rack mix, delay mix, display format strength and final video feedback. On an empty strip, pressing **On** starts an effect. **Bypass** takes all five stages out of the picture. **Program** brings the same settings back. A cut can clear frame memory. Open **Remote** to assign an LFO or sidechain to the tape input, master bypass, Dub cut or FX cut. The controls belong to the scene.
+
+## VIDEODUB
+
+Open **Apps → Video → VIDEODUB** and select **Skip a beat**. Tap 1 repeats the image at the chosen spacing. Tap 2 waits twice as long and Tap 3 waits three times as long. Switch **Sync** off for milliseconds. Raise **Regeneration** to record some of the delayed picture again. **Mirror pool** folds the returns into wedges. To isolate the color timing, choose **Three negatives**. All three tap levels are down and green and blue see older pictures than red.
+
+**Hold** stops recording. **Rev** runs backward in short sections while recording, or loops the recorded tape backward during Hold. Keep the picture moving while the tape fills. Each scene stores up to four seconds at 24 samples per second, with a pixel budget of 320 × 180 per sample. The live picture stays at the render resolution. Only the settings and modulation travel in a link. The tape starts empty.
+
+## LIGHTWRITER and DRYFT
+
+In **Apps → Scene → LIGHTWRITER**, choose **Infinity pool** and drag a numbered point in the front view. Move its Z slider to bring the stroke forward or push it behind the rocks. Turn **Pen speed** to zero and move **Pen position** to scrub the trace. Map the kick drum to **Wave height** with **SC** for a ribbon that jumps on the beat. Try **Molten comet** for sparks along the curve.
+
+In **DRYFT**, open **Particle emitter** under the vat. **Star fountain** launches five-pointed stars. Move the nozzle with the three source controls. Try **Orbit** and reduce Attraction to see the stream escape. Gravity, launch speed, curl and lifetime affect the flight. These lights leave the pool undisturbed.
+
+## Camera movement and slow motion
+
+In **GR1PH4ND → Shake**, choose Handheld or Vibration and set the response of each axis. Raise Impact and replay the entrance for a short jolt. Reduced motion holds the mount steady. **LENS → Motion & streaks** combines blur from local motion between live frames with directional, zoom and spin blur.
+
+Open **Instant replay** with **U**. Enable replay and record a moving scene. Press **U** again and select **Optical flow** at quarter or half speed. The preview estimates movement between frames at up to 384 pixels on its long edge. Fast movement can distort edges. Pause or seek to inspect the original frame. Saved media stays at the original speed.
 
 ## TOASTER
 

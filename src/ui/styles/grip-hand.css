@@ -119,7 +119,7 @@ h2::before {
 .toggle:enabled:hover { background: #ffffff0e; color: #ffcf94; }
 [data-idle] { opacity: .62; }
 [data-idle]:is(:hover,:focus-within) { opacity: 1; }
-studio-tabs { min-height: 263px; --tab-basis: 22%; }
+studio-tabs { min-height: 263px; --tab-basis: 18%; }
 flow-slider, flow-select, .body > div { min-width: 0; }
 @container (max-width: 680px) {
   .monitor { grid-template-columns: 1fr; }
