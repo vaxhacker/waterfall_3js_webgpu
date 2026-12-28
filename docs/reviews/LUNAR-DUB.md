@@ -35,3 +35,14 @@ The same six-second run now produces 44 crowns, starting at 2.71 seconds. At 2.9
 ## Other nozzles
 
 To check manual pours in water at normal gravity, open **Palm Spring**. Place the nozzle at X = 0 m and Z = 4 m, set its height to 2.4 m and its exit speed to 3.6 m/s. Try Stream, Fan, Shower, Helix and Fountain. Release Pour after a tenth of a second. The beads already in the air should still make a splash. The automated check uses this setup for all five nozzles.
+
+The comparison below holds Pour open until 0.53 seconds so the stream and the splash are visible together. Set outlet count to 4, swirl speed to 0.25 Hz and jet breakup to 0.03. Use a 3° cone for Stream, Shower and Helix and a 22° cone for Fan.
+
+| Nozzle and radius | Original | With splashes |
+| --- | --- | --- |
+| Stream, 0.06 m | ![Original Stream](lunar-dub/stream-before.webp) | ![Stream landing](lunar-dub/stream-after.webp) |
+| Fan, 0.65 m | ![Original Fan](lunar-dub/fan-before.webp) | ![Fan landing](lunar-dub/fan-after.webp) |
+| Shower, 0.52 m | ![Original Shower](lunar-dub/shower-before.webp) | ![Shower landing](lunar-dub/shower-after.webp) |
+| Helix, 0.34 m | ![Original Helix](lunar-dub/helix-before.webp) | ![Helix landing](lunar-dub/helix-after.webp) |
+
+The [other camera views and individual frames](lunar-dub/) use the same Lunar Dub settings as the first comparison. The frame numbers count from launch at 60 frames per second. The stills use the startup materials and a cleared GPU wave history so each shot starts from the same state. The pressure counts come from a separate run with the wave upload schedule active.
