@@ -13,6 +13,7 @@ const { outputFiles } = await build({
       export * from './src/sim/glue-models'
       export * from './src/sim/glue-processor'
       export * from './src/ui/glue-response'
+      export * from './src/ui/glue-probes'
     `,
     resolveDir: process.cwd(),
   },
@@ -234,4 +235,92 @@ test('the detector, color and circuit fade follow samples across arbitrary rende
   }
   assert.deepEqual(run(128), run(61))
   assert.deepEqual(run(128), run(1100))
+})
+
+// Independent of the preview's detector loop, drive the stereo processor
+// itself. Split exactly on the cursor samples and compare its meter to the
+// chart. This catches treating the held key as an external envelope, which
+// would lose the Self detector's crest decay at the start of release.
+test('comparison points agree with the linked processor at both edges on every circuit', () => {
+  assert.equal(m.probeRate, 48000)
+  for (const id of models.keys()) {
+    const s = { ...patch, audioGlueModel: id, audioGlueSource: 0, audioGlueAuto: 100, audioGlueKnee: 5 }
+    const attack = m.measureEnvelope(s, id, { kind: 'Attack', hold: 0, above: 12 })
+    const key = amplitude(s.audioGlueThreshold + 12)
+    const advance = probe(id, s)
+    assert.equal(attack.length, 241)
+    assert.equal(attack[0], 0)
+    near(attack[1], advance(4 / 48, null, key).reduction)
+    near(attack[12], advance(44 / 48, null, key).reduction)
+    near(attack[240], advance(19, null, key).reduction)
+    for (const hold of [10, 160, 1000]) {
+      const signal = probe(id, s)
+      const tail = m.measureEnvelope(s, id, { kind: 'Release', hold, above: 12 })
+      assert.equal(tail.length, 241)
+      near(tail[0], signal(hold, null, key).reduction)
+      near(tail[1], signal(5, null, 0).reduction)
+      near(tail[60], signal(295, null, 0).reduction)
+      near(tail[240], signal(900, null, 0).reduction)
+    }
+  }
+})
+
+test('the chart isolates control voltage from coloration, output gain and routing', () => {
+  const test = { kind: 'Release', above: 12, hold: 1000 }
+  const fixed = { ...patch, audioGlueAuto: 100, audioGlueRelease: 300 }
+  const full = m.measureEnvelope(fixed, 1, test)
+  const short = m.measureEnvelope(fixed, 1, { ...test, hold: 10 })
+  assert.ok(full[60] > short[60] + 2)
+  assert.deepEqual(m.measureEnvelope({ ...fixed, audioGlueColor: 0, audioGlueMakeup: 12, audioGlueMix: 0,
+    audioGlueSource: 2, audioGlueHPF: 550 }, 1, test), full)
+  for (const id of models.keys()) {
+    const flat = m.measureEnvelope({ ...fixed, audioGlueRatio: 1 }, id, test)
+    assert.ok(flat.every(n => n === 0))
+    const limited = m.measureEnvelope({ ...fixed, audioGlueRange: 2 }, id, { ...test, above: 24 })
+    assert.ok(limited.every(n => n >= 0 && n <= 2))
+  }
+})
+
+test('the scope draws the actual wet cycle at both frequencies and reports harmonics relative to H1', () => {
+  for (const id of models.keys()) {
+    const s = { ...patch, audioGlueModel: id, audioGlueColor: 100, audioGlueRatio: 1, audioGlueSource: 0 }
+    for (const frequency of [80, 1000]) {
+      const tone = { kind: 'Tone', peak: .5, frequency }
+      const { wave, harmonics: bins } = m.measureTone({ ...s, audioGlueRatio: 20 }, id, tone)
+      const n = 48000 / frequency, warm = 12000
+      const x = block(warm + n + 1), dl = block(x.length), dr = block(x.length)
+      for (let i = 0; i < x.length; i++) x[i] = tone.peak * Math.sin(i * 2 * Math.PI / n)
+      m.glueKernel(48000).process(s, -1, x, x, dl, dr)
+      assert.equal(wave.length, n + 1)
+      for (let i = 0; i <= n; i++) near(wave[i], x[warm + i] + dl[warm + i], 2e-6)
+      assert.equal(bins.length, 8)
+      assert.ok(bins.every(v => Number.isFinite(v) && v >= -100 && v <= 0))
+      const dry = m.measureTone({ ...s, audioGlueColor: 0 }, id, tone)
+      assert.ok(dry.harmonics.every(v => v === m.harmonicFloor))
+      if (frequency === 1000) {
+        // Cross-check against the longer cosine measurement used for the
+        // listening guide. Changing the starting phase must preserve level.
+        const [, fundamental, even, odd] = harmonics(id)
+        for (const [i, level] of [even, odd].entries()) {
+          const expected = Math.max(-100, 20 * Math.log10(level / fundamental))
+          near(bins[i], expected, .15)
+        }
+      }
+    }
+  }
+})
+
+test('comparison cache follows only relevant edits and cannot leak between racks', () => {
+  const read = m.probeBank()
+  const tone = { kind: 'Tone', peak: .25, frequency: 80 }
+  const a = read(patch, 6, tone)
+  assert.notEqual(read(patch, 5, tone), a)
+  assert.equal(read({ ...patch, audioGlueAttack: 88 }, 6, tone), a)
+  assert.notEqual(m.probeBank()(patch, 6, tone), a)
+  assert.notEqual(read({ ...patch, audioGlueColor: 90 }, 6, tone), a)
+  const step = { kind: 'Attack', hold: 160, above: 12 }
+  const b = read(patch, 6, step)
+  assert.equal(read({ ...patch, audioGlueColor: 20 }, 6, step), b)
+  assert.notEqual(read({ ...patch, audioGlueAttack: 90 }, 6, step), b)
+  assert.deepEqual(read(patch, 6, tone), a)
 })
