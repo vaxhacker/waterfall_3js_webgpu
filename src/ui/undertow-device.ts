@@ -1,5 +1,5 @@
 import { html } from 'lit'
-import { insertOwners, localPatch } from '../sim/insert-design'
+import { insertOwners, localPatch, type TrackId } from '../sim/insert-design'
 import { towBands, towSplits, undertow, undertowPresets, type TowBand, type UndertowKey } from '../sim/undertow-design'
 import { MeteredInsert } from './insert-status'
 import { displayValue } from './parameter-help'
@@ -8,6 +8,11 @@ import './undertow-scope'
 import metal from './styles/undertow.css'
 
 const programs = Object.entries(undertowPresets)
+type Patch = typeof programs[number][1]
+const programKeys = Object.keys(undertowPresets['Shore break']) as (keyof Patch)[]
+// Performance slots stay with the strip while switching rack hosts. The
+// current sound is still ordinary scene data. Never rewrite factory recipes.
+const memory = new Map<TrackId, Map<number, Patch>>()
 const notes = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const columns = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13]
 
@@ -18,10 +23,12 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
   protected get unit() { return this.audio?.studioEffect?.(this.track, 'UNDERTOW') }
   protected override get mix() { return this.settings[this.keys.audioTowMix] }
   private routes = false
+  private armed: TrackId | undefined
   private selected: UndertowKey = 'audioTowMid'
   private readonly read = () => {
-    this.sample()
-    return this.unit
+    const unit = this.unit
+    const reading = this.sample()
+    return unit && reading ? { unit, reading } : undefined
   }
 
   private inspect(event: Event) {
@@ -33,14 +40,35 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
   }
 
   private pads() {
-    const s = this.writtenDials, ports = this.keys
+    const s = this.writtenDials, ports = this.keys, id = this.track
+    const bank = memory.get(id), storing = this.armed === id
+    const action = (i: number, patch: Patch) => {
+      if (!storing) return this.tune(localPatch(id, patch))
+      const copy = { ...patch }
+      for (const key of programKeys) copy[key] = s[ports[key]]
+      const saved = bank ?? new Map<number, Patch>()
+      saved.set(i, copy)
+      memory.set(id, saved)
+      this.armed = undefined
+      this.requestUpdate()
+    }
     return html`<div class="pads" role="group" aria-label="Morph presets">
-      ${programs.map(([name, patch], i) => {
-        const on = (Object.keys(patch) as (keyof typeof patch)[]).every(key => s[ports[key]] === patch[key])
-        return html`<button type="button" class="pad" style=${'grid-column:' + columns[i] + ' / span 2;grid-row:' + (notes[i]!.length > 1 ? 1 : 2)}
-          aria-label=${notes[i] + ' · ' + name} aria-pressed=${on} title=${name}
-          @click=${() => this.tune(localPatch(this.track, patch))}>${notes[i]}</button>`
+      ${programs.map(([name, factory], i) => {
+        const patch = bank?.get(i) ?? factory
+        const title = bank?.has(i) ? 'Stored sound ' + (i + 1) : name
+        const on = programKeys.every(key => s[ports[key]] === patch[key])
+        return html`<button type="button" class="pad" ?data-saved=${bank?.has(i)}
+          style=${'grid-column:' + columns[i] + ' / span 2;grid-row:' + (notes[i]!.length > 1 ? 1 : 2)}
+          aria-label=${notes[i] + ' · ' + title} aria-pressed=${on} title=${title}
+          @click=${() => action(i, patch)}>${notes[i]}</button>`
       })}
+    </div>
+    <div class="memory">
+      <button type="button" aria-pressed=${storing} title="Choose a key to store this sound for this session"
+        @click=${() => { this.armed = storing ? undefined : id; this.requestUpdate() }}>${storing ? 'Cancel' : 'Store'}</button>
+      <small>${storing ? 'Choose a key' : bank?.size ? 'This session' : 'Presets'}</small>
+      ${bank?.size ? html`<button type="button" title="Restore the twelve factory keys for this strip"
+        @click=${() => { memory.delete(id); this.armed = undefined; this.requestUpdate() }}>Factory</button>` : null}
     </div>`
   }
 
@@ -62,7 +90,7 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
       <h3>${label}<small>${hi <= lo ? 'Off' : pretty(lo) + ' – ' + pretty(hi) + ' Hz'}</small></h3>
       <div class="keys">${this.button(`${k}Solo`, 'Solo')}${this.button(`${k}Mute`, 'Mute')}${this.button(`${k}Side`, 'M/S')}</div>
       <h4>Noise gate</h4>
-      <div class="pair">
+      <div class="pair gates">
         ${this.knob(`${k}Threshold`, 'Thresh')}${this.knob(`${k}Depth`, 'Amount')}
         ${this.knob(`${k}Attack`, 'Attack')}${this.knob(`${k}Release`, 'Release')}
       </div>
@@ -91,7 +119,7 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
     const field = k[this.selected]
     return html`<section class="chassis" ?data-routes=${this.routes} @focusin=${this.inspect} @pointerdown=${this.inspect}>
       <header>${this.strip('UNDERTOW', undertowPresets, html`
-        <button class="map" type="button" aria-pressed=${this.routes}
+        <button class="map" type="button" title="Show modulation routes and pins" aria-pressed=${this.routes}
           @click=${() => { this.routes = !this.routes; this.requestUpdate() }}>Routes</button>`)}</header>
       <div class="console">
         <div class="ends">${this.knobs('audioTowInput', 'audioTowPre')}${this.button('audioTowLink', 'Link')}</div>
@@ -104,7 +132,7 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
       </div>
       <div class="plate">
         <div class="stamp"><strong>Undertow</strong><small>Four-band distortion</small></div>
-        ${this.pads()}${this.knob('audioTowGlide')}
+        <div class="recall">${this.pads()}</div>${this.knob('audioTowGlide')}
       </div>
       <div class="splits">${this.knobs('audioTowLow','audioTowMid','audioTowHigh')}</div>
       <div class="bands">${towBands.map(id => this.band(id, edges[id-1]!, edges[id]))}</div>

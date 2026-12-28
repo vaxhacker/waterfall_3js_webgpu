@@ -37,7 +37,7 @@ header {
   padding: 7px 9px;
   color-scheme: dark;
 }
-.map,.key button,.pad {
+.map,.key button,.pad,.memory button {
   color: var(--ink);
   font: inherit;
   font-size: 11px;
@@ -162,7 +162,50 @@ flow-slider::part(wheel)::after {background: linear-gradient(#a90b0d,#bf2425) ce
 [data-routes] .plate {grid-template-columns: 1fr 1fr 1fr}
 [data-routes] .band {gap: 12px}
 [data-routes] .pin {margin: 0}
-@container (width < 810px) {
+.memory {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  padding-top: 4px;
+}
+.memory button {min-height: 22px}
+.memory small {font-size: 10px;color: #6a312f}
+.pad[data-saved] {border-bottom: 3px solid #af271c}
+@container (width >= 730px) {
+  .chassis {--knob: clamp(30px,3.6cqi,38px);--gap: 7px}
+  .console {grid-template-columns: minmax(146px,1fr) minmax(0,2.3fr) minmax(146px,1fr)}
+  .ends {
+    --silver-ink: #e9e5df;
+    --ink: #fff9ee;
+    --aqua: #ffada4;
+    --desk-field-bg: #231f1e;
+    --desk-field-ink: #f0ebdb;
+    color: #fff9ee;
+    padding: 9px 5px;
+    border-radius: 4px 26px 26px 4px;
+    background: linear-gradient(116deg,#272729,#0d0c0e 82%);
+    box-shadow: inset 0 2px 3px #000b,0 2px 1px #fff;
+  }
+  .ends:last-child {border-radius: 26px 4px 4px 26px}
+  .ends .key button[aria-pressed=false] {color:#382524}
+  .ends flow-slider {--ui-muted: #e6deda}
+  .drive {--knob: clamp(42px,5.6cqi,56px)}
+  .band {padding-inline: 6px;gap: 5px}
+  .body {--knob: clamp(32px,4.5cqi,46px)}
+  .trio {--knob: clamp(27px,3.2cqi,34px);--value-size: 10px}
+  .trio flow-slider::part(label) {font-size: 10px}
+  .gates {--knob: 26px;--value-size: 10px}
+  .gates flow-slider::part(label) {font-size: 10px}
+  .selectors select {font-size: 10px}
+  .plate {grid-template-columns: 1fr minmax(196px,28%) 1fr}
+  .plate > flow-slider {justify-self: center;min-width: 90px}
+}
+@container (width >= 930px) {
+  .chassis:not([data-routes]) .gates {grid-template-columns: repeat(4,minmax(0,1fr))}
+}
+@container (width < 730px) {
   .bands {grid-template-columns: repeat(2,minmax(0,1fr))}
   .band:nth-child(odd) {border-left: 0;box-shadow: none}
   .band {padding-inline: 9px}

@@ -109,3 +109,32 @@ test('UNDERTOW emits a standalone minified worklet and tracks the master gain', 
   node.port.onmessage({ data: 'close' })
   assert.equal(node.process([], [out]), false)
 })
+
+test('UNDERTOW odd and even families respond to polarity and band dry skips the shaper', () => {
+  const sound = { ...clean, audioTowLow: 20000, audioTow1Gain: 21, audioTow1Type: 7, audioTow1Bias: 38 }
+  const a = tone(375, 4096), b = a.map(x => -x)
+  const [l, r] = render({ ...sound, audioTow1Family: 1 }, a, b)
+  assert.ok(rms(l) > .05)
+  assert.ok(peak(difference(l, r.map(x => -x))) < 1e-6)
+  const [u, v] = render({ ...sound, audioTow1Type: 1, audioTow1Bias: 0, audioTow1Family: 2 }, a, b)
+  assert.ok(rms(u) > .01)
+  assert.deepEqual(u, v)
+  assert.deepEqual(render({ ...sound, audioTow1Mix: 0 }, a, b), render({ ...clean, audioTowLow: 20000 }, a, b))
+})
+
+test('UNDERTOW Morph glides between programs while single edits stay responsive', () => {
+  const source = tone(375, 6400)
+  const start = { ...clean, audioTowGlide: 100 }
+  function switchTo(patch) {
+    const unit = m.makeUndertow(48000, start)
+    runAudio(unit, source)
+    unit.update({ ...start, ...patch })
+    return runAudio(unit, source, undefined, 97)[0]
+  }
+  const program = switchTo({ audioTow1Level: -60, audioTow2Level: -60, audioTow3Level: -60, audioTow4Level: -60 })
+  const trim = switchTo({ audioTowTrim: -60 })
+  assert.ok(peak(trim.slice(512)) < 1e-6)
+  assert.ok(rms(program.slice(512, 1024)) > .1)
+  assert.ok(Math.abs(rms(program.slice(2144, 2656)) - .5 * rms(source)) < .005)
+  assert.ok(peak(program.slice(4928)) < 1e-6)
+})

@@ -281,7 +281,10 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         if (!node || !on) return false
         scope ??= { reader: peakReader(ctx, output), until: 0 }
         scope.until = ctx.currentTime + .5
-        if (before) (scope.before ??= peakReader(ctx, input)).spectrum(before)
+        if (before) {
+          scope.before ??= peakReader(ctx, input)
+          scope.before.spectrum(before)
+        }
         return scope.reader.spectrum(bins)
       },
       close() {

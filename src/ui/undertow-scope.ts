@@ -1,5 +1,5 @@
 import { html, LitElement, svg } from 'lit'
-import type { StripUnit } from '../sim/strip-worklet'
+import type { StripUnit, StripReading } from '../sim/strip-worklet'
 import { peakDb, VisibleMeter } from './visible-meter'
 
 const width = 540
@@ -20,16 +20,16 @@ class UndertowScope extends LitElement {
   declare active: boolean
   declare edges: readonly number[]
   declare levels: readonly number[]
-  declare read: () => StripUnit | undefined
+  declare read: () => { unit: StripUnit; reading: StripReading } | undefined
   private readonly input = new Float32Array(180)
   private readonly output = new Float32Array(180)
   private readonly meter = new VisibleMeter(this, matchMedia('(prefers-reduced-motion: reduce)').matches ? 200 : 60,
     () => this.active)
 
   protected override render() {
-    const unit = this.active && this.meter.shown ? this.read() : undefined
-    const values = unit?.read().values
-    const live = unit?.spectrum(this.output, this.input)
+    const tap = this.active && this.meter.shown ? this.read() : undefined
+    const values = tap?.reading.values
+    const live = tap?.unit.spectrum(this.output, this.input)
     return html`<svg viewBox="0 0 540 144" width="100%" style="display:block" role="img"
       aria-label="Input and output spectrum, crossover frequencies and four band levels">
       <g stroke="#ffd4b71e">
