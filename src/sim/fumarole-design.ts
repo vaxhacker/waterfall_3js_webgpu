@@ -3,7 +3,8 @@
  * the shape of its two vents. The curve on the face and the sound use the same
  * numbers from here. The sound itself is in fumarole-kernel.ts.
  */
-import { defineDials } from './dials'
+import { configuredDials } from './configured-dials'
+import fumaroleDials from './config/inserts/fumarole.json'
 
 /** What a vent lets through. Soft falls by 12 dB per octave, steep by 24.
  * Saved scenes hold the position in this list, so only add at the end. */
@@ -20,42 +21,16 @@ export const sweepLengths = [
 ] as const satisfies readonly (readonly [string, number])[]
 export const sweepWaves = ['Swell', 'Rise', 'Drop', 'Steps', 'Drift'] as const
 
-const shapeHelp = 'Low pass keeps what is below, high pass what is above and band pass what is around the frequency. ' +
-  'Notch takes the frequency out, bell lifts it. Soft falls by 12 dB per octave, steep by 24.'
-
-export const fumarole = defineDials({
-  audioVentShapeA: [2, 'Vent 1 shape', 0, ventShapes.length - 1, 1, '', shapeHelp],
-  audioVentHzA: [640, 'Vent 1 frequency', 20, 20000, 1, 'Hz',
-    'Where the first filter works. Hits and the sweep move it from here.'],
-  audioVentPeakA: [52, 'Vent 1 peak', 0, 100, 1, '%',
-    'Lift the sound at the frequency until it sings. Above 90% it holds the note by itself while sound comes in. For a bell this is its height.'],
-  audioVentShapeB: [8, 'Vent 2 shape', 0, ventShapes.length - 1, 1, '', shapeHelp],
-  audioVentHzB: [2100, 'Vent 2 frequency', 20, 20000, 1, 'Hz',
-    'Where the second filter works. Hits and the sweep move it from here.'],
-  audioVentPeakB: [30, 'Vent 2 peak', 0, 100, 1, '%',
-    'Lift the sound at the frequency until it sings. Above 90% it holds the note by itself while sound comes in. For a bell this is its height.'],
-  audioVentRoute: [0, 'Order', 0, 1, 1, '',
-    'One after the other: the second vent filters what the first lets out. Side by side: each gets the whole sound.'],
-  audioVentSpread: [0.2, 'Left and right', -3, 3, 0.05, 'oct',
-    'Set the two ears apart. The left frequency goes down and the right one up by half of this. Below zero they trade places.'],
-  audioVentDrive: [6, 'Drive', 0, 24, 0.1, 'dB',
-    'Push the sound into the filters for a warm, thick edge. Loud parts hardly get louder.'],
-  audioVentFollow: [0, 'Follow hits', -5, 5, 0.05, 'oct',
-    'Every hit moves the vents by up to this much, up or down. It finds the level by itself, so quiet strips move as far as loud ones.'],
-  audioVentFall: [240, 'Fall back', 20, 2500, 1, 'ms',
-    'How long the vents take to come back after a hit. Long times also open more slowly.'],
-  audioVentSweep: [0.8, 'Sweep', -4, 4, 0.05, 'oct',
-    'Move the vents up and down in time with the music, by this much to each side. Below zero the sweep starts at the top.'],
-  audioVentLength: [2, 'Sweep length', 0, sweepLengths.length - 1, 1, '',
-    'How long one turn of the sweep takes at the tempo of the scene. It keeps step with the bar.'],
-  audioVentWave: [0, 'Sweep shape', 0, sweepWaves.length - 1, 1, '',
-    'Swell goes up and back, Rise and Drop jump back at the end. Steps holds eight places and repeats them. Drift wanders and never repeats.'],
-  audioVentSecond: [60, 'Vent 2 goes along', -100, 100, 1, '%',
-    'How much of the movement the second vent takes. Zero keeps it still. Below zero it goes the other way.'],
-  audioVentMix: [100, 'Mix', 0, 100, 1, '%',
-    'Blend the original sound with the filtered one. Zero passes the original.'],
-  audioVentBypass: [0, 'Bypass', 0, 1, 1, '',
-    'Pass the original sound and keep the settings.'],
+export const fumarole = configuredDials(fumaroleDials, [
+  'audioVentShapeA', 'audioVentHzA', 'audioVentPeakA', 'audioVentShapeB', 'audioVentHzB',
+  'audioVentPeakB', 'audioVentRoute', 'audioVentSpread', 'audioVentDrive', 'audioVentFollow',
+  'audioVentFall', 'audioVentSweep', 'audioVentLength', 'audioVentWave', 'audioVentSecond',
+  'audioVentMix', 'audioVentBypass',
+], {
+  audioVentShapeA: ventShapes.length - 1,
+  audioVentShapeB: ventShapes.length - 1,
+  audioVentLength: sweepLengths.length - 1,
+  audioVentWave: sweepWaves.length - 1,
 })
 export type VentFrame = typeof fumarole.defaults
 export type VentKey = keyof VentFrame

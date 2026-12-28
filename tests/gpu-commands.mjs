@@ -93,6 +93,7 @@ const { outputFiles } = await build({
       'gpu/pipelines',
       'gpu/shader-source',
       'gpu/probe',
+      'gpu/pixel-probe',
       'sim/settings',
       'sim/collections',
       'sim/dynamics',
@@ -217,7 +218,7 @@ const wgsl = fs
   .split('struct Globals {')[1]
   .split('}')[0]
   .replace(/\/\/[^\n]*/g, '')
-const fields = Array.from(wgsl.matchAll(/(\w+):\s*(mat4x4f|vec4f|array<vec4f,(\d+)>)/g))
+const fields = Array.from(wgsl.matchAll(/(\w+):\s*(mat4x4f|vec4f|array<vec4f,\s*(\d+)>)/g))
 export const globalsLength = fields.reduce(
   (a, [, name, type, n]) => a + (n ? Number(n) * 4 : type === 'mat4x4f' ? 16 : 4),
   0,

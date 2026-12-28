@@ -1,6 +1,7 @@
 import { keyed } from 'lit/directives/keyed.js'
 import { observeSize } from './observe-size'
 import { html, nothing, svg, type PropertyValues } from 'lit'
+import { appTitles } from '../app-titles'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
 import { EditLinks } from '../sim/edit-links'
@@ -624,9 +625,9 @@ export class OrreryStudio extends SettingsPanel {
   private routes(): readonly Choice[] {
     const own = light(this.body, this.settings), star = this.body === 'sun' || this.body === 'B' || this.body === 'C'
     return [...own ? [{ id: 'own', label: own.title, note: own.note, glyph: star ? 'light' as const : 'world' as const }] : [],
-      ...this.body === 'moon' ? [{ id: 'moonbeamz', label: 'Moonbeamz ↗', note: 'Moonlight & beams', glyph: 'light' as const, help: 'Open Moonbeamz' }] : [],
-      ...star ? [{ id: 'suno', label: 'SunO))) ↗', note: 'Disc, halo & flare', glyph: 'orbit' as const, help: 'Open SunO)))' }] : [],
-      { id: 'beamz', label: 'Beamz ↗', note: 'Artificial lights', glyph: 'light', help: 'Open Beamz' }, { id: 'skybox', label: 'SKYYB0X1000 ↗', note: 'Background sky', glyph: 'horizon', help: 'Open SKYYB0X1000' }]
+      ...this.body === 'moon' ? [{ id: 'moonbeamz', label: appTitles.moonbeamz + ' ↗', note: 'Moonlight & beams', glyph: 'light' as const, help: 'Open ' + appTitles.moonbeamz }] : [],
+      ...star ? [{ id: 'suno', label: appTitles.suno + ' ↗', note: 'Disc, halo & flare', glyph: 'orbit' as const, help: 'Open ' + appTitles.suno }] : [],
+      { id: 'beamz', label: appTitles.beamz + ' ↗', note: 'Artificial lights', glyph: 'light', help: 'Open ' + appTitles.beamz }, { id: 'skybox', label: appTitles.skybox + ' ↗', note: 'Background sky', glyph: 'horizon', help: 'Open ' + appTitles.skybox }]
   }
   private bodies(): readonly Choice[] {
     const s = this.settings, { sky, marks } = readSky(s, this.seconds)

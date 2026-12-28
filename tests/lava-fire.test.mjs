@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { m, readGlobal, globalsLength, setup } from './gpu-commands.mjs'
+import { shaderProof } from './shader-proof.mjs'
+import { readShader, withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/gpu/lava-fire'
+      export { skiff } from './src/gpu/skiff'
+      export { waterfrontUniforms } from './src/sim/waterfront'
       export { lavaFire } from './src/sim/lava'
       export { calderaFireKeys, calderaPrograms } from './src/sim/material-studio'
       export { generateScene, shuffleDefaults } from './src/sim/random'
@@ -24,7 +27,7 @@ const keys = Object.keys(f.lavaFire.defaults)
 const magma = { ...m.defaults, ...m.withLiquid('Magma') }
 
 test('the draws and the shader divide the flames at the same places', async () => {
-  const shader = await readFile('src/gpu/lava-fire.wgsl', 'utf8')
+  const shader = readShader('lava-fire')
   for (const [name, first] of Object.entries(f.ventRanges)) {
     if (name === 'glow') continue
     assert.match(shader, new RegExp(`const FIRE_${name.toUpperCase()}=${first}u;`))
@@ -37,12 +40,56 @@ test('the draws and the shader divide the flames at the same places', async () =
 })
 
 test('the fire near the camera is counted the same in the draws and the shader', async () => {
-  const shader = await readFile('src/gpu/lava-blaze.wgsl', 'utf8')
+  const shader = readShader('lava-blaze')
   const read = (name) => Number(shader.match(new RegExp(`const ${name}=(\\d+)u;`))?.[1])
   assert.equal(f.nearFire.boxes, read('FIRE_CELLS') ** 2)
   assert.equal(f.nearFire.strandVertices, 6 * read('STRAND_ACROSS') * read('STRAND_DOWN'))
   assert.equal(f.nearFire.streams, read('FIRE_STREAMS'))
   assert.equal(f.nearFire.layers, read('STRAND_LAYERS'))
+})
+
+test('both fire passes check the vent and the drifting flame against the hull', async () => {
+  const files = ['lava-fire', 'lava-blaze'].map(readShader)
+  const source = new m.ShaderSource({ createShaderModule: spec => spec }, 'Lava', ...files)
+  for (const entry of ['lavaMapFS', 'poolVent', 'lavaSpark'])
+    assert.match(source.module(entry).code, /fn exposedLava\(/, entry)
+  for (const entry of ['gasAt', 'lavaFlameFS'])
+    assert.match(source.module(entry).code, /fn shelteredBySkiff\(/, entry)
+})
+
+test('the moving skiff shelters its floor but leaves the lake burning alongside', {
+  skip: !process.env.CASCADE_DAWN,
+}, async () => {
+  const boats = m.presets.map((_, i) => m.preset(i)).filter(s => s.skiff > 0)
+  assert.ok(f.lavaBurning(m.preset(m.sceneIndex('Boat Hire Closes at Six'))))
+  const sites = boats.map(s => `vec4f(${f.waterfrontUniforms(s).slice(4, 8)})`)
+  // The two edges of the actual bilge floor, from the bow to the transom.
+  const floor = new Set()
+  f.skiff((a, b, c, finish) => {
+    if (finish[0] === 21.55) for (const point of [a, b, c]) floor.add(`vec3f(${point})`)
+  }, () => {}, false, 0)
+  assert.ok(floor.size > 40)
+  const code = await withParts(`
+    struct Boat { isleSkiff:vec4f }
+    var<private> g:Boat;
+    fn poolStage()->f32{return .7;}
+    fn isleWater(p:vec2f)->f32{return poolStage()+dot(p-g.isleSkiff.xy,vec2f(.24,-.24));}
+    @group(0) @binding(0) var<storage,read_write> result:array<vec4f>;
+    @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u){
+      if(id.x>=${floor.size}u){return;}
+      let site=array(${sites})[id.y];
+      g.isleSkiff=site;
+      let p=skiffMotion(array(${[...floor]})[id.x],true);
+      let side=site.xy+isleTurn(vec2f(site.z,0.),site.w);
+      let under=exposedLava(p.xz);
+      let inside=shelteredBySkiff(p)&&!shelteredBySkiff(p+vec3f(0.,2.*site.z,0.));
+      let outside=exposedLava(side);
+      g.isleSkiff.z=0.;
+      result[id.y*${floor.size}u+id.x]=vec4f(under,select(0.,1.,inside),outside,exposedLava(p.xz));
+    }`, 'waterfront', 'lava-fire')
+  const values = await shaderProof(process.env.CASCADE_DAWN, code, floor.size, boats.length)
+  for (let i = 0; i < values.length; i += 4)
+    assert.deepEqual([...values.slice(i, i + 4)], [0, 1, 1, 1], `boat ${Math.floor(i / 4 / floor.size)}, vertex ${i / 4 % floor.size}`)
 })
 
 test('fire needs lava, and ice puts it out', () => {

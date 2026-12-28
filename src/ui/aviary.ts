@@ -114,13 +114,11 @@ export class AviaryStudio extends InstrumentPanel {
       + Number(!!(Math.round(s.birds) && s.flight && s.audioMacaw && s.audioMacawChance))
     const block = this.status(layers)
     const bird = birdRecordings[Math.round(s.audioSongType) - firstRecording]
-    const own = this.own
-    const other = own.audioCalls || (Math.round(own.birds) && own.flight && own.audioMacaw && own.audioMacawChance)
     return html`<div class="case">
       <header>
         <h2>${plumage}<strong>Aviary</strong></h2>
         ${channelIndicator(s, 'Birds', block, `${layers} ${layers === 1 ? 'layer' : 'layers'} enabled`)}
-        <preset-picker .scene=${this.scene} instant compact subject="Birds" .bank=${appBanks.birds} .level=${other ? undefined : 'audioBirdsong'} .settings=${this.own}
+        <preset-picker .scene=${this.scene} instant compact subject="Birds" .bank=${appBanks.birds} .settings=${this.own}
           hint="Keep levels you set, Distance, Seed and scene birds."></preset-picker>
       </header>
       <aviary-pair .scene=${this.scene} .base=${this.own} .pan=${s.audioSongPan} .spread=${s.audioSongWidth}></aviary-pair>

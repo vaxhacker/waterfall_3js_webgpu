@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile, readdir } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { nativeGpu } from './native-gpu.mjs'
+import { topLevelShaders } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -19,9 +19,7 @@ const { outputFiles } = await build({
 })
 const { inBlocks } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
-const folder = 'src/gpu/'
-const shaders = Object.fromEntries(await Promise.all((await readdir(folder)).filter((name) => name.endsWith('.wgsl'))
-  .map(async (name) => [name, (await readFile(folder + name, 'utf8')).replace(/\/\/[^\n]*/g, '')])))
+const shaders = topLevelShaders()
 const day = 86400
 
 test('a clock falls into whole blocks and the rest, and nothing changes in the first block', () => {

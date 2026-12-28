@@ -9,8 +9,7 @@ const skyline: readonly (readonly Point[])[] = [
 ]
 const slopes = [['#8aa3b2', '#b3c8c9', '#dde1c9'], ['#638895', '#97b3a7', '#dde3c2'], ['#577b75', '#7c9980', '#afbc79']] as const
 
-/** Parts that never change. Each is painted once and laid in behind the river.
- * `more` thins the strokes for a first sketch. */
+/** The distant landscape is printed once, behind the moving banks. */
 export function* paintMountains({ rnd, rand, choose, reseed, c, lin, shape, segment, dot, soft, clip }: Brush, more: number) {
   reseed(71)
   soft(301, 58, 210, 45, '#bfdbe792')
@@ -136,17 +135,41 @@ export function paintShadow({ shape, soft }: Brush, { foot }: Block) {
   soft(438, 382, 134, 24, '#453b2844', -.27)
 }
 
+/** A cedar canoe on the dry shelf gives the clearing a sense of scale. */
+export function paintCanoe({ c, soft, lin, paint, segment, line, shape }: Brush, block: Block) {
+  const x = 174, y = block.topY(x) - 19
+  c.save()
+  c.translate(x, y)
+  c.rotate(-.19)
+  soft(3, 7, 34, 8, '#292514c9')
+  c.beginPath()
+  c.moveTo(-30, -5)
+  c.bezierCurveTo(-23, 1, 18, 4, 31, -5)
+  c.bezierCurveTo(25, 12, -23, 11, -30, -5)
+  paint(lin(0, -4, 0, 8, '#ce2916', '#ee5532', '#841b12'), '#4c2217', .95)
+  c.beginPath()
+  c.moveTo(-30, -5)
+  c.bezierCurveTo(-11, -8, 12, -6, 31, -5)
+  c.bezierCurveTo(19, 4, -17, 5, -30, -5)
+  paint(lin(0, -6, 0, 3, '#452815', '#94562b', '#df9950'), '#ffe3ab', 1)
+  for (const a of [-15, 0, 16]) segment(a, -5, a - 1, a ? 0 : 1, '#f8d394', a ? 2 : 1)
+  line([[-24, 2], [-16, 4], [-5, 5]], '#ffb678', .78)
+  segment(-16, 8, 9, -8, '#633019', 2)
+  segment(-16, 7.5, 9, -8.5, '#ffe3a0', .96)
+  shape([[-13, 7], [-19, 13], [-22, 10], [-14, 6]], '#eda447', '#683f1c', .8)
+  c.restore()
+}
+
 /** The front of the block, its dark side faces, and the turf and roots along the cut. */
-export function* paintFace({ rnd, rand, reseed, c, lin, shape, line, segment, clip }: Brush, block: Block, rock: OffscreenCanvas) {
+export function paintFace({ rnd, rand, reseed, c, lin, shape, line, segment, clip }: Brush, block: Block, rock: OffscreenCanvas) {
   const { topY, cutY, face, end, foot, cut } = block
   const front = [...cut, ...[...foot].reverse()]
   clip(front)
   c.drawImage(rock, 0, 0, 628, 460)
   shape([[45, 180], [144, 180], [144, 380], [44, 370]], lin(47, 258, 146, 267, '#472e2396', '#49281555', '#26160a74'))
   shape([[406, 180], [590, 180], [590, 431], [406, 431]], '#301c17af')
-  yield
   reseed(871)
-  for (let i = 0; i < 232; i++) {
+  for (let i = 0; i < 32; i++) {
     const x = rand(415, 573), y = rand(250, 397)
     segment(x, y, x + 3, y + rand(2, 11), '#220f0978', .54)
   }
@@ -154,10 +177,10 @@ export function* paintFace({ rnd, rand, reseed, c, lin, shape, line, segment, cl
   const brow = face.filter(([x]) => x < end + 4)
   const soil = brow.map(([x, y]): Point => [x, y + (13 + wash(x / 11, 4) * 8) * clamp((end + 4 - x) / 24)])
   shape(brow.concat(soil.reverse()), lin(138, topY(138), 170, cutY(170) + 22, '#45401c', '#543420', '#885730'), '#2e2116', .8)
-  for (let i = 0; i < 78; i++) {
+  for (let i = 0; i < 22; i++) {
     let x = rand(46, end - 2), y = topY(x)
     const n = rand(6, 32) * clamp((end - x) / 30, .3)
-    for (let k = 0; k < n; k += 1.5) {
+    for (let k = 0; k < n; k += 3) {
       const a = rand(-1.6, 1.6)
       segment(x, y, x + a, y + 1.6, i % 2 ? '#251a10ce' : '#e9b877be', 1.03 - k / 44)
       if (rnd() < .32) segment(x, y, x + rand(-4, 4), y + rand(2, 7), '#321c14b0', .49)
@@ -166,6 +189,5 @@ export function* paintFace({ rnd, rand, reseed, c, lin, shape, line, segment, cl
     }
   }
   c.restore()
-  yield
   line(front, '#4d3a28', 1.1)
 }

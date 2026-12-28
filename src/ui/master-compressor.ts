@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, LitElement, nothing, svg } from 'lit'
 import { gluePresets, lookaheads } from '../sim/glue-design'
 import { detectorLanes, firstSceneLane, isPictureLane, sensorLabel } from '../sim/scene-signals'
@@ -119,7 +120,7 @@ export class MasterCompressor extends SettingsPanel {
     const savedSource=detectorLanes[Math.round(this.writtenDials[k.audioGlueSource])]??-1
     const field = isPictureLane(source) ? { picture: source }
       : source >= firstSceneLane ? 'sceneGain' : source >= 0 && this.chain?.mode === 'Water' ? 'senseFalls' : null
-    const app = field ? 'Sens0R' : 'Input'
+    const app = field ? appTitles.sensor : appTitles.input
     return html`
       <device-strip label="Glue" .field=${k.audioGlueBypass} .mix=${k.audioGlueMix} .subject=${trackName(this.track)+' Glue'}
         hint="Compress this strip. Off keeps the settings and passes the original through. Turning on at zero mix restores 100%."

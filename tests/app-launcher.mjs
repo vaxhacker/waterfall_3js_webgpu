@@ -168,6 +168,7 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await preview.locator('instrument-view').count(), 1)
   await checkPreviewPane(root, page)
   const education = dialog.getByRole('group', { name: 'Educational', exact: true })
+  assert.equal(await dialog.locator('[data-app="calculator"]').count(), 0)
   assert.equal(await education.locator('[data-app="encascada"]').count(), 1)
   assert.equal(await dialog.locator('[data-app="encascada"]').count(), 1)
   const editors = dialog.getByRole('group', { name: 'Editors', exact: true })
@@ -379,10 +380,16 @@ async function checkPreviewPane(root, page) {
     assert.ok(Math.abs(hit[side] - face[side]) < 1, JSON.stringify({ hit, face }))
   // The search field explains itself in place, so nothing covers the list.
   assert.equal(await search.evaluate((el) => !!el.closest('[data-no-tips]')), true)
-  // Every app is in reach on a laptop, without scrolling.
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-  assert.ok(await dialog.locator('.directory').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  // A long app name in Educational must not push System out of the four-column grid.
+  for (const [width, height] of [[1366, 900], [1920, 1080], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const fit = await dialog.locator('.directory').evaluate((el) => ({
+      across: el.scrollWidth - el.clientWidth,
+      down: el.scrollHeight - el.clientHeight,
+    }))
+    assert.ok(fit.down <= 1 && fit.across <= 1, JSON.stringify({ width, height, fit }))
+  }
   const [picture, stars] = [await box(preview.locator('.screen + .hit')), await box(dialog.locator('rating-rows'))]
   assert.ok(stars.height > 0 && stars.top >= picture.bottom, JSON.stringify({ picture, stars }))
   // Left and right go to the same height in the next column, and stop at the edges.
@@ -820,6 +827,8 @@ export async function checkAppFolders(root) {
   const music = tree.locator('[data-folder="Music"]')
   await music.hover()
   await dialog.locator('.summary strong').getByText(/Music/).waitFor()
+  assert.equal(await dialog.locator('.preview app-preview, .preview rating-rows').count(), 0)
+  assert.equal(await dialog.locator('[data-peek]').count(), 0)
   assert.equal(await music.getAttribute('aria-expanded'), 'false')
   await music.click()
   await dialog.getByRole('button', { name: 'Show presets for Agate', exact: true }).click()
@@ -829,6 +838,7 @@ export async function checkAppFolders(root) {
   await agate.hover()
   await dialog.locator('app-caption').getByText('Agate', { exact: true }).waitFor()
   await tree.locator('[data-bank="agate"]').waitFor()
+  assert.equal(await dialog.locator('.preview rating-rows').evaluate(el => el.of), 'agate')
   await agate.press('ArrowRight')
   const preset = tree.locator('[data-preset="Four floor"]')
   await preset.hover()
@@ -859,13 +869,26 @@ export async function checkPresetManager(root, page) {
   const { trigger, dialog } = launcher(root)
   const manager = root.locator('app-preset-manager')
   const click = name => manager.getByRole('button', { name, exact: true }).click()
+  const tree = dialog.locator('app-folders')
+  const expandAgate = async () => {
+    await trigger.click()
+    for (const selector of ['[data-folder="Music"]', '[data-folder="Rhythm"]', '[data-bank="agate"]']) {
+      const button = tree.locator(selector)
+      if (await button.getAttribute('aria-expanded') === 'false') await button.click()
+    }
+  }
   const open = async () => {
-    await root.locator('studio-window#agate').getByRole('button', { name: 'Presets for Agate' }).click()
+    await expandAgate()
+    await tree.getByRole('button', { name: 'Manage presets', exact: true }).click()
     await manager.getByRole('dialog').waitFor()
   }
   const tempo = () => root.evaluate(el => el.lab.settings.audioTempo)
   await trigger.click()
   await dialog.locator('app-shortcuts [title="Agate"]').click()
+  const agate = root.locator('studio-window#agate')
+  await agate.locator('preset-picker select').waitFor()
+  const header = agate.locator('section.glass > header').first()
+  assert.deepEqual(await header.locator('button').evaluateAll(buttons => buttons.map(b => b.ariaLabel)), ['Fold Agate', 'Close Agate'])
   await open()
   assert.equal(await manager.getByLabel('Preset app').inputValue(), 'agate')
   const original = await tempo()
@@ -897,11 +920,7 @@ export async function checkPresetManager(root, page) {
   const rings = () => root.evaluate(el => el.lab.settings.audioEuclid)
   assert.equal(await rings(), 63)
   assert.equal(await tempo(), 82)
-  await trigger.click()
-  const tree = dialog.locator('app-folders')
-  await tree.locator('[data-folder="Music"]').click()
-  await tree.locator('[data-folder="Rhythm"]').click()
-  await tree.locator('[data-bank=agate]').click()
+  await expandAgate()
   await tree.locator('[data-preset="Rain"][data-saved]').click()
   assert.equal(await rings(), 68)
   assert.equal(await tempo(), 82)
@@ -911,15 +930,7 @@ export async function checkPresetManager(root, page) {
   assert.equal(await rings(), 63)
   await choice.selectOption('Rain')
   assert.equal(await rings(), 68)
-  await trigger.click()
-  if (!await tree.locator('.manage').isVisible()) {
-    if (!await tree.locator('[data-bank=agate]').isVisible()) {
-      if (!await tree.locator('[data-folder="Rhythm"]').isVisible()) await tree.locator('[data-folder="Music"]').click()
-      await tree.locator('[data-folder="Rhythm"]').click()
-    }
-    await tree.locator('[data-bank=agate]').click()
-  }
-  await tree.locator('.manage').click()
+  await open()
   await click('Delete Rain')
   await click('Cancel')
   await click('Delete Rain')
@@ -927,13 +938,11 @@ export async function checkPresetManager(root, page) {
   assert.equal(await manager.getByRole('button', { name: 'Rain', exact: true }).count(), 0)
   assert.equal(await saved.count(), 0)
   assert.notEqual(original, await tempo())
-  await manager.getByLabel('Preset app').selectOption('history')
-  await click('Left window')
-  const panel = root.locator('studio-window#history')
-  await panel.waitFor()
-  await page.waitForFunction(() => document.querySelector('toolbar-fixture').shadowRoot.querySelector('#history')?.hasAttribute('floating'))
+  const apps = manager.getByLabel('Preset app')
+  for (const id of ['history', 'widget', 'timeline']) assert.equal(await apps.locator(`option[value="${id}"]`).count(), 0)
+  await click('Close presets')
   assert.equal(await tempo(), 82)
-  console.log('Preset manager save, rename, recall, update, tree, delete and window layouts passed')
+  console.log('Preset manager save, rename, recall, update, tree and delete passed')
 }
 
 
@@ -946,8 +955,8 @@ export async function checkCustomFolders(root, page) {
   const state = () => root.evaluate(el => JSON.stringify(el.lab.settings))
   const before = await state()
   await trigger.click()
-  assert.deepEqual(await tree.locator('.personal > .folder span').allTextContents(), ['Newbies', 'Chinstroking Electronigenssia', 'Glitchnerds', 'Waterfallheadz'])
-  for (const [folder, preset] of [['Glitchnerds', 'Packet rain'], ['Waterfallheadz', 'Niagara']]) {
+  assert.deepEqual(await tree.locator('.personal > .folder span').allTextContents(), ['Newbies', 'Electronigentsia', 'Glitchnerds', 'Waterfallheadz'])
+  for (const [folder, preset] of [['Electronigentsia', 'Lunar dub'], ['Glitchnerds', 'Packet rain'], ['Waterfallheadz', 'Niagara']]) {
     await named(folder).click()
     await tree.locator(`.pin[data-preset="${preset}"]`).waitFor()
     await dialog.locator(`.pins [data-preset="${preset}"]`).waitFor()
@@ -969,6 +978,8 @@ export async function checkCustomFolders(root, page) {
   assert.equal(await editor.getByRole('button', { name: 'Agate', exact: true }).getAttribute('aria-pressed'), 'true')
   await editor.getByRole('button', { name: 'Agate presets' }).click()
   await editor.getByRole('button', { name: 'Four floor' }).click()
+  await tree.evaluate(el => { el.requestUpdate(); return el.updateComplete })
+  assert.equal(await editor.getByLabel('Folder name').inputValue(), 'Late night')
   await editor.getByRole('button', { name: 'Save · 2' }).click()
   await named('Late night').waitFor()
   await dialog.locator('[data-app=agate]').dragTo(named('Newbies'))
@@ -990,11 +1001,36 @@ export async function checkCustomFolders(root, page) {
   await trigger.click()
   await tree.getByRole('button', { name: 'Edit Late night' }).click()
   await editor.getByLabel('Folder name').fill('Morning')
+  await tree.evaluate(el => { el.requestUpdate(); return el.updateComplete })
+  assert.equal(await editor.getByLabel('Folder name').inputValue(), 'Morning')
   await editor.getByRole('button', { name: 'Save · 2' }).click()
   await tree.getByRole('button', { name: 'Edit Morning' }).click()
   await editor.getByRole('button', { name: 'Delete folder' }).click()
   await editor.getByRole('button', { name: 'Confirm delete folder' }).click()
   assert.equal(await named('Morning').count(), 0)
   assert.equal(await agate.locator('preset-picker select').inputValue(), 'Four floor')
+  // Another tab changed the shortcuts after we opened Apps.
+  const slots = dialog.locator('app-shortcuts .slot')
+  const saved = JSON.stringify(['agate', null, null, null, null, null, null, null])
+  await page.evaluate(raw => localStorage.setItem('waterfallsim.app-start.v1', raw), saved)
+  await slots.first().hover()
+  await slots.first().locator('.remove').click()
+  assert.equal(await page.evaluate(() => localStorage.getItem('waterfallsim.app-start.v1')), saved)
+  await trigger.click()
+  await trigger.click()
+  assert.equal(await slots.first().locator('.app').getAttribute('title'), 'Agate')
+  await trigger.click()
+
+  // Damaged files must not look like a newly installed list of examples.
+  await page.evaluate(() => {
+    localStorage.setItem('waterfallsim.app-folders.v2', '{')
+    localStorage.setItem('waterfallsim.app-start.v1', '{')
+  })
+  await trigger.click()
+  await tree.getByText('Could not read your folders.').waitFor()
+  await dialog.getByText('Could not read shortcuts.').waitFor()
+  assert.equal(await tree.locator('.personal').count(), 0)
+  assert.equal(await slots.count(), 0)
+  assert.equal(await page.evaluate(() => localStorage.getItem('waterfallsim.app-start.v1')), '{')
   console.log('Custom folders, drag and drop, storage and direct launch into a preset passed')
 }

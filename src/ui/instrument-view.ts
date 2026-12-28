@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, unsafeStatic } from 'lit/static-html.js'
 import type { DebrisMark } from '../sim/debris'
 import type { PropertyDeclarations } from 'lit'
@@ -202,7 +203,7 @@ export class InstrumentView extends AudioPanel {
     if (!this.standalone || !track) return this.instrument()
     const jump = html`<button type="button" class="channel-jump" @click=${() => this.showChannel(track)}>
       <span>${trackName(track)}</span>
-      <strong>${this.spec.console ? 'Open Mixer ↗' : 'Channel & FX ↓'}</strong>
+      <strong>${this.spec.console ? `Open ${appTitles.mixer} ↗` : 'Channel & FX ↓'}</strong>
     </button>`
     if (this.spec.console) return html`<div class="console-face">${jump}${this.instrument()}</div>`
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>

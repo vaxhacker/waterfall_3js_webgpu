@@ -15,6 +15,20 @@ const g: Symbol = ['g', '9.81 m/s²']
 
 /** Each formula as it would be printed, with what its letters stand for. */
 export const formulas: Record<FormulaName, TemplateResult> = {
+  crossing: set(mathml`${i('Q')}${o('=')}${o('∑')}${i('A')}${i('v')}<mi>cos</mi>${i('θ')}`,
+    ['Q', 'total discharge in m³/s'], ['A', 'wet area of each strip in m²'], ['v', 'strip speed in m/s'], ['θ', 'angle to the downstream normal']),
+  storage: set(mathml`${i('ΔV')}${o('=')}${o('(')}${sub('Q', 'in')}${o('−')}${sub('Q', 'out')}${o(')')}${i('Δt')}`,
+    ['ΔV', 'volume gained in m³'], ['Q', 'mean total inflow or outflow in m³/s'], ['Δt', 'time in seconds']),
+  wave: set(mathml`${i('c')}${o('=')}${root(mathml`${i('g')}${i('d')}`)}`,
+    ['c', 'long wave speed relative to the water in m/s'], g, ['d', 'depth in meters']),
+  jump: set(mathml`${over(sub('d', '2'), sub('d', '1'))}${o('=')}${over(mathml`${root(mathml`${n('1')}${o('+')}${n('8')}${up(i('F'), n('2'))}`)}${o('−')}${n('1')}`, n('2'))}`,
+    ['d₁, d₂', 'depths before and after the jump in meters'], ['F', 'upstream Froude number, greater than one']),
+  thickness: set(mathml`${i('b')}${o('=')}${over(i('q'), i('v'))}`,
+    ['b', 'equivalent liquid thickness in meters'], ['q', 'liquid flow per meter of width in m²/s'], ['v', 'speed through the section in m/s']),
+  retraction: set(mathml`${i('u')}${o('=')}${root(over(mathml`${n('2')}${i('σ')}`, mathml`${i('ρ')}${i('b')}`))}`,
+    ['u', 'rim speed in m/s'], ['σ', 'surface tension in N/m'], ['ρ', 'liquid density in kg/m³'], ['b', 'sheet thickness in meters']),
+  capillary: set(mathml`${sub('ℓ', 'c')}${o('=')}${root(over(i('σ'), mathml`${i('Δρ')}${i('g')}`))}`,
+    ['ℓc', 'capillary length in meters'], ['σ', 'surface tension in N/m'], ['Δρ', 'difference in density in kg/m³'], g),
   power: set(mathml`${i('P')}${o('=')}${i('η')}${i('ρ')}${i('g')}${i('Q')}${i('H')}`,
     ['P', 'power in watts'], ['η', 'efficiency, 0 to 1'], ['ρ', 'density of water, 1,000 kg/m³'], g, ['Q', 'flow in m³/s'], ['H', 'head in meters']),
   'free-fall': set(mathml`${i('v')}${o('=')}${root(mathml`${n('2')}${i('g')}${i('H')}`)}<mspace width="2em"></mspace>${i('t')}${o('=')}${root(over(mathml`${n('2')}${i('H')}`, i('g')))}`,

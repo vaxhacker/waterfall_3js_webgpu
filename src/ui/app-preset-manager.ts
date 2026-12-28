@@ -1,13 +1,13 @@
 import { LitElement, html, nothing } from 'lit'
 import { appCatalog, appDirectory, families, familyOf, type AppId } from './app-directory'
 import { appIcon } from './app-activity'
-import { libraries, type AppPreset, type AppPresetLibrary, type Snapshot } from './app-presets'
+import { appLibrary, libraries, type AppPreset, type AppPresetLibrary, type Snapshot } from './app-presets'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import dialogStyles from './styles/dialog.css'
 import styles from './styles/app-preset-manager.css'
 
-const apps = [...appCatalog].sort((a, b) => a.name.localeCompare(b.name))
+const apps = appCatalog.filter(({ id }) => libraries.has(id)).sort((a, b) => a.name.localeCompare(b.name))
 
 /** All entry points use the same dialog. Only explicit Save reads the app,
  * and only explicit recall sends an edit to the shell. */
@@ -22,6 +22,7 @@ export class AppPresetManager extends LitElement {
   declare private query: string
   declare private message: string
   declare private editing: { mode: 'Rename' | 'Update' | 'Delete'; name: string } | undefined
+  private unwatch?: () => void
   private capture!: (library: AppPresetLibrary) => Snapshot
   private apply!: (preset: AppPreset) => void
 
@@ -33,8 +34,14 @@ export class AppPresetManager extends LitElement {
     if (this.isConnected) this.dialog.showModal()
   }
   private get dialog() { return this.renderRoot.querySelector('dialog')! }
+  override disconnectedCallback() {
+    this.unwatch?.()
+    super.disconnectedCallback()
+  }
   private select(app: AppId) {
-    this.library = libraries.get(app)!
+    this.unwatch?.()
+    this.library = appLibrary(app)
+    this.unwatch = this.library.watch(() => { this.items = this.library.list() })
     this.refresh()
     const name = this.renderRoot.querySelector<HTMLInputElement>('.new')
     if (name) name.value = ''
@@ -116,11 +123,10 @@ export class AppPresetManager extends LitElement {
       </div>
       <div class="scroll">
         ${saved.length ? html`<h3>Saved here · ${saved.length}</h3>${saved.map(row => this.row(row))}` : nothing}
-        ${factory.length ? html`<h3>${kind === 'window' ? 'Window positions' : 'Built in'} · ${factory.length}</h3>${factory.map(row => this.row(row))}` : nothing}
-        ${!items.length ? html`<p>No matching presets</p>` : nothing}
+        ${factory.length ? html`<h3>Built in · ${factory.length}</h3>${factory.map(row => this.row(row))}` : nothing}
+        ${!items.length && this.query.trim() ? html`<p>No matching presets</p>` : nothing}
       </div>
-      <p>${kind === 'window' ? 'Save the open window’s position. The scene stays untouched.'
-        : kind === 'loupe' ? 'Save the loupe controls on this device.'
+      <p>${kind === 'loupe' ? 'Save the loupe controls on this device.'
         : `Save ${keys.size} ${keys.size === 1 ? 'setting' : 'settings'} for ${appDirectory[app].title} in this browser.`}</p>
       ${this.editor()}
       <output role="status">${this.message}</output>

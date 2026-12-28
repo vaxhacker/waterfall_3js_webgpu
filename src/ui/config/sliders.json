@@ -1,0 +1,26 @@
+{
+  "opium": {
+    "field": ["poppyShare", "poppySide"],
+    "petals": ["poppySize", "poppyGlow", "poppySatin", "poppyCrumple", "poppyFringe"],
+    "pods": ["poppyWax", "poppyDew", "poppyCuts", "poppyCutShare", "poppyBeads"],
+    "stems": ["poppyHeight", "poppySway", "poppyNod"]
+  },
+  "hush": {
+    "watching": ["deerAlert", "deerMovement"],
+    "antlers": ["deerAntlers", "deerVelvet"],
+    "coat": ["deerSize", "deerWinter", "deerColor", "deerSpots", "deerFur", "deerWet"]
+  },
+  "pelt": {
+    "Moss": ["mossDepth", "mossShoots", "mossScale", "mossPile", "mossHang", "mossStalks", "mossDrops", "mossGlow", "mossBlush", "mossHue"],
+    "Lichen": ["lichenSize", "lichenCurl", "lichenHue"],
+    "Place": ["mossHabitat", "mossDry", "mossSpeed", "propGrowth", "growthWet"]
+  },
+  "campfire": {
+    "bed": ["flame", "flameRadius", "fuelLoad", "flameSplit", "flameTaper", "flameEdge"],
+    "flow": ["fireDraft", "flameSpeed", "flameTwist", "fireCurl", "fireEddy", "flameBreakup", "flicker", "flickerRate"],
+    "heat": ["warmth", "coreBoost", "tipCooling", "coalHeat", "blueBase", "fireDensity", "flameGlow", "coalGlow"],
+    "light": ["firePower", "bedLight", "fireSoftness"],
+    "sparks": ["embers", "sparkSpeed", "sparkDrag", "sparkSize", "sparkTrail", "sparkCooling"],
+    "smoke": ["smoke", "smokeLift", "smokeAngle"]
+  }
+}

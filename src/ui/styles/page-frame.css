@@ -8,7 +8,12 @@
 }
 title-band { flex: none; }
 .content { flex: 1; display: grid; min-height: 0; }
-:host([paper]) .page { display: block; }
+:host([paper]) .page {
+  display: block;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: var(--book-accent) var(--book-tint);
+}
 @container book (max-width: 700px) or (max-height: 470px) {
   .page { display: block; }
 }

@@ -2,7 +2,10 @@ const buttons = ['A / Cross', 'B / Circle', 'X / Square', 'Y / Triangle', 'LB', 
   'Back', 'Start', 'L3 · Left click', 'R3 · Right click', 'D-pad ↑', 'D-pad ↓', 'D-pad ←', 'D-pad →', 'Guide']
 const axes = ['Left stick ←→', 'Left stick ↑↓', 'Right stick ←→', 'Right stick ↑↓']
 export const padSource = (id: string) => id.startsWith('pad:') || id.startsWith('raw:')
-export const validSource = (id: string) => /^(?:(?:pad|raw):(?:b\d+|a\d+[-+])|key:(?:arrow(?:up|down|left|right)|shift|shift\+[rpc]|[^?\p{C}]))$/u.test(id)
+export const shiftedKeys = ['shift+r', 'shift+p', 'shift+c', 'shift+m']
+export const validSource = (id: string) => id.startsWith('key:shift+')
+  ? shiftedKeys.includes(id.slice(4))
+  : /^(?:(?:pad|raw):(?:b\d+|a\d+[-+])|key:(?:arrow(?:up|down|left|right)|shift|[^?\p{C}]))$/u.test(id)
 export function sourceLabel(id: string) {
   const code = id.slice(4)
   if (id.startsWith('key:arrow')) return `Arrow${code.slice(5, 6).toUpperCase()}${code.slice(6)}`
@@ -19,7 +22,7 @@ export const keyRows = [
   [...'qwertyuiop[]'],
   [..."asdfghjkl;'"],
   ['shift', ...'zxcvbnm,./', 'arrowup'],
-  ['shift+r', 'shift+p', 'shift+c', ' ', 'arrowleft', 'arrowdown', 'arrowright'],
+  [...shiftedKeys, ' ', 'arrowleft', 'arrowdown', 'arrowright'],
 ]
 
 export function padChannels(standard = true, buttonCount = buttons.length, axisCount = axes.length) {

@@ -151,6 +151,24 @@ test('the lens checks displaced triangles without altering the cache', async () 
   await assert.rejects(placeSolids({}, land, {}, v => v.slice(0, 12)), /placed vertices/)
 })
 
+test('the clipping probe can read both linked shaders with either struct spacing', async () => {
+  const { deviceForAudit, m } = await import('./gpu-commands.mjs')
+  const { clippingShader } = await import('./clipping-water.mjs')
+  const { compactShader } = await import('../build/shader-text.mjs')
+  const p = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
+  for (const pass of [p.curtain, p.slideSheet(false)]) {
+    const source = pass.vertex.module.code
+    const slide = pass.vertex.entryPoint === 'slideVS'
+    const read = text => compactShader(clippingShader(text, slide))
+    const code = read(source)
+    assert.match(code, /@vertex fn auditVS\(/)
+    assert.match(code, /@fragment fn auditFS\(/)
+    assert.doesNotMatch(code, /@fragment fn (?:slide|falls)FS\(/)
+    const spaced = source.replace(/struct (Ribbon|SlideWater)\s*\{/, 'struct $1  {')
+    assert.equal(read(spaced) === code, true, pass.label)
+  }
+})
+
 test('the Cinematic curtain clears the ledge in First Snow and the stones around the copper well', {
   skip: !process.env.CASCADE_DAWN,
 }, async () => {

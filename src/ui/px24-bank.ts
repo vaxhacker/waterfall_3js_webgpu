@@ -1,10 +1,19 @@
 import { initialPattern } from '../sim/px24'
-import { matchesProgram, px24Presets } from '../sim/px24-presets'
-import type { PresetPainter, StripPreset } from './preset-strip'
+import { loadProgram, matchesProgram, px24Presets } from '../sim/px24-presets'
+import type { Settings } from '../sim/settings'
+import type { PresetPainter } from './preset-strip'
+import type { Recipe } from './recipes'
 
 const starter = initialPattern()
-export const bank = px24Presets.map<StripPreset>(program => ({
-  name: program.name,
+// A personal pattern, like a factory program, leaves transport and mutes alone.
+export function recallPattern(settings: Settings, patch: Partial<Settings>) {
+  if (!settings.px24 && !patch.px24) return { px24: null }
+  return { px24: loadProgram(settings.px24 ?? starter, patch.px24 ?? starter) }
+}
+
+export const bank = px24Presets.map<Recipe>(program => ({
+  name: program.name, description: program.description,
+  resolve: s => ({ px24: loadProgram(s.px24 ?? starter, program) }),
   patch: { px24: { ...starter, division: program.division, swing: program.swing, lanes: program.lanes } },
   matches: s => matchesProgram(s.px24 ?? starter, program),
 }))

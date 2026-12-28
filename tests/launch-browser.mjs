@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
+import { copyFile, mkdtemp, rm } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
 
 // Exercise the shipped page while the script and WebGPU adapter are
 // independently pending. tests/startup.mjs covers real GPU completion.
 export async function checkLaunch(browser) {
+  await checkOfflineLaunch(browser)
   const origin = 'https://waterfallsim.test/'
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   const errors = []
@@ -269,5 +272,52 @@ async function checkPhoneFailure(browser, origin) {
     console.log('Apple startup error, single adapter request, retry budget and saved profile passed')
   } finally {
     await page.close()
+  }
+}
+
+// Opening dist/offline.html beside the website can hide missing assets.
+// Give the download a new name in an otherwise empty directory.
+export async function checkOfflineLaunch(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, offline: true })
+  const dir = await mkdtemp('.cache/offline-launch-')
+  try {
+    const file = dir + '/WaterfallSim.html'
+    await copyFile('dist/offline.html', file)
+    const url = pathToFileURL(file).href
+    const external = []
+    page.on('request', request => {
+      if (request.url() !== url && /^(file|https?):/.test(request.url())) external.push(request.url())
+    })
+    // Hold the first frame so the cover remains visible on a fast GPU.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: () => new Promise(() => {}) } })
+    })
+    await page.goto(url, { timeout: 60000 })
+    const cover = page.locator('launch-status')
+    const video = cover.locator('video')
+    await video.waitFor({ state: 'attached' })
+    assert.deepEqual(external, [])
+    await cover.locator('video.playing').waitFor()
+    assert.ok(await video.evaluate(v => v.videoWidth > 0 && v.muted && !v.paused))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await video.waitFor({ state: 'detached' })
+    const decoded = await cover.evaluate(async el => {
+      const poster = getComputedStyle(el, '::before').backgroundImage.match(/url\("([^"]+)"\)/)?.[1]
+      const icons = ['icon', 'apple-touch-icon'].map(rel => document.querySelector('link[rel="' + rel + '"]')?.href)
+      return Promise.all([poster, ...icons].map(async src => {
+        if (!src?.startsWith('data:image/')) return false
+        const image = new Image()
+        image.src = src
+        await image.decode()
+        return image.naturalWidth > 0
+      }))
+    })
+    assert.deepEqual(decoded, [true, true, true], 'poster, favicon and touch icon')
+    assert.deepEqual(external, [])
+    console.log('Standalone startup video, reduced-motion poster and icons passed')
+  } finally {
+    await page.close()
+    await rm(dir, { recursive: true, force: true })
   }
 }

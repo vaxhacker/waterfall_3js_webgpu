@@ -445,6 +445,8 @@ test('Apps and scenes share exact hashtags, accent folding and multiword searche
   assert.deepEqual(findApps('#educational').ids, ['encascada'])
   assert.deepEqual(findApps('education').groups, [[{ label: 'Educational', ids: ['encascada'] }]])
   assert.ok(!findApps('#system').ids.includes('encascada'))
+  assert.ok(!('calculator' in appDirectory))
+  assert.deepEqual(findApps('waterfall calculator').ids, ['encascada'])
   assert.equal(appDirectory.encascada.group, 'Educational')
   assert.deepEqual(findApps('#editors').groups, [[{ label: 'Editors', ids: ['timeline'] }]])
   assert.equal(appDirectory.timeline.group, 'Editors')

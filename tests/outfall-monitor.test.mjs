@@ -10,7 +10,7 @@ const { outputFiles } = await build({
   loader: { '.wgsl': 'text' },
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
-const { OutfallMonitor, outfallShader, shaderFunction } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const { OutfallMonitor, outfallShader } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const waste = { sewage: 1, toxic: .5, scum: .67, clump: 1, sludge: .81, glow: 1.08, flecks: .68, pulse: .25, travel: 2 }
 function stage(t) {
@@ -33,11 +33,10 @@ function stage(t) {
 }
 
 test('it uses the function that colors waste in the scene, as it stands there', async () => {
-  const common = await readFile('src/gpu/common.wgsl', 'utf8'), own = shaderFunction(common, 'contaminated')
-  assert.match(own, /^fn contaminated\(/)
-  assert.ok(common.includes(own) && outfallShader().includes(own))
+  const shared = await readFile('src/gpu/effluent.wgsl', 'utf8')
+  assert.match(shared, /fn contaminated\(/)
+  assert.ok(outfallShader().includes(shared))
   assert.equal(outfallShader().split('fn contaminated(').length, 2, 'once')
-  assert.throws(() => shaderFunction(common, 'not_there'))
 })
 
 test('it draws at most thirty times a second, and owes a picture that came too early', (t) => {
