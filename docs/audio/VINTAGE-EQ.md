@@ -12,13 +12,28 @@ To hear the difference, open Mixer, select a channel and open **EQ+** next to **
 2. **Glass cistern and Throat.** Set Hollow and Bite both to 1.5 kHz. Change Wide to Tight and move the upper tank to 2 kHz. Then compare Pinpoint with a deep cut near the same ringing partial. Listen to what happens to the body around the cut. For color alone, switch all three Red Room bands out and compare Iron, Triode and Clean at the same perceived loudness.
 3. **Test strikes and Return A.** Use Skipping stones at 120 BPM. Open All repeats, select tap 3 and tap its spacing twice a quarter second apart. The first hit stays at 375 ms, the repeats advance by 250 ms. Go to Bank to bank to see the next generation cross the center. Switch Tap tone between Output only and Each pass on the same strike. Try Line 600 on the actual return to keep the dry source full range. In the listening copy the EQ is upstream of the send, so both dry and repeats change.
 
-Drag a graph dot horizontally to choose frequency, vertically to change its associated amount. End cuts move horizontally. A dot rides the combined curve, so its height can differ from knob gain. Shift slows a drag, Alt holds frequency, Ctrl holds amount. Switch caps advance one stop or go back with Shift. Dropdowns and number boxes give direct entry. The plot reports the linear response including recovery and trim, excluding the color stage, and previews settings even in bypass. It is not a live spectrum. A/B memory and per-model scratch settings last in the current editor. Scenes save the selected unit, its settings and its bypass per track. The individual controls have no modulation addresses yet.
+Drag a graph dot horizontally to choose frequency, vertically to change its associated amount. End cuts move horizontally. A dot rides the combined curve, so its height can differ from knob gain. Shift slows a drag, Alt holds frequency, Ctrl holds amount. On a phone, slide a knob sideways to turn it. A vertical swipe over the same knob scrolls the editor. The dots have a wider invisible touch target so the curve stays visible. Switch caps advance one stop or go back with Shift. Dropdowns and number boxes give direct entry. The plot reports the linear response including recovery and trim, excluding the color stage, and previews settings even in bypass. It is not a live spectrum. A/B memory and per-model scratch settings last in the current editor. Scenes save the selected unit, its settings and its bypass per track. The individual controls have no modulation addresses yet.
 
 ### Listen without the level cue
 
 Build the listening copy with `node tests/vintage-listen.mjs` and open `.cache/Vintage.html`. Pick a recording, select an EQ+ example, set Drive and choose **Blind comparison**. This plays the selected EQ+ with the same knobs forced on for both conditions, even if the live button was bypassed. A is Clean and B is Circuit. The delay stays out. A local worker renders each six-second excerpt once. Choose A, B or X as often as needed, then decide which reference X matches. Each replay starts on the same sample. X is fixed for a trial and is drawn independently on the next. The score appears after eight choices. Close or Escape stops the comparison.
 
 Both references receive the same input. A fixed gain per stereo pair matches the combined RMS after processing. The target is at most 0.06 RMS, reduced for both references if necessary to keep each peak at or below 0.28. This preserves stereo balance and gain changes within the clip. It differs from the live Match RMS control. Equal RMS can still leave perceptual loudness differences. The comparison includes the change in sampling, band response, phase, component behavior and amplification. Use it to check whether you hear a difference, then decide which version fits the scene. The automated check verifies reference identity, levels and scoring. It supplies no listener judgments.
+
+### Does a louder waterfall just scale the output?
+
+With FFmpeg installed, run `node tests/vintage-measure.mjs --field waterfall 2`. Use `waterfall`, `cistern` or `spillway` and either `2` or `4`. The command reads only the three local field recordings. It uses seconds 5–11 at 48 kHz, the listening room fades and a shared stereo input peak of 0.45. It checks the six-second stereo level match described above. The decoder and resampler may differ slightly from a browser's.
+
+For a level test use seconds 6–7 of the original recording after preparing that excerpt. Start the same board cold twice. Play once at the prepared level and once at one-eighth amplitude. Fit one scalar to the quieter stereo result by least squares. Subtract it from the louder take. A fixed linear EQ should cancel, including any phase shift or interaction among the bands. Report the remaining energy in dB relative to the louder output. This isolates level dependence from static tone shaping. The residual does not rank overall distortion or predict listener preference.
+
+| River falls, 2× | Residual at 0 dB Drive | Residual at +12 dB Drive |
+| --- | ---: | ---: |
+| Spillway | −36.45 dB | −23.78 dB |
+| Four Coils | −34.66 dB | −24.56 dB |
+| Velvet | −42.73 dB | −30.05 dB |
+| Cutting Room | −73.72 dB | −49.56 dB |
+
+Across all 78 combinations of example, recording and internal rate, Clean canceled to the reporting floor. Circuit left a median residual of −37.87 dB at 0 dB Drive and −28.60 dB at +12 dB. All 78 residuals rose when driven harder. The six-second reference pairs differed by less than 0.00001 dB in combined RMS. This is a numerical result on these recordings. Some changes can still be very hard to hear.
 
 ## Audit of the eight existing Tone choices
 

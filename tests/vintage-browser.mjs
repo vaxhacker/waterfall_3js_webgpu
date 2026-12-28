@@ -327,6 +327,7 @@ try {
       }
     }
   }
+  await touchEQ(page)
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 890, height: 945 })
   for (const i of ['1', '2', '3']) {
@@ -499,6 +500,60 @@ try {
   console.log('Controls checked', names.length, 'models at two widths. Audio render and echo controls passed.')
 } finally {
   await browser.close()
+}
+
+async function touchEQ(page) {
+  const editor = page.locator('dialog[open]')
+  await page.setViewportSize({ width: 360, height: 650 })
+  await page.getByLabel('Vintage equalizer', { exact: true }).selectOption('program')
+  await editor.getByRole('button', { name: 'Try sound' }).click()
+  await editor.locator('summary').click()
+  await editor.locator('[data-key=oversample] select').selectOption('4')
+  await editor.evaluate((el) => {
+    el.scrollTop = 0
+  })
+  assert.ok(
+    await editor.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight > el.clientHeight + 100),
+  )
+  const grip = editor.locator('circle[data-band=bass]')
+  // Start a full ten CSS pixels to the right of the small visible dot.
+  // Its transparent edge must participate in SVG hit testing.
+  assert.ok(
+    await grip.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return r.width < 18 && el.getRootNode().elementFromPoint(r.x + r.width / 2 + 10, r.y + r.height / 2) === el
+    }),
+  )
+  const client = await page.context().newCDPSession(page)
+  async function drag(locator, dx, dy, offset = 0) {
+    const box = await locator.boundingBox()
+    assert.ok(box && box.y > 0 && box.y + box.height < 650)
+    const x = box.x + box.width / 2 + offset
+    const y = box.y + box.height / 2
+    for (let i = 0; i <= 6; i++)
+      await client.send('Input.dispatchTouchEvent', {
+        type: i ? 'touchMove' : 'touchStart',
+        touchPoints: [{ x: x + (i * dx) / 6, y: y + (i * dy) / 6 }],
+      })
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  }
+  try {
+    await drag(grip, 34, 0, 10)
+    assert.ok(Number(await editor.locator('[data-key=bass] select').inputValue()) > 60)
+    const lift = editor.locator('[data-key=lift] input[type=range]')
+    assert.equal(await lift.inputValue(), '8')
+    await drag(lift, -42, 0)
+    const moved = Number(await lift.inputValue())
+    assert.ok(moved > 0 && moved < 8)
+    const before = await editor.evaluate((el) => el.scrollTop)
+    await drag(lift, 0, -94)
+    assert.equal(Number(await lift.inputValue()), moved)
+    assert.ok((await editor.evaluate((el) => el.scrollTop)) > before)
+    console.log('360 px touch · EQ grip, sideways adjustment and scroll on the same dial passed')
+  } finally {
+    await client.detach()
+  }
 }
 
 async function checkBlind(page) {

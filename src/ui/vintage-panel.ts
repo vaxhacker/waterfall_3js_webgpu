@@ -223,9 +223,14 @@ export class VintagePanel extends LitElement {
           const f = v.values[h.x.key]! * h.multiple
           const t = Math.max(0, Math.min(1, Math.log(f / 20) / span))
           const y = 68 - 56 * Math.max(-1, Math.min(1, data[Math.round(t * 360)]!.db / range))
-          return svg`<circle data-band=${h.x.key} cx=${40 + 720 * t} cy=${y} r="5"
-            @pointerdown=${(e: PointerEvent) => this.startHandle(e, h, v)}>
-            <title>${h.name} · ${f} Hz</title></circle>`
+          // Give the grip a screen-space hit area independent of the
+          // chart's viewBox. Keep the center small enough to see the line.
+          return svg`<g transform="translate(${40 + 720 * t} ${y})">
+            <circle class="dot" r="5"/>
+            <circle data-band=${h.x.key} r="5" @pointerdown=${(e: PointerEvent) => this.startHandle(e, h, v)}>
+              <title>${h.name} · ${f} Hz</title>
+            </circle>
+          </g>`
         })}
       </svg></div>`
   }
@@ -267,8 +272,9 @@ export class VintagePanel extends LitElement {
           aria-valuetext=${format(d, readout)} @input=${change}
           @pointerdown=${(e: PointerEvent) => this.drag.start(e, value)}
           @pointermove=${(e: PointerEvent) => this.drag.move(e)}
+          @pointerup=${(e: PointerEvent) => this.drag.move(e)}
           @wheel=${(e: WheelEvent) => this.drag.wheel(e)}
-          @lostpointercapture=${() => this.drag.end()} @dblclick=${() => set(d.start)} /></label>
+          @lostpointercapture=${(e: PointerEvent) => this.drag.end(e)} @dblclick=${() => set(d.start)} /></label>
         <span class="read"><input type="number" min=${d.min * factor} max=${d.max * factor} step=${d.step * factor} .value=${String(readout)}
           aria-label=${name + ' exact'} @change=${(e: Event) => {
             const a = e.currentTarget as HTMLInputElement
@@ -327,7 +333,7 @@ export class VintagePanel extends LitElement {
           this.write()
           this.dialog.close()
         }}>Remove</button></div>
-        <small>${this.effect ? (this.effect === 'Peak' ? 'Before Peak' : 'After ' + this.effect) + ' · follows device bypass' : 'After Tone · before the rack'} · Drag dots to tune · Shift for fine moves · double-click a knob to reset</small>
+        <small>${this.effect ? (this.effect === 'Peak' ? 'Before Peak' : 'After ' + this.effect) + ' · follows device bypass' : 'After Tone · before the rack'} · Drag dots to tune<span class="mouse"> · Shift for fine moves · double-click a knob to reset</span><span class="finger"> · Slide knobs sideways · Swipe up to scroll</span></small>
       </footer>
     </article>`
   }

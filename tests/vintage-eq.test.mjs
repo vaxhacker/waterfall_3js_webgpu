@@ -468,7 +468,7 @@ test('a dense vintage rack fits a shared scene and survives reordered link colum
     vintageFX[track] = Object.fromEntries(
       names.map((name, j) => {
         const u = models[(i + j) % models.length]
-        return [name, { ...unit(u, { bias: i * 3, trim: -3.14159 + j / 10 }), on: (i + j) % 3 !== 0 }]
+        return [name, { ...unit(u, { bias: i * 3, trim: -3.14376 + j / 10 }), on: (i + j) % 3 !== 0 }]
       }),
     )
   }
